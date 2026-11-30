@@ -1,0 +1,54 @@
+CHANGELOG.md
+  s_fb44c3e6b9dfb0::t_01b5d68c9dadf1 7-27
+src/codecs/jpeg-encode.ts
+  s_fb44c3e6b9dfb0::t_f40292a8f5678b 452,457-460,484-487,556-563,649,651-652,1311-1329,1446
+docs-astro/src/data/package-metrics.json
+  s_fb44c3e6b9dfb0::t_74a492337f59e4 179,556,559,562,571,574,577,616,619,622,886,889,892,896,901,904,907,946,949,952,961,964,967,991,994,997,1156,1159,1162,1231,1234,1237,1246,1249,1252,1276,1279,1282,1306,1309,1312,1472,1475,1478,1503,1506,1509,1518,1521,1524,1548,1551,1554,2198-2199,2202,2206-2207,2210
+tests/wasm-resize.test.ts
+  s_fb44c3e6b9dfb0::t_f40292a8f5678b 289-316
+tests/webp-animation.test.ts
+  s_fb44c3e6b9dfb0::t_6a353e4fd7623a 33-34,37-47
+scripts/bundle-size-budgets.ts
+  s_fb44c3e6b9dfb0::t_e803a697add7fe 98-100
+capabilities/manifest.json
+  s_fb44c3e6b9dfb0::t_6649c9b1b5a75b 1168-1169
+wasm/resize/src/lib.rs
+  s_fb44c3e6b9dfb0::t_f40292a8f5678b 657-671,702-704,722-730
+README.md
+  s_fb44c3e6b9dfb0::t_74a492337f59e4 563-564,566,568
+  s_fb44c3e6b9dfb0::t_be3ae583442954 544-545,547,549
+docs-astro/src/data/documentation-data.json
+  s_fb44c3e6b9dfb0::t_be3ae583442954 99-101,104-106,109-111,114-116,129
+benchmark/generated/package-metrics.json
+  s_fb44c3e6b9dfb0::t_74a492337f59e4 179,556,559,562,571,574,577,616,619,622,886,889,892,896,901,904,907,946,949,952,961,964,967,991,994,997,1156,1159,1162,1231,1234,1237,1246,1249,1252,1276,1279,1282,1306,1309,1312,1472,1475,1478,1503,1506,1509,1518,1521,1524,1548,1551,1554,2198-2199,2202,2206-2207,2210
+benchmark/optimization-log.md
+  s_fb44c3e6b9dfb0::t_900f81efa07004 10-15,9743-9893
+docs-astro/public/capabilities.json
+  s_fb44c3e6b9dfb0::t_1a5b0fc41c5134 1161-1164
+src/codecs/webp-lossy-encode.ts
+  s_fb44c3e6b9dfb0::t_9413d88dab9551 156,224-227,231-234,413-424,837,846-847,851-855,869-870,1022-1060,1071-1073,1075,1087-1090,1099-1100,1102,1145-1147,1214-1215,1366,1373-1388,1584-1597,1637,1641-1643,1650,1687-1713,1723,1729,1744,1800-1820,1823-1833,1978-2016,2043,2127-2149,2151-2152,2154,2191,2193-2196,2208,2215,2248
+tests/webp-encode-model.test.ts
+  s_fb44c3e6b9dfb0::t_dba99e124f28c4 8,47-110
+tests/webp-encode.test.ts
+  s_fb44c3e6b9dfb0::t_10f5d32fd35abc 139-150
+tests/webp-intra-modes.test.ts
+  s_fb44c3e6b9dfb0::t_ad637d8b3b312d 239-256
+webp-codec-support.md
+  s_fb44c3e6b9dfb0::t_099cc643d80415 141-142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bf211332d38831e399de5eab31f21188adaa83b1",
+  "prompts": {},
+  "sessions": {
+    "s_fb44c3e6b9dfb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eea75c49-06a0-46f5-99f9-e89ec91d6aae",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
