@@ -4,6 +4,27 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- The lossy WebP encoder writes much smaller files for graphics. It fills the hidden color under
+  fully transparent pixels from nearby visible pixels, as libwebp does by default, predicts thin
+  lines better, and stores empty blocks more compactly so larger images can use skip flags. At
+  equal PSNR and SSIM, graphics files are about 35% smaller on average (the transparent logo 65%,
+  a line chart 18%, text 3 to 4%), and photos are unchanged. The transparent logo at quality 75
+  drops from 9,876 to 3,796 bytes while PSNR rises from 42.95 to 48.67 dB; Sharp/libwebp writes
+  6,088 bytes at 47.51 dB. Encoding the logo is also faster: 50 ms instead of 66 ms in
+  TypeScript and 42 ms instead of 48 ms with the WASM accelerators. Lossy WebP output no longer
+  keeps the color values of fully transparent pixels; their alpha stays exact.
+- The TypeScript JPEG encoder keeps one fast compiled version. V8 had discarded and recompiled the
+  entropy coder each time the last bit writer of an image was garbage collected, so small JPEG
+  outputs ran at two speeds about 13% apart. The constant Huffman tables now live in one
+  long-lived writer. PNG to JPEG takes about 22 ms instead of 27 to 28 ms, and TIFF to JPEG about
+  3% less, with byte-identical files.
+- The optional WASM resize accelerator sums 4x4 RGB box blocks four pixels at a time with exact
+  averaging. Resizing the 4000x3000 TIFF to a 1000 px JPEG with the WASM accelerators takes about
+  40 ms instead of 42 to 52 ms, with 5% lower peak memory, and is now faster than the TypeScript
+  resize. Output is byte-identical.
+
 ## [0.19.0] - 2026-11-27
 
 ### Added

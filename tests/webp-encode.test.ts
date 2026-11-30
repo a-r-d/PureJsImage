@@ -136,6 +136,18 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     expect(highPsnr).toBeGreaterThan(28)
   })
 
+  it('preserves thin panel lines without coding extra blocks at a missed sample phase', async () => {
+    const source = writeRgbaPng(513, 273, (x, y) => {
+      if (x % 32 === 0 || y % 32 === 0) return [245, 245, 245, 255]
+      return [((x >> 5) * 23 + (y >> 5) * 27) & 255, 170, (x >> 5) * 12, 255]
+    })
+    const encoded = await (await Image.open(source)).webp({ quality: 75 }).toBuffer()
+    const oracle = await sharp(encoded).removeAlpha().raw().toBuffer()
+    const original = await sharp(source).removeAlpha().raw().toBuffer()
+    expect(psnr(original, oracle)).toBeGreaterThan(27)
+    expect(encoded.length).toBeLessThan(5400)
+  })
+
   it('round-trips lossless RGBA, including odd dimensions and transparent corners', async () => {
     const source = oddRgba()
     const encoded = await (await Image.open(source)).webp({ lossless: true }).toBuffer()

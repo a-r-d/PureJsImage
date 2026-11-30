@@ -30,11 +30,21 @@ const ourFrames = async (bytes: Uint8Array) => {
   return { animation, frames, durations }
 }
 
+// Compares premultiplied RGBA, the pixels a viewer sees. Lossy WebP may change the hidden color of
+// fully transparent pixels, as libwebp does.
 const psnr = (reference: Uint8Array, actual: Uint8Array): number => {
   let error = 0
-  for (let index = 0; index < reference.byteLength; index += 1) {
-    const difference = (reference[index] ?? 0) - (actual[index] ?? 0)
-    error += difference * difference
+  for (let index = 0; index < reference.byteLength; index += 4) {
+    const referenceAlpha = (reference[index + 3] ?? 0) / 255
+    const actualAlpha = (actual[index + 3] ?? 0) / 255
+    for (let channel = 0; channel < 4; channel += 1) {
+      const scaleReference = channel === 3 ? 1 : referenceAlpha
+      const scaleActual = channel === 3 ? 1 : actualAlpha
+      const difference =
+        (reference[index + channel] ?? 0) * scaleReference -
+        (actual[index + channel] ?? 0) * scaleActual
+      error += difference * difference
+    }
   }
   return error === 0
     ? Number.POSITIVE_INFINITY

@@ -153,6 +153,7 @@ const maxTrainingModes = 16384
 const logProbability = Float64Array.from({ length: 257 }, (_, p) => Math.log2(p / 256))
 const skippedToken = 1 << 13
 const emptyBlock = 1 << 12
+const emptyMacroblock = 1 << 14
 
 // One word per macroblock plus one per predicted 4x4 block. This retains
 // only mode choices and their contexts, independent of their tree depths.
@@ -220,9 +221,17 @@ const selectSkipProbability = (
 ): number => {
   if (skipped === 0) return 0
   const probability = Math.max(1, Math.min(255, Math.round((256 * (total - skipped)) / total)))
+  const uv = logProbability[probabilities[probabilityOffset(2, 0, 0)] ?? 128] ?? 0
+  const y2 = logProbability[probabilities[probabilityOffset(1, 0, 0)] ?? 128] ?? 0
+  const y16 = logProbability[probabilities[probabilityOffset(0, 1, 0)] ?? 128] ?? 0
+  const y4 = logProbability[probabilities[probabilityOffset(3, 0, 0)] ?? 128] ?? 0
   let saved = -16 - skipped * bitCost(1, probability) - (total - skipped) * bitCost(0, probability)
   for (let i = 0; i < tokens.length; ) {
     const block = tokens.data[i++] ?? 0
+    if (block & emptyMacroblock) {
+      saved -= 8 * uv + (block & 1 ? 16 * y4 : 16 * y16 + y2)
+      continue
+    }
     if (block & skippedToken) saved -= logProbability[probabilities[block & 2047] ?? 128] ?? 0
     if (!(block & emptyBlock)) i += (block >> 4) - ((block & 3) === 0 ? 1 : 0)
   }
@@ -401,6 +410,18 @@ class TokenPrefix {
     const coefficients = new Int32Array(16)
     for (let i = 0; i < this.length; ) {
       const block = this.data[i++] ?? 0
+      if (block & emptyMacroblock) {
+        if (skip === 0) {
+          const small = block & 1
+          if (!small) encoder.bit(0, probabilities[probabilityOffset(1, 0, 0)])
+          const yProb =
+            probabilities[small ? probabilityOffset(3, 0, 0) : probabilityOffset(0, 1, 0)]
+          for (let j = 0; j < 16; j++) encoder.bit(0, yProb)
+          const uvProb = probabilities[probabilityOffset(2, 0, 0)]
+          for (let j = 0; j < 8; j++) encoder.bit(0, uvProb)
+        }
+        continue
+      }
       if (block & emptyBlock) {
         if (skip === 0 || !(block & skippedToken)) encoder.bit(0, probabilities[block & 2047])
         continue
@@ -813,6 +834,7 @@ const chooseLumaMode = (
   out: number,
   dc: number,
   ac: number,
+  stagger: boolean,
   scores: Float64Array,
 ): number => {
   const lambda = (ac * ac) / 64
@@ -821,12 +843,16 @@ const chooseLumaMode = (
   const top = out - plane.stride
   const corner = plane.data[top - 1] ?? 0
 
+  // A fixed phase misses thin lines between samples. Stagger the phases
+  // on sparse-edge graphics so all four rows and columns are represented.
   const threshold = (ac / 8) ** 2
   for (let y = 0; y < 16; y += 4) {
-    const left = plane.data[out + (y + 1) * plane.stride - 1] ?? 0
     for (let x = 0; x < 16; x += 4) {
-      const above = plane.data[top + x + 1] ?? 0
-      const p = start + (y + 1) * width + x + 1
+      const dx = stagger ? ((y >> 2) + (x >> 2)) & 3 : 1
+      const dy = stagger ? ((x >> 2) - (y >> 2)) & 3 : 1
+      const left = plane.data[out + (y + dy) * plane.stride - 1] ?? 0
+      const above = plane.data[top + x + dx] ?? 0
+      const p = start + (y + dy) * width + x + dx
       const value = src[p] ?? 0
       const d0 = (value - dc) ** 2
       const d1 = (value - above) ** 2
@@ -840,8 +866,8 @@ const chooseLumaMode = (
         (scores[2] ?? 0) + d2 + lambda * (d2 > threshold ? macroNonzeroCost : macroZeroCost)
       scores[3] =
         (scores[3] ?? 0) + d3 + lambda * (d3 > threshold ? macroNonzeroCost : macroZeroCost)
-      const localTop = y === 0 ? above : (src[start + (y - 1) * width + x + 1] ?? 0)
-      const localLeft = x === 0 ? left : (src[p - 2] ?? 0)
+      const localTop = y === 0 ? above : (src[start + (y - 1) * width + x + dx] ?? 0)
+      const localLeft = x === 0 ? left : (src[p - dx - 1] ?? 0)
       const err = (value - ((localTop + localLeft + 1) >> 1)) ** 2
       small += err + lambda * (err > threshold ? subblockNonzeroCost : subblockZeroCost)
     }
@@ -993,6 +1019,45 @@ const flatSubModes = Uint8Array.from({ length: 100 }, (_, context) => {
 
 const squared = (x: number): number => x * x
 
+const nominateGraphicMode = (
+  src: Uint8Array,
+  start: number,
+  width: number,
+  dc: number,
+  context: number,
+  scratch: MacroblockScratch,
+): number => {
+  const { edges, averages, sourceBlock } = scratch
+  const lambda = scratch.quantizers.yAc ** 2 / 8
+  const modeOffset = context * 10
+  const corner = edges[4] ?? 0
+  let dcScore = lambda * (subCosts[modeOffset] ?? 0)
+  let tmScore = lambda * (subCosts[modeOffset + 1] ?? 0)
+  for (let y = 0; y < 4; y++) {
+    const row = start + y * width
+    const left = (edges[3 - y] ?? 0) - corner
+    for (let x = 0; x < 4; x++) {
+      const value = src[row + x] ?? 0
+      sourceBlock[4 * y + x] = value
+      dcScore += squared(value - dc)
+      tmScore += squared(value - clampByte(left + (edges[5 + x] ?? 0)))
+    }
+  }
+  let winner = Number(tmScore < dcScore)
+  let best = Math.min(tmScore, dcScore)
+  for (let mode = 2; mode < 10; mode++) {
+    const offset = (mode - 2) * 16
+    let score = lambda * (subCosts[modeOffset + mode] ?? 0)
+    for (let i = 0; i < 16 && score < best; i++)
+      score += squared((sourceBlock[i] ?? 0) - (averages[directionalSamples[offset + i] ?? 0] ?? 0))
+    if (score < best) {
+      best = score
+      winner = mode
+    }
+  }
+  return winner
+}
+
 const nominateSubMode = (
   src: Uint8Array,
   start: number,
@@ -1003,10 +1068,11 @@ const nominateSubMode = (
 ): number => {
   const { edges, averages } = scratch
   const { yAc } = scratch.quantizers
-  const a = src[start] ?? 0
-  const b = src[start + 2] ?? 0
+  // Sample a different column in each row of the 4×4 block.
+  const a = src[start + 1] ?? 0
+  const b = src[start + width + 3] ?? 0
   const c = src[start + 2 * width] ?? 0
-  const d = src[start + width * 2 + 2] ?? 0
+  const d = src[start + width * 3 + 2] ?? 0
   const offset = context * 10
   const lambda = (yAc * yAc) / 32
   let winner = 0
@@ -1017,15 +1083,11 @@ const nominateSubMode = (
     squared(d - dc) +
     lambda * (subCosts[offset] ?? 0)
   const corner = edges[4] ?? 0
-  const x0 = (edges[5] ?? 0) - corner
-  const x2 = (edges[7] ?? 0) - corner
-  const l0 = edges[3] ?? 0
-  const l2 = edges[1] ?? 0
   const tm =
-    squared(a - clampByte(l0 + x0)) +
-    squared(b - clampByte(l0 + x2)) +
-    squared(c - clampByte(l2 + x0)) +
-    squared(d - clampByte(l2 + x2)) +
+    squared(a - clampByte((edges[3] ?? 0) + (edges[6] ?? 0) - corner)) +
+    squared(b - clampByte((edges[2] ?? 0) + (edges[8] ?? 0) - corner)) +
+    squared(c - clampByte((edges[1] ?? 0) + (edges[5] ?? 0) - corner)) +
+    squared(d - clampByte((edges[0] ?? 0) + (edges[7] ?? 0) - corner)) +
     lambda * (subCosts[offset + 1] ?? 0)
   if (tm < best) {
     best = tm
@@ -1034,10 +1096,10 @@ const nominateSubMode = (
   for (let mode = 2; mode < 10; mode++) {
     const i = (mode - 2) * 16
     const score =
-      squared(a - (averages[directionalSamples[i] ?? 0] ?? 0)) +
-      squared(b - (averages[directionalSamples[i + 2] ?? 0] ?? 0)) +
+      squared(a - (averages[directionalSamples[i + 1] ?? 0] ?? 0)) +
+      squared(b - (averages[directionalSamples[i + 7] ?? 0] ?? 0)) +
       squared(c - (averages[directionalSamples[i + 8] ?? 0] ?? 0)) +
-      squared(d - (averages[directionalSamples[i + 10] ?? 0] ?? 0)) +
+      squared(d - (averages[directionalSamples[i + 14] ?? 0] ?? 0)) +
       lambda * (subCosts[offset + mode] ?? 0)
     if (score < best) {
       best = score
@@ -1080,7 +1142,9 @@ const chooseSubMode = (
       averages[13 + i] = (b + c + 1) >> 1
     }
     averages[26] = edges[0] ?? 0
-    mode = nominateSubMode(src, start, width, dc, context, scratch)
+    mode = scratch.graphic
+      ? nominateGraphicMode(src, start, width, dc, context, scratch)
+      : nominateSubMode(src, start, width, dc, context, scratch)
   }
   // The DC alternative never reads the predicted plane. Only overwrite the
   // directional predictor if the coded DC residual actually wins.
@@ -1147,6 +1211,8 @@ const macroblockQuantizers = (q: number) => {
 
 const createMacroblockScratch = (quantizers: ReturnType<typeof macroblockQuantizers>) => ({
   quantizers,
+  graphic: false,
+  sourceBlock: new Uint8Array(16),
   coefficients: new Int32Array(25 * 16),
   residual: new Int16Array(16),
   dctTemporary: new Int32Array(16),
@@ -1297,13 +1363,29 @@ const encodeLuma4 = (
     aboveModes[ai] = mode
     leftModes[li] = mode
     const coefficientOffset = block * 16
-    const end = quantize(
+    let end = quantize(
       bestDct,
       scratch.quantizers.inverseYDc,
       scratch.quantizers.inverseYAc,
       coefficients,
       coefficientOffset,
     )
+    // On a strong edge, one marginal trailing AC coefficient can cost a
+    // run of zero tokens and a sign bit. Preserve low-contrast detail.
+    if (scratch.graphic && end > 1) {
+      const index = zigzag[end - 1] ?? 0
+      if (Math.abs(bestDct[index] ?? 0) * scratch.quantizers.inverseYAc < 0.7) {
+        const a = yPadded[sampleRow + 1] ?? 0
+        const b = yPadded[sampleRow + paddedYWidth + 3] ?? 0
+        const c = yPadded[sampleRow + 2 * paddedYWidth] ?? 0
+        const d = yPadded[sampleRow + 3 * paddedYWidth + 2] ?? 0
+        if (Math.max(a, b, c, d) - Math.min(a, b, c, d) > 2 * yAc) {
+          coefficients[coefficientOffset + index] = 0
+          do end--
+          while (end > 0 && coefficients[coefficientOffset + (zigzag[end - 1] ?? 0)] === 0)
+        }
+      }
+    }
     scratch.ends[block] = end
     if (end <= 1) {
       if (end === 1) addDcResidual(yPlane, output, (coefficients[coefficientOffset] ?? 0) * yDc)
@@ -1499,8 +1581,20 @@ class FrameEntropy {
     if (prefix.length - start === (yMode === blockPrediction ? 24 : 25)) {
       this.skipped++
       record |= 64
-      for (let i = start; i < prefix.length; i++)
-        prefix.data[i] = (prefix.data[i] ?? 0) | skippedToken
+      let zeroContexts = true
+      for (let i = start; i < prefix.length; i++) {
+        const descriptor = prefix.data[i] ?? 0
+        // Each band has three contexts with eleven probability nodes each.
+        zeroContexts &&= (descriptor & 2047) % (3 * 11) === 0
+        prefix.data[i] = descriptor | skippedToken
+      }
+      // With zero neighboring contexts all 24 or 25 EOB decisions are
+      // implied by the luma mode. Preserve the histogram and reclaim their
+      // prefix storage so more real macroblocks can train the frame model.
+      if (zeroContexts) {
+        prefix.data[start] = emptyMacroblock | Number(yMode === blockPrediction)
+        prefix.length = start + 1
+      }
     }
     this.modes.append(record, scratch.subModes)
     if (last || prefix.length >= maxTrainingTokens || this.modes.length >= maxTrainingModes) {
@@ -1540,15 +1634,20 @@ const keyframeParameters = (
   const samples = Math.min(128, fullBlocks)
   let smoothCount = 0
   let changingPairs = 0
+  let hasSharpEdge = false
   for (let i = 0; i < samples; i++) {
     const block = Math.floor(((i + 0.5) * fullBlocks) / samples)
     const start = Math.floor(block / fullColumns) * 16 * width + (block % fullColumns) * 16
+    hasSharpEdge ||=
+      Math.abs((ySource[start] ?? 0) - (ySource[start + 1] ?? 0)) >= 8 ||
+      Math.abs((ySource[start] ?? 0) - (ySource[start + width] ?? 0)) >= 8
     let variation = 0
     for (let y = 1; y < 16; y += 4) {
       const row = start + y * width
       for (let x = 1; x < 16; x += 4) {
         const delta = Math.abs((ySource[row + x] ?? 0) - (ySource[row + x + 1] ?? 0))
         variation += delta
+        hasSharpEdge ||= delta >= 8
         changingPairs += Number(delta !== 0)
       }
     }
@@ -1585,7 +1684,33 @@ const keyframeParameters = (
   header.uint(q, 7)
   for (let index = 0; index < 5; index += 1) header.bit(0)
   header.bit(0)
-  return { q, fineQ, segmented, segmentProbability, header }
+  return {
+    q,
+    fineQ,
+    segmented,
+    segmentProbability,
+    graphic: hasSharpEdge && changingPairs < samples * 8,
+    header,
+  }
+}
+
+// Chroma interpolation reaches across a macroblock boundary. Only synthesize
+// an invisible block when a two-pixel margin is also completely transparent.
+const invisibleBlock = (
+  alpha: Uint8Array,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+): boolean => {
+  const left = Math.max(0, x - 2)
+  const right = Math.min(width, x + 18)
+  const bottom = Math.min(height, y + 18)
+  for (let row = Math.max(0, y - 2); row < bottom; row++) {
+    const start = row * width
+    for (let i = start + left; i < start + right; i++) if (alpha[i] !== 0) return false
+  }
+  return true
 }
 
 const encodeVp8 = (
@@ -1595,12 +1720,13 @@ const encodeVp8 = (
   uSource: Uint8Array,
   vSource: Uint8Array,
   quality: number,
+  alpha: Uint8Array | undefined,
 ) => {
   const columns = Math.ceil(width / 16)
   const rows = Math.ceil(height / 16)
   const chromaWidth = Math.ceil(width / 2)
   const chromaHeight = Math.ceil(height / 2)
-  const { q, fineQ, segmented, segmentProbability, header } = keyframeParameters(
+  const { q, fineQ, segmented, segmentProbability, graphic, header } = keyframeParameters(
     width,
     height,
     ySource,
@@ -1615,6 +1741,7 @@ const encodeVp8 = (
   if (quantizerScratch?.q !== q || quantizerScratch.fineQ !== segmentQ)
     quantizerScratch = createQuantizerScratch(q, segmentQ)
   const { baseQuantizers, fineQuantizers, scratch } = quantizerScratch
+  scratch.graphic = graphic
   const { scores } = scratch
   const yPlane = createPlane(columns * 16, 16)
   const uPlane = createPlane(columns * 8, 8)
@@ -1670,9 +1797,40 @@ const encodeVp8 = (
       const reserveHeader =
         usedHeader + (segmented ? 18 : 7) * Math.ceil(remaining / 16) + 256 >
         maxPredictionPartitionLength
+      const chromaOut = uPlane.origin + column * 8
+      prepareEdges(uPlane, chromaOut, 8, row, column)
+      prepareEdges(vPlane, chromaOut, 8, row, column)
+      const uDc = squareDc(uPlane, chromaOut, row, column, 8)
+      const vDc = squareDc(vPlane, chromaOut, row, column, 8)
+      // The first block has no reconstructed neighbors: its default DC
+      // predictor is middle gray. Seed the prediction planes from the source.
+      if (
+        (row !== 0 || column !== 0) &&
+        alpha &&
+        invisibleBlock(alpha, width, height, column * 16, row * 16)
+      ) {
+        predictSquareInto(yPlane, yOffset, 16, 0, yPredictDc)
+        predictSquareInto(uPlane, chromaOut, 8, 0, uDc)
+        predictSquareInto(vPlane, chromaOut, 8, 0, vDc)
+        aboveModes.fill(0, column * 4, column * 4 + 4)
+        leftModes.fill(0)
+        scratch.ends.fill(0)
+        entropy.write(0, 0, smooth, scratch, left, aboveContext, remaining === 1)
+        continue
+      }
       const yMode = reserveHeader
         ? 0
-        : chooseLumaMode(yPadded, yStart, paddedYWidth, yPlane, yOffset, yPredictDc, yAc, scores)
+        : chooseLumaMode(
+            yPadded,
+            yStart,
+            paddedYWidth,
+            yPlane,
+            yOffset,
+            yPredictDc,
+            yAc,
+            graphic,
+            scores,
+          )
       if (yMode !== blockPrediction) {
         encodeLuma16(yPadded, yStart, paddedYWidth, yPlane, yOffset, yMode, yPredictDc, scratch)
         const mapped = macroToSubMode[yMode] ?? 0
@@ -1694,11 +1852,6 @@ const encodeVp8 = (
         )
       }
       const chromaStart = cBase + column * 8
-      const chromaOut = uPlane.origin + column * 8
-      prepareEdges(uPlane, chromaOut, 8, row, column)
-      prepareEdges(vPlane, chromaOut, 8, row, column)
-      const uDc = squareDc(uPlane, chromaOut, row, column, 8)
-      const vDc = squareDc(vPlane, chromaOut, row, column, 8)
       for (let mode = 0; mode < 4; mode++)
         scores[mode] = ((squareModeCost[mode] ?? 0) * uvAc * uvAc) / 64
       scoreChromaModes(scores, uPadded, chromaStart, paddedCWidth, uPlane, chromaOut, uvCosts, uDc)
@@ -1822,6 +1975,45 @@ const writeRgb8Pair = (
   }
 }
 
+// VP8 shares one chroma sample between four pixels. Extend a visible
+// neighbor's RGB into transparent runs before downsampling to avoid
+// blending an invisible background color into the visible contour.
+const extendTransparentRows = (
+  source: Uint8Array,
+  output: Uint8Array,
+  rowBytes: number,
+  stride: number,
+  height: number,
+): void => {
+  if (stride === rowBytes) output.set(source)
+  for (let y = 0; y < height; y++) {
+    const src = y * stride
+    const dest = y * rowBytes
+    if (stride !== rowBytes) output.set(source.subarray(src, src + rowBytes), dest)
+    for (let x = 0; x < rowBytes; ) {
+      if (source[src + x + 3] !== 0) {
+        x += 4
+        continue
+      }
+      const start = x
+      while (x < rowBytes && source[src + x + 3] === 0) x += 4
+      if (x - start === rowBytes) {
+        output.fill(0, dest, dest + rowBytes)
+        break
+      }
+      const left = src + (start === 0 ? x : start - 4)
+      const right = x === rowBytes ? left : src + x
+      const mid = start + Math.ceil((x - start) / 8) * 4
+      for (let i = start; i < x; i += 4) {
+        const neighbor = i < mid ? left : right
+        output[dest + i] = source[neighbor] ?? 0
+        output[dest + i + 1] = source[neighbor + 1] ?? 0
+        output[dest + i + 2] = source[neighbor + 2] ?? 0
+      }
+    }
+  }
+}
+
 const channels = (format: PixelFormat): number =>
   format === 'gray8' ? 1 : format === 'rgb8' ? 3 : format === 'rgba8' ? 4 : 0
 const uint24 = (data: Uint8Array, offset: number, value: number): void => {
@@ -1848,6 +2040,7 @@ export class LossyWebpEncoder implements ImageEncoder {
   readonly #pendingRgb: Uint8Array | undefined
   readonly #alpha: Uint8Array | undefined
   readonly #kernel: WebpKernel | undefined
+  #rgbaScratch: Uint8Array | undefined
   #hasPendingRgb = false
   #hasAlpha = false
   #expectedY = 0
@@ -1931,11 +2124,34 @@ export class LossyWebpEncoder implements ImageEncoder {
       this.#expectedY += block.height
       return
     }
+    if (this.#channels === 4) {
+      // Limit the copy used to extend colors into fully transparent pixels.
+      for (let row = 0; row < block.height; row += 16) {
+        const height = Math.min(16, block.height - row)
+        const start = row * block.stride
+        const data = block.data.subarray(start, start + (height - 1) * block.stride + rowBytes)
+        let hasTransparent = false
+        for (let y = 0; y < height && !hasTransparent; y++)
+          for (let x = 3; x < rowBytes; x += 4)
+            if (data[y * block.stride + x] === 0) {
+              hasTransparent = true
+              break
+            }
+        if (hasTransparent) {
+          this.#rgbaScratch ??= new Uint8Array(rowBytes * Math.min(16, this.#height))
+          extendTransparentRows(data, this.#rgbaScratch, rowBytes, block.stride, height)
+          this.#writeYuv(this.#rgbaScratch, rowBytes, height, chromaWidth)
+        } else this.#writeYuv(data, block.stride, height, chromaWidth)
+      }
+    } else this.#writeYuv(block.data, block.stride, block.height, chromaWidth)
+  }
+
+  #writeYuv(data: Uint8Array, stride: number, height: number, chromaWidth: number): void {
     const accelerated = this.#kernel?.vp8RgbToYuv420(
-      block.data,
-      block.stride,
+      data,
+      stride,
       this.#width,
-      block.height,
+      height,
       this.#channels as 1 | 3 | 4,
       this.#expectedY,
     )
@@ -1972,12 +2188,12 @@ export class LossyWebpEncoder implements ImageEncoder {
       const uAcc = this.#uAcc
       const vAcc = this.#vAcc
       if (!uAcc || !vAcc) throw invalidInput('WebP encoder is missing chroma accumulators')
-      for (let row = 0; row < block.height; row += 1) {
+      for (let row = 0; row < height; row += 1) {
         for (let x = 0; x < this.#width; x += 1) {
-          const source = row * block.stride + x * this.#channels
-          const red = block.data[source] ?? 0
-          const green = this.#channels === 1 ? red : (block.data[source + 1] ?? 0)
-          const blue = this.#channels === 1 ? red : (block.data[source + 2] ?? 0)
+          const source = row * stride + x * this.#channels
+          const red = data[source] ?? 0
+          const green = this.#channels === 1 ? red : (data[source + 1] ?? 0)
+          const blue = this.#channels === 1 ? red : (data[source + 2] ?? 0)
           const y = this.#expectedY + row
           this.#y[y * this.#width + x] = clampByte(
             ((66 * red + 129 * green + 25 * blue + 128) >> 8) + 16,
@@ -1989,14 +2205,14 @@ export class LossyWebpEncoder implements ImageEncoder {
           vAcc[chroma] =
             (vAcc[chroma] ?? 0) + clampByte(((112 * red - 94 * green - 18 * blue + 128) >> 8) + 128)
           if (this.#alpha) {
-            const alpha = block.data[source + 3] ?? 0
+            const alpha = data[source + 3] ?? 0
             this.#alpha[y * this.#width + x] = alpha
             this.#hasAlpha ||= alpha !== 255
           }
         }
       }
     }
-    this.#expectedY += block.height
+    this.#expectedY += height
   }
 
   async finish(): Promise<void> {
@@ -2028,8 +2244,8 @@ export class LossyWebpEncoder implements ImageEncoder {
       ? finalizeChroma(vAcc, this.#width, this.#height, chromaWidth, chromaHeight)
       : this.#v
     if (!u || !v) throw invalidInput('WebP encoder is missing chroma planes')
-    const vp8 = encodeVp8(this.#width, this.#height, this.#y, u, v, this.#quality)
     const alpha = this.#hasAlpha ? this.#alpha : undefined
+    const vp8 = encodeVp8(this.#width, this.#height, this.#y, u, v, this.#quality, alpha)
     // ALPH header 1 selects VP8L compression with no filtering or level
     // reduction, so alpha stays exact. Raw alpha (header 0) is kept when
     // compression does not make it smaller.

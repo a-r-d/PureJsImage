@@ -449,10 +449,14 @@ const chrominanceDcCodes = huffmanCodes(chrominanceDcCounts, chrominanceDcValues
 const chrominanceAcCodes = baselineAcCodes(chrominanceAcCounts, chrominanceAcValues)
 
 class ByteWriter {
-  #bytes = new Uint8Array(8_192)
+  #bytes: Uint8Array
   #length = 0
   #pending = 0
   #pendingBits = 0
+
+  constructor(capacity = 8_192) {
+    this.#bytes = new Uint8Array(capacity)
+  }
 
   get length(): number {
     return this.#length
@@ -475,6 +479,10 @@ class ByteWriter {
 
   bytes(values: Uint8Array): void {
     for (const value of values) this.byte(value)
+  }
+
+  copyPrefixTo(target: ByteWriter, length: number): void {
+    target.bytes(this.#bytes.subarray(0, length))
   }
 
   bits(value: number, length: number): void {
@@ -544,6 +552,14 @@ const writeHuffmanTables = (
     )
   }
 }
+
+// The baseline Huffman tables are constant. Keeping their writer also keeps
+// the hidden class used by V8's optimized entropy loop live between images.
+const baselineHuffmanTables = new ByteWriter(416)
+writeTable(baselineHuffmanTables, 0, 0, luminanceDcCounts, luminanceDcValues)
+writeTable(baselineHuffmanTables, 1, 0, luminanceAcCounts, luminanceAcValues)
+writeTable(baselineHuffmanTables, 0, 1, chrominanceDcCounts, chrominanceDcValues)
+writeTable(baselineHuffmanTables, 1, 1, chrominanceAcCounts, chrominanceAcValues)
 
 const jpegHeader = (
   width: number,
@@ -630,14 +646,10 @@ const jpegHeader = (
   }
 
   if (!progressive) {
+    const length = grayscale ? 210 : 418
     writer.word(0xffc4)
-    writer.word(grayscale ? 210 : 418)
-    writeTable(writer, 0, 0, luminanceDcCounts, luminanceDcValues)
-    writeTable(writer, 1, 0, luminanceAcCounts, luminanceAcValues)
-    if (!grayscale) {
-      writeTable(writer, 0, 1, chrominanceDcCounts, chrominanceDcValues)
-      writeTable(writer, 1, 1, chrominanceAcCounts, chrominanceAcValues)
-    }
+    writer.word(length)
+    baselineHuffmanTables.copyPrefixTo(writer, length - 2)
   }
 
   if (restartInterval > 0) {
@@ -1296,6 +1308,25 @@ const fillChroma420 = (
   }
 }
 
+// Keep the pixel loop optimized even after the encoder that warmed it up is collected.
+const flattenRgbaRow = (
+  pixels: DataView,
+  rows: Uint8Array,
+  targetOffset: number,
+  background: readonly [number, number, number],
+): void => {
+  const [red, green, blue] = background
+  for (let input = 0, output = targetOffset; input < pixels.byteLength; input += 4, output += 3) {
+    const pixel = pixels.getUint32(input, true)
+    const alpha = pixel >>> 24
+    const inverse = 255 - alpha
+    // An integer numerator divided by 255 rounds up from remainder 128.
+    rows[output] = (((pixel & 255) * alpha + red * inverse + 127) / 255) | 0
+    rows[output + 1] = ((((pixel >>> 8) & 255) * alpha + green * inverse + 127) / 255) | 0
+    rows[output + 2] = ((((pixel >>> 16) & 255) * alpha + blue * inverse + 127) / 255) | 0
+  }
+}
+
 class JpegEncoder implements ImageEncoder {
   readonly #sink: ImageSink
   readonly #width: number
@@ -1412,21 +1443,7 @@ class JpegEncoder implements ImageEncoder {
       this.#rows.set(source.subarray(sourceOffset, sourceOffset + rowBytes), targetOffset)
     } else {
       const pixels = new DataView(source.buffer, source.byteOffset + sourceOffset, this.#width * 4)
-      const [red, green, blue] = this.#background
-      const rows = this.#rows
-      for (
-        let input = 0, output = targetOffset;
-        input < pixels.byteLength;
-        input += 4, output += 3
-      ) {
-        const pixel = pixels.getUint32(input, true)
-        const alpha = pixel >>> 24
-        const inverse = 255 - alpha
-        // An integer numerator divided by 255 rounds up from remainder 128.
-        rows[output] = (((pixel & 255) * alpha + red * inverse + 127) / 255) | 0
-        rows[output + 1] = ((((pixel >>> 8) & 255) * alpha + green * inverse + 127) / 255) | 0
-        rows[output + 2] = ((((pixel >>> 16) & 255) * alpha + blue * inverse + 127) / 255) | 0
-      }
+      flattenRgbaRow(pixels, this.#rows, targetOffset, this.#background)
     }
     this.#bufferedRows += 1
   }

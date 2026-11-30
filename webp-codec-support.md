@@ -138,6 +138,8 @@ source because lossless WebP can be larger than PNG on photographic content.
   in that sample and the flags save bytes
 - [x] Two segments, with a finer quantizer for smooth-gradient macroblocks
 - [x] Normal loop filter on textured images, at a level set from the quantizer
+- [x] Hidden color under fully transparent pixels filled from nearby visible
+  pixels, so edges and transparent areas cost fewer bits
 - [x] Public `image.webp()` and `image.encode('webp')` APIs
 
 ### Lossy planned

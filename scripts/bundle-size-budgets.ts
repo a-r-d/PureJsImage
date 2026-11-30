@@ -95,7 +95,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // selection in the lossy encoder and bilinear chroma upsampling in the decoder.
   // 2026-11-27: raised from 145,000 to 152,000 bytes, owner approved, for the lossy encoder's loop
   // filter, segments, learned coefficient probabilities, and skip flags.
-  'scientific-reader-webp': { baselineMinifiedBytes: 106_317, maxMinifiedBytes: 152_000 },
+  // 2026-11-30: raised from 152,000 to 154,000 bytes, owner approved, for filling hidden color
+  // under transparent pixels, thin-line prediction, and compact skip records in the encoder.
+  'scientific-reader-webp': { baselineMinifiedBytes: 106_317, maxMinifiedBytes: 154_000 },
   'scientific-reader-bmp': { baselineMinifiedBytes: 44_120, maxMinifiedBytes: 57_356 },
   'scientific-reader-jp2': { baselineMinifiedBytes: 93_696, maxMinifiedBytes: 121_805 },
   'scientific-reader-rpl': { baselineMinifiedBytes: 41_135, maxMinifiedBytes: 53_500 },

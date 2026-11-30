@@ -5,6 +5,7 @@ import { createWasmWebpAccelerator } from '../src/accelerator-entries/wasm-webp-
 import { pngCodec } from '../src/codecs/png.ts'
 import { webpCodec } from '../src/codecs/webp.ts'
 import { createNodeImageLibrary } from '../src/node-image.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
 
 const reference = createNodeImageLibrary([pngCodec, webpCodec])
 const accelerated = createNodeImageLibrary([
@@ -42,4 +43,68 @@ it('resets the frame model between tiny, sparse and dense interleaved encodes', 
       }
     }),
   )
+})
+
+it('keeps hidden colors out of lossy chroma at transparent run edges', async () => {
+  const width = 73
+  const height = 37
+  const encode = async (hidden: number) => {
+    const input = new PNG({ width, height })
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = 4 * (y * width + x)
+        const visible = y > 3 && y < 32 && ((x > 8 && x < 22) || (x > 38 && x < 65))
+        input.data[i] = visible ? 196 : (hidden + x * y) & 255
+        input.data[i + 1] = visible ? 55 : (hidden + y) & 255
+        input.data[i + 2] = visible ? 36 : hidden
+        input.data[i + 3] = visible ? (x < 22 ? 1 : 231) : 0
+      }
+    }
+    const png = PNG.sync.write(input)
+    const encoded = await (await reference.open(png)).webp({ quality: 75 }).toBuffer()
+    expect(
+      Buffer.compare(await (await accelerated.open(png)).webp({ quality: 75 }).toBuffer(), encoded),
+    ).toBe(0)
+    const decoded = await sharp(encoded).ensureAlpha().raw().toBuffer()
+    expect(
+      Buffer.compare(
+        decoded,
+        PNG.sync.read(await (await reference.open(encoded)).png().toBuffer()).data,
+      ),
+    ).toBe(0)
+    const alpha = (_: number, i: number) => i % 4 === 3
+    expect(decoded.filter(alpha)).toEqual(input.data.filter(alpha))
+
+    const sink = new Uint8ArraySink()
+    const encoder = await webpCodec.createEncoder?.(sink, {
+      width,
+      height,
+      pixelFormat: 'rgba8',
+      options: { quality: 75 },
+      metadata: {},
+    })
+    if (!encoder) throw new Error('Missing WebP encoder')
+    const stride = 4 * width + 3
+    const padded = new Uint8Array(height * stride).fill(255)
+    for (let y = 0; y < height; y++)
+      padded.set(input.data.subarray(4 * width * y, 4 * width * (y + 1)), stride * y)
+    const original = padded.slice()
+    for (let y = 0; y < height; y += 17) {
+      const rows = Math.min(17, height - y)
+      await encoder.write({
+        data: padded.subarray(y * stride),
+        x: 0,
+        y,
+        width,
+        height: rows,
+        stride,
+        format: 'rgba8',
+      })
+    }
+    await encoder.finish()
+    expect(Buffer.compare(sink.toUint8Array(), encoded)).toBe(0)
+    expect(padded).toEqual(original)
+    return encoded
+  }
+  expect(Buffer.compare(await encode(0), await encode(217))).toBe(0)
 })

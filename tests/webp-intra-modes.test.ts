@@ -236,3 +236,21 @@ it('signals profitable skip flags in a mostly flat frame and decodes exactly', a
   const ours = PNG.sync.read(await (await Image.open(encoded)).png().toBuffer())
   expect(Buffer.compare(oracle, ours.data)).toBe(0)
 })
+
+it('signals skip on sparse frames larger than 65,536 individual EOB records', async () => {
+  const width = 881
+  const height = 801
+  const png = new PNG({ width, height })
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const mark = y > 500 && y < 519 && x > 404 && x < 443
+      const i = 4 * (y * width + x)
+      png.data.fill(mark ? 32 : 180, i, i + 3)
+      png.data[i + 3] = 255
+    }
+  }
+  const encoded = await (await Image.open(PNG.sync.write(png))).webp({ quality: 75 }).toBuffer()
+  expect(predictionModes(encoded, width, height).skipped).toBeGreaterThan(2600)
+  const ours = PNG.sync.read(await (await Image.open(encoded)).png().toBuffer()).data
+  expect(Buffer.compare(ours, await sharp(encoded).ensureAlpha().raw().toBuffer())).toBe(0)
+})

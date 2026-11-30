@@ -1160,6 +1160,10 @@
         },
         {
           "status": "supported",
+          "text": "Hidden color under fully transparent pixels filled from nearby visible pixels, so edges and transparent areas cost fewer bits"
+        },
+        {
+          "status": "supported",
           "text": "Public `image.webp()` and `image.encode('webp')` APIs"
         },
         {

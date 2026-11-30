@@ -654,6 +654,21 @@ fn box_add_row<const C: usize>(
     }
 }
 
+fn box_rgb_four(source: &[u8], previous: &[f64], next: &mut [f64], first: bool) {
+    let (groups, _) = source.as_chunks::<12>();
+    let (previous, _) = previous.as_chunks::<3>();
+    let (next, _) = next.as_chunks_mut::<3>();
+    for ((group, prev), out) in groups.iter().zip(previous).zip(next) {
+        for c in 0..3 {
+            let sum = u32::from(group[c])
+                + u32::from(group[3 + c])
+                + u32::from(group[6 + c])
+                + u32::from(group[9 + c]);
+            out[c] = f64::from(sum) + if first { 0. } else { prev[c] };
+        }
+    }
+}
+
 // Four RGBA pixels have channel sums below 4 * 255 * 255. Accumulate
 // these exact products in integer registers before adding the previous rows.
 fn box_rgba_four(source: &[u8], previous: &[f64], next: &mut [f64], first: bool) {
@@ -684,7 +699,9 @@ pub extern "C" fn box_add(previous: usize, first: u32) -> u32 {
         }
         let [a, z] = &mut b.sums;
         let (prev, next) = if previous == 0 { (a, z) } else { (z, a) };
-        if b.channels == 3 {
+        if b.channels == 3 && b.factor == 4 {
+            box_rgb_four(&b.source, prev, next, first != 0);
+        } else if b.channels == 3 {
             box_add_row::<3>(&b.source, b.factor, prev, next, first != 0);
         } else if b.factor == 4 {
             box_rgba_four(&b.source, prev, next, first != 0);
@@ -702,6 +719,15 @@ pub extern "C" fn box_write(slot: usize, rows: u32) -> u32 {
             return 0;
         }
         let area = b.factor as f64 * f64::from(rows);
+        if b.channels == 3 && rows.is_power_of_two() {
+            // Both dimensions of this box are powers of two. Multiplication
+            // by the reciprocal gives the same mean as division for every sum.
+            let scale = area.recip();
+            for (dst, sum) in b.output.iter_mut().zip(&b.sums[slot]) {
+                *dst = byte(sum * scale);
+            }
+            return 1;
+        }
         for (sum, out) in b.sums[slot]
             .chunks_exact(b.channels)
             .zip(b.output.chunks_exact_mut(b.channels))

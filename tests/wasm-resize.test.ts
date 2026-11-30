@@ -286,6 +286,34 @@ it('isolates simultaneous pipelines and registers the filter on the public libra
 
 describe.each(['scalar', 'simd'] as const)('box shrink %s', (variant) => {
   const wasm = createWasmResizeAccelerator({ variant })
+  it('rounds four-pixel RGB box sums at the half-byte boundary', async () => {
+    const levels = [0, 1, 63, 128, 200, 254, 255]
+    const width = levels.length * 4
+    const box = await wasm.createBox?.(width, 'rgb8', 4)
+    if (!box) throw new Error('Expected WASM RGB box')
+    for (const rows of [4, 1, 3]) {
+      const area = 4 * rows
+      const sums = Uint32Array.from(
+        levels.flatMap((level) =>
+          [-1, 0, 1].map((delta) => Math.min(255 * area, level * area + area / 2 + delta)),
+        ),
+      )
+      for (let y = 0; y < rows; y++) {
+        const source = Uint8Array.from({ length: width * 3 }, (_, i) => {
+          const sum = sums[3 * Math.floor(i / 12) + (i % 3)] ?? 0
+          const sample = y * 4 + (Math.floor(i / 3) % 4)
+          return Math.floor(sum / area) + Number(sample < sum % area)
+        })
+        box.add(source, y === 0)
+      }
+      const output = new Uint8Array(sums.length)
+      box.write(rows, output, 0)
+      expect(Array.from(box.sums)).toEqual(Array.from(sums))
+      expect(output).toEqual(Uint8Array.from(sums, (sum) => Math.round(sum / area)))
+    }
+    box.release?.()
+  })
+
   it('matches full and partial box stages including one-axis groups', async () => {
     for (const format of ['rgba8', 'rgb8'] as const) {
       for (const [width, height] of [
