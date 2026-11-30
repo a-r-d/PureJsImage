@@ -6,6 +6,12 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- Lossy WebP encoding is faster with byte-identical files. The encoder no longer copies transform
+  buffers for each candidate, rounds signed coefficients directly, shortens the boolean coder's
+  hot path, reuses color conversion for repeated RGB pixels, and keeps only the edges later
+  predictors need for fully transparent blocks. The transparent logo encodes in 36 ms instead of
+  49 ms in TypeScript; the 1200 px photo takes 230 ms instead of 244 ms with the WASM
+  accelerators; resizing the 36-frame animated WebP takes 4.6% to 6% less time on both engines.
 - The lossy WebP encoder writes much smaller files for graphics. It fills the hidden color under
   fully transparent pixels from nearby visible pixels, as libwebp does by default, predicts thin
   lines better, and stores empty blocks more compactly so larger images can use skip flags. At

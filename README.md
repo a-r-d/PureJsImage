@@ -541,10 +541,10 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
 | Core API | 22.1 KiB | 7.5 KiB | 6.7 KiB |
-| Common web codecs | 728.3 KiB | 269.4 KiB | 222.9 KiB |
-| All stable codecs | 1520.4 KiB | 531.8 KiB | 427.3 KiB |
+| Common web codecs | 728.9 KiB | 269.6 KiB | 222.9 KiB |
+| All stable codecs | 1521.0 KiB | 532.1 KiB | 427.5 KiB |
 | Scientific platform | 212.7 KiB | 61.6 KiB | 52.0 KiB |
-| All scientific readers | 1301.1 KiB | 382.0 KiB | 305.1 KiB |
+| All scientific readers | 1301.7 KiB | 382.3 KiB | 305.3 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
 | All Geo readers | 643.5 KiB | 195.8 KiB | 159.1 KiB |
 
@@ -560,10 +560,10 @@ Generated for purejsimage 0.19.0. Use these imports to select an entry point; th
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 22.1 KiB | 7.5 KiB | 6.7 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 728.3 KiB | 269.4 KiB | 222.9 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1520.4 KiB | 531.8 KiB | 427.3 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 728.9 KiB | 269.6 KiB | 222.9 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1521.0 KiB | 532.1 KiB | 427.5 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 212.7 KiB | 61.6 KiB | 52.0 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1301.1 KiB | 382.0 KiB | 305.1 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1301.7 KiB | 382.3 KiB | 305.3 KiB |
 
 The 10 optional JPEG, PNG, WebP, and resize accelerator assets total 344.8 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

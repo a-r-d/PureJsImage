@@ -111,6 +111,25 @@ const sample = (
 }
 
 describe('WebP encode baselines', { timeout: 30_000 }, () => {
+  it('keeps the lossy photo and graphic bitstreams at two quantizer settings', async () => {
+    for (const [source, low, high] of [
+      [
+        photoPng(),
+        'a4fe5d8103bf108758b689eab5c5b4c7875a9b79527f3bef1911cb075ed7e877',
+        '05e1e5fcb112878c2c357c0781f56b99a228e1133302b30538344bfef113e66f',
+      ],
+      [
+        logoRgba(),
+        '2c4f1bae63cffc3d6a0fccf5d95df4228792505c75cac836786ce0e61059a51e',
+        '476cf18b05168caa95adf66de1dfa642ba3cba2465749e8fd7f79b6493ba674c',
+      ],
+    ] as const) {
+      const image = await Image.open(source)
+      expect(sha256(await image.webp({ quality: 40 }).toBuffer())).toBe(low)
+      expect(sha256(await image.webp({ quality: 80 }).toBuffer())).toBe(high)
+    }
+  })
+
   it('encodes deterministic lossy and lossless bitstreams for the same pixels', async () => {
     const source = oddRgba()
     const image = await Image.open(source)

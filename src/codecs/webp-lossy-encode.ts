@@ -97,6 +97,10 @@ class BooleanEncoder {
       this.#bitCount -= shift
       return
     }
+    this.#emit(shift)
+  }
+
+  #emit(shift: number): void {
     // The coder emits at most one byte per symbol. Carry into the prior
     // byte before exposing the next eight bits of the lower interval bound.
     if (this.#bottom >>> (32 - this.#bitCount)) this.#carry()
@@ -525,9 +529,11 @@ const quantize = (
     const index = zigzag[position] ?? 0
     const value = input[index] ?? 0
     const inverse = position === 0 ? inverseDc : inverseAc
-    const magnitude = Math.min(2114, Math.floor(Math.abs(value) * inverse + 0.5))
-    output[outputOffset + index] = value < 0 ? -magnitude : magnitude
-    if (magnitude !== 0) end = position + 1
+    // Bias away from zero before truncation. The largest Walsh magnitude
+    // is 16320 with a step of at least 8, within the VP8 token range.
+    const level = (value * inverse + (value >> 31) + 0.5) | 0
+    output[outputOffset + index] = level
+    if (level !== 0) end = position + 1
   }
   return end
 }
@@ -747,6 +753,21 @@ const predictSquareInto = (
     else
       for (let x = 0; x < size; x++) data[row + x] = clampByte(left + (data[top + x] ?? 0) - corner)
   }
+}
+
+// An invisible macroblock has no residuals. Later predictors read only
+// its right column and bottom row from the reconstruction plane.
+const storeDcEdges = (
+  plane: ReconstructionPlane,
+  offset: number,
+  size: number,
+  dc: number,
+): void => {
+  for (let y = 0; y < size - 1; y++) {
+    plane.data[offset + size - 1] = dc
+    offset += plane.stride
+  }
+  plane.data.fill(dc, offset, offset + size)
 }
 
 const residual4 = (
@@ -1176,9 +1197,17 @@ const chooseSubMode = (
       subCosts[context * 10 + mode] ?? 0,
     )
     if (directionalScore <= dcScore) return mode
-    bestDct.set(transformed)
+    // Keep the winning DC transform in place for quantization.
+    scratch.bestDct = transformed
+    scratch.transformed = bestDct
   }
-  for (let y = 0; y < 4; y++) data.fill(dc, out + y * stride, out + y * stride + 4)
+  for (let y = 0; y < 4; y++) {
+    const row = out + y * stride
+    data[row] = dc
+    data[row + 1] = dc
+    data[row + 2] = dc
+    data[row + 3] = dc
+  }
   return flat ? (flatSubModes[context] ?? 0) : 0
 }
 
@@ -1338,7 +1367,7 @@ const encodeLuma4 = (
   scratch: MacroblockScratch,
 ): void => {
   const { yDc, yAc } = scratch.quantizers
-  const { coefficients, dctTemporary, reconstructed, bestDct } = scratch
+  const { coefficients, dctTemporary, reconstructed } = scratch
   // Rightmost subblocks in every subblock row use the same four
   // above-right samples from the macroblock above (section 12.3).
   const aboveRight = yOffset - yPlane.stride + 16
@@ -1363,6 +1392,7 @@ const encodeLuma4 = (
     aboveModes[ai] = mode
     leftModes[li] = mode
     const coefficientOffset = block * 16
+    const bestDct = scratch.bestDct
     let end = quantize(
       bestDct,
       scratch.quantizers.inverseYDc,
@@ -1809,9 +1839,9 @@ const encodeVp8 = (
         alpha &&
         invisibleBlock(alpha, width, height, column * 16, row * 16)
       ) {
-        predictSquareInto(yPlane, yOffset, 16, 0, yPredictDc)
-        predictSquareInto(uPlane, chromaOut, 8, 0, uDc)
-        predictSquareInto(vPlane, chromaOut, 8, 0, vDc)
+        storeDcEdges(yPlane, yOffset, 16, yPredictDc)
+        storeDcEdges(uPlane, chromaOut, 8, uDc)
+        storeDcEdges(vPlane, chromaOut, 8, vDc)
         aboveModes.fill(0, column * 4, column * 4 + 4)
         leftModes.fill(0)
         scratch.ends.fill(0)
@@ -2014,6 +2044,53 @@ const extendTransparentRows = (
   }
 }
 
+// A transparent-color extension or a flat fill repeats the same RGB
+// across a scanline. Alpha can still vary independently at every pixel.
+const writeRgbaYuv = (
+  data: Uint8Array,
+  stride: number,
+  width: number,
+  height: number,
+  firstY: number,
+  yPlane: Uint8Array,
+  uAcc: Uint16Array,
+  vAcc: Uint16Array,
+  alpha: Uint8Array,
+): boolean => {
+  const pixels = new DataView(data.buffer, data.byteOffset, data.byteLength)
+  const chromaWidth = Math.ceil(width / 2)
+  let opacity = 255
+  let lastRgb = -1
+  let luma = 0
+  let u = 0
+  let v = 0
+  for (let row = 0; row < height; row++) {
+    const start = row * stride
+    const dest = (firstY + row) * width
+    const chroma = ((firstY + row) >> 1) * chromaWidth
+    for (let x = 0; x < width; x++) {
+      const pixel = pixels.getUint32(start + 4 * x, true)
+      const rgb = pixel & 0xffffff
+      if (rgb !== lastRgb) {
+        const red = rgb & 255
+        const green = (rgb >>> 8) & 255
+        const blue = rgb >>> 16
+        luma = ((66 * red + 129 * green + 25 * blue + 128) >> 8) + 16
+        u = ((-38 * red - 74 * green + 112 * blue + 128) >> 8) + 128
+        v = ((112 * red - 94 * green - 18 * blue + 128) >> 8) + 128
+        lastRgb = rgb
+      }
+      yPlane[dest + x] = luma
+      alpha[dest + x] = pixel >>> 24
+      opacity &= pixel >>> 24
+      const index = chroma + (x >> 1)
+      uAcc[index] = (uAcc[index] ?? 0) + u
+      vAcc[index] = (vAcc[index] ?? 0) + v
+    }
+  }
+  return opacity !== 255
+}
+
 const channels = (format: PixelFormat): number =>
   format === 'gray8' ? 1 : format === 'rgb8' ? 3 : format === 'rgba8' ? 4 : 0
 const uint24 = (data: Uint8Array, offset: number, value: number): void => {
@@ -2188,6 +2265,22 @@ export class LossyWebpEncoder implements ImageEncoder {
       const uAcc = this.#uAcc
       const vAcc = this.#vAcc
       if (!uAcc || !vAcc) throw invalidInput('WebP encoder is missing chroma accumulators')
+      if (this.#alpha) {
+        const hasAlpha = writeRgbaYuv(
+          data,
+          stride,
+          this.#width,
+          height,
+          this.#expectedY,
+          this.#y,
+          uAcc,
+          vAcc,
+          this.#alpha,
+        )
+        this.#hasAlpha ||= hasAlpha
+        this.#expectedY += height
+        return
+      }
       for (let row = 0; row < height; row += 1) {
         for (let x = 0; x < this.#width; x += 1) {
           const source = row * stride + x * this.#channels
@@ -2204,11 +2297,6 @@ export class LossyWebpEncoder implements ImageEncoder {
             clampByte(((-38 * red - 74 * green + 112 * blue + 128) >> 8) + 128)
           vAcc[chroma] =
             (vAcc[chroma] ?? 0) + clampByte(((112 * red - 94 * green - 18 * blue + 128) >> 8) + 128)
-          if (this.#alpha) {
-            const alpha = data[source + 3] ?? 0
-            this.#alpha[y * this.#width + x] = alpha
-            this.#hasAlpha ||= alpha !== 255
-          }
         }
       }
     }
