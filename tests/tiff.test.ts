@@ -3448,6 +3448,42 @@ describe('TIFF codec', () => {
     expect(decoded.data).toEqual(pixels)
   })
 
+  it('reuses a released output block without changing any decoded row', async () => {
+    const width = 7
+    const height = 75
+    for (const channels of [3, 4] as const) {
+      const rowBytes = width * channels
+      const pixels = new Uint8Array(rowBytes * height)
+      for (let index = 0; index < pixels.length; index += 1) pixels[index] = (index * 7 + 3) & 0xff
+      const strips = [pixels.slice(0, rowBytes * 40), pixels.slice(rowBytes * 40)]
+      const source = tiffFixture({
+        width,
+        height,
+        bitsPerSample: channels === 3 ? [8, 8, 8] : [8, 8, 8, 8],
+        compression: 1,
+        photometric: 2,
+        rowsPerStrip: 40,
+        strips,
+        ...(channels === 4 ? { extraSamples: [2] } : {}),
+      })
+      if (!tiffCodec.createDecoder) throw new Error('TIFF decoder is unavailable')
+      const decoder = await tiffCodec.createDecoder(new MemorySource(source), defaultImageLimits)
+      expect(decoder.pixelFormat).toBe(channels === 3 ? 'rgb8' : 'rgba8')
+      const decoded = new Uint8Array(pixels.length)
+      const buffers = new Set<ArrayBufferLike>()
+      const heights: number[] = []
+      for await (const block of decoder.decode()) {
+        decoded.set(block.data.subarray(0, block.height * block.stride), block.y * rowBytes)
+        buffers.add(block.data.buffer)
+        heights.push(block.height)
+        block.release?.()
+      }
+      expect(heights).toEqual([32, 8, 32, 3])
+      expect(decoded).toEqual(pixels)
+      expect(buffers.size).toBe(1)
+    }
+  })
+
   it('rejects pixels and TIFF strategies outside the canonical encoding profile', async () => {
     const graySource = tiffFixture({
       width: 2,

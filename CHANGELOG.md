@@ -27,8 +27,11 @@ All notable changes to PureJsImage are documented in this file.
 - The TypeScript Lanczos resize computes two neighboring RGB outputs from shared reads and writes
   gray and RGB rows as consecutive bytes. Output is byte-identical. The 4000x3000 JPEG resized to
   1200 px takes 7% less time, the 1024 px MMS workflow 8% less, and crop after resize 10% less.
-- Adding `sharpen()` and `composite()` to the still-image stage loop makes the TypeScript TIFF to
-  JPEG workflow about 3% to 5% slower (2 to 3 ms on 57 ms). The WASM path is unchanged.
+- The TIFF decoder reuses its output block when the next pipeline step releases it, as the JPEG
+  decoder already did. Resizing a 4000x3000 RGB TIFF no longer allocates a new 384 KB block for
+  every 32 rows (36 MB per image). The TypeScript TIFF to 1000 px JPEG workflow takes 53 ms
+  instead of 64 ms with 21% lower peak memory, and it no longer switches between a 54 ms and a
+  63 ms speed from one process to the next. Output is byte-identical.
 - Lossy WebP encoding is faster with byte-identical files. The encoder no longer copies transform
   buffers for each candidate, rounds signed coefficients directly, shortens the boolean coder's
   hot path, reuses color conversion for repeated RGB pixels, and keeps only the edges later

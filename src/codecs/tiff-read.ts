@@ -4533,6 +4533,10 @@ class TiffDecoder implements ImageDecoder {
       (region.x + region.width - 1) / this.#description.segmentWidth,
     )
     const segmentColumns = lastSegmentColumn - firstSegmentColumn + 1
+    // A consumer that releases a block hands its buffer back for the next block. Every path
+    // below writes every output byte. A new 384 KB block per 32 rows made a 4000x3000 RGB
+    // resize touch 36 MB of fresh pages whenever malloc had returned earlier blocks to the system.
+    let recycledOutput: Uint8Array | undefined
 
     for (let segmentRow = firstSegmentRow; segmentRow <= lastSegmentRow; segmentRow += 1) {
       throwIfAborted(request.signal)
@@ -4660,7 +4664,13 @@ class TiffDecoder implements ImageDecoder {
 
       for (let imageY = intersectionStart; imageY < intersectionEnd; imageY += blockRows) {
         const rows = Math.min(blockRows, intersectionEnd - imageY)
-        const output = new Uint8Array(region.width * rows * outputBytesPerPixel)
+        const outputBytes = region.width * rows * outputBytesPerPixel
+        const buffer =
+          recycledOutput !== undefined && recycledOutput.byteLength >= outputBytes
+            ? recycledOutput
+            : new Uint8Array(outputBytes)
+        recycledOutput = undefined
+        const output = buffer.byteLength === outputBytes ? buffer : buffer.subarray(0, outputBytes)
         for (
           let segmentColumn = firstSegmentColumn;
           segmentColumn <= lastSegmentColumn;
@@ -4964,6 +4974,7 @@ class TiffDecoder implements ImageDecoder {
           }
         }
         throwIfAborted(request.signal)
+        let released = false
         yield {
           x: 0,
           y: imageY - region.y,
@@ -4975,6 +4986,11 @@ class TiffDecoder implements ImageDecoder {
           ...(this.#description.displayRanges
             ? { displayRanges: this.#description.displayRanges }
             : {}),
+          release: () => {
+            if (released) return
+            released = true
+            recycledOutput = buffer
+          },
         }
       }
     }
