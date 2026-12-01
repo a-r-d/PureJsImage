@@ -298,6 +298,19 @@ import SiteLayout from '../layouts/SiteLayout.astro'
             <article class="api-item" data-search-item><h3>crop(options)</h3><p>Crops to an integer rectangle. <code>x</code> and <code>y</code> may be zero; width and height must be positive. Out-of-bounds crops fail.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item><h3>resize(options)</h3><p>Resizes by one dimension or two. Supports contain, cover, fill, inside, and outside fits. Lanczos 3 is the default; nearest and bilinear sampling are available for explicit lower-cost resizing.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item><h3>window(options)</h3><p>Maps numeric grayscale samples to <code>gray8</code> through an explicit center and width, overriding the source's normal display range for this pipeline.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item>
+              <h3>sharpen(options?)</h3>
+              <p>Sharpens each gray or RGB channel independently on 8-bit images. Alpha stays unchanged. The Gaussian blur repeats border pixels. It looks ahead by three times sigma, rounded up to a whole number of rows. Call it after resize to sharpen at the output size.</p>
+              <p><code>sigma</code> controls the blur width in pixels (0.3 to 10, default 1). <code>amount</code> scales the difference from the blurred channel (0 to 10, default 1). <code>threshold</code> skips differences smaller than the given number of byte levels (0 to 255, default 0).</p>
+              <span class="returns">returns Image</span>
+            </article>
+            <article class="api-item" data-search-item>
+              <h3>composite(overlay, options?)</h3>
+              <p>Draws an encoded <code>Uint8Array</code> over an 8-bit gray, RGB, or straight-alpha RGBA base. The same registered codecs and input limits apply to the overlay. Only the visible overlay pixels are stored while the base rows stream. Each pixel uses one byte for gray, three for RGB, or four for RGBA. Blending uses encoded channel values. A gray base uses the overlay’s Rec. 709 luma.</p>
+              <p><code>gravity</code> defaults to <code>southeast</code>. Choose center, north, south, east, west, northeast, northwest, southeast, or southwest. Integer <code>left</code> and <code>top</code> offsets override gravity on their respective axes. Negative offsets clip the overlay. An overlay entirely outside the base leaves the image unchanged.</p>
+              <p><code>opacity</code> scales the overlay alpha from 0 to 1 (default 1). Both composite and sharpen operate on still images or a selected animation frame.</p>
+              <span class="returns">returns Image</span>
+            </article>
             <article class="api-item" data-search-item><h3>lut(options)</h3><p>Applies a 256-entry lookup table. <code>gray8</code> input may produce <code>gray8</code>, <code>rgb8</code>, or <code>rgba8</code>; <code>rgba8</code> input uses independent interleaved channel tables and remains <code>rgba8</code>.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item><h3>rotate(degrees, options?)</h3><p>Rotates clockwise by any finite number of degrees. Quarter turns are exact; other angles use bilinear sampling and expand the canvas.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item><h3>flip()</h3><p>Mirrors pixels vertically, from top to bottom.</p><span class="returns">returns Image</span></article>

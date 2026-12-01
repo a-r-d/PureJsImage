@@ -83,6 +83,7 @@ export interface BrowserCompatibilityHarness {
   orientation(): Promise<BrowserWorkflowResult>
   pngAlphaPipeline(): Promise<BrowserWorkflowResult>
   pngPaletteOutput(): Promise<BrowserWorkflowResult>
+  sharpenComposite(): Promise<BrowserWorkflowResult>
   gifAndIcoOutput(): Promise<BrowserWorkflowResult>
   animatedWebpOutput(): Promise<BrowserWorkflowResult>
   nativePngPrecision(): Promise<BrowserWorkflowResult>

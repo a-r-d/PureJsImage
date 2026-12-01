@@ -66,12 +66,15 @@ const inverseAdst4 = (input: Int32Array, offset: number): Int32Array => {
   return transformOutput
 }
 
-const reversedBits = (value: number, bits: number): number => {
-  let result = 0
-  for (let index = 0; index < bits; index += 1)
-    result |= ((value >> index) & 1) << (bits - 1 - index)
-  return result
-}
+// DCT and ADST lane permutations use at most six bits. Shorter lengths
+// select the high bits of the same reversed index.
+const reversedSixBits = Uint8Array.from({ length: 64 }, (_, value) => {
+  let reversed = 0
+  for (let bit = 0; bit < 6; bit += 1) reversed = (reversed << 1) | ((value >> bit) & 1)
+  return reversed
+})
+const reversedBits = (value: number, bits: number): number =>
+  (reversedSixBits[value] ?? 0) >> (6 - bits)
 
 const dctStages = <T>(
   values: T,
@@ -350,7 +353,13 @@ const parallelStagePlan = (bits: number, dct: boolean) => {
 const dctPlans = [2, 3, 4, 5, 6].map((bits) => parallelStagePlan(bits, true))
 const adstPlans = [3, 4].map((bits) => parallelStagePlan(bits, false))
 
-const runParallelStages = (values: Int32Array, width: number, bits: number, dct: boolean): void => {
+const runParallelStages = (
+  values: Int32Array,
+  width: number,
+  bits: number,
+  dct: boolean,
+  fuseDctOutput = false,
+): void => {
   const plan = dct ? dctPlans[bits - 2] : adstPlans[bits - 3]
   if (!plan) throw unsupportedOperation('Unsupported AV1 transform stages')
   const ops = plan.operations
@@ -363,7 +372,9 @@ const runParallelStages = (values: Int32Array, width: number, bits: number, dct:
       break
     }
   }
-  for (let op = 0; op < ops.length; op += 6) {
+  // The final DCT stage pairs each row with its mirror.
+  const end = fuseDctOutput ? ops.length - 6 * (1 << (bits - 1)) : ops.length
+  for (let op = 0; op < end; op += 6) {
     const left = ops[op] ?? 0
     const b = (ops[op + 1] ?? 0) * width
     if (left < 0) {
@@ -579,7 +590,7 @@ const dequantizeAv1Coefficients = (
   return dequantized
 }
 
-// A complete eight-bit destination can receive batched residuals directly.
+// A complete eight-bit destination can receive residuals directly.
 // Other transforms return their bounded residual block to the caller.
 export function inverseTransform(
   quantized: Int32Array,
@@ -679,6 +690,8 @@ export function inverseTransform(
         : Math.min(width, height) >= 8
           ? 1
           : 0
+  // Row outputs fit in a signed word at all supported bit depths. A zero shift needs no bias.
+  const rowRounding = (1 << rowShift) >> 1
   const rowClampMinimum = bitDepth === 8 ? -32768 : -(2 ** (bitDepth + 7))
   const rowClampMaximum = -rowClampMinimum - 1
   const columnClampMinimum = bitDepth === 8 ? -32768 : -(2 ** (bitDepth + 5))
@@ -714,7 +727,7 @@ export function inverseTransform(
         const signed = !rowUsesDct && (col & 1) !== 0 ? -value : value
         intermediate[destination + col] = Math.max(
           columnClampMinimum,
-          Math.min(columnClampMaximum, roundedShift(signed, rowShift)),
+          Math.min(columnClampMaximum, (signed + rowRounding) >> rowShift),
         )
       }
     }
@@ -737,7 +750,7 @@ export function inverseTransform(
         const rotated = clampTransform(roundedShift(dc * 2896, 12))
         const value = Math.max(
           columnClampMinimum,
-          Math.min(columnClampMaximum, roundedShift(rotated, rowShift)),
+          Math.min(columnClampMaximum, (rotated + rowRounding) >> rowShift),
         )
         intermediate.fill(value, targetOrigin, targetOrigin + width)
         continue
@@ -749,20 +762,42 @@ export function inverseTransform(
       for (let column = 0; column < width; column += 1) {
         intermediate[targetOrigin + column] = Math.max(
           columnClampMinimum,
-          Math.min(columnClampMaximum, roundedShift(transformed[column] ?? 0, rowShift)),
+          Math.min(columnClampMaximum, ((transformed[column] ?? 0) + rowRounding) >> rowShift),
         )
       }
     }
   }
   transformClampMinimum = columnClampMinimum
   transformClampMaximum = columnClampMaximum
-  const residual = residualScratch.subarray(0, width * height)
+  const residual = residualScratch
   if (batchColumns) {
     const bits = columnBits
     const values = intermediate
-    runParallelStages(values, width, bits, columnUsesDct)
+    const fuseDctOutput = columnUsesDct && target8 !== undefined
+    runParallelStages(values, width, bits, columnUsesDct, fuseDctOutput)
     const flipY = ((flippedRowMask >>> transformType) & 1) !== 0
     const flipX = ((flippedColumnMask >>> transformType) & 1) !== 0
+    if (columnUsesDct && target8) {
+      // Write both halves of the last butterfly straight into their prediction
+      // rows. A residual outside the stage clamp already saturates a byte.
+      const step = flipX ? -1 : 1
+      for (let r = 0; r < height / 2; r += 1) {
+        const mirror = height - 1 - r
+        const first = r * width
+        const second = mirror * width
+        let top = offset + r * stride + (flipX ? width - 1 : 0)
+        let bottom = top + (mirror - r) * stride
+        for (let col = 0; col < width; col += 1) {
+          const a = values[first + col] ?? 0
+          const b = values[second + col] ?? 0
+          target8[top] = (target8[top] ?? 0) + ((a + b + 8) >> 4)
+          target8[bottom] = (target8[bottom] ?? 0) + ((a - b + 8) >> 4)
+          top += step
+          bottom += step
+        }
+      }
+      return undefined
+    }
     for (let r = 0; r < height; r += 1) {
       const gray = r ^ (r >> 1)
       const origin = (columnUsesDct ? r : reversedBits(gray, bits)) * width
@@ -785,7 +820,7 @@ export function inverseTransform(
         )
       }
     }
-    return target8 ? undefined : residual
+    return target8 ? undefined : residual.subarray(0, width * height)
   }
   const columnInput = columnInputScratch
   columnInput.fill(0, activeRows, height)
@@ -798,23 +833,39 @@ export function inverseTransform(
       columnInput[row] = sample
       ac |= sample
     }
+    const targetColumn =
+      ((flippedColumnMask >>> transformType) & 1) !== 0 ? width - column - 1 : column
     if (ac === 0 && (dc === 0 || columnUsesDct)) {
       const value = roundedShift(clampTransform(roundedShift(dc * 2896, 12)), 4)
-      const targetColumn =
-        ((flippedColumnMask >>> transformType) & 1) !== 0 ? width - column - 1 : column
-      for (let row = 0; row < height; row += 1) residual[row * width + targetColumn] = value
+      if (target8) {
+        let index = offset + targetColumn
+        for (let row = 0; row < height; row += 1) {
+          target8[index] = (target8[index] ?? 0) + value
+          index += stride
+        }
+      } else {
+        for (let row = 0; row < height; row += 1) residual[row * width + targetColumn] = value
+      }
       continue
     }
     const transformed =
       columnUsesDct || columnUsesAdst
         ? oneDimensional(columnInput, 0, height, columnUsesAdst)
         : inverseIdentity(columnInput, 0, height)
+    const flipY = ((flippedRowMask >>> transformType) & 1) !== 0
+    if (target8) {
+      let index = offset + targetColumn + (flipY ? height - 1 : 0) * stride
+      const step = flipY ? -stride : stride
+      for (let row = 0; row < height; row += 1) {
+        target8[index] = (target8[index] ?? 0) + (((transformed[row] ?? 0) + 8) >> 4)
+        index += step
+      }
+      continue
+    }
     for (let row = 0; row < height; row += 1) {
-      const targetRow = ((flippedRowMask >>> transformType) & 1) !== 0 ? height - row - 1 : row
-      const targetColumn =
-        ((flippedColumnMask >>> transformType) & 1) !== 0 ? width - column - 1 : column
+      const targetRow = flipY ? height - row - 1 : row
       residual[targetRow * width + targetColumn] = roundedShift(transformed[row] ?? 0, 4)
     }
   }
-  return residual
+  return target8 ? undefined : residual.subarray(0, width * height)
 }

@@ -6,8 +6,8 @@ import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import type { DeflateEncoder, DeflateOptions, ImageRuntime } from '../runtime.ts'
 import type { ImageSink } from '../sink.ts'
 import { crc32 } from './crc32.ts'
-import { signature, scanlineBlockRows, bytesPerPixel } from './png-common.ts'
 import type { PngAcceleration, PngRowFilter } from './png.ts'
+import { bytesPerPixel, scanlineBlockRows, signature } from './png-common.ts'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -147,28 +147,26 @@ const filteredMagnitudeTable = Uint8Array.from({ length: 256 }, (_entry, value) 
 const filteredMagnitude = (value: number): number => filteredMagnitudeTable[value] ?? 0
 
 const chooseAdaptiveFilter = (
-  none: number,
+  row: DataView,
+  start: number,
+  end: number,
   sub: number,
   up: number,
   average: number,
-  paethScore: number,
+  paeth: number,
 ): 0 | 1 | 2 | 3 | 4 => {
-  let filter: 0 | 1 | 2 | 3 = 0
-  let score = none
-  if (sub < score) {
-    filter = 1
-    score = sub
+  const best = Math.min(sub, up, average, paeth)
+  // None wins ties. Stop summing its nonnegative magnitudes as soon as it loses.
+  let none = 0
+  for (let i = start; i < end; i += 1) {
+    none += filteredMagnitude(row.getUint8(i))
+    if (none > best) {
+      if (sub === best) return 1
+      if (up === best) return 2
+      return average === best ? 3 : 4
+    }
   }
-  if (up < score) {
-    filter = 2
-    score = up
-  }
-  if (average < score) {
-    filter = 3
-    score = average
-  }
-  if (paethScore < score) return 4
-  return filter
+  return 0
 }
 
 // The residual is reduced modulo 256, so one byte holds any Paeth offset.
@@ -253,7 +251,6 @@ const filterScanline = (
     const prefix = zeroPrefix(sourceView, source.byteLength)
     if (prefix === source.byteLength) return undefined
     const previousView = new DataView(previous.buffer, previous.byteOffset, previous.byteLength)
-    let none = 0
     let sub = 0
     let up = 0
     let average = 0
@@ -263,7 +260,6 @@ const filterScanline = (
       const value = source[index] ?? 0
       const above = previous[index] ?? 0
       const residual = (value - above) & 0xff
-      none += filteredMagnitude(value)
       sub += filteredMagnitude(value)
       up += filteredMagnitude(residual)
       average += filteredMagnitude((value - Math.floor(above / 2)) & 0xff)
@@ -288,7 +284,6 @@ const filterScanline = (
       const left = sourceView.getUint8(index - bytesPerPixel)
       const above = previousView.getUint8(index)
       const upperLeft = previousView.getUint8(index - bytesPerPixel)
-      none += filteredMagnitude(value)
       sub += filteredMagnitude((value - left) & 0xff)
       up += filteredMagnitude((value - above) & 0xff)
       const averageResidual = (value - ((left + above) >>> 1)) & 0xff
@@ -297,7 +292,7 @@ const filterScanline = (
       output[index + 1] = predictAverage ? averageResidual : residual
       paethScore += filteredMagnitude(residual)
     }
-    filter = chooseAdaptiveFilter(none, sub, up, average, paethScore)
+    filter = chooseAdaptiveFilter(sourceView, prefix, end, sub, up, average, paethScore)
     // Keep the residuals already written while scoring when the prediction was right.
     if (filter === (predictAverage ? 3 : 4)) {
       output[0] = filter
@@ -385,13 +380,14 @@ class PngEncoder implements ImageEncoder {
         } else {
           const length = (rowBytes + 1) * rows
           scanlines = this.#deflater.inputBuffer?.(length) ?? new Uint8Array(length)
+          let previous = this.#previousRow
           for (let row = 0; row < rows; row += 1) {
             const sourceOffset = (firstRow + row) * block.stride
             const source = block.data.subarray(sourceOffset, sourceOffset + rowBytes)
             const output = scanlines.subarray(row * (rowBytes + 1), (row + 1) * (rowBytes + 1))
             const filter = filterScanline(
               source,
-              this.#previousRow,
+              previous,
               this.#channels,
               output,
               this.#adaptiveFiltering,
@@ -399,8 +395,10 @@ class PngEncoder implements ImageEncoder {
             )
             if (filter === undefined) output.fill(0)
             this.#lastFilter = filter ?? 0
-            this.#previousRow.set(source)
+            previous = source
           }
+          // The input block owns these rows until write returns. Only its last row crosses a batch.
+          this.#previousRow.set(previous)
         }
         await this.#deflater.write(scanlines)
       }
@@ -830,9 +828,11 @@ export const createPngEncoder = async (
       !acceleratedFilter || acceleratedFilter.transfersOutput
         ? scanlineBytes * Math.min(scanlineBlockRows, request.height)
         : undefined
+    const deflater: DeflateEncoder =
+      parallel ?? runtime.createDeflateEncoder(options, onData, inputBlockBytes)
     const truecolor = new PngEncoder(
       output,
-      parallel ?? runtime.createDeflateEncoder(options, onData, inputBlockBytes),
+      inputBlockBytes ? (deflater.ownedInput ?? deflater) : deflater,
       request.width,
       request.height,
       request.pixelFormat,

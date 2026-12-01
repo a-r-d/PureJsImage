@@ -19,6 +19,14 @@ const webp = (quality: number): Operation => ({ type: 'encode', format: 'webp', 
 const losslessWebp = (): Operation => ({ type: 'encode', format: 'webp', lossless: true })
 const avif = (): Operation => ({ type: 'encode', format: 'avif' })
 
+// Jimp emits 4:4:4 JPEG. Use the same chroma resolution across engines in the sharpening and watermark workflows.
+const transformJpeg: Operation = {
+  type: 'encode',
+  format: 'jpeg',
+  quality: 80,
+  chromaSubsampling: '444',
+}
+
 export const workflows: readonly Workflow[] = [
   {
     id: 'metadata-jpeg-large',
@@ -43,6 +51,48 @@ export const workflows: readonly Workflow[] = [
         { x: 0, y: 0, red: 165, green: 216, blue: 251, tolerance: 8 },
         { x: 300, y: 225, red: 92, green: 104, blue: 80, tolerance: 15 },
         { x: 1199, y: 899, red: 185, green: 199, blue: 177, tolerance: 20 },
+      ],
+    },
+  },
+  {
+    id: 'jpeg-resize-sharpen',
+    title: '4000x3000 JPEG resized to 1200px, sharpened at sigma 1, JPEG quality 80',
+    tier: 'transforms',
+    input: 'tundra-4000x3000',
+    operations: [{ type: 'resize', width: 1200 }, { type: 'sharpen', sigma: 1 }, transformJpeg],
+    expected: {
+      format: 'jpeg',
+      width: 1200,
+      height: 900,
+      pixelSamples: [
+        { x: 0, y: 0, red: 164, green: 216, blue: 251, tolerance: 8 },
+        { x: 300, y: 225, red: 98, green: 110, blue: 86, tolerance: 12 },
+        // The red channel is 171–179 here without sharpening.
+        { x: 654, y: 828, red: 245, green: 255, blue: 204, tolerance: 16 },
+      ],
+    },
+  },
+  {
+    id: 'jpeg-watermark',
+    title: '4000x3000 JPEG resized to 1200px, 200x80 PNG watermark, JPEG quality 80',
+    tier: 'transforms',
+    input: 'tundra-4000x3000',
+    // Before timing, a fixture process takes the center pixel of each 6x6 cell in
+    // transparent-logo-1200x480 and encodes the resulting RGBA image with pngjs.
+    // Every engine receives those same bytes without retaining the larger source bitmap.
+    operations: [
+      { type: 'resize', width: 1200 },
+      { type: 'composite', overlay: 'watermark', gravity: 'southeast' },
+      transformJpeg,
+    ],
+    expected: {
+      format: 'jpeg',
+      width: 1200,
+      height: 900,
+      pixelSamples: [
+        { x: 300, y: 225, red: 92, green: 104, blue: 80, tolerance: 15 },
+        { x: 1100, y: 860, red: 34, green: 124, blue: 191, tolerance: 8 },
+        { x: 1060, y: 844, red: 33, green: 157, blue: 193, tolerance: 10 },
       ],
     },
   },

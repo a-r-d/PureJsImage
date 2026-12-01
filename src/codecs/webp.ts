@@ -351,6 +351,23 @@ interface WebpPixelSource {
   rows(): Iterable<WebpPixelRows>
 }
 
+const unpackArgbRow = (
+  pixels: Uint32Array,
+  start: number,
+  data: Uint8Array,
+  target: number,
+  width: number,
+): void => {
+  const end = start + width
+  for (let index = start; index < end; index += 1) {
+    const color = pixels[index] ?? 0
+    data[target++] = color >>> 16
+    data[target++] = color >>> 8
+    data[target++] = color
+    data[target++] = color >>> 24
+  }
+}
+
 class WebpPixelDecoder implements ImageDecoder {
   readonly width: number
   readonly height: number
@@ -402,17 +419,8 @@ class WebpPixelDecoder implements ImageDecoder {
       } else {
         data = new Uint8Array(stride * blockHeight)
         for (let row = 0; row < blockHeight; row += 1) {
-          let sourceIndex = (sourceStart + row - block.y) * this.width + region.x
-          let target = row * stride
-          const sourceEndIndex = sourceIndex + region.width
-          for (; sourceIndex < sourceEndIndex; sourceIndex += 1) {
-            const color = pixels[sourceIndex] ?? 0
-            data[target] = (color >>> 16) & 255
-            data[target + 1] = (color >>> 8) & 255
-            data[target + 2] = color & 255
-            data[target + 3] = color >>> 24
-            target += 4
-          }
+          const sourceIndex = (sourceStart + row - block.y) * this.width + region.x
+          unpackArgbRow(pixels, sourceIndex, data, row * stride, region.width)
         }
       }
       if (alphaRows) {

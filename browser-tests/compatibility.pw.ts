@@ -18,6 +18,12 @@ test('keeps optional TIFF workflows and HTTP sources behind explicit browser ent
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.optionalApiEntries())
   expect(result.detail).toContain('entries are explicit')
 })
+test('sharpens and composites streamed rows in a real browser', async ({ page }) => {
+  await harness(page)
+  const result = await page.evaluate(() => window.pureJsImageBrowserTests.sharpenComposite())
+  expect(result.outputBytes).toBeGreaterThan(100)
+  expect(result.detail).toContain('sharpen and composite matched expected pixels')
+})
 test('uses Lanczos3 as the default resize kernel in a real browser', async ({ page }) => {
   await harness(page)
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.resizeDefaultKernel())

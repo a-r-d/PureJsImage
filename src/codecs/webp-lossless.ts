@@ -864,28 +864,24 @@ const inversePredictorRow = (
   }
 }
 
-const signedByte = (value: number): number => (value < 128 ? value : value - 256)
-const colorDelta = (transform: number, color: number): number =>
-  (signedByte(transform) * signedByte(color)) >> 5
-
 const inverseColorRow = (
   row: Uint32Array,
   width: number,
   y: number,
   transform: Extract<Transform, { type: 'color' }>,
 ): void => {
+  const rowOffset = (y >>> transform.sizeBits) * transform.width
   for (let x = 0; x < width; x += 1) {
-    const element =
-      transform.data[(y >>> transform.sizeBits) * transform.width + (x >>> transform.sizeBits)] ?? 0
+    const element = transform.data[rowOffset + (x >>> transform.sizeBits)] ?? 0
     const color = row[x] ?? 0
-    const green = channel(color, 8)
-    const red = (channel(color, 16) + colorDelta(channel(element, 0), green)) & 255
-    const blue =
-      (channel(color, 0) +
-        colorDelta(channel(element, 8), green) +
-        colorDelta(channel(element, 16), red)) &
-      255
-    row[x] = pack(channel(color, 24), red, green, blue)
+    // VP8L treats the three multipliers and the input channels as signed bytes.
+    const green = (color << 16) >> 24
+    const greenToRed = (element << 24) >> 24
+    const greenToBlue = (element << 16) >> 24
+    const redToBlue = (element << 8) >> 24
+    const red = ((color >>> 16) + ((greenToRed * green) >> 5)) & 255
+    const blue = color + ((greenToBlue * green) >> 5) + ((redToBlue * ((red << 24) >> 24)) >> 5)
+    row[x] = (color & 0xff00ff00) | (red << 16) | (blue & 255)
   }
 }
 

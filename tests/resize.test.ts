@@ -73,6 +73,85 @@ describe('streaming resize', () => {
     expect(output.data).not.toEqual(bilinear.data)
   })
 
+  it.each([
+    {
+      width: 100,
+      height: 75,
+      outputWidth: 60,
+      outputHeight: 45,
+      digest: '07dbc7bcea98ed363c076855c11db55a951db0f706cb44b6b72847e2f91e5073',
+    },
+    {
+      width: 100,
+      height: 75,
+      outputWidth: 61,
+      outputHeight: 45,
+      digest: 'af0bcda061b10f22ba41de388209bbdd57850737da7e97d760f0d85032989f11',
+    },
+    {
+      width: 9001,
+      height: 3,
+      outputWidth: 5201,
+      outputHeight: 2,
+      digest: 'cb4eddb2e55123c2a5bec9bf4eab64b434e3af118a05dd655443abdeb19e8552',
+    },
+  ])(
+    'preserves RGB Lanczos bytes on unaligned padded rows at width $outputWidth',
+    async ({ width, height, outputWidth, outputHeight, digest }) => {
+      const stride = width * 3 + 5
+      const bytes = Uint8Array.from(
+        { length: stride * height + 3 },
+        (_, i) => (i * 137 + (i >>> 2) * 67 + 13) & 255,
+      )
+      async function* input(): AsyncGenerator<PixelBlock> {
+        yield { x: 0, y: 0, width, height, format: 'rgb8', stride, data: bytes.subarray(3) }
+      }
+      const resize = createResizeTransform(width, height, 'rgb8', {
+        width: outputWidth,
+        height: outputHeight,
+        fit: 'fill',
+      })
+      const hash = createHash('sha256')
+      for await (const block of resize.apply(input())) hash.update(block.data)
+      expect(hash.digest('hex')).toBe(digest)
+    },
+  )
+
+  it.each([
+    { background: '#123456', padding: [18, 52, 86], dark: [17, 17, 17], light: [199, 199, 199] },
+    {
+      background: '#12345670',
+      padding: [18, 52, 86, 112],
+      dark: [17, 17, 17, 255],
+      light: [199, 199, 199, 255],
+    },
+  ] as const)(
+    'expands gray samples over $background contain padding',
+    async ({ background, padding, dark, light }) => {
+      async function* input(): AsyncGenerator<PixelBlock> {
+        yield {
+          x: 0,
+          y: 0,
+          width: 2,
+          height: 1,
+          format: 'gray8',
+          stride: 2,
+          data: Uint8Array.of(17, 199),
+        }
+      }
+      const transform = createResizeTransform(2, 1, 'gray8', {
+        width: 2,
+        height: 3,
+        fit: 'contain',
+        kernel: 'nearest',
+        background,
+      })
+      const bytes: number[] = []
+      for await (const block of transform.apply(input())) bytes.push(...block.data)
+      expect(bytes).toEqual([...padding, ...padding, ...dark, ...light, ...padding, ...padding])
+    },
+  )
+
   it('preserves non-constant pixels when bilinear downsampling skips source rows', async () => {
     const output = await execute(
       png(1, 8, (_x, y) => [y * 20, 0, 0, 255]),

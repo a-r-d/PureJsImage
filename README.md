@@ -175,6 +175,26 @@ await image
   .toFile("output.jpg");
 ```
 
+### Sharpen and watermark
+
+`sharpen()` applies an unsharp mask after a downscale. `composite()` draws an encoded overlay, such
+as a PNG logo, at a gravity position or pixel offset. Both work on streamed rows, so they do not
+hold a full copy of the image:
+
+```ts
+import { readFile } from "node:fs/promises";
+
+const watermark = await readFile("watermark.png");
+
+await (await images.open("input.jpg"))
+  .autoOrient()
+  .resize({ width: 1200, withoutEnlargement: true })
+  .sharpen({ sigma: 1 })
+  .composite(watermark, { gravity: "southeast", opacity: 0.8 })
+  .jpeg({ quality: 80 })
+  .toFile("output.jpg");
+```
+
 ### In a browser
 
 Import the core from `purejsimage/browser`. Use `File`, `Blob`, `ArrayBuffer`, `Uint8Array` or an
@@ -540,15 +560,15 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 22.1 KiB | 7.5 KiB | 6.7 KiB |
-| Common web codecs | 728.9 KiB | 269.6 KiB | 222.9 KiB |
-| All stable codecs | 1521.0 KiB | 532.1 KiB | 427.5 KiB |
-| Scientific platform | 212.7 KiB | 61.6 KiB | 52.0 KiB |
-| All scientific readers | 1301.7 KiB | 382.3 KiB | 305.3 KiB |
+| Core API | 22.5 KiB | 7.7 KiB | 6.9 KiB |
+| Common web codecs | 738.1 KiB | 273.9 KiB | 226.7 KiB |
+| All stable codecs | 1530.2 KiB | 536.8 KiB | 431.7 KiB |
+| Scientific platform | 219.7 KiB | 65.0 KiB | 54.8 KiB |
+| All scientific readers | 1301.8 KiB | 382.3 KiB | 305.3 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
-| All Geo readers | 643.5 KiB | 195.8 KiB | 159.1 KiB |
+| All Geo readers | 643.6 KiB | 195.8 KiB | 159.2 KiB |
 
-The extracted npm package is 9.1 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 9.2 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -559,11 +579,11 @@ Generated for purejsimage 0.19.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 22.1 KiB | 7.5 KiB | 6.7 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 728.9 KiB | 269.6 KiB | 222.9 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1521.0 KiB | 532.1 KiB | 427.5 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 212.7 KiB | 61.6 KiB | 52.0 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1301.7 KiB | 382.3 KiB | 305.3 KiB |
+| Core API initial chunk | `purejsimage` | 22.5 KiB | 7.7 KiB | 6.9 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 738.1 KiB | 273.9 KiB | 226.7 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1530.2 KiB | 536.8 KiB | 431.7 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 219.7 KiB | 65.0 KiB | 54.8 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1301.8 KiB | 382.3 KiB | 305.3 KiB |
 
 The 10 optional JPEG, PNG, WebP, and resize accelerator assets total 344.8 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

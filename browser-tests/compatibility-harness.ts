@@ -1738,6 +1738,78 @@ const canvasPixels = async (bytes: Uint8Array, type = 'image/png'): Promise<Uint
   return context.getImageData(0, 0, canvas.width, canvas.height).data
 }
 
+const sharpenComposite = async (): Promise<BrowserWorkflowResult> => {
+  const jpeg = await fetchBytes('/fixtures/benchmark-input.jpg')
+  const resizedImage = async () => (await images.open(jpeg)).resize({ width: 96 })
+  const resized = await (await resizedImage()).png().toUint8Array()
+  const unchanged = await (await resizedImage()).sharpen({ amount: 0 }).png().toUint8Array()
+  if (unchanged.length !== resized.length || !unchanged.every((byte, i) => byte === resized[i])) {
+    throw new Error('sharpen({ amount: 0 }) changed the PNG bytes')
+  }
+  const { width, height } = await outputMetadata(resized)
+  const before = await canvasPixels(resized)
+  const sharpened = await canvasPixels(await (await resizedImage()).sharpen().png().toUint8Array())
+  const edgeEnergy = (pixels: Uint8ClampedArray): number => {
+    let sum = 0
+    for (let i = 4; i < pixels.length; i += 1)
+      sum += Math.abs((pixels[i] ?? 0) - (pixels[i - 4] ?? 0))
+    return sum
+  }
+  if (sharpened.length !== before.length || edgeEnergy(sharpened) <= edgeEnergy(before)) {
+    throw new Error('sharpen() did not raise local contrast at the same size')
+  }
+
+  const overlayBytes = await fetchBytes('/fixtures/alpha.png')
+  const overlay = await canvasPixels(overlayBytes)
+  const overlayWidth = 4
+  const overlayHeight = 3
+  const checkPlacement = (pixels: Uint8ClampedArray, left: number, top: number, label: string) => {
+    let opaque = 0
+    let clear = 0
+    for (let y = 0; y < overlayHeight; y += 1) {
+      for (let x = 0; x < overlayWidth; x += 1) {
+        const source = (y * overlayWidth + x) * 4
+        const target = ((top + y) * width + left + x) * 4
+        const alpha = overlay[source + 3]
+        const expected = alpha === 255 ? overlay : alpha === 0 ? before : undefined
+        if (!expected) continue
+        const offset = alpha === 255 ? source : target
+        for (let channel = 0; channel < 3; channel += 1) {
+          const difference = Math.abs(
+            (pixels[target + channel] ?? 0) - (expected[offset + channel] ?? 0),
+          )
+          if (difference > 1)
+            throw new Error(`${label}: pixel ${x},${y} channel ${channel} is off by ${difference}`)
+        }
+        if (alpha === 255) opaque += 1
+        else clear += 1
+      }
+    }
+    if (opaque === 0 || clear === 0)
+      throw new Error(`${label}: overlay fixture lacks opaque or clear pixels`)
+    const outside = (2 * width + width - 1) * 4
+    if (Math.abs((pixels[outside] ?? 0) - (before[outside] ?? 0)) > 1) {
+      throw new Error(`${label}: a pixel outside the overlay changed`)
+    }
+  }
+  const placed = await (await resizedImage())
+    .composite(overlayBytes, { left: 10, top: 5 })
+    .png()
+    .toUint8Array()
+  checkPlacement(await canvasPixels(placed), 10, 5, 'offset composite')
+  const southeast = await (await resizedImage()).composite(overlayBytes).png().toUint8Array()
+  checkPlacement(
+    await canvasPixels(southeast),
+    width - overlayWidth,
+    height - overlayHeight,
+    'southeast composite',
+  )
+  return {
+    detail: `sharpen and composite matched expected pixels on a ${width}x${height} image`,
+    outputBytes: placed.byteLength,
+  }
+}
+
 const pngPaletteOutput = async (): Promise<BrowserWorkflowResult> => {
   const canvas = new OffscreenCanvas(64, 48)
   const context = canvas.getContext('2d')
@@ -5602,6 +5674,7 @@ const harness: BrowserCompatibilityHarness = Object.freeze({
   scientificOrdinaryCodecFallbacks,
   pngAlphaPipeline,
   pngPaletteOutput,
+  sharpenComposite,
   gifAndIcoOutput,
   animatedWebpOutput,
   nativePngPrecision,

@@ -91,15 +91,15 @@ export class Av1SymbolDecoder {
     if (this.#updateCdfs) {
       const count = cdf[symbols] ?? 0
       const rate = 3 + (count > 15 ? 1 : 0) + (count > 31 ? 1 : 0) + (symbols < 4 ? 1 : 2)
-      let target = 0
-      for (let index = 0; index < symbols - 1; index += 1) {
-        if (index === symbol) target = CDF_PROBABILITY_TOP
+      // Entries before the decoded symbol approach zero. The remaining
+      // thresholds approach the top, except for the fixed final threshold.
+      for (let index = 0; index < symbol; index += 1) {
         const probability = cdf[index] ?? 0
-        cdf[index] =
-          probability +
-          (target < probability
-            ? -((probability - target) >> rate)
-            : (target - probability) >> rate)
+        cdf[index] = probability - (probability >> rate)
+      }
+      for (let index = symbol; index < symbols - 1; index += 1) {
+        const probability = cdf[index] ?? 0
+        cdf[index] = probability + ((CDF_PROBABILITY_TOP - probability) >> rate)
       }
       if (count < 32) cdf[symbols] = count + 1
     }

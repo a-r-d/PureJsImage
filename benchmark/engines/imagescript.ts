@@ -209,6 +209,9 @@ const unsupportedReason = (workflow: Workflow, inputs: readonly Buffer[]): strin
       return 'ImageScript 4.0.0 cannot decode this input format'
   }
   for (const operation of workflow.operations ?? []) {
+    if (operation.type === 'sharpen' || operation.type === 'composite') {
+      return `The ImageScript adapter has no equivalent ${operation.type} stage`
+    }
     if (operation.type === 'raw') return 'ImageScript has no streaming raw-decode benchmark path'
     if (operation.type === 'encode' && unsupportedOutputs.has(operation.format)) {
       return `ImageScript 4.0.0 has no ${operation.format.toUpperCase()} encoder for this benchmark`

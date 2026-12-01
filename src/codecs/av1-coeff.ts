@@ -21,12 +21,6 @@ const defaultScan8x4 = [
 ] as const
 // Fixed pitch leaves four zero neighbors beyond every coded rectangle.
 const levelPitch = 64
-const levelOffsets = [4, 8, 16, 32].map((width) =>
-  Uint16Array.from(
-    { length: width * 32 },
-    (_, pos) => Math.floor(pos / width) * levelPitch + (pos % width),
-  ),
-)
 const makeCdf = (values: readonly number[]): Uint16Array => new Uint16Array(values)
 const dcSignDefaults = [
   [16000, 13056, 18816],
@@ -42,16 +36,13 @@ const transformSizeContext = (width: CoefficientDimension, height: CoefficientDi
   (Math.log2(width >> 2) + Math.log2(height >> 2) + 1) >> 1
 
 type CoefficientDimension = 4 | 8 | 16 | 32 | 64
-const generatedScans = new Map<number, Uint16Array>()
+const coefficientScans = new Map<number, Uint32Array>()
 
 const generatedScan = (
   width: CoefficientDimension,
   height: CoefficientDimension,
   txClass: 1 | 2,
 ): Uint16Array => {
-  const key = width * 1024 + height * 4 + txClass
-  const cached = generatedScans.get(key)
-  if (cached) return cached
   const scan = new Uint16Array(width * height)
   if (txClass === 1) {
     for (let index = 0; index < scan.length; index += 1) {
@@ -60,16 +51,14 @@ const generatedScan = (
   } else {
     for (let index = 0; index < scan.length; index += 1) scan[index] = index
   }
-  generatedScans.set(key, scan)
   return scan
 }
 
 const scanFor = (
   width: CoefficientDimension,
   height: CoefficientDimension,
-  transformType: number,
+  txClass: 0 | 1 | 2,
 ): ArrayLike<number> => {
-  const txClass = transformClass(transformType)
   if (txClass === 1 || txClass === 2) return generatedScan(width, height, txClass)
   if (width === 4 && height === 4) return defaultScan4x4
   if (width === 8 && height === 8) return defaultScan8x8
@@ -86,6 +75,45 @@ const scanFor = (
   if (width === 32 && height === 16) return av1LargeScans.default32x16
   if (width === 32 && height === 32) return av1LargeScans.default32x32
   throw unsupportedOperation(`AV1 ${width}x${height} coefficient scan`)
+}
+
+// Each scan entry carries the raster position (10 bits), padded level site
+// (11 bits), and both position-dependent CDF context offsets (6 and 4 bits).
+const coefficientScan = (
+  width: CoefficientDimension,
+  height: CoefficientDimension,
+  txClass: 0 | 1 | 2,
+): Uint32Array => {
+  const key = width * 1024 + height * 4 + txClass
+  const cached = coefficientScans.get(key)
+  if (cached) return cached
+  const w = width === 64 ? 32 : width
+  const h = height === 64 ? 32 : height
+  const scan = scanFor(w, h, txClass)
+  if (scan.length !== w * h) throw invalidInput('AV1 coefficient scan is invalid')
+  const entries = Uint32Array.from(scan, (position) => {
+    const row = Math.floor(position / w)
+    const col = position % w
+    const site = row * levelPitch + col
+    const diagonal = row + col
+    const base =
+      txClass !== 0
+        ? 26 + 5 * Math.min(txClass === 1 ? col : row, 2)
+        : width < height && row < 2
+          ? 11
+          : width > height && col < 2
+            ? 16
+            : diagonal === 1
+              ? 1
+              : diagonal < 4
+                ? 6
+                : 21
+    const near = txClass === 0 ? row < 2 && col < 2 : txClass === 1 ? col === 0 : row === 0
+    const range = site === 0 ? 0 : near ? 7 : 14
+    return position | (site << 10) | (base << 21) | (range << 27)
+  })
+  coefficientScans.set(key, entries)
+  return entries
 }
 
 export interface Av1CoefficientBlock {
@@ -184,14 +212,11 @@ export class Av1CoefficientDecoder {
     const planeType = plane === 0 ? 0 : 1
     const adjustedWidth = Math.min(width, 32) as 4 | 8 | 16 | 32
     const adjustedHeight = Math.min(height, 32) as 4 | 8 | 16 | 32
-    const scan = scanFor(adjustedWidth, adjustedHeight, transformType)
     const area = adjustedWidth * adjustedHeight
     const txClass = transformClass(transformType)
     const classContext = txClass === 0 ? 0 : 1
-    const offsets = levelOffsets[Math.log2(adjustedWidth) - 2]
-    if (!offsets) throw invalidInput('AV1 coefficient dimensions are invalid')
+    const scan = coefficientScan(width, height, txClass)
     const levels = this.#levels
-    const direction = Math.sign(width - height)
     const eobPoints =
       area === 16
         ? this.#eobPoint4x4
@@ -267,9 +292,8 @@ export class Av1CoefficientDecoder {
         ? scratch
         : new Int32Array(area)
     for (let scanIndex = eob - 1; scanIndex >= 0; scanIndex -= 1) {
-      const position = scan[scanIndex]
-      if (position === undefined) throw invalidInput('AV1 coefficient scan is invalid')
-      const site = offsets[position] ?? 0
+      const entry = scan[scanIndex] ?? 0
+      const site = (entry >>> 10) & 2047
       let level: number
       let coefficientContext: number
       if (scanIndex === eob - 1) {
@@ -279,14 +303,14 @@ export class Av1CoefficientDecoder {
         if (!baseEobCdf) throw invalidInput('AV1 coefficient EOB base CDF is missing')
         level = this.#symbols.readSymbol(baseEobCdf) + 1
       } else {
-        coefficientContext = this.#baseContext(site, txClass, direction)
+        coefficientContext = this.#baseContext(site, txClass, (entry >>> 21) & 63)
         const baseCdf = base[planeType]?.[coefficientContext]
         if (!baseCdf)
           throw invalidInput(`AV1 coefficient base context ${coefficientContext} is missing`)
         level = this.#symbols.readSymbol(baseCdf)
       }
       if (level > 2) {
-        const context = this.#rangeContext(site, txClass)
+        const context = this.#rangeContext(site, txClass) + (entry >>> 27)
         const rangeCdf = range[planeType]?.[context]
         if (!rangeCdf) throw invalidInput(`AV1 coefficient range context ${context} is missing`)
         for (let index = 0; index < 4; index += 1) {
@@ -302,9 +326,9 @@ export class Av1CoefficientDecoder {
     let dcCategory = 0
     let levelContext = 0
     for (let scanIndex = 0; scanIndex < eob; scanIndex += 1) {
-      const position = scan[scanIndex]
-      if (position === undefined) throw invalidInput('AV1 coefficient scan is invalid')
-      const site = offsets[position] ?? 0
+      const entry = scan[scanIndex] ?? 0
+      const site = (entry >>> 10) & 2047
+      const position = entry & 1023
       let magnitude = levels[site] ?? 0
       if (magnitude === 0) continue
       // The sign scan consumes each nonzero site once. Restore its zero halo for the next block.
@@ -352,10 +376,8 @@ export class Av1CoefficientDecoder {
     }
   }
 
-  #baseContext(site: number, txClass: number, direction: number): number {
+  #baseContext(site: number, txClass: number, offset: number): number {
     if (txClass === 0 && site === 0) return 0
-    const row = site >> 6
-    const col = site & 63
     const levels = this.#levels
     let sum = Math.min(levels[site + 1] ?? 0, 3) + Math.min(levels[site + levelPitch] ?? 0, 3)
     if (txClass === 0) {
@@ -363,18 +385,14 @@ export class Av1CoefficientDecoder {
         Math.min(levels[site + levelPitch + 1] ?? 0, 3) +
         Math.min(levels[site + 2] ?? 0, 3) +
         Math.min(levels[site + 2 * levelPitch] ?? 0, 3)
-      const base = Math.min((sum + 1) >> 1, 4)
-      if (direction < 0 && row < 2) return base + 11
-      if (direction > 0 && col < 2) return base + 16
-      const diagonal = row + col
-      return base + (diagonal === 1 ? 1 : diagonal < 4 ? 6 : 21)
+      return Math.min((sum + 1) >> 1, 4) + offset
     }
     const stride = txClass === 1 ? 1 : levelPitch
     sum +=
       Math.min(levels[site + 2 * stride] ?? 0, 3) +
       Math.min(levels[site + 3 * stride] ?? 0, 3) +
       Math.min(levels[site + 4 * stride] ?? 0, 3)
-    return Math.min((sum + 1) >> 1, 4) + 26 + 5 * Math.min(txClass === 1 ? col : row, 2)
+    return Math.min((sum + 1) >> 1, 4) + offset
   }
 
   #rangeContext(site: number, txClass: number): number {
@@ -382,11 +400,6 @@ export class Av1CoefficientDecoder {
     const third = txClass === 0 ? levelPitch + 1 : txClass === 1 ? 2 : 2 * levelPitch
     const sum =
       (levels[site + 1] ?? 0) + (levels[site + levelPitch] ?? 0) + (levels[site + third] ?? 0)
-    const base = Math.min((sum + 1) >> 1, 6)
-    if (site === 0) return base
-    const row = site >> 6,
-      col = site & 63
-    const near = txClass === 0 ? row < 2 && col < 2 : txClass === 1 ? col === 0 : row === 0
-    return base + (near ? 7 : 14)
+    return Math.min((sum + 1) >> 1, 6)
   }
 }

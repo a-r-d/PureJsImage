@@ -1,3 +1,4 @@
+import { preparedWatermark, prepareWatermark } from './watermark.ts'
 import sharp from 'sharp'
 import type { Engine, EngineExecution, Operation, PipelineWorkflow } from '../types.ts'
 
@@ -10,6 +11,7 @@ const encode = (image: SharpImage, operation: EncodeOperation): SharpImage => {
   if (operation.format === 'jpeg') {
     if (operation.background) output = output.flatten({ background: operation.background })
     return output.jpeg({
+      ...(operation.chromaSubsampling && { chromaSubsampling: '4:4:4' }),
       ...(operation.quality !== undefined ? { quality: operation.quality } : {}),
     })
   }
@@ -71,6 +73,14 @@ const executePipeline = async (
       case 'rotate':
         image = image.rotate(operation.degrees)
         break
+      case 'sharpen':
+        image = image.sharpen({ sigma: operation.sigma, m1: 1, m2: 1 })
+        break
+      case 'composite':
+        image = image.composite([
+          { input: preparedWatermark(), gravity: operation.gravity, blend: 'over' },
+        ])
+        break
       case 'flip':
         image = image.flip()
         break
@@ -128,6 +138,7 @@ export const createSharpEngine = ({
     version: sharp.versions.sharp,
     kind: singleThread ? 'native-single-thread' : 'native',
     packageName: 'sharp',
+    prepareInputs: prepareWatermark,
     unsupportedReason: async (workflow, inputs): Promise<string | undefined> => {
       const input = workflow.batch ? workflow.inputs.join(',') : workflow.input
       if (input.includes('bmp')) {

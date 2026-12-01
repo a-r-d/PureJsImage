@@ -1,3 +1,4 @@
+import { preparedWatermark, prepareWatermark } from './watermark.ts'
 import { createHash } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import packageJson from '../../package.json' with { type: 'json' }
@@ -15,6 +16,8 @@ interface PureImage {
   metadata(): Promise<ImageMetadata>
   autoOrient(): PureImage
   rotate(degrees: number): PureImage
+  sharpen(options: { sigma: number }): PureImage
+  composite(overlay: Uint8Array, options: { gravity: 'southeast' }): PureImage
   flip(): PureImage
   flop(): PureImage
   crop(options: { x: number; y: number; width: number; height: number }): PureImage
@@ -44,6 +47,7 @@ interface PureImage {
       | 'webp',
     options: {
       quality?: number
+      chromaSubsampling?: '444'
       compressionLevel?: number
       lossless?: boolean
       background?: string
@@ -369,6 +373,12 @@ const applyOperations = async ({
       case 'rotate':
         image = image.rotate(operation.degrees)
         break
+      case 'sharpen':
+        image = image.sharpen({ sigma: operation.sigma })
+        break
+      case 'composite':
+        image = image.composite(preparedWatermark(), { gravity: operation.gravity })
+        break
       case 'flip':
         image = image.flip()
         break
@@ -410,6 +420,7 @@ const applyOperations = async ({
         }
         output = await image
           .encode(operation.format, {
+            ...(operation.chromaSubsampling && { chromaSubsampling: operation.chromaSubsampling }),
             ...(operation.quality ? { quality: operation.quality } : {}),
             ...(operation.compressionLevel !== undefined
               ? { compressionLevel: operation.compressionLevel }
@@ -447,6 +458,7 @@ export const createPureJsImageEngine = async (
     version: `${packageJson.version} (workspace${options.versionSuffix})`,
     kind: options.kind,
     packageName: 'purejsimage',
+    prepareInputs: prepareWatermark,
     unsupportedReason: (workflow): string | undefined =>
       workflow.id === 'heif-iphone-resize-jpeg' && !hasExperimentalHeic
         ? 'The default PureJsImage codecs do not include experimental HEIF/HEIC'

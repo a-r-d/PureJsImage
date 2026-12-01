@@ -14,6 +14,7 @@ import { resolveLimits } from './limits.ts'
 import type {
   AvifEncodeOptions,
   BmpEncodeOptions,
+  CompositeOptions,
   ConvertPixelFormatOptions,
   CropOptions,
   GifEncodeOptions,
@@ -33,6 +34,7 @@ import type {
   QoiEncodeOptions,
   ResizeOptions,
   RotateOptions,
+  SharpenOptions,
   TgaEncodeOptions,
   TiffEncodeOptions,
   WebpEncodeOptions,
@@ -41,6 +43,7 @@ import type {
 import {
   createAvifEncodeOperation,
   createBmpEncodeOperation,
+  createCompositeOperation,
   createConvertPixelFormatOperation,
   createCropOperation,
   createGifEncodeOperation,
@@ -54,6 +57,7 @@ import {
   createQoiEncodeOperation,
   createResizeOperation,
   createRotateOperation,
+  createSharpenOperation,
   createTgaEncodeOperation,
   createTiffEncodeOperation,
   createWebpEncodeOperation,
@@ -266,6 +270,14 @@ export class Image<Input, Output extends Uint8Array> {
 
   lut(options: LutOptions): Image<Input, Output> {
     return this.#append(createLutOperation(options))
+  }
+
+  composite(overlay: Uint8Array, options?: CompositeOptions): Image<Input, Output> {
+    return this.#append(createCompositeOperation(overlay, options, this.#context.limits))
+  }
+
+  sharpen(options?: SharpenOptions): Image<Input, Output> {
+    return this.#append(createSharpenOperation(options))
   }
 
   rotate(degrees: number, options: RotateOptions = {}): Image<Input, Output> {

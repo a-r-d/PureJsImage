@@ -110,6 +110,10 @@ export const engine: Engine = {
   kind: 'pure-javascript',
   packageName: 'image-js',
   unsupportedReason: (workflow): string | undefined => {
+    const transform = workflow.operations?.find(
+      (op) => op.type === 'sharpen' || op.type === 'composite',
+    )
+    if (transform) return `The image-js adapter has no equivalent ${transform.type} stage`
     if (supportedCompetitorWorkflows.has(workflow.id)) return undefined
     if (workflow.id === 'png-to-jpeg') {
       return 'image-js cannot flatten transparent pixels onto an explicit background through its image API'

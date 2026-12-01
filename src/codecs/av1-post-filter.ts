@@ -736,6 +736,72 @@ const wienerCoefficients = (
   }
 }
 
+const wienerHorizontal8 = (
+  input: Uint8Array | Uint16Array,
+  start: number,
+  output: Int16Array,
+  target: number,
+  width: number,
+  h0: number,
+  h1: number,
+  h2: number,
+  h3: number,
+): void => {
+  let a = input[start] ?? 0
+  let b = input[start + 1] ?? 0
+  let c = input[start + 2] ?? 0
+  let d = input[start + 3] ?? 0
+  let e = input[start + 4] ?? 0
+  let f = input[start + 5] ?? 0
+  for (let i = 0; i < width; i += 1) {
+    const g = input[start + i + 6] ?? 0
+    const sum = h0 * (a + g) + h1 * (b + f) + h2 * (c + e) + h3 * d
+    output[target + i] = clip(-2048, 6143, (sum + 4) >> 3)
+    a = b
+    b = c
+    c = d
+    d = e
+    e = f
+    f = g
+  }
+}
+
+const wienerVertical8 = (
+  input: Int16Array,
+  output: Av1FilterPlane,
+  x: number,
+  width: number,
+  height: number,
+  v0: number,
+  v1: number,
+  v2: number,
+  v3: number,
+): void => {
+  for (let column = 0; column < width; column += 1) {
+    let a = input[column] ?? 0
+    let b = input[column + width] ?? 0
+    let c = input[column + 2 * width] ?? 0
+    let d = input[column + 3 * width] ?? 0
+    let e = input[column + 4 * width] ?? 0
+    let f = input[column + 5 * width] ?? 0
+    let source = column + 6 * width
+    let target = x + column
+    for (let row = 0; row < height; row += 1) {
+      const g = input[source] ?? 0
+      const sum = v0 * (a + g) + v1 * (b + f) + v2 * (c + e) + v3 * d
+      output.data[target] = clip(0, 255, (sum + 1024) >> 11)
+      a = b
+      b = c
+      c = d
+      d = e
+      e = f
+      f = g
+      source += width
+      target += output.stride
+    }
+  }
+}
+
 const restoreWienerBlock = (
   deblocked: Av1FilterPlane,
   cdef: Av1FilterPlane,
@@ -807,39 +873,9 @@ const restoreWienerBlock = (
         continue
       }
       const sourceRow = rowBase + originX
-      for (let column = 0; column < width; column += 1) {
-        const origin = sourceRow + column
-        const sum =
-          (h0 === 0 ? 0 : h0 * ((cdefData[origin] ?? 0) + (cdefData[origin + 6] ?? 0))) +
-          h1 * ((cdefData[origin + 1] ?? 0) + (cdefData[origin + 5] ?? 0)) +
-          h2 * ((cdefData[origin + 2] ?? 0) + (cdefData[origin + 4] ?? 0)) +
-          h3 * (cdefData[origin + 3] ?? 0)
-        const rounded = Math.floor((sum + 4) / 8)
-        intermediate[intermediateRow + column] =
-          rounded < -2048 ? -2048 : rounded > 6143 ? 6143 : rounded
-      }
+      wienerHorizontal8(cdefData, sourceRow, intermediate, intermediateRow, width, h0, h1, h2, h3)
     }
-    for (let row = 0; row < height; row += 1) {
-      const row0 = row * width
-      const dest = row * outputStride + x
-      for (let column = 0; column < width; column += 1) {
-        const sum =
-          (v0 === 0
-            ? 0
-            : v0 *
-              ((intermediate[row0 + column] ?? 0) +
-                (intermediate[row0 + width * 6 + column] ?? 0))) +
-          v1 *
-            ((intermediate[row0 + width + column] ?? 0) +
-              (intermediate[row0 + width * 5 + column] ?? 0)) +
-          v2 *
-            ((intermediate[row0 + width * 2 + column] ?? 0) +
-              (intermediate[row0 + width * 4 + column] ?? 0)) +
-          v3 * (intermediate[row0 + width * 3 + column] ?? 0)
-        const rounded = Math.floor((sum + 1024) / 2048)
-        outputData[dest + column] = rounded < 0 ? 0 : rounded > 255 ? 255 : rounded
-      }
-    }
+    wienerVertical8(intermediate, output, x, width, height, v0, v1, v2, v3)
     return
   }
   fillRestorationWindow(
@@ -861,39 +897,9 @@ const restoreWienerBlock = (
     for (let row = verticalInset; row < windowRows - verticalInset; row += 1) {
       const windowRow = row * windowStride
       const intermediateRow = row * width
-      for (let column = 0; column < width; column += 1) {
-        const origin = windowRow + column
-        const sum =
-          (h0 === 0 ? 0 : h0 * ((window[origin] ?? 0) + (window[origin + 6] ?? 0))) +
-          h1 * ((window[origin + 1] ?? 0) + (window[origin + 5] ?? 0)) +
-          h2 * ((window[origin + 2] ?? 0) + (window[origin + 4] ?? 0)) +
-          h3 * (window[origin + 3] ?? 0)
-        const rounded = Math.floor((sum + 4) / 8)
-        intermediate[intermediateRow + column] =
-          rounded < -2048 ? -2048 : rounded > 6143 ? 6143 : rounded
-      }
+      wienerHorizontal8(window, windowRow, intermediate, intermediateRow, width, h0, h1, h2, h3)
     }
-    for (let row = 0; row < height; row += 1) {
-      const row0 = row * width
-      const dest = row * outputStride + x
-      for (let column = 0; column < width; column += 1) {
-        const sum =
-          (v0 === 0
-            ? 0
-            : v0 *
-              ((intermediate[row0 + column] ?? 0) +
-                (intermediate[row0 + width * 6 + column] ?? 0))) +
-          v1 *
-            ((intermediate[row0 + width + column] ?? 0) +
-              (intermediate[row0 + width * 5 + column] ?? 0)) +
-          v2 *
-            ((intermediate[row0 + width * 2 + column] ?? 0) +
-              (intermediate[row0 + width * 4 + column] ?? 0)) +
-          v3 * (intermediate[row0 + width * 3 + column] ?? 0)
-        const rounded = Math.floor((sum + 1024) / 2048)
-        outputData[dest + column] = rounded < 0 ? 0 : rounded > 255 ? 255 : rounded
-      }
-    }
+    wienerVertical8(intermediate, output, x, width, height, v0, v1, v2, v3)
     return
   }
   for (let row = 0; row < height + 6; row += 1) {
@@ -996,6 +1002,163 @@ const sgrProjectionFactor = (oneOverN: number): Int32Array =>
 const sgrFactor3 = sgrProjectionFactor(455)
 const sgrFactor5 = sgrProjectionFactor(164)
 
+// The low 13 bits hold the byte sum, and the high 19 bits hold the
+// centered square sum. Both moments fit for every window up to 5x5.
+const sgrPackedSample = Int32Array.from({ length: 256 }, (_, v) => (((v - 128) ** 2) << 13) + v)
+
+const writeSgrCoefficientRow = (
+  moments: Int32Array,
+  first: number,
+  box: number,
+  width: number,
+  scale: number,
+  factors: Int32Array,
+  a: Int32Array,
+  b: Int32Array,
+  aStart: number,
+  bStart: number,
+): void => {
+  const n = box * box
+  let packed = 0
+  for (let c = 0; c < box - 1; c += 1) packed = (packed + (moments[first + c] ?? 0)) | 0
+  for (let c = 0; c < width; c += 1) {
+    packed = (packed + (moments[first + c + box - 1] ?? 0)) | 0
+    const sum = packed & 8191
+    const centered = sum - 128 * n
+    const variance = Math.imul(packed >>> 13, n) - Math.imul(centered, centered)
+    const index = (Math.imul(variance, scale) + 524_288) >>> 20
+    a[aStart + c] = sgrProjectionA[index] ?? 0
+    b[bStart + c] = ((factors[index] ?? 0) * sum + 2048) >> 12
+    packed = (packed - (moments[first + c] ?? 0)) | 0
+  }
+}
+
+const restoreSelfGuided8 = (
+  source: Uint8Array,
+  sourceStride: number,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  set: number,
+  weight0: number,
+  weight2: number,
+  output: Av1FilterPlane,
+  window: Uint8Array,
+  stride: number,
+  a: Int32Array,
+  b: Int32Array,
+  filtered: Int32Array,
+  moments: Int32Array,
+  wide: Int32Array,
+): void => {
+  const hasWide = (sgrParameters[4 * set] ?? 0) !== 0
+  const hasNarrow = (sgrParameters[4 * set + 2] ?? 0) !== 0
+  const scale5 = hasWide ? Math.round(1_048_576 / (625 * (sgrParameters[4 * set + 1] ?? 1))) : 0
+  const scale3 = hasNarrow ? Math.round(1_048_576 / (81 * (sgrParameters[4 * set + 3] ?? 1))) : 0
+  const columns = width + 2
+  // The two 3x3 windows and the 5x5 window overlap in the middle rows.
+  for (let row = 0; row < height + 2; row += 2) {
+    const start = row * stride
+    for (let col = 0; col < columns + 4; col += 1) {
+      const top = start + col
+      const middle =
+        (sgrPackedSample[window[top + 2 * stride] ?? 0] ?? 0) +
+        (sgrPackedSample[window[top + 3 * stride] ?? 0] ?? 0)
+      const first = middle + (sgrPackedSample[window[top + stride] ?? 0] ?? 0)
+      const last = sgrPackedSample[window[top + 4 * stride] ?? 0] ?? 0
+      moments[col] = first
+      moments[stride + col] = middle + last
+      moments[2 * stride + col] = first + last + (sgrPackedSample[window[top] ?? 0] ?? 0)
+    }
+    // Four narrow coefficient rows cover both output rows and their neighbors.
+    const firstRow = row - 2
+    const dst = (row & 3) * columns
+    if (hasNarrow) {
+      writeSgrCoefficientRow(moments, 1, 3, columns, scale3, sgrFactor3, a, b, dst, dst)
+      if (row + 1 < height + 2) {
+        writeSgrCoefficientRow(
+          moments,
+          stride + 1,
+          3,
+          columns,
+          scale3,
+          sgrFactor3,
+          a,
+          b,
+          dst + columns,
+          dst + columns,
+        )
+      }
+    }
+    if (hasWide) {
+      writeSgrCoefficientRow(
+        moments,
+        2 * stride,
+        5,
+        columns,
+        scale5,
+        sgrFactor5,
+        wide,
+        wide,
+        0,
+        stride,
+      )
+      const secondRow = row - 1
+      for (let col = 0; col < width; col += 1) {
+        const blendA = 5 * ((wide[col] ?? 0) + (wide[col + 2] ?? 0)) + 6 * (wide[col + 1] ?? 0)
+        const blendB =
+          5 * ((wide[stride + col] ?? 0) + (wide[stride + col + 2] ?? 0)) +
+          6 * (wide[stride + col + 1] ?? 0)
+        if (firstRow >= 0) {
+          const combinedA = blendA + (wide[2 * stride + col] ?? 0)
+          const combinedB = blendB + (wide[3 * stride + col] ?? 0)
+          filtered[col] =
+            (combinedA * (source[(y + firstRow) * sourceStride + x + col] ?? 0) +
+              combinedB +
+              256) >>
+            9
+          if (secondRow < height)
+            filtered[width + col] =
+              (blendA * (source[(y + secondRow) * sourceStride + x + col] ?? 0) + blendB + 128) >> 8
+        }
+        wide[2 * stride + col] = blendA
+        wide[3 * stride + col] = blendB
+      }
+    }
+    if (firstRow < 0) continue
+    const rows = Math.min(2, height - firstRow)
+    if (hasNarrow) {
+      projectSelfGuided3x3(
+        source,
+        sourceStride,
+        output,
+        x,
+        y + firstRow,
+        width,
+        rows,
+        a,
+        b,
+        filtered,
+        hasWide ? weight0 : 0,
+        weight2,
+        firstRow,
+      )
+    } else {
+      for (let localY = 0; localY < rows; localY += 1) {
+        const sourceOffset = (y + firstRow + localY) * sourceStride + x
+        const dest = (firstRow + localY) * output.stride + x
+        for (let col = 0; col < width; col += 1) {
+          const scaled = (source[sourceOffset + col] ?? 0) << 4
+          const projected =
+            (128 - weight0) * scaled + weight0 * (filtered[localY * width + col] ?? 0)
+          output.data[dest + col] = clip(0, 255, round2(projected, 11))
+        }
+      }
+    }
+  }
+}
+
 const boxFilter8 = (
   cdefData: Uint8Array,
   cdefStride: number,
@@ -1049,8 +1212,10 @@ const boxFilter8 = (
     for (let c = 0; c < boxWidth; c += 1) {
       sum += sums[c + box - 1] ?? 0
       squares += squareSums[c + box - 1] ?? 0
-      const variance = Math.max(0, squares * n - sum * sum)
-      const index = (variance * scale + 524_288) >>> 20
+      // For up to 25 byte samples both products fit in 26 bits. The
+      // projection table uses bits 20..31 of the scaled variance.
+      const variance = Math.imul(squares, n) - Math.imul(sum, sum)
+      const index = (Math.imul(variance, scale) + 524_288) >>> 20
       const a = sgrProjectionA[index] ?? 0
       const b = ((factors[index] ?? 0) * sum + 2048) >> 12
       const target = targetRow + c
@@ -1118,14 +1283,16 @@ const projectSelfGuided3x3 = (
   filtered0: Int32Array,
   weight0: number,
   weight2: number,
+  firstRow?: number,
 ): void => {
   const weight1 = 128 - weight0 - weight2
   const boxWidth = width + 2
   for (let row = 0; row < height; row += 1) {
     const cdefRow = (y + row) * cdefStride + x
-    const row0 = row * boxWidth
-    const row1 = row0 + boxWidth
-    const row2 = row1 + boxWidth
+    const destRow = (firstRow ?? 0) + row
+    const row0 = (firstRow === undefined ? row : destRow & 3) * boxWidth
+    const row1 = (firstRow === undefined ? row + 1 : (destRow + 1) & 3) * boxWidth
+    const row2 = (firstRow === undefined ? row + 2 : (destRow + 2) & 3) * boxWidth
     // Each column of three coefficients contributes to three adjacent outputs.
     let aLeftOuter = (aValues[row0 + 0] ?? 0) + (aValues[row2 + 0] ?? 0)
     let aLeftMiddle = aValues[row1 + 0] ?? 0
@@ -1151,7 +1318,7 @@ const projectSelfGuided3x3 = (
       const last = (a * source + b + 256) >> 9
       const projected =
         weight1 * (source << 4) + weight0 * (filtered0[row * width + column] ?? 0) + weight2 * last
-      output.data[row * output.stride + x + column] = clip(0, 255, round2(projected, 11))
+      output.data[destRow * output.stride + x + column] = clip(0, 255, round2(projected, 11))
       aLeftOuter = aCenterOuter
       aLeftMiddle = aCenterMiddle
       aCenterOuter = aRightOuter
@@ -1357,7 +1524,8 @@ const restoreSelfGuidedBlock = (
   const set = unit.sgrSets[unitIndex] ?? 0
   const radius0 = sgrParameters[set * 4] ?? 0
   const radius1 = sgrParameters[set * 4 + 2] ?? 0
-  const windowRadius = radius0 > radius1 ? radius0 : radius1
+  const windowRadius =
+    bitDepth === 8 && window instanceof Uint8Array ? 2 : Math.max(radius0, radius1)
   if (windowRadius > 0) {
     fillRestorationWindow(
       deblocked,
@@ -1394,6 +1562,31 @@ const restoreSelfGuidedBlock = (
           (prefixSquares[previousPrefixRow + column + 1] ?? 0) + rowSquares
       }
     }
+  }
+  const weight0 = unit.sgrXqd[unitIndex * 2] ?? 0
+  const weight1 = unit.sgrXqd[unitIndex * 2 + 1] ?? 0
+  const weight2 = 128 - weight0 - weight1
+  if (bitDepth === 8 && window instanceof Uint8Array && cdef.data instanceof Uint8Array) {
+    restoreSelfGuided8(
+      cdef.data,
+      cdef.stride,
+      x,
+      y,
+      width,
+      height,
+      set,
+      weight0,
+      weight2,
+      output,
+      window,
+      windowStride,
+      aValues,
+      bValues,
+      filtered0,
+      prefixSums,
+      prefixSquares,
+    )
+    return
   }
   boxFilter(
     cdef,
@@ -1433,9 +1626,6 @@ const restoreSelfGuidedBlock = (
     prefixStride,
     bitDepth,
   )
-  const weight0 = unit.sgrXqd[unitIndex * 2] ?? 0
-  const weight1 = unit.sgrXqd[unitIndex * 2 + 1] ?? 0
-  const weight2 = 128 - weight0 - weight1
   if (bitDepth === 8 && radius1 !== 0 && cdef.data instanceof Uint8Array) {
     // The final blend already reads the source. Project it directly into the output stripe.
     projectSelfGuided3x3(
@@ -1592,11 +1782,13 @@ export const createAv1RestorationBandFilter = (
   const prefixStride = windowStride + 1
   const useByteMoments = state.bitDepth === 8 && byteCdef
   const momentsLength = useByteMoments ? windowStride : prefixStride * (windowRows + 1)
-  const prefixSums = new Int32Array(momentsLength)
-  const prefixSquares = new Int32Array(momentsLength)
-  const aValues = new Int32Array((maxTileWidth + 2) * (maxBandHeight + 2))
-  const bValues = new Int32Array((maxTileWidth + 2) * (maxBandHeight + 2))
-  const filtered0 = new Int32Array(maxTileWidth * maxBandHeight)
+  const prefixSums = new Int32Array(useByteMoments ? 3 * windowStride : momentsLength)
+  const prefixSquares = new Int32Array(useByteMoments ? 4 * windowStride : momentsLength)
+  const byteRows = useByteMoments && byteWindow
+  const coefficientRows = byteRows ? 4 : maxBandHeight + 2
+  const aValues = new Int32Array((maxTileWidth + 2) * coefficientRows)
+  const bValues = new Int32Array((maxTileWidth + 2) * coefficientRows)
+  const filtered0 = new Int32Array(maxTileWidth * (byteRows ? 2 : maxBandHeight))
   const filtered1 = new Int32Array(useByteMoments ? 0 : maxTileWidth * maxBandHeight)
   // The first Wiener pass clips to [-2048, 6143] for bytes and [0, 32767]
   // for both high-bit-depth paths.

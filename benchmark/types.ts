@@ -131,6 +131,8 @@ export type Operation =
     }
   | { type: 'autoOrient' }
   | { type: 'rotate'; degrees: number }
+  | { type: 'sharpen'; sigma: number }
+  | { type: 'composite'; overlay: 'watermark'; gravity: 'southeast' }
   | { type: 'flip' }
   | { type: 'flop' }
   | { type: 'crop'; x: number; y: number; width: number; height: number }
@@ -151,6 +153,7 @@ export type Operation =
       type: 'encode'
       format: OutputFormat
       quality?: number
+      chromaSubsampling?: '444'
       compressionLevel?: number
       lossless?: boolean
       background?: BenchmarkColor

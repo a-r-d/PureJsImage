@@ -4,6 +4,7 @@ import type { ImageResizeAccelerator } from './accelerator.ts'
 import type { CodecRegistry, ImageAnimationEncoder, ImageCodec, ImageEncoder } from './codec.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { convertedPixelColorSemantics, convertPixelBlocks } from './convert.ts'
+import { compositePixelBlocks } from './composite.ts'
 import { cropPixelBlocks } from './crop.ts'
 import { ImageError, invalidInput, unsupportedOperation } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
@@ -32,6 +33,7 @@ import {
 import { createResizeTransform, resizedPixelColorSemantics } from './resize.ts'
 import { createRotationTransform } from './rotate.ts'
 import type { ImageRuntime } from './runtime.ts'
+import { sharpenPixelBlocks } from './sharpen.ts'
 import type { ImageSink } from './sink.ts'
 import { drainSourceEvidenceDependencies, type ImageSource } from './source.ts'
 
@@ -477,7 +479,15 @@ const abortableSink = (sink: ImageSink, signal: AbortSignal | undefined): ImageS
         abort: (reason) => sink.abort(reason),
       }
 
-const notForAnimation = new Set(['keepExif', 'keepIcc', 'window', 'lut', 'convertPixelFormat'])
+const notForAnimation = new Set([
+  'keepExif',
+  'keepIcc',
+  'window',
+  'lut',
+  'sharpen',
+  'composite',
+  'convertPixelFormat',
+])
 
 /**
  * Runs the transforms on every composited frame and writes them to an animation encoder. Returns
@@ -818,6 +828,25 @@ export const executePipeline = async (
         pixelFormat = operation.options.format
         sampleBitDepths = undefined
         colorSemantics = convertedPixelColorSemantics(colorSemantics, pixelFormat)
+      } else if (operation.type === 'composite') {
+        blocks = compositePixelBlocks(
+          blocks,
+          width,
+          height,
+          pixelFormat,
+          operation,
+          context,
+          options,
+        )
+      } else if (operation.type === 'sharpen') {
+        blocks = sharpenPixelBlocks(
+          blocks,
+          width,
+          height,
+          pixelFormat,
+          operation.options,
+          options.signal,
+        )
       } else if (operation.type === 'lut') {
         blocks = applyLutPixelBlocks(blocks, pixelFormat, operation.options, options)
         pixelFormat = operation.options.format

@@ -283,7 +283,10 @@ export async function* inflatePng(
   }
 }
 
+const deflateFinished = (): Error => new Error('Deflate encoder is already finished')
+
 class NodeDeflateEncoder implements DeflateEncoder {
+  readonly ownedInput?: DeflateEncoder
   readonly #deflater: Deflate
   readonly #completion: Promise<void>
   #finished = false
@@ -325,15 +328,49 @@ class NodeDeflateEncoder implements DeflateEncoder {
       deflater.once('error', (error: unknown) => reject(error))
       deflater.once('end', () => writes.then(resolve, reject))
     })
+    if ((inputBlockBytes ?? 0) >= 128 * 1024) {
+      // The native queue is too small for a full PNG batch. Give the producer one block of lookahead.
+      let pending: Promise<void> | undefined
+      let spare: Uint8Array | undefined
+      const release = () => {
+        spare = undefined
+      }
+      this.#completion.then(release, release)
+      this.ownedInput = {
+        inputBuffer(length) {
+          const previous = spare
+          spare = undefined
+          return previous?.length === length ? previous : undefined
+        },
+        write: async (data) => {
+          await pending
+          if (deflater.destroyed && !this.#finished) return this.#completion
+          const write = this.write(data)
+          if (data.length < deflater.writableHighWaterMark || data.length > 128 * 1024) return write
+          pending = write
+          write.then(
+            () => {
+              spare = data
+            },
+            () => undefined,
+          )
+        },
+        finish: async () => {
+          await pending
+          return this.finish()
+        },
+        abort: (reason) => this.abort(reason),
+      }
+    }
   }
 
   async write(data: Uint8Array): Promise<void> {
-    if (this.#finished) throw new Error('Deflate encoder is already finished')
+    if (this.#finished) throw deflateFinished()
     if (!this.#deflater.write(data)) await once(this.#deflater, 'drain')
   }
 
   async finish(): Promise<void> {
-    if (this.#finished) throw new Error('Deflate encoder is already finished')
+    if (this.#finished) throw deflateFinished()
     this.#finished = true
     this.#deflater.end()
     await this.#completion

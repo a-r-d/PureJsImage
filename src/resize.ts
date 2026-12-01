@@ -1529,51 +1529,75 @@ const horizontalGray8: HorizontalKernel = (source, outputWidth, axis, { data: ou
   }
 }
 
-const horizontalRgb8: HorizontalKernel = (source, outputWidth, axis, { data: output }): void => {
-  for (let x = 0; x < outputWidth; x += 1) {
-    const first = axis.offsets[x] ?? 0
-    const last = axis.offsets[x + 1] ?? first
-    let red = 0
-    let green = 0
-    let blue = 0
-    for (let sampleIndex = first; sampleIndex < last; sampleIndex += 1) {
-      const sourceOffset = (axis.indices[sampleIndex] ?? 0) * 3
-      const weight = axis.weights[sampleIndex] ?? 0
-      red += (source[sourceOffset] ?? 0) * weight
-      green += (source[sourceOffset + 1] ?? 0) * weight
-      blue += (source[sourceOffset + 2] ?? 0) * weight
+// Adjacent Lanczos windows share most of their source pixels. Accumulate the two
+// outputs in source order so each channel rounds exactly as in the indexed loop.
+const horizontalRgbKernel =
+  (pairs: PairedFilters | null): HorizontalKernel =>
+  (source, outputWidth, axis, { data: output }): void => {
+    let x = 0
+    if (pairs) {
+      const { starts, offsets, weights } = pairs
+      let tap = 0
+      for (; x + 1 < outputWidth; x += 2) {
+        const pair = x >>> 1
+        let pos = (starts[pair] ?? 0) * 3
+        const end = offsets[pair + 1] ?? 0
+        let redA = 0
+        let greenA = 0
+        let blueA = 0
+        let redB = 0
+        let greenB = 0
+        let blueB = 0
+        for (; tap < end; tap += 2, pos += 3) {
+          const red = source[pos] ?? 0
+          const green = source[pos + 1] ?? 0
+          const blue = source[pos + 2] ?? 0
+          const a = weights[tap] ?? 0
+          const b = weights[tap + 1] ?? 0
+          redA += red * a
+          greenA += green * a
+          blueA += blue * a
+          redB += red * b
+          greenB += green * b
+          blueB += blue * b
+        }
+        const offset = x * 3
+        output[offset] = redA
+        output[offset + 1] = greenA
+        output[offset + 2] = blueA
+        output[offset + 3] = redB
+        output[offset + 4] = greenB
+        output[offset + 5] = blueB
+      }
     }
-    const outputOffset = x * 3
-    output[outputOffset] = red
-    output[outputOffset + 1] = green
-    output[outputOffset + 2] = blue
+    if (x < outputWidth) horizontalIndexedRgb(source, outputWidth, axis, output, 3, x)
   }
-}
 
-const horizontalRgbaOpaque = (
+const horizontalIndexedRgb = (
   source: Uint8Array,
   outputWidth: number,
   axis: AxisCoefficients,
   output: Float32Array,
+  stride: 3 | 4,
+  start = 0,
 ): void => {
-  for (let x = 0; x < outputWidth; x += 1) {
+  for (let x = start; x < outputWidth; x += 1) {
     const first = axis.offsets[x] ?? 0
     const last = axis.offsets[x + 1] ?? first
     let red = 0
     let green = 0
     let blue = 0
     for (let sampleIndex = first; sampleIndex < last; sampleIndex += 1) {
-      const sourceOffset = (axis.indices[sampleIndex] ?? 0) * 4
+      const sourceOffset = (axis.indices[sampleIndex] ?? 0) * stride
       const weight = axis.weights[sampleIndex] ?? 0
       red += (source[sourceOffset] ?? 0) * weight
       green += (source[sourceOffset + 1] ?? 0) * weight
       blue += (source[sourceOffset + 2] ?? 0) * weight
     }
-    const outputOffset = x * 4
+    const outputOffset = x * stride
     output[outputOffset] = red
     output[outputOffset + 1] = green
     output[outputOffset + 2] = blue
-    output[outputOffset + 3] = 255
   }
 }
 
@@ -1637,7 +1661,8 @@ const horizontalRgba8: HorizontalKernel = (source, outputWidth, axis, row, cache
   if (opaque) {
     row.start = 0
     row.end = output.length
-    horizontalRgbaOpaque(source, outputWidth, axis, output)
+    horizontalIndexedRgb(source, outputWidth, axis, output, 4)
+    for (let alpha = 3; alpha < output.length; alpha += 4) output[alpha] = 255
     return
   }
   // A transparent source sample contributes zero to every premultiplied channel.
@@ -1754,12 +1779,6 @@ const horizontalRgba8: HorizontalKernel = (source, outputWidth, axis, row, cache
   }
 }
 
-const horizontalKernel = (format: PixelFormat): HorizontalKernel => {
-  if (format === 'gray8') return horizontalGray8
-  if (format === 'rgb8') return horizontalRgb8
-  return horizontalRgba8
-}
-
 const verticalRingCapacity = (axis: AxisCoefficients, outputHeight: number): number => {
   let capacity = 1
   for (let outputY = 0; outputY < outputHeight; outputY += 1) {
@@ -1802,21 +1821,22 @@ const writeContent = (
 ): void => {
   const sourceChannels = channels(sourceFormat)
   const outputChannels = channels(outputFormat)
+  if (sourceChannels === outputChannels && sourceChannels < 4) {
+    const end = endX * sourceChannels
+    for (let index = startX * sourceChannels; index < end; index++) {
+      output[outputOffset + index] = byte(source[index] ?? 0)
+    }
+    return
+  }
+  // Gray expands the same source sample into all three output channels.
+  const channelStep = sourceChannels === 1 ? 0 : 1
   for (let x = startX; x < endX; x += 1) {
     const sourceOffset = x * sourceChannels
     const target = outputOffset + x * outputChannels
-    if (sourceFormat === 'gray8') {
-      const gray = byte(source[sourceOffset] ?? 0)
-      output[target] = gray
-      if (outputChannels > 1) {
-        output[target + 1] = gray
-        output[target + 2] = gray
-        if (outputChannels === 4) output[target + 3] = 255
+    if (sourceChannels < 4) {
+      for (let channel = 0; channel < 3; channel++) {
+        output[target + channel] = byte(source[sourceOffset + channel * channelStep] ?? 0)
       }
-    } else if (sourceFormat === 'rgb8') {
-      output[target] = byte(source[sourceOffset] ?? 0)
-      output[target + 1] = byte(source[sourceOffset + 1] ?? 0)
-      output[target + 2] = byte(source[sourceOffset + 2] ?? 0)
       if (outputChannels === 4) output[target + 3] = 255
     } else {
       const alphaValue = clamp(source[sourceOffset + 3] ?? 0, 0, 255)
@@ -1923,7 +1943,19 @@ const resizedBlocks = async function* (
   const sourceRows = rows(input, sourceWidth, sourceHeight, sourceFormat, rowCache)[
     Symbol.asyncIterator
   ]()
-  const resizeHorizontal = contiguousOpaque ? horizontalOpaqueRgb : horizontalKernel(sourceFormat)
+  // Nearest, bilinear and identity axes need at most two taps per output.
+  const resizeHorizontal =
+    sourceFormat === 'rgb8'
+      ? horizontalRgbKernel(
+          !accelerator && horizontal.weights.length > 2 * plan.contentWidth
+            ? pairedFilters(horizontal, plan.contentWidth)
+            : null,
+        )
+      : contiguousOpaque
+        ? horizontalOpaqueRgb
+        : sourceFormat === 'gray8'
+          ? horizontalGray8
+          : horizontalRgba8
   const outputChannels = channels(outputFormat)
   const outputStride = plan.canvasWidth * outputChannels
   const blockCapacity = Math.min(outputBlockRows, plan.canvasHeight)

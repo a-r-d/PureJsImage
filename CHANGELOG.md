@@ -4,8 +4,31 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `sharpen()` applies a Gaussian unsharp mask to streamed 8-bit gray, RGB, and RGBA rows.
+- `composite()` blends an encoded overlay onto streamed rows with gravity, offsets, and opacity.
+
 ### Changed
 
+- AVIF decoding in TypeScript is 5% to 7% faster with identical pixels. Loop restoration shares
+  box sums between passes and uses less scratch memory per band, adaptive probability updates take
+  fewer steps, inverse transforms write residuals straight into prediction rows, and coefficient
+  scan contexts are cached. The 1204x800 fox decodes to PNG about 5% faster, and the resize and
+  crop-resize workflows are about 7% faster. AVIF encoding is unchanged.
+- EXIF auto-orient is faster with byte-identical JPEG output: 12% with the WASM accelerators
+  (about 70 ms instead of 80 ms for a 1200x1800 photo) and 7% in TypeScript. The 90 degree
+  transposition copies RGB in packed pairs and still keeps one compact copy of the frame.
+- PNG encoding is faster with byte-identical files. The adaptive filter stops scoring the None
+  filter once it loses, row history is copied once per batch, and on Node large PNGs fill the next
+  deflate block while zlib compresses the current one. JPEG to PNG takes 7.6% less time in
+  TypeScript (with 12% lower peak memory) and 11% less with the WASM accelerators. Lossless WebP
+  to PNG is 6% to 7% faster.
+- The TypeScript Lanczos resize computes two neighboring RGB outputs from shared reads and writes
+  gray and RGB rows as consecutive bytes. Output is byte-identical. The 4000x3000 JPEG resized to
+  1200 px takes 7% less time, the 1024 px MMS workflow 8% less, and crop after resize 10% less.
+- Adding `sharpen()` and `composite()` to the still-image stage loop makes the TypeScript TIFF to
+  JPEG workflow about 3% to 5% slower (2 to 3 ms on 57 ms). The WASM path is unchanged.
 - Lossy WebP encoding is faster with byte-identical files. The encoder no longer copies transform
   buffers for each candidate, rounds signed coefficients directly, shortens the boolean coder's
   hot path, reuses color conversion for repeated RGB pixels, and keeps only the edges later

@@ -48,6 +48,49 @@ export interface PixelBlock {
   readonly release?: () => void
 }
 
+export const isByteColorFormat = (format: PixelFormat): format is 'gray8' | 'rgb8' | 'rgba8' =>
+  format === 'gray8' || format === 'rgb8' || format === 'rgba8'
+
+const hasCompleteRows = (block: PixelBlock, format: PixelFormat, rowBytes: number): boolean =>
+  block.format === format &&
+  block.height >= 1 &&
+  block.stride >= rowBytes &&
+  block.data.byteLength >= block.stride * (block.height - 1) + rowBytes
+
+/** Transfer ordered blocks to the consumer. A rejected block is still ours to release. */
+export async function* orderedPixelBlocks(
+  blocks: AsyncIterable<PixelBlock>,
+  width: number,
+  height: number,
+  format: PixelFormat,
+  signal?: AbortSignal,
+): AsyncGenerator<PixelBlock> {
+  const rowBytes = width * pixelBytesPerPixel(format)
+  let y = 0
+  for await (const block of blocks) {
+    try {
+      throwIfAborted(signal)
+      if (
+        block.x !== 0 ||
+        block.y !== y ||
+        block.width !== width ||
+        y + block.height > height ||
+        !Number.isSafeInteger(block.height) ||
+        !Number.isSafeInteger(block.stride) ||
+        !hasCompleteRows(block, format, rowBytes)
+      ) {
+        throw invalidInput('Expected complete, ordered pixel rows')
+      }
+    } catch (error) {
+      block.release?.()
+      throw error
+    }
+    y += block.height
+    yield block
+  }
+  if (y !== height) throw invalidInput('Incomplete pixel rows')
+}
+
 export interface PixelStorageDescriptor {
   readonly format: PixelFormat
   readonly layout: 'interleaved' | 'planar'
@@ -313,13 +356,7 @@ const normalizeYF32Blocks = async function* (
   for await (const block of blocks) {
     throwIfAborted(options.signal)
     const rowBytes = block.width * bytesPerPixel
-    if (
-      block.format !== 'yf32' ||
-      block.height < 1 ||
-      block.stride < rowBytes ||
-      block.data.byteLength < block.stride * (block.height - 1) + rowBytes ||
-      block.displayRanges !== undefined
-    ) {
+    if (!hasCompleteRows(block, 'yf32', rowBytes) || block.displayRanges !== undefined) {
       block.release?.()
       throw invalidInput('CIE Y normalization received an invalid pixel block')
     }
@@ -358,13 +395,7 @@ const normalizeXyzF32Blocks = async function* (
   for await (const block of blocks) {
     throwIfAborted(options.signal)
     const rowBytes = block.width * bytesPerPixel
-    if (
-      block.format !== 'xyzf32' ||
-      block.height < 1 ||
-      block.stride < rowBytes ||
-      block.data.byteLength < block.stride * (block.height - 1) + rowBytes ||
-      block.displayRanges !== undefined
-    ) {
+    if (!hasCompleteRows(block, 'xyzf32', rowBytes) || block.displayRanges !== undefined) {
       block.release?.()
       throw invalidInput('XYZ normalization received an invalid pixel block')
     }
@@ -404,6 +435,16 @@ export interface NormalizePixelOptions extends AbortOptions {
   readonly displayRanges?: readonly PixelSampleDisplayRange[]
 }
 
+const invalidDisplayRanges = (
+  ranges: readonly PixelSampleDisplayRange[] | undefined,
+  channels: number,
+): boolean =>
+  ranges !== undefined &&
+  (ranges.length !== channels ||
+    ranges.some(
+      ({ black, white }) => !Number.isFinite(black) || !Number.isFinite(white) || black === white,
+    ))
+
 export const normalizePixelBlocks = async function* (
   blocks: AsyncIterable<PixelBlock>,
   format: PixelFormat,
@@ -424,16 +465,7 @@ export const normalizePixelBlocks = async function* (
   }
   const numeric = numericFormat(format)
   if (!numeric) throw invalidInput(`Normalization does not support ${format} pixels`)
-  if (
-    options.displayRanges !== undefined &&
-    (options.displayRanges.length !== numeric.channels ||
-      options.displayRanges.some(
-        (range) =>
-          !Number.isFinite(range.black) ||
-          !Number.isFinite(range.white) ||
-          range.black === range.white,
-      ))
-  ) {
+  if (invalidDisplayRanges(options.displayRanges, numeric.channels)) {
     throw invalidInput('Numeric normalization display ranges are invalid')
   }
   const sourceRowBytes = (width: number): number =>
@@ -449,18 +481,8 @@ export const normalizePixelBlocks = async function* (
     throwIfAborted(options.signal)
     const rowBytes = sourceRowBytes(block.width)
     if (
-      block.format !== format ||
-      block.height < 1 ||
-      block.stride < rowBytes ||
-      block.data.byteLength < block.stride * (block.height - 1) + rowBytes ||
-      (block.displayRanges !== undefined &&
-        (block.displayRanges.length !== numeric.channels ||
-          block.displayRanges.some(
-            (range) =>
-              !Number.isFinite(range.black) ||
-              !Number.isFinite(range.white) ||
-              range.black === range.white,
-          )))
+      !hasCompleteRows(block, format, rowBytes) ||
+      invalidDisplayRanges(block.displayRanges, numeric.channels)
     ) {
       block.release?.()
       throw invalidInput('Numeric normalization received an invalid pixel block')
@@ -534,5 +556,104 @@ export class BufferPool {
 
   clear(): void {
     this.#buffers.clear()
+  }
+}
+
+interface ByteRowBuffer {
+  readonly data: Uint8Array
+  readonly view: DataView
+}
+
+const byteRowBuffer = (size: number): ByteRowBuffer => {
+  const data = new Uint8Array(size)
+  return { data, view: new DataView(data.buffer) }
+}
+
+export type PixelRowFilter = (
+  taps: readonly DataView[],
+  center: ByteRowBuffer,
+  output: ByteRowBuffer,
+  offset: number,
+  y: number,
+) => void
+
+/** Apply a row filter in bounded blocks. A zero-radius filter can pass through
+ * untouched blocks outside its vertical range. */
+export async function* filterPixelRows(
+  blocks: AsyncIterable<PixelBlock>,
+  width: number,
+  height: number,
+  format: PixelFormat,
+  radius: number,
+  filter: PixelRowFilter,
+  signal?: AbortSignal,
+  first = 0,
+  last = height,
+): AsyncGenerator<PixelBlock> {
+  const stride = width * pixelStorage(format).channels
+  const rowBytes = Math.ceil(stride / 4) * 4
+  const taps = new Array<DataView>(2 * radius + 1)
+  type Metadata = Pick<PixelBlock, 'colorSemantics' | 'displayRanges'>
+  const ring = Array.from({ length: Math.min(height, taps.length) }, () => {
+    const properties: Metadata = {}
+    return { ...byteRowBuffer(rowBytes), end: 0, properties }
+  })
+  const rowAt = (y: number) => {
+    const row = ring[Math.min(height - 1, Math.max(0, y)) % ring.length]
+    if (!row) throw invalidInput('Missing source row')
+    return row
+  }
+  const capacity = Math.min(height, 16, Math.max(1, Math.floor(65536 / rowBytes)))
+  let output = byteRowBuffer(capacity * rowBytes)
+  let nextY = 0
+  let outputRows = 0
+  for await (const block of orderedPixelBlocks(blocks, width, height, format, signal)) {
+    if (block.y + block.height <= first || block.y >= last) {
+      nextY = block.y + block.height
+      yield block
+      continue
+    }
+    try {
+      const properties = {
+        ...(block.colorSemantics && { colorSemantics: block.colorSemantics }),
+        ...(block.displayRanges && { displayRanges: block.displayRanges }),
+      }
+      for (let r = 0; r < block.height; r++) {
+        throwIfAborted(signal)
+        const received = block.y + r + 1
+        const row = rowAt(received - 1)
+        row.end = block.y + block.height
+        row.properties = properties
+        row.data.set(block.data.subarray(r * block.stride, r * block.stride + stride))
+        while (nextY < height && (nextY + radius < received || received === height)) {
+          throwIfAborted(signal)
+          for (let k = 0; k < taps.length; k++) taps[k] = rowAt(nextY + k - radius).view
+          const center = rowAt(nextY)
+          filter(taps, center, output, outputRows * rowBytes, nextY)
+          nextY++
+          outputRows++
+          if (outputRows === capacity || nextY === center.end) {
+            let released = false
+            yield {
+              x: 0,
+              y: nextY - outputRows,
+              width,
+              height: outputRows,
+              stride: rowBytes,
+              format,
+              data: output.data.subarray(0, outputRows * rowBytes),
+              ...center.properties,
+              release: () => {
+                released = true
+              },
+            }
+            if (!released && nextY < height) output = byteRowBuffer(capacity * rowBytes)
+            outputRows = 0
+          }
+        }
+      }
+    } finally {
+      block.release?.()
+    }
   }
 }

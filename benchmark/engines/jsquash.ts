@@ -287,6 +287,10 @@ export const engine: Engine = {
     '@jsquash/resize',
   ],
   unsupportedReason: (workflow): string | undefined => {
+    const transform = workflow.operations?.find(
+      (op) => op.type === 'sharpen' || op.type === 'composite',
+    )
+    if (transform) return `The jSquash adapter has no equivalent ${transform.type} stage`
     if (supportedWorkflows.has(workflow.id)) return undefined
     if (workflow.id === 'metadata-jpeg-large') {
       return 'jSquash has no metadata inspection API; decoding all pixels would not be equivalent'

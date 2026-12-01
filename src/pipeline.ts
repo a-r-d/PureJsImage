@@ -3,7 +3,7 @@ import type { ConvertPixelFormatOptions } from './convert.ts'
 import { validateConvertPixelFormatOptions } from './convert.ts'
 import { invalidInput } from './errors.ts'
 import type { ImageLimits } from './limits.ts'
-import { validateImageDimensions } from './limits.ts'
+import { validateImageDimensions, validateInputSize } from './limits.ts'
 import type { LutOptions, LutPixelFormat } from './lut.ts'
 
 export type ResizeFit = 'contain' | 'cover' | 'fill' | 'inside' | 'outside'
@@ -42,6 +42,32 @@ export type {
   PixelConversionRange,
 } from './convert.ts'
 export type { LutOptions, LutPixelFormat } from './lut.ts'
+
+const compositeGravities = [
+  'center',
+  'north',
+  'south',
+  'east',
+  'west',
+  'northeast',
+  'northwest',
+  'southeast',
+  'southwest',
+] as const
+export type CompositeGravity = (typeof compositeGravities)[number]
+
+export interface CompositeOptions {
+  readonly left?: number
+  readonly top?: number
+  readonly gravity?: CompositeGravity
+  readonly opacity?: number
+}
+
+export interface SharpenOptions {
+  readonly sigma?: number
+  readonly amount?: number
+  readonly threshold?: number
+}
 
 export interface RotateOptions {
   background?: Background
@@ -255,6 +281,12 @@ export type PipelineOperation =
   | ({ readonly type: 'resize' } & Readonly<ResizeOptions>)
   | { readonly type: 'window'; readonly options: Readonly<WindowOptions> }
   | { readonly type: 'convertPixelFormat'; readonly options: Readonly<ConvertPixelFormatOptions> }
+  | {
+      readonly type: 'composite'
+      readonly overlay: Uint8Array
+      readonly options: Readonly<CompositeOptions & { gravity: CompositeGravity; opacity: number }>
+    }
+  | { readonly type: 'sharpen'; readonly options: Readonly<Required<SharpenOptions>> }
   | { readonly type: 'lut'; readonly options: Readonly<LutOptions> }
   | {
       readonly type: 'encode'
@@ -377,6 +409,59 @@ export const createConvertPixelFormatOperation = (
       ...(options.alphaRemoval === undefined
         ? {}
         : { alphaRemoval: Object.freeze({ ...options.alphaRemoval }) }),
+    }),
+  })
+}
+
+const validateTransformOptions = (value: unknown): void => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw invalidInput('Expected transform options')
+  }
+}
+
+const finiteInRange = (name: string, value: number, min: number, max: number): number => {
+  if (!Number.isFinite(value) || value < min || value > max) {
+    throw invalidInput(`${name} must be in [${min}, ${max}]`)
+  }
+  return value
+}
+
+export const createCompositeOperation = (
+  overlay: Uint8Array,
+  options: CompositeOptions = {},
+  limits?: ImageLimits,
+): PipelineOperation => {
+  if (!(overlay instanceof Uint8Array) || overlay.length === 0) {
+    throw invalidInput('Expected encoded overlay bytes')
+  }
+  if (limits) validateInputSize(overlay.byteLength, limits)
+  validateTransformOptions(options)
+  const { left, top, gravity = 'southeast', opacity = 1 } = options
+  if ([left, top].some((offset) => offset !== undefined && !Number.isSafeInteger(offset))) {
+    throw invalidInput('Invalid composite offset')
+  }
+  if (!compositeGravities.includes(gravity)) throw invalidInput('Invalid composite gravity')
+  return Object.freeze({
+    type: 'composite',
+    overlay: new Uint8Array(overlay),
+    options: Object.freeze({
+      gravity,
+      opacity: finiteInRange('opacity', opacity, 0, 1),
+      ...(left !== undefined && { left }),
+      ...(top !== undefined && { top }),
+    }),
+  })
+}
+
+export const createSharpenOperation = (options: SharpenOptions = {}): PipelineOperation => {
+  validateTransformOptions(options)
+  const { sigma = 1, amount = 1, threshold = 0 } = options
+  return Object.freeze({
+    type: 'sharpen',
+    options: Object.freeze({
+      sigma: finiteInRange('sigma', sigma, 0.3, 10),
+      amount: finiteInRange('amount', amount, 0, 10),
+      threshold: finiteInRange('threshold', threshold, 0, 255),
     }),
   })
 }
@@ -900,6 +985,7 @@ export const planMetadata = (
       continue
     }
 
+    if (operation.type !== 'encode') continue
     if (operation.format === 'gif') {
       metadata = { ...metadata, format: 'gif', mimeType: 'image/gif', bitDepth: 8 }
       continue

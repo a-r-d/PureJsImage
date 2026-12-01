@@ -3,7 +3,12 @@ import type { PixelColorSemantics } from './color.ts'
 import { convertedPixelColorSemantics } from './convert.ts'
 import { unsupportedOperation } from './errors.ts'
 import { normalizedRotation, type PipelineOperation, rotationDimensions } from './pipeline.ts'
-import { normalizedPixelFormat, type PixelFormat, pixelStorage } from './pixel.ts'
+import {
+  isByteColorFormat,
+  normalizedPixelFormat,
+  type PixelFormat,
+  pixelStorage,
+} from './pixel.ts'
 import { createResizeTransform, resizedPixelColorSemantics } from './resize.ts'
 
 export type PrecisionPlanMemoryClass = 'streaming-rows' | 'temporary-storage' | 'full-frame'
@@ -51,9 +56,7 @@ const bytePreservingOperation = (operation: PipelineOperation): boolean => {
 }
 
 const nativeResizeFormat = (format: PixelFormat): boolean =>
-  format === 'gray8' ||
-  format === 'rgb8' ||
-  format === 'rgba8' ||
+  isByteColorFormat(format) ||
   format === 'gray16' ||
   format === 'rgb16' ||
   format === 'rgba16' ||
@@ -79,8 +82,12 @@ export const transformAcceptsPixelFormat = (
   }
   if (operation.type === 'resize') return nativeResizeFormat(format)
   if (bytePreservingOperation(operation)) return pixelStorage(format).layout === 'interleaved'
-  if (operation.type === 'rotate') {
-    return format === 'gray8' || format === 'rgb8' || format === 'rgba8'
+  if (
+    operation.type === 'rotate' ||
+    operation.type === 'sharpen' ||
+    operation.type === 'composite'
+  ) {
+    return isByteColorFormat(format)
   }
   return false
 }
@@ -133,6 +140,7 @@ export const describePrecisionExecution = (options: {
   let width = options.width
   let height = options.height
   let format = options.pixelFormat
+  let sampleDepths = options.decoderExecution?.sampleBitDepths
   let semantics = options.colorSemantics
   const stages: PrecisionPlanStageDescription[] = [
     stage(
@@ -165,6 +173,14 @@ export const describePrecisionExecution = (options: {
     if (!transformAcceptsPixelFormat(operation, format)) {
       throw unsupportedOperation(`${operation.type} does not support ${format} pixels`)
     }
+    if (operation.type === 'composite' || operation.type === 'sharpen') {
+      if (semantics?.alpha === 'premultiplied') {
+        throw unsupportedOperation(`${operation.type} requires straight alpha`)
+      }
+      if (sampleDepths?.some((depth) => depth !== 8)) {
+        throw unsupportedOperation(`${operation.type} requires full-range 8-bit channels`)
+      }
+    }
     const inputWidth = width
     const inputHeight = height
     const inputFormat = format
@@ -187,12 +203,19 @@ export const describePrecisionExecution = (options: {
       width = height
       height = originalWidth
     }
-    if (operation.type === 'window') format = normalizedPixelFormat(format)
+    if (operation.type === 'window') {
+      format = normalizedPixelFormat(format)
+      sampleDepths = undefined
+    }
     if (operation.type === 'convertPixelFormat') {
+      sampleDepths = undefined
       format = operation.options.format
       semantics = convertedPixelColorSemantics(semantics, format)
     }
-    if (operation.type === 'lut') format = operation.options.format
+    if (operation.type === 'lut') {
+      format = operation.options.format
+      sampleDepths = undefined
+    }
     const exactBytes = bytePreservingOperation(operation)
     const memoryClass: PrecisionPlanMemoryClass =
       operation.type === 'autoOrient' ||

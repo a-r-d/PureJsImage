@@ -1,0 +1,193 @@
+import { type AbortOptions, throwIfAborted } from './abort.ts'
+import type { CodecRegistry } from './codec.ts'
+import { unsupportedOperation } from './errors.ts'
+import { type ImageLimits, validateImageDimensions } from './limits.ts'
+import type { PipelineOperation } from './pipeline.ts'
+import {
+  isByteColorFormat,
+  type PixelBlock,
+  type PixelFormat,
+  normalizedPixelFormat,
+  normalizePixelBlocks,
+  pixelStorage,
+  orderedPixelBlocks,
+  filterPixelRows,
+} from './pixel.ts'
+import { MemorySource } from './source.ts'
+
+type CompositeOperation = Extract<PipelineOperation, { type: 'composite' }>
+
+const sample = (bytes: Uint8Array, index: number): number => bytes[index] ?? 0
+
+const mixedChannel = (
+  source: number,
+  base: number,
+  sourceWeight: number,
+  baseWeight: number,
+  alpha: number,
+): number => Math.round((source * sourceWeight + base * baseWeight) / alpha)
+
+// Straight alpha in encoded byte space. Transparent source pixels preserve even hidden base RGB.
+const blendRow = (
+  row: Uint8Array,
+  target: number,
+  overlay: Uint8Array,
+  opacity: number,
+  channels: 1 | 3 | 4,
+  sourceChannels: 1 | 3 | 4,
+): void => {
+  // A gray overlay supplies the same sample to all three color channels.
+  const channelStep = sourceChannels === 1 ? 0 : 1
+  for (let source = 0; source < overlay.length; source += sourceChannels, target += channels) {
+    let sourceWeight = (sourceChannels === 4 ? sample(overlay, source + 3) : 255) * opacity
+    if (sourceWeight === 0) continue
+    let baseWeight = 1 - sourceWeight / 255
+    let outputAlpha = 1
+    if (channels === 4) {
+      baseWeight *= sample(row, target + 3)
+      outputAlpha = sourceWeight + baseWeight
+      row[target + 3] = Math.round(outputAlpha)
+    } else {
+      sourceWeight /= 255
+    }
+    if (channels === 1) {
+      const luma =
+        0.2126 * sample(overlay, source) +
+        0.7152 * sample(overlay, source + channelStep) +
+        0.0722 * sample(overlay, source + 2 * channelStep)
+      row[target] = Math.round(luma * sourceWeight + sample(row, target) * baseWeight)
+    } else {
+      row[target] = mixedChannel(
+        sample(overlay, source),
+        sample(row, target),
+        sourceWeight,
+        baseWeight,
+        outputAlpha,
+      )
+      row[target + 1] = mixedChannel(
+        sample(overlay, source + channelStep),
+        sample(row, target + 1),
+        sourceWeight,
+        baseWeight,
+        outputAlpha,
+      )
+      row[target + 2] = mixedChannel(
+        sample(overlay, source + 2 * channelStep),
+        sample(row, target + 2),
+        sourceWeight,
+        baseWeight,
+        outputAlpha,
+      )
+    }
+  }
+}
+
+export async function* compositePixelBlocks(
+  blocks: AsyncIterable<PixelBlock>,
+  width: number,
+  height: number,
+  format: PixelFormat,
+  operation: CompositeOperation,
+  context: { registry: CodecRegistry; limits: ImageLimits; tolerantDecoding: boolean },
+  abort: AbortOptions,
+): AsyncGenerator<PixelBlock> {
+  throwIfAborted(abort.signal)
+  const { opacity, gravity } = operation.options
+  const source = new MemorySource(operation.overlay)
+  const codec = await context.registry.detect(source, abort)
+  if (!codec.createDecoder) throw unsupportedOperation(`Cannot decode ${codec.format} overlay`)
+  const decoder = await codec.createDecoder(source, context.limits, {
+    ...abort,
+    tolerantDecoding: context.tolerantDecoding,
+    alphaOutput: 'straight',
+  })
+  validateImageDimensions(decoder.width, decoder.height, 1, context.limits)
+  const offset = (space: number, start: string, end: string) =>
+    gravity.includes(start) ? 0 : gravity.includes(end) ? space : Math.floor(space / 2)
+  const left = operation.options.left ?? offset(width - decoder.width, 'west', 'east')
+  const top = operation.options.top ?? offset(height - decoder.height, 'north', 'south')
+  const x0 = Math.max(0, left)
+  const y0 = Math.max(0, top)
+  const x1 = Math.min(width, left + decoder.width)
+  const y1 = Math.min(height, top + decoder.height)
+  if (opacity === 0 || x0 >= x1 || y0 >= y1) {
+    yield* blocks
+    return
+  }
+  const overlayFormat = normalizedPixelFormat(decoder.pixelFormat)
+  if (!isByteColorFormat(overlayFormat)) {
+    throw unsupportedOperation(`Unsupported overlay pixels: ${decoder.pixelFormat}`)
+  }
+  if (decoder.colorSemantics?.alpha === 'premultiplied') {
+    throw unsupportedOperation('Overlay requires straight alpha')
+  }
+  const sampleDepths = decoder.execution?.sampleBitDepths
+  const storage = pixelStorage(decoder.pixelFormat)
+  const nativeRanges =
+    sampleDepths &&
+    storage.sampleType === 'unsigned-integer' &&
+    sampleDepths.some((depth) => depth !== storage.bytesPerSample * 8)
+      ? sampleDepths.map((depth) => ({ black: 0, white: 2 ** depth - 1 }))
+      : undefined
+  const overlayBlocks = normalizePixelBlocks(
+    orderedPixelBlocks(
+      decoder.decode(abort),
+      decoder.width,
+      decoder.height,
+      decoder.pixelFormat,
+      abort.signal,
+    ),
+    decoder.pixelFormat,
+    {
+      ...abort,
+      ...(nativeRanges && { displayRanges: nativeRanges }),
+    },
+  )
+  // Keep only the clipped pixels and their original channel count. Copy before
+  // releasing each decoder block, since the decoder may recycle its storage.
+  const sourceChannels = pixelStorage(overlayFormat).channels
+  const overlayStride = (x1 - x0) * sourceChannels
+  const overlay = new Uint8Array(overlayStride * (y1 - y0))
+  for await (const block of overlayBlocks) {
+    try {
+      throwIfAborted(abort.signal)
+      const first = Math.max(block.y, y0 - top)
+      const last = Math.min(block.y + block.height, y1 - top)
+      for (let y = first; y < last; y++) {
+        const source = (y - block.y) * block.stride + (x0 - left) * sourceChannels
+        overlay.set(
+          block.data.subarray(source, source + overlayStride),
+          (y - (y0 - top)) * overlayStride,
+        )
+      }
+    } finally {
+      block.release?.()
+    }
+  }
+  const channels = pixelStorage(format).channels
+  const stride = width * channels
+  yield* filterPixelRows(
+    blocks,
+    width,
+    height,
+    format,
+    0,
+    (_taps, center, { data }, offset, y) => {
+      data.set(center.data.subarray(0, stride), offset)
+      if (y >= y0 && y < y1) {
+        const start = (y - y0) * overlayStride
+        blendRow(
+          data,
+          offset + x0 * channels,
+          overlay.subarray(start, start + overlayStride),
+          opacity,
+          channels,
+          sourceChannels,
+        )
+      }
+    },
+    abort.signal,
+    y0,
+    y1,
+  )
+}

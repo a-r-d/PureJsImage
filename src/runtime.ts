@@ -19,6 +19,8 @@ export interface DeflateOptions {
 export interface DeflateEncoder {
   /** Scratch for the next write, if available. The producer discards the view after writing. */
   inputBuffer?(length: number): Uint8Array | undefined
+  /** Optional writer for input blocks the producer will not touch again after writing. */
+  readonly ownedInput?: DeflateEncoder
   write(data: Uint8Array): Promise<void>
   finish(): Promise<void>
   abort(reason: unknown): Promise<void>

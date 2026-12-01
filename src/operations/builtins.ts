@@ -33,6 +33,7 @@ import {
   createQoiEncodeOperation,
   createResizeOperation,
   createRotateOperation,
+  createSharpenOperation,
   createTgaEncodeOperation,
   createTiffEncodeOperation,
   createWebpEncodeOperation,
@@ -518,6 +519,25 @@ const pipelineOperationDefinitions: readonly OperationDefinition<PipelineOperati
           bytes[index] = entry
         }
         return createLutOperation({ format, table: bytes })
+      },
+    }),
+    builtInDefinition({
+      id: 'purejsimage.transform.sharpen',
+      title: 'Sharpen',
+      category: 'transform',
+      execution: 'neighborhood',
+      parameters: objectSchema({
+        sigma: { type: 'number', default: 1, minimum: 0.3, maximum: 10, finiteOnly: true },
+        amount: { type: 'number', default: 1, minimum: 0, maximum: 10, finiteOnly: true },
+        threshold: { type: 'number', default: 0, minimum: 0, maximum: 255, finiteOnly: true },
+      }),
+      lower(parameters) {
+        const value = parameterRecord(parameters)
+        return createSharpenOperation({
+          sigma: numberParameter(value, 'sigma') ?? 1,
+          amount: numberParameter(value, 'amount') ?? 1,
+          threshold: numberParameter(value, 'threshold') ?? 0,
+        })
       },
     }),
     builtInDefinition({

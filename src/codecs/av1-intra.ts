@@ -350,6 +350,18 @@ const filterIntraTaps = [
     [-7, 0, 0, 1, 12, 1, 9],
   ],
 ] as const
+// Pair the two outputs in each column. At 12 bits each dot product is
+// between -12 * 4095 and 28 * 4095, so a biased low field fits in 18 bits.
+// Their packed sum is an exact integer even at the highest supported depth.
+const filterIntraRowPair = 1 << 18
+const filterIntraPairBias = 1 << 16
+const filterIntraPairTaps = filterIntraTaps.map((taps) =>
+  Int32Array.from({ length: 28 }, (_, i) => {
+    const column = Math.floor(i / 7)
+    const tap = i % 7
+    return (taps[column]?.[tap] ?? 0) + filterIntraRowPair * (taps[column + 4]?.[tap] ?? 0)
+  }),
+)
 const modeToAngle = [0, 90, 180, 45, 135, 113, 157, 203, 67] as const
 const directionalDerivatives = [
   0, 0, 0, 1023, 0, 0, 547, 0, 0, 372, 0, 0, 0, 0, 273, 0, 0, 215, 0, 0, 178, 0, 0, 151, 0, 0, 132,
@@ -3770,7 +3782,7 @@ class RestrictedIntraTileDecoder {
     tileRight: number,
     tileBottom: number,
   ): void {
-    const taps = filterIntraTaps[filterMode]
+    const taps = filterIntraPairTaps[filterMode]
     if (!taps) throw unsupportedOperation(`Unsupported AV1 filter-intra mode ${filterMode}`)
     const midpoint = this.#sampleMidpoint
     const lowerEdge = midpoint - 1
@@ -3801,8 +3813,12 @@ class RestrictedIntraTileDecoder {
         ? planeRead(plane, Math.min(y + index, tileBottom - 1) * plane.stride + x - 1, upperEdge)
         : defaultLeft
     }
-    for (let row = 0; row < height; row += 2) {
-      for (let column = 0; column < width; column += 4) {
+    const visibleWidth = Math.min(width, plane.width - x)
+    const visibleHeight = Math.min(height, plane.height - y)
+    for (let row = 0; row < visibleHeight; row += 2) {
+      const firstTarget = planeStorageOffset(plane, (y + row) * plane.stride + x)
+      const secondTarget = planeStorageOffset(plane, (y + row + 1) * plane.stride + x)
+      for (let column = 0; column < visibleWidth; column += 4) {
         const top = (y + row - 1) * plane.stride + x + column
         const side = (y + row) * plane.stride + x + column - 1
         const northwest =
@@ -3825,27 +3841,31 @@ class RestrictedIntraTileDecoder {
           column === 0
             ? (left[row + 1] ?? upperEdge)
             : planeRead(plane, side + plane.stride, midpoint)
-        for (let localY = 0; localY < 2; localY += 1) {
-          for (let localX = 0; localX < 4; localX += 1) {
-            const coefficients = taps[localY * 4 + localX]
-            if (!coefficients) throw invalidInput('AV1 filter-intra taps are invalid')
-            const sum =
-              coefficients[0] * northwest +
-              coefficients[1] * n0 +
-              coefficients[2] * n1 +
-              coefficients[3] * n2 +
-              coefficients[4] * n3 +
-              coefficients[5] * w0 +
-              coefficients[6] * w1
-            const targetY = y + row + localY
-            const targetX = x + column + localX
-            if (targetY < plane.height && targetX < plane.width) {
-              planeWrite(
-                plane,
-                targetY * plane.stride + targetX,
-                Math.max(0, Math.min(this.#sampleMaximum, Math.floor((sum + 8) / 16))),
-              )
-            }
+        const count = Math.min(4, visibleWidth - column)
+        for (let localX = 0; localX < count; localX += 1) {
+          const offset = localX * 7
+          const packed =
+            filterIntraPairBias +
+            8 +
+            8 * filterIntraRowPair +
+            (taps[offset] ?? 0) * northwest +
+            (taps[offset + 1] ?? 0) * n0 +
+            (taps[offset + 2] ?? 0) * n1 +
+            (taps[offset + 3] ?? 0) * n2 +
+            (taps[offset + 4] ?? 0) * n3 +
+            (taps[offset + 5] ?? 0) * w0 +
+            (taps[offset + 6] ?? 0) * w1
+          const first = ((packed & (filterIntraRowPair - 1)) - filterIntraPairBias) >> 4
+          plane.data[firstTarget + column + localX] = Math.max(
+            0,
+            Math.min(this.#sampleMaximum, first),
+          )
+          if (row + 1 < visibleHeight) {
+            const second = Math.floor(packed / (16 * filterIntraRowPair))
+            plane.data[secondTarget + column + localX] = Math.max(
+              0,
+              Math.min(this.#sampleMaximum, second),
+            )
           }
         }
       }
@@ -4574,6 +4594,8 @@ export const decodeRestrictedAv1Intra = (
   return decoded
 }
 
+const clipSampleByte = (sample: number): number => Math.max(0, Math.min(255, sample))
+
 const clampByte = (value: number): number => {
   const rounded = (value + 0.5) | 0
   return rounded < 0 ? 0 : rounded > 255 ? 255 : rounded
@@ -5005,37 +5027,44 @@ export const av1ToRgbaRegion = (
         let sourceX = region.x
         let chromaX = (sourceX - 1) >> 1
         const first = Math.max(0, chromaX)
-        let leftU =
-          (uPlane[topRow + first] ?? midpoint) * topWeight +
-          (uPlane[bottomRow + first] ?? midpoint) * bottomWeight
-        let leftV =
-          (vPlane[topRow + first] ?? midpoint) * topWeight +
-          (vPlane[bottomRow + first] ?? midpoint) * bottomWeight
+        // Their 12-bit interpolated samples fit in separate halfwords.
+        // Apply each of the four chroma weights to U and V together.
+        let left =
+          ((uPlane[topRow + first] ?? midpoint) | ((vPlane[topRow + first] ?? midpoint) << 16)) *
+            topWeight +
+          ((uPlane[bottomRow + first] ?? midpoint) |
+            ((vPlane[bottomRow + first] ?? midpoint) << 16)) *
+            bottomWeight
         let target = localY * region.width * 4
         while (sourceX < endX) {
           chromaX += 1
           const right = Math.min(chromaX, chromaWidth - 1)
-          const rightU =
-            (uPlane[topRow + right] ?? midpoint) * topWeight +
-            (uPlane[bottomRow + right] ?? midpoint) * bottomWeight
-          const rightV =
-            (vPlane[topRow + right] ?? midpoint) * topWeight +
-            (vPlane[bottomRow + right] ?? midpoint) * bottomWeight
+          const next =
+            ((uPlane[topRow + right] ?? midpoint) | ((vPlane[topRow + right] ?? midpoint) << 16)) *
+              topWeight +
+            ((uPlane[bottomRow + right] ?? midpoint) |
+              ((vPlane[bottomRow + right] ?? midpoint) << 16)) *
+              bottomWeight
           // Two adjacent luma samples share the same pair of vertical chroma sums.
           const endPair = Math.min(endX, 2 * chromaX + 1)
           for (; sourceX < endPair; sourceX += 1) {
             const rightWeight = (sourceX & 1) === 1 ? 1 : 3
-            const cb = (leftU * (4 - rightWeight) + rightU * rightWeight) / 16 - midpoint
-            const cr = (leftV * (4 - rightWeight) + rightV * rightWeight) / 16 - midpoint
+            const chroma = Math.imul(left, 4 - rightWeight) + Math.imul(next, rightWeight)
+            const cb = (chroma & 4095) / 16 - midpoint
+            const cr = (chroma >>> 16) / 16 - midpoint
             const y = (yPlane[lumaRow + sourceX] ?? 0) * lumaGain + lumaBias
-            const red = clampByte(y + crRed * cr)
-            const green = clampByte(y - crGreen * cr - cbGreen * cb)
-            const blue = clampByte(y + cbBlue * cb)
+            let red = (y + crRed * cr + 0.5) | 0
+            let green = (y - crGreen * cr - cbGreen * cb + 0.5) | 0
+            let blue = (y + cbBlue * cb + 0.5) | 0
+            if ((red | green | blue) >>> 8 !== 0) {
+              red = clipSampleByte(red)
+              green = clipSampleByte(green)
+              blue = clipSampleByte(blue)
+            }
             rgba.setUint32(target, 0xff000000 | (blue << 16) | (green << 8) | red, true)
             target += 4
           }
-          leftU = rightU
-          leftV = rightV
+          left = next
         }
       }
       return output
