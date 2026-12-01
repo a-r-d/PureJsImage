@@ -1,0 +1,38 @@
+benchmark/generated/package-metrics.json
+  s_6e4f6d04258ab7::t_c637a6c8cc7a90 179,616,619,622,946,949,952,961,964,967,991,994,997,1231,1234,1237,1306,1309,1312,1503,1506,1509,1548,1551,1554
+docs-astro/src/data/documentation-data.json
+  s_6e4f6d04258ab7::t_effe9cbdf62d7e 99-101,104-106,109-111,129
+docs-astro/src/data/package-metrics.json
+  s_6e4f6d04258ab7::t_c637a6c8cc7a90 179,616,619,622,946,949,952,961,964,967,991,994,997,1231,1234,1237,1306,1309,1312,1503,1506,1509,1548,1551,1554
+CHANGELOG.md
+  s_6e4f6d04258ab7::t_0ebb3c0819b589 30-34
+README.md
+  s_6e4f6d04258ab7::t_c637a6c8cc7a90 584,586
+  s_6e4f6d04258ab7::t_effe9cbdf62d7e 565,567,569
+src/codecs/tiff-read.ts
+  s_6e4f6d04258ab7::t_02b98cdba5d37c 4667-4672
+  s_6e4f6d04258ab7::t_228f2f76a1c1cc 4536-4538
+  s_6e4f6d04258ab7::t_557b216662ac40 4539
+  s_6e4f6d04258ab7::t_20f75c06b3bf34 4673
+  s_6e4f6d04258ab7::t_918b6f20575ff5 4977,4989-4993
+tests/tiff.test.ts
+  s_6e4f6d04258ab7::t_8332b0231ef7d0 3451-3486
+benchmark/optimization-log.md
+  s_6e4f6d04258ab7::t_2cd725acf445b8 10864-10894
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4b24451d03c90156fc01e7474465931b52eb5a94",
+  "prompts": {},
+  "sessions": {
+    "s_6e4f6d04258ab7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0c27a526-6e5e-43fd-b7e5-01004c7075bb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
