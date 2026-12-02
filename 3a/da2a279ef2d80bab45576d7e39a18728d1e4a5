@@ -1,0 +1,209 @@
+src/codecs/jpeg-baseline.ts
+  s_fb44c3e6b9dfb0::t_ccfe896f7b7a4c 1026,1049,1121,1128,1137,1142-1143,1158-1160,1169,1178-1201,1331-1346,1351-1366,1675,1678,1686,1696-1697,1704,1723-1724,1726-1728,1731-1734,1739,1742,1744-1749,1752,1761,2155,2172-2183,2348,2355-2356,2359-2369,2672,2692-2694,2708-2710,2716-2719,2731-2734,2743,3205,3211
+src/codecs/avif-decode.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 11,56-68,222-228,230,341-359,365,1362-1363,1393,1414-1451,1456,1465,1550-1551,1789-1790,1836-1840,1852-1856
+src/pipeline.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 1,4,91-94,623-628,630-638,899-926
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 66,68-77,303-305,473-507,514,595-617,620,648,650,691,710,714-715,719-722,726-727,731-732,745,755-756,768,782,796,812,816-818,858-859,945-953,956-960,1077
+  s_fb44c3e6b9dfb0::t_5623b3ea522e91 639
+  s_fb44c3e6b9dfb0::t_afff380eacdf5c 927
+src/codecs/avif-encode.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 180,200-212,217,227-232,290,292-299,301-303,318,343,345-357,361,381-385,431,513-518,533,572,587-604,611,616-618,646-661,672,695-697,720-722,813-823,832,842,846,853,877-884,894-898,904-918,951
+benchmark/generated/package-metrics.json
+  s_fb44c3e6b9dfb0::t_74551a2d642bdc 179,526,529,532,536,541,544,547,556,559,562,571,574,577,581,586,589,592,616,619,622,631,634,637,871,877,886,889,892,946,949,952,961,964,967,991,994,997,1156,1159,1162,1231,1234,1237,1246,1249,1252,1261,1264,1267,1276,1279,1282,1291,1294,1297,1306,1309,1312,1321,1324,1327,1336,1339,1342,1351,1354,1357,1366,1369,1372,1381,1384,1387,1391,1396,1399,1402,1411,1414,1417,1426,1429,1432,1441,1444,1447,1456,1459,1462,1472,1475,1478,1503,1506,1509,1518,1521,1524,1548,1551,1554
+  s_fb44c3e6b9dfb0::t_7512072fa93843 2212-2227
+src/codecs/av1-intra.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 4493-4494,4499,4560
+scripts/render-package-metrics.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 89
+README.md
+  s_fb44c3e6b9dfb0::t_ece4c9d6c2d0a1 91
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 178-180
+  s_fb44c3e6b9dfb0::t_74551a2d642bdc 566-569,571,573,584-587
+  s_fb44c3e6b9dfb0::t_d3ab0b805deca1 565,588,590
+src/browser.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 62,64
+src/codecs/jpeg.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 1,12,19,180-196,300-304,405-407,409-410,412,425,433,435
+src/precision-plan.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 6-10,90,177,211,213,251-252,312-316
+  s_fb44c3e6b9dfb0::t_55924bc66df45b 5
+src/codecs/jpeg-lossless-transform.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 1-190
+tests/metadata-preservation.test.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 11,161-193
+  s_fb44c3e6b9dfb0::t_be612ca902ba7a 194-195
+src/color-filters.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 1-97
+src/codecs/jpeg-encode.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 85-88,568-570,573-617,661-675,701,870,2043-2056
+src/accelerators/wasm/avif.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 1-732
+wasm/avif-decoder/src/deblock.rs
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 1-227
+package.json
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 449-455,571
+browser-tests/types.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 81
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 84
+browser-tests/compatibility-harness.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 5659-5677,5748
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 1-2,5598-5655,5678-5680,5775
+  s_fb44c3e6b9dfb0::t_5f6b21b6a1445a 5656-5658
+src/accelerator-entries/wasm-avif-browser.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 1-22
+tests/avif.test.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 2530,2536-2538,2555-2639
+  s_fb44c3e6b9dfb0::t_f31c92f9233f90 2640
+tests/package-metrics.test.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 126-129,279
+wasm/avif-decoder/src/cdef.rs
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 1-315
+wasm/avif-decoder/Cargo.toml
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 1-16
+scripts/build-wasm-avif.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 1-31
+tests/wasm-avif.test.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 1-647
+scripts/bundle-size-config.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 106-115
+src/codecs/jpeg-lossless-plan.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 1-108
+avif-codec-support.md
+  s_fb44c3e6b9dfb0::t_51eb6e57950b46 298,301-302,318,369-370
+docs-astro/src/data/package-metrics.json
+  s_fb44c3e6b9dfb0::t_74551a2d642bdc 179,526,529,532,536,541,544,547,556,559,562,571,574,577,581,586,589,592,616,619,622,631,634,637,871,877,886,889,892,946,949,952,961,964,967,991,994,997,1156,1159,1162,1231,1234,1237,1246,1249,1252,1261,1264,1267,1276,1279,1282,1291,1294,1297,1306,1309,1312,1321,1324,1327,1336,1339,1342,1351,1354,1357,1366,1369,1372,1381,1384,1387,1391,1396,1399,1402,1411,1414,1417,1426,1429,1432,1441,1444,1447,1456,1459,1462,1472,1475,1478,1503,1506,1509,1518,1521,1524,1548,1551,1554
+  s_fb44c3e6b9dfb0::t_63dbab109c109f 2212-2227
+jpeg-codec-support.md
+  s_fb44c3e6b9dfb0::t_51eb6e57950b46 112-115
+src/codecs/jpegxl-jpeg-transcode.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 15,284
+benchmark/types.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 134-135
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 159-160
+tests/jpeg-lossless-transform.test.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 1-562
+benchmark/engines/purejsimage-shared.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 1,54-55,298,329-338,352,444-445,467-470,488-492
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 20-21,390-395
+capabilities/manifest.json
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 2410,2419-2421,2426,2767,2770-2771,2787,2838-2839
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 590,720-722
+  s_fb44c3e6b9dfb0::t_ece4c9d6c2d0a1 2409
+  s_fb44c3e6b9dfb0::t_169d1a2e99e7fe 723
+wasm/avif-decoder/src/lib.rs
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 1-128
+benchmark/engines/jsquash.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 1,291-292
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 294-298
+docs-astro/public/capabilities.json
+  s_fb44c3e6b9dfb0::t_51eb6e57950b46 23,253-256,3563-3565,3582,4245,4257,4288-4289,4401
+src/index.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 59,61
+benchmark/workflows.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 3-6,61,266-305
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 62-105
+src/accelerator-entries/wasm-avif-node.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 1-22
+src/codecs/tiff-read.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 63,3653
+benchmark/engines/image-js.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 1,114-115
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 117-121
+benchmark/engines/sharp.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 1,150-151
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 77-82
+src/operations/builtins.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 36-37,214-228,541-577,584
+src/codecs/jpeg-decoder-entry.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 1-14
+src/codec.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 277-280,298-307,310,317,320-321,326-328
+  s_fb44c3e6b9dfb0::t_b96a7f37bc5395 329-330
+CHANGELOG.md
+  s_fb44c3e6b9dfb0::t_60d106ae68dbe9 10-13
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 9,35-36
+  s_fb44c3e6b9dfb0::t_c1f0514ed258b8 14-19,25-34
+scripts/check-browser-build.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 175,191
+tsconfig.browser.json
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 43
+tests/generated/capability-expectations.json
+  s_fb44c3e6b9dfb0::t_51eb6e57950b46 12,203
+docs-astro/src/data/documentation-data.json
+  s_fb44c3e6b9dfb0::t_74551a2d642bdc 109-111,114-116,119-121,129,134-136
+  s_fb44c3e6b9dfb0::t_585d37de350a87 99-101,104-106
+src/codecs/jpeg-lossless-tables.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 1-97
+wasm/avif-decoder/src/wiener.rs
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 1-42
+docs-astro/public/llms.txt
+  s_fb44c3e6b9dfb0::t_51eb6e57950b46 585-587
+docs-astro/src/pages/codecs.astro
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 31,56,93
+src/pixel.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 179-183,427,547,566,570,572,581-582,592-599,610,620-622,628
+tests/sharpen-composite.test.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 1-2,17,19,23,147,178-187,193,225-226,231,279,322,334,373,384,678-682,704-710,728-973
+  s_fb44c3e6b9dfb0::t_55875f4ab85104 974
+benchmark/engines/imagescript.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 1,204-205
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 215-220
+src/sharpen.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 2,7,44,89,99-101,104-127,131-147,151,154,157-201,203-251,254-286,289-309,314,319,322-327,334-336
+tests/project-contract.test.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 97,107,1024
+  s_fb44c3e6b9dfb0::t_f6c18be81b4ef5 194,199
+benchmark/engines/purejsimage-wasm.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 8
+tests/jpeg.test.ts
+  s_fb44c3e6b9dfb0::t_ccfe896f7b7a4c 489-544
+browser-tests/compatibility.pw.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 748-753
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 739-746,754
+  s_fb44c3e6b9dfb0::t_5f6b21b6a1445a 747
+wasm/avif-decoder/src/self_guided.rs
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 1-167
+src/executor.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 6,22-23,44,412-433,439-441
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 24-25,461-462,465,467,470,476,483-484,525,537,542,552,565-574,581-584,586,588,590,595-598,602-606,610,613,615-622,624,660-663,678,684,725,731,736,744,747-748,752,763,848,852-853,864-867,874,876,886,889,891,893,898,904,909,917,919,921,930-1017
+  s_fb44c3e6b9dfb0::t_2b34f715ff49c1 16-19,355-356,359-363,365-378,380-382,388,390-391,393-394,396,447-448,486-522,530-531,765,771,797-799,801-803,805-826,830,833-837,839-841
+  s_fb44c3e6b9dfb0::t_bb53a34a362e99 15,449
+scripts/bundle-size-budgets.ts
+  s_fb44c3e6b9dfb0::t_f6c18be81b4ef5 28-30,54-56,75-77
+docs-astro/src/pages/api.astro
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 86,302-317
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 335-338
+scripts/copy-wasm-artifacts.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 25-30
+src/image-core.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 17,19,51,53,302-312,687
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 46-48,126,138-153,224-227,243-244,246,248,251-252,254,257-264,391-392,395-406,550-551,650-656,668-686
+  s_fb44c3e6b9dfb0::t_94d616664cdf7c 313,688
+scripts/serve-browser-tests.ts
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 421-422,529-531
+  s_fb44c3e6b9dfb0::t_02e5e7ba517402 532
+benchmark/engines/jimp.ts
+  s_fb44c3e6b9dfb0::t_d589be37dc81f5 1,256-257
+  s_fb44c3e6b9dfb0::t_a14b062f2bb603 22,44,117,125-129,157-160,162
+benchmark/optimization-log.md
+  s_fb44c3e6b9dfb0::t_84b4a20c78a6c3 10-19,10905-11886
+wasm/avif-decoder/Cargo.lock
+  s_fb44c3e6b9dfb0::t_8a9377093c517b 1-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3ada2a279ef2d80bab45576d7e39a18728d1e4a5",
+  "prompts": {},
+  "sessions": {
+    "s_fb44c3e6b9dfb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eea75c49-06a0-46f5-99f9-e89ec91d6aae",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
