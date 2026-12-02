@@ -1,0 +1,169 @@
+CHANGELOG.md
+  s_fb44c3e6b9dfb0::t_07182b54911358 9-13,19-20
+README.md
+  s_fb44c3e6b9dfb0::t_cfed7c97cfc9e8 91,178-180,565-569,571,573,584-588,590
+avif-codec-support.md
+  s_fb44c3e6b9dfb0::t_9f0e4ea80df6a0 298,301-302,318,369-370
+benchmark/engines/image-js.ts
+  s_fb44c3e6b9dfb0::t_5a1995354a6aef 1,114-115,117-121
+benchmark/engines/imagescript.ts
+  s_fb44c3e6b9dfb0::t_5ab155d7984f7a 1,204-205,215-220
+benchmark/engines/jimp.ts
+  s_fb44c3e6b9dfb0::t_cfa661a1f25dff 1,22,44,117,125-129,157-160,162,256-257
+benchmark/engines/jsquash.ts
+  s_fb44c3e6b9dfb0::t_464f362c3c55eb 1,291-292,294-298
+benchmark/engines/purejsimage-shared.ts
+  s_fb44c3e6b9dfb0::t_4cc241ffe46e67 1,20-21,54-55,298,329-338,352,390-395,444-445,467-470,488-492
+benchmark/engines/purejsimage-wasm.ts
+  s_fb44c3e6b9dfb0::t_0199894b0f27fa 8
+benchmark/engines/sharp.ts
+  s_fb44c3e6b9dfb0::t_2f06c01c2ecfd5 1,77-82,150-151
+benchmark/generated/package-metrics.json
+  s_fb44c3e6b9dfb0::t_6f161eb0d10c45 179,526,529,532,536,541,544,547,556,559,562,571,574,577,581,586,589,592,616,619,622,631,634,637,871,877,886,889,892,946,949,952,961,964,967,991,994,997,1156,1159,1162,1231,1234,1237,1246,1249,1252,1261,1264,1267,1276,1279,1282,1291,1294,1297,1306,1309,1312,1321,1324,1327,1336,1339,1342,1351,1354,1357,1366,1369,1372,1381,1384,1387,1391,1396,1399,1402,1411,1414,1417,1426,1429,1432,1441,1444,1447,1456,1459,1462,1472,1475,1478,1503,1506,1509,1518,1521,1524,1548,1551,1554,2212-2227
+benchmark/optimization-log.md
+  s_fb44c3e6b9dfb0::t_d63f15f7530982 10-17,10903-11763
+benchmark/types.ts
+  s_fb44c3e6b9dfb0::t_92c89b9a038886 134-135,159-160
+benchmark/workflows.ts
+  s_fb44c3e6b9dfb0::t_ce789777e38359 3-6,61-105,266-305
+browser-tests/compatibility-harness.ts
+  s_fb44c3e6b9dfb0::t_423007f4563e53 1-2,5598-5680,5748,5775
+browser-tests/compatibility.pw.ts
+  s_fb44c3e6b9dfb0::t_ffd8127d78614c 739-754
+browser-tests/types.ts
+  s_fb44c3e6b9dfb0::t_572f837ed46883 81,84
+capabilities/manifest.json
+  s_fb44c3e6b9dfb0::t_ca639751249435 590,720-723,2409-2410,2419-2421,2426,2767,2770-2771,2787,2838-2839
+docs-astro/public/capabilities.json
+  s_fb44c3e6b9dfb0::t_5e7147983ff75d 23,253-256,3563-3565,3582,4245,4257,4288-4289,4401
+docs-astro/public/llms.txt
+  s_fb44c3e6b9dfb0::t_d3b433b5a1dbef 585-587
+docs-astro/src/data/documentation-data.json
+  s_fb44c3e6b9dfb0::t_8b9e486d35447d 99-101,104-106,109-111,114-116,119-121,129,134-136
+docs-astro/src/data/package-metrics.json
+  s_fb44c3e6b9dfb0::t_09a241d29b93e7 179,526,529,532,536,541,544,547,556,559,562,571,574,577,581,586,589,592,616,619,622,631,634,637,871,877,886,889,892,946,949,952,961,964,967,991,994,997,1156,1159,1162,1231,1234,1237,1246,1249,1252,1261,1264,1267,1276,1279,1282,1291,1294,1297,1306,1309,1312,1321,1324,1327,1336,1339,1342,1351,1354,1357,1366,1369,1372,1381,1384,1387,1391,1396,1399,1402,1411,1414,1417,1426,1429,1432,1441,1444,1447,1456,1459,1462,1472,1475,1478,1503,1506,1509,1518,1521,1524,1548,1551,1554,2212-2227
+docs-astro/src/pages/api.astro
+  s_fb44c3e6b9dfb0::t_810df83f84cf7c 86,302-317,335-338
+docs-astro/src/pages/codecs.astro
+  s_fb44c3e6b9dfb0::t_526bbb2253eb26 31,56,93
+jpeg-codec-support.md
+  s_fb44c3e6b9dfb0::t_ba12270e32c5a9 112-115
+package.json
+  s_fb44c3e6b9dfb0::t_fd8b03b3be4108 449-455,571
+scripts/build-wasm-avif.ts
+  s_fb44c3e6b9dfb0::t_cb1f4db9f198aa 1-31
+scripts/bundle-size-budgets.ts
+  s_fb44c3e6b9dfb0::t_1fac46188bc0ff 28-30,54-56,75-77
+scripts/bundle-size-config.ts
+  s_fb44c3e6b9dfb0::t_63043b223beed4 106-115
+scripts/check-browser-build.ts
+  s_fb44c3e6b9dfb0::t_9e9e99eb2578cf 175,191
+scripts/copy-wasm-artifacts.ts
+  s_fb44c3e6b9dfb0::t_3af1d520682f5b 25-30
+scripts/render-package-metrics.ts
+  s_fb44c3e6b9dfb0::t_3e67e4d9aa4f94 89
+scripts/serve-browser-tests.ts
+  s_fb44c3e6b9dfb0::t_d39f76b02eceb4 421-422,529-532
+src/accelerator-entries/wasm-avif-browser.ts
+  s_fb44c3e6b9dfb0::t_cec4cdd2c3c777 1-22
+src/accelerator-entries/wasm-avif-node.ts
+  s_fb44c3e6b9dfb0::t_0f72b934be3e1a 1-22
+src/accelerators/wasm/avif.ts
+  s_fb44c3e6b9dfb0::t_1ca71736031105 1-732
+src/browser.ts
+  s_fb44c3e6b9dfb0::t_f6f1c1c8a84b99 62,64
+src/codec.ts
+  s_fb44c3e6b9dfb0::t_639006cc4060f3 277-280,298-307,310,317,320-321,326-330
+src/codecs/av1-intra.ts
+  s_fb44c3e6b9dfb0::t_121b0b8d6101b6 4493-4494,4499,4560
+src/codecs/avif-decode.ts
+  s_fb44c3e6b9dfb0::t_9b6c14473d6849 11,56-68,222-228,230,341-359,365,1362-1363,1393,1414-1451,1456,1465,1550-1551,1789-1790,1836-1840,1852-1856
+src/codecs/avif-encode.ts
+  s_fb44c3e6b9dfb0::t_35eaa3ba6ecf75 180,200-212,217,227-232,290,292-299,301-303,318,343,345-357,361,381-385,431,513-518,533,572,587-604,611,616-618,646-661,672,695-697,720-722,813-823,832,842,846,853,877-884,894-898,904-918,951
+src/codecs/jpeg-baseline.ts
+  s_fb44c3e6b9dfb0::t_65f66df11e3ebf 1026,1049,1121,1128,1137,1142-1143,1158-1160,1169,1178-1201,1331-1346,1351-1366,1675,1678,1686,1696-1697,1704,1723-1724,1726-1728,1731-1734,1739,1742,1744-1749,1752,1761,2155,2172-2183,2348,2355-2356,2359-2369,2672,2692-2694,2708-2710,2716-2719,2731-2734,2743,3205,3211
+src/codecs/jpeg-decoder-entry.ts
+  s_fb44c3e6b9dfb0::t_56cd253fc75cec 1-14
+src/codecs/jpeg-encode.ts
+  s_fb44c3e6b9dfb0::t_ffe8c1897a4631 85-88,568-570,573-617,661-675,701,870,2043-2056
+src/codecs/jpeg-lossless-plan.ts
+  s_fb44c3e6b9dfb0::t_4a5f16e1f734a6 1-108
+src/codecs/jpeg-lossless-tables.ts
+  s_fb44c3e6b9dfb0::t_55723941762511 1-97
+src/codecs/jpeg-lossless-transform.ts
+  s_fb44c3e6b9dfb0::t_4d9a3a5856bbc5 1-190
+src/codecs/jpeg.ts
+  s_fb44c3e6b9dfb0::t_e86a7bcbe6a2e7 1,12,19,180-196,300-304,405-407,409-410,412,425,433,435
+src/codecs/jpegxl-jpeg-transcode.ts
+  s_fb44c3e6b9dfb0::t_306f79ecefbe67 15,284
+src/codecs/tiff-read.ts
+  s_fb44c3e6b9dfb0::t_be05dc8fbaccb6 63,3653
+src/color-filters.ts
+  s_fb44c3e6b9dfb0::t_e0eb952f3a8a4b 1-97
+src/executor.ts
+  s_fb44c3e6b9dfb0::t_2e46faa956493b 7,19-22,41,381-387,493-514,520-522,533-535,542-543,546,548,551,557,564-565,571,590,602,607,617,630-639,646-649,651,653,655,660-663,667-671,675,678,680-687,689,725-728,743,749,790,796,801,809,812-813,817,828,830-837,842,846-847,858-861,868,870,880,883,885,887,892,898,903,911,913,915,924-1011
+src/image-core.ts
+  s_fb44c3e6b9dfb0::t_7415ebde00e1fc 17,19,46-48,51,53,126,138-153,224-227,243-244,246,248,251-252,254,257-264,302-313,391-392,395-406,550-551,650-656,668-688
+src/index.ts
+  s_fb44c3e6b9dfb0::t_8f13e5bdf67558 59,61
+src/operations/builtins.ts
+  s_fb44c3e6b9dfb0::t_158a57e66c8ead 36-37,214-228,541-577,584
+src/pipeline.ts
+  s_fb44c3e6b9dfb0::t_6774e9e1f9d725 1,4,66,68-77,91-94,303-305,473-507,514,595-617,620,623-628,630-639,648,650,691,710,714-715,719-722,726-727,731-732,745,755-756,768,782,796,812,816-818,858-859,899-927,945-953,956-960,1077
+src/pixel.ts
+  s_fb44c3e6b9dfb0::t_ede087cf9de739 179-183,427,547,566,570,572,581-582,592-599,610,620-622,628
+src/precision-plan.ts
+  s_fb44c3e6b9dfb0::t_0a4574615f1db7 5-10,90,177,211,213,251-252,312-316
+src/sharpen.ts
+  s_fb44c3e6b9dfb0::t_95a0d4348b8b19 2,7,44,89,99-101,104-127,131-147,151,154,157-201,203-251,254-286,289-309,314,319,322-327,334-336
+tests/avif.test.ts
+  s_fb44c3e6b9dfb0::t_acdc507953e49e 2530,2536-2538,2555-2640
+tests/generated/capability-expectations.json
+  s_fb44c3e6b9dfb0::t_31f0f52d94ed30 12,203
+tests/jpeg-lossless-transform.test.ts
+  s_fb44c3e6b9dfb0::t_21426e1f889918 1-562
+tests/jpeg.test.ts
+  s_fb44c3e6b9dfb0::t_04bd2ea7ab3720 489-544
+tests/metadata-preservation.test.ts
+  s_fb44c3e6b9dfb0::t_a69e56ea5c82e4 11,161-195
+tests/package-metrics.test.ts
+  s_fb44c3e6b9dfb0::t_8c54a0f28acf37 126-129,279
+tests/project-contract.test.ts
+  s_fb44c3e6b9dfb0::t_a7a68eebce1aca 97,107,194,199,1024
+tests/sharpen-composite.test.ts
+  s_fb44c3e6b9dfb0::t_b0ddd88fa294de 1-2,17,19,23,147,178-187,193,225-226,231,279,322,334,373,384,678-682,704-710,728-974
+tests/wasm-avif.test.ts
+  s_fb44c3e6b9dfb0::t_5d42702bf3265d 1-647
+tsconfig.browser.json
+  s_fb44c3e6b9dfb0::t_683d8ef21cae68 43
+wasm/avif-decoder/Cargo.lock
+  s_fb44c3e6b9dfb0::t_933287db4d59ec 1-7
+wasm/avif-decoder/Cargo.toml
+  s_fb44c3e6b9dfb0::t_814e6b46ddddb5 1-16
+wasm/avif-decoder/src/cdef.rs
+  s_fb44c3e6b9dfb0::t_60d3e32e79a2dc 1-315
+wasm/avif-decoder/src/deblock.rs
+  s_fb44c3e6b9dfb0::t_225e771ae011cc 1-227
+wasm/avif-decoder/src/lib.rs
+  s_fb44c3e6b9dfb0::t_bd07b335365386 1-128
+wasm/avif-decoder/src/self_guided.rs
+  s_fb44c3e6b9dfb0::t_76f3c401c94995 1-167
+wasm/avif-decoder/src/wiener.rs
+  s_fb44c3e6b9dfb0::t_d4a04a13f2ee4c 1-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b6ca8865f038507191a344e65f8cb0abcebb05bb",
+  "prompts": {},
+  "sessions": {
+    "s_fb44c3e6b9dfb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eea75c49-06a0-46f5-99f9-e89ec91d6aae",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
