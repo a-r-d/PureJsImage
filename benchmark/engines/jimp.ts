@@ -1,3 +1,4 @@
+import { needsJpegCoefficients } from '../workflows.ts'
 import { preparedWatermark, prepareWatermark } from './watermark.ts'
 import { createHash } from 'node:crypto'
 import { Jimp, JimpMime } from 'jimp'
@@ -18,6 +19,7 @@ interface JimpImage {
   bitmap: { width: number; height: number }
   blit(options: { src: JimpImage; x: number; y: number }): JimpImage
   composite(overlay: JimpImage, x: number, y: number): JimpImage
+  greyscale(): JimpImage
   convolution(kernel: number[][]): JimpImage
   crop(options: { x: number; y: number; w: number; h: number }): JimpImage
   getBuffer(mime: string, options?: Record<string, unknown>): Promise<Buffer>
@@ -39,6 +41,7 @@ const isJimpImage = (value: unknown): value is JimpImage => {
     typeof value.bitmap.height === 'number' &&
     typeof value.composite === 'function' &&
     typeof value.convolution === 'function' &&
+    typeof value.greyscale === 'function' &&
     typeof value.blit === 'function' &&
     typeof value.crop === 'function' &&
     typeof value.flip === 'function' &&
@@ -111,7 +114,7 @@ const encode = async (image: JimpImage, operation: EncodeOperation): Promise<Buf
 }
 
 // Jimp 1.7 exposes convolution. Identity plus (identity minus Gaussian) is an amount-1 unsharp mask.
-const unsharpKernel = (sigma: number): number[][] => {
+const gaussianKernel = (sigma: number, sharpen: boolean): number[][] => {
   const radius = Math.ceil(sigma * 3)
   const side = radius * 2 + 1
   const weights = Array.from({ length: side }, (_, i) =>
@@ -119,7 +122,11 @@ const unsharpKernel = (sigma: number): number[][] => {
   )
   const sum = weights.reduce((total, w) => total + w, 0)
   return weights.map((wy, y) =>
-    weights.map((wx, x) => (x === radius && y === radius ? 2 : 0) - (wx * wy) / (sum * sum)),
+    weights.map((wx, x) =>
+      sharpen
+        ? (x === radius && y === radius ? 2 : 0) - (wx * wy) / (sum * sum)
+        : (wx * wy) / (sum * sum),
+    ),
   )
 }
 
@@ -147,8 +154,12 @@ const executePipeline = async (
         // PureJsImage uses positive clockwise angles; Jimp uses positive counter-clockwise.
         image.rotate(-operation.degrees)
         break
+      case 'grayscale':
+        image.greyscale()
+        break
+      case 'blur':
       case 'sharpen':
-        image.convolution(unsharpKernel(operation.sigma))
+        image.convolution(gaussianKernel(operation.sigma, operation.type === 'sharpen'))
         break
       case 'composite': {
         const overlay = await readJimp(preparedWatermark())
@@ -242,6 +253,8 @@ export const engine: Engine = {
   packageName: 'jimp',
   prepareInputs: prepareWatermark,
   unsupportedReason: (workflow): string | undefined => {
+    if (needsJpegCoefficients(workflow))
+      return 'Jimp does not expose coefficient-domain JPEG orientation'
     const input = workflow.batch ? workflow.inputs.join(',') : workflow.input
     if (input.includes('avif')) return 'Jimp 1.7.0 has no AVIF decoder'
     if (input.includes('webp')) return 'Jimp 1.7.0 has no WebP decoder'

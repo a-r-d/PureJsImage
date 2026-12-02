@@ -8,6 +8,7 @@ import { pngCodec } from '../src/codecs/png.ts'
 import { tiffCodec } from '../src/codecs/tiff.ts'
 import { webpCodec } from '../src/codecs/webp.ts'
 import { defaultImageLimits } from '../src/limits.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
 import { channelSwappingRgbProfile } from './icc-fixtures.ts'
 import { Image } from './image-library.ts'
@@ -155,6 +156,41 @@ describe('metadata preservation', () => {
       colorProfile: { kind: 'icc' },
     })
     await expect((await Image.open(output)).png().toBuffer()).resolves.not.toHaveLength(0)
+  })
+
+  it('keeps the AVIF alpha item associated with color when EXIF and ICC are also present', async () => {
+    const make = avifCodec.createEncoder
+    if (!make) throw new Error('Missing AVIF encoder')
+    const { exif, icc } = taggedJpeg()
+    const sink = new Uint8ArraySink()
+    const encoder = await make(sink, {
+      width: 2,
+      height: 1,
+      pixelFormat: 'rgba8',
+      options: {},
+      metadata: { exif, icc },
+    })
+    await encoder.write({
+      x: 0,
+      y: 0,
+      width: 2,
+      height: 1,
+      format: 'rgba8',
+      stride: 8,
+      data: Uint8Array.of(13, 45, 250, 0, 13, 45, 250, 73),
+    })
+    await encoder.finish()
+    const encoded = sink.toUint8Array()
+    expect(
+      await avifCodec.preservedMetadata?.(new MemorySource(encoded), defaultImageLimits),
+    ).toMatchObject({ exif, icc })
+    const image = await Image.open(encoded)
+    expect(await image.metadata()).toMatchObject({
+      hasAlpha: true,
+      colorProfile: { kind: 'icc' },
+    })
+    const decoded = PNG.sync.read(await image.png().toBuffer())
+    expect([decoded.data[3], decoded.data[7]]).toEqual([0, 73])
   })
 
   it('normalizes retained EXIF orientation after a pixel reorientation', async () => {

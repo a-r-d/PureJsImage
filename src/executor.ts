@@ -2,8 +2,8 @@ import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
 import type { ImageResizeAccelerator } from './accelerator.ts'
 import type { CodecRegistry, ImageAnimationEncoder, ImageCodec, ImageEncoder } from './codec.ts'
-import type { PixelColorSemantics } from './color.ts'
 import { convertedPixelColorSemantics, convertPixelBlocks } from './convert.ts'
+import { grayscalePixelBlocks, modulatePixelBlocks } from './color-filters.ts'
 import { compositePixelBlocks } from './composite.ts'
 import { cropPixelBlocks } from './crop.ts'
 import { ImageError, invalidInput, unsupportedOperation } from './errors.ts'
@@ -12,9 +12,17 @@ import type { ImageLimits } from './limits.ts'
 import { validateImageDimensions } from './limits.ts'
 import { applyLutPixelBlocks } from './lut.ts'
 import { normalizeExifOrientation } from './metadata.ts'
-import { createOrientationTransform, type ExifOrientation } from './orient.ts'
+import {
+  createOrientationTransform,
+  type ExifOrientation,
+  type OrientationTransform,
+} from './orient.ts'
 import {
   calculateResizeDimensions,
+  isRowFilter,
+  type RowFilterOperation,
+  planJpegCoefficients,
+  metadataSelection,
   normalizedRotation,
   type PipelineOperation,
 } from './pipeline.ts'
@@ -33,7 +41,7 @@ import {
 import { createResizeTransform, resizedPixelColorSemantics } from './resize.ts'
 import { createRotationTransform } from './rotate.ts'
 import type { ImageRuntime } from './runtime.ts'
-import { sharpenPixelBlocks } from './sharpen.ts'
+import { gaussianPixelBlocks } from './sharpen.ts'
 import type { ImageSink } from './sink.ts'
 import { drainSourceEvidenceDependencies, type ImageSource } from './source.ts'
 
@@ -44,7 +52,6 @@ export interface ExecutionContext {
   readonly codec: ImageCodec
   readonly registry: CodecRegistry
   readonly frame: number | undefined
-  readonly animated?: boolean
   readonly resolutionLevel: number | undefined
   readonly tolerantDecoding: boolean
   readonly alphaChannel: number | undefined
@@ -345,125 +352,48 @@ const instrumentOperationBlocks = async function* (
   }
 }
 
-interface StageState {
-  readonly blocks: AsyncIterable<PixelBlock>
-  readonly width: number
-  readonly height: number
-  readonly pixelFormat: PixelFormat
-  readonly colorSemantics: PixelColorSemantics | undefined
-  readonly sampleBitDepths: readonly number[] | undefined
+interface TurnTransform extends OrientationTransform {
+  readonly pixelFormat?: PixelFormat
 }
 
-/** Chains the planned transforms onto decoded blocks. Each transform is built immediately. */
-const applyStages = (
-  state: StageState,
-  stages: readonly PipelineOperation[],
-  opaqueFirstResize: boolean,
+const createTurnTransform = (
+  operation: PipelineOperation,
+  width: number,
+  height: number,
+  pixelFormat: PixelFormat,
   sourceOrientation: ExifOrientation,
-  context: ExecutionContext,
-  options: Readonly<PipelineExecutionOptions>,
-): StageState => {
-  let { blocks, width, height, pixelFormat, colorSemantics, sampleBitDepths } = state
-  for (const operation of stages) {
-    if (operation.type === 'encode' || operation.type === 'window') continue
-    if (!transformAcceptsPixelFormat(operation, pixelFormat)) {
-      throw unsupportedOperation(`${operation.type} does not support ${pixelFormat} pixels`)
-    }
-    if (operation.type === 'convertPixelFormat') {
-      blocks = convertPixelBlocks(blocks, pixelFormat, operation.options, options, sampleBitDepths)
-      pixelFormat = operation.options.format
-      sampleBitDepths = undefined
-      colorSemantics = convertedPixelColorSemantics(colorSemantics, pixelFormat)
-    } else if (operation.type === 'lut') {
-      blocks = applyLutPixelBlocks(blocks, pixelFormat, operation.options, options)
-      pixelFormat = operation.options.format
-      sampleBitDepths = undefined
-    } else if (operation.type === 'crop') {
-      validateCrop(width, height, operation)
-      blocks = cropPixelBlocks(blocks, width, height, pixelFormat, operation)
-      width = operation.width
-      height = operation.height
-    } else if (operation.type === 'resize') {
-      const resize = createResizeTransform(
-        width,
-        height,
-        pixelFormat,
-        operation,
-        colorSemantics,
-        sampleBitDepths,
-        opaqueFirstResize && operation === stages[0],
-        context.resizeAccelerator,
-      )
-      width = resize.width
-      height = resize.height
-      if (sampleBitDepths && resize.pixelFormat !== pixelFormat) {
-        const depths = sampleBitDepths
-        const sourceGray = pixelFormat.startsWith('gray')
-        const storage = pixelStorage(resize.pixelFormat)
-        sampleBitDepths = Array.from({ length: storage.channels }, (_, channel) =>
-          channel === 3
-            ? storage.bytesPerSample * 8
-            : (depths[sourceGray ? 0 : channel] ?? storage.bytesPerSample * 8),
-        )
-      }
-      pixelFormat = resize.pixelFormat
-      colorSemantics = resizedPixelColorSemantics(colorSemantics, pixelFormat)
-      blocks = resize.apply(blocks)
-    } else if (operation.type === 'autoOrient') {
-      const orientation = createOrientationTransform(
-        width,
-        height,
-        pixelFormat,
-        sourceOrientation,
-        context.runtime,
-      )
-      width = orientation.width
-      height = orientation.height
-      blocks = orientation.apply(blocks)
-    } else if (operation.type === 'flip' || operation.type === 'flop') {
-      const orientation = createOrientationTransform(
-        width,
-        height,
-        pixelFormat,
-        operation.type === 'flip' ? 4 : 2,
-        context.runtime,
-      )
-      blocks = orientation.apply(blocks)
-    } else if (operation.type === 'rotate') {
+  runtime: ImageRuntime,
+): TurnTransform | undefined => {
+  let orientation: ExifOrientation
+  switch (operation.type) {
+    case 'autoOrient':
+      orientation = sourceOrientation
+      break
+    case 'flip':
+      orientation = 4
+      break
+    case 'flop':
+      orientation = 2
+      break
+    case 'rotate': {
       const degrees = normalizedRotation(operation.degrees)
-      if (degrees === 0) continue
-      if (degrees === 90 || degrees === 180 || degrees === 270) {
-        const orientation = createOrientationTransform(
-          width,
-          height,
-          pixelFormat,
-          degrees === 90 ? 6 : degrees === 180 ? 3 : 8,
-          context.runtime,
-        )
-        width = orientation.width
-        height = orientation.height
-        blocks = orientation.apply(blocks)
-      } else {
-        const rotation = createRotationTransform(
+      if (degrees === 0) return undefined
+      if (degrees !== 90 && degrees !== 180 && degrees !== 270)
+        return createRotationTransform(
           width,
           height,
           pixelFormat,
           degrees,
           operation.options.background,
-          context.runtime,
+          runtime,
         )
-        width = rotation.width
-        height = rotation.height
-        pixelFormat = rotation.pixelFormat
-        blocks = rotation.apply(blocks)
-      }
+      orientation = degrees === 90 ? 6 : degrees === 180 ? 3 : 8
+      break
     }
-    if (options.evidence !== undefined)
-      blocks = instrumentOperationBlocks(blocks, options.evidence, operation.type)
-    throwIfAborted(options.signal)
-    validateImageDimensions(width, height, 1, context.limits)
+    default:
+      return undefined
   }
-  return { blocks, width, height, pixelFormat, colorSemantics, sampleBitDepths }
+  return createOrientationTransform(width, height, pixelFormat, orientation, runtime)
 }
 
 const abortableSink = (sink: ImageSink, signal: AbortSignal | undefined): ImageSink =>
@@ -479,15 +409,43 @@ const abortableSink = (sink: ImageSink, signal: AbortSignal | undefined): ImageS
         abort: (reason) => sink.abort(reason),
       }
 
+const applyRowFilter = (
+  blocks: AsyncIterable<PixelBlock>,
+  width: number,
+  height: number,
+  format: PixelFormat,
+  operation: RowFilterOperation,
+  context: ExecutionContext,
+  options: PipelineExecutionOptions,
+): AsyncIterable<PixelBlock> => {
+  switch (operation.type) {
+    case 'composite':
+      return compositePixelBlocks(blocks, width, height, format, operation, context, options)
+    case 'sharpen':
+    case 'blur':
+      return gaussianPixelBlocks(blocks, width, height, format, operation.options, options.signal)
+    case 'grayscale':
+      return grayscalePixelBlocks(blocks, width, height, format, options.signal)
+    case 'modulate':
+      return modulatePixelBlocks(blocks, width, height, format, operation.options, options.signal)
+  }
+}
+
 const notForAnimation = new Set([
   'keepExif',
   'keepIcc',
   'window',
   'lut',
+  'blur',
+  'grayscale',
+  'modulate',
   'sharpen',
   'composite',
   'convertPixelFormat',
 ])
+
+const unavailableCodecOperation = (format: string, operation: string) =>
+  unsupportedOperation(`${format} ${operation} is not implemented`)
 
 /**
  * Runs the transforms on every composited frame and writes them to an animation encoder. Returns
@@ -500,70 +458,88 @@ const executeAnimatedPipeline = async (
   sink: ImageSink,
   options: Readonly<PipelineExecutionOptions>,
 ): Promise<boolean> => {
+  const { signal } = options
+  const abortOptions = signal && { signal }
   let encoder: ImageAnimationEncoder | undefined
   try {
-    throwIfAborted(options.signal)
+    throwIfAborted(signal)
     if (!context.codec.createAnimationDecoder) {
-      throw unsupportedOperation(`${context.codec.format} animation decoding is not implemented`)
+      throw unavailableCodecOperation(context.codec.format, 'animation decoding')
     }
     const decoder = await context.codec.createAnimationDecoder(context.source, context.limits, {
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
+      ...abortOptions,
     })
     const output = planOutput(decoder.width, decoder.height, context.codec.format, operations, 1)
     const outputCodec = context.registry.get(output.format)
     if (!outputCodec?.createAnimationEncoder) {
       if (decoder.frameCount === 1) return false
-      throw unsupportedOperation(`${output.format} animation encoding is not implemented`)
+      throw unavailableCodecOperation(output.format, 'animation encoding')
     }
     for (const operation of operations) {
       if (notForAnimation.has(operation.type)) {
         throw unsupportedOperation(`${operation.type} is not supported for animated images`)
       }
     }
-    const encoderSink = abortableSink(sink, options.signal)
-    for await (const frame of decoder.frames(options.signal)) {
+    const encoderSink = abortableSink(sink, signal)
+    for await (const frame of decoder.frames(signal)) {
       const region = output.decoderRegion
-      const staged = applyStages(
-        {
-          blocks: frame.decode({
-            ...region,
-            ...(options.signal === undefined ? {} : { signal: options.signal }),
-          }),
-          width: region.width,
-          height: region.height,
-          pixelFormat: decoder.pixelFormat,
-          colorSemantics: undefined,
-          sampleBitDepths: undefined,
-        },
-        output.stages,
-        false,
-        1,
-        context,
-        options,
-      )
-      validateImageDimensions(staged.width, staged.height, 1, context.limits)
-      let blocks = staged.blocks
-      let pixelFormat = staged.pixelFormat
+      let blocks = frame.decode({ ...region, ...abortOptions })
+      let { width, height } = region
+      let pixelFormat = decoder.pixelFormat
+      for (const operation of output.stages) {
+        if (!transformAcceptsPixelFormat(operation, pixelFormat))
+          throw unsupportedOperation(`${operation.type} does not support ${pixelFormat} pixels`)
+        if (operation.type === 'crop') {
+          validateCrop(width, height, operation)
+          blocks = cropPixelBlocks(blocks, width, height, pixelFormat, operation)
+          width = operation.width
+          height = operation.height
+        } else {
+          const transform =
+            operation.type === 'resize'
+              ? createResizeTransform(
+                  width,
+                  height,
+                  pixelFormat,
+                  operation,
+                  undefined,
+                  undefined,
+                  false,
+                  context.resizeAccelerator,
+                )
+              : createTurnTransform(operation, width, height, pixelFormat, 1, context.runtime)
+          if (!transform) continue
+          width = transform.width
+          height = transform.height
+          pixelFormat = transform.pixelFormat ?? pixelFormat
+          blocks = transform.apply(blocks)
+        }
+        if (options.evidence !== undefined)
+          blocks = instrumentOperationBlocks(blocks, options.evidence, operation.type)
+        throwIfAborted(signal)
+        validateImageDimensions(width, height, 1, context.limits)
+      }
+      validateImageDimensions(width, height, 1, context.limits)
       if (!outputCodec.encoderPixelFormats?.includes(pixelFormat)) {
         blocks = normalizePixelBlocks(blocks, pixelFormat, {
-          ...(options.signal === undefined ? {} : { signal: options.signal }),
+          ...abortOptions,
         })
         pixelFormat = normalizedPixelFormat(pixelFormat)
       }
       encoder ??= await outputCodec.createAnimationEncoder(encoderSink, {
-        width: staged.width,
-        height: staged.height,
+        width,
+        height,
         pixelFormat,
         options: output.options,
         runtime: context.runtime,
         limits: context.limits,
         loop: decoder.loop,
-        ...(options.signal === undefined ? {} : { signal: options.signal }),
+        ...abortOptions,
       })
       const frameEncoder = await encoder.frame({ durationMs: frame.durationMs })
       for await (const block of blocks) {
         try {
-          throwIfAborted(options.signal)
+          throwIfAborted(signal)
           await frameEncoder.write(block)
         } finally {
           block.release?.()
@@ -573,7 +549,7 @@ const executeAnimatedPipeline = async (
     }
     if (!encoder) throw invalidInput('Animation contains no frames')
     await encoder.finish()
-    throwIfAborted(options.signal)
+    throwIfAborted(signal)
     await sink.close()
     return true
   } catch (error) {
@@ -586,88 +562,66 @@ const executeAnimatedPipeline = async (
   }
 }
 
+const executeAnimation = async (
+  context: ExecutionContext,
+  operations: readonly PipelineOperation[],
+  sink: ImageSink,
+  options: Readonly<PipelineExecutionOptions>,
+): Promise<void> => {
+  if (!(await executeAnimatedPipeline(context, operations, sink, options)))
+    await executePipeline(context, operations, sink, options)
+}
+
 export const executePipeline = async (
   context: ExecutionContext,
   operations: readonly PipelineOperation[],
   sink: ImageSink,
   options: Readonly<PipelineExecutionOptions> = {},
 ): Promise<void> => {
-  if (
-    context.animated === true &&
-    (await executeAnimatedPipeline(context, operations, sink, options))
-  ) {
-    return
-  }
+  const { signal, evidence } = options
+  const abortOptions = signal && { signal }
+  const { frame, resolutionLevel, alphaChannel, alphaOutput, hdrOutput, colorOutput, threads } =
+    context
   let encoder: ImageEncoder | undefined
-  options.evidence?.operation({ operationId: 'pipeline', phase: 'start' })
+  evidence?.operation({ operationId: 'pipeline', phase: 'start' })
   try {
-    throwIfAborted(options.signal)
+    throwIfAborted(signal)
     if (!context.codec.createDecoder) {
-      throw unsupportedOperation(`${context.codec.format} decoding is not implemented`)
+      throw unavailableCodecOperation(context.codec.format, 'decoding')
     }
     const needsOrientation = operations.some((operation) => operation.type === 'autoOrient')
     const keepExif = operations.some((operation) => operation.type === 'keepExif')
     const keepIcc = operations.some((operation) => operation.type === 'keepIcc')
-    if ((keepExif || keepIcc) && !context.codec.preservedMetadata) {
-      throw unsupportedOperation(`${context.codec.format} metadata preservation is not implemented`)
-    }
-    const sourcePreservedMetadata =
-      (keepExif || keepIcc) && context.codec.preservedMetadata
-        ? await context.codec.preservedMetadata(context.source, context.limits, {
-            exif: keepExif,
-            icc: keepIcc,
-            ...(options.signal === undefined ? {} : { signal: options.signal }),
-            ...(context.frame === undefined ? {} : { frame: context.frame }),
-            ...(context.resolutionLevel === undefined
-              ? {}
-              : { resolutionLevel: context.resolutionLevel }),
-          })
-        : {}
-    const reoriented = operations.some(
-      (operation) =>
-        operation.type === 'autoOrient' ||
-        operation.type === 'rotate' ||
-        operation.type === 'flip' ||
-        operation.type === 'flop',
-    )
-    const exif =
-      keepExif && sourcePreservedMetadata.exif
-        ? reoriented
-          ? normalizeExifOrientation(sourcePreservedMetadata.exif)
-          : sourcePreservedMetadata.exif
-        : undefined
-    const icc = keepIcc ? sourcePreservedMetadata.icc : undefined
+    const preserved =
+      keepExif || keepIcc ? await readPreserved(context, keepExif, keepIcc, signal) : undefined
+    const exif = keepExif ? outputExif(preserved?.exif, operations) : undefined
+    const icc = keepIcc ? preserved?.icc : undefined
     const sourceOrientation = needsOrientation
       ? orientationValue(
           (
-            await context.codec.metadata(context.source, context.limits, {
-              ...(options.signal === undefined ? {} : { signal: options.signal }),
-              ...(context.frame === undefined ? {} : { frame: context.frame }),
-              ...(context.resolutionLevel === undefined
-                ? {}
-                : { resolutionLevel: context.resolutionLevel }),
-              ...(context.alphaChannel === undefined ? {} : { alphaChannel: context.alphaChannel }),
-            })
+            await context.codec.metadata(
+              context.source,
+              context.limits,
+              metadataSelection(context, signal),
+            )
           ).orientation,
         )
       : 1
-    options.evidence?.operation({ operationId: 'decoder-open', phase: 'start' })
+    evidence?.operation({ operationId: 'decoder-open', phase: 'start' })
     const decoder = await context.codec.createDecoder(context.source, context.limits, {
       preserveIcc: icc !== undefined,
-      ...(context.threads === undefined ? {} : { threads: context.threads }),
+      ...(threads !== undefined && { threads }),
       tolerantDecoding: context.tolerantDecoding,
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
-      ...(context.frame === undefined ? {} : { frame: context.frame }),
-      ...(context.resolutionLevel === undefined
-        ? {}
-        : { resolutionLevel: context.resolutionLevel }),
-      ...(context.alphaChannel === undefined ? {} : { alphaChannel: context.alphaChannel }),
-      ...(context.alphaOutput === undefined ? {} : { alphaOutput: context.alphaOutput }),
-      ...(context.hdrOutput === undefined ? {} : { hdrOutput: context.hdrOutput }),
-      ...(context.colorOutput === undefined ? {} : { colorOutput: context.colorOutput }),
-      ...(options.evidence === undefined ? {} : { evidence: options.evidence }),
+      ...abortOptions,
+      ...(frame !== undefined && { frame }),
+      ...(resolutionLevel !== undefined && { resolutionLevel }),
+      ...(alphaChannel !== undefined && { alphaChannel }),
+      ...(alphaOutput !== undefined && { alphaOutput }),
+      ...(hdrOutput !== undefined && { hdrOutput }),
+      ...(colorOutput !== undefined && { colorOutput }),
+      ...(evidence && { evidence }),
     })
-    options.evidence?.operation({ operationId: 'decoder-open', phase: 'complete' })
+    evidence?.operation({ operationId: 'decoder-open', phase: 'complete' })
     const plannedOutput = planOutput(
       decoder.width,
       decoder.height,
@@ -703,10 +657,10 @@ export const executePipeline = async (
               ...plannedOutput.stages,
             ],
           }
-    const outputCodec = context.registry.get(output.format)
-    if (!outputCodec?.createEncoder) {
-      throw unsupportedOperation(`${output.format} encoding is not implemented`)
-    }
+    const outputBinding = context.registry.getPixelOutput(output.format)
+    if (!outputBinding?.codec.createEncoder)
+      throw unavailableCodecOperation(output.format, 'encoding')
+    const outputCodec = outputBinding.codec
     const scaleDenominator = selectDecodeScaleDenominator(
       decoder.width,
       decoder.height,
@@ -721,13 +675,13 @@ export const executePipeline = async (
         decoder.height,
         scaleDenominator,
       ) ?? output.decoderRegion
-    options.evidence?.operation({
+    evidence?.operation({
       operationId: 'pipeline',
       phase: 'planned',
       detail: `${context.codec.format}->${output.format}`,
     })
     if (!decoder.capabilities.regionDecode && !isFullFrame) {
-      options.evidence?.operation({
+      evidence?.operation({
         operationId: 'decode',
         phase: 'fallback',
         detail: 'decoder does not support region decoding',
@@ -768,18 +722,18 @@ export const executePipeline = async (
       precisionPlan.outputFormat,
     )
     for (const stage of precisionPlan.stages) {
-      options.evidence?.operation({
+      evidence?.operation({
         operationId: stage.operation,
         phase: 'planned',
         ...(stage.precisionLossReason === undefined ? {} : { detail: stage.precisionLossReason }),
       })
     }
-    const decodedIds: string[] | undefined = options.evidence === undefined ? undefined : []
+    const decodedIds: string[] | undefined = evidence === undefined ? undefined : []
     let blocks: AsyncIterable<PixelBlock> = decoder.decode(
       scaleDenominator === 1
         ? {
             ...decoderRegion,
-            ...(options.signal === undefined ? {} : { signal: options.signal }),
+            ...abortOptions,
           }
         : {
             x: decoderRegion.x / scaleDenominator,
@@ -787,15 +741,15 @@ export const executePipeline = async (
             width,
             height,
             scaleDenominator,
-            ...(options.signal === undefined ? {} : { signal: options.signal }),
+            ...abortOptions,
           },
     )
-    if (options.evidence !== undefined && decodedIds !== undefined) {
-      blocks = instrumentDecodedBlocks(blocks, context.source, options.evidence, decodedIds)
+    if (evidence !== undefined && decodedIds !== undefined) {
+      blocks = instrumentDecodedBlocks(blocks, context.source, evidence, decodedIds)
     }
     if (output.window) {
       blocks = normalizePixelBlocks(blocks, sourcePixelFormat, {
-        ...(options.signal === undefined ? {} : { signal: options.signal }),
+        ...abortOptions,
         displayRanges: [
           {
             black: output.window.options.center - output.window.options.width / 2,
@@ -806,57 +760,15 @@ export const executePipeline = async (
       pixelFormat = normalizedPixelFormat(sourcePixelFormat)
       colorSemantics = undefined
       sampleBitDepths = undefined
-      if (options.evidence !== undefined)
-        blocks = instrumentOperationBlocks(blocks, options.evidence, 'window')
+      if (evidence !== undefined) blocks = instrumentOperationBlocks(blocks, evidence, 'window')
     }
-    // This loop repeats `applyStages` on purpose. Calling the shared helper here made the
-    // TypeScript TIFF-to-JPEG workflow about 5% slower, because V8 discarded and recompiled the
-    // JPEG encoder and TIFF reader code; the per-row code itself is the same.
+    // Keep the still-image stage loop inline. Sharing it with animation slowed TIFF-to-JPEG.
     for (const operation of output.stages) {
       if (operation.type === 'encode' || operation.type === 'window') continue
       if (!transformAcceptsPixelFormat(operation, pixelFormat)) {
         throw unsupportedOperation(`${operation.type} does not support ${pixelFormat} pixels`)
       }
-      if (operation.type === 'convertPixelFormat') {
-        blocks = convertPixelBlocks(
-          blocks,
-          pixelFormat,
-          operation.options,
-          options,
-          sampleBitDepths,
-        )
-        pixelFormat = operation.options.format
-        sampleBitDepths = undefined
-        colorSemantics = convertedPixelColorSemantics(colorSemantics, pixelFormat)
-      } else if (operation.type === 'composite') {
-        blocks = compositePixelBlocks(
-          blocks,
-          width,
-          height,
-          pixelFormat,
-          operation,
-          context,
-          options,
-        )
-      } else if (operation.type === 'sharpen') {
-        blocks = sharpenPixelBlocks(
-          blocks,
-          width,
-          height,
-          pixelFormat,
-          operation.options,
-          options.signal,
-        )
-      } else if (operation.type === 'lut') {
-        blocks = applyLutPixelBlocks(blocks, pixelFormat, operation.options, options)
-        pixelFormat = operation.options.format
-        sampleBitDepths = undefined
-      } else if (operation.type === 'crop') {
-        validateCrop(width, height, operation)
-        blocks = cropPixelBlocks(blocks, width, height, pixelFormat, operation)
-        width = operation.width
-        height = operation.height
-      } else if (operation.type === 'resize') {
+      if (operation.type === 'resize') {
         const resize = createResizeTransform(
           width,
           height,
@@ -882,72 +794,63 @@ export const executePipeline = async (
         pixelFormat = resize.pixelFormat
         colorSemantics = resizedPixelColorSemantics(colorSemantics, pixelFormat)
         blocks = resize.apply(blocks)
-      } else if (operation.type === 'autoOrient') {
-        const orientation = createOrientationTransform(
+      } else if (operation.type === 'convertPixelFormat') {
+        blocks = convertPixelBlocks(
+          blocks,
+          pixelFormat,
+          operation.options,
+          options,
+          sampleBitDepths,
+        )
+        pixelFormat = operation.options.format
+        sampleBitDepths = undefined
+        colorSemantics = convertedPixelColorSemantics(colorSemantics, pixelFormat)
+      } else if (isRowFilter(operation)) {
+        blocks = applyRowFilter(blocks, width, height, pixelFormat, operation, context, options)
+        if (operation.type === 'grayscale') {
+          pixelFormat = 'gray8'
+          sampleBitDepths = undefined
+          colorSemantics = convertedPixelColorSemantics(colorSemantics, pixelFormat)
+        }
+      } else if (operation.type === 'lut') {
+        blocks = applyLutPixelBlocks(blocks, pixelFormat, operation.options, options)
+        pixelFormat = operation.options.format
+        sampleBitDepths = undefined
+      } else if (operation.type === 'crop') {
+        validateCrop(width, height, operation)
+        blocks = cropPixelBlocks(blocks, width, height, pixelFormat, operation)
+        width = operation.width
+        height = operation.height
+      } else {
+        const transform = createTurnTransform(
+          operation,
           width,
           height,
           pixelFormat,
           sourceOrientation,
           context.runtime,
         )
-        width = orientation.width
-        height = orientation.height
-        blocks = orientation.apply(blocks)
-      } else if (operation.type === 'flip' || operation.type === 'flop') {
-        const orientation = createOrientationTransform(
-          width,
-          height,
-          pixelFormat,
-          operation.type === 'flip' ? 4 : 2,
-          context.runtime,
-        )
-        blocks = orientation.apply(blocks)
-      } else if (operation.type === 'rotate') {
-        const degrees = normalizedRotation(operation.degrees)
-        if (degrees === 0) continue
-        if (degrees === 90 || degrees === 180 || degrees === 270) {
-          const orientation = createOrientationTransform(
-            width,
-            height,
-            pixelFormat,
-            degrees === 90 ? 6 : degrees === 180 ? 3 : 8,
-            context.runtime,
-          )
-          width = orientation.width
-          height = orientation.height
-          blocks = orientation.apply(blocks)
-        } else {
-          const rotation = createRotationTransform(
-            width,
-            height,
-            pixelFormat,
-            degrees,
-            operation.options.background,
-            context.runtime,
-          )
-          width = rotation.width
-          height = rotation.height
-          pixelFormat = rotation.pixelFormat
-          blocks = rotation.apply(blocks)
-        }
+        if (!transform) continue
+        width = transform.width
+        height = transform.height
+        pixelFormat = transform.pixelFormat ?? pixelFormat
+        blocks = transform.apply(blocks)
       }
-      if (options.evidence !== undefined)
-        blocks = instrumentOperationBlocks(blocks, options.evidence, operation.type)
-      throwIfAborted(options.signal)
+      if (evidence !== undefined)
+        blocks = instrumentOperationBlocks(blocks, evidence, operation.type)
+      throwIfAborted(signal)
       validateImageDimensions(width, height, 1, context.limits)
     }
     validateImageDimensions(width, height, 1, context.limits)
 
     if (!outputCodec.encoderPixelFormats?.includes(pixelFormat)) {
       const inputFormat = pixelFormat
-      blocks = normalizePixelBlocks(blocks, inputFormat, {
-        ...(options.signal === undefined ? {} : { signal: options.signal }),
-      })
+      blocks = normalizePixelBlocks(blocks, inputFormat, abortOptions)
       pixelFormat = normalizedPixelFormat(inputFormat)
       colorSemantics = undefined
       sampleBitDepths = undefined
-      if (options.evidence !== undefined)
-        blocks = instrumentOperationBlocks(blocks, options.evidence, 'encoder-input-conversion')
+      if (evidence !== undefined)
+        blocks = instrumentOperationBlocks(blocks, evidence, 'encoder-input-conversion')
     }
     if (
       colorSemantics !== undefined &&
@@ -958,18 +861,19 @@ export const executePipeline = async (
       )
     }
 
-    options.evidence?.operation({ operationId: 'encoder-open', phase: 'start' })
-    const encoderSink = abortableSink(sink, options.signal)
-    encoder = await outputCodec.createEncoder(encoderSink, {
+    evidence?.operation({ operationId: 'encoder-open', phase: 'start' })
+    const encoderSink = abortableSink(sink, signal)
+    const createEncoder = outputBinding.encoder(outputBinding.codec.createEncoder)
+    encoder = await createEncoder.call(outputCodec, encoderSink, {
       width,
       height,
       pixelFormat,
       ...(colorSemantics === undefined ? {} : { colorSemantics }),
       options: encoderOptions,
       runtime: context.runtime,
-      ...(context.threads === undefined ? {} : { threads: context.threads }),
+      ...(threads !== undefined && { threads }),
       limits: context.limits,
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
+      ...abortOptions,
       ...(!exif && !icc
         ? {}
         : {
@@ -979,30 +883,30 @@ export const executePipeline = async (
             },
           }),
     })
-    options.evidence?.operation({ operationId: 'encoder-open', phase: 'complete' })
+    evidence?.operation({ operationId: 'encoder-open', phase: 'complete' })
     let blockIndex = 0
     for await (const block of blocks) {
-      const lease = options.evidence?.allocate('decoded-pixel-block', block.data.byteLength)
+      const lease = evidence?.allocate('decoded-pixel-block', block.data.byteLength)
       try {
-        throwIfAborted(options.signal)
+        throwIfAborted(signal)
         await encoder.write(block)
-        options.evidence?.dependency({
+        evidence?.dependency({
           outputId: `encoded-block:${blockIndex}`,
           inputIds: Object.freeze([...(decodedIds ?? []), 'operation:pipeline']),
           granularity: 'block',
         })
-        options.evidence?.block({
+        evidence?.block({
           stage: 'encoded',
           blockId: `encoded-block:${blockIndex}`,
           width: block.width,
           height: block.height,
         })
-        options.evidence?.operation({
+        evidence?.operation({
           operationId: blockIndex === 0 ? 'first-output-block' : 'encoded-block',
           phase: 'complete',
           detail: `${block.width}x${block.height} ${block.format}`,
         })
-        throwIfAborted(options.signal)
+        throwIfAborted(signal)
       } finally {
         lease?.release()
         block.release?.()
@@ -1010,20 +914,11 @@ export const executePipeline = async (
       blockIndex += 1
     }
     await encoder.finish()
-    throwIfAborted(options.signal)
+    throwIfAborted(signal)
     await sink.close()
-    options.evidence?.operation({ operationId: 'pipeline', phase: 'complete' })
+    evidence?.operation({ operationId: 'pipeline', phase: 'complete' })
   } catch (error) {
-    if (options.signal?.aborted === true) {
-      options.evidence?.cancellation('pipeline')
-      options.evidence?.operation({ operationId: 'pipeline', phase: 'cancelled' })
-    } else {
-      options.evidence?.operation({
-        operationId: 'pipeline',
-        phase: 'failed',
-        failureCode: executionFailureCode(error),
-      })
-    }
+    reportPipelineFailure(options, error)
     try {
       await encoder?.abort?.(error)
     } finally {
@@ -1031,4 +926,92 @@ export const executePipeline = async (
     }
     throw error
   }
+}
+
+const readPreserved = (
+  context: ExecutionContext,
+  keepExif: boolean,
+  keepIcc: boolean,
+  signal?: AbortSignal,
+) => {
+  if (!context.codec.preservedMetadata) {
+    throw unavailableCodecOperation(context.codec.format, 'metadata preservation')
+  }
+  return context.codec.preservedMetadata(context.source, context.limits, {
+    exif: keepExif,
+    icc: keepIcc,
+    ...(signal && { signal }),
+    ...(context.frame !== undefined && { frame: context.frame }),
+    ...(context.resolutionLevel !== undefined && { resolutionLevel: context.resolutionLevel }),
+  })
+}
+
+const outputExif = (exif: Uint8Array | undefined, operations: readonly PipelineOperation[]) => {
+  if (!exif) return undefined
+  const reoriented = operations.some(
+    (operation) =>
+      operation.type === 'autoOrient' ||
+      operation.type === 'rotate' ||
+      operation.type === 'flip' ||
+      operation.type === 'flop',
+  )
+  return reoriented ? normalizeExifOrientation(exif) : exif
+}
+
+const executeJpegCoefficients = async (
+  context: ExecutionContext,
+  operations: readonly PipelineOperation[],
+  sink: ImageSink,
+  options: Readonly<PipelineExecutionOptions>,
+): Promise<void> => {
+  const { codec, source, limits } = context
+  const { signal, evidence } = options
+  evidence?.operation({ operationId: 'pipeline', phase: 'start' })
+  try {
+    throwIfAborted(signal)
+    if (!codec.createDecoder) throw unavailableCodecOperation(codec.format, 'decoding')
+    const keepExif = operations.some((op) => op.type === 'keepExif')
+    const keepIcc = operations.some((op) => op.type === 'keepIcc')
+    const preserved =
+      keepExif || keepIcc ? await readPreserved(context, keepExif, keepIcc, signal) : undefined
+    const exif = keepExif ? outputExif(preserved?.exif, operations) : undefined
+    const icc = keepIcc ? preserved?.icc : undefined
+    const metadata = await codec.metadata(source, limits, metadataSelection(context, signal))
+    const plan = await planJpegCoefficients(codec, metadata, operations, limits)
+    await plan.write(
+      source,
+      { ...(exif && { exif }), ...(icc && { icc }) },
+      abortableSink(sink, signal),
+      signal,
+    )
+    throwIfAborted(signal)
+    await sink.close()
+    evidence?.operation({ operationId: 'pipeline', phase: 'complete' })
+  } catch (error) {
+    reportPipelineFailure(options, error)
+    await sink.abort(error)
+    throw error
+  }
+}
+
+const reportPipelineFailure = (
+  options: Readonly<PipelineExecutionOptions>,
+  error: unknown,
+): void => {
+  if (options.signal?.aborted === true) {
+    options.evidence?.cancellation('pipeline')
+    options.evidence?.operation({ operationId: 'pipeline', phase: 'cancelled' })
+  } else {
+    options.evidence?.operation({
+      operationId: 'pipeline',
+      phase: 'failed',
+      failureCode: executionFailureCode(error),
+    })
+  }
+}
+
+export const pipelineOutputs = {
+  pixels: executePipeline,
+  animation: executeAnimation,
+  coefficients: executeJpegCoefficients,
 }

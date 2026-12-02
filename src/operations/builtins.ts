@@ -33,6 +33,8 @@ import {
   createQoiEncodeOperation,
   createResizeOperation,
   createRotateOperation,
+  createBlurOperation,
+  createModulateOperation,
   createSharpenOperation,
   createTgaEncodeOperation,
   createTiffEncodeOperation,
@@ -208,6 +210,21 @@ const directDefinition = (
     execution,
     lower: () => operation,
   })
+
+const sigmaSchema = Object.freeze({
+  type: 'number',
+  default: 1,
+  minimum: 0.3,
+  maximum: 10,
+  finiteOnly: true,
+}) satisfies ParameterSchema
+const gainSchema = Object.freeze({
+  type: 'number',
+  default: 1,
+  minimum: 0,
+  maximum: 10,
+  finiteOnly: true,
+}) satisfies ParameterSchema
 
 const positiveInteger = Object.freeze({ type: 'integer', minimum: 1 }) satisfies ParameterSchema
 const booleanSchema = Object.freeze({ type: 'boolean' }) satisfies ParameterSchema
@@ -521,13 +538,50 @@ const pipelineOperationDefinitions: readonly OperationDefinition<PipelineOperati
         return createLutOperation({ format, table: bytes })
       },
     }),
+    directDefinition(
+      'purejsimage.transform.grayscale',
+      'Grayscale',
+      Object.freeze({ type: 'grayscale' }),
+    ),
+    builtInDefinition({
+      id: 'purejsimage.transform.blur',
+      title: 'Blur',
+      category: 'transform',
+      execution: 'neighborhood',
+      parameters: objectSchema({ sigma: sigmaSchema }),
+      lower(parameters) {
+        return createBlurOperation({
+          sigma: numberParameter(parameterRecord(parameters), 'sigma') ?? 1,
+        })
+      },
+    }),
+    builtInDefinition({
+      id: 'purejsimage.transform.modulate',
+      title: 'Modulate',
+      category: 'transform',
+      parameters: objectSchema({
+        brightness: gainSchema,
+        saturation: gainSchema,
+        hue: { type: 'number', default: 0, finiteOnly: true },
+        lightness: { type: 'number', default: 0, minimum: -255, maximum: 255, finiteOnly: true },
+      }),
+      lower(parameters) {
+        const value = parameterRecord(parameters)
+        return createModulateOperation({
+          brightness: numberParameter(value, 'brightness') ?? 1,
+          saturation: numberParameter(value, 'saturation') ?? 1,
+          hue: numberParameter(value, 'hue') ?? 0,
+          lightness: numberParameter(value, 'lightness') ?? 0,
+        })
+      },
+    }),
     builtInDefinition({
       id: 'purejsimage.transform.sharpen',
       title: 'Sharpen',
       category: 'transform',
       execution: 'neighborhood',
       parameters: objectSchema({
-        sigma: { type: 'number', default: 1, minimum: 0.3, maximum: 10, finiteOnly: true },
+        sigma: sigmaSchema,
         amount: { type: 'number', default: 1, minimum: 0, maximum: 10, finiteOnly: true },
         threshold: { type: 'number', default: 0, minimum: 0, maximum: 255, finiteOnly: true },
       }),

@@ -295,11 +295,11 @@ byte. The full-size tolerance remains zero.
 
 - [x] Public `image.avif()` and `image.encode('avif')` APIs
 - [x] AVIF `ftyp`, `meta`, item properties, item locations, and `mdat` writer
-- [x] One opaque `av01` primary item
+- [x] One color `av01` primary item, with an optional alpha auxiliary
 - [x] Reduced still-picture AV1 sequence and one shown key frame
 - [x] 8-bit Main Profile YUV 4:2:0
-- [x] Gray, RGB, and RGBA pipeline input, with RGBA composited against white
-  by default or an explicit solid background
+- [x] Gray, RGB, and RGBA pipeline input. Nonopaque RGBA preserves alpha by default.
+  An explicit solid background flattens RGBA to opaque color.
 - [x] BT.709 RGB-to-YUV conversion and deterministic 4:2:0 subsampling
 - [ ] Quality control from the public 1-100 scale to AV1 quantization
 - [x] Deterministic full-superblock 4x4 partitioning with DC prediction and
@@ -315,7 +315,7 @@ byte. The full-size tolerance remains zero.
 
 ### Encoder compatibility improvements
 
-- [ ] Alpha auxiliary-item encoding
+- [x] Lossless 8-bit monochrome alpha auxiliary with an `auxl` reference and alpha URN
 - [ ] Lossless AVIF encoding
 - [ ] YUV 4:4:4 and 4:2:2 output
 - [ ] 10-bit and 12-bit output
@@ -366,8 +366,8 @@ byte. The full-size tolerance remains zero.
 - [x] Constrained encode checks dimensions, pixel count, estimated padded YUV
   working state, AV1 single-tile width, and padded superblock area before allocation
 - [x] Constrained encode retains padded target and reconstructed YUV 4:2:0
-  planes, frame-wide coefficient contexts, and one tile payload without a
-  source-sized RGBA copy
+  planes and frame-wide coefficient contexts. Transparent output adds a padded
+  alpha target and a second encoded tile. It needs no source-sized RGBA copy.
 - [x] Measure the checksum-pinned 3840x2160 8x2-tile deblock-plus-CDEF fixture
   in three isolated cold processes: median absolute peak RSS 165,031,936 bytes,
   RSS growth 61,734,912 bytes, external growth 33,290,386 bytes, and

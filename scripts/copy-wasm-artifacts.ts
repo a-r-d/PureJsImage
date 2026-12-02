@@ -22,6 +22,11 @@ await copyFile(
   'src/accelerator-entries/webp-codec-simd.wasm',
   `${outputDirectory}/webp-codec-simd.wasm`,
 )
-for (const name of ['resize.wasm', 'resize-simd.wasm']) {
+for (const name of [
+  'resize.wasm',
+  'resize-simd.wasm',
+  'avif-decoder.wasm',
+  'avif-decoder-simd.wasm',
+]) {
   await copyFile(`src/accelerator-entries/${name}`, `${outputDirectory}/${name}`)
 }

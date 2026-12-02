@@ -1,5 +1,9 @@
 import type { BenchmarkColor, Operation, Workflow } from './types.ts'
 
+export const needsJpegCoefficients = (workflow: Workflow): boolean =>
+  workflow.operations?.some((op) => op.type === 'encode' && op.preserveCoefficients === true) ===
+  true
+
 const jpeg = (quality: number, background?: BenchmarkColor): Operation => ({
   type: 'encode',
   format: 'jpeg',
@@ -51,6 +55,51 @@ export const workflows: readonly Workflow[] = [
         { x: 0, y: 0, red: 165, green: 216, blue: 251, tolerance: 8 },
         { x: 300, y: 225, red: 92, green: 104, blue: 80, tolerance: 15 },
         { x: 1199, y: 899, red: 185, green: 199, blue: 177, tolerance: 20 },
+      ],
+    },
+  },
+  {
+    id: 'jpeg-resize-grayscale-blur',
+    title: '4000x3000 JPEG resized to 1200px, grayscale, Gaussian blur at sigma 1, JPEG quality 80',
+    tier: 'transforms',
+    input: 'tundra-4000x3000',
+    operations: [
+      { type: 'resize', width: 1200 },
+      { type: 'grayscale' },
+      { type: 'blur', sigma: 1 },
+      transformJpeg,
+    ],
+    expected: {
+      format: 'jpeg',
+      width: 1200,
+      height: 900,
+      pixelSamples: [
+        { x: 0, y: 0, red: 208, green: 208, blue: 208, tolerance: 8 },
+        { x: 300, y: 225, red: 100, green: 100, blue: 100, tolerance: 15 },
+      ],
+    },
+  },
+  {
+    id: 'jpeg-resize-grayscale-blur-sigma5',
+    title: '4000x3000 JPEG resized to 1200px, grayscale, Gaussian blur at sigma 5, JPEG quality 80',
+    tier: 'transforms',
+    // Jimp applies the 31×31 kernel directly on the 1.08 MP image.
+    timeoutMs: 300_000,
+    input: 'tundra-4000x3000',
+    operations: [
+      { type: 'resize', width: 1200 },
+      { type: 'grayscale' },
+      { type: 'blur', sigma: 5 },
+      transformJpeg,
+    ],
+    expected: {
+      format: 'jpeg',
+      width: 1200,
+      height: 900,
+      pixelSamples: [
+        { x: 300, y: 225, red: 101, green: 101, blue: 101, tolerance: 15 },
+        { x: 654, y: 828, red: 142, green: 142, blue: 142, tolerance: 12 },
+        { x: 400, y: 500, red: 149, green: 149, blue: 149, tolerance: 12 },
       ],
     },
   },
@@ -211,6 +260,46 @@ export const workflows: readonly Workflow[] = [
         { x: 300, y: 120, red: 53, green: 162, blue: 217, tolerance: 8 },
         { x: 600, y: 240, red: 51, green: 139, blue: 215, tolerance: 8 },
         { x: 900, y: 360, red: 52, green: 171, blue: 215, tolerance: 8 },
+      ],
+    },
+  },
+  {
+    id: 'auto-orient-6-lossless',
+    title: 'EXIF orientation 6 JPEG coefficient rotation with an eight-row edge trim',
+    tier: 'transforms',
+    input: 'exif-orientation-6',
+    operations: [
+      { type: 'autoOrient' },
+      { type: 'encode', format: 'jpeg', preserveCoefficients: true, trimEdges: true },
+    ],
+    expected: {
+      format: 'jpeg',
+      width: 1792,
+      height: 1200,
+      pixelSamples: [
+        { x: 100, y: 200, red: 165, green: 194, blue: 238, tolerance: 3 },
+        { x: 810, y: 625, red: 75, green: 92, blue: 110, tolerance: 3 },
+        { x: 1740, y: 1180, red: 0, green: 0, blue: 4, tolerance: 3 },
+      ],
+    },
+  },
+  {
+    id: 'rotate-earthrise-lossless',
+    title: 'Rotate the 2400x2400 Earthrise JPEG clockwise with exact coefficients',
+    tier: 'transforms',
+    input: 'earthrise-2400x2400',
+    operations: [
+      { type: 'rotate', degrees: 90 },
+      { type: 'encode', format: 'jpeg', preserveCoefficients: true },
+    ],
+    expected: {
+      format: 'jpeg',
+      width: 2400,
+      height: 2400,
+      pixelSamples: [
+        { x: 550, y: 500, red: 165, green: 171, blue: 167, tolerance: 3 },
+        { x: 1100, y: 1400, red: 153, green: 196, blue: 230, tolerance: 3 },
+        { x: 1750, y: 900, red: 0, green: 0, blue: 0, tolerance: 3 },
       ],
     },
   },

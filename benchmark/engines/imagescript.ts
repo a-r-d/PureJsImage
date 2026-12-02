@@ -1,3 +1,4 @@
+import { needsJpegCoefficients } from '../workflows.ts'
 import { createHash } from 'node:crypto'
 import { Animation, Image, ImageType } from 'imagescript'
 import type {
@@ -200,6 +201,8 @@ const executeBatch = async (
 const unsupportedOutputs = new Set(['hdr', 'ico', 'netpbm', 'pfm', 'ppm', 'tiff'])
 
 const unsupportedReason = (workflow: Workflow, inputs: readonly Buffer[]): string | undefined => {
+  if (needsJpegCoefficients(workflow))
+    return 'ImageScript does not expose coefficient-domain JPEG orientation'
   const inputIds = workflow.batch ? workflow.inputs : [workflow.input]
   if (inputIds.some((id) => id.includes('heic') || id.startsWith('iphone12-'))) {
     return 'ImageScript 4.0.0 has no HEIC decoder'
@@ -209,7 +212,12 @@ const unsupportedReason = (workflow: Workflow, inputs: readonly Buffer[]): strin
       return 'ImageScript 4.0.0 cannot decode this input format'
   }
   for (const operation of workflow.operations ?? []) {
-    if (operation.type === 'sharpen' || operation.type === 'composite') {
+    if (
+      operation.type === 'sharpen' ||
+      operation.type === 'composite' ||
+      operation.type === 'blur' ||
+      operation.type === 'grayscale'
+    ) {
       return `The ImageScript adapter has no equivalent ${operation.type} stage`
     }
     if (operation.type === 'raw') return 'ImageScript has no streaming raw-decode benchmark path'

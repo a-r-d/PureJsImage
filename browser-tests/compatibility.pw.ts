@@ -736,3 +736,19 @@ test('aborts failed output and permits a clean subsequent operation', async ({ p
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.failureCleanup())
   expect(result.detail).toContain('aborted their sinks')
 })
+
+test('loads the optional AVIF kernel and resumes restoration after a band failure', async ({
+  page,
+}) => {
+  await harness(page)
+  const result = await page.evaluate(() => window.pureJsImageBrowserTests.wasmAvif())
+  expect(result.outputBytes).toBeGreaterThan(100)
+  expect(result.detail).toContain('mid-image fallback matched TypeScript')
+})
+test('rotates JPEG coefficients and normalizes retained EXIF', async ({ page }) => {
+  await harness(page)
+  const result = await page.evaluate(() =>
+    window.pureJsImageBrowserTests.jpegCoefficientOrientation(),
+  )
+  expect(result.detail).toContain('Restored all source pixels')
+})

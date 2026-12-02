@@ -486,6 +486,62 @@ describe('JPEG pixel pipeline', () => {
     },
   )
 
+  it.each([false, true])(
+    'preserves 4:2:2 chroma across odd crops and the padded right edge (progressive=%s)',
+    async (progressive) => {
+      const pixels = Buffer.alloc(35 * 19 * 3)
+      for (let i = 0; i < pixels.length; i++) pixels[i] = (i * 37) ^ ((i >> 3) * 71)
+      const image = await Image.open(Buffer.concat([Buffer.from('P6\n35 19\n255\n'), pixels]))
+      const input = await image
+        .jpeg({ quality: 93, chromaSubsampling: '422', progressive })
+        .toBuffer()
+      const decoder = await jpegCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
+      if (!decoder) throw new Error('JPEG decoder is unavailable')
+      for (const [scaleDenominator, x, y, width, height, digest] of [
+        [1, 1, 3, 33, 13, 'ea2b79f1ac27a2809989eefbe68384013b7e94b6fa99af043b5a01ddaa15d57d'],
+        [2, 0, 0, 18, 10, '7073f014e21ed6822e25cb2a6fbf91ca674562efcfddb4b52a6cc13381e6e828'],
+        [2, 1, 1, 17, 9, '10383e012660049b189166254d79fa591cb4ca8c4672862b15dc0744082d4697'],
+        [2, 17, 2, 1, 8, 'ca96b888c084c1a659477ef5aa9afc96cf20a60f21ff55366ebff98e7a06da24'],
+      ] as const) {
+        const rgb = await collectRgb(
+          decoder.decode({ x, y, width, height, scaleDenominator }),
+          width,
+          height,
+        )
+        expect(createHash('sha256').update(rgb).digest('hex')).toBe(digest)
+      }
+    },
+  )
+
+  it.each([false, true])(
+    'preserves full-size 4:2:0 RGB for flat and textured blocks (progressive=%s)',
+    async (progressive) => {
+      const pixels = Buffer.alloc(65 * 49 * 3)
+      for (let y = 0; y < 49; y++) {
+        for (let x = 0; x < 65; x++) {
+          const i = (y * 65 + x) * 3
+          pixels[i] = x < 16 ? 31 : x < 32 ? 255 : x * 67 + y * 83
+          pixels[i + 1] = x < 16 ? 31 : x < 32 ? 0 : x * 11 + y * 47
+          pixels[i + 2] = x < 16 ? 31 : x < 32 ? 0 : x * 43 + y * 13
+        }
+      }
+      const image = await Image.open(Buffer.concat([Buffer.from('P6\n65 49\n255\n'), pixels]))
+      const input = await image
+        .jpeg({ quality: 93, chromaSubsampling: '420', progressive, restartInterval: 3 })
+        .toBuffer()
+      const decoder = await jpegCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
+      if (!decoder) throw new Error('JPEG decoder is unavailable')
+      for (const [x, y, width, height, digest] of [
+        [0, 0, 65, 49, '39602ea127efe41724f5adfa3aaf62474a8dea7e74833ba020e760eb8a8213c5'],
+        [1, 3, 63, 45, 'c6ec67966b517d373a299495b307efd6f197750ce976d8fc4f74dcab6dd942e9'],
+        [64, 1, 1, 47, '3eedab15b15b5dfe281a8219c709773826afd1cb4cba9453bb0630cf1520803a'],
+      ] as const) {
+        const rgb = await collectRgb(decoder.decode({ x, y, width, height }), width, height)
+        expect(createHash('sha256').update(rgb).digest('hex')).toBe(digest)
+      }
+    },
+  )
+
   it('resumes progressive entropy decoding after a large comment between scans', async () => {
     const sos = Buffer.from([0xff, 0xda])
     const firstScan = progressiveJpeg.indexOf(sos)

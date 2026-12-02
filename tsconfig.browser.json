@@ -40,6 +40,7 @@
     "src/extensions/index.ts",
     "src/codec-entries/all.ts",
     "src/accelerator-entries/wasm-jpeg-browser.ts",
+    "src/accelerator-entries/wasm-avif-browser.ts",
     "docs-astro/src/scripts/demo.ts",
     "docs-astro/src/scripts/wsi-viewer.ts",
     "docs-astro/src/scripts/wsi-worker.ts",

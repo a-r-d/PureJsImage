@@ -60,7 +60,7 @@ import {
   tiffCieLabToSrgb,
   writeCmykIcc,
 } from './icc.ts'
-import { jpegCodec } from './jpeg.ts'
+import { decodeJpeg } from './jpeg-decoder-entry.ts'
 import { decodeLerc2 } from './tiff-lerc.ts'
 import { decodeLogLuvSegment, type LogLuvEncoding } from './tiff-logluv.ts'
 import { isTiff } from './tiff-signature.ts'
@@ -3650,9 +3650,7 @@ const decodeJpegSegment = async (
     // TIFF's PhotometricInterpretation is authoritative for JPEG component semantics.
     encoded = jpegWithAdobeRgbTransform(encoded)
   }
-  const createDecoder = jpegCodec.createDecoder
-  if (!createDecoder) throw unsupportedOperation('JPEG decoder is unavailable')
-  const decoder = await createDecoder(new MemorySource(encoded), limits)
+  const decoder = await decodeJpeg(new MemorySource(encoded), limits)
   if (
     decoder.pixelFormat !== 'rgb8' ||
     decoder.width !== description.segmentWidth ||

@@ -82,6 +82,10 @@ const zigZag = Int32Array.of(
   63,
 )
 
+// Keep the per-coefficient lookup local. V8 reads a directly exported binding through a module cell.
+const coefficientOrder = zigZag
+export { coefficientOrder as zigZag }
+
 const luminanceQuantization = Uint8Array.of(
   16,
   11,
@@ -561,22 +565,56 @@ writeTable(baselineHuffmanTables, 1, 0, luminanceAcCounts, luminanceAcValues)
 writeTable(baselineHuffmanTables, 0, 1, chrominanceDcCounts, chrominanceDcValues)
 writeTable(baselineHuffmanTables, 1, 1, chrominanceAcCounts, chrominanceAcValues)
 
-const jpegHeader = (
-  width: number,
-  height: number,
-  luminance: Uint8Array,
-  chrominance: Uint8Array,
-  luminanceSampling: number,
+// SOI followed by a JFIF 1.01 APP0 segment with unit pixel density.
+const writeJpegEntropyTables = (
+  writer: ByteWriter,
+  grayscale: boolean,
+  progressive: boolean,
+  restartInterval: number,
+): void => {
+  if (!progressive) {
+    const length = grayscale ? 210 : 418
+    writer.word(0xffc4)
+    writer.word(length)
+    baselineHuffmanTables.copyPrefixTo(writer, length - 2)
+  }
+
+  if (restartInterval > 0) {
+    writer.word(0xffdd)
+    writer.word(4)
+    writer.word(restartInterval)
+  }
+}
+
+const jfifPreamble = Uint8Array.of(
+  0xff,
+  0xd8,
+  0xff,
+  0xe0,
+  0,
+  16,
+  0x4a,
+  0x46,
+  0x49,
+  0x46,
+  0,
+  1,
+  1,
+  0,
+  0,
+  1,
+  0,
+  1,
+  0,
+  0,
+)
+
+const writeJpegPreamble = (
+  writer: ByteWriter,
   metadata: EncodeRequest['metadata'],
   grayscale: boolean,
-  restartInterval: number,
-  progressive: boolean,
-): Uint8Array => {
-  const writer = new ByteWriter()
-  writer.word(0xffd8)
-  writer.word(0xffe0)
-  writer.word(16)
-  for (const value of [0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]) writer.byte(value)
+): void => {
+  writer.bytes(jfifPreamble)
 
   if (metadata?.exif) {
     if (metadata.exif.byteLength > 65_527)
@@ -620,6 +658,21 @@ const jpegHeader = (
       writer.bytes(chunk)
     }
   }
+}
+
+const jpegHeader = (
+  width: number,
+  height: number,
+  luminance: Uint8Array,
+  chrominance: Uint8Array,
+  luminanceSampling: number,
+  metadata: EncodeRequest['metadata'],
+  grayscale: boolean,
+  restartInterval: number,
+  progressive: boolean,
+): Uint8Array => {
+  const writer = new ByteWriter()
+  writeJpegPreamble(writer, metadata, grayscale)
 
   writer.word(0xffdb)
   writer.word(grayscale ? 67 : 132)
@@ -645,19 +698,7 @@ const jpegHeader = (
     writer.byte(table)
   }
 
-  if (!progressive) {
-    const length = grayscale ? 210 : 418
-    writer.word(0xffc4)
-    writer.word(length)
-    baselineHuffmanTables.copyPrefixTo(writer, length - 2)
-  }
-
-  if (restartInterval > 0) {
-    writer.word(0xffdd)
-    writer.word(4)
-    writer.word(restartInterval)
-  }
-
+  writeJpegEntropyTables(writer, grayscale, progressive, restartInterval)
   if (!progressive) writeScanHeader(writer, components, 0, 63, 0, 0)
   return writer.take()
 }
@@ -826,7 +867,7 @@ interface ProgressiveDcTables {
 }
 
 interface ScanComponent {
-  readonly id: 1 | 2 | 3
+  readonly id: number
   readonly table: 0 | 1
 }
 
@@ -1999,3 +2040,17 @@ export const encodeJpegIdentityComponents = (
   stream.byte(0xd9)
   return { tables: tablesWriter.take(), stream: stream.take() }
 }
+
+// The lossless writer obtains these references once, when it is loaded. Keep
+// the bindings used by the pixel encoder local to its MCU and entropy loops.
+export type { ByteWriter }
+export const jpegCoefficientWriter = () => ({
+  Writer: ByteWriter,
+  codes: [
+    { dc: luminanceDcCodes, ac: luminanceAcCodes },
+    { dc: chrominanceDcCodes, ac: chrominanceAcCodes },
+  ] as const,
+  writeJpegPreamble,
+  writeJpegEntropyTables,
+  writeScanHeader,
+})

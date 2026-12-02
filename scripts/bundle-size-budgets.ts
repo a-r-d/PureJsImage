@@ -25,7 +25,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // loop kept separate from the animation helper in the executor.
   // 2026-12-01: raised from 87,000 to 94,000 bytes, owner approved, for the streaming `sharpen()`
   // and `composite()` pipeline operations.
-  'core-execution': { maxMinifiedBytes: 94_000 },
+  // 2026-12-01: raised from 94,000 to 95,000 bytes, owner approved, for `blur()`, `grayscale()`,
+  // `modulate()`, the `preserveCoefficients` JPEG output check and the AVIF accelerator hook.
+  'core-execution': { maxMinifiedBytes: 95_000 },
   hdr: { baselineMinifiedBytes: 580_322, maxMinifiedBytes: 680_000 },
   // Owner approved campaign ceiling increases on 2026-10-10. Report sizes; they are not promotion gates.
   // 2026-11-20: raised to fit the libjxl-derived effort-7 encoder (about 25.5 KB), owner approved.
@@ -49,7 +51,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-11-27: raised to 669,000 bytes, owner approved, for the still-image executor stage loop.
   // 2026-12-01: raised to 677,000 bytes, owner approved, for the same `sharpen()` and `composite()`
   // operations in the core execution code this entry bundles.
-  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 677_000 },
+  // 2026-12-01: raised to 678,000 bytes, owner approved, for the same row filters and JPEG output
+  // check in the core execution code this entry bundles.
+  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 678_000 },
   // The specialized entry includes the same effort-9 searches and the same encoder input handling.
   // 2026-11-23: raised by 1,000 bytes for the GRAY ICC profile on grayscale JPEG input in
   // lossless keepIcc() output and the effort-7 search conditions, owner approved.
@@ -68,7 +72,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-11-27: raised to 218,000 bytes, owner approved, for the still-image executor stage loop.
   // 2026-12-01: raised to 226,000 bytes, owner approved, for the `sharpen()` and `composite()`
   // pipeline operations.
-  scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 226_000 },
+  // 2026-12-01: raised to 227,000 bytes, owner approved, for the same row filters and JPEG output
+  // check.
+  scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 227_000 },
   geo: { baselineMinifiedBytes: 138_715, maxMinifiedBytes: 181_000 },
   'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 816_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },

@@ -88,7 +88,7 @@ All formats below have a TypeScript implementation. WASM is optional and covers 
 | [GIF](gif-codec-support.md) | Yes | Yes | No | Any frame or every animated frame; static and animated output with 256-color palettes. |
 | [ICO](ico-codec-support.md) | Yes | Yes | No | One selected PNG or DIB icon on read; multi-size icon output. No CUR. |
 | [JPEG 2000 / JP2](jpeg2000-codec-support.md) | Yes | No | No | Static Part 1 JP2, 1–16-bit samples. No HTJ2K, JPX or encoding. |
-| [AVIF](avif-codec-support.md) | Yes | Limited | No | Common 8/10/12-bit stills and alpha. Writer is limited to opaque 8-bit YUV420; no general animation. |
+| [AVIF](avif-codec-support.md) | Yes | Limited | [8-bit deblocking, CDEF and loop restoration filters during row decoding](https://purejsimage.com/api/#wasm-acceleration) | Common 8/10/12-bit stills and alpha. Writes 8-bit YUV420 stills with optional lossless alpha. |
 | [JPEG XL](jpegxl-codec-support.md) | Stable common static | Stable lossless, static lossy and exact transcode | No | Lossless/static lossy, exact JPEG recovery, high-depth samples and separate animation APIs. Lossy animation is Experimental. |
 | [Radiance HDR / RGBE](hdr-codec-support.md) | Yes | Yes | No | RGBE decode to float32 RGB and RGBE output. No XYZE. |
 | [QOI](qoi-codec-support.md) | Yes | Yes | No | QOI v1 RGB/RGBA still images. |
@@ -175,7 +175,9 @@ await image
   .toFile("output.jpg");
 ```
 
-### Sharpen and watermark
+### Row filters and watermarks
+
+Use `blur({ sigma: 1 })` to soften an image, `grayscale()` for Rec. 709 gray bytes, or `modulate()` to adjust brightness, saturation, hue, and lightness.
 
 `sharpen()` applies an unsharp mask after a downscale. `composite()` draws an encoded overlay, such
 as a PNG logo, at a gravity position or pixel offset. Both work on streamed rows, so they do not
@@ -560,15 +562,15 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 22.5 KiB | 7.7 KiB | 6.9 KiB |
-| Common web codecs | 738.1 KiB | 273.9 KiB | 226.7 KiB |
-| All stable codecs | 1530.4 KiB | 536.9 KiB | 431.4 KiB |
-| Scientific platform | 219.7 KiB | 65.0 KiB | 54.8 KiB |
-| All scientific readers | 1302.0 KiB | 382.3 KiB | 305.6 KiB |
+| Core API | 23.1 KiB | 8.0 KiB | 7.2 KiB |
+| Common web codecs | 748.6 KiB | 279.6 KiB | 231.5 KiB |
+| All stable codecs | 1540.8 KiB | 543.2 KiB | 436.1 KiB |
+| Scientific platform | 221.3 KiB | 67.0 KiB | 56.6 KiB |
+| All scientific readers | 1309.1 KiB | 385.1 KiB | 308.0 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
-| All Geo readers | 643.8 KiB | 195.9 KiB | 159.3 KiB |
+| All Geo readers | 651.0 KiB | 199.0 KiB | 161.8 KiB |
 
-The extracted npm package is 9.2 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 9.3 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -579,13 +581,13 @@ Generated for purejsimage 0.19.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 22.5 KiB | 7.7 KiB | 6.9 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 738.1 KiB | 273.9 KiB | 226.7 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1530.4 KiB | 536.9 KiB | 431.4 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 219.7 KiB | 65.0 KiB | 54.8 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1302.0 KiB | 382.3 KiB | 305.6 KiB |
+| Core API initial chunk | `purejsimage` | 23.1 KiB | 8.0 KiB | 7.2 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 748.6 KiB | 279.6 KiB | 231.5 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1540.8 KiB | 543.2 KiB | 436.1 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 221.3 KiB | 67.0 KiB | 56.6 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1309.1 KiB | 385.1 KiB | 308.0 KiB |
 
-The 10 optional JPEG, PNG, WebP, and resize accelerator assets total 344.8 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
+The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 394.2 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
 [Complete size and footprint tables →](https://purejsimage.com/performance/#package-footprint) · [Machine-readable package metrics](benchmark/generated/package-metrics.json)
 <!-- package-metrics:bundle:end -->

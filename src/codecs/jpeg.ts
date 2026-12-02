@@ -1,3 +1,4 @@
+import { jpegPixelEncoders } from '../codec.ts'
 import type {
   ChromaSubsampling,
   DecoderOptions,
@@ -8,13 +9,14 @@ import type {
   ImageMetadata,
   PreservedMetadata,
 } from '../codec.ts'
-import { invalidInput, truncatedInput } from '../errors.ts'
+import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
 import { type ImageSource, readExactly, SourceReader } from '../source.ts'
 import { uint16BigEndian } from './helpers.ts'
 import type { BaselineJpeg, JpegCoefficientRenderImage, JpegRegion } from './jpeg-baseline.ts'
+import { decodeJpeg } from './jpeg-decoder-entry.ts'
 import { parseJpegExifOrientation } from './jpeg-metadata.ts'
 
 const startOfFrameMarkers = new Set([
@@ -175,14 +177,23 @@ const registeredJpegAccelerations = (
   return acceleratedJpegCodecs.get(codec)
 }
 
-const decodeJpeg = async (
-  source: ImageSource,
-  limits: ImageLimits,
-  options: Readonly<DecoderOptions> = {},
-  accelerations: readonly JpegAcceleration[] = [],
-): Promise<ImageDecoder> => {
-  const { createJpegDecoder } = await import('./jpeg-decode.ts')
-  return createJpegDecoder(source, limits, options, accelerations)
+const guardPixelEncoder = (encode: NonNullable<ImageCodec['createEncoder']>) => {
+  const guarded = async (sink: ImageSink, request: EncodeRequest): Promise<ImageEncoder> => {
+    if (
+      typeof request.options === 'object' &&
+      request.options !== null &&
+      'preserveCoefficients' in request.options &&
+      request.options.preserveCoefficients === true
+    )
+      throw unsupportedOperation('JPEG preserveCoefficients requires an encoded JPEG source')
+    return encode(sink, request)
+  }
+  return {
+    guarded,
+    register(codec: ImageCodec) {
+      jpegPixelEncoders.set(codec, (current) => (current === guarded ? encode : current))
+    },
+  }
 }
 
 const encodeJpeg = async (
@@ -286,6 +297,11 @@ const jpegPreservedMetadata = async (source: ImageSource): Promise<PreservedMeta
   }
 }
 
+const referenceEncoder = guardPixelEncoder(async (sink, request) => {
+  const { createBaselineJpegEncoder } = await import('./jpeg-codec-encoder.ts')
+  return createBaselineJpegEncoder(sink, request)
+})
+
 export const jpegCodec: ImageCodec = {
   format: 'jpeg',
   mimeTypes: ['image/jpeg'],
@@ -386,12 +402,14 @@ export const jpegCodec: ImageCodec = {
     }
   },
   preservedMetadata: jpegPreservedMetadata,
-  createDecoder: decodeJpeg,
-  async createEncoder(sink, request) {
-    const { createBaselineJpegEncoder } = await import('./jpeg-codec-encoder.ts')
-    return createBaselineJpegEncoder(sink, request)
+  async jpegCoefficients(...args) {
+    const { jpegCoefficientPlan } = await import('./jpeg-lossless-plan.ts')
+    return jpegCoefficientPlan(...args)
   },
+  createDecoder: decodeJpeg,
+  createEncoder: referenceEncoder.guarded,
 }
+referenceEncoder.register(jpegCodec)
 
 export { inspectJpegCodestream, type JpegCodestreamInspection } from './jpeg-codestream.ts'
 
@@ -404,6 +422,7 @@ export const accelerateJpegCodec = (
     throw new Error('JPEG acceleration requires the PureJsImage reference JPEG codec')
   }
   const accelerations = Object.freeze([...registered, acceleration])
+  const encoder = guardPixelEncoder((sink, request) => encodeJpeg(sink, request, accelerations))
   const accelerated: ImageCodec = Object.freeze({
     ...reference,
     createDecoder: (
@@ -411,9 +430,9 @@ export const accelerateJpegCodec = (
       limits: ImageLimits,
       options?: Readonly<DecoderOptions>,
     ): Promise<ImageDecoder> => decodeJpeg(source, limits, options, accelerations),
-    createEncoder: (sink: ImageSink, request: EncodeRequest): Promise<ImageEncoder> =>
-      encodeJpeg(sink, request, accelerations),
+    createEncoder: encoder.guarded,
   })
+  encoder.register(accelerated)
   acceleratedJpegCodecs.set(accelerated, accelerations)
   return accelerated
 }

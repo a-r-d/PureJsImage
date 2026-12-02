@@ -1,3 +1,4 @@
+import { needsJpegCoefficients } from '../workflows.ts'
 import { preparedWatermark, prepareWatermark } from './watermark.ts'
 import sharp from 'sharp'
 import type { Engine, EngineExecution, Operation, PipelineWorkflow } from '../types.ts'
@@ -73,6 +74,12 @@ const executePipeline = async (
       case 'rotate':
         image = image.rotate(operation.degrees)
         break
+      case 'grayscale':
+        image = image.grayscale()
+        break
+      case 'blur':
+        image = image.blur(operation.sigma)
+        break
       case 'sharpen':
         image = image.sharpen({ sigma: operation.sigma, m1: 1, m2: 1 })
         break
@@ -140,6 +147,8 @@ export const createSharpEngine = ({
     packageName: 'sharp',
     prepareInputs: prepareWatermark,
     unsupportedReason: async (workflow, inputs): Promise<string | undefined> => {
+      if (needsJpegCoefficients(workflow))
+        return 'Sharp does not expose coefficient-domain JPEG orientation'
       const input = workflow.batch ? workflow.inputs.join(',') : workflow.input
       if (input.includes('bmp')) {
         const firstInput = inputs[0]

@@ -1,3 +1,4 @@
+import { needsJpegCoefficients } from '../workflows.ts'
 import { readFile } from 'node:fs/promises'
 import decodeAvif, { init as initAvifDecode } from '@jsquash/avif/decode.js'
 import encodeAvif, { init as initAvifEncode } from '@jsquash/avif/encode.js'
@@ -287,8 +288,14 @@ export const engine: Engine = {
     '@jsquash/resize',
   ],
   unsupportedReason: (workflow): string | undefined => {
+    if (needsJpegCoefficients(workflow))
+      return 'jSquash does not expose coefficient-domain JPEG orientation'
     const transform = workflow.operations?.find(
-      (op) => op.type === 'sharpen' || op.type === 'composite',
+      (op) =>
+        op.type === 'sharpen' ||
+        op.type === 'composite' ||
+        op.type === 'blur' ||
+        op.type === 'grayscale',
     )
     if (transform) return `The jSquash adapter has no equivalent ${transform.type} stage`
     if (supportedWorkflows.has(workflow.id)) return undefined

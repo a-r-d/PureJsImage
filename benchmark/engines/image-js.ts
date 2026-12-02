@@ -1,3 +1,4 @@
+import { needsJpegCoefficients } from '../workflows.ts'
 import { decode, encode, type Image } from 'image-js'
 import type { Engine, EngineExecution, Operation, PipelineWorkflow } from '../types.ts'
 
@@ -110,8 +111,14 @@ export const engine: Engine = {
   kind: 'pure-javascript',
   packageName: 'image-js',
   unsupportedReason: (workflow): string | undefined => {
+    if (needsJpegCoefficients(workflow))
+      return 'image-js does not expose coefficient-domain JPEG orientation'
     const transform = workflow.operations?.find(
-      (op) => op.type === 'sharpen' || op.type === 'composite',
+      (op) =>
+        op.type === 'sharpen' ||
+        op.type === 'composite' ||
+        op.type === 'blur' ||
+        op.type === 'grayscale',
     )
     if (transform) return `The image-js adapter has no equivalent ${transform.type} stage`
     if (supportedCompetitorWorkflows.has(workflow.id)) return undefined

@@ -1,3 +1,5 @@
+import { grayscalePixelBlocks, modulatePixelBlocks } from '../src/color-filters.ts'
+import { createImageLibrary as nodeLibrary } from '../src/index.ts'
 import { GifWriter } from 'omggif'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
@@ -12,11 +14,13 @@ import { defaultImageLimits } from '../src/limits.ts'
 import { builtInOperationDefinitions } from '../src/operations/index.ts'
 import {
   type CompositeOptions,
+  createBlurOperation,
   createCompositeOperation,
+  createModulateOperation,
   createSharpenOperation,
 } from '../src/pipeline.ts'
 import { type PixelBlock, pixelStorage } from '../src/pixel.ts'
-import { sharpenPixelBlocks } from '../src/sharpen.ts'
+import { gaussianPixelBlocks } from '../src/sharpen.ts'
 
 type Format = 'gray8' | 'rgb8' | 'rgba8'
 const images = browserLibrary([pngCodec, gifCodec])
@@ -140,7 +144,7 @@ describe('streaming sharpen', () => {
         i % channels === 3 ? i * 7 : 46 + (i % channels) * 60,
       )
       const result = await pixels(
-        sharpenPixelBlocks(rows(bytes, 2, 3, format, 1), 2, 3, format, { ...defaults, sigma: 10 }),
+        gaussianPixelBlocks(rows(bytes, 2, 3, format, 1), 2, 3, format, { ...defaults, sigma: 10 }),
         format,
       )
       expect(result).toEqual([...bytes])
@@ -171,16 +175,22 @@ describe('streaming sharpen', () => {
     })
     for (const blockRows of [1, 4, height]) {
       const result = await pixels(
-        sharpenPixelBlocks(rows(input, width, height, 'gray8', blockRows), width, height, 'gray8', {
-          ...defaults,
-          sigma,
-        }),
+        gaussianPixelBlocks(
+          rows(input, width, height, 'gray8', blockRows),
+          width,
+          height,
+          'gray8',
+          {
+            ...defaults,
+            sigma,
+          },
+        ),
         'gray8',
       )
       expect(result).toEqual(expected)
     }
     let read = 0
-    const output = sharpenPixelBlocks(
+    const output = gaussianPixelBlocks(
       rows(input, width, height, 'gray8', 1, () => read++),
       width,
       height,
@@ -212,11 +222,13 @@ describe('streaming sharpen', () => {
           { sigma: 1, amount: 10, threshold: 12.25 },
           { sigma: 0.3, amount: 0.35, threshold: 0 },
           { sigma: 2.1, amount: 1.75, threshold: 0.75 },
+          { sigma: 5, amount: 10, threshold: 63.1 },
+          { sigma: 10, amount: 4, threshold: 17.5 },
         ]) {
           const { sigma, amount, threshold } = options
           const radius = Math.ceil(3 * sigma)
           const actual = await pixels(
-            sharpenPixelBlocks(
+            gaussianPixelBlocks(
               rows(input, width, height, format, 11),
               width,
               height,
@@ -264,7 +276,7 @@ describe('streaming sharpen', () => {
     const width = 123,
       height = 79
     const input = Uint8Array.from({ length: width * height * 3 }, (_, i) => (i * 117) % 256)
-    const output = sharpenPixelBlocks(
+    const output = gaussianPixelBlocks(
       rows(input, width, height, 'rgb8', 21),
       width,
       height,
@@ -307,7 +319,7 @@ describe('streaming sharpen', () => {
         }
       }
     }
-    const out = sharpenPixelBlocks(input(), 1, 12, 'gray8', defaults, controller.signal)
+    const out = gaussianPixelBlocks(input(), 1, 12, 'gray8', defaults, controller.signal)
     expect((await out.next()).value).toMatchObject({
       y: 0,
       displayRanges: [{ black: 0, white: 255 }],
@@ -319,7 +331,7 @@ describe('streaming sharpen', () => {
 
   it('keeps unreleased rows stable across a ring wrap and reuses released storage', async () => {
     const data = Uint8Array.from({ length: 32 }, (_, i) => 40 + i * 3)
-    const out = sharpenPixelBlocks(rows(data, 1, 32, 'gray8', 1), 1, 32, 'gray8', defaults)
+    const out = gaussianPixelBlocks(rows(data, 1, 32, 'gray8', 1), 1, 32, 'gray8', defaults)
     const held: PixelBlock[] = []
     const snapshots: number[] = []
     const recycled = new Set<ArrayBufferLike>()
@@ -358,7 +370,7 @@ describe('streaming sharpen', () => {
       255,
     )
     const result = await pixels(
-      sharpenPixelBlocks(rows(input, 4, 1, 'rgba8', 1), 4, 1, 'rgba8', {
+      gaussianPixelBlocks(rows(input, 4, 1, 'rgba8', 1), 4, 1, 'rgba8', {
         ...defaults,
         threshold: 2,
       }),
@@ -369,7 +381,7 @@ describe('streaming sharpen', () => {
     expect(result.filter((_, i) => i % 4 !== 0)).toEqual([...input].filter((_, i) => i % 4 !== 0))
     expect(
       await pixels(
-        sharpenPixelBlocks(rows(input, 4, 1, 'rgba8', 1), 4, 1, 'rgba8', {
+        gaussianPixelBlocks(rows(input, 4, 1, 'rgba8', 1), 4, 1, 'rgba8', {
           ...defaults,
           amount: 0,
         }),
@@ -663,9 +675,11 @@ describe('streaming composite', () => {
     const output = await base.composite(overlay).png().toUint8Array()
     expect([...PNG.sync.read(Buffer.from(output)).data]).toEqual([128, 128, 128, 255])
     const high = await library.open(overlay)
-    await expect(high.sharpen().png().toUint8Array()).rejects.toMatchObject({
-      code: 'UNSUPPORTED_OPERATION',
-    })
+    for (const pipeline of [high.sharpen(), high.blur(), high.grayscale(), high.modulate()]) {
+      await expect(pipeline.png().toUint8Array()).rejects.toMatchObject({
+        code: 'UNSUPPORTED_OPERATION',
+      })
+    }
     await expect(
       high
         .composite(png(1, 1, red))
@@ -687,7 +701,13 @@ describe('streaming composite', () => {
     writer.addFrame(0, 0, 2, 1, [1, 0])
     const gif = bytes.subarray(0, writer.end())
     const animated = await images.open(gif, { animated: true })
-    for (const pipeline of [animated.sharpen(), animated.composite(png(1, 1, red))]) {
+    for (const pipeline of [
+      animated.sharpen(),
+      animated.composite(png(1, 1, red)),
+      animated.blur(),
+      animated.grayscale(),
+      animated.modulate(),
+    ]) {
       await expect(pipeline.gif().toUint8Array()).rejects.toMatchObject({
         code: 'UNSUPPORTED_OPERATION',
       })
@@ -703,5 +723,252 @@ describe('streaming composite', () => {
       ),
     )
     expect([...output.data]).toEqual([0, 0, 0, 255, 255, 0, 0, 255])
+  })
+})
+
+describe('streamed blur, grayscale and modulation', () => {
+  const neutral = { brightness: 1, saturation: 1, hue: 0, lightness: 0 }
+
+  it.each(['gray8', 'rgb8', 'rgba8'] as const)(
+    'matches a floating Gaussian from minimum to maximum radius on %s rows',
+    async (format) => {
+      const channels = pixelStorage(format).channels
+      const width = 19
+      const height = 71
+      const stride = width * channels
+      let seed = 31
+      const input = Uint8Array.from({ length: stride * height }, () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        return seed >>> 24
+      })
+      for (const sigma of [0.30001, 0.5, 0.91, 1, 1.001, 2.25, 3, 5, 7.6, 9.74, 10]) {
+        const radius = Math.ceil(3 * sigma)
+        const weights = Float64Array.from({ length: 2 * radius + 1 }, (_, i) =>
+          Math.exp(-((i - radius) ** 2) / (2 * sigma * sigma)),
+        )
+        const total = weights.reduce((sum, w) => sum + w, 0)
+        const horizontal = Float64Array.from(input, (_, i) => {
+          const x = Math.floor((i % stride) / channels)
+          let sum = 0
+          for (let dx = -radius; dx <= radius; dx++) {
+            const xx = Math.max(0, Math.min(width - 1, x + dx))
+            sum += Number(weights[dx + radius]) * Number(input[i + (xx - x) * channels])
+          }
+          return sum / total
+        })
+        const actual = await pixels(
+          gaussianPixelBlocks(rows(input, width, height, format, 7), width, height, format, {
+            sigma,
+          }),
+          format,
+        )
+        let maxError = 0
+        for (let i = 0; i < input.length; i++) {
+          if (channels === 4 && i % 4 === 3) {
+            expect(actual[i]).toBe(input[i])
+            continue
+          }
+          const y = Math.floor(i / stride)
+          let sum = 0
+          for (let dy = -radius; dy <= radius; dy++) {
+            const yy = Math.max(0, Math.min(height - 1, y + dy))
+            sum += Number(weights[dy + radius]) * Number(horizontal[i + (yy - y) * stride])
+          }
+          maxError = Math.max(maxError, Math.abs(Number(actual[i]) - Math.round(sum / total)))
+        }
+        expect(maxError, `sigma ${sigma}`).toBeLessThanOrEqual(
+          format === 'gray8' && sigma !== 1 ? 0 : 1,
+        )
+      }
+    },
+  )
+
+  it('preserves fractional sharpen thresholds on both sides of a Gaussian detail value', async () => {
+    const sigma = 7.6
+    const radius = Math.ceil(3 * sigma)
+    const width = 11
+    const height = 67
+    const x = 6
+    const y = 36
+    const index = y * width + x
+    const input = Uint8Array.from({ length: width * height }, (_, i) => (91 * i + 37) & 255)
+    let sum = 0
+    let total = 0
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        const weight = Math.exp(-(dx * dx + dy * dy) / (2 * sigma * sigma))
+        const xx = Math.max(0, Math.min(width - 1, x + dx))
+        sum += weight * Number(input[(y + dy) * width + xx])
+        total += weight
+      }
+    }
+    const value = Number(input[index])
+    const detail = value - sum / total
+    const sharpened = Math.min(255, Math.max(0, Math.round(value + 3 * detail)))
+    expect(Math.abs(sharpened - value)).toBeGreaterThan(1)
+    for (const side of [-1, 1]) {
+      const threshold = Math.abs(detail) + side * 1e-8
+      const actual = await pixels(
+        gaussianPixelBlocks(rows(input, width, height, 'gray8', 2), width, height, 'gray8', {
+          sigma,
+          amount: 3,
+          threshold,
+        }),
+        'gray8',
+      )
+      expect(actual[index]).toBe(side < 0 ? sharpened : value)
+    }
+  })
+
+  it.each(['gray8', 'rgb8', 'rgba8'] as const)(
+    'matches whole and small padded %s blocks',
+    async (format) => {
+      const width = 5,
+        height = 39
+      const channels = pixelStorage(format).channels
+      const input = Uint8Array.from(
+        { length: width * height * channels },
+        (_, i) => (i * 67 + i * i) % 256,
+      )
+      const run = (blockRows: number) => rows(input, width, height, format, blockRows)
+      for (const sigma of [0.3, 1, 1.7]) {
+        const blur = (count: number) =>
+          pixels(gaussianPixelBlocks(run(count), width, height, format, { sigma }), format)
+        const whole = await blur(height)
+        expect(await blur(2)).toEqual(whole)
+        if (sigma === 0.3) expect(whole).toEqual([...input])
+        else expect(whole).not.toEqual([...input])
+        if (channels === 4)
+          expect(whole.filter((_, i) => i % 4 === 3)).toEqual(
+            [...input].filter((_, i) => i % 4 === 3),
+          )
+      }
+      const gray = (count: number) =>
+        pixels(grayscalePixelBlocks(run(count), width, height, format), 'gray8')
+      const expectedGray = Array.from({ length: width * height }, (_, i) =>
+        channels === 1
+          ? input[i]
+          : Math.round(
+              Number(input[i * channels]) * 0.2126 +
+                Number(input[i * channels + 1]) * 0.7152 +
+                Number(input[i * channels + 2]) * 0.0722,
+            ),
+      )
+      expect(await gray(1)).toEqual(expectedGray)
+      expect(await gray(height)).toEqual(expectedGray)
+
+      const modulate = (count: number, options: typeof neutral) =>
+        pixels(modulatePixelBlocks(run(count), width, height, format, options), format)
+      expect(await modulate(1, neutral)).toEqual([...input])
+      const settings = { brightness: 0.7, saturation: 1.5, hue: 72, lightness: -3 }
+      const whole = await modulate(height, settings)
+      expect(await modulate(2, settings)).toEqual(whole)
+      expect(whole).not.toEqual([...input])
+      if (channels === 4)
+        expect(whole.filter((_, i) => i % 4 === 3)).toEqual(
+          [...input].filter((_, i) => i % 4 === 3),
+        )
+    },
+  )
+
+  it.each([1, 1.7])(
+    'spreads a corner impulse with repeated edge samples at sigma %s',
+    async (sigma) => {
+      const width = 9,
+        height = 7
+      const input = new Uint8Array(width * height)
+      input[0] = 255
+      const radius = Math.ceil(3 * sigma)
+      const weights = Array.from({ length: 2 * radius + 1 }, (_, k) =>
+        Math.exp(-((k - radius) ** 2) / (2 * sigma ** 2)),
+      )
+      const total = weights.reduce((sum, value) => sum + value, 0)
+      const actual = await pixels(
+        gaussianPixelBlocks(rows(input, width, height, 'gray8', 1), width, height, 'gray8', {
+          sigma,
+        }),
+        'gray8',
+      )
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          let expected = 0
+          for (let dy = -radius; dy <= -y; dy++)
+            for (let dx = -radius; dx <= -x; dx++) {
+              expected +=
+                (255 * Number(weights[dx + radius]) * Number(weights[dy + radius])) /
+                (total * total)
+            }
+          expect(
+            Math.abs(Number(actual[y * width + x]) - Math.round(expected)),
+          ).toBeLessThanOrEqual(sigma === 1 ? 1 : 0)
+        }
+    },
+  )
+
+  it('rotates blue chroma into red and applies gains and offsets in byte space', async () => {
+    const sample = Uint8Array.of(0, 0, 255, 19)
+    const run = (options: typeof neutral) =>
+      pixels(modulatePixelBlocks(rows(sample, 1, 1, 'rgba8', 1), 1, 1, 'rgba8', options), 'rgba8')
+    expect(await run({ ...neutral, hue: 90 })).toEqual([219, 0, 40, 19])
+    expect(await run({ ...neutral, hue: -270 })).toEqual(await run({ ...neutral, hue: 90 }))
+    expect(await run({ ...neutral, brightness: 2, saturation: 0, lightness: 10 })).toEqual([
+      47, 47, 47, 19,
+    ])
+  })
+
+  it('chains the three operations through the Node and browser APIs', async () => {
+    for (const library of [nodeLibrary([pngCodec]), browserLibrary([pngCodec])]) {
+      const image = await library.open(png(4, 3, [255, 0, 0, 0]))
+      const filtered = image
+        .grayscale()
+        .blur({ sigma: 1 })
+        .modulate({ brightness: 2, lightness: 10 })
+      expect(await filtered.metadata()).toMatchObject({
+        channels: 1,
+        hasAlpha: false,
+        colorSpace: 'gray',
+      })
+      expect((await explainImage(filtered.png())).remainingStages).toEqual([
+        'grayscale',
+        'blur',
+        'modulate',
+      ])
+      const output = PNG.sync.read(Buffer.from(await filtered.png().toUint8Array()))
+      expect([...output.data.subarray(0, 4)]).toEqual([118, 118, 118, 255])
+      for (const sigma of [0.29, 10.1, NaN, Infinity]) expect(() => image.blur({ sigma })).toThrow()
+      for (const invalid of [
+        { brightness: -1 },
+        { saturation: Infinity },
+        { hue: NaN },
+        { lightness: -256 },
+      ]) {
+        expect(() => image.modulate(invalid)).toThrow(
+          expect.objectContaining({ code: 'INVALID_INPUT' }),
+        )
+      }
+      for (const method of [image.blur, image.modulate]) {
+        expect(() => Reflect.apply(method, image, [null])).toThrow(
+          expect.objectContaining({ code: 'INVALID_INPUT' }),
+        )
+      }
+    }
+  })
+
+  it('round trips all three JSON definitions including defaults', () => {
+    for (const [id, parameters, operation] of [
+      ['blur', { sigma: 1.4 }, createBlurOperation({ sigma: 1.4 })],
+      ['modulate', { hue: -45 }, createModulateOperation({ hue: -45 })],
+      ['grayscale', {}, { type: 'grayscale' }],
+    ] as const) {
+      const definition = builtInOperationDefinitions.find(
+        (d) => d.descriptor.id === `purejsimage.transform.${id}`,
+      )
+      if (!definition?.lower) throw new Error(`Missing definition: ${id}`)
+      const normalized = definition.normalizeParameters(parameters)
+      expect(normalized.valid).toBe(true)
+      expect(
+        definition.lower({ parameters: JSON.parse(JSON.stringify(normalized.value)) }),
+      ).toEqual(operation)
+    }
   })
 })

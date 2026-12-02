@@ -109,6 +109,10 @@ supported until its output is independently validated.
 
 ## Encode
 
+- [x] Opt-in coefficient-preserving orientation, quarter turns, flip and flop for
+  8-bit grayscale and common YCbCr sampling. Stores compact full-image coefficient
+  planes. Moving a partial MCU to the top or left requires explicit edge trimming.
+
 ### Implemented target
 
 - [x] First-party 8-bit baseline sequential DCT with Huffman coding (`SOF0`)

@@ -12,7 +12,7 @@ import {
   MemorySource,
   readExactly,
 } from '../source.ts'
-import { jpegCodec } from './jpeg.ts'
+import { decodeJpeg } from './jpeg-decoder-entry.ts'
 import { type JpegCoefficientImage, parseJpegCoefficientImage } from './jpeg-coefficients.ts'
 import {
   inspectJpegExactTranscodeDisplaySemantics,
@@ -281,10 +281,9 @@ const encodePixelLossless = async (
 ): Promise<Readonly<{ data: Uint8Array; profile: JpegTranscodeSourceProfile }>> => {
   const limits = resolveLimits(options.limits)
   const source = new MemorySource(input)
-  const decoder = await jpegCodec.createDecoder?.(source, limits, {
+  const decoder = await decodeJpeg(source, limits, {
     ...(options.signal ? { signal: options.signal } : {}),
   })
-  if (!decoder) throw unsupportedOperation('JPEG pixel decoder is unavailable')
   if (
     decoder.pixelFormat !== 'gray8' &&
     decoder.pixelFormat !== 'rgb8' &&

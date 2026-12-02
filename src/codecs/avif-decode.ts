@@ -8,6 +8,7 @@ import { type Av1Frame, inspectAv1FrameHeader, parseAv1FrameObus } from './av1-f
 import {
   type Av1DecodedFrame,
   type Av1DeferredRestoration,
+  type Av1EarlyFilter,
   av1ToRgbaRegion,
   decodeRestrictedAv1Intra,
   decodeRestrictedAv1IntraRows,
@@ -51,6 +52,19 @@ import {
   type NclxHdrToneMap,
 } from './icc.ts'
 import { checkedAdd, parseBrands } from './isobmff.ts'
+
+type BandFilter = ReturnType<typeof createAv1RestorationBandFilter>
+export type AvifRestorationFilterFactory = (reference: () => BandFilter) => BandFilter
+
+type PrepareAvifRestoration = (
+  restoration: Av1DeferredRestoration,
+  availableBytes: number,
+) => Promise<AvifRestorationFilterFactory | undefined>
+
+type PrepareAvifEarlyFilter = (
+  frame: Av1Frame,
+  availableBytes: number,
+) => Promise<Av1EarlyFilter | undefined>
 
 const gainMapWeight = (metadata: AvifGainMapMetadata, hdrHeadroom = 0): number => {
   const base = rationalValue(metadata.baseHdrHeadroom)
@@ -205,9 +219,15 @@ const restoredFrameRows = (
   frame: Av1DecodedFrame,
   restoration: Av1DeferredRestoration,
   region: PixelRegion,
+  restoreBand = createAv1RestorationBandFilter(
+    restoration.deblocked,
+    restoration.cdef,
+    restoration.header,
+    restoration.state,
+    32,
+  ),
 ) => {
-  const { cdef, deblocked, header, state } = restoration
-  const restoreBand = createAv1RestorationBandFilter(deblocked, cdef, header, state, 32)
+  const { cdef, state } = restoration
   const strip = (plane: Av1FilterPlane, shift: number): Av1FilterPlane => ({
     ...plane,
     data: new Uint8Array(plane.stride * Math.min(plane.height, 72 >> shift)),
@@ -318,13 +338,31 @@ class AvifFrameDecoder implements ImageDecoder {
     if (alpha) validateAlphaFrame(frame.width, frame.height, alpha)
   }
 
-  async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
+  async withRestoration(
+    prepare: PrepareAvifRestoration,
+    availableBytes: number,
+  ): Promise<ImageDecoder> {
+    const restoration = this.#restoration
+    if (!restoration) return this
+    const accelerate = await prepare(restoration, availableBytes)
+    if (!accelerate) return this
+    const { deblocked, cdef, header, state } = restoration
+    const reference = () => createAv1RestorationBandFilter(deblocked, cdef, header, state, 32)
+    const readRows: typeof restoredFrameRows = (frame, filters, region) =>
+      restoredFrameRows(frame, filters, region, accelerate(reference))
+    return { ...this, decode: (request) => this.decode(request, readRows) }
+  }
+
+  async *decode(
+    request: DecodeRequest = {},
+    readRestoredRows = restoredFrameRows,
+  ): AsyncGenerator<PixelBlock> {
     const region = decodeRegion(this.width, this.height, request)
     const sourceX = this.#displayRegion.x + region.x
     const rowsPerBlock = 32
     const firstY = this.#displayRegion.y + region.y
     const readRows = this.#restoration
-      ? restoredFrameRows(this.#frame, this.#restoration, {
+      ? readRestoredRows(this.#frame, this.#restoration, {
           x: sourceX,
           y: firstY,
           width: region.width,
@@ -1321,8 +1359,9 @@ const createCodedAvifDecoder = (
   limits: ImageLimits,
   toneMap?: NclxHdrToneMap,
   allowRegionRestoration = false,
+  frame = parseCodedImageFrame(coded, limits),
+  filterDeferredFrame?: Av1EarlyFilter,
 ): AvifDecoderWorkingSet => {
-  const frame = parseCodedImageFrame(coded, limits)
   if (supportsRestrictedAv1IntraRows(frame)) {
     const workingBytes =
       coded.payloadBytes + estimateRestrictedAv1RowWorkingBytes(coded.sequence, frame)
@@ -1351,6 +1390,7 @@ const createCodedAvifDecoder = (
           restoration = value
         }
       : undefined,
+    filterDeferredFrame,
   )
   return {
     decoder: new AvifFrameDecoder(
@@ -1371,10 +1411,49 @@ const createCodedAvifDecoder = (
   }
 }
 
+interface PreparedAvifFrame {
+  readonly frame: Av1Frame
+  readonly filter: Av1EarlyFilter
+}
+
+// Only registered 8-bit primary-image decoders prepare these filters. Resolve
+// the kernel before reconstruction and keep the reference decoder synchronous.
+const prepareSingleAvifFrame = async (
+  inspection: AvifBitstreamInspection,
+  limits: ImageLimits,
+  prepare: PrepareAvifEarlyFilter,
+): Promise<PreparedAvifFrame | undefined> => {
+  if (
+    inspection.alphaItemId !== undefined ||
+    inspection.gainMap ||
+    inspection.colorItemIds.length !== 1
+  )
+    return undefined
+  const coded = inspection.codedImages.find(
+    (image) => image.itemId === inspection.primaryItemId && image.role === 'color',
+  )
+  if (coded?.sequence.bitDepth !== 8) return undefined
+  const frame = parseCodedImageFrame(coded, limits)
+  if (
+    supportsRestrictedAv1IntraRows(frame) ||
+    frame.header.frameWidth !== frame.header.upscaledWidth ||
+    frame.header.allLossless ||
+    frame.header.filmGrain
+  )
+    return undefined
+  const availableBytes =
+    MAX_BOUNDED_AVIF_WORKING_BYTES -
+    coded.payloadBytes -
+    estimateRestrictedAv1WorkingBytes(coded.sequence, frame)
+  const filter = await prepare(frame, availableBytes)
+  return filter ? { frame, filter } : undefined
+}
+
 const createSingleAvifDecoder = (
   inspection: AvifBitstreamInspection,
   limits: ImageLimits,
   toneMap?: NclxHdrToneMap,
+  prepared?: PreparedAvifFrame,
 ): AvifDecoderWorkingSet => {
   if (inspection.colorItemIds.length !== 1) {
     throw invalidInput('Single-image AVIF has an invalid color item count')
@@ -1383,7 +1462,7 @@ const createSingleAvifDecoder = (
     (image) => image.itemId === inspection.primaryItemId && image.role === 'color',
   )
   if (!coded) throw invalidInput('AVIF has no coded primary color item')
-  const parsedFrame = parseCodedImageFrame(coded, limits)
+  const parsedFrame = prepared?.frame ?? parseCodedImageFrame(coded, limits)
   let alpha: AvifCodedImageInspection | undefined
   let parsedAlphaFrame: Av1Frame | undefined
   if (inspection.alphaItemId !== undefined) {
@@ -1468,6 +1547,8 @@ const createSingleAvifDecoder = (
     limits,
     toneMap,
     !inspection.gainMap,
+    prepared?.frame,
+    prepared?.filter,
   )
 }
 
@@ -1705,6 +1786,8 @@ export const createAvifDecoder = async (
   source: ImageSource,
   limits: ImageLimits,
   options: Readonly<DecoderOptions> = {},
+  prepare?: PrepareAvifRestoration,
+  prepareEarly?: PrepareAvifEarlyFilter,
 ): Promise<ImageDecoder> => {
   const topLevel = await childBoxes(source, 0, source.size)
   const fileType = topLevel.find((box) => box.type === 'ftyp')
@@ -1750,7 +1833,11 @@ export const createAvifDecoder = async (
       limits,
     )
   } else {
-    base = createSingleAvifDecoder(inspection, limits, toneMap)
+    const prepared =
+      prepareEarly && !toneMap
+        ? await prepareSingleAvifFrame(inspection, limits, prepareEarly)
+        : undefined
+    base = createSingleAvifDecoder(inspection, limits, toneMap, prepared)
   }
   if (toneMap) {
     validateAvifWorkingBytes(
@@ -1762,6 +1849,11 @@ export const createAvifDecoder = async (
   }
 
   let decoder = base.decoder
+  if (prepare && decoder instanceof AvifFrameDecoder)
+    decoder = await decoder.withRestoration(
+      prepare,
+      MAX_BOUNDED_AVIF_WORKING_BYTES - base.workingBytes,
+    )
   if (gainMapApplies) {
     const gainMap = inspection.gainMap
     if (!gainMap) throw invalidInput('AVIF gain-map metadata is missing')

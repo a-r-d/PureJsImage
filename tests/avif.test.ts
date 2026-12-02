@@ -2527,13 +2527,15 @@ describe('AVIF constrained encode', () => {
     )
   })
 
-  it('composites alpha against white by default or an explicit solid background', async () => {
+  it('composites alpha against explicit white and black backgrounds', async () => {
     const input = rgbaPng(
       2,
       2,
       Uint8Array.from([255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0]),
     )
-    const white = await sharp(await (await Image.open(input)).avif().toBuffer())
+    const white = await sharp(
+      await (await Image.open(input)).avif({ background: '#ffffff' }).toBuffer(),
+    )
       .ensureAlpha()
       .raw()
       .toBuffer()
@@ -2548,6 +2550,92 @@ describe('AVIF constrained encode', () => {
       255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
     ])
     expect([...black]).toEqual([0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255])
+  })
+
+  it('keeps opaque bytes stable and losslessly encodes straight alpha in a monochrome auxiliary', async () => {
+    const width = 65,
+      height = 13
+    const data = new Uint8Array(width * height * 4)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        data.set([x * 3, 130 + y, 240 - x, 255], (y * width + x) * 4)
+      }
+    const opaque = await (await Image.open(rgbaPng(width, height, data))).avif().toBuffer()
+    expect(createHash('sha256').update(opaque).digest('hex')).toBe(
+      '15cb014cb106f7facd28dc2980eb40441287b87bfb478d708808ac91855a3c73',
+    )
+    // The first four rows stay opaque, exercising lazy allocation after padding.
+    for (let i = 4 * width; i < width * height; i++) data[i * 4 + 3] = i % 256
+    const image = await Image.open(rgbaPng(width, height, data))
+    const encoded = await image.avif().toBuffer()
+    expect(encoded.byteLength).toBeLessThan(opaque.byteLength + width * height + 512)
+    expect(await image.avif().metadata()).toMatchObject({ hasAlpha: true })
+    expect(await image.avif({ background: '#ffffff' }).metadata()).toMatchObject({
+      hasAlpha: false,
+    })
+    const inspection = await inspectAvifBitstreams(new MemorySource(encoded))
+    expect(inspection.alphaAssociations).toHaveLength(1)
+    expect(inspection.codedImages.find((item) => item.role === 'alpha')?.sequence).toMatchObject({
+      monochrome: true,
+      bitDepth: 8,
+      fullRange: true,
+      chromaSubsampling: '400',
+    })
+    const portable = PNG.sync.read(await (await Image.open(encoded)).png().toBuffer()).data
+    const native = await sharp(encoded).raw().toBuffer({ resolveWithObject: true })
+    expect(native.info.channels).toBe(4)
+    const opaquePixels = PNG.sync.read(await (await Image.open(opaque)).png().toBuffer()).data
+    for (let i = 0; i < data.length; i++) {
+      if (i % 4 === 3) {
+        expect(native.data[i]).toBe(data[i])
+        expect(portable[i]).toBe(data[i])
+      } else {
+        expect(portable[i]).toBe(opaquePixels[i])
+      }
+    }
+  })
+
+  it.each([
+    [4, 2],
+    [1, 1],
+    [8, 9],
+    [67, 73],
+  ])('preserves irregular alpha exactly at %ix%i', async (width, height) => {
+    const data = new Uint8Array(width * height * 4).fill(192)
+    let seed = 0x19dc3a2e
+    for (let i = 3; i < data.length; i += 4) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      data[i] = seed >>> 24
+    }
+    if (width === 4) {
+      const pattern = [31, 52, 128, 255, 255, 255, 255, 255]
+      for (const [i, alpha] of pattern.entries()) data[i * 4 + 3] = alpha
+    }
+    const file = await (await Image.open(rgbaPng(width, height, data))).avif().toBuffer()
+    const portable = PNG.sync.read(await (await Image.open(file)).png().toBuffer()).data
+    const native = await sharp(file).ensureAlpha().raw().toBuffer()
+    const expected = Buffer.from(data.filter((_, i) => i % 4 === 3))
+    expect(portable.filter((_, i) => i % 4 === 3)).toEqual(expected)
+    expect(native.filter((_, i) => i % 4 === 3)).toEqual(expected)
+  })
+
+  it('charges the extra plane against maxDecodedBytes only when nonopaque input arrives', async () => {
+    const make = avifCodec.createEncoder
+    if (!make) throw new Error('Missing AVIF encoder')
+    const sink = new Uint8ArraySink()
+    const encoder = await make(sink, {
+      width: 8,
+      height: 8,
+      pixelFormat: 'rgba8',
+      options: {},
+      limits: { ...defaultImageLimits, maxDecodedBytes: 8 * 8 * 3 },
+    })
+    const data = new Uint8Array(8 * 4).fill(255)
+    const row = { x: 0, y: 0, width: 8, height: 1, format: 'rgba8' as const, stride: 32, data }
+    for (let y = 0; y < 7; y++) await encoder.write({ ...row, y })
+    data[31] = 127
+    await expect(encoder.write({ ...row, y: 7 })).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    expect(sink.toUint8Array()).toHaveLength(0)
   })
 
   it('rejects dimensions whose padded superblocks exceed one AV1 tile', async () => {

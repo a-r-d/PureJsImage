@@ -1,7 +1,7 @@
-import type { ImageMetadata } from './codec.ts'
+import type { ImageCodec, ImageMetadata } from './codec.ts'
 import type { ConvertPixelFormatOptions } from './convert.ts'
 import { validateConvertPixelFormatOptions } from './convert.ts'
-import { invalidInput } from './errors.ts'
+import { invalidInput, unsupportedOperation } from './errors.ts'
 import type { ImageLimits } from './limits.ts'
 import { validateImageDimensions, validateInputSize } from './limits.ts'
 import type { LutOptions, LutPixelFormat } from './lut.ts'
@@ -63,8 +63,18 @@ export interface CompositeOptions {
   readonly opacity?: number
 }
 
-export interface SharpenOptions {
+export interface BlurOptions {
   readonly sigma?: number
+}
+
+export interface ModulateOptions {
+  readonly brightness?: number
+  readonly saturation?: number
+  readonly hue?: number
+  readonly lightness?: number
+}
+
+export interface SharpenOptions extends BlurOptions {
   readonly amount?: number
   readonly threshold?: number
 }
@@ -78,6 +88,10 @@ export interface AvifEncodeOptions {
 }
 
 export interface JpegEncodeOptions {
+  /** Reorder quantized coefficients for a JPEG orientation transform. */
+  preserveCoefficients?: boolean
+  /** Drop only partial edge MCUs that would move to the left or top. */
+  trimEdges?: boolean
   quality?: number
   progressive?: boolean
   background?: Background
@@ -286,6 +300,9 @@ export type PipelineOperation =
       readonly overlay: Uint8Array
       readonly options: Readonly<CompositeOptions & { gravity: CompositeGravity; opacity: number }>
     }
+  | { readonly type: 'grayscale' }
+  | { readonly type: 'blur'; readonly options: Readonly<Required<BlurOptions>> }
+  | { readonly type: 'modulate'; readonly options: Readonly<Required<ModulateOptions>> }
   | { readonly type: 'sharpen'; readonly options: Readonly<Required<SharpenOptions>> }
   | { readonly type: 'lut'; readonly options: Readonly<LutOptions> }
   | {
@@ -453,13 +470,48 @@ export const createCompositeOperation = (
   })
 }
 
+const validSigma = (sigma: number): number => finiteInRange('sigma', sigma, 0.3, 10)
+
+export const createBlurOperation = (options: BlurOptions = {}): PipelineOperation => {
+  validateTransformOptions(options)
+  const { sigma = 1 } = options
+  return Object.freeze({ type: 'blur', options: Object.freeze({ sigma: validSigma(sigma) }) })
+}
+
+export const createModulateOperation = (options: ModulateOptions = {}): PipelineOperation => {
+  validateTransformOptions(options)
+  const { brightness = 1, saturation = 1, hue = 0, lightness = 0 } = options
+  if (!Number.isFinite(hue)) throw invalidInput('hue must be finite')
+  return Object.freeze({
+    type: 'modulate',
+    options: Object.freeze({
+      brightness: finiteInRange('brightness', brightness, 0, 10),
+      saturation: finiteInRange('saturation', saturation, 0, 10),
+      hue,
+      lightness: finiteInRange('lightness', lightness, -255, 255),
+    }),
+  })
+}
+
+export type RowFilterOperation = Extract<
+  PipelineOperation,
+  { type: 'blur' | 'sharpen' | 'modulate' | 'grayscale' | 'composite' }
+>
+
+export const isRowFilter = (operation: PipelineOperation): operation is RowFilterOperation =>
+  operation.type === 'sharpen' ||
+  operation.type === 'blur' ||
+  operation.type === 'composite' ||
+  operation.type === 'grayscale' ||
+  operation.type === 'modulate'
+
 export const createSharpenOperation = (options: SharpenOptions = {}): PipelineOperation => {
   validateTransformOptions(options)
   const { sigma = 1, amount = 1, threshold = 0 } = options
   return Object.freeze({
     type: 'sharpen',
     options: Object.freeze({
-      sigma: finiteInRange('sigma', sigma, 0.3, 10),
+      sigma: validSigma(sigma),
       amount: finiteInRange('amount', amount, 0, 10),
       threshold: finiteInRange('threshold', threshold, 0, 255),
     }),
@@ -540,18 +592,51 @@ export const createResizeOperation = (options: ResizeOptions): PipelineOperation
   return Object.freeze({ type: 'resize', ...options })
 }
 
-export const createAvifEncodeOperation = (options: AvifEncodeOptions): PipelineOperation => {
-  validBackground(options.background)
-  return Object.freeze({ type: 'encode', format: 'avif', options: Object.freeze({ ...options }) })
+const encodeOperation = <
+  Format extends Extract<PipelineOperation, { type: 'encode' }>['format'],
+  Options extends object,
+>(
+  format: Format,
+  options: Options,
+) => Object.freeze({ type: 'encode' as const, format, options: Object.freeze({ ...options }) })
+
+const optionalInteger = (
+  name: string,
+  value: number | undefined,
+  min: number,
+  max: number,
+): void => {
+  if (value !== undefined && (!Number.isInteger(value) || value < min || value > max))
+    throw invalidInput(`${name} must be an integer from ${min} to ${max}`)
 }
 
-export const createJpegEncodeOperation = (options: JpegEncodeOptions): PipelineOperation => {
+const optionalBoolean = (name: string, value: boolean | undefined): void => {
+  if (value !== undefined && typeof value !== 'boolean')
+    throw invalidInput(`${name} must be a boolean`)
+}
+
+export const createAvifEncodeOperation = (options: AvifEncodeOptions): PipelineOperation => {
+  validBackground(options.background)
+  return encodeOperation('avif', options)
+}
+
+export const validateJpegCoefficientOptions = (options: JpegEncodeOptions): void => {
+  const { preserveCoefficients, trimEdges } = options
+  if (preserveCoefficients !== undefined && typeof preserveCoefficients !== 'boolean')
+    throw invalidInput('preserveCoefficients must be boolean')
+  if (trimEdges !== undefined && (typeof trimEdges !== 'boolean' || !preserveCoefficients))
+    throw invalidInput('trimEdges requires preserveCoefficients and a boolean')
   if (
-    options.quality !== undefined &&
-    (!Number.isInteger(options.quality) || options.quality < 1 || options.quality > 100)
-  ) {
-    throw invalidInput('JPEG quality must be an integer from 1 to 100')
-  }
+    preserveCoefficients &&
+    Object.keys(options).some((key) => key !== 'trimEdges' && key !== 'preserveCoefficients')
+  )
+    throw invalidInput('preserveCoefficients excludes re-encode settings')
+}
+
+export const createJpegEncodeOperation = (
+  options: JpegEncodeOptions,
+): Extract<PipelineOperation, { format: 'jpeg' }> => {
+  optionalInteger('JPEG quality', options.quality, 1, 100)
   if (
     options.chromaSubsampling !== undefined &&
     options.chromaSubsampling !== '420' &&
@@ -560,16 +645,9 @@ export const createJpegEncodeOperation = (options: JpegEncodeOptions): PipelineO
   ) {
     throw invalidInput('JPEG chromaSubsampling must be 420, 422, or 444')
   }
-  if (
-    options.restartInterval !== undefined &&
-    (!Number.isInteger(options.restartInterval) ||
-      options.restartInterval < 0 ||
-      options.restartInterval > 65_535)
-  ) {
-    throw invalidInput('JPEG restartInterval must be an integer from 0 to 65535')
-  }
+  optionalInteger('JPEG restartInterval', options.restartInterval, 0, 65_535)
   validBackground(options.background)
-  return Object.freeze({ type: 'encode', format: 'jpeg', options: Object.freeze({ ...options }) })
+  return encodeOperation('jpeg', options)
 }
 
 export const createJpegXlEncodeOperation = (options: JpegXlEncodeOptions): PipelineOperation => {
@@ -610,9 +688,7 @@ export const createJpegXlEncodeOperation = (options: JpegXlEncodeOptions): Pipel
   ) {
     throw invalidInput('JPEG XL effort must be 1, 3, 5, 7, or 9')
   }
-  if (options.container !== undefined && typeof options.container !== 'boolean') {
-    throw invalidInput('JPEG XL container must be a boolean')
-  }
+  optionalBoolean('JPEG XL container', options.container)
   if (
     options.codestreamLevel !== undefined &&
     options.codestreamLevel !== 'auto' &&
@@ -631,62 +707,29 @@ export const createJpegXlEncodeOperation = (options: JpegXlEncodeOptions): Pipel
       )
     }
   }
-  return Object.freeze({ type: 'encode', format: 'jpegxl', options: Object.freeze({ ...options }) })
+  return encodeOperation('jpegxl', options)
 }
 
 export const createPngEncodeOperation = (options: PngEncodeOptions): PipelineOperation => {
-  if (
-    options.compressionLevel !== undefined &&
-    (!Number.isInteger(options.compressionLevel) ||
-      options.compressionLevel < 0 ||
-      options.compressionLevel > 9)
-  ) {
-    throw invalidInput('PNG compressionLevel must be an integer from 0 to 9')
-  }
-  return Object.freeze({ type: 'encode', format: 'png', options: Object.freeze({ ...options }) })
+  optionalInteger('PNG compressionLevel', options.compressionLevel, 0, 9)
+  return encodeOperation('png', options)
 }
 
 export const createWebpEncodeOperation = (options: WebpEncodeOptions): PipelineOperation => {
-  if (
-    options.quality !== undefined &&
-    (!Number.isInteger(options.quality) || options.quality < 1 || options.quality > 100)
-  ) {
-    throw invalidInput('WebP quality must be an integer from 1 to 100')
-  }
-  if (options.lossless !== undefined && typeof options.lossless !== 'boolean') {
-    throw invalidInput('WebP lossless must be a boolean')
-  }
-  if (
-    options.effort !== undefined &&
-    (!Number.isInteger(options.effort) || options.effort < 0 || options.effort > 6)
-  ) {
-    throw invalidInput('WebP effort must be an integer from 0 to 6')
-  }
-  if (
-    options.nearLossless !== undefined &&
-    (!Number.isInteger(options.nearLossless) ||
-      options.nearLossless < 0 ||
-      options.nearLossless > 100)
-  ) {
-    throw invalidInput('WebP nearLossless must be an integer from 0 to 100')
-  }
+  optionalInteger('WebP quality', options.quality, 1, 100)
+  optionalBoolean('WebP lossless', options.lossless)
+  optionalInteger('WebP effort', options.effort, 0, 6)
+  optionalInteger('WebP nearLossless', options.nearLossless, 0, 100)
   if (options.nearLossless !== undefined && options.lossless !== true) {
     throw invalidInput('WebP nearLossless requires lossless: true')
   }
-  if (
-    options.loop !== undefined &&
-    (!Number.isInteger(options.loop) || options.loop < 0 || options.loop > 65_535)
-  ) {
-    throw invalidInput('WebP loop must be an integer from 0 to 65535')
-  }
-  return Object.freeze({ type: 'encode', format: 'webp', options: Object.freeze({ ...options }) })
+  optionalInteger('WebP loop', options.loop, 0, 65_535)
+  return encodeOperation('webp', options)
 }
 
 export const createBmpEncodeOperation = (options: BmpEncodeOptions): PipelineOperation => {
-  if (options.alpha !== undefined && typeof options.alpha !== 'boolean') {
-    throw invalidInput('BMP alpha must be a boolean')
-  }
-  return Object.freeze({ type: 'encode', format: 'bmp', options: Object.freeze({ ...options }) })
+  optionalBoolean('BMP alpha', options.alpha)
+  return encodeOperation('bmp', options)
 }
 
 export const createIcoEncodeOperation = (options: IcoEncodeOptions): PipelineOperation => {
@@ -699,11 +742,7 @@ export const createIcoEncodeOperation = (options: IcoEncodeOptions): PipelineOpe
   ) {
     throw invalidInput('ICO sizes must list 1 to 16 integers from 1 to 256')
   }
-  return Object.freeze({
-    type: 'encode',
-    format: 'ico',
-    options: Object.freeze(sizes === undefined ? {} : { sizes: Object.freeze([...sizes]) }),
-  })
+  return encodeOperation('ico', sizes === undefined ? {} : { sizes: Object.freeze([...sizes]) })
 }
 
 export const createGifEncodeOperation = (options: GifEncodeOptions): PipelineOperation => {
@@ -713,13 +752,8 @@ export const createGifEncodeOperation = (options: GifEncodeOptions): PipelineOpe
   ) {
     throw invalidInput('GIF dither must be a number from 0 to 1')
   }
-  if (
-    options.loop !== undefined &&
-    (!Number.isInteger(options.loop) || options.loop < 0 || options.loop > 65_535)
-  ) {
-    throw invalidInput('GIF loop must be an integer from 0 to 65535')
-  }
-  return Object.freeze({ type: 'encode', format: 'gif', options: Object.freeze({ ...options }) })
+  optionalInteger('GIF loop', options.loop, 0, 65_535)
+  return encodeOperation('gif', options)
 }
 
 export const createHdrEncodeOperation = (options: HdrEncodeOptions): PipelineOperation => {
@@ -731,7 +765,7 @@ export const createHdrEncodeOperation = (options: HdrEncodeOptions): PipelineOpe
       throw invalidInput(`Radiance HDR ${label} must be finite and greater than zero`)
     }
   }
-  return Object.freeze({ type: 'encode', format: 'hdr', options: Object.freeze({ ...options }) })
+  return encodeOperation('hdr', options)
 }
 
 export const createQoiEncodeOperation = (options: QoiEncodeOptions): PipelineOperation => {
@@ -745,7 +779,7 @@ export const createQoiEncodeOperation = (options: QoiEncodeOptions): PipelineOpe
   ) {
     throw invalidInput('QOI colorspace must be srgb or linear')
   }
-  return Object.freeze({ type: 'encode', format: 'qoi', options: Object.freeze({ ...options }) })
+  return encodeOperation('qoi', options)
 }
 
 export const createNetpbmEncodeOperation = (options: NetpbmEncodeOptions): PipelineOperation => {
@@ -759,9 +793,7 @@ export const createNetpbmEncodeOperation = (options: NetpbmEncodeOptions): Pipel
   ) {
     throw invalidInput('Netpbm format must be pbm, pgm, ppm, pam, or pfm')
   }
-  if (options.ascii !== undefined && typeof options.ascii !== 'boolean') {
-    throw invalidInput('Netpbm ascii must be a boolean')
-  }
+  optionalBoolean('Netpbm ascii', options.ascii)
   if (options.bitDepth !== undefined && options.bitDepth !== 8 && options.bitDepth !== 16) {
     throw invalidInput('Netpbm bitDepth must be 8 or 16')
   }
@@ -777,21 +809,13 @@ export const createNetpbmEncodeOperation = (options: NetpbmEncodeOptions): Pipel
   if (options.format === 'pfm' && (options.ascii !== undefined || options.bitDepth !== undefined)) {
     throw invalidInput('PFM does not use ascii or bitDepth options')
   }
-  return Object.freeze({
-    type: 'encode',
-    format: 'netpbm',
-    options: Object.freeze({ ...options }),
-  })
+  return encodeOperation('netpbm', options)
 }
 
 export const createTgaEncodeOperation = (options: TgaEncodeOptions): PipelineOperation => {
-  if (options.alpha !== undefined && typeof options.alpha !== 'boolean') {
-    throw invalidInput('TGA alpha must be a boolean')
-  }
-  if (options.rle !== undefined && typeof options.rle !== 'boolean') {
-    throw invalidInput('TGA rle must be a boolean')
-  }
-  return Object.freeze({ type: 'encode', format: 'tga', options: Object.freeze({ ...options }) })
+  optionalBoolean('TGA alpha', options.alpha)
+  optionalBoolean('TGA rle', options.rle)
+  return encodeOperation('tga', options)
 }
 
 export const createTiffEncodeOperation = (options: TiffEncodeOptions): PipelineOperation => {
@@ -831,15 +855,8 @@ export const createTiffEncodeOperation = (options: TiffEncodeOptions): PipelineO
   ) {
     throw invalidInput('TIFF tile dimensions must be multiples of 16')
   }
-  if (
-    options.compressionLevel !== undefined &&
-    (!Number.isInteger(options.compressionLevel) ||
-      options.compressionLevel < 0 ||
-      options.compressionLevel > 9)
-  ) {
-    throw invalidInput('TIFF compressionLevel must be an integer from 0 to 9')
-  }
-  return Object.freeze({ type: 'encode', format: 'tiff', options: Object.freeze({ ...options }) })
+  optionalInteger('TIFF compressionLevel', options.compressionLevel, 0, 9)
+  return encodeOperation('tiff', options)
 }
 
 export const calculateResizeDimensions = (
@@ -879,6 +896,35 @@ export const calculateResizeDimensions = (
   }
 }
 
+export const metadataSelection = (
+  {
+    frame,
+    resolutionLevel,
+    alphaChannel,
+  }: {
+    readonly frame: number | undefined
+    readonly resolutionLevel: number | undefined
+    readonly alphaChannel: number | undefined
+  },
+  signal?: AbortSignal,
+) => ({
+  ...(signal && { signal }),
+  ...(frame !== undefined && { frame }),
+  ...(resolutionLevel !== undefined && { resolutionLevel }),
+  ...(alphaChannel !== undefined && { alphaChannel }),
+})
+
+export const planJpegCoefficients = (
+  codec: ImageCodec,
+  source: ImageMetadata,
+  operations: readonly PipelineOperation[],
+  limits: ImageLimits,
+) => {
+  if (codec.format !== 'jpeg' || !codec.jpegCoefficients)
+    throw unsupportedOperation('preserveCoefficients requires a coefficient-capable JPEG source')
+  return codec.jpegCoefficients(source, operations, limits)
+}
+
 export const planMetadata = (
   source: ImageMetadata,
   operations: readonly PipelineOperation[],
@@ -896,27 +942,22 @@ export const planMetadata = (
       }
       continue
     }
-    if (operation.type === 'convertPixelFormat') {
-      const format = operation.options.format
+    if (
+      operation.type === 'convertPixelFormat' ||
+      operation.type === 'grayscale' ||
+      operation.type === 'lut'
+    ) {
+      const format = operation.type === 'grayscale' ? 'gray8' : operation.options.format
+      const gray = format.startsWith('gray')
+      const hasAlpha = format.startsWith('rgba')
+      const floating = format.endsWith('f32')
       metadata = {
         ...metadata,
-        bitDepth: format.endsWith('16') ? 16 : format.endsWith('f32') ? 32 : 8,
-        sampleFormat: format.endsWith('f32') ? 'floating-point' : 'unsigned-integer',
-        channels: format.startsWith('gray') ? 1 : format.startsWith('rgba') ? 4 : 3,
-        hasAlpha: format.startsWith('rgba'),
-        colorSpace: format.startsWith('gray') ? 'gray' : 'rgb',
-      }
-      continue
-    }
-    if (operation.type === 'lut') {
-      metadata = {
-        ...metadata,
-        bitDepth: 8,
-        sampleFormat: 'unsigned-integer',
-        channels:
-          operation.options.format === 'gray8' ? 1 : operation.options.format === 'rgb8' ? 3 : 4,
-        hasAlpha: operation.options.format === 'rgba8',
-        colorSpace: operation.options.format === 'gray8' ? 'gray' : 'sRGB',
+        bitDepth: floating ? 32 : format.endsWith('16') ? 16 : 8,
+        sampleFormat: floating ? 'floating-point' : 'unsigned-integer',
+        channels: gray ? 1 : hasAlpha ? 4 : 3,
+        hasAlpha,
+        colorSpace: gray ? 'gray' : operation.type === 'lut' ? 'sRGB' : 'rgb',
       }
       continue
     }
@@ -1033,7 +1074,7 @@ export const planMetadata = (
         ...metadata,
         format: 'avif',
         mimeType: 'image/avif',
-        hasAlpha: false,
+        hasAlpha: operation.options.background === undefined && metadata.hasAlpha,
         bitDepth: 8,
         chromaSubsampling: '420',
         codecProfile: 0,

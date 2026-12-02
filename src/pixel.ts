@@ -176,38 +176,12 @@ export const resumePixelBlocks = async function* (
     yield block
   }
 }
-const normalizedFormat = (format: PixelFormat): PixelFormat => {
-  if (
-    format === 'gray16' ||
-    format === 'gray32' ||
-    format === 'gray64' ||
-    format === 'grayi8' ||
-    format === 'grayi16' ||
-    format === 'grayf16' ||
-    format === 'grayf32' ||
-    format === 'grayf64'
-  ) {
-    return 'gray8'
-  }
-  if (
-    format === 'rgb16' ||
-    format === 'rgb32' ||
-    format === 'rgb64' ||
-    format === 'rgbi8' ||
-    format === 'rgbi16' ||
-    format === 'rgbf16' ||
-    format === 'rgbf32' ||
-    format === 'rgbf64'
-  ) {
-    return 'rgb8'
-  }
-  if (format === 'yf32') return 'gray8'
-  if (format === 'xyzf32') return 'rgb8'
-  if (format === 'rgba16' || format === 'rgbaf32') return 'rgba8'
-  return format
+export const normalizedPixelFormat = (format: PixelFormat): PixelFormat => {
+  if (isByteColorFormat(format)) return format
+  const descriptor = pixelStorage(format)
+  if (descriptor.layout === 'planar') return format
+  return descriptor.channels === 1 ? 'gray8' : descriptor.channels === 4 ? 'rgba8' : 'rgb8'
 }
-
-export const normalizedPixelFormat = (format: PixelFormat): PixelFormat => normalizedFormat(format)
 
 interface NumericFormat {
   readonly channels: 1 | 3 | 4
@@ -450,7 +424,7 @@ export const normalizePixelBlocks = async function* (
   format: PixelFormat,
   options: Readonly<NormalizePixelOptions> = {},
 ): AsyncGenerator<PixelBlock> {
-  const normalized = normalizedFormat(format)
+  const normalized = normalizedPixelFormat(format)
   if (normalized === format && options.displayRanges === undefined) {
     yield* blocks
     return
@@ -570,7 +544,7 @@ const byteRowBuffer = (size: number): ByteRowBuffer => {
 }
 
 export type PixelRowFilter = (
-  taps: readonly DataView[],
+  rowAt: (y: number) => ByteRowBuffer,
   center: ByteRowBuffer,
   output: ByteRowBuffer,
   offset: number,
@@ -589,12 +563,13 @@ export async function* filterPixelRows(
   signal?: AbortSignal,
   first = 0,
   last = height,
+  grayOutput?: 'gray8',
 ): AsyncGenerator<PixelBlock> {
   const stride = width * pixelStorage(format).channels
   const rowBytes = Math.ceil(stride / 4) * 4
-  const taps = new Array<DataView>(2 * radius + 1)
+  const outputStride = grayOutput ? width : rowBytes
   type Metadata = Pick<PixelBlock, 'colorSemantics' | 'displayRanges'>
-  const ring = Array.from({ length: Math.min(height, taps.length) }, () => {
+  const ring = Array.from({ length: Math.min(height, 2 * radius + 1) }, () => {
     const properties: Metadata = {}
     return { ...byteRowBuffer(rowBytes), end: 0, properties }
   })
@@ -603,8 +578,8 @@ export async function* filterPixelRows(
     if (!row) throw invalidInput('Missing source row')
     return row
   }
-  const capacity = Math.min(height, 16, Math.max(1, Math.floor(65536 / rowBytes)))
-  let output = byteRowBuffer(capacity * rowBytes)
+  const capacity = Math.min(height, 16, Math.max(1, Math.floor(65536 / outputStride)))
+  let output = byteRowBuffer(capacity * outputStride)
   let nextY = 0
   let outputRows = 0
   for await (const block of orderedPixelBlocks(blocks, width, height, format, signal)) {
@@ -614,10 +589,14 @@ export async function* filterPixelRows(
       continue
     }
     try {
-      const properties = {
-        ...(block.colorSemantics && { colorSemantics: block.colorSemantics }),
-        ...(block.displayRanges && { displayRanges: block.displayRanges }),
-      }
+      const properties: Metadata = grayOutput
+        ? block.colorSemantics
+          ? { colorSemantics: { ...block.colorSemantics, family: 'gray', alpha: 'none' } }
+          : {}
+        : {
+            ...(block.colorSemantics && { colorSemantics: block.colorSemantics }),
+            ...(block.displayRanges && { displayRanges: block.displayRanges }),
+          }
       for (let r = 0; r < block.height; r++) {
         throwIfAborted(signal)
         const received = block.y + r + 1
@@ -627,9 +606,8 @@ export async function* filterPixelRows(
         row.data.set(block.data.subarray(r * block.stride, r * block.stride + stride))
         while (nextY < height && (nextY + radius < received || received === height)) {
           throwIfAborted(signal)
-          for (let k = 0; k < taps.length; k++) taps[k] = rowAt(nextY + k - radius).view
           const center = rowAt(nextY)
-          filter(taps, center, output, outputRows * rowBytes, nextY)
+          filter(rowAt, center, output, outputRows * outputStride, nextY)
           nextY++
           outputRows++
           if (outputRows === capacity || nextY === center.end) {
@@ -639,15 +617,15 @@ export async function* filterPixelRows(
               y: nextY - outputRows,
               width,
               height: outputRows,
-              stride: rowBytes,
-              format,
-              data: output.data.subarray(0, outputRows * rowBytes),
+              stride: outputStride,
+              format: grayOutput ?? format,
+              data: output.data.subarray(0, outputRows * outputStride),
               ...center.properties,
               release: () => {
                 released = true
               },
             }
-            if (!released && nextY < height) output = byteRowBuffer(capacity * rowBytes)
+            if (!released && nextY < height) output = byteRowBuffer(capacity * outputStride)
             outputRows = 0
           }
         }

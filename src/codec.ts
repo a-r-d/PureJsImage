@@ -274,6 +274,10 @@ export interface ImageCodec {
     limits: ImageLimits,
     options?: Readonly<MetadataPreservationOptions>,
   ): Promise<Readonly<PreservedMetadata>>
+  /** Prepare a coefficient transform only when a JPEG output requests one. */
+  jpegCoefficients?: (
+    ...args: Parameters<typeof import('./codecs/jpeg-lossless-plan.ts').jpegCoefficientPlan>
+  ) => Promise<ReturnType<typeof import('./codecs/jpeg-lossless-plan.ts').jpegCoefficientPlan>>
   createDecoder?(
     source: ImageSource,
     limits: ImageLimits,
@@ -291,19 +295,37 @@ export interface ImageCodec {
   ): Promise<ImageAnimationEncoder>
 }
 
+type PixelEncoder = NonNullable<ImageCodec['createEncoder']>
+type ResolvePixelEncoder = (current: PixelEncoder) => PixelEncoder
+export const jpegPixelEncoders = new WeakMap<ImageCodec, ResolvePixelEncoder>()
+const useCurrentEncoder: ResolvePixelEncoder = (current) => current
+
+interface PixelOutput {
+  readonly codec: ImageCodec
+  readonly encoder: ResolvePixelEncoder
+}
+
 export class CodecRegistry {
   readonly #codecs: ImageCodec[] = []
+  readonly #outputs = new Map<string, PixelOutput>()
 
   constructor(codecs: Iterable<ImageCodec> = []) {
     for (const codec of codecs) this.register(codec)
   }
 
   register(codec: ImageCodec): this {
-    if (this.#codecs.some((candidate) => candidate.format === codec.format)) {
+    if (this.#outputs.has(codec.format)) {
       throw new Error(`Codec already registered for format: ${codec.format}`)
     }
+    const encoder = jpegPixelEncoders.get(codec) ?? useCurrentEncoder
+    this.#outputs.set(codec.format, { codec, encoder })
     this.#codecs.push(codec)
     return this
+  }
+
+  /** @internal Pixel pipeline options have already been validated. */
+  getPixelOutput(format: string): PixelOutput | undefined {
+    return this.#outputs.get(format)
   }
 
   get(format: string): ImageCodec | undefined {

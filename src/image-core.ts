@@ -14,7 +14,9 @@ import { resolveLimits } from './limits.ts'
 import type {
   AvifEncodeOptions,
   BmpEncodeOptions,
+  BlurOptions,
   CompositeOptions,
+  ModulateOptions,
   ConvertPixelFormatOptions,
   CropOptions,
   GifEncodeOptions,
@@ -41,9 +43,14 @@ import type {
   WindowOptions,
 } from './pipeline.ts'
 import {
+  validateJpegCoefficientOptions,
+  metadataSelection,
+  planJpegCoefficients,
   createAvifEncodeOperation,
   createBmpEncodeOperation,
+  createBlurOperation,
   createCompositeOperation,
+  createModulateOperation,
   createConvertPixelFormatOperation,
   createCropOperation,
   createGifEncodeOperation,
@@ -116,7 +123,7 @@ interface ImageContext<Input, Output extends Uint8Array> {
   readonly registry: CodecRegistry
   readonly limits: Readonly<ImageLimits>
   readonly frame: number | undefined
-  readonly animated: boolean
+  readonly outputMode: 'pixels' | 'animation' | 'coefficients'
   readonly resolutionLevel: number | undefined
   readonly tolerantDecoding: boolean
   readonly alphaChannel: number | undefined
@@ -126,6 +133,22 @@ interface ImageContext<Input, Output extends Uint8Array> {
   readonly platform: ImagePlatform<Input, Output>
   readonly runtime: ImageRuntime
   metadataPromise: Promise<ImageMetadata> | undefined
+}
+
+const metadataPlanners = {
+  pixels: planMetadata,
+  animation: planMetadata,
+  async coefficients(
+    source: ImageMetadata,
+    operations: readonly PipelineOperation[],
+    limits: ImageLimits,
+    { codec }: { readonly codec: ImageCodec },
+    { signal }: Readonly<AbortOptions>,
+  ) {
+    const plan = await planJpegCoefficients(codec, source, operations, limits)
+    throwIfAborted(signal)
+    return plan.metadata
+  },
 }
 
 export class Image<Input, Output extends Uint8Array> {
@@ -198,7 +221,10 @@ export class Image<Input, Output extends Uint8Array> {
       codec,
       ...(threads > 1 ? { threads } : {}),
       frame: options.frame,
-      animated: options.animated === true && codec.createAnimationDecoder !== undefined,
+      outputMode:
+        options.animated === true && codec.createAnimationDecoder !== undefined
+          ? 'animation'
+          : 'pixels',
       resolutionLevel: options.resolutionLevel,
       tolerantDecoding: options.tolerantDecoding ?? true,
       alphaChannel: options.alphaChannel,
@@ -214,31 +240,28 @@ export class Image<Input, Output extends Uint8Array> {
   }
 
   async metadata(options: Readonly<AbortOptions> = {}): Promise<ImageMetadata> {
+    const context = this.#context
+    const { signal } = options
     const load = (): Promise<ImageMetadata> => {
-      const source = bindImageSourceSignal(this.#context.source, options.signal)
+      const source = bindImageSourceSignal(context.source, signal)
       return withSourceSession(source, () =>
-        this.#context.codec.metadata(source, this.#context.limits, {
-          ...(options.signal === undefined ? {} : { signal: options.signal }),
-          ...(this.#context.frame === undefined ? {} : { frame: this.#context.frame }),
-          ...(this.#context.resolutionLevel === undefined
-            ? {}
-            : { resolutionLevel: this.#context.resolutionLevel }),
-          ...(this.#context.alphaChannel === undefined
-            ? {}
-            : { alphaChannel: this.#context.alphaChannel }),
-        }),
+        context.codec.metadata(source, context.limits, metadataSelection(context, signal)),
       )
     }
-    let metadataPromise: Promise<ImageMetadata>
-    if (options.signal === undefined) {
-      metadataPromise = this.#context.metadataPromise ?? load()
-      this.#context.metadataPromise = metadataPromise
-    } else {
+    let metadataPromise = context.metadataPromise
+    if (signal || !metadataPromise) {
       metadataPromise = load()
+      if (!signal) context.metadataPromise = metadataPromise
     }
     const sourceMetadata = await metadataPromise
-    throwIfAborted(options.signal)
-    return planMetadata(sourceMetadata, this.#operations, this.#context.limits)
+    throwIfAborted(signal)
+    return metadataPlanners[context.outputMode](
+      sourceMetadata,
+      this.#operations,
+      context.limits,
+      context,
+      options,
+    )
   }
 
   autoOrient(): Image<Input, Output> {
@@ -274,6 +297,18 @@ export class Image<Input, Output extends Uint8Array> {
 
   composite(overlay: Uint8Array, options?: CompositeOptions): Image<Input, Output> {
     return this.#append(createCompositeOperation(overlay, options, this.#context.limits))
+  }
+
+  blur(options?: BlurOptions): Image<Input, Output> {
+    return this.#append(createBlurOperation(options))
+  }
+
+  grayscale(): Image<Input, Output> {
+    return this.#append(Object.freeze({ type: 'grayscale' }))
+  }
+
+  modulate(options?: ModulateOptions): Image<Input, Output> {
+    return this.#append(createModulateOperation(options))
   }
 
   sharpen(options?: SharpenOptions): Image<Input, Output> {
@@ -353,23 +388,22 @@ export class Image<Input, Output extends Uint8Array> {
       )
     }
     if (format === 'jpeg') {
+      if ('preserveCoefficients' in options || 'trimEdges' in options)
+        return this.#jpegCoefficientOptions(options)
       return this.#append(
         createJpegEncodeOperation({
-          ...('quality' in options && options.quality !== undefined
-            ? { quality: options.quality }
-            : {}),
-          ...('progressive' in options && options.progressive !== undefined
-            ? { progressive: options.progressive }
-            : {}),
-          ...('background' in options && options.background !== undefined
-            ? { background: options.background }
-            : {}),
-          ...('chromaSubsampling' in options && options.chromaSubsampling !== undefined
-            ? { chromaSubsampling: options.chromaSubsampling }
-            : {}),
-          ...('restartInterval' in options && options.restartInterval !== undefined
-            ? { restartInterval: options.restartInterval }
-            : {}),
+          ...('quality' in options &&
+            options.quality !== undefined && { quality: options.quality }),
+          ...('progressive' in options &&
+            options.progressive !== undefined && { progressive: options.progressive }),
+          ...('background' in options &&
+            options.background !== undefined && { background: options.background }),
+          ...('chromaSubsampling' in options &&
+            options.chromaSubsampling !== undefined && {
+              chromaSubsampling: options.chromaSubsampling,
+            }),
+          ...('restartInterval' in options &&
+            options.restartInterval !== undefined && { restartInterval: options.restartInterval }),
         }),
       )
     }
@@ -513,6 +547,8 @@ export class Image<Input, Output extends Uint8Array> {
   }
 
   jpeg(options: JpegEncodeOptions = {}): Image<Input, Output> {
+    if ('preserveCoefficients' in options || 'trimEdges' in options)
+      return this.#jpegCoefficientOptions(options)
     return this.#append(createJpegEncodeOperation(options))
   }
 
@@ -611,8 +647,13 @@ export class Image<Input, Output extends Uint8Array> {
   async toSink(sink: ImageSink, options: Readonly<ImageExecutionOptions> = {}): Promise<void> {
     const source = bindImageSourceSignal(this.#context.source, options.signal)
     await withSourceSession(source, async () => {
-      const { executePipeline } = await import('./executor.ts')
-      await executePipeline({ ...this.#context, source }, this.#operations, sink, options)
+      const { pipelineOutputs } = await import('./executor.ts')
+      await pipelineOutputs[this.#context.outputMode](
+        { ...this.#context, source },
+        this.#operations,
+        sink,
+        options,
+      )
     })
   }
 
@@ -622,6 +663,27 @@ export class Image<Input, Output extends Uint8Array> {
       throw unsupportedOperation('File path output is not available in this runtime')
     }
     await this.toSink(createFileSink(path), options)
+  }
+
+  #jpegCoefficientOptions(options: JpegEncodeOptions): Image<Input, Output> {
+    validateJpegCoefficientOptions(options)
+    const operation = createJpegEncodeOperation(options)
+    if (!operation.options.preserveCoefficients || this.#context.outputMode === 'coefficients')
+      return this.#append(operation)
+    const context = this.#context
+    return new Image(
+      {
+        ...context,
+        outputMode: 'coefficients',
+        get metadataPromise() {
+          return context.metadataPromise
+        },
+        set metadataPromise(value) {
+          context.metadataPromise = value
+        },
+      },
+      Object.freeze([...this.#operations, operation]),
+    )
   }
 
   #append(operation: PipelineOperation): Image<Input, Output> {

@@ -78,8 +78,10 @@ export interface BrowserCompatibilityHarness {
   wasmJpegEncode(): Promise<BrowserWorkflowResult>
   wasmPng(): Promise<BrowserWorkflowResult>
   wasmResize(): Promise<BrowserWorkflowResult>
+  wasmAvif(): Promise<BrowserWorkflowResult>
   wasmWebp(): Promise<BrowserWorkflowResult>
   progressiveJpeg(): Promise<BrowserWorkflowResult>
+  jpegCoefficientOrientation(): Promise<BrowserWorkflowResult>
   orientation(): Promise<BrowserWorkflowResult>
   pngAlphaPipeline(): Promise<BrowserWorkflowResult>
   pngPaletteOutput(): Promise<BrowserWorkflowResult>

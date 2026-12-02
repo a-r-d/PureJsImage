@@ -1,3 +1,5 @@
+import { createWasmAvifAccelerator } from '../src/accelerator-entries/wasm-avif-browser.ts'
+import { createWasmAvifAcceleratorWithLoader } from '../src/accelerators/wasm/avif.ts'
 import {
   generatedDigitalMicrographEelsFixture,
   generatedDigitalMicrographFixture,
@@ -5593,6 +5595,89 @@ const failureCleanup = async (): Promise<BrowserWorkflowResult> => {
   }
 }
 
+const wasmAvif = async (): Promise<BrowserWorkflowResult> => {
+  const bytes = await fetchBytes('/fixtures/post-filter-restoration-units-300x130.avif')
+  let simdBands = 0
+  let completed = 0
+  let failures = 0
+  const attempts: string[] = []
+  const observed = (fail: boolean) =>
+    createWasmAvifAcceleratorWithLoader(async (variant) => {
+      if (fail) attempts.push(variant)
+      if (fail && variant === 'simd') throw new Error('simulated unavailable SIMD')
+      const instance = await instantiateWasm(
+        variant === 'simd' ? '/avif-decoder-simd.wasm' : '/avif-decoder.wasm',
+      )
+      const run = instance.exports.avif_restore_band
+      if (typeof run !== 'function') throw new Error('Missing AVIF restoration kernel')
+      return {
+        exports: {
+          ...instance.exports,
+          avif_restore_band: (...args: number[]) => {
+            if (fail && completed === 6) {
+              failures++
+              throw new WebAssembly.RuntimeError('simulated AVIF band failure')
+            }
+            const status: unknown = run(...args)
+            if (status === 0) {
+              if (fail) completed++
+              else if (variant === 'simd') simdBands++
+            }
+            return status
+          },
+        },
+      }
+    })
+  const expected = await (await createImageLibrary([avifCodec, pngCodec]).open(bytes))
+    .png()
+    .toUint8Array()
+  for (const accelerator of [
+    createWasmAvifAccelerator(),
+    createWasmAvifAccelerator({ variant: 'scalar' }),
+    observed(false),
+    observed(true),
+  ]) {
+    const images = createImageLibrary({
+      codecs: [avifCodec, pngCodec],
+      accelerators: [accelerator],
+    })
+    const actual = await (await images.open(bytes)).png().toUint8Array()
+    if (
+      actual.length !== expected.length ||
+      !actual.every((value, index) => value === expected[index])
+    )
+      throw new Error('AVIF restoration or fallback differs from the reference')
+  }
+  if (simdBands === 0 || completed !== 6 || failures !== 1 || attempts.join() !== 'simd,scalar')
+    throw new Error('AVIF band fallback was not exercised')
+  return {
+    detail: 'Automatic and scalar AVIF bands and mid-image fallback matched TypeScript',
+    outputBytes: expected.length,
+  }
+}
+
+const jpegCoefficientOrientation = async (): Promise<BrowserWorkflowResult> => {
+  const source = await images.open(await fetchBytes('/fixtures/oriented-6.jpg'))
+  const bytes = await source
+    .autoOrient()
+    .keepExif()
+    .jpeg({ preserveCoefficients: true })
+    .toUint8Array()
+  const turned = await images.open(bytes)
+  const metadata = await turned.metadata()
+  if (metadata.width !== 480 || metadata.height !== 640 || metadata.orientation !== 1)
+    throw new Error('Lossless auto-orientation produced incorrect JPEG dimensions or EXIF')
+  const restored = await turned.rotate(-90).jpeg({ preserveCoefficients: true }).toUint8Array()
+  const before = await source.png().toUint8Array()
+  const after = await (await images.open(restored)).png().toUint8Array()
+  if ((await sha256(before)) !== (await sha256(after)))
+    throw new Error('Inverse JPEG rotation changed the decoded source pixels')
+  return {
+    detail: 'Restored all source pixels after two coefficient-domain turns',
+    outputBytes: bytes.length,
+  }
+}
+
 const harness: BrowserCompatibilityHarness = Object.freeze({
   animatedGifFrameSelection,
   avifAlphaPremultiplied,
@@ -5660,6 +5745,7 @@ const harness: BrowserCompatibilityHarness = Object.freeze({
   unsupportedJpegBoundaries,
   tolerantJpegRestartRecovery,
   orientation,
+  jpegCoefficientOrientation,
   geoZarrRaster,
   geoNetCdfRaster,
   worldFileRaster,
@@ -5686,6 +5772,7 @@ const harness: BrowserCompatibilityHarness = Object.freeze({
   wasmPng,
   wasmResize,
   wasmWebp,
+  wasmAvif,
   webpLossless,
   webpLossyDecode,
 })

@@ -94,6 +94,7 @@ describe('package contract', () => {
       'wasm/jpeg-encoder/src/lib.rs',
       'wasm/png-codec/src/lib.rs',
       'wasm/webp-codec/src/lib.rs',
+      'wasm/avif-decoder/src/lib.rs',
     ]) {
       const rust = readFileSync(source, 'utf8')
       expect(rust).toContain('core::arch::wasm32::unreachable()')
@@ -103,6 +104,7 @@ describe('package contract', () => {
       'scripts/build-wasm-jpeg.ts',
       'scripts/build-wasm-png.ts',
       'scripts/build-wasm-webp.ts',
+      'scripts/build-wasm-avif.ts',
     ]) {
       expect(readFileSync(source, 'utf8')).toContain('-zstack-size=131072')
     }
@@ -189,12 +191,12 @@ describe('package contract', () => {
     )
     expect(
       pureJsImageEntryTargets.find(({ id }) => id === 'core-execution')?.maxMinifiedBytes,
-    ).toBe(94_000)
+    ).toBe(95_000)
     expect(pureJsImageEntryTargets.find(({ id }) => id === 'scientific')).toMatchObject({
       name: 'Core + scientific platform',
       contents: expect.stringContaining('./src/scientific/index.ts'),
       baselineMinifiedBytes: 143_546,
-      maxMinifiedBytes: 226_000,
+      maxMinifiedBytes: 227_000,
     })
     const expectedReaderTargetIds = [
       ...capabilityManifest.scientificReaders.map(
@@ -1019,6 +1021,7 @@ describe('package contract', () => {
       './accelerators/wasm/png',
       './accelerators/wasm/resize',
       './accelerators/wasm/webp',
+      './accelerators/wasm/avif',
       './codecs/all',
       './codecs/web',
       './codecs/avif',

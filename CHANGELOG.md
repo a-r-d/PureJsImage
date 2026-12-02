@@ -6,11 +6,34 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- `blur()`, `grayscale()`, and `modulate()` process streamed 8-bit gray, RGB, and RGBA images.
+- `jpeg({ preserveCoefficients: true })` writes JPEG to JPEG orientation, quarter turns, and flips
+  by moving the quantized DCT coefficients instead of decoding and re-encoding, so there is no new
+  compression loss. A turn that would move a partial edge block to the top or left throws unless
+  `trimEdges: true` is also set, which drops that partial block row or column.
+- `purejsimage/accelerators/wasm/avif` is an optional Rust/WASM accelerator for 8-bit AVIF
+  decoding. It runs AV1 deblocking, CDEF and loop restoration with pixels identical to the
+  TypeScript decoder, falls back to TypeScript mid-image if WASM fails, and adds 22.7 KB (scalar) or
+  28.0 KB (SIMD) of WASM. With the WASM accelerators, the 1204x800 fox resized to JPEG takes 12.8%
+  less time, crop and resize 11.1% less, and full decode 5.2% less. The default TypeScript decoder
+  is unchanged.
 - `sharpen()` applies a Gaussian unsharp mask to streamed 8-bit gray, RGB, and RGBA rows.
 - `composite()` blends an encoded overlay onto streamed rows with gravity, offsets, and opacity.
 
 ### Changed
 
+- TypeScript JPEG decoding is faster with byte-identical output. Reduced-resolution baseline decoding
+  reads packed AC coefficients, the 4x4 inverse DCT converts samples faster, progressive refinement
+  reads each coefficient once, 4:2:2 chroma is interpolated in pairs (dropping 60 KB of lookup
+  tables), constant 8x8 blocks are reconstructed directly, and crop geometry is resolved once per MCU
+  band. With the default TypeScript engine, the 4000x3000 JPEG resized to 1200 px takes 18% less
+  time (425 to 348 ms), the 1024 px MMS workflow 18.5% less, crop after resize and the sharpen and
+  quarter-turn workflows 16% to 18% less, progressive resize and crop-resize about 9.5% less, JPEG to
+  PNG 8.7% less, and auto-orient 3.4% less.
+- Codecs and readers that only need to decode JPEG now import the JPEG decoder alone. The JPEG XL
+  specialized entry and the TIFF, OME-TIFF and Aperio SVS readers are 25 to 28 KB smaller.
+- AVIF preserves nonopaque input with an 8-bit lossless alpha item. Pass `background: "#ffffff"`
+  for the previous white background.
 - AVIF decoding in TypeScript is 5% to 7% faster with identical pixels. Loop restoration shares
   box sums between passes and uses less scratch memory per band, adaptive probability updates take
   fewer steps, inverse transforms write residuals straight into prediction rows, and coefficient

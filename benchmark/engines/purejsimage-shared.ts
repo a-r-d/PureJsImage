@@ -1,3 +1,4 @@
+import { needsJpegCoefficients } from '../workflows.ts'
 import { preparedWatermark, prepareWatermark } from './watermark.ts'
 import { createHash } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
@@ -16,6 +17,8 @@ interface PureImage {
   metadata(): Promise<ImageMetadata>
   autoOrient(): PureImage
   rotate(degrees: number): PureImage
+  grayscale(): PureImage
+  blur(options: { sigma: number }): PureImage
   sharpen(options: { sigma: number }): PureImage
   composite(overlay: Uint8Array, options: { gravity: 'southeast' }): PureImage
   flip(): PureImage
@@ -48,6 +51,8 @@ interface PureImage {
     options: {
       quality?: number
       chromaSubsampling?: '444'
+      preserveCoefficients?: true
+      trimEdges?: true
       compressionLevel?: number
       lossless?: boolean
       background?: string
@@ -290,7 +295,7 @@ const isImageCodec = (value: unknown): boolean =>
 const loadImageLibrary = async (
   codecImports: readonly NamedImport[],
   acceleratorImports: readonly NamedImport[],
-): Promise<PureImageLibrary> => {
+): Promise<{ library: PureImageLibrary; jpegCoefficients: boolean }> => {
   const entryUrl = pathToFileURL(entry)
   const namedImports = [...codecImports, ...acceleratorImports]
   const [module, codecModule, ...namedModules]: unknown[] = await Promise.all([
@@ -321,7 +326,16 @@ const loadImageLibrary = async (
     return codec
   })
   const codecs = [...codecModule.allCodecs, ...additionalCodecs]
-  if (acceleratorImports.length === 0) return module.createImageLibrary(codecs)
+  const jpegCoefficients = codecs.some(
+    (codec: unknown) =>
+      typeof codec === 'object' &&
+      codec !== null &&
+      'format' in codec &&
+      codec.format === 'jpeg' &&
+      'jpegCoefficients' in codec,
+  )
+  if (acceleratorImports.length === 0)
+    return { library: module.createImageLibrary(codecs), jpegCoefficients }
 
   const acceleratorModules = namedModules.slice(codecImports.length)
   const accelerators = acceleratorImports.map(({ exportName }, index) => {
@@ -335,7 +349,7 @@ const loadImageLibrary = async (
     }
     return accelerator
   })
-  return module.createImageLibrary({ codecs, accelerators })
+  return { library: module.createImageLibrary({ codecs, accelerators }), jpegCoefficients }
 }
 
 const applyOperations = async ({
@@ -372,6 +386,12 @@ const applyOperations = async ({
         break
       case 'rotate':
         image = image.rotate(operation.degrees)
+        break
+      case 'grayscale':
+        image = image.grayscale()
+        break
+      case 'blur':
+        image = image.blur({ sigma: operation.sigma })
         break
       case 'sharpen':
         image = image.sharpen({ sigma: operation.sigma })
@@ -421,6 +441,8 @@ const applyOperations = async ({
         output = await image
           .encode(operation.format, {
             ...(operation.chromaSubsampling && { chromaSubsampling: operation.chromaSubsampling }),
+            ...(operation.preserveCoefficients && { preserveCoefficients: true }),
+            ...(operation.trimEdges && { trimEdges: true }),
             ...(operation.quality ? { quality: operation.quality } : {}),
             ...(operation.compressionLevel !== undefined
               ? { compressionLevel: operation.compressionLevel }
@@ -442,7 +464,10 @@ const applyOperations = async ({
 export const createPureJsImageEngine = async (
   options: PureJsImageEngineOptions,
 ): Promise<Engine> => {
-  const library = await loadImageLibrary(options.codecs ?? [], options.accelerators ?? [])
+  const { library, jpegCoefficients } = await loadImageLibrary(
+    options.codecs ?? [],
+    options.accelerators ?? [],
+  )
   const threads = options.threads
   const Image: PureImageLibrary =
     threads === undefined
@@ -460,9 +485,11 @@ export const createPureJsImageEngine = async (
     packageName: 'purejsimage',
     prepareInputs: prepareWatermark,
     unsupportedReason: (workflow): string | undefined =>
-      workflow.id === 'heif-iphone-resize-jpeg' && !hasExperimentalHeic
-        ? 'The default PureJsImage codecs do not include experimental HEIF/HEIC'
-        : undefined,
+      needsJpegCoefficients(workflow) && !jpegCoefficients
+        ? 'This PureJsImage build does not support coefficient-domain JPEG orientation'
+        : workflow.id === 'heif-iphone-resize-jpeg' && !hasExperimentalHeic
+          ? 'The default PureJsImage codecs do not include experimental HEIF/HEIC'
+          : undefined,
     execute: async ({ workflow, inputs }): Promise<EngineExecution> => {
       if (!workflow.batch) {
         const input = inputs[0]

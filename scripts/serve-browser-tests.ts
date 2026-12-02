@@ -418,6 +418,8 @@ const wasmFiles: readonly (readonly [string, string])[] = [
   ['src/accelerator-entries/jpeg-encoder-simd.wasm', 'jpeg-encoder-simd.wasm'],
   ['src/accelerator-entries/png-codec.wasm', 'png-codec.wasm'],
   ['src/accelerator-entries/png-codec-simd.wasm', 'png-codec-simd.wasm'],
+  ['src/accelerator-entries/avif-decoder.wasm', 'avif-decoder.wasm'],
+  ['src/accelerator-entries/avif-decoder-simd.wasm', 'avif-decoder-simd.wasm'],
   ['src/accelerator-entries/webp-codec.wasm', 'webp-codec.wasm'],
   ['src/accelerator-entries/webp-codec-simd.wasm', 'webp-codec-simd.wasm'],
   ['src/accelerator-entries/resize.wasm', 'resize.wasm'],
@@ -523,6 +525,10 @@ await copyFile(
 await copyFile(
   'benchmark/corpus/files/avif/svt-skipped-intra-tx-size-512x512.avif',
   resolve(fixtureDirectory, 'svt-skipped-intra-tx-size-512x512.avif'),
+)
+await copyFile(
+  'benchmark/corpus/files/avif/post-filter-restoration-units-300x130.avif',
+  resolve(fixtureDirectory, 'post-filter-restoration-units-300x130.avif'),
 )
 await copyFile(
   'benchmark/corpus/files/avif/fox.profile0.8bpc.yuv420.monochrome.avif',

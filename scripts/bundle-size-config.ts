@@ -103,6 +103,16 @@ export const wasmAssetTargets: readonly WasmAssetTarget[] = [
     name: 'Resize SIMD WASM',
     sourceEntry: 'src/accelerator-entries/resize-simd.wasm',
   },
+  {
+    id: 'avif-decoder',
+    name: 'AVIF loop restoration WASM',
+    sourceEntry: 'src/accelerator-entries/avif-decoder.wasm',
+  },
+  {
+    id: 'avif-decoder-simd',
+    name: 'AVIF loop restoration SIMD WASM',
+    sourceEntry: 'src/accelerator-entries/avif-decoder-simd.wasm',
+  },
 ]
 
 const exportsFrom = (entries: readonly string[]): string =>

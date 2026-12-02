@@ -4490,10 +4490,13 @@ export interface Av1DeferredRestoration {
   readonly header: Av1FrameHeader
 }
 
+export type Av1EarlyFilter = typeof applyAv1DeblockAndCdef
+
 export const decodeRestrictedAv1Intra = (
   sequence: Av1SequenceHeader,
   frame: Av1Frame,
   deferRestoration?: (restoration: Av1DeferredRestoration) => void,
+  filterDeferredFrame: Av1EarlyFilter = applyAv1DeblockAndCdef,
 ): Av1DecodedFrame => {
   validateRestrictedAv1Intra(sequence, frame)
   if (frame.tiles.length > 1 && frame.header.allowIntrabc) {
@@ -4554,12 +4557,7 @@ export const decodeRestrictedAv1Intra = (
       decodedPlanes = upscaledCdef
     }
   } else if (deferRestoration && !frame.header.allLossless && !frame.header.filmGrain) {
-    const filtered = applyAv1DeblockAndCdef(
-      reconstruction.planes,
-      frame.header,
-      postFilterState,
-      true,
-    )
+    const filtered = filterDeferredFrame(reconstruction.planes, frame.header, postFilterState, true)
     decodedPlanes = filtered.cdef
     if (filtered.hasRestoration) {
       validateRestorationState(frame.header, postFilterState)

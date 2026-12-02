@@ -1023,7 +1023,7 @@ const decodeBlock = (
   component: FrameComponent,
   predictor: number,
   coefficients: Int32Array,
-): number => {
+): boolean => {
   coefficients.fill(0)
   const dcLength = decodeHuffman(reader, component.dcTable)
   if (dcLength > 16) throw invalidInput('JPEG DC coefficient is invalid')
@@ -1046,7 +1046,7 @@ const decodeBlock = (
       packed === 0 ? reader.receiveAndExtend(length) : packed >> 12
     index += 1
   }
-  return nextPredictor
+  return index === 1
 }
 
 const lastZigZagForScale = (scaleDenominator: JpegScaleDenominator): number => {
@@ -1118,13 +1118,14 @@ const skipRemainingAc = (reader: JpegBitReader, table: HuffmanTable, startIndex:
   }
 }
 
+// Only a full-resolution block ending immediately after DC can use the constant 8×8 fill.
 const decodeBlockLimited = (
   reader: JpegBitReader,
   component: FrameComponent,
   predictor: number,
   coefficients: Int32Array,
   lastZigZag: number,
-): number => {
+): boolean => {
   if (lastZigZag >= 63) return decodeBlock(reader, component, predictor, coefficients)
   clearReducedCoefficients(coefficients, lastZigZag)
   const dcLength = decodeHuffman(reader, component.dcTable)
@@ -1133,26 +1134,13 @@ const decodeBlockLimited = (
   coefficients[0] = nextPredictor
   if (lastZigZag === 0) {
     skipRemainingAc(reader, component.acTable, 1)
-    return nextPredictor
+    return false
   }
   const acTable = component.acTable
-  const fastLengths = acTable.fastLengths
-  const fastSymbols = acTable.fastSymbols
   let index = 1
   while (index < 64) {
-    const prefix = reader.peekBits(8)
-    let symbol: number
-    if (prefix !== undefined) {
-      const huffmanLength = fastLengths[prefix] ?? 0
-      if (huffmanLength !== 0) {
-        symbol = fastSymbols[prefix] ?? 0
-        reader.skipBits(huffmanLength)
-      } else {
-        symbol = decodeHuffman(reader, acTable)
-      }
-    } else {
-      symbol = decodeHuffman(reader, acTable)
-    }
+    const packed = reader.readAcPrefix(acTable.packedAc)
+    const symbol = packed === 0 ? decodeHuffman(reader, acTable) : (packed >>> 4) & 255
     const zeroes = symbol >>> 4
     const length = symbol & 15
     if (length === 0) {
@@ -1167,8 +1155,9 @@ const decodeBlockLimited = (
     index += zeroes
     if (index >= 64) throw invalidInput('JPEG AC coefficient exceeds its block')
     if (index <= lastZigZag) {
-      coefficients[byte(zigZag, index)] = reader.receiveAndExtend(length)
-    } else {
+      coefficients[byte(zigZag, index)] =
+        packed === 0 ? reader.receiveAndExtend(length) : packed >> 12
+    } else if (packed === 0) {
       reader.skipBits(length)
     }
     index += 1
@@ -1177,13 +1166,37 @@ const decodeBlockLimited = (
       break
     }
   }
-  return nextPredictor
+  return false
 }
 
 // Clip before conversion so even unusually large coefficients stay in byte range.
 const idctSample = (value: number): number => {
   const shifted = value + 128
   return shifted < 0.5 ? 0 : (Math.min(255, shifted) + 0.5) | 0
+}
+
+// With only DC, the two IDCT passes give the same sample at every position.
+const fillDcBlock = (
+  dc: number,
+  quantization: number,
+  output: Uint8Array,
+  stride: number,
+  blockX: number,
+  blockY: number,
+): void => {
+  const basis = idctBasis[0] ?? 0
+  const sample = idctSample(dc * quantization * basis * basis)
+  let offset = blockY * 8 * stride + blockX * 8
+  for (let y = 0; y < 8; y++, offset += stride) {
+    output[offset] = sample
+    output[offset + 1] = sample
+    output[offset + 2] = sample
+    output[offset + 3] = sample
+    output[offset + 4] = sample
+    output[offset + 5] = sample
+    output[offset + 6] = sample
+    output[offset + 7] = sample
+  }
 }
 
 const inverseDct = (
@@ -1315,42 +1328,42 @@ const inverseDct4: InverseDct = (
   const w31 = c30 * idct4b01 + c31 * idct4b11 + c32 * idct4b21 + c33 * idct4b31
   const w32 = c30 * idct4b02 + c31 * idct4b12 + c32 * idct4b22 + c33 * idct4b32
   const w33 = c30 * idct4b03 + c31 * idct4b13 + c32 * idct4b23 + c33 * idct4b33
-  const s00 = Math.round(w00 * idct4b00 + w10 * idct4b10 + w20 * idct4b20 + w30 * idct4b30 + 128)
-  const s01 = Math.round(w01 * idct4b00 + w11 * idct4b10 + w21 * idct4b20 + w31 * idct4b30 + 128)
-  const s02 = Math.round(w02 * idct4b00 + w12 * idct4b10 + w22 * idct4b20 + w32 * idct4b30 + 128)
-  const s03 = Math.round(w03 * idct4b00 + w13 * idct4b10 + w23 * idct4b20 + w33 * idct4b30 + 128)
-  const s10 = Math.round(w00 * idct4b01 + w10 * idct4b11 + w20 * idct4b21 + w30 * idct4b31 + 128)
-  const s11 = Math.round(w01 * idct4b01 + w11 * idct4b11 + w21 * idct4b21 + w31 * idct4b31 + 128)
-  const s12 = Math.round(w02 * idct4b01 + w12 * idct4b11 + w22 * idct4b21 + w32 * idct4b31 + 128)
-  const s13 = Math.round(w03 * idct4b01 + w13 * idct4b11 + w23 * idct4b21 + w33 * idct4b31 + 128)
-  const s20 = Math.round(w00 * idct4b02 + w10 * idct4b12 + w20 * idct4b22 + w30 * idct4b32 + 128)
-  const s21 = Math.round(w01 * idct4b02 + w11 * idct4b12 + w21 * idct4b22 + w31 * idct4b32 + 128)
-  const s22 = Math.round(w02 * idct4b02 + w12 * idct4b12 + w22 * idct4b22 + w32 * idct4b32 + 128)
-  const s23 = Math.round(w03 * idct4b02 + w13 * idct4b12 + w23 * idct4b22 + w33 * idct4b32 + 128)
-  const s30 = Math.round(w00 * idct4b03 + w10 * idct4b13 + w20 * idct4b23 + w30 * idct4b33 + 128)
-  const s31 = Math.round(w01 * idct4b03 + w11 * idct4b13 + w21 * idct4b23 + w31 * idct4b33 + 128)
-  const s32 = Math.round(w02 * idct4b03 + w12 * idct4b13 + w22 * idct4b23 + w32 * idct4b33 + 128)
-  const s33 = Math.round(w03 * idct4b03 + w13 * idct4b13 + w23 * idct4b23 + w33 * idct4b33 + 128)
+  const s00 = idctSample(w00 * idct4b00 + w10 * idct4b10 + w20 * idct4b20 + w30 * idct4b30)
+  const s01 = idctSample(w01 * idct4b00 + w11 * idct4b10 + w21 * idct4b20 + w31 * idct4b30)
+  const s02 = idctSample(w02 * idct4b00 + w12 * idct4b10 + w22 * idct4b20 + w32 * idct4b30)
+  const s03 = idctSample(w03 * idct4b00 + w13 * idct4b10 + w23 * idct4b20 + w33 * idct4b30)
+  const s10 = idctSample(w00 * idct4b01 + w10 * idct4b11 + w20 * idct4b21 + w30 * idct4b31)
+  const s11 = idctSample(w01 * idct4b01 + w11 * idct4b11 + w21 * idct4b21 + w31 * idct4b31)
+  const s12 = idctSample(w02 * idct4b01 + w12 * idct4b11 + w22 * idct4b21 + w32 * idct4b31)
+  const s13 = idctSample(w03 * idct4b01 + w13 * idct4b11 + w23 * idct4b21 + w33 * idct4b31)
+  const s20 = idctSample(w00 * idct4b02 + w10 * idct4b12 + w20 * idct4b22 + w30 * idct4b32)
+  const s21 = idctSample(w01 * idct4b02 + w11 * idct4b12 + w21 * idct4b22 + w31 * idct4b32)
+  const s22 = idctSample(w02 * idct4b02 + w12 * idct4b12 + w22 * idct4b22 + w32 * idct4b32)
+  const s23 = idctSample(w03 * idct4b02 + w13 * idct4b12 + w23 * idct4b22 + w33 * idct4b32)
+  const s30 = idctSample(w00 * idct4b03 + w10 * idct4b13 + w20 * idct4b23 + w30 * idct4b33)
+  const s31 = idctSample(w01 * idct4b03 + w11 * idct4b13 + w21 * idct4b23 + w31 * idct4b33)
+  const s32 = idctSample(w02 * idct4b03 + w12 * idct4b13 + w22 * idct4b23 + w32 * idct4b33)
+  const s33 = idctSample(w03 * idct4b03 + w13 * idct4b13 + w23 * idct4b23 + w33 * idct4b33)
   const row0 = blockY * 4 * outputStride + blockX * 4
   const row1 = row0 + outputStride
   const row2 = row1 + outputStride
   const row3 = row2 + outputStride
-  output[row0] = s00 < 0 ? 0 : s00 > 255 ? 255 : s00
-  output[row0 + 1] = s01 < 0 ? 0 : s01 > 255 ? 255 : s01
-  output[row0 + 2] = s02 < 0 ? 0 : s02 > 255 ? 255 : s02
-  output[row0 + 3] = s03 < 0 ? 0 : s03 > 255 ? 255 : s03
-  output[row1] = s10 < 0 ? 0 : s10 > 255 ? 255 : s10
-  output[row1 + 1] = s11 < 0 ? 0 : s11 > 255 ? 255 : s11
-  output[row1 + 2] = s12 < 0 ? 0 : s12 > 255 ? 255 : s12
-  output[row1 + 3] = s13 < 0 ? 0 : s13 > 255 ? 255 : s13
-  output[row2] = s20 < 0 ? 0 : s20 > 255 ? 255 : s20
-  output[row2 + 1] = s21 < 0 ? 0 : s21 > 255 ? 255 : s21
-  output[row2 + 2] = s22 < 0 ? 0 : s22 > 255 ? 255 : s22
-  output[row2 + 3] = s23 < 0 ? 0 : s23 > 255 ? 255 : s23
-  output[row3] = s30 < 0 ? 0 : s30 > 255 ? 255 : s30
-  output[row3 + 1] = s31 < 0 ? 0 : s31 > 255 ? 255 : s31
-  output[row3 + 2] = s32 < 0 ? 0 : s32 > 255 ? 255 : s32
-  output[row3 + 3] = s33 < 0 ? 0 : s33 > 255 ? 255 : s33
+  output[row0] = s00
+  output[row0 + 1] = s01
+  output[row0 + 2] = s02
+  output[row0 + 3] = s03
+  output[row1] = s10
+  output[row1 + 1] = s11
+  output[row1 + 2] = s12
+  output[row1 + 3] = s13
+  output[row2] = s20
+  output[row2 + 1] = s21
+  output[row2 + 2] = s22
+  output[row2 + 3] = s23
+  output[row3] = s30
+  output[row3 + 1] = s31
+  output[row3 + 2] = s32
+  output[row3 + 3] = s33
 }
 
 const inverseDct2: InverseDct = (
@@ -1659,9 +1672,10 @@ const renderNativeComponentRows = (
   }
 }
 
-interface Chroma420Plan {
+interface HalfWidthChromaPlan {
   readonly luminanceWidth: number
   readonly chromaWidth: number
+  readonly halfHeight: boolean
   readonly haloRows: number
 }
 
@@ -1669,7 +1683,7 @@ const createColorRenderPlan = (
   jpeg: RenderJpeg,
   region: JpegRegion,
   blockSize: number,
-): RenderPlan | Chroma420Plan => {
+): RenderPlan | HalfWidthChromaPlan => {
   const [luminance, blueChroma, redChroma] = jpeg.components
   if (
     jpeg.colorTransform === 'ycbcr' &&
@@ -1679,13 +1693,15 @@ const createColorRenderPlan = (
     luminance.horizontalSampling === jpeg.maximumHorizontalSampling &&
     luminance.verticalSampling === jpeg.maximumVerticalSampling &&
     blueChroma.horizontalSampling * 2 === jpeg.maximumHorizontalSampling &&
-    blueChroma.verticalSampling * 2 === jpeg.maximumVerticalSampling &&
+    (blueChroma.verticalSampling === jpeg.maximumVerticalSampling ||
+      blueChroma.verticalSampling * 2 === jpeg.maximumVerticalSampling) &&
     redChroma.horizontalSampling === blueChroma.horizontalSampling &&
     redChroma.verticalSampling === blueChroma.verticalSampling
   ) {
     return {
       luminanceWidth: jpeg.mcusPerLine * luminance.horizontalSampling * blockSize,
       chromaWidth: jpeg.mcusPerLine * blueChroma.horizontalSampling * blockSize,
+      halfHeight: blueChroma.verticalSampling !== jpeg.maximumVerticalSampling,
       haloRows: blockSize,
     }
   }
@@ -1704,30 +1720,36 @@ const writeYcbcrPixel = (
   data[target + 2] = clamp(y + 1.772 * cb)
 }
 
-const renderYcbcr420Rows = (
+// Keep the numerical loop independent of the short-lived JPEG region and render plan.
+const renderHalfWidthChromaRows = (
   planes: readonly Uint8Array[],
-  region: JpegRegion,
-  rowStart: number,
-  first: number,
+  startX: number,
+  width: number,
+  firstLocalY: number,
   height: number,
   data: Uint8Array,
-  plan: Chroma420Plan,
+  luminanceWidth: number,
+  chromaWidth: number,
+  halfHeight: boolean,
+  haloRows: number,
 ): void => {
   const [luminancePlane, blueChromaPlane, redChromaPlane] = planes
   if (!luminancePlane || !blueChromaPlane || !redChromaPlane)
     throw invalidInput('JPEG color components are missing')
-  const { luminanceWidth, chromaWidth } = plan
+  const chromaRowStep = halfHeight ? chromaWidth : 0
   // Adjacent output pixels interpolate the same two chroma columns in opposite ratios.
   // Keep the vertical sums unrounded until both dimensions have been interpolated.
-  const endX = region.x + region.width
+  const endX = startX + width
   for (let row = 0; row < height; row++) {
-    const localY = first + row - rowStart
-    const lumaRow = (plan.haloRows + localY) * luminanceWidth
-    const topRow = (plan.haloRows + Math.floor((localY - 1) / 2)) * chromaWidth
-    const bottomRow = topRow + chromaWidth
+    const localY = firstLocalY + row
+    const lumaRow = (haloRows + localY) * luminanceWidth
+    // 4:2:2 has one chroma row per luma row. Both interpolation taps use that row.
+    const chromaY = halfHeight ? Math.floor((localY - 1) / 2) : localY
+    const topRow = (haloRows + chromaY) * chromaWidth
+    const bottomRow = topRow + chromaRowStep
     const bottomWeight = (localY & 1) === 0 ? 3 : 1
     const topWeight = 4 - bottomWeight
-    let x = region.x
+    let x = startX
     let column = Math.floor((x - 1) / 2)
     const firstColumn = Math.max(0, column)
     let blueLeft =
@@ -1736,7 +1758,7 @@ const renderYcbcr420Rows = (
     let redLeft =
       byte(redChromaPlane, topRow + firstColumn) * topWeight +
       byte(redChromaPlane, bottomRow + firstColumn) * bottomWeight
-    let target = row * region.width * 3
+    let target = row * width * 3
     while (x < endX) {
       column++
       const right = Math.min(column, chromaWidth - 1)
@@ -2130,7 +2152,7 @@ const renderRows = (
   planes: readonly Uint8Array[],
   mcuRow: number,
   region: JpegRegion,
-  plan: RenderPlan | Chroma420Plan,
+  plan: RenderPlan | HalfWidthChromaPlan,
   data: Uint8Array,
   blockSize: number,
   nativeChannels?: number,
@@ -2147,7 +2169,18 @@ const renderRows = (
   const stride = region.width * bytesPerPixel
 
   if ('chromaWidth' in plan) {
-    renderYcbcr420Rows(planes, region, rowStart, first, height, data, plan)
+    renderHalfWidthChromaRows(
+      planes,
+      region.x,
+      region.width,
+      first - rowStart,
+      height,
+      data,
+      plan.luminanceWidth,
+      plan.chromaWidth,
+      plan.halfHeight,
+      plan.haloRows,
+    )
     if (jpeg.iccTransform?.kind === 'rgb') applyRgbIcc(data, jpeg.iccTransform)
   } else if (nativeChannels !== undefined) {
     renderNativeComponentRows(
@@ -2312,15 +2345,28 @@ export const decodeBaselineJpeg = async function* (
           const planeWidth = jpeg.mcusPerLine * component.horizontalSampling * blockSize
           for (let blockY = 0; blockY < component.verticalSampling; blockY += 1) {
             for (let blockX = 0; blockX < component.horizontalSampling; blockX += 1) {
-              predictors[componentIndex] = decodeBlockLimited(
+              const dcOnly = decodeBlockLimited(
                 reader,
                 component,
                 byte(predictors, componentIndex),
                 coefficients,
                 reconstruct ? lastNeededZigZag : 0,
               )
+              const dc = coefficients[0] ?? 0
+              predictors[componentIndex] = dc
               if (reconstruct) {
                 if (metrics) metrics.blocksReconstructed += 1
+                if (dcOnly) {
+                  fillDcBlock(
+                    dc,
+                    component.quantization[0] ?? 0,
+                    plane,
+                    planeWidth,
+                    mcuColumn * component.horizontalSampling + blockX,
+                    blockY + 1,
+                  )
+                  continue
+                }
                 inverseBlock(
                   coefficients,
                   component.quantization,
@@ -2623,8 +2669,8 @@ const refineNonzeroCoefficient = (
   coefficients: Int16Array,
   index: number,
   bit: number,
+  value: number,
 ): void => {
-  const value = byte(coefficients, index)
   if (reader.readBit() === 0 || (Math.abs(value) & bit) !== 0) return
   setCoefficient(coefficients, index, value + (value > 0 ? bit : -bit))
 }
@@ -2643,9 +2689,9 @@ const decodeProgressiveAcRefinement = (
 
   if (state.eobRun > 0) {
     for (; spectral <= scan.spectralEnd; spectral += 1) {
-      const target = blockOffset + byte(zigZag, spectral)
-      if (byte(coefficients, target) !== 0)
-        refineNonzeroCoefficient(reader, coefficients, target, bit)
+      const target = blockOffset + (zigZag[spectral] ?? 0)
+      const value = coefficients[target] ?? 0
+      if (value !== 0) refineNonzeroCoefficient(reader, coefficients, target, bit, value)
     }
     state.eobRun -= 1
     return
@@ -2659,17 +2705,18 @@ const decodeProgressiveAcRefinement = (
       if (zeroes !== 15) {
         state.eobRun = (1 << zeroes) + reader.readBits(zeroes) - 1
         for (; spectral <= scan.spectralEnd; spectral += 1) {
-          const target = blockOffset + byte(zigZag, spectral)
-          if (byte(coefficients, target) !== 0)
-            refineNonzeroCoefficient(reader, coefficients, target, bit)
+          const target = blockOffset + (zigZag[spectral] ?? 0)
+          const value = coefficients[target] ?? 0
+          if (value !== 0) refineNonzeroCoefficient(reader, coefficients, target, bit, value)
         }
         return
       }
       zeroes = 16
       while (spectral <= scan.spectralEnd && zeroes > 0) {
-        const target = blockOffset + byte(zigZag, spectral)
-        if (byte(coefficients, target) !== 0) {
-          refineNonzeroCoefficient(reader, coefficients, target, bit)
+        const target = blockOffset + (zigZag[spectral] ?? 0)
+        const value = coefficients[target] ?? 0
+        if (value !== 0) {
+          refineNonzeroCoefficient(reader, coefficients, target, bit, value)
         } else {
           zeroes -= 1
         }
@@ -2681,9 +2728,10 @@ const decodeProgressiveAcRefinement = (
     const newCoefficient = reader.readBit() === 1 ? bit : -bit
 
     while (spectral <= scan.spectralEnd) {
-      const target = blockOffset + byte(zigZag, spectral)
-      if (byte(coefficients, target) !== 0) {
-        refineNonzeroCoefficient(reader, coefficients, target, bit)
+      const target = blockOffset + (zigZag[spectral] ?? 0)
+      const value = coefficients[target] ?? 0
+      if (value !== 0) {
+        refineNonzeroCoefficient(reader, coefficients, target, bit, value)
       } else {
         if (zeroes === 0) break
         zeroes -= 1
@@ -2692,7 +2740,7 @@ const decodeProgressiveAcRefinement = (
     }
     if (spectral > scan.spectralEnd)
       throw invalidInput('Progressive JPEG AC refinement exceeds its spectral band')
-    setCoefficient(coefficients, blockOffset + byte(zigZag, spectral), newCoefficient)
+    setCoefficient(coefficients, blockOffset + (zigZag[spectral] ?? 0), newCoefficient)
     spectral += 1
   }
 }
@@ -3154,13 +3202,13 @@ const decodeSequentialSourceScan = async (
           for (let blockX = 0; blockX < blocksWide; blockX += 1) {
             const x = single ? mcuX : mcuX * blocksWide + blockX
             const y = single ? mcuY : mcuY * blocksHigh + blockY
-            const predictor = decodeBlock(
+            decodeBlock(
               reader,
               entry.decoder,
               predictors[entry.selected.componentIndex] ?? 0,
               coefficients,
             )
-            predictors[entry.selected.componentIndex] = predictor
+            predictors[entry.selected.componentIndex] = coefficients[0] ?? 0
             const target = coefficientOffset(entry.selected.component, x, y)
             for (let coefficient = 0; coefficient < 64; coefficient += 1) {
               setCoefficient(
