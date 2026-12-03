@@ -1,3 +1,4 @@
+use crate::pixels::{read_sample, write_sample};
 // First-party 8-bit CDEF on one padded eight-row luma band and its chroma.
 // Each plane has two rows of input halo on either side and a separate output.
 use crate::{MAX_WIDTH, WORKSPACE};
@@ -16,11 +17,11 @@ const DIRECTIONS: [[(i32, i32); 2]; 8] = [
 ];
 const DIV: [i32; 9] = [0, 840, 420, 280, 210, 168, 140, 120, 105];
 
-fn direction(luma: &[u8], stride: usize, x: usize) -> (usize, i32) {
+fn direction<const D: u32>(luma: &[u8], stride: usize, x: usize) -> (usize, i32) {
     let mut lines = [[0i32; 15]; 8];
     for y in 0..8 {
         for col in 0..8 {
-            let v = i32::from(luma[(y + 2) * stride + x + col]) - 128;
+            let v = (read_sample::<D>(luma, (y + 2) * stride + x + col) >> (D - 8)) - 128;
             lines[0][y + col] += v;
             lines[1][y + (col >> 1)] += v;
             lines[2][y] += v;
@@ -132,7 +133,7 @@ mod simd {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn filter(
+fn filter<const D: u32>(
     input: &[u8],
     output: &mut [u8],
     stride: usize,
@@ -158,7 +159,7 @@ fn filter(
         let strength = if kind == 0 { primary } else { secondary };
         let weight = if kind != 0 {
             [2, 1][distance]
-        } else if primary & 1 != 0 {
+        } else if (primary >> (D - 8)) & 1 != 0 {
             3
         } else {
             [4, 2][distance]
@@ -174,7 +175,12 @@ fn filter(
     }
     for y in 0..rows {
         #[cfg(target_feature = "simd128")]
-        if x >= 2 && x + width + 2 <= stride && (top || y >= 2) && (bottom || y + 2 < rows) {
+        if D == 8
+            && x >= 2
+            && x + width + 2 <= stride
+            && (top || y >= 2)
+            && (bottom || y + 2 < rows)
+        {
             let center = (y + 2) * stride + x;
             let target = y * stride + x;
             if width == 8 {
@@ -186,7 +192,7 @@ fn filter(
         }
         for col in x..x + width {
             let index = (y + 2) * stride + col;
-            let center = i32::from(input[index]);
+            let center = read_sample::<D>(input, index);
             let (mut low, mut high, mut sum) = (center, center, 0);
             let interior =
                 col >= 2 && col + 2 < stride && (top || y >= 2) && (bottom || y + 2 < rows);
@@ -203,20 +209,43 @@ fn filter(
                             continue;
                         }
                     }
-                    let sample = i32::from(input[(index as i32 + sign * tap.offset) as usize]);
+                    let sample =
+                        read_sample::<D>(input, (index as i32 + sign * tap.offset) as usize);
                     sum += contribution(sample, center, tap);
                     low = low.min(sample);
                     high = high.max(sample);
                 }
             }
-            output[y * stride + col] =
-                (center + ((8 + sum - i32::from(sum < 0)) >> 4)).clamp(low, high) as u8;
+            write_sample::<D>(
+                output,
+                y * stride + col,
+                (center + ((8 + sum - i32::from(sum < 0)) >> 4)).clamp(low, high),
+            );
         }
     }
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn avif_cdef_band(
+    width: usize,
+    shift_x: usize,
+    shift_y: usize,
+    monochrome: u32,
+    damping: u32,
+    top: u32,
+    bottom: u32,
+    streamed: u32,
+) -> u32 {
+    if streamed == 1 {
+        return crate::stream::cdef();
+    }
+    if streamed != 0 {
+        return 1;
+    }
+    packed::<8>(width, shift_x, shift_y, monochrome, damping, top, bottom)
+}
+
+pub(crate) fn packed<const D: u32>(
     width: usize,
     shift_x: usize,
     shift_y: usize,
@@ -237,21 +266,25 @@ pub extern "C" fn avif_cdef_band(
     {
         return 1;
     }
+    let bytes = 1 + usize::from(D > 8);
+    if D == 10 && (width > 2048 || shift_x != 1 || shift_y != 1 || monochrome != 0) {
+        return 1;
+    }
     let cw = if monochrome == 0 { width >> shift_x } else { 0 };
     let ch = 8 >> shift_y;
     // SAFETY: the fixed workspace is used synchronously by one exported call. Its
     // disjoint records, plane windows and output bands fit even at 4096-wide 4:4:4.
     let arena = unsafe { &mut *(&raw mut WORKSPACE) };
     let (records, rest) = arena.split_at_mut(width / 8 * 4);
-    let (y, rest) = rest.split_at_mut(12 * width);
-    let (u, rest) = rest.split_at_mut((ch + 4) * cw);
-    let (v, rest) = rest.split_at_mut((ch + 4) * cw);
-    let (oy, rest) = rest.split_at_mut(8 * width);
-    let (ou, rest) = rest.split_at_mut(ch * cw);
-    let ov = &mut rest[..ch * cw];
-    oy.copy_from_slice(&y[2 * width..10 * width]);
-    ou.copy_from_slice(&u[2 * cw..(2 + ch) * cw]);
-    ov.copy_from_slice(&v[2 * cw..(2 + ch) * cw]);
+    let (y, rest) = rest.split_at_mut(12 * width * bytes);
+    let (u, rest) = rest.split_at_mut((ch + 4) * cw * bytes);
+    let (v, rest) = rest.split_at_mut((ch + 4) * cw * bytes);
+    let (oy, rest) = rest.split_at_mut(8 * width * bytes);
+    let (ou, rest) = rest.split_at_mut(ch * cw * bytes);
+    let ov = &mut rest[..ch * cw * bytes];
+    oy.copy_from_slice(&y[2 * width * bytes..10 * width * bytes]);
+    ou.copy_from_slice(&u[2 * cw * bytes..(2 + ch) * cw * bytes]);
+    ov.copy_from_slice(&v[2 * cw * bytes..(2 + ch) * cw * bytes]);
     for (block, s) in records.chunks_exact(4).enumerate() {
         if s[0] > 15 || s[1] > 4 || s[2] > 15 || s[3] > 4 {
             return 2;
@@ -261,7 +294,7 @@ pub extern "C" fn avif_cdef_band(
         }
         let x = block * 8;
         let (dir, variance) = if s[0] | s[2] != 0 {
-            direction(y, width, x)
+            direction::<D>(y, width, x)
         } else {
             (0, 0)
         };
@@ -269,9 +302,9 @@ pub extern "C" fn avif_cdef_band(
             0
         } else {
             let scaled = ((variance >> 6).max(1) as u32).ilog2().min(12);
-            (i32::from(s[0]) * (4 + scaled as i32) + 8) >> 4
+            ((i32::from(s[0]) << (D - 8)) * (4 + scaled as i32) + 8) >> 4
         };
-        filter(
+        filter::<D>(
             y,
             oy,
             width,
@@ -279,8 +312,8 @@ pub extern "C" fn avif_cdef_band(
             x,
             8,
             strength,
-            i32::from(s[1]),
-            damping,
+            i32::from(s[1]) << (D - 8),
+            damping + D - 8,
             if s[0] == 0 { 0 } else { dir },
             top != 0,
             bottom != 0,
@@ -294,16 +327,16 @@ pub extern "C" fn avif_cdef_band(
                 dir
             };
             for (src, dst) in [(&*u, &mut *ou), (&*v, &mut *ov)] {
-                filter(
+                filter::<D>(
                     src,
                     dst,
                     cw,
                     ch,
                     x >> shift_x,
                     8 >> shift_x,
-                    i32::from(s[2]),
-                    i32::from(s[3]),
-                    damping - 1,
+                    i32::from(s[2]) << (D - 8),
+                    i32::from(s[3]) << (D - 8),
+                    damping + D - 9,
                     uv_dir,
                     top != 0,
                     bottom != 0,

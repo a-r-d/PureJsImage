@@ -92,6 +92,43 @@ describe.each(['scalar', 'simd'] as const)('WASM resize %s', (variant) => {
     }
   })
 
+  it('preserves exact RGB ring values across sparse, reversed and changed horizontal taps', async () => {
+    const source = Uint8Array.from({ length: 27 }, (_, i) => (i * 93 + 17) & 255)
+    const offsets = Uint32Array.of(0, 4, 8, 12, 16)
+    const weights = Float64Array.from(
+      { length: 16 },
+      (_, i) => [0.50000001, -0.25, 0.625, 0.12499999][i % 4] ?? 0,
+    )
+    for (const indices of [
+      [0, 2, 3, 4, 1, 2, 3, 5, 3, 4, 6, 7, 4, 5, 7, 8],
+      [0, 1, 3, 4, 1, 2, 4, 5, 3, 4, 6, 7, 4, 5, 7, 8],
+      [4, 3, 2, 0, 1, 2, 2, 5, 3, 4, 6, 7, 4, 5, 7, 8],
+      [1, 2, 3, 4, 1, 2, 3, 5, 3, 4, 6, 7, 3, 5, 7, 8],
+    ]) {
+      const filter = await wasm.createFilter({
+        sourceWidth: 9,
+        format: 'rgb8',
+        opaque: false,
+        outputChannels: 3,
+        capacity: 1,
+        horizontal: { offsets, indices: Uint32Array.from(indices), weights },
+      })
+      if (!filter) throw new Error('Expected WASM RGB filter')
+      const expected = new Float32Array(12)
+      for (let x = 0; x < 4; x++) {
+        for (let c = 0; c < 3; c++) {
+          let sum = 0
+          for (let i = x * 4; i < (x + 1) * 4; i++)
+            sum += (source[(indices[i] ?? 0) * 3 + c] ?? 0) * (weights[i] ?? 0)
+          expected[x * 3 + c] = sum
+        }
+      }
+      filter.horizontal(source, 0)
+      expect(filter.rows[0]).toEqual(expected)
+      filter.release?.()
+    }
+  })
+
   it('matches repeated translucent bands when a filter footprint or a reused session changes', async () => {
     const width = 201
     const height = 123
@@ -414,12 +451,18 @@ it.each(['scalar', 'simd'] as const)(
   },
 )
 
-it.each(['simd', 'scalar'] as const)(
-  'matches the reference vertical sum on both sides of byte rounding boundaries in %s',
-  async (variant) => {
+it.each([
+  ['simd', 1],
+  ['simd', 2],
+  ['simd', 3],
+  ['simd', 10],
+  ['simd', 11],
+  ['scalar', 11],
+] as const)(
+  'matches vertical byte rounding boundaries in %s with %i taps',
+  async (variant, capacity) => {
     const accelerator = createWasmResizeAccelerator({ variant })
     const width = 21
-    const capacity = 11
     const session = await accelerator.createFilter({
       sourceWidth: width,
       format: 'rgb8',

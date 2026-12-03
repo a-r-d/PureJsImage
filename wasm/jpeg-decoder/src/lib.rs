@@ -15,6 +15,10 @@ const BLOCK_VALUES: usize = BLOCK * BLOCK;
 const COMPONENTS: usize = 3;
 const HUFFMAN_LENGTHS: usize = 16;
 const HUFFMAN_SYMBOLS: usize = 256;
+// Valid short AC entries use at most 23 bits. Higher values distinguish
+// zero-size symbols and prefixes that need the canonical decoder.
+const AC_ZERO_SIZE: u8 = 128;
+const AC_MISSING: u8 = u8::MAX;
 const PLANE_CAPACITY: usize = 1_048_576;
 const OUTPUT_CAPACITY: usize = 1_048_576;
 const PAGE_BYTES: usize = 65_536;
@@ -223,13 +227,15 @@ struct Scratch {
     ac_first_symbols: [i32; COMPONENTS * HUFFMAN_LENGTHS],
     dc_lookup_lengths: [u8; COMPONENTS * HUFFMAN_LOOKUP_SIZE],
     dc_lookup_symbols: [u8; COMPONENTS * HUFFMAN_LOOKUP_SIZE],
-    ac_lookup_lengths: [u8; COMPONENTS * HUFFMAN_LOOKUP_SIZE],
+    ac_lookup_bits: [u8; COMPONENTS * HUFFMAN_LOOKUP_SIZE],
     ac_lookup_symbols: [u8; COMPONENTS * HUFFMAN_LOOKUP_SIZE],
     coefficients: [i32; BLOCK_VALUES],
     workspace: [f64; BLOCK_VALUES],
     active_rows: [u8; BLOCK],
     state: DecoderState,
     scan: progressive::Scan,
+    #[cfg(all(target_arch = "wasm32", feature = "simd"))]
+    spectral_mask: [[u64; 16]; 16],
 }
 
 struct SharedScratch(UnsafeCell<Scratch>);
@@ -252,13 +258,15 @@ static SCRATCH: SharedScratch = SharedScratch(UnsafeCell::new(Scratch {
     ac_first_symbols: [0; COMPONENTS * HUFFMAN_LENGTHS],
     dc_lookup_lengths: [0; COMPONENTS * HUFFMAN_LOOKUP_SIZE],
     dc_lookup_symbols: [0; COMPONENTS * HUFFMAN_LOOKUP_SIZE],
-    ac_lookup_lengths: [0; COMPONENTS * HUFFMAN_LOOKUP_SIZE],
+    ac_lookup_bits: [0; COMPONENTS * HUFFMAN_LOOKUP_SIZE],
     ac_lookup_symbols: [0; COMPONENTS * HUFFMAN_LOOKUP_SIZE],
     coefficients: [0; BLOCK_VALUES],
     workspace: [0.0; BLOCK_VALUES],
     active_rows: [0; BLOCK],
     state: DecoderState::empty(),
     scan: progressive::Scan::empty(),
+    #[cfg(all(target_arch = "wasm32", feature = "simd"))]
+    spectral_mask: [[0; 16]; 16],
 }));
 
 #[panic_handler]
@@ -338,8 +346,9 @@ fn configure_huffman_lookup(
     symbols: &[u8],
     lengths: &mut [u8],
     lookup_symbols: &mut [u8],
+    ac: bool,
 ) {
-    lengths.fill(0);
+    lengths.fill(if ac { AC_MISSING } else { 0 });
     let mut code = 0usize;
     let mut symbol_offset = 0usize;
     for length in 1..=HUFFMAN_LENGTHS {
@@ -349,8 +358,17 @@ fn configure_huffman_lookup(
             for relative in 0..count {
                 let lookup_start = (code + relative) << (HUFFMAN_LOOKAHEAD - length);
                 let symbol = symbols[symbol_offset + relative];
+                // An ordinary nonzero AC uses its code and amplitude at once.
+                // Flag EOB and zero runs, which are handled outside that path.
+                let bits = if !ac {
+                    length as u8
+                } else if symbol & 15 == 0 {
+                    AC_ZERO_SIZE | length as u8
+                } else {
+                    length as u8 + (symbol & 15)
+                };
                 for lookup in lookup_start..lookup_start + repetitions {
-                    lengths[lookup] = length as u8;
+                    lengths[lookup] = bits;
                     lookup_symbols[lookup] = symbol;
                 }
             }
@@ -367,7 +385,7 @@ fn prepare_table(s: &mut Scratch, c: usize, ac: bool) -> Result<(), u32> {
             &s.ac_symbols,
             &mut s.ac_first_codes,
             &mut s.ac_first_symbols,
-            &mut s.ac_lookup_lengths,
+            &mut s.ac_lookup_bits,
             &mut s.ac_lookup_symbols,
         )
     } else {
@@ -397,6 +415,7 @@ fn prepare_table(s: &mut Scratch, c: usize, ac: bool) -> Result<(), u32> {
         symbols,
         &mut lengths[fast.clone()],
         &mut fast_symbols[fast],
+        ac,
     );
     Ok(())
 }
@@ -513,18 +532,19 @@ fn receive_and_extend(scratch: &mut Scratch, length: u8) -> Result<i32, u32> {
 fn decode_huffman(scratch: &mut Scratch, component: usize, ac: bool) -> Result<u8, u32> {
     if let Some(lookup) = huffman_lookahead(scratch) {
         let lookup_offset = component * HUFFMAN_LOOKUP_SIZE + lookup;
-        let length = if ac {
-            scratch.ac_lookup_lengths[lookup_offset]
+        if ac {
+            let entry = scratch.ac_lookup_bits[lookup_offset];
+            if entry != AC_MISSING {
+                let symbol = scratch.ac_lookup_symbols[lookup_offset];
+                scratch.state.bit_count -= (entry & !AC_ZERO_SIZE) - (symbol & 15);
+                return Ok(symbol);
+            }
         } else {
-            scratch.dc_lookup_lengths[lookup_offset]
-        };
-        if length != 0 {
-            scratch.state.bit_count -= length;
-            return Ok(if ac {
-                scratch.ac_lookup_symbols[lookup_offset]
-            } else {
-                scratch.dc_lookup_symbols[lookup_offset]
-            });
+            let length = scratch.dc_lookup_lengths[lookup_offset];
+            if length != 0 {
+                scratch.state.bit_count -= length;
+                return Ok(scratch.dc_lookup_symbols[lookup_offset]);
+            }
         }
     }
     let mut code = 0i32;
@@ -682,7 +702,7 @@ fn ordinary_word(s: &Scratch, offset: usize) -> Option<u32> {
 // Keep the reservoir in locals across symbols. On an escape, marker or long
 // code, return at the exact bit position for the canonical reader.
 #[inline(always)]
-fn short_block_run(
+fn short_block_run<const STORE: bool>(
     s: &mut Scratch,
     component: usize,
     mut k: usize,
@@ -732,43 +752,45 @@ fn short_block_run(
             offset += 4;
         }
         let prefix = table + (bits >> 56) as usize;
-        let code_bits = s.ac_lookup_lengths[prefix];
+        let used = s.ac_lookup_bits[prefix];
         let symbol = s.ac_lookup_symbols[prefix];
-        let size = symbol & 15;
-        let used = code_bits + size;
-        if code_bits == 0 || used > count {
-            break;
-        }
-        let zeros = usize::from(symbol >> 4);
-        // At cropped block boundaries the exact read offset is observable.
-        // Leave the final symbol to the canonical eight-bit lookahead, which
-        // can retain a whole unused byte across the end of the block.
-        if s.state.crop.is_some()
-            && ((size == 0 && (zeros < 15 || k + 16 >= BLOCK_VALUES))
-                || (size != 0 && k + zeros + 1 >= BLOCK_VALUES))
-        {
-            break;
-        }
-        let raw = (bits >> (64 - used)) as i32;
-        bits <<= used;
-        count -= used;
-        if size == 0 {
-            if zeros < 15 {
+        if used > count {
+            if used < AC_ZERO_SIZE || used == AC_MISSING {
+                break;
+            }
+            let zero_run = symbol == 0xf0;
+            if s.state.crop.is_some() && (!zero_run || k + 16 >= BLOCK_VALUES) {
+                break;
+            }
+            let code_bits = used & !AC_ZERO_SIZE;
+            bits <<= code_bits;
+            count -= code_bits;
+            if !zero_run {
                 k = BLOCK_VALUES;
                 break;
             }
             k += 16;
-        } else {
-            k += zeros;
-            if k >= BLOCK_VALUES {
-                return Err(ERROR_ENTROPY);
-            }
+            continue;
+        }
+        let zeros = usize::from(symbol >> 4);
+        if s.state.crop.is_some() && k + zeros + 1 >= BLOCK_VALUES {
+            // Leave the cropped block's final symbol to canonical lookahead.
+            break;
+        }
+        k += zeros;
+        if k >= BLOCK_VALUES {
+            return Err(ERROR_ENTROPY);
+        }
+        if STORE {
+            let size = symbol & 15;
             let mask = (1i32 << size) - 1;
-            let raw = raw & mask;
+            let raw = ((bits >> (64 - used)) as i32) & mask;
             s.coefficients[ZIG_ZAG[k]] = if raw <= mask / 2 { raw - mask } else { raw };
-            k += 1;
             *has_ac = true;
         }
+        bits <<= used;
+        count -= used;
+        k += 1;
     }
     // Only unstuffed bytes have been fetched. Leave whole unused bytes in the
     // input window so a restart, refill or slow decode sees the original position.
@@ -780,11 +802,13 @@ fn short_block_run(
     Ok(k)
 }
 
-fn decode_block(scratch: &mut Scratch, component: usize) -> Result<bool, u32> {
-    scratch.coefficients.fill(0);
+fn decode_block<const STORE: bool>(scratch: &mut Scratch, component: usize) -> Result<bool, u32> {
+    if STORE {
+        scratch.coefficients.fill(0);
+    }
     let mut has_ac = false;
     let mut index = if scratch.state.crop.is_none() {
-        short_block_run(scratch, component, 0, &mut has_ac)?
+        short_block_run::<STORE>(scratch, component, 0, &mut has_ac)?
     } else {
         // Crops preserve the canonical reader's exact refill position.
         0
@@ -796,7 +820,7 @@ fn decode_block(scratch: &mut Scratch, component: usize) -> Result<bool, u32> {
         index = 1;
     }
     while index < BLOCK_VALUES {
-        index = short_block_run(scratch, component, index, &mut has_ac)?;
+        index = short_block_run::<STORE>(scratch, component, index, &mut has_ac)?;
         if index >= BLOCK_VALUES {
             break;
         }
@@ -815,8 +839,11 @@ fn decode_block(scratch: &mut Scratch, component: usize) -> Result<bool, u32> {
             return Err(ERROR_ENTROPY);
         }
 
-        scratch.coefficients[ZIG_ZAG[index]] = receive_and_extend(scratch, length)?;
-        has_ac = true;
+        let value = receive_and_extend(scratch, length)?;
+        if STORE {
+            scratch.coefficients[ZIG_ZAG[index]] = value;
+            has_ac = true;
+        }
         index += 1;
     }
     Ok(has_ac)
@@ -1226,7 +1253,14 @@ fn decode_mcu_row(scratch: &mut Scratch, row: usize, buffer: usize) -> Result<()
                 let vertical = usize::from(scratch.vertical_sampling[component]);
                 for block_y in 0..vertical {
                     for block_x in 0..horizontal {
-                        match decode_block(scratch, component) {
+                        // Blocks outside the crop still update DC predictors and
+                        // validate every symbol. Their AC values are never read.
+                        let block = if reconstruct {
+                            decode_block::<true>(scratch, component)
+                        } else {
+                            decode_block::<false>(scratch, component)
+                        };
+                        match block {
                             Ok(_) if !reconstruct => {}
                             Ok(has_ac) => inverse_dct(
                                 scratch,
@@ -1526,6 +1560,27 @@ fn render_420(scratch: &Scratch, height: usize, stride: usize) {
         let weight = if local_y & 1 == 0 { 192 } else { 64 };
         let y_row_offset = y_offset + (1 + local_y) * y_width;
         let mut x = 0;
+        #[cfg(all(target_arch = "wasm32", feature = "simd"))]
+        if scratch.state.width >= 17 {
+            let pixel = |x| sample_420_pixel(scratch, buffer, x, local_y + 1, top, bottom, weight);
+            let first = pixel(0);
+            write_rgb(scratch, local_y * stride, first.0, first.1, first.2);
+            let (near, far) = if weight == 192 {
+                (bottom, top)
+            } else {
+                (top, bottom)
+            };
+            // SAFETY: the band includes one replicated or linked chroma row at each end.
+            x = unsafe {
+                render_half_width_interior::<true>(scratch, buffer, local_y + 1, stride, near, far)
+            };
+            // The scalar pair loop below starts at an even luma column.
+            if x < scratch.state.width {
+                let next = pixel(x);
+                write_rgb(scratch, local_y * stride + 3 * x, next.0, next.1, next.2);
+                x += 1;
+            }
+        }
         while x + 1 < scratch.state.width {
             let (cb_top_first, cb_top_second) =
                 sample_half_pair_numerators(scratch, 1, buffer, x, top);
@@ -1581,17 +1636,39 @@ fn sample_422_pixel(
 // Eight adjacent chroma intervals produce sixteen RGB pixels. At odd luma x,
 // the first pair has weights (3, 1) and (1, 3) in the two chroma samples.
 #[cfg(all(target_arch = "wasm32", feature = "simd"))]
-unsafe fn render_422_interior(s: &Scratch, buffer: usize, row: usize, stride: usize) -> usize {
+unsafe fn render_half_width_interior<const VERTICAL: bool>(
+    s: &Scratch,
+    buffer: usize,
+    row: usize,
+    stride: usize,
+    near: usize,
+    far: usize,
+) -> usize {
     use core::arch::wasm32::*;
 
     #[inline(always)]
-    unsafe fn chroma(p: *const u8) -> (v128, v128) {
+    unsafe fn chroma<const VERTICAL: bool>(p: *const u8, q: *const u8) -> (v128, v128) {
         // SAFETY: the caller checks that nine consecutive chroma bytes fit.
         let left = i16x8_extend_low_u8x16(unsafe { v128_load64_zero(p.cast()) });
         let right = i16x8_extend_low_u8x16(unsafe { v128_load64_zero(p.add(1).cast()) });
-        let middle = i16x8_add(i16x8_add(left, right), i16x8_splat(2 - 512));
-        let a = i16x8_shr(i16x8_add(middle, i16x8_shl(left, 1)), 2);
-        let b = i16x8_shr(i16x8_add(middle, i16x8_shl(right, 1)), 2);
+        // Keep both axes at full precision until the last rounding. The nearer
+        // chroma row has three quarters of the vertical weight in 4:2:0.
+        let (left, right, shift) = if VERTICAL {
+            // SAFETY: both chroma rows have the same validated extent.
+            let far_left = i16x8_extend_low_u8x16(unsafe { v128_load64_zero(q.cast()) });
+            let far_right = i16x8_extend_low_u8x16(unsafe { v128_load64_zero(q.add(1).cast()) });
+            (
+                i16x8_add(i16x8_mul(left, i16x8_splat(3)), far_left),
+                i16x8_add(i16x8_mul(right, i16x8_splat(3)), far_right),
+                4,
+            )
+        } else {
+            (left, right, 2)
+        };
+        let bias = (1 << (shift - 1)) - (128 << shift);
+        let middle = i16x8_add(i16x8_add(left, right), i16x8_splat(bias));
+        let a = i16x8_shr(i16x8_add(middle, i16x8_shl(left, 1)), shift);
+        let b = i16x8_shr(i16x8_add(middle, i16x8_shl(right, 1)), shift);
         (
             i16x8_shuffle::<0, 8, 1, 9, 2, 10, 3, 11>(a, b),
             i16x8_shuffle::<4, 12, 5, 13, 6, 14, 7, 15>(a, b),
@@ -1625,7 +1702,7 @@ unsafe fn render_422_interior(s: &Scratch, buffer: usize, row: usize, stride: us
     }
 
     let base = s.state.planes_pointer + buffer * s.state.plane_buffer_bytes;
-    let plane = |c: usize| base + s.state.plane_offsets[c] + row * s.state.plane_widths[c];
+    let plane = |c: usize, y: usize| base + s.state.plane_offsets[c] + y * s.state.plane_widths[c];
     let mut x = 1;
     while x + 16 <= s.state.width
         && (x >> 1) + 9 <= s.state.plane_widths[1]
@@ -1633,9 +1710,15 @@ unsafe fn render_422_interior(s: &Scratch, buffer: usize, row: usize, stride: us
     {
         // SAFETY: start validates each row's plane extent and output stride;
         // this loop bounds the sixteen luma and nine chroma samples it reads.
-        let y = unsafe { v128_load((plane(0) + x) as *const v128) };
-        let cb = unsafe { chroma((plane(1) + (x >> 1)) as *const u8) };
-        let cr = unsafe { chroma((plane(2) + (x >> 1)) as *const u8) };
+        let y = unsafe { v128_load((plane(0, row) + x) as *const v128) };
+        let interpolate = |c| unsafe {
+            chroma::<VERTICAL>(
+                (plane(c, near) + (x >> 1)) as *const u8,
+                (plane(c, far) + (x >> 1)) as *const u8,
+            )
+        };
+        let cb = interpolate(1);
+        let cr = interpolate(2);
         let a = eight(i16x8_extend_low_u8x16(y), cb.0, cr.0);
         let b = eight(i16x8_extend_high_u8x16(y), cb.1, cr.1);
         let [r, g, b]: [v128; 3] = core::array::from_fn(|c| u8x16_narrow_i16x8(a[c], b[c]));
@@ -1674,7 +1757,9 @@ fn render_422(scratch: &Scratch, height: usize, stride: usize) {
             let first = sample_422_pixel(scratch, buffer, 0, row);
             write_rgb(scratch, local_y * stride, first.0, first.1, first.2);
             // SAFETY: render_pending has validated the output extent and layout.
-            x = unsafe { render_422_interior(scratch, buffer, row, stride) };
+            x = unsafe {
+                render_half_width_interior::<false>(scratch, buffer, row, stride, row, row)
+            };
             if x < scratch.state.width {
                 let odd = sample_422_pixel(scratch, buffer, x, row);
                 write_rgb(scratch, local_y * stride + x * 3, odd.0, odd.1, odd.2);

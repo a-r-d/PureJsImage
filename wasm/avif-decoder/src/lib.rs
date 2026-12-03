@@ -1,8 +1,20 @@
 #![no_std]
 
 mod cdef;
+mod coeff;
+mod color;
 mod deblock;
+mod mode_cdf;
+mod multi;
+mod palette;
+mod pixels;
+mod predict;
 mod self_guided;
+mod stream;
+mod symbol;
+mod tile;
+mod tile_abi;
+mod transform;
 mod wiener;
 
 const MAX_WIDTH: usize = 4096;
@@ -38,9 +50,26 @@ pub extern "C" fn avif_restore_band(
     width: usize,
     height: usize,
     unit_size: usize,
+    streamed: u32,
+) -> u32 {
+    if streamed == 1 {
+        return stream::restore(x, width, unit_size, height);
+    }
+    if streamed != 0 {
+        return 1;
+    }
+    restore_packed::<8>(plane_width, x, width, height, unit_size)
+}
+
+fn restore_packed<const D: u32>(
+    plane_width: usize,
+    x: usize,
+    width: usize,
+    height: usize,
+    unit_size: usize,
 ) -> u32 {
     if plane_width == 0
-        || plane_width > MAX_WIDTH
+        || plane_width > MAX_WIDTH / (1 + usize::from(D > 8))
         || width == 0
         || x >= plane_width
         || width > plane_width - x
@@ -55,9 +84,10 @@ pub extern "C" fn avif_restore_band(
     // SAFETY: this scalar module has no imports, threads or callbacks. The host
     // cannot re-enter it while these disjoint slices of its fixed workspace are live.
     let workspace = unsafe { &mut *(&raw mut WORKSPACE) };
+    let bytes = 1 + usize::from(D > 8);
     let (params, rest) = workspace.split_at_mut(units * RECORD_BYTES);
-    let (input, rest) = rest.split_at_mut(stride * (height + 6));
-    let output = &mut rest[..width * height];
+    let (input, rest) = rest.split_at_mut(stride * (height + 6) * bytes);
+    let output = &mut rest[..width * height * bytes];
 
     let mut col = 0;
     while col < width {
@@ -74,7 +104,8 @@ pub extern "C" fn avif_restore_band(
                 for row in 0..height {
                     let from = (row + 3) * stride + col + 3;
                     let to = row * width + col;
-                    output[to..to + count].copy_from_slice(&input[from..from + count]);
+                    output[to * bytes..(to + count) * bytes]
+                        .copy_from_slice(&input[from * bytes..(from + count) * bytes]);
                 }
             }
             1 => {
@@ -86,10 +117,10 @@ pub extern "C" fn avif_restore_band(
                         return 2;
                     }
                 }
-                wiener::restore(
-                    &input[col..],
+                wiener::restore::<D>(
+                    &input[col * bytes..],
                     stride,
-                    &mut output[col..],
+                    &mut output[col * bytes..],
                     width,
                     count,
                     height,
@@ -108,10 +139,10 @@ pub extern "C" fn avif_restore_band(
                 {
                     return 2;
                 }
-                self_guided::restore(
-                    &input[col..],
+                self_guided::restore::<D>(
+                    &input[col * bytes..],
                     stride,
-                    &mut output[col..],
+                    &mut output[col * bytes..],
                     width,
                     count,
                     height,
@@ -123,6 +154,125 @@ pub extern "C" fn avif_restore_band(
             _ => return 2,
         }
         col += count;
+    }
+    0
+}
+
+// The host packs complete RGBA pixels followed by one monochrome
+// sample per pixel. Both slices belong to the fixed filter workspace.
+#[unsafe(no_mangle)]
+pub extern "C" fn avif_merge_alpha(count: usize, full_range: u32, premultiplied: u32) -> u32 {
+    merge_alpha::<8>(count, full_range, premultiplied)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn avif_merge_alpha_10(count: usize, full_range: u32, premultiplied: u32) -> u32 {
+    merge_alpha::<10>(count, full_range, premultiplied)
+}
+
+fn merge_alpha<const D: u32>(count: usize, full_range: u32, premultiplied: u32) -> u32 {
+    let bytes = 1 + usize::from(D > 8);
+    if count == 0 || count > CAPACITY / (4 + bytes) || full_range > 1 || premultiplied > 1 {
+        return 1;
+    }
+    // SAFETY: the synchronous kernel has no imports or callbacks. The count
+    // check keeps both disjoint slices inside WORKSPACE.
+    let workspace = unsafe { &mut *(&raw mut WORKSPACE) };
+    let (rgba, samples) = workspace.split_at_mut(4 * count);
+    let max = (1 << D) - 1;
+    let min = 16 << (D - 8);
+    let range = 219 << (D - 8);
+    for (i, pixel) in rgba.chunks_exact_mut(4).enumerate() {
+        let sample = pixels::read_sample::<D>(samples, i) as u32;
+        if D > 8 && sample > max {
+            return 1;
+        }
+        let alpha = if full_range != 0 {
+            ((sample * 255 + max / 2) / max) as u8
+        } else {
+            ((sample.saturating_sub(min) * 255 + range / 2) / range).min(255) as u8
+        };
+        pixel[3] = alpha;
+        if premultiplied != 0 && alpha != 255 {
+            if alpha == 0 {
+                pixel[..3].fill(0);
+            } else {
+                let a = u32::from(alpha);
+                for v in &mut pixel[..3] {
+                    *v = ((u32::from(*v) * 255 + a / 2) / a).min(255) as u8;
+                }
+            }
+        }
+    }
+    0
+}
+
+// Box average the packed monochrome rectangle in place before merging scaled
+// color pixels. Right and bottom edge samples repeat to complete partial boxes.
+#[unsafe(no_mangle)]
+pub extern "C" fn avif_average_alpha(
+    width: usize,
+    height: usize,
+    scale: usize,
+    source_width: usize,
+    source_height: usize,
+) -> u32 {
+    average_alpha::<8>(width, height, scale, source_width, source_height)
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn avif_average_alpha_10(
+    width: usize,
+    height: usize,
+    scale: usize,
+    source_width: usize,
+    source_height: usize,
+) -> u32 {
+    average_alpha::<10>(width, height, scale, source_width, source_height)
+}
+fn average_alpha<const D: u32>(
+    width: usize,
+    height: usize,
+    scale: usize,
+    source_width: usize,
+    source_height: usize,
+) -> u32 {
+    if width == 0
+        || width > MAX_WIDTH
+        || height == 0
+        || height > MAX_ROWS
+        || !matches!(scale, 2 | 4 | 8)
+        || source_width > MAX_WIDTH
+        || source_width.div_ceil(scale) != width
+        || source_height.div_ceil(scale) != height
+    {
+        return 1;
+    }
+    let offset = 4 * width * height;
+    let count = source_width * source_height * (1 + usize::from(D > 8));
+    if offset + count > CAPACITY {
+        return 1;
+    }
+    // SAFETY: the checked geometry fits the fixed synchronous workspace. Each
+    // output element precedes the first input element needed by the next box.
+    let data = unsafe { &mut (&mut *(&raw mut WORKSPACE))[offset..offset + count] };
+    for y in 0..height {
+        for x in 0..width {
+            let mut total = 0u32;
+            for dy in 0..scale {
+                let row = (y * scale + dy).min(source_height - 1) * source_width;
+                for dx in 0..scale {
+                    let sample = pixels::read_sample::<D>(
+                        data,
+                        row + (x * scale + dx).min(source_width - 1),
+                    ) as u32;
+                    if D > 8 && sample >= 1 << D {
+                        return 1;
+                    }
+                    total += sample;
+                }
+            }
+            let area = (scale * scale) as u32;
+            pixels::write_sample::<D>(data, y * width + x, ((total + area / 2) / area) as i32);
+        }
     }
     0
 }

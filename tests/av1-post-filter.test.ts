@@ -8,19 +8,20 @@ import {
   avifPostFilterFixtures,
 } from '../benchmark/avif/post-filter-fixtures.ts'
 import { avifQmatrixFixtures } from '../benchmark/avif/qmatrix-fixtures.ts'
-import { parseAv1Frame, type Av1Frame, type Av1FrameHeader } from '../src/codecs/av1-frame.ts'
-import { decodeRestrictedAv1Intra, type Av1DecodedFrame } from '../src/codecs/av1-intra.ts'
-import { av1ObuType, type Av1SequenceHeader } from '../src/codecs/av1.ts'
-import { inspectAvifBitstreams } from '../src/codecs/avif.ts'
-import { av1InverseQuantizationMatrix } from '../src/codecs/av1-qmatrix.ts'
-import { MemorySource } from '../src/source.ts'
+import { type Av1SequenceHeader, av1ObuType } from '../src/codecs/av1.ts'
+import { type Av1Frame, type Av1FrameHeader, parseAv1Frame } from '../src/codecs/av1-frame.ts'
+import { type Av1DecodedFrame, decodeRestrictedAv1Intra } from '../src/codecs/av1-intra.ts'
 import {
-  applyAv1LoopFilter,
-  applyAv1LoopRestoration,
   type Av1FilterPlane,
   type Av1PostFilterState,
   type Av1RestorationPlaneState,
+  applyAv1Cdef,
+  applyAv1LoopFilter,
+  applyAv1LoopRestoration,
 } from '../src/codecs/av1-post-filter.ts'
+import { av1InverseQuantizationMatrix } from '../src/codecs/av1-qmatrix.ts'
+import { inspectAvifBitstreams } from '../src/codecs/avif.ts'
+import { MemorySource } from '../src/source.ts'
 
 const packVisibleYuv = (frame: Av1DecodedFrame): Uint8Array => {
   const output = new Uint8Array(
@@ -201,6 +202,90 @@ describe('AV1 post-reconstruction filters', () => {
     expect(cdef.header.cdefUvPrimaryStrengths).toEqual([11, 11])
   })
 
+  it('filters a flat CDEF block when its two-sample halo crosses a color edge', () => {
+    const size = 32
+    const flat = () => ({
+      data: new Uint8Array(size * size).fill(100),
+      width: size,
+      height: size,
+      stride: size,
+    })
+    const planes: [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane] = [flat(), flat(), flat()]
+    for (let row = 0; row < size; row++) {
+      planes[1].data.fill(104, row * size + 16, (row + 1) * size)
+    }
+    applyAv1Cdef(
+      planes,
+      {
+        frameHeight: size,
+        cdefDamping: 3,
+        cdefYPrimaryStrengths: [0],
+        cdefYSecondaryStrengths: [0],
+        cdefUvPrimaryStrengths: [8],
+        cdefUvSecondaryStrengths: [0],
+      },
+      {
+        ...createPostFilterState(size, size, 64, 0),
+        bitDepth: 8,
+        chromaShiftX: 0,
+        chromaShiftY: 0,
+        miRows: size / 4,
+        miColumns: size / 4,
+        cdefColumns: 1,
+        cdefIndices: Uint16Array.of(1),
+      },
+    )
+    expect(Array.from(planes[1].data.subarray(12 * size + 13, 12 * size + 19))).toEqual([
+      100, 101, 102, 102, 103, 104,
+    ])
+    expect(planes[2].data).toEqual(flat().data)
+  })
+
+  it.each([
+    { primary: 0, secondary: 4, expected: [105, 103, 104, 106, 101, 104] },
+    { primary: 9, secondary: 0, expected: [105, 102, 105, 104, 102, 104] },
+    { primary: 9, secondary: 4, expected: [104, 103, 105, 104, 102, 104] },
+  ])(
+    'applies CDEF strengths $primary/$secondary at borders and inside blocks',
+    ({ primary, secondary, expected }) => {
+      const size = 16
+      const plane = (): Av1FilterPlane => ({
+        width: size,
+        height: size,
+        stride: size,
+        data: Uint8Array.from({ length: size * size }, (_, i) => {
+          const x = i % size
+          const y = Math.floor(i / size)
+          return 100 + ((((x + 2) * 7) ^ (y * 11)) % 9)
+        }),
+      })
+      const planes: [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane] = [plane(), plane(), plane()]
+      applyAv1Cdef(
+        planes,
+        {
+          frameHeight: size,
+          cdefDamping: 4,
+          cdefYPrimaryStrengths: [primary],
+          cdefYSecondaryStrengths: [secondary],
+          cdefUvPrimaryStrengths: [primary],
+          cdefUvSecondaryStrengths: [secondary],
+        },
+        {
+          ...createPostFilterState(size, size, 64, 0),
+          bitDepth: 8,
+          chromaShiftX: 0,
+          chromaShiftY: 0,
+          miRows: 4,
+          miColumns: 4,
+          cdefColumns: 1,
+          cdefIndices: Uint16Array.of(1),
+        },
+      )
+      const positions = [0, 15, 17, 119, 240, 255]
+      expect(positions.map((i) => planes[1].data[i])).toEqual(expected)
+    },
+  )
+
   it('applies segment-specific loop-filter levels at transform edges', async () => {
     const { header: sourceHeader } = await decodeFixture('post-filter-deblock-96x74.avif')
     const featureEnabled = Array.from({ length: 8 }, () => Array.from({ length: 8 }, () => false))
@@ -266,6 +351,52 @@ describe('AV1 post-reconstruction filters', () => {
 
     expect(baseFiltered[0].data).not.toEqual(source)
     expect(segmentFiltered[0].data).toEqual(source)
+  })
+
+  it('filters all four chroma outputs across horizontal and vertical edges', async () => {
+    const { header } = await decodeFixture('post-filter-deblock-96x74.avif')
+    const size = 16
+    const band = [100, 100, 100, 100, 100, 100, 101, 100, 104, 105, 104, 104, 104, 104, 104, 104]
+    const plane = (vertical: boolean): Av1FilterPlane => ({
+      width: size,
+      height: size,
+      stride: size,
+      data: Uint8Array.from(
+        { length: size * size },
+        (_, i) => band[vertical ? Math.floor(i / size) : i % size] ?? 0,
+      ),
+    })
+    const planes: [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane] = [
+      plane(false),
+      plane(false),
+      plane(true),
+    ]
+    const extents = new Uint8Array(16).fill(8)
+    applyAv1LoopFilter(
+      planes,
+      {
+        ...header,
+        frameWidth: size,
+        frameHeight: size,
+        loopFilterLevels: [0, 0, 20, 20],
+        loopFilterSharpness: 0,
+        loopFilterDeltaEnabled: false,
+      },
+      {
+        ...createPostFilterState(size, size, 64, 0),
+        bitDepth: 8,
+        chromaShiftX: 0,
+        chromaShiftY: 0,
+        miColumns: 4,
+        miRows: 4,
+        contextMiColumns: 4,
+        contextMiRows: 4,
+        transformWidths: [extents, extents, extents],
+        transformHeights: [extents, extents, extents],
+      },
+    )
+    expect(Array.from(planes[1].data.subarray(6, 10))).toEqual([101, 102, 103, 104])
+    expect([6, 7, 8, 9].map((row) => planes[2].data[row * size])).toEqual([101, 102, 103, 104])
   })
 
   it('covers Wiener, self-guided, and multiple restoration-unit decisions', async () => {

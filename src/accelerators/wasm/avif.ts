@@ -1,3 +1,5 @@
+import type { loadTileBands } from '../../accelerator-entries/wasm-avif-tiles.ts'
+import type { PrepareAvifTiles } from '../../codecs/avif-decode.ts'
 import type { ImageCodecAccelerator } from '../../accelerator.ts'
 import type { ImageCodec } from '../../codec.ts'
 import type { Av1Frame, Av1FrameHeader } from '../../codecs/av1-frame.ts'
@@ -12,7 +14,10 @@ import { avifCodec } from '../../codecs/avif.ts'
 
 const maxWidth = 4096
 const maxRows = 32
-const maximumMemoryBytes = 8 * 65536
+const initialMemoryBytes = 12 * 65536
+// The module reuses its linear memory across images. Reserve the native ceiling
+// even when a subsequent image uses only a standalone filter or a small tile.
+export const maximumAvifWasmBytes = 14 * 1024 * 1024
 const recordBytes = 8
 
 type Av1RestorePlaneBand = (
@@ -325,7 +330,7 @@ const applyDeblockBands = (
       cols = stride / 4
     const width = Math.ceil(header.frameWidth / (1 << sx)),
       height = Math.ceil(header.frameHeight / (1 << sy))
-    for (let pass = 0; pass < 2; pass++) {
+    for (let pass = state.verticalDeblockComplete ? 1 : 0; pass < 2; pass++) {
       const extents = (pass ? state.transformHeights : state.transformWidths)[p]
       const other = (pass ? state.transformWidths : state.transformHeights)[p]
       if (!extents || !other) continue
@@ -445,6 +450,10 @@ const earlyFilter =
   }
 
 interface AvifKernels {
+  readonly memory: WebAssembly.Memory
+  readonly exports: WebAssembly.Exports
+  readonly workspaceAddress: number
+  readonly tiles: ReturnType<typeof loadTileBands>
   readonly restore: Av1RestorePlaneBand
   readonly early: (disable: () => void) => Av1EarlyFilter
 }
@@ -464,7 +473,7 @@ export const loadAvifKernels = async (
     } = exports
     if (
       !(memory instanceof WebAssembly.Memory) ||
-      memory.buffer.byteLength > maximumMemoryBytes ||
+      memory.buffer.byteLength > initialMemoryBytes ||
       typeof abi !== 'function' ||
       abi() !== 1 ||
       typeof workspace !== 'function' ||
@@ -483,7 +492,11 @@ export const loadAvifKernels = async (
       pointer + capacity > memory.buffer.byteLength
     )
       return undefined
-    const scratch = new Uint8Array(memory.buffer, pointer, capacity)
+    let view = new Uint8Array(memory.buffer, pointer, capacity)
+    const workspaceView = () => {
+      if (view.buffer !== memory.buffer) view = new Uint8Array(memory.buffer, pointer, capacity)
+      return view
+    }
 
     const restore: Av1RestorePlaneBand = (
       plane,
@@ -500,6 +513,7 @@ export const loadAvifKernels = async (
       stripeStart,
       stripeEnd,
     ) => {
+      const scratch = workspaceView()
       const width = right - left
       if (
         !(plane.data instanceof Uint8Array) ||
@@ -574,17 +588,26 @@ export const loadAvifKernels = async (
       }
       return true
     }
-    const reference = await import('../../codecs/av1-post-filter.ts')
+    const [reference, tileKernel] = await Promise.all([
+      import('../../codecs/av1-post-filter.ts'),
+      import('../../accelerator-entries/wasm-avif-tiles.ts').catch(() => undefined),
+    ])
     return {
+      exports,
+      memory,
+      workspaceAddress: pointer,
       restore,
-      early: (disable) =>
-        earlyFilter(
-          scratch,
-          (...args) => cdefBand(...args),
-          (...args) => deblockBand(...args),
-          reference,
-          disable,
-        ),
+      tiles: tileKernel?.loadTileBands(exports, memory, deblockLevels),
+      early:
+        (disable) =>
+        (...args) =>
+          earlyFilter(
+            workspaceView(),
+            (...args) => cdefBand(...args),
+            (...args) => deblockBand(...args),
+            reference,
+            disable,
+          )(...args),
     }
   } catch {
     return undefined
@@ -663,13 +686,37 @@ const acceleratedReader = (
 export interface WasmAvifAcceleratorOptions {
   /** Auto tries SIMD first, then scalar. Kernel failures resume with TypeScript. */
   readonly variant?: 'auto' | 'scalar' | 'simd'
+  /** Minimum image area for tile reconstruction. Defaults to 16,384 pixels. */
+  readonly minimumPixels?: number
+}
+
+// Alpha and neighboring grid columns need independent writable memories. They
+// can instantiate the same immutable compiled module without fetching it again.
+export const cachedAvifInstances = (
+  bytes: (variant: 'scalar' | 'simd') => Promise<BufferSource>,
+) => {
+  const modules = new Map<'scalar' | 'simd', Promise<WebAssembly.Module>>()
+  return async (variant: 'scalar' | 'simd'): Promise<WebAssembly.Instance> => {
+    let compiled = modules.get(variant)
+    if (!compiled) {
+      compiled = bytes(variant).then((data) => WebAssembly.compile(data))
+      modules.set(variant, compiled)
+      // A new accelerator may retry a temporary failure reading its asset.
+      compiled.catch(() => modules.delete(variant))
+    }
+    return WebAssembly.instantiate(await compiled)
+  }
 }
 
 export const createWasmAvifAcceleratorWithLoader = (
   load: (variant: 'scalar' | 'simd') => Promise<WebAssembly.Instance>,
   options: WasmAvifAcceleratorOptions = {},
 ): ImageCodecAccelerator => {
+  const minimumPixels = options.minimumPixels ?? 16384
+  if (!Number.isSafeInteger(minimumPixels) || minimumPixels < 1)
+    throw new Error('AVIF WASM minimumPixels must be a positive integer')
   let kernel: Promise<AvifKernels | undefined> | undefined
+  let auxiliaryKernel: typeof kernel
   const loadSelected = async () => {
     const variant = options.variant ?? 'auto'
     if (variant === 'scalar') return loadAvifKernels(() => load('scalar'))
@@ -680,7 +727,7 @@ export const createWasmAvifAcceleratorWithLoader = (
   const prepare = async (restoration: Av1DeferredRestoration, availableBytes: number) => {
     if (
       restoration.header.upscaledWidth > maxWidth ||
-      availableBytes < maximumMemoryBytes ||
+      availableBytes < maximumAvifWasmBytes ||
       typeof WebAssembly !== 'object'
     )
       return undefined
@@ -693,7 +740,7 @@ export const createWasmAvifAcceleratorWithLoader = (
     // Include the largest bounded prefix backup on an execution failure.
     if (
       width > maxWidth ||
-      availableBytes < maximumMemoryBytes + width * 3 * 96 + 12 * frame.header.frameHeight ||
+      availableBytes < maximumAvifWasmBytes + width * 3 * 96 + 12 * frame.header.frameHeight ||
       (!hasCdefStrength(frame.header) &&
         !frame.header.loopFilterLevels.some(Boolean) &&
         !frame.header.segmentation.enabled) ||
@@ -715,6 +762,58 @@ export const createWasmAvifAcceleratorWithLoader = (
         async createDecoder(source, limits, options) {
           const { createAvifDecoder } = await import('../../codecs/avif-decode.ts')
           let available = true
+          const prepareTiles: PrepareAvifTiles = async (sequence, frame, bytes, filteredBudget) => {
+            if (typeof WebAssembly !== 'object') return undefined
+            try {
+              const { tileWorkingBytes, filteredTileWorkingBytes } = await import(
+                '../../accelerator-entries/wasm-avif-tiles.ts'
+              )
+              const required = tileWorkingBytes(sequence, frame, minimumPixels)
+              if (!Number.isFinite(required)) return undefined
+              const classic = bytes >= Math.max(required, maximumAvifWasmBytes)
+              if (!classic && filteredBudget < filteredTileWorkingBytes(sequence, frame))
+                return undefined
+              kernel ??= loadSelected()
+              const tiles = await (await kernel)?.tiles?.(
+                sequence,
+                frame,
+                options?.tolerantDecoding === true,
+                filteredBudget,
+              )
+              // High-depth filtered reconstruction requires the bounded stream reader.
+              if (sequence.bitDepth === 10 && filteredBudget > 0 && !tiles?.filtered)
+                return undefined
+              return classic || tiles?.filtered ? tiles : undefined
+            } catch {
+              return undefined
+            }
+          }
+          // The first two instances are reused across decodes. Additional grid
+          // columns live only as long as this decoder and its bounded streams.
+          const extra: Promise<AvifKernels | undefined>[] = []
+          const context = async (slot: number, independent = false) => {
+            let selected: Promise<AvifKernels | undefined>
+            if (!independent && slot === 0) {
+              kernel ??= loadSelected()
+              selected = kernel
+            } else if (!independent && slot === 1) {
+              auxiliaryKernel ??= loadSelected()
+              selected = auxiliaryKernel
+            } else {
+              const index = independent ? slot : slot - 2
+              const existing = extra[index] ?? loadSelected()
+              extra[index] = existing
+              selected = existing
+            }
+            const k = await selected
+            if (!k?.tiles) return undefined
+            const { loadAlphaMerge } = await import('../../accelerator-entries/wasm-avif-alpha.ts')
+            return {
+              memory: k.memory,
+              tiles: k.tiles,
+              merge: loadAlphaMerge(k.exports, k.memory, k.workspaceAddress),
+            }
+          }
           return createAvifDecoder(
             source,
             limits,
@@ -724,6 +823,38 @@ export const createWasmAvifAcceleratorWithLoader = (
               prepareEarly(frame, bytes, () => {
                 available = false
               }),
+            prepareTiles,
+            async (inspection, limits) => {
+              if (typeof WebAssembly !== 'object') return undefined
+              const alpha = await import('../../accelerator-entries/wasm-avif-alpha.ts').catch(
+                () => undefined,
+              )
+              if (!alpha) return undefined
+              return alpha
+                .prepareAlphaDecoder(
+                  inspection,
+                  limits,
+                  minimumPixels,
+                  options?.tolerantDecoding === true,
+                  context,
+                )
+                .catch(() => undefined)
+            },
+            async (cells, limits) => {
+              if (typeof WebAssembly !== 'object') return undefined
+              const grid = await import('../../accelerator-entries/wasm-avif-grid.ts').catch(
+                () => undefined,
+              )
+              return grid
+                ?.prepareGridDecoder(
+                  cells,
+                  limits,
+                  minimumPixels,
+                  options?.tolerantDecoding === true,
+                  context,
+                )
+                .catch(() => undefined)
+            },
           )
         },
       }

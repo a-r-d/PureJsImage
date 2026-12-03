@@ -70,6 +70,36 @@ pub extern "C" fn prepare(
     capacity: u32,
     taps: u32,
 ) -> u32 {
+    prepare_filter(src, dst, channels, filtered, out, capacity, taps, false)
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn prepare_pairs(
+    src: u32,
+    dst: u32,
+    channels: u32,
+    filtered: u32,
+    out: u32,
+    capacity: u32,
+    taps: u32,
+) -> u32 {
+    if channels != 3 || filtered != 3 || dst % 2 != 0 || taps % 2 != 0 {
+        return 0;
+    }
+    prepare_filter(src, dst, channels, filtered, out, capacity, taps, true)
+}
+
+fn prepare_filter(
+    src: u32,
+    dst: u32,
+    channels: u32,
+    filtered: u32,
+    out: u32,
+    capacity: u32,
+    taps: u32,
+    pairs: bool,
+) -> u32 {
     if src == 0
         || dst == 0
         || capacity == 0
@@ -95,7 +125,7 @@ pub extern "C" fn prepare(
         + u64::from(src) * u64::from(channels)
         + u64::from(src) * 24
         + (u64::from(dst) + 1) * 4
-        + u64::from(taps) * 12
+        + u64::from(taps) * if pairs { 8 } else { 12 }
         + row * (u64::from(capacity) + 1) * 4
         + u64::from(capacity) * 20
         + u64::from(dst) * u64::from(out);
@@ -137,8 +167,8 @@ pub extern "C" fn prepare(
                 bytes: vec![0; rgba_dst * 4],
             }),
             rgb: vec![[0.; 3]; if filtered == 4 { 0 } else { src }],
-            offsets: vec![0; dst + 1],
-            indices: vec![0; taps],
+            offsets: vec![0; if pairs { dst / 2 + 1 } else { dst + 1 }],
+            indices: vec![0; if pairs { dst / 2 } else { taps }],
             weights: vec![0.; taps],
             ring: vec![0.; dst * filtered * capacity],
             vertical_indices: vec![0; capacity],
@@ -286,6 +316,65 @@ fn filter_horizontal<const SRC: usize, const DST: usize, const ALPHA: bool>(
     Some(())
 }
 
+// The two filters share a contiguous source interval, with zero weights for
+// omitted taps. Each lane accumulates one output in the original tap order.
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+fn filter_pairs(f: &mut Filter, slot: usize) -> Option<()> {
+    let stride = f.sum.len();
+    let row = f
+        .ring
+        .get_mut(slot.checked_mul(stride)?..)?
+        .get_mut(..stride)?;
+    let (pixels, _) = f.source.as_chunks::<3>();
+    for (rgb, pixel) in f.rgb.iter_mut().zip(pixels) {
+        *rgb = pixel.map(f64::from);
+    }
+    for ((out, bounds), &start) in row
+        .chunks_exact_mut(6)
+        .zip(f.offsets.windows(2))
+        .zip(&f.indices)
+    {
+        let weights = f.weights.get(bounds[0] as usize..bounds[1] as usize)?;
+        let (weights, tail) = weights.as_chunks::<2>();
+        if !tail.is_empty() {
+            return None;
+        }
+        let pixels = f.rgb.get(start as usize..)?.get(..weights.len())?;
+        use core::arch::wasm32::*;
+        let mut r = f64x2_splat(0.);
+        let mut g = f64x2_splat(0.);
+        let mut b = f64x2_splat(0.);
+        for (rgb, pair) in pixels.iter().zip(weights) {
+            // SAFETY: one v128 contains the two f64 coefficients in this pair.
+            let w = unsafe { v128_load(pair.as_ptr().cast()) };
+            r = f64x2_add(r, f64x2_mul(f64x2_splat(rgb[0]), w));
+            g = f64x2_add(g, f64x2_mul(f64x2_splat(rgb[1]), w));
+            b = f64x2_add(b, f64x2_mul(f64x2_splat(rgb[2]), w));
+        }
+        out.copy_from_slice(&[
+            f64x2_extract_lane::<0>(r) as f32,
+            f64x2_extract_lane::<0>(g) as f32,
+            f64x2_extract_lane::<0>(b) as f32,
+            f64x2_extract_lane::<1>(r) as f32,
+            f64x2_extract_lane::<1>(g) as f32,
+            f64x2_extract_lane::<1>(b) as f32,
+        ]);
+    }
+    Some(())
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizontal_pairs(slot: usize) -> u32 {
+    FILTER.with_borrow_mut(|f| {
+        (slot < f.capacity
+            && f.channels == 3
+            && f.offsets.len() == f.indices.len() + 1
+            && f.indices.len() * 6 == f.sum.len()
+            && filter_pairs(f, slot).is_some()) as u32
+    })
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn horizontal(slot: usize) -> u32 {
     FILTER.with_borrow_mut(|f| {
@@ -376,7 +465,45 @@ fn vertical_rgb_bytes(f: &mut Filter, count: usize) -> bool {
     }
     let mut out_of_range = i32x4_splat(0);
     f.sum.fill(0.);
-    for (i, &start) in starts[..count].iter().enumerate() {
+    // Two taps share the destination load and store. Add the two products
+    // in the original order to preserve the binary32 sum and its error bound.
+    let paired = count / 2 * 2;
+    for i in (0..paired).step_by(2) {
+        let weight_a = f.vertical_weights[i] as f32;
+        let weight_b = f.vertical_weights[i + 1] as f32;
+        let a = &f.ring[starts[i]..starts[i] + stride];
+        let b = &f.ring[starts[i + 1]..starts[i + 1] + stride];
+        let (a, a_tail) = a.as_chunks::<4>();
+        let (b, b_tail) = b.as_chunks::<4>();
+        let (sum, rest) = f.sum.as_chunks_mut::<4>();
+        for ((dest, va), vb) in sum.iter_mut().zip(a).zip(b) {
+            // SAFETY: each vector is one full four-channel chunk.
+            unsafe {
+                let va = v128_load(va.as_ptr().cast());
+                let vb = v128_load(vb.as_ptr().cast());
+                let limit = f32x4_splat(512.);
+                let bounded = v128_and(
+                    f32x4_le(f32x4_abs(va), limit),
+                    f32x4_le(f32x4_abs(vb), limit),
+                );
+                out_of_range = v128_or(out_of_range, v128_not(bounded));
+                let old = v128_load(dest.as_ptr().cast());
+                let after_a = f32x4_add(old, f32x4_mul(va, f32x4_splat(weight_a)));
+                v128_store(
+                    dest.as_mut_ptr().cast(),
+                    f32x4_add(after_a, f32x4_mul(vb, f32x4_splat(weight_b))),
+                );
+            }
+        }
+        for ((dest, &va), &vb) in rest.iter_mut().zip(a_tail).zip(b_tail) {
+            if !(va.abs() <= 512. && vb.abs() <= 512.) {
+                return false;
+            }
+            *dest += va * weight_a;
+            *dest += vb * weight_b;
+        }
+    }
+    for (i, &start) in starts[..count].iter().enumerate().skip(paired) {
         let weight = f.vertical_weights[i] as f32;
         let (src, tail) = f.ring[start..start + stride].as_chunks::<4>();
         let (sum, rest) = f.sum.as_chunks_mut::<4>();

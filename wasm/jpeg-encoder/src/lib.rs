@@ -1225,6 +1225,7 @@ fn write_huffman_signed<const CHROMA: bool, const AC: bool>(
     )
 }
 
+#[cfg(not(all(target_arch = "wasm32", feature = "simd")))]
 fn encode_block<const CHROMA: bool>(
     state: &mut State,
     coefficients: &[i32; 64],
@@ -1565,4 +1566,85 @@ pub extern "C" fn jpeg_encoder_finish() -> u32 {
 pub extern "C" fn jpeg_encoder_abort() {
     scratch().state.active = false;
     scratch().state.finished = true;
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+fn encode_block<const CHROMA: bool>(
+    state: &mut State,
+    coefficients: &[i32; 64],
+    previous: i32,
+) -> Result<i32, u32> {
+    let dc = coefficients[0];
+    let difference = dc - previous;
+    let category = magnitude(difference);
+    write_huffman_signed::<CHROMA, false>(state, category as usize, difference, category)?;
+    let mut occupied = scan_occupancy(coefficients) & !1;
+    let mut previous = 0;
+    while occupied != 0 {
+        let index = occupied.trailing_zeros() as usize;
+        occupied &= occupied - 1;
+        write_ac::<CHROMA>(state, index - previous - 1, coefficients[ZIG_ZAG[index]])?;
+        previous = index;
+    }
+    if previous < 63 {
+        write_huffman::<CHROMA, true>(state, 0)?;
+    }
+    Ok(dc)
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+#[inline(always)]
+fn write_ac<const CHROMA: bool>(
+    state: &mut State,
+    mut zeroes: usize,
+    coefficient: i32,
+) -> Result<(), u32> {
+    while zeroes >= 16 {
+        write_huffman::<CHROMA, true>(state, 0xf0)?;
+        zeroes -= 16;
+    }
+    let length = magnitude(coefficient);
+    write_huffman_signed::<CHROMA, true>(
+        state,
+        (zeroes << 4) | length as usize,
+        coefficient,
+        length,
+    )?;
+    Ok(())
+}
+
+// Map the four natural-order coefficient flags in each nibble to their
+// spectral positions. The entropy writer visits those positions in order.
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+const SCAN_BITS: [[u64; 16]; 16] = {
+    let mut output = [[0; 16]; 16];
+    let mut k = 0;
+    while k < 64 {
+        let natural = ZIG_ZAG[k];
+        let mut nibble = 0;
+        while nibble < 16 {
+            if nibble & (1 << (natural % 4)) != 0 {
+                output[natural / 4][nibble] |= 1u64 << k;
+            }
+            nibble += 1;
+        }
+        k += 1;
+    }
+    output
+};
+
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+fn scan_occupancy(coefficients: &[i32; 64]) -> u64 {
+    use core::arch::wasm32::*;
+    let mut occupied = 0;
+    for (r, row) in coefficients.as_chunks::<8>().0.iter().enumerate() {
+        // SAFETY: these two vectors cover exactly one coefficient row.
+        let left = unsafe { v128_load(row.as_ptr().cast()) };
+        let right = unsafe { v128_load(row.as_ptr().add(4).cast()) };
+        // Signed narrowing preserves every nonzero flag, including saturation.
+        let values = i16x8_narrow_i32x4(left, right);
+        let mask = i16x8_bitmask(i16x8_ne(values, i16x8_splat(0))) as usize;
+        occupied |= SCAN_BITS[2 * r][mask & 15] | SCAN_BITS[2 * r + 1][mask >> 4];
+    }
+    occupied
 }

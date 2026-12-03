@@ -752,3 +752,17 @@ test('rotates JPEG coefficients and normalizes retained EXIF', async ({ page }) 
   )
   expect(result.detail).toContain('Restored all source pixels')
 })
+
+test('draws TrueType and quarter-positioned WOFF/CFF glyphs on transparent pixels', async ({
+  page,
+}) => {
+  await harness(page)
+  const result = await page.evaluate(() => window.pureJsImageBrowserTests.drawText())
+  expect(result.detail).toContain('matched expected RGBA pixels')
+})
+
+test('round-trips quality-controlled AVIF through the native decoder', async ({ page }) => {
+  await harness(page)
+  const result = await page.evaluate(() => window.pureJsImageBrowserTests.avifLossyEncode())
+  expect(result.detail).toContain('neutral pixels matched')
+})

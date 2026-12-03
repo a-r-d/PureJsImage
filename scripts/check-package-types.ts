@@ -158,6 +158,8 @@ try {
     'dist/browser.js',
     'dist/hdr/index.js',
     'dist/hdr/index.d.ts',
+    'dist/text/index.js',
+    'dist/text/index.d.ts',
     'dist/codec-entries/jpegxl.js',
     'dist/codec-entries/jpegxl.d.ts',
     'dist/jpegxl.js',
@@ -243,6 +245,7 @@ try {
   }
   for (const entry of [
     './hdr',
+    './text',
     './codecs/jpegxl',
     './jpegxl',
     './geo',
@@ -304,6 +307,7 @@ try {
           'runtime.ts',
           'browser.ts',
           'hdr.ts',
+          'text.ts',
           'jpegxl-codec.ts',
           'jpegxl-specialized.ts',
           'worker.ts',
@@ -666,6 +670,18 @@ export const openScientific = async () => {
 `,
   )
   await writeFile(
+    join(consumerDirectory, 'text.ts'),
+    `import { createImageLibrary } from 'purejsimage/browser'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { loadFont, type TextFont } from 'purejsimage/text'
+export async function caption(fontBytes: ArrayBuffer, imageBytes: Uint8Array) {
+  const font: TextFont = loadFont(fontBytes)
+  const image = await createImageLibrary([pngCodec]).open(imageBytes)
+  return image.text('Caption', { font, size: 32 }).png().toUint8Array()
+}
+`,
+  )
+  await writeFile(
     join(consumerDirectory, 'hdr.ts'),
     `import { assembleGainMapJpeg, inspectGainMapImage, normalizeGainMapMetadata, openGainMapImage } from 'purejsimage/hdr'
 import type { GainMapComponentPreview, GainMapMetadata, GainMapProbeInspection, OpenedGainMapImage } from 'purejsimage/hdr'
@@ -833,6 +849,9 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     rejectHdrInputs: true,
   })
   const workerBytes = await assertPortableBundle('worker.ts', consumerDirectory)
+  await assertPortableBundle('text.ts', consumerDirectory, {
+    requiredPackageInputs: [/node_modules\/purejsimage\/dist\/text\/index\.js$/u],
+  })
   const hdrBytes = await assertPortableBundle('hdr.ts', consumerDirectory, {
     requiredPackageInputs: [/node_modules\/purejsimage\/dist\/hdr\/index\.js$/u],
   })

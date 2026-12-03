@@ -301,8 +301,8 @@ byte. The full-size tolerance remains zero.
 - [x] Gray, RGB, and RGBA pipeline input. Nonopaque RGBA preserves alpha by default.
   An explicit solid background flattens RGBA to opaque color.
 - [x] BT.709 RGB-to-YUV conversion and deterministic 4:2:0 subsampling
-- [ ] Quality control from the public 1-100 scale to AV1 quantization
-- [x] Deterministic full-superblock 4x4 partitioning with DC prediction and
+- [x] Quality from 1 to 100 controls luma and chroma quantization
+- [x] The lossless option preserves the original 4x4 DC prediction and
   lossless 4x4 transforms
 - [x] Reject widths above 4,096 pixels, heights above 65,536 pixels, and
   padded single-tile areas above 4,096 by 2,304 pixels
@@ -310,18 +310,26 @@ byte. The full-size tolerance remains zero.
 - [x] Explicit constrained gain-map output with an opaque sRGB SDR base, one
   independently coded one-channel map, one ISO tone-map item, `dimg`, `altr`,
   mandatory `ispe`, exact rationals, and avifgainmaputil 1.3.0 validation
-- [ ] Output-size and perceptual-quality benchmarks against libaom, rav1e, and
+- [x] Output-size, PSNR, SSIM, SSIMULACRA2 and Butteraugli comparisons against Sharp and jSquash
+- [ ] Further perceptual-quality benchmarks against rav1e and
   SVT-AV1
 
 ### Encoder compatibility improvements
 
 - [x] Lossless 8-bit monochrome alpha auxiliary with an `auxl` reference and alpha URN
-- [ ] Lossless AVIF encoding
+- [x] Independent lossy alpha quality from 1 to 100 with bounded 64-row encoding
+- [x] Lossless AV1 coding of the converted 4:2:0 planes with the lossless option
+- [ ] Pixel-lossless RGB encoding
 - [ ] YUV 4:4:4 and 4:2:2 output
 - [ ] 10-bit and 12-bit output
 - [ ] Wide-gamut and HDR color signaling
-- [ ] Adaptive partition, prediction, transform, and quantizer decisions
-- [ ] Loop-filter, CDEF, and restoration decisions
+- [x] Rate-distortion selection of 4x4 to 32x32 square partitions and transforms
+- [x] DC, directional, smooth, Paeth and chroma-from-luma predictors
+- [x] DCT, ADST and sparse luma identity transforms with quantization matrices
+- [x] Two to eight luma or chroma palette colors on screened graphics blocks
+- [x] Per-superblock delta-Q from local activity on photographic content
+- [x] Deblocking and CDEF strength selection from bounded reconstruction samples
+- [ ] Loop restoration search
 - [ ] Multi-tile and grid output for large images
 - [x] EXIF item and compatible RGB ICC profile writing when explicitly preserved
 - [ ] XMP and other metadata writing or preservation
@@ -365,9 +373,9 @@ byte. The full-size tolerance remains zero.
   post-filter metadata; padded full-frame YUV remains an explicit fallback
 - [x] Constrained encode checks dimensions, pixel count, estimated padded YUV
   working state, AV1 single-tile width, and padded superblock area before allocation
-- [x] Constrained encode retains padded target and reconstructed YUV 4:2:0
-  planes and frame-wide coefficient contexts. Transparent output adds a padded
-  alpha target and a second encoded tile. It needs no source-sized RGBA copy.
+- [x] Lossy color and optional lossy alpha use 64-row bands and block scratch.
+  Default exact alpha adds one padded byte per pixel. Lossless color retains
+  padded full-frame YUV planes. Both compressed tiles are kept for container writing.
 - [x] Measure the checksum-pinned 3840x2160 8x2-tile deblock-plus-CDEF fixture
   in three isolated cold processes: median absolute peak RSS 165,031,936 bytes,
   RSS growth 61,734,912 bytes, external growth 33,290,386 bytes, and
@@ -592,6 +600,8 @@ byte. The full-size tolerance remains zero.
 
 Current measurements and compatibility details are recorded in:
 
+- [Lossy AVIF rate and quality measurements](benchmark/results/avif-lossy-encode-2026-12-02.json)
+- [Lossy AVIF rate and quality curves](benchmark/results/avif-lossy-encode-2026-12-02.png)
 - [`benchmark/results/avif-research-baseline-2026-08-06.md`](benchmark/results/avif-research-baseline-2026-08-06.md)
 - [`benchmark/results/avif-phase-b1-bitstream-2026-08-06.md`](benchmark/results/avif-phase-b1-bitstream-2026-08-06.md)
 - [`benchmark/results/avif-phase-b2-restricted-decode-2026-08-06.md`](benchmark/results/avif-phase-b2-restricted-decode-2026-08-06.md)

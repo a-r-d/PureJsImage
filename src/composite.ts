@@ -7,6 +7,7 @@ import {
   isByteColorFormat,
   type PixelBlock,
   type PixelFormat,
+  type PixelRowFilter,
   normalizedPixelFormat,
   normalizePixelBlocks,
   pixelStorage,
@@ -164,30 +165,38 @@ export async function* compositePixelBlocks(
       block.release?.()
     }
   }
-  const channels = pixelStorage(format).channels
-  const stride = width * channels
   yield* filterPixelRows(
     blocks,
     width,
     height,
     format,
     0,
-    (_taps, center, { data }, offset, y) => {
-      data.set(center.data.subarray(0, stride), offset)
-      if (y >= y0 && y < y1) {
-        const start = (y - y0) * overlayStride
-        blendRow(
-          data,
-          offset + x0 * channels,
-          overlay.subarray(start, start + overlayStride),
-          opacity,
-          channels,
-          sourceChannels,
-        )
-      }
-    },
+    overlayRowFilter(width, format, x0, y0, y1, opacity, sourceChannels, (y) =>
+      overlay.subarray(y * overlayStride, (y + 1) * overlayStride),
+    ),
     abort.signal,
     y0,
     y1,
   )
+}
+
+/** Blend one clipped source row into the existing filter's output row. */
+export function overlayRowFilter(
+  width: number,
+  format: PixelFormat,
+  left: number,
+  top: number,
+  bottom: number,
+  opacity: number,
+  sourceChannels: 1 | 3 | 4,
+  row: (y: number) => Uint8Array,
+): PixelRowFilter {
+  const channels = pixelStorage(format).channels
+  const stride = width * channels
+  return (_taps, center, { data }, offset, y) => {
+    data.set(center.data.subarray(0, stride), offset)
+    if (y >= top && y < bottom) {
+      blendRow(data, offset + left * channels, row(y - top), opacity, channels, sourceChannels)
+    }
+  }
 }

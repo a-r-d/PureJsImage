@@ -13,10 +13,10 @@ import type { ImageLimitOptions, ImageLimits } from './limits.ts'
 import { resolveLimits } from './limits.ts'
 import type {
   AvifEncodeOptions,
-  BmpEncodeOptions,
   BlurOptions,
+  BmpEncodeOptions,
   CompositeOptions,
-  ModulateOptions,
+  TextOptions,
   ConvertPixelFormatOptions,
   CropOptions,
   GifEncodeOptions,
@@ -25,6 +25,7 @@ import type {
   JpegEncodeOptions,
   JpegXlEncodeOptions,
   LutOptions,
+  ModulateOptions,
   NetpbmEncodeOptions,
   PamEncodeOptions,
   PbmEncodeOptions,
@@ -43,14 +44,10 @@ import type {
   WindowOptions,
 } from './pipeline.ts'
 import {
-  validateJpegCoefficientOptions,
-  metadataSelection,
-  planJpegCoefficients,
   createAvifEncodeOperation,
-  createBmpEncodeOperation,
   createBlurOperation,
+  createBmpEncodeOperation,
   createCompositeOperation,
-  createModulateOperation,
   createConvertPixelFormatOperation,
   createCropOperation,
   createGifEncodeOperation,
@@ -59,6 +56,7 @@ import {
   createJpegEncodeOperation,
   createJpegXlEncodeOperation,
   createLutOperation,
+  createModulateOperation,
   createNetpbmEncodeOperation,
   createPngEncodeOperation,
   createQoiEncodeOperation,
@@ -69,7 +67,11 @@ import {
   createTiffEncodeOperation,
   createWebpEncodeOperation,
   createWindowOperation,
+  metadataSelection,
+  planJpegCoefficients,
   planMetadata,
+  prepareText,
+  validateJpegCoefficientOptions,
 } from './pipeline.ts'
 import type { CollectedOutput, ImageRuntime } from './runtime.ts'
 import type { ImageSink } from './sink.ts'
@@ -299,6 +301,12 @@ export class Image<Input, Output extends Uint8Array> {
     return this.#append(createCompositeOperation(overlay, options, this.#context.limits))
   }
 
+  text(value: string, options: TextOptions): Image<Input, Output> {
+    const prepare = options?.font?.[prepareText]
+    if (typeof prepare !== 'function') throw invalidInput('Expected a loaded font')
+    return this.#append(prepare(value, options))
+  }
+
   blur(options?: BlurOptions): Image<Input, Output> {
     return this.#append(createBlurOperation(options))
   }
@@ -341,42 +349,30 @@ export class Image<Input, Output extends Uint8Array> {
   encode(format: 'tiff', options?: TiffEncodeOptions): Image<Input, Output>
   encode(format: 'webp', options?: WebpEncodeOptions): Image<Input, Output>
   encode(
-    format:
-      | 'avif'
-      | 'bmp'
-      | 'gif'
-      | 'hdr'
-      | 'ico'
-      | 'jpeg'
-      | 'jpegxl'
-      | 'netpbm'
-      | 'png'
-      | 'qoi'
-      | 'tga'
-      | 'tiff'
-      | 'webp',
-    options:
-      | AvifEncodeOptions
-      | BmpEncodeOptions
-      | GifEncodeOptions
-      | HdrEncodeOptions
-      | IcoEncodeOptions
-      | JpegEncodeOptions
-      | JpegXlEncodeOptions
-      | NetpbmEncodeOptions
-      | PngEncodeOptions
-      | QoiEncodeOptions
-      | TgaEncodeOptions
-      | TiffEncodeOptions
-      | WebpEncodeOptions = {},
+    ...args:
+      | [format: 'avif', options?: AvifEncodeOptions | undefined]
+      | [format: 'bmp', options?: BmpEncodeOptions | undefined]
+      | [format: 'gif', options?: GifEncodeOptions | undefined]
+      | [format: 'hdr', options?: HdrEncodeOptions | undefined]
+      | [format: 'ico', options?: IcoEncodeOptions | undefined]
+      | [format: 'jpeg', options?: JpegEncodeOptions | undefined]
+      | [format: 'jpegxl', options?: JpegXlEncodeOptions | undefined]
+      | [format: 'netpbm', options?: NetpbmEncodeOptions | undefined]
+      | [format: 'png', options?: PngEncodeOptions | undefined]
+      | [format: 'qoi', options?: QoiEncodeOptions | undefined]
+      | [format: 'tga', options?: TgaEncodeOptions | undefined]
+      | [format: 'tiff', options?: TiffEncodeOptions | undefined]
+      | [format: 'webp', options?: WebpEncodeOptions | undefined]
   ): Image<Input, Output> {
-    if (format === 'avif') {
-      return this.#append(
-        createAvifEncodeOperation(
-          'background' in options ? { background: options.background } : {},
-        ),
-      )
+    if (args[0] === 'avif') return this.avif(args[1])
+    if (args[0] === 'tga') {
+      const { alpha, rle } = args[1] ?? {}
+      return this.tga({
+        ...(alpha === undefined ? {} : { alpha }),
+        ...(rle === undefined ? {} : { rle }),
+      })
     }
+    const [format, options = {}] = args
     if (format === 'hdr') {
       return this.#append(
         createHdrEncodeOperation({
@@ -488,14 +484,7 @@ export class Image<Input, Output extends Uint8Array> {
         }),
       )
     }
-    if (format === 'tga') {
-      return this.#append(
-        createTgaEncodeOperation({
-          ...('alpha' in options && options.alpha !== undefined ? { alpha: options.alpha } : {}),
-          ...('rle' in options && options.rle !== undefined ? { rle: options.rle } : {}),
-        }),
-      )
-    }
+
     if (format === 'tiff') {
       return this.#append(
         createTiffEncodeOperation({

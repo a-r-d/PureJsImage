@@ -2448,6 +2448,24 @@ describe('AVIF constrained encode', () => {
     return PNG.sync.write(image)
   }
 
+  it('reconstructs DC-predicted samples across wrapped rows and partial edge blocks', async () => {
+    const width = 19
+    const height = 157
+    const pixels = new Uint8Array(width * height * 4)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const start = (y * width + x) * 4
+        const gray = (x * 17 + y * 11) & 255
+        pixels.fill(gray, start, start + 3)
+        pixels[start + 3] = 255
+      }
+    }
+    const encoded = await (await Image.open(rgbaPng(width, height, pixels))).avif().toBuffer()
+    const decoded = PNG.sync.read(await (await Image.open(encoded)).png().toBuffer())
+    const reference = await sharp(encoded).ensureAlpha().raw().toBuffer()
+    expect(decoded.data).toEqual(reference)
+  })
+
   it('encodes deterministic single-tile YUV 4:2:0 output accepted by independent decoders', async () => {
     const width = 9
     const height = 7
@@ -2462,9 +2480,11 @@ describe('AVIF constrained encode', () => {
       }
     }
     const input = rgbaPng(width, height, data)
-    const output = await (await Image.open(input)).avif({ background: '#204060' }).toBuffer()
+    const output = await (await Image.open(input))
+      .avif({ background: '#204060', lossless: true })
+      .toBuffer()
     const encoded = await (await Image.open(input))
-      .encode('avif', { background: '#204060' })
+      .encode('avif', { background: '#204060', lossless: true })
       .toBuffer()
     const metadata = await (await Image.open(output)).metadata()
     const portable = PNG.sync.read(await (await Image.open(output)).png().toBuffer())
@@ -2517,7 +2537,7 @@ describe('AVIF constrained encode', () => {
       }
     }
     const output = await (await Image.open(rgbaPng(width, height, data)))
-      .avif({ background: '#204060' })
+      .avif({ background: '#204060', lossless: true })
       .toBuffer()
     const decoded = await sharp(output).metadata()
 
@@ -2534,13 +2554,13 @@ describe('AVIF constrained encode', () => {
       Uint8Array.from([255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0]),
     )
     const white = await sharp(
-      await (await Image.open(input)).avif({ background: '#ffffff' }).toBuffer(),
+      await (await Image.open(input)).avif({ background: '#ffffff', lossless: true }).toBuffer(),
     )
       .ensureAlpha()
       .raw()
       .toBuffer()
     const black = await sharp(
-      await (await Image.open(input)).avif({ background: '#000000' }).toBuffer(),
+      await (await Image.open(input)).avif({ background: '#000000', lossless: true }).toBuffer(),
     )
       .ensureAlpha()
       .raw()
@@ -2560,14 +2580,16 @@ describe('AVIF constrained encode', () => {
       for (let x = 0; x < width; x++) {
         data.set([x * 3, 130 + y, 240 - x, 255], (y * width + x) * 4)
       }
-    const opaque = await (await Image.open(rgbaPng(width, height, data))).avif().toBuffer()
+    const opaque = await (await Image.open(rgbaPng(width, height, data)))
+      .avif({ lossless: true })
+      .toBuffer()
     expect(createHash('sha256').update(opaque).digest('hex')).toBe(
       '15cb014cb106f7facd28dc2980eb40441287b87bfb478d708808ac91855a3c73',
     )
     // The first four rows stay opaque, exercising lazy allocation after padding.
     for (let i = 4 * width; i < width * height; i++) data[i * 4 + 3] = i % 256
     const image = await Image.open(rgbaPng(width, height, data))
-    const encoded = await image.avif().toBuffer()
+    const encoded = await image.avif({ lossless: true }).toBuffer()
     expect(encoded.byteLength).toBeLessThan(opaque.byteLength + width * height + 512)
     expect(await image.avif().metadata()).toMatchObject({ hasAlpha: true })
     expect(await image.avif({ background: '#ffffff' }).metadata()).toMatchObject({

@@ -42,6 +42,48 @@ size and reader blocks. `npm run size:check` measures the current targets withou
 `npm run package-metrics:check` checks the committed JSON and README surfaces without running the
 performance benchmark suite.
 
+## Encoder file size and visual quality
+
+The [quality charts](https://purejsimage.com/quality/) compare JPEG, WebP, AVIF and JPEG XL
+on Tundra, Fox, Kodak 03, a logo flattened on white, and a screenshot of the JPEG XL workbench.
+The generator verifies each source SHA-256. Sharp resizes each input once with Lanczos3 and
+supplies the same opaque sRGB samples to every encoder.
+
+From the repository root, install the locked dev dependencies and prepare missing corpus files
+with `npm run fixtures:prepare`. Use the [pinned libjxl revision](jpegxl/oracles.ts) for the
+two native metric tools. From a libjxl v0.12.0 checkout with its build dependencies, run:
+
+```sh
+cmake -S . -B build-m7-metrics -DCMAKE_BUILD_TYPE=Release -DJPEGXL_ENABLE_TOOLS=ON
+cmake --build build-m7-metrics --target ssimulacra2 butteraugli_main
+```
+
+Set `QUALITY_METRICS_DIR` to the absolute path to that build's `tools` directory. The default
+is `.tmp/jpegxl-oracles/libjxl-v0.12.0/source/build-m7-metrics/tools` in the main checkout.
+
+```sh
+npm run quality:curves
+npm run docs:build
+```
+
+The complete sweep replaces `docs-astro/src/data/quality-curves.json` after all measurements
+finish. For a single format, run `npm run quality:curves -- --format avif` (or `jpeg`, `webp`,
+`jxl`). This writes `.tmp/quality-curves/avif.json` and leaves the published sweep in place.
+
+The report includes package versions, source and raster hashes, each output hash and byte
+count, and all three scores. Sharp decodes JPEG, WebP and AVIF. libjxl in wasm-vips decodes JPEG XL.
+SSIMULACRA2 and Butteraugli use the pinned libjxl tools. Butteraugli is the maximum distance
+at the default 80-nit SDR setting. PSNR uses all three 8-bit RGB channels
+and is recorded as `"Infinity"` for exact pixels. A null setting means the encoder was called
+with its quality and mode options omitted. PureJsImage AVIF gets a quality sweep when its two
+endpoint encodes differ. For JPEG XL, PureJsImage uses lossy distance from 25 to 0.25 and also
+measures the default lossless mode.
+
+For each SSIMULACRA2 target (50, 70 and 90), the report interpolates log bytes between adjacent
+settings. It keeps the smallest estimate if a curve crosses the target more than once.
+An actual default can match a target exactly. Targets outside the sweep are null.
+The JSON contains no encode timings.
+
 ## Principles
 
 * Benchmark complete decode-transform-encode workloads, not isolated pixel

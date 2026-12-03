@@ -29,6 +29,7 @@ import {
 import {
   normalizedPixelFormat,
   normalizePixelBlocks,
+  filterPixelRows,
   type PixelBlock,
   type PixelFormat,
   pixelStorage,
@@ -419,6 +420,22 @@ const applyRowFilter = (
   options: PipelineExecutionOptions,
 ): AsyncIterable<PixelBlock> => {
   switch (operation.type) {
+    case 'text': {
+      const mask = operation.render(width, height, context.limits, format)
+      return mask
+        ? filterPixelRows(
+            blocks,
+            width,
+            height,
+            format,
+            0,
+            mask.filter,
+            options.signal,
+            mask.top,
+            mask.bottom,
+          )
+        : blocks
+    }
     case 'composite':
       return compositePixelBlocks(blocks, width, height, format, operation, context, options)
     case 'sharpen':
@@ -441,6 +458,7 @@ const notForAnimation = new Set([
   'modulate',
   'sharpen',
   'composite',
+  'text',
   'convertPixelFormat',
 ])
 

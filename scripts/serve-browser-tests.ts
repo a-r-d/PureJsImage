@@ -699,6 +699,10 @@ await copyFile(
   resolve(fixtureDirectory, 'xiph-alpha-limited-8bpc-2048x2048.avif'),
 )
 await copyFile(
+  'benchmark/corpus/files/avif/linku-plum-10bpc-alpha-full.avif',
+  resolve(fixtureDirectory, 'linku-plum-10bpc-alpha-full.avif'),
+)
+await copyFile(
   'benchmark/corpus/files/avif/alpha-full-10bpc-64x48.avif',
   resolve(fixtureDirectory, 'alpha-full-10bpc-64x48.avif'),
 )

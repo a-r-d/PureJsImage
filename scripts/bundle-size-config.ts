@@ -262,6 +262,13 @@ const staticPureJsImageTargets = (): readonly BundleTarget[] => [
     splitOutput: 'chunks',
   }),
   sourceTarget({
+    id: 'text',
+    implementation: 'pure-javascript',
+    name: 'TrueType text rendering',
+    packageExport: 'purejsimage/text',
+    sourceEntries: ['./src/text/index.ts'],
+  }),
+  sourceTarget({
     id: 'hdr',
     implementation: 'pure-javascript',
     name: 'HDR Surgery',

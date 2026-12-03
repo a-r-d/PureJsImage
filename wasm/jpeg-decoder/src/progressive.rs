@@ -85,6 +85,10 @@ pub extern "C" fn jpeg_progressive_scan(
     if blocks > 10 {
         return ERROR_CONFIGURATION;
     }
+    #[cfg(all(target_arch = "wasm32", feature = "simd"))]
+    if scan.high != 0 && scan.end - scan.start >= 16 {
+        prepare_spectral_mask(&mut s.spectral_mask, scan);
+    }
     s.scan = scan;
     s.state.bit_count = 0;
     s.state.bits = 0;
@@ -114,7 +118,49 @@ fn correct(s: &mut Scratch, coefficient: &mut i16, bit: i32) -> Result<(), u32> 
     Ok(())
 }
 
+// Only AC refinement needs this map. Prepare the selected spectral band once
+// per scan, leaving baseline decoding independent of the lookup table.
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+fn prepare_spectral_mask(table: &mut [[u64; 16]; 16], scan: Scan) {
+    for (group, masks) in table.iter_mut().enumerate() {
+        masks.fill(0);
+        for (k, &natural) in ZIG_ZAG
+            .iter()
+            .enumerate()
+            .take(scan.end + 1)
+            .skip(scan.start)
+        {
+            if natural / 4 == group {
+                let bit = 1 << (natural % 4);
+                for (nibble, entry) in masks.iter_mut().enumerate() {
+                    if nibble & bit != 0 {
+                        *entry |= 1u64 << k;
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+fn refinement_mask(block: &[i16], table: &[[u64; 16]; 16]) -> u64 {
+    use core::arch::wasm32::*;
+    let mut nonzero = 0;
+    for (r, row) in block.as_chunks::<8>().0.iter().enumerate() {
+        // SAFETY: each chunk is one complete row of eight coefficients.
+        let values = unsafe { v128_load(row.as_ptr().cast()) };
+        let mask = i16x8_bitmask(i16x8_ne(values, i16x8_splat(0))) as usize;
+        nonzero |= table[2 * r][mask & 15] | table[2 * r + 1][mask >> 4];
+    }
+    nonzero
+}
+
 fn decode_ac(s: &mut Scratch, block: &mut [i16], scan: Scan) -> Result<(), u32> {
+    #[cfg(all(target_arch = "wasm32", feature = "simd"))]
+    let mut occupied = (scan.high != 0 && scan.end - scan.start >= 16)
+        .then(|| refinement_mask(block, &s.spectral_mask));
+    #[cfg(not(all(target_arch = "wasm32", feature = "simd")))]
+    let mut occupied: Option<u64> = None;
     let bit = 1i32 << scan.low;
     let mut k = scan.start;
     if s.scan.eob == 0 {
@@ -153,18 +199,41 @@ fn decode_ac(s: &mut Scratch, block: &mut [i16], scan: Scan) -> Result<(), u32> 
                 }
                 _ => return Err(ERROR_ENTROPY),
             };
-            while k <= scan.end {
-                let coef = &mut block[ZIG_ZAG[k]];
-                if *coef != 0 {
-                    correct(s, coef, bit)?;
-                } else if zeros == 0 {
-                    break;
-                } else {
-                    zeros -= 1;
+            if let Some(mask) = &mut occupied {
+                loop {
+                    let next = mask.trailing_zeros() as usize;
+                    let gap = next - k;
+                    if zeros < gap || (size == 0 && zeros == gap) {
+                        k += zeros;
+                        break;
+                    }
+                    if next > scan.end {
+                        k = scan.end + 1;
+                        break;
+                    }
+                    zeros -= gap;
+                    let coefficient = ZIG_ZAG
+                        .get(next)
+                        .and_then(|&index| block.get_mut(index))
+                        .ok_or(ERROR_ENTROPY)?;
+                    correct(s, coefficient, bit)?;
+                    *mask &= *mask - 1;
+                    k = next + 1;
                 }
-                k += 1;
-                if size == 0 && zeros == 0 {
-                    break;
+            } else {
+                while k <= scan.end {
+                    let coef = &mut block[ZIG_ZAG[k]];
+                    if *coef != 0 {
+                        correct(s, coef, bit)?;
+                    } else if zeros == 0 {
+                        break;
+                    } else {
+                        zeros -= 1;
+                    }
+                    k += 1;
+                    if size == 0 && zeros == 0 {
+                        break;
+                    }
                 }
             }
             if size != 0 {
@@ -177,7 +246,13 @@ fn decode_ac(s: &mut Scratch, block: &mut [i16], scan: Scan) -> Result<(), u32> 
         }
     }
     if s.scan.eob != 0 {
-        if scan.high != 0 {
+        if let Some(mut mask) = occupied {
+            while mask != 0 {
+                let k = mask.trailing_zeros() as usize;
+                correct(s, &mut block[ZIG_ZAG[k]], bit)?;
+                mask &= mask - 1;
+            }
+        } else if scan.high != 0 {
             for &idx in &ZIG_ZAG[k..=scan.end] {
                 if block[idx] != 0 {
                     correct(s, &mut block[idx], bit)?;

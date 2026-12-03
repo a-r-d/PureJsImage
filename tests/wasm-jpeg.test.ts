@@ -354,6 +354,80 @@ describe('Rust/WASM JPEG accelerator', () => {
     },
   )
 
+  it.each([artifactUrl, simdDecoderArtifactUrl])(
+    'refines sparse coefficients across a zero run and a two-block EOB run',
+    async (url) => {
+      const instance = await instantiateArtifact(url)
+      const memory = memoryExport(instance)
+      const input = memory.buffer.byteLength
+      memory.grow(1)
+      const bytes = new Uint8Array(memory.buffer)
+      const ptr = (name: string) => numberExport(instance, `jpeg_decoder_${name}_ptr`)()
+      bytes[ptr('horizontal_sampling')] = 1
+      bytes[ptr('vertical_sampling')] = 1
+      // Four three-bit codes: EOB, 16 zeros, two zeros plus a new AC, and a two-block EOB run.
+      bytes[ptr('ac_counts') + 2] = 4
+      bytes.set([0, 0xf0, 0x21, 0x10], ptr('ac_symbols'))
+      expect(numberExport(instance, 'jpeg_progressive_scan')(1, 63, 1, 0, 1, 0, 0)).toBe(0)
+      const positions = [1, 9, 17, 27, 29, 63] // spectral positions 1, 4, 8, 24, 40 and 63
+      const values = [2, -2, 4, -4, 2, -2]
+      const tile = new Int16Array(memory.buffer, input + 64, 128)
+      for (const [i, pos] of positions.entries()) tile[pos] = values[i] ?? 0
+      tile[64 + 63] = 6
+      const expected = tile.slice()
+      expected[1] = 3
+      expected[9] = -3
+      expected[2] = 1 // the new AC is in spectral position 5
+      expected[27] = -5
+      expected[63] = -3
+      expected[127] = 7
+      const bits = ['010', '1', '11', '001', '0', '011', '0', '101', '1'].join('').padEnd(24, '1')
+      let length = 0
+      for (let i = 0; i < 3; i++) {
+        const value = Number.parseInt(bits.slice(i * 8, i * 8 + 8), 2)
+        bytes[input + length++] = value
+        if (value === 0xff) bytes[input + length++] = 0
+      }
+      expect(
+        numberExport(instance, 'jpeg_progressive_batch')(
+          input,
+          length,
+          1,
+          tile.byteOffset,
+          128,
+          2,
+          0,
+        ),
+      ).toBe(2)
+      expect(tile).toEqual(expected)
+    },
+  )
+
+  it('rebuilds the sparse refinement mask for each spectral band', async () => {
+    const instance = await instantiateArtifact(simdDecoderArtifactUrl)
+    const memory = memoryExport(instance)
+    const input = memory.buffer.byteLength
+    memory.grow(1)
+    const bytes = new Uint8Array(memory.buffer)
+    const ptr = (name: string) => numberExport(instance, `jpeg_decoder_${name}_ptr`)()
+    bytes[ptr('horizontal_sampling')] = 1
+    bytes[ptr('vertical_sampling')] = 1
+    bytes[ptr('ac_counts')] = 1
+    bytes[ptr('ac_symbols')] = 0
+    bytes[input] = 0b0100_0000 // EOB followed by one correction bit.
+    const tile = new Int16Array(memory.buffer, input + 64, 64)
+    tile[1] = 4
+    tile[63] = 8
+    const scan = numberExport(instance, 'jpeg_progressive_scan')
+    const batch = numberExport(instance, 'jpeg_progressive_batch')
+    expect(scan(1, 32, 1, 0, 1, 0, 0)).toBe(0)
+    expect(batch(input, 1, 1, tile.byteOffset, 64, 1, 0)).toBe(1)
+    expect([tile[1], tile[63]]).toEqual([5, 8])
+    expect(scan(33, 63, 1, 0, 1, 0, 0)).toBe(0)
+    expect(batch(input, 1, 1, tile.byteOffset, 64, 1, 0)).toBe(1)
+    expect([tile[1], tile[63]]).toEqual([5, 9])
+  })
+
   it('enforces progressive coefficient limits before loading WASM', async () => {
     const { output } = await encodePixels(jpegCodec, 'rgb8', '444', 0, 97, 65, undefined, true)
     let loads = 0
@@ -658,6 +732,68 @@ describe('Rust/WASM JPEG accelerator', () => {
     }
   })
 
+  it('replaces short AC entries when an instance switches Huffman tables', async () => {
+    const segment = (marker: number, values: readonly number[]): number[] => [
+      255,
+      marker,
+      (values.length + 2) >> 8,
+      (values.length + 2) & 255,
+      ...values,
+    ]
+    const fixture = (long: boolean): Uint8Array => {
+      const counts = new Array<number>(16).fill(0)
+      counts[0] = 1
+      counts[long ? 8 : 1] = 1
+      counts[long ? 9 : 2] = 1
+      const ac = long
+        ? { one: '100000000', run: '1000000010', end: '0', symbols: [0, 1, 240] }
+        : { one: '0', run: '10', end: '110', symbols: [1, 240, 0] }
+      let bits = ''
+      for (let block = 0; block < 48; block++) {
+        bits += '0'
+        if (block % 3 === 1) bits += ac.run
+        if (block % 3 !== 0) bits += ac.one + (block % 2 === 0 ? '0' : '1')
+        bits += ac.end
+      }
+      bits = bits.padEnd(Math.ceil(bits.length / 8) * 8, '1')
+      const bytes: number[] = []
+      for (let index = 0; index < bits.length; index += 8) {
+        const byte = Number.parseInt(bits.slice(index, index + 8), 2)
+        bytes.push(byte)
+        if (byte === 255) bytes.push(0)
+      }
+      return Uint8Array.from([
+        255,
+        216,
+        ...segment(219, [0, ...new Uint8Array(64).fill(8)]),
+        ...segment(192, [8, 0, 8, 0, 128, 3, 1, 17, 0, 2, 17, 0, 3, 17, 0]),
+        ...segment(196, [0, 1, ...new Uint8Array(15), 0, 16, ...counts, ...ac.symbols]),
+        ...segment(218, [3, 1, 0, 2, 0, 3, 0, 0, 63, 0]),
+        ...bytes,
+        255,
+        217,
+      ])
+    }
+    const short = fixture(false)
+    const long = fixture(true)
+    const expected = await decodeInput(jpegCodec, short)
+    expect(await decodeInput(jpegCodec, long)).toEqual(expected)
+    for (const [key, url] of [
+      ['decoder', artifactUrl],
+      ['simdDecoder', simdDecoderArtifactUrl],
+    ] as const) {
+      const instance = await instantiateArtifact(url)
+      const codec = createWasmJpegAcceleratorWithLoaders(
+        { [key]: async () => instance },
+        { minimumPixels: 1 },
+      ).accelerate(jpegCodec)
+      for (const input of [short, long, short]) {
+        expect(await decodeInput(codec, input)).toEqual(expected)
+        expect(numberExport(instance, 'jpeg_decoder_next')()).toBe(1)
+      }
+    }
+  })
+
   it('preserves half-byte rounding on a half-size coefficient block', async () => {
     const instance = await instantiateArtifact(simdDecoderArtifactUrl)
     const call = (name: string, ...args: number[]) =>
@@ -709,21 +845,46 @@ describe('Rust/WASM JPEG accelerator', () => {
     expect(call('next')).toBe(1)
   })
 
-  it('matches 4:2:2 chroma interpolation at SIMD group boundaries', async () => {
-    const instance = await instantiateArtifact(simdDecoderArtifactUrl)
-    const codec = createWasmJpegAcceleratorWithLoaders(
-      { simdDecoder: async () => instance },
-      { minimumPixels: 1 },
-    ).accelerate(jpegCodec)
-    for (const width of [16, 17, 18, 32, 33, 34, 65, 66]) {
-      const { output } = await encodePixels(jpegCodec, 'rgb8', '422', 3, width, 19)
-      for (const scaleDenominator of [1, 2, 4] as const) {
-        const request = { scaleDenominator }
-        expect(await decodeInput(codec, output, request)).toEqual(
-          await decodeInput(jpegCodec, output, request),
-        )
-        expect(numberExport(instance, 'jpeg_decoder_next')()).toBe(1)
+  it.each(['420', '422'] as const)(
+    'matches %s chroma interpolation at SIMD group boundaries',
+    async (sampling) => {
+      const instance = await instantiateArtifact(simdDecoderArtifactUrl)
+      const codec = createWasmJpegAcceleratorWithLoaders(
+        { simdDecoder: async () => instance },
+        { minimumPixels: 1 },
+      ).accelerate(jpegCodec)
+      for (const width of [16, 17, 18, 32, 33, 34, 65, 66]) {
+        const { output } = await encodePixels(jpegCodec, 'rgb8', sampling, 3, width, 19)
+        for (const scaleDenominator of [1, 2, 4] as const) {
+          const request = { scaleDenominator }
+          expect(await decodeInput(codec, output, request)).toEqual(
+            await decodeInput(jpegCodec, output, request),
+          )
+          expect(numberExport(instance, 'jpeg_decoder_next')()).toBe(1)
+        }
       }
+    },
+  )
+
+  it('keeps predictors across discarded 4:4:4 crop blocks in both WASM decoders', async () => {
+    // No restart markers: the selected blocks depend on the earlier DC differences.
+    const { output } = await encodePixels(jpegCodec, 'rgb8', '444', 0, 191, 125)
+    const request = { x: 37, y: 23, width: 35, height: 17, scaleDenominator: 2 } as const
+    const expected = await decodeInput(jpegCodec, output, request)
+    for (const [key, url] of [
+      ['decoder', artifactUrl],
+      ['simdDecoder', simdDecoderArtifactUrl],
+    ] as const) {
+      const instance = await instantiateArtifact(url)
+      const codec = createWasmJpegAcceleratorWithLoaders(
+        { [key]: async () => instance },
+        { minimumPixels: 1 },
+      ).accelerate(jpegCodec)
+      expect(await decodeInput(codec, output, request)).toEqual(expected)
+      expect(
+        numberExport(instance, 'jpeg_decoder_output_y')() +
+          numberExport(instance, 'jpeg_decoder_output_height')(),
+      ).toBe(request.height)
     }
   })
 
@@ -977,6 +1138,70 @@ describe('Rust/WASM JPEG accelerator', () => {
     await encoder.finish()
     expect(sink.toUint8Array()).toEqual(output)
     expect(numberExport(instance, 'jpeg_encoder_output_length')()).toBeGreaterThan(0)
+  })
+
+  it('encodes isolated AC coefficients at every spectral position across restart markers', async () => {
+    const width = 64
+    const pixels = new Uint8Array(width * width)
+    // Each 8x8 block contains its own cosine frequency. The first is constant.
+    for (let y = 0; y < width; y++) {
+      for (let x = 0; x < width; x++) {
+        const u = x >> 3
+        const v = y >> 3
+        const horizontal = Math.cos(((2 * (x % 8) + 1) * u * Math.PI) / 16)
+        const vertical = Math.cos(((2 * (y % 8) + 1) * v * Math.PI) / 16)
+        const amplitude = (u + v) % 2 === 0 ? 80 : -80
+        pixels[y * width + x] = Math.round(128 + amplitude * horizontal * vertical)
+      }
+    }
+    const encode = async (codec: ImageCodec): Promise<Uint8Array> => {
+      const sink = new Uint8ArraySink()
+      const encoder = await codec.createEncoder?.(sink, {
+        width,
+        height: width,
+        pixelFormat: 'gray8',
+        options: { quality: 70, restartInterval: 3 },
+      })
+      if (!encoder) throw new Error('Missing grayscale JPEG encoder')
+      await encoder.write({
+        data: pixels,
+        format: 'gray8',
+        x: 0,
+        y: 0,
+        width,
+        height: width,
+        stride: width,
+      })
+      await encoder.finish()
+      return sink.toUint8Array()
+    }
+    const expected = await encode(jpegCodec)
+    const jpeg = await parseJpegCoefficientImage(
+      new MemorySource(expected),
+      defaultImageLimits,
+      16_384,
+    )
+    const component = jpeg?.components[0]
+    if (!component) throw new Error('Missing grayscale coefficient plane')
+    for (let frequency = 0; frequency < 64; frequency++) {
+      const start = frequency * 64
+      expect(component.coefficients[start + frequency]).not.toBe(0)
+      expect(
+        component.coefficients.subarray(start + 1, start + 64).filter((value) => value !== 0),
+      ).toHaveLength(frequency === 0 ? 0 : 1)
+    }
+    for (const [key, url] of [
+      ['encoder', scalarEncoderArtifactUrl],
+      ['simdEncoder', simdEncoderArtifactUrl],
+    ] as const) {
+      const instance = await instantiateArtifact(url)
+      const codec = createWasmJpegAcceleratorWithLoaders(
+        { [key]: async () => instance },
+        { minimumEncodePixels: 1 },
+      ).accelerate(jpegCodec)
+      expect(await encode(codec)).toEqual(expected)
+      expect(numberExport(instance, 'jpeg_encoder_output_length')()).toBeGreaterThan(0)
+    }
   })
 
   it.each([

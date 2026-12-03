@@ -1,5 +1,3 @@
-import { createWasmAvifAccelerator } from '../src/accelerator-entries/wasm-avif-browser.ts'
-import { createWasmAvifAcceleratorWithLoader } from '../src/accelerators/wasm/avif.ts'
 import {
   generatedDigitalMicrographEelsFixture,
   generatedDigitalMicrographFixture,
@@ -22,10 +20,12 @@ import {
 } from '../benchmark/tia-ser/generated-fixture.ts'
 import { createGeneratedVeloxEmdFixture } from '../benchmark/velox-emd/generated-fixture.ts'
 import { createGeneratedVeloxSpectrumFixture } from '../benchmark/velox-emd/generated-spectrum-fixture.ts'
+import { createWasmAvifAccelerator } from '../src/accelerator-entries/wasm-avif-browser.ts'
 import { createWasmJpegAccelerator } from '../src/accelerator-entries/wasm-jpeg-browser.ts'
 import { createWasmPngAccelerator } from '../src/accelerator-entries/wasm-png-browser.ts'
 import { createWasmResizeAccelerator } from '../src/accelerator-entries/wasm-resize-browser.ts'
 import { createWasmWebpAccelerator } from '../src/accelerator-entries/wasm-webp-browser.ts'
+import { createWasmAvifAcceleratorWithLoader } from '../src/accelerators/wasm/avif.ts'
 import { createWasmJpegAcceleratorWithLoaders } from '../src/accelerators/wasm/jpeg.ts'
 import { createWasmPngAcceleratorWithLoaders } from '../src/accelerators/wasm/png.ts'
 import { createWasmResizeAcceleratorWithLoader } from '../src/accelerators/wasm/resize.ts'
@@ -44,6 +44,8 @@ import { jpegxlCodec } from '../src/codec-entries/jpegxl.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createTiffCodec, tiffCodec } from '../src/codec-entries/tiff.ts'
 import { encodeWebpAnimation, openWebpAnimation, webpCodec } from '../src/codec-entries/webp.ts'
+import { parseAv1FrameObus } from '../src/codecs/av1-frame.ts'
+import { inspectAvifBitstreams } from '../src/codecs/avif.ts'
 import { crc32 } from '../src/codecs/crc32.ts'
 import { acceleratePngCodec, type PngDecodeAcceleration } from '../src/codecs/png.ts'
 import { geoZarrReader } from '../src/geo/readers/geozarr/index.ts'
@@ -1738,6 +1740,48 @@ const canvasPixels = async (bytes: Uint8Array, type = 'image/png'): Promise<Uint
   context.drawImage(bitmap, 0, 0)
   bitmap.close()
   return context.getImageData(0, 0, canvas.width, canvas.height).data
+}
+
+const drawText = async (): Promise<BrowserWorkflowResult> => {
+  const { loadFont, loadFontAsync } = await import('../src/text/index.ts')
+  const { textFontFixture, woffFixture } = await import('../tests/text-font-fixture.ts')
+  const font = loadFont(textFontFixture().buffer)
+  const canvas = new OffscreenCanvas(20, 20)
+  canvas.getContext('2d')?.clearRect(0, 0, 20, 20)
+  const image = await images.open(await canvas.convertToBlob())
+  const bytes = await image
+    .text('C', { font, size: 16, left: 0, top: 0, color: '#ff0000', opacity: 0.5 })
+    .png()
+    .toUint8Array()
+  const pixels = await canvasPixels(bytes)
+  for (const [x, y, alpha] of [
+    [0, 4, 128],
+    [10, 8, 128],
+    [10, 7, 0],
+    [12, 8, 0],
+  ] as const) {
+    const i = (y * 20 + x) * 4
+    if (pixels[i + 3] !== alpha || (alpha && pixels[i] !== 255))
+      throw new Error('Unexpected text pixel')
+  }
+  const cff = await loadFontAsync(await woffFixture(textFontFixture({ cff: { cid: 3 } })))
+  const fractional = await image
+    .text('AA', { font: cff, size: 10, left: 0, top: 0, color: '#ff0000' })
+    .png()
+    .toUint8Array()
+  const coverage = await canvasPixels(fractional)
+  for (const [x, alpha] of [
+    [5, 0],
+    [6, 191],
+    [11, 64],
+  ] as const) {
+    if (coverage[(20 * 4 + x) * 4 + 3] !== alpha)
+      throw new Error('Unexpected WOFF/CFF quarter-pixel coverage')
+  }
+  return {
+    detail: 'TrueType and WOFF/CFF glyphs matched expected RGBA pixels',
+    outputBytes: bytes.length,
+  }
 }
 
 const sharpenComposite = async (): Promise<BrowserWorkflowResult> => {
@@ -4407,7 +4451,9 @@ const webpLossyDecode = async (): Promise<BrowserWorkflowResult> => {
 
 const avifEncode = async (): Promise<BrowserWorkflowResult> => {
   const input = await fetchBytes('/fixtures/alpha.png')
-  const encoded = await (await images.open(input)).avif({ background: '#204060' }).toUint8Array()
+  const encoded = await (await images.open(input))
+    .avif({ background: '#204060', lossless: true })
+    .toUint8Array()
   const metadata = await (await images.open(encoded)).metadata()
   if (
     metadata.format !== 'avif' ||
@@ -4448,6 +4494,76 @@ const avifEncode = async (): Promise<BrowserWorkflowResult> => {
   return {
     detail: `first-party AVIF encode round-tripped through portable and browser-native decoders (maximum RGB difference ${maximumRgbDifference})`,
     outputBytes: encoded.byteLength,
+  }
+}
+
+const avifLossyEncode = async (): Promise<BrowserWorkflowResult> => {
+  const canvas = new OffscreenCanvas(67, 73)
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('2D OffscreenCanvas context is unavailable')
+  const input = context.createImageData(canvas.width, canvas.height)
+  for (let y = 0; y < canvas.height; y++)
+    for (let x = 0; x < canvas.width; x++) {
+      const offset = (y * canvas.width + x) * 4,
+        gray = (x * 13 + y * 7 + (x ^ y)) & 255
+      input.data[offset] = gray
+      input.data[offset + 1] = gray
+      input.data[offset + 2] = gray
+      input.data[offset + 3] = (x * 7 + y * 3) & 255
+    }
+  context.putImageData(input, 0, 0)
+  const source = await images.open(await canvas.convertToBlob({ type: 'image/png' }))
+  const output = await source.avif({ quality: 46, background: '#404040' }).toUint8Array()
+  const fine = await source.encode('avif', { quality: 95, background: '#404040' }).toUint8Array()
+  if ((await sha256(output)) === (await sha256(fine)))
+    throw new Error('AVIF quality did not change the file')
+  const portable = await portablePngPixels(await (await images.open(output)).png().toUint8Array())
+  const native = await browserPixels(output, 'image/avif')
+  if ((await sha256(portable)) !== (await sha256(native)))
+    throw new Error('Lossy neutral AVIF pixels differ')
+  for (let y = 0; y < canvas.height; y++)
+    for (let x = 0; x < canvas.width; x++) {
+      const p = (y * canvas.width + x) * 4
+      const shade = 18 + 70 * (((x >> 1) + (y >> 2)) & 3)
+      input.data.fill(shade, p, p + 3)
+      input.data[p + 3] = y < 64 ? 255 : (x * 9 + y * 3) & 255
+    }
+  context.putImageData(input, 0, 0)
+  const graphic = await images.open(await canvas.convertToBlob({ type: 'image/png' }))
+  const encoded = await graphic.avif({ quality: 80, alpha: 55 }).toUint8Array()
+  const pixels = await portablePngPixels(await (await images.open(encoded)).png().toUint8Array())
+  const nativeGraphic = await browserPixels(encoded, 'image/avif')
+  for (let p = 0; p < pixels.length; p += 4) {
+    if (pixels[p + 3] !== nativeGraphic[p + 3]) throw new Error('Lossy AVIF alpha differs')
+    if (pixels[p + 3] === 255 && Math.abs((pixels[p] ?? 0) - (nativeGraphic[p] ?? 0)) > 1)
+      throw new Error('AVIF palette gray samples differ')
+  }
+  const mixed = new OffscreenCanvas(193, 79)
+  const mixedContext = mixed.getContext('2d')
+  if (!mixedContext) throw new Error('Missing mixed texture canvas context')
+  const raster = mixedContext.createImageData(mixed.width, mixed.height)
+  for (let y = 0; y < mixed.height; y++)
+    for (let x = 0; x < mixed.width; x++) {
+      const p = (y * mixed.width + x) * 4
+      const shade =
+        ((x >> 6) + (y >> 6)) % 3 === 0 ? (17 * x + 97 * y + 7 * (x ^ y)) & 255 : 72 + (x & 63)
+      raster.data.fill(shade, p, p + 3)
+      raster.data[p + 3] = 255
+    }
+  mixedContext.putImageData(raster, 0, 0)
+  const adaptiveInput = await images.open(await mixed.convertToBlob({ type: 'image/png' }))
+  const adaptive = await adaptiveInput.avif({ quality: 57 }).toUint8Array()
+  const inspection = await inspectAvifBitstreams(new MemorySource(adaptive))
+  const color = inspection.codedImages.find((image) => image.role === 'color')
+  if (!color || !parseAv1FrameObus(color.sequence, color.obus).header.deltaQPresent)
+    throw new Error('Mixed texture AVIF did not signal adaptive quantization')
+  const decoded = await portablePngPixels(await (await images.open(adaptive)).png().toUint8Array())
+  if ((await sha256(decoded)) !== (await sha256(await browserPixels(adaptive, 'image/avif'))))
+    throw new Error('Mixed texture AVIF reconstruction differs from the native decoder')
+  return {
+    detail:
+      'Lossy AVIF neutral pixels matched the native decoder across adaptive quantizers, palettes and alpha',
+    outputBytes: output.length,
   }
 }
 
@@ -5595,6 +5711,77 @@ const failureCleanup = async (): Promise<BrowserWorkflowResult> => {
   }
 }
 
+const wasmAvifCellRecovery = async (): Promise<void> => {
+  for (const [file, kernel] of [
+    ['colors-animated-8bpc-alpha-exif-xmp.avif', 'avif_merge_alpha'],
+    ['linku-plum-10bpc-alpha-full.avif', 'avif_merge_alpha_10'],
+    ['libaom-lossy-multitile-yuv420-256x256.avif', 'avif_tile_band'],
+    ['sofa_grid1x5_420.avif', 'avif_restore_band'],
+    ['self-guided-10bpc-yuv444-320x192.avif', 'avif_restore_band'],
+  ] as const) {
+    const source = new MemorySource(await fetchBytes(`/fixtures/${file}`))
+    const options = { frame: 0, tolerantDecoding: true }
+    const request = { x: 3, y: 1, width: 141, height: 123 }
+    const reference = await avifCodec.createDecoder?.(source, defaultImageLimits, options)
+    if (!reference) throw new Error('Missing reference AVIF decoder')
+    for (const variant of ['scalar', 'simd'] as const) {
+      let published = 0,
+        failed = 0,
+        calls = 0
+      const fallback = createWasmAvifAcceleratorWithLoader(
+        async () => {
+          const { exports } = await instantiateWasm(
+            variant === 'simd' ? '/avif-decoder-simd.wasm' : '/avif-decoder.wasm',
+          )
+          const run = exports[kernel]
+          if (typeof run !== 'function') throw new Error(`Missing ${kernel}`)
+          return {
+            exports: {
+              ...exports,
+              [kernel]: (...args: number[]) => {
+                const status: unknown = run(...args)
+                if (status === 0) calls++
+                if (published && !failed) {
+                  failed++
+                  throw new WebAssembly.RuntimeError('Interrupted after a published AVIF block')
+                }
+                return status
+              },
+            },
+          }
+        },
+        { variant, minimumPixels: 1 },
+      )
+      for (const accelerator of [
+        createWasmAvifAccelerator({ variant, minimumPixels: 1 }),
+        fallback,
+      ]) {
+        published = 0
+        const decoder = await accelerator
+          .accelerate(avifCodec)
+          .createDecoder?.(source, defaultImageLimits, options)
+        if (!decoder) throw new Error('Missing accelerated AVIF decoder')
+        const expected = reference.decode(request)[Symbol.asyncIterator]()
+        for await (const block of decoder.decode(request)) {
+          const row = await expected.next()
+          if (
+            row.done ||
+            block.y !== published ||
+            block.height !== row.value.height ||
+            block.data.length !== row.value.data.length ||
+            !block.data.every((v, i) => v === row.value.data[i])
+          )
+            throw new Error(`AVIF ${variant} output differs for ${file} at row ${published}`)
+          published += block.height
+        }
+        if (!(await expected.next()).done || published !== request.height)
+          throw new Error(`Missing AVIF rows for ${file}`)
+      }
+      if (failed !== 1 || !calls) throw new Error(`AVIF ${kernel} recovery did not run on ${file}`)
+    }
+  }
+}
+
 const wasmAvif = async (): Promise<BrowserWorkflowResult> => {
   const bytes = await fetchBytes('/fixtures/post-filter-restoration-units-300x130.avif')
   let simdBands = 0
@@ -5650,6 +5837,80 @@ const wasmAvif = async (): Promise<BrowserWorkflowResult> => {
   }
   if (simdBands === 0 || completed !== 6 || failures !== 1 || attempts.join() !== 'simd,scalar')
     throw new Error('AVIF band fallback was not exercised')
+  const width = 73,
+    height = 421
+  const input = new Uint8ArraySink()
+  const encoder = await avifCodec.createEncoder?.(input, {
+    width,
+    height,
+    pixelFormat: 'gray8',
+    options: {},
+  })
+  if (!encoder) throw new Error('Missing AVIF encoder')
+  await encoder.write({
+    x: 0,
+    y: 0,
+    width,
+    height,
+    stride: width,
+    format: 'gray8',
+    data: Uint8Array.from(
+      { length: width * height },
+      (_, i) => (i % width) * 3 + Math.floor(i / width),
+    ),
+  })
+  await encoder.finish()
+  const source = new MemorySource(input.toUint8Array())
+  for (const variant of ['scalar', 'simd'] as const) {
+    let emitted = 0,
+      failed = 0,
+      bands = 0
+    const accelerator = createWasmAvifAcceleratorWithLoader(
+      async () => {
+        const { exports } = await instantiateWasm(
+          variant === 'simd' ? '/avif-decoder-simd.wasm' : '/avif-decoder.wasm',
+        )
+        const run = exports.avif_tile_band
+        if (typeof run !== 'function') throw new Error('Missing AVIF tile kernel')
+        return {
+          exports: {
+            ...exports,
+            avif_tile_band: (y: number) => {
+              if (emitted) {
+                failed++
+                throw new WebAssembly.RuntimeError('interrupted tile')
+              }
+              const status: unknown = run(y)
+              if (status === 0) bands++
+              return status
+            },
+          },
+        }
+      },
+      { variant },
+    )
+    const reference = await avifCodec.createDecoder?.(source, defaultImageLimits)
+    const accelerated = await accelerator
+      .accelerate(avifCodec)
+      .createDecoder?.(source, defaultImageLimits)
+    if (!reference || !accelerated) throw new Error('Missing AVIF decoder')
+    const rows = reference.decode()[Symbol.asyncIterator]()
+    for await (const block of accelerated.decode()) {
+      const expected = await rows.next()
+      if (
+        expected.done ||
+        block.y !== expected.value.y ||
+        block.height !== expected.value.height ||
+        block.data.length !== expected.value.data.length ||
+        !block.data.every((v, i) => v === expected.value.data[i])
+      )
+        throw new Error('AVIF tile replay changed output')
+      emitted++
+    }
+    if (!(await rows.next()).done || failed !== 1 || bands < 2)
+      throw new Error('AVIF tile replay was not exercised')
+  }
+  await wasmAvifCellRecovery()
   return {
     detail: 'Automatic and scalar AVIF bands and mid-image fallback matched TypeScript',
     outputBytes: expected.length,
@@ -5684,6 +5945,7 @@ const harness: BrowserCompatibilityHarness = Object.freeze({
   avifAnimationKeySamples,
   avifAlphaStraight,
   avifEncode,
+  avifLossyEncode,
   avifBoundedAlphaRows,
   avifBoundedRows,
   avifBoundedResize,
@@ -5761,6 +6023,7 @@ const harness: BrowserCompatibilityHarness = Object.freeze({
   pngAlphaPipeline,
   pngPaletteOutput,
   sharpenComposite,
+  drawText,
   gifAndIcoOutput,
   animatedWebpOutput,
   nativePngPrecision,

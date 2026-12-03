@@ -1,0 +1,167 @@
+---
+import {
+  chartLogSizeRange,
+  chartScores,
+  encodedSweepKey,
+} from '../../../benchmark/quality/model.ts'
+import type report from '../data/quality-curves.json'
+import TableWrap from './TableWrap.astro'
+
+interface Props {
+  id: string
+  name: string
+  dimensions: string
+  format: string
+  series: (typeof report.charts)[number]['series']
+}
+const { id, name, dimensions, format, series } = Astro.props
+const inks: Record<string, readonly [string, string, string]> = {
+  'PureJsImage TS': ['#5144bb', '#b9acff', ''],
+  'PureJsImage WASM': ['#97369c', '#f492ed', '6 5'],
+  Sharp: ['#9d4015', '#ffa870', ''],
+  jSquash: ['#006b65', '#66dccc', '8 4'],
+  ImageScript: ['#8c3353', '#ff9dbd', '9 3'],
+  'wasm-vips': ['#23629b', '#85c6ff', '3 3'],
+  Jimp: ['#5a6d15', '#cbda73', ''],
+  'image-js': ['#855a0d', '#ebc16e', '7 3'],
+  'jpeg-js': ['#48525e', '#c6d0d8', '2 4'],
+  'ts-avif': ['#526b1a', '#b4d978', '7 4'],
+}
+const all = series.flatMap((s) => s.points)
+const range = chartLogSizeRange(all)
+const x = (bytes: number) =>
+  range ? (100 * (Math.log10(bytes / 1024) - range.min)) / (range.max - range.min) : 0
+const y = (score: number) => (100 * (chartScores.max - score)) / (chartScores.max - chartScores.min)
+const xs: number[] = []
+if (range) {
+  for (let e = Math.floor(range.min); e <= Math.ceil(range.max); e++) {
+    for (const multiple of [1, 2, 5]) {
+      const tick = multiple * 10 ** e
+      if (Math.log10(tick) >= range.min && Math.log10(tick) <= range.max) xs.push(tick)
+    }
+  }
+}
+const ys = [chartScores.min, 30, 40, 50, 60, 70, 80, 90, chartScores.max]
+const rows = series.map((s) => {
+  const sweep = s.points.filter((p) => p.setting !== null)
+  const defaultPoint = s.points.find((p) => p.setting === null)
+  if (!defaultPoint) throw new Error(`Missing default for ${s.encoder}`)
+  const matches = sweep
+    .filter((p) => p.encodedSha256 === defaultPoint.encodedSha256)
+    .map((p) => p.setting)
+  const defaultLabel = matches.length
+    ? `Default (matches ${s.parameter} ${matches.join(', ')})`
+    : 'Default'
+  return { ...s, sweep, defaultPoint, defaultLabel }
+})
+const lines = Array.from(
+  Map.groupBy(rows, (s) => encodedSweepKey(s.points)).values(),
+  (members) => {
+    const primary = members.find((s) => s.encoder === 'jpeg-js') ?? members[0]
+    if (!primary) throw new Error('Empty encoder group')
+    const ink = inks[primary.encoder]
+    if (!ink) throw new Error(`Missing chart style for ${primary.encoder}`)
+    const others = members.filter((s) => s !== primary).map((s) => s.encoder)
+    const label = others.length ? `${primary.encoder} (${others.join(', ')})` : primary.encoder
+    const coords = (p: typeof primary.defaultPoint) =>
+      `${x(p.bytes).toFixed(3)},${y(p.ssimulacra2).toFixed(3)}`
+    const visible = (p: typeof primary.defaultPoint) =>
+      p.ssimulacra2 >= chartScores.min && p.ssimulacra2 <= chartScores.max
+    const defaults: { point: typeof primary.defaultPoint; names: string[] }[] = []
+    for (const { encoder, defaultPoint } of members) {
+      if (!visible(defaultPoint)) continue
+      const marker = defaults.find((d) => d.point.encodedSha256 === defaultPoint.encodedSha256)
+      if (marker) marker.names.push(encoder)
+      else defaults.push({ point: defaultPoint, names: [encoder] })
+    }
+    return {
+      label,
+      ink: `light-dark(${ink[0]}, ${ink[1]})`,
+      dash: ink[2],
+      defaults,
+      path: primary.sweep.map((p, i) => `${i ? 'L' : 'M'}${coords(p)}`).join(' '),
+      dots: primary.sweep
+        .filter(visible)
+        .map((p) => `M${coords(p)}h0`)
+        .join(' '),
+    }
+  },
+)
+const integer = new Intl.NumberFormat('en-US')
+---
+
+<article class="quality-chart" aria-labelledby={id}>
+  <header>
+    <h3 id={id}>{name}</h3>
+    <span>{format} · {dimensions} px</span>
+  </header>
+  {range ? <div class="curve-frame">
+    <svg class="curve-plot" role="img" aria-labelledby={`${id}-title`} aria-describedby={`${id}-desc`}>
+      <title id={`${id}-title`}>{format} file size and visual quality for {name}</title>
+      <desc id={`${id}-desc`}>{series.length} encoders. Scores range from {chartScores.min} to {chartScores.max}. Smaller files are to the left. Diamonds mark defaults. The table below gives every point.</desc>
+      {ys.map(tick => <g>
+        <line class="curve-grid" x1="0" x2="100%" y1={`${y(tick)}%`} y2={`${y(tick)}%`}/>
+        <text class="curve-tick" text-anchor="end" x="-8" y={`${y(tick)}%`} dy=".35em">{tick}</text>
+      </g>)}
+      {xs.map(tick => <g>
+        <line class="curve-grid" x1={`${x(tick * 1024)}%`} x2={`${x(tick * 1024)}%`} y1="0" y2="100%"/>
+        <text class="curve-tick" text-anchor="middle" x={`${x(tick * 1024)}%`} y="100%" dy="1.45em">{Number(tick.toPrecision(3))}</text>
+      </g>)}
+      <line class="curve-axis" x1="0" x2="0" y1="0" y2="100%" />
+      <line class="curve-axis" x1="0" x2="100%" y1="100%" y2="100%" />
+      <text class="curve-label" x="0" y="-13">SSIMULACRA2</text>
+      <text class="curve-label" x="50%" y="100%" dy="3em" text-anchor="middle">File size (KiB, log scale)</text>
+      <defs><path id={`${id}-diamond`} d="M0,-5L5,0L0,5L-5,0Z" /></defs>
+      <svg width="100%" height="100%" overflow="hidden">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%">
+          {lines.filter(s => s.path).map(s => <path d={s.path} fill="none" stroke={s.ink} stroke-dasharray={s.dash} stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke" />)}
+          {lines.filter(s => s.dots).map(s => <path d={s.dots} stroke={s.ink} stroke-width="4" stroke-linecap="round" fill="none" vector-effect="non-scaling-stroke" />)}
+        </svg>
+        {lines.flatMap(s => s.defaults.map(({point, names}) =>
+          <use href={`#${id}-diamond`} x={`${x(point.bytes)}%`} y={`${y(point.ssimulacra2)}%`} fill={s.ink} stroke="var(--surface)" stroke-width="1">
+            <title>{names.join(', ')} default · {integer.format(point.bytes)} bytes · SSIMULACRA2 {point.ssimulacra2.toFixed(2)}</title>
+          </use>))}
+      </svg>
+    </svg>
+  </div> : <p>No measured points fall between {chartScores.min} and {chartScores.max} for this image.</p>}
+  <ul class="curve-legend" aria-label="Encoder legend">
+    {lines.map(s => <li><svg width="27" height="12" aria-hidden="true">{s.path
+      ? <path d="M0,6 H27" stroke={s.ink} stroke-width="3" stroke-dasharray={s.dash}/>
+      : <path d="M13.5,1L18.5,6L13.5,11L8.5,6Z" fill={s.ink}/>}</svg>{s.label}</li>)}
+    <li><svg width="14" height="12" aria-hidden="true"><path d="M7,1L12,6L7,11L2,6Z" fill="currentColor"/></svg>Default</li>
+  </ul>
+  <details>
+    <summary>Measured points ({all.length})</summary>
+    <TableWrap>
+      <table>
+        <caption>{format} measurements for {name}</caption>
+        <thead><tr><th scope="col">Encoder</th><th scope="col">Setting</th><th scope="col">Bytes</th><th scope="col">SSIMULACRA2</th><th scope="col">Butteraugli</th><th scope="col">PSNR (dB)</th></tr></thead>
+        {rows.map(s => <tbody>{s.points.map((p,i) => <tr>
+          {i === 0 && <th scope="rowgroup" rowspan={s.points.length}>{s.encoder}</th>}
+          <th scope="row">{p.setting === null ? s.defaultLabel : `${s.parameter} ${p.setting}`}</th>
+          <td>{integer.format(p.bytes)}</td><td>{p.ssimulacra2.toFixed(2)}</td><td>{p.butteraugli.toFixed(3)}</td><td>{typeof p.psnr === 'number' ? p.psnr.toFixed(2) : '∞ (exact)'}</td>
+        </tr>)}</tbody>)}
+      </table>
+    </TableWrap>
+  </details>
+</article>
+
+<style is:global>
+  .quality-chart { align-self: start; min-width: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); padding: clamp(.8rem, 2.3vw, 1.4rem); background: var(--surface); }
+  .quality-chart header { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1rem; }
+  .quality-chart h3 { font-size: 1.18rem; margin: 0; }
+  .quality-chart header span { color: var(--text-soft); font-size: .82rem; }
+  .quality-chart .curve-frame { padding: 2.2rem 1.1rem 3.25rem 2rem; }
+  .quality-chart .curve-plot { display: block; width: 100%; height: clamp(16.5rem, 32vw, 24rem); overflow: visible; }
+  .quality-chart .curve-grid { stroke: var(--line); }
+  .quality-chart .curve-axis { stroke: var(--text-soft); fill: none; }
+  .quality-chart .curve-tick, .quality-chart .curve-label { font: .875rem var(--font-sans); fill: var(--text); font-variant-numeric: tabular-nums; }
+  .quality-chart .curve-label { font-weight: 600; }
+  .quality-chart .curve-legend { display: flex; flex-wrap: wrap; gap: .35rem .9rem; padding: 0; list-style: none; margin: .3rem 0 .8rem; }
+  .quality-chart .curve-legend li { display: flex; align-items: center; gap: .36rem; font-size: .875rem; color: var(--text); }
+  .quality-chart details { border-top: 1px solid var(--line); margin-top: .8rem; padding-top: .65rem; }
+  .quality-chart summary { font-size: .875rem; }
+  .quality-chart table { font-variant-numeric: tabular-nums; }
+  .quality-chart caption { padding: .5rem; text-align: left; }
+  .quality-chart th[scope=rowgroup] { vertical-align: top; }
+</style>

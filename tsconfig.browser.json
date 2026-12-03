@@ -17,6 +17,7 @@
   },
   "files": [
     "src/browser.ts",
+    "src/text/index.ts",
     "src/scientific/browser.ts",
     "src/scientific/readers/all.ts",
     "src/geo/index.ts",

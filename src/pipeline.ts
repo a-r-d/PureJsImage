@@ -1,3 +1,4 @@
+import type { PixelRowFilter, PixelFormat } from './pixel.ts'
 import type { ImageCodec, ImageMetadata } from './codec.ts'
 import type { ConvertPixelFormatOptions } from './convert.ts'
 import { validateConvertPixelFormatOptions } from './convert.ts'
@@ -63,6 +64,39 @@ export interface CompositeOptions {
   readonly opacity?: number
 }
 
+/** A mask clipped to the current image, ready for the streaming row filter. */
+export interface TextMask {
+  readonly top: number
+  readonly bottom: number
+  readonly filter: PixelRowFilter
+}
+
+export type TextRenderer = (
+  width: number,
+  height: number,
+  limits: ImageLimits,
+  format: PixelFormat,
+) => TextMask | undefined
+
+// The font and image entries can be bundled independently.
+export const prepareText = Symbol.for('purejsimage.text')
+
+/** Reusable font handle returned by loadFont() from purejsimage/text. */
+export interface TextFont {
+  [prepareText](value: string, options: TextOptions): Extract<PipelineOperation, { type: 'text' }>
+}
+
+export interface TextOptions extends CompositeOptions {
+  readonly font: TextFont
+  /** Em size in pixels. */
+  readonly size: number
+  readonly color?: Background
+  readonly maxWidth?: number
+  readonly align?: 'left' | 'center' | 'right'
+  /** Distance in pixels between consecutive baselines. */
+  readonly lineHeight?: number
+}
+
 export interface BlurOptions {
   readonly sigma?: number
 }
@@ -84,6 +118,14 @@ export interface RotateOptions {
 }
 
 export interface AvifEncodeOptions {
+  /** Lossy color quality from 1 (coarsest quantization) to 100 (finest). Defaults to 72. */
+  quality?: number
+  /** 1 uses fast quantization (default). 2 refines chroma prediction angles and trades coefficient error against coded size. */
+  effort?: number
+  /** Use the original lossless AV1 coding of the 4:2:0 planes and exact alpha. */
+  lossless?: boolean
+  /** Optional lossy alpha quality from 1 to 100. Alpha is exact by default and in lossless mode. */
+  alpha?: number
   background?: Background
 }
 
@@ -300,6 +342,7 @@ export type PipelineOperation =
       readonly overlay: Uint8Array
       readonly options: Readonly<CompositeOptions & { gravity: CompositeGravity; opacity: number }>
     }
+  | { readonly type: 'text'; readonly render: TextRenderer }
   | { readonly type: 'grayscale' }
   | { readonly type: 'blur'; readonly options: Readonly<Required<BlurOptions>> }
   | { readonly type: 'modulate'; readonly options: Readonly<Required<ModulateOptions>> }
@@ -452,6 +495,14 @@ export const createCompositeOperation = (
     throw invalidInput('Expected encoded overlay bytes')
   }
   if (limits) validateInputSize(overlay.byteLength, limits)
+  return Object.freeze({
+    type: 'composite',
+    options: compositePlacement(options),
+    overlay: new Uint8Array(overlay),
+  })
+}
+
+export const compositePlacement = (options: CompositeOptions) => {
   validateTransformOptions(options)
   const { left, top, gravity = 'southeast', opacity = 1 } = options
   if ([left, top].some((offset) => offset !== undefined && !Number.isSafeInteger(offset))) {
@@ -459,14 +510,10 @@ export const createCompositeOperation = (
   }
   if (!compositeGravities.includes(gravity)) throw invalidInput('Invalid composite gravity')
   return Object.freeze({
-    type: 'composite',
-    overlay: new Uint8Array(overlay),
-    options: Object.freeze({
-      gravity,
-      opacity: finiteInRange('opacity', opacity, 0, 1),
-      ...(left !== undefined && { left }),
-      ...(top !== undefined && { top }),
-    }),
+    gravity,
+    opacity: finiteInRange('opacity', opacity, 0, 1),
+    ...(left !== undefined && { left }),
+    ...(top !== undefined && { top }),
   })
 }
 
@@ -495,7 +542,7 @@ export const createModulateOperation = (options: ModulateOptions = {}): Pipeline
 
 export type RowFilterOperation = Extract<
   PipelineOperation,
-  { type: 'blur' | 'sharpen' | 'modulate' | 'grayscale' | 'composite' }
+  { type: 'blur' | 'sharpen' | 'modulate' | 'grayscale' | 'composite' | 'text' }
 >
 
 export const isRowFilter = (operation: PipelineOperation): operation is RowFilterOperation =>
@@ -503,7 +550,8 @@ export const isRowFilter = (operation: PipelineOperation): operation is RowFilte
   operation.type === 'blur' ||
   operation.type === 'composite' ||
   operation.type === 'grayscale' ||
-  operation.type === 'modulate'
+  operation.type === 'modulate' ||
+  operation.type === 'text'
 
 export const createSharpenOperation = (options: SharpenOptions = {}): PipelineOperation => {
   validateTransformOptions(options)
@@ -617,6 +665,10 @@ const optionalBoolean = (name: string, value: boolean | undefined): void => {
 
 export const createAvifEncodeOperation = (options: AvifEncodeOptions): PipelineOperation => {
   validBackground(options.background)
+  optionalInteger('AVIF quality', options.quality, 1, 100)
+  optionalInteger('AVIF alpha quality', options.alpha, 1, 100)
+  optionalInteger('AVIF effort', options.effort, 1, 2)
+  optionalBoolean('AVIF lossless', options.lossless)
   return encodeOperation('avif', options)
 }
 

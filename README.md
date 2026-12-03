@@ -88,7 +88,7 @@ All formats below have a TypeScript implementation. WASM is optional and covers 
 | [GIF](gif-codec-support.md) | Yes | Yes | No | Any frame or every animated frame; static and animated output with 256-color palettes. |
 | [ICO](ico-codec-support.md) | Yes | Yes | No | One selected PNG or DIB icon on read; multi-size icon output. No CUR. |
 | [JPEG 2000 / JP2](jpeg2000-codec-support.md) | Yes | No | No | Static Part 1 JP2, 1–16-bit samples. No HTJ2K, JPX or encoding. |
-| [AVIF](avif-codec-support.md) | Yes | Limited | [8-bit deblocking, CDEF and loop restoration filters during row decoding](https://purejsimage.com/api/#wasm-acceleration) | Common 8/10/12-bit stills and alpha. Writes 8-bit YUV420 stills with optional lossless alpha. |
+| [AVIF](avif-codec-support.md) | Yes | Limited | [Eligible 8-bit monochrome, 4:2:0 and 4:4:4 stills decode in superblock rows across one or more tiles. Separate 8-bit and 10-bit alpha items decode alongside eligible color items and merge in straight or premultiplied form. Ordinary image grids stream eligible color and alpha cells. Filtered 10-bit 4:2:0 stills support deblocking, CDEF and Wiener restoration up to 2048 pixels wide. Filtered 10-bit 4:4:4 stills of that width support self-guided restoration. High-depth acceleration requires screen content tools to be disabled.](https://purejsimage.com/api/#wasm-acceleration) | Common 8/10/12-bit stills and alpha. Writes quality-controlled 8-bit monochrome and YUV 4:2:0 stills. Alpha is lossless by default. |
 | [JPEG XL](jpegxl-codec-support.md) | Stable common static | Stable lossless, static lossy and exact transcode | No | Lossless/static lossy, exact JPEG recovery, high-depth samples and separate animation APIs. Lossy animation is Experimental. |
 | [Radiance HDR / RGBE](hdr-codec-support.md) | Yes | Yes | No | RGBE decode to float32 RGB and RGBE output. No XYZE. |
 | [QOI](qoi-codec-support.md) | Yes | Yes | No | QOI v1 RGB/RGBA still images. |
@@ -196,6 +196,49 @@ await (await images.open("input.jpg"))
   .jpeg({ quality: 80 })
   .toFile("output.jpg");
 ```
+
+### Add text
+
+Load a TrueType (.ttf) or OpenType (.otf) font once and reuse it across images. Supply your own font as a
+`Uint8Array` or `ArrayBuffer`. In a browser, use `await file.arrayBuffer()` or
+the bytes from a fetch response.
+
+```ts
+import { readFile } from "node:fs/promises";
+import { loadFont } from "purejsimage/text";
+
+const font = loadFont(await readFile("caption.ttf"));
+await (await images.open("input.jpg"))
+  .resize({ width: 1200 })
+  .text("Alpine tundra", { font, size: 48, color: "#ffffff", left: 24, top: 16 })
+  .jpeg({ quality: 80 })
+  .toFile("captioned.jpg");
+```
+
+`size` is the em size in pixels, up to 4,096. `left` and `top` position the line box. Each overrides
+that axis of `gravity`, which defaults to `southeast`. Use `maxWidth` to wrap at spaces,
+`align` for left, center or right alignment, and `lineHeight` to set the distance between
+baselines in pixels. Long words can break between characters. The default color is black.
+Use `#RRGGBB` or `#RRGGBBAA` with an optional `opacity` from 0 to 1.
+
+For WOFF 1, use `await loadFontAsync(bytes)` from `purejsimage/text`. It also accepts
+TTF and OTF. Compressed WOFF tables require `DecompressionStream` in Node or the browser.
+
+Text runs in pipeline order on still images with 8-bit gray, RGB or straight-alpha RGBA rows. The renderer
+clips the coverage mask to visible text. It places glyphs at quarter-pixel horizontal positions.
+All sizes and positions share a cache of up to 1,024 glyph masks and 2 MiB of pixels per font.
+The input file and the expanded WOFF font must each fit within 32 MiB. A clipped mask can
+use up to 16 MiB. A string can contain up to 16,384 UTF-16 code units.
+
+The renderer reads simple and composite TrueType outlines, CFF 1 Type 2 outlines
+(including CID-keyed fonts), and Unicode cmap formats 4 and 12. Missing
+characters use glyph zero. Kerning supports horizontal `kern` format 0 and `GPOS` pair
+formats 1 and 2 that adjust the first glyph's advance in the default Latin or DFLT language system.
+Type 2 charstrings allow up to 48 operands on the stack, 10 nested subroutine calls and
+65,536 outline points per glyph. Accented `endchar` glyphs can use an ISOAdobe or
+custom name-keyed charset.
+Complex shaping, bidirectional layout, hinting, phantom-point attachments, color glyphs,
+font collections, CFF2 and WOFF2 are unsupported.
 
 ### In a browser
 
@@ -562,15 +605,15 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 23.1 KiB | 8.0 KiB | 7.2 KiB |
-| Common web codecs | 748.6 KiB | 279.6 KiB | 231.5 KiB |
-| All stable codecs | 1540.8 KiB | 543.2 KiB | 436.1 KiB |
-| Scientific platform | 221.3 KiB | 67.0 KiB | 56.6 KiB |
-| All scientific readers | 1309.1 KiB | 385.1 KiB | 308.0 KiB |
+| Core API | 23.2 KiB | 8.1 KiB | 7.3 KiB |
+| Common web codecs | 791.9 KiB | 297.7 KiB | 243.0 KiB |
+| All stable codecs | 1584.1 KiB | 560.6 KiB | 447.9 KiB |
+| Scientific platform | 221.8 KiB | 67.2 KiB | 56.6 KiB |
+| All scientific readers | 1309.1 KiB | 385.2 KiB | 307.9 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
-| All Geo readers | 651.0 KiB | 199.0 KiB | 161.8 KiB |
+| All Geo readers | 651.0 KiB | 199.0 KiB | 161.9 KiB |
 
-The extracted npm package is 9.3 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 10.1 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -581,13 +624,13 @@ Generated for purejsimage 0.19.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 23.1 KiB | 8.0 KiB | 7.2 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 748.6 KiB | 279.6 KiB | 231.5 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1540.8 KiB | 543.2 KiB | 436.1 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 221.3 KiB | 67.0 KiB | 56.6 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1309.1 KiB | 385.1 KiB | 308.0 KiB |
+| Core API initial chunk | `purejsimage` | 23.2 KiB | 8.1 KiB | 7.3 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 791.9 KiB | 297.7 KiB | 243.0 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1584.1 KiB | 560.6 KiB | 447.9 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 221.8 KiB | 67.2 KiB | 56.6 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1309.1 KiB | 385.2 KiB | 307.9 KiB |
 
-The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 394.2 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
+The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 998.5 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
 [Complete size and footprint tables →](https://purejsimage.com/performance/#package-footprint) · [Machine-readable package metrics](benchmark/generated/package-metrics.json)
 <!-- package-metrics:bundle:end -->

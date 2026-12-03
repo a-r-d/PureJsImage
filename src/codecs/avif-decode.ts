@@ -9,6 +9,7 @@ import {
   type Av1DecodedFrame,
   type Av1DeferredRestoration,
   type Av1EarlyFilter,
+  type Av1TileBands,
   av1ToRgbaRegion,
   decodeRestrictedAv1Intra,
   decodeRestrictedAv1IntraRows,
@@ -65,6 +66,25 @@ type PrepareAvifEarlyFilter = (
   frame: Av1Frame,
   availableBytes: number,
 ) => Promise<Av1EarlyFilter | undefined>
+
+export type AvifPreparedTiles = Av1TileBands & {
+  readonly filtered?: {
+    readonly create: (
+      aperture: PixelRegion,
+      color: NclxColor | undefined,
+      crop: typeof decodeRegion,
+      render?: (frame: Av1DecodedFrame, region: PixelRegion) => Uint8Array,
+    ) => ImageDecoder
+    readonly workingBytes: number
+  }
+}
+
+export type PrepareAvifTiles = (
+  sequence: Av1SequenceHeader,
+  frame: Av1Frame,
+  availableBytes: number,
+  filteredBudget: number,
+) => Promise<AvifPreparedTiles | undefined>
 
 const gainMapWeight = (metadata: AvifGainMapMetadata, hdrHeadroom = 0): number => {
   const base = rationalValue(metadata.baseHdrHeadroom)
@@ -163,7 +183,7 @@ const validateSdrPixelDecode = (inspection: AvifBitstreamInspection): void => {
   }
 }
 
-const decodeRegion = (
+export const decodeRegion = (
   width: number,
   height: number,
   request: DecodeRequest,
@@ -208,7 +228,7 @@ const scaledBandRange = (
   end: Math.min(outputHeight, Math.ceil((bandY + bandHeight - sourceY) / scale)),
 })
 
-interface AvifAlphaFrame {
+export interface AvifAlphaFrame {
   readonly coded: AvifCodedImageInspection
   readonly frame: Av1DecodedFrame
 }
@@ -527,7 +547,10 @@ const selectCodedImageFrameObus = (coded: AvifCodedImageInspection): readonly Av
   return selected.obus
 }
 
-const parseCodedImageFrame = (coded: AvifCodedImageInspection, limits: ImageLimits): Av1Frame => {
+export const parseCodedImageFrame = (
+  coded: AvifCodedImageInspection,
+  limits: ImageLimits,
+): Av1Frame => {
   validateImageDimensions(coded.width, coded.height, 1, limits)
   const frame = parseAv1FrameObus(coded.sequence, selectCodedImageFrameObus(coded))
   validateAvifFrameDimensions(coded, frame)
@@ -545,6 +568,7 @@ class AvifRowDecoder implements ImageDecoder {
   readonly #coded: AvifCodedImageInspection
   readonly #color: NclxColor | undefined
   readonly #displayRegion: PixelRegion
+  readonly #tileBands: Av1TileBands | undefined
   readonly #frame: Av1Frame
   readonly #toneMap: NclxHdrToneMap | undefined
 
@@ -554,6 +578,7 @@ class AvifRowDecoder implements ImageDecoder {
     displayRegion: PixelRegion,
     color: NclxColor | undefined,
     toneMap?: NclxHdrToneMap,
+    tileBands?: Av1TileBands,
   ) {
     const scaledDecode =
       displayRegion.x === 0 &&
@@ -570,6 +595,7 @@ class AvifRowDecoder implements ImageDecoder {
     this.height = displayRegion.height
     this.#coded = coded
     this.#frame = frame
+    this.#tileBands = tileBands
     this.#displayRegion = displayRegion
     this.#color = color
     this.#toneMap = toneMap
@@ -585,7 +611,11 @@ class AvifRowDecoder implements ImageDecoder {
     const region = decodeRegion(scaledWidth, scaledHeight, request)
     const sourceX = this.#displayRegion.x + region.x * scale
     const sourceY = this.#displayRegion.y + region.y * scale
-    for (const band of decodeRestrictedAv1IntraRows(this.#coded.sequence, this.#frame)) {
+    for (const band of decodeRestrictedAv1IntraRows(
+      this.#coded.sequence,
+      this.#frame,
+      this.#tileBands,
+    )) {
       const range = scaledBandRange(sourceY, region.height, scale, band.y, band.height)
       for (let outputY = range.start; outputY < range.end; outputY += 32) {
         const blockHeight = Math.min(32, range.end - outputY)
@@ -631,7 +661,7 @@ const unpremultiplyRgba = (pixels: Uint8Array): void => {
   }
 }
 
-const validateAlphaCoding = (
+export const validateAlphaCoding = (
   width: number,
   height: number,
   alpha: AvifCodedImageInspection,
@@ -651,7 +681,7 @@ const validateAlphaFrame = (width: number, height: number, alpha: AvifAlphaFrame
   }
 }
 
-const applyAlphaRegion = (
+export const applyAlphaRegion = (
   pixels: Uint8Array,
   region: PixelRegion,
   alpha: AvifAlphaFrame,
@@ -699,7 +729,13 @@ const applyAlphaRegion = (
   if (premultiplied) unpremultiplyRgba(pixels)
 }
 
-class AvifAlphaRowDecoder implements ImageDecoder {
+export interface AvifAlphaBands {
+  readonly color: Av1TileBands
+  readonly alpha: Av1TileBands
+  readonly merge: typeof applyAlphaRegion
+}
+
+export class AvifAlphaRowDecoder implements ImageDecoder {
   readonly width: number
   readonly height: number
   readonly pixelFormat = 'rgba8' as const
@@ -713,6 +749,8 @@ class AvifAlphaRowDecoder implements ImageDecoder {
   readonly #premultipliedAlpha: boolean
   readonly #toneMap: NclxHdrToneMap | undefined
 
+  readonly #native: AvifAlphaBands | undefined
+
   constructor(
     coded: AvifCodedImageInspection,
     frame: Av1Frame,
@@ -722,6 +760,7 @@ class AvifAlphaRowDecoder implements ImageDecoder {
     alphaFrame: Av1Frame,
     premultipliedAlpha: boolean,
     toneMap?: NclxHdrToneMap,
+    native?: AvifAlphaBands,
   ) {
     const scaledDecode =
       displayRegion.x === 0 &&
@@ -744,6 +783,7 @@ class AvifAlphaRowDecoder implements ImageDecoder {
     this.#alphaFrame = alphaFrame
     this.#premultipliedAlpha = premultipliedAlpha
     this.#toneMap = toneMap
+    this.#native = native
   }
 
   async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
@@ -756,11 +796,17 @@ class AvifAlphaRowDecoder implements ImageDecoder {
     const region = decodeRegion(scaledWidth, scaledHeight, request)
     const sourceX = this.#displayRegion.x + region.x * scale
     const sourceY = this.#displayRegion.y + region.y * scale
-    const alphaBands = decodeRestrictedAv1IntraRows(this.#alphaCoded.sequence, this.#alphaFrame)[
-      Symbol.iterator
-    ]()
+    const alphaBands = decodeRestrictedAv1IntraRows(
+      this.#alphaCoded.sequence,
+      this.#alphaFrame,
+      this.#native?.alpha,
+    )[Symbol.iterator]()
     let alphaBand = alphaBands.next()
-    for (const colorBand of decodeRestrictedAv1IntraRows(this.#coded.sequence, this.#frame)) {
+    for (const colorBand of decodeRestrictedAv1IntraRows(
+      this.#coded.sequence,
+      this.#frame,
+      this.#native?.color,
+    )) {
       const range = scaledBandRange(sourceY, region.height, scale, colorBand.y, colorBand.height)
       for (let outputY = range.start; outputY < range.end; outputY += 32) {
         const blockHeight = Math.min(32, range.end - outputY)
@@ -789,7 +835,8 @@ class AvifAlphaRowDecoder implements ImageDecoder {
           scale,
           this.#toneMap,
         )
-        applyAlphaRegion(
+        const merge = this.#native?.merge ?? applyAlphaRegion
+        merge(
           data,
           { x: sourceX, y: blockSourceY, width: region.width, height: blockHeight },
           { coded: this.#alphaCoded, frame: alphaBand.value.frame },
@@ -821,6 +868,20 @@ interface AvifGridDecoderSource {
   readonly premultipliedAlpha: boolean
   readonly toneMap?: NclxHdrToneMap
 }
+
+export interface AvifGridCells {
+  readonly columns: number
+  readonly colors: readonly AvifCodedImageInspection[]
+  readonly alphas: readonly (AvifCodedImageInspection | undefined)[]
+  readonly displayRegion: PixelRegion
+  readonly nclx: NclxColor | undefined
+  readonly premultipliedAlpha: boolean
+}
+
+type PrepareAvifGrid = (
+  cells: AvifGridCells,
+  limits: ImageLimits,
+) => Promise<AvifDecoderWorkingSet | undefined>
 
 class AvifGridDecoder implements ImageDecoder {
   readonly width: number
@@ -924,6 +985,20 @@ class AvifGridDecoder implements ImageDecoder {
     this.#tiles = tiles
     this.#tileWidth = first.width
     this.#toneMap = source.toneMap
+  }
+
+  prepareGrid(prepare: PrepareAvifGrid) {
+    return prepare(
+      {
+        columns: this.#grid.columns,
+        colors: this.#tiles,
+        alphas: this.#alphaTiles,
+        displayRegion: this.#displayRegion,
+        nclx: this.#color,
+        premultipliedAlpha: this.#premultipliedAlpha,
+      },
+      this.#limits,
+    )
   }
 
   async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
@@ -1344,7 +1419,7 @@ class AvifGainMapDecoder implements ImageDecoder {
     }
   }
 }
-interface AvifDecoderWorkingSet {
+export interface AvifDecoderWorkingSet {
   readonly decoder: ImageDecoder
   readonly workingBytes: number
 }
@@ -1361,13 +1436,14 @@ const createCodedAvifDecoder = (
   allowRegionRestoration = false,
   frame = parseCodedImageFrame(coded, limits),
   filterDeferredFrame?: Av1EarlyFilter,
+  tileBands?: Av1TileBands,
 ): AvifDecoderWorkingSet => {
   if (supportsRestrictedAv1IntraRows(frame)) {
     const workingBytes =
       coded.payloadBytes + estimateRestrictedAv1RowWorkingBytes(coded.sequence, frame)
     validateAvifWorkingBytes(workingBytes)
     return {
-      decoder: new AvifRowDecoder(coded, frame, displayRegion, color, toneMap),
+      decoder: new AvifRowDecoder(coded, frame, displayRegion, color, toneMap, tileBands),
       workingBytes,
     }
   }
@@ -1391,6 +1467,7 @@ const createCodedAvifDecoder = (
         }
       : undefined,
     filterDeferredFrame,
+    tileBands,
   )
   return {
     decoder: new AvifFrameDecoder(
@@ -1413,15 +1490,17 @@ const createCodedAvifDecoder = (
 
 interface PreparedAvifFrame {
   readonly frame: Av1Frame
-  readonly filter: Av1EarlyFilter
+  readonly filter: Av1EarlyFilter | undefined
+  readonly tiles: AvifPreparedTiles | undefined
 }
 
-// Only registered 8-bit primary-image decoders prepare these filters. Resolve
+// Registered primary-image decoders can prepare tile and filter kernels. Resolve
 // the kernel before reconstruction and keep the reference decoder synchronous.
 const prepareSingleAvifFrame = async (
   inspection: AvifBitstreamInspection,
   limits: ImageLimits,
   prepare: PrepareAvifEarlyFilter,
+  prepareTiles?: PrepareAvifTiles,
 ): Promise<PreparedAvifFrame | undefined> => {
   if (
     inspection.alphaItemId !== undefined ||
@@ -1432,21 +1511,29 @@ const prepareSingleAvifFrame = async (
   const coded = inspection.codedImages.find(
     (image) => image.itemId === inspection.primaryItemId && image.role === 'color',
   )
-  if (coded?.sequence.bitDepth !== 8) return undefined
+  if (!coded || (coded.sequence.bitDepth !== 8 && coded.sequence.bitDepth !== 10)) return undefined
   const frame = parseCodedImageFrame(coded, limits)
-  if (
-    supportsRestrictedAv1IntraRows(frame) ||
-    frame.header.frameWidth !== frame.header.upscaledWidth ||
-    frame.header.allLossless ||
-    frame.header.filmGrain
-  )
+  if (frame.header.frameWidth !== frame.header.upscaledWidth || frame.header.filmGrain)
     return undefined
+  const rows = supportsRestrictedAv1IntraRows(frame)
   const availableBytes =
     MAX_BOUNDED_AVIF_WORKING_BYTES -
     coded.payloadBytes -
-    estimateRestrictedAv1WorkingBytes(coded.sequence, frame)
-  const filter = await prepare(frame, availableBytes)
-  return filter ? { frame, filter } : undefined
+    (rows ? estimateRestrictedAv1RowWorkingBytes : estimateRestrictedAv1WorkingBytes)(
+      coded.sequence,
+      frame,
+    )
+  const tiles = await prepareTiles?.(
+    coded.sequence,
+    frame,
+    availableBytes,
+    rows ? 0 : MAX_BOUNDED_AVIF_WORKING_BYTES - coded.payloadBytes,
+  )
+  const filter =
+    coded.sequence.bitDepth === 8 && !rows && !frame.header.allLossless
+      ? await prepare(frame, availableBytes)
+      : undefined
+  return tiles || filter ? { frame, filter, tiles } : undefined
 }
 
 const createSingleAvifDecoder = (
@@ -1472,6 +1559,16 @@ const createSingleAvifDecoder = (
     if (!alpha) throw invalidInput('AVIF alpha auxiliary item is not coded')
     parsedAlphaFrame = parseCodedImageFrame(alpha, limits)
     validateAlphaCoding(coded.width, coded.height, alpha)
+  }
+  if (!alpha && prepared?.tiles?.filtered && !supportsRestrictedAv1IntraRows(parsedFrame)) {
+    return {
+      decoder: prepared.tiles.filtered.create(
+        inspection.displayRegion,
+        inspection.nclx,
+        decodeRegion,
+      ),
+      workingBytes: coded.payloadBytes + prepared.tiles.filtered.workingBytes,
+    }
   }
   const colorRowsSupported = supportsRestrictedAv1IntraRows(parsedFrame)
   const alphaRowsSupported =
@@ -1503,6 +1600,7 @@ const createSingleAvifDecoder = (
               inspection.displayRegion,
               inspection.nclx,
               toneMap,
+              prepared?.tiles,
             ),
       workingBytes,
     }
@@ -1549,6 +1647,7 @@ const createSingleAvifDecoder = (
     !inspection.gainMap,
     prepared?.frame,
     prepared?.filter,
+    prepared?.tiles,
   )
 }
 
@@ -1782,12 +1881,20 @@ export const createAvifGainMapDecoderComponents = async (
   })
 }
 
+export type PrepareAvifAlpha = (
+  inspection: AvifBitstreamInspection,
+  limits: ImageLimits,
+) => Promise<AvifDecoderWorkingSet | undefined>
+
 export const createAvifDecoder = async (
   source: ImageSource,
   limits: ImageLimits,
   options: Readonly<DecoderOptions> = {},
   prepare?: PrepareAvifRestoration,
   prepareEarly?: PrepareAvifEarlyFilter,
+  prepareTiles?: PrepareAvifTiles,
+  prepareAlpha?: PrepareAvifAlpha,
+  prepareGrid?: PrepareAvifGrid,
 ): Promise<ImageDecoder> => {
   const topLevel = await childBoxes(source, 0, source.size)
   const fileType = topLevel.find((box) => box.type === 'ftyp')
@@ -1832,12 +1939,22 @@ export const createAvifDecoder = async (
       },
       limits,
     )
+    if (prepareGrid && !toneMap && !gainMapApplies && base.decoder instanceof AvifGridDecoder) {
+      base = (await base.decoder.prepareGrid(prepareGrid)) ?? base
+    }
   } else {
-    const prepared =
-      prepareEarly && !toneMap
-        ? await prepareSingleAvifFrame(inspection, limits, prepareEarly)
+    const alpha =
+      prepareAlpha && !toneMap && !inspection.gainMap && inspection.alphaItemId !== undefined
+        ? await prepareAlpha(inspection, limits)
         : undefined
-    base = createSingleAvifDecoder(inspection, limits, toneMap, prepared)
+    if (alpha) base = alpha
+    else {
+      const prepared =
+        prepareEarly && !toneMap
+          ? await prepareSingleAvifFrame(inspection, limits, prepareEarly, prepareTiles)
+          : undefined
+      base = createSingleAvifDecoder(inspection, limits, toneMap, prepared)
+    }
   }
   if (toneMap) {
     validateAvifWorkingBytes(

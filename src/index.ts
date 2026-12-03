@@ -58,6 +58,8 @@ export type {
   CompositeGravity,
   BlurOptions,
   CompositeOptions,
+  TextOptions,
+  TextFont,
   ModulateOptions,
   ConvertPixelFormatOptions,
   CropOptions,

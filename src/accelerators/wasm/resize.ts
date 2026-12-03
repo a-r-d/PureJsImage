@@ -22,19 +22,57 @@ const succeeded = (status: number): void => {
   if (status !== 1) throw new Error('WASM resize declined row')
 }
 
+// Only strictly increasing, in-range tap lists can be combined into dense pairs.
+const pairedWeightCount = ({ format, horizontal, sourceWidth }: ResizeFilterRequest): number => {
+  const { offsets, indices, weights } = horizontal
+  const width = offsets.length - 1
+  if (
+    format !== 'rgb8' ||
+    width < 2 ||
+    width % 2 !== 0 ||
+    indices.length <= 2 * width ||
+    offsets[0] !== 0 ||
+    offsets[width] !== indices.length
+  )
+    return 0
+  // Both packed arrays of column starts and offsets fit in the original offset budget.
+  const budget = Math.min(512 * 1024 - offsets.byteLength, indices.byteLength + weights.byteLength)
+  let count = 0
+  for (let x = 0; x < width; x += 2) {
+    const first = offsets[x] ?? 0
+    const mid = offsets[x + 1] ?? 0
+    const end = offsets[x + 2] ?? 0
+    if (first >= mid || mid >= end || end > indices.length) return 0
+    let previous = -1
+    for (let i = first; i < end; i++) {
+      if (i === mid) previous = -1
+      const column = indices[i] ?? sourceWidth
+      if (column <= previous || column >= sourceWidth) return 0
+      previous = column
+    }
+    const left = Math.min(indices[first] ?? 0, indices[mid] ?? 0)
+    const right = Math.max(indices[mid - 1] ?? 0, indices[end - 1] ?? 0)
+    count += 2 * (right - left + 1)
+    if (count * 8 > budget) return 0
+  }
+  return count
+}
+
 const createFilter = (
   instance: WebAssembly.Instance,
   request: ResizeFilterRequest,
   configured: boolean,
+  requestedPairWeights: number,
 ): ResizeFilterSession | undefined => {
   const exports = instance.exports
+  const pairWeights = typeof exports.prepare_pairs === 'function' ? requestedPairWeights : 0
   const memory = exports.memory
   if (!(memory instanceof WebAssembly.Memory)) return undefined
   const { horizontal: axis, sourceWidth, capacity, format, opaque, outputChannels } = request
   const width = axis.offsets.length - 1
   const channels = format === 'rgb8' ? 3 : 4
   const filtered = opaque ? 3 : channels
-  const prepare = numeric(exports, 'prepare')
+  const prepare = numeric(exports, pairWeights ? 'prepare_pairs' : 'prepare')
   if (
     !configured &&
     prepare(
@@ -44,14 +82,40 @@ const createFilter = (
       filtered,
       outputChannels,
       capacity,
-      axis.indices.length,
+      pairWeights || axis.indices.length,
     ) !== 1
   )
     return undefined
   const buffer = numeric(exports, 'buffer')
-  new Uint32Array(memory.buffer, buffer(1), axis.offsets.length).set(axis.offsets)
-  new Uint32Array(memory.buffer, buffer(2), axis.indices.length).set(axis.indices)
-  new Float64Array(memory.buffer, buffer(3), axis.weights.length).set(axis.weights)
+  if (pairWeights) {
+    const count = width / 2
+    const offsets = new Uint32Array(memory.buffer, buffer(1), count + 1)
+    const starts = new Uint32Array(memory.buffer, buffer(2), count)
+    const weights = new Float64Array(memory.buffer, buffer(3), pairWeights)
+    // Reused workspaces can have a different set of missing taps.
+    if (configured) weights.fill(0)
+    let dest = 0
+    for (let pair = 0; pair < count; pair++) {
+      const x = 2 * pair
+      const first = axis.offsets[x] ?? 0
+      const mid = axis.offsets[x + 1] ?? 0
+      const end = axis.offsets[x + 2] ?? 0
+      const left = Math.min(axis.indices[first] ?? 0, axis.indices[mid] ?? 0)
+      const right = Math.max(axis.indices[mid - 1] ?? 0, axis.indices[end - 1] ?? 0)
+      starts[pair] = left
+      offsets[pair] = dest
+      for (let i = first; i < end; i++) {
+        const index = dest + 2 * ((axis.indices[i] ?? 0) - left) + Number(i >= mid)
+        weights[index] = axis.weights[i] ?? 0
+      }
+      dest += 2 * (right - left + 1)
+    }
+    offsets[count] = dest
+  } else {
+    new Uint32Array(memory.buffer, buffer(1), axis.offsets.length).set(axis.offsets)
+    new Uint32Array(memory.buffer, buffer(2), axis.indices.length).set(axis.indices)
+    new Float64Array(memory.buffer, buffer(3), axis.weights.length).set(axis.weights)
+  }
   // Configuring the group scratch can grow memory. Create persistent views afterwards.
   if (filtered === 4 && numeric(exports, 'configure_rgba')() !== 1) return undefined
   const heap = memory.buffer
@@ -60,7 +124,7 @@ const createFilter = (
   const indices = new Uint32Array(heap, buffer(5), capacity)
   const weights = new Float64Array(heap, buffer(6), capacity)
   const bytes = new Uint8Array(heap, buffer(7), width * outputChannels)
-  const horizontal = numeric(exports, 'horizontal')
+  const horizontal = numeric(exports, pairWeights ? 'horizontal_pairs' : 'horizontal')
   const vertical = numeric(exports, 'vertical')
   return {
     rows: Array.from({ length: capacity }, (_, slot) =>
@@ -181,6 +245,7 @@ export const createWasmResizeAcceleratorWithLoader = (
         )
           return undefined
         const { sourceWidth, format, outputChannels, opaque, horizontal, capacity } = request
+        const pairWeights = preferred === 'scalar' ? 0 : pairedWeightCount(request)
         const key = [
           sourceWidth,
           format,
@@ -188,10 +253,11 @@ export const createWasmResizeAcceleratorWithLoader = (
           opaque,
           horizontal.offsets.length,
           horizontal.indices.length,
+          pairWeights,
           capacity,
         ].join(':')
         const lease = await acquire(key)
-        const session = createFilter(lease.instance, request, lease.configured)
+        const session = createFilter(lease.instance, request, lease.configured, pairWeights)
         return session && { ...session, release: lease.release }
       } catch {
         return undefined

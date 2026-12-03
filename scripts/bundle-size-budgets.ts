@@ -28,7 +28,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-01: raised from 94,000 to 95,000 bytes, owner approved, for `blur()`, `grayscale()`,
   // `modulate()`, the `preserveCoefficients` JPEG output check and the AVIF accelerator hook.
   'core-execution': { maxMinifiedBytes: 95_000 },
-  hdr: { baselineMinifiedBytes: 580_322, maxMinifiedBytes: 680_000 },
+  // 2026-12-02: raised from 680,000 to 682,000 bytes, owner approved. HDR Surgery bundles the AVIF
+  // codec, whose encoder now writes lossy AVIF (about 44 KB), and the `text()` hook in core.
+  hdr: { baselineMinifiedBytes: 580_322, maxMinifiedBytes: 682_000 },
   // Owner approved campaign ceiling increases on 2026-10-10. Report sizes; they are not promotion gates.
   // 2026-11-20: raised to fit the libjxl-derived effort-7 encoder (about 25.5 KB), owner approved.
   // 2026-11-22: raised by 3,000 bytes for untagged, kept-ICC, float and oriented encoder input
@@ -74,7 +76,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // pipeline operations.
   // 2026-12-01: raised to 227,000 bytes, owner approved, for the same row filters and JPEG output
   // check.
-  scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 227_000 },
+  // 2026-12-02: raised to 228,000 bytes, owner approved, for the `text()` hook and the AVIF
+  // `quality`, `lossless` and `alpha` option checks in the core execution code this entry bundles.
+  scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 228_000 },
   geo: { baselineMinifiedBytes: 138_715, maxMinifiedBytes: 181_000 },
   'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 816_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },

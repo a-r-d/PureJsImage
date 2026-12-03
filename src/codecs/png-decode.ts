@@ -1,9 +1,10 @@
 import type { DecodeRequest, DecoderOptions, ImageDecoder } from '../codec.ts'
 import type { PixelColorSemantics } from '../color.ts'
-import { ImageError, invalidInput, limitExceeded, truncatedInput } from '../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
 import { type PixelBlock, type PixelFormat, resumePixelBlocks } from '../pixel.ts'
 import { type ImageSource, readExactly, stableSourceBuffers } from '../source.ts'
+import { inflateWebPng } from './png-inflate.ts'
 import { updateCrc32 } from './crc32.ts'
 import {
   ColorManagedDecoder,
@@ -191,73 +192,6 @@ const readCompressedChunks = async function* (
     if ((crc ^ 0xffffffff) >>> 0 !== chunk.expectedCrc) {
       throw invalidInput('PNG IDAT checksum does not match its data')
     }
-  }
-}
-
-const inflateWebPng = async function* (
-  compressed: AsyncIterable<Uint8Array<ArrayBuffer>>,
-  maximumDecodedBytes: number,
-): AsyncGenerator<Uint8Array> {
-  const decompressor = new DecompressionStream('deflate')
-  const writer = decompressor.writable.getWriter()
-  const reader = decompressor.readable.getReader()
-  let feedError: unknown
-  const feeding = (async () => {
-    try {
-      for await (const chunk of compressed) {
-        await writer.write(chunk)
-      }
-      await writer.close()
-    } catch (error) {
-      feedError = error
-      try {
-        await writer.abort(error)
-      } catch {
-        // The stored feed error is reported after the readable side settles.
-      }
-    }
-  })()
-  let readError: unknown
-  let completed = false
-  let decodedBytes = 0
-  try {
-    while (true) {
-      const next = await reader.read()
-      if (next.done) {
-        completed = true
-        break
-      }
-      if (next.value.byteLength > maximumDecodedBytes - decodedBytes) {
-        readError = limitExceeded(
-          `PNG decompressed data exceeds maxDecodedBytes ${maximumDecodedBytes}`,
-        )
-        try {
-          await reader.cancel(readError)
-        } catch {
-          // The explicit limit error below is authoritative.
-        }
-        break
-      }
-      decodedBytes += next.value.byteLength
-      yield next.value
-    }
-  } catch (error) {
-    readError = error
-  } finally {
-    if (!completed && readError === undefined) {
-      try {
-        await reader.cancel()
-      } catch {
-        // The downstream consumer's error remains authoritative.
-      }
-    }
-    reader.releaseLock()
-    await feeding
-  }
-  if (readError instanceof ImageError) throw readError
-  if (feedError instanceof ImageError) throw feedError
-  if (feedError !== undefined || readError !== undefined) {
-    throw invalidInput('PNG image data could not be decompressed')
   }
 }
 

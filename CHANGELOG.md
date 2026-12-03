@@ -11,17 +11,51 @@ All notable changes to PureJsImage are documented in this file.
   by moving the quantized DCT coefficients instead of decoding and re-encoding, so there is no new
   compression loss. A turn that would move a partial edge block to the top or left throws unless
   `trimEdges: true` is also set, which drops that partial block row or column.
-- `purejsimage/accelerators/wasm/avif` is an optional Rust/WASM accelerator for 8-bit AVIF
-  decoding. It runs AV1 deblocking, CDEF and loop restoration with pixels identical to the
-  TypeScript decoder, falls back to TypeScript mid-image if WASM fails, and adds 22.7 KB (scalar) or
-  28.0 KB (SIMD) of WASM. With the WASM accelerators, the 1204x800 fox resized to JPEG takes 12.8%
-  less time, crop and resize 11.1% less, and full decode 5.2% less. The default TypeScript decoder
-  is unchanged.
+- `purejsimage/accelerators/wasm/avif` is an optional Rust/WASM accelerator for AVIF decoding. It
+  decodes whole AV1 tiles in Rust: entropy decoding, prediction, inverse transforms, deblocking,
+  CDEF, loop restoration and color conversion, in a bounded window of superblock rows. It covers
+  8-bit and 10-bit stills, alpha items, multi-tile frames and grids, with pixels identical to the
+  TypeScript decoder on all 107 committed AVIF files. A failure falls back to TypeScript mid-image
+  without repeating or dropping rows. With the WASM accelerators, the 1204x800 fox resized to JPEG
+  takes 61% less time than with the earlier filter-only accelerator (212 to 83 ms), crop and resize
+  72% less (199 to 57 ms), and full decode to PNG 33% less, with 13% to 14% lower peak memory. A
+  3840x2160 image with alpha decodes in 0.6 s instead of 12 s. The WASM files are 301 KB (scalar)
+  and 346 KB (SIMD), or 88 KB and 105 KB gzip. The default TypeScript decoder does not load them.
+- `image.text()` draws text with a font loaded by `loadFont()` from the new `purejsimage/text`
+  entry. It reads TrueType and CFF outlines, WOFF 1 through `loadFontAsync()`, Unicode `cmap`
+  formats 4 and 12, and kerning from `kern` and `GPOS` pairs. It wraps at `maxWidth`, aligns left,
+  center or right, and places glyphs at quarter-pixel steps. You supply the font; none is bundled.
+  Complex shaping, right-to-left layout, hinting, color fonts, CFF2 and WOFF2 are not supported.
+  The text entry is 34 KB minified (14 KB gzip), and the core bundle grows by 241 bytes. Drawing a
+  48 px line on a 1200 px image takes about 0.3 ms with a warm font.
+- `avif({ quality, lossless, alpha, effort })` writes lossy AVIF. The encoder searches 4x4 to 32x32
+  partitions, directional, smooth, Paeth and chroma-from-luma prediction, DCT, ADST and identity
+  transforms, two to eight color palettes on graphics, and per-superblock delta-Q, and picks
+  deblocking and CDEF strengths. Every tested file decodes to the encoder's own reconstruction in
+  dav1d. At matched SSIMULACRA2 it writes smaller files than jSquash on 7 of 16 test images and
+  larger files than Sharp on all 16; screenshots and charts show the largest gap.
 - `sharpen()` applies a Gaussian unsharp mask to streamed 8-bit gray, RGB, and RGBA rows.
 - `composite()` blends an encoded overlay onto streamed rows with gravity, offsets, and opacity.
 
 ### Changed
 
+- `avif()` now writes lossy AVIF by default at quality 72. Across 16 test images its median
+  SSIMULACRA2 matches Sharp's default within 0.1 point, and its files total 41% more bytes than
+  Sharp's defaults. The 4000x3000 JPEG resized to an 800x600 AVIF drops from 475,947 to 99,431
+  bytes, and encoding takes 35% less time (914 to 589 ms). Pass `lossless: true` for the previous
+  output, which is unchanged byte for byte. Alpha stays lossless unless you pass `alpha` quality.
+- Default TypeScript AVIF decoding is faster on large images with identical pixels. CDEF skips
+  blocks it cannot change and prepares its filter taps once per block, chroma deblocking is
+  simpler, and DC transforms no longer allocate edge arrays. A 3840x2160 image with alpha decodes
+  in 1.3 s instead of 9.6 s, a 16-tile 4K image in 0.8 s instead of 3.9 s, and wide grids about 21%
+  faster with 16% lower peak memory. The fox resize is 3.9% faster and other small images are
+  unchanged.
+- With the WASM accelerators, JPEG workflows are faster with byte-identical output. Progressive
+  resize takes 19.6% less time (228 to 183 ms), the 1024 px MMS workflow 10.8% less, the 1200 px
+  resize 7.5% less, crop and resize 7.9% less, the northstar pipeline 5.8% less, and a 2048x2048
+  PNG to JPEG 7.4% less. Baseline AC decoding is faster, progressive refinement skips coefficients
+  outside the crop, the SIMD encoder skips empty coefficient runs, and vertical resize taps are
+  processed in pairs. The WASM files grow by 2 to 11 KB.
 - TypeScript JPEG decoding is faster with byte-identical output. Reduced-resolution baseline decoding
   reads packed AC coefficients, the 4x4 inverse DCT converts samples faster, progressive refinement
   reads each coefficient once, 4:2:2 chroma is interpolated in pairs (dropping 60 KB of lookup
@@ -38,7 +72,7 @@ All notable changes to PureJsImage are documented in this file.
   box sums between passes and uses less scratch memory per band, adaptive probability updates take
   fewer steps, inverse transforms write residuals straight into prediction rows, and coefficient
   scan contexts are cached. The 1204x800 fox decodes to PNG about 5% faster, and the resize and
-  crop-resize workflows are about 7% faster. AVIF encoding is unchanged.
+  crop-resize workflows are about 7% faster.
 - EXIF auto-orient is faster with byte-identical JPEG output: 12% with the WASM accelerators
   (about 70 ms instead of 80 ms for a 1200x1800 photo) and 7% in TypeScript. The 90 degree
   transposition copies RGB in packed pairs and still keeps one compact copy of the frame.

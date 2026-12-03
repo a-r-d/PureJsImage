@@ -1,0 +1,159 @@
+---
+import { chartScores } from '../../../benchmark/quality/model.ts'
+import BenchmarkClusterNav from '../components/BenchmarkClusterNav.astro'
+import QualityCurve from '../components/QualityCurve.astro'
+import TableWrap from '../components/TableWrap.astro'
+import report from '../data/quality-curves.json'
+import download from '../data/quality-curves.json?url'
+import SiteLayout from '../layouts/SiteLayout.astro'
+
+const names = { jpeg: 'JPEG', webp: 'WebP', avif: 'AVIF', jxl: 'JPEG XL' } as const
+const formats = Object.entries(names)
+const kib = (bytes: number) => (bytes / 1024).toLocaleString('en-US', { maximumFractionDigits: 1 })
+const groups = formats.map(([format, title]) => {
+  const charts = report.images.map((image) => {
+    const chart = report.charts.find((c) => c.format === format && c.image === image.id)
+    if (!chart) throw new Error(`Missing ${format} measurements for ${image.label}`)
+    return { image, series: chart.series }
+  })
+  return {
+    format,
+    title,
+    charts,
+    encoders: [...new Set(charts.flatMap((c) => c.series.map((s) => s.encoder)))],
+  }
+})
+const screen = report.charts.find((c) => c.format === 'jpeg' && c.image === 'workbench-screen')
+const screenshotEstimate = (encoder: string) => {
+  const bytes = screen?.series.find((s) => s.encoder === encoder)?.matchedBytes[
+    report.targets.indexOf(70)
+  ]
+  return bytes == null ? undefined : kib(bytes)
+}
+const example = ['jSquash', 'PureJsImage TS', 'Jimp'].map(screenshotEstimate)
+const fixedAvif = report.charts
+  .filter((c) => c.format === 'avif')
+  .every((c) => c.series.find((s) => s.encoder === 'PureJsImage TS')?.points.length === 1)
+const tundraAvif = report.charts
+  .find((c) => c.format === 'avif' && c.image === 'tundra-4000x3000')
+  ?.series.find((s) => s.encoder === 'PureJsImage TS')
+  ?.points.find((p) => p.setting === null)
+const sharpJxl = report.charts.some(
+  (c) => c.format === 'jxl' && c.series.some((s) => s.encoder === 'Sharp'),
+)
+const sourceRoot = `https://github.com/a-r-d/PureJsImage/tree/${report.purejsimageRevision}`
+---
+
+<SiteLayout title="Image encoder file size and visual quality | PureJsImage"
+  description="Compare JPEG, WebP, AVIF and JPEG XL file sizes at the same SSIMULACRA2 score on three photos, a logo and a screenshot. Download all measured points."
+  canonical="https://purejsimage.com/quality/" current="performance/">
+  <main id="main" class="quality-page">
+    <BenchmarkClusterNav current="quality" />
+    <header class="page-hero">
+      <div class="container">
+        <h1>File size and visual quality</h1>
+        <p class="page-lede">Compare JPEG, WebP, AVIF and JPEG XL encoders on the same five images.</p>
+      </div>
+    </header>
+
+    <section class="container quality-intro quick-answer" aria-labelledby="quick-answer">
+      <h2 id="quick-answer">Quick Answer</h2>
+      <p>At the same SSIMULACRA2 score, the point farther left gives you a smaller file.
+        {example.every(x => x !== undefined) && <> For the JPEG workbench screenshot at a score of 70, the estimates are {example[0]} KiB for jSquash, {example[1]} KiB for PureJsImage TypeScript and {example[2]} KiB for Jimp.</>}
+      </p>
+      <h3>How to read the charts</h3>
+      <p>Every chart shows SSIMULACRA2 scores from {chartScores.min} to {chartScores.max}. The file size axis is logarithmic and adjusts to the points in that range.
+        Open “Measured points” below a chart or download the JSON to see every score, including lower-quality results and lossless defaults.</p>
+      <p>A line connects the tested quality settings. Encoders share a line when their files match byte for byte at every tested setting for that image.
+        Diamonds mark encoder defaults. A shared line can have more than one default.</p>
+      <nav class="quality-links" aria-label="On this page">
+        {formats.map(([id, name]) => <a href={`#${id}`}>{name}</a>)}
+        <a href="#method">How we measured</a><a href={download} download="quality-curves.json">Download JSON</a>
+      </nav>
+    </section>
+
+    {groups.map(({ format, title, charts, encoders }) => <section class="quality-format" aria-labelledby={format}>
+      <div class="container">
+        <h2 id={format}>{title}</h2>
+        {format === 'jpeg' && <p>Jimp and image-js matched jpeg-js at every explicit quality setting on these five images. Jimp defaults to quality 100. The image-js and jpeg-js defaults matched quality 50.</p>}
+        {format === 'avif' && fixedAvif && <p>The measured PureJsImage AVIF encoder uses fixed quantization and 4:2:0 chroma. It produces one point per image. Changing the quality setting produced identical bytes at both ends of the sweep. {tundraAvif && <>On Tundra, the default scored {tundraAvif.ssimulacra2.toFixed(1)} at {kib(tundraAvif.bytes)} KiB.</>}</p>}
+        {format === 'jxl' && <p>PureJsImage’s lossy sweep uses distance 25 to 0.25. The lossy mode uses distance 1 when omitted. PureJsImage and ImageScript both default to lossless JPEG XL. {sharpJxl ? '' : 'The installed Sharp build has no JPEG XL encoder.'}</p>}
+        {format === 'webp' && <p>ImageScript defaults to lossless WebP. Its score of 100 is in the measured-points table below each chart.</p>}
+        <h3 class="quality-table-title">Estimated size at matched quality</h3>
+        <p>Sizes are in KiB (1,024 bytes). A dash means the measured settings did not bracket that score.</p>
+        {[70, 50, 90].map(target => <details class="quality-match" open={target === 70}>
+          <summary>SSIMULACRA2 {target}</summary>
+          <TableWrap>
+            <table>
+              <caption class="quality-caption">{title} size in KiB at SSIMULACRA2 {target}</caption>
+              <thead><tr><th scope="col">Encoder</th>{charts.map(c => <th scope="col">{c.image.label}</th>)}</tr></thead>
+              <tbody>{encoders.map(encoder => <tr><th scope="row">{encoder}</th>{charts.map(c => {
+                const value = c.series.find(s => s.encoder === encoder)?.matchedBytes[report.targets.indexOf(target)]
+                return <td>{value == null ? <span aria-label="No bracket">–</span> : kib(value)}</td>
+              })}</tr>)}</tbody>
+            </table>
+          </TableWrap>
+        </details>)}
+        <div class="quality-grid">
+          {charts.map(({image, series}) => <QualityCurve id={`${format}-${image.id}`} name={image.label}
+            dimensions={`${image.width} × ${image.height}`} format={title} series={series} />)}
+        </div>
+      </div>
+    </section>)}
+
+    <section class="quality-method container" aria-labelledby="method">
+      <h2 id="method">How we measured</h2>
+      <p>PureJsImage {report.purejsimageVersion} ran on Node {report.nodeVersion} ({report.platform}, {report.architecture}). The WASM series registers the optional PureJsImage accelerator for JPEG or WebP. Sharp {report.packages.sharp}
+        (libvips {report.sharpLibraries.vips}) decoded each pinned source, resized it once with Lanczos3 and supplied opaque 8-bit sRGB pixels.
+        The transparent logo has a white background. The photo inputs are already compressed, so scores measure the additional change from the resized raster.</p>
+      <p>Sharp decoded every JPEG, WebP and AVIF output. libjxl in wasm-vips {report.packages['wasm-vips']} (libvips {report.wasmVipsLibrary}) decoded every JPEG XL output.
+        SSIMULACRA2 and Butteraugli come from libjxl {report.metrics.libjxl}. Higher SSIMULACRA2 and PSNR mean closer matches.
+        Butteraugli is the maximum distance at the tool’s default 80-nit SDR setting. Lower is better. PSNR uses all three RGB channels and is infinite when every sample matches.</p>
+      <p>We varied quality, or distance for PureJsImage JPEG XL, and measured the default separately. ImageScript and wasm-vips used one thread.
+        The tables interpolate log file size between adjacent tested settings. If several pairs cross a target, the table shows the smallest estimate.
+        An interpolated size can fall between two available encoder settings. A default outside the sweep is a separate point.</p>
+      <details class="quality-match"><summary>Images and library versions</summary>
+        <TableWrap><table>
+          <caption>Input images</caption>
+          <thead><tr><th scope="col">Image</th><th scope="col">Measured dimensions</th><th scope="col">Source file</th></tr></thead>
+          <tbody>{report.images.map(i => <tr><th scope="row">{i.label}</th><td>{i.width} × {i.height}</td><td><code>{i.path.split('/').at(-1)}</code></td></tr>)}</tbody>
+        </table></TableWrap>
+        <TableWrap><table>
+          <caption>Benchmark packages</caption>
+          <thead><tr><th scope="col">Package</th><th scope="col">Version</th></tr></thead>
+          <tbody>{Object.entries(report.packages).map(([name, version]) => <tr><th scope="row">{name}</th><td>{version}</td></tr>)}</tbody>
+        </table></TableWrap>
+      </details>
+      <h3>Reproduce the charts</h3>
+      <p>Use the locked dev dependencies and the libjxl v0.12.0 metric tools. Set <code>QUALITY_METRICS_DIR</code> if the tools are in a different build directory.</p>
+      <pre><code>{'npm ci\nnpm run fixtures:prepare\nnpm run quality:curves\nnpm run docs:build'}</code></pre>
+      <p>The JSON includes input and output hashes, byte counts, all three metrics and every matched-quality estimate.</p>
+      <nav class="quality-links" aria-label="Measurement files">
+        <a href={download} download="quality-curves.json">Download measurements</a>
+        <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/README.md#encoder-file-size-and-visual-quality">Generator instructions</a>
+        <a href={sourceRoot}>Measured codec revision {report.purejsimageRevision.slice(0,8)}</a>
+      </nav>
+    </section>
+  </main>
+</SiteLayout>
+
+<style is:global>
+  .quality-page .page-hero { padding-bottom: clamp(1.2rem, 3vw, 2.5rem); }
+  .quality-page h2 { margin: 0 0 .5rem; scroll-margin-top: 6rem; }
+  .quality-intro, .quality-method { padding-block: clamp(1.6rem, 4vw, 3rem); }
+  .quality-page p { max-width: 80ch; line-height: 1.6; }
+  .quality-page summary { cursor: pointer; font-weight: 650; }
+  .quality-links { display: flex; flex-wrap: wrap; gap: .6rem 1rem; margin-block: 1rem; }
+  .quality-links a { color: var(--brand-strong); text-decoration: underline; text-underline-offset: .2em; }
+  .quality-format { padding: clamp(1.8rem, 4vw, 3rem) 0; border-top: 1px solid var(--line-strong); }
+  .quality-table-title { margin: 1.4rem 0 .25rem; }
+  .quality-match { margin-block: .5rem; }
+  .quality-match .table-wrap { margin-block: .5rem 1rem; font-variant-numeric: tabular-nums; }
+  .quality-caption { text-align: left; font-size: .875rem; padding: .45rem .75rem; color: var(--text-soft); }
+  .quality-match td, .quality-match th { white-space: nowrap; }
+  .quality-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 1.25rem; margin-top: 1.4rem; }
+  .quality-method { border-top: 1px solid var(--line-strong); }
+  @media (max-width: 600px) {
+    .quality-page .benchmark-cluster-bar { position: static; }
+  }
+</style>

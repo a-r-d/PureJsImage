@@ -3,12 +3,18 @@ import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 import { wasmAvifAccelerator } from '../src/accelerator-entries/wasm-avif-node.ts'
 import {
+  cachedAvifInstances,
   createWasmAvifAcceleratorWithLoader,
   loadAvifKernels,
 } from '../src/accelerators/wasm/avif.ts'
 import type { DecodeRequest, ImageCodec } from '../src/codec.ts'
 import { avifCodec } from '../src/codec-entries/avif.ts'
 import { parseAv1Frame } from '../src/codecs/av1-frame.ts'
+import {
+  av1ToRgbaRegion,
+  decodeRestrictedAv1Intra,
+  decodeRestrictedAv1IntraRows,
+} from '../src/codecs/av1-intra.ts'
 import {
   createAv1RestorationBandFilter,
   applyAv1DeblockAndCdef,
@@ -43,13 +49,14 @@ const instantiate = async (variant: Variant = 'scalar') =>
   ).instance
 
 const observe = (beforeBand?: () => void, variant: Variant = 'scalar') => {
-  const counts = { loads: 0, calls: 0, successes: 0, deblock: 0, cdef: 0 }
+  const counts = { loads: 0, calls: 0, successes: 0, deblock: 0, cdef: 0, tiles: 0 }
   const accelerator = createWasmAvifAcceleratorWithLoader(
     async (selected) => {
       counts.loads++
       const instance = await instantiate(selected)
       const exports = { ...instance.exports }
       for (const [kind, name] of [
+        ['tiles', 'avif_tile_band'],
         ['deblock', 'avif_deblock_band'],
         ['cdef', 'avif_cdef_band'],
       ] as const) {
@@ -152,6 +159,7 @@ describe('AVIF restoration', () => {
       expect(counts.loads).toBe(1)
       expect(counts.calls).toBeGreaterThan(1)
       expect(counts.successes).toBe(counts.calls)
+      if (name === fox || name === `${fox}.monochrome`) expect(counts.tiles).toBe(7)
       if (name === fox || name.startsWith('diagnostic-baby-ffmpeg')) {
         expect(counts.deblock).toBeGreaterThan(1)
         if (name === fox) expect(counts.cdef).toBe(0)
@@ -413,7 +421,7 @@ const generatedHeader = async () => {
     width: 1,
     height: 1,
     pixelFormat: 'gray8',
-    options: {},
+    options: { lossless: true },
   })
   await encoder.write({
     x: 0,
@@ -642,6 +650,1050 @@ describe('AVIF reconstruction filters', () => {
         expect(deblock(...args)).not.toBe(0)
       data[0] = 64
       expect(deblock(8, 8, 8, 8, 0, 4, 0, 1, 0, 0)).not.toBe(0)
+    },
+  )
+})
+
+const generatedTileImage = async (bias = 0, height = 421) => {
+  const width = 73
+  const sink = new Uint8ArraySink()
+  const encoder = await createAvifEncoder(sink, {
+    width,
+    height,
+    pixelFormat: 'gray8',
+    options: { lossless: true },
+  })
+  const data = Uint8Array.from(
+    { length: width * height },
+    (_, i) => 96 + bias + 3 * ((((i % width) >> 2) + (Math.floor(i / width) >> 2)) % 7),
+  )
+  await encoder.write({ x: 0, y: 0, width, height, format: 'gray8', stride: width, data })
+  await encoder.finish()
+  return new MemorySource(sink.toUint8Array())
+}
+
+describe('AVIF tile reconstruction', () => {
+  it('requires a positive integer tile selection threshold', () => {
+    for (const minimumPixels of [0, -1, 0.5, Number.NaN, Infinity]) {
+      expect(() =>
+        createWasmAvifAcceleratorWithLoader(() => instantiate(), { minimumPixels }),
+      ).toThrow('positive integer')
+    }
+  })
+
+  it('resumes interleaved tile readers that share one WASM instance', async () => {
+    let bands = 0
+    const accelerator = createWasmAvifAcceleratorWithLoader(
+      async () => {
+        const { exports } = await instantiate()
+        const run = exports.avif_tile_band
+        if (typeof run !== 'function') throw new Error('Missing tile decoder')
+        return {
+          exports: {
+            ...exports,
+            avif_tile_band: (y: number) => {
+              const status: unknown = run(y)
+              if (status === 0) bands++
+              return status
+            },
+          },
+        }
+      },
+      { variant: 'scalar' },
+    )
+    const codec = accelerator.accelerate(avifCodec)
+    const sources = await Promise.all([generatedTileImage(), generatedTileImage(17)])
+    const expected = await Promise.all(sources.map((source) => digest(avifCodec, source)))
+    const readers = await Promise.all(
+      sources.map(async (source, index) => {
+        const decoder = await codec.createDecoder?.(source, defaultImageLimits, {
+          tolerantDecoding: index === 1,
+        })
+        if (!decoder) throw new Error('Missing decoder')
+        return decoder.decode()[Symbol.asyncIterator]()
+      }),
+    )
+    const hashes = [createHash('sha256'), createHash('sha256')]
+    const rows: number[][][] = [[], []]
+    for (;;) {
+      const blocks = await Promise.all(readers.map((reader) => reader.next()))
+      if (blocks.every((block) => block.done)) break
+      for (const [i, step] of blocks.entries()) {
+        if (step.done) continue
+        const block = step.value
+        hashes[i]?.update(block.data)
+        rows[i]?.push([block.x, block.y, block.width, block.height, block.stride])
+      }
+    }
+    expect(hashes.map((h, i) => ({ hash: h.digest('hex'), rows: rows[i] }))).toEqual(expected)
+    expect(expected[0]?.hash).not.toBe(expected[1]?.hash)
+    expect(bands).toBeGreaterThan(3)
+  })
+
+  it.each(variants)(
+    'replays a %s tile after output has begun and preserves every row',
+    async (variant) => {
+      const source = await generatedTileImage()
+      const expected = await digest(avifCodec, source)
+      let emitted = 0,
+        completed = 0,
+        failed = 0
+      const accelerator = createWasmAvifAcceleratorWithLoader(
+        async () => {
+          const { exports } = await instantiate(variant)
+          const run = exports.avif_tile_band
+          if (typeof run !== 'function') throw new Error('Missing tile decoder')
+          return {
+            exports: {
+              ...exports,
+              avif_tile_band: (y: number) => {
+                const status: unknown = run(y)
+                if (emitted && !failed) {
+                  failed++
+                  throw new WebAssembly.RuntimeError('interrupted after writing the next band')
+                }
+                if (status === 0) completed++
+                return status
+              },
+            },
+          }
+        },
+        { variant },
+      )
+      const codec = accelerator.accelerate(avifCodec)
+      expect(
+        await digest(codec, source, undefined, () => {
+          emitted++
+        }),
+      ).toEqual(expected)
+      expect(failed).toBe(1)
+      expect(completed).toBeGreaterThanOrEqual(2)
+      const before = completed
+      expect(await digest(codec, source)).toEqual(expected)
+      expect(completed - before).toBeGreaterThanOrEqual(4)
+    },
+  )
+
+  it.each(variants)(
+    'recovers from an interrupted %s tile or horizontal pass after vertical deblocking',
+    async (variant) => {
+      const { codedImages } = await inspectAvifBitstreams(await generatedTileImage())
+      const coded = codedImages[0],
+        obu = coded?.obus.find((o) => o.type === av1ObuType.frame)
+      if (!coded || !obu) throw new Error('Missing generated tile')
+      const parsed = parseAv1Frame(coded.sequence, obu.payload)
+      const frame = {
+        ...parsed,
+        header: {
+          ...parsed.header,
+          allLossless: false,
+          loopFilterLevels: [36, 36, 24, 24],
+          loopFilterSharpness: 3,
+        },
+      }
+      const expected = decodeRestrictedAv1Intra(coded.sequence, frame)
+      const original = decodeRestrictedAv1Intra(coded.sequence, parsed)
+      expect(original.y).not.toEqual(expected.y)
+      for (const name of ['avif_tile_band', 'avif_deblock_band'] as const) {
+        let calls = 0
+        const kernels = await loadAvifKernels(async () => {
+          const { exports } = await instantiate(variant)
+          const run = exports[name]
+          if (typeof run !== 'function') throw new Error('Missing band')
+          return {
+            exports: {
+              ...exports,
+              [name]: (...args: number[]) => {
+                const status: unknown = run(...args)
+                if (++calls === 2)
+                  throw new WebAssembly.RuntimeError('failed after writing scratch')
+                return status
+              },
+            },
+          }
+        })
+        const tiles = await kernels?.tiles?.(coded.sequence, frame, true)
+        if (!kernels || !tiles) throw new Error('Missing tile module')
+        const actual = decodeRestrictedAv1Intra(
+          coded.sequence,
+          frame,
+          () => {},
+          kernels.early(() => {}),
+          tiles,
+        )
+        expect(calls).toBe(2)
+        expect(actual.y).toEqual(expected.y)
+        expect(actual.u).toEqual(expected.u)
+        expect(actual.v).toEqual(expected.v)
+      }
+    },
+  )
+
+  it.each(variants)(
+    'rejects invalid tile dimensions, lengths and band positions in %s',
+    async (variant) => {
+      const { exports } = await instantiate(variant)
+      const {
+        memory,
+        avif_tile_header: header,
+        avif_tile_prepare: prepare,
+        avif_tile_band: band,
+      } = exports
+      if (
+        !(memory instanceof WebAssembly.Memory) ||
+        typeof header !== 'function' ||
+        typeof prepare !== 'function' ||
+        typeof band !== 'function'
+      )
+        throw new Error('Missing tile ABI')
+      const address: unknown = header()
+      if (typeof address !== 'number') throw new Error('Missing tile header')
+      const params = new Uint32Array(memory.buffer, address, 33)
+      params.set([
+        64, 192, 64, 1, 0, 1, 0, 0, 0, 0, 80, 0, 0, 0, 0, 0, 0, 0, 0, 64, 64, 64, 0, 0, 0, 0, 0, 0,
+        15, 15, 15, 0, 0,
+      ])
+      expect(prepare(0)).toBe(0)
+      expect(prepare(0x7fffffff)).toBe(0)
+      params[0] = 4097
+      expect(prepare(1)).toBe(0)
+      params[0] = 64
+      expect(prepare(1)).toBeGreaterThan(0)
+      const workingBytes = memory.buffer.byteLength
+      new Uint32Array(memory.buffer, address, 37)[1] = 65536
+      expect(prepare(1)).toBeGreaterThan(0)
+      expect(memory.buffer.byteLength).toBe(workingBytes)
+      expect(band(64)).not.toBe(0)
+      expect(band(0)).not.toBe(0)
+    },
+  )
+})
+
+describe('AVIF filtered tile windows', () => {
+  it.each(variants)(
+    'replays an interrupted %s filtered tile without repeating a crop row',
+    async (variant) => {
+      const source = await generatedTileImage(0, 837)
+      const inspected = await inspectAvifBitstreams(source)
+      const coded = inspected.codedImages[0]
+      const obu = coded?.obus.find((o) => o.type === av1ObuType.frame)
+      if (!coded || !obu) throw new Error('Missing generated AV1 frame')
+      const parsed = parseAv1Frame(coded.sequence, obu.payload)
+      const frame = {
+        ...parsed,
+        header: {
+          ...parsed.header,
+          allLossless: false,
+          loopFilterLevels: [36, 36, 24, 24],
+          loopFilterSharpness: 3,
+        },
+      }
+      const reference = decodeRestrictedAv1Intra(coded.sequence, frame)
+      const region = { x: 3, y: 41, width: 67, height: 773 }
+      const expected = av1ToRgbaRegion(coded.sequence, reference, region, inspected.nclx)
+      for (const operation of [
+        'avif_tile_band',
+        'avif_deblock_band',
+        'avif_restore_band',
+      ] as const) {
+        let published = 0,
+          failures = 0
+        const kernels = await loadAvifKernels(async () => {
+          const instance = await instantiate(variant)
+          const run = instance.exports[operation]
+          if (typeof run !== 'function') throw new Error('Missing band kernel')
+          return {
+            exports: {
+              ...instance.exports,
+              [operation]: (...args: number[]) => {
+                const status: unknown = run(...args)
+                if (published >= 320 && failures === 0) {
+                  failures++
+                  throw new WebAssembly.RuntimeError('failed after mutating the unpublished window')
+                }
+                return status
+              },
+            },
+          }
+        })
+        const tiles = await kernels?.tiles?.(coded.sequence, frame, true, 64 * 1024 * 1024)
+        const decoder = tiles?.filtered?.create(
+          { x: 0, y: 0, width: reference.width, height: reference.height },
+          inspected.nclx,
+          () => region,
+        )
+        if (!decoder) throw new Error('Expected the streaming filters')
+        for await (const block of decoder.decode(region)) {
+          expect(block.y).toBe(published)
+          const first = published * region.width * 4
+          expect(block.data).toEqual(expected.subarray(first, first + block.data.length))
+          published += block.height
+        }
+        expect(published).toBe(region.height)
+        expect(failures).toBe(1)
+      }
+    },
+  )
+  it.each(variants)(
+    'matches exact %s RGB rounding and chroma interpolation for odd crops',
+    async (variant) => {
+      const width = 81,
+        height = 139
+      const sink = new Uint8ArraySink()
+      const encoder = await createAvifEncoder(sink, {
+        width,
+        height,
+        pixelFormat: 'rgb8',
+        options: { lossless: true },
+      })
+      const data = Uint8Array.from(
+        { length: width * height * 3 },
+        (_, i) => (i * 83 + (i >>> 4) * 19 + (i >>> 8)) & 255,
+      )
+      await encoder.write({ x: 0, y: 0, width, height, format: 'rgb8', stride: width * 3, data })
+      await encoder.finish()
+      const { codedImages } = await inspectAvifBitstreams(new MemorySource(sink.toUint8Array()))
+      const im = codedImages[0]
+      const obu = im?.obus.find((o) => o.type === av1ObuType.frame)
+      if (!im || !obu) throw new Error('Missing generated color tile')
+      const parsed = parseAv1Frame(im.sequence, obu.payload)
+      const frame = {
+        ...parsed,
+        header: { ...parsed.header, allLossless: false, loopFilterLevels: [10, 10, 8, 8] },
+      }
+      const reference = decodeRestrictedAv1Intra(im.sequence, frame)
+      let conversions = 0,
+        failAt = 0,
+        interrupted = false
+      const kernels = await loadAvifKernels(async () => {
+        const instance = await instantiate(variant)
+        const run = instance.exports.avif_stream_rgba
+        if (typeof run !== 'function') throw new Error('Missing color kernel')
+        return {
+          exports: {
+            ...instance.exports,
+            avif_stream_rgba: (...args: number[]) => {
+              const rc: unknown = run(...args)
+              if (rc === 0) conversions++
+              if (failAt && conversions === failAt) {
+                interrupted = true
+                throw new WebAssembly.RuntimeError('failed after color conversion')
+              }
+              return rc
+            },
+          },
+        }
+      })
+      const tiles = await kernels?.tiles?.(im.sequence, frame, false, 64 * 1024 * 1024)
+      if (!tiles?.filtered) throw new Error('Missing streaming reader')
+      for (const matrixCoefficients of [1, 2, 5, 6, 9]) {
+        for (const fullRange of [true, false]) {
+          const color = { primaries: 1, transferCharacteristics: 1, matrixCoefficients, fullRange }
+          for (const region of [
+            { x: 0, y: 0, width, height },
+            { x: 5, y: 11, width: 73, height: 119 },
+            { x: 80, y: 138, width: 1, height: 1 },
+          ]) {
+            const decoder = tiles.filtered.create(
+              { x: 0, y: 0, width, height },
+              color,
+              () => region,
+            )
+            for await (const b of decoder.decode(region)) {
+              const want = av1ToRgbaRegion(
+                im.sequence,
+                reference,
+                { ...region, y: region.y + b.y, height: b.height },
+                color,
+              )
+              expect(b.data).toEqual(want)
+            }
+          }
+        }
+      }
+      expect(conversions).toBe(100)
+      failAt = conversions + 3
+      const full = { x: 0, y: 0, width, height }
+      const decoder = tiles.filtered.create(full, undefined, () => full)
+      let published = 0
+      for await (const block of decoder.decode()) {
+        expect(block.y).toBe(published)
+        expect(block.data).toEqual(
+          av1ToRgbaRegion(im.sequence, reference, { ...full, y: published, height: block.height }),
+        )
+        published += block.height
+      }
+      expect(published).toBe(height)
+      expect(interrupted).toBe(true)
+    },
+  )
+
+  it.each(variants)(
+    'bounds %s filter storage independently of frame height and rejects invalid ranges',
+    async (variant) => {
+      const { exports } = await instantiate(variant)
+      const {
+        memory,
+        avif_stream_config: config,
+        avif_tile_header: header,
+        avif_tile_prepare: prepare,
+        avif_stream_output: output,
+        avif_restore_band: restore,
+      } = exports
+      if (
+        !(memory instanceof WebAssembly.Memory) ||
+        typeof config !== 'function' ||
+        typeof header !== 'function' ||
+        typeof prepare !== 'function' ||
+        typeof output !== 'function' ||
+        typeof restore !== 'function'
+      )
+        throw new Error('Missing streaming filters')
+      const configAt: unknown = config(),
+        headerAt: unknown = header()
+      if (typeof configAt !== 'number' || typeof headerAt !== 'number')
+        throw new Error('Invalid directory')
+      const heights = [512, 8192, 65536]
+      const sizes: number[] = []
+      for (const height of heights) {
+        const h = new Uint32Array(memory.buffer, headerAt, 37)
+        h.fill(0)
+        h.set([4096, height, 128, 0, 1])
+        h.set([3, 3, 3, 64, 64, 64], 16)
+        const cfg = new Uint32Array(memory.buffer, configAt, 34)
+        cfg.fill(0)
+        cfg.set([0, 4, 8])
+        expect(prepare(256, 1)).toBeGreaterThan(0)
+        sizes.push(memory.buffer.byteLength)
+        expect(output(1)).not.toBe(0)
+        expect(output(height)).not.toBe(0)
+        expect(restore(4096, 0, 4096, 32, 0, 1)).not.toBe(0)
+      }
+      expect(new Set(sizes).size).toBe(1)
+      const cfg = new Uint32Array(memory.buffer, configAt, 34)
+      cfg[2] = 16
+      expect(prepare(256, 1)).toBe(0)
+    },
+  )
+})
+
+describe('AVIF 10-bit tiles', () => {
+  it.each(variants)(
+    'preserves native %s samples and resumes at the first unpublished band',
+    async (variant) => {
+      const width = 73,
+        height = 421
+      const sink = new Uint8ArraySink()
+      const encoder = await createAvifEncoder(sink, {
+        width,
+        height,
+        pixelFormat: 'rgb8',
+        options: { lossless: true },
+      })
+      const pixels = Uint8Array.from({ length: width * height * 3 }, (_, i) => {
+        const x = Math.floor(i / 3) % width,
+          y = Math.floor(i / (width * 3))
+        return 96 + (i % 3) * 40 + 4 * (((x >> 2) + (y >> 2)) % 9)
+      })
+      await encoder.write({
+        x: 0,
+        y: 0,
+        width,
+        height,
+        format: 'rgb8',
+        stride: 3 * width,
+        data: pixels,
+      })
+      await encoder.finish()
+      const { codedImages } = await inspectAvifBitstreams(new MemorySource(sink.toUint8Array()))
+      const image = codedImages[0]
+      const obu = image?.obus.find((obu) => obu.type === av1ObuType.frame)
+      if (!image || !obu) throw new Error('Missing generated AVIF')
+      const frame = parseAv1Frame(image.sequence, obu.payload)
+      // The lossless tile syntax without a palette is common to both bit depths.
+      // Increasing the prediction midpoint produces real native values above 255.
+      const sequence = { ...image.sequence, bitDepth: 10 as const }
+      const reference = [...decodeRestrictedAv1IntraRows(sequence, frame)]
+      expect(reference[0]?.frame.y).toBeInstanceOf(Uint16Array)
+      expect(reference[0]?.frame.y.some((value) => value > 255)).toBe(true)
+      for (const fail of [false, true]) {
+        let calls = 0,
+          failures = 0,
+          published = 0
+        const kernels = await loadAvifKernels(async () => {
+          const { exports } = await instantiate(variant)
+          const run = exports.avif_tile_band
+          if (typeof run !== 'function') throw new Error('Missing AV1 tile kernel')
+          return {
+            exports: {
+              ...exports,
+              avif_tile_band: (y: number) => {
+                const result: unknown = run(y)
+                if (result === 0) calls++
+                if (fail && published >= 128 && failures === 0) {
+                  failures++
+                  throw new WebAssembly.RuntimeError('interrupted high-depth reconstruction')
+                }
+                return result
+              },
+            },
+          }
+        })
+        const tiles = await kernels?.tiles?.(sequence, frame, fail)
+        if (!tiles) throw new Error('Missing high-depth tile reader')
+        let index = 0
+        for (const band of decodeRestrictedAv1IntraRows(sequence, frame, tiles)) {
+          expect(band.y).toBe(published)
+          expect(band).toEqual(reference[index++])
+          published += band.height
+        }
+        expect(published).toBe(height)
+        expect(calls).toBe(fail ? 4 : 7)
+        expect(failures).toBe(Number(fail))
+      }
+      const filtered = {
+        ...frame,
+        header: { ...frame.header, allLossless: false, loopFilterLevels: [40, 38, 20, 20] },
+      }
+      const decoded = decodeRestrictedAv1Intra(sequence, filtered)
+      const region = { x: 3, y: 27, width: 65, height: 367 }
+      const expected = av1ToRgbaRegion(sequence, decoded, region)
+      let published = 0,
+        restored = 0,
+        interrupted = 0
+      const kernels = await loadAvifKernels(async () => {
+        const { exports } = await instantiate(variant)
+        const restore = exports.avif_restore_band
+        if (typeof restore !== 'function') throw new Error('Missing restoration band')
+        return {
+          exports: {
+            ...exports,
+            avif_restore_band: (...args: number[]) => {
+              const rc: unknown = restore(...args)
+              if (rc === 0) restored++
+              if (published >= 160 && !interrupted) {
+                interrupted++
+                throw new WebAssembly.RuntimeError('interrupted high-depth filter window')
+              }
+              return rc
+            },
+          },
+        }
+      })
+      const tiles = await kernels?.tiles?.(sequence, filtered, true, 64 * 1024 * 1024)
+      if (!tiles?.filtered) throw new Error('Missing high-depth filter window')
+      const decoder = tiles.filtered.create({ x: 0, y: 0, width, height }, undefined, () => region)
+      for await (const block of decoder.decode(region)) {
+        expect(block.y).toBe(published)
+        const offset = published * region.width * 4
+        expect(block.data).toEqual(expected.subarray(offset, offset + block.data.length))
+        published += block.height
+      }
+      expect(published).toBe(region.height)
+      expect(restored).toBeGreaterThan(5)
+      expect(interrupted).toBe(1)
+    },
+  )
+  it.each(variants)(
+    'bounds the %s 10-bit filter arena and rejects unsupported headers',
+    async (variant) => {
+      const { exports } = await instantiate(variant)
+      const {
+        memory,
+        avif_tile_header: header,
+        avif_tile_prepare_10: prepare,
+        avif_stream_config: config,
+        avif_stream_planes: planes,
+      } = exports
+      if (
+        !(memory instanceof WebAssembly.Memory) ||
+        typeof header !== 'function' ||
+        typeof prepare !== 'function' ||
+        typeof config !== 'function' ||
+        typeof planes !== 'function'
+      )
+        throw new Error('Missing 10-bit band ABI')
+      const headerAt: unknown = header(),
+        configAt: unknown = config(),
+        directory: unknown = planes()
+      if (
+        typeof headerAt !== 'number' ||
+        typeof configAt !== 'number' ||
+        typeof directory !== 'number'
+      )
+        throw new Error('Invalid band ABI addresses')
+      const sizes: number[] = []
+      for (const height of [512, 8192, 65536]) {
+        const h = new Uint32Array(memory.buffer, headerAt, 37)
+        h.fill(0)
+        h.set([2048, height, 128, 0, 1])
+        h.set([1, 1, 1, 64, 64, 64], 16)
+        new Uint32Array(memory.buffer, configAt, 34).set([10, 4, 8])
+        expect(prepare(257, 1)).toBeGreaterThan(0)
+        expect(
+          [...new Uint32Array(memory.buffer, directory, 3)].every(
+            (offset) => offset > 0 && offset % 2 === 0,
+          ),
+        ).toBe(true)
+        sizes.push(memory.buffer.byteLength)
+      }
+      expect(new Set(sizes).size).toBe(1)
+      const h = new Uint32Array(memory.buffer, headerAt, 37)
+      h[0] = 2049
+      expect(prepare(257, 1)).toBe(0)
+      h[0] = 2048
+      h[16] = 2
+      expect(prepare(257, 1)).toBe(0)
+      h[16] = 1
+      h[32] = 1
+      expect(prepare(257, 1)).toBe(0)
+    },
+  )
+})
+
+describe('AVIF auxiliary alpha reconstruction', () => {
+  it.each(variants)(
+    'recovers a %s alpha merge after publishing premultiplied rows',
+    async (variant) => {
+      const source = await fixture('alpha-premultiplied-64x48')
+      const request = { x: 3, y: 5, width: 57, height: 41 }
+      let published = false,
+        failures = 0,
+        merged = 0
+      const codec = createWasmAvifAcceleratorWithLoader(
+        async (selected) => {
+          const { exports } = await instantiate(selected)
+          const merge = exports.avif_merge_alpha
+          if (typeof merge !== 'function') throw new Error('Missing alpha kernel')
+          return {
+            exports: {
+              ...exports,
+              avif_merge_alpha: (...args: number[]) => {
+                const rc: unknown = merge(...args)
+                if (rc === 0) merged++
+                if (published && !failures) {
+                  failures++
+                  throw new Error('Interrupted after native merge')
+                }
+                return rc
+              },
+            },
+          }
+        },
+        { variant, minimumPixels: 1 },
+      ).accelerate(avifCodec)
+      expect(
+        await digest(codec, source, request, () => {
+          published = true
+        }),
+      ).toEqual(await digest(avifCodec, source, request))
+      expect(failures).toBe(1)
+      expect(merged).toBe(2)
+    },
+  )
+
+  it.each(variants)(
+    'resumes the %s auxiliary tile after output and preserves scaled crops',
+    async (variant) => {
+      const source = await fixture('bounded-row-alpha-lossless-64x192')
+      let loads = 0,
+        published = false,
+        failed = false
+      const codec = createWasmAvifAcceleratorWithLoader(
+        async (selected) => {
+          const { exports } = await instantiate(selected)
+          const aux = loads++ === 1
+          const band = exports.avif_tile_band
+          if (typeof band !== 'function') throw new Error('Missing tile kernel')
+          return {
+            exports: {
+              ...exports,
+              avif_tile_band: (y: number) => {
+                if (aux && published && !failed) {
+                  failed = true
+                  throw new Error('Interrupted auxiliary tile')
+                }
+                return band(y)
+              },
+            },
+          }
+        },
+        { variant, minimumPixels: 1 },
+      ).accelerate(avifCodec)
+      for (const scaleDenominator of [1, 2, 4, 8] as const) {
+        const request = { x: 1, y: 1, scaleDenominator }
+        expect(
+          await digest(codec, source, request, () => {
+            published = true
+          }),
+        ).toEqual(await digest(avifCodec, source, request))
+      }
+      expect(loads).toBe(2)
+      expect(failed).toBe(true)
+    },
+  )
+
+  it.each(variants)('checks %s packed alpha capacity and flags before writing', async (variant) => {
+    const { exports } = await instantiate(variant)
+    const merge = exports.avif_merge_alpha
+    if (typeof merge !== 'function') throw new Error('Missing alpha kernel')
+    for (const args of [
+      [0, 1, 0],
+      [-1, 1, 0],
+      [65536, 1, 0],
+      [1, 2, 0],
+      [1, 0, 2],
+    ])
+      expect(merge(...args)).not.toBe(0)
+  })
+})
+
+describe('10-bit AVIF auxiliary alpha', () => {
+  it.each(variants)(
+    'matches %s scaled alpha and resumes after a filtered merge fails',
+    async (variant) => {
+      const small = await fixture('alpha-full-10bpc-64x48')
+      const large = await fixture('linku-plum-10bpc-alpha-full')
+      let published = false,
+        failed = false,
+        merges = 0,
+        averaged = 0
+      const codec = createWasmAvifAcceleratorWithLoader(
+        async (selected) => {
+          const { exports } = await instantiate(selected)
+          const merge = exports.avif_merge_alpha_10,
+            average = exports.avif_average_alpha_10
+          if (typeof merge !== 'function' || typeof average !== 'function')
+            throw new Error('Missing 10-bit alpha ABI')
+          return {
+            exports: {
+              ...exports,
+              avif_average_alpha_10: (...args: number[]) => {
+                const status: unknown = average(...args)
+                if (status === 0) averaged++
+                return status
+              },
+              avif_merge_alpha_10: (...args: number[]) => {
+                const status: unknown = merge(...args)
+                if (status === 0) merges++
+                if (published && !failed) {
+                  failed = true
+                  throw new WebAssembly.RuntimeError('Interrupted after a 10-bit merge')
+                }
+                return status
+              },
+            },
+          }
+        },
+        { variant, minimumPixels: 1 },
+      ).accelerate(avifCodec)
+      for (const scaleDenominator of [1, 2, 4, 8] as const) {
+        const request = { x: 1, y: 1, scaleDenominator }
+        expect(await digest(codec, small, request)).toEqual(await digest(avifCodec, small, request))
+      }
+      expect(averaged).toBeGreaterThanOrEqual(3)
+      const request = { x: 31, y: 63, width: 97, height: 277 }
+      expect(
+        await digest(codec, large, request, () => {
+          published = true
+        }),
+      ).toEqual(await digest(avifCodec, large, request))
+      expect(merges).toBeGreaterThan(4)
+      expect(failed).toBe(true)
+    },
+  )
+  it.each(variants)(
+    'normalizes all %s ten-bit alpha samples across both ranges',
+    async (variant) => {
+      const { exports } = await instantiate(variant)
+      const { memory, avif_band_workspace: pointer, avif_merge_alpha_10: merge } = exports
+      if (
+        !(memory instanceof WebAssembly.Memory) ||
+        typeof pointer !== 'function' ||
+        typeof merge !== 'function'
+      )
+        throw new Error('Missing 10-bit alpha workspace')
+      const address: unknown = pointer()
+      if (typeof address !== 'number') throw new Error('Invalid alpha workspace')
+      const pixels = new Uint8Array(memory.buffer, address, 4096)
+      const samples = new Uint16Array(memory.buffer, address + pixels.length, 1024)
+      for (let i = 0; i < samples.length; i++) samples[i] = i
+      for (const full of [false, true])
+        for (const premultiplied of [false, true]) {
+          pixels.fill(59)
+          expect(merge(1024, Number(full), Number(premultiplied))).toBe(0)
+          for (let i = 0; i < samples.length; i++) {
+            const alpha = Math.min(
+              255,
+              Math.max(0, Math.round(((i - (full ? 0 : 64)) * 255) / (full ? 1023 : 876))),
+            )
+            const color = premultiplied
+              ? alpha
+                ? Math.min(255, Math.round((59 * 255) / alpha))
+                : 0
+              : 59
+            expect(pixels[i * 4 + 3]).toBe(alpha)
+            expect(pixels[i * 4]).toBe(color)
+          }
+        }
+      samples[0] = 1024
+      expect(merge(1024, 1, 0)).not.toBe(0)
+      expect(merge(65536, 1, 0)).not.toBe(0)
+    },
+  )
+})
+
+describe('AVIF multi-tile reconstruction', () => {
+  it.each(variants)(
+    'resumes a %s tile row after a crop crosses internal filter boundaries',
+    async (variant) => {
+      const source = await fixture('libaom-lossy-multitile-yuv420-256x256')
+      const request = { x: 13, y: 31, width: 221, height: 207 }
+      let emitted = 0,
+        failures = 0,
+        columnRows = 0
+      const codec = createWasmAvifAcceleratorWithLoader(
+        async (selected) => {
+          const { exports } = await instantiate(selected)
+          const row = exports.avif_tile_row
+          if (typeof row !== 'function') throw new Error('Missing multi-tile reader')
+          return {
+            exports: {
+              ...exports,
+              avif_tile_row: (...args: number[]) => {
+                const rc: unknown = row(...args)
+                if (rc === 0) columnRows++
+                if (emitted && !failures) {
+                  failures++
+                  throw new Error('Interrupted the second tile row')
+                }
+                return rc
+              },
+            },
+          }
+        },
+        { variant },
+      ).accelerate(avifCodec)
+      expect(
+        await digest(codec, source, request, () => {
+          emitted++
+        }),
+      ).toEqual(await digest(avifCodec, source, request))
+      expect(columnRows).toBe(2)
+      expect(failures).toBe(1)
+    },
+  )
+
+  it.each(variants)(
+    'bounds %s tile-column state and validates hostile tile-row extents',
+    async (variant) => {
+      const { exports } = await instantiate(variant)
+      const {
+        memory,
+        avif_tile_header: header,
+        avif_tile_columns: columns,
+        avif_stream_config: config,
+        avif_tile_prepare: prepare,
+        avif_tile_row: row,
+      } = exports
+      if (
+        !(memory instanceof WebAssembly.Memory) ||
+        typeof header !== 'function' ||
+        typeof columns !== 'function' ||
+        typeof config !== 'function' ||
+        typeof prepare !== 'function' ||
+        typeof row !== 'function'
+      )
+        throw new Error('Missing multi-tile ABI')
+      const h: unknown = header(),
+        c: unknown = columns(),
+        s: unknown = config()
+      if (typeof h !== 'number' || typeof c !== 'number' || typeof s !== 'number')
+        throw new Error('Invalid multi-tile addresses')
+      new Uint32Array(memory.buffer, s, 34).set([0, 4])
+      const layout = () => new Uint32Array(memory.buffer, c, 24)
+      const start = (height: number) => {
+        new Uint32Array(memory.buffer, h, 37).set([3840, height, 128, 0, 1])
+        for (let i = 0; i < 8; i++) layout().set([i === 7 ? 256 : 512, 1024, 512], 3 * i)
+        return prepare(8, 2)
+      }
+      const sizes: number[] = []
+      for (const height of [512, 8192, 65536]) {
+        expect(start(height)).toBeGreaterThan(0)
+        sizes.push(memory.buffer.byteLength)
+        expect(row(0, 95)).not.toBe(0)
+      }
+      expect(new Set(sizes).size).toBe(1)
+      expect(start(512)).toBeGreaterThan(0)
+      layout()[2] = 1025
+      expect(row(0, 128)).not.toBe(0)
+      expect(start(512)).toBeGreaterThan(0)
+      expect(row(0, 256)).toBe(0)
+      expect(row(256, 256)).not.toBe(0)
+      layout()[0] = 513
+      expect(prepare(8, 2)).toBe(0)
+      layout()[0] = 512
+      layout()[22] = 0xffffffff
+      expect(prepare(8, 2)).toBe(0)
+      expect(prepare(65, 2)).toBe(0)
+    },
+  )
+})
+
+describe('AVIF grid cell streams', () => {
+  it('reads each compiled asset once while keeping simultaneous cell memories independent', async () => {
+    const bytes = await readFile(
+      new URL('../src/accelerator-entries/avif-decoder.wasm', import.meta.url),
+    )
+    let reads = 0
+    const load = cachedAvifInstances(async () => {
+      if (++reads === 1) throw new Error('Temporary asset read failure')
+      return bytes
+    })
+    await expect(load('scalar')).rejects.toThrow('Temporary asset read failure')
+    const [left, right] = await Promise.all([load('scalar'), load('scalar')])
+    expect(left.exports.memory).not.toBe(right.exports.memory)
+    expect(reads).toBe(2)
+  })
+  it.each(variants)(
+    'stitches an odd %s alpha grid crop across both axes after a cell fails',
+    async (variant) => {
+      const source = await fixture('libavif-imir-clap-irot-grid-alpha-160x160')
+      const request = { x: 7, y: 5, width: 101, height: 85 }
+      let loads = 0,
+        published = 0,
+        failures = 0
+      const codec = createWasmAvifAcceleratorWithLoader(
+        async (selected) => {
+          const { exports } = await instantiate(selected)
+          const slot = loads++,
+            run = exports.avif_restore_band
+          if (typeof run !== 'function') throw new Error('Missing filtered cell ABI')
+          return {
+            exports: {
+              ...exports,
+              avif_restore_band: (...args: number[]) => {
+                const rc: unknown = run(...args)
+                if (slot === 3 && published && !failures) {
+                  failures++
+                  throw new Error('Interrupted second column alpha')
+                }
+                return rc
+              },
+            },
+          }
+        },
+        { variant, minimumPixels: 1 },
+      ).accelerate(avifCodec)
+      expect(
+        await digest(codec, source, request, () => {
+          published++
+        }),
+      ).toEqual(await digest(avifCodec, source, request))
+      expect(loads).toBe(4)
+      expect(failures).toBe(1)
+      expect(published).toBeGreaterThan(2)
+    },
+  )
+  it.each(variants)(
+    'reuses one %s instance for consecutive grid cells and validates cropped rows',
+    async (variant) => {
+      const source = await fixture('sofa_grid1x5_420')
+      const request = { x: 111, y: 143, width: 879, height: 342 }
+      const { counts, codec } = observe(undefined, variant)
+      expect(await digest(codec, source, request)).toEqual(await digest(avifCodec, source, request))
+      expect(counts.loads).toBe(1)
+      expect(counts.tiles).toBe(12)
+    },
+  )
+})
+
+describe('10-bit AVIF self-guided restoration', () => {
+  it.each(variants)('restores odd %s crop rows and recovers after output', async (variant) => {
+    const source = await fixture('self-guided-10bpc-yuv444-320x192')
+    const crop = { x: 7, y: 19, width: 277, height: 157 }
+    const expected = await digest(avifCodec, source, crop)
+    for (const fail of [false, true]) {
+      let published = false
+      let interrupted = false
+      const { codec, counts } = observe(() => {
+        if (fail && published && !interrupted) {
+          interrupted = true
+          throw new WebAssembly.RuntimeError('Interrupted 10-bit restoration')
+        }
+      }, variant)
+      expect(
+        await digest(codec, source, crop, () => {
+          published = true
+        }),
+      ).toEqual(expected)
+      expect(counts.tiles).toBeGreaterThan(0)
+      expect(counts.successes).toBeGreaterThan(0)
+      expect(interrupted).toBe(fail)
+    }
+  })
+})
+
+describe('AVIF grid column memory limits', () => {
+  it.each(variants)(
+    'enforces a private %s page limit and replays a rejected cell',
+    async (variant) => {
+      // Rearrange the five committed sofa cells horizontally. Only the primary
+      // grid descriptor and its spatial extent change. AV1 payloads stay intact.
+      const bytes = await readFile(
+        new URL('../benchmark/corpus/files/avif/sofa_grid1x5_420.avif', import.meta.url),
+      )
+      const grid = bytes.indexOf(Uint8Array.of(0, 0, 4, 0, 4, 0, 3, 2))
+      const extent = bytes.indexOf(Uint8Array.of(0, 0, 4, 0, 0, 0, 3, 2))
+      if (grid < 0 || extent < 0) throw new Error('Missing sofa grid fields')
+      bytes.set([0, 0, 0, 4, 20, 0, 0, 154], grid)
+      bytes.set([0, 0, 20, 0, 0, 0, 0, 154], extent)
+      const source = new MemorySource(bytes)
+      const request = { x: 101, y: 5, width: 4801, height: 139 }
+      const expected = await digest(avifCodec, source, request)
+      const memories: WebAssembly.Memory[] = []
+      let limited = 0,
+        rejected = 0
+      const codec = createWasmAvifAcceleratorWithLoader(
+        async (selected) => {
+          const { exports } = await instantiate(selected)
+          const memory = exports.memory,
+            run = exports.avif_bounded_tile_prepare
+          if (!(memory instanceof WebAssembly.Memory) || typeof run !== 'function')
+            throw new Error('Missing grid allocation ABI')
+          const index = memories.push(memory) - 1
+          return {
+            exports: {
+              ...exports,
+              avif_bounded_tile_prepare: (
+                length: number,
+                mode: number,
+                depth: number,
+                pages: number,
+              ) => {
+                expect(pages).toBeGreaterThan(1)
+                expect(pages).toBeLessThan(224)
+                if (index === 3) {
+                  const before = memory.buffer.byteLength
+                  expect(run(length, mode, depth, 1)).toBe(0)
+                  expect(memory.buffer.byteLength).toBe(before)
+                  rejected++
+                  return 0
+                }
+                const status: unknown = run(length, mode, depth, pages)
+                if (typeof status === 'number' && status > 0) limited++
+                expect(memory.buffer.byteLength).toBeLessThanOrEqual(pages * 65536)
+                return status
+              },
+            },
+          }
+        },
+        { variant },
+      ).accelerate(avifCodec)
+      expect(await digest(codec, source, request)).toEqual(expected)
+      expect(new Set(memories).size).toBe(5)
+      expect(limited).toBe(4)
+      expect(rejected).toBe(1)
     },
   )
 })

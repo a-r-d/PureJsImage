@@ -10,6 +10,7 @@ export interface BrowserCompatibilityHarness {
   avifAlphaPremultiplied(): Promise<BrowserWorkflowResult>
   avifAnimationKeySamples(): Promise<BrowserWorkflowResult>
   avifAlphaStraight(): Promise<BrowserWorkflowResult>
+  avifLossyEncode(): Promise<BrowserWorkflowResult>
   avifEncode(): Promise<BrowserWorkflowResult>
   avifBoundedAlphaRows(): Promise<BrowserWorkflowResult>
   avifBoundedRows(): Promise<BrowserWorkflowResult>
@@ -85,6 +86,7 @@ export interface BrowserCompatibilityHarness {
   orientation(): Promise<BrowserWorkflowResult>
   pngAlphaPipeline(): Promise<BrowserWorkflowResult>
   pngPaletteOutput(): Promise<BrowserWorkflowResult>
+  drawText(): Promise<BrowserWorkflowResult>
   sharpenComposite(): Promise<BrowserWorkflowResult>
   gifAndIcoOutput(): Promise<BrowserWorkflowResult>
   animatedWebpOutput(): Promise<BrowserWorkflowResult>
