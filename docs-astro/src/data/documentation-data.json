@@ -140,31 +140,31 @@
     "charts": {
       "speed": {
         "height": 3598,
-        "src": "assets/web-codecs-speed-2026-11-27T13-07-40-398Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
+        "src": "assets/web-codecs-speed-2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
         "width": 2400
       },
       "quality": {
         "height": 1312,
-        "src": "assets/web-codecs-quality-2026-11-27T13-07-40-398Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
+        "src": "assets/web-codecs-quality-2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
         "width": 2400
       },
       "memory": {
         "height": 3598,
-        "src": "assets/web-codecs-memory-2026-11-27T13-07-40-398Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
+        "src": "assets/web-codecs-memory-2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
         "width": 2400
       }
     },
-    "createdAt": "2026-11-27T13:07:40.398Z",
+    "createdAt": "2026-12-06T19:30:01.072Z",
     "engineVersions": [
       {
         "id": "purejsimage",
         "kind": "pure-javascript",
-        "version": "0.18.0 (workspace)"
+        "version": "0.19.0 (workspace)"
       },
       {
         "id": "purejsimage-wasm",
         "kind": "webassembly",
-        "version": "0.18.0 (workspace WASM)"
+        "version": "0.19.0 (workspace WASM)"
       },
       {
         "id": "jimp",
@@ -200,21 +200,21 @@
     "environment": {
       "architecture": "x64",
       "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
-      "fingerprint": "35b6da6b07cd0cc542ff6eb4413fbe37ae30cccc1e30d2cd6866a82dc6863922",
+      "fingerprint": "54fa4d1cfb21e95c24ef869561cc885e6c8da04b67db0c7f25d5389bfaeb02c5",
       "node": "v24.16.0",
-      "os": "Linux 7.0.0-43-generic",
+      "os": "Linux 7.0.0-44-generic",
       "runner": "local",
       "v8": "13.6.233.17-node.49"
     },
     "fixtureManifestHash": "1e21a6a62cfb7f58e70fed2c4197e6c69ed54648b6c51bb8d82b8cd4de0d3320",
     "headline": {
-      "jimpPeakRssBytes": 1265872896,
-      "memoryReductionPercent": 90.15275795904236,
-      "pureJsImagePeakRssBytes": 124653568,
+      "jimpPeakRssBytes": 1266475008,
+      "memoryReductionPercent": 90.03486439110215,
+      "pureJsImagePeakRssBytes": 126205952,
       "workflow": "24-megapixel northstar photo pipeline"
     },
-    "reportJson": "benchmark/results/public/web-codecs-2026-11-27T13-07-40-398Z.json",
-    "reportMarkdown": "benchmark/results/public/web-codecs-2026-11-27T13-07-40-398Z.md",
+    "reportJson": "benchmark/results/public/web-codecs-2026-12-06T19-30-01-072Z.json",
+    "reportMarkdown": "benchmark/results/public/web-codecs-2026-12-06T19-30-01-072Z.md",
     "statusCounts": {
       "pass": 143,
       "unsupported": 25
@@ -224,26 +224,26 @@
     "charts": {
       "speed": {
         "height": 1926,
-        "src": "assets/gif-speed-2026-11-27T05-52-10-277Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
+        "src": "assets/gif-speed-2026-12-06T18-06-00-420Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
         "width": 2400
       },
       "memory": {
         "height": 1926,
-        "src": "assets/gif-memory-2026-11-27T05-52-10-277Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
+        "src": "assets/gif-memory-2026-12-06T18-06-00-420Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
         "width": 2400
       }
     },
-    "createdAt": "2026-11-27T05:52:10.277Z",
+    "createdAt": "2026-12-06T18:06:00.420Z",
     "engineVersions": [
       {
         "id": "purejsimage",
         "kind": "pure-javascript",
-        "version": "0.18.0 (workspace)"
+        "version": "0.19.0 (workspace)"
       },
       {
         "id": "purejsimage-wasm",
         "kind": "webassembly",
-        "version": "0.18.0 (workspace WASM)"
+        "version": "0.19.0 (workspace WASM)"
       },
       {
         "id": "jimp",
@@ -269,14 +269,14 @@
     "environment": {
       "architecture": "x64",
       "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
-      "fingerprint": "35b6da6b07cd0cc542ff6eb4413fbe37ae30cccc1e30d2cd6866a82dc6863922",
+      "fingerprint": "54fa4d1cfb21e95c24ef869561cc885e6c8da04b67db0c7f25d5389bfaeb02c5",
       "node": "v24.16.0",
-      "os": "Linux 7.0.0-43-generic",
+      "os": "Linux 7.0.0-44-generic",
       "runner": "local",
       "v8": "13.6.233.17-node.49"
     },
-    "reportJson": "benchmark/results/public/gif-2026-11-27T05-52-10-277Z.json",
-    "reportMarkdown": "benchmark/results/public/gif-2026-11-27T05-52-10-277Z.md",
+    "reportJson": "benchmark/results/public/gif-2026-12-06T18-06-00-420Z.json",
+    "reportMarkdown": "benchmark/results/public/gif-2026-12-06T18-06-00-420Z.md",
     "statusCounts": {
       "pass": 37,
       "unsupported": 5

@@ -1,0 +1,345 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="3598" viewBox="0 0 2400 3598" role="img" aria-labelledby="title subtitle">
+    <title id="title">Common web codec memory</title>
+    <rect width="2400" height="3598" fill="#f8fafc" />
+    <style>
+      text { font-family: Inter, Arial, sans-serif; fill: #172033; }
+      .title { font-size: 56px; font-weight: 750; }
+      .subtitle { font-size: 28px; fill: #526077; }
+      .legend { font-size: 20px; font-weight: 650; }
+      .tick { font-size: 19px; fill: #64748b; }
+      .workflow { font-size: 24px; font-weight: 750; }
+      .engine { font-size: 18px; fill: #40506a; }
+      .value { font-size: 17px; font-weight: 700; fill: #273449; }
+      .unsupported { font-size: 17px; font-weight: 700; fill: #94a3b8; }
+      .footer { font-size: 20px; fill: #526077; }
+      .source { font-size: 18px; fill: #718096; }
+    </style>
+    <text x="54" y="78" class="title" id="heading">Common web codec memory</text>
+    <text x="54" y="124" class="subtitle" id="subtitle">Median absolute peak RSS · linear scale · lower is better</text>
+    <text x="54" y="168" class="source">Validated web-codecs profile · 2026-12-06 · linux x64 · v24.16.0</text>
+    <rect x="54" y="214" width="24" height="24" rx="5" fill="#2563eb" />
+        <text x="90" y="233" class="legend">PureJsImage · pure JS</text>
+<rect x="834" y="214" width="24" height="24" rx="5" fill="#c026d3" />
+        <text x="870" y="233" class="legend">PureJsImage · WASM opt-in (JPEG/PNG/WebP)</text>
+<rect x="1614" y="214" width="24" height="24" rx="5" fill="#7c3aed" />
+        <text x="1650" y="233" class="legend">Jimp · pure JS</text>
+<rect x="54" y="252" width="24" height="24" rx="5" fill="#ea580c" />
+        <text x="90" y="271" class="legend">Sharp · native/libvips</text>
+<rect x="834" y="252" width="24" height="24" rx="5" fill="#dc2626" />
+        <text x="870" y="271" class="legend">Sharp 1 thread · native/libvips</text>
+<rect x="1614" y="252" width="24" height="24" rx="5" fill="#059669" />
+        <text x="1650" y="271" class="legend">image-js · pure JS</text>
+<rect x="54" y="290" width="24" height="24" rx="5" fill="#ca8a04" />
+        <text x="90" y="309" class="legend">ImageScript · pure JS</text>
+<rect x="834" y="290" width="24" height="24" rx="5" fill="#0891b2" />
+        <text x="870" y="309" class="legend">jSquash · WebAssembly</text>
+    <line x1="760" y1="368" x2="760" y2="3410" stroke="#dbe3ef" stroke-width="2" />
+        <text x="760" y="352" text-anchor="middle" class="tick">0</text>
+<line x1="1125" y1="368" x2="1125" y2="3410" stroke="#dbe3ef" stroke-width="2" />
+        <text x="1125" y="352" text-anchor="middle" class="tick">200</text>
+<line x1="1490" y1="368" x2="1490" y2="3410" stroke="#dbe3ef" stroke-width="2" />
+        <text x="1490" y="352" text-anchor="middle" class="tick">400</text>
+<line x1="1855" y1="368" x2="1855" y2="3410" stroke="#dbe3ef" stroke-width="2" />
+        <text x="1855" y="352" text-anchor="middle" class="tick">600</text>
+<line x1="2220" y1="368" x2="2220" y2="3410" stroke="#dbe3ef" stroke-width="2" />
+        <text x="2220" y="352" text-anchor="middle" class="tick">800</text>
+    <text x="54" y="407" class="workflow">JPEG resize → JPEG</text>
+        <line x1="54" y1="627" x2="2328" y2="627" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="433" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="418" width="196.67939453124995" height="19" rx="4" fill="#2563eb" />
+            <text x="968.67939453125" y="433" class="value">107.8 MiB</text>
+<text x="730" y="459" text-anchor="end" class="engine">PureJsImage · WASM opt-in (JPEG/PNG/WebP)</text>
+            <rect x="760" y="444" width="184.41054687500002" height="19" rx="4" fill="#c026d3" />
+            <text x="956.410546875" y="459" class="value">101.0 MiB</text>
+<text x="730" y="485" text-anchor="end" class="engine">Jimp · pure JS</text>
+            <rect x="760" y="470" width="1038.9454101562499" height="19" rx="4" fill="#7c3aed" />
+            <text x="1810.9454101562499" y="485" class="value">569.3 MiB</text>
+<text x="730" y="511" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="496" width="240.45087890624995" height="19" rx="4" fill="#ea580c" />
+            <text x="1012.45087890625" y="511" class="value">131.8 MiB</text>
+<text x="730" y="537" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="522" width="246.27519531250005" height="19" rx="4" fill="#dc2626" />
+            <text x="1018.2751953125" y="537" class="value">134.9 MiB</text>
+<text x="730" y="563" text-anchor="end" class="engine">image-js · pure JS</text>
+            <rect x="760" y="548" width="1026.5125976562501" height="19" rx="4" fill="#059669" />
+            <text x="1798.5125976562501" y="563" class="value">562.5 MiB</text>
+<text x="730" y="589" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="574" width="369.34150390624995" height="19" rx="4" fill="#ca8a04" />
+            <text x="1141.34150390625" y="589" class="value">202.4 MiB</text>
+<text x="730" y="615" text-anchor="end" class="engine">jSquash · WebAssembly</text>
+            <rect x="760" y="600" width="1056.0690429687502" height="19" rx="4" fill="#0891b2" />
+            <text x="1828.0690429687502" y="615" class="value">578.7 MiB</text>
+<text x="54" y="661" class="workflow">Progressive JPEG resize → JPEG</text>
+        <line x1="54" y1="881" x2="2328" y2="881" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="687" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="672" width="255.10078124999995" height="19" rx="4" fill="#2563eb" />
+            <text x="1027.10078125" y="687" class="value">139.8 MiB</text>
+<text x="730" y="713" text-anchor="end" class="engine">PureJsImage · WASM opt-in (JPEG/PNG/WebP)</text>
+            <rect x="760" y="698" width="244.72822265624995" height="19" rx="4" fill="#c026d3" />
+            <text x="1016.72822265625" y="713" class="value">134.1 MiB</text>
+<text x="730" y="739" text-anchor="end" class="engine">Jimp · pure JS</text>
+            <rect x="760" y="724" width="906.5331054687499" height="19" rx="4" fill="#7c3aed" />
+            <text x="1678.53310546875" y="739" class="value">496.7 MiB</text>
+<text x="730" y="765" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="750" width="362.6260742187501" height="19" rx="4" fill="#ea580c" />
+            <text x="1134.62607421875" y="765" class="value">198.7 MiB</text>
+<text x="730" y="791" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="776" width="361.1361328124999" height="19" rx="4" fill="#dc2626" />
+            <text x="1133.1361328125" y="791" class="value">197.9 MiB</text>
+<text x="730" y="817" text-anchor="end" class="engine">image-js · pure JS</text>
+            <rect x="760" y="802" width="842.4513671875" height="19" rx="4" fill="#059669" />
+            <text x="1614.4513671875" y="817" class="value">461.6 MiB</text>
+<text x="730" y="843" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="828" width="368.6927734374999" height="19" rx="4" fill="#ca8a04" />
+            <text x="1140.6927734375" y="843" class="value">202.0 MiB</text>
+<text x="730" y="869" text-anchor="end" class="engine">jSquash · WebAssembly</text>
+            <rect x="760" y="854" width="1106.1781250000001" height="19" rx="4" fill="#0891b2" />
+            <text x="1878.1781250000001" y="869" class="value">606.1 MiB</text>
+<text x="54" y="915" class="workflow">Lambda JPEG thumbnail</text>
+        <line x1="54" y1="1135" x2="2328" y2="1135" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="941" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="926" width="196.044921875" height="19" rx="4" fill="#2563eb" />
+            <text x="968.044921875" y="941" class="value">107.4 MiB</text>
+<text x="730" y="967" text-anchor="end" class="engine">PureJsImage · WASM opt-in (JPEG/PNG/WebP)</text>
+            <rect x="760" y="952" width="182.17207031249995" height="19" rx="4" fill="#c026d3" />
+            <text x="954.1720703125" y="967" class="value">99.8 MiB</text>
+<text x="730" y="993" text-anchor="end" class="engine">Jimp · pure JS</text>
+            <rect x="760" y="978" width="1066.5342773437499" height="19" rx="4" fill="#7c3aed" />
+            <text x="1838.5342773437499" y="993" class="value">584.4 MiB</text>
+<text x="730" y="1019" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="1004" width="239.30312500000002" height="19" rx="4" fill="#ea580c" />
+            <text x="1011.303125" y="1019" class="value">131.1 MiB</text>
+<text x="730" y="1045" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="1030" width="233.55722656249998" height="19" rx="4" fill="#dc2626" />
+            <text x="1005.5572265625" y="1045" class="value">128.0 MiB</text>
+<text x="730" y="1071" text-anchor="end" class="engine">image-js · pure JS</text>
+            <rect x="760" y="1056" width="1015.97607421875" height="19" rx="4" fill="#059669" />
+            <text x="1787.97607421875" y="1071" class="value">556.7 MiB</text>
+<text x="730" y="1097" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="1082" width="356.6591796875" height="19" rx="4" fill="#ca8a04" />
+            <text x="1128.6591796875" y="1097" class="value">195.4 MiB</text>
+<text x="730" y="1123" text-anchor="end" class="engine">jSquash · WebAssembly</text>
+            <rect x="760" y="1108" width="1019.1555664062498" height="19" rx="4" fill="#0891b2" />
+            <text x="1791.1555664062498" y="1123" class="value">558.4 MiB</text>
+<text x="54" y="1169" class="workflow">PNG resize → PNG</text>
+        <line x1="54" y1="1389" x2="2328" y2="1389" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="1195" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="1180" width="262.4720703125" height="19" rx="4" fill="#2563eb" />
+            <text x="1034.4720703125" y="1195" class="value">143.8 MiB</text>
+<text x="730" y="1221" text-anchor="end" class="engine">PureJsImage · WASM opt-in (JPEG/PNG/WebP)</text>
+            <rect x="760" y="1206" width="237.48525390625002" height="19" rx="4" fill="#c026d3" />
+            <text x="1009.48525390625" y="1221" class="value">130.1 MiB</text>
+<text x="730" y="1247" text-anchor="end" class="engine">Jimp · pure JS</text>
+            <rect x="760" y="1232" width="549.7099609375" height="19" rx="4" fill="#7c3aed" />
+            <text x="1321.7099609375" y="1247" class="value">301.2 MiB</text>
+<text x="730" y="1273" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="1258" width="311.7470703125" height="19" rx="4" fill="#ea580c" />
+            <text x="1083.7470703125" y="1273" class="value">170.8 MiB</text>
+<text x="730" y="1299" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="1284" width="328.36455078125005" height="19" rx="4" fill="#dc2626" />
+            <text x="1100.36455078125" y="1299" class="value">179.9 MiB</text>
+<text x="730" y="1325" text-anchor="end" class="engine">image-js · pure JS</text>
+            <rect x="760" y="1310" width="598.93505859375" height="19" rx="4" fill="#059669" />
+            <text x="1370.93505859375" y="1325" class="value">328.2 MiB</text>
+<text x="730" y="1351" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="1336" width="522.1424804687499" height="19" rx="4" fill="#ca8a04" />
+            <text x="1294.14248046875" y="1351" class="value">286.1 MiB</text>
+<text x="730" y="1377" text-anchor="end" class="engine">jSquash · WebAssembly</text>
+            <rect x="760" y="1362" width="932.3041015624999" height="19" rx="4" fill="#0891b2" />
+            <text x="1704.3041015625" y="1377" class="value">510.9 MiB</text>
+<text x="54" y="1423" class="workflow">WebP resize → JPEG</text>
+        <line x1="54" y1="1643" x2="2328" y2="1643" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="1449" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="1434" width="192.74423828124998" height="19" rx="4" fill="#2563eb" />
+            <text x="964.74423828125" y="1449" class="value">105.6 MiB</text>
+<text x="730" y="1475" text-anchor="end" class="engine">PureJsImage · WASM opt-in (JPEG/PNG/WebP)</text>
+            <rect x="760" y="1460" width="169.86757812500002" height="19" rx="4" fill="#c026d3" />
+            <text x="941.867578125" y="1475" class="value">93.1 MiB</text>
+<text x="730" y="1501" text-anchor="end" class="engine">Jimp · pure JS</text>
+              <text x="772" y="1501" class="unsupported">unsupported</text>
+<text x="730" y="1527" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="1512" width="227.46914062500002" height="19" rx="4" fill="#ea580c" />
+            <text x="999.469140625" y="1527" class="value">124.6 MiB</text>
+<text x="730" y="1553" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="1538" width="233.06533203125002" height="19" rx="4" fill="#dc2626" />
+            <text x="1005.06533203125" y="1553" class="value">127.7 MiB</text>
+<text x="730" y="1579" text-anchor="end" class="engine">image-js · pure JS</text>
+              <text x="772" y="1579" class="unsupported">unsupported</text>
+<text x="730" y="1605" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="1590" width="250.78066406250002" height="19" rx="4" fill="#ca8a04" />
+            <text x="1022.7806640625" y="1605" class="value">137.4 MiB</text>
+<text x="730" y="1631" text-anchor="end" class="engine">jSquash · WebAssembly</text>
+            <rect x="760" y="1616" width="459.4580078125" height="19" rx="4" fill="#0891b2" />
+            <text x="1231.4580078125" y="1631" class="value">251.8 MiB</text>
+<text x="54" y="1677" class="workflow">Lossless WebP alpha → PNG</text>
+        <line x1="54" y1="1897" x2="2328" y2="1897" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="1703" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="1688" width="177.07490234374995" height="19" rx="4" fill="#2563eb" />
+            <text x="949.07490234375" y="1703" class="value">97.0 MiB</text>
+<text x="730" y="1729" text-anchor="end" class="engine">PureJsImage · WASM opt-in (JPEG/PNG/WebP)</text>
+            <rect x="760" y="1714" width="168.32060546875005" height="19" rx="4" fill="#c026d3" />
+            <text x="940.32060546875" y="1729" class="value">92.2 MiB</text>
+<text x="730" y="1755" text-anchor="end" class="engine">Jimp · pure JS</text>
+              <text x="772" y="1755" class="unsupported">unsupported</text>
+<text x="730" y="1781" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="1766" width="190.89072265624998" height="19" rx="4" fill="#ea580c" />
+            <text x="962.89072265625" y="1781" class="value">104.6 MiB</text>
+<text x="730" y="1807" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="1792" width="191.24003906250005" height="19" rx="4" fill="#dc2626" />
+            <text x="963.2400390625" y="1807" class="value">104.8 MiB</text>
+<text x="730" y="1833" text-anchor="end" class="engine">image-js · pure JS</text>
+              <text x="772" y="1833" class="unsupported">unsupported</text>
+<text x="730" y="1859" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="1844" width="184.78125" height="19" rx="4" fill="#ca8a04" />
+            <text x="956.78125" y="1859" class="value">101.3 MiB</text>
+<text x="730" y="1885" text-anchor="end" class="engine">jSquash · WebAssembly</text>
+            <rect x="760" y="1870" width="181.38076171875002" height="19" rx="4" fill="#0891b2" />
+            <text x="953.38076171875" y="1885" class="value">99.4 MiB</text>
+<text x="54" y="1931" class="workflow">JPEG → WebP</text>
+        <line x1="54" y1="2151" x2="2328" y2="2151" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="1957" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="1942" width="206.16796875" height="19" rx="4" fill="#2563eb" />
+            <text x="978.16796875" y="1957" class="value">113.0 MiB</text>
+<text x="730" y="1983" text-anchor="end" class="engine">PureJsImage · WASM opt-in (JPEG/PNG/WebP)</text>
+            <rect x="760" y="1968" width="192.85830078125002" height="19" rx="4" fill="#c026d3" />
+            <text x="964.85830078125" y="1983" class="value">105.7 MiB</text>
+<text x="730" y="2009" text-anchor="end" class="engine">Jimp · pure JS</text>
+              <text x="772" y="2009" class="unsupported">unsupported</text>
+<text x="730" y="2035" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="2020" width="250.38857421875002" height="19" rx="4" fill="#ea580c" />
+            <text x="1022.38857421875" y="2035" class="value">137.2 MiB</text>
+<text x="730" y="2061" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="2046" width="250.16757812499998" height="19" rx="4" fill="#dc2626" />
+            <text x="1022.167578125" y="2061" class="value">137.1 MiB</text>
+<text x="730" y="2087" text-anchor="end" class="engine">image-js · pure JS</text>
+              <text x="772" y="2087" class="unsupported">unsupported</text>
+<text x="730" y="2113" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="2098" width="376.50605468749995" height="19" rx="4" fill="#ca8a04" />
+            <text x="1148.5060546875" y="2113" class="value">206.3 MiB</text>
+<text x="730" y="2139" text-anchor="end" class="engine">jSquash · WebAssembly</text>
+            <rect x="760" y="2124" width="1050.15205078125" height="19" rx="4" fill="#0891b2" />
+            <text x="1822.15205078125" y="2139" class="value">575.4 MiB</text>
+<text x="54" y="2185" class="workflow">TIFF resize → JPEG</text>
+        <line x1="54" y1="2405" x2="2328" y2="2405" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="2211" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="2196" width="231.14052734375002" height="19" rx="4" fill="#2563eb" />
+            <text x="1003.14052734375" y="2211" class="value">126.7 MiB</text>
+<text x="730" y="2237" text-anchor="end" class="engine">PureJsImage · WASM opt-in (JPEG/PNG/WebP)</text>
+            <rect x="760" y="2222" width="236.11650390625005" height="19" rx="4" fill="#c026d3" />
+            <text x="1008.11650390625" y="2237" class="value">129.4 MiB</text>
+<text x="730" y="2263" text-anchor="end" class="engine">Jimp · pure JS</text>
+            <rect x="760" y="2248" width="559.7046875000001" height="19" rx="4" fill="#7c3aed" />
+            <text x="1331.7046875" y="2263" class="value">306.7 MiB</text>
+<text x="730" y="2289" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="2274" width="322.76123046875" height="19" rx="4" fill="#ea580c" />
+            <text x="1094.76123046875" y="2289" class="value">176.9 MiB</text>
+<text x="730" y="2315" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="2300" width="328.9063476562501" height="19" rx="4" fill="#dc2626" />
+            <text x="1100.90634765625" y="2315" class="value">180.2 MiB</text>
+<text x="730" y="2341" text-anchor="end" class="engine">image-js · pure JS</text>
+            <rect x="760" y="2326" width="403.95947265625" height="19" rx="4" fill="#059669" />
+            <text x="1175.95947265625" y="2341" class="value">221.3 MiB</text>
+<text x="730" y="2367" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="2352" width="450.08349609375" height="19" rx="4" fill="#ca8a04" />
+            <text x="1222.08349609375" y="2367" class="value">246.6 MiB</text>
+<text x="730" y="2393" text-anchor="end" class="engine">jSquash · WebAssembly</text>
+              <text x="772" y="2393" class="unsupported">unsupported</text>
+<text x="54" y="2439" class="workflow">AVIF full decode → PNG</text>
+        <line x1="54" y1="2659" x2="2328" y2="2659" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="2465" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="2450" width="211.84257812500005" height="19" rx="4" fill="#2563eb" />
+            <text x="983.842578125" y="2465" class="value">116.1 MiB</text>
+<text x="730" y="2491" text-anchor="end" class="engine">PureJsImage · WASM opt-in (JPEG/PNG/WebP)</text>
+            <rect x="760" y="2476" width="191.36835937499995" height="19" rx="4" fill="#c026d3" />
+            <text x="963.368359375" y="2491" class="value">104.9 MiB</text>
+<text x="730" y="2517" text-anchor="end" class="engine">Jimp · pure JS</text>
+              <text x="772" y="2517" class="unsupported">unsupported</text>
+<text x="730" y="2543" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="2528" width="244.76386718749995" height="19" rx="4" fill="#ea580c" />
+            <text x="1016.7638671875" y="2543" class="value">134.1 MiB</text>
+<text x="730" y="2569" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="2554" width="250.38144531249998" height="19" rx="4" fill="#dc2626" />
+            <text x="1022.3814453125" y="2569" class="value">137.2 MiB</text>
+<text x="730" y="2595" text-anchor="end" class="engine">image-js · pure JS</text>
+              <text x="772" y="2595" class="unsupported">unsupported</text>
+<text x="730" y="2621" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="2606" width="273.6216796875001" height="19" rx="4" fill="#ca8a04" />
+            <text x="1045.6216796875" y="2621" class="value">149.9 MiB</text>
+<text x="730" y="2647" text-anchor="end" class="engine">jSquash · WebAssembly</text>
+            <rect x="760" y="2632" width="302.4652343749999" height="19" rx="4" fill="#0891b2" />
+            <text x="1074.465234375" y="2647" class="value">165.7 MiB</text>
+<text x="54" y="2693" class="workflow">AVIF resize → JPEG</text>
+        <line x1="54" y1="2913" x2="2328" y2="2913" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="2719" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="2704" width="210.587890625" height="19" rx="4" fill="#2563eb" />
+            <text x="982.587890625" y="2719" class="value">115.4 MiB</text>
+<text x="730" y="2745" text-anchor="end" class="engine">PureJsImage · WASM opt-in (JPEG/PNG/WebP)</text>
+            <rect x="760" y="2730" width="182.57841796875005" height="19" rx="4" fill="#c026d3" />
+            <text x="954.57841796875" y="2745" class="value">100.0 MiB</text>
+<text x="730" y="2771" text-anchor="end" class="engine">Jimp · pure JS</text>
+              <text x="772" y="2771" class="unsupported">unsupported</text>
+<text x="730" y="2797" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="2782" width="250.56679687500002" height="19" rx="4" fill="#ea580c" />
+            <text x="1022.566796875" y="2797" class="value">137.3 MiB</text>
+<text x="730" y="2823" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="2808" width="251.03017578125002" height="19" rx="4" fill="#dc2626" />
+            <text x="1023.03017578125" y="2823" class="value">137.6 MiB</text>
+<text x="730" y="2849" text-anchor="end" class="engine">image-js · pure JS</text>
+              <text x="772" y="2849" class="unsupported">unsupported</text>
+<text x="730" y="2875" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="2860" width="280.33710937499995" height="19" rx="4" fill="#ca8a04" />
+            <text x="1052.337109375" y="2875" class="value">153.6 MiB</text>
+<text x="730" y="2901" text-anchor="end" class="engine">jSquash · WebAssembly</text>
+            <rect x="760" y="2886" width="336.7481445312501" height="19" rx="4" fill="#0891b2" />
+            <text x="1108.74814453125" y="2901" class="value">184.5 MiB</text>
+<text x="54" y="2947" class="workflow">AVIF crop + resize → JPEG</text>
+        <line x1="54" y1="3167" x2="2328" y2="3167" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="2973" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="2958" width="201.00664062500005" height="19" rx="4" fill="#2563eb" />
+            <text x="973.006640625" y="2973" class="value">110.1 MiB</text>
+<text x="730" y="2999" text-anchor="end" class="engine">PureJsImage · WASM opt-in (JPEG/PNG/WebP)</text>
+            <rect x="760" y="2984" width="172.4482421875" height="19" rx="4" fill="#c026d3" />
+            <text x="944.4482421875" y="2999" class="value">94.5 MiB</text>
+<text x="730" y="3025" text-anchor="end" class="engine">Jimp · pure JS</text>
+              <text x="772" y="3025" class="unsupported">unsupported</text>
+<text x="730" y="3051" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="3036" width="241.56298828125" height="19" rx="4" fill="#ea580c" />
+            <text x="1013.56298828125" y="3051" class="value">132.4 MiB</text>
+<text x="730" y="3077" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="3062" width="241.44892578124995" height="19" rx="4" fill="#dc2626" />
+            <text x="1013.44892578125" y="3077" class="value">132.3 MiB</text>
+<text x="730" y="3103" text-anchor="end" class="engine">image-js · pure JS</text>
+              <text x="772" y="3103" class="unsupported">unsupported</text>
+<text x="730" y="3129" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="3114" width="272.8375000000001" height="19" rx="4" fill="#ca8a04" />
+            <text x="1044.8375" y="3129" class="value">149.5 MiB</text>
+<text x="730" y="3155" text-anchor="end" class="engine">jSquash · WebAssembly</text>
+              <text x="772" y="3155" class="unsupported">unsupported</text>
+<text x="54" y="3201" class="workflow">JPEG → AVIF</text>
+        <line x1="54" y1="3421" x2="2328" y2="3421" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="3227" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="3212" width="204.01503906250002" height="19" rx="4" fill="#2563eb" />
+            <text x="976.0150390625" y="3227" class="value">111.8 MiB</text>
+<text x="730" y="3253" text-anchor="end" class="engine">PureJsImage · WASM opt-in (JPEG/PNG/WebP)</text>
+            <rect x="760" y="3238" width="202.08310546874998" height="19" rx="4" fill="#c026d3" />
+            <text x="974.08310546875" y="3253" class="value">110.7 MiB</text>
+<text x="730" y="3279" text-anchor="end" class="engine">Jimp · pure JS</text>
+              <text x="772" y="3279" class="unsupported">unsupported</text>
+<text x="730" y="3305" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="3290" width="271.76103515625005" height="19" rx="4" fill="#ea580c" />
+            <text x="1043.76103515625" y="3305" class="value">148.9 MiB</text>
+<text x="730" y="3331" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="3316" width="273.17255859374995" height="19" rx="4" fill="#dc2626" />
+            <text x="1045.17255859375" y="3331" class="value">149.7 MiB</text>
+<text x="730" y="3357" text-anchor="end" class="engine">image-js · pure JS</text>
+              <text x="772" y="3357" class="unsupported">unsupported</text>
+<text x="730" y="3383" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="3368" width="659.10302734375" height="19" rx="4" fill="#ca8a04" />
+            <text x="1431.10302734375" y="3383" class="value">361.2 MiB</text>
+<text x="730" y="3409" text-anchor="end" class="engine">jSquash · WebAssembly</text>
+            <rect x="760" y="3394" width="1089.838671875" height="19" rx="4" fill="#0891b2" />
+            <text x="1861.838671875" y="3409" class="value">597.2 MiB</text>
+    <text x="54" y="3508" class="footer">Absolute process RSS from isolated workers. PureJsImage WASM accelerates eligible JPEG, PNG, and WebP work and uses TypeScript fallback for TIFF and AVIF; jSquash AVIF is WebAssembly.</text>
+    <text x="54" y="3548" class="source">Source: 2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.json · Unsupported rows are explicit; only validated outputs contribute performance bars.</text>
+  </svg>

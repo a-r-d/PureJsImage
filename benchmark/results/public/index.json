@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-27T13:08:22.423Z",
-  "sourceResultIndex": "benchmark/results/result-index-2026-11-27T13-08-22-217Z.json",
+  "generatedAt": "2026-12-06T19:30:16.790Z",
+  "sourceResultIndex": "benchmark/results/result-index-2026-12-06T19-30-16-561Z.json",
   "results": [
     {
-      "commit": "9554ad176df06d6a6a2cc6db2771d03cfa437fd9",
-      "date": "2026-11-27T05:49:04.257Z",
+      "commit": "e1fcdc7fe5115f249c69a8d3a7b8fe9b2afa0727",
+      "date": "2026-12-06T18:02:55.144Z",
       "eligibleForDocumentationHeadlines": true,
       "engineVersions": {
-        "purejsimage": "0.18.0 (workspace)",
-        "purejsimage-wasm": "0.18.0 (workspace WASM)",
+        "purejsimage": "0.19.0 (workspace)",
+        "purejsimage-wasm": "0.19.0 (workspace WASM)",
         "jimp": "1.7.0",
         "sharp": "0.35.5",
         "sharp-single-thread": "0.35.5",
@@ -17,33 +17,33 @@
         "imagescript": "4.0.0",
         "jsquash": "avif 2.1.1; jpeg 1.6.0; png 3.1.1; webp 1.5.0; resize 2.1.1"
       },
-      "environmentFingerprint": "35b6da6b07cd0cc542ff6eb4413fbe37ae30cccc1e30d2cd6866a82dc6863922",
+      "environmentFingerprint": "54fa4d1cfb21e95c24ef869561cc885e6c8da04b67db0c7f25d5389bfaeb02c5",
       "fixtureManifestHash": "1e21a6a62cfb7f58e70fed2c4197e6c69ed54648b6c51bb8d82b8cd4de0d3320",
       "profile": "competitors",
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/competitors-2026-11-27T05-49-04-257Z.json",
-        "benchmark/results/public/competitors-2026-11-27T05-49-04-257Z.md"
+        "benchmark/results/public/competitors-2026-12-06T18-02-55-144Z.json",
+        "benchmark/results/public/competitors-2026-12-06T18-02-55-144Z.md"
       ],
       "sha256": {
-        "json": "792ac4f3b26c327fa1b7a67f016cc84bfdf01125801f6876eeea719a29b1870d",
-        "markdown": "ca9452793b33592bc7bf302f20cc77a42e37fbfe3952d67ef469154a1e0b5bef"
+        "json": "54905948671b858cfb535ea11493ac71d74a0e11aee44869144aed6dbc68eb3c",
+        "markdown": "2bed1220973f0556ec4a1ae42e9b38feae0c7cd517a72834c8b06246e903282e"
       },
       "sourceEligibilityForDocumentationHeadlines": true,
       "sourceResultPaths": [
-        "benchmark/results/2026-11-27T05-49-04-257Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-competitors.json",
-        "benchmark/results/2026-11-27T05-49-04-257Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-competitors.md"
+        "benchmark/results/2026-12-06T18-02-55-144Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-competitors.json",
+        "benchmark/results/2026-12-06T18-02-55-144Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-competitors.md"
       ],
       "sourceValidationStatus": "passed"
     },
     {
-      "commit": "9554ad176df06d6a6a2cc6db2771d03cfa437fd9",
-      "date": "2026-11-27T13:07:40.398Z",
+      "commit": "ff736c39194b399c7f9d74db9590081fc57dc15f",
+      "date": "2026-12-06T19:30:01.072Z",
       "eligibleForDocumentationHeadlines": true,
       "engineVersions": {
-        "purejsimage": "0.18.0 (workspace)",
-        "purejsimage-wasm": "0.18.0 (workspace WASM)",
+        "purejsimage": "0.19.0 (workspace)",
+        "purejsimage-wasm": "0.19.0 (workspace WASM)",
         "jimp": "1.7.0",
         "sharp": "0.35.5",
         "sharp-single-thread": "0.35.5",
@@ -51,55 +51,55 @@
         "imagescript": "4.0.0",
         "jsquash": "avif 2.1.1; jpeg 1.6.0; png 3.1.1; webp 1.5.0; resize 2.1.1"
       },
-      "environmentFingerprint": "35b6da6b07cd0cc542ff6eb4413fbe37ae30cccc1e30d2cd6866a82dc6863922",
+      "environmentFingerprint": "54fa4d1cfb21e95c24ef869561cc885e6c8da04b67db0c7f25d5389bfaeb02c5",
       "fixtureManifestHash": "1e21a6a62cfb7f58e70fed2c4197e6c69ed54648b6c51bb8d82b8cd4de0d3320",
       "profile": "web-codecs",
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/web-codecs-2026-11-27T13-07-40-398Z.json",
-        "benchmark/results/public/web-codecs-2026-11-27T13-07-40-398Z.md"
+        "benchmark/results/public/web-codecs-2026-12-06T19-30-01-072Z.json",
+        "benchmark/results/public/web-codecs-2026-12-06T19-30-01-072Z.md"
       ],
       "sha256": {
-        "json": "ed3d7bb08648dba912a33d66039176b46fd2e821033abce186939a67ed523605",
-        "markdown": "dcec01597eb2acbbb73b2dd950376abf2e33d18bce60a6dd127ea0749962ba3b"
+        "json": "1bbcbdfe59a71958746f2e9fb6cf139bdd1807fcbfe62c65103ec252b844a0f7",
+        "markdown": "936d1af6f5b1efb2b98bee65834239637ab8f3c5e5cca5896c8d37a68fb499e1"
       },
       "sourceEligibilityForDocumentationHeadlines": true,
       "sourceResultPaths": [
-        "benchmark/results/2026-11-27T13-07-40-398Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.json",
-        "benchmark/results/2026-11-27T13-07-40-398Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.md"
+        "benchmark/results/2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.json",
+        "benchmark/results/2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.md"
       ],
       "sourceValidationStatus": "passed"
     },
     {
-      "commit": "9554ad176df06d6a6a2cc6db2771d03cfa437fd9",
-      "date": "2026-11-27T05:52:10.277Z",
+      "commit": "e1fcdc7fe5115f249c69a8d3a7b8fe9b2afa0727",
+      "date": "2026-12-06T18:06:00.420Z",
       "eligibleForDocumentationHeadlines": false,
       "engineVersions": {
-        "purejsimage": "0.18.0 (workspace)",
-        "purejsimage-wasm": "0.18.0 (workspace WASM)",
+        "purejsimage": "0.19.0 (workspace)",
+        "purejsimage-wasm": "0.19.0 (workspace WASM)",
         "jimp": "1.7.0",
         "sharp": "0.35.5",
         "sharp-single-thread": "0.35.5",
         "imagescript": "4.0.0"
       },
-      "environmentFingerprint": "35b6da6b07cd0cc542ff6eb4413fbe37ae30cccc1e30d2cd6866a82dc6863922",
+      "environmentFingerprint": "54fa4d1cfb21e95c24ef869561cc885e6c8da04b67db0c7f25d5389bfaeb02c5",
       "fixtureManifestHash": "1e21a6a62cfb7f58e70fed2c4197e6c69ed54648b6c51bb8d82b8cd4de0d3320",
       "profile": "gif",
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/gif-2026-11-27T05-52-10-277Z.json",
-        "benchmark/results/public/gif-2026-11-27T05-52-10-277Z.md"
+        "benchmark/results/public/gif-2026-12-06T18-06-00-420Z.json",
+        "benchmark/results/public/gif-2026-12-06T18-06-00-420Z.md"
       ],
       "sha256": {
-        "json": "0d5709d68f871edd4e80d8d538967d98316883fa1cb8609848fd83408ac502ac",
-        "markdown": "296fdcb111780753b1228f8c4d3f50540c3340513f7823e27a0de44fd79e32ac"
+        "json": "aaecd87e3a851e386d427d0a908f93b460086af6c0c97c07af5125e9f56c1b06",
+        "markdown": "38c81906699cdebe07e143a83bc4446098b2efd171dfd4f9a70bdbacfe46036a"
       },
       "sourceEligibilityForDocumentationHeadlines": false,
       "sourceResultPaths": [
-        "benchmark/results/2026-11-27T05-52-10-277Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.json",
-        "benchmark/results/2026-11-27T05-52-10-277Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.md"
+        "benchmark/results/2026-12-06T18-06-00-420Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.json",
+        "benchmark/results/2026-12-06T18-06-00-420Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.md"
       ],
       "sourceValidationStatus": "passed"
     },

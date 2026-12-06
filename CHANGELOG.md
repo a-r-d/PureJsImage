@@ -39,6 +39,10 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- PNG output in Node prepares the next filtered block of up to 256 KiB while zlib compresses the
+  previous one, instead of only blocks up to 128 KiB. Full-size PNG output of the 1204x800 AVIF fox
+  takes 8.9% less time with the TypeScript decoder (421.6 to 386.1 ms) and byte-identical files. The
+  extra memory is at most one 256 KiB block.
 - `avif()` now writes lossy AVIF by default at quality 72. Across 16 test images its median
   SSIMULACRA2 matches Sharp's default within 0.1 point, and its files total 41% more bytes than
   Sharp's defaults. The 4000x3000 JPEG resized to an 800x600 AVIF drops from 475,947 to 99,431
