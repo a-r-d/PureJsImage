@@ -1,0 +1,61 @@
+tests/tiff-competitor-harness.test.ts
+  s_fb44c3e6b9dfb0::t_4b142af63bc9ce 57
+CHANGELOG.md
+  s_fb44c3e6b9dfb0::t_75f3b95e685b6a 7-8
+  s_fb44c3e6b9dfb0::t_4df876205dc668 123-136
+  s_fb44c3e6b9dfb0::t_99a3bfefe04299 2264-2265
+CITATION.cff
+  s_fb44c3e6b9dfb0::t_4b142af63bc9ce 10-11,29
+tests/error-handling.test.ts
+  s_fb44c3e6b9dfb0::t_ae8b4c0bc15bde 1-95
+benchmark/results/tiff-competitor-conformance.json
+  s_fb44c3e6b9dfb0::t_4b142af63bc9ce 18
+tests/corruption-fuzz.test.ts
+  s_fb44c3e6b9dfb0::t_ae8b4c0bc15bde 1,9,181,202,255-263
+  s_fb44c3e6b9dfb0::t_6ee857111ecec2 264-265
+docs-astro/src/pages/demo.astro
+  s_fb44c3e6b9dfb0::t_4b142af63bc9ce 433,435
+docs-astro/src/pages/tiff-comparison.astro
+  s_fb44c3e6b9dfb0::t_4b142af63bc9ce 84-85
+codemeta.json
+  s_fb44c3e6b9dfb0::t_4b142af63bc9ce 32-33,38,40-41
+tests/avif-error-worker.ts
+  s_fb44c3e6b9dfb0::t_ae8b4c0bc15bde 1-189
+docs-astro/src/data/library-comparison.ts
+  s_fb44c3e6b9dfb0::t_4b142af63bc9ce 235
+tests/font-error-worker.ts
+  s_fb44c3e6b9dfb0::t_ae8b4c0bc15bde 1-146
+benchmark/results/tiff-competitor-conformance.md
+  s_fb44c3e6b9dfb0::t_4b142af63bc9ce 11
+package.json
+  s_fb44c3e6b9dfb0::t_ae8b4c0bc15bde 681
+  s_fb44c3e6b9dfb0::t_23b3733d406ee9 3
+tests/error-handling-cases.ts
+  s_fb44c3e6b9dfb0::t_ae8b4c0bc15bde 1-117
+package-lock.json
+  s_fb44c3e6b9dfb0::t_ab1b6cd4bb7f13 3,9
+README.md
+  s_fb44c3e6b9dfb0::t_52dd2a9819d67e 600,623
+benchmark/generated/package-metrics.json
+  s_fb44c3e6b9dfb0::t_2685f93e05b812 178-179
+docs-astro/src/data/documentation-data.json
+  s_fb44c3e6b9dfb0::t_e0dadcb8246906 129,132
+docs-astro/src/data/package-metrics.json
+  s_fb44c3e6b9dfb0::t_57ecfb4d64d60f 178-179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4bbc0d3eed7cd4fae1c0ea306e948ecad032b673",
+  "prompts": {},
+  "sessions": {
+    "s_fb44c3e6b9dfb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eea75c49-06a0-46f5-99f9-e89ec91d6aae",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
