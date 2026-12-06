@@ -332,12 +332,15 @@ class NodeDeflateEncoder implements DeflateEncoder {
       // The native queue is too small for a full PNG batch. Give the producer one block of lookahead.
       let pending: Promise<void> | undefined
       let spare: Uint8Array | undefined
+      let lookaheadBytes = 128 * 1024
       const release = () => {
         spare = undefined
       }
       this.#completion.then(release, release)
       this.ownedInput = {
         inputBuffer(length) {
+          // A producer that recycles drained scratch can overlap one larger block.
+          lookaheadBytes = 256 * 1024
           const previous = spare
           spare = undefined
           return previous?.length === length ? previous : undefined
@@ -346,7 +349,8 @@ class NodeDeflateEncoder implements DeflateEncoder {
           await pending
           if (deflater.destroyed && !this.#finished) return this.#completion
           const write = this.write(data)
-          if (data.length < deflater.writableHighWaterMark || data.length > 128 * 1024) return write
+          if (data.length < deflater.writableHighWaterMark || data.length > lookaheadBytes)
+            return write
           pending = write
           write.then(
             () => {

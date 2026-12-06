@@ -241,6 +241,34 @@ it('preserves native deflate chunk boundaries when owned input writes overlap', 
   expect(Buffer.concat(chunks).equals(Buffer.concat(expected))).toBe(true)
 })
 
+it('recycles large filter blocks within the lookahead limit and preserves their bytes', async () => {
+  for (const length of [154144, 256 * 1024, 256 * 1024 + 1]) {
+    const chunks: Uint8Array[] = []
+    const encoder = createNodeRuntime().createDeflateEncoder(
+      { level: 6, strategy: 'default' },
+      async (chunk) => {
+        chunks.push(chunk)
+      },
+      length,
+    )
+    const owned = encoder.ownedInput
+    if (!owned) throw new Error('Expected an owned-input writer')
+    const expected = new Uint8Array(4 * length)
+    let recycled = false
+    for (let i = 0; i < 4; i += 1) {
+      const scratch = owned.inputBuffer?.(length)
+      if (scratch) recycled = true
+      const block = scratch ?? new Uint8Array(length)
+      block.fill(i)
+      expected.set(block, i * length)
+      await owned.write(block)
+    }
+    await owned.finish()
+    expect(recycled).toBe(length <= 256 * 1024)
+    expect(inflateSync(Buffer.concat(chunks)).equals(expected)).toBe(true)
+  }
+})
+
 it('propagates a sink failure while overlapping deflate writes are outstanding', async () => {
   const failure = new Error('cannot write compressed data')
   const encoder: DeflateEncoder = createNodeRuntime().createDeflateEncoder(
