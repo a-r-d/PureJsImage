@@ -4,6 +4,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-06
+
 ### Added
 
 - `blur()`, `grayscale()`, and `modulate()` process streamed 8-bit gray, RGB, and RGBA images.
@@ -117,6 +119,20 @@ All notable changes to PureJsImage are documented in this file.
   averaging. Resizing the 4000x3000 TIFF to a 1000 px JPEG with the WASM accelerators takes about
   40 ms instead of 42 to 52 ms, with 5% lower peak memory, and is now faster than the TypeScript
   resize. Output is byte-identical.
+
+### Testing, CI and docs
+
+- `npm run fuzz:release` now also damages committed AVIF samples for the optional WASM AVIF
+  accelerator and generated TrueType, CFF, CID-keyed CFF and WOFF fonts for `purejsimage/text`. Each
+  AVIF build gets 1,536 copies per sample (single tile, multi-tile, alpha, grid and 10-bit), and
+  each font 512 copies plus targeted table, charstring and WOFF edits. Every copy must decode or
+  load cleanly or throw `ImageError`, and AVIF copies that both decoders accept must match pixels.
+  The campaign found no failures.
+- The existing codec fuzz test gave every case a slice of the same file-backed buffer, so bit flips
+  accumulated from case to case. Each case now mutates its own copy.
+- The website has a new `/quality/` page with rate-quality charts for JPEG, WebP, AVIF and JPEG XL
+  against Sharp, jSquash, ImageScript, Jimp and wasm-vips. `npm run quality:curves` regenerates it.
+- The public web codec, competitor and GIF benchmarks were republished on 2026-12-06.
 
 ## [0.19.0] - 2026-11-27
 
@@ -2245,4 +2261,5 @@ All notable changes to PureJsImage are documented in this file.
 [0.17.0]: https://github.com/a-r-d/PureJsImage/compare/v0.16.0...v0.17.0
 [0.18.0]: https://github.com/a-r-d/PureJsImage/compare/v0.17.0...v0.18.0
 [0.19.0]: https://github.com/a-r-d/PureJsImage/compare/v0.18.0...v0.19.0
-[Unreleased]: https://github.com/a-r-d/PureJsImage/compare/v0.19.0...HEAD
+[0.20.0]: https://github.com/a-r-d/PureJsImage/compare/v0.19.0...v0.20.0
+[Unreleased]: https://github.com/a-r-d/PureJsImage/compare/v0.20.0...HEAD

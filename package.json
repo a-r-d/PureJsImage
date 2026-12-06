@@ -1,6 +1,6 @@
 {
   "name": "purejsimage",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "description": "Portable image codecs and low-memory raster processing in strict TypeScript",
   "keywords": [
     "image",
@@ -678,7 +678,7 @@
     "fixtures:tiff:encode": "npm run build && node benchmark/scripts/verify-tiff-encode.ts",
     "fixtures:small-codecs": "node benchmark/small-codecs/prepare-benchmark-corpus.ts",
     "fixtures:tga:compatibility": "node benchmark/small-codecs/prepare-tga-compatibility.ts",
-    "fuzz:release": "PUREJSIMAGE_FUZZ_RELEASE=1 PUREJSIMAGE_FUZZ_CASES=512 PUREJSIMAGE_FUZZ_SEED=1592598566 PUREJSIMAGE_FUZZ_CRASH_DIR=artifacts/fuzz-crashes vitest run tests/corruption-fuzz.test.ts",
+    "fuzz:release": "PUREJSIMAGE_FUZZ_RELEASE=1 PUREJSIMAGE_FUZZ_CASES=512 PUREJSIMAGE_FUZZ_SEED=1592598566 PUREJSIMAGE_FUZZ_CRASH_DIR=artifacts/fuzz-crashes vitest run tests/corruption-fuzz.test.ts tests/error-handling.test.ts",
     "corpus:exercise": "node scripts/exercise-corpus.ts",
     "corpus:imazen": "node scripts/validate-imazen-corpus.ts",
     "corpus:imazen:wasm": "node scripts/validate-webp-wasm-corpus.ts",

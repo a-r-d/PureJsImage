@@ -1,4 +1,4 @@
-import { access, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { access, readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 
@@ -6,6 +6,7 @@ import { allCodecs } from '../src/codec-entries/all.ts'
 import { inspectJpegXlStructure } from '../src/codecs/jpegxl.ts'
 import { ImageError } from '../src/index.ts'
 import { createCodecFixtures, type CodecFixture } from './codec-fixtures.ts'
+import { persistFailure } from './error-handling-cases.ts'
 import { jpegXlContainerFixture } from './fixtures.ts'
 import { Image } from './image-library.ts'
 
@@ -35,7 +36,6 @@ const bitFlipCases = configuredInteger(
 )
 const campaignSeed = configuredInteger('PUREJSIMAGE_FUZZ_SEED', 0x5eed_2026, 0, 0xffff_ffff)
 const campaignTimeout = releaseCampaign ? 3_300_000 : 30_000
-const crashDirectory = process.env.PUREJSIMAGE_FUZZ_CRASH_DIR
 
 interface FuzzFixture {
   readonly id: string
@@ -153,24 +153,6 @@ const avifHardeningSeeds = [
   },
 ] as const
 
-const persistRawCrash = async (
-  input: Uint8Array,
-  label: string,
-  failure: unknown,
-): Promise<void> => {
-  if (!crashDirectory) return
-  await mkdir(crashDirectory, { recursive: true })
-  const basename = label.replaceAll(/[^a-zA-Z0-9._-]/g, '-').slice(0, 180)
-  const detail =
-    failure instanceof Error
-      ? { message: failure.message, name: failure.name, stack: failure.stack }
-      : { value: String(failure) }
-  await Promise.all([
-    writeFile(join(crashDirectory, `${basename}.bin`), input),
-    writeFile(join(crashDirectory, `${basename}.json`), `${JSON.stringify(detail, null, 2)}\n`),
-  ])
-}
-
 const exercise = async (
   input: Uint8Array,
   label: string,
@@ -196,7 +178,7 @@ const exercise = async (
   }
 
   if (failureRequired) expect(threw, `${label} unexpectedly decoded`).toBe(true)
-  if (threw && !(failure instanceof ImageError)) await persistRawCrash(input, label, failure)
+  if (threw && !(failure instanceof ImageError)) await persistFailure(input, label, failure)
   if (threw) expect(failure, label).toBeInstanceOf(ImageError)
 }
 
@@ -217,7 +199,7 @@ const bitFlips = function* (fixture: FuzzFixture): Generator<BitFlip> {
     state >>>= 0
     const byteOffset = state % fixture.input.byteLength
     const bit = 1 << ((state >>> 29) & 7)
-    const input = fixture.input.slice()
+    const input = new Uint8Array(fixture.input)
     input[byteOffset] = (input[byteOffset] ?? 0) ^ bit
     yield { bit, byteOffset, index, input }
   }
@@ -268,6 +250,17 @@ describe('deterministic corruption fuzz', () => {
     avifHardeningFixtures = await loadAvifHardeningSeeds()
     campaignFixtures = releaseCampaign ? await loadBenchmarkSeeds() : fixtures
     regressionFixtures = await loadRegressionFixtures()
+  })
+
+  it('gives each bit flip its own copy of a file-backed seed', () => {
+    const fixture = { id: 'copy-isolation', input: Buffer.alloc(16) }
+    for (const { byteOffset, bit, input } of bitFlips(fixture)) {
+      const expected = new Uint8Array(16)
+      expected[byteOffset] = bit
+      expect(input).toEqual(expected)
+      input.fill(0xff)
+    }
+    expect(fixture.input).toEqual(Buffer.alloc(16))
   })
 
   it('pins one committed release-campaign seed for every registered pixel decoder', async () => {
