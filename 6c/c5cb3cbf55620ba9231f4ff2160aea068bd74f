@@ -1,0 +1,25 @@
+scripts/serve-browser-tests.ts
+  s_fb44c3e6b9dfb0::t_cdd7f50e16dd92 937-940
+CHANGELOG.md
+  s_fb44c3e6b9dfb0::t_e2fb6530ab2769 54-56
+docs-astro/src/scripts/ome-zarr-viewer.ts
+  s_fb44c3e6b9dfb0::t_cdd7f50e16dd92 1349-1350
+browser-tests/ome-zarr.pw.ts
+  s_fb44c3e6b9dfb0::t_cdd7f50e16dd92 226-232,239,316-317,328,336-338,341,343,375,385-387,389-398,403,407-410,412,414,420,432,442,457
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6cc5cb3cbf55620ba9231f4ff2160aea068bd74f",
+  "prompts": {},
+  "sessions": {
+    "s_fb44c3e6b9dfb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eea75c49-06a0-46f5-99f9-e89ec91d6aae",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
