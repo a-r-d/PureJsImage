@@ -25,6 +25,8 @@ struct Filter {
     filtered: usize,
     output_channels: usize,
     capacity: usize,
+    #[cfg(all(target_arch = "wasm32", feature = "simd"))]
+    split_columns: usize,
     source: Vec<u8>,
     prior: Vec<u8>,
     groups: Vec<RgbaGroup>,
@@ -70,7 +72,7 @@ pub extern "C" fn prepare(
     capacity: u32,
     taps: u32,
 ) -> u32 {
-    prepare_filter(src, dst, channels, filtered, out, capacity, taps, false)
+    prepare_filter(src, dst, channels, filtered, out, capacity, taps, false, 0)
 }
 
 #[cfg(all(target_arch = "wasm32", feature = "simd"))]
@@ -83,11 +85,14 @@ pub extern "C" fn prepare_pairs(
     out: u32,
     capacity: u32,
     taps: u32,
+    columns: u32,
 ) -> u32 {
     if channels != 3 || filtered != 3 || dst % 2 != 0 || taps % 2 != 0 {
         return 0;
     }
-    prepare_filter(src, dst, channels, filtered, out, capacity, taps, true)
+    prepare_filter(
+        src, dst, channels, filtered, out, capacity, taps, true, columns,
+    )
 }
 
 fn prepare_filter(
@@ -99,6 +104,7 @@ fn prepare_filter(
     capacity: u32,
     taps: u32,
     pairs: bool,
+    split_columns: u32,
 ) -> u32 {
     if src == 0
         || dst == 0
@@ -121,9 +127,10 @@ fn prepare_filter(
     } else {
         0
     };
+    let rgb_width = u64::from(src).max(2 * u64::from(split_columns));
     let bytes = rgba_bytes
         + u64::from(src) * u64::from(channels)
-        + u64::from(src) * 24
+        + rgb_width * 24
         + (u64::from(dst) + 1) * 4
         + u64::from(taps) * if pairs { 8 } else { 12 }
         + row * (u64::from(capacity) + 1) * 4
@@ -152,6 +159,8 @@ fn prepare_filter(
             filtered,
             output_channels: out,
             capacity,
+            #[cfg(all(target_arch = "wasm32", feature = "simd"))]
+            split_columns: split_columns as usize,
             source: vec![0; src * channels],
             prior: vec![0; rgba_src * 4],
             groups: vec![RgbaGroup::default(); rgba_dst.div_ceil(GROUP_PIXELS)],
@@ -166,7 +175,7 @@ fn prepare_filter(
                 weights: vec![0.; rgba_slots],
                 bytes: vec![0; rgba_dst * 4],
             }),
-            rgb: vec![[0.; 3]; if filtered == 4 { 0 } else { src }],
+            rgb: vec![[0.; 3]; if filtered == 4 { 0 } else { rgb_width as usize }],
             offsets: vec![0; if pairs { dst / 2 + 1 } else { dst + 1 }],
             indices: vec![0; if pairs { dst / 2 } else { taps }],
             weights: vec![0.; taps],
@@ -312,6 +321,152 @@ fn filter_horizontal<const SRC: usize, const DST: usize, const ALPHA: bool>(
                 output[3] = if ALPHA { alpha as f32 } else { 255. };
             }
         }
+    }
+    Some(())
+}
+
+// Pair columns from the left and right halves of an output row. The two
+// lanes read the same position within their respective source windows.
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn horizontal_split(slot: usize, left: i32, right: i32) -> u32 {
+    FILTER.with_borrow_mut(|f| filter_split(f, slot, left, right).is_some() as u32)
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+fn expand_pairs(a: &[u8], b: &[u8], output: &mut [f64]) {
+    use core::arch::wasm32::*;
+    let (dest, tail) = output.as_chunks_mut::<16>();
+    let (a, a_tail) = a.as_chunks::<8>();
+    let (b, b_tail) = b.as_chunks::<8>();
+    for ((dst, a), b) in dest.iter_mut().zip(a).zip(b) {
+        // SAFETY: each input contains eight bytes and the output has sixteen doubles.
+        unsafe {
+            let a = v128_load64_zero(a.as_ptr().cast());
+            let b = v128_load64_zero(b.as_ptr().cast());
+            let bytes =
+                i8x16_shuffle::<0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23>(a, b);
+            let lo = u16x8_extend_low_u8x16(bytes);
+            let hi = u16x8_extend_high_u8x16(bytes);
+            let groups = [
+                u32x4_extend_low_u16x8(lo),
+                u32x4_extend_high_u16x8(lo),
+                u32x4_extend_low_u16x8(hi),
+                u32x4_extend_high_u16x8(hi),
+            ];
+            for (out, values) in dst.as_chunks_mut::<4>().0.iter_mut().zip(groups) {
+                v128_store(out.as_mut_ptr().cast(), f64x2_convert_low_i32x4(values));
+                v128_store(
+                    out.as_mut_ptr().add(2).cast(),
+                    f64x2_convert_low_i32x4(i64x2_shuffle::<1, 1>(values, values)),
+                );
+            }
+        }
+    }
+    for ((pair, &a), &b) in tail
+        .as_chunks_mut::<2>()
+        .0
+        .iter_mut()
+        .zip(a_tail)
+        .zip(b_tail)
+    {
+        *pair = [f64::from(a), f64::from(b)];
+    }
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+fn expand_split_row(
+    pixels: &[[u8; 3]],
+    samples: &mut [[f64; 6]],
+    left: i32,
+    right: i32,
+) -> Option<()> {
+    let columns = samples.len();
+    // Both halves contribute to the interior. Expand the two byte streams
+    // together so each pair of doubles is written contiguously.
+    let from = (-i64::from(left.min(right))).clamp(0, columns as i64) as usize;
+    let to = (pixels.len() as i64 - i64::from(left.max(right))).clamp(from as i64, columns as i64)
+        as usize;
+    let (prefix, rest) = samples.split_at_mut(from);
+    let (body, suffix) = rest.split_at_mut(to - from);
+    for (offset, edge) in [(0, prefix), (to, suffix)] {
+        for (i, dst) in edge.iter_mut().enumerate() {
+            let x = (offset + i) as i64;
+            let a = pixels
+                .get((i64::from(left) + x) as usize)
+                .unwrap_or(&[0; 3]);
+            let b = pixels
+                .get((i64::from(right) + x) as usize)
+                .unwrap_or(&[0; 3]);
+            for c in 0..3 {
+                dst[2 * c] = f64::from(a[c]);
+                dst[2 * c + 1] = f64::from(b[c]);
+            }
+        }
+    }
+    if !body.is_empty() {
+        let strip = |origin| {
+            let first = (i64::from(origin) + from as i64) as usize;
+            Some(pixels.get(first..)?.get(..to - from)?.as_flattened())
+        };
+        let a = strip(left)?;
+        let b = strip(right)?;
+        expand_pairs(a, b, body.as_flattened_mut());
+    }
+    Some(())
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+fn filter_split(f: &mut Filter, slot: usize, left: i32, right: i32) -> Option<()> {
+    use core::arch::wasm32::*;
+    if slot >= f.capacity || f.split_columns == 0 {
+        return None;
+    }
+    let (pixels, _) = f.source.as_chunks::<3>();
+    let samples = f.rgb.as_flattened_mut().get_mut(..f.split_columns * 6)?;
+    let (samples, _) = samples.as_chunks_mut::<6>();
+    expand_split_row(pixels, samples, left, right)?;
+    let stride = f.sum.len();
+    let row = f
+        .ring
+        .get_mut(slot.checked_mul(stride)?..)?
+        .get_mut(..stride)?;
+    let (a, b) = row.split_at_mut(stride / 2);
+    for (((a, b), bounds), &start) in a
+        .chunks_exact_mut(3)
+        .zip(b.chunks_exact_mut(3))
+        .zip(f.offsets.windows(2))
+        .zip(&f.indices)
+    {
+        let weights = f.weights.get(bounds[0] as usize..bounds[1] as usize)?;
+        let (weights, tail) = weights.as_chunks::<2>();
+        if !tail.is_empty() {
+            return None;
+        }
+        let pixels = samples.get(start as usize..)?.get(..weights.len())?;
+        let mut r = f64x2_splat(0.);
+        let mut g = r;
+        let mut bsum = r;
+        for (pixel, pair) in pixels.iter().zip(weights) {
+            // SAFETY: six doubles make three complete vectors. Each weight pair is one vector.
+            unsafe {
+                let rgb = pixel.as_ptr().cast::<v128>();
+                let w = v128_load(pair.as_ptr().cast());
+                r = f64x2_add(r, f64x2_mul(v128_load(rgb), w));
+                g = f64x2_add(g, f64x2_mul(v128_load(rgb.add(1)), w));
+                bsum = f64x2_add(bsum, f64x2_mul(v128_load(rgb.add(2)), w));
+            }
+        }
+        a.copy_from_slice(&[
+            f64x2_extract_lane::<0>(r) as f32,
+            f64x2_extract_lane::<0>(g) as f32,
+            f64x2_extract_lane::<0>(bsum) as f32,
+        ]);
+        b.copy_from_slice(&[
+            f64x2_extract_lane::<1>(r) as f32,
+            f64x2_extract_lane::<1>(g) as f32,
+            f64x2_extract_lane::<1>(bsum) as f32,
+        ]);
     }
     Some(())
 }
@@ -463,7 +618,7 @@ fn vertical_rgb_bytes(f: &mut Filter, count: usize) -> bool {
     if !(absolute_weight <= 8.) {
         return false;
     }
-    let mut out_of_range = i32x4_splat(0);
+    let mut peak = i32x4_splat(0);
     f.sum.fill(0.);
     // Two taps share the destination load and store. Add the two products
     // in the original order to preserve the binary32 sum and its error bound.
@@ -481,12 +636,8 @@ fn vertical_rgb_bytes(f: &mut Filter, count: usize) -> bool {
             unsafe {
                 let va = v128_load(va.as_ptr().cast());
                 let vb = v128_load(vb.as_ptr().cast());
-                let limit = f32x4_splat(512.);
-                let bounded = v128_and(
-                    f32x4_le(f32x4_abs(va), limit),
-                    f32x4_le(f32x4_abs(vb), limit),
-                );
-                out_of_range = v128_or(out_of_range, v128_not(bounded));
+                peak = u32x4_max(peak, i32x4_shl(va, 1));
+                peak = u32x4_max(peak, i32x4_shl(vb, 1));
                 let old = v128_load(dest.as_ptr().cast());
                 let after_a = f32x4_add(old, f32x4_mul(va, f32x4_splat(weight_a)));
                 v128_store(
@@ -511,10 +662,7 @@ fn vertical_rgb_bytes(f: &mut Filter, count: usize) -> bool {
             // SAFETY: each chunk contains exactly four contiguous f32 lanes.
             unsafe {
                 let v = v128_load(source.as_ptr().cast());
-                out_of_range = v128_or(
-                    out_of_range,
-                    v128_not(f32x4_le(f32x4_abs(v), f32x4_splat(512.))),
-                );
+                peak = u32x4_max(peak, i32x4_shl(v, 1));
                 let old = v128_load(dest.as_ptr().cast());
                 v128_store(
                     dest.as_mut_ptr().cast(),
@@ -529,7 +677,9 @@ fn vertical_rgb_bytes(f: &mut Filter, count: usize) -> bool {
             *dest += v * weight;
         }
     }
-    if v128_any_true(out_of_range) {
+    // Shifting out the sign makes finite float magnitudes monotone as
+    // unsigned integers. Infinity and all NaNs also exceed the bound.
+    if v128_any_true(u32x4_gt(peak, u32x4_splat(512_f32.to_bits() << 1))) {
         return false;
     }
     // Each exact partial sum is bounded by 512 * sum(abs(weight)). In
@@ -798,6 +948,39 @@ fn box_rgb_four(source: &[u8], previous: &[f64], next: &mut [f64], first: bool) 
 
 // Four RGBA pixels have channel sums below 4 * 255 * 255. Accumulate
 // these exact products in integer registers before adding the previous rows.
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+fn box_rgba_four(source: &[u8], previous: &[f64], next: &mut [f64], first: bool) {
+    use core::arch::wasm32::*;
+    let (groups, _) = source.as_chunks::<16>();
+    let (previous, _) = previous.as_chunks::<4>();
+    let (next, _) = next.as_chunks_mut::<4>();
+    for ((rgba, previous), out) in groups.iter().zip(previous).zip(next) {
+        // SAFETY: four RGBA pixels fill one vector. Each sum row contains two f64 vectors.
+        unsafe {
+            let rgba = v128_load(rgba.as_ptr().cast());
+            let multipliers =
+                i8x16_shuffle::<3, 3, 3, 16, 7, 7, 7, 16, 11, 11, 11, 16, 15, 15, 15, 16>(
+                    rgba,
+                    i8x16_splat(1),
+                );
+            let lo = u16x8_extmul_low_u8x16(rgba, multipliers);
+            let hi = u16x8_extmul_high_u8x16(rgba, multipliers);
+            let even = i32x4_add(u32x4_extend_low_u16x8(lo), u32x4_extend_low_u16x8(hi));
+            let odd = i32x4_add(u32x4_extend_high_u16x8(lo), u32x4_extend_high_u16x8(hi));
+            let sum = i32x4_add(even, odd);
+            let mut rg = f64x2_convert_low_i32x4(sum);
+            let mut ba = f64x2_convert_low_i32x4(i64x2_shuffle::<1, 1>(sum, sum));
+            if !first {
+                rg = f64x2_add(rg, v128_load(previous.as_ptr().cast()));
+                ba = f64x2_add(ba, v128_load(previous.as_ptr().add(2).cast()));
+            }
+            v128_store(out.as_mut_ptr().cast(), rg);
+            v128_store(out.as_mut_ptr().add(2).cast(), ba);
+        }
+    }
+}
+
+#[cfg(not(all(target_arch = "wasm32", feature = "simd")))]
 fn box_rgba_four(source: &[u8], previous: &[f64], next: &mut [f64], first: bool) {
     for ((group, prev), out) in source
         .chunks_exact(16)

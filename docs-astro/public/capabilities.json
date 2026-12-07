@@ -15,7 +15,7 @@
         "label": "Yes"
       },
       "boundary": "Static 8-bit Huffman JPEG, including AVI1/MJPEG frames with omitted standard tables. The explicit purejsimage/hdr entry adds bounded SDR-base Ultra HDR XMP and ISO 21496-1 gain-map inspection, selected-boost rendering, paired transforms, and compound JPEG output with an sRGB ICC primary. HDR-base JPEG gain-map relationships, arithmetic, lossless, 12-bit, omitted nonstandard external tables, unrelated SDR/HDR synthesis, and general MPO selection remain unsupported.",
-      "description": "Decodes common 8-bit baseline, extended-sequential, multi-scan, and progressive grayscale, YCbCr, RGB, CMYK, and YCCK JPEGs with chroma-aware interpolation, plus AVI1/MJPEG baseline frames that use omitted standard Huffman tables. Encodes baseline and scan-optimized refinement-based progressive JPEG with configurable quality, chroma sampling, native grayscale, and restart markers. The opt-in purejsimage/hdr entry discovers, extracts, renders, transforms, and writes one-channel and three-channel SDR-base Ultra HDR and ISO gain-map JPEGs while ordinary JPEG decode continues to return the SDR primary.",
+      "description": "Decodes common 8-bit baseline, extended-sequential, multi-scan, and progressive grayscale, YCbCr, RGB, CMYK, and YCCK JPEGs with chroma-aware interpolation, plus AVI1/MJPEG baseline frames that use omitted standard Huffman tables. Encodes baseline and refinement-based progressive JPEG with configurable quality, chroma sampling, native grayscale, and restart markers. Opt-in size optimization tunes quantization and samples up to 1 MiB of coefficients for baseline Huffman coding. The opt-in purejsimage/hdr entry discovers, extracts, renders, transforms, and writes one-channel and three-channel SDR-base Ultra HDR and ISO gain-map JPEGs while ordinary JPEG decode continues to return the SDR primary.",
       "memory": "Ordinary decode uses incremental entropy input, bounded MCU-row baseline output, restart-aware region seeking, and scaled IDCT; progressive decode and encode retain compact Int16 coefficient planes. HDR inspection reads bounded metadata and validated range boundaries, and untransformed HDR composition retains bounded rows. Paired transforms retain caller-limited 8-bit base and encoded-map rasters. Transformed adapted output uses independent 32-row Float32 blocks and never retains a complete linear base or adapted Float32 image.",
       "recommendation": "Photographs and broadly compatible lossy output.",
       "evidence": [
@@ -276,6 +276,10 @@
         },
         {
           "status": "supported",
+          "text": "Optional `optimize: true` uses frequency-weighted quantization and baseline Huffman tables sampled from up to 1 MiB of coefficients. Quality 95 and above defaults to 4:4:4 in this mode. Explicit chroma sampling takes precedence."
+        },
+        {
+          "status": "supported",
           "text": "`gray8`, `rgb8`, and `rgba8` pipeline input"
         },
         {
@@ -309,10 +313,6 @@
         {
           "status": "supported",
           "text": "Public `image.jpeg()` and `image.encode('jpeg')` APIs"
-        },
-        {
-          "status": "planned",
-          "text": "Optimized per-image Huffman tables for baseline output without retaining full coefficient planes"
         },
         {
           "status": "planned",

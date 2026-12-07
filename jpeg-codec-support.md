@@ -122,6 +122,9 @@ supported until its output is independently validated.
 - [x] Quality control from 1-100 using scaled luminance and chrominance
   quantization tables
 - [x] Standard luminance and chrominance Huffman tables for bounded-row baseline output
+- [x] Optional `optimize: true` uses frequency-weighted quantization and baseline Huffman
+  tables sampled from up to 1 MiB of coefficients. Quality 95 and above defaults to 4:4:4
+  in this mode. Explicit chroma sampling takes precedence.
 - [x] `gray8`, `rgb8`, and `rgba8` pipeline input
 - [x] Native one-component grayscale output for `gray8` input
 - [x] Configurable `DRI` restart intervals with ordered `RST0`-`RST7` markers and
@@ -139,8 +142,6 @@ supported until its output is independently validated.
 
 ### Planned for common output
 
-- [ ] Optimized per-image Huffman tables for baseline output without retaining full
-  coefficient planes
 - [ ] Faster integer/fixed-point DCT and quantization without changing decoded
   output beyond defined error bounds
 - [x] Compatible ICC and EXIF metadata writing when explicitly preserved

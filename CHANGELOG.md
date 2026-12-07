@@ -4,6 +4,54 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `jpeg({ optimize: true })` writes smaller JPEGs at the same visual quality. It weights
+  quantization by frequency, picks quantization for graphics from the first rows, reduces ringing
+  beside sharp strokes, lowers small coefficients when longer zero runs save enough bits, and
+  builds baseline Huffman tables from up to 1 MiB of coefficients. Quality 95 and above uses 4:4:4
+  chroma in this mode unless `chromaSubsampling` is set. At SSIMULACRA2 70 the 1204x800 fox photo
+  is 23,105 bytes (jSquash 23,198, Sharp 26,234) and a workbench screenshot is 28,888 bytes
+  (jSquash 29,419, Sharp 39,319). At score 70 the files are 11% to 41% smaller than the default
+  encoder's. On five test images at scores 50, 70 and 90, the files are smaller than Sharp's at all
+  15 points and smaller than jSquash's at 14. Encoding in this mode took 5% to 183% longer than the
+  default in our tests. Default output is unchanged. The WASM JPEG
+  accelerator leaves this mode to the TypeScript encoder.
+
+### Changed
+
+Speeds below are paired medians against 0.20.0 on an idle machine.
+
+- PNG output in Node is faster, with the same bytes on every benchmark file. Short filtered rows
+  are batched before zlib (77 writes instead of 301 for a 2400x2400 JPEG to PNG), and large
+  `toBuffer()` output uses 256 KiB zlib pages. JPEG to PNG is 15% faster in TypeScript and 27%
+  faster with the WASM accelerators, with 14% lower peak memory. AVIF to PNG is 5% faster in
+  TypeScript and about 18% faster with WASM.
+- The default JPEG encoder skips the forward DCT and quantization for blocks of one flat color, with
+  identical output. A 1200x480 logo PNG to JPEG is 20% faster.
+- With the WASM accelerators, JPEG decode and resize are faster with byte-identical output. The
+  Rust JPEG decoder extracts signed amplitudes with a bit rotation, uses a second lookup table for
+  common long AC codes, and clears only the coefficients a reduced IDCT reads. The Rust resize
+  pairs columns from both halves of the output row, widens bytes with SIMD, and sums premultiplied
+  RGBA box blocks with SIMD. Resizing a 4000x3000 JPEG to 1200 px is 10% faster, the Twilio MMS
+  workflow 9%, the 6000x4000 photo pipeline 6%, and crop and resize 3%.
+- Lossless WebP decoding is faster with identical pixels. TypeScript expands entropy codes one row
+  at a time, and TypeScript and Rust share packed Huffman tables, so WASM no longer rebuilds code
+  trees. TypeScript copies repeated pixels in bulk, and Rust uses specialized scalar and SIMD
+  predictor loops. A 4000x3000 lossless WebP resized to JPEG is 21% faster in TypeScript and 23%
+  faster with WASM. A 400x301 lossless WebP with alpha to PNG is 20% and 14% faster.
+- Lossy WebP decoding is faster with identical pixels. TypeScript reads coefficient probabilities
+  in scan order, handles zero runs directly, refills two bytes at a time, and reuses released output
+  bands (one band allocation instead of 125 for a 1600x2000 image). Rust reconstructs directly into
+  its row planes and checks bounds once per SIMD filter operation. A 1024x772 lossy WebP to PNG is
+  27% faster in TypeScript and 13% faster with WASM. A 1600x2000 WebP resized to JPEG uses 10% less
+  peak memory in TypeScript and is 3% faster with WASM. A 4000x3000 lossy WebP resized to JPEG uses
+  13% less peak memory in TypeScript.
+
+### Testing, CI and docs
+
+- The JPEG chart on the website's `/quality/` page includes the optimized encoder.
+
 ## [0.20.0] - 2026-12-06
 
 ### Added

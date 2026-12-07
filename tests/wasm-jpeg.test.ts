@@ -10,6 +10,7 @@ import type { DecodeRequest, DecoderOptions, ImageCodec, ImageDecoder } from '..
 import { accelerateJpegCodec, type JpegDecodeAcceleration, jpegCodec } from '../src/codecs/jpeg.ts'
 import { decodeBaselineJpeg, parseBaselineJpegSource } from '../src/codecs/jpeg-baseline.ts'
 import { parseJpegCoefficientImage } from '../src/codecs/jpeg-coefficients.ts'
+import { jpegCoefficientWriter } from '../src/codecs/jpeg-encode.ts'
 import { ImageError } from '../src/errors.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import type { PixelFormat } from '../src/pixel.ts'
@@ -111,6 +112,7 @@ const encodePixels = async (
   height = 27,
   icc?: Uint8Array,
   progressive = false,
+  optimize = false,
 ): Promise<{ readonly input: Uint8Array; readonly output: Uint8Array }> => {
   const channels = format === 'gray8' ? 1 : format === 'rgb8' ? 3 : 4
   const input = new Uint8Array(width * height * channels)
@@ -131,7 +133,13 @@ const encodePixels = async (
     height,
     pixelFormat: format,
     ...(icc ? { metadata: { icc } } : {}),
-    options: { quality: 86, chromaSubsampling, restartInterval, progressive },
+    options: {
+      quality: 86,
+      chromaSubsampling,
+      restartInterval,
+      progressive,
+      ...(optimize && { optimize }),
+    },
   })
   if (!encoder) throw new Error('JPEG encoder is unavailable')
   await encoder.write({
@@ -732,6 +740,72 @@ describe('Rust/WASM JPEG accelerator', () => {
     }
   })
 
+  it('reads dense signed AC amplitudes across word refills and restart markers', async () => {
+    const { Writer, codes, writeJpegPreamble, writeJpegEntropyTables, writeScanHeader } =
+      jpegCoefficientWriter()
+    const writer = new Writer()
+    writeJpegPreamble(writer, undefined, false)
+    writer.word(0xffdb)
+    writer.word(67)
+    writer.byte(0)
+    writer.bytes(new Uint8Array(64).fill(1))
+    writer.word(0xffc0)
+    writer.word(17)
+    writer.bytes(Uint8Array.of(8, 0, 8, 0, 96, 3, 1, 17, 0, 2, 17, 0, 3, 17, 0))
+    writeJpegEntropyTables(writer, false, false, 3)
+    const channels = [
+      { id: 1, table: 0 },
+      { id: 2, table: 1 },
+      { id: 3, table: 1 },
+    ] as const
+    writeScanHeader(writer, channels, 0, 63, 0, 0)
+    for (let mcu = 0; mcu < 12; mcu++) {
+      if (mcu > 0 && mcu % 3 === 0) {
+        writer.flushBits()
+        writer.word(0xffd0 + mcu / 3 - 1)
+      }
+      for (const channel of channels) {
+        const { dc, ac } = codes[channel.table]
+        writer.code(dc, 0)
+        // Alternate dense blocks and early EOB. Cycle the amplitude widths
+        // so positive and negative extremes span different bit alignments.
+        const end = (mcu + channel.id) % 2 === 0 ? 63 : 24
+        for (let k = 1; k <= end; ) {
+          // A zero run with a large amplitude also exercises long AC codes.
+          const run = k % 11 === 0 && k + 4 <= end ? 4 : 0
+          const width = 1 + ((k + mcu) % 7)
+          writer.code(ac, (run << 4) | width)
+          writer.bits((k + channel.id) % 2 === 0 ? (1 << width) - 1 : 0, width)
+          k += run + 1
+        }
+        if (end < 63) writer.code(ac, 0)
+      }
+    }
+    writer.flushBits()
+    writer.word(0xffd9)
+    const input = writer.take()
+    for (const [key, url] of [
+      ['decoder', artifactUrl],
+      ['simdDecoder', simdDecoderArtifactUrl],
+    ] as const) {
+      const instance = await instantiateArtifact(url)
+      const codec = createWasmJpegAcceleratorWithLoaders(
+        { [key]: async () => instance },
+        { minimumPixels: 1 },
+      ).accelerate(jpegCodec)
+      for (const scaleDenominator of [1, 2, 4, 1] as const) {
+        const request = { scaleDenominator }
+        expect(await decodeInput(codec, input, request)).toEqual(
+          await decodeInput(jpegCodec, input, request),
+        )
+        expect(numberExport(instance, 'jpeg_decoder_output_stride')()).toBe(
+          (96 / scaleDenominator) * 3,
+        )
+        expect(numberExport(instance, 'jpeg_decoder_next')()).toBe(1)
+      }
+    }
+  })
+
   it('replaces short AC entries when an instance switches Huffman tables', async () => {
     const segment = (marker: number, values: readonly number[]): number[] => [
       255,
@@ -740,13 +814,24 @@ describe('Rust/WASM JPEG accelerator', () => {
       (values.length + 2) & 255,
       ...values,
     ]
-    const fixture = (long: boolean): Uint8Array => {
+    const fixture = (long: boolean, extraNineBitCodes = 0): Uint8Array => {
       const counts = new Array<number>(16).fill(0)
       counts[0] = 1
-      counts[long ? 8 : 1] = 1
+      counts[long ? 8 : 1] = 1 + extraNineBitCodes
       counts[long ? 9 : 2] = 1
+      const one = 256 + extraNineBitCodes
       const ac = long
-        ? { one: '100000000', run: '1000000010', end: '0', symbols: [0, 1, 240] }
+        ? {
+            one: one.toString(2),
+            run: ((one + 1) * 2).toString(2),
+            end: '0',
+            symbols: [
+              0,
+              ...Array.from({ length: extraNineBitCodes }, (_, run) => (run << 4) | 2),
+              1,
+              240,
+            ],
+          }
         : { one: '0', run: '10', end: '110', symbols: [1, 240, 0] }
       let bits = ''
       for (let block = 0; block < 48; block++) {
@@ -776,8 +861,12 @@ describe('Rust/WASM JPEG accelerator', () => {
     }
     const short = fixture(false)
     const long = fixture(true)
+    // Sixteen unused nine-bit codes put the next symbol just beyond the
+    // secondary lookup. Reuse the instance across both forms of the table.
+    const outside = fixture(true, 16)
     const expected = await decodeInput(jpegCodec, short)
     expect(await decodeInput(jpegCodec, long)).toEqual(expected)
+    expect(await decodeInput(jpegCodec, outside)).toEqual(expected)
     for (const [key, url] of [
       ['decoder', artifactUrl],
       ['simdDecoder', simdDecoderArtifactUrl],
@@ -787,7 +876,7 @@ describe('Rust/WASM JPEG accelerator', () => {
         { [key]: async () => instance },
         { minimumPixels: 1 },
       ).accelerate(jpegCodec)
-      for (const input of [short, long, short]) {
+      for (const input of [short, long, outside, long, short]) {
         expect(await decodeInput(codec, input)).toEqual(expected)
         expect(numberExport(instance, 'jpeg_decoder_next')()).toBe(1)
       }
@@ -1103,6 +1192,22 @@ describe('Rust/WASM JPEG accelerator', () => {
       expect(hasRestartMarker).toBe(true)
     }
     expect(loads).toBe(1)
+  })
+
+  it('declines optimized JPEG before loading either encoder', async () => {
+    let loads = 0
+    const loader = async () => {
+      loads += 1
+      return instantiateArtifact(scalarEncoderArtifactUrl)
+    }
+    const codec = createWasmJpegAcceleratorWithLoaders(
+      { encoder: loader, simdEncoder: loader },
+      { minimumEncodePixels: 1 },
+    ).accelerate(jpegCodec)
+    const encode = (target: ImageCodec) =>
+      encodePixels(target, 'rgb8', '444', 2, 35, 27, undefined, false, true)
+    expect((await encode(codec)).output).toEqual((await encode(jpegCodec)).output)
+    expect(loads).toBe(0)
   })
 
   it('encodes padded, recycled input blocks across MCU boundaries', async () => {

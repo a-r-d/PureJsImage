@@ -401,8 +401,17 @@ const buildHuffmanCode = (lengths: Uint8Array): HuffmanCode => {
   }
   // Keep the root small for sparse alphabets, even when one code is very long.
   const lookupBits = Math.min(maximumLength, 8, 1 + Math.ceil(Math.log2(symbolCount)))
-  const lookup = new Uint16Array(1 << lookupBits)
-  const symbols = new Map<number, number>()
+  const rootSize = 1 << lookupBits
+  let longLeaves = symbolCount
+  let longRoots = rootSize
+  for (let length = 1; length <= lookupBits; length += 1) {
+    const count = counts[length] ?? 0
+    longLeaves -= count
+    longRoots -= count << (lookupBits - length)
+  }
+  // Each complete subtree with n leaves needs n - 1 pairs of children.
+  const lookup = new Uint16Array(rootSize + 2 * (longLeaves - longRoots))
+  let nextPair = rootSize
   for (let symbol = 0; symbol < lengths.length; symbol += 1) {
     const length = lengths[symbol] ?? 0
     if (length === 0) continue
@@ -411,29 +420,36 @@ const buildHuffmanCode = (lengths: Uint8Array): HuffmanCode => {
     const reversed = reverseBits(canonical, length)
     if (length <= lookupBits) {
       const entry = (symbol << 4) | length
-      for (let index = reversed; index < lookup.length; index += 1 << length) lookup[index] = entry
+      for (let index = reversed; index < rootSize; index += 1 << length) lookup[index] = entry
     } else {
-      symbols.set((1 << length) | reversed, symbol)
+      let slot = reversed & (rootSize - 1)
+      for (let bit = lookupBits; bit < length; bit += 1) {
+        let branch = lookup[slot] ?? 0
+        if (branch === 0) {
+          // Child pairs are even-aligned. A branch stores its pair index
+          // above four zero length bits. Even the largest cache alphabet fits.
+          branch = nextPair << 3
+          nextPair += 2
+          lookup[slot] = branch
+        }
+        slot = (branch >>> 3) + ((reversed >>> bit) & 1)
+      }
+      lookup[slot] = (symbol << 4) | length
     }
   }
-  return { lookup, lookupBits, symbols, maximumLength, maximumSymbol }
+  return { lookup, lookupBits, maximumSymbol }
 }
 
 const readHuffmanSymbol = (reader: BitReader, code: HuffmanCode): number => {
   if (code.singleSymbol !== undefined) return code.singleSymbol
-  let bits = reader.peekBits(code.lookupBits)
-  const entry = code.lookup[bits] ?? 0
-  if (entry !== 0) {
-    reader.dropBits(entry & 15)
-    return entry >>> 4
+  const bits = reader.peekBits(15)
+  let entry = code.lookup[bits & ((1 << code.lookupBits) - 1)] ?? 0
+  for (let bit = code.lookupBits; (entry & 15) === 0; bit += 1) {
+    if (bit === 15) throw invalidInput('WebP Huffman symbol is invalid')
+    entry = code.lookup[(entry >>> 3) + ((bits >>> bit) & 1)] ?? 0
   }
-  reader.dropBits(code.lookupBits)
-  for (let length = code.lookupBits + 1; length <= code.maximumLength; length += 1) {
-    bits |= reader.readBits(1) << (length - 1)
-    const symbol = code.symbols.get((1 << length) | bits)
-    if (symbol !== undefined) return symbol
-  }
-  throw invalidInput('WebP Huffman symbol is invalid')
+  reader.dropBits(entry & 15)
+  return entry >>> 4
 }
 
 const readHuffmanCode = (reader: BitReader, alphabetSize: number): HuffmanCode => {
@@ -593,94 +609,93 @@ function* decodeImageRows(
     // the original entropy stream and emit only rows following the last success.
   }
   const history = new Uint32Array(historyLength)
-  const historyMask = historyLength - 1
-  const historyPowerOfTwo = (historyLength & historyMask) === 0
+  // A non-power-of-two history holds the entire image. Its indices never wrap.
+  const historyMask = (historyLength & (historyLength - 1)) === 0 ? historyLength - 1 : -1
   const firstRow = new Uint32Array(width)
   const secondRow = new Uint32Array(width)
-  let row = firstRow
-  let position = 0
-  let x = 0
-  let y = 0
   const hashShift = 32 - cacheBits
-  const write = (color: number): Uint32Array | undefined => {
-    history[historyPowerOfTwo ? position & historyMask : position] = color
-    row[x] = color
-    if (cache) cache[Math.imul(0x1e35a7bd, color) >>> hashShift] = color
-    position += 1
-    x += 1
-    if (x !== width) return undefined
-    const completed = row
-    row = completed === firstRow ? secondRow : firstRow
-    x = 0
-    y += 1
-    return completed
-  }
-  while (position < pixelCount) {
-    const metaIndex = (y >>> prefixBits) * prefixWidth + (x >>> prefixBits)
-    const groupIndex = metaCodes ? ((metaCodes[metaIndex] ?? 0) >>> 8) & 0xffff : 0
-    const group = groups[groupIndex]
-    if (!group) throw invalidInput('WebP meta prefix code is invalid')
-    const symbol = readHuffmanSymbol(reader, group.green)
-    if (symbol < 256) {
-      let channels = group.literalChannels
-      if (channels === undefined) {
-        const red = readHuffmanSymbol(reader, group.red)
-        const blue = readHuffmanSymbol(reader, group.blue)
-        const alpha = readHuffmanSymbol(reader, group.alpha)
-        channels = (alpha << 24) | (red << 16) | blue
-      }
-      const completed = write((channels | (symbol << 8)) >>> 0)
-      if (completed && y > delivered) yield completed
-      continue
-    }
-    if (symbol < 280) {
-      const length = prefixValue(reader, symbol - 256)
-      const distancePrefix = readHuffmanSymbol(reader, group.distance)
-      const distanceCode = prefixValue(reader, distancePrefix)
-      const distance = distanceValue(distanceCode, width)
-      if (distance > position || position + length > pixelCount)
-        throw invalidInput(
-          `WebP backward reference exceeds decoded pixels (${position}, length ${length}, distance prefix ${distancePrefix}, code ${distanceCode}, distance ${distance}, size ${pixelCount})`,
-        )
-      let remaining = length
-      while (remaining > 0) {
-        const room = width - x
-        const run = remaining < room ? remaining : room
-        if (historyPowerOfTwo) {
-          for (let index = 0; index < run; index += 1) {
-            const color = history[(position - distance) & historyMask] ?? 0
-            history[position & historyMask] = color
-            row[x] = color
-            if (cache) cache[Math.imul(0x1e35a7bd, color) >>> hashShift] = color
-            position += 1
-            x += 1
-          }
-        } else {
-          for (let index = 0; index < run; index += 1) {
-            const color = history[position - distance] ?? 0
-            history[position] = color
-            row[x] = color
-            if (cache) cache[Math.imul(0x1e35a7bd, color) >>> hashShift] = color
-            position += 1
-            x += 1
-          }
-        }
+  let remaining = 0
+  let distance = 0
+
+  const decodeRow = (row: Uint32Array, y: number): void => {
+    const rowStart = y * width
+    const metaOffset = (y >>> prefixBits) * prefixWidth
+    let x = 0
+    while (x < width) {
+      if (remaining !== 0) {
+        const run = Math.min(remaining, width - x)
         remaining -= run
-        if (x === width) {
-          const completed = row
-          row = completed === firstRow ? secondRow : firstRow
-          x = 0
-          y += 1
-          if (y > delivered) yield completed
+        const end = x + run
+        // A shorter distance can repeat words written by this same copy.
+        // Bulk copy only existing words when both spans fit before the ring wraps.
+        if (run >= 16 && run <= distance) {
+          const source = (rowStart + x - distance) & historyMask
+          const target = (rowStart + x) & historyMask
+          if (source + run <= historyLength && target + run <= historyLength) {
+            history.copyWithin(target, source, source + run)
+            row.set(history.subarray(target, target + run), x)
+            if (cache) {
+              for (let i = x; i < end; i++) {
+                const color = row[i] ?? 0
+                cache[Math.imul(0x1e35a7bd, color) >>> hashShift] = color
+              }
+            }
+            x = end
+            continue
+          }
         }
+        for (; x < end; x += 1) {
+          const position = rowStart + x
+          const color = history[(position - distance) & historyMask] ?? 0
+          history[position & historyMask] = color
+          row[x] = color
+          if (cache) cache[Math.imul(0x1e35a7bd, color) >>> hashShift] = color
+        }
+        continue
       }
-      continue
+
+      const metaIndex = metaOffset + (x >>> prefixBits)
+      const groupIndex = metaCodes ? ((metaCodes[metaIndex] ?? 0) >>> 8) & 0xffff : 0
+      const group = groups[groupIndex]
+      if (!group) throw invalidInput('WebP meta prefix code is invalid')
+      const symbol = readHuffmanSymbol(reader, group.green)
+      const position = rowStart + x
+      let color: number
+      if (symbol < 256) {
+        let channels = group.literalChannels
+        if (channels === undefined) {
+          const red = readHuffmanSymbol(reader, group.red)
+          const blue = readHuffmanSymbol(reader, group.blue)
+          const alpha = readHuffmanSymbol(reader, group.alpha)
+          channels = (alpha << 24) | (red << 16) | blue
+        }
+        color = channels | (symbol << 8)
+      } else if (symbol < 280) {
+        remaining = prefixValue(reader, symbol - 256)
+        const distancePrefix = readHuffmanSymbol(reader, group.distance)
+        const distanceCode = prefixValue(reader, distancePrefix)
+        distance = distanceValue(distanceCode, width)
+        if (distance > position || position + remaining > pixelCount)
+          throw invalidInput(
+            `WebP backward reference exceeds decoded pixels (${position}, length ${remaining}, distance prefix ${distancePrefix}, code ${distanceCode}, distance ${distance}, size ${pixelCount})`,
+          )
+        continue
+      } else {
+        const cacheEntry = symbol - 280
+        if (!cache || cacheEntry >= cache.length)
+          throw invalidInput('WebP color cache code is invalid')
+        color = cache[cacheEntry] ?? 0
+      }
+      row[x++] = color
+      history[position & historyMask] = color
+      if (cache) cache[Math.imul(0x1e35a7bd, color) >>> hashShift] = color
     }
-    const cacheEntry = symbol - 280
-    if (!cache || cacheEntry >= cache.length) throw invalidInput('WebP color cache code is invalid')
-    const color = cache[cacheEntry] ?? 0
-    const completed = write(color)
-    if (completed && y > delivered) yield completed
+  }
+
+  for (let y = 0; y < height; y += 1) {
+    const row = (y & 1) === 0 ? firstRow : secondRow
+    decodeRow(row, y)
+    if (y >= delivered) yield row
   }
 }
 
@@ -702,7 +717,21 @@ const decodeImageData = (
 const channel = (color: number, shift: number): number => (color >>> shift) & 255
 const pack = (alpha: number, red: number, green: number, blue: number): number =>
   (((alpha & 255) << 24) | ((red & 255) << 16) | ((green & 255) << 8) | (blue & 255)) >>> 0
-const clamp = (value: number): number => (value < 0 ? 0 : value > 255 ? 255 : value)
+// Each 16-bit lane holds a component plus 256. Bit 8 selects in-range
+// bytes and bit 9 selects 255 for overflows. Underflows select zero.
+const clampPair = (biased: number): number =>
+  (biased & (((biased >>> 8) & 0x00010001) * 255)) | (((biased >>> 9) & 0x00010001) * 255)
+
+const gradientPair = (left: number, top: number, diagonal: number): number =>
+  clampPair((left & 0x00ff00ff) + (top & 0x00ff00ff) + 0x01000100 - (diagonal & 0x00ff00ff))
+
+const halfGradientPair = (left: number, top: number, diagonal: number): number => {
+  const base = (((left & 0x00ff00ff) + (top & 0x00ff00ff)) >>> 1) & 0x00ff00ff
+  const delta = base + 0x01000100 - (diagonal & 0x00ff00ff)
+  // Round a negative odd delta toward zero before removing the bias.
+  const half = ((delta + ((~delta >>> 8) & 0x00010001)) >>> 1) & 0x00ff00ff
+  return clampPair(base + half + 0x00800080)
+}
 
 const average = (first: number, second: number): number =>
   pack(
@@ -743,24 +772,14 @@ const predictor = (
   if (mode === 10) return average(average(left, topLeft), average(top, topRight))
   if (mode === 11) return select(left, top, topLeft)
   if (mode === 12) {
-    return pack(
-      clamp(channel(left, 24) + channel(top, 24) - channel(topLeft, 24)),
-      clamp(channel(left, 16) + channel(top, 16) - channel(topLeft, 16)),
-      clamp(channel(left, 8) + channel(top, 8) - channel(topLeft, 8)),
-      clamp(channel(left, 0) + channel(top, 0) - channel(topLeft, 0)),
+    return (
+      gradientPair(left, top, topLeft) | (gradientPair(left >>> 8, top >>> 8, topLeft >>> 8) << 8)
     )
   }
   if (mode === 13) {
-    const base = average(left, top)
-    const baseAlpha = channel(base, 24)
-    const baseRed = channel(base, 16)
-    const baseGreen = channel(base, 8)
-    const baseBlue = channel(base, 0)
-    return pack(
-      clamp(baseAlpha + Math.trunc((baseAlpha - channel(topLeft, 24)) / 2)),
-      clamp(baseRed + Math.trunc((baseRed - channel(topLeft, 16)) / 2)),
-      clamp(baseGreen + Math.trunc((baseGreen - channel(topLeft, 8)) / 2)),
-      clamp(baseBlue + Math.trunc((baseBlue - channel(topLeft, 0)) / 2)),
+    return (
+      halfGradientPair(left, top, topLeft) |
+      (halfGradientPair(left >>> 8, top >>> 8, topLeft >>> 8) << 8)
     )
   }
   throw invalidInput('WebP predictor mode is invalid')
@@ -782,6 +801,7 @@ const addPacked = (first: number, second: number): number => {
 }
 
 const selectPacked = (left: number, top: number, topLeft: number): number => {
+  if (left === top) return left
   const diagonalBlue = topLeft & 255
   const diagonalGreen = (topLeft >>> 8) & 255
   const diagonalRed = (topLeft >>> 16) & 255
@@ -810,6 +830,26 @@ const inversePredictorSelectRow = (
       row[x] ?? 0,
       selectPacked(row[x - 1] ?? 0, previous[x] ?? 0, previous[x - 1] ?? 0),
     )
+  }
+}
+
+const addGreen = (color: number): number => {
+  const green = (color >>> 8) & 255
+  return (color & 0xff00ff00) | (((color & 0x00ff00ff) + (green << 16) + green) & 0x00ff00ff)
+}
+
+// Keep the predictor's pre-green row in previous while writing final colors to row.
+const inverseSelectGreenRow = (row: Uint32Array, previous: Uint32Array): void => {
+  let diagonal = previous[0] ?? 0
+  let left = addPacked(row[0] ?? 0, diagonal)
+  previous[0] = left
+  row[0] = addGreen(left)
+  for (let x = 1; x < row.length; x++) {
+    const top = previous[x] ?? 0
+    left = addPacked(row[x] ?? 0, selectPacked(left, top, diagonal))
+    previous[x] = left
+    row[x] = addGreen(left)
+    diagonal = top
   }
 }
 
@@ -871,17 +911,25 @@ const inverseColorRow = (
   transform: Extract<Transform, { type: 'color' }>,
 ): void => {
   const rowOffset = (y >>> transform.sizeBits) * transform.width
+  let lastColor = -1
+  let lastElement = -1
+  let restored = 0
   for (let x = 0; x < width; x += 1) {
     const element = transform.data[rowOffset + (x >>> transform.sizeBits)] ?? 0
     const color = row[x] ?? 0
-    // VP8L treats the three multipliers and the input channels as signed bytes.
-    const green = (color << 16) >> 24
-    const greenToRed = (element << 24) >> 24
-    const greenToBlue = (element << 16) >> 24
-    const redToBlue = (element << 8) >> 24
-    const red = ((color >>> 16) + ((greenToRed * green) >> 5)) & 255
-    const blue = color + ((greenToBlue * green) >> 5) + ((redToBlue * ((red << 24) >> 24)) >> 5)
-    row[x] = (color & 0xff00ff00) | (red << 16) | (blue & 255)
+    if (color !== lastColor || element !== lastElement) {
+      // VP8L treats the three multipliers and the input channels as signed bytes.
+      const green = (color << 16) >> 24
+      const greenToRed = (element << 24) >> 24
+      const greenToBlue = (element << 16) >> 24
+      const redToBlue = (element << 8) >> 24
+      const red = ((color >>> 16) + ((greenToRed * green) >> 5)) & 255
+      const blue = color + ((greenToBlue * green) >> 5) + ((redToBlue * ((red << 24) >> 24)) >> 5)
+      restored = (color & 0xff00ff00) | (red << 16) | (blue & 255)
+      lastColor = color
+      lastElement = element
+    }
+    row[x] = restored
   }
 }
 
@@ -1056,6 +1104,11 @@ function* decodeLosslessImageRows(
               row[x] = addPacked(row[x] ?? 0, row[x - 1] ?? 0)
           } else {
             if (!predictorPrevious) throw invalidInput('WebP predictor previous row is missing')
+            if (transform.uniformMode === 11 && transforms[index - 1]?.type === 'subtract-green') {
+              inverseSelectGreenRow(row, predictorPrevious)
+              index -= 1
+              continue
+            }
             inversePredictorRow(row, currentWidth, y, predictorPrevious, transform)
           }
         }

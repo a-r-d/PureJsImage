@@ -56,6 +56,7 @@ interface PngKernelLease {
     rowBytes: number,
     bytesPerPixel: number,
     rows: number,
+    destination?: Uint8Array,
   ): Uint8Array
   release(): void
 }
@@ -188,6 +189,7 @@ const createKernelPool = (instance: WebAssembly.Instance, expectSimd: boolean): 
             requestedRowBytes: number,
             bytesPerPixel: number,
             rows: number,
+            destination?: Uint8Array,
           ): Uint8Array {
             if (
               released ||
@@ -224,6 +226,10 @@ const createKernelPool = (instance: WebAssembly.Instance, expectSimd: boolean): 
               1,
             )
             if (status !== 0) throw invalidInput('PNG WASM rejected the encoder row batch')
+            if (destination?.length === outputBytes) {
+              destination.set(output.subarray(0, outputBytes))
+              return destination
+            }
             return output.slice(0, outputBytes)
           },
           release,
@@ -357,8 +363,8 @@ const createAcceleratedFilter = (
   const rowBytes = request.width * channels
   return Object.freeze({
     transfersOutput: true,
-    filter(data: Uint8Array, stride: number, rows: number): Uint8Array {
-      return lease.filter(data, stride, rowBytes, channels, rows)
+    filter(data: Uint8Array, stride: number, rows: number, destination?: Uint8Array): Uint8Array {
+      return lease.filter(data, stride, rowBytes, channels, rows, destination)
     },
     release(): void {
       lease.release()

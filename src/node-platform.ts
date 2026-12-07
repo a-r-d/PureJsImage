@@ -5,6 +5,7 @@ import { createNodeRuntime, type NodeRuntimeOptions, nodeRuntime } from './node-
 import { BufferSink, FileSink } from './node-sink.ts'
 import { createImageSource, type ImageInput } from './node-source.ts'
 import type { CollectedOutput } from './runtime.ts'
+import { collectedImageSinks } from './sink.ts'
 import type { ImageSource } from './source.ts'
 
 const createPlatform = (
@@ -21,6 +22,7 @@ const createPlatform = (
     },
     createCollectedOutput(): CollectedOutput<Buffer> {
       const sink = new BufferSink()
+      collectedImageSinks.add(sink)
       return {
         sink,
         result: () => {

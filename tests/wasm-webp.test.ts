@@ -207,6 +207,29 @@ describe('Rust/WASM WebP accelerator', { timeout: 30_000 }, () => {
   )
 
   it.each(artifacts)(
+    'matches edge pixels across partially filled VP8 macroblocks through $kind',
+    async ({ kind, url }) => {
+      const accelerated = codecWithArtifact(kind, url)
+      // Eight columns select row reconstruction. Cross both the right and bottom
+      // macroblock boundaries, including images consisting of a single row.
+      for (const [width, height] of [
+        [113, 1],
+        [127, 16],
+        [129, 17],
+        [145, 33],
+      ] as const) {
+        const { data } = createNoisyFixture(width, height)
+        const input = await sharp(data, { raw: { width, height, channels: 4 } })
+          .webp({ quality: 80 })
+          .toBuffer()
+        const expected = await sharp(input).ensureAlpha().raw().toBuffer()
+        expect(expected.equals(await decode(webpCodec, input))).toBe(true)
+        expect(expected.equals(await decode(accelerated, input))).toBe(true)
+      }
+    },
+  )
+
+  it.each(artifacts)(
     'batches VP8 rows with the simple luma filter through $kind',
     async ({ kind, url }) => {
       const input = await readFile(simpleFilterFixtureUrl)
@@ -223,14 +246,12 @@ describe('Rust/WASM WebP accelerator', { timeout: 30_000 }, () => {
     },
   )
 
-  it.each(artifacts)(
+  it.each([...artifacts, { kind: 'reference', url: undefined }] as const)(
     'preserves outstanding $kind VP8 bands across late and repeated releases',
     async ({ kind, url }) => {
       const input = await encode(webpCodec, createNoisyFixture(160, 96), false)
-      const decoder = await codecWithArtifact(kind, url).createDecoder?.(
-        new MemorySource(input),
-        defaultImageLimits,
-      )
+      const codec = kind === 'reference' ? webpCodec : codecWithArtifact(kind, url)
+      const decoder = await codec.createDecoder?.(new MemorySource(input), defaultImageLimits)
       if (!decoder) throw new Error('Missing WebP decoder')
       const iterator = decoder.decode()[Symbol.asyncIterator]()
       const next = async () => {
@@ -333,6 +354,153 @@ describe('Rust/WASM WebP accelerator', { timeout: 30_000 }, () => {
         expect(actual).toEqual(expected)
         expect(await decode(webpCodec, actual)).toEqual(await decode(webpCodec, expected))
       }
+    },
+  )
+
+  it.each([
+    [11, 1],
+    [11, 17],
+    [12, 17],
+    [13, 17],
+  ])('restores predictor %i before adding green at width %i', async (mode, width) => {
+    const height = 9
+    const bits: number[] = []
+    const write = (value: number, length: number): void => {
+      for (let bit = 0; bit < length; bit++) bits.push((value >>> bit) & 1)
+    }
+    const constantImage = (green: number, red: number, blue: number, alpha: number): void => {
+      for (const symbol of [green, red, blue, alpha, 0]) {
+        write(5, 3) // Simple Huffman tree with one eight-bit symbol.
+        write(symbol, 8)
+      }
+    }
+    write(5, 3) // Subtract-green transform.
+    write(1, 3) // Predictor transform with 4×4 tiles.
+    write(0, 3)
+    write(0, 1) // No color cache in the mode image.
+    constantImage(mode, 0, 0, 255)
+    write(3, 3) // Cross-color transform with 4×4 tiles.
+    write(0, 3)
+    write(0, 1)
+    constantImage(0, 0, 0, 255)
+    write(0, 3) // End transforms, no color cache, one Huffman group.
+    constantImage(7, 253, 5, 251)
+
+    const length = 5 + Math.ceil(bits.length / 8)
+    const input = Buffer.alloc(20 + length + (length & 1))
+    input.write('RIFF')
+    input.writeUInt32LE(input.length - 8, 4)
+    input.write('WEBPVP8L', 8)
+    input.writeUInt32LE(length, 16)
+    input[20] = 0x2f
+    input.writeUInt32LE(((width - 1) | ((height - 1) << 14) | (1 << 28)) >>> 0, 21)
+    for (let i = 0; i < bits.length; i++) {
+      const offset = 25 + (i >>> 3)
+      input[offset] = (input[offset] ?? 0) | ((bits[i] ?? 0) << (i & 7))
+    }
+
+    const expected = await sharp(input).ensureAlpha().raw().toBuffer()
+    expect(expected.equals(await decode(webpCodec, input))).toBe(true)
+    for (const { kind, url } of artifacts) {
+      expect(expected.equals(await decode(codecWithArtifact(kind, url), input))).toBe(true)
+    }
+  })
+
+  it.each(artifacts)(
+    'copies lossless matches across odd scanlines through the $kind artifact',
+    async ({ kind, url }) => {
+      const width = 193
+      const height = 131
+      const data = new Uint8Array(width * height * 4)
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4
+          data[i] = x >>> 4
+          data[i + 1] = y >>> 4
+          data[i + 2] = (x + y) & 255
+          data[i + 3] = 255
+        }
+      }
+      const input = await sharp(data, { raw: { width, height, channels: 4 } })
+        .webp({ lossless: true, quality: 82, effort: 6 })
+        .toBuffer()
+      let bands = 0
+      const accelerated = codecWithArtifact(kind, url, {
+        kernelOperation(operation, succeeded) {
+          if (operation === 'vp8l-entropy' && succeeded) bands++
+        },
+      })
+      for (const codec of [webpCodec, accelerated]) {
+        expect(Buffer.from(await decode(codec, input)).equals(data)).toBe(true)
+      }
+      expect(bands).toBeGreaterThan(0)
+    },
+  )
+
+  it.each(artifacts)(
+    'decodes VP8L codes from 1 to 15 bits through $kind',
+    async ({ kind, url }) => {
+      // A complete canonical green tree has lengths 1, 2, ..., 14, 15, 15.
+      // Cycle through its sixteen leaves, including long codes in the last byte.
+      const width = 128
+      const height = 128
+      const payload = Buffer.alloc(5 + width * height * 2)
+      payload[0] = 0x2f
+      payload.writeUInt32LE((width - 1) | ((height - 1) << 14), 1)
+      let bit = 40
+      const write = (value: number, count: number): void => {
+        for (let i = 0; i < count; i++, bit++) {
+          const offset = bit >>> 3
+          payload[offset] = (payload[offset] ?? 0) | (((value >>> i) & 1) << (bit & 7))
+        }
+      }
+      write(0, 4) // No transforms, cache, meta-image, or simple green code.
+      write(15, 4) // All 19 code-length alphabet entries.
+      for (const symbol of [17, 18, 0, 1, 2, 3, 4, 5, 16, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) {
+        write(symbol < 16 ? 4 : 0, 3)
+      }
+      write(1, 1)
+      write(1, 3)
+      write(14, 4) // Sixteen green code lengths follow.
+      for (let i = 0; i < 16; i++) {
+        const length = Math.min(15, i + 1)
+        for (let shift = 3; shift >= 0; shift--) write(length >>> shift, 1)
+      }
+      for (const value of [11, 17, 255, 0]) {
+        write(5, 3) // Simple tree, one eight-bit symbol.
+        write(value, 8)
+      }
+
+      const expected = Buffer.alloc(width * height * 4)
+      for (let pixel = 0; pixel < width * height; pixel++) {
+        const g = pixel & 15
+        write((1 << g) - 1, Math.min(g + 1, 15))
+        expected.writeUInt32LE((0xff11000b | (g << 8)) >>> 0, pixel * 4)
+      }
+      const riff = (length: number): Buffer => {
+        const bytes = Buffer.alloc(20 + length + (length & 1))
+        bytes.write('RIFF')
+        bytes.writeUInt32LE(bytes.length - 8, 4)
+        bytes.write('WEBPVP8L', 8)
+        bytes.writeUInt32LE(length, 16)
+        payload.copy(bytes, 20, 0, length)
+        return bytes
+      }
+      let bands = 0
+      const accelerated = codecWithArtifact(kind, url, {
+        kernelOperation(operation, succeeded) {
+          if (operation === 'vp8l-entropy' && succeeded) bands++
+        },
+      })
+      const bytes = Math.ceil(bit / 8)
+      const input = riff(bytes)
+      for (const codec of [webpCodec, accelerated]) {
+        expect(Buffer.from(await decode(codec, input)).equals(expected)).toBe(true)
+        await expect(decode(codec, riff(bytes - 1))).rejects.toMatchObject({
+          code: 'TRUNCATED_INPUT',
+        })
+      }
+      expect(bands).toBeGreaterThan(0)
     },
   )
 

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "purejsimageRevision": "3ada2a279ef2d80bab45576d7e39a18728d1e4a5",
-  "purejsimageVersion": "0.19.0",
+  "purejsimageRevision": "4bbc0d3eed7cd4fae1c0ea306e948ecad032b673",
+  "purejsimageVersion": "0.20.0",
   "nodeVersion": "v24.16.0",
   "platform": "linux",
   "architecture": "x64",
@@ -226,6 +226,109 @@
             }
           ],
           "matchedBytes": [63879, 114162, 352501]
+        },
+        {
+          "encoder": "PureJsImage TS optimized",
+          "parameter": "quality",
+          "points": [
+            {
+              "setting": 1,
+              "bytes": 5261,
+              "encodedSha256": "6706d7570b60eaf49d416491c07e6853b3520f656100589c00ac77f1627780d4",
+              "ssimulacra2": -64.22912105,
+              "butteraugli": 23.4293956757,
+              "psnr": 19.919267319676848
+            },
+            {
+              "setting": 20,
+              "bytes": 29595,
+              "encodedSha256": "bcb3b03343bf2df30427b8d7e2ab75be000cf49e8380fdf647a08a8a8ba7ea09",
+              "ssimulacra2": 32.187537,
+              "butteraugli": 6.2504339218,
+              "psnr": 24.238814569966742
+            },
+            {
+              "setting": 40,
+              "bytes": 54786,
+              "encodedSha256": "31edd2a3b55bc03844948346282132b01e4fbd6839a3cc9814b0d3ec07ab80dc",
+              "ssimulacra2": 53.21938838,
+              "butteraugli": 4.6102952957,
+              "psnr": 26.14861972116357
+            },
+            {
+              "setting": 50,
+              "bytes": 66483,
+              "encodedSha256": "84ff637458bfd125e81a2352d77fdc80ef4abc6e8835401d9e57861a3cb75690",
+              "ssimulacra2": 59.07125563,
+              "butteraugli": 4.3296637535,
+              "psnr": 26.9174188062928
+            },
+            {
+              "setting": 60,
+              "bytes": 79486,
+              "encodedSha256": "96cd3c2b033c7a2fe1ee38032dd2199a05e307b3d5ca99eb5f3f67eb71657baa",
+              "ssimulacra2": 63.70770253,
+              "butteraugli": 4.0059952736,
+              "psnr": 27.76840564946989
+            },
+            {
+              "setting": 75,
+              "bytes": 111928,
+              "encodedSha256": "aab99525aaf7e5f957c78ba4caa64371b8d84bcbd2f2503e981383f81fa9b1c8",
+              "ssimulacra2": 72.38160942,
+              "butteraugli": 3.5398976803,
+              "psnr": 29.848745549499
+            },
+            {
+              "setting": 80,
+              "bytes": 129298,
+              "encodedSha256": "43f65902054f1bd0b35c78e3868b16be00c3dae1a7a14aa4c39d58d356814e4a",
+              "ssimulacra2": 75.6856516,
+              "butteraugli": 3.2580852509,
+              "psnr": 30.907761284776146
+            },
+            {
+              "setting": 90,
+              "bytes": 188660,
+              "encodedSha256": "dd2d96c67c7c90764896a2ffa2b81fe92798a58df94cd9e3326fdaef3136a898",
+              "ssimulacra2": 83.71589863,
+              "butteraugli": 2.0068387985,
+              "psnr": 34.369250661988566
+            },
+            {
+              "setting": 95,
+              "bytes": 303152,
+              "encodedSha256": "ca13b5c11f768dd35bc860519bdab1435eacdb3bd8c30a8916b4a6e65a38d4c6",
+              "ssimulacra2": 90.604108,
+              "butteraugli": 1.1851240396,
+              "psnr": 39.3742865746344
+            },
+            {
+              "setting": 99,
+              "bytes": 575105,
+              "encodedSha256": "41974e9e0204be38d8a046aee60659705065e2eb35a904504b3ed3688b5af345",
+              "ssimulacra2": 94.92193339,
+              "butteraugli": 0.572930634,
+              "psnr": 47.29369512361089
+            },
+            {
+              "setting": 100,
+              "bytes": 739267,
+              "encodedSha256": "bf2342199cf7cc20f4ae205281d5861084fd6ea3f935a67456e78bff95dd3bb7",
+              "ssimulacra2": 95.08991345,
+              "butteraugli": 0.6357985735,
+              "psnr": 50.84051196840929
+            },
+            {
+              "setting": null,
+              "bytes": 129298,
+              "encodedSha256": "43f65902054f1bd0b35c78e3868b16be00c3dae1a7a14aa4c39d58d356814e4a",
+              "ssimulacra2": 75.6856516,
+              "butteraugli": 3.2580852509,
+              "psnr": 30.907761284776146
+            }
+          ],
+          "matchedBytes": [49857, 101888, 290801]
         },
         {
           "encoder": "PureJsImage WASM",
@@ -2803,6 +2906,109 @@
           "matchedBytes": [16445, 27095, 91069]
         },
         {
+          "encoder": "PureJsImage TS optimized",
+          "parameter": "quality",
+          "points": [
+            {
+              "setting": 1,
+              "bytes": 1992,
+              "encodedSha256": "1b6a9d89aad7a60e2b297c5da3aa9ac3fa4cd7c6dba6a2a9cb168e090d64e410",
+              "ssimulacra2": -64.24306239,
+              "butteraugli": 23.4863758087,
+              "psnr": 22.128390485782017
+            },
+            {
+              "setting": 20,
+              "bytes": 8688,
+              "encodedSha256": "14270443d8cd18e53336835934c27c42e95e86033951b90164ebba5026fae959",
+              "ssimulacra2": 35.41428072,
+              "butteraugli": 5.7202143669,
+              "psnr": 28.38733467194824
+            },
+            {
+              "setting": 40,
+              "bytes": 14842,
+              "encodedSha256": "c781f3210395bc3858e3ca3fbe7c76a9d1f8ef83745d61a9ec0053e417329aaa",
+              "ssimulacra2": 57.48054842,
+              "butteraugli": 4.7757081985,
+              "psnr": 30.493929141116464
+            },
+            {
+              "setting": 50,
+              "bytes": 17593,
+              "encodedSha256": "9551c5bb9873511573779b0c83f45779a0e4be15618a96b5416a64300e1056cd",
+              "ssimulacra2": 63.27782589,
+              "butteraugli": 3.9516050816,
+              "psnr": 31.251772386809506
+            },
+            {
+              "setting": 60,
+              "bytes": 20636,
+              "encodedSha256": "1531bdba87d2af6a1c7a8bf43d6f9759c02a931b5bb33139cc274101034dcae3",
+              "ssimulacra2": 67.35585273,
+              "butteraugli": 3.4995100498,
+              "psnr": 32.0000266360466
+            },
+            {
+              "setting": 75,
+              "bytes": 28574,
+              "encodedSha256": "4126848b0a4a6e7755963abe71d5105f7bcc9bc602430daa13c53811dad977a3",
+              "ssimulacra2": 74.97064575,
+              "butteraugli": 3.1277341843,
+              "psnr": 33.737906401737675
+            },
+            {
+              "setting": 80,
+              "bytes": 32744,
+              "encodedSha256": "c4fd7220972514b3ad655548b983fc24f64fa4ad762e8483566ba230e80a987c",
+              "ssimulacra2": 77.76416279,
+              "butteraugli": 3.0933666229,
+              "psnr": 34.5917199321645
+            },
+            {
+              "setting": 90,
+              "bytes": 49281,
+              "encodedSha256": "597467e2efa866e2b0c86e73cb43d6de210060429a85b08860b62915a53f08d5",
+              "ssimulacra2": 84.78727702,
+              "butteraugli": 2.0063729286,
+              "psnr": 37.44118961452032
+            },
+            {
+              "setting": 95,
+              "bytes": 83529,
+              "encodedSha256": "982be6bb957dd2ebdf0d028a50c00423e84ab586b4d936444a98aa81e9a8bde7",
+              "ssimulacra2": 90.79141232,
+              "butteraugli": 1.2575747967,
+              "psnr": 41.992096868900276
+            },
+            {
+              "setting": 99,
+              "bytes": 154270,
+              "encodedSha256": "b2e5d6d99cb04beb24b5725a7e2acd47647e63ae2c0b2f0b3badd4f9605d36d0",
+              "ssimulacra2": 94.66607775,
+              "butteraugli": 0.598874867,
+              "psnr": 48.903408742077644
+            },
+            {
+              "setting": 100,
+              "bytes": 193529,
+              "encodedSha256": "b1f328a231ca7a81444b4a42b328c6a42417a36e4206314f424568b791de3ee7",
+              "ssimulacra2": 94.92697193,
+              "butteraugli": 0.6128708124,
+              "psnr": 50.78946198188538
+            },
+            {
+              "setting": null,
+              "bytes": 32744,
+              "encodedSha256": "c4fd7220972514b3ad655548b983fc24f64fa4ad762e8483566ba230e80a987c",
+              "ssimulacra2": 77.76416279,
+              "butteraugli": 3.0933666229,
+              "psnr": 34.5917199321645
+            }
+          ],
+          "matchedBytes": [12378, 23105, 77917]
+        },
+        {
           "encoder": "PureJsImage WASM",
           "parameter": "quality",
           "points": [
@@ -5376,6 +5582,109 @@
             }
           ],
           "matchedBytes": [11568, 19302, 73531]
+        },
+        {
+          "encoder": "PureJsImage TS optimized",
+          "parameter": "quality",
+          "points": [
+            {
+              "setting": 1,
+              "bytes": 1813,
+              "encodedSha256": "788851688faeb21d5c0eb7e4d407217fc44fe4d9680b67f8637d2eb33ccc15bf",
+              "ssimulacra2": -61.61991055,
+              "butteraugli": 26.3952484131,
+              "psnr": 22.60619147485345
+            },
+            {
+              "setting": 20,
+              "bytes": 6157,
+              "encodedSha256": "0ce904794d7ad9df094fd3168eb71761fda49c98314dfcc83949d804a558e8da",
+              "ssimulacra2": 38.96570358,
+              "butteraugli": 8.155497551,
+              "psnr": 30.317122192439605
+            },
+            {
+              "setting": 40,
+              "bytes": 9926,
+              "encodedSha256": "40cdd2722fc3a8aced3f9f8894cb46078ae9ed0fc02438eb3f92765a25781625",
+              "ssimulacra2": 56.99992742,
+              "butteraugli": 6.3022079468,
+              "psnr": 32.38584790311875
+            },
+            {
+              "setting": 50,
+              "bytes": 11593,
+              "encodedSha256": "2e48df18e948367b06afa069dc81bae033cac7e33c0ee35ddc92b12dc9878000",
+              "ssimulacra2": 62.35302149,
+              "butteraugli": 4.5678954124,
+              "psnr": 33.15923714125737
+            },
+            {
+              "setting": 60,
+              "bytes": 13641,
+              "encodedSha256": "df7aedb4f25c7a86856ac446323ef0460ad313127b2110023a1dcd40bff23e00",
+              "ssimulacra2": 65.22774941,
+              "butteraugli": 4.4469819069,
+              "psnr": 33.974655888452155
+            },
+            {
+              "setting": 75,
+              "bytes": 18808,
+              "encodedSha256": "65f31649260b3105009c9e4c2ec2c8c44f9c19ae320271d172dd3e93a3cfef0e",
+              "ssimulacra2": 74.25586109,
+              "butteraugli": 3.5841796398,
+              "psnr": 35.848768950320235
+            },
+            {
+              "setting": 80,
+              "bytes": 21464,
+              "encodedSha256": "f4760aad0dabb0defa8c22783105ff8bd40db19ab55631895e63f27b7582f542",
+              "ssimulacra2": 77.1898344,
+              "butteraugli": 2.9482204914,
+              "psnr": 36.789897162082056
+            },
+            {
+              "setting": 90,
+              "bytes": 31605,
+              "encodedSha256": "3014c125c83dfe510651def5179fd7b951293ebdbf94f30631d996acdc01f69b",
+              "ssimulacra2": 84.48298886,
+              "butteraugli": 2.4034507275,
+              "psnr": 39.93129146681926
+            },
+            {
+              "setting": 95,
+              "bytes": 50639,
+              "encodedSha256": "5f8e54d33c9be86ad8bab807013178b787f183843681e453cfd539a36a056219",
+              "ssimulacra2": 90.42311621,
+              "butteraugli": 1.364200592,
+              "psnr": 44.498434814943614
+            },
+            {
+              "setting": 99,
+              "bytes": 93599,
+              "encodedSha256": "c0338f4381d22984c6e38077cab32f08ee5f49bccecbd89778d5864b581ce29f",
+              "ssimulacra2": 94.06156405,
+              "butteraugli": 0.855438292,
+              "psnr": 51.214015004916945
+            },
+            {
+              "setting": 100,
+              "bytes": 111864,
+              "encodedSha256": "1605520f57bcb2cd5251760a41ee5bcd601577e1bbdd7f450ba432fa9714aaa8",
+              "ssimulacra2": 94.44262351,
+              "butteraugli": 0.845102787,
+              "psnr": 52.965460369912094
+            },
+            {
+              "setting": null,
+              "bytes": 21464,
+              "encodedSha256": "f4760aad0dabb0defa8c22783105ff8bd40db19ab55631895e63f27b7582f542",
+              "ssimulacra2": 77.1898344,
+              "butteraugli": 2.9482204914,
+              "psnr": 36.789897162082056
+            }
+          ],
+          "matchedBytes": [8247, 16165, 48967]
         },
         {
           "encoder": "PureJsImage WASM",
@@ -7953,6 +8262,109 @@
           "matchedBytes": [4362, 5488, null]
         },
         {
+          "encoder": "PureJsImage TS optimized",
+          "parameter": "quality",
+          "points": [
+            {
+              "setting": 1,
+              "bytes": 1308,
+              "encodedSha256": "1f03464c8fa3155199497683365034442ad56484e6420f4b133d3f6d9cdec57e",
+              "ssimulacra2": -44.57149709,
+              "butteraugli": 26.6740989685,
+              "psnr": 23.618839677050335
+            },
+            {
+              "setting": 20,
+              "bytes": 2479,
+              "encodedSha256": "ec13496744ff0b8e9d72fe08bdd70d655d1aa3f325e72af3264d2ab44a19c307",
+              "ssimulacra2": 58.65244314,
+              "butteraugli": 7.1089138985,
+              "psnr": 32.96154942255604
+            },
+            {
+              "setting": 40,
+              "bytes": 3391,
+              "encodedSha256": "83e71241d96341a2eb1c9c284c2858d29be3a29c3a78869110f577af5b6aef00",
+              "ssimulacra2": 71.90269443,
+              "butteraugli": 5.5331206322,
+              "psnr": 34.95484215202712
+            },
+            {
+              "setting": 50,
+              "bytes": 3814,
+              "encodedSha256": "077e111e80dd57023b1170bc898a0e9e3fb4d6f8b20b74b84fa906aa477932cc",
+              "ssimulacra2": 74.33917615,
+              "butteraugli": 3.9113109112,
+              "psnr": 35.70278308491072
+            },
+            {
+              "setting": 60,
+              "bytes": 4272,
+              "encodedSha256": "899fcb25668ab3098448398dced7ad92371fd8103c21c197da58b9bc2cb29025",
+              "ssimulacra2": 75.29244847,
+              "butteraugli": 4.3293814659,
+              "psnr": 36.29329947719806
+            },
+            {
+              "setting": 75,
+              "bytes": 5163,
+              "encodedSha256": "0e083c02deabf9788aec3fe8e83292e8cab49501aa80e2f603aa5e0371d8413e",
+              "ssimulacra2": 78.84914466,
+              "butteraugli": 3.4574530125,
+              "psnr": 37.46758750168081
+            },
+            {
+              "setting": 80,
+              "bytes": 5773,
+              "encodedSha256": "c650ee0f360c2bcf8058f2ad34aed8ab022af2d364ca7f973fd25c60d448e063",
+              "ssimulacra2": 79.57103919,
+              "butteraugli": 3.6942162514,
+              "psnr": 38.13894520906478
+            },
+            {
+              "setting": 90,
+              "bytes": 7807,
+              "encodedSha256": "70c3ff77a6776c3e5a23416155d39c7393772056abb5fa1b5a7f8d6d437d8c5c",
+              "ssimulacra2": 83.1486519,
+              "butteraugli": 2.3248178959,
+              "psnr": 39.630391516361264
+            },
+            {
+              "setting": 95,
+              "bytes": 13334,
+              "encodedSha256": "65ab1a1e16dfa5aa157ec13b19d27ec49d21116f11d2024e2be6b37cfcc971e8",
+              "ssimulacra2": 88.97288025,
+              "butteraugli": 1.2001180649,
+              "psnr": 46.00122495682744
+            },
+            {
+              "setting": 99,
+              "bytes": 23605,
+              "encodedSha256": "e86482a2ab89774d5f77608d251b9f6514fe60a4555123da91128599ed9a9c38",
+              "ssimulacra2": 92.3804303,
+              "butteraugli": 0.9285517931,
+              "psnr": 52.63730773749469
+            },
+            {
+              "setting": 100,
+              "bytes": 29309,
+              "encodedSha256": "f450e9274c819b8e972398a463861f2b47f0cb2ddcb00596d90124011798a503",
+              "ssimulacra2": 92.3496145,
+              "butteraugli": 0.9285559058,
+              "psnr": 54.91253793777027
+            },
+            {
+              "setting": null,
+              "bytes": 5773,
+              "encodedSha256": "c650ee0f360c2bcf8058f2ad34aed8ab022af2d364ca7f973fd25c60d448e063",
+              "ssimulacra2": 79.57103919,
+              "butteraugli": 3.6942162514,
+              "psnr": 38.13894520906478
+            }
+          ],
+          "matchedBytes": [2350, 3242, 15839]
+        },
+        {
           "encoder": "PureJsImage WASM",
           "parameter": "quality",
           "points": [
@@ -10526,6 +10938,109 @@
             }
           ],
           "matchedBytes": [24625, 40481, 118185]
+        },
+        {
+          "encoder": "PureJsImage TS optimized",
+          "parameter": "quality",
+          "points": [
+            {
+              "setting": 1,
+              "bytes": 5778,
+              "encodedSha256": "4640023f72de9a16dc007a0573a92edf499f9abf42f3ece5bd5f27832075955c",
+              "ssimulacra2": -6.02206241,
+              "butteraugli": 28.1238574982,
+              "psnr": 20.782470007899615
+            },
+            {
+              "setting": 20,
+              "bytes": 15475,
+              "encodedSha256": "9feee449b0ddd8555dc3c666b27cc47eaf5dc66e5ae68911f45c54c664f8da1c",
+              "ssimulacra2": 53.69867009,
+              "butteraugli": 7.1962614059,
+              "psnr": 26.376252132102888
+            },
+            {
+              "setting": 40,
+              "bytes": 25250,
+              "encodedSha256": "44539aecea0f373c6714c3cbf9622bf16652b850b3ed3064a2a11d9ccdef6f4a",
+              "ssimulacra2": 66.66041445,
+              "butteraugli": 4.9643211365,
+              "psnr": 30.328702983007542
+            },
+            {
+              "setting": 50,
+              "bytes": 28925,
+              "encodedSha256": "2d024990fd8604229bfc4b156fea473e8ecceda8e3423fea9ea6c18447f32afe",
+              "ssimulacra2": 70.03174829,
+              "butteraugli": 4.1529221535,
+              "psnr": 31.700602407020433
+            },
+            {
+              "setting": 60,
+              "bytes": 33536,
+              "encodedSha256": "9316aaaf4e17c9f5f9db0b9d0d3f64162b3829c94055e223192db622248c488e",
+              "ssimulacra2": 73.09906864,
+              "butteraugli": 4.0137181282,
+              "psnr": 33.217706889285296
+            },
+            {
+              "setting": 75,
+              "bytes": 43715,
+              "encodedSha256": "b6bf3b1e308116b7159949b527b60cb478e53ee365e7455d126374d07efda686",
+              "ssimulacra2": 79.39055063,
+              "butteraugli": 2.9748086929,
+              "psnr": 36.469381937700035
+            },
+            {
+              "setting": 80,
+              "bytes": 48636,
+              "encodedSha256": "e4f33181dbe40687d49a6ad3157305ed881a17cc9a3c4ce2488e882020901f6a",
+              "ssimulacra2": 81.66415516,
+              "butteraugli": 2.6308569908,
+              "psnr": 38.03012404460523
+            },
+            {
+              "setting": 90,
+              "bytes": 66403,
+              "encodedSha256": "d1982a6c393ef89fc7a6133f98cc4e8196e6bf309bae2607216fb14e93aa276e",
+              "ssimulacra2": 86.9606874,
+              "butteraugli": 1.8712204695,
+              "psnr": 42.03305135144503
+            },
+            {
+              "setting": 95,
+              "bytes": 93327,
+              "encodedSha256": "c5e46699cbc19a6a06464d877600125a6b902e87309061d468f4c76d5d20e860",
+              "ssimulacra2": 90.00319179,
+              "butteraugli": 1.1379411221,
+              "psnr": 47.8257762057731
+            },
+            {
+              "setting": 99,
+              "bytes": 145447,
+              "encodedSha256": "802d39185c7de24e04e491184e143b20f67ead2e9e02aab7deb5eec2cf22136d",
+              "ssimulacra2": 91.24857693,
+              "butteraugli": 1.1351358891,
+              "psnr": 53.188701882907516
+            },
+            {
+              "setting": 100,
+              "bytes": 146345,
+              "encodedSha256": "9b414686fe37c246981b900631da79bebbffd3a7a17c16d324f21f52cd3cbd8c",
+              "ssimulacra2": 91.15329003,
+              "butteraugli": 1.1351491213,
+              "psnr": 53.24422251721337
+            },
+            {
+              "setting": null,
+              "bytes": 48636,
+              "encodedSha256": "e4f33181dbe40687d49a6ad3157305ed881a17cc9a3c4ce2488e882020901f6a",
+              "ssimulacra2": 81.66415516,
+              "butteraugli": 2.6308569908,
+              "psnr": 38.03012404460523
+            }
+          ],
+          "matchedBytes": [14559, 28888, 93294]
         },
         {
           "encoder": "PureJsImage WASM",

@@ -3,8 +3,8 @@ import type { PixelColorSemantics } from '../color.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { iccColorSpace } from '../metadata.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
-import type { DeflateEncoder, DeflateOptions, ImageRuntime } from '../runtime.ts'
-import type { ImageSink } from '../sink.ts'
+import type { DeflateEncoder, DeflateInputBatch, DeflateOptions, ImageRuntime } from '../runtime.ts'
+import { collectedImageSinks, type ImageSink } from '../sink.ts'
 import { crc32 } from './crc32.ts'
 import type { PngAcceleration, PngRowFilter } from './png.ts'
 import { bytesPerPixel, scanlineBlockRows, signature } from './png-common.ts'
@@ -313,6 +313,54 @@ const filterScanline = (
   return filter
 }
 
+// Keep the original 16 KiB IDAT grid and the short output at the end of each
+// native input write when the Node adapter supplies wider output pages.
+const frameNativeOutput = (write: (chunk: Uint8Array) => Promise<void>) => {
+  const pageBytes = 16 * 1024
+  let pageOffset = 0
+  return async (chunk: Uint8Array): Promise<void> => {
+    for (let start = 0; start < chunk.length; ) {
+      const length = Math.min(pageBytes - pageOffset, chunk.length - start)
+      await write(chunk.subarray(start, start + length))
+      pageOffset = (pageOffset + length) % pageBytes
+      start += length
+    }
+  }
+}
+
+const shortBatchBytes = 8 * 1024
+
+// With zlib's default memory level a non-final level-six block holds 16,383
+// literals or matches. An 8 KiB group can complete at
+// most one block, even with lookahead. Each resulting partial IDAT therefore
+// ends at the same compressed byte as in the individual non-flushing writes.
+const writeShortInputBatch: DeflateInputBatch['write'] = (entries, write, done) => {
+  let cursor = 0
+  let scratch: Uint8Array | undefined
+  const next = (error?: Error | null): void => {
+    const first = entries[cursor++]
+    if (error || !first) {
+      done(error)
+      return
+    }
+    let bytes = first.chunk
+    let length = bytes.length
+    let following = entries[cursor]
+    if (following && length + following.chunk.length <= shortBatchBytes) {
+      scratch ??= new Uint8Array(shortBatchBytes)
+      scratch.set(bytes)
+      do {
+        scratch.set(following.chunk, length)
+        length += following.chunk.length
+        following = entries[++cursor]
+      } while (following && length + following.chunk.length <= scratch.length)
+      bytes = scratch.subarray(0, length)
+    }
+    write(bytes, next)
+  }
+  next()
+}
+
 class PngEncoder implements ImageEncoder {
   readonly #sink: ChunkWriter
   readonly #deflater: DeflateEncoder
@@ -370,15 +418,18 @@ class PngEncoder implements ImageEncoder {
 
       for (let firstRow = 0; firstRow < block.height; firstRow += scanlineBlockRows) {
         const rows = Math.min(scanlineBlockRows, block.height - firstRow)
+        const length = (rowBytes + 1) * rows
         let scanlines: Uint8Array
         if (this.#acceleratedFilter) {
           scanlines = this.#acceleratedFilter.filter(
             block.data.subarray(firstRow * block.stride),
             block.stride,
             rows,
+            this.#acceleratedFilter.transfersOutput
+              ? this.#deflater.inputBuffer?.(length)
+              : undefined,
           )
         } else {
-          const length = (rowBytes + 1) * rows
           scanlines = this.#deflater.inputBuffer?.(length) ?? new Uint8Array(length)
           let previous = this.#previousRow
           for (let row = 0; row < rows; row += 1) {
@@ -501,6 +552,7 @@ class PngPaletteEncoder implements ImageEncoder {
   #indexing = true
   // Index rows collect here across blocks, since some decoders write one row at a time.
   #pendingRows: Uint8Array | undefined
+  #blankRows: Uint8Array | undefined
   #pendingCount = 0
   // Created after the first 32 rows fit in the palette, so most photos never open a second stream.
   #indexDeflater: DeflateEncoder | undefined
@@ -538,16 +590,28 @@ class PngPaletteEncoder implements ImageEncoder {
     if (!this.#indexing) return
     const rowBytes = this.#width + 1
     const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+    // New index rows are zero-filled. A black RGB or transparent black RGBA
+    // block needs no writes when that color occupies the first palette slot.
+    const pixelRowBytes = this.#width * (this.#rgba ? 4 : 3)
+    const length = block.height * pixelRowBytes
+    const blank =
+      block.stride === pixelRowBytes &&
+      this.#paletteKeys[0] === 0 &&
+      zeroPrefix(view, length) === length
+    if (blank && this.#colors === 0) this.#paletteIndex(0)
+    if (!blank) this.#blankRows = undefined
     for (let row = 0; row < block.height; row += 1) {
-      this.#pendingRows ??= new Uint8Array(rowBytes * scanlineBlockRows)
-      const scanlines = this.#pendingRows
-      const output = this.#pendingCount * rowBytes + 1
-      const indexed = this.#rgba
-        ? this.#indexRgbaRow(view, row * block.stride, scanlines, output)
-        : this.#indexRgbRow(view, row * block.stride, scanlines, output)
-      if (!indexed) {
-        await this.#stopIndexing()
-        return
+      if (!blank) {
+        this.#pendingRows ??= new Uint8Array(rowBytes * scanlineBlockRows)
+        const scanlines = this.#pendingRows
+        const output = this.#pendingCount * rowBytes + 1
+        const indexed = this.#rgba
+          ? this.#indexRgbaRow(view, row * block.stride, scanlines, output)
+          : this.#indexRgbRow(view, row * block.stride, scanlines, output)
+        if (!indexed) {
+          await this.#stopIndexing()
+          return
+        }
       }
       this.#pendingCount += 1
       if (this.#pendingCount === scanlineBlockRows) await this.#writePendingRows()
@@ -555,9 +619,14 @@ class PngPaletteEncoder implements ImageEncoder {
   }
 
   async #writePendingRows(): Promise<void> {
-    const scanlines = this.#pendingRows
-    if (!scanlines) return
+    if (this.#pendingCount === 0) return
     const length = this.#pendingCount * (this.#width + 1)
+    // Only the final batch can be partial. A blank batch is never mutated.
+    let scanlines = this.#pendingRows
+    if (!scanlines) {
+      this.#blankRows ??= new Uint8Array(length)
+      scanlines = this.#blankRows
+    }
     this.#pendingRows = undefined
     this.#pendingCount = 0
     this.#indexDeflater ??= this.#runtime.createDeflateEncoder(
@@ -578,6 +647,7 @@ class PngPaletteEncoder implements ImageEncoder {
     await this.#truecolor.finish()
     if (!this.#indexing) return
     await this.#writePendingRows()
+    this.#blankRows = undefined
     await this.#indexWrite
     this.#indexWrite = undefined
     this.#indexing = false
@@ -629,6 +699,7 @@ class PngPaletteEncoder implements ImageEncoder {
   async abort(reason: unknown): Promise<void> {
     this.#indexing = false
     this.#pendingRows = undefined
+    this.#blankRows = undefined
     this.#indexWrite = undefined
     const deflater = this.#indexDeflater
     this.#indexDeflater = undefined
@@ -644,6 +715,7 @@ class PngPaletteEncoder implements ImageEncoder {
   async #stopIndexing(): Promise<void> {
     this.#indexing = false
     this.#pendingRows = undefined
+    this.#blankRows = undefined
     this.#indexWrite = undefined
     const deflater = this.#indexDeflater
     this.#indexDeflater = undefined
@@ -815,6 +887,7 @@ export const createPngEncoder = async (
     }
     const onData = (chunk: Uint8Array): Promise<void> => writeChunk(output, 'IDAT', chunk)
     const scanlineBytes = 1 + request.width * bytesPerPixel(request.pixelFormat)
+    const filteredBytes = scanlineBytes * request.height
     const parallel =
       request.threads === undefined
         ? undefined
@@ -822,14 +895,29 @@ export const createPngEncoder = async (
             options,
             onData,
             request.threads,
-            scanlineBytes * request.height,
+            filteredBytes,
           )
     const inputBlockBytes =
       !acceleratedFilter || acceleratedFilter.transfersOutput
         ? scanlineBytes * Math.min(scanlineBlockRows, request.height)
         : undefined
+    const bufferedBytes = level === 6 ? (inputBlockBytes ?? 0) : 0
     const deflater: DeflateEncoder =
-      parallel ?? runtime.createDeflateEncoder(options, onData, inputBlockBytes)
+      parallel ??
+      runtime.createDeflateEncoder(
+        options,
+        onData,
+        inputBlockBytes,
+        bufferedBytes && scanlineBytes <= 2048
+          ? {
+              write: writeShortInputBatch,
+              singleBlock: filteredBytes <= shortBatchBytes,
+            }
+          : undefined,
+        bufferedBytes >= 128 * 1024 && collectedImageSinks.has(sink)
+          ? frameNativeOutput(onData)
+          : undefined,
+      )
     const truecolor = new PngEncoder(
       output,
       inputBlockBytes ? (deflater.ownedInput ?? deflater) : deflater,

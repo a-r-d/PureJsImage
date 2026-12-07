@@ -36,7 +36,8 @@ export interface PngAccelerationRequest {
 export interface PngRowFilter {
   /** Each result has independent storage that the compressor can retain. */
   readonly transfersOutput?: boolean
-  filter(data: Uint8Array, stride: number, rows: number): Uint8Array
+  /** An owned filter may fill and return the supplied, exact-length destination. */
+  filter(data: Uint8Array, stride: number, rows: number, destination?: Uint8Array): Uint8Array
   release(): void
 }
 

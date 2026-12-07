@@ -4,6 +4,9 @@ export interface ImageSink {
   abort(reason: unknown): Promise<void>
 }
 
+// Node can use larger compressed output pages for buffers owned by toBuffer.
+export const collectedImageSinks = new WeakSet<ImageSink>()
+
 export class Uint8ArraySink implements ImageSink {
   readonly #chunks: Uint8Array[] = []
   #closed = false

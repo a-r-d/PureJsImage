@@ -69,10 +69,16 @@ impl<'a> Reader<'a> {
         self.bits -= shift as i32;
         if self.bits < 0 {
             // VP8's reference reader pads exhausted partitions with zeroes.
-            let hi = self.data.get(self.next).copied().unwrap_or(0);
-            let lo = self.data.get(self.next + 1).copied().unwrap_or(0);
+            let word = self
+                .data
+                .get(self.next..)
+                .and_then(|tail| tail.first_chunk::<2>())
+                .map_or_else(
+                    || u16::from(self.data.get(self.next).copied().unwrap_or(0)) << 8,
+                    |bytes| u16::from_be_bytes(*bytes),
+                );
             self.bits += 16;
-            self.packed |= u32::from(u16::from_be_bytes([hi, lo])) << (24 - self.bits);
+            self.packed |= u32::from(word) << (24 - self.bits);
             self.next += 2;
         }
         u32::from(one)

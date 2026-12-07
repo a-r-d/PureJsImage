@@ -58,14 +58,61 @@ const pairedWeightCount = ({ format, horizontal, sourceWidth }: ResizeFilterRequ
   return count
 }
 
+interface SplitPlan {
+  readonly shift: number
+  readonly origin: number
+  readonly columns: number
+  readonly count: number
+}
+
+const splitPlan = (
+  axis: ResizeFilterRequest['horizontal'],
+  sourceWidth: number,
+  adjacentWeights: number,
+): SplitPlan | undefined => {
+  const half = (axis.offsets.length - 1) / 2
+  const { offsets, indices } = axis
+  // Align the first tap of one interior column in each output half. Edge
+  // filters can then start before the first aligned source column.
+  const middle = Math.floor(half / 2)
+  const shift = (indices[offsets[middle + half] ?? 0] ?? 0) - (indices[offsets[middle] ?? 0] ?? 0)
+  if (shift <= 0) return undefined
+  let origin = sourceWidth
+  let limit = -1
+  let count = 0
+  for (let x = 0; x < half; x++) {
+    const first = Math.min(
+      indices[offsets[x] ?? 0] ?? 0,
+      (indices[offsets[x + half] ?? 0] ?? 0) - shift,
+    )
+    const last = Math.max(
+      indices[(offsets[x + 1] ?? 0) - 1] ?? 0,
+      (indices[(offsets[x + half + 1] ?? 0) - 1] ?? 0) - shift,
+    )
+    origin = Math.min(origin, first)
+    limit = Math.max(limit, last)
+    count += 2 * (last - first + 1)
+    if (count >= adjacentWeights) return undefined
+  }
+  const columns = limit - origin + 1
+  // Splitting can duplicate a few source columns at the edges. Only
+  // use it when the smaller weight table pays for every extra RGB triple.
+  const extraSamples = Math.max(0, columns * 2 - sourceWidth) * 3
+  if (count + extraSamples >= adjacentWeights) return undefined
+  return { shift, origin, columns, count }
+}
+
 const createFilter = (
   instance: WebAssembly.Instance,
   request: ResizeFilterRequest,
   configured: boolean,
   requestedPairWeights: number,
+  requestedSplit: SplitPlan | undefined,
 ): ResizeFilterSession | undefined => {
   const exports = instance.exports
-  const pairWeights = typeof exports.prepare_pairs === 'function' ? requestedPairWeights : 0
+  const split = typeof exports.horizontal_split === 'function' ? requestedSplit : undefined
+  const pairWeights =
+    split?.count ?? (typeof exports.prepare_pairs === 'function' ? requestedPairWeights : 0)
   const memory = exports.memory
   if (!(memory instanceof WebAssembly.Memory)) return undefined
   const { horizontal: axis, sourceWidth, capacity, format, opaque, outputChannels } = request
@@ -83,6 +130,7 @@ const createFilter = (
       outputChannels,
       capacity,
       pairWeights || axis.indices.length,
+      split?.columns ?? 0,
     ) !== 1
   )
     return undefined
@@ -94,20 +142,24 @@ const createFilter = (
     const weights = new Float64Array(memory.buffer, buffer(3), pairWeights)
     // Reused workspaces can have a different set of missing taps.
     if (configured) weights.fill(0)
+    const shift = split?.shift ?? 0
+    const origin = split?.origin ?? 0
     let dest = 0
     for (let pair = 0; pair < count; pair++) {
-      const x = 2 * pair
+      const x = split ? pair : 2 * pair
       const first = axis.offsets[x] ?? 0
       const mid = axis.offsets[x + 1] ?? 0
-      const end = axis.offsets[x + 2] ?? 0
-      const left = Math.min(axis.indices[first] ?? 0, axis.indices[mid] ?? 0)
-      const right = Math.max(axis.indices[mid - 1] ?? 0, axis.indices[end - 1] ?? 0)
-      starts[pair] = left
+      const other = split ? x + count : x + 1
+      const second = axis.offsets[other] ?? 0
+      const end = axis.offsets[other + 1] ?? 0
+      const left = Math.min(axis.indices[first] ?? 0, (axis.indices[second] ?? 0) - shift)
+      const right = Math.max(axis.indices[mid - 1] ?? 0, (axis.indices[end - 1] ?? 0) - shift)
+      starts[pair] = left - origin
       offsets[pair] = dest
-      for (let i = first; i < end; i++) {
-        const index = dest + 2 * ((axis.indices[i] ?? 0) - left) + Number(i >= mid)
-        weights[index] = axis.weights[i] ?? 0
-      }
+      for (let i = first; i < mid; i++)
+        weights[dest + 2 * ((axis.indices[i] ?? 0) - left)] = axis.weights[i] ?? 0
+      for (let i = second; i < end; i++)
+        weights[dest + 1 + 2 * ((axis.indices[i] ?? 0) - shift - left)] = axis.weights[i] ?? 0
       dest += 2 * (right - left + 1)
     }
     offsets[count] = dest
@@ -124,7 +176,13 @@ const createFilter = (
   const indices = new Uint32Array(heap, buffer(5), capacity)
   const weights = new Float64Array(heap, buffer(6), capacity)
   const bytes = new Uint8Array(heap, buffer(7), width * outputChannels)
-  const horizontal = numeric(exports, pairWeights ? 'horizontal_pairs' : 'horizontal')
+  const horizontal = numeric(
+    exports,
+    split ? 'horizontal_split' : pairWeights ? 'horizontal_pairs' : 'horizontal',
+  )
+  const runHorizontal = split
+    ? (slot: number) => horizontal(slot, split.origin, split.origin + split.shift)
+    : horizontal
   const vertical = numeric(exports, 'vertical')
   return {
     rows: Array.from({ length: capacity }, (_, slot) =>
@@ -132,7 +190,7 @@ const createFilter = (
     ),
     horizontal(row, slot) {
       source.set(row)
-      succeeded(horizontal(slot))
+      succeeded(runHorizontal(slot))
     },
     vertical(axis, first, last, output, offset) {
       indices.set(axis.indices.subarray(first, last))
@@ -246,6 +304,7 @@ export const createWasmResizeAcceleratorWithLoader = (
           return undefined
         const { sourceWidth, format, outputChannels, opaque, horizontal, capacity } = request
         const pairWeights = preferred === 'scalar' ? 0 : pairedWeightCount(request)
+        const split = pairWeights ? splitPlan(horizontal, sourceWidth, pairWeights) : undefined
         const key = [
           sourceWidth,
           format,
@@ -254,10 +313,12 @@ export const createWasmResizeAcceleratorWithLoader = (
           horizontal.offsets.length,
           horizontal.indices.length,
           pairWeights,
+          split?.count,
+          split?.columns,
           capacity,
         ].join(':')
         const lease = await acquire(key)
-        const session = createFilter(lease.instance, request, lease.configured, pairWeights)
+        const session = createFilter(lease.instance, request, lease.configured, pairWeights, split)
         return session && { ...session, release: lease.release }
       } catch {
         return undefined

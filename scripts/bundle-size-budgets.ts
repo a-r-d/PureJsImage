@@ -55,7 +55,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // operations in the core execution code this entry bundles.
   // 2026-12-01: raised to 678,000 bytes, owner approved, for the same row filters and JPEG output
   // check in the core execution code this entry bundles.
-  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 678_000 },
+  // 2026-12-06: raised to 679,000 bytes, owner approved, for the opt-in optimized JPEG encoder and
+  // the batched PNG output this entry bundles.
+  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 679_000 },
   // The specialized entry includes the same effort-9 searches and the same encoder input handling.
   // 2026-11-23: raised by 1,000 bytes for the GRAY ICC profile on grayscale JPEG input in
   // lossless keepIcc() output and the effort-7 search conditions, owner approved.

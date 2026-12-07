@@ -75,6 +75,7 @@ const sourceRoot = `https://github.com/a-r-d/PureJsImage/tree/${report.purejsima
     {groups.map(({ format, title, charts, encoders }) => <section class="quality-format" aria-labelledby={format}>
       <div class="container">
         <h2 id={format}>{title}</h2>
+        {format === 'jpeg' && <p>PureJsImage TS optimized is <code>jpeg({'{'} quality, optimize: true {'}'})</code>. It uses different quantization from the default encoder, so the same quality number gives a different file size and score. Encoding in this mode takes longer.</p>}
         {format === 'jpeg' && <p>Jimp and image-js matched jpeg-js at every explicit quality setting on these five images. Jimp defaults to quality 100. The image-js and jpeg-js defaults matched quality 50.</p>}
         {format === 'avif' && fixedAvif && <p>The measured PureJsImage AVIF encoder uses fixed quantization and 4:2:0 chroma. It produces one point per image. Changing the quality setting produced identical bytes at both ends of the sweep. {tundraAvif && <>On Tundra, the default scored {tundraAvif.ssimulacra2.toFixed(1)} at {kib(tundraAvif.bytes)} KiB.</>}</p>}
         {format === 'jxl' && <p>PureJsImage’s lossy sweep uses distance 25 to 0.25. The lossy mode uses distance 1 when omitted. PureJsImage and ImageScript both default to lossless JPEG XL. {sharpJxl ? '' : 'The installed Sharp build has no JPEG XL encoder.'}</p>}

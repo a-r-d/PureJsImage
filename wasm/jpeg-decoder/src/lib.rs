@@ -19,6 +19,7 @@ const HUFFMAN_SYMBOLS: usize = 256;
 // zero-size symbols and prefixes that need the canonical decoder.
 const AC_ZERO_SIZE: u8 = 128;
 const AC_MISSING: u8 = u8::MAX;
+const AC_EXTRA_PREFIXES: usize = 128;
 const PLANE_CAPACITY: usize = 1_048_576;
 const OUTPUT_CAPACITY: usize = 1_048_576;
 const PAGE_BYTES: usize = 65_536;
@@ -236,6 +237,8 @@ struct Scratch {
     scan: progressive::Scan,
     #[cfg(all(target_arch = "wasm32", feature = "simd"))]
     spectral_mask: [[u64; 16]; 16],
+    ac_extra_start: [usize; COMPONENTS],
+    ac_extra: [[u16; AC_EXTRA_PREFIXES]; COMPONENTS],
 }
 
 struct SharedScratch(UnsafeCell<Scratch>);
@@ -267,6 +270,8 @@ static SCRATCH: SharedScratch = SharedScratch(UnsafeCell::new(Scratch {
     scan: progressive::Scan::empty(),
     #[cfg(all(target_arch = "wasm32", feature = "simd"))]
     spectral_mask: [[0; 16]; 16],
+    ac_extra_start: [0; COMPONENTS],
+    ac_extra: [[0; AC_EXTRA_PREFIXES]; COMPONENTS],
 }));
 
 #[panic_handler]
@@ -417,6 +422,35 @@ fn prepare_table(s: &mut Scratch, c: usize, ac: bool) -> Result<(), u32> {
         &mut fast_symbols[fast],
         ac,
     );
+    if ac {
+        // Canonical long codes follow the complete eight-bit prefixes. Cover
+        // the first stretch with twelve-bit lookahead; all other codes keep
+        // the canonical reader, including unassigned prefixes.
+        let first = (codes[c * HUFFMAN_LENGTHS + 8] as usize) << 3;
+        s.ac_extra_start[c] = first;
+        let entries = &mut s.ac_extra[c];
+        entries.fill(0);
+        for length in 9..=12 {
+            let slot = c * HUFFMAN_LENGTHS + length - 1;
+            let repetitions = 1 << (12 - length);
+            let mut start = codes[slot] as usize * repetitions - first;
+            for relative in 0..usize::from(count[length - 1]) {
+                if start >= entries.len() {
+                    break;
+                }
+                let symbol = symbols[indices[slot] as usize + relative];
+                let size = symbol & 15;
+                let used = if size == 0 {
+                    AC_ZERO_SIZE | length as u8
+                } else {
+                    length as u8 + size
+                };
+                let end = (start + repetitions).min(entries.len());
+                entries[start..end].fill(u16::from(symbol) << 8 | u16::from(used));
+                start = end;
+            }
+        }
+    }
     Ok(())
 }
 
@@ -747,30 +781,45 @@ fn short_block_run<const STORE: bool>(
             let Some(word) = ordinary_word(s, offset) else {
                 break;
             };
+            if STORE {
+                // Rotation leaves consumed amplitudes below the live prefix.
+                bits &= !(u64::MAX >> count);
+            }
             bits |= u64::from(word) << (32 - count);
             count += 32;
             offset += 4;
         }
         let prefix = table + (bits >> 56) as usize;
-        let used = s.ac_lookup_bits[prefix];
-        let symbol = s.ac_lookup_symbols[prefix];
+        let mut used = s.ac_lookup_bits[prefix];
+        let mut symbol = s.ac_lookup_symbols[prefix];
         if used > count {
-            if used < AC_ZERO_SIZE || used == AC_MISSING {
-                break;
+            if used == AC_MISSING {
+                let key = ((bits >> 52) as usize).wrapping_sub(s.ac_extra_start[component]);
+                if let Some(&entry) = s.ac_extra[component].get(key) {
+                    if entry != 0 {
+                        used = entry as u8;
+                        symbol = (entry >> 8) as u8;
+                    }
+                }
             }
-            let zero_run = symbol == 0xf0;
-            if s.state.crop.is_some() && (!zero_run || k + 16 >= BLOCK_VALUES) {
-                break;
+            if used > count {
+                if used < AC_ZERO_SIZE || used == AC_MISSING {
+                    break;
+                }
+                let zero_run = symbol == 0xf0;
+                if s.state.crop.is_some() && (!zero_run || k + 16 >= BLOCK_VALUES) {
+                    break;
+                }
+                let code_bits = used & !AC_ZERO_SIZE;
+                bits <<= code_bits;
+                count -= code_bits;
+                if !zero_run {
+                    k = BLOCK_VALUES;
+                    break;
+                }
+                k += 16;
+                continue;
             }
-            let code_bits = used & !AC_ZERO_SIZE;
-            bits <<= code_bits;
-            count -= code_bits;
-            if !zero_run {
-                k = BLOCK_VALUES;
-                break;
-            }
-            k += 16;
-            continue;
         }
         let zeros = usize::from(symbol >> 4);
         if s.state.crop.is_some() && k + zeros + 1 >= BLOCK_VALUES {
@@ -784,11 +833,15 @@ fn short_block_run<const STORE: bool>(
         if STORE {
             let size = symbol & 15;
             let mask = (1i32 << size) - 1;
-            let raw = ((bits >> (64 - used)) as i32) & mask;
+            // The rotation advances to the next prefix and places this
+            // coefficient's amplitude in the low bits of the same register.
+            bits = bits.rotate_left(u32::from(used));
+            let raw = (bits as i32) & mask;
             s.coefficients[ZIG_ZAG[k]] = if raw <= mask / 2 { raw - mask } else { raw };
             *has_ac = true;
+        } else {
+            bits <<= used;
         }
-        bits <<= used;
         count -= used;
         k += 1;
     }
@@ -804,7 +857,20 @@ fn short_block_run<const STORE: bool>(
 
 fn decode_block<const STORE: bool>(scratch: &mut Scratch, component: usize) -> Result<bool, u32> {
     if STORE {
-        scratch.coefficients.fill(0);
+        // The reduced transforms read only the upper-left square of the DCT
+        // block. The full-size path clears every coefficient on each use.
+        match scratch.state.block_size {
+            4 => {
+                for row in scratch.coefficients[..4 * BLOCK].chunks_exact_mut(BLOCK) {
+                    row[..4].fill(0);
+                }
+            }
+            2 => {
+                scratch.coefficients[..2].fill(0);
+                scratch.coefficients[BLOCK..BLOCK + 2].fill(0);
+            }
+            _ => scratch.coefficients.fill(0),
+        }
     }
     let mut has_ac = false;
     let mut index = if scratch.state.crop.is_none() {

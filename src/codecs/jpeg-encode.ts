@@ -152,72 +152,12 @@ const luminanceQuantization = Uint8Array.of(
   103,
   99,
 )
-const chrominanceQuantization = Uint8Array.of(
-  17,
-  18,
-  24,
-  47,
-  99,
-  99,
-  99,
-  99,
-  18,
-  21,
-  26,
-  66,
-  99,
-  99,
-  99,
-  99,
-  24,
-  26,
-  56,
-  99,
-  99,
-  99,
-  99,
-  99,
-  47,
-  66,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-  99,
-)
+// The standard chroma table uses 99 outside its low-frequency corner.
+const chrominanceQuantization = new Uint8Array(64).fill(99)
+chrominanceQuantization.set([17, 18, 24, 47])
+chrominanceQuantization.set([18, 21, 26, 66], 8)
+chrominanceQuantization.set([24, 26, 56], 16)
+chrominanceQuantization.set([47, 66], 24)
 
 interface HuffmanCodes {
   readonly values: Uint16Array
@@ -231,6 +171,7 @@ interface OptimizedHuffmanTable extends HuffmanCodes {
 
 interface EncoderOptions {
   readonly quality: number
+  readonly optimize: boolean
   readonly progressive: boolean
   readonly background: readonly [number, number, number]
   readonly chromaSubsampling: '420' | '422' | '444'
@@ -253,9 +194,11 @@ const options = (value: unknown): EncoderOptions => {
   if (typeof quality !== 'number' || !Number.isInteger(quality) || quality < 1 || quality > 100) {
     throw invalidInput('JPEG quality must be an integer from 1 to 100')
   }
+  const optimize = value.optimize === undefined ? false : value.optimize
+  if (typeof optimize !== 'boolean') throw invalidInput('JPEG optimize must be a boolean')
   const progressive = value.progressive ?? false
   if (typeof progressive !== 'boolean') throw invalidInput('JPEG progressive must be a boolean')
-  const chromaSubsampling = value.chromaSubsampling ?? '420'
+  const chromaSubsampling = value.chromaSubsampling ?? (optimize && quality >= 95 ? '444' : '420')
   if (chromaSubsampling !== '420' && chromaSubsampling !== '422' && chromaSubsampling !== '444') {
     throw invalidInput('JPEG chromaSubsampling must be 420, 422, or 444')
   }
@@ -269,36 +212,58 @@ const options = (value: unknown): EncoderOptions => {
     throw invalidInput('JPEG restartInterval must be an integer from 0 to 65535')
   }
   const background = value.background
-  if (background === undefined || background === 'transparent') {
-    return {
-      quality,
-      progressive,
-      background: [255, 255, 255],
-      chromaSubsampling,
-      restartInterval,
+  let rgb = 0xffffff
+  if (background !== undefined && background !== 'transparent') {
+    if (typeof background !== 'string' || !/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(background)) {
+      throw invalidInput('JPEG background must be transparent, #RRGGBB, or #RRGGBBAA')
     }
-  }
-  if (typeof background !== 'string' || !/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(background)) {
-    throw invalidInput('JPEG background must be transparent, #RRGGBB, or #RRGGBBAA')
+    rgb = Number.parseInt(background.slice(1, 7), 16)
   }
   return {
     quality,
+    optimize,
     progressive,
     chromaSubsampling,
     restartInterval,
-    background: [
-      Number.parseInt(background.slice(1, 3), 16),
-      Number.parseInt(background.slice(3, 5), 16),
-      Number.parseInt(background.slice(5, 7), 16),
-    ],
+    background: [rgb >>> 16, (rgb >>> 8) & 255, rgb & 255],
   }
 }
 
-const quantizationTable = (base: Uint8Array, quality: number): Uint8Array => {
-  const scale = quality < 50 ? Math.floor(5000 / quality) : 200 - quality * 2
-  return Uint8Array.from(base, (value) =>
-    Math.max(1, Math.min(255, Math.floor((value * scale + 50) / 100))),
-  )
+const setQuantizationTable = (
+  table: Uint8Array,
+  base: Uint8Array,
+  options: EncoderOptions,
+  graphics: boolean,
+): void => {
+  const { quality, optimize, chromaSubsampling } = options
+  const scale =
+    (optimize ? 1.6 : 1) * (quality < 50 ? Math.floor(5000 / quality) : 200 - quality * 2)
+  const luma = base === luminanceQuantization
+  for (let i = 0; i < 64; i++) {
+    let step = base[i] ?? 1
+    if (optimize) {
+      const x = i % 8
+      const y = i >>> 3
+      // The shallower ramp preserves fine strokes; the smaller chroma
+      // intercept preserves smooth colored fills around the strokes.
+      step = graphics
+        ? (luma ? 5 : 1) + (luma ? 3 : 2) * (x + y)
+        : 5 + (luma ? 2.5 : 3.5) * (x * x + y * y) ** 0.75
+      step = Math.min(255, Math.round(step * (!luma && chromaSubsampling === '444' ? 2 : 1)))
+    }
+    let divisor = Math.max(1, Math.min(255, Math.floor((step * scale + 50) / 100)))
+    if (graphics && i === 0) divisor = 2 ** Math.min(3, Math.round(Math.log2(divisor)))
+    table[i] = divisor
+  }
+}
+
+// Look once at the first real MCU strip. A uniform margin contains no
+// evidence about the rest of the image. Variable flat runs suggest graphics.
+const hasGraphicRuns = (rows: Uint8Array, channels: number, length: number): boolean => {
+  let matches = 0
+  for (let i = channels; i < length; i++) matches += Number(rows[i] === rows[i - channels])
+  const pairs = length - channels
+  return matches > pairs * 0.75 && matches < pairs
 }
 
 const huffmanCodes = (counts: Uint8Array, symbols: Uint8Array): HuffmanCodes => {
@@ -322,65 +287,46 @@ const huffmanCodes = (counts: Uint8Array, symbols: Uint8Array): HuffmanCodes => 
 }
 
 const optimizedHuffmanTable = (sourceFrequencies: Uint32Array): OptimizedHuffmanTable => {
-  const frequencies = new Float64Array(257)
-  let usedSymbols = 0
-  for (let symbol = 0; symbol < 256; symbol += 1) {
-    const frequency = sourceFrequencies[symbol] ?? 0
-    frequencies[symbol] = frequency
-    if (frequency > 0) usedSymbols += 1
+  // Pop the lightest two roots, choosing the higher symbol first on ties.
+  // A parent keeps its first child's tie priority, as in the original tree.
+  const weights = new Float64Array(257)
+  weights.set(sourceFrequencies)
+  const roots = Array.from({ length: 257 }, (_, symbol) => symbol)
+  const active = roots.filter((symbol) => (weights[symbol] ?? 0) > 0)
+  if (active.length === 0) {
+    active.push(0)
+    weights[0] = 1
   }
-  if (usedSymbols === 0) {
-    frequencies[0] = 1
-    usedSymbols = 1
+  const symbols = Uint8Array.from(active)
+  // The dummy leaf reserves the all-ones code for JPEG marker padding.
+  weights[256] = 1
+  active.push(256)
+  const weight = (symbol: number): number => weights[symbol] ?? 0
+  const compare = (a: number, b: number): number => weight(b) - weight(a) || a - b
+  active.sort(compare)
+  const parents = new Uint16Array(513)
+  let nextNode = 257
+  while (active.length > 1) {
+    const first = active.pop() ?? 0
+    const second = active.pop() ?? 0
+    parents[roots[first] ?? 0] = nextNode
+    parents[roots[second] ?? 0] = nextNode
+    roots[first] = nextNode++
+    weights[first] = weight(first) + weight(second)
+    let insert = active.length
+    while (insert > 0 && compare(first, active[insert - 1] ?? 0) < 0) insert -= 1
+    active.splice(insert, 0, first)
   }
-
-  // The dummy symbol prevents the all-ones code that JPEG reserves for marker padding.
-  frequencies[256] = 1
-  const codeSizes = new Uint16Array(257)
-  const others = new Int16Array(257)
-  others.fill(-1)
-
-  while (true) {
-    let first = -1
-    let firstFrequency = Number.POSITIVE_INFINITY
-    for (let symbol = 0; symbol <= 256; symbol += 1) {
-      const frequency = frequencies[symbol] ?? 0
-      if (frequency > 0 && frequency <= firstFrequency) {
-        first = symbol
-        firstFrequency = frequency
-      }
-    }
-    let second = -1
-    let secondFrequency = Number.POSITIVE_INFINITY
-    for (let symbol = 0; symbol <= 256; symbol += 1) {
-      const frequency = frequencies[symbol] ?? 0
-      if (symbol !== first && frequency > 0 && frequency <= secondFrequency) {
-        second = symbol
-        secondFrequency = frequency
-      }
-    }
-    if (second < 0) break
-    if (first < 0) throw new Error('JPEG Huffman frequency tree is empty')
-
-    frequencies[first] = firstFrequency + secondFrequency
-    frequencies[second] = 0
-    codeSizes[first] = (codeSizes[first] ?? 0) + 1
-    let branch = first
-    while ((others[branch] ?? -1) >= 0) {
-      branch = others[branch] ?? -1
-      codeSizes[branch] = (codeSizes[branch] ?? 0) + 1
-    }
-    others[branch] = second
-    codeSizes[second] = (codeSizes[second] ?? 0) + 1
-    branch = second
-    while ((others[branch] ?? -1) >= 0) {
-      branch = others[branch] ?? -1
-      codeSizes[branch] = (codeSizes[branch] ?? 0) + 1
-    }
+  // Parents were allocated after their children, so one reverse walk gives
+  // every leaf its depth without revisiting a subtree during each merge.
+  const codeSizes = new Uint16Array(513)
+  for (let node = nextNode - 2; node >= 0; node -= 1) {
+    const parent = parents[node] ?? 0
+    if (parent) codeSizes[node] = (codeSizes[parent] ?? 0) + 1
   }
 
   const lengthCounts = new Uint16Array(257)
-  for (const size of codeSizes) {
+  for (const size of codeSizes.subarray(0, 257)) {
     if (size > 0) lengthCounts[size] = (lengthCounts[size] ?? 0) + 1
   }
   for (let length = 256; length > 16; length -= 1) {
@@ -410,18 +356,10 @@ const optimizedHuffmanTable = (sourceFrequencies: Uint32Array): OptimizedHuffman
     counts[length - 1] = count
     encodedSymbols += count
   }
-  if (encodedSymbols !== usedSymbols) throw new Error('JPEG Huffman symbol count is inconsistent')
+  if (encodedSymbols !== symbols.length)
+    throw new Error('JPEG Huffman symbol count is inconsistent')
 
-  const symbols = new Uint8Array(usedSymbols)
-  let output = 0
-  for (let length = 1; length <= 256; length += 1) {
-    for (let symbol = 0; symbol < 256; symbol += 1) {
-      if ((codeSizes[symbol] ?? 0) !== length) continue
-      symbols[output] = symbol
-      output += 1
-    }
-  }
-  if (output !== usedSymbols) throw new Error('JPEG Huffman symbol ordering is inconsistent')
+  symbols.sort((a, b) => (codeSizes[a] ?? 0) - (codeSizes[b] ?? 0) || a - b)
   return { counts, symbols, ...huffmanCodes(counts, symbols) }
 }
 
@@ -513,6 +451,11 @@ class ByteWriter {
     this.bits((1 << (8 - this.#pendingBits)) - 1, 8 - this.#pendingBits)
   }
 
+  restart(index: number): void {
+    this.flushBits()
+    this.word(0xffd0 + (index & 7))
+  }
+
   take(): Uint8Array {
     const output = this.#bytes.slice(0, this.#length)
     this.#length = 0
@@ -522,48 +465,37 @@ class ByteWriter {
 
 const writeTable = (
   writer: ByteWriter,
-  tableClass: number,
-  tableId: number,
+  selector: number,
   counts: Uint8Array,
   values: Uint8Array,
 ): void => {
-  writer.byte((tableClass << 4) | tableId)
+  writer.byte(selector)
   for (const count of counts) writer.byte(count)
   for (const value of values) writer.byte(value)
 }
 
-interface HuffmanTableDefinition {
-  readonly tableClass: 0 | 1
-  readonly tableId: 0 | 1
-  readonly table: OptimizedHuffmanTable
-}
+type HuffmanTableDefinition = readonly [selector: number, table: OptimizedHuffmanTable]
 
 const writeHuffmanTables = (
   writer: ByteWriter,
   definitions: readonly HuffmanTableDefinition[],
 ): void => {
   let length = 2
-  for (const definition of definitions) length += 17 + definition.table.symbols.byteLength
+  for (const [, table] of definitions) length += 17 + table.symbols.byteLength
   writer.word(0xffc4)
   writer.word(length)
-  for (const definition of definitions) {
-    writeTable(
-      writer,
-      definition.tableClass,
-      definition.tableId,
-      definition.table.counts,
-      definition.table.symbols,
-    )
+  for (const [selector, table] of definitions) {
+    writeTable(writer, selector, table.counts, table.symbols)
   }
 }
 
 // The baseline Huffman tables are constant. Keeping their writer also keeps
 // the hidden class used by V8's optimized entropy loop live between images.
 const baselineHuffmanTables = new ByteWriter(416)
-writeTable(baselineHuffmanTables, 0, 0, luminanceDcCounts, luminanceDcValues)
-writeTable(baselineHuffmanTables, 1, 0, luminanceAcCounts, luminanceAcValues)
-writeTable(baselineHuffmanTables, 0, 1, chrominanceDcCounts, chrominanceDcValues)
-writeTable(baselineHuffmanTables, 1, 1, chrominanceAcCounts, chrominanceAcValues)
+writeTable(baselineHuffmanTables, 0, luminanceDcCounts, luminanceDcValues)
+writeTable(baselineHuffmanTables, 16, luminanceAcCounts, luminanceAcValues)
+writeTable(baselineHuffmanTables, 1, chrominanceDcCounts, chrominanceDcValues)
+writeTable(baselineHuffmanTables, 17, chrominanceAcCounts, chrominanceAcValues)
 
 // SOI followed by a JFIF 1.01 APP0 segment with unit pixel density.
 const writeJpegEntropyTables = (
@@ -658,49 +590,6 @@ const writeJpegPreamble = (
       writer.bytes(chunk)
     }
   }
-}
-
-const jpegHeader = (
-  width: number,
-  height: number,
-  luminance: Uint8Array,
-  chrominance: Uint8Array,
-  luminanceSampling: number,
-  metadata: EncodeRequest['metadata'],
-  grayscale: boolean,
-  restartInterval: number,
-  progressive: boolean,
-): Uint8Array => {
-  const writer = new ByteWriter()
-  writeJpegPreamble(writer, metadata, grayscale)
-
-  writer.word(0xffdb)
-  writer.word(grayscale ? 67 : 132)
-  writer.byte(0)
-  for (let index = 0; index < 64; index += 1) writer.byte(luminance[zigZag[index] ?? 0] ?? 0)
-  if (!grayscale) {
-    writer.byte(1)
-    for (let index = 0; index < 64; index += 1) {
-      writer.byte(chrominance[zigZag[index] ?? 0] ?? 0)
-    }
-  }
-
-  writer.word(progressive ? 0xffc2 : 0xffc0)
-  writer.word(grayscale ? 11 : 17)
-  writer.byte(8)
-  writer.word(height)
-  writer.word(width)
-  writer.byte(grayscale ? 1 : 3)
-  const components = grayscale ? grayscaleScanComponents : colorScanComponents
-  for (const { id, table } of components) {
-    writer.byte(id)
-    writer.byte(id === 1 ? luminanceSampling : 0x11)
-    writer.byte(table)
-  }
-
-  writeJpegEntropyTables(writer, grayscale, progressive, restartInterval)
-  if (!progressive) writeScanHeader(writer, components, 0, 63, 0, 0)
-  return writer.take()
 }
 
 const dctBasis = Float64Array.from({ length: 64 }, (_, index) => {
@@ -799,13 +688,22 @@ const quantize = (
   samples: Float64Array,
   table: Uint8Array,
   intermediate: Float64Array,
-  output: Int32Array,
+  output: Int16Array,
+  offset = 0,
 ): void => {
   forwardDctPass(samples, intermediate, 0)
   forwardDctPass(intermediate, intermediate, 64)
   for (let i = 0; i < 64; i += 1) {
-    output[i] = quantizedCoefficient(samples, table, intermediate, i)
+    output[offset + i] = quantizedCoefficient(samples, table, intermediate, i)
   }
+}
+
+// The only coefficient of a constant block is eight times its sample.
+const setConstantDc = (samples: Float64Array, dct: Float64Array): boolean => {
+  const first = samples[0] ?? 0
+  for (let i = 1; i < 64; i++) if (samples[i] !== first) return false
+  dct[64] = first * 8
+  return true
 }
 
 const encodeBlock = (
@@ -817,16 +715,23 @@ const encodeBlock = (
   dcCodes: HuffmanCodes,
   acCodes: BaselineAcCodes,
 ): number => {
-  forwardDctPass(samples, intermediate, 0)
-  forwardDctPass(intermediate, intermediate, 64)
-  const dc = quantizedCoefficient(samples, table, intermediate, 0)
-  const difference = dc - previousDc
-  const dcCategory = difference === 0 ? 0 : 32 - Math.clz32(Math.abs(difference))
-  writer.code(dcCodes, dcCategory)
-  if (dcCategory > 0) {
-    writer.bits(difference < 0 ? difference + (1 << dcCategory) - 1 : difference, dcCategory)
+  const constant = setConstantDc(samples, intermediate)
+  if (!constant) {
+    forwardDctPass(samples, intermediate, 0)
+    forwardDctPass(intermediate, intermediate, 64)
   }
+  const dc = writeDcDifference(
+    writer,
+    quantizedCoefficient(samples, table, intermediate, 0),
+    previousDc,
+    dcCodes,
+    0,
+  )
 
+  if (constant) {
+    writer.code(acCodes, 0)
+    return dc
+  }
   let zeroes = 0
   for (let index = 1; index < 64; index += 1) {
     const coefficient = quantizedCoefficient(samples, table, intermediate, zigZag[index] ?? 0)
@@ -845,13 +750,354 @@ const encodeBlock = (
       zeroes = 0
       continue
     }
-    const category = 32 - Math.clz32(Math.abs(coefficient))
+    const category = coefficientMagnitude(coefficient)
     writer.code(acCodes, (zeroes << 4) | category)
-    writer.bits(coefficient < 0 ? coefficient + (1 << category) - 1 : coefficient, category)
+    writeSignedBits(writer, coefficient, category)
     zeroes = 0
   }
   if (zeroes > 0) writer.code(acCodes, 0)
   return dc
+}
+
+const hasFlatRuns = (samples: Float64Array): boolean => {
+  let matches = 0
+  for (let i = 8; i < 64; i++) matches += Number(samples[i] === samples[i - 8])
+  for (let row = 0; row < 64; row += 8) {
+    for (let i = row + 1; i < row + 8; i++) matches += Number(samples[i] === samples[i - 1])
+  }
+  return matches >= 24 && matches < 112
+}
+
+// One fixed price model keeps baseline and progressive decisions identical,
+// including when the baseline encoder has only a partial Huffman sample.
+const graphicAcBits = (run: number, size: number): number => {
+  const lengths = luminanceAcCodes.lengths
+  return (run >>> 4) * (lengths[0xf0] ?? 0) + (lengths[((run & 15) << 4) | size] ?? 0) + size
+}
+
+const quantizeGraphicAc = (
+  dct: Float64Array,
+  table: Uint8Array,
+  values: Int16Array,
+  offset: number,
+): void => {
+  // Scan backwards, delaying each decision until the previous nonzero is
+  // known. A deletion joins that run to the next retained coefficient.
+  values.fill(0, offset + 1, offset + 64)
+  let k = 64
+  let i = 0
+  let value = 0
+  let level = 0
+  let next = 64
+  let nextSize = 0
+  for (let previous = 63; previous >= 0; previous--) {
+    const index = zigZag[previous] ?? 0
+    const coefficient = dct[64 + index] ?? 0
+    const divisor = table[index] ?? 1
+    if (previous && 2 * Math.abs(coefficient) < divisor) continue
+    if (k < 64) {
+      const run = k - previous - 1
+      let size = coefficientMagnitude(level)
+      if ((level & (level - 1)) === 0) {
+        let saved = graphicAcBits(run, size)
+        if (level > 1) saved -= graphicAcBits(run, size - 1)
+        else if (next < 64)
+          saved +=
+            graphicAcBits(next - k - 1, nextSize) - graphicAcBits(next - previous - 1, nextSize)
+        else if (k === 63) saved -= luminanceAcCodes.lengths[0] ?? 0
+        if (2 * (Math.abs(value) - level) + 1 < 0.15 * saved) {
+          level--
+          size--
+        }
+      }
+      if (level) {
+        values[offset + i] = value < 0 ? -level : level
+        next = k
+        nextSize = size
+      }
+    }
+    k = previous
+    i = index
+    value = coefficient / divisor
+    level = Math.round(Math.abs(value))
+  }
+}
+
+// Near white or black the decoder clips excursions on the flat side of a
+// stroke. Extrapolating into that side can represent its edge with fewer ACs.
+// Read the original block throughout so traversal order does not affect it.
+const extendClippedEdges = (samples: Float64Array, original: Float64Array, limit: number): void => {
+  original.set(samples)
+  for (let i = 0; i < 64; i++) {
+    const center = original[i] ?? 0
+    if (center < 125 && center > -126) continue
+    let excursion = 0
+    for (let axis = 0; axis < 2; axis++) {
+      const stride = axis === 0 ? 1 : 8
+      const position = axis === 0 ? i & 7 : i >>> 3
+      for (let direction = -1; direction <= 1; direction += 2) {
+        const end = position + direction * 2
+        if (end < 0 || end > 7) continue
+        const step = stride * direction
+        const near = original[i + step] ?? 0
+        if (Math.abs(center - near) > 16) continue
+        const far = original[i + 2 * step] ?? 0
+        const delta = center - far - 4 * (center - near)
+        if (delta * center > 0) excursion = Math.max(excursion, Math.abs(delta))
+      }
+    }
+    samples[i] = center + Math.sign(center) * Math.min(limit, 0.25 * excursion)
+  }
+}
+
+const quantizeOptimized = (
+  samples: Float64Array,
+  table: Uint8Array,
+  intermediate: Float64Array,
+  values: Int16Array,
+  offset = 0,
+  graphics = false,
+  luma = false,
+): void => {
+  // A constant block has only DC. Keep the existing direct calculation
+  // for half-step ties so constant colors quantize identically in every scan.
+  if (setConstantDc(samples, intermediate)) {
+    values[offset] = quantizedCoefficient(samples, table, intermediate, 0)
+    values.fill(0, offset + 1, offset + 64)
+    return
+  }
+  if (!graphics && !hasFlatRuns(samples)) {
+    quantize(samples, table, intermediate, values, offset)
+    return
+  }
+  if (graphics && luma && (table[0] ?? 1) > 1) {
+    extendClippedEdges(samples, intermediate, Math.min(32, 3 * (table[1] ?? 1)))
+  }
+  forwardDctPass(samples, intermediate, 0)
+  forwardDctPass(intermediate, intermediate, 64)
+  // A wider zero interval costs fewer bits on antialiased edges and flat fills.
+  if (graphics) quantizeGraphicAc(intermediate, table, values, offset)
+  else {
+    let low = 128
+    let high = -128
+    for (const sample of samples) {
+      low = Math.min(low, sample)
+      high = Math.max(high, sample)
+    }
+    // On high-contrast edges, rounding down a larger level only saves bits
+    // when it changes the magnitude category. Keep fine DC steps untouched.
+    const highContrast = (table[0] ?? 1) > 1 && high - low >= 160
+    for (let i = 1; i < 64; i += 1) {
+      const value = (intermediate[64 + i] ?? 0) / (table[i] ?? 1)
+      const magnitude = Math.abs(value)
+      const rounded = Math.floor(magnitude + 0.5)
+      values[offset + i] =
+        Math.sign(value) *
+        (highContrast && (rounded & (rounded - 1)) !== 0 ? rounded : Math.floor(magnitude + 0.25))
+    }
+  }
+  values[offset] = quantizedCoefficient(samples, table, intermediate, 0)
+}
+
+interface SampledTable {
+  readonly counts: Uint32Array
+  codes: HuffmanCodes
+}
+
+interface SampledComponent {
+  readonly dc: SampledTable
+  readonly ac: SampledTable
+  fastAc: BaselineAcCodes
+}
+
+// Collect a bounded prefix in MCU order. Keeping DC differences also preserves
+// the predictor resets when the prefix crosses restart markers.
+function sampledBaselineScan(
+  mcus: number,
+  sampleMcus: number,
+  yBlocks: number,
+  grayscale: boolean,
+  restartInterval: number,
+  graphics: boolean,
+) {
+  const blocksPerMcu = yBlocks + (grayscale ? 0 : 2)
+  const samplesEntireImage = sampleMcus === mcus
+  const probe = 64 * blocksPerMcu * 64
+  let prefix = sampleMcus ? new Uint16Array(sampleMcus * blocksPerMcu * 64) : undefined
+  let used = 0
+  const scratch = new Int16Array(64)
+  function component(dc: HuffmanCodes, ac: BaselineAcCodes): SampledComponent {
+    return {
+      dc: { counts: new Uint32Array(256), codes: dc },
+      ac: { counts: new Uint32Array(256), codes: ac },
+      fastAc: ac,
+    }
+  }
+  const luminance = component(luminanceDcCodes, luminanceAcCodes)
+  const chrominance = component(chrominanceDcCodes, chrominanceAcCodes)
+  const components = grayscale ? [luminance] : [luminance, chrominance]
+
+  function trainTable(entry: SampledTable): OptimizedHuffmanTable {
+    const { counts: frequencies, codes: standard } = entry
+    if (!samplesEntireImage) {
+      // Regularize a partial sample with the standard table probabilities.
+      let count = 0
+      for (const value of frequencies) count += value
+      for (let i = 0; i < 256; i += 1) {
+        const length = standard.lengths[i] ?? 0
+        if (length)
+          frequencies[i] = (frequencies[i] ?? 0) * 32 + Math.ceil((count * 8 + 64) / 2 ** length)
+      }
+    }
+    const trained = optimizedHuffmanTable(frequencies)
+    entry.codes = trained
+    return trained
+  }
+
+  function worthTraining(): boolean {
+    let standardBits = 0
+    let idealBits = 0
+    for (const component of components) {
+      for (const entry of [component.dc, component.ac]) {
+        const { counts, codes } = entry
+        let total = 0
+        for (const count of counts) total += count
+        for (let i = 0; i < counts.length; i += 1) {
+          const count = counts[i] ?? 0
+          if (!count) continue
+          const extra = i & 15
+          standardBits += count * ((codes.lengths[i] ?? 0) + extra)
+          idealBits += count * (Math.log2(total / count) + extra)
+        }
+      }
+    }
+    // Even an ideal prefix code cannot beat the entropy bound. A short
+    // nonrepresentative sample tends to overestimate potential savings.
+    return idealBits < standardBits * 0.9
+  }
+
+  function startScan(writer: ByteWriter, collected: Uint16Array, useStandard: boolean): void {
+    if (useStandard) {
+      writeJpegEntropyTables(writer, grayscale, false, 0)
+    } else {
+      const definitions: HuffmanTableDefinition[] = []
+      for (const [id, component] of components.entries()) {
+        const dc = trainTable(component.dc)
+        const ac = trainTable(component.ac)
+        if (!samplesEntireImage) component.fastAc = baselineAcCodes(ac.counts, ac.symbols)
+        definitions.push([id, dc], [0x10 | id, ac])
+      }
+      writeHuffmanTables(writer, definitions)
+    }
+    writeScanHeader(writer, grayscale ? grayscaleScanComponents : colorScanComponents, 0, 63, 0, 0)
+    const interval = restartInterval * blocksPerMcu
+    let restart = 0
+    for (let offset = 0; offset < collected.length; offset += 64) {
+      const block = offset / 64
+      if (interval && block && block % interval === 0) {
+        writer.restart(restart++)
+      }
+      const component = block % blocksPerMcu < yBlocks ? luminance : chrominance
+      const dc = ((collected[offset] ?? 0) << 16) >> 16
+      writeDcDifference(writer, dc, 0, component.dc.codes, 0)
+      let spectral = 1
+      let token = offset + 1
+      while (spectral < 64) {
+        const packed = collected[token++] ?? 0
+        const run = packed >>> 12
+        const value = (packed << 20) >> 20
+        const size = coefficientMagnitude(value)
+        writer.code(component.ac.codes, (run << 4) | size)
+        if (size) writeSignedBits(writer, value, size)
+        else if (run === 0) break
+        spectral += run + 1
+      }
+    }
+  }
+
+  function writeBlock(
+    writer: ByteWriter,
+    values: Int16Array,
+    offset: number,
+    component: SampledComponent,
+  ): void {
+    writeDcDifference(writer, values[offset] ?? 0, 0, component.dc.codes, 0)
+    encodeProgressiveAcFirst(writer, values, offset, component.ac.codes, 0)
+  }
+
+  const encode: typeof encodeBlock = (
+    writer,
+    samples,
+    table,
+    intermediate,
+    previousDc,
+    dcCodes,
+  ) => {
+    const component = dcCodes === luminanceDcCodes ? luminance : chrominance
+    if (!prefix && !graphics && !hasFlatRuns(samples)) {
+      return encodeBlock(
+        writer,
+        samples,
+        table,
+        intermediate,
+        previousDc,
+        component.dc.codes,
+        component.fastAc,
+      )
+    }
+    const values = scratch
+    quantizeOptimized(samples, table, intermediate, values, 0, graphics, component === luminance)
+    const dc = values[0] ?? 0
+    values[0] = dc - previousDc
+    if (!prefix) {
+      writeBlock(writer, values, 0, component)
+      return dc
+    }
+    prefix[used] = dc - previousDc
+    const dcCounts = component.dc.counts
+    const size = coefficientMagnitude(dc - previousDc)
+    dcCounts[size] = (dcCounts[size] ?? 0) + 1
+    // Each token covers at least one coefficient, so the MCU prefix still
+    // fits its original bound even for dense blocks. Store runs once for replay.
+    let token = used + 1
+    let zeroes = 0
+    const counts = component.ac.counts
+    for (let i = 1; i < 64; i += 1) {
+      const value = values[zigZag[i] ?? 0] ?? 0
+      if (value === 0) {
+        zeroes += 1
+        continue
+      }
+      while (zeroes >= 16) {
+        prefix[token++] = 0xf000
+        counts[0xf0] = (counts[0xf0] ?? 0) + 1
+        zeroes -= 16
+      }
+      prefix[token++] = (zeroes << 12) | (value & 0xfff)
+      const symbol = (zeroes << 4) | coefficientMagnitude(value)
+      counts[symbol] = (counts[symbol] ?? 0) + 1
+      zeroes = 0
+    }
+    if (zeroes) {
+      prefix[token] = 0
+      counts[0] = (counts[0] ?? 0) + 1
+    }
+    used += 64
+    const useStandard =
+      !samplesEntireImage && used === probe && used < prefix.length && !worthTraining()
+    if (useStandard || used === prefix.length) {
+      startScan(writer, prefix.subarray(0, used), useStandard)
+      prefix = undefined
+    }
+    return dc
+  }
+
+  return {
+    encode,
+    get sampling() {
+      return prefix !== undefined
+    },
+  }
 }
 
 interface ProgressivePlane {
@@ -859,11 +1105,6 @@ interface ProgressivePlane {
   readonly blocksPerLine: number
   readonly blocksPerColumn: number
   readonly storageBlocksPerLine: number
-}
-
-interface ProgressiveDcTables {
-  readonly luminance: OptimizedHuffmanTable
-  readonly chrominance?: OptimizedHuffmanTable
 }
 
 interface ScanComponent {
@@ -901,14 +1142,13 @@ const writeScanHeader = (
   writer.byte((successiveHigh << 4) | successiveLow)
 }
 
-const coefficientMagnitude = (value: number): number =>
-  value === 0 ? 0 : 32 - Math.clz32(Math.abs(value))
+const coefficientMagnitude = (value: number): number => 32 - Math.clz32(Math.abs(value))
 
 const writeSignedBits = (writer: ByteWriter, value: number, length: number): void => {
   writer.bits(value < 0 ? value + (1 << length) - 1 : value, length)
 }
 
-const encodeProgressiveDcFirst = (
+const writeDcDifference = (
   writer: ByteWriter,
   coefficient: number,
   previousDc: number,
@@ -928,13 +1168,11 @@ const encodeProgressiveAcFirst = (
   coefficients: Int16Array,
   offset: number,
   codes: HuffmanCodes,
-  spectralStart: number,
-  spectralEnd: number,
   successiveLow: number,
 ): void => {
   const divisor = 2 ** successiveLow
   let zeroes = 0
-  for (let spectral = spectralStart; spectral <= spectralEnd; spectral += 1) {
+  for (let spectral = 1; spectral < 64; spectral += 1) {
     const coefficient = Math.trunc((coefficients[offset + (zigZag[spectral] ?? 0)] ?? 0) / divisor)
     if (coefficient === 0) {
       zeroes += 1
@@ -952,143 +1190,41 @@ const encodeProgressiveAcFirst = (
   if (zeroes > 0) writer.code(codes, 0)
 }
 
-const countProgressiveAcFirst = (
-  frequencies: Uint32Array,
-  coefficients: Int16Array,
-  offset: number,
-  spectralStart: number,
-  spectralEnd: number,
-  successiveLow: number,
-): void => {
-  const divisor = 2 ** successiveLow
-  let zeroes = 0
-  for (let spectral = spectralStart; spectral <= spectralEnd; spectral += 1) {
-    const coefficient = Math.trunc((coefficients[offset + (zigZag[spectral] ?? 0)] ?? 0) / divisor)
-    if (coefficient === 0) {
-      zeroes += 1
-      continue
-    }
-    while (zeroes >= 16) {
-      frequencies[0xf0] = (frequencies[0xf0] ?? 0) + 1
-      zeroes -= 16
-    }
-    const symbol = (zeroes << 4) | coefficientMagnitude(coefficient)
-    frequencies[symbol] = (frequencies[symbol] ?? 0) + 1
-    zeroes = 0
-  }
-  if (zeroes > 0) frequencies[0] = (frequencies[0] ?? 0) + 1
-}
-
-const isExistingRefinementCoefficient = (coefficient: number, bit: number): boolean =>
-  Math.abs(coefficient) >= bit * 2
-
-const refinementBit = (coefficient: number, bit: number): number =>
-  (Math.abs(coefficient) & bit) === 0 ? 0 : 1
-
+// Refinement emits each new sign (or ZRL/EOB symbol) before the correction
+// bits of the older coefficients in that same run.
 const encodeProgressiveAcRefinement = (
   writer: ByteWriter,
   coefficients: Int16Array,
   offset: number,
   codes: HuffmanCodes,
-  spectralStart: number,
-  spectralEnd: number,
-  successiveLow: number,
 ): void => {
-  const bit = 1 << successiveLow
-  let spectral = spectralStart
-  while (spectral <= spectralEnd) {
-    let zeroes = 0
-    let newCoefficient = -1
-    for (let candidate = spectral; candidate <= spectralEnd; candidate += 1) {
-      const coefficient = coefficients[offset + (zigZag[candidate] ?? 0)] ?? 0
-      if (isExistingRefinementCoefficient(coefficient, bit)) continue
-      if (Math.abs(coefficient) === bit) {
-        newCoefficient = candidate
-        break
-      }
-      zeroes += 1
-    }
-
-    if (newCoefficient < 0) {
+  const coefficient = (k: number): number => coefficients[offset + (zigZag[k] ?? 0)] ?? 0
+  let lastNew = 63
+  while (lastNew > 0 && Math.abs(coefficient(lastNew)) !== 1) lastNew--
+  let start = 1
+  let zeroes = 0
+  for (let k = 1; k <= 64; k++) {
+    if (k > lastNew) {
+      if (lastNew === 63) return
       writer.code(codes, 0)
-      for (; spectral <= spectralEnd; spectral += 1) {
-        const coefficient = coefficients[offset + (zigZag[spectral] ?? 0)] ?? 0
-        if (isExistingRefinementCoefficient(coefficient, bit)) {
-          writer.bits(refinementBit(coefficient, bit), 1)
-        }
-      }
-      return
-    }
-
-    if (zeroes >= 16) {
-      writer.code(codes, 0xf0)
-      let remainingZeroes = 16
-      while (spectral <= spectralEnd && remainingZeroes > 0) {
-        const coefficient = coefficients[offset + (zigZag[spectral] ?? 0)] ?? 0
-        if (isExistingRefinementCoefficient(coefficient, bit)) {
-          writer.bits(refinementBit(coefficient, bit), 1)
-        } else {
-          remainingZeroes -= 1
-        }
-        spectral += 1
-      }
-      continue
-    }
-
-    const coefficient = coefficients[offset + (zigZag[newCoefficient] ?? 0)] ?? 0
-    writer.code(codes, (zeroes << 4) | 1)
-    writer.bits(coefficient > 0 ? 1 : 0, 1)
-    for (; spectral < newCoefficient; spectral += 1) {
-      const preceding = coefficients[offset + (zigZag[spectral] ?? 0)] ?? 0
-      if (isExistingRefinementCoefficient(preceding, bit)) {
-        writer.bits(refinementBit(preceding, bit), 1)
+      k = 64
+    } else {
+      const value = coefficient(k)
+      if (Math.abs(value) > 1) continue
+      if (value === 0) {
+        if (++zeroes < 16) continue
+        writer.code(codes, 0xf0)
+      } else {
+        writer.code(codes, (zeroes << 4) | 1)
+        writer.bits(Number(value > 0), 1)
       }
     }
-    spectral += 1
-  }
-}
-
-const countProgressiveAcRefinement = (
-  frequencies: Uint32Array,
-  coefficients: Int16Array,
-  offset: number,
-  spectralStart: number,
-  spectralEnd: number,
-  successiveLow: number,
-): void => {
-  const bit = 1 << successiveLow
-  let spectral = spectralStart
-  while (spectral <= spectralEnd) {
-    let zeroes = 0
-    let newCoefficient = -1
-    for (let candidate = spectral; candidate <= spectralEnd; candidate += 1) {
-      const coefficient = coefficients[offset + (zigZag[candidate] ?? 0)] ?? 0
-      if (isExistingRefinementCoefficient(coefficient, bit)) continue
-      if (Math.abs(coefficient) === bit) {
-        newCoefficient = candidate
-        break
-      }
-      zeroes += 1
+    for (; start < k; start++) {
+      const level = Math.abs(coefficient(start))
+      if (level > 1) writer.bits(level & 1, 1)
     }
-
-    if (newCoefficient < 0) {
-      frequencies[0] = (frequencies[0] ?? 0) + 1
-      return
-    }
-    if (zeroes >= 16) {
-      frequencies[0xf0] = (frequencies[0xf0] ?? 0) + 1
-      let remainingZeroes = 16
-      while (spectral <= spectralEnd && remainingZeroes > 0) {
-        const coefficient = coefficients[offset + (zigZag[spectral] ?? 0)] ?? 0
-        if (!isExistingRefinementCoefficient(coefficient, bit)) remainingZeroes -= 1
-        spectral += 1
-      }
-      continue
-    }
-
-    const symbol = (zeroes << 4) | 1
-    frequencies[symbol] = (frequencies[symbol] ?? 0) + 1
-    spectral = newCoefficient + 1
+    start = k + 1
+    zeroes = 0
   }
 }
 
@@ -1101,28 +1237,29 @@ const progressiveAcTable = (
   for (let blockY = 0; blockY < plane.blocksPerColumn; blockY += 1) {
     for (let blockX = 0; blockX < plane.blocksPerLine; blockX += 1) {
       const offset = (blockY * plane.storageBlocksPerLine + blockX) * 64
-      if (refinement) {
-        countProgressiveAcRefinement(frequencies, plane.coefficients, offset, 1, 63, successiveLow)
-      } else {
-        countProgressiveAcFirst(frequencies, plane.coefficients, offset, 1, 63, successiveLow)
+      let zeroes = 0
+      let lastNonzero = 0
+      for (let k = 1; k < 64; k++) {
+        const level = Math.abs(plane.coefficients[offset + (zigZag[k] ?? 0)] ?? 0) >> successiveLow
+        // Existing refinement coefficients emit one raw bit and no symbol.
+        if (refinement && level > 1) continue
+        if (level === 0) {
+          zeroes++
+          continue
+        }
+        while (zeroes >= 16) {
+          frequencies[0xf0] = (frequencies[0xf0] ?? 0) + 1
+          zeroes -= 16
+        }
+        const symbol = (zeroes << 4) | coefficientMagnitude(level)
+        frequencies[symbol] = (frequencies[symbol] ?? 0) + 1
+        zeroes = 0
+        lastNonzero = k
       }
+      if (lastNonzero < 63) frequencies[0] = (frequencies[0] ?? 0) + 1
     }
   }
   return optimizedHuffmanTable(frequencies)
-}
-
-const storeQuantizedBlock = (
-  target: Int16Array,
-  offset: number,
-  coefficients: Int32Array,
-): void => {
-  for (let index = 0; index < 64; index += 1) {
-    const coefficient = coefficients[index] ?? 0
-    if (coefficient < -32_768 || coefficient > 32_767) {
-      throw invalidInput('JPEG coefficient exceeds progressive 16-bit storage')
-    }
-    target[offset + index] = coefficient
-  }
 }
 
 interface SamplingGeometry {
@@ -1145,11 +1282,14 @@ const samplingGeometry = (chromaSubsampling: '420' | '422' | '444'): SamplingGeo
   }
 }
 
-interface ProgressivePlanes {
-  readonly luminance: ProgressivePlane
-  readonly blueDifference?: ProgressivePlane
-  readonly redDifference?: ProgressivePlane
-}
+// JPEG component order is Y, Cb, Cr. A color frame always has both chroma planes.
+type ProgressivePlanes =
+  | readonly [luminance: ProgressivePlane]
+  | readonly [
+      luminance: ProgressivePlane,
+      blueDifference: ProgressivePlane,
+      redDifference: ProgressivePlane,
+    ]
 
 const planeCoefficientCount = (blocksPerLine: number, blocksPerColumn: number): bigint =>
   BigInt(blocksPerLine) * BigInt(blocksPerColumn) * 64n
@@ -1200,22 +1340,12 @@ const createProgressivePlanes = (
     luminanceBlocksPerLine,
     luminanceBlocksPerColumn,
   )
-  if (grayscale) return { luminance }
-  return {
+  if (grayscale) return [luminance]
+  return [
     luminance,
-    blueDifference: createProgressivePlane(
-      Math.ceil(imageBlocksPerLine / sampling.luminanceHorizontal),
-      Math.ceil(imageBlocksPerColumn / sampling.luminanceVertical),
-      mcusPerLine,
-      mcusPerColumn,
-    ),
-    redDifference: createProgressivePlane(
-      Math.ceil(imageBlocksPerLine / sampling.luminanceHorizontal),
-      Math.ceil(imageBlocksPerColumn / sampling.luminanceVertical),
-      mcusPerLine,
-      mcusPerColumn,
-    ),
-  }
+    createProgressivePlane(mcusPerLine, mcusPerColumn),
+    createProgressivePlane(mcusPerLine, mcusPerColumn),
+  ]
 }
 
 const fillLuminance8 = (
@@ -1374,25 +1504,26 @@ class JpegEncoder implements ImageEncoder {
   readonly #height: number
   readonly #format: PixelFormat
   readonly #metadata: EncodeRequest['metadata']
+  readonly #maximumCoefficientBytes: number
   readonly #sourceChannels: number
   readonly #grayscale: boolean
+  #sampled: ReturnType<typeof sampledBaselineScan> | undefined
+  #encodeBlock: typeof encodeBlock = encodeBlock
   readonly #progressive: boolean
-  readonly #background: readonly [number, number, number]
+  readonly #options: EncoderOptions
   readonly #sampling: SamplingGeometry
   readonly #restartInterval: number
-  readonly #luminanceTable: Uint8Array
-  readonly #chrominanceTable: Uint8Array
+  readonly #luminanceTable = new Uint8Array(64)
+  readonly #chrominanceTable = new Uint8Array(64)
   readonly #rows: Uint8Array
   readonly #writer = new ByteWriter()
   readonly #luminanceSamples = new Float64Array(64)
   readonly #blueDifferenceSamples = new Float64Array(64)
   readonly #redDifferenceSamples = new Float64Array(64)
   readonly #intermediate = new Float64Array(128)
-  readonly #coefficients = new Int32Array(64)
   #progressivePlanes: ProgressivePlanes | undefined
   #receivedRows = 0
   #bufferedRows = 0
-  #mcuRow = 0
   #previousY = 0
   #previousCb = 0
   #previousCr = 0
@@ -1417,11 +1548,10 @@ class JpegEncoder implements ImageEncoder {
     this.#sourceChannels = channels(format)
     this.#grayscale = format === 'gray8'
     this.#progressive = encoderOptions.progressive
-    this.#background = encoderOptions.background
+    this.#options = encoderOptions
     this.#sampling = samplingGeometry(this.#grayscale ? '444' : encoderOptions.chromaSubsampling)
+    this.#maximumCoefficientBytes = maximumCoefficientBytes
     this.#restartInterval = encoderOptions.restartInterval
-    this.#luminanceTable = quantizationTable(luminanceQuantization, encoderOptions.quality)
-    this.#chrominanceTable = quantizationTable(chrominanceQuantization, encoderOptions.quality)
     this.#rows = new Uint8Array(width * this.#sampling.rowHeight * (this.#grayscale ? 1 : 3))
     this.#progressivePlanes = this.#progressive
       ? createProgressivePlanes(
@@ -1434,20 +1564,80 @@ class JpegEncoder implements ImageEncoder {
       : undefined
   }
 
-  async start(): Promise<void> {
-    await this.#sink.write(
-      jpegHeader(
-        this.#width,
-        this.#height,
-        this.#luminanceTable,
-        this.#chrominanceTable,
-        (this.#sampling.luminanceHorizontal << 4) | this.#sampling.luminanceVertical,
-        this.#metadata,
+  #writeFrame(writer: ByteWriter, graphics: boolean): void {
+    if (this.#options.optimize && !this.#progressive) {
+      const mcus =
+        Math.ceil(this.#width / this.#sampling.mcuWidth) *
+        Math.ceil(this.#height / this.#sampling.rowHeight)
+      const yBlocks = this.#sampling.luminanceHorizontal * this.#sampling.luminanceVertical
+      const bytesPerMcu = (yBlocks + (this.#grayscale ? 0 : 2)) * 128
+      const sampleMcus = Math.min(
+        mcus,
+        Math.floor(Math.min(1024 * 1024, this.#maximumCoefficientBytes) / bytesPerMcu),
+      )
+      this.#sampled = sampledBaselineScan(
+        mcus,
+        sampleMcus,
+        yBlocks,
         this.#grayscale,
         this.#restartInterval,
-        this.#progressive,
-      ),
+        graphics,
+      )
+      this.#encodeBlock = this.#sampled.encode
+    }
+    if (this.#progressivePlanes) {
+      this.#encodeBlock = this.#captureBlocks(
+        this.#progressivePlanes,
+        this.#options.optimize ? quantizeOptimized : quantize,
+        graphics,
+      )
+    }
+    const sampledTables = this.#sampled?.sampling === true
+    writer.word(0xffdb)
+    writer.word(this.#grayscale ? 67 : 132)
+    for (const [id, table] of [this.#luminanceTable, this.#chrominanceTable].entries()) {
+      if (id && this.#grayscale) break
+      setQuantizationTable(
+        table,
+        id === 0 ? luminanceQuantization : chrominanceQuantization,
+        this.#options,
+        graphics,
+      )
+      writer.byte(id)
+      for (const index of zigZag) writer.byte(table[index] ?? 0)
+    }
+
+    writer.word(this.#progressive ? 0xffc2 : 0xffc0)
+    writer.word(this.#grayscale ? 11 : 17)
+    writer.byte(8)
+    writer.word(this.#height)
+    writer.word(this.#width)
+    writer.byte(this.#grayscale ? 1 : 3)
+    const components = this.#grayscale ? grayscaleScanComponents : colorScanComponents
+    for (const { id, table } of components) {
+      writer.byte(id)
+      writer.byte(
+        id === 1
+          ? (this.#sampling.luminanceHorizontal << 4) | this.#sampling.luminanceVertical
+          : 0x11,
+      )
+      writer.byte(table)
+    }
+
+    writeJpegEntropyTables(
+      writer,
+      this.#grayscale,
+      this.#progressive || sampledTables,
+      this.#restartInterval,
     )
+    if (!this.#progressive && !sampledTables) writeScanHeader(writer, components, 0, 63, 0, 0)
+  }
+
+  async start(): Promise<void> {
+    const writer = new ByteWriter()
+    writeJpegPreamble(writer, this.#metadata, this.#grayscale)
+    if (!this.#options.optimize) this.#writeFrame(writer, false)
+    await this.#sink.write(writer.take())
   }
 
   async write(block: PixelBlock): Promise<void> {
@@ -1484,97 +1674,63 @@ class JpegEncoder implements ImageEncoder {
       this.#rows.set(source.subarray(sourceOffset, sourceOffset + rowBytes), targetOffset)
     } else {
       const pixels = new DataView(source.buffer, source.byteOffset + sourceOffset, this.#width * 4)
-      flattenRgbaRow(pixels, this.#rows, targetOffset, this.#background)
+      flattenRgbaRow(pixels, this.#rows, targetOffset, this.#options.background)
     }
     this.#bufferedRows += 1
   }
 
-  #captureProgressiveRows(planes: ProgressivePlanes): void {
-    const mcus = Math.ceil(this.#width / this.#sampling.mcuWidth)
-    const { fillChroma } = this.#sampling
-    for (let mcuX = 0; mcuX < mcus; mcuX += 1) {
-      if (this.#grayscale) {
-        fillGray8(this.#rows, this.#width, mcuX * 8, this.#luminanceSamples)
-        quantize(
-          this.#luminanceSamples,
-          this.#luminanceTable,
-          this.#intermediate,
-          this.#coefficients,
-        )
-        const offset = (this.#mcuRow * planes.luminance.storageBlocksPerLine + mcuX) * 64
-        storeQuantizedBlock(planes.luminance.coefficients, offset, this.#coefficients)
-        continue
+  #captureBlocks(
+    planes: ProgressivePlanes,
+    quantizeBlock: typeof quantizeOptimized,
+    graphics: boolean,
+  ): typeof encodeBlock {
+    const { luminanceHorizontal: h, luminanceVertical: v, mcuWidth } = this.#sampling
+    const columns = Math.ceil(this.#width / mcuWidth)
+    let subBlock = 0
+    return (_writer, samples, table, intermediate) => {
+      let plane = planes[0]
+      let block = this.#mcu
+      if (samples === this.#luminanceSamples) {
+        const x = (block % columns) * h + (subBlock % h)
+        const y = Math.floor(block / columns) * v + Math.floor(subBlock / h)
+        block = y * plane.storageBlocksPerLine + x
+        subBlock = (subBlock + 1) % (h * v)
+      } else {
+        const chroma = samples === this.#blueDifferenceSamples ? planes[1] : planes[2]
+        if (!chroma)
+          throw invalidInput('Progressive JPEG chrominance coefficient storage is missing')
+        plane = chroma
       }
-
-      for (let blockY = 0; blockY < this.#sampling.luminanceVertical; blockY += 1) {
-        for (let blockX = 0; blockX < this.#sampling.luminanceHorizontal; blockX += 1) {
-          fillLuminance8(
-            this.#rows,
-            this.#width,
-            mcuX * this.#sampling.mcuWidth + blockX * 8,
-            blockY * 8,
-            this.#luminanceSamples,
-          )
-          quantize(
-            this.#luminanceSamples,
-            this.#luminanceTable,
-            this.#intermediate,
-            this.#coefficients,
-          )
-          const x = mcuX * this.#sampling.luminanceHorizontal + blockX
-          const y = this.#mcuRow * this.#sampling.luminanceVertical + blockY
-          storeQuantizedBlock(
-            planes.luminance.coefficients,
-            (y * planes.luminance.storageBlocksPerLine + x) * 64,
-            this.#coefficients,
-          )
-        }
-      }
-
-      const blueDifference = planes.blueDifference
-      const redDifference = planes.redDifference
-      if (!blueDifference || !redDifference) {
-        throw invalidInput('Progressive JPEG chrominance coefficient storage is missing')
-      }
-      const originX = mcuX * this.#sampling.mcuWidth
-      fillChroma(
-        this.#rows,
-        this.#width,
-        originX,
-        this.#blueDifferenceSamples,
-        this.#redDifferenceSamples,
+      // The 32-level luma extension only runs at DC steps above one.
+      // Its quantized coefficients also fit in a signed 16-bit plane.
+      quantizeBlock(
+        samples,
+        table,
+        intermediate,
+        plane.coefficients,
+        block * 64,
+        graphics,
+        plane === planes[0],
       )
-      const chrominanceOffset = (this.#mcuRow * blueDifference.storageBlocksPerLine + mcuX) * 64
-      quantize(
-        this.#blueDifferenceSamples,
-        this.#chrominanceTable,
-        this.#intermediate,
-        this.#coefficients,
-      )
-      storeQuantizedBlock(blueDifference.coefficients, chrominanceOffset, this.#coefficients)
-      quantize(
-        this.#redDifferenceSamples,
-        this.#chrominanceTable,
-        this.#intermediate,
-        this.#coefficients,
-      )
-      storeQuantizedBlock(redDifference.coefficients, chrominanceOffset, this.#coefficients)
+      return 0
     }
-    this.#mcuRow += 1
-    this.#bufferedRows = 0
   }
 
   async #encodeRows(): Promise<void> {
-    if (this.#progressivePlanes) {
-      this.#captureProgressiveRows(this.#progressivePlanes)
-      return
+    if (this.#mcu === 0 && this.#options.optimize) {
+      const channels = this.#grayscale ? 1 : 3
+      const bytes = Math.min(this.#receivedRows, this.#sampling.rowHeight) * this.#width * channels
+      this.#writeFrame(this.#writer, hasGraphicRuns(this.#rows, channels, bytes))
     }
+    const encode = this.#encodeBlock
+    const restartInterval = this.#progressive ? 0 : this.#restartInterval
     const mcus = Math.ceil(this.#width / this.#sampling.mcuWidth)
     const { fillChroma } = this.#sampling
     for (let mcuX = 0; mcuX < mcus; mcuX += 1) {
-      if (this.#restartInterval > 0 && this.#mcu > 0 && this.#mcu % this.#restartInterval === 0) {
-        this.#writer.flushBits()
-        this.#writer.word(0xffd0 + (this.#restart & 7))
+      if (restartInterval > 0 && this.#mcu > 0 && this.#mcu % restartInterval === 0) {
+        if (!this.#sampled?.sampling) {
+          this.#writer.restart(this.#restart)
+        }
         this.#restart += 1
         this.#previousY = 0
         this.#previousCb = 0
@@ -1582,7 +1738,7 @@ class JpegEncoder implements ImageEncoder {
       }
       if (this.#grayscale) {
         fillGray8(this.#rows, this.#width, mcuX * 8, this.#luminanceSamples)
-        this.#previousY = encodeBlock(
+        this.#previousY = encode(
           this.#writer,
           this.#luminanceSamples,
           this.#luminanceTable,
@@ -1603,7 +1759,7 @@ class JpegEncoder implements ImageEncoder {
             blockY * 8,
             this.#luminanceSamples,
           )
-          this.#previousY = encodeBlock(
+          this.#previousY = encode(
             this.#writer,
             this.#luminanceSamples,
             this.#luminanceTable,
@@ -1623,7 +1779,7 @@ class JpegEncoder implements ImageEncoder {
         this.#blueDifferenceSamples,
         this.#redDifferenceSamples,
       )
-      this.#previousCb = encodeBlock(
+      this.#previousCb = encode(
         this.#writer,
         this.#blueDifferenceSamples,
         this.#chrominanceTable,
@@ -1632,7 +1788,7 @@ class JpegEncoder implements ImageEncoder {
         chrominanceDcCodes,
         chrominanceAcCodes,
       )
-      this.#previousCr = encodeBlock(
+      this.#previousCr = encode(
         this.#writer,
         this.#redDifferenceSamples,
         this.#chrominanceTable,
@@ -1644,6 +1800,7 @@ class JpegEncoder implements ImageEncoder {
       this.#mcu += 1
     }
     this.#bufferedRows = 0
+    if (this.#progressive) return
     const output = this.#writer.take()
     if (output.byteLength > 0) await this.#sink.write(output)
   }
@@ -1654,140 +1811,87 @@ class JpegEncoder implements ImageEncoder {
     if (output.byteLength > 0) await this.#sink.write(output)
   }
 
-  #progressiveDcTables(planes: ProgressivePlanes): ProgressiveDcTables {
-    const luminanceFrequencies = new Uint32Array(256)
-    const chrominanceFrequencies = new Uint32Array(256)
-    const mcusPerLine = Math.ceil(this.#width / this.#sampling.mcuWidth)
-    const mcusPerColumn = Math.ceil(this.#height / this.#sampling.rowHeight)
-    const blueDifference = planes.blueDifference
-    const redDifference = planes.redDifference
-    let previousY = 0
-    let previousCb = 0
-    let previousCr = 0
-    let mcu = 0
-    for (let mcuY = 0; mcuY < mcusPerColumn; mcuY += 1) {
-      for (let mcuX = 0; mcuX < mcusPerLine; mcuX += 1) {
-        if (this.#restartInterval > 0 && mcu > 0 && mcu % this.#restartInterval === 0) {
-          previousY = 0
-          previousCb = 0
-          previousCr = 0
-        }
-        for (let blockY = 0; blockY < this.#sampling.luminanceVertical; blockY += 1) {
-          for (let blockX = 0; blockX < this.#sampling.luminanceHorizontal; blockX += 1) {
-            const x = mcuX * this.#sampling.luminanceHorizontal + blockX
-            const y = mcuY * this.#sampling.luminanceVertical + blockY
-            const coefficient =
-              planes.luminance.coefficients[(y * planes.luminance.storageBlocksPerLine + x) * 64] ??
-              0
-            const dc = coefficient >> 1
-            const category = coefficientMagnitude(dc - previousY)
-            luminanceFrequencies[category] = (luminanceFrequencies[category] ?? 0) + 1
-            previousY = dc
-          }
-        }
-        if (!this.#grayscale) {
-          if (!blueDifference || !redDifference) {
-            throw invalidInput('Progressive JPEG chrominance coefficient storage is missing')
-          }
-          const offset = (mcuY * blueDifference.storageBlocksPerLine + mcuX) * 64
-          const cb = (blueDifference.coefficients[offset] ?? 0) >> 1
-          const cr = (redDifference.coefficients[offset] ?? 0) >> 1
-          const cbCategory = coefficientMagnitude(cb - previousCb)
-          const crCategory = coefficientMagnitude(cr - previousCr)
-          chrominanceFrequencies[cbCategory] = (chrominanceFrequencies[cbCategory] ?? 0) + 1
-          chrominanceFrequencies[crCategory] = (chrominanceFrequencies[crCategory] ?? 0) + 1
-          previousCb = cb
-          previousCr = cr
-        }
-        mcu += 1
-      }
-    }
-    const luminance = optimizedHuffmanTable(luminanceFrequencies)
-    return this.#grayscale
-      ? { luminance }
-      : { luminance, chrominance: optimizedHuffmanTable(chrominanceFrequencies) }
-  }
-
   async #writeProgressiveDcScan(planes: ProgressivePlanes, refinement: boolean): Promise<void> {
-    let luminanceCodes: HuffmanCodes = luminanceDcCodes
-    let chrominanceCodes: HuffmanCodes = chrominanceDcCodes
-    if (!refinement) {
-      const tables = this.#progressiveDcTables(planes)
-      const definitions: HuffmanTableDefinition[] = [
-        { tableClass: 0, tableId: 0, table: tables.luminance },
-      ]
-      if (tables.chrominance) {
-        chrominanceCodes = tables.chrominance
-        definitions.push({ tableClass: 0, tableId: 1, table: tables.chrominance })
-      }
-      luminanceCodes = tables.luminance
-      writeHuffmanTables(this.#writer, definitions)
+    const columns = Math.ceil(this.#width / this.#sampling.mcuWidth)
+    const rows = Math.ceil(this.#height / this.#sampling.rowHeight)
+    const frequencies = [new Uint32Array(256), new Uint32Array(256)] as const
+    const codes: [HuffmanCodes, HuffmanCodes] = [luminanceDcCodes, chrominanceDcCodes]
+    const component = (
+      plane: ProgressivePlane,
+      horizontal: number,
+      vertical: number,
+      table: 0 | 1,
+    ) => ({
+      plane,
+      horizontal,
+      vertical,
+      table,
+      previous: 0,
+    })
+    const components = [
+      component(planes[0], this.#sampling.luminanceHorizontal, this.#sampling.luminanceVertical, 0),
+    ]
+    if (planes.length === 3) {
+      components.push(component(planes[1], 1, 1, 1), component(planes[2], 1, 1, 1))
     }
-    writeScanHeader(
-      this.#writer,
-      this.#grayscale ? grayscaleScanComponents : colorScanComponents,
-      0,
-      0,
-      refinement ? 1 : 0,
-      refinement ? 0 : 1,
-    )
-    await this.#writePending(true)
-    const mcusPerLine = Math.ceil(this.#width / this.#sampling.mcuWidth)
-    const mcusPerColumn = Math.ceil(this.#height / this.#sampling.rowHeight)
-    const blueDifference = planes.blueDifference
-    const redDifference = planes.redDifference
-    let previousY = 0
-    let previousCb = 0
-    let previousCr = 0
-    let mcu = 0
-    let restart = 0
-    for (let mcuY = 0; mcuY < mcusPerColumn; mcuY += 1) {
-      for (let mcuX = 0; mcuX < mcusPerLine; mcuX += 1) {
-        if (this.#restartInterval > 0 && mcu > 0 && mcu % this.#restartInterval === 0) {
-          this.#writer.flushBits()
-          this.#writer.word(0xffd0 + (restart & 7))
-          restart += 1
-          previousY = 0
-          previousCb = 0
-          previousCr = 0
-          await this.#writePending()
+    // The first DC scan counts symbols and then writes exactly the same MCU
+    // sequence. The refinement scan only emits the remaining bit.
+    for (let pass = refinement ? 1 : 0; pass <= 1; pass++) {
+      const writing = pass === 1
+      if (writing) {
+        if (!refinement) {
+          const definitions: HuffmanTableDefinition[] = []
+          for (const id of [0, 1] as const) {
+            if (id === 1 && this.#grayscale) break
+            const table = optimizedHuffmanTable(frequencies[id])
+            codes[id] = table
+            definitions.push([id, table])
+          }
+          writeHuffmanTables(this.#writer, definitions)
         }
-        for (let blockY = 0; blockY < this.#sampling.luminanceVertical; blockY += 1) {
-          for (let blockX = 0; blockX < this.#sampling.luminanceHorizontal; blockX += 1) {
-            const x = mcuX * this.#sampling.luminanceHorizontal + blockX
-            const y = mcuY * this.#sampling.luminanceVertical + blockY
-            const coefficient =
-              planes.luminance.coefficients[(y * planes.luminance.storageBlocksPerLine + x) * 64] ??
-              0
-            if (refinement) this.#writer.bits(coefficient & 1, 1)
-            else {
-              previousY = encodeProgressiveDcFirst(
-                this.#writer,
-                coefficient,
-                previousY,
-                luminanceCodes,
-                1,
-              )
+        writeScanHeader(
+          this.#writer,
+          this.#grayscale ? grayscaleScanComponents : colorScanComponents,
+          0,
+          0,
+          refinement ? 1 : 0,
+          refinement ? 0 : 1,
+        )
+        await this.#writePending(true)
+      }
+      for (const c of components) c.previous = 0
+      let restart = 0
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < columns; x++) {
+          const mcu = y * columns + x
+          if (this.#restartInterval && mcu && mcu % this.#restartInterval === 0) {
+            for (const c of components) c.previous = 0
+            if (writing) {
+              this.#writer.restart(restart++)
+              await this.#writePending()
             }
           }
-        }
-        if (!this.#grayscale) {
-          if (!blueDifference || !redDifference) {
-            throw invalidInput('Progressive JPEG chrominance coefficient storage is missing')
+          for (const c of components) {
+            const stride = c.plane.storageBlocksPerLine
+            for (let by = 0; by < c.vertical; by++) {
+              const row = (y * c.vertical + by) * stride + x * c.horizontal
+              for (let bx = 0; bx < c.horizontal; bx++) {
+                const value = c.plane.coefficients[(row + bx) * 64] ?? 0
+                if (refinement) this.#writer.bits(value & 1, 1)
+                else if (writing)
+                  c.previous = writeDcDifference(this.#writer, value, c.previous, codes[c.table], 1)
+                else {
+                  const dc = value >> 1
+                  const size = coefficientMagnitude(dc - c.previous)
+                  const counts = frequencies[c.table]
+                  counts[size] = (counts[size] ?? 0) + 1
+                  c.previous = dc
+                }
+              }
+            }
           }
-          const offset = (mcuY * blueDifference.storageBlocksPerLine + mcuX) * 64
-          const cb = blueDifference.coefficients[offset] ?? 0
-          const cr = redDifference.coefficients[offset] ?? 0
-          if (refinement) {
-            this.#writer.bits(cb & 1, 1)
-            this.#writer.bits(cr & 1, 1)
-          } else {
-            previousCb = encodeProgressiveDcFirst(this.#writer, cb, previousCb, chrominanceCodes, 1)
-            previousCr = encodeProgressiveDcFirst(this.#writer, cr, previousCr, chrominanceCodes, 1)
-          }
+          if (writing) await this.#writePending()
         }
-        mcu += 1
-        await this.#writePending()
       }
     }
     this.#writer.flushBits()
@@ -1801,47 +1905,22 @@ class JpegEncoder implements ImageEncoder {
   ): Promise<void> {
     const successiveLow = refinement ? 0 : component.id === 1 ? 1 : 0
     const codes = progressiveAcTable(plane, refinement, successiveLow)
-    writeHuffmanTables(this.#writer, [{ tableClass: 1, tableId: component.table, table: codes }])
-    writeScanHeader(
-      this.#writer,
-      [component],
-      1,
-      63,
-      refinement ? 1 : 0,
-      refinement ? 0 : component.id === 1 ? 1 : 0,
-    )
+    writeHuffmanTables(this.#writer, [[0x10 | component.table, codes]])
+    writeScanHeader(this.#writer, [component], 1, 63, refinement ? 1 : 0, successiveLow)
     await this.#writePending(true)
     let block = 0
     let restart = 0
     for (let blockY = 0; blockY < plane.blocksPerColumn; blockY += 1) {
       for (let blockX = 0; blockX < plane.blocksPerLine; blockX += 1) {
         if (this.#restartInterval > 0 && block > 0 && block % this.#restartInterval === 0) {
-          this.#writer.flushBits()
-          this.#writer.word(0xffd0 + (restart & 7))
-          restart += 1
+          this.#writer.restart(restart++)
           await this.#writePending()
         }
         const offset = (blockY * plane.storageBlocksPerLine + blockX) * 64
         if (refinement) {
-          encodeProgressiveAcRefinement(
-            this.#writer,
-            plane.coefficients,
-            offset,
-            codes,
-            1,
-            63,
-            successiveLow,
-          )
+          encodeProgressiveAcRefinement(this.#writer, plane.coefficients, offset, codes)
         } else {
-          encodeProgressiveAcFirst(
-            this.#writer,
-            plane.coefficients,
-            offset,
-            codes,
-            1,
-            63,
-            successiveLow,
-          )
+          encodeProgressiveAcFirst(this.#writer, plane.coefficients, offset, codes, successiveLow)
         }
         block += 1
         await this.#writePending()
@@ -1854,15 +1933,12 @@ class JpegEncoder implements ImageEncoder {
   async #writeProgressiveScans(planes: ProgressivePlanes): Promise<void> {
     await this.#writeProgressiveDcScan(planes, false)
     await this.#writeProgressiveDcScan(planes, true)
-    await this.#writeProgressiveAcScan(planes.luminance, luminanceScanComponent, false)
-    if (!this.#grayscale) {
-      if (!planes.blueDifference || !planes.redDifference) {
-        throw invalidInput('Progressive JPEG chrominance coefficient storage is missing')
-      }
-      await this.#writeProgressiveAcScan(planes.blueDifference, blueDifferenceScanComponent, false)
-      await this.#writeProgressiveAcScan(planes.redDifference, redDifferenceScanComponent, false)
+    await this.#writeProgressiveAcScan(planes[0], luminanceScanComponent, false)
+    if (planes.length === 3) {
+      await this.#writeProgressiveAcScan(planes[1], blueDifferenceScanComponent, false)
+      await this.#writeProgressiveAcScan(planes[2], redDifferenceScanComponent, false)
     }
-    await this.#writeProgressiveAcScan(planes.luminance, luminanceScanComponent, true)
+    await this.#writeProgressiveAcScan(planes[0], luminanceScanComponent, true)
   }
 
   async finish(): Promise<void> {
@@ -1880,6 +1956,7 @@ class JpegEncoder implements ImageEncoder {
       }
       await this.#encodeRows()
     }
+    this.#encodeBlock = encodeBlock
     const progressivePlanes = this.#progressivePlanes
     if (progressivePlanes) {
       try {
@@ -1897,6 +1974,8 @@ class JpegEncoder implements ImageEncoder {
   }
 
   async abort(): Promise<void> {
+    this.#encodeBlock = encodeBlock
+    this.#sampled = undefined
     this.#finished = true
     this.#progressivePlanes = undefined
   }
@@ -2017,11 +2096,11 @@ export const encodeJpegIdentityComponents = (
   stream.byte(0xff)
   stream.byte(0xc4)
   stream.word(3 + luminanceDcCounts.byteLength + luminanceDcValues.byteLength)
-  writeTable(stream, 0, 0, luminanceDcCounts, luminanceDcValues)
+  writeTable(stream, 0, luminanceDcCounts, luminanceDcValues)
   stream.byte(0xff)
   stream.byte(0xc4)
   stream.word(3 + luminanceAcCounts.byteLength + luminanceAcValues.byteLength)
-  writeTable(stream, 1, 0, luminanceAcCounts, luminanceAcValues)
+  writeTable(stream, 16, luminanceAcCounts, luminanceAcValues)
   const scan = new Uint8Array(1 + channels * 2 + 3)
   scan[0] = channels
   for (let channel = 0; channel < channels; channel += 1) {

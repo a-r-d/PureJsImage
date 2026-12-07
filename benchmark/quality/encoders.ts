@@ -131,6 +131,11 @@ export async function loadEncoders(selected: readonly Format[]) {
         } else {
           add(name, (q) => input[format](q === null ? {} : { quality: q }).toBuffer())
         }
+        if (format === 'jpeg' && library === reference) {
+          add('PureJsImage TS optimized', (q) =>
+            input.jpeg(q === null ? { optimize: true } : { quality: q, optimize: true }).toBuffer(),
+          )
+        }
       }
       const raw = { width, height, channels: 3 as const }
       if (format !== 'jxl' || sharp.format.jxl.output.buffer) {

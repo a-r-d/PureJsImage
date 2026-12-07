@@ -134,8 +134,12 @@ export interface JpegEncodeOptions {
   preserveCoefficients?: boolean
   /** Drop only partial edge MCUs that would move to the left or top. */
   trimEdges?: boolean
+  /** Lossy JPEG quality, from 1 (coarsest) to 100 (finest). Defaults to 80. */
   quality?: number
   progressive?: boolean
+  /** Spend more encode time on smaller JPEGs. Baseline samples up to 1 MiB of coefficients
+   * for Huffman coding. Uses 4:4:4 at quality 95 and above unless chromaSubsampling is set. */
+  optimize?: boolean
   background?: Background
   chromaSubsampling?: '420' | '422' | '444'
   restartInterval?: number
@@ -688,6 +692,7 @@ export const validateJpegCoefficientOptions = (options: JpegEncodeOptions): void
 export const createJpegEncodeOperation = (
   options: JpegEncodeOptions,
 ): Extract<PipelineOperation, { format: 'jpeg' }> => {
+  optionalBoolean('JPEG optimize', options.optimize)
   optionalInteger('JPEG quality', options.quality, 1, 100)
   if (
     options.chromaSubsampling !== undefined &&

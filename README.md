@@ -175,6 +175,14 @@ await image
   .toFile("output.jpg");
 ```
 
+For smaller JPEGs at similar visual quality, use `.jpeg({ quality: 80, optimize: true })`.
+Quality ranges from 1 to 100 and defaults to 80. The optimized encoder uses different quantization
+steps, so the same quality number can produce a different file size and visual score. It uses 4:4:4
+chroma at quality 95 and above unless you set `chromaSubsampling`. Baseline output uses up to 1 MiB
+of coefficients to choose Huffman codes before it starts writing scan data. For larger images it
+can keep the standard codes when the first blocks show little potential for savings. Adding
+`progressive: true` uses full-image coefficient storage. Both optimized modes use TypeScript.
+
 ### Row filters and watermarks
 
 Use `blur({ sigma: 1 })` to soften an image, `grayscale()` for Rec. 709 gray bytes, or `modulate()` to adjust brightness, saturation, hue, and lightness.
@@ -605,15 +613,15 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 23.2 KiB | 8.1 KiB | 7.3 KiB |
-| Common web codecs | 792.0 KiB | 297.7 KiB | 243.2 KiB |
-| All stable codecs | 1584.1 KiB | 560.6 KiB | 447.7 KiB |
-| Scientific platform | 221.8 KiB | 67.2 KiB | 56.7 KiB |
-| All scientific readers | 1309.1 KiB | 385.2 KiB | 307.9 KiB |
+| Core API | 23.4 KiB | 8.2 KiB | 7.4 KiB |
+| Common web codecs | 795.0 KiB | 300.1 KiB | 245.3 KiB |
+| All stable codecs | 1587.2 KiB | 562.9 KiB | 449.7 KiB |
+| Scientific platform | 222.0 KiB | 67.4 KiB | 56.8 KiB |
+| All scientific readers | 1311.9 KiB | 387.1 KiB | 310.0 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
-| All Geo readers | 651.0 KiB | 199.0 KiB | 161.9 KiB |
+| All Geo readers | 653.2 KiB | 200.8 KiB | 163.5 KiB |
 
-The extracted npm package is 10.1 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 10.2 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -624,13 +632,13 @@ Generated for purejsimage 0.20.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 23.2 KiB | 8.1 KiB | 7.3 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 792.0 KiB | 297.7 KiB | 243.2 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1584.1 KiB | 560.6 KiB | 447.7 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 221.8 KiB | 67.2 KiB | 56.7 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1309.1 KiB | 385.2 KiB | 307.9 KiB |
+| Core API initial chunk | `purejsimage` | 23.4 KiB | 8.2 KiB | 7.4 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 795.0 KiB | 300.1 KiB | 245.3 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1587.2 KiB | 562.9 KiB | 449.7 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 222.0 KiB | 67.4 KiB | 56.8 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1311.9 KiB | 387.1 KiB | 310.0 KiB |
 
-The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 998.5 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
+The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1008.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
 [Complete size and footprint tables →](https://purejsimage.com/performance/#package-footprint) · [Machine-readable package metrics](benchmark/generated/package-metrics.json)
 <!-- package-metrics:bundle:end -->

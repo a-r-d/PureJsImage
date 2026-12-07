@@ -134,6 +134,7 @@ class BooleanDecoder {
   protected readonly data: Uint8Array
   protected readonly end: number
   protected offset: number
+  readonly #view: DataView
   #range = 255
   protected value: number
   // Number of buffered bits below the arithmetic range.
@@ -144,6 +145,7 @@ class BooleanDecoder {
       throw truncatedInput('VP8 boolean partition is truncated')
     }
     this.data = data
+    this.#view = new DataView(data.buffer, data.byteOffset, data.byteLength)
     this.offset = offset + 2
     this.end = offset + length
     this.value = ((data[offset] ?? 0) << 8) | (data[offset + 1] ?? 0)
@@ -188,9 +190,13 @@ class BooleanDecoder {
 
   #refill(): void {
     const offset = this.offset
-    const high = offset < this.end ? (this.data[offset] ?? 0) : 0
-    const low = offset + 1 < this.end ? (this.data[offset + 1] ?? 0) : 0
-    this.value = (this.value << 16) | (high << 8) | low
+    const word =
+      offset + 1 < this.end
+        ? this.#view.getUint16(offset)
+        : offset < this.end
+          ? (this.data[offset] ?? 0) << 8
+          : 0
+    this.value = (this.value << 16) | word
     this.#bufferedBits += 16
     this.offset += 2
   }
@@ -439,8 +445,21 @@ const decodeModeRow = (
   }
 }
 
-const probabilityIndex = (type: number, coefficient: number, context: number): number =>
-  ((type * 8 + (coefficientBands[coefficient] ?? 0)) * 3 + context) * 11
+// Lay out probability rows in coefficient scan order. Four 16-byte
+// context slots per position keep the offsets independent of the band map.
+const scanProbabilities = (source: Uint8Array): Uint8Array => {
+  const result = new Uint8Array(4 * 16 * 64)
+  for (let type = 0; type < 4; type++) {
+    for (let i = 0; i < 16; i++) {
+      const band = type * 8 + (coefficientBands[i] ?? 0)
+      for (let context = 0; context < 3; context++) {
+        const start = (band * 3 + context) * 11
+        result.set(source.subarray(start, start + 11), (type * 16 + i) * 64 + context * 16)
+      }
+    }
+  }
+  return result
+}
 
 const extraBits = [
   { base: 5, probabilities: [159] },
@@ -488,15 +507,14 @@ const decodeCoefficientBlock = (
   let coefficient = first
   let nextContext = context
   let end = 0
-  let checkEnd = true
   while (coefficient < 16) {
-    const offset = probabilityIndex(type, coefficient, nextContext)
-    if (checkEnd && decoder.bit(probabilities[offset]) === 0) break
-    if (decoder.bit(probabilities[offset + 1]) === 0) {
+    let offset = ((type * 16 + coefficient) << 6) + (nextContext << 4)
+    if (decoder.bit(probabilities[offset]) === 0) break
+    // Zero tokens advance through the scan without an intervening end-of-block bit.
+    while (decoder.bit(probabilities[offset + 1]) === 0) {
       coefficient += 1
-      nextContext = 0
-      checkEnd = false
-      continue
+      if (coefficient === 16) return end
+      offset = (type * 16 + coefficient) << 6
     }
     const magnitude =
       decoder.bit(probabilities[offset + 2]) === 0
@@ -506,7 +524,6 @@ const decodeCoefficientBlock = (
     output[outputOffset + (zigzag[coefficient] ?? 0)] = signed * factors[coefficient === 0 ? 0 : 1]
     end = coefficient + 1
     nextContext = magnitude === 1 ? 1 : 2
-    checkEnd = true
     coefficient += 1
   }
   return end
@@ -1323,6 +1340,7 @@ const convertVp8Rows = (
   first: boolean,
   last: boolean,
   kernel?: WebpKernel,
+  recycled?: Uint8Array,
 ): Uint8Array => {
   const chromaWidth = Math.ceil(width / 2)
   const chromaHeight = Math.ceil(height / 2)
@@ -1351,7 +1369,8 @@ const convertVp8Rows = (
     height,
   )
   if (accelerated) return accelerated
-  const pixels = new Uint8Array(width * height * 4)
+  const byteLength = width * height * 4
+  const pixels = recycled?.byteLength === byteLength ? recycled : new Uint8Array(byteLength)
   const yData = yPlane.data
   const uData = uPlane.data
   const vData = vPlane.data
@@ -1453,6 +1472,7 @@ export const decodeVp8 = (
       const tokenOffset = sizeTableOffset + 3 * (partitionCount - 1)
       if (tokenOffset > offset + length)
         throw truncatedInput('VP8 token partition table is truncated')
+      let scanTable: Uint8Array | undefined
       const tokenDecoders: BooleanDecoder[] = []
       const coefficientReaders: (Vp8CoefficientReader | undefined)[] = []
       let currentOffset = tokenOffset
@@ -1487,6 +1507,20 @@ export const decodeVp8 = (
       )
       // One returned RGBA band can be reused. Outstanding bands remain caller-owned.
       let recycledPixels: Uint8Array | undefined
+      const outputBand = (y: number, height: number, pixels: Uint8Array): DecodedVp8Rows => {
+        recycledPixels = undefined
+        let released = false
+        return {
+          y,
+          height,
+          pixels,
+          release() {
+            if (released) return
+            released = true
+            recycledPixels ??= pixels
+          },
+        }
+      }
       let rowHistory =
         kernel &&
         columns >= 8 &&
@@ -1564,20 +1598,7 @@ export const decodeVp8 = (
           unfilteredUAbove = rowDecoded.uAbove
           unfilteredVAbove = rowDecoded.vAbove
           const pixels = rowDecoded.pixels
-          if (pixels) {
-            recycledPixels = undefined
-            let released = false
-            yield {
-              y: (row - 1) * 16,
-              height: 16,
-              pixels,
-              release() {
-                if (released) return
-                released = true
-                recycledPixels ??= pixels
-              },
-            }
-          }
+          if (pixels) yield outputBand((row - 1) * 16, 16, pixels)
           continue
         }
         if (rowHistory) {
@@ -1635,9 +1656,10 @@ export const decodeVp8 = (
                 reader = undefined
                 coefficientReaders[partitionIndex] = undefined
               }
+              scanTable ??= scanProbabilities(probabilities)
               decodeMacroblockCoefficients(
                 tokenDecoder,
-                probabilities,
+                scanTable,
                 block,
                 quantizers,
                 leftContext,
@@ -1695,10 +1717,10 @@ export const decodeVp8 = (
         if (row > 0) {
           const outputY = (row - 1) * 16
           const outputHeight = Math.min(16, height - outputY)
-          yield {
-            y: outputY,
-            height: outputHeight,
-            pixels: convertVp8Rows(
+          yield outputBand(
+            outputY,
+            outputHeight,
+            convertVp8Rows(
               yPlane,
               uPlane,
               vPlane,
@@ -1707,8 +1729,9 @@ export const decodeVp8 = (
               row === 1,
               false,
               kernel,
+              recycledPixels,
             ),
-          }
+          )
           copyChromaRow(uPlane, 7, -1)
           copyChromaRow(vPlane, 7, -1)
           copyPlaneMacroblockRow(yPlane, 16)
@@ -1731,6 +1754,7 @@ export const decodeVp8 = (
           macroblockRows === 1,
           true,
           kernel,
+          recycledPixels,
         ),
       }
     },

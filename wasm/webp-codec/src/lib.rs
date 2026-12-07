@@ -9,7 +9,7 @@ mod vp8_rgba;
 mod vp8_row;
 mod vp8l_entropy;
 
-const ABI_VERSION: u32 = 3;
+const ABI_VERSION: u32 = 4;
 const STATUS_OK: u32 = 0;
 const ERROR_ARGUMENT: u32 = 1;
 const ERROR_MODE: u32 = 2;
@@ -119,6 +119,9 @@ fn average(first: u32, second: u32) -> u32 {
 
 #[inline(always)]
 fn select(left: u32, top: u32, top_left: u32) -> u32 {
+    if left == top {
+        return left;
+    }
     let diagonal_blue = channel(top_left, 0);
     let diagonal_green = channel(top_left, 8);
     let diagonal_red = channel(top_left, 16);
@@ -138,6 +141,61 @@ fn select(left: u32, top: u32, top_left: u32) -> u32 {
     }
 }
 
+#[inline(always)]
+fn gradient<const HALF: bool>(left: u32, top: u32, diagonal: u32) -> u32 {
+    let base = if HALF { average(left, top) } else { left };
+    let component = |shift| {
+        let value = channel(base, shift);
+        let delta = if HALF {
+            (value - channel(diagonal, shift)) / 2
+        } else {
+            channel(top, shift) - channel(diagonal, shift)
+        };
+        clamp_byte(value + delta)
+    };
+    pack(component(24), component(16), component(8), component(0))
+}
+
+#[cfg(feature = "simd")]
+fn restore_gradient<const HALF: bool>(row: &mut [u32], previous: &[u32], start: usize, end: usize) {
+    use core::arch::wasm32::{
+        i16x8_add, i16x8_shr, i16x8_sub, u8x16_add, u8x16_narrow_i16x8, u16x8_extend_low_u8x16,
+        u16x8_shr, u32x4_extract_lane, u32x4_splat,
+    };
+
+    let widen = |pixel| u16x8_extend_low_u8x16(u32x4_splat(pixel));
+    let mut left = widen(row[start - 1]);
+    let mut diagonal = widen(previous[start - 1]);
+    for (pixel, &above) in row[start..end].iter_mut().zip(&previous[start..end]) {
+        let top = widen(above);
+        let sum = i16x8_add(left, top);
+        let gradient = if HALF {
+            let base = u16x8_shr(sum, 1);
+            let delta = i16x8_sub(base, diagonal);
+            // Correct the arithmetic shift to truncate negative odd deltas toward zero.
+            i16x8_add(base, i16x8_shr(i16x8_add(delta, u16x8_shr(delta, 15)), 1))
+        } else {
+            i16x8_sub(sum, diagonal)
+        };
+        let predicted = u8x16_narrow_i16x8(gradient, gradient);
+        let restored = u8x16_add(predicted, u32x4_splat(*pixel));
+        *pixel = u32x4_extract_lane::<0>(restored);
+        left = u16x8_extend_low_u8x16(restored);
+        diagonal = top;
+    }
+}
+
+#[cfg(not(feature = "simd"))]
+fn restore_gradient<const HALF: bool>(row: &mut [u32], previous: &[u32], start: usize, end: usize) {
+    let mut left = row[start - 1];
+    let mut diagonal = previous[start - 1];
+    for (pixel, &top) in row[start..end].iter_mut().zip(&previous[start..end]) {
+        left = add_packed(*pixel, gradient::<HALF>(left, top, diagonal));
+        *pixel = left;
+        diagonal = top;
+    }
+}
+
 fn predictor(mode: u32, left: u32, top: u32, top_left: u32, top_right: u32) -> Option<u32> {
     match mode {
         0 => Some(0xff00_0000),
@@ -152,21 +210,8 @@ fn predictor(mode: u32, left: u32, top: u32, top_left: u32, top_right: u32) -> O
         9 => Some(average(top, top_right)),
         10 => Some(average(average(left, top_left), average(top, top_right))),
         11 => Some(select(left, top, top_left)),
-        12 => Some(pack(
-            clamp_byte(channel(left, 24) + channel(top, 24) - channel(top_left, 24)),
-            clamp_byte(channel(left, 16) + channel(top, 16) - channel(top_left, 16)),
-            clamp_byte(channel(left, 8) + channel(top, 8) - channel(top_left, 8)),
-            clamp_byte(channel(left, 0) + channel(top, 0) - channel(top_left, 0)),
-        )),
-        13 => {
-            let base = average(left, top);
-            Some(pack(
-                clamp_byte(channel(base, 24) + (channel(base, 24) - channel(top_left, 24)) / 2),
-                clamp_byte(channel(base, 16) + (channel(base, 16) - channel(top_left, 16)) / 2),
-                clamp_byte(channel(base, 8) + (channel(base, 8) - channel(top_left, 8)) / 2),
-                clamp_byte(channel(base, 0) + (channel(base, 0) - channel(top_left, 0)) / 2),
-            ))
-        }
+        12 => Some(gradient::<false>(left, top, top_left)),
+        13 => Some(gradient::<true>(left, top, top_left)),
         _ => None,
     }
 }
@@ -617,30 +662,49 @@ pub extern "C" fn webp_vp8l_inverse_predictor(
             }
             return Ok(());
         }
-        for x in 1..width as usize {
-            let predicted = if y == 0 {
-                row[x - 1]
-            } else {
-                let previous = previous.ok_or(ERROR_ARGUMENT)?;
-                let mode_index = (x >> size_bits) as usize;
-                if mode_index >= modes.len() {
-                    return Err(ERROR_ARGUMENT);
+        let Some(previous) = previous else {
+            let mut left = row[0];
+            for pixel in &mut row[1..] {
+                left = add_packed(*pixel, left);
+                *pixel = left;
+            }
+            return Ok(());
+        };
+        let mut x = 1;
+        while x < row.len() {
+            let tile = x >> size_bits;
+            let end = row.len().min((tile + 1) << size_bits);
+            let mode = (modes.get(tile).ok_or(ERROR_ARGUMENT)? >> 8) & 255;
+            match mode {
+                1 => {
+                    let mut left = row[x - 1];
+                    for pixel in &mut row[x..end] {
+                        left = add_packed(*pixel, left);
+                        *pixel = left;
+                    }
                 }
-                let mode = (modes[mode_index] >> 8) & 255;
-                predictor(
-                    mode,
-                    row[x - 1],
-                    previous[x],
-                    previous[x - 1],
-                    if x + 1 == width as usize {
-                        row[0]
-                    } else {
-                        previous[x + 1]
-                    },
-                )
-                .ok_or(ERROR_MODE)?
-            };
-            row[x] = add_packed(row[x], predicted);
+                2 => {
+                    for (pixel, &top) in row[x..end].iter_mut().zip(&previous[x..end]) {
+                        *pixel = add_packed(*pixel, top);
+                    }
+                }
+                12 => restore_gradient::<false>(row, previous, x, end),
+                13 => restore_gradient::<true>(row, previous, x, end),
+                _ => {
+                    for i in x..end {
+                        let top_right = if i + 1 == row.len() {
+                            row[0]
+                        } else {
+                            previous[i + 1]
+                        };
+                        let predicted =
+                            predictor(mode, row[i - 1], previous[i], previous[i - 1], top_right)
+                                .ok_or(ERROR_MODE)?;
+                        row[i] = add_packed(row[i], predicted);
+                    }
+                }
+            }
+            x = end;
         }
         Ok(())
     })();

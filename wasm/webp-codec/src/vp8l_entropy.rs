@@ -47,26 +47,31 @@ impl Bits<'_> {
         if bits > 8 || root >= tables.len() {
             return Err(ERROR_ARGUMENT);
         }
-        let mut entry = *tables
-            .get(root + self.peek(bits) as usize)
-            .ok_or(ERROR_ARGUMENT)?;
-        let mut consumed = 0;
-        if entry & 31 == 16 {
-            self.consume(bits)?;
-            consumed = bits;
-            while entry & 31 == 16 && consumed < 15 {
-                let index = (entry >> 5) as usize + self.peek(1) as usize;
-                self.consume(1)?;
-                consumed += 1;
-                entry = *tables.get(index).ok_or(ERROR_ARGUMENT)?;
-            }
+        if bits == 0 {
+            return Ok(tables[root]);
         }
-        let length = entry & 31;
-        if entry < 32 || length > 15 || length < consumed {
+        let window = self.peek(15);
+        let mut entry = *tables
+            .get(root + (window & ((1 << bits) - 1)) as usize)
+            .ok_or(ERROR_ARGUMENT)?;
+        let mut depth = bits;
+        while entry & 15 == 0 {
+            if entry == 0 || entry > u16::MAX as u32 || depth >= 15 {
+                return Err(ERROR_ARGUMENT);
+            }
+            let child = (entry >> 3) + ((window >> depth) & 1);
+            entry = *tables.get(root + child as usize).ok_or(ERROR_ARGUMENT)?;
+            depth += 1;
+        }
+        let length = entry & 15;
+        if entry > u16::MAX as u32
+            || (depth > bits && length != depth)
+            || (depth == bits && length > bits)
+        {
             return Err(ERROR_ARGUMENT);
         }
-        self.consume(length - consumed)?;
-        Ok((entry >> 5) - 1)
+        self.consume(length)?;
+        Ok(entry >> 4)
     }
 
     fn prefix(&mut self, prefix: u32) -> Result<u32, u32> {

@@ -1082,6 +1082,7 @@ interface JpegEncoderPool {
 interface RawEncoderOptions {
   readonly background?: unknown
   readonly chromaSubsampling?: unknown
+  readonly optimize?: unknown
   readonly progressive?: unknown
   readonly quality?: unknown
   readonly restartInterval?: unknown
@@ -1121,6 +1122,7 @@ const encoderConfiguration = (request: EncodeRequest): EncoderConfiguration | un
     !Number.isInteger(quality) ||
     quality < 1 ||
     quality > 100 ||
+    (rawOptions.optimize !== undefined && rawOptions.optimize !== false) ||
     progressive !== false ||
     (chromaSubsampling !== '420' && chromaSubsampling !== '422' && chromaSubsampling !== '444') ||
     typeof restartInterval !== 'number' ||

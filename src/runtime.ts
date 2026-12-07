@@ -11,6 +11,19 @@ export interface TemporaryStoreOptions {
   readonly prefix: string
 }
 
+type DeflateWriteDone = (error?: Error | null) => void
+
+/** Gather queued input. The first write is always submitted individually. */
+export interface DeflateInputBatch {
+  /** The whole input fits within one non-flushing compression block. */
+  readonly singleBlock: boolean
+  write(
+    entries: readonly { readonly chunk: Uint8Array }[],
+    submit: (bytes: Uint8Array, done: DeflateWriteDone) => void,
+    done: DeflateWriteDone,
+  ): void
+}
+
 export interface DeflateOptions {
   readonly level: number
   readonly strategy: 'default' | 'rle'
@@ -33,6 +46,9 @@ export interface ImageRuntime {
     options: DeflateOptions,
     onData: (chunk: Uint8Array) => Promise<void>,
     inputBlockBytes?: number,
+    buffering?: DeflateInputBatch,
+    /** Receive larger native output pages and restore the original sink boundaries. */
+    framedOutput?: (output: Uint8Array) => Promise<void>,
   ): DeflateEncoder
   createParallelDeflateEncoder?(
     options: DeflateOptions,

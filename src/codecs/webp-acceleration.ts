@@ -11,8 +11,6 @@ export type HuffmanCode =
       readonly maximumSymbol: number
       readonly lookup: Uint16Array
       readonly lookupBits: number
-      readonly symbols: ReadonlyMap<number, number>
-      readonly maximumLength: number
     }
 
 export interface PrefixGroup {

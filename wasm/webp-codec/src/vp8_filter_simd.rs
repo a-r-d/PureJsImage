@@ -28,11 +28,15 @@ pub(super) fn edge<const VERTICAL: bool>(
     outer: bool,
 ) {
     let origin = if VERTICAL { q - 4 } else { q - 4 * stride };
+    // This eight-row footprint bounds every eight-byte lane load and store below.
+    // The row decoder validates the stride and dimensions before reaching this kernel.
+    let footprint = &mut data[origin..origin + 7 * stride + 8];
     let load = |i: usize| {
-        let a = &data[origin + i * stride..][..8];
-        let b = &data[origin + (i + 1) * stride..][..8];
-        // SAFETY: each of these bounded slices contains the eight bytes loaded.
-        unsafe { v128_load64_lane::<1>(v128_load64_zero(a.as_ptr().cast()), b.as_ptr().cast()) }
+        // SAFETY: i is 0, 2, 4 or 6. Both rows fit the checked footprint.
+        unsafe {
+            let first = footprint.as_ptr().add(i * stride);
+            v128_load64_lane::<1>(v128_load64_zero(first.cast()), first.add(stride).cast())
+        }
     };
     let rows = [load(0), load(2), load(4), load(6)];
     let [a, b, c, d] = if VERTICAL { transpose(rows) } else { rows };
@@ -107,12 +111,15 @@ pub(super) fn edge<const VERTICAL: bool>(
     ];
     let rows = if VERTICAL { transpose(output) } else { output };
     for (i, pair) in rows.into_iter().enumerate() {
-        let off = origin + 2 * i * stride;
-        if VERTICAL || i != 0 {
-            data[off..][..8].copy_from_slice(&u64x2_extract_lane::<0>(pair).to_le_bytes());
-        }
-        if VERTICAL || i != 3 {
-            data[off + stride..][..8].copy_from_slice(&u64x2_extract_lane::<1>(pair).to_le_bytes());
+        // SAFETY: i is in 0..4. Both eight-byte stores fit the checked footprint.
+        unsafe {
+            let first = footprint.as_mut_ptr().add(2 * i * stride);
+            if VERTICAL || i != 0 {
+                v128_store64_lane::<0>(pair, first.cast());
+            }
+            if VERTICAL || i != 3 {
+                v128_store64_lane::<1>(pair, first.add(stride).cast());
+            }
         }
     }
 }

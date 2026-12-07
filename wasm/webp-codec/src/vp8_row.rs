@@ -11,8 +11,6 @@ use super::{
 // the packed loop-filter parameters.
 const HEADER: usize = 48 * 4;
 const BLOCK: usize = 30; // Y/UV/segment/skip, 16 submodes, 9 above contexts, nonzero
-const TILE_STRIDE: usize = 24;
-const TILE_PLANE: usize = 17 * TILE_STRIDE;
 
 fn word(bytes: &[u8], index: usize) -> u32 {
     let i = index * 4;
@@ -22,50 +20,37 @@ fn set_word(bytes: &mut [u8], index: usize, value: u32) {
     bytes[index * 4..index * 4 + 4].copy_from_slice(&value.to_le_bytes());
 }
 
-fn borders(
-    dst: &mut [u8],
-    plane: &[u8],
+// The row transaction owns these padded planes. Interior blocks already
+// have their left and upper prediction samples in their final positions.
+fn prepare_borders(
+    plane: &mut [u8],
     stride: usize,
     size: usize,
-    col: usize,
     first: bool,
+    left: bool,
     mode: u8,
 ) {
-    let x = col * size;
-    dst[..size + 5].copy_from_slice(&plane[x..x + size + 5]);
-    for y in 0..size {
-        dst[(y + 1) * TILE_STRIDE] = if col != 0 {
-            plane[(y + 1) * stride + x]
-        } else if !first && mode == 0 {
-            plane[x + 1 + y]
-        } else {
-            129
-        };
-    }
-    if col == 0 {
-        dst[0] = if !first && mode == 0 { plane[0] } else { 129 };
+    if left {
+        if first || mode != 0 {
+            plane[0] = 129;
+        }
+        for y in 0..size {
+            plane[(y + 1) * stride] = if !first && mode == 0 {
+                plane[1 + y]
+            } else {
+                129
+            };
+        }
     }
     if first {
-        if col > 0 && mode == 0 {
-            // Top-row DC substitutes the left edge for the unavailable top.
+        if !left && mode == 0 {
             for y in 0..size {
-                dst[1 + y] = dst[(y + 1) * TILE_STRIDE];
+                plane[1 + y] = plane[(y + 1) * stride];
             }
         } else {
-            dst[..size + 1].fill(127);
+            plane[..size + 1].fill(127);
         }
-        dst[size + 1..size + 5].fill(127);
-    }
-}
-
-fn commit_tile(src: &[u8], plane: &mut [u8], stride: usize, size: usize, col: usize) {
-    for y in 0..size {
-        let start = (y + 1) * stride + col * size + 1;
-        plane[start..start + size].copy_from_slice(&src[(y + 1) * TILE_STRIDE + 1..][..size]);
-        // The left border is needed as above-left on the next macroblock row.
-        if col == 0 {
-            plane[start - 1] = src[(y + 1) * TILE_STRIDE];
-        }
+        plane[size + 1..size + 5].fill(127);
     }
 }
 
@@ -140,7 +125,6 @@ pub extern "C" fn webp_vp8_row(
         let up = &mut u_full[8 * cs..];
         let vp = &mut v_full[8 * cs..];
         let mut state = [0_u32; 454];
-        let mut tile = [0_u8; vp8_predict::TILE_BYTES];
         for i in 0..3 {
             state[i] = word(header, i);
         }
@@ -217,24 +201,17 @@ pub extern "C" fn webp_vp8_row(
             for i in 0..9 {
                 cfg[20 + i] = state[20 + i] as u8;
             }
-            tile[..16].copy_from_slice(&cfg[4..20]);
-            let (y, other) = tile[16..].split_at_mut(TILE_PLANE);
-            let (u, v) = other.split_at_mut(TILE_PLANE);
-            borders(y, yp, ys, 16, col, first != 0, ym);
-            borders(u, up, cs, 8, col, first != 0, uv);
-            borders(v, vp, cs, 8, col, first != 0, uv);
-            vp8_predict::predict(
-                &state,
-                &mut tile,
-                u32::from(ym),
-                u32::from(uv),
-                u32::from(col + 1 == cols),
-            )?;
-            let (y, other) = tile[16..].split_at(TILE_PLANE);
-            let (u, v) = other.split_at(TILE_PLANE);
-            commit_tile(y, yp, ys, 16, col);
-            commit_tile(u, up, cs, 8, col);
-            commit_tile(v, vp, cs, 8, col);
+            let modes = &cfg[4..20];
+            let right = col + 1 == cols;
+            let y = &mut yp[col * 16..];
+            let u = &mut up[col * 8..];
+            let v = &mut vp[col * 8..];
+            prepare_borders(y, ys, 16, first != 0, col == 0, ym);
+            prepare_borders(u, cs, 8, first != 0, col == 0, uv);
+            prepare_borders(v, cs, 8, first != 0, col == 0, uv);
+            vp8_predict::predict_plane(&state, modes, y, ys, 0, ym, right);
+            vp8_predict::predict_plane(&state, modes, u, cs, 1, uv, right);
+            vp8_predict::predict_plane(&state, modes, v, cs, 2, uv, right);
             col += 1;
         }
         if col == cols {

@@ -19,8 +19,10 @@ import { crc32 } from '../src/codecs/crc32.ts'
 import { acceleratePngCodec, type PngDecodeAcceleration } from '../src/codecs/png.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { createNodeImageLibrary } from '../src/node-image.ts'
+import { nodePlatform } from '../src/node-platform.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import type { PixelBlock, PixelFormat } from '../src/pixel.ts'
+import type { ImageRuntime } from '../src/runtime.ts'
 import type { ImageSink } from '../src/sink.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
@@ -363,12 +365,13 @@ const createEncoder = async (
   width: number,
   height: number,
   compressionLevel = 6,
+  runtime = nodeRuntime,
 ): Promise<ImageEncoder> => {
   const encoder = await codec.createEncoder?.(sink, {
     height,
     options: { compressionLevel },
     pixelFormat: format,
-    runtime: nodeRuntime,
+    runtime,
     width,
   })
   if (!encoder) throw new Error('PNG encoder is unavailable')
@@ -398,6 +401,93 @@ const encode = async (
   await encoder.finish()
   return sink.toUint8Array()
 }
+
+const ordinaryDeflateRuntime: ImageRuntime = {
+  ...nodeRuntime,
+  createDeflateEncoder: (options, onData, hint) =>
+    nodeRuntime.createDeflateEncoder(options, onData, hint),
+}
+
+const writeNoiseRows = async (
+  encoder: ImageEncoder,
+  format: 'rgb8' | 'rgba8',
+  width: number,
+  height: number,
+  bandRows: number,
+): Promise<void> => {
+  const stride = width * channelCount(format)
+  const band = new Uint8Array(bandRows * stride)
+  let state = 991
+  for (let y = 0; y < height; y += bandRows) {
+    const rows = Math.min(bandRows, height - y)
+    for (let i = 0; i < rows * stride; i++) {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+      band[i] = state >>> 24
+    }
+    await encoder.write({ data: band, x: 0, y, width, height: rows, stride, format })
+  }
+}
+
+it('preserves every IDAT boundary for tiny images, short rows and wide output pages', async () => {
+  const accelerated = createWasmPngAccelerator({ minimumEncodePixels: 1 }).accelerate(pngCodec)
+  // 41 filtered 400-pixel rows reach the default 64 KiB high-water mark.
+  for (const [format, width, height, rows] of [
+    ['rgba8', 64, 24, 1],
+    ['rgba8', 400, 82, 1],
+    ['rgba8', 400, 83, 1],
+    ['rgba8', 400, 84, 1],
+    ['rgba8', 400, 99, 1],
+    ['rgba8', 1204, 97, 32],
+    ['rgb8', 2400, 65, 16],
+  ] as const) {
+    const expected = new Uint8ArraySink()
+    const ordinary = await createEncoder(
+      pngCodec,
+      expected,
+      format,
+      width,
+      height,
+      6,
+      ordinaryDeflateRuntime,
+    )
+    await writeNoiseRows(ordinary, format, width, height, rows)
+    await ordinary.finish()
+    for (const codec of [pngCodec, accelerated]) {
+      const collected = nodePlatform.createCollectedOutput()
+      const encoder = await createEncoder(codec, collected.sink, format, width, height)
+      await writeNoiseRows(encoder, format, width, height, rows)
+      await encoder.finish()
+      await collected.sink.close()
+      expect(collected.result().equals(expected.toUint8Array())).toBe(true)
+    }
+  }
+})
+
+it('preserves an external sink failure in the middle of the compressed image', async () => {
+  const reason = new Error('sink rejected IDAT')
+  const accelerated = createWasmPngAccelerator({ minimumEncodePixels: 1 }).accelerate(pngCodec)
+  for (const codec of [pngCodec, accelerated]) {
+    for (const runtime of [ordinaryDeflateRuntime, nodeRuntime]) {
+      const sink = new Uint8ArraySink()
+      let count = 0
+      const refusing: ImageSink = {
+        write: async (chunk) => {
+          if (++count === 88) throw reason
+          await sink.write(chunk)
+        },
+        close: () => sink.close(),
+        abort: (error) => sink.abort(error),
+      }
+      const encoder = await createEncoder(codec, refusing, 'rgba8', 1204, 97, 6, runtime)
+      try {
+        await expect(writeNoiseRows(encoder, 'rgba8', 1204, 97, 32)).rejects.toBe(reason)
+        expect(count).toBe(88)
+      } finally {
+        await encoder.abort?.(reason)
+      }
+    }
+  }
+})
 
 const expectedRgba = (format: SupportedFormat['format'], width: number, height: number): Buffer => {
   const output = Buffer.alloc(width * height * 4)
@@ -684,6 +774,16 @@ describe('Rust/WASM PNG accelerator', () => {
         expect(decoded.data).toEqual(expectedRgba(format.format, 47, 69))
       }
       expect(loads).toBe(1)
+    },
+  )
+
+  it.each(artifactCases)(
+    'preserves complete PNG bytes across recycled large blocks using the $kind encoder',
+    async ({ kind, url }) => {
+      const accelerated = acceleratedWithArtifact(kind, url, 'encode')
+      const reference = await encode(pngCodec, 'rgba8', 1204, 181)
+      const actual = await encode(accelerated, 'rgba8', 1204, 181)
+      expect(Buffer.from(actual).equals(reference)).toBe(true)
     },
   )
 

@@ -193,6 +193,49 @@ describe('PNG palette output', () => {
     expect(await encode(7)).toEqual(single)
   })
 
+  it.each(['rgb8', 'rgba8'] as const)(
+    'preserves indexed bytes across zero and strided %s blocks',
+    async (format) => {
+      const width = 131
+      const height = 139
+      const channels = format === 'rgba8' ? 4 : 3
+      const encode = async (padding: number, firstBlack: boolean): Promise<Buffer> => {
+        const sink = new Uint8ArraySink()
+        const encoder = await pngCodec.createEncoder?.(sink, {
+          width,
+          height,
+          pixelFormat: format,
+          options: {},
+          runtime: nodeRuntime,
+        })
+        if (!encoder) throw new Error('PNG encoder is unavailable')
+        const stride = width * channels + padding
+        for (let y = 0; y < height; y += 17) {
+          const rows = Math.min(17, height - y)
+          const data = new Uint8Array(stride * rows)
+          for (let row = 0; row < rows; row += 1) {
+            for (let x = 0; x < width; x += 1) {
+              if ((!firstBlack && y + row === 0) || y + row >= 68) {
+                const color = logo(x, y + row)
+                data.set(color.slice(0, channels), row * stride + x * channels)
+              }
+            }
+            data.fill(0x71, row * stride + width * channels, (row + 1) * stride)
+          }
+          await encoder.write({ data, format, height: rows, stride, width, x: 0, y })
+          data.fill(0xe7)
+        }
+        await encoder.finish()
+        return Buffer.from(sink.toUint8Array())
+      }
+      for (const firstBlack of [true, false]) {
+        const padded = await encode(7, firstBlack)
+        expect(header(padded).colorType).toBe(3)
+        expect((await encode(0, firstBlack)).equals(padded)).toBe(true)
+      }
+    },
+  )
+
   it('rejects a palette option that is not a boolean', async () => {
     await expect(
       pngCodec.createEncoder?.(new Uint8ArraySink(), {

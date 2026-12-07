@@ -390,6 +390,8 @@ export class Image<Input, Output extends Uint8Array> {
         createJpegEncodeOperation({
           ...('quality' in options &&
             options.quality !== undefined && { quality: options.quality }),
+          ...('optimize' in options &&
+            options.optimize !== undefined && { optimize: options.optimize }),
           ...('progressive' in options &&
             options.progressive !== undefined && { progressive: options.progressive }),
           ...('background' in options &&

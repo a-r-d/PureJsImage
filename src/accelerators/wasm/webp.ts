@@ -14,7 +14,7 @@ import type {
 } from '../../codecs/webp-acceleration.ts'
 import { vp8RowBlockBytes } from '../../codecs/webp-acceleration.ts'
 
-const abiVersion = 3
+const abiVersion = 4
 const wasmPageBytes = 65_536
 const defaultMinimumPixels = 16_384
 const defaultMinimumEncodePixels = 16_384
@@ -128,42 +128,34 @@ const copyPredictedPixels = (
 // through pairs of child entries. A fixed cap bounds setup for complex trees.
 const entropyTables = (request: Vp8lEntropyRequest): Uint32Array | undefined => {
   const { groups, distances } = request
-  const words: number[] = Array.from(distances)
-  const headers = words.length
-  words.length += groups.length * 10
-  let header = headers
-  for (const group of groups) {
-    for (const code of [group.green, group.red, group.blue, group.alpha, group.distance]) {
-      if (words.length >= 32768) return undefined
-      const root = words.length
-      words[header++] = root
-      words[header++] = code.singleSymbol !== undefined ? 0 : code.lookupBits
-      if (code.singleSymbol !== undefined) {
-        words.push((code.singleSymbol + 1) << 5)
-        continue
-      }
-      if (words.length + code.lookup.length > 32768) return undefined
-      for (const entry of code.lookup) {
-        words.push(entry === 0 ? 0 : (((entry >>> 4) + 1) << 5) | (entry & 15))
-      }
-      for (const [key, symbol] of code.symbols) {
-        const length = 31 - Math.clz32(key)
-        let slot = root + (key & (code.lookup.length - 1))
-        for (let bit = code.lookupBits; bit < length; bit += 1) {
-          let entry = words[slot] ?? 0
-          if (entry === 0) {
-            if (words.length + 2 > 32768) return undefined
-            entry = (words.length << 5) | 16
-            words[slot] = entry
-            words.push(0, 0)
-          }
-          slot = (entry >>> 5) + ((key >>> bit) & 1)
-        }
-        words[slot] = ((symbol + 1) << 5) | length
-      }
+  const headers = distances.length + groups.length * 10
+  let total = headers
+  const codes = groups.flatMap(({ green, red, blue, alpha, distance }) => [
+    green,
+    red,
+    blue,
+    alpha,
+    distance,
+  ])
+  for (const code of codes) total += code.singleSymbol === undefined ? code.lookup.length : 1
+  if (total > 32768) return undefined
+
+  const words = new Uint32Array(total)
+  words.set(distances)
+  let header = distances.length
+  let root = headers
+  for (const code of codes) {
+    words[header++] = root
+    if (code.singleSymbol !== undefined) {
+      words[header++] = 0
+      words[root++] = code.singleSymbol
+    } else {
+      words[header++] = code.lookupBits
+      words.set(code.lookup, root)
+      root += code.lookup.length
     }
   }
-  return Uint32Array.from(words)
+  return words
 }
 
 const createKernel = (

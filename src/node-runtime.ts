@@ -3,20 +3,14 @@ import type { FileHandle } from 'node:fs/promises'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { getDefaultHighWaterMark } from 'node:stream'
-import {
-  constants,
-  createDeflate,
-  createInflate,
-  type Deflate,
-  deflateSync,
-  type ZlibOptions,
-} from 'node:zlib'
+import { constants, createDeflate, createInflate, deflateSync, type ZlibOptions } from 'node:zlib'
 
 import { ImageError, invalidInput, limitExceeded } from './errors.ts'
 import { MemoryTemporaryStore } from './memory-temporary-store.ts'
 import type { NodeImageLibraryOptions } from './node-options.ts'
 import type {
   DeflateEncoder,
+  DeflateInputBatch,
   DeflateOptions,
   ImageRuntime,
   TemporaryStore,
@@ -233,9 +227,12 @@ const createTemporaryStoreFactory = (
   }
 }
 
+const streamError = (reason: unknown, message: string): Error =>
+  reason instanceof Error ? reason : new Error(message)
+
 const zlibOptions = (options: DeflateOptions): ZlibOptions => ({
   level: options.level,
-  strategy: options.strategy === 'rle' ? constants.Z_RLE : constants.Z_DEFAULT_STRATEGY,
+  strategy: options.strategy === 'rle' ? constants.Z_RLE : undefined,
 })
 
 // Use the same zlib wrapper and checksum validation as Node's DecompressionStream.
@@ -257,7 +254,7 @@ export async function* inflatePng(
       inflater.end()
     } catch (error) {
       feedError = error
-      inflater.destroy(error instanceof Error ? error : new Error('PNG inflate source failed'))
+      inflater.destroy(streamError(error, 'PNG inflate source failed'))
     }
   })()
   let decodedBytes = 0
@@ -285,111 +282,125 @@ export async function* inflatePng(
 
 const deflateFinished = (): Error => new Error('Deflate encoder is already finished')
 
-class NodeDeflateEncoder implements DeflateEncoder {
-  readonly ownedInput?: DeflateEncoder
-  readonly #deflater: Deflate
-  readonly #completion: Promise<void>
-  #finished = false
+// This bundled software zlib was qualified for the short input and wide output policies.
+const supportsPngBuffering =
+  process.arch === 'x64' &&
+  process.versions.zlib === '1.3.1-e00f703' &&
+  process.config.variables.node_shared_zlib === false
 
-  constructor(
-    options: DeflateOptions,
-    onData: (chunk: Uint8Array) => Promise<void>,
-    inputBlockBytes?: number,
-  ) {
-    // A write at the high-water mark waits for drain. Leave room for one
-    // filtered block while the pipeline produces the next, up to 128 KiB.
-    const writableHighWaterMark =
-      inputBlockBytes !== undefined &&
-      Number.isSafeInteger(inputBlockBytes) &&
-      inputBlockBytes >= getDefaultHighWaterMark(false) &&
-      inputBlockBytes < 128 * 1024
-        ? inputBlockBytes + 1
-        : undefined
-    const streamOptions = { ...zlibOptions(options), writableHighWaterMark }
-    const deflater = createDeflate(streamOptions)
-    this.#deflater = deflater
-    this.#completion = new Promise((resolve, reject) => {
-      let writes = Promise.resolve()
-      deflater.on('data', (chunk: unknown) => {
-        deflater.pause()
-        if (!(chunk instanceof Uint8Array)) {
-          reject(invalidInput('Deflate compressor returned invalid data'))
-          return
-        }
-        writes = writes.then(() => onData(chunk))
-        writes.then(
-          () => deflater.resume(),
-          (error: unknown) => {
-            reject(error)
-            deflater.destroy(error instanceof Error ? error : new Error('Deflate output failed'))
-          },
-        )
+const createDeflateEncoder = (
+  options: DeflateOptions,
+  onData: (chunk: Uint8Array) => Promise<void>,
+  inputBlockBytes = 0,
+  buffering?: DeflateInputBatch,
+  framedOutput?: (output: Uint8Array) => Promise<void>,
+): DeflateEncoder => {
+  // A write at the high-water mark waits for drain. Leave room for one
+  // filtered block while the pipeline produces the next, up to 128 KiB.
+  const writableHighWaterMark =
+    Number.isSafeInteger(inputBlockBytes) &&
+    inputBlockBytes >= getDefaultHighWaterMark(false) &&
+    inputBlockBytes < 128 * 1024
+      ? inputBlockBytes + 1
+      : undefined
+  const wideOutput = supportsPngBuffering && framedOutput
+  const streamOptions = {
+    ...zlibOptions(options),
+    writableHighWaterMark,
+    chunkSize: wideOutput ? 256 * 1024 : undefined,
+  }
+  const deflater = createDeflate(streamOptions)
+  const completion = new Promise<void>((resolve, reject) => {
+    let writes = Promise.resolve()
+    deflater.on('data', (chunk: unknown) => {
+      deflater.pause()
+      writes = writes.then(() => {
+        if (!(chunk instanceof Uint8Array))
+          throw invalidInput('Deflate compressor returned invalid data')
+        return (wideOutput || onData)(chunk)
       })
-      deflater.once('error', (error: unknown) => reject(error))
-      deflater.once('end', () => writes.then(resolve, reject))
+      writes.then(
+        () => deflater.resume(),
+        (error: unknown) => {
+          reject(error)
+          deflater.destroy(streamError(error, 'Deflate output failed'))
+        },
+      )
     })
-    if ((inputBlockBytes ?? 0) >= 128 * 1024) {
-      // The native queue is too small for a full PNG batch. Give the producer one block of lookahead.
-      let pending: Promise<void> | undefined
-      let spare: Uint8Array | undefined
-      let lookaheadBytes = 128 * 1024
-      const release = () => {
+    deflater.once('error', reject)
+    deflater.once('end', () => resolve(writes))
+  })
+
+  if (supportsPngBuffering && buffering) {
+    const vector: NonNullable<typeof deflater._writev> = (entries, done) =>
+      buffering.write(entries, (bytes, next) => deflater._write(bytes, 'binary', next), done)
+    // Writable selects a vector at the end of its running write. A real drain
+    // keeps the queued inputs non-final. Tiny inputs fit in one final block.
+    Object.defineProperty(deflater, '_writev', {
+      get: () => (deflater.writableNeedDrain || buffering.singleBlock ? vector : undefined),
+    })
+  }
+  let finished = false
+  const writer: DeflateEncoder = {
+    async write(data) {
+      if (finished) throw deflateFinished()
+      if (!deflater.write(data)) await once(deflater, 'drain')
+    },
+    async finish() {
+      if (finished) throw deflateFinished()
+      finished = true
+      deflater.end()
+      await completion
+    },
+    async abort(reason) {
+      finished = true
+      deflater.destroy(streamError(reason, 'Deflate aborted'))
+      try {
+        await completion
+      } catch {
+        // The pipeline reports the original operation failure.
+      }
+    },
+  }
+  if (!(inputBlockBytes >= 128 * 1024)) return writer
+
+  // The native queue is too small for a full PNG batch. Give the producer one block of lookahead.
+  let pending: Promise<void> | undefined
+  let spare: Uint8Array | undefined
+  let lookaheadBytes = 128 * 1024
+  const release = () => {
+    spare = undefined
+  }
+  completion.then(release, release)
+  return {
+    ...writer,
+    ownedInput: {
+      inputBuffer(length) {
+        lookaheadBytes = 256 * 1024
+        const previous = spare
         spare = undefined
-      }
-      this.#completion.then(release, release)
-      this.ownedInput = {
-        inputBuffer(length) {
-          // A producer that recycles drained scratch can overlap one larger block.
-          lookaheadBytes = 256 * 1024
-          const previous = spare
-          spare = undefined
-          return previous?.length === length ? previous : undefined
-        },
-        write: async (data) => {
-          await pending
-          if (deflater.destroyed && !this.#finished) return this.#completion
-          const write = this.write(data)
-          if (data.length < deflater.writableHighWaterMark || data.length > lookaheadBytes)
-            return write
-          pending = write
-          write.then(
-            () => {
-              spare = data
-            },
-            () => undefined,
-          )
-        },
-        finish: async () => {
-          await pending
-          return this.finish()
-        },
-        abort: (reason) => this.abort(reason),
-      }
-    }
-  }
-
-  async write(data: Uint8Array): Promise<void> {
-    if (this.#finished) throw deflateFinished()
-    if (!this.#deflater.write(data)) await once(this.#deflater, 'drain')
-  }
-
-  async finish(): Promise<void> {
-    if (this.#finished) throw deflateFinished()
-    this.#finished = true
-    this.#deflater.end()
-    await this.#completion
-  }
-
-  async abort(reason: unknown): Promise<void> {
-    this.#finished = true
-    if (!this.#deflater.destroyed) {
-      this.#deflater.destroy(reason instanceof Error ? reason : new Error('Deflate aborted'))
-    }
-    try {
-      await this.#completion
-    } catch {
-      // The pipeline reports the original operation failure.
-    }
+        return previous?.length === length ? previous : undefined
+      },
+      async write(data) {
+        await pending
+        if (deflater.destroyed && !finished) return completion
+        const write = writer.write(data)
+        if (data.length < deflater.writableHighWaterMark || data.length > lookaheadBytes)
+          return write
+        pending = write
+        write.then(
+          () => {
+            spare = data
+          },
+          () => undefined,
+        )
+      },
+      async finish() {
+        await pending
+        return writer.finish()
+      },
+      abort: writer.abort,
+    },
   }
 }
 
@@ -397,13 +408,7 @@ export const createNodeRuntime = (options: Readonly<NodeRuntimeOptions> = {}): I
   Object.freeze({
     availableParallelism,
     createTemporaryStore: createTemporaryStoreFactory(options),
-    createDeflateEncoder(
-      options: DeflateOptions,
-      onData: (chunk: Uint8Array) => Promise<void>,
-      inputBlockBytes?: number,
-    ): DeflateEncoder {
-      return new NodeDeflateEncoder(options, onData, inputBlockBytes)
-    },
+    createDeflateEncoder,
     async createParallelDeflateEncoder(
       options: DeflateOptions,
       onData: (chunk: Uint8Array) => Promise<void>,

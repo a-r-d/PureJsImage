@@ -92,6 +92,57 @@ describe.each(['scalar', 'simd'] as const)('WASM resize %s', (variant) => {
     }
   })
 
+  it('rounds both horizontal halves exactly when their edge taps and source rows change', async () => {
+    const sourceWidth = 97
+    const width = 64
+    const source = new Uint8Array(sourceWidth * 3)
+    for (const omitted of [2, 4, 2]) {
+      const offsets = [0]
+      const indices: number[] = []
+      const weights: number[] = []
+      for (let x = 0; x < width; x++) {
+        const left = Math.floor((x * sourceWidth) / width) - 3
+        for (let tap = 0; tap < 8; tap++) {
+          const column = left + tap
+          if (column < 0 || column >= sourceWidth || (tap === omitted && x % 3 === 1)) continue
+          indices.push(column)
+          weights.push((tap + 0.25) * (tap % 2 ? 0.07 : -0.125000001))
+        }
+        offsets.push(indices.length)
+      }
+      const horizontal = {
+        offsets: Uint32Array.from(offsets),
+        indices: Uint32Array.from(indices),
+        weights: Float64Array.from(weights),
+      }
+      const filter = await wasm.createFilter({
+        sourceWidth,
+        format: 'rgb8',
+        opaque: false,
+        outputChannels: 3,
+        capacity: 2,
+        horizontal,
+      })
+      if (!filter) throw new Error('Expected a horizontal filter')
+      for (let y = 0; y < 4; y++) {
+        for (let i = 0; i < source.length; i++) source[i] = (y * 53 + i * 19) & 255
+        const expected = new Float32Array(width * 3)
+        for (let x = 0; x < width; x++) {
+          for (let c = 0; c < 3; c++) {
+            let sum = 0
+            for (let k = offsets[x] ?? 0; k < (offsets[x + 1] ?? 0); k++) {
+              sum += (source[(indices[k] ?? 0) * 3 + c] ?? 0) * (weights[k] ?? 0)
+            }
+            expected[x * 3 + c] = sum
+          }
+        }
+        filter.horizontal(source, y % 2)
+        expect(filter.rows[y % 2]).toEqual(expected)
+      }
+      filter.release?.()
+    }
+  })
+
   it('preserves exact RGB ring values across sparse, reversed and changed horizontal taps', async () => {
     const source = Uint8Array.from({ length: 27 }, (_, i) => (i * 93 + 17) & 255)
     const offsets = Uint32Array.of(0, 4, 8, 12, 16)
@@ -351,6 +402,31 @@ describe.each(['scalar', 'simd'] as const)('box shrink %s', (variant) => {
     box.release?.()
   })
 
+  it('keeps exact premultiplied sums for four-pixel RGBA boxes', async () => {
+    const pixels = Uint8Array.of(255, 7, 13, 0, 3, 255, 27, 1, 17, 45, 255, 128, 11, 23, 37, 255)
+    const box = await wasm.createBox?.(8, 'rgba8', 4)
+    if (!box) throw new Error('Expected WASM RGBA box')
+    const row = new Uint8Array(32).fill(255)
+    row.set(pixels)
+    const oneRow = [
+      3 + 17 * 128 + 11 * 255,
+      255 + 45 * 128 + 23 * 255,
+      27 + 255 * 128 + 37 * 255,
+      384,
+      4 * 255 * 255,
+      4 * 255 * 255,
+      4 * 255 * 255,
+      4 * 255,
+    ]
+    for (const rows of [4, 1]) {
+      for (let y = 0; y < rows; y++) {
+        box.add(row, y === 0)
+        expect(Array.from(box.sums)).toEqual(oneRow.map((value) => value * (y + 1)))
+      }
+    }
+    box.release?.()
+  })
+
   it('matches full and partial box stages including one-axis groups', async () => {
     for (const format of ['rgba8', 'rgb8'] as const) {
       for (const [width, height] of [
@@ -503,6 +579,40 @@ it.each([
     session.release?.()
   },
 )
+
+it('replays vertical cancellation exactly for either sign and for nonfinite samples', async () => {
+  const width = 11
+  const indices = Uint32Array.of(0, 1, 2)
+  const weights = Float64Array.of(1, -1 + 1e-8, 1)
+  const filter = await createWasmResizeAccelerator({ variant: 'simd' }).createFilter({
+    sourceWidth: width,
+    format: 'rgb8',
+    outputChannels: 3,
+    opaque: false,
+    capacity: 3,
+    horizontal: {
+      offsets: Uint32Array.from({ length: width + 1 }, (_, i) => i),
+      indices: Uint32Array.from({ length: width }, (_, i) => i),
+      weights: new Float64Array(width).fill(1),
+    },
+  })
+  if (!filter) throw new Error('Expected a SIMD filter')
+  const [first, second, third] = filter.rows
+  if (!first || !second || !third) throw new Error('Missing filter rows')
+  const samples = [2 ** 26, -(2 ** 26), Infinity, -Infinity, NaN, -0, 512, -513]
+  const expected = new Uint8Array(width * 3)
+  for (let i = 0; i < expected.length; i++) {
+    const sample = samples[i % samples.length] ?? 0
+    first[i] = second[i] = sample
+    third[i] = 100
+    const afterSecond = Math.fround(sample + sample * (-1 + 1e-8))
+    expected[i] = Math.min(255, Math.max(0, Math.round(Math.fround(afterSecond + 100))))
+  }
+  const output = new Uint8Array(expected.length)
+  filter.vertical({ offsets: Uint32Array.of(0, 3), indices, weights }, 0, 3, output, 0)
+  expect(output).toEqual(expected)
+  filter.release?.()
+})
 
 it('declines scratch above the working-set limit', async () => {
   const wasm = createWasmResizeAccelerator()
