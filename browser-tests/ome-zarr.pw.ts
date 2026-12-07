@@ -223,14 +223,20 @@ test('opens, measures, navigates, cancels, and resets a local sharded OME-Zarr W
     const url = new URL(request.url())
     if (url.hostname !== '127.0.0.1') externalRequests.push(request.url())
   })
-  const fixtureUrl = `${baseURL}/fixtures/ome-zarr-wsi-compatible?rangeDelay=200`
+  // Keep full-resolution tiles in flight while Fit and Reset interrupt their respective zooms.
+  const fixturePath = '/fixtures/ome-zarr-wsi-compatible'
+  const gateId = crypto.randomUUID()
+  const fixtureUrl = (gate: string): string =>
+    `${baseURL}${fixturePath}?rangeDelay=200&rangeGate=${gate}&rangeGatePrefix=${fixturePath}/0/c/`
+  const fitGate = `fit-${gateId}`
+  const resetGate = `reset-${gateId}`
   const malformedChannels = JSON.stringify([
     { index: 0, enabled: true, color: 0xff0000, minimum: 0, maximum: 255, gamma: 1 },
     { index: 0, enabled: true, color: 0x00ff00, minimum: 0, maximum: 255, gamma: 1 },
     { index: 2, enabled: true, color: 0x0000ff, minimum: 0, maximum: 255, gamma: 1 },
   ])
   await page.goto(
-    `/ome-zarr/?url=${encodeURIComponent(fixtureUrl)}&channels=${encodeURIComponent(malformedChannels)}`,
+    `/ome-zarr/?url=${encodeURIComponent(fixtureUrl(fitGate))}&channels=${encodeURIComponent(malformedChannels)}`,
   )
   await page.waitForFunction(() => window.pureJsImageOmeZarrReady === true)
   const loading = page.locator('#ome-zarr-loading')
@@ -307,6 +313,8 @@ test('opens, measures, navigates, cancels, and resets a local sharded OME-Zarr W
   await expect(page.locator('#ome-zarr-stat-dimensions')).toHaveText('1,792 × 1,280')
   await expect(page.locator('[data-axis-id="z"]')).toBeVisible()
 
+  const decoded = page.locator('#ome-zarr-stat-decoded')
+  const beforeDatasetSwitch = await decoded.innerText()
   await page.locator('#ome-zarr-dataset').evaluate((element) => {
     if (!(element instanceof HTMLSelectElement)) throw new Error('Dataset control is not a select')
     element.value = 'A/2/0'
@@ -317,20 +325,22 @@ test('opens, measures, navigates, cancels, and resets a local sharded OME-Zarr W
   await expect(page.locator('#ome-zarr-stat-dimensions')).toHaveText('1,792 × 1,280')
   await expect(page.locator('#ome-zarr-status')).not.toHaveAttribute('data-error', 'true')
 
-  await expect(page.locator('.wsi-request-state.pending').first()).toBeVisible({ timeout: 10_000 })
+  await expect(decoded).not.toHaveText(beforeDatasetSwitch, { timeout: 10_000 })
   await expect(page.locator('#ome-zarr-loading-title')).toContainText(/visible tiles|viewport/)
   await expect(page.locator('#ome-zarr-loading-progress')).toHaveAttribute('aria-valuenow', /\d+/)
   await expect(page.locator('#ome-zarr-level-live')).toContainText('Level 1')
   await page.locator('#ome-zarr-zoom-in').click()
   await expect(page.locator('#ome-zarr-level-live')).toContainText('Level 0')
-  await expect(page.locator('.wsi-request-state.pending').first()).toBeVisible()
   await page.locator('#ome-zarr-fit').click()
   await expect(page.locator('#ome-zarr-level-live')).toContainText('Level 1')
-  await expect(page.locator('.wsi-request-state.cancelled').first()).toBeVisible({
+  await expect(
+    page.locator('.wsi-request-state.cancelled').filter({ hasText: /^L0 ·/ }).first(),
+  ).toBeVisible({
     timeout: 20_000,
   })
+  expect((await page.request.get(`/__release-range-gate?gate=${fitGate}`)).status()).toBe(204)
   await expect(page.locator('#ome-zarr-stat-cancelled')).not.toHaveText('0')
-  await expect(page.locator('#ome-zarr-stat-decoded')).not.toHaveText('0', { timeout: 30_000 })
+  await expect(decoded).not.toHaveText('0', { timeout: 30_000 })
   await expect(page.locator('.wsi-request-state.pending')).toHaveCount(0, { timeout: 40_000 })
   await expect(loading).toBeHidden()
   await expect(page.locator('#ome-zarr-canvas-wrap')).toHaveAttribute('aria-busy', 'false')
@@ -362,7 +372,7 @@ test('opens, measures, navigates, cancels, and resets a local sharded OME-Zarr W
   await page.locator('[data-axis-id="z"]').fill('0')
   await page.locator('[data-axis-id="z"]').dispatchEvent('change')
   await expect(page).toHaveURL(/axes=/)
-  await expect(page.locator('#ome-zarr-stat-decoded')).not.toHaveText('0', { timeout: 30_000 })
+  await expect(decoded).not.toHaveText('0', { timeout: 30_000 })
 
   await page.locator('#ome-zarr-label').selectOption('labels/segmentation')
   await expect(page).toHaveURL(/label=labels%2Fsegmentation/)
@@ -372,27 +382,42 @@ test('opens, measures, navigates, cancels, and resets a local sharded OME-Zarr W
   await expect(page.locator('#ome-zarr-auto-contrast')).toBeEnabled()
   await expect(page.locator('#ome-zarr-stat-in-flight')).toHaveText('0', { timeout: 20_000 })
 
+  const reset = page.locator('#ome-zarr-reset')
+  const beforeReopen = Number(await reset.getAttribute('data-measurement-epoch'))
+  await page.getByLabel('OME-Zarr store URL').fill(fixtureUrl(resetGate))
   await page.locator('#ome-zarr-label-opacity').fill('70')
-  await page.locator('#ome-zarr-open').click()
+  const disabledLabelControls = await page.locator('#ome-zarr-open').evaluate((button) => {
+    if (!(button instanceof HTMLButtonElement)) throw new Error('Open control is not a button')
+    button.click()
+    return document.querySelectorAll('#ome-zarr-label:disabled, #ome-zarr-label-opacity:disabled')
+      .length
+  })
+  expect(disabledLabelControls).toBe(2)
+  await expect(reset).toHaveAttribute('data-measurement-epoch', String(beforeReopen + 1), {
+    timeout: 20_000,
+  })
   await expect(page.locator('#ome-zarr-stat-dimensions')).toHaveText('1,792 × 1,280', {
     timeout: 20_000,
   })
   await expect(page.locator('#ome-zarr-status')).not.toHaveAttribute('data-error', 'true')
-  await expect(page.locator('#ome-zarr-stat-decoded')).not.toHaveText('0', { timeout: 30_000 })
+  await expect(decoded).not.toHaveText('0', { timeout: 30_000 })
   await expect(page.locator('.wsi-request-state.pending')).toHaveCount(0, { timeout: 40_000 })
   await expect(page.locator('#ome-zarr-stat-in-flight')).toHaveText('0', { timeout: 20_000 })
 
-  await page.locator('#ome-zarr-label').selectOption('labels/segmentation')
+  const label = page.locator('#ome-zarr-label')
+  await expect(label).toHaveValue('')
+  const beforeLabel = await decoded.innerText()
+  await label.selectOption('labels/segmentation')
   await expect(page.locator('#ome-zarr-label-opacity')).toBeEnabled()
-  await expect(page.locator('.wsi-request-state.pending').first()).toBeVisible({ timeout: 10_000 })
+  await expect(decoded).not.toHaveText(beforeLabel, { timeout: 10_000 })
   await expect(page.locator('.wsi-request-state.pending')).toHaveCount(0, { timeout: 40_000 })
+  const zoomRead = page.waitForRequest(`**${fixturePath}/0/c/**`, { timeout: 10_000 })
   await page.locator('#ome-zarr-zoom-in').evaluate((element) => {
     if (!(element instanceof HTMLButtonElement)) throw new Error('Zoom control is not a button')
     element.click()
     element.click()
   })
-  await expect(page.locator('.wsi-request-state.pending').first()).toBeVisible({ timeout: 10_000 })
-  const reset = page.locator('#ome-zarr-reset')
+  await zoomRead
   const previousEpoch = Number(await reset.getAttribute('data-measurement-epoch'))
   expect(Number.isSafeInteger(previousEpoch)).toBe(true)
   await page.evaluate(() => {
@@ -404,6 +429,7 @@ test('opens, measures, navigates, cancels, and resets a local sharded OME-Zarr W
     opacity.dispatchEvent(new Event('input', { bubbles: true }))
     resetControl.click()
   })
+  expect((await page.request.get(`/__release-range-gate?gate=${resetGate}`)).status()).toBe(204)
   await expect(reset).toHaveAttribute('data-measurement-epoch', String(previousEpoch + 1), {
     timeout: 40_000,
   })
@@ -413,7 +439,7 @@ test('opens, measures, navigates, cancels, and resets a local sharded OME-Zarr W
   await expect(page.locator('#ome-zarr-stat-range-requests')).toHaveText('0')
   await expect(page.locator('#ome-zarr-stat-bytes')).toHaveText('0 B')
   await expect(page.locator('#ome-zarr-measured-bytes')).toHaveText('0 B')
-  await expect(page.locator('#ome-zarr-stat-decoded')).toHaveText('0')
+  await expect(decoded).toHaveText('0')
 
   const canvas = page.locator('#ome-zarr-canvas')
   await canvas.scrollIntoViewIfNeeded()
@@ -428,7 +454,7 @@ test('opens, measures, navigates, cancels, and resets a local sharded OME-Zarr W
   await page.mouse.move(canvasBounds.x + 40, canvasBounds.y + canvasBounds.height / 2, { steps: 4 })
   await page.mouse.up()
   await expect(page.locator('#ome-zarr-stat-bytes')).not.toHaveText('0 B', { timeout: 30_000 })
-  await expect(page.locator('#ome-zarr-stat-decoded')).not.toHaveText('0', { timeout: 30_000 })
+  await expect(decoded).not.toHaveText('0', { timeout: 30_000 })
   expect(new URL(page.url()).searchParams.get('opacity')).not.toBe('0.63')
   expect(externalRequests).toEqual([])
 })

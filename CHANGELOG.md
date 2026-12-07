@@ -51,6 +51,9 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 ### Testing, CI and docs
 
 - The JPEG chart on the website's `/quality/` page includes the optimized encoder.
+- The OME-Zarr viewer turns off its label controls while a store reopens, so a label picked during
+  the reopen is no longer lost. Its browser test now waits on counters and held tile requests
+  instead of a short-lived loading marker, which made it fail at random in WebKit.
 
 ## [0.20.0] - 2026-12-06
 

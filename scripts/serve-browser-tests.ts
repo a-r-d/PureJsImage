@@ -934,7 +934,10 @@ const server = createServer(async (request, response) => {
     const range = request.headers.range?.match(/^bytes=(\d+)-(\d+)$/)
     if (range) {
       const gate = requestUrl.searchParams.get('rangeGate')
-      if (gate !== null && rangeGateId.test(gate)) await rangeGate(gate)
+      const gatePrefix = requestUrl.searchParams.get('rangeGatePrefix') ?? ''
+      if (gate !== null && rangeGateId.test(gate) && pathname.startsWith(gatePrefix)) {
+        await rangeGate(gate)
+      }
       const requestedRangeDelay = requestUrl.searchParams.get('rangeDelay')
       // Only the fixed delay used by the cancellation fixtures is available.
       if (requestedRangeDelay === '200') {

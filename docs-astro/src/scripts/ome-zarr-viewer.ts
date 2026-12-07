@@ -1346,6 +1346,8 @@ const openUrl = (): void => {
     openButton.setAttribute('aria-busy', 'true')
     resetButton.disabled = true
     setViewerControlsEnabled(false)
+    labelSelect.disabled = true
+    labelOpacity.disabled = true
     delete statusElement.dataset.error
     statusElement.textContent = 'Opening the remote OME-Zarr store…'
     levelElement.textContent = 'Waiting for OME-Zarr metadata…'
