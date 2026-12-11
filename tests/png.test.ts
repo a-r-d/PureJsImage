@@ -11,6 +11,7 @@ import { pngCodec } from '../src/codecs/png.ts'
 import { createPngDecoder } from '../src/codecs/png-decode.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { inflatePng } from '../src/node-runtime.ts'
+import type { PixelBlock } from '../src/pixel.ts'
 import { MemorySource } from '../src/source.ts'
 import { HostileSource } from './hostile-source.ts'
 import { adobeRgbProfile, displayP3RgbProfile, grayGammaProfile } from './icc-fixtures.ts'
@@ -634,6 +635,45 @@ describe('PNG pixel pipeline', () => {
     expect({ width: output.width, height: output.height }).toEqual({ width: 13, height: 40 })
     expect(output.data).toEqual(reference.data)
   })
+
+  it('reuses only released PNG blocks and ignores stale releases', async () => {
+    const input = rgbaPng(2048, 103)
+    const reference = PNG.sync.read(input).data
+    const decoder = await createPngDecoder(new MemorySource(input), defaultImageLimits)
+    const blocks: PixelBlock[] = []
+    for await (const block of decoder.decode()) {
+      blocks.push(block)
+      const start = block.y * block.stride
+      expect(reference.subarray(start, start + block.data.length).equals(block.data)).toBe(true)
+      if (blocks.length === 1) block.release?.()
+      if (blocks.length === 2) blocks[0]?.release?.()
+    }
+    expect(blocks.map((block) => block.height)).toEqual([32, 32, 32, 7])
+    expect(blocks[0]?.data).toBe(blocks[1]?.data)
+    expect(blocks[1]?.data).not.toBe(blocks[2]?.data)
+    const retained = blocks[1]
+    if (!retained) throw new Error('Missing retained block')
+    const start = retained.y * retained.stride
+    expect(reference.subarray(start, start + retained.data.length).equals(retained.data)).toBe(true)
+  })
+
+  it.each([2049, 4096, 10_000, 17_000])(
+    'bounds PNG blocks at width %i without splitting a row',
+    async (width) => {
+      const input = rgbaPng(width, 10)
+      const reference = PNG.sync.read(input).data
+      const decoder = await createPngDecoder(new MemorySource(input), defaultImageLimits)
+      let offset = 0
+      for await (const block of decoder.decode()) {
+        expect(block.data.byteLength).toBeLessThanOrEqual(Math.max(64 * 1024, block.stride))
+        expect(block.data.byteLength).toBe(block.stride * block.height)
+        expect(reference.subarray(offset, offset + block.data.length).equals(block.data)).toBe(true)
+        offset += block.data.byteLength
+        block.release?.()
+      }
+      expect(offset).toBe(reference.byteLength)
+    },
+  )
 
   it('crops the last column and a strip that crosses a 32-row block', async () => {
     const source = PNG.sync.read(rgbaPng(11, 40))

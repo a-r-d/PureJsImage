@@ -825,16 +825,18 @@ it('reuses only released full box blocks and preserves a retained block', async 
     ).apply(input())
   const expected: Uint8Array[] = []
   for await (const b of resize()) expected.push(b.data.slice())
-  const blocks: PixelBlock[] = []
-  for await (const b of resize(createWasmResizeAccelerator())) {
-    expect(b.data).toEqual(expected[blocks.length])
-    blocks.push(b)
-    if (blocks.length === 2) b.release?.()
-    if (blocks.length === 3) blocks[0]?.release?.()
+  for (const accelerator of [undefined, createWasmResizeAccelerator()]) {
+    const blocks: PixelBlock[] = []
+    for await (const b of resize(accelerator)) {
+      expect(b.data).toEqual(expected[blocks.length])
+      blocks.push(b)
+      if (blocks.length === 2) b.release?.()
+      if (blocks.length === 3) blocks[0]?.release?.()
+    }
+    expect(blocks.map((b) => b.height)).toEqual([32, 32, 32, 4])
+    expect(blocks[0]?.data).toEqual(expected[0])
+    expect(blocks[0]?.data).not.toBe(blocks[1]?.data)
+    expect(blocks[1]?.data).toBe(blocks[2]?.data)
+    expect(blocks[3]?.data.byteLength).toBe(4 * 2 * 3)
   }
-  expect(blocks.map((b) => b.height)).toEqual([32, 32, 32, 4])
-  expect(blocks[0]?.data).toEqual(expected[0])
-  expect(blocks[0]?.data).not.toBe(blocks[1]?.data)
-  expect(blocks[1]?.data).toBe(blocks[2]?.data)
-  expect(blocks[3]?.data.byteLength).toBe(4 * 2 * 3)
 })

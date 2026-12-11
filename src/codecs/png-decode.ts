@@ -641,14 +641,28 @@ class PngDecoder implements ImageDecoder {
     }
     let current = createRow()
     let previous = createRow()
-    const outputChannels = bytesPerPixel(this.pixelFormat)
-    const outputStride = region.width * outputChannels
-    const rowsPerBlock = Math.min(scanlineBlockRows, region.height)
+    const outputStride = region.width * bytesPerPixel(this.pixelFormat)
+    // Keep 32-row batches for narrow images. For wide rows, let the consumer
+    // work on up to 64 KiB (at least one row) while more scanlines inflate.
+    const rowsPerBlock = Math.min(
+      region.height,
+      outputStride <= 8192 ? scanlineBlockRows : Math.max(1, Math.floor(65_536 / outputStride)),
+    )
     let block = new Uint8Array(outputStride * rowsPerBlock)
     let blockHeight = 0
     let outputY = 0
     let filled = 0
     let row = 0
+
+    const outputBlock = (): PixelBlock => ({
+      x: 0,
+      y: outputY,
+      width: region.width,
+      height: blockHeight,
+      stride: outputStride,
+      format: this.pixelFormat,
+      data: block,
+    })
 
     for await (const chunk of this.#inflatedChunks()) {
       let chunkOffset = 0
@@ -673,19 +687,18 @@ class PngDecoder implements ImageDecoder {
           )
           blockHeight += 1
           if (blockHeight === rowsPerBlock) {
+            // A late release must never authorize reuse of a newer block.
+            let released = false
             yield {
-              x: 0,
-              y: outputY,
-              width: region.width,
-              height: blockHeight,
-              stride: outputStride,
-              format: this.pixelFormat,
-              data: block,
+              ...outputBlock(),
+              release: () => {
+                released = true
+              },
             }
             outputY += blockHeight
             blockHeight = 0
             const remainingRows = region.height - outputY
-            if (remainingRows > 0)
+            if (remainingRows > 0 && (!released || remainingRows < rowsPerBlock))
               block = new Uint8Array(outputStride * Math.min(rowsPerBlock, remainingRows))
           }
         }
@@ -699,17 +712,7 @@ class PngDecoder implements ImageDecoder {
 
     if (filled !== 0 || row !== this.height)
       throw truncatedInput(`PNG ended after ${row} of ${this.height} scanlines`)
-    if (blockHeight > 0) {
-      yield {
-        x: 0,
-        y: outputY,
-        width: region.width,
-        height: blockHeight,
-        stride: outputStride,
-        format: this.pixelFormat,
-        data: block.subarray(0, outputStride * blockHeight),
-      }
-    }
+    if (blockHeight > 0) yield outputBlock()
   }
 
   async *#decodeAdam7(region: PngRegion): AsyncGenerator<PixelBlock> {

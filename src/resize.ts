@@ -1161,15 +1161,14 @@ const writeBoxRowRgb8x4 = (
 const accumulateBoxRow = (
   source: Uint8Array,
   format: PixelFormat,
-  sourceWidth: number,
+  outputWidth: number,
   factorX: number,
   sums: Float64Array,
 ): void => {
-  const outputWidth = Math.ceil(sourceWidth / factorX)
   if (format === 'gray8') {
     for (let outputX = 0; outputX < outputWidth; outputX += 1) {
       const first = outputX * factorX
-      const last = Math.min(first + factorX, sourceWidth)
+      const last = first + factorX
       let gray = 0
       for (let sourceX = first; sourceX < last; sourceX += 1) {
         gray += source[sourceX] ?? 0
@@ -1181,7 +1180,7 @@ const accumulateBoxRow = (
   if (format === 'rgb8') {
     for (let outputX = 0; outputX < outputWidth; outputX += 1) {
       const first = outputX * factorX
-      const last = Math.min(first + factorX, sourceWidth)
+      const last = first + factorX
       let red = 0
       let green = 0
       let blue = 0
@@ -1198,19 +1197,20 @@ const accumulateBoxRow = (
     }
     return
   }
+  const pixels = new DataView(source.buffer, source.byteOffset, source.byteLength)
   for (let outputX = 0; outputX < outputWidth; outputX += 1) {
     const first = outputX * factorX
-    const last = Math.min(first + factorX, sourceWidth)
+    const last = first + factorX
     let redAlpha = 0
     let greenAlpha = 0
     let blueAlpha = 0
     let alpha = 0
     for (let sourceX = first; sourceX < last; sourceX += 1) {
-      const sourceOffset = sourceX * 4
-      const sourceAlpha = source[sourceOffset + 3] ?? 0
-      redAlpha += (source[sourceOffset] ?? 0) * sourceAlpha
-      greenAlpha += (source[sourceOffset + 1] ?? 0) * sourceAlpha
-      blueAlpha += (source[sourceOffset + 2] ?? 0) * sourceAlpha
+      const pixel = pixels.getUint32(sourceX * 4, true)
+      const sourceAlpha = pixel >>> 24
+      redAlpha += (pixel & 255) * sourceAlpha
+      greenAlpha += ((pixel >>> 8) & 255) * sourceAlpha
+      blueAlpha += ((pixel >>> 16) & 255) * sourceAlpha
       alpha += sourceAlpha
     }
     const outputOffset = outputX * 4
@@ -1224,24 +1224,19 @@ const accumulateBoxRow = (
 const writeBoxRow = (
   sums: Float64Array,
   format: PixelFormat,
-  sourceWidth: number,
-  factorX: number,
-  sourceRows: number,
+  outputWidth: number,
+  area: number,
   output: Uint8Array,
   outputOffset: number,
 ): void => {
-  const outputWidth = Math.ceil(sourceWidth / factorX)
   if (format === 'gray8') {
     for (let outputX = 0; outputX < outputWidth; outputX += 1) {
-      const columns = Math.min(factorX, sourceWidth - outputX * factorX)
-      output[outputOffset + outputX] = byte((sums[outputX] ?? 0) / (columns * sourceRows))
+      output[outputOffset + outputX] = byte((sums[outputX] ?? 0) / area)
     }
     return
   }
   if (format === 'rgb8') {
     for (let outputX = 0; outputX < outputWidth; outputX += 1) {
-      const columns = Math.min(factorX, sourceWidth - outputX * factorX)
-      const area = columns * sourceRows
       const sourceOffset = outputX * 3
       const target = outputOffset + sourceOffset
       output[target] = byte((sums[sourceOffset] ?? 0) / area)
@@ -1251,8 +1246,6 @@ const writeBoxRow = (
     return
   }
   for (let outputX = 0; outputX < outputWidth; outputX += 1) {
-    const columns = Math.min(factorX, sourceWidth - outputX * factorX)
-    const area = columns * sourceRows
     const sourceOffset = outputX * 4
     const target = outputOffset + sourceOffset
     const alpha = sums[sourceOffset + 3] ?? 0
@@ -1273,8 +1266,9 @@ const boxShrinkBlocks = async function* (
   factorY: number,
   accelerator?: ImageResizeAccelerator,
 ): AsyncGenerator<PixelBlock> {
-  const outputWidth = Math.ceil(sourceWidth / factorX)
-  const outputHeight = Math.ceil(sourceHeight / factorY)
+  // boxShrinkFactor selects only exact divisors, so all groups are full.
+  const outputWidth = sourceWidth / factorX
+  const outputHeight = sourceHeight / factorY
   const channelCount = channels(format)
   const outputStride = outputWidth * channelCount
   const blockCapacity = Math.min(outputBlockRows, outputHeight)
@@ -1339,7 +1333,7 @@ const boxShrinkBlocks = async function* (
             if (integerSums !== undefined) {
               accumulateBoxRowRgb8x4(source, outputWidth, integerSums)
             } else if (sums !== undefined) {
-              accumulateBoxRow(source, format, sourceWidth, factorX, sums)
+              accumulateBoxRow(source, format, outputWidth, factorX, sums)
             }
           }
           sourceY += 1
@@ -1366,9 +1360,8 @@ const boxShrinkBlocks = async function* (
             writeBoxRow(
               sums,
               format,
-              sourceWidth,
-              factorX,
-              rowsInGroup,
+              outputWidth,
+              factorX * rowsInGroup,
               block,
               blockHeight * outputStride,
             )
@@ -1386,11 +1379,9 @@ const boxShrinkBlocks = async function* (
               stride: outputStride,
               format,
               data: block,
-              ...(box && {
-                release: () => {
-                  released = true
-                },
-              }),
+              release: () => {
+                released = true
+              },
             }
             blockY += blockHeight
             blockHeight = 0

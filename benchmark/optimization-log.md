@@ -7,6 +7,8 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 11, 100 MP PNG resize. Reading RGBA words and reusing smaller blocks on wide inputs reduced median time by 24.07% and peak RSS by 14.33%. The 12 MP resize also improved and the transparent logo stayed neutral. [PNG-410 to PNG-424](#png-100-mp-downscale-december-11)
+
 - December 11, TypeScript progressive JPEG thumbnails. On the 12 MP to 1200 px workflow, median peak RSS fell 16.88% warm and 16.01% cold. Time fell 8.56% warm and 5.96% cold. All output bytes matched. Baseline resize stayed neutral. [JPEG-486 to JPEG-491](#progressive-jpeg-thumbnail-memory-december-11)
 
 - Round seventeen WASM JPEG retains SIMD 4:2:0 interpolation, a progressive refinement mask and paired horizontal RGB filters. Progressive resize improved 13.56% and 20.10% paired in two 21-pair runs. Baseline and MMS timings varied by measurement setup. Resize linear memory fell by 64 KiB on four workflows. All ten forced output hashes matched. [Profiles, trials, memory and conformance](#round-seventeen-wasm-jpeg-lambda-pipelines-december-2)
@@ -16202,4 +16204,180 @@ npm run bench:hillclimb -- --suite web --workload jpeg-resize-1200 --goal memory
 npm run corpus:imazen -- --format jpeg --corpus ../codec-corpus --output .tmp/hillclimb/jpeg-memory/candidate-corpus --baseline .tmp/hillclimb/jpeg-memory/base-corpus --concurrency 4
 npm run fixtures:jpeg
 npm run browser:test -- browser-tests/compatibility.pw.ts browser-tests/jpeg-terminal-restart.pw.ts --grep 'refinement-based progressive JPEG|JPEG terminal restart'
+```
+
+## PNG 100 MP downscale, December 11
+
+All comparisons use Node 24.16.0, base `33ee5831`, web
+`stress-100mp-downscale` (speed), unless noted. The 10000 × 10000 RGBA8
+gradient shrinks through an 8 × 8 box filter and Lanczos3 to a 1000 × 1000
+PNG. Artifacts below are relative to `.tmp/hillclimb/`.
+
+### PNG-410 · 2026-12-11 22:57 UTC · profile
+
+Base against itself, no edits. Four renders in `png100/base.cpuprofile`
+and `png100/base.log` took 968 ms cold and 843 to 873 ms on repeats.
+All produced 22,209 bytes with SHA-256
+`3926ecbb740f8a03128496a05086fae970c8a30cf2b659eb1a7f76bf67e5851d`.
+No paired statistics under profiling. First target is
+`accumulateBoxRow` in `src/resize.ts` (1,461 self samples), then the
+400 MB of cumulative decoded block allocations in
+`src/codecs/png-decode.ts`, then scanline copying and inflate waits
+(113 conversion and 462 idle samples). Keep the exact filter and alpha math.
+
+### PNG-411 · 2026-12-11T22:58:24.568Z · stress-100mp-downscale
+
+Read one little-endian word per RGBA pixel in `src/resize.ts`. Use exact box divisors to remove redundant edge handling. The weighted sums and rounding are unchanged.
+Snapshot `d683137c68`, `2026-12-11T22-58-24-568Z/comparison.json`.
+Time ms 946.59 / 850.53, MAD 27.05 / 7.62, IQR 44.83 / 14.27, CV 3.32 / 1.19%, paired -8.34% (7/7).
+Peak MiB 184.45 / 186.46, MAD 2.21 / 2.10, IQR 3.75 / 4.95, CV 1.87 / 3.06%, paired 1.13% (3/7).
+Material speed gain, retained. Output and protected checks passed. RSS was flat within variation.
+
+### PNG-412 · 2026-12-11T23:00:19.230Z · stress-100mp-downscale
+
+On PNG-411, reuse the noninterlaced decoder block after explicit release in `src/codecs/png-decode.ts`. Allocate an exact tail. The stress resize now needs 1,920,000 bytes of decoded blocks in total instead of 400,000,000.
+Snapshot `8ec82dee75`, `2026-12-11T23-00-19-230Z/comparison.json`.
+Time ms 937.14 / 804.38, MAD 3.33 / 3.80, IQR 7.18 / 10.39, CV 0.96 / 2.30%, paired -13.98% (7/7).
+Peak MiB 185.10 / 154.41, MAD 8.64 / 4.57, IQR 11.03 / 7.47, CV 3.85 / 5.13%, paired -16.09% (7/7).
+Material speed and memory gain, retained. Output and protected checks passed. The first 113 focused cases passed, including stale release and unaligned RGBA input.
+
+### PNG-413 · 2026-12-11T23:01:57.402Z · stress-100mp-downscale
+
+On PNG-412, cap noninterlaced PNG blocks in `src/codecs/png-decode.ts` at 128 KiB or one row. Shorter resize bursts can overlap more of the next inflate. Maximum emitted block fell from 1,280,000 to 120,000 bytes.
+Snapshot `852251c09d`, `2026-12-11T23-01-57-402Z/comparison.json`.
+Time ms 915.01 / 744.17, MAD 5.57 / 3.30, IQR 15.39 / 6.00, CV 1.97 / 1.62%, paired -18.89% (7/7).
+Peak MiB 187.04 / 155.77, MAD 7.39 / 1.75, IQR 12.63 / 4.20, CV 4.42 / 1.92%, paired -16.68% (7/7).
+Material speed gain, retained. Output and protected checks passed. Median fell another 60 ms versus PNG-412, with similar RSS.
+
+### PNG-414 · 2026-12-11T23:03:30.647Z · stress-100mp-downscale
+
+Try a 64 KiB limit instead of PNG-413's 128 KiB in `src/codecs/png-decode.ts`. A 40,000-byte row now goes straight to resize as soon as it is complete. The same buffer can serve all 10,000 rows.
+Snapshot `4ad8599b22`, `2026-12-11T23-03-30-647Z/comparison.json`.
+Time ms 914.85 / 697.46, MAD 5.09 / 5.82, IQR 9.09 / 9.87, CV 1.41 / 3.83%, paired -23.85% (7/7).
+Peak MiB 186.43 / 151.29, MAD 2.73 / 2.60, IQR 4.41 / 5.19, CV 1.70 / 2.28%, paired -19.98% (7/7).
+Material, retained. Output and protected checks passed. Smaller batches beat the extra generator overhead.
+
+### PNG-415 · 2026-12-11T23:05:05.044Z · stress-100mp-downscale
+
+On PNG-414, honor release of TypeScript box output in `src/resize.ts` as the accelerated path already does. The 1250 × 1250 intermediate now needs 160,000 bytes plus a 10,000-byte tail instead of 6,250,000 bytes.
+Snapshot `b1bc8665cf`, `2026-12-11T23-05-05-044Z/comparison.json`.
+Time ms 930.96 / 715.57, MAD 9.93 / 5.11, IQR 17.92 / 11.87, CV 2.60 / 1.68%, paired -23.90% (7/7).
+Peak MiB 176.66 / 153.46, MAD 4.68 / 1.95, IQR 7.22 / 3.34, CV 3.68 / 1.67%, paired -13.73% (7/7).
+Material cumulative result. Retained for deterministic allocation savings and simpler code. Paired speed change was within 0.1 percentage point of PNG-414. No additional RSS win. Output and protected checks passed.
+
+### PNG-416 · 2026-12-11T23:06:39.814Z · stress-100mp-downscale
+
+With the decoder and resize allocations removed, try 48 KiB Node inflate chunks in `src/node-runtime.ts` to reduce transient zlib memory.
+Snapshot `bdf31c0ad6`, `2026-12-11T23-06-39-814Z/comparison.json`.
+Time ms 957.55 / 713.57, MAD 13.94 / 12.63, IQR 16.92 / 18.99, CV 1.53 / 3.32%, paired -25.19% (7/7).
+Peak MiB 187.04 / 152.28, MAD 6.43 / 0.87, IQR 8.28 / 1.93, CV 4.17 / 0.95%, paired -19.06% (7/7).
+Neutral increment over PNG-415, reverted. Cumulative speed and memory still passed, as did output and protections. About 1 MiB of difference at similar time does not establish a new buffering policy.
+
+### PNG-417 · 2026-12-11T23:08:09.719Z · stress-100mp-downscale
+
+On PNG-415 try 32 KiB Node inflate chunks in `src/node-runtime.ts` to bound transient output further.
+Snapshot `d4e82135ae`, `2026-12-11T23-08-09-719Z/comparison.json`.
+Time ms 955.71 / 779.77, MAD 21.49 / 2.07, IQR 36.85 / 19.82, CV 2.91 / 2.79%, paired -16.67% (7/7).
+Peak MiB 183.32 / 148.12, MAD 2.32 / 1.45, IQR 3.74 / 3.78, CV 1.98 / 1.40%, paired -20.28% (7/7).
+Rejected and reverted to PNG-415. Correctness and protected checks passed against the original base, but the median was 64 ms slower than PNG-415 for about 5 MiB less RSS.
+
+### PNG-418 · 2026-12-11T23:09:36.737Z · png-resize-1000
+
+Test the retained PNG-415 decoder and resize code on a 12 MP RGBA input where a 4 × 4 box filter finishes the resize.
+Snapshot `d28285ff37`, `2026-12-11T23-09-36-737Z/comparison.json`.
+Time ms 262.85 / 230.52, MAD 4.70 / 2.83, IQR 10.61 / 6.46, CV 2.82 / 2.01%, paired -12.78% (7/7).
+Peak MiB 131.22 / 111.11, MAD 3.97 / 0.81, IQR 8.74 / 5.10, CV 4.34 / 3.18%, paired -10.06% (7/7).
+Material improvement, retained. Output and protected checks passed.
+
+### PNG-419 · 2026-12-11T23:10:17.700Z · png-alpha-resize
+
+Guard the PNG-415 decoder on a transparent 1200 × 480 logo. This mild resize bypasses the box filter, so 13-row blocks add handoffs and reset the row cache more often than 32-row blocks.
+Snapshot `332a4a4845`, `2026-12-11T23-10-17-700Z/comparison.json`.
+Time ms 41.03 / 43.34, MAD 0.41 / 0.11, IQR 0.71 / 0.52, CV 1.90 / 1.64%, paired 4.97% (1/7).
+Peak MiB 104.15 / 100.50, MAD 1.43 / 0.32, IQR 3.26 / 1.81, CV 2.39 / 1.50%, paired -3.66% (5/7).
+Rejected for a 5.62% time regression despite matching output and lower RSS. Supersede the uniform block cap for short scanlines.
+
+### PNG-420 · 2026-12-11T23:11:03.015Z · png-alpha-resize
+
+In `src/codecs/png-decode.ts`, keep the old 32-row batches at or below 8 KiB per row (at most 256 KiB per block). Keep the smaller blocks above that threshold. Repeat PNG-419 with 15 pairs.
+Snapshot `78e1db33f7`, `2026-12-11T23-11-03-015Z/comparison.json`.
+Time ms 41.62 / 41.60, MAD 0.64 / 0.55, IQR 1.48 / 1.19, CV 6.60 / 9.74%, paired -1.17% (10/15).
+Peak MiB 101.20 / 100.30, MAD 0.78 / 1.03, IQR 2.63 / 2.37, CV 1.79 / 1.49%, paired -1.16% (9/15).
+Neutral against base. Retained to remove the PNG-419 regression. Output and protected checks passed.
+
+### PNG-421 · 2026-12-11T23:11:53.423Z · stress-100mp-downscale
+
+Confirm the final PNG-420 block policy in `src/codecs/png-decode.ts` with the `src/resize.ts` changes against `33ee5831`. The pinned workflow runs two cold workers per trial with zero warmups. These are the runner's first-worker comparisons.
+Snapshot `6813c40828`, `2026-12-11T23-11-53-423Z/comparison.json`.
+Time ms 931.00 / 706.95, MAD 6.55 / 18.31, IQR 15.29 / 26.41, CV 1.37 / 3.24%, paired -23.79% (7/7).
+Peak MiB 178.52 / 152.94, MAD 3.67 / 2.33, IQR 15.18 / 4.21, CV 4.62 / 1.77%, paired -15.37% (7/7).
+Material, retained. All checks passed. Throughput rose from 107.4 to 141.5 source MP/s. The time target was 760 ms. Median peak RSS missed the 150 MiB target by 2.94 MiB.
+
+### PNG-422 · 2026-12-11 23:14 UTC · parity and allocation checks
+
+Use the PNG-421 code against `33ee5831`. Both cold workers in all
+seven pairs produced the PNG-410 SHA-256 and size. PSNR was 57.84252 dB.
+A separate counting ImageSource recorded the same 72 reads in the same
+order, totaling 18,805,522 bytes. The decoded RGBA hashes matched. With a
+consumer releasing each block, 313 distinct buffers totaling 400,000,000
+bytes became one 40,000-byte buffer served 10,000 times. These counts
+exclude zlib, filter scratch and resize buffers. They measure cumulative
+block allocations, not peak RSS. See `png100/{base-read,read}.log`.
+
+All 360 additional resize comparisons matched with padded, unaligned
+gray8, RGB8 and RGBA8 input, seven-row blocks and mixed shrink factors
+(`png100/parity.ts`). The 176-file Imazen PNG corpus at `28205bbc`
+had the same 162 passes and 14 safe rejections as the fresh baseline.
+All 179 focused PNG and resize tests, both competitor typechecks and
+12 browser tests across Chromium, Firefox and WebKit passed. This was
+a correctness check without timing. Keep PNG-421.
+
+### PNG-423 · 2026-12-11 23:16 UTC · warm setup
+
+Direct compiled Node pipeline, PNG-421 against the base. Four last-resort
+collections after a single render left 18,977,952 ArrayBuffer bytes on
+the base, up from 18,608,748 on first load. The setup guard stopped the
+run before timing. Inconclusive, no pairs or output comparisons. Keep
+the code and check for a stable post-collection baseline on both
+revisions before measuring again. See `png100/measure.ts`.
+
+### PNG-424 · 2026-12-11 23:17 UTC · warm confirmation
+
+Seven isolated pairs with alternating order. Direct compiled PNG-421 and
+`33ee5831` loaded from the same path. Two untimed renders and four major
+last-resort collections with event loop turns after each. All 14 workers
+had exactly 18,977,952 ArrayBuffer bytes after both warmups and 26.17 MiB
+of external memory at the timed start. Same input and pipeline as PNG-410.
+The timer includes open, resize and encode. Each output matched the
+PNG-410 size and SHA-256. Material, retained. This is supplementary to
+the stock cold workflow.
+
+| Metric | Base / final | MAD | IQR | CV % | Paired change | Wins |
+| --- | --- | --- | --- | --- | --- | --- |
+| Wall ms | 848.61 / 640.83 | 8.61 / 3.04 | 13.70 / 10.36 | 1.71 / 1.18 | -24.82% | 7/7 |
+| Timed RSS sampled at 1 ms, MiB | 173.11 / 133.53 | 1.16 / 2.61 | 2.16 / 3.53 | 1.70 / 2.83 | -21.88% | 7/7 |
+| Process VmHWM including warmups, MiB | 180.53 / 145.69 | 0.68 / 0.32 | 2.55 / 0.66 | 1.12 / 0.49 | -18.90% | 7/7 |
+
+Warm diagnostics are in `png100/warm-*.json`, `png100/warm.sh` and
+`png100/measure.ts`. The core execution bundle shrank by 116 minified
+bytes. The scientific PNG reader grew by six bytes and has eight bytes
+of headroom. All size limits held. The repository check passed with
+4,338 tests passing and three skipped.
+
+### Reproduce the PNG comparisons
+
+Run the 12 MP guard on the retained wide-row policy. PNG-418 predates
+the short-row threshold, which does not apply to its 16,000-byte rows.
+
+```sh
+npm run bench:hillclimb -- --suite web --workload stress-100mp-downscale --goal speed --base-ref 33ee5831 --trials 7
+npm run bench:hillclimb -- --suite web --workload png-resize-1000 --goal speed --base-ref 33ee5831 --trials 7
+npm run bench:hillclimb -- --suite web --workload png-alpha-resize --goal speed --base-ref 33ee5831 --trials 15
+mkdir -p .tmp/hillclimb/png100/base
+git archive 33ee5831 src scripts/validate-imazen-corpus.ts scripts/validate-imazen-worker.ts package.json | tar -xf - -C .tmp/hillclimb/png100/base
+node .tmp/hillclimb/png100/base/scripts/validate-imazen-corpus.ts --format png --corpus ../codec-corpus --output .tmp/hillclimb/png100/base-corpus --concurrency 4
+npm run corpus:imazen -- --format png --corpus ../codec-corpus --output .tmp/hillclimb/png100/corpus --baseline .tmp/hillclimb/png100/base-corpus --concurrency 4
+npm run browser:test -- browser-tests/compatibility.pw.ts --grep 'Lanczos3|preserves scalar PNG|decodes and encodes PNG|16-bit PNG'
+npm run typecheck:lanes
+npm run check
 ```

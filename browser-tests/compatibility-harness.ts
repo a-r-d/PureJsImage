@@ -777,6 +777,19 @@ const resizeDefaultKernel = async (): Promise<BrowserWorkflowResult> => {
   ) {
     throw new Error('Default browser resize output still matched bilinear output')
   }
+  // Pin the pixels from the scalar 8x8 box filter followed by Lanczos3.
+  const decoder = await pngCodec.createDecoder?.(
+    new MemorySource(defaultOutput),
+    defaultImageLimits,
+  )
+  if (decoder?.pixelFormat !== 'rgba8' || decoder.width !== 64 || decoder.height !== 48)
+    throw new Error('Unexpected browser PNG thumbnail format')
+  const pixels = new Uint8Array(64 * 48 * 4)
+  for await (const block of decoder.decode()) {
+    pixels.set(block.data, block.y * 64 * 4)
+    block.release?.()
+  }
+  if (crc32(pixels) !== 0xac595787) throw new Error('Browser PNG thumbnail pixels changed')
   return {
     detail: 'default browser resize matched explicit Lanczos3 and differed from bilinear',
     outputBytes: defaultOutput.byteLength,

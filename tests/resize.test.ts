@@ -579,6 +579,25 @@ describe('streaming resize', () => {
     }
   })
 
+  it('averages unaligned RGBA boxes across padded rows without including padding', async () => {
+    const width = 16
+    const height = 8
+    const stride = width * 4 + 3
+    const data = new Uint8Array(1 + stride * height - 3).fill(255).subarray(1)
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        data.set(x < 4 ? [16, 72, 234, 255] : [99, 0, 33, 0], y * stride + x * 4)
+      }
+    }
+    async function* input(): AsyncGenerator<PixelBlock> {
+      yield { x: 0, y: 0, width, height, stride, format: 'rgba8', data }
+    }
+    const resize = createResizeTransform(width, height, 'rgba8', { width: 2 })
+    const pixels: number[] = []
+    for await (const block of resize.apply(input())) pixels.push(...block.data)
+    expect(pixels).toEqual([16, 72, 234, 128, 0, 0, 0, 0])
+  })
+
   it('reports truncated input when a box-shrunk source ends early', async () => {
     const source = async function* (): AsyncGenerator<PixelBlock> {
       yield {
