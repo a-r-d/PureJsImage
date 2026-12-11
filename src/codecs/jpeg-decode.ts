@@ -1,4 +1,5 @@
 import type { DecodeRequest, DecoderOptions, ImageDecoder } from '../codec.ts'
+import { type DecodeScalePlan, plannedDecodeScale } from '../decode-scale.ts'
 import { invalidInput } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { type PixelBlock, resumePixelBlocks } from '../pixel.ts'
@@ -178,7 +179,7 @@ class ProgressiveJpegDecoder implements ImageDecoder {
 export const createJpegDecoder = async (
   source: ImageSource,
   limits: ImageLimits,
-  options: Readonly<DecoderOptions> = {},
+  options: Readonly<DecoderOptions> & DecodeScalePlan = {},
   accelerations: readonly JpegAcceleration[] = [],
 ): Promise<ImageDecoder> => {
   const applyIcc = options.preserveIcc !== true
@@ -207,6 +208,7 @@ export const createJpegDecoder = async (
     applyIcc,
     limits.maxDecodedBytes,
     options.tolerantDecoding === true,
+    options[plannedDecodeScale],
   )
   if (!progressive) throw invalidInput('JPEG coding process is unsupported')
   return new ProgressiveJpegDecoder(progressive, progressive.progressive)

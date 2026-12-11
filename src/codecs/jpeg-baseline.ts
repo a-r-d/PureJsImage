@@ -143,6 +143,7 @@ type InverseDct = (
   blockX: number,
   blockY: number,
   coefficientOffset?: number,
+  coefficientStride?: number,
 ) => void
 
 interface HuffmanTable {
@@ -190,6 +191,7 @@ interface RenderPlan {
 
 export interface BaselineJpeg {
   readonly data?: Uint8Array
+  readonly memoryReader?: (tolerant: boolean) => EntropyReader
   readonly source?: ImageSource
   readonly width: number
   readonly height: number
@@ -635,6 +637,8 @@ export const parseBaselineJpeg = (
           : undefined
       return {
         data,
+        // Only the in-memory parser (e.g. TIFF strips) needs this reader.
+        memoryReader: (tolerant) => new EntropyReader(data, end, tolerant),
         width: frame.width,
         height: frame.height,
         components,
@@ -1295,23 +1299,27 @@ const inverseDct4: InverseDct = (
   blockX,
   blockY,
   coefficientOffset = 0,
+  coefficientStride = 8,
 ): void => {
+  const offset1 = coefficientOffset + coefficientStride
+  const offset2 = coefficientOffset + 2 * coefficientStride
+  const offset3 = coefficientOffset + 3 * coefficientStride
   const c00 = (coefficients[coefficientOffset] ?? 0) * (quantization[0] ?? 0)
   const c01 = (coefficients[coefficientOffset + 1] ?? 0) * (quantization[1] ?? 0)
   const c02 = (coefficients[coefficientOffset + 2] ?? 0) * (quantization[2] ?? 0)
   const c03 = (coefficients[coefficientOffset + 3] ?? 0) * (quantization[3] ?? 0)
-  const c10 = (coefficients[coefficientOffset + 8] ?? 0) * (quantization[8] ?? 0)
-  const c11 = (coefficients[coefficientOffset + 9] ?? 0) * (quantization[9] ?? 0)
-  const c12 = (coefficients[coefficientOffset + 10] ?? 0) * (quantization[10] ?? 0)
-  const c13 = (coefficients[coefficientOffset + 11] ?? 0) * (quantization[11] ?? 0)
-  const c20 = (coefficients[coefficientOffset + 16] ?? 0) * (quantization[16] ?? 0)
-  const c21 = (coefficients[coefficientOffset + 17] ?? 0) * (quantization[17] ?? 0)
-  const c22 = (coefficients[coefficientOffset + 18] ?? 0) * (quantization[18] ?? 0)
-  const c23 = (coefficients[coefficientOffset + 19] ?? 0) * (quantization[19] ?? 0)
-  const c30 = (coefficients[coefficientOffset + 24] ?? 0) * (quantization[24] ?? 0)
-  const c31 = (coefficients[coefficientOffset + 25] ?? 0) * (quantization[25] ?? 0)
-  const c32 = (coefficients[coefficientOffset + 26] ?? 0) * (quantization[26] ?? 0)
-  const c33 = (coefficients[coefficientOffset + 27] ?? 0) * (quantization[27] ?? 0)
+  const c10 = (coefficients[offset1] ?? 0) * (quantization[8] ?? 0)
+  const c11 = (coefficients[offset1 + 1] ?? 0) * (quantization[9] ?? 0)
+  const c12 = (coefficients[offset1 + 2] ?? 0) * (quantization[10] ?? 0)
+  const c13 = (coefficients[offset1 + 3] ?? 0) * (quantization[11] ?? 0)
+  const c20 = (coefficients[offset2] ?? 0) * (quantization[16] ?? 0)
+  const c21 = (coefficients[offset2 + 1] ?? 0) * (quantization[17] ?? 0)
+  const c22 = (coefficients[offset2 + 2] ?? 0) * (quantization[18] ?? 0)
+  const c23 = (coefficients[offset2 + 3] ?? 0) * (quantization[19] ?? 0)
+  const c30 = (coefficients[offset3] ?? 0) * (quantization[24] ?? 0)
+  const c31 = (coefficients[offset3 + 1] ?? 0) * (quantization[25] ?? 0)
+  const c32 = (coefficients[offset3 + 2] ?? 0) * (quantization[26] ?? 0)
+  const c33 = (coefficients[offset3 + 3] ?? 0) * (quantization[27] ?? 0)
   const w00 = c00 * idct4b00 + c01 * idct4b10 + c02 * idct4b20 + c03 * idct4b30
   const w01 = c00 * idct4b01 + c01 * idct4b11 + c02 * idct4b21 + c03 * idct4b31
   const w02 = c00 * idct4b02 + c01 * idct4b12 + c02 * idct4b22 + c03 * idct4b32
@@ -1377,11 +1385,13 @@ const inverseDct2: InverseDct = (
   blockX,
   blockY,
   coefficientOffset = 0,
+  coefficientStride = 8,
 ): void => {
+  const offset1 = coefficientOffset + coefficientStride
   const c00 = (coefficients[coefficientOffset] ?? 0) * (quantization[0] ?? 0)
   const c01 = (coefficients[coefficientOffset + 1] ?? 0) * (quantization[1] ?? 0)
-  const c10 = (coefficients[coefficientOffset + 8] ?? 0) * (quantization[8] ?? 0)
-  const c11 = (coefficients[coefficientOffset + 9] ?? 0) * (quantization[9] ?? 0)
+  const c10 = (coefficients[offset1] ?? 0) * (quantization[8] ?? 0)
+  const c11 = (coefficients[offset1 + 1] ?? 0) * (quantization[9] ?? 0)
   const b00 = idctBasis2[0] ?? 0
   const b01 = idctBasis2[1] ?? 0
   const b10 = idctBasis2[2] ?? 0
@@ -2278,14 +2288,8 @@ export const decodeBaselineJpeg = async function* (
   let restart = restartPoint ? restartPoint.marker - 0xd0 + 1 : 0
   const reader = jpeg.source
     ? new JpegEntropyReader(jpeg.source, restartPoint?.offset ?? jpeg.scanOffset, tolerantDecoding)
-    : new EntropyReader(
-        jpeg.data ??
-          (() => {
-            throw invalidInput('JPEG entropy source is missing')
-          })(),
-        jpeg.scanOffset,
-        tolerantDecoding,
-      )
+    : jpeg.memoryReader?.(tolerantDecoding)
+  if (!reader) throw invalidInput('JPEG entropy source is missing')
   const predictors = new Int32Array(jpeg.components.length)
   const coefficients = new Int32Array(64)
   const workspace = new Float64Array(64)
@@ -2503,10 +2507,12 @@ interface ProgressiveFrameComponent extends RenderComponent {
   readonly blocksPerLineForMcu: number
   readonly blocksPerColumnForMcu: number
   readonly coefficients: Int16Array
+  readonly compact?: CompactAc
   readonly successiveBits: Int8Array
 }
 
 export interface JpegCoefficientRenderComponent extends RenderComponent {
+  readonly coefficientStride?: number
   readonly blocksPerLineForMcu: number
   readonly quantization: Int32Array
   readonly coefficients: Int16Array
@@ -2520,6 +2526,7 @@ export interface JpegCoefficientRenderImage extends RenderJpeg {
 }
 
 interface ProgressiveComponent extends ProgressiveFrameComponent {
+  readonly coefficientStride?: number
   readonly quantization: Int32Array
 }
 
@@ -2625,6 +2632,113 @@ const decodeProgressiveDcRefinement = (
   setCoefficient(component.coefficients, blockOffset, value | (1 << successiveLow))
 }
 
+// Positions outside the reduced IDCT still participate in run lengths and
+// consume correction bits. Map those positions to -1 and track occupancy in
+// scan order. The scanner keeps using logical offsets in units of 64.
+interface CompactAc {
+  readonly stride: number
+  readonly blockLength: number
+  readonly positions: Int8Array
+  readonly nonzero: Uint32Array
+  // Only -32768 can overflow on a subsequent correction after a valid first
+  // scan. Remember those positions even when their magnitudes are discarded.
+  minimum?: Uint32Array
+}
+
+const storeCompactAc = (
+  component: ProgressiveFrameComponent,
+  compact: CompactAc,
+  blockOffset: number,
+  spectral: number,
+  value: number,
+): void => {
+  const block = blockOffset / 64
+  const word = block * 2 + (spectral >> 5)
+  const flag = 0x80000000 >>> spectral
+  compact.nonzero[word] = (compact.nonzero[word] ?? 0) | flag
+  const position = compact.positions[spectral] ?? -1
+  if (position >= 0) {
+    setCoefficient(component.coefficients, block * compact.blockLength + position, value)
+  } else if (value < -32768 || value > 32767) {
+    throw invalidInput('Progressive JPEG coefficient exceeds 16-bit storage')
+  } else if (value === -32768) {
+    compact.minimum ??= new Uint32Array(compact.nonzero.length)
+    compact.minimum[word] = (compact.minimum[word] ?? 0) | flag
+  }
+}
+
+const refineCompactAc = (
+  reader: JpegBitReader,
+  selected: ProgressiveScanComponent,
+  compact: CompactAc,
+  blockOffset: number,
+  scan: ProgressiveScan,
+  state: ProgressiveState,
+): void => {
+  if (!selected.acTable) throw invalidInput('Progressive JPEG AC table is missing')
+  const bit = 1 << scan.successiveLow
+  const coefficients = selected.component.coefficients
+  const block = blockOffset / 64
+  const word = block * 2
+  // Scan order runs from the most significant bit down. Only coefficients
+  // present before this scan need correction bits.
+  let low = compact.nonzero[word] ?? 0
+  let high = compact.nonzero[word + 1] ?? 0
+  let spectral = scan.spectralStart
+  if (spectral < 32) low &= 0xffffffff >>> spectral
+  else {
+    low = 0
+    high &= 0xffffffff >>> spectral
+  }
+  let next = low ? Math.clz32(low) : 32 + Math.clz32(high)
+  while (spectral <= scan.spectralEnd) {
+    let zeroes = 64
+    let newValue = 0
+    if (state.eobRun === 0) {
+      const symbol = decodeHuffman(reader, selected.acTable)
+      const length = symbol & 15
+      zeroes = symbol >>> 4
+      if (length === 1) {
+        newValue = reader.readBit() === 1 ? bit : -bit
+      } else if (length !== 0) {
+        throw invalidInput('Progressive JPEG AC refinement coefficient is invalid')
+      } else if (zeroes === 15) {
+        zeroes = 16
+      } else {
+        state.eobRun = (1 << zeroes) + reader.readBits(zeroes)
+        zeroes = 64
+      }
+    }
+    // A ZRL ends immediately after the sixteenth zero. A new value
+    // instead skips existing nonzeros until the next empty slot.
+    let target = spectral + zeroes
+    while (next <= scan.spectralEnd && (next < target || (next === target && newValue !== 0))) {
+      if (reader.readBit() !== 0) {
+        const position = compact.positions[next] ?? -1
+        if (position >= 0) {
+          const index = block * compact.blockLength + position
+          const value = coefficients[index] ?? 0
+          setCoefficient(coefficients, index, value + (value > 0 ? bit : -bit))
+        } else if (((compact.minimum?.[word + (next >> 5)] ?? 0) & (0x80000000 >>> next)) !== 0) {
+          throw invalidInput('Progressive JPEG coefficient exceeds 16-bit storage')
+        }
+      }
+      if (low) low ^= 0x80000000 >>> next
+      else high ^= 0x80000000 >>> next
+      next = low ? Math.clz32(low) : 32 + Math.clz32(high)
+      target += 1
+    }
+    spectral = target
+    if (newValue !== 0) {
+      if (spectral > scan.spectralEnd)
+        throw invalidInput('Progressive JPEG AC refinement exceeds its spectral band')
+      storeCompactAc(selected.component, compact, blockOffset, spectral, newValue)
+      spectral += 1
+    }
+  }
+  if (state.eobRun > 0) state.eobRun -= 1
+}
+
 const decodeProgressiveAcFirst = (
   reader: JpegBitReader,
   selected: ProgressiveScanComponent,
@@ -2654,12 +2768,11 @@ const decodeProgressiveAcFirst = (
     spectral += zeroes
     if (spectral > scan.spectralEnd)
       throw invalidInput('Progressive JPEG AC coefficient exceeds its spectral band')
-    const target = blockOffset + byte(zigZag, spectral)
-    setCoefficient(
-      selected.component.coefficients,
-      target,
-      reader.receiveAndExtend(length) * 2 ** scan.successiveLow,
-    )
+    const value = reader.receiveAndExtend(length) * 2 ** scan.successiveLow
+    const compact = selected.component.compact
+    if (compact) storeCompactAc(selected.component, compact, blockOffset, spectral, value)
+    else
+      setCoefficient(selected.component.coefficients, blockOffset + byte(zigZag, spectral), value)
     spectral += 1
   }
 }
@@ -2844,7 +2957,10 @@ const progressiveFrameComponents = (
   mcusPerLine: number,
   mcusPerColumn: number,
   maximumCoefficientBytes = Number.MAX_SAFE_INTEGER,
+  scale: JpegScaleDenominator = 1,
 ): ProgressiveFrameComponent[] => {
+  // Keep the same acceptance limit as full reconstruction, including
+  // the worst-case refinement masks for a reduced decode.
   let coefficientBytes = 0n
   for (const component of frame.components) {
     coefficientBytes +=
@@ -2860,6 +2976,16 @@ const progressiveFrameComponents = (
       `JPEG coefficient storage is ${coefficientBytes} bytes; limit is ${maximumCoefficientBytes}`,
     )
   }
+  const stride = outputSizeForScale(scale)
+  const blockLength = stride * stride
+  const positions =
+    scale === 1
+      ? undefined
+      : Int8Array.from(zigZag, (index) => {
+          const x = index & 7
+          const y = index >> 3
+          return x < stride && y < stride ? y * stride + x : -1
+        })
   return frame.components.map((component) => {
     const blocksPerLine = Math.ceil(
       (Math.ceil(frame.width / 8) * component.horizontalSampling) / maximumHorizontalSampling,
@@ -2869,6 +2995,7 @@ const progressiveFrameComponents = (
     )
     const blocksPerLineForMcu = mcusPerLine * component.horizontalSampling
     const blocksPerColumnForMcu = mcusPerColumn * component.verticalSampling
+    const blocks = blocksPerLineForMcu * blocksPerColumnForMcu
     const successiveBits = new Int8Array(64)
     successiveBits.fill(-1)
     return {
@@ -2877,7 +3004,10 @@ const progressiveFrameComponents = (
       blocksPerColumn,
       blocksPerLineForMcu,
       blocksPerColumnForMcu,
-      coefficients: new Int16Array(blocksPerLineForMcu * blocksPerColumnForMcu * 64),
+      coefficients: new Int16Array(blocks * blockLength),
+      ...(positions && {
+        compact: { stride, blockLength, positions, nonzero: new Uint32Array(blocks * 2) },
+      }),
       successiveBits,
     }
   })
@@ -3042,11 +3172,17 @@ const decodeProgressiveAcBlocks = (
   scan: ProgressiveScan,
   state: ProgressiveState,
 ): number => {
+  const compact = selected.component.compact
   const end = first + 64 * count
   let offset = first
   if (scan.successiveHigh === 0) {
     do {
       decodeProgressiveAcFirst(reader, selected, offset, scan, state)
+      offset += 64
+    } while (offset < end && !reader.needsMcuRefill)
+  } else if (compact) {
+    do {
+      refineCompactAc(reader, selected, compact, offset, scan, state)
       offset += 64
     } while (offset < end && !reader.needsMcuRefill)
   } else {
@@ -3111,7 +3247,9 @@ const decodeProgressiveSourceScan = async (
               for (let blockX = 0; blockX < blocksWide; blockX += 1) {
                 const x = single ? mcuX : mcuX * blocksWide + blockX
                 const y = single ? mcuY : mcuY * blocksHigh + blockY
-                const target = coefficientOffset(selected.component, x, y)
+                const offset = coefficientOffset(selected.component, x, y)
+                const compact = selected.component.compact
+                const target = compact ? (offset / 64) * compact.blockLength : offset
                 if (scan.successiveHigh === 0) {
                   decodeProgressiveDcFirst(reader, selected, predictors, target, scan.successiveLow)
                 } else {
@@ -3233,6 +3371,7 @@ export const parseCoefficientJpegSource = async (
   applyIcc = true,
   maximumCoefficientBytes = Number.MAX_SAFE_INTEGER,
   tolerantDecoding = false,
+  plannedScale?: (width: number, height: number) => JpegScaleDenominator,
 ): Promise<ProgressiveJpeg | undefined> => {
   let reader = new SourceReader(source)
   const signature = await reader.read(2)
@@ -3270,7 +3409,9 @@ export const parseCoefficientJpegSource = async (
         if (!quantization) {
           throw invalidInput('JPEG component references a missing quantization table')
         }
-        return { ...component, quantization }
+        // Drop both scan masks before emitting any pixels.
+        const { compact, ...render } = component
+        return { ...render, quantization, coefficientStride: compact?.stride ?? 8 }
       })
       const jpegColorTransform = colorTransform(frame, adobeTransform)
       let iccTransform: JpegIccTransform | undefined
@@ -3334,6 +3475,7 @@ export const parseCoefficientJpegSource = async (
         mcusPerLine,
         mcusPerColumn,
         maximumCoefficientBytes,
+        progressive && plannedScale ? plannedScale(frame.width, frame.height) : 1,
       )
     } else if (marker >= 0xc3 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8) {
       return undefined
@@ -3432,6 +3574,10 @@ export const decodeJpegCoefficientImage = async function* (
   region: JpegRegion,
   scaleDenominator: JpegScaleDenominator = 1,
 ): AsyncGenerator<PixelBlock> {
+  const coefficientStride = jpeg.components[0]?.coefficientStride ?? 8
+  const blockLength = coefficientStride * coefficientStride
+  if (outputSizeForScale(scaleDenominator) > coefficientStride)
+    throw invalidInput('JPEG decoder requires a reduced scale')
   const workspace = new Float64Array(64)
   const activeRowIndices = new Uint8Array(8)
   const sampleWorkspace = new Float64Array(8)
@@ -3474,7 +3620,8 @@ export const decodeJpegCoefficientImage = async function* (
               planeWidth,
               sourceBlockX,
               blockY + 1,
-              coefficientOffset(component, sourceBlockX, sourceBlockY),
+              (sourceBlockY * component.blocksPerLineForMcu + sourceBlockX) * blockLength,
+              coefficientStride,
             )
           }
         }

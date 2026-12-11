@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 
 import jpeg from 'jpeg-js'
 import { PNG } from 'pngjs'
@@ -417,6 +418,16 @@ const decodeRgb = async (
   return { width, height, data }
 }
 
+const expectProgressiveThumbnails = async (input: Uint8Array): Promise<void> => {
+  const image = await Image.open(input)
+  for (const scale of [2, 4, 8] as const) {
+    const { width, data } = await decodeRgb(input, scale)
+    const thumbnail = await image.resize({ width }).png().toBuffer()
+    const actual = await sharp(thumbnail).removeAlpha().raw().toBuffer()
+    expect(actual.equals(data)).toBe(true)
+  }
+}
+
 const fullResolutionResize = async (
   input: Uint8Array,
   width: number,
@@ -483,6 +494,26 @@ describe('JPEG pixel pipeline', () => {
       const scaled = await decodeRgb(progressiveJpeg, scaleDenominator)
       const reference = await fullResolutionResize(progressiveJpeg, scaled.width, scaled.height)
       expect(meanAbsoluteError(scaled.data, reference)).toBeLessThan(24)
+    },
+  )
+
+  it('preserves progressive refinement zero runs across both halves of a block', async () => {
+    const input = await readFile(
+      'benchmark/corpus/files/jpeg-reference/generated-progressive-zrl.jpg',
+    )
+    await expectProgressiveThumbnails(input)
+  })
+
+  it.each(['420', '422', '444'] as const)(
+    'matches dense progressive decode at every thumbnail scale with %s sampling and restarts',
+    async (chromaSubsampling) => {
+      const pixels = Buffer.alloc(72 * 56 * 3)
+      for (let i = 0; i < pixels.length; i++) pixels[i] = (i * 37) ^ ((i >> 3) * 71)
+      const source = await Image.open(Buffer.concat([Buffer.from('P6\n72 56\n255\n'), pixels]))
+      const input = await source
+        .jpeg({ progressive: true, quality: 96, chromaSubsampling, restartInterval: 3 })
+        .toBuffer()
+      await expectProgressiveThumbnails(input)
     },
   )
 

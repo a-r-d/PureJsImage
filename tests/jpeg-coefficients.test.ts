@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { parseCoefficientJpegSource } from '../src/codecs/jpeg-baseline.ts'
 import { parseJpegCoefficientImage } from '../src/codecs/jpeg-coefficients.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { MemorySource } from '../src/source.ts'
@@ -84,6 +85,27 @@ describe('format-neutral JPEG coefficient model', () => {
     expect(coefficientDigest(jpeg.components)).toBe(
       'dee20e887dc359a196249129bfd7e2057adc35ebaa3cd3a5849c970d260430db',
     )
+  })
+
+  it('retains only the progressive coefficients needed for thumbnail reconstruction', async () => {
+    const input = readFileSync('benchmark/corpus/files/jpeg-reference/generated-progressive.jpg')
+    // Six padded 4:2:0 MCUs with six blocks each, including the right and bottom edges.
+    for (const scale of [1, 2, 4, 8] as const) {
+      const jpeg = await parseCoefficientJpegSource(
+        new MemorySource(input),
+        () => {},
+        true,
+        defaultImageLimits.maxDecodedBytes,
+        false,
+        () => scale,
+      )
+      if (!jpeg) throw new Error('Progressive JPEG coefficient fixture was rejected')
+      const retained = jpeg.components.reduce(
+        (bytes, component) => bytes + component.coefficients.buffer.byteLength,
+        0,
+      )
+      expect(retained).toBe(36 * (8 / scale) ** 2 * Int16Array.BYTES_PER_ELEMENT)
+    }
   })
 
   it('fails before coefficient allocation exceeds its explicit budget', async () => {

@@ -1622,6 +1622,13 @@ const progressiveJpeg = async (): Promise<BrowserWorkflowResult> => {
   }
   const baselinePixels = await browserPixels(baseline, 'image/jpeg')
   const progressivePixels = await browserPixels(progressive, 'image/jpeg')
+  for (const width of [80, 40, 20]) {
+    const expected = await (await images.open(baseline)).resize({ width }).jpeg().toUint8Array()
+    const actual = await (await images.open(progressive)).resize({ width }).jpeg().toUint8Array()
+    if (actual.length !== expected.length || actual.some((value, i) => value !== expected[i])) {
+      throw new Error(`Progressive JPEG thumbnail differed at width ${width}`)
+    }
+  }
   if (baselinePixels.length !== progressivePixels.length) {
     throw new Error('Progressive browser decode changed pixel dimensions')
   }

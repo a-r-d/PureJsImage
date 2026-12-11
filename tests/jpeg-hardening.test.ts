@@ -228,6 +228,41 @@ describe('JPEG hostile-input contract', () => {
     })
   })
 
+  it('checks refinement overflow even outside the reduced JPEG transform', async () => {
+    // One grayscale block. AC symbol 0 is size 10 and 10 is EOB.
+    // The first AC scan sets position 63 to -512 * 64. A correction
+    // bit of one would push it below the signed 16-bit minimum.
+    const scan = (position: number, approximation: number) =>
+      Uint8Array.of(0xff, 0xda, 0, 8, 1, 1, 0, position, position, approximation)
+    const input = (correction: number) =>
+      Buffer.concat([
+        Uint8Array.of(0xff, 0xd8, 0xff, 0xdb, 0, 67, 0),
+        new Uint8Array(64).fill(1),
+        Uint8Array.of(0xff, 0xc2, 0, 11, 8, 0, 8, 0, 8, 1, 1, 0x11, 0),
+        Uint8Array.of(0xff, 0xc4, 0, 39),
+        Uint8Array.of(0, 1, ...new Uint8Array(15), 0),
+        Uint8Array.of(0x10, 1, 1, ...new Uint8Array(14), 10, 0),
+        scan(0, 0),
+        Uint8Array.of(0x7f),
+        scan(63, 6),
+        Uint8Array.of(0x3f, 0xff, 0),
+        scan(63, 0x65),
+        Uint8Array.of(correction, 0xff, 0xd9),
+      ])
+    for (const width of [8, 4, 2, 1]) {
+      const decode = async (correction: number) =>
+        (await Image.open(input(correction), { tolerantDecoding: false }))
+          .resize({ width })
+          .png()
+          .toBuffer()
+      await expect(decode(0x9f)).resolves.toBeDefined()
+      await expect(decode(0xbf)).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+        message: 'Progressive JPEG coefficient exceeds 16-bit storage',
+      })
+    }
+  })
+
   it('applies a separate retained-coefficient limit before progressive allocation', async () => {
     const input = await fixture('generated-progressive.jpg')
     await expect(

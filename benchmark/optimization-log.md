@@ -7,6 +7,8 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 11, TypeScript progressive JPEG thumbnails. On the 12 MP to 1200 px workflow, median peak RSS fell 16.88% warm and 16.01% cold. Time fell 8.56% warm and 5.96% cold. All output bytes matched. Baseline resize stayed neutral. [JPEG-486 to JPEG-491](#progressive-jpeg-thumbnail-memory-december-11)
+
 - Round seventeen WASM JPEG retains SIMD 4:2:0 interpolation, a progressive refinement mask and paired horizontal RGB filters. Progressive resize improved 13.56% and 20.10% paired in two 21-pair runs. Baseline and MMS timings varied by measurement setup. Resize linear memory fell by 64 KiB on four workflows. All ten forced output hashes matched. [Profiles, trials, memory and conformance](#round-seventeen-wasm-jpeg-lambda-pipelines-december-2)
 
 - Round sixteen merged against pinned `4b24451d` with identical output on all 28 re-measured comparisons (quiet host, 15 or 21 pairs). TypeScript JPEG decode: resize −18.15% (15/15), MMS −18.53% (15/15), crop after resize −17.71%, sharpen workflow −16.23%, quarter-turn −15.99%, crop-resize −9.71%, progressive −9.50%, JPEG to PNG −8.66%, auto-orient −3.40% (20/21). WASM AVIF post-filters: resize −12.80%, crop-resize −11.13%, full decode −5.20%. New `blur()`, `grayscale()`, `modulate()`, AVIF alpha and `jpeg({ preserveCoefficients })`. The merge's TypeScript TIFF (+4.66%) and WebP large resize (+4.79%) costs were removed by restoring the inline still-image loop. [Integration](#round-sixteen-integration-december-1)
@@ -16107,3 +16109,97 @@ Exact minified bundle sizes for the merged tree: `codec-jpegxl` 678,092 (budget 
 to 679,000, owner approved), `hdr` 681,950 / 682,000, `scientific-reader-png` 92,986 / 93,000,
 `scientific-reader-jpeg` 135,988 / 136,260, `scientific-reader-webp` 153,713 / 154,000 and
 `core-execution` 94,668 / 95,000.
+
+## Progressive JPEG thumbnail memory, December 11
+
+- JPEG-486, 2026-12-11 17:25 EST. Profile only, Node 24.16.0, clean
+  `6cc5cb3c`, TypeScript `jpeg-progressive-resize-1200`. Five complete
+  encodes in `.tmp/hillclimb/jpeg-memory/base.cpuprofile` and `base.txt`.
+  AC refinement had 857 samples, resize 378 and chroma rendering 163.
+  The 250 × 188 padded MCUs contain 282,000 blocks. The decoder allocates
+  36,096,000 bytes of Int16 coefficients before learning the scale. The
+  half-size IDCT reads only 16 of 64 entries. First-run ArrayBuffer growth
+  was 39,043,876 bytes. All five outputs were 347,724 bytes with SHA-256
+  `9d4a901ab9a9d114a6a950296f7ce52a13b59a3cc8377fdc473578ebd3cf10e9`.
+  Test compact storage first, then skip zero runs with the occupancy mask
+  if refinement costs grow. No patch or paired claim.
+- JPEG-487, 22:27 UTC. `jpeg-progressive-resize-1200` memory, `6cc5cb3c`
+  vs `2daa2998a7`, src/codec.ts, executor.ts, codecs/jpeg-decode.ts and
+  codecs/jpeg-baseline.ts. Plan at SOF2, keep 16 coefficients and 64 flags
+  per block, inspect one flag at a time. Median ms (MAD) 503.46 (10.15)
+  to 547.18 (8.43), paired +6.54%, 0/7 faster. Peak bytes 148500480
+  (958464) to 122298368 (1662976), paired −17.13%, 7/7 lower. Exact
+  hashes, no output growth. Rejected (+8.68% time), replaced the scalar
+  refinement traversal. Profile first.cpuprofile shows 850 samples in
+  refinement plus separate bit and Huffman calls.
+  `.tmp/hillclimb/2026-12-11T22-27-17-197Z/comparison.json`.
+- JPEG-488, 22:29 UTC. Same workload, goal, base and paths, snapshot
+  `debad1000b`. Use two scan-order words and count leading zeros to
+  visit only previous nonzeros. Median ms (MAD) 493.38 (6.89) to 445.44
+  (2.33), paired −8.20%. Peak MiB 137.91 (0.48) to 116.11 (0.18),
+  paired −16.73%. Both won 7/7 with identical output and signatures.
+  Material, retained pending bundle work. esbuild found overruns in HDR,
+  the scientific JPEG reader and the core execution chunks.
+  `.tmp/hillclimb/2026-12-11T22-29-12-663Z/comparison.json`.
+- JPEG-489, 22:31 UTC. Same workload, goal and base, `088aba1b8d`.
+  src/decode-scale.ts, executor.ts, codecs/jpeg-decode.ts and
+  codecs/jpeg-baseline.ts. Keep 16/4/1 coefficients for 1/2, 1/4 and
+  1/8, release masks after the last scan, and let only the in-memory
+  baseline parser pull in its reader. The internal scale hint lives outside
+  the codec registry to keep the executor chunk small. All measured entry
+  points fit in the focused esbuild check. On 15 alternating pairs, median
+  time went from 485.90 to 444.31 ms (MAD 2.56/4.27, IQR 5.15/8.07,
+  CV 2.12/1.25%), or 24.70 to 27.01 input MP/s. Median peak RSS went
+  from 140.13 to 116.48 MiB (MAD 0.70/0.66, IQR 1.29/1.45, CV 0.97/1.01%).
+  Paired time −8.41%, paired RSS −16.82%, both won 15/15. Median post-GC
+  baseline ArrayBuffers 3,470,049 bytes on both sides, final 42,850,834
+  to 17,641,941. External 52,830,722 to 27,621,829. All 30 hashes match
+  JPEG-486 at 30.17576 dB. No protected regression. Material, retained.
+  `.tmp/hillclimb/2026-12-11T22-31-26-345Z/comparison.json`.
+- JPEG-490, 22:33 UTC. Unchanged JPEG-489 implementation, `6cc5cb3c`
+  vs `29772104d1`, `jpeg-resize-1200` memory guard for baseline IDCT and
+  the shared executor. Median ms (MAD) 350.81 (5.40) to 350.11 (2.36),
+  paired +0.11%. Peak MiB 109.79 (1.23) to 108.98 (1.19), paired +0.13%.
+  3/7 wins on both. Hashes and protected metrics match. Neutral, keep
+  JPEG-489. `.tmp/hillclimb/2026-12-11T22-33-27-132Z/comparison.json`.
+- JPEG-491, 22:34 UTC. `jpeg-progressive-resize-1200`, memory,
+  `6cc5cb3c` vs `32113dfd18`, same source as JPEG-489 with zero warmups.
+  Median ms (MAD) 532.76 (1.64) to 501.01 (6.69), IQR 3.60/10.08,
+  CV 2.09/1.74%, paired −5.90%. Peak MiB 141.51 (1.14) to 118.85
+  (0.91), IQR 1.94/1.38, CV 1.04/0.75%, paired −16.46%. Both won
+  7/7. Final ArrayBuffers and external memory each fell by 24,816,000
+  bytes, exactly 88 bytes per padded block. All hashes, sizes and quality
+  scores match JPEG-489. Material, retained.
+  `.tmp/hillclimb/2026-12-11T22-34-25-616Z/comparison.json`.
+
+### Progressive JPEG verification
+
+The TypeScript pipeline asks for scale when the progressive frame header
+arrives. Per padded block the usual 128 bytes become 40, 16 or 10 bytes
+during scans. A discarded −32768 coefficient needs a second 8-byte mask
+per block of that component for overflow checks. Once scans finish, only
+32, 8 or 2 bytes of coefficients remain per block. Full-resolution
+reconstruction, coefficient export, direct decoders opened without a
+plan and successful WASM decoding keep their existing storage. The
+preflight limit still uses the full coefficient size.
+
+Compared with `6cc5cb3c`, 432 generated thumbnail, full-size, crop and
+orientation outputs plus 24 corpus outputs were byte-identical. Cutting
+each of ten scans at three points and checking three thumbnail scales
+in strict and tolerant modes produced 69 matching outputs and 111
+matching errors. The public image source saw the same 11 reads, 2,855,050 bytes requested
+and a 262,144-byte maximum. The 254-file Imazen JPEG run matched a
+fresh baseline at corpus `28205bbc` with no outcome changes. Test
+artifacts are under `.tmp/hillclimb/jpeg-memory/`. JPEG fixtures,
+both competitor typechecks and six Chrome, Firefox and WebKit checks
+passed. All existing bundle ceilings held. The JPEG bundle shrank
+598 minified bytes and the all-codecs bundle grew 2,289 bytes.
+
+```sh
+npm run bench:hillclimb -- --suite web --workload jpeg-progressive-resize-1200 --goal memory --base-ref 6cc5cb3c --trials 15
+npm run bench:hillclimb -- --suite web --workload jpeg-progressive-resize-1200 --goal memory --base-ref 6cc5cb3c --trials 7 --warmups 0
+npm run bench:hillclimb -- --suite web --workload jpeg-resize-1200 --goal memory --base-ref 6cc5cb3c --trials 7
+npm run corpus:imazen -- --format jpeg --corpus ../codec-corpus --output .tmp/hillclimb/jpeg-memory/candidate-corpus --baseline .tmp/hillclimb/jpeg-memory/base-corpus --concurrency 4
+npm run fixtures:jpeg
+npm run browser:test -- browser-tests/compatibility.pw.ts browser-tests/jpeg-terminal-restart.pw.ts --grep 'refinement-based progressive JPEG|JPEG terminal restart'
+```

@@ -2,6 +2,7 @@ import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
 import type { ImageResizeAccelerator } from './accelerator.ts'
 import type { CodecRegistry, ImageAnimationEncoder, ImageCodec, ImageEncoder } from './codec.ts'
+import { plannedDecodeScale } from './decode-scale.ts'
 import { convertedPixelColorSemantics, convertPixelBlocks } from './convert.ts'
 import { grayscalePixelBlocks, modulatePixelBlocks } from './color-filters.ts'
 import { compositePixelBlocks } from './composite.ts'
@@ -626,8 +627,18 @@ export const executePipeline = async (
         )
       : 1
     evidence?.operation({ operationId: 'decoder-open', phase: 'start' })
+    let jpegPlan: OutputPlan | undefined
     const decoder = await context.codec.createDecoder(context.source, context.limits, {
       preserveIcc: icc !== undefined,
+      ...(context.codec.format === 'jpeg' && {
+        [plannedDecodeScale]: (width: number, height: number) => {
+          jpegPlan = planOutput(width, height, 'jpeg', operations, sourceOrientation)
+          const { decoderRegion, stages } = jpegPlan
+          // Progressive JPEG applies a leading crop after full-size reconstruction.
+          if (decoderRegion.width !== width || decoderRegion.height !== height) return 1
+          return selectDecodeScaleDenominator(width, height, decoderRegion, stages, true)
+        },
+      }),
       ...(threads !== undefined && { threads }),
       tolerantDecoding: context.tolerantDecoding,
       ...abortOptions,
@@ -640,13 +651,9 @@ export const executePipeline = async (
       ...(evidence && { evidence }),
     })
     evidence?.operation({ operationId: 'decoder-open', phase: 'complete' })
-    const plannedOutput = planOutput(
-      decoder.width,
-      decoder.height,
-      context.codec.format,
-      operations,
-      sourceOrientation,
-    )
+    const plannedOutput =
+      jpegPlan ??
+      planOutput(decoder.width, decoder.height, context.codec.format, operations, sourceOrientation)
     const requestedRegion = plannedOutput.decoderRegion
     const isFullFrame =
       requestedRegion.x === 0 &&
