@@ -96,28 +96,28 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 168202,
-      "gzipBytes": 206495,
-      "minifiedBytes": 670980
+      "brotliBytes": 166485,
+      "gzipBytes": 204413,
+      "minifiedBytes": 664378
     },
     "allReaders": {
-      "brotliBytes": 318160,
-      "gzipBytes": 397256,
-      "minifiedBytes": 1345580
+      "brotliBytes": 316588,
+      "gzipBytes": 394993,
+      "minifiedBytes": 1338370
     },
     "allStableCodecs": {
-      "brotliBytes": 461863,
-      "gzipBytes": 577141,
-      "minifiedBytes": 1627424
+      "brotliBytes": 462945,
+      "gzipBytes": 579482,
+      "minifiedBytes": 1633067
     },
     "commonWebCodecs": {
-      "brotliBytes": 251860,
-      "gzipBytes": 307547,
-      "minifiedBytes": 813362
+      "brotliBytes": 253146,
+      "gzipBytes": 309543,
+      "minifiedBytes": 818878
     },
     "core": {
       "brotliBytes": 7609,
-      "gzipBytes": 8444,
+      "gzipBytes": 8443,
       "minifiedBytes": 23953
     },
     "geoPlatform": {
@@ -126,14 +126,14 @@
       "minifiedBytes": 141415
     },
     "installedPackage": {
-      "bytes": 10670544,
+      "bytes": 10687578,
       "productionPackageCount": 1
     },
     "packageVersion": "0.20.0",
     "scientificPlatform": {
-      "brotliBytes": 58320,
-      "gzipBytes": 68919,
-      "minifiedBytes": 227430
+      "brotliBytes": 58385,
+      "gzipBytes": 68964,
+      "minifiedBytes": 227524
     }
   },
   "ordinary": {
@@ -616,7 +616,7 @@
       "oracle": "Image codec adapter exposes a uint8 plane.",
       "packageExport": "purejsimage/scientific/readers/png",
       "resourceModel": "single",
-      "supportBoundary": "Low-confidence codec adapter exposing canonical uint8 image datasets."
+      "supportBoundary": "Exposes the default PNG image as a single uint8 dataset. Use the PNG codec to select APNG frames."
     },
     {
       "benchmarkCoverage": {

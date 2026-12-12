@@ -1715,6 +1715,38 @@ const animatedGifFrameSelection = async (): Promise<BrowserWorkflowResult> => {
   }
 }
 
+const apngPipeline = async (): Promise<BrowserWorkflowResult> => {
+  const input = await fetchBytes('/fixtures/separate-preview.png')
+  const animated = await images.open(new Blob([input]), { animated: true })
+  const selected = await (await images.open(input, { frame: 1 })).png().toUint8Array()
+  const pixels = await browserPixels(selected, 'image/png')
+  if (pixels.join(',') !== Array<string>(16).fill('0,0,255,255').join(','))
+    throw new Error('APNG frame 1 should be solid blue')
+  const still = await images.open(selected, { animated: true })
+  const gray = await still.grayscale().webp({ lossless: true }).toUint8Array()
+  const expected = await (await images.open(selected))
+    .grayscale()
+    .webp({ lossless: true })
+    .toUint8Array()
+  if (gray.length !== expected.length || gray.some((byte, i) => byte !== expected[i]))
+    throw new Error('A still PNG should keep the ordinary WebP output with animated enabled')
+  const gif = await animated.resize({ width: 8 }).gif().toUint8Array()
+  const webp = await animated.resize({ width: 8 }).webp({ lossless: true }).toUint8Array()
+  for (const output of [gif, webp]) {
+    const metadata = await (await images.open(output)).metadata()
+    if (metadata.frames !== 2 || metadata.width !== 8 || metadata.height !== 8)
+      throw new Error('APNG transcode lost a frame or used the preview')
+    const first = await (await images.open(output, { frame: 0 })).png().toUint8Array()
+    const rgba = await browserPixels(first, 'image/png')
+    if (rgba[0] !== 255 || rgba[1] !== 0 || rgba[2] !== 0 || rgba[3] !== 255)
+      throw new Error('Expected red animation frame instead of gray preview')
+  }
+  return {
+    detail: 'APNG frame selection and animated GIF and WebP output',
+    outputBytes: gif.length + webp.length,
+  }
+}
+
 const pngAlphaPipeline = async (): Promise<BrowserWorkflowResult> => {
   const bytes = await fetchBytes('/fixtures/alpha.png')
   const image = await images.open(new Blob([bytes], { type: 'image/png' }))
@@ -6040,6 +6072,7 @@ const harness: BrowserCompatibilityHarness = Object.freeze({
   scientificTiaSer,
   scientificOneDimensionalSeries,
   scientificOrdinaryCodecFallbacks,
+  apngPipeline,
   pngAlphaPipeline,
   pngPaletteOutput,
   sharpenComposite,

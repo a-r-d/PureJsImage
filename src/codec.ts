@@ -186,14 +186,18 @@ export interface ImageAnimationDecoder {
   readonly height: number
   readonly pixelFormat: PixelFormat
   readonly frameCount: number
-  /** Repeat count; 0 repeats forever. */
+  /** Use the still pipeline when the input has no animation, even for animation-capable outputs. */
+  readonly isStill?: boolean
+  /** Zero loops forever. Some formats count the initial play. */
   readonly loop: number
+  readonly loopIncludesFirstPlay?: boolean
   frames(signal?: AbortSignal): AsyncIterable<ImageAnimationFrame>
 }
 
 export interface AnimationEncodeRequest extends EncodeRequest {
-  /** Source repeat count, used when the encoder options do not set one. */
+  /** Source loop count, used when the encoder options do not set one. */
   readonly loop?: number
+  readonly loopIncludesFirstPlay?: boolean
 }
 
 export interface ImageAnimationEncoder {

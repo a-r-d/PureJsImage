@@ -84,6 +84,7 @@ export interface BrowserCompatibilityHarness {
   progressiveJpeg(): Promise<BrowserWorkflowResult>
   jpegCoefficientOrientation(): Promise<BrowserWorkflowResult>
   orientation(): Promise<BrowserWorkflowResult>
+  apngPipeline(): Promise<BrowserWorkflowResult>
   pngAlphaPipeline(): Promise<BrowserWorkflowResult>
   pngPaletteOutput(): Promise<BrowserWorkflowResult>
   drawText(): Promise<BrowserWorkflowResult>

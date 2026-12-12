@@ -15,19 +15,26 @@ export interface GifEncoderSettings {
   /** Floyd-Steinberg strength from 0 (off) to 1. Used only when a frame has over 256 colors. */
   readonly dither: number
   /** Animation repeat count. 0 repeats forever. Ignored for one frame. */
-  readonly loop: number
+  readonly loop: number | undefined
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 
-export const gifEncoderSettings = (options: unknown, sourceLoop = 0): GifEncoderSettings => {
+export const gifEncoderSettings = (
+  options: unknown,
+  sourceLoop = 0,
+  includesFirstPlay = false,
+): GifEncoderSettings => {
   if (!isRecord(options)) throw invalidInput('GIF encoder options must be an object')
   const dither = options.dither ?? 1
   if (typeof dither !== 'number' || !Number.isFinite(dither) || dither < 0 || dither > 1) {
     throw invalidInput('GIF dither must be a number from 0 to 1')
   }
-  const loop = options.loop ?? sourceLoop
+  // APNG counts plays. GIF counts repeats and omits NETSCAPE for a single play.
+  if (includesFirstPlay && sourceLoop === 1 && options.loop === undefined)
+    return { dither, loop: undefined }
+  const loop = options.loop ?? (includesFirstPlay && sourceLoop > 0 ? sourceLoop - 1 : sourceLoop)
   if (typeof loop !== 'number' || !Number.isInteger(loop) || loop < 0 || loop > 65_535) {
     throw invalidInput('GIF loop must be an integer from 0 to 65535')
   }
@@ -339,7 +346,7 @@ export class GifAnimationWriter {
       writer.byte(0)
       writer.byte(0)
       writeColorTable(writer, palette, colors)
-      if (next) {
+      if (next && this.#settings.loop !== undefined) {
         writer.bytes(Uint8Array.of(0x21, 0xff, 0x0b))
         writer.bytes(Uint8Array.from('NETSCAPE2.0', (character) => character.charCodeAt(0)))
         writer.bytes(Uint8Array.of(3, 1))
@@ -514,7 +521,11 @@ export const createGifAnimationEncoder = async (
   sink: ImageSink,
   request: AnimationEncodeRequest,
 ): Promise<ImageAnimationEncoder> => {
-  const settings = gifEncoderSettings(request.options, request.loop ?? 0)
+  const settings = gifEncoderSettings(
+    request.options,
+    request.loop ?? 0,
+    request.loopIncludesFirstPlay,
+  )
   const writer = new GifAnimationWriter(sink, request.width, request.height, settings)
   return new GifAnimationEncoder(
     writer,

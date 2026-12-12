@@ -198,7 +198,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": false,
-    "boundary": "Low-confidence codec adapter exposing canonical uint8 image datasets."
+    "boundary": "Exposes the default PNG image as a single uint8 dataset. Use the PNG codec to select APNG frames."
   },
   {
     "id": "purejsimage/jpeg",

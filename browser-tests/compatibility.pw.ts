@@ -357,6 +357,12 @@ test('opens ordinary WebP, BMP, and JP2 scientific fallbacks in a real browser',
   expect(result.detail).toContain('WebP, BMP, and JP2')
 })
 
+test('selects APNG frames and converts the animation to GIF and WebP', async ({ page }) => {
+  await harness(page)
+  const result = await page.evaluate(() => window.pureJsImageBrowserTests.apngPipeline())
+  expect(result.outputBytes).toBeGreaterThan(0)
+})
+
 test('decodes and encodes PNG while preserving alpha', async ({ page }) => {
   await harness(page)
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.pngAlphaPipeline())

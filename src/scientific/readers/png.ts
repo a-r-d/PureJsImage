@@ -1,6 +1,6 @@
-import { pngCodec } from '../../codecs/png.ts'
-import type { ScientificReaderDescriptor } from '../reader.ts'
+import { pngRasterInput } from '../../codecs/png-input.ts'
 import { createImageCodecScientificReader } from '../image-codec-reader.ts'
+import type { ScientificReaderDescriptor } from '../reader.ts'
 
 export const pngReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/png',
@@ -19,5 +19,5 @@ export const pngReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
 
 export const pngReader = createImageCodecScientificReader({
   descriptor: pngReaderDescriptor,
-  codec: pngCodec,
+  codec: pngRasterInput,
 })

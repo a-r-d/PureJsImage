@@ -68,8 +68,8 @@ successful accelerator merely because an isolated kernel is faster.
   bounded batches.
 - Reuse WASM memory and previous-row storage. Never materialize a source-sized bitmap or inflated
   frame.
-- Fall back before consuming input for palette, sub-byte, 16-bit, transparency-key, Adam7, APNG
-  frames, crop, unsupported metadata semantics, small images, unavailable WASM, or a busy cached
+- Fall back before consuming input for palette, sub-byte, 16-bit, transparency-key, Adam7,
+  crop, unsupported metadata semantics, small images, unavailable WASM, or a busy cached
   instance.
 - Preserve typed PNG errors after acceleration has consumed input; never switch implementations
   mid-stream.
@@ -125,9 +125,13 @@ encoder loaders.
 For decode, the accelerated subset is a full-image, non-interlaced, 8-bit PNG with color type 0, 2,
 or 6 and no `tRNS` transparency key. Inflated scanlines cross into WASM in bounded batches and return
 as the same ordered 32-row gray8, rgb8, or rgba8 `PixelBlock`s used by the TypeScript decoder. Palette
-color, grayscale-plus-alpha, sub-byte and 16-bit samples, `tRNS`, Adam7, APNG frames, crop requests,
+color, grayscale-plus-alpha, sub-byte and 16-bit samples, `tRNS`, Adam7, crop requests,
 unsafe row sizes, unsupported metadata or color semantics, small images, unavailable or invalid
 modules, and a busy instance stay on the TypeScript reference.
+
+For APNG, TypeScript handles frame selection, timing, blending and disposal. The registered
+accelerator can process scanlines for individual frame rectangles that meet the same decode
+requirements. Composition uses one RGBA canvas and a backup for the largest region to restore.
 
 For encode, WASM performs adaptive filter selection for ordered, full-width gray8, rgb8, and rgba8
 blocks in bounded batches. Compression level 0, other pixel layouts, unsafe row sizes, small images,

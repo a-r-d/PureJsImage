@@ -468,8 +468,8 @@ const unavailableCodecOperation = (format: string, operation: string) =>
 
 /**
  * Runs the transforms on every composited frame and writes them to an animation encoder. Returns
- * false, before writing anything, when a one-frame input goes to a format without animation
- * output; the caller then runs the ordinary pipeline.
+ * false before writing anything when the decoder requests still processing or a one-frame
+ * input goes to a format without animation output.
  */
 const executeAnimatedPipeline = async (
   context: ExecutionContext,
@@ -488,6 +488,7 @@ const executeAnimatedPipeline = async (
     const decoder = await context.codec.createAnimationDecoder(context.source, context.limits, {
       ...abortOptions,
     })
+    if (decoder.isStill) return false
     const output = planOutput(decoder.width, decoder.height, context.codec.format, operations, 1)
     const outputCodec = context.registry.get(output.format)
     if (!outputCodec?.createAnimationEncoder) {
@@ -553,6 +554,7 @@ const executeAnimatedPipeline = async (
         runtime: context.runtime,
         limits: context.limits,
         loop: decoder.loop,
+        ...(decoder.loopIncludesFirstPlay && { loopIncludesFirstPlay: true }),
         ...abortOptions,
       })
       const frameEncoder = await encoder.frame({ durationMs: frame.durationMs })
@@ -587,8 +589,10 @@ const executeAnimation = async (
   sink: ImageSink,
   options: Readonly<PipelineExecutionOptions>,
 ): Promise<void> => {
-  if (!(await executeAnimatedPipeline(context, operations, sink, options)))
-    await executePipeline(context, operations, sink, options)
+  if (!(await executeAnimatedPipeline(context, operations, sink, options))) {
+    // A one-frame animation can have a separate static preview.
+    await executePipeline({ ...context, frame: 0 }, operations, sink, options)
+  }
 }
 
 export const executePipeline = async (

@@ -22,7 +22,10 @@ have focused fixture or benchmark coverage.
 - [x] Header-only metadata inspection without inflating image data
 - [x] APNG frame-count inspection from `acTL`
 - [x] Adam7 interlaced PNG decode
-- [ ] APNG frame decode, composition, timing, disposal, and blending
+- [x] APNG frame selection with `{ frame: n }` and all-frame decode with `{ animated: true }`
+- [x] Separate static previews, frame offsets, source and over blending, and all three disposal modes
+- [x] APNG frame delays and play counts when converting to animated GIF or WebP within the output format limits
+- [x] Validate sequence numbers, frame counts, rectangles, checksums and canvas memory limits
 - [x] CRC validation for every chunk during full decode, including `IHDR`,
   `PLTE`, `tRNS`, `IDAT`, ancillary chunks, and `IEND`
 - [x] Critical-chunk ordering, uniqueness, and dependency validation, including
@@ -146,7 +149,7 @@ have focused fixture or benchmark coverage.
   and each `tRNS` form
 - [x] Add a pinned deterministic Adam7 compatibility corpus covering every legal
   color-type and bit-depth combination, crop behavior, and small-image pass edges
-- [ ] Add APNG fixtures covering default-image rules, frame rectangles, delay
+- [x] Add APNG fixtures covering default-image rules, frame rectangles, delay
   denominators, disposal operations, and blend operations
 - [x] Add focused malformed fixtures for CRC failures, duplicate and misplaced
   chunks and non-consecutive `IDAT`; bytes after the complete `IEND` datastream

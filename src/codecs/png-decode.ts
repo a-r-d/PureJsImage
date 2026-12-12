@@ -1,10 +1,14 @@
-import type { DecodeRequest, DecoderOptions, ImageDecoder } from '../codec.ts'
+import type {
+  DecodeRequest,
+  DecoderOptions,
+  ImageAnimationDecoder,
+  ImageDecoder,
+} from '../codec.ts'
 import type { PixelColorSemantics } from '../color.ts'
 import { invalidInput, limitExceeded, truncatedInput } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
 import { type PixelBlock, type PixelFormat, resumePixelBlocks } from '../pixel.ts'
 import { type ImageSource, readExactly, stableSourceBuffers } from '../source.ts'
-import { inflateWebPng } from './png-inflate.ts'
 import { updateCrc32 } from './crc32.ts'
 import {
   ColorManagedDecoder,
@@ -19,6 +23,7 @@ import {
 } from './icc.ts'
 import type { PngAcceleration, PngColorType, PngInflater, PngRegion } from './png.ts'
 import { bytesPerPixel, paeth, scanlineBlockRows } from './png-common.ts'
+import { inflateWebPng } from './png-inflate.ts'
 import {
   type ChunkRange,
   isGrayProfile,
@@ -162,7 +167,7 @@ const readCompressedChunks = async function* (
   const stable = stableSourceBuffers in source && source[stableSourceBuffers] === true
   let scratch: Uint8Array<ArrayBuffer> | undefined
   for (const chunk of chunks) {
-    let crc = updateCrc32(0xffffffff, idatType)
+    let crc = chunk.crcSeed ?? updateCrc32(0xffffffff, idatType)
     let position = 0
     while (position < chunk.length) {
       const data = await readExactly(
@@ -190,7 +195,11 @@ const readCompressedChunks = async function* (
       yield bytes
     }
     if ((crc ^ 0xffffffff) >>> 0 !== chunk.expectedCrc) {
-      throw invalidInput('PNG IDAT checksum does not match its data')
+      throw invalidInput(
+        chunk.crcSeed === undefined
+          ? 'PNG IDAT checksum does not match its data'
+          : 'APNG fdAT checksum does not match its data',
+      )
     }
   }
 }
@@ -888,14 +897,14 @@ const deepPngColorTransform = (description: PngDescription): DeepColorTransform 
       }
 }
 
-export const createPngDecoder = async (
+const rasterDecoder = (
   source: ImageSource,
+  description: PngDescription,
   limits: ImageLimits,
-  options: Readonly<DecoderOptions> = {},
-  accelerations: readonly PngAcceleration[] = [],
+  options: Readonly<DecoderOptions>,
+  accelerations: readonly PngAcceleration[],
   inflate?: PngInflater,
-): Promise<ImageDecoder> => {
-  const description = await parsePng(source, limits, true)
+): ImageDecoder => {
   const decoder = new PngDecoder(source, description, limits, accelerations, inflate)
   if (options.preserveIcc === true && description.iccProfile) return decoder
   if (description.bitDepth === 16) {
@@ -907,4 +916,95 @@ export const createPngDecoder = async (
   return description.grayTransform
     ? new GrayColorManagedDecoder(decoder, description.grayTransform)
     : decoder
+}
+
+const animationDecoder = async (
+  source: ImageSource,
+  description: PngDescription,
+  limits: ImageLimits,
+  options: Readonly<DecoderOptions>,
+  accelerations: readonly PngAcceleration[],
+  inflate?: PngInflater,
+  lastIndex?: number,
+): Promise<ImageAnimationDecoder> => {
+  const { animation, width, height } = description
+  if (!animation) {
+    const still = rasterDecoder(source, description, limits, options, accelerations, inflate)
+    return {
+      width,
+      height,
+      pixelFormat: still.pixelFormat,
+      frameCount: 1,
+      isStill: true,
+      loop: 1,
+      async *frames() {
+        yield { index: 0, durationMs: 0, decode: (request) => still.decode(request) }
+      },
+    }
+  }
+  const { composePngAnimation } = await import('./png-animation.ts')
+  return composePngAnimation(
+    width,
+    height,
+    description.bitDepth === 16,
+    animation,
+    limits,
+    (frame) =>
+      rasterDecoder(
+        source,
+        {
+          ...description,
+          width: frame.width,
+          height: frame.height,
+          idat: frame.data,
+          frames: 1,
+          animation: undefined,
+        },
+        limits,
+        options,
+        accelerations,
+        inflate,
+      ),
+    lastIndex,
+  )
+}
+
+export const createPngAnimationDecoder = async (
+  source: ImageSource,
+  limits: ImageLimits,
+  options: Readonly<DecoderOptions> = {},
+  accelerations: readonly PngAcceleration[] = [],
+  inflate?: PngInflater,
+): Promise<ImageAnimationDecoder> =>
+  animationDecoder(
+    source,
+    await parsePng(source, limits, true),
+    limits,
+    options,
+    accelerations,
+    inflate,
+  )
+
+export const createPngDecoder = async (
+  source: ImageSource,
+  limits: ImageLimits,
+  options: Readonly<DecoderOptions> = {},
+  accelerations: readonly PngAcceleration[] = [],
+  inflate?: PngInflater,
+): Promise<ImageDecoder> => {
+  const description = await parsePng(source, limits, true)
+  const { frame } = options
+  if (frame !== undefined) {
+    if (!Number.isSafeInteger(frame) || frame < 0 || frame >= description.frames)
+      throw invalidInput(`PNG frame ${frame} does not exist`)
+    if (description.animation) {
+      const { selectPngFrame } = await import('./png-animation.ts')
+      return selectPngFrame(
+        await animationDecoder(source, description, limits, options, accelerations, inflate, frame),
+        frame,
+      )
+    }
+  }
+  // Without a selection, retain the default image even when it is a separate poster.
+  return rasterDecoder(source, description, limits, options, accelerations, inflate)
 }

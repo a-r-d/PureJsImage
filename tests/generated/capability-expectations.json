@@ -43,6 +43,9 @@
       "encoder": true,
       "evidence": [
         "tests/png.test.ts",
+        "tests/png-animation.test.ts",
+        "tests/scientific-image-codec-reader.test.ts",
+        "browser-tests/compatibility.pw.ts",
         "tests/png-palette.test.ts",
         "tests/png-compatibility.test.ts",
         "tests/metadata-preservation.test.ts",

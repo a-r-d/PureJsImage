@@ -89,7 +89,7 @@ export interface ImageOpenOptions extends AbortOptions {
   readonly limits?: ImageLimitOptions
   readonly frame?: number
   /**
-   * Process every frame of an animated GIF and write an animated GIF. Crop, resize, rotate,
+   * Process every frame of an APNG, GIF or WebP and write an animated GIF or WebP. Crop, resize, rotate,
    * flip and flop apply to each frame. Formats without animation support decode as usual.
    */
   readonly animated?: boolean

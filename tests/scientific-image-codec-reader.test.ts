@@ -8,6 +8,7 @@ import { bmpCodec } from '../src/codecs/bmp.ts'
 import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { jpeg2000Codec } from '../src/codecs/jpeg2000.ts'
 import { pngCodec } from '../src/codecs/png.ts'
+import { pngRasterInput } from '../src/codecs/png-input.ts'
 import { webpCodec } from '../src/codecs/webp.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import type { PixelBlock } from '../src/pixel.ts'
@@ -210,8 +211,8 @@ describe('image-codec scientific readers', () => {
       [pngReader, pngFixture()],
       [jpegReader, jpegFixture()],
     ] as const) {
-      const originalMetadata = reader === pngReader ? pngCodec.metadata : jpegCodec.metadata
-      const codec = reader === pngReader ? pngCodec : jpegCodec
+      const originalMetadata = reader === pngReader ? pngRasterInput.metadata : jpegCodec.metadata
+      const codec = reader === pngReader ? pngRasterInput : jpegCodec
       const metadataOnlyCodec: ImageCodec = {
         ...codec,
         metadata: async (source, limits, options) => ({
@@ -231,6 +232,19 @@ describe('image-codec scientific readers', () => {
       expect(document.datasets.map(({ id }) => id)).toEqual(['image'])
       expect(document.datasets[0]?.descriptor.levels).toHaveLength(1)
     }
+  })
+
+  it('keeps a separate APNG poster as the scientific PNG dataset', async () => {
+    const bytes = readFileSync(
+      new URL('./fixtures/apng/valid/default_separate.png', import.meta.url),
+    )
+    const document = await new ScientificReaderRegistry([pngReader]).open({
+      primary: { id: 'preview', name: 'preview.png', source: new MemorySource(bytes) },
+    })
+    expect(document.datasets.map(({ id }) => id)).toEqual(['image'])
+    expect((await collectDataset(await document.openDataset('image'))).slice(0, 4)).toEqual([
+      128, 128, 128, 255,
+    ])
   })
 
   it('preserves grayscale intensity semantics', async () => {

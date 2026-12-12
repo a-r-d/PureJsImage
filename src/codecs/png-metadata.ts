@@ -21,14 +21,16 @@ import {
   type RgbChromaticities,
   type RgbIccTransform,
 } from './icc.ts'
-import { isPng } from './png-common.ts'
 import type { PngColorType } from './png.ts'
+import { PngAnimationIndex } from './png-animation-index.ts'
+import { isPng } from './png-common.ts'
 export const sourceReadSize = 65_536
 
 export interface ChunkRange {
   readonly offset: number
   readonly length: number
   readonly expectedCrc: number
+  readonly crcSeed?: number
 }
 
 export interface PngDescription {
@@ -39,6 +41,7 @@ export interface PngDescription {
   readonly interlace: 0 | 1
   readonly hasAlpha: boolean
   readonly frames: number
+  readonly animation: PngAnimationIndex | undefined
   readonly palette: Uint8Array | undefined
   readonly transparency: Uint8Array | undefined
   readonly idat: readonly ChunkRange[]
@@ -88,7 +91,7 @@ const validateChunkCrc = async (
   typeBytes: Uint8Array,
   dataOffset: number,
   length: number,
-): Promise<void> => {
+): Promise<number> => {
   let crc = updateCrc32(0xffffffff, typeBytes)
   let position = 0
   while (position < length) {
@@ -104,6 +107,7 @@ const validateChunkCrc = async (
   if ((crc ^ 0xffffffff) >>> 0 !== expected) {
     throw invalidInput(`PNG ${type} checksum does not match its data`)
   }
+  return expected
 }
 
 const inflateIccProfile = async (compressed: Uint8Array): Promise<Uint8Array> => {
@@ -298,7 +302,7 @@ export const parsePng = async (
   let foundEnd = false
   let foundPalette = false
   let foundTransparency = false
-  let foundAnimation = false
+  let animation: PngAnimationIndex | undefined
   let foundIcc = false
   let foundGamma = false
   let foundChromaticities = false
@@ -317,11 +321,25 @@ export const parsePng = async (
     const chunkHeader = await readExactly(source, offset, 8)
     const length = uint32BigEndian(chunkHeader, 0)
     const type = ascii(chunkHeader, 4, 4)
+    const typeByte = chunkHeader[4]
     const typeBytes = chunkHeader.subarray(4, 8)
     if (!validChunkType(typeBytes)) throw invalidInput(`PNG chunk type ${type} is invalid`)
     const end = checkedChunkEnd(offset, length, source.size, type)
     const dataOffset = offset + 8
-    if (type !== 'IDAT') await validateChunkCrc(source, type, typeBytes, dataOffset, length)
+    // The selected animation never inflates a separate poster. Check its CRC here.
+    const poster = requireImageData && animation?.frames.length === 0
+    let control: Uint8Array | undefined
+    let expectedCrc: number | undefined
+    if (type === 'acTL' || type === 'fcTL') {
+      if (length !== (type === 'acTL' ? 8 : 26)) throw invalidInput(`PNG ${type} chunk is invalid`)
+      const seed = updateCrc32(0xffffffff, typeBytes)
+      const data = await readExactly(source, dataOffset, length + 4)
+      control = data.subarray(0, length)
+      if ((updateCrc32(seed, control) ^ 0xffffffff) >>> 0 !== uint32BigEndian(data, length))
+        throw invalidInput(`PNG ${type} checksum does not match its data`)
+    } else if (type !== 'IDAT' || poster) {
+      expectedCrc = await validateChunkCrc(source, type, typeBytes, dataOffset, length)
+    }
     if (type !== 'IDAT' && imageDataState === 'inside') imageDataState = 'after'
 
     if (type === 'iCCP') {
@@ -387,28 +405,33 @@ export const parsePng = async (
       hasAlpha = true
       foundTransparency = true
     } else if (type === 'acTL') {
-      if (foundAnimation) throw invalidInput('PNG contains multiple acTL chunks')
+      if (animation) throw invalidInput('PNG contains multiple acTL chunks')
       if (imageDataState !== 'before') throw invalidInput('PNG acTL must precede image data')
-      if (length !== 8) throw invalidInput('PNG acTL chunk is invalid')
-      const animation = await readExactly(source, dataOffset, length)
-      frames = uint32BigEndian(animation, 0)
+      if (!control) throw invalidInput('PNG acTL chunk is invalid')
+      frames = uint32BigEndian(control, 0)
       if (frames < 1) throw invalidInput('PNG animation has no frames')
       validateImageDimensions(width, height, frames, limits)
-      foundAnimation = true
+      animation = new PngAnimationIndex(uint32BigEndian(control, 4))
+    } else if (type === 'fcTL') {
+      if (!animation || !control) throw invalidInput('PNG fcTL chunk is invalid')
+      animation.control(control, width, height, idat, frames)
+    } else if (type === 'fdAT') {
+      if (!animation || length < 4 || !idat.length || expectedCrc === undefined)
+        throw invalidInput('PNG fdAT chunk is invalid')
+      animation.data(await readExactly(source, dataOffset, 4), dataOffset, length, expectedCrc)
     } else if (type === 'IDAT') {
       if (imageDataState === 'after') throw invalidInput('PNG IDAT chunks must be consecutive')
       if (rawColorType === 3 && !foundPalette)
         throw invalidInput('Indexed PNG image data requires a preceding palette')
       imageDataState = 'inside'
-      const crcBytes = await readExactly(source, dataOffset + length, 4)
-      idat.push({ offset: dataOffset, length, expectedCrc: uint32BigEndian(crcBytes, 0) })
+      expectedCrc ??= uint32BigEndian(await readExactly(source, dataOffset + length, 4), 0)
+      idat.push({ offset: dataOffset, length, expectedCrc })
       if (!requireImageData) break
     } else if (type === 'IEND') {
       if (length !== 0) throw invalidInput('PNG IEND chunk is invalid')
       foundEnd = true
       break
     } else {
-      const typeByte = chunkHeader[4]
       if (typeByte !== undefined && (typeByte & 0x20) === 0) {
         throw invalidInput(`PNG contains unsupported critical chunk ${type}`)
       }
@@ -420,6 +443,7 @@ export const parsePng = async (
 
   if (chunks >= 10_000) throw invalidInput('PNG contains too many chunks')
   if (requireImageData) {
+    animation?.finish(frames)
     if (idat.length === 0) throw invalidInput('PNG is missing image data')
     if (!foundEnd) throw truncatedInput('PNG is missing its IEND chunk')
     if (rawColorType === 3 && palette === undefined)
@@ -482,6 +506,7 @@ export const parsePng = async (
     interlace,
     hasAlpha,
     frames,
+    animation,
     palette,
     transparency,
     idat,
@@ -501,8 +526,11 @@ export const isGrayProfile = (profile: Uint8Array): boolean =>
 export const readPngMetadata = async (
   source: ImageSource,
   limits: ImageLimits,
+  frame?: number,
 ): Promise<ImageMetadata> => {
   const description = await parsePng(source, limits, false)
+  if (frame !== undefined && frame >= description.frames)
+    throw invalidInput('PNG frame does not exist')
   return {
     width: description.width,
     height: description.height,

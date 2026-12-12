@@ -119,22 +119,35 @@ export const canvasRegion = (
 
 const canvasBlockRows = 32
 
-/** Emits a region of an RGBA8 canvas as blocks that copy the canvas rows. */
+/** Emits a region of an RGBA canvas as blocks that copy the canvas rows. */
 export async function* canvasBlocks(
-  canvas: Uint8Array,
+  canvas: Uint8Array | Uint16Array,
   canvasWidth: number,
   output: CanvasRegion,
   signal: AbortSignal | undefined,
 ): AsyncGenerator<PixelBlock> {
-  const stride = output.width * 4
+  const rowSamples = output.width * 4
+  const stride = rowSamples * canvas.BYTES_PER_ELEMENT
   for (let outputY = 0; outputY < output.height; outputY += canvasBlockRows) {
     throwIfAborted(signal)
     const height = Math.min(canvasBlockRows, output.height - outputY)
     const data = new Uint8Array(stride * height)
+    const deep = canvas instanceof Uint16Array ? new DataView(data.buffer) : undefined
     for (let row = 0; row < height; row += 1) {
       const start = ((output.y + outputY + row) * canvasWidth + output.x) * 4
-      data.set(canvas.subarray(start, start + stride), row * stride)
+      if (deep) {
+        for (let i = 0; i < rowSamples; i++)
+          deep.setUint16(row * stride + i * 2, canvas[start + i] ?? 0)
+      } else data.set(canvas.subarray(start, start + stride), row * stride)
     }
-    yield { x: 0, y: outputY, width: output.width, height, stride, format: 'rgba8', data }
+    yield {
+      x: 0,
+      y: outputY,
+      width: output.width,
+      height,
+      stride,
+      format: deep ? 'rgba16' : 'rgba8',
+      data,
+    }
   }
 }

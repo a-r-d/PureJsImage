@@ -455,6 +455,10 @@ for (const name of await readdir('tests/fixtures/jpegxl/remediation')) {
 
 for (const [source, name] of wasmFiles) await copyFile(source, resolve(outputDirectory, name))
 
+await copyFile(
+  'tests/fixtures/apng/valid/default_separate.png',
+  resolve(fixtureDirectory, 'separate-preview.png'),
+)
 const png = benchmarkPng()
 const image = createImageLibrary([pngCodec, jpegCodec])
 const jpeg = await (await image.open(png)).jpeg({ quality: 85 }).toUint8Array()
