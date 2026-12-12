@@ -1,0 +1,49 @@
+browser-tests/jpegxl-pipeline.pw.ts
+  s_a173871104c730::t_fdb2480f0a3ccd 4,101,115,127,146,642,661
+tests/jpegxl-learned-lossless.test.ts
+  s_a173871104c730::t_fdb2480f0a3ccd 15,144
+tests/jpegxl-document-patches.test.ts
+  s_a173871104c730::t_fdb2480f0a3ccd 15,140,188
+scripts/browser-files.ts
+  s_a173871104c730::t_6c10b46ed6d5ab 1-12
+.github/workflows/pages.yml
+  s_a173871104c730::t_e93f8ffdf91871 4-7,19-20,58-60,82-83
+  s_a173871104c730::t_35506f5ca54562 84
+tests/helpers/jpegxl-luma-contexts-cases.ts
+  s_a173871104c730::t_fdb2480f0a3ccd 3,16
+tests/helpers/jpegxl-parity.ts
+  s_a173871104c730::t_fdb2480f0a3ccd 1-140
+browser-tests/jpegxl-luma-contexts.pw.ts
+  s_a173871104c730::t_fdb2480f0a3ccd 2,17
+tests/project-contract.test.ts
+  s_a173871104c730::t_6c10b46ed6d5ab 2,17,120-123,125-129
+  s_a173871104c730::t_581ebb8f524ac1 124
+  s_a173871104c730::t_e4bd824fb9735f 130-131
+.github/workflows/ci.yml
+  s_a173871104c730::t_e93f8ffdf91871 45,47,50-78,138,140,149-152,170-171,202-205,211
+CONTRIBUTING.md
+  s_a173871104c730::t_e4e00d7d6b083d 48-69
+tests/jpegxl-dc-model.test.ts
+  s_a173871104c730::t_fdb2480f0a3ccd 8,23,31,42,49,57
+package.json
+  s_a173871104c730::t_c10f3470a64c9a 579,634-635
+playwright.config.ts
+  s_a173871104c730::t_c10f3470a64c9a 5,16
+  s_a173871104c730::t_6c10b46ed6d5ab 2,7-8,12,35,40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "67d73bc8067eb8a2711fe1ef92ace3db9eaecfce",
+  "prompts": {},
+  "sessions": {
+    "s_a173871104c730": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26732-3620-7013-9775-0433ea026687",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
