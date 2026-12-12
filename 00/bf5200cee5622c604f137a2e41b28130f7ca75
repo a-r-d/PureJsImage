@@ -1,0 +1,24 @@
+docs-astro/src/styles/global.css
+  s_a173871104c730::t_495fe4e1e36ffb 1486,1488,1502
+browser-tests/responsive-containment.pw.ts
+  s_a173871104c730::t_66af3d60aadda8 242
+  s_a173871104c730::t_f445d9b83e68b9 2,239-241,243-248,253-256,261-262
+  s_a173871104c730::t_d8f2852eeb7abc 249-252,257-260
+  s_a173871104c730::t_1e00ba1437d920 263-264
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "00bf5200cee5622c604f137a2e41b28130f7ca75",
+  "prompts": {},
+  "sessions": {
+    "s_a173871104c730": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26732-3620-7013-9775-0433ea026687",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
