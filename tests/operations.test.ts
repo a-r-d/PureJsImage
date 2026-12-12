@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createResizeOperation } from '../src/pipeline.ts'
+import type {
+  OperationDescriptor,
+  OperationExecutionRequest,
+  OperationImplementation,
+  OperationJsonValue,
+  OperationPlanningRequest,
+  OperationProviderKind,
+} from '../src/operations/index.ts'
 import {
   builtInOperationDefinitions,
   createOperationDefinition,
@@ -15,14 +22,7 @@ import {
   validateOperationOwnedOutputs,
   validateValueTypeDescriptor,
 } from '../src/operations/index.ts'
-import type {
-  OperationDescriptor,
-  OperationExecutionRequest,
-  OperationImplementation,
-  OperationJsonValue,
-  OperationProviderKind,
-  OperationPlanningRequest,
-} from '../src/operations/index.ts'
+import { createResizeOperation } from '../src/pipeline.ts'
 
 const providerRequests = (
   operation: OperationDescriptor,
@@ -186,6 +186,22 @@ describe('local immutable registries and built-in lowering', () => {
     expect(original.get('example.result.sum', 1)?.descriptor).toEqual(definition.descriptor)
   })
 
+  it('lowers PNG palette options and checks palette bounds', () => {
+    const png = builtInOperationDefinitions.find(
+      (entry) => entry.descriptor.id === 'purejsimage.encode.png',
+    )
+    const quantize = { colors: 16, dither: 0.5, maxWorkingBytes: 8000000 }
+    expect(png?.lower?.({ parameters: { quantize } })).toEqual({
+      type: 'encode',
+      format: 'png',
+      options: { quantize },
+    })
+    expect(png?.normalizeParameters({ quantize: { colors: 257 } }).valid).toBe(false)
+    expect(png?.lower?.({ parameters: { optimize: true } })).toMatchObject({
+      options: { optimize: true },
+    })
+  })
+
   it('lowers through existing validated constructors without changing the pipeline IR', () => {
     const definition = builtInOperationDefinitions.find(
       (entry) => entry.descriptor.id === 'purejsimage.transform.resize',
@@ -197,6 +213,15 @@ describe('local immutable registries and built-in lowering', () => {
     }
     expect(definition.lower({ parameters: normalized.value })).toEqual(
       createResizeOperation({ width: 64, kernel: 'nearest' }),
+    )
+    const size = { width: 64, height: 64 }
+    const focalPoint = { x: 0.25, y: 1 }
+    expect(definition.lower({ parameters: { ...size, focalPoint } })).toEqual(
+      createResizeOperation({ ...size, position: focalPoint }),
+    )
+    expect(definition.normalizeParameters({ ...size, position: 'southwest' }).valid).toBe(true)
+    expect(definition.normalizeParameters({ ...size, position: 'east', focalPoint }).valid).toBe(
+      false,
     )
     expect(definition.normalizeParameters({ width: 0 }).valid).toBe(false)
     expect(definition.normalizeParameters({ width: 10, background: '#ffffff' })).toMatchObject({

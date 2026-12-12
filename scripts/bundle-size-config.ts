@@ -262,6 +262,27 @@ const staticPureJsImageTargets = (): readonly BundleTarget[] => [
     splitOutput: 'chunks',
   }),
   sourceTarget({
+    id: 'smart-crop',
+    implementation: 'package-core',
+    name: 'Smart crops and transparent borders',
+    packageExport: 'purejsimage/smart-crop',
+    sourceEntries: ['./src/smart-crop.ts'],
+  }),
+  sourceTarget({
+    id: 'encode-to-size',
+    implementation: 'package-core',
+    name: 'JPEG and WebP file-size targets',
+    packageExport: 'purejsimage/encode-to-size',
+    sourceEntries: ['./src/encode-to-size.ts'],
+  }),
+  sourceTarget({
+    id: 'variants',
+    implementation: 'package-core',
+    name: 'Multiple image outputs',
+    packageExport: 'purejsimage/variants',
+    sourceEntries: ['./src/variants.ts'],
+  }),
+  sourceTarget({
     id: 'text',
     implementation: 'pure-javascript',
     name: 'TrueType text rendering',

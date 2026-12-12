@@ -1,5 +1,6 @@
 import type { ImageDecoder } from './codec.ts'
-import { unsupportedOperation } from './errors.ts'
+import { jpegWorkingFrame } from './decode-scale.ts'
+import { invalidInput, unsupportedOperation } from './errors.ts'
 import {
   type DirectImageExecutionPlanTarget,
   directImageExecutionPlan,
@@ -23,6 +24,13 @@ import {
   type PrecisionExecutionPlanDescription,
 } from './precision-plan.ts'
 import { withSourceSession } from './source.ts'
+import {
+  measurePass,
+  thumbnail,
+  validateBudget,
+  WorkingFrame,
+  type WorkingMemoryPlan,
+} from './working-memory.ts'
 
 export interface ImageExecutionPlanDescription {
   readonly version: 1
@@ -55,6 +63,7 @@ export interface ImageExecutionPlanDescription {
     options: unknown
     alphaConversion: 'none' | 'composite-over-background'
   }>
+  readonly workingMemory?: WorkingMemoryPlan
   readonly memoryEstimate: Readonly<{
     decoderWorkingBytes: number | null
     outputPixelBytes: number
@@ -70,6 +79,12 @@ const explainImageInSession = async (
   const operations = input.operations
   if (!context.codec.createDecoder)
     throw unsupportedOperation(`${context.codec.format} decoding is not implemented`)
+  const { maxWorkingBytes, destination = 'collect' } = options
+  if (destination !== 'collect' && destination !== 'sink')
+    throw invalidInput('Invalid memory plan destination')
+  const layout = maxWorkingBytes === undefined ? undefined : new WorkingFrame()
+  if (maxWorkingBytes !== undefined) validateBudget(context, maxWorkingBytes)
+  const request = layout ? thumbnail(operations) : undefined
   const needsOrientation = operations.some((operation) => operation.type === 'autoOrient')
   const keepIcc = operations.some((operation) => operation.type === 'keepIcc')
   const preserved =
@@ -91,6 +106,7 @@ const explainImageInSession = async (
       )
     : 1
   const decoder = await context.codec.createDecoder(context.source, context.limits, {
+    ...(layout && { [jpegWorkingFrame]: layout }),
     tolerantDecoding: context.tolerantDecoding,
     preserveIcc,
     ...(options.signal === undefined ? {} : { signal: options.signal }),
@@ -167,6 +183,26 @@ const explainImageInSession = async (
     precision.outputFormat,
   )
   const finalStage = precision.stages[precision.stages.length - 1]
+  const workingMemory =
+    layout && request && maxWorkingBytes !== undefined
+      ? measurePass(
+          layout.frame,
+          sourceOrientation,
+          [
+            {
+              ...request,
+              name: 'output',
+              key: 'output',
+              width: finalStage?.outputWidth ?? width,
+              height: finalStage?.outputHeight ?? height,
+              scaleDenominator,
+              collect: destination === 'collect',
+            },
+          ],
+          maxWorkingBytes,
+          scaleDenominator,
+        )
+      : undefined
   const pushedCrop = !fallback && !isFullFrame
   return Object.freeze({
     version: 1,
@@ -220,8 +256,19 @@ const explainImageInSession = async (
           ? ('composite-over-background' as const)
           : ('none' as const),
     }),
+    ...(workingMemory && { workingMemory }),
     memoryEstimate: Object.freeze({
-      decoderWorkingBytes: decoder.execution?.estimatedWorkingBytes ?? null,
+      decoderWorkingBytes: workingMemory
+        ? workingMemory.buffers.reduce(
+            (bytes, buffer) =>
+              buffer.kind === 'decoder' ||
+              buffer.kind === 'coefficients' ||
+              buffer.kind === 'decode-bands'
+                ? bytes + buffer.bytes
+                : bytes,
+            0,
+          )
+        : (decoder.execution?.estimatedWorkingBytes ?? null),
       outputPixelBytes:
         (finalStage?.outputWidth ?? width) *
         (finalStage?.outputHeight ?? height) *

@@ -9,6 +9,10 @@
       "encoder": true,
       "evidence": [
         "tests/jpeg.test.ts",
+        "tests/working-memory.test.ts",
+        "browser-tests/working-memory.pw.ts",
+        "tests/encode-to-size.test.ts",
+        "browser-tests/encode-to-size.pw.ts",
         "tests/jpeg-lossless-transform.test.ts",
         "tests/pipeline.test.ts",
         "tests/transform-codecs.test.ts",
@@ -49,6 +53,8 @@
         "tests/scientific-image-codec-reader.test.ts",
         "browser-tests/compatibility.pw.ts",
         "tests/png-palette.test.ts",
+        "tests/png-quantize.test.ts",
+        "browser-tests/delivery.pw.ts",
         "tests/png-compatibility.test.ts",
         "tests/metadata-preservation.test.ts",
         "tests/wasm-png.test.ts",
@@ -58,8 +64,10 @@
         "browser-tests/jpegxl-profile-pipeline.pw.ts"
       ],
       "lossyPixelValidation": {
-        "status": "not-applicable",
-        "rationale": "The implemented PNG paths are lossless"
+        "status": "independent-oracle",
+        "oracle": "Sharp with libpng decoding the quantized RGBA gradient",
+        "tolerance": "RGB root mean square error below 12 on a 0 to 255 scale over both black and white at 64 colors with dithering strengths 0 and 0.65",
+        "evidence": ["tests/png-quantize.test.ts"]
       }
     },
     {
@@ -70,6 +78,8 @@
       "encoder": true,
       "evidence": [
         "tests/webp.test.ts",
+        "tests/encode-to-size.test.ts",
+        "browser-tests/encode-to-size.pw.ts",
         "tests/webp-encode.test.ts",
         "tests/gif-encode.test.ts",
         "browser-tests/compatibility.pw.ts",

@@ -8,25 +8,8 @@ import { collectedImageSinks, type ImageSink } from '../sink.ts'
 import { crc32 } from './crc32.ts'
 import type { PngAcceleration, PngRowFilter } from './png.ts'
 import { bytesPerPixel, scanlineBlockRows, signature } from './png-common.ts'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
-
-interface PngEncoderOptions {
-  readonly level: number
-  readonly palette: boolean
-}
-
-export const encoderOptions = (options: unknown): PngEncoderOptions => {
-  if (!isRecord(options)) throw invalidInput('PNG encoder options must be an object')
-  const level = options.compressionLevel ?? 6
-  if (!Number.isInteger(level) || typeof level !== 'number' || level < 0 || level > 9) {
-    throw invalidInput('PNG compressionLevel must be an integer from 0 to 9')
-  }
-  const palette = options.palette ?? true
-  if (typeof palette !== 'boolean') throw invalidInput('PNG palette must be a boolean')
-  return { level, palette }
-}
+import { encoderOptions } from './png-options.ts'
+import { collectIndexed, type Palette } from './png-quantize.ts'
 
 const typeBytes = (type: string): Uint8Array => {
   if (type.length !== 4) throw new Error('PNG chunk types contain four bytes')
@@ -250,11 +233,20 @@ const filterScanline = (
   previous: Uint8Array,
   bytesPerPixel: number,
   output: Uint8Array,
-  adaptive: boolean,
+  adaptive: boolean | 'paeth',
   predictAverage: boolean,
 ): 0 | 1 | 2 | 3 | 4 | undefined => {
   let filter: 0 | 1 | 2 | 3 | 4 = 0
   // An all-zero row gives None the lowest possible score and it wins all ties.
+  if (adaptive === 'paeth') {
+    output[0] = 4
+    for (let i = 0; i < source.length; i++) {
+      const left = i < bytesPerPixel ? 0 : (source[i - bytesPerPixel] ?? 0)
+      const corner = i < bytesPerPixel ? 0 : (previous[i - bytesPerPixel] ?? 0)
+      output[i + 1] = (source[i] ?? 0) - encodePaeth(left, previous[i] ?? 0, corner)
+    }
+    return 4
+  }
   if (adaptive) {
     const sourceView = new DataView(source.buffer, source.byteOffset, source.byteLength)
     const prefix = zeroPrefix(sourceView, source.byteLength)
@@ -377,7 +369,7 @@ export class PngEncoder implements ImageEncoder {
   readonly #height: number
   readonly #format: PixelFormat
   readonly #channels: number
-  readonly #adaptiveFiltering: boolean
+  readonly #adaptiveFiltering: boolean | 'paeth'
   readonly #previousRow: Uint8Array
   #acceleratedFilter: PngRowFilter | undefined
   #lastFilter = 4
@@ -390,7 +382,7 @@ export class PngEncoder implements ImageEncoder {
     width: number,
     height: number,
     format: PixelFormat,
-    adaptiveFiltering: boolean,
+    adaptiveFiltering: boolean | 'paeth',
     acceleratedFilter: PngRowFilter | undefined,
   ) {
     this.#sink = sink
@@ -534,6 +526,7 @@ class StagedOutput implements ChunkWriter {
   }
 
   discard(): void {
+    this.#stagedBytes = Infinity
     this.#chunks = []
     this.#state = 'discarded'
   }
@@ -791,10 +784,88 @@ class PngPaletteEncoder implements ImageEncoder {
   }
 }
 
+export const writePalette = async (sink: ChunkWriter, { rgb, alpha }: Palette) => {
+  await writeChunk(sink, 'PLTE', rgb)
+  let end = alpha.length
+  while (end && alpha[end - 1] === 255) end--
+  if (end) await writeChunk(sink, 'tRNS', alpha.subarray(0, end))
+}
+
+// Only the ordinary candidate may start streaming when the staging cap
+// is reached. Alternative streams are then ineligible, even if smaller.
+const optimizeFilters = async (
+  sink: ImageSink,
+  request: EncodeRequest,
+  accelerations: readonly PngAcceleration[],
+  level: number,
+  palette: boolean,
+): Promise<ImageEncoder> => {
+  const maxBytes = 16 * 1024 * 1024
+  const outputs: StagedOutput[] = []
+  const encoders: ImageEncoder[] = []
+  let streaming = false
+  const abort = async (reason: unknown) => {
+    await Promise.allSettled(encoders.map((e) => e.abort?.(reason)))
+  }
+  try {
+    for (const filter of [undefined, false, 'paeth'] as const) {
+      const staged = new StagedOutput(sink)
+      outputs.push(staged)
+      const target: ImageSink = {
+        async write(chunk) {
+          if (staged.stagedBytes + chunk.length > maxBytes || (streaming && filter !== undefined)) {
+            if (filter !== undefined) {
+              staged.discard()
+              return
+            }
+            if (!streaming) {
+              streaming = true
+              await staged.release()
+            }
+          }
+          await staged.write(chunk)
+        },
+        async close() {},
+        async abort() {
+          staged.discard()
+        },
+      }
+      if (collectedImageSinks.has(sink)) collectedImageSinks.add(target)
+      encoders.push(
+        await createPngEncoder(
+          target,
+          {
+            ...request,
+            options: { compressionLevel: level, palette: filter === undefined && palette },
+          },
+          filter === undefined ? accelerations : [],
+          filter,
+        ),
+      )
+    }
+  } catch (error) {
+    await abort(error)
+    throw error
+  }
+  return {
+    async write(block) {
+      for (const encoder of encoders) await encoder.write(block)
+    },
+    async finish() {
+      for (const encoder of encoders) await encoder.finish()
+      if (streaming) return
+      const best = outputs.reduce((a, b) => (b.stagedBytes < a.stagedBytes ? b : a))
+      await best.release()
+    },
+    abort,
+  }
+}
+
 export const createPngEncoder = async (
   sink: ImageSink,
   request: EncodeRequest,
   accelerations: readonly PngAcceleration[] = [],
+  filter?: false | 'paeth',
 ): Promise<ImageEncoder> => {
   if (
     !Number.isSafeInteger(request.width) ||
@@ -807,9 +878,10 @@ export const createPngEncoder = async (
     throw invalidInput(`Invalid PNG output dimensions: ${request.width}x${request.height}`)
   }
   bytesPerPixel(request.pixelFormat)
-  const { level, palette } = encoderOptions(request.options)
+  const { level, palette, optimize, quantize } = encoderOptions(request.options)
   const runtime = request.runtime
   if (!runtime) throw unsupportedOperation('PNG encoding requires a runtime compression provider')
+  if (optimize && level !== 0) return optimizeFilters(sink, request, accelerations, level, palette)
   const semantics = request.colorSemantics
   const sourceProfilePixels =
     semantics?.primaries === 'source-profile' || semantics?.transfer.kind === 'source-profile'
@@ -865,6 +937,48 @@ export const createPngEncoder = async (
   }
   if (request.metadata?.exif) ancillary.push({ type: 'eXIf', data: request.metadata.exif })
 
+  if (quantize) {
+    if (icc && request.pixelFormat === 'gray8')
+      throw unsupportedOperation('Indexed PNG cannot preserve a grayscale ICC profile')
+    const collector = collectIndexed(
+      request,
+      1,
+      quantize,
+      async (colors) => {
+        await writeHeader(sink, request.width, request.height, 8, 3, ancillary)
+        await writePalette(sink, colors)
+        const deflater = runtime.createDeflateEncoder({ level, strategy: 'default' }, (chunk) =>
+          writeChunk(sink, 'IDAT', chunk),
+        )
+        const encoder = new PngEncoder(
+          sink,
+          deflater,
+          request.width,
+          request.height,
+          'gray8',
+          false,
+          undefined,
+        )
+        return {
+          async frame() {
+            return encoder
+          },
+          async finish() {},
+          abort: (reason) => encoder.abort(reason),
+        }
+      },
+      false,
+    )
+    const frame = await collector.frame({ durationMs: 0 })
+    return {
+      write: (block) => frame.write(block),
+      async finish() {
+        await frame.finish()
+        await collector.finish()
+      },
+      abort: async (reason) => collector.abort?.(reason),
+    }
+  }
   let acceleratedFilter: PngRowFilter | undefined
   for (const acceleration of accelerations) {
     if (!acceleration.encode) continue
@@ -892,7 +1006,7 @@ export const createPngEncoder = async (
     await writeHeader(output, request.width, request.height, bitDepth, colorType, ancillary)
     const options: DeflateOptions = {
       level,
-      strategy: request.pixelFormat === 'rgb8' ? 'rle' : 'default',
+      strategy: filter === undefined && request.pixelFormat === 'rgb8' ? 'rle' : 'default',
     }
     const onData = (chunk: Uint8Array): Promise<void> => writeChunk(output, 'IDAT', chunk)
     const scanlineBytes = 1 + request.width * bytesPerPixel(request.pixelFormat)
@@ -933,7 +1047,7 @@ export const createPngEncoder = async (
       request.width,
       request.height,
       request.pixelFormat,
-      level !== 0,
+      filter ?? level !== 0,
       acceleratedFilter,
     )
     if (!staged) return truecolor

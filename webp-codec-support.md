@@ -141,6 +141,8 @@ source because lossless WebP can be larger than PNG on photographic content.
 - [x] Hidden color under fully transparent pixels filled from nearby visible
   pixels, so edges and transparent areas cost fewer bits
 - [x] Public `image.webp()` and `image.encode('webp')` APIs
+- [x] `encodeToSize` from `purejsimage/encode-to-size` limits the complete still lossy
+  WebP file in bytes. It can reuse up to 8 MiB of resized samples by default.
 - [x] `webp({ lowMemory: true })` encodes 128 luma rows at a time with 16
   rows of lookahead. Alpha and compressed output can still grow with image size.
 

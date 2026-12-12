@@ -952,6 +952,9 @@ describe('package contract', () => {
     expect(Object.keys(packageJson.exports)).toEqual([
       '.',
       './browser',
+      './smart-crop',
+      './encode-to-size',
+      './variants',
       './hdr',
       './text',
       './tiff',

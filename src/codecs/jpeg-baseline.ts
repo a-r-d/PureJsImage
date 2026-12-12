@@ -1,3 +1,4 @@
+import type { JpegFrameCheck } from '../decode-scale.ts'
 import {
   ImageError,
   invalidInput,
@@ -34,6 +35,12 @@ import {
   JpegUnexpectedScanBoundary,
 } from './jpeg-source.ts'
 
+const missingComponentStorage = () => invalidInput('JPEG component storage is missing')
+const coefficientOverflow = () =>
+  invalidInput('Progressive JPEG coefficient exceeds 16-bit storage')
+const missingAcTable = () => invalidInput('Progressive JPEG AC table is missing')
+const missingColorComponents = () => invalidInput('JPEG color components are missing')
+const unknownScanComponent = () => invalidInput('JPEG scan references an unknown component')
 const zigZag = Int32Array.of(
   0,
   1,
@@ -465,12 +472,14 @@ export const parseJpegIccChunk = (
   data: Uint8Array,
   start: number,
   end: number,
+  budgeted = false,
 ): JpegIccChunk | undefined => {
   const name = 'ICC_PROFILE\0'
   if (end - start < 14) return undefined
   for (let index = 0; index < name.length; index += 1) {
     if (byte(data, start + index) !== name.charCodeAt(index)) return undefined
   }
+  if (budgeted) throw unsupportedOperation('Working memory cannot bound JPEG ICC transforms')
   const sequence = byte(data, start + 12)
   const count = byte(data, start + 13)
   if (sequence < 1 || count < 1 || sequence > count) {
@@ -584,7 +593,7 @@ export const parseBaselineJpeg = (
         const component = frame.components.find(
           (candidate) => candidate.id === byte(data, selectorOffset),
         )
-        if (!component) throw invalidInput('JPEG scan references an unknown component')
+        if (!component) throw unknownScanComponent()
         const tables = byte(data, selectorOffset + 1)
         component.dcTableId = tables >>> 4
         component.acTableId = tables & 15
@@ -685,6 +694,7 @@ const sourceSegment = async (reader: SourceReader): Promise<Uint8Array> => {
 export const parseBaselineJpegSource = async (
   source: ImageSource,
   applyIcc = true,
+  budgeted = false,
 ): Promise<BaselineJpeg | undefined> => {
   const reader = new SourceReader(source)
   const signature = await reader.read(2)
@@ -708,7 +718,7 @@ export const parseBaselineJpegSource = async (
     else if (marker === 0xc4) parseHuffmanTables(payload, start, end, dcTables, acTables)
     else if (marker === 0xe0) motionJpeg ||= isAvi1Segment(payload, start, end)
     else if (marker === 0xe2) {
-      const chunk = parseJpegIccChunk(payload, start, end)
+      const chunk = parseJpegIccChunk(payload, start, end, !!budgeted)
       if (chunk) iccChunks.push(chunk)
     } else if (marker === 0xee) {
       adobeTransform = parseAdobeTransform(payload, start, end) ?? adobeTransform
@@ -733,7 +743,7 @@ export const parseBaselineJpegSource = async (
         const component = frame.components.find(
           (candidate) => candidate.id === byte(payload, selectorOffset),
         )
-        if (!component) throw invalidInput('JPEG scan references an unknown component')
+        if (!component) throw unknownScanComponent()
         const tables = byte(payload, selectorOffset + 1)
         component.dcTableId = tables >>> 4
         component.acTableId = tables & 15
@@ -1468,7 +1478,7 @@ const replicateTopHalo = (
   for (let componentIndex = 0; componentIndex < jpeg.components.length; componentIndex += 1) {
     const component = jpeg.components[componentIndex]
     const plane = planes[componentIndex]
-    if (!component || !plane) throw invalidInput('JPEG component storage is missing')
+    if (!component || !plane) throw missingComponentStorage()
     const width = jpeg.mcusPerLine * component.horizontalSampling * blockSize
     for (let row = 0; row < blockSize; row += 1) copyPlaneRow(plane, width, blockSize, row)
   }
@@ -1482,7 +1492,7 @@ const replicateBottomHalo = (
   for (let componentIndex = 0; componentIndex < jpeg.components.length; componentIndex += 1) {
     const component = jpeg.components[componentIndex]
     const plane = planes[componentIndex]
-    if (!component || !plane) throw invalidInput('JPEG component storage is missing')
+    if (!component || !plane) throw missingComponentStorage()
     const width = jpeg.mcusPerLine * component.horizontalSampling * blockSize
     const lastCoreRow = blockSize + component.verticalSampling * blockSize - 1
     const bottom = blockSize + component.verticalSampling * blockSize
@@ -1503,7 +1513,7 @@ const linkPlaneHalos = (
     const upperPlane = upper[componentIndex]
     const lowerPlane = lower[componentIndex]
     if (!component || !upperPlane || !lowerPlane) {
-      throw invalidInput('JPEG component storage is missing')
+      throw missingComponentStorage()
     }
     const width = jpeg.mcusPerLine * component.horizontalSampling * blockSize
     const upperLastCore = blockSize + component.verticalSampling * blockSize - 1
@@ -1615,7 +1625,7 @@ const renderRgbRows = (
     !secondPlane ||
     !thirdPlane
   ) {
-    throw invalidInput('JPEG color components are missing')
+    throw missingColorComponents()
   }
   const firstWidth = plan.componentWidths[0] ?? 0
   const secondWidth = plan.componentWidths[1] ?? 0
@@ -1744,8 +1754,7 @@ const renderHalfWidthChromaRows = (
   haloRows: number,
 ): void => {
   const [luminancePlane, blueChromaPlane, redChromaPlane] = planes
-  if (!luminancePlane || !blueChromaPlane || !redChromaPlane)
-    throw invalidInput('JPEG color components are missing')
+  if (!luminancePlane || !blueChromaPlane || !redChromaPlane) throw missingColorComponents()
   const chromaRowStep = halfHeight ? chromaWidth : 0
   // Adjacent output pixels interpolate the same two chroma columns in opposite ratios.
   // Keep the vertical sums unrounded until both dimensions have been interpolated.
@@ -1830,7 +1839,7 @@ const renderYcbcrRows = (
     !blueChromaPlane ||
     !redChromaPlane
   ) {
-    throw invalidInput('JPEG color components are missing')
+    throw missingColorComponents()
   }
   const luminanceWidth = plan.componentWidths[0] ?? 0
   const blueChromaWidth = plan.componentWidths[1] ?? 0
@@ -2241,6 +2250,68 @@ const renderRows = (
   }
 }
 
+// Keep just two MCU bands per scale. Each band needs its neighbor for chroma interpolation.
+// A consumer may retain the RGB output until it explicitly releases it.
+const createBandRenderer = (
+  jpeg: RenderJpeg,
+  region: JpegRegion,
+  blockSize: number,
+  nativeChannels?: number,
+) => {
+  const plan =
+    nativeChannels === undefined
+      ? createColorRenderPlan(jpeg, region, blockSize)
+      : createRenderPlan(jpeg, region, blockSize)
+  const recycled: Uint8Array[] = []
+  const bytes = region.width * (nativeChannels ?? 3) * jpeg.maximumVerticalSampling * blockSize
+  let pending: Uint8Array[] | undefined
+  let pendingRow = -1
+  const renderer = {
+    planes: componentPlanes(jpeg, blockSize),
+    advance(row?: number): PixelBlock | undefined {
+      const previous = pending
+      const previousRow = pendingRow
+      if (row === undefined) {
+        if (!previous) return
+        replicateBottomHalo(jpeg, previous, blockSize)
+      } else {
+        if (previous) linkPlaneHalos(jpeg, previous, renderer.planes, blockSize)
+        else if (row === 0) replicateTopHalo(jpeg, renderer.planes, blockSize)
+        pending = renderer.planes
+        pendingRow = row
+        renderer.planes = previous ?? componentPlanes(jpeg, blockSize)
+      }
+      if (!previous) return
+      const data = recycled.pop() ?? new Uint8Array(bytes)
+      const output = renderRows(
+        jpeg,
+        previous,
+        previousRow,
+        region,
+        plan,
+        data,
+        blockSize,
+        nativeChannels,
+      )
+      if (row !== undefined) for (const plane of previous) plane.fill(0)
+      if (!output) {
+        recycled.push(data)
+        return
+      }
+      let released = false
+      return {
+        ...output,
+        release() {
+          if (released) return
+          released = true
+          recycled.push(data)
+        },
+      }
+    },
+  }
+  return renderer
+}
+
 export const decodeBaselineJpeg = async function* (
   jpeg: BaselineJpeg,
   region: JpegRegion,
@@ -2248,6 +2319,7 @@ export const decodeBaselineJpeg = async function* (
   metrics?: JpegDecodeMetrics,
   tolerantDecoding = false,
   nativeChannels?: number,
+  additionalScales?: readonly JpegScaleDenominator[],
 ): AsyncGenerator<PixelBlock> {
   const blockSize = outputSizeForScale(scaleDenominator)
   const mcuWidth = jpeg.maximumHorizontalSampling * blockSize
@@ -2297,16 +2369,19 @@ export const decodeBaselineJpeg = async function* (
   const sampleWorkspace = new Float64Array(8)
   const inverseBlock = inverseDctForScale(scaleDenominator)
   const lastNeededZigZag = lastZigZagForScale(scaleDenominator)
-  const plan =
-    nativeChannels === undefined
-      ? createColorRenderPlan(jpeg, region, blockSize)
-      : createRenderPlan(jpeg, region, blockSize)
-  let currentPlanes = componentPlanes(jpeg, blockSize)
-  let pendingPlanes: Uint8Array[] | undefined
-  let pendingRow = -1
-  const recycledOutput: Uint8Array[] = []
-  const outputBytes =
-    region.width * (nativeChannels ?? 3) * jpeg.maximumVerticalSampling * blockSize
+  const renderer = createBandRenderer(jpeg, region, blockSize, nativeChannels)
+  // The largest reconstruction retains every frequency needed by smaller IDCTs.
+  const additional = additionalScales?.map((scale) => {
+    if (scale <= scaleDenominator || jpeg.width % scale || jpeg.height % scale)
+      throw invalidInput('Invalid JPEG variant scale')
+    const size = outputSizeForScale(scale)
+    const bounds = { x: 0, y: 0, width: jpeg.width / scale, height: jpeg.height / scale }
+    return {
+      size,
+      inverse: inverseDctForScale(scale),
+      renderer: createBandRenderer(jpeg, bounds, size),
+    }
+  })
 
   const totalMcus = jpeg.mcusPerLine * jpeg.mcusPerColumn
   if (metrics) {
@@ -2344,8 +2419,8 @@ export const decodeBaselineJpeg = async function* (
       try {
         for (let componentIndex = 0; componentIndex < jpeg.components.length; componentIndex += 1) {
           const component = jpeg.components[componentIndex]
-          const plane = currentPlanes[componentIndex]
-          if (!component || !plane) throw invalidInput('JPEG component storage is missing')
+          const plane = renderer.planes[componentIndex]
+          if (!component || !plane) throw missingComponentStorage()
           const planeWidth = jpeg.mcusPerLine * component.horizontalSampling * blockSize
           for (let blockY = 0; blockY < component.verticalSampling; blockY += 1) {
             for (let blockX = 0; blockX < component.horizontalSampling; blockX += 1) {
@@ -2360,6 +2435,23 @@ export const decodeBaselineJpeg = async function* (
               predictors[componentIndex] = dc
               if (reconstruct) {
                 if (metrics) metrics.blocksReconstructed += 1
+                if (additional) {
+                  for (const extra of additional) {
+                    const target = extra.renderer.planes[componentIndex]
+                    if (!target) throw missingComponentStorage()
+                    extra.inverse(
+                      coefficients,
+                      component.quantization,
+                      workspace,
+                      activeRowIndices,
+                      sampleWorkspace,
+                      target,
+                      jpeg.mcusPerLine * component.horizontalSampling * extra.size,
+                      mcuColumn * component.horizontalSampling + blockX,
+                      blockY + 1,
+                    )
+                  }
+                }
                 if (dcOnly) {
                   fillDcBlock(
                     dc,
@@ -2401,41 +2493,15 @@ export const decodeBaselineJpeg = async function* (
     }
     if (mcuColumn !== jpeg.mcusPerLine - 1) continue
     if (mcuRow < reconstructFirstRow) continue
-    if (!pendingPlanes) {
-      if (mcuRow === 0) replicateTopHalo(jpeg, currentPlanes, blockSize)
-    } else {
-      linkPlaneHalos(jpeg, pendingPlanes, currentPlanes, blockSize)
-      const data = recycledOutput.pop() ?? new Uint8Array(outputBytes)
-      const output = renderRows(
-        jpeg,
-        pendingPlanes,
-        pendingRow,
-        region,
-        plan,
-        data,
-        blockSize,
-        nativeChannels,
-      )
-      if (output) {
-        let released = false
-        yield {
-          ...output,
-          release: () => {
-            if (released) return
-            released = true
-            recycledOutput.push(data)
-          },
-        }
-      } else {
-        recycledOutput.push(data)
+    const output = renderer.advance(mcuRow)
+    if (output) yield output
+    if (additional) {
+      for (const extra of additional) {
+        const band = extra.renderer.advance(mcuRow)
+        if (band) yield band
       }
-      if (pendingRow >= lastMcuRow) return
     }
-    const previous = pendingPlanes
-    pendingPlanes = currentPlanes
-    pendingRow = mcuRow
-    currentPlanes = previous ?? componentPlanes(jpeg, blockSize)
-    for (const plane of currentPlanes) plane.fill(0)
+    if (mcuRow > lastMcuRow) return
   }
   // Some sequential encoders terminate a complete DRI interval with its RST marker.
   const terminalRestart =
@@ -2443,28 +2509,13 @@ export const decodeBaselineJpeg = async function* (
       ? 0xd0 + (restart & 7)
       : undefined
   await reader.finish(terminalRestart)
-  if (!pendingPlanes) return
-  replicateBottomHalo(jpeg, pendingPlanes, blockSize)
-  const data = recycledOutput.pop() ?? new Uint8Array(outputBytes)
-  const output = renderRows(
-    jpeg,
-    pendingPlanes,
-    pendingRow,
-    region,
-    plan,
-    data,
-    blockSize,
-    nativeChannels,
-  )
-  if (!output) return
-  let released = false
-  yield {
-    ...output,
-    release: () => {
-      if (released) return
-      released = true
-      recycledOutput.push(data)
-    },
+  const output = renderer.advance()
+  if (output) yield output
+  if (additional) {
+    for (const extra of additional) {
+      const band = extra.renderer.advance()
+      if (band) yield band
+    }
   }
 }
 
@@ -2601,8 +2652,7 @@ const coefficientOffset = (
 ): number => (blockY * component.blocksPerLineForMcu + blockX) * 64
 
 const setCoefficient = (coefficients: Int16Array, index: number, value: number): void => {
-  if (value < -32_768 || value > 32_767)
-    throw invalidInput('Progressive JPEG coefficient exceeds 16-bit storage')
+  if (value < -32_768 || value > 32_767) throw coefficientOverflow()
   coefficients[index] = value
 }
 
@@ -2660,7 +2710,7 @@ const storeCompactAc = (
   if (position >= 0) {
     setCoefficient(component.coefficients, block * compact.blockLength + position, value)
   } else if (value < -32768 || value > 32767) {
-    throw invalidInput('Progressive JPEG coefficient exceeds 16-bit storage')
+    throw coefficientOverflow()
   } else if (value === -32768) {
     compact.minimum ??= new Uint32Array(compact.nonzero.length)
     compact.minimum[word] = (compact.minimum[word] ?? 0) | flag
@@ -2675,7 +2725,7 @@ const refineCompactAc = (
   scan: ProgressiveScan,
   state: ProgressiveState,
 ): void => {
-  if (!selected.acTable) throw invalidInput('Progressive JPEG AC table is missing')
+  if (!selected.acTable) throw missingAcTable()
   const bit = 1 << scan.successiveLow
   const coefficients = selected.component.coefficients
   const block = blockOffset / 64
@@ -2720,7 +2770,7 @@ const refineCompactAc = (
           const value = coefficients[index] ?? 0
           setCoefficient(coefficients, index, value + (value > 0 ? bit : -bit))
         } else if (((compact.minimum?.[word + (next >> 5)] ?? 0) & (0x80000000 >>> next)) !== 0) {
-          throw invalidInput('Progressive JPEG coefficient exceeds 16-bit storage')
+          throw coefficientOverflow()
         }
       }
       if (low) low ^= 0x80000000 >>> next
@@ -2746,7 +2796,7 @@ const decodeProgressiveAcFirst = (
   scan: ProgressiveScan,
   state: ProgressiveState,
 ): void => {
-  if (!selected.acTable) throw invalidInput('Progressive JPEG AC table is missing')
+  if (!selected.acTable) throw missingAcTable()
   if (state.eobRun > 0) {
     state.eobRun -= 1
     return
@@ -2795,7 +2845,7 @@ const decodeProgressiveAcRefinement = (
   scan: ProgressiveScan,
   state: ProgressiveState,
 ): void => {
-  if (!selected.acTable) throw invalidInput('Progressive JPEG AC table is missing')
+  if (!selected.acTable) throw missingAcTable()
   const coefficients = selected.component.coefficients
   const bit = 1 << scan.successiveLow
   let spectral = scan.spectralStart
@@ -3124,7 +3174,7 @@ export const parseProgressiveJpeg = (
           throw invalidInput('Progressive JPEG scan repeats a component')
         selectedIds.add(selectedId)
         const component = components.find((candidate) => candidate.id === selectedId)
-        if (!component) throw invalidInput('JPEG scan references an unknown component')
+        if (!component) throw unknownScanComponent()
         const componentIndex = components.indexOf(component)
         const tables = byte(data, selectorOffset + 1)
         const dcTable = dcTables.get(tables >>> 4)
@@ -3372,6 +3422,7 @@ export const parseCoefficientJpegSource = async (
   maximumCoefficientBytes = Number.MAX_SAFE_INTEGER,
   tolerantDecoding = false,
   plannedScale?: (width: number, height: number) => JpegScaleDenominator,
+  budget?: JpegFrameCheck,
 ): Promise<ProgressiveJpeg | undefined> => {
   let reader = new SourceReader(source)
   const signature = await reader.read(2)
@@ -3448,7 +3499,7 @@ export const parseCoefficientJpegSource = async (
     if (marker === 0xdb) parseQuantizationTables(payload, 0, end, quantizationTables)
     else if (marker === 0xc4) parseHuffmanTables(payload, 0, end, dcTables, acTables)
     else if (marker === 0xe2) {
-      const chunk = parseJpegIccChunk(payload, 0, end)
+      const chunk = parseJpegIccChunk(payload, 0, end, !!budget)
       if (chunk) iccChunks.push(chunk)
     } else if (marker === 0xee) {
       adobeTransform = parseAdobeTransform(payload, 0, end) ?? adobeTransform
@@ -3468,6 +3519,10 @@ export const parseCoefficientJpegSource = async (
       }
       mcusPerLine = Math.ceil(frame.width / (8 * maximumHorizontalSampling))
       mcusPerColumn = Math.ceil(frame.height / (8 * maximumVerticalSampling))
+      if (budget) {
+        budget.check({ ...frame, storage: progressive ? 'progressive' : 'sequential' })
+        if (budget.inspectOnly) return undefined
+      }
       components = progressiveFrameComponents(
         frame,
         maximumHorizontalSampling,
@@ -3505,7 +3560,7 @@ export const parseCoefficientJpegSource = async (
         }
         selectedIds.add(selectedId)
         const component = components.find((candidate) => candidate.id === selectedId)
-        if (!component) throw invalidInput('JPEG scan references an unknown component')
+        if (!component) throw unknownScanComponent()
         const componentIndex = components.indexOf(component)
         const tables = byte(payload, selectorOffset + 1)
         const dcTable = dcTables.get(tables >>> 4)
@@ -3583,7 +3638,7 @@ export const decodeJpegCoefficientImage = async function* (
   const sampleWorkspace = new Float64Array(8)
   const blockSize = outputSizeForScale(scaleDenominator)
   const inverseBlock = inverseDctForScale(scaleDenominator)
-  const plan = createColorRenderPlan(jpeg, region, blockSize)
+  const renderer = createBandRenderer(jpeg, region, blockSize)
   const mcuWidth = jpeg.maximumHorizontalSampling * blockSize
   const mcuHeight = jpeg.maximumVerticalSampling * blockSize
   const firstMcuColumn = Math.max(0, Math.floor(region.x / mcuWidth) - 1)
@@ -3594,16 +3649,11 @@ export const decodeJpegCoefficientImage = async function* (
   const firstMcuRow = Math.max(0, Math.floor(region.y / mcuHeight) - 1)
   const lastOutputMcuRow = Math.floor((region.y + region.height - 1) / mcuHeight)
   const lastMcuRow = Math.min(jpeg.mcusPerColumn - 1, lastOutputMcuRow + 1)
-  let currentPlanes = componentPlanes(jpeg, blockSize)
-  let pendingPlanes: Uint8Array[] | undefined
-  let pendingRow = -1
-  const recycledOutput: Uint8Array[] = []
-  const outputBytes = region.width * 3 * jpeg.maximumVerticalSampling * blockSize
   for (let mcuRow = firstMcuRow; mcuRow <= lastMcuRow; mcuRow += 1) {
     for (let componentIndex = 0; componentIndex < jpeg.components.length; componentIndex += 1) {
       const component = jpeg.components[componentIndex]
-      const plane = currentPlanes[componentIndex]
-      if (!component || !plane) throw invalidInput('JPEG component storage is missing')
+      const plane = renderer.planes[componentIndex]
+      if (!component || !plane) throw missingComponentStorage()
       const planeWidth = jpeg.mcusPerLine * component.horizontalSampling * blockSize
       for (let blockY = 0; blockY < component.verticalSampling; blockY += 1) {
         const sourceBlockY = mcuRow * component.verticalSampling + blockY
@@ -3627,47 +3677,12 @@ export const decodeJpegCoefficientImage = async function* (
         }
       }
     }
-    if (!pendingPlanes) {
-      if (mcuRow === 0) replicateTopHalo(jpeg, currentPlanes, blockSize)
-    } else {
-      linkPlaneHalos(jpeg, pendingPlanes, currentPlanes, blockSize)
-      const data = recycledOutput.pop() ?? new Uint8Array(outputBytes)
-      const output = renderRows(jpeg, pendingPlanes, pendingRow, region, plan, data, blockSize)
-      if (output) {
-        let released = false
-        yield {
-          ...output,
-          release: () => {
-            if (released) return
-            released = true
-            recycledOutput.push(data)
-          },
-        }
-      } else {
-        recycledOutput.push(data)
-      }
-      if (pendingRow >= lastOutputMcuRow) return
-    }
-    const previous = pendingPlanes
-    pendingPlanes = currentPlanes
-    pendingRow = mcuRow
-    currentPlanes = previous ?? componentPlanes(jpeg, blockSize)
-    for (const plane of currentPlanes) plane.fill(0)
+    const output = renderer.advance(mcuRow)
+    if (output) yield output
+    if (mcuRow > lastOutputMcuRow) return
   }
-  if (!pendingPlanes) return
-  replicateBottomHalo(jpeg, pendingPlanes, blockSize)
-  const data = recycledOutput.pop() ?? new Uint8Array(outputBytes)
-  const output = renderRows(jpeg, pendingPlanes, pendingRow, region, plan, data, blockSize)
-  if (!output) return
-  let released = false
-  yield {
-    ...output,
-    release: () => {
-      if (released) return
-      released = true
-      recycledOutput.push(data)
-    },
-  }
+  const output = renderer.advance()
+  if (output) yield output
 }
 
 export const decodeProgressiveJpeg = decodeJpegCoefficientImage

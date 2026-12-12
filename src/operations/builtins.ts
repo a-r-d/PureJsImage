@@ -3,8 +3,8 @@ import type {
   Background,
   BmpEncodeOptions,
   GifEncodeOptions,
-  IcoEncodeOptions,
   HdrEncodeOptions,
+  IcoEncodeOptions,
   JpegEncodeOptions,
   JpegXlEncodeOptions,
   NetpbmEncodeOptions,
@@ -19,22 +19,23 @@ import type {
   WebpEncodeOptions,
 } from '../pipeline.ts'
 import {
+  compositeGravities,
   createAvifEncodeOperation,
+  createBlurOperation,
   createBmpEncodeOperation,
-  createGifEncodeOperation,
-  createIcoEncodeOperation,
   createCropOperation,
+  createGifEncodeOperation,
   createHdrEncodeOperation,
+  createIcoEncodeOperation,
   createJpegEncodeOperation,
   createJpegXlEncodeOperation,
   createLutOperation,
+  createModulateOperation,
   createNetpbmEncodeOperation,
   createPngEncodeOperation,
   createQoiEncodeOperation,
   createResizeOperation,
   createRotateOperation,
-  createBlurOperation,
-  createModulateOperation,
   createSharpenOperation,
   createTgaEncodeOperation,
   createTiffEncodeOperation,
@@ -243,7 +244,14 @@ const resizeDefinition = builtInDefinition({
     width: positiveInteger,
     height: positiveInteger,
     fit: { type: 'enum', values: ['contain', 'cover', 'fill', 'inside', 'outside'] },
-    position: { type: 'enum', values: ['center'] },
+    position: { type: 'enum', values: compositeGravities },
+    focalPoint: objectSchema(
+      {
+        x: { type: 'number', minimum: 0, maximum: 1 },
+        y: { type: 'number', minimum: 0, maximum: 1 },
+      },
+      ['x', 'y'],
+    ),
     background: backgroundSchema,
     withoutEnlargement: booleanSchema,
     kernel: { type: 'enum', values: ['nearest', 'bilinear', 'lanczos3'] },
@@ -257,7 +265,16 @@ const resizeDefinition = builtInDefinition({
       'inside',
       'outside',
     ])
-    const position = enumParameter<ResizePosition>(value, 'position', ['center'])
+    const gravity = enumParameter(value, 'position', compositeGravities)
+    let position: ResizePosition | undefined = gravity
+    if (value.focalPoint !== undefined) {
+      const point = parameterRecord(value.focalPoint)
+      const x = numberParameter(point, 'x'),
+        y = numberParameter(point, 'y')
+      if (gravity || x === undefined || y === undefined)
+        throw invalidInput('Provide either position or a complete focalPoint')
+      position = { x, y }
+    }
     const kernel = enumParameter<ResizeKernel>(value, 'kernel', ['nearest', 'bilinear', 'lanczos3'])
     const width = numberParameter(value, 'width')
     const height = numberParameter(value, 'height')
@@ -333,6 +350,19 @@ const lowerPng = (value: ParameterRecord): PipelineOperation => {
   if (compressionLevel !== undefined) options.compressionLevel = compressionLevel
   const palette = booleanParameter(value, 'palette')
   if (palette !== undefined) options.palette = palette
+  const optimize = booleanParameter(value, 'optimize')
+  if (optimize !== undefined) options.optimize = optimize
+  if (value.quantize !== undefined) {
+    const q = parameterRecord(value.quantize)
+    const colors = numberParameter(q, 'colors'),
+      dither = numberParameter(q, 'dither'),
+      maxWorkingBytes = numberParameter(q, 'maxWorkingBytes')
+    options.quantize = {
+      ...(colors !== undefined && { colors }),
+      ...(dither !== undefined && { dither }),
+      ...(maxWorkingBytes !== undefined && { maxWorkingBytes }),
+    }
+  }
   return createPngEncodeOperation(options)
 }
 
@@ -651,6 +681,12 @@ const pipelineOperationDefinitions: readonly OperationDefinition<PipelineOperati
       objectSchema({
         compressionLevel: { type: 'integer', minimum: 0, maximum: 9 },
         palette: booleanSchema,
+        optimize: booleanSchema,
+        quantize: objectSchema({
+          colors: { type: 'integer', minimum: 2, maximum: 256 },
+          dither: { type: 'number', minimum: 0, maximum: 1 },
+          maxWorkingBytes: positiveInteger,
+        }),
       }),
       lowerPng,
     ),

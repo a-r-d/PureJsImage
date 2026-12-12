@@ -7,6 +7,10 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 11, VAR-001. Six responsive JPEG and WebP outputs from a 12 MP JPEG now
+  share one decoder, one entropy scan and three resizes. Warm time fell from 1,539
+  to 683 ms. All six files match separate writes byte for byte.
+
 - December 11, lossy WebP. WEBP-188 adds opt-in 144-row YUV storage. WEBP-186 bounds chroma sums to 16 rows and skips full alpha storage on opaque input.
 
 - December 11, 100 MP PNG resize. Reading RGBA words and reusing smaller blocks on wide inputs reduced median time by 24.07% and peak RSS by 14.33%. The 12 MP resize also improved and the transparent logo stayed neutral. [PNG-410 to PNG-424](#png-100-mp-downscale-december-11)
@@ -16465,3 +16469,86 @@ Low-memory output matched across different input row splits and Sharp decoded
 all 99 with exact alpha. The WebP corpus had 223 passes and two unsupported
 inputs. The corpus checks decoding and PNG output, separately from these
 lossy encoder comparisons.
+
+## Responsive image variants
+
+### VAR-001, 2026-12-11 21:03 EST, six outputs, speed, material, retained
+
+Base `913f777a` used six separate writes. The candidate is the working tree at
+that base with `src/variants.ts`, `src/executor.ts`, `src/decode-scale.ts` and
+`src/codecs/jpeg-{baseline,decode}.ts`. The profile showed repeated entropy
+decoding, filtering and IDCT work. Decode the coefficients once, reconstruct
+each required JPEG scale in bounded MCU rows, then share matching resizes.
+Progressive JPEG reuses retained coefficients across scales. The preliminary
+progressive probe fell from three decoder opens to one, with six matching files.
+
+The single-output web harness cannot represent six files. Run
+`node --expose-gc benchmark/scripts/measure-variants.ts variants warm` after
+`npm run build`. Substitute `separate` or `sharp` and `cold` as needed.
+Seven alternating pairs per mode used isolated Linux processes at the same
+path, Node 24.16.0, the pinned 4000 × 3000 tundra JPEG and quality 80.
+The shared hillclimb comparator accepted both modes. Raw files are in
+`.tmp/hillclimb/variants/{results.jsonl,summary.txt}`.
+
+| Mode | Separate ms (MAD) | Shared ms (MAD) | Paired change | Separate peak MiB (MAD) | Shared peak MiB (MAD) | Paired change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cold | 1565.69 (11.01) | 744.48 (11.52) | −52.69% | 124.73 (1.30) | 116.52 (1.62) | −6.28% |
+| Warm | 1539.07 (17.83) | 682.74 (2.20) | −55.84% | 126.51 (1.70) | 116.28 (1.32) | −9.23% |
+
+All 14 pairs improved time and peak memory. Wall time CV stayed below 2%.
+Warm throughput rose from 0.65 to 1.46 uploads/s. Logical reads fell from
+96 to 16 and returned bytes from 24 to 4 MiB. SHA-256 matched on every output.
+Sharp independently decoded all files. Sharp clones with one thread and caching
+off measured 519 ms and 167 MiB cold, 486 ms and 192 MiB warm. These compare
+nominal encoder settings. Quality 80 does not match visual quality across engines.
+
+### VAR-002, 2026-12-11 21:04 EST, single JPEG resize, speed control, neutral
+
+Check the VAR-001 band renderer on `jpeg-resize-1200` against `913f777a`.
+Seven pairs in `.tmp/hillclimb/2026-12-12T02-03-43-207Z/comparison.json` gave
+354.87 → 351.54 ms (MAD 5.34 → 3.27, paired +0.33%, 3/7 faster), peak RSS
+114,556,928 → 114,610,176 bytes (MAD 835,584 → 307,200, paired −0.22%).
+Hashes and protected metrics matched. Keep VAR-001 for the multiple-output win.
+
+### VAR-003, 2026-12-11 21:05 EST, progressive resize, speed control, neutral
+
+Check the shared VAR-001 band renderer on `jpeg-progressive-resize-1200` against
+`913f777a`. Seven pairs in `.tmp/hillclimb/2026-12-12T02-04-57-400Z/comparison.json`
+gave 449.12 → 449.53 ms (MAD 5.77 → 4.15, paired +0.50%, 3/7 faster), peak
+RSS 121,470,976 → 122,298,368 bytes (MAD 1,130,496 → 618,496, paired +0.26%).
+Hashes and protected metrics matched. Keep VAR-001.
+
+### VAR-004, 2026-12-11 21:11 EST, final build, cold confirmation, inconclusive
+
+After tightening cleanup and limiting each batch, repeat VAR-001 against the
+same base. The first two cold pairs overlapped a corpus check. Seven cold pairs
+gave 1,577.07 → 733.14 ms (MAD 22.65 → 2.10, paired −53.51%, 7/7 faster)
+and peak RSS 126.52 → 115.25 MiB (MAD 0.62 → 0.36, paired −8.86%). Output
+and I/O matched VAR-001, but shared time CV was 11.30%. The first warm control
+failed the warmup buffer stability check before timing. Keep the patch pending
+an isolated repeat with unchanged gates. See `.tmp/hillclimb/variants/noisy.txt`
+and `confirm.log` in the same directory.
+
+VAR-004 warm retry, 21:11 EST. The second separate-write warmup again failed
+the 8 KiB buffer stability gate before timing. One pair is insufficient for a
+comparison. Keep the failed control in `warm.log` and diagnose reclamation.
+
+### VAR-005, 2026-12-11 21:12 EST, isolated cold confirmation, material
+
+Repeat VAR-004 without other jobs, same base and final code. All seven pairs
+improved both metrics. Time 1,584.91 → 738.93 ms (MAD 27.48 → 4.29, paired
+−53.36%, CV 1.86% → 1.47%), peak RSS 126.21 → 117.57 MiB (MAD 2.79 →
+1.07, paired −8.43%). Sharp measured 514.43 ms and 169.24 MiB. All byte
+hashes and I/O matched VAR-001. Retain the patch. See
+`.tmp/hillclimb/variants/cold.jsonl` and `cold.txt`.
+
+### VAR-006, 2026-12-11 21:13 EST, isolated warm confirmation, material
+
+Repeat VAR-004 on the idle host, same base, two warmups and the original 8 KiB
+stability check. All 21 processes passed on the first attempt. Seven pairs
+gave 1,524.63 → 660.66 ms (MAD 10.47 → 9.66, paired −56.26%, CV 1.28% →
+2.18%). Warm throughput rose from 0.66 to 1.51 uploads/s. Peak RSS fell
+125.07 → 115.68 MiB (MAD 3.04 → 1.49, paired −7.23%). All seven pairs
+improved both metrics. Sharp measured 483.71 ms and 197.24 MiB. SHA-256 and
+I/O matched VAR-001. Retain the final code. See
+`.tmp/hillclimb/variants/warm-final.jsonl` and `warm-final.txt`.

@@ -102,28 +102,30 @@ have focused fixture or benchmark coverage.
 - [x] Exact 8-bit indexed output, with `tRNS` alpha when needed, from `rgb8` or
   `rgba8` input with 256 or fewer colors when the indexed file is smaller
 - [x] `palette: false` option that always writes grayscale, RGB, or RGBA
-- [x] Exact alpha preservation
+- [x] Exact alpha preservation with the default lossless settings
 - [x] Zlib compression levels 0-9
 - [x] Adaptive per-row selection across filters 0-4 when compression is enabled
 - [x] Filter-0 output when compression level is 0
-- [x] Streaming, top-to-bottom `IDAT` output for still PNGs without a full-frame staging buffer
+- [x] Default still PNG encoding writes top-to-bottom `IDAT` data without retaining a full pixel frame
 - [x] CRC generation for every emitted chunk
 - [x] Public `image.png()` and `image.encode('png')` APIs
 - [x] Buffer and file sinks with cleanup of failed file output
 
+- [x] Optional lossless still filter comparison with `optimize: true`
+- [x] Deterministic `quantize` for 8-bit grayscale, RGB and RGBA, with 2 to 256
+  colors, partial alpha and adjustable error diffusion. A grayscale ICC profile
+  cannot be carried into indexed RGB output.
+- [x] Indexed APNG with one shared palette and a limit on retained frame bytes
 - [x] APNG output from APNG, GIF and WebP with `{ animated: true }` and `.png()`
 - [x] Preserve play counts, fractional delays and transparency, including frames
   that clear pixels. Write one unchanged pixel for repeated frames.
 
 ### Planned for common output
 
-- [ ] Indexed palette output with deterministic color quantization
 - [ ] 1-, 2-, and 4-bit grayscale or indexed output when the source permits it
 - [ ] Grayscale-alpha output without expanding grayscale to RGBA
 - [ ] Adam7 interlaced output
-- [ ] Indexed APNG output and separate preview encoding
-- [ ] Configurable filter selection or filter strategy in addition to the
-  current adaptive heuristic
+- [ ] Separate APNG preview encoding
 - [ ] Additional Deflate strategy and memory controls where they improve Lambda
   peak RSS or output size
 - [x] Compatible ICC and EXIF metadata writing when explicitly preserved

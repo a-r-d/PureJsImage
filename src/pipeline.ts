@@ -1,4 +1,3 @@
-import type { PixelRowFilter, PixelFormat } from './pixel.ts'
 import type { ImageCodec, ImageMetadata } from './codec.ts'
 import type { ConvertPixelFormatOptions } from './convert.ts'
 import { validateConvertPixelFormatOptions } from './convert.ts'
@@ -6,9 +5,10 @@ import { invalidInput, unsupportedOperation } from './errors.ts'
 import type { ImageLimits } from './limits.ts'
 import { validateImageDimensions, validateInputSize } from './limits.ts'
 import type { LutOptions, LutPixelFormat } from './lut.ts'
+import type { PixelFormat, PixelRowFilter } from './pixel.ts'
 
 export type ResizeFit = 'contain' | 'cover' | 'fill' | 'inside' | 'outside'
-export type ResizePosition = 'center'
+export type ResizePosition = CompositeGravity | Readonly<{ x: number; y: number }>
 export type ResizeKernel = 'nearest' | 'bilinear' | 'lanczos3'
 export type Background = 'transparent' | `#${string}`
 
@@ -44,7 +44,7 @@ export type {
 } from './convert.ts'
 export type { LutOptions, LutPixelFormat } from './lut.ts'
 
-const compositeGravities = [
+export const compositeGravities = [
   'center',
   'north',
   'south',
@@ -230,6 +230,17 @@ export type JpegXlEncodeOptions = JpegXlEncodeBaseOptions &
   )
 
 export interface PngEncodeOptions {
+  /** Compare compressed lossless filters before writing a still PNG. */
+  optimize?: boolean
+  /** Opt in to lossy indexed PNG or a single shared APNG palette. */
+  quantize?: Readonly<{
+    /** Maximum palette entries, 2 to 256. */
+    colors?: number
+    /** Error diffusion strength, 0 (default) to 1. */
+    dither?: number
+    /** Sample storage and quantizer scratch space, defaults to 64 MiB. */
+    maxWorkingBytes?: number
+  }>
   compressionLevel?: number
   /**
    * Write an indexed still PNG when 8-bit RGB or RGBA output has 256 or fewer colors and the indexed
@@ -612,7 +623,9 @@ export const rotationDimensions = (
   }
 }
 
-export const createResizeOperation = (options: ResizeOptions): PipelineOperation => {
+export const createResizeOperation = (
+  options: ResizeOptions,
+): Extract<PipelineOperation, { type: 'resize' }> => {
   positiveDimension('Resize width', options.width)
   positiveDimension('Resize height', options.height)
   if (
@@ -639,8 +652,32 @@ export const createResizeOperation = (options: ResizeOptions): PipelineOperation
   ) {
     throw invalidInput('Resize fit, position, and background require both width and height')
   }
-  if ((options.position || options.background) && options.fit !== 'contain') {
-    throw invalidInput('Resize position and background are only valid with fit: contain')
+  const { position, fit = 'cover' } = options
+  if (options.background && fit !== 'contain')
+    throw invalidInput('Resize background requires contain')
+  if (position !== undefined) {
+    if (!options.width || !options.height || (fit !== 'cover' && fit !== 'contain'))
+      throw invalidInput('Position requires cover or contain')
+    if (typeof position === 'string') {
+      if (!compositeGravities.includes(position)) throw invalidInput('Invalid resize gravity')
+    } else {
+      if (
+        fit !== 'cover' ||
+        !position ||
+        !Number.isFinite(position.x) ||
+        !Number.isFinite(position.y) ||
+        position.x < 0 ||
+        position.y < 0 ||
+        position.x > 1 ||
+        position.y > 1
+      )
+        throw invalidInput('Cover focal coordinates must be between 0 and 1')
+      return Object.freeze({
+        type: 'resize',
+        ...options,
+        position: Object.freeze({ x: position.x, y: position.y }),
+      })
+    }
   }
   validBackground(options.background)
   return Object.freeze({ type: 'resize', ...options })
@@ -771,7 +808,13 @@ export const createJpegXlEncodeOperation = (options: JpegXlEncodeOptions): Pipel
 
 export const createPngEncodeOperation = (options: PngEncodeOptions): PipelineOperation => {
   optionalInteger('PNG compressionLevel', options.compressionLevel, 0, 9)
-  return encodeOperation('png', options)
+  const q = options.quantize
+  return encodeOperation(
+    'png',
+    q && typeof q === 'object' && !Array.isArray(q)
+      ? { ...options, quantize: Object.freeze({ ...q }) }
+      : options,
+  )
 }
 
 export const createWebpEncodeOperation = (options: WebpEncodeOptions): PipelineOperation => {

@@ -69,6 +69,9 @@ export interface ResizeTransform {
   apply(blocks: AsyncIterable<PixelBlock>): AsyncIterable<PixelBlock>
 }
 
+const missingRow = () => invalidInput('Resize source row is unavailable')
+const emptyAxis = () => invalidInput('Resize vertical coefficients are empty')
+const unordered = () => invalidInput('Resize requires ordered, full-width pixel blocks')
 const outputBlockRows = 32
 const coefficientCache = new Map<string, AxisCoefficients>()
 const maximumCachedAxes = 16
@@ -221,7 +224,23 @@ const parseBackground = (
   return [red, green, blue, alpha]
 }
 
-const resizePlan = (width: number, height: number, options: ResizeOptions): ResizePlan => {
+export const positionOffset = (
+  size: number,
+  extent: number,
+  position: ResizeOptions['position'] = 'center',
+  horizontal: boolean,
+) => {
+  const space = size - extent
+  if (typeof position === 'string')
+    return position.includes(horizontal ? 'west' : 'north')
+      ? 0
+      : position.includes(horizontal ? 'east' : 'south')
+        ? space
+        : Math.floor(space / 2)
+  return clamp(Math.floor(size * (horizontal ? position.x : position.y) - extent / 2), 0, space)
+}
+
+export const resizePlan = (width: number, height: number, options: ResizeOptions): ResizePlan => {
   const output = calculateResizeDimensions(width, height, options)
   const fit =
     options.width !== undefined && options.height !== undefined
@@ -245,8 +264,8 @@ const resizePlan = (width: number, height: number, options: ResizeOptions): Resi
       cropY: 0,
       contentWidth: scaledWidth,
       contentHeight: scaledHeight,
-      padX: Math.floor((requestedWidth - scaledWidth) / 2),
-      padY: Math.floor((requestedHeight - scaledHeight) / 2),
+      padX: positionOffset(requestedWidth, scaledWidth, options.position, true),
+      padY: positionOffset(requestedHeight, scaledHeight, options.position, false),
       background: parseBackground(options.background),
       kernel,
     }
@@ -263,8 +282,8 @@ const resizePlan = (width: number, height: number, options: ResizeOptions): Resi
       canvasHeight: requestedHeight,
       scaledWidth,
       scaledHeight,
-      cropX: Math.floor((scaledWidth - requestedWidth) / 2),
-      cropY: Math.floor((scaledHeight - requestedHeight) / 2),
+      cropX: positionOffset(scaledWidth, requestedWidth, options.position, true),
+      cropY: positionOffset(scaledHeight, requestedHeight, options.position, false),
       contentWidth: requestedWidth,
       contentHeight: requestedHeight,
       padX: 0,
@@ -487,7 +506,7 @@ const resizedLinearLightBlocks = async function* (
     plan.kernel,
   )
   const samples = resizeSamples(sourceFormat, sampleBitDepths)
-  const sourceRows = nativeRows(input, sourceWidth, sourceHeight, sourceFormat, samples)[
+  const sourceRows = resizeRows(input, sourceWidth, sourceHeight, sourceFormat, samples)[
     Symbol.asyncIterator
   ]()
   const sourceChannels = pixelStorage(sourceFormat).channels
@@ -528,8 +547,7 @@ const resizedLinearLightBlocks = async function* (
         const first = vertical.offsets[contentY] ?? 0
         const last = vertical.offsets[contentY + 1] ?? first
         const maximumSourceRow = vertical.indices[last - 1]
-        if (maximumSourceRow === undefined)
-          throw invalidInput('Resize vertical coefficients are empty')
+        if (maximumSourceRow === undefined) throw emptyAxis()
         while (loadedRows <= maximumSourceRow) {
           const next = pending ?? (await sourceRows.next())
           pending = undefined
@@ -558,7 +576,7 @@ const resizedLinearLightBlocks = async function* (
           const slot = sourceY === undefined ? -1 : sourceY % ringCapacity
           const row =
             slot >= 0 && retainedSourceRows[slot] === sourceY ? retainedRows[slot] : undefined
-          if (!row || weight === undefined) throw invalidInput('Resize source row is unavailable')
+          if (!row || weight === undefined) throw missingRow()
           for (let index = 0; index < accumulated.length; index += 1) {
             accumulated[index] = (accumulated[index] ?? 0) + (row[index] ?? 0) * weight
           }
@@ -801,12 +819,13 @@ const resizeSamples = (format: PixelFormat, depths?: readonly number[]): ResizeS
     : 2 ** (depths?.[3] ?? pixelStorage(format).bytesPerSample * 8) - 1,
 })
 
-const nativeRows = async function* (
+const resizeRows = async function* (
   blocks: AsyncIterable<PixelBlock>,
   width: number,
   height: number,
   format: PixelFormat,
   samples?: ResizeSamples,
+  cache?: RgbaRowCache,
 ): AsyncGenerator<Uint8Array> {
   const rowBytes = width * pixelBytesPerPixel(format)
   let expectedY = 0
@@ -822,7 +841,7 @@ const nativeRows = async function* (
         block.stride < rowBytes ||
         block.data.byteLength < block.stride * (block.height - 1) + rowBytes
       ) {
-        throw invalidInput('Resize requires ordered, full-width pixel blocks')
+        throw unordered()
       }
       if (samples) {
         samples.displayRanges = block.displayRanges
@@ -833,6 +852,8 @@ const nativeRows = async function* (
         expectedY += 1
       }
     } finally {
+      // Cached views expire when the decoder reclaims its block.
+      if (cache) cache.source = undefined
       block.release?.()
     }
   }
@@ -952,7 +973,7 @@ const resizedNativeBlocks = async function* (
     plan.kernel,
   )
   const samples = resizeSamples(sourceFormat, sampleBitDepths)
-  const sourceRows = nativeRows(input, sourceWidth, sourceHeight, sourceFormat, samples)[
+  const sourceRows = resizeRows(input, sourceWidth, sourceHeight, sourceFormat, samples)[
     Symbol.asyncIterator
   ]()
   const sourceChannels = pixelStorage(sourceFormat).channels
@@ -991,8 +1012,7 @@ const resizedNativeBlocks = async function* (
         const first = vertical.offsets[contentY] ?? 0
         const last = vertical.offsets[contentY + 1] ?? first
         const maximumSourceRow = vertical.indices[last - 1]
-        if (maximumSourceRow === undefined)
-          throw invalidInput('Resize vertical coefficients are empty')
+        if (maximumSourceRow === undefined) throw emptyAxis()
         while (loadedRows <= maximumSourceRow) {
           const next = pending ?? (await sourceRows.next())
           pending = undefined
@@ -1013,7 +1033,7 @@ const resizedNativeBlocks = async function* (
           const slot = sourceY === undefined ? -1 : sourceY % ringCapacity
           const row =
             slot >= 0 && retainedSourceRows[slot] === sourceY ? retainedRows[slot] : undefined
-          if (!row || weight === undefined) throw invalidInput('Resize source row is unavailable')
+          if (!row || weight === undefined) throw missingRow()
           for (let index = 0; index < accumulated.length; index += 1) {
             accumulated[index] = (accumulated[index] ?? 0) + (row[index] ?? 0) * weight
           }
@@ -1064,41 +1084,11 @@ const resizedNativeBlocks = async function* (
   }
 }
 
-const rows = async function* (
-  blocks: AsyncIterable<PixelBlock>,
-  width: number,
-  height: number,
-  format: PixelFormat,
-  cache?: RgbaRowCache,
-): AsyncGenerator<Uint8Array> {
-  const rowBytes = width * channels(format)
-  let expectedY = 0
-  for await (const block of blocks) {
-    try {
-      if (
-        block.x !== 0 ||
-        block.y !== expectedY ||
-        block.width !== width ||
-        block.height < 1 ||
-        block.format !== format ||
-        block.stride < rowBytes ||
-        block.data.byteLength < block.stride * (block.height - 1) + rowBytes
-      ) {
-        throw invalidInput('Resize requires ordered, full-width pixel blocks')
-      }
-      for (let row = 0; row < block.height; row += 1) {
-        yield block.data.subarray(row * block.stride, row * block.stride + rowBytes)
-        expectedY += 1
-      }
-    } finally {
-      // Input views are valid only while the decoder lends us this block.
-      if (cache) cache.source = undefined
-      block.release?.()
-    }
-  }
-  if (expectedY !== height) throw truncatedInput(`Resize received ${expectedY} of ${height} rows`)
-}
-const boxShrinkFactor = (sourceSize: number, scaledSize: number, kernel: ResizeKernel): number => {
+export const boxShrinkFactor = (
+  sourceSize: number,
+  scaledSize: number,
+  kernel: ResizeKernel,
+): number => {
   if (kernel !== 'lanczos3' || scaledSize >= sourceSize) return 1
   const ratio = sourceSize / scaledSize
   let factor = 1
@@ -1307,10 +1297,10 @@ const boxShrinkBlocks = async function* (
           inputBlock.stride < rowBytes ||
           inputBlock.data.byteLength < inputBlock.stride * (inputBlock.height - 1) + rowBytes
         ) {
-          throw invalidInput('Resize requires ordered, full-width pixel blocks')
+          throw unordered()
         }
         if (sourceY + inputBlock.height > sourceHeight) {
-          throw invalidInput('Resize requires ordered, full-width pixel blocks')
+          throw unordered()
         }
         for (let row = 0; row < inputBlock.height; row += 1) {
           const source = inputBlock.data.subarray(
@@ -1931,9 +1921,14 @@ const resizedBlocks = async function* (
           filtered: undefined,
         }
       : undefined
-  const sourceRows = rows(input, sourceWidth, sourceHeight, sourceFormat, rowCache)[
-    Symbol.asyncIterator
-  ]()
+  const sourceRows = resizeRows(
+    input,
+    sourceWidth,
+    sourceHeight,
+    sourceFormat,
+    undefined,
+    rowCache,
+  )[Symbol.asyncIterator]()
   // Nearest, bilinear and identity axes need at most two taps per output.
   const resizeHorizontal =
     sourceFormat === 'rgb8'
@@ -1976,8 +1971,7 @@ const resizedBlocks = async function* (
         const first = vertical.offsets[contentY] ?? 0
         const last = vertical.offsets[contentY + 1] ?? first
         const maximumSourceRow = vertical.indices[last - 1]
-        if (maximumSourceRow === undefined)
-          throw invalidInput('Resize vertical coefficients are empty')
+        if (maximumSourceRow === undefined) throw emptyAxis()
         while (loadedRows <= maximumSourceRow) {
           const next = await sourceRows.next()
           if (next.done) throw truncatedInput(`Resize input ended before row ${loadedRows}`)
@@ -2043,7 +2037,7 @@ const resizedBlocks = async function* (
             const slot = sourceY === undefined ? -1 : sourceY % ringCapacity
             const row =
               slot >= 0 && retainedSourceRows[slot] === sourceY ? retainedRows[slot] : undefined
-            if (!row || weight === undefined) throw invalidInput('Resize source row is unavailable')
+            if (!row || weight === undefined) throw missingRow()
             if (row.start < row.end) {
               contentStart = Math.min(contentStart, row.start)
               contentEnd = Math.max(contentEnd, row.end)

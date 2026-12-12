@@ -1,5 +1,11 @@
 import type { DecodeRequest, DecoderOptions, ImageDecoder } from '../codec.ts'
-import { type DecodeScalePlan, plannedDecodeScale } from '../decode-scale.ts'
+import {
+  type DecodeScalePlan,
+  type DecodeScales,
+  decodeScales,
+  jpegWorkingFrame,
+  plannedDecodeScale,
+} from '../decode-scale.ts'
 import { invalidInput } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { type PixelBlock, resumePixelBlocks } from '../pixel.ts'
@@ -84,6 +90,7 @@ class JpegDecoder implements ImageDecoder {
     scaledDecode: true,
     progressive: false,
   })
+  readonly [decodeScales]?: DecodeScales
   readonly #jpeg: BaselineJpeg
   readonly #accelerations: readonly JpegAcceleration[]
   readonly #tolerantDecoding: boolean
@@ -98,6 +105,18 @@ class JpegDecoder implements ImageDecoder {
     this.#jpeg = jpeg
     this.#accelerations = accelerations
     this.#tolerantDecoding = tolerantDecoding
+    if (!accelerations.length) {
+      this[decodeScales] = ([first = 1, ...others]) =>
+        decodeBaselineJpeg(
+          jpeg,
+          region(this.width / first, this.height / first),
+          first,
+          undefined,
+          tolerantDecoding,
+          undefined,
+          others,
+        )
+    }
   }
 
   async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
@@ -183,9 +202,11 @@ export const createJpegDecoder = async (
   accelerations: readonly JpegAcceleration[] = [],
 ): Promise<ImageDecoder> => {
   const applyIcc = options.preserveIcc !== true
-  const baseline = await parseBaselineJpegSource(source, applyIcc)
+  const budget = options[jpegWorkingFrame]
+  const baseline = await parseBaselineJpegSource(source, applyIcc, !!budget)
   if (baseline) {
     validateImageDimensions(baseline.width, baseline.height, 1, limits)
+    if (budget) budget.check({ ...baseline, storage: 'bands' })
     return new JpegDecoder(baseline, accelerations, options.tolerantDecoding === true)
   }
   for (const acceleration of accelerations) {
@@ -209,7 +230,10 @@ export const createJpegDecoder = async (
     limits.maxDecodedBytes,
     options.tolerantDecoding === true,
     options[plannedDecodeScale],
+    budget,
   )
+  const header = budget?.header
+  if (header) return header
   if (!progressive) throw invalidInput('JPEG coding process is unsupported')
   return new ProgressiveJpegDecoder(progressive, progressive.progressive)
 }

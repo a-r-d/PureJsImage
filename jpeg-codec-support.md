@@ -140,6 +140,12 @@ supported until its output is independently validated.
   and AC-refinement entropy
 - [x] Edge replication for dimensions that are not multiples of eight
 - [x] Public `image.jpeg()` and `image.encode('jpeg')` APIs
+- [x] `encodeWithBudget` and `variants` from `purejsimage/variants` check a
+  `maxWorkingBytes` limit for single-threaded reference JPEG thumbnails.
+  The limit covers managed buffers. It excludes process overhead and caller storage.
+  ICC profiles, metadata preservation and accelerators are unsupported in this mode.
+- [x] `encodeToSize` from `purejsimage/encode-to-size` limits the complete still JPEG
+  file in bytes. It can reuse up to 8 MiB of resized samples by default.
 
 ### Planned for common output
 

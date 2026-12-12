@@ -38,6 +38,41 @@ For common image workflows, PureJsImage should be:
   cost, rather than assuming that the most specialized available backend is
   always fastest.
 
+## Ordinary image priorities
+
+Start with **one upload, multiple outputs**. A service should be able to turn a
+phone photo into thumbnails, responsive images and a fallback JPEG without
+paying for an independent decode for every file. Then give the service control
+over output size and working memory.
+
+The IDs below stay with the proposals if priorities change. The order is a
+recommendation. Effort estimates are relative. Items 1–3 are implemented. Items 4–15 are open.
+See the [delivery plans](#ordinary-image-delivery-plans) for the scope and
+tests for each item. The [codec manifest](capabilities/manifest.json) records
+current support.
+
+| Order | ID | Work | Effort | First result to measure |
+| ---: | ---: | --- | --- | --- |
+| 1 | 1 | [Shared decoding](#1-multiple-outputs-from-one-upload) | High | [Six files from one photo](README.md#make-several-sizes-from-one-upload) |
+| 2 | 2 | [File-size targeting](#2-file-size-targets) | Medium | [A photo under 500,000 bytes](README.md#fit-a-file-under-a-byte-limit) |
+| 3 | 3 | [Working memory limits](#3-working-memory-limits) | High | [JPEG thumbnails under a 64 MiB buffer limit](README.md#limit-jpeg-working-memory) |
+| 4 | 4 | [Smart cropping](#4-smart-cropping-and-focal-points) | Medium | Keep the subject in square and wide crops |
+| 5 | 5 | [PNG optimization](#5-png-quantization-and-compression) | Medium to high | Smaller screenshots and graphics with alpha |
+| 6 | 9 | [Raw pixels and Canvas](#9-raw-pixels-and-canvas) | Medium | Pass pixels between tools without an encode step |
+| 7 | 6 | [AVIF decoding](#6-faster-avif-decoding) | High | Faster photo conversion and thumbnails |
+| 8 | 8 | [Browser workers](#8-browser-workers) | Medium to high | Responsive editing during large conversions |
+| 9 | 7 | [WebP speed and quality](#7-webp-speed-and-compression-quality) | Medium to high | Faster reads and smaller files at matched quality |
+| 10 | 15 | [Comparative benchmarks](#15-comparative-benchmarks) | Medium | Reproducible results across libraries and runtimes |
+| Later | 10 | [Image similarity](#10-image-similarity-and-statistics) | Medium | Find near-duplicates in a photo collection |
+| Later | 11 | [Static SVG](#11-static-svg-rasterization) | Very high | Render icons and logos to raster formats |
+| Later | 12 | [Animation editing](#12-animation-editing) | Medium to high | Edit a clip while preserving timing and transparency |
+| Later | 13 | [Stream adapters](#13-streaming-input-and-output) | High | Start processing before the upload finishes |
+| Later | 14 | [Bundle size and startup](#14-bundle-size-and-cold-starts) | Medium | Load only the code a small application needs |
+
+Use the existing [benchmark suite](benchmark/README.md) from the first change.
+Item 15 expands the public comparison. It can draw on results collected while
+the other items are in progress.
+
 ## Permanent foundation: strict TypeScript reference engine
 
 This is the project's permanent implementation layer, not a phase that ends
@@ -406,12 +441,13 @@ The following remain deliberately deferred:
 - a package-owned viewport policy or application persistence envelope unless multiple real clients
   demonstrate a reusable contract.
 
+### Continuing codec and raster work
+
 - Deepen real-world decode compatibility at every checked codec boundary,
   especially the active AVIF, JPEG 2000, TIFF, WebP, and experimental HEIF
   subsets.
-- Finish practical missing encode subsets after their decoder and pixel
-  contracts are stable; AVIF's constrained first-party encoder remains a major
-  planned milestone.
+- Expand first-party encoding where real files expose gaps, including AVIF.
+  Track the remaining subsets in the [codec manifest](capabilities/manifest.json).
 - Continue lowering peak memory in common JPEG, PNG, WebP, AVIF, and HEIF
   resize pipelines without hiding source-sized fallbacks.
 - Expand TIFF, OME-TIFF, GeoTIFF/COG, whole-slide, and N-channel raster depth
@@ -420,7 +456,246 @@ The following remain deliberately deferred:
   memory measurements reproducible in the repository.
 - Preserve real Chromium, Firefox, and WebKit coverage for shared browser
   behavior.
-- Extend the optional accelerator suite beyond JPEG and PNG only when a stable
-  TypeScript reference and measured workload justify it.
+- Extend the optional accelerator suite only when a stable TypeScript
+  reference and measured workload justify it.
 - Preserve backend-neutral operation plans so later WASM and WebGPU providers
   can decline, accept, or fuse work without changing public pipeline semantics.
+
+## Ordinary image delivery plans
+
+Open items are proposals. Their API names and numerical targets are starting
+points for experiments. Mark an item complete when its public behavior,
+failure cases and measurements are covered by reproducible tests or reports.
+Keep the default path single-threaded and portable. Measure explicitly enabled
+workers and accelerators separately.
+
+### 1. Multiple outputs from one upload
+
+**Implemented** in [`purejsimage/variants`](README.md#make-several-sizes-from-one-upload)
+for still images. Use `variants(image, requests)` to collect bytes or write to
+separate sinks. The explicit import keeps the new planner out of the default
+bundle. `explainVariants` reports which outputs share a pass and a resize.
+
+**Acceptance criteria**
+
+The [six-output benchmark](benchmark/scripts/measure-variants.ts) writes JPEG
+and WebP files at widths 320, 640 and 1280 from the 4000 × 3000 tundra JPEG.
+In [VAR-001](benchmark/optimization-log.md#responsive-image-variants), one
+decoder replaced six. Logical reads fell from 96 to 16 and returned bytes from
+24 to 4 MiB. Warm median time fell from 1,539 to 683 ms. All six files matched
+standalone writes byte for byte. The report includes Sharp clones and peak RSS.
+
+[Tests](tests/variants.test.ts) cover orientation, metadata, split passes,
+slow and failing sinks and cancellation. [Browser tests](browser-tests/variants.pw.ts)
+check the same outputs in Chromium, Firefox and WebKit. The grouping limit
+controls which outputs run together. Item 3 adds a working memory limit for JPEG.
+
+### 2. File-size targets
+
+**Implemented** in [`purejsimage/encode-to-size`](README.md#fit-a-file-under-a-byte-limit)
+for still JPEG and lossy WebP. The search returns the highest tested quality
+that fits. It counts the entire file and reports dimensions, quality, bytes
+and attempts. It can reuse up to 8 MiB of resized samples by default.
+Only an explicit `fallbackWidth` allows a second, smaller size.
+
+**Acceptance criteria**
+
+[Tests](tests/encode-to-size.test.ts) cover metadata, alpha, sizes that plateau
+or reverse, cancellation and impossible limits. A miss raises `LIMIT_EXCEEDED`
+before touching the destination. [Browser tests](browser-tests/encode-to-size.pw.ts)
+compare both formats with Node. The [benchmark](benchmark/scripts/measure-encode-to-size.ts)
+checks a photo, an MMS-sized attachment, a screenshot and a transparent logo
+against independent decodes and standalone writes. With a 500,000-byte limit,
+the 1600 × 1200 tundra photo took 498,631 bytes as JPEG and 498,918 as WebP.
+
+### 3. Working memory limits
+
+**Implemented** for [JPEG thumbnails and multiple JPEG outputs](README.md#limit-jpeg-working-memory).
+`explainImage` and `explainVariants` list the managed buffers and which outputs
+share them. `encodeWithBudget` and `variants` enforce `maxWorkingBytes`.
+The planner can split passes. It keeps quality and dimensions unchanged and
+uses memory for orientation. Unbounded paths fail explicitly.
+
+**Acceptance criteria**
+
+The [local benchmark](benchmark/README.md#jpeg-working-memory) fits three
+thumbnails under 64 MiB and rejects a collected 3000-pixel output. It reports
+process RSS separately for cold, warm and concurrent runs. AWS Lambda
+measurements are deferred by request. [Tests](tests/working-memory.test.ts)
+cover exact limits, retained frames, shared buffers, failures before sink
+writes and early rejection before allocating progressive coefficients.
+[Browser tests](browser-tests/working-memory.pw.ts) check plan and byte parity.
+
+### 4. Smart cropping and focal points
+
+**Implemented** in [resize and smart crop](README.md#pick-a-crop-or-trim-transparent-borders).
+Cover resizing accepts nine positions and normalized focal points. Contain
+supports the same gravity choices. The separate `smartCrop` helper scores an
+oriented preview, maps the rectangle to source coordinates and requests
+decoder cropping. `trimTransparent` accepts an alpha threshold.
+
+**Acceptance criteria**
+
+[Tests](tests/smart-crop.test.ts) cover all eight EXIF orientations, off-center
+subjects, edge coordinates, transparent borders and empty images.
+The [crop benchmark](benchmark/README.md#smart-cropping) compares square,
+portrait and banner crops with hand-labeled regions, center crops and both
+Sharp strategies. Attention remains opt-in. It missed part of the geyser
+and the enclosure on the wide banners and requires a second source pass.
+
+### 5. PNG quantization and compression
+
+**Implemented** in [PNG options](README.md#compare-png-filters-or-reduce-colors).
+Lossless still output can compare filter strategies. Opt-in 8-bit indexed
+PNG and APNG use a shared palette with adjustable error diffusion, partial
+alpha and a 64 MiB default quantizer budget.
+
+**Acceptance criteria**
+
+[Tests](tests/png-quantize.test.ts) check exact lossless samples, visible
+error, frame timing, shared colors, repeated frames and the memory limit.
+[Browser tests](browser-tests/delivery.pw.ts) exercise both roadmap items.
+The [PNG benchmark](benchmark/README.md#png-quantization-and-filtering)
+compares bytes, time, peak RSS and error over black and white with pngquant
+and Sharp on a logo, gradient, screenshot and photo.
+
+### 6. Faster AVIF decoding
+
+Profile AVIF-to-PNG and AVIF-to-JPEG thumbnails separately. Measure entropy
+decoding, intra prediction, inverse transforms, filtering, YUV conversion and
+output encoding. Look first for reconstruction work that a crop or downscale
+can safely skip. Preserve reference samples needed by neighboring blocks.
+
+**Acceptance criteria**
+
+Aim to halve TypeScript decode time on the pinned fox photo.
+Report end-to-end time separately and confirm gains on other photos, tiled
+images, alpha and high-depth inputs. Compare decoded samples with independent
+AV1 decoders and check that peak memory stays within the existing bounds.
+
+### 7. WebP speed and compression quality
+
+Profile large VP8 thumbnails and lossless VP8L graphics separately. For lossy
+encoding, test prediction modes, rate-distortion decisions, entropy modeling
+and filter selection. Compare default and low-memory encoding independently.
+
+**Acceptance criteria**
+
+Keep speed-only changes byte-exact. For compression changes,
+compare file sizes at matched SSIMULACRA2 scores against Sharp and jSquash.
+Start at score 70 on the tundra photo, then check unseen photos, text, thin
+lines and transparent edges. Report alpha accuracy, time and memory with
+each size result. Use the [quality curves](docs-astro/src/data/quality-curves.json) as a baseline.
+
+### 8. Browser workers
+
+Offer explicit worker execution for ordinary image jobs with transferable
+buffers, progress updates and cancellation. Define when an input is copied
+or transferred. Bound queued jobs and worker memory. Keep parallel execution
+behind the existing `threads` opt-in.
+
+**Acceptance criteria**
+
+Compare main-thread stalls, time to first progress, total
+time and peak memory with the same job on the main thread. Include startup
+and transfer costs. Test cancellation, worker failure and reuse in Chromium,
+Firefox and WebKit. Verify output parity and cleanup after each failure.
+
+### 9. Raw pixels and Canvas
+
+Accept and return typed pixel buffers with explicit dimensions, format,
+stride, alpha representation and ownership. Start with gray, RGB and RGBA
+bytes and browser `ImageData`. Add Canvas adapters, 16-bit samples and float
+buffers with explicit conversion rules.
+
+**Acceptance criteria**
+
+Round-trip padded rows and views with nonzero offsets.
+Reject short buffers and invalid strides before reading pixels. Verify exact
+samples where no conversion was requested. Document copies, color conversion
+and alpha rounding at the Canvas boundary.
+
+### 10. Image similarity and statistics
+
+Start with a deterministic perceptual hash (pHash) for finding likely duplicates.
+Add SSIM comparison, dominant colors, channel statistics and histograms.
+Specify how orientation, transparency, color space and image size affect
+each result. Reuse bounded thumbnail or row processing where possible.
+
+**Acceptance criteria**
+
+Publish false matches and missed matches on labeled duplicates,
+resized copies, recompressed photos and unrelated images. Check statistics
+against small hand-computed fixtures and compare results across runtimes.
+
+### 11. Static SVG rasterization
+
+Begin with a separate, opt-in reader for static icons and logos. Implement
+paths, basic shapes, transforms, fills and opacity first. Add gradients,
+clipping and text with explicitly supplied fonts in later steps. Reject
+scripts, external references and unsupported drawing features. Bound nesting,
+path complexity and rendered dimensions.
+
+**Acceptance criteria**
+
+Compare PNG, JPEG and WebP renders with independently rendered
+fixtures. Check edge coverage and alpha separately. Verify that unsupported
+input produces an error without running code or fetching resources.
+
+### 12. Animation editing
+
+Start with frame extraction, assembly, trimming and per-frame text or
+watermarks for GIF, WebP and APNG. Add frame-rate conversion, reversal and
+sprite sheets. Measure the cost of retaining encoded WebP frames. Make the
+storage or reread cost of reverse playback visible before processing.
+
+**Acceptance criteria**
+
+Compare composited frames, transparency, total duration and
+play count with independent decoders. Test repeated frames, partial updates,
+disposal, fractional delays and loops at format limits. Measure output size
+and peak memory as the number of frames grows.
+
+### 13. Streaming input and output
+
+Add Node readable and writable stream adapters, Web Streams and HTTP response
+bodies. Start with sequential JPEG and PNG workflows. Propagate backpressure
+and cancellation from the sink to the source. For random access, require a
+seekable source or an explicit bounded buffering policy.
+
+**Acceptance criteria**
+
+Demonstrate output before the final input byte arrives on a
+supported path. Measure time to first byte and maximum queued bytes. Test
+one-byte chunks, a stalled consumer, truncated input and early cancellation.
+Verify that unsupported access patterns fail without buffering an entire upload.
+
+### 14. Bundle size and cold starts
+
+Measure import, codec initialization and first operation separately. Compare
+metadata-only, decode-only, encode-only and combined applications. Try smaller
+entry points and lazy loading where they remove code from real applications.
+
+**Acceptance criteria**
+
+Record minified, gzip and Brotli sizes alongside cold and warm
+timings for Node, Lambda, modern browsers and an edge runtime. Verify that a
+JPEG-only application loads no unrelated codecs and that optional accelerators
+remain absent until registered. Check the cost of the second operation too.
+
+### 15. Comparative benchmarks
+
+Expand the [public reports](benchmark/results/public/) around tasks a developer
+can reproduce. Start with the six-output upload, a byte-limited attachment,
+a large transparent screenshot and a browser thumbnail. Compare Sharp, Jimp,
+ImageScript, image-js, jSquash and Pica where each supports the same task.
+
+**Acceptance criteria**
+
+Pin inputs, versions, settings and environments. Publish
+commands, raw measurements and variability. Report unsupported cases and
+incorrect output separately. Include throughput, absolute peak RSS, startup,
+bundle size, browser responsiveness and file size at matched visual quality.
+For AWS Lambda, compare concurrency, memory tier, duration and cost per 10,000
+successful images with the region, architecture and pricing date recorded.
+Publish cases where another library wins alongside PureJsImage's best results.

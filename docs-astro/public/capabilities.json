@@ -20,6 +20,10 @@
       "recommendation": "Photographs and broadly compatible lossy output.",
       "evidence": [
         "tests/jpeg.test.ts",
+        "tests/working-memory.test.ts",
+        "browser-tests/working-memory.pw.ts",
+        "tests/encode-to-size.test.ts",
+        "browser-tests/encode-to-size.pw.ts",
         "tests/jpeg-lossless-transform.test.ts",
         "tests/pipeline.test.ts",
         "tests/transform-codecs.test.ts",
@@ -315,6 +319,14 @@
           "text": "Public `image.jpeg()` and `image.encode('jpeg')` APIs"
         },
         {
+          "status": "supported",
+          "text": "`encodeWithBudget` and `variants` from `purejsimage/variants` check a `maxWorkingBytes` limit for single-threaded reference JPEG thumbnails. The limit covers managed buffers. It excludes process overhead and caller storage. ICC profiles, metadata preservation and accelerators are unsupported in this mode."
+        },
+        {
+          "status": "supported",
+          "text": "`encodeToSize` from `purejsimage/encode-to-size` limits the complete still JPEG file in bytes. It can reuse up to 8 MiB of resized samples by default."
+        },
+        {
           "status": "planned",
           "text": "Faster integer/fixed-point DCT and quantization without changing decoded output beyond defined error bounds"
         },
@@ -421,9 +433,9 @@
         "status": "supported",
         "label": "Yes"
       },
-      "boundary": "No indexed APNG output, separate preview encoding, color quantization, sub-byte output, or grayscale-alpha output without RGBA expansion",
-      "description": "Decodes every legal grayscale, truecolor, indexed, and alpha combination at 1-16 bits, including Adam7, palettes, transparency, and supported color profiles. Select one composited APNG frame or convert the animation to APNG, GIF or WebP. Animated PNG output writes the first displayed frame as the default image, then saves changed rectangles with full alpha, frame delays and play counts. Without a selection, PNG returns the default image, which can be a separate preview. Legal 16-bit input remains gray16, rgb16, or rgba16 through supported pipeline transforms. Encodes streaming 8-bit or 16-bit grayscale, RGB, or RGBA PNG with adaptive filters, exact representable native color signaling, and opt-in EXIF and compatible ICC preservation. Writes 8-bit indexed PNG instead when RGB or RGBA output has 256 or fewer colors and the indexed file is smaller.",
-      "memory": "Still images use bounded scanline blocks. Adam7 retains compact requested samples. APNG adds a frame index, one RGBA canvas and storage for the largest rectangle that needs restoration. APNG encoding uses one additional canvas to find changes and compresses each rectangle separately. The still 8-bit RGB and RGBA encoder holds compressed bytes until a 257th color appears or the image ends.",
+      "boundary": "Color reduction requires 8-bit samples. No separate APNG preview encoding, sub-byte output or grayscale-alpha output without RGBA expansion.",
+      "description": "Decodes every legal grayscale, truecolor, indexed, and alpha combination at 1-16 bits, including Adam7, palettes, transparency, and supported color profiles. Select one composited APNG frame or convert the animation to APNG, GIF or WebP. Animated PNG output writes the first displayed frame as the default image, then saves changed rectangles with full alpha, frame delays and play counts. Without a selection, PNG returns the default image, which can be a separate preview. Legal 16-bit input remains gray16, rgb16, or rgba16 through supported pipeline transforms. Encodes streaming 8-bit or 16-bit grayscale, RGB, or RGBA PNG with adaptive filters, exact representable native color signaling, and opt-in EXIF and compatible ICC preservation. Writes 8-bit indexed PNG instead when RGB or RGBA output has 256 or fewer colors and the indexed file is smaller. Opt in to lossless filter comparison for still images or color reduction for 8-bit images and animations. Indexed APNG uses one palette across all frames.",
+      "memory": "Still images use bounded scanline blocks. Adam7 retains compact requested samples. APNG adds a frame index, one RGBA canvas and storage for the largest rectangle that needs restoration. APNG encoding uses one additional canvas to find changes and compresses each rectangle separately. The still 8-bit RGB and RGBA encoder holds compressed bytes until a 257th color appears or the image ends. Lossless filter comparison can stage up to 16 MiB per candidate in addition to normal encoder storage. Color reduction retains all input frames and limits quantizer buffers to 64 MiB by default. Codec, compression and output memory are separate.",
       "recommendation": "Exact alpha, screenshots, graphics, and lossless round trips.",
       "evidence": [
         "tests/png.test.ts",
@@ -433,6 +445,8 @@
         "tests/scientific-image-codec-reader.test.ts",
         "browser-tests/compatibility.pw.ts",
         "tests/png-palette.test.ts",
+        "tests/png-quantize.test.ts",
+        "browser-tests/delivery.pw.ts",
         "tests/png-compatibility.test.ts",
         "tests/metadata-preservation.test.ts",
         "tests/wasm-png.test.ts",
@@ -442,8 +456,10 @@
         "browser-tests/jpegxl-profile-pipeline.pw.ts"
       ],
       "lossyPixelValidation": {
-        "status": "not-applicable",
-        "rationale": "The implemented PNG paths are lossless"
+        "status": "independent-oracle",
+        "oracle": "Sharp with libpng decoding the quantized RGBA gradient",
+        "tolerance": "RGB root mean square error below 12 on a 0 to 255 scale over both black and white at 64 colors with dithering strengths 0 and 0.65",
+        "evidence": ["tests/png-quantize.test.ts"]
       },
       "claims": [
         {
@@ -692,7 +708,7 @@
         },
         {
           "status": "supported",
-          "text": "Exact alpha preservation"
+          "text": "Exact alpha preservation with the default lossless settings"
         },
         {
           "status": "supported",
@@ -708,7 +724,7 @@
         },
         {
           "status": "supported",
-          "text": "Streaming, top-to-bottom `IDAT` output for still PNGs without a full-frame staging buffer"
+          "text": "Default still PNG encoding writes top-to-bottom `IDAT` data without retaining a full pixel frame"
         },
         {
           "status": "supported",
@@ -724,15 +740,23 @@
         },
         {
           "status": "supported",
+          "text": "Optional lossless still filter comparison with `optimize: true`"
+        },
+        {
+          "status": "supported",
+          "text": "Deterministic `quantize` for 8-bit grayscale, RGB and RGBA, with 2 to 256 colors, partial alpha and adjustable error diffusion. A grayscale ICC profile cannot be carried into indexed RGB output."
+        },
+        {
+          "status": "supported",
+          "text": "Indexed APNG with one shared palette and a limit on retained frame bytes"
+        },
+        {
+          "status": "supported",
           "text": "APNG output from APNG, GIF and WebP with `{ animated: true }` and `.png()`"
         },
         {
           "status": "supported",
           "text": "Preserve play counts, fractional delays and transparency, including frames that clear pixels. Write one unchanged pixel for repeated frames."
-        },
-        {
-          "status": "planned",
-          "text": "Indexed palette output with deterministic color quantization"
         },
         {
           "status": "planned",
@@ -748,11 +772,7 @@
         },
         {
           "status": "planned",
-          "text": "Indexed APNG output and separate preview encoding"
-        },
-        {
-          "status": "planned",
-          "text": "Configurable filter selection or filter strategy in addition to the current adaptive heuristic"
+          "text": "Separate APNG preview encoding"
         },
         {
           "status": "planned",
@@ -863,6 +883,8 @@
       "recommendation": "Use lossless WebP for graphics, interface captures, screenshots, and other repeated structure; use lossy WebP for photographs, or PNG when exact lossless photographic preservation is required. Compare sizes for the actual source because lossless WebP can be larger than PNG on photographic content. Use effort 0 for faster lossless encoding or effort 6 for the smallest output.",
       "evidence": [
         "tests/webp.test.ts",
+        "tests/encode-to-size.test.ts",
+        "browser-tests/encode-to-size.pw.ts",
         "tests/webp-encode.test.ts",
         "tests/gif-encode.test.ts",
         "browser-tests/compatibility.pw.ts",
@@ -1198,6 +1220,10 @@
         {
           "status": "supported",
           "text": "Public `image.webp()` and `image.encode('webp')` APIs"
+        },
+        {
+          "status": "supported",
+          "text": "`encodeToSize` from `purejsimage/encode-to-size` limits the complete still lossy WebP file in bytes. It can reuse up to 8 MiB of resized samples by default."
         },
         {
           "status": "supported",

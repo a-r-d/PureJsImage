@@ -35,4 +35,8 @@ export interface ImageExecutionPlanTarget {
   }
 }
 
-export interface ExplainImageOptions extends AbortOptions {}
+export interface ExplainImageOptions extends AbortOptions {
+  readonly maxWorkingBytes?: number
+  /** By default the plan includes collecting a contiguous output. */
+  readonly destination?: 'collect' | 'sink'
+}

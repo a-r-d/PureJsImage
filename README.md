@@ -81,7 +81,7 @@ All formats below have a TypeScript implementation. WASM is optional and covers 
 | Format | Read | Write | Optional WASM | What’s supported |
 | --- | --- | --- | --- | --- |
 | [JPEG](jpeg-codec-support.md) | Yes | Yes | [Baseline and progressive read; baseline write](https://purejsimage.com/api/#wasm-acceleration) | 8-bit baseline and progressive, grayscale, RGB and CMYK. Supports lossless turns and aligned crops on grayscale and YCbCr. Gain maps use the HDR API. |
-| [PNG](png-codec-support.md) | Yes | Yes | [8-bit read/write](https://purejsimage.com/api/#wasm-acceleration) | 1–16-bit PNG and APNG decode. Still and animated 8/16-bit grayscale, RGB and RGBA output. Exact indexed color for still images. |
+| [PNG](png-codec-support.md) | Yes | Yes | [8-bit read/write](https://purejsimage.com/api/#wasm-acceleration) | 1–16-bit PNG and APNG decode. Still and animated 8/16-bit grayscale, RGB and RGBA output. Exact still palettes and optional color reduction for 8-bit PNG and APNG. |
 | [WebP](webp-codec-support.md) | Yes | Yes | [Lossy decode; lossless steps](https://purejsimage.com/api/#wasm-acceleration) | Static and animated lossy, lossless and near-lossless output with alpha. Optional low-memory lossy encoding. |
 | [BMP](bmp-codec-support.md) | Yes | Yes | No | Common Windows/OS2 and palette/RLE inputs; 24-bit RGB or 32-bit RGBA output. |
 | [TIFF](tiff-codec-support.md) | Yes | Yes | No | Classic TIFF/BigTIFF, strips, tiles and pages. Scientific, OME and whole-slide APIs are separate. |
@@ -182,6 +182,173 @@ chroma at quality 95 and above unless you set `chromaSubsampling`. Baseline outp
 of coefficients to choose Huffman codes before it starts writing scan data. For larger images it
 can keep the standard codes when the first blocks show little potential for savings. Adding
 `progressive: true` uses full-image coefficient storage. Both optimized modes use TypeScript.
+
+### Fit a file under a byte limit
+
+Use `encodeToSize` with a still JPEG or lossy WebP output. The limit includes
+file headers and any metadata you keep.
+
+```ts
+import { createImageLibrary } from "purejsimage"
+import { jpegCodec } from "purejsimage/codecs/jpeg"
+import { encodeToSize } from "purejsimage/encode-to-size"
+
+const images = createImageLibrary([jpegCodec])
+const photo = (await images.open("upload.jpg")).autoOrient()
+const file = await encodeToSize(photo.resize({ width: 1600 }).jpeg(), {
+  maxBytes: 500_000,
+  minQuality: 50,
+})
+```
+
+`file.data` holds the encoded bytes as a `Uint8Array`. The result also gives
+`format`, `width`, `height`, `quality`, `bytes` and `attempts`. In browsers,
+import `createImageLibrary` from `purejsimage/browser` and open a file or bytes.
+For WebP, register `webpCodec` and use `.webp()`.
+
+The search starts at the encoder's `quality` setting (100 if omitted). It tries
+the minimum (default 1) next, then narrows the range. It returns the highest
+quality it tested that fit. File sizes can rise or fall between settings, so
+an untested quality might also fit. Set `maxAttempts` from 1 to 100 (default 10).
+Dimensions stay fixed unless you set a smaller `fallbackWidth`. If the minimum
+quality misses, the search can spend the remaining attempts at that width,
+keeping the aspect ratio.
+
+Pass a `sink` to write only the selected file and omit `data`. If no attempt
+fits, `ImageError` has code `LIMIT_EXCEEDED` and the sink stays untouched.
+Pass a `signal` to cancel. The search can hold two encoded files of up to
+`maxBytes` each, plus codec memory. It can reuse up to 8 MiB of resized samples
+when the output has fewer pixels than the source. Above `maxCacheBytes`, or
+with that option set to zero, retries run the pipeline again.
+
+### Pick a crop or trim transparent borders
+
+Use `resize({ width: 400, height: 400, fit: "cover", position: { x: 0.8, y: 0.2 } })`
+to keep a point near the upper right in view. Coordinates run from 0 to 1
+from the top left. The crop centers on the point where the edges allow it.
+Call `autoOrient()` first to use display coordinates. Cover and contain also
+accept `center` (default), `north`, `northeast`, `east`, `southeast`, `south`,
+`southwest`, `west` and `northwest`. With contain, gravity places the image
+inside the padded canvas.
+
+```ts
+import { smartCrop, trimTransparent } from "purejsimage/smart-crop";
+
+const photo = await images.open(input);
+const crop = await smartCrop(photo, { width: 400, height: 400 });
+const thumbnail = await crop.image.jpeg().toBuffer();
+
+const logo = await trimTransparent(await images.open(logoBytes), { threshold: 8 });
+if (!logo.empty) await logo.image.png().toFile("trimmed.png");
+```
+
+Start with an open still image or one selected frame, before applying transforms.
+Both helpers return a source-pixel `region` and an oriented `image` ready to encode.
+Pass a `signal` to cancel planning. Pass it again when writing to cancel that step.
+
+By default, `smartCrop` scores contrast and color on an oriented preview up to
+128 pixels per side. It can miss the subject. Pass an explicit `position` to
+skip the preview. JPEG can use reduced decoding for the preview. Other codecs
+may decode every row. Encoding reads the source again and requests the chosen
+rectangle when the decoder supports it.
+
+`trimTransparent` scans for pixels whose 8-bit alpha exceeds `threshold` (0 to
+255, default 0). If none qualify it returns `empty: true` and the top-left
+source pixel as a 1 × 1 crop. Check `empty` before writing.
+
+### Make several sizes from one upload
+
+Use `variants` with a still image to write JPEG, WebP or PNG files. Each name
+takes resize settings, a format and optional encoder options. Register each
+input and output codec with the library.
+
+```ts
+import { createImageLibrary } from "purejsimage"
+import { jpegCodec } from "purejsimage/codecs/jpeg"
+import { webpCodec } from "purejsimage/codecs/webp"
+import { variants } from "purejsimage/variants"
+
+const images = createImageLibrary([jpegCodec, webpCodec])
+const photo = (await images.open("upload.jpg")).autoOrient()
+const files = await variants(photo, {
+  thumb: { width: 320, format: "webp" },
+  large: { width: 1280, format: "webp", options: { quality: 82 } },
+  fallback: { width: 1280, format: "jpeg" },
+})
+```
+
+`files.thumb`, `files.large` and `files.fallback` contain encoded bytes. In a
+browser, import `createImageLibrary` from `purejsimage/browser` and open a
+`File` or bytes. Before calling `variants`, you can use `autoOrient()`,
+`keepExif()` and `keepIcc()`. Put each resize in the request.
+
+Give an output its own `sink` to stream the file and receive `undefined` for
+that name. A slow sink pauses the pass. Pass `{ signal }` as the third argument
+to cancel. On failure, open sinks are aborted. Closed files remain in place.
+
+Matching sizes and filters share resized rows. Baseline JPEG can reconstruct
+several scales in one scan. Progressive JPEG keeps the coefficients needed by
+the largest scale. Import `explainVariants` from the same entry and call it
+with the same arguments to see the passes, decode scales and shared resize
+groups. Planning opens the decoder and can read the whole input.
+
+Each pass runs up to eight encoders. The default grouping limit is 64 MiB or
+`maxDecodedBytes`, whichever is smaller. Each output counts at least four bytes
+per pixel. An output above the grouping limit runs alone. Set `maxBatchBytes`
+in the third argument to adjust grouping. Decoder state, encoder scratch space,
+orientation storage and returned files can use additional memory.
+
+### Limit JPEG working memory
+
+Set `maxWorkingBytes` to reserve space for one JPEG thumbnail or a set of
+JPEG variants. The limit covers buffers managed by one call. Process RSS can
+be higher. Each concurrent call has its own budget.
+
+```ts
+import { createImageLibrary } from "purejsimage"
+import { jpegCodec } from "purejsimage/codecs/jpeg"
+import { explainImage } from "purejsimage/evidence"
+import { encodeWithBudget, explainVariants, variants } from "purejsimage/variants"
+
+const images = createImageLibrary([jpegCodec])
+const photo = await images.open("upload.jpg")
+const budget = { maxWorkingBytes: 64 * 1024 * 1024 }
+const thumb = photo.resize({ width: 640 }).jpeg()
+const plan = await explainImage(thumb, budget)
+console.log(plan.workingMemory)
+const bytes = await encodeWithBudget(thumb, budget)
+
+const sizes = {
+  small: { width: 320, format: "jpeg" },
+  large: { width: 1280, format: "jpeg" },
+} as const
+const passes = await explainVariants(photo, sizes, budget)
+const files = await variants(photo, sizes, budget)
+```
+
+The plan reports `requiredBytes`, `fits` and a list of `buffers` with the
+outputs that use each one. It counts decoder storage, progressive coefficients,
+orientation, filters, queued rows, encoder scratch space and collected bytes.
+Matching outputs share resized rows. The planner can split a batch into passes
+and reserves space for earlier results and cached filter tables. Execution
+checks every pass before opening the first destination.
+
+The planner reserves a conservative upper bound for encoded chunks and the
+contiguous result. It can reject a request even if the actual compressed file
+would be small. To stream, plan with `destination: "sink"` in `explainImage` and
+pass `sink` to `encodeWithBudget`. For variants, put the sink on its request.
+Caller-owned inputs, sink storage, JavaScript objects and runtime overhead
+fall outside the limit. [Local measurements](benchmark/README.md#jpeg-working-memory)
+show the difference between reservations and peak RSS.
+
+Use the single-threaded reference JPEG codec with optional `autoOrient()`,
+one resize and JPEG output. Orientation storage stays in memory. The budget
+does not change quality, dimensions or pixels. Accelerators, embedded ICC
+profiles, metadata preservation and other operations raise
+`UNSUPPORTED_OPERATION` when their storage cannot be bounded. The decoder
+requires 2 MiB for header inspection. A smaller budget or a pass that cannot
+fit raises `LIMIT_EXCEEDED` during execution. Planning alone does not enforce
+a budget on a later ordinary `toBuffer()` call.
 
 ### Row filters and watermarks
 
@@ -306,6 +473,34 @@ and writes whichever file is smaller. The pixels are the same.
   Photos usually pass 256 colors in the first rows.
 - Grayscale and 16-bit output keep their own color types.
 - Pass `palette: false` to always write grayscale, RGB or RGBA.
+
+### Compare PNG filters or reduce colors
+
+```ts
+const lossless = await image.png({ optimize: true }).toBuffer();
+const indexed = await image.png({ quantize: { colors: 128, dither: 0.5 } }).toBuffer();
+```
+
+For still PNG, `optimize: true` compares the ordinary output with unfiltered
+and Paeth-filtered versions and keeps the smallest complete file. It spends
+extra CPU and stages up to 16 MiB per candidate in addition to normal encoder
+storage. If the ordinary file crosses that limit it streams that version.
+Level 0 skips the comparison.
+
+`quantize` opts into **lossy** indexed PNG or APNG. It accepts 8-bit grayscale,
+RGB or RGBA. Choose 2 to 256 colors (default 256) and a Floyd-Steinberg
+`dither` strength from 0 to 1 (default 0). Dithering can soften color bands
+and increase file size. Partial alpha can change and fully transparent pixels
+share one entry. Omit `optimize` and `palette: false`. Preserving a grayscale
+ICC profile with indexed output is unsupported.
+
+The quantizer holds all input samples to build one palette for the whole
+image or animation. Set `quantize.maxWorkingBytes` to change the 64 MiB default.
+It counts sample bytes, frame delays, 4 MiB for palette work, up to 32 index
+rows, two optional error rows and an index canvas for animation. The sample
+bytes must also fit `maxDecodedBytes`. A request over budget fails with
+`LIMIT_EXCEEDED` before writing. Allow extra memory for decoding, compression,
+the output, JavaScript objects and runtime overhead.
 
 ### Crop a JPEG without recompressing pixels
 
@@ -648,15 +843,15 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 23.4 KiB | 8.2 KiB | 7.4 KiB |
-| Common web codecs | 804.1 KiB | 304.5 KiB | 248.9 KiB |
-| All stable codecs | 1599.3 KiB | 568.3 KiB | 453.9 KiB |
-| Scientific platform | 222.3 KiB | 67.4 KiB | 57.0 KiB |
-| All scientific readers | 1251.0 KiB | 365.6 KiB | 293.1 KiB |
+| Core API | 23.2 KiB | 8.2 KiB | 7.4 KiB |
+| Common web codecs | 811.6 KiB | 308.0 KiB | 252.0 KiB |
+| All stable codecs | 1606.7 KiB | 571.9 KiB | 456.9 KiB |
+| Scientific platform | 222.0 KiB | 67.6 KiB | 57.3 KiB |
+| All scientific readers | 1251.3 KiB | 365.9 KiB | 293.5 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
-| All Geo readers | 649.3 KiB | 199.9 KiB | 163.0 KiB |
+| All Geo readers | 649.6 KiB | 200.2 KiB | 163.2 KiB |
 
-The extracted npm package is 10.2 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 10.3 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -667,11 +862,11 @@ Generated for purejsimage 0.20.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 23.4 KiB | 8.2 KiB | 7.4 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 804.1 KiB | 304.5 KiB | 248.9 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1599.3 KiB | 568.3 KiB | 453.9 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 222.3 KiB | 67.4 KiB | 57.0 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1251.0 KiB | 365.6 KiB | 293.1 KiB |
+| Core API initial chunk | `purejsimage` | 23.2 KiB | 8.2 KiB | 7.4 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 811.6 KiB | 308.0 KiB | 252.0 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1606.7 KiB | 571.9 KiB | 456.9 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 222.0 KiB | 67.6 KiB | 57.3 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1251.3 KiB | 365.9 KiB | 293.5 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1008.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

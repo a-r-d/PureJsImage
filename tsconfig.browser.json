@@ -17,6 +17,9 @@
   },
   "files": [
     "src/browser.ts",
+    "src/smart-crop.ts",
+    "src/encode-to-size.ts",
+    "src/variants.ts",
     "src/text/index.ts",
     "src/scientific/browser.ts",
     "src/scientific/readers/all.ts",

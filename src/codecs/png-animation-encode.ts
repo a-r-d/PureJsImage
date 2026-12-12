@@ -4,8 +4,10 @@ import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { defaultImageLimits, validateImageDimensions } from '../limits.ts'
 import type { ImageSink } from '../sink.ts'
 import { bytesPerPixel, scanlineBlockRows } from './png-common.ts'
+import { PngEncoder, writeChunk, writeHeader, writePalette } from './png-encode.ts'
+import { encoderOptions } from './png-options.ts'
+import { collectIndexed, type Palette } from './png-quantize.ts'
 import { animationPlayCount } from './rgba-frame.ts'
-import { encoderOptions, PngEncoder, writeChunk, writeHeader } from './png-encode.ts'
 
 // APNG uses a fraction of a second with two unsigned 16-bit fields.
 // Keep common millisecond delays and exact source fractions, including 1/3 s.
@@ -38,12 +40,14 @@ const writeDelay = (view: DataView, ms: number) => {
 export const createPngAnimationEncoder = async (
   sink: ImageSink,
   request: AnimationEncodeRequest,
+  indexed?: Palette,
 ): Promise<ImageAnimationEncoder> => {
   const { width, height, pixelFormat, frameCount, runtime, signal } = request
   if (!runtime) throw unsupportedOperation('APNG requires a compression provider')
   if (frameCount === undefined || frameCount > 0x7fff_ffff)
     throw invalidInput('APNG needs a known frame count')
-  const { level } = encoderOptions(request.options)
+  const { level, quantize, optimize } = encoderOptions(request.options)
+  if (optimize) throw unsupportedOperation('PNG optimize requires a still image')
   const bpp = bytesPerPixel(pixelFormat)
   const depth = pixelFormat.endsWith('16') ? 16 : 8
   const color = pixelFormat.startsWith('gray') ? 0 : pixelFormat.startsWith('rgba') ? 6 : 2
@@ -51,9 +55,23 @@ export const createPngAnimationEncoder = async (
   const plays = animationPlayCount(request)
   if (plays > 0x7fff_ffff) throw invalidInput('Invalid APNG play count')
   throwIfAborted(signal)
+  if (quantize)
+    return collectIndexed(
+      request,
+      frameCount,
+      quantize,
+      (colors) =>
+        createPngAnimationEncoder(
+          sink,
+          { ...request, pixelFormat: 'gray8', options: { compressionLevel: level } },
+          colors,
+        ),
+      true,
+    )
   const stride = width * bpp
   const canvas = new Uint8Array(stride * height)
-  await writeHeader(sink, width, height, depth, color, [])
+  await writeHeader(sink, width, height, depth, indexed ? 3 : color, [])
+  if (indexed) await writePalette(sink, indexed)
   const control = new Uint8Array(8)
   const view = new DataView(control.buffer)
   view.setUint32(0, frameCount)
@@ -146,7 +164,7 @@ export const createPngAnimationEncoder = async (
             w,
             h,
             pixelFormat,
-            level !== 0,
+            !indexed && level !== 0,
             undefined,
           )
           try {

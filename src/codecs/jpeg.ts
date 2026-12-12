@@ -1,4 +1,3 @@
-import { jpegPixelEncoders } from '../codec.ts'
 import type {
   ChromaSubsampling,
   DecoderOptions,
@@ -9,6 +8,8 @@ import type {
   ImageMetadata,
   PreservedMetadata,
 } from '../codec.ts'
+import { jpegPixelEncoders } from '../codec.ts'
+import { referenceJpegCodecs } from '../decode-scale.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
@@ -410,6 +411,7 @@ export const jpegCodec: ImageCodec = {
   createEncoder: referenceEncoder.guarded,
 }
 referenceEncoder.register(jpegCodec)
+referenceJpegCodecs.set(jpegCodec, { ...jpegCodec })
 
 export { inspectJpegCodestream, type JpegCodestreamInspection } from './jpeg-codestream.ts'
 

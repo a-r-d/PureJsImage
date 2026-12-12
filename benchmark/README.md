@@ -42,6 +42,98 @@ size and reader blocks. `npm run size:check` measures the current targets withou
 `npm run package-metrics:check` checks the committed JSON and README surfaces without running the
 performance benchmark suite.
 
+## Six outputs from one JPEG
+
+After `npm run build` and `npm run fixtures:prepare`, run each trial in a new
+Linux process. The three commands below use the same 12 MP tundra photo.
+
+```sh
+node --expose-gc benchmark/scripts/measure-variants.ts separate warm
+node --expose-gc benchmark/scripts/measure-variants.ts variants warm
+node --expose-gc benchmark/scripts/measure-variants.ts sharp warm
+```
+
+Replace `warm` with `cold` to skip the two warmups, or append `progressive` to
+use the progressive input. Alternate the order of separate and shared runs.
+Time starts at open and ends with six encoded files in memory. Startup and
+warmup count toward absolute peak RSS. Each file is decoded independently
+after timing. Check the six SHA-256 values against separate writes. Logical
+source reads and decoder starts are available for PureJsImage. Sharp clones
+run sequentially with concurrency set to one and caching disabled. Quality 80
+is a nominal setting in each engine. Compare visual quality separately.
+
+## JPEG working memory
+
+Run `npm run build` and `npm run fixtures:prepare` first. Each command below
+starts a new local Linux process. Repeat with `progressive` in place of
+`baseline` to measure the other pinned 4000 × 3000 tundra JPEG.
+
+```sh
+node --expose-gc benchmark/scripts/measure-working-memory.ts baseline cold
+node --expose-gc benchmark/scripts/measure-working-memory.ts baseline warm
+node --expose-gc benchmark/scripts/measure-working-memory.ts baseline concurrent
+```
+
+One call collects JPEGs at widths 320, 640 and 1280. Each call has a 64 MiB
+managed buffer limit. Warm and concurrent runs complete two warmups, force
+collection and check that retained ArrayBuffer bytes are stable. Concurrent
+runs start two calls together against the same input. Time covers opening
+through collection of all files. Linux `VmHWM` includes startup and warmup.
+Each trial also records external and ArrayBuffer bytes. After measuring,
+the script compares each file with a standalone write and decodes it with
+Sharp. All files matched in these single trials on Node 24.16.0.
+
+| Input | Reserved per call | Cold ms | Warm ms | Two calls ms | Cold peak RSS | Warm peak RSS | Two calls peak RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 43.9 MiB | 536 | 474 | 932 | 104.4 MiB | 126.7 MiB | 126.1 MiB |
+| Progressive | 56.9 MiB | 622 | 554 | 1,046 | 111.4 MiB | 129.5 MiB | 129.0 MiB |
+
+Both sets fit in one pass. Each shares decoder storage across three outputs.
+The progressive plan includes 13,536,000 bytes for coefficients and refinement
+masks. A collected 3000-pixel JPEG exceeds the limit in both cases. Its
+conservative reservation includes the largest possible compressed chunks and
+a contiguous result. Use a sink to avoid collecting the file. Process RSS also
+includes runtime memory, code, input and pages retained after collection.
+These local results do not predict a Lambda memory tier.
+
+## Encoding under a byte limit
+
+After `npm run build` and `npm run fixtures:prepare`, use a new Linux process
+per trial. Choose `photo`, `mms`, `screen` or `logo`, then `jpeg` or `webp`.
+
+```sh
+node --expose-gc benchmark/scripts/measure-encode-to-size.ts photo jpeg cached cold
+node --expose-gc benchmark/scripts/measure-encode-to-size.ts photo jpeg uncached warm
+```
+
+Time covers opening, resizing and searching for a file that fits. Warm trials
+run twice before measurement and check that retained ArrayBuffer bytes have
+settled after collection. Peak RSS includes startup and warmup. After timing,
+the script checks the limit, compares bytes with a direct write at the selected
+quality and decodes the file with Sharp. Compare output hashes between runs.
+
+These are single trials with Node 24.16.0 on the 4000 × 3000 tundra JPEG,
+resized to 1600 × 1200 with a 500,000-byte limit. All runs took ten attempts.
+The 8 MiB cache reduced decoder starts from ten to one. JPEG used quality 71
+and 498,631 bytes. WebP used quality 73 and 498,918 bytes. Both matched the
+uncached files. Caching can increase peak memory.
+
+| Output | Cache | Cold ms | Warm ms | Cold peak MiB | Warm peak MiB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| JPEG | Off | 3,863 | 3,777 | 110.8 | 143.9 |
+| JPEG | On | 1,120 | 911 | 109.4 | 135.4 |
+| WebP | Off | 5,339 | 5,224 | 132.7 | 161.9 |
+| WebP | On | 2,416 | 2,310 | 127.6 | 166.0 |
+
+The other fixtures cover an MMS-sized photo attachment, a workbench screenshot
+and a transparent logo. JPEG flattens the logo on white. WebP keeps its alpha.
+
+| Fixture | Dimensions | Limit in bytes | JPEG bytes | WebP bytes |
+| --- | --- | ---: | ---: | ---: |
+| mms | 1024 × 768 | 250,000 | 247,523 | 240,918 |
+| screen | 960 × 720 | 70,000 | 69,436 | 69,242 |
+| logo | 800 × 320 | 20,000 | 18,963 | 12,898 |
+
 ## Encoder file size and visual quality
 
 The [quality charts](https://purejsimage.com/quality/) compare JPEG, WebP, AVIF and JPEG XL
@@ -904,3 +996,71 @@ Workflow timing includes encoding, but `quality: 80` is not a calibrated quality
 target shared by different JPEG encoders. Compression quality and size require
 a separate matched-quality study; the competitor report does not rank encoders
 by output size alone.
+
+## Smart cropping
+
+Run `npm run build` and then `node benchmark/scripts/measure-smart-crop.ts`.
+The script pins four source hashes and hand-labeled subject rectangles for
+Earth, a face, the Old Faithful plume and the nearest tundra enclosure.
+Coverage is the fraction of the rectangle inside the crop. Sharp offsets
+are mapped back from resized pixels. The script decodes each JPEG to check
+its dimensions. It uses the median elapsed trial of three after a warmup,
+including open, planning, preview, rereads, resize and quality 80 encoding.
+Each coverage cell averages the four rounded percentages.
+
+| Strategy | 320 × 320 | 240 × 400 | 600 × 200 | Mean ms across 12 crops |
+| --- | ---: | ---: | ---: | ---: |
+| PureJsImage center | 100% | 100% | 75% | 172 |
+| PureJsImage attention | 100% | 100% | 72.25% | 360 |
+| Sharp attention | 100% | 79.5% | 41.25% | 77 |
+| Sharp entropy | 100% | 73.75% | 50.25% | 85 |
+
+On Linux with Node 24.16 and Sharp 0.35.5, planning averaged 189 ms with
+attention and 0.17 ms for center. The source supplied 1.83 and 1.10 times
+the input bytes across 52 and 27 reads per crop, respectively. Sharp used
+an in-memory buffer and one worker. Attention retained 100%, 76%, 66% and
+47% of the four banner subjects in order. Center retained 100%, 60%, 100%
+and 40%. These four photos informed the scoring adjustments. They are a
+small development set. Use a known focal point when placement matters.
+
+## PNG quantization and filtering
+
+After `npm run build`, run `node benchmark/scripts/measure-png-optimization.ts`
+on Linux with GNU time and pngquant available. The parent verifies the four
+file hashes and prepares identical 512-pixel-wide RGBA PNGs. Each trial uses
+a fresh process. Milliseconds include process startup, imports, decode,
+encode and pipes. Peak RSS is GNU time's maximum for that process. The table
+uses the median elapsed trial of three on Node 24.16, Sharp 0.35.5 and
+pngquant 4.0.3. The CLI runs without Node. All indexed cases allow 256
+colors with dithering off. pngquant uses speed 4. Sharp independently
+decodes every output. Lossless rows must match every RGBA byte. The last
+column gives RGB root mean square error over black and white from 0 to 255.
+
+| Input | Method | Bytes | ms | Peak MiB | Black / white |
+| --- | --- | ---: | ---: | ---: | ---: |
+| logo | ordinary | 12,969 | 123 | 89 | 0.00 / 0.00 |
+| logo | optimized | 12,868 | 135 | 92 | 0.00 / 0.00 |
+| logo | quantized | 6,011 | 140 | 95 | 0.19 / 0.21 |
+| logo | sharp | 6,383 | 110 | 88 | 0.19 / 0.21 |
+| logo | pngquant | 6,110 | 15 | 6 | 0.21 / 0.24 |
+| gradient | ordinary | 430,481 | 147 | 91 | 0.00 / 0.00 |
+| gradient | optimized | 430,481 | 161 | 97 | 0.00 / 0.00 |
+| gradient | quantized | 59,132 | 216 | 103 | 13.90 / 13.79 |
+| gradient | sharp | 66,577 | 1565 | 99 | 12.61 / 11.91 |
+| gradient | pngquant | 65,601 | 266 | 19 | 14.07 / 13.52 |
+| screen | ordinary | 125,667 | 188 | 90 | 0.00 / 0.00 |
+| screen | optimized | 111,232 | 173 | 94 | 0.00 / 0.00 |
+| screen | quantized | 45,652 | 208 | 101 | 0.62 / 0.62 |
+| screen | sharp | 48,506 | 144 | 91 | 0.64 / 0.64 |
+| screen | pngquant | 48,694 | 39 | 9 | 0.79 / 0.79 |
+| photo | ordinary | 464,024 | 148 | 91 | 0.00 / 0.00 |
+| photo | optimized | 464,024 | 169 | 99 | 0.00 / 0.00 |
+| photo | quantized | 147,025 | 156 | 96 | 3.74 / 3.74 |
+| photo | sharp | 147,378 | 589 | 96 | 3.17 / 3.17 |
+| photo | pngquant | 150,482 | 128 | 16 | 3.60 / 3.60 |
+
+Ordinary, optimized and quantized rows use PureJsImage. Comparing lossless
+filters saved 11.5% on the screenshot and 0.8% on the logo. The other files
+kept their ordinary size. The indexed photo and gradient were smaller than
+Sharp's versions with higher visible error. Timing includes startup and
+varies across runs. These measurements do not predict sustained throughput.

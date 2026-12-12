@@ -158,6 +158,12 @@ try {
     'dist/browser.js',
     'dist/hdr/index.js',
     'dist/hdr/index.d.ts',
+    'dist/smart-crop.js',
+    'dist/encode-to-size.js',
+    'dist/smart-crop.d.ts',
+    'dist/encode-to-size.d.ts',
+    'dist/variants.js',
+    'dist/variants.d.ts',
     'dist/text/index.js',
     'dist/text/index.d.ts',
     'dist/codec-entries/jpegxl.js',
@@ -245,6 +251,9 @@ try {
   }
   for (const entry of [
     './hdr',
+    './smart-crop',
+    './encode-to-size',
+    './variants',
     './text',
     './codecs/jpegxl',
     './jpegxl',
@@ -327,6 +336,9 @@ try {
     `import { BufferSink, createImageLibrary, MemorySource } from 'purejsimage'
 import type { NodeImageLibraryOptions } from 'purejsimage'
 import { createImageLibrary as createBrowserImageLibrary } from 'purejsimage/browser'
+import { variants, explainVariants, encodeWithBudget } from 'purejsimage/variants'
+import { encodeToSize } from 'purejsimage/encode-to-size'
+import { smartCrop, trimTransparent } from 'purejsimage/smart-crop'
 import { allWebCodecs } from 'purejsimage/codecs/web'
 import { jpegxlCodec } from 'purejsimage/codecs/jpegxl'
 import { inspectJpegXl } from 'purejsimage/jpegxl'
@@ -646,6 +658,30 @@ export const encodeNode = async (input: Uint8Array): Promise<Uint8Array> =>
   (await nodeImages.open(input)).png().toBuffer()
 export const encodeBrowser = async (input: Uint8Array): Promise<Uint8Array> =>
   (await browserImages.open(input)).png().toUint8Array()
+export const makeVariants = async (input: Uint8Array): Promise<{ small: Uint8Array, streamed: undefined }> => {
+  const image = await browserImages.open(input)
+  await explainVariants(image, { small: { width: 64, format: 'png' } })
+  return variants(image, {
+    small: { width: 64, format: 'png' },
+    streamed: { width: 128, format: 'png', sink: new BufferSink() },
+  })
+}
+export const boundedThumbnail = async (input: Uint8Array): Promise<Uint8Array> => {
+  const image = (await webImages.open(input)).resize({ width: 640 }).jpeg()
+  const budget = { maxWorkingBytes: 64 * 1024 * 1024 }
+  if (!(await explainImage(image, budget)).workingMemory?.fits) throw new Error('Too large')
+  return encodeWithBudget(image, budget)
+}
+export const smartThumbnail = async (input: Uint8Array): Promise<Uint8Array> => {
+  const image = await webImages.open(input)
+  const crop = await smartCrop(image, { width: 128, height: 128 })
+  if ((await trimTransparent(image)).empty) throw new Error('Empty')
+  return crop.image.png({quantize:{ colors: 64, dither: 0.5 }}).toBuffer()
+}
+export const mmsAttachment = async (input: Uint8Array): Promise<Uint8Array> => {
+  const image = (await webImages.open(input)).resize({ width: 1024 }).jpeg()
+  return (await encodeToSize(image, { maxBytes: 500_000 })).data
+}
 export const collected: Uint8Array = new BufferSink().toBuffer()
 export const nativeTile = rasterBlockToNumericTile({
   x: 0,

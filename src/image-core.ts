@@ -364,6 +364,7 @@ export class Image<Input, Output extends Uint8Array> {
       | [format: 'tiff', options?: TiffEncodeOptions | undefined]
       | [format: 'webp', options?: WebpEncodeOptions | undefined]
   ): Image<Input, Output> {
+    if (args[0] === 'png') return this.png(args[1])
     if (args[0] === 'avif') return this.avif(args[1])
     if (args[0] === 'tga') {
       const { alpha, rle } = args[1] ?? {}
@@ -412,18 +413,6 @@ export class Image<Input, Output extends Uint8Array> {
           ...('effort' in options && options.effort === 1 ? { effort: options.effort } : {}),
           ...('container' in options && options.container !== undefined
             ? { container: options.container }
-            : {}),
-        }),
-      )
-    }
-    if (format === 'png') {
-      return this.#append(
-        createPngEncodeOperation({
-          ...('compressionLevel' in options && options.compressionLevel !== undefined
-            ? { compressionLevel: options.compressionLevel }
-            : {}),
-          ...('palette' in options && options.palette !== undefined
-            ? { palette: options.palette }
             : {}),
         }),
       )

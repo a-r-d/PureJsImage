@@ -1031,6 +1031,12 @@ gates.
         no-per-pixel-registry guard; run pipeline/executor tests, relevant benchmark/guard, browser,
         type, lint, and format gates.
 
+- [x] Extend the ordinary resize and PNG descriptors with the delivery options.
+      The JSON schema uses separate `position` and `focalPoint` fields for
+      gravity and coordinates. Both lower to the fluent resize position.
+      PNG exposes `optimize` and `quantize`. The attention preview stays
+      outside graph execution in the optional smart crop entry.
+
 - [x] Prompt 4.5: add explicit trusted extension bundles, manifests, public entries, and final gate.
   - [x] Define versioned explicit bundles containing readers, value types/definitions, operation
         definitions, providers, and future migration metadata with atomic cross-registry validation.

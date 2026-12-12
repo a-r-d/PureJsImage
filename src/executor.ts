@@ -1,12 +1,19 @@
 import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
 import type { ImageResizeAccelerator } from './accelerator.ts'
-import type { CodecRegistry, ImageAnimationEncoder, ImageCodec, ImageEncoder } from './codec.ts'
-import { plannedDecodeScale } from './decode-scale.ts'
-import { convertedPixelColorSemantics, convertPixelBlocks } from './convert.ts'
+import type {
+  CodecRegistry,
+  EncodeRequest,
+  ImageAnimationEncoder,
+  ImageCodec,
+  ImageDecoder,
+  ImageEncoder,
+} from './codec.ts'
 import { grayscalePixelBlocks, modulatePixelBlocks } from './color-filters.ts'
 import { compositePixelBlocks } from './composite.ts'
+import { convertedPixelColorSemantics, convertPixelBlocks } from './convert.ts'
 import { cropPixelBlocks } from './crop.ts'
+import { plannedDecodeScale } from './decode-scale.ts'
 import { ImageError, invalidInput, unsupportedOperation } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
 import type { ImageLimits } from './limits.ts'
@@ -21,16 +28,16 @@ import {
 import {
   calculateResizeDimensions,
   isRowFilter,
-  type RowFilterOperation,
-  planJpegCoefficients,
   metadataSelection,
   normalizedRotation,
   type PipelineOperation,
+  planJpegCoefficients,
+  type RowFilterOperation,
 } from './pipeline.ts'
 import {
+  filterPixelRows,
   normalizedPixelFormat,
   normalizePixelBlocks,
-  filterPixelRows,
   type PixelBlock,
   type PixelFormat,
   pixelStorage,
@@ -155,7 +162,6 @@ export const planOutput = (
   let options: unknown = {}
   let autoOrientSeen = false
   let window: Extract<PipelineOperation, { type: 'window' }> | undefined
-  let canPushCrop = sourceOrientation === 1
   const stages: PipelineOperation[] = []
 
   for (const operation of operations) {
@@ -177,32 +183,16 @@ export const planOutput = (
       if (autoOrientSeen)
         throw unsupportedOperation('Multiple auto-orient stages are not supported')
       autoOrientSeen = true
-      if (sourceOrientation !== 1) {
-        canPushCrop = false
-        stages.push(operation)
-      }
-    } else if (operation.type === 'crop') {
-      if (canPushCrop && stages.length === 0) {
-        if (
-          operation.x + operation.width > decoderRegion.width ||
-          operation.y + operation.height > decoderRegion.height
-        ) {
-          throw invalidInput(
-            `Crop ${operation.x},${operation.y} ${operation.width}x${operation.height} exceeds ${decoderRegion.width}x${decoderRegion.height}`,
-          )
-        }
-        decoderRegion = {
-          x: decoderRegion.x + operation.x,
-          y: decoderRegion.y + operation.y,
-          width: operation.width,
-          height: operation.height,
-        }
-      } else {
-        canPushCrop = false
-        stages.push(operation)
+      if (sourceOrientation !== 1) stages.push(operation)
+    } else if (operation.type === 'crop' && stages.length === 0) {
+      validateCrop(decoderRegion.width, decoderRegion.height, operation)
+      decoderRegion = {
+        x: decoderRegion.x + operation.x,
+        y: decoderRegion.y + operation.y,
+        width: operation.width,
+        height: operation.height,
       }
     } else {
-      canPushCrop = false
       stages.push(operation)
     }
   }
@@ -398,7 +388,7 @@ const createTurnTransform = (
   return createOrientationTransform(width, height, pixelFormat, orientation, runtime)
 }
 
-const abortableSink = (sink: ImageSink, signal: AbortSignal | undefined): ImageSink =>
+export const abortableSink = (sink: ImageSink, signal: AbortSignal | undefined): ImageSink =>
   signal === undefined
     ? sink
     : {
@@ -601,11 +591,16 @@ export const executePipeline = async (
   operations: readonly PipelineOperation[],
   sink: ImageSink,
   options: Readonly<PipelineExecutionOptions> = {},
+  // Opt-in consumers may retain the final rows for a subsequent encode.
+  wrapEncoder?: (
+    encoder: ImageEncoder,
+    request: EncodeRequest,
+    decoder: ImageDecoder,
+  ) => ImageEncoder,
 ): Promise<void> => {
   const { signal, evidence } = options
   const abortOptions = signal && { signal }
-  const { frame, resolutionLevel, alphaChannel, alphaOutput, hdrOutput, colorOutput, threads } =
-    context
+  const { alphaOutput, hdrOutput, colorOutput, threads } = context
   let encoder: ImageEncoder | undefined
   evidence?.operation({ operationId: 'pipeline', phase: 'start' })
   try {
@@ -646,10 +641,7 @@ export const executePipeline = async (
       }),
       ...(threads !== undefined && { threads }),
       tolerantDecoding: context.tolerantDecoding,
-      ...abortOptions,
-      ...(frame !== undefined && { frame }),
-      ...(resolutionLevel !== undefined && { resolutionLevel }),
-      ...(alphaChannel !== undefined && { alphaChannel }),
+      ...metadataSelection(context, signal),
       ...(alphaOutput !== undefined && { alphaOutput }),
       ...(hdrOutput !== undefined && { hdrOutput }),
       ...(colorOutput !== undefined && { colorOutput }),
@@ -894,7 +886,7 @@ export const executePipeline = async (
     evidence?.operation({ operationId: 'encoder-open', phase: 'start' })
     const encoderSink = abortableSink(sink, signal)
     const createEncoder = outputBinding.encoder(outputBinding.codec.createEncoder)
-    encoder = await createEncoder.call(outputCodec, encoderSink, {
+    const request: EncodeRequest = {
       width,
       height,
       pixelFormat,
@@ -912,7 +904,9 @@ export const executePipeline = async (
               ...(icc ? { icc } : {}),
             },
           }),
-    })
+    }
+    encoder = await createEncoder.call(outputCodec, encoderSink, request)
+    if (wrapEncoder) encoder = wrapEncoder(encoder, request, decoder)
     evidence?.operation({ operationId: 'encoder-open', phase: 'complete' })
     let blockIndex = 0
     for await (const block of blocks) {
@@ -958,7 +952,7 @@ export const executePipeline = async (
   }
 }
 
-const readPreserved = (
+export const readPreserved = (
   context: ExecutionContext,
   keepExif: boolean,
   keepIcc: boolean,
@@ -976,7 +970,10 @@ const readPreserved = (
   })
 }
 
-const outputExif = (exif: Uint8Array | undefined, operations: readonly PipelineOperation[]) => {
+export const outputExif = (
+  exif: Uint8Array | undefined,
+  operations: readonly PipelineOperation[],
+) => {
   if (!exif) return undefined
   const reoriented = operations.some(
     (operation) =>

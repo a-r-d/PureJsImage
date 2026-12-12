@@ -14,6 +14,9 @@
     "verbatimModuleSyntax": true,
     "types": ["node"],
     "paths": {
+      "purejsimage/smart-crop": ["./src/smart-crop.ts"],
+      "purejsimage/encode-to-size": ["./src/encode-to-size.ts"],
+      "purejsimage/variants": ["./src/variants.ts"],
       "purejsimage/text": ["./src/text/index.ts"],
       "purejsimage": ["./src/index.ts"],
       "purejsimage/analysis": ["./src/analysis/index.ts"],
