@@ -14,7 +14,6 @@ import {
   type DecodeScaleDenominator,
   type ExecutionContext,
   orientationValue,
-  outputExif,
   planOutput,
   readPreserved,
   selectDecodeScaleDenominator,
@@ -596,14 +595,7 @@ const run = async <Input, Output extends Uint8Array>(
     const { codec, limits, threads } = context
     if (!codec.createDecoder)
       throw unsupportedOperation(`${codec.format} decoding is not implemented`)
-    const keepExif = operations.some((op) => op.type === 'keepExif')
-    const keepIcc = operations.some((op) => op.type === 'keepIcc')
-    const preserved =
-      keepExif || keepIcc
-        ? await readPreserved({ ...context, source }, keepExif, keepIcc, signal)
-        : undefined
-    const exif = keepExif ? outputExif(preserved?.exif, operations) : undefined
-    const icc = keepIcc ? preserved?.icc : undefined
+    const { exif, icc } = await readPreserved({ ...context, source }, operations, signal)
     const orientation = operations.some((op) => op.type === 'autoOrient')
       ? orientationValue(
           (await codec.metadata(source, limits, metadataSelection(context, signal))).orientation,

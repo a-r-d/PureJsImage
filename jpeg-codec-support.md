@@ -63,6 +63,9 @@ supported until its output is independently validated.
   comment, and application-marker exposure
 - [x] Opt-in compatible ICC and EXIF preservation, with metadata stripped by
   default
+- [x] For JPEG input, `keepPhotoCredits()` rebuilds EXIF with just the selected
+  printable ASCII Artist and Copyright fields from the first directory.
+  Repeated selections intersect. Missing fields are omitted.
 - [x] Bounded-row, chroma-siting-aware bilinear upsampling with horizontal and
   vertical halo samples across MCU-row boundaries
 

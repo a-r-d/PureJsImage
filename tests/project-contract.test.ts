@@ -966,6 +966,9 @@ describe('package contract', () => {
       '.',
       './browser',
       './worker',
+      './apng',
+      './svg',
+      './placeholder',
       './smart-crop',
       './encode-to-size',
       './variants',
@@ -1094,6 +1097,10 @@ describe('package contract', () => {
       expect(name in publicApi).toBe(false)
     }
     for (const name of [
+      'encodePngAnimation',
+      'createPlaceholder',
+      'rasterizeSvg',
+      'keepPhotoCredits',
       'aperioSvsProfile',
       'geoTiffProfile',
       'HttpRangeSource',

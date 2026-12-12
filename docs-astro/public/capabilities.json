@@ -25,6 +25,8 @@
         "tests/encode-to-size.test.ts",
         "browser-tests/encode-to-size.pw.ts",
         "tests/jpeg-lossless-transform.test.ts",
+        "tests/jpeg-credits.test.ts",
+        "browser-tests/image-tools.pw.ts",
         "tests/pipeline.test.ts",
         "tests/transform-codecs.test.ts",
         "tests/metadata-preservation.test.ts",
@@ -185,6 +187,10 @@
         {
           "status": "supported",
           "text": "Opt-in compatible ICC and EXIF preservation, with metadata stripped by default"
+        },
+        {
+          "status": "supported",
+          "text": "For JPEG input, `keepPhotoCredits()` rebuilds EXIF with just the selected printable ASCII Artist and Copyright fields from the first directory. Repeated selections intersect. Missing fields are omitted."
         },
         {
           "status": "supported",
@@ -440,6 +446,7 @@
       "evidence": [
         "tests/png.test.ts",
         "tests/png-animation.test.ts",
+        "browser-tests/image-tools.pw.ts",
         "tests/gif-encode.test.ts",
         "tests/webp-animation.test.ts",
         "tests/scientific-image-codec-reader.test.ts",
@@ -753,6 +760,10 @@
         {
           "status": "supported",
           "text": "APNG output from APNG, GIF and WebP with `{ animated: true }` and `.png()`"
+        },
+        {
+          "status": "supported",
+          "text": "`encodePngAnimation()` from `purejsimage/apng` accepts full RGBA8 frames with a known frame count. It keeps one canvas and queues the current frame's compressed chunks before reading the next frame."
         },
         {
           "status": "supported",

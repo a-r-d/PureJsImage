@@ -73,6 +73,36 @@ It does not enable parallel codec execution.
 See the [browser comparison](benchmark/ordinary/README.md#browser-thumbnail)
 for the same 12 MP JPEG resized to 800 pixels on the page and in a worker.
 
+## Compress a photo before upload
+
+In the development build, use the [upload example](examples/worker-upload.ts)
+with the client above. Update both the page and the worker together. An older
+worker can reject a job that uses these options.
+
+```ts
+const jpeg = await client.run(file, {
+  format: 'jpeg',
+  autoOrient: true,
+  resize: { width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true },
+  quality: 90,
+  sizeTarget: { maxBytes: 100_000, minQuality: 45, fallbackWidth: 640 },
+}, { signal })
+```
+
+`autoOrient` defaults to false. When enabled, crop coordinates refer to the
+displayed image. The worker applies orientation before cropping or resizing.
+
+For JPEG and lossy WebP, `sizeTarget` tries up to `maxAttempts` encodes
+(default 10). It starts at `quality` (default 100). If `minQuality` (default 1)
+still exceeds the limit, the search can try a smaller `fallbackWidth` with
+the remaining attempts. Omit that width to keep the requested dimensions.
+The lower of `maxBytes` and the worker's `maxOutputBytes` wins. If nothing
+fits, the job fails with `LIMIT_EXCEEDED`.
+
+The search can retain two encoded files up to the byte limit each, plus up to
+8 MiB of resized samples, bounded by `maxDecodedBytes`. Codec buffers use
+additional memory. Cancellation discards the active worker.
+
 ## Compatibility coverage
 
 The browser suite imports the real browser entry and first-party JPEG and PNG

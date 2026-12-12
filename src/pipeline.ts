@@ -6,6 +6,7 @@ import type { ImageLimits } from './limits.ts'
 import { validateImageDimensions, validateInputSize } from './limits.ts'
 import type { LutOptions, LutPixelFormat } from './lut.ts'
 import type { PixelFormat, PixelRowFilter } from './pixel.ts'
+import type { WorkBudget } from './text/outlines.ts'
 
 export type ResizeFit = 'contain' | 'cover' | 'fill' | 'inside' | 'outside'
 export type ResizePosition = CompositeGravity | Readonly<{ x: number; y: number }>
@@ -81,9 +82,28 @@ export type TextRenderer = (
 // The font and image entries can be bundled independently.
 export const prepareText = Symbol.for('purejsimage.text')
 
+// The JPEG entry owns the EXIF parser. Other codecs only need the selection hook.
+export const selectJpegCredits = Symbol.for('purejsimage.selectJpegCredits')
+export interface ExifSelector {
+  readonly mask: number
+  read(exif: Uint8Array, mask: number): Uint8Array | undefined
+}
+
+/** A caller that needs just the clipped coverage mask at a known baseline. */
+export interface TextBaseline {
+  readonly x: number
+  readonly y: number
+  readonly budget?: WorkBudget
+  paint(left: number, top: number, width: number, height: number, mask: Uint8Array): void
+}
+
 /** Reusable font handle returned by loadFont() from purejsimage/text. */
 export interface TextFont {
-  [prepareText](value: string, options: TextOptions): Extract<PipelineOperation, { type: 'text' }>
+  [prepareText](
+    value: string,
+    options: TextOptions,
+    baseline?: TextBaseline,
+  ): Extract<PipelineOperation, { type: 'text' }>
 }
 
 export interface TextOptions extends CompositeOptions {
@@ -345,7 +365,7 @@ export interface TiffEncodeOptions {
 
 export type PipelineOperation =
   | { readonly type: 'autoOrient' }
-  | { readonly type: 'keepExif' }
+  | { readonly type: 'keepExif'; readonly select?: ExifSelector }
   | { readonly type: 'keepIcc' }
   | { readonly type: 'flip' }
   | { readonly type: 'flop' }

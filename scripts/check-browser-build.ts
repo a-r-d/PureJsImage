@@ -64,11 +64,24 @@ if (Object.keys(result.metafile.inputs).some((input) => input.includes('/hdr/'))
   throw new Error('Default browser bundle contains the opt-in HDR entry')
 }
 
-if (Object.keys(result.metafile.inputs).some((input) => input.includes('/text/'))) {
-  throw new Error('Default browser bundle contains the optional text renderer')
+for (const input of Object.keys(result.metafile.inputs)) {
+  if (/^src\/(text\/|svg\/|placeholder\.ts|codecs\/png-frames\.ts)/.test(input))
+    throw new Error(`Default browser bundle contains the optional helper ${input}`)
 }
 
-await build({ entryPoints: ['src/text/index.ts'], bundle: true, platform: 'browser', write: false })
+await build({
+  entryPoints: [
+    'src/text/index.ts',
+    'src/svg/index.ts',
+    'src/placeholder.ts',
+    'src/browser-apng.ts',
+  ],
+  outbase: 'src',
+  outdir: 'dist',
+  bundle: true,
+  platform: 'browser',
+  write: false,
+})
 
 const hdrResult = await build({
   bundle: true,

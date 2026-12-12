@@ -16,7 +16,6 @@ import type {
   BlurOptions,
   BmpEncodeOptions,
   CompositeOptions,
-  TextOptions,
   ConvertPixelFormatOptions,
   CropOptions,
   GifEncodeOptions,
@@ -38,6 +37,7 @@ import type {
   ResizeOptions,
   RotateOptions,
   SharpenOptions,
+  TextOptions,
   TgaEncodeOptions,
   TiffEncodeOptions,
   WebpEncodeOptions,
@@ -67,13 +67,15 @@ import {
   createTiffEncodeOperation,
   createWebpEncodeOperation,
   createWindowOperation,
+  type ExifSelector,
   metadataSelection,
   planJpegCoefficients,
   planMetadata,
   prepareText,
+  selectJpegCredits,
   validateJpegCoefficientOptions,
 } from './pipeline.ts'
-import { rawInput, type RawData, type RawInputOptions } from './raw-input.ts'
+import { type RawData, type RawInputOptions, rawInput } from './raw-input.ts'
 import type { RawPixels } from './raw-output.ts'
 import type { CollectedOutput, ImageRuntime } from './runtime.ts'
 import type { ImageSink } from './sink.ts'
@@ -319,6 +321,12 @@ export class Image<Input, Output extends Uint8Array> {
 
   keepExif(): Image<Input, Output> {
     return this.#append(Object.freeze({ type: 'keepExif' }))
+  }
+
+  [selectJpegCredits](select: ExifSelector): Image<Input, Output> {
+    if (this.#context.codec.format !== 'jpeg')
+      throw unsupportedOperation('Photo credits require a JPEG source')
+    return this.#append(Object.freeze({ type: 'keepExif', select }))
   }
 
   keepIcc(): Image<Input, Output> {

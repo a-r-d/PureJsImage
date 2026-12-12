@@ -1,6 +1,6 @@
 import { invalidInput, limitExceeded } from '../errors.ts'
 
-const isExif = (segment: Uint8Array): boolean =>
+export const isJpegExif = (segment: Uint8Array): boolean =>
   segment[0] === 0x45 &&
   segment[1] === 0x78 &&
   segment[2] === 0x69 &&
@@ -25,7 +25,7 @@ const parseJpegExif = (
   strict: boolean,
   includeColor: boolean,
 ): ParsedExif | undefined => {
-  if (!isExif(segment)) return undefined
+  if (!isJpegExif(segment)) return undefined
   const malformed = (message: string): ParsedExif | undefined => {
     if (strict) throw invalidInput(message)
     return undefined

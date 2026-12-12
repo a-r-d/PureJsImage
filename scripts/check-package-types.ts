@@ -160,6 +160,13 @@ try {
     'dist/hdr/index.d.ts',
     'dist/worker.js',
     'dist/worker.d.ts',
+    'dist/node-apng.js',
+    'dist/browser-apng.js',
+    'dist/browser-apng.d.ts',
+    'dist/placeholder.js',
+    'dist/placeholder.d.ts',
+    'dist/svg/index.js',
+    'dist/svg/index.d.ts',
     'dist/smart-crop.js',
     'dist/encode-to-size.js',
     'dist/smart-crop.d.ts',
@@ -254,6 +261,9 @@ try {
   for (const entry of [
     './hdr',
     './worker',
+    './apng',
+    './placeholder',
+    './svg',
     './smart-crop',
     './encode-to-size',
     './variants',
@@ -341,6 +351,10 @@ import type { NodeImageLibraryOptions } from 'purejsimage'
 import { createImageLibrary as createBrowserImageLibrary } from 'purejsimage/browser'
 import { variants, explainVariants, encodeWithBudget } from 'purejsimage/variants'
 import { encodeToSize } from 'purejsimage/encode-to-size'
+import { encodePngAnimation } from 'purejsimage/apng'
+import { createPlaceholder } from 'purejsimage/placeholder'
+import { rasterizeSvg } from 'purejsimage/svg'
+import { keepPhotoCredits } from 'purejsimage/codecs/jpeg'
 import { smartCrop, trimTransparent } from 'purejsimage/smart-crop'
 import { allWebCodecs } from 'purejsimage/codecs/web'
 import { jpegxlCodec } from 'purejsimage/codecs/jpegxl'
@@ -661,6 +675,18 @@ export const encodeNode = async (input: Uint8Array): Promise<Uint8Array> =>
   (await nodeImages.open(input)).png().toBuffer()
 export const encodeBrowser = async (input: Uint8Array): Promise<Uint8Array> =>
   (await browserImages.open(input)).png().toUint8Array()
+export const preview = async (input: Uint8Array) =>
+  createPlaceholder((await webImages.open(input)).autoOrient())
+export const credit = async (input: Uint8Array) =>
+  keepPhotoCredits(await webImages.open(input), ['copyright']).jpeg().toBuffer()
+export const icon = (source: string) => {
+  const pixels = rasterizeSvg(source)
+  return browserImages.fromRaw(pixels.data, pixels).png().toUint8Array()
+}
+export const canvasAnimation = (frame: ImageData) =>
+  encodePngAnimation([{ data: frame.data, durationMs: 100 }], {
+    width: frame.width, height: frame.height, frameCount: 1,
+  })
 export const makeVariants = async (input: Uint8Array): Promise<{ small: Uint8Array, streamed: undefined }> => {
   const image = await browserImages.open(input)
   await explainVariants(image, { small: { width: 64, format: 'png' } })
@@ -893,6 +919,11 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
 
   const browserBytes = await assertPortableBundle('browser.ts', consumerDirectory, {
     rejectHdrInputs: true,
+    requiredPackageInputs: [
+      /node_modules\/purejsimage\/dist\/browser-apng\.js$/u,
+      /node_modules\/purejsimage\/dist\/placeholder\.js$/u,
+      /node_modules\/purejsimage\/dist\/svg\/index\.js$/u,
+    ],
   })
   const workerBytes = await assertPortableBundle('worker.ts', consumerDirectory)
   await assertPortableBundle('text.ts', consumerDirectory, {

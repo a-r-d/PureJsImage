@@ -12,7 +12,8 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  await rm(directory, { recursive: true, force: true })
+  // A post-commit hook can still be writing Git notes during teardown.
+  await rm(directory, { recursive: true, force: true, maxRetries: 3 })
 })
 
 const git = (repository: string, args: readonly string[]): string =>

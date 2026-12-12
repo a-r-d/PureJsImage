@@ -231,6 +231,35 @@ Pass a `signal` to cancel. The search can hold two encoded files of up to
 when the output has fewer pixels than the source. Above `maxCacheBytes`, or
 with that option set to zero, retries run the pipeline again.
 
+### Make a placeholder and keep photo credits
+
+Available in the development build. Make the preview from a still image or
+a selected frame, before choosing an encoder or asking to keep metadata.
+
+```ts
+import { createPlaceholder } from 'purejsimage/placeholder'
+import { keepPhotoCredits } from 'purejsimage/codecs/jpeg'
+
+const photo = (await images.open('photo.jpg')).autoOrient()
+const { dominantColor, blurHash } = await createPlaceholder(photo)
+const thumbnail = await keepPhotoCredits(photo, ['copyright'])
+  .resize({ width: 400, withoutEnlargement: true })
+  .jpeg()
+  .toBuffer()
+```
+
+`dominantColor` is the average color in the most common group of similar
+colors in a 32 × 32 sample. Use it as a CSS background. Display the BlurHash
+at the photo's aspect ratio. The defaults are four horizontal components,
+three vertical components and white behind transparent pixels. Set
+`componentsX` and `componentsY` from 1 to 9 and `background` to `#RRGGBB`.
+
+For JPEG input, `keepPhotoCredits(photo)` copies printable ASCII Artist and
+Copyright strings from the first EXIF directory. Pass a list to keep fewer.
+The encoder gets fresh EXIF with only the selected tags. If none are present,
+it gets no EXIF. Calling `keepExif()` cannot restore other tags. Check the
+credit text itself before sharing it. ICC preservation is a separate choice.
+
 ### Pick a crop or trim transparent borders
 
 Use `resize({ width: 400, height: 400, fit: "cover", position: { x: 0.8, y: 0.2 } })`
@@ -454,6 +483,28 @@ with the browser entry. Draw the result with
 `ctx.putImageData(await image.toImageData(), 0, 0)`.
 [Try the Canvas demo and pixel recipes](https://purejsimage.com/raw-pixels/).
 
+### Convert a static SVG icon to PNG
+
+The development build includes a separate helper for SVG strings. Register
+the PNG codec in `images` and pass the rendered pixels to `fromRaw()`.
+
+```ts
+import { rasterizeSvg } from 'purejsimage/svg'
+
+const icon = rasterizeSvg(
+  '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#473fc4"/></svg>',
+)
+const png = await images.fromRaw(icon.data, { ...icon, ownership: 'borrow' }).png().toBuffer()
+```
+
+Use solid fills, rectangles, circles, ellipses, polygons and paths with
+`M L H V C Q Z` commands or their lowercase forms. Groups can transform
+shapes. For a horizontal label, pass `{ font }` from
+[`loadFont()`](#add-text). Text accepts translation and uniform positive
+scaling. The helper rejects strokes, gradients, CSS, scripts and external
+resources. It allocates a full RGBA8 canvas. Input is limited to 1 MiB
+and output to 16,777,216 pixels and 65,536 pixels per side.
+
 ### In a browser
 
 Import the core from `purejsimage/browser`. Use `File`, `Blob`, `ArrayBuffer`, `Uint8Array` or an
@@ -476,6 +527,8 @@ Use [a dedicated Web Worker](browser-support.md#run-a-thumbnail-in-a-web-worker)
 for crop, resize and encode jobs. The optional `purejsimage/worker` entry
 supports transferable buffers, progress and cancellation. The
 [image demo](https://purejsimage.com/demo/) uses the same public pipeline.
+The development build can also [orient a phone photo and enforce an upload
+limit in the worker](browser-support.md#compress-a-photo-before-upload).
 
 TIFF remains an explicit `purejsimage/codecs/tiff` import because including it would substantially
 increase the web-focused bundle. Use `purejsimage/codecs/all` when you need every stable codec. See the [API reference](https://purejsimage.com/api/) for
@@ -615,6 +668,30 @@ const favicon = await (await images.open(logo)).ico({ sizes: [16, 32, 48] }).toB
   WebP output is held in memory until the last frame, because the file starts with its size.
 - `ico()` writes one entry per size, up to 256. Sizes below 256 are 32-bit BMP entries for older
   readers, and 256 is a PNG entry.
+
+### Assemble an APNG from pixels
+
+The development build accepts a sync or async iterable of full RGBA8 frames.
+For example, use two same-size Canvas `ImageData` snapshots.
+
+```ts
+import { encodePngAnimation } from 'purejsimage/apng'
+
+const frames = [
+  { data: first.data, durationMs: 250 },
+  { data: second.data, durationMs: 750 },
+]
+const animation = encodePngAnimation(frames, {
+  width: first.width, height: first.height, frameCount: frames.length, loop: 1,
+})
+for await (const chunk of animation) await sink.write(chunk)
+await sink.close()
+```
+
+Supply tightly packed `Uint8Array` or `Uint8ClampedArray` pixels. The encoder
+retains one canvas and queues compressed chunks for the current frame.
+`loop: 1` plays once. Zero, the default, repeats forever. The frame count
+must be exact. Discard partial output if encoding fails or you cancel it.
 
 ### Memory and optional temporary storage
 
@@ -890,13 +967,13 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 24.5 KiB | 8.6 KiB | 7.7 KiB |
-| Common web codecs | 817.6 KiB | 309.9 KiB | 253.6 KiB |
-| All stable codecs | 1612.8 KiB | 573.8 KiB | 458.4 KiB |
-| Scientific platform | 227.3 KiB | 69.4 KiB | 58.8 KiB |
-| All scientific readers | 1251.3 KiB | 365.9 KiB | 293.5 KiB |
+| Core API | 24.6 KiB | 8.6 KiB | 7.7 KiB |
+| Common web codecs | 817.6 KiB | 310.1 KiB | 253.5 KiB |
+| All stable codecs | 1612.8 KiB | 573.9 KiB | 458.6 KiB |
+| Scientific platform | 227.5 KiB | 69.7 KiB | 58.9 KiB |
+| All scientific readers | 1251.1 KiB | 365.9 KiB | 293.3 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
-| All Geo readers | 649.6 KiB | 200.2 KiB | 163.2 KiB |
+| All Geo readers | 649.4 KiB | 200.2 KiB | 163.3 KiB |
 
 The extracted npm package is 10.4 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
@@ -909,11 +986,11 @@ Generated for purejsimage 0.21.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 24.5 KiB | 8.6 KiB | 7.7 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 817.6 KiB | 309.9 KiB | 253.6 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1612.8 KiB | 573.8 KiB | 458.4 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 227.3 KiB | 69.4 KiB | 58.8 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1251.3 KiB | 365.9 KiB | 293.5 KiB |
+| Core API initial chunk | `purejsimage` | 24.6 KiB | 8.6 KiB | 7.7 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 817.6 KiB | 310.1 KiB | 253.5 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1612.8 KiB | 573.9 KiB | 458.6 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 227.5 KiB | 69.7 KiB | 58.9 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1251.1 KiB | 365.9 KiB | 293.3 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1008.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
