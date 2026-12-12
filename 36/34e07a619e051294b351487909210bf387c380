@@ -1,0 +1,151 @@
+docs/developer-adoption.md
+  s_a1387a582fbbc1::t_711f500b501a8c 127-133
+benchmark/generated/package-metrics.json
+  s_a1387a582fbbc1::t_3daac9154fa725 179
+docs-astro/src/data/documentation-data.json
+  s_a1387a582fbbc1::t_3daac9154fa725 129
+docs-astro/src/data/package-metrics.json
+  s_a1387a582fbbc1::t_3daac9154fa725 179
+README.md
+  s_a1387a582fbbc1::t_c43dcb0a6a9c2f 46-48
+browser-tests/api-links.pw.ts
+  s_a1387a582fbbc1::t_ea5b3f22c701a0 1-70
+browser-tests/discovery.pw.ts
+  s_a1387a582fbbc1::t_3b54ebfb0a845d 4-10,34-37,44-49,63-66,76-78,87-94,107
+docs-astro/public/llms.txt
+  s_a1387a582fbbc1::t_b6b070adacd489 16-19
+docs-astro/src/components/ApiMethod.astro
+  s_a1387a582fbbc1::t_38618f1876a1f1 1-20
+docs-astro/src/components/FeatureFinder.astro
+  s_a1387a582fbbc1::t_db8c9c7d915e5e 73-96
+docs-astro/src/pages/guides/jimp-webp.astro
+  s_a1387a582fbbc1::t_0b3d2cc89cf529 1-86
+docs-astro/src/pages/guides/nifra.astro
+  s_a1387a582fbbc1::t_24376c70204888 1-99
+docs-astro/src/pages/guides/upgrade-from-0-17.astro
+  s_a1387a582fbbc1::t_489c4a16f97fa3 1-122
+docs-astro/src/pages/guides/webpack-jpeg-budget.astro
+  s_a1387a582fbbc1::t_e78b9f93ff4bcf 1-88
+docs-astro/src/scripts/recipe-events.ts
+  s_a1387a582fbbc1::t_396de9aee5f9c3 14-15,17-18
+docs-astro/src/scripts/site.ts
+  s_a1387a582fbbc1::t_ea75a8a4ef3927 288-322,324-327
+examples/jimp-webp/README.md
+  s_a1387a582fbbc1::t_cc8be8798b9627 1-59
+examples/jimp-webp/check.ts
+  s_a1387a582fbbc1::t_dee37b2ae0d4c7 1-44
+examples/jimp-webp/format.ts
+  s_a1387a582fbbc1::t_f7d3094a582859 1-45
+examples/jimp-webp/package.json
+  s_a1387a582fbbc1::t_00972e7f0dcfd6 1-17
+examples/jimp-webp/thumbnail.ts
+  s_a1387a582fbbc1::t_7625e23d593077 1-12
+examples/nifra/.gitignore
+  s_a1387a582fbbc1::t_087bf18a4f176d 1-2
+examples/nifra/README.md
+  s_a1387a582fbbc1::t_f80e9e0bfc05aa 1-42
+examples/nifra/backend.ts
+  s_a1387a582fbbc1::t_4c9b6343b4772d 1-54
+examples/nifra/check.ts
+  s_a1387a582fbbc1::t_a13e3b674d52bc 1-155
+examples/nifra/handler.ts
+  s_a1387a582fbbc1::t_a3d871c7165915 1-16
+examples/nifra/package.json
+  s_a1387a582fbbc1::t_4a449d124d6aa3 1-16
+examples/nifra/try.ts
+  s_a1387a582fbbc1::t_70d5f0b95e9e33 1-23
+examples/nifra/tsconfig.example.json
+  s_a1387a582fbbc1::t_523367b0ced98c 1-12
+examples/webpack-jpeg-budget/README.md
+  s_a1387a582fbbc1::t_9124d90e2dca28 1-38
+examples/webpack-jpeg-budget/build.ts
+  s_a1387a582fbbc1::t_36e0dc37ebfb40 1-23
+examples/webpack-jpeg-budget/check.ts
+  s_a1387a582fbbc1::t_4ece1394b4cceb 1-114
+examples/webpack-jpeg-budget/jpeg-budget.ts
+  s_a1387a582fbbc1::t_591ab2a1e5a90d 1-43
+examples/webpack-jpeg-budget/package.json
+  s_a1387a582fbbc1::t_ffa1f4c2463089 1-17
+examples/webpack-jpeg-budget/tsconfig.example.json
+  s_a1387a582fbbc1::t_b319b2e2fd01d6 1-13
+examples/worker-upgrade/README.md
+  s_a1387a582fbbc1::t_c22679c5fe68f1 1-61
+examples/worker-upgrade/check.ts
+  s_a1387a582fbbc1::t_1230cd6009291b 1-118
+examples/worker-upgrade/endpoint.ts
+  s_a1387a582fbbc1::t_0c3c8552b4f142 1-73
+examples/worker-upgrade/fixtures.ts
+  s_a1387a582fbbc1::t_d479076f2d5328 1-13
+examples/worker-upgrade/legacy.ts
+  s_a1387a582fbbc1::t_50a255c1c2845a 1-12
+examples/worker-upgrade/memory.ts
+  s_a1387a582fbbc1::t_5316a379617179 1-61
+examples/worker-upgrade/package.json
+  s_a1387a582fbbc1::t_f1dba5b1f8c399 1-20
+examples/worker-upgrade/tsconfig.json
+  s_a1387a582fbbc1::t_cd1e483ed6d9b9 1-12
+examples/worker-upgrade/worker.ts
+  s_a1387a582fbbc1::t_5bfd4798630fdb 1-12
+package-lock.json
+  s_a1387a582fbbc1::t_cabc42c25f70d6 17
+package.json
+  s_a1387a582fbbc1::t_2af50207d59067 844
+tests/jimp-webp.test.ts
+  s_a1387a582fbbc1::t_697434dfbceb44 1-48
+docs-astro/src/pages/api.astro
+  s_d07484a538eaec::t_2f4ba2ce22f26e 2,12-17,37-38,70,73-84,369-423,428,433,439,445-451,455,458-462,467,470-476,480-501,508,515,547
+docs-astro/src/pages/blog/jpeg-file-size.astro
+  s_a1387a582fbbc1::t_3992b32c62fdd6 49,61
+docs-astro/src/pages/guides.astro
+  s_1fa0b80f6034e3::t_ed74edbfd18240 7,102,114-115,117-122
+docs-astro/src/pages/guides/image-endpoints.astro
+  s_a1387a582fbbc1::t_93fc1bf6ca5ac8 69,96
+docs-astro/src/pages/guides/migrate-from-jimp.astro
+  s_1fa0b80f6034e3::t_e4fd1f83664d93 51-52
+docs/jimp-parity.md
+  s_a1387a582fbbc1::t_c61f2d72ee029a 9-13
+examples/jimp-webp/tsconfig.example.json
+  s_03eb0b1c6da3c7::t_32c97ea5ac9623 1-13
+tsconfig.json
+  s_a1387a582fbbc1::t_8f056320766ba4 20,102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3634e07a619e051294b351487909210bf387c380",
+  "prompts": {},
+  "sessions": {
+    "s_03eb0b1c6da3c7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26c15-c31f-7d33-a58c-e7fb8e514d87",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_1fa0b80f6034e3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26c15-8a20-7853-9a08-b8fd095e46ac",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_a1387a582fbbc1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b91-6da0-7d21-b12d-b8ff7e9a6449",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d07484a538eaec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26c15-2e44-7960-9616-8d5b97218f92",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
