@@ -969,6 +969,7 @@ describe('package contract', () => {
       './apng',
       './svg',
       './placeholder',
+      './similarity',
       './rgba',
       './smart-crop',
       './encode-to-size',

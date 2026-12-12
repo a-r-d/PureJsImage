@@ -1,0 +1,20 @@
+---
+import { getImage } from 'astro:assets'
+import photo from '../photo.jpg'
+
+const width = Astro.url.searchParams.get('size') === 'small' ? 160 : 320
+const image = await getImage({ src: photo, width, format: 'jpeg', quality: 80 })
+if (image.attributes.width !== width) throw new Error('Unexpected thumbnail width')
+---
+<!doctype html>
+<html lang="en">
+  <head><title>On-demand JPEG thumbnail</title></head>
+  <body>
+    <img src={image.src} {...image.attributes} alt="Slide viewer" />
+    <nav>
+      <a href="/?size=small">Small</a>
+      <a href="/">Large</a>
+      <a href="/static/">Prerendered page</a>
+    </nav>
+  </body>
+</html>

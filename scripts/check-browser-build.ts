@@ -65,7 +65,11 @@ if (Object.keys(result.metafile.inputs).some((input) => input.includes('/hdr/'))
 }
 
 for (const input of Object.keys(result.metafile.inputs)) {
-  if (/^src\/(text\/|svg\/|placeholder\.ts|rgba\.ts|codecs\/png-frames\.ts)/.test(input))
+  if (
+    /^src\/(text\/|svg\/|placeholder\.ts|similarity\.ts|rgba\.ts|codecs\/png-frames\.ts)/.test(
+      input,
+    )
+  )
     throw new Error(`Default browser bundle contains the optional helper ${input}`)
 }
 
@@ -74,6 +78,7 @@ await build({
     'src/text/index.ts',
     'src/svg/index.ts',
     'src/placeholder.ts',
+    'src/similarity.ts',
     'src/rgba.ts',
     'src/browser-apng.ts',
   ],

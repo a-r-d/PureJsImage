@@ -114,6 +114,11 @@
       "import": "./dist/placeholder.js",
       "default": "./dist/placeholder.js"
     },
+    "./similarity": {
+      "types": "./dist/similarity.d.ts",
+      "import": "./dist/similarity.js",
+      "default": "./dist/similarity.js"
+    },
     "./rgba": {
       "types": "./dist/rgba.d.ts",
       "import": "./dist/rgba.js",

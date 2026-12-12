@@ -12,6 +12,7 @@ import {
   type ImageLimitOptions,
   type ImageLimits,
   resolveLimits,
+  validateAnimationPixels,
   validateImageDimensions,
 } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
@@ -126,6 +127,7 @@ export const decodeWebpAnimation = async (
 ): Promise<ImageAnimationDecoder> => {
   const parsed = await parseWebp(data)
   validateImageDimensions(parsed.width, parsed.height, parsed.frames, limits)
+  validateAnimationPixels(parsed.width, parsed.height, parsed.frames, limits)
   if (parsed.animated) rejectProfile(parsed)
   return new WebpAnimationDecoder(data, parsed, limits, accelerations)
 }
@@ -511,6 +513,7 @@ export const openWebpAnimation = async (
   const parsed = await parseWebp(bytes)
   validateImageDimensions(parsed.width, parsed.height, parsed.frames, limits)
   if (!parsed.animated) throw invalidInput('WebP is not animated')
+  validateAnimationPixels(parsed.width, parsed.height, parsed.frames, limits)
   rejectProfile(parsed)
   const frames = webpFrames(bytes, parsed)
   return {

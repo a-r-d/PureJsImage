@@ -1721,8 +1721,25 @@ const animatedGifFrameSelection = async (): Promise<BrowserWorkflowResult> => {
   }
 }
 
+async function checkAnimationLimit(input: Uint8Array) {
+  const image = await images.open(input, { animated: true, limits: { maxAnimationPixels: 1 } })
+  try {
+    await image.resize({ width: 1 }).gif().toUint8Array()
+  } catch (error) {
+    if (
+      error instanceof ImageError &&
+      error.code === 'LIMIT_EXCEEDED' &&
+      error.message.includes('maxAnimationPixels')
+    )
+      return
+    throw error
+  }
+  throw new Error('A 1-pixel output must still account for every source canvas')
+}
+
 const apngPipeline = async (): Promise<BrowserWorkflowResult> => {
   const input = await fetchBytes('/fixtures/separate-preview.png')
+  await checkAnimationLimit(input)
   const animated = await images.open(new Blob([input]), { animated: true })
   const selected = await (await images.open(input, { frame: 1 })).png().toUint8Array()
   const pixels = await browserPixels(selected, 'image/png')
@@ -2005,6 +2022,7 @@ const gifAndIcoOutput = async (): Promise<BrowserWorkflowResult> => {
     index += 1
   }
   if (index !== 4) throw new Error(`Animated GIF decoded ${index} of 4 frames`)
+  await checkAnimationLimit(animated)
   const resized = await (await library.open(animated, { animated: true }))
     .resize({ width: 12 })
     .gif()
@@ -2050,6 +2068,7 @@ const animatedWebpOutput = async (): Promise<BrowserWorkflowResult> => {
   const webp = await collect(
     encodeWebpAnimation(frames, { width: 32, height: 20, lossless: true, loop: 0 }),
   )
+  await checkAnimationLimit(webp)
   let index = 0
   for await (const frame of (await openWebpAnimation(webp)).frames()) {
     const expected = frames[index]?.data

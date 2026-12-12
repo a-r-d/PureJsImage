@@ -165,6 +165,8 @@ try {
     'dist/browser-apng.d.ts',
     'dist/placeholder.js',
     'dist/placeholder.d.ts',
+    'dist/similarity.js',
+    'dist/similarity.d.ts',
     'dist/rgba.js',
     'dist/rgba.d.ts',
     'dist/svg/index.js',
@@ -265,6 +267,7 @@ try {
     './worker',
     './apng',
     './placeholder',
+    './similarity',
     './rgba',
     './svg',
     './smart-crop',
@@ -356,6 +359,7 @@ import { variants, explainVariants, encodeWithBudget } from 'purejsimage/variant
 import { encodeToSize } from 'purejsimage/encode-to-size'
 import { encodePngAnimation } from 'purejsimage/apng'
 import { createPlaceholder } from 'purejsimage/placeholder'
+import { hammingDistance, perceptualHash } from 'purejsimage/similarity'
 import { getPixelColor, intToRGBA } from 'purejsimage/rgba'
 import { rasterizeSvg } from 'purejsimage/svg'
 import { keepPhotoCredits } from 'purejsimage/codecs/jpeg'
@@ -364,7 +368,7 @@ import { allWebCodecs } from 'purejsimage/codecs/web'
 import { jpegxlCodec } from 'purejsimage/codecs/jpegxl'
 import { inspectJpegXl } from 'purejsimage/jpegxl'
 import type { JpegXlInspection } from 'purejsimage/jpegxl'
-import { pngCodec } from 'purejsimage/codecs/png'
+import { createPngCodec, pngCodec } from 'purejsimage/codecs/png'
 export { defaultTiffCalibrationProfiles, digitalMicrographTiffCalibrationProfile, geoTiffProfile, imageJTiffCalibrationProfile, inspectCog, standardTiffCalibrationProfile, tiffCompressionCapabilities } from 'purejsimage/tiff'
 export type { CogInspection, TiffCalibrationProfileValue, TiffCompressionCapability } from 'purejsimage/tiff'
 import { createScientificLibrary, normalizeScientificDatasetDescriptor, normalizeScientificSeriesReadRequest, rasterBlockToNumericTile } from 'purejsimage/scientific'
@@ -459,6 +463,9 @@ export type { AnalysisProjectV1 }
 const nodeOptions: NodeImageLibraryOptions = { temporaryFiles: true }
 const nodeImages = createImageLibrary([pngCodec, jpegxlCodec], nodeOptions)
 const browserImages = createBrowserImageLibrary([pngCodec, jpegxlCodec])
+export const recovery = createBrowserImageLibrary([createPngCodec({ invalidPaletteIndex: 'opaque-black' })])
+export const limitedAnimation = (data: Uint8Array) =>
+  recovery.open(data, { animated: true, limits: { maxAnimationPixels: 10_000_000 } })
 export const inspectJpegXlInput = (input: Uint8Array): Promise<JpegXlInspection> =>
   inspectJpegXl(input)
 export const jpegXlNativePipeline = async (input: Uint8Array) =>
@@ -681,6 +688,8 @@ export const encodeBrowser = async (input: Uint8Array): Promise<Uint8Array> =>
   (await browserImages.open(input)).png().toUint8Array()
 export const preview = async (input: Uint8Array) =>
   createPlaceholder((await webImages.open(input)).autoOrient())
+export const compare = async (input: Uint8Array, previous: string): Promise<number> =>
+  hammingDistance(previous, await perceptualHash((await webImages.open(input)).autoOrient()))
 export const firstPixel = async (input: Uint8Array) =>
   intToRGBA(getPixelColor(await (await webImages.open(input)).toRaw({ format: 'rgba8' }), 0, 0))
 export const credit = async (input: Uint8Array) =>
@@ -751,11 +760,12 @@ export const openScientific = async () => {
     join(consumerDirectory, 'text.ts'),
     `import { createImageLibrary } from 'purejsimage/browser'
 import { pngCodec } from 'purejsimage/codecs/png'
-import { loadFont, type TextFont } from 'purejsimage/text'
+import { loadFont, measureText, type TextFont } from 'purejsimage/text'
 export async function caption(fontBytes: ArrayBuffer, imageBytes: Uint8Array) {
   const font: TextFont = loadFont(fontBytes)
   const image = await createImageLibrary([pngCodec]).open(imageBytes)
-  return image.text('Caption', { font, size: 32 }).png().toUint8Array()
+  const { width } = measureText('Caption', { font, size: 32 })
+  return image.text('Caption', { font, size: 32, maxWidth: width }).png().toUint8Array()
 }
 `,
   )
@@ -928,6 +938,7 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     requiredPackageInputs: [
       /node_modules\/purejsimage\/dist\/browser-apng\.js$/u,
       /node_modules\/purejsimage\/dist\/placeholder\.js$/u,
+      /node_modules\/purejsimage\/dist\/similarity\.js$/u,
       /node_modules\/purejsimage\/dist\/rgba\.js$/u,
       /node_modules\/purejsimage\/dist\/svg\/index\.js$/u,
     ],

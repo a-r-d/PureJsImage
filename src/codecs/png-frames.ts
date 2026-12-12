@@ -3,6 +3,7 @@ import { invalidInput } from '../errors.ts'
 import {
   type ImageLimitOptions,
   resolveLimits,
+  validateAnimationPixels,
   validateImageDimensions,
   validateInputSize,
 } from '../limits.ts'
@@ -22,7 +23,7 @@ export interface EncodePngAnimationOptions {
   readonly frameCount: number
   /** Total plays, including the first. Zero (default) repeats forever. */
   readonly loop?: number
-  /** Byte and pixel limits apply per canvas. maxFrames limits the sequence. */
+  /** maxPixels applies per canvas. maxAnimationPixels and maxFrames limit the sequence. */
   readonly limits?: ImageLimitOptions
   readonly signal?: AbortSignal
 }
@@ -44,6 +45,7 @@ export const pngAnimationEncoder = (runtime: ImageRuntime) =>
     throwIfAborted(signal)
     const limits = resolveLimits(options.limits)
     validateImageDimensions(width, height, frameCount, limits)
+    validateAnimationPixels(width, height, frameCount, limits)
     const stride = width * 4
     const bytes = stride * height
     validateInputSize(bytes, limits)

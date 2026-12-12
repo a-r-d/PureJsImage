@@ -6,7 +6,7 @@ import type {
 } from '../codec.ts'
 import type { PixelColorSemantics } from '../color.ts'
 import { invalidInput, limitExceeded, truncatedInput } from '../errors.ts'
-import type { ImageLimits } from '../limits.ts'
+import { type ImageLimits, validateAnimationPixels } from '../limits.ts'
 import { type PixelBlock, type PixelFormat, resumePixelBlocks } from '../pixel.ts'
 import { type ImageSource, readExactly, stableSourceBuffers } from '../source.ts'
 import { updateCrc32 } from './crc32.ts'
@@ -942,6 +942,8 @@ const animationDecoder = async (
       },
     }
   }
+  if (lastIndex === undefined)
+    validateAnimationPixels(width, height, animation.frames.length, limits)
   const { composePngAnimation } = await import('./png-animation.ts')
   return composePngAnimation(
     width,
@@ -975,10 +977,11 @@ export const createPngAnimationDecoder = async (
   options: Readonly<DecoderOptions> = {},
   accelerations: readonly PngAcceleration[] = [],
   inflate?: PngInflater,
+  recoverPalette = false,
 ): Promise<ImageAnimationDecoder> =>
   animationDecoder(
     source,
-    await parsePng(source, limits, true),
+    await parsePng(source, limits, true, recoverPalette && options.tolerantDecoding !== false),
     limits,
     options,
     accelerations,
@@ -991,8 +994,14 @@ export const createPngDecoder = async (
   options: Readonly<DecoderOptions> = {},
   accelerations: readonly PngAcceleration[] = [],
   inflate?: PngInflater,
+  recoverPalette = false,
 ): Promise<ImageDecoder> => {
-  const description = await parsePng(source, limits, true)
+  const description = await parsePng(
+    source,
+    limits,
+    true,
+    recoverPalette && options.tolerantDecoding !== false,
+  )
   const { frame } = options
   if (frame !== undefined) {
     if (!Number.isSafeInteger(frame) || frame < 0 || frame >= description.frames)

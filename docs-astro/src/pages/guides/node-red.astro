@@ -1,0 +1,97 @@
+---
+import helper from '../../../../examples/node-red/fit-jpeg.mts?raw'
+import helperUrl from '../../../../examples/node-red/fit-jpeg.mts?url&no-inline'
+import flow from '../../../../examples/node-red/flow.json?raw'
+import flowUrl from '../../../../examples/node-red/flow.json?url&no-inline'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const settings = `functionGlobalContext: {
+  fitJpeg: require('./fit-jpeg.mts').fitJpeg,
+},`
+---
+<SiteLayout
+  title="Compress a JPEG to 100 KB in Node-RED | PureJsImage"
+  description="Download a Node-RED flow that fits a local JPEG Buffer into 100,000 bytes. Try both outputs with a sample photo and handle a size limit that cannot be met."
+  canonical="https://purejsimage.com/guides/node-red/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Node-RED</p>
+      <h1>Compress a JPEG to 100 KB in Node-RED</h1>
+      <p class="page-lede">Try two buttons on one local photo. One returns a smaller JPEG. The other shows how to handle a file that cannot fit.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Node-RED flow"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#setup">Set up Node-RED</a>
+        <a href="#import">Import the flow</a>
+        <a href="#outputs">Connect the outputs</a>
+        <a href="#limits">Check the limits</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Pass a JPEG Buffer in <code>msg.payload</code> to the <strong>Fit JPEG</strong> Function node. Its first output carries a JPEG of at most 100,000 bytes. If the encoder cannot meet the limit, its second output carries <code>LIMIT_EXCEEDED</code>.</p>
+          <p><a href={flowUrl} download="flow.json">Download flow.json</a> and <a href={helperUrl} download="fit-jpeg.mts">fit-jpeg.mts</a>. The flow uses built-in Node-RED nodes. The helper runs locally with PureJsImage.</p>
+        </section>
+
+        <section id="setup">
+          <h2>Set up Node-RED</h2>
+          <p>Use Node.js 24 with a local Node-RED installation where you can edit <code>settings.js</code>. Node-RED prints the location of this file at startup. We tested Node-RED 5.0.10 with Node.js 24.16.0.</p>
+          <ol>
+            <li>Save <code>fit-jpeg.mts</code> beside <code>settings.js</code>. Run the install command in that folder.</li>
+            <li>Add the <code>fitJpeg</code> entry inside the existing <a href="https://nodered.org/docs/user-guide/writing-functions#loading-additional-modules"><code>functionGlobalContext</code></a> object. Keep your other entries.</li>
+            <li>Restart Node-RED. You can leave <code>functionExternalModules</code> disabled.</li>
+          </ol>
+          <RecipeCode id="node-red-install" label="Terminal" code="npm install --ignore-scripts purejsimage@0.21.0" />
+          <RecipeCode id="node-red-settings" label="settings.js" code={settings} />
+          <details>
+            <summary>Read or copy the helper before installing it</summary>
+            <RecipeCode id="node-red-helper" label="fit-jpeg.mts" code={helper} />
+          </details>
+        </section>
+
+        <section id="import">
+          <h2>Import the flow and try both buttons</h2>
+          <ol>
+            <li>Save the <a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">sample JPEG</a> on the machine running Node-RED.</li>
+            <li>Open <a href="https://nodered.org/docs/user-guide/editor/workspace/import-export">Import</a> in the editor menu. Select <code>flow.json</code> and import it.</li>
+            <li>Open <strong>Read JPEG</strong> and set its filename to the full path of the sample. Keep the output as a single Buffer. Click <strong>Done</strong>, then <strong>Deploy</strong>.</li>
+            <li>Open the Debug sidebar. Click the button beside <strong>100,000 bytes</strong>, then the one beside <strong>1 byte</strong>.</li>
+          </ol>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Button</th><th>Debug node</th><th>Result for the sample</th></tr></thead>
+            <tbody>
+              <tr><td>100,000 bytes</td><td>JPEG info</td><td>87,677 bytes, 640 × 395, quality 90, 3 attempts</td></tr>
+              <tr><td>1 byte</td><td>Error code</td><td><code>LIMIT_EXCEEDED</code></td></tr>
+            </tbody>
+          </table></div>
+          <p>The original was 231,879 bytes. The example reads the file and reports the result in memory. It never writes over the original.</p>
+          <details>
+            <summary>Copy the flow JSON into the Import dialog</summary>
+            <RecipeCode id="node-red-flow" label="flow.json" code={flow} />
+          </details>
+        </section>
+
+        <section id="outputs">
+          <h2>Connect the outputs to your flow</h2>
+          <p>Connect a node that produces JPEG bytes directly to <strong>Fit JPEG</strong>. Send a Buffer in <code>msg.payload</code>. To lower the limit, set <code>msg.maxBytes</code> to a whole number from 1 to 100,000. The limit covers the complete JPEG file. Base64 and message headers add bytes.</p>
+          <ul>
+            <li><strong>First output</strong> sends the JPEG Buffer in <code>msg.payload</code> and size, dimensions, quality and attempt count in <code>msg.photo</code>. Connect it to an upload node or an optional <a href="https://flows.nodered.org/node/node-red-contrib-image-output">image preview node</a>.</li>
+            <li><strong>Second output</strong> sends an error code in <code>msg.payload</code>. It leaves out the input photo. Use this path to skip the upload.</li>
+          </ul>
+          <p>For <code>SETUP_REQUIRED</code>, check the helper name in <code>settings.js</code> and restart. For <code>READ_FAILED</code>, check the path and read permissions on the Node-RED host. For <code>EXPECTED_BUFFER</code>, check the source node’s output type.</p>
+        </section>
+
+        <section id="limits">
+          <h2>Check the limits</h2>
+          <p>The file node reads the entire photo before the helper runs. Choose a small local file. For a camera or upload, limit incoming bytes and concurrent messages at the source.</p>
+          <p>The helper rejects inputs over 2,000,000 bytes or 4,000,000 pixels. It corrects EXIF orientation, fits the photo inside 1,600 × 1,600 without enlargement and calls <a href="/api/#encode-to-size"><code>encodeToSize()</code></a>. It tries qualities from 45 to 90 and can retry at 640 pixels wide when that reduces the width. Both sizes share a limit of ten attempts.</p>
+          <p><code>LIMIT_EXCEEDED</code> can mean the source exceeded a limit or no tested output fit. Check the input first. See <a href="/blog/jpeg-file-size/">how JPEG quality affects file size</a> and the <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/node-red">flow and integration tests</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

@@ -10,9 +10,10 @@ export const decodePng = async (
   options?: Readonly<DecoderOptions>,
   accelerations?: readonly PngAcceleration[],
   inflate?: PngInflater,
+  recoverPalette = false,
 ): Promise<ImageDecoder> => {
   const { createPngDecoder } = await import('./png-decode.ts')
-  return createPngDecoder(source, limits, options, accelerations, inflate)
+  return createPngDecoder(source, limits, options, accelerations, inflate, recoverPalette)
 }
 
 // The scientific reader exposes the default PNG raster as a single dataset.

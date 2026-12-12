@@ -470,6 +470,7 @@ const executeAnimatedPipeline = async (
     }
     const decoder = await context.codec.createAnimationDecoder(context.source, context.limits, {
       ...abortOptions,
+      tolerantDecoding: context.tolerantDecoding,
     })
     if (decoder.isStill) return false
     const output = planOutput(decoder.width, decoder.height, context.codec.format, operations, 1)

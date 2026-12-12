@@ -71,6 +71,7 @@ console.log(bytes.byteLength, pixels.data.byteLength)`
           <details>
             <summary>Copy the request handler and limits</summary>
             <p>The handler imports a type from Cloudflare. In an existing TypeScript app, run <code>npm install --save-dev @cloudflare/workers-types@5.20261210.1</code> if you need it. The example already includes it.</p>
+            <p>The sample keeps TypeScript’s default DOM types. With Worker types alone, the 0.21.0 declarations can report missing Canvas types. The handler itself runs without Canvas.</p>
             <RecipeCode id="upgrade-endpoint" label="endpoint.ts" code={endpoint} />
           </details>
           <p>The search tries up to ten encodes between quality 45 and 80. It keeps the dimensions fixed and counts the entire JPEG. If no attempt fits, <code>encodeToSize()</code> throws <code>LIMIT_EXCEEDED</code> and this handler returns HTTP 413. Successful responses report the chosen quality and number of encodes in <code>X-Quality</code> and <code>X-Attempts</code>.</p>

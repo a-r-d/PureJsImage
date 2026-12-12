@@ -9,6 +9,10 @@ This file is the compact implementation guide for coding agents and other LLM cl
 - Package: https://www.npmjs.com/package/purejsimage
 - Source: https://github.com/a-r-d/PureJsImage
 - Getting started: https://purejsimage.com/guides/
+- Serve JPEGs in Astro without Sharp at runtime: https://purejsimage.com/guides/astro-image-service/
+- Resize uploads in Deno and Supabase: https://purejsimage.com/guides/deno-supabase/
+- Node-RED JPEG size limit flow: https://purejsimage.com/guides/node-red/
+- Compare perceptual hashes (development build): https://purejsimage.com/guides/find-duplicate-images/
 - EXIF orientation checker and downloadable JPEG fixtures: https://purejsimage.com/exif-orientation-test/
 - Browser Canvas and createImageBitmap orientation experiment: https://purejsimage.com/blog/browser-exif-orientation/
 - Resize images before upload in React: https://purejsimage.com/guides/react-image-upload/
@@ -458,6 +462,7 @@ interface ImageLimitOptions {
   maxPixels?: number
   maxInputBytes?: number
   maxFrames?: number
+  maxAnimationPixels?: number
   maxDecodedBytes?: number
 }
 ```
@@ -469,6 +474,7 @@ Defaults:
 - `maxPixels`: 268,435,456
 - `maxInputBytes`: 134,217,728 bytes
 - `maxFrames`: 1,000
+- `maxAnimationPixels`: unset by default. Caps source width × height × frames for whole GIF, APNG and WebP jobs.
 - `maxDecodedBytes`: 1,073,741,824 bytes
 
 Every supplied limit must be a positive safe integer. Set smaller application-specific limits for untrusted uploads.

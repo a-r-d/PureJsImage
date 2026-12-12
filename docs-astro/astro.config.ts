@@ -18,6 +18,7 @@ export default defineConfig({
     resolve: {
       alias: {
         'purejsimage/browser': fileURLToPath(new URL('../src/browser.ts', import.meta.url)),
+        'purejsimage/similarity': fileURLToPath(new URL('../src/similarity.ts', import.meta.url)),
         'purejsimage/codecs/jpeg': fileURLToPath(
           new URL('../src/codec-entries/jpeg.ts', import.meta.url),
         ),

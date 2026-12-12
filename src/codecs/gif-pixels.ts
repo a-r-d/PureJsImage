@@ -1,13 +1,13 @@
+import { throwIfAborted } from '../abort.ts'
 import type {
-  DecoderOptions,
   DecodeRequest,
+  DecoderOptions,
   ImageAnimationDecoder,
   ImageAnimationFrame,
   ImageDecoder,
 } from '../codec.ts'
-import { throwIfAborted } from '../abort.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
-import { type ImageLimits, validateImageDimensions } from '../limits.ts'
+import { type ImageLimits, validateAnimationPixels, validateImageDimensions } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import { colorTableBytes, isGif } from './gif.ts'
@@ -476,5 +476,6 @@ export const decodeGifAnimation = async (
   limits: ImageLimits,
 ): Promise<ImageAnimationDecoder> => {
   const { data, structure } = await readGif(source, limits)
+  validateAnimationPixels(structure.width, structure.height, structure.frames.length, limits)
   return new GifAnimationDecoder(data, structure)
 }

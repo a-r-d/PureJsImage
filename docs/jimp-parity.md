@@ -251,6 +251,14 @@ versions in the same index. See [Jimp's hash migration instructions](https://jim
 These features are in the development checkout and are excluded from the
 0.21.0 comparison.
 
+- [`purejsimage/similarity`](../src/similarity.ts) adds `perceptualHash` and
+  `hammingDistance`. [Compare two JPEGs](https://purejsimage.com/guides/find-duplicate-images/)
+  and check candidate matches visually. Rebuild the index from source images
+  before switching from Jimp. Keep the old index for old hashes.
+- [`purejsimage/text`](../src/text/index.ts) adds `measureText(value, options)`.
+  Use the same font, size and wrapping options as `.text()`. Check the returned
+  `width`, `height`, `lineCount` and `boxWidth` on your labels. Jimp bitmap
+  fonts still require a separate layout step.
 - [`purejsimage/rgba`](../src/rgba.ts) adds `getPixelColor`, `setPixelColor`,
   `rgbaToInt`, `intToRGBA` and `hasAlpha`. Use straight-alpha RGBA8
   `RawPixels`. The setter mutates that result and clamps coordinates as in
@@ -303,8 +311,8 @@ release commitments.
    separate tools. Check existing screenshot thresholds against the new diff.
    Validate any hash compatibility claim with versioned hashes from both
    Jimp versions before advising a migration of stored data.
-4. **Text and drawing.** Expose text measurements before adding more
-   drawing options. Test wrapping, kerning and missing glyphs. Existing
+4. **Text and drawing.** Compare wrapping, kerning and missing glyphs
+   against the original application before adding more drawing options. Existing
    bitmap font assets still need their own reader and layout checks.
 5. **Specialized effects.** Prioritize custom convolution, morphology,
    displacement and 3D color grading only with representative use cases.

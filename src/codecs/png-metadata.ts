@@ -262,6 +262,7 @@ export const parsePng = async (
   source: ImageSource,
   limits: ImageLimits,
   requireImageData: boolean,
+  recoverPalette = false,
 ): Promise<PngDescription> => {
   const header = await readExactly(source, 0, 33)
   if (!isPng(header) || ascii(header, 12, 4) !== 'IHDR' || uint32BigEndian(header, 8) !== 13) {
@@ -326,6 +327,13 @@ export const parsePng = async (
     if (!validChunkType(typeBytes)) throw invalidInput(`PNG chunk type ${type} is invalid`)
     const end = checkedChunkEnd(offset, length, source.size, type)
     const dataOffset = offset + 8
+    // Check the original palette before even reading the payload for its CRC.
+    if (type === 'tRNS' && rawColorType === 3) {
+      if (!palette) throw invalidInput('PNG indexed transparency requires a preceding palette')
+      if (requireImageData && length === 0) throw invalidInput('Indexed PNG transparency is empty')
+      if (requireImageData && length > palette.byteLength / 3)
+        throw invalidInput('Indexed PNG transparency exceeds its palette')
+    }
     // The selected animation never inflates a separate poster. Check its CRC here.
     const poster = requireImageData && animation?.frames.length === 0
     let control: Uint8Array | undefined
@@ -399,9 +407,8 @@ export const parsePng = async (
       if (imageDataState !== 'before') throw invalidInput('PNG tRNS must precede image data')
       if (rawColorType === 4 || rawColorType === 6)
         throw invalidInput('PNG tRNS is invalid for an alpha color type')
-      if (rawColorType === 3 && !foundPalette)
-        throw invalidInput('PNG indexed transparency requires a preceding palette')
-      transparency = (await readExactly(source, dataOffset, length)).slice()
+      // Header inspection needs only the presence of tRNS. Its CRC was streamed above.
+      if (requireImageData) transparency = (await readExactly(source, dataOffset, length)).slice()
       hasAlpha = true
       foundTransparency = true
     } else if (type === 'acTL') {
@@ -448,21 +455,18 @@ export const parsePng = async (
     if (!foundEnd) throw truncatedInput('PNG is missing its IEND chunk')
     if (rawColorType === 3 && palette === undefined)
       throw invalidInput('Indexed PNG is missing its palette')
-    if (rawColorType === 3 && transparency !== undefined && transparency.byteLength === 0) {
-      throw invalidInput('Indexed PNG transparency is empty')
-    }
     if (rawColorType === 0 && transparency !== undefined && transparency.byteLength !== 2) {
       throw invalidInput('Grayscale PNG transparency is invalid')
     }
     if (rawColorType === 2 && transparency !== undefined && transparency.byteLength !== 6) {
       throw invalidInput('Truecolor PNG transparency is invalid')
     }
-    if (
-      rawColorType === 3 &&
-      transparency !== undefined &&
-      transparency.byteLength > (palette?.byteLength ?? 0) / 3
-    ) {
-      throw invalidInput('Indexed PNG transparency exceeds its palette')
+    // PNG 3 §13.1. Only pad after validating PLTE and tRNS against the original entry
+    // count. Unspecified alpha already defaults to 255 in both scanline paths.
+    if (recoverPalette && rawColorType === 3 && palette && palette.length < 3 * (1 << bitDepth)) {
+      const padded = new Uint8Array(3 * (1 << bitDepth))
+      padded.set(palette)
+      palette = padded
     }
   }
 

@@ -1,0 +1,119 @@
+---
+import handler from '../../../../examples/deno-supabase/handler.ts?raw'
+import entry from '../../../../examples/deno-supabase/index.ts?raw'
+import previews from '../../../../examples/deno-supabase/previews.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const setup = `git clone --depth 1 --filter=blob:none --sparse https://github.com/a-r-d/PureJsImage.git
+cd PureJsImage
+git sparse-checkout set examples/deno-supabase \\
+  docs-astro/public/assets/readme docs-astro/public/fixtures/exif
+cd examples/deno-supabase
+deno task check
+deno task test
+deno task sample`
+
+const imports = `{
+  "imports": { "purejsimage": "npm:purejsimage@0.21.0" }
+}`
+
+const upload = `PHOTO_ID=$(deno eval 'console.log(crypto.randomUUID())')
+curl -fsS -X POST -H "apikey: $PUBLISHABLE_KEY" \\
+  -H "Authorization: Bearer $ACCESS_TOKEN" \\
+  -H "Content-Type: image/jpeg" --data-binary @photo.jpg \\
+  "$SUPABASE_URL/storage/v1/object/photos/$USER_ID/$PHOTO_ID/original.jpg" &&
+curl -fsS -X POST -H "apikey: $PUBLISHABLE_KEY" \\
+  -H "Authorization: Bearer $ACCESS_TOKEN" \\
+  "$SUPABASE_URL/functions/v1/previews?photo=$PHOTO_ID"`
+---
+<SiteLayout
+  title="Resize JPEG uploads in Deno and Supabase Edge Functions"
+  description="Create a thumbnail and a web JPEG in Deno. Save both in private Supabase Storage with the signed-in user's permissions and test failed uploads locally."
+  canonical="https://purejsimage.com/guides/deno-supabase/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Uploads</p>
+      <h1>Resize JPEG uploads in Deno and Supabase</h1>
+      <p class="page-lede">Keep the original photo. Save a thumbnail for a gallery and a larger JPEG for the article.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Deno and Supabase"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#run">Try it in Deno</a>
+        <a href="#sizes">Make two sizes</a>
+        <a href="#storage">Private Storage</a>
+        <a href="#upload">After an upload</a>
+        <a href="#retry">Errors and retries</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Use <code>purejsimage/browser</code> in Deno to open JPEG bytes. Apply <code>autoOrient()</code> and call <code>variants()</code> for 256 and 1280 pixel previews. The Supabase Edge Function below reads the signed-in user’s original and saves the previews beside it in a private bucket.</p>
+        </section>
+
+        <section id="run">
+          <h2>Try it in Deno</h2>
+          <p>Start with Git and Deno 2.9.9 in an empty folder. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/deno-supabase">example</a> uses PureJsImage 0.21.0 from npm. The tests run local versions of the Auth and Storage endpoints with fake credentials. You can run them without a Supabase account or FFI permission.</p>
+          <RecipeCode id="deno-setup" label="Terminal" code={setup} />
+          <p>Open <code>.output/thumb.jpg</code> and <code>.output/web.jpg</code>. Here are the results from our <a href="/assets/readme/whole-slide-viewer.jpg">1400 × 864 sample photo</a> in Deno.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th scope="col">File</th><th scope="col">Pixels</th><th scope="col">Bytes</th></tr></thead>
+            <tbody>
+              <tr><td>original.jpg</td><td>1400 × 864</td><td>231,879</td></tr>
+              <tr><td>thumb.jpg</td><td>256 × 158</td><td>11,895</td></tr>
+              <tr><td>web.jpg</td><td>1280 × 790</td><td>223,303</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+
+        <section id="sizes">
+          <h2>Make two JPEG sizes from one upload</h2>
+          <p>For an existing Deno project, add this entry to the function’s <a href="https://supabase.com/docs/guides/functions/dependencies">deno.json</a>. The example already includes it.</p>
+          <RecipeCode id="deno-config" label="deno.json" code={imports} />
+          <p>Pass the JPEG bytes to <code>previews()</code>. Each output fits inside a square and keeps the photo’s aspect ratio. If the longest side is already 1280 pixels or less, use the original at article size and save only the thumbnail.</p>
+          <RecipeCode id="deno-sizes" label="previews.ts" code={previews} />
+          <p>The <a href="/fixtures/exif/orientation-6.jpg">rotated test image</a> produced a single upright 256 × 171 JPEG of 6,783 bytes. See <a href="/blog/sideways-phone-photos/">how EXIF orientation changes a photo’s display size</a>.</p>
+        </section>
+
+        <section id="storage">
+          <h2>Keep each user’s photos private</h2>
+          <ol>
+            <li>Create a private <code>photos</code> bucket. Store originals under <code>user-id/photo-id/original.jpg</code>. Use a new lowercase UUID for each photo.</li>
+            <li>Set <a href="https://supabase.com/docs/guides/storage/security/access-control">Storage policies</a> on <code>storage.objects</code>. Allow signed-in users to insert and read only in their own folder. Allow updates only to their own <code>thumb.jpg</code> and <code>web.jpg</code> so retries can replace previews. Check that other policies do not grant broader access.</li>
+            <li>Copy <code>index.ts</code>, <code>handler.ts</code>, <code>previews.ts</code>, <code>deno.json</code> and <code>deno.lock</code> to <code>supabase/functions/previews/</code>. Keep <a href="https://supabase.com/docs/guides/functions/auth-headers">JWT verification</a> enabled. The entry point reads the <a href="https://supabase.com/docs/guides/functions/secrets">project URL and default publishable key</a> from the function environment.</li>
+          </ol>
+          <RecipeCode id="deno-entry" label="index.ts" code={entry} />
+          <p>The handler asks <a href="https://supabase.com/docs/guides/auth/jwts">Supabase Auth</a> for the user ID. It forwards the user’s access token on every Storage request. The caller supplies only a photo ID. The handler always reads <code>original.jpg</code>.</p>
+          <details>
+            <summary>Copy the authenticated Storage handler</summary>
+            <RecipeCode id="deno-handler" label="handler.ts" code={handler} />
+          </details>
+        </section>
+
+        <section id="upload">
+          <h2>Call the function after a successful upload</h2>
+          <p>Call this example from a terminal or your server. For cross-origin browser calls, add <a href="https://supabase.com/docs/guides/functions/cors">CORS handling</a> for your app’s origin. Handle the <code>OPTIONS</code> preflight and include the CORS headers on both success and error responses.</p>
+          <p>In a test project with the function running, set <code>SUPABASE_URL</code> and <code>PUBLISHABLE_KEY</code> for the project. Use <code>USER_ID</code> and <code>ACCESS_TOKEN</code> from the same signed-in session. Run this from a terminal with <code>photo.jpg</code> in the current directory.</p>
+          <RecipeCode id="deno-upload" label="Terminal" code={upload} />
+          <p>The app calls the function once after the <a href="https://supabase.com/docs/guides/storage/uploads/standard-uploads">original upload</a> succeeds. No bucket trigger runs when the previews are written. The response lists the saved object paths. Use an <a href="https://supabase.com/docs/guides/storage/serving/downloads">authenticated download</a> to read each one.</p>
+        </section>
+
+        <section id="retry">
+          <h2>Handle errors and retry a partial upload</h2>
+          <p>The two writes are separate. If the second fails, the first can remain in Storage. Wait for HTTP 200 before using the returned paths. Retry the last POST with the same photo ID after a temporary failure. The handler checks the key in each upload receipt.</p>
+          <ul>
+            <li><strong>401 or 404.</strong> Check the session, original path and read policy.</li>
+            <li><strong>413.</strong> The original exceeded 2,000,000 bytes or 4 million pixels. Try <a href="/compress-image-before-upload/">resizing before upload</a>.</li>
+            <li><strong>415 or 422.</strong> Check the stored content type and JPEG bytes.</li>
+            <li><strong>429.</strong> Auth or Storage has limited requests. Wait for the time in <code>Retry-After</code> if supplied. Otherwise increase the delay between attempts.</li>
+            <li><strong>502.</strong> Check Auth, Storage and the permissions needed to replace existing previews.</li>
+          </ul>
+          <p>We tested in local Deno with mock HTTP services. Check your policies with two real test accounts before using private photos. <a href="https://supabase.com/docs/guides/functions/limits">Hosted Supabase limits</a> include 256 MB of memory and 2 seconds of CPU time per worker. Test your largest photos and concurrent requests there before raising either input limit.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

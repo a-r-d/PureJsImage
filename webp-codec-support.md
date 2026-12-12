@@ -20,6 +20,7 @@ coverage.
 - [x] Canvas dimensions and alpha-presence metadata
 - [x] Animated-image detection and `ANMF` frame counting
 - [x] Animated WebP pixel decode only with `{ animated: true }` or an explicit `frame`
+- [x] Optional `limits.maxAnimationPixels` for all-frame decode and `openWebpAnimation`, counting each full canvas once
 - [x] Animated WebP frame parsing, timing, alpha blending, disposal, and canvas
   composition, checked exactly against libwebp for lossless frames
   composition

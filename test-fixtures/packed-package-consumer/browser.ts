@@ -23,6 +23,7 @@ import {
   setPixelColor,
 } from 'purejsimage/rgba'
 import { createScientificFileContext } from 'purejsimage/scientific/browser'
+import { hammingDistance, perceptualHash } from 'purejsimage/similarity'
 import { HttpRangeSource } from 'purejsimage/sources/http-range'
 import { rasterizeSvg } from 'purejsimage/svg'
 import { createImageWorker, serveImageWorker } from 'purejsimage/worker'
@@ -30,6 +31,8 @@ import { createImageWorker, serveImageWorker } from 'purejsimage/worker'
 export const browserSurface = {
   encodePngAnimation,
   createPlaceholder,
+  hammingDistance,
+  perceptualHash,
   circle,
   mask,
   getPixelColor,

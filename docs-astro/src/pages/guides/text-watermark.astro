@@ -57,6 +57,7 @@ node watermark.ts photo.jpg caption.ttf`
           <h2>Replace Jimp print()</h2>
           <p>Jimp’s <code>print()</code> uses a bitmap font. For <code>text()</code>, pass TrueType or OpenType font bytes to <code>loadFont()</code>. The <code>size</code> option sets the font’s em size in pixels. At size 22 with DejaVu Sans Bold, the letters in our PNG covered 17 rows of pixels.</p>
           <p>Use <code>left</code> and <code>top</code> in place of Jimp’s <code>x</code> and <code>y</code>. These position the text box, so check the actual letters after changing fonts. If your credit gets clipped, increase <code>box.width</code> or reduce <code>size</code>. See the <a href="/guides/migrate-from-jimp/">Jimp migration guide</a> for the rest of the pipeline.</p>
+          <p>In the unreleased repository build, <a href="/api/#measure-text"><code>measureText()</code></a> gives you the width, height and line count before you render. Pass the same font, size and box width to both calls.</p>
         </section>
       </article>
     </div>

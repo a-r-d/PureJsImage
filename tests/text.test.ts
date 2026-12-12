@@ -7,7 +7,7 @@ import { explainImage } from '../src/explain.ts'
 import { createImageLibrary, ImageError, type TextOptions } from '../src/index.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { prepareText } from '../src/pipeline.ts'
-import { loadFont, loadFontAsync } from '../src/text/index.ts'
+import { loadFont, loadFontAsync, measureText, type TextFont } from '../src/text/index.ts'
 import {
   attachedComposite,
   pairPositioningFixture,
@@ -36,6 +36,107 @@ const pixel = (png: PNG, x: number, y: number) => [
 ]
 const alpha = (png: PNG, x: number, y: number) => pixel(png, x, y)[3]
 const error = (code: string) => expect.objectContaining({ name: 'ImageError', code })
+
+describe('measureText', () => {
+  const style = { font, size: 16 }
+
+  it('uses the same advances, wrapping and line placement as text()', async () => {
+    const options = { ...style, maxWidth: 19, lineHeight: 16, align: 'right' } as const
+    const measured = measureText('A AB', options)
+    expect(measured).toEqual({ width: 18, boxWidth: 19, height: 32, lineCount: 2 })
+    const input = await images.open(base())
+    const aligned = await input.text('A AB', options).toRaw()
+    const placed = await input
+      .text('A\nAB', { ...options, left: 32 - measured.boxWidth, top: 36 - measured.height })
+      .toRaw()
+    expect(aligned.data).toEqual(placed.data)
+    expect(aligned.data[(8 * 32 + 22) * 4 + 3]).toBe(255)
+    expect(aligned.data[(24 * 32 + 14) * 4 + 3]).toBe(255)
+  })
+
+  it('compares fractional advances before rounding and allows one oversized glyph per line', () => {
+    const small = { font, size: 10, maxWidth: 12.5 }
+    expect(measureText('AA', small)).toEqual({ width: 13, boxWidth: 13, height: 10, lineCount: 1 })
+    expect(measureText('AA', { ...small, maxWidth: 12 })).toEqual({
+      width: 7,
+      boxWidth: 12,
+      height: 22,
+      lineCount: 2,
+    })
+    expect(measureText('C', { ...style, maxWidth: 10 })).toEqual({
+      width: 14,
+      boxWidth: 10,
+      height: 16,
+      lineCount: 1,
+    })
+  })
+
+  it('counts blank lines, spacing and Unicode code points independent of paint', () => {
+    expect(measureText('', { ...style, maxWidth: 80 })).toEqual({
+      width: 0,
+      boxWidth: 0,
+      height: 0,
+      lineCount: 0,
+    })
+    expect(measureText('😀?\r\n\n  \r', { ...style, color: 'transparent', left: -999 })).toEqual({
+      width: 18,
+      boxWidth: 18,
+      height: 70,
+      lineCount: 4,
+    })
+    expect(measureText('  ', style)).toEqual({ width: 8, boxWidth: 8, height: 16, lineCount: 1 })
+  })
+
+  it('uses GPOS kerning before deciding whether to wrap a pair', () => {
+    const options = { ...style, maxWidth: 16 }
+    const adjusted = loadFont(textFontFixture({ gpos: pairPositioningFixture(2, true) }))
+    expect(measureText('AB', options).lineCount).toBe(2)
+    expect(measureText('AB', { ...options, font: adjusted })).toEqual({
+      width: 16,
+      boxWidth: 16,
+      height: 16,
+      lineCount: 1,
+    })
+  })
+
+  it('measures layouts larger than a mask and enforces text input limits', () => {
+    const text = 'A'.repeat(16_384)
+    expect(measureText(text, { font, size: 4096 })).toEqual({
+      width: 41_943_040,
+      boxWidth: 41_943_040,
+      height: 4096,
+      lineCount: 1,
+    })
+    expect(() => measureText(`${text}A`, style)).toThrow(error('LIMIT_EXCEEDED'))
+    for (const options of [
+      undefined,
+      {},
+      { font: {}, size: 16 },
+      { ...style, maxWidth: 0 },
+      { ...style, lineHeight: NaN },
+      { ...style, size: 4097 },
+    ]) {
+      expect(() => Reflect.apply(measureText, undefined, ['A', options])).toThrow(
+        error('INVALID_INPUT'),
+      )
+    }
+    expect(() => Reflect.apply(measureText, undefined, [null, style])).toThrow(
+      error('INVALID_INPUT'),
+    )
+  })
+
+  it('leaves render-only font providers usable for drawing', async () => {
+    const legacy: TextFont = {
+      [prepareText](value, options) {
+        return { type: 'text', render: font[prepareText](value, options).render }
+      },
+    }
+    expect(() => measureText('A', { font: legacy, size: 16 })).toThrow(
+      error('UNSUPPORTED_OPERATION'),
+    )
+    expect((await image('A', { font: legacy })).data).toEqual((await image('A')).data)
+  })
+})
 
 describe('TrueType text in the image pipeline', () => {
   it.each([4, 12] as const)(

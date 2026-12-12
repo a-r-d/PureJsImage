@@ -45,6 +45,8 @@ Run `npm install purejsimage` in a Node.js 22 or newer project. Use the browser 
 | RGBA bytes, Canvas or ImageData | [Resize pixels and save a PNG](https://purejsimage.com/raw-pixels/) |
 | Existing Jimp or Sharp code | [Add WebP to Jimp](https://purejsimage.com/guides/jimp-webp/) · [Move a Jimp avatar pipeline](https://purejsimage.com/guides/migrate-from-jimp/) · [Move a Sharp thumbnail pipeline](https://purejsimage.com/guides/migrate-from-sharp/) |
 | Website images | [Set a JPEG byte limit in webpack](https://purejsimage.com/guides/webpack-jpeg-budget/) · [Resize images in Nifra](https://purejsimage.com/guides/nifra/) |
+| Server thumbnails | [Astro image service](https://purejsimage.com/guides/astro-image-service/) · [Deno and Supabase uploads](https://purejsimage.com/guides/deno-supabase/) |
+| Automation | [Import a Node-RED flow to fit a JPEG under 100 KB](https://purejsimage.com/guides/node-red/) |
 | Older PureJsImage versions | [Upgrade a Cloudflare Worker from 0.17.0 to 0.21.0](https://purejsimage.com/guides/upgrade-from-0-17/) |
 
 See the [Jimp feature comparison](docs/jimp-parity.md) for version differences and missing operations.
@@ -283,6 +285,24 @@ raw label. This copies the label pixels once and skips the intermediate PNG.
 See the [RGBA helpers](https://purejsimage.com/api/#rgba) for mask channels,
 border trimming and visual comparisons.
 
+### Find near-duplicate photos
+
+In the development build, use `perceptualHash` to rank possible matches
+before reviewing them. Hash each image once and store its 16 hex digits.
+
+```ts
+import { hammingDistance, perceptualHash } from 'purejsimage/similarity'
+
+const first = await perceptualHash((await images.open('original.jpg')).autoOrient())
+const second = await perceptualHash((await images.open('copy.jpg')).autoOrient())
+console.log(hammingDistance(first, second))
+```
+
+The result counts differing bits from 0 to 64. A smaller number means the
+previews have more similar patterns. Solid colors can give the same hash,
+so check the images before removing files. Keep Jimp hashes in a separate
+index. [Compare two photos in the browser](https://purejsimage.com/guides/find-duplicate-images/).
+
 ### Make a placeholder and keep photo credits
 
 Available in the development build. Make the preview from a still image or
@@ -490,6 +510,17 @@ Use `#RRGGBB` or `#RRGGBBAA` with an optional `opacity` from 0 to 1.
 For WOFF 1, use `await loadFontAsync(bytes)` from `purejsimage/text`. It also accepts
 TTF and OTF. Compressed WOFF tables require `DecompressionStream` in Node or the browser.
 
+In the development build, import `measureText` from `purejsimage/text` and
+pass the same font and wrapping options you use to draw the label.
+
+```ts
+const layout = measureText("Alpine tundra", { font, size: 48, maxWidth: 240 })
+console.log(layout.width, layout.height, layout.lineCount, layout.boxWidth)
+```
+
+The width measures the longest line. The box reserves 240 pixels for
+alignment. A glyph can extend outside its line box.
+
 Text runs in pipeline order on still images with 8-bit gray, RGB or straight-alpha RGBA rows. The renderer
 clips the coverage mask to visible text. It places glyphs at quarter-pixel horizontal positions.
 All sizes and positions share a cache of up to 1,024 glyph masks and 2 MiB of pixels per font.
@@ -608,6 +639,14 @@ CompressionStream use the sequential compressor and produce the default bytes. C
 does not expose a preset dictionary or a sync flush for joining chunks.
 [CompressionStream interface](https://compression.spec.whatwg.org/#compressionstream).
 
+### Recover a PNG with an invalid palette index
+
+In the development build, register `createPngCodec({ invalidPaletteIndex: 'opaque-black' })`
+from `purejsimage/codecs/png` in place of `pngCodec`. PNG and APNG pixels
+that reference a missing palette entry then decode as opaque black.
+The default codec and `open(input, { tolerantDecoding: false })` reject
+those pixels. The option does not repair a malformed palette or extra rows.
+
 ### Indexed PNG output
 
 When 8-bit RGB or RGBA output has 256 or fewer colors, `png()` also compresses an indexed version
@@ -680,6 +719,14 @@ so pixels and file size can differ from the default. Compressed output and the
 alpha channel of nonopaque images can still grow with image size.
 
 ### Animated PNG, GIF and WebP
+
+In the development build, add `limits: { maxAnimationPixels: 100_000_000 }`
+beside `animated: true` to limit the total source pixels processed.
+A 1000 × 1000 canvas with 100 frames fits exactly. Small updates still
+count as full frames, even if you resize the output. Playback loops do
+not increase the count. Keep `maxPixels`, `maxFrames` and `maxDecodedBytes`
+for separate limits on frame size, count and memory. An explicit
+`frame` selection can still require decoding earlier frames.
 
 ```ts
 const sticker = await (await images.open(input, { animated: true }))
@@ -1020,14 +1067,14 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
 | Core API | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Common web codecs | 818.0 KiB | 310.3 KiB | 253.9 KiB |
-| All stable codecs | 1613.2 KiB | 574.2 KiB | 458.4 KiB |
-| Scientific platform | 227.5 KiB | 69.7 KiB | 58.9 KiB |
-| All scientific readers | 1251.1 KiB | 365.9 KiB | 293.4 KiB |
+| Common web codecs | 818.4 KiB | 310.6 KiB | 254.0 KiB |
+| All stable codecs | 1613.7 KiB | 574.4 KiB | 459.2 KiB |
+| Scientific platform | 227.4 KiB | 69.8 KiB | 58.9 KiB |
+| All scientific readers | 1251.4 KiB | 366.1 KiB | 293.3 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
-| All Geo readers | 649.4 KiB | 200.2 KiB | 163.3 KiB |
+| All Geo readers | 649.6 KiB | 200.3 KiB | 163.4 KiB |
 
-The extracted npm package is 10.4 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 10.5 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -1039,10 +1086,10 @@ Generated for purejsimage 0.21.0. Use these imports to select an entry point; th
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 818.0 KiB | 310.3 KiB | 253.9 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1613.2 KiB | 574.2 KiB | 458.4 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 227.5 KiB | 69.7 KiB | 58.9 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1251.1 KiB | 365.9 KiB | 293.4 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 818.4 KiB | 310.6 KiB | 254.0 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1613.7 KiB | 574.4 KiB | 459.2 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 227.4 KiB | 69.8 KiB | 58.9 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1251.4 KiB | 366.1 KiB | 293.3 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1008.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

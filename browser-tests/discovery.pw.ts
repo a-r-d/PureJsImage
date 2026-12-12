@@ -2,6 +2,10 @@ import { expect, test } from '@playwright/test'
 import { blogPosts } from '../docs-astro/src/data/blog.ts'
 
 const integrationGuides = [
+  ['Astro', '/guides/astro-image-service/'],
+  ['Deno Supabase', '/guides/deno-supabase/'],
+  ['Node-RED', '/guides/node-red/'],
+  ['perceptual hash', '/guides/find-duplicate-images/'],
   ['Jimp WebP', '/guides/jimp-webp/'],
   ['webpack', '/guides/webpack-jpeg-budget/'],
   ['Nifra', '/guides/nifra/'],

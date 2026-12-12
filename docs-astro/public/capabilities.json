@@ -446,12 +446,15 @@
       "evidence": [
         "tests/png.test.ts",
         "tests/png-animation.test.ts",
+        "tests/animation-limits.test.ts",
         "browser-tests/image-tools.pw.ts",
         "tests/gif-encode.test.ts",
         "tests/webp-animation.test.ts",
         "tests/scientific-image-codec-reader.test.ts",
         "browser-tests/compatibility.pw.ts",
         "tests/png-palette.test.ts",
+        "tests/png-recovery.test.ts",
+        "browser-tests/png-recovery.pw.ts",
         "tests/png-quantize.test.ts",
         "browser-tests/delivery.pw.ts",
         "tests/png-compatibility.test.ts",
@@ -519,6 +522,10 @@
         },
         {
           "status": "supported",
+          "text": "Optional `limits.maxAnimationPixels` for all-frame decode and `encodePngAnimation`, counting full canvases and excluding a separate preview"
+        },
+        {
+          "status": "supported",
           "text": "Separate static previews, frame offsets, source and over blending, and all three disposal modes"
         },
         {
@@ -568,6 +575,10 @@
         {
           "status": "supported",
           "text": "Palette alpha through `tRNS`"
+        },
+        {
+          "status": "supported",
+          "text": "Render out-of-range indices as opaque black with `createPngCodec({ invalidPaletteIndex: 'opaque-black' })` for PNG and APNG ([PNG 3, section 13.1](https://www.w3.org/TR/png-3/#error-handling)). The default codec and `tolerantDecoding: false` reject these indices. Missing or invalid palettes and extra inflated scanlines still fail."
         },
         {
           "status": "supported",
@@ -897,6 +908,7 @@
         "tests/encode-to-size.test.ts",
         "browser-tests/encode-to-size.pw.ts",
         "tests/webp-encode.test.ts",
+        "tests/animation-limits.test.ts",
         "tests/gif-encode.test.ts",
         "browser-tests/compatibility.pw.ts",
         "tests/webp-animation.test.ts",
@@ -947,6 +959,10 @@
         {
           "status": "supported",
           "text": "Animated WebP pixel decode only with `{ animated: true }` or an explicit `frame`"
+        },
+        {
+          "status": "supported",
+          "text": "Optional `limits.maxAnimationPixels` for all-frame decode and `openWebpAnimation`, counting each full canvas once"
         },
         {
           "status": "supported",
@@ -2299,6 +2315,7 @@
       "evidence": [
         "tests/gif.test.ts",
         "tests/gif-lzw.test.ts",
+        "tests/animation-limits.test.ts",
         "tests/gif-encode.test.ts",
         "browser-tests/compatibility.pw.ts",
         "tests/imazen-corpus-harness.test.ts"
@@ -2357,6 +2374,10 @@
         {
           "status": "supported",
           "text": "Decode and composite every animation frame"
+        },
+        {
+          "status": "supported",
+          "text": "Optional `limits.maxAnimationPixels` for all-frame decode and `openGifAnimation`, counting each full canvas once"
         },
         {
           "status": "supported",

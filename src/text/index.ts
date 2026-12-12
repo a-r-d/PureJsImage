@@ -1,6 +1,6 @@
 import { overlayRowFilter } from '../composite.ts'
 import { gposKerning } from './kerning.ts'
-import { invalidInput, limitExceeded } from '../errors.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { PixelFormat } from '../pixel.ts'
 import type { ImageLimits } from '../limits.ts'
 import {
@@ -9,6 +9,7 @@ import {
   type TextBaseline,
   type TextMask,
   type TextFont,
+  type TextMeasurement,
   type TextOptions,
 } from '../pipeline.ts'
 import { readFace, type Face, WorkBudget } from './outlines.ts'
@@ -24,7 +25,7 @@ import {
 
 import { woffTables } from './woff.ts'
 
-export type { TextFont, TextOptions } from '../pipeline.ts'
+export type { TextFont, TextMeasurement, TextOptions } from '../pipeline.ts'
 
 interface Glyph {
   id: number
@@ -45,11 +46,13 @@ function layout(
   face: Face,
   map: (cp: number) => number,
   kern: PairAdjustment,
-  scale: number,
-  maxWidth: number,
-): Line[] {
+  style: Style,
+) {
+  const scale = style.size / face.units
+  const maxWidth = style.maxWidth ?? Infinity
   const lines: Line[] = []
-  for (const paragraph of text.split(/\r\n|[\r\n]/u)) {
+  let widest = 0
+  for (const paragraph of text ? text.split(/\r\n|[\r\n]/u) : []) {
     const glyphs: Glyph[] = []
     for (const char of paragraph) {
       glyphs.push({ id: map(char.codePointAt(0) ?? 0), space: char === ' ' })
@@ -84,11 +87,16 @@ function layout(
         width += advance
         next = end + 1
       }
+      widest = Math.max(widest, width)
       lines.push({ glyphs, start, end, width })
       start = next
     } while (start < glyphs.length)
   }
-  return lines
+  const emHeight = (face.ascent - face.descent) * scale
+  const lineHeight = style.lineHeight ?? Math.max(1, emHeight + face.gap * scale)
+  const boxHeight = text ? Math.ceil(emHeight + (lines.length - 1) * lineHeight) : 0
+  const boxWidth = text ? Math.ceil(style.maxWidth ?? widest) : 0
+  return { lines, scale, lineHeight, boxHeight, boxWidth, widest }
 }
 
 const anchor = (space: number, gravity: string, start: string, end: string) =>
@@ -161,6 +169,20 @@ export async function loadFontAsync(input: Uint8Array | ArrayBuffer): Promise<Te
   return createFont(root.tag(0) === 'wOFF' ? await woffTables(root) : fontTables(root))
 }
 
+/**
+ * Measure the layout used by image.text() without allocating an image or drawing glyphs.
+ * Width follows glyph advances, so ink can extend beyond the measured box. A single
+ * wide glyph can exceed maxWidth. Empty text returns zero for every field.
+ */
+export function measureText(value: string, options: TextOptions): TextMeasurement {
+  const prepare = options?.font?.[prepareText]
+  if (typeof prepare !== 'function') throw invalidInput('Expected a loaded font')
+  const label = prepare(value, options)
+  if (typeof label?.measure !== 'function')
+    throw unsupportedOperation('This font provider does not support text measurement')
+  return label.measure()
+}
+
 function createFont(tables: ReadonlyMap<string, Table>): TextFont {
   const face = readFace(tables)
   const map = characterMap(required(tables, 'cmap'), face.glyphs)
@@ -180,15 +202,7 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
   ): TextMask | undefined {
     const opacity = (style.opacity * (style.color & 255)) / 255
     if (!value || !opacity) return undefined
-    const scale = style.size / face.units
-    const lines = layout(value, face, map, kern, scale, style.maxWidth ?? Infinity)
-    let boxWidth = style.maxWidth ?? 0
-    if (style.maxWidth === undefined)
-      for (const line of lines) boxWidth = Math.max(boxWidth, line.width)
-    boxWidth = Math.ceil(boxWidth)
-    const emHeight = (face.ascent - face.descent) * scale
-    const lineHeight = style.lineHeight ?? Math.max(1, emHeight + face.gap * scale)
-    const boxHeight = Math.ceil(emHeight + (lines.length - 1) * lineHeight)
+    const { lines, scale, lineHeight, boxHeight, boxWidth } = layout(value, face, map, kern, style)
     const left = origin?.x ?? style.left ?? anchor(width - boxWidth, style.gravity, 'west', 'east')
     const top = style.top ?? anchor(height - boxHeight, style.gravity, 'north', 'south')
     let x0 = width,
@@ -320,6 +334,10 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
       const style = validatedStyle(options)
       return Object.freeze({
         type: 'text',
+        measure() {
+          const { widest, boxHeight, lines, boxWidth } = layout(value, face, map, kern, style)
+          return { width: Math.ceil(widest), height: boxHeight, lineCount: lines.length, boxWidth }
+        },
         render: (width: number, height: number, limits: ImageLimits, format: PixelFormat) =>
           render(value, style, width, height, limits, format, origin),
       })

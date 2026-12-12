@@ -1,0 +1,99 @@
+---
+import config from '../../../../examples/astro-image-service/astro.config.ts?raw'
+import service from '../../../../examples/astro-image-service/src/jpeg-service.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const setup = `git clone --depth 1 --filter=blob:none --sparse https://github.com/a-r-d/PureJsImage.git
+git -C PureJsImage sparse-checkout set examples/astro-image-service
+cp -R PureJsImage/examples/astro-image-service astro-demo
+cd astro-demo
+npm install
+curl -fsS https://purejsimage.com/assets/readme/whole-slide-viewer.jpg -o src/photo.jpg
+npm run build
+HOST=127.0.0.1 PORT=4321 npm start`
+
+const usage = [
+  '---',
+  "import { getImage } from 'astro:assets'",
+  "import photo from '../photo.jpg'",
+  '',
+  "const width = Astro.url.searchParams.get('size') === 'small' ? 160 : 320",
+  "const image = await getImage({ src: photo, width, format: 'jpeg', quality: 80 })",
+  "if (image.attributes.width !== width) throw new Error('Unexpected thumbnail width')",
+  '---',
+  '<img src={image.src} {...image.attributes} alt="Slide viewer" />',
+].join('\n')
+---
+<SiteLayout
+  title="Serve Astro JPEG thumbnails without Sharp at runtime"
+  description="Keep Sharp for prerendered pages and resize local JPEGs with PureJsImage on Astro’s Node server. Run a working example with native addons disabled."
+  canonical="https://purejsimage.com/guides/astro-image-service/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Astro</p>
+      <h1>Serve Astro JPEG thumbnails without Sharp at runtime</h1>
+      <p class="page-lede">Call Astro’s <code>getImage()</code> on a static page and an on-demand page. Choose a different image service for each.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Astro image service"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#run">Run the example</a>
+        <a href="#config">Split the services</a>
+        <a href="#runtime">Serve the thumbnails</a>
+        <a href="#limits">Limits and errors</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Set <code>image.service.build</code> to Sharp and <code>image.service.runtime</code> to a local PureJsImage service. The example below serves two JPEG sizes on Astro’s Node server with native addons disabled. Use it when you control the source photo and know which sizes you need.</p>
+        </section>
+
+        <section id="run">
+          <h2>Run the built Astro server</h2>
+          <p>Use Node.js 24.16 or later and Git in a new folder. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/astro-image-service">example project</a> uses Astro 7.5.1, <code>@astrojs/node</code> 11.2.0 and PureJsImage 0.21.0.</p>
+          <RecipeCode id="astro-setup" label="Terminal" code={setup} />
+          <p>Open <code>http://127.0.0.1:4321/</code> and follow the links. We tested all three pages with the same <a href="/assets/readme/whole-slide-viewer.jpg">1400 × 864 JPEG</a>.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Page</th><th>When Astro makes the image</th><th>JPEG dimensions</th><th>Bytes</th></tr></thead>
+            <tbody>
+              <tr><td><code>/</code></td><td>On request, with PureJsImage</td><td>320 × 197</td><td>16,784</td></tr>
+              <tr><td><code>/?size=small</code></td><td>On request, with PureJsImage</td><td>160 × 99</td><td>4,734</td></tr>
+              <tr><td><code>/static/</code></td><td>At build time, with Sharp</td><td>240 × 148</td><td>9,604</td></tr>
+            </tbody>
+          </table></div>
+          <p>Open the browser’s Network panel. The first two pages load an image from <code>/_image</code>. The static page loads a file from <code>/_astro/</code>. Astro uses the build service during development, so run <code>npm run build</code> and <code>npm start</code> to test the runtime service.</p>
+        </section>
+
+        <section id="config">
+          <h2>Split the build and runtime services</h2>
+          <p>Set both <a href="https://docs.astro.build/en/reference/configuration-reference/#imageservice">image service entries</a> in your Astro config. This example uses the <a href="https://docs.astro.build/en/guides/integrations-guide/node/">standalone Node adapter</a> at the site root. The runtime setting affects every on-demand page, so check which images those pages use before you switch.</p>
+          <RecipeCode id="astro-config" label="astro.config.ts" code={config} />
+          <p>The build and tests use native tools. The start script runs <code>node --no-addons dist/server/entry.mjs</code>. Keep PureJsImage and the Astro server packages available to Node. The example installs them as dev dependencies, so pruning those dependencies would break the server.</p>
+        </section>
+
+        <section id="runtime">
+          <h2>Serve two sizes of an imported JPEG</h2>
+          <p>Save a public sRGB photo as <code>src/photo.jpg</code>. Use a source at least 320 pixels wide after <a href="/blog/sideways-phone-photos/">EXIF orientation</a>. Astro publishes the original file, including its metadata. Remove private information before you build.</p>
+          <RecipeCode id="astro-page" label="src/pages/index.astro" code={usage} />
+          <p>The <a href="https://docs.astro.build/en/reference/image-service-reference/">local image service</a> creates a URL for each width. It accepts only those exact query strings and gives Astro the imported file path. A visitor cannot choose a remote source, another local file or an arbitrary transform.</p>
+          <RecipeCode id="astro-service" label="src/jpeg-service.ts" code={service} />
+          <p>The service uses Astro’s rounded height and passes both dimensions to <code>resize()</code>. For a 640 × 427 photo, Astro sets the HTML size to 320 × 213. Calculating the height again from a scale factor can give 214. Both target dimensions must fit the oriented source before the service resizes it.</p>
+          <p>The URL includes the source filename with its content hash. Astro sends a one-year cache lifetime. Change the version in <code>query()</code> when you change the encoder settings or upgrade PureJsImage.</p>
+        </section>
+
+        <section id="limits">
+          <h2>Limits and errors</h2>
+          <ul>
+            <li>The service accepts widths of 160 or 320 pixels at JPEG quality 80. It keeps the aspect ratio and rejects output heights outside 1 to 960 pixels. It does not support cropping, other formats or responsive width lists.</li>
+            <li>An unknown query returns HTTP 400. A missing source returns 404. A damaged file or a file over 12,000,000 bytes or 24,000,000 pixels can cause a 500 response.</li>
+            <li>Astro reads the local file into memory before the runtime limits apply. Use known assets here. For user uploads, see <a href="/guides/image-endpoints/">how to limit the request body before decoding</a>.</li>
+          </ul>
+          <p>Run <code>npm test</code> to build a temporary site with a rotated JPEG, decode the served thumbnails and test rejected requests. This example covers the Node adapter. Other adapters can use different image endpoints and storage.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
