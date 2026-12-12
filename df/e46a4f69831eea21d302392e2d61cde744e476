@@ -1,0 +1,81 @@
+docs-astro/src/pages/compress-image-before-upload.astro
+  s_a173871104c730::t_7b7f592429ee94 97,113
+  s_a173871104c730::t_d7f504e5c188d1 4-5,26-29,31-37,39-41,47-50,65,103-109
+  s_a173871104c730::t_e92e3ed6c15346 30,38,42-46,125
+registry-submissions/biotools-purejsimage.json
+  s_a173871104c730::t_4d2d56eb3ddc88 6
+  s_a173871104c730::t_cb87b461c65585 5,154,156,159,161,178,188,190-191
+docs-astro/src/pages/blog/index.astro
+  s_a173871104c730::t_6c732f11ec613e 1-27
+CONTRIBUTING.md
+  s_a173871104c730::t_7b7f592429ee94 52-67
+docs-astro/src/pages/guides.astro
+  s_a173871104c730::t_7b7f592429ee94 299
+tests/software-metadata.test.ts
+  s_a173871104c730::t_cb87b461c65585 29,45-49,72,75-76
+docs/developer-adoption.md
+  s_a173871104c730::t_7b7f592429ee94 61,122-160
+README.md
+  s_a173871104c730::t_cb87b461c65585 951-959
+docs-astro/src/pages/contributing.astro
+  s_a173871104c730::t_7b7f592429ee94 32
+benchmark/generated/package-metrics.json
+  s_a173871104c730::t_354c31867b56c4 179
+.github/workflows/ci.yml
+  s_a173871104c730::t_b5cf2e5ac5dfc2 56,62,69
+docs-astro/src/pages/third-party-notices.astro
+  s_a173871104c730::t_7b7f592429ee94 11
+.github/workflows/imazen-corpus.yml
+  s_a173871104c730::t_4d2d56eb3ddc88 19-20,80
+registry-submissions/README.md
+  s_a173871104c730::t_4d2d56eb3ddc88 20-21
+  s_a173871104c730::t_cb87b461c65585 3-5,17-19,33,66-68,70,72-74,88,91,93-97,103,118-119,129,141,179-181
+examples/jpeg-upload/measure.ts
+  s_a173871104c730::t_6c732f11ec613e 1-31
+CHANGELOG.md
+  s_a173871104c730::t_dc99e8c6075d6e 7-17
+examples/jpeg-upload/README.md
+  s_a173871104c730::t_d7f504e5c188d1 3-5,10-11,20
+docs-astro/src/pages/blog/jpeg-file-size.astro
+  s_a173871104c730::t_6c732f11ec613e 1-6,16-72
+  s_a173871104c730::t_1c121b0b5ec306 7-15
+docs-astro/public/llms.txt
+  s_a173871104c730::t_6c732f11ec613e 14
+.github/workflows/pages.yml
+  s_a173871104c730::t_134aa28bbb868e 7
+codemeta.json
+  s_a173871104c730::t_cb87b461c65585 34-39
+CITATION.cff
+  s_a173871104c730::t_cb87b461c65585 12-19
+examples/jpeg-upload/package.json
+  s_a173871104c730::t_d7f504e5c188d1 1-13
+docs-astro/src/components/SiteFooter.astro
+  s_a173871104c730::t_cb87b461c65585 35
+  s_a173871104c730::t_7b7f592429ee94 42
+  s_a173871104c730::t_6c732f11ec613e 41
+docs-astro/src/pages/resize-image-nodejs.astro
+  s_a173871104c730::t_4d2d56eb3ddc88 19-43,83,104-108
+  s_a173871104c730::t_83bbb45fea2f39 109
+docs-astro/src/scripts/recipe-events.ts
+  s_a173871104c730::t_6c732f11ec613e 9
+docs-astro/src/data/documentation-data.json
+  s_a173871104c730::t_391713557d2d4d 129
+docs-astro/src/data/package-metrics.json
+  s_a173871104c730::t_b84748c7afb4df 179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "dfe46a4f69831eea21d302392e2d61cde744e476",
+  "prompts": {},
+  "sessions": {
+    "s_a173871104c730": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26732-3620-7013-9775-0433ea026687",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
