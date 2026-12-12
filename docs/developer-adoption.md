@@ -1,0 +1,160 @@
+# Developer adoption and organic search
+
+The first goal is for a developer to find a specific solution, run it with a
+real file and keep it in a project. The second is to learn which jobs keep
+bringing developers back. Changes to the library should follow evidence of
+missing functionality, high memory use or poor output on those jobs.
+
+## Baseline and measurement
+
+Start the experiment clock on deployment. Save the deployment date, commit and
+exact URL in the experiment log. Keep private analytics exports outside git.
+
+- The [npm download count](https://api.npmjs.org/downloads/point/2026-11-13:2026-12-10/purejsimage)
+  was 15,661 from November 13 to December 10, 2026, compared with
+  [16,721 in the previous 28 days](https://api.npmjs.org/downloads/point/2026-10-16:2026-11-12/purejsimage).
+  CI and repeated installs can affect these counts. Do not use them to count users.
+- On December 12 the [sitemap](https://purejsimage.com/sitemap-index.xml) listed
+  35 unique URLs. The raw pixels, guides, demo and API URLs returned HTTP 200
+  with matching canonical URLs. The [robots file](https://purejsimage.com/robots.txt)
+  allowed crawling. Check indexing separately in Search Console.
+- Before drawing conclusions, check the domain and HTTPS URL-prefix properties
+  in [Search Console](https://search.google.com/search-console). Confirm the
+  sitemap was read and inspect the indexed URL and Google-selected canonical for
+  each guide. Save the Pages and Queries exports for the same complete 28 days.
+  Split brand variations such as PureJsImage and pure js image from task queries.
+  Keep unreported queries separate. Record clicks, impressions and position by page.
+- In GA4 use landing page and session source/medium, filtered to organic search.
+  Keep first-user acquisition separate. Record sessions, engaged sessions and
+  distinct sessions with a sample result, successful copy or project link click.
+  Check the same URL with direct, referral and search traffic separately.
+- For actual adoption, review new public projects importing the package, repeat
+  releases of dependents and voluntary reports of use. Exclude forks, mirrors,
+  lockfile-only mentions and our own projects. Record a link, task and date for
+  each independent example. Never add telemetry to the package.
+
+## Search topics and experiments
+
+Treat every query as a hypothesis. A developer's question can establish a use
+case. It cannot establish search volume. Follow the [Google Search starter
+guide](https://developers.google.com/search/docs/fundamentals/seo-starter-guide)
+for titles, internal links and useful content. Keep related variants together.
+
+| Task and possible query | Primary destination | Result to verify | Next decision |
+| --- | --- | --- | --- |
+| Compress a JPEG to 500 KB before upload in JavaScript | [Upload guide](https://purejsimage.com/compress-image-before-upload/) | Decode the saved image and check its byte count. Show failure when the target cannot be met. | If many people try the sample but skip the code, test a short form integration above the detailed example. |
+| Resize an image in Node.js without native modules, resize a Buffer in Lambda | [Thumbnail guide](https://purejsimage.com/resize-image-nodejs/) | Compare file, Buffer and binary handler output locally. | If deployment questions recur, publish a tested deployment example with costs and runtime versions. |
+| Turn an RGBA Uint8Array into PNG, resize Canvas ImageData | [Raw pixels](https://purejsimage.com/raw-pixels/) | Export a PNG, verify pixel values and copy a working example. | If stride, alpha or color space is confusing, add a small before and after example. |
+| Convert an image in a Web Worker, keep the UI responsive | [Browser guide](https://purejsimage.com/guides/#browser) | Show transfer ownership, cancellation, measured input lag and output parity. | Build a standalone example if worker queries or support requests justify it. |
+| Crop a profile picture, reduce a transparent PNG | [Recipes](https://purejsimage.com/guides/#recipes) | Compare focal point and automatic crops, or lossless and palette output on the same file. | Promote the most requested task after validating the quality tradeoff. |
+
+Two examples of the problems behind the first guides are [client-side
+compression](https://stackoverflow.com/questions/14672746/how-to-compress-an-image-via-javascript-in-the-browser)
+and [native image module deployment on Lambda](https://stackoverflow.com/questions/78987391/how-to-use-sharp-in-aws-lambda-function-i-keep-getting-errors-node-js-for-im).
+Developers who already have a working native installation may prefer it.
+Compare the same dimensions, orientation, output quality, memory and cold
+start before recommending a migration.
+
+## Site events
+
+The existing site tag can receive five actions on the home page, guides index,
+raw pixels, upload and resize guides and the JPEG experiment. No extra analytics library is required.
+Custom parameters contain the allowlisted page path only. Keep image contents,
+file names, sizes, clipboard text, form values and exceptions out of the events.
+A sample result on the upload page counts only when the built-in sample was used.
+The file picker works without analytics. The JPEG XL tools keep analytics off.
+
+| Event | When it counts |
+| --- | --- |
+| `demo_success` | A user changes the pixel demo and receives a new PNG, or compresses the built-in JPEG and the preview decodes. Initial renders do not count. |
+| `install_copy` | The clipboard accepts the installation commands. |
+| `example_copy` | The clipboard accepts a recipe or example command. |
+| `npm_click` | A visitor follows a package link. |
+| `github_click` | A visitor follows a project link, including examples or issues. |
+
+After deployment verify each action in the site's analytics debug view with a
+sample, then exclude the test session. Do not count automatic outbound clicks
+again. Divide sessions with at least one action by eligible landing sessions
+on that page. Keep each action separate. Report counts alongside ratios.
+A copy or a click cannot tell us if the package ran successfully.
+
+## Distribution and feedback
+
+1. **First week.** Run each starter from a clean folder against the published npm
+   version. Link the task from the homepage, guides, README and machine-readable
+   guide. Check mobile layouts, keyboard navigation and working links. Check
+   that the README appears on npm after the next release. Recheck the sitemap
+   and indexing for new pages. The build already generates the sitemap and the
+   Pages workflow submits URLs to IndexNow when configured.
+2. **Weeks two to four.** Look for recent unresolved questions with a precise
+   input, desired output and deployment constraint. Read the thread, project
+   rules and accepted workarounds. Reproduce the problem with a public fixture.
+   Offer a direct fix in the existing tool first when available. Mention the
+   maintainer relationship and limits if a PureJsImage example genuinely adds
+   value. Keep drafts private for review. Avoid duplicate replies, cross-posts,
+   unsolicited promotion, closed discussions and unsupported format promises.
+   Ask willing users what they ran, where it failed and whether they kept it.
+3. **Days 28 and 56.** Compare complete 28-day windows for existing pages. For a
+   new guide use its first 28 days as baseline. If impressions are scarce, first
+   examine indexing and query coverage. If impressions increase but clicks stay
+   flat at similar positions, test one title or first answer. If readers reach
+   the page but do not complete a task, reproduce the first failure on mobile
+   and in a fresh project. Below 20 organic sessions per page, report counts
+   and collect examples of friction before ranking conversion rates.
+4. **Days 57 to 90.** Pick one follow-up from repeated questions, search queries
+   and independent usage. Prioritize a tested framework example or migration
+   path over another broad comparison page. For each migration document the API
+   mapping, unsupported operations, input limits and a reproducible comparison.
+   Ask for permission before featuring a user's project. Keep one canonical guide
+   per job and merge overlapping pages if they attract the same queries.
+
+## Experiment log
+
+| Change | Status | Evidence needed next |
+| --- | --- | --- |
+| Raw pixels and Canvas | Available in 0.21.0 | Check queries and user-initiated saves or copies. |
+| JPEG upload and Node thumbnail guides, links and site events | Prepared for review | Record deployed commit and date, verify examples and events on the live site. |
+| Community support | Research only | Keep a private list of open threads, test results, solutions already offered and reasons to skip. |
+
+For each review record the URL, window, source, counts, one observation, one
+change and the next review date. Mark inaccessible reports as unknown. Keep
+the observations separate from proposed explanations.
+
+## What to publish next
+
+- **Guides** answer a task. Check the browser starter on StackBlitz after merge,
+  then use the [Uppy integration](https://purejsimage.com/compress-image-before-upload/#uppy)
+  to show upload limits and retry behavior. Verify the actual file that reaches
+  the uploader. For a static site generator, show how to build a responsive
+  image set and use each output's measured width in the HTML.
+- **The [blog](https://purejsimage.com/blog/)** answers a question with a
+  reproducible experiment. Start with the JPEG that grew at quality 90. Next
+  measure worker startup and UI responsiveness on the same input, or inspect
+  actual output types when a browser cannot export WebP. Link to existing
+  guides and benchmark tables. Publish only when the input, commands, output
+  and limits are available. Check how often readers continue to a working
+  example. Add a feed once there is a second experiment to follow.
+- **Distribution** starts with one working example per audience. After checking
+  live URLs, offer a concise, disclosed technical write-up to a relevant editor.
+  [Node Weekly](https://nodeweekly.com/issues/649) has covered JavaScript image
+  libraries. [Console](https://console.dev/selection-criteria) reviews tools.
+  For microscopy, refresh the existing [bio.tools record](https://bio.tools/purejsimage)
+  before considering [BIII](https://biii.eu/howtocurate) or the
+  [OME-NGFF tools list](https://ngff.openmicroscopy.org/resources/tools/index.html).
+  Check the scope and maintainer rules for each listing. Record referrals,
+  runnable examples and independent integrations separately.
+
+## A first contribution
+
+Offer a scoped task with a public fixture, exact command, expected result and
+a named reviewer. Link [the setup instructions](../CONTRIBUTING.md#tests-and-benchmarks).
+Answer setup questions, record where time went and improve the instructions.
+Try one mentored task before sponsoring work. If a specific gap remains,
+agree on the deliverable, reviewer, budget, deadline and payment terms with
+one contributor before they start. Pay for a verifiable contribution. Keep
+promotion, stars and endorsements out of the agreement.
+
+Review after 30 days. Count first-time authors, completed changes, time to
+first review, maintenance effort and contributors who chose a second task.
+Keep paid and unpaid work separate. If several people get stuck on setup,
+fix that before adding more tasks.

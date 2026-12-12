@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { verifyJpegXlLumaContexts } from './jpegxl-luma-contexts.ts'
+import { lumaResults } from './jpegxl-parity.ts'
 
 /**
  * Registers the effort-9 luma and spatial context cases for synchronous or asynchronous
@@ -12,6 +13,7 @@ export const defineJpegXlLumaContextTests = (asynchronous: boolean): void => {
       const preceding = await verifyJpegXlLumaContexts(asynchronous, 'limit')
       const median = await verifyJpegXlLumaContexts(asynchronous, 'group-limit')
       const selected = await verifyJpegXlLumaContexts(asynchronous)
+      if (asynchronous) expect([preceding, median, selected]).toEqual(lumaResults)
       expect(preceding.hits).toBe(2)
       expect(preceding.groupHits).toBe(0)
       expect(median.hits).toBe(2)

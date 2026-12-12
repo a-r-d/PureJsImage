@@ -1,0 +1,27 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro'
+---
+<SiteLayout title="JavaScript image processing experiments | PureJsImage blog"
+  description="Run the same image processing experiments as the PureJsImage team with sample files, JavaScript code and measured results."
+  canonical="https://purejsimage.com/blog/">
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow">PureJsImage blog</p>
+      <h1>Image processing experiments</h1>
+      <p class="page-lede">Each experiment includes the input, the code and the results so you can try it on your own images.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="More resources"><div class="nav-group">
+        <strong>Related</strong><a href="/guides/">Practical guides</a><a href="/performance/">Benchmarks</a>
+      </div></nav>
+      <article class="content">
+        <section>
+          <p class="eyebrow">JPEG · PureJsImage 0.21.0</p>
+          <h2><a href="/blog/jpeg-file-size/">Why did a 232 KB JPEG grow to 319 KB?</a></h2>
+          <p>Compare seven quality settings on one screenshot. Then try four upload limits and see when a smaller image helps.</p>
+          <a href="/blog/jpeg-file-size/">Run the JPEG experiment</a>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

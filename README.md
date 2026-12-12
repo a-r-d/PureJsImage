@@ -32,6 +32,16 @@
 <p><a href="https://ard.ninja/blog/2026-08-20-why-i-started-building-purejsimage/">Why I started building PureJsImage</a></p>
 </div>
 
+## Start with an image
+
+Run `npm install purejsimage` in a Node.js 22 or newer project. Use the browser entry in a bundled web app.
+
+| Your input | Working example |
+| --- | --- |
+| File path or Buffer | [Make a JPEG thumbnail in Node.js or AWS Lambda](https://purejsimage.com/resize-image-nodejs/) |
+| Browser File or uploaded photo | [Fit a JPEG into 500 KB](https://purejsimage.com/compress-image-before-upload/) · [Starter project](https://github.com/a-r-d/PureJsImage/tree/main/examples/jpeg-upload) |
+| RGBA bytes, Canvas or ImageData | [Resize pixels and save a PNG](https://purejsimage.com/raw-pixels/) |
+
 Whole-slide viewing reads the tiles needed for a viewport where the source supports selective
 access. The screenshot records one session, not a promise that every operation reads the same fraction.
 
@@ -938,14 +948,15 @@ samples, or image processing without installing a native library.
 
 ## Citation
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22071814.svg)](https://doi.org/10.5281/zenodo.22071814)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22087667.svg)](https://doi.org/10.5281/zenodo.22087667)
 
-Use the metadata in [`CITATION.cff`](CITATION.cff) to cite PureJsImage. The file records the current
-software release, author, source repository, npm package, license, and project keywords in Citation
-File Format 1.2.0. The DOI for release 0.16.0 is
-[`10.5281/zenodo.22071815`](https://doi.org/10.5281/zenodo.22071815). Use
-[`10.5281/zenodo.22071814`](https://doi.org/10.5281/zenodo.22071814) to cite the project across all
-versions.
+Cite [PureJsImage 0.21.0](https://doi.org/10.5281/zenodo.25130571) with the
+metadata in [`CITATION.cff`](CITATION.cff). For the current release series use
+[the project DOI](https://doi.org/10.5281/zenodo.22087667). The earlier
+[0.16.0 archive](https://doi.org/10.5281/zenodo.22071815) has a separate DOI.
+
+Research resource identifier · [PureJsImage (RRID:SCR_028874)](https://scicrunch.org/resolver/SCR_028874)
+· [bio.tools entry](https://bio.tools/purejsimage)
 
 ## Development
 

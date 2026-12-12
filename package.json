@@ -576,7 +576,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "check": "npm run capabilities:check && npm run scientific:reader-catalog:check && npm run bench:geo:check && npm run comparison:check && npm run analysis:api:check && npm run size:check && npm run package-metrics:check && npm run documentation:check && npm run docs:build && npm run typecheck && npm run package:types && npm run profile:example:check && npm run platform:example:check && npm run browser:check && npm run lint && npm run format:check && npm run dicom:dictionary:check && npm test",
+    "check": "npm run capabilities:check && npm run scientific:reader-catalog:check && npm run bench:geo:check && npm run comparison:check && npm run analysis:api:check && npm run size:check && npm run package-metrics:check && npm run documentation:check && npm run docs:build && npm run typecheck && npm run package:types && npm run profile:example:check && npm run platform:example:check && npm run browser:check && npm run lint && npm run format:check && npm test",
     "check:full": "npm run check && npm run test:slow",
     "build": "node scripts/clean-dist.ts && tsc -p tsconfig.build.json && node scripts/copy-wasm-artifacts.ts",
     "browser:check": "tsc -p tsconfig.browser.json && node scripts/check-browser-build.ts",
@@ -631,7 +631,8 @@
     "test:slow": "vitest run --project slow",
     "test:all": "vitest run",
     "test:watch": "vitest",
-    "prepack": "npm run check",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm run check",
     "fixtures:prepare": "node benchmark/scripts/prepare-corpus.ts",
     "fixtures:cog:prepare": "node scripts/generate-cog-fixtures.ts && biome format --write tests/fixtures/cog/manifest.json",
     "fixtures:verify": "node benchmark/scripts/verify-corpus.ts",

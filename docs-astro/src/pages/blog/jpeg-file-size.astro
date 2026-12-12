@@ -1,0 +1,72 @@
+---
+import measure from '../../../../examples/jpeg-upload/measure.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const sample = '/assets/readme/whole-slide-viewer.jpg'
+const sizes = [
+  [45, 135043],
+  [60, 194155],
+  [75, 224378],
+  [80, 234956],
+  [85, 259043],
+  [90, 318616],
+  [95, 413573],
+] as const
+---
+<SiteLayout title="Why did my JPEG get bigger after compression? | PureJsImage"
+  description="A 232 KB JPEG grew to 319 KB at quality 90. Reproduce it in JavaScript and see what changes when you set a 100 KB upload limit instead."
+  canonical="https://purejsimage.com/blog/jpeg-file-size/">
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/blog/">PureJsImage blog</a> · JPEG</p>
+      <h1>Why did a 232 KB JPEG grow to 319 KB?</h1>
+      <p class="page-lede">We encoded one screenshot at seven quality settings. The dimensions stayed the same. The file sizes ranged from 135 KB to 414 KB.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="JPEG experiment"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#quality">Fixed quality</a><a href="#bytes">Fixed byte limit</a><a href="#run">Run the experiment</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>JPEG quality controls how much detail the encoder discards. Quality 90 can produce a larger file than the original, even though the new file cannot restore lost detail. If the original already meets your size, orientation and metadata requirements, keep it. For a strict upload limit, check the encoded byte count.</p>
+        </section>
+        <section id="quality">
+          <h2>Where the file got bigger</h2>
+          <p>Our input was a 1400 × 864 screenshot weighing 231,879 bytes. The encoder starts from decoded pixels. It can spend extra bytes preserving artifacts left by the first encode. Different encoders can also use different settings for the same quality number.</p>
+          <img src={sample} alt="The whole-slide viewer screenshot used for the JPEG size test" width="1400" height="864" loading="lazy" />
+          <p>We kept the dimensions fixed and changed only the quality setting. Here, 1 KB means 1,000 bytes.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Quality</th><th>JPEG bytes</th><th>Change from original</th></tr></thead>
+            <tbody>{sizes.map(([quality, bytes]) => <tr><td>{quality}</td><td>{bytes.toLocaleString('en-US')}</td><td>{bytes > 231879 ? '+' : ''}{((bytes / 231879 - 1) * 100).toFixed(1)}%</td></tr>)}</tbody>
+          </table></div>
+          <p>Quality 75 saved 7,501 bytes. Quality 80 already exceeded the original. That crossover is specific to this screenshot and encoder. Try a photo from your camera before choosing a default.</p>
+        </section>
+        <section id="bytes">
+          <h2>What happens with a 100 KB limit?</h2>
+          <p>We let <code>encodeToSize()</code> try qualities from 90 down to 45, with a fallback width of 640 pixels. Even quality 45 took 135,043 bytes at full size. Reducing the width let the encoder use quality 90 again.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Limit</th><th>Dimensions</th><th>Quality</th><th>Bytes</th><th>Attempts</th></tr></thead>
+            <tbody>
+              <tr><td>500 KB</td><td>1400 × 864</td><td>90</td><td>318,616</td><td>1</td></tr>
+              <tr><td>200 KB</td><td>1400 × 864</td><td>63</td><td>199,494</td><td>10</td></tr>
+              <tr><td>100 KB</td><td>640 × 395</td><td>90</td><td>87,677</td><td>3</td></tr>
+              <tr><td>50 KB</td><td>640 × 395</td><td>70</td><td>49,301</td><td>10</td></tr>
+            </tbody>
+          </table></div>
+          <p>At 500 KB we could have kept the original and saved 86,737 bytes. At 100 KB, inspect small text before accepting the thumbnail. If you must preserve dimensions, omit <code>fallbackWidth</code> and handle <code>LIMIT_EXCEEDED</code> when the file cannot fit.</p>
+          <p>These limits cover the JPEG alone. Leave room for the rest of the form if the server caps the whole request.</p>
+        </section>
+        <section id="run">
+          <h2>Run the experiment</h2>
+          <p>We used Node.js 24.16.0 and PureJsImage 0.21.0. <a href={sample} download="photo.jpg">Download the original JPEG</a> as <code>photo.jpg</code>. Save this code beside it as <code>measure.mjs</code>.</p>
+          <RecipeCode id="measure-code" label="measure.mjs" code={measure} />
+          <RecipeCode id="measure-command" label="Terminal" code={'npm install purejsimage@0.21.0\nnode measure.mjs'} />
+          <p>Or <a href="/compress-image-before-upload/#try">try the same screenshot in your browser</a>. Choose 500 KB first, then 100 KB. Compare the preview and the reported dimensions before saving.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

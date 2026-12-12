@@ -14,6 +14,8 @@
     "verbatimModuleSyntax": true,
     "types": ["node"],
     "paths": {
+      "purejsimage/browser": ["./src/browser.ts"],
+      "purejsimage/codecs/jpeg": ["./src/codec-entries/jpeg.ts"],
       "purejsimage/worker": ["./src/worker.ts"],
       "purejsimage/smart-crop": ["./src/smart-crop.ts"],
       "purejsimage/encode-to-size": ["./src/encode-to-size.ts"],
@@ -89,6 +91,7 @@
   "include": [
     "src/**/*.ts",
     "docs-astro/src/**/*.ts",
+    "examples/jpeg-upload/**/*.ts",
     "benchmark/**/*.ts",
     "browser-tests/**/*.ts",
     "playwright.config.ts",

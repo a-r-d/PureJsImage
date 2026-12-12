@@ -12,6 +12,7 @@ import {
   losslessPatchFixture,
   verifyLosslessPatchFixture,
 } from './helpers/jpegxl-lossless-patches.ts'
+import { patchResults } from './helpers/jpegxl-parity.ts'
 import { verifySmallGroupPatch } from './helpers/jpegxl-small-groups.ts'
 
 const colorSemantics = {
@@ -136,8 +137,7 @@ describe('JPEG XL document reference patches', () => {
     'selects exact patches on a colored flat background through the public %s encoder',
     async (format) => {
       const result = await verifyLosslessPatchFixture(format, 'flat')
-      expect(result.samples).toBe(512 * 512 * (format === 'rgba8' ? 4 : 3))
-      expect(result.ownedLive).toBe(0)
+      expect(result).toEqual(patchResults[format].flat)
     },
     60_000,
   )
@@ -185,8 +185,7 @@ describe('JPEG XL document reference patches', () => {
     'selects exact repeated patches through the public %s encoder',
     async (format) => {
       const result = await verifyLosslessPatchFixture(format)
-      expect(result.ownedLive).toBe(0)
-      expect(result.samples).toBe(512 * 512 * (format === 'rgba8' ? 4 : 3))
+      expect(result).toEqual(patchResults[format].pale)
     },
     // Allow Node 22 CI headroom while this exact search shares the full suite.
     120_000,

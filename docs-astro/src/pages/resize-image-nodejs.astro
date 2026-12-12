@@ -1,0 +1,128 @@
+---
+import thumbnail from '../../../examples/jpeg-upload/thumbnail.ts?raw'
+import RecipeCode from '../components/RecipeCode.astro'
+import SiteLayout from '../layouts/SiteLayout.astro'
+
+const cli = `import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+
+const input = process.argv[2]
+if (!input) throw new Error('Pass a JPEG path')
+const images = createImageLibrary([jpegCodec])
+const image = await images.open(input, {
+  limits: { maxInputBytes: 12_000_000, maxPixels: 24_000_000 },
+})
+await image.autoOrient()
+  .resize({ width: 320, height: 320, fit: 'inside', withoutEnlargement: true })
+  .jpeg({ quality: 82 })
+  .toFile('thumb.jpg')`
+const responsive = `import { writeFile } from 'node:fs/promises'
+import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { webpCodec } from 'purejsimage/codecs/webp'
+import { variants } from 'purejsimage/variants'
+
+const images = createImageLibrary([jpegCodec, webpCodec])
+const photo = (await images.open('photo.jpg')).autoOrient()
+const files = await variants(photo, {
+  small: { width: 480, format: 'webp', withoutEnlargement: true },
+  medium: { width: 960, format: 'webp', withoutEnlargement: true },
+  wide: { width: 1440, format: 'webp', withoutEnlargement: true },
+  fallback: { width: 960, format: 'jpeg', withoutEnlargement: true },
+})
+
+const candidates = new Map()
+for (const bytes of [files.small, files.medium, files.wide]) {
+  const { width } = await (await images.open(bytes)).metadata()
+  if (candidates.has(width)) continue
+  const path = 'photo-' + width + '.webp'
+  await writeFile(path, bytes)
+  candidates.set(width, path + ' ' + width + 'w')
+}
+await writeFile('fallback.jpg', files.fallback)
+console.log([...candidates.values()].join(', '))`
+const handler = `import { ImageError } from 'purejsimage'
+import { thumbnail } from './thumbnail.js'
+
+export async function handler(event: { body: string, isBase64Encoded: boolean }) {
+  if (!event.isBase64Encoded || typeof event.body !== 'string') {
+    return { statusCode: 400, body: 'Expected a base64 JPEG body' }
+  }
+  if (event.body.length > 16_000_000) {
+    return { statusCode: 413, body: 'Image too large' }
+  }
+  try {
+    const jpeg = await thumbnail(Buffer.from(event.body, 'base64'))
+    return {
+      statusCode: 200,
+      headers: { 'content-type': 'image/jpeg' },
+      isBase64Encoded: true,
+      body: Buffer.from(jpeg.buffer, jpeg.byteOffset, jpeg.byteLength).toString('base64'),
+    }
+  } catch (error) {
+    if (!(error instanceof ImageError)) throw error
+    return {
+      statusCode: error.code === 'LIMIT_EXCEEDED' ? 413 : 400,
+      body: 'Cannot resize this image',
+    }
+  }
+}`
+---
+<SiteLayout title="Resize an image in Node.js without native addons | PureJsImage"
+  description="Make JPEG thumbnails from a file or Buffer in Node.js. Copy a JavaScript example or use the TypeScript handler for binary uploads in AWS Lambda."
+  canonical="https://purejsimage.com/resize-image-nodejs/" current="guides/">
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow">Node.js image processing</p>
+      <h1>Resize a JPEG in Node.js without native addons</h1>
+      <p class="page-lede">Read a file or a Buffer, apply the camera orientation and make a thumbnail that fits inside 320 × 320 pixels.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Thumbnail examples"><div class="nav-group">
+        <strong>On this page</strong><a href="#file">File to file</a><a href="#buffer">Buffer to Buffer</a>
+        <a href="#srcset">Responsive images</a><a href="#lambda">AWS Lambda</a><a href="#crop">Fit or crop</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>In Node.js 22 or later, register <code>jpegCodec</code> and use <code>resize()</code> with <code>fit: 'inside'</code> to preserve the aspect ratio. Write a file with <code>toFile()</code> or get a Node.js Buffer with <code>toBuffer()</code>. The default pipeline runs in JavaScript.</p>
+        </section>
+        <section id="file">
+          <h2>Resize a JPEG file with JavaScript</h2>
+          <p>In an empty folder, save the example as <code>resize.mjs</code>. Bring your own JPEG or <a href="../assets/readme/whole-slide-viewer.jpg" download="photo.jpg">download the sample screenshot</a> as <code>photo.jpg</code>.</p>
+          <RecipeCode id="install-code" label="Terminal" code="npm install purejsimage" />
+          <RecipeCode id="resize-file" label="resize.mjs" code={cli} />
+          <RecipeCode id="resize-run" label="Run the script" code="node resize.mjs photo.jpg" />
+          <p>Open <code>thumb.jpg</code>. A 1200 × 800 landscape photo becomes 320 × 213. A 200 × 200 icon stays at 200 × 200. Use a fresh output path to avoid replacing a file you need.</p>
+        </section>
+        <section id="buffer">
+          <h2>Resize a Buffer in memory</h2>
+          <p>Use this TypeScript function when your app already has the uploaded bytes. A Node Buffer is a Uint8Array, so you can pass it directly. The library is created once and reused across calls.</p>
+          <RecipeCode id="resize-buffer" label="thumbnail.ts" code={thumbnail} />
+          <p>Keep the input available until encoding finishes. The example rejects inputs above 12 MB or 24 megapixels. Set a request size limit before reading the body into memory.</p>
+        </section>
+        <section id="srcset">
+          <h2>Generate responsive images and a WebP srcset at build time</h2>
+          <p>Run <code>node responsive.mjs</code> beside <code>photo.jpg</code> in a fresh output folder. This writes a JPEG fallback and up to three WebP files. Use the printed list as the <code>srcset</code> of a WebP source in a picture element.</p>
+          <RecipeCode id="resize-srcset" label="responsive.mjs" code={responsive} />
+          <p>The sample is 1400 pixels wide. Asking for 1440 with enlargement disabled produces a 1400-pixel file. Use <code>1400w</code> in the markup. When two sizes produce the same width, keep one entry.</p>
+        </section>
+        <section id="lambda">
+          <h2>Resize an image in AWS Lambda</h2>
+          <p>This handler expects a binary JPEG request delivered as base64 in a proxy event. Compile both TypeScript files to ESM, deploy them with PureJsImage and configure your HTTP integration for binary responses. Multipart uploads need a separate parser.</p>
+          <RecipeCode id="lambda-handler" label="handler.ts" code={handler} />
+          <p>Base64 adds about a third to the file size. Keep the request below your service limits. For larger inputs, read the object from storage instead. See <a href="../guides/#lambda">Lambda memory measurements</a> and <a href="../performance/">benchmark comparisons with Sharp and Jimp</a>.</p>
+        </section>
+        <section id="crop">
+          <h2>Choose a fit or crop</h2>
+          <ul>
+            <li>For an exact square avatar, use <code>fit: 'cover'</code> and remove <code>withoutEnlargement</code> if small inputs can grow. Parts of the photo may be cropped.</li>
+            <li>For a subject near the right edge, add <code>position: &#123; x: 0.8, y: 0.5 &#125;</code> to the cover resize. Coordinates start at the top left after orientation.</li>
+            <li>For a 500 KB upload limit, <a href="../compress-image-before-upload/">choose a JPEG quality by file size</a>. Dimensions alone cannot guarantee a byte limit.</li>
+            <li>For decoded pixels, <a href="../raw-pixels/">create an image from an RGBA typed array</a>.</li>
+          </ul>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

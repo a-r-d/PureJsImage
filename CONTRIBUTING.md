@@ -45,7 +45,44 @@ npm run check
 listed in `vitest.config.ts`. Run it with `npm run test:slow`, or run `npm run check:full` for both,
 when you change JPEG XL encoder, ICC, or color code. `npm run browser:test` runs the heavy JPEG XL
 browser parity files in Chromium only, and `npm run browser:test:full` runs them in every browser.
-CI runs both tiers and every browser.
+CI runs both tiers and every browser. Node 22 runs the full check. Node 24 builds the package and
+runs its consumer checks and fast tests. On pushes to main, Pages uses the site built by the
+Node 22 check. Manual Pages deployments run their own check.
+
+After installing dependencies, run a single related test while you work. For example,
+`npm test -- tests/raw-pixels.test.ts` checks the raw pixel API. For your first pull request,
+a small reproducible input or a fix to a runnable example is a good place to start.
+
+The browser test server also loads a scientific comparison harness and pinned fixtures.
+Prepare them from the repository root before running even a single browser test. Install
+only the browser you need. The Chromium project uses Google Chrome.
+
+```sh
+npm run build
+npm run fixtures:prepare -- tundra-4000x3000
+npm run fixtures:hdf5:prepare
+PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --prefix benchmark/competitors-js
+npx --no-install playwright install webkit
+```
+
+To reproduce a browser job locally, choose a suite and a browser.
+
+```sh
+PUREJSIMAGE_BROWSER_SUITE=compatibility npm run browser:test -- --project=webkit
+PUREJSIMAGE_BROWSER_SUITE=pipeline npm run browser:test -- --project=webkit
+PUREJSIMAGE_BROWSER_SUITE=photos npm run browser:test -- --project=webkit
+```
+
+New files run in `compatibility`. The `pipeline` suite covers the long JPEG XL pipeline and luma
+tests. The `photos` suite runs the two original photo cases on one worker. Keep the exact results
+in `tests/helpers/jpegxl-parity.ts` in sync with the Node slow tests and all three browser engines.
+Review changed pixels, compressed bytes and memory use before updating those results.
+
+For releases, run `npm run check:full` once for a given checkout. This includes `npm run check`.
+Follow the other validation steps in the release skill, including fuzzing and the full browser
+suite where applicable. Both `npm pack --dry-run --json` and `npm pack` rebuild the package without
+running the tests again. Publishing from a directory still runs `npm run check`. Publishing a
+verified tarball uses the bytes already tested.
 
 Add or update a focused test for every behavior change. Run the narrowest relevant fixture verifier
 or benchmark in addition to the full check. Keep benchmark inputs pinned and comparisons equivalent

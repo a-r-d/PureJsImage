@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
+      # Leave capacity for the longer browser and Node jobs on pull requests.
+      max-parallel: 3
       fail-fast: false
       matrix:
         format:
@@ -75,6 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
+      max-parallel: 2
       fail-fast: false
       matrix:
         format:

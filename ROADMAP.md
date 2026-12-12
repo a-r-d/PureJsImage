@@ -77,7 +77,11 @@ the other items are in progress.
 
 ## Developer adoption
 
-Start with developers who already have pixels in a typed array or Canvas.
+Follow the [adoption plan and experiment log](https://github.com/a-r-d/PureJsImage/blob/main/docs/developer-adoption.md).
+Start with three jobs. Resize a JPEG in Node.js, compress a photo before upload
+and convert typed arrays or Canvas pixels to PNG. Keep the original examples
+and their tests in the same change as each guide.
+
 The first question is whether they can find a working example and use it
 in their own app. Treat search phrases as hypotheses until we have query data.
 
@@ -94,11 +98,10 @@ in their own app. Treat search phrases as hypotheses until we have query data.
    version once released. Run the examples against the published package
    in clean Node and browser projects before promoting them.
 3. **Reach developers where they work.** Link the most useful recipes from
-   the npm README and GitHub. Prepare a small browser starter and a Node
-   upload example. Ask early users where they got stuck. Use the answers
+   the npm README and GitHub. Use the [browser and Node upload examples](https://github.com/a-r-d/PureJsImage/tree/main/examples/jpeg-upload). Ask early users where they got stuck. Use the answers
    to choose between a migration guide, a framework example or an API change.
-4. **Measure use.** Propose site events for a successful demo, copied example
-   and npm or GitHub click. Keep file names, images and pixel data out of
+4. **Measure use.** Review successful sample runs, copied examples and npm or GitHub clicks
+   on the landing pages. Keep file names, images and pixel data out of
    analytics. Review opt-in feedback, new public dependents and repeat usage
    alongside package downloads. A click or a download alone cannot establish
    production use.

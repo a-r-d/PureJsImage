@@ -1,3 +1,5 @@
+import { recordAction } from './recipe-events.ts'
+
 const compactNavQuery = () => window.matchMedia('(max-width: 1140px)')
 
 const setMenuOpen = (
@@ -230,6 +232,14 @@ export const initializeSite = () => {
   desktopMatrixQuery.addEventListener('change', syncComparisonMatrix)
   syncComparisonMatrix()
 
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return
+    const link = event.target.closest('a')
+    if (link?.href === 'https://www.npmjs.com/package/purejsimage') recordAction('npm_click')
+    else if (link?.href.startsWith('https://github.com/a-r-d/PureJsImage'))
+      recordAction('github_click')
+  })
+
   document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
     button.addEventListener('click', async () => {
       const targetId = button.getAttribute('data-copy')
@@ -238,6 +248,11 @@ export const initializeSite = () => {
       if (!text) return
       try {
         await navigator.clipboard.writeText(text)
+        recordAction(
+          targetId === 'install-command' || targetId === 'install-code'
+            ? 'install_copy'
+            : 'example_copy',
+        )
         const previous = button.textContent
         button.textContent = 'Copied'
         window.setTimeout(() => {

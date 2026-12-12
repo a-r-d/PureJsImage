@@ -2,7 +2,7 @@
 import SiteLayout from '../layouts/SiteLayout.astro'
 ---
 
-<SiteLayout title="Usage guide | PureJsImage" description="Install PureJsImage, register codecs, open images, compose immutable transforms, configure limits, and run the library in Node.js, browsers, or AWS Lambda." canonical="https://purejsimage.com/guides/" current="guides/">
+<SiteLayout title="JavaScript image processing in Node.js and the browser | PureJsImage" description="Install PureJsImage, resize a JPEG, compress an image for upload or turn pixels into PNG. Copy examples for Node.js, browsers and AWS Lambda." canonical="https://purejsimage.com/guides/" current="guides/">
 <main id="main">
     <header class="page-hero"><div class="container"><p class="eyebrow">Usage guide</p><h1>Install, register codecs, and execute an image pipeline.</h1><p class="page-lede">This guide covers Node.js and browser entry points, accepted inputs, transform ordering, output methods, limits, and Lambda-specific storage behavior.</p><div class="page-meta"><span class="pill">Node.js 22+</span><span class="pill">Modern browsers</span><span class="pill">Strict TypeScript</span></div></div></header>
     <div class="container docs-layout">
@@ -11,6 +11,15 @@ import SiteLayout from '../layouts/SiteLayout.astro'
         <div class="nav-group"><strong>Reference</strong><a href="../api/">API reference</a><a href="../codecs/">Codec support</a><a href="../scientific-formats/">Scientific formats</a><a href="../performance/">Performance</a></div>
       </nav>
       <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Install <code>purejsimage</code>, register the codecs you need and call <code>images.open()</code>. Choose an example based on the input you have.</p>
+          <ul>
+            <li><a href="../resize-image-nodejs/">Resize a JPEG file or Buffer in Node.js and AWS Lambda</a></li>
+            <li><a href="../compress-image-before-upload/">Compress a photo to 500 KB before upload</a></li>
+            <li><a href="../raw-pixels/">Save RGBA bytes as PNG or resize Canvas ImageData</a></li>
+          </ul>
+        </section>
         <section id="install">
           <h2>Install</h2>
           <p>The Node entry requires Node.js 22 or newer. Modern browser applications use <code>purejsimage/browser</code>. The published package has no runtime dependencies, native addons, external binaries, or required WebAssembly modules.</p>
@@ -287,7 +296,7 @@ console.<span class="tok-method">log</span>(&#123;
             <li>Prefer downscaling and decoder-aware crops before expensive format conversion.</li>
             <li>Measure absolute peak RSS under realistic concurrent workloads, not only allocation deltas.</li>
           </ol>
-          <div class="callout"><strong>Size for CPU as well as memory.</strong> A 256 MiB Lambda completed all four measured 4000 × 3000 resize/conversion workflows with 121–156 MiB maximum use. But JPEG → WebP warm operation time fell from 10,601 ms at 256 MiB to 5,261 ms at 512 MiB and 2,533 ms at 1024 MiB while maximum use stayed at 120–122 MiB. For latency-sensitive endpoints, start at 1024 MiB even if the process consumes only about 150 MiB; choose 256 MiB only when its lower CPU allocation and roughly 10-second latency are acceptable. Re-measure with your images and concurrency. <a href="../performance/#aws-lambda">See the Lambda results.</a></div>
+          <div class="callout"><strong>Size for CPU as well as memory.</strong> A 256 MiB Lambda completed all four measured 4000 × 3000 resize/conversion workflows with 121–156 MiB maximum use. But JPEG → WebP warm operation time fell from 10,601 ms at 256 MiB to 5,261 ms at 512 MiB and 2,533 ms at 1024 MiB while maximum use stayed at 120–122 MiB. For latency-sensitive endpoints, start at 1024 MiB even if the process consumes only about 150 MiB; choose 256 MiB only when its lower CPU allocation and roughly 10-second latency are acceptable. Re-measure with your images and concurrency. <a href="../performance/#lambda">See the Lambda results.</a></div>
           <div class="code-window"><div class="window-bar"><span class="window-title">handler.ts</span></div><button class="code-copy" type="button" data-copy="lambda-code">Copy</button><pre><code id="lambda-code"><span class="tok-key">const</span> image = <span class="tok-key">await</span> images.<span class="tok-method">open</span>(body, &#123;
   limits: &#123;
     maxInputBytes: <span class="tok-number">15</span> * <span class="tok-number">1024</span> * <span class="tok-number">1024</span>,

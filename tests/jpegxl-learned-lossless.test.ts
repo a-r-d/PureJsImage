@@ -12,6 +12,7 @@ import {
   verifyReversibleLosslessColor,
 } from './helpers/jpegxl-learned-lossless.ts'
 import { verifySampledZeroLearning } from './helpers/jpegxl-learner-shortcuts.ts'
+import { learnedResults } from './helpers/jpegxl-parity.ts'
 
 type Owned = ReturnType<JpegXlEncoderMemory['allocate']>
 
@@ -140,8 +141,7 @@ describe('JPEG XL learned lossless prediction', () => {
       const result = await verifyLearnedLosslessFixture(depth, width)
       // The qualified color checkpoint used an unscaled sampled branch penalty.
       if (depth === 8 && width === 1024) expect(result.bytes).toBeLessThan(435_390)
-      expect(result.samples).toBe(width * 257 * 4 * (depth / 8))
-      expect(result.ownedLive).toBe(0)
+      expect(result).toEqual(learnedResults[depth][width])
     },
     60_000,
   )

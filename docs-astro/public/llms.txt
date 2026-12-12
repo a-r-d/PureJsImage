@@ -9,6 +9,9 @@ This file is the compact implementation guide for coding agents and other LLM cl
 - Package: https://www.npmjs.com/package/purejsimage
 - Source: https://github.com/a-r-d/PureJsImage
 - Getting started: https://purejsimage.com/guides/
+- Node.js thumbnails and Lambda: https://purejsimage.com/resize-image-nodejs/
+- Browser and Node.js JPEG byte limits: https://purejsimage.com/compress-image-before-upload/
+- JPEG quality and file size experiment: https://purejsimage.com/blog/jpeg-file-size/
 - Raw pixels and Canvas: https://purejsimage.com/raw-pixels/
 - API reference: https://purejsimage.com/api/
 - Ultra HDR JPEG workbench: https://purejsimage.com/hdr-surgery/
