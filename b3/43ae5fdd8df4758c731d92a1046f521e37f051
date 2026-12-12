@@ -1,0 +1,22 @@
+docs/developer-adoption.md
+  s_a173871104c730::t_dd60dc89007a8d 3-16,18,20,184-186,202,210-218,220-235
+  s_a173871104c730::t_af4a703bba70e9 60-61
+  s_a173871104c730::t_8df4d2c9c06c18 17,19,21-22,28-46,57-59,159-173,181-182,188-192
+  s_a173871104c730::t_1a0808a9280603 23-27,219
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b343ae5fdd8df4758c731d92a1046f521e37f051",
+  "prompts": {},
+  "sessions": {
+    "s_a173871104c730": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26732-3620-7013-9775-0433ea026687",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
