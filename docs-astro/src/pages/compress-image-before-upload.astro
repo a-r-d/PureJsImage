@@ -2,6 +2,7 @@
 import browser from '../../../examples/jpeg-upload/browser.ts?raw'
 import node from '../../../examples/jpeg-upload/upload.ts?raw'
 import picker from '../../../examples/jpeg-upload/main.ts?raw'
+import worker from '../../../examples/worker-upload.ts?raw'
 import html from '../../../examples/jpeg-upload/index.html?raw'
 import RecipeCode from '../components/RecipeCode.astro'
 import SiteLayout from '../layouts/SiteLayout.astro'
@@ -62,7 +63,7 @@ export function makeUploader(maxBytes: number) {
       <nav class="side-nav" aria-label="Upload examples"><div class="nav-group">
         <strong>On this page</strong>
         <a href="#try">Try it locally</a><a href="#browser">Browser file input</a>
-        <a href="#uppy">Uppy preprocessor</a><a href="#node">Node.js upload</a><a href="#webp">PNG to WebP</a><a href="#limits">When the file is too large</a>
+        <a href="#uppy">Uppy preprocessor</a><a href="#worker">Web Worker</a><a href="#node">Node.js upload</a><a href="#webp">PNG to WebP</a><a href="#limits">When the file is too large</a>
       </div></nav>
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
@@ -107,6 +108,13 @@ export function makeUploader(maxBytes: number) {
           <p>In an Uppy project, use <code>addPreProcessor</code> to replace the local file before the uploader runs. This example uses <code>@uppy/core</code> 6.3.2 and the <code>browser.ts</code> function above. Call <code>makeUploader(100_000)</code> for a 100 KB cap, then attach your upload plugin.</p>
           <RecipeCode id="compress-uppy" label="uppy.ts" code={uppy} />
           <p>The 12 MB restriction applies to the incoming file. The preprocessor enforces the smaller output limit. If compression fails, handle the rejection from <code>uppy.upload()</code> and let the user replace the file. See the <a href="https://uppy.io/docs/guides/compress-resize-before-upload/">Uppy guide to resizing before upload</a>.</p>
+        </section>
+        <section id="worker">
+          <h2>Compress a phone photo in a Web Worker</h2>
+          <p>This example needs the development build on both the page and the worker. For version 0.21.0, use the <a href="#browser">browser example</a> above.</p>
+          <p>Set up a <a href="../api/#entry-worker">worker client with the JPEG codec</a>. The worker applies EXIF orientation before resizing. It tries a smaller width if quality 45 still exceeds the byte limit.</p>
+          <RecipeCode id="compress-worker" label="worker-upload.ts" code={worker} />
+          <p>Pass <code>100_000</code> for a 100 KB limit. The result is a Uint8Array. If no attempt fits, handle <code>LIMIT_EXCEEDED</code> and let the user choose another photo.</p>
         </section>
         <section id="node">
           <h2>Compress an uploaded JPEG in Node.js</h2>

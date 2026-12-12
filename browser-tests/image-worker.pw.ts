@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
+import sharp from 'sharp'
 
 const bundle = async (name: string) => {
   const output = await build({
@@ -15,18 +16,25 @@ const bundle = async (name: string) => {
   return code
 }
 
+const runWorkerTest = async (page: Page, name: string, samples: number[][] = []) => {
+  const [client, entry] = await Promise.all([bundle(name), bundle('image-worker-entry')])
+  await page.goto('/')
+  await page.addScriptTag({ content: client })
+  return page.evaluate(
+    async ({ code, samples }): Promise<unknown> => {
+      const api: unknown = Reflect.get(globalThis, 'workerTest')
+      if (!api || typeof api !== 'object' || !('run' in api) || typeof api.run !== 'function')
+        throw new Error('Missing worker test')
+      return api.run(code, samples)
+    },
+    { code: entry, samples },
+  )
+}
+
 test('image worker ownership, parity, limits, cancellation, recovery and shutdown', async ({
   page,
 }) => {
-  const [client, entry] = await Promise.all([bundle('image-worker'), bundle('image-worker-entry')])
-  await page.goto('/')
-  await page.addScriptTag({ content: client })
-  const result = await page.evaluate(async (code) => {
-    const api: unknown = Reflect.get(globalThis, 'workerTest')
-    if (!api || typeof api !== 'object' || !('run' in api) || typeof api.run !== 'function')
-      throw new Error('Missing worker test')
-    return api.run(code)
-  }, entry)
+  const result = await runWorkerTest(page, 'image-worker')
   expect(result).toEqual({
     progress: ['opening', 'processing', 'writing'],
     detached: true,
@@ -48,5 +56,35 @@ test('image worker ownership, parity, limits, cancellation, recovery and shutdow
     closed: ['AbortError', 'AbortError', 'UNSUPPORTED_OPERATION'],
     failure: ['Error', true],
     stalled: 'TimeoutError',
+  })
+})
+
+test('image worker orients before crop and fits JPEG and WebP uploads within byte limits', async ({
+  page,
+}) => {
+  const pixels = Uint8Array.from(
+    { length: 64 * 48 * 3 },
+    (_, i) => Math.imul(i * i, 2654435761) >>> 24,
+  )
+  const samples: number[][] = []
+  for (let orientation = 1; orientation <= 8; orientation++) {
+    const photo = await sharp(pixels, { raw: { width: 64, height: 48, channels: 3 } })
+      .withMetadata({ orientation })
+      .jpeg({ quality: 94 })
+      .toBuffer()
+    samples.push(Array.from(photo))
+  }
+  const result = await runWorkerTest(page, 'worker-upload', samples)
+  expect(result).toEqual({
+    defaultSize: [64, 48],
+    uprightSize: [48, 64],
+    fallbackSize: [12, 16],
+    progress: ['opening', 'processing', 'writing'],
+    abort: 'AbortError',
+    impossible: 'LIMIT_EXCEEDED',
+    serverLimit: 'LIMIT_EXCEEDED',
+    staleWorker: 'LIMIT_EXCEEDED',
+    staleOrientation: 'UNSUPPORTED_OPERATION',
+    staleTarget: 'UNSUPPORTED_OPERATION',
   })
 })

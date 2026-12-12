@@ -98,6 +98,22 @@
       "import": "./dist/worker.js",
       "default": "./dist/worker.js"
     },
+    "./apng": {
+      "types": "./dist/browser-apng.d.ts",
+      "browser": "./dist/browser-apng.js",
+      "node": "./dist/node-apng.js",
+      "default": "./dist/browser-apng.js"
+    },
+    "./svg": {
+      "types": "./dist/svg/index.d.ts",
+      "import": "./dist/svg/index.js",
+      "default": "./dist/svg/index.js"
+    },
+    "./placeholder": {
+      "types": "./dist/placeholder.d.ts",
+      "import": "./dist/placeholder.js",
+      "default": "./dist/placeholder.js"
+    },
     "./smart-crop": {
       "types": "./dist/smart-crop.d.ts",
       "import": "./dist/smart-crop.js",

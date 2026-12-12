@@ -5,11 +5,19 @@ import type {
   ResizeFit,
   ResizeKernel,
 } from './browser.ts'
+import { encodeToSize, type SizeTargetOptions } from './encode-to-size.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
 import { resolveLimits } from './limits.ts'
 import { Uint8ArraySink } from './sink.ts'
 
+type WorkerSizeTarget = Pick<
+  SizeTargetOptions,
+  'maxBytes' | 'minQuality' | 'maxAttempts' | 'fallbackWidth'
+>
+
 export type ImageWorkerJob = {
+  /** Apply EXIF orientation before interpreting crop coordinates and resize dimensions. */
+  readonly autoOrient?: boolean
   readonly crop?: CropOptions
   readonly resize?: (
     | { readonly width: number; readonly height?: number }
@@ -20,8 +28,18 @@ export type ImageWorkerJob = {
     readonly withoutEnlargement?: boolean
   }
 } & (
-  | { readonly format: 'png'; readonly quality?: never }
-  | { readonly format: 'jpeg' | 'webp' | 'avif'; readonly quality?: number }
+  | { readonly format: 'png'; readonly quality?: never; readonly sizeTarget?: never }
+  | {
+      readonly format: 'jpeg' | 'webp' | 'avif'
+      readonly quality?: number
+      readonly sizeTarget?: never
+    }
+  | {
+      readonly format: 'jpeg' | 'webp'
+      readonly quality?: number
+      /** Search up to quality (default 100) for a file within both byte limits. */
+      readonly sizeTarget: WorkerSizeTarget
+    }
 )
 
 export type ImageWorkerProgress = 'opening' | 'processing' | 'writing'
@@ -42,28 +60,46 @@ export interface ImageWorker {
 }
 
 const byteLimit = 32 * 1024 * 1024
-const positive = (value: number, name: string): number => {
-  if (!Number.isSafeInteger(value) || value < 1)
+const positive = (value: unknown, name: string, maximum = Number.MAX_SAFE_INTEGER): number => {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1)
     throw invalidInput(`${name} must be a positive integer`)
+  if (value > maximum) throw invalidInput(`${name} must be at most ${maximum}`)
   return value
 }
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 
+const readSizeTarget = (value: unknown, quality = 100): WorkerSizeTarget => {
+  if (!record(value)) throw invalidInput('Invalid size target')
+  const { maxBytes, minQuality, maxAttempts, fallbackWidth } = value
+  return {
+    maxBytes: positive(maxBytes, 'maxBytes'),
+    ...(minQuality !== undefined && { minQuality: positive(minQuality, 'minQuality', quality) }),
+    ...(maxAttempts !== undefined && { maxAttempts: positive(maxAttempts, 'maxAttempts', 100) }),
+    ...(fallbackWidth !== undefined && { fallbackWidth: positive(fallbackWidth, 'fallbackWidth') }),
+  }
+}
+
 // Only copy the small set of fields the worker understands. Queued jobs
 // must neither retain caller-owned objects nor clone extra binary payloads.
 const readJob = (value: unknown): ImageWorkerJob => {
   if (!record(value)) throw invalidInput('Expected an image worker job')
-  const { format, quality, crop, resize } = value
+  const { format, quality, autoOrient, crop, resize, sizeTarget } = value
   if (format !== 'png' && format !== 'jpeg' && format !== 'avif' && format !== 'webp')
     throw invalidInput('Unknown worker output format')
-  if (
-    quality !== undefined &&
-    (format === 'png' || typeof quality !== 'number' || !Number.isFinite(quality))
-  )
-    throw invalidInput('Invalid worker output quality')
-  const job: ImageWorkerJob =
-    format === 'png' ? { format } : { format, ...(quality !== undefined && { quality }) }
+  if (autoOrient !== undefined && typeof autoOrient !== 'boolean')
+    throw invalidInput('Invalid autoOrient')
+  if (quality !== undefined && format === 'png') throw invalidInput('Invalid worker output quality')
+  const ceiling = quality === undefined ? undefined : positive(quality, 'quality', 100)
+  const options = ceiling === undefined ? {} : { quality: ceiling }
+  let job: ImageWorkerJob
+  if (sizeTarget !== undefined) {
+    if (format !== 'jpeg' && format !== 'webp')
+      throw invalidInput('Size targeting requires JPEG or WebP')
+    job = { format, ...options, sizeTarget: readSizeTarget(sizeTarget, ceiling) }
+  } else {
+    job = format === 'png' ? { format } : { format, ...options }
+  }
   let region: CropOptions | undefined
   if (crop !== undefined) {
     if (!record(crop)) throw invalidInput('Invalid crop')
@@ -77,7 +113,7 @@ const readJob = (value: unknown): ImageWorkerJob => {
       throw invalidInput('Invalid crop')
     region = { x, y, width, height }
   }
-  const output = region ? { ...job, crop: region } : job
+  const output = { ...job, ...(autoOrient && { autoOrient }), ...(region && { crop: region }) }
   if (resize === undefined) return output
   if (!record(resize)) throw invalidInput('Invalid resize')
   const { width, height, fit, kernel, withoutEnlargement } = resize
@@ -117,6 +153,12 @@ const readJob = (value: unknown): ImageWorkerJob => {
 
 type Payload = Blob | ArrayBuffer
 
+const checkInputSize = (size: number, limit: number): void => {
+  // A previously transferred buffer also reports zero bytes.
+  if (size === 0) throw invalidInput('Worker input is empty or detached')
+  if (size > limit) throw limitExceeded('Worker input exceeds maxInputBytes')
+}
+
 const snapshot = (
   input: Uint8Array | ArrayBuffer | Blob,
   transfer: boolean,
@@ -124,12 +166,12 @@ const snapshot = (
 ): Payload => {
   if (input instanceof Blob) {
     if (transfer) throw invalidInput('A Blob cannot be transferred')
-    if (input.size > limit) throw limitExceeded('Worker input exceeds maxInputBytes')
+    checkInputSize(input.size, limit)
     return input
   }
   if (!(input instanceof Uint8Array || input instanceof ArrayBuffer))
     throw invalidInput('Expected image bytes or a Blob')
-  if (input.byteLength > limit) throw limitExceeded('Worker input exceeds maxInputBytes')
+  checkInputSize(input.byteLength, limit)
   const bytes = input instanceof ArrayBuffer ? new Uint8Array(input) : input
   if (!transfer) return new Uint8Array(bytes).buffer
   if (
@@ -256,6 +298,18 @@ export const createImageWorker = (
           }
           if (data.output instanceof ArrayBuffer) {
             release(item)
+            if (item.job.sizeTarget && data.output.byteLength > item.job.sizeTarget.maxBytes) {
+              item.reject(limitExceeded('Worker output exceeds maxBytes'))
+              return
+            }
+            // Older cached workers silently ignore unfamiliar job fields.
+            if (
+              (item.job.autoOrient && data.autoOrient !== true) ||
+              (item.job.sizeTarget && data.sizeTarget !== true)
+            ) {
+              item.reject(unsupportedOperation('Update the worker to support these upload options'))
+              return
+            }
             item.resolve(new Uint8Array(data.output))
             return
           }
@@ -346,9 +400,11 @@ export const serveImageWorker = (
     try {
       if (!(input instanceof ArrayBuffer || input instanceof Blob))
         throw invalidInput('Missing worker input')
+      checkInputSize(input instanceof Blob ? input.size : input.byteLength, limits.maxInputBytes)
       const job = readJob(data.job)
       globalThis.postMessage({ id, stage: 'opening' })
       let image = await library.open(input, { limits })
+      if (job.autoOrient) image = image.autoOrient()
       if (job.crop) image = image.crop(job.crop)
       if (job.resize) image = image.resize(job.resize)
       const quality = job.quality === undefined ? {} : { quality: job.quality }
@@ -361,6 +417,20 @@ export const serveImageWorker = (
               ? image.webp(quality)
               : image.avif(quality)
       globalThis.postMessage({ id, stage: 'processing' })
+      const sendOutput = (output: ArrayBufferLike) =>
+        globalThis.postMessage(
+          { id, output, autoOrient: job.autoOrient, sizeTarget: !!job.sizeTarget },
+          { transfer: [output] },
+        )
+      if (job.sizeTarget) {
+        const { data } = await encodeToSize(encoded, {
+          ...job.sizeTarget,
+          maxBytes: Math.min(job.sizeTarget.maxBytes, maxOutput),
+        })
+        globalThis.postMessage({ id, stage: 'writing' })
+        sendOutput(data.buffer)
+        return
+      }
       const sink = new Uint8ArraySink()
       let written = 0
       await encoded.toSink({
@@ -374,8 +444,7 @@ export const serveImageWorker = (
         close: () => sink.close(),
         abort: (error) => sink.abort(error),
       })
-      const output = sink.toUint8Array().buffer
-      globalThis.postMessage({ id, output }, { transfer: [output] })
+      sendOutput(sink.toUint8Array().buffer)
     } catch (error) {
       globalThis.postMessage({
         id,

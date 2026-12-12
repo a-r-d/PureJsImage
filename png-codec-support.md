@@ -117,6 +117,9 @@ have focused fixture or benchmark coverage.
   cannot be carried into indexed RGB output.
 - [x] Indexed APNG with one shared palette and a limit on retained frame bytes
 - [x] APNG output from APNG, GIF and WebP with `{ animated: true }` and `.png()`
+- [x] `encodePngAnimation()` from `purejsimage/apng` accepts full RGBA8 frames
+  with a known frame count. It keeps one canvas and queues the current
+  frame's compressed chunks before reading the next frame.
 - [x] Preserve play counts, fractional delays and transparency, including frames
   that clear pixels. Write one unchanged pixel for repeated frames.
 

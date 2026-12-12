@@ -6,19 +6,20 @@ import type {
   ImageDecoder,
   ImageEncoder,
   ImageMetadata,
+  MetadataPreservationOptions,
   PreservedMetadata,
 } from '../codec.ts'
 import { jpegPixelEncoders } from '../codec.ts'
 import { referenceJpegCodecs } from '../decode-scale.ts'
-import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
+import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
-import { type ImageSource, readExactly, SourceReader } from '../source.ts'
+import { type ImageSource, SourceReader } from '../source.ts'
 import { uint16BigEndian } from './helpers.ts'
 import type { BaselineJpeg, JpegCoefficientRenderImage, JpegRegion } from './jpeg-baseline.ts'
 import { decodeJpeg } from './jpeg-decoder-entry.ts'
-import { parseJpegExifOrientation } from './jpeg-metadata.ts'
+import { isJpegExif, parseJpegExifOrientation } from './jpeg-metadata.ts'
 
 const startOfFrameMarkers = new Set([
   0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf,
@@ -217,59 +218,36 @@ interface JpegIccChunk {
   readonly data: Uint8Array
 }
 
-const jpegPreservedMetadata = async (source: ImageSource): Promise<PreservedMetadata> => {
-  const data = await readExactly(source, 0, source.size)
+const jpegPreservedMetadata = async (
+  source: ImageSource,
+  _limits: ImageLimits,
+  options?: Readonly<MetadataPreservationOptions>,
+): Promise<PreservedMetadata> => {
+  const reader = new SourceReader(source, 2)
   let exif: Uint8Array | undefined
   const iccChunks: JpegIccChunk[] = []
-  let offset = 2
-  while (offset < data.byteLength) {
-    while (data[offset] === 0xff) offset += 1
-    const marker = data[offset]
-    if (marker === undefined) throw truncatedInput('JPEG marker is truncated')
-    offset += 1
+  while (reader.position < source.size) {
+    let marker = await reader.readByte()
+    while (marker === 0xff) marker = await reader.readByte()
     if (marker === 0xd9 || marker === 0xda) break
     if (marker === 0x00 || standaloneMarkers.has(marker)) continue
-    if (offset + 2 > data.byteLength) throw truncatedInput('JPEG segment length is truncated')
-    const length = uint16BigEndian(data, offset)
+    const length = uint16BigEndian(await reader.read(2), 0)
     if (length < 2) throw invalidInput('JPEG segment length is invalid')
-    const start = offset + 2
-    const end = offset + length
-    if (end > data.byteLength) throw truncatedInput('JPEG segment is truncated')
-    if (
-      marker === 0xe1 &&
-      exif === undefined &&
-      end - start >= 6 &&
-      data[start] === 0x45 &&
-      data[start + 1] === 0x78 &&
-      data[start + 2] === 0x69 &&
-      data[start + 3] === 0x66 &&
-      data[start + 4] === 0 &&
-      data[start + 5] === 0
-    ) {
-      exif = Uint8Array.from(data.subarray(start + 6, end))
-    } else if (
-      marker === 0xe2 &&
-      end - start >= 14 &&
-      data[start] === 0x49 &&
-      data[start + 1] === 0x43 &&
-      data[start + 2] === 0x43 &&
-      data[start + 3] === 0x5f &&
-      data[start + 4] === 0x50 &&
-      data[start + 5] === 0x52 &&
-      data[start + 6] === 0x4f &&
-      data[start + 7] === 0x46 &&
-      data[start + 8] === 0x49 &&
-      data[start + 9] === 0x4c &&
-      data[start + 10] === 0x45 &&
-      data[start + 11] === 0
-    ) {
-      const sequence = data[start + 12] ?? 0
-      const count = data[start + 13] ?? 0
-      if (sequence < 1 || count < 1 || sequence > count)
+    if (marker === 0xe1 && !exif && options?.exif !== false) {
+      const segment = await reader.read(length - 2)
+      if (isJpegExif(segment)) {
+        exif = Uint8Array.from(segment.subarray(6))
+        if (options?.icc === false) break
+      }
+    } else if (marker === 0xe2 && length >= 16 && options?.icc !== false) {
+      const segment = await reader.read(length - 2)
+      if (String.fromCharCode(...segment.subarray(0, 12)) !== 'ICC_PROFILE\0') continue
+      const sequence = segment[12] ?? 0
+      const count = segment[13] ?? 0
+      if (sequence < 1 || count < 1 || sequence > count || iccChunks.length >= count)
         throw invalidInput('JPEG ICC chunk numbering is invalid')
-      iccChunks.push({ sequence, count, data: Uint8Array.from(data.subarray(start + 14, end)) })
-    }
-    offset = end
+      iccChunks.push({ sequence, count, data: Uint8Array.from(segment.subarray(14)) })
+    } else reader.skip(length - 2)
   }
   let icc: Uint8Array | undefined
   if (iccChunks.length > 0) {

@@ -6,6 +6,12 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Set `autoOrient` and a JPEG or lossy WebP byte limit in a browser worker.
+- Keep just the Artist and Copyright tags from JPEG EXIF with `keepPhotoCredits()`.
+- Generate a dominant color and BlurHash with `purejsimage/placeholder`.
+- Assemble an animated PNG from RGBA8 frames with `purejsimage/apng`.
+- Render simple SVG shapes, paths and labels to RGBA8 with `purejsimage/svg`.
+  Labels require a font supplied by the caller.
 - Try JPEG upload limits in the browser and reproduce the file size experiment
   in Node.js. New guides cover Uppy, thumbnails, responsive images and Jimp pixels.
 

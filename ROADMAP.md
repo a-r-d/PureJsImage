@@ -643,6 +643,10 @@ Implemented in [purejsimage/worker](browser-support.md#run-a-thumbnail-in-a-web-
 See the [browser comparisons](benchmark/ordinary/README.md#browser-thumbnail)
 and [three-engine tests](browser-tests/image-worker.pw.ts).
 
+The development build adds [phone photo uploads](examples/worker-upload.ts).
+It can apply EXIF orientation before crop and resize and search for a JPEG or
+lossy WebP within an upload limit.
+
 Offer explicit worker execution for ordinary image jobs with transferable
 buffers, progress updates and cancellation. Define when an input is copied
 or transferred. Bound queued jobs and worker memory. Keep parallel execution
@@ -685,11 +689,11 @@ against small hand-computed fixtures and compare results across runtimes.
 
 ### 11. Static SVG rasterization
 
-Begin with a separate, opt-in reader for static icons and logos. Implement
-paths, basic shapes, transforms, fills and opacity first. Add gradients,
-clipping and text with explicitly supplied fonts in later steps. Reject
-scripts, external references and unsupported drawing features. Bound nesting,
-path complexity and rendered dimensions.
+The development build adds [static SVG rasterization](README.md#convert-a-static-svg-icon-to-png)
+as a separate import. It supports basic shapes, a subset of path commands,
+transforms, solid fills, opacity and simple labels with a supplied font.
+Strokes, gradients and clipping remain open. Keep scripts and external
+references disabled. Bound nesting, path complexity and rendered dimensions.
 
 **Acceptance criteria**
 
@@ -699,8 +703,9 @@ input produces an error without running code or fetching resources.
 
 ### 12. Animation editing
 
-Start with frame extraction, assembly, trimming and per-frame text or
-watermarks for GIF, WebP and APNG. Add frame-rate conversion, reversal and
+The development build adds [APNG assembly](README.md#assemble-an-apng-from-pixels)
+from full RGBA8 frames with known frame counts. Continue with trimming and
+per-frame text or watermarks for GIF, WebP and APNG. Add frame-rate conversion, reversal and
 sprite sheets. Measure the cost of retaining encoded WebP frames. Make the
 storage or reread cost of reverse playback visible before processing.
 

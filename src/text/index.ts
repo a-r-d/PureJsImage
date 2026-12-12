@@ -6,6 +6,7 @@ import type { ImageLimits } from '../limits.ts'
 import {
   prepareText,
   compositePlacement,
+  type TextBaseline,
   type TextMask,
   type TextFont,
   type TextOptions,
@@ -175,6 +176,7 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
     height: number,
     limits: ImageLimits,
     format: PixelFormat,
+    origin?: TextBaseline,
   ): TextMask | undefined {
     const opacity = (style.opacity * (style.color & 255)) / 255
     if (!value || !opacity) return undefined
@@ -187,7 +189,7 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
     const emHeight = (face.ascent - face.descent) * scale
     const lineHeight = style.lineHeight ?? Math.max(1, emHeight + face.gap * scale)
     const boxHeight = Math.ceil(emHeight + (lines.length - 1) * lineHeight)
-    const left = style.left ?? anchor(width - boxWidth, style.gravity, 'west', 'east')
+    const left = origin?.x ?? style.left ?? anchor(width - boxWidth, style.gravity, 'west', 'east')
     const top = style.top ?? anchor(height - boxHeight, style.gravity, 'north', 'south')
     let x0 = width,
       x1 = 0,
@@ -197,7 +199,9 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
     for (let l = 0; l < lines.length; l++) {
       const line = lines[l]
       if (!line) continue
-      const baseline = top + Math.round(face.ascent * scale + l * lineHeight)
+      const baseline = origin
+        ? Math.round(origin.y + l * lineHeight)
+        : top + Math.round(face.ascent * scale + l * lineHeight)
       const spare = boxWidth - line.width
       let pen = left + (style.align === 'right' ? spare : style.align === 'center' ? spare / 2 : 0)
       let previous = -1
@@ -247,8 +251,9 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
     ) {
       throw limitExceeded('Clipped text mask exceeds allocation limit')
     }
+    origin?.budget?.spend(area)
+    const budget = origin?.budget ?? new WorkBudget()
     const mask = new Uint8Array(area)
-    const budget = new WorkBudget()
     for (const { id, originX, phase, baseline, bounds, clipped } of placements) {
       const key = `${style.size}:${id}:${phase}`
       let pixels = cache.get(key)
@@ -287,6 +292,10 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
         }
       }
     }
+    if (origin) {
+      origin.paint(x0, y0, stride, y1 - y0, mask)
+      return undefined
+    }
     const rgba = new Uint8Array(stride * 4)
     for (let i = 0; i < rgba.length; i += 4) {
       rgba[i] = style.color >>> 24
@@ -305,14 +314,14 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
   }
 
   return Object.freeze<TextFont>({
-    [prepareText](value, options) {
+    [prepareText](value, options, origin) {
       if (typeof value !== 'string') throw invalidInput('Expected a text string')
       if (value.length > 16384) throw limitExceeded('Text exceeds 16,384 UTF-16 code units')
       const style = validatedStyle(options)
       return Object.freeze({
         type: 'text',
         render: (width: number, height: number, limits: ImageLimits, format: PixelFormat) =>
-          render(value, style, width, height, limits, format),
+          render(value, style, width, height, limits, format, origin),
       })
     },
   })

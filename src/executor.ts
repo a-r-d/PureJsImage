@@ -27,6 +27,7 @@ import {
 } from './orient.ts'
 import {
   calculateResizeDimensions,
+  type ExifSelector,
   isRowFilter,
   metadataSelection,
   normalizedRotation,
@@ -39,8 +40,8 @@ import {
   normalizedPixelFormat,
   normalizePixelBlocks,
   type PixelBlock,
-  pixelBytesPerPixel,
   type PixelFormat,
+  pixelBytesPerPixel,
   pixelStorage,
 } from './pixel.ts'
 import {
@@ -48,9 +49,9 @@ import {
   negotiateEncoderOptions,
   transformAcceptsPixelFormat,
 } from './precision-plan.ts'
+import { RawOutput, rawFormats } from './raw-output.ts'
 import { createResizeTransform, resizedPixelColorSemantics } from './resize.ts'
 import { createRotationTransform } from './rotate.ts'
-import { RawOutput, rawFormats } from './raw-output.ts'
 import type { ImageRuntime } from './runtime.ts'
 import { gaussianPixelBlocks } from './sharpen.ts'
 import type { ImageSink } from './sink.ts'
@@ -613,12 +614,7 @@ export const executePipeline = async (
       throw unavailableCodecOperation(context.codec.format, 'decoding')
     }
     const needsOrientation = operations.some((operation) => operation.type === 'autoOrient')
-    const keepExif = operations.some((operation) => operation.type === 'keepExif')
-    const keepIcc = operations.some((operation) => operation.type === 'keepIcc')
-    const preserved =
-      keepExif || keepIcc ? await readPreserved(context, keepExif, keepIcc, signal) : undefined
-    const exif = keepExif ? outputExif(preserved?.exif, operations) : undefined
-    const icc = keepIcc ? preserved?.icc : undefined
+    const { exif, icc } = await readPreserved(context, operations, signal)
     const sourceOrientation = needsOrientation
       ? orientationValue(
           (
@@ -988,29 +984,39 @@ export const executePipeline = async (
   }
 }
 
-export const readPreserved = (
+export const readPreserved = async (
   context: ExecutionContext,
-  keepExif: boolean,
-  keepIcc: boolean,
+  operations: readonly PipelineOperation[],
   signal?: AbortSignal,
 ) => {
+  // Intersect restrictions before reading any values. Plain keepExif cannot widen them.
+  let keepExif = false
+  let keepIcc = false
+  let selection: ExifSelector | undefined
+  let mask = -1
+  for (const op of operations) {
+    if (op.type === 'keepIcc') keepIcc = true
+    if (op.type !== 'keepExif') continue
+    if (op.select) {
+      selection = op.select
+      mask &= selection.mask
+    }
+    keepExif = mask !== 0
+  }
+  if (!keepExif && !keepIcc) return {}
   if (!context.codec.preservedMetadata) {
     throw unavailableCodecOperation(context.codec.format, 'metadata preservation')
   }
-  return context.codec.preservedMetadata(context.source, context.limits, {
+  const preserved = await context.codec.preservedMetadata(context.source, context.limits, {
     exif: keepExif,
     icc: keepIcc,
     ...(signal && { signal }),
     ...(context.frame !== undefined && { frame: context.frame }),
     ...(context.resolutionLevel !== undefined && { resolutionLevel: context.resolutionLevel }),
   })
-}
-
-export const outputExif = (
-  exif: Uint8Array | undefined,
-  operations: readonly PipelineOperation[],
-) => {
-  if (!exif) return undefined
+  const exif = keepExif ? preserved.exif : undefined
+  const icc = keepIcc ? preserved.icc : undefined
+  if (exif && selection) return { exif: selection.read(exif, mask), icc }
   const reoriented = operations.some(
     (operation) =>
       operation.type === 'autoOrient' ||
@@ -1018,7 +1024,7 @@ export const outputExif = (
       operation.type === 'flip' ||
       operation.type === 'flop',
   )
-  return reoriented ? normalizeExifOrientation(exif) : exif
+  return { exif: exif && reoriented ? normalizeExifOrientation(exif) : exif, icc }
 }
 
 const executeJpegCoefficients = async (
@@ -1033,12 +1039,7 @@ const executeJpegCoefficients = async (
   try {
     throwIfAborted(signal)
     if (!codec.createDecoder) throw unavailableCodecOperation(codec.format, 'decoding')
-    const keepExif = operations.some((op) => op.type === 'keepExif')
-    const keepIcc = operations.some((op) => op.type === 'keepIcc')
-    const preserved =
-      keepExif || keepIcc ? await readPreserved(context, keepExif, keepIcc, signal) : undefined
-    const exif = keepExif ? outputExif(preserved?.exif, operations) : undefined
-    const icc = keepIcc ? preserved?.icc : undefined
+    const { exif, icc } = await readPreserved(context, operations, signal)
     const metadata = await codec.metadata(source, limits, metadataSelection(context, signal))
     const plan = await planJpegCoefficients(codec, metadata, operations, limits)
     await plan.write(

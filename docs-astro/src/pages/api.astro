@@ -70,10 +70,23 @@ import SiteLayout from '../layouts/SiteLayout.astro'
           <p>With <code>purejsimage/browser</code>, <code>images.fromImageData(data, options?)</code> reads 8-bit sRGB ImageData. <code>images.fromCanvas(canvas, options?)</code> takes a snapshot of a readable 2D Canvas or OffscreenCanvas. Both accept limits, threads and a signal. ImageData also accepts ownership. <code>await image.toImageData()</code> returns straight RGBA8 for <code>putImageData()</code>. Convert known non-sRGB colors first.</p>
         </section>
 
+        <section id="image-tools" data-search-item>
+          <h2>Image helpers <span class="pill">development build</span></h2>
+          <h3>createPlaceholder(image, options?)</h3>
+          <p>Import from <code>purejsimage/placeholder</code>. Await a CSS hex <code>dominantColor</code> and a <code>blurHash</code> from a 32 × 32 sample. Use a still image or selected frame before encoding. Set <code>background</code> to a six-digit hex color for transparent pixels. White is the default.</p>
+          <h3>keepPhotoCredits(image, fields?)</h3>
+          <p>Import from <code>purejsimage/codecs/jpeg</code>. For JPEG input, copy printable ASCII <code>artist</code> and <code>copyright</code> strings to fresh EXIF. Supply an array such as <code>['copyright']</code> to keep only one. Other EXIF tags are discarded even with <code>keepExif()</code>. ICC is independent.</p>
+          <h3>rasterizeSvg(source, options?)</h3>
+          <p>Import from <code>purejsimage/svg</code>. Convert simple static SVG text into straight RGBA8 pixels. Pass the result to <code>images.fromRaw(icon.data, icon)</code>. Solid shapes and basic paths work. Labels require a supplied font. Strokes, gradients, scripts and external references are unsupported. The helper allocates a full canvas of up to 16,777,216 pixels and accepts up to 1 MiB of SVG.</p>
+          <h3>encodePngAnimation(frames, options)</h3>
+          <p>Import from <code>purejsimage/apng</code>. Supply <code>width</code>, <code>height</code> and an exact <code>frameCount</code>. Each frame contains tightly packed RGBA8 <code>data</code> and <code>durationMs</code>. Read the output chunks with <code>for await</code>. The encoder keeps one canvas and queues the current frame's compressed chunks. Discard partial output on failure.</p>
+        </section>
+
         <section id="entry-worker" data-search-item>
           <h2><code>purejsimage/worker</code></h2>
           <p>Run crop, resize and encode jobs in a dedicated browser worker. Register codecs with <code>serveImageWorker(library)</code> inside the worker. On the page, call <code>createImageWorker(factory)</code> and reuse the client.</p>
           <p><code>client.run(input, job, options)</code> returns a promise for a Uint8Array. Pass a File, Blob, ArrayBuffer or Uint8Array. Byte inputs are copied by default. With <code>transfer: true</code> the full buffer detaches as soon as the queue accepts it. Pass <code>signal</code> to cancel and <code>onProgress</code> for stages. Call <code>client.close()</code> to release the worker.</p>
+          <p>In the development build, set <code>autoOrient: true</code> to apply EXIF orientation before crop and resize. For JPEG or lossy WebP, set <code>sizeTarget: &#123; maxBytes: 100_000 &#125;</code> to cap the entire output. If no attempt fits, the job fails with <code>LIMIT_EXCEEDED</code>.</p>
           <p><a href="https://github.com/a-r-d/PureJsImage/blob/main/browser-support.md#run-a-thumbnail-in-a-web-worker">Copy the two-file example and check the queue and memory limits</a>. <a href="../performance/#image-jobs">Compare worker and main-thread timings</a>.</p>
         </section>
 

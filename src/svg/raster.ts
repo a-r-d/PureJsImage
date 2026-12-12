@@ -1,0 +1,134 @@
+import { invalidInput, limitExceeded } from '../errors.ts'
+import type { Outline, WorkBudget } from '../text/outlines.ts'
+import { type Rect, rasterize } from '../text/raster.ts'
+
+type Contour = readonly { readonly x: number; readonly y: number }[]
+type Color = readonly [number, number, number, number]
+
+// Keep even nearly horizontal edges at a finite slope. This grid is much
+// finer than a coverage byte, and exactly representable at the coordinate cap.
+function coordinate(value: number): number {
+  if (!Number.isFinite(value)) throw invalidInput('Non-finite SVG coordinate')
+  if (Math.abs(value) > 10_000_000) throw limitExceeded('SVG coordinate limit exceeded')
+  return Math.round(value * 1_048_576) / 1_048_576
+}
+
+export function composite(
+  target: Uint8Array,
+  width: number,
+  clip: Rect,
+  mask: Uint8Array,
+  [red, green, blue, alpha]: Color,
+): void {
+  // Straight-alpha source over. Keep coverage times opacity unrounded until
+  // after compositing, including over a translucent destination.
+  let source = 0
+  for (let row = 0; row < clip.height; row++) {
+    let dst = ((clip.top + row) * width + clip.left) * 4
+    const end = source + clip.width
+    for (; source < end; source++, dst += 4) {
+      const opacity = (mask[source] ?? 0) * alpha
+      if (!opacity) continue
+      const behind = (target[dst + 3] ?? 0) * (65025 - opacity)
+      if (!behind) {
+        const coverage = Math.round(opacity / 255)
+        if (!coverage) continue
+        target[dst] = red
+        target[dst + 1] = green
+        target[dst + 2] = blue
+        target[dst + 3] = coverage
+        continue
+      }
+      const front = opacity * 255
+      const total = front + behind
+      target[dst] = Math.round((red * front + (target[dst] ?? 0) * behind) / total)
+      target[dst + 1] = Math.round((green * front + (target[dst + 1] ?? 0) * behind) / total)
+      target[dst + 2] = Math.round((blue * front + (target[dst + 2] ?? 0) * behind) / total)
+      target[dst + 3] = Math.round(total / 65025)
+    }
+  }
+}
+
+/** Share scan conversion and blending work across every shape and label in one SVG. */
+export function createSvgWorkBudget(): WorkBudget {
+  return {
+    remaining: 64 * 1024 * 1024,
+    spend(count) {
+      this.remaining -= count
+      if (this.remaining < 0) throw limitExceeded('SVG raster work limit exceeded')
+    },
+  }
+}
+
+export function createSvgRaster(
+  target: Uint8Array,
+  width: number,
+  height: number,
+  budget = createSvgWorkBudget(),
+) {
+  if (
+    !Number.isSafeInteger(width) ||
+    !Number.isSafeInteger(height) ||
+    width < 1 ||
+    height < 1 ||
+    target.length !== width * height * 4
+  )
+    throw invalidInput('Invalid SVG raster dimensions')
+  if (width > 65536 || height > 65536 || width * height > 16 * 1024 * 1024)
+    throw limitExceeded('SVG canvas limit exceeded')
+
+  return (contours: readonly Contour[], color: Color): void => {
+    budget.spend(contours.length + 1)
+    let length = 0
+    for (const contour of contours) {
+      if (color[3] && contour.length >= 3) length += contour.length
+      else {
+        // Invisible geometry must meet the same coordinate limits.
+        for (const point of contour) {
+          coordinate(point.x)
+          coordinate(point.y)
+        }
+      }
+    }
+    if (length > 65536) throw limitExceeded('SVG shape point limit exceeded')
+    if (!length) return
+    budget.spend(length)
+    const outline: Outline = {
+      x: new Float64Array(length),
+      y: new Float64Array(length),
+      flags: new Uint8Array(length),
+      length,
+    }
+    let left = width
+    let top = height
+    let right = 0
+    let bottom = 0
+    let i = 0
+    // The shared nonzero outline rasterizer uses upward Y, on-curve bit 0
+    // and contour-end bit 1. Open paths are implicitly closed during filling.
+    for (const contour of contours) {
+      if (contour.length < 3) continue
+      for (const point of contour) {
+        const x = coordinate(point.x)
+        const y = coordinate(point.y)
+        left = Math.min(left, x)
+        top = Math.min(top, y)
+        right = Math.max(right, x)
+        bottom = Math.max(bottom, y)
+        outline.x[i] = x
+        outline.y[i] = -y
+        outline.flags[i++] = 1
+      }
+      outline.flags[i - 1] = 3
+    }
+    left = Math.max(0, Math.floor(left))
+    top = Math.max(0, Math.floor(top))
+    right = Math.min(width, Math.ceil(right))
+    bottom = Math.min(height, Math.ceil(bottom))
+    if (right <= left || bottom <= top) return
+    const clip = { left, top, width: right - left, height: bottom - top }
+    // Pay for blending separately. rasterize charges mask, edges, crossings and spans.
+    budget.spend(clip.width * clip.height)
+    composite(target, width, clip, rasterize(outline, 1, clip, budget), color)
+  }
+}

@@ -6,6 +6,7 @@ import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { pngCodec } from '../src/codecs/png.ts'
 import { defaultImageLimits } from '../src/limits.ts'
+import { encodePngAnimation } from '../src/node-apng.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { HostileSource } from './hostile-source.ts'
@@ -479,6 +480,109 @@ it('keeps animation decoding and selection available with an explicit PNG accele
   if (!last) throw new Error('Missing frame decoder')
   const expected = PNG.sync.read(await (await Image.open(bytes, { frame: 4 })).png().toBuffer())
   for await (const block of last.decode()) expect(expected.data.equals(block.data)).toBe(true)
+})
+
+describe('encodePngAnimation', () => {
+  const options = { width: 2, height: 1, frameCount: 3, loop: 1 }
+  const pixels = [255, 0, 0, 128, 0, 0, 0, 0]
+  const frame = { data: Uint8Array.from(pixels), durationMs: 45 }
+  const collect = async (chunks: AsyncIterable<Uint8Array>) => {
+    const output: Uint8Array[] = []
+    for await (const chunk of chunks) output.push(chunk)
+    return Buffer.concat(output)
+  }
+
+  it('pulls one canvas at a time and preserves duplicate frames, alpha, timing and play count', async () => {
+    let pulled = 0
+    async function* frames() {
+      const data = new Uint8ClampedArray(10).subarray(1, 9)
+      data.set(pixels)
+      pulled++
+      yield { data, durationMs: 1000 / 3 }
+      pulled++
+      yield { data, durationMs: 50 }
+      pulled++
+      data.fill(0)
+      yield { data, durationMs: 75 }
+    }
+    const chunks = encodePngAnimation(frames(), options)
+    const first = await chunks.next()
+    if (first.done) throw new Error('Missing PNG signature')
+    expect(pulled).toBe(1)
+    const bytes = Buffer.concat([first.value, await collect(chunks)])
+    expect([...PNG.sync.read(bytes).data]).toEqual(pixels)
+    const decoder = await animation(bytes)
+    expect(decoder.loop).toBe(1)
+    const delays: number[] = []
+    for await (const item of decoder.frames()) {
+      delays.push(item.durationMs)
+      for await (const block of item.decode())
+        expect([...block.data]).toEqual(item.index === 2 ? Array(8).fill(0) : pixels)
+    }
+    expect(delays).toEqual([1000 / 3, 50, 75])
+  })
+
+  it('requires the declared number of complete frames and valid timing', async () => {
+    const once = { ...options, frameCount: 1 }
+    for (const frames of [
+      [],
+      [frame, frame],
+      [{ ...frame, data: new Uint8Array(7) }],
+      [{ ...frame, durationMs: -1 }],
+    ]) {
+      await expect(collect(encodePngAnimation(frames, once))).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+      })
+    }
+    await expect(collect(encodePngAnimation([frame], { ...once, loop: -1 }))).rejects.toMatchObject(
+      { code: 'INVALID_INPUT' },
+    )
+  })
+
+  it('checks limits before pulling and closes the producer on cancellation', async () => {
+    let pulled = 0
+    let closed = false
+    function* frames() {
+      try {
+        for (let i = 0; i < 3; i++) {
+          pulled++
+          yield frame
+        }
+      } finally {
+        closed = true
+      }
+    }
+    for (const limits of [{ maxFrames: 2 }, { maxInputBytes: 7 }, { maxDecodedBytes: 7 }]) {
+      await expect(
+        collect(encodePngAnimation(frames(), { ...options, limits })),
+      ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    }
+    expect(pulled).toBe(0)
+    const controller = new AbortController()
+    const output = encodePngAnimation(frames(), { ...options, signal: controller.signal })
+    await output.next()
+    controller.abort()
+    await expect(output.next()).rejects.toMatchObject({ name: 'AbortError' })
+    expect(closed).toBe(true)
+    expect(pulled).toBe(1)
+  })
+
+  it('closes the frame producer when a consumer stops reading', async () => {
+    let closed = false
+    async function* frames() {
+      try {
+        yield frame
+        throw new Error('Consumer requested another frame')
+      } finally {
+        closed = true
+      }
+    }
+    for await (const chunk of encodePngAnimation(frames(), options)) {
+      expect(chunk.byteLength).toBeGreaterThan(0)
+      break
+    }
+    expect(closed).toBe(true)
+  })
 })
 
 it.each(['gray8', 'gray16', 'rgb8', 'rgb16', 'rgba8', 'rgba16'] as const)(

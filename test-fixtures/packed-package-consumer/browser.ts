@@ -1,5 +1,6 @@
 import { createAnalysisController } from 'purejsimage/analysis'
 import { createTileRuntime } from 'purejsimage/analysis/runtime'
+import { encodePngAnimation } from 'purejsimage/apng'
 import { createImageLibrary } from 'purejsimage/browser'
 import { createExtensionHost } from 'purejsimage/extensions'
 import { HttpRangeSource as GeoHttpRangeSource } from 'purejsimage/geo/browser'
@@ -11,12 +12,16 @@ import { geoNetCdfReader } from 'purejsimage/geo/readers/netcdf'
 import { srtmHgtReader } from 'purejsimage/geo/readers/srtm-hgt'
 import { openWorldFileHttp, worldFileReader } from 'purejsimage/geo/readers/world-file'
 import { createOperationRegistry, createValueTypeRegistry } from 'purejsimage/operations'
+import { createPlaceholder } from 'purejsimage/placeholder'
 import { createScientificFileContext } from 'purejsimage/scientific/browser'
 import { HttpRangeSource } from 'purejsimage/sources/http-range'
-
+import { rasterizeSvg } from 'purejsimage/svg'
 import { createImageWorker, serveImageWorker } from 'purejsimage/worker'
 
 export const browserSurface = {
+  encodePngAnimation,
+  createPlaceholder,
+  rasterizeSvg,
   createImageWorker,
   serveImageWorker,
   createImageLibrary,

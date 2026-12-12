@@ -38,7 +38,7 @@ const writeDelay = (view: DataView, ms: number) => {
 }
 
 export const createPngAnimationEncoder = async (
-  sink: ImageSink,
+  sink: Pick<ImageSink, 'write'>,
   request: AnimationEncodeRequest,
   indexed?: Palette,
 ): Promise<ImageAnimationEncoder> => {
