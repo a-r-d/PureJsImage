@@ -4,6 +4,10 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Restore the original Copy button label after repeated clicks.
+
 ### Added
 
 - Rank similar photos with `perceptualHash()` and `hammingDistance()` from
