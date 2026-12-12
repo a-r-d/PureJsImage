@@ -66,6 +66,23 @@ const examples = [
     text: 'Each group of four bytes holds red, green, blue and alpha. These 16 bytes describe a 2 × 2 icon. Nearest neighbor keeps the edges sharp as the icon grows.',
   },
   {
+    id: 'jimp-bitmap',
+    title: 'Resize a Jimp bitmap without encoding an intermediate file',
+    label: 'Node.js module',
+    text: 'Pass a Jimp image with packed RGBA bytes to this function. Borrowing the buffer avoids copying it. Do not edit the source until the promise settles. The PNG keeps transparency.',
+    code: `import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+
+const images = createImageLibrary([pngCodec])
+export function resizeBitmap(image) {
+  const { data, width, height } = image.bitmap
+  return images.fromRaw(data, {
+    width, height, format: 'rgba8', ownership: 'borrow',
+  }).resize({ width: 1024, withoutEnlargement: true })
+    .png().toBuffer()
+}`,
+  },
+  {
     id: 'png-to-rgba',
     title: 'Read a PNG as raw RGBA pixels',
     label: 'read.mjs',
@@ -103,10 +120,10 @@ const examples = [
       <nav class="side-nav" aria-label="Pixel recipes">
         <div class="nav-group"><strong>On this page</strong>
           <a href="#try">Try the demo</a><a href="#rgba-to-png">RGBA to PNG</a>
-          <a href="#png-to-rgba">PNG to RGBA</a><a href="#resize-imagedata">Resize ImageData</a>
+          <a href="#jimp-bitmap">Jimp bitmap</a><a href="#png-to-rgba">PNG to RGBA</a><a href="#resize-imagedata">Resize ImageData</a>
           <a href="#canvas-to-png">Canvas to PNG</a><a href="#buffers">Buffer layout</a>
         </div>
-        <div class="nav-group"><strong>Learn</strong><a href="../guides/">Usage guide</a><a href="../api/#raw-pixels">API reference</a></div>
+        <div class="nav-group"><strong>Learn</strong><a href="../guides/">Usage guide</a><a href="../api/#raw-pixels">API reference</a><a href="../compress-image-before-upload/">Compress a JPEG before upload</a></div>
       </nav>
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
@@ -137,6 +154,7 @@ const examples = [
               <button class="code-copy" type="button" data-copy={id+'-code'}>Copy</button>
               <pre><code id={id+'-code'}>{code}</code></pre>
             </div>
+            {id === 'jimp-bitmap' && <p>Check the input budget first. A 10,240 × 10,240 RGBA bitmap takes 400 MiB, above the default 128 MiB limit. If your process has room for the source and working memory, add <code>limits: &#123; maxInputBytes: 419_430_400 &#125;</code> to the raw options for this size. Keep a fixed upper bound for untrusted files.</p>}
           </section>
         ))}
         <section id="buffers">

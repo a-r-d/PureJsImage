@@ -32,6 +32,16 @@
 <p><a href="https://ard.ninja/blog/2026-08-20-why-i-started-building-purejsimage/">Why I started building PureJsImage</a></p>
 </div>
 
+## Start with an image
+
+Run `npm install purejsimage` in a Node.js 22 or newer project. Use the browser entry in a bundled web app.
+
+| Your input | Working example |
+| --- | --- |
+| File path or Buffer | [Make a JPEG thumbnail in Node.js or AWS Lambda](https://purejsimage.com/resize-image-nodejs/) |
+| Browser File or uploaded photo | [Fit a JPEG into 500 KB](https://purejsimage.com/compress-image-before-upload/) · [Starter project](https://github.com/a-r-d/PureJsImage/tree/main/examples/jpeg-upload) |
+| RGBA bytes, Canvas or ImageData | [Resize pixels and save a PNG](https://purejsimage.com/raw-pixels/) |
+
 Whole-slide viewing reads the tiles needed for a viewport where the source supports selective
 access. The screenshot records one session, not a promise that every operation reads the same fraction.
 

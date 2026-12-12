@@ -1,5 +1,6 @@
 import { createImageLibrary } from '../../../src/browser.ts'
 import { pngCodec } from '../../../src/codec-entries/png.ts'
+import { recordAction } from './recipe-events.ts'
 
 const images = createImageLibrary([pngCodec])
 
@@ -83,6 +84,7 @@ export const startPixelDemo = () => {
         url = URL.createObjectURL(png)
         download.href = url
         status.textContent = `96 × 48 RGBA → 576 × 288 PNG · ${png.size.toLocaleString()} bytes`
+        if (job > 1) recordAction('demo_success')
       } catch (error) {
         if (job === generation)
           status.textContent = error instanceof Error ? error.message : 'Could not create the PNG.'

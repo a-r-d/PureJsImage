@@ -1,0 +1,38 @@
+# Resize a JPEG and fit it into 500 KB
+
+Copy the files in this directory to an empty folder outside the repository.
+Use Node.js 22.12 or later for the Vite starter. Install PureJsImage 0.21.0 or later.
+
+```sh
+npm init -y
+npm install purejsimage
+```
+
+## Browser
+
+```sh
+npm install -D vite
+npx vite
+```
+
+Open the local address and choose a JPEG. The page reports the encoded byte
+count. The file stays local. Use the prepared `FormData` as the body of your
+own POST request when you have an endpoint. Validate the upload on the server.
+
+## Node.js
+
+Copy `upload.ts` to `upload.mjs`. It uses JavaScript syntax and runs in Node.js 22.
+Pass the path to a JPEG. The script refuses to overwrite an existing output file.
+
+```sh
+node upload.mjs photo.jpg
+```
+
+Open `upload.jpg` and compare it with the original. The terminal prints the
+encoded bytes, chosen quality and number of attempts. Both examples accept a
+JPEG up to 12,000,000 bytes and 24 million pixels. They allow a smaller width
+when quality 45 still misses the target. If no attempt fits, no file is written.
+
+For a fixed bounding box instead, import `thumbnail` from `thumbnail.ts` in a
+TypeScript project and pass JPEG bytes. See the [Node.js guide](https://purejsimage.com/resize-image-nodejs/)
+and [interactive compressor](https://purejsimage.com/compress-image-before-upload/).

@@ -1,0 +1,118 @@
+---
+import browser from '../../../examples/jpeg-upload/browser.ts?raw'
+import node from '../../../examples/jpeg-upload/upload.ts?raw'
+import RecipeCode from '../components/RecipeCode.astro'
+import SiteLayout from '../layouts/SiteLayout.astro'
+
+import picker from '../../../examples/jpeg-upload/main.ts?raw'
+import html from '../../../examples/jpeg-upload/index.html?raw'
+const webp = `import { createImageLibrary } from 'purejsimage/browser'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { webpCodec } from 'purejsimage/codecs/webp'
+import { encodeToSize } from 'purejsimage/encode-to-size'
+
+const images = createImageLibrary([pngCodec, webpCodec])
+export async function pngToWebp(file: File) {
+  const image = await images.open(file, {
+    limits: { maxInputBytes: 12_000_000, maxPixels: 8_000_000 },
+  })
+  const result = await encodeToSize(image.webp({ quality: 85 }), {
+    maxBytes: 160_000,
+  })
+  return new File([Uint8Array.from(result.data)], 'upload.webp', {
+    type: 'image/webp',
+  })
+}`
+---
+<SiteLayout title="Compress a JPEG before upload in JavaScript | PureJsImage"
+  description="Fit a JPEG into 100 KB or 500 KB in a browser or Node.js. Try a local compressor, see the chosen quality and copy the TypeScript or JavaScript example."
+  canonical="https://purejsimage.com/compress-image-before-upload/" current="guides/">
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow">JavaScript image compression</p>
+      <h1>Compress a JPEG before upload</h1>
+      <p class="page-lede">Set a file size limit, check the actual bytes and preview the result before sending it.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Upload examples"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#try">Try it locally</a><a href="#browser">Browser file input</a>
+        <a href="#node">Node.js upload</a><a href="#webp">PNG to WebP</a><a href="#limits">When the file is too large</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Use <code>encodeToSize()</code> with <code>maxBytes: 500_000</code> for a 500 KB JPEG. It tries several quality settings and returns the highest quality it tested that fits. If no attempt fits, it throws <code>LIMIT_EXCEEDED</code>.</p>
+        </section>
+        <section id="try">
+          <h2>Try a file size limit</h2>
+          <p>Start with the sample screenshot or choose a JPEG up to 12 MB and 24 megapixels. The image stays in your browser.</p>
+          <div class="compressor">
+            <label>JPEG file <input id="upload-file" type="file" accept="image/jpeg" /></label>
+            <div class="controls">
+              <label>Maximum file size
+                <select id="upload-limit">
+                  <option value="50000">50 KB</option>
+                  <option value="100000" selected>100 KB</option>
+                  <option value="500000">500 KB</option>
+                  <option value="1000000">1 MB</option>
+                </select>
+              </label>
+              <button id="upload-run" class="button" type="button">Compress JPEG</button>
+              <button id="upload-sample" class="button secondary" type="button">Use sample</button>
+            </div>
+            <output aria-live="polite" id="upload-status">Using the sample JPEG.</output>
+            <img hidden id="upload-preview" alt="Compressed JPEG preview" />
+            <a hidden class="button" id="upload-save" download="compressed.jpg">Save JPEG</a>
+            <noscript>Enable JavaScript to try the compressor. The code below also runs in your own app.</noscript>
+          </div>
+        </section>
+        <section id="browser">
+          <h2>Compress a File in the browser</h2>
+          <p>Use PureJsImage 0.21.0 or later. Save these three files in an empty directory. Run the commands below to start Vite, then open its local URL. The demo above uses this same function.</p>
+          <RecipeCode id="install-code" label="Terminal" code={'npm install purejsimage\nnpm install -D vite\nnpx vite'} />
+          <RecipeCode id="compress-browser" label="browser.ts" code={browser} />
+          <p>Connect a file input to the function. The example prepares a multipart form without sending it. Check the file again on your server because clients can bypass browser checks.</p>
+          <RecipeCode id="compress-input" label="index.html" code={html} />
+          <RecipeCode id="compress-handler" label="main.ts" code={picker} />
+          <p>For a working project, follow the <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/jpeg-upload">browser starter</a>.</p>
+        </section>
+        <section id="node">
+          <h2>Compress an uploaded JPEG in Node.js</h2>
+          <p>Save this as <code>upload.mjs</code> in a Node.js 22 or newer project. Run <code>node upload.mjs photo.jpg</code>. It writes <code>upload.jpg</code> only if the file fits and the destination is free.</p>
+          <RecipeCode id="compress-node" label="upload.mjs" code={node} />
+          <p>For a request body, pass a <code>Uint8Array</code> to <code>images.open()</code> and return <code>result.data</code> directly. See also <a href="../resize-image-nodejs/">JPEG thumbnails in Node.js and AWS Lambda</a>.</p>
+        </section>
+        <section id="webp">
+          <h2>Convert a PNG to WebP in the browser without WASM</h2>
+          <p>Use this alternative when the server accepts WebP. It takes a still PNG and returns a lossy WebP File of at most 160,000 bytes. The encoder runs in JavaScript, so it does not depend on Canvas supporting WebP export.</p>
+          <RecipeCode id="compress-webp" label="png-to-webp.ts" code={webp} />
+          <p>For large inputs, run the function in a module worker to keep the page responsive. A small byte limit can reduce quality substantially. Check the result before uploading, especially for fine text.</p>
+        </section>
+        <section id="limits">
+          <h2>What if the JPEG is still too large?</h2>
+          <ul>
+            <li><strong>Check the units.</strong> 500 KB is 500,000 bytes. 500 KiB is 512,000 bytes. The limit covers the JPEG file. A whole HTTP request also includes headers and form fields.</li>
+            <li><strong>Reduce dimensions.</strong> The examples fit the photo within 1600 × 1600, then allow a second try at 640 pixels wide if that is smaller. For a tiny limit, start with a smaller preview.</li>
+            <li><strong>Choose a quality floor.</strong> The examples try quality 90 first and allow values down to 45. A lower floor can introduce more artifacts. The default budget is ten encodes across both sizes.</li>
+          </ul>
+          <p>A small input can grow when re-encoded. If the original already fits and you do not need to resize or change its metadata, keep it. For transparency, <a href="../raw-pixels/#canvas-to-png">save a PNG instead</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+  <script>
+    import { startUploadGuide } from '../scripts/upload-guide'
+    startUploadGuide()
+  </script>
+</SiteLayout>
+<style>
+  .compressor { display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:clamp(1rem,3vw,1.6rem) }
+  .controls {display:flex; flex-wrap:wrap; align-items:end; gap:0.8rem}
+  label {display:grid; min-width:0; gap:0.4rem; font-weight:600; font-size:0.9rem}
+  input, select {border-radius:8px; border:1px solid var(--line-strong); background:var(--surface-soft); color:var(--text); padding:0.7rem; min-width:0; max-width:100%; font:inherit}
+  output {font:0.9rem/1.6 var(--font-mono); color:var(--text-soft)}
+  img {width:100%; max-height:26rem; object-fit:contain}
+  #upload-save {justify-self:start}
+  [hidden] {display:none}
+</style>

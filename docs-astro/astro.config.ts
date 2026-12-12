@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import react from '@astrojs/react'
 import sitemap from '@astrojs/sitemap'
 import { defineConfig } from 'astro/config'
@@ -13,6 +14,18 @@ export default defineConfig({
     format: 'directory',
   },
   vite: {
+    // Run the copyable npm example against this checkout, even before dist exists.
+    resolve: {
+      alias: {
+        'purejsimage/browser': fileURLToPath(new URL('../src/browser.ts', import.meta.url)),
+        'purejsimage/codecs/jpeg': fileURLToPath(
+          new URL('../src/codec-entries/jpeg.ts', import.meta.url),
+        ),
+        'purejsimage/encode-to-size': fileURLToPath(
+          new URL('../src/encode-to-size.ts', import.meta.url),
+        ),
+      },
+    },
     plugins: [docsDevAssets()],
   },
 })

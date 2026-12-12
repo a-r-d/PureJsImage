@@ -2,7 +2,7 @@
 import SiteLayout from '../layouts/SiteLayout.astro'
 ---
 
-<SiteLayout title="Usage guide | PureJsImage" description="Install PureJsImage, register codecs, open images, compose immutable transforms, configure limits, and run the library in Node.js, browsers, or AWS Lambda." canonical="https://purejsimage.com/guides/" current="guides/">
+<SiteLayout title="JavaScript image processing in Node.js and the browser | PureJsImage" description="Install PureJsImage, resize a JPEG, compress an image for upload or turn pixels into PNG. Copy examples for Node.js, browsers and AWS Lambda." canonical="https://purejsimage.com/guides/" current="guides/">
 <main id="main">
     <header class="page-hero"><div class="container"><p class="eyebrow">Usage guide</p><h1>Install, register codecs, and execute an image pipeline.</h1><p class="page-lede">This guide covers Node.js and browser entry points, accepted inputs, transform ordering, output methods, limits, and Lambda-specific storage behavior.</p><div class="page-meta"><span class="pill">Node.js 22+</span><span class="pill">Modern browsers</span><span class="pill">Strict TypeScript</span></div></div></header>
     <div class="container docs-layout">
@@ -11,6 +11,15 @@ import SiteLayout from '../layouts/SiteLayout.astro'
         <div class="nav-group"><strong>Reference</strong><a href="../api/">API reference</a><a href="../codecs/">Codec support</a><a href="../scientific-formats/">Scientific formats</a><a href="../performance/">Performance</a></div>
       </nav>
       <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Install <code>purejsimage</code>, register the codecs you need and call <code>images.open()</code>. Choose an example based on the input you have.</p>
+          <ul>
+            <li><a href="../resize-image-nodejs/">Resize a JPEG file or Buffer in Node.js and AWS Lambda</a></li>
+            <li><a href="../compress-image-before-upload/">Compress a photo to 500 KB before upload</a></li>
+            <li><a href="../raw-pixels/">Save RGBA bytes as PNG or resize Canvas ImageData</a></li>
+          </ul>
+        </section>
         <section id="install">
           <h2>Install</h2>
           <p>The Node entry requires Node.js 22 or newer. Modern browser applications use <code>purejsimage/browser</code>. The published package has no runtime dependencies, native addons, external binaries, or required WebAssembly modules.</p>
