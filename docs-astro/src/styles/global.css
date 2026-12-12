@@ -1483,8 +1483,9 @@ h1 {
   overscroll-behavior-inline: contain;
 }
 
+/* Code has a dark background in both themes and its own horizontal scroll cue. */
 .table-wrap-scroller.is-scrollable,
-[data-scroll-region].is-scrollable {
+[data-scroll-region]:not([data-scroll-region="code"]).is-scrollable {
   background:
     linear-gradient(to right, var(--surface) 70%, transparent) no-repeat,
     linear-gradient(to right, transparent, color-mix(in srgb, var(--text) 18%, transparent))
@@ -1498,7 +1499,7 @@ h1 {
 }
 
 .table-wrap-scroller.is-scrollable.is-at-end,
-[data-scroll-region].is-scrollable.is-at-end {
+[data-scroll-region]:not([data-scroll-region="code"]).is-scrollable.is-at-end {
   background: none;
 }
 
