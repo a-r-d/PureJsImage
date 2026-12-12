@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 
 const overflowViewports = [390, 768, 1024, 1280, 1440] as const
-const desktopPrimaryLabels = ['Demos', 'Apps', 'Guides', 'Reference', 'Benchmarks'] as const
+const desktopPrimaryLabels = ['Demos', 'Apps', 'Guides', 'Blog', 'Reference', 'Benchmarks'] as const
 
 const noHorizontalOverflow = async (page: Page) => {
   const { clientWidth, scrollWidth } = await page.evaluate(() => ({
@@ -23,6 +23,19 @@ test('keeps a one-line desktop header with the grouped navigation', async ({ pag
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/guides/')
 
+  const marks = page.locator('a.brand img')
+  await expect(marks).toHaveCount(2)
+  await expect
+    .poll(() =>
+      marks.evaluateAll((images) =>
+        images.every(
+          (image) =>
+            image instanceof HTMLImageElement && image.naturalWidth > 0 && image.alt === '',
+        ),
+      ),
+    )
+    .toBe(true)
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.svg')
   await expect(page.locator('[data-menu-toggle]')).toBeHidden()
   await expect(page.locator('.header-actions .github-header')).toBeVisible()
   await expect(page.locator('.header-actions .github-header')).toHaveAttribute(
@@ -101,7 +114,7 @@ test('switches to compact navigation before the desktop row would be crushed', a
   await expect(page.locator('[data-menu-toggle]')).toBeVisible()
   await expect(page.locator('.header-actions .github-header')).toBeVisible()
   await expect(page.locator('[data-nav]')).toBeHidden()
-  await expect(page.locator('[data-nav] > a:not(.button)')).toHaveCount(1)
+  await expect(page.locator('[data-nav] > a:not(.button)')).toHaveText(['Guides', 'Blog'])
 
   await noHorizontalOverflow(page)
 })
@@ -142,6 +155,10 @@ test('opens and closes the compact menu as a bounded panel', async ({ page }) =>
   })
   expect(outline).not.toBe('none')
 
+  await navigation.getByRole('link', { name: 'Guides' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(navigation.getByRole('link', { name: 'Blog' })).toBeFocused()
+
   await page.keyboard.press('Escape')
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect(toggle).toBeFocused()
@@ -154,6 +171,45 @@ test('opens and closes the compact menu as a bounded panel', async ({ page }) =>
   await popup.close()
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect(navigation).toBeHidden()
+})
+
+test('links to the blog, RSS feed and migration guides', async ({ page }) => {
+  await page.setViewportSize({ width: 1141, height: 900 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/guides/')
+  const navigation = page.getByRole('navigation', { name: 'Primary navigation' })
+  const blog = navigation.getByRole('link', { name: 'Blog' })
+  await navigation.getByRole('link', { name: 'Guides' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(blog).toBeFocused()
+  await expect(blog).not.toHaveAttribute('aria-current')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/blog\/$/u)
+  await expect(blog).toHaveAttribute('aria-current', 'page')
+  await noHorizontalOverflow(page)
+
+  await page
+    .getByRole('article')
+    .getByRole('link', { name: /232 KB JPEG/u })
+    .click()
+  await expect(page).toHaveURL(/\/blog\/jpeg-file-size\/$/u)
+  await expect(blog).toHaveAttribute('aria-current', 'page')
+  await expect(
+    page.locator('head link[rel="alternate"][type="application/rss+xml"]'),
+  ).toHaveAttribute('href', '/blog/rss.xml')
+  const footer = page.getByRole('contentinfo')
+  await expect(footer.getByRole('link', { name: 'Blog RSS feed' })).toHaveAttribute(
+    'href',
+    '/blog/rss.xml',
+  )
+  await expect(footer.getByRole('link', { name: 'Migrate from Sharp' })).toHaveAttribute(
+    'href',
+    '/guides/migrate-from-sharp/',
+  )
+  await expect(footer.getByRole('link', { name: 'Migrate from Jimp' })).toHaveAttribute(
+    'href',
+    '/guides/migrate-from-jimp/',
+  )
 })
 
 test('opens the Demos submenu with the keyboard', async ({ page }) => {

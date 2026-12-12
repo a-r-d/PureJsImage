@@ -129,21 +129,23 @@ export function resizeBitmap(image) {
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
           <p>Call <code>images.fromRaw(bytes, &#123; width, height, format: 'rgba8' &#125;)</code> and then <code>.png().toBuffer()</code> to make a PNG from raw bytes. In a browser, use <code>fromImageData()</code> or <code>fromCanvas()</code> as input and <code>toImageData()</code> to draw the result.</p>
-          <p>These examples require PureJsImage 0.21.0 or later. Install it with <code>npm install purejsimage</code>.</p>
+          <p>The code examples use PureJsImage 0.21.0. Install it with <code>npm install purejsimage</code>. The round avatar option in the demo uses the development build.</p>
         </section>
         <section id="try">
           <h2>Try it in your browser</h2>
           <p>Change the palette or compare two resize filters. The demo generates a landscape from RGBA bytes, draws the resized pixels on Canvas and reads them back to save a PNG locally.</p>
           <div class="pixel-demo">
-            <canvas id="pixel-preview" width="576" height="288" aria-label="Pixel art of a mountain lake at sunset"></canvas>
+            <div class="preview"><canvas id="pixel-preview" width="576" height="288" aria-label="Pixel art of a mountain lake"></canvas></div>
             <div class="choices">
               <label>Palette <select id="pixel-palette"><option value="dusk">Dusk</option><option value="day">Daylight</option></select></label>
               <label>Resize filter <select id="pixel-kernel"><option value="nearest">Nearest</option><option value="bilinear">Bilinear</option></select></label>
+              <label>Shape <select id="pixel-shape"><option value="landscape">Landscape</option><option value="circle">Round avatar</option></select></label>
               <a class="button" id="pixel-save" download="lake.png">Save PNG</a>
             </div>
             <output id="pixel-status" aria-live="polite">Loading the pixel demo…</output>
             <noscript>Enable JavaScript to try the demo. The recipes below work independently.</noscript>
           </div>
+          <p>Choose <strong>Round avatar</strong> to crop around the sun and clear the corners with <a href="/api/#rgba"><code>circle()</code></a>. The checkerboard shows transparency. Only the artwork goes into the PNG.</p>
         </section>
         {examples.map(({id,title,text,label,code})=>(
           <section id={id}>
@@ -159,6 +161,7 @@ export function resizeBitmap(image) {
         ))}
         <section id="buffers">
           <h2>Buffer layout, color and memory</h2>
+          <p>Working with a Jimp bitmap? See the <a href="/guides/migrate-from-jimp/">Jimp migration guide</a> for a byte view that respects the buffer offset. The development build also includes <a href="/api/#rgba">pixel and mask helpers</a>.</p>
           <p>Store pixels from left to right, starting with the top row. Treat each group of samples as one pixel. The stride is the distance in bytes between row starts. Padding after the final row is optional.</p>
           <div class="table-wrap"><table>
             <thead><tr><th>Input array</th><th>Pixel formats</th><th>Bytes per sample</th></tr></thead>
@@ -183,7 +186,9 @@ export function resizeBitmap(image) {
 </SiteLayout>
 <style>
   .pixel-demo { border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); overflow:hidden }
-  canvas { display:block; width:100%; height:auto; image-rendering: pixelated }
+  .preview { background:repeating-conic-gradient(var(--surface-soft) 0 25%,var(--surface) 0 50%) 0 0 / 24px 24px }
+  canvas { display:block; width:100%; height:auto; margin-inline:auto; image-rendering:pixelated }
+  canvas[width="288"] { width:50% }
   .choices { display:flex; align-items:end; flex-wrap:wrap; gap:1rem; padding:1.2rem }
   label { display:grid; gap:0.35rem; font-size:0.9rem; font-weight:600; flex:1 }
   select { font:inherit; color:var(--text); background:var(--surface-soft); border:1px solid var(--line-strong); border-radius:8px; padding:0.65rem }

@@ -13,6 +13,15 @@ import { srtmHgtReader } from 'purejsimage/geo/readers/srtm-hgt'
 import { openWorldFileHttp, worldFileReader } from 'purejsimage/geo/readers/world-file'
 import { createOperationRegistry, createValueTypeRegistry } from 'purejsimage/operations'
 import { createPlaceholder } from 'purejsimage/placeholder'
+import {
+  circle,
+  getPixelColor,
+  hasAlpha,
+  intToRGBA,
+  mask,
+  rgbaToInt,
+  setPixelColor,
+} from 'purejsimage/rgba'
 import { createScientificFileContext } from 'purejsimage/scientific/browser'
 import { HttpRangeSource } from 'purejsimage/sources/http-range'
 import { rasterizeSvg } from 'purejsimage/svg'
@@ -21,6 +30,13 @@ import { createImageWorker, serveImageWorker } from 'purejsimage/worker'
 export const browserSurface = {
   encodePngAnimation,
   createPlaceholder,
+  circle,
+  mask,
+  getPixelColor,
+  hasAlpha,
+  intToRGBA,
+  rgbaToInt,
+  setPixelColor,
   rasterizeSvg,
   createImageWorker,
   serveImageWorker,

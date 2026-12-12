@@ -27,6 +27,7 @@ export default defineConfig({
   test: {
     projects: [
       {
+        resolve: { tsconfigPaths: true },
         test: {
           name: 'fast',
           exclude: [...exclude, ...slowTests],

@@ -1,0 +1,114 @@
+---
+import orientation from '../../../../examples/recipes/orientation.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const run = `import { readFile, writeFile } from 'node:fs/promises'
+import { makeThumbnail } from './orientation.ts'
+
+const input = await readFile('photo.jpg')
+await writeFile('thumbnail.jpg', await makeThumbnail(input))`
+const crop = `const square = await makeThumbnail(input, {
+  x: 200, y: 100, width: 800, height: 800,
+})
+await writeFile('square.jpg', square)`
+---
+<SiteLayout title="Why phone photos turn sideways after resizing | PureJsImage"
+  description="Apply EXIF orientation before resizing a JPEG, map a crop from the preview to the original and avoid rotating the photo twice."
+  canonical="https://purejsimage.com/blog/sideways-phone-photos/" current="blog/">
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/blog/">PureJsImage blog</a> · JPEG</p>
+      <h1>Why phone photos turn sideways after resizing</h1>
+      <p class="page-lede">A portrait looks upright in the upload preview. The server saves a thumbnail and suddenly the horizon runs down the side. Check what happened to the JPEG’s orientation tag.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Photo orientation"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#exif">Stored pixels and EXIF</a>
+        <a href="#resize">Resize a JPEG</a>
+        <a href="#crop">Map a preview crop</a>
+        <a href="#rotation">Avoid double rotation</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>A phone can store a JPEG sideways and use an EXIF tag to tell viewers how to turn it upright. If a resizer drops that tag before applying it, the thumbnail stays sideways. In PureJsImage, call <code>autoOrient()</code> on the original JPEG before cropping or resizing.</p>
+        </section>
+        <section id="exif">
+          <h2>One JPEG, two sets of dimensions</h2>
+          <p>Our test JPEG stores 1600 × 1200 pixels. Its EXIF orientation is <strong>6</strong>, which tells a viewer to turn the image 90° clockwise. That gives you a 1200 × 1600 portrait. The bottom left of the stored image becomes the top left of the portrait.</p>
+          <figure>
+            <svg viewBox="0 0 400 198" role="img" aria-labelledby="photo-turn-title">
+              <title id="photo-turn-title">A sideways mountain scene turns clockwise. The sun moves from the lower left to the upper left, inside the dashed crop square.</title>
+              <defs>
+                <g id="mountain-photo">
+                  <rect width="120" height="160" fill="#a4daef"/>
+                  <circle cx="40" cy="30" r="12" fill="#ffca30"/>
+                  <path d="M0 106L33 62L59 88L87 44L120 84V160H0Z" fill="#53728c"/>
+                  <path d="M70 71L87 44L107 68L94 63L88 70L81 64Z" fill="#fff"/>
+                  <path d="M0 96Q48 130 120 91V160H0Z" fill="#73a563"/>
+                  <path d="M0 133Q57 107 120 136V160H0Z" fill="#245841"/>
+                  <path d="M42 160L62 123L68 123L84 160Z" fill="#f0d9a7"/>
+                </g>
+              </defs>
+              <use href="#mountain-photo" transform="translate(10 144) rotate(-90)"/>
+              <path d="M192 84H236M224 72L236 84L224 96" fill="none" stroke="currentColor" stroke-width="3"/>
+              <g transform="translate(260 4)">
+                <use href="#mountain-photo"/>
+                <rect x="20" y="10" width="80" height="80" stroke="#172019" stroke-width="2" stroke-dasharray="5 3" fill="none"/>
+              </g>
+              <g text-anchor="middle" fill="currentColor" font-size="14" font-weight="600">
+                <text x="90" y="188">Stored pixels</text>
+                <text x="320" y="188">After autoOrient()</text>
+              </g>
+            </svg>
+            <figcaption>The dashed square marks a crop chosen on the upright preview.</figcaption>
+          </figure>
+          <p>We fit that JPEG inside a 400 × 400 box. Resizing alone produced a sideways 400 × 300 JPEG. With <code>autoOrient()</code> first, the output was 300 × 400 and the pixels were upright.</p>
+        </section>
+        <section id="resize">
+          <h2>Resize the original JPEG in Node.js</h2>
+          <p>Save these files beside a JPEG named <code>photo.jpg</code>. This example uses Node.js 24 and PureJsImage 0.21.0. It limits the input to 12 MB and 24 megapixels and never enlarges a small photo.</p>
+          <RecipeCode id="orientation-function" label="orientation.ts" code={orientation} />
+          <RecipeCode id="orientation-runner" label="resize.mjs" code={run} />
+          <RecipeCode id="orientation-command" label="Terminal" code={'npm install purejsimage@0.21.0\nnode resize.mjs'} />
+          <p>To check your own file, compare <code>await photo.metadata()</code> with <code>await upright.metadata()</code> inside the function. Our example goes from orientation 6 to 1, meaning the pixels need no further correction. PureJsImage omits EXIF from <code>thumbnail.jpg</code> by default.</p>
+        </section>
+        <section id="crop">
+          <h2>Map a crop from the upright preview</h2>
+          <p>Suppose the preview shows the whole portrait at 300 × 400. You select a 200 × 200 square starting 50 pixels from the left and 25 from the top. The upright original is four times as wide and four times as tall, so multiply all four numbers by four.</p>
+          <p>For this 1200 × 1600 portrait, add these lines to <code>resize.mjs</code>. The function cuts out an 800 × 800 square and resizes it to 400 × 400.</p>
+          <RecipeCode id="orientation-crop" label="Crop the portrait" code={crop} />
+          <p>Measure from the top left of the visible photo. If the preview adds padding, subtract it from the selection’s position before scaling. If you crop before <code>autoOrient()</code>, those coordinates refer to the sideways pixels and you get a different part of the photo.</p>
+        </section>
+        <section id="rotation">
+          <h2>How to avoid rotating the photo twice</h2>
+          <ul>
+            <li><strong>The browser previews the original.</strong> If you send the original file bytes, the server still needs to apply EXIF. A preview alone leaves those bytes unchanged.</li>
+            <li><strong>The browser already saved upright pixels.</strong> Leave the old orientation tag out of the new file. Copying a 6 onto the upright pixels tells the next viewer to turn them again.</li>
+            <li><strong>The upload has no tag and looks sideways.</strong> Ask the user to choose a rotation or recover the original file with its tag. The dimensions alone cannot tell you which way is up.</li>
+          </ul>
+          <p>If you need other EXIF fields, <code>autoOrient().keepExif()</code> sets the retained orientation to 1. Avoid adding a manual quarter turn for the same correction.</p>
+          <p>For a file size limit as well as a dimension limit, see <a href="/compress-image-before-upload/">how to compress a JPEG before upload</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+
+<style>
+  figure {
+    margin: 1.5rem 0;
+    text-align: center;
+  }
+  svg {
+    display: block;
+    width: min(100%, 32rem);
+    margin: 0 auto 0.75rem;
+  }
+  figcaption {
+    color: var(--text-soft);
+    font-size: 0.9rem;
+  }
+</style>

@@ -1,27 +1,144 @@
 ---
+import { blogDescription, blogPosts, blogTitle, blogUrl } from '../../data/blog'
 import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const blog = {
+  '@context': 'https://schema.org',
+  '@type': 'Blog',
+  name: blogTitle,
+  url: blogUrl,
+  description: blogDescription,
+  blogPost: blogPosts.map(({ title, description, href, topic }) => ({
+    '@type': 'BlogPosting',
+    headline: title,
+    description,
+    url: new URL(href, blogUrl).href,
+    articleSection: topic,
+  })),
+}
 ---
-<SiteLayout title="JavaScript image processing experiments | PureJsImage blog"
-  description="Run the same image processing experiments as the PureJsImage team with sample files, JavaScript code and measured results."
-  canonical="https://purejsimage.com/blog/">
+
+<SiteLayout title={blogTitle} description={blogDescription} canonical={blogUrl} current="blog/">
+  <script type="application/ld+json" set:html={JSON.stringify(blog)} />
   <main id="main">
-    <header class="page-hero"><div class="container">
-      <p class="eyebrow">PureJsImage blog</p>
-      <h1>Image processing experiments</h1>
-      <p class="page-lede">Each experiment includes the input, the code and the results so you can try it on your own images.</p>
-    </div></header>
+    <header class="page-hero">
+      <div class="container">
+        <div class="masthead">
+          <p class="eyebrow">PureJsImage blog</p>
+          <a class="button secondary small" href="/blog/rss.xml" type="application/rss+xml">
+            <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="4" cy="16" r="1" fill="currentColor" />
+              <path d="M3 9a8 8 0 0 1 8 8M3 3a14 14 0 0 1 14 14" />
+            </svg>
+            RSS feed
+          </a>
+        </div>
+        <h1>Troubleshooting images in JavaScript</h1>
+        <p class="page-lede">{blogDescription}</p>
+      </div>
+    </header>
     <div class="container docs-layout">
-      <nav class="side-nav" aria-label="More resources"><div class="nav-group">
-        <strong>Related</strong><a href="/guides/">Practical guides</a><a href="/performance/">Benchmarks</a>
-      </div></nav>
-      <article class="content">
-        <section>
-          <p class="eyebrow">JPEG · PureJsImage 0.21.0</p>
-          <h2><a href="/blog/jpeg-file-size/">Why did a 232 KB JPEG grow to 319 KB?</a></h2>
-          <p>Compare seven quality settings on one screenshot. Then try four upload limits and see when a smaller image helps.</p>
-          <a href="/blog/jpeg-file-size/">Run the JPEG experiment</a>
+      <nav class="side-nav" aria-label="Blog topics and resources">
+        <div class="nav-group">
+          <strong>Browse by topic</strong>
+          {blogPosts.map(({ href, topic }) => <a href={href}>{topic}</a>)}
+        </div>
+        <div class="nav-group">
+          <strong>Related</strong>
+          <a href="/guides/">Practical guides</a>
+          <a href="/performance/">Benchmarks</a>
+        </div>
+      </nav>
+      <div class="posts">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>
+            Apply EXIF orientation before resizing a photo. For JPEG uploads, choose a background
+            for transparent pixels and check the final byte count. For Sharp on Lambda, match the
+            Linux binaries to the function’s CPU architecture.
+          </p>
         </section>
-      </article>
+        {
+          blogPosts.map(({ href, title, description, topic }) => (
+            <article>
+              <p class="topic">{topic}</p>
+              <h2>
+                <a href={href}>
+                  {title}
+                  <span aria-hidden="true">→</span>
+                </a>
+              </h2>
+              <p>{description}</p>
+            </article>
+          ))
+        }
+      </div>
     </div>
   </main>
 </SiteLayout>
+
+<style>
+  .masthead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .masthead .eyebrow {
+    margin: 0;
+  }
+
+  .posts p {
+    margin: 12px 0 0;
+    color: var(--text-soft);
+  }
+
+  .quick-answer {
+    padding-bottom: 28px;
+  }
+
+  .quick-answer h2 {
+    font-size: 1.25rem;
+  }
+
+  article {
+    padding: 30px 0;
+    border-top: 1px solid var(--line-strong);
+  }
+
+  .posts .topic {
+    margin: 0 0 8px;
+    color: var(--brand-strong);
+    font-weight: 700;
+    font-size: 0.83rem;
+  }
+
+  article a {
+    display: flex;
+    justify-content: space-between;
+    gap: 18px;
+    color: var(--text);
+    font-size: clamp(1.3rem, 2.1vw, 1.7rem);
+    line-height: 1.23;
+    text-decoration: none;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  article a:hover,
+  article a span {
+    color: var(--brand-strong);
+  }
+
+  @media (max-width: 820px) {
+    .side-nav {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+      margin-bottom: 28px;
+      text-align: center;
+    }
+  }
+</style>

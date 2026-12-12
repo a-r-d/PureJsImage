@@ -111,13 +111,14 @@ export async function handler(event: { body: string, isBase64Encoded: boolean })
           <h2>Resize an image in AWS Lambda</h2>
           <p>This handler expects a binary JPEG request delivered as base64 in a proxy event. Compile both TypeScript files to ESM, deploy them with PureJsImage and configure your HTTP integration for binary responses. Multipart uploads need a separate parser.</p>
           <RecipeCode id="lambda-handler" label="handler.ts" code={handler} />
-          <p>Base64 adds about a third to the file size. Keep the request below your service limits. For larger inputs, read the object from storage instead. See <a href="../guides/#lambda">Lambda memory measurements</a> and <a href="../performance/">benchmark comparisons with Sharp and Jimp</a>.</p>
+          <p>Base64 adds about a third to the file size. Keep the request below your service limits. For larger inputs, read the object from storage instead. For a function you can test without an HTTP gateway, <a href="/blog/sharp-aws-lambda/">build and run a thumbnail ZIP locally</a>. See <a href="../guides/#lambda">Lambda memory measurements</a> and <a href="../performance/">benchmark comparisons with Sharp and Jimp</a>.</p>
         </section>
         <section id="crop">
           <h2>Choose a fit or crop</h2>
+          <p>Use a focal point when you know where the subject is. Otherwise, <a href="/api/#smart-crop"><code>smartCrop()</code></a> can pick a region from a small preview. Check the result on your own photos.</p>
           <ul>
             <li>For an exact square avatar, use <code>fit: 'cover'</code> and remove <code>withoutEnlargement</code> if small inputs can grow. Parts of the photo may be cropped.</li>
-            <li>For a subject near the right edge, add <code>position: &#123; x: 0.8, y: 0.5 &#125;</code> to the cover resize. Coordinates start at the top left after orientation.</li>
+            <li>For a subject near the right edge, add <code>position: &#123; x: 0.8, y: 0.5 &#125;</code> to the cover resize. Coordinates run from 0 to 1 from the top left after orientation.</li>
             <li>For a 500 KB upload limit, <a href="../compress-image-before-upload/">choose a JPEG quality by file size</a>. Dimensions alone cannot guarantee a byte limit.</li>
             <li>For decoded pixels, <a href="../raw-pixels/">create an image from an RGBA typed array</a>.</li>
           </ul>

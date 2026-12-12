@@ -6,6 +6,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Edit RGBA8 pixels, apply a mask or cut a round avatar with `purejsimage/rgba`.
+- Find examples by task on the homepage. Follow the Jimp and Sharp migration
+  guides or troubleshoot Lambda packaging, photo orientation and PNG transparency.
 - Set `autoOrient` and a JPEG or lossy WebP byte limit in a browser worker.
 - Keep just the Artist and Copyright tags from JPEG EXIF with `keepPhotoCredits()`.
 - Generate a dominant color and BlurHash with `purejsimage/placeholder`.

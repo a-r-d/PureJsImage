@@ -165,6 +165,8 @@ try {
     'dist/browser-apng.d.ts',
     'dist/placeholder.js',
     'dist/placeholder.d.ts',
+    'dist/rgba.js',
+    'dist/rgba.d.ts',
     'dist/svg/index.js',
     'dist/svg/index.d.ts',
     'dist/smart-crop.js',
@@ -263,6 +265,7 @@ try {
     './worker',
     './apng',
     './placeholder',
+    './rgba',
     './svg',
     './smart-crop',
     './encode-to-size',
@@ -353,6 +356,7 @@ import { variants, explainVariants, encodeWithBudget } from 'purejsimage/variant
 import { encodeToSize } from 'purejsimage/encode-to-size'
 import { encodePngAnimation } from 'purejsimage/apng'
 import { createPlaceholder } from 'purejsimage/placeholder'
+import { getPixelColor, intToRGBA } from 'purejsimage/rgba'
 import { rasterizeSvg } from 'purejsimage/svg'
 import { keepPhotoCredits } from 'purejsimage/codecs/jpeg'
 import { smartCrop, trimTransparent } from 'purejsimage/smart-crop'
@@ -677,6 +681,8 @@ export const encodeBrowser = async (input: Uint8Array): Promise<Uint8Array> =>
   (await browserImages.open(input)).png().toUint8Array()
 export const preview = async (input: Uint8Array) =>
   createPlaceholder((await webImages.open(input)).autoOrient())
+export const firstPixel = async (input: Uint8Array) =>
+  intToRGBA(getPixelColor(await (await webImages.open(input)).toRaw({ format: 'rgba8' }), 0, 0))
 export const credit = async (input: Uint8Array) =>
   keepPhotoCredits(await webImages.open(input), ['copyright']).jpeg().toBuffer()
 export const icon = (source: string) => {
@@ -922,6 +928,7 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     requiredPackageInputs: [
       /node_modules\/purejsimage\/dist\/browser-apng\.js$/u,
       /node_modules\/purejsimage\/dist\/placeholder\.js$/u,
+      /node_modules\/purejsimage\/dist\/rgba\.js$/u,
       /node_modules\/purejsimage\/dist\/svg\/index\.js$/u,
     ],
   })

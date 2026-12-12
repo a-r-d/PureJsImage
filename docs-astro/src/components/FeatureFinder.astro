@@ -1,0 +1,285 @@
+---
+import documentation from '../data/documentation-data.json'
+
+const icons = {
+  Photos: 'M3 5h18v14H3z M3 16l5-5 4 4 3-3 6 6 M15 9h.1',
+  Uploads: 'M12 16V3m-5 5 5-5 5 5 M4 14v6h16v-6',
+  Pixels: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  Migration: 'M4 7h16l-4-4 M20 17H4l4 4',
+  Science: 'M9 3h6 M10 3v7L4 20h16l-6-10V3 M8 14h8',
+}
+interface Task {
+  topic: keyof typeof icons
+  title: string
+  href: string
+  keywords: string
+}
+
+const tasks: Task[] = [
+  {
+    topic: 'Photos',
+    title: 'Resize a JPEG in Node.js',
+    href: '/resize-image-nodejs/',
+    keywords: 'jpg thumbnail buffer file photo',
+  },
+  {
+    topic: 'Uploads',
+    title: 'Compress an upload to 500 KB',
+    href: '/compress-image-before-upload/',
+    keywords: 'browser upload jpeg target file size bytes reduce',
+  },
+  {
+    topic: 'Pixels',
+    title: 'Convert Canvas or RGBA to PNG',
+    href: '/raw-pixels/',
+    keywords: 'raw bitmap imagedata uint8array fromraw toraw browser',
+  },
+  {
+    topic: 'Photos',
+    title: 'Crop around a focal point',
+    href: '/resize-image-nodejs/#crop',
+    keywords: 'smart crop cover attention avatar resize',
+  },
+  {
+    topic: 'Uploads',
+    title: 'Package a thumbnail service for Lambda',
+    href: '/blog/sharp-aws-lambda/',
+    keywords: 'sharp linux x64 arm64 libvips serverless aws node.js jpeg',
+  },
+  {
+    topic: 'Pixels',
+    title: 'Add a text watermark',
+    href: '/guides/text-watermark/',
+    keywords: 'label draw print font composite jimp',
+  },
+  {
+    topic: 'Pixels',
+    title: 'Make a round avatar in the browser',
+    href: '/raw-pixels/#try',
+    keywords: 'circle mask alpha transparent png canvas jimp profile picture',
+  },
+  {
+    topic: 'Migration',
+    title: 'Switch from Jimp',
+    href: '/guides/migrate-from-jimp/',
+    keywords: 'migrate alternative thumbnail cover avatar crop bitmap',
+  },
+  {
+    topic: 'Migration',
+    title: 'Switch from Sharp',
+    href: '/guides/migrate-from-sharp/',
+    keywords: 'migrate alternative libvips resize metadata buffer',
+  },
+  {
+    topic: 'Photos',
+    title: 'Fix sideways phone photos',
+    href: '/blog/sideways-phone-photos/',
+    keywords: 'rotate jpeg orientation autoorient exif iphone',
+  },
+  {
+    topic: 'Photos',
+    title: 'Make responsive images for srcset',
+    href: '/resize-image-nodejs/#srcset',
+    keywords: 'variants resize multiple sizes jpeg',
+  },
+  {
+    topic: 'Pixels',
+    title: 'Put a transparent PNG on white',
+    href: '/blog/transparent-png-to-jpeg/',
+    keywords: 'alpha flatten black background convert jpeg jpg',
+  },
+  {
+    topic: 'Uploads',
+    title: 'Compress images in a Web Worker',
+    href: '/compress-image-before-upload/#worker',
+    keywords: 'browser off thread file resize',
+  },
+  {
+    topic: 'Uploads',
+    title: 'Resize files with Uppy',
+    href: '/compress-image-before-upload/#uppy',
+    keywords: 'browser upload preprocessor plugin',
+  },
+  {
+    topic: 'Uploads',
+    title: 'Set a WebP size limit',
+    href: '/compress-image-before-upload/#webp',
+    keywords: 'compress upload encode bytes quality',
+  },
+  {
+    topic: 'Photos',
+    title: 'Find out why a JPEG got bigger',
+    href: '/blog/jpeg-file-size/',
+    keywords: 'jpg compress quality file size',
+  },
+  {
+    topic: 'Photos',
+    title: 'Keep EXIF or ICC data',
+    href: '/api/#preservation',
+    keywords: 'metadata profile color photo gps',
+  },
+  {
+    topic: 'Pixels',
+    title: 'Choose PNG palette and filter options',
+    href: '/api/#options',
+    keywords: 'quantize compression colors quality',
+  },
+  {
+    topic: 'Photos',
+    title: 'Check format and animation support',
+    href: '/codecs/',
+    keywords: [
+      'read write codec convert apng jxl heif heic',
+      ...documentation.support.stableCodecNames,
+    ].join(' '),
+  },
+  {
+    topic: 'Science',
+    title: 'Explore a microscopy dataset',
+    href: '/scientific/',
+    keywords: 'scientific raster medical dicom fits viewer',
+  },
+  {
+    topic: 'Science',
+    title: 'Read TIFF strips and tiles',
+    href: '/tiff/',
+    keywords: 'ome tiff pages regions',
+  },
+  {
+    topic: 'Science',
+    title: 'Open a whole-slide image',
+    href: '/wsi/',
+    keywords: 'pathology svs viewer pyramid microscopy',
+  },
+  {
+    topic: 'Science',
+    title: 'Inspect geographic rasters',
+    href: '/geo/',
+    keywords: 'geo geotiff map elevation geospatial',
+  },
+  {
+    topic: 'Science',
+    title: 'Browse OME-Zarr volumes',
+    href: '/ome-zarr/',
+    keywords: 'ome zarr microscopy multidimensional viewer',
+  },
+  {
+    topic: 'Pixels',
+    title: 'Inspect an HDR image',
+    href: '/hdr-surgery/',
+    keywords: 'gain map radiance hdr viewer',
+  },
+]
+const initialCount = 6
+---
+
+<section class="finder" id="features" aria-labelledby="finder-heading">
+  <div class="container">
+    <div class="finder-heading">
+      <h2 id="finder-heading">What do you want to do?</h2>
+      <label hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" aria-label="Search tasks" placeholder="Search tasks, formats or libraries" aria-controls="tasks" />
+      </label>
+    </div>
+    <div class="topics" role="group" aria-label="Filter tasks" hidden>
+      {['Featured', ...Object.keys(icons), 'All tasks'].map((topic) => (
+        <button type="button" aria-pressed={topic === 'Featured'}>{topic}</button>
+      ))}
+    </div>
+    <div class="tasks" id="tasks" data-initial={initialCount}>
+      {tasks.map(({ topic, title, href, keywords }) => (
+        <a href={href} data-topic={topic} data-keywords={keywords}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[topic]}/></svg>
+          <span>{title}</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+        </a>
+      ))}
+    </div>
+    <p class="sr-only" role="status"></p>
+    <p class="empty" hidden>No matching tasks. Try a format like PNG or <button type="button">show all tasks</button>.</p>
+    <div class="finder-footer">
+      <a href="/guides/">Getting started</a>
+      <a href="/codecs/">Supported formats</a>
+      <a href="/api/">API reference</a>
+    </div>
+  </div>
+</section>
+
+<script>
+  const finder = document.querySelector('#features')
+  const search = finder?.querySelector<HTMLInputElement>('input')
+  const topics = finder?.querySelector<HTMLElement>('.topics')
+  const tasks = finder?.querySelector<HTMLElement>('#tasks')
+  const empty = finder?.querySelector<HTMLElement>('.empty')
+  const status = finder?.querySelector<HTMLElement>('[role=status]')
+  if (search && topics && tasks && empty && status) {
+    const buttons = topics.querySelectorAll('button')
+    const entries = Array.from(tasks.querySelectorAll('a'), (link) => ({
+      link,
+      text: [link.textContent, link.dataset.topic, link.dataset.keywords].join(' ').toLowerCase(),
+    }))
+    const show = (topic: string) => {
+      const words = search.value.trim().toLowerCase().split(/\s+/)
+      let count = 0
+      buttons.forEach((button) => button.setAttribute('aria-pressed', String(button.textContent === topic)))
+      entries.forEach(({ link, text }, index) => {
+        const matches = topic === 'Featured'
+          ? index < Number(tasks.dataset.initial)
+          : topic === 'All tasks' || topic === link.dataset.topic
+        link.hidden = !matches || !words.every((word) => text.includes(word))
+        if (!link.hidden) count++
+      })
+      empty.hidden = count !== 0
+      status.textContent = count === 1 ? '1 task' : count + ' tasks'
+    }
+    search.addEventListener('input', () => show(search.value.trim() ? 'All tasks' : 'Featured'))
+    buttons.forEach((button) => button.addEventListener('click', () => {
+      search.value = ''
+      show(button.textContent)
+    }))
+    empty.querySelector('button')?.addEventListener('click', () => {
+      search.value = ''
+      show('All tasks')
+      search.focus()
+    })
+    show(search.value.trim() ? 'All tasks' : 'Featured')
+    topics.hidden = false
+    search.closest('label')?.removeAttribute('hidden')
+  }
+</script>
+
+<style>
+  .finder { background:var(--surface); padding-block:clamp(2rem,4vw,3.5rem); border-block:1px solid var(--line) }
+  [hidden] { display:none !important }
+  .finder-heading,.topics,.finder-footer { display:flex; flex-wrap:wrap; align-items:center; gap:1rem }
+  .finder-heading { justify-content:space-between }
+  h2 { margin:0; font-size:clamp(1.65rem,3vw,2.15rem); line-height:1.16; letter-spacing:-.035em }
+  label { display:flex; align-items:center; gap:.7rem; border:1px solid var(--line-strong); border-radius:10px; width:min(100%,22rem); padding:.7rem 1rem; background:var(--bg); color:var(--text-soft) }
+  label:focus-within { outline:2px solid var(--brand); outline-offset:2px }
+  svg { width:1.2rem; height:1.2rem; flex:none; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round }
+  input { width:100%; min-width:0; background:transparent; border:0; padding:0; font:inherit; font-size:1rem; color:var(--text) }
+  input:focus { outline:none }
+  input::placeholder { color:var(--text-soft); opacity:1; font-size:.9rem }
+  .topics { margin-block:1.2rem .5rem; gap:.4rem }
+  button { cursor:pointer; color:var(--text-soft); background:none; font-weight:650; border:0; border-radius:8px; padding:.56rem .82rem; font-size:.9rem }
+  button:hover { background:var(--bg); color:var(--text) }
+  button[aria-pressed=true] { background:var(--brand-soft); color:var(--brand-strong) }
+  .tasks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 2.5rem }
+  .tasks a { color:var(--text); font-size:.98rem; line-height:1.4; font-weight:600; min-height:4.5rem; padding-block:1rem; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:.8rem; text-decoration:none }
+  .tasks svg:first-child { color:var(--brand-strong) }
+  .tasks svg:last-child { margin-left:auto; color:var(--text-faint); width:1rem }
+  .tasks a:hover,.tasks a:hover svg { color:var(--brand-strong); border-color:currentColor }
+  .finder-footer { margin-top:1.5rem; gap:.6rem 1.5rem; font-size:.9rem; font-weight:600 }
+  .empty { margin-top:2rem }
+  .empty button { color:var(--brand-strong); padding:0; text-decoration:underline; font-size:inherit }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  @media (max-width:980px) { .tasks { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+  @media (max-width:680px) {
+    .tasks { grid-template-columns:1fr }
+    .tasks a { min-height:3.6rem; font-size:.94rem }
+    .topics { gap:.2rem }
+    button { padding:.58rem; font-size:.85rem }
+    label { width:100% }
+  }
+</style>

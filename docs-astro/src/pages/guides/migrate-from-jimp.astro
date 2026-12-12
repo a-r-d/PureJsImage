@@ -1,0 +1,117 @@
+---
+import avatar from '../../../../examples/migrations/jimp.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const before = `import { Jimp } from 'jimp'
+
+export async function avatar(input: string | Buffer) {
+  const photo = await Jimp.read(input)
+  photo.background = 0xffffffff
+  photo.cover({ w: 128, h: 128 })
+  return photo.getBuffer('image/jpeg', { quality: 82 })
+}`
+
+const bitmap = `import type { JimpInstance } from 'jimp'
+import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+
+const images = createImageLibrary([pngCodec])
+
+export function turnLeft(image: JimpInstance) {
+  const { data, width, height } = image.bitmap
+  return images
+    .fromRaw(data, { width, height, format: 'rgba8', ownership: 'borrow' })
+    .rotate(-90)
+    .png()
+    .toBuffer()
+}`
+---
+<SiteLayout title="Migrate from Jimp to PureJsImage"
+  description="Port a Jimp 1.7 avatar to PureJsImage in Node.js. Match crop, JPEG orientation and transparency, and pass RGBA pixels between libraries."
+  canonical="https://purejsimage.com/guides/migrate-from-jimp/" current="guides/">
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Node.js</p>
+      <h1>Migrate from Jimp to PureJsImage</h1>
+      <p class="page-lede">Port a square avatar, check the result against Jimp 1.7.0 and keep using a Jimp plugin where you still need it.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Jimp migration"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#avatar">Port an avatar</a>
+        <a href="#run">Run and compare</a>
+        <a href="#resize">Match the crop</a>
+        <a href="#bitmap">Use a Jimp bitmap</a>
+        <a href="#gaps">Check other methods</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Register the codecs you need, replace <code>Jimp.read()</code> with <code>images.open()</code> and chain the transforms into <code>.jpeg().toBuffer()</code>. Each transform returns a new pipeline, so keep its return value. If you already have a Jimp bitmap, start with <code>images.fromRaw()</code>.</p>
+        </section>
+        <section id="avatar">
+          <h2>Port a square avatar</h2>
+          <p>This <a href="https://jimp-dev.github.io/jimp/guides/migrate-to-v1/">Jimp 1.x</a> function reads a JPEG or an 8-bit PNG. It crops the center to a 128 × 128 square, enlarges small images if needed and turns transparent areas white.</p>
+          <RecipeCode id="jimp-before" label="Before · Jimp 1.7.0" code={before} />
+          <ol>
+            <li>Register both input formats. The JPEG codec also writes the output. In Node.js a string is a local path. For a remote image, fetch it first and pass the downloaded bytes.</li>
+            <li>Call <code>autoOrient()</code> before choosing the crop. <a href="https://github.com/jimp-dev/jimp/blob/v1.7.0/packages/core/src/index.ts">Jimp 1.7</a> tries to apply JPEG EXIF orientation when it reads the file. PureJsImage waits for you to request it.</li>
+            <li>Replace <code>cover()</code> with <code>resize()</code> and set <code>fit: 'cover'</code>. In Jimp the call changes <code>photo</code>. Here the original stays available for a second size without a <code>clone()</code>.</li>
+            <li>Move the background and quality into <code>jpeg()</code>. Jimp’s <code>0xffffffff</code> is opaque white in RGBA order. Use <code>'#ffffff'</code> for the same background. To keep transparency, finish with <code>.png().toBuffer()</code> and use a PNG filename.</li>
+          </ol>
+          <RecipeCode id="jimp-after" label="After · jimp.ts" code={avatar} />
+          <p>The example sets limits of 12,000,000 bytes and 24 million pixels. For an upload, also limit the request body before collecting it. Catch errors around the whole call to <code>await avatar(input)</code> because decoding can fail during output. Exceeding a limit raises <code>LIMIT_EXCEEDED</code>. A GIF raises <code>UNSUPPORTED_FORMAT</code> because this example registers only JPEG and PNG.</p>
+        </section>
+        <section id="run">
+          <h2>Run the port and compare the output</h2>
+          <p>In a fresh folder, save the second example as <code>jimp.ts</code> and <a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">download the sample JPEG</a> as <code>photo.jpg</code>. We used Node.js 24.16.0.</p>
+          <RecipeCode id="jimp-run" label="Terminal" code={'npm init -y\nnpm pkg set type=module\nnpm install purejsimage@0.21.0\nnode jimp.ts photo.jpg'} />
+          <p>Open <code>avatar.jpg</code>. The script refuses to overwrite an existing file. In an app, import <code>avatar</code> and pass a path, Buffer or Uint8Array. The Node result is a Buffer typed as <code>Uint8Array</code>. For a file-only workflow, replace Jimp’s <code>write('out.jpg')</code> with <code>.jpeg(&#123; quality: 82 &#125;).toFile('out.jpg')</code> on a fresh path.</p>
+          <p>Set quality explicitly. Jimp 1.7 defaults to 100 and PureJsImage 0.21.0 defaults to 80. Even at the same setting, resize filters and JPEG encoders can produce different detail and file sizes.</p>
+          <p>For the 1400 × 864 sample screenshot, both versions produced a 128 × 128 JPEG at quality 82. Jimp wrote 6,453 bytes and PureJsImage wrote 5,600 bytes.</p>
+          <p>Test a sideways phone photo, a transparent logo and a small input. Compare the decoded dimensions, subject position and background. If the server enforces a byte limit, check <code>output.byteLength</code> or <a href="/compress-image-before-upload/">encode to a target size</a>.</p>
+        </section>
+        <section id="resize">
+          <h2>Match the crop or padding</h2>
+          <p>With both dimensions supplied, Jimp’s <code>resize()</code> stretches the image. PureJsImage defaults to a centered crop. Pick the fit explicitly. These results use a 600 × 300 input.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Jimp 1.7</th><th>PureJsImage</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr><td><code>resize(&#123; w: 128 &#125;)</code></td><td><code>resize(&#123; width: 128 &#125;)</code></td><td>128 × 64, proportional</td></tr>
+              <tr><td><code>scaleToFit(&#123; w: 128, h: 128 &#125;)</code></td><td><code>resize(&#123; width: 128, height: 128, fit: 'inside' &#125;)</code></td><td>128 × 64, no padding</td></tr>
+              <tr><td><code>contain(&#123; w: 128, h: 128 &#125;)</code></td><td><code>resize(&#123; width: 128, height: 128, fit: 'contain' &#125;)</code></td><td>128 × 128, padding above and below</td></tr>
+              <tr><td><code>cover(&#123; w: 128, h: 128 &#125;)</code></td><td><code>resize(&#123; width: 128, height: 128, fit: 'cover' &#125;)</code></td><td>128 × 128, sides cropped</td></tr>
+              <tr><td><code>resize(&#123; w: 128, h: 128 &#125;)</code></td><td><code>resize(&#123; width: 128, height: 128, fit: 'fill' &#125;)</code></td><td>128 × 128, stretched</td></tr>
+            </tbody>
+          </table></div>
+          <p>For a fixed rectangle, keep <code>x</code> and <code>y</code> in <code>crop()</code> and rename <code>w</code> and <code>h</code> to <code>width</code> and <code>height</code>. Check that the rectangle fits the oriented image with <code>await photo.autoOrient().metadata()</code>.</p>
+        </section>
+        <section id="bitmap">
+          <h2>Keep a Jimp plugin and pass its pixels directly</h2>
+          <p>After a plugin finishes, call <code>await turnLeft(image)</code> with the Jimp instance. This replaces <code>image.rotate(90)</code> and PNG export. Positive angles turn counterclockwise in Jimp 1.7 and clockwise in PureJsImage.</p>
+          <RecipeCode id="jimp-bitmap" label="turn-left.ts" code={bitmap} />
+          <ul>
+            <li><code>image.bitmap.data</code> holds four bytes per pixel in red, green, blue, alpha order. Pass the view itself. Its <code>.buffer</code> may start before the first pixel or include other bytes.</li>
+            <li><code>ownership: 'borrow'</code> lets the pipeline read the original bytes. Keep them unchanged until the promise settles. Omit this option to take a copy.</li>
+            <li>To replace a <code>scan()</code> loop, collect <code>await photo.toRaw(&#123; format: 'rgba8' &#125;)</code> before encoding. The red byte is at <code>y * stride + 4 * x</code>. Alpha is three bytes later. Pass the edited pixels back through <code>fromRaw()</code> to save them.</li>
+            <li>Resize first when possible. A 4000 × 3000 RGBA output alone takes 48,000,000 bytes.</li>
+          </ul>
+          <p>See <a href="/raw-pixels/#jimp-bitmap">more raw pixel examples</a> for resizing and Canvas.</p>
+        </section>
+        <section id="gaps">
+          <h2>Check the rest of your Jimp calls</h2>
+          <ul>
+            <li><strong>Mirroring.</strong> Use <code>flop()</code> for a horizontal mirror and <code>flip()</code> for a vertical one.</li>
+            <li><strong>Grayscale.</strong> Jimp’s <code>greyscale()</code> keeps alpha. PureJsImage’s <code>grayscale()</code> produces a single gray channel. For 8-bit RGBA, try <code>modulate(&#123; saturation: 0 &#125;)</code> to keep alpha and compare the tones.</li>
+            <li><strong>Watermarks.</strong> Pass encoded logo bytes to <code>composite(logoBytes, &#123; left, top, opacity &#125;)</code>. Jimp blend modes such as multiply have no matching option.</li>
+            <li><strong>Text.</strong> <a href="/guides/text-watermark/">Draw a watermark</a> with <code>text()</code> and a font loaded from TrueType or OpenType bytes through <code>purejsimage/text</code>. Jimp bitmap fonts for <code>print()</code> require a different font and a layout check.</li>
+            <li><strong>Image matching.</strong> Keep the existing implementation for Jimp’s <code>hash()</code> and <code>pHash()</code> if you compare against saved hashes. PureJsImage 0.21.0 has no equivalent on the image pipeline.</li>
+          </ul>
+          <p>The development build adds <a href="/api/#rgba">packed pixel colors, circles and masks</a> for small RGBA buffers. <a href="/raw-pixels/#try">Try a round avatar in the browser</a>. These helpers are unavailable in 0.21.0.</p>
+          <p>Review the <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/jimp-parity.md">full Jimp method comparison</a> and <a href="/codecs/">supported file formats</a> before removing Jimp. If you use Jimp 2, check its <a href="https://jimp-dev.github.io/jimp/guides/migrate-to-v2/">changes to transparency and resizing</a> when choosing test images.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

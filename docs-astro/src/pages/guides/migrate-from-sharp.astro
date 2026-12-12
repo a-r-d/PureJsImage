@@ -1,0 +1,116 @@
+---
+import preview from '../../../../examples/migrations/sharp.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const original = `import sharp from 'sharp'
+
+export async function preview(input: string | Uint8Array) {
+  return sharp(input, { limitInputPixels: 24_000_000 })
+    .autoOrient()
+    .resize({ width: 480, height: 320, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: 82 })
+    .toBuffer({ resolveWithObject: true })
+}`
+---
+<SiteLayout
+  title="Migrate from Sharp to PureJsImage"
+  description="Port a Sharp JPEG thumbnail function to PureJsImage in Node.js. Compare EXIF orientation, resize fit, small inputs, metadata and Buffer output."
+  canonical="https://purejsimage.com/guides/migrate-from-sharp/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Node.js</p>
+      <h1>Migrate from Sharp to PureJsImage</h1>
+      <p class="page-lede">Move a JPEG preview function off native dependencies. Keep the same file and Buffer inputs, then check the photos most likely to change.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Sharp migration"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#preview">JPEG preview</a>
+        <a href="#calls">API changes</a>
+        <a href="#resize">Resize and crop</a>
+        <a href="#metadata">EXIF and ICC</a>
+        <a href="#verify">Check the output</a>
+        <a href="#keep-sharp">When to keep Sharp</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Register <code>jpegCodec</code> once, replace <code>sharp(input)</code> with <code>await images.open(input)</code> and chain <code>autoOrient().resize().jpeg().toBuffer()</code>. For a preview that never grows a small photo, use <code>fit: 'inside'</code> with <code>withoutEnlargement: true</code>. PureJsImage can still enlarge the photo with <code>cover</code>.</p>
+        </section>
+
+        <section id="preview">
+          <h2>Port a JPEG preview function</h2>
+          <p>This <a href="https://sharp.pixelplumbing.com/changelog/v0.35.5/">Sharp 0.35.5</a> function turns a photo upright and fits it inside 480 × 320 pixels. The caller uses the encoded bytes, dimensions, format and byte count.</p>
+          <RecipeCode id="sharp-original" label="Before · Sharp" code={original} />
+          <p>The PureJsImage 0.21.0 version returns those four <code>info</code> fields. It accepts JPEG only and adds a 12 MB input limit alongside the 24 megapixel limit. For uploads, also cap the request size before buffering it.</p>
+          <RecipeCode id="sharp-preview" label="After · preview.ts" code={preview} />
+          <p>In an empty folder, save the second example as <code>preview.ts</code>. Add a JPEG named <code>photo.jpg</code> or <a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">download the sample</a>. Use Node.js 24.3 or later to run this <a href="https://nodejs.org/api/typescript.html">TypeScript file directly</a>.</p>
+          <RecipeCode id="sharp-run" label="Terminal" code={'npm init -y\nnpm pkg set type=module\nnpm install purejsimage@0.21.0\nnode preview.ts photo.jpg'} />
+          <p>The sample produces a 480 × 296 JPEG. The script refuses to overwrite <code>preview.jpg</code>. The <a href="https://nodejs.org/api/esm.html#importmetamain"><code>import.meta.main</code></a> check lets you import <code>preview</code> in your app without writing a file.</p>
+        </section>
+
+        <section id="calls">
+          <h2>Translate the calls your app uses</h2>
+          <p>PureJsImage transforms return new pipelines. Chain the calls or save each return value. Calling <code>source.resize(...)</code> and then encoding <code>source</code> discards the resize.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Sharp</th><th>PureJsImage in Node.js</th></tr></thead>
+            <tbody>
+              <tr><td><a href="https://sharp.pixelplumbing.com/api-constructor/"><code>sharp(pathOrBuffer)</code></a></td><td><code>await images.open(pathOrBuffer)</code> accepts a path or encoded bytes. Keep the input available until encoding finishes.</td></tr>
+              <tr><td><a href="https://sharp.pixelplumbing.com/api-operation/"><code>rotate()</code> without an angle</a></td><td>Call <code>autoOrient()</code> explicitly. Put it before a <a href="/blog/sideways-phone-photos/#crop">crop defined in upright coordinates</a>.</td></tr>
+              <tr><td><code>resize(480)</code></td><td><code>resize(&#123; width: 480 &#125;)</code> calculates the height from the aspect ratio.</td></tr>
+              <tr><td><code>extract(&#123; left, top, width, height &#125;)</code></td><td><code>crop(&#123; x: left, y: top, width, height &#125;)</code> uses the pixels at that step. Put the crop before resizing for source coordinates.</td></tr>
+              <tr><td><a href="https://sharp.pixelplumbing.com/api-output/"><code>toBuffer(&#123; resolveWithObject: true &#125;)</code></a></td><td><code>toBuffer()</code> returns the bytes alone. Node returns a Buffer typed as <code>Uint8Array</code>. Use <code>metadata()</code> on the output pipeline for planned dimensions and <code>data.byteLength</code> for the actual size.</td></tr>
+              <tr><td><code>toFile('out.jpg')</code></td><td>Use <code>await image.jpeg().toFile('out.jpg')</code> on a fresh path. PureJsImage ignores the file extension when choosing the encoder and resolves without an info object.</td></tr>
+            </tbody>
+          </table></div>
+          <p>Register each input and output codec you use. For example, the JPEG-only function rejects a PNG with <code>UNSUPPORTED_FORMAT</code>. Check the <a href="/codecs/">codec support table</a> before accepting more formats.</p>
+        </section>
+
+        <section id="resize">
+          <h2>Check small photos and off-center crops</h2>
+          <p>With two dimensions, both libraries default to <code>cover</code> and crop around the center. In <a href="https://sharp.pixelplumbing.com/api-resize/">Sharp</a> only the last resize takes effect. PureJsImage applies resize steps in order. Remove accidental earlier resizes when porting a chain.</p>
+          <ul>
+            <li><code>inside</code> fits the whole photo within the box. <code>outside</code> keeps the whole photo and scales it to cover both dimensions, so one dimension can exceed the box.</li>
+            <li><code>cover</code> crops to the requested shape. <code>fill</code> stretches to it. In PureJsImage both can enlarge a small photo even with <code>withoutEnlargement</code>.</li>
+            <li><code>contain</code> adds padding. For the same opaque black padding as Sharp, set <code>background: '#000000'</code>. PureJsImage defaults to transparent padding.</li>
+          </ul>
+          <p>For a subject on the right, change Sharp’s <code>position: 'right'</code> to <code>position: 'east'</code>. PureJsImage also accepts a focal point such as <code>position: &#123; x: 0.8, y: 0.5 &#125;</code> with <code>cover</code>.</p>
+        </section>
+
+        <section id="metadata">
+          <h2>Read dimensions and decide what to preserve</h2>
+          <p><a href="https://sharp.pixelplumbing.com/api-input/">Sharp’s metadata()</a> reads the input header even after a resize. In PureJsImage, <code>source.metadata()</code> gives the original dimensions and <code>output.metadata()</code> accounts for orientation, resizing and the chosen format. Neither call proves the whole file decodes. Await the encode before reporting success.</p>
+          <p>Both examples strip EXIF and ICC data. For compatible JPEG output, use <a href="/api/#preservation"><code>keepExif()</code> and <code>keepIcc()</code></a> independently. After <code>autoOrient()</code>, PureJsImage sets a retained orientation tag to 1. EXIF can include GPS coordinates, so check what your app publishes.</p>
+        </section>
+
+        <section id="verify">
+          <h2>Compare the results before switching</h2>
+          <p>These cases use a 480 × 320 target with <code>withoutEnlargement: true</code>. The last row changes only the fit for the same small input.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Input</th><th>Fit</th><th>Sharp 0.35.5</th><th>PureJsImage 0.21.0</th></tr></thead>
+            <tbody>
+              <tr><td>900 × 600, EXIF orientation 6</td><td>inside</td><td>213 × 320</td><td>213 × 320</td></tr>
+              <tr><td>96 × 64</td><td>inside</td><td>96 × 64</td><td>96 × 64</td></tr>
+              <tr><td>96 × 64</td><td>cover</td><td>96 × 64</td><td>480 × 320</td></tr>
+            </tbody>
+          </table></div>
+          <p>Decode both outputs and compare the subject’s position, fine detail, colors and file size on real uploads. The same JPEG quality number can produce different pixels and byte counts. If a size limit matters, <a href="/compress-image-before-upload/">measure the encoded bytes</a>.</p>
+        </section>
+
+        <section id="keep-sharp">
+          <h2>When to keep Sharp</h2>
+          <ul>
+            <li>Keep Sharp for a Node stream pipeline built around <code>readable.pipe(sharp()).pipe(writable)</code>. PureJsImage uses <a href="/api/#sources">sources and sinks</a> and needs an input that can read byte ranges.</li>
+            <li>Keep Sharp if you rely on <a href="https://sharp.pixelplumbing.com/api-output/#keepmetadata"><code>keepMetadata()</code></a> to copy XMP or IPTC, or need the same crops as Sharp’s <code>attention</code> or <code>entropy</code> strategies.</li>
+            <li>For a busy image service, measure latency and peak memory at your usual concurrency before removing Sharp. Include progressive JPEGs and photos that need a quarter turn.</li>
+          </ul>
+          <p>For AWS Lambda, <a href="/blog/sharp-aws-lambda/">check the Sharp binaries or build a single-file JPEG handler</a> and test the ZIP locally.</p>
+          <p>Also replacing Jimp? See <a href="/guides/migrate-from-jimp/">Migrate from Jimp to PureJsImage</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

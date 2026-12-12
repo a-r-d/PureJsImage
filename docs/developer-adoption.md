@@ -47,6 +47,10 @@ for titles, internal links and useful content. Keep related variants together.
 | Turn an RGBA Uint8Array into PNG, resize Canvas ImageData | [Raw pixels](https://purejsimage.com/raw-pixels/) | Export a PNG, verify pixel values and copy a working example. | If stride, alpha or color space is confusing, add a small before and after example. |
 | Convert an image in a Web Worker, keep the UI responsive | [Browser guide](https://purejsimage.com/guides/#browser) | Show transfer ownership, cancellation, measured input lag and output parity. | Build a standalone example if worker queries or support requests justify it. |
 | Crop a profile picture, reduce a transparent PNG | [Recipes](https://purejsimage.com/guides/#recipes) | Compare focal point and automatic crops, or lossless and palette output on the same file. | Promote the most requested task after validating the quality tradeoff. |
+| Migrate from Jimp or Sharp in Node.js | [Jimp guide](https://purejsimage.com/guides/migrate-from-jimp/) and [Sharp guide](https://purejsimage.com/guides/migrate-from-sharp/) | Compare crop, dimensions, transparency and output metadata. | Use the [Jimp comparison](jimp-parity.md) to prioritize reported blockers. |
+| Sharp linux-x64 or linux-arm64 module error on AWS Lambda | [Lambda packaging](https://purejsimage.com/blog/sharp-aws-lambda/) | Test the ZIP locally with the documented event. | Separate packaging questions from measured performance on AWS. |
+| Phone photo rotated after resize, PNG turns black as JPEG | [Orientation](https://purejsimage.com/blog/sideways-phone-photos/) and [transparency](https://purejsimage.com/blog/transparent-png-to-jpeg/) | Check the crop and corner pixels in a second decoder. | Link the relevant fix from any guide where the same error recurs. |
+| Draw a text watermark in Node.js | [Watermark guide](https://purejsimage.com/guides/text-watermark/) | Check position and clipping on a sample JPEG with a local font. | Collect missing font and layout features before expanding text support. |
 
 Two examples of the problems behind the first guides are [client-side
 compression](https://stackoverflow.com/questions/14672746/how-to-compress-an-image-via-javascript-in-the-browser)
@@ -57,8 +61,10 @@ start before recommending a migration.
 
 ## Site events
 
-The existing site tag can receive five actions on the home page, guides index,
-raw pixels, upload and resize guides and the JPEG experiment. No extra analytics library is required.
+The existing site tag can receive five actions on the home page, guides, raw
+pixels, upload and resize pages and the four blog articles. The
+[allowlist](../docs-astro/src/scripts/recipe-events.ts) contains the exact paths.
+Task filtering stays in the browser. Never send search terms to analytics.
 Custom parameters contain the allowlisted page path only. Keep image contents,
 file names, sizes, clipboard text, form values and exceptions out of the events.
 A sample result on the upload page counts only when the built-in sample was used.
@@ -114,6 +120,7 @@ A copy or a click cannot tell us if the package ran successfully.
 | --- | --- | --- |
 | Raw pixels and Canvas | Available in 0.21.0 | Check queries and user-initiated saves or copies. |
 | JPEG upload and Node thumbnail guides, links and site events | Prepared for review | Record deployed commit and date, verify examples and events on the live site. |
+| Homepage task finder, guides and blog with RSS | Local changes | After deployment test navigation and copy events in both themes. Compare each new landing page with its first 28 days. |
 | Community support | Research only | Keep a private list of open threads, test results, solutions already offered and reasons to skip. |
 
 For each review record the URL, window, source, counts, one observation, one
@@ -128,12 +135,12 @@ the observations separate from proposed explanations.
   the uploader. For a static site generator, show how to build a responsive
   image set and use each output's measured width in the HTML.
 - **The [blog](https://purejsimage.com/blog/)** answers a question with a
-  reproducible experiment. Start with the JPEG that grew at quality 90. Next
-  measure worker startup and UI responsiveness on the same input, or inspect
+  reproducible experiment. The first four articles cover JPEG file size,
+  EXIF orientation, transparency and Lambda packaging. Next measure worker startup and UI responsiveness on the same input, or inspect
   actual output types when a browser cannot export WebP. Link to existing
   guides and benchmark tables. Publish only when the input, commands, output
   and limits are available. Check how often readers continue to a working
-  example. Add a feed once there is a second experiment to follow.
+  example. Check that new articles appear in the [RSS feed](https://purejsimage.com/blog/rss.xml).
 - **Distribution** starts with one working example per audience. After checking
   live URLs, offer a concise, disclosed technical write-up to a relevant editor.
   [Node Weekly](https://nodeweekly.com/issues/649) has covered JavaScript image

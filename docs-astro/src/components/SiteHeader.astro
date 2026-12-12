@@ -50,9 +50,7 @@ const siteBase = configuredBase.endsWith('/') ? configuredBase : `${configuredBa
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href={siteBase} aria-label="PureJsImage home">
-      <span class="brand-mark" aria-hidden="true">
-        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-      </span>
+      <img class="brand-mark" src={`${siteBase}assets/readme/brand-mark.svg`} width="36" height="36" alt="" />
       <span>PureJsImage</span>
     </a>
     <nav class="site-nav" id="site-nav" data-nav aria-label="Primary navigation">
@@ -82,6 +80,9 @@ const siteBase = configuredBase.endsWith('/') ? configuredBase : `${configuredBa
       </details>
       <a href={`${siteBase}guides/`} aria-current={current === 'guides/' ? 'page' : undefined}>
         Guides
+      </a>
+      <a href={`${siteBase}blog/`} aria-current={current === 'blog/' ? 'page' : undefined}>
+        Blog
       </a>
       <details class="nav-disclosure" data-nav-disclosure>
         <summary class="nav-summary" aria-current={referenceIsCurrent ? 'true' : undefined}>

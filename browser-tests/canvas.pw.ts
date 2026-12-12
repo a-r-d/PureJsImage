@@ -74,3 +74,36 @@ test('the pixel guide renders and exports the selected palette and filter', asyn
   })
   expect(result).toEqual({ type: 'image/png', width: 576, height: 288, matches: true, fits: true })
 })
+
+test('round avatar exports transparent corners and can switch back to a landscape', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 770 })
+  await page.goto('/raw-pixels/#try')
+  await page.selectOption('#pixel-shape', 'circle')
+  const status = page.locator('#pixel-status')
+  await expect(status).toContainText('288 × 288 PNG')
+  const result = await page.evaluate(async () => {
+    const save = document.querySelector('#pixel-save')
+    if (!(save instanceof HTMLAnchorElement)) throw new Error('Missing avatar export')
+    const image = new Image()
+    image.src = save.href
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.naturalWidth
+    canvas.height = image.naturalHeight
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Missing 2D context')
+    context.drawImage(image, 0, 0)
+    return {
+      width: canvas.width,
+      height: canvas.height,
+      corner: context.getImageData(0, 0, 1, 1).data[3],
+      center: context.getImageData(144, 144, 1, 1).data[3],
+      fits: document.documentElement.scrollWidth === document.documentElement.clientWidth,
+    }
+  })
+  expect(result).toEqual({ width: 288, height: 288, corner: 0, center: 255, fits: true })
+  await page.selectOption('#pixel-shape', 'landscape')
+  await expect(status).toContainText('576 × 288 PNG')
+})
