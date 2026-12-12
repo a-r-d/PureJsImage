@@ -48,10 +48,10 @@ None.
 
 ## Reproduction
 
-- PureJsImage commit: `e12e46471cbeac610a779ff926edd9b35ff14c1a`
+- PureJsImage commit: `256fb45b2c4dde588f73701dbb7693a21bca28f6`
 - codec-corpus commit: `28205bbc5cf40364d012c462240ba28143373d67`
-- Node/platform: `v24.16.0` on `linux-x64`
-- Command: `npm run corpus:imazen -- --corpus ../codec-corpus --format webp --output benchmark/results --timeout-ms 30000 --memory-mb 512 --concurrency 2`
+- Node/platform: `v22.21.1` on `linux-x64`
+- Command: `npm run corpus:imazen -- --corpus ../codec-corpus --format webp --output .tmp/imazen-baselines --timeout-ms 30000 --memory-mb 512 --concurrency 2`
 
 ## Prioritized punch list
 
