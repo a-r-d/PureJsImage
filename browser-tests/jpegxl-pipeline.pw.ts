@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { object } from '../benchmark/jpegxl/comparison/model.ts'
+import { dcResults, learnedResults, patchResults } from '../tests/helpers/jpegxl-parity.ts'
 import {
   establishedJpegXlCodec,
   runJpegXlPipelines,
@@ -14,7 +15,6 @@ import {
   verifyJpegXlArtwork,
   verifyJpegXlCoefficientOrders,
   verifyJpegXlDcAllocationRecovery,
-  verifyJpegXlDcModel,
   verifyJpegXlFamilyContexts,
   verifyJpegXlLargeDocumentSelection,
   verifyJpegXlLocalContrast,
@@ -22,13 +22,10 @@ import {
   verifyJpegXlRateDistortionSelection,
   verifyJpegXlScreenshotPatch,
   verifyJpegXlTreeEntropy,
-  verifyLargeJpegXlDcAllocationRecovery,
   verifyLazyJpegXl,
-  verifyLearnedLosslessFixture,
   verifyLearnedPalette,
   verifyLevelTenJpegXl,
   verifyLosslessPaletteRgba,
-  verifyLosslessPatchFixture,
   verifyM7EffortOneGroups,
   verifyM7EffortSevenAlpha,
   verifyM7EffortSevenPq,
@@ -95,76 +92,39 @@ test('JPEG XL weighted DC compression preserves textured gradients across runtim
 }) => {
   // The public encoder uses the libjxl policy here; keep the established photo filter under
   // test in both runtimes, as tests/jpegxl-dc-model.test.ts does.
-  const expected = await verifyJpegXlDcModel(16_777_216, 513, 257, 4, establishedJpegXlCodec)
-  // Expanded color DC saves 35 bytes; complete Node pixels and both independent grids are exact.
-  expect(expected.bytes).toBe(2393)
-  expect(expected.encodedChecksum).toBe(1569612896)
-  expect(expected.inputChecksum).toBe(3720133924)
-  expect(expected.decodedChecksum).toBe(4003423285)
-  expect(expected.samples).toBe(513 * 257 * 4)
-  expect(expected.alphaError).toBe(0)
-  expect(expected.ownedLive).toBe(0)
-  expect(expected.ownedAllocations).toBe(0)
-  expect(expected.ownedPeak).toBeLessThanOrEqual(16_777_216)
   await page.goto('/codec-validation.html')
   const result: unknown = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const harness = await import(path)
     return harness.verifyJpegXlDcModel(16_777_216, 513, 257, 4, harness.establishedJpegXlCodec)
   })
-  expect(object(result)).toEqual(expected)
+  expect(object(result)).toEqual(dcResults.small)
 })
 
 test('JPEG XL opaque DC precision above four megapixels matches Node in a real browser', async ({
   page,
 }) => {
-  // Both complete compression-first searches need headroom on shared CI CPUs.
   test.setTimeout(1_200_000)
   // The public encoder uses the libjxl policy here; keep the established DC precision under test.
-  const expected = await verifyJpegXlDcModel(67_108_864, 2049, 2048, 4, establishedJpegXlCodec)
-  // Expanded color DC saves 3,635 bytes; complete pixels and both decoder grids remain exact.
-  expect(expected.bytes).toBe(43_736)
-  expect(expected.encodedChecksum).toBe(1447552200)
-  expect(expected.decodedChecksum).toBe(1202901999)
-  expect(expected.inputChecksum).toBe(2068954295)
-  expect(expected.samples).toBe(2049 * 2048 * 4)
-  expect(expected.alphaError).toBe(0)
-  expect(expected.meanColorError).toBeLessThan(2.35)
-  expect(expected.ownedPeak).toBeLessThanOrEqual(67_108_864)
-  expect(expected.ownedLive).toBe(0)
-  expect(expected.ownedAllocations).toBe(0)
   await page.goto('/codec-validation.html')
   const result: unknown = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const harness = await import(path)
     return harness.verifyJpegXlDcModel(67_108_864, 2049, 2048, 4, harness.establishedJpegXlCodec)
   })
-  expect(object(result)).toEqual(expected)
+  expect(object(result)).toEqual(dcResults.large)
 })
 
 test('JPEG XL large opaque allocation recovery matches Node in a real browser', async ({
   page,
 }) => {
   test.setTimeout(240_000)
-  const expected = await verifyLargeJpegXlDcAllocationRecovery()
-  // Expanded color DC saves 3,534 recovery bytes; both grids and all recovery bounds remain exact.
-  expect(expected.bytes).toBe(56_962)
-  expect(expected.encodedChecksum).toBe(2841516987)
-  expect(expected.decodedChecksum).toBe(164368939)
-  expect(expected.inputChecksum).toBe(2068954295)
-  expect(expected.samples).toBe(2049 * 2048 * 4)
-  expect(expected.alphaError).toBe(0)
-  expect(expected.meanColorError).toBeLessThan(2.43)
-  expect(expected.rejectedAllocations).toBe(1)
-  expect(expected.ownedPeak).toBeLessThanOrEqual(67_108_864)
-  expect(expected.ownedLive).toBe(0)
-  expect(expected.ownedAllocations).toBe(0)
   await page.goto('/codec-validation.html')
   const result: unknown = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     return (await import(path)).verifyLargeJpegXlDcAllocationRecovery()
   })
-  expect(object(result)).toEqual(expected)
+  expect(object(result)).toEqual(dcResults.recovery)
 })
 
 for (const recovery of [false, true])
@@ -175,43 +135,6 @@ for (const recovery of [false, true])
     // Expanded color DC saves 4,644 bytes each; exact pixels and the 1.6/64 MiB bounds remain.
     // The public encoder uses the libjxl policy for the fine stream, so that case keeps the
     // established fine policy under test. Recovery falls back to the established encoder.
-    const expected = recovery
-      ? {
-          bytes: 1497084,
-          encodedChecksum: 2725775188,
-          decodedChecksum: 216671879,
-          samples: 16785408,
-          alphaError: 0,
-          meanColorError: 1.5778136184317553,
-          inputChecksum: 2068954295,
-          rejectedAllocations: 1,
-          ownedPeak: 10525141,
-          ownedLive: 0,
-          ownedAllocations: 0,
-        }
-      : {
-          bytes: 1497124,
-          encodedChecksum: 2751884134,
-          decodedChecksum: 216671879,
-          samples: 16785408,
-          alphaError: 0,
-          meanColorError: 1.5778136184317553,
-          inputChecksum: 2068954295,
-          // The established test encoder stages 8 fewer managed bytes than the former public path.
-          ownedPeak: 27376341,
-          ownedLive: 0,
-          ownedAllocations: 0,
-        }
-    expect(expected.bytes).toBe(recovery ? 1_497_084 : 1_497_124)
-    expect(expected.encodedChecksum).toBe(recovery ? 2725775188 : 2751884134)
-    expect(expected.decodedChecksum).toBe(216671879)
-    expect(expected.inputChecksum).toBe(2068954295)
-    expect(expected.samples).toBe(2049 * 2048 * 4)
-    expect(expected.alphaError).toBe(0)
-    expect(expected.meanColorError).toBeLessThan(1.6)
-    expect(expected.ownedPeak).toBeLessThanOrEqual(67_108_864)
-    expect(expected.ownedLive).toBe(0)
-    expect(expected.ownedAllocations).toBe(0)
     await page.goto('/codec-validation.html')
     const result: unknown = await page.evaluate(async (recovery) => {
       const path = '/jpegxl-pipeline.js'
@@ -220,7 +143,7 @@ for (const recovery of [false, true])
         ? harness.verifyLargeJpegXlDcAllocationRecovery(0.54)
         : harness.verifyJpegXlDcModel(67_108_864, 2049, 2048, 0.54, harness.establishedJpegXlCodec)
     }, recovery)
-    expect(object(result)).toEqual(expected)
+    expect(object(result)).toEqual(recovery ? dcResults.fineRecovery : dcResults.fine)
   })
 
 for (const asynchronous of [false, true]) {
@@ -716,7 +639,7 @@ for (const format of ['rgb8', 'rgba8'] as const) {
     }) => {
       // Effort-7 compression searches can take longer on the two-CPU CI browser runners.
       test.setTimeout(240_000)
-      const expected = await verifyLosslessPatchFixture(format, background)
+      const expected = patchResults[format][background]
       await page.goto('/compatibility.html')
       const actual = await page.evaluate(
         async ({ format, background }) => {
@@ -735,7 +658,7 @@ for (const depth of [8, 16] as const) {
     test(`JPEG XL learned ${depth}-bit lossless agrees in Node and browser at width ${width}`, async ({
       page,
     }) => {
-      const expected = await verifyLearnedLosslessFixture(depth, width)
+      const expected = learnedResults[depth][width]
       await page.goto('/compatibility.html')
       const actual = await page.evaluate(
         async ({ depth, width }) => {

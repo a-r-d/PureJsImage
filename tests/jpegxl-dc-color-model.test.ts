@@ -2,7 +2,6 @@ import { expect, it } from 'vitest'
 import { JpegXlEncoderMemory } from '../src/codecs/jpegxl-encoder-memory.ts'
 import { encodeForwardModularColorGroup } from '../src/codecs/jpegxl-modular-encode.ts'
 import { jpegXlDcColorPlanes as colorPlanes } from './helpers/jpegxl-dc-color-model.ts'
-import { verifyJpegXlDcModel } from './helpers/jpegxl-dc-model.ts'
 
 it('keeps only selected color metadata and leaves caller planes unchanged', () => {
   const planes = colorPlanes()
@@ -53,15 +52,4 @@ it('releases color model storage after scratch or output refusal', () => {
       memory.close()
     }
   }
-})
-
-it('keeps public gradient pixels, exact alpha and the original owner ceiling', async () => {
-  const result = await verifyJpegXlDcModel()
-  expect(result.inputChecksum).toBe(3720133924)
-  // The libjxl policy keeps the learned DC color model and changes the decoded grid.
-  expect(result.decodedChecksum).toBe(2027744996)
-  expect(result.alphaError).toBe(0)
-  expect(result.ownedPeak).toBeLessThanOrEqual(16_777_216)
-  expect(result.ownedLive).toBe(0)
-  expect(result.ownedAllocations).toBe(0)
 })

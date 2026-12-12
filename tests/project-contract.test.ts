@@ -1,5 +1,5 @@
 import { existsSync, globSync, readFileSync } from 'node:fs'
-import { dirname, relative, resolve } from 'node:path'
+import { dirname, matchesGlob, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { avifCorpusRevision, avifFixtures } from '../benchmark/avif/corpus.ts'
 import competitorLanePackageJson from '../benchmark/competitors-js/package.json' with {
@@ -14,6 +14,7 @@ import { workflows, workflowsForProfile } from '../benchmark/workflows.ts'
 import capabilityManifestJson from '../capabilities/manifest.json' with { type: 'json' }
 import documentationData from '../docs-astro/src/data/documentation-data.json' with { type: 'json' }
 import packageJson from '../package.json' with { type: 'json' }
+import { browserFiles } from '../scripts/browser-files.ts'
 import { bundleSizeBudgets } from '../scripts/bundle-size-budgets.ts'
 import {
   commonCompetitorCodecs,
@@ -114,6 +115,18 @@ describe('package contract', () => {
     expect(packageJson.scripts.check.match(/npm test/g)).toHaveLength(1)
     expect(packageJson.scripts.check).not.toContain('test:hostile-source')
     expect(packageJson.scripts).not.toHaveProperty('test:hostile-source')
+  })
+
+  it('keeps each browser test file in exactly one CI suite', () => {
+    const suites = ['compatibility', 'pipeline', 'photos'].map(browserFiles)
+    const full = browserFiles()
+    for (const file of globSync('browser-tests/**/*.pw.ts')) {
+      const selected = ({ testMatch, testIgnore }: typeof full) =>
+        testMatch.some((pattern) => matchesGlob(file, pattern)) &&
+        !testIgnore.some((pattern) => matchesGlob(file, pattern))
+      expect(suites.filter(selected), file).toHaveLength(selected(full) ? 1 : 0)
+    }
+    expect(() => browserFiles('missing')).toThrow('Unknown browser suite')
   })
 
   it('centers public positioning on portable low-memory image processing', () => {

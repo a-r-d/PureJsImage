@@ -42,8 +42,39 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Run the generated file, documentation, size, type and style checks once.
       - name: Run clean-checkout validation
+        if: matrix.node-version == 22
         run: npm run check
+
+      - name: Test the package and runtime on Node 24
+        if: matrix.node-version == 24
+        run: npm run build && npm run package:types && npm test
+
+      # Only the trusted push uploads the exact site produced by npm run check.
+      - name: Add IndexNow verification key
+        if: matrix.node-version == 22 && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+        run: npm run indexnow:prepare
+
+      - name: Upload validated documentation
+        if: matrix.node-version == 22 && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          include-hidden-files: true
+          path: benchmark/.tmp/docs-site
+
+  pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    secrets:
+      INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
 
   slow-tests:
     name: Slow tests Node 22
@@ -104,9 +135,9 @@ jobs:
         run: npm run typecheck:lanes
 
   browser:
-    name: Browser ${{ matrix.browser }}
+    name: Browser ${{ matrix.browser }} / ${{ matrix.suite }}
     runs-on: ubuntu-latest
-    # Include setup, compatibility cases and both ten-minute photo attempts.
+    # Keep the long original-photo searches isolated from other browser workers.
     timeout-minutes: 50
     strategy:
       fail-fast: false
@@ -115,6 +146,10 @@ jobs:
           - chromium
           - firefox
           - webkit
+        suite:
+          - compatibility
+          - pipeline
+          - photos
 
     steps:
       - name: Checkout repository
@@ -132,8 +167,8 @@ jobs:
         run: npm ci
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      - name: Install current browsers
-        run: npx --no-install playwright install --with-deps chrome firefox webkit
+      - name: Install the selected browser
+        run: npx --no-install playwright install --with-deps ${{ matrix.browser == 'chromium' && 'chrome' || matrix.browser }}
 
       - name: Build package for executable public examples
         run: npm run build
@@ -164,26 +199,16 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
 
-      - name: Run browser compatibility gate
-        id: browser-compatibility
-        run: >-
-          npm run browser:test -- --project=${{ matrix.browser }}
-          --grep-invert 'JPEG XL (original-photo selection preserves independently verified samples|fine-photo policy preserves complete browser rows and opaque alpha)$'
-          --output=test-results/compatibility
-
-      - name: Run isolated JPEG XL photo fixtures
-        if: ${{ !cancelled() && (steps.browser-compatibility.outcome == 'success' || steps.browser-compatibility.outcome == 'failure') }}
-        run: >-
-          npm run browser:test -- browser-tests/jpegxl-cone-selection.pw.ts browser-tests/jpegxl-fine-selection.pw.ts
-          --project=${{ matrix.browser }} --workers=1
-          --grep 'JPEG XL (original-photo selection preserves independently verified samples|fine-photo policy preserves complete browser rows and opaque alpha)$'
-          --output=test-results/jpegxl-photo
+      - name: Run browser tests
+        env:
+          PUREJSIMAGE_BROWSER_SUITE: ${{ matrix.suite }}
+        run: npm run browser:test -- --project=${{ matrix.browser }}
 
       - name: Upload browser failure traces
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: browser-${{ matrix.browser }}-failure-traces
+          name: browser-${{ matrix.browser }}-${{ matrix.suite }}-failure-traces
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
