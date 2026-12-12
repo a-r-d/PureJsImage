@@ -72,7 +72,15 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
         <section id="image-tools" data-search-item>
           <h2>Image helpers <span class="pill">development build</span></h2>
-          <h3 id="rgba">Pixel colors, circles and masks</h3>
+          <h3 id="rgba">Raw layers and masks</h3>
+          <p>Import <code>rawOverlay</code>, <code>pixelMask</code> and <code>circleMask</code> from <code>purejsimage/rgba</code>. Pass the layer to <code>image.composite(layer, options)</code>. The base image goes through the layer one row at a time. Calling <code>composite()</code> copies any supplied overlay or mask pixels, so size the layer first.</p>
+          <ul>
+            <li><code>rawOverlay(label)</code> blends gray8, rgb8 or straight rgba8 pixels. It defaults to the bottom right. Use <code>&#123; left: 8, top: 8 &#125;</code> as the second argument to <code>composite()</code> to move the label.</li>
+            <li><code>pixelMask(stencil)</code> multiplies alpha by the gray8 value or straight rgba8 alpha in the overlap. It defaults to the top left. For an RGBA stencil, <code>&#123; channel: 'mean' &#125;</code> averages RGB and ignores alpha. <code>'luminance'</code> weights sRGB luminance by alpha.</li>
+            <li><code>circleMask()</code> centers a circle on the shorter side. Set <code>radius</code> in pixels. A zero radius clears the image at full opacity. The canvas size stays the same.</li>
+          </ul>
+          <p>Both masks preserve existing transparency and require a straight rgba8 base. For gray8 or rgb8 input, call <code>.convertPixelFormat(&#123; format: 'rgba8', alpha: 1 &#125;)</code> first.</p>
+          <h3>Pixel colors, circles and masks in memory</h3>
           <p>Import from <code>purejsimage/rgba</code>. Resize first, then call <code>await image.toRaw(&#123; format: 'rgba8' &#125;)</code>. This allocates a full buffer of straight-alpha pixels. The helpers respect its row stride.</p>
           <ul>
             <li><code>rgbaToInt(r, g, b, a)</code> packs four bytes into an unsigned <code>0xRRGGBBAA</code> number. <code>intToRGBA(color)</code> returns the four named channels.</li>
@@ -82,6 +90,12 @@ import SiteLayout from '../layouts/SiteLayout.astro'
             <li><code>mask(pixels, source, &#123; x, y &#125;)</code> multiplies alpha by the mask value divided by 255. Use a separate gray8 or straight RGBA8 buffer. For RGBA, the mask uses mean RGB and ignores source alpha. Offsets default to zero and round to whole pixels. Only overlapping pixels change.</li>
           </ul>
           <p>The setter, circle and mask change the supplied pixels in place and return them. Use <code>images.fromRaw(pixels.data, pixels)</code> to start a new pipeline. See the <a href="/guides/migrate-from-jimp/">Jimp migration guide</a> for the released API.</p>
+          <h3>Trim borders and compare pixels</h3>
+          <p>On straight RGBA8 buffers, both helpers compare alpha and RGB multiplied by alpha. Hidden colors in fully transparent pixels do not count. Set <code>tolerance</code> to a whole number from 0 to 255. A channel difference must exceed that value to count. The default is zero.</p>
+          <ul>
+            <li><code>trimBounds(pixels, &#123; tolerance: 4, padding: 2 &#125;)</code> finds a crop against the top left pixel or a supplied <code>color</code> in <code>0xRRGGBBAA</code> order. Pass the returned <code>region</code> to <code>image.crop()</code>. When the whole image matches, <code>empty</code> is true and the region covers the full frame.</li>
+            <li><code>diff(before, after, &#123; tolerance: 4 &#125;)</code> requires equal dimensions. It returns <code>mismatches</code>, the changed <code>fraction</code> and a bounding <code>region</code> or <code>null</code> for a match. Supply a separate <code>output</code> buffer for red changes on a transparent background.</li>
+          </ul>
           <h3>createPlaceholder(image, options?)</h3>
           <p>Import from <code>purejsimage/placeholder</code>. Await a CSS hex <code>dominantColor</code> and a <code>blurHash</code> from a 32 × 32 sample. Use a still image or selected frame before encoding. Set <code>background</code> to a six-digit hex color for transparent pixels. White is the default.</p>
           <h3>keepPhotoCredits(image, fields?)</h3>

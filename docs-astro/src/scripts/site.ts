@@ -236,7 +236,21 @@ export const initializeSite = () => {
     if (!(event.target instanceof Element)) return
     const link = event.target.closest('a')
     if (link?.href === 'https://www.npmjs.com/package/purejsimage') recordAction('npm_click')
-    else if (link?.href.startsWith('https://github.com/a-r-d/PureJsImage'))
+    else if (
+      link?.href.startsWith(
+        'https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/',
+      )
+    )
+      recordAction('starter_click')
+    else if (
+      link?.origin === location.origin &&
+      link.pathname === '/fixtures/exif/exif-orientation.zip'
+    )
+      recordAction('fixture_click')
+    else if (
+      link?.href === 'https://github.com/a-r-d/PureJsImage' ||
+      link?.href.startsWith('https://github.com/a-r-d/PureJsImage/')
+    )
       recordAction('github_click')
   })
 

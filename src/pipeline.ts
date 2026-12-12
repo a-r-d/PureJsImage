@@ -72,7 +72,7 @@ export interface TextMask {
   readonly filter: PixelRowFilter
 }
 
-export type TextRenderer = (
+export type RowRenderer = (
   width: number,
   height: number,
   limits: ImageLimits,
@@ -81,6 +81,18 @@ export type TextRenderer = (
 
 // The font and image entries can be bundled independently.
 export const prepareText = Symbol.for('purejsimage.text')
+
+// Optional layers live in the independently bundled RGBA entry.
+export const prepareOverlay = Symbol.for('purejsimage.overlay')
+export interface CompositeLayer {
+  [prepareOverlay](options: CompositeOptions, limits: ImageLimits): PreparedLayer
+}
+
+export interface PreparedLayer {
+  readonly type: 'composite'
+  readonly render: RowRenderer
+  readonly checkFormat?: (format: PixelFormat) => void
+}
 
 // The JPEG entry owns the EXIF parser. Other codecs only need the selection hook.
 export const selectJpegCredits = Symbol.for('purejsimage.selectJpegCredits')
@@ -379,7 +391,8 @@ export type PipelineOperation =
       readonly overlay: Uint8Array
       readonly options: Readonly<CompositeOptions & { gravity: CompositeGravity; opacity: number }>
     }
-  | { readonly type: 'text'; readonly render: TextRenderer }
+  | PreparedLayer
+  | { readonly type: 'text'; readonly render: RowRenderer }
   | { readonly type: 'grayscale' }
   | { readonly type: 'blur'; readonly options: Readonly<Required<BlurOptions>> }
   | { readonly type: 'modulate'; readonly options: Readonly<Required<ModulateOptions>> }
@@ -524,12 +537,12 @@ const finiteInRange = (name: string, value: number, min: number, max: number): n
 }
 
 export const createCompositeOperation = (
-  overlay: Uint8Array,
+  overlay: unknown,
   options: CompositeOptions = {},
   limits?: ImageLimits,
-): PipelineOperation => {
+): Extract<PipelineOperation, { overlay: Uint8Array }> => {
   if (!(overlay instanceof Uint8Array) || overlay.length === 0) {
-    throw invalidInput('Expected encoded overlay bytes')
+    throw invalidInput('Expected overlay bytes or a layer')
   }
   if (limits) validateInputSize(overlay.byteLength, limits)
   return Object.freeze({
@@ -539,9 +552,12 @@ export const createCompositeOperation = (
   })
 }
 
-export const compositePlacement = (options: CompositeOptions) => {
+export const compositePlacement = (
+  options: CompositeOptions,
+  defaultGravity: CompositeGravity = 'southeast',
+) => {
   validateTransformOptions(options)
-  const { left, top, gravity = 'southeast', opacity = 1 } = options
+  const { left, top, gravity = defaultGravity, opacity = 1 } = options
   if ([left, top].some((offset) => offset !== undefined && !Number.isSafeInteger(offset))) {
     throw invalidInput('Invalid composite offset')
   }
@@ -577,18 +593,16 @@ export const createModulateOperation = (options: ModulateOptions = {}): Pipeline
   })
 }
 
+const rowFilterTypes = ['blur', 'sharpen', 'modulate', 'grayscale', 'composite', 'text'] as const
 export type RowFilterOperation = Extract<
   PipelineOperation,
-  { type: 'blur' | 'sharpen' | 'modulate' | 'grayscale' | 'composite' | 'text' }
+  { type: (typeof rowFilterTypes)[number] }
 >
 
-export const isRowFilter = (operation: PipelineOperation): operation is RowFilterOperation =>
-  operation.type === 'sharpen' ||
-  operation.type === 'blur' ||
-  operation.type === 'composite' ||
-  operation.type === 'grayscale' ||
-  operation.type === 'modulate' ||
-  operation.type === 'text'
+export const isRowFilter = (operation: PipelineOperation): operation is RowFilterOperation => {
+  const filters: readonly string[] = rowFilterTypes
+  return filters.includes(operation.type)
+}
 
 export const createSharpenOperation = (options: SharpenOptions = {}): PipelineOperation => {
   validateTransformOptions(options)

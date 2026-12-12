@@ -4,19 +4,19 @@ import { unsupportedOperation } from './errors.ts'
 import { type ImageLimits, validateImageDimensions } from './limits.ts'
 import type { PipelineOperation } from './pipeline.ts'
 import {
+  filterPixelRows,
   isByteColorFormat,
+  normalizedPixelFormat,
+  normalizePixelBlocks,
+  orderedPixelBlocks,
   type PixelBlock,
   type PixelFormat,
   type PixelRowFilter,
-  normalizedPixelFormat,
-  normalizePixelBlocks,
   pixelStorage,
-  orderedPixelBlocks,
-  filterPixelRows,
 } from './pixel.ts'
 import { MemorySource } from './source.ts'
 
-type CompositeOperation = Extract<PipelineOperation, { type: 'composite' }>
+type CompositeOperation = Extract<PipelineOperation, { overlay: Uint8Array }>
 
 const sample = (bytes: Uint8Array, index: number): number => bytes[index] ?? 0
 
@@ -83,6 +83,28 @@ const blendRow = (
   }
 }
 
+export const compositeOffset = (gravity: string, space: number, start: string, end: string) =>
+  gravity.includes(start) ? 0 : gravity.includes(end) ? space : space / 2
+
+export function compositeBounds(
+  { gravity, left, top }: CompositeOperation['options'],
+  width: number,
+  height: number,
+  sourceWidth: number,
+  sourceHeight: number,
+) {
+  left ??= Math.floor(compositeOffset(gravity, width - sourceWidth, 'west', 'east'))
+  top ??= Math.floor(compositeOffset(gravity, height - sourceHeight, 'north', 'south'))
+  return {
+    left,
+    top,
+    x0: Math.max(0, left),
+    y0: Math.max(0, top),
+    x1: Math.min(width, left + sourceWidth),
+    y1: Math.min(height, top + sourceHeight),
+  }
+}
+
 export async function* compositePixelBlocks(
   blocks: AsyncIterable<PixelBlock>,
   width: number,
@@ -93,7 +115,7 @@ export async function* compositePixelBlocks(
   abort: AbortOptions,
 ): AsyncGenerator<PixelBlock> {
   throwIfAborted(abort.signal)
-  const { opacity, gravity } = operation.options
+  const { opacity } = operation.options
   const source = new MemorySource(operation.overlay)
   const codec = await context.registry.detect(source, abort)
   if (!codec.createDecoder) throw unsupportedOperation(`Cannot decode ${codec.format} overlay`)
@@ -103,14 +125,13 @@ export async function* compositePixelBlocks(
     alphaOutput: 'straight',
   })
   validateImageDimensions(decoder.width, decoder.height, 1, context.limits)
-  const offset = (space: number, start: string, end: string) =>
-    gravity.includes(start) ? 0 : gravity.includes(end) ? space : Math.floor(space / 2)
-  const left = operation.options.left ?? offset(width - decoder.width, 'west', 'east')
-  const top = operation.options.top ?? offset(height - decoder.height, 'north', 'south')
-  const x0 = Math.max(0, left)
-  const y0 = Math.max(0, top)
-  const x1 = Math.min(width, left + decoder.width)
-  const y1 = Math.min(height, top + decoder.height)
+  const { left, top, x0, y0, x1, y1 } = compositeBounds(
+    operation.options,
+    width,
+    height,
+    decoder.width,
+    decoder.height,
+  )
   if (opacity === 0 || x0 >= x1 || y0 >= y1) {
     yield* blocks
     return

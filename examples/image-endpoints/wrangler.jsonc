@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "jpeg-thumbnail",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-08",
+  "observability": { "enabled": true, "head_sampling_rate": 0.1 }
+}

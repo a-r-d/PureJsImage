@@ -4,16 +4,19 @@ import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
 import { type PixelBlock, type PixelFormat, pixelStorage } from './pixel.ts'
 
-export type ConvertiblePixelFormat =
-  | 'gray8'
-  | 'gray16'
-  | 'grayf32'
-  | 'rgb8'
-  | 'rgb16'
-  | 'rgbf32'
-  | 'rgbaf32'
-  | 'rgba8'
-  | 'rgba16'
+export const rawFormats = [
+  'gray8',
+  'rgb8',
+  'rgba8',
+  'gray16',
+  'rgb16',
+  'rgba16',
+  'grayf32',
+  'rgbf32',
+  'rgbaf32',
+] as const satisfies readonly PixelFormat[]
+
+export type ConvertiblePixelFormat = (typeof rawFormats)[number]
 
 export interface PixelConversionRange {
   readonly minimum: number
@@ -32,16 +35,10 @@ export interface ConvertPixelFormatOptions {
   readonly alphaRemoval?: Readonly<AlphaRemoval>
 }
 
-const sourceSupported = (format: PixelFormat): format is ConvertiblePixelFormat =>
-  format === 'gray8' ||
-  format === 'gray16' ||
-  format === 'grayf32' ||
-  format === 'rgb8' ||
-  format === 'rgb16' ||
-  format === 'rgbf32' ||
-  format === 'rgbaf32' ||
-  format === 'rgba8' ||
-  format === 'rgba16'
+export const isConvertiblePixelFormat = (format: PixelFormat): format is ConvertiblePixelFormat => {
+  const formats: readonly PixelFormat[] = rawFormats
+  return formats.includes(format)
+}
 
 const validateBackground = (value: string): void => {
   if (!/^#[0-9a-fA-F]{6}$/.test(value)) {
@@ -52,7 +49,7 @@ const validateBackground = (value: string): void => {
 export const validateConvertPixelFormatOptions = (
   options: Readonly<ConvertPixelFormatOptions>,
 ): void => {
-  if (!sourceSupported(options.format)) {
+  if (!isConvertiblePixelFormat(options.format)) {
     throw invalidInput(`Pixel conversion output format ${options.format} is unsupported`)
   }
   if (
@@ -130,7 +127,7 @@ export const convertPixelBlocks = async function* (
   sampleBitDepths?: readonly number[],
 ): AsyncGenerator<PixelBlock> {
   validateConvertPixelFormatOptions(options)
-  if (!sourceSupported(inputFormat)) {
+  if (!isConvertiblePixelFormat(inputFormat)) {
     throw unsupportedOperation(`Pixel conversion does not support ${inputFormat} input`)
   }
   const input = pixelStorage(inputFormat)

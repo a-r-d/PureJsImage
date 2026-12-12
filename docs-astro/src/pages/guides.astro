@@ -4,6 +4,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
 const sections = [
   { href: '#install', label: 'Install and resize' },
+  { href: '#frameworks', label: 'Framework examples' },
   { href: '#browser', label: 'Browser preview' },
   { href: '#library', label: 'Register codecs' },
   { href: '#open', label: 'Inspect an image' },
@@ -107,6 +108,16 @@ export async function encode(pipeline: Image) {
           <RecipeCode id="thumbnail-run" label="Terminal" code="node thumb.mjs" />
           <p>Open <code>thumb.jpg</code>. The 1400 × 864 sample becomes 480 × 296. The script applies the camera orientation first, keeps the aspect ratio and leaves narrower images at their original width.</p>
           <p>You can also <a href="../resize-image-nodejs/#buffer">resize an uploaded Buffer</a> or <a href="../resize-image-nodejs/#srcset">generate a responsive WebP srcset</a>.</p>
+        </section>
+
+        <section id="frameworks">
+          <h2>Framework examples</h2>
+          <p>Start with a JPEG. Choose where you want to do the work.</p>
+          <ul>
+            <li><a href="/guides/react-image-upload/">React</a> resizes the photo in a browser worker and returns a file ready to upload.</li>
+            <li>Build a thumbnail endpoint with <a href="/guides/image-endpoints/#express">Express</a>, <a href="/guides/image-endpoints/#nextjs">Next.js on Vercel</a> or <a href="/guides/image-endpoints/#workers">Cloudflare Workers</a>.</li>
+            <li>Check the preview and the saved image with <a href="/exif-orientation-test/">eight EXIF orientation test files</a>.</li>
+          </ul>
         </section>
 
         <section id="browser">

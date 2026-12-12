@@ -1,0 +1,116 @@
+---
+import route from '../../../../examples/image-endpoints/app/api/thumbnail/route.ts?raw'
+import express from '../../../../examples/image-endpoints/express.ts?raw'
+import thumbnail from '../../../../examples/image-endpoints/thumbnail.ts?raw'
+import worker from '../../../../examples/image-endpoints/worker.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const setup = `git clone --depth 1 --filter=blob:none --sparse https://github.com/a-r-d/PureJsImage.git
+git -C PureJsImage sparse-checkout set examples/image-endpoints
+cp -R PureJsImage/examples/image-endpoints jpeg-api
+cd jpeg-api
+npm install
+npm run express`
+
+const upload = `curl -fsS https://purejsimage.com/assets/readme/whole-slide-viewer.jpg -o photo.jpg
+curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
+  http://127.0.0.1:3000/api/thumbnail -o thumb.jpg`
+---
+<SiteLayout
+  title="Resize JPEG uploads in Express, Next.js and Cloudflare Workers"
+  description="Build a JPEG thumbnail endpoint for Express, Next.js on Vercel or Cloudflare Workers. Limit upload bytes and pixels and rotate phone photos."
+  canonical="https://purejsimage.com/guides/image-endpoints/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Uploads</p>
+      <h1>Resize a JPEG upload on the server</h1>
+      <p class="page-lede">Send a photo to Express, Next.js or Cloudflare Workers. Get a thumbnail back in the same request.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Thumbnail endpoints"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#run">Run the example</a>
+        <a href="#handler">Limit the upload</a>
+        <a href="#express">Express</a>
+        <a href="#nextjs">Next.js and Vercel</a>
+        <a href="#workers">Cloudflare Workers</a>
+        <a href="#errors">Upload errors</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>POST the JPEG bytes to <code>/api/thumbnail</code> with <code>Content-Type: image/jpeg</code>. The handler accepts up to 2,000,000 bytes and 4,000,000 pixels, applies EXIF orientation and fits the photo inside 320 × 320 pixels. It returns a JPEG at quality 80 and leaves smaller photos at their original display size.</p>
+        </section>
+
+        <section id="run">
+          <h2>Run a local thumbnail server</h2>
+          <p>Use Node.js 24 and Git in a new folder. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/image-endpoints">example project</a> includes PureJsImage 0.21.0 and three local servers. These commands start Express.</p>
+          <RecipeCode id="endpoint-setup" label="Terminal 1" code={setup} />
+          <p>All three servers use port 3000. Stop the first one before trying another.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Server</th><th>Start in <code>jpeg-api</code></th><th>Entry point</th></tr></thead>
+            <tbody>
+              <tr><td><a href="#express">Express</a></td><td><code>npm run express</code></td><td><code>express.ts</code></td></tr>
+              <tr><td><a href="#nextjs">Next.js</a></td><td><code>npm run next</code></td><td><code>app/api/thumbnail/route.ts</code></td></tr>
+              <tr><td><a href="#workers">Cloudflare Workers</a></td><td><code>npm run worker</code></td><td><code>worker.ts</code></td></tr>
+            </tbody>
+          </table></div>
+          <p>In a second terminal, download the <a href="/assets/readme/whole-slide-viewer.jpg">sample photo</a> and send it to the local server. Use an empty directory so you can safely write both files.</p>
+          <RecipeCode id="endpoint-upload" label="Terminal 2" code={upload} />
+          <p>Open <code>thumb.jpg</code>. The 1400 × 864 sample produced the same 320 × 197 JPEG of 16,784 bytes in all three local tests. We tested Express 5.3.0, Next.js 16.5.1 and Wrangler 4.173.1. We did not deploy to Vercel or Cloudflare.</p>
+          <p>In a browser, pass the file directly as the <code>fetch</code> body. A <code>FormData</code> wrapper sends a multipart request, which this route rejects. See the <a href="/guides/react-image-upload/">React upload guide</a> to prepare the file on the client.</p>
+        </section>
+
+        <section id="handler">
+          <h2>Limit the upload before decoding</h2>
+          <p>Each server uses <code>thumbnail.ts</code>. The handler checks <code>Content-Length</code> before allocating space, then counts bytes as they arrive. Without a length it reserves 2 MB and stops at the first chunk that would overflow the buffer.</p>
+          <p>A small JPEG can expand to millions of pixels. The separate pixel limit applies to the original dimensions. The decoder and encoder need additional memory, especially for progressive JPEGs and <a href="/blog/sideways-phone-photos/">phone photos that need rotation</a>.</p>
+          <details>
+            <summary>Copy the shared TypeScript handler</summary>
+            <RecipeCode id="endpoint-handler" label="thumbnail.ts" code={thumbnail} />
+          </details>
+          <p>For an existing app, install <code>purejsimage@0.21.0</code> and copy the shared handler and your server’s entry point. The shared file imports <code>purejsimage/browser</code> so the same byte-based code runs without Node file APIs. Its only registered codec is JPEG.</p>
+          <p>The <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/image-endpoints/tsconfig.example.json">example TypeScript config</a> enables <code>allowImportingTsExtensions</code> for the <code>.ts</code> imports and includes <code>DOM.AsyncIterable</code> so TypeScript recognizes streamed request bodies.</p>
+        </section>
+
+        <section id="express">
+          <h2>Express</h2>
+          <p>For Express alone, copy <a href="#handler"><code>thumbnail.ts</code></a> and <code>express.ts</code> to an empty folder. Follow the <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/image-endpoints#serve-jpeg-thumbnails">two-file setup</a> to skip Next.js and Wrangler.</p>
+          <p>Register the route before any middleware that reads JPEG bodies. The <a href="https://nodejs.org/api/stream.html#readableiteratoroptions">Node stream iterator</a> keeps the socket open long enough to return HTTP 413 if the upload is too large.</p>
+          <RecipeCode id="endpoint-express" label="express.ts" code={express} />
+        </section>
+
+        <section id="nextjs">
+          <h2>Next.js App Router on Vercel</h2>
+          <p>Add a <a href="https://nextjs.org/docs/app/api-reference/file-conventions/route">POST route handler</a> under <code>app/api/thumbnail/</code>. Place <code>thumbnail.ts</code> beside the <code>app</code> directory. This route runs in Node.js and returns a standard <code>Response</code>.</p>
+          <RecipeCode id="endpoint-nextjs" label="app/api/thumbnail/route.ts" code={route} />
+          <p>On Vercel, the <a href="https://vercel.com/docs/functions/limitations#request-body-size">function request limit</a> also applies. Our 2 MB cap is below the default 4.5 MB. Larger uploads can fail before your handler runs. For large originals, upload directly to storage or <a href="/compress-image-before-upload/">resize before upload</a>.</p>
+        </section>
+
+        <section id="workers">
+          <h2>Cloudflare Workers</h2>
+          <p>Use <code>worker.ts</code> as the <code>main</code> file in <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/image-endpoints/wrangler.jsonc">wrangler.jsonc</a>. The <a href="https://developers.cloudflare.com/workers/runtime-apis/handlers/fetch/">fetch handler</a> checks the path and HTTP method before it reads the body.</p>
+          <RecipeCode id="endpoint-worker" label="worker.ts" code={worker} />
+          <p><a href="https://developers.cloudflare.com/workers/wrangler/commands/workers/">Wrangler runs this example locally</a>. The <a href="https://developers.cloudflare.com/workers/platform/limits/#cpu-time">Workers Free plan allows 10 ms of CPU time per HTTP request</a>. Resizing a photo can exceed that budget. Test the photos and concurrency you expect before choosing a plan.</p>
+        </section>
+
+        <section id="errors">
+          <h2>Handle upload errors</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>HTTP status</th><th>What to check</th></tr></thead>
+            <tbody>
+              <tr><td>400</td><td>Check for an empty body, interrupted transfer or incorrect length.</td></tr>
+              <tr><td>413</td><td>Reduce the file size or dimensions. Check the host’s limits too.</td></tr>
+              <tr><td>415</td><td>Send <code>image/jpeg</code> and the file bytes directly.</td></tr>
+              <tr><td>422</td><td>The decoder could not read the body as a supported JPEG. Changing the content type alone cannot convert a PNG.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout warning"><strong>Before public use.</strong> This example accepts anonymous requests. Add authentication, rate limits, timeouts and a limit on concurrent encodes. The app buffers one compressed input per request. Your hosting provider may also buffer the upload.</div>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

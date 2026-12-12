@@ -1,0 +1,74 @@
+---
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+const run = `npm ci
+npx playwright install firefox webkit
+node scripts/measure-browser-orientation.ts > local-results.csv`
+---
+<SiteLayout title="Do browsers rotate JPEG, PNG and WebP on Canvas? | PureJsImage"
+  description="We tested eight EXIF orientations in Chrome, Firefox and WebKit. Compare the results for JPEG, PNG and WebP with Canvas and createImageBitmap."
+  canonical="https://purejsimage.com/blog/browser-exif-orientation/" current="blog/">
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/blog/">PureJsImage blog</a> · Browser tests · December 12, 2026</p>
+      <h1>Do browsers rotate JPEG, PNG and WebP on Canvas?</h1>
+      <p class="page-lede">We kept the EXIF orientation tag, changed the file format and drew the result on a canvas. The boat turned sideways.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Browser orientation test"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#results">Results by format</a><a href="#upload">Upload previews</a><a href="#reproduce">Run the test</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>All three browsers drew our tagged JPEGs upright. Chrome and Firefox also corrected PNG orientation. WebKit drew the PNG pixels as stored. All three drew the WebP pixels as stored.</p>
+        </section>
+        <section id="results">
+          <h2>One scene, three image formats</h2>
+          <p>Take tag 6. The file stores 256 × 384 pixels and asks the decoder to rotate them 90° clockwise. If the decoder follows that tag, the picture becomes 384 × 256 and the sun moves to the top left.</p>
+          <div class="examples">
+            <figure>
+              <img src="/fixtures/exif/orientation-1.jpg" width="384" height="256" alt="Upright landscape with the sailboat in the lower right." />
+              <figcaption>Upright · 384 × 256</figcaption>
+            </figure>
+            <figure>
+              <img class="sideways" src="/fixtures/exif/orientation-1.jpg" width="384" height="256" alt="The same landscape turned sideways, with the boat at upper right." />
+              <figcaption>As stored for tag 6 · 256 × 384</figcaption>
+            </figure>
+          </div>
+          <p>These illustrations show the two outcomes. For each format we checked all seven rotations and reflections, plus tag 1 as an upright control. The table shows how the seven transformed samples landed on Canvas.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Linux, headless</th><th>JPEG</th><th>PNG</th><th>Lossless WebP</th></tr></thead>
+            <tbody>
+              <tr><th>Chrome 158</th><td>Upright</td><td>Upright</td><td>As stored</td></tr>
+              <tr><th>Firefox 157</th><td>Upright</td><td>Upright</td><td>As stored</td></tr>
+              <tr><th>Playwright WebKit 27.2</th><td>Upright</td><td>As stored</td><td>As stored</td></tr>
+            </tbody>
+          </table></div>
+          <p>We drew an <code>HTMLImageElement</code> and tried <code>createImageBitmap(blob)</code> three ways. We omitted <code>imageOrientation</code>, set it to <code>'from-image'</code> and set it to <code>'none'</code>. All four paths agreed within each browser and format. In particular, <code>'none'</code> still gave us upright JPEG pixels on these builds.</p>
+          <p>This test covers these files and browser versions on Linux. It leaves iPhone Safari, native photo pickers, other EXIF layouts and CSS rendering untested. You can <a href="/exif-orientation-test/#css">compare CSS image orientation separately</a>.</p>
+        </section>
+        <section id="upload">
+          <h2>Keep an upload preview and crop in sync</h2>
+          <p>Choose one step to turn the original pixels upright. Generate the preview and the final crop from that result. When saving a new file, remove the orientation tag or set it to 1. If you rotate a JPEG after the browser already corrected it, you can turn it sideways again.</p>
+          <p>Test a mirror as well as a rotation. Tag 2 keeps the original width and height. Check which side the sun lands on to catch a reversed crop. See <a href="/blog/sideways-phone-photos/#crop">how to map preview coordinates</a>.</p>
+        </section>
+        <section id="reproduce">
+          <h2>Reproduce the 288 measurements</h2>
+          <p><a href="/fixtures/exif/browser-results.csv" download>Download the raw CSV</a> or <a href="/exif-orientation-test/">try the eight JPEGs in your browser</a>. We ran the <a href="https://github.com/a-r-d/PureJsImage/blob/main/scripts/measure-browser-orientation.ts">measurement script</a> from the repository root with Node.js 24.16.0, installed Chrome and Playwright 1.64.1.</p>
+          <RecipeCode id="orientation-bench" label="Terminal" code={run} />
+          <p>Sharp 0.35.5 produced the PNG and lossless WebP copies without rotating the pixels. We verified the tag and stored dimensions before loading each file. Playwright served the fixtures from memory. The browser drew each image at its decoded size. We checked dimensions and sampled four colors, allowing a difference of 24 per RGB channel for rounding.</p>
+          <p>Three browsers × three formats × eight tags × four paths gives 288 rows. The CSV labels a match with the reference as <code>upright</code>. For tag 1, stored and upright are the same.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+<style>
+  .examples { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 18px; }
+  .examples figure { margin: 0; text-align: center; }
+  .examples img { display: block; width: 100%; height: auto; margin: 0 auto; }
+  .examples .sideways { transform: rotate(-90deg) scale(.666667); }
+  .examples figcaption { margin-top: 8px; font-size: 14px; color: var(--text-soft); }
+</style>

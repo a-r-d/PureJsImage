@@ -85,13 +85,45 @@ const reverseBits = (value: number, length: number): number => {
   return reversed
 }
 
-const fixedHuffmanLengths = (alphabetSize: number): Uint8Array => {
-  const lengths = new Uint8Array(alphabetSize)
-  const shortLength = Math.floor(Math.log2(alphabetSize))
-  const longSymbols = 2 * (alphabetSize - 2 ** shortLength)
-  const shortSymbols = alphabetSize - longSymbols
-  lengths.fill(shortLength, 0, shortSymbols)
-  lengths.fill(shortLength + 1, shortSymbols)
+const limitHuffmanLengths = (
+  lengths: Uint8Array,
+  frequencies: Uint32Array,
+  maximumBits: number,
+): Uint8Array => {
+  // Each code of length n occupies 2^(maximumBits - n) slots. Clipping
+  // longer codes to one slot each makes the tree too large.
+  const counts = new Uint16Array(maximumBits + 1)
+  const symbols = new Uint16Array(lengths.length)
+  let used = 0
+  let excess = -(1 << maximumBits)
+  for (let symbol = 0; symbol < lengths.length; symbol += 1) {
+    const bits = Math.min(lengths[symbol] ?? 0, maximumBits)
+    if (bits === 0) continue
+    symbols[used++] = symbol
+    counts[bits] = (counts[bits] ?? 0) + 1
+    excess += 1 << (maximumBits - bits)
+  }
+
+  // Split one shorter leaf and remove one deepest leaf. This frees one
+  // slot while preserving the number of symbols.
+  while (excess > 0) {
+    let bits = maximumBits - 1
+    while (bits > 0 && !counts[bits]) bits -= 1
+    if (bits === 0) throw invalidInput('WebP Huffman tree is too large')
+    counts[bits] = (counts[bits] ?? 0) - 1
+    counts[bits + 1] = (counts[bits + 1] ?? 0) + 2
+    counts[maximumBits] = (counts[maximumBits] ?? 0) - 1
+    excess -= 1
+  }
+
+  const active = symbols.subarray(0, used)
+  active.sort((a, b) => (frequencies[b] ?? 0) - (frequencies[a] ?? 0))
+  let bits = 1
+  for (const symbol of active) {
+    while (bits < maximumBits && !counts[bits]) bits += 1
+    lengths[symbol] = bits
+    counts[bits] = (counts[bits] ?? 0) - 1
+  }
   return lengths
 }
 
@@ -146,9 +178,7 @@ const buildHuffmanLengths = (frequencies: Uint32Array, maximumBits = 15): Uint8A
   }
   if (maximumLength <= maximumBits) return lengths
 
-  // Extremely skewed histograms can exceed VP8L's bit limit. The fixed
-  // complete tree is a rare, bounded fallback and still enables LZ77.
-  return fixedHuffmanLengths(frequencies.length)
+  return limitHuffmanLengths(lengths, frequencies, maximumBits)
 }
 
 const buildHuffmanTable = (frequencies: Uint32Array, maximumBits = 15): HuffmanTable => {

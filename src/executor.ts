@@ -11,7 +11,7 @@ import type {
 } from './codec.ts'
 import { grayscalePixelBlocks, modulatePixelBlocks } from './color-filters.ts'
 import { compositePixelBlocks } from './composite.ts'
-import { convertedPixelColorSemantics, convertPixelBlocks } from './convert.ts'
+import { convertedPixelColorSemantics, convertPixelBlocks, rawFormats } from './convert.ts'
 import { cropPixelBlocks } from './crop.ts'
 import { plannedDecodeScale } from './decode-scale.ts'
 import { ImageError, invalidInput, unsupportedOperation } from './errors.ts'
@@ -49,7 +49,7 @@ import {
   negotiateEncoderOptions,
   transformAcceptsPixelFormat,
 } from './precision-plan.ts'
-import { RawOutput, rawFormats } from './raw-output.ts'
+import { RawOutput } from './raw-output.ts'
 import { createResizeTransform, resizedPixelColorSemantics } from './resize.ts'
 import { createRotationTransform } from './rotate.ts'
 import type { ImageRuntime } from './runtime.ts'
@@ -415,23 +415,23 @@ const applyRowFilter = (
   context: ExecutionContext,
   options: PipelineExecutionOptions,
 ): AsyncIterable<PixelBlock> => {
+  if ('render' in operation) {
+    const mask = operation.render(width, height, context.limits, format)
+    return mask
+      ? filterPixelRows(
+          blocks,
+          width,
+          height,
+          format,
+          0,
+          mask.filter,
+          options.signal,
+          mask.top,
+          mask.bottom,
+        )
+      : blocks
+  }
   switch (operation.type) {
-    case 'text': {
-      const mask = operation.render(width, height, context.limits, format)
-      return mask
-        ? filterPixelRows(
-            blocks,
-            width,
-            height,
-            format,
-            0,
-            mask.filter,
-            options.signal,
-            mask.top,
-            mask.bottom,
-          )
-        : blocks
-    }
     case 'composite':
       return compositePixelBlocks(blocks, width, height, format, operation, context, options)
     case 'sharpen':
@@ -444,19 +444,7 @@ const applyRowFilter = (
   }
 }
 
-const notForAnimation = new Set([
-  'keepExif',
-  'keepIcc',
-  'window',
-  'lut',
-  'blur',
-  'grayscale',
-  'modulate',
-  'sharpen',
-  'composite',
-  'text',
-  'convertPixelFormat',
-])
+const notForAnimation = new Set(['keepExif', 'keepIcc', 'window', 'lut', 'convertPixelFormat'])
 
 const unavailableCodecOperation = (format: string, operation: string) =>
   unsupportedOperation(`${format} ${operation} is not implemented`)
@@ -491,7 +479,7 @@ const executeAnimatedPipeline = async (
       throw unavailableCodecOperation(output.format, 'animation encoding')
     }
     for (const operation of operations) {
-      if (notForAnimation.has(operation.type)) {
+      if (isRowFilter(operation) || notForAnimation.has(operation.type)) {
         throw unsupportedOperation(`${operation.type} is not supported for animated images`)
       }
     }

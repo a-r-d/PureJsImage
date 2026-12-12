@@ -257,6 +257,20 @@ These features are in the development checkout and are excluded from the
   gray8 or mean RGB from straight RGBA8 and ignores source alpha. Source
   and target byte views must be separate. Resize before collecting pixels
   to keep these operations small.
+- Use `.composite(circleMask())` or `.composite(pixelMask(stencil))` on a
+  straight RGBA8 base to multiply alpha one row at a time. A zero circle
+  radius clears the image. A gray8 stencil uses its sample value. RGBA
+  stencils default to alpha. Choose `channel: 'mean'` for Jimp 1.7 style
+  averaging or `'luminance'` to weight luminance by mask alpha.
+  `.composite(rawOverlay(label))` accepts raw gray8, rgb8 or straight
+  rgba8 pixels. The pipeline copies the supplied layer once. See the
+  [layer tests](../tests/rgba-layers.test.ts).
+- `trimBounds` finds a crop against a packed color or the top left pixel,
+  with optional tolerance and padding. `diff` compares equal-sized buffers
+  and can draw mismatches into a separate buffer. Both use premultiplied
+  RGB differences and alpha. They ignore hidden colors at zero alpha.
+  Jimp's diff can resize inputs and treat antialiased edges differently.
+  See the [comparison tests](../tests/rgba-comparison.test.ts).
 - [`purejsimage/placeholder`](../src/placeholder.ts) adds `createPlaceholder`.
   It returns `blurHash` and a CSS `dominantColor` from a 32 × 32 sample.
   The sampling and return types differ from Jimp. It does not decode hashes.
@@ -274,15 +288,14 @@ These priorities reflect how much application code and full-image storage
 a migration would otherwise require. They are recommendations, with no
 release commitments.
 
-1. **Masks and overlays.** Support alpha masks and circular crops on bounded
-   rows. Accept a raw overlay to avoid a PNG round trip. Test clipped edges,
-   partially transparent masks and the two Jimp mask formulas. These cover
-   avatar and watermark pipelines that currently need manual pixel work.
+1. **Masks and overlays.** Compare the new row masks against Jimp 2.3
+   on real application assets. Check partly transparent edges and offsets
+   before replacing an existing mask.
 2. **Color and border recipes.** Provide tested lookup tables for common
-   effects and a tolerance-based border trim. Compare opaque, transparent
-   and constant-color inputs. Keep channel rounding and alpha policy explicit.
+   effects. Check whether applications using border trim need to preserve
+   selected edges. Keep channel rounding and alpha policy explicit.
 3. **Image comparison.** Treat visual diffs and duplicate detection as
-   separate tools. Test diff output and mismatch fractions on known changes.
+   separate tools. Check existing screenshot thresholds against the new diff.
    Validate any hash compatibility claim with versioned hashes from both
    Jimp versions before advising a migration of stored data.
 4. **Text and drawing.** Expose text measurements before adding more

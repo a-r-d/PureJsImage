@@ -18,6 +18,12 @@ test('searches the full task list and opens a migration guide on a phone', async
   await expect(results).toHaveAttribute('href', '/blog/transparent-png-to-jpeg/')
   await search.fill('JP2')
   await expect(results).toHaveAttribute('href', '/codecs/')
+  await search.fill('Vercel')
+  await expect(results).toHaveAttribute('href', '/guides/image-endpoints/')
+  await search.fill('React')
+  await expect(results).toHaveAttribute('href', '/guides/react-image-upload/')
+  await search.fill('EXIF fixtures')
+  await expect(results).toHaveAttribute('href', '/exif-orientation-test/')
   await search.fill('unknown type')
   await expect(results).toHaveCount(0)
   await finder.getByRole('button', { name: 'show all tasks' }).click()
@@ -72,6 +78,9 @@ test('new guides and posts keep code and tables inside small screens', async ({ 
     '/guides/migrate-from-sharp/',
     '/guides/migrate-from-jimp/',
     '/guides/text-watermark/',
+    '/guides/image-endpoints/',
+    '/guides/react-image-upload/',
+    '/exif-orientation-test/',
   ]) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -80,5 +89,47 @@ test('new guides and posts keep code and tables inside small screens', async ({ 
       return root.scrollWidth - root.clientWidth
     })
     expect(overflow, path).toBeLessThanOrEqual(1)
+  }
+})
+
+test('compares all eight browser JPEG orientations independently of the stored preview', async ({
+  page,
+}) => {
+  await page.goto('/exif-orientation-test/')
+  await expect(page.locator('#samples a[download]')).toHaveCount(8)
+  const toggle = page.getByRole('checkbox', { name: /stored pixels/ })
+  if (await page.evaluate(() => CSS.supports('image-orientation', 'none'))) {
+    await toggle.check()
+    await expect(page.locator('#samples img').first()).toHaveCSS('image-orientation', 'none')
+    await toggle.uncheck()
+    await expect(page.locator('#samples img').first()).toHaveCSS('image-orientation', 'from-image')
+    await toggle.check()
+  }
+  await page.getByRole('button', { name: 'Check this browser' }).click()
+  await expect(page.getByRole('status')).toContainText('All 8 JPEGs passed')
+})
+
+test('counts starter and fixture clicks separately without recording query strings', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    document.addEventListener('click', (event) => event.preventDefault())
+    Object.defineProperty(window, 'gtag', {
+      value: (...args: unknown[]) => {
+        document.documentElement.dataset.action = JSON.stringify(args)
+      },
+    })
+  })
+  for (const [path, selector, action] of [
+    ['/guides/react-image-upload/', 'a[href*="stackblitz.com"]', 'starter_click'],
+    ['/guides/migrate-from-sharp/', 'a[href*="stackblitz.com"]', 'starter_click'],
+    ['/exif-orientation-test/', 'a[href$=".zip"]', 'fixture_click'],
+  ] as const) {
+    await page.goto(`${path}?private=yes#private`)
+    await page.locator(selector).first().click()
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-action',
+      JSON.stringify(['event', action, { page_path: path }]),
+    )
   }
 })

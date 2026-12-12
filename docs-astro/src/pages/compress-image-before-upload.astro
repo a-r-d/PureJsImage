@@ -95,6 +95,7 @@ export function makeUploader(maxBytes: number) {
         </section>
         <section id="browser">
           <h2>Compress a File in the browser</h2>
+          <p>Using React? <a href="/guides/react-image-upload/">Try the React upload preview</a> to resize the photo in a worker and keep the page responsive.</p>
           <p>Use PureJsImage 0.21.0 or later and Node.js 22.12 or newer for Vite. Save these three files in an empty directory. Run the commands below to start Vite, then open its local URL. The demo above uses this same function.</p>
           <RecipeCode id="install-code" label="Terminal" code={'npm install purejsimage\nnpm install -D vite\nnpx vite'} />
           <RecipeCode id="compress-browser" label="browser.ts" code={browser} />

@@ -1,0 +1,94 @@
+---
+import picker from '../../../../examples/react-upload/main.tsx?raw'
+import photo from '../../../../examples/react-upload/photo.ts?raw'
+import hook from '../../../../examples/react-upload/usePhoto.ts?raw'
+import config from '../../../../examples/react-upload/vite.config.ts?raw'
+import worker from '../../../../examples/react-upload/worker.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const starter = 'https://github.com/a-r-d/PureJsImage/tree/main/examples/react-upload'
+const tryIt =
+  'https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/react-upload?file=main.tsx'
+---
+<SiteLayout
+  title="Resize and compress a JPEG before upload in React | PureJsImage"
+  description="Try a React file picker that resizes a JPEG in a Web Worker. Set a 100 KB, 250 KB or 500 KB limit, preview the result and get a File for your upload."
+  canonical="https://purejsimage.com/guides/react-image-upload/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · React</p>
+      <h1>Resize a JPEG before upload in React</h1>
+      <p class="page-lede">Set a file size limit, preview the resized photo and get a new File for your upload form.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="React image upload"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#try">Try the file picker</a>
+        <a href="#resize">Resize and compress</a>
+        <a href="#worker">Run a Web Worker</a>
+        <a href="#preview">Replace a preview</a>
+        <a href="#upload">Use the resized File</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Read <code>event.currentTarget.files?.[0]</code> in your React file input. Send the file to a Web Worker that calls <code>autoOrient()</code>, <code>resize()</code> and <code>encodeToSize()</code>. Use the returned JPEG for both the preview and the upload.</p>
+          <p><a href={tryIt}>Open the React example in StackBlitz</a> or <a href={starter}>get the source on GitHub</a>.</p>
+        </section>
+
+        <section id="try">
+          <h2>Compare three file size limits</h2>
+          <p><a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">Download the sample JPEG</a>, open the starter and choose the file. Change the limit while the preview is loading. The app shows the latest result and lets you save it locally. It never uploads the photo.</p>
+          <p>These are the results for the 231,879-byte sample with PureJsImage 0.21.0.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>JPEG limit</th><th>Output pixels</th><th>File bytes</th></tr></thead>
+            <tbody>
+              <tr><td>100 KB</td><td>640 × 395</td><td>90,868</td></tr>
+              <tr><td>250 KB</td><td>1280 × 790</td><td>244,432</td></tr>
+              <tr><td>500 KB</td><td>1280 × 790</td><td>298,797</td></tr>
+            </tbody>
+          </table></div>
+          <p>The last two files grew despite having fewer pixels than the original. A size limit caps the output, and re-encoding can <a href="/blog/jpeg-file-size/">make a JPEG larger</a>. Keep the original if it fits and you can keep its dimensions and metadata.</p>
+        </section>
+
+        <section id="resize">
+          <h2>Resize the image and cap the bytes</h2>
+          <p>In an existing React and Vite project, install PureJsImage and save the files below next to each other. The starter uses React 19 and TypeScript.</p>
+          <RecipeCode id="react-install" label="Terminal" code="npm install purejsimage@0.21.0" />
+          <RecipeCode id="react-resize" label="photo.ts" code={photo} />
+          <p>The function accepts JPEGs up to 12 MB and 24 megapixels. It <a href="/blog/sideways-phone-photos/">turns phone photos upright</a> and fits the whole image inside 1280 × 1280 without enlarging it.</p>
+          <p>For a 100 KB limit, pass <code>100_000</code> as <code>maxBytes</code>. If quality 45 still exceeds the limit, the encoder can try a smaller width of 640 pixels. If no attempt fits, it throws <code>LIMIT_EXCEEDED</code>.</p>
+        </section>
+
+        <section id="worker">
+          <h2>Keep the file picker responsive</h2>
+          <p>Run the encoder in a <a href="https://vite.dev/guide/features.html#web-workers">module worker</a>. It sends back a JPEG File on success or a short message on failure.</p>
+          <RecipeCode id="react-worker" label="worker.ts" code={worker} />
+          <p>In development, Vite can reload the page when it first discovers an import inside the worker. Add these imports to <a href="https://vite.dev/config/dep-optimization-options#optimizedeps-include"><code>optimizeDeps.include</code></a> in your project’s Vite configuration to keep the first selection.</p>
+          <RecipeCode id="react-vite" label="vite.config.ts" code={config} />
+        </section>
+
+        <section id="preview">
+          <h2>Show only the latest preview</h2>
+          <p>The hook clears the previous result when the user changes the file or limit. It checks that a reply belongs to the current selection. <a href="https://react.dev/reference/react/useEffect">Effect cleanup</a> stops the old worker and releases its preview URL when the selection changes or the picker unmounts.</p>
+          <RecipeCode id="react-hook" label="usePhoto.ts" code={hook} />
+          <p>The starter mounts the picker in <code>&lt;div id="root"&gt;&lt;/div&gt;</code>. In an existing app, use the <code>PhotoPicker</code> component inside your page and keep your existing React root.</p>
+          <RecipeCode id="react-picker" label="main.tsx" code={picker} />
+        </section>
+
+        <section id="upload">
+          <h2>Which file goes into the request?</h2>
+          <p>When the user confirms, use <code>ready.photo</code> from the picker. The original remains in the file input, so submitting that input directly would send the full-size photo.</p>
+          <ul>
+            <li>For a <a href="/guides/image-endpoints/">server that accepts raw JPEG bytes</a>, use the File as the <a href="https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch#setting_a_body">POST body</a> with <code>Content-Type: image/jpeg</code>.</li>
+            <li>For a multipart endpoint, use <code>formData.set('photo', ready.photo)</code>. Fields and boundaries add bytes beyond the JPEG limit.</li>
+          </ul>
+          <p>Validate file type, bytes and dimensions again on your server. For an existing Uppy uploader, see the <a href="/compress-image-before-upload/#uppy">Uppy preprocessor</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
