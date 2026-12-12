@@ -131,6 +131,15 @@ A copy or a click cannot tell us if the package ran successfully.
 | [Worker upgrade](../examples/worker-upgrade/) | Compared 0.17.0 and 0.21.0 in Miniflare. Measured peak memory separately in Node.js. | Ask for one independent run with the same input and settings before extending the comparison. Keep deployed Worker measurements separate. |
 | [JPEG byte limits in webpack](../examples/webpack-jpeg-budget/) | The same 1400 × 864 input passed a 150,000-byte cap and failed a 100,000-byte cap with a warm cache. | Check whether an existing build can adopt the rule alongside its other minimizers. Record the webpack version and any setup errors. |
 | [Nifra backend](../examples/nifra/) | Tested orientation, transparency, size limits and cache validation in the 5.19.0 router | Recheck format negotiation before offering the example upstream. This release chooses WebP even for `image/webp;q=0`. |
+| [Astro image service](../examples/astro-image-service/) | Tested two thumbnail sizes in the production Node server with native addons disabled. The build still uses Sharp. | Compare the HTML dimensions with the JPEG after replacing the source. Include a portrait and a height that rounds to half a pixel. |
+| [Deno and Supabase](../examples/deno-supabase/) | Ran the signed-in upload handler with local Auth and Storage responses, including rate limits. | Verify storage policies in a real project. Confirm that one user cannot read or replace another user's files. |
+| [Node-RED](../examples/node-red/) | A local flow reduced a 231,879-byte photo to 87,677 bytes. An impossible limit stopped the photo at the error output. | Have a new user import the flow and connect an existing camera or file node. Record setup steps that need administrator access. |
+| [Finding similar photos](../examples/recipes/find-duplicate-images.ts) | The browser example compares images on the device. Saved Jimp hashes require a separate index. | Try labeled pairs from a real collection. Record false matches and missed copies before choosing a threshold. |
+
+The migration, Worker, webpack and Nifra examples landed in
+[#44](https://github.com/a-r-d/PureJsImage/pull/44). The Astro, Deno and
+Node-RED examples use 0.21.0. The similarity example needs the repository
+build until the new entry point ships.
 
 For each review record the URL, window, source, counts, one observation, one
 change and the next review date. Mark inaccessible reports as unknown. Keep
@@ -185,8 +194,11 @@ sites omit the referrer, so a missing referral cannot rule out visits.
 
 ## A first contribution
 
-Offer a scoped task with a public fixture, exact command, expected result and
-a named reviewer. Link [the setup instructions](../CONTRIBUTING.md#tests-and-benchmarks).
+Start with the [mirrored crop test](https://github.com/a-r-d/PureJsImage/issues/45)
+or the [Bun thumbnail example](https://github.com/a-r-d/PureJsImage/issues/46).
+Each issue includes a fixture and an expected result. Check the discussion
+before starting so two people avoid doing the same work. Use the
+[setup instructions](../CONTRIBUTING.md#tests-and-benchmarks) for local checks.
 Answer setup questions, record where time went and improve the instructions.
 Try one mentored task before sponsoring work. If a specific gap remains,
 agree on the deliverable, reviewer, budget, deadline and payment terms with

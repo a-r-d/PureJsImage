@@ -1,0 +1,16 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:purejsimage@0.21.0": "0.21.0"
+  },
+  "npm": {
+    "purejsimage@0.21.0": {
+      "integrity": "sha512-H+Y4EVw5hE9/hUiPr02zplxPAcAl5avt+rXHk4THmEvQrnPDLW18Cn0weDujUrZjOVNUGcJ4crS9UefdY91k1w=="
+    }
+  },
+  "workspace": {
+    "dependencies": [
+      "npm:purejsimage@0.21.0"
+    ]
+  }
+}

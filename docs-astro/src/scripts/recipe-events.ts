@@ -10,6 +10,10 @@ type Action =
 const pages = new Set([
   '/',
   '/guides/',
+  '/guides/astro-image-service/',
+  '/guides/deno-supabase/',
+  '/guides/find-duplicate-images/',
+  '/guides/node-red/',
   '/guides/image-endpoints/',
   '/guides/jimp-webp/',
   '/guides/nifra/',

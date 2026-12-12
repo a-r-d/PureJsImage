@@ -1,0 +1,18 @@
+{
+  "name": "purejsimage-astro-image-service",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "astro build",
+    "start": "node --no-addons dist/server/entry.mjs",
+    "test": "tsc -p tsconfig.example.json && node --test check.ts"
+  },
+  "devDependencies": {
+    "@astrojs/node": "11.2.0",
+    "@types/node": "24.19.5",
+    "astro": "7.5.1",
+    "purejsimage": "0.21.0",
+    "sharp": "0.35.5",
+    "typescript": "5.9.3"
+  }
+}

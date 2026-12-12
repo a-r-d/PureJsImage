@@ -6,6 +6,14 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Rank similar photos with `perceptualHash()` and `hammingDistance()` from
+  `purejsimage/similarity`. Try the comparison in the browser.
+- Measure text layout and wrapping with `measureText()` from `purejsimage/text`.
+- Set `limits.maxAnimationPixels` to cap total canvas pixels across GIF, APNG
+  and WebP animations. The limit is off by default.
+- Opt into opaque black for missing PNG and APNG palette entries with
+  `createPngCodec({ invalidPaletteIndex: 'opaque-black' })`.
+- Run JPEG examples with Astro, Deno and Supabase, or import a Node-RED flow.
 - Composite raw overlays, apply row masks, trim borders and compare RGBA8
   pixels with `purejsimage/rgba`.
 - Download eight EXIF orientation test images and check browser previews.

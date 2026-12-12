@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
-import { type ImageLimitOptions, resolveLimits } from '../limits.ts'
+import { type ImageLimitOptions, resolveLimits, validateAnimationPixels } from '../limits.ts'
 import { GifAnimationWriter, gifEncoderSettings } from './gif-encode.ts'
 import { GifCompositor, parseGif } from './gif-pixels.ts'
 
@@ -31,7 +31,9 @@ export const openGifAnimation = (
   bytes: Uint8Array,
   options: Readonly<OpenGifAnimationOptions> = {},
 ): GifAnimation => {
-  const structure = parseGif(bytes, resolveLimits(options.limits))
+  const limits = resolveLimits(options.limits)
+  const structure = parseGif(bytes, limits)
+  validateAnimationPixels(structure.width, structure.height, structure.frames.length, limits)
   return {
     width: structure.width,
     height: structure.height,

@@ -1,0 +1,153 @@
+---
+import recipe from '../../../../examples/recipes/find-duplicate-images.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const first = '/assets/readme/scientific-explorer.jpg'
+const second = '/assets/readme/whole-slide-viewer.jpg'
+const run = `import { readFile } from 'node:fs/promises'
+import { compareJpegs } from './examples/recipes/find-duplicate-images.ts'
+
+const first = await readFile('docs-astro/public${first}')
+const second = await readFile('docs-astro/public${second}')
+console.table(await compareJpegs(first, second))`
+---
+<SiteLayout
+  title="Find near-duplicate images in JavaScript with a perceptual hash | PureJsImage"
+  description="Compare two JPEGs in your browser. See how resizing changes a perceptual hash, rank matches by Hamming distance and plan a move from Jimp."
+  canonical="https://purejsimage.com/guides/find-duplicate-images/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Unreleased API</p>
+      <h1>Find near-duplicate images in JavaScript</h1>
+      <p class="page-lede">A smaller JPEG can show the same picture as the original. Try comparing the two, then rank similar uploads for review.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Image matching"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#try">Compare two JPEGs</a>
+        <a href="#code">Run the code</a>
+        <a href="#matches">Review matches</a>
+        <a href="#jimp">Move from Jimp</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Call <code>perceptualHash()</code> on each upright image. Use <code>hammingDistance()</code> to count the bits that differ between two hashes, from 0 to 64. Review the smallest distances first, since even a zero can occur for different images.</p>
+          <p><strong>Unreleased.</strong> The demo runs the development build. The <code>purejsimage/similarity</code> import is unavailable in 0.21.0.</p>
+        </section>
+        <section id="try">
+          <h2>Compare two JPEGs in your browser</h2>
+          <p>Start with the two screenshots below. The demo also makes a copy of the first one at JPEG quality 60, with the longer side capped at 320 pixels.</p>
+          <div class="samples">
+            <a href={first}><img src={first} width="1200" height="675" alt="Scientific explorer" loading="lazy" />First JPEG</a>
+            <a href={second}><img src={second} width="1400" height="864" alt="Whole-slide viewer" loading="lazy" />Second JPEG</a>
+          </div>
+          <div class="callout" id="compare" hidden>
+            <label>Or choose two JPEGs<input type="file" accept="image/jpeg" multiple /></label>
+            <p>Files stay in this tab. Each JPEG can be up to 12 MB and 24 megapixels.</p>
+            <button class="button" type="button" id="run">Compare JPEGs</button>
+            <button class="button secondary" type="button" id="reset">Use samples</button>
+            <output aria-live="polite">Ready to compare the samples.</output>
+          </div>
+          <noscript>Enable JavaScript to try the comparison, or run the Node.js example below.</noscript>
+          <p>In the sample run the resized copy ranked first, with <strong>1 bit</strong> changed. The other screenshot differed by <strong>32 bits</strong>. Try a pair of your own before choosing a cutoff.</p>
+        </section>
+        <section id="code">
+          <h2>Run the comparison in JavaScript</h2>
+          <p>The <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/recipes/find-duplicate-images.ts">TypeScript example</a> uses the same code in a browser and in Node.js. It accepts a <code>File</code>, <code>Blob</code> or <code>Uint8Array</code>. It applies <a href="/api/#auto-orient">EXIF orientation</a> before hashing so a phone photo and its upright copy face the same way.</p>
+          <RecipeCode id="comparison-code" label="find-duplicate-images.ts" code={recipe} />
+          <p>To reproduce the demo, save this file as <code>compare.mjs</code> at the root of a <a href="https://github.com/a-r-d/PureJsImage">PureJsImage checkout</a>. Use Node.js 24.</p>
+          <RecipeCode id="comparison-node" label="compare.mjs" code={run} />
+          <RecipeCode id="comparison-run" label="Terminal" code={'npm ci\nnpm run build\nnode compare.mjs'} />
+        </section>
+        <section id="matches">
+          <h2>Review the closest matches</h2>
+          <p>For a small collection, run <code>fingerprint()</code> once per image and store the 16 hexadecimal digits with the file name. When a new upload arrives, call <code>closestFirst(await fingerprint(upload), index)</code>. This compares the upload with each stored hash. You can skip making the smaller copy used in the demo.</p>
+          <p>The hash uses a 32 × 32 grayscale preview. Color and fine detail can disappear. A solid red JPEG and a solid blue JPEG gave us the same hash. A tight crop can also push a real match farther down the list.</p>
+          <p>Before picking a cutoff, try known copies and different pictures that look alike. Check which pairs you would miss and how many false matches someone would need to review. For exact duplicates, compare the original file bytes before deleting anything.</p>
+        </section>
+        <section id="jimp">
+          <h2>Moving from Jimp’s pHash() or hash()</h2>
+          <p>We hashed the <a href={first}>first screenshot</a> with Jimp 1.7.0 and converted the binary string from <code>pHash()</code> to hex. The result was <code>c936363ec0c13e00</code>. PureJsImage returned <code>8c8c73729273738e</code> for the same file.</p>
+          <p>Keep your existing Jimp index while you build a separate one from the original files. Record the implementation and version with each index and test your cutoff again. See the <a href="/guides/migrate-from-jimp/">Jimp migration guide</a> for the rest of the pipeline.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+  <script>
+    import { recordAction } from '../../scripts/recipe-events.ts'
+
+    const demo = document.querySelector('#compare')
+    const picker = demo?.querySelector('input')
+    const run = demo?.querySelector<HTMLButtonElement>('#run')
+    const reset = demo?.querySelector<HTMLButtonElement>('#reset')
+    const output = demo?.querySelector('output')
+    const samples = document.querySelectorAll<HTMLImageElement>('.samples img')
+
+    async function sample(index: number) {
+      const response = await fetch(samples.item(index).src)
+      if (!response.ok) throw new Error('Sample unavailable')
+      return response.blob()
+    }
+
+    if (demo && picker && run && reset && output) {
+      demo.removeAttribute('hidden')
+      const update = () => {
+        const count = picker.files?.length ?? 0
+        run.disabled = count !== 0 && count !== 2
+        output.textContent = run.disabled
+          ? 'Choose exactly two JPEGs or use the samples.'
+          : count ? 'Ready to compare your JPEGs.' : 'Ready to compare the samples.'
+      }
+      update()
+      picker.addEventListener('change', update)
+      reset.addEventListener('click', () => {
+        picker.value = ''
+        update()
+      })
+      run.addEventListener('click', async () => {
+        const first = picker.files?.item(0)
+        const second = picker.files?.item(1)
+        const controls = [picker, run, reset]
+        for (const control of controls) control.disabled = true
+        output.textContent = 'Comparing…'
+        try {
+          const { compareJpegs } = await import('../../../../examples/recipes/find-duplicate-images.ts')
+          const matches = await compareJpegs(first ?? (await sample(0)), second ?? (await sample(1)))
+          output.textContent = matches
+            .map(({ name, bits }) => `${name} · ${bits} ${bits === 1 ? 'bit' : 'bits'}`)
+            .join('\n')
+          if (!first && !second) recordAction('demo_success')
+        } catch (error) {
+          output.textContent = error instanceof Error && 'code' in error && error.code === 'LIMIT_EXCEEDED'
+            ? 'Image limit reached. Try a smaller JPEG.'
+            : 'Could not compare these images. Try two valid JPEGs or use the samples.'
+        } finally {
+          for (const control of controls) control.disabled = false
+        }
+      })
+    }
+  </script>
+</SiteLayout>
+
+<style>
+  .samples {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    font-size: 14px;
+  }
+  .samples img {
+    display: block;
+    margin-bottom: 6px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .samples a { display: flex; flex-direction: column; justify-content: space-between; }
+  input, output { display: block; max-width: 100%; margin-top: 10px; }
+  output { white-space: pre-line; }
+  button { margin: 0 6px 8px 0; }
+</style>

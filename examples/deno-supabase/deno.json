@@ -1,0 +1,13 @@
+{
+  "imports": { "purejsimage": "npm:purejsimage@0.21.0" },
+  "nodeModulesDir": "none",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true
+  },
+  "tasks": {
+    "check": "deno check --frozen index.ts local.ts check.ts && deno lint",
+    "sample": "deno run --frozen --allow-read=../../docs-astro/public/assets/readme/whole-slide-viewer.jpg --allow-write=.output local.ts",
+    "test": "deno test --frozen --allow-net=127.0.0.1 --allow-read=../../docs-astro/public/assets/readme/whole-slide-viewer.jpg,../../docs-astro/public/fixtures/exif/orientation-6.jpg check.ts"
+  }
+}

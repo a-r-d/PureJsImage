@@ -6,6 +6,8 @@ export interface ImageLimits {
   maxPixels: number
   maxInputBytes: number
   maxFrames: number
+  /** Optional limit on total canvas pixels for whole GIF, APNG and WebP animations. */
+  maxAnimationPixels?: number
   maxDecodedBytes: number
 }
 
@@ -28,20 +30,36 @@ const positiveInteger = (name: keyof ImageLimits, value: number): number => {
 }
 
 export const resolveLimits = (options: ImageLimitOptions = {}): Readonly<ImageLimits> => {
+  const value = (name: Exclude<keyof ImageLimits, 'maxAnimationPixels'>) =>
+    positiveInteger(name, options[name] ?? defaultImageLimits[name])
+  const { maxAnimationPixels } = options
   return Object.freeze({
-    maxWidth: positiveInteger('maxWidth', options.maxWidth ?? defaultImageLimits.maxWidth),
-    maxHeight: positiveInteger('maxHeight', options.maxHeight ?? defaultImageLimits.maxHeight),
-    maxPixels: positiveInteger('maxPixels', options.maxPixels ?? defaultImageLimits.maxPixels),
-    maxInputBytes: positiveInteger(
-      'maxInputBytes',
-      options.maxInputBytes ?? defaultImageLimits.maxInputBytes,
-    ),
-    maxFrames: positiveInteger('maxFrames', options.maxFrames ?? defaultImageLimits.maxFrames),
-    maxDecodedBytes: positiveInteger(
-      'maxDecodedBytes',
-      options.maxDecodedBytes ?? defaultImageLimits.maxDecodedBytes,
-    ),
+    maxWidth: value('maxWidth'),
+    maxHeight: value('maxHeight'),
+    maxPixels: value('maxPixels'),
+    maxInputBytes: value('maxInputBytes'),
+    maxFrames: value('maxFrames'),
+    ...(maxAnimationPixels === undefined
+      ? {}
+      : { maxAnimationPixels: positiveInteger('maxAnimationPixels', maxAnimationPixels) }),
+    maxDecodedBytes: value('maxDecodedBytes'),
   })
+}
+
+// Called on known frame counts before allocating a compositor. Small frame rectangles
+// still produce a full canvas. Playback loops do not add work to the transcode.
+export const validateAnimationPixels = (
+  width: number,
+  height: number,
+  frames: number,
+  { maxAnimationPixels }: ImageLimits,
+): void => {
+  if (maxAnimationPixels === undefined) return
+  const pixels = BigInt(width) * BigInt(height) * BigInt(frames)
+  if (pixels > BigInt(maxAnimationPixels))
+    throw limitExceeded(
+      `Animation has ${pixels} pixels; maxAnimationPixels is ${maxAnimationPixels}`,
+    )
 }
 
 export const validateInputSize = (size: number, limits: ImageLimits): void => {

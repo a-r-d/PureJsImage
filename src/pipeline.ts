@@ -109,13 +109,25 @@ export interface TextBaseline {
   paint(left: number, top: number, width: number, height: number, mask: Uint8Array): void
 }
 
+/** Logical text layout in pixels before placement, clipping or rasterization. */
+export interface TextMeasurement {
+  /** Widest line's advance rounded up, including spaces and kerning. */
+  readonly width: number
+  /** Height of the line boxes with the requested baseline spacing, rounded up. */
+  readonly height: number
+  /** Number of lines after wrapping, including explicit blank lines. */
+  readonly lineCount: number
+  /** Width used for gravity and alignment. Reserves maxWidth when supplied, rounded up. */
+  readonly boxWidth: number
+}
+
 /** Reusable font handle returned by loadFont() from purejsimage/text. */
 export interface TextFont {
   [prepareText](
     value: string,
     options: TextOptions,
     baseline?: TextBaseline,
-  ): Extract<PipelineOperation, { type: 'text' }>
+  ): Extract<PipelineOperation, { type: 'text' }> & { readonly measure?: () => TextMeasurement }
 }
 
 export interface TextOptions extends CompositeOptions {

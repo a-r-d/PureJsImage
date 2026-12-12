@@ -1,0 +1,16 @@
+---
+import { getImage } from 'astro:assets'
+import photo from '../photo.jpg'
+
+export const prerender = true
+const image = await getImage({ src: photo, width: 240, format: 'jpeg', quality: 80 })
+if (image.attributes.width !== 240) throw new Error('Unexpected thumbnail width')
+---
+<!doctype html>
+<html lang="en">
+  <head><title>Prerendered JPEG thumbnail</title></head>
+  <body>
+    <img src={image.src} {...image.attributes} alt="Slide viewer" />
+    <a href="/">On-demand page</a>
+  </body>
+</html>

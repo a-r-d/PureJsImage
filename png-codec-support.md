@@ -23,6 +23,7 @@ have focused fixture or benchmark coverage.
 - [x] APNG frame-count inspection from `acTL`
 - [x] Adam7 interlaced PNG decode
 - [x] APNG frame selection with `{ frame: n }` and all-frame decode with `{ animated: true }`
+- [x] Optional `limits.maxAnimationPixels` for all-frame decode and `encodePngAnimation`, counting full canvases and excluding a separate preview
 - [x] Separate static previews, frame offsets, source and over blending, and all three disposal modes
 - [x] APNG frame delays and play counts when converting to animated GIF or WebP within the output format limits
 - [x] Validate sequence numbers, frame counts, rectangles, checksums and canvas memory limits
@@ -42,6 +43,11 @@ have focused fixture or benchmark coverage.
 - [x] Truecolor RGBA, color type 6, at 8 and 16 bits
 - [x] Palette lookup through `PLTE`
 - [x] Palette alpha through `tRNS`
+- [x] Render out-of-range indices as opaque black with
+  `createPngCodec({ invalidPaletteIndex: 'opaque-black' })` for PNG and APNG
+  ([PNG 3, section 13.1](https://www.w3.org/TR/png-3/#error-handling)).
+  The default codec and `tolerantDecoding: false` reject these indices.
+  Missing or invalid palettes and extra inflated scanlines still fail.
 - [x] Grayscale and truecolor color-key transparency through `tRNS`
 - [x] Packed sub-byte sample extraction and expansion to 8-bit output
 - [x] Exact big-endian 16-bit sample output without display normalization

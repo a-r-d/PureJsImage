@@ -5,6 +5,7 @@ import type {
   ImageCodec,
   ImageEncoder,
 } from '../codec.ts'
+import { invalidInput } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
@@ -12,6 +13,11 @@ import type { ImageSource } from '../source.ts'
 import { decodePng, pngRasterInput } from './png-input.ts'
 
 export type PngColorType = 0 | 2 | 3 | 4 | 6
+
+export interface PngCodecOptions {
+  /** Recover missing palette entries as opaque black unless tolerantDecoding is false. Defaults to error. */
+  readonly invalidPaletteIndex?: 'error' | 'opaque-black'
+}
 
 export interface PngRegion {
   readonly x: number
@@ -67,16 +73,30 @@ export interface PngEncodeAcceleration extends PngAcceleration {
   encode(request: PngEncodeAccelerationRequest): Promise<PngRowFilter | undefined>
 }
 
-const pngDecoders = (accelerations: readonly PngAcceleration[], inflate?: PngInflater) => ({
+interface PngDecoding {
+  readonly accelerations: readonly PngAcceleration[]
+  readonly recoverPalette: boolean
+}
+
+const defaultDecoding: PngDecoding = { accelerations: [], recoverPalette: false }
+
+const pngDecoders = ({ accelerations, recoverPalette }: PngDecoding, inflate?: PngInflater) => ({
   createDecoder: (source: ImageSource, limits: ImageLimits, options?: Readonly<DecoderOptions>) =>
-    decodePng(source, limits, options, accelerations, inflate),
+    decodePng(source, limits, options, accelerations, inflate, recoverPalette),
   async createAnimationDecoder(
     source: ImageSource,
     limits: ImageLimits,
     options?: Readonly<DecoderOptions>,
   ): Promise<ImageAnimationDecoder> {
     const { createPngAnimationDecoder } = await import('./png-decode.ts')
-    return createPngAnimationDecoder(source, limits, options, accelerations, inflate)
+    return createPngAnimationDecoder(
+      source,
+      limits,
+      options,
+      accelerations,
+      inflate,
+      recoverPalette,
+    )
   },
 })
 
@@ -92,12 +112,12 @@ const encodePng = async (
 // Bind after application accelerators are resolved so their reference-codec identity is preserved.
 const pngRuntimeBinding = {
   withPngInflater(this: ImageCodec, inflate: PngInflater): ImageCodec {
-    const accelerations = registeredPngAccelerations(this)
+    const decoding = registeredDecoding(this)
     // A custom codec can spread pngCodec and supply its own decoder.
-    if (!accelerations) return this
+    if (!decoding) return this
     return Object.freeze({
       ...this,
-      ...pngDecoders(accelerations, inflate),
+      ...pngDecoders(decoding, inflate),
     })
   },
 }
@@ -116,7 +136,7 @@ export const pngCodec: ImageCodec = {
     const { preservePngMetadata } = await import('./png-metadata.ts')
     return preservePngMetadata(source, limits)
   },
-  ...pngDecoders([]),
+  ...pngDecoders(defaultDecoding),
   createEncoder: encodePng,
   async createAnimationEncoder(sink, request) {
     const { createPngAnimationEncoder } = await import('./png-animation-encode.ts')
@@ -124,28 +144,40 @@ export const pngCodec: ImageCodec = {
   },
 }
 
-const acceleratedPngCodecs = new WeakMap<ImageCodec, readonly PngAcceleration[]>()
+const configuredCodecs = new WeakMap<ImageCodec, PngDecoding>()
 
-const registeredPngAccelerations = (codec: ImageCodec): readonly PngAcceleration[] | undefined => {
-  if (codec === pngCodec) return []
-  return acceleratedPngCodecs.get(codec)
+const registeredDecoding = (codec: ImageCodec): PngDecoding | undefined =>
+  codec === pngCodec ? defaultDecoding : configuredCodecs.get(codec)
+
+export const createPngCodec = (options: Readonly<PngCodecOptions> = {}): ImageCodec => {
+  if (typeof options !== 'object' || options === null || Array.isArray(options))
+    throw invalidInput('PNG codec options must be an object')
+  const { invalidPaletteIndex = 'error' } = options
+  if (invalidPaletteIndex === 'error') return pngCodec
+  if (invalidPaletteIndex !== 'opaque-black')
+    throw invalidInput('PNG invalidPaletteIndex must be error or opaque-black')
+  const decoding = { ...defaultDecoding, recoverPalette: true }
+  const codec = Object.freeze({ ...pngCodec, ...pngDecoders(decoding) })
+  configuredCodecs.set(codec, decoding)
+  return codec
 }
 
 export const acceleratePngCodec = (
   reference: ImageCodec,
   acceleration: PngAcceleration,
 ): ImageCodec => {
-  const registered = registeredPngAccelerations(reference)
+  const registered = registeredDecoding(reference)
   if (!registered) {
     throw new Error('PNG acceleration requires the PureJsImage reference PNG codec')
   }
-  const accelerations = Object.freeze([...registered, acceleration])
+  const accelerations = Object.freeze([...registered.accelerations, acceleration])
+  const decoding = { ...registered, accelerations }
   const accelerated: ImageCodec = Object.freeze({
     ...reference,
-    ...pngDecoders(accelerations),
+    ...pngDecoders(decoding),
     createEncoder: (sink: ImageSink, request: EncodeRequest): Promise<ImageEncoder> =>
       encodePng(sink, request, accelerations),
   })
-  acceleratedPngCodecs.set(accelerated, accelerations)
+  configuredCodecs.set(accelerated, decoding)
   return accelerated
 }

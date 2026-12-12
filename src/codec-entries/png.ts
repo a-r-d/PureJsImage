@@ -1,1 +1,1 @@
-export { pngCodec } from '../codecs/png.ts'
+export { createPngCodec, type PngCodecOptions, pngCodec } from '../codecs/png.ts'

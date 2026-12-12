@@ -24,6 +24,7 @@ or every composited frame when opened with `{ animated: true }`.
 - [x] Safe skipping of comment, application, plain-text, and other extension
   sub-blocks during metadata and first-frame parsing
 - [x] Decode and composite every animation frame
+- [x] Optional `limits.maxAnimationPixels` for all-frame decode and `openGifAnimation`, counting each full canvas once
 - [x] Frame delays from graphics control extensions
 - [x] Disposal methods 0-3, with restore-to-background clearing to transparent
 - [x] Animation loop counts from the NETSCAPE2.0 application extension

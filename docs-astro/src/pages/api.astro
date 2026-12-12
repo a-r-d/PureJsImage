@@ -86,6 +86,14 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
         <section id="image-tools" data-search-item>
           <h2>Image helpers <span class="pill">development build</span></h2>
+          <ApiMethod id="perceptual-hash">perceptualHash(image, options?)</ApiMethod>
+          <p>Import from <code>purejsimage/similarity</code>. Call <code>await perceptualHash(image.autoOrient())</code> on a still image or selected frame. It makes a 32 × 32 grayscale preview over white and returns 16 lowercase hex digits. Pass an optional <code>signal</code> to cancel. <a href="/guides/find-duplicate-images/">Try two JPEGs</a>.</p>
+          <ApiMethod id="hamming-distance">hammingDistance(first, second)</ApiMethod>
+          <p>Pass two 16-digit hex hashes from <code>purejsimage/similarity</code>. The result is the number of different bits, from 0 to 64. Two solid colors can score zero. Check the photos before removing a file. Hashes from Jimp use a different algorithm.</p>
+          <ApiMethod id="measure-text">measureText(value, options)</ApiMethod>
+          <p>Import from <code>purejsimage/text</code>. Pass the same <code>font</code>, <code>size</code> and optional <code>maxWidth</code> and <code>lineHeight</code> you use for <a href="#text">text()</a>. Read <code>width</code> for the longest line, <code>boxWidth</code> for alignment, <code>height</code> for line boxes and <code>lineCount</code> for wrapped lines. It measures advances before drawing or clipping. An empty string returns four zeroes.</p>
+          <ApiMethod id="create-png-codec">createPngCodec(options?)</ApiMethod>
+          <p>Import from <code>purejsimage/codecs/png</code>. To recover a missing palette entry, register <code>createPngCodec(&#123; invalidPaletteIndex: 'opaque-black' &#125;)</code> instead of <code>pngCodec</code>. This replaces invalid PNG and APNG indices with opaque black during pixel decoding. The default codec and <code>tolerantDecoding: false</code> reject those pixels. A metadata check alone does not inspect the indices.</p>
           <h3 id="rgba">Raw layers and masks</h3>
           <p>Import <code>rawOverlay</code>, <code>pixelMask</code> and <code>circleMask</code> from <code>purejsimage/rgba</code>. Pass the layer to <code>image.composite(layer, options)</code>. The base image goes through the layer one row at a time. Calling <code>composite()</code> copies any supplied overlay or mask pixels, so size the layer first.</p>
           <ul>
@@ -672,9 +680,11 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <tr><td><code>maxPixels</code></td><td>268,435,456</td><td>Width × height using overflow-safe arithmetic</td></tr>
             <tr><td><code>maxInputBytes</code></td><td>134,217,728 (128 MiB)</td><td>Before source contents are read</td></tr>
             <tr><td><code>maxFrames</code></td><td>1,000</td><td>Declared frame count</td></tr>
+            <tr><td><code>maxAnimationPixels</code> (development build)</td><td>Unset</td><td>Source canvas width × height × frame count during whole-animation processing, before cropping or resizing</td></tr>
             <tr><td><code>maxDecodedBytes</code></td><td>1,073,741,824 (1 GiB)</td><td>Worst-case dimensions and streaming expansion</td></tr>
           </tbody></table></div>
-          <div class="callout"><strong>Configure application limits.</strong> The defaults are general guardrails, not a recommendation that every deployment accept 100,000-pixel dimensions or 128 MiB inputs.</div>
+          <p>Use <code>maxAnimationPixels</code> with <code>animated: true</code>. GIF and WebP count at least one canvas. PNG counts only APNG frames and excludes a separate preview. The same limit applies to <code>openGifAnimation</code>, <code>openWebpAnimation</code> and <code>encodePngAnimation</code>. Metadata and individual frame selection skip the total. Selecting a late frame can still require earlier frames.</p>
+          <div class="callout"><strong>Configure application limits.</strong> Choose limits for your deployment. Keep separate memory and frame limits even when you cap total pixels.</div>
         </section>
 
         <section id="errors" data-search-item>
