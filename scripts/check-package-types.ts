@@ -672,6 +672,13 @@ export const boundedThumbnail = async (input: Uint8Array): Promise<Uint8Array> =
   if (!(await explainImage(image, budget)).workingMemory?.fits) throw new Error('Too large')
   return encodeWithBudget(image, budget)
 }
+export const pixels = async (rgba: Uint8Array, canvas: HTMLCanvasElement): Promise<ImageData> => {
+  const image = webImages.fromRaw(rgba, { width: 1, height: 1, format: 'rgba8' })
+  const result: import('purejsimage').RawPixels = await image.toRaw()
+  if (result.format === 'rgba8') console.log(result.data.byteLength)
+  const browser = createBrowserImageLibrary([])
+  return browser.fromImageData(await browser.fromCanvas(canvas).toImageData()).toImageData()
+}
 export const smartThumbnail = async (input: Uint8Array): Promise<Uint8Array> => {
   const image = await webImages.open(input)
   const crop = await smartCrop(image, { width: 128, height: 128 })

@@ -415,6 +415,35 @@ custom name-keyed charset.
 Complex shaping, bidirectional layout, hinting, phantom-point attachments, color glyphs,
 font collections, CFF2 and WOFF2 are unsupported.
 
+### Convert raw RGBA bytes to PNG
+
+Pass a typed array to `fromRaw()` with its dimensions and pixel format.
+Use `toRaw()` on a still image or a selected frame to collect tightly packed
+pixels without a file encoder.
+
+```ts
+import { createImageLibrary } from "purejsimage"
+import { pngCodec } from "purejsimage/codecs/png"
+
+const images = createImageLibrary([pngCodec])
+const icon = images.fromRaw(Uint8Array.of(255, 100, 70, 255, 82, 58, 158, 255), {
+  width: 2, height: 1, format: "rgba8",
+})
+const pixels = await icon.toRaw()
+const png = await icon.png().toBuffer()
+```
+
+The default is a copy. Set `ownership: "borrow"` to read a stable input view
+directly. Specify `stride` in bytes for padded rows. Raw gray, RGB and RGBA
+accept 8-bit, 16-bit and float32 samples. Use `toRaw({ format: "rgba8" })`
+to request display bytes from integer samples. Float input needs an explicit
+range in `convertPixelFormat()`. Resize before collecting to limit output memory.
+
+In a browser, use `images.fromCanvas(canvas)` or `images.fromImageData(data)`
+with the browser entry. Draw the result with
+`ctx.putImageData(await image.toImageData(), 0, 0)`.
+[Try the Canvas demo and pixel recipes](https://purejsimage.com/raw-pixels/).
+
 ### In a browser
 
 Import the core from `purejsimage/browser`. Use `File`, `Blob`, `ArrayBuffer`, `Uint8Array` or an
@@ -843,10 +872,10 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 23.2 KiB | 8.2 KiB | 7.4 KiB |
-| Common web codecs | 811.6 KiB | 308.0 KiB | 252.0 KiB |
-| All stable codecs | 1606.7 KiB | 571.9 KiB | 456.9 KiB |
-| Scientific platform | 222.0 KiB | 67.6 KiB | 57.3 KiB |
+| Core API | 24.5 KiB | 8.6 KiB | 7.7 KiB |
+| Common web codecs | 816.8 KiB | 309.7 KiB | 253.6 KiB |
+| All stable codecs | 1612.0 KiB | 573.6 KiB | 458.2 KiB |
+| Scientific platform | 227.3 KiB | 69.4 KiB | 58.8 KiB |
 | All scientific readers | 1251.3 KiB | 365.9 KiB | 293.5 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
 | All Geo readers | 649.6 KiB | 200.2 KiB | 163.2 KiB |
@@ -862,10 +891,10 @@ Generated for purejsimage 0.20.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 23.2 KiB | 8.2 KiB | 7.4 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 811.6 KiB | 308.0 KiB | 252.0 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1606.7 KiB | 571.9 KiB | 456.9 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 222.0 KiB | 67.6 KiB | 57.3 KiB |
+| Core API initial chunk | `purejsimage` | 24.5 KiB | 8.6 KiB | 7.7 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 816.8 KiB | 309.7 KiB | 253.6 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1612.0 KiB | 573.6 KiB | 458.2 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 227.3 KiB | 69.4 KiB | 58.8 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1251.3 KiB | 365.9 KiB | 293.5 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1008.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.

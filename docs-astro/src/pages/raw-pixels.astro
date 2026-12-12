@@ -1,0 +1,174 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro'
+
+const nodeExample = `import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+
+const images = createImageLibrary([pngCodec])
+const pixels = new Uint8Array([
+  255, 100, 70, 255,    82, 58, 158, 255,
+   20,  93, 119, 255,    0,  0,   0,   0,
+])
+
+const icon = images.fromRaw(pixels, {
+  width: 2, height: 2, format: 'rgba8',
+})
+await icon.resize({ width: 256, kernel: 'nearest' })
+  .png().toFile('icon.png')`
+
+const canvasExample = `import { createImageLibrary } from 'purejsimage/browser'
+import { pngCodec } from 'purejsimage/codecs/png'
+
+const images = createImageLibrary([pngCodec])
+const canvas = document.createElement('canvas')
+canvas.width = 320
+canvas.height = 160
+const ctx = canvas.getContext('2d')
+if (!ctx) throw new Error('2D Canvas unavailable')
+ctx.fillStyle = '#523a9e'
+ctx.fillRect(0, 0, 320, 160)
+
+const image = images.fromCanvas(canvas)
+const png = await image.resize({ width: 160 }).png().toBlob()
+console.log(png.type, png.size)`
+
+const imageDataExample = `import { createImageLibrary } from 'purejsimage/browser'
+
+const images = createImageLibrary([])
+const input = new ImageData(
+  Uint8ClampedArray.of(255, 100, 70, 255, 82, 58, 158, 255),
+  2, 1,
+)
+const output = await images.fromImageData(input)
+  .resize({ width: 320, kernel: 'bilinear' })
+  .toImageData()
+
+const canvas = document.createElement('canvas')
+canvas.width = output.width
+canvas.height = output.height
+canvas.getContext('2d')?.putImageData(output, 0, 0)
+document.body.append(canvas)`
+
+const decodeExample = `import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+
+const images = createImageLibrary([pngCodec])
+const image = await images.open('icon.png')
+const pixels = await image.toRaw({ format: 'rgba8' })
+console.log(pixels.width, pixels.height, pixels.stride)
+console.log(pixels.data.subarray(0, 4))`
+const examples = [
+  {
+    id: 'rgba-to-png',
+    title: 'Convert an RGBA Uint8Array to PNG in Node.js',
+    label: 'icon.mjs',
+    code: nodeExample,
+    text: 'Each group of four bytes holds red, green, blue and alpha. These 16 bytes describe a 2 × 2 icon. Nearest neighbor keeps the edges sharp as the icon grows.',
+  },
+  {
+    id: 'png-to-rgba',
+    title: 'Read a PNG as raw RGBA pixels',
+    label: 'read.mjs',
+    code: decodeExample,
+    text: 'Run this after the first example. The first four bytes are the top left pixel. For RGBA8, the red byte at (x, y) is at y × stride + x × 4. Omit the format to keep the current sample type and channel count.',
+  },
+  {
+    id: 'resize-imagedata',
+    title: 'Resize ImageData in JavaScript',
+    label: 'Browser module',
+    code: imageDataExample,
+    text: 'This browser example creates a two-color gradient. Both ends of the pipeline use pixels, so you can pass an empty codec list. Use a bundler that resolves npm imports.',
+  },
+  {
+    id: 'canvas-to-png',
+    title: 'Convert Canvas to a PNG Blob',
+    label: 'Browser module',
+    code: canvasExample,
+    text: 'Use fromCanvas() with a readable 2D HTMLCanvasElement or OffscreenCanvas. It takes a snapshot at the current backing resolution. Later drawing leaves that snapshot unchanged. A canvas containing cross-origin images needs permission to read the pixels.',
+  },
+]
+---
+<SiteLayout title="RGBA Uint8Array to PNG and Canvas ImageData in JavaScript | PureJsImage"
+  description="Convert RGBA bytes to PNG in Node.js, resize ImageData and save a Canvas as a PNG Blob. Try a live pixel demo and copy the JavaScript examples."
+  canonical="https://purejsimage.com/raw-pixels/" current="guides/">
+  <main id="main">
+    <header class="page-hero">
+      <div class="container">
+        <p class="eyebrow">JavaScript image processing</p>
+        <h1>Convert RGBA pixels to PNG and resize Canvas ImageData</h1>
+        <p class="page-lede">Pass typed arrays between your code and PureJsImage. Choose a file format only when you need a file.</p>
+      </div>
+    </header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Pixel recipes">
+        <div class="nav-group"><strong>On this page</strong>
+          <a href="#try">Try the demo</a><a href="#rgba-to-png">RGBA to PNG</a>
+          <a href="#png-to-rgba">PNG to RGBA</a><a href="#resize-imagedata">Resize ImageData</a>
+          <a href="#canvas-to-png">Canvas to PNG</a><a href="#buffers">Buffer layout</a>
+        </div>
+        <div class="nav-group"><strong>Learn</strong><a href="../guides/">Usage guide</a><a href="../api/#raw-pixels">API reference</a></div>
+      </nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Call <code>images.fromRaw(bytes, &#123; width, height, format: 'rgba8' &#125;)</code> and then <code>.png().toBuffer()</code> to make a PNG from raw bytes. In a browser, use <code>fromImageData()</code> or <code>fromCanvas()</code> as input and <code>toImageData()</code> to draw the result.</p>
+          <p><strong>Source preview.</strong> The demo uses the repository build. The examples require a build that includes the raw pixel API. <a href="https://github.com/a-r-d/PureJsImage">View the source</a>.</p>
+        </section>
+        <section id="try">
+          <h2>Try it in your browser</h2>
+          <p>Change the palette or compare two resize filters. The demo generates a landscape from RGBA bytes, draws the resized pixels on Canvas and reads them back to save a PNG locally.</p>
+          <div class="pixel-demo">
+            <canvas id="pixel-preview" width="576" height="288" aria-label="Pixel art of a mountain lake at sunset"></canvas>
+            <div class="choices">
+              <label>Palette <select id="pixel-palette"><option value="dusk">Dusk</option><option value="day">Daylight</option></select></label>
+              <label>Resize filter <select id="pixel-kernel"><option value="nearest">Nearest</option><option value="bilinear">Bilinear</option></select></label>
+              <a class="button" id="pixel-save" download="lake.png">Save PNG</a>
+            </div>
+            <output id="pixel-status" aria-live="polite">Loading the pixel demo…</output>
+            <noscript>Enable JavaScript to try the demo. The recipes below work independently.</noscript>
+          </div>
+        </section>
+        {examples.map(({id,title,text,label,code})=>(
+          <section id={id}>
+            <h2>{title}</h2>
+            <p>{text}</p>
+            <div class="code-window">
+              <div class="window-bar"><span class="window-title">{label}</span></div>
+              <button class="code-copy" type="button" data-copy={id+'-code'}>Copy</button>
+              <pre><code id={id+'-code'}>{code}</code></pre>
+            </div>
+          </section>
+        ))}
+        <section id="buffers">
+          <h2>Buffer layout, color and memory</h2>
+          <p>Store pixels from left to right, starting with the top row. Treat each group of samples as one pixel. The stride is the distance in bytes between row starts. Padding after the final row is optional.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Input array</th><th>Pixel formats</th><th>Bytes per sample</th></tr></thead>
+            <tbody>
+              <tr><td>Uint8Array or Uint8ClampedArray</td><td>gray8, rgb8, rgba8</td><td>1</td></tr>
+              <tr><td>Uint16Array</td><td>gray16, rgb16, rgba16</td><td>2</td></tr>
+              <tr><td>Float32Array</td><td>grayf32, rgbf32, rgbaf32</td><td>4</td></tr>
+            </tbody>
+          </table></div>
+          <p>Use native typed array values. A two-pixel RGB16 row takes 12 bytes. With four padding bytes, set <code>stride: 16</code>. Start at an offset by passing a typed array view. Use <code>convertPixelFormat()</code> with an explicit <code>range</code> to map float samples to display bytes.</p>
+          <p>Raw RGBA uses straight alpha by default. For premultiplied RGBA8, set <code>alpha: 'premultiplied'</code>. The library divides each color by normalized alpha, rounds to the nearest byte and sets fully transparent pixels to black. Canvas storage can round translucent colors and lose hidden RGB. Use typed arrays or ImageData for exact bytes.</p>
+          <p>Canvas reads request sRGB. Use 8-bit sRGB ImageData. Untagged display bytes are treated as sRGB. Convert other known color spaces before drawing.</p>
+          <p><code>fromRaw()</code> and <code>fromImageData()</code> copy by default. With <code>ownership: 'borrow'</code>, keep the input available and unchanged during processing. Canvas takes its own snapshot. Each <code>toRaw()</code> or <code>toImageData()</code> collects a full output buffer. Resize before collecting to reduce memory. A 4000 × 3000 RGBA8 output alone takes 48,000,000 bytes.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+  <script>
+    import { startPixelDemo } from '../scripts/raw-pixels'
+    startPixelDemo()
+  </script>
+</SiteLayout>
+<style>
+  .pixel-demo { border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); overflow:hidden }
+  canvas { display:block; width:100%; height:auto; image-rendering: pixelated }
+  .choices { display:flex; align-items:end; flex-wrap:wrap; gap:1rem; padding:1.2rem }
+  label { display:grid; gap:0.35rem; font-size:0.9rem; font-weight:600; flex:1 }
+  select { font:inherit; color:var(--text); background:var(--surface-soft); border:1px solid var(--line-strong); border-radius:8px; padding:0.65rem }
+  output {display:block; padding:0 1.2rem 1.2rem; font: 0.85rem var(--font-mono); color:var(--text-soft)}
+  .button:not([href]) { opacity:0.5; pointer-events:none }
+</style>

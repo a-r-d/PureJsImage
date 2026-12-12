@@ -17,6 +17,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
 <span class="tok-key">interface</span> ImageLibrary &#123;
   <span class="tok-method">formats</span>(): readonly string[]
+  <span class="tok-method">fromRaw</span>(data: RawData, options: RawInputOptions): Image
   <span class="tok-method">open</span>(input: ImageInput, options?: ImageOpenOptions): Promise&lt;Image&gt;
 &#125;
 
@@ -55,6 +56,18 @@ import SiteLayout from '../layouts/SiteLayout.astro'
   codecs: [...allCodecs, experimentalHeicCodec],
 &#125;)</code></pre></div>
           <div class="callout warning"><strong>Experimental and opt-in.</strong> HEIC commonly contains HEVC/H.265 image data that may be subject to third-party patent rights. PureJsImage's MIT license covers this implementation's copyright and grants no third-party patent rights. Users and distributors are responsible for determining whether their use requires additional licenses, particularly for commercial products, services, or high-volume distribution. The codec is shipped in the package but is never loaded by the root entry, <code>allCodecs</code>, or the default browser demo. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/heif-codec-support.md" target="_blank" rel="noreferrer">experimental HEIF/HEIC contract</a>.</div>
+        </section>
+
+        <section id="raw-pixels" data-search-item>
+          <h2>Raw pixels and Canvas</h2>
+          <p><a href="../raw-pixels/">Run the Canvas demo and copy the Node.js and browser recipes</a>.</p>
+          <h3>images.fromRaw(data, options)</h3>
+          <p>Returns an image synchronously. Supply width, height and format. Use Uint8Array or Uint8ClampedArray for gray8, rgb8 and rgba8, Uint16Array for gray16, rgb16 and rgba16, and Float32Array for grayf32, rgbf32 and rgbaf32. Optional stride is in bytes and must fit a row and align to a sample. The default is packed rows. The input view must extend through the final pixel. Input and decoded byte limits apply before copying.</p>
+          <p>Ownership defaults to <code>copy</code>. With <code>ownership: 'borrow'</code>, keep the view valid and stable during execution. RGBA defaults to straight alpha. Only rgba8 accepts <code>alpha: 'premultiplied'</code>. Other options are <code>limits</code>, <code>threads</code> and <code>signal</code>.</p>
+          <h3>image.toRaw(options?)</h3>
+          <p>Returns a promise for <code>RawPixels</code> with width, height, format, byte stride, alpha and a new packed data array. Color semantics and sample bit depths are included when available. Call on a still image or selected frame before encoding or preserving metadata. Omit format for native samples. Use <code>format: 'rgba8'</code> for 8-bit RGBA from integer samples or <code>convertPixelFormat()</code> for other conversions. Pass a signal to cancel.</p>
+          <h3>Browser pixels</h3>
+          <p>With <code>purejsimage/browser</code>, <code>images.fromImageData(data, options?)</code> reads 8-bit sRGB ImageData. <code>images.fromCanvas(canvas, options?)</code> takes a snapshot of a readable 2D Canvas or OffscreenCanvas. Both accept limits, threads and a signal. ImageData also accepts ownership. <code>await image.toImageData()</code> returns straight RGBA8 for <code>putImageData()</code>. Convert known non-sRGB colors first.</p>
         </section>
 
         <section id="entry-hdr" data-search-item>

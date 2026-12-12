@@ -1,6 +1,7 @@
 import type { AbortOptions } from './abort.ts'
 import type { ImagePlatform } from './image-core.ts'
 import type { ImageLimits } from './limits.ts'
+import { imageDataFromPixels } from './browser-pixels.ts'
 import { browserRuntime } from './browser-runtime.ts'
 import type { CollectedOutput } from './runtime.ts'
 import { Uint8ArraySink } from './sink.ts'
@@ -8,6 +9,7 @@ import { createImageSource, type ImageInput, type ImageSource } from './source.t
 
 export const browserPlatform: ImagePlatform<ImageInput, Uint8Array> = Object.freeze({
   runtime: browserRuntime,
+  createImageData: imageDataFromPixels,
   createImageSource(
     input: ImageInput,
     limits: ImageLimits,

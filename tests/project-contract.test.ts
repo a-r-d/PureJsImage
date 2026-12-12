@@ -191,12 +191,12 @@ describe('package contract', () => {
     )
     expect(
       pureJsImageEntryTargets.find(({ id }) => id === 'core-execution')?.maxMinifiedBytes,
-    ).toBe(95_000)
+    ).toBe(99_000)
     expect(pureJsImageEntryTargets.find(({ id }) => id === 'scientific')).toMatchObject({
       name: 'Core + scientific platform',
       contents: expect.stringContaining('./src/scientific/index.ts'),
       baselineMinifiedBytes: 143_546,
-      maxMinifiedBytes: 228_000,
+      maxMinifiedBytes: 233_000,
     })
     const expectedReaderTargetIds = [
       ...capabilityManifest.scientificReaders.map(

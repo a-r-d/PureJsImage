@@ -20,6 +20,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
         <section id="browser">
           <h2>Run in a browser</h2>
+          <p>Already have pixels? <a href="../raw-pixels/">Resize Canvas ImageData or convert an RGBA Uint8Array to PNG</a>. Try the live example and save the result in your browser.</p>
           <p>The browser entry uses the same codecs, limits, immutable pipeline, and pixel kernels as Node. Its platform adapter accepts DOM-native files and returns web-native output without Buffer polyfills or Node built-ins.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">browser-images.ts</span></div><button class="code-copy" type="button" data-copy="browser-code">Copy</button><pre><code id="browser-code"><span class="tok-key">import</span> &#123; createImageLibrary &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/browser'</span>
 <span class="tok-key">import</span> &#123; jpegCodec &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/codecs/jpeg'</span>

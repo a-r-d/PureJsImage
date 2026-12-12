@@ -12,6 +12,7 @@ export type {
 } from './color.ts'
 
 import type { ImageLibraryRegistration } from './accelerator.ts'
+import { browserPixels, type BrowserPixelOptions } from './browser-pixels.ts'
 import { browserPlatform } from './browser-platform.ts'
 import {
   createImageLibraryForPlatform,
@@ -49,7 +50,14 @@ export { ImageError } from './errors.ts'
 export type { ImageExecutionOptions, ImageOpenOptions } from './image-core.ts'
 export type { ResizeBoxSession, ResizeFilterRequest, ResizeFilterSession } from './resize.ts'
 export type Image = RuntimeImage<ImageInput, Uint8Array>
-export type ImageLibrary = RuntimeImageLibrary<ImageInput, Uint8Array>
+export interface ImageLibrary extends RuntimeImageLibrary<ImageInput, Uint8Array> {
+  fromImageData(input: ImageData, options?: BrowserPixelOptions): Image
+  fromCanvas(
+    input: HTMLCanvasElement | OffscreenCanvas,
+    options?: Omit<BrowserPixelOptions, 'ownership'>,
+  ): Image
+}
+export type { BrowserPixelOptions } from './browser-pixels.ts'
 export type { ImageLimitOptions, ImageLimits } from './limits.ts'
 export { defaultImageLimits } from './limits.ts'
 export type {
@@ -105,5 +113,11 @@ export { Uint8ArraySink } from './sink.ts'
 export type { ImageInput, ImageSource, ImageSourceReadOptions } from './source.ts'
 export { BlobSource, MemorySource } from './source.ts'
 
-export const createImageLibrary = (registration: ImageLibraryRegistration): ImageLibrary =>
-  createImageLibraryForPlatform(registration, browserPlatform)
+export const createImageLibrary = (registration: ImageLibraryRegistration): ImageLibrary => {
+  const library = createImageLibraryForPlatform(registration, browserPlatform)
+  return Object.freeze({ ...library, ...browserPixels(library) })
+}
+
+export type { RawInputOptions, RawData } from './raw-input.ts'
+export type { RawOutputOptions } from './image-core.ts'
+export type { RawPixels } from './raw-output.ts'

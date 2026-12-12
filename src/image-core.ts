@@ -73,6 +73,8 @@ import {
   prepareText,
   validateJpegCoefficientOptions,
 } from './pipeline.ts'
+import { rawInput, type RawData, type RawInputOptions } from './raw-input.ts'
+import type { RawPixels } from './raw-output.ts'
 import type { CollectedOutput, ImageRuntime } from './runtime.ts'
 import type { ImageSink } from './sink.ts'
 import { bindImageSourceSignal, type ImageSource, withSourceSession } from './source.ts'
@@ -101,6 +103,11 @@ export interface ImageOpenOptions extends AbortOptions {
   readonly colorOutput?: 'preserve' | 'srgb'
 }
 
+// Node consumers can use the core declarations without including DOM types.
+type CanvasImageData = typeof globalThis extends { ImageData: { prototype: infer Data } }
+  ? Data
+  : never
+
 export interface ImagePlatform<Input, Output extends Uint8Array> {
   readonly runtime: ImageRuntime
   createImageSource(
@@ -108,11 +115,13 @@ export interface ImagePlatform<Input, Output extends Uint8Array> {
     limits: ImageLimits,
     options?: Readonly<AbortOptions>,
   ): Promise<ImageSource>
+  createImageData?(pixels: RawPixels): CanvasImageData
   createCollectedOutput(): CollectedOutput<Output>
   createFileSink?(path: string): ImageSink
 }
 
 export interface ImageLibrary<Input, Output extends Uint8Array> {
+  fromRaw(data: RawData, options: RawInputOptions): Image<Input, Output>
   formats(): readonly string[]
   open(input: Input, options?: ImageOpenOptions): Promise<Image<Input, Output>>
 }
@@ -153,6 +162,20 @@ const metadataPlanners = {
   },
 }
 
+const resolveThreads = (requested: number | undefined, runtime: ImageRuntime) => {
+  if (requested !== undefined && (!Number.isSafeInteger(requested) || requested < 1)) {
+    throw invalidInput('threads must be a positive safe integer')
+  }
+  return requested !== undefined && requested > 1
+    ? Math.min(requested, runtime.availableParallelism?.() ?? 1)
+    : 1
+}
+
+export interface RawOutputOptions extends AbortOptions {
+  /** Omit to retain the pipeline pixel format. */
+  readonly format?: 'rgba8'
+}
+
 export class Image<Input, Output extends Uint8Array> {
   readonly #context: ImageContext<Input, Output>
   readonly #operations: readonly PipelineOperation[]
@@ -163,6 +186,37 @@ export class Image<Input, Output extends Uint8Array> {
   ) {
     this.#context = context
     this.#operations = operations
+  }
+
+  static fromRaw<Input, Output extends Uint8Array>(
+    data: RawData,
+    options: RawInputOptions,
+    registry: CodecRegistry,
+    platform: ImagePlatform<Input, Output>,
+    resizeAccelerator?: ImageResizeAccelerator,
+  ): Image<Input, Output> {
+    if (!options) throw invalidInput('Raw input requires dimensions and format')
+    throwIfAborted(options.signal)
+    const limits = resolveLimits(options.limits)
+    const threads = resolveThreads(options.threads, platform.runtime)
+    return new Image({
+      ...rawInput(data, options, limits),
+      ...(resizeAccelerator && { resizeAccelerator }),
+      ...(threads > 1 && { threads }),
+      registry,
+      platform,
+      limits,
+      runtime: platform.runtime,
+      outputMode: 'pixels',
+      tolerantDecoding: false,
+      frame: undefined,
+      resolutionLevel: undefined,
+      alphaChannel: undefined,
+      alphaOutput: undefined,
+      hdrOutput: undefined,
+      colorOutput: undefined,
+      metadataPromise: undefined,
+    })
   }
 
   static async open<Input, Output extends Uint8Array>(
@@ -193,14 +247,7 @@ export class Image<Input, Output extends Uint8Array> {
     if (options.tolerantDecoding !== undefined && typeof options.tolerantDecoding !== 'boolean') {
       throw invalidInput('tolerantDecoding must be a boolean')
     }
-    const requested = options.threads
-    if (requested !== undefined && (!Number.isSafeInteger(requested) || requested < 1)) {
-      throw invalidInput('threads must be a positive safe integer')
-    }
-    const threads =
-      requested !== undefined && requested > 1
-        ? Math.min(requested, platform.runtime.availableParallelism?.() ?? 1)
-        : 1
+    const threads = resolveThreads(options.threads, platform.runtime)
     const limits = resolveLimits(options.limits)
     throwIfAborted(options.signal)
     const source = await platform.createImageSource(input, limits, options)
@@ -594,6 +641,41 @@ export class Image<Input, Output extends Uint8Array> {
     return Object.freeze({ context: this.#context, operations: this.#operations })
   }
 
+  async toRaw(options: Readonly<RawOutputOptions> = {}): Promise<RawPixels> {
+    throwIfAborted(options.signal)
+    if (options.format !== undefined && options.format !== 'rgba8')
+      throw invalidInput('Use convertPixelFormat for other raw formats')
+    if (
+      this.#context.outputMode !== 'pixels' ||
+      this.#operations.some(
+        (op) => op.type === 'encode' || op.type === 'keepExif' || op.type === 'keepIcc',
+      )
+    )
+      throw unsupportedOperation(
+        'Raw output requires a single frame before encoding or metadata preservation',
+      )
+    const { signal, format } = options
+    const source = bindImageSourceSignal(this.#context.source, signal)
+    return withSourceSession(source, async () => {
+      const { executePipeline, RawOutput } = await import('./executor.ts')
+      const output = new RawOutput(format)
+      await executePipeline(
+        { ...this.#context, source },
+        this.#operations,
+        output,
+        signal ? { signal } : {},
+      )
+      if (!output.result) throw invalidInput('Missing raw output')
+      return output.result
+    })
+  }
+
+  async toImageData(options: Readonly<AbortOptions> = {}): Promise<CanvasImageData> {
+    const create = this.#context.platform.createImageData
+    if (!create) throw unsupportedOperation('ImageData requires purejsimage/browser')
+    return create(await this.toRaw({ ...options, format: 'rgba8' }))
+  }
+
   async toBuffer(options: Readonly<ImageExecutionOptions> = {}): Promise<Output> {
     const output = this.#context.platform.createCollectedOutput()
     await this.toSink(output.sink, options)
@@ -669,6 +751,8 @@ export const createImageLibraryForPlatform = <Input, Output extends Uint8Array>(
   const { codecs, resize } = resolveLibraryRegistration(registration)
   const registry = new CodecRegistry(codecs)
   return Object.freeze({
+    fromRaw: (data: RawData, options: RawInputOptions) =>
+      Image.fromRaw(data, options, registry, platform, resize),
     formats: (): readonly string[] => registry.formats(),
     open: (input: Input, options?: ImageOpenOptions): Promise<Image<Input, Output>> =>
       Image.open(input, registry, platform, options, resize),

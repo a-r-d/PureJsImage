@@ -46,7 +46,9 @@ paying for an independent decode for every file. Then give the service control
 over output size and working memory.
 
 The IDs below stay with the proposals if priorities change. The order is a
-recommendation. Effort estimates are relative. Items 1–3 are implemented. Items 4–15 are open.
+recommendation. Effort estimates are relative. The first six priorities are implemented.
+After raw pixels and Canvas, start the [developer adoption phase](#developer-adoption)
+before the next codec optimization.
 See the [delivery plans](#ordinary-image-delivery-plans) for the scope and
 tests for each item. The [codec manifest](capabilities/manifest.json) records
 current support.
@@ -72,6 +74,41 @@ current support.
 Use the existing [benchmark suite](benchmark/README.md) from the first change.
 Item 15 expands the public comparison. It can draw on results collected while
 the other items are in progress.
+
+## Developer adoption
+
+Start with developers who already have pixels in a typed array or Canvas.
+The first question is whether they can find a working example and use it
+in their own app. Treat search phrases as hypotheses until we have query data.
+
+1. **Find the gap.** Check the sitemap, indexing, canonical URLs and search
+   queries in Search Console. Record 28 days of impressions, clicks and landing
+   pages for branded and non-branded queries separately. Compare these with
+   organic sessions and engagement on the same pages. First-user attribution
+   alone cannot tell us which queries brought people back.
+2. **Help a developer finish a task.** Start with the
+   [raw pixels guide](docs-astro/src/pages/raw-pixels.astro). Test queries
+   such as “convert RGBA Uint8Array to PNG in Node.js”, “resize ImageData”
+   and “Canvas to PNG in JavaScript”. Keep related recipes together. Include
+   a working demo, one copyable example per runtime and the minimum package
+   version once released. Run the examples against the published package
+   in clean Node and browser projects before promoting them.
+3. **Reach developers where they work.** Link the most useful recipes from
+   the npm README and GitHub. Prepare a small browser starter and a Node
+   upload example. Ask early users where they got stuck. Use the answers
+   to choose between a migration guide, a framework example or an API change.
+4. **Measure use.** Propose site events for a successful demo, copied example
+   and npm or GitHub click. Keep file names, images and pixel data out of
+   analytics. Review opt-in feedback, new public dependents and repeat usage
+   alongside package downloads. A click or a download alone cannot establish
+   production use.
+
+After 28 days, compare each landing page with the previous window. With few
+impressions, check indexing and topic choice. With impressions but few clicks,
+revise the title and answer. With clicks but few successful demos, test the
+example and fix the first failure. Record counts, changes and the next experiment
+before adding more pages. Reuse successful examples for byte-limited uploads,
+smart cropping and transparent PNG compression.
 
 ## Permanent foundation: strict TypeScript reference engine
 
@@ -603,10 +640,11 @@ Firefox and WebKit. Verify output parity and cleanup after each failure.
 
 ### 9. Raw pixels and Canvas
 
-Accept and return typed pixel buffers with explicit dimensions, format,
-stride, alpha representation and ownership. Start with gray, RGB and RGBA
-bytes and browser `ImageData`. Add Canvas adapters, 16-bit samples and float
-buffers with explicit conversion rules.
+Implemented in the [ordinary pipeline](README.md#convert-raw-rgba-bytes-to-png).
+`fromRaw()` and `toRaw()` handle 8-bit, 16-bit and float32 gray, RGB and RGBA.
+The browser entry adds `fromImageData()`, `fromCanvas()` and `toImageData()`.
+See the [pixel tests](tests/raw-pixels.test.ts), [browser tests](browser-tests/canvas.pw.ts)
+and [live example source](docs-astro/src/scripts/raw-pixels.ts).
 
 **Acceptance criteria**
 

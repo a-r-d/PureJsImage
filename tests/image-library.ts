@@ -15,7 +15,7 @@ const wrapInput = (input: ImageInput): ImageInput => {
 export const createTestImageLibrary = (codecs: Iterable<ImageCodec>): NodeImageLibrary => {
   const library = createNodeImageLibrary(codecs)
   return Object.freeze({
-    formats: (): readonly string[] => library.formats(),
+    ...library,
     open: (input: ImageInput, options?: ImageOpenOptions) =>
       library.open(wrapInput(input), options),
   })

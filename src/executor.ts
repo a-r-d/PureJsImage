@@ -39,6 +39,7 @@ import {
   normalizedPixelFormat,
   normalizePixelBlocks,
   type PixelBlock,
+  pixelBytesPerPixel,
   type PixelFormat,
   pixelStorage,
 } from './pixel.ts'
@@ -49,10 +50,13 @@ import {
 } from './precision-plan.ts'
 import { createResizeTransform, resizedPixelColorSemantics } from './resize.ts'
 import { createRotationTransform } from './rotate.ts'
+import { RawOutput, rawFormats } from './raw-output.ts'
 import type { ImageRuntime } from './runtime.ts'
 import { gaussianPixelBlocks } from './sharpen.ts'
 import type { ImageSink } from './sink.ts'
 import { drainSourceEvidenceDependencies, type ImageSource } from './source.ts'
+
+export { RawOutput }
 
 export interface ExecutionContext {
   readonly resizeAccelerator?: ImageResizeAccelerator
@@ -589,7 +593,7 @@ const executeAnimation = async (
 export const executePipeline = async (
   context: ExecutionContext,
   operations: readonly PipelineOperation[],
-  sink: ImageSink,
+  sink: ImageSink | RawOutput,
   options: Readonly<PipelineExecutionOptions> = {},
   // Opt-in consumers may retain the final rows for a subsequent encode.
   wrapEncoder?: (
@@ -679,10 +683,11 @@ export const executePipeline = async (
               ...plannedOutput.stages,
             ],
           }
-    const outputBinding = context.registry.getPixelOutput(output.format)
-    if (!outputBinding?.codec.createEncoder)
+    const raw = sink instanceof RawOutput
+    const outputBinding = raw ? undefined : context.registry.getPixelOutput(output.format)
+    const outputCodec = outputBinding?.codec
+    if (!raw && !outputCodec?.createEncoder)
       throw unavailableCodecOperation(output.format, 'encoding')
-    const outputCodec = outputBinding.codec
     const scaleDenominator = selectDecodeScaleDenominator(
       decoder.width,
       decoder.height,
@@ -700,7 +705,7 @@ export const executePipeline = async (
     evidence?.operation({
       operationId: 'pipeline',
       phase: 'planned',
-      detail: `${context.codec.format}->${output.format}`,
+      detail: `${context.codec.format}->${raw ? 'raw' : output.format}`,
     })
     if (!decoder.capabilities.regionDecode && !isFullFrame) {
       evidence?.operation({
@@ -726,23 +731,27 @@ export const executePipeline = async (
       operations: [...(output.window === undefined ? [] : [output.window]), ...output.stages],
       requireExplicitConversion: context.codec.format === 'jpegxl',
       ...(decoder.execution ? { decoderExecution: decoder.execution } : {}),
-      encoderFormat: output.format,
-      ...(outputCodec.encoderPixelFormats === undefined
-        ? {}
-        : { encoderPixelFormats: outputCodec.encoderPixelFormats }),
-      ...(outputCodec.acceptsColorSemantics === undefined
+      encoderFormat: raw ? 'raw' : output.format,
+      ...(raw
+        ? { encoderPixelFormats: rawFormats }
+        : outputCodec?.encoderPixelFormats === undefined
+          ? {}
+          : { encoderPixelFormats: outputCodec.encoderPixelFormats }),
+      ...(outputCodec?.acceptsColorSemantics === undefined
         ? {}
         : { encoderAcceptsColorSemantics: outputCodec.acceptsColorSemantics }),
       sourceOrientation,
     })
-    const encoderOptions = negotiateEncoderOptions(
-      decoder,
-      outputCodec,
-      operations,
-      output.options,
-      icc !== undefined,
-      precisionPlan.outputFormat,
-    )
+    const encoderOptions =
+      outputCodec &&
+      negotiateEncoderOptions(
+        decoder,
+        outputCodec,
+        operations,
+        output.options,
+        icc !== undefined,
+        precisionPlan.outputFormat,
+      )
     for (const stage of precisionPlan.stages) {
       evidence?.operation({
         operationId: stage.operation,
@@ -836,6 +845,8 @@ export const executePipeline = async (
         }
       } else if (operation.type === 'lut') {
         blocks = applyLutPixelBlocks(blocks, pixelFormat, operation.options, options)
+        if (operation.options.format !== pixelFormat)
+          colorSemantics = convertedPixelColorSemantics(colorSemantics, operation.options.format)
         pixelFormat = operation.options.format
         sampleBitDepths = undefined
       } else if (operation.type === 'crop') {
@@ -855,16 +866,41 @@ export const executePipeline = async (
         if (!transform) continue
         width = transform.width
         height = transform.height
-        pixelFormat = transform.pixelFormat ?? pixelFormat
+        if (transform.pixelFormat && transform.pixelFormat !== pixelFormat) {
+          pixelFormat = transform.pixelFormat
+          colorSemantics = convertedPixelColorSemantics(colorSemantics, pixelFormat)
+          sampleBitDepths = undefined
+        }
         blocks = transform.apply(blocks)
       }
       if (evidence !== undefined)
         blocks = instrumentOperationBlocks(blocks, evidence, operation.type)
       throwIfAborted(signal)
-      validateImageDimensions(width, height, 1, context.limits)
+      validateImageDimensions(
+        width,
+        height,
+        1,
+        context.limits,
+        raw ? pixelBytesPerPixel(pixelFormat) : 4,
+      )
+    }
+    if (sink instanceof RawOutput) {
+      await sink.collect(
+        blocks,
+        width,
+        height,
+        pixelFormat,
+        context.limits,
+        options,
+        colorSemantics,
+        sampleBitDepths,
+      )
+      throwIfAborted(signal)
+      return
     }
     validateImageDimensions(width, height, 1, context.limits)
-
+    if (!outputBinding?.codec.createEncoder || !outputCodec)
+      throw unavailableCodecOperation(output.format, 'encoding')
     if (!outputCodec.encoderPixelFormats?.includes(pixelFormat)) {
       const inputFormat = pixelFormat
       blocks = normalizePixelBlocks(blocks, inputFormat, abortOptions)
@@ -946,7 +982,7 @@ export const executePipeline = async (
     try {
       await encoder?.abort?.(error)
     } finally {
-      await sink.abort(error)
+      if (!(sink instanceof RawOutput)) await sink.abort(error)
     }
     throw error
   }

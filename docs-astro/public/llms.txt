@@ -9,6 +9,7 @@ This file is the compact implementation guide for coding agents and other LLM cl
 - Package: https://www.npmjs.com/package/purejsimage
 - Source: https://github.com/a-r-d/PureJsImage
 - Getting started: https://purejsimage.com/guides/
+- Raw pixels and Canvas: https://purejsimage.com/raw-pixels/
 - API reference: https://purejsimage.com/api/
 - Ultra HDR JPEG workbench: https://purejsimage.com/hdr-surgery/
 - HDR Surgery developer guide: https://github.com/a-r-d/PureJsImage/blob/main/docs/hdr-surgery.md

@@ -27,7 +27,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // and `composite()` pipeline operations.
   // 2026-12-01: raised from 94,000 to 95,000 bytes, owner approved, for `blur()`, `grayscale()`,
   // `modulate()`, the `preserveCoefficients` JPEG output check and the AVIF accelerator hook.
-  'core-execution': { maxMinifiedBytes: 95_000 },
+  // 2026-12-11: owner approved the direct raw pixel input and output methods.
+  'core-execution': { maxMinifiedBytes: 99_000 },
   // 2026-12-02: raised from 680,000 to 682,000 bytes, owner approved. HDR Surgery bundles the AVIF
   // codec, whose encoder now writes lossy AVIF (about 44 KB), and the `text()` hook in core.
   hdr: { baselineMinifiedBytes: 580_322, maxMinifiedBytes: 682_000 },
@@ -57,7 +58,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // check in the core execution code this entry bundles.
   // 2026-12-06: raised to 679,000 bytes, owner approved, for the opt-in optimized JPEG encoder and
   // the batched PNG output this entry bundles.
-  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 679_000 },
+  // 2026-12-11: owner approved the direct raw pixel input and output methods.
+  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 684_000 },
   // The specialized entry includes the same effort-9 searches and the same encoder input handling.
   // 2026-11-23: raised by 1,000 bytes for the GRAY ICC profile on grayscale JPEG input in
   // lossless keepIcc() output and the effort-7 search conditions, owner approved.
@@ -80,7 +82,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // check.
   // 2026-12-02: raised to 228,000 bytes, owner approved, for the `text()` hook and the AVIF
   // `quality`, `lossless` and `alpha` option checks in the core execution code this entry bundles.
-  scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 228_000 },
+  // 2026-12-11: owner approved the direct raw pixel input and output methods.
+  scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 233_000 },
   geo: { baselineMinifiedBytes: 138_715, maxMinifiedBytes: 181_000 },
   'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 816_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
