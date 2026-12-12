@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs-astro/public/assets/readme/brand-mark.svg" width="36" height="36" alt="PureJsImage 3-by-3 brand mark">
+<img src="docs-astro/public/assets/readme/brand-mark.svg" width="72" height="72" alt="PureJsImage height field">
 
 <h1>PureJsImage</h1>
 
@@ -41,6 +41,11 @@ Run `npm install purejsimage` in a Node.js 22 or newer project. Use the browser 
 | File path or Buffer | [Make a JPEG thumbnail in Node.js or AWS Lambda](https://purejsimage.com/resize-image-nodejs/) |
 | Browser File or uploaded photo | [Fit a JPEG into 500 KB](https://purejsimage.com/compress-image-before-upload/) · [Starter project](https://github.com/a-r-d/PureJsImage/tree/main/examples/jpeg-upload) |
 | RGBA bytes, Canvas or ImageData | [Resize pixels and save a PNG](https://purejsimage.com/raw-pixels/) |
+| Existing Jimp or Sharp code | [Move a Jimp avatar pipeline](https://purejsimage.com/guides/migrate-from-jimp/) · [Move a Sharp thumbnail pipeline](https://purejsimage.com/guides/migrate-from-sharp/) |
+
+See the [Jimp feature comparison](docs/jimp-parity.md) for version differences and missing operations.
+The [troubleshooting blog](https://purejsimage.com/blog/) includes a
+[Lambda ZIP example](https://purejsimage.com/blog/sharp-aws-lambda/) you can test locally.
 
 Whole-slide viewing reads the tiles needed for a viewport where the source supports selective
 access. The screenshot records one session, not a promise that every operation reads the same fraction.
@@ -230,6 +235,29 @@ Pass a `signal` to cancel. The search can hold two encoded files of up to
 `maxBytes` each, plus codec memory. It can reuse up to 8 MiB of resized samples
 when the output has fewer pixels than the source. Above `maxCacheBytes`, or
 with that option set to zero, retries run the pipeline again.
+
+### Edit pixels and make a round avatar
+
+The development build adds `purejsimage/rgba`. Resize before calling `toRaw()`
+so the full pixel buffer is only as large as the avatar. With a JPEG or PNG
+input and the corresponding codecs registered, save the result as PNG to keep
+the transparent corners.
+
+```js
+import { circle, hasAlpha } from 'purejsimage/rgba'
+
+const photo = await images.open(input)
+const avatar = await photo.autoOrient()
+  .resize({ width: 128, height: 128, fit: 'cover' })
+  .toRaw({ format: 'rgba8' })
+circle(avatar)
+console.log(hasAlpha(avatar))
+const png = await images.fromRaw(avatar.data, avatar).png().toBuffer()
+```
+
+`circle()` changes alpha in place. Its one-pixel inner edge replaces alpha
+like Jimp 1.7, so it can reveal colors from transparent pixels. To preserve
+transparency, apply a separate grayscale mask with `mask(avatar, stencil)`.
 
 ### Make a placeholder and keep photo credits
 

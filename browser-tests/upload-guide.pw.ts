@@ -78,8 +78,7 @@ test('Node resize guide copies working code and links to the file size demo', as
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     ),
   ).toBe(true)
-  await expect(page.locator('#crop a').first()).toHaveAttribute(
-    'href',
-    '../compress-image-before-upload/',
-  )
+  await expect(
+    page.locator('#crop').getByRole('link', { name: 'choose a JPEG quality by file size' }),
+  ).toHaveAttribute('href', '../compress-image-before-upload/')
 })

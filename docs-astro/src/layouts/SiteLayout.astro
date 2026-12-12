@@ -46,7 +46,8 @@ const assetBase = base.endsWith('/') ? base : `${base}/`
 // Every page with a canonical URL gets share tags. Pages without their own image use the site card.
 const siteImage = {
   image: 'https://purejsimage.com/assets/purejsimage-og.png',
-  imageAlt: 'PureJsImage: image codecs and scientific raster readers in strict TypeScript',
+  imageAlt:
+    'PureJsImage, image processing in JavaScript for Node.js and browsers with zero runtime dependencies',
   imageWidth: 1200,
   imageHeight: 630,
 }
@@ -87,6 +88,7 @@ const card = twitterCard ?? (og ? 'summary_large_image' : undefined)
     }
     {card && <meta name="twitter:card" content={card} />}
     {canonical && <link rel="canonical" href={canonical} />}
+    <link rel="alternate" type="application/rss+xml" title="PureJsImage blog" href={`${assetBase}blog/rss.xml`} />
     <link rel="icon" href={`${assetBase}favicon.svg`} type="image/svg+xml" />
     <title>{title}</title>
     <script is:inline>

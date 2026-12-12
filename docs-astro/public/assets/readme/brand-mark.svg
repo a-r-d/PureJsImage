@@ -1,14 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="PureJsImage brand mark">
-  <rect width="36" height="36" rx="9" fill="#ffffff" stroke="rgba(19,26,20,0.15)"/>
-  <g transform="translate(5 5)">
-    <rect x="0" y="0" width="8" height="8" fill="#6b57e8"/>
-    <rect x="9" y="0" width="8" height="8" fill="#b7ed55"/>
-    <rect x="18" y="0" width="8" height="8" fill="#ffca58"/>
-    <rect x="0" y="9" width="8" height="8" fill="#ffca58"/>
-    <rect x="9" y="9" width="8" height="8" fill="#6b57e8"/>
-    <rect x="18" y="9" width="8" height="8" fill="#b7ed55"/>
-    <rect x="0" y="18" width="8" height="8" fill="#b7ed55"/>
-    <rect x="9" y="18" width="8" height="8" fill="#ffca58"/>
-    <rect x="18" y="18" width="8" height="8" fill="#6b57e8"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img">
+  <title>PureJsImage height field</title>
+  <rect width="128" height="128" rx="28" fill="#171f25"/>
+  <g stroke-width=".6" stroke-linejoin="round">
+    <path fill="#4932c2" stroke="#4932c2" d="M50 44l14 8v11l-14-8Z"/>
+    <path fill="#291c83" stroke="#291c83" d="M78 44l-14 8v11l14-8Z"/>
+    <path fill="#8270ff" stroke="#8270ff" d="M64 36l14 8-14 8-14-8Z"/>
+    <path fill="#214cda" stroke="#214cda" d="M64 41l14 8v22l-14-8Z"/>
+    <path fill="#2831aa" stroke="#2831aa" d="M92 41l-14 8v22l14-8Z"/>
+    <path fill="#257cff" stroke="#257cff" d="M78 33l14 8-14 8-14-8Z"/>
+    <path fill="#0d9ee1" stroke="#0d9ee1" d="M78 42l14 8v29l-14-8Z"/>
+    <path fill="#0866cd" stroke="#0866cd" d="M106 42l-14 8v29l14-8Z"/>
+    <path fill="#20e3ef" stroke="#20e3ef" d="M92 34l14 8-14 8-14-8Z"/>
+    <path fill="#4934d3" stroke="#4934d3" d="M92 62l14 8v17l-14-8Z"/>
+    <path fill="#261983" stroke="#261983" d="M120 62l-14 8v17l14-8Z"/>
+    <path fill="#544afd" stroke="#544afd" d="M106 54l14 8-14 8-14-8Z"/>
+    <path fill="#214cda" stroke="#214cda" d="M36 44l14 8v19l-14-8Z"/>
+    <path fill="#2831aa" stroke="#2831aa" d="M64 44l-14 8v19l14-8Z"/>
+    <path fill="#257cff" stroke="#257cff" d="M50 36l14 8-14 8-14-8Z"/>
+    <path fill="#ffc438" stroke="#ffc438" d="M50 31l14 8v40l-14-8Z"/>
+    <path fill="#ff8532" stroke="#ff8532" d="M78 31l-14 8v40l14-8Z"/>
+    <path fill="#fff378" stroke="#fff378" d="M64 23l14 8-14 8-14-8Z"/>
+    <path fill="#ff4a5c" stroke="#ff4a5c" d="M64 26l14 8v53l-14-8Z"/>
+    <path fill="#d52677" stroke="#d52677" d="M92 26l-14 8v53l14-8Z"/>
+    <path fill="#ff9953" stroke="#ff9953" d="M78 18l14 8-14 8-14-8Z"/>
+    <path fill="#214cda" stroke="#214cda" d="M78 66l14 8v21l-14-8Z"/>
+    <path fill="#2831aa" stroke="#2831aa" d="M106 66l-14 8v21l14-8Z"/>
+    <path fill="#257cff" stroke="#257cff" d="M92 58l14 8-14 8-14-8Z"/>
+    <path fill="#0d9ee1" stroke="#0d9ee1" d="M22 43l14 8v28l-14-8Z"/>
+    <path fill="#0866cd" stroke="#0866cd" d="M50 43l-14 8v28l14-8Z"/>
+    <path fill="#20e3ef" stroke="#20e3ef" d="M36 35l14 8-14 8-14-8Z"/>
+    <path fill="#ffc438" stroke="#ffc438" d="M36 32l14 8v47l-14-8Z"/>
+    <path fill="#ff8532" stroke="#ff8532" d="M64 32l-14 8v47l14-8Z"/>
+    <path fill="#fff378" stroke="#fff378" d="M50 24l14 8-14 8-14-8Z"/>
+    <path fill="#0bc4bf" stroke="#0bc4bf" d="M50 54l14 8v33l-14-8Z"/>
+    <path fill="#058bb6" stroke="#058bb6" d="M78 54l-14 8v33l14-8Z"/>
+    <path fill="#62f0b8" stroke="#62f0b8" d="M64 46l14 8-14 8-14-8Z"/>
+    <path fill="#4934d3" stroke="#4934d3" d="M64 82l14 8v13l-14-8Z"/>
+    <path fill="#261983" stroke="#261983" d="M92 82l-14 8v13l14-8Z"/>
+    <path fill="#544afd" stroke="#544afd" d="M78 74l14 8-14 8-14-8Z"/>
+    <path fill="#4934d3" stroke="#4934d3" d="M8 63l14 8v16l-14-8Z"/>
+    <path fill="#261983" stroke="#261983" d="M36 63l-14 8v16l14-8Z"/>
+    <path fill="#544afd" stroke="#544afd" d="M22 55l14 8-14 8-14-8Z"/>
+    <path fill="#214cda" stroke="#214cda" d="M22 65l14 8v22l-14-8Z"/>
+    <path fill="#2831aa" stroke="#2831aa" d="M50 65l-14 8v22l14-8Z"/>
+    <path fill="#257cff" stroke="#257cff" d="M36 57l14 8-14 8-14-8Z"/>
+    <path fill="#4934d3" stroke="#4934d3" d="M36 80l14 8v15l-14-8Z"/>
+    <path fill="#261983" stroke="#261983" d="M64 80l-14 8v15l14-8Z"/>
+    <path fill="#544afd" stroke="#544afd" d="M50 72l14 8-14 8-14-8Z"/>
+    <path fill="#4932c2" stroke="#4932c2" d="M50 95l14 8v8l-14-8Z"/>
+    <path fill="#291c83" stroke="#291c83" d="M78 95l-14 8v8l14-8Z"/>
+    <path fill="#8270ff" stroke="#8270ff" d="M64 87l14 8-14 8-14-8Z"/>
   </g>
 </svg>

@@ -1,0 +1,133 @@
+---
+import flatten from '../../../../examples/recipes/flatten.ts?raw'
+import { jpegCodec } from '../../../../src/codec-entries/jpeg.ts'
+import { pngCodec } from '../../../../src/codec-entries/png.ts'
+import { createImageLibrary } from '../../../../src/index.ts'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+// Build all three previews from the same small RGBA image.
+const images = createImageLibrary([pngCodec, jpegCodec])
+const size = 96
+const rgba = new Uint8Array(size * size * 4)
+const edge = [96, 48, 224, 128]
+const center = [96, 48, 224, 255]
+for (let y = 0; y < size; y++) {
+  for (let x = 0; x < size; x++) {
+    const radius = Math.hypot(x - 47.5, y - 47.5)
+    if (radius < 36) rgba.set(radius < 20 ? center : edge, (y * size + x) * 4)
+  }
+}
+const png = await images
+  .fromRaw(rgba, { width: size, height: size, format: 'rgba8' })
+  .png({ palette: false })
+  .toBuffer()
+const logo = await images.open(png)
+const white = await logo.jpeg({ background: '#ffffff', quality: 90 }).toBuffer()
+const discarded = await logo
+  .convertPixelFormat({ format: 'rgb8', alphaRemoval: { mode: 'discard' } })
+  .jpeg({ background: '#ffffff', quality: 90 })
+  .toBuffer()
+const sample = `data:image/png;base64,${Buffer.from(png).toString('base64')}`
+const previews = [
+  {
+    src: sample,
+    label: 'Original PNG',
+    alt: 'Purple dot with a translucent ring on a checkerboard',
+  },
+  {
+    src: `data:image/jpeg;base64,${Buffer.from(discarded).toString('base64')}`,
+    label: 'Alpha discarded',
+    alt: 'Solid purple disk on black with no visible ring',
+  },
+  {
+    src: `data:image/jpeg;base64,${Buffer.from(white).toString('base64')}`,
+    label: 'JPEG on white',
+    alt: 'Purple dot with a pale purple ring on white',
+  },
+]
+---
+<SiteLayout title="Transparent PNG to JPEG with a white background in JavaScript | PureJsImage"
+  description="See why discarding alpha can turn a logo’s background black. Blend the edges onto white in Node.js or keep the PNG for use on different backgrounds."
+  canonical="https://purejsimage.com/blog/transparent-png-to-jpeg/" current="blog/">
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/blog/">PureJsImage blog</a> · PNG and JPEG</p>
+      <h1>How to convert a transparent PNG to JPEG with a white background in JavaScript</h1>
+      <p class="page-lede">We gave the same logo to the JPEG encoder twice. Both times we asked for white. One copy came out with a black background and lost its pale ring.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="PNG to JPEG conversion"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#black">Why it turned black</a>
+        <a href="#white">Make a white JPEG</a>
+        <a href="#alpha">Keep transparency</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>JPEG has no alpha channel. Pass the original PNG to <code>logo.jpeg(&#123; background: '#ffffff' &#125;)</code> so PureJsImage can blend partially transparent pixels onto white. Keep the PNG if the background needs to show through.</p>
+        </section>
+        <section id="black">
+          <h2>Why did the background turn black?</h2>
+          <p>A PNG pixel can store red, green and blue values even when it is invisible. The fourth value, alpha, controls how much of that color you see. Our sample has a wide translucent ring so you can see what happens at the edge of a logo.</p>
+          <div class="previews">
+            {previews.map(({ src, label, alt }) => (
+              <figure>
+                <img src={src} alt={alt} width={size} height={size} />
+                <figcaption>{label}</figcaption>
+              </figure>
+            ))}
+          </div>
+          <p>For the middle image we called <code>convertPixelFormat()</code> with <code>format: 'rgb8'</code> and <code>alphaRemoval: &#123; mode: 'discard' &#125;</code> before encoding. That exposed the black RGB values in the corners. The center and ring had the same purple RGB values, so they became one solid disk.</p>
+          <p>In the last image the JPEG encoder used alpha to blend each pixel onto white. An alpha of 128 out of 255 gives the ring about half its color from the logo and half from the background. These are the values before JPEG compression.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Part of logo</th><th>PNG pixel (RGBA)</th><th>Blended onto white (RGB)</th></tr></thead>
+            <tbody>
+              <tr><td>Corner</td><td>0, 0, 0, 0</td><td>255, 255, 255</td></tr>
+              <tr><td>Ring</td><td>96, 48, 224, 128</td><td>175, 151, 239</td></tr>
+              <tr><td>Center</td><td>96, 48, 224, 255</td><td>96, 48, 224</td></tr>
+            </tbody>
+          </table></div>
+          <p>We decoded both JPEGs and checked the top left pixel. It was pure black in the middle image and pure white in the last. Compression shifted the ring color slightly. At pixel (20, 48), Sharp 0.35.5 decoded the JPEG on white as RGB (174, 151, 241). Decoders may round the channels differently.</p>
+          <p>If your JPEG already has a black background, start again from the PNG. The JPEG alone cannot tell you which black pixels were transparent and which were part of the artwork.</p>
+        </section>
+        <section id="white">
+          <h2>Make a white JPEG in Node.js</h2>
+          <p><a href={sample} download="logo.png">Download the 96 × 96 PNG</a> as <code>logo.png</code> in an empty folder. Save the script beside it as <code>flatten.mjs</code>. We tested it with Node.js 24.16.0 and PureJsImage 0.21.0.</p>
+          <RecipeCode id="flatten-code" label="flatten.mjs" code={flatten} />
+          <RecipeCode id="flatten-run" label="Terminal" code={'npm install purejsimage@0.21.0\nnode flatten.mjs logo.png'} />
+          <p>Open <code>logo.jpg</code> and look for the pale ring. The script uses <code>flag: 'wx'</code> to avoid overwriting an existing file. Rename the output before running it again.</p>
+          <p>White is the default in PureJsImage 0.21.0. On this sample, omitting <code>background</code> produced the same JPEG bytes. To match a different solid background, replace <code>#ffffff</code> with its six-digit hex color.</p>
+        </section>
+        <section id="alpha">
+          <h2>Can I keep the background transparent?</h2>
+          <p>Keep the original PNG for a logo that appears on both light and dark pages. Even <code>background: 'transparent'</code> produced an opaque white background in our JPEG test. A white rectangle will still show up on a dark page.</p>
+          <p>If you need to save an edited image with transparency, use <code>await logo.png().toFile('edited.png')</code> while the alpha channel is still present. See the <a href="/codecs/#png">PNG options</a> or <a href="/blog/jpeg-file-size/">compare JPEG quality settings and file sizes</a> for an opaque upload.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+<style>
+  .previews {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 24px 0;
+  }
+  figure {
+    margin: 0;
+    text-align: center;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+  figure img {
+    display: block;
+    width: min(100%, 168px);
+    margin: 0 auto 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 20px 20px;
+  }
+</style>

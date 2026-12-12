@@ -1,0 +1,86 @@
+---
+import lambda from '../../../../examples/migrations/lambda.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const build = `npm init -y
+npm install purejsimage@0.21.0
+npm install -D esbuild@0.28.1
+npx esbuild lambda.ts --bundle --platform=node --target=node24 --format=esm --outfile=index.mjs
+zip thumbnail.zip index.mjs`
+
+const smokeTest = `testdir=$(mktemp -d)
+unzip -q thumbnail.zip -d "$testdir"
+cp photo.jpg "$testdir"
+cd "$testdir"
+node --input-type=module <<'JS'
+import { readFile, writeFile } from 'node:fs/promises'
+import { handler } from './index.mjs'
+
+const jpegBase64 = await readFile('photo.jpg', 'base64')
+const response = await handler({ jpegBase64 })
+const output = Buffer.from(response.jpegBase64, 'base64')
+await writeFile('thumb.jpg', output)
+console.log(output.length, 'bytes')
+JS`
+---
+<SiteLayout title="Fix Sharp linux-x64 and linux-arm64 errors on AWS Lambda | PureJsImage"
+  description="Match Sharp and libvips to your Lambda architecture, or bundle a Node.js JPEG thumbnail handler in pure JavaScript. Test the ZIP locally."
+  canonical="https://purejsimage.com/blog/sharp-aws-lambda/"
+  current="blog/">
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/blog/">PureJsImage blog</a> · Node.js</p>
+      <h1>How to fix Sharp’s linux-x64 and linux-arm64 errors on AWS Lambda</h1>
+      <p class="page-lede">A thumbnail function can work on your laptop and fail on Lambda before it reads a single JPEG. Check the files in your ZIP, then decide whether the function needs native image libraries.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Lambda thumbnails"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#sharp">Fix the Sharp install</a>
+        <a href="#choice">When to keep Sharp</a>
+        <a href="#handler">JPEG handler</a>
+        <a href="#zip">Test the ZIP locally</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>If Lambda reports <code>Could not load the "sharp" module using the linux-x64 runtime</code>, include the Linux x64 builds of Sharp and libvips in the ZIP or layer. For <code>linux-arm64</code>, package the Linux ARM64 builds. If you only need JPEG thumbnails, you can also <a href="#handler">bundle PureJsImage into one JavaScript file</a> for either architecture.</p>
+        </section>
+        <section id="sharp">
+          <h2>Match the Sharp install to the Lambda function</h2>
+          <p>By default, npm picks binaries for the machine running the install. A Mac with an ARM processor and an ARM Lambda both use ARM64, but macOS binaries cannot run on Amazon Linux. Check the function’s <a href="https://docs.aws.amazon.com/lambda/latest/dg/foundation-arch.html">architecture setting</a> first.</p>
+          <p>For a Node.js 24 Lambda ZIP, start in a clean staging directory with your function’s <code>package.json</code> and <code>package-lock.json</code>. Keep <code>sharp</code> in <code>dependencies</code>. Use the matching command with npm 11.</p>
+          <RecipeCode id="install-x64" label="Lambda x86_64 · linux-x64" code="npm ci --omit=dev --include=optional --os=linux --cpu=x64 --libc=glibc" />
+          <RecipeCode id="install-arm64" label="Lambda arm64 · linux-arm64" code="npm ci --omit=dev --include=optional --os=linux --cpu=arm64 --libc=glibc" />
+          <p>Copy your built handler into that directory and package it with <code>node_modules</code>. With esbuild, pass <code>--external:sharp</code> when bundling the handler. That leaves the import for Node.js to resolve at runtime. You still need the native files.</p>
+          <RecipeCode id="inspect-sharp" label="Inspect your finished ZIP" code={`unzip -Z1 function.zip | grep -E '\\.node$|libvips-cpp'`} />
+          <p>For Sharp 0.35.5 on x86_64, look for files under both <code>@img/sharp-linux-x64</code> and <code>@img/sharp-libvips-linux-x64</code>. On ARM, look for the corresponding <code>linux-arm64</code> directories. If you use a layer, check its ZIP and <a href="https://docs.aws.amazon.com/lambda/latest/dg/nodejs-layers.html">Node.js directory layout</a> too.</p>
+          <p>If either file is missing, check the lockfile for both target packages. <a href="https://sharp.pixelplumbing.com/install/#cross-platform">Sharp’s installation guide</a> describes cross-platform lockfile issues. Try a clean install on a matching Linux machine and review what changed in the lockfile. Also check that your packaging step kept optional dependencies and included real files instead of symlinks, as <a href="https://sharp.pixelplumbing.com/install/#aws-lambda">Sharp recommends for Lambda</a>.</p>
+        </section>
+        <section id="choice">
+          <h2>When to keep Sharp</h2>
+          <p>Keep Sharp if the packaging fix solves the problem and you already rely on its output, processing speed or operations such as text overlays. Switching encoders can change file size and detail even at the same quality setting.</p>
+          <p>For a function that only turns JPEG uploads into thumbnails, try the same files with both libraries. Compare orientation, dimensions and visible detail first. Then measure cold and warm duration and peak memory at the same Lambda memory setting. The <a href="/guides/migrate-from-sharp/">Sharp migration guide</a> covers the API changes.</p>
+        </section>
+        <section id="handler">
+          <h2>A JPEG thumbnail handler without Sharp or libvips</h2>
+          <p>This TypeScript example accepts a direct, synchronous invocation. Send a JSON object with a <code>jpegBase64</code> string and read the same field from the response. The handler applies EXIF orientation, fits the photo inside 320 × 320 without enlarging it and writes a JPEG at quality 80.</p>
+          <p>Save this as <code>lambda.ts</code> in a new directory.</p>
+          <RecipeCode id="lambda-source" label="lambda.ts" code={lambda} />
+          <p>The example caps the JPEG at 3,000,000 bytes and 12 million pixels. Base64 turns three bytes into four characters, so the handler checks the string length before allocating the input buffer. The JSON request must fit within <a href="https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html">Lambda’s 6 MB synchronous request limit</a>.</p>
+          <p>For larger photos already in object storage, pass a key and fetch the bytes in the function. Keep a separate download limit. An S3 notification has a different event shape and needs its own handler.</p>
+        </section>
+        <section id="zip">
+          <h2>Bundle the handler and test the ZIP locally</h2>
+          <p>Use Node.js 24 and a shell with <code>zip</code> and <code>unzip</code>. Here esbuild includes PureJsImage in the bundle. Only <code>index.mjs</code> goes into the archive.</p>
+          <RecipeCode id="lambda-build" label="Build the ZIP" code={build} />
+          <p><a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">Download the sample JPEG</a> as <code>photo.jpg</code> beside the ZIP. Unpack the ZIP into a temporary directory so a missing dependency cannot hide in the project’s <code>node_modules</code>.</p>
+          <RecipeCode id="lambda-smoke" label="Run the unpacked handler" code={smokeTest} />
+          <p>On Node.js 24.16.0 with PureJsImage 0.21.0, the 1400 × 864 sample produced a 320 × 197 JPEG of 16,784 bytes. Open <code>thumb.jpg</code> in the temporary directory to inspect it. This check ran locally without calling AWS.</p>
+          <p>For Lambda, use the <a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-nodejs.html">Node.js 24 runtime</a> and set the handler to <code>index.handler</code>. Keep <code>index.mjs</code> at the <a href="https://docs.aws.amazon.com/lambda/latest/dg/nodejs-package.html">root of the ZIP</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

@@ -1,5 +1,6 @@
 import { createImageLibrary } from '../../../src/browser.ts'
 import { pngCodec } from '../../../src/codec-entries/png.ts'
+import { circle } from '../../../src/rgba.ts'
 import { recordAction } from './recipe-events.ts'
 
 const images = createImageLibrary([pngCodec])
@@ -51,6 +52,7 @@ export const startPixelDemo = () => {
   const canvas = document.querySelector('#pixel-preview')
   const palette = document.querySelector('#pixel-palette')
   const kernel = document.querySelector('#pixel-kernel')
+  const shape = document.querySelector('#pixel-shape')
   const download = document.querySelector('#pixel-save')
   const status = document.querySelector('#pixel-status')
 
@@ -58,6 +60,7 @@ export const startPixelDemo = () => {
     canvas instanceof HTMLCanvasElement &&
     palette instanceof HTMLSelectElement &&
     kernel instanceof HTMLSelectElement &&
+    shape instanceof HTMLSelectElement &&
     download instanceof HTMLAnchorElement &&
     status instanceof HTMLElement
   ) {
@@ -69,12 +72,29 @@ export const startPixelDemo = () => {
       status.textContent = 'Rendering…'
       try {
         const source = landscape(palette.value === 'dusk')
+        const round = shape.value === 'circle'
         const result = source.resize({
-          width: canvas.width,
+          width: round ? 288 : 576,
+          height: 288,
+          fit: 'cover',
+          position: { x: 0.6, y: 0.5 },
           kernel: kernel.value === 'nearest' ? 'nearest' : 'bilinear',
         })
         const pixels = await result.toImageData()
         if (job !== generation) return
+        if (round) {
+          // Edit the same bytes that putImageData will draw.
+          const { data, width, height } = pixels
+          circle({
+            data: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+            width,
+            height,
+            stride: width * 4,
+            format: 'rgba8',
+            alpha: 'straight',
+          })
+        }
+        canvas.width = pixels.width
         const context = canvas.getContext('2d')
         if (!context) throw new Error('2D Canvas unavailable')
         context.putImageData(pixels, 0, 0)
@@ -83,7 +103,7 @@ export const startPixelDemo = () => {
         if (url) URL.revokeObjectURL(url)
         url = URL.createObjectURL(png)
         download.href = url
-        status.textContent = `96 × 48 RGBA → 576 × 288 PNG · ${png.size.toLocaleString()} bytes`
+        status.textContent = `96 × 48 RGBA → ${pixels.width} × ${pixels.height} PNG · ${png.size.toLocaleString()} bytes`
         if (job > 1) recordAction('demo_success')
       } catch (error) {
         if (job === generation)
@@ -92,6 +112,7 @@ export const startPixelDemo = () => {
     }
     palette.addEventListener('change', render)
     kernel.addEventListener('change', render)
+    shape.addEventListener('change', render)
     void render()
   }
 }

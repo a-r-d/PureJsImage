@@ -3,10 +3,16 @@ type Action = 'example_copy' | 'install_copy' | 'demo_success' | 'npm_click' | '
 const pages = new Set([
   '/',
   '/guides/',
+  '/guides/migrate-from-jimp/',
+  '/guides/migrate-from-sharp/',
+  '/guides/text-watermark/',
   '/raw-pixels/',
   '/compress-image-before-upload/',
   '/resize-image-nodejs/',
   '/blog/jpeg-file-size/',
+  '/blog/sharp-aws-lambda/',
+  '/blog/sideways-phone-photos/',
+  '/blog/transparent-png-to-jpeg/',
 ])
 
 export function recordAction(action: Action) {

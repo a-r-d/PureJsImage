@@ -41,28 +41,22 @@ test('leads the homepage with portable codecs, memory comparison, and open-sourc
   await expect(page.locator('.home-hero .eyebrow')).toHaveText(
     'Free and open source · zero runtime dependencies',
   )
-  await expect(page.locator('.home-hero h1')).toContainText(
-    'Image codecs and low-memory raster processing in strict TypeScript.',
-  )
+  await expect(page.locator('.home-hero h1')).toContainText('Image processing in JavaScript.')
   await expect(page.locator('.home-hero .hero-lede')).toContainText(
-    'native scientific raster processing',
+    'scientific images in Node.js and browsers',
   )
   await expect(page.locator('.headline-metrics')).toContainText('less peak RSS than Jimp')
   await expect(page.locator('.headline-metrics')).toContainText(
-    'stable medium/large scientific benchmark rows',
+    'scientific benchmarks with stable timings',
   )
-  await expect(page.locator('.headline-metrics')).toContainText(
-    'representative workloads validated',
-  )
+  await expect(page.locator('.headline-metrics')).toContainText('workloads tested')
   await expect(page.locator('main')).not.toContainText(/evidence/iu)
   await expect(page.locator('.metric-info')).toHaveCount(4)
   await expect(page.locator('.metric-info').nth(2)).toHaveAccessibleName(
     'About the current Jimp memory comparison',
   )
   await page.locator('.metric-info').nth(2).focus()
-  await expect(page.locator('#metric-jimp-tooltip')).toContainText(
-    '24-megapixel northstar photo pipeline',
-  )
+  await expect(page.locator('#metric-jimp-tooltip')).toContainText('24-megapixel JPEG resize')
   await expect(page.locator('#metric-jimp-tooltip')).toHaveCSS('opacity', '1')
   await expect(page.locator('.home-wsi-showcase')).toContainText('One scientific application')
   await expect(page.locator('.home-wsi-image img')).toHaveAttribute(

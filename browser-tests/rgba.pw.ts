@@ -1,0 +1,57 @@
+import { expect, test } from '@playwright/test'
+import { build } from 'esbuild'
+
+declare const rgbaApi: typeof import('../src/rgba.ts')
+
+test('the standalone RGBA helpers edit straight-alpha bytes in a browser', async ({ page }) => {
+  const bundle = await build({
+    entryPoints: ['src/rgba.ts'],
+    bundle: true,
+    platform: 'browser',
+    format: 'iife',
+    globalName: 'rgbaApi',
+    write: false,
+  })
+  const code = bundle.outputFiles[0]?.text
+  if (!code) throw new Error('Missing RGBA bundle')
+  await page.addScriptTag({ content: code })
+  const result = await page.evaluate(() => {
+    const data = Uint8Array.of(1, 2, 3, 255, 4, 5, 6, 255)
+    const pixels = {
+      width: 2,
+      height: 1,
+      stride: 8,
+      format: 'rgba8',
+      alpha: 'straight',
+      data,
+    } as const
+    const before = rgbaApi.hasAlpha(pixels)
+    rgbaApi.setPixelColor(pixels, rgbaApi.rgbaToInt(254, 13, 0, 128), 0.5, 0)
+    const color = rgbaApi.getPixelColor(pixels, 10, 1)
+    const avatar = rgbaApi.circle({ ...pixels, data: data.slice() }, { x: 0, y: 0, radius: 1.5 })
+    rgbaApi.mask(avatar, {
+      width: 2,
+      height: 1,
+      stride: 2,
+      format: 'gray8',
+      alpha: 'none',
+      data: Uint8Array.of(255, 128),
+    })
+    return {
+      before,
+      after: rgbaApi.hasAlpha(pixels),
+      bytes: Array.from(data),
+      color,
+      channels: rgbaApi.intToRGBA(color),
+      avatar: Array.from(avatar.data),
+    }
+  })
+  expect(result).toEqual({
+    before: false,
+    after: true,
+    bytes: [1, 2, 3, 255, 254, 13, 0, 128],
+    color: 0xfe0d0080,
+    channels: { r: 254, g: 13, b: 0, a: 128 },
+    avatar: [1, 2, 3, 255, 254, 13, 0, 63],
+  })
+})

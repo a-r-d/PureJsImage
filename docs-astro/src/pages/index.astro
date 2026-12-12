@@ -1,6 +1,8 @@
 ---
 import codeMeta from '../../../codemeta.json' with { type: 'json' }
 import BenchmarkGallery from '../components/BenchmarkGallery.astro'
+import FeatureFinder from '../components/FeatureFinder.astro'
+import { blogPosts } from '../data/blog.ts'
 import documentation from '../data/documentation-data.json'
 import SiteLayout from '../layouts/SiteLayout.astro'
 
@@ -114,7 +116,7 @@ const webCodecCharts = [
 ] as const
 ---
 
-<SiteLayout title="PureJsImage | JavaScript image processing for Node.js and browsers" description="Image codecs and scientific raster readers in strict TypeScript for Node.js and browsers. Zero runtime dependencies, low peak memory, optional WASM." canonical="https://purejsimage.com/" bodyClass="home" home openGraph={{"title":"PureJsImage | JavaScript image processing for Node.js and browsers","description":"Portable ordinary image codecs and native scientific readers for browsers, servers, serverless, edge, and restricted deployments.","url":"https://purejsimage.com/"}}>
+<SiteLayout title="PureJsImage | JavaScript image processing for Node.js and browsers" description="Resize, crop and convert images in Node.js and browsers with no native dependencies. Try the demo or follow tested examples for Jimp, Sharp and AWS Lambda." canonical="https://purejsimage.com/" bodyClass="home" home openGraph={{"title":"PureJsImage | JavaScript image processing for Node.js and browsers","description":"Resize images, compress uploads and read scientific data in Node.js and browsers. Try the demo or start with a JavaScript example.","url":"https://purejsimage.com/"}}>
 <script type="application/ld+json" set:html={JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'PureJsImage', url: 'https://purejsimage.com/' })} />
 <script type="application/ld+json" set:html={softwareSourceCode} />
 <script type="application/ld+json" set:html={faqPage} />
@@ -123,43 +125,21 @@ const webCodecCharts = [
       <div class="container home-hero-grid">
         <div class="home-hero-copy">
           <p class="eyebrow">Free and open source · zero runtime dependencies</p>
-          <h1>Image codecs and low-memory raster processing in <span class="gradient-text">strict TypeScript.</span></h1>
-          <p class="hero-lede">Resize photos, compress uploads and read scientific images in Node.js and modern browsers. PureJsImage combines portable image codecs and native scientific raster processing without native addons.</p>
-          <div class="headline-metrics">
-            <div>
-              <button class="metric-info" type="button" aria-label="About stable codec coverage" aria-describedby="metric-codecs-tooltip">i</button>
-              <strong>{documentation.support.stableCodecCount}</strong><span>stable ordinary codecs</span><small>manifest-generated support</small>
-              <span class="metric-tooltip" id="metric-codecs-tooltip" role="tooltip">{documentation.support.stableCodecNames.join(', ')}. Experimental HEIF/HEIC remains a separate explicit import.</span>
-            </div>
-            <div>
-              <button class="metric-info" type="button" aria-label="About scientific reader coverage" aria-describedby="metric-readers-tooltip">i</button>
-              <strong>{documentation.support.scientificReaderCount}</strong><span>scientific readers</span><small>{documentation.support.scientificReaderFamilies.length} format families</small>
-              <span class="metric-tooltip" id="metric-readers-tooltip" role="tooltip">The package has more readers than the five formats in the live browser explorer.</span>
-            </div>
-            <div>
-              <button class="metric-info" type="button" aria-label="About the current Jimp memory comparison" aria-describedby="metric-jimp-tooltip">i</button>
-              <strong>{documentation.ordinary.headline.memoryReductionPercent.toFixed(1)}%</strong><span>less peak RSS than Jimp</span><small>{mib(documentation.ordinary.headline.pureJsImagePeakRssBytes)} vs {mib(documentation.ordinary.headline.jimpPeakRssBytes)}</small>
-              <span class="metric-tooltip" id="metric-jimp-tooltip" role="tooltip">Current {benchmarkDate} isolated-process result for the same 24-megapixel northstar photo pipeline and one environment fingerprint.</span>
-            </div>
-            <div>
-              <button class="metric-info" type="button" aria-label="About the scientific scaling benchmark rows" aria-describedby="metric-scientific-tooltip">i</button>
-              <strong>{documentation.scientific.scaling.chartEligibleWorkloadCount}</strong><span>stable medium/large scientific benchmark rows</span><small>{documentation.scientific.scaling.workloadCount} representative workloads validated, {documentation.scientific.scaling.chartEligibleWorkloadCount} under the 10% CV publication threshold</small>
-              <span class="metric-tooltip" id="metric-scientific-tooltip" role="tooltip">Correctness and startup rows stay on the baseline profile ({documentation.scientific.baseline.workloadCount} validated reader workflows, {documentation.scientific.baseline.contractWorkloadCount} contract workloads). Representative medium/large performance comes from the separate scaling profile: {documentation.scientific.scaling.workloadCount} validated workloads, {documentation.scientific.scaling.chartEligibleWorkloadCount} under the 10% CV publication threshold.</span>
-            </div>
-          </div>
-          <p class="headline-metrics-note">Use each info button for the source, workflow, and measurement details.</p>
+          <h1>Image processing in <span>JavaScript.</span></h1>
+          <p class="hero-lede">Resize photos, compress uploads and read scientific images in Node.js and browsers. PureJsImage runs without native addons and includes TypeScript types.</p>
           <div class="hero-actions">
-            <a class="button" href="demo/">Try the browser demo <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></a>
-            <a class="button secondary" href="guides/">Read the usage guide</a>
+            <a class="button" href="demo/">Try the demo <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></a>
+            <a class="button secondary" href="#features">Browse tasks</a>
           </div>
           <div class="install-pill">
             <span aria-hidden="true">$</span><code id="install-command">npm install purejsimage</code>
             <button class="copy-inline" type="button" data-copy="install-command" aria-label="Copy install command">⧉</button>
           </div>
+          <p class="switch-links">Switching from <a href="/guides/migrate-from-jimp/">Jimp</a> or <a href="/guides/migrate-from-sharp/">Sharp</a>?</p>
         </div>
 
         <div class="hero-code code-window">
-          <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Runtime examples</span></div>
+          <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Resize a JPEG</span></div>
           <fieldset class="code-tabset">
             <legend>Choose a runtime</legend>
             <input id="hero-browser" name="hero-runtime" type="radio" checked>
@@ -179,6 +159,8 @@ const webCodecCharts = [
   <span class="tok-string">'purejsimage/codecs/jpeg'</span>
 
 <span class="tok-key">const</span> images = <span class="tok-method">createImageLibrary</span>([jpegCodec])
+<span class="tok-key">const</span> response = <span class="tok-key">await</span> fetch(<span class="tok-string">'/input.jpg'</span>)
+<span class="tok-key">const</span> file = <span class="tok-key">await</span> response.blob()
 <span class="tok-key">const</span> image = <span class="tok-key">await</span> images.<span class="tok-method">open</span>(file)
 
 <span class="tok-key">const</span> output = <span class="tok-key">await</span> image
@@ -205,32 +187,41 @@ const webCodecCharts = [
               </div>
               <div class="code-tab-panel" data-runtime="lambda">
                 <button class="code-copy" type="button" data-copy="lambda-hero-code">Copy</button>
-                <pre><code id="lambda-hero-code"><span class="tok-key">import</span> &#123; createImageLibrary &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage'</span>
+                <pre><code id="lambda-hero-code"><span class="tok-key">import</span> &#123; createImageLibrary &#125; <span class="tok-key">from</span>
+  <span class="tok-string">'purejsimage'</span>
 <span class="tok-key">import</span> &#123; jpegCodec &#125; <span class="tok-key">from</span>
   <span class="tok-string">'purejsimage/codecs/jpeg'</span>
 
 <span class="tok-key">const</span> images = <span class="tok-method">createImageLibrary</span>([jpegCodec])
-
-<span class="tok-key">export const</span> handler = <span class="tok-key">async</span> (input: Buffer) =>
-  (<span class="tok-key">await</span> images.<span class="tok-method">open</span>(input))
-    .<span class="tok-method">autoOrient</span>()
-    .<span class="tok-method">resize</span>(&#123; width: <span class="tok-number">1200</span>, withoutEnlargement: <span class="tok-key">true</span> &#125;)
-    .<span class="tok-method">jpeg</span>(&#123; quality: <span class="tok-number">80</span> &#125;)
-    .<span class="tok-method">toBuffer</span>()</code></pre>
+<span class="tok-key">export async function</span> handler(&#123; jpegBase64 &#125;) &#123;
+  <span class="tok-key">const</span> input = Buffer.from(jpegBase64, <span class="tok-string">'base64'</span>)
+  <span class="tok-key">const</span> image = <span class="tok-key">await</span> images.open(input)
+  <span class="tok-key">const</span> out = <span class="tok-key">await</span> image.<span class="tok-method">autoOrient</span>()
+    .<span class="tok-method">resize</span>(&#123; width: <span class="tok-number">320</span>, withoutEnlargement: <span class="tok-key">true</span> &#125;)
+    .<span class="tok-method">jpeg</span>(&#123; quality: <span class="tok-number">80</span> &#125;).<span class="tok-method">toBuffer</span>()
+  <span class="tok-key">return</span> &#123; jpegBase64: Buffer.from(out).toString(<span class="tok-string">'base64'</span>) &#125;
+&#125;</code></pre>
               </div>
             </div>
           </fieldset>
-          <div class="code-facts"><span>strict TypeScript</span><span>immutable pipeline</span><span>typed failures</span></div>
         </div>
       </div>
     </section>
 
-    <nav class="container recipe-links" aria-label="Image processing examples">
-      <strong>Start with a task</strong>
-      <a href="resize-image-nodejs/">Resize a JPEG in Node.js →</a>
-      <a href="compress-image-before-upload/">Compress a photo to 500 KB →</a>
-      <a href="raw-pixels/">Turn RGBA or Canvas into PNG →</a>
-    </nav>
+    <FeatureFinder />
+
+    <section class="reading container" aria-labelledby="reading-title">
+      <div>
+        <p class="section-label">From the blog</p>
+        <h2 id="reading-title">Common image problems</h2>
+        <a class="text-link" href="/blog/">Browse all articles →</a>
+      </div>
+      <div class="posts">
+        {blogPosts.slice(0, 4).map(({ title, topic, href }) => (
+          <a href={href}><span>{topic}</span><strong>{title}</strong></a>
+        ))}
+      </div>
+    </section>
 
     <section class="proof-section" id="benchmark" aria-labelledby="benchmark-title">
       <div class="container">
@@ -238,11 +229,28 @@ const webCodecCharts = [
           <div><p class="section-label">Web codec benchmarks</p><h2 id="benchmark-title">Measured performance across common image workflows.</h2></div>
           <p>The {benchmarkDate} profile compares default PureJsImage and its explicit JPEG, PNG, and WebP WASM accelerators with Jimp, Sharp, Sharp single-thread, image-js, ImageScript, and jSquash on the same inputs. Each engine runs in isolation and every displayed output is validated before timing is admitted.</p>
         </div>
-        <div class="benchmark-facts">
-          <div><strong>{documentation.ordinary.statusCounts.pass}</strong><span>validated passes</span></div>
-          <div><strong>{documentation.ordinary.statusCounts.unsupported}</strong><span>explicit unsupported results</span></div>
-          <div><strong>0</strong><span>invalid outputs or errors</span></div>
-        </div>
+          <div class="headline-metrics">
+            <div>
+              <button class="metric-info" type="button" aria-label="About stable codec coverage" aria-describedby="metric-codecs-tooltip">i</button>
+              <strong>{documentation.support.stableCodecCount}</strong><span>stable image codecs</span><small><a href="codecs/">View format support</a></small>
+              <span class="metric-tooltip" id="metric-codecs-tooltip" role="tooltip">{documentation.support.stableCodecNames.join(', ')}. Experimental HEIF/HEIC remains a separate explicit import.</span>
+            </div>
+            <div>
+              <button class="metric-info" type="button" aria-label="About scientific reader coverage" aria-describedby="metric-readers-tooltip">i</button>
+              <strong>{documentation.support.scientificReaderCount}</strong><span>scientific readers</span><small>{documentation.support.scientificReaderFamilies.length} format families</small>
+              <span class="metric-tooltip" id="metric-readers-tooltip" role="tooltip">The package has more readers than the five formats in the live browser explorer.</span>
+            </div>
+            <div>
+              <button class="metric-info" type="button" aria-label="About the current Jimp memory comparison" aria-describedby="metric-jimp-tooltip">i</button>
+              <strong>{documentation.ordinary.headline.memoryReductionPercent.toFixed(1)}%</strong><span>less peak RSS than Jimp on a 24 MP JPEG</span><small>{mib(documentation.ordinary.headline.pureJsImagePeakRssBytes)} vs {mib(documentation.ordinary.headline.jimpPeakRssBytes)}</small>
+              <span class="metric-tooltip" id="metric-jimp-tooltip" role="tooltip">Measured on {benchmarkDate} for the same 24-megapixel JPEG resize in isolated processes. Results vary by image, operation and machine.</span>
+            </div>
+            <div>
+              <button class="metric-info" type="button" aria-label="About the scientific scaling benchmark rows" aria-describedby="metric-scientific-tooltip">i</button>
+              <strong>{documentation.scientific.scaling.chartEligibleWorkloadCount}</strong><span>scientific benchmarks with stable timings</span><small>{documentation.scientific.scaling.workloadCount} workloads tested, {documentation.scientific.scaling.chartEligibleWorkloadCount} under the 10% CV publication threshold</small>
+              <span class="metric-tooltip" id="metric-scientific-tooltip" role="tooltip">Correctness and startup rows stay on the baseline profile ({documentation.scientific.baseline.workloadCount} validated reader workflows, {documentation.scientific.baseline.contractWorkloadCount} contract workloads). Representative medium/large performance comes from the separate scaling profile: {documentation.scientific.scaling.workloadCount} validated workloads, {documentation.scientific.scaling.chartEligibleWorkloadCount} under the 10% CV publication threshold.</span>
+            </div>
+          </div>
         <p class="benchmark-scope" aria-label="Web codec benchmark formats">
           <span>JPEG</span><span>PNG</span><span>WebP</span><span>TIFF</span><span>AVIF</span>
         </p>
@@ -264,7 +272,7 @@ const webCodecCharts = [
           <div>
             <p class="section-label">Built with PureJsImage</p>
             <h2 id="home-lab-title">PureJsImage Lab.</h2>
-            <p>The first app built on the scientific platform: a local-first browser workbench for electron microscopy files. It is still in progress.</p>
+            <p>Open electron microscopy files locally in your browser. This app is still in development.</p>
           </div>
           <a class="text-link" href="https://lab.purejsimage.com/" target="_blank" rel="noreferrer">Open PureJsImage Lab <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></a>
         </div>
@@ -276,8 +284,8 @@ const webCodecCharts = [
         <div class="section-heading home-wsi-heading">
           <div>
             <p class="section-label">One scientific application</p>
-            <h2 id="home-wsi-title">Browse a multi-gigabyte whole-slide image without converting it.</h2>
-            <p>Whole-slide pathology is one example: the browser reads the original Aperio SVS pyramid through HTTP Range and decodes only the visible tiles.</p>
+            <h2 id="home-wsi-title">Explore a 2.12 GB pathology slide in your browser.</h2>
+            <p>The viewer requests parts of the original Aperio SVS file over HTTP and decodes only the visible tiles.</p>
           </div>
           <a class="text-link" href="wsi/">Open the live demo <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></a>
         </div>
@@ -297,8 +305,8 @@ const webCodecCharts = [
       <div class="container architecture-grid">
         <div class="architecture-copy">
           <p class="section-label">Low-memory JPEG demo</p>
-          <h2>A codec-native resize path without a full-frame bitmap.</h2>
-          <p>The baseline JPEG path demonstrates the larger memory model: it retains one MCU row, pushes crop and resize toward decode, and releases source rows when they can no longer affect the output.</p>
+          <h2>How a JPEG resize saves memory</h2>
+          <p>For a baseline JPEG, the decoder keeps one row of image blocks at a time. The resize step releases rows as soon as it has used them. Progressive JPEGs also need space for coefficients between scans.</p>
           <div class="architecture-fact"><strong>1 MCU row</strong><span>retained at the decoder boundary</span></div>
           <ul class="precision-list">
             <li><span>01</span><strong>Decode useful MCU rows</strong><small>Skip pixels outside the requested region.</small></li>
@@ -362,22 +370,6 @@ const webCodecCharts = [
     </section>
     <!-- library-comparison:index:end -->
 
-    <section class="section tint engineering-section">
-      <div class="container">
-        <div class="section-heading">
-          <div><p class="section-label">Implementation constraints</p><h2>One portable engine. Register only the codecs you need.</h2></div>
-          <a class="text-link" href="api/">Read the API <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></a>
-        </div>
-        <div class="feature-grid">
-          <article class="card feature-card"><div class="feature-index">01 / MEMORY</div><h3>Documented memory classes</h3><p>JPEG MCU rows, PNG scanlines, TIFF strips, and experimental HEIF tiles use bounded paths where implemented. Full-frame fallbacks are identified and benchmarked separately.</p></article>
-          <article class="card feature-card"><div class="feature-index">02 / SAFETY</div><h3>Input and allocation validation</h3><p>Dimensions, allocation budgets, box extents, truncation, and entropy reads are checked before allocation or indexing.</p></article>
-          <article class="card feature-card"><div class="feature-index">03 / PORTABILITY</div><h3>Portable reference, optional acceleration</h3><p>The default codecs require no native addons, WASM, GPU backend, external binaries, or runtime dependencies. Shipped JPEG, PNG, and WebP WASM accelerators use separate explicit imports.</p></article>
-        </div>
-        <div class="codec-line"><span>Codec entries</span><div><a href="codecs/#jpeg">JPEG</a><a href="codecs/#jpeg2000">JPEG 2000</a><a href="codecs/#png">PNG</a><a href="codecs/#webp">WebP</a><a href="codecs/#gif">GIF</a><a href="codecs/#bmp">BMP</a><a href="codecs/#ico">ICO</a><a href="tiff/">TIFF</a><a href="codecs/#avif">AVIF</a><a href="codecs/#heif">HEIF experimental</a></div><a class="text-link" href="codecs/">Capability matrix →</a></div>
-        <p class="section-note">The <a href="https://github.com/a-r-d/PureJsImage/blob/main/ROADMAP.md" target="_blank" rel="noreferrer">acceleration roadmap</a> defines how large jobs may progressively use optional WASM or WebGPU providers without changing the default package or output semantics.</p>
-      </div>
-    </section>
-
     <section class="section home-faq-section" id="faq" aria-labelledby="home-faq-title">
       <div class="container">
         <div class="section-heading home-faq-heading">
@@ -402,8 +394,8 @@ const webCodecCharts = [
       <div class="container">
         <div class="cta">
           <div class="cta-inner">
-            <div><p class="section-label">Usage</p><h2>Install the package and register the required codecs.</h2><p>PureJsImage is free and open source under the MIT license. You can also <a href="raw-pixels/">resize Canvas ImageData and turn raw pixels into PNG</a>.</p></div>
-            <div class="cta-actions"><a class="button" href="guides/">Read the usage guide</a><a class="button secondary" href="https://github.com/a-r-d/PureJsImage" target="_blank" rel="noreferrer">View source</a></div>
+            <div><p class="section-label">Usage</p><h2>Make your first thumbnail</h2><p>Download a sample photo and run the Node.js example, or try a <a href="raw-pixels/">Canvas example</a> in your browser.</p></div>
+            <div class="cta-actions"><a class="button" href="guides/">Get started</a><a class="button secondary" href="https://github.com/a-r-d/PureJsImage" target="_blank" rel="noreferrer">View source</a></div>
           </div>
         </div>
       </div>
@@ -412,7 +404,23 @@ const webCodecCharts = [
 </SiteLayout>
 
 <style is:global>
-  .recipe-links { display:flex; flex-wrap:wrap; gap:0.8rem 1.5rem; align-items:center; font-size:0.94rem; padding-block:1.3rem; border-block:1px solid var(--line) }
-  .recipe-links a { font-weight:600 }
-  @media(max-width:680px) { .recipe-links { align-items:start; flex-direction:column } }
+  .switch-links { margin:1.2rem 0 0; font-size:.95rem; color:var(--text-soft) }
+  .switch-links a { font-weight:650 }
+  .reading { display:grid; gap:2rem; grid-template-columns:1fr 2fr; padding-block:clamp(2.4rem,5vw,4rem) }
+  .reading h2 { max-width:14ch; font-size:clamp(1.8rem,3vw,2.4rem); letter-spacing:-.04em; margin-bottom:1rem }
+  .posts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.7rem 2.5rem }
+  .posts a { border-top:2px solid var(--line-strong); padding-top:.85rem; color:var(--text); text-decoration:none }
+  .posts a:hover { border-color:var(--brand); color:var(--brand-strong) }
+  .posts span { display:block; font: .8rem var(--font-mono); color:var(--brand-strong); margin-bottom:.55rem }
+  .posts strong { font-size:1.1rem; line-height:1.4; font-weight:650; letter-spacing:-.02em }
+  @media (max-width:980px) {
+    .reading { grid-template-columns:1fr }
+    .reading h2 { max-width:none }
+  }
+  @media (max-width:620px) {
+    .posts { grid-template-columns:1fr; gap:1rem }
+    .posts strong { font-size:1rem }
+    .home-hero .eyebrow { font-size:.66rem; text-wrap:balance }
+    .home-hero .hero-lede { font-size:1rem }
+  }
 </style>

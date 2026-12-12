@@ -157,8 +157,8 @@ describe('package contract', () => {
     expect(readme).toContain('A reader does not imply a writer')
     expect(readme).not.toMatch(/HUGE tested compatibility|Benchmaxxed/)
     expect(docsHome).toContain('Free and open source · zero runtime dependencies')
-    expect(docsHome).toContain('Image codecs and low-memory raster processing in')
-    expect(docsHome).toContain('portable image codecs and native scientific raster processing')
+    expect(docsHome).toContain('Image processing in <span>JavaScript.')
+    expect(docsHome).toContain('scientific images in Node.js and browsers')
     expect(docsHome).not.toMatch(/first-party/i)
     expect(docsHome).toContain('documentation.ordinary.headline.memoryReductionPercent')
     expect(docsHome).toContain('documentation.support.scientificReaderCount')
@@ -969,6 +969,7 @@ describe('package contract', () => {
       './apng',
       './svg',
       './placeholder',
+      './rgba',
       './smart-crop',
       './encode-to-size',
       './variants',
