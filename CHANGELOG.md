@@ -6,6 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Add test for mirrored JPEG cropping in orientation-recipe.test.ts
 - Composite raw overlays, apply row masks, trim borders and compare RGBA8
   pixels with `purejsimage/rgba`.
 - Download eight EXIF orientation test images and check browser previews.
