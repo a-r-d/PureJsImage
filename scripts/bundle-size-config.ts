@@ -262,6 +262,13 @@ const staticPureJsImageTargets = (): readonly BundleTarget[] => [
     splitOutput: 'chunks',
   }),
   sourceTarget({
+    id: 'worker',
+    implementation: 'package-core',
+    name: 'Browser image worker',
+    packageExport: 'purejsimage/worker',
+    sourceEntries: ['./src/worker.ts'],
+  }),
+  sourceTarget({
     id: 'smart-crop',
     implementation: 'package-core',
     name: 'Smart crops and transparent borders',

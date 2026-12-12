@@ -132,6 +132,31 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     }
   })
 
+  it('keeps effort 6 isolated from default quantizer caches and preserves alpha across bands', async () => {
+    const photo = await Image.open(photoPng())
+    const ordinary = await photo.webp({ quality: 80 }).toBuffer()
+    const optimized = await photo.webp({ quality: 80, effort: 6 }).toBuffer()
+    expect(optimized).not.toEqual(ordinary)
+    expect(psnr(photoRgb(), await sharp(optimized).removeAlpha().raw().toBuffer())).toBeGreaterThan(
+      27,
+    )
+    // Quality 78 at effort 6 shares the base quantizer with ordinary quality 80.
+    await photo.webp({ quality: 78, effort: 6 }).toBuffer()
+    expect(await photo.webp({ quality: 80, effort: 5 }).toBuffer()).toEqual(ordinary)
+    expect(await photo.webp({ quality: 80 }).toBuffer()).toEqual(ordinary)
+    const source = oddRgba()
+    const input = await Image.open(source)
+    const alpha = await sharp(source).extractChannel('alpha').raw().toBuffer()
+    for (const lowMemory of [false, true]) {
+      const encoded = await input.webp({ quality: 75, effort: 6, lowMemory }).toBuffer()
+      expect(await sharp(encoded).extractChannel('alpha').raw().toBuffer()).toEqual(alpha)
+      expect(await input.encode('webp', { quality: 75, effort: 6, lowMemory }).toBuffer()).toEqual(
+        encoded,
+      )
+    }
+    expect(() => photo.webp({ effort: 7 })).toThrow(/effort/)
+  })
+
   it('encodes deterministic lossy and lossless bitstreams for the same pixels', async () => {
     const source = oddRgba()
     const image = await Image.open(source)

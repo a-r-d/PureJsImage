@@ -1,0 +1,1760 @@
+{
+  "createdAt": "2026-12-12T05:46:59.031Z",
+  "node": "v24.16.0",
+  "os": "7.0.0-44-generic",
+  "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
+  "engines": {
+    "purejsimage": "0.20.0",
+    "sharp": "0.35.5",
+    "jimp": "1.7.0",
+    "image-js": "1.7.0",
+    "imagescript": "4.0.0",
+    "jsquash": {
+      "jpeg": "1.6.0",
+      "png": "3.1.1",
+      "resize": "2.1.1",
+      "webp": "1.5.0"
+    }
+  },
+  "photoSha256": "af55711534d744a385a805d7c0ff20c7e32c19f9fb886b468b078af24ddb8ab6",
+  "tileSha256": "f1ebc3d9a8ef300ad2008a157d6c5c42e7e020690cc009bada64a873088088ab",
+  "screenSha256": "9fe8f0aebbf6e26ab659cb9d30befaec4f9dd269ebc23c435a786683b6b363c4",
+  "screenRgbaSha256": "5cfe0ecd8a9d569886e17565d203bbbeae326f2fb7953b8aadc5ff5f92505df7",
+  "widths": [
+    320,
+    640,
+    1280
+  ],
+  "quality": 80,
+  "jpegWidth": 1600,
+  "maxBytes": 450000,
+  "minQuality": 40,
+  "maxQuality": 90,
+  "maxAttempts": 10,
+  "measurements": [
+    {
+      "job": "upload",
+      "engine": "purejsimage",
+      "status": "ok",
+      "medianMs": 673.3659480000001,
+      "jobsPerSecond": 1.485076581270783,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 44.87416,
+          "wallMs": 733.408655,
+          "peakRss": 138858496,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 21188,
+              "sha256": "88f1f71085c90272de424fbae89b6a232089770f9c4eb633c63856e5aabd06f0",
+              "psnr": 30.68431215691231
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 18378,
+              "sha256": "d7de0aaffbe81c454bbd21eda438b868724325130195a91e5d65e618364ce8f3",
+              "psnr": 31.87338021621022
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 90169,
+              "sha256": "144927a591b2bee4369c29b2749b7d7083fbf5847728e030670746ce37ebe011",
+              "psnr": 30.41971240305537
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 82198,
+              "sha256": "28c743c4f0e5951cff4a7c14fa772658e6e7129a1baad89393604390bc4bcf24",
+              "psnr": 31.87515691265321
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 391853,
+              "sha256": "ebc2544a38601e1b31b8ca04466b66ffad4f771d5575b13062e4477bd415d9a1",
+              "psnr": 30.59006366225626
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 383746,
+              "sha256": "c7e1dd09032a5d1d5eadf00f515be7012d79a90df184de49fff59969e56d2c09",
+              "psnr": 32.31553354897364
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 44.87416,
+          "wallMs": 692.013664,
+          "peakRss": 141524992,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 21188,
+              "sha256": "88f1f71085c90272de424fbae89b6a232089770f9c4eb633c63856e5aabd06f0",
+              "psnr": 30.68431215691231
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 18378,
+              "sha256": "d7de0aaffbe81c454bbd21eda438b868724325130195a91e5d65e618364ce8f3",
+              "psnr": 31.87338021621022
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 90169,
+              "sha256": "144927a591b2bee4369c29b2749b7d7083fbf5847728e030670746ce37ebe011",
+              "psnr": 30.41971240305537
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 82198,
+              "sha256": "28c743c4f0e5951cff4a7c14fa772658e6e7129a1baad89393604390bc4bcf24",
+              "psnr": 31.87515691265321
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 391853,
+              "sha256": "ebc2544a38601e1b31b8ca04466b66ffad4f771d5575b13062e4477bd415d9a1",
+              "psnr": 30.59006366225626
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 383746,
+              "sha256": "c7e1dd09032a5d1d5eadf00f515be7012d79a90df184de49fff59969e56d2c09",
+              "psnr": 32.31553354897364
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 44.87416,
+          "wallMs": 655.3532300000002,
+          "peakRss": 140931072,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 21188,
+              "sha256": "88f1f71085c90272de424fbae89b6a232089770f9c4eb633c63856e5aabd06f0",
+              "psnr": 30.68431215691231
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 18378,
+              "sha256": "d7de0aaffbe81c454bbd21eda438b868724325130195a91e5d65e618364ce8f3",
+              "psnr": 31.87338021621022
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 90169,
+              "sha256": "144927a591b2bee4369c29b2749b7d7083fbf5847728e030670746ce37ebe011",
+              "psnr": 30.41971240305537
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 82198,
+              "sha256": "28c743c4f0e5951cff4a7c14fa772658e6e7129a1baad89393604390bc4bcf24",
+              "psnr": 31.87515691265321
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 391853,
+              "sha256": "ebc2544a38601e1b31b8ca04466b66ffad4f771d5575b13062e4477bd415d9a1",
+              "psnr": 30.59006366225626
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 383746,
+              "sha256": "c7e1dd09032a5d1d5eadf00f515be7012d79a90df184de49fff59969e56d2c09",
+              "psnr": 32.31553354897364
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 44.87416,
+          "wallMs": 673.3659480000001,
+          "peakRss": 142508032,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 21188,
+              "sha256": "88f1f71085c90272de424fbae89b6a232089770f9c4eb633c63856e5aabd06f0",
+              "psnr": 30.68431215691231
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 18378,
+              "sha256": "d7de0aaffbe81c454bbd21eda438b868724325130195a91e5d65e618364ce8f3",
+              "psnr": 31.87338021621022
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 90169,
+              "sha256": "144927a591b2bee4369c29b2749b7d7083fbf5847728e030670746ce37ebe011",
+              "psnr": 30.41971240305537
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 82198,
+              "sha256": "28c743c4f0e5951cff4a7c14fa772658e6e7129a1baad89393604390bc4bcf24",
+              "psnr": 31.87515691265321
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 391853,
+              "sha256": "ebc2544a38601e1b31b8ca04466b66ffad4f771d5575b13062e4477bd415d9a1",
+              "psnr": 30.59006366225626
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 383746,
+              "sha256": "c7e1dd09032a5d1d5eadf00f515be7012d79a90df184de49fff59969e56d2c09",
+              "psnr": 32.31553354897364
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job": "upload",
+      "engine": "sharp",
+      "status": "ok",
+      "medianMs": 351.13912600000003,
+      "jobsPerSecond": 2.847874036116385,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 41.77530899999999,
+          "wallMs": 368.60768900000005,
+          "peakRss": 156659712,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 20813,
+              "sha256": "51c232f2be2655d695cea2787e6165b531e605f641597749522c4b611b95baa4",
+              "psnr": 30.700958780746532
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 19690,
+              "sha256": "171460ffe585771e8fe18e02851e73389d2ca850d121f3d6ff3193ac0196f289",
+              "psnr": 32.6187298671526
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 87778,
+              "sha256": "c453d4565dc36cea6445d8e83b1afcca1f6de04009f19b93f773c1ac0e882526",
+              "psnr": 30.695911899715405
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 82610,
+              "sha256": "d1203e862094543232a33ac2e051e93b957959cf2b6799de062fa5f8a56d8f83",
+              "psnr": 32.96356359929988
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 379626,
+              "sha256": "afa995c9f63200587f913387fe27f24d2f59c31611f41420e6cd17ddc90a261f",
+              "psnr": 30.82291877232551
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 362340,
+              "sha256": "de515cdc173525c4e039641b6ff98c1ba4e659c36bf2bb04fd03ad7280808e59",
+              "psnr": 33.471494542384484
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 41.77530899999999,
+          "wallMs": 352.92277500000006,
+          "peakRss": 181526528,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 20813,
+              "sha256": "51c232f2be2655d695cea2787e6165b531e605f641597749522c4b611b95baa4",
+              "psnr": 30.700958780746532
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 19690,
+              "sha256": "171460ffe585771e8fe18e02851e73389d2ca850d121f3d6ff3193ac0196f289",
+              "psnr": 32.6187298671526
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 87778,
+              "sha256": "c453d4565dc36cea6445d8e83b1afcca1f6de04009f19b93f773c1ac0e882526",
+              "psnr": 30.695911899715405
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 82610,
+              "sha256": "d1203e862094543232a33ac2e051e93b957959cf2b6799de062fa5f8a56d8f83",
+              "psnr": 32.96356359929988
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 379626,
+              "sha256": "afa995c9f63200587f913387fe27f24d2f59c31611f41420e6cd17ddc90a261f",
+              "psnr": 30.82291877232551
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 362340,
+              "sha256": "de515cdc173525c4e039641b6ff98c1ba4e659c36bf2bb04fd03ad7280808e59",
+              "psnr": 33.471494542384484
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 41.77530899999999,
+          "wallMs": 351.13912600000003,
+          "peakRss": 195137536,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 20813,
+              "sha256": "51c232f2be2655d695cea2787e6165b531e605f641597749522c4b611b95baa4",
+              "psnr": 30.700958780746532
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 19690,
+              "sha256": "171460ffe585771e8fe18e02851e73389d2ca850d121f3d6ff3193ac0196f289",
+              "psnr": 32.6187298671526
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 87778,
+              "sha256": "c453d4565dc36cea6445d8e83b1afcca1f6de04009f19b93f773c1ac0e882526",
+              "psnr": 30.695911899715405
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 82610,
+              "sha256": "d1203e862094543232a33ac2e051e93b957959cf2b6799de062fa5f8a56d8f83",
+              "psnr": 32.96356359929988
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 379626,
+              "sha256": "afa995c9f63200587f913387fe27f24d2f59c31611f41420e6cd17ddc90a261f",
+              "psnr": 30.82291877232551
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 362340,
+              "sha256": "de515cdc173525c4e039641b6ff98c1ba4e659c36bf2bb04fd03ad7280808e59",
+              "psnr": 33.471494542384484
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 41.77530899999999,
+          "wallMs": 351.056292,
+          "peakRss": 198836224,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 20813,
+              "sha256": "51c232f2be2655d695cea2787e6165b531e605f641597749522c4b611b95baa4",
+              "psnr": 30.700958780746532
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 19690,
+              "sha256": "171460ffe585771e8fe18e02851e73389d2ca850d121f3d6ff3193ac0196f289",
+              "psnr": 32.6187298671526
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 87778,
+              "sha256": "c453d4565dc36cea6445d8e83b1afcca1f6de04009f19b93f773c1ac0e882526",
+              "psnr": 30.695911899715405
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 82610,
+              "sha256": "d1203e862094543232a33ac2e051e93b957959cf2b6799de062fa5f8a56d8f83",
+              "psnr": 32.96356359929988
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 379626,
+              "sha256": "afa995c9f63200587f913387fe27f24d2f59c31611f41420e6cd17ddc90a261f",
+              "psnr": 30.82291877232551
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 362340,
+              "sha256": "de515cdc173525c4e039641b6ff98c1ba4e659c36bf2bb04fd03ad7280808e59",
+              "psnr": 33.471494542384484
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job": "upload",
+      "engine": "jimp",
+      "status": "unsupported",
+      "reason": "No WebP encoder"
+    },
+    {
+      "job": "upload",
+      "engine": "image-js",
+      "status": "unsupported",
+      "reason": "No WebP encoder"
+    },
+    {
+      "job": "upload",
+      "engine": "imagescript",
+      "status": "ok",
+      "medianMs": 1140.2536720000003,
+      "jobsPerSecond": 0.8769978335136638,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 89.187394,
+          "wallMs": 1227.572753,
+          "peakRss": 274919424,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 18587,
+              "sha256": "e6bd702611316936300d075a44efddcb805a630bbeff99c4f9426aab90f4310e",
+              "psnr": 29.678455213285044
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 17410,
+              "sha256": "48f5537abdc6d811641f036cd4722ef71ac694d8d77d7b0de0bd92778db87afc",
+              "psnr": 30.699910364970403
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 77842,
+              "sha256": "716d125fec178f97c52032ec22260728a6359092b9d157f8d31f0501e87dd52b",
+              "psnr": 29.40006810625086
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 73192,
+              "sha256": "1e4cb2a0c0383332155cbfb15130a10c46877c1940e16694182facab867d9776",
+              "psnr": 30.51937984964998
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 338016,
+              "sha256": "c91a937a62977aeb6e8724d439d74e1b77656d5453ca59e0743f25a3df46f498",
+              "psnr": 29.22407024685148
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 320656,
+              "sha256": "fdd6aa18eca7f7212ad88e4efee546754f6c1e0cc06f3007b8633ccc99d675ab",
+              "psnr": 30.44444120097774
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 89.187394,
+          "wallMs": 1267.0362320000002,
+          "peakRss": 285515776,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 18587,
+              "sha256": "e6bd702611316936300d075a44efddcb805a630bbeff99c4f9426aab90f4310e",
+              "psnr": 29.678455213285044
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 17410,
+              "sha256": "48f5537abdc6d811641f036cd4722ef71ac694d8d77d7b0de0bd92778db87afc",
+              "psnr": 30.699910364970403
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 77842,
+              "sha256": "716d125fec178f97c52032ec22260728a6359092b9d157f8d31f0501e87dd52b",
+              "psnr": 29.40006810625086
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 73192,
+              "sha256": "1e4cb2a0c0383332155cbfb15130a10c46877c1940e16694182facab867d9776",
+              "psnr": 30.51937984964998
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 338016,
+              "sha256": "c91a937a62977aeb6e8724d439d74e1b77656d5453ca59e0743f25a3df46f498",
+              "psnr": 29.22407024685148
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 320656,
+              "sha256": "fdd6aa18eca7f7212ad88e4efee546754f6c1e0cc06f3007b8633ccc99d675ab",
+              "psnr": 30.44444120097774
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 89.187394,
+          "wallMs": 1099.4377080000004,
+          "peakRss": 303394816,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 18587,
+              "sha256": "e6bd702611316936300d075a44efddcb805a630bbeff99c4f9426aab90f4310e",
+              "psnr": 29.678455213285044
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 17410,
+              "sha256": "48f5537abdc6d811641f036cd4722ef71ac694d8d77d7b0de0bd92778db87afc",
+              "psnr": 30.699910364970403
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 77842,
+              "sha256": "716d125fec178f97c52032ec22260728a6359092b9d157f8d31f0501e87dd52b",
+              "psnr": 29.40006810625086
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 73192,
+              "sha256": "1e4cb2a0c0383332155cbfb15130a10c46877c1940e16694182facab867d9776",
+              "psnr": 30.51937984964998
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 338016,
+              "sha256": "c91a937a62977aeb6e8724d439d74e1b77656d5453ca59e0743f25a3df46f498",
+              "psnr": 29.22407024685148
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 320656,
+              "sha256": "fdd6aa18eca7f7212ad88e4efee546754f6c1e0cc06f3007b8633ccc99d675ab",
+              "psnr": 30.44444120097774
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 89.187394,
+          "wallMs": 1140.2536720000003,
+          "peakRss": 303394816,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 18587,
+              "sha256": "e6bd702611316936300d075a44efddcb805a630bbeff99c4f9426aab90f4310e",
+              "psnr": 29.678455213285044
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 17410,
+              "sha256": "48f5537abdc6d811641f036cd4722ef71ac694d8d77d7b0de0bd92778db87afc",
+              "psnr": 30.699910364970403
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 77842,
+              "sha256": "716d125fec178f97c52032ec22260728a6359092b9d157f8d31f0501e87dd52b",
+              "psnr": 29.40006810625086
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 73192,
+              "sha256": "1e4cb2a0c0383332155cbfb15130a10c46877c1940e16694182facab867d9776",
+              "psnr": 30.51937984964998
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 338016,
+              "sha256": "c91a937a62977aeb6e8724d439d74e1b77656d5453ca59e0743f25a3df46f498",
+              "psnr": 29.22407024685148
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 320656,
+              "sha256": "fdd6aa18eca7f7212ad88e4efee546754f6c1e0cc06f3007b8633ccc99d675ab",
+              "psnr": 30.44444120097774
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job": "upload",
+      "engine": "jsquash",
+      "status": "ok",
+      "medianMs": 2173.128855,
+      "jobsPerSecond": 0.4601659941605258,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 61.642041000000006,
+          "wallMs": 2542.4906610000003,
+          "peakRss": 586141696,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 19867,
+              "sha256": "1b01362229a86d560024207be8c6fcc7364da0c63dc635b753a447aa0c850079",
+              "psnr": 30.70798130886255
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 20510,
+              "sha256": "af6b3a893d579e423100bfde0b3a1cd8a4457394f7922f89d4557c6861b0117c",
+              "psnr": 32.060740499191446
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 81236,
+              "sha256": "ed01d5d1aaa6ea6f9cfd095da91c4341db529da2304ecd4d242da3ce1cd11091",
+              "psnr": 30.21792873549796
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 87470,
+              "sha256": "157a61525780dbfd7b59550a8d9612b225a3523efab88aeff9a24ea0fa30735e",
+              "psnr": 32.28371069911112
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 347941,
+              "sha256": "91ffe4035cdffb602d22f41e378fdade2664e8f41ed981c18b28232b1f0c0f85",
+              "psnr": 30.03024363834865
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 376172,
+              "sha256": "deef44af70b6ffe08027882eb29cac3de75ee5b278a9d54c1f2ff3f2590315a1",
+              "psnr": 33.16176211511484
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 61.642041000000006,
+          "wallMs": 2173.128855,
+          "peakRss": 636551168,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 19867,
+              "sha256": "1b01362229a86d560024207be8c6fcc7364da0c63dc635b753a447aa0c850079",
+              "psnr": 30.70798130886255
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 20510,
+              "sha256": "af6b3a893d579e423100bfde0b3a1cd8a4457394f7922f89d4557c6861b0117c",
+              "psnr": 32.060740499191446
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 81236,
+              "sha256": "ed01d5d1aaa6ea6f9cfd095da91c4341db529da2304ecd4d242da3ce1cd11091",
+              "psnr": 30.21792873549796
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 87470,
+              "sha256": "157a61525780dbfd7b59550a8d9612b225a3523efab88aeff9a24ea0fa30735e",
+              "psnr": 32.28371069911112
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 347941,
+              "sha256": "91ffe4035cdffb602d22f41e378fdade2664e8f41ed981c18b28232b1f0c0f85",
+              "psnr": 30.03024363834865
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 376172,
+              "sha256": "deef44af70b6ffe08027882eb29cac3de75ee5b278a9d54c1f2ff3f2590315a1",
+              "psnr": 33.16176211511484
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 61.642041000000006,
+          "wallMs": 2166.8348450000003,
+          "peakRss": 636657664,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 19867,
+              "sha256": "1b01362229a86d560024207be8c6fcc7364da0c63dc635b753a447aa0c850079",
+              "psnr": 30.70798130886255
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 20510,
+              "sha256": "af6b3a893d579e423100bfde0b3a1cd8a4457394f7922f89d4557c6861b0117c",
+              "psnr": 32.060740499191446
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 81236,
+              "sha256": "ed01d5d1aaa6ea6f9cfd095da91c4341db529da2304ecd4d242da3ce1cd11091",
+              "psnr": 30.21792873549796
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 87470,
+              "sha256": "157a61525780dbfd7b59550a8d9612b225a3523efab88aeff9a24ea0fa30735e",
+              "psnr": 32.28371069911112
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 347941,
+              "sha256": "91ffe4035cdffb602d22f41e378fdade2664e8f41ed981c18b28232b1f0c0f85",
+              "psnr": 30.03024363834865
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 376172,
+              "sha256": "deef44af70b6ffe08027882eb29cac3de75ee5b278a9d54c1f2ff3f2590315a1",
+              "psnr": 33.16176211511484
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 61.642041000000006,
+          "wallMs": 2177.7370470000005,
+          "peakRss": 636694528,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 320,
+              "bytes": 19867,
+              "sha256": "1b01362229a86d560024207be8c6fcc7364da0c63dc635b753a447aa0c850079",
+              "psnr": 30.70798130886255
+            },
+            {
+              "format": "webp",
+              "width": 320,
+              "bytes": 20510,
+              "sha256": "af6b3a893d579e423100bfde0b3a1cd8a4457394f7922f89d4557c6861b0117c",
+              "psnr": 32.060740499191446
+            },
+            {
+              "format": "jpeg",
+              "width": 640,
+              "bytes": 81236,
+              "sha256": "ed01d5d1aaa6ea6f9cfd095da91c4341db529da2304ecd4d242da3ce1cd11091",
+              "psnr": 30.21792873549796
+            },
+            {
+              "format": "webp",
+              "width": 640,
+              "bytes": 87470,
+              "sha256": "157a61525780dbfd7b59550a8d9612b225a3523efab88aeff9a24ea0fa30735e",
+              "psnr": 32.28371069911112
+            },
+            {
+              "format": "jpeg",
+              "width": 1280,
+              "bytes": 347941,
+              "sha256": "91ffe4035cdffb602d22f41e378fdade2664e8f41ed981c18b28232b1f0c0f85",
+              "psnr": 30.03024363834865
+            },
+            {
+              "format": "webp",
+              "width": 1280,
+              "bytes": 376172,
+              "sha256": "deef44af70b6ffe08027882eb29cac3de75ee5b278a9d54c1f2ff3f2590315a1",
+              "psnr": 33.16176211511484
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job": "attachment",
+      "engine": "purejsimage",
+      "status": "ok",
+      "medianMs": 872.3688129999996,
+      "jobsPerSecond": 1.1463041606921824,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 38.390692,
+          "wallMs": 886.551434,
+          "peakRss": 135290880,
+          "quality": 65,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 446039,
+              "sha256": "ad273a4348614c10c443a9b4679bf38566170b38d4f8ab824a75cab80d871f24",
+              "psnr": 28.12587053401241
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 38.390692,
+          "wallMs": 875.968604,
+          "peakRss": 141176832,
+          "quality": 65,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 446039,
+              "sha256": "ad273a4348614c10c443a9b4679bf38566170b38d4f8ab824a75cab80d871f24",
+              "psnr": 28.12587053401241
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 38.390692,
+          "wallMs": 865.2227759999998,
+          "peakRss": 145747968,
+          "quality": 65,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 446039,
+              "sha256": "ad273a4348614c10c443a9b4679bf38566170b38d4f8ab824a75cab80d871f24",
+              "psnr": 28.12587053401241
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 38.390692,
+          "wallMs": 872.3688129999996,
+          "peakRss": 147267584,
+          "quality": 65,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 446039,
+              "sha256": "ad273a4348614c10c443a9b4679bf38566170b38d4f8ab824a75cab80d871f24",
+              "psnr": 28.12587053401241
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job": "attachment",
+      "engine": "sharp",
+      "status": "ok",
+      "medianMs": 289.644543,
+      "jobsPerSecond": 3.4525076483142993,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 42.99382800000001,
+          "wallMs": 306.692864,
+          "peakRss": 204890112,
+          "quality": 65,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 446481,
+              "sha256": "9a57fa8c0df02826d6462f3c148c06348e89d8fa17bed6f8e62dd9220fd81bb2",
+              "psnr": 28.213555123427952
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 42.99382800000001,
+          "wallMs": 289.644543,
+          "peakRss": 250294272,
+          "quality": 65,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 446481,
+              "sha256": "9a57fa8c0df02826d6462f3c148c06348e89d8fa17bed6f8e62dd9220fd81bb2",
+              "psnr": 28.213555123427952
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 42.99382800000001,
+          "wallMs": 289.01884799999993,
+          "peakRss": 254324736,
+          "quality": 65,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 446481,
+              "sha256": "9a57fa8c0df02826d6462f3c148c06348e89d8fa17bed6f8e62dd9220fd81bb2",
+              "psnr": 28.213555123427952
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 42.99382800000001,
+          "wallMs": 294.5218779999999,
+          "peakRss": 288858112,
+          "quality": 65,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 446481,
+              "sha256": "9a57fa8c0df02826d6462f3c148c06348e89d8fa17bed6f8e62dd9220fd81bb2",
+              "psnr": 28.213555123427952
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job": "attachment",
+      "engine": "jimp",
+      "status": "ok",
+      "medianMs": 4914.077149999999,
+      "jobsPerSecond": 0.20349700858888636,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 113.66907400000001,
+          "wallMs": 5039.627099,
+          "peakRss": 704638976,
+          "quality": 58,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 449077,
+              "sha256": "20fdf8161669f165aaecbf28586c71103c17bc06db09bb7af53b96fa1445741d",
+              "psnr": 27.300671734527214
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 113.66907400000001,
+          "wallMs": 4917.896447,
+          "peakRss": 704638976,
+          "quality": 58,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 449077,
+              "sha256": "20fdf8161669f165aaecbf28586c71103c17bc06db09bb7af53b96fa1445741d",
+              "psnr": 27.300671734527214
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 113.66907400000001,
+          "wallMs": 4909.983157000001,
+          "peakRss": 704638976,
+          "quality": 58,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 449077,
+              "sha256": "20fdf8161669f165aaecbf28586c71103c17bc06db09bb7af53b96fa1445741d",
+              "psnr": 27.300671734527214
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 113.66907400000001,
+          "wallMs": 4914.077149999999,
+          "peakRss": 704638976,
+          "quality": 58,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 449077,
+              "sha256": "20fdf8161669f165aaecbf28586c71103c17bc06db09bb7af53b96fa1445741d",
+              "psnr": 27.300671734527214
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job": "attachment",
+      "engine": "image-js",
+      "status": "ok",
+      "medianMs": 2233.8311240000003,
+      "jobsPerSecond": 0.4476614141759088,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 160.561199,
+          "wallMs": 2412.647587,
+          "peakRss": 660611072,
+          "quality": 51,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 446935,
+              "sha256": "1f837d1daea80fde3f3ddef11f9207d3c934554c4e649c357d298f1384e9a5d1",
+              "psnr": 19.717650139421977
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 160.561199,
+          "wallMs": 2290.2367000000004,
+          "peakRss": 669806592,
+          "quality": 51,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 446935,
+              "sha256": "1f837d1daea80fde3f3ddef11f9207d3c934554c4e649c357d298f1384e9a5d1",
+              "psnr": 19.717650139421977
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 160.561199,
+          "wallMs": 2230.934391,
+          "peakRss": 670130176,
+          "quality": 51,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 446935,
+              "sha256": "1f837d1daea80fde3f3ddef11f9207d3c934554c4e649c357d298f1384e9a5d1",
+              "psnr": 19.717650139421977
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 160.561199,
+          "wallMs": 2233.8311240000003,
+          "peakRss": 670490624,
+          "quality": 51,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 446935,
+              "sha256": "1f837d1daea80fde3f3ddef11f9207d3c934554c4e649c357d298f1384e9a5d1",
+              "psnr": 19.717650139421977
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job": "attachment",
+      "engine": "imagescript",
+      "status": "ok",
+      "medianMs": 1145.292632,
+      "jobsPerSecond": 0.8731392938883414,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 88.896678,
+          "wallMs": 1253.0628459999998,
+          "peakRss": 197513216,
+          "quality": 73,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 447378,
+              "sha256": "bc29eeaa3e79459d49c7fd71f57aeffa19870e548cd306b13b0faeb1c04e4bfe",
+              "psnr": 27.56726955264323
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 88.896678,
+          "wallMs": 1145.292632,
+          "peakRss": 267468800,
+          "quality": 73,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 447378,
+              "sha256": "bc29eeaa3e79459d49c7fd71f57aeffa19870e548cd306b13b0faeb1c04e4bfe",
+              "psnr": 27.56726955264323
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 88.896678,
+          "wallMs": 1209.512804,
+          "peakRss": 267468800,
+          "quality": 73,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 447378,
+              "sha256": "bc29eeaa3e79459d49c7fd71f57aeffa19870e548cd306b13b0faeb1c04e4bfe",
+              "psnr": 27.56726955264323
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 88.896678,
+          "wallMs": 1135.7335249999996,
+          "peakRss": 274210816,
+          "quality": 73,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 447378,
+              "sha256": "bc29eeaa3e79459d49c7fd71f57aeffa19870e548cd306b13b0faeb1c04e4bfe",
+              "psnr": 27.56726955264323
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job": "attachment",
+      "engine": "jsquash",
+      "status": "ok",
+      "medianMs": 5171.621931999998,
+      "jobsPerSecond": 0.193362935873635,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 58.076927,
+          "wallMs": 5557.283061,
+          "peakRss": 617725952,
+          "quality": 76,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 440140,
+              "sha256": "c49498465358486e5596e8f761f428766f5d75a841826aa8498a591b7aac8658",
+              "psnr": 28.66121589909573
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 58.076927,
+          "wallMs": 5179.469436,
+          "peakRss": 671293440,
+          "quality": 76,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 440140,
+              "sha256": "c49498465358486e5596e8f761f428766f5d75a841826aa8498a591b7aac8658",
+              "psnr": 28.66121589909573
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 58.076927,
+          "wallMs": 5155.624867999999,
+          "peakRss": 671313920,
+          "quality": 76,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 440140,
+              "sha256": "c49498465358486e5596e8f761f428766f5d75a841826aa8498a591b7aac8658",
+              "psnr": 28.66121589909573
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 58.076927,
+          "wallMs": 5171.621931999998,
+          "peakRss": 670687232,
+          "quality": 76,
+          "attempts": 10,
+          "files": [
+            {
+              "format": "jpeg",
+              "width": 1600,
+              "bytes": 440140,
+              "sha256": "c49498465358486e5596e8f761f428766f5d75a841826aa8498a591b7aac8658",
+              "psnr": 28.66121589909573
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job": "screenshot",
+      "engine": "purejsimage",
+      "status": "ok",
+      "medianMs": 625.5336810000001,
+      "jobsPerSecond": 1.598634942248617,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 28.980238,
+          "wallMs": 682.4240130000001,
+          "peakRss": 149671936,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 1608884,
+              "sha256": "de4c9de811582873c9fef2492f347cdbd57fb102ae5ea128fdb759ce7359b6bf",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 28.980238,
+          "wallMs": 627.609897,
+          "peakRss": 153432064,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 1608884,
+              "sha256": "de4c9de811582873c9fef2492f347cdbd57fb102ae5ea128fdb759ce7359b6bf",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 28.980238,
+          "wallMs": 625.5336810000001,
+          "peakRss": 157368320,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 1608884,
+              "sha256": "de4c9de811582873c9fef2492f347cdbd57fb102ae5ea128fdb759ce7359b6bf",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 28.980238,
+          "wallMs": 621.3473509999999,
+          "peakRss": 157589504,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 1608884,
+              "sha256": "de4c9de811582873c9fef2492f347cdbd57fb102ae5ea128fdb759ce7359b6bf",
+              "exact": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job": "screenshot",
+      "engine": "sharp",
+      "status": "ok",
+      "medianMs": 112.87400500000001,
+      "jobsPerSecond": 8.859435793033125,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 44.594291,
+          "wallMs": 115.128303,
+          "peakRss": 111198208,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 2368911,
+              "sha256": "9fe8f0aebbf6e26ab659cb9d30befaec4f9dd269ebc23c435a786683b6b363c4",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 44.594291,
+          "wallMs": 115.38010499999999,
+          "peakRss": 128159744,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 2368911,
+              "sha256": "9fe8f0aebbf6e26ab659cb9d30befaec4f9dd269ebc23c435a786683b6b363c4",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 44.594291,
+          "wallMs": 112.87400500000001,
+          "peakRss": 144711680,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 2368911,
+              "sha256": "9fe8f0aebbf6e26ab659cb9d30befaec4f9dd269ebc23c435a786683b6b363c4",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 44.594291,
+          "wallMs": 112.54473799999994,
+          "peakRss": 150917120,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 2368911,
+              "sha256": "9fe8f0aebbf6e26ab659cb9d30befaec4f9dd269ebc23c435a786683b6b363c4",
+              "exact": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job": "screenshot",
+      "engine": "jimp",
+      "status": "ok",
+      "medianMs": 1056.250611,
+      "jobsPerSecond": 0.9467450144746,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 114.924353,
+          "wallMs": 1105.527117,
+          "peakRss": 234651648,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 5860708,
+              "sha256": "efee55bb78417b3d8dbddc77390795b8c89dbf198f154273d05ee8cf86467174",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 114.924353,
+          "wallMs": 1104.5331449999999,
+          "peakRss": 291823616,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 5860708,
+              "sha256": "efee55bb78417b3d8dbddc77390795b8c89dbf198f154273d05ee8cf86467174",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 114.924353,
+          "wallMs": 1056.250611,
+          "peakRss": 382980096,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 5860708,
+              "sha256": "efee55bb78417b3d8dbddc77390795b8c89dbf198f154273d05ee8cf86467174",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 114.924353,
+          "wallMs": 1048.0194219999998,
+          "peakRss": 438960128,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 5860708,
+              "sha256": "efee55bb78417b3d8dbddc77390795b8c89dbf198f154273d05ee8cf86467174",
+              "exact": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job": "screenshot",
+      "engine": "image-js",
+      "status": "ok",
+      "medianMs": 894.051222,
+      "jobsPerSecond": 1.1185041476292505,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 162.89041000000003,
+          "wallMs": 990.5848269999999,
+          "peakRss": 337289216,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 2532491,
+              "sha256": "99bdc426e2a2f1c136eec57c4374945fe9deabfb108d7e9b1b6e881366e470ad",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 162.89041000000003,
+          "wallMs": 915.7337019999998,
+          "peakRss": 373022720,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 2532491,
+              "sha256": "99bdc426e2a2f1c136eec57c4374945fe9deabfb108d7e9b1b6e881366e470ad",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 162.89041000000003,
+          "wallMs": 894.051222,
+          "peakRss": 375545856,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 2532491,
+              "sha256": "99bdc426e2a2f1c136eec57c4374945fe9deabfb108d7e9b1b6e881366e470ad",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 162.89041000000003,
+          "wallMs": 890.1895199999999,
+          "peakRss": 379408384,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 2532491,
+              "sha256": "99bdc426e2a2f1c136eec57c4374945fe9deabfb108d7e9b1b6e881366e470ad",
+              "exact": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job": "screenshot",
+      "engine": "imagescript",
+      "status": "ok",
+      "medianMs": 520.89368,
+      "jobsPerSecond": 1.9197775638207013,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 86.61163600000002,
+          "wallMs": 540.6900539999999,
+          "peakRss": 230023168,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 2500877,
+              "sha256": "7eb13a1487c90e09375dc5ff506a844de125753d83d4eea02a43f8aa140b2130",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 86.61163600000002,
+          "wallMs": 520.89368,
+          "peakRss": 234205184,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 2500877,
+              "sha256": "7eb13a1487c90e09375dc5ff506a844de125753d83d4eea02a43f8aa140b2130",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 86.61163600000002,
+          "wallMs": 548.6563429999999,
+          "peakRss": 274018304,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 2500877,
+              "sha256": "7eb13a1487c90e09375dc5ff506a844de125753d83d4eea02a43f8aa140b2130",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 86.61163600000002,
+          "wallMs": 507.088706,
+          "peakRss": 274849792,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 2500877,
+              "sha256": "7eb13a1487c90e09375dc5ff506a844de125753d83d4eea02a43f8aa140b2130",
+              "exact": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job": "screenshot",
+      "engine": "jsquash",
+      "status": "ok",
+      "medianMs": 259.00546999999995,
+      "jobsPerSecond": 3.8609223195170363,
+      "trials": [
+        {
+          "trial": 0,
+          "setupMs": 48.234570000000005,
+          "wallMs": 333.59821900000003,
+          "peakRss": 228405248,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 9041423,
+              "sha256": "1e3db597258dbe0cab60516a9a5d0e7b1c3fa6dd29b680bb3b3e94684e277723",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 1,
+          "setupMs": 48.234570000000005,
+          "wallMs": 256.774591,
+          "peakRss": 239570944,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 9041423,
+              "sha256": "1e3db597258dbe0cab60516a9a5d0e7b1c3fa6dd29b680bb3b3e94684e277723",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 2,
+          "setupMs": 48.234570000000005,
+          "wallMs": 259.00546999999995,
+          "peakRss": 239587328,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 9041423,
+              "sha256": "1e3db597258dbe0cab60516a9a5d0e7b1c3fa6dd29b680bb3b3e94684e277723",
+              "exact": true
+            }
+          ]
+        },
+        {
+          "trial": 3,
+          "setupMs": 48.234570000000005,
+          "wallMs": 276.49746300000004,
+          "peakRss": 239591424,
+          "files": [
+            {
+              "format": "png",
+              "width": 3840,
+              "bytes": 9041423,
+              "sha256": "1e3db597258dbe0cab60516a9a5d0e7b1c3fa6dd29b680bb3b3e94684e277723",
+              "exact": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

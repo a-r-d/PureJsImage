@@ -36,7 +36,7 @@ import {
   avifRec2020Fixture,
   avifWrongAlternativeGainMapFixture,
 } from '../benchmark/avif/color-fixtures.ts'
-import { avifCorpusDirectory } from '../benchmark/avif/corpus.ts'
+import { avifCorpusDirectory, avifFixtures } from '../benchmark/avif/corpus.ts'
 import {
   avifDependentLayerFixture,
   avifDependentLayerFixturePath,
@@ -1189,6 +1189,8 @@ describe('AVIF restricted pixel decode', () => {
       'c50dbaedfe2846c692753d1b4b6a760de1d09b4f065403400458e5006ad9d170',
     )
     expect([output.width, output.height]).toEqual([180, 100])
+    const fixture = avifFixtures.find(({ file }) => file === 'blue-and-magenta-crop.avif')
+    expect(fixture?.expected.display).toEqual({ width: output.width, height: output.height })
     expect(createHash('sha256').update(output.data).digest('hex')).toBe(
       'dfd67e0ae631102f05399763ccae1f0b0e639c38b38f21d000927741c089cc00',
     )

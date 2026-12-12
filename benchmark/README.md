@@ -13,6 +13,10 @@ The profile treats the default pure-JavaScript implementation and the explicitly
 first-party JPEG, PNG, and WebP WASM accelerators as separate PureJsImage engines. HEIF/HEIC measurements use
 another explicit `purejsimage-experimental-heic` engine; the default engine never registers it.
 
+See [ordinary image jobs](ordinary/README.md) for the six-file upload,
+byte-limited JPEG, transparent screenshot, Web Worker and WebP quality comparisons.
+The guide links the raw runs and includes reproduction commands.
+
 ## Authoritative inventories and generated metrics
 
 The repository keeps current support, package entry, and measurement claims in separate sources:

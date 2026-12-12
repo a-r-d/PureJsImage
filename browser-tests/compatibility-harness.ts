@@ -1579,7 +1579,12 @@ const wasmWebp = async (): Promise<BrowserWorkflowResult> => {
       }
     }
   }
-  for (const options of [{ lossless: true } as const, { quality: 80 } as const]) {
+  for (const options of [
+    { lossless: true },
+    { quality: 80 },
+    { quality: 80, effort: 6 },
+    { quality: 75, effort: 6, lowMemory: true },
+  ] as const) {
     const [reference, publicOutput, scalar, simd] = await Promise.all([
       (await images.open(bytes)).webp(options).toUint8Array(),
       (await publicImages.open(bytes)).webp(options).toUint8Array(),

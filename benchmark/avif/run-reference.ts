@@ -96,7 +96,11 @@ for (const fixture of avifFixtures) {
         results.push(result)
         continue
       }
-      const expected = fixture.expected
+      // The reference reports coded dimensions. PureJsImage reports the visible crop.
+      const expected =
+        action === 'pure-metadata'
+          ? { ...fixture.expected, ...fixture.expected.display }
+          : fixture.expected
       const fields =
         action === 'reference-decode'
           ? (['width', 'height'] as const)

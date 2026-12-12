@@ -1,0 +1,333 @@
+{
+  "versions": {
+    "pica": "10.0.3",
+    "@jsquash/jpeg": "1.6.0",
+    "@jsquash/resize": "2.1.1",
+    "@playwright/test": "1.64.1",
+    "esbuild": "0.28.1"
+  },
+  "sharp": "0.35.5",
+  "scriptHashes": {
+    "/main.js": "e742ab897baad1a4564d3fdf6f97a3b83356348f85e52014e247283d67361b83",
+    "/worker.js": "b08e2e6493401d47306f7715e6937219393720ce784d393da83d5f58ff471892",
+    "/pica.js": "6c7981f69b4d5df021c950b42733ff22382de57b3d0ac69c6da0ebc81f9af104",
+    "/jsquash.js": "0f23c344e205d88950198067fb6d2fcf60cadf29019352a4c6698bc63906d8cb",
+    "/entry.js": "452a310e427a2b06858c15d5efd04aac01161380ca517c0e581a35d0467ccfcc"
+  },
+  "createdAt": "2026-12-12T05:48:32.951Z",
+  "file": "tundra-4000x3000.jpg",
+  "sha256": "af55711534d744a385a805d7c0ff20c7e32c19f9fb886b468b078af24ddb8ab6",
+  "node": "v24.16.0",
+  "os": "7.0.0-44-generic",
+  "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
+  "measurements": [
+    {
+      "engine": "main",
+      "chrome": "158.0.8127.107",
+      "assets": [
+        "/main.js"
+      ],
+      "bundleBytes": 218241,
+      "samples": [
+        {
+          "index": 0,
+          "psnr": 30.37405892817643,
+          "totalMs": 262.59999990463257,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 250.5,
+          "bytes": 144481,
+          "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
+          "rssBefore": 956760064,
+          "peakRss": 1025204224
+        },
+        {
+          "index": 1,
+          "psnr": 30.37405892817643,
+          "totalMs": 219.19999980926514,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 219.19999980926514,
+          "bytes": 144481,
+          "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
+          "rssBefore": 1025097728,
+          "peakRss": 1045839872
+        },
+        {
+          "index": 2,
+          "psnr": 30.37405892817643,
+          "totalMs": 192.29999995231628,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 192.29999995231628,
+          "bytes": 144481,
+          "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
+          "rssBefore": 1045843968,
+          "peakRss": 1067053056
+        },
+        {
+          "index": 3,
+          "psnr": 30.37405892817643,
+          "totalMs": 191.70000004768372,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 191.70000004768372,
+          "bytes": 144481,
+          "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
+          "rssBefore": 1067053056,
+          "peakRss": 1084264448
+        },
+        {
+          "index": 4,
+          "psnr": 30.37405892817643,
+          "totalMs": 191.29999995231628,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 191.29999995231628,
+          "bytes": 144481,
+          "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
+          "rssBefore": 1084264448,
+          "peakRss": 1104629760
+        },
+        {
+          "index": 5,
+          "psnr": 30.37405892817643,
+          "totalMs": 192,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 192,
+          "bytes": 144481,
+          "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
+          "rssBefore": 1104629760,
+          "peakRss": 1122426880
+        }
+      ]
+    },
+    {
+      "engine": "worker",
+      "chrome": "158.0.8127.107",
+      "assets": [
+        "/worker.js",
+        "/entry.js"
+      ],
+      "bundleBytes": 225779,
+      "samples": [
+        {
+          "index": 0,
+          "psnr": 30.37405892817643,
+          "totalMs": 268.30000019073486,
+          "firstProgressMs": 27.40000009536743,
+          "maxTimerGapMs": 4.200000047683716,
+          "bytes": 144481,
+          "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
+          "rssBefore": 953708544,
+          "peakRss": 1036673024
+        },
+        {
+          "index": 1,
+          "psnr": 30.37405892817643,
+          "totalMs": 209,
+          "firstProgressMs": 0.39999985694885254,
+          "maxTimerGapMs": 4.199999809265137,
+          "bytes": 144481,
+          "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
+          "rssBefore": 1036673024,
+          "peakRss": 1057128448
+        },
+        {
+          "index": 2,
+          "psnr": 30.37405892817643,
+          "totalMs": 197.29999995231628,
+          "firstProgressMs": 0.2999999523162842,
+          "maxTimerGapMs": 4.200000047683716,
+          "bytes": 144481,
+          "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
+          "rssBefore": 1057128448,
+          "peakRss": 1076166656
+        },
+        {
+          "index": 3,
+          "psnr": 30.37405892817643,
+          "totalMs": 195.40000009536743,
+          "firstProgressMs": 0.2999999523162842,
+          "maxTimerGapMs": 4.5,
+          "bytes": 144481,
+          "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
+          "rssBefore": 1076166656,
+          "peakRss": 1096273920
+        },
+        {
+          "index": 4,
+          "psnr": 30.37405892817643,
+          "totalMs": 192.80000019073486,
+          "firstProgressMs": 0.3000001907348633,
+          "maxTimerGapMs": 4.200000047683716,
+          "bytes": 144481,
+          "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
+          "rssBefore": 1096273920,
+          "peakRss": 1115770880
+        },
+        {
+          "index": 5,
+          "psnr": 30.37405892817643,
+          "totalMs": 194.59999990463257,
+          "firstProgressMs": 0.2999999523162842,
+          "maxTimerGapMs": 4.099999904632568,
+          "bytes": 144481,
+          "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
+          "rssBefore": 1115770880,
+          "peakRss": 1135054848
+        }
+      ]
+    },
+    {
+      "engine": "pica",
+      "chrome": "158.0.8127.107",
+      "assets": [
+        "/pica.js"
+      ],
+      "bundleBytes": 54068,
+      "samples": [
+        {
+          "index": 0,
+          "psnr": 29.438298693918835,
+          "totalMs": 264.90000009536743,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 41.700000047683716,
+          "bytes": 147030,
+          "hash": "847faa6fe245730d1da85148357684f270aad7f9f895704cb25034f2e69e7d2c",
+          "rssBefore": 954548224,
+          "peakRss": 1287106560
+        },
+        {
+          "index": 1,
+          "psnr": 29.438298693918835,
+          "totalMs": 193.29999995231628,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 32.09999990463257,
+          "bytes": 147030,
+          "hash": "847faa6fe245730d1da85148357684f270aad7f9f895704cb25034f2e69e7d2c",
+          "rssBefore": 1240297472,
+          "peakRss": 1347510272
+        },
+        {
+          "index": 2,
+          "psnr": 29.438298693918835,
+          "totalMs": 206.09999990463257,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 35.799999952316284,
+          "bytes": 147030,
+          "hash": "847faa6fe245730d1da85148357684f270aad7f9f895704cb25034f2e69e7d2c",
+          "rssBefore": 1301602304,
+          "peakRss": 1410883584
+        },
+        {
+          "index": 3,
+          "psnr": 29.438298693918835,
+          "totalMs": 212.70000004768372,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 35.09999990463257,
+          "bytes": 147030,
+          "hash": "847faa6fe245730d1da85148357684f270aad7f9f895704cb25034f2e69e7d2c",
+          "rssBefore": 1354088448,
+          "peakRss": 1459490816
+        },
+        {
+          "index": 4,
+          "psnr": 29.438298693918835,
+          "totalMs": 223.70000004768372,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 35.89999985694885,
+          "bytes": 147030,
+          "hash": "847faa6fe245730d1da85148357684f270aad7f9f895704cb25034f2e69e7d2c",
+          "rssBefore": 1239015424,
+          "peakRss": 1352744960
+        },
+        {
+          "index": 5,
+          "psnr": 29.438298693918835,
+          "totalMs": 202.70000004768372,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 33.799999952316284,
+          "bytes": 147030,
+          "hash": "847faa6fe245730d1da85148357684f270aad7f9f895704cb25034f2e69e7d2c",
+          "rssBefore": 1273774080,
+          "peakRss": 1384267776
+        }
+      ]
+    },
+    {
+      "engine": "jsquash",
+      "chrome": "158.0.8127.107",
+      "assets": [
+        "/jsquash.js",
+        "/mozjpeg_dec.wasm",
+        "/mozjpeg_enc.wasm",
+        "/squoosh_resize_bg.wasm"
+      ],
+      "bundleBytes": 501461,
+      "samples": [
+        {
+          "index": 0,
+          "psnr": 29.715078977754466,
+          "totalMs": 1181.1000001430511,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 1162.7000000476837,
+          "bytes": 129540,
+          "hash": "6da8feab4d288985e636ecd80a0afd2e05360cea0a1d0225f122df8ed4c31ab6",
+          "rssBefore": 960294912,
+          "peakRss": 1435353088
+        },
+        {
+          "index": 1,
+          "psnr": 29.715078977754466,
+          "totalMs": 588,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 588,
+          "bytes": 129540,
+          "hash": "6da8feab4d288985e636ecd80a0afd2e05360cea0a1d0225f122df8ed4c31ab6",
+          "rssBefore": 1435807744,
+          "peakRss": 1506439168
+        },
+        {
+          "index": 2,
+          "psnr": 29.715078977754466,
+          "totalMs": 586.6000001430511,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 586.7000000476837,
+          "bytes": 129540,
+          "hash": "6da8feab4d288985e636ecd80a0afd2e05360cea0a1d0225f122df8ed4c31ab6",
+          "rssBefore": 1506439168,
+          "peakRss": 1577611264
+        },
+        {
+          "index": 3,
+          "psnr": 29.715078977754466,
+          "totalMs": 583.3000001907349,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 583.3000001907349,
+          "bytes": 129540,
+          "hash": "6da8feab4d288985e636ecd80a0afd2e05360cea0a1d0225f122df8ed4c31ab6",
+          "rssBefore": 1577037824,
+          "peakRss": 1644093440
+        },
+        {
+          "index": 4,
+          "psnr": 29.715078977754466,
+          "totalMs": 582.3000001907349,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 582.3000001907349,
+          "bytes": 129540,
+          "hash": "6da8feab4d288985e636ecd80a0afd2e05360cea0a1d0225f122df8ed4c31ab6",
+          "rssBefore": 1644093440,
+          "peakRss": 1713651712
+        },
+        {
+          "index": 5,
+          "psnr": 29.715078977754466,
+          "totalMs": 584,
+          "firstProgressMs": null,
+          "maxTimerGapMs": 584,
+          "bytes": 129540,
+          "hash": "6da8feab4d288985e636ecd80a0afd2e05360cea0a1d0225f122df8ed4c31ab6",
+          "rssBefore": 1713651712,
+          "peakRss": 1784528896
+        }
+      ]
+    }
+  ]
+}

@@ -1375,40 +1375,34 @@ const projectSelfGuided3x3 = (
     const row0 = (firstRow === undefined ? row : destRow & 3) * boxWidth
     const row1 = (firstRow === undefined ? row + 1 : (destRow + 1) & 3) * boxWidth
     const row2 = (firstRow === undefined ? row + 2 : (destRow + 2) & 3) * boxWidth
-    // Each column of three coefficients contributes to three adjacent outputs.
-    let aLeftOuter = (aValues[row0 + 0] ?? 0) + (aValues[row2 + 0] ?? 0)
-    let aLeftMiddle = aValues[row1 + 0] ?? 0
-    let aCenterOuter = (aValues[row0 + 1] ?? 0) + (aValues[row2 + 1] ?? 0)
-    let aCenterMiddle = aValues[row1 + 1] ?? 0
-    let bLeftOuter = (bValues[row0 + 0] ?? 0) + (bValues[row2 + 0] ?? 0)
-    let bLeftMiddle = bValues[row1 + 0] ?? 0
-    let bCenterOuter = (bValues[row0 + 1] ?? 0) + (bValues[row2 + 1] ?? 0)
-    let bCenterMiddle = bValues[row1 + 1] ?? 0
+    // Edge columns use weights 3,4,3. The center adds the two outer
+    // samples once more. Carry both contributions into the next pixel.
+    const dest = destRow * output.stride + x
+    let aLeft = 3 * ((aValues[row0] ?? 0) + (aValues[row2] ?? 0)) + 4 * (aValues[row1] ?? 0)
+    let bLeft = 3 * ((bValues[row0] ?? 0) + (bValues[row2] ?? 0)) + 4 * (bValues[row1] ?? 0)
+    let aOuter = (aValues[row0 + 1] ?? 0) + (aValues[row2 + 1] ?? 0)
+    let bOuter = (bValues[row0 + 1] ?? 0) + (bValues[row2 + 1] ?? 0)
+    let aCenter = 3 * aOuter + 4 * (aValues[row1 + 1] ?? 0)
+    let bCenter = 3 * bOuter + 4 * (bValues[row1 + 1] ?? 0)
     for (let column = 0; column < width; column += 1) {
       const next = column + 2
-      const aRightOuter = (aValues[row0 + next] ?? 0) + (aValues[row2 + next] ?? 0)
-      const aRightMiddle = aValues[row1 + next] ?? 0
-      const a =
-        3 * (aLeftOuter + aRightOuter) +
-        4 * (aLeftMiddle + aCenterOuter + aCenterMiddle + aRightMiddle)
-      const bRightOuter = (bValues[row0 + next] ?? 0) + (bValues[row2 + next] ?? 0)
-      const bRightMiddle = bValues[row1 + next] ?? 0
-      const b =
-        3 * (bLeftOuter + bRightOuter) +
-        4 * (bLeftMiddle + bCenterOuter + bCenterMiddle + bRightMiddle)
+      const aRight = (aValues[row0 + next] ?? 0) + (aValues[row2 + next] ?? 0)
+      const bRight = (bValues[row0 + next] ?? 0) + (bValues[row2 + next] ?? 0)
+      const aEdge = 3 * aRight + 4 * (aValues[row1 + next] ?? 0)
+      const bEdge = 3 * bRight + 4 * (bValues[row1 + next] ?? 0)
+      const a = aLeft + aCenter + aOuter + aEdge
+      const b = bLeft + bCenter + bOuter + bEdge
       const source = cdefData[cdefRow + column] ?? 0
       const last = (a * source + b + 256) >> 9
       const projected =
         weight1 * (source << 4) + weight0 * (filtered0[row * width + column] ?? 0) + weight2 * last
-      output.data[destRow * output.stride + x + column] = clip(0, 255, round2(projected, 11))
-      aLeftOuter = aCenterOuter
-      aLeftMiddle = aCenterMiddle
-      aCenterOuter = aRightOuter
-      aCenterMiddle = aRightMiddle
-      bLeftOuter = bCenterOuter
-      bLeftMiddle = bCenterMiddle
-      bCenterOuter = bRightOuter
-      bCenterMiddle = bRightMiddle
+      output.data[dest + column] = clip(0, 255, (projected + 1024) >> 11)
+      aLeft = aCenter
+      bLeft = bCenter
+      aCenter = aEdge
+      bCenter = bEdge
+      aOuter = aRight
+      bOuter = bRight
     }
   }
 }

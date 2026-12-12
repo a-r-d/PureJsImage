@@ -28,8 +28,8 @@ import {
 import {
   rejectProfile,
   WebpCompositor,
-  webpFrames,
   type WebpFrameDescriptor,
+  webpFrames,
 } from './webp-frame-input.ts'
 
 export {
@@ -550,7 +550,7 @@ export interface EncodeWebpAnimationOptions {
   readonly lowMemory?: boolean
   /** Lossy quality from 1 to 100. Defaults to 80. */
   readonly quality?: number
-  /** Lossless effort from 0 to 6. */
+  /** Lossless effort 0–6. Lossy effort 6 uses the full predictor search. */
   readonly effort?: number
   /** Total plays including the first. Zero repeats forever. Defaults to 0. */
   readonly loop?: number

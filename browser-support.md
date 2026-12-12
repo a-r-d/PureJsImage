@@ -1,15 +1,77 @@
 # Browser validation and performance
 
 PureJsImage browser support is tested in real browser engines with Playwright.
-The pinned Playwright 1.62.1 builds are:
-
-- Chromium 151.0.7922.34
-- Firefox 153.0
-- WebKit 26.5
-
 Chromium, Firefox, and WebKit all run the compatibility suite. Chromium also
 runs the performance suite. Firefox and WebKit are compatibility gates only so
 performance numbers remain reproducible within one engine.
+
+## Run a thumbnail in a Web Worker
+
+Register the codecs in a dedicated module worker. The page only needs the
+client. A bundler such as Vite can build both entry points.
+
+In `thumbnail.worker.ts` register the input and output codecs.
+
+```ts
+import { createImageLibrary } from 'purejsimage/browser'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { serveImageWorker } from 'purejsimage/worker'
+
+serveImageWorker(createImageLibrary([jpegCodec, pngCodec]))
+```
+
+On the page, reuse the client for successive files. Call `client.close()`
+when the page or component no longer needs it.
+
+```ts
+import { createImageWorker } from 'purejsimage/worker'
+
+const client = createImageWorker(
+  () => new Worker(new URL('./thumbnail.worker.ts', import.meta.url), { type: 'module' }),
+)
+
+export function thumbnail(file: File, signal: AbortSignal) {
+  return client.run(
+    file,
+    { resize: { width: 800, withoutEnlargement: true }, format: 'jpeg', quality: 80 },
+    { signal, onProgress: stage => console.log(stage) },
+  )
+}
+```
+
+The result is a `Uint8Array`. Jobs can crop, then resize by width or height
+or both. Resize accepts `fit`, `kernel` and `withoutEnlargement`. Output
+formats are JPEG, PNG, WebP and AVIF when registered in the worker. Use
+`quality` for JPEG, WebP or AVIF. The worker runs one pipeline at a time.
+It does not enable parallel codec execution.
+
+- `File` and `Blob` are immutable. Byte arrays and buffers are copied when
+  accepted. Only the visible bytes of a view are copied.
+- Pass `{ transfer: true }` as the third argument with an `ArrayBuffer` or
+  a `Uint8Array` covering an entire transferable buffer. All views detach
+  immediately, even when queued. Cancellation and failure do not return
+  ownership. An already aborted request or a full queue leaves bytes intact.
+  The worker transfers the output buffer back.
+- Progress stages are `opening`, `processing` and `writing` (first output
+  chunk). Aborting a queued request removes it. Aborting active work
+  terminates the worker so a synchronous codec can stop. A crash or timeout
+  also discards the worker. The factory must return a fresh worker on each
+  call. Other queued requests continue. Closing rejects all pending requests.
+- The client accepts two waiting jobs by default. Set `maxQueuedJobs` to 0
+  to reject work while busy. The default active `timeoutMs` is 120,000.
+  `maxInputBytes` defaults to 32 MiB per job. The default queue can hold
+  up to 64 MiB of waiting input plus one active job.
+- In the worker, `serveImageWorker(library, { limits, maxOutputBytes })`
+  sets independent limits. Defaults are 32 MiB of input, 16,777,216 pixels,
+  64 MiB of decoded samples and 32 MiB of encoded output. Set both input
+  limits to accept larger files. Output chunks and the final buffer can
+  coexist, using up to twice the encoded size. Codec scratch, internal
+  compressed data and browser overhead are additional. These limits
+  cannot cap the browser process's total memory.
+
+See the [browser comparison](benchmark/ordinary/README.md#browser-thumbnail)
+for the same 12 MP JPEG resized to 800 pixels on the page and in a worker.
 
 ## Compatibility coverage
 

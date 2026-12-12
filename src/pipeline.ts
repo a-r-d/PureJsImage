@@ -255,7 +255,7 @@ export interface WebpEncodeOptions {
   lowMemory?: boolean
   /** Lossless VP8L output. Required when nearLossless is set. */
   lossless?: boolean
-  /** Encoder search effort from 0 (fastest) through 6 (smallest). */
+  /** Lossless search effort 0–6. Lossy effort 6 checks more predictors and adjusts quantization and filtering. */
   effort?: number
   /** VP8L near-lossless preprocessing quality from 0 (strongest) through 100 (off). */
   nearLossless?: number

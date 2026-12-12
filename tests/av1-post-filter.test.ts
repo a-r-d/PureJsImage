@@ -20,6 +20,7 @@ import {
   applyAv1LoopRestoration,
 } from '../src/codecs/av1-post-filter.ts'
 import { av1InverseQuantizationMatrix } from '../src/codecs/av1-qmatrix.ts'
+import { inverseTransform } from '../src/codecs/av1-transform.ts'
 import { inspectAvifBitstreams } from '../src/codecs/avif.ts'
 import { MemorySource } from '../src/source.ts'
 
@@ -559,6 +560,37 @@ describe('AV1 post-reconstruction filters', () => {
     expect(output.every((plane) => plane.data.every((sample) => sample <= 1_023))).toBe(true)
   })
 
+  it('matches the general self-guided filter with extreme weights and partial stripes', async () => {
+    const { header: source } = await decodeFixture('post-filter-wiener-sgr-66x70.avif')
+    const header = restorationHeader(source, 101, 99, 64, 2)
+    const state: Av1PostFilterState = { ...createPostFilterState(101, 99, 64, 2), bitDepth: 8 }
+    const wide = createFilterPlanes(101, 99)
+    for (const plane of wide) {
+      for (let i = 0; i < plane.data.length; i += 1) {
+        plane.data[i] = (i % plane.width < 53 ? 0 : 240) + (i % 16)
+      }
+    }
+    const bytes = (plane: Av1FilterPlane): Av1FilterPlane => ({
+      ...plane,
+      data: Uint8Array.from(plane.data),
+    })
+    const narrow = [bytes(wide[0]), bytes(wide[1]), bytes(wide[2])] as const
+    for (const set of [0, 9, 10, 14]) {
+      for (const plane of state.restoration) {
+        plane.sgrSets.fill(set)
+        for (let i = 0; i < plane.sgrXqd.length; i += 2) {
+          plane.sgrXqd[i] = set === 10 ? 0 : -96
+          plane.sgrXqd[i + 1] = set === 14 ? 95 : -32
+        }
+      }
+      const expected = applyAv1LoopRestoration(wide, wide, header, state)
+      const actual = applyAv1LoopRestoration(narrow, narrow, header, state)
+      for (const index of [0, 1, 2] as const) {
+        expect(actual[index].data).toEqual(Uint8Array.from(expected[index].data))
+      }
+    }
+  })
+
   it('rejects invalid restoration unit sizes before restoration-state allocation', async () => {
     const { frame, sequence } = await decodeFixture('post-filter-wiener-sgr-66x70.avif')
     const invalidFrame: Av1Frame = {
@@ -585,6 +617,19 @@ describe('AV1 post-reconstruction filters', () => {
 })
 
 describe('AV1 quantization matrices', () => {
+  it('transforms the last unpaired row like a zero-padded block', async () => {
+    const { header } = await decodeFixture('post-filter-wiener-sgr-66x70.avif')
+    for (const activeRows of [3, 5, 7]) {
+      const coefficients = new Int32Array(64)
+      for (let i = 0; i < activeRows * 8; i += 1) coefficients[i] = (i % 7) - 3
+      for (const type of [0, 1, 2, 3]) {
+        const expected = inverseTransform(coefficients, 8, 8, type, 0, header, 64, 8).slice()
+        const actual = inverseTransform(coefficients, 8, 8, type, 0, header, 64, 8, activeRows)
+        expect(actual).toEqual(expected)
+      }
+    }
+  })
+
   it('exposes the normative luma weights and flat level', () => {
     expect(Array.from(av1InverseQuantizationMatrix(0, 0, 4, 4) ?? [])).toEqual([
       32, 43, 73, 97, 43, 67, 94, 110, 73, 94, 137, 150, 97, 110, 150, 200,

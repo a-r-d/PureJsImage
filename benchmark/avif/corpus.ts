@@ -10,8 +10,10 @@ export interface AvifFixture {
   readonly url: string
   readonly sourcePage: string
   readonly expected: {
+    /** Coded dimensions. The ordinary pipeline applies the clean aperture when present. */
     readonly width: number
     readonly height: number
+    readonly display?: { readonly width: number; readonly height: number }
     readonly bitDepth: number
     readonly chromaSubsampling: AvifChroma
     readonly codecProfile: number
@@ -46,6 +48,7 @@ export const avifFixtures: readonly AvifFixture[] = [
   fixture('android_jni/avifandroidjni/src/androidTest/assets/avif/blue-and-magenta-crop.avif', {
     width: 320,
     height: 280,
+    display: { width: 180, height: 100 },
     bitDepth: 8,
     chromaSubsampling: '444',
     codecProfile: 1,

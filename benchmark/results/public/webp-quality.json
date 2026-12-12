@@ -1,0 +1,4626 @@
+{
+  "createdAt": "2026-12-12T05:48:21.210Z",
+  "node": "v24.16.0",
+  "os": "7.0.0-44-generic",
+  "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
+  "sharp": "0.35.5",
+  "libwebp": "1.6.0",
+  "jsquash": "1.5.0",
+  "metricSha256": "820f6a08b46335000c0e2cd8c1c0baef5d343d8717a28682a100f5ee60278740",
+  "inputs": [
+    {
+      "id": "tundra-4000x3000",
+      "path": "benchmark/corpus/files/tundra-4000x3000.jpg",
+      "sha256": "af55711534d744a385a805d7c0ff20c7e32c19f9fb886b468b078af24ddb8ab6",
+      "width": 800
+    },
+    {
+      "id": "old-faithful-6000x4000",
+      "path": "benchmark/corpus/files/old-faithful-6000x4000.jpg",
+      "sha256": "6d1611a3d31daafe507ffd4f35abdf4376fa95bcb8c4a1bc496ad21e67844298",
+      "width": 800
+    },
+    {
+      "id": "portrait-2400x3000",
+      "path": "benchmark/corpus/files/portrait-2400x3000.jpg",
+      "sha256": "2fe7a8ff672e9bbf5ffc63acc2f3c55946cf687e7a2db14d686b7494ad0c4679",
+      "width": 800
+    },
+    {
+      "id": "transparent-logo-1200x480",
+      "path": "benchmark/corpus/files/transparent-logo-1200x480.png",
+      "sha256": "9c8a0d21e5094ca6080068ddc0bed3d2b0b660b4ad11535605a82b8086340d4b",
+      "width": 600
+    },
+    {
+      "id": "text",
+      "path": "benchmark/fixtures/jpegxl/pr35-holdout/workbench-screen.png",
+      "width": 640,
+      "sha256": "f1ebc3d9a8ef300ad2008a157d6c5c42e7e020690cc009bada64a873088088ab"
+    },
+    {
+      "id": "lines",
+      "width": 513
+    }
+  ],
+  "measurements": [
+    {
+      "id": "tundra-4000x3000",
+      "engine": "default",
+      "width": 800,
+      "height": 600,
+      "rgbaSha256": "c958b7c4078c822e18cad39587cbe6caacf8cc829c1c643ba4e4606a600c6bf2",
+      "bytesAt70": 122599,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 19818,
+          "ssimulacra2": -1.10508949,
+          "maxAlphaError": 0,
+          "ms": [
+            31.898285000000016,
+            29.41417199999995,
+            26.879732999999987
+          ],
+          "peakRss": 124321792,
+          "sha256": "84ccde65c01059da697dea3e02ad8c621a26efd1f49dbbac020e4501e4920d92"
+        },
+        {
+          "setting": 40,
+          "bytes": 41226,
+          "ssimulacra2": 27.64882112,
+          "maxAlphaError": 0,
+          "ms": [
+            29.86021599999998,
+            30.299101000000007,
+            29.802003000000013
+          ],
+          "peakRss": 126267392,
+          "sha256": "7773375a606c069a2542ec3ea3583e2aeae95532de8413d2e7e8a636643e327b"
+        },
+        {
+          "setting": 50,
+          "bytes": 57176,
+          "ssimulacra2": 39.96822221,
+          "maxAlphaError": 0,
+          "ms": [
+            37.80011999999999,
+            37.10363699999999,
+            34.70002099999999
+          ],
+          "peakRss": 127451136,
+          "sha256": "db4281a1222bce40d5ef76c2a0bbdb770597ea2e542b18353bc526cf64dea007"
+        },
+        {
+          "setting": 60,
+          "bytes": 79254,
+          "ssimulacra2": 53.5604172,
+          "maxAlphaError": 0,
+          "ms": [
+            41.59164199999998,
+            41.20832399999995,
+            40.83009400000003
+          ],
+          "peakRss": 128483328,
+          "sha256": "be02c082e25c3c7c6583f05a2eaf10911695be155ce18ef008e4e6ebf27038e3"
+        },
+        {
+          "setting": 75,
+          "bytes": 115230,
+          "ssimulacra2": 68.06089071,
+          "maxAlphaError": 0,
+          "ms": [
+            50.671381,
+            49.20865200000003,
+            56.516682999999944
+          ],
+          "peakRss": 129236992,
+          "sha256": "4d795512fe801562d5873be5fed8d317d75d4b5c3983cca971706be1c27f1a6d"
+        },
+        {
+          "setting": 80,
+          "bytes": 132750,
+          "ssimulacra2": 72.48859846,
+          "maxAlphaError": 0,
+          "ms": [
+            53.055971,
+            52.09340099999997,
+            52.67281799999989
+          ],
+          "peakRss": 129249280,
+          "sha256": "f01032faa6ef7efe081d5908dd9c4685088948506e1493cfa30bce8773c2d8ae"
+        },
+        {
+          "setting": 90,
+          "bytes": 190722,
+          "ssimulacra2": 81.32269555,
+          "maxAlphaError": 0,
+          "ms": [
+            62.90294099999994,
+            61.58592999999996,
+            61.54306199999996
+          ],
+          "peakRss": 129331200,
+          "sha256": "60b3526b8dd15938487d127686cf4a6c74b4dc965321590bc0cf9b31e733b290"
+        },
+        {
+          "setting": 95,
+          "bytes": 256762,
+          "ssimulacra2": 86.53602207,
+          "maxAlphaError": 0,
+          "ms": [
+            70.175162,
+            70.36090999999988,
+            70.07525200000009
+          ],
+          "peakRss": 129351680,
+          "sha256": "47918922f25097bb4e55a5b27258e268ecf5f71310793ff18d022952619ae521"
+        },
+        {
+          "setting": 100,
+          "bytes": 433618,
+          "ssimulacra2": 90.58719782,
+          "maxAlphaError": 0,
+          "ms": [
+            89.5849619999999,
+            89.4021929999999,
+            89.31639500000006
+          ],
+          "peakRss": 129351680,
+          "sha256": "70bd51c8a56715bbff7abec8aef6dd90c5142d81d19095124a896bc824859042"
+        }
+      ]
+    },
+    {
+      "id": "tundra-4000x3000",
+      "engine": "default-low",
+      "width": 800,
+      "height": 600,
+      "rgbaSha256": "c958b7c4078c822e18cad39587cbe6caacf8cc829c1c643ba4e4606a600c6bf2",
+      "bytesAt70": 122665,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 19884,
+          "ssimulacra2": -1.10508949,
+          "maxAlphaError": 0,
+          "ms": [
+            29.021829999999994,
+            33.74943000000002,
+            24.765667000000008
+          ],
+          "peakRss": 124854272,
+          "sha256": "1b8b988c807c9d5e82f0940513bee95e523dace9bd865a69a9c52390ab050899"
+        },
+        {
+          "setting": 40,
+          "bytes": 41294,
+          "ssimulacra2": 27.64882112,
+          "maxAlphaError": 0,
+          "ms": [
+            31.762338,
+            29.842912000000013,
+            29.731956000000025
+          ],
+          "peakRss": 126959616,
+          "sha256": "1fd25a87a11577214e11ed7952f252b6d451bbc80b42ce7491905b1b373535a9"
+        },
+        {
+          "setting": 50,
+          "bytes": 57242,
+          "ssimulacra2": 39.96822221,
+          "maxAlphaError": 0,
+          "ms": [
+            37.536001999999996,
+            37.81341299999997,
+            35.430697000000066
+          ],
+          "peakRss": 127414272,
+          "sha256": "f9de809b55980d4cf9cbbccd09caa014f4b2b4c0a3f146e3c2b1846c0c2ba07b"
+        },
+        {
+          "setting": 60,
+          "bytes": 79320,
+          "ssimulacra2": 53.5604172,
+          "maxAlphaError": 0,
+          "ms": [
+            41.312498000000005,
+            41.09408599999995,
+            41.234770000000026
+          ],
+          "peakRss": 127590400,
+          "sha256": "b4ad6162bcd672e76bc1868f8277e6af4c07d89cea992b86c1fee91c98aaeb8d"
+        },
+        {
+          "setting": 75,
+          "bytes": 115296,
+          "ssimulacra2": 68.06089071,
+          "maxAlphaError": 0,
+          "ms": [
+            49.66367100000002,
+            49.635226999999986,
+            49.29525100000001
+          ],
+          "peakRss": 127598592,
+          "sha256": "bc7614f98ddcaac66594a8ebcb36f93b53129b35a69cdef3874ffeae342ff5fc"
+        },
+        {
+          "setting": 80,
+          "bytes": 132816,
+          "ssimulacra2": 72.48859846,
+          "maxAlphaError": 0,
+          "ms": [
+            52.791432999999984,
+            52.308959999999956,
+            52.422447000000034
+          ],
+          "peakRss": 127619072,
+          "sha256": "1d0da0e16d42cd1fcfdd5f960985901614fe0f1b06d7e72612e2ee853ee9d67d"
+        },
+        {
+          "setting": 90,
+          "bytes": 190788,
+          "ssimulacra2": 81.32269555,
+          "maxAlphaError": 0,
+          "ms": [
+            62.910356999999976,
+            61.22485699999993,
+            61.658300000000054
+          ],
+          "peakRss": 127696896,
+          "sha256": "efe5d21bc59eec2d775d6cd03080ebda19e934a59d8507eeb12d83680aab5726"
+        },
+        {
+          "setting": 95,
+          "bytes": 256830,
+          "ssimulacra2": 86.53602207,
+          "maxAlphaError": 0,
+          "ms": [
+            70.0951869999999,
+            70.26366499999995,
+            72.51764600000001
+          ],
+          "peakRss": 128413696,
+          "sha256": "d72fc47452c3c561357f53866492396965b9d51b322145320e83dd9f9d0ebfa0"
+        },
+        {
+          "setting": 100,
+          "bytes": 433618,
+          "ssimulacra2": 90.58719782,
+          "maxAlphaError": 0,
+          "ms": [
+            89.96704399999999,
+            90.98817899999995,
+            89.82160199999998
+          ],
+          "peakRss": 131231744,
+          "sha256": "70bd51c8a56715bbff7abec8aef6dd90c5142d81d19095124a896bc824859042"
+        }
+      ]
+    },
+    {
+      "id": "tundra-4000x3000",
+      "engine": "effort6",
+      "width": 800,
+      "height": 600,
+      "rgbaSha256": "c958b7c4078c822e18cad39587cbe6caacf8cc829c1c643ba4e4606a600c6bf2",
+      "bytesAt70": 114296,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 18296,
+          "ssimulacra2": 4.9430594,
+          "maxAlphaError": 0,
+          "ms": [
+            33.325773999999996,
+            30.265687000000014,
+            27.487721999999962
+          ],
+          "peakRss": 123289600,
+          "sha256": "44859e85f7004073af1cc0fe90b194d0ef1968b369ca28c4cb05fd8ae7748f5d"
+        },
+        {
+          "setting": 40,
+          "bytes": 35824,
+          "ssimulacra2": 29.88383339,
+          "maxAlphaError": 0,
+          "ms": [
+            31.890176999999994,
+            32.72049000000004,
+            31.694345999999996
+          ],
+          "peakRss": 125100032,
+          "sha256": "ae1e581855f68b9db0cd999a7970269d9a1ca846f3894513eb89f209063a3138"
+        },
+        {
+          "setting": 50,
+          "bytes": 52574,
+          "ssimulacra2": 42.59621056,
+          "maxAlphaError": 0,
+          "ms": [
+            39.89299199999999,
+            37.60795099999996,
+            37.00079799999992
+          ],
+          "peakRss": 125894656,
+          "sha256": "6ba39999f92eeff7a61ea80bf70d6503dd2da57cbfee7de1adb1a31f0276f16a"
+        },
+        {
+          "setting": 60,
+          "bytes": 70406,
+          "ssimulacra2": 53.42154542,
+          "maxAlphaError": 0,
+          "ms": [
+            45.16395,
+            43.204538999999954,
+            44.59694000000002
+          ],
+          "peakRss": 127512576,
+          "sha256": "27cc7bd7e870e5b81ade074ccd87b4016c635d77db44f61dd15c266b69a029a3"
+        },
+        {
+          "setting": 75,
+          "bytes": 105878,
+          "ssimulacra2": 67.97994955,
+          "maxAlphaError": 0,
+          "ms": [
+            52.49802199999999,
+            53.42111999999997,
+            53.68594900000005
+          ],
+          "peakRss": 127983616,
+          "sha256": "e6e2afd41b7a3246ca9c5a707c7c4704d4a51e0656781e59a3c80759f2ed040e"
+        },
+        {
+          "setting": 80,
+          "bytes": 125324,
+          "ssimulacra2": 72.43199896,
+          "maxAlphaError": 0,
+          "ms": [
+            56.53802399999995,
+            56.89675399999999,
+            56.619980000000055
+          ],
+          "peakRss": 127987712,
+          "sha256": "ec2463886784eac35ae85d850f361ea87795984eceea7459e00b1b2aed45baf7"
+        },
+        {
+          "setting": 90,
+          "bytes": 183026,
+          "ssimulacra2": 80.53171836,
+          "maxAlphaError": 0,
+          "ms": [
+            67.297008,
+            65.91526900000008,
+            73.58966799999985
+          ],
+          "peakRss": 128020480,
+          "sha256": "5a2a04cf031a111be3514fe099604b1593428575a096dc24cf9321164081fbc4"
+        },
+        {
+          "setting": 95,
+          "bytes": 238070,
+          "ssimulacra2": 85.53423656,
+          "maxAlphaError": 0,
+          "ms": [
+            72.8006489999998,
+            73.14435900000012,
+            73.84029400000009
+          ],
+          "peakRss": 128028672,
+          "sha256": "992af846285402784ed27c77a5c6fe9d3c4186688009a63b9b56433990e2b77a"
+        },
+        {
+          "setting": 100,
+          "bytes": 365622,
+          "ssimulacra2": 89.80487496,
+          "maxAlphaError": 0,
+          "ms": [
+            93.574163,
+            91.34156600000006,
+            92.9966280000001
+          ],
+          "peakRss": 128028672,
+          "sha256": "ed5bd950d0d4ae26b207031824a840b3ceeb7060ac169a8cc743823a5a217297"
+        }
+      ]
+    },
+    {
+      "id": "tundra-4000x3000",
+      "engine": "effort6-low",
+      "width": 800,
+      "height": 600,
+      "rgbaSha256": "c958b7c4078c822e18cad39587cbe6caacf8cc829c1c643ba4e4606a600c6bf2",
+      "bytesAt70": 114363,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 18362,
+          "ssimulacra2": 4.9430594,
+          "maxAlphaError": 0,
+          "ms": [
+            33.005333999999976,
+            33.09213900000003,
+            24.970880000000022
+          ],
+          "peakRss": 124669952,
+          "sha256": "8fed6a041d3548b73981e245b7680c69dd9682b34ab90a72d5cac21b8b61d51f"
+        },
+        {
+          "setting": 40,
+          "bytes": 35890,
+          "ssimulacra2": 29.88383339,
+          "maxAlphaError": 0,
+          "ms": [
+            34.25214299999999,
+            31.66099600000001,
+            31.518991000000028
+          ],
+          "peakRss": 127770624,
+          "sha256": "9732bddf6afe56ac69fbdac9147f11ea31044e395c573a6163820b6b4fe43c7d"
+        },
+        {
+          "setting": 50,
+          "bytes": 52640,
+          "ssimulacra2": 42.59621056,
+          "maxAlphaError": 0,
+          "ms": [
+            40.375787,
+            36.895445999999936,
+            38.548321999999985
+          ],
+          "peakRss": 128446464,
+          "sha256": "286cc30a296cb0aa2477ce339c217cf46ca2203043c31db287705cf228a44ec4"
+        },
+        {
+          "setting": 60,
+          "bytes": 70470,
+          "ssimulacra2": 53.42154542,
+          "maxAlphaError": 0,
+          "ms": [
+            43.51608800000008,
+            44.82984500000009,
+            43.02917200000002
+          ],
+          "peakRss": 128462848,
+          "sha256": "66bedbfa4dbbb6d6bfb78c3918dac7f32f9c03cfe093206565f899e9be92c51c"
+        },
+        {
+          "setting": 75,
+          "bytes": 105944,
+          "ssimulacra2": 67.97994955,
+          "maxAlphaError": 0,
+          "ms": [
+            56.43120399999998,
+            52.768141000000014,
+            53.27615000000003
+          ],
+          "peakRss": 128462848,
+          "sha256": "f37ca5b0c464a2f3d2a97bf2ffcd7400eaf5a1641adfeacb5da480637e7067d1"
+        },
+        {
+          "setting": 80,
+          "bytes": 125390,
+          "ssimulacra2": 72.43199896,
+          "maxAlphaError": 0,
+          "ms": [
+            56.37168399999996,
+            57.075668000000064,
+            56.77554299999997
+          ],
+          "peakRss": 128462848,
+          "sha256": "8c0b45b2388f2f39807267b2500a7e95f021ae9e1355b8e2c958edfcb0e0c81e"
+        },
+        {
+          "setting": 90,
+          "bytes": 183092,
+          "ssimulacra2": 80.53171836,
+          "maxAlphaError": 0,
+          "ms": [
+            66.97200299999997,
+            65.89332600000012,
+            66.00672399999985
+          ],
+          "peakRss": 128479232,
+          "sha256": "7231bf6d5dbc7a60e4f7e665a178ec361108dc7467ad01188f5d5ca072040220"
+        },
+        {
+          "setting": 95,
+          "bytes": 238138,
+          "ssimulacra2": 85.53423656,
+          "maxAlphaError": 0,
+          "ms": [
+            73.04776100000004,
+            73.05343600000015,
+            75.71874200000002
+          ],
+          "peakRss": 128483328,
+          "sha256": "13c6fd5107bbe6fa83e6c71c6b5a78827e907ea1f7d1690f6a5259c23c461968"
+        },
+        {
+          "setting": 100,
+          "bytes": 365622,
+          "ssimulacra2": 89.80487496,
+          "maxAlphaError": 0,
+          "ms": [
+            92.59446400000002,
+            91.46916899999997,
+            91.29587599999991
+          ],
+          "peakRss": 128483328,
+          "sha256": "ed5bd950d0d4ae26b207031824a840b3ceeb7060ac169a8cc743823a5a217297"
+        }
+      ]
+    },
+    {
+      "id": "tundra-4000x3000",
+      "engine": "sharp",
+      "width": 800,
+      "height": 600,
+      "rgbaSha256": "c958b7c4078c822e18cad39587cbe6caacf8cc829c1c643ba4e4606a600c6bf2",
+      "bytesAt70": 110615,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 46670,
+          "ssimulacra2": 33.8550774,
+          "maxAlphaError": 0,
+          "ms": [
+            43.48720399999999,
+            43.16782899999998,
+            42.72234999999998
+          ],
+          "peakRss": 108175360,
+          "sha256": "e672edc95aa34e9c9aec756b0e2de6e9c6a0b45679c28722089b43fb6e9a1f14"
+        },
+        {
+          "setting": 40,
+          "bytes": 73526,
+          "ssimulacra2": 53.86980318,
+          "maxAlphaError": 0,
+          "ms": [
+            47.040576999999985,
+            47.792666,
+            47.30613100000005
+          ],
+          "peakRss": 111165440,
+          "sha256": "b25c36faa29abb3c8ba21d931a8a572ab955cb1469a6ec0ae1eb1e11773ed49c"
+        },
+        {
+          "setting": 50,
+          "bytes": 84270,
+          "ssimulacra2": 58.88718585,
+          "maxAlphaError": 0,
+          "ms": [
+            49.21723400000002,
+            48.376441,
+            49.581710000000044
+          ],
+          "peakRss": 113090560,
+          "sha256": "03ee57d3e52420c87490decb5c116b003ef880fe4e3e3b33f853df7ab1a9f76a"
+        },
+        {
+          "setting": 60,
+          "bytes": 94358,
+          "ssimulacra2": 64.47832306,
+          "maxAlphaError": 0,
+          "ms": [
+            49.60624999999993,
+            50.53699699999993,
+            50.40007400000002
+          ],
+          "peakRss": 113467392,
+          "sha256": "5399daf2c2fa053fd1cb7737ee07e612f8c06700e7c69629acb75b93af542297"
+        },
+        {
+          "setting": 75,
+          "bytes": 112678,
+          "ssimulacra2": 70.6419185,
+          "maxAlphaError": 0,
+          "ms": [
+            53.46988500000009,
+            53.165561000000025,
+            53.77526999999998
+          ],
+          "peakRss": 115281920,
+          "sha256": "f6f8d5a78c846049134d48d6a88cb8c8f48d903ddb54f6a3ee8dc5ea13e18ee2"
+        },
+        {
+          "setting": 80,
+          "bytes": 131344,
+          "ssimulacra2": 75.86659794,
+          "maxAlphaError": 0,
+          "ms": [
+            55.09837700000003,
+            55.64516100000003,
+            55.59383600000001
+          ],
+          "peakRss": 117276672,
+          "sha256": "229c3d118a92cdec822b7eb246886eb8426579ee9a7f1b2d3c242a0dd0036d0c"
+        },
+        {
+          "setting": 90,
+          "bytes": 194228,
+          "ssimulacra2": 85.15953865,
+          "maxAlphaError": 0,
+          "ms": [
+            63.56653499999993,
+            64.83070399999997,
+            64.37888399999997
+          ],
+          "peakRss": 121524224,
+          "sha256": "3688393d0a4eca1f917ac5555c6da38f80cee9c786a3e0c31dd03606a18c7923"
+        },
+        {
+          "setting": 95,
+          "bytes": 252094,
+          "ssimulacra2": 88.68107441,
+          "maxAlphaError": 0,
+          "ms": [
+            70.48898099999997,
+            72.03241600000001,
+            72.35836100000006
+          ],
+          "peakRss": 128290816,
+          "sha256": "59e99c368e61891e5801d4f0ea21c1a6fd68a14bdf6a5415cbf2c5668538c6d8"
+        },
+        {
+          "setting": 100,
+          "bytes": 321730,
+          "ssimulacra2": 90.06377047,
+          "maxAlphaError": 0,
+          "ms": [
+            78.40966600000002,
+            77.85424899999998,
+            78.52742700000022
+          ],
+          "peakRss": 134197248,
+          "sha256": "4e001c51944d0233188a5ecdda8cfd6bc85ea6cf973aeb251b735f28cc838cd6"
+        }
+      ]
+    },
+    {
+      "id": "tundra-4000x3000",
+      "engine": "jsquash",
+      "width": 800,
+      "height": 600,
+      "rgbaSha256": "c958b7c4078c822e18cad39587cbe6caacf8cc829c1c643ba4e4606a600c6bf2",
+      "bytesAt70": 110615,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 46670,
+          "ssimulacra2": 33.8550774,
+          "maxAlphaError": 0,
+          "ms": [
+            91.24021199999999,
+            91.40756099999999,
+            91.23523999999998
+          ],
+          "peakRss": 107675648,
+          "sha256": "e672edc95aa34e9c9aec756b0e2de6e9c6a0b45679c28722089b43fb6e9a1f14"
+        },
+        {
+          "setting": 40,
+          "bytes": 73526,
+          "ssimulacra2": 53.86980318,
+          "maxAlphaError": 0,
+          "ms": [
+            101.89677500000005,
+            101.99868000000004,
+            102.06242399999996
+          ],
+          "peakRss": 108601344,
+          "sha256": "b25c36faa29abb3c8ba21d931a8a572ab955cb1469a6ec0ae1eb1e11773ed49c"
+        },
+        {
+          "setting": 50,
+          "bytes": 84270,
+          "ssimulacra2": 58.88718585,
+          "maxAlphaError": 0,
+          "ms": [
+            105.41829100000007,
+            105.37054999999998,
+            105.141388
+          ],
+          "peakRss": 108609536,
+          "sha256": "03ee57d3e52420c87490decb5c116b003ef880fe4e3e3b33f853df7ab1a9f76a"
+        },
+        {
+          "setting": 60,
+          "bytes": 94358,
+          "ssimulacra2": 64.47832306,
+          "maxAlphaError": 0,
+          "ms": [
+            107.08967800000005,
+            107.64354900000012,
+            109.84268099999986
+          ],
+          "peakRss": 108625920,
+          "sha256": "5399daf2c2fa053fd1cb7737ee07e612f8c06700e7c69629acb75b93af542297"
+        },
+        {
+          "setting": 75,
+          "bytes": 112678,
+          "ssimulacra2": 70.6419185,
+          "maxAlphaError": 0,
+          "ms": [
+            111.40414200000009,
+            111.6253099999999,
+            110.88803700000017
+          ],
+          "peakRss": 108625920,
+          "sha256": "f6f8d5a78c846049134d48d6a88cb8c8f48d903ddb54f6a3ee8dc5ea13e18ee2"
+        },
+        {
+          "setting": 80,
+          "bytes": 131344,
+          "ssimulacra2": 75.86659794,
+          "maxAlphaError": 0,
+          "ms": [
+            113.438625,
+            113.58792000000017,
+            117.36574700000028
+          ],
+          "peakRss": 108634112,
+          "sha256": "229c3d118a92cdec822b7eb246886eb8426579ee9a7f1b2d3c242a0dd0036d0c"
+        },
+        {
+          "setting": 90,
+          "bytes": 194228,
+          "ssimulacra2": 85.15953865,
+          "maxAlphaError": 0,
+          "ms": [
+            120.89866699999993,
+            120.43963299999996,
+            120.69489599999997
+          ],
+          "peakRss": 110972928,
+          "sha256": "3688393d0a4eca1f917ac5555c6da38f80cee9c786a3e0c31dd03606a18c7923"
+        },
+        {
+          "setting": 95,
+          "bytes": 252094,
+          "ssimulacra2": 88.68107441,
+          "maxAlphaError": 0,
+          "ms": [
+            126.08348699999988,
+            125.32407400000011,
+            125.6845159999998
+          ],
+          "peakRss": 113545216,
+          "sha256": "59e99c368e61891e5801d4f0ea21c1a6fd68a14bdf6a5415cbf2c5668538c6d8"
+        },
+        {
+          "setting": 100,
+          "bytes": 321730,
+          "ssimulacra2": 90.06377047,
+          "maxAlphaError": 0,
+          "ms": [
+            131.4235880000001,
+            130.75366200000008,
+            130.4819080000002
+          ],
+          "peakRss": 116785152,
+          "sha256": "4e001c51944d0233188a5ecdda8cfd6bc85ea6cf973aeb251b735f28cc838cd6"
+        }
+      ]
+    },
+    {
+      "id": "old-faithful-6000x4000",
+      "engine": "default",
+      "width": 800,
+      "height": 533,
+      "rgbaSha256": "a1cfb2d24e6f3c75c2ddc09cc50c3b59e618332e0a6f0d13a79e3ccdbbe13d78",
+      "bytesAt70": 57994,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 12584,
+          "ssimulacra2": 19.33192621,
+          "maxAlphaError": 0,
+          "ms": [
+            32.04136100000002,
+            25.456322999999998,
+            23.573032000000012
+          ],
+          "peakRss": 123396096,
+          "sha256": "b72425a4b778e0868c775ffe33b26d3a0f9c7c8efeaa2a62cac4bed73c803d93"
+        },
+        {
+          "setting": 40,
+          "bytes": 21950,
+          "ssimulacra2": 40.58629403,
+          "maxAlphaError": 0,
+          "ms": [
+            28.361429999999984,
+            29.33153599999997,
+            24.054281000000003
+          ],
+          "peakRss": 126296064,
+          "sha256": "9e474336aca0da9a409b26f0e3ad65ad713fad4b05f94caf70e367f49c92de7a"
+        },
+        {
+          "setting": 50,
+          "bytes": 29032,
+          "ssimulacra2": 49.65259866,
+          "maxAlphaError": 0,
+          "ms": [
+            27.705996999999968,
+            26.44538799999998,
+            26.320110999999997
+          ],
+          "peakRss": 126296064,
+          "sha256": "455d941b21b282a11a794b57f5c004b8f720b8041edee4f03da978d337344a4e"
+        },
+        {
+          "setting": 60,
+          "bytes": 40304,
+          "ssimulacra2": 60.2209337,
+          "maxAlphaError": 0,
+          "ms": [
+            30.63169799999997,
+            31.109831999999983,
+            30.52606299999991
+          ],
+          "peakRss": 128135168,
+          "sha256": "a44627f83d2cf14ece314e9327f54bec80b8ef8515223df6478f38b49e48a8df"
+        },
+        {
+          "setting": 75,
+          "bytes": 61056,
+          "ssimulacra2": 71.38251407,
+          "maxAlphaError": 0,
+          "ms": [
+            38.10136299999999,
+            35.8219170000001,
+            36.405189000000064
+          ],
+          "peakRss": 128933888,
+          "sha256": "4ffb1c6760f6126f537f184d99d78b35f6d70a9c2554ed4241aecae325e22008"
+        },
+        {
+          "setting": 80,
+          "bytes": 71156,
+          "ssimulacra2": 74.73023676,
+          "maxAlphaError": 0,
+          "ms": [
+            38.27942099999996,
+            38.407242999999994,
+            38.14274799999998
+          ],
+          "peakRss": 128933888,
+          "sha256": "d05549fa5e33e81ae7822e2eb596af3d81df6af5c037284bf09472a36a9eaa2e"
+        },
+        {
+          "setting": 90,
+          "bytes": 107532,
+          "ssimulacra2": 82.17161863,
+          "maxAlphaError": 0,
+          "ms": [
+            49.98783299999991,
+            46.56354800000008,
+            47.086591
+          ],
+          "peakRss": 128933888,
+          "sha256": "b2ffbf2865406743f9bd4092a40bd63df0573e3a8f57ae36314756ece164fedf"
+        },
+        {
+          "setting": 95,
+          "bytes": 163588,
+          "ssimulacra2": 86.86147566,
+          "maxAlphaError": 0,
+          "ms": [
+            54.21203400000002,
+            54.49633300000005,
+            53.96959200000015
+          ],
+          "peakRss": 128946176,
+          "sha256": "682d29dec16a6b3d6a2c433778b7eef5c9470ce1f73c111cfa7c17a237cef643"
+        },
+        {
+          "setting": 100,
+          "bytes": 283486,
+          "ssimulacra2": 89.69333892,
+          "maxAlphaError": 0,
+          "ms": [
+            70.16073499999993,
+            70.3942300000001,
+            70.19355799999994
+          ],
+          "peakRss": 128946176,
+          "sha256": "32a7ed77d2aae72e8d501732fba1a9ad6e066ece2fab454f1fbeba147b920976"
+        }
+      ]
+    },
+    {
+      "id": "old-faithful-6000x4000",
+      "engine": "default-low",
+      "width": 800,
+      "height": 533,
+      "rgbaSha256": "a1cfb2d24e6f3c75c2ddc09cc50c3b59e618332e0a6f0d13a79e3ccdbbe13d78",
+      "bytesAt70": 57994,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 12584,
+          "ssimulacra2": 19.33192621,
+          "maxAlphaError": 0,
+          "ms": [
+            26.64201699999998,
+            23.246308000000028,
+            22.736374000000012
+          ],
+          "peakRss": 121348096,
+          "sha256": "b72425a4b778e0868c775ffe33b26d3a0f9c7c8efeaa2a62cac4bed73c803d93"
+        },
+        {
+          "setting": 40,
+          "bytes": 21950,
+          "ssimulacra2": 40.58629403,
+          "maxAlphaError": 0,
+          "ms": [
+            32.416067999999996,
+            24.238045999999997,
+            24.008894999999995
+          ],
+          "peakRss": 124223488,
+          "sha256": "9e474336aca0da9a409b26f0e3ad65ad713fad4b05f94caf70e367f49c92de7a"
+        },
+        {
+          "setting": 50,
+          "bytes": 29032,
+          "ssimulacra2": 49.65259866,
+          "maxAlphaError": 0,
+          "ms": [
+            26.688576000000012,
+            26.755021999999997,
+            26.293923000000007
+          ],
+          "peakRss": 124751872,
+          "sha256": "455d941b21b282a11a794b57f5c004b8f720b8041edee4f03da978d337344a4e"
+        },
+        {
+          "setting": 60,
+          "bytes": 40304,
+          "ssimulacra2": 60.2209337,
+          "maxAlphaError": 0,
+          "ms": [
+            30.378464000000008,
+            30.203082999999992,
+            30.02259499999991
+          ],
+          "peakRss": 125911040,
+          "sha256": "a44627f83d2cf14ece314e9327f54bec80b8ef8515223df6478f38b49e48a8df"
+        },
+        {
+          "setting": 75,
+          "bytes": 61056,
+          "ssimulacra2": 71.38251407,
+          "maxAlphaError": 0,
+          "ms": [
+            37.41102799999999,
+            35.487348,
+            35.46167700000001
+          ],
+          "peakRss": 126603264,
+          "sha256": "4ffb1c6760f6126f537f184d99d78b35f6d70a9c2554ed4241aecae325e22008"
+        },
+        {
+          "setting": 80,
+          "bytes": 71156,
+          "ssimulacra2": 74.73023676,
+          "maxAlphaError": 0,
+          "ms": [
+            38.55126299999995,
+            37.966237999999976,
+            38.51885800000002
+          ],
+          "peakRss": 126611456,
+          "sha256": "d05549fa5e33e81ae7822e2eb596af3d81df6af5c037284bf09472a36a9eaa2e"
+        },
+        {
+          "setting": 90,
+          "bytes": 107532,
+          "ssimulacra2": 82.17161863,
+          "maxAlphaError": 0,
+          "ms": [
+            47.35845299999994,
+            45.893395000000055,
+            45.48603700000001
+          ],
+          "peakRss": 126656512,
+          "sha256": "b2ffbf2865406743f9bd4092a40bd63df0573e3a8f57ae36314756ece164fedf"
+        },
+        {
+          "setting": 95,
+          "bytes": 163588,
+          "ssimulacra2": 86.86147566,
+          "maxAlphaError": 0,
+          "ms": [
+            54.069241000000034,
+            53.786652000000004,
+            53.82815100000016
+          ],
+          "peakRss": 126681088,
+          "sha256": "682d29dec16a6b3d6a2c433778b7eef5c9470ce1f73c111cfa7c17a237cef643"
+        },
+        {
+          "setting": 100,
+          "bytes": 283486,
+          "ssimulacra2": 89.69333892,
+          "maxAlphaError": 0,
+          "ms": [
+            69.49541599999998,
+            70.13932599999998,
+            69.51770499999998
+          ],
+          "peakRss": 126685184,
+          "sha256": "32a7ed77d2aae72e8d501732fba1a9ad6e066ece2fab454f1fbeba147b920976"
+        }
+      ]
+    },
+    {
+      "id": "old-faithful-6000x4000",
+      "engine": "effort6",
+      "width": 800,
+      "height": 533,
+      "rgbaSha256": "a1cfb2d24e6f3c75c2ddc09cc50c3b59e618332e0a6f0d13a79e3ccdbbe13d78",
+      "bytesAt70": 52760,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 12200,
+          "ssimulacra2": 24.07498399,
+          "maxAlphaError": 0,
+          "ms": [
+            30.550317000000007,
+            26.893752999999975,
+            21.732853999999975
+          ],
+          "peakRss": 125452288,
+          "sha256": "1adde7749c463d9c1cf09504cb5dc227ff0add5579880d1367e5ff677d3d2e2e"
+        },
+        {
+          "setting": 40,
+          "bytes": 19546,
+          "ssimulacra2": 41.03142562,
+          "maxAlphaError": 0,
+          "ms": [
+            25.462243,
+            26.099031000000025,
+            25.307581999999968
+          ],
+          "peakRss": 126726144,
+          "sha256": "4cab0841385cbce653fa23aa262a66e52b27621bbdca440d8ce8983eda98180d"
+        },
+        {
+          "setting": 50,
+          "bytes": 26444,
+          "ssimulacra2": 50.42505209,
+          "maxAlphaError": 0,
+          "ms": [
+            28.700249999999983,
+            28.925611000000004,
+            30.408860000000004
+          ],
+          "peakRss": 129269760,
+          "sha256": "df1d83ac475b4bd075e2f58864d62be0b47e79f35c07b33e270b2a06c85cd698"
+        },
+        {
+          "setting": 60,
+          "bytes": 34674,
+          "ssimulacra2": 59.15194182,
+          "maxAlphaError": 0,
+          "ms": [
+            32.27828200000005,
+            32.298096999999984,
+            32.654949999999985
+          ],
+          "peakRss": 129277952,
+          "sha256": "06cf13efc5d37bb61ce19a5968ae0bf3708334e2e6efef03e4da038ead5c5b6a"
+        },
+        {
+          "setting": 75,
+          "bytes": 53730,
+          "ssimulacra2": 70.47096059,
+          "maxAlphaError": 0,
+          "ms": [
+            39.33306200000004,
+            39.25151400000004,
+            38.58993500000008
+          ],
+          "peakRss": 129388544,
+          "sha256": "ac8ceae163ffe9cbed828c96735a1673b15803e55932da69850b667088f528e0"
+        },
+        {
+          "setting": 80,
+          "bytes": 64316,
+          "ssimulacra2": 74.44734462,
+          "maxAlphaError": 0,
+          "ms": [
+            42.351968000000056,
+            41.516102000000046,
+            41.793260999999916
+          ],
+          "peakRss": 129388544,
+          "sha256": "a7f639d16f5b7154f592a5da1f2922df4e96c42daddd3cafb9fcb3cbcf490a07"
+        },
+        {
+          "setting": 90,
+          "bytes": 98996,
+          "ssimulacra2": 81.48370418,
+          "maxAlphaError": 0,
+          "ms": [
+            52.994867,
+            50.505727999999976,
+            50.581893000000036
+          ],
+          "peakRss": 129388544,
+          "sha256": "24af04bd6b766b9522d9ca73e54837f050f7ab8088072284a3ec07b51a7f49e0"
+        },
+        {
+          "setting": 95,
+          "bytes": 140638,
+          "ssimulacra2": 85.80199336,
+          "maxAlphaError": 0,
+          "ms": [
+            57.69953199999998,
+            56.931011999999896,
+            58.33282599999984
+          ],
+          "peakRss": 129388544,
+          "sha256": "7aca52a8260e943cb6efee0abe762f188994bf0514e566b4a11c9ed49b9f3b9d"
+        },
+        {
+          "setting": 100,
+          "bytes": 252460,
+          "ssimulacra2": 89.30897478,
+          "maxAlphaError": 0,
+          "ms": [
+            75.0528710000001,
+            73.85952799999995,
+            73.68706599999996
+          ],
+          "peakRss": 129388544,
+          "sha256": "f0a2870c8cdd51cf593fc4f149b9f61aa0f5b38c0fa42c65f79b31aeeac7065f"
+        }
+      ]
+    },
+    {
+      "id": "old-faithful-6000x4000",
+      "engine": "effort6-low",
+      "width": 800,
+      "height": 533,
+      "rgbaSha256": "a1cfb2d24e6f3c75c2ddc09cc50c3b59e618332e0a6f0d13a79e3ccdbbe13d78",
+      "bytesAt70": 52760,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 12200,
+          "ssimulacra2": 24.07498399,
+          "maxAlphaError": 0,
+          "ms": [
+            27.610664000000014,
+            25.432330000000036,
+            23.637388999999985
+          ],
+          "peakRss": 123932672,
+          "sha256": "1adde7749c463d9c1cf09504cb5dc227ff0add5579880d1367e5ff677d3d2e2e"
+        },
+        {
+          "setting": 40,
+          "bytes": 19546,
+          "ssimulacra2": 41.03142562,
+          "maxAlphaError": 0,
+          "ms": [
+            32.83111600000001,
+            27.027827000000002,
+            26.582628
+          ],
+          "peakRss": 126283776,
+          "sha256": "4cab0841385cbce653fa23aa262a66e52b27621bbdca440d8ce8983eda98180d"
+        },
+        {
+          "setting": 50,
+          "bytes": 26444,
+          "ssimulacra2": 50.42505209,
+          "maxAlphaError": 0,
+          "ms": [
+            29.539451000000042,
+            29.695663000000025,
+            30.318588000000034
+          ],
+          "peakRss": 127229952,
+          "sha256": "df1d83ac475b4bd075e2f58864d62be0b47e79f35c07b33e270b2a06c85cd698"
+        },
+        {
+          "setting": 60,
+          "bytes": 34674,
+          "ssimulacra2": 59.15194182,
+          "maxAlphaError": 0,
+          "ms": [
+            33.30129199999993,
+            33.11795200000006,
+            33.115204999999946
+          ],
+          "peakRss": 127881216,
+          "sha256": "06cf13efc5d37bb61ce19a5968ae0bf3708334e2e6efef03e4da038ead5c5b6a"
+        },
+        {
+          "setting": 75,
+          "bytes": 53730,
+          "ssimulacra2": 70.47096059,
+          "maxAlphaError": 0,
+          "ms": [
+            39.34965199999999,
+            39.99069499999996,
+            39.78793099999996
+          ],
+          "peakRss": 128110592,
+          "sha256": "ac8ceae163ffe9cbed828c96735a1673b15803e55932da69850b667088f528e0"
+        },
+        {
+          "setting": 80,
+          "bytes": 64316,
+          "ssimulacra2": 74.44734462,
+          "maxAlphaError": 0,
+          "ms": [
+            42.693280999999956,
+            43.259229000000005,
+            42.479901999999925
+          ],
+          "peakRss": 128110592,
+          "sha256": "a7f639d16f5b7154f592a5da1f2922df4e96c42daddd3cafb9fcb3cbcf490a07"
+        },
+        {
+          "setting": 90,
+          "bytes": 98996,
+          "ssimulacra2": 81.48370418,
+          "maxAlphaError": 0,
+          "ms": [
+            53.43369099999995,
+            51.04041600000005,
+            51.13892599999997
+          ],
+          "peakRss": 128110592,
+          "sha256": "24af04bd6b766b9522d9ca73e54837f050f7ab8088072284a3ec07b51a7f49e0"
+        },
+        {
+          "setting": 95,
+          "bytes": 140638,
+          "ssimulacra2": 85.80199336,
+          "maxAlphaError": 0,
+          "ms": [
+            57.29887700000006,
+            57.61723400000005,
+            57.665235000000166
+          ],
+          "peakRss": 128122880,
+          "sha256": "7aca52a8260e943cb6efee0abe762f188994bf0514e566b4a11c9ed49b9f3b9d"
+        },
+        {
+          "setting": 100,
+          "bytes": 252460,
+          "ssimulacra2": 89.30897478,
+          "maxAlphaError": 0,
+          "ms": [
+            72.21006699999998,
+            73.791109,
+            74.03701000000001
+          ],
+          "peakRss": 128131072,
+          "sha256": "f0a2870c8cdd51cf593fc4f149b9f61aa0f5b38c0fa42c65f79b31aeeac7065f"
+        }
+      ]
+    },
+    {
+      "id": "old-faithful-6000x4000",
+      "engine": "sharp",
+      "width": 800,
+      "height": 533,
+      "rgbaSha256": "a1cfb2d24e6f3c75c2ddc09cc50c3b59e618332e0a6f0d13a79e3ccdbbe13d78",
+      "bytesAt70": 52734,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 21080,
+          "ssimulacra2": 39.73701469,
+          "maxAlphaError": 0,
+          "ms": [
+            33.694728,
+            33.854442000000006,
+            35.410393
+          ],
+          "peakRss": 104574976,
+          "sha256": "1af017b6c28172045d8b4546b8807f7f9c1892c40e8e349df1dcc83c81026c33"
+        },
+        {
+          "setting": 40,
+          "bytes": 33174,
+          "ssimulacra2": 56.44565061,
+          "maxAlphaError": 0,
+          "ms": [
+            36.02157300000002,
+            37.188534000000004,
+            36.93251600000002
+          ],
+          "peakRss": 106782720,
+          "sha256": "133bdd5daaf09331877dcbfd004ab342a7c0018d8bc9c36a43713378e02c17ca"
+        },
+        {
+          "setting": 50,
+          "bytes": 38656,
+          "ssimulacra2": 60.93858512,
+          "maxAlphaError": 0,
+          "ms": [
+            37.86972300000002,
+            38.604858000000036,
+            36.91303700000003
+          ],
+          "peakRss": 107511808,
+          "sha256": "c8a8af6be8f635a70564549f335e8bcae21760cff73c0f0183fdf9bf8e987cf1"
+        },
+        {
+          "setting": 60,
+          "bytes": 44126,
+          "ssimulacra2": 65.32968928,
+          "maxAlphaError": 0,
+          "ms": [
+            39.549630000000036,
+            39.394218999999964,
+            38.37258699999995
+          ],
+          "peakRss": 108220416,
+          "sha256": "56ef2c8b74031320d18d05cecd3626f65c13239ecd82a4582d9b5304a77010bb"
+        },
+        {
+          "setting": 75,
+          "bytes": 53876,
+          "ssimulacra2": 70.56158207,
+          "maxAlphaError": 0,
+          "ms": [
+            41.37961900000005,
+            41.213116000000014,
+            41.538275999999996
+          ],
+          "peakRss": 108302336,
+          "sha256": "ab5c9a230bdbe21f513dd6dd48fba93593507ff43c277681af1cfb697244531c"
+        },
+        {
+          "setting": 80,
+          "bytes": 66558,
+          "ssimulacra2": 76.10798115,
+          "maxAlphaError": 0,
+          "ms": [
+            42.25394400000005,
+            43.852734000000055,
+            42.58283199999994
+          ],
+          "peakRss": 109297664,
+          "sha256": "9671bb8e92b9a707c146fc0c0b45f4ff7a4a79709cc8d5eb7973da1bf71bb145"
+        },
+        {
+          "setting": 90,
+          "bytes": 106600,
+          "ssimulacra2": 84.63269337,
+          "maxAlphaError": 0,
+          "ms": [
+            48.288438999999926,
+            48.28115700000001,
+            47.686500000000024
+          ],
+          "peakRss": 110510080,
+          "sha256": "30bb41f3baec0e30a16becf071f7b3092e9bc58f99514f5e548ba93be7d7e65e"
+        },
+        {
+          "setting": 95,
+          "bytes": 149608,
+          "ssimulacra2": 88.06176181,
+          "maxAlphaError": 0,
+          "ms": [
+            55.518216999999936,
+            54.18044500000019,
+            54.2851270000001
+          ],
+          "peakRss": 116690944,
+          "sha256": "078c450d6e4a3dd578a647a6cbfcee28fbc8ab55077bf8d173049e6fc25fe09d"
+        },
+        {
+          "setting": 100,
+          "bytes": 203188,
+          "ssimulacra2": 89.41337171,
+          "maxAlphaError": 0,
+          "ms": [
+            61.92968700000006,
+            60.88786099999993,
+            61.561975000000075
+          ],
+          "peakRss": 121249792,
+          "sha256": "5b4c134557ad25b6cac281a23884b6eab52473aa65d14d4898bd06ebe9f79ef7"
+        }
+      ]
+    },
+    {
+      "id": "old-faithful-6000x4000",
+      "engine": "jsquash",
+      "width": 800,
+      "height": 533,
+      "rgbaSha256": "a1cfb2d24e6f3c75c2ddc09cc50c3b59e618332e0a6f0d13a79e3ccdbbe13d78",
+      "bytesAt70": 52734,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 21080,
+          "ssimulacra2": 39.73701469,
+          "maxAlphaError": 0,
+          "ms": [
+            71.10817,
+            71.4632,
+            72.20716599999997
+          ],
+          "peakRss": 104939520,
+          "sha256": "1af017b6c28172045d8b4546b8807f7f9c1892c40e8e349df1dcc83c81026c33"
+        },
+        {
+          "setting": 40,
+          "bytes": 33174,
+          "ssimulacra2": 56.44565061,
+          "maxAlphaError": 0,
+          "ms": [
+            76.79096399999997,
+            76.77626800000002,
+            76.641887
+          ],
+          "peakRss": 104939520,
+          "sha256": "133bdd5daaf09331877dcbfd004ab342a7c0018d8bc9c36a43713378e02c17ca"
+        },
+        {
+          "setting": 50,
+          "bytes": 38656,
+          "ssimulacra2": 60.93858512,
+          "maxAlphaError": 0,
+          "ms": [
+            78.90650000000005,
+            79.15639399999998,
+            78.66873900000007
+          ],
+          "peakRss": 104939520,
+          "sha256": "c8a8af6be8f635a70564549f335e8bcae21760cff73c0f0183fdf9bf8e987cf1"
+        },
+        {
+          "setting": 60,
+          "bytes": 44126,
+          "ssimulacra2": 65.32968928,
+          "maxAlphaError": 0,
+          "ms": [
+            80.64392499999997,
+            80.55452400000001,
+            80.5628069999999
+          ],
+          "peakRss": 104939520,
+          "sha256": "56ef2c8b74031320d18d05cecd3626f65c13239ecd82a4582d9b5304a77010bb"
+        },
+        {
+          "setting": 75,
+          "bytes": 53876,
+          "ssimulacra2": 70.56158207,
+          "maxAlphaError": 0,
+          "ms": [
+            83.88867600000003,
+            84.00201599999991,
+            83.96070099999997
+          ],
+          "peakRss": 104939520,
+          "sha256": "ab5c9a230bdbe21f513dd6dd48fba93593507ff43c277681af1cfb697244531c"
+        },
+        {
+          "setting": 80,
+          "bytes": 66558,
+          "ssimulacra2": 76.10798115,
+          "maxAlphaError": 0,
+          "ms": [
+            87.89000899999996,
+            87.5528609999999,
+            87.32030600000007
+          ],
+          "peakRss": 104939520,
+          "sha256": "9671bb8e92b9a707c146fc0c0b45f4ff7a4a79709cc8d5eb7973da1bf71bb145"
+        },
+        {
+          "setting": 90,
+          "bytes": 106600,
+          "ssimulacra2": 84.63269337,
+          "maxAlphaError": 0,
+          "ms": [
+            96.20946200000003,
+            95.77105400000005,
+            95.89500500000008
+          ],
+          "peakRss": 104939520,
+          "sha256": "30bb41f3baec0e30a16becf071f7b3092e9bc58f99514f5e548ba93be7d7e65e"
+        },
+        {
+          "setting": 95,
+          "bytes": 149608,
+          "ssimulacra2": 88.06176181,
+          "maxAlphaError": 0,
+          "ms": [
+            102.427007,
+            102.16533600000025,
+            102.50113999999985
+          ],
+          "peakRss": 104939520,
+          "sha256": "078c450d6e4a3dd578a647a6cbfcee28fbc8ab55077bf8d173049e6fc25fe09d"
+        },
+        {
+          "setting": 100,
+          "bytes": 203188,
+          "ssimulacra2": 89.41337171,
+          "maxAlphaError": 0,
+          "ms": [
+            108.63693699999976,
+            108.84556100000009,
+            108.68307099999993
+          ],
+          "peakRss": 104939520,
+          "sha256": "5b4c134557ad25b6cac281a23884b6eab52473aa65d14d4898bd06ebe9f79ef7"
+        }
+      ]
+    },
+    {
+      "id": "portrait-2400x3000",
+      "engine": "default",
+      "width": 800,
+      "height": 1000,
+      "rgbaSha256": "49172ecb58fb6d6791227c311cda89846a8e366073a04e8ed6df5d4dac0dce64",
+      "bytesAt70": 124672,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 17618,
+          "ssimulacra2": 5.5432244,
+          "maxAlphaError": 0,
+          "ms": [
+            37.909178000000026,
+            33.723555999999974,
+            32.14350200000001
+          ],
+          "peakRss": 128544768,
+          "sha256": "c591501aed9c6955d566108e4377c665aec6905e5727d63dc1e583bc0757f9e4"
+        },
+        {
+          "setting": 40,
+          "bytes": 29426,
+          "ssimulacra2": 24.20873478,
+          "maxAlphaError": 0,
+          "ms": [
+            37.237572,
+            37.342400999999995,
+            37.44327099999998
+          ],
+          "peakRss": 132816896,
+          "sha256": "3cab3bf1efe20b0254bb88da037fb359225259fa857fb802104a70e995a0bdfb"
+        },
+        {
+          "setting": 50,
+          "bytes": 38610,
+          "ssimulacra2": 33.97588135,
+          "maxAlphaError": 0,
+          "ms": [
+            41.017923999999994,
+            41.41679099999999,
+            40.78442200000006
+          ],
+          "peakRss": 135749632,
+          "sha256": "267bf4162082cdfd38af2ce8870dbfbf920bd5e88a9dad81c5468c1a87038f79"
+        },
+        {
+          "setting": 60,
+          "bytes": 55230,
+          "ssimulacra2": 46.1230451,
+          "maxAlphaError": 0,
+          "ms": [
+            48.97526599999992,
+            48.115430999999944,
+            45.93991099999994
+          ],
+          "peakRss": 136015872,
+          "sha256": "34faf951ea0211e11facbc1c72128170c3ab2cc7bb1dca5cdd3d2b28f105c382"
+        },
+        {
+          "setting": 75,
+          "bytes": 89756,
+          "ssimulacra2": 61.46347567,
+          "maxAlphaError": 0,
+          "ms": [
+            56.20666399999993,
+            54.52605700000004,
+            54.953557000000046
+          ],
+          "peakRss": 136093696,
+          "sha256": "7bb4f403e70f09db120ef01046722004ad541cd63794fb41fd03319ab080517e"
+        },
+        {
+          "setting": 80,
+          "bytes": 107702,
+          "ssimulacra2": 66.71115135,
+          "maxAlphaError": 0,
+          "ms": [
+            59.76928399999997,
+            60.579773000000046,
+            63.45058199999994
+          ],
+          "peakRss": 136146944,
+          "sha256": "075a959826c2199d4f6d9716026ded5450186496c1c7e2af67fdb3ba344479df"
+        },
+        {
+          "setting": 90,
+          "bytes": 172614,
+          "ssimulacra2": 77.31336405,
+          "maxAlphaError": 0,
+          "ms": [
+            76.504277,
+            76.53200500000003,
+            84.61359100000004
+          ],
+          "peakRss": 137539584,
+          "sha256": "0d029589c131f03694c43902cee4290e9c0d628cc306cc67e4ac701168397311"
+        },
+        {
+          "setting": 95,
+          "bytes": 279944,
+          "ssimulacra2": 82.98142667,
+          "maxAlphaError": 0,
+          "ms": [
+            97.47021199999995,
+            97.42617199999995,
+            97.92119099999991
+          ],
+          "peakRss": 137547776,
+          "sha256": "46cc71f4010db7c6e01a2f1d3c5788c46054317e1aa66067399c691e8a9ae215"
+        },
+        {
+          "setting": 100,
+          "bytes": 475520,
+          "ssimulacra2": 85.87633214,
+          "maxAlphaError": 0,
+          "ms": [
+            129.1479999999999,
+            129.627121,
+            132.2132630000001
+          ],
+          "peakRss": 137564160,
+          "sha256": "c5a542ec73c6e82e09e106c2fe0e06b336d2c7e7c11fbe20dafe633710012955"
+        }
+      ]
+    },
+    {
+      "id": "portrait-2400x3000",
+      "engine": "default-low",
+      "width": 800,
+      "height": 1000,
+      "rgbaSha256": "49172ecb58fb6d6791227c311cda89846a8e366073a04e8ed6df5d4dac0dce64",
+      "bytesAt70": 124674,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 17618,
+          "ssimulacra2": 5.5432244,
+          "maxAlphaError": 0,
+          "ms": [
+            38.243166,
+            32.630202,
+            32.788298
+          ],
+          "peakRss": 124506112,
+          "sha256": "43f78befa173be0ff235653ac61af3f6175e0f66291df9c8418ca3698c9e9065"
+        },
+        {
+          "setting": 40,
+          "bytes": 29428,
+          "ssimulacra2": 24.20873478,
+          "maxAlphaError": 0,
+          "ms": [
+            37.44158299999998,
+            37.17542599999996,
+            37.116052999999965
+          ],
+          "peakRss": 127033344,
+          "sha256": "fc345675372f5574785fa5c003c8b1f7eef431474bb0116da3ed6157b5d9560e"
+        },
+        {
+          "setting": 50,
+          "bytes": 38610,
+          "ssimulacra2": 33.97588135,
+          "maxAlphaError": 0,
+          "ms": [
+            40.378877999999986,
+            41.149320000000046,
+            40.18026100000009
+          ],
+          "peakRss": 128630784,
+          "sha256": "3bcf3a02d161c4f95ea9ddb89836ec09dde8b2bbd1e5555143de69b3c90c7afd"
+        },
+        {
+          "setting": 60,
+          "bytes": 55232,
+          "ssimulacra2": 46.1230451,
+          "maxAlphaError": 0,
+          "ms": [
+            49.422416,
+            47.691731000000004,
+            47.077117000000044
+          ],
+          "peakRss": 128966656,
+          "sha256": "cd69f6c4db7dc330d9d98297eb3ba2cffb3978de8bfc1826cf7730f0a13cc265"
+        },
+        {
+          "setting": 75,
+          "bytes": 89758,
+          "ssimulacra2": 61.46347567,
+          "maxAlphaError": 0,
+          "ms": [
+            56.56803200000002,
+            55.484234000000015,
+            55.251579000000106
+          ],
+          "peakRss": 129089536,
+          "sha256": "bb0d5516df765d0b7dfa2bf148f6c960a87b7616f6312283b3f26f42d3e0b4fa"
+        },
+        {
+          "setting": 80,
+          "bytes": 107704,
+          "ssimulacra2": 66.71115135,
+          "maxAlphaError": 0,
+          "ms": [
+            59.32634200000007,
+            60.15685899999994,
+            59.83736800000008
+          ],
+          "peakRss": 129110016,
+          "sha256": "8a7533fb2e7a0d5a2fb5f870c0d494cdbbd1d6543399cd627e12e08824cc4787"
+        },
+        {
+          "setting": 90,
+          "bytes": 172616,
+          "ssimulacra2": 77.31336405,
+          "maxAlphaError": 0,
+          "ms": [
+            75.80423499999984,
+            76.94964099999993,
+            76.4234449999999
+          ],
+          "peakRss": 129122304,
+          "sha256": "847c312c54b23507fd0ee812944db0b9dfcd2529b2f0228b6309365df6a1ddfb"
+        },
+        {
+          "setting": 95,
+          "bytes": 279944,
+          "ssimulacra2": 82.98142667,
+          "maxAlphaError": 0,
+          "ms": [
+            97.57764999999995,
+            97.49543999999992,
+            97.45537800000011
+          ],
+          "peakRss": 129134592,
+          "sha256": "54fd834c690e4f128b0e6f6304b5844ac6c7aeb0f168457482f6819f6e77d204"
+        },
+        {
+          "setting": 100,
+          "bytes": 475520,
+          "ssimulacra2": 85.87633214,
+          "maxAlphaError": 0,
+          "ms": [
+            129.8848559999999,
+            129.504866,
+            128.27335300000004
+          ],
+          "peakRss": 130572288,
+          "sha256": "c5a542ec73c6e82e09e106c2fe0e06b336d2c7e7c11fbe20dafe633710012955"
+        }
+      ]
+    },
+    {
+      "id": "portrait-2400x3000",
+      "engine": "effort6",
+      "width": 800,
+      "height": 1000,
+      "rgbaSha256": "49172ecb58fb6d6791227c311cda89846a8e366073a04e8ed6df5d4dac0dce64",
+      "bytesAt70": 113352,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 16932,
+          "ssimulacra2": 6.9281526,
+          "maxAlphaError": 0,
+          "ms": [
+            45.03966299999996,
+            39.02586000000002,
+            41.136544000000015
+          ],
+          "peakRss": 129961984,
+          "sha256": "5122eb58196fd96c7aef080f8c63746430728f6e9329d7aa9287d490ce363f4e"
+        },
+        {
+          "setting": 40,
+          "bytes": 26422,
+          "ssimulacra2": 23.34216466,
+          "maxAlphaError": 0,
+          "ms": [
+            41.51828900000004,
+            38.05795400000005,
+            38.206181000000015
+          ],
+          "peakRss": 130093056,
+          "sha256": "9309e4e1378d1995177a510c9bebd49d2a2e98ff31c1fda842318d755a4af3f2"
+        },
+        {
+          "setting": 50,
+          "bytes": 35384,
+          "ssimulacra2": 34.18264803,
+          "maxAlphaError": 0,
+          "ms": [
+            41.98104699999999,
+            42.44774600000005,
+            41.91013900000007
+          ],
+          "peakRss": 132829184,
+          "sha256": "d96f069b3e545bd8dbe14c6ad0ba3c008aaedc06e1026340b5792c9821d672ce"
+        },
+        {
+          "setting": 60,
+          "bytes": 46880,
+          "ssimulacra2": 44.60568246,
+          "maxAlphaError": 0,
+          "ms": [
+            46.04586500000005,
+            48.932443000000035,
+            46.115164999999934
+          ],
+          "peakRss": 133324800,
+          "sha256": "dc5de68be09bba29b586988e3cc8f297499c8272bd7f725c10323087a04737ef"
+        },
+        {
+          "setting": 75,
+          "bytes": 76952,
+          "ssimulacra2": 60.77206057,
+          "maxAlphaError": 0,
+          "ms": [
+            66.64169200000003,
+            56.08296800000005,
+            55.924376999999936
+          ],
+          "peakRss": 135684096,
+          "sha256": "728162fe42e1b2d109f072c0590d9f26db4049ee54c1bd66d704516be3c11f4f"
+        },
+        {
+          "setting": 80,
+          "bytes": 95044,
+          "ssimulacra2": 66.41095313,
+          "maxAlphaError": 0,
+          "ms": [
+            61.408456,
+            61.394360000000006,
+            61.333914999999934
+          ],
+          "peakRss": 135684096,
+          "sha256": "86bd8cbb34d7e26c4d5444bf1702d7b3c2080d2ad2fc9fa3d37e0cf8a1b7c9bd"
+        },
+        {
+          "setting": 90,
+          "bytes": 154942,
+          "ssimulacra2": 76.3677825,
+          "maxAlphaError": 0,
+          "ms": [
+            79.05127299999981,
+            78.30408699999998,
+            78.26780200000007
+          ],
+          "peakRss": 135684096,
+          "sha256": "1765d35feea5e18901166138f57d2309906bcd6007c2615155c3f3c8b61734ea"
+        },
+        {
+          "setting": 95,
+          "bytes": 223864,
+          "ssimulacra2": 81.732281,
+          "maxAlphaError": 0,
+          "ms": [
+            102.43229600000018,
+            105.01824299999998,
+            98.41227800000001
+          ],
+          "peakRss": 135892992,
+          "sha256": "c2f802d750c6a6e6b1947d70f461782d6143e0ac6e625ec06472849887cd0dc0"
+        },
+        {
+          "setting": 100,
+          "bytes": 421304,
+          "ssimulacra2": 85.29255299,
+          "maxAlphaError": 0,
+          "ms": [
+            136.77943600000003,
+            134.14729999999986,
+            133.51984900000002
+          ],
+          "peakRss": 135970816,
+          "sha256": "ccbe4591ee2d0ba173ee1d2499159960a6e286bbcc497cacd2d5c6e0c5684b80"
+        }
+      ]
+    },
+    {
+      "id": "portrait-2400x3000",
+      "engine": "effort6-low",
+      "width": 800,
+      "height": 1000,
+      "rgbaSha256": "49172ecb58fb6d6791227c311cda89846a8e366073a04e8ed6df5d4dac0dce64",
+      "bytesAt70": 113352,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 16932,
+          "ssimulacra2": 6.9281526,
+          "maxAlphaError": 0,
+          "ms": [
+            43.326145999999994,
+            34.793424000000016,
+            34.76174200000003
+          ],
+          "peakRss": 125169664,
+          "sha256": "7132632cb85769b4c759cdc40f76e3e7c1e01c184b2bdd3c6df6f75fceaadf17"
+        },
+        {
+          "setting": 40,
+          "bytes": 26424,
+          "ssimulacra2": 23.34216466,
+          "maxAlphaError": 0,
+          "ms": [
+            39.003037000000006,
+            38.89703399999996,
+            38.90745499999997
+          ],
+          "peakRss": 127684608,
+          "sha256": "f23b8dac5c2471c5401afd153e3bcbd693b1d892e26ebea964f25a0bcfe889d9"
+        },
+        {
+          "setting": 50,
+          "bytes": 35386,
+          "ssimulacra2": 34.18264803,
+          "maxAlphaError": 0,
+          "ms": [
+            42.588075999999944,
+            43.032782999999995,
+            42.30004599999995
+          ],
+          "peakRss": 129323008,
+          "sha256": "29c9ddd669e65056d15d0e2fa6770fbe5d9f0687aee51f4eb4f880725eacd827"
+        },
+        {
+          "setting": 60,
+          "bytes": 46882,
+          "ssimulacra2": 44.60568246,
+          "maxAlphaError": 0,
+          "ms": [
+            46.36250899999993,
+            46.43666900000005,
+            46.70501900000011
+          ],
+          "peakRss": 129355776,
+          "sha256": "8d000c440cf5f24054d3d709b312981c4bd8bf12d4b8b69d844f3d4409ba188a"
+        },
+        {
+          "setting": 75,
+          "bytes": 76954,
+          "ssimulacra2": 60.77206057,
+          "maxAlphaError": 0,
+          "ms": [
+            58.59641599999998,
+            57.23317799999995,
+            57.20191999999997
+          ],
+          "peakRss": 129400832,
+          "sha256": "9a9820f20d12a130ea888e64169a36c89732534aab95e64c7dfe23aaec492bb4"
+        },
+        {
+          "setting": 80,
+          "bytes": 95044,
+          "ssimulacra2": 66.41095313,
+          "maxAlphaError": 0,
+          "ms": [
+            62.44388399999991,
+            62.39303999999993,
+            62.943217000000004
+          ],
+          "peakRss": 129425408,
+          "sha256": "db50384d2649f497b7607e339dc7d857c1326b38ce765d13f6fabd25dcd198b5"
+        },
+        {
+          "setting": 90,
+          "bytes": 154942,
+          "ssimulacra2": 76.3677825,
+          "maxAlphaError": 0,
+          "ms": [
+            80.13117299999999,
+            79.83409400000005,
+            80.32951800000001
+          ],
+          "peakRss": 129433600,
+          "sha256": "8e82a563be474a0e4214685ea0f572317e832f0aa5a97dd4351bb4597642cb71"
+        },
+        {
+          "setting": 95,
+          "bytes": 223866,
+          "ssimulacra2": 81.732281,
+          "maxAlphaError": 0,
+          "ms": [
+            101.27815399999986,
+            102.15515400000004,
+            100.22702499999991
+          ],
+          "peakRss": 129703936,
+          "sha256": "10061a3dea5f936d7a1412b2f2a7279d869bfda2a7ab90c455210d8ec570c9c2"
+        },
+        {
+          "setting": 100,
+          "bytes": 421304,
+          "ssimulacra2": 85.29255299,
+          "maxAlphaError": 0,
+          "ms": [
+            137.76025000000004,
+            137.1880970000002,
+            134.9467810000001
+          ],
+          "peakRss": 132616192,
+          "sha256": "ccbe4591ee2d0ba173ee1d2499159960a6e286bbcc497cacd2d5c6e0c5684b80"
+        }
+      ]
+    },
+    {
+      "id": "portrait-2400x3000",
+      "engine": "sharp",
+      "width": 800,
+      "height": 1000,
+      "rgbaSha256": "49172ecb58fb6d6791227c311cda89846a8e366073a04e8ed6df5d4dac0dce64",
+      "bytesAt70": 119376,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 27716,
+          "ssimulacra2": 24.97761767,
+          "maxAlphaError": 0,
+          "ms": [
+            57.06764800000002,
+            56.90087599999998,
+            58.581159000000014
+          ],
+          "peakRss": 113799168,
+          "sha256": "05e203dfaeb5df0102d6a1ab1817f6f0fb199922f754cdcbadf7171e8561aaf1"
+        },
+        {
+          "setting": 40,
+          "bytes": 45904,
+          "ssimulacra2": 41.70804777,
+          "maxAlphaError": 0,
+          "ms": [
+            62.685969,
+            62.07566800000001,
+            62.856754999999964
+          ],
+          "peakRss": 118075392,
+          "sha256": "33d9fb8c826ee23c2fb17f60a04a4f220b018d11adeccdfd9a4b9da8090c93bc"
+        },
+        {
+          "setting": 50,
+          "bytes": 54832,
+          "ssimulacra2": 47.52317554,
+          "maxAlphaError": 0,
+          "ms": [
+            63.94790999999998,
+            63.55864600000007,
+            63.25882100000001
+          ],
+          "peakRss": 118808576,
+          "sha256": "b23debc326dee638b5b785d2c667653c7b722c945a4504c5c1f790a9b6e31235"
+        },
+        {
+          "setting": 60,
+          "bytes": 65004,
+          "ssimulacra2": 53.80536433,
+          "maxAlphaError": 0,
+          "ms": [
+            65.24274199999991,
+            66.16749100000004,
+            65.44921800000009
+          ],
+          "peakRss": 119275520,
+          "sha256": "87020ffce91380dd57b8519d0178a97448c578f5557040945007885b5d172e72"
+        },
+        {
+          "setting": 75,
+          "bytes": 83076,
+          "ssimulacra2": 62.0064469,
+          "maxAlphaError": 0,
+          "ms": [
+            69.96495099999993,
+            69.45849099999998,
+            69.206007
+          ],
+          "peakRss": 119754752,
+          "sha256": "8ebe47515786508b0d49219b41b019f30794615dbc2b63f14df119309d295535"
+        },
+        {
+          "setting": 80,
+          "bytes": 105550,
+          "ssimulacra2": 67.07910502,
+          "maxAlphaError": 0,
+          "ms": [
+            73.548902,
+            73.52451500000006,
+            73.67282099999989
+          ],
+          "peakRss": 121090048,
+          "sha256": "73227e496b75c171df86bb9e3c1b28db9b0b2243ce8479ab51b3929541b7b816"
+        },
+        {
+          "setting": 90,
+          "bytes": 185704,
+          "ssimulacra2": 80.48551206,
+          "maxAlphaError": 0,
+          "ms": [
+            86.06686800000011,
+            85.95087899999999,
+            86.32185400000003
+          ],
+          "peakRss": 124981248,
+          "sha256": "52129edbd457cfe7ed526a636a63e89d8bbe5d64ab604331541a4d5213964a39"
+        },
+        {
+          "setting": 95,
+          "bytes": 291616,
+          "ssimulacra2": 84.14430682,
+          "maxAlphaError": 0,
+          "ms": [
+            101.61024399999997,
+            100.96898199999987,
+            102.09530100000006
+          ],
+          "peakRss": 131682304,
+          "sha256": "4fde1756c1f5f0d8bfa0ceedb9f6626010815320444df73c06da88f2e9b8b2ef"
+        },
+        {
+          "setting": 100,
+          "bytes": 384558,
+          "ssimulacra2": 85.19282676,
+          "maxAlphaError": 0,
+          "ms": [
+            120.30020800000011,
+            112.70636400000012,
+            114.78939500000024
+          ],
+          "peakRss": 133505024,
+          "sha256": "77d3c7764cfe559023f67e112f987ba9ed5c5f54232c33c2ab0ff42ecfbd262b"
+        }
+      ]
+    },
+    {
+      "id": "portrait-2400x3000",
+      "engine": "jsquash",
+      "width": 800,
+      "height": 1000,
+      "rgbaSha256": "49172ecb58fb6d6791227c311cda89846a8e366073a04e8ed6df5d4dac0dce64",
+      "bytesAt70": 119376,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 27716,
+          "ssimulacra2": 24.97761767,
+          "maxAlphaError": 0,
+          "ms": [
+            125.85119500000002,
+            125.912983,
+            125.61742800000002
+          ],
+          "peakRss": 110567424,
+          "sha256": "05e203dfaeb5df0102d6a1ab1817f6f0fb199922f754cdcbadf7171e8561aaf1"
+        },
+        {
+          "setting": 40,
+          "bytes": 45904,
+          "ssimulacra2": 41.70804777,
+          "maxAlphaError": 0,
+          "ms": [
+            135.63352599999996,
+            135.34341500000005,
+            134.7626130000001
+          ],
+          "peakRss": 111472640,
+          "sha256": "33d9fb8c826ee23c2fb17f60a04a4f220b018d11adeccdfd9a4b9da8090c93bc"
+        },
+        {
+          "setting": 50,
+          "bytes": 54832,
+          "ssimulacra2": 47.52317554,
+          "maxAlphaError": 0,
+          "ms": [
+            139.55357300000014,
+            138.9552369999999,
+            139.01673400000004
+          ],
+          "peakRss": 111484928,
+          "sha256": "b23debc326dee638b5b785d2c667653c7b722c945a4504c5c1f790a9b6e31235"
+        },
+        {
+          "setting": 60,
+          "bytes": 65004,
+          "ssimulacra2": 53.80536433,
+          "maxAlphaError": 0,
+          "ms": [
+            143.61091299999998,
+            143.91298000000006,
+            143.83047699999997
+          ],
+          "peakRss": 111501312,
+          "sha256": "87020ffce91380dd57b8519d0178a97448c578f5557040945007885b5d172e72"
+        },
+        {
+          "setting": 75,
+          "bytes": 83076,
+          "ssimulacra2": 62.0064469,
+          "maxAlphaError": 0,
+          "ms": [
+            151.03019000000018,
+            151.07365500000014,
+            151.920161
+          ],
+          "peakRss": 111501312,
+          "sha256": "8ebe47515786508b0d49219b41b019f30794615dbc2b63f14df119309d295535"
+        },
+        {
+          "setting": 80,
+          "bytes": 105550,
+          "ssimulacra2": 67.07910502,
+          "maxAlphaError": 0,
+          "ms": [
+            159.8339430000001,
+            159.54837300000008,
+            159.64239099999986
+          ],
+          "peakRss": 111513600,
+          "sha256": "73227e496b75c171df86bb9e3c1b28db9b0b2243ce8479ab51b3929541b7b816"
+        },
+        {
+          "setting": 90,
+          "bytes": 185704,
+          "ssimulacra2": 80.48551206,
+          "maxAlphaError": 0,
+          "ms": [
+            181.297505,
+            181.4875750000001,
+            180.12402599999996
+          ],
+          "peakRss": 113033216,
+          "sha256": "52129edbd457cfe7ed526a636a63e89d8bbe5d64ab604331541a4d5213964a39"
+        },
+        {
+          "setting": 95,
+          "bytes": 291616,
+          "ssimulacra2": 84.14430682,
+          "maxAlphaError": 0,
+          "ms": [
+            204.00934800000005,
+            207.03592199999957,
+            206.00242000000026
+          ],
+          "peakRss": 116654080,
+          "sha256": "4fde1756c1f5f0d8bfa0ceedb9f6626010815320444df73c06da88f2e9b8b2ef"
+        },
+        {
+          "setting": 100,
+          "bytes": 384558,
+          "ssimulacra2": 85.19282676,
+          "maxAlphaError": 0,
+          "ms": [
+            214.77325299999984,
+            213.11061900000004,
+            212.92525000000023
+          ],
+          "peakRss": 120606720,
+          "sha256": "77d3c7764cfe559023f67e112f987ba9ed5c5f54232c33c2ab0ff42ecfbd262b"
+        }
+      ]
+    },
+    {
+      "id": "transparent-logo-1200x480",
+      "engine": "default",
+      "width": 600,
+      "height": 240,
+      "rgbaSha256": "57a60bf9ffd1b7e340ac7f31f39b0a6035c206db4a49bb1051cb74b5d66ab192",
+      "bytesAt70": 7554,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 7058,
+          "ssimulacra2": 62.22003085,
+          "maxAlphaError": 0,
+          "ms": [
+            14.709222000000011,
+            11.859019999999987,
+            11.031911999999977
+          ],
+          "peakRss": 119373824,
+          "sha256": "b23e3e78988da5dead90a0937581b608977c8020a25b36e48fd60b9a32273367"
+        },
+        {
+          "setting": 40,
+          "bytes": 7718,
+          "ssimulacra2": 72.45171879,
+          "maxAlphaError": 0,
+          "ms": [
+            12.422787999999997,
+            11.614600999999993,
+            9.395423999999991
+          ],
+          "peakRss": 124956672,
+          "sha256": "b3505c2e9bd0923570d90e0d0e0e7af80dc751361a5a7a306050c40702c1fb89"
+        },
+        {
+          "setting": 50,
+          "bytes": 7992,
+          "ssimulacra2": 73.39299807,
+          "maxAlphaError": 0,
+          "ms": [
+            11.537149999999997,
+            10.335448999999983,
+            9.633000999999979
+          ],
+          "peakRss": 126697472,
+          "sha256": "16e2ffa56e25dd697c960f200b05d443446cde55510e390c8d8e003af23cc06f"
+        },
+        {
+          "setting": 60,
+          "bytes": 8552,
+          "ssimulacra2": 77.48307123,
+          "maxAlphaError": 0,
+          "ms": [
+            9.93324899999999,
+            9.095816000000013,
+            8.979225999999983
+          ],
+          "peakRss": 128221184,
+          "sha256": "e31e17f86fdac624db55834d7a9a64283557638a65cbbedbd93f0979fdec7c5f"
+        },
+        {
+          "setting": 75,
+          "bytes": 9388,
+          "ssimulacra2": 82.49748949,
+          "maxAlphaError": 0,
+          "ms": [
+            9.054953000000012,
+            8.939542000000017,
+            9.475631000000021
+          ],
+          "peakRss": 130510848,
+          "sha256": "f7104d1efb75e479fbeee88ada79066fe8587762599db84014f4d15716e20ffb"
+        },
+        {
+          "setting": 80,
+          "bytes": 9684,
+          "ssimulacra2": 83.84941216,
+          "maxAlphaError": 0,
+          "ms": [
+            8.824725999999998,
+            8.695380999999998,
+            8.596474
+          ],
+          "peakRss": 130510848,
+          "sha256": "d38fd27e1183e2991c6e193d1cd813164ee6c32f9284f5330c83454a6cf33c84"
+        },
+        {
+          "setting": 90,
+          "bytes": 10894,
+          "ssimulacra2": 88.59740826,
+          "maxAlphaError": 0,
+          "ms": [
+            8.808213000000023,
+            8.678094999999985,
+            9.470308999999986
+          ],
+          "peakRss": 131960832,
+          "sha256": "c9fff2d468eb9958c1240ce0fca79d5d9a82bfa55a83294010afca1af602eb81"
+        },
+        {
+          "setting": 95,
+          "bytes": 12466,
+          "ssimulacra2": 87.7503544,
+          "maxAlphaError": 0,
+          "ms": [
+            11.573960999999997,
+            9.52146700000003,
+            9.118726000000038
+          ],
+          "peakRss": 131973120,
+          "sha256": "ff2378740e1c582f56f7390d1e26514e810d7ebe576fa2d026351ecd95874e7a"
+        },
+        {
+          "setting": 100,
+          "bytes": 15026,
+          "ssimulacra2": 89.53152726,
+          "maxAlphaError": 0,
+          "ms": [
+            9.693693999999994,
+            9.46059699999995,
+            9.765386999999976
+          ],
+          "peakRss": 132022272,
+          "sha256": "de46a9c63eb8f7b23e949aac2e028bcbf04330ba9e810486d1c03b7f1a2d76c5"
+        }
+      ]
+    },
+    {
+      "id": "transparent-logo-1200x480",
+      "engine": "default-low",
+      "width": 600,
+      "height": 240,
+      "rgbaSha256": "57a60bf9ffd1b7e340ac7f31f39b0a6035c206db4a49bb1051cb74b5d66ab192",
+      "bytesAt70": 7611,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 7116,
+          "ssimulacra2": 62.22003085,
+          "maxAlphaError": 0,
+          "ms": [
+            14.459968000000003,
+            11.902850999999998,
+            11.057474000000013
+          ],
+          "peakRss": 119181312,
+          "sha256": "5a8fc0adf7fe179a62c97f6d8d04c5255cd6627cdaadaa6697b334b44def8c9c"
+        },
+        {
+          "setting": 40,
+          "bytes": 7774,
+          "ssimulacra2": 72.45171879,
+          "maxAlphaError": 0,
+          "ms": [
+            11.954525000000018,
+            11.351056999999997,
+            9.572104999999993
+          ],
+          "peakRss": 124817408,
+          "sha256": "95a27996d98d65700910f015bcaf564acd0232c5d1f3ca2b4392bf9d2d203e6d"
+        },
+        {
+          "setting": 50,
+          "bytes": 8050,
+          "ssimulacra2": 73.39299807,
+          "maxAlphaError": 0,
+          "ms": [
+            9.484835999999973,
+            9.583225000000027,
+            9.549454000000026
+          ],
+          "peakRss": 126844928,
+          "sha256": "b076155b3ff1549572c44821a14be3500895321958a045b1dd1682650557fc0f"
+        },
+        {
+          "setting": 60,
+          "bytes": 8610,
+          "ssimulacra2": 77.48307123,
+          "maxAlphaError": 0,
+          "ms": [
+            9.699228000000005,
+            9.000441999999964,
+            8.942232000000047
+          ],
+          "peakRss": 128409600,
+          "sha256": "0f6e2f48afb69d6d775f63d3eac9c062b5600315ca0ae684cadc2a387f6d9146"
+        },
+        {
+          "setting": 75,
+          "bytes": 9446,
+          "ssimulacra2": 82.49748949,
+          "maxAlphaError": 0,
+          "ms": [
+            9.018513000000041,
+            9.325896999999998,
+            8.923262999999963
+          ],
+          "peakRss": 130347008,
+          "sha256": "d8f75625c9b022119e841758b819847ffcc3bae3b669645a31875446e6e7c429"
+        },
+        {
+          "setting": 80,
+          "bytes": 9740,
+          "ssimulacra2": 83.84941216,
+          "maxAlphaError": 0,
+          "ms": [
+            9.029941999999949,
+            8.596046999999999,
+            8.577855
+          ],
+          "peakRss": 130785280,
+          "sha256": "be26c112b0779fc84fb8481afe380ce44f275929c9e32e4f7339496ca75e9dd7"
+        },
+        {
+          "setting": 90,
+          "bytes": 10950,
+          "ssimulacra2": 88.59740826,
+          "maxAlphaError": 0,
+          "ms": [
+            8.792012,
+            8.77592500000003,
+            9.143586000000028
+          ],
+          "peakRss": 130785280,
+          "sha256": "34d743839fa15458d2a74fcbcbcecec68979ca2a5ed5bb7bbf76a70c63c65968"
+        },
+        {
+          "setting": 95,
+          "bytes": 12524,
+          "ssimulacra2": 87.7503544,
+          "maxAlphaError": 0,
+          "ms": [
+            9.277743999999984,
+            9.131759999999986,
+            9.124559000000033
+          ],
+          "peakRss": 130785280,
+          "sha256": "1730a273495d6b295232e3e1ab9d28fb20d6c11c2c505e26beb94028b7bb96de"
+        },
+        {
+          "setting": 100,
+          "bytes": 15026,
+          "ssimulacra2": 89.53152726,
+          "maxAlphaError": 0,
+          "ms": [
+            9.520068999999978,
+            9.482987000000037,
+            9.762471000000005
+          ],
+          "peakRss": 130785280,
+          "sha256": "de46a9c63eb8f7b23e949aac2e028bcbf04330ba9e810486d1c03b7f1a2d76c5"
+        }
+      ]
+    },
+    {
+      "id": "transparent-logo-1200x480",
+      "engine": "effort6",
+      "width": 600,
+      "height": 240,
+      "rgbaSha256": "57a60bf9ffd1b7e340ac7f31f39b0a6035c206db4a49bb1051cb74b5d66ab192",
+      "bytesAt70": 7190,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 6884,
+          "ssimulacra2": 64.78578906,
+          "maxAlphaError": 0,
+          "ms": [
+            14.612760000000009,
+            12.560862000000014,
+            11.682003000000009
+          ],
+          "peakRss": 123715584,
+          "sha256": "0409f69f7a8f088d51f0e9dd28731a756d605cb43ed0fe3a9156be546f45890b"
+        },
+        {
+          "setting": 40,
+          "bytes": 7396,
+          "ssimulacra2": 73.38017595,
+          "maxAlphaError": 0,
+          "ms": [
+            14.72402200000002,
+            9.161485999999996,
+            9.201566999999983
+          ],
+          "peakRss": 126566400,
+          "sha256": "52495c7fb18c95fd07195ad053f5297353e0f38dae6cd876c84ea2870f0b4835"
+        },
+        {
+          "setting": 50,
+          "bytes": 7746,
+          "ssimulacra2": 74.99346765,
+          "maxAlphaError": 0,
+          "ms": [
+            9.295705999999996,
+            9.568913000000009,
+            9.657637999999963
+          ],
+          "peakRss": 129024000,
+          "sha256": "3892d17f28d2b28e38733c7776afa94da7ac9bba3cfe96194071b0c841c9cc3f"
+        },
+        {
+          "setting": 60,
+          "bytes": 8162,
+          "ssimulacra2": 77.29330055,
+          "maxAlphaError": 0,
+          "ms": [
+            8.900376999999992,
+            8.629807000000028,
+            8.66574300000002
+          ],
+          "peakRss": 129024000,
+          "sha256": "d498f6a5cf8e7ed1a10699316edd16093cb5e1aa36370ae3a9c3f9baa54e9c4e"
+        },
+        {
+          "setting": 75,
+          "bytes": 9120,
+          "ssimulacra2": 82.83528705,
+          "maxAlphaError": 0,
+          "ms": [
+            9.017495999999994,
+            9.141402000000028,
+            8.90513199999998
+          ],
+          "peakRss": 130142208,
+          "sha256": "20dd0fb9e9a569507ef769b4c2821e34588a664e4808abdedd1faac1ad380b05"
+        },
+        {
+          "setting": 80,
+          "bytes": 9524,
+          "ssimulacra2": 83.27367669,
+          "maxAlphaError": 0,
+          "ms": [
+            8.579665999999975,
+            8.47717399999999,
+            8.411207999999988
+          ],
+          "peakRss": 130142208,
+          "sha256": "e3d59fa9595699d6f7c6a31207f7d6d96b8233a91e161b20cc799ce6f689ec1a"
+        },
+        {
+          "setting": 90,
+          "bytes": 10794,
+          "ssimulacra2": 88.41601655,
+          "maxAlphaError": 0,
+          "ms": [
+            8.762012000000027,
+            8.576475000000016,
+            8.944074
+          ],
+          "peakRss": 130281472,
+          "sha256": "a966a6ae990360506bc6b932b95e3de1fe00464bbfe63dc3e80fbdff714af4cd"
+        },
+        {
+          "setting": 95,
+          "bytes": 12048,
+          "ssimulacra2": 88.08423377,
+          "maxAlphaError": 0,
+          "ms": [
+            9.019772999999986,
+            9.055882000000054,
+            9.403108000000032
+          ],
+          "peakRss": 130281472,
+          "sha256": "f1b88b54de513f85404e94d6e6d62435217af33770578b6a7adbcc2fd019c657"
+        },
+        {
+          "setting": 100,
+          "bytes": 13872,
+          "ssimulacra2": 89.21325985,
+          "maxAlphaError": 0,
+          "ms": [
+            9.37303700000001,
+            9.300571999999988,
+            9.093929000000003
+          ],
+          "peakRss": 130281472,
+          "sha256": "ec5406560832b214df6c594cac61a529cf07a3b892b5a10c04ccc90e2131cc3f"
+        }
+      ]
+    },
+    {
+      "id": "transparent-logo-1200x480",
+      "engine": "effort6-low",
+      "width": 600,
+      "height": 240,
+      "rgbaSha256": "57a60bf9ffd1b7e340ac7f31f39b0a6035c206db4a49bb1051cb74b5d66ab192",
+      "bytesAt70": 7248,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 6942,
+          "ssimulacra2": 64.78578906,
+          "maxAlphaError": 0,
+          "ms": [
+            13.756910000000005,
+            12.900438000000008,
+            10.996260000000007
+          ],
+          "peakRss": 120737792,
+          "sha256": "7cd98fc76ed320ff178095804ddd96913173232d4f24cb8c58771997b25e4a03"
+        },
+        {
+          "setting": 40,
+          "bytes": 7454,
+          "ssimulacra2": 73.38017595,
+          "maxAlphaError": 0,
+          "ms": [
+            13.724186000000003,
+            12.881167000000005,
+            9.811849999999993
+          ],
+          "peakRss": 124026880,
+          "sha256": "5405655fa62c603f0be30ada273f2d31162a9404db56a2b978666a9fa6143942"
+        },
+        {
+          "setting": 50,
+          "bytes": 7804,
+          "ssimulacra2": 74.99346765,
+          "maxAlphaError": 0,
+          "ms": [
+            9.882485999999972,
+            10.402152999999998,
+            10.638729000000012
+          ],
+          "peakRss": 126640128,
+          "sha256": "c0c5d6589d7eb026b0f6af130ae940d62431c7cd62de559830dd446b353ca8c5"
+        },
+        {
+          "setting": 60,
+          "bytes": 8220,
+          "ssimulacra2": 77.29330055,
+          "maxAlphaError": 0,
+          "ms": [
+            9.537751999999955,
+            9.521710999999982,
+            8.859577999999999
+          ],
+          "peakRss": 126685184,
+          "sha256": "55b50bdba9836839a7d7ccb36d6ce7e0beddc2316cdcfc23cd72c0191afdf3e4"
+        },
+        {
+          "setting": 75,
+          "bytes": 9178,
+          "ssimulacra2": 82.83528705,
+          "maxAlphaError": 0,
+          "ms": [
+            9.042092999999966,
+            10.125621000000024,
+            8.991680999999971
+          ],
+          "peakRss": 128126976,
+          "sha256": "1e8e49dc0050005f423ba014de359a4e83e09e62ecfa3c58031ad4beffb40455"
+        },
+        {
+          "setting": 80,
+          "bytes": 9582,
+          "ssimulacra2": 83.27367669,
+          "maxAlphaError": 0,
+          "ms": [
+            8.786705999999981,
+            8.67523600000004,
+            8.962598000000014
+          ],
+          "peakRss": 128135168,
+          "sha256": "fbf10d7899926d2393ae39718c1a6de6c1c27dc87b14479432422293c9243db8"
+        },
+        {
+          "setting": 90,
+          "bytes": 10850,
+          "ssimulacra2": 88.41601655,
+          "maxAlphaError": 0,
+          "ms": [
+            8.942719000000011,
+            9.57023700000002,
+            8.889211999999986
+          ],
+          "peakRss": 129818624,
+          "sha256": "9fda0097ee227dad0bc4a1189aa70bdae1694ed95ff2fcc7c1993feb34980988"
+        },
+        {
+          "setting": 95,
+          "bytes": 12106,
+          "ssimulacra2": 88.08423377,
+          "maxAlphaError": 0,
+          "ms": [
+            9.19325200000003,
+            9.16792399999997,
+            9.31401900000003
+          ],
+          "peakRss": 129822720,
+          "sha256": "4b79b4d1fdd7f77ebc729b50000b1febe0c66a375007f1656268ca70a4300fc0"
+        },
+        {
+          "setting": 100,
+          "bytes": 13872,
+          "ssimulacra2": 89.21325985,
+          "maxAlphaError": 0,
+          "ms": [
+            9.381232999999952,
+            9.583124999999995,
+            9.348861
+          ],
+          "peakRss": 130310144,
+          "sha256": "ec5406560832b214df6c594cac61a529cf07a3b892b5a10c04ccc90e2131cc3f"
+        }
+      ]
+    },
+    {
+      "id": "transparent-logo-1200x480",
+      "engine": "sharp",
+      "width": 600,
+      "height": 240,
+      "rgbaSha256": "57a60bf9ffd1b7e340ac7f31f39b0a6035c206db4a49bb1051cb74b5d66ab192",
+      "bytesAt70": 5947,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 5532,
+          "ssimulacra2": 57.60464377,
+          "maxAlphaError": 0,
+          "ms": [
+            20.610191999999998,
+            19.885650999999996,
+            20.305994
+          ],
+          "peakRss": 102940672,
+          "sha256": "91e2dd66c659383dd2b46cd903051a7ed68fac6223d52015461b3fa44b9c045b"
+        },
+        {
+          "setting": 40,
+          "bytes": 6334,
+          "ssimulacra2": 80.82661464,
+          "maxAlphaError": 0,
+          "ms": [
+            20.283580999999998,
+            20.288318000000004,
+            20.71564700000002
+          ],
+          "peakRss": 108691456,
+          "sha256": "dad5fcd1ed2536ef84c45c2a85752fce1bd88bcddb0027064be05733c05d8694"
+        },
+        {
+          "setting": 50,
+          "bytes": 6674,
+          "ssimulacra2": 78.9359629,
+          "maxAlphaError": 0,
+          "ms": [
+            20.25074699999999,
+            19.91725199999999,
+            19.92575000000005
+          ],
+          "peakRss": 109101056,
+          "sha256": "a9c5b0aeb4604c89bdb39f21cc57dde60ad15a370d234d2e4130ccaa5412569b"
+        },
+        {
+          "setting": 60,
+          "bytes": 6930,
+          "ssimulacra2": 83.72227664,
+          "maxAlphaError": 0,
+          "ms": [
+            20.166125000000022,
+            21.56648899999999,
+            19.657267999999988
+          ],
+          "peakRss": 109244416,
+          "sha256": "4713571e946e0377d34e64561f187953b414a692322febc7d25da712cd478115"
+        },
+        {
+          "setting": 75,
+          "bytes": 7350,
+          "ssimulacra2": 84.15559736,
+          "maxAlphaError": 0,
+          "ms": [
+            19.63205499999998,
+            19.666215999999963,
+            20.030805000000043
+          ],
+          "peakRss": 109252608,
+          "sha256": "ebb522b3d8a389806fe2dcf13a0de069bfc7eec893a636c151079ac68deb2fc9"
+        },
+        {
+          "setting": 80,
+          "bytes": 7898,
+          "ssimulacra2": 86.72208077,
+          "maxAlphaError": 0,
+          "ms": [
+            19.960473000000036,
+            19.765989999999988,
+            19.92382600000002
+          ],
+          "peakRss": 109264896,
+          "sha256": "325137629887ad9ffae687b899109a156a850e1a89946a0e7bb1d37e5a1c626a"
+        },
+        {
+          "setting": 90,
+          "bytes": 9352,
+          "ssimulacra2": 89.0724339,
+          "maxAlphaError": 0,
+          "ms": [
+            19.640571999999963,
+            19.811202999999978,
+            19.778898000000027
+          ],
+          "peakRss": 109273088,
+          "sha256": "3baa2d3e733fbab8bbde7f9b4469ebecadbe221ae9b33b84fb6eacee04fbcf40"
+        },
+        {
+          "setting": 95,
+          "bytes": 10584,
+          "ssimulacra2": 89.97489267,
+          "maxAlphaError": 0,
+          "ms": [
+            19.73655999999994,
+            20.07896500000004,
+            19.584032999999977
+          ],
+          "peakRss": 109289472,
+          "sha256": "744f68119138edcc05c5fbe1d044e05bcf4abc6125549c5683e58a39cec0497c"
+        },
+        {
+          "setting": 100,
+          "bytes": 12178,
+          "ssimulacra2": 89.99599069,
+          "maxAlphaError": 0,
+          "ms": [
+            19.73447699999997,
+            19.746403999999984,
+            19.749063999999976
+          ],
+          "peakRss": 109289472,
+          "sha256": "284afb007bd901121369f85679d9f67dcee32b1b20b7f5c75495fbf3c78963a1"
+        }
+      ]
+    },
+    {
+      "id": "transparent-logo-1200x480",
+      "engine": "jsquash",
+      "width": 600,
+      "height": 240,
+      "rgbaSha256": "57a60bf9ffd1b7e340ac7f31f39b0a6035c206db4a49bb1051cb74b5d66ab192",
+      "bytesAt70": 5945,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 5530,
+          "ssimulacra2": 57.60464377,
+          "maxAlphaError": 0,
+          "ms": [
+            27.93992399999999,
+            27.011367000000007,
+            26.955645999999973
+          ],
+          "peakRss": 106323968,
+          "sha256": "894b994040aac89de246235ab94e7fd6a035670a32d90950c54d1de85c2e0fe0"
+        },
+        {
+          "setting": 40,
+          "bytes": 6332,
+          "ssimulacra2": 80.82661464,
+          "maxAlphaError": 0,
+          "ms": [
+            27.58307000000002,
+            27.727758999999992,
+            27.542525000000012
+          ],
+          "peakRss": 106323968,
+          "sha256": "7939f6e9741e8231e5f8a3fe06dc29497c5ec60aae61578cdb6f396f5f72d698"
+        },
+        {
+          "setting": 50,
+          "bytes": 6672,
+          "ssimulacra2": 78.9359629,
+          "maxAlphaError": 0,
+          "ms": [
+            27.975409000000013,
+            28.30886399999997,
+            28.11037600000003
+          ],
+          "peakRss": 106323968,
+          "sha256": "6fd12f055e413f90ff6d01e49b34db9e2e709081359d01de88dec77a3d13b76e"
+        },
+        {
+          "setting": 60,
+          "bytes": 6928,
+          "ssimulacra2": 83.72227664,
+          "maxAlphaError": 0,
+          "ms": [
+            27.38369399999999,
+            27.348900000000015,
+            27.964584000000002
+          ],
+          "peakRss": 106323968,
+          "sha256": "87d9acb77b289b121c4513e57302d47de77adb4a293071dcd0cdfa0e0508f0a4"
+        },
+        {
+          "setting": 75,
+          "bytes": 7348,
+          "ssimulacra2": 84.15559736,
+          "maxAlphaError": 0,
+          "ms": [
+            27.18553099999997,
+            27.97405900000001,
+            27.69127000000003
+          ],
+          "peakRss": 106323968,
+          "sha256": "de646625ad434bc21126f86ceaced26a531fbf2c5e19ffe1d4c09630f8a0fe41"
+        },
+        {
+          "setting": 80,
+          "bytes": 7896,
+          "ssimulacra2": 86.72208077,
+          "maxAlphaError": 0,
+          "ms": [
+            27.60587799999996,
+            27.439182999999957,
+            27.76147000000003
+          ],
+          "peakRss": 106323968,
+          "sha256": "c49198b03fae51977f4d3cff97cd83fecaf6259e638c30bee9eca79ee4ecfd0b"
+        },
+        {
+          "setting": 90,
+          "bytes": 9350,
+          "ssimulacra2": 89.0724339,
+          "maxAlphaError": 0,
+          "ms": [
+            27.554251000000022,
+            26.900845000000004,
+            26.960597000000007
+          ],
+          "peakRss": 106323968,
+          "sha256": "f4345a0260f27d30054a1d30a84a29209e15f60725c246d1e9ade8b37fab3120"
+        },
+        {
+          "setting": 95,
+          "bytes": 10582,
+          "ssimulacra2": 89.97489267,
+          "maxAlphaError": 0,
+          "ms": [
+            27.366409999999973,
+            26.68450800000005,
+            26.62196199999994
+          ],
+          "peakRss": 106323968,
+          "sha256": "26c2027bd6cda9ad411951a8805d3e5e6cfd6da9fbff25c4b32e330adc12d170"
+        },
+        {
+          "setting": 100,
+          "bytes": 12176,
+          "ssimulacra2": 89.99599069,
+          "maxAlphaError": 0,
+          "ms": [
+            26.917741999999976,
+            26.633936999999946,
+            26.363996999999927
+          ],
+          "peakRss": 106323968,
+          "sha256": "df688622f54caad5b2f04ae9e50b5f744e7e120111be226eb147021bde81fe1f"
+        }
+      ]
+    },
+    {
+      "id": "text",
+      "engine": "default",
+      "width": 640,
+      "height": 480,
+      "rgbaSha256": "4f3608d8d900b742c76b53069d2ace72260d3497de8a8b18121b3e365cd31386",
+      "bytesAt70": 20652,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 11452,
+          "ssimulacra2": 46.81889336,
+          "maxAlphaError": 0,
+          "ms": [
+            23.890944999999988,
+            16.351932000000005,
+            15.964494000000002
+          ],
+          "peakRss": 119050240,
+          "sha256": "f29ee9b03a53c3f387b15789d9f29385b2d76df7fe5a3969b013fa13222b7591"
+        },
+        {
+          "setting": 40,
+          "bytes": 16300,
+          "ssimulacra2": 62.47380797,
+          "maxAlphaError": 0,
+          "ms": [
+            17.498523000000006,
+            17.374635000000012,
+            17.23601400000001
+          ],
+          "peakRss": 123785216,
+          "sha256": "74999d358be81f1e40b3dbe1f9e43b7f4d5f818c8b696f194b6c6da2d32cf0c3"
+        },
+        {
+          "setting": 50,
+          "bytes": 18900,
+          "ssimulacra2": 67.05583336,
+          "maxAlphaError": 0,
+          "ms": [
+            19.268444999999986,
+            21.39261399999998,
+            17.028791000000012
+          ],
+          "peakRss": 126119936,
+          "sha256": "064ba1cdc392b89e76e80b6e72756ad652f520d6ac029702fb4d9511b9138419"
+        },
+        {
+          "setting": 60,
+          "bytes": 22544,
+          "ssimulacra2": 72.91165739,
+          "maxAlphaError": 0,
+          "ms": [
+            17.775689,
+            17.50508199999996,
+            17.654489000000012
+          ],
+          "peakRss": 126119936,
+          "sha256": "81b9d22aa73780c650103babc6828307f314a68ad6b305e4dc9bb3007aaf96a6"
+        },
+        {
+          "setting": 75,
+          "bytes": 27796,
+          "ssimulacra2": 78.85131318,
+          "maxAlphaError": 0,
+          "ms": [
+            18.65799099999998,
+            18.494399000000044,
+            18.583141000000012
+          ],
+          "peakRss": 126152704,
+          "sha256": "ff8b3aa34d083f3898c4f9b3f3345c042df0f165b22de76a8f072c1d72568051"
+        },
+        {
+          "setting": 80,
+          "bytes": 30176,
+          "ssimulacra2": 80.31568211,
+          "maxAlphaError": 0,
+          "ms": [
+            18.46147099999996,
+            18.375869999999964,
+            18.36472500000002
+          ],
+          "peakRss": 126156800,
+          "sha256": "87cae24ac1741855cc64fe5a08ae5a00617a2a2fc2d9efc943168ca132838a9d"
+        },
+        {
+          "setting": 90,
+          "bytes": 38154,
+          "ssimulacra2": 85.0279013,
+          "maxAlphaError": 0,
+          "ms": [
+            19.873699999999985,
+            20.11032899999998,
+            19.611318000000097
+          ],
+          "peakRss": 127094784,
+          "sha256": "b7f1acef0f3d17c0bbf552d1492a352764022ca7c32d04e1fd2edbdd7bf6d19b"
+        },
+        {
+          "setting": 95,
+          "bytes": 47666,
+          "ssimulacra2": 87.43249898,
+          "maxAlphaError": 0,
+          "ms": [
+            21.880516000000057,
+            21.876008999999954,
+            21.77781399999992
+          ],
+          "peakRss": 127107072,
+          "sha256": "056d3fe8fea6bdf711381db03200b5957c7125c9d7ceed2fb5207d8597fed52f"
+        },
+        {
+          "setting": 100,
+          "bytes": 74268,
+          "ssimulacra2": 89.07513848,
+          "maxAlphaError": 0,
+          "ms": [
+            27.390923000000043,
+            27.160041999999976,
+            27.32223399999998
+          ],
+          "peakRss": 127107072,
+          "sha256": "a8923f015c8c56801ce6853ce932e02db20dc4eec839b02e53acabd45705d988"
+        }
+      ]
+    },
+    {
+      "id": "text",
+      "engine": "default-low",
+      "width": 640,
+      "height": 480,
+      "rgbaSha256": "4f3608d8d900b742c76b53069d2ace72260d3497de8a8b18121b3e365cd31386",
+      "bytesAt70": 20658,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 11460,
+          "ssimulacra2": 46.81889336,
+          "maxAlphaError": 0,
+          "ms": [
+            21.245371000000006,
+            17.832997000000006,
+            18.17342400000001
+          ],
+          "peakRss": 120045568,
+          "sha256": "84ecaf71d302d9ccebddeef52ea7bfc2ae5e6cd2ae89254e8226cbc73ad0c647"
+        },
+        {
+          "setting": 40,
+          "bytes": 16306,
+          "ssimulacra2": 62.47380797,
+          "maxAlphaError": 0,
+          "ms": [
+            17.514380000000017,
+            18.816535999999985,
+            16.687821999999983
+          ],
+          "peakRss": 124522496,
+          "sha256": "dff2c687c1a976b65b09d73addcb652024b89d4b0a6b1cb29872e2235e965f7b"
+        },
+        {
+          "setting": 50,
+          "bytes": 18906,
+          "ssimulacra2": 67.05583336,
+          "maxAlphaError": 0,
+          "ms": [
+            17.365699000000006,
+            17.251341000000025,
+            17.215160999999966
+          ],
+          "peakRss": 125546496,
+          "sha256": "1cc6ca00c6f55a277bf7088416ab9c4e29c4ea80999e125460c20e6c6e8d1fe1"
+        },
+        {
+          "setting": 60,
+          "bytes": 22550,
+          "ssimulacra2": 72.91165739,
+          "maxAlphaError": 0,
+          "ms": [
+            18.18850199999997,
+            18.18825099999998,
+            18.17190599999998
+          ],
+          "peakRss": 127909888,
+          "sha256": "e7132713b9a22f84af418ed885d39cb7621bad95e60afefd6be148bfe584aec0"
+        },
+        {
+          "setting": 75,
+          "bytes": 27802,
+          "ssimulacra2": 78.85131318,
+          "maxAlphaError": 0,
+          "ms": [
+            18.603234000000043,
+            19.228894000000025,
+            18.40467799999999
+          ],
+          "peakRss": 129032192,
+          "sha256": "f2dc5dff1535dc73803f8cc0d563fb21e9a174a323d0bce77a1dc8aff10bcb17"
+        },
+        {
+          "setting": 80,
+          "bytes": 30182,
+          "ssimulacra2": 80.31568211,
+          "maxAlphaError": 0,
+          "ms": [
+            18.637778999999966,
+            18.756967999999972,
+            21.045180999999957
+          ],
+          "peakRss": 129032192,
+          "sha256": "fbec7c7f6d4f4e09c2d32e1ee704422f1c6b313a4b2e5f4a51174dc891131b97"
+        },
+        {
+          "setting": 90,
+          "bytes": 38160,
+          "ssimulacra2": 85.0279013,
+          "maxAlphaError": 0,
+          "ms": [
+            20.836816,
+            20.406889999999976,
+            19.85088600000006
+          ],
+          "peakRss": 129032192,
+          "sha256": "c150ee15cbe50c00f417e118a08434ae5be0336f9c8ccb96c676c6162994a327"
+        },
+        {
+          "setting": 95,
+          "bytes": 47672,
+          "ssimulacra2": 87.43249898,
+          "maxAlphaError": 0,
+          "ms": [
+            22.044216000000006,
+            22.136168999999995,
+            22.24325799999997
+          ],
+          "peakRss": 129032192,
+          "sha256": "1f7e5064b05ee0cab34afa8284c705915d6a34aa80379e1d93eaeddf45d42790"
+        },
+        {
+          "setting": 100,
+          "bytes": 74268,
+          "ssimulacra2": 89.07513848,
+          "maxAlphaError": 0,
+          "ms": [
+            27.678914000000077,
+            27.363182999999935,
+            27.232061999999928
+          ],
+          "peakRss": 129032192,
+          "sha256": "a8923f015c8c56801ce6853ce932e02db20dc4eec839b02e53acabd45705d988"
+        }
+      ]
+    },
+    {
+      "id": "text",
+      "engine": "effort6",
+      "width": 640,
+      "height": 480,
+      "rgbaSha256": "4f3608d8d900b742c76b53069d2ace72260d3497de8a8b18121b3e365cd31386",
+      "bytesAt70": 19962,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 11024,
+          "ssimulacra2": 47.1416058,
+          "maxAlphaError": 0,
+          "ms": [
+            19.941419000000025,
+            18.401685000000015,
+            16.194481999999994
+          ],
+          "peakRss": 122494976,
+          "sha256": "5f011dd38e815c92c4c5ba76a885da08fa00f109c17eca88ead9ff96156eae2b"
+        },
+        {
+          "setting": 40,
+          "bytes": 15674,
+          "ssimulacra2": 63.12117107,
+          "maxAlphaError": 0,
+          "ms": [
+            17.319357999999994,
+            19.833424000000036,
+            17.135086
+          ],
+          "peakRss": 126337024,
+          "sha256": "11f28449b52b9433756fa4cc2ec442b77e883465a894632ef0ac4e3d9cf75e04"
+        },
+        {
+          "setting": 50,
+          "bytes": 18898,
+          "ssimulacra2": 68.26948405,
+          "maxAlphaError": 0,
+          "ms": [
+            17.672022000000027,
+            17.636708,
+            17.48351600000001
+          ],
+          "peakRss": 126361600,
+          "sha256": "62478e3af64bcdc3486e9bfe62b8a0727ce745fdf4708ef05f3d482c5217f099"
+        },
+        {
+          "setting": 60,
+          "bytes": 22032,
+          "ssimulacra2": 73.11734943,
+          "maxAlphaError": 0,
+          "ms": [
+            17.685992,
+            17.61044800000002,
+            17.733982000000026
+          ],
+          "peakRss": 127721472,
+          "sha256": "ea3d012781b73489d7b5067070643ee8ff4a4f4e0da70440b4324856560ca44c"
+        },
+        {
+          "setting": 75,
+          "bytes": 27308,
+          "ssimulacra2": 78.8479217,
+          "maxAlphaError": 0,
+          "ms": [
+            18.961989000000017,
+            18.374780999999984,
+            18.566615000000013
+          ],
+          "peakRss": 128413696,
+          "sha256": "1240b47e1fb5082bb7b17258fb7147f84f6f5225e9a959de1e4431c7b4c907b8"
+        },
+        {
+          "setting": 80,
+          "bytes": 30074,
+          "ssimulacra2": 80.34561358,
+          "maxAlphaError": 0,
+          "ms": [
+            18.643663000000004,
+            19.58106600000002,
+            18.72148500000003
+          ],
+          "peakRss": 128413696,
+          "sha256": "d0e151849b40fd56cd70df05d63d319ba0fdc5c27b86a0a59f03303d5d28f8c1"
+        },
+        {
+          "setting": 90,
+          "bytes": 37454,
+          "ssimulacra2": 84.89762564,
+          "maxAlphaError": 0,
+          "ms": [
+            20.375880000000052,
+            20.40569199999993,
+            23.64781000000005
+          ],
+          "peakRss": 128745472,
+          "sha256": "49aa4053b8e5eee6d4b501e858205c7943c0d6429c8cfb9f13dccf114933f488"
+        },
+        {
+          "setting": 95,
+          "bytes": 44898,
+          "ssimulacra2": 87.02962924,
+          "maxAlphaError": 0,
+          "ms": [
+            20.938162000000034,
+            20.859550000000013,
+            20.69070700000009
+          ],
+          "peakRss": 128749568,
+          "sha256": "0547136380ab241bbe2ab15538b1927a15826e01ec47fd0c076b035ea114313b"
+        },
+        {
+          "setting": 100,
+          "bytes": 64590,
+          "ssimulacra2": 88.36263956,
+          "maxAlphaError": 0,
+          "ms": [
+            25.719957999999906,
+            25.521244999999908,
+            25.412454000000025
+          ],
+          "peakRss": 128761856,
+          "sha256": "7de8abb2d07ee6906a5f66689225050856632274b1918a3ab1576fcc0670bd59"
+        }
+      ]
+    },
+    {
+      "id": "text",
+      "engine": "effort6-low",
+      "width": 640,
+      "height": 480,
+      "rgbaSha256": "4f3608d8d900b742c76b53069d2ace72260d3497de8a8b18121b3e365cd31386",
+      "bytesAt70": 19968,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 11030,
+          "ssimulacra2": 47.1416058,
+          "maxAlphaError": 0,
+          "ms": [
+            20.20175499999999,
+            17.002024000000006,
+            17.54436799999999
+          ],
+          "peakRss": 117432320,
+          "sha256": "6d88c5bac8db750f7af5fe493a87793762f70a1b0cc8482a3596ae41fcdd68c8"
+        },
+        {
+          "setting": 40,
+          "bytes": 15680,
+          "ssimulacra2": 63.12117107,
+          "maxAlphaError": 0,
+          "ms": [
+            17.355441000000013,
+            19.80697600000002,
+            16.963467000000037
+          ],
+          "peakRss": 122019840,
+          "sha256": "9fd7fda4878e757c50954acfb49b8ab6d401f66502797ac3dd4b0675adaff7f3"
+        },
+        {
+          "setting": 50,
+          "bytes": 18904,
+          "ssimulacra2": 68.26948405,
+          "maxAlphaError": 0,
+          "ms": [
+            17.553148999999962,
+            17.62107100000003,
+            17.378481999999963
+          ],
+          "peakRss": 124219392,
+          "sha256": "6571262d338078822250825c0d885396405fdc70e57d8bf1d349b447baacd04a"
+        },
+        {
+          "setting": 60,
+          "bytes": 22038,
+          "ssimulacra2": 73.11734943,
+          "maxAlphaError": 0,
+          "ms": [
+            17.82407599999999,
+            17.846717000000012,
+            17.88419700000003
+          ],
+          "peakRss": 126668800,
+          "sha256": "49628fd20ec8a3dfe6252700a25fa0c47213c55e2867c7a764be52f19b0106fd"
+        },
+        {
+          "setting": 75,
+          "bytes": 27314,
+          "ssimulacra2": 78.8479217,
+          "maxAlphaError": 0,
+          "ms": [
+            18.638288999999986,
+            18.721074000000044,
+            18.464185000000043
+          ],
+          "peakRss": 127754240,
+          "sha256": "09bd47c7e0cc4f4b0162394b58b80994d29be5f5979782b45bcf0a2b1c71309f"
+        },
+        {
+          "setting": 80,
+          "bytes": 30080,
+          "ssimulacra2": 80.34561358,
+          "maxAlphaError": 0,
+          "ms": [
+            18.722195,
+            18.71773300000001,
+            18.596587999999997
+          ],
+          "peakRss": 127766528,
+          "sha256": "0e40946e2331b1e906ecae397dcc7b3f21e16afd605139b30909811c756d1d71"
+        },
+        {
+          "setting": 90,
+          "bytes": 37460,
+          "ssimulacra2": 84.89762564,
+          "maxAlphaError": 0,
+          "ms": [
+            20.394767,
+            20.807023999999956,
+            20.343447999999967
+          ],
+          "peakRss": 127782912,
+          "sha256": "7a21e019c0dcf65ca2cd821f182f1f3d33d73dc328b2dc1d5de9fee55e501955"
+        },
+        {
+          "setting": 95,
+          "bytes": 44904,
+          "ssimulacra2": 87.02962924,
+          "maxAlphaError": 0,
+          "ms": [
+            21.28515900000002,
+            21.07019200000002,
+            21.026296000000002
+          ],
+          "peakRss": 127782912,
+          "sha256": "a1c8116933992fc9d83de4548d53c9dabd3b9f7107fea5390843bc77f78374ae"
+        },
+        {
+          "setting": 100,
+          "bytes": 64590,
+          "ssimulacra2": 88.36263956,
+          "maxAlphaError": 0,
+          "ms": [
+            26.356483000000026,
+            25.736732000000075,
+            25.664185999999972
+          ],
+          "peakRss": 127782912,
+          "sha256": "7de8abb2d07ee6906a5f66689225050856632274b1918a3ab1576fcc0670bd59"
+        }
+      ]
+    },
+    {
+      "id": "text",
+      "engine": "sharp",
+      "width": 640,
+      "height": 480,
+      "rgbaSha256": "4f3608d8d900b742c76b53069d2ace72260d3497de8a8b18121b3e365cd31386",
+      "bytesAt70": 20780,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 16148,
+          "ssimulacra2": 62.2441507,
+          "maxAlphaError": 0,
+          "ms": [
+            21.037356999999986,
+            20.902402999999993,
+            20.877036000000004
+          ],
+          "peakRss": 100179968,
+          "sha256": "ca88292a7bd067d08714fee814fcba0ac7db690130df16a5113ff09992305d97"
+        },
+        {
+          "setting": 40,
+          "bytes": 20916,
+          "ssimulacra2": 70.20029445,
+          "maxAlphaError": 0,
+          "ms": [
+            21.679550000000006,
+            21.224131999999997,
+            21.469943999999998
+          ],
+          "peakRss": 101617664,
+          "sha256": "ca39cb420b7b8a06501d1f07a2ae27d5608ac5e5c080b57aec64e67c508ac61b"
+        },
+        {
+          "setting": 50,
+          "bytes": 22770,
+          "ssimulacra2": 71.83763956,
+          "maxAlphaError": 0,
+          "ms": [
+            21.634030999999965,
+            21.946732999999995,
+            21.34794999999997
+          ],
+          "peakRss": 102735872,
+          "sha256": "dafef49306117ec560697ed5b3c63fff164d366bac20fc025765c563be4a7848"
+        },
+        {
+          "setting": 60,
+          "bytes": 24260,
+          "ssimulacra2": 78.41484722,
+          "maxAlphaError": 0,
+          "ms": [
+            21.435348999999974,
+            21.475797,
+            21.704859
+          ],
+          "peakRss": 102846464,
+          "sha256": "a0cdf517c3b6e68f09e987060c38c9c4f0ef39524d7cea3f82f076c7d09b62f5"
+        },
+        {
+          "setting": 75,
+          "bytes": 27066,
+          "ssimulacra2": 80.9789072,
+          "maxAlphaError": 0,
+          "ms": [
+            22.649389000000042,
+            22.318189000000018,
+            22.173883999999987
+          ],
+          "peakRss": 103940096,
+          "sha256": "2bde0f0b22a267fe7b4c2f8c6840aeccc9b30414a38ca9a267d3c9cfdd0bea4c"
+        },
+        {
+          "setting": 80,
+          "bytes": 30254,
+          "ssimulacra2": 82.60693138,
+          "maxAlphaError": 0,
+          "ms": [
+            23.087315000000046,
+            23.45869399999998,
+            22.62010399999997
+          ],
+          "peakRss": 104476672,
+          "sha256": "2f29fcab845371335c1a2ebae0afc9f7fbc34e9097bca55a36442aa80e8ec0fb"
+        },
+        {
+          "setting": 90,
+          "bytes": 39802,
+          "ssimulacra2": 86.29164449,
+          "maxAlphaError": 0,
+          "ms": [
+            24.972317999999973,
+            25.27606800000001,
+            24.54194700000005
+          ],
+          "peakRss": 104914944,
+          "sha256": "8b65b176d0ba4497ac911becbfb64e0cf0bee5b5eddc54f9c1dcf9344ac7ab2a"
+        },
+        {
+          "setting": 95,
+          "bytes": 50328,
+          "ssimulacra2": 87.93190437,
+          "maxAlphaError": 0,
+          "ms": [
+            26.197663000000034,
+            27.192859999999996,
+            26.169057000000066
+          ],
+          "peakRss": 105455616,
+          "sha256": "7a13c26a0806efb32946d36a0cd5be05f6c2d7b1c7edd0aa373b1798a9d3a10b"
+        },
+        {
+          "setting": 100,
+          "bytes": 62100,
+          "ssimulacra2": 88.82174346,
+          "maxAlphaError": 0,
+          "ms": [
+            27.709527999999978,
+            27.883019999999988,
+            29.05150500000002
+          ],
+          "peakRss": 106029056,
+          "sha256": "ba0937a8ba9b845d3ff72a98338603121c542c484ec012a7b80012bb83cc8238"
+        }
+      ]
+    },
+    {
+      "id": "text",
+      "engine": "jsquash",
+      "width": 640,
+      "height": 480,
+      "rgbaSha256": "4f3608d8d900b742c76b53069d2ace72260d3497de8a8b18121b3e365cd31386",
+      "bytesAt70": 20780,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 16148,
+          "ssimulacra2": 62.2441507,
+          "maxAlphaError": 0,
+          "ms": [
+            43.821130999999994,
+            43.29128,
+            42.93428700000001
+          ],
+          "peakRss": 102289408,
+          "sha256": "ca88292a7bd067d08714fee814fcba0ac7db690130df16a5113ff09992305d97"
+        },
+        {
+          "setting": 40,
+          "bytes": 20916,
+          "ssimulacra2": 70.20029445,
+          "maxAlphaError": 0,
+          "ms": [
+            43.761014999999986,
+            43.52185199999997,
+            43.568104000000005
+          ],
+          "peakRss": 102289408,
+          "sha256": "ca39cb420b7b8a06501d1f07a2ae27d5608ac5e5c080b57aec64e67c508ac61b"
+        },
+        {
+          "setting": 50,
+          "bytes": 22770,
+          "ssimulacra2": 71.83763956,
+          "maxAlphaError": 0,
+          "ms": [
+            44.03971200000001,
+            43.892206999999985,
+            43.950702000000035
+          ],
+          "peakRss": 102289408,
+          "sha256": "dafef49306117ec560697ed5b3c63fff164d366bac20fc025765c563be4a7848"
+        },
+        {
+          "setting": 60,
+          "bytes": 24260,
+          "ssimulacra2": 78.41484722,
+          "maxAlphaError": 0,
+          "ms": [
+            44.41700100000003,
+            44.30290600000001,
+            44.71563500000002
+          ],
+          "peakRss": 102289408,
+          "sha256": "a0cdf517c3b6e68f09e987060c38c9c4f0ef39524d7cea3f82f076c7d09b62f5"
+        },
+        {
+          "setting": 75,
+          "bytes": 27066,
+          "ssimulacra2": 80.9789072,
+          "maxAlphaError": 0,
+          "ms": [
+            45.31419200000005,
+            45.11759899999993,
+            45.43089799999996
+          ],
+          "peakRss": 102289408,
+          "sha256": "2bde0f0b22a267fe7b4c2f8c6840aeccc9b30414a38ca9a267d3c9cfdd0bea4c"
+        },
+        {
+          "setting": 80,
+          "bytes": 30254,
+          "ssimulacra2": 82.60693138,
+          "maxAlphaError": 0,
+          "ms": [
+            47.10881299999994,
+            46.20500800000002,
+            45.60990499999991
+          ],
+          "peakRss": 102289408,
+          "sha256": "2f29fcab845371335c1a2ebae0afc9f7fbc34e9097bca55a36442aa80e8ec0fb"
+        },
+        {
+          "setting": 90,
+          "bytes": 39802,
+          "ssimulacra2": 86.29164449,
+          "maxAlphaError": 0,
+          "ms": [
+            49.082223,
+            48.44467700000007,
+            48.81611300000009
+          ],
+          "peakRss": 102289408,
+          "sha256": "8b65b176d0ba4497ac911becbfb64e0cf0bee5b5eddc54f9c1dcf9344ac7ab2a"
+        },
+        {
+          "setting": 95,
+          "bytes": 50328,
+          "ssimulacra2": 87.93190437,
+          "maxAlphaError": 0,
+          "ms": [
+            50.20101100000011,
+            50.802269000000024,
+            50.733611999999994
+          ],
+          "peakRss": 102289408,
+          "sha256": "7a13c26a0806efb32946d36a0cd5be05f6c2d7b1c7edd0aa373b1798a9d3a10b"
+        },
+        {
+          "setting": 100,
+          "bytes": 62100,
+          "ssimulacra2": 88.82174346,
+          "maxAlphaError": 0,
+          "ms": [
+            52.354143999999906,
+            52.68903399999999,
+            52.32875200000012
+          ],
+          "peakRss": 102289408,
+          "sha256": "ba0937a8ba9b845d3ff72a98338603121c542c484ec012a7b80012bb83cc8238"
+        }
+      ]
+    },
+    {
+      "id": "lines",
+      "engine": "default",
+      "width": 513,
+      "height": 273,
+      "rgbaSha256": "19cd8a6eab421bd1b18acb716b401c8c00b5b5d0aaab439fb269d042f6bc1ba7",
+      "bytesAt70": null,
+      "bytesAt55": 3997,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 3082,
+          "ssimulacra2": 39.06094891,
+          "maxAlphaError": 0,
+          "ms": [
+            11.797808000000003,
+            7.594444999999979,
+            7.372356999999994
+          ],
+          "peakRss": 116211712,
+          "sha256": "42b4e1e7be2284886dc949c1ceced6ccaecfee34d65f403654f093f22b19ecc6"
+        },
+        {
+          "setting": 40,
+          "bytes": 3488,
+          "ssimulacra2": 50.5819109,
+          "maxAlphaError": 0,
+          "ms": [
+            7.0285980000000166,
+            7.119827999999984,
+            7.263333000000017
+          ],
+          "peakRss": 117317632,
+          "sha256": "72e105b2b334310b7335de57302bf9604ca3f6a39f62b78e2c81132884c4e60f"
+        },
+        {
+          "setting": 50,
+          "bytes": 3674,
+          "ssimulacra2": 54.06244867,
+          "maxAlphaError": 0,
+          "ms": [
+            7.426712000000009,
+            6.9181700000000035,
+            7.504807
+          ],
+          "peakRss": 119590912,
+          "sha256": "52e75c717c9364f8e42f14e24f19375a86fd607623ea2e729bbc1c8252afa94d"
+        },
+        {
+          "setting": 60,
+          "bytes": 4260,
+          "ssimulacra2": 55.71038833,
+          "maxAlphaError": 0,
+          "ms": [
+            7.247894000000002,
+            6.746977000000015,
+            7.036838999999986
+          ],
+          "peakRss": 121856000,
+          "sha256": "df0196563a13783f637542d3bc4d8ce3523fa3e1b7b5ef6fb0ca23edc59554db"
+        },
+        {
+          "setting": 75,
+          "bytes": 4420,
+          "ssimulacra2": 58.43520154,
+          "maxAlphaError": 0,
+          "ms": [
+            6.806650999999988,
+            7.484904000000029,
+            7.735141999999996
+          ],
+          "peakRss": 125669376,
+          "sha256": "b856006a1619e492f272843ce4bc33dfd9fec56f6d774913874829c624e9b416"
+        },
+        {
+          "setting": 80,
+          "bytes": 4588,
+          "ssimulacra2": 59.51685709,
+          "maxAlphaError": 0,
+          "ms": [
+            8.877091000000007,
+            7.961211999999989,
+            6.461672000000021
+          ],
+          "peakRss": 125681664,
+          "sha256": "71865ebd50c05998276db08a8307f387949288c6b626388be76849d8c1b44fa2"
+        },
+        {
+          "setting": 90,
+          "bytes": 5554,
+          "ssimulacra2": 60.96903388,
+          "maxAlphaError": 0,
+          "ms": [
+            6.4471470000000295,
+            6.811523999999963,
+            6.256854000000033
+          ],
+          "peakRss": 125681664,
+          "sha256": "e13de4351074c58ed1d3f6044b1f4a368d40b432f6e39b5149a8b126bbc168e5"
+        },
+        {
+          "setting": 95,
+          "bytes": 7292,
+          "ssimulacra2": 61.28646934,
+          "maxAlphaError": 0,
+          "ms": [
+            6.441887000000008,
+            6.37301199999996,
+            6.472177999999985
+          ],
+          "peakRss": 125681664,
+          "sha256": "f8f58b82883fc03ed099a1ff2f3fd168c01fce7518e480409277f38e091a239b"
+        },
+        {
+          "setting": 100,
+          "bytes": 9986,
+          "ssimulacra2": 61.19271499,
+          "maxAlphaError": 0,
+          "ms": [
+            6.743092999999988,
+            6.683365999999978,
+            6.789883999999972
+          ],
+          "peakRss": 125681664,
+          "sha256": "4ea67b294cbbefcae11f80400a05da8f34949d18f9c39abded52322a4d844a13"
+        }
+      ]
+    },
+    {
+      "id": "lines",
+      "engine": "default-low",
+      "width": 513,
+      "height": 273,
+      "rgbaSha256": "19cd8a6eab421bd1b18acb716b401c8c00b5b5d0aaab439fb269d042f6bc1ba7",
+      "bytesAt70": null,
+      "bytesAt55": 4064,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 3150,
+          "ssimulacra2": 39.06094891,
+          "maxAlphaError": 0,
+          "ms": [
+            14.08551399999999,
+            12.842996,
+            7.901729999999986
+          ],
+          "peakRss": 114073600,
+          "sha256": "980faa3b80dc3100c7bb95b9713aa6b0e45cecba3b27501350385915b24a80a5"
+        },
+        {
+          "setting": 40,
+          "bytes": 3556,
+          "ssimulacra2": 50.5819109,
+          "maxAlphaError": 0,
+          "ms": [
+            7.140044000000017,
+            6.998201999999992,
+            7.370447999999982
+          ],
+          "peakRss": 116486144,
+          "sha256": "ce6f045f250034e655133190165e1b8f21e2274700b1edc4f28df7514756cab4"
+        },
+        {
+          "setting": 50,
+          "bytes": 3742,
+          "ssimulacra2": 54.06244867,
+          "maxAlphaError": 0,
+          "ms": [
+            8.892780000000016,
+            6.940742,
+            6.721564000000001
+          ],
+          "peakRss": 119050240,
+          "sha256": "e1d731f1787fa1ef0a2bab6274a1021d34b3d7b26196c848b32545f1bef6705d"
+        },
+        {
+          "setting": 60,
+          "bytes": 4326,
+          "ssimulacra2": 55.71038833,
+          "maxAlphaError": 0,
+          "ms": [
+            6.7970339999999965,
+            10.021101999999985,
+            8.76389800000004
+          ],
+          "peakRss": 121987072,
+          "sha256": "5c334fedaf3a3b34deddca077edcda1f7da249a39ceee582781863f0f5d7f205"
+        },
+        {
+          "setting": 75,
+          "bytes": 4488,
+          "ssimulacra2": 58.43520154,
+          "maxAlphaError": 0,
+          "ms": [
+            6.383723999999972,
+            6.462475999999981,
+            6.610047000000009
+          ],
+          "peakRss": 122822656,
+          "sha256": "8956815ff70a8f6beb4798cb996f744c6dafad3d6353836e9499f838440a03be"
+        },
+        {
+          "setting": 80,
+          "bytes": 4656,
+          "ssimulacra2": 59.51685709,
+          "maxAlphaError": 0,
+          "ms": [
+            6.384157000000016,
+            6.6563939999999775,
+            7.730922999999962
+          ],
+          "peakRss": 122822656,
+          "sha256": "61bde7bdad6800b1e36a3a75686a67ac5e28fd59981e9658d24a19f16983d5e1"
+        },
+        {
+          "setting": 90,
+          "bytes": 5622,
+          "ssimulacra2": 60.96903388,
+          "maxAlphaError": 0,
+          "ms": [
+            6.3800600000000145,
+            7.0322439999999915,
+            6.761732999999992
+          ],
+          "peakRss": 122822656,
+          "sha256": "77b8c281c555edf82638cd86aa05255468e02e2115e6ded71989dcfc0ba3d450"
+        },
+        {
+          "setting": 95,
+          "bytes": 7360,
+          "ssimulacra2": 61.28646934,
+          "maxAlphaError": 0,
+          "ms": [
+            6.745802000000026,
+            6.553162999999984,
+            6.554589000000021
+          ],
+          "peakRss": 123760640,
+          "sha256": "85134203d74ec7b4b546ce8258a47e0570b342b26837a31360858e1230b569ac"
+        },
+        {
+          "setting": 100,
+          "bytes": 9986,
+          "ssimulacra2": 61.19271499,
+          "maxAlphaError": 0,
+          "ms": [
+            6.9303540000000226,
+            6.952039000000013,
+            7.403671000000031
+          ],
+          "peakRss": 125251584,
+          "sha256": "4ea67b294cbbefcae11f80400a05da8f34949d18f9c39abded52322a4d844a13"
+        }
+      ]
+    },
+    {
+      "id": "lines",
+      "engine": "effort6",
+      "width": 513,
+      "height": 273,
+      "rgbaSha256": "19cd8a6eab421bd1b18acb716b401c8c00b5b5d0aaab439fb269d042f6bc1ba7",
+      "bytesAt70": null,
+      "bytesAt55": 3263,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 2522,
+          "ssimulacra2": 40.30974926,
+          "maxAlphaError": 0,
+          "ms": [
+            12.412257000000011,
+            8.209816000000018,
+            7.3011470000000145
+          ],
+          "peakRss": 114896896,
+          "sha256": "72efa22c0d89c1931785af9e0852d28a2b572b68825ef296ab87c15bbe6d23ed"
+        },
+        {
+          "setting": 40,
+          "bytes": 2854,
+          "ssimulacra2": 49.99508844,
+          "maxAlphaError": 0,
+          "ms": [
+            6.8501859999999795,
+            6.965326000000005,
+            6.852398999999991
+          ],
+          "peakRss": 116232192,
+          "sha256": "9144c5973ecf96064fd4cfcfedf141a1fe17c1b933de7b3b8cd77d9479cae11c"
+        },
+        {
+          "setting": 50,
+          "bytes": 3122,
+          "ssimulacra2": 52.6216245,
+          "maxAlphaError": 0,
+          "ms": [
+            7.061975999999987,
+            6.759735999999975,
+            6.848692999999997
+          ],
+          "peakRss": 118628352,
+          "sha256": "0bc8231ccfb22f94e1b7d13d374e7c8aa69fc3b1c30495a78649bef375ca2b4d"
+        },
+        {
+          "setting": 60,
+          "bytes": 3408,
+          "ssimulacra2": 57.35208307,
+          "maxAlphaError": 0,
+          "ms": [
+            6.682527999999991,
+            6.5216319999999826,
+            6.5188249999999925
+          ],
+          "peakRss": 120754176,
+          "sha256": "fd2e6d97003a5ea98e54b250c9372cf3aa1f828676cb143756429d13e3d0ab93"
+        },
+        {
+          "setting": 75,
+          "bytes": 3828,
+          "ssimulacra2": 58.57201186,
+          "maxAlphaError": 0,
+          "ms": [
+            6.52648499999998,
+            8.57338599999997,
+            8.798744
+          ],
+          "peakRss": 124964864,
+          "sha256": "8334e5be1c7191c671748fcb165c18dbeccbbfc06a67dbf7a9b0aeb76c08f6cf"
+        },
+        {
+          "setting": 80,
+          "bytes": 3998,
+          "ssimulacra2": 59.3434123,
+          "maxAlphaError": 0,
+          "ms": [
+            8.113203999999996,
+            5.951550999999995,
+            5.878790999999978
+          ],
+          "peakRss": 124977152,
+          "sha256": "48a37f762c4497cda99d061a4ada97a3edd39b305038b1a71d0ad157b087f75d"
+        },
+        {
+          "setting": 90,
+          "bytes": 5144,
+          "ssimulacra2": 61.14654644,
+          "maxAlphaError": 0,
+          "ms": [
+            6.673746999999992,
+            6.389059999999972,
+            6.021226000000013
+          ],
+          "peakRss": 124985344,
+          "sha256": "9c32c10a1a509575afa0084632d7b1a9e28080d24634621e259f36a2e4d87766"
+        },
+        {
+          "setting": 95,
+          "bytes": 5968,
+          "ssimulacra2": 61.12627552,
+          "maxAlphaError": 0,
+          "ms": [
+            6.4496879999999805,
+            6.656966000000011,
+            6.710706000000016
+          ],
+          "peakRss": 124985344,
+          "sha256": "065ae218ee8e803b3fc17cb298bb2294e7791685e3cb50df8ff43a401d2fb4fc"
+        },
+        {
+          "setting": 100,
+          "bytes": 7394,
+          "ssimulacra2": 61.26482468,
+          "maxAlphaError": 0,
+          "ms": [
+            6.152050999999972,
+            6.011442000000045,
+            6.143912999999998
+          ],
+          "peakRss": 124985344,
+          "sha256": "65c04dc13cb359c4edbf900810a40c83e0f37678a3b110976e1995c5eb5b02d2"
+        }
+      ]
+    },
+    {
+      "id": "lines",
+      "engine": "effort6-low",
+      "width": 513,
+      "height": 273,
+      "rgbaSha256": "19cd8a6eab421bd1b18acb716b401c8c00b5b5d0aaab439fb269d042f6bc1ba7",
+      "bytesAt70": null,
+      "bytesAt55": 3331,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 2590,
+          "ssimulacra2": 40.30974926,
+          "maxAlphaError": 0,
+          "ms": [
+            11.894520999999997,
+            7.79565199999999,
+            7.4121450000000095
+          ],
+          "peakRss": 115466240,
+          "sha256": "5bae7a51eaa2986c81777bcb6acfdb3e5c9bf33015cdfea7652799113626ca01"
+        },
+        {
+          "setting": 40,
+          "bytes": 2922,
+          "ssimulacra2": 49.99508844,
+          "maxAlphaError": 0,
+          "ms": [
+            7.098713000000004,
+            6.983846999999997,
+            6.977334000000013
+          ],
+          "peakRss": 117055488,
+          "sha256": "636cc77ca663dea54b1b553ba74f23483226a04e69a10d7a708c7244fe744ae6"
+        },
+        {
+          "setting": 50,
+          "bytes": 3190,
+          "ssimulacra2": 52.6216245,
+          "maxAlphaError": 0,
+          "ms": [
+            7.012716999999981,
+            6.7771359999999845,
+            6.766127999999981
+          ],
+          "peakRss": 119644160,
+          "sha256": "ff2bf91848cb308aa74562cf851c9da4dff199c4f4cbe3f80337b5550cc89488"
+        },
+        {
+          "setting": 60,
+          "bytes": 3476,
+          "ssimulacra2": 57.35208307,
+          "maxAlphaError": 0,
+          "ms": [
+            6.558482999999995,
+            6.522244000000001,
+            6.5173759999999845
+          ],
+          "peakRss": 121978880,
+          "sha256": "907ac9878d3cce796e53b3734af1ba65352843a6bc770cdd017a69654adce2a1"
+        },
+        {
+          "setting": 75,
+          "bytes": 3896,
+          "ssimulacra2": 58.57201186,
+          "maxAlphaError": 0,
+          "ms": [
+            6.405312999999978,
+            7.638809999999978,
+            7.591678999999999
+          ],
+          "peakRss": 124903424,
+          "sha256": "117eb0d8004fd49cf96abcf357b464adfb0afa1f947de5824cc3901115399011"
+        },
+        {
+          "setting": 80,
+          "bytes": 4066,
+          "ssimulacra2": 59.3434123,
+          "maxAlphaError": 0,
+          "ms": [
+            6.322921000000008,
+            6.338739000000032,
+            6.255763000000002
+          ],
+          "peakRss": 124911616,
+          "sha256": "77eb66e96cc0ac3b99b2934ff8ebfd0278f9e6306f43b9c085e4afbe9980a61a"
+        },
+        {
+          "setting": 90,
+          "bytes": 5212,
+          "ssimulacra2": 61.14654644,
+          "maxAlphaError": 0,
+          "ms": [
+            6.746508000000006,
+            6.352033000000006,
+            6.1653760000000375
+          ],
+          "peakRss": 124915712,
+          "sha256": "8946d421dc22650521a8523e29dda0dfe5ee2e42e09a005cfe4bf037775ce92e"
+        },
+        {
+          "setting": 95,
+          "bytes": 6036,
+          "ssimulacra2": 61.12627552,
+          "maxAlphaError": 0,
+          "ms": [
+            6.403961999999979,
+            6.829712000000029,
+            6.372892999999976
+          ],
+          "peakRss": 124964864,
+          "sha256": "aaa553e19cb630452fb5486d6765ca5ebb0803759b727f9159abae4901a0ace3"
+        },
+        {
+          "setting": 100,
+          "bytes": 7394,
+          "ssimulacra2": 61.26482468,
+          "maxAlphaError": 0,
+          "ms": [
+            6.187016999999969,
+            6.199793999999997,
+            6.171493999999996
+          ],
+          "peakRss": 124989440,
+          "sha256": "65c04dc13cb359c4edbf900810a40c83e0f37678a3b110976e1995c5eb5b02d2"
+        }
+      ]
+    },
+    {
+      "id": "lines",
+      "engine": "sharp",
+      "width": 513,
+      "height": 273,
+      "rgbaSha256": "19cd8a6eab421bd1b18acb716b401c8c00b5b5d0aaab439fb269d042f6bc1ba7",
+      "bytesAt70": null,
+      "bytesAt55": 4010,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 2814,
+          "ssimulacra2": 36.89597368,
+          "maxAlphaError": 0,
+          "ms": [
+            8.762252000000004,
+            8.83931299999999,
+            8.854332999999997
+          ],
+          "peakRss": 95236096,
+          "sha256": "36169d6c5b387c7d49e30dbe376c6134f44397e6fc6f64eab88a658f237bc6c3"
+        },
+        {
+          "setting": 40,
+          "bytes": 3350,
+          "ssimulacra2": 49.46688806,
+          "maxAlphaError": 0,
+          "ms": [
+            9.042262000000008,
+            8.803348999999997,
+            8.761074000000008
+          ],
+          "peakRss": 97038336,
+          "sha256": "249cabf570d965fb8b1ac5df2b000a29866c42dcdac88c5b8dcc6b3c1a027c26"
+        },
+        {
+          "setting": 50,
+          "bytes": 3492,
+          "ssimulacra2": 51.69724335,
+          "maxAlphaError": 0,
+          "ms": [
+            8.603360999999978,
+            8.691479999999984,
+            8.82754700000001
+          ],
+          "peakRss": 97640448,
+          "sha256": "e9bd44902b7ef9f5ded93ffbb0c89e2362fc9e928454b540264222a72ec714e0"
+        },
+        {
+          "setting": 60,
+          "bytes": 3882,
+          "ssimulacra2": 53.33453386,
+          "maxAlphaError": 0,
+          "ms": [
+            8.967606999999987,
+            8.958624999999984,
+            8.914796999999993
+          ],
+          "peakRss": 97841152,
+          "sha256": "15092f7124cf8d37fe13247f8dcbcb8801281c0cf33f64c65707c126eafd409d"
+        },
+        {
+          "setting": 75,
+          "bytes": 4066,
+          "ssimulacra2": 55.70683664,
+          "maxAlphaError": 0,
+          "ms": [
+            8.961435000000023,
+            9.061498,
+            10.242418999999984
+          ],
+          "peakRss": 98021376,
+          "sha256": "0b52ca6e42d73323035624dc2b01169ca5fc619c2c9a5c33ff631972a47db1cb"
+        },
+        {
+          "setting": 80,
+          "bytes": 4306,
+          "ssimulacra2": 56.23669475,
+          "maxAlphaError": 0,
+          "ms": [
+            10.429676999999998,
+            9.233202999999975,
+            8.905761000000012
+          ],
+          "peakRss": 98062336,
+          "sha256": "ca7871f6f79afb28558252e40b1c31a0647be69b59fc3c0846f3d57834670578"
+        },
+        {
+          "setting": 90,
+          "bytes": 5318,
+          "ssimulacra2": 58.11882693,
+          "maxAlphaError": 0,
+          "ms": [
+            8.98933900000003,
+            8.949748,
+            8.933398000000011
+          ],
+          "peakRss": 98074624,
+          "sha256": "953a522f86f8e1aada60e61431c694af6e1610f2036005a757ec7d6a9c1a727a"
+        },
+        {
+          "setting": 95,
+          "bytes": 6060,
+          "ssimulacra2": 58.409792,
+          "maxAlphaError": 0,
+          "ms": [
+            9.380016000000012,
+            9.29789500000004,
+            9.531593999999984
+          ],
+          "peakRss": 98086912,
+          "sha256": "a73876c5d488bf03e71d7bb84b667ff7a11c88c3c01198bfed7eb3886bc88eca"
+        },
+        {
+          "setting": 100,
+          "bytes": 6238,
+          "ssimulacra2": 58.73530774,
+          "maxAlphaError": 0,
+          "ms": [
+            8.246311999999989,
+            8.302403000000027,
+            8.352250999999967
+          ],
+          "peakRss": 98086912,
+          "sha256": "a485334eca3c6f8ab2a00c281312663a92223b6e20318e95b8e6df899a6af1d6"
+        }
+      ]
+    },
+    {
+      "id": "lines",
+      "engine": "jsquash",
+      "width": 513,
+      "height": 273,
+      "rgbaSha256": "19cd8a6eab421bd1b18acb716b401c8c00b5b5d0aaab439fb269d042f6bc1ba7",
+      "bytesAt70": null,
+      "bytesAt55": 4010,
+      "points": [
+        {
+          "setting": 20,
+          "bytes": 2814,
+          "ssimulacra2": 36.89597368,
+          "maxAlphaError": 0,
+          "ms": [
+            17.967114999999993,
+            17.787611,
+            17.925236000000012
+          ],
+          "peakRss": 101470208,
+          "sha256": "36169d6c5b387c7d49e30dbe376c6134f44397e6fc6f64eab88a658f237bc6c3"
+        },
+        {
+          "setting": 40,
+          "bytes": 3350,
+          "ssimulacra2": 49.46688806,
+          "maxAlphaError": 0,
+          "ms": [
+            17.715294999999998,
+            17.63085799999999,
+            17.599958999999984
+          ],
+          "peakRss": 102408192,
+          "sha256": "249cabf570d965fb8b1ac5df2b000a29866c42dcdac88c5b8dcc6b3c1a027c26"
+        },
+        {
+          "setting": 50,
+          "bytes": 3492,
+          "ssimulacra2": 51.69724335,
+          "maxAlphaError": 0,
+          "ms": [
+            17.850212999999997,
+            17.848409000000004,
+            17.656981000000002
+          ],
+          "peakRss": 102424576,
+          "sha256": "e9bd44902b7ef9f5ded93ffbb0c89e2362fc9e928454b540264222a72ec714e0"
+        },
+        {
+          "setting": 60,
+          "bytes": 3882,
+          "ssimulacra2": 53.33453386,
+          "maxAlphaError": 0,
+          "ms": [
+            17.86346800000001,
+            17.930174000000022,
+            17.94879500000002
+          ],
+          "peakRss": 102432768,
+          "sha256": "15092f7124cf8d37fe13247f8dcbcb8801281c0cf33f64c65707c126eafd409d"
+        },
+        {
+          "setting": 75,
+          "bytes": 4066,
+          "ssimulacra2": 55.70683664,
+          "maxAlphaError": 0,
+          "ms": [
+            17.94352299999997,
+            17.952290000000005,
+            18.020816000000025
+          ],
+          "peakRss": 102440960,
+          "sha256": "0b52ca6e42d73323035624dc2b01169ca5fc619c2c9a5c33ff631972a47db1cb"
+        },
+        {
+          "setting": 80,
+          "bytes": 4306,
+          "ssimulacra2": 56.23669475,
+          "maxAlphaError": 0,
+          "ms": [
+            18.147009000000025,
+            18.150500000000022,
+            18.10790700000001
+          ],
+          "peakRss": 102449152,
+          "sha256": "ca7871f6f79afb28558252e40b1c31a0647be69b59fc3c0846f3d57834670578"
+        },
+        {
+          "setting": 90,
+          "bytes": 5318,
+          "ssimulacra2": 58.11882693,
+          "maxAlphaError": 0,
+          "ms": [
+            18.08381300000002,
+            18.11110500000001,
+            18.084163999999987
+          ],
+          "peakRss": 102477824,
+          "sha256": "953a522f86f8e1aada60e61431c694af6e1610f2036005a757ec7d6a9c1a727a"
+        },
+        {
+          "setting": 95,
+          "bytes": 6060,
+          "ssimulacra2": 58.409792,
+          "maxAlphaError": 0,
+          "ms": [
+            18.821898000000033,
+            18.73745600000001,
+            18.617996000000005
+          ],
+          "peakRss": 102506496,
+          "sha256": "a73876c5d488bf03e71d7bb84b667ff7a11c88c3c01198bfed7eb3886bc88eca"
+        },
+        {
+          "setting": 100,
+          "bytes": 6238,
+          "ssimulacra2": 58.73530774,
+          "maxAlphaError": 0,
+          "ms": [
+            16.446712000000048,
+            16.370049999999992,
+            16.172170999999935
+          ],
+          "peakRss": 102531072,
+          "sha256": "a485334eca3c6f8ab2a00c281312663a92223b6e20318e95b8e6df899a6af1d6"
+        }
+      ]
+    }
+  ]
+}

@@ -380,7 +380,18 @@ const runParallelStages = (
     if (left < 0) {
       const a = ~left * width
       if (unclipped) {
-        for (let i = 0; i < width; i += 1) {
+        let i = 0
+        for (; i + 1 < width; i += 2) {
+          const u = values[a + i] ?? 0
+          const v = values[b + i] ?? 0
+          values[a + i] = u + v
+          values[b + i] = u - v
+          const u1 = values[a + i + 1] ?? 0
+          const v1 = values[b + i + 1] ?? 0
+          values[a + i + 1] = u1 + v1
+          values[b + i + 1] = u1 - v1
+        }
+        if (i < width) {
           const u = values[a + i] ?? 0
           const v = values[b + i] ?? 0
           values[a + i] = u + v
@@ -403,7 +414,18 @@ const runParallelStages = (
       if (transformClampMaximum === 32767) {
         // With 16-bit inputs, the largest rotation numerator in any of the
         // fixed DCT/ADST stage plans is at most 189794304, including rounding.
-        for (let i = 0; i < width; i += 1) {
+        let i = 0
+        for (; i + 1 < width; i += 2) {
+          const u = values[a + i] ?? 0
+          const v = values[b + i] ?? 0
+          values[a + i] = (Math.imul(u, aa) + Math.imul(v, ab) + 2048) >> 12
+          values[b + i] = (Math.imul(u, ba) + Math.imul(v, bb) + 2048) >> 12
+          const u1 = values[a + i + 1] ?? 0
+          const v1 = values[b + i + 1] ?? 0
+          values[a + i + 1] = (Math.imul(u1, aa) + Math.imul(v1, ab) + 2048) >> 12
+          values[b + i + 1] = (Math.imul(u1, ba) + Math.imul(v1, bb) + 2048) >> 12
+        }
+        if (i < width) {
           const u = values[a + i] ?? 0
           const v = values[b + i] ?? 0
           values[a + i] = (Math.imul(u, aa) + Math.imul(v, ab) + 2048) >> 12

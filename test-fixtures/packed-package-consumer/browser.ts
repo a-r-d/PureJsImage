@@ -2,8 +2,8 @@ import { createAnalysisController } from 'purejsimage/analysis'
 import { createTileRuntime } from 'purejsimage/analysis/runtime'
 import { createImageLibrary } from 'purejsimage/browser'
 import { createExtensionHost } from 'purejsimage/extensions'
-import { parseGeoZarrConventionMetadata } from 'purejsimage/geo/conventions/geozarr'
 import { HttpRangeSource as GeoHttpRangeSource } from 'purejsimage/geo/browser'
+import { parseGeoZarrConventionMetadata } from 'purejsimage/geo/conventions/geozarr'
 import { geoEnviReader } from 'purejsimage/geo/readers/envi'
 import { esriAsciiGridReader } from 'purejsimage/geo/readers/esri-ascii-grid'
 import { geoZarrReader, openGeoZarrHttp } from 'purejsimage/geo/readers/geozarr'
@@ -14,7 +14,11 @@ import { createOperationRegistry, createValueTypeRegistry } from 'purejsimage/op
 import { createScientificFileContext } from 'purejsimage/scientific/browser'
 import { HttpRangeSource } from 'purejsimage/sources/http-range'
 
+import { createImageWorker, serveImageWorker } from 'purejsimage/worker'
+
 export const browserSurface = {
+  createImageWorker,
+  serveImageWorker,
   createImageLibrary,
   createAnalysisController,
   createExtensionHost,

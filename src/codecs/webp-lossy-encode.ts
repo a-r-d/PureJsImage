@@ -517,10 +517,14 @@ const forwardDct = (residual: Int16Array, temporary: Int32Array, output: Int32Ar
   }
 }
 
+// AC tokens cost a sign and a magnitude, and can extend the coded run.
+// At effort 6 round at two thirds of a step. Keep DC at half a step so the mean
+// brightness of the block remains the closest representable value.
 const quantize = (
   input: Int32Array,
   inverseDc: number,
   inverseAc: number,
+  acRoundingBias: number,
   output: Int32Array,
   outputOffset: number,
 ): number => {
@@ -529,9 +533,8 @@ const quantize = (
     const index = zigzag[position] ?? 0
     const value = input[index] ?? 0
     const inverse = position === 0 ? inverseDc : inverseAc
-    // Bias away from zero before truncation. The largest Walsh magnitude
-    // is 16320 with a step of at least 8, within the VP8 token range.
-    const level = (value * inverse + (value >> 31) + 0.5) | 0
+    const level =
+      (value * inverse + ((value >> 31) | 1) * (position === 0 ? 0.5 : acRoundingBias)) | 0
     output[outputOffset + index] = level
     if (level !== 0) end = position + 1
   }
@@ -1012,7 +1015,7 @@ const scoreQuantized = (
     const value = Math.abs(dct[zigzag[i] ?? 0] ?? 0)
     const step = i === 0 ? scratch.quantizers.yDc : scratch.quantizers.yAc
     const inverse = i === 0 ? scratch.quantizers.inverseYDc : scratch.quantizers.inverseYAc
-    const m = Math.floor(value * inverse + 0.5)
+    const m = Math.floor(value * inverse + (i === 0 ? 0.5 : scratch.acRoundingBias))
     const error = value - m * step
     distortion += error * error
     const key = i * 3 + context
@@ -1163,9 +1166,10 @@ const chooseSubMode = (
       averages[13 + i] = (b + c + 1) >> 1
     }
     averages[26] = edges[0] ?? 0
-    mode = scratch.graphic
-      ? nominateGraphicMode(src, start, width, dc, context, scratch)
-      : nominateSubMode(src, start, width, dc, context, scratch)
+    mode =
+      scratch.graphic || scratch.fullSearch
+        ? nominateGraphicMode(src, start, width, dc, context, scratch)
+        : nominateSubMode(src, start, width, dc, context, scratch)
   }
   // The DC alternative never reads the predicted plane. Only overwrite the
   // directional predictor if the coded DC residual actually wins.
@@ -1241,6 +1245,8 @@ const macroblockQuantizers = (q: number) => {
 const createMacroblockScratch = (quantizers: ReturnType<typeof macroblockQuantizers>) => ({
   quantizers,
   graphic: false,
+  fullSearch: false,
+  acRoundingBias: 0.5,
   sourceBlock: new Uint8Array(16),
   coefficients: new Int32Array(25 * 16),
   residual: new Int16Array(16),
@@ -1318,6 +1324,7 @@ const encodeLuma16 = (
       transformed,
       scratch.quantizers.inverseYDc,
       scratch.quantizers.inverseYAc,
+      scratch.acRoundingBias,
       coefficients,
       block * 16,
     )
@@ -1327,6 +1334,7 @@ const encodeLuma16 = (
     transformed,
     scratch.quantizers.inverseY2Dc,
     scratch.quantizers.inverseY2Ac,
+    scratch.acRoundingBias,
     coefficients,
     384,
   )
@@ -1397,6 +1405,7 @@ const encodeLuma4 = (
       bestDct,
       scratch.quantizers.inverseYDc,
       scratch.quantizers.inverseYAc,
+      scratch.acRoundingBias,
       coefficients,
       coefficientOffset,
     )
@@ -1463,6 +1472,7 @@ const encodeChroma = (
       transformed,
       scratch.quantizers.inverseUvDc,
       scratch.quantizers.inverseYAc,
+      scratch.acRoundingBias,
       coefficients,
       coefficientOffset,
     )
@@ -1653,8 +1663,10 @@ const keyframeParameters = (
   columns: number,
   rows: number,
   streaming: boolean,
+  fullSearch: boolean,
 ) => {
-  const q = Math.round(((100 - quality) * 127) / 99)
+  // Use a slightly finer step to offset the wider AC dead zone at effort 6.
+  const q = Math.round(((100 - quality) * (fullSearch ? 115 : 127)) / 99)
   // Use a lighter quantizer for macroblocks with a smooth source gradient.
   const fineQ = Math.max(0, q - Math.max(1, Math.round(q / 3)))
   const segmented =
@@ -1694,7 +1706,8 @@ const keyframeParameters = (
   const segmentProbability = streaming
     ? 128
     : Math.max(16, Math.min(240, Math.round((256 * (samples - smoothCount + 1)) / (samples + 2))))
-  const filterLevel = changingPairs > threshold ? Math.round(q / 4) : 0
+  // A lighter filter keeps texture after marginal AC tokens are removed.
+  const filterLevel = changingPairs > threshold ? Math.round(q / (fullSearch ? 8 : 4)) : 0
 
   const header = new BooleanEncoder()
   header.uint(0, 2)
@@ -1758,6 +1771,7 @@ const createVp8Frame = (
   ySource: Uint8Array,
   quality: number,
   sampleHeight: number,
+  fullSearch: boolean,
 ) => {
   const streaming = sampleHeight < height
   const columns = Math.ceil(width / 16)
@@ -1771,6 +1785,7 @@ const createVp8Frame = (
     columns,
     rows,
     streaming,
+    fullSearch,
   )
   const entropy = new FrameEntropy(
     header,
@@ -1788,6 +1803,8 @@ const createVp8Frame = (
   if (!streaming) quantizerScratch = workspace
   const { baseQuantizers, fineQuantizers, scratch } = workspace
   scratch.graphic = graphic
+  scratch.fullSearch = fullSearch
+  scratch.acRoundingBias = fullSearch ? 1 / 3 : 0.5
   const { scores } = scratch
   const yPlane = createPlane(columns * 16, 16)
   const uPlane = createPlane(columns * 8, 8)
@@ -2179,6 +2196,7 @@ export class LossyWebpEncoder implements ImageEncoder {
   readonly #format: PixelFormat
   readonly #channels: number
   readonly #quality: number
+  readonly #fullSearch: boolean
   readonly #metadata: Readonly<PreservedMetadata> | undefined
   readonly #y: Uint8Array
   readonly #u: Uint8Array
@@ -2206,6 +2224,7 @@ export class LossyWebpEncoder implements ImageEncoder {
     metadata: Readonly<PreservedMetadata> | undefined,
     kernel?: WebpKernel,
     lowMemory = false,
+    fullSearch = false,
   ) {
     if (width > 0x3fff || height > 0x3fff)
       throw invalidInput('Lossy VP8 dimensions must fit in 14 bits')
@@ -2216,6 +2235,7 @@ export class LossyWebpEncoder implements ImageEncoder {
     this.#channels = channels(format)
     if (this.#channels === 0) throw invalidInput(`WebP encoder does not support ${format} pixels`)
     this.#quality = quality
+    this.#fullSearch = fullSearch
     this.#metadata = metadata
     this.#streaming = lowMemory && height > bufferedRows
     const capacity = this.#streaming ? bufferedRows : height
@@ -2233,7 +2253,14 @@ export class LossyWebpEncoder implements ImageEncoder {
   }
 
   #flushBand(): void {
-    this.#frame ??= createVp8Frame(this.#width, this.#height, this.#y, this.#quality, bandRows)
+    this.#frame ??= createVp8Frame(
+      this.#width,
+      this.#height,
+      this.#y,
+      this.#quality,
+      bandRows,
+      this.#fullSearch,
+    )
     this.#frame.encodeBand(bandRows, this.#u, this.#v, this.#alpha)
     this.#y.copyWithin(0, bandRows * this.#width)
     const offset = (bandRows >> 1) * Math.ceil(this.#width / 2)
@@ -2438,7 +2465,15 @@ export class LossyWebpEncoder implements ImageEncoder {
     }
     const alpha = this.#alpha
     const frame =
-      this.#frame ?? createVp8Frame(this.#width, this.#height, this.#y, this.#quality, this.#height)
+      this.#frame ??
+      createVp8Frame(
+        this.#width,
+        this.#height,
+        this.#y,
+        this.#quality,
+        this.#height,
+        this.#fullSearch,
+      )
     frame.encodeBand(this.#height - this.#bandTop, this.#u, this.#v, alpha)
     const vp8 = frame.finish()
     // ALPH header 1 selects VP8L compression with no filtering or level

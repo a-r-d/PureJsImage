@@ -1,4 +1,5 @@
 ---
+import thumbnails from '../../../benchmark/results/public/browser-thumbnail.json'
 import BenchmarkClusterNav from '../components/BenchmarkClusterNav.astro'
 import BenchmarkGallery from '../components/BenchmarkGallery.astro'
 import TableWrap from '../components/TableWrap.astro'
@@ -12,6 +13,29 @@ const date = (value: string): string => value.slice(0, 10)
 const github = (path: string | null): string | null =>
   path === null ? null : `https://github.com/a-r-d/PureJsImage/blob/main/${path}`
 const ordinaryEnvironment = `${documentation.ordinary.environment.os}, ${documentation.ordinary.environment.architecture}, Node ${documentation.ordinary.environment.node}, ${documentation.ordinary.environment.cpu}`
+const browserNames: Record<string, string> = {
+  main: 'PureJsImage on the page',
+  worker: 'PureJsImage in a worker',
+  pica: 'Pica with Canvas',
+  jsquash: 'jSquash',
+}
+const medianMs = (values: number[]) => {
+  const sorted = values.sort((a, b) => a - b)
+  const center = Math.floor(sorted.length / 2)
+  const ms = sorted.length % 2 ? sorted[center] : (sorted[center - 1] + sorted[center]) / 2
+  return `${ms.toFixed(1)} ms`
+}
+const browserRows = thumbnails.measurements.map(({ engine, samples, bundleBytes }) => {
+  const [cold, ...warm] = samples
+  return {
+    name: browserNames[engine] ?? engine,
+    cold: `${cold.totalMs.toFixed(1)} ms`,
+    warm: medianMs(warm.map((s) => s.totalMs)),
+    gap: medianMs(warm.map((s) => s.maxTimerGapMs)),
+    bundle: kib(bundleBytes),
+    output: kib(cold.bytes),
+  }
+})
 const webCodecCharts = [
   {
     id: 'speed',
@@ -242,6 +266,46 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
             target="_blank"
             rel="noreferrer">Current web codec benchmark report →</a
           >
+        </p>
+      </div>
+    </section>
+
+    <section class="section" id="image-jobs">
+      <div class="container">
+        <h2>Does resizing a JPEG in a Web Worker keep the page responsive?</h2>
+        <p>
+          Yes. The <a href="../api/#entry-worker">worker</a> and the page produced identical
+          JPEGs. The worker left the page free to run a timer while it resized the photo.
+          The timer gap shows the longest pause during a typical warm job. Smaller is better.
+        </p>
+        <TableWrap>
+          <table>
+            <thead>
+              <tr>
+                <th>Method</th><th>First job</th><th>Warm job</th>
+                <th>Timer gap</th><th>JS and WASM</th><th>JPEG size</th>
+              </tr>
+            </thead>
+            <tbody>
+              {browserRows.map((row) => (
+                <tr>
+                  <td>{row.name}</td><td>{row.cold}</td><td>{row.warm}</td>
+                  <td>{row.gap}</td><td>{row.bundle}</td><td>{row.output}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableWrap>
+        <p class="section-note">
+          Chrome {thumbnails.measurements[0].chrome}, {date(thumbnails.createdAt)}.
+          Each method resized a 12 MP JPEG to 800 × 600 at quality 80. The first job
+          includes startup. Warm results are medians of five jobs with a 4 ms page timer.
+          The same quality setting can produce different visual quality across encoders.
+        </p>
+        <p>
+          <a class="text-link" href={github('benchmark/ordinary/README.md') ?? '#'}>
+            Compare upload sizes, JPEG attachments, transparent screenshots and WebP quality →
+          </a>
         </p>
       </div>
     </section>

@@ -9,26 +9,26 @@ const floorLog2 = (value: number): number => Math.floor(Math.log2(value))
 export class Av1SymbolDecoder {
   readonly #data: Uint8Array
   readonly #updateCdfs: boolean
-  #position = 0
-  #buffer = 0
-  #bufferBits = 0
-  #nextByte = 0
+  #bufferBits = 1
+  #nextByte = 2
   #range = CDF_PROBABILITY_TOP
-  #value: number
+  #window: number
   #maximumBits: number
 
   constructor(data: Uint8Array, updateCdfs: boolean) {
     if (data.byteLength === 0) throw invalidInput('AV1 tile is empty')
     this.#data = data
     this.#updateCdfs = updateCdfs
-    const initialBits = Math.min(data.byteLength * 8, 15)
-    const buffer = this.#readRaw(initialBits)
-    this.#value = (CDF_PROBABILITY_TOP - 1) ^ (buffer * 2 ** (15 - initialBits))
+    // Keep the inverted arithmetic value in the high half and upcoming
+    // bits in the low half. The first 15 bits seed the value, leaving one.
+    const first = ((data[0] ?? 0) << 8) | (data[1] ?? 0)
+    this.#window = (first ^ 0xffff) << 15
     this.#maximumBits = data.byteLength * 8 - 15
   }
 
   get bitPosition(): number {
-    return this.#position
+    const bits = this.#data.byteLength * 8
+    return bits - Math.max(0, this.#maximumBits)
   }
 
   readBoolean(): number {
@@ -37,10 +37,10 @@ export class Av1SymbolDecoder {
     const split =
       (((this.#range >> 8) * (16_384 >> CDF_PROBABILITY_SHIFT)) >> (7 - CDF_PROBABILITY_SHIFT)) +
       MIN_PROBABILITY
-    const symbol = this.#value < split ? 1 : 0
+    const symbol = this.#window >>> 16 < split ? 1 : 0
     if (symbol === 0) {
       this.#range -= split
-      this.#value -= split
+      this.#window = (this.#window - (split << 16)) | 0
     } else this.#range = split
     this.#normalize()
     return symbol
@@ -82,10 +82,10 @@ export class Av1SymbolDecoder {
         (((this.#range >> 8) * (probability >> CDF_PROBABILITY_SHIFT)) >>
           (7 - CDF_PROBABILITY_SHIFT)) +
         MIN_PROBABILITY * (symbols - symbol - 1)
-    } while (this.#value < current)
+    } while (this.#window >>> 16 < current)
 
     this.#range = previous - current
-    this.#value -= current
+    this.#window = (this.#window - (current << 16)) | 0
     this.#normalize()
 
     if (this.#updateCdfs) {
@@ -108,17 +108,17 @@ export class Av1SymbolDecoder {
 
   finish(): void {
     if (this.#maximumBits < -14) throw invalidInput('AV1 symbol decoder over-read its tile')
-    const trailingBitPosition = this.#position - Math.min(15, this.#maximumBits + 15)
-    const paddingEndPosition = this.#position + Math.max(0, this.#maximumBits)
+    const trailingBitPosition = this.bitPosition - Math.min(15, this.#maximumBits + 15)
+    const paddingEndPosition = this.bitPosition + Math.max(0, this.#maximumBits)
     if (this.#rawBit(trailingBitPosition) !== 1) {
       throw invalidInput(
-        `AV1 tile trailing one bit is missing at bit ${trailingBitPosition} after decoding ${this.#position} of ${this.#data.byteLength * 8} bits`,
+        `AV1 tile trailing one bit is missing at bit ${trailingBitPosition} after decoding ${this.bitPosition} of ${this.#data.byteLength * 8} bits`,
       )
     }
     for (let position = trailingBitPosition + 1; position < paddingEndPosition; position += 1) {
       if (this.#rawBit(position) !== 0) {
         throw invalidInput(
-          `AV1 tile trailing padding is nonzero at bit ${position} after decoding ${this.#position} of ${this.#data.byteLength * 8} bits`,
+          `AV1 tile trailing padding is nonzero at bit ${position} after decoding ${this.bitPosition} of ${this.#data.byteLength * 8} bits`,
         )
       }
     }
@@ -129,24 +129,17 @@ export class Av1SymbolDecoder {
     // The nonzero range is below 32768. Shift its highest set bit to bit 15.
     const bits = Math.clz32(this.#range) - 16
     this.#range <<= bits
-    const newBits = Math.min(bits, Math.max(0, this.#maximumBits))
-    const newData = this.#readRaw(newBits) << (bits - newBits)
-    this.#value = newData ^ (((this.#value + 1) << bits) - 1)
     this.#maximumBits -= bits
-  }
-
-  #readRaw(bits: number): number {
-    if (this.#bufferBits < bits) {
-      // The largest request is the initial 15 bits. Refill two bytes at a time
-      // and keep the remaining low bits for the following symbols.
+    this.#window <<= bits
+    this.#bufferBits -= bits
+    if (this.#bufferBits < 0) {
+      // A shift consumes at most 15 bits. Top up with one inverted word.
+      // Missing bytes are zero padding, checked against the tile limit in finish().
       const next = ((this.#data[this.#nextByte] ?? 0) << 8) | (this.#data[this.#nextByte + 1] ?? 0)
-      this.#buffer = (this.#buffer << 16) | next
       this.#nextByte += 2
+      this.#window |= (next ^ 0xffff) << -this.#bufferBits
       this.#bufferBits += 16
     }
-    this.#position += bits
-    this.#bufferBits -= bits
-    return (this.#buffer >>> this.#bufferBits) & ((1 << bits) - 1)
   }
 
   #rawBit(position: number): number {

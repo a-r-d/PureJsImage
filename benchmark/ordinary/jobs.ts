@@ -1,0 +1,9 @@
+export const widths = [320, 640, 1280] as const
+export const maxBytes = 450_000
+export const jpegWidth = 1600
+export const minQuality = 40
+export const maxQuality = 90
+export const maxAttempts = 10
+export const jobs = ['upload', 'attachment', 'screenshot'] as const
+export type Job = (typeof jobs)[number]
+export type Result = { files: Uint8Array[]; quality?: number; attempts?: number }

@@ -44,6 +44,15 @@ export const createWebpEncoder = async (
   if (lowMemory !== undefined && typeof lowMemory !== 'boolean')
     throw invalidInput('WebP lowMemory must be a boolean')
   if (lowMemory && lossless) throw invalidInput('WebP lowMemory requires lossy output')
+  const effort =
+    typeof options === 'object' && options !== null && 'effort' in options
+      ? options.effort
+      : undefined
+  if (
+    effort !== undefined &&
+    (typeof effort !== 'number' || !Number.isInteger(effort) || effort < 0 || effort > 6)
+  )
+    throw invalidInput('WebP effort must be an integer from 0 to 6')
   const kernel =
     lossless || request.pixelFormat !== 'rgb8'
       ? await prepareWebpKernel(accelerations, {
@@ -86,6 +95,7 @@ export const createWebpEncoder = async (
     request.metadata,
     kernel,
     lowMemory,
+    effort === 6,
   )
 }
 

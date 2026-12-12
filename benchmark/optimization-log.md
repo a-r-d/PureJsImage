@@ -7,6 +7,10 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 12, WEBP-ENC-124. Opt-in lossy effort 6 reduces Tundra size at SSIMULACRA2 70 from 122,599 to 114,296 bytes. Default bitstreams are unchanged.
+
+- December 12, AVIF-254, 257 and 258. Reuse weighted restoration columns, transform two lanes at once and keep arithmetic lookahead in the low word. Paired fox raw decode improved 2.74% in the repeat and the cropped JPEG improved 2.41%.
+
 - December 11, VAR-001. Six responsive JPEG and WebP outputs from a 12 MP JPEG now
   share one decoder, one entropy scan and three resizes. Warm time fell from 1,539
   to 683 ms. All six files match separate writes byte for byte.
@@ -16552,3 +16556,181 @@ gave 1,524.63 → 660.66 ms (MAD 10.47 → 9.66, paired −56.26%, CV 1.28% →
 improved both metrics. Sharp measured 483.71 ms and 197.24 MiB. SHA-256 and
 I/O matched VAR-001. Retain the final code. See
 `.tmp/hillclimb/variants/warm-final.jsonl` and `warm-final.txt`.
+
+## AVIF thumbnail decode, December 12, 2026
+
+Speed on Node 24.16.0 against `0e257178`. Reproduce with
+`taskset -c 2,3 npm run bench:hillclimb -- --suite web --workload avif-fox-resize-jpeg --goal speed --base-ref 0e257178 --warmups 4 --trials 7`.
+Use the suffix and pair count below. AVIF-254 used CPUs 2-5 and one warmup.
+Artifacts live under `.tmp/hillclimb/2026-12-12T<UTC>*` with hyphens in the time.
+Each row compares base/candidate in ms, CV in percent and peak RSS in MiB.
+Unless noted, output size, correctness, operation and fixture signatures match.
+
+AVIF-254p. On 14 raw fox decodes, 1,889 of 7,088 CPU samples were in
+`av1-post-filter.ts`, 1,160 in `av1-transform.ts` and 518 in the RGBA
+conversion in `av1-intra.ts`. JPEG resize added 1,879 samples. PNG spent
+6,670 of 14,795 samples waiting during deflate. Profiles in
+`.tmp/hillclimb/avif254/{raw,jpeg,png}.cpuprofile`. No zero projection
+weights on fox. Cropping cannot discard reference samples used for later
+intra prediction. Start with the 350 samples in 3x3 projection.
+
+| Attempt | UTC | Fox workload | Snapshot | Median | MAD | IQR | CV | Paired change and wins | RSS | Hypothesis and decision |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| AVIF-254 | 04:59:21 | resize-jpeg | 578ece554f | 306.06/291.93 | 25.64/6.79 | 54.89/10.87 | 12.48/2.97 | -9.21%, 5/7 | 115.84/115.80 | Carry weighted columns in av1-post-filter.ts. Inconclusive, repeat. |
+| AVIF-254r | 05:00:25 | resize-jpeg | d24f372ec5 | 370.53/342.36 | 24.70/15.80 | 45.74/42.52 | 9.74/7.61 | -6.97%, 4/7 | 128.17/129.97 | Four warmups. Material median but only four wins, hold for independent confirmation. |
+| AVIF-254c | 05:01:52 | raw control | 9c9472a33e | 122.38/120.96 | 2.62/2.50 | 4.81/6.08 | 6.49/13.90 | -0.61%, 13/21 | 509.61 shared | Identical compiled base trees, 10 warmups and 21 alternating raw pairs. Control, no candidate loaded. |
+| AVIF-254i | 05:02:16 | raw 254 | 9c9472a33e | 124.18/119.85 | 1.96/1.40 | 2.80/2.32 | 3.34/3.20 | -3.19%, 21/21 | 509.61 shared | Weighted columns, 21 warmed pairs. Material, retained. |
+| AVIF-255 | 05:02:31 | raw 255 | b0454f4ee1 | 117.49/115.85 | 1.60/1.32 | 5.32/2.96 | 4.15/2.62 | -1.01%, 15/21 | 509.61 shared | On 254, roll 5x5 coefficients and hoist row starts in av1-post-filter.ts. Promising, confirm. |
+| AVIF-255r | 05:02:34 | resize-jpeg | f9a61c50ff | 265.31/268.73 | 2.87/1.89 | 7.76/7.28 | 1.95/2.55 | 0.83%, 6/15 | 127.54/126.68 | Combined 254/255 on four cores. Neutral end to end. Isolate rounding. |
+| AVIF-256 | 05:04:11 | raw 256 | f48faae4a8 | 116.19/115.66 | 0.51/0.46 | 2.24/0.94 | 9.27/1.93 | -0.90%, 17/21 | 509.61 shared | Signed shift in av1-post-filter.ts only, versus base. Promising but smaller. Drop general high-depth change. |
+| AVIF-257 | 05:04:44 | raw 257 | 5c2f028a63 | 116.84/115.21 | 0.98/1.15 | 2.72/3.66 | 4.26/2.69 | -1.72%, 17/21 | 509.61 shared | Post-256 profile showed 1013 samples in runParallelStages. Unroll paired lanes in av1-transform.ts over 254. Promising. Drop 255, keep 254 for confirmation. |
+| AVIF-257r | 05:04:46 | resize-jpeg | d50ec15f08 | 257.92/255.64 | 2.80/2.67 | 5.36/5.65 | 3.55/3.49 | -0.98%, 8/15 | 129.73/129.13 | Seven warmups, 254+257. Neutral thumbnail. Check cumulative raw speed separately. |
+| AVIF-257total | 05:06:41 | raw 257total | 5c2f028a63 | 119.73/116.04 | 2.10/0.91 | 4.19/3.84 | 3.01/2.36 | -2.10%, 14/21 | 509.61 shared | 254 and 257 against base. Promising raw speed, continue. |
+| AVIF-258 | 05:07:23 | raw 258 | 90972bc0ca | 116.91/115.72 | 1.20/0.96 | 2.28/2.21 | 2.56/1.72 | -0.91%, 15/21 | 509.61 shared | 831 samples in readSymbol. Carry inverted lookahead in low half of av1-symbol.ts arithmetic state over 257. Promising. Confirm on crop. |
+| AVIF-258r | 05:07:27 | crop-resize-jpeg | 475d77fab9 | 207.63/202.70 | 2.66/2.62 | 4.81/4.40 | 2.87/3.75 | -2.41%, 12/15 | 121.86/121.35 | 254, 257 and 258 with seven warmups. Check warmed raw and neighbors. |
+| AVIF-258total | 05:08:53 | raw 258total | baa918a1aa | 118.76/118.04 | 1.58/1.75 | 4.17/5.21 | 2.52/12.33 | -1.50%, 13/21 | 509.61 shared | fox Exact pixels. Validation only. |
+| AVIF-258k | 05:08:58 | raw 258k | baa918a1aa | 66.84/66.82 | 1.25/0.64 | 2.05/1.28 | 3.67/1.26 | -0.47%, 13/21 | 509.61 shared | kodim03_yuv420_8bpc Exact pixels. Validation only. |
+| AVIF-258s | 05:09:02 | raw 258s | baa918a1aa | 57.13/55.66 | 0.88/0.49 | 1.65/1.10 | 3.73/3.57 | -2.22%, 17/21 | 509.61 shared | sofa_grid1x5_420 Exact pixels. Validation only. |
+| AVIF-258t | 05:09:04 | raw 258t | baa918a1aa | 18.65/17.82 | 0.26/0.21 | 0.56/0.44 | 1.84/1.45 | -4.05%, 21/21 | 509.61 shared | libaom-lossy-multitile-yuv420-256x256 Exact pixels. Validation only. |
+| AVIF-258a | 05:09:06 | raw 258a | baa918a1aa | 15.01/14.83 | 0.20/0.24 | 0.38/0.40 | 2.34/1.89 | -2.02%, 14/21 | 509.61 shared | libavif-color-irot-alpha-irot-512x256 Exact pixels. Validation only. |
+| AVIF-258d | 05:09:09 | raw 258d | baa918a1aa | 38.32/38.30 | 0.15/0.28 | 0.30/0.46 | 5.60/4.83 | 0.30%, 9/21 | 509.61 shared | self-guided-10bpc-yuv420-320x192 Exact pixels. Validation only. |
+| AVIF-258h | 05:09:11 | raw 258h | baa918a1aa | 13.85/13.74 | 0.17/0.20 | 0.39/0.34 | 1.75/1.83 | 0.15%, 9/21 | 509.61 shared | self-guided-12bpc-yuv420-320x192 Exact pixels. Validation only. |
+| AVIF-259 | 05:09:36 | raw 259 | 5d1a227300 | 117.10/116.68 | 2.60/1.44 | 5.05/3.77 | 4.66/13.64 | 0.62%, 7/21 | 509.61 shared | 923 samples in av1ToRgbaRegion. Hoist bilinear normalization into gain in av1-intra.ts. Inconclusive, repeat. |
+| AVIF-259r | 05:09:45 | raw 259r | 5d1a227300 | 114.86/115.85 | 0.69/2.49 | 1.52/4.58 | 1.17/9.99 | 0.79%, 5/21 | 509.61 shared | Neutral. Reverted AVIF-259. |
+| AVIF-258again | 05:09:59 | raw 258again | baa918a1aa | 117.23/114.67 | 1.05/0.86 | 2.91/1.68 | 1.80/7.88 | -2.74%, 19/21 | 509.61 shared | fox Exact pixels. Validation only. |
+| AVIF-258j | 05:10:01 | resize-jpeg | f3ca4ab93b | 252.86/250.27 | 1.71/1.75 | 5.12/3.12 | 1.82/3.42 | -0.94%, 13/15 | 129.91/129.77 | Final 254, 257, 258. Seven warmups. Promising thumbnail, retained. |
+| AVIF-258p | 05:11:35 | full-png | 67228a25c9 | 369.54/367.62 | 2.18/3.93 | 4.57/8.23 | 1.39/1.36 | -0.72%, 5/7 | 135.14/136.61 | Full PNG on retained stack. Seven warmups. Neutral. No protected regressions. |
+
+Raw rows use `.tmp/hillclimb/avif254/<id>.jsonl`, ten warmups per
+implementation, 21 alternating in-process pairs and the SHA-256 prefix
+of the source diff. Shared process RSS includes both implementations.
+Use the separate-process rows for memory comparisons. AVIF-254c used
+two base copies. AVIF-254r ran on CPUs 2 and 3, subsequent runs on
+2-5. The raw AVIF-258total run was noisy. Its repeat was faster in
+19/21 pairs. This is a modest improvement, far short of halving decode
+time. The next step would require a larger reconstruction change.
+The current decoder already restricts restoration to a padded crop and
+keeps reference samples for intra prediction.
+
+Retained AVIF-254, 257 and 258. AVIF-255 and 259 were removed. AVIF-256
+only retains the narrow 8-bit rounding change already in 254. The final
+entropy check matched 5,073,668 reads, bit positions, CDFs and finish
+outcomes over 10,000 random tiles. Both corpus passes matched the base
+on all 137 Imazen AVIF inputs (104 RGBA hashes and 33 errors). This
+measures regressions, not full format support. The independent libavif
+1.3.0 dav1d and libaom comparisons on seven fixtures had identical
+difference statistics. Fox mean absolute RGB error was 0.248 on a byte
+scale, maximum 2. The largest single difference was 15 on the lossy
+multitile fixture. Alpha was exact. See `257-oracle.jsonl` and
+`258-corpus.jsonl` in the same directory.
+
+## Lossy WebP at SSIMULACRA2 70, December 12, 2026
+
+WEBP-ENC-107p. Profiles in `.tmp/hillclimb/webp190`. Seven VP8 portrait
+thumbnails to width 600 spent 835 of 5,659 samples decoding coefficients
+and 561 filtering. VP8L 12 MP gradient thumbnails spent 1,092 of 5,854
+in green prediction and 731 unpacking pixels. The separate 800px Tundra
+quality-80 encode spent 540 of 4,350 samples choosing submodes, 509 writing
+coefficients and 317 scoring quantized transforms. Test rate, prediction,
+entropy and filtering in the encoder. Leave both decoders unchanged.
+
+Each quality screen uses the same Sharp-normalized rasters and log-byte
+interpolation as the published curves. Entries give estimated bytes at
+score 70. Smaller is better. Each candidate starts from 0e257178 unless
+otherwise stated. Source IDs are SHA-256 prefixes of
+`src/codecs/webp-lossy-encode.ts`. Each file decoded through Sharp at the
+expected dimensions. Raw points in `.tmp/hillclimb/webp190/<id>.json`.
+These deterministic size screens change encoded bytes by design.
+Measure time, memory, low-memory output, held-out images and alpha separately.
+
+| Attempt | UTC | Source | Tundra | Fox | Kodak 03 | Logo | Screen | Hypothesis and decision |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| WEBP-ENC-107 | 05:19:00 | 5dae310874 | 122599 | 26616 | 14560 | 2450 | 20652 | Original settings. Control. |
+| WEBP-ENC-108 | 05:19:07 | 95ac505e1e | 119382 | 25929 | 13857 | 2457 | 20160 | Drop AC magnitudes below 0.65 step. Promising on photos. |
+| WEBP-ENC-109 | 05:19:14 | c065f5780e | 121299 | 25499 | 13710 | 2389 | 19920 | Raise cutoff to 0.80. Weaker on Tundra, set aside. |
+| WEBP-ENC-110 | 05:19:20 | 4c1709d364 | 117706 | 25457 | 13659 | 2347 | 20255 | Round all AC with 0.34 bias in prediction and coding. Promising on all five. |
+| WEBP-ENC-111 | 05:19:27 | 7de8b18f93 | 118801 | 25444 | 13580 | 2266 | 20344 | Use 0.25 bias throughout AC. Slight tradeoffs, prefer 110 on photos. |
+| WEBP-ENC-112 | 05:19:33 | 3c7d33e71d | 117572 | 25464 | 13669 | 2356 | 20250 | On 110 amortize probability updates over a longer implied frame. Neutral, reverted. |
+| WEBP-ENC-113 | 05:19:41 | dae3205d97 | 114608 | 24569 | 13542 | 2347 | 20255 | On 110 halve filter strength to q/8. Promising on photos. |
+| WEBP-ENC-114 | 05:19:48 | 77a7a87b80 | 114920 | 23903 | 13957 | 2347 | 20255 | On 110 disable deblocking. Kodak lost ground versus 113, reverted. |
+| WEBP-ENC-115 | 05:19:55 | c227e8ff36 | 113475 | 24268 | 13188 | 2347 | 20255 | On 113 score all samples for each predictor. Promising sizes but defer extra computation pending timings. |
+| WEBP-ENC-116 | 05:20:03 | 88d3895efc | 114687 | 24696 | 13520 | 2360 | 20361 | On 113 double the rate penalty for predictor choice. Neutral, reverted. |
+| WEBP-ENC-117 | 05:20:13 | 1aabd2ad69 | 114296 | 24554 | 13687 | 2347 | 20255 | On 113 q/12 filter. Mixed, keep q/8. |
+| WEBP-ENC-118 | 05:20:19 | 572395f550 | 115085 | 24743 | 13563 | 2324 | 20183 | On 113 +5 chroma AC delta. Rejected for photo size. |
+| WEBP-ENC-119 | 05:20:25 | 4241ea1929 | 115023 | 24118 | 13564 | 2366 | 20008 | On 113 -5 chroma AC delta. Mixed, reverted. |
+| WEBP-ENC-120 | 05:20:33 | 035b554ea1 | 119788 | 26057 | 13971 | 2320 | 20258 | On 113 lower DC bias to 0.4. Rejected for rate loss. |
+| WEBP-ENC-121 | 05:20:42 | a2d687e1f3 | 114023 | 24620 | 13367 | 2458 | 20334 | On 113 lower AC bias to 0.31. Mixed, prefer 113 for graphics. |
+| WEBP-ENC-122 | 05:20:52 | 16739213e6 | 114558 | 24771 | 13618 | 2347 | 20255 | On 113 double prediction nomination rate penalty. Neutral, reverted. |
+| WEBP-ENC-123 | 05:21:05 | e70693054c | 114608 | 24569 | 13542 | 2347 | 20255 | On 113 use exact one-third AC rounding. Same crossings as 113. Validate on holdouts. |
+| WEBP-ENC-124 | 05:22:25 | 5d1bf93c5e | 114296 | 24435 | 12932 | 2360 | 19962 | Opt-in effort 6 combines 115 and 123 with a 115/127 quantizer scale. Tundra Q80 now scores 72.43 versus 72.49. Promising. Original settings kept for 0 through 5. |
+
+WEBP-ENC-124g, 05:23 UTC. The unchanged default JPEG-to-WebP pipeline
+matched all protected metrics on `0e257178` and snapshot `0d26d0c107`.
+Median speed 454.97/453.83 ms, MAD 4.44/3.20, IQR 7.27/6.13, CV
+2.23/1.48%, paired -0.25%, 4/7 wins. Peak RSS 115.72/116.29 MiB.
+Neutral guard. Reproduce with `taskset -c 2,3,4,5 npm run bench:hillclimb -- --suite web --workload jpeg-to-webp-lossy --goal speed --base-ref 0e257178 --warmups 2 --trials 7`.
+Artifact `.tmp/hillclimb/2026-12-12T05-23-12-850Z/comparison.json`.
+
+WEBP-ENC-124 confirmation, 05:48 UTC. Run `npm run bench:webp-quality`
+with the [pinned metrics](README.md#encoder-file-size-and-visual-quality).
+All 324 settings decoded and matched alpha. Estimated bytes at SSIMULACRA2
+70 fell 6.8% on Tundra, 9.0% on Old Faithful and 9.1% on Portrait. Text
+and logo estimates also improved. No curve reached 70 on the line pattern.
+At 55 it fell from 3,997 to 3,263 bytes. Sharp and jSquash both estimated
+110,615 bytes on Tundra and about 5,946 on the logo, ahead of effort 6.
+On Tundra at quality 80, median encode time rose from 52.7 to 56.6 ms
+and the peak over the sweep was 123/122 MiB. With lowMemory the size
+estimate fell from 122,665 to 114,363 bytes, time rose from 52.4 to
+56.8 ms and peak RSS was 125/123 MiB. Kept effort 6 opt-in. See
+[all results](ordinary/README.md#webp-quality) and
+[raw trials](results/public/webp-quality.json). The final run uses
+Linux VmHWM to avoid counting parent memory before exec.
+
+## Local regression checks, December 12, 2026
+
+On the same host as the [ordinary jobs](ordinary/README.md), the full
+`npm run bench:web-codecs` profile had 143 passes and 25 unsupported cases
+in each of three runs. `npm run bench:competitors` had 92 passes and 20
+unsupported cases each time. Neither had an incorrect output or a runtime
+error. The slowest change on either PureJsImage engine stayed within the
+10% published speed guard in all six runs. Other engines crossed it on
+different workloads. The last competitor run passed all 74 speed checks.
+
+| UTC | Profile | Speed guard above 10% versus December 6 |
+| --- | --- | --- |
+| 05:37 | web-codecs | Sharp single-thread progressive JPEG resize |
+| 05:45 | competitors | Jimp JPEG metadata |
+| 06:39 | web-codecs | Jimp JPEG and alpha PNG resize, both Sharp 100 MP downscales, ImageScript JPEG to AVIF |
+| 06:46 | competitors | Sharp single-thread PNG resize |
+| 07:02 | web-codecs | Jimp alpha PNG resize (+12.9%), Sharp 100 MP downscale (+10.1%), single-thread Sharp 100 MP downscale (+11.3%) |
+| 07:09 | competitors | None |
+
+The middle runs overlapped a background file transfer. The last pair
+ran after the transfer ended. Keep the original cross-library headline
+snapshots. Local JSON and Markdown are under `benchmark/.tmp/overnight-first`,
+`overnight-second` and `overnight-final`. The separate GIF profile had
+37 passes and 5 unsupported cases. `npm run bench:webp:wasm` passed all
+34 cases. No allowances or threshold changes were used.
+
+`node benchmark/quality/generate.ts --format webp` and the same command with
+`--format avif` reproduced all ten published charts (720 points).
+A separate default WebP comparison with 0e257178 covered quality 1 to 100
+on 1 × 1, 33 × 145, 48 × 129 and 123 × 251 rasters, with and without
+lowMemory. All 800 outputs matched byte for byte, including when interleaved
+with effort 6. Sharp decoded all effort 6 outputs with exact alpha.
+
+`npm run bench:avif:b2` exposed an old dimension check. The pinned
+blue-and-magenta file codes 320 × 280 with a 180 × 100 clean aperture at
+(40, 80), confirmed by libavif 1.3.0. Validate the displayed raster and
+PureJsImage metadata against that aperture. Keep coded dimensions for
+the reference API. The corrected run had 22 compatible files, three
+unsupported files and no unexpected results. With
+`npm run bench:avif:reference`, PureJsImage metadata matched 25/25.
+The ts-avif reference matched 19/25 metadata and 23/25 decode checks.
+
+At 07:11 UTC, `node benchmark/run.ts --engines purejsimage,purejsimage-wasm --profile web-codecs`
+passed all 42 workflows and all 31 published speed comparisons. Isolated
+reruns of the flagged third-party jobs were still slower than the snapshot.
+Jimp alpha PNG resize had a 75.6 ms median over nine samples. The two fixed
+100 MP samples took 700.3 and 755.9 ms with Sharp, 704.3 and 700.5 ms with
+single-thread Sharp. These paths do not call PureJsImage.

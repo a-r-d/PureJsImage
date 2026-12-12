@@ -106,14 +106,14 @@
       "minifiedBytes": 1281326
     },
     "allStableCodecs": {
-      "brotliBytes": 469214,
-      "gzipBytes": 587335,
-      "minifiedBytes": 1650697
+      "brotliBytes": 469362,
+      "gzipBytes": 587551,
+      "minifiedBytes": 1651489
     },
     "commonWebCodecs": {
-      "brotliBytes": 259647,
-      "gzipBytes": 317155,
-      "minifiedBytes": 836442
+      "brotliBytes": 259655,
+      "gzipBytes": 317339,
+      "minifiedBytes": 837231
     },
     "core": {
       "brotliBytes": 7916,
@@ -126,7 +126,7 @@
       "minifiedBytes": 141415
     },
     "installedPackage": {
-      "bytes": 10844048,
+      "bytes": 10863086,
       "productionPackageCount": 1
     },
     "packageVersion": "0.20.0",

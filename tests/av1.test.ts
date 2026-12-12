@@ -1,6 +1,39 @@
 import { describe, expect, it } from 'vitest'
 
 import { inspectAv1Bitstream, parseAv1Obus, readAv1Leb128 } from '../src/codecs/av1.ts'
+import { Av1SymbolDecoder } from '../src/codecs/av1-symbol.ts'
+import { Av1SymbolEncoder } from '../src/codecs/av1-symbol-encode.ts'
+
+describe('AV1 tile arithmetic decoder', () => {
+  it('refills across word boundaries without counting lookahead as consumed bits', () => {
+    for (let length = 1; length <= 32; length += 1) {
+      const encoder = new Av1SymbolEncoder()
+      const cdf = Uint16Array.of(80, 8192, 32768, 0)
+      const initial = cdf.slice()
+      for (let i = 0; i < length; i += 1) {
+        encoder.writeSymbol(cdf, i % 3)
+        encoder.writeBoolean(i & 1)
+      }
+      const bytes = encoder.finish()
+      const decoder = new Av1SymbolDecoder(bytes, true)
+      expect(decoder.bitPosition).toBe(Math.min(15, bytes.length * 8))
+      for (let i = 0; i < length; i += 1) {
+        expect(decoder.readSymbol(initial)).toBe(i % 3)
+        expect(decoder.readBoolean()).toBe(i & 1)
+      }
+      expect(initial).toEqual(cdf)
+      expect(decoder.bitPosition).toBe(bytes.length * 8)
+      decoder.finish()
+    }
+  })
+
+  it('rejects over-read even when the last refill contains padding', () => {
+    const decoder = new Av1SymbolDecoder(Uint8Array.of(128), false)
+    decoder.readLiteral(32)
+    expect(decoder.bitPosition).toBe(8)
+    expect(() => decoder.finish()).toThrow('over-read')
+  })
+})
 
 class BitWriter {
   readonly #bits: number[] = []

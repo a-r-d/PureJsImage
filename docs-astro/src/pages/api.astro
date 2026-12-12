@@ -70,6 +70,13 @@ import SiteLayout from '../layouts/SiteLayout.astro'
           <p>With <code>purejsimage/browser</code>, <code>images.fromImageData(data, options?)</code> reads 8-bit sRGB ImageData. <code>images.fromCanvas(canvas, options?)</code> takes a snapshot of a readable 2D Canvas or OffscreenCanvas. Both accept limits, threads and a signal. ImageData also accepts ownership. <code>await image.toImageData()</code> returns straight RGBA8 for <code>putImageData()</code>. Convert known non-sRGB colors first.</p>
         </section>
 
+        <section id="entry-worker" data-search-item>
+          <h2><code>purejsimage/worker</code></h2>
+          <p>Run crop, resize and encode jobs in a dedicated browser worker. Register codecs with <code>serveImageWorker(library)</code> inside the worker. On the page, call <code>createImageWorker(factory)</code> and reuse the client.</p>
+          <p><code>client.run(input, job, options)</code> returns a promise for a Uint8Array. Pass a File, Blob, ArrayBuffer or Uint8Array. Byte inputs are copied by default. With <code>transfer: true</code> the full buffer detaches as soon as the queue accepts it. Pass <code>signal</code> to cancel and <code>onProgress</code> for stages. Call <code>client.close()</code> to release the worker.</p>
+          <p><a href="https://github.com/a-r-d/PureJsImage/blob/main/browser-support.md#run-a-thumbnail-in-a-web-worker">Copy the two-file example and check the queue and memory limits</a>. <a href="../performance/#image-jobs">Compare worker and main-thread timings</a>.</p>
+        </section>
+
         <section id="entry-hdr" data-search-item>
           <h2><code>purejsimage/hdr</code> <span class="pill">provisional</span></h2>
           <p>Explicit gain-map HDR inspection, extraction, caller-selected linear rendering, paired geometry, and constrained JPEG or AVIF output. Importing the root package, browser entry, or ordinary JPEG and AVIF codec entries does not load this subsystem. Ordinary JPEG decode continues to return the SDR primary.</p>

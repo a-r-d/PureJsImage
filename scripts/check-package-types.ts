@@ -158,6 +158,8 @@ try {
     'dist/browser.js',
     'dist/hdr/index.js',
     'dist/hdr/index.d.ts',
+    'dist/worker.js',
+    'dist/worker.d.ts',
     'dist/smart-crop.js',
     'dist/encode-to-size.js',
     'dist/smart-crop.d.ts',
@@ -251,6 +253,7 @@ try {
   }
   for (const entry of [
     './hdr',
+    './worker',
     './smart-crop',
     './encode-to-size',
     './variants',

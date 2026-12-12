@@ -598,6 +598,11 @@ and Sharp on a logo, gradient, screenshot and photo.
 
 ### 6. Faster AVIF decoding
 
+The first [decode pass](benchmark/optimization-log.md#avif-thumbnail-decode-december-12-2026)
+reduced the paired median for raw fox decode by 2.74% and for JPEG thumbnails
+by 0.94%. All 137 Imazen AVIF inputs kept the same decoded pixels or errors.
+The twofold target remains open. Further gains need work on reconstruction.
+
 Profile AVIF-to-PNG and AVIF-to-JPEG thumbnails separately. Measure entropy
 decoding, intra prediction, inverse transforms, filtering, YUV conversion and
 output encoding. Look first for reconstruction work that a crop or downscale
@@ -612,6 +617,11 @@ AV1 decoders and check that peak memory stays within the existing bounds.
 
 ### 7. WebP speed and compression quality
 
+The [lossy effort 6 option](README.md#control-lossy-webp-size-and-memory)
+reduced estimated bytes at SSIMULACRA2 70 by 6.8% on Tundra and about 9%
+on each of two other photos. The [size and speed comparisons](benchmark/ordinary/README.md#webp-quality)
+include the remaining gap on the transparent logo. VP8L is unchanged.
+
 Profile large VP8 thumbnails and lossless VP8L graphics separately. For lossy
 encoding, test prediction modes, rate-distortion decisions, entropy modeling
 and filter selection. Compare default and low-memory encoding independently.
@@ -625,6 +635,10 @@ lines and transparent edges. Report alpha accuracy, time and memory with
 each size result. Use the [quality curves](docs-astro/src/data/quality-curves.json) as a baseline.
 
 ### 8. Browser workers
+
+Implemented in [purejsimage/worker](browser-support.md#run-a-thumbnail-in-a-web-worker).
+See the [browser comparisons](benchmark/ordinary/README.md#browser-thumbnail)
+and [three-engine tests](browser-tests/image-worker.pw.ts).
 
 Offer explicit worker execution for ordinary image jobs with transferable
 buffers, progress updates and cancellation. Define when an input is copied
@@ -722,6 +736,9 @@ JPEG-only application loads no unrelated codecs and that optional accelerators
 remain absent until registered. Check the cost of the second operation too.
 
 ### 15. Comparative benchmarks
+
+The [local comparisons](benchmark/ordinary/README.md) cover all four jobs
+below. Lambda measurements still need a separate authorized run.
 
 Expand the [public reports](benchmark/results/public/) around tasks a developer
 can reproduce. Start with the six-output upload, a byte-limited attachment,

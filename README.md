@@ -462,7 +462,9 @@ export async function resizeUpload(file: File): Promise<Blob> {
 }
 ```
 
-Run expensive codec operations in a worker to keep the page responsive. The
+Use [a dedicated Web Worker](browser-support.md#run-a-thumbnail-in-a-web-worker)
+for crop, resize and encode jobs. The optional `purejsimage/worker` entry
+supports transferable buffers, progress and cancellation. The
 [image demo](https://purejsimage.com/demo/) uses the same public pipeline.
 
 TIFF remains an explicit `purejsimage/codecs/tiff` import because including it would substantially
@@ -549,7 +551,13 @@ It supports 8-bit grayscale and common YCbCr JPEGs. Omit quality and resize sett
 A partial edge block can retain data outside the visible crop. For redaction, use
 a regular pixel crop and re-encode the result without preserved metadata.
 
-### Use less memory for lossy WebP
+### Control lossy WebP size and memory
+
+Use `image.webp({ quality: 80, effort: 6 })` to spend more time checking
+prediction modes. It also adjusts quantization and filtering. File size and
+decoded colors can change. Alpha stays exact. Omit `effort` for the usual
+lossy encoder. You can combine either setting with `lowMemory`.
+See [file sizes at matched visual quality](benchmark/ordinary/README.md#webp-quality).
 
 `image.webp({ quality: 80, lowMemory: true })` keeps up to 144 rows of luma and
 72 rows of each chroma plane. It samples the first band to choose encoder settings,
@@ -873,14 +881,14 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
 | Core API | 24.5 KiB | 8.6 KiB | 7.7 KiB |
-| Common web codecs | 816.8 KiB | 309.7 KiB | 253.6 KiB |
-| All stable codecs | 1612.0 KiB | 573.6 KiB | 458.2 KiB |
+| Common web codecs | 817.6 KiB | 309.9 KiB | 253.6 KiB |
+| All stable codecs | 1612.8 KiB | 573.8 KiB | 458.4 KiB |
 | Scientific platform | 227.3 KiB | 69.4 KiB | 58.8 KiB |
 | All scientific readers | 1251.3 KiB | 365.9 KiB | 293.5 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
 | All Geo readers | 649.6 KiB | 200.2 KiB | 163.2 KiB |
 
-The extracted npm package is 10.3 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 10.4 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -892,8 +900,8 @@ Generated for purejsimage 0.20.0. Use these imports to select an entry point; th
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 24.5 KiB | 8.6 KiB | 7.7 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 816.8 KiB | 309.7 KiB | 253.6 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1612.0 KiB | 573.6 KiB | 458.2 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 817.6 KiB | 309.9 KiB | 253.6 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1612.8 KiB | 573.8 KiB | 458.4 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 227.3 KiB | 69.4 KiB | 58.8 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1251.3 KiB | 365.9 KiB | 293.5 KiB |
 
@@ -910,6 +918,7 @@ The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1008.
 - [Machine-readable package metrics](benchmark/generated/package-metrics.json)
 - [Capability manifest](capabilities/manifest.json)
 - [Pinned benchmark corpus](benchmark/corpus/manifest.json)
+- [Upload, attachment, screenshot and browser comparisons](benchmark/ordinary/README.md)
 - [Detailed benchmark harness guide](benchmark/README.md)
 
 <!-- library-comparison:readme:start -->

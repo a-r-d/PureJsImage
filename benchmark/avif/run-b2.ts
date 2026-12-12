@@ -102,7 +102,8 @@ for (const fixture of avifFixtures) {
     const decoded = PNG.sync.read(
       await (await Image.open(join(avifCorpusDirectory, fixture.file))).png().toBuffer(),
     )
-    if (decoded.width !== fixture.expected.width || decoded.height !== fixture.expected.height) {
+    const display = fixture.expected.display ?? fixture.expected
+    if (decoded.width !== display.width || decoded.height !== display.height) {
       throw new Error('decoded dimensions differ from the corpus manifest')
     }
     compatible += 1
@@ -114,6 +115,7 @@ for (const fixture of avifFixtures) {
   }
 }
 
+if (unexpected.length > 0) process.exitCode = 1
 console.log(
   JSON.stringify(
     {
