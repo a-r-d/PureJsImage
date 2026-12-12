@@ -13,6 +13,10 @@ This file is the compact implementation guide for coding agents and other LLM cl
 - Browser Canvas and createImageBitmap orientation experiment: https://purejsimage.com/blog/browser-exif-orientation/
 - Resize images before upload in React: https://purejsimage.com/guides/react-image-upload/
 - Express, Next.js, Vercel and Cloudflare Workers JPEG endpoints: https://purejsimage.com/guides/image-endpoints/
+- Upgrade a Cloudflare Worker from PureJsImage 0.17.0 to 0.21.0: https://purejsimage.com/guides/upgrade-from-0-17/
+- Set a JPEG byte limit in webpack: https://purejsimage.com/guides/webpack-jpeg-budget/
+- Resize JPEG and PNG images in Nifra: https://purejsimage.com/guides/nifra/
+- Read and write WebP in Jimp with PureJsImage: https://purejsimage.com/guides/jimp-webp/
 - Migrate from Jimp in Node.js: https://purejsimage.com/guides/migrate-from-jimp/
 - Jimp method comparison and gaps: https://github.com/a-r-d/PureJsImage/blob/main/docs/jimp-parity.md
 - Migrate from Sharp in Node.js: https://purejsimage.com/guides/migrate-from-sharp/

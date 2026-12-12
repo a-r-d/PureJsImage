@@ -43,7 +43,9 @@ Run `npm install purejsimage` in a Node.js 22 or newer project. Use the browser 
 | React or server uploads | [React upload preview](https://purejsimage.com/guides/react-image-upload/) · [Express, Next.js and Workers endpoints](https://purejsimage.com/guides/image-endpoints/) |
 | Sideways or mirrored thumbnails | [Download all eight EXIF orientation test images](https://purejsimage.com/exif-orientation-test/) |
 | RGBA bytes, Canvas or ImageData | [Resize pixels and save a PNG](https://purejsimage.com/raw-pixels/) |
-| Existing Jimp or Sharp code | [Move a Jimp avatar pipeline](https://purejsimage.com/guides/migrate-from-jimp/) · [Move a Sharp thumbnail pipeline](https://purejsimage.com/guides/migrate-from-sharp/) |
+| Existing Jimp or Sharp code | [Add WebP to Jimp](https://purejsimage.com/guides/jimp-webp/) · [Move a Jimp avatar pipeline](https://purejsimage.com/guides/migrate-from-jimp/) · [Move a Sharp thumbnail pipeline](https://purejsimage.com/guides/migrate-from-sharp/) |
+| Website images | [Set a JPEG byte limit in webpack](https://purejsimage.com/guides/webpack-jpeg-budget/) · [Resize images in Nifra](https://purejsimage.com/guides/nifra/) |
+| Older PureJsImage versions | [Upgrade a Cloudflare Worker from 0.17.0 to 0.21.0](https://purejsimage.com/guides/upgrade-from-0-17/) |
 
 See the [Jimp feature comparison](docs/jimp-parity.md) for version differences and missing operations.
 The [troubleshooting blog](https://purejsimage.com/blog/) includes a

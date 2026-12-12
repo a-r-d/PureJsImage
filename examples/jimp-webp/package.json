@@ -1,0 +1,17 @@
+{
+  "name": "purejsimage-jimp-webp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.example.json",
+    "test": "npm run build && node dist/check.js"
+  },
+  "devDependencies": {
+    "@jimp/core": "1.7.0",
+    "@types/node": "24.19.5",
+    "@types/pngjs": "6.0.5",
+    "jimp": "1.7.0",
+    "purejsimage": "0.21.0",
+    "typescript": "5.9.3"
+  }
+}

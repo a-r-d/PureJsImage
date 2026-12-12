@@ -6,6 +6,11 @@ Start with the [avatar example](../examples/migrations/jimp.ts) and its
 Keep a separate path for features such as perceptual hashes, visual diffs,
 bitmap fonts and masks until you have tested a replacement.
 
+For a smaller change, [add WebP to Jimp](https://purejsimage.com/guides/jimp-webp/)
+with the [format adapter](../examples/jimp-webp/format.ts). It keeps Jimp’s
+plugins and full bitmap in memory. The example uses the published PureJsImage
+0.21.0 for still WebP input and output.
+
 This comparison covers the default Jimp package. It uses the
 [1.7.0 exports](https://github.com/jimp-dev/jimp/blob/v1.7.0/packages/jimp/src/index.ts)
 installed for the repository tests and the

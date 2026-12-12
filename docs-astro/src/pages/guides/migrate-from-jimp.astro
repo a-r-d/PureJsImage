@@ -48,7 +48,8 @@ export function turnLeft(image: JimpInstance) {
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>Register the codecs you need, replace <code>Jimp.read()</code> with <code>images.open()</code> and chain the transforms into <code>.jpeg().toBuffer()</code>. Each transform returns a new pipeline, so keep its return value. If you already have a Jimp bitmap, start with <code>images.fromRaw()</code>.</p>
+          <p>Register the codecs you need, replace <code>Jimp.read()</code> with <a href="/api/#open"><code>images.open()</code></a> and chain the transforms into <code>.jpeg().toBuffer()</code>. Each transform returns a new pipeline, so keep its return value. If you already have a Jimp bitmap, start with <a href="/api/#from-raw"><code>images.fromRaw()</code></a>.</p>
+          <p>If you only need WebP, <a href="/guides/jimp-webp/">add a WebP reader and writer to Jimp</a> and keep your current plugins.</p>
           <p><a href="https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/migrations/playground?file=recipes.ts">Try the avatar crop in StackBlitz</a>. Compare the square crop with the full photo on a sample JPEG or your own. The browser example runs PureJsImage only.</p>
         </section>
         <section id="avatar">

@@ -4,7 +4,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
 const sections = [
   { href: '#install', label: 'Install and resize' },
-  { href: '#frameworks', label: 'Framework examples' },
+  { href: '#frameworks', label: 'Frameworks and tools' },
   { href: '#browser', label: 'Browser preview' },
   { href: '#library', label: 'Register codecs' },
   { href: '#open', label: 'Inspect an image' },
@@ -99,7 +99,7 @@ export async function encode(pipeline: Image) {
       <article class="content">
         <section class="quick-answer" id="install" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>For a JPEG thumbnail, register <code>jpegCodec</code>, open the photo and call <code>resize()</code>. Save it with <code>toFile()</code> in Node.js or <a href="#browser"><code>toBlob()</code> in a browser</a>.</p>
+          <p>For a JPEG thumbnail, register <code>jpegCodec</code>, open the photo and call <a href="/api/#resize"><code>resize()</code></a>. Save it with <a href="/api/#to-file"><code>toFile()</code></a> in Node.js or <a href="#browser"><code>toBlob()</code> in a browser</a>.</p>
           <p>Install in an empty folder with Node.js 22 or newer.</p>
           <RecipeCode id="install-code" label="Terminal" code="npm install purejsimage" />
           <h3>Make a JPEG thumbnail in Node.js</h3>
@@ -111,11 +111,15 @@ export async function encode(pipeline: Image) {
         </section>
 
         <section id="frameworks">
-          <h2>Framework examples</h2>
-          <p>Start with a JPEG. Choose where you want to do the work.</p>
+          <h2>Frameworks and tools</h2>
+          <p>Choose a starting point for the code you already have.</p>
           <ul>
-            <li><a href="/guides/react-image-upload/">React</a> resizes the photo in a browser worker and returns a file ready to upload.</li>
-            <li>Build a thumbnail endpoint with <a href="/guides/image-endpoints/#express">Express</a>, <a href="/guides/image-endpoints/#nextjs">Next.js on Vercel</a> or <a href="/guides/image-endpoints/#workers">Cloudflare Workers</a>.</li>
+            <li><strong>Jimp.</strong> <a href="/guides/jimp-webp/">Read and write WebP</a> while keeping your Jimp plugins and transforms.</li>
+            <li><strong>React.</strong> <a href="/guides/react-image-upload/">Resize a photo before upload</a> in a browser worker.</li>
+            <li><strong>webpack.</strong> <a href="/guides/webpack-jpeg-budget/">Fail a build if a JPEG exceeds its byte limit</a> at the original dimensions.</li>
+            <li><strong>Nifra.</strong> <a href="/guides/nifra/">Resize JPEG and PNG images</a> and serve WebP to clients that request it.</li>
+            <li><strong>HTTP endpoints.</strong> Serve thumbnails with <a href="/guides/image-endpoints/#express">Express</a>, <a href="/guides/image-endpoints/#nextjs">Next.js on Vercel</a> or <a href="/guides/image-endpoints/#workers">Cloudflare Workers</a>.</li>
+            <li><strong>Cloudflare Workers.</strong> <a href="/guides/upgrade-from-0-17/">Upgrade from PureJsImage 0.17.0 to 0.21.0</a> and compare output sizes locally.</li>
             <li>Check the preview and the saved image with <a href="/exif-orientation-test/">eight EXIF orientation test files</a>.</li>
           </ul>
         </section>

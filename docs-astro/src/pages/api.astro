@@ -1,4 +1,5 @@
 ---
+import ApiMethod from '../components/ApiMethod.astro'
 import SiteLayout from '../layouts/SiteLayout.astro'
 ---
 
@@ -8,7 +9,12 @@ import SiteLayout from '../layouts/SiteLayout.astro'
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Documentation pages"><div class="nav-group"><strong>Learn</strong><a href="../guides/">Getting started</a><a href="../guides/#recipes">Recipes</a></div><div class="nav-group"><strong>Reference</strong><a href="../api/" aria-current="page">API reference</a><a href="../codecs/">Codec support</a><a href="../scientific-formats/">Scientific formats</a><a href="../performance/">Performance</a></div></nav>
       <article class="content">
-        <div class="doc-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/></svg><input type="search" data-doc-search placeholder="Filter methods, options, and types…" aria-label="Filter API reference"></div>
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Call <a href="#open"><code>open()</code></a> to start an image pipeline. Use <a href="#auto-orient"><code>autoOrient()</code></a> before <a href="#resize"><code>resize()</code></a>, then check the planned dimensions with <a href="#metadata"><code>metadata()</code></a>.</p>
+          <p>To add a watermark, use <a href="#composite"><code>composite()</code></a>. To read pixels, call <a href="#to-raw"><code>toRaw()</code></a>. To fit an upload limit, use <a href="#encode-to-size"><code>encodeToSize()</code></a>.</p>
+        </section>
+        <div class="doc-search" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/></svg><input type="search" data-doc-search placeholder="Filter methods, options, and types…" aria-label="Filter API reference"></div>
 
         <section id="library" data-search-item>
           <h2>ImageLibrary</h2>
@@ -28,8 +34,8 @@ import SiteLayout from '../layouts/SiteLayout.astro'
   limits?: ImageLimitOptions
 &#125;</code></pre></div>
           <div class="api-list">
-            <article class="api-item" data-search-item><h3>formats()</h3><p>Returns the format names registered in this library.</p><span class="returns">returns readonly string[]</span></article>
-            <article class="api-item" data-search-item><h3>open(input, options?)</h3><p>Creates a source, validates optional zero-based frame and resolution-level selections, enforces the input-byte limit, probes registered codecs, and returns a lazy image pipeline. TIFF supports explicit top-level <code>frame</code> selection and <code>resolutionLevel</code> selection, where level 0 is the full-resolution frame and later levels are reduced-resolution SubIFDs ordered from largest to smallest. Codecs reject nonzero selections they do not support. Static GIFs decode without a selection. For APNG, animated GIF or animated WebP, pass <code>&#123; frame: n &#125;</code> for one composited frame, or <code>&#123; animated: true &#125;</code> to run crop, resize, rotate, flip, and flop on every frame and write APNG, GIF or WebP. Without either option, PNG returns its default image, which can be a separate preview. Animated GIF and WebP require an explicit selection. Formats without animation support ignore <code>animated</code>. Baseline JPEG restart recovery defaults to <code>tolerantDecoding: true</code> for compatibility with malformed real-world files. Set <code>&#123; tolerantDecoding: false &#125;</code> to require exact restart sequencing and permit an explicitly registered JPEG decode accelerator.</p><span class="returns">returns Promise&lt;Image&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="formats">formats()</ApiMethod><p>Returns the format names registered in this library.</p><span class="returns">returns readonly string[]</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="open">open(input, options?)</ApiMethod><p>Creates a source, validates optional zero-based frame and resolution-level selections, enforces the input-byte limit, probes registered codecs, and returns a lazy image pipeline. TIFF supports explicit top-level <code>frame</code> selection and <code>resolutionLevel</code> selection, where level 0 is the full-resolution frame and later levels are reduced-resolution SubIFDs ordered from largest to smallest. Codecs reject nonzero selections they do not support. Static GIFs decode without a selection. For APNG, animated GIF or animated WebP, pass <code>&#123; frame: n &#125;</code> for one composited frame, or <code>&#123; animated: true &#125;</code> to run crop, resize, rotate, flip, and flop on every frame and write APNG, GIF or WebP. Without either option, PNG returns its default image, which can be a separate preview. Animated GIF and WebP require an explicit selection. Formats without animation support ignore <code>animated</code>. Baseline JPEG restart recovery defaults to <code>tolerantDecoding: true</code> for compatibility with malformed real-world files. Set <code>&#123; tolerantDecoding: false &#125;</code> to require exact restart sequencing and permit an explicitly registered JPEG decode accelerator.</p><span class="returns">returns Promise&lt;Image&gt;</span></article>
           </div>
           <h3>Codec imports</h3>
           <div class="table-wrap"><table><thead><tr><th>Entry</th><th>Named export</th></tr></thead><tbody>
@@ -61,13 +67,21 @@ import SiteLayout from '../layouts/SiteLayout.astro'
         <section id="raw-pixels" data-search-item>
           <h2>Raw pixels and Canvas</h2>
           <p><a href="../raw-pixels/">Run the Canvas demo and copy the Node.js and browser recipes</a>.</p>
-          <h3>images.fromRaw(data, options)</h3>
+          <ApiMethod id="from-raw">images.fromRaw(data, options)</ApiMethod>
           <p>Returns an image synchronously. Supply width, height and format. Use Uint8Array or Uint8ClampedArray for gray8, rgb8 and rgba8, Uint16Array for gray16, rgb16 and rgba16, and Float32Array for grayf32, rgbf32 and rgbaf32. Optional stride is in bytes and must fit a row and align to a sample. The default is packed rows. The input view must extend through the final pixel. Input and decoded byte limits apply before copying.</p>
           <p>Ownership defaults to <code>copy</code>. With <code>ownership: 'borrow'</code>, keep the view valid and stable during execution. RGBA defaults to straight alpha. Only rgba8 accepts <code>alpha: 'premultiplied'</code>. Other options are <code>limits</code>, <code>threads</code> and <code>signal</code>.</p>
-          <h3>image.toRaw(options?)</h3>
-          <p>Returns a promise for <code>RawPixels</code> with width, height, format, byte stride, alpha and a new packed data array. Color semantics and sample bit depths are included when available. Call on a still image or selected frame before encoding or preserving metadata. Omit format for native samples. Use <code>format: 'rgba8'</code> for 8-bit RGBA from integer samples or <code>convertPixelFormat()</code> for other conversions. Pass a signal to cancel.</p>
-          <h3>Browser pixels</h3>
-          <p>With <code>purejsimage/browser</code>, <code>images.fromImageData(data, options?)</code> reads 8-bit sRGB ImageData. <code>images.fromCanvas(canvas, options?)</code> takes a snapshot of a readable 2D Canvas or OffscreenCanvas. Both accept limits, threads and a signal. ImageData also accepts ownership. <code>await image.toImageData()</code> returns straight RGBA8 for <code>putImageData()</code>. Convert known non-sRGB colors first.</p>
+          <p><a href="/raw-pixels/#rgba-to-png">Save RGBA bytes as a PNG</a></p>
+          <ApiMethod id="to-raw">image.toRaw(options?)</ApiMethod>
+          <p>Returns a promise for <code>RawPixels</code> with width, height, format, byte stride, alpha and a new packed data array. Color semantics and sample bit depths are included when available. Call on a still image or selected frame before encoding or preserving metadata. Omit format for native samples. Use <code>format: 'rgba8'</code> for 8-bit RGBA from integer samples or <a href="#convert-pixel-format"><code>convertPixelFormat()</code></a> for other conversions. Pass a signal to cancel.</p>
+          <p><a href="/raw-pixels/#png-to-rgba">Read RGBA bytes from a PNG</a></p>
+          <ApiMethod id="from-image-data">images.fromImageData(data, options?)</ApiMethod>
+          <p>Use <code>purejsimage/browser</code> to read 8-bit sRGB ImageData. You can set ownership, limits, threads and a signal.</p>
+          <ApiMethod id="from-canvas">images.fromCanvas(canvas, options?)</ApiMethod>
+          <p>In a browser, take a snapshot of a readable 2D Canvas or OffscreenCanvas. You can set limits, threads and a signal.</p>
+          <p><a href="/raw-pixels/#canvas-to-png">Save a canvas as a PNG Blob</a></p>
+          <ApiMethod id="to-image-data">image.toImageData(options?)</ApiMethod>
+          <p>With <code>purejsimage/browser</code>, <code>await image.toImageData()</code> returns straight RGBA8 for <code>putImageData()</code>. Convert known non-sRGB colors first.</p>
+          <p><a href="/raw-pixels/#resize-imagedata">Resize ImageData in the browser</a></p>
         </section>
 
         <section id="image-tools" data-search-item>
@@ -140,7 +154,6 @@ import SiteLayout from '../layouts/SiteLayout.astro'
             <article class="api-item" data-search-item><h3>previewTransformedComponents(options?)</h3><p>Returns caller-limited current SDR base and encoded gain-map samples with transformed dimensions and channel counts.</p><span class="returns">returns Promise&lt;GainMapComponentPreview&gt;</span></article>
             <article class="api-item" data-search-item><h3>render(&#123; displayBoost &#125;)</h3><p>Applies gain in linear light and emits ordered <code>rgbf32</code> or <code>rgbaf32</code> blocks. Base alpha is copied unchanged.</p><span class="returns">returns AsyncIterable&lt;GainMapRenderedBlock&gt;</span></article>
             <article class="api-item" data-search-item><h3>autoOrient(), crop(), flipHorizontal(), flipVertical(), rotate(), resize()</h3><p>Returns a fluent view whose base and encoded gain map receive the same normalized geometry.</p><span class="returns">returns OpenedGainMapImage</span></article>
-            <article class="api-item" data-search-item><h3>avif(options?)</h3><p>Writes an 8-bit YUV 4:2:0 still image. Nonopaque RGBA input adds a lossless alpha item. Set <code>background</code> to a solid color such as <code>#ffffff</code> to flatten transparency. Before encoding, <code>metadata().hasAlpha</code> reports whether the input can carry alpha. Reopen the encoded file to check whether a nonopaque pixel required an alpha item.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item><h3>jpeg(options?)</h3><p>Writes dual, ISO-only, or Ultra-HDR-only compound JPEG output with independent base and map quality. The sRGB primary carries the generated PureJsImage sRGB ICC profile. Adapted Float32 rendering remains block-bounded.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
             <article class="api-item" data-search-item><h3>avif(options?)</h3><p>Writes the first constrained ISO gain-map AVIF subset: opaque sRGB SDR base, one-channel map, and no grids or animation.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
           </div>
@@ -352,88 +365,154 @@ import SiteLayout from '../layouts/SiteLayout.astro'
           <h2>Image</h2>
           <p>Every transform returns a new immutable <code>Image</code> sharing the same input context. No pixel work occurs until an output method is called.</p>
           <div class="api-list">
-            <article class="api-item" data-search-item><h3>metadata()</h3><p>Reads source metadata and applies planned transforms to width, height, format, alpha, and orientation fields without executing the pixel pipeline.</p><span class="returns">returns Promise&lt;ImageMetadata&gt;</span></article>
-            <article class="api-item" data-search-item><h3>autoOrient()</h3><p>Applies EXIF orientations 1–8 when present. Orientations that reorder rows use bounded-memory temporary tile storage.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>keepExif()</h3><p>Opts into retaining source EXIF in a compatible output. EXIF is stripped by default; pixel reorientation normalizes a retained orientation tag to 1.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>keepIcc()</h3><p>Opts into retaining a compatible source ICC profile instead of converting tagged samples and stripping the profile.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3 id="smart-crop">smartCrop(image, options), trimTransparent(image, options?)</h3><p>Import from <code>purejsimage/smart-crop</code>. Start with a still or a selected frame before transforms. Both return a source rectangle in <code>region</code> and an oriented pipeline in <code>image</code>. For a crop, supply width and height. The default attention strategy scores a preview up to 128 pixels per side and reads the source again to encode. A gravity or focal <code>position</code> skips the preview. Trimming keeps alpha above <code>threshold</code> (0 to 255, default 0). Check <code>empty</code> before using the 1 × 1 fallback. Both helpers accept an abort signal.</p></article>
-            <article class="api-item" data-search-item><h3>crop(options)</h3><p>Crops to an integer rectangle. <code>x</code> and <code>y</code> may be zero; width and height must be positive. Out-of-bounds crops fail.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>resize(options)</h3><p>Resizes by one dimension or two. Supports contain, cover, fill, inside, and outside fits. For cover and contain, set <code>position</code> to center or a compass direction such as <code>northeast</code>. Cover also accepts a focal point such as <code>position: &#123; x: 0.8, y: 0.2 &#125;</code>. Each coordinate runs from 0 to 1 from the top left. Lanczos 3 is the default; nearest and bilinear sampling are available for explicit lower-cost resizing.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>window(options)</h3><p>Maps numeric grayscale samples to <code>gray8</code> through an explicit center and width, overriding the source's normal display range for this pipeline.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item>
-              <h3>blur(options?)</h3>
+              <ApiMethod id="metadata">metadata()</ApiMethod>
+              <p>Read the source metadata or check how the planned transforms affect dimensions, format, alpha and orientation. This call skips pixel processing.</p>
+              <p><a href="/guides/migrate-from-sharp/#preview">Read the dimensions of a resized JPEG</a></p>
+              <span class="returns">returns Promise&lt;ImageMetadata&gt;</span>
+              <h4>ImageMetadata</h4>
+              <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">interface</span> ImageMetadata &#123;
+  width: number
+  height: number
+  format: string
+  mimeType: string
+  hasAlpha: boolean
+  orientation?: number
+  colorSpace?: string
+  colorProfile?:
+    | &#123; kind: <span class="tok-string">'icc'</span>; description?: string &#125;
+    | &#123;
+        kind: <span class="tok-string">'nclx'</span>
+        primaries: number
+        transferCharacteristics: number
+        matrixCoefficients: number
+        fullRange: boolean
+      &#125;
+  bitDepth?: number
+  chromaSubsampling?: <span class="tok-string">'400'</span> | <span class="tok-string">'411'</span> | <span class="tok-string">'420'</span> | <span class="tok-string">'422'</span> | <span class="tok-string">'440'</span> | <span class="tok-string">'444'</span>
+  codecProfile?: number
+  frames?: number
+&#125;</code></pre></div>
+              <p>Optional fields depend on what the container and registered codec can determine safely. HEIF and AVIF expose validated ICC descriptions when present or the numeric nclx primaries, transfer characteristics, matrix coefficients, and range. Animated formats may report frame counts even when the current pixel decoder handles only a still subset.</p>
+            </article>
+            <article class="api-item" data-search-item>
+              <ApiMethod id="auto-orient">autoOrient()</ApiMethod>
+              <p>Applies EXIF orientations 1–8 when present. Call this before <a href="#resize"><code>resize()</code></a> so the requested dimensions match the upright photo.</p>
+              <p><a href="/blog/sideways-phone-photos/#resize">Turn a phone photo upright before resizing</a></p>
+              <span class="returns">returns Image</span>
+            </article>
+            <article class="api-item" data-search-item><ApiMethod id="keep-exif">keepExif()</ApiMethod><p>Opts into retaining source EXIF in a compatible output. EXIF is stripped by default; pixel reorientation normalizes a retained orientation tag to 1.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="keep-icc">keepIcc()</ApiMethod><p>Opts into retaining a compatible source ICC profile instead of converting tagged samples and stripping the profile.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="smart-crop">smartCrop(image, options), trimTransparent(image, options?)</ApiMethod><p>Import from <code>purejsimage/smart-crop</code>. Start with a still or a selected frame before transforms. Both return a source rectangle in <code>region</code> and an oriented pipeline in <code>image</code>. For a crop, supply width and height. The default attention strategy scores a preview up to 128 pixels per side and reads the source again to encode. A gravity or focal <code>position</code> skips the preview. Trimming keeps alpha above <code>threshold</code> (0 to 255, default 0). Check <code>empty</code> before using the 1 × 1 fallback. Both helpers accept an abort signal.</p></article>
+            <article class="api-item" data-search-item><ApiMethod id="crop">crop(options)</ApiMethod><p>Pass a rectangle with integer coordinates in <a href="#crop-options">CropOptions</a>. The <code>x</code> and <code>y</code> offsets may be zero. Width and height must be positive. Out-of-bounds crops fail.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item>
+              <ApiMethod id="resize">resize(options)</ApiMethod>
+              <p>Set width, height or both. With both dimensions, choose contain, cover, fill, inside or outside. The default kernel is Lanczos 3. You can also use nearest or bilinear. See <a href="#resize-options">ResizeOptions and defaults</a>.</p>
+              <p>For cover and contain, set <code>position</code> to center or a compass direction such as <code>northeast</code>. Cover also accepts a focal point such as <code>position: &#123; x: 0.8, y: 0.2 &#125;</code>. Each coordinate runs from 0 to 1 from the top left.</p>
+              <p><a href="/resize-image-nodejs/#buffer">Resize an uploaded Buffer in Node.js</a></p>
+              <span class="returns">returns Image</span>
+            </article>
+            <article class="api-item" data-search-item><ApiMethod id="window">window(options)</ApiMethod><p>Maps numeric grayscale samples to <code>gray8</code> through an explicit center and width, overriding the source's normal display range for this pipeline.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item>
+              <ApiMethod id="convert-pixel-format">convertPixelFormat(options)</ApiMethod>
+              <p>Choose a pixel format before reading or encoding the result. For example, use <code>&#123; format: 'rgba8', alpha: 1 &#125;</code> to add an opaque alpha channel to an RGB image.</p>
+              <p><a href="/blog/transparent-png-to-jpeg/#black">See what happens when you discard alpha</a></p>
+              <span class="returns">returns Image</span>
+            </article>
+            <article class="api-item" data-search-item>
+              <ApiMethod id="blur">blur(options?)</ApiMethod>
               <p>Applies a Gaussian blur to streamed 8-bit gray, RGB, or straight-alpha RGBA rows. It repeats border pixels and leaves alpha untouched. The kernel radius is three times <code>sigma</code>, rounded up. Sigma ranges from 0.3 to 10 pixels and defaults to 1. At 0.3 the operation passes pixels through.</p>
               <span class="returns">returns Image</span>
             </article>
             <article class="api-item" data-search-item>
-              <h3>grayscale()</h3>
+              <ApiMethod id="grayscale">grayscale()</ApiMethod>
               <p>Returns one <code>gray8</code> channel. It rounds Rec. 709 luma from the encoded byte values (0.2126 R + 0.7152 G + 0.0722 B). RGBA input discards alpha, including for fully transparent pixels. An existing gray8 channel passes through.</p>
               <span class="returns">returns Image</span>
             </article>
             <article class="api-item" data-search-item>
-              <h3>modulate(options?)</h3>
+              <ApiMethod id="modulate">modulate(options?)</ApiMethod>
               <p>Adjusts 8-bit gray, RGB, or straight-alpha RGBA in full-range Rec. 709 Y′CbCr. <code>brightness</code> multiplies all channels except alpha. <code>saturation</code> scales chroma. Both range from 0 to 10 and default to 1. <code>hue</code> rotates the Cb/Cr plane in degrees, with positive angles turning Cb toward Cr. <code>lightness</code> adds −255 to 255 byte levels to luma after brightness. Hue and lightness default to zero.</p>
               <p>Output rounds and clips to byte values. Gray input responds only to brightness and lightness. These three filters work on still images or a selected animation frame.</p>
               <span class="returns">returns Image</span>
             </article>
             <article class="api-item" data-search-item>
-              <h3>sharpen(options?)</h3>
+              <ApiMethod id="sharpen">sharpen(options?)</ApiMethod>
               <p>Sharpens each gray or RGB channel independently on 8-bit images. Alpha stays unchanged. The Gaussian blur repeats border pixels. It looks ahead by three times sigma, rounded up to a whole number of rows. Call it after resize to sharpen at the output size.</p>
               <p><code>sigma</code> controls the blur width in pixels (0.3 to 10, default 1). <code>amount</code> scales the difference from the blurred channel (0 to 10, default 1). <code>threshold</code> skips differences smaller than the given number of byte levels (0 to 255, default 0).</p>
               <span class="returns">returns Image</span>
             </article>
             <article class="api-item" data-search-item>
-              <h3>composite(overlay, options?)</h3>
+              <ApiMethod id="text">text(value, options)</ApiMethod>
+              <p>Load a font with <code>loadFont()</code> from <code>purejsimage/text</code>. Pass the font, size, color and position to draw a label on the image.</p>
+              <p><a href="/guides/text-watermark/#run">Draw a text watermark</a></p>
+              <span class="returns">returns Image</span>
+            </article>
+            <article class="api-item" data-search-item>
+              <ApiMethod id="composite">composite(overlay, options?)</ApiMethod>
               <p>Draws an encoded <code>Uint8Array</code> over an 8-bit gray, RGB, or straight-alpha RGBA base. The same registered codecs and input limits apply to the overlay. Only the visible overlay pixels are stored while the base rows stream. Each pixel uses one byte for gray, three for RGB, or four for RGBA. Blending uses encoded channel values. A gray base uses the overlay’s Rec. 709 luma.</p>
               <p><code>gravity</code> defaults to <code>southeast</code>. Choose center, north, south, east, west, northeast, northwest, southeast, or southwest. Integer <code>left</code> and <code>top</code> offsets override gravity on their respective axes. Negative offsets clip the overlay. An overlay entirely outside the base leaves the image unchanged.</p>
               <p><code>opacity</code> scales the overlay alpha from 0 to 1 (default 1). Both composite and sharpen operate on still images or a selected animation frame.</p>
+              <p><a href="/guides/text-watermark/#run">Add a watermark with a translucent background</a></p>
               <span class="returns">returns Image</span>
             </article>
-            <article class="api-item" data-search-item><h3>lut(options)</h3><p>Applies a 256-entry lookup table. <code>gray8</code> input may produce <code>gray8</code>, <code>rgb8</code>, or <code>rgba8</code>; <code>rgba8</code> input uses independent interleaved channel tables and remains <code>rgba8</code>.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>rotate(degrees, options?)</h3><p>Rotates clockwise by any finite number of degrees. Quarter turns are exact; other angles use bilinear sampling and expand the canvas.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>flip()</h3><p>Mirrors pixels vertically, from top to bottom.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>flop()</h3><p>Mirrors pixels horizontally, from left to right.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>encodeToSize(image, options)</h3>
+            <article class="api-item" data-search-item><ApiMethod id="lut">lut(options)</ApiMethod><p>Applies a 256-entry lookup table. <code>gray8</code> input may produce <code>gray8</code>, <code>rgb8</code>, or <code>rgba8</code>; <code>rgba8</code> input uses independent interleaved channel tables and remains <code>rgba8</code>.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="rotate">rotate(degrees, options?)</ApiMethod><p>Rotates clockwise by any finite number of degrees. Quarter turns are exact. Other angles use bilinear sampling and expand the canvas. See <a href="#rotate-options">RotateOptions</a>.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="flip">flip()</ApiMethod><p>Mirrors pixels vertically, from top to bottom.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="flop">flop()</ApiMethod><p>Mirrors pixels horizontally, from left to right.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="encode-to-size">encodeToSize(image, options)</ApiMethod>
               <p>Import <code>encodeToSize</code> from <code>purejsimage/encode-to-size</code>. Pass a still image with one JPEG or lossy WebP output and set <code>maxBytes</code> for the whole file, including metadata.</p>
               <p>The search returns the highest tested quality that fits. The encoder's quality sets the ceiling (default 100). <code>minQuality</code> defaults to 1. <code>maxAttempts</code> defaults to 10 and accepts 1 to 100. Set <code>fallbackWidth</code> to allow a proportional downscale if the minimum quality misses. Both sizes share the attempt limit.</p>
               <p>The result includes format, width, height, quality, bytes, attempts and a <code>Uint8Array</code> in <code>data</code>. Pass a <code>sink</code> to receive only the selected file there. A miss raises <code>LIMIT_EXCEEDED</code> and leaves the sink untouched. Use <code>signal</code> to cancel.</p>
               <p>The search can retain two files up to the byte limit each. It can also cache smaller output samples up to <code>maxCacheBytes</code> (default 8 MiB). Set it to zero to repeat decoding on each attempt.</p>
+              <p><a href="/compress-image-before-upload/#node">Fit a JPEG into 500 KB</a></p>
               <span class="returns">returns Promise&lt;SizeTargetResult&gt;</span>
             </article>
-            <article class="api-item" data-search-item><h3>jpeg(options?)</h3><p>Appends JPEG output. Quality is 1–100. Background accepts transparent, #RRGGBB, or #RRGGBBAA. Chroma subsampling is 420, 422, or 444.</p>
+            <article class="api-item" data-search-item><ApiMethod id="avif">avif(options?)</ApiMethod><p>Writes an 8-bit YUV 4:2:0 still image. Nonopaque RGBA input adds a lossless alpha item. Set <code>background</code> to a solid color such as <code>#ffffff</code> to flatten transparency. Before encoding, <code>metadata().hasAlpha</code> reports whether the input can carry alpha. Reopen the encoded file to check whether a nonopaque pixel required an alpha item.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item>
+              <ApiMethod id="jpegxl">jpegxl(options?)</ApiMethod>
+              <p>Choose JPEG XL output. See <a href="/codecs/#jpegxl">JPEG XL format support</a> and <a href="/jpeg-xl/convert/">try the converter</a>.</p>
+              <span class="returns">returns Image</span>
+            </article>
+            <article class="api-item" data-search-item><ApiMethod id="jpeg">jpeg(options?)</ApiMethod><p>Appends JPEG output. Quality is 1–100. Background accepts transparent, #RRGGBB, or #RRGGBBAA. Chroma subsampling is 420, 422, or 444.</p>
               <p><code>image.autoOrient().jpeg(&#123; preserveCoefficients: true &#125;)</code> reorders the source JPEG’s quantized DCT coefficients and writes a sequential JPEG. It accepts 8-bit Huffman baseline or progressive grayscale and YCbCr images with 4:4:4, 4:2:0, 4:2:2, or 4:4:0 sampling. Combine <code>autoOrient()</code>, quarter turns, <code>flip()</code>, <code>flop()</code> and <code>crop()</code> in pipeline order. Each crop must start on the current MCU grid. For 4:2:0 use multiples of 16 on both axes. For 4:2:2 use multiples of 16 horizontally and 8 vertically. A quarter turn swaps these axes. Grayscale and 4:4:4 use multiples of 8. The width and height can end inside a block. Misaligned origins raise an error even with <code>trimEdges</code>. Other transforms, additional encodes, and JPEG settings such as quality or subsampling raise an <code>ImageError</code>.</p>
               <p>Each coefficient keeps its original quantization step. JPEGs that redefine a quantization table after a component starts using it can raise an error. A quarter turn swaps the axes of the quantization tables and chroma sampling. Decoders can round a transformed sample differently by a level. The transform stores one full image of 16-bit coefficients and streams the encoded output. EXIF and ICC are stripped by default. Use <code>keepExif()</code> or <code>keepIcc()</code> to retain them. Keeping ICC preserves the color interpretation of tagged samples. Reorientation sets a kept EXIF orientation to 1.</p>
               <p>By default the output keeps the exact dimensions of the requested turn. A partial MCU at the right or bottom can stay on either of those edges. A transform that moves a partial MCU to the left or top raises an <code>ImageError</code>. Add <code>trimEdges: true</code> to drop just the affected source edges. For example, a clockwise turn of a 1200×1800 4:2:0 JPEG trims eight source rows and produces 1792×1200. With subsampled chroma, decoded colors along the cut can change because interpolation uses the new boundary. Trimming an entire image raises an error.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>png(options?)</h3><p>Appends 8-bit or 16-bit PNG output. Lossless still <code>optimize: true</code> compares three filters, with up to 16 MiB of additional storage per candidate. For lossy 8-bit indexed PNG or APNG, use <code>quantize: &#123; colors: 256, dither: 0 &#125;</code>. Choose 2 to 256 colors and a dithering strength from 0 to 1. Alpha may change. The shared palette requires all frames. <code>quantize.maxWorkingBytes</code> limits samples and quantizer buffers to 64 MiB by default, excluding codec and output storage. Omit <code>optimize</code> and <code>palette: false</code> when quantizing. With <code>animated: true</code> on APNG, GIF or WebP input, writes APNG with the first frame as the default image. The encoder keeps one canvas to find changed rectangles and preserves alpha, play counts and fractional delays. Node supports compression levels 0–9. Browser CompressionStream output currently supports the default level 6.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>webp(options?)</h3><p>Appends static or animated lossy or lossless WebP output. Lossy quality is 1–100. For lossy output, <code>lowMemory: true</code> limits YUV storage to 144 luma rows and 72 rows per chroma plane. Sampling the first band can change encoded pixels and size. Compressed output and alpha storage can still grow with image size. Lossless WebP suits graphics and screenshots; prefer lossy WebP for photographs, or compare with PNG when exact lossless output is required.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>bmp(options?)</h3><p>Appends BMP output. The alpha option selects 32-bit RGBA or 24-bit RGB output.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>gif(options?)</h3><p>Appends GIF89a output. Images with 256 or fewer colors keep their exact colors. Larger color sets get a Wu palette refined with k-means and Floyd-Steinberg dithering that fades out on edges and texture; <code>dither: 0</code> turns it off. Alpha below 128 becomes transparent. With <code>open(input, &#123; animated: true &#125;)</code> every frame is written, each drawing only its changed rectangle, and the source loop count is kept unless <code>loop</code> sets one.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>ico(options?)</h3><p>Appends Windows icon output with one entry per size, 16, 32, and 48 by default, up to 256. Each size fits the image on a transparent square with Lanczos resizing. Sizes below 256 are 32-bit BMP entries with AND masks for older readers; 256 is a PNG entry.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>hdr(options?)</h3><p>Appends Radiance RGBE output. Native float RGB remains HDR; display pixels are converted through the normal numeric path. Optional exposure and gamma values are written as header metadata.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>qoi(options?)</h3><p>Appends lossless QOI output with explicit RGB or RGBA channels and sRGB or linear colorspace metadata.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>pbm(), pgm(), ppm(), pam(), pfm()</h3><p>Append a specific Netpbm variant. Integer encoders support documented ASCII, binary, and 8-bit or 16-bit choices. PFM supports native float32 grayscale or RGB with explicit endianness and scale.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>tga(options?)</h3><p>Appends 24-bit RGB or 32-bit RGBA TGA output with optional lossless RLE.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>tiff(options?)</h3><p>Appends canonical Classic TIFF output: little-endian, chunky 8-bit RGB or RGBA, independently Deflate-compressed strips, and horizontal prediction. Node supports compression levels 0–9; browser CompressionStream output supports level 6.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>encode(format, options?)</h3><p>Generic equivalent to the format-specific encoder methods for <code>jpeg</code>, <code>png</code>, <code>webp</code>, <code>bmp</code>, <code>hdr</code>, <code>qoi</code>, <code>netpbm</code>, <code>tga</code>, and <code>tiff</code>. Use the Netpbm <code>format</code> option to select PBM, PGM, PPM, PAM, or PFM.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><h3>toBuffer(options?)</h3><p>Executes the pipeline and collects encoded chunks into Node.js bytes. The runtime value remains a <code>Buffer</code>, exposed through the portable <code>Uint8Array</code> public type so consumers do not need Node ambient declarations.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
-            <article class="api-item" data-search-item><h3>toUint8Array(options?)</h3><p>Executes and returns portable encoded bytes. Available in Node and browsers.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
-            <article class="api-item" data-search-item><h3>toBlob(options?)</h3><p>Executes and returns a Blob with the registered output codec MIME type. Intended for browser previews, uploads, and downloads.</p><span class="returns">returns Promise&lt;Blob&gt;</span></article>
-            <article class="api-item" data-search-item><h3>toSink(sink, options?)</h3><p>Executes into a custom <code>ImageSink</code> for streaming or application-owned output.</p><span class="returns">returns Promise&lt;void&gt;</span></article>
-            <article class="api-item" data-search-item><h3>toFile(path, options?)</h3><p>Node-only file output. If encoding fails or is cancelled, the partial output file is removed.</p><span class="returns">returns Promise&lt;void&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="png">png(options?)</ApiMethod><p>Appends 8-bit or 16-bit PNG output. Lossless still <code>optimize: true</code> compares three filters, with up to 16 MiB of additional storage per candidate. For lossy 8-bit indexed PNG or APNG, use <code>quantize: &#123; colors: 256, dither: 0 &#125;</code>. Choose 2 to 256 colors and a dithering strength from 0 to 1. Alpha may change. The shared palette requires all frames. <code>quantize.maxWorkingBytes</code> limits samples and quantizer buffers to 64 MiB by default, excluding codec and output storage. Omit <code>optimize</code> and <code>palette: false</code> when quantizing. With <code>animated: true</code> on APNG, GIF or WebP input, writes APNG with the first frame as the default image. The encoder keeps one canvas to find changed rectangles and preserves alpha, play counts and fractional delays. Node supports compression levels 0–9. Browser CompressionStream output currently supports the default level 6.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="webp">webp(options?)</ApiMethod><p>Appends static or animated lossy or lossless WebP output. Lossy quality is 1–100. For lossy output, <code>lowMemory: true</code> limits YUV storage to 144 luma rows and 72 rows per chroma plane. Sampling the first band can change encoded pixels and size. Compressed output and alpha storage can still grow with image size. Lossless WebP suits graphics and screenshots; prefer lossy WebP for photographs, or compare with PNG when exact lossless output is required.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="bmp">bmp(options?)</ApiMethod><p>Appends BMP output. The alpha option selects 32-bit RGBA or 24-bit RGB output.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="gif">gif(options?)</ApiMethod><p>Appends GIF89a output. Images with 256 or fewer colors keep their exact colors. Larger color sets get a Wu palette refined with k-means and Floyd-Steinberg dithering that fades out on edges and texture; <code>dither: 0</code> turns it off. Alpha below 128 becomes transparent. With <code>open(input, &#123; animated: true &#125;)</code> every frame is written, each drawing only its changed rectangle, and the source loop count is kept unless <code>loop</code> sets one.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="ico">ico(options?)</ApiMethod><p>Appends Windows icon output with one entry per size, 16, 32, and 48 by default, up to 256. Each size fits the image on a transparent square with Lanczos resizing. Sizes below 256 are 32-bit BMP entries with AND masks for older readers; 256 is a PNG entry.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="hdr">hdr(options?)</ApiMethod><p>Appends Radiance RGBE output. Native float RGB remains HDR; display pixels are converted through the normal numeric path. Optional exposure and gamma values are written as header metadata.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="qoi">qoi(options?)</ApiMethod><p>Appends lossless QOI output with explicit RGB or RGBA channels and sRGB or linear colorspace metadata.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item>
+              <ApiMethod id="netpbm">netpbm(options?)</ApiMethod>
+              <p>Choose a Netpbm variant with <code>format</code> or call one of its shortcuts.</p>
+              <p><a id="pbm" href="#pbm"><code>pbm()</code></a>, <a id="pgm" href="#pgm"><code>pgm()</code></a>, <a id="ppm" href="#ppm"><code>ppm()</code></a>, <a id="pam" href="#pam"><code>pam()</code></a> and <a id="pfm" href="#pfm"><code>pfm()</code></a></p>
+              <p>Integer encoders support documented ASCII, binary, and 8-bit or 16-bit choices. PFM supports native float32 grayscale or RGB with explicit endianness and scale.</p>
+              <span class="returns">returns Image</span>
+            </article>
+            <article class="api-item" data-search-item><ApiMethod id="tga">tga(options?)</ApiMethod><p>Appends 24-bit RGB or 32-bit RGBA TGA output with optional lossless RLE.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="tiff">tiff(options?)</ApiMethod><p>Appends canonical Classic TIFF output: little-endian, chunky 8-bit RGB or RGBA, independently Deflate-compressed strips, and horizontal prediction. Node supports compression levels 0–9; browser CompressionStream output supports level 6.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="encode">encode(format, options?)</ApiMethod><p>Use the registered output format name in place of a specific method. For example, <code>image.encode('jpeg', options)</code> is equivalent to <a href="#jpeg"><code>image.jpeg(options)</code></a>.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="to-buffer">toBuffer(options?)</ApiMethod><p>Executes the pipeline and collects encoded chunks into Node.js bytes. The runtime value remains a <code>Buffer</code>, exposed through the portable <code>Uint8Array</code> public type so consumers do not need Node ambient declarations.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="to-uint8-array">toUint8Array(options?)</ApiMethod><p>Executes and returns portable encoded bytes. Available in Node and browsers.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="to-blob">toBlob(options?)</ApiMethod><p>Executes and returns a Blob with the registered output codec MIME type. Intended for browser previews, uploads, and downloads.</p><span class="returns">returns Promise&lt;Blob&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="to-sink">toSink(sink, options?)</ApiMethod><p>Executes into a custom <code>ImageSink</code> for streaming or application-owned output.</p><span class="returns">returns Promise&lt;void&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="to-file">toFile(path, options?)</ApiMethod><p>Node-only file output. If encoding fails or is cancelled, the partial output file is removed.</p><span class="returns">returns Promise&lt;void&gt;</span></article>
           </div>
           <div class="callout"><strong>Progressive output.</strong> Set <code>progressive: true</code> to emit a refinement-based progressive JPEG. This retains compact quantized coefficient planes until all scans are written; baseline output remains the bounded-row default.</div>
         </section>
 
         <section id="options" data-search-item>
           <h2>Operation options</h2>
-          <h3>CropOptions</h3>
+          <ApiMethod id="crop-options">CropOptions</ApiMethod>
           <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">interface</span> CropOptions &#123;
   x: number
   y: number
   width: number
   height: number
 &#125;</code></pre></div>
-          <h3>ResizeOptions</h3>
+          <ApiMethod id="resize-options">ResizeOptions</ApiMethod>
           <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">type</span> ResizeFit = <span class="tok-string">'contain'</span> | <span class="tok-string">'cover'</span> | <span class="tok-string">'fill'</span> | <span class="tok-string">'inside'</span> | <span class="tok-string">'outside'</span>
 <span class="tok-key">type</span> ResizeKernel = <span class="tok-string">'nearest'</span> | <span class="tok-string">'bilinear'</span> | <span class="tok-string">'lanczos3'</span>
 <span class="tok-key">type</span> Background = <span class="tok-string">'transparent'</span> | `#$&#123;string&#125;`
@@ -465,7 +544,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
   format: <span class="tok-string">'gray8'</span> | <span class="tok-string">'rgb8'</span> | <span class="tok-string">'rgba8'</span>
 &#125;</code></pre></div>
           <p>Windowing precedes geometric transforms and converts native numeric grayscale blocks directly to <code>gray8</code>. A grayscale LUT treats each table entry as an output color. An RGBA LUT maps each input channel through the corresponding interleaved channel table.</p>
-          <h3>RotateOptions</h3>
+          <ApiMethod id="rotate-options">RotateOptions</ApiMethod>
           <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">interface</span> RotateOptions &#123;
   background?: Background <span class="tok-comment">// transparent by default</span>
 &#125;</code></pre></div>
@@ -534,33 +613,6 @@ import SiteLayout from '../layouts/SiteLayout.astro'
           </tbody></table></div>
           <p>With <code>keepIcc()</code>, tagged samples remain in their source color space and the original profile is embedded in the output, avoiding a double conversion. The profile must match the output pixel model. With <code>keepExif()</code>, <code>autoOrient()</code>, <code>rotate()</code>, <code>flip()</code>, and <code>flop()</code> normalize a retained EXIF orientation to 1 because the pixels have already moved.</p>
           <div class="callout warning"><strong>Explicit capability boundary.</strong> Asking for preservation across an unsupported source or output combination throws an <code>ImageError</code> instead of silently dropping requested metadata.</div>
-        </section>
-
-        <section id="metadata" data-search-item>
-          <h2>ImageMetadata</h2>
-          <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">interface</span> ImageMetadata &#123;
-  width: number
-  height: number
-  format: string
-  mimeType: string
-  hasAlpha: boolean
-  orientation?: number
-  colorSpace?: string
-  colorProfile?:
-    | &#123; kind: <span class="tok-string">'icc'</span>; description?: string &#125;
-    | &#123;
-        kind: <span class="tok-string">'nclx'</span>
-        primaries: number
-        transferCharacteristics: number
-        matrixCoefficients: number
-        fullRange: boolean
-      &#125;
-  bitDepth?: number
-  chromaSubsampling?: <span class="tok-string">'400'</span> | <span class="tok-string">'411'</span> | <span class="tok-string">'420'</span> | <span class="tok-string">'422'</span> | <span class="tok-string">'440'</span> | <span class="tok-string">'444'</span>
-  codecProfile?: number
-  frames?: number
-&#125;</code></pre></div>
-          <p>Optional fields depend on what the container and registered codec can determine safely. HEIF and AVIF expose validated ICC descriptions when present or the numeric nclx primaries, transfer characteristics, matrix coefficients, and range. Animated formats may report frame counts even when the current pixel decoder handles only a still subset.</p>
         </section>
 
         <section id="scientific" data-search-item>

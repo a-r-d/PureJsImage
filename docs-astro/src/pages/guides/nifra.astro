@@ -1,0 +1,99 @@
+---
+import backend from '../../../../examples/nifra/backend.ts?raw'
+import handler from '../../../../examples/nifra/handler.ts?raw'
+import request from '../../../../examples/nifra/try.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const setup = `git clone --depth 1 --filter=blob:none --sparse https://github.com/a-r-d/PureJsImage.git
+git -C PureJsImage sparse-checkout set examples/nifra docs-astro/public/fixtures/exif tests/fixtures/apng/valid
+cd PureJsImage/examples/nifra
+npm install --ignore-scripts
+npm test
+mkdir photos
+cp ../../docs-astro/public/fixtures/exif/orientation-6.jpg photos/
+node try.ts`
+---
+<SiteLayout
+  title="Resize images in Nifra with a JavaScript backend | PureJsImage"
+  description="Serve JPEG, PNG and WebP from a Nifra image route in Node.js. Try a custom ImageBackend, correct EXIF rotation and check ETag responses."
+  canonical="https://purejsimage.com/guides/nifra/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Node.js</p>
+      <h1>Resize images in Nifra with JavaScript</h1>
+      <p class="page-lede">Serve a local photo at the width a page needs. Let Nifra handle the request and PureJsImage resize the pixels.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Nifra image guide"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#run">Run the example</a>
+        <a href="#route">Connect the route</a>
+        <a href="#formats">JPEG, PNG and WebP</a>
+        <a href="#cache">Check the cache</a>
+        <a href="#limits">Limit each request</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Pass a custom <code>ImageBackend</code> to Nifra’s <code>createImageHandler()</code>. Mount it at <code>/_image</code> and point <code>selfHostedLoader()</code> at the same path. This Node.js example reads local JPEG and PNG files and can return WebP without a native image addon or WebAssembly codec.</p>
+        </section>
+
+        <section id="run">
+          <h2>Make a 192-pixel thumbnail</h2>
+          <p>Start in an empty folder with Git, npm and Node.js 24. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/nifra">example project</a> uses <code>@nifrajs/core</code> and <code>@nifrajs/image</code> 5.19.0 with PureJsImage 0.21.0.</p>
+          <RecipeCode id="nifra-setup" label="Terminal" code={setup} />
+          <p>Expect <code>200 304</code> in the terminal. Open <code>thumb.webp</code>. The sun should be at the top left and the boat at the bottom right. On Node.js 24.16.0 the file measured 192 × 128 pixels and 2,736 bytes. Move it before running the script again.</p>
+          <p>The <a href="/fixtures/exif/orientation-6.jpg" download>sample JPEG</a> stores 256 × 384 pixels. EXIF tag 6 turns them 90° clockwise, giving a display size of 384 × 256. A thumbnail at half the display width should also be half the display height.</p>
+        </section>
+
+        <section id="route">
+          <h2>Connect the loader and the route</h2>
+          <p>The loader builds <code>/_image?src=%2Forientation-6.jpg&amp;w=192&amp;q=75</code> from the source path, width and quality. The script calls Nifra’s router twice in the same process. It never opens a listening port.</p>
+          <RecipeCode id="nifra-request" label="try.ts" code={request} />
+          <p>In an existing Nifra app, install <code>@nifrajs/image</code> and <code>purejsimage</code>. Copy <code>handler.ts</code> and <code>backend.ts</code> into the same folder on your server. Register the <code>GET</code> route once and pass the loader to your <a href="https://nifra.dev/docs/images">Nifra Image component</a>.</p>
+          <RecipeCode id="nifra-handler" label="handler.ts" code={handler} />
+          <p>The backend’s <code>probe()</code> calls <a href="/api/#auto-orient"><code>autoOrient()</code></a> before reading <a href="/api/#metadata"><code>metadata()</code></a>. This gives Nifra the display width it needs to avoid enlargement. The <code>transform()</code> method uses the same orientation before <a href="/api/#resize">resizing</a>. This example corrects JPEG orientation and keeps PNG pixels in their stored order.</p>
+          <details>
+            <summary>Copy the PureJsImage backend</summary>
+            <RecipeCode id="nifra-backend" label="backend.ts" code={backend} />
+          </details>
+        </section>
+
+        <section id="formats">
+          <h2>Choose JPEG, PNG or WebP</h2>
+          <p>The <a href="https://github.com/nifrajs/nifra/blob/269d9ef8d7cb085d8be807b0d9448680c6b9d1ee/packages/image/src/server.ts">Nifra 5.19.0 handler</a> chooses the output from the source and the request’s <code>Accept</code> header. The <code>q</code> query parameter sets JPEG or WebP quality. It defaults to 75.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Source</th><th>Example Accept header</th><th>Response</th></tr></thead>
+            <tbody>
+              <tr><td>JPEG or PNG</td><td><code>image/webp</code></td><td>WebP</td></tr>
+              <tr><td>JPEG</td><td><code>image/jpeg</code> or <code>image/png</code></td><td>JPEG</td></tr>
+              <tr><td>PNG</td><td><code>*/*</code></td><td>PNG</td></tr>
+            </tbody>
+          </table></div>
+          <p>This version checks for the literal text <code>image/webp</code>. Even <code>image/webp;q=0</code> returned WebP in our test. Omit that type when you need the original format.</p>
+        </section>
+
+        <section id="cache">
+          <h2>Check the cache with an ETag</h2>
+          <p>The first response includes <code>Vary: Accept</code> so caches can keep WebP and JPEG separate. The second request sends the first response’s <code>ETag</code> in <code>If-None-Match</code>. Matching bytes give a <code>304</code> with no body.</p>
+          <p>Nifra hashes the encoded bytes after resizing. A <code>304</code> saves the transfer but still costs an encode. This example allows public caching for one hour. Change the source URL when replacing a photo if readers need the new version immediately.</p>
+        </section>
+
+        <section id="limits">
+          <h2>Limit each request</h2>
+          <p>Use a dedicated directory of public images. Remote URLs are disabled. The handler reads at most two sources concurrently and runs one transform at a time. It caps the width at 1,600 pixels or the photo’s display width, whichever is smaller.</p>
+          <ul>
+            <li><strong>400</strong> · Supply a source and a positive integer width, such as <code>?src=/photo.jpg&amp;w=320</code>.</li>
+            <li><strong>403 or 404</strong> · Use a local path such as <code>/photo.jpg</code> and check that <code>photos/photo.jpg</code> exists.</li>
+            <li><strong>413</strong> · Check the original file against the limits of 2,000,000 bytes, 4,000,000 pixels and one frame. A two-frame PNG also triggers this error. Asking for a smaller thumbnail cannot bypass these limits.</li>
+            <li><strong>415</strong> · Check that the file is a supported still JPEG or PNG. WebP is an output only in this example.</li>
+          </ul>
+          <p>Test <a href="/exif-orientation-test/#compare">mirrored and rotated JPEGs</a> before serving phone photos. For a route that accepts an upload directly, see <a href="/guides/image-endpoints/">JPEG thumbnail endpoints</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
