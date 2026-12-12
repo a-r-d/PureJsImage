@@ -948,14 +948,15 @@ samples, or image processing without installing a native library.
 
 ## Citation
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22071814.svg)](https://doi.org/10.5281/zenodo.22071814)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22087667.svg)](https://doi.org/10.5281/zenodo.22087667)
 
-Use the metadata in [`CITATION.cff`](CITATION.cff) to cite PureJsImage. The file records the current
-software release, author, source repository, npm package, license, and project keywords in Citation
-File Format 1.2.0. The DOI for release 0.16.0 is
-[`10.5281/zenodo.22071815`](https://doi.org/10.5281/zenodo.22071815). Use
-[`10.5281/zenodo.22071814`](https://doi.org/10.5281/zenodo.22071814) to cite the project across all
-versions.
+Cite [PureJsImage 0.21.0](https://doi.org/10.5281/zenodo.25130571) with the
+metadata in [`CITATION.cff`](CITATION.cff). For the current release series use
+[the project DOI](https://doi.org/10.5281/zenodo.22087667). The earlier
+[0.16.0 archive](https://doi.org/10.5281/zenodo.22071815) has a separate DOI.
+
+Research resource identifier · [PureJsImage (RRID:SCR_028874)](https://scicrunch.org/resolver/SCR_028874)
+· [bio.tools entry](https://bio.tools/purejsimage)
 
 ## Development
 

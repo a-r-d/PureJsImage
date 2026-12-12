@@ -9,7 +9,14 @@ authors:
 abstract: "Portable image codecs and low-memory raster processing in strict TypeScript for Node.js and modern browsers."
 version: "0.21.0"
 date-released: "2026-12-12"
-doi: "10.5281/zenodo.22071815"
+doi: "10.5281/zenodo.25130571"
+identifiers:
+  - type: other
+    value: "RRID:SCR_028874"
+    description: "Research Resource Identifier"
+  - type: url
+    value: "https://bio.tools/purejsimage"
+    description: "bio.tools record"
 keywords:
   - "image codecs"
   - "image processing"

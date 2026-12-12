@@ -31,8 +31,12 @@
   "url": "https://purejsimage.com/",
   "downloadUrl": "https://registry.npmjs.org/purejsimage/-/purejsimage-0.21.0.tgz",
   "installUrl": "https://www.npmjs.com/package/purejsimage/v/0.21.0",
-  "identifier": "https://doi.org/10.5281/zenodo.22071815",
-  "sameAs": "https://doi.org/10.5281/zenodo.22071814",
+  "identifier": "https://doi.org/10.5281/zenodo.25130571",
+  "sameAs": [
+    "https://doi.org/10.5281/zenodo.22087667",
+    "https://scicrunch.org/resolver/SCR_028874",
+    "https://bio.tools/purejsimage"
+  ],
   "citation": "https://github.com/a-r-d/PureJsImage/blob/main/CITATION.cff",
   "license": "https://spdx.org/licenses/MIT.html",
   "version": "0.21.0",

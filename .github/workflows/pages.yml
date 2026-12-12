@@ -4,7 +4,7 @@ on:
   workflow_call:
     secrets:
       INDEXNOW_KEY:
-        required: false
+        required: true
   workflow_dispatch:
 
 permissions:

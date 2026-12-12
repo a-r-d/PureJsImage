@@ -53,20 +53,20 @@ jobs:
 
       # Only the trusted push uploads the exact site produced by npm run check.
       - name: Add IndexNow verification key
-        if: matrix.node-version == 22 && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: matrix.node-version == 22 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'a-r-d/PureJsImage'
         env:
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
         run: npm run indexnow:prepare
 
       - name: Upload validated documentation
-        if: matrix.node-version == 22 && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: matrix.node-version == 22 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'a-r-d/PureJsImage'
         uses: actions/upload-pages-artifact@v5
         with:
           include-hidden-files: true
           path: benchmark/.tmp/docs-site
 
   pages:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'a-r-d/PureJsImage'
     needs: check
     permissions:
       contents: read

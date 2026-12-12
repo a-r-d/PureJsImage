@@ -16,6 +16,31 @@ await image.autoOrient()
   .resize({ width: 320, height: 320, fit: 'inside', withoutEnlargement: true })
   .jpeg({ quality: 82 })
   .toFile('thumb.jpg')`
+const responsive = `import { writeFile } from 'node:fs/promises'
+import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { webpCodec } from 'purejsimage/codecs/webp'
+import { variants } from 'purejsimage/variants'
+
+const images = createImageLibrary([jpegCodec, webpCodec])
+const photo = (await images.open('photo.jpg')).autoOrient()
+const files = await variants(photo, {
+  small: { width: 480, format: 'webp', withoutEnlargement: true },
+  medium: { width: 960, format: 'webp', withoutEnlargement: true },
+  wide: { width: 1440, format: 'webp', withoutEnlargement: true },
+  fallback: { width: 960, format: 'jpeg', withoutEnlargement: true },
+})
+
+const candidates = new Map()
+for (const bytes of [files.small, files.medium, files.wide]) {
+  const { width } = await (await images.open(bytes)).metadata()
+  if (candidates.has(width)) continue
+  const path = 'photo-' + width + '.webp'
+  await writeFile(path, bytes)
+  candidates.set(width, path + ' ' + width + 'w')
+}
+await writeFile('fallback.jpg', files.fallback)
+console.log([...candidates.values()].join(', '))`
 const handler = `import { ImageError } from 'purejsimage'
 import { thumbnail } from './thumbnail.js'
 
@@ -55,7 +80,7 @@ export async function handler(event: { body: string, isBase64Encoded: boolean })
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Thumbnail examples"><div class="nav-group">
         <strong>On this page</strong><a href="#file">File to file</a><a href="#buffer">Buffer to Buffer</a>
-        <a href="#lambda">AWS Lambda</a><a href="#crop">Fit or crop</a>
+        <a href="#srcset">Responsive images</a><a href="#lambda">AWS Lambda</a><a href="#crop">Fit or crop</a>
       </div></nav>
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
@@ -75,6 +100,12 @@ export async function handler(event: { body: string, isBase64Encoded: boolean })
           <p>Use this TypeScript function when your app already has the uploaded bytes. A Node Buffer is a Uint8Array, so you can pass it directly. The library is created once and reused across calls.</p>
           <RecipeCode id="resize-buffer" label="thumbnail.ts" code={thumbnail} />
           <p>Keep the input available until encoding finishes. The example rejects inputs above 12 MB or 24 megapixels. Set a request size limit before reading the body into memory.</p>
+        </section>
+        <section id="srcset">
+          <h2>Generate responsive images and a WebP srcset at build time</h2>
+          <p>Run <code>node responsive.mjs</code> beside <code>photo.jpg</code> in a fresh output folder. This writes a JPEG fallback and up to three WebP files. Use the printed list as the <code>srcset</code> of a WebP source in a picture element.</p>
+          <RecipeCode id="resize-srcset" label="responsive.mjs" code={responsive} />
+          <p>The sample is 1400 pixels wide. Asking for 1440 with enlargement disabled produces a 1400-pixel file. Use <code>1400w</code> in the markup. When two sizes produce the same width, keep one entry.</p>
         </section>
         <section id="lambda">
           <h2>Resize an image in AWS Lambda</h2>

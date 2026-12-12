@@ -1,11 +1,11 @@
 ---
 import browser from '../../../examples/jpeg-upload/browser.ts?raw'
 import node from '../../../examples/jpeg-upload/upload.ts?raw'
+import picker from '../../../examples/jpeg-upload/main.ts?raw'
+import html from '../../../examples/jpeg-upload/index.html?raw'
 import RecipeCode from '../components/RecipeCode.astro'
 import SiteLayout from '../layouts/SiteLayout.astro'
 
-import picker from '../../../examples/jpeg-upload/main.ts?raw'
-import html from '../../../examples/jpeg-upload/index.html?raw'
 const webp = `import { createImageLibrary } from 'purejsimage/browser'
 import { pngCodec } from 'purejsimage/codecs/png'
 import { webpCodec } from 'purejsimage/codecs/webp'
@@ -23,6 +23,31 @@ export async function pngToWebp(file: File) {
     type: 'image/webp',
   })
 }`
+const uppy = `import Uppy from '@uppy/core'
+import { compressPhoto } from './browser.ts'
+
+export function makeUploader(maxBytes: number) {
+  const prepared = new WeakSet<Blob>()
+  const uppy = new Uppy({
+    restrictions: { allowedFileTypes: ['image/jpeg'], maxFileSize: 12_000_000 },
+  })
+  uppy.addPreProcessor(async (ids) => {
+    for (const id of ids) {
+      const source = uppy.getFile(id)
+      if (!source || source.isRemote || !(source.data instanceof Blob)) throw new Error('Local JPEG required')
+      if (prepared.has(source.data)) continue
+      const result = await compressPhoto(source.data, maxBytes)
+      if (uppy.getFile(id)?.data !== source.data) throw new Error('Selection changed')
+      const data = new File([Uint8Array.from(result.data)], source.name, { type: 'image/jpeg' })
+      prepared.add(data)
+      uppy.setFileState(id, {
+        data, size: data.size,
+        progress: { ...source.progress, bytesTotal: data.size },
+      })
+    }
+  })
+  return uppy
+}`
 ---
 <SiteLayout title="Compress a JPEG before upload in JavaScript | PureJsImage"
   description="Fit a JPEG into 100 KB or 500 KB in a browser or Node.js. Try a local compressor, see the chosen quality and copy the TypeScript or JavaScript example."
@@ -37,7 +62,7 @@ export async function pngToWebp(file: File) {
       <nav class="side-nav" aria-label="Upload examples"><div class="nav-group">
         <strong>On this page</strong>
         <a href="#try">Try it locally</a><a href="#browser">Browser file input</a>
-        <a href="#node">Node.js upload</a><a href="#webp">PNG to WebP</a><a href="#limits">When the file is too large</a>
+        <a href="#uppy">Uppy preprocessor</a><a href="#node">Node.js upload</a><a href="#webp">PNG to WebP</a><a href="#limits">When the file is too large</a>
       </div></nav>
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
@@ -69,17 +94,23 @@ export async function pngToWebp(file: File) {
         </section>
         <section id="browser">
           <h2>Compress a File in the browser</h2>
-          <p>Use PureJsImage 0.21.0 or later. Save these three files in an empty directory. Run the commands below to start Vite, then open its local URL. The demo above uses this same function.</p>
+          <p>Use PureJsImage 0.21.0 or later and Node.js 22.12 or newer for Vite. Save these three files in an empty directory. Run the commands below to start Vite, then open its local URL. The demo above uses this same function.</p>
           <RecipeCode id="install-code" label="Terminal" code={'npm install purejsimage\nnpm install -D vite\nnpx vite'} />
           <RecipeCode id="compress-browser" label="browser.ts" code={browser} />
           <p>Connect a file input to the function. The example prepares a multipart form without sending it. Check the file again on your server because clients can bypass browser checks.</p>
           <RecipeCode id="compress-input" label="index.html" code={html} />
           <RecipeCode id="compress-handler" label="main.ts" code={picker} />
-          <p>For a working project, follow the <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/jpeg-upload">browser starter</a>.</p>
+          <p><a href="https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/jpeg-upload">Open the starter in StackBlitz</a> or download the <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/jpeg-upload">browser starter</a>.</p>
+        </section>
+        <section id="uppy">
+          <h2>Set a JPEG byte limit in Uppy</h2>
+          <p>In an Uppy project, use <code>addPreProcessor</code> to replace the local file before the uploader runs. This example uses <code>@uppy/core</code> 6.3.2 and the <code>browser.ts</code> function above. Call <code>makeUploader(100_000)</code> for a 100 KB cap, then attach your upload plugin.</p>
+          <RecipeCode id="compress-uppy" label="uppy.ts" code={uppy} />
+          <p>The 12 MB restriction applies to the incoming file. The preprocessor enforces the smaller output limit. If compression fails, handle the rejection from <code>uppy.upload()</code> and let the user replace the file. See the <a href="https://uppy.io/docs/guides/compress-resize-before-upload/">Uppy guide to resizing before upload</a>.</p>
         </section>
         <section id="node">
           <h2>Compress an uploaded JPEG in Node.js</h2>
-          <p>Save this as <code>upload.mjs</code> in a Node.js 22 or newer project. Run <code>node upload.mjs photo.jpg</code>. It writes <code>upload.jpg</code> only if the file fits and the destination is free.</p>
+          <p>Run <code>npm install purejsimage</code>. Save this as <code>upload.mjs</code> in a Node.js 22 or newer project. Run <code>node upload.mjs photo.jpg</code>. It writes <code>upload.jpg</code> only if the file fits and the destination is free.</p>
           <RecipeCode id="compress-node" label="upload.mjs" code={node} />
           <p>For a request body, pass a <code>Uint8Array</code> to <code>images.open()</code> and return <code>result.data</code> directly. See also <a href="../resize-image-nodejs/">JPEG thumbnails in Node.js and AWS Lambda</a>.</p>
         </section>
@@ -91,6 +122,7 @@ export async function pngToWebp(file: File) {
         </section>
         <section id="limits">
           <h2>What if the JPEG is still too large?</h2>
+          <p>Already under the limit? See <a href="/blog/jpeg-file-size/">why a 232 KB JPEG grew to 319 KB</a> and when to keep the original.</p>
           <ul>
             <li><strong>Check the units.</strong> 500 KB is 500,000 bytes. 500 KiB is 512,000 bytes. The limit covers the JPEG file. A whole HTTP request also includes headers and form fields.</li>
             <li><strong>Reduce dimensions.</strong> The examples fit the photo within 1600 × 1600, then allow a second try at 640 pixels wide if that is smaller. For a tiny limit, start with a smaller preview.</li>

@@ -6,6 +6,7 @@ const pages = new Set([
   '/raw-pixels/',
   '/compress-image-before-upload/',
   '/resize-image-nodejs/',
+  '/blog/jpeg-file-size/',
 ])
 
 export function recordAction(action: Action) {

@@ -2,7 +2,8 @@
   "name": "PureJsImage",
   "description": "PureJsImage is a free, open-source TypeScript library for decoding, inspecting, processing, and converting ordinary images and scientific rasters in Node.js and modern browsers. It provides explicit readers for microscopy, whole-slide pathology, medical imaging, electron microscopy, spectroscopy, hyperspectral, and multidimensional array formats. These include OME-TIFF, OME-Zarr, Aperio SVS, DICOM, NIfTI, MRC/CCP4, NRRD, DigitalMicrograph, EMD, ENVI, and FITS. Range-backed readers can request selected regions, tiles, volume planes, and metadata while preserving native numeric samples where supported. The default package has no runtime dependencies. Optional JPEG and PNG WebAssembly accelerators require explicit registration.",
   "homepage": "https://purejsimage.com/",
-  "version": ["0.16.0"],
+  "version": ["0.21.0"],
+  "otherID": [{ "type": "rrid", "value": "RRID:SCR_028874" }],
   "function": [
     {
       "operation": [
@@ -150,14 +151,14 @@
   ],
   "download": [
     {
-      "url": "https://registry.npmjs.org/purejsimage/-/purejsimage-0.16.0.tgz",
+      "url": "https://registry.npmjs.org/purejsimage/-/purejsimage-0.21.0.tgz",
       "type": "Software package",
-      "version": "0.16.0"
+      "version": "0.21.0"
     },
     {
-      "url": "https://github.com/a-r-d/PureJsImage/archive/refs/tags/v0.16.0.tar.gz",
+      "url": "https://github.com/a-r-d/PureJsImage/archive/refs/tags/v0.21.0.tar.gz",
       "type": "Source code",
-      "version": "0.16.0"
+      "version": "0.21.0"
     }
   ],
   "documentation": [
@@ -174,7 +175,7 @@
       "type": ["Citation instructions"]
     },
     {
-      "url": "https://github.com/a-r-d/PureJsImage/releases/tag/v0.16.0",
+      "url": "https://github.com/a-r-d/PureJsImage/releases/tag/v0.21.0",
       "type": ["Release notes"]
     },
     {
@@ -184,10 +185,10 @@
   ],
   "publication": [
     {
-      "doi": "10.5281/zenodo.22071815",
+      "doi": "10.5281/zenodo.25130571",
       "type": ["Other"],
-      "note": "Archived PureJsImage 0.16.0 software release.",
-      "version": "0.16.0"
+      "note": "Archived PureJsImage 0.21.0 software release.",
+      "version": "0.21.0"
     }
   ],
   "credit": [

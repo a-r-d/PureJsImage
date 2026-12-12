@@ -58,7 +58,7 @@ start before recommending a migration.
 ## Site events
 
 The existing site tag can receive five actions on the home page, guides index,
-raw pixels, upload and resize guides. No extra analytics library is required.
+raw pixels, upload and resize guides and the JPEG experiment. No extra analytics library is required.
 Custom parameters contain the allowlisted page path only. Keep image contents,
 file names, sizes, clipboard text, form values and exceptions out of the events.
 A sample result on the upload page counts only when the built-in sample was used.
@@ -119,3 +119,42 @@ A copy or a click cannot tell us if the package ran successfully.
 For each review record the URL, window, source, counts, one observation, one
 change and the next review date. Mark inaccessible reports as unknown. Keep
 the observations separate from proposed explanations.
+
+## What to publish next
+
+- **Guides** answer a task. Check the browser starter on StackBlitz after merge,
+  then use the [Uppy integration](https://purejsimage.com/compress-image-before-upload/#uppy)
+  to show upload limits and retry behavior. Verify the actual file that reaches
+  the uploader. For a static site generator, show how to build a responsive
+  image set and use each output's measured width in the HTML.
+- **The [blog](https://purejsimage.com/blog/)** answers a question with a
+  reproducible experiment. Start with the JPEG that grew at quality 90. Next
+  measure worker startup and UI responsiveness on the same input, or inspect
+  actual output types when a browser cannot export WebP. Link to existing
+  guides and benchmark tables. Publish only when the input, commands, output
+  and limits are available. Check how often readers continue to a working
+  example. Add a feed once there is a second experiment to follow.
+- **Distribution** starts with one working example per audience. After checking
+  live URLs, offer a concise, disclosed technical write-up to a relevant editor.
+  [Node Weekly](https://nodeweekly.com/issues/649) has covered JavaScript image
+  libraries. [Console](https://console.dev/selection-criteria) reviews tools.
+  For microscopy, refresh the existing [bio.tools record](https://bio.tools/purejsimage)
+  before considering [BIII](https://biii.eu/howtocurate) or the
+  [OME-NGFF tools list](https://ngff.openmicroscopy.org/resources/tools/index.html).
+  Check the scope and maintainer rules for each listing. Record referrals,
+  runnable examples and independent integrations separately.
+
+## A first contribution
+
+Offer a scoped task with a public fixture, exact command, expected result and
+a named reviewer. Link [the setup instructions](../CONTRIBUTING.md#tests-and-benchmarks).
+Answer setup questions, record where time went and improve the instructions.
+Try one mentored task before sponsoring work. If a specific gap remains,
+agree on the deliverable, reviewer, budget, deadline and payment terms with
+one contributor before they start. Pay for a verifiable contribution. Keep
+promotion, stars and endorsements out of the agreement.
+
+Review after 30 days. Count first-time authors, completed changes, time to
+first review, maintenance effort and contributors who chose a second task.
+Keep paid and unpaid work separate. If several people get stuck on setup,
+fix that before adding more tasks.

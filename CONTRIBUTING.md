@@ -49,6 +49,22 @@ CI runs both tiers and every browser. Node 22 runs the full check. Node 24 build
 runs its consumer checks and fast tests. On pushes to main, Pages uses the site built by the
 Node 22 check. Manual Pages deployments run their own check.
 
+After installing dependencies, run a single related test while you work. For example,
+`npm test -- tests/raw-pixels.test.ts` checks the raw pixel API. For your first pull request,
+a small reproducible input or a fix to a runnable example is a good place to start.
+
+The browser test server also loads a scientific comparison harness and pinned fixtures.
+Prepare them from the repository root before running even a single browser test. Install
+only the browser you need. The Chromium project uses Google Chrome.
+
+```sh
+npm run build
+npm run fixtures:prepare -- tundra-4000x3000
+npm run fixtures:hdf5:prepare
+PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --prefix benchmark/competitors-js
+npx --no-install playwright install webkit
+```
+
 To reproduce a browser job locally, choose a suite and a browser.
 
 ```sh

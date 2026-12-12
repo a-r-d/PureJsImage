@@ -4,6 +4,17 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Try JPEG upload limits in the browser and reproduce the file size experiment
+  in Node.js. New guides cover Uppy, thumbnails, responsive images and Jimp pixels.
+
+### Changed
+
+- Split browser CI into parallel suites and reuse the validated site for Pages.
+  Packing builds the library. Publishing still runs the full fast check.
+- Update the 0.21.0 citation and link the existing research software records.
+
 ## [0.21.0] - 2026-12-12
 
 ### Added
