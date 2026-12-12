@@ -6,6 +6,16 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Build a standalone JPEG attachment CLI tool with Bun. Turn the upload recipe
+  into a command-runable tool without installing Bun. Includes strict TypeScript CLI,
+  smoke test and short README in `examples/bun-attachment/`. Pin
+  `purejsimage@0.21.0` as example-only devDependency. Preserves the recipe's input
+  limits, orientation, resize and quality settings. Byte limit from the second
+  argument.
+
+### Changed
+
+
 - Composite raw overlays, apply row masks, trim borders and compare RGBA8
   pixels with `purejsimage/rgba`.
 - Download eight EXIF orientation test images and check browser previews.
