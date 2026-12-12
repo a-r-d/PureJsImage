@@ -549,6 +549,8 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 
 ### Fixed
 
+- Find upload compression guides from searches for file sizes with or without a space.
+
 - Lossy WebP output with transparency now compresses its alpha channel. The encoder wrote alpha
   as raw bytes, one byte per pixel, so the 1200 x 480 transparent benchmark logo at quality 80 was
   590,616 bytes. It now writes the alpha plane as a lossless VP8L stream, the method libwebp uses
