@@ -1,8 +1,18 @@
 // Use the existing site tag only. Keep files, URLs, clipboard contents and error messages out.
-type Action = 'example_copy' | 'install_copy' | 'demo_success' | 'npm_click' | 'github_click'
+type Action =
+  | 'example_copy'
+  | 'install_copy'
+  | 'demo_success'
+  | 'npm_click'
+  | 'github_click'
+  | 'starter_click'
+  | 'fixture_click'
 const pages = new Set([
   '/',
   '/guides/',
+  '/guides/image-endpoints/',
+  '/guides/react-image-upload/',
+  '/exif-orientation-test/',
   '/guides/migrate-from-jimp/',
   '/guides/migrate-from-sharp/',
   '/guides/text-watermark/',
@@ -10,6 +20,7 @@ const pages = new Set([
   '/compress-image-before-upload/',
   '/resize-image-nodejs/',
   '/blog/jpeg-file-size/',
+  '/blog/browser-exif-orientation/',
   '/blog/sharp-aws-lambda/',
   '/blog/sideways-phone-photos/',
   '/blog/transparent-png-to-jpeg/',

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JPEG crop and resize | PureJsImage</title>
+    <style>
+      body { max-width: 51rem; margin: auto; padding: 1rem; color: #18241f; background: #f6f6f2; font: 1rem/1.5 system-ui, sans-serif; }
+      h1 { font-size: clamp(1.5rem, 5vw, 2.25rem); margin: 0; }
+      a { color: #4737bf; text-underline-offset: 0.2em; }
+      input, button { max-width: 100%; font: inherit; margin: 0.25rem 0; }
+      button, ::file-selector-button { background: #18241f; color: white; padding: 0.6rem 0.85rem; border: 0; border-radius: 0.5rem; font: inherit; cursor: pointer; }
+      button:hover, ::file-selector-button:hover { background: #4737bf; }
+      output { display: block; margin: 1rem 0; }
+      section { display: flex; flex-wrap: wrap; gap: 1rem; }
+      figure { display: grid; grid-template-rows: auto 1fr auto auto; margin: 0; flex: 1 1 12rem; min-width: 0; padding: 1rem; background: white; border: 1px solid #d4d9d4; border-radius: 0.75rem; }
+      figure:last-child { flex: 3 1 20rem; }
+      figcaption { font-weight: bold; }
+      img { place-self: center; max-width: 100%; margin: 1rem auto; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>One JPEG, two sizes</h1>
+      <p>See how much of the picture a square crop removes. Both recipes run in your browser with PureJsImage 0.21.0. The photo stays on your device.</p>
+      <label>Try a JPEG <input type="file" accept="image/jpeg"></label>
+      <button type="button">Use sample</button>
+      <output aria-live="polite"></output>
+      <section aria-label="JPEG downloads"></section>
+      <p>Edit <code>recipes.ts</code> to change the crop or quality. For the Node.js versions, see the
+        <a href="https://purejsimage.com/guides/migrate-from-jimp/">Jimp avatar guide</a> and
+        <a href="https://purejsimage.com/guides/migrate-from-sharp/">Sharp preview guide</a>.
+      </p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

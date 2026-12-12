@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { createWebpEncoder } from '../src/codecs/webp.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
+import { skewedWebpRgba } from './helpers/webp-skewed-rgba.ts'
 
 import { Image } from './image-library.ts'
 
@@ -205,6 +206,18 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     expect(sample(ours.data, 257, 64, 48)).toEqual([64, 48, 16, 112])
     expect(sample(ours.data, 257, 128, 96)).toEqual([128, 96, 32, 224])
     expect(sample(ours.data, 257, 256, 192)).toEqual([0, 192, 64, 192])
+  })
+
+  it('keeps skewed lossless histograms compact without changing transparent RGB', async () => {
+    const { data, width, height } = skewedWebpRgba()
+    const source = Image.fromRaw(data, { width, height, format: 'rgba8' })
+    // Fixed-width fallback previously needed 139,478 bytes at effort 0.
+    const encoded = await source.webp({ lossless: true, effort: 0 }).toBuffer()
+    expect(encoded.byteLength).toBeLessThan(105_000)
+    const decoded = await (await Image.open(encoded)).toRaw()
+    if (decoded.format !== 'rgba8') throw new Error('Expected straight RGBA8 pixels')
+    expect(Buffer.compare(decoded.data, data)).toBe(0)
+    expect(Buffer.compare(await sharpRgba(encoded), data)).toBe(0)
   })
 
   it('keeps pinned lossless bitstreams for the official logo and odd RGBA fixtures', async () => {

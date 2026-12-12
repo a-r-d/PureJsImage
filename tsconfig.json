@@ -97,6 +97,8 @@
     "src/**/*.ts",
     "docs-astro/src/**/*.ts",
     "examples/jpeg-upload/**/*.ts",
+    "examples/image-endpoints/thumbnail.ts",
+    "examples/react-upload/photo.ts",
     "examples/migrations/**/*.ts",
     "examples/recipes/**/*.ts",
     "benchmark/**/*.ts",

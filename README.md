@@ -40,6 +40,8 @@ Run `npm install purejsimage` in a Node.js 22 or newer project. Use the browser 
 | --- | --- |
 | File path or Buffer | [Make a JPEG thumbnail in Node.js or AWS Lambda](https://purejsimage.com/resize-image-nodejs/) |
 | Browser File or uploaded photo | [Fit a JPEG into 500 KB](https://purejsimage.com/compress-image-before-upload/) · [Starter project](https://github.com/a-r-d/PureJsImage/tree/main/examples/jpeg-upload) |
+| React or server uploads | [React upload preview](https://purejsimage.com/guides/react-image-upload/) · [Express, Next.js and Workers endpoints](https://purejsimage.com/guides/image-endpoints/) |
+| Sideways or mirrored thumbnails | [Download all eight EXIF orientation test images](https://purejsimage.com/exif-orientation-test/) |
 | RGBA bytes, Canvas or ImageData | [Resize pixels and save a PNG](https://purejsimage.com/raw-pixels/) |
 | Existing Jimp or Sharp code | [Move a Jimp avatar pipeline](https://purejsimage.com/guides/migrate-from-jimp/) · [Move a Sharp thumbnail pipeline](https://purejsimage.com/guides/migrate-from-sharp/) |
 
@@ -258,6 +260,26 @@ const png = await images.fromRaw(avatar.data, avatar).png().toBuffer()
 `circle()` changes alpha in place. Its one-pixel inner edge replaces alpha
 like Jimp 1.7, so it can reveal colors from transparent pixels. To preserve
 transparency, apply a separate grayscale mask with `mask(avatar, stencil)`.
+
+For a JPEG, the development build can also mask one row at a time. This
+version adds alpha after resizing. If you already have straight RGBA8 input,
+skip `convertPixelFormat()` so the mask keeps transparent pixels hidden.
+
+```js
+import { circleMask } from 'purejsimage/rgba'
+
+const avatarPng = await (await images.open('photo.jpg'))
+  .autoOrient()
+  .resize({ width: 128, height: 128, fit: 'cover' })
+  .convertPixelFormat({ format: 'rgba8', alpha: 1 })
+  .composite(circleMask())
+  .png().toBuffer()
+```
+
+Use `image.composite(rawOverlay(label), { left: 8, top: 8 })` for an existing
+raw label. This copies the label pixels once and skips the intermediate PNG.
+See the [RGBA helpers](https://purejsimage.com/api/#rgba) for mask channels,
+border trimming and visual comparisons.
 
 ### Make a placeholder and keep photo credits
 
@@ -995,11 +1017,11 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 24.6 KiB | 8.6 KiB | 7.7 KiB |
-| Common web codecs | 817.6 KiB | 310.1 KiB | 253.5 KiB |
-| All stable codecs | 1612.8 KiB | 573.9 KiB | 458.6 KiB |
+| Core API | 24.7 KiB | 8.7 KiB | 7.8 KiB |
+| Common web codecs | 818.0 KiB | 310.3 KiB | 253.9 KiB |
+| All stable codecs | 1613.2 KiB | 574.2 KiB | 458.4 KiB |
 | Scientific platform | 227.5 KiB | 69.7 KiB | 58.9 KiB |
-| All scientific readers | 1251.1 KiB | 365.9 KiB | 293.3 KiB |
+| All scientific readers | 1251.1 KiB | 365.9 KiB | 293.4 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
 | All Geo readers | 649.4 KiB | 200.2 KiB | 163.3 KiB |
 
@@ -1014,11 +1036,11 @@ Generated for purejsimage 0.21.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 24.6 KiB | 8.6 KiB | 7.7 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 817.6 KiB | 310.1 KiB | 253.5 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1612.8 KiB | 573.9 KiB | 458.6 KiB |
+| Core API initial chunk | `purejsimage` | 24.7 KiB | 8.7 KiB | 7.8 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 818.0 KiB | 310.3 KiB | 253.9 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1613.2 KiB | 574.2 KiB | 458.4 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 227.5 KiB | 69.7 KiB | 58.9 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1251.1 KiB | 365.9 KiB | 293.3 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1251.1 KiB | 365.9 KiB | 293.4 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1008.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

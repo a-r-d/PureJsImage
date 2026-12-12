@@ -1,0 +1,23 @@
+{
+  "name": "purejsimage-thumbnail-endpoints",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "express": "node express.ts",
+    "next": "next dev --hostname 127.0.0.1 --port 3000",
+    "worker": "wrangler dev --local --port 3000",
+    "typecheck": "tsc -p tsconfig.example.json"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.3",
+    "express": "5.3.0",
+    "next": "16.5.1",
+    "purejsimage": "0.21.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3",
+    "wrangler": "4.173.1"
+  }
+}

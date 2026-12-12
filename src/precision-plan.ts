@@ -1,6 +1,6 @@
 import type { ImageCodec, ImageDecoder } from './codec.ts'
 import type { PixelColorSemantics } from './color.ts'
-import { convertedPixelColorSemantics } from './convert.ts'
+import { convertedPixelColorSemantics, isConvertiblePixelFormat } from './convert.ts'
 import { unsupportedOperation } from './errors.ts'
 import {
   isRowFilter,
@@ -60,15 +60,6 @@ const bytePreservingOperation = (operation: PipelineOperation): boolean => {
   return operation.type === 'rotate' && normalizedRotation(operation.degrees) % 90 === 0
 }
 
-const nativeResizeFormat = (format: PixelFormat): boolean =>
-  isByteColorFormat(format) ||
-  format === 'gray16' ||
-  format === 'rgb16' ||
-  format === 'rgba16' ||
-  format === 'grayf32' ||
-  format === 'rgbf32' ||
-  format === 'rgbaf32'
-
 export const transformAcceptsPixelFormat = (
   operation: PipelineOperation,
   format: PixelFormat,
@@ -85,7 +76,7 @@ export const transformAcceptsPixelFormat = (
   if (operation.type === 'lut') {
     return format === 'gray8' || (format === 'rgba8' && operation.options.format === 'rgba8')
   }
-  if (operation.type === 'resize') return nativeResizeFormat(format)
+  if (operation.type === 'resize') return isConvertiblePixelFormat(format)
   if (bytePreservingOperation(operation)) return pixelStorage(format).layout === 'interleaved'
   if (operation.type === 'rotate' || isRowFilter(operation)) {
     return isByteColorFormat(format)
@@ -175,6 +166,7 @@ export const describePrecisionExecution = (options: {
       throw unsupportedOperation(`${operation.type} does not support ${format} pixels`)
     }
     if (isRowFilter(operation)) {
+      if ('checkFormat' in operation) operation.checkFormat?.(format)
       if (semantics?.alpha === 'premultiplied') {
         throw unsupportedOperation(`${operation.type} requires straight alpha`)
       }

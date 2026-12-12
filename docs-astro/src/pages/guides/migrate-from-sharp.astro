@@ -39,6 +39,7 @@ export async function preview(input: string | Uint8Array) {
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
           <p>Register <code>jpegCodec</code> once, replace <code>sharp(input)</code> with <code>await images.open(input)</code> and chain <code>autoOrient().resize().jpeg().toBuffer()</code>. For a preview that never grows a small photo, use <code>fit: 'inside'</code> with <code>withoutEnlargement: true</code>. PureJsImage can still enlarge the photo with <code>cover</code>.</p>
+          <p><a href="https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/migrations/playground?file=recipes.ts">Try the preview in StackBlitz</a>. Check the dimensions and file size for the sample JPEG or your own. The browser example runs PureJsImage only.</p>
         </section>
 
         <section id="preview">

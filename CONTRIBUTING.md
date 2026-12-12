@@ -1,7 +1,35 @@
 # Contributing to PureJsImage
 
-Thanks for helping improve PureJsImage. The project favors focused, measurable changes that keep
-the default TypeScript implementation portable, safe, and small.
+## Your first change
+
+Try the [sideways photo recipe](https://purejsimage.com/blog/sideways-phone-photos/)
+with a generated image. Use Node.js 24 and npm. From the root of your clone, run
+
+```sh
+npm ci
+npm test -- tests/orientation-recipe.test.ts
+```
+
+The [test](tests/orientation-recipe.test.ts) creates a 1600 × 1200 JPEG with a yellow
+square and an EXIF rotation tag. The [recipe](examples/recipes/orientation.ts)
+should produce a 300 × 400 portrait with yellow at (100, 75). A second case checks
+the crop. Both tests run without a separate build, browser or photo download.
+
+Have a similar bug? Reproduce it with a small generated image and show the expected
+dimensions or pixel values. Keep personal photos and their metadata private.
+You can [browse open issues](https://github.com/a-r-d/PureJsImage/issues)
+or propose a focused fix directly. Before opening a pull request, follow the
+[checklist](#pull-requests).
+
+### Check a website change
+
+Run `npm run docs:dev` from the repository root. Open `/contributing/` at the
+printed address and check that **Copy First test** copies both commands above.
+For the built site, run `npm run docs:build` and then `npm run docs:preview`.
+Check the same page and your edited page on the preview server.
+
+Stop a foreground server with Ctrl+C. If Astro starts a background server,
+use `npm run docs:dev -- stop` or `npm run docs:preview -- stop`.
 
 ## Changes that are welcome
 
@@ -34,10 +62,11 @@ imports and registers them.
 
 ## Tests and benchmarks
 
-Before opening a pull request:
+After installing dependencies with `npm ci`, run one related test while you work.
+For example, `npm test -- tests/raw-pixels.test.ts` checks the raw pixel API.
+Before opening a pull request, run
 
 ```sh
-npm ci
 npm run check
 ```
 
@@ -48,10 +77,6 @@ browser parity files in Chromium only, and `npm run browser:test:full` runs them
 CI runs both tiers and every browser. Node 22 runs the full check. Node 24 builds the package and
 runs its consumer checks and fast tests. On pushes to main, Pages uses the site built by the
 Node 22 check. Manual Pages deployments run their own check.
-
-After installing dependencies, run a single related test while you work. For example,
-`npm test -- tests/raw-pixels.test.ts` checks the raw pixel API. For your first pull request,
-a small reproducible input or a fix to a runnable example is a good place to start.
 
 The browser test server also loads a scientific comparison harness and pinned fixtures.
 Prepare them from the repository root before running even a single browser test. Install

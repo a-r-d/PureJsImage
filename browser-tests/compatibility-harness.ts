@@ -133,6 +133,7 @@ import {
   writeDicomPart10,
 } from '../tests/dicom/part10-writer.ts'
 import { createNetCdfClassicFixture } from '../tests/helpers/netcdf-classic-fixture.ts'
+import { skewedWebpRgba } from '../tests/helpers/webp-skewed-rgba.ts'
 import type { BrowserCompatibilityHarness, BrowserWorkflowResult } from './types.ts'
 
 const images = createImageLibrary([
@@ -4440,6 +4441,16 @@ const webpLossless = async (): Promise<BrowserWorkflowResult> => {
       throw new Error(`Lossless WebP changed browser pixel ${offset}`)
     }
   }
+  const { data, width, height } = skewedWebpRgba()
+  const compact = await images
+    .fromRaw(data, { width, height, format: 'rgba8' })
+    .webp({ lossless: true, effort: 0 })
+    .toUint8Array()
+  if (compact.byteLength >= 105_000) throw new Error('WebP lost compression on skewed colors')
+  const restored = await (await images.open(compact)).toRaw()
+  if (restored.data.length !== data.length || !data.every((v, i) => restored.data[i] === v)) {
+    throw new Error('WebP changed a skewed RGBA sample')
+  }
   const nearOutput = await (await images.open(input))
     .webp({ lossless: true, effort: 3, nearLossless: 80 })
     .toUint8Array()
@@ -4459,7 +4470,7 @@ const webpLossless = async (): Promise<BrowserWorkflowResult> => {
   return {
     detail:
       'first-party lossless WebP matched browser RGBA pixels; effort and near-lossless controls passed',
-    outputBytes: output.byteLength + nearOutput.byteLength,
+    outputBytes: output.byteLength + nearOutput.byteLength + compact.byteLength,
   }
 }
 

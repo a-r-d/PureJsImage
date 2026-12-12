@@ -16734,3 +16734,170 @@ reruns of the flagged third-party jobs were still slower than the snapshot.
 Jimp alpha PNG resize had a 75.6 ms median over nine samples. The two fixed
 100 MP samples took 700.3 and 755.9 ms with Sharp, 704.3 and 700.5 ms with
 single-thread Sharp. These paths do not call PureJsImage.
+
+## AVIF encoder speed, December 12, 2026
+
+AVIF-ENC-101p. Node 24.16.0, Git base `e033d953`. Twelve runs of
+`jpeg-to-avif` (4000×3000 tundra JPEG to 800×600 AVIF with the default
+settings) at 300 µs per sample. The forward transform and quantization
+accounted for 3,012 of 20,894 CPU samples, intra prediction and scoring
+for 2,238, filter search for 959, coefficient writing for 914. Start with
+the two DCT dot products (1,662 samples on three inner loop lines), then
+directional predictors and filter search. Output held at 99,431 bytes,
+SHA-256 `2c8d5bf1821a1979abcb0d71cb84377d470f599e061c72a69c62adc0ae1f1888`.
+Artifacts under `.tmp/hillclimb/avif-enc101/`, including `base.cpuprofile`
+and the isolated clone `candidate/`.
+
+AVIF-ENC-101s, 20:20 UTC. Setup inconclusive. The isolated clone lacked
+the Old Faithful startup fixture. First base run stopped before a paired
+measurement. Copied the same file from the checkout. See `101.log`.
+
+`taskset -c 2-5 npm run bench:hillclimb -- --suite web --workload jpeg-to-avif --goal speed --base-ref e033d953 --warmups 2 --trials 7`.
+For stock rows, use the timestamp under `candidate/.tmp/hillclimb/` to
+locate `comparison.json`. Direct rows use the resized RGBA pixels and
+`pair.ts` with five warmups and 15 alternating pairs in one process,
+`<id>.json` and `<id>.diff` in the artifact root. Use stock rows for
+RSS comparisons. All measured rows require identical output and size.
+
+| AVIF-ENC | UTC | Test | Snapshot or direct id | ms | MAD | IQR | CV % | Paired, wins | Peak MiB | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 101r | 20:21:01.341 | stock | a1c3bd576a | 606.01/608.38 | 13.92/6.81 | 29.16/50.09 | 6.30/11.31 | +1.56%, 3/7 | 112.55/114.02 | Four frequencies per folded DCT loop in av1-encode-transform.ts. Inconclusive noise. Check separately. |
+| 101i | 20:22:37 | direct | 101i | 277.10/267.50 | 5.55/3.80 | 38.83/19.48 | 11.61/11.78 | -2.89%, 12/15 | 184.79 shared | Inconclusive. Same patch, retry at fixed CPU and 21 pairs. |
+| 101s2 | 20:23:06 | direct | 101s2 | 276.04/269.84 | 3.59/6.63 | 6.87/18.81 | 9.19/7.77 | -2.95%, 15/21 | 156.66 shared | CPU 3, seven warmups. Promising direct, retain provisionally pending stock repeat. |
+| 102 | 20:23:32 | direct | 102 | 322.56/321.69 | 29.22/55.67 | 65.57/106.96 | 16.81/16.75 | -2.68%, 10/15 | 157.09 shared | Over 101, skip level stores and active-row checks in av1-encode-transform.ts for cost-only search (partition and palette decision callers discard them). Inconclusive noise on CPU 3. |
+| 102r | 20:23:55 | direct | 102 | 269.39/266.26 | 4.24/5.19 | 7.71/12.91 | 8.49/4.70 | -0.88%, 14/21 | 192.99 shared | CPUs 2-5, six warmups. Promising over 101. Retain with 101 for cumulative stock check. |
+| 103 | 20:24:24 | direct | 103 | 299.36/289.54 | 15.01/19.10 | 25.98/32.99 | 8.35/17.50 | +2.06%, 7/15 | 155.94 shared | Split directional rows into side and top runs in av1-encode-predict.ts over 102. 15,616 predictor blocks matched. Inconclusive noise, retry. |
+| 103r | 20:24:50 | direct | 103 | 322.19/326.40 | 20.38/38.44 | 36.89/72.38 | 13.77/15.95 | -4.36%, 13/21 | 196.09 shared | CPUs 2 and 4, seven warmups. Inconclusive again. Removed split loops. |
+| 104 | 20:25:20 | direct | 104 | 293.17/279.56 | 8.38/11.72 | 16.03/24.44 | 3.89/5.32 | -5.14%, 16/21 | 178.36 shared | Use unsigned levels for estimated squared error and magnitude in av1-encode-transform.ts over 102, computing signs only for emitted coefficients. Six warmups. Material direct, pending cumulative validation. All 9,435 blocks in quantcheck.ts matched costs, emitted levels and active rows across quantizers. |
+| 104c | 20:25:35.666 | stock | 64356aa4f3 | 715.52/687.85 | 47.85/57.80 | 90.67/136.57 | 12.35/14.71 | -3.47%, 9/15 | 110.88/111.08 | 101, 102 and 104 versus base. One warmup. Inconclusive due to host load, repeat with a quieter window. |
+| 105 | 20:27:23 | screen | 105 | 70.01/76.15 | 5.24/9.17 | 13.63/19.11 | 15.02/22.21 | +5.80%, 4/21 | 184.24 shared | Remove savedLuma from av1-encode-{intra,palette}.ts now that estimates preserve levels. screen-pair.ts runs 25 encodes of the 64×32 test per arm, seven warmups. Inconclusive noise and possible regression. Reverted removal. |
+| 104r | 20:27:33.642 | stock | e142f4535b | 677.98/619.04 | 27.51/35.32 | 63.71/61.77 | 14.91/9.99 | -6.63%, 11/15 | 113.43/113.84 | Two warmups. Inconclusive, high base CV. Cumulative exact bytes and no measured memory regression. |
+| 104total | 20:29:38 | direct | 104 | 315.10/285.86 | 34.37/24.30 | 68.64/48.32 | 11.49/11.33 | -7.96%, 19/21 | 193.45 shared | Cumulative vs base. Inconclusive CV. Repeat with three complete encodes per arm to reduce scheduler noise. |
+| 104batch | 20:30:22 | direct | 104 | 327.58/303.41 | 24.29/21.03 | 66.64/55.17 | 15.23/14.92 | -8.45%, 13/15 | 195.38 shared | Three warmups, each sample averages three encodes per arm in pair3.ts. Inconclusive as other jobs started. |
+| 104held | 20:31:44 | direct | 104 | 358.20/327.57 | 48.37/39.99 | 128.92/73.59 | 19.14/18.79 | -7.27%, 18/21 | 204.61 shared | Neighboring Old Faithful 6000×4000 JPEG resized to 800 pixels, paircpu.ts, CPUs 4 and 5. Byte-exact AVIF. Both wall and process CPU time inconclusive due to concurrent jobs. |
+| 104fox | 20:31:57.370 | stock fox | 1a8b90a912 | 611.51/600.17 | 89.08/135.38 | 146.21/399.87 | 20.13/47.25 | -4.59%, 4/7 | 121.30/123.03 | avif-fox-resize-jpeg on CPUs 5 and 7. Inconclusive under concurrent tests. No decoder code changed, hash and size matched. |
+| 104q | 20:42:50.714 | stock | 5618f67c0c | 587.93/614.43 | 5.22/47.35 | 55.64/89.70 | 7.99/10.07 | -1.60%, 4/7 | 115.23/114.72 | Three warmups. Inconclusive at the 10% threshold. Repeat after CPU load settles. |
+| 104direct | 20:44:10 | direct | 104 | 272.46/253.79 | 2.04/1.21 | 6.57/5.64 | 10.88/8.14 | -6.65%, 14/15 | 182.02 shared | Cumulative vs base. paircpu.ts. Median CPU 274.48/256.70 ms. Wall result inconclusive because base CV exceeds 10%. |
+
+AVIF-ENC-104ops, 20:44 UTC. Retain 101, 102 and 104 in
+`src/codecs/av1-encode-transform.ts` for the reduced work and promising
+incremental results. The 21-pair direct tests for each change met the
+noise limit. The combined timings exceeded it, including the repeat
+after reducing concurrent work. No end-to-end speed claim. Stock 104q
+measured 1.70/1.63 images per second with final ArrayBuffers
+7,036,422/7,036,166 bytes. The same 99,431-byte file passed every run.
+
+`count-ops.ts` recorded sizes and modes on the original transform
+without timing. Of 41,120 calls, 35,114 only estimate cost. The change
+skips signing and storing 1,773,920 estimated coefficients. Computing
+four frequencies together also removes 20,419,904 indexed reads of
+the sum and difference arrays in the source loops. These counts describe
+the algorithm. They do not measure CPU instructions or physical memory
+traffic. See `count-ops.json`.
+
+AVIF-ENC-104v, 20:33 UTC. The regression in `tests/avif-lossy-encode.test.ts`
+pins the pre-change 479-byte AVIF of a two-color pattern with a shaded
+strip, exercising palette scoring over active luma coefficients. All
+23 tests passed. Chromium, Firefox and WebKit also passed the native
+AVIF round trip in `browser-tests/compatibility.pw.ts`.
+
+The general Imazen command does not accept AVIF. Used `corpus.ts` against
+all 137 files under `avif-conformance/` at codec-corpus `28205bbc`.
+The 33 errors matched the base. All 104 successful inputs matched at
+three points. The original RGBA hashes were identical, the default AVIF
+thumbnails were byte identical and Sharp decoded those files to the same
+RGBA pixels. Each thumbnail fit inside 320×320 with enlargement disabled.
+See `corpus.ndjson`.
+
+## Lossless WebP compression, December 12, 2026
+
+Start at `e033d953` in `src/codecs/webp-lossless-encode.ts`. Local artifacts
+are in `.tmp/hillclimb/vp8l-20261212/`. The target is fewer bytes with
+identical decoded RGBA, including RGB under transparent pixels. This changes
+VP8L bitstreams. The stock hillclimb guard uses an unaffected pinned logo.
+
+| Attempt | UTC | Source SHA-256 prefix | Experiment and result |
+| --- | --- | --- | --- |
+| WEBP-LLENC-007p | 20:19 | Base | Count fixed-width fallbacks above the 15-bit data or 7-bit code-length limit. At effort 4 the 800px Tundra hit 13 oversized data trees. The 640px screen hit 11 oversized length trees. No overflows on the pinned logo or odd RGBA. Diagnostic in `profile.log`. |
+| WEBP-LLENC-008 | 20:20 | 4640bc6ba338 | Clip long codes. Split a shorter leaf and remove a deepest leaf for each excess slot, then give frequent symbols the shortest codes. Tundra fell from 1,268,098 to 804,192 bytes. All 14 rasters decoded exactly in Sharp. Promising size screen in `008.log`. |
+| WEBP-LLENC-009 | 20:20 | d5cf3c5cf267 | Reverse the equal-weight order. Three files saved 2–4 more bytes, three grew by 2 bytes. Neutral, reverted. `009.log` and `009.cpuprofile`. |
+| WEBP-LLENC-010 | 20:21 | f82e88335647 | Replace repeated sorting with binary insertion and keep the leaf order. Same outputs as 009. Extra work for ordinary trees. Dropped the extra code. `010.log`. |
+| WEBP-LLENC-008t | 20:23 | 4640bc6ba338 | Warm Tundra 695.94 / 771.12 ms, MAD 4.89 / 68.74, CV 3.08 / 10.53%, paired +3.75%, 1/7 faster. RSS 139.14 / 136.20 MiB. Screen and alpha paired +1.49% and −1.75%, both noisy. Inconclusive on speed. `008-perf.jsonl`. |
+| WEBP-LLENC-011 | 20:26 | a1af4250d013 | Keep 008 with a Uint16Array of symbol IDs bounded by the alphabet. At efforts 4 and 6, 24/28 outputs shrank. The four unchanged files were byte-identical. Every output round-tripped through both Sharp and PureJsImage. Material size win. See `verified.jsonl`. |
+
+For 011, normalize the pinned sources to sRGB RGBA8 with Sharp and Lanczos3
+at the widths below. Use the workbench screenshot from
+`benchmark/fixtures/jpegxl/pr35-holdout/` at original size. Encode with
+`fromRaw(rgba, { width, height, format: 'rgba8' }).webp({ lossless: true, effort: 4 }).toUint8Array()`.
+Sharp used lossless effort 4 with `exact: true` and jSquash used lossless
+method 4 with `exact: 1`. All three preserved all bytes. A preliminary Sharp
+run without `exact` changed hidden RGB on three rasters and was excluded.
+The new files still exceed both comparison encoders on these four inputs.
+
+| Input | Base bytes | 011 bytes | Sharp | jSquash | Warm ms base / 011 | MAD | IQR | CV % | Paired Δ | Faster | Peak MiB base / 011 |
+| --- | ---: | ---: | ---: | ---: | --- | --- | --- | --- | ---: | ---: | --- |
+| Tundra 800 × 600 | 1,268,098 | 804,192 | 766,104 | 766,174 | 853.95 / 832.07 | 23.48 / 59.27 | 54.23 / 138.49 | 8.79 / 9.37 | −0.84% | 4/7 | 139.03 / 135.60 |
+| Portrait 800 × 1000 | 1,838,610 | 1,183,480 | 1,055,898 | 1,055,670 | 1568.74 / 1440.77 | 193.59 / 139.44 | 344.81 / 301.40 | 14.75 / 9.37 | +0.95% | 3/7 | 148.41 / 144.92 |
+| WebP lossy alpha 800 × 600 | 361,082 | 219,712 | 201,996 | 201,968 | 471.95 / 468.31 | 54.39 / 25.35 | 174.25 / 101.83 | 15.94 / 13.52 | +3.42% | 2/7 | 128.15 / 127.11 |
+| Screen 1280 × 960 | 275,040 | 269,410 | 201,802 | 203,068 | 1325.67 / 1264.40 | 133.81 / 111.84 | 293.48 / 303.09 | 11.28 / 11.99 | −4.04% | 6/7 | 135.31 / 135.73 |
+
+Use seven alternating pairs on CPUs 6,7 with Node 24.16.0. Each child loaded
+the same input at the same path, encoded once cold, discarded that output,
+collected garbage and timed the second encode. Read Linux VmHWM before
+decoding outside the worker. The timings were noisy, so no speed claim.
+Cold median ms and peak MiB, in table order, were 966.41 / 1007.96 and
+137.84 / 134.46, 1465.33 / 1544.88 and 148.16 / 144.60, 570.62 / 588.49
+and 126.82 / 126.16, 1402.88 / 1425.18 and 134.95 / 135.57.
+Raw results in `011-perf.jsonl` and `exact.jsonl`. At quality 80 on six
+alpha images, with and without lowMemory, all 12 lossy VP8 payloads
+matched and all alpha samples were exact. Eight ALPH chunks shrank.
+See `alpha.log`.
+
+WEBP-LLENC-011g0/g1. Two isolated guard starts missed ignored logo and
+JPEG startup fixtures. Restored the original fixtures unchanged. No samples.
+WEBP-LLENC-011g2 at 20:27 UTC, snapshot `e9e19dbf1584`, ran the stock
+logo guard. Median 135.89 / 159.24 ms, MAD 10.43 / 9.23, IQR 19.06 / 22.51,
+CV 10.86 / 16.58%, paired +10.63%, 2/7 faster. RSS 112.30 / 113.04 MiB.
+Same output bytes. Rejected by the speed check under high variance. Repeated
+unchanged over 15 pairs. Raw guards in `guard/.tmp/hillclimb/`.
+
+WEBP-LLENC-011g3 at 20:28 UTC. Fifteen pairs, snapshot `8ebae07fa790`,
+140.68 / 146.40 ms, MAD 11.97 / 12.26, IQR 20.11 / 22.90,
+CV 12.49 / 19.29%, paired +8.48%, 7/15 faster. RSS 112.74 / 111.84 MiB.
+Identical logo. Inconclusive under the 10% variance threshold.
+
+WEBP-LLENC-011g4 at 20:29 UTC. Twenty-one pairs with four warmups on
+CPU 7, snapshot `2a7b2a1ba3d9`, 188.79 / 195.82 ms, MAD 30.14 / 39.38,
+IQR 59.33 / 115.47, CV 28.62 / 29.34%, paired −1.78%, 12/21 faster.
+RSS 125.09 / 115.82 MiB. The pinned 2,188 bytes and hash matched in
+all runs. Timing remained inconclusive. A same-process diagnostic at
+20:31 UTC also varied. Across 41 alternating pairs, `logo41.jsonl`
+gave 117.08 / 141.05 ms, MAD 19.13 / 22.99, paired +11.62%, 14/41 faster.
+Reversing the order gave 86.99 / 93.94 ms, MAD 14.37 / 15.07, paired
++7.99%, 19/41 faster. The unchanged A/A control gave 87.08 / 81.57 ms,
+MAD 8.38 / 12.08, paired −12.07%, 27/41 faster. All three had CV above
+22%. Repeat the pinned guard on an idle host before making a performance
+claim. Keep the change for the deterministic compression result.
+
+WEBP-LLENC-011f, 20:29 UTC. A local deterministic stress run in `fuzz.ts`
+checked 6,570 histograms at alphabet sizes 19, 40, 256, 280, 536 and 1,304.
+The 6,344 overflows all filled exactly one complete tree at the requested
+depth. Every other tree kept its original code lengths and every histogram
+kept exactly the original set of symbols. The checked-in 256 × 192
+regression fixture exercises both limits. It took 139,478 bytes at effort
+0 before and 101,806 after. The six WebP test files passed 124 tests and
+all 225 Imazen WebP outcomes matched the baseline (223 passed, two
+unsupported). The corpus validates decoding. The RGBA comparisons validate
+encoding.
+
+```sh
+npm test -- tests/webp*.test.ts tests/wasm-webp.test.ts
+npm run corpus:imazen -- --corpus ../codec-corpus --format webp --concurrency 1 --baseline benchmark/results --output .tmp/hillclimb/vp8l-20261212/imazen
+taskset -c 7 npm run bench:hillclimb -- --suite web --profile webp --workload png-to-webp-lossless --goal speed --base-ref e033d953 --warmups 4 --trials 21
+```
+
+Local reruns using the saved isolated trees and RGBA fixtures can use
+`node verify.ts` for both efforts and `node alpha.ts` for lossy alpha.
+For time and peak RSS, run
+`taskset -c 6,7 node compare.ts 011 tundra,screen,alpha,portrait 7 repeat base,candidate`
+then `node stats.ts repeat` in the same artifact directory.

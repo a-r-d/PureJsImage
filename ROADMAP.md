@@ -47,8 +47,8 @@ over output size and working memory.
 
 The IDs below stay with the proposals if priorities change. The order is a
 recommendation. Effort estimates are relative. The first six priorities are implemented.
-After raw pixels and Canvas, start the [developer adoption phase](#developer-adoption)
-before the next codec optimization.
+The [developer adoption phase](#developer-adoption) is underway alongside
+codec work.
 See the [delivery plans](#ordinary-image-delivery-plans) for the scope and
 tests for each item. The [codec manifest](capabilities/manifest.json) records
 current support.
@@ -78,6 +78,11 @@ the other items are in progress.
 ## Developer adoption
 
 Follow the [adoption plan and experiment log](https://github.com/a-r-d/PureJsImage/blob/main/docs/developer-adoption.md).
+The [EXIF orientation kit](https://purejsimage.com/exif-orientation-test/),
+[React upload](examples/react-upload/), [thumbnail endpoints](examples/image-endpoints/)
+and [migration playground](examples/migrations/playground/) give developers
+examples to run and cite. Measure independent references and downstream use.
+Keep analytics exports and draft pitches private.
 Start with three jobs. Resize a JPEG in Node.js, compress a photo before upload
 and convert typed arrays or Canvas pixels to PNG. Keep the original examples
 and their tests in the same change as each guide.
@@ -606,6 +611,10 @@ reduced the paired median for raw fox decode by 2.74% and for JPEG thumbnails
 by 0.94%. All 137 Imazen AVIF inputs kept the same decoded pixels or errors.
 The twofold target remains open. Further gains need work on reconstruction.
 
+The separate [encoder experiment](benchmark/optimization-log.md#avif-encoder-speed-december-12-2026)
+measures JPEG to AVIF conversion. Its comparisons use exact encoded bytes
+and do not count toward the decoder target.
+
 Profile AVIF-to-PNG and AVIF-to-JPEG thumbnails separately. Measure entropy
 decoding, intra prediction, inverse transforms, filtering, YUV conversion and
 output encoding. Look first for reconstruction work that a crop or downscale
@@ -623,7 +632,13 @@ AV1 decoders and check that peak memory stays within the existing bounds.
 The [lossy effort 6 option](README.md#control-lossy-webp-size-and-memory)
 reduced estimated bytes at SSIMULACRA2 70 by 6.8% on Tundra and about 9%
 on each of two other photos. The [size and speed comparisons](benchmark/ordinary/README.md#webp-quality)
-include the remaining gap on the transparent logo. VP8L is unchanged.
+include the remaining gap on the transparent logo.
+
+The [lossless encoder experiment](benchmark/optimization-log.md#lossless-webp-compression-december-12-2026)
+replaced a fixed-width fallback on skewed histograms. At efforts 4 and 6,
+24 of 28 outputs shrank and four were unchanged. PureJsImage and Sharp
+decoded every test output to the original RGBA bytes. The sample mix and
+timing noise limit the conclusion to compression on these inputs.
 
 Profile large VP8 thumbnails and lossless VP8L graphics separately. For lossy
 encoding, test prediction modes, rate-distortion decisions, entropy modeling

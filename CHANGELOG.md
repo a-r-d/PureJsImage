@@ -6,6 +6,11 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Composite raw overlays, apply row masks, trim borders and compare RGBA8
+  pixels with `purejsimage/rgba`.
+- Download eight EXIF orientation test images and check browser previews.
+  Try the React upload and migration starters or build a JPEG endpoint with
+  Express, Next.js or Cloudflare Workers.
 - Edit RGBA8 pixels, apply a mask or cut a round avatar with `purejsimage/rgba`.
 - Find examples by task on the homepage. Follow the Jimp and Sharp migration
   guides or troubleshoot Lambda packaging, photo orientation and PNG transparency.
@@ -20,6 +25,12 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- Reuse AVIF transform samples across four frequencies and skip coefficient
+  writes when estimating lossy encoding costs.
+- Compress skewed symbol distributions in lossless WebP images and WebP alpha
+  channels with shorter codes when the original tree exceeds the format limit.
+- Add a first test to the contributor guide and fix local Astro development
+  and preview when the server starts in the background.
 - Split browser CI into parallel suites and reuse the validated site for Pages.
   Packing builds the library. Publishing still runs the full fast check.
 - Update the 0.21.0 citation and link the existing research software records.

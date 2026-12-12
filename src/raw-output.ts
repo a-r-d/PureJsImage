@@ -1,6 +1,10 @@
 import type { AbortOptions } from './abort.ts'
 import type { PixelColorSemantics } from './color.ts'
-import { convertedPixelColorSemantics, convertPixelBlocks } from './convert.ts'
+import {
+  convertedPixelColorSemantics,
+  convertPixelBlocks,
+  isConvertiblePixelFormat,
+} from './convert.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
 import { type ImageLimits, validateImageDimensions } from './limits.ts'
 import { orderedPixelBlocks, type PixelBlock, type PixelFormat, pixelStorage } from './pixel.ts'
@@ -18,18 +22,6 @@ export type RawPixels = {
   | { readonly format: 'gray16' | 'rgb16' | 'rgba16'; readonly data: Uint16Array<ArrayBuffer> }
   | { readonly format: 'grayf32' | 'rgbf32' | 'rgbaf32'; readonly data: Float32Array<ArrayBuffer> }
 )
-
-export const rawFormats: readonly PixelFormat[] = [
-  'gray8',
-  'rgb8',
-  'rgba8',
-  'gray16',
-  'rgb16',
-  'rgba16',
-  'grayf32',
-  'rgbf32',
-  'rgbaf32',
-]
 
 export class RawOutput {
   result?: RawPixels
@@ -49,7 +41,7 @@ export class RawOutput {
     colorSemantics?: PixelColorSemantics,
     sampleBitDepths?: readonly number[],
   ) {
-    if (!rawFormats.includes(format))
+    if (!isConvertiblePixelFormat(format))
       throw unsupportedOperation('Use an explicit pixel conversion before raw output')
     if (this.format === 'rgba8' && format !== 'rgba8') {
       if (format.endsWith('f32'))

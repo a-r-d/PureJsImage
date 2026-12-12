@@ -37,6 +37,7 @@ await writeFile('square.jpg', square)`
         </section>
         <section id="exif">
           <h2>One JPEG, two sets of dimensions</h2>
+          <p><a href="/exif-orientation-test/">Download JPEGs for all eight EXIF orientations</a> to test your own upload pipeline. The reflected images catch mistakes that a simple 90° turn misses.</p>
           <p>Our test JPEG stores 1600 × 1200 pixels. Its EXIF orientation is <strong>6</strong>, which tells a viewer to turn the image 90° clockwise. That gives you a 1200 × 1600 portrait. The bottom left of the stored image becomes the top left of the portrait.</p>
           <figure>
             <svg viewBox="0 0 400 198" role="img" aria-labelledby="photo-turn-title">

@@ -1,5 +1,9 @@
 import { invalidInput } from './errors.ts'
 import type { RawPixels } from './raw-output.ts'
+import { checkedRows, circleRow, maskRow } from './rgba-rows.ts'
+
+export type { CompositeLayer } from './pipeline.ts'
+export { circleMask, pixelMask, rawOverlay } from './rgba-rows.ts'
 
 const isByte = (value: number) => Number.isInteger(value) && value >= 0 && value <= 255
 
@@ -24,27 +28,16 @@ export const intToRGBA = (color: number) => {
   return { r: color >>> 24, g: (color >>> 16) & 255, b: (color >>> 8) & 255, a: color & 255 }
 }
 
-const checkedRows = (pixels: RawPixels, channels: 1 | 4): Uint8Array => {
-  const { width, height, stride, data } = pixels
-  if (
-    !(data instanceof Uint8Array) ||
-    !Number.isSafeInteger(width) ||
-    width < 1 ||
-    !Number.isSafeInteger(height) ||
-    height < 1 ||
-    !Number.isSafeInteger(stride) ||
-    stride < width * channels ||
-    (height - 1) * stride + width * channels > data.byteLength
-  )
-    throw invalidInput('Invalid raw pixel dimensions, stride or byte data')
-  return data
-}
-
 const rgbaData = (pixels: RawPixels): Uint8Array => {
   if (pixels?.format !== 'rgba8' || pixels.alpha !== 'straight')
     throw invalidInput('Expected straight-alpha rgba8 raw pixels')
   return checkedRows(pixels, 4)
 }
+
+const overlaps = (a: Uint8Array, b: Uint8Array) =>
+  a.buffer === b.buffer &&
+  a.byteOffset < b.byteOffset + b.byteLength &&
+  b.byteOffset < a.byteOffset + a.byteLength
 
 const pixelOffset = (pixels: RawPixels, x: number, y: number) => {
   if (!Number.isFinite(x) || !Number.isFinite(y))
@@ -89,6 +82,135 @@ export const hasAlpha = (pixels: RawPixels): boolean => {
   return false
 }
 
+const comparisonTolerance = (options: Readonly<{ tolerance?: number }>) => {
+  if (!options || typeof options !== 'object' || Array.isArray(options))
+    throw invalidInput('Expected pixel comparison options')
+  const { tolerance = 0 } = options
+  if (!isByte(tolerance)) throw invalidInput('Tolerance must be an integer from 0 to 255')
+  return tolerance
+}
+
+// Compare channel × alpha products before division by 255 to keep sub-byte differences.
+const differs = (a: Uint8Array, i: number, b: Uint8Array, j: number, tolerance: number) => {
+  const alphaA = a[i + 3] ?? 0
+  const alphaB = b[j + 3] ?? 0
+  const limit = tolerance * 255
+  return (
+    Math.abs(alphaA - alphaB) > tolerance ||
+    Math.abs((a[i] ?? 0) * alphaA - (b[j] ?? 0) * alphaB) > limit ||
+    Math.abs((a[i + 1] ?? 0) * alphaA - (b[j + 1] ?? 0) * alphaB) > limit ||
+    Math.abs((a[i + 2] ?? 0) * alphaA - (b[j + 2] ?? 0) * alphaB) > limit
+  )
+}
+
+/**
+ * Find the smallest crop around pixels that differ from the top-left pixel or an
+ * explicit 0xRRGGBBAA border color. Padding is in whole pixels, clipped to the frame.
+ * If every pixel matches, return the full frame and empty: true. Leaves the input intact.
+ * As in diff(), tolerance applies to alpha and unrounded premultiplied RGB.
+ */
+export const trimBounds = (
+  pixels: RawPixels,
+  options: Readonly<{ color?: number; tolerance?: number; padding?: number }> = {},
+) => {
+  const data = rgbaData(pixels)
+  const tolerance = comparisonTolerance(options)
+  const { color, padding = 0 } = options
+  if (!Number.isSafeInteger(padding) || padding < 0)
+    throw invalidInput('Padding must be a nonnegative safe integer')
+  let border = data
+  if (color !== undefined) {
+    checkColor(color)
+    border = Uint8Array.of(color >>> 24, color >>> 16, color >>> 8, color)
+  }
+  const { width, height, stride } = pixels
+  let left = width
+  let right = 0
+  let top = height
+  let bottom = 0
+  for (let y = 0; y < height; y++) {
+    const start = y * stride
+    let first = 0
+    while (first < width && !differs(data, start + first * 4, border, 0, tolerance)) first++
+    if (first === width) continue
+    let last = width - 1
+    while (last > first && !differs(data, start + last * 4, border, 0, tolerance)) last--
+    left = Math.min(left, first)
+    right = Math.max(right, last + 1)
+    top = Math.min(top, y)
+    bottom = y + 1
+  }
+  if (right === 0) return { region: { x: 0, y: 0, width, height }, empty: true }
+  const x = Math.max(0, left - padding)
+  const y = Math.max(0, top - padding)
+  return {
+    region: {
+      x,
+      y,
+      width: Math.min(width, right + padding) - x,
+      height: Math.min(height, bottom + padding) - y,
+    },
+    empty: false,
+  }
+}
+
+/**
+ * Count changed pixels in equal-sized straight-alpha rgba8 images. A pixel changes
+ * when alpha or any unrounded premultiplied RGB channel differs by more than the
+ * integer tolerance (0–255, default 0). Hidden RGB at alpha zero is ignored.
+ * The changed region is null for a match. An optional separate rgba8 output receives
+ * opaque red for mismatches and transparent black for matches. No image is allocated.
+ */
+export const diff = (
+  before: RawPixels,
+  after: RawPixels,
+  options: Readonly<{ tolerance?: number; output?: RawPixels }> = {},
+) => {
+  const a = rgbaData(before)
+  const b = rgbaData(after)
+  const tolerance = comparisonTolerance(options)
+  const { width, height } = before
+  if (after.width !== width || after.height !== height)
+    throw invalidInput('Compared images must have the same dimensions')
+  const { output } = options
+  const out = output === undefined ? undefined : rgbaData(output)
+  if (output && (output.width !== width || output.height !== height))
+    throw invalidInput('Diff output must have the same dimensions as the inputs')
+  if (out && (overlaps(out, a) || overlaps(out, b)))
+    throw invalidInput('Diff output byte view must not overlap either input')
+
+  let left = width
+  let right = 0
+  let top = height
+  let bottom = 0
+  let mismatches = 0
+  const stride = output?.stride ?? 0
+  for (let y = 0; y < height; y++) {
+    let i = y * before.stride
+    let j = y * after.stride
+    for (let x = 0, k = y * stride; x < width; x++, i += 4, j += 4, k += 4) {
+      const changed = differs(a, i, b, j, tolerance)
+      if (out) {
+        out[k] = changed ? 255 : 0
+        out[k + 1] = 0
+        out[k + 2] = 0
+        out[k + 3] = changed ? 255 : 0
+      }
+      if (!changed) continue
+      mismatches++
+      left = Math.min(left, x)
+      right = Math.max(right, x + 1)
+      top = Math.min(top, y)
+      bottom = y + 1
+    }
+  }
+  return {
+    mismatches,
+    fraction: mismatches / (width * height),
+    region: mismatches ? { x: left, y: top, width: right - left, height: bottom - top } : null,
+  }
+}
+
 /**
  * Cut a circle in place, sampling at integer pixel coordinates. By default the center is
  * (width / 2, height / 2) and the radius is half the shorter side, also used for zero.
@@ -107,15 +229,7 @@ export const circle = <T extends RawPixels>(
   if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(radius) || radius < 0)
     throw invalidInput('Expected finite circle coordinates and a nonnegative finite radius')
   const r = radius || Math.min(width, height) / 2
-  for (let row = 0; row < height; row++) {
-    const dy = row - y
-    const dySquared = dy * dy
-    for (let col = 0, i = row * stride + 3; col < width; col++, i += 4) {
-      const dx = col - x
-      const coverage = r - Math.sqrt(dx * dx + dySquared)
-      if (coverage < 1) data[i] = Math.max(0, coverage * 255)
-    }
-  }
+  for (let row = 0; row < height; row++) circleRow(data, row * stride + 3, width, x, row - y, r)
   return pixels
 }
 
@@ -132,12 +246,7 @@ export const mask = <T extends RawPixels>(
   const data = rgbaData(pixels)
   const gray = source?.format === 'gray8' && source.alpha === 'none'
   const input = gray ? checkedRows(source, 1) : rgbaData(source)
-  if (
-    input.buffer === data.buffer &&
-    input.byteOffset < data.byteOffset + data.byteLength &&
-    data.byteOffset < input.byteOffset + input.byteLength
-  )
-    throw invalidInput('Mask and destination byte views must not overlap')
+  if (overlaps(input, data)) throw invalidInput('Mask and destination byte views must not overlap')
   if (!options || typeof options !== 'object' || Array.isArray(options))
     throw invalidInput('Expected mask options')
   const { x = 0, y = 0 } = options
@@ -152,17 +261,9 @@ export const mask = <T extends RawPixels>(
   if (x0 >= x1 || y0 >= y1) return pixels
   const start = (x0 - left) * (gray ? 1 : 4)
   for (let row = y0; row < y1; row++) {
-    let src = (row - top) * source.stride + start
-    let dst = row * pixels.stride + x0 * 4 + 3
-    if (gray) {
-      for (let col = x0; col < x1; col++, dst += 4, src++)
-        data[dst] = (data[dst] ?? 0) * ((input[src] ?? 0) / 255)
-    } else {
-      for (let col = x0; col < x1; col++, dst += 4, src += 4) {
-        const mean = ((input[src] ?? 0) + (input[src + 1] ?? 0) + (input[src + 2] ?? 0)) / 3
-        data[dst] = (data[dst] ?? 0) * (mean / 255)
-      }
-    }
+    const src = (row - top) * source.stride + start
+    const dst = row * pixels.stride + x0 * 4 + 3
+    maskRow(data, dst, x1 - x0, input, src, gray ? 'gray-truncate' : 'mean', 1)
   }
   return pixels
 }

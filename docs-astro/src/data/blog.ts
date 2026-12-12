@@ -5,6 +5,13 @@ export const blogDescription =
 
 export const blogPosts = [
   {
+    href: '/blog/browser-exif-orientation/',
+    topic: 'Canvas and EXIF',
+    title: 'Do browsers rotate JPEG, PNG and WebP on Canvas?',
+    description:
+      'Compare 288 measurements across Chrome, Firefox and WebKit. Download the test files to check your own preview and crop.',
+  },
+  {
     href: '/blog/sideways-phone-photos/',
     topic: 'EXIF orientation',
     title: 'Why phone photos turn sideways after resizing',

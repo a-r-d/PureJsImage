@@ -413,6 +413,29 @@ describe('lossy AVIF encoding', () => {
     await encoder.finish()
   })
 
+  it('keeps the shaded luma detail when testing a chroma palette', async () => {
+    const width = 64,
+      height = 32
+    const data = new Uint8Array(width * height * 3)
+    // The two-color checks continue into a shaded strip on the right.
+    // Chroma stays simple there, but luma needs transform coefficients.
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const shade = x < 48 ? 32 : 32 + ((2 * x + y) & 63)
+        const red = ((x >> 2) + (y >> 2)) % 2 === 0
+        const i = (y * width + x) * 3
+        data[i] = shade + (red ? 120 : 0)
+        data[i + 1] = shade
+        data[i + 2] = shade + (red ? 0 : 120)
+      }
+    }
+    const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
+    const file = await image.avif({ quality: 72 }).toBuffer()
+    expect(createHash('sha256').update(file).digest('hex')).toBe(
+      '3672740fc8a931fe19efbea5082e54fe1d5ae6c23610214908f5009d596d627b',
+    )
+  })
+
   it('preserves sharp screen edges at neighboring quality settings', async () => {
     const width = 193,
       height = 133

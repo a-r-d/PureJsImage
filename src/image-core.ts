@@ -15,6 +15,7 @@ import type {
   AvifEncodeOptions,
   BlurOptions,
   BmpEncodeOptions,
+  CompositeLayer,
   CompositeOptions,
   ConvertPixelFormatOptions,
   CropOptions,
@@ -71,6 +72,7 @@ import {
   metadataSelection,
   planJpegCoefficients,
   planMetadata,
+  prepareOverlay,
   prepareText,
   selectJpegCredits,
   validateJpegCoefficientOptions,
@@ -352,8 +354,14 @@ export class Image<Input, Output extends Uint8Array> {
     return this.#append(createLutOperation(options))
   }
 
-  composite(overlay: Uint8Array, options?: CompositeOptions): Image<Input, Output> {
-    return this.#append(createCompositeOperation(overlay, options, this.#context.limits))
+  composite(
+    overlay: Uint8Array | CompositeLayer,
+    options: CompositeOptions = {},
+  ): Image<Input, Output> {
+    const { limits } = this.#context
+    if (!(overlay instanceof Uint8Array) && typeof overlay?.[prepareOverlay] === 'function')
+      return this.#append(overlay[prepareOverlay](options, limits))
+    return this.#append(createCompositeOperation(overlay, options, limits))
   }
 
   text(value: string, options: TextOptions): Image<Input, Output> {

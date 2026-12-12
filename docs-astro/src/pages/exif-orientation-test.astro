@@ -1,0 +1,134 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro'
+import RecipeCode from '../components/RecipeCode.astro'
+
+const corrections = [
+  'No change',
+  'Mirror left to right',
+  'Rotate 180°',
+  'Mirror top to bottom',
+  'Reflect across ↘ diagonal',
+  'Rotate 90° clockwise',
+  'Reflect across ↙ diagonal',
+  'Rotate 90° counterclockwise',
+]
+const folder = '/fixtures/exif'
+const run = `curl -fLO https://purejsimage.com/fixtures/exif/exif-orientation.zip
+unzip exif-orientation.zip -d exif`
+---
+<SiteLayout title="EXIF orientation test images for all 8 JPEG tags | PureJsImage"
+  description="Download eight JPEG test images, compare stored pixels with browser previews and check whether your code handles every EXIF flip and rotation."
+  canonical="https://purejsimage.com/exif-orientation-test/" current="guides/">
+  <main id="main">
+    <header class="container intro">
+      <div>
+        <p class="eyebrow"><a href="/guides/">Developer tools</a> · JPEG</p>
+        <h1>EXIF orientation test images</h1>
+        <p class="page-lede">Eight JPEGs store the same scene eight ways. After orientation, each should be 384 × 256 with the sun at the top left and the boat at the bottom right.</p>
+        <div class="actions">
+          <a class="button" href={`${folder}/exif-orientation.zip`} download>Download all 8 JPEGs (.zip)</a>
+          <a href="#check">Test your pipeline</a>
+        </div>
+      </div>
+      <figure>
+        <img src={`${folder}/orientation-1.jpg`} width="384" height="256" alt="An upright mountain with the yellow sun at upper left, cloud at upper right, trees at lower left and boat at lower right."/>
+        <figcaption>Expected result for every file</figcaption>
+      </figure>
+    </header>
+
+    <section class="container" aria-labelledby="compare">
+      <div class="controls">
+        <h2 id="compare">Compare the eight tags</h2>
+        <label hidden><input id="ignore" type="checkbox" checked aria-controls="samples" /> Show stored pixels without EXIF</label>
+      </div>
+      <div id="samples">
+        {corrections.map((description, index) => {
+          const tag = index + 1
+          const path = `${folder}/orientation-${tag}.jpg`
+          return <article>
+            <div class="preview"><img src={path} alt={`Test landscape with EXIF orientation ${tag}`} width="384" height="256" /></div>
+            <div class="caption">
+              <h3><span>{tag}</span> {description}</h3>
+              <p>Stored at {tag < 5 ? '384 × 256' : '256 × 384'}</p>
+              <a href={path} download>orientation-{tag}.jpg ↓</a>
+            </div>
+          </article>
+        })}
+      </div>
+      <div class="check" hidden>
+        <button type="button" class="button secondary">Check this browser</button>
+        <p role="status">Test the dimensions and four colors after drawing each JPEG to Canvas.</p>
+      </div>
+    </section>
+
+    <div class="container">
+      <article class="content" id="check">
+        <h2>Test an upload or thumbnail pipeline</h2>
+        <p>Switching formats? See <a href="/blog/browser-exif-orientation/">what happened when we drew the same scene as JPEG, PNG and WebP</a> in three browser engines.</p>
+        <p>Download and unzip the files in a new folder. The <a href={`${folder}/LICENSE`}>MIT license</a> is included so you can keep the images in your test suite.</p>
+        <RecipeCode id="download-exif" label="Terminal" code={run} />
+        <ol>
+          <li>Upload the original files. Saving a screenshot removes the orientation tag.</li>
+          <li>Compare the outputs at their original size. For a 192-pixel thumbnail, expect 192 × 128. A portrait result on tags 5 to 8 usually means a missed or repeated turn.</li>
+          <li>Check the sun and boat. Tags 2, 4, 5 and 7 include a reflection. A rotation alone cannot correct them.</li>
+          <li>Process each output again. If it turns a second time, check whether your encoder kept the old orientation tag after transforming the pixels.</li>
+        </ol>
+        <h2 id="css">Compare CSS image orientation</h2>
+        <p>Both previews use the same JPEG with tag 6. The first asks the browser to show its stored pixels. The second asks it to read the tag. These styles change the preview only. The downloaded file stays the same.</p>
+        <div class="pair">
+          {['none', 'from-image'].map(mode => <figure>
+            <div class="preview"><img src={`${folder}/orientation-6.jpg`} alt={`Tag 6 with image-orientation set to ${mode}`} style={`image-orientation: ${mode}`} /></div>
+            <figcaption><code>image-orientation: {mode}</code></figcaption>
+          </figure>)}
+        </div>
+        <h2>Check the pixels in a test</h2>
+        <p>Use the coordinates below on the full 384 × 256 result, starting at zero in the upper left. Allow some variation for JPEG rounding. The browser check allows a difference of 24 per RGB channel and tests the browser’s own image decoder and Canvas.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Marker</th><th>x, y</th><th>Expected RGB</th></tr></thead>
+          <tbody>
+            <tr><td>Sun</td><td>56, 52</td><td>255, 202, 88</td></tr>
+            <tr><td>Cloud</td><td>328, 52</td><td>255, 247, 233</td></tr>
+            <tr><td>Shore</td><td>56, 204</td><td>25, 62, 53</td></tr>
+            <tr><td>Lake</td><td>328, 204</td><td>72, 213, 207</td></tr>
+          </tbody>
+        </table></div>
+        <p>In PureJsImage, apply <code>autoOrient()</code> once on the original JPEG before cropping or resizing. See <a href="/blog/sideways-phone-photos/">how to fix sideways photos in Node.js</a> or <a href="https://github.com/a-r-d/PureJsImage/blob/main/scripts/generate-orientation-fixtures.ts">how we made the test images</a>.</p>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+
+<script>
+  import { initializeOrientationCheck } from '../scripts/orientation-check.ts'
+  initializeOrientationCheck()
+</script>
+
+<style>
+  .intro, .actions, .controls, .check { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .intro, .controls { justify-content: space-between; }
+  .intro { padding-block: clamp(32px, 5vw, 72px); gap: 32px; }
+  .intro > div { flex: 1 1 420px; }
+  h1 { font-size: clamp(36px, 5vw, 62px); letter-spacing: -.05em; line-height: 1.04; margin: 12px 0; }
+  .actions { margin-top: 24px; }
+  figure { width: min(384px,100%); margin: 0; }
+  img { display: block; width: 100%; height: auto; }
+  figure img { border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+  figcaption, .caption p, .check p { color: var(--text-soft); font-size: 14px; }
+  figcaption { margin-top: 8px; }
+  h2 { margin: 0; font-size: clamp(24px, 3vw, 32px); letter-spacing: -.035em; }
+  label { cursor: pointer; font-weight: 600; font-size: 15px; }
+  input { vertical-align: middle; accent-color: var(--brand); width: 18px; height: 18px; }
+  #samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(245px,100%),1fr)); gap: 16px; margin: 20px 0; }
+  #samples article { background: var(--surface); border: 1px solid var(--line); overflow: hidden; border-radius: var(--radius); }
+  .preview { background: var(--surface-soft); aspect-ratio: 3 / 2; }
+  .preview img { height: 100%; object-fit: contain; image-orientation: from-image; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px,100%),1fr)); gap: 18px; margin-bottom: 36px; }
+  #samples.stored img { image-orientation: none; }
+  .caption { padding: 14px 16px 18px; font-size: 14px; }
+  h3 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 15px; line-height: 1.35; }
+  h3 span { padding: 4px 9px; background: var(--surface-soft); border-radius: 7px; font-family: var(--font-mono); }
+  .caption p { margin: 8px 0; }
+  .check[hidden] { display: none; }
+  .check p { margin: 0; flex: 1 1 260px; }
+  #check { margin: 56px auto; max-width: 760px; }
+</style>

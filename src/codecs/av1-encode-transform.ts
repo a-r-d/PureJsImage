@@ -52,17 +52,29 @@ const forwardPass = (
         sums[i] = a + b
         differences[i] = a - b
       }
-      for (let k = 0; k < size; k += 2) {
-        let even = 0,
-          odd = 0
+      // All supported sizes are multiples of four. Reuse each sample pair
+      // across four frequencies, preserving the accumulation order.
+      for (let k = 0; k < size; k += 4) {
+        let a = 0,
+          b = 0,
+          c = 0,
+          d = 0
         const first = k * size,
-          second = first + size
+          second = first + size,
+          third = second + size,
+          fourth = third + size
         for (let i = 0; i < half; i++) {
-          even += (sums[i] ?? 0) * (basis[first + i] ?? 0)
-          odd += (differences[i] ?? 0) * (basis[second + i] ?? 0)
+          const sum = sums[i] ?? 0,
+            difference = differences[i] ?? 0
+          a += sum * (basis[first + i] ?? 0)
+          b += difference * (basis[second + i] ?? 0)
+          c += sum * (basis[third + i] ?? 0)
+          d += difference * (basis[fourth + i] ?? 0)
         }
-        output[k * size + row] = even
-        output[(k + 1) * size + row] = odd
+        output[first + row] = a
+        output[second + row] = b
+        output[third + row] = c
+        output[fourth + row] = d
       }
     } else {
       for (let k = 0; k < size; k++) {
@@ -116,7 +128,7 @@ export class Av1ForwardTransform {
     }
   }
 
-  /** Returns the number of coefficient rows needed for exact reconstruction. */
+  /** Returns active rows. Cost estimates return zero and leave the previous coefficients intact. */
   quantize(
     residual: Float64Array,
     size: Av1SquareSize,
@@ -157,15 +169,18 @@ export class Av1ForwardTransform {
         const index = k * size + x
         const sum = this.#frequency[index] ?? 0
         const scaled = sum * (scales[index] ?? 0)
-        const level = Math.sign(scaled) * Math.floor(Math.abs(scaled) + (index === 0 ? 0.5 : 0.38))
-        this.coefficients[index] = level
-        if (level !== 0) rows = k + 1
-        if (estimate) {
-          const error = (scaled - level) * (index === 0 ? this.#acScale / this.#dcScale : 1)
+        const magnitude = Math.abs(scaled)
+        const level = Math.floor(magnitude + (index === 0 ? 0.5 : 0.38))
+        if (!estimate) {
+          this.coefficients[index] = Math.sign(scaled) * level
+          if (level !== 0) rows = k + 1
+        } else {
+          // Cost depends only on magnitude and squared error.
+          const error = (magnitude - level) * (index === 0 ? this.#acScale / this.#dcScale : 1)
           distortion += error * error
           if (level) {
             nonzeros++
-            magnitudeBits += 1 + (31 - Math.clz32(Math.abs(level))) * 1.6
+            magnitudeBits += 1 + (31 - Math.clz32(level)) * 1.6
           }
         }
       }

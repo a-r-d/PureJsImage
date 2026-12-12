@@ -61,8 +61,8 @@ start before recommending a migration.
 
 ## Site events
 
-The existing site tag can receive five actions on the home page, guides, raw
-pixels, upload and resize pages and the four blog articles. The
+The existing site tag can receive seven actions on the home page, guides, raw
+pixels, EXIF test, upload and resize pages and the blog articles. The
 [allowlist](../docs-astro/src/scripts/recipe-events.ts) contains the exact paths.
 Task filtering stays in the browser. Never send search terms to analytics.
 Custom parameters contain the allowlisted page path only. Keep image contents,
@@ -77,6 +77,8 @@ The file picker works without analytics. The JPEG XL tools keep analytics off.
 | `example_copy` | The clipboard accepts a recipe or example command. |
 | `npm_click` | A visitor follows a package link. |
 | `github_click` | A visitor follows a project link, including examples or issues. |
+| `starter_click` | A visitor chooses one of the StackBlitz starters. Check a clean import separately. |
+| `fixture_click` | A visitor chooses the EXIF test archive. This cannot confirm a completed download or a test run. |
 
 After deployment verify each action in the site's analytics debug view with a
 sample, then exclude the test session. Do not count automatic outbound clicks
@@ -119,13 +121,37 @@ A copy or a click cannot tell us if the package ran successfully.
 | Change | Status | Evidence needed next |
 | --- | --- | --- |
 | Raw pixels and Canvas | Available in 0.21.0 | Check queries and user-initiated saves or copies. |
-| JPEG upload and Node thumbnail guides, links and site events | Prepared for review | Record deployed commit and date, verify examples and events on the live site. |
-| Homepage task finder, guides and blog with RSS | Local changes | After deployment test navigation and copy events in both themes. Compare each new landing page with its first 28 days. |
-| Community support | Research only | Keep a private list of open threads, test results, solutions already offered and reasons to skip. |
+| JPEG upload and Node thumbnail guides, links and site events | Shipped December 12 in [#39](https://github.com/a-r-d/PureJsImage/pull/39) and [#40](https://github.com/a-r-d/PureJsImage/pull/40) | Verify event receipt in Analytics. Keep automated sessions out of counts. |
+| Homepage task finder, guides and blog with RSS | Deployed December 12 at [e033d953](https://github.com/a-r-d/PureJsImage/commit/e033d9530af8a6fae697e6011ae4ee20297fba38) | Compare each new landing page with its first 28 days. |
+| Community support | Initial replies sent by the maintainer | Follow up on reproducible problems. Keep drafts and contact history private. |
+| [Migration playground](../examples/migrations/playground/), [React upload](../examples/react-upload/) and [server examples](../examples/image-endpoints/) | Tested locally with 0.21.0 | Open each StackBlitz starter from main after merge. Test the first interaction after a clean install. |
+| [EXIF test kit](../docs-astro/src/pages/exif-orientation-test.astro) and [browser experiment](../docs-astro/src/pages/blog/browser-exif-orientation.astro) | Local build | Verify the ZIP, the CSS comparison and the CSV on the live site before offering them as references. |
 
 For each review record the URL, window, source, counts, one observation, one
 change and the next review date. Mark inaccessible reports as unknown. Keep
 the observations separate from proposed explanations.
+
+## Earn references by solving a specific problem
+
+Use the Search Console Links export as a baseline. Group existing references
+by domain and inspect which pages they link to. Keep the export and the
+outreach log private. Count a new reference when a relevant page outside
+the project actually links to the example. Record the source, destination,
+first observed date and reason for inclusion. Check the live page after a
+merge. A submission, directory mirror or draft has a separate status.
+
+| Reader | Contribution to offer | How to verify it |
+| --- | --- | --- |
+| Developers debugging a browser crop | Eight reusable JPEGs, a side-by-side CSS comparison and Canvas results | Download the ZIP, compare tags 2 and 6, and rerun the [three-engine test](../scripts/measure-browser-orientation.ts). |
+| Upload library maintainers | Show why input limits and output limits differ, including retries | Send the 232 KB sample to a mock uploader with a 100 KB output cap. Retry without encoding twice. |
+| Framework cookbook readers | A build-time size limit or an upload endpoint with byte and pixel limits | Check the success case, impossible limit and oversized request. Follow that project's contribution process. |
+| Format and scientific tool directories | A scoped reader or writer entry with its public test data and version | Reproduce the example with the installed package and a second implementation. Include limitations and warnings. |
+
+Start with the smallest useful change. Ask the editor when scope is unclear,
+disclose the maintainer relationship and skip duplicate submissions. Only
+offer links that help the reader repeat the result. Track accepted references,
+referral visits, starter clicks and verified downstream use separately. Some
+sites omit the referrer, so a missing referral cannot rule out visits.
 
 ## What to publish next
 
@@ -135,8 +161,9 @@ the observations separate from proposed explanations.
   the uploader. For a static site generator, show how to build a responsive
   image set and use each output's measured width in the HTML.
 - **The [blog](https://purejsimage.com/blog/)** answers a question with a
-  reproducible experiment. The first four articles cover JPEG file size,
-  EXIF orientation, transparency and Lambda packaging. Next measure worker startup and UI responsiveness on the same input, or inspect
+  reproducible experiment. The first articles cover JPEG file size,
+  EXIF orientation, browser decoding, transparency and Lambda packaging.
+  Next measure worker startup and UI responsiveness on the same input, or inspect
   actual output types when a browser cannot export WebP. Link to existing
   guides and benchmark tables. Publish only when the input, commands, output
   and limits are available. Check how often readers continue to a working
