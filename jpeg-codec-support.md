@@ -102,8 +102,9 @@ supported until its output is independently validated.
   and avoids reconstructing discarded full-resolution MCU samples
 - [x] Restart-marker-assisted region seeking plus skipped IDCT and color work for
   MCUs outside the requested crop where the file permits it
-- [ ] Lossless coefficient-domain rotate, flip, transpose, and MCU-aligned crop
-  without decoding and re-encoding pixels
+- [x] Lossless coefficient-domain quarter turns, flip, transpose and MCU-aligned crop
+  without decoding and re-encoding pixels. Align the crop origin to the MCU grid
+  after earlier transforms. The right and bottom edges may cut through an MCU.
 - [ ] Reduce progressive coefficient memory further where scan dependencies and
   coefficient ranges permit a smaller representation
 

@@ -80,9 +80,9 @@ All formats below have a TypeScript implementation. WASM is optional and covers 
 
 | Format | Read | Write | Optional WASM | What’s supported |
 | --- | --- | --- | --- | --- |
-| [JPEG](jpeg-codec-support.md) | Yes | Yes | [Baseline and progressive read; baseline write](https://purejsimage.com/api/#wasm-acceleration) | 8-bit baseline and progressive; grayscale, RGB and CMYK. Gain maps use the HDR API. |
-| [PNG](png-codec-support.md) | Yes | Yes | [8-bit read/write](https://purejsimage.com/api/#wasm-acceleration) | 1–16-bit PNG and APNG decode. Still output supports 8/16-bit grayscale, RGB and RGBA, plus exact indexed color. |
-| [WebP](webp-codec-support.md) | Yes | Yes | [Lossy decode; lossless steps](https://purejsimage.com/api/#wasm-acceleration) | Static and animated lossy, lossless and near-lossless output; alpha supported. |
+| [JPEG](jpeg-codec-support.md) | Yes | Yes | [Baseline and progressive read; baseline write](https://purejsimage.com/api/#wasm-acceleration) | 8-bit baseline and progressive, grayscale, RGB and CMYK. Supports lossless turns and aligned crops on grayscale and YCbCr. Gain maps use the HDR API. |
+| [PNG](png-codec-support.md) | Yes | Yes | [8-bit read/write](https://purejsimage.com/api/#wasm-acceleration) | 1–16-bit PNG and APNG decode. Still and animated 8/16-bit grayscale, RGB and RGBA output. Exact indexed color for still images. |
+| [WebP](webp-codec-support.md) | Yes | Yes | [Lossy decode; lossless steps](https://purejsimage.com/api/#wasm-acceleration) | Static and animated lossy, lossless and near-lossless output with alpha. Optional low-memory lossy encoding. |
 | [BMP](bmp-codec-support.md) | Yes | Yes | No | Common Windows/OS2 and palette/RLE inputs; 24-bit RGB or 32-bit RGBA output. |
 | [TIFF](tiff-codec-support.md) | Yes | Yes | No | Classic TIFF/BigTIFF, strips, tiles and pages. Scientific, OME and whole-slide APIs are separate. |
 | [GIF](gif-codec-support.md) | Yes | Yes | No | Any frame or every animated frame; static and animated output with 256-color palettes. |
@@ -307,6 +307,31 @@ and writes whichever file is smaller. The pixels are the same.
 - Grayscale and 16-bit output keep their own color types.
 - Pass `palette: false` to always write grayscale, RGB or RGBA.
 
+### Crop a JPEG without recompressing pixels
+
+```ts
+const cropped = await (await images.open(input))
+  .autoOrient()
+  .crop({ x: 16, y: 32, width: 320, height: 240 })
+  .keepExif()
+  .jpeg({ preserveCoefficients: true })
+  .toBuffer();
+```
+
+The crop origin must fall on the JPEG block grid after any earlier turns or flips.
+For 4:2:0 images, both coordinates must be multiples of 16. The right and bottom
+edges can end between blocks. This path holds the source coefficients in memory.
+It supports 8-bit grayscale and common YCbCr JPEGs. Omit quality and resize settings.
+A partial edge block can retain data outside the visible crop. For redaction, use
+a regular pixel crop and re-encode the result without preserved metadata.
+
+### Use less memory for lossy WebP
+
+`image.webp({ quality: 80, lowMemory: true })` keeps up to 144 rows of luma and
+72 rows of each chroma plane. It samples the first band to choose encoder settings,
+so pixels and file size can differ from the default. Compressed output and the
+alpha channel of nonopaque images can still grow with image size.
+
 ### Animated PNG, GIF and WebP
 
 ```ts
@@ -320,9 +345,12 @@ const favicon = await (await images.open(logo)).ico({ sizes: [16, 32, 48] }).toB
 
 - For APNG input, `open(input)` returns the default PNG image. It can be a separate preview.
   Use `{ frame: 0 }` for the first animation frame or `{ frame: n }` for a later one.
-  Use `{ animated: true }` with `gif()` or `webp()` to convert the whole animation.
+  Use `{ animated: true }` with `png()`, `gif()` or `webp()` to convert the whole animation.
   The decoder keeps one RGBA canvas and a buffer for the largest region it must restore.
-  GIF stores delays in 10 ms steps and WebP stores milliseconds. PNG output is still-only.
+  GIF stores delays in 10 ms steps and WebP stores milliseconds.
+- Use `png()` on an animated PNG, GIF or WebP to write APNG with frame delays and play counts.
+  The first frame becomes the default image. The encoder keeps one canvas and writes only
+  the changed rectangle on later frames, including pixels that become transparent.
 - `open(input, { animated: true })` decodes every frame of an animated GIF. Crop, resize,
   rotate, flip and flop run on each frame, and `gif()` writes the frames with their delays and
   loop count. `{ frame: n }` decodes one composited frame instead.
@@ -330,7 +358,7 @@ const favicon = await (await images.open(logo)).ico({ sizes: [16, 32, 48] }).toB
   with k-means, and Floyd-Steinberg dithering that fades out on edges and texture. Pass
   `dither: 0` to turn dithering off.
 - GIF transparency is one bit: alpha below 128 becomes transparent.
-- Each animated frame stores only the rectangle that changed. Unchanged pixels inside it are
+- Each animated GIF frame stores only the rectangle that changed. Unchanged pixels inside it are
   written as transparent.
 - Decoding keeps the compressed file and one RGBA canvas. Encoding keeps the current frame, the
   previous frame and the canvas a viewer would show.
@@ -338,7 +366,9 @@ const favicon = await (await images.open(logo)).ico({ sizes: [16, 32, 48] }).toB
   frames directly.
 - Animated WebP works the same way: `open(input, { animated: true })` decodes every frame, and
   `webp()` writes an animated WebP with lossy or lossless frames, each covering the rectangle that
-  changed. Animated GIF and WebP convert in either direction. `openWebpAnimation()` and
+  changed. WebP and APNG count the first play. GIF counts repeats after the first play.
+  All three use zero for infinite playback. When a source exceeds WebP’s limit of 65,535 plays,
+  set `webp({ loop })` to a supported count. `openWebpAnimation()` and
   `encodeWebpAnimation()` from `purejsimage/codecs/webp` read and write frames directly. Animated
   WebP output is held in memory until the last frame, because the file starts with its size.
 - `ico()` writes one entry per size, up to 256. Sizes below 256 are 32-bit BMP entries for older
@@ -619,12 +649,12 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
 | Core API | 23.4 KiB | 8.2 KiB | 7.4 KiB |
-| Common web codecs | 799.7 KiB | 302.3 KiB | 247.2 KiB |
-| All stable codecs | 1594.8 KiB | 565.9 KiB | 452.1 KiB |
-| Scientific platform | 222.2 KiB | 67.3 KiB | 57.0 KiB |
-| All scientific readers | 1307.0 KiB | 385.7 KiB | 309.2 KiB |
+| Common web codecs | 804.1 KiB | 304.5 KiB | 248.9 KiB |
+| All stable codecs | 1599.3 KiB | 568.3 KiB | 453.9 KiB |
+| Scientific platform | 222.3 KiB | 67.4 KiB | 57.0 KiB |
+| All scientific readers | 1251.0 KiB | 365.6 KiB | 293.1 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
-| All Geo readers | 648.8 KiB | 199.6 KiB | 162.6 KiB |
+| All Geo readers | 649.3 KiB | 199.9 KiB | 163.0 KiB |
 
 The extracted npm package is 10.2 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
@@ -638,10 +668,10 @@ Generated for purejsimage 0.20.0. Use these imports to select an entry point; th
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 23.4 KiB | 8.2 KiB | 7.4 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 799.7 KiB | 302.3 KiB | 247.2 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1594.8 KiB | 565.9 KiB | 452.1 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 222.2 KiB | 67.3 KiB | 57.0 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1307.0 KiB | 385.7 KiB | 309.2 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 804.1 KiB | 304.5 KiB | 248.9 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1599.3 KiB | 568.3 KiB | 453.9 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 222.3 KiB | 67.4 KiB | 57.0 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1251.0 KiB | 365.6 KiB | 293.1 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1008.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

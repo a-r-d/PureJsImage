@@ -64,6 +64,8 @@ interface JpegCoefficientPlan {
   readonly mirrorY: boolean
   readonly horizontal: number
   readonly vertical: number
+  readonly mcuX: number
+  readonly mcuY: number
   readonly inputWidth: number
   readonly inputHeight: number
   readonly metadata: ImageMetadata
@@ -106,6 +108,7 @@ export const writeOrientedJpeg = async (
     const v = index === 0 ? plan.vertical : 1
     return {
       component,
+      origin: plan.mcuY * v * component.blocksPerLineForMcu + plan.mcuX * h,
       id: index + 1,
       table: index === 0 ? (0 as const) : (1 as const),
       across: transpose ? v : h,
@@ -171,7 +174,7 @@ export const writeOrientedJpeg = async (
             channel.previous = writeBlock(
               writer,
               component.coefficients,
-              block * 64,
+              (channel.origin + block) * 64,
               channel.previous,
               order,
               signs,

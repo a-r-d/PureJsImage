@@ -1732,7 +1732,8 @@ const apngPipeline = async (): Promise<BrowserWorkflowResult> => {
     throw new Error('A still PNG should keep the ordinary WebP output with animated enabled')
   const gif = await animated.resize({ width: 8 }).gif().toUint8Array()
   const webp = await animated.resize({ width: 8 }).webp({ lossless: true }).toUint8Array()
-  for (const output of [gif, webp]) {
+  const apng = await animated.resize({ width: 8 }).png().toUint8Array()
+  for (const output of [gif, webp, apng]) {
     const metadata = await (await images.open(output)).metadata()
     if (metadata.frames !== 2 || metadata.width !== 8 || metadata.height !== 8)
       throw new Error('APNG transcode lost a frame or used the preview')
@@ -1742,8 +1743,8 @@ const apngPipeline = async (): Promise<BrowserWorkflowResult> => {
       throw new Error('Expected red animation frame instead of gray preview')
   }
   return {
-    detail: 'APNG frame selection and animated GIF and WebP output',
-    outputBytes: gif.length + webp.length,
+    detail: 'APNG frame selection and animated PNG, GIF and WebP output',
+    outputBytes: gif.length + webp.length + apng.length,
   }
 }
 
@@ -2057,12 +2058,13 @@ const animatedWebpOutput = async (): Promise<BrowserWorkflowResult> => {
   if (!firstFrame.every((value, i) => value === expectedFirst[i])) {
     throw new Error('Browser-decoded animated WebP first frame differs')
   }
-  const gif = await collect(encodeGifAnimation(frames, { width: 32, height: 20 }))
+  const gif = await collect(encodeGifAnimation(frames, { width: 32, height: 20, loop: 1 }))
   const library = createImageLibrary([gifCodec, webpCodec])
   const converted = await (await library.open(gif, { animated: true }))
     .webp({ lossless: true })
     .toUint8Array()
   const convertedAnimation = await openWebpAnimation(converted)
+  if (convertedAnimation.loop !== 2) throw new Error('One GIF repeat should produce two WebP plays')
   if (convertedAnimation.frameCount !== 5 || convertedAnimation.width !== 32) {
     throw new Error('Animated GIF did not convert to a five-frame WebP')
   }
@@ -4486,6 +4488,14 @@ const webpLossyDecode = async (): Promise<BrowserWorkflowResult> => {
   if (metadata.format !== 'png' || metadata.width !== 32 || metadata.height !== 24) {
     throw new Error(`Lossy WebP decode was ${metadata.format} ${metadata.width}x${metadata.height}`)
   }
+  const resized = (await images.open(input)).resize({ width: 400 })
+  const banded = await resized.webp({ lowMemory: true }).toUint8Array()
+  const generic = await resized.encode('webp', { lowMemory: true }).toUint8Array()
+  if ((await sha256(generic)) !== (await sha256(banded)))
+    throw new Error('WebP lowMemory output differs across entry points')
+  const browser = await browserPixels(banded, 'image/webp')
+  if (browser.length !== 400 * 300 * 4 || browser.at(-1) !== 255)
+    throw new Error('Invalid banded WebP output')
   const pixels = await browserPixels(output, 'image/png')
   const center = (12 * 32 + 16) * 4
   if (
@@ -5980,6 +5990,26 @@ const jpegCoefficientOrientation = async (): Promise<BrowserWorkflowResult> => {
   const metadata = await turned.metadata()
   if (metadata.width !== 480 || metadata.height !== 640 || metadata.orientation !== 1)
     throw new Error('Lossless auto-orientation produced incorrect JPEG dimensions or EXIF')
+  const crop = await source
+    .autoOrient()
+    .crop({ x: 16, y: 32, width: 64, height: 48 })
+    .keepExif()
+    .jpeg({ preserveCoefficients: true })
+    .toUint8Array()
+  const expected = await source
+    .crop({ x: 32, y: 400, width: 48, height: 64 })
+    .autoOrient()
+    .keepExif()
+    .jpeg({ preserveCoefficients: true })
+    .toUint8Array()
+  const cropped = await (await images.open(crop)).metadata()
+  if (
+    cropped.width !== 64 ||
+    cropped.height !== 48 ||
+    cropped.orientation !== 1 ||
+    (await sha256(crop)) !== (await sha256(expected))
+  )
+    throw new Error('Lossless crop used the wrong orientation or region')
   const restored = await turned.rotate(-90).jpeg({ preserveCoefficients: true }).toUint8Array()
   const before = await source.png().toUint8Array()
   const after = await (await images.open(restored)).png().toUint8Array()

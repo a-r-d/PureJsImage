@@ -357,7 +357,7 @@ test('opens ordinary WebP, BMP, and JP2 scientific fallbacks in a real browser',
   expect(result.detail).toContain('WebP, BMP, and JP2')
 })
 
-test('selects APNG frames and converts the animation to GIF and WebP', async ({ page }) => {
+test('selects APNG frames and converts the animation to APNG, GIF and WebP', async ({ page }) => {
   await harness(page)
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.apngPipeline())
   expect(result.outputBytes).toBeGreaterThan(0)
@@ -751,7 +751,7 @@ test('loads the optional AVIF kernel and resumes restoration after a band failur
   expect(result.outputBytes).toBeGreaterThan(100)
   expect(result.detail).toContain('mid-image fallback matched TypeScript')
 })
-test('rotates JPEG coefficients and normalizes retained EXIF', async ({ page }) => {
+test('rotates and crops JPEG coefficients and normalizes retained EXIF', async ({ page }) => {
   await harness(page)
   const result = await page.evaluate(() =>
     window.pureJsImageBrowserTests.jpegCoefficientOrientation(),

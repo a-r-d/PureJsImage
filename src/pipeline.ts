@@ -130,7 +130,7 @@ export interface AvifEncodeOptions {
 }
 
 export interface JpegEncodeOptions {
-  /** Reorder quantized coefficients for a JPEG orientation transform. */
+  /** Preserve quantized coefficients for MCU-aligned crops and JPEG orientation transforms. */
   preserveCoefficients?: boolean
   /** Drop only partial edge MCUs that would move to the left or top. */
   trimEdges?: boolean
@@ -232,7 +232,7 @@ export type JpegXlEncodeOptions = JpegXlEncodeBaseOptions &
 export interface PngEncodeOptions {
   compressionLevel?: number
   /**
-   * Write an indexed PNG when 8-bit RGB or RGBA output has 256 or fewer colors and the indexed
+   * Write an indexed still PNG when 8-bit RGB or RGBA output has 256 or fewer colors and the indexed
    * file is smaller. The pixels are unchanged. Defaults to true. Set false to always write
    * grayscale, RGB, or RGBA.
    */
@@ -240,6 +240,8 @@ export interface PngEncodeOptions {
 }
 
 export interface WebpEncodeOptions {
+  /** Limit lossy YUV storage to 144 rows. Sampling the first band can change encoded pixels and size. */
+  lowMemory?: boolean
   /** Lossless VP8L output. Required when nearLossless is set. */
   lossless?: boolean
   /** Encoder search effort from 0 (fastest) through 6 (smallest). */
@@ -247,7 +249,7 @@ export interface WebpEncodeOptions {
   /** VP8L near-lossless preprocessing quality from 0 (strongest) through 100 (off). */
   nearLossless?: number
   quality?: number
-  /** Animation repeat count for animated output. 0 repeats forever. Defaults to the source's. */
+  /** Total plays including the first. Zero repeats forever. Defaults to the source play count. */
   loop?: number
 }
 
@@ -775,6 +777,9 @@ export const createPngEncodeOperation = (options: PngEncodeOptions): PipelineOpe
 export const createWebpEncodeOperation = (options: WebpEncodeOptions): PipelineOperation => {
   optionalInteger('WebP quality', options.quality, 1, 100)
   optionalBoolean('WebP lossless', options.lossless)
+  optionalBoolean('WebP lowMemory', options.lowMemory)
+  if (options.lowMemory && options.lossless)
+    throw invalidInput('WebP lowMemory requires lossy output')
   optionalInteger('WebP effort', options.effort, 0, 6)
   optionalInteger('WebP nearLossless', options.nearLossless, 0, 100)
   if (options.nearLossless !== undefined && options.lossless !== true) {

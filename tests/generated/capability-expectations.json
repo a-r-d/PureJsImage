@@ -44,6 +44,8 @@
       "evidence": [
         "tests/png.test.ts",
         "tests/png-animation.test.ts",
+        "tests/gif-encode.test.ts",
+        "tests/webp-animation.test.ts",
         "tests/scientific-image-codec-reader.test.ts",
         "browser-tests/compatibility.pw.ts",
         "tests/png-palette.test.ts",
@@ -68,6 +70,9 @@
       "encoder": true,
       "evidence": [
         "tests/webp.test.ts",
+        "tests/webp-encode.test.ts",
+        "tests/gif-encode.test.ts",
+        "browser-tests/compatibility.pw.ts",
         "tests/webp-animation.test.ts",
         "tests/metadata-preservation.test.ts",
         "tests/lossy-codec-quality.test.ts",

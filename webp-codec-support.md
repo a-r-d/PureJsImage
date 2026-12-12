@@ -141,11 +141,12 @@ source because lossless WebP can be larger than PNG on photographic content.
 - [x] Hidden color under fully transparent pixels filled from nearby visible
   pixels, so edges and transparent areas cost fewer bits
 - [x] Public `image.webp()` and `image.encode('webp')` APIs
+- [x] `webp({ lowMemory: true })` encodes 128 luma rows at a time with 16
+  rows of lookahead. Alpha and compressed output can still grow with image size.
 
 ### Lossy planned
 
-- [ ] Bounded macroblock-row encoding; the current encoder retains full Y, U,
-  V, optional alpha, reconstruction, and output buffers
+- [ ] Bounded alpha encoding and streaming compressed output
 - [ ] Multiple token partitions
 - [ ] More than two segments and per-segment filter levels
 - [ ] Loop-filter level search and sharpness tuning

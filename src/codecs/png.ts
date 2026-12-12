@@ -118,6 +118,10 @@ export const pngCodec: ImageCodec = {
   },
   ...pngDecoders([]),
   createEncoder: encodePng,
+  async createAnimationEncoder(sink, request) {
+    const { createPngAnimationEncoder } = await import('./png-animation-encode.ts')
+    return createPngAnimationEncoder(sink, request)
+  },
 }
 
 const acceleratedPngCodecs = new WeakMap<ImageCodec, readonly PngAcceleration[]>()

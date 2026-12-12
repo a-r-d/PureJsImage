@@ -187,7 +187,7 @@ class ModePrefix {
   }
 }
 
-// All macroblocks in a frame are encoded synchronously.
+// Only synchronous encodes may share the cached training workspace.
 let trainingScratch: { tokens: TokenPrefix; modes: ModePrefix } | undefined
 
 const selectProbabilities = (counts: Uint32Array, header: BooleanEncoder): Uint8Array => {
@@ -571,28 +571,28 @@ const padBand = (
 
 const finalizeChroma = (
   source: Uint16Array,
+  bytes: Uint8Array,
+  offset: number,
   width: number,
   height: number,
   chromaWidth: number,
   chromaHeight: number,
-): Uint8Array => {
-  const bytes = new Uint8Array(source.buffer, source.byteOffset, chromaWidth * chromaHeight)
+): void => {
   if ((width & 1) === 0 && (height & 1) === 0) {
     const pixels = chromaWidth * chromaHeight
     for (let index = 0; index < pixels; index += 1) {
-      bytes[index] = ((source[index] ?? 0) + 2) >> 2
+      bytes[offset + index] = ((source[index] ?? 0) + 2) >> 2
     }
-    return bytes
+    return
   }
   for (let y = 0; y < chromaHeight; y += 1) {
     const row = y * chromaWidth
     const yCount = y * 2 + 1 < height ? 2 : 1
     for (let x = 0; x < chromaWidth; x += 1) {
       const count = (x * 2 + 1 < width ? 2 : 1) * yCount
-      bytes[row + x] = Math.round((source[row + x] ?? 0) / count)
+      bytes[offset + row + x] = Math.round((source[row + x] ?? 0) / count)
     }
   }
-  return bytes
 }
 
 const prepareEdges = (
@@ -1568,13 +1568,17 @@ class FrameEntropy {
   training = true
   skipped = 0
 
-  constructor(header: BooleanEncoder, segment: number, total: number) {
+  constructor(header: BooleanEncoder, segment: number, total: number, streaming: boolean) {
     this.header = header
     this.segment = segment
     this.total = total
-    trainingScratch ??= { tokens: new TokenPrefix(), modes: new ModePrefix() }
-    this.prefix = trainingScratch.tokens
-    this.modes = trainingScratch.modes
+    const training = (!streaming && trainingScratch) || {
+      tokens: new TokenPrefix(),
+      modes: new ModePrefix(),
+    }
+    if (!streaming) trainingScratch = training
+    this.prefix = training.tokens
+    this.modes = training.modes
     this.prefix.histogram.fill(0)
     this.prefix.length = 0
     this.modes.length = 0
@@ -1648,6 +1652,7 @@ const keyframeParameters = (
   quality: number,
   columns: number,
   rows: number,
+  streaming: boolean,
 ) => {
   const q = Math.round(((100 - quality) * 127) / 99)
   // Use a lighter quantizer for macroblocks with a smooth source gradient.
@@ -1683,11 +1688,13 @@ const keyframeParameters = (
     }
     smoothCount += Number(variation < 48)
   }
-  const segmentProbability = Math.max(
-    16,
-    Math.min(240, Math.round((256 * (samples - smoothCount + 1)) / (samples + 2))),
-  )
-  const filterLevel = changingPairs > samples * 8 ? Math.round(q / 4) : 0
+  // The first band can be much flatter than the rest of a photograph.
+  // Avoid an extreme segment prior and require sparser edges to classify art.
+  const threshold = samples * (streaming ? 4 : 8)
+  const segmentProbability = streaming
+    ? 128
+    : Math.max(16, Math.min(240, Math.round((256 * (samples - smoothCount + 1)) / (samples + 2))))
+  const filterLevel = changingPairs > threshold ? Math.round(q / 4) : 0
 
   const header = new BooleanEncoder()
   header.uint(0, 2)
@@ -1719,7 +1726,7 @@ const keyframeParameters = (
     fineQ,
     segmented,
     segmentProbability,
-    graphic: hasSharpEdge && changingPairs < samples * 8,
+    graphic: hasSharpEdge && changingPairs < threshold,
     header,
   }
 }
@@ -1743,34 +1750,43 @@ const invisibleBlock = (
   return true
 }
 
-const encodeVp8 = (
+// Sample the whole frame for the default encoder. In low-memory mode use
+// the first band and carry predictions and entropy state across writes.
+const createVp8Frame = (
   width: number,
   height: number,
   ySource: Uint8Array,
-  uSource: Uint8Array,
-  vSource: Uint8Array,
   quality: number,
-  alpha: Uint8Array | undefined,
+  sampleHeight: number,
 ) => {
+  const streaming = sampleHeight < height
   const columns = Math.ceil(width / 16)
   const rows = Math.ceil(height / 16)
   const chromaWidth = Math.ceil(width / 2)
-  const chromaHeight = Math.ceil(height / 2)
   const { q, fineQ, segmented, segmentProbability, graphic, header } = keyframeParameters(
     width,
-    height,
+    sampleHeight,
     ySource,
     quality,
     columns,
     rows,
+    streaming,
   )
-  const entropy = new FrameEntropy(header, segmented ? segmentProbability : 0, rows * columns)
+  const entropy = new FrameEntropy(
+    header,
+    segmented ? segmentProbability : 0,
+    rows * columns,
+    streaming,
+  )
   const aboveModes = new Uint8Array(columns * 4)
   const leftModes = new Uint8Array(4)
   const segmentQ = segmented ? fineQ : q
-  if (quantizerScratch?.q !== q || quantizerScratch.fineQ !== segmentQ)
-    quantizerScratch = createQuantizerScratch(q, segmentQ)
-  const { baseQuantizers, fineQuantizers, scratch } = quantizerScratch
+  const workspace =
+    !streaming && quantizerScratch?.q === q && quantizerScratch.fineQ === segmentQ
+      ? quantizerScratch
+      : createQuantizerScratch(q, segmentQ)
+  if (!streaming) quantizerScratch = workspace
+  const { baseQuantizers, fineQuantizers, scratch } = workspace
   scratch.graphic = graphic
   const { scores } = scratch
   const yPlane = createPlane(columns * 16, 16)
@@ -1782,135 +1798,186 @@ const encodeVp8 = (
   const yScratch = new Uint8Array(
     width === paddedYWidth && height % 16 === 0 ? 0 : paddedYWidth * 16,
   )
-  const cScratchSize = chromaWidth === paddedCWidth && chromaHeight % 8 === 0 ? 0 : paddedCWidth * 8
+  const cScratchSize =
+    chromaWidth === paddedCWidth && Math.ceil(height / 2) % 8 === 0 ? 0 : paddedCWidth * 8
   const uScratch = new Uint8Array(cScratchSize)
   const vScratch = new Uint8Array(cScratchSize)
-  for (let row = 0; row < rows; row++) {
-    const yPadded = padBand(ySource, width, height, row * 16, paddedYWidth, 16, yScratch)
-    const uPadded = padBand(uSource, chromaWidth, chromaHeight, row * 8, paddedCWidth, 8, uScratch)
-    const vPadded = padBand(vSource, chromaWidth, chromaHeight, row * 8, paddedCWidth, 8, vScratch)
-    const yBase = yPadded === ySource ? row * 16 * paddedYWidth : 0
-    const cBase = uPadded === uSource ? row * 8 * paddedCWidth : 0
-    if (row > 0) {
-      yPlane.data.copyWithin(0, 16 * yPlane.stride, 17 * yPlane.stride)
-      uPlane.data.copyWithin(0, 8 * uPlane.stride, 9 * uPlane.stride)
-      vPlane.data.copyWithin(0, 8 * vPlane.stride, 9 * vPlane.stride)
-    }
-    leftModes.fill(0)
-    const left = new Int8Array(9)
-    for (let column = 0; column < columns; column += 1) {
-      const aboveContext = above[column] ?? new Int8Array(9)
-      const yOffset = yPlane.origin + column * 16
-      prepareEdges(yPlane, yOffset, 16, row, column)
-      const yStart = yBase + column * 16
-      let smooth = false
-      if (segmented) {
-        let variation = 0
-        for (let y = 1; y < 16; y += 4) {
-          const start = yStart + y * paddedYWidth
-          for (let x = 1; x < 16; x += 4)
-            variation += Math.abs((yPadded[start + x] ?? 0) - (yPadded[start + x + 1] ?? 0))
+  let row = 0
+  const encodeBand = (
+    bandHeight: number,
+    uSource: Uint8Array,
+    vSource: Uint8Array,
+    alpha: Uint8Array | undefined,
+  ) => {
+    const chromaHeight = Math.ceil(bandHeight / 2)
+    for (let y = 0; y < bandHeight; y += 16, row++) {
+      const yPadded = padBand(ySource, width, bandHeight, y, paddedYWidth, 16, yScratch)
+      const uPadded = padBand(uSource, chromaWidth, chromaHeight, y >> 1, paddedCWidth, 8, uScratch)
+      const vPadded = padBand(vSource, chromaWidth, chromaHeight, y >> 1, paddedCWidth, 8, vScratch)
+      const yBase = yPadded === ySource ? y * paddedYWidth : 0
+      const cBase = uPadded === uSource ? (y >> 1) * paddedCWidth : 0
+      if (row > 0) {
+        yPlane.data.copyWithin(0, 16 * yPlane.stride, 17 * yPlane.stride)
+        uPlane.data.copyWithin(0, 8 * uPlane.stride, 9 * uPlane.stride)
+        vPlane.data.copyWithin(0, 8 * vPlane.stride, 9 * vPlane.stride)
+      }
+      leftModes.fill(0)
+      const left = new Int8Array(9)
+      for (let column = 0; column < columns; column += 1) {
+        const aboveContext = above[column] ?? new Int8Array(9)
+        const yOffset = yPlane.origin + column * 16
+        prepareEdges(yPlane, yOffset, 16, row, column)
+        const yStart = yBase + column * 16
+        let smooth = false
+        if (segmented) {
+          let variation = 0
+          for (let y = 1; y < 16; y += 4) {
+            const start = yStart + y * paddedYWidth
+            for (let x = 1; x < 16; x += 4)
+              variation += Math.abs((yPadded[start + x] ?? 0) - (yPadded[start + x + 1] ?? 0))
+          }
+          smooth = variation < 48
         }
-        smooth = variation < 48
-      }
-      scratch.quantizers = smooth ? fineQuantizers : baseQuantizers
-      const { yAc, uvAc, uvCosts } = scratch.quantizers
-      const yPredictDc = squareDc(yPlane, yOffset, row, column, 16)
-      // The keyframe tag has only 19 bits for this partition. For every
-      // starting arithmetic range, sixteen DC luma/UV records take at most
-      // 55 renormalization bits. Reserve seven bytes per group plus space
-      // for the current block's longest mode paths and coder termination.
-      const remaining = (rows - row) * columns - column
-      // A pending record can select at most nine tree branches, each
-      // emitting at most one byte. Reserve 4 KiB for coefficient updates.
-      const usedHeader = entropy.training ? entropy.modes.length * 9 + 4096 : header.byteLength
-      const reserveHeader =
-        usedHeader + (segmented ? 18 : 7) * Math.ceil(remaining / 16) + 256 >
-        maxPredictionPartitionLength
-      const chromaOut = uPlane.origin + column * 8
-      prepareEdges(uPlane, chromaOut, 8, row, column)
-      prepareEdges(vPlane, chromaOut, 8, row, column)
-      const uDc = squareDc(uPlane, chromaOut, row, column, 8)
-      const vDc = squareDc(vPlane, chromaOut, row, column, 8)
-      // The first block has no reconstructed neighbors: its default DC
-      // predictor is middle gray. Seed the prediction planes from the source.
-      if (
-        (row !== 0 || column !== 0) &&
-        alpha &&
-        invisibleBlock(alpha, width, height, column * 16, row * 16)
-      ) {
-        storeDcEdges(yPlane, yOffset, 16, yPredictDc)
-        storeDcEdges(uPlane, chromaOut, 8, uDc)
-        storeDcEdges(vPlane, chromaOut, 8, vDc)
-        aboveModes.fill(0, column * 4, column * 4 + 4)
-        leftModes.fill(0)
-        scratch.ends.fill(0)
-        entropy.write(0, 0, smooth, scratch, left, aboveContext, remaining === 1)
-        continue
-      }
-      const yMode = reserveHeader
-        ? 0
-        : chooseLumaMode(
+        scratch.quantizers = smooth ? fineQuantizers : baseQuantizers
+        const { yAc, uvAc, uvCosts } = scratch.quantizers
+        const yPredictDc = squareDc(yPlane, yOffset, row, column, 16)
+        // The keyframe tag has only 19 bits for this partition. For every
+        // starting arithmetic range, sixteen DC luma/UV records take at most
+        // 55 renormalization bits. Reserve seven bytes per group plus space
+        // for the current block's longest mode paths and coder termination.
+        const remaining = (rows - row) * columns - column
+        // A pending record can select at most nine tree branches, each
+        // emitting at most one byte. Reserve 4 KiB for coefficient updates.
+        const usedHeader = entropy.training ? entropy.modes.length * 9 + 4096 : header.byteLength
+        const reserveHeader =
+          usedHeader + (segmented ? 18 : 7) * Math.ceil(remaining / 16) + 256 >
+          maxPredictionPartitionLength
+        const chromaOut = uPlane.origin + column * 8
+        prepareEdges(uPlane, chromaOut, 8, row, column)
+        prepareEdges(vPlane, chromaOut, 8, row, column)
+        const uDc = squareDc(uPlane, chromaOut, row, column, 8)
+        const vDc = squareDc(vPlane, chromaOut, row, column, 8)
+        // The first block has no reconstructed neighbors: its default DC
+        // predictor is middle gray. Seed the prediction planes from the source.
+        if (
+          (row !== 0 || column !== 0) &&
+          alpha &&
+          invisibleBlock(alpha, width, height, column * 16, row * 16)
+        ) {
+          storeDcEdges(yPlane, yOffset, 16, yPredictDc)
+          storeDcEdges(uPlane, chromaOut, 8, uDc)
+          storeDcEdges(vPlane, chromaOut, 8, vDc)
+          aboveModes.fill(0, column * 4, column * 4 + 4)
+          leftModes.fill(0)
+          scratch.ends.fill(0)
+          entropy.write(0, 0, smooth, scratch, left, aboveContext, remaining === 1)
+          continue
+        }
+        const yMode = reserveHeader
+          ? 0
+          : chooseLumaMode(
+              yPadded,
+              yStart,
+              paddedYWidth,
+              yPlane,
+              yOffset,
+              yPredictDc,
+              yAc,
+              graphic,
+              scores,
+            )
+        if (yMode !== blockPrediction) {
+          encodeLuma16(yPadded, yStart, paddedYWidth, yPlane, yOffset, yMode, yPredictDc, scratch)
+          const mapped = macroToSubMode[yMode] ?? 0
+          aboveModes.fill(mapped, column * 4, column * 4 + 4)
+          leftModes.fill(mapped)
+        } else {
+          encodeLuma4(
             yPadded,
             yStart,
             paddedYWidth,
             yPlane,
             yOffset,
-            yPredictDc,
-            yAc,
-            graphic,
-            scores,
+            row === 0,
+            column === columns - 1,
+            column,
+            aboveModes,
+            leftModes,
+            scratch,
           )
-      if (yMode !== blockPrediction) {
-        encodeLuma16(yPadded, yStart, paddedYWidth, yPlane, yOffset, yMode, yPredictDc, scratch)
-        const mapped = macroToSubMode[yMode] ?? 0
-        aboveModes.fill(mapped, column * 4, column * 4 + 4)
-        leftModes.fill(mapped)
-      } else {
-        encodeLuma4(
-          yPadded,
-          yStart,
-          paddedYWidth,
-          yPlane,
-          yOffset,
-          row === 0,
-          column === columns - 1,
-          column,
-          aboveModes,
-          leftModes,
+        }
+        const chromaStart = cBase + column * 8
+        for (let mode = 0; mode < 4; mode++)
+          scores[mode] = ((squareModeCost[mode] ?? 0) * uvAc * uvAc) / 64
+        scoreChromaModes(
+          scores,
+          uPadded,
+          chromaStart,
+          paddedCWidth,
+          uPlane,
+          chromaOut,
+          uvCosts,
+          uDc,
+        )
+        scoreChromaModes(
+          scores,
+          vPadded,
+          chromaStart,
+          paddedCWidth,
+          vPlane,
+          chromaOut,
+          uvCosts,
+          vDc,
+        )
+        let uvMode = 0
+        for (let mode = 1; mode < 4; mode++)
+          if ((scores[mode] ?? 0) < (scores[uvMode] ?? 0)) uvMode = mode
+        if (reserveHeader) uvMode = 0
+        encodeChroma(
+          uPadded,
+          chromaStart,
+          paddedCWidth,
+          uPlane,
+          chromaOut,
+          uvMode,
+          uDc,
+          256,
           scratch,
         )
+        encodeChroma(
+          vPadded,
+          chromaStart,
+          paddedCWidth,
+          vPlane,
+          chromaOut,
+          uvMode,
+          vDc,
+          320,
+          scratch,
+        )
+        entropy.write(yMode, uvMode, smooth, scratch, left, aboveContext, remaining === 1)
+        above[column] = aboveContext
       }
-      const chromaStart = cBase + column * 8
-      for (let mode = 0; mode < 4; mode++)
-        scores[mode] = ((squareModeCost[mode] ?? 0) * uvAc * uvAc) / 64
-      scoreChromaModes(scores, uPadded, chromaStart, paddedCWidth, uPlane, chromaOut, uvCosts, uDc)
-      scoreChromaModes(scores, vPadded, chromaStart, paddedCWidth, vPlane, chromaOut, uvCosts, vDc)
-      let uvMode = 0
-      for (let mode = 1; mode < 4; mode++)
-        if ((scores[mode] ?? 0) < (scores[uvMode] ?? 0)) uvMode = mode
-      if (reserveHeader) uvMode = 0
-      encodeChroma(uPadded, chromaStart, paddedCWidth, uPlane, chromaOut, uvMode, uDc, 256, scratch)
-      encodeChroma(vPadded, chromaStart, paddedCWidth, vPlane, chromaOut, uvMode, vDc, 320, scratch)
-      entropy.write(yMode, uvMode, smooth, scratch, left, aboveContext, remaining === 1)
-      above[column] = aboveContext
     }
   }
-  const firstPartition = header.finish()
-  if (firstPartition.length > maxPredictionPartitionLength)
-    throw invalidInput('VP8 prediction partition exceeds the frame tag')
-  const tokenPartition = entropy.tokens.finish()
-  const frameTag = new Uint8Array(10)
-  const tag = (firstPartition.length << 5) | 0x10
-  frameTag[0] = tag & 255
-  frameTag[1] = (tag >>> 8) & 255
-  frameTag[2] = tag >>> 16
-  frameTag.set([0x9d, 0x01, 0x2a], 3)
-  frameTag[6] = width & 255
-  frameTag[7] = width >>> 8
-  frameTag[8] = height & 255
-  frameTag[9] = height >>> 8
-  return { frameTag, firstPartition, tokenPartition }
+  const finish = () => {
+    const firstPartition = header.finish()
+    if (firstPartition.length > maxPredictionPartitionLength)
+      throw invalidInput('VP8 prediction partition exceeds the frame tag')
+    const tokenPartition = entropy.tokens.finish()
+    const frameTag = new Uint8Array(10)
+    const tag = (firstPartition.length << 5) | 0x10
+    frameTag[0] = tag & 255
+    frameTag[1] = (tag >>> 8) & 255
+    frameTag[2] = tag >>> 16
+    frameTag.set([0x9d, 0x01, 0x2a], 3)
+    frameTag[6] = width & 255
+    frameTag[7] = width >>> 8
+    frameTag[8] = height & 255
+    frameTag[9] = height >>> 8
+    return { frameTag, firstPartition, tokenPartition }
+  }
+  return { encodeBand, finish }
 }
 
 const clampChannel = (value: number): number => (value < 0 ? 0 : value > 255 ? 255 : value)
@@ -2101,6 +2168,10 @@ const uint24 = (data: Uint8Array, offset: number, value: number): void => {
 const uint32 = (data: Uint8Array, offset: number, value: number): void =>
   new DataView(data.buffer, data.byteOffset, data.byteLength).setUint32(offset, value, true)
 
+// Keep a following macroblock row for the transparent-block margin.
+const bandRows = 128
+const bufferedRows = bandRows + 16
+
 export class LossyWebpEncoder implements ImageEncoder {
   readonly #sink: ImageSink
   readonly #width: number
@@ -2110,16 +2181,19 @@ export class LossyWebpEncoder implements ImageEncoder {
   readonly #quality: number
   readonly #metadata: Readonly<PreservedMetadata> | undefined
   readonly #y: Uint8Array
-  readonly #u: Uint8Array | undefined
-  readonly #v: Uint8Array | undefined
+  readonly #u: Uint8Array
+  readonly #v: Uint8Array
   readonly #uAcc: Uint16Array | undefined
   readonly #vAcc: Uint16Array | undefined
   readonly #pendingRgb: Uint8Array | undefined
-  readonly #alpha: Uint8Array | undefined
+  readonly #alphaBand: Uint8Array | undefined
+  #alpha: Uint8Array | undefined
   readonly #kernel: WebpKernel | undefined
   #rgbaScratch: Uint8Array | undefined
+  #frame: ReturnType<typeof createVp8Frame> | undefined
+  #bandTop = 0
+  readonly #streaming: boolean
   #hasPendingRgb = false
-  #hasAlpha = false
   #expectedY = 0
   #finished = false
 
@@ -2131,6 +2205,7 @@ export class LossyWebpEncoder implements ImageEncoder {
     quality: number,
     metadata: Readonly<PreservedMetadata> | undefined,
     kernel?: WebpKernel,
+    lowMemory = false,
   ) {
     if (width > 0x3fff || height > 0x3fff)
       throw invalidInput('Lossy VP8 dimensions must fit in 14 bits')
@@ -2142,16 +2217,29 @@ export class LossyWebpEncoder implements ImageEncoder {
     if (this.#channels === 0) throw invalidInput(`WebP encoder does not support ${format} pixels`)
     this.#quality = quality
     this.#metadata = metadata
-    this.#y = new Uint8Array(width * height)
-    const chromaPixels = Math.ceil(width / 2) * Math.ceil(height / 2)
+    this.#streaming = lowMemory && height > bufferedRows
+    const capacity = this.#streaming ? bufferedRows : height
+    this.#y = new Uint8Array(width * capacity)
+    const chromaPixels = Math.ceil(width / 2) * Math.ceil(capacity / 2)
     const directRgb = this.#channels === 3 && kernel === undefined
-    this.#u = directRgb ? new Uint8Array(chromaPixels) : undefined
-    this.#v = directRgb ? new Uint8Array(chromaPixels) : undefined
-    this.#uAcc = directRgb ? undefined : new Uint16Array(chromaPixels)
-    this.#vAcc = directRgb ? undefined : new Uint16Array(chromaPixels)
+    this.#u = new Uint8Array(chromaPixels)
+    this.#v = new Uint8Array(chromaPixels)
+    const band = Math.ceil(width / 2) * Math.min(8, Math.ceil(height / 2))
+    this.#uAcc = directRgb ? undefined : new Uint16Array(band)
+    this.#vAcc = directRgb ? undefined : new Uint16Array(band)
     this.#pendingRgb = directRgb ? new Uint8Array(width * 3) : undefined
-    this.#alpha = format === 'rgba8' ? new Uint8Array(width * height) : undefined
+    this.#alphaBand = format === 'rgba8' ? new Uint8Array(width * Math.min(16, height)) : undefined
     this.#kernel = kernel
+  }
+
+  #flushBand(): void {
+    this.#frame ??= createVp8Frame(this.#width, this.#height, this.#y, this.#quality, bandRows)
+    this.#frame.encodeBand(bandRows, this.#u, this.#v, this.#alpha)
+    this.#y.copyWithin(0, bandRows * this.#width)
+    const offset = (bandRows >> 1) * Math.ceil(this.#width / 2)
+    this.#u.copyWithin(0, offset)
+    this.#v.copyWithin(0, offset)
+    this.#bandTop += bandRows
   }
 
   async write(block: PixelBlock): Promise<void> {
@@ -2173,12 +2261,24 @@ export class LossyWebpEncoder implements ImageEncoder {
       const u = this.#u
       const v = this.#v
       const pending = this.#pendingRgb
-      if (!u || !v || !pending) throw invalidInput('WebP encoder is missing RGB planes')
+      if (!pending) throw invalidInput('WebP encoder is missing RGB planes')
       let row = 0
       if (this.#hasPendingRgb) {
-        writeRgb8Pair(pending, 0, block.data, 0, this.#width, this.#expectedY - 1, this.#y, u, v)
+        writeRgb8Pair(
+          pending,
+          0,
+          block.data,
+          0,
+          this.#width,
+          this.#expectedY - this.#bandTop - 1,
+          this.#y,
+          u,
+          v,
+        )
         this.#hasPendingRgb = false
         row = 1
+        if (this.#streaming && this.#expectedY + row - this.#bandTop === bufferedRows)
+          this.#flushBand()
       }
       while (row + 1 < block.height) {
         writeRgb8Pair(
@@ -2187,12 +2287,14 @@ export class LossyWebpEncoder implements ImageEncoder {
           block.data,
           (row + 1) * block.stride,
           this.#width,
-          this.#expectedY + row,
+          this.#expectedY + row - this.#bandTop,
           this.#y,
           u,
           v,
         )
         row += 2
+        if (this.#streaming && this.#expectedY + row - this.#bandTop === bufferedRows)
+          this.#flushBand()
       }
       if (row < block.height) {
         pending.set(block.data.subarray(row * block.stride, row * block.stride + this.#width * 3))
@@ -2201,12 +2303,12 @@ export class LossyWebpEncoder implements ImageEncoder {
       this.#expectedY += block.height
       return
     }
-    if (this.#channels === 4) {
-      // Limit the copy used to extend colors into fully transparent pixels.
-      for (let row = 0; row < block.height; row += 16) {
-        const height = Math.min(16, block.height - row)
-        const start = row * block.stride
-        const data = block.data.subarray(start, start + (height - 1) * block.stride + rowBytes)
+    // Finish chroma sums every 16 rows, including blocks split on odd rows.
+    for (let row = 0; row < block.height; ) {
+      const height = Math.min(16 - (this.#expectedY & 15), block.height - row)
+      const start = row * block.stride
+      const data = block.data.subarray(start, start + (height - 1) * block.stride + rowBytes)
+      if (this.#channels === 4) {
         let hasTransparent = false
         for (let y = 0; y < height && !hasTransparent; y++)
           for (let x = 3; x < rowBytes; x += 4)
@@ -2219,33 +2321,37 @@ export class LossyWebpEncoder implements ImageEncoder {
           extendTransparentRows(data, this.#rgbaScratch, rowBytes, block.stride, height)
           this.#writeYuv(this.#rgbaScratch, rowBytes, height, chromaWidth)
         } else this.#writeYuv(data, block.stride, height, chromaWidth)
-      }
-    } else this.#writeYuv(block.data, block.stride, block.height, chromaWidth)
+      } else this.#writeYuv(data, block.stride, height, chromaWidth)
+      row += height
+    }
   }
 
   #writeYuv(data: Uint8Array, stride: number, height: number, chromaWidth: number): void {
+    const uAcc = this.#uAcc
+    const vAcc = this.#vAcc
+    if (!uAcc || !vAcc) throw invalidInput('WebP encoder is missing chroma accumulators')
+    const first = this.#expectedY & 15
+    const top = this.#expectedY - first
+    const yBand = this.#y.subarray((top - this.#bandTop) * this.#width)
+    const alphaBand = this.#alphaBand
+    let transparent = false
     const accelerated = this.#kernel?.vp8RgbToYuv420(
       data,
       stride,
       this.#width,
       height,
       this.#channels as 1 | 3 | 4,
-      this.#expectedY,
+      first,
     )
     if (accelerated) {
-      const uAcc = this.#uAcc
-      const vAcc = this.#vAcc
-      if (!uAcc || !vAcc) throw invalidInput('WebP encoder is missing chroma accumulators')
-      const pixelOffset = this.#expectedY * this.#width
-      this.#y.set(accelerated.y, pixelOffset)
-      if (this.#alpha && accelerated.alpha) {
-        this.#alpha.set(accelerated.alpha, pixelOffset)
-        if (!this.#hasAlpha) {
-          for (let i = 0; i < accelerated.alpha.length; i++) {
-            if (accelerated.alpha[i] !== 255) {
-              this.#hasAlpha = true
-              break
-            }
+      const pixelOffset = first * this.#width
+      yBand.set(accelerated.y, pixelOffset)
+      if (alphaBand && accelerated.alpha) {
+        alphaBand.set(accelerated.alpha, pixelOffset)
+        for (let i = 0; i < accelerated.alpha.length; i++) {
+          if (accelerated.alpha[i] !== 255) {
+            transparent = true
+            break
           }
         }
       }
@@ -2261,34 +2367,27 @@ export class LossyWebpEncoder implements ImageEncoder {
         uAcc.set(overlap ? accelerated.u.subarray(overlap) : accelerated.u, chromaOffset + overlap)
         vAcc.set(overlap ? accelerated.v.subarray(overlap) : accelerated.v, chromaOffset + overlap)
       }
+    } else if (alphaBand) {
+      transparent = writeRgbaYuv(
+        data,
+        stride,
+        this.#width,
+        height,
+        first,
+        yBand,
+        uAcc,
+        vAcc,
+        alphaBand,
+      )
     } else {
-      const uAcc = this.#uAcc
-      const vAcc = this.#vAcc
-      if (!uAcc || !vAcc) throw invalidInput('WebP encoder is missing chroma accumulators')
-      if (this.#alpha) {
-        const hasAlpha = writeRgbaYuv(
-          data,
-          stride,
-          this.#width,
-          height,
-          this.#expectedY,
-          this.#y,
-          uAcc,
-          vAcc,
-          this.#alpha,
-        )
-        this.#hasAlpha ||= hasAlpha
-        this.#expectedY += height
-        return
-      }
       for (let row = 0; row < height; row += 1) {
         for (let x = 0; x < this.#width; x += 1) {
           const source = row * stride + x * this.#channels
           const red = data[source] ?? 0
           const green = this.#channels === 1 ? red : (data[source + 1] ?? 0)
           const blue = this.#channels === 1 ? red : (data[source + 2] ?? 0)
-          const y = this.#expectedY + row
-          this.#y[y * this.#width + x] = clampByte(
+          const y = first + row
+          yBand[y * this.#width + x] = clampByte(
             ((66 * red + 129 * green + 25 * blue + 128) >> 8) + 16,
           )
           const chroma = (y >> 1) * chromaWidth + (x >> 1)
@@ -2300,40 +2399,48 @@ export class LossyWebpEncoder implements ImageEncoder {
         }
       }
     }
+    if (transparent && !this.#alpha) {
+      // Opaque RGBA needs no separate full-size ALPH plane.
+      this.#alpha = new Uint8Array(this.#width * this.#height)
+      this.#alpha.fill(255, 0, top * this.#width)
+    }
     this.#expectedY += height
+    const rows = first + height
+    if (rows !== 16 && this.#expectedY !== this.#height) return
+    if (this.#alpha && alphaBand)
+      this.#alpha.set(alphaBand.subarray(0, rows * this.#width), top * this.#width)
+    const offset = ((top - this.#bandTop) >> 1) * chromaWidth
+    const chromaRows = Math.ceil(rows / 2)
+    finalizeChroma(uAcc, this.#u, offset, this.#width, rows, chromaWidth, chromaRows)
+    finalizeChroma(vAcc, this.#v, offset, this.#width, rows, chromaWidth, chromaRows)
+    uAcc.fill(0)
+    vAcc.fill(0)
+    if (this.#streaming && this.#expectedY - this.#bandTop === bufferedRows) this.#flushBand()
   }
 
   async finish(): Promise<void> {
     if (this.#finished || this.#expectedY !== this.#height)
       throw invalidInput('WebP encoder received incomplete pixels')
     this.#finished = true
-    if (this.#hasPendingRgb && this.#pendingRgb && this.#u && this.#v) {
+    if (this.#hasPendingRgb && this.#pendingRgb) {
       writeRgb8Pair(
         this.#pendingRgb,
         0,
         undefined,
         0,
         this.#width,
-        this.#height - 1,
+        this.#height - this.#bandTop - 1,
         this.#y,
         this.#u,
         this.#v,
       )
       this.#hasPendingRgb = false
     }
-    const uAcc = this.#uAcc
-    const vAcc = this.#vAcc
-    const chromaWidth = Math.ceil(this.#width / 2)
-    const chromaHeight = Math.ceil(this.#height / 2)
-    const u = uAcc
-      ? finalizeChroma(uAcc, this.#width, this.#height, chromaWidth, chromaHeight)
-      : this.#u
-    const v = vAcc
-      ? finalizeChroma(vAcc, this.#width, this.#height, chromaWidth, chromaHeight)
-      : this.#v
-    if (!u || !v) throw invalidInput('WebP encoder is missing chroma planes')
-    const alpha = this.#hasAlpha ? this.#alpha : undefined
-    const vp8 = encodeVp8(this.#width, this.#height, this.#y, u, v, this.#quality, alpha)
+    const alpha = this.#alpha
+    const frame =
+      this.#frame ?? createVp8Frame(this.#width, this.#height, this.#y, this.#quality, this.#height)
+    frame.encodeBand(this.#height - this.#bandTop, this.#u, this.#v, alpha)
+    const vp8 = frame.finish()
     // ALPH header 1 selects VP8L compression with no filtering or level
     // reduction, so alpha stays exact. Raw alpha (header 0) is kept when
     // compression does not make it smaller.

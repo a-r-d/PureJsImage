@@ -108,6 +108,7 @@ const encode = async (
   lossless: boolean,
   effort?: number,
   quality = 80,
+  lowMemory = false,
 ): Promise<Uint8Array> => {
   const sink = new Uint8ArraySink()
   const encoder = await codec.createEncoder?.(sink, {
@@ -115,7 +116,7 @@ const encode = async (
     metadata: {},
     options: lossless
       ? { lossless: true, ...(effort === undefined ? {} : { effort }) }
-      : { quality },
+      : { quality, lowMemory },
     pixelFormat: 'rgba8',
     width: input.width,
   })
@@ -153,6 +154,16 @@ const codecWithArtifact = (
   ).accelerate(webpCodec)
 
 describe('Rust/WASM WebP accelerator', { timeout: 30_000 }, () => {
+  it.each(artifacts)(
+    'keeps $kind lossy YUV conversion identical across low-memory bands',
+    async ({ kind, url }) => {
+      const input = createRgbaFixture(57, 291)
+      const accelerated = codecWithArtifact(kind, url)
+      expect(await encode(accelerated, input, false, undefined, 80, true)).toEqual(
+        await encode(webpCodec, input, false, undefined, 80, true),
+      )
+    },
+  )
   it.each(artifacts)(
     'exports a bounded $kind module with the expected mode',
     async ({ kind, url }) => {

@@ -17,7 +17,7 @@ interface PngEncoderOptions {
   readonly palette: boolean
 }
 
-const encoderOptions = (options: unknown): PngEncoderOptions => {
+export const encoderOptions = (options: unknown): PngEncoderOptions => {
   if (!isRecord(options)) throw invalidInput('PNG encoder options must be an object')
   const level = options.compressionLevel ?? 6
   if (!Number.isInteger(level) || typeof level !== 'number' || level < 0 || level > 9) {
@@ -41,12 +41,21 @@ const uint32Bytes = (value: number): Uint8Array => {
 
 type ChunkWriter = Pick<ImageSink, 'write'>
 
-const writeChunk = async (sink: ChunkWriter, type: string, data: Uint8Array): Promise<void> => {
+export const writeChunk = async (
+  sink: ChunkWriter,
+  type: string,
+  data: Uint8Array,
+  sequence?: number,
+): Promise<void> => {
   const encodedType = typeBytes(type)
-  await sink.write(uint32Bytes(data.byteLength))
+  const prefix = sequence === undefined ? undefined : uint32Bytes(sequence)
+  await sink.write(uint32Bytes(data.byteLength + (prefix ? 4 : 0)))
   await sink.write(encodedType)
+  if (prefix) await sink.write(prefix)
   await sink.write(data)
-  await sink.write(uint32Bytes(crc32(encodedType, data)))
+  await sink.write(
+    uint32Bytes(prefix ? crc32(encodedType, prefix, data) : crc32(encodedType, data)),
+  )
 }
 
 interface PngChunk {
@@ -58,7 +67,7 @@ interface PngColorSignal extends PngChunk {
   readonly type: 'gAMA' | 'sRGB' | 'cICP'
 }
 
-const writeHeader = async (
+export const writeHeader = async (
   sink: ChunkWriter,
   width: number,
   height: number,
@@ -361,8 +370,8 @@ const writeShortInputBatch: DeflateInputBatch['write'] = (entries, write, done) 
   next()
 }
 
-class PngEncoder implements ImageEncoder {
-  readonly #sink: ChunkWriter
+export class PngEncoder implements ImageEncoder {
+  readonly #sink: ChunkWriter | undefined
   readonly #deflater: DeflateEncoder
   readonly #width: number
   readonly #height: number
@@ -376,7 +385,7 @@ class PngEncoder implements ImageEncoder {
   #finished = false
 
   constructor(
-    sink: ChunkWriter,
+    sink: ChunkWriter | undefined,
     deflater: DeflateEncoder,
     width: number,
     height: number,
@@ -471,7 +480,7 @@ class PngEncoder implements ImageEncoder {
         throw invalidInput(`PNG encoder received ${this.#expectedY} of ${this.#height} rows`)
       }
       await this.#deflater.finish()
-      await writeChunk(this.#sink, 'IEND', new Uint8Array())
+      if (this.#sink) await writeChunk(this.#sink, 'IEND', new Uint8Array())
     } finally {
       this.#releaseFilter()
     }

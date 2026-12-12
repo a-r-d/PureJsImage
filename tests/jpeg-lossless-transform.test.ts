@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import sharp from 'sharp'
 import { describe, expect, it, vi } from 'vitest'
 import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { createEvidenceSession } from '../src/evidence.ts'
@@ -132,6 +133,8 @@ const verifyCoefficients = (
   before: JpegCoefficientImage,
   after: JpegCoefficientImage,
   o: number,
+  mcuX = 0,
+  mcuY = 0,
 ) => {
   expect(after.progressive).toBe(false)
   expect(after.restartInterval).toBe(before.restartInterval)
@@ -146,6 +149,8 @@ const verifyCoefficients = (
     expect(output.verticalSampling).toBe(o >= 5 ? input.horizontalSampling : input.verticalSampling)
     const w = o >= 5 ? output.blocksPerColumnForMcu : output.blocksPerLineForMcu
     const h = o >= 5 ? output.blocksPerLineForMcu : output.blocksPerColumnForMcu
+    const origin =
+      mcuY * input.verticalSampling * input.blocksPerLineForMcu + mcuX * input.horizontalSampling
     const expected = new Int16Array(output.coefficients.length)
     for (let v = 0; v < 8; v++)
       for (let u = 0; u < 8; u++) {
@@ -159,7 +164,8 @@ const verifyCoefficients = (
           for (let x = 0; x < w; x++) {
             const [dx, dy] = destination(o, x, y, w, h)
             expected[(dy * output.blocksPerLineForMcu + dx) * 64 + dst] =
-              (input.coefficients[(y * input.blocksPerLineForMcu + x) * 64 + src] ?? 0) * sign
+              (input.coefficients[(origin + y * input.blocksPerLineForMcu + x) * 64 + src] ?? 0) *
+              sign
           }
       }
     assert.deepEqual(output.coefficients, expected)
@@ -347,6 +353,93 @@ describe('coefficient-preserving JPEG output', () => {
         orientation,
       )
     }
+  })
+
+  it.each(['400', '444', '422', '420'] as const)(
+    'crops %s coefficients before or after auto-orientation',
+    async (sampling) => {
+      for (const progressive of [false, true]) {
+        const bytes = await makeJpeg(96, 80, sampling, progressive)
+        const input = await parse(bytes)
+        const source = await library.open(oriented(bytes, 6))
+        const a = source.crop({ x: 16, y: 16, width: 48, height: 32 }).autoOrient()
+        const b = source.autoOrient().crop({ x: 32, y: 16, width: 32, height: 48 })
+        const output = await a.keepExif().jpeg(preserve).toBuffer()
+        assert.deepEqual(await b.keepExif().jpeg(preserve).toBuffer(), output)
+        const expected = { width: 32, height: 48, orientation: 1 }
+        expect(await b.keepExif().jpeg(preserve).metadata()).toMatchObject(expected)
+        expect(await (await library.open(output)).metadata()).toMatchObject(expected)
+        verifyCoefficients(
+          input,
+          await parse(output),
+          6,
+          sampling === '420' || sampling === '422' ? 1 : 2,
+          sampling === '420' ? 1 : 2,
+        )
+      }
+    },
+  )
+
+  it('matches a pixel crop decoded by libjpeg for full-resolution chroma', async () => {
+    const bytes = await makeJpeg(91, 69, '444', true)
+    const region = { x: 16, y: 8, width: 61, height: 45 }
+    const cropped = await (await library.open(bytes)).crop(region).jpeg(preserve).toBuffer()
+    const expected = await sharp(bytes)
+      .extract({ left: region.x, top: region.y, width: region.width, height: region.height })
+      .raw()
+      .toBuffer()
+    assert.deepEqual(await sharp(cropped).raw().toBuffer(), expected)
+  })
+
+  it('handles partial crop ends, reflected origins and explicit edge trimming', async () => {
+    const bytes = await makeJpeg(96, 80, '420')
+    const source = await library.open(bytes)
+    const input = await parse(bytes)
+    const crop = { x: 16, y: 16, width: 37, height: 29 }
+    const partial = source.crop(crop)
+    const output = await parse(await partial.jpeg(preserve).toBuffer())
+    expect([output.width, output.height]).toEqual([37, 29])
+    verifyCoefficients(input, output, 1, 1, 1)
+    verifyCoefficients(
+      input,
+      await parse(await source.flop().crop(crop).jpeg(preserve).toBuffer()),
+      2,
+      2,
+      1,
+    )
+    await expect(partial.flip().jpeg(preserve).toBuffer()).rejects.toThrow(/trimEdges/)
+    const trimmed = await parse(await partial.flip().jpeg(trim).toBuffer())
+    expect([trimmed.width, trimmed.height]).toEqual([37, 16])
+    verifyCoefficients(input, trimmed, 4, 1, 1)
+    const nested = source.flop().crop(crop).flop().crop({ x: 16, y: 0, width: 16, height: 16 })
+    verifyCoefficients(input, await parse(await nested.jpeg(trim).toBuffer()), 1, 4, 1)
+    await expect(
+      source
+        .crop({ ...crop, x: 64 })
+        .jpeg(preserve)
+        .toBuffer(),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    for (const origin of [
+      { x: 8, y: 16 },
+      { x: 16, y: 8 },
+    ]) {
+      await expect(
+        source
+          .crop({ ...crop, ...origin })
+          .jpeg(trim)
+          .metadata(),
+      ).rejects.toThrow(/MCU-aligned/)
+    }
+  })
+
+  it('swaps the alignment grid after a quarter turn on 4:2:2 input', async () => {
+    const bytes = await makeJpeg(96, 80, '422')
+    const image = (await library.open(bytes)).rotate(90)
+    const out = await image.crop({ x: 8, y: 16, width: 32, height: 32 }).jpeg(preserve).toBuffer()
+    verifyCoefficients(await parse(bytes), await parse(out), 6, 1, 5)
+    await expect(
+      image.crop({ x: 16, y: 8, width: 32, height: 32 }).jpeg(preserve).toBuffer(),
+    ).rejects.toThrow(/MCU-aligned/)
   })
 
   it('composes EXIF with explicit turns and handles full cycles without trimming', async () => {
@@ -538,7 +631,7 @@ describe('coefficient-preserving JPEG output', () => {
     for (const pipeline of [
       img.resize({ width: 8 }),
       img.rotate(45),
-      img.crop({ x: 0, y: 0, width: 16, height: 16 }),
+      img.crop({ x: 1, y: 0, width: 16, height: 16 }),
       img.jpeg(),
       img.sharpen(),
     ]) {

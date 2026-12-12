@@ -51,6 +51,7 @@ export interface GifStructure {
   readonly height: number
   /** NETSCAPE repeat count; 0 repeats forever. 1 when the file has no loop extension. */
   readonly loop: number
+  readonly loopIncludesFirstPlay: boolean
   readonly frames: readonly GifFrameDescriptor[]
 }
 
@@ -92,6 +93,7 @@ export const parseGif = (data: Uint8Array, limits: ImageLimits): GifStructure =>
   }
   const frames: GifFrameDescriptor[] = []
   let loop = 1
+  let loopIncludesFirstPlay = true
   let transparentIndex = -1
   let disposal = 0
   let delayCentiseconds = 0
@@ -120,6 +122,7 @@ export const parseGif = (data: Uint8Array, limits: ImageLimits): GifStructure =>
         byte(data, offset + 13) === 1
       ) {
         loop = littleEndian(data, offset + 14)
+        loopIncludesFirstPlay = false
         offset = skipSubBlocks(data, offset + 12)
       } else {
         offset = skipSubBlocks(data, offset)
@@ -181,7 +184,7 @@ export const parseGif = (data: Uint8Array, limits: ImageLimits): GifStructure =>
   }
   if (frames.length === 0) throw invalidInput('GIF contains no image frames')
   validateImageDimensions(width, height, frames.length, limits)
-  return { width, height, loop, frames }
+  return { width, height, loop, loopIncludesFirstPlay, frames }
 }
 
 // Interlaced GIF rows arrive in four passes. Returns the storage row of each display row.
@@ -431,6 +434,7 @@ class GifAnimationDecoder implements ImageAnimationDecoder {
   readonly pixelFormat = 'rgba8' as const
   readonly frameCount: number
   readonly loop: number
+  readonly loopIncludesFirstPlay: boolean
   readonly #data: Uint8Array
   readonly #structure: GifStructure
 
@@ -439,6 +443,7 @@ class GifAnimationDecoder implements ImageAnimationDecoder {
     this.height = structure.height
     this.frameCount = structure.frames.length
     this.loop = structure.loop
+    this.loopIncludesFirstPlay = structure.loopIncludesFirstPlay
     this.#data = data
     this.#structure = structure
   }

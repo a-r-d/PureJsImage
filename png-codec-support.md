@@ -106,10 +106,14 @@ have focused fixture or benchmark coverage.
 - [x] Zlib compression levels 0-9
 - [x] Adaptive per-row selection across filters 0-4 when compression is enabled
 - [x] Filter-0 output when compression level is 0
-- [x] Streaming, top-to-bottom `IDAT` output without a full-frame staging buffer
+- [x] Streaming, top-to-bottom `IDAT` output for still PNGs without a full-frame staging buffer
 - [x] CRC generation for every emitted chunk
 - [x] Public `image.png()` and `image.encode('png')` APIs
 - [x] Buffer and file sinks with cleanup of failed file output
+
+- [x] APNG output from APNG, GIF and WebP with `{ animated: true }` and `.png()`
+- [x] Preserve play counts, fractional delays and transparency, including frames
+  that clear pixels. Write one unchanged pixel for repeated frames.
 
 ### Planned for common output
 
@@ -117,7 +121,7 @@ have focused fixture or benchmark coverage.
 - [ ] 1-, 2-, and 4-bit grayscale or indexed output when the source permits it
 - [ ] Grayscale-alpha output without expanding grayscale to RGBA
 - [ ] Adam7 interlaced output
-- [ ] APNG encoding
+- [ ] Indexed APNG output and separate preview encoding
 - [ ] Configurable filter selection or filter strategy in addition to the
   current adaptive heuristic
 - [ ] Additional Deflate strategy and memory controls where they improve Lambda

@@ -7,6 +7,8 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 11, lossy WebP. WEBP-188 adds opt-in 144-row YUV storage. WEBP-186 bounds chroma sums to 16 rows and skips full alpha storage on opaque input.
+
 - December 11, 100 MP PNG resize. Reading RGBA words and reusing smaller blocks on wide inputs reduced median time by 24.07% and peak RSS by 14.33%. The 12 MP resize also improved and the transparent logo stayed neutral. [PNG-410 to PNG-424](#png-100-mp-downscale-december-11)
 
 - December 11, TypeScript progressive JPEG thumbnails. On the 12 MP to 1200 px workflow, median peak RSS fell 16.88% warm and 16.01% cold. Time fell 8.56% warm and 5.96% cold. All output bytes matched. Baseline resize stayed neutral. [JPEG-486 to JPEG-491](#progressive-jpeg-thumbnail-memory-december-11)
@@ -16381,3 +16383,85 @@ npm run browser:test -- browser-tests/compatibility.pw.ts --grep 'Lanczos3|prese
 npm run typecheck:lanes
 npm run check
 ```
+
+## December 11, 2026. Lossy WebP encoding memory
+
+Base 5a38b348, Node 24.16.0. Figures below give median/MAD/IQR/CV%,
+then the paired median delta and wins. Cold profiling on the full 4000×3000
+tundra JPEG took 1712 ms at 134.12 MiB peak RSS. The RGB encoder kept 18 MB
+of YUV. RGBA allocated 36 MB at this size before alpha compression, even
+for fully opaque input. See .tmp/hillclimb/webp186/profile.jsonl.
+
+- WEBP-186, 2026-12-12T00:57:26Z. logo-to-webp-lossy, memory.
+  Candidate ec21bd9208, src/codecs/webp-lossy-encode.ts. Finalize chroma
+  every 16 rows and defer ALPH allocation until a nonopaque sample.
+  Wall ms 37.37/1.52/2.42/6.00 → 36.09/0.75/1.54/4.64, −3.80%, 5/7.
+  RSS MiB 98.77/0.58/1.09/0.79 → 98.01/0.73/1.05/0.79, −1.16%, 6/7.
+  Hashes and protected metrics matched. Promising, retained for the exact
+  buffer reduction. No material timing claim. Artifact
+  .tmp/hillclimb/2026-12-12T00-57-26-547Z/comparison.json.
+
+- WEBP-187, 2026-12-12T00:59:37Z. 4000×3000 tundra JPEG → full WebP q80,
+  memory. WEBP-186 plus the draft lowMemory option in webp-lossy-encode.ts,
+  webp.ts and pipeline.ts, sampling the first 128 rows with 16 rows of lookahead.
+  Seven alternating pairs per mode vs 5a38b348 in .tmp/hillclimb/webp186/pairs.jsonl.
+  Cold wall ms 1666.84/2.42/17.79/1.19 → 1815.19/21.49/112.36/2.74, +9.95%, 0/7.
+  RSS MiB 131.70/1.27/3.36/1.32 → 118.47/1.73/2.33/1.29, −9.35%, 7/7.
+  Warm wall ms 1708.74/29.64/90.46/2.75 → 1882.03/16.65/67.36/2.02, +11.27%, 0/7.
+  RSS MiB 133.74/0.07/0.18/0.59 → 118.96/0.67/1.77/0.81, −11.04%, 7/7.
+  Independent Sharp decode PSNR 35.07 → 34.96 dB, bytes 2555206 → 2514072.
+  Rejected for speed. Revisit the sampling policy. A changed lossy bitstream is
+  only eligible as a separate opt-in setting, never a default-path speed claim.
+
+- WEBP-188, 2026-12-12T01:01:58Z. Same separate lowMemory q80 setting
+  and full 12 MP workload, encoder blob cab01dfd62 vs 5a38b348. The first
+  band sampled 582 changing pairs compared to 1691 across the photograph.
+  Use a neutral segment prior and require fewer changing pairs to classify
+  graphics. Cold wall ms 1697.11/19.82/50.06/1.79 → 1689.73/10.56/25.60/0.81,
+  −0.54%, 5/7. RSS MiB 134.24/0.96/2.85/1.23 → 119.19/0.42/1.43/0.77,
+  −10.50%, 7/7. Warm wall ms 1731.39/12.23/32.62/1.10 → 1721.69/19.76/46.90/5.58,
+  +0.15%, 3/7. RSS MiB 133.66/0.20/0.95/0.57 → 120.21/1.36/2.93/1.25,
+  −10.65%, 7/7. End-minus-start ArrayBuffers 33.45 → 16.51 MiB cold and
+  33.45 → 17.48 warm. 7.07 → 7.10 MP/s cold, 6.93 → 6.97 warm.
+  Sharp decoded the same pixels on this photo (35.07 dB). The new setting
+  wrote 2556092 vs 2555206 bytes, +0.035%. It can change pixels on other
+  sources, so keep this as an explicit option, outside the byte-exact default
+  benchmark. Material memory reduction for this setting, no speed claim.
+  Artifact .tmp/hillclimb/webp186/second.jsonl. Alternate separate Node
+  processes with --expose-gc, zero or two warmups with stable ArrayBuffers,
+  read the same tundra-4000x3000 JPEG before timing, measure open through
+  webp({quality:80, lowMemory}).toBuffer(), and record /proc/self/status VmHWM.
+
+- WEBP-189, 2026-12-12T01:04:07Z. Default jpeg-to-webp-lossy memory guard.
+  5a38b348 vs 8027a3dbd9 (WEBP-188, including separate webp-input.ts
+  and webp-frame-input.ts for decode-only readers). Wall ms 453.70/3.10/9.04/2.13
+  → 453.14/3.87/16.76/2.20, +0.39%, 3/7. RSS MiB 113.20/0.52/0.83/1.57
+  → 113.68/0.49/1.47/1.16, +0.36%, 2/7. Neutral guard. Exact hashes,
+  sizes, support and protected metrics match, retain. Artifact
+  .tmp/hillclimb/2026-12-12T01-04-07-353Z/comparison.json.
+  Reproduce WEBP-186 and WEBP-189 with
+  `npm run bench:hillclimb -- --suite web --profile webp --goal memory --base-ref 5a38b348 --workload logo-to-webp-lossy`
+  or substitute `jpeg-to-webp-lossy`.
+
+To compare the two settings on the current build, run these commands on Linux.
+For the original WEBP-188 comparison, run the default trials against a build of
+5a38b348 with the same probe. Use seven pairs per mode, reversing the trial
+order for even pairs. The probe prints one JSON record per process, including
+the decoded pixel hash from Sharp after the memory measurement.
+
+```sh
+npm run fixtures:prepare -- tundra-4000x3000
+npm run build
+node --expose-gc benchmark/scripts/measure-webp-memory.ts default cold
+node --expose-gc benchmark/scripts/measure-webp-memory.ts lowMemory cold
+node --expose-gc benchmark/scripts/measure-webp-memory.ts default warm
+node --expose-gc benchmark/scripts/measure-webp-memory.ts lowMemory warm
+```
+
+Final verification against 5a38b348 covered 99 more cases. The default encoder
+matched every byte for gray, RGB and RGBA, at qualities 1, 69 and 100, with
+widths from 1 to 101 and heights around the 144-row and later band boundaries.
+Low-memory output matched across different input row splits and Sharp decoded
+all 99 with exact alpha. The WebP corpus had 223 passes and two unsupported
+inputs. The corpus checks decoding and PNG output, separately from these
+lossy encoder comparisons.

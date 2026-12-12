@@ -6,6 +6,8 @@ import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { pngCodec } from '../src/codecs/png.ts'
 import { defaultImageLimits } from '../src/limits.ts'
+import { nodeRuntime } from '../src/node-runtime.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
 import { HostileSource } from './hostile-source.ts'
 import { Image } from './image-library.ts'
 
@@ -198,6 +200,23 @@ describe('APNG', () => {
     expect(pixels.digest('hex')).toBe(digest)
   })
 
+  it.each(cases)(
+    're-encodes %s with the original frame pixels and timing',
+    async (name, loop, delays, digest) => {
+      const bytes = await (await Image.open(fixture(name), { animated: true })).png().toBuffer()
+      const decoder = await animation(bytes)
+      expect(decoder.loop).toBe(loop)
+      const pixels = createHash('sha256')
+      const times: number[] = []
+      for await (const frame of decoder.frames()) {
+        times.push(frame.durationMs)
+        for await (const block of frame.decode()) pixels.update(block.data)
+      }
+      expect(times).toEqual(delays)
+      expect(pixels.digest('hex')).toBe(digest)
+    },
+  )
+
   it.each(['bad_sequence', 'frame_out_of_bounds', 'missing_actl', 'no_fdat', 'truncated_fdat'])(
     'rejects %s',
     async (name) => {
@@ -217,7 +236,11 @@ describe('APNG', () => {
     expect(await pixel(1)).toEqual([0, 0, 255, 255])
     await expect(pixel(2)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
     const animated = await Image.open(bytes, { animated: true })
-    await expect(animated.png().toBuffer()).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+    const resized = await animated.resize({ width: 8 }).png().toBuffer()
+    expect((await animation(resized)).frameCount).toBe(2)
+    const still = PNG.sync.read(resized)
+    expect(still.width).toBe(8)
+    expect([...still.data.subarray(0, 4)]).toEqual([255, 0, 0, 255])
   })
 
   it.each(['loop_once', 'loop_3times', 'loop_infinite', 'variable_delay', 'offset_frames'])(
@@ -379,6 +402,11 @@ it('preserves 16-bit samples and uses the animation instead of a separate poster
   }
   const output = await (await Image.open(input, { animated: true })).png().toBuffer()
   expect(output[24]).toBe(16)
+  const roundtrip = await animation(output)
+  for await (const frame of roundtrip.frames()) {
+    expect(frame.durationMs).toBeCloseTo(1000 / 3)
+    for await (const block of frame.decode()) expect([...block.data]).toEqual(pixel)
+  }
   expect([...PNG.sync.read(output).data]).toEqual([18, 69, 137, 205])
 })
 
@@ -451,4 +479,76 @@ it('keeps animation decoding and selection available with an explicit PNG accele
   if (!last) throw new Error('Missing frame decoder')
   const expected = PNG.sync.read(await (await Image.open(bytes, { frame: 4 })).png().toBuffer())
   for await (const block of last.decode()) expect(expected.data.equals(block.data)).toBe(true)
+})
+
+it.each(['gray8', 'gray16', 'rgb8', 'rgb16', 'rgba8', 'rgba16'] as const)(
+  'writes %s APNG frames with padded strides',
+  async (pixelFormat) => {
+    const sink = new Uint8ArraySink()
+    const encoder = await pngCodec.createAnimationEncoder?.(sink, {
+      width: 3,
+      height: 2,
+      frameCount: 2,
+      options: {},
+      pixelFormat,
+      runtime: nodeRuntime,
+    })
+    if (!encoder) throw new Error('Missing PNG animation encoder')
+    const channels = pixelFormat.startsWith('gray') ? 1 : pixelFormat.startsWith('rgba') ? 4 : 3
+    const deep = pixelFormat.endsWith('16')
+    const bpp = channels * (deep ? 2 : 1)
+    const stride = bpp * 3 + 4
+    const data = new Uint8Array(stride * 2)
+    for (const n of [0, 1]) {
+      data.fill(255, stride + 2 * bpp, stride + (2 + n) * bpp)
+      const frame = await encoder.frame({ durationMs: 20 })
+      await frame.write({ x: 0, y: 0, width: 3, height: 2, stride, format: pixelFormat, data })
+      await frame.finish()
+    }
+    await encoder.finish()
+    const bytes = sink.toUint8Array()
+    expect(bytes[24]).toBe(deep ? 16 : 8)
+    expect(bytes[25]).toBe(channels === 1 ? 0 : channels === 3 ? 2 : 6)
+    const png = await (await Image.open(bytes, { frame: 1 })).png().toBuffer()
+    expect([...PNG.sync.read(png).data.subarray(-8)]).toEqual([
+      0,
+      0,
+      0,
+      channels === 4 ? 0 : 255,
+      255,
+      255,
+      255,
+      255,
+    ])
+  },
+)
+
+it('rejects incomplete APNG output and invalid frame rows', async () => {
+  const sink = new Uint8ArraySink()
+  const request = {
+    width: 3,
+    height: 2,
+    pixelFormat: 'rgba8',
+    options: {},
+    runtime: nodeRuntime,
+  } as const
+  const create = pngCodec.createAnimationEncoder
+  if (!create) throw new Error('Missing PNG animation encoder')
+  await expect(create(sink, request)).rejects.toThrow(/frame count/)
+  expect(sink.toUint8Array()).toHaveLength(0)
+  const encoder = await create(sink, { ...request, frameCount: 2 })
+  const frame = await encoder.frame({ durationMs: 20 })
+  await expect(
+    frame.write({
+      format: 'rgba8',
+      x: 0,
+      y: 1,
+      width: 3,
+      height: 1,
+      stride: 12,
+      data: new Uint8Array(12),
+    }),
+  ).rejects.toThrow(/ordered/)
+  await expect(frame.finish()).rejects.toThrow(/Incomplete/)
+  await expect(encoder.finish()).rejects.toThrow(/Incomplete/)
 })

@@ -1,7 +1,17 @@
 import { throwIfAborted } from '../abort.ts'
-import type { DecodeRequest } from '../codec.ts'
+import type { AnimationEncodeRequest, DecodeRequest } from '../codec.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
+
+// APNG and WebP count the first play. GIF stores repeats after the first play.
+// Zero means infinite playback in all three formats.
+export const animationPlayCount = ({
+  loop = 0,
+  loopIncludesFirstPlay,
+}: AnimationEncodeRequest): number => {
+  if (!Number.isSafeInteger(loop) || loop < 0) throw invalidInput('Invalid animation loop count')
+  return loop === 0 || loopIncludesFirstPlay ? loop : loop + 1
+}
 
 const channelsFor = (format: PixelFormat): number => {
   if (format === 'rgba8') return 4

@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
+import { createWebpEncoder } from '../src/codecs/webp.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
 
 import { Image } from './image-library.ts'
 
@@ -325,5 +327,63 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     }
     const ours = PNG.sync.read(await (await Image.open(encoded)).png().toBuffer())
     expect(psnr(decoded, ours.data)).toBeGreaterThan(35)
+  })
+})
+
+describe('lossy WebP band storage', () => {
+  it.each(['rgb8', 'rgba8', 'gray8'] as const)(
+    'handles odd block splits and independent %s streams',
+    async (format) => {
+      const width = 33
+      const height = 417
+      const channels = format === 'gray8' ? 1 : format === 'rgb8' ? 3 : 4
+      const stride = width * channels + 7
+      const encode = async (quality: number, step: number) => {
+        const sink = new Uint8ArraySink()
+        const encoder = await createWebpEncoder(sink, {
+          width,
+          height,
+          pixelFormat: format,
+          options: { quality, lowMemory: true },
+        })
+        const data = new Uint8Array(stride * step)
+        for (let y = 0; y < height; y += step) {
+          const count = Math.min(height - y, step)
+          for (let row = 0; row < count; row++)
+            for (let x = 0; x < width; x++) {
+              const offset = row * stride + x * channels
+              for (let c = 0; c < channels; c++)
+                data[offset + c] =
+                  c === 3 ? (row + y < 300 ? 255 : 99) : ((row + y) >>> 2) + x + c * 16
+            }
+          await encoder.write({ x: 0, y, width, height: count, format, stride, data })
+          data.fill(0)
+        }
+        await encoder.finish()
+        return sink.toUint8Array()
+      }
+      const [a, b] = await Promise.all([encode(80, 13), encode(60, 1)])
+      expect(a).toEqual(await encode(80, height))
+      expect(b).toEqual(await encode(60, 143))
+      const pixels = await sharpRgba(a)
+      expect(pixels.length).toBe(width * height * 4)
+      for (const y of [0, 127, 128, 143, 144, 255, 256, 299, 300, 416]) {
+        const i = y * width * 4
+        expect(Math.abs((pixels[i] ?? 0) - (y >>> 2))).toBeLessThan(14)
+        expect(pixels[i + 3]).toBe(format === 'rgba8' && y >= 300 ? 99 : 255)
+      }
+    },
+  )
+  it('accepts lowMemory only for lossy WebP and preserves alpha across bands', async () => {
+    const png = oddRgba()
+    const image = await Image.open(png)
+    expect(() => image.webp({ lowMemory: true, lossless: true })).toThrow(/lossy/)
+    expect(() => image.encode('webp', { lowMemory: true, lossless: true })).toThrow(/lossy/)
+    const output = await image.webp({ lowMemory: true }).toBuffer()
+    expect(sha256(await image.encode('webp', { lowMemory: true }).toBuffer())).toBe(sha256(output))
+    const rgba = await sharpRgba(output)
+    expect(rgba.filter((_, i) => i % 4 === 3)).toEqual(
+      PNG.sync.read(Buffer.from(png)).data.filter((_, i) => i % 4 === 3),
+    )
   })
 })

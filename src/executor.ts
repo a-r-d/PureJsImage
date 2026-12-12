@@ -553,6 +553,7 @@ const executeAnimatedPipeline = async (
         options: output.options,
         runtime: context.runtime,
         limits: context.limits,
+        frameCount: decoder.frameCount,
         loop: decoder.loop,
         ...(decoder.loopIncludesFirstPlay && { loopIncludesFirstPlay: true }),
         ...abortOptions,

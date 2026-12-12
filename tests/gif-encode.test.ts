@@ -1,5 +1,6 @@
 import { GifReader, GifWriter } from 'omggif'
 import { PNG } from 'pngjs'
+import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
 import { encodeGifAnimation, openGifAnimation } from '../src/codec-entries/gif.ts'
@@ -244,9 +245,12 @@ describe('Animated GIF', () => {
   it('keeps animation requests explicit', async () => {
     const input = syntheticAnimatedGif()
     await expect((await Image.open(input)).png().toBuffer()).rejects.toThrow(/animated: true/)
-    await expect((await Image.open(input, { animated: true })).png().toBuffer()).rejects.toThrow(
-      /png animation encoding is not implemented/,
-    )
+    const apng = await (await Image.open(input, { animated: true })).png().toBuffer()
+    expect((await (await Image.open(apng)).metadata()).frames).toBe(12)
+    const selected = await (await Image.open(apng, { frame: 10 })).png().toBuffer()
+    expect(
+      same(PNG.sync.read(selected).data, composite(input).frames[10] ?? new Uint8Array()),
+    ).toBe(true)
     await expect(Image.open(input, { animated: true, frame: 0 })).rejects.toThrow(/combined/)
     await expect(
       Image.open(input, { frame: 12 }).then((image) => image.png().toBuffer()),
@@ -256,3 +260,53 @@ describe('Animated GIF', () => {
     expect(PNG.sync.read(png).width).toBe(3)
   })
 })
+
+it.each([
+  [undefined, 1],
+  [0, 0],
+  [1, 2],
+  [3, 4],
+  [65535, 65536],
+] as const)(
+  'preserves GIF repeat count %s across APNG and WebP and keeps duplicate delays',
+  async (loop, plays) => {
+    const data = new Uint8Array(1024)
+    const writer = new GifWriter(data, 8, 8, {
+      palette: [0, 0xff0000, 1, 2, 3, 4, 5, 6],
+      ...(loop === undefined ? {} : { loop }),
+    })
+    writer.addFrame(0, 0, 8, 8, new Array<number>(64).fill(0), { delay: 5 })
+    writer.addFrame(5, 3, 1, 1, [1], { delay: 12 })
+    writer.addFrame(5, 3, 1, 1, [1], { delay: 7 })
+    const image = await Image.open(data.subarray(0, writer.end()), { animated: true })
+    const png = await image.png({ compressionLevel: 0 }).toBuffer()
+    expect(png.readUInt32BE(png.indexOf('acTL') + 8)).toBe(plays)
+    if (plays <= 65535) {
+      const webp = await image.webp({ lossless: true }).toBuffer()
+      expect((await sharp(webp, { animated: true }).metadata()).loop).toBe(plays)
+    } else {
+      await expect(image.webp({ lossless: true }).toBuffer()).rejects.toThrow(/WebP loop/)
+      const overridden = await image.webp({ lossless: true, loop: 2 }).toBuffer()
+      expect((await sharp(overridden, { animated: true }).metadata()).loop).toBe(2)
+    }
+    let offset = 8
+    const rectangles: number[][] = []
+    while (offset < png.length) {
+      const size = png.readUInt32BE(offset)
+      if (png.toString('ascii', offset + 4, offset + 8) === 'fcTL') {
+        const start = offset + 12
+        const delay = (1000 * png.readUInt16BE(start + 16)) / png.readUInt16BE(start + 18)
+        rectangles.push([...[0, 4, 8, 12].map((n) => png.readUInt32BE(start + n)), delay])
+      }
+      offset += 12 + size
+    }
+    expect(rectangles).toEqual([
+      [8, 8, 0, 0, 50],
+      [1, 1, 5, 3, 120],
+      [1, 1, 0, 0, 70],
+    ])
+    const last = await (await Image.open(png, { frame: 2 })).png().toBuffer()
+    const i = (3 * 8 + 5) * 4
+    expect([...PNG.sync.read(last).data.subarray(i, i + 4)]).toEqual([255, 0, 0, 255])
+  },
+)

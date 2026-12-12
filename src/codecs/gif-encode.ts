@@ -31,7 +31,7 @@ export const gifEncoderSettings = (
   if (typeof dither !== 'number' || !Number.isFinite(dither) || dither < 0 || dither > 1) {
     throw invalidInput('GIF dither must be a number from 0 to 1')
   }
-  // APNG counts plays. GIF counts repeats and omits NETSCAPE for a single play.
+  // APNG and WebP count plays. GIF counts repeats and omits NETSCAPE for a single play.
   if (includesFirstPlay && sourceLoop === 1 && options.loop === undefined)
     return { dither, loop: undefined }
   const loop = options.loop ?? (includesFirstPlay && sourceLoop > 0 ? sourceLoop - 1 : sourceLoop)

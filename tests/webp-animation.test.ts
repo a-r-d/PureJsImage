@@ -81,6 +81,11 @@ describe('Animated WebP decoding', () => {
     const decoded = await ourFrames(input)
 
     expect(decoded.animation.loop).toBe(2)
+    const animated = await Image.open(input, { animated: true })
+    const apng = await animated.png().toBuffer()
+    expect(apng.readUInt32BE(apng.indexOf('acTL') + 8)).toBe(2)
+    const gif = await animated.gif().toBuffer()
+    expect((await sharp(gif, { animated: true }).metadata()).loop).toBe(2)
     expect(decoded.durations).toEqual(frames.map((frame) => frame.durationMs))
     expect(decoded.frames).toHaveLength(reference.length)
     for (const [index, frame] of reference.entries()) {
@@ -116,9 +121,10 @@ describe('Animated WebP decoding', () => {
     await expect((await Image.open(input, { frame: 12 })).png().toBuffer()).rejects.toThrow(
       /does not exist/,
     )
-    await expect((await Image.open(input, { animated: true })).png().toBuffer()).rejects.toThrow(
-      /png animation encoding is not implemented/,
-    )
+    const apng = await (await Image.open(input, { animated: true })).png().toBuffer()
+    expect((await (await Image.open(apng)).metadata()).frames).toBe(12)
+    const selected = await (await Image.open(apng, { frame: 10 })).png().toBuffer()
+    expect(same(PNG.sync.read(selected).data, reference[10] ?? new Uint8Array())).toBe(true)
   })
 
   it('treats a still WebP as one frame', async () => {
@@ -138,6 +144,26 @@ describe('Animated WebP decoding', () => {
 })
 
 describe('Animated WebP encoding', () => {
+  it('supports lowMemory on lossy animation frames', async () => {
+    const frames = syntheticFrames(64, 192, 3)
+    const encode = async (lossless: boolean) => {
+      const chunks: Uint8Array[] = []
+      for await (const chunk of encodeWebpAnimation(frames, {
+        width: 64,
+        height: 192,
+        lowMemory: true,
+        lossless,
+      }))
+        chunks.push(chunk)
+      return Buffer.concat(chunks)
+    }
+    await expect(encode(true)).rejects.toThrow(/requires lossy/)
+    const output = await encode(false)
+    expect(await libwebpFrames(output)).toHaveLength(3)
+    const image = await Image.open(output, { animated: true })
+    expect(await libwebpFrames(await image.webp({ lowMemory: true }).toBuffer())).toHaveLength(3)
+  })
+
   it('writes lossless frames that libwebp decodes exactly', async () => {
     const frames = syntheticFrames(64, 32, 6)
     const chunks: Uint8Array[] = []

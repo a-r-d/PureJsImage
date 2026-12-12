@@ -195,6 +195,8 @@ export interface ImageAnimationDecoder {
 }
 
 export interface AnimationEncodeRequest extends EncodeRequest {
+  /** Known before writing the first frame. Required for APNG headers. */
+  readonly frameCount?: number
   /** Source loop count, used when the encoder options do not set one. */
   readonly loop?: number
   readonly loopIncludesFirstPlay?: boolean

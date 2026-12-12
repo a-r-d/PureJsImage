@@ -1,4 +1,4 @@
-import { webpCodec } from '../../codecs/webp.ts'
+import { webpRasterInput } from '../../codecs/webp-input.ts'
 import { createImageCodecScientificReader } from '../image-codec-reader.ts'
 import type { ScientificReaderDescriptor } from '../reader.ts'
 
@@ -19,5 +19,5 @@ export const webpReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
 
 export const webpReader = createImageCodecScientificReader({
   descriptor: webpReaderDescriptor,
-  codec: webpCodec,
+  codec: webpRasterInput,
 })

@@ -89,7 +89,7 @@ export interface ImageOpenOptions extends AbortOptions {
   readonly limits?: ImageLimitOptions
   readonly frame?: number
   /**
-   * Process every frame of an APNG, GIF or WebP and write an animated GIF or WebP. Crop, resize, rotate,
+   * Process every frame of an APNG, GIF or WebP and write an APNG, GIF or WebP. Crop, resize, rotate,
    * flip and flop apply to each frame. Formats without animation support decode as usual.
    */
   readonly animated?: boolean
@@ -520,17 +520,8 @@ export class Image<Input, Output extends Uint8Array> {
         }),
       )
     }
-    return this.#append(
-      createWebpEncodeOperation({
-        ...('lossless' in options && options.lossless !== undefined
-          ? { lossless: options.lossless }
-          : {}),
-        ...('quality' in options && options.quality !== undefined
-          ? { quality: options.quality }
-          : {}),
-        ...('loop' in options && options.loop !== undefined ? { loop: options.loop } : {}),
-      }),
-    )
+    if (args[0] === 'webp') return this.webp(args[1])
+    throw unsupportedOperation('Unknown output format')
   }
 
   avif(options: AvifEncodeOptions = {}): Image<Input, Output> {
