@@ -6,6 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Add a recipe that makes a wide logo and a square padded PNG from one source image.
 - Rank similar photos with `perceptualHash()` and `hammingDistance()` from
   `purejsimage/similarity`. Try the comparison in the browser.
 - Measure text layout and wrapping with `measureText()` from `purejsimage/text`.
