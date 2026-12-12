@@ -129,7 +129,7 @@
       "bytes": 10863086,
       "productionPackageCount": 1
     },
-    "packageVersion": "0.20.0",
+    "packageVersion": "0.21.0",
     "scientificPlatform": {
       "brotliBytes": 60222,
       "gzipBytes": 71111,

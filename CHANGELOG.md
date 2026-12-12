@@ -4,8 +4,32 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-12
+
 ### Added
 
+- Use `fromRaw()` and `toRaw()` for gray, RGB and RGBA pixels in 8-bit, 16-bit
+  or float32 buffers. The browser entry also supports `fromImageData()`,
+  `fromCanvas()` and `toImageData()` for 8-bit sRGB pixels.
+- Run crop, resize and encode jobs in a dedicated Web Worker with `purejsimage/worker`.
+  The client supports cancellation, progress and a bounded queue. Byte inputs are
+  copied by default. Opting into transfer detaches the whole buffer on acceptance.
+- Use `purejsimage/variants` to make several sizes and formats from one still image.
+  JPEG thumbnails can reserve a working memory budget. `purejsimage/encode-to-size`
+  searches for a JPEG or lossy WebP that fits a byte limit.
+- Position a cover crop around a focal point, pick a region with `smartCrop()`
+  or remove transparent borders with `trimTransparent()` from `purejsimage/smart-crop`.
+- Read APNG frames and convert animations between PNG, GIF and WebP. Open an APNG
+  with `{ animated: true }` for the animation or `{ frame: 0 }` for its first frame.
+  The default image can be a separate preview.
+- Compare lossless PNG filters with `png({ optimize: true })` or opt into lossy
+  palette reduction with `quantize`. Quantization holds the input samples and
+  uses one palette for all frames of an APNG.
+- Crop a JPEG on its block grid with `preserveCoefficients: true` to avoid
+  another round of compression.
+- Lossy WebP supports `lowMemory` to bound YUV row storage and `effort: 6` to
+  search more predictors and adjust quantization. Each can change the output.
+  The default encoder keeps its previous output.
 - `jpeg({ optimize: true })` writes smaller JPEGs at the same visual quality. It weights
   quantization by frequency, picks quantization for graphics from the first rows, reduces ringing
   beside sharp strokes, lowers small coefficients when longer zero runs save enough bits, and
@@ -19,6 +43,10 @@ All notable changes to PureJsImage are documented in this file.
   accelerator leaves this mode to the TypeScript encoder.
 
 ### Changed
+
+- Progressive JPEG thumbnails use less memory for coefficients. Large RGBA
+  downscales reuse released PNG blocks. AVIF decoding reuses work in restoration,
+  inverse transforms and arithmetic decoding.
 
 Speeds below are paired medians against 0.20.0 on an idle machine.
 
@@ -50,9 +78,12 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 
 ### Testing, CI and docs
 
+- Added reproducible comparisons for multi-size uploads, byte-limited attachments,
+  transparent screenshots, browser responsiveness and WebP at matched visual quality.
 - The JPEG chart on the website's `/quality/` page includes the optimized encoder.
 - The OME-Zarr viewer turns off its label controls while a store reopens, so a label picked during
-  the reopen is no longer lost. Its browser test now waits on counters and held tile requests
+  the reopen is no longer lost. Reset cancels queued screen updates so they cannot restart tile
+  requests after the counters clear. The browser test now waits on counters and held tile requests
   instead of a short-lived loading marker, which made it fail at random in WebKit.
 
 ## [0.20.0] - 2026-12-06
@@ -2313,4 +2344,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.18.0]: https://github.com/a-r-d/PureJsImage/compare/v0.17.0...v0.18.0
 [0.19.0]: https://github.com/a-r-d/PureJsImage/compare/v0.18.0...v0.19.0
 [0.20.0]: https://github.com/a-r-d/PureJsImage/compare/v0.19.0...v0.20.0
-[Unreleased]: https://github.com/a-r-d/PureJsImage/compare/v0.20.0...HEAD
+[0.21.0]: https://github.com/a-r-d/PureJsImage/compare/v0.20.0...v0.21.0
+[Unreleased]: https://github.com/a-r-d/PureJsImage/compare/v0.21.0...HEAD

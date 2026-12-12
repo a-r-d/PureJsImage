@@ -427,6 +427,8 @@ test('opens, measures, navigates, cancels, and resets a local sharded OME-Zarr W
     if (!(resetControl instanceof HTMLButtonElement)) throw new Error('Reset control is missing')
     opacity.value = '63'
     opacity.dispatchEvent(new Event('input', { bubbles: true }))
+    // Queue a viewport refresh in the same turn as Reset.
+    window.dispatchEvent(new Event('resize'))
     resetControl.click()
   })
   expect((await page.request.get(`/__release-range-gate?gate=${resetGate}`)).status()).toBe(204)
@@ -435,6 +437,13 @@ test('opens, measures, navigates, cancels, and resets a local sharded OME-Zarr W
   })
   await expect(reset).toBeEnabled()
   await expect(page.locator('#ome-zarr-status')).toContainText('Measurement counters reset')
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  )
+  await expect(page.locator('.wsi-request-state.pending')).toHaveCount(0)
   await expect(page.locator('#ome-zarr-stat-object-requests')).toHaveText('0')
   await expect(page.locator('#ome-zarr-stat-range-requests')).toHaveText('0')
   await expect(page.locator('#ome-zarr-stat-bytes')).toHaveText('0 B')

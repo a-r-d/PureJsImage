@@ -690,6 +690,7 @@ const update = (): void => {
   scheduleUrlUpdate()
 }
 const scheduleUpdate = (): void => {
+  if (pendingResetEpoch !== undefined) return
   if (updateFrame === undefined) updateFrame = requestAnimationFrame(update)
 }
 
@@ -1404,6 +1405,11 @@ for (const button of sampleButtons) {
 }
 resetButton.addEventListener('click', () => {
   if (pendingResetEpoch !== undefined) return
+  // An old viewport frame could otherwise request tiles after the worker resets its counters.
+  if (updateFrame !== undefined) {
+    cancelAnimationFrame(updateFrame)
+    updateFrame = undefined
+  }
   if (configureTimer !== undefined) {
     window.clearTimeout(configureTimer)
     configureTimer = undefined
