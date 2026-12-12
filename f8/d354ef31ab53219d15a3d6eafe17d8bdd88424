@@ -1,0 +1,55 @@
+benchmark/results/tiff-competitor-conformance.json
+  s_a173871104c730::t_93c19ceaadfa3e 18
+docs-astro/src/data/library-comparison.ts
+  s_a173871104c730::t_be0e659a36936a 235
+docs-astro/src/pages/raw-pixels.astro
+  s_a173871104c730::t_0cfe08d9ce3df8 115
+CITATION.cff
+  s_a173871104c730::t_be0e659a36936a 10-11,29
+docs-astro/src/scripts/ome-zarr-viewer.ts
+  s_a173871104c730::t_37c4b2bc22ee11 693,1408-1412
+docs-astro/src/pages/demo.astro
+  s_a173871104c730::t_be0e659a36936a 433,435
+CHANGELOG.md
+  s_a173871104c730::t_37c4b2bc22ee11 85-86
+  s_a173871104c730::t_0cfe08d9ce3df8 7-8,11-32,47-50,81-82,2347-2348
+benchmark/results/tiff-competitor-conformance.md
+  s_a173871104c730::t_9cb5106806168d 11
+codemeta.json
+  s_a173871104c730::t_be0e659a36936a 32-33,38,40-41
+browser-tests/ome-zarr.pw.ts
+  s_a173871104c730::t_37c4b2bc22ee11 430-431,440,445-446
+  s_a173871104c730::t_bee6a7e727f7e3 441-444
+docs-astro/src/pages/tiff-comparison.astro
+  s_a173871104c730::t_9cb5106806168d 84-85
+tests/tiff-competitor-harness.test.ts
+  s_a173871104c730::t_be0e659a36936a 57
+package.json
+  s_a173871104c730::t_be0e659a36936a 3
+README.md
+  s_a173871104c730::t_87fcef415a0dd1 875,898
+benchmark/generated/package-metrics.json
+  s_a173871104c730::t_50e5a34590dcc1 178
+docs-astro/src/data/documentation-data.json
+  s_a173871104c730::t_3b2c3ee0f2def4 132
+docs-astro/src/data/package-metrics.json
+  s_a173871104c730::t_6521f09d437703 178
+package-lock.json
+  s_a173871104c730::t_24b6c4b7108d31 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f8d354ef31ab53219d15a3d6eafe17d8bdd88424",
+  "prompts": {},
+  "sessions": {
+    "s_a173871104c730": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26732-3620-7013-9775-0433ea026687",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
