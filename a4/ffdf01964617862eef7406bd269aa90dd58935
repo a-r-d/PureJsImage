@@ -1,0 +1,182 @@
+docs/developer-adoption.md
+  s_a1387a582fbbc1::t_8dffd154c56cd8 50-53,64-67,123,138-139,143
+docs-astro/src/pages/resize-image-nodejs.astro
+  s_a1387a582fbbc1::t_257ee2b5b9923c 114,118,121
+docs-astro/public/assets/readme/brand-mark.svg
+  s_a1387a582fbbc1::t_f20b44b0230386 1-52
+docs-astro/src/components/SiteFooter.astro
+  s_a1387a582fbbc1::t_f20b44b0230386 11,17,22-26,31-32,41,46,58-76
+docs-astro/src/components/FeatureFinder.astro
+  s_a1387a582fbbc1::t_257ee2b5b9923c 1-55,62-285
+  s_a1387a582fbbc1::t_d8922510dcc646 56-61
+docs-astro/src/styles/global.css
+  s_a1387a582fbbc1::t_f20b44b0230386 206-207,937,2093-2100,2112,2152-2167,2249,2251,3808,3816,3827,3831,3933-3934
+docs-astro/src/components/SiteHeader.astro
+  s_a1387a582fbbc1::t_f20b44b0230386 53,84-85
+  s_a1387a582fbbc1::t_f80bf35b46d940 86
+docs-astro/src/scripts/raw-pixels.ts
+  s_a1387a582fbbc1::t_d8922510dcc646 3,55,63,75,77-80,85-97,106,115
+browser-tests/discovery.pw.ts
+  s_a1387a582fbbc1::t_257ee2b5b9923c 1-15,17-84
+  s_a1387a582fbbc1::t_d8922510dcc646 16
+browser-tests/demo.pw.ts
+  s_a1387a582fbbc1::t_d3eb1d1ce069b4 44,46,50,52,59
+browser-tests/canvas.pw.ts
+  s_a1387a582fbbc1::t_4f2c893b281724 77-109
+docs-astro/src/pages/guides/migrate-from-sharp.astro
+  s_a1387a582fbbc1::t_8dffd154c56cd8 1-107,109-116
+  s_a1387a582fbbc1::t_257ee2b5b9923c 108
+docs-astro/public/llms.txt
+  s_a1387a582fbbc1::t_8dffd154c56cd8 12-18
+docs-astro/public/favicon.svg
+  s_a1387a582fbbc1::t_dc96dc22c80d13 5-31
+  s_a1387a582fbbc1::t_f20b44b0230386 1-4,32
+browser-tests/upload-guide.pw.ts
+  s_a1387a582fbbc1::t_4f2c893b281724 81-83
+docs-astro/src/pages/guides/migrate-from-jimp.astro
+  s_a1387a582fbbc1::t_8dffd154c56cd8 1-110,112-117
+  s_a1387a582fbbc1::t_d8922510dcc646 111
+docs-astro/src/layouts/SiteLayout.astro
+  s_a1387a582fbbc1::t_ce64ab96db0116 49-50
+  s_a1387a582fbbc1::t_1a108a79cb46cc 91
+docs-astro/src/pages/raw-pixels.astro
+  s_a1387a582fbbc1::t_d8922510dcc646 132,138,142,148,164,189-191
+README.md
+  s_a1387a582fbbc1::t_f20b44b0230386 3,44-48,239-260
+  s_a1387a582fbbc1::t_c8780339b09c11 261
+browser-tests/site-header.pw.ts
+  s_a1387a582fbbc1::t_f20b44b0230386 4,26-38,117,158-161,176-212
+  s_a1387a582fbbc1::t_2085a565e16b3f 213-214
+CHANGELOG.md
+  s_a1387a582fbbc1::t_b036099f092d0f 9-11
+benchmark/generated/package-metrics.json
+  s_a1387a582fbbc1::t_1cf36d506c789a 179
+browser-tests/rgba.pw.ts
+  s_a1387a582fbbc1::t_5f472f766922d6 1-57
+docs-astro/src/data/documentation-data.json
+  s_a1387a582fbbc1::t_60992455a01de1 129
+docs-astro/src/data/package-metrics.json
+  s_a1387a582fbbc1::t_4478fe220b4a7c 179
+docs-astro/src/pages/api.astro
+  s_a1387a582fbbc1::t_e79002e241e24a 75-84,345
+docs-astro/src/pages/blog/sharp-aws-lambda.astro
+  s_a1387a582fbbc1::t_3434c00bac7aa5 1-86
+docs-astro/src/pages/blog/sideways-phone-photos.astro
+  s_a1387a582fbbc1::t_e8aa402e306a39 1-114
+docs-astro/src/pages/blog/transparent-png-to-jpeg.astro
+  s_a1387a582fbbc1::t_2c3c5071dc2a2c 1-133
+docs-astro/src/pages/guides.astro
+  s_a1387a582fbbc1::t_75b9b781dd0a25 2,4-54,57-75,78-96,99,101-109,113-123,128-131,144-149,153-155,168,182-184,196-198,206,213-338,341,411,413,422-425,429-504
+docs-astro/src/pages/guides/text-watermark.astro
+  s_a1387a582fbbc1::t_9ddd252a0938cc 1-82
+docs-astro/src/pages/index.astro
+  s_a1387a582fbbc1::t_301e9c2bb2196e 4-5,119,128-129,131-132,138,142,162-163,190-191,196-203,211-224,232-253,275,287-288,308-309,397-398,407-425
+docs-astro/src/scripts/recipe-events.ts
+  s_a1387a582fbbc1::t_6ab3bbe2425dc7 6-8,13-15
+docs/jimp-parity.md
+  s_a1387a582fbbc1::t_51029263c8c9e3 1-307
+examples/migrations/jimp.ts
+  s_a1387a582fbbc1::t_d19801a6c244c5 1-23
+examples/migrations/lambda.ts
+  s_a1387a582fbbc1::t_05442620ced7cc 1-33
+examples/recipes/flatten.ts
+  s_a1387a582fbbc1::t_541f27ceba5871 1-15
+examples/recipes/orientation.ts
+  s_a1387a582fbbc1::t_8ef9b3861be7a1 1-16
+examples/recipes/watermark.ts
+  s_a1387a582fbbc1::t_742c94bba66b18 1-44
+package.json
+  s_a1387a582fbbc1::t_66816325a1353e 117-121
+scripts/check-browser-build.ts
+  s_a1387a582fbbc1::t_c05e6a25c50bc0 68,77
+scripts/check-package-types.ts
+  s_a1387a582fbbc1::t_ab349e95ce7d00 168-169,268,359,684-685,931
+src/rgba.ts
+  s_a1387a582fbbc1::t_6607d89790d593 1-168
+test-fixtures/packed-package-consumer/browser.ts
+  s_a1387a582fbbc1::t_458e1332091ae0 16-24,33-39
+tests/flatten-recipe.test.ts
+  s_a1387a582fbbc1::t_b85b4bd98fce6d 1-58
+tests/jimp-parity.test.ts
+  s_a1387a582fbbc1::t_542b59fc4891ba 1-55
+tests/lambda-thumbnail.test.ts
+  s_a1387a582fbbc1::t_cf6a27864a9199 1-48
+tests/migrate-from-sharp.test.ts
+  s_a1387a582fbbc1::t_0299b1ecb7d47a 1-87
+tests/orientation-recipe.test.ts
+  s_a1387a582fbbc1::t_c42a3e27c5df24 1-48
+tests/project-contract.test.ts
+  s_a1387a582fbbc1::t_3b4633f248dec0 160-161,972
+tests/rgba.test.ts
+  s_a1387a582fbbc1::t_ae7f2092aab4ac 1-184
+tests/watermark-recipe.test.ts
+  s_a1387a582fbbc1::t_fd58b98b1612dd 1-32
+tsconfig.browser.json
+  s_a1387a582fbbc1::t_420a53f8c5cb26 23
+tsconfig.json
+  s_a1387a582fbbc1::t_87d1a816aab5e8 19,23,100-101
+vitest.config.ts
+  s_a1387a582fbbc1::t_6f09b959a437f0 30
+docs-astro/src/data/blog.ts
+  s_80d625d43f703c::t_d5e315effec3fa 1-35
+docs-astro/src/pages/blog/index.astro
+  s_80d625d43f703c::t_9da33e3bb74650 2,4-18,20-22,24-39,41-59,61-75,79-144
+docs-astro/src/pages/blog/jpeg-file-size.astro
+  s_2829ad44d47096::t_fc237ba33f4fdc 19
+docs-astro/src/pages/blog/rss.xml.ts
+  s_cc50f31e7d0b1c::t_e40454fa975851 1-32
+examples/migrations/sharp.ts
+  s_3225155e6e1144::t_772949ae9aa152 1-27
+tests/blog-index.test.ts
+  s_80d625d43f703c::t_b2f14d6e1c6a77 1-35
+tests/migrate-from-jimp.test.ts
+  s_2829ad44d47096::t_84d5afca80893e 1-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a4ffdf01964617862eef7406bd269aa90dd58935",
+  "prompts": {},
+  "sessions": {
+    "s_2829ad44d47096": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bac-27de-7ab0-ab67-0f65d7797615",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_3225155e6e1144": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26ba3-23a8-7261-96cd-fb6bc2ff3614",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_80d625d43f703c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bac-ad11-77d2-b038-3e3dbe7b2669",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_a1387a582fbbc1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b91-6da0-7d21-b12d-b8ff7e9a6449",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_cc50f31e7d0b1c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bac-76d0-7062-8ef1-0522075fee08",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
