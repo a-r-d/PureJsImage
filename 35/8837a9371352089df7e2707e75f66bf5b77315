@@ -1,0 +1,267 @@
+examples/migrations/playground/README.md
+  s_a1387a582fbbc1::t_7faf9c142ad5ed 1-25
+docs-astro/src/pages/api.astro
+  s_a1387a582fbbc1::t_ef30ada77e6817 75-83,93-98
+src/convert.ts
+  s_a1387a582fbbc1::t_2be14b5101f75f 7-19,52,130
+  s_a1387a582fbbc1::t_b79d712ee63780 38-41
+src/rgba-rows.ts
+  s_a1387a582fbbc1::t_d21aa779cc97e6 4-9,70-73,82-106,154-187,200-209,214-222,225-240,243
+  s_a1387a582fbbc1::t_0a6c6a2a787496 3,78-81,107-108,121,129-131,146-149,153,188-199,244-246,258-259
+  s_a1387a582fbbc1::t_3342eaadd7b07e 2,10-53,58-69,75-77,109-120,122-128,134-135,140-145,150-152,223-224,248-257,260-271
+  s_a1387a582fbbc1::t_bbe8a859a83cf5 1,74,132-133,136-139
+  s_a1387a582fbbc1::t_d1b39eac29e652 54-57
+  s_a1387a582fbbc1::t_79acd1938d2331 210-213,241-242,247
+examples/migrations/playground/recipes.ts
+  s_a1387a582fbbc1::t_7faf9c142ad5ed 1-25
+browser-tests/compatibility-harness.ts
+  s_a1387a582fbbc1::t_e8f7a1b3f13bc0 136,4444-4453,4473
+src/executor.ts
+  s_a1387a582fbbc1::t_2be14b5101f75f 52
+  s_a1387a582fbbc1::t_d1b39eac29e652 419-432,447
+  s_a1387a582fbbc1::t_e46a0324667c96 482
+  s_a1387a582fbbc1::t_1414a6b256e6d6 14
+  s_a1387a582fbbc1::t_e77555d9314b76 418,433
+docs-astro/src/components/FeatureFinder.astro
+  s_a1387a582fbbc1::t_06f9d0cdccd607 79,81-85,92-100,103
+  s_a1387a582fbbc1::t_f76e28686a85bd 101-102
+  s_a1387a582fbbc1::t_3f247516df847d 80,86-91
+src/image-core.ts
+  s_a1387a582fbbc1::t_b79d712ee63780 361
+  s_a1387a582fbbc1::t_e77555d9314b76 18,75
+  s_a1387a582fbbc1::t_340d1486ee891f 362-364
+  s_a1387a582fbbc1::t_d1b39eac29e652 357-360
+docs-astro/src/pages/blog/sideways-phone-photos.astro
+  s_a1387a582fbbc1::t_06f9d0cdccd607 40
+tests/orientation-fixtures.test.ts
+  s_a1387a582fbbc1::t_ddbfed36357ac3 1-9,13-36,40-44
+  s_a1387a582fbbc1::t_7234fd6d610b62 10-12,37-39
+examples/image-endpoints/wrangler.jsonc
+  s_a1387a582fbbc1::t_78237d3c40fe58 1-7
+browser-tests/rgba-layers.pw.ts
+  s_a1387a582fbbc1::t_f97ed49f1ca34a 1-47
+CONTRIBUTING.md
+  s_a1387a582fbbc1::t_cb926d222ef151 3-23,65-67
+  s_a1387a582fbbc1::t_043063998450c2 24-32
+browser-tests/rgba-comparison.pw.ts
+  s_a1387a582fbbc1::t_bb24d52c454784 6-8
+  s_a1387a582fbbc1::t_269373a2a608ce 1-5,9-36
+docs-astro/src/data/documentation-data.json
+  s_a1387a582fbbc1::t_94167f237a9046 129
+  s_a1387a582fbbc1::t_d194f5814d8e9d 104-105,109-111,114-116,119-121,134-136
+tsconfig.json
+  s_a1387a582fbbc1::t_06f9d0cdccd607 100-101
+docs-astro/src/pages/guides/image-endpoints.astro
+  s_a1387a582fbbc1::t_b02a8eedb6a4bc 1-21,23-75,77-80,82-116
+  s_a1387a582fbbc1::t_42c22f74b94aca 22
+  s_a1387a582fbbc1::t_a231c93a3f4977 76
+  s_a1387a582fbbc1::t_68f7163c166bdd 81
+docs-astro/src/scripts/orientation-check.ts
+  s_a1387a582fbbc1::t_23a25ef1a5ce19 1-40,44-45,49-51,54-63
+  s_a1387a582fbbc1::t_7234fd6d610b62 41-43,46-48,52-53
+docs-astro/src/pages/guides/migrate-from-jimp.astro
+  s_a1387a582fbbc1::t_7faf9c142ad5ed 52
+README.md
+  s_a1387a582fbbc1::t_95f10af11d3c29 1043
+  s_a1387a582fbbc1::t_06f9d0cdccd607 43-44
+  s_a1387a582fbbc1::t_ef30ada77e6817 264-283
+  s_a1387a582fbbc1::t_db70c72a52d96c 1020-1022,1024,1039-1041
+examples/react-upload/worker.ts
+  s_a1387a582fbbc1::t_00a0955dd85e3d 1-25
+examples/image-endpoints/package.json
+  s_a1387a582fbbc1::t_ff8b5bae46fe37 9
+  s_a1387a582fbbc1::t_78237d3c40fe58 1-8,10-23
+examples/react-upload/style.css
+  s_a1387a582fbbc1::t_b42e3aa877a3f3 1,5-51,53-94,96-130
+  s_a1387a582fbbc1::t_b4351822326d6e 2-4
+  s_a1387a582fbbc1::t_fce52f0698c295 52,95
+docs-astro/src/scripts/recipe-events.ts
+  s_a1387a582fbbc1::t_23c9cafb994548 2-9,13-15
+  s_a1387a582fbbc1::t_3f247516df847d 23
+docs-astro/src/scripts/site.ts
+  s_a1387a582fbbc1::t_23c9cafb994548 244,249
+  s_a1387a582fbbc1::t_7234fd6d610b62 239-243,245-248,250-253
+docs/developer-adoption.md
+  s_a1387a582fbbc1::t_67f4421d93824c 64-65,80-81,124-128,134-155,164-166
+examples/image-endpoints/thumbnail.ts
+  s_a1387a582fbbc1::t_78237d3c40fe58 1-65
+tests/rgba-comparison.test.ts
+  s_a1387a582fbbc1::t_d9bc92722b2ce8 2-3,5-12,36-48,53-55,58-61,64,66-68,74-94,98-100,104-122,126-131,135-173
+  s_a1387a582fbbc1::t_fdf6d902e9744a 1,13-30,32-35
+  s_a1387a582fbbc1::t_bb24d52c454784 49-52,70-73,95-97,101-103,123-125,132-134
+  s_a1387a582fbbc1::t_eded869e6195bc 4,56-57,62-63,65,69
+  s_a1387a582fbbc1::t_a3b81643cdedfd 31
+examples/react-upload/vite.config.ts
+  s_a1387a582fbbc1::t_e6d7583f2bea3d 1-6
+benchmark/generated/package-metrics.json
+  s_a1387a582fbbc1::t_95f10af11d3c29 616,619,631,634,637,961,967,1306,1312
+  s_a1387a582fbbc1::t_0a7e158315bac0 179,526,529,532,541,544,547,556,559,562,577,586,589,592,601,604,607,622,661,664,667,706,712,1321,1324,1327,1336,1339,1342,1351,1354,1357,1366,1369,1372,1381,1384,1387,1396,1399,1402,1411,1414,1417,1426,1429,1432,1441,1444,1447,1456,1459,1462,1471,1474,1477,1486,1489,1492,1501,1504,1507,1516,1519,1522,1531,1534,1537,1547,1550,1553,1578,1581,1584,1593,1596,1599,1623,1626,1629
+examples/react-upload/tsconfig.app.json
+  s_a1387a582fbbc1::t_e6d7583f2bea3d 1-16
+examples/migrations/playground/main.ts
+  s_a1387a582fbbc1::t_842d0224f6e81a 65-68
+  s_a1387a582fbbc1::t_521ebf097a1050 9-15,40-41,45,52-54,56-57
+  s_a1387a582fbbc1::t_7faf9c142ad5ed 1-8,16-28,32-39,42-44,46-51,55,58-64,69
+  s_a1387a582fbbc1::t_32b273fe76ac2f 29-31
+docs/jimp-parity.md
+  s_a1387a582fbbc1::t_ef30ada77e6817 260-273,291-293,295-296,298
+src/precision-plan.ts
+  s_a1387a582fbbc1::t_2be14b5101f75f 3,79
+  s_a1387a582fbbc1::t_5a7d5b9315fac8 169
+src/raw-output.ts
+  s_a1387a582fbbc1::t_2be14b5101f75f 44
+  s_a1387a582fbbc1::t_d1b39eac29e652 3-7
+docs-astro/src/pages/contributing.astro
+  s_a1387a582fbbc1::t_4e46b3bf646999 2,6,8,12-24,46-48,87
+docs-astro/src/pages/guides/react-image-upload.astro
+  s_a1387a582fbbc1::t_86eeb60c16519f 1-94
+docs-astro/src/pages/exif-orientation-test.astro
+  s_a1387a582fbbc1::t_23c9cafb994548 77-79,81-83,124
+  s_a1387a582fbbc1::t_23a25ef1a5ce19 1-41,43-66,68-75,84-123,126-134
+  s_a1387a582fbbc1::t_1c3aeb1cede29f 42,125
+  s_a1387a582fbbc1::t_3f247516df847d 67
+  s_a1387a582fbbc1::t_ddbfed36357ac3 76,80
+tests/helpers/webp-skewed-rgba.ts
+  s_a1387a582fbbc1::t_e8f7a1b3f13bc0 1-20
+docs-astro/src/pages/guides/migrate-from-sharp.astro
+  s_a1387a582fbbc1::t_7faf9c142ad5ed 42
+docs-astro/public/fixtures/exif/browser-results.csv
+  s_a1387a582fbbc1::t_c87fa72970bbb4 1-289
+src/rgba.ts
+  s_a1387a582fbbc1::t_eded869e6195bc 95-96,99-102
+  s_a1387a582fbbc1::t_0a6c6a2a787496 266
+  s_a1387a582fbbc1::t_cfc1a06ed500eb 37-41,249
+  s_a1387a582fbbc1::t_db84f4a24c1dbe 5
+  s_a1387a582fbbc1::t_d605fd0f847804 3,264-265
+  s_a1387a582fbbc1::t_d1b39eac29e652 6,232
+  s_a1387a582fbbc1::t_e6662c197dd838 85-94,97-98,103-213
+  s_a1387a582fbbc1::t_abad25c562e61d 4
+src/composite.ts
+  s_a1387a582fbbc1::t_e77555d9314b76 19
+  s_a1387a582fbbc1::t_d1b39eac29e652 7,9-11,129-133
+  s_a1387a582fbbc1::t_340d1486ee891f 98-105
+  s_a1387a582fbbc1::t_a78aff1b274908 89-95,106-107,118,128,134
+  s_a1387a582fbbc1::t_bbe8a859a83cf5 86-88,96-97
+docs-astro/src/pages/compress-image-before-upload.astro
+  s_a1387a582fbbc1::t_b58a8044d1e58f 98
+scripts/generate-orientation-fixtures.ts
+  s_a1387a582fbbc1::t_9276689e53c907 1-51,56-68
+  s_a1387a582fbbc1::t_7234fd6d610b62 52-55
+docs-astro/src/pages/blog/browser-exif-orientation.astro
+  s_a1387a582fbbc1::t_2180bd62dcbd6b 1-74
+examples/image-endpoints/express.ts
+  s_a1387a582fbbc1::t_c45e820fb9e942 12
+  s_a1387a582fbbc1::t_78237d3c40fe58 1-11,13-16
+src/pipeline.ts
+  s_a1387a582fbbc1::t_316414cd7fd49d 75,85-87,89-90,395,543
+  s_a1387a582fbbc1::t_a78aff1b274908 560
+  s_a1387a582fbbc1::t_e46a0324667c96 596,602-605
+  s_a1387a582fbbc1::t_5a7d5b9315fac8 88,91-96,394
+  s_a1387a582fbbc1::t_340d1486ee891f 540,545
+  s_a1387a582fbbc1::t_d1b39eac29e652 555-558,599
+tests/migration-playground.test.ts
+  s_a1387a582fbbc1::t_7faf9c142ad5ed 1-8,10-15,17-18
+  s_a1387a582fbbc1::t_150492ca3360d9 9,16
+examples/image-endpoints/next.config.ts
+  s_a1387a582fbbc1::t_ff8b5bae46fe37 1-6
+ROADMAP.md
+  s_a1387a582fbbc1::t_67f4421d93824c 635-641
+  s_a1387a582fbbc1::t_a801943e1e32bc 50-51,81-85,614-616
+  s_a1387a582fbbc1::t_98adcabd359bdc 617
+tests/react-upload.test.ts
+  s_a1387a582fbbc1::t_fce52f0698c295 1-13,17-36
+  s_a1387a582fbbc1::t_36067f4e0c270e 14-16
+examples/react-upload/index.html
+  s_a1387a582fbbc1::t_ab023eca548b3a 1-13
+examples/image-endpoints/README.md
+  s_a1387a582fbbc1::t_68f7163c166bdd 13-22,32-33
+  s_a1387a582fbbc1::t_b02a8eedb6a4bc 1-12,23-31,34-42
+examples/migrations/playground/index.html
+  s_a1387a582fbbc1::t_7faf9c142ad5ed 1-7,9-11,14-15,17-18,20-37
+  s_a1387a582fbbc1::t_842d0224f6e81a 8,12-13,16,19
+browser-tests/contributing.pw.ts
+  s_a1387a582fbbc1::t_64c67f9d6b66b6 19-22
+  s_a1387a582fbbc1::t_57fa13d8551f62 1-18,23-25
+browser-tests/discovery.pw.ts
+  s_a1387a582fbbc1::t_b58a8044d1e58f 21-26,81-83,94,98-103,107-111,115-135
+  s_a1387a582fbbc1::t_1c3aeb1cede29f 104-106
+  s_a1387a582fbbc1::t_7234fd6d610b62 95-97,112-114
+tests/rgba-layers.test.ts
+  s_a1387a582fbbc1::t_4d3484d40afb2a 38,42,60,62,66,87,95,101,103-106,110-164,173,179,181,212
+  s_a1387a582fbbc1::t_ab1bbaae58706f 47-48,71,107-109,167-171,185-186,189,203-205
+  s_a1387a582fbbc1::t_509bb2cc599773 1-37,39-41,43-46,49-59,61,63-65,67-70,72-86,88-94,96-100,102,165-166,172,174-178,180,182-184,187-188,190-202,206-211,213
+docs-astro/public/llms.txt
+  s_a1387a582fbbc1::t_06f9d0cdccd607 12,14-15
+  s_a1387a582fbbc1::t_3f247516df847d 13
+src/codecs/webp-lossless-encode.ts
+  s_a1387a582fbbc1::t_20d2028831e39f 88-126,181
+examples/react-upload/photo.ts
+  s_a1387a582fbbc1::t_00a0955dd85e3d 1-23
+examples/react-upload/main.tsx
+  s_a1387a582fbbc1::t_00a0955dd85e3d 1-12,16-47,49-53,57-63
+  s_a1387a582fbbc1::t_b4351822326d6e 13-15,48,54-56,64-69
+examples/migrations/playground/package.json
+  s_a1387a582fbbc1::t_7faf9c142ad5ed 1-13
+examples/image-endpoints/worker.ts
+  s_a1387a582fbbc1::t_78237d3c40fe58 1-13
+tests/image-endpoints.test.ts
+  s_a1387a582fbbc1::t_a8fc5e7a5b58e5 1-96
+examples/image-endpoints/tsconfig.example.json
+  s_a1387a582fbbc1::t_46968e216800da 1-27
+examples/image-endpoints/app/api/thumbnail/route.ts
+  s_a1387a582fbbc1::t_78237d3c40fe58 1-7
+package.json
+  s_a1387a582fbbc1::t_b3a769055cfb68 641,643
+docs-astro/src/pages/guides.astro
+  s_a1387a582fbbc1::t_06f9d0cdccd607 7,113-120
+  s_a1387a582fbbc1::t_219b1f4092576a 121-122
+examples/react-upload/usePhoto.ts
+  s_a1387a582fbbc1::t_00a0955dd85e3d 1-10,14-16,21-26,28-33,35,37-40,42-51,53-56
+  s_a1387a582fbbc1::t_e637139a6039bf 11-13,17-20,27,34,36,41,52
+examples/react-upload/README.md
+  s_a1387a582fbbc1::t_86eeb60c16519f 1-23
+CHANGELOG.md
+  s_a1387a582fbbc1::t_a801943e1e32bc 28-29
+  s_a1387a582fbbc1::t_7a46e4916922a8 9-13,30-33
+tests/webp-encode.test.ts
+  s_a1387a582fbbc1::t_7d82eb2c522ed5 218
+  s_a1387a582fbbc1::t_3c051d6cdd6842 217,219-220
+  s_a1387a582fbbc1::t_e8f7a1b3f13bc0 7,211-216
+  s_a1387a582fbbc1::t_14d770a2a95be6 221-222
+scripts/measure-browser-orientation.ts
+  s_a1387a582fbbc1::t_2180bd62dcbd6b 9,23,43,59
+  s_a1387a582fbbc1::t_9c308a9652c92b 1-8,10-22,24-42,44-58,60-121
+docs-astro/src/data/package-metrics.json
+  s_a1387a582fbbc1::t_95f10af11d3c29 616,619,631,634,637,961,967,1306,1312
+  s_a1387a582fbbc1::t_15cb577fb2c4e7 179,526,529,532,541,544,547,556,559,562,577,586,589,592,601,604,607,622,661,664,667,706,712,1321,1324,1327,1336,1339,1342,1351,1354,1357,1366,1369,1372,1381,1384,1387,1396,1399,1402,1411,1414,1417,1426,1429,1432,1441,1444,1447,1456,1459,1462,1471,1474,1477,1486,1489,1492,1501,1504,1507,1516,1519,1522,1531,1534,1537,1547,1550,1553,1578,1581,1584,1593,1596,1599,1623,1626,1629
+examples/react-upload/package.json
+  s_a1387a582fbbc1::t_e6d7583f2bea3d 7
+  s_a1387a582fbbc1::t_ab023eca548b3a 1-6,8-18
+docs-astro/src/data/blog.ts
+  s_a1387a582fbbc1::t_3f247516df847d 8-13
+  s_a1387a582fbbc1::t_d4b569e241f7fb 7
+benchmark/optimization-log.md
+  s_a1387a582fbbc1::t_578f31bfc2c689 16737-16903
+docs-astro/public/fixtures/exif/LICENSE
+  s_a1387a582fbbc1::t_88ee33f343e50a 1-21
+src/codecs/av1-encode-transform.ts
+  s_a1387a582fbbc1::t_e5cc1ff286e4ca 55-61,63-65,67-72,74-77,131,172-179,183
+tests/avif-lossy-encode.test.ts
+  s_a1387a582fbbc1::t_798498793b16bf 416-438
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "358837a9371352089df7e2707e75f66bf5b77315",
+  "prompts": {},
+  "sessions": {
+    "s_a1387a582fbbc1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b91-6da0-7d21-b12d-b8ff7e9a6449",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
