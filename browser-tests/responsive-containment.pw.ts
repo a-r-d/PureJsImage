@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import sharp from 'sharp'
 
 const overflowViewports = [390, 768, 1024, 1280, 1440] as const
 const permittedScrollRegions = ['chart', 'table', 'code', 'tabs', 'chips'] as const
@@ -233,6 +234,32 @@ test('gives documentation chip navigation a current state and contained snap scr
   expect(styles.right).toBeLessThanOrEqual(391)
   expect(Number.parseInt(styles.currentWeight, 10)).toBeGreaterThanOrEqual(700)
   await noHorizontalOverflow(page)
+})
+
+test('overflowing code stays readable on a light page', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/blog/jpeg-file-size/')
+  const example = page.locator('.code-window').filter({ has: page.locator('#measure-code') })
+  await expect(example.getByText('Scroll code horizontally')).toBeVisible()
+
+  // Sample the start of the first line. A scroll gradient can cover the dark
+  // background without changing the computed text or background colors.
+  const clip = await example.locator('code').evaluate((code) => {
+    window.scrollBy({
+      top: code.getBoundingClientRect().top - innerHeight / 2,
+      behavior: 'instant',
+    })
+    const line = code.getClientRects()[0]
+    if (!line) throw new Error('Missing first line of code')
+    return { x: line.x, y: line.y, width: Math.min(line.width, 150), height: line.height }
+  })
+  const pixels = await sharp(await page.screenshot({ clip }))
+    .greyscale()
+    .raw()
+    .toBuffer()
+  expect(Math.min(...pixels)).toBeLessThan(60)
+  expect(Math.max(...pixels)).toBeGreaterThan(160)
 })
 
 test('shows a table scroll cue only when a table is actually wider than its wrapper', async ({
