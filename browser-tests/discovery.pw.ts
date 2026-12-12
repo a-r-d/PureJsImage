@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { blogPosts } from '../docs-astro/src/data/blog.ts'
 
+const integrationGuides = [
+  ['Jimp WebP', '/guides/jimp-webp/'],
+  ['webpack', '/guides/webpack-jpeg-budget/'],
+  ['Nifra', '/guides/nifra/'],
+  ['Worker 0.17', '/guides/upgrade-from-0-17/'],
+] as const
+
 test('searches the full task list and opens a migration guide on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/homepage.html')
@@ -24,13 +31,22 @@ test('searches the full task list and opens a migration guide on a phone', async
   await expect(results).toHaveAttribute('href', '/guides/react-image-upload/')
   await search.fill('EXIF fixtures')
   await expect(results).toHaveAttribute('href', '/exif-orientation-test/')
+  for (const [query, path] of integrationGuides) {
+    await search.fill(query)
+    await expect(results).toHaveAttribute('href', path)
+  }
   await search.fill('unknown type')
   await expect(results).toHaveCount(0)
   await finder.getByRole('button', { name: 'show all tasks' }).click()
   await expect(search).toBeFocused()
   await expect(search).toHaveValue('')
   await finder.getByRole('button', { name: 'Migration' }).click()
-  await expect(results).toHaveCount(2)
+  await expect(results).toContainText([
+    'Switch from Jimp',
+    'Switch from Sharp',
+    'Read and write WebP in Jimp',
+    'Upgrade a Worker',
+  ])
   await results.filter({ hasText: 'Sharp' }).click()
   await expect(page).toHaveURL(/\/guides\/migrate-from-sharp\/$/u)
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Sharp')
@@ -44,6 +60,10 @@ test('keeps task and article links usable without scripting', async ({ browser }
     const tasks = page.locator('#tasks')
     await expect(tasks.getByRole('link', { name: 'Switch from Jimp' })).toBeVisible()
     await expect(tasks.getByRole('link', { name: 'Browse OME-Zarr volumes' })).toBeVisible()
+    await page.goto('/guides/#frameworks')
+    for (const [, path] of integrationGuides) {
+      await expect(page.locator(`#frameworks a[href="${path}"]`)).toBeVisible()
+    }
     await page.goto('/blog/')
     for (const { href, title } of blogPosts) {
       await expect(page.getByRole('link', { name: title })).toHaveAttribute('href', href)
@@ -53,7 +73,9 @@ test('keeps task and article links usable without scripting', async ({ browser }
   }
 })
 
-test('records an example copy on a migration page using the path alone', async ({ page }) => {
+test('records example copies on migration and integration guides using the path alone', async ({
+  page,
+}) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } })
     Object.defineProperty(window, 'gtag', {
@@ -62,12 +84,14 @@ test('records an example copy on a migration page using the path alone', async (
       },
     })
   })
-  await page.goto('/guides/migrate-from-jimp/?private=test#avatar')
-  await page.locator('article [data-copy]').first().click()
-  await expect(page.locator('html')).toHaveAttribute(
-    'data-action',
-    JSON.stringify(['event', 'example_copy', { page_path: '/guides/migrate-from-jimp/' }]),
-  )
+  for (const path of ['/guides/migrate-from-jimp/', ...integrationGuides.map(([, path]) => path)]) {
+    await page.goto(`${path}?private=test#main`)
+    await page.locator('article [data-copy]').first().click()
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-action',
+      JSON.stringify(['event', 'example_copy', { page_path: path }]),
+    )
+  }
 })
 
 test('new guides and posts keep code and tables inside small screens', async ({ page }) => {
@@ -80,6 +104,7 @@ test('new guides and posts keep code and tables inside small screens', async ({ 
     '/guides/text-watermark/',
     '/guides/image-endpoints/',
     '/guides/react-image-upload/',
+    ...integrationGuides.map(([, path]) => path),
     '/exif-orientation-test/',
   ]) {
     await page.goto(path)

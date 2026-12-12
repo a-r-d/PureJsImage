@@ -285,18 +285,46 @@ export const initializeSite = () => {
   })
 
   const search = document.querySelector<HTMLInputElement>('[data-doc-search]')
-  const searchableItems = [...document.querySelectorAll<HTMLElement>('[data-search-item]')]
-  const empty = document.querySelector<HTMLElement>('[data-search-empty]')
-  search?.addEventListener('input', () => {
-    const query = search.value.toLowerCase().trim()
-    let visible = 0
-    searchableItems.forEach((item) => {
-      const matches = !query || (item.textContent ?? '').toLowerCase().includes(query)
-      item.hidden = !matches
-      if (matches) visible += 1
+  if (search) {
+    const items = [...document.querySelectorAll<HTMLElement>('[data-search-item]')]
+    const empty = document.querySelector<HTMLElement>('[data-search-empty]')
+    const filter = () => {
+      const query = search.value.toLowerCase().trim()
+      let visible = 0
+      for (const item of items) {
+        item.hidden = !!query && !(item.textContent ?? '').toLowerCase().includes(query)
+        if (!item.hidden) visible++
+      }
+      empty?.classList.toggle('visible', visible === 0)
+    }
+    search.closest('.doc-search')?.removeAttribute('hidden')
+    search.addEventListener('input', filter)
+
+    // Reveal a filtered-out destination before native link navigation, even
+    // when clicking the current fragment again (no hashchange event).
+    const reveal = (target: Element | null) => {
+      if (!target?.closest('[data-search-item][hidden]')) return
+      search.value = ''
+      filter()
+      return target
+    }
+    document.addEventListener('click', (event) => {
+      if (
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return
+      const link =
+        event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href^="#"]')
+      if (link) reveal(document.getElementById(link.hash.slice(1)))
     })
-    empty?.classList.toggle('visible', visible === 0)
-  })
+    window.addEventListener('hashchange', () => {
+      reveal(document.querySelector(':target'))?.scrollIntoView()
+    })
+  }
 
   const headings = [...document.querySelectorAll<HTMLElement>('.content section[id]')]
   const tocLinks = [...document.querySelectorAll<HTMLAnchorElement>('.toc a')]

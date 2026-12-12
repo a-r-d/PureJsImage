@@ -1,0 +1,86 @@
+---
+import format from '../../../../examples/jimp-webp/format.ts?raw'
+import thumbnail from '../../../../examples/jimp-webp/thumbnail.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const install = `npm init -y
+npm pkg set type=module
+npm install --save-dev --save-exact --ignore-scripts jimp@2.3.0 @jimp/core@2.3.0 purejsimage@0.21.0
+npm install --save-dev --save-exact --ignore-scripts typescript@5.9.3 @types/node@24.19.5 @types/pngjs@6.0.5`
+const run = `curl -fsS https://purejsimage.com/assets/readme/whole-slide-viewer.jpg -o photo.jpg
+npm exec -- tsc --strict --target es2024 --module nodenext --rewriteRelativeImportExtensions --outDir dist thumbnail.ts
+node dist/thumbnail.js photo.jpg preview.webp`
+---
+<SiteLayout
+  title="Read and write WebP in Jimp without WebAssembly | PureJsImage"
+  description="Add WebP to Jimp 1.7 or 2.3 in Node.js. Copy a TypeScript format plugin, resize a JPEG and save a lossy or lossless WebP with transparency."
+  canonical="https://purejsimage.com/guides/jimp-webp/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Node.js</p>
+      <h1>Read and write WebP in Jimp without WebAssembly</h1>
+      <p class="page-lede">Keep your Jimp resize and crop code. Add a JavaScript reader and writer for still WebP files.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="WebP in Jimp"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#install">Install</a>
+        <a href="#format">Add the WebP format</a>
+        <a href="#thumbnail">Make a thumbnail</a>
+        <a href="#limits">Memory and limits</a>
+        <a href="#errors">Troubleshooting</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Register a WebP format with <code>createJimp()</code>. Import the resulting <code>JimpWithWebp</code> class wherever you use <code>Jimp</code>. It reads WebP with <code>read()</code> and writes it with <code>getBuffer('image/webp')</code>.</p>
+        </section>
+
+        <section id="install">
+          <h2>Install Jimp and PureJsImage</h2>
+          <p>Start in an empty directory with Node.js 24. The two files below use the same packages as the <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/jimp-webp">tested example</a>.</p>
+          <RecipeCode id="jimp-webp-install" label="Install" code={install} />
+          <p>For an existing Jimp 1.7 project, use <code>jimp@1.7.0</code> and <code>@jimp/core@1.7.0</code> together. Both versions use the same adapter. If your environment supports WebAssembly, Jimp also provides <a href="https://jimp-dev.github.io/jimp/guides/webp/"><code>@jimp/wasm-webp</code></a>. Register one WebP handler per class.</p>
+        </section>
+
+        <section id="format">
+          <h2>Add WebP to the default formats</h2>
+          <p>Save this as <code>format.ts</code>. It uses <a href="https://jimp-dev.github.io/jimp/guides/custom-jimp/">Jimp's custom class API</a>. The <code>hasAlpha</code> flag tells Jimp to pass through the original alpha channel. PureJsImage reads and writes straight RGBA pixels.</p>
+          <RecipeCode id="jimp-webp-format" label="format.ts" code={format} />
+          <p>In existing code, use <code>import &#123; JimpWithWebp as Jimp &#125; from './format.ts'</code> to keep calls such as <code>Jimp.read()</code>.</p>
+        </section>
+
+        <section id="thumbnail">
+          <h2>Convert a JPEG to WebP and read it back</h2>
+          <p>Save this as <code>thumbnail.ts</code>. The script accepts a local JPEG, PNG or WebP file. It keeps smaller images at their original width and refuses to overwrite an existing output.</p>
+          <RecipeCode id="jimp-webp-thumbnail" label="thumbnail.ts" code={thumbnail} />
+          <p>Compile with TypeScript first. Node.js 24 uses WebAssembly to run <code>.ts</code> files directly. The compiled JavaScript runs with the WebAssembly global disabled.</p>
+          <RecipeCode id="jimp-webp-run" label="Run the example" code={run} />
+          <p>The <a href="/assets/readme/whole-slide-viewer.jpg">sample JPEG</a> measures 1400 × 864. Both versions produced a 320 × 197 WebP in Node.js 24.16.0. File sizes differed between Jimp versions.</p>
+          <p>For a photo, adjust <code>quality</code> from 1 to 100. For a logo or screenshot, replace the options with <code>&#123; lossless: true &#125;</code> to preserve the resized pixels exactly. Resizing itself changes pixels.</p>
+        </section>
+
+        <section id="limits">
+          <h2>Memory and limits</h2>
+          <p>Jimp keeps the full bitmap. Four million RGBA pixels take 16 MB before compressed bytes and codec working memory. The encoder borrows the pixel buffer, so wait for <code>getBuffer()</code> before changing it. For large thumbnails on a tight memory budget, see the <a href="/guides/migrate-from-jimp/">direct resize guide</a>.</p>
+          <p>The WebP handler caps input at 16,000,000 bytes, 4,000,000 pixels and one frame. Other Jimp formats keep their own behavior. This command reads the entire file first. Check upload size before reading an untrusted file into memory. The output drops EXIF and ICC metadata.</p>
+        </section>
+
+        <section id="errors">
+          <h2>Troubleshooting</h2>
+          <h3>Jimp cannot read or write WebP</h3>
+          <p>On read, Jimp reports <code>Mime type image/webp does not support decoding</code>. On write, it reports <code>Unsupported MIME type: image/webp</code>. Check that the code creating or reading the image uses the configured class. Importing <code>Jimp</code> from <code>jimp</code> still gives you the default formats.</p>
+          <h3><code>LIMIT_EXCEEDED</code></h3>
+          <p>Check the byte count and dimensions against the limits in <code>format.ts</code>. The pixel limit also applies when you encode a Jimp bitmap.</p>
+          <h3>This Jimp format only reads still WebP images</h3>
+          <p>The adapter rejects animated WebP, even with just one frame. See <a href="/api/#open">how to select a frame or process an animation</a> with PureJsImage directly.</p>
+          <h3>TypeScript errors in Jimp's PNG declarations</h3>
+          <p>Use the <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/jimp-webp">example dependencies and compiler settings</a>. Jimp 1.7 needs <code>@types/pngjs</code>. In 2.3.0, the PNG plugin's <code>loop</code> type conflicts with the core types when <code>exactOptionalPropertyTypes</code> is enabled.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

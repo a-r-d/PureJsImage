@@ -46,7 +46,7 @@ const sizes = [
         </section>
         <section id="bytes">
           <h2>What happens with a 100 KB limit?</h2>
-          <p>We let <code>encodeToSize()</code> try qualities from 90 down to 45, with a fallback width of 640 pixels. Even quality 45 took 135,043 bytes at full size. Reducing the width let the encoder use quality 90 again.</p>
+          <p>We let <a href="/api/#encode-to-size"><code>encodeToSize()</code></a> try qualities from 90 down to 45, with a fallback width of 640 pixels. Even quality 45 took 135,043 bytes at full size. Reducing the width let the encoder use quality 90 again.</p>
           <div class="table-wrap"><table>
             <thead><tr><th>Limit</th><th>Dimensions</th><th>Quality</th><th>Bytes</th><th>Attempts</th></tr></thead>
             <tbody>
@@ -58,6 +58,7 @@ const sizes = [
           </table></div>
           <p>At 500 KB we could have kept the original and saved 86,737 bytes. At 100 KB, inspect small text before accepting the thumbnail. If you must preserve dimensions, omit <code>fallbackWidth</code> and handle <code>LIMIT_EXCEEDED</code> when the file cannot fit.</p>
           <p>These limits cover the JPEG alone. Leave room for the rest of the form if the server caps the whole request.</p>
+          <p>For a website build, you can <a href="/guides/webpack-jpeg-budget/">set a JPEG size limit in webpack</a> and fail the build if the image cannot fit at its original dimensions.</p>
         </section>
         <section id="run">
           <h2>Run the experiment</h2>

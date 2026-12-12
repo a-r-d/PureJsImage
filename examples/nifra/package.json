@@ -1,0 +1,16 @@
+{
+  "name": "purejsimage-nifra-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "npm run typecheck && node --test check.ts",
+    "typecheck": "tsc -p tsconfig.example.json"
+  },
+  "devDependencies": {
+    "@nifrajs/core": "5.19.0",
+    "@nifrajs/image": "5.19.0",
+    "@types/node": "24.19.5",
+    "purejsimage": "0.21.0",
+    "typescript": "5.9.3"
+  }
+}

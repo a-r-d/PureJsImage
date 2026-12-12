@@ -1,0 +1,20 @@
+{
+  "name": "purejsimage-worker-upgrade",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "node check.ts",
+    "memory": "node memory.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261210.1",
+    "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261208.1",
+    "purejsimage": "0.21.0",
+    "purejsimage-old": "npm:purejsimage@0.17.0",
+    "sharp": "0.35.5",
+    "typescript": "5.9.3"
+  }
+}

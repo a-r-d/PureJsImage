@@ -1,0 +1,88 @@
+---
+import build from '../../../../examples/webpack-jpeg-budget/build.ts?raw'
+import budget from '../../../../examples/webpack-jpeg-budget/jpeg-budget.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const setup = `git clone --depth 1 --filter=blob:none --sparse https://github.com/a-r-d/PureJsImage.git
+git -C PureJsImage sparse-checkout set examples/webpack-jpeg-budget
+cp -R PureJsImage/examples/webpack-jpeg-budget webpack-demo
+cd webpack-demo
+npm install
+curl -fsS https://purejsimage.com/assets/readme/whole-slide-viewer.jpg -o photo.jpg
+npm run build
+node -p "require('node:fs').statSync('dist/photo.jpg').size"`
+
+const config = `import { jpegBudget } from './jpeg-budget.ts'
+
+export default {
+  mode: 'production',
+  module: { rules: [{ test: /\\.jpe?g$/i, type: 'asset/resource' }] },
+  optimization: {
+    minimizer: ['...', jpegBudget(150_000)],
+  },
+}`
+---
+<SiteLayout
+  title="Set a JPEG file size limit in webpack 5"
+  description="Compress JPEG assets to 150,000 bytes in webpack 5. Keep the display size, skip small files and fail the build if a photo exceeds the limit."
+  canonical="https://purejsimage.com/guides/webpack-jpeg-budget/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Build tools</p>
+      <h1>Set a JPEG file size limit in webpack 5</h1>
+      <p class="page-lede">Keep each photo under a byte limit without changing its display size.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="JPEG size limits in webpack"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#run">Run the build</a>
+        <a href="#config">Add the minimizer</a>
+        <a href="#limits">Check the output</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Add <code>jpegBudget(150_000)</code> from the <a href="#config">example below</a> to webpack’s production minimizers. It leaves JPEGs up to 150,000 bytes unchanged and uses PureJsImage to compress larger files. If no attempt fits, the build fails and names the file.</p>
+        </section>
+
+        <section id="run">
+          <h2>Run the build with a sample photo</h2>
+          <p>Use Node.js 24.16 or later and Git in a new directory. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/webpack-jpeg-budget">example project</a> uses webpack 5.113.0, minimizer-webpack-plugin 5.16.1 and PureJsImage 0.21.0.</p>
+          <RecipeCode id="webpack-setup" label="Terminal" code={setup} />
+          <p>Our <a href="/assets/readme/whole-slide-viewer.jpg">sample photo</a> went from 231,879 bytes to <strong>146,786 bytes</strong>. Both images display at 1400 × 864 pixels. Open <code>dist/photo.jpg</code> and compare it with the original.</p>
+          <p>Try <code>npm run build -- 100000</code> in the same directory. The smaller budget produces a build error for <code>photo.jpg</code> with the message <code>No output fit maxBytes=100000 in 10 attempts</code>. A failed build can leave the previous file in <code>dist</code>. Deploy only when the build succeeds.</p>
+          <details>
+            <summary>See the complete build script</summary>
+            <RecipeCode id="webpack-build" label="build.ts" code={build} />
+          </details>
+        </section>
+
+        <section id="config">
+          <h2>Add the minimizer to an existing build</h2>
+          <p>In a webpack 5 project with a TypeScript config, install these two build dependencies. Copy <code>jpeg-budget.ts</code> beside your config file.</p>
+          <RecipeCode id="webpack-install" label="Terminal" code="npm install --save-dev purejsimage@0.21.0 minimizer-webpack-plugin@5.16.1" />
+          <RecipeCode id="webpack-budget" label="jpeg-budget.ts" code={budget} />
+          <p>Merge the following settings into your config. Keep your existing entry points and output filenames. If you already have an <a href="https://webpack.js.org/guides/asset-modules/">asset rule</a> that emits JPEG files, keep that rule and skip the one below.</p>
+          <RecipeCode id="webpack-config" label="webpack.config.ts" code={config} />
+          <p>The <a href="https://webpack.js.org/configuration/optimization/#optimizationminimizer"><code>'...'</code> entry</a> keeps webpack’s default JavaScript minifier. If you already have a list of minimizers, add the JPEG check last. It covers emitted <code>.jpg</code> and <code>.jpeg</code> files. Inline images, remote URLs and files copied after minimization bypass this check.</p>
+          <p>Moving from <code>image-minimizer-webpack-plugin</code>? Remove the old JPEG minimizer to avoid compressing photos twice. Keep any rules that create other formats. The <a href="https://github.com/webpack/minimizer-webpack-plugin/blob/c751c05317b72d914e273dbae494afa6fceac2e0/README.md#L2977-L2995">plugin migration table</a> maps those options.</p>
+          <p>The plugin’s <a href="https://github.com/webpack/minimizer-webpack-plugin/blob/c751c05317b72d914e273dbae494afa6fceac2e0/README.md#L624-L640">binary input option</a> passes a Buffer to the encoder. Keep <code>parallel: false</code> so the function can use the imports in this file. Changing <code>maxBytes</code> changes the cache key. Update <code>getMinimizerVersion</code> when you edit the recipe or upgrade PureJsImage.</p>
+        </section>
+
+        <section id="limits">
+          <h2>Check image quality and metadata</h2>
+          <p>Use standard sRGB web photos up to 12,000,000 input bytes and 24,000,000 pixels. Those limits apply even when a file already fits the budget. Convert print photos with a CMYK profile to sRGB first.</p>
+          <ul>
+            <li><strong>Within budget.</strong> The minimizer reads the header and copies every byte, including location data. Remove private metadata before the build. A header check cannot detect every damaged image.</li>
+            <li><strong>Over budget.</strong> The encoder tries up to ten JPEG quality settings between 45 and 90. It applies <a href="/blog/sideways-phone-photos/">EXIF orientation</a>, keeps compatible ICC profiles and drops EXIF. A quarter turn swaps the stored width and height.</li>
+            <li><strong>Still too large.</strong> Raise the budget or supply a smaller source image. This recipe never resizes the photo. See <a href="/blog/jpeg-file-size/">how quality affects JPEG file size</a> before lowering the minimum quality.</li>
+          </ul>
+          <p>Run <code>npm test</code> in the example to check orientation, metadata, PNG output, JavaScript minification and budget changes with a warm cache. Only the tests use Sharp to create fixtures and decode the results.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

@@ -66,6 +66,7 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
 
         <section id="handler">
           <h2>Limit the upload before decoding</h2>
+          <p>For an image service that resizes files on disk, see <a href="/guides/nifra/">how to serve JPEG, PNG and WebP in Nifra</a>.</p>
           <p>Each server uses <code>thumbnail.ts</code>. The handler checks <code>Content-Length</code> before allocating space, then counts bytes as they arrive. Without a length it reserves 2 MB and stops at the first chunk that would overflow the buffer.</p>
           <p>A small JPEG can expand to millions of pixels. The separate pixel limit applies to the original dimensions. The decoder and encoder need additional memory, especially for progressive JPEGs and <a href="/blog/sideways-phone-photos/">phone photos that need rotation</a>.</p>
           <details>
@@ -92,6 +93,7 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
 
         <section id="workers">
           <h2>Cloudflare Workers</h2>
+          <p>Already using PureJsImage 0.17.0? <a href="/guides/upgrade-from-0-17/">Compare the same Worker on 0.17.0 and 0.21.0</a> before changing the JPEG size limit.</p>
           <p>Use <code>worker.ts</code> as the <code>main</code> file in <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/image-endpoints/wrangler.jsonc">wrangler.jsonc</a>. The <a href="https://developers.cloudflare.com/workers/runtime-apis/handlers/fetch/">fetch handler</a> checks the path and HTTP method before it reads the body.</p>
           <RecipeCode id="endpoint-worker" label="worker.ts" code={worker} />
           <p><a href="https://developers.cloudflare.com/workers/wrangler/commands/workers/">Wrangler runs this example locally</a>. The <a href="https://developers.cloudflare.com/workers/platform/limits/#cpu-time">Workers Free plan allows 10 ms of CPU time per HTTP request</a>. Resizing a photo can exceed that budget. Test the photos and concurrency you expect before choosing a plan.</p>
