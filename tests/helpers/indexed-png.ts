@@ -61,3 +61,32 @@ export const expectedIndexedRgba = (transparency: boolean): number[] => {
   const black = [0, 0, 0, 255]
   return [color, black, color, black, color, black].flat()
 }
+
+// Several rows with different contents expose writes across block boundaries.
+export const paletteRows = (
+  width: number,
+  height: number,
+  count: number,
+  alpha: boolean,
+  bad?: readonly number[],
+): Buffer => {
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width)
+  header.writeUInt32BE(height, 4)
+  header[8] = 8
+  header[9] = 3
+  const colors = Uint8Array.from({ length: count * 3 }, (_, i) => (i * 37 + 91) & 255)
+  const rows = Buffer.alloc((width + 1) * height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) rows[y * (width + 1) + 1 + x] = (x * 71 + y * 109) % count
+  }
+  if (bad) rows.set(bad, 1)
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    chunk('IHDR', header),
+    chunk('PLTE', colors),
+    ...(alpha ? [chunk('tRNS', Uint8Array.of(0, 127))] : []),
+    chunk('IDAT', deflateSync(rows)),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}

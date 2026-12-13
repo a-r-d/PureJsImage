@@ -32,6 +32,7 @@ import {
   parsePng,
   sourceReadSize,
 } from './png-metadata.ts'
+import { getPaethOffsets, paethByte } from './png-paeth.ts'
 
 const idatType = Uint8Array.of(73, 68, 65, 84)
 interface Adam7Pass {
@@ -223,22 +224,29 @@ const scanlineChunks = async function* (
   }
 }
 
+// Masking the high bits prevents carries across lanes. Restore the high
+// bits modulo 256 using parity, including the carry from the low seven bits.
+const addBytes = (a: number, b: number): number =>
+  ((a & 0x7f7f7f7f) + (b & 0x7f7f7f7f)) ^ ((a ^ b) & 0x80808080)
+
 const unfilter = (
   scanline: Uint8Array,
   previous: Uint8Array,
   filterBytesPerPixel: number,
+  currentWords?: DataView,
+  previousWords?: DataView,
 ): void => {
   const filterType = scanline[0]
   if (filterType === undefined || filterType > 4)
     throw invalidInput(`PNG filter ${filterType ?? -1} is invalid`)
   if (filterType === 0) return
   if (filterType === 1 && filterBytesPerPixel === 4) {
-    // Add four independent byte lanes modulo 256 without carrying into the next lane.
-    const pixels = new DataView(scanline.buffer, scanline.byteOffset + 1, previous.byteLength)
+    const pixels =
+      currentWords ?? new DataView(scanline.buffer, scanline.byteOffset + 1, previous.byteLength)
     let left = pixels.getUint32(0, true)
     for (let offset = 4; offset < pixels.byteLength; offset += 4) {
       const delta = pixels.getUint32(offset, true)
-      left = ((left & 0x7f7f7f7f) + (delta & 0x7f7f7f7f)) ^ ((left ^ delta) & 0x80808080)
+      left = addBytes(left, delta)
       pixels.setUint32(offset, left, true)
     }
     return
@@ -251,7 +259,17 @@ const unfilter = (
     return
   }
   if (filterType === 2) {
-    for (let index = 0; index < previous.byteLength; index += 1) {
+    let index = 0
+    if (currentWords && previousWords) {
+      for (; index + 4 <= previous.length; index += 4) {
+        const sum = addBytes(
+          currentWords.getUint32(index, true),
+          previousWords.getUint32(index, true),
+        )
+        currentWords.setUint32(index, sum, true)
+      }
+    }
+    for (; index < previous.byteLength; index += 1) {
       scanline[index + 1] = ((scanline[index + 1] ?? 0) + (previous[index] ?? 0)) & 0xff
     }
     return
@@ -268,6 +286,64 @@ const unfilter = (
       scanline[index + 1] = ((scanline[index + 1] ?? 0) + ((left + up) >>> 1)) & 0xff
     }
     return
+  }
+  // Interleave independent RGB and RGBA histories. The first pixel was
+  // reconstructed above. Keep the scalar predictor for short rows and Adam7.
+  if (currentWords && previous.length >= 192) {
+    if (filterBytesPerPixel === 3) {
+      const table = getPaethOffsets()
+      let left0 = scanline[1] ?? 0
+      let corner0 = previous[0] ?? 0
+      let left1 = scanline[2] ?? 0
+      let corner1 = previous[1] ?? 0
+      let left2 = scanline[3] ?? 0
+      let corner2 = previous[2] ?? 0
+      for (let i = 3; i < previous.length; i += 3) {
+        const up0 = previous[i] ?? 0
+        const up1 = previous[i + 1] ?? 0
+        const up2 = previous[i + 2] ?? 0
+        left0 = ((scanline[i + 1] ?? 0) + paethByte(table, left0, up0, corner0)) & 255
+        corner0 = up0
+        scanline[i + 1] = left0
+        left1 = ((scanline[i + 2] ?? 0) + paethByte(table, left1, up1, corner1)) & 255
+        corner1 = up1
+        scanline[i + 2] = left1
+        left2 = ((scanline[i + 3] ?? 0) + paethByte(table, left2, up2, corner2)) & 255
+        corner2 = up2
+        scanline[i + 3] = left2
+      }
+      return
+    }
+    if (filterBytesPerPixel === 4) {
+      const table = getPaethOffsets()
+      let left0 = scanline[1] ?? 0
+      let corner0 = previous[0] ?? 0
+      let left1 = scanline[2] ?? 0
+      let corner1 = previous[1] ?? 0
+      let left2 = scanline[3] ?? 0
+      let corner2 = previous[2] ?? 0
+      let left3 = scanline[4] ?? 0
+      let corner3 = previous[3] ?? 0
+      for (let i = 4; i < previous.length; i += 4) {
+        const up0 = previous[i] ?? 0
+        const up1 = previous[i + 1] ?? 0
+        const up2 = previous[i + 2] ?? 0
+        const up3 = previous[i + 3] ?? 0
+        left0 = ((scanline[i + 1] ?? 0) + paethByte(table, left0, up0, corner0)) & 255
+        corner0 = up0
+        scanline[i + 1] = left0
+        left1 = ((scanline[i + 2] ?? 0) + paethByte(table, left1, up1, corner1)) & 255
+        corner1 = up1
+        scanline[i + 2] = left1
+        left2 = ((scanline[i + 3] ?? 0) + paethByte(table, left2, up2, corner2)) & 255
+        corner2 = up2
+        scanline[i + 3] = left2
+        left3 = ((scanline[i + 4] ?? 0) + paethByte(table, left3, up3, corner3)) & 255
+        corner3 = up3
+        scanline[i + 4] = left3
+      }
+      return
+    }
   }
   // Within a byte lane the previous iteration already has both left neighbors.
   for (let lane = 0; lane < filterBytesPerPixel; lane += 1) {
@@ -393,6 +469,74 @@ const uint16 = (data: Uint8Array, offset: number): number => {
   return high * 256 + low
 }
 
+// RGB occupies the low 24 bits so adjacent colors can be joined without
+// masking off alpha. Recovery, if enabled, has already padded the palette.
+const packedPalette = ({
+  colorType,
+  bitDepth,
+  palette,
+  transparency,
+}: PngDescription): Uint32Array | undefined => {
+  if (colorType !== 3 || bitDepth !== 8 || !palette) return undefined
+  const colors = new Uint32Array(palette.length / 3)
+  for (let i = 0; i < colors.length; i++) {
+    const p = i * 3
+    const alpha = transparency ? (transparency[i] ?? 255) : 0
+    colors[i] =
+      (palette[p] ?? 0) |
+      ((palette[p + 1] ?? 0) << 8) |
+      ((palette[p + 2] ?? 0) << 16) |
+      (alpha << 24)
+  }
+  return colors
+}
+
+const expandPaletteRow = (
+  row: Uint8Array,
+  colors: Uint32Array,
+  alpha: boolean,
+  start: number,
+  width: number,
+  dest: DataView,
+  offset: number,
+): void => {
+  const end = start + width
+  let x = start
+  if (!alpha) {
+    // Four RGB pixels exactly fill three words. Never store a fourth
+    // byte past a row. On failure restart at the group's first index
+    // so the scalar check reports the first bad pixel in scan order.
+    const count = colors.length
+    for (; x + 4 <= end; x += 4, offset += 12) {
+      const i = row[x] ?? 0
+      const j = row[x + 1] ?? 0
+      const k = row[x + 2] ?? 0
+      const l = row[x + 3] ?? 0
+      if (count < 256 && Math.max(i, j, k, l) >= count) break
+      const a = colors[i] ?? 0
+      const b = colors[j] ?? 0
+      const c = colors[k] ?? 0
+      const d = colors[l] ?? 0
+      dest.setUint32(offset, a | (b << 24), true)
+      dest.setUint32(offset + 4, (b >>> 8) | (c << 16), true)
+      dest.setUint32(offset + 8, (c >>> 16) | (d << 8), true)
+    }
+  }
+  for (; x < end; x++) {
+    const index = row[x] ?? 0
+    const color = colors[index]
+    if (color === undefined) throw invalidInput(`PNG palette index ${index} is out of range`)
+    if (alpha) {
+      dest.setUint32(offset, color, true)
+      offset += 4
+    } else {
+      dest.setUint16(offset, color, true)
+      dest.setUint8(offset + 2, color >>> 16)
+      offset += 3
+    }
+  }
+}
+
 const convertRow = (
   row: Uint8Array,
   description: PngDescription,
@@ -457,8 +601,13 @@ const convertRow = (
     }
     return
   }
-  if (bitDepth === 8 && colorType === 6 && transparency === undefined) {
-    output.set(row.subarray(cropX * 4, (cropX + width) * 4), outputOffset)
+  if (
+    bitDepth === 8 &&
+    transparency === undefined &&
+    (colorType === 0 || colorType === 2 || colorType === 6)
+  ) {
+    const channels = colorType === 0 ? 1 : colorType === 2 ? 3 : 4
+    output.set(row.subarray(cropX * channels, (cropX + width) * channels), outputOffset)
     return
   }
   let target = outputOffset
@@ -681,7 +830,7 @@ class PngDecoder implements ImageDecoder {
     const filterBytesPerPixel = Math.max(1, Math.ceil(bitsPerPixel / 8))
     const createRow = () => {
       const scanline = new Uint8Array(rowBytes + 1)
-      return { scanline, pixels: scanline.subarray(1) }
+      return { scanline, pixels: scanline.subarray(1), words: new DataView(scanline.buffer, 1) }
     }
     let current = createRow()
     let previous = createRow()
@@ -693,6 +842,8 @@ class PngDecoder implements ImageDecoder {
       outputStride <= 8192 ? scanlineBlockRows : Math.max(1, Math.floor(65_536 / outputStride)),
     )
     let block = new Uint8Array(outputStride * rowsPerBlock)
+    const colors = packedPalette(this.#description)
+    let packed = colors ? new DataView(block.buffer) : undefined
     let blockHeight = 0
     let outputY = 0
     let filled = 0
@@ -719,16 +870,22 @@ class PngDecoder implements ImageDecoder {
         chunkOffset += length
         if (filled !== scanline.byteLength) continue
 
-        unfilter(scanline, previous.pixels, filterBytesPerPixel)
+        unfilter(scanline, previous.pixels, filterBytesPerPixel, current.words, previous.words)
         if (row >= region.y && row < region.y + region.height) {
-          convertRow(
-            current.pixels,
-            this.#description,
-            region.x,
-            region.width,
-            block,
-            blockHeight * outputStride,
-          )
+          const offset = blockHeight * outputStride
+          if (colors && packed) {
+            expandPaletteRow(
+              current.pixels,
+              colors,
+              this.#description.hasAlpha,
+              region.x,
+              region.width,
+              packed,
+              offset,
+            )
+          } else {
+            convertRow(current.pixels, this.#description, region.x, region.width, block, offset)
+          }
           blockHeight += 1
           if (blockHeight === rowsPerBlock) {
             // A late release must never authorize reuse of a newer block.
@@ -742,8 +899,10 @@ class PngDecoder implements ImageDecoder {
             outputY += blockHeight
             blockHeight = 0
             const remainingRows = region.height - outputY
-            if (remainingRows > 0 && (!released || remainingRows < rowsPerBlock))
+            if (remainingRows > 0 && (!released || remainingRows < rowsPerBlock)) {
               block = new Uint8Array(outputStride * Math.min(rowsPerBlock, remainingRows))
+              if (colors) packed = new DataView(block.buffer)
+            }
           }
         }
         const finished = current

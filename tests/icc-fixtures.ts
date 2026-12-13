@@ -70,6 +70,13 @@ const matrixRgbProfile = (red: Xyz, green: Xyz, blue: Xyz, gamma?: number): Uint
   return profile
 }
 
+export const sampledSrgbProfile = (): Uint8Array =>
+  matrixRgbProfile(
+    [0.4360747, 0.2225045, 0.0139322],
+    [0.3850649, 0.7168786, 0.0971045],
+    [0.1430804, 0.0606169, 0.7141733],
+  )
+
 export const channelSwappingRgbProfile = (): Uint8Array =>
   matrixRgbProfile(
     [0.1430804, 0.0606169, 0.7141733],

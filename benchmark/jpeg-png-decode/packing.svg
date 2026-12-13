@@ -1,0 +1,75 @@
+<svg width="1190" height="599" viewBox="0 0 1190 599" xmlns="http://www.w3.org/2000/svg" font-family="DejaVu Sans, sans-serif">
+ <title>What does packing four RGB lookups save?</title><rect width="1190" height="599" fill="#fafaf7"/>
+ <rect width="1190" height="105" fill="#172f40"/>
+<text x="26" y="46" font-size="32" font-weight="700" text-anchor="start" fill="white">What does packing four RGB lookups save?</text>
+<text x="27" y="82" font-size="18" font-weight="400" text-anchor="start" fill="#cce9e5">Palette commit only   /   Single pixel, four pixels with twelve byte stores, four pixels with three word stores</text>
+<text x="26" y="137" font-size="16" font-weight="400" text-anchor="start" fill="#50667b">PNG input · stores</text>
+<text x="351" y="137" font-size="16" font-weight="400" text-anchor="end" fill="#50667b">Files</text>
+<text x="470" y="137" font-size="16" font-weight="400" text-anchor="end" fill="#50667b">Before ms</text>
+<text x="587" y="137" font-size="16" font-weight="400" text-anchor="end" fill="#50667b">After ms</text>
+<text x="1160" y="137" font-size="16" font-weight="400" text-anchor="end" fill="#50667b">Speedup</text>
+<text x="684" y="137" font-size="16" font-weight="400" text-anchor="middle" fill="#50667b">1×</text>
+<path d="M684,146V553" stroke="#50667b"/>
+<text x="867" y="137" font-size="16" font-weight="400" text-anchor="middle" fill="#50667b">2×</text>
+<path d="M867,146V553" stroke="#d4dfe0"/>
+<text x="1050" y="137" font-size="16" font-weight="400" text-anchor="middle" fill="#50667b">3×</text>
+<path d="M1050,146V553" stroke="#d4dfe0"/>
+<path d="M25,148H1160" stroke="#b8caca"/>
+<text x="26" y="176" font-size="19" font-weight="400" text-anchor="start" fill="#172f40">#79 charts · single</text>
+<text x="351" y="176" font-size="18" font-weight="400" text-anchor="end" fill="#50667b">4</text>
+<text x="470" y="176" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">624.67</text>
+<text x="587" y="176" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">399.24</text>
+<path d="M684,169H787" stroke="#007466" stroke-width="10"/><circle cx="787" cy="169" r="7" fill="#007466" stroke="white"/>
+<text x="1160" y="176" font-size="21" font-weight="700" text-anchor="end" fill="#007466">1.56×</text>
+<text x="26" y="221" font-size="19" font-weight="400" text-anchor="start" fill="#172f40">#79 charts · 12 bytes</text>
+<text x="351" y="221" font-size="18" font-weight="400" text-anchor="end" fill="#50667b">4</text>
+<text x="470" y="221" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">624.67</text>
+<text x="587" y="221" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">322.06</text>
+<path d="M684,214H856" stroke="#007466" stroke-width="10"/><circle cx="856" cy="214" r="7" fill="#007466" stroke="white"/>
+<text x="1160" y="221" font-size="21" font-weight="700" text-anchor="end" fill="#007466">1.94×</text>
+<text x="26" y="266" font-size="19" font-weight="700" text-anchor="start" fill="#172f40">#79 charts · 3 words</text>
+<text x="351" y="266" font-size="18" font-weight="400" text-anchor="end" fill="#50667b">4</text>
+<text x="470" y="266" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">624.67</text>
+<text x="587" y="266" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">260.47</text>
+<path d="M684,259H940" stroke="#007466" stroke-width="10"/><circle cx="940" cy="259" r="7" fill="#007466" stroke="white"/>
+<text x="1160" y="266" font-size="21" font-weight="700" text-anchor="end" fill="#007466">2.40×</text>
+<path d="M25,283H1160" stroke="#b8caca"/>
+<text x="26" y="311" font-size="19" font-weight="400" text-anchor="start" fill="#172f40">256 colors · single</text>
+<text x="351" y="311" font-size="18" font-weight="400" text-anchor="end" fill="#50667b">8</text>
+<text x="470" y="311" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">354.45</text>
+<text x="587" y="311" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">195.05</text>
+<path d="M684,304H834" stroke="#007466" stroke-width="10"/><circle cx="834" cy="304" r="7" fill="#007466" stroke="white"/>
+<text x="1160" y="311" font-size="21" font-weight="700" text-anchor="end" fill="#007466">1.82×</text>
+<text x="26" y="356" font-size="19" font-weight="400" text-anchor="start" fill="#172f40">256 colors · 12 bytes</text>
+<text x="351" y="356" font-size="18" font-weight="400" text-anchor="end" fill="#50667b">8</text>
+<text x="470" y="356" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">354.45</text>
+<text x="587" y="356" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">162.73</text>
+<path d="M684,349H900" stroke="#007466" stroke-width="10"/><circle cx="900" cy="349" r="7" fill="#007466" stroke="white"/>
+<text x="1160" y="356" font-size="21" font-weight="700" text-anchor="end" fill="#007466">2.18×</text>
+<text x="26" y="401" font-size="19" font-weight="700" text-anchor="start" fill="#172f40">256 colors · 3 words</text>
+<text x="351" y="401" font-size="18" font-weight="400" text-anchor="end" fill="#50667b">8</text>
+<text x="470" y="401" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">354.45</text>
+<text x="587" y="401" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">161.03</text>
+<path d="M684,394H904" stroke="#007466" stroke-width="10"/><circle cx="904" cy="394" r="7" fill="#007466" stroke="white"/>
+<text x="1160" y="401" font-size="21" font-weight="700" text-anchor="end" fill="#007466">2.20×</text>
+<path d="M25,418H1160" stroke="#b8caca"/>
+<text x="26" y="446" font-size="19" font-weight="400" text-anchor="start" fill="#172f40">64 colors · single</text>
+<text x="351" y="446" font-size="18" font-weight="400" text-anchor="end" fill="#50667b">8</text>
+<text x="470" y="446" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">238.00</text>
+<text x="587" y="446" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">135.75</text>
+<path d="M684,439H822" stroke="#007466" stroke-width="10"/><circle cx="822" cy="439" r="7" fill="#007466" stroke="white"/>
+<text x="1160" y="446" font-size="21" font-weight="700" text-anchor="end" fill="#007466">1.75×</text>
+<text x="26" y="491" font-size="19" font-weight="400" text-anchor="start" fill="#172f40">64 colors · 12 bytes</text>
+<text x="351" y="491" font-size="18" font-weight="400" text-anchor="end" fill="#50667b">8</text>
+<text x="470" y="491" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">238.00</text>
+<text x="587" y="491" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">129.50</text>
+<path d="M684,484H837" stroke="#007466" stroke-width="10"/><circle cx="837" cy="484" r="7" fill="#007466" stroke="white"/>
+<text x="1160" y="491" font-size="21" font-weight="700" text-anchor="end" fill="#007466">1.84×</text>
+<text x="26" y="536" font-size="19" font-weight="700" text-anchor="start" fill="#172f40">64 colors · 3 words</text>
+<text x="351" y="536" font-size="18" font-weight="400" text-anchor="end" fill="#50667b">8</text>
+<text x="470" y="536" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">238.00</text>
+<text x="587" y="536" font-size="18" font-weight="400" text-anchor="end" fill="#172f40">154.81</text>
+<path d="M684,529H782" stroke="#007466" stroke-width="10"/><circle cx="782" cy="529" r="7" fill="#007466" stroke="white"/>
+<text x="1160" y="536" font-size="21" font-weight="700" text-anchor="end" fill="#007466">1.54×</text>
+<text x="26" y="583" font-size="16" font-weight="400" text-anchor="start" fill="#50667b">Milliseconds per group  ·  Sum of file medians averaged over two runs  ·  1× = baseline  ·  Below 1× is slower</text>
+</svg>

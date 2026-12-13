@@ -15,6 +15,7 @@ import {
   createPngColorTransform,
   createPngGrayTransform,
   MAX_ICC_PROFILE_BYTES,
+  ownRgbIccTransform,
   parseGrayIccAsRgbTransform,
   parseGrayIccTransform,
   parseRgbIccTransform,
@@ -493,7 +494,7 @@ export const parsePng = async (
     // as RGB.
     else if ((rawColorType === 0 || rawColorType === 4) && isGrayProfile(iccProfile))
       colorTransform = parseGrayIccAsRgbTransform(iccProfile)
-    else colorTransform = parseRgbIccTransform(iccProfile)
+    else colorTransform = ownRgbIccTransform(parseRgbIccTransform(iccProfile))
   } else if (!foundSrgb && gamma !== undefined) {
     if (rawColorType === 0 && !hasAlpha) {
       grayTransform = createPngGrayTransform(gamma)
