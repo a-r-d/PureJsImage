@@ -207,6 +207,7 @@ try {
     'dist/scientific/readers/xisf.js',
     'dist/scientific/readers/astro-zarr.js',
     'dist/scientific/writers/fits.js',
+    'dist/scientific/astronomy/index.js',
     'dist/scientific/fits-tan.js',
     'dist/scientific/readers/gsf.js',
     'dist/scientific/readers/mrc.js',
@@ -431,6 +432,7 @@ export { asdfReader } from 'purejsimage/scientific/readers/asdf'
 export { xisfReader } from 'purejsimage/scientific/readers/xisf'
 export { astroZarrReader } from 'purejsimage/scientific/readers/astro-zarr'
 export { encodeFits, writeFits } from 'purejsimage/scientific/writers/fits'
+export { astroPlane, asAstroSource } from 'purejsimage/scientific/astronomy'
 export { createFitsTanProjection } from 'purejsimage/scientific/fits-tan'
 export { mrcReader } from 'purejsimage/scientific/readers/mrc'
 export { jpegReader } from 'purejsimage/scientific/readers/jpeg'
