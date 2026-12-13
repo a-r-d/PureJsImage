@@ -524,12 +524,24 @@ const setMode = (mode: DemoMode): void => {
   convertModeButton.classList.toggle('active', !viewing)
   viewModeButton.setAttribute('aria-selected', String(viewing))
   convertModeButton.setAttribute('aria-selected', String(!viewing))
+  viewModeButton.tabIndex = viewing ? 0 : -1
+  convertModeButton.tabIndex = viewing ? -1 : 0
   viewPanel.hidden = !viewing
   convertPanel.hidden = viewing
   if (viewing && viewerSelection) {
     if (viewerCanvas.dataset.rendered !== 'true') fitViewer()
     scheduleViewerRender()
   }
+}
+
+const modeTabs: readonly { readonly mode: DemoMode; readonly button: HTMLButtonElement }[] = [
+  { mode: 'view', button: viewModeButton },
+  { mode: 'convert', button: convertModeButton },
+]
+
+const selectModeTab = (mode: DemoMode, moveFocus: boolean): void => {
+  setMode(mode)
+  if (moveFocus) modeTabs.find((tab) => tab.mode === mode)?.button.focus()
 }
 
 const setViewerLoading = (visible: boolean, label = 'Rendering visible image region…'): void => {
@@ -1608,6 +1620,16 @@ dropZone.addEventListener('drop', (event) => {
 
 viewModeButton.addEventListener('click', () => setMode('view'))
 convertModeButton.addEventListener('click', () => setMode('convert'))
+for (const tab of modeTabs) {
+  tab.button.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const step = event.key === 'ArrowRight' ? 1 : -1
+    const index = modeTabs.indexOf(tab)
+    const next = modeTabs[(index + step + modeTabs.length) % modeTabs.length]
+    if (next) selectModeTab(next.mode, true)
+  })
+}
 viewerDirectory.addEventListener('change', () => {
   stopViewerPlayback()
   const index = Number(viewerDirectory.value)

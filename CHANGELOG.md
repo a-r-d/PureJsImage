@@ -12,6 +12,8 @@ All notable changes to PureJsImage are documented in this file.
   entry and omits `ORIGIN` from the summary when the values disagree.
 - Restore the original Copy button label after repeated clicks.
 - Find the 500 KB and 100 KB upload guides with searches like `500kb` and `100KB`.
+- Switch the demo's View image and Convert tabs with the arrow keys and keep only
+  the selected tab in the Tab order.
 
 ### Added
 
