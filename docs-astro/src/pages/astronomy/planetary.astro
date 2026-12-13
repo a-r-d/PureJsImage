@@ -1,0 +1,91 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro'
+---
+<SiteLayout title="Stack lunar and planetary SER frames in your browser | PureJsImage" description="Compare individual lunar frames with a lucky imaging stack. Rank, align and combine a public SER recording or your own camera data." canonical="https://purejsimage.com/astronomy/planetary/" current="astronomy/" analytics={false} noReferrer>
+  <main id="main" class="container">
+    <header>
+      <p class="eyebrow"><a href="/astronomy/">Astronomy</a> / Lucky imaging</p>
+      <h1>Catch a clear view of the Moon</h1>
+      <p class="page-lede">Atmospheric turbulence changes the view from one exposure to the next. Compare a single frame with the average of the sharpest frames in a short SER recording.</p>
+    </header>
+    <section aria-label="SER recording" class="scope">
+      <div class="bar">
+        <button type="button" id="moon" class="primary">Load lunar recording · 11.2 MB</button>
+        <label class="file">Open local SER <input type="file" accept=".ser" id="file" /></label>
+        <label>16-bit flag
+          <select id="order"><option value="legacy">0 means little endian</option><option value="spec">1 means little endian</option></select>
+        </label>
+        <button type="button" id="cancel" hidden>Cancel</button>
+      </div>
+      <p id="status" role="status">The sample has 20 frames. Local files stay in your browser.</p>
+      <div id="desk" hidden>
+        <p id="meta"></p>
+        <div class="pair">
+          <figure>
+            <figcaption>Single frame <output id="rank"></output></figcaption>
+            <canvas id="single" aria-label="Selected raw SER frame"></canvas>
+          </figure>
+          <figure>
+            <figcaption><span id="method">Aligned mean</span> <output id="kept"></output></figcaption>
+            <canvas id="mean" aria-label="Mean of selected frames"></canvas>
+          </figure>
+        </div>
+        <p id="time"></p>
+        <fieldset id="settings">
+          <legend>Sharpness by frame · green bars enter the stack</legend>
+          <div id="scores" aria-hidden="true"></div>
+          <label class="slider">Inspect <input type="range" min="1" value="1" id="frame" /><output for="frame" id="current"></output></label>
+          <label class="slider">Keep best <input type="range" min="1" value="1" id="keep" /><output for="keep" id="total"></output></label>
+          <div class="bar">
+            <label><input type="checkbox" id="align" checked /> Align up to 6 px</label>
+            <button type="button" id="best">View sharpest</button>
+            <button type="button" id="save" class="primary">Save stack as FITS</button>
+          </div>
+        </fieldset>
+      </div>
+    </section>
+    <article>
+      <h2>What the bars measure</h2>
+      <p>The height of a bar shows the mean squared difference between neighboring samples. More detail usually gives a higher score. Noise can also raise the score. Move <strong>Keep best</strong> to trade detail for noise reduction. Both views use the same linear display scale.</p>
+      <p>The optional alignment matches a central patch to the sharpest frame using whole-pixel translations. It cannot correct local warping. The FITS download keeps the floating-point mean and the coverage count at each pixel.</p>
+      <p>This demo uses the first 100 frames at most, up to 4 million pixels per frame. For color recordings it ranks all three channels and displays the green channel. Bayer frames retain the raw mosaic and move in two-pixel steps. If a 16-bit recording looks scrambled, try the other flag convention.</p>
+      <p>Sample from <a href="https://github.com/Rolf-Hempel/PlanetarySystemStacker/tree/26e94be05612fce012d1bc0b25930d57232aab17/planetary_system_stacker/Videos">Rolf Hempel’s PlanetarySystemStacker examples</a>. Loading the sample contacts GitHub. <a href="/astronomy/">More astronomy tools</a></p>
+    </article>
+  </main>
+  <script>
+    import { startPlanetary } from '../../scripts/planetary.ts'
+    startPlanetary()
+  </script>
+</SiteLayout>
+<style>
+  main {padding-block: clamp(24px,4vw,52px) 60px}
+  h1 {font-size: clamp(2rem,5vw,3.5rem);letter-spacing:-.04em;line-height:1.08;margin:10px 0}
+  .page-lede {max-width:76ch;margin-bottom:24px}
+  .scope {padding:clamp(14px,3vw,28px);background:#0b111b;color:#edf2fb;color-scheme:dark;border-radius:var(--radius)}
+  .bar,.pair,figcaption,.slider {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+  button,.file,select {font:inherit;font-size:.92rem;border:1px solid #4a566d;background:#1b2637;color:inherit;border-radius:8px;padding:9px 14px;cursor:pointer}
+  .file {position:relative;overflow:hidden}
+  .file input {position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+  .file:focus-within,button:focus-visible {outline:2px solid white;outline-offset:3px}
+  button.primary {background:var(--lime);border-color:var(--lime);color:#16210c;font-weight:700}
+  :disabled {cursor:wait}
+  .scope p {color:#c0cadc;font-size:.93rem;margin:14px 0 0;overflow-wrap:anywhere}
+  #meta,#time,output {font-family:var(--font-mono);font-size:.86rem}
+  #meta {border-top:1px solid #33415a;padding-top:12px}
+  .pair {gap:clamp(8px,2vw,24px);margin-top:16px;flex-wrap:nowrap;align-items:stretch}
+  figure {flex:1;min-width:0;margin:0}
+  figcaption {justify-content:space-between;margin-bottom:8px;gap:0 8px;font-weight:600}
+  canvas {width:100%;max-height:66vh;object-fit:contain;display:block;background:black;border-radius:6px}
+  fieldset {min-width:0;border:0;margin:20px 0 0;padding:0}
+  legend,.slider,.bar label {font-size:.9rem}
+  #scores {display:flex;align-items:end;gap:2px;height:68px;margin:10px 0;background:#111b2b;border-bottom:1px solid #738198}
+  #scores :global(span) {background:#7587a7;flex:1;min-height:2px}
+  #scores :global(span.keep) {background:var(--lime)}
+  #scores :global(span.active) {background:#fff;box-shadow:0 0 0 1px #fff}
+  .slider {display:grid;grid-template-columns:5rem 1fr 3rem;margin:8px 0}
+  input {accent-color:var(--lime);min-width:0}
+  output {text-align:right;color:var(--lime)}
+  fieldset .bar {margin-top:14px}
+  article {max-width:75ch;margin:38px auto}
+  @media(max-width:520px){ .pair figcaption {font-size:.85rem;flex-direction:column;align-items:start} .bar label select {display:block;max-width:100%} }
+</style>
