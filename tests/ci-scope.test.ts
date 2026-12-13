@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { verifiedMerge } from '../scripts/ci-reuse.ts'
 import { changedFiles, ciPlan } from '../scripts/ci-scope.ts'
 
 describe('CI on pull requests and pushes', () => {
@@ -82,6 +83,125 @@ describe('CI on pull requests and pushes', () => {
     }
   })
 
+  it('runs known example consumers and the changed tests just once', () => {
+    const plan = ciPlan([
+      'examples/recipes/orientation.ts',
+      'tests/orientation-recipe.test.ts',
+      'examples/migrations/jimp.ts',
+      'examples/migrations/sharp.ts',
+      'CHANGELOG.md',
+    ])
+    expect(plan).toMatchObject({
+      scope: 'focused',
+      docsOnly: false,
+      example: true,
+      matrix: [],
+      formats: [],
+      slow: false,
+    })
+    expect(plan.tests.split(' ')).toEqual([
+      'tests/orientation-recipe.test.ts',
+      'tests/orientation-fixtures.test.ts',
+      'tests/migrate-from-jimp.test.ts',
+      'tests/migration-playground.test.ts',
+      'tests/migrate-from-sharp.test.ts',
+    ])
+    expect(ciPlan(['examples/recipes/unknown.ts']).scope).toBe('full')
+  })
+
+  it('selects dependent corpus formats and keeps all three compatibility browsers', () => {
+    const plan = ciPlan(['src/codecs/vp8.ts', 'tests/webp.test.ts', 'CHANGELOG.md'])
+    expect(plan).toMatchObject({
+      scope: 'codec',
+      docsOnly: false,
+      formats: ['webp', 'tiff'],
+      wasmFormats: ['webp'],
+      slow: false,
+      smoke: false,
+    })
+    expect(plan.matrix).toEqual(ciPlan(['docs-astro/src/demo.ts']).matrix)
+    expect(ciPlan(['src/codecs/hevc-sao.ts', 'src/codec-entries/gif.ts'])).toMatchObject({
+      formats: ['gif', 'heic'],
+      wasmFormats: [],
+    })
+    expect(ciPlan(['src/codecs/jpeg2000-mq.ts']).formats).toEqual(['tiff'])
+    expect(ciPlan(['src/codecs/av1-coeff.ts']).formats).toEqual([])
+    const png = ciPlan(['src/codecs/png.ts'])
+    expect(png.formats).toEqual(ciPlan([]).formats)
+    expect(png.wasmFormats).toEqual(['png'])
+    expect(png.matrix).toHaveLength(6)
+    expect(png.slow).toBe(false)
+  })
+
+  it('retains JPEG XL searches on related changes and falls back for shared code', () => {
+    for (const path of [
+      'src/codecs/jpegxl-encoder-memory.ts',
+      'src/codecs/jpeg-codestream.ts',
+      'tests/jpegxl-artwork.test.ts',
+    ]) {
+      const plan = ciPlan(['src/codecs/bmp.ts', path])
+      expect(plan.slow, path).toBe(true)
+      expect(plan.smoke, path).toBe(true)
+      expect(plan.matrix).toHaveLength(9)
+    }
+    expect(ciPlan(['src/codecs/jpeg.ts']).formats).toEqual(['jpeg', 'tiff'])
+    expect(ciPlan(['src/codecs/jpegxl.ts']).formats).toEqual([])
+    for (const path of [
+      'src/codecs/icc.ts',
+      'src/codecs/helpers.ts',
+      'src/codecs/isobmff.ts',
+      'src/codecs/new.ts',
+      'src/codec-entries/all.ts',
+    ]) {
+      expect(ciPlan(['src/codecs/gif.ts', path]), path).toEqual(ciPlan([]))
+    }
+    expect(ciPlan(['docs/jpeg-xl.md'])).toMatchObject({ docsOnly: true, smoke: true })
+    expect(ciPlan(['README.md', 'src/codecs/gif.ts']).docsOnly).toBe(false)
+  })
+
+  it('only reuses the exact successful PR merge, including both parents', async () => {
+    const base = '1'.repeat(40)
+    const head = '2'.repeat(40)
+    const tree = '3'.repeat(40)
+    const sha = '4'.repeat(40)
+    const run = {
+      path: '.github/workflows/ci.yml',
+      event: 'pull_request',
+      head_sha: head,
+      status: 'completed',
+      conclusion: 'success',
+      display_title: `PR #74 [${sha}] Contributor title`,
+    }
+    const merge = { sha, tree: { sha: tree }, parents: [{ sha: base }, { sha: head }] }
+    const check = (runs: unknown, commit: unknown) =>
+      verifiedMerge(base, head, tree, async (path) => {
+        if (path === `git/commits/${sha}`) return commit
+        expect(path).toBe(`actions/workflows/ci.yml/runs?event=pull_request&head_sha=${head}`)
+        return { workflow_runs: runs }
+      })
+    expect(await check([run], merge)).toBe(true)
+    for (const change of [
+      { conclusion: 'failure' },
+      { conclusion: 'cancelled' },
+      { status: 'in_progress' },
+      { head_sha: base },
+      { display_title: `Spoof PR #74 [${sha}]` },
+      { event: 'push' },
+      { path: 'other.yml' },
+    ])
+      expect(await check([{ ...run, ...change }, run], merge)).toBe(false)
+    for (const change of [
+      { sha: head },
+      { tree: { sha: base } },
+      { parents: [{ sha: base }] },
+      { parents: [{ sha: tree }, { sha: head }] },
+      { parents: [{ sha: base }, { sha: tree }] },
+    ])
+      expect(await check([run], { ...merge, ...change })).toBe(false)
+    expect(await check([], merge)).toBe(false)
+    expect(await check([run], null)).toBe(false)
+  })
+
   const repository = () => {
     const cwd = mkdtempSync(join(tmpdir(), 'pji-ci-'))
     const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
@@ -107,6 +227,50 @@ describe('CI on pull requests and pushes', () => {
     }
     return { cwd, commit, write }
   }
+
+  it('recognizes the TIFF recipe alias from #74 but rejects other config edits', () => {
+    const { cwd, commit, write } = repository()
+    try {
+      const config = (paths: Record<string, string[]>, strict = true) =>
+        write('tsconfig.json', JSON.stringify({ compilerOptions: { strict, paths } }))
+      const alias = { 'purejsimage/codecs/tiff': ['./src/codec-entries/tiff.ts'] }
+      write(
+        'package.json',
+        JSON.stringify({
+          exports: { './codecs/tiff': { import: './dist/codec-entries/tiff.js' } },
+        }),
+      )
+      config({})
+      const base = commit()
+      write('examples/recipes/tiff-page-recipe.ts', 'recipe')
+      write('tests/tiff-page-recipe.test.ts', 'test')
+      config(alias)
+      const recipe = commit()
+      for (const event of ['push', 'pull_request']) {
+        expect(ciPlan(changedFiles(base, cwd, event))).toMatchObject({
+          scope: 'focused',
+          example: true,
+          tests: 'tests/tiff-page-recipe.test.ts',
+          docsOnly: false,
+        })
+      }
+      expect(changedFiles(base, cwd, 'schedule')).toEqual([])
+      expect(changedFiles(base, cwd, 'workflow_dispatch')).toEqual([])
+      config(alias, false)
+      commit()
+      expect(ciPlan(changedFiles(base, cwd, 'push')).scope).toBe('full')
+      config({ 'purejsimage/codecs/tiff': ['./src/other.ts'] })
+      write('examples/recipes/tiff-page-recipe.ts', 'edited')
+      commit()
+      for (const start of [base, recipe])
+        expect(ciPlan(changedFiles(start, cwd, 'push')).scope).toBe('full')
+      config({ 'purejsimage/codecs/private': ['./src/codec-entries/private.ts'] })
+      commit()
+      expect(ciPlan(changedFiles(base, cwd, 'push')).scope).toBe('full')
+    } finally {
+      rmSync(cwd, { recursive: true, force: true })
+    }
+  })
 
   it('uses the base tree and treats a rename out of source as a deletion', () => {
     const { cwd, commit, write } = repository()

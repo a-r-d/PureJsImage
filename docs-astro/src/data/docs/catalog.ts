@@ -1,8 +1,8 @@
 import { basics } from './basics.ts'
-import { development } from './development.ts'
 import { encoders } from './encoders.ts'
 import { formats } from './formats.ts'
 import { geometry } from './geometry.ts'
+import { helpers } from './helpers.ts'
 import { integrations } from './integrations.ts'
 import { io } from './io.ts'
 import { introduction, science } from './overview.ts'
@@ -12,7 +12,7 @@ import type { Chapter, Method } from './types.ts'
 import { workflows } from './workflows.ts'
 
 // The examples target a published package, even when main has newer exports.
-export const docsVersion = '0.21.0'
+export const docsVersion = '0.22.0'
 export const versionPath = `/docs/v/${docsVersion}/`
 export const sample = '/assets/readme/whole-slide-viewer.jpg'
 export const lake = '/fixtures/exif/orientation-1.jpg'
@@ -26,7 +26,7 @@ export const methodGroups = [
   { label: 'Pixels and effects', items: pixels },
   { label: 'Encoding', items: [...encoders, ...formats] },
   { label: 'Output', items: io.filter((item) => item.id.startsWith('to-')) },
-  { label: 'Unreleased', items: development },
+  { label: 'Image helpers', items: helpers },
 ]
 export const methods = methodGroups.flatMap((group) => group.items)
 export function methodById(id: string): Method {
@@ -45,10 +45,7 @@ const api: Chapter = {
   sections: methodGroups.map(({ label, items }) => ({
     id: label.toLowerCase().replaceAll(' ', '-'),
     title: label,
-    text:
-      label === 'Unreleased'
-        ? `These helpers require a source build. They are unavailable in npm ${docsVersion}.`
-        : '',
+    text: '',
     links: items.map(({ id, name, summary }) => ({
       href: methodUrl(id),
       label: `${name}()`,
@@ -87,6 +84,10 @@ const agents: Chapter = {
         {
           href: `${versionPath}api.md`,
           label: `PureJsImage ${docsVersion} method reference (Markdown)`,
+        },
+        {
+          href: '/docs/v/0.21.0/index.json',
+          label: 'Previous reference for PureJsImage 0.21.0 (JSON)',
         },
         { href: '/capabilities.json', label: 'Format support (JSON)' },
       ],

@@ -62,8 +62,8 @@ Worker with concurrent uploads before choosing limits.
 
 ## Test a migration from patched codecs
 
-The checkout adds PNG recovery options and a WebP Huffman table limit. These
-options are unavailable in 0.21.0. To try them, use a full checkout, install the
+PureJsImage 0.22.0 adds PNG recovery options and a WebP Huffman table limit.
+To run the migration tests, use a full checkout, install the
 example dependencies above and run this from `examples/worker-upgrade`.
 
 ```sh

@@ -20,7 +20,7 @@ console.table(await compareJpegs(first, second))`
 >
   <main id="main">
     <header class="page-hero"><div class="container">
-      <p class="eyebrow"><a href="/guides/">Guides</a> · Unreleased API</p>
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Image similarity</p>
       <h1>Find near-duplicate images in JavaScript</h1>
       <p class="page-lede">Compare file bytes for exact duplicates. To find a resized or recompressed copy of a photo, compare how the images look with a perceptual hash.</p>
     </div></header>
@@ -36,7 +36,7 @@ console.table(await compareJpegs(first, second))`
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
           <p>Call <code>perceptualHash()</code> on each upright image. Use <code>hammingDistance()</code> to count the bits that differ between two hashes, from 0 to 64. <a href="#matches">Review the smallest distances first</a> because even a zero can occur for different images.</p>
-          <p><strong>Unreleased.</strong> The demo runs the development build. The <code>purejsimage/similarity</code> import is unavailable in 0.21.0.</p>
+          <p>Run <code>npm install purejsimage@0.22.0</code> to use <code>purejsimage/similarity</code>.</p>
         </section>
         <section id="try">
           <h2>Compare two JPEGs in your browser</h2>

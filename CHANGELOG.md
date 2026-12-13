@@ -4,8 +4,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
-### Added
-- Add a recipe for saving one page of a scanned TIFF as PNG
+## [0.22.0] - 2026-12-13
 
 ### Fixed
 
@@ -22,7 +21,7 @@ All notable changes to PureJsImage are documented in this file.
   for supported undistorted TAN headers.
 - Read numeric ASDF arrays, monolithic XISF images and labeled astronomy Zarr
   cubes through the [scientific API](https://purejsimage.com/scientific/astronomy/).
-
+- Save a single page from a scanned TIFF as a PNG with the new recipe.
 - Search the documentation by task, format or API method with Ctrl+K or Cmd+K.
 - Compare five resize modes and step through a baseline JPEG one strip at a time.
 - Find the codec checklists, browser guide, architecture and benchmark archive in [docs](docs/README.md).
@@ -68,8 +67,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
-- Run the edited tests on small pull requests and skip unrelated browser and
-  codec corpus jobs. Library changes still get the full checks.
+- Run focused checks for small contributions and select browser and corpus tests
+  by codec. Reuse passing checks for matching merges and run the full suite nightly.
 - Check crop and resize dimensions before transferring a buffer to a browser worker.
 - Check `maxInputBytes` before reading WebP headers in `openWebpAnimation()`.
 - Reuse AVIF transform samples across four frequencies and skip coefficient
@@ -2423,4 +2422,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.19.0]: https://github.com/a-r-d/PureJsImage/compare/v0.18.0...v0.19.0
 [0.20.0]: https://github.com/a-r-d/PureJsImage/compare/v0.19.0...v0.20.0
 [0.21.0]: https://github.com/a-r-d/PureJsImage/compare/v0.20.0...v0.21.0
-[Unreleased]: https://github.com/a-r-d/PureJsImage/compare/v0.21.0...HEAD
+[0.22.0]: https://github.com/a-r-d/PureJsImage/compare/v0.21.0...v0.22.0
+[Unreleased]: https://github.com/a-r-d/PureJsImage/compare/v0.22.0...HEAD
