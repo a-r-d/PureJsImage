@@ -24,6 +24,7 @@ import {
 import type { PngAcceleration, PngColorType, PngInflater, PngRegion } from './png.ts'
 import { bytesPerPixel, paeth, scanlineBlockRows } from './png-common.ts'
 import { inflateWebPng } from './png-inflate.ts'
+import { defaultDecoding, type PngDecoding } from './png-input.ts'
 import {
   type ChunkRange,
   isGrayProfile,
@@ -201,6 +202,24 @@ const readCompressedChunks = async function* (
           : 'APNG fdAT checksum does not match its data',
       )
     }
+  }
+}
+
+// Consume the entire stream, including the inflater's zlib and IDAT checks,
+// but pass only the declared scanlines to the TypeScript and WASM decoders.
+const scanlineChunks = async function* (
+  chunks: AsyncIterable<Uint8Array>,
+  remaining: number,
+  maxExtraInflatedBytes: number,
+): AsyncGenerator<Uint8Array> {
+  let extra = 0
+  for await (const chunk of chunks) {
+    const used = Math.min(remaining, chunk.byteLength)
+    remaining -= used
+    extra += chunk.byteLength - used
+    if (extra > maxExtraInflatedBytes)
+      throw limitExceeded(`PNG image data exceeds maxExtraInflatedBytes ${maxExtraInflatedBytes}`)
+    if (used > 0) yield used === chunk.byteLength ? chunk : chunk.subarray(0, used)
   }
 }
 
@@ -542,6 +561,7 @@ class PngDecoder implements ImageDecoder {
   readonly #source: ImageSource
   readonly #description: PngDescription
   readonly #limits: ImageLimits
+  readonly #maxExtraInflatedBytes: number
   readonly #inflate: PngInflater
   readonly #accelerations: readonly PngAcceleration[]
 
@@ -551,10 +571,12 @@ class PngDecoder implements ImageDecoder {
     limits: ImageLimits,
     accelerations: readonly PngAcceleration[],
     inflate: PngInflater | undefined,
+    maxExtraInflatedBytes: number,
   ) {
     this.#source = source
     this.#description = description
     this.#limits = limits
+    this.#maxExtraInflatedBytes = maxExtraInflatedBytes
     this.#inflate = inflate ?? inflateWebPng
     this.#accelerations = accelerations
     this.width = description.width
@@ -563,26 +585,37 @@ class PngDecoder implements ImageDecoder {
     this.colorSemantics = pngColorSemantics(description)
   }
 
-  #inflatedChunks(): AsyncIterable<Uint8Array> {
-    return this.#inflate(
+  #inflatedChunks(scanlineBytes: number): AsyncIterable<Uint8Array> {
+    const chunks = this.#inflate(
       readCompressedChunks(this.#source, this.#description.idat, this.#inflate !== inflateWebPng),
       this.#limits.maxDecodedBytes,
     )
+    return this.#maxExtraInflatedBytes > 0
+      ? scanlineChunks(chunks, scanlineBytes, this.#maxExtraInflatedBytes)
+      : chunks
   }
 
   async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
     const region = cropRegion(this.width, this.height, request)
     const sourceChannels = channelsForColorType(this.#description.colorType)
     const bitsPerPixel = sourceChannels * this.#description.bitDepth
-    if (this.#description.interlace === 0) {
+    const passes =
+      this.#description.interlace === 1
+        ? adam7RuntimePasses(this.width, this.height, bitsPerPixel)
+        : undefined
+    let inflatedBytes = 0n
+    if (passes) {
+      for (const pass of passes) inflatedBytes += BigInt(pass.rowBytes + 1) * BigInt(pass.height)
+    } else {
       const rowBytes = Math.ceil((this.width * bitsPerPixel) / 8)
-      const inflatedBytes = BigInt(rowBytes + 1) * BigInt(this.height)
-      if (inflatedBytes > BigInt(this.#limits.maxDecodedBytes)) {
-        throw limitExceeded(
-          `PNG scanlines require ${inflatedBytes} bytes; maxDecodedBytes is ${this.#limits.maxDecodedBytes}`,
-        )
-      }
+      inflatedBytes = BigInt(rowBytes + 1) * BigInt(this.height)
     }
+    if (inflatedBytes > BigInt(this.#limits.maxDecodedBytes)) {
+      throw limitExceeded(
+        `PNG ${passes ? 'Adam7 ' : ''}scanlines require ${inflatedBytes} bytes; maxDecodedBytes is ${this.#limits.maxDecodedBytes}`,
+      )
+    }
+    let firstOutputRow = 0
     for (const acceleration of this.#accelerations) {
       if (!acceleration.decode) continue
       let accelerated: AsyncIterable<PixelBlock> | undefined
@@ -597,7 +630,7 @@ class PngDecoder implements ImageDecoder {
           transparency: this.#description.transparency !== undefined,
           pixelFormat: this.pixelFormat,
           region,
-          inflated: this.#inflatedChunks(),
+          inflated: this.#inflatedChunks(Number(inflatedBytes)),
         })
       } catch {
         continue
@@ -605,7 +638,6 @@ class PngDecoder implements ImageDecoder {
       if (!accelerated) continue
 
       const iterator = accelerated[Symbol.asyncIterator]()
-      let firstOutputRow = 0
       let finished = false
       try {
         while (true) {
@@ -631,17 +663,20 @@ class PngDecoder implements ImageDecoder {
           } catch {}
         }
       }
-      yield* resumePixelBlocks(this.#decodeTypeScript(region, bitsPerPixel), firstOutputRow)
-      return
+      break
     }
-    yield* this.#decodeTypeScript(region, bitsPerPixel)
+    const chunks = this.#inflatedChunks(Number(inflatedBytes))
+    const blocks = passes
+      ? this.#decodeAdam7(region, bitsPerPixel, passes, chunks)
+      : this.#decodeRows(region, bitsPerPixel, chunks)
+    yield* firstOutputRow === 0 ? blocks : resumePixelBlocks(blocks, firstOutputRow)
   }
 
-  async *#decodeTypeScript(region: PngRegion, bitsPerPixel: number): AsyncGenerator<PixelBlock> {
-    if (this.#description.interlace === 1) {
-      yield* this.#decodeAdam7(region)
-      return
-    }
+  async *#decodeRows(
+    region: PngRegion,
+    bitsPerPixel: number,
+    chunks: AsyncIterable<Uint8Array>,
+  ): AsyncGenerator<PixelBlock> {
     const rowBytes = Math.ceil((this.width * bitsPerPixel) / 8)
     const filterBytesPerPixel = Math.max(1, Math.ceil(bitsPerPixel / 8))
     const createRow = () => {
@@ -673,7 +708,7 @@ class PngDecoder implements ImageDecoder {
       data: block,
     })
 
-    for await (const chunk of this.#inflatedChunks()) {
+    for await (const chunk of chunks) {
       let chunkOffset = 0
       while (chunkOffset < chunk.byteLength) {
         if (row >= this.height) throw invalidInput('PNG image data contains extra scanlines')
@@ -724,20 +759,12 @@ class PngDecoder implements ImageDecoder {
     if (blockHeight > 0) yield outputBlock()
   }
 
-  async *#decodeAdam7(region: PngRegion): AsyncGenerator<PixelBlock> {
-    const sourceChannels = channelsForColorType(this.#description.colorType)
-    const bitsPerPixel = sourceChannels * this.#description.bitDepth
-    const passes = adam7RuntimePasses(this.width, this.height, bitsPerPixel)
-    let inflatedBytes = 0n
-    for (const pass of passes) {
-      inflatedBytes += BigInt(pass.rowBytes + 1) * BigInt(pass.height)
-    }
-    if (inflatedBytes > BigInt(this.#limits.maxDecodedBytes)) {
-      throw limitExceeded(
-        `PNG Adam7 scanlines require ${inflatedBytes} bytes; maxDecodedBytes is ${this.#limits.maxDecodedBytes}`,
-      )
-    }
-
+  async *#decodeAdam7(
+    region: PngRegion,
+    bitsPerPixel: number,
+    passes: readonly Adam7RuntimePass[],
+    chunks: AsyncIterable<Uint8Array>,
+  ): AsyncGenerator<PixelBlock> {
     const evenRowBytes = Math.ceil((region.width * bitsPerPixel) / 8)
     const regionEndY = region.y + region.height
     const firstEvenY = region.y % 2 === 0 ? region.y : region.y + 1
@@ -794,7 +821,7 @@ class PngDecoder implements ImageDecoder {
     let scanline = new Uint8Array((pass?.rowBytes ?? 0) + 1)
     let previous = new Uint8Array(pass?.rowBytes ?? 0)
 
-    for await (const chunk of this.#inflatedChunks()) {
+    for await (const chunk of chunks) {
       let chunkOffset = 0
       while (chunkOffset < chunk.byteLength) {
         if (pass === undefined) throw invalidInput('PNG Adam7 image data contains extra scanlines')
@@ -902,10 +929,17 @@ const rasterDecoder = (
   description: PngDescription,
   limits: ImageLimits,
   options: Readonly<DecoderOptions>,
-  accelerations: readonly PngAcceleration[],
+  decoding: PngDecoding,
   inflate?: PngInflater,
 ): ImageDecoder => {
-  const decoder = new PngDecoder(source, description, limits, accelerations, inflate)
+  const decoder = new PngDecoder(
+    source,
+    description,
+    limits,
+    decoding.accelerations,
+    inflate,
+    options.tolerantDecoding === false ? 0 : decoding.maxExtraInflatedBytes,
+  )
   if (options.preserveIcc === true && description.iccProfile) return decoder
   if (description.bitDepth === 16) {
     const deep = deepPngColorTransform(description)
@@ -923,13 +957,13 @@ const animationDecoder = async (
   description: PngDescription,
   limits: ImageLimits,
   options: Readonly<DecoderOptions>,
-  accelerations: readonly PngAcceleration[],
+  decoding: PngDecoding,
   inflate?: PngInflater,
   lastIndex?: number,
 ): Promise<ImageAnimationDecoder> => {
   const { animation, width, height } = description
   if (!animation) {
-    const still = rasterDecoder(source, description, limits, options, accelerations, inflate)
+    const still = rasterDecoder(source, description, limits, options, decoding, inflate)
     return {
       width,
       height,
@@ -964,7 +998,7 @@ const animationDecoder = async (
         },
         limits,
         options,
-        accelerations,
+        decoding,
         inflate,
       ),
     lastIndex,
@@ -975,16 +1009,20 @@ export const createPngAnimationDecoder = async (
   source: ImageSource,
   limits: ImageLimits,
   options: Readonly<DecoderOptions> = {},
-  accelerations: readonly PngAcceleration[] = [],
+  decoding: PngDecoding = defaultDecoding,
   inflate?: PngInflater,
-  recoverPalette = false,
 ): Promise<ImageAnimationDecoder> =>
   animationDecoder(
     source,
-    await parsePng(source, limits, true, recoverPalette && options.tolerantDecoding !== false),
+    await parsePng(
+      source,
+      limits,
+      true,
+      decoding.recoverPalette && options.tolerantDecoding !== false,
+    ),
     limits,
     options,
-    accelerations,
+    decoding,
     inflate,
   )
 
@@ -992,15 +1030,14 @@ export const createPngDecoder = async (
   source: ImageSource,
   limits: ImageLimits,
   options: Readonly<DecoderOptions> = {},
-  accelerations: readonly PngAcceleration[] = [],
+  decoding: PngDecoding = defaultDecoding,
   inflate?: PngInflater,
-  recoverPalette = false,
 ): Promise<ImageDecoder> => {
   const description = await parsePng(
     source,
     limits,
     true,
-    recoverPalette && options.tolerantDecoding !== false,
+    decoding.recoverPalette && options.tolerantDecoding !== false,
   )
   const { frame } = options
   if (frame !== undefined) {
@@ -1009,11 +1046,11 @@ export const createPngDecoder = async (
     if (description.animation) {
       const { selectPngFrame } = await import('./png-animation.ts')
       return selectPngFrame(
-        await animationDecoder(source, description, limits, options, accelerations, inflate, frame),
+        await animationDecoder(source, description, limits, options, decoding, inflate, frame),
         frame,
       )
     }
   }
   // Without a selection, retain the default image even when it is a separate poster.
-  return rasterDecoder(source, description, limits, options, accelerations, inflate)
+  return rasterDecoder(source, description, limits, options, decoding, inflate)
 }

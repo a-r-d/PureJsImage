@@ -111,7 +111,8 @@ export function turnLeft(image: JimpInstance) {
             <li><strong>Image matching.</strong> Keep Jimp’s <code>hash()</code> or <code>pHash()</code> for saved hashes. For a new index, <a href="/guides/find-duplicate-images/">compare two JPEGs with a perceptual hash</a> in the development build.</li>
             <li><strong>Text layout.</strong> In the development build, <a href="/api/#measure-text"><code>measureText()</code></a> returns the longest line width, height and line count before drawing. Recheck line breaks when replacing a Jimp bitmap font.</li>
           </ul>
-          <p>The development build adds <a href="/api/#rgba">packed pixel colors, circles and masks</a> for small RGBA buffers. <a href="/raw-pixels/#try">Try a round avatar in the browser</a>. These helpers are unavailable in 0.21.0.</p>
+          <p>The development build adds <a href="/api/#rgba">packed pixel colors, circles and masks</a> for small RGBA buffers. For Jimp 1.7 use <code>mask(photo, stencil)</code>. For Jimp 2.3 pass <code>&#123; channel: 'luminance' &#125;</code> as the third argument so transparent parts of the stencil count. Apply <code>roundCorners(photo, &#123; radius: 16 &#125;)</code> before saving a PNG to keep the corners transparent. These helpers are unavailable in 0.21.0.</p>
+          <p><a href="/raw-pixels/#try">Try a round avatar in the browser</a>.</p>
           <p>Review the <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/jimp-parity.md">full Jimp method comparison</a> and <a href="/codecs/">supported file formats</a> before removing Jimp. If you use Jimp 2, check its <a href="https://jimp-dev.github.io/jimp/guides/migrate-to-v2/">changes to transparency and resizing</a> when choosing test images.</p>
         </section>
       </article>

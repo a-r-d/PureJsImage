@@ -135,6 +135,9 @@ A copy or a click cannot tell us if the package ran successfully.
 | [Deno and Supabase](../examples/deno-supabase/) | Ran the signed-in upload handler with local Auth and Storage responses, including rate limits. | Verify storage policies in a real project. Confirm that one user cannot read or replace another user's files. |
 | [Node-RED](../examples/node-red/) | A local flow reduced a 231,879-byte photo to 87,677 bytes. An impossible limit stopped the photo at the error output. | Have a new user import the flow and connect an existing camera or file node. Record setup steps that need administrator access. |
 | [Finding similar photos](../examples/recipes/find-duplicate-images.ts) | The browser example compares images on the device. Saved Jimp hashes require a separate index. | Try labeled pairs from a real collection. Record false matches and missed copies before choosing a threshold. |
+| [Local Worker migration tests](../examples/worker-upgrade/README.md#test-a-migration-from-patched-codecs) | The development checkout passes a 48 MP progressive JPEG, two malformed PNG cases and both WebP table limits in workerd. | Replay the application's own files and measure concurrent requests before removing its patches. |
+| [JPEG thumbnail study](../benchmark/ordinary/jpeg-2026/) | 100 isolated trials use five published libraries and two encodings of one photo. | Invite a repeat on a different CPU. Compare new machines separately and check hashes first. |
+| [Canvas crop measurements](../docs-astro/public/fixtures/exif/crop-results.csv) | Linux Playwright WebKit differed on 18 of 24 partial crops. Drawing with a negative offset matched the reference on all three engines. | Check a physical iPhone with both a scaled and an original-size crop. |
 
 The migration, Worker, webpack and Nifra examples landed in
 [#44](https://github.com/a-r-d/PureJsImage/pull/44). The Astro, Deno and
@@ -194,11 +197,14 @@ sites omit the referrer, so a missing referral cannot rule out visits.
 
 ## A first contribution
 
-Start with the [mirrored crop test](https://github.com/a-r-d/PureJsImage/issues/45)
-or the [Bun thumbnail example](https://github.com/a-r-d/PureJsImage/issues/46).
-Each issue includes a fixture and an expected result. Check the discussion
-before starting so two people avoid doing the same work. Use the
-[setup instructions](../CONTRIBUTING.md#tests-and-benchmarks) for local checks.
+Three people contributed six pull requests for the first five starter issues.
+[PR #57](https://github.com/a-r-d/PureJsImage/pull/57) merged all six, including
+two solutions to the same search problem. The
+[mirrored crop](https://github.com/a-r-d/PureJsImage/issues/45) and
+[transparent logo recipe](https://github.com/a-r-d/PureJsImage/issues/52)
+show how a fixture, expected pixels and one test command can define a small task.
+For the next round, check open pull requests as well as issue comments before
+suggesting a task. Link the [setup instructions](../CONTRIBUTING.md#tests-and-benchmarks).
 Answer setup questions, record where time went and improve the instructions.
 Try one mentored task before sponsoring work. If a specific gap remains,
 agree on the deliverable, reviewer, budget, deadline and payment terms with

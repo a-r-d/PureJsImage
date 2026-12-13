@@ -1,0 +1,163 @@
+---
+import study from '../../../../benchmark/ordinary/jpeg-2026/results.json'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const { versions, results, environment } = study
+const libraries = [
+  ['sharp', 'Sharp', versions.sharp],
+  ['purejsimage', 'PureJsImage', versions.purejsimage],
+  ['jimp', 'Jimp', versions.jimp],
+  ['imagescript', 'ImageScript', versions.imagescript],
+  [
+    'jsquash',
+    'jSquash',
+    `JPEG ${versions['@jsquash/jpeg']}, resize ${versions['@jsquash/resize']}`,
+  ],
+] as const
+const result = (engine: string, input: string) => {
+  const row = results.find((sample) => sample.engine === engine && sample.input === input)
+  if (!row) throw new Error(`Missing ${engine} ${input} trial`)
+  return row
+}
+const metrics = [
+  ['first', 'First resize', 'cold', 'medianMs', 'ms'],
+  ['warm', 'Third resize', 'warm', 'medianMs', 'ms'],
+  ['memory', 'First peak RSS', 'cold', 'medianPeakMiB', 'MiB'],
+  ['repeat', 'Warm peak RSS', 'warm', 'medianPeakMiB', 'MiB'],
+] as const
+const inputs = ['baseline', 'progressive'] as const
+const folder = 'https://github.com/a-r-d/PureJsImage/tree/main/benchmark/ordinary/jpeg-2026'
+const commands = `git clone https://github.com/a-r-d/PureJsImage.git
+cd PureJsImage
+npm ci
+npm run fixtures:prepare -- tundra-4000x3000 tundra-4000x3000-progressive
+npm ci --ignore-scripts --prefix benchmark/ordinary/jpeg-2026
+node benchmark/ordinary/jpeg-2026/run.ts > my-results.json`
+---
+<SiteLayout
+  title="Node.js image benchmarks 2026 | Sharp vs Jimp vs PureJsImage vs ImageScript vs jSquash"
+  description="Compare JPEG resize time, peak memory, file size and PSNR across five Node.js libraries. Download 100 trials and rerun the test on your own hardware."
+  canonical="https://purejsimage.com/blog/javascript-image-processing-benchmarks-2026/"
+  current="blog/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/blog/">PureJsImage blog</a> · Node.js · December 12, 2026</p>
+      <h1>JavaScript image processing benchmarks 2026</h1>
+      <p class="page-lede">We asked Sharp, Jimp, PureJsImage, ImageScript and jSquash (WASM) to turn a 12 megapixel photo into a 1200 × 900 JPEG. We ran each job in a fresh Node.js process and checked every output.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="JPEG benchmark"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#measurements">Speed and memory</a>
+        <a href="#output">Size and quality</a>
+        <a href="#method">Test setup</a>
+        <a href="#reproduce">Repeat the test</a>
+        <a href="./trials.csv" download>Download CSV ↓</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Sharp was fastest on both JPEG inputs. For the progressive file, the first resize took <strong>{Math.round(result('sharp', 'progressive').cold.medianMs)} ms</strong> with Sharp and <strong>{Math.round(result('purejsimage', 'progressive').cold.medianMs)} ms</strong> with PureJsImage. PureJsImage used the least peak memory on that file, while ImageScript made the smallest JPEG.</p>
+          <p>We maintain PureJsImage and tested the published npm versions. The results cover one photo with two encodings on one Linux machine.</p>
+        </section>
+        <section id="measurements">
+          <h2>How long does a thumbnail take?</h2>
+          <p>The first resize includes importing the library. The third uses a loaded library after two warmups. Switch to peak RSS to see the highest resident memory for the entire process, including warmups.</p>
+          <fieldset class="chart">
+            <legend>Compare medians from five runs</legend>
+            <div class="choices">
+              {metrics.map(([id, label]) => (
+                <label><input type="radio" checked={id === 'first'} name="metric" value={id} />{label}</label>
+              ))}
+            </div>
+            <div class="key"><span>Baseline JPEG</span><span>Progressive JPEG</span></div>
+            {metrics.map(([id, label, mode, metric, unit]) => {
+              const largest = Math.max(...results.map((row) => row[mode][metric]))
+              return <div class="plot" data-plot={id} role="group" aria-label={label}>
+                {libraries.map(([engine, name]) => (
+                  <div class="pair">
+                    <strong>{name}</strong>
+                    {inputs.map((input) => {
+                      const value = result(engine, input)[mode][metric]
+                      return <div class="observation">
+                        <span aria-hidden="true" class={input} style={{width: `${100 * value / largest}%`}}></span>
+                        <span class="number"><span class="visually-hidden">{input} </span>{value.toFixed(1)} {unit}</span>
+                      </div>
+                    })}
+                  </div>
+                ))}
+              </div>
+            })}
+          </fieldset>
+          <p>Each scale starts at zero. Lower values mean less time or memory. <a href="./trials.csv" download>Download all 100 trials as CSV</a> to see how much the samples vary.</p>
+          <p>A single 4000 × 3000 RGBA buffer takes 45.8 MiB. Decoding the full photo before resizing can keep that buffer alive alongside the output. PureJsImage can resize baseline JPEGs as it decodes rows. Progressive JPEGs also need coefficients from earlier scans.</p>
+        </section>
+        <section id="output">
+          <h2>Does quality 80 give the same result?</h2>
+          <p>No. All five encoders wrote 4:2:0 JPEGs. Only jSquash wrote progressive output. The libraries also use different resize filters and quantization tables. Compare bytes and pixel differences before picking one on speed alone.</p>
+          {inputs.map((input) => (
+            <div class="table-wrap"><table>
+              <caption>{input === 'baseline' ? 'Baseline' : 'Progressive'} input</caption>
+              <thead><tr><th scope="col">Library</th><th scope="col">JPEG bytes</th><th scope="col">PSNR (dB)</th></tr></thead>
+              <tbody>{libraries.map(([engine, name]) => {
+                const row = result(engine, input)
+                return <tr><th scope="row">{name}</th><td>{row.outputBytes.toLocaleString('en-US')}</td><td>{row.psnrDb.toFixed(2)}</td></tr>
+              })}</tbody>
+            </table></div>
+          ))}
+          <p>Jimp came closest to our reference on both inputs. We decoded each source with jpeg-js and averaged the exact area covered by each output pixel. A higher peak signal-to-noise ratio (PSNR) means closer agreement with those averages. We included all four RGBA channels, including opaque alpha. A sharper result can score lower. If you have a fixed upload limit, <a href="/blog/jpeg-file-size/">test the actual byte count</a>.</p>
+        </section>
+        <section id="method">
+          <h2>What did we measure?</h2>
+          <p>We used Janet Prevey’s <a href="https://commons.wikimedia.org/wiki/File:Tundra_Landscape_(31354285547).jpg">Tundra Landscape</a> from the USDA Forest Service. The original baseline JPEG is 4,768,216 bytes. The progressive copy is 2,855,050 bytes. Creating it with Sharp at quality 80 changed the pixels too. These timings cannot isolate the cost of progressive scans.</p>
+          <p>We ran Node.js {environment.node} on {environment.platform} {environment.arch} with an {environment.cpu}. Sharp used libvips {environment.libvips} with concurrency {environment.sharpConcurrency}.</p>
+          <ul class="versions">{libraries.map(([, name, version]) => <li><strong>{name}</strong> {version}</li>)}</ul>
+          <p>We used each library’s defaults apart from size and JPEG quality. PureJsImage loaded just the JPEG codec. jSquash loaded its JPEG and resize WebAssembly modules from disk. Each library took every position in the run order once.</p>
+          <ul>
+            <li><strong>First resize.</strong> Start with the JPEG in memory. Time imports, initialization, decoding, resizing and encoding. Exclude process startup, reading the input and checking the output.</li>
+            <li><strong>Third resize.</strong> In a separate process, run the same job twice and request garbage collection after each pass. Time only the third job.</li>
+            <li><strong>Peak RSS.</strong> Read Linux <code>VmHWM</code> after encoding. This includes Node.js, input, native and WASM memory. A warmup can set the high point.</li>
+          </ul>
+          <p>Each library had to return identical bytes across its ten runs per input. We checked dimensions, sample pixels, strict decoding and a minimum PSNR of 18 dB. These numbers tell you about local Node.js. Measure your own browser or <a href="/blog/sharp-aws-lambda/">Lambda function</a> before choosing a memory limit.</p>
+        </section>
+        <section id="reproduce">
+          <h2>Repeat the test</h2>
+          <p>Use Linux with Node.js 24. The <a href={folder}>benchmark folder</a> includes the library calls, dependency lockfile and <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/ordinary/jpeg-2026/results.json">raw measurements with SHA-256 hashes</a>. The script checks both input hashes before reporting results.</p>
+          <RecipeCode id="jpeg-study" label="Terminal" code={commands} />
+          <p>For a different workload, see our <a href="/performance/#image-jobs">browser and upload benchmarks</a> or try <a href="/resize-image-nodejs/">resizing a JPEG in Node.js</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+<style>
+  .chart { min-width: 0; margin: 28px 0 0; padding: clamp(14px, 3vw, 26px); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+  legend { font-weight: 700; padding: 0 6px; font-size: 0.9rem; }
+  .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+  .choices label { display: flex; align-items: center; gap: 6px; padding: 8px 10px; cursor: pointer; border-radius: 7px; background: var(--surface-soft); font-size: 0.84rem; font-weight: 600; }
+  .choices label:has(:checked) { background: var(--brand-soft); color: var(--brand-strong); }
+  .choices input { margin: 0; accent-color: var(--brand-strong); }
+  .key { margin: 24px 0 12px; display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 0.83rem; }
+  .key span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+  .key span:first-child::before, .baseline { background: var(--brand); }
+  .key span:last-child::before, .progressive { background: var(--lime-strong); }
+  .plot { display: none; }
+  .chart:has([value="first"]:checked) [data-plot="first"],
+  .chart:has([value="warm"]:checked) [data-plot="warm"],
+  .chart:has([value="memory"]:checked) [data-plot="memory"],
+  .chart:has([value="repeat"]:checked) [data-plot="repeat"] { display: block; }
+  .pair { display: grid; grid-template-columns: 112px 1fr; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); font-size: 0.92rem; }
+  .pair strong { grid-row: span 2; }
+  .observation { display: grid; grid-template-columns: 1fr 90px; align-items: center; }
+  .observation > span:first-child { height: 10px; border-radius: 0 3px 3px 0; }
+  .number { text-align: right; font-variant-numeric: tabular-nums; font-size: 0.82rem; }
+  .visually-hidden { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+  caption { text-align: left; padding: 12px; font-weight: 700; }
+  td { font-variant-numeric: tabular-nums; }
+  @media (max-width: 580px) {
+    .pair { grid-template-columns: 1fr; }
+    .pair strong { grid-row: auto; }
+  }
+</style>

@@ -1600,6 +1600,23 @@ const wasmWebp = async (): Promise<BrowserWorkflowResult> => {
       (await simdImages.open(reference)).png().toUint8Array(),
     ])
     assertExact('SIMD decode', referencePixels, acceleratedPixels)
+    if ('lossless' in options) {
+      for (const library of [images, simdImages]) {
+        const limited = await library.open(reference, { limits: { maxWebpHuffmanBytes: 1 } })
+        try {
+          await limited.toRaw()
+        } catch (error) {
+          if (
+            error instanceof ImageError &&
+            error.code === 'LIMIT_EXCEEDED' &&
+            error.message.includes('maxWebpHuffmanBytes')
+          )
+            continue
+          throw error
+        }
+        throw new Error('WebP decoded with a one-byte Huffman budget')
+      }
+    }
   }
   if (scalarLoads !== 1 || simdLoads !== 2 || selectedScalarLoads !== 0) {
     throw new Error(
@@ -2069,6 +2086,12 @@ const animatedWebpOutput = async (): Promise<BrowserWorkflowResult> => {
     encodeWebpAnimation(frames, { width: 32, height: 20, lossless: true, loop: 0 }),
   )
   await checkAnimationLimit(webp)
+  try {
+    await openWebpAnimation(webp, { limits: { maxInputBytes: webp.byteLength - 1 } })
+    throw new Error('Animated WebP exceeded the input byte limit')
+  } catch (error) {
+    if (!(error instanceof ImageError && error.code === 'LIMIT_EXCEEDED')) throw error
+  }
   let index = 0
   for await (const frame of (await openWebpAnimation(webp)).frames()) {
     const expected = frames[index]?.data

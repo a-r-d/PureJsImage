@@ -1,4 +1,4 @@
-import { invalidInput, truncatedInput } from '../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput } from '../errors.ts'
 import type {
   HuffmanCode,
   PrefixGroup,
@@ -277,12 +277,26 @@ class BitReader {
   #offset: number
   #bitOffset = 0
   readonly #view: DataView
+  readonly #maxHuffmanBytes: number
+  #huffmanBytes = 0
 
-  constructor(data: Uint8Array, offset: number, length: number) {
+  constructor(data: Uint8Array, offset: number, length: number, maxHuffmanBytes: number) {
     this.#view = new DataView(data.buffer, data.byteOffset, data.byteLength)
     this.#data = data
     this.#offset = offset
     this.#end = Math.min(data.length, offset + length)
+    this.#maxHuffmanBytes = maxHuffmanBytes
+  }
+
+  // Transform images, the spatial map and the final pixels share one reader.
+  // Charge all tables, including temporary code-length trees, before allocation.
+  reserveHuffman(bytes: number): void {
+    this.#huffmanBytes += bytes
+    if (this.#huffmanBytes > this.#maxHuffmanBytes) {
+      throw limitExceeded(
+        `WebP Huffman tables need ${this.#huffmanBytes} bytes; maxWebpHuffmanBytes is ${this.#maxHuffmanBytes}`,
+      )
+    }
   }
 
   entropyInput(): Pick<Vp8lEntropyRequest, 'input' | 'bitOffset' | 'consumeBits'> {
@@ -370,7 +384,7 @@ type Transform =
       readonly palette: Uint32Array
     }
 
-const buildHuffmanCode = (lengths: Uint8Array): HuffmanCode => {
+const buildHuffmanCode = (reader: BitReader, lengths: Uint8Array): HuffmanCode => {
   const counts = new Uint16Array(16)
   let symbolCount = 0
   let maximumLength = 0
@@ -410,7 +424,9 @@ const buildHuffmanCode = (lengths: Uint8Array): HuffmanCode => {
     longRoots -= count << (lookupBits - length)
   }
   // Each complete subtree with n leaves needs n - 1 pairs of children.
-  const lookup = new Uint16Array(rootSize + 2 * (longLeaves - longRoots))
+  const entries = rootSize + 2 * (longLeaves - longRoots)
+  reader.reserveHuffman(entries * Uint16Array.BYTES_PER_ELEMENT)
+  const lookup = new Uint16Array(entries)
   let nextPair = rootSize
   for (let symbol = 0; symbol < lengths.length; symbol += 1) {
     const length = lengths[symbol] ?? 0
@@ -465,7 +481,7 @@ const readHuffmanCode = (reader: BitReader, alphabetSize: number): HuffmanCode =
         throw invalidInput('WebP simple Huffman symbol exceeds its alphabet')
       lengths[second] = 1
     }
-    return buildHuffmanCode(lengths)
+    return buildHuffmanCode(reader, lengths)
   }
 
   const codeLengthLengths = new Uint8Array(19)
@@ -473,7 +489,7 @@ const readHuffmanCode = (reader: BitReader, alphabetSize: number): HuffmanCode =
   for (let index = 0; index < count; index += 1) {
     codeLengthLengths[codeLengthOrder[index] ?? 0] = reader.readBits(3)
   }
-  const codeLengthCode = buildHuffmanCode(codeLengthLengths)
+  const codeLengthCode = buildHuffmanCode(reader, codeLengthLengths)
   const useMaximum = reader.readBits(1)
   const maximumCodes =
     useMaximum === 0 ? alphabetSize : 2 + reader.readBits(2 + 2 * reader.readBits(3))
@@ -507,7 +523,7 @@ const readHuffmanCode = (reader: BitReader, alphabetSize: number): HuffmanCode =
     lengths.fill(value, index, end)
     index = end
   }
-  return buildHuffmanCode(lengths)
+  return buildHuffmanCode(reader, lengths)
 }
 
 const prefixValue = (reader: BitReader, prefix: number): number => {
@@ -568,6 +584,10 @@ function* decodeImageRows(
     groupCount = maximum + 1
   }
 
+  // Even singleton trees retain five code objects per group. Reserve a fixed
+  // allowance for the group, code objects and typed array headers independently
+  // of their lookup storage. A single tile can select a high 16-bit group ID.
+  reader.reserveHuffman(groupCount * 2048)
   const groups: PrefixGroup[] = []
   const cacheSize = cache?.length ?? 0
   for (let index = 0; index < groupCount; index += 1) {
@@ -1131,10 +1151,11 @@ export const decodeLosslessWebp = (
   offset: number,
   length: number,
   validateDimensions: (width: number, height: number) => void,
+  maxHuffmanBytes: number,
   kernel?: WebpKernel,
 ): LosslessWebpImage => {
   if (data[offset] !== 0x2f) throw invalidInput('WebP lossless signature is invalid')
-  const reader = new BitReader(data, offset + 1, length - 1)
+  const reader = new BitReader(data, offset + 1, length - 1, maxHuffmanBytes)
   const width = reader.readBits(14) + 1
   const height = reader.readBits(14) + 1
   reader.readBits(1)
@@ -1144,7 +1165,7 @@ export const decodeLosslessWebp = (
     width,
     height,
     *rows(): IterableIterator<LosslessWebpRows> {
-      const imageReader = new BitReader(data, offset + 1, length - 1)
+      const imageReader = new BitReader(data, offset + 1, length - 1, maxHuffmanBytes)
       imageReader.readBits(14)
       imageReader.readBits(14)
       imageReader.readBits(1)
@@ -1160,11 +1181,17 @@ export const decodeLosslessWebpAlpha = (
   length: number,
   width: number,
   height: number,
+  maxHuffmanBytes: number,
   kernel?: WebpKernel,
 ): LosslessWebpImage => ({
   width,
   height,
   *rows(): IterableIterator<LosslessWebpRows> {
-    yield* decodeLosslessImageRows(new BitReader(data, offset, length), width, height, kernel)
+    yield* decodeLosslessImageRows(
+      new BitReader(data, offset, length, maxHuffmanBytes),
+      width,
+      height,
+      kernel,
+    )
   },
 })

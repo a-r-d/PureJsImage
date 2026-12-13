@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { build } from 'esbuild'
-import { Miniflare } from 'miniflare'
 import sharp from 'sharp'
 import { limits, maxBytes } from './endpoint.ts'
 import { oriented, progressive, sample } from './fixtures.ts'
+import { localWorker } from './local.ts'
 
 const photo = await sample()
 const large = await progressive()
@@ -29,32 +28,7 @@ assert(busy.byteLength < limits.maxInputBytes)
 
 let upright: Buffer | undefined
 for (const entry of ['legacy.ts', 'worker.ts']) {
-  // Bundle each Worker separately so the new one never loads the old library.
-  const { outputFiles } = await build({
-    entryPoints: [entry],
-    platform: 'browser',
-    format: 'esm',
-    bundle: true,
-    write: false,
-  })
-  const bundle = outputFiles[0]
-  assert(bundle)
-  const mf = new Miniflare({
-    cf: false,
-    telemetry: { enabled: false },
-    workers: [
-      {
-        config: {
-          name: 'preview',
-          compatibilityDate: '2026-12-08',
-          manifest: {
-            mainModule: 'worker.js',
-            modules: { 'worker.js': { type: 'esm', contents: bundle.text } },
-          },
-        },
-      },
-    ],
-  })
+  const mf = await localWorker(entry)
   const url = 'http://localhost/preview'
   const post = (body: Uint8Array, type = 'image/jpeg') =>
     mf.dispatchFetch(url, {

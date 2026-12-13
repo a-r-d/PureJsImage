@@ -5,20 +5,20 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
 <SiteLayout title="Contributing | PureJsImage" description="Run a photo orientation test with Node.js, reproduce a bug with a generated image and check your first PureJsImage pull request." canonical="https://purejsimage.com/contributing/" current="contributing/">
 <main id="main">
-    <header class="page-hero"><div class="container"><p class="eyebrow">Contributing</p><h1>Your first PureJsImage pull request</h1><p class="page-lede">Try a photo recipe, reproduce a bug or improve an example. You can start with one test and a generated image.</p></div></header>
+    <header class="page-hero"><div class="container"><p class="eyebrow">Contributing</p><h1>Your first PureJsImage pull request</h1><p class="page-lede">First-time contributors are welcome. Start with a small bug fix, a clearer example or a test for a problem you found.</p></div></header>
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Documentation pages"><div class="nav-group"><strong>Learn</strong><a href="../guides/">Getting started</a><a href="../contributing/" aria-current="page">Contributing</a></div><div class="nav-group"><strong>Reference</strong><a href="../api/">API reference</a><a href="../codecs/">Codec support</a><a href="../scientific-formats/">Scientific formats</a><a href="../performance/">Performance</a></div></nav>
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>Clone <a href="https://github.com/a-r-d/PureJsImage">PureJsImage</a>, install the dependencies and run the test below with Node.js 24. You can <a href="https://github.com/a-r-d/PureJsImage/issues">browse open issues</a> or send a focused fix directly to <code>main</code> in a pull request.</p>
+          <p>If your change solves a real problem, stays focused and passes the relevant checks, there’s a good chance we’ll merge it. You can send a small fix directly or <a href="https://github.com/a-r-d/PureJsImage/issues">browse open issues</a>. Check the <a href="https://github.com/a-r-d/PureJsImage/pulls">open pull requests</a> to see who’s working on a similar change.</p>
         </section>
 
         <section id="first-test">
           <h2>Run the sideways photo test</h2>
-          <p>Run these commands from the repository root. This test needs no browser or photo download.</p>
+          <p>Clone <a href="https://github.com/a-r-d/PureJsImage">PureJsImage</a> and run these commands from the repository root with Node.js 24. You won’t need a browser or a photo download.</p>
           <RecipeCode id="first-test-code" label="First test" code={'npm ci\nnpm test -- tests/orientation-recipe.test.ts'} />
-          <p>The <a href="https://github.com/a-r-d/PureJsImage/blob/main/tests/orientation-recipe.test.ts">test</a> creates a 1600 × 1200 JPEG with a yellow square. The <a href="../blog/sideways-phone-photos/">orientation recipe</a> should turn it upright and produce a 300 × 400 portrait with yellow at (100, 75). A second case checks the crop.</p>
+          <p>The <a href="https://github.com/a-r-d/PureJsImage/blob/main/tests/orientation-recipe.test.ts">first test</a> creates a 1600 × 1200 JPEG with a yellow square. The <a href="../blog/sideways-phone-photos/">orientation recipe</a> should turn it upright and produce a 300 × 400 portrait with yellow at (100, 75). Two more cases check crops, including which side of a <a href="/exif-orientation-test/">mirrored photo</a> contains the sun.</p>
           <p>To report a bug, share a small generated image, the command and the result you expected. Keep personal photos and their metadata private.</p>
         </section>
 
@@ -75,7 +75,12 @@ import SiteLayout from '../layouts/SiteLayout.astro'
             <li>Include the documentation and <code>[Unreleased]</code> changelog updates.</li>
             <li>Describe the problem, approach, evidence, and any bundle-size, compatibility, or memory tradeoffs.</li>
           </ol>
-          <p>Keep the pull request conflict-free and limited to one coherent change. An issue is optional; a clear pull request with evidence is enough for a modular, self-contained addition.</p>
+          <p>If a check fails and you’re stuck, include the command and error in the PR so we can help. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/CONTRIBUTING.md">full contributor guidelines</a>.</p>
+        </section>
+
+        <section id="share">
+          <h2>Help others find PureJsImage</h2>
+          <p>If PureJsImage has helped you, please <a href="https://github.com/a-r-d/PureJsImage">star the repository on GitHub</a> and share it with someone who works with images. A short example of what you built can help another developer get started. Stars and sharing are optional and have no effect on PR review.</p>
         </section>
 
         <section id="license">
@@ -84,7 +89,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
           <p>Questions can be directed to Aaron Decker through <a href="https://www.ard.ninja" target="_blank" rel="noreferrer">www.ard.ninja</a>.</p>
         </section>
       </article>
-      <aside class="toc" aria-label="On this page"><strong>On this page</strong><a href="#first-test">Run your first test</a><a href="#welcome">Scope &amp; requirements</a><a href="#features">New functionality</a><a href="#validation">Tests &amp; benchmarks</a><a href="#documentation">Docs &amp; changelog</a><a href="#tooling">Code &amp; AI</a><a href="#pull-request">Pull requests</a><a href="#license">License</a></aside>
+      <aside class="toc" aria-label="On this page"><strong>On this page</strong><a href="#first-test">Run your first test</a><a href="#welcome">Scope &amp; requirements</a><a href="#features">New functionality</a><a href="#validation">Tests &amp; benchmarks</a><a href="#documentation">Docs &amp; changelog</a><a href="#tooling">Code &amp; AI</a><a href="#pull-request">Pull requests</a><a href="#share">Share your work</a><a href="#license">License</a></aside>
     </div>
   </main>
 </SiteLayout>

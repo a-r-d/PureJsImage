@@ -10,13 +10,16 @@ import type { ImageLimits } from '../limits.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
 import type { ImageSource } from '../source.ts'
-import { decodePng, pngRasterInput } from './png-input.ts'
+import { decodePng, defaultDecoding, type PngDecoding, pngRasterInput } from './png-input.ts'
 
 export type PngColorType = 0 | 2 | 3 | 4 | 6
 
 export interface PngCodecOptions {
   /** Recover missing palette entries as opaque black unless tolerantDecoding is false. Defaults to error. */
   readonly invalidPaletteIndex?: 'error' | 'opaque-black'
+  /** Allow up to 65,536 extra decompressed bytes after each image or frame. Defaults to 0.
+   * The bytes count toward maxDecodedBytes. Strict decoding always rejects them. */
+  readonly maxExtraInflatedBytes?: number
 }
 
 export interface PngRegion {
@@ -73,30 +76,16 @@ export interface PngEncodeAcceleration extends PngAcceleration {
   encode(request: PngEncodeAccelerationRequest): Promise<PngRowFilter | undefined>
 }
 
-interface PngDecoding {
-  readonly accelerations: readonly PngAcceleration[]
-  readonly recoverPalette: boolean
-}
-
-const defaultDecoding: PngDecoding = { accelerations: [], recoverPalette: false }
-
-const pngDecoders = ({ accelerations, recoverPalette }: PngDecoding, inflate?: PngInflater) => ({
+const pngDecoders = (decoding: PngDecoding, inflate?: PngInflater) => ({
   createDecoder: (source: ImageSource, limits: ImageLimits, options?: Readonly<DecoderOptions>) =>
-    decodePng(source, limits, options, accelerations, inflate, recoverPalette),
+    decodePng(source, limits, options, decoding, inflate),
   async createAnimationDecoder(
     source: ImageSource,
     limits: ImageLimits,
     options?: Readonly<DecoderOptions>,
   ): Promise<ImageAnimationDecoder> {
     const { createPngAnimationDecoder } = await import('./png-decode.ts')
-    return createPngAnimationDecoder(
-      source,
-      limits,
-      options,
-      accelerations,
-      inflate,
-      recoverPalette,
-    )
+    return createPngAnimationDecoder(source, limits, options, decoding, inflate)
   },
 })
 
@@ -152,11 +141,21 @@ const registeredDecoding = (codec: ImageCodec): PngDecoding | undefined =>
 export const createPngCodec = (options: Readonly<PngCodecOptions> = {}): ImageCodec => {
   if (typeof options !== 'object' || options === null || Array.isArray(options))
     throw invalidInput('PNG codec options must be an object')
-  const { invalidPaletteIndex = 'error' } = options
-  if (invalidPaletteIndex === 'error') return pngCodec
-  if (invalidPaletteIndex !== 'opaque-black')
+  const { invalidPaletteIndex = 'error', maxExtraInflatedBytes = 0 } = options
+  if (invalidPaletteIndex !== 'error' && invalidPaletteIndex !== 'opaque-black')
     throw invalidInput('PNG invalidPaletteIndex must be error or opaque-black')
-  const decoding = { ...defaultDecoding, recoverPalette: true }
+  if (
+    !Number.isSafeInteger(maxExtraInflatedBytes) ||
+    maxExtraInflatedBytes < 0 ||
+    maxExtraInflatedBytes > 65_536
+  )
+    throw invalidInput('PNG maxExtraInflatedBytes must be an integer from 0 through 65536')
+  if (invalidPaletteIndex === 'error' && maxExtraInflatedBytes === 0) return pngCodec
+  const decoding = {
+    ...defaultDecoding,
+    recoverPalette: invalidPaletteIndex === 'opaque-black',
+    maxExtraInflatedBytes,
+  }
   const codec = Object.freeze({ ...pngCodec, ...pngDecoders(decoding) })
   configuredCodecs.set(codec, decoding)
   return codec

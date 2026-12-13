@@ -44,7 +44,7 @@ Check `X-Quality` and `X-Attempts` on successful responses. Both large previews
 took ten attempts. If no attempt fits, the handler returns HTTP 413. The tests
 also cover oversized uploads, empty bodies, mislabeled PNGs and truncated JPEGs.
 
-Keep separate PNG and WebP checks if your app accepts those files. Invalid PNG
+In 0.21.0, keep separate PNG and WebP checks if your app accepts those files. Invalid PNG
 palette indices can fail even in tolerant mode. Lossless WebP and compressed
 WebP alpha need decoder tables beyond the pixel bytes counted by `maxDecodedBytes`.
 See the [upgrade guide](https://purejsimage.com/guides/upgrade-from-0-17/) for other formats.
@@ -59,3 +59,73 @@ with Node.js 24.16.0, median peak process RSS was 133.3 MiB for 0.17.0 and
 This measurement includes Node.js and excludes Sharp, Miniflare and the quality
 search. The search can cache up to 8 MiB of resized samples. Measure your
 Worker with concurrent uploads before choosing limits.
+
+## Test a migration from patched codecs
+
+The checkout adds PNG recovery options and a WebP Huffman table limit. These
+options are unavailable in 0.21.0. To try them, use a full checkout, install the
+example dependencies above and run this from `examples/worker-upgrade`.
+
+```sh
+npm run test:checkout
+```
+
+The [test configuration](checkout/tsconfig.json) resolves the Worker imports
+to the repository source. Miniflare runs the code locally in workerd. These
+handlers take fixed test inputs. For public uploads, limit the request stream
+as in [endpoint.ts](endpoint.ts).
+
+### Progressive JPEG thumbnails
+
+[worker.ts](checkout/worker.ts) turns an 8000 × 6000 progressive JPEG with
+EXIF orientation 6 into a 1500 × 2000 upright preview. The resize permits
+quarter-scale decoding. The JPEG decoder still keeps compact coefficients
+for the whole photo. [The test](checkout/check.ts) checks every output pixel
+with Sharp, including which half of the rotated image is dark.
+
+For this input without an ICC profile, `explainImage()` planned 41,529,720
+bytes. `encodeWithBudget()` accepted a 64 MiB working limit and rejected
+16 MiB. The input and the output sink each have a separate 2 MiB limit.
+Preserving an ICC profile falls outside the memory planner. The test uses
+`keepIcc()` separately and checks the profile bytes.
+
+### Indexed PNG recovery
+
+Register the recovery codec only where you accept damaged files.
+
+```ts
+import { createPngCodec } from 'purejsimage/codecs/png'
+
+const png = createPngCodec({
+  invalidPaletteIndex: 'opaque-black',
+  maxExtraInflatedBytes: 4,
+})
+```
+
+The test allows one extra four-byte scanline. It checks that valid pixels
+keep their alpha and missing palette entries become opaque black, with and
+without Adam7. An allowance of three bytes gives `LIMIT_EXCEEDED`. The default
+codec and `tolerantDecoding: false` reject this file. A missing palette or a
+bad zlib checksum still fails with recovery enabled.
+
+### WebP with transparency
+
+[The WebP Worker](checkout/webp.ts) sets `maxWebpHuffmanBytes` to 2 MiB
+alongside its input, pixel and decoded byte limits. [The test](checkout/webp-check.ts)
+checks lossless WebP and lossy WebP with compressed alpha. It compares
+all 1600 × 1200 RGBA pixels with libwebp through Sharp, produces a 960 × 720
+JPEG and checks that a one-byte table limit rejects both files.
+
+The WebP example holds a full RGBA image for pixel edits. A 2000 × 1250
+image needs 10,000,000 bytes for that buffer alone. If you only need a
+preview, skip `toRaw()` and `fromRaw()` and resize the opened image directly.
+
+```ts
+const jpeg = await image
+  .resize({ width: 960, height: 960, fit: 'inside', withoutEnlargement: true })
+  .jpeg({ background: '#ffffff', quality: 80 })
+  .toUint8Array()
+```
+
+Run your own files under concurrent load before removing downstream patches.
+These local checks do not measure deployed Worker memory.

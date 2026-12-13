@@ -494,6 +494,10 @@
         },
         {
           "status": "supported",
+          "text": "Allow extra bytes after the last decompressed scanline with `createPngCodec({ maxExtraInflatedBytes: 4 })`. Choose 0 to 65,536 bytes per image or APNG frame. The default is zero. Strict decoding (`tolerantDecoding: false`) always rejects extra bytes. A positive allowance still checks zlib and chunk checksums and counts all bytes toward `maxDecodedBytes`. Exceeding either limit gives `LIMIT_EXCEEDED`."
+        },
+        {
+          "status": "supported",
           "text": "PNG row filters 0-4: None, Sub, Up, Average, and Paeth"
         },
         {
@@ -578,7 +582,7 @@
         },
         {
           "status": "supported",
-          "text": "Render out-of-range indices as opaque black with `createPngCodec({ invalidPaletteIndex: 'opaque-black' })` for PNG and APNG ([PNG 3, section 13.1](https://www.w3.org/TR/png-3/#error-handling)). The default codec and `tolerantDecoding: false` reject these indices. Missing or invalid palettes and extra inflated scanlines still fail."
+          "text": "Render out-of-range indices as opaque black with `createPngCodec({ invalidPaletteIndex: 'opaque-black' })` for PNG and APNG ([PNG 3, section 13.1](https://www.w3.org/TR/png-3/#error-handling)). The default codec and `tolerantDecoding: false` reject these indices. Missing or invalid palettes still fail."
         },
         {
           "status": "supported",
@@ -826,7 +830,7 @@
         },
         {
           "status": "supported",
-          "text": "Bound palette and chunk counts and reject truncated or extra scanlines"
+          "text": "Bound palette and chunk counts. Reject truncated scanlines and reject extra scanlines by default."
         },
         {
           "status": "supported",
@@ -901,7 +905,7 @@
       },
       "boundary": "Animated frames use one RGBA canvas. VP8 frames use bilinear chroma upsampling. Compressed RIFF input and compact VP8L transform maps remain source-sized",
       "description": "Decodes static VP8 lossy, VP8L lossless, extended alpha, and odd RIFF padding. Encodes first-party static lossy, exact lossless, or near-lossless WebP with effort-based size optimization plus opt-in EXIF and compatible ICC preservation. Lossy output accepts lowMemory to sample the first band for encoding decisions. This can change pixels and file size. Animated WebP decodes any selected frame, or every composited frame with `open(input, { animated: true })`, applying alpha blending and disposal. Animated output encodes each changed rectangle as a lossy or lossless frame with millisecond delays and the source play count. WebP counts the first play and supports up to 65,535 plays or zero for infinite playback. `openWebpAnimation()` and `encodeWebpAnimation()` in `purejsimage/codecs/webp` read and write frames directly.",
-      "memory": "VP8 uses two macroblock rows; VP8L uses a fixed maximum 4 MiB entropy history plus scanline transform buffers. Decode still retains compressed input and compact transform maps. Lossy encoding retains full YUV planes by default. The lowMemory option limits these to 144 luma rows and 72 rows per chroma plane. Both paths retain compressed output and may need a full alpha plane and alpha compression buffers for nonopaque images. Lossless encode retains one 32-bit transformed frame, a fixed maximum 4 MiB match table, and one encoded payload. Animated decode keeps one RGBA canvas; animated encode keeps the current and previous frames and every encoded frame until the RIFF size is known.",
+      "memory": "VP8 uses two macroblock rows. VP8L uses up to 4 MiB of entropy history plus scanline transform buffers. For VP8L and compressed alpha, maxWebpHuffmanBytes limits Huffman tables to 8 MiB per frame by default. Decode still retains compressed input and compact transform maps. Lossy encoding retains full YUV planes by default. The lowMemory option limits these to 144 luma rows and 72 rows per chroma plane. Both paths retain compressed output and may need a full alpha plane and alpha compression buffers for nonopaque images. Lossless encode retains one 32-bit transformed frame, a fixed maximum 4 MiB match table, and one encoded payload. Animated decode keeps one RGBA canvas. Animated encode keeps the current and previous frames and every encoded frame until the RIFF size is known.",
       "recommendation": "Use lossless WebP for graphics, interface captures, screenshots, and other repeated structure; use lossy WebP for photographs, or PNG when exact lossless photographic preservation is required. Compare sizes for the actual source because lossless WebP can be larger than PNG on photographic content. Use effort 0 for faster lossless encoding or effort 6 for the smallest output.",
       "evidence": [
         "tests/webp.test.ts",
@@ -966,6 +970,10 @@
         },
         {
           "status": "supported",
+          "text": "Check `limits.maxInputBytes` before parsing bytes in `openWebpAnimation`"
+        },
+        {
+          "status": "supported",
           "text": "Animated WebP frame parsing, timing, alpha blending, disposal, and canvas composition, checked exactly against libwebp for lossless frames composition"
         },
         {
@@ -999,6 +1007,10 @@
         {
           "status": "supported",
           "text": "Spatially varying Huffman entropy groups"
+        },
+        {
+          "status": "supported",
+          "text": "For VP8L and compressed alpha, `limits.maxWebpHuffmanBytes` defaults to 8 MiB per frame. The decoder counts 2 KiB per group plus the bytes in every lookup table, including code lengths, transform images and the spatial map. It raises `LIMIT_EXCEEDED` before allocating a group or lookup that would exceed the budget. Leave additional room for pixels, compressed input, transform maps, history and any WASM workspace."
         },
         {
           "status": "supported",

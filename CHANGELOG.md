@@ -11,6 +11,18 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Meet the contributors in the README and follow the updated first pull request guide.
+- Limit WebP Huffman table memory per frame with `maxWebpHuffmanBytes`.
+  Lossless WebP and compressed alpha default to 8 MiB.
+- Allow up to 65,536 extra decompressed bytes per PNG raster with
+  `createPngCodec({ maxExtraInflatedBytes })`. The default remains zero.
+- Limit waiting inputs with `maxQueuedBytes` and control the browser worker's
+  quality search cache with `maxCacheBytes`.
+- Round corners and apply luminance or alpha masks with `purejsimage/rgba`.
+- Compare first and repeated JPEG resizes in Node.js across Sharp, Jimp,
+  PureJsImage, ImageScript and jSquash.
+- Reproduce 96 Canvas crop measurements and try clipping a photo to the
+  canvas when the browser crops the wrong region.
 - Add a recipe that makes a wide logo and a square padded PNG from one source image.
 - Check that a mirrored JPEG crop keeps the correct side of the photo.
 - Build a standalone JPEG size limit tool with Bun in `examples/bun-attachment/`.
@@ -41,6 +53,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- Check crop and resize dimensions before transferring a buffer to a browser worker.
+- Check `maxInputBytes` before reading WebP headers in `openWebpAnimation()`.
 - Reuse AVIF transform samples across four frequencies and skip coefficient
   writes when estimating lossy encoding costs.
 - Compress skewed symbol distributions in lossless WebP images and WebP alpha

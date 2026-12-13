@@ -52,7 +52,9 @@ It does not enable parallel codec execution.
   a `Uint8Array` covering an entire transferable buffer. All views detach
   immediately, even when queued. Cancellation and failure do not return
   ownership. An already aborted request or a full queue leaves bytes intact.
-  The worker transfers the output buffer back.
+  The development build also checks crop and resize dimensions before transfer.
+  A crop outside the photo still fails after transfer because it needs the
+  image dimensions. The worker transfers the output buffer back.
 - Progress stages are `opening`, `processing` and `writing` (first output
   chunk). Aborting a queued request removes it. Aborting active work
   terminates the worker so a synchronous codec can stop. A crash or timeout
@@ -76,18 +78,35 @@ for the same 12 MP JPEG resized to 800 pixels on the page and in a worker.
 ## Compress a photo before upload
 
 In the development build, use the [upload example](examples/worker-upload.ts)
-with the client above. Update both the page and the worker together. An older
-worker can reject a job that uses these options.
+with the JPEG worker above. Update both the page and the worker together.
+An older worker can reject a job that uses these options.
+
+The example accepts one active file up to 12 MiB. Up to three files can wait
+as long as they total at most 8 MiB. Change `maxQueuedBytes` in the example's
+`createImageWorker()` call to adjust that total. The client counts each
+waiting file or visible byte range before copying or transferring it.
+It rejects excess work with
+`LIMIT_EXCEEDED`. Canceling a waiting job frees its space immediately.
+Setting `maxQueuedBytes` to zero allows only the active job. Omit the option
+to use the existing job count and per-file limits.
 
 ```ts
+import { createUploadClient } from './worker-upload.ts'
+
+const client = createUploadClient(
+  () => new Worker(new URL('./thumbnail.worker.ts', import.meta.url), { type: 'module' }),
+)
+const controller = new AbortController()
 const jpeg = await client.run(file, {
   format: 'jpeg',
   autoOrient: true,
   resize: { width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true },
   quality: 90,
   sizeTarget: { maxBytes: 100_000, minQuality: 45, fallbackWidth: 640 },
-}, { signal })
+}, { signal: controller.signal })
 ```
+
+Call `controller.abort()` to cancel. Call `client.close()` when leaving the page.
 
 `autoOrient` defaults to false. When enabled, crop coordinates refer to the
 displayed image. The worker applies orientation before cropping or resizing.
@@ -99,9 +118,12 @@ the remaining attempts. Omit that width to keep the requested dimensions.
 The lower of `maxBytes` and the worker's `maxOutputBytes` wins. If nothing
 fits, the job fails with `LIMIT_EXCEEDED`.
 
-The search can retain two encoded files up to the byte limit each, plus up to
-8 MiB of resized samples, bounded by `maxDecodedBytes`. Codec buffers use
-additional memory. Cancellation discards the active worker.
+The search can retain two encoded files up to the byte limit each. It also
+keeps up to 8 MiB of resized samples by default, bounded by `maxDecodedBytes`.
+Use `serveImageWorker(library, { maxCacheBytes: 0 })` in the worker to
+disable the sample cache. Each quality attempt then decodes and resizes the
+input again. A smaller positive limit allows reuse when the resized samples fit.
+Codec buffers use additional memory. Cancellation discards the active worker.
 
 ## Compatibility coverage
 

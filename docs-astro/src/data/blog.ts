@@ -1,15 +1,22 @@
 export const blogUrl = 'https://purejsimage.com/blog/'
-export const blogTitle = 'JavaScript image troubleshooting | PureJsImage blog'
+export const blogTitle = 'JavaScript image benchmarks and troubleshooting | PureJsImage blog'
 export const blogDescription =
-  'Fix sideways photos, black JPEG backgrounds and Sharp errors on AWS Lambda. See why a JPEG can grow after compression.'
+  'Compare five image libraries in Node.js. Fix sideways photos, black JPEG backgrounds and Sharp errors on AWS Lambda. See why a JPEG can grow after compression.'
 
 export const blogPosts = [
+  {
+    href: '/blog/javascript-image-processing-benchmarks-2026/',
+    topic: 'Node.js benchmarks',
+    title: 'JavaScript image processing benchmarks 2026',
+    description:
+      'How long does a 12 MP JPEG thumbnail take? Compare time, peak memory and output quality across Sharp, Jimp, PureJsImage, ImageScript and jSquash. Download all 100 trials.',
+  },
   {
     href: '/blog/browser-exif-orientation/',
     topic: 'Canvas and EXIF',
     title: 'Do browsers rotate JPEG, PNG and WebP on Canvas?',
     description:
-      'Compare 288 measurements across Chrome, Firefox and WebKit. Download the test files to check your own preview and crop.',
+      'Compare 288 orientation checks and 96 JPEG crops in Chrome, Firefox and WebKit. Try a Canvas workaround for a misplaced crop.',
   },
   {
     href: '/blog/sideways-phone-photos/',

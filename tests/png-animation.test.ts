@@ -4,7 +4,8 @@ import { crc32, deflateSync } from 'node:zlib'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { pngCodec } from '../src/codecs/png.ts'
+import { createPngCodec, pngCodec } from '../src/codecs/png.ts'
+import { createImageLibrary } from '../src/index.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { encodePngAnimation } from '../src/node-apng.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
@@ -339,6 +340,26 @@ const start = (count: number, depth = 8) => [
 ]
 const end = chunk('IEND', Buffer.alloc(0))
 const rgba = (...bytes: number[]) => deflateSync(Buffer.from([0, ...bytes]))
+
+it('applies the inflated padding allowance separately to each APNG frame', async () => {
+  const input = Buffer.concat([
+    ...start(2),
+    control(0),
+    chunk('IDAT', rgba(255, 0, 0, 255, 11)),
+    control(1),
+    fd(2, rgba(0, 255, 0, 255, 22, 33)),
+    end,
+  ])
+  for (const selection of [{ frame: 1 }, { animated: true }]) {
+    const images = createImageLibrary([createPngCodec({ maxExtraInflatedBytes: 2 })])
+    const output = await (await images.open(input, selection)).png().toBuffer()
+    const last = await Image.open(output, { frame: 'animated' in selection ? 1 : 0 })
+    expect([...(await last.toRaw({ format: 'rgba8' })).data]).toEqual([0, 255, 0, 255])
+    const restricted = createImageLibrary([createPngCodec({ maxExtraInflatedBytes: 1 })])
+    const image = await restricted.open(input, selection)
+    await expect(image.png().toBuffer()).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  }
+})
 
 it('restores the prior pixel before blending a split fdAT over partial alpha', async () => {
   const blue = rgba(0, 0, 255, 128)

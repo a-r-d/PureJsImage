@@ -8,19 +8,23 @@ export interface ImageLimits {
   maxFrames: number
   /** Optional limit on total canvas pixels for whole GIF, APNG and WebP animations. */
   maxAnimationPixels?: number
+  /** WebP lossless and compressed alpha Huffman tables per frame. Defaults to 8 MiB. */
+  maxWebpHuffmanBytes?: number
   maxDecodedBytes: number
 }
 
 export type ImageLimitOptions = Partial<ImageLimits>
 
-export const defaultImageLimits: Readonly<ImageLimits> = Object.freeze({
+const defaults = Object.freeze({
   maxWidth: 100_000,
   maxHeight: 100_000,
   maxPixels: 268_435_456,
   maxInputBytes: 134_217_728,
   maxFrames: 1_000,
+  maxWebpHuffmanBytes: 8 * 1024 * 1024,
   maxDecodedBytes: 1_073_741_824,
 })
+export const defaultImageLimits: Readonly<ImageLimits> = defaults
 
 const positiveInteger = (name: keyof ImageLimits, value: number): number => {
   if (!Number.isSafeInteger(value) || value < 1) {
@@ -29,21 +33,29 @@ const positiveInteger = (name: keyof ImageLimits, value: number): number => {
   return value
 }
 
+// A direct codec call can omit newer limits even when it supplies ImageLimits.
+export const resolveImageLimit = (
+  options: ImageLimitOptions,
+  name: keyof typeof defaults,
+): number => positiveInteger(name, options[name] ?? defaults[name])
+
 export const resolveLimits = (options: ImageLimitOptions = {}): Readonly<ImageLimits> => {
-  const value = (name: Exclude<keyof ImageLimits, 'maxAnimationPixels'>) =>
-    positiveInteger(name, options[name] ?? defaultImageLimits[name])
+  const limits: ImageLimits = { ...defaults }
+  for (const name of [
+    'maxWidth',
+    'maxHeight',
+    'maxPixels',
+    'maxInputBytes',
+    'maxFrames',
+    'maxWebpHuffmanBytes',
+    'maxDecodedBytes',
+  ] as const) {
+    limits[name] = resolveImageLimit(options, name)
+  }
   const { maxAnimationPixels } = options
-  return Object.freeze({
-    maxWidth: value('maxWidth'),
-    maxHeight: value('maxHeight'),
-    maxPixels: value('maxPixels'),
-    maxInputBytes: value('maxInputBytes'),
-    maxFrames: value('maxFrames'),
-    ...(maxAnimationPixels === undefined
-      ? {}
-      : { maxAnimationPixels: positiveInteger('maxAnimationPixels', maxAnimationPixels) }),
-    maxDecodedBytes: value('maxDecodedBytes'),
-  })
+  if (maxAnimationPixels !== undefined)
+    limits.maxAnimationPixels = positiveInteger('maxAnimationPixels', maxAnimationPixels)
+  return Object.freeze(limits)
 }
 
 // Called on known frame counts before allocating a compositor. Small frame rectangles

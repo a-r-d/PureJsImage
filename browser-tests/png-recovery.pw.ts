@@ -5,7 +5,9 @@ import { expectedIndexedRgba, indexedPng } from '../tests/helpers/indexed-png.ts
 declare const pngApi: typeof import('../src/browser.ts') &
   typeof import('../src/codec-entries/png.ts')
 
-test('PNG recovery is opt-in for packed, 8-bit and Adam7 palette samples', async ({ page }) => {
+test('PNG recovery is opt-in for invalid indices and bounded inflated padding', async ({
+  page,
+}) => {
   const bundle = await build({
     stdin: {
       contents: `export * from './src/browser.ts'
@@ -30,7 +32,7 @@ test('PNG recovery is opt-in for packed, 8-bit and Adam7 palette samples', async
     }
   }
   const results = await page.evaluate(
-    async (inputs) => {
+    async ({ inputs, padded }) => {
       const plain = pngApi.createImageLibrary([pngApi.pngCodec])
       const library = pngApi.createImageLibrary([
         pngApi.createPngCodec({ invalidPaletteIndex: 'opaque-black' }),
@@ -52,11 +54,31 @@ test('PNG recovery is opt-in for packed, 8-bit and Adam7 palette samples', async
           await decode(library, bytes, true),
         ])
       }
-      return outputs
+      const withPadding = (maxExtraInflatedBytes: number) =>
+        pngApi.createImageLibrary([
+          pngApi.createPngCodec({ invalidPaletteIndex: 'opaque-black', maxExtraInflatedBytes }),
+        ])
+      const exact = withPadding(4)
+      const short = withPadding(3)
+      const recovered = []
+      for (const bytes of padded) {
+        recovered.push([
+          await decode(library, bytes, true),
+          await decode(exact, bytes, true),
+          await decode(short, bytes, true),
+        ])
+      }
+      return { outputs, recovered }
     },
-    cases.map(({ bytes }) => bytes),
+    {
+      inputs: cases.map(({ bytes }) => bytes),
+      padded: [false, true].map((adam7) => [...indexedPng(8, adam7, true, 'extra-row')]),
+    },
   )
-  expect(results).toEqual(
+  expect(results.outputs).toEqual(
     cases.map(({ alpha }) => ['INVALID_INPUT', 'INVALID_INPUT', expectedIndexedRgba(alpha)]),
+  )
+  expect(results.recovered).toEqual(
+    [false, true].map(() => ['INVALID_INPUT', expectedIndexedRgba(true), 'LIMIT_EXCEEDED']),
   )
 })

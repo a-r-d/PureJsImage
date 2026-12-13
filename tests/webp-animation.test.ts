@@ -69,6 +69,32 @@ const syntheticFrames = (width: number, height: number, count: number) =>
   })
 
 describe('Animated WebP decoding', () => {
+  it('enforces the Huffman budget in both frame selection and direct iteration', async () => {
+    const frames = syntheticFrames(64, 32, 2)
+    const input = await sharp(Buffer.concat(frames.map((frame) => frame.data)), {
+      raw: { width: 64, height: 64, channels: 4, pageHeight: 32 },
+    })
+      .webp({ lossless: true, delay: [40, 50] })
+      .toBuffer()
+    const limits = { maxWebpHuffmanBytes: 1 }
+    const blocked = {
+      code: 'LIMIT_EXCEEDED',
+      message: expect.stringContaining('maxWebpHuffmanBytes'),
+    }
+    await expect(
+      openWebpAnimation(input, { limits: { maxInputBytes: input.byteLength - 1 } }),
+    ).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      message: expect.stringContaining('maxInputBytes'),
+    })
+    const animated = await openWebpAnimation(input, {
+      limits: { ...limits, maxInputBytes: input.byteLength },
+    })
+    await expect(animated.frames()[Symbol.asyncIterator]().next()).rejects.toMatchObject(blocked)
+    const selected = await Image.open(input, { frame: 1, limits })
+    await expect(selected.toRaw()).rejects.toMatchObject(blocked)
+  })
+
   it('matches libwebp exactly for lossless frames, including partial-alpha blending', async () => {
     const frames = syntheticFrames(64, 32, 6)
     const strip = Buffer.concat(frames.map((frame) => Buffer.from(frame.data)))

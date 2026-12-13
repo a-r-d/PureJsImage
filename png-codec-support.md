@@ -16,6 +16,12 @@ have focused fixture or benchmark coverage.
 - [x] Zlib/Deflate image-data decompression
 - [x] Consecutive single or multiple `IDAT` chunks
 - [x] Incremental compressed-data reads and streaming decompression
+- [x] Allow extra bytes after the last decompressed scanline with
+  `createPngCodec({ maxExtraInflatedBytes: 4 })`. Choose 0 to 65,536 bytes
+  per image or APNG frame. The default is zero. Strict decoding
+  (`tolerantDecoding: false`) always rejects extra bytes. A positive
+  allowance still checks zlib and chunk checksums and counts all bytes
+  toward `maxDecodedBytes`. Exceeding either limit gives `LIMIT_EXCEEDED`.
 - [x] PNG row filters 0-4: None, Sub, Up, Average, and Paeth
 - [x] `IDAT` CRC validation
 - [x] Rejection of unknown critical chunks
@@ -47,7 +53,7 @@ have focused fixture or benchmark coverage.
   `createPngCodec({ invalidPaletteIndex: 'opaque-black' })` for PNG and APNG
   ([PNG 3, section 13.1](https://www.w3.org/TR/png-3/#error-handling)).
   The default codec and `tolerantDecoding: false` reject these indices.
-  Missing or invalid palettes and extra inflated scanlines still fail.
+  Missing or invalid palettes still fail.
 - [x] Grayscale and truecolor color-key transparency through `tRNS`
 - [x] Packed sub-byte sample extraction and expansion to 8-bit output
 - [x] Exact big-endian 16-bit sample output without display normalization
@@ -149,7 +155,8 @@ have focused fixture or benchmark coverage.
   palette bounds, transparency lengths, filter values, and decoded row counts
 - [x] Apply configurable input-size, dimension, pixel-count, frame-count, and
   decoded-byte limits before large allocations
-- [x] Bound palette and chunk counts and reject truncated or extra scanlines
+- [x] Bound palette and chunk counts. Reject truncated scanlines and
+  reject extra scanlines by default.
 - [x] Verify representative RGBA round trips against an independent PNG decoder
 - [x] Verify an indexed 8-bit PNG and a 16-bit grayscale PNG against an
   independent PNG decoder

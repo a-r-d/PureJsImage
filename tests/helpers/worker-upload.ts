@@ -1,4 +1,4 @@
-import { compressUpload } from '../../examples/worker-upload.ts'
+import { compressUpload, createUploadClient } from '../../examples/worker-upload.ts'
 import { createImageLibrary, ImageError } from '../../src/browser.ts'
 import { jpegCodec } from '../../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../../src/codec-entries/png.ts'
@@ -30,6 +30,8 @@ const checkInvalidJobs = async (url: string) => {
     for (const message of [
       { job: { format: 'jpeg', sizeTarget: { maxBytes: 100 } } },
       { input, job: { format: 'jpeg', autoOrient: 'true' } },
+      { input, job: { format: 'jpeg', crop: { x: -1, y: 0, width: 1, height: 1 } } },
+      { input, job: { format: 'png', resize: { width: 1.5 } } },
       { input, job: { format: 'png', sizeTarget: { maxBytes: 100 } } },
       { input, job: { format: 'avif', sizeTarget: { maxBytes: 100 } } },
       { input, job: { format: 'webp', sizeTarget: null } },
@@ -55,7 +57,11 @@ const checkInvalidJobs = async (url: string) => {
 
 export const run = async (code: string, samples: number[][]) => {
   const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
-  const client = createImageWorker(() => new Worker(url, { type: 'module' }))
+  let current: Worker | undefined
+  const client = createUploadClient(() => {
+    current = new Worker(url, { type: 'module' })
+    return current
+  })
   const images = createImageLibrary([jpegCodec, pngCodec, webpCodec])
   const size = async (bytes: Uint8Array) => {
     const { width, height } = await (await images.open(bytes)).metadata()
@@ -97,6 +103,15 @@ export const run = async (code: string, samples: number[][]) => {
         sizeTarget,
       })
       same(output, expected.data, format)
+      const worker = current
+      if (!worker) throw new Error('Missing upload worker')
+      const decodes = await new Promise<unknown>((resolve) => {
+        worker.addEventListener('message', (event: MessageEvent<unknown>) => resolve(event.data), {
+          once: true,
+        })
+        worker.postMessage('decode-count')
+      })
+      if (decodes !== expected.attempts) throw new Error('Expected a fresh decode on each attempt')
     }
     const fallback = await upright.resize({ width: 12 }).jpeg({ quality: 75 }).toBuffer()
     const sizeTarget = {
@@ -147,6 +162,21 @@ export const run = async (code: string, samples: number[][]) => {
       const invalid = await rejected(client.run(input, { ...job, sizeTarget }, { transfer: true }))
       if (invalid !== 'INVALID_INPUT' || !input.length)
         throw new Error('Invalid target must fail before transfer')
+    }
+    for (const invalidJob of [
+      { crop: { ...crop, x: -1 } },
+      { crop: { ...crop, y: NaN } },
+      { crop: { ...crop, width: 0 } },
+      { crop: { ...crop, height: 2.5 } },
+      { resize: { width: Infinity } },
+      { resize: { height: -1 } },
+      { resize: { width: 15, fit: 'cover' } },
+    ] as const) {
+      const invalid = await rejected(
+        client.run(input, { ...defaultJob, ...invalidJob }, { transfer: true }),
+      )
+      if (invalid !== 'INVALID_INPUT' || !input.length)
+        throw new Error('Invalid dimensions must fail before transfer')
     }
 
     const controller = new AbortController()

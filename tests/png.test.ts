@@ -1007,7 +1007,7 @@ describe('Node PNG inflate', () => {
         source,
         defaultImageLimits,
         {},
-        [],
+        undefined,
         (chunks, maximum) => {
           const delayed = async function* (): AsyncGenerator<Uint8Array> {
             for await (const chunk of chunks) {

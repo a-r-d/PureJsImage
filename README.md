@@ -24,7 +24,8 @@
   <a href="https://purejsimage.com/ome-zarr/"><strong>OME-Zarr demo</strong></a> ·
   <a href="https://purejsimage.com/xray/"><strong>Raster X-Ray</strong></a> ·
   <a href="https://purejsimage.com/hdr-surgery/"><strong>HDR Surgery</strong></a> ·
-  <a href="https://lab.purejsimage.com/"><strong>PureJsImage Lab</strong></a>
+  <a href="https://lab.purejsimage.com/"><strong>PureJsImage Lab</strong></a> ·
+  <a href="#contributors">Contributors</a>
 </p>
 
 <blockquote>Sometimes the wrong tool for the job is the right one 😉</blockquote>
@@ -264,6 +265,10 @@ const png = await images.fromRaw(avatar.data, avatar).png().toBuffer()
 `circle()` changes alpha in place. Its one-pixel inner edge replaces alpha
 like Jimp 1.7, so it can reveal colors from transparent pixels. To preserve
 transparency, apply a separate grayscale mask with `mask(avatar, stencil)`.
+For a straight RGBA stencil, use `mask(avatar, stencil, { channel: 'luminance' })`
+to include the stencil's alpha like Jimp 2.3. The default averages RGB
+and ignores stencil alpha like Jimp 1.7. Use `roundCorners(avatar, { radius: 16 })`
+to soften all four corners without making transparent pixels visible.
 
 For a JPEG, the development build can also mask one row at a time. This
 version adds alpha after resizing. If you already have straight RGBA8 input,
@@ -612,6 +617,10 @@ supports transferable buffers, progress and cancellation. The
 [image demo](https://purejsimage.com/demo/) uses the same public pipeline.
 The development build can also [orient a phone photo and enforce an upload
 limit in the worker](browser-support.md#compress-a-photo-before-upload).
+Set `maxQueuedBytes` on the client to cap the combined input size of waiting
+jobs before copying or transferring buffers. The active job has its own
+`maxInputBytes` limit. In the worker, `serveImageWorker(library, { maxCacheBytes: 0 })`
+disables the resized pixel cache during a quality search.
 
 TIFF remains an explicit `purejsimage/codecs/tiff` import because including it would substantially
 increase the web-focused bundle. Use `purejsimage/codecs/all` when you need every stable codec. See the [API reference](https://purejsimage.com/api/) for
@@ -639,13 +648,27 @@ CompressionStream use the sequential compressor and produce the default bytes. C
 does not expose a preset dictionary or a sync flush for joining chunks.
 [CompressionStream interface](https://compression.spec.whatwg.org/#compressionstream).
 
-### Recover a PNG with an invalid palette index
+### Recover a PNG with a missing palette entry or extra scanline data
 
 In the development build, register `createPngCodec({ invalidPaletteIndex: 'opaque-black' })`
 from `purejsimage/codecs/png` in place of `pngCodec`. PNG and APNG pixels
 that reference a missing palette entry then decode as opaque black.
 The default codec and `open(input, { tolerantDecoding: false })` reject
 those pixels. The option does not repair a malformed palette or extra rows.
+
+If a known producer adds bytes after the last declared row, set
+`maxExtraInflatedBytes` on `createPngCodec()` separately. The default is zero.
+Choose an allowance from 0 to 65,536 bytes per raster. The decoder still
+checks the stream checksum and counts the extra bytes toward `maxDecodedBytes`.
+Strict decoding disables both recovery options.
+
+### Limit WebP decoder tables
+
+In the development build, `open(input, { limits: { maxWebpHuffmanBytes: 2 * 1024 * 1024 } })`
+sets a 2 MiB allowance for Huffman groups and tables per frame. The default
+is 8 MiB. This applies to lossless WebP and compressed alpha. Exceeding it
+raises `LIMIT_EXCEEDED`. Set pixel and input limits separately. See the
+[local Worker tests](examples/worker-upgrade/) for both formats.
 
 ### Indexed PNG output
 
@@ -1067,12 +1090,12 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
 | Core API | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Common web codecs | 818.4 KiB | 310.6 KiB | 254.0 KiB |
-| All stable codecs | 1613.7 KiB | 574.4 KiB | 459.2 KiB |
-| Scientific platform | 227.4 KiB | 69.8 KiB | 58.9 KiB |
-| All scientific readers | 1251.4 KiB | 366.1 KiB | 293.3 KiB |
+| Common web codecs | 819.0 KiB | 310.9 KiB | 254.2 KiB |
+| All stable codecs | 1614.2 KiB | 574.6 KiB | 459.1 KiB |
+| Scientific platform | 227.5 KiB | 69.8 KiB | 59.0 KiB |
+| All scientific readers | 1252.0 KiB | 366.4 KiB | 293.8 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
-| All Geo readers | 649.6 KiB | 200.3 KiB | 163.4 KiB |
+| All Geo readers | 650.0 KiB | 200.5 KiB | 163.6 KiB |
 
 The extracted npm package is 10.5 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
@@ -1086,10 +1109,10 @@ Generated for purejsimage 0.21.0. Use these imports to select an entry point; th
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 818.4 KiB | 310.6 KiB | 254.0 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1613.7 KiB | 574.4 KiB | 459.2 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 227.4 KiB | 69.8 KiB | 58.9 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1251.4 KiB | 366.1 KiB | 293.3 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 819.0 KiB | 310.9 KiB | 254.2 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1614.2 KiB | 574.6 KiB | 459.1 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 227.5 KiB | 69.8 KiB | 59.0 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1252.0 KiB | 366.4 KiB | 293.8 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1008.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
@@ -1136,13 +1159,34 @@ Research resource identifier · [PureJsImage (RRID:SCR_028874)](https://scicrunc
 
 ## Development
 
+First pull requests are welcome. [Run your first test](CONTRIBUTING.md#your-first-change)
+or [browse open issues](https://github.com/a-r-d/PureJsImage/issues).
+If PureJsImage helped you, please [star the repo](https://github.com/a-r-d/PureJsImage)
+and share what you built.
+
 ```sh
-npm install
+npm ci
 npm run check
 ```
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md), the [architecture](project-spec.md), and the
 [roadmap](ROADMAP.md) before larger changes.
+
+## Contributors
+
+Thank you to everyone who has contributed to PureJsImage!
+
+<p>
+  <a href="https://github.com/a-r-d"><img src="https://avatars.githubusercontent.com/u/1312019?s=128&amp;v=4" width="64" height="64" alt="@a-r-d" title="@a-r-d"></a>
+  <a href="https://github.com/zelonepair"><img src="https://avatars.githubusercontent.com/u/235005972?s=128&amp;v=4" width="64" height="64" alt="@zelonepair" title="@zelonepair"></a>
+  <a href="https://github.com/rjhilgefort"><img src="https://avatars.githubusercontent.com/u/2034823?s=128&amp;v=4" width="64" height="64" alt="@rjhilgefort" title="@rjhilgefort"></a>
+  <a href="https://github.com/flaviomartil"><img src="https://avatars.githubusercontent.com/u/60192455?s=128&amp;v=4" width="64" height="64" alt="@flaviomartil" title="@flaviomartil"></a>
+  <a href="https://github.com/Fepo-404"><img src="https://avatars.githubusercontent.com/u/258605098?s=128&amp;v=4" width="64" height="64" alt="@Fepo-404" title="@Fepo-404"></a>
+  <a href="https://github.com/amirplop"><img src="https://avatars.githubusercontent.com/u/96925769?s=128&amp;v=4" width="64" height="64" alt="@amirplop" title="@amirplop"></a>
+</p>
+
+[See their contributions](https://github.com/a-r-d/PureJsImage/graphs/contributors) ·
+[Make your first contribution](CONTRIBUTING.md#your-first-change)
 
 ## License
 

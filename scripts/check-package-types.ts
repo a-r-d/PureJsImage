@@ -360,7 +360,7 @@ import { encodeToSize } from 'purejsimage/encode-to-size'
 import { encodePngAnimation } from 'purejsimage/apng'
 import { createPlaceholder } from 'purejsimage/placeholder'
 import { hammingDistance, perceptualHash } from 'purejsimage/similarity'
-import { getPixelColor, intToRGBA } from 'purejsimage/rgba'
+import { getPixelColor, intToRGBA, mask, roundCorners } from 'purejsimage/rgba'
 import { rasterizeSvg } from 'purejsimage/svg'
 import { keepPhotoCredits } from 'purejsimage/codecs/jpeg'
 import { smartCrop, trimTransparent } from 'purejsimage/smart-crop'
@@ -463,7 +463,7 @@ export type { AnalysisProjectV1 }
 const nodeOptions: NodeImageLibraryOptions = { temporaryFiles: true }
 const nodeImages = createImageLibrary([pngCodec, jpegxlCodec], nodeOptions)
 const browserImages = createBrowserImageLibrary([pngCodec, jpegxlCodec])
-export const recovery = createBrowserImageLibrary([createPngCodec({ invalidPaletteIndex: 'opaque-black' })])
+export const recovery = createBrowserImageLibrary([createPngCodec({ invalidPaletteIndex: 'opaque-black', maxExtraInflatedBytes: 4 })])
 export const limitedAnimation = (data: Uint8Array) =>
   recovery.open(data, { animated: true, limits: { maxAnimationPixels: 10_000_000 } })
 export const inspectJpegXlInput = (input: Uint8Array): Promise<JpegXlInspection> =>
@@ -475,6 +475,13 @@ export const jpegXlHdrRgbaDisplayPipeline = async (hdrRgbaJxl: Uint8Array) =>
 export const jpegXlPrecisionPlan = async (input: Uint8Array) =>
   explainImage((await nodeImages.open(input)).jpegxl())
 export const webImages = createImageLibrary(allWebCodecs)
+export const roundedAvatar = async (input: Uint8Array, stencil: Uint8Array) => {
+  const photo = await webImages.open(input, { limits: { maxWebpHuffmanBytes: 2 * 1024 * 1024 } })
+  const pixels = await photo.toRaw({ format: 'rgba8' })
+  const matte = await (await webImages.open(stencil)).toRaw({ format: 'rgba8' })
+  mask(pixels, matte, { channel: 'luminance' })
+  return roundCorners(pixels, { radius: { topLeft: 8, bottomRight: 12 } })
+}
 const science = createScientificLibrary({ readers: [gsfReader] })
 export type GeoConsumerContracts = {
   readonly dataset: GeoRasterDataset
