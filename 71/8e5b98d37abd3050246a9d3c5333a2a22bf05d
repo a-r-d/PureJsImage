@@ -1,0 +1,212 @@
+benchmark/zarrcade/verify.ts
+  s_4a2469141c43d4::t_83f3325821556c 2
+  s_4a2469141c43d4::t_be7098dca0106b 4-6,24-25,46
+examples/image-endpoints/package.json
+  s_4a2469141c43d4::t_6edc53bceaeca4 17
+examples/image-js/README.md
+  s_4a2469141c43d4::t_30bf942ea4fc83 3
+examples/tess-light-curve/preview.svg
+  s_4a2469141c43d4::t_94b44460acb320 1-31
+benchmark/zarrcade/slides.csv
+  s_4a2469141c43d4::t_be7098dca0106b 1-3
+docs-astro/src/scripts/astronomy.ts
+  s_4a2469141c43d4::t_d51441a5e40a74 1-7,46-61,80,88,185,194,209-218,225-226,230,266-269
+  s_4a2469141c43d4::t_da869466e32b6f 270,287,340,363-364,379-380,388
+docs-astro/src/data/troubleshooting/browser.ts
+  s_4a2469141c43d4::t_23deb8351630c9 4,224,228,247
+examples/nifra/package.json
+  s_4a2469141c43d4::t_6edc53bceaeca4 13
+docs-astro/src/pages/guides/deno-supabase.astro
+  s_4a2469141c43d4::t_832f36e1eb7e95 18,60
+examples/jimp-webp/package.json
+  s_4a2469141c43d4::t_30bf942ea4fc83 14
+docs-astro/src/scripts/astronomy-types.ts
+  s_4a2469141c43d4::t_4abae67d6a6145 3-5,20
+docs-astro/src/pages/guides/react-image-upload.astro
+  s_4a2469141c43d4::t_23deb8351630c9 45,60
+examples/tess-light-curve/README.md
+  s_4a2469141c43d4::t_f00f9ee78107ca 1-29
+examples/bun-attachment/package.json
+  s_4a2469141c43d4::t_30bf942ea4fc83 6
+examples/astro-image-service/src/jpeg-service.ts
+  s_4a2469141c43d4::t_6edc53bceaeca4 22
+docs-astro/src/pages/guides/image-endpoints.astro
+  s_4a2469141c43d4::t_23deb8351630c9 51,70
+docs-astro/src/data/package-metrics.json
+  s_4a2469141c43d4::t_498946053885f6 179
+docs-astro/src/pages/recipes/[task].md.ts
+  s_4a2469141c43d4::t_23deb8351630c9 64,100
+docs-astro/src/pages/guides/node-red.astro
+  s_4a2469141c43d4::t_23deb8351630c9 48
+README.md
+  s_4a2469141c43d4::t_ba97ce52a9c100 1208-1209,1212-1218,1239
+  s_4a2469141c43d4::t_c377ef0dcff70f 1210-1211,1219-1238
+examples/worker-upgrade/check.ts
+  s_4a2469141c43d4::t_813737d8101b57 31-32
+docs-astro/src/data/tasks.ts
+  s_4a2469141c43d4::t_23deb8351630c9 83,85
+docs-astro/src/data/blog.ts
+  s_4a2469141c43d4::t_09a7f74c344d5f 8-13
+  s_4a2469141c43d4::t_76253e353d8854 7
+examples/image-js/package.json
+  s_4a2469141c43d4::t_30bf942ea4fc83 11
+examples/worker-upgrade/checkout/webp-check.ts
+  s_4a2469141c43d4::t_9175ee668dba35 49-51
+examples/migrations/playground/README.md
+  s_4a2469141c43d4::t_30bf942ea4fc83 12
+docs-astro/src/pages/playground.astro
+  s_4a2469141c43d4::t_23deb8351630c9 137
+scripts/check-docs-examples.ts
+  s_4a2469141c43d4::t_cf3298688810f5 7,45-52
+  s_4a2469141c43d4::t_26b4cdbd133b8b 53-58
+  s_4a2469141c43d4::t_1c70c54feb8448 59-62
+  s_4a2469141c43d4::t_f659f1f36b5d13 63-64
+docs-astro/src/data/troubleshooting/uploads.ts
+  s_4a2469141c43d4::t_23deb8351630c9 4
+examples/react-upload/README.md
+  s_4a2469141c43d4::t_30bf942ea4fc83 16
+examples/astro-image-service/package.json
+  s_4a2469141c43d4::t_6edc53bceaeca4 14
+docs-astro/src/pages/guides/upgrade-from-0-17.astro
+  s_4a2469141c43d4::t_23deb8351630c9 34-35,42,64,70,76,83-84,114,116,124-125
+docs-astro/src/pages/blog/tess-light-curve.astro
+  s_4a2469141c43d4::t_f00f9ee78107ca 1-52,54-95
+  s_4a2469141c43d4::t_1a3f24bd2a1411 53
+docs/developer-adoption.md
+  s_4a2469141c43d4::t_23deb8351630c9 144
+examples/deno-supabase/deno.json
+  s_4a2469141c43d4::t_832f36e1eb7e95 2
+examples/tess-light-curve/curve.ts
+  s_4a2469141c43d4::t_52e4195ba42f5f 53-62
+  s_4a2469141c43d4::t_50e5b29bc58951 1-52,63-82
+docs-astro/src/pages/astronomy.astro
+  s_4a2469141c43d4::t_5be6a74aae1611 129
+  s_4a2469141c43d4::t_d51441a5e40a74 64-67,122
+examples/migrations/playground/index.html
+  s_4a2469141c43d4::t_30bf942ea4fc83 25
+examples/react-upload/package.json
+  s_4a2469141c43d4::t_30bf942ea4fc83 12
+examples/node-red/flow.json
+  s_4a2469141c43d4::t_6edc53bceaeca4 7
+examples/deno-supabase/README.md
+  s_4a2469141c43d4::t_832f36e1eb7e95 21
+docs-astro/src/pages/guides/nifra.astro
+  s_4a2469141c43d4::t_23deb8351630c9 47
+examples/worker-upgrade/memory.ts
+  s_4a2469141c43d4::t_813737d8101b57 15-16
+examples/nifra/README.md
+  s_4a2469141c43d4::t_6edc53bceaeca4 4
+docs-astro/src/pages/guides/migrate-from-jimp.astro
+  s_4a2469141c43d4::t_23deb8351630c9 74,76
+benchmark/zarrcade/prepare.ts
+  s_4a2469141c43d4::t_1741c92fe94d2b 17
+  s_4a2469141c43d4::t_be7098dca0106b 34
+  s_4a2469141c43d4::t_7828ae6ccd4323 4-6,22-24
+benchmark/zarrcade/README.md
+  s_4a2469141c43d4::t_1741c92fe94d2b 3-8,10,12-13,16-18,21,25-31,37,44-46,50-61
+docs-astro/src/styles/astronomy.css
+  s_4a2469141c43d4::t_d51441a5e40a74 282-304
+  s_4a2469141c43d4::t_5be6a74aae1611 281
+examples/node-red/package.json
+  s_4a2469141c43d4::t_6edc53bceaeca4 13
+examples/astro-image-service/check.ts
+  s_4a2469141c43d4::t_6edc53bceaeca4 93
+examples/webpack-jpeg-budget/package.json
+  s_4a2469141c43d4::t_6edc53bceaeca4 12
+examples/migrations/playground/package.json
+  s_4a2469141c43d4::t_30bf942ea4fc83 10
+examples/worker-upgrade/checkout/check.ts
+  s_4a2469141c43d4::t_9175ee668dba35 2,6-36,88,91,95
+docs-astro/src/data/troubleshooting/server.ts
+  s_4a2469141c43d4::t_23deb8351630c9 4,6
+examples/worker-upgrade/local.ts
+  s_4a2469141c43d4::t_75e75a5da4a1fc 9-11
+  s_4a2469141c43d4::t_cf00105dc0c2f2 5,8,12
+docs-astro/src/scripts/astronomy-worker.ts
+  s_4a2469141c43d4::t_4abae67d6a6145 22-28,42,117,119,121,129,142,178-183
+  s_4a2469141c43d4::t_3cf2c28533650a 184-186,188,191-192,196,213,216,219,313-314,361-364
+docs-astro/src/pages/compress-image-before-upload.astro
+  s_4a2469141c43d4::t_23deb8351630c9 103,118,127
+browser-tests/astronomy.pw.ts
+  s_4a2469141c43d4::t_958a15b15d1ff6 38,46,48-58,60-63,65-72
+  s_4a2469141c43d4::t_46fa4f99b66e59 47,59,64,73-74
+examples/worker-upgrade/README.md
+  s_4a2469141c43d4::t_c892f2d8b0bb7c 1,3-6,8,10,14,17-20,22-23,67-70,81-142
+  s_4a2469141c43d4::t_0889528601cf6c 24
+examples/webpack-jpeg-budget/jpeg-budget.ts
+  s_4a2469141c43d4::t_6edc53bceaeca4 30
+examples/node-red/README.md
+  s_4a2469141c43d4::t_6edc53bceaeca4 5,10
+examples/jimp-webp/README.md
+  s_4a2469141c43d4::t_30bf942ea4fc83 28
+docs-astro/src/pages/astronomy/tess.astro
+  s_4a2469141c43d4::t_09a7f74c344d5f 8,61-62
+examples/worker-upgrade/package.json
+  s_4a2469141c43d4::t_0889528601cf6c 9
+  s_4a2469141c43d4::t_365aa48bdafe3a 8
+  s_7fe04dfe3705f8::t_b8b753b4bbbc38 17-18
+examples/image-endpoints/README.md
+  s_4a2469141c43d4::t_6edc53bceaeca4 19
+docs-astro/src/pages/guides/astro-image-service.astro
+  s_4a2469141c43d4::t_23deb8351630c9 56
+docs-astro/src/pages/guides/jimp-webp.astro
+  s_4a2469141c43d4::t_23deb8351630c9 9
+examples/worker-upgrade/checkout/webp.ts
+  s_4a2469141c43d4::t_9175ee668dba35 29-34,40-41
+docs-astro/src/pages/guides/webpack-jpeg-budget.astro
+  s_4a2469141c43d4::t_23deb8351630c9 53,66
+docs-astro/src/pages/guides.astro
+  s_4a2469141c43d4::t_23deb8351630c9 96
+benchmark/generated/package-metrics.json
+  s_4a2469141c43d4::t_498946053885f6 179
+docs-astro/src/pages/guides/image-js.astro
+  s_4a2469141c43d4::t_23deb8351630c9 12
+examples/jpeg-upload/package.json
+  s_4a2469141c43d4::t_30bf942ea4fc83 10
+docs-astro/src/pages/guides/migrate-from-sharp.astro
+  s_4a2469141c43d4::t_23deb8351630c9 53,56
+examples/webpack-jpeg-budget/README.md
+  s_4a2469141c43d4::t_6edc53bceaeca4 21
+docs-astro/src/data/documentation-data.json
+  s_4a2469141c43d4::t_91ed078b3b662f 138
+examples/bun-attachment/package-lock.json
+  s_4a2469141c43d4::t_30df4d3366194c 9,13-15,17
+examples/deno-supabase/deno.lock
+  s_4a2469141c43d4::t_238efb6558236b 4,7-8,13
+examples/image-js/package-lock.json
+  s_4a2469141c43d4::t_6b6ededc738bfc 11,466-468
+examples/tess-light-curve/check.ts
+  s_4a2469141c43d4::t_4ee6cc377ac4fd 1-20
+examples/tess-light-curve/package.json
+  s_4a2469141c43d4::t_c424ad6bdba67b 1-14
+examples/tess-light-curve/transit.ts
+  s_4a2469141c43d4::t_cdfd8965fb4aae 1-18
+examples/tess-light-curve/tsconfig.json
+  s_4a2469141c43d4::t_cd4d57db25dd90 1-12
+examples/worker-upgrade/tsconfig.json
+  s_4a2469141c43d4::t_55df845e1e2e0c 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "718e5b98d37abd3050246a9d3c5333a2a22bf05d",
+  "prompts": {},
+  "sessions": {
+    "s_4a2469141c43d4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26fe1-c1f0-7743-bf81-07fae0200d5d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_7fe04dfe3705f8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27001-a7b2-7213-b289-64a395a00968",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
