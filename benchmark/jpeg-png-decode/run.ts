@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 
 const [inputs, selection, order, ...roots] = process.argv.slice(2)
 if (!inputs || !selection || !order || !roots.length)
-  throw new Error('Expected inputs, group pattern, order, checkout(s)')
+  throw new Error('Expected inputs, comma-separated groups, order, checkout(s)')
 const cold = order === 'cold'
 const reverse = order === 'reverse'
 assert(cold || reverse || order === 'forward')
@@ -49,12 +49,15 @@ const load = async (root: string) => {
   }
 }
 const implementations = await Promise.all(roots.map(load))
-const filter = new RegExp(`^(?:${selection})$`)
+const selected = new Set(selection.split(','))
 const files = readFileSync(new URL('./data/inputs.csv', import.meta.url), 'utf8')
   .trim()
   .split('\n')
   .slice(1)
-  .filter((row) => filter.test(row.split(',')[cold ? 1 : 0] ?? ''))
+  .filter((row) => {
+    const [group, file] = row.split(',')
+    return cold ? file === selection : selection === 'all' || selected.has(group ?? '')
+  })
 assert(files.length > 0)
 if (reverse) files.reverse()
 if (cold) assert.equal(files.length, 1)
