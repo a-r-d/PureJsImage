@@ -1,0 +1,8 @@
+{
+  "name": "purejsimage-bun-attachment",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "purejsimage": "0.21.0"
+  }
+}
