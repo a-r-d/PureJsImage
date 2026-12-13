@@ -1,10 +1,9 @@
 import type { Method } from './types.ts'
 
-export const development: readonly Method[] = [
+export const helpers: readonly Method[] = [
   {
     id: 'perceptual-hash',
     name: 'perceptualHash',
-    unreleased: true,
     runtime: 'Node.js',
     signature: 'perceptualHash(image: Image, options?: AbortOptions): Promise<string>',
     summary: 'Make a 64-bit fingerprint of a photo to find visually similar images.',
@@ -43,7 +42,6 @@ console.log(await perceptualHash(photo.autoOrient()))`,
   {
     id: 'hamming-distance',
     name: 'hammingDistance',
-    unreleased: true,
     runtime: 'Node.js',
     signature: 'hammingDistance(a: string, b: string): number',
     summary: 'Count how many bits differ between two image fingerprints.',
@@ -78,7 +76,6 @@ console.log(hammingDistance(first, second))`,
   {
     id: 'measure-text',
     name: 'measureText',
-    unreleased: true,
     runtime: 'Node.js',
     signature: 'measureText(value: string, options: TextOptions): TextMeasurement',
     summary:
@@ -135,7 +132,6 @@ console.log(layout.lineCount, layout.boxWidth)`,
   {
     id: 'create-png-codec',
     name: 'createPngCodec',
-    unreleased: true,
     runtime: 'Node.js',
     signature: 'createPngCodec(options?: Readonly<PngCodecOptions>): ImageCodec',
     summary:
@@ -184,7 +180,6 @@ console.log(...data.subarray(4, 8))`,
   {
     id: 'create-placeholder',
     name: 'createPlaceholder',
-    unreleased: true,
     runtime: 'Node.js',
     signature:
       'createPlaceholder(image: Image, options?: PlaceholderOptions): Promise<ImagePlaceholder>',
@@ -243,7 +238,6 @@ console.log(preview.dominantColor, preview.blurHash.length)`,
   {
     id: 'keep-photo-credits',
     name: 'keepPhotoCredits',
-    unreleased: true,
     runtime: 'Node.js',
     signature: 'keepPhotoCredits(image: Image, fields?: readonly PhotoCredit[]): Image',
     summary:
@@ -283,7 +277,6 @@ await credited.autoOrient().resize({ width: 350 }).jpeg().toFile('preview.jpg')`
   {
     id: 'rasterize-svg',
     name: 'rasterizeSvg',
-    unreleased: true,
     runtime: 'Node.js',
     signature:
       "rasterizeSvg(source: string, options?: SvgOptions): { width: number, height: number, data: Uint8Array, format: 'rgba8', stride: number, alpha: 'straight' }",
@@ -332,7 +325,6 @@ await images.fromRaw(icon.data, icon).png().toFile('icon.png')`,
   {
     id: 'encode-png-animation',
     name: 'encodePngAnimation',
-    unreleased: true,
     runtime: 'Node.js',
     signature:
       'encodePngAnimation(frames: AsyncIterable<PngAnimationInputFrame> | Iterable<PngAnimationInputFrame>, options: EncodePngAnimationOptions): AsyncGenerator<Uint8Array>',

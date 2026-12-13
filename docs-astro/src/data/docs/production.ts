@@ -21,7 +21,7 @@ export const production: readonly Chapter[] = [
       {
         id: 'budget',
         title: 'Check and enforce an 8 MiB budget',
-        text: 'Run `npm install purejsimage@0.21.0` and save the sample as `photo.jpg`. Save this as `budget.mjs` and run `node budget.mjs`. The alpha `explainImage()` API shows the plan. Use `encodeWithBudget()` to enforce the limit during encoding.',
+        text: 'Run `npm install purejsimage@0.22.0` and save the sample as `photo.jpg`. Save this as `budget.mjs` and run `node budget.mjs`. The alpha `explainImage()` API shows the plan. Use `encodeWithBudget()` to enforce the limit during encoding.',
         links: [sample],
         code: `import { createImageLibrary } from 'purejsimage'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
@@ -74,7 +74,7 @@ if (workingMemory.fits) {
       {
         id: 'policy',
         title: 'Accept JPEGs up to 12 megapixels',
-        text: 'These are example settings for a photo service. Run `npm install purejsimage@0.21.0`, save the sample as `photo.jpg` and run this file with `node inspect.mjs`. Read `metadata()` to check the header. A damaged file can still fail later when the decoder reads the pixels.',
+        text: 'These are example settings for a photo service. Run `npm install purejsimage@0.22.0`, save the sample as `photo.jpg` and run this file with `node inspect.mjs`. Read `metadata()` to check the header. A damaged file can still fail later when the decoder reads the pixels.',
         links: [sample],
         code: `import { createImageLibrary } from 'purejsimage'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
@@ -118,7 +118,7 @@ console.log(format, width, height)`,
       {
         id: 'catch',
         title: 'Reject a photo over the pixel limit',
-        text: 'Run `npm install purejsimage@0.21.0` and save the sample as `photo.jpg`. Run this example with `node check.mjs`. It deliberately sets the limit below the sample size. Import `ImageError` and `createImageLibrary` from the same entry point.',
+        text: 'Run `npm install purejsimage@0.22.0` and save the sample as `photo.jpg`. Run this example with `node check.mjs`. It deliberately sets the limit below the sample size. Import `ImageError` and `createImageLibrary` from the same entry point.',
         links: [sample],
         code: `import { createImageLibrary, ImageError } from 'purejsimage'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
@@ -166,7 +166,7 @@ try {
       {
         id: 'setup',
         title: 'Load one module in two places',
-        text: 'Run `npm install purejsimage@0.21.0` and `npm install -D esbuild`. Save the example as `demo.js` and run `npx esbuild demo.js --bundle --format=esm --outfile=worker-demo.js`. Serve the bundle and the sample JPEG as `/worker-demo.js` and `/photo.jpg` on the same development server.',
+        text: 'Run `npm install purejsimage@0.22.0` and `npm install -D esbuild`. Save the example as `demo.js` and run `npx esbuild demo.js --bundle --format=esm --outfile=worker-demo.js`. Serve the bundle and the sample JPEG as `/worker-demo.js` and `/photo.jpg` on the same development server.',
         links: [sample],
       },
       {
@@ -209,7 +209,7 @@ if (typeof document === 'undefined') {
       {
         id: 'phone',
         title: 'Check orientation before resizing phone photos',
-        text: 'The sample JPEG is already upright. In 0.21.0 the worker helper resizes the stored pixels. For a phone photo with an EXIF orientation tag, use a custom worker that calls `autoOrient()` before cropping or resizing.',
+        text: 'The sample JPEG is already upright. For phone photos, set `autoOrient: true` in the job options to apply EXIF orientation before cropping or resizing.',
         links: [
           {
             href: '/guides/react-image-upload/#worker',

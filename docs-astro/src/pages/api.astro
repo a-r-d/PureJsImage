@@ -232,18 +232,18 @@ try {
         </section>
 
         <section id="image-tools" data-search-item>
-          <h2>Image helpers <span class="pill">development build</span></h2>
-          <p><strong>Unreleased.</strong> The helpers in this section are unavailable in 0.21.0. For the npm package, see <a href="#raw-pixels">raw pixels and Canvas</a>, <a href="#text">text()</a> and <a href="#composite">composite()</a>.</p>
-          <ApiMethod id="perceptual-hash">perceptualHash(image, options?) (unreleased)</ApiMethod>
+          <h2>Image helpers</h2>
+          <p>These helpers are available in PureJsImage 0.22.0. See also <a href="#raw-pixels">raw pixels and Canvas</a>, <a href="#text">text()</a> and <a href="#composite">composite()</a>.</p>
+          <ApiMethod id="perceptual-hash">perceptualHash(image, options?)</ApiMethod>
           <p>Import from <code>purejsimage/similarity</code>. Call <code>await perceptualHash(image.autoOrient())</code> on a still image or selected frame. It makes a 32 × 32 grayscale preview over white and returns 16 lowercase hex digits. Pass an optional <code>signal</code> to cancel. <a href="/guides/find-duplicate-images/">Try two JPEGs</a>.</p>
-          <ApiMethod id="hamming-distance">hammingDistance(first, second) (unreleased)</ApiMethod>
+          <ApiMethod id="hamming-distance">hammingDistance(first, second)</ApiMethod>
           <p>Pass two 16-digit hex hashes from <code>purejsimage/similarity</code>. The result is the number of different bits, from 0 to 64. Two solid colors can score zero. Check the photos before removing a file. Hashes from Jimp use a different algorithm.</p>
-          <ApiMethod id="measure-text">measureText(value, options) (unreleased)</ApiMethod>
+          <ApiMethod id="measure-text">measureText(value, options)</ApiMethod>
           <p>Import from <code>purejsimage/text</code>. Pass the same <code>font</code>, <code>size</code> and optional <code>maxWidth</code> and <code>lineHeight</code> you use for <a href="#text">text()</a>. Read <code>width</code> for the longest line, <code>boxWidth</code> for alignment, <code>height</code> for line boxes and <code>lineCount</code> for wrapped lines. It measures advances before drawing or clipping. An empty string returns four zeroes.</p>
-          <ApiMethod id="create-png-codec">createPngCodec(options?) (unreleased)</ApiMethod>
+          <ApiMethod id="create-png-codec">createPngCodec(options?)</ApiMethod>
           <p>Import from <code>purejsimage/codecs/png</code>. To recover a missing palette entry, register <code>createPngCodec(&#123; invalidPaletteIndex: 'opaque-black' &#125;)</code> instead of <code>pngCodec</code>. This replaces invalid PNG and APNG indices with opaque black during pixel decoding. The default codec and <code>tolerantDecoding: false</code> reject those pixels. A metadata check alone does not inspect the indices.</p>
           <p>To allow extra bytes after the last declared scanline, set <code>maxExtraInflatedBytes</code> to an integer from 0 to 65,536 per raster. The default is 0. A positive allowance still requires complete rows and a valid checksum. Exceeding the allowance raises <code>LIMIT_EXCEEDED</code>. Strict decoding disables both recovery options.</p>
-          <h3 id="rgba">Raw layers and masks <span class="pill">unreleased</span></h3>
+          <h3 id="rgba">Raw layers and masks</h3>
           <p>Import <code>rawOverlay</code>, <code>pixelMask</code> and <code>circleMask</code> from <code>purejsimage/rgba</code>. Pass the layer to <code>image.composite(layer, options)</code>. The base image goes through the layer one row at a time. Calling <code>composite()</code> copies any supplied overlay or mask pixels, so size the layer first.</p>
           <ul>
             <li><code>rawOverlay(label)</code> blends gray8, rgb8 or straight rgba8 pixels. It defaults to the bottom right. Use <code>&#123; left: 8, top: 8 &#125;</code> as the second argument to <code>composite()</code> to move the label.</li>
@@ -268,13 +268,13 @@ try {
             <li><code>trimBounds(pixels, &#123; tolerance: 4, padding: 2 &#125;)</code> finds a crop against the top left pixel or a supplied <code>color</code> in <code>0xRRGGBBAA</code> order. Pass the returned <code>region</code> to <code>image.crop()</code>. When the whole image matches, <code>empty</code> is true and the region covers the full frame.</li>
             <li><code>diff(before, after, &#123; tolerance: 4 &#125;)</code> requires equal dimensions. It returns <code>mismatches</code>, the changed <code>fraction</code> and a bounding <code>region</code> or <code>null</code> for a match. Supply a separate <code>output</code> buffer for red changes on a transparent background.</li>
           </ul>
-          <ApiMethod id="create-placeholder">createPlaceholder(image, options?) (unreleased)</ApiMethod>
+          <ApiMethod id="create-placeholder">createPlaceholder(image, options?)</ApiMethod>
           <p>Import from <code>purejsimage/placeholder</code>. Await a CSS hex <code>dominantColor</code> and a <code>blurHash</code> from a 32 × 32 sample. Use a still image or selected frame before encoding. Set <code>background</code> to a six-digit hex color for transparent pixels. White is the default.</p>
-          <ApiMethod id="keep-photo-credits">keepPhotoCredits(image, fields?) (unreleased)</ApiMethod>
+          <ApiMethod id="keep-photo-credits">keepPhotoCredits(image, fields?)</ApiMethod>
           <p>Import from <code>purejsimage/codecs/jpeg</code>. For JPEG input, copy printable ASCII <code>artist</code> and <code>copyright</code> strings to fresh EXIF. Supply an array such as <code>['copyright']</code> to keep only one. Other EXIF tags are discarded even with <code>keepExif()</code>. ICC is independent.</p>
-          <ApiMethod id="rasterize-svg">rasterizeSvg(source, options?) (unreleased)</ApiMethod>
+          <ApiMethod id="rasterize-svg">rasterizeSvg(source, options?)</ApiMethod>
           <p>Import from <code>purejsimage/svg</code>. Convert simple static SVG text into straight RGBA8 pixels. Pass the result to <code>images.fromRaw(icon.data, icon)</code>. Solid shapes and basic paths work. Labels require a supplied font. Strokes, gradients, scripts and external references are unsupported. The helper allocates a full canvas of up to 16,777,216 pixels and accepts up to 1 MiB of SVG.</p>
-          <ApiMethod id="encode-png-animation">encodePngAnimation(frames, options) (unreleased)</ApiMethod>
+          <ApiMethod id="encode-png-animation">encodePngAnimation(frames, options)</ApiMethod>
           <p>Import from <code>purejsimage/apng</code>. Supply <code>width</code>, <code>height</code> and an exact <code>frameCount</code>. Each frame contains tightly packed RGBA8 <code>data</code> and <code>durationMs</code>. Read the output chunks with <code>for await</code>. The encoder keeps one canvas and queues the current frame's compressed chunks. Discard partial output on failure.</p>
         </section>
 
@@ -283,11 +283,11 @@ try {
           <p>Run crop, resize and encode jobs in a dedicated browser worker. Register codecs with <code>serveImageWorker(library)</code> inside the worker. On the page, call <code>createImageWorker(factory)</code> and reuse the client.</p>
           <p>Pass a File, Blob, ArrayBuffer or Uint8Array to <code>client.run(input, job, options)</code>. It returns a promise for a Uint8Array. Byte inputs are copied by default. With <code>transfer: true</code>, the full buffer detaches when the queue accepts it. Pass <code>signal</code> to cancel and <code>onProgress</code> for updates. Call <code>client.close()</code> when finished.</p>
           <p><a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/browser-support.md#run-a-thumbnail-in-a-web-worker">Try the two-file worker example</a> or <a href="../performance/#image-jobs">compare worker and main-thread timings</a>.</p>
-          <h3>Worker options in the development build</h3>
-          <p>These options are unavailable in 0.21.0. Set <code>autoOrient: true</code> to apply EXIF orientation before crop and resize. For JPEG or lossy WebP, set <code>sizeTarget: &#123; maxBytes: 100_000 &#125;</code> to cap the entire output. If no attempt fits, the job fails with <code>LIMIT_EXCEEDED</code>.</p>
+          <h3>Worker options</h3>
+          <p>Set <code>autoOrient: true</code> to apply EXIF orientation before crop and resize. For JPEG or lossy WebP, set <code>sizeTarget: &#123; maxBytes: 100_000 &#125;</code> to cap the entire output. If no attempt fits, the job fails with <code>LIMIT_EXCEEDED</code>.</p>
           <p>Use <code>createImageWorker(factory, &#123; maxQueuedBytes: 8 * 1024 * 1024 &#125;)</code> to cap waiting inputs at 8 MiB. A job over that cap fails before transfer. The active job is separate. Supply both resize dimensions when setting <code>fit</code>.</p>
           <p>Set <code>serveImageWorker(library, &#123; maxCacheBytes: 0 &#125;)</code> to disable the quality search cache and trade memory for repeated work.</p>
-          <p><a href="/compress-image-before-upload/#worker">Cap a JPEG upload in a worker with the development build</a>.</p>
+          <p><a href="/compress-image-before-upload/#worker">Cap a JPEG upload in a worker</a>.</p>
         </section>
 
         <section id="entry-hdr" data-search-item>
@@ -845,7 +845,7 @@ try {
           <h2>Scientific raster API</h2>
           <article class="api-item" data-search-item id="astronomy">
             <h3>Read astronomical images, cubes and tables</h3>
-            <p>The <a href="/scientific/astronomy/">astronomy guide</a> includes working examples from the development checkout. The additions below are unavailable in npm 0.21.0.</p>
+            <p>The <a href="/scientific/astronomy/">astronomy guide</a> includes examples for PureJsImage 0.22.0.</p>
             <ul>
               <li><code>purejsimage/scientific/readers/fits</code> exports <code>fitsReader</code> and <code>createFitsReader(options)</code>. Use <code>openFits(bytes)</code> for headers, table row windows and numeric images.</li>
               <li><code>purejsimage/scientific/writers/fits</code> exports <code>encodeFits(options)</code> for bytes and <code>writeFits(options, sink)</code> for uncompressed FITS output.</li>
@@ -911,12 +911,12 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <tr><td><code>maxPixels</code></td><td>268,435,456</td><td>Width × height using overflow-safe arithmetic</td></tr>
             <tr><td><code>maxInputBytes</code></td><td>134,217,728 (128 MiB)</td><td>Before source contents are read</td></tr>
             <tr><td><code>maxFrames</code></td><td>1,000</td><td>Declared frame count</td></tr>
-            <tr><td><code>maxAnimationPixels</code> (development build)</td><td>Unset</td><td>Source canvas width × height × frame count during whole-animation processing, before cropping or resizing</td></tr>
+            <tr><td><code>maxAnimationPixels</code></td><td>Unset</td><td>Source canvas width × height × frame count during whole-animation processing, before cropping or resizing</td></tr>
             <tr><td><code>maxDecodedBytes</code></td><td>1,073,741,824 (1 GiB)</td><td>Worst-case dimensions and streaming expansion</td></tr>
-            <tr><td><code>maxWebpHuffmanBytes</code> (development build)</td><td>8,388,608 (8 MiB)</td><td>Huffman groups and lookup tables per frame for lossless WebP or compressed alpha</td></tr>
+            <tr><td><code>maxWebpHuffmanBytes</code></td><td>8,388,608 (8 MiB)</td><td>Huffman groups and lookup tables per frame for lossless WebP or compressed alpha</td></tr>
           </tbody></table></div>
-          <h3>Limits in the development build</h3>
-          <p>These two limits are unavailable in 0.21.0. Use <code>maxAnimationPixels</code> with <code>animated: true</code>. GIF and WebP count at least one canvas. PNG counts only APNG frames and excludes a separate preview. The same limit applies to <code>openGifAnimation</code>, <code>openWebpAnimation</code> and <code>encodePngAnimation</code>. Metadata and individual frame selection skip the total. Selecting a late frame can still require earlier frames.</p>
+          <h3>Animation and WebP limits</h3>
+          <p>Use <code>maxAnimationPixels</code> with <code>animated: true</code>. GIF and WebP count at least one canvas. PNG counts only APNG frames and excludes a separate preview. The same limit applies to <code>openGifAnimation</code>, <code>openWebpAnimation</code> and <code>encodePngAnimation</code>. Metadata and individual frame selection skip the total. Selecting a late frame can still require earlier frames.</p>
           <p><code>maxWebpHuffmanBytes</code> charges 2 KiB per group plus the lookup storage built during decoding, including temporary tables. The decoder checks the budget before allocating each group set or table. <a href="/guides/upgrade-from-0-17/#checkout">Test the limit in a local Worker</a>.</p>
           <div class="callout"><strong>Check your memory budget.</strong> A small compressed file can expand to many pixels. Set separate limits for input bytes, decoded bytes and frame count.</div>
         </section>
@@ -962,7 +962,7 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
         <a href="#preservation">EXIF and ICC</a>
         <a href="#limits">Safety limits</a>
         <a href="#errors">ImageError</a>
-        <a href="#image-tools">Unreleased helpers</a>
+        <a href="#image-tools">Image helpers</a>
         <strong>Processing</strong>
         <a href="#entry-worker">Browser workers</a>
         <a href="#wasm-acceleration">WASM acceleration</a>
