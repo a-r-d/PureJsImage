@@ -1,0 +1,94 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro'
+---
+<SiteLayout title="Explore the L1448 molecular cloud | PureJsImage" description="Measure a spectrum and map gas velocity from a 53-channel FITS observation in your browser." canonical="https://purejsimage.com/astronomy/cube/" current="astronomy/" analytics={false} noReferrer>
+<main id="main" class="container cube">
+  <header>
+    <a href="/astronomy/">← Astronomy</a>
+    <p class="eyebrow">L1448 · Perseus · ¹³CO</p>
+    <h1>Trace the motion of a molecular cloud</h1>
+    <p>Pick a point on the map to see its spectrum. Move through 53 velocity channels or integrate a range to see where the gas is moving.</p>
+  </header>
+  <div class="instrument">
+    <section>
+      <div class="viewport">
+        <canvas id="map" width="525" height="525" tabindex="0" aria-label="Velocity map. Click or use arrow keys to select a pixel."></canvas>
+        <span id="target" hidden></span>
+      </div>
+      <div class="legend"><span id="min"></span><i></i><span id="max"></span></div>
+      <p id="pixel" aria-live="polite"></p>
+    </section>
+    <section>
+      <div class="top">
+        <label>Map
+          <select id="mode">
+            <option value="channel">Single channel</option>
+            <option value="moment0">Integrated intensity · M0</option>
+            <option value="moment1">Mean velocity · M1</option>
+            <option value="moment2">Velocity variance · M2</option>
+            <option value="mean">Channel average</option>
+          </select>
+        </label>
+        <button id="save" disabled>Save FITS</button>
+      </div>
+      <label>Channel <output id="velocity"></output>
+        <input id="channel" type="range" min="0" max="52" value="25" />
+      </label>
+      <div class="top">
+        <label>First channel <input type="number" min="0" max="52" value="0" id="first"/></label>
+        <label>Last channel <input type="number" min="0" max="52" value="52" id="last"/></label>
+      </div>
+      <h2>Aperture spectrum</h2>
+      <label>Radius <output id="radius-label">One pixel</output>
+        <input type="range" min="0" max="10" value="0" step="0.5" id="radius"/>
+      </label>
+      <canvas id="spectrum" width="760" height="280" aria-label="Summed intensity by velocity"></canvas>
+      <p id="sum"></p>
+      <p id="status" role="status">Reading L1448 from the Astropy data archive (2.34 MB)…</p>
+      <details>
+        <summary>Use a local copy of this observation</summary>
+        <p>Choose the original <a href="https://raw.githubusercontent.com/astropy/astropy-data/406636dfa28fbb3a844e9ff6440bc98692b8d6f8/l1448/l1448_13co.fits">l1448_13co.fits</a>. The page checks the file hash before reading it.</p>
+        <input type="file" id="local" accept=".fits" aria-label="L1448 FITS file"/>
+      </details>
+    </section>
+  </div>
+  <aside>
+    <h2>Reading the map</h2>
+    <p>Velocities use the optical convention in the local standard of rest (LSRK). Each bin spans 66.42361 m/s. This <a href="https://github.com/astropy/astropy-data/tree/gh-pages/l1448">Astropy example cube</a> has no brightness unit. The chart shows the sum of the samples inside the aperture, including partial pixels. A radius of zero selects one pixel.</p>
+    <p>The highlighted range includes both endpoints. Maps include negative intensities, so noisy regions can have negative second moments or centroids outside the range. No continuum subtraction, clipping or beam correction is applied. Color limits use a sampled ZScale estimate. The exported FITS keeps the map values and spatial coordinates.</p>
+  </aside>
+</main>
+<script>
+  import '../../scripts/astro-cube.ts'
+</script>
+</SiteLayout>
+
+<style>
+  .cube {padding-block: 2.75rem 5rem;max-width: 1120px}
+  header, aside {max-width: 75ch}
+  .eyebrow {margin-top: 2rem;color: var(--muted);letter-spacing:.12em;font: 600 .82rem monospace}
+  h1 {font-size:clamp(2.1rem,5vw,3.5rem);line-height:1.08;letter-spacing:-.04em;margin:.4em 0}
+  h2 {font-size:1.15rem;margin:1.35em 0 .6em}
+  .instrument {display:grid;grid-template-columns:1.08fr 1fr;gap:clamp(1.5rem,4vw,3.75rem);margin-block:2rem;background:#0f202c;color:#eef9ff;padding:clamp(1rem,3vw,2.1rem);border-radius:16px}
+  .viewport {position:relative;overflow:hidden;border-radius:6px;aspect-ratio:1;background:#071118}
+  #target {position:absolute;border-radius:50%;border:1.5px solid white;box-shadow:0 0 0 1px #0009;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none}
+  .instrument canvas {display:block;width:100%}
+  #map {cursor:crosshair;image-rendering:pixelated}
+  .top,.legend {display:flex;justify-content:space-between;align-items:end;gap:.7rem}
+  .legend {font:.78rem monospace;align-items:center;margin:.9rem 0}
+  .legend i {flex:1;height:6px;border-radius:2px;background:linear-gradient(to right,#440154,#31688e,#35b779,#fde725)}
+  label {display:block;color:#acd1df;font-size:.88rem;min-width:0}
+  output {float:right;color:white;font: .93rem monospace}
+  .top {margin-bottom:1rem}
+  .top label {flex:1}
+  select,input[type=number],button {display:block;width:100%;background:#183647;color:white;font:inherit;border:1px solid #396072;border-radius:.4rem;padding:.58rem;margin-top:.35rem;min-height:2.7rem}
+  button {background:#7be5ca;color:#0f202c;font-weight:650;width:auto;cursor:pointer;padding-inline:1rem}
+  button:disabled {opacity:.5;cursor:wait}
+  input[type=range] {display:block;width:100%;margin:.7rem 0 1.1rem;accent-color:#73e4ca}
+  #pixel,#sum {font: .9rem/1.6 monospace;color:#d5f4ff}
+  #spectrum {background:#091823;border-radius:6px}
+  #status,details {font-size:.85rem;color:#a6cad9}
+  details a {color:#75e5c9}
+  summary {cursor:pointer}
+  @media(max-width:800px){.instrument{grid-template-columns:1fr}.top{flex-wrap:wrap}}
+</style>
