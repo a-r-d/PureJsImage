@@ -105,13 +105,24 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "boundary": "Read image HDUs and cubes, including supported RICE_1, GZIP_1 and GZIP_2 tiles. Whole-file gzip inflates in memory. Use openFits for ASCII and binary tables. The separate FITS writer produces uncompressed image HDUs. No celestial reprojection.",
+      "boundary": "Read images, cubes and ASCII or binary tables. Write mixed HDUs, checksums and cutouts. Read Rice and gzip tiles directly. Supply fitsTileDecoders from scientific/astronomy for lossless HCOMPRESS and PLIO masks. Float quantization requires opt-in. Whole-file gzip inflates in bounded memory. Celestial projection and processing use the separate astronomy module.",
       "evidence": [
         "tests/fits.test.ts",
         "tests/fits-compression.test.ts",
         "tests/fits-tiles.test.ts",
         "tests/fits-tables.test.ts",
         "tests/fits-writer.test.ts",
+        "tests/fits-writing.test.ts",
+        "tests/fits-tile-writer.test.ts",
+        "tests/fits-plio.test.ts",
+        "tests/fits-hcompress.test.ts",
+        "tests/astronomy-wcs.test.ts",
+        "tests/astronomy-reproject.test.ts",
+        "tests/astronomy-frame.test.ts",
+        "tests/astronomy-stack.test.ts",
+        "tests/astronomy-measurements.test.ts",
+        "tests/astronomy-display.test.ts",
+        "browser-tests/astronomy-workflows.pw.ts",
         "browser-tests/astronomy-formats.pw.ts",
         "browser-tests/scientific.pw.ts"
       ],
@@ -128,12 +139,24 @@
       "packageExport": "purejsimage/scientific/readers/asdf",
       "extensions": ["asdf"],
       "mediaTypes": ["application/x-asdf"],
-      "resourceModel": "single",
+      "resourceModel": "companion-set",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Read dense numeric arrays from internal, uncompressed ASDF blocks. Only a subset of YAML metadata is understood. External arrays, strided views and coordinate transforms are unsupported.",
-      "evidence": ["tests/asdf-reader.test.ts", "browser-tests/astronomy-formats.pw.ts"],
-      "fixtures": ["tests/fixtures/asdf/observations.asdf"]
+      "boundary": "Read numeric arrays with offsets and strides, supported raw, zlib, bzip2 or LZ4 blocks and explicit sibling resources. Write dense raw or zlib arrays. Compressed blocks inflate in bounded memory. YAML is limited. No GWCS execution or Roman product interpretation.",
+      "evidence": [
+        "tests/asdf-reader.test.ts",
+        "tests/asdf-arrays.test.ts",
+        "browser-tests/astronomy-workflows.pw.ts",
+        "browser-tests/astronomy-formats.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/asdf/observations.asdf",
+        "tests/fixtures/asdf/bzp2.asdf",
+        "tests/fixtures/asdf/zlib.asdf",
+        "tests/fixtures/asdf/lz4.asdf",
+        "tests/fixtures/asdf/views.asdf",
+        "tests/fixtures/asdf/external.asdf"
+      ]
     },
     {
       "id": "purejsimage/xisf",
@@ -145,8 +168,14 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": true,
-      "boundary": "Read real-valued images in monolithic XISF 1.0 files. Raw attachments support range reads. Compressed, inline and checksummed data require bounded blocks in memory. No complex samples or external data.",
-      "evidence": ["tests/xisf.test.ts", "browser-tests/astronomy-formats.pw.ts"],
+      "boundary": "Read real-valued images in monolithic XISF 1.0 files. Raw attachments support range reads. Compressed, inline and checksummed data require bounded blocks in memory. The separate writer saves planar monolithic images. No complex samples or external data.",
+      "evidence": [
+        "tests/xisf.test.ts",
+        "tests/xisf-writing.test.ts",
+        "browser-tests/astronomy-workflows.pw.ts",
+        "browser-tests/astronomy-stack.pw.ts",
+        "browser-tests/astronomy-formats.pw.ts"
+      ],
       "fixtures": ["tests/fixtures/xisf/uint16-rgb-zlib.xisf"]
     },
     {
@@ -159,9 +188,16 @@
       "resourceModel": "directory-like",
       "datasetKinds": ["image", "volume", "spectrum-image"],
       "directRangeReads": true,
-      "boundary": "Select a named image array in a Zarr v2 or v3 store with labeled sky axes. Read planes, spectra and one-dimensional coordinates. Requires an explicit reader ID. No reprojection, flag masking or complex arrays.",
-      "evidence": ["tests/astro-zarr.test.ts", "browser-tests/astronomy-formats.pw.ts"],
-      "fixtures": ["tests/fixtures/astro-zarr/equatorial.zarr/zarr.json"]
+      "boundary": "Select a named image array in a Zarr v2 or v3 store with labeled sky axes. Read planes, spectra and one-dimensional coordinates. Requires an explicit reader ID. The separate openXradioImage API supports XRADIO 1.4.0 schema 0.0.4 real sky images in Zarr v2, per-pixel flags and selected Gaussian beams. No complex arrays.",
+      "evidence": [
+        "tests/astro-zarr.test.ts",
+        "tests/astronomy-xradio.test.ts",
+        "browser-tests/astronomy-formats.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/astro-zarr/equatorial.zarr/zarr.json",
+        "tests/fixtures/astro-zarr/xradio.zarr/.zgroup"
+      ]
     },
     {
       "id": "purejsimage/mrc",

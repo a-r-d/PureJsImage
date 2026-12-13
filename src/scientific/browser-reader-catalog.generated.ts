@@ -142,7 +142,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "volume"
     ],
     "directRangeReads": true,
-    "boundary": "Read image HDUs and cubes, including supported RICE_1, GZIP_1 and GZIP_2 tiles. Whole-file gzip inflates in memory. Use openFits for ASCII and binary tables. The separate FITS writer produces uncompressed image HDUs. No celestial reprojection."
+    "boundary": "Read images, cubes and ASCII or binary tables. Write mixed HDUs, checksums and cutouts. Read Rice and gzip tiles directly. Supply fitsTileDecoders from scientific/astronomy for lossless HCOMPRESS and PLIO masks. Float quantization requires opt-in. Whole-file gzip inflates in bounded memory. Celestial projection and processing use the separate astronomy module."
   },
   {
     "id": "purejsimage/asdf",
@@ -155,14 +155,14 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "mediaTypes": [
       "application/x-asdf"
     ],
-    "resourceModel": "single",
+    "resourceModel": "companion-set",
     "datasetKinds": [
       "image",
       "volume",
       "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Read dense numeric arrays from internal, uncompressed ASDF blocks. Only a subset of YAML metadata is understood. External arrays, strided views and coordinate transforms are unsupported."
+    "boundary": "Read numeric arrays with offsets and strides, supported raw, zlib, bzip2 or LZ4 blocks and explicit sibling resources. Write dense raw or zlib arrays. Compressed blocks inflate in bounded memory. YAML is limited. No GWCS execution or Roman product interpretation."
   },
   {
     "id": "purejsimage/xisf",
@@ -180,7 +180,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": true,
-    "boundary": "Read real-valued images in monolithic XISF 1.0 files. Raw attachments support range reads. Compressed, inline and checksummed data require bounded blocks in memory. No complex samples or external data."
+    "boundary": "Read real-valued images in monolithic XISF 1.0 files. Raw attachments support range reads. Compressed, inline and checksummed data require bounded blocks in memory. The separate writer saves planar monolithic images. No complex samples or external data."
   },
   {
     "id": "purejsimage/astro-zarr",
@@ -200,7 +200,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum-image"
     ],
     "directRangeReads": true,
-    "boundary": "Select a named image array in a Zarr v2 or v3 store with labeled sky axes. Read planes, spectra and one-dimensional coordinates. Requires an explicit reader ID. No reprojection, flag masking or complex arrays."
+    "boundary": "Select a named image array in a Zarr v2 or v3 store with labeled sky axes. Read planes, spectra and one-dimensional coordinates. Requires an explicit reader ID. The separate openXradioImage API supports XRADIO 1.4.0 schema 0.0.4 real sky images in Zarr v2, per-pixel flags and selected Gaussian beams. No complex arrays."
   },
   {
     "id": "purejsimage/mrc",
