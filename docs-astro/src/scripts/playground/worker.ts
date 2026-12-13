@@ -28,7 +28,11 @@ self.addEventListener('message', async (event: MessageEvent<unknown>) => {
       ...(fit === 'cover' && { position: { x: x / 100, y: y / 100 } }),
     })
     const blob = await (format === 'png' ? resized.png() : resized.jpeg({ quality })).toBlob()
-    self.postMessage({ blob, type: metadata.mimeType })
+    // Use the decoder's format for the preview, regardless of the file picker's MIME type.
+    const type = metadata.mimeType
+    if (type !== 'image/jpeg' && type !== 'image/png') throw new Error('Unsupported image')
+    const original = request.input.slice(0, request.input.size, type)
+    self.postMessage({ blob, original })
   } catch (error) {
     self.postMessage({
       error:

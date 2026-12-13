@@ -98,10 +98,17 @@ test('a local crop downloads the selected pixels and shares only the settings on
     ])
     .png()
     .toBuffer()
+  // A misleading filename and MIME type must not determine the original preview's type.
   await page
     .locator('#pg-file')
-    .setInputFiles({ name: 'secret.png', mimeType: 'image/png', buffer })
+    .setInputFiles({ name: 'secret.jpg', mimeType: 'image/jpeg', buffer })
   await expect(page.locator('#pg-original')).toContainText('192 × 64')
+  await expect(page.locator('#pg-type')).toHaveText('PNG')
+  const sourceType = await page.locator('#pg-source').evaluate(async (img: HTMLImageElement) => {
+    const source = await fetch(img.src)
+    return (await source.blob()).type
+  })
+  expect(sourceType).toBe('image/png')
   await expect(page.getByText('Scroll code horizontally', { exact: true })).toBeVisible()
   // The skip link is a fragment too. Following it must keep the local image.
   await page.locator('a.skip-link').press('Enter')
@@ -173,4 +180,5 @@ test('invalid edits and files cannot leave a stale download', async ({ page }) =
   })
   await expect(page.locator('#pg-error')).toBeVisible()
   await expect(download).not.toHaveAttribute('href', /.+/)
+  await expect(page.locator('#pg-source')).not.toHaveAttribute('src', /.+/)
 })

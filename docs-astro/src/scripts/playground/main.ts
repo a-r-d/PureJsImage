@@ -142,7 +142,7 @@ export function startPlayground() {
     controlsChanged()
   }
 
-  async function display(data: unknown, job: number, original: Blob) {
+  async function display(data: unknown, job: number) {
     if (job !== revision) return
     pending = false
     if (!data || typeof data !== 'object')
@@ -151,13 +151,14 @@ export function startPlayground() {
     if (
       !('blob' in data) ||
       !(data.blob instanceof Blob) ||
-      !('type' in data) ||
-      (data.type !== 'image/jpeg' && data.type !== 'image/png')
+      !('original' in data) ||
+      !(data.original instanceof Blob) ||
+      (data.original.type !== 'image/jpeg' && data.original.type !== 'image/png')
     )
       return fail('Try a JPEG or PNG file.')
-    const blob = data.blob
+    const { blob, original } = data
     if (!sourceUrl) {
-      sourceUrl = URL.createObjectURL(original.slice(0, original.size, data.type))
+      sourceUrl = URL.createObjectURL(original)
       source.src = sourceUrl
       source.alt = currentFile ? 'Original image' : 'Original landscape with a lake and mountains'
     }
@@ -175,7 +176,7 @@ export function startPlayground() {
     waiting.hidden = true
     markCrop(source, settings)
     part('original').textContent = describe(source, original)
-    part('type').textContent = data.type === 'image/jpeg' ? 'JPEG' : 'PNG'
+    part('type').textContent = original.type === 'image/jpeg' ? 'JPEG' : 'PNG'
     result.textContent = describe(preview, blob)
     const delta = Math.round(((blob.size - original.size) / original.size) * 100)
     part('ratio').textContent = `${delta > 0 ? '+' : ''}${delta}%`
@@ -205,7 +206,7 @@ export function startPlayground() {
       if (!original) throw new Error('Missing input')
       if (original.size > limits.maxInputBytes) return fail('Choose a file up to 12 MB.')
       worker ??= new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
-      worker.onmessage = (event: MessageEvent<unknown>) => void display(event.data, job, original)
+      worker.onmessage = (event: MessageEvent<unknown>) => void display(event.data, job)
       worker.onerror = () => {
         if (job === revision) fail('The worker stopped. Reset the playground to try again.')
       }

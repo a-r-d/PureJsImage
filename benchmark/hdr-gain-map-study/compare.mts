@@ -1,7 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import {
   extractGainmapFromJPEG,
@@ -74,14 +73,17 @@ await mkdir('inputs', { recursive: true })
 async function get(name: Fixture) {
   const [url, expected] = fixtures[name]
   const file = `inputs/${name}.jpg`
-  const cached = existsSync(file)
-  const input = cached
-    ? await readFile(file)
-    : execFileSync('curl', ['--proto', '=https', '-fsSL', '--max-time', '45', url], {
-        maxBuffer: 4_000_000,
-      })
+  const cached = await readFile(file).catch((error: unknown) => {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined
+    throw error
+  })
+  const input =
+    cached ??
+    execFileSync('curl', ['--proto', '=https', '-fsSL', '--max-time', '45', url], {
+      maxBuffer: 4_000_000,
+    })
   assert.equal(hash(input), expected, name)
-  if (!cached) await writeFile(file, input)
+  if (!cached) await writeFile(file, input, { flag: 'wx' })
   return input
 }
 const exiftool = './node_modules/exiftool-vendored.pl/bin/exiftool'
