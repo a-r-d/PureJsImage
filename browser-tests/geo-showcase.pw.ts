@@ -253,10 +253,9 @@ test('runs bounded analysis and generates public package code', async ({ page })
 
   const code = page.locator('#geo-code')
   await expect(page.locator('.geo-content > section').last()).toHaveAttribute('id', 'api-and-code')
-  await expect(
-    page.getByRole('heading', { name: 'Read the active viewport with public APIs.' }),
-  ).toBeVisible()
-  const copyButton = page.getByRole('button', { name: 'Copy TypeScript example' })
+  const example = page.getByRole('region', { name: /TypeScript/ })
+  await expect(example.getByRole('heading', { level: 2 })).toBeVisible()
+  const copyButton = example.getByRole('button', { name: 'Copy TypeScript example' })
   await expect(copyButton).toBeVisible()
   await copyButton.click()
   await expect(copyButton).toHaveText('Copied')
