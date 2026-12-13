@@ -34,3 +34,27 @@ it('rejects invalid JPEG bytes even when the input advertises image/jpeg', async
   const input = new File(['invalid image'], 'photo.jpg', { type: 'image/jpeg' })
   await expect(preparePhoto(input, 100_000)).rejects.toMatchObject({ code: 'UNSUPPORTED_FORMAT' })
 })
+
+it('applies mirrored phone orientation tags and leaves no orientation tag', async () => {
+  for (const name of ['orientation-5.jpg', 'orientation-7.jpg']) {
+    const bytes = await readFile(`docs-astro/public/fixtures/exif/${name}`)
+    const file = new File([bytes], name, { type: 'image/jpeg' })
+    const photo = await preparePhoto(file, 500_000)
+    expect(photo.type).toBe('image/jpeg')
+    const metadata = await sharp(await photo.arrayBuffer()).metadata()
+    expect(metadata).toMatchObject({ format: 'jpeg', width: 384, height: 256 })
+    expect(metadata.orientation).toBeUndefined()
+    const { data, info } = await sharp(await photo.arrayBuffer())
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+    expect(info).toMatchObject({ width: 384, height: 256, channels: 3 })
+    const offset = (52 * info.width + 56) * info.channels
+    for (const [channel, expected] of [
+      [0, 255],
+      [1, 202],
+      [2, 88],
+    ] as const) {
+      expect(Math.abs(data.readUInt8(offset + channel) - expected)).toBeLessThanOrEqual(24)
+    }
+  }
+})

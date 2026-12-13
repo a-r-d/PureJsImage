@@ -28,6 +28,8 @@ All notable changes to PureJsImage are documented in this file.
   canvas when the browser crops the wrong region.
 - Add a recipe that makes a wide logo and a square padded PNG from one source image.
 - Check that a mirrored JPEG crop keeps the correct side of the photo.
+- Check that mirrored phone photos in the React upload example keep the correct
+  side of the photo.
 - Build a standalone JPEG size limit tool with Bun in `examples/bun-attachment/`.
 - Rank similar photos with `perceptualHash()` and `hammingDistance()` from
   `purejsimage/similarity`. Try the comparison in the browser.
