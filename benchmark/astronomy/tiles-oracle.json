@@ -219,6 +219,42 @@
       "astropy": "exact",
       "cfitsio": "exact",
       "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_1/special",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_1/blank",
+      "astropy": "exact",
+      "cfitsio": "fitsio returns the scaled BLANK sentinel",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_2/special",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_2/blank",
+      "astropy": "exact",
+      "cfitsio": "fitsio returns the scaled BLANK sentinel",
+      "maxAbsError": 0
+    },
+    {
+      "case": "RICE_1/special",
+      "astropy": "exact",
+      "cfitsio": "fitsio maps gzip fallback infinities to NaN",
+      "maxAbsError": 0
+    },
+    {
+      "case": "RICE_1/blank",
+      "astropy": "exact",
+      "cfitsio": "fitsio returns the scaled BLANK sentinel",
+      "maxAbsError": 0
     }
   ]
 }

@@ -131,6 +131,13 @@ Astropy's validation of both HDU checksums. For lossy inputs, `maxAbsError` comp
 the reconstruction with the original. Exact agreement with the reference means all
 reconstructed values matched, including NaN locations.
 
+The Python interfaces differed in four of the six special-value cases. With BSCALE
+and BZERO, `fitsio.read` returned the scaled integer BLANK sentinel. Astropy and
+PureJsImage returned NaN. For quantized Rice with a gzip fallback, `fitsio.read`
+returned NaN for both infinities. Astropy and PureJsImage preserved the infinities.
+Use lossless GZIP_1 or GZIP_2 to exchange floating-point arrays with infinities.
+All three readers preserved them in those cases.
+
 ### Cutout comparison
 
 [Raw runs](../benchmark/astronomy/tiles.json) use the same [quantized Hubble F555W

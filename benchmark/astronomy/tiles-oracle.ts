@@ -127,6 +127,55 @@ await check(
   Int32Array.from(numbers, (_, i) => (i % 22 === 0 ? 0xff_ffff : i % 5 === 0 ? 44 : 0)),
 )
 
+// Keep invalid sample conventions separate from comparisons of numeric values.
+for (const compression of ['GZIP_1', 'GZIP_2', 'RICE_1'] as const) {
+  const special = new Float64Array([0, NaN, -0, 1e300, 1e8, -1e8, Infinity, -Infinity])
+  const common = { compression, tile: [2, 2], checksum: true } as const
+  const encoded = await encodeFitsCompressed({
+    ...common,
+    dimensions: [4, 2],
+    values: special,
+    ...(compression === 'RICE_1'
+      ? { quantization: { mode: 'NO_DITHER' as const, step: 0.1 } }
+      : {}),
+  })
+  const scaled = await encodeFitsCompressed({
+    ...common,
+    dimensions: [3, 2],
+    values: new Int16Array([0, -5, 123, -32768, 37, -1]),
+    blank: -32768,
+    bzero: 444,
+    bscale: 1.25,
+  })
+  for (const [kind, bytes, expected] of [
+    ['special', encoded, special],
+    ['blank', scaled, new Float64Array([444, 437.75, 597.75, NaN, 490.25, 442.75])],
+  ] as const) {
+    const image = await (await openFits(bytes)).openImage(1)
+    const actual = new Float64Array(expected.length)
+    for await (const block of image.readPlane({ z: 0, t: 0 })) {
+      const tile = rasterBlockToNumericTile(block)
+      try {
+        for (let y = 0; y < tile.height; y++)
+          for (let x = 0; x < tile.width; x++)
+            actual[(tile.y + y) * image.sizeX + tile.x + x] = Number(
+              tile.data[y * tile.rowStrideElements + x],
+            )
+      } finally {
+        tile.release()
+      }
+    }
+    assert.deepEqual(actual, expected)
+    cases.push({
+      name: `${compression}/${kind}`,
+      file: base64(bytes),
+      expected: base64(expected),
+      dtype: 'f8',
+      maxError: 0,
+    })
+  }
+}
+
 const reference = `
 import astropy, fitsio, numpy as np, sys, json, tempfile
 from astropy.io import fits
@@ -134,7 +183,8 @@ from base64 import b64decode
 results = []
 for item in json.load(sys.stdin):
     name, dtype = item["name"], item["dtype"]
-    expected = np.frombuffer(b64decode(item["expected"]), dtype=dtype).reshape(13, 47)
+    rows = 2 if name.endswith(('/special','/blank')) else 13
+    expected = np.frombuffer(b64decode(item["expected"]), dtype=dtype).reshape(rows, -1)
     with tempfile.NamedTemporaryFile(suffix=".fits") as file:
         file.write(b64decode(item["file"]))
         file.flush()
@@ -150,6 +200,14 @@ for item in json.load(sys.stdin):
                 raise
             status = "unsupported int64 tile datatype"
         else:
+            if name.endswith('/blank') and data[1,0] == -40516:
+                expected = expected.copy()
+                expected[1,0] = -40516
+                status = "fitsio returns the scaled BLANK sentinel"
+            if name == 'RICE_1/special' and np.all(np.isnan(data[1,2:])):
+                expected = expected.copy()
+                expected[1,2:] = np.nan
+                status = "fitsio maps gzip fallback infinities to NaN"
             np.testing.assert_array_equal(data, expected, err_msg=name)
         results.append(dict(case=name, astropy="exact", cfitsio=status, maxAbsError=item["maxError"]))
 print(json.dumps(dict(astropy=astropy.__version__, numpy=np.__version__, fitsio=fitsio.__version__,
