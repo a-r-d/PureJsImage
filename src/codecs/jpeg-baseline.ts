@@ -13,6 +13,7 @@ import {
   applyRgbIcc,
   type CmykIccTransform,
   type JpegIccTransform,
+  ownRgbIccTransform,
   parseGrayIccAsRgbTransform,
   parseJpegIccTransform,
   writeCmykIcc,
@@ -534,7 +535,7 @@ const createIccTransform = (
   ) {
     throw invalidInput('JPEG components do not match the embedded ICC input color space')
   }
-  return transform
+  return transform.kind === 'rgb' ? ownRgbIccTransform(transform) : transform
 }
 
 export { inspectJpegCodestream, type JpegCodestreamInspection } from './jpeg-codestream.ts'
@@ -2200,7 +2201,6 @@ const renderRows = (
       plan.halfHeight,
       plan.haloRows,
     )
-    if (jpeg.iccTransform?.kind === 'rgb') applyRgbIcc(data, jpeg.iccTransform)
   } else if (nativeChannels !== undefined) {
     renderNativeComponentRows(
       jpeg,
@@ -2215,13 +2215,10 @@ const renderRows = (
     )
   } else if (jpeg.colorTransform === 'gray') {
     renderGrayRows(jpeg, planes, region, rowStart, first, height, data, plan)
-    if (jpeg.iccTransform?.kind === 'rgb') applyRgbIcc(data, jpeg.iccTransform)
   } else if (jpeg.colorTransform === 'rgb') {
     renderRgbRows(jpeg, planes, region, rowStart, first, height, data, plan)
-    if (jpeg.iccTransform?.kind === 'rgb') applyRgbIcc(data, jpeg.iccTransform)
   } else if (jpeg.colorTransform === 'ycbcr') {
     renderYcbcrRows(jpeg, planes, region, rowStart, first, height, data, plan)
-    if (jpeg.iccTransform?.kind === 'rgb') applyRgbIcc(data, jpeg.iccTransform)
   } else if (jpeg.colorTransform === 'components') {
     throw invalidInput('JPEG native component streams require the native sample decoder')
   } else {
@@ -2239,6 +2236,9 @@ const renderRows = (
     )
   }
 
+  if (nativeChannels === undefined && jpeg.iccTransform?.kind === 'rgb') {
+    applyRgbIcc(data, jpeg.iccTransform)
+  }
   return {
     x: 0,
     y: first - region.y,
