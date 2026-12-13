@@ -1,0 +1,20 @@
+tests/logo-variants.test.ts
+  s_a1387a582fbbc1::t_f8c2deb92f56d0 27-28
+  s_a1387a582fbbc1::t_9d03492cabdc61 30-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4ca74b1e1d43eedd6e9ff61a2f9aa08827761ff6",
+  "prompts": {},
+  "sessions": {
+    "s_a1387a582fbbc1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b91-6da0-7d21-b12d-b8ff7e9a6449",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
