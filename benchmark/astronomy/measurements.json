@@ -1,0 +1,47 @@
+{
+  "hash": "de4d44cd2841d34cfe98915ab322f83e302f13b9599ef8629079249e53ad6d49",
+  "node": "v24.22.3",
+  "spectrumBytes": 3092,
+  "totalBytes": 2340392,
+  "spectrumMs": 1426.1726049999997,
+  "mapsMs": 2625.3442110000033,
+  "peakRssKiB": 97752,
+  "results": [
+    {
+      "name": "moment0",
+      "count": 11025,
+      "maxAbs": 0,
+      "maxScaled": 0
+    },
+    {
+      "name": "moment1",
+      "count": 11025,
+      "maxAbs": 0,
+      "maxScaled": 0
+    },
+    {
+      "name": "moment2",
+      "count": 11025,
+      "maxAbs": 0.0021514892578125,
+      "maxScaled": 8.610153489641277e-12
+    },
+    {
+      "name": "mean",
+      "count": 11025,
+      "maxAbs": 0,
+      "maxScaled": 0
+    },
+    {
+      "name": "spectrum",
+      "count": 53,
+      "maxAbs": 0,
+      "maxScaled": 0
+    },
+    {
+      "name": "velocity",
+      "count": 53,
+      "maxAbs": 0,
+      "maxScaled": 0
+    }
+  ]
+}

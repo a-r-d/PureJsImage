@@ -55,3 +55,12 @@ it('crops samples and masks together and checks source contracts before processi
   expect(read).not.toHaveBeenCalled()
   await expect(bad.read(region)).rejects.toThrow(/dimensions/)
 })
+
+it('does not mutate Node Buffer inputs when extracting subregions', async () => {
+  const data = Buffer.from([1, 2, 3, 4, 5, 6])
+  const mask = Buffer.from([1, 1, 1, 0, 0, 0])
+  const frame = await asAstroSource({ width: 3, height: 2, data, mask }).read(region)
+  expect(frame.data).toEqual(Uint8Array.of(5, 6))
+  expect([...data]).toEqual([1, 2, 3, 4, 5, 6])
+  expect([...mask]).toEqual([1, 1, 1, 0, 0, 0])
+})
