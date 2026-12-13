@@ -858,6 +858,7 @@ describe('package contract', () => {
     ]).filter(
       (path) =>
         !path.startsWith('benchmark/competitors-js/node_modules/') &&
+        !path.startsWith('benchmark/ordinary/jpeg-2026/node_modules/') &&
         !path.startsWith('benchmark/viewers/node_modules/') &&
         !path.startsWith('benchmark/viewers/.tmp/'),
     )

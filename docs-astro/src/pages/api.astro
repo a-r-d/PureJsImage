@@ -94,6 +94,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
           <p>Import from <code>purejsimage/text</code>. Pass the same <code>font</code>, <code>size</code> and optional <code>maxWidth</code> and <code>lineHeight</code> you use for <a href="#text">text()</a>. Read <code>width</code> for the longest line, <code>boxWidth</code> for alignment, <code>height</code> for line boxes and <code>lineCount</code> for wrapped lines. It measures advances before drawing or clipping. An empty string returns four zeroes.</p>
           <ApiMethod id="create-png-codec">createPngCodec(options?)</ApiMethod>
           <p>Import from <code>purejsimage/codecs/png</code>. To recover a missing palette entry, register <code>createPngCodec(&#123; invalidPaletteIndex: 'opaque-black' &#125;)</code> instead of <code>pngCodec</code>. This replaces invalid PNG and APNG indices with opaque black during pixel decoding. The default codec and <code>tolerantDecoding: false</code> reject those pixels. A metadata check alone does not inspect the indices.</p>
+          <p>To allow extra bytes after the last declared scanline, set <code>maxExtraInflatedBytes</code> to an integer from 0 to 65,536 per raster. The default is 0. A positive allowance still requires complete rows and a valid checksum. Exceeding the allowance raises <code>LIMIT_EXCEEDED</code>. Strict decoding disables both recovery options.</p>
           <h3 id="rgba">Raw layers and masks</h3>
           <p>Import <code>rawOverlay</code>, <code>pixelMask</code> and <code>circleMask</code> from <code>purejsimage/rgba</code>. Pass the layer to <code>image.composite(layer, options)</code>. The base image goes through the layer one row at a time. Calling <code>composite()</code> copies any supplied overlay or mask pixels, so size the layer first.</p>
           <ul>
@@ -103,15 +104,16 @@ import SiteLayout from '../layouts/SiteLayout.astro'
           </ul>
           <p>Both masks preserve existing transparency and require a straight rgba8 base. For gray8 or rgb8 input, call <code>.convertPixelFormat(&#123; format: 'rgba8', alpha: 1 &#125;)</code> first.</p>
           <h3>Pixel colors, circles and masks in memory</h3>
-          <p>Import from <code>purejsimage/rgba</code>. Resize first, then call <code>await image.toRaw(&#123; format: 'rgba8' &#125;)</code>. This allocates a full buffer of straight-alpha pixels. The helpers respect its row stride.</p>
+          <p>Import from <code>purejsimage/rgba</code>. Resize first, then call <code>await image.toRaw(&#123; format: 'rgba8' &#125;)</code>. This allocates a full buffer of straight-alpha pixels. The helpers respect its row stride. If you supply <code>sampleBitDepths</code>, every channel must have 8 bits.</p>
           <ul>
             <li><code>rgbaToInt(r, g, b, a)</code> packs four bytes into an unsigned <code>0xRRGGBBAA</code> number. <code>intToRGBA(color)</code> returns the four named channels.</li>
             <li><code>getPixelColor(pixels, x, y)</code> reads a packed color. <code>setPixelColor(pixels, color, x, y)</code> writes it. Both round and clamp coordinates to the nearest edge as in Jimp 1.7. Jimp 2 ignores writes outside the image.</li>
             <li><code>hasAlpha(pixels)</code> checks for a pixel with alpha below 255.</li>
             <li><code>circle(pixels, &#123; x, y, radius &#125;)</code> defaults to a centered circle with half the shorter side as its radius. Zero selects the default. The one-pixel inner rim replaces alpha like Jimp 1.7 and can reveal previously transparent colors.</li>
-            <li><code>mask(pixels, source, &#123; x, y &#125;)</code> multiplies alpha by the mask value divided by 255. Use a separate gray8 or straight RGBA8 buffer. For RGBA, the mask uses mean RGB and ignores source alpha. Offsets default to zero and round to whole pixels. Only overlapping pixels change.</li>
+            <li><code>roundCorners(pixels, &#123; radius: 12 &#125;)</code> multiplies existing alpha by corner coverage. For different radii, pass an object with <code>topLeft</code>, <code>topRight</code>, <code>bottomLeft</code> or <code>bottomRight</code> in pixels. Omitted corners stay square. Radii shrink proportionally if they exceed an edge.</li>
+            <li><code>mask(pixels, source, &#123; x, y, channel &#125;)</code> multiplies alpha by a separate gray8 or straight RGBA8 mask. For RGBA, the default <code>'mean'</code> averages RGB and ignores source alpha. Use <code>'alpha'</code> for the alpha channel alone or <code>'luminance'</code> for luminance weighted by alpha. Offsets default to zero and round to whole pixels. Only overlapping pixels change.</li>
           </ul>
-          <p>The setter, circle and mask change the supplied pixels in place and return them. Use <code>images.fromRaw(pixels.data, pixels)</code> to start a new pipeline. See the <a href="/guides/migrate-from-jimp/">Jimp migration guide</a> for the released API.</p>
+          <p>For gray8 masks all modes use the gray sample. The <code>'mean'</code> mode truncates the resulting alpha. The others round it. The setter, circle, rounded corners and mask change the supplied pixels in place and return them. See the <a href="/guides/migrate-from-jimp/">Jimp migration guide</a> for the released API.</p>
           <h3>Trim borders and compare pixels</h3>
           <p>On straight RGBA8 buffers, both helpers compare alpha and RGB multiplied by alpha. Hidden colors in fully transparent pixels do not count. Set <code>tolerance</code> to a whole number from 0 to 255. A channel difference must exceed that value to count. The default is zero.</p>
           <ul>
@@ -133,6 +135,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
           <p>Run crop, resize and encode jobs in a dedicated browser worker. Register codecs with <code>serveImageWorker(library)</code> inside the worker. On the page, call <code>createImageWorker(factory)</code> and reuse the client.</p>
           <p><code>client.run(input, job, options)</code> returns a promise for a Uint8Array. Pass a File, Blob, ArrayBuffer or Uint8Array. Byte inputs are copied by default. With <code>transfer: true</code> the full buffer detaches as soon as the queue accepts it. Pass <code>signal</code> to cancel and <code>onProgress</code> for stages. Call <code>client.close()</code> to release the worker.</p>
           <p>In the development build, set <code>autoOrient: true</code> to apply EXIF orientation before crop and resize. For JPEG or lossy WebP, set <code>sizeTarget: &#123; maxBytes: 100_000 &#125;</code> to cap the entire output. If no attempt fits, the job fails with <code>LIMIT_EXCEEDED</code>.</p>
+          <p>The development build also accepts <code>createImageWorker(factory, &#123; maxQueuedBytes: 8 * 1024 * 1024 &#125;)</code> to cap waiting inputs at 8 MiB. A job over that cap fails before transfer. The active job is separate. Supply both resize dimensions when setting <code>fit</code>. Set <code>serveImageWorker(library, &#123; maxCacheBytes: 0 &#125;)</code> to disable the quality search cache and trade memory for repeated work.</p>
           <p><a href="https://github.com/a-r-d/PureJsImage/blob/main/browser-support.md#run-a-thumbnail-in-a-web-worker">Copy the two-file example and check the queue and memory limits</a>. <a href="../performance/#image-jobs">Compare worker and main-thread timings</a>.</p>
         </section>
 
@@ -682,8 +685,10 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <tr><td><code>maxFrames</code></td><td>1,000</td><td>Declared frame count</td></tr>
             <tr><td><code>maxAnimationPixels</code> (development build)</td><td>Unset</td><td>Source canvas width × height × frame count during whole-animation processing, before cropping or resizing</td></tr>
             <tr><td><code>maxDecodedBytes</code></td><td>1,073,741,824 (1 GiB)</td><td>Worst-case dimensions and streaming expansion</td></tr>
+            <tr><td><code>maxWebpHuffmanBytes</code> (development build)</td><td>8,388,608 (8 MiB)</td><td>Huffman groups and lookup tables per frame for lossless WebP or compressed alpha</td></tr>
           </tbody></table></div>
           <p>Use <code>maxAnimationPixels</code> with <code>animated: true</code>. GIF and WebP count at least one canvas. PNG counts only APNG frames and excludes a separate preview. The same limit applies to <code>openGifAnimation</code>, <code>openWebpAnimation</code> and <code>encodePngAnimation</code>. Metadata and individual frame selection skip the total. Selecting a late frame can still require earlier frames.</p>
+          <p><code>maxWebpHuffmanBytes</code> charges 2 KiB per group plus the lookup storage built during decoding, including temporary tables. The decoder checks the budget before allocating each group set or table. <a href="/guides/upgrade-from-0-17/#checkout">Test the limit in a local Worker</a>.</p>
           <div class="callout"><strong>Configure application limits.</strong> Choose limits for your deployment. Keep separate memory and frame limits even when you cap total pixels.</div>
         </section>
 

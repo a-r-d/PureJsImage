@@ -100,6 +100,60 @@ describe('raw composite layers', () => {
     expect(alphas(luminance)).toEqual([130, 220, 70, 0, 64])
   })
 
+  it('matches Jimp 2.3 luminance and alpha on clipped, offset masks in both APIs', async () => {
+    const base = rgba(4, 3)
+    const input = [255, 255, 255, 192, 32, 64, 128, 0, 0, 120, 160, 255]
+    for (const [i, a] of input.entries()) base.data[i * 4 + 3] = a
+    const bytes = new Uint8Array(33).fill(77)
+    // Two colors on opposite sides of a gray rounding boundary, then transparency and primaries.
+    bytes.set([159, 55, 70, 255, 33, 111, 164, 255, 255, 255, 255, 0, 255, 0, 0, 128])
+    bytes.set([0, 255, 0, 64, 0, 0, 255, 85, 129, 129, 129, 129, 240, 240, 240, 255], 17)
+    const stamp = { ...rgba(4, 2), stride: 17, data: bytes }
+    const image = images.fromRaw(base.data, base)
+    const layer = pixelMask(stamp, { channel: 'luminance' })
+    // Captured from Jimp 2.3.0 mask({ src, x, y }). The installed 1.7 oracle uses RGB means.
+    for (const [x, y, expected] of [
+      [0, 0, [92, 105, 0, 49, 7, 6, 33, 0, 0, 120, 160, 255]],
+      [-1.2, 0.5, [255, 255, 255, 192, 13, 0, 33, 0, 0, 31, 151, 255]],
+      [1.7, -1, [255, 255, 55, 18, 32, 64, 128, 0, 0, 120, 160, 255]],
+      [-5, -3, input],
+    ] as const) {
+      const edited = { ...base, data: base.data.slice() }
+      expect(mask(edited, stamp, { x, y, channel: 'luminance' })).toBe(edited)
+      expect(alphas(edited)).toEqual(expected)
+      const result = await image
+        .composite(layer, { left: Math.round(x), top: Math.round(y) })
+        .toRaw()
+      expect(result.data).toEqual(edited.data)
+    }
+    expect(bytes[16]).toBe(77)
+  })
+
+  it('uses only mask alpha on request and rounds gray samples consistently across APIs', async () => {
+    const base = rgba(2, 1, 128)
+    const stamp = rgba(2, 1, 255)
+    stamp.data.set([0, 0, 0, 255, 255, 255, 255, 1])
+    const target = { ...base, data: base.data.slice() }
+    expect(alphas(mask(target, stamp, { channel: 'alpha' }))).toEqual([128, 1])
+    const gray = await images
+      .fromRaw(Uint8Array.of(1, 255), { width: 2, height: 1, format: 'gray8' })
+      .toRaw()
+    for (const channel of ['mean', 'luminance', 'alpha'] as const) {
+      const edited = mask({ ...base, data: base.data.slice() }, gray, { channel })
+      expect(alphas(edited)).toEqual([channel === 'mean' ? 0 : 1, 128])
+      const result = await images
+        .fromRaw(base.data, base)
+        .composite(pixelMask(gray, { channel }))
+        .toRaw()
+      expect(result.data).toEqual(edited.data)
+    }
+    const partial = await images
+      .fromRaw(base.data, base)
+      .composite(pixelMask(gray, { channel: 'mean' }), { opacity: 0.5 })
+      .toRaw()
+    expect(alphas(partial)).toEqual([64, 128])
+  })
+
   it('rounds the scaled alpha once at both full and partial opacity', async () => {
     const base = rgba(2, 1, 51)
     base.data[7] = 17

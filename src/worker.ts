@@ -60,6 +60,11 @@ export interface ImageWorker {
 }
 
 const byteLimit = 32 * 1024 * 1024
+const nonnegative = (value: unknown, name: string): number => {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
+    throw invalidInput(`${name} must be a nonnegative safe integer`)
+  return value
+}
 const positive = (value: unknown, name: string, maximum = Number.MAX_SAFE_INTEGER): number => {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1)
     throw invalidInput(`${name} must be a positive integer`)
@@ -104,22 +109,21 @@ const readJob = (value: unknown): ImageWorkerJob => {
   if (crop !== undefined) {
     if (!record(crop)) throw invalidInput('Invalid crop')
     const { x, y, width, height } = crop
-    if (
-      typeof x !== 'number' ||
-      typeof y !== 'number' ||
-      typeof width !== 'number' ||
-      typeof height !== 'number'
-    )
-      throw invalidInput('Invalid crop')
-    region = { x, y, width, height }
+    region = {
+      x: nonnegative(x, 'crop.x'),
+      y: nonnegative(y, 'crop.y'),
+      width: positive(width, 'crop.width'),
+      height: positive(height, 'crop.height'),
+    }
   }
   const output = { ...job, ...(autoOrient && { autoOrient }), ...(region && { crop: region }) }
   if (resize === undefined) return output
   if (!record(resize)) throw invalidInput('Invalid resize')
-  const { width, height, fit, kernel, withoutEnlargement } = resize
+  const { width: w, height: h, fit, kernel, withoutEnlargement } = resize
+  const width = w === undefined ? undefined : positive(w, 'resize.width')
+  const height = h === undefined ? undefined : positive(h, 'resize.height')
   if (
-    (width !== undefined && typeof width !== 'number') ||
-    (height !== undefined && typeof height !== 'number') ||
+    (fit !== undefined && (width === undefined || height === undefined)) ||
     (fit !== undefined &&
       fit !== 'contain' &&
       fit !== 'cover' &&
@@ -152,6 +156,8 @@ const readJob = (value: unknown): ImageWorkerJob => {
 }
 
 type Payload = Blob | ArrayBuffer
+const inputSize = (input: Payload | Uint8Array) =>
+  input instanceof Blob ? input.size : input.byteLength
 
 const checkInputSize = (size: number, limit: number): void => {
   // A previously transferred buffer also reports zero bytes.
@@ -163,15 +169,17 @@ const snapshot = (
   input: Uint8Array | ArrayBuffer | Blob,
   transfer: boolean,
   limit: number,
+  available: number,
 ): Payload => {
+  if (!(input instanceof Blob || input instanceof Uint8Array || input instanceof ArrayBuffer))
+    throw invalidInput('Expected image bytes or a Blob')
+  const size = inputSize(input)
+  checkInputSize(size, limit)
+  if (size > available) throw limitExceeded('Worker queue exceeds maxQueuedBytes')
   if (input instanceof Blob) {
     if (transfer) throw invalidInput('A Blob cannot be transferred')
-    checkInputSize(input.size, limit)
     return input
   }
-  if (!(input instanceof Uint8Array || input instanceof ArrayBuffer))
-    throw invalidInput('Expected image bytes or a Blob')
-  checkInputSize(input.byteLength, limit)
   const bytes = input instanceof ArrayBuffer ? new Uint8Array(input) : input
   if (!transfer) return new Uint8Array(bytes).buffer
   if (
@@ -213,15 +221,17 @@ export const createImageWorker = (
   create: () => Worker,
   options: {
     readonly maxQueuedJobs?: number
+    /** Limit the combined input bytes of waiting jobs. Excludes the active job. */
+    readonly maxQueuedBytes?: number
     readonly maxInputBytes?: number
     readonly timeoutMs?: number
   } = {},
 ): ImageWorker => {
   if (typeof Worker !== 'function') throw unsupportedOperation('Dedicated workers are unavailable')
   const maxBytes = positive(options.maxInputBytes ?? byteLimit, 'maxInputBytes')
-  const maxQueued = options.maxQueuedJobs ?? 2
-  if (!Number.isSafeInteger(maxQueued) || maxQueued < 0)
-    throw invalidInput('maxQueuedJobs must be a nonnegative integer')
+  const maxQueued = nonnegative(options.maxQueuedJobs ?? 2, 'maxQueuedJobs')
+  const { maxQueuedBytes } = options
+  if (maxQueuedBytes !== undefined) nonnegative(maxQueuedBytes, 'maxQueuedBytes')
   const timeout = positive(options.timeoutMs ?? 120_000, 'timeoutMs')
   if (timeout > 2147483647) throw invalidInput('Worker timeout is too large')
   const queue: Pending[] = []
@@ -230,6 +240,16 @@ export const createImageWorker = (
   let timer: ReturnType<typeof setTimeout> | undefined
   let closed = false
   let nextId = 0
+  const availableBytes = () => {
+    if (maxQueuedBytes === undefined || (!active && !queue.length)) return Infinity
+    let remaining = maxQueuedBytes
+    for (const item of queue) {
+      // After cancellation the next job owns the active slot until start() runs.
+      if (!active && item === queue[0]) continue
+      remaining -= inputSize(item.input)
+    }
+    return remaining
+  }
   const stop = () => {
     if (worker) {
       worker.onmessage = null
@@ -335,12 +355,14 @@ export const createImageWorker = (
     async run(input, job, { signal, transfer = false, onProgress } = {}) {
       signal?.throwIfAborted()
       if (typeof transfer !== 'boolean') throw invalidInput('transfer must be a boolean')
+      if (onProgress !== undefined && typeof onProgress !== 'function')
+        throw invalidInput('onProgress must be a function')
       const request = readJob(job)
       signal?.throwIfAborted()
       if (closed) throw unsupportedOperation('Image worker is closed')
       if (queue.length + (active ? 1 : 0) >= maxQueued + 1)
         throw limitExceeded('Image worker queue is full')
-      const bytes = snapshot(input, transfer, maxBytes)
+      const bytes = snapshot(input, transfer, maxBytes, availableBytes())
       return new Promise<Uint8Array>((resolve, reject) => {
         const item: Pending = {
           id: nextId++,
@@ -373,6 +395,8 @@ export const serveImageWorker = (
   options: {
     readonly limits?: ImageLimitOptions
     readonly maxOutputBytes?: number
+    /** Resized samples kept for sizeTarget retries. Default 8 MiB. Zero disables caching. */
+    readonly maxCacheBytes?: number
   } = {},
 ): void => {
   if (
@@ -388,6 +412,8 @@ export const serveImageWorker = (
     maxDecodedBytes: options.limits?.maxDecodedBytes ?? 64 * 1024 * 1024,
   })
   const maxOutput = positive(options.maxOutputBytes ?? byteLimit, 'maxOutputBytes')
+  const { maxCacheBytes } = options
+  if (maxCacheBytes !== undefined) nonnegative(maxCacheBytes, 'maxCacheBytes')
   let busy = false
   globalThis.addEventListener('message', async ({ data }: MessageEvent<unknown>) => {
     if (!record(data) || typeof data.id !== 'number') return
@@ -400,7 +426,7 @@ export const serveImageWorker = (
     try {
       if (!(input instanceof ArrayBuffer || input instanceof Blob))
         throw invalidInput('Missing worker input')
-      checkInputSize(input instanceof Blob ? input.size : input.byteLength, limits.maxInputBytes)
+      checkInputSize(inputSize(input), limits.maxInputBytes)
       const job = readJob(data.job)
       globalThis.postMessage({ id, stage: 'opening' })
       let image = await library.open(input, { limits })
@@ -425,6 +451,7 @@ export const serveImageWorker = (
       if (job.sizeTarget) {
         const { data } = await encodeToSize(encoded, {
           ...job.sizeTarget,
+          ...(maxCacheBytes !== undefined && { maxCacheBytes }),
           maxBytes: Math.min(job.sizeTarget.maxBytes, maxOutput),
         })
         globalThis.postMessage({ id, stage: 'writing' })

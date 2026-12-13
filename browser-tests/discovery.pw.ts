@@ -80,6 +80,15 @@ test('keeps task and article links usable without scripting', async ({ browser }
     for (const { href, title } of blogPosts) {
       await expect(page.getByRole('link', { name: title })).toHaveAttribute('href', href)
     }
+    await page.setViewportSize({ width: 375, height: 800 })
+    await page.goto('/blog/javascript-image-processing-benchmarks-2026/')
+    const chart = page.getByRole('group', { name: 'Compare medians from five runs' })
+    await expect(chart.getByRole('group', { name: 'First resize' })).toBeVisible()
+    await chart.getByRole('radio', { name: 'Warm peak RSS' }).check()
+    await expect(chart.getByRole('group', { name: 'First resize' })).toHaveCount(0)
+    const memory = chart.getByRole('group', { name: 'Warm peak RSS' })
+    await expect(memory.getByText(/MiB/)).toHaveCount(10)
+    expect(await chart.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   } finally {
     await page.close()
   }

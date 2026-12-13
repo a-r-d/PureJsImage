@@ -5,6 +5,7 @@
   "scripts": {
     "typecheck": "tsc",
     "test": "node check.ts",
+    "test:checkout": "tsc -p checkout && node checkout/check.ts && node checkout/webp-check.ts",
     "memory": "node memory.ts"
   },
   "devDependencies": {

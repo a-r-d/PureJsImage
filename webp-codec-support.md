@@ -21,6 +21,7 @@ coverage.
 - [x] Animated-image detection and `ANMF` frame counting
 - [x] Animated WebP pixel decode only with `{ animated: true }` or an explicit `frame`
 - [x] Optional `limits.maxAnimationPixels` for all-frame decode and `openWebpAnimation`, counting each full canvas once
+- [x] Check `limits.maxInputBytes` before parsing bytes in `openWebpAnimation`
 - [x] Animated WebP frame parsing, timing, alpha blending, disposal, and canvas
   composition, checked exactly against libwebp for lossless frames
   composition
@@ -37,6 +38,12 @@ coverage.
 - [x] LZ77 backward references and two-dimensional distance mapping
 - [x] Color caches
 - [x] Spatially varying Huffman entropy groups
+- [x] For VP8L and compressed alpha, `limits.maxWebpHuffmanBytes` defaults to
+  8 MiB per frame. The decoder counts 2 KiB per group plus the bytes in
+  every lookup table, including code lengths, transform images and the
+  spatial map. It raises `LIMIT_EXCEEDED` before allocating a group or
+  lookup that would exceed the budget. Leave additional room for pixels,
+  compressed input, transform maps, history and any WASM workspace.
 - [x] Predictor transform
 - [x] Color transform
 - [x] Subtract-green transform

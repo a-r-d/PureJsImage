@@ -660,7 +660,9 @@ and [three-engine tests](browser-tests/image-worker.pw.ts).
 
 The development build adds [phone photo uploads](examples/worker-upload.ts).
 It can apply EXIF orientation before crop and resize and search for a JPEG or
-lossy WebP within an upload limit.
+lossy WebP within an upload limit. The client now checks `maxQueuedBytes`
+before accepting a transfer. The worker can set `maxCacheBytes` to trade
+retained pixels for repeated decodes during a quality search.
 
 Offer explicit worker execution for ordinary image jobs with transferable
 buffers, progress updates and cancellation. Define when an input is copied

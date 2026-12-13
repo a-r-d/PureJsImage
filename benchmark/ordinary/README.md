@@ -15,6 +15,11 @@
 [Browser trials](../results/public/browser-thumbnail.json) ·
 [WebP quality curves](../results/public/webp-quality.json)
 
+The [December 2026 Node.js JPEG study](jpeg-2026/) runs five published
+libraries on two encodings of one 12 MP photo. It measures first and third
+resizes in separate processes. Its package versions and inputs differ from
+the jobs below.
+
 ## Reproduce the measurements
 
 Run from the repository root with Node 24, the locked development packages

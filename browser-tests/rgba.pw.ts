@@ -37,6 +37,19 @@ test('the standalone RGBA helpers edit straight-alpha bytes in a browser', async
       alpha: 'none',
       data: Uint8Array.of(255, 128),
     })
+    const badge = {
+      ...pixels,
+      width: 4,
+      height: 4,
+      stride: 16,
+      data: new Uint8Array(64).fill(255),
+    }
+    rgbaApi.roundCorners(badge, { radius: { topLeft: 2 } })
+    rgbaApi.mask(
+      badge,
+      { ...pixels, data: Uint8Array.of(255, 255, 255, 0, 159, 55, 70, 255) },
+      { channel: 'luminance', x: -1 },
+    )
     return {
       before,
       after: rgbaApi.hasAlpha(pixels),
@@ -44,6 +57,7 @@ test('the standalone RGBA helpers edit straight-alpha bytes in a browser', async
       color,
       channels: rgbaApi.intToRGBA(color),
       avatar: Array.from(avatar.data),
+      corners: [badge.data[3], badge.data[7], badge.data[15], badge.data[63]],
     }
   })
   expect(result).toEqual({
@@ -53,5 +67,6 @@ test('the standalone RGBA helpers edit straight-alpha bytes in a browser', async
     color: 0xfe0d0080,
     channels: { r: 254, g: 13, b: 0, a: 128 },
     avatar: [1, 2, 3, 255, 254, 13, 0, 63],
+    corners: [35, 234, 255, 255],
   })
 })

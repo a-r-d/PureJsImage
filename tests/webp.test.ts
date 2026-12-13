@@ -120,6 +120,61 @@ const expectPixelClose = (
 }
 
 describe('WebP codec', () => {
+  // Both 3x2 fixtures use a constant spatial map selecting group 1. Each of
+  // groups 0 and 1 has a two-symbol green tree, with four singleton trees.
+  it.each([
+    ['VP8L', 'UklGRioAAABXRUJQVlA4TB4AAAAvAkAAAIQGFKAA/S/AVWQ6UIT+F+AqMh0oQv8LUAE='],
+    [
+      'compressed ALPH',
+      'UklGRngAAABXRUJQVlA4WAoAAAAQAAAAAgAAAQAAQUxQSBoAAAABhAYUoAD9L8BVZDpQhP4X4CoyHShC/wtQAVZQOCA4AAAAEAIAnQEqAwACAAFAJiWUAnR/BMAAKUaZkAD+yr/6pU1fOecZv5EGOg0FHVOrS4M187wOHiAAAAA=',
+    ],
+  ])(
+    'budgets the spatial map and all %s Huffman groups before decoding pixels',
+    async (_, data) => {
+      const input = Buffer.from(data, 'base64')
+      // One group for the map, two for the pixels, and two 2-entry Uint16 lookups.
+      const required = 3 * 2048 + 2 * 4
+      const allowed = await Image.open(input, { limits: { maxWebpHuffmanBytes: required } })
+      const expected = await sharp(input).ensureAlpha().raw().toBuffer()
+      expect(Buffer.from((await allowed.toRaw()).data)).toEqual(expected)
+
+      const blocked = await Image.open(input, { limits: { maxWebpHuffmanBytes: required - 1 } })
+      await expect(blocked.metadata()).resolves.toMatchObject({ width: 3, height: 2 })
+      await expect(blocked.toRaw()).rejects.toMatchObject({
+        code: 'LIMIT_EXCEEDED',
+        message: expect.stringContaining('maxWebpHuffmanBytes'),
+      })
+    },
+  )
+
+  it('rejects an oversized group count before trying to read missing group data', async () => {
+    // Spatial map with group 4095, followed by no group data.
+    const input = Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAkAAAIT+96EA/S8AAA==', 'base64')
+    // Direct codec users may supply their own limits without the new field.
+    const { maxWebpHuffmanBytes, ...limits } = defaultImageLimits
+    expect(maxWebpHuffmanBytes).toBe(8 * 1024 * 1024)
+    const decoder = await webpCodec.createDecoder?.(new MemorySource(input), limits)
+    if (!decoder) throw new Error('WebP decoder is unavailable')
+    await expect(decoder.decode()[Symbol.asyncIterator]().next()).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+    const larger = await Image.open(input, { limits: { maxWebpHuffmanBytes: 16 * 1024 * 1024 } })
+    await expect(larger.toRaw()).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
+  })
+
+  it('validates the table budget separately from raw VP8 alpha and decoded pixels', async () => {
+    for (const maxWebpHuffmanBytes of [0, -1, 0.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) {
+      await expect(Image.open(lossless, { limits: { maxWebpHuffmanBytes } })).rejects.toMatchObject(
+        {
+          code: 'INVALID_INPUT',
+        },
+      )
+    }
+    const limits = { maxWebpHuffmanBytes: 1, maxDecodedBytes: 3 * 2 * 4 }
+    const raw = await Image.open(lossyRawAlpha, { limits })
+    await expect(raw.toRaw()).resolves.toMatchObject({ width: 3, height: 2 })
+  })
+
   it('releases lossy macroblock rows and lossless scanlines as decoding advances', async () => {
     const lossyDecoder = await webpCodec.createDecoder?.(
       new MemorySource(lossy),

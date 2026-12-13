@@ -1,4 +1,4 @@
-import { intToRGBA as jimpChannels, Jimp, rgbaToInt as jimpColor } from 'jimp'
+import { Jimp, intToRGBA as jimpChannels, rgbaToInt as jimpColor } from 'jimp'
 import { expect, it } from 'vitest'
 import { createImageLibrary, type RawPixels } from '../src/index.ts'
 import {
@@ -8,6 +8,7 @@ import {
   intToRGBA,
   mask,
   rgbaToInt,
+  roundCorners,
   setPixelColor,
 } from '../src/rgba.ts'
 
@@ -84,6 +85,51 @@ it('matches Jimp circular cutouts, including the rim that can reveal transparent
   }
 })
 
+it('matches Jimp 2.3 rounded corners on padded rows without changing RGB or increasing alpha', () => {
+  const width = 5
+  const height = 4
+  const stride = width * 4 + 1
+  // Expected alpha from Jimp 2.3.0 roundCorners({ radius }) with the same two translucent pixels.
+  for (const [radius, expected] of [
+    [
+      3,
+      [
+        97, 118, 0, 234, 97, 234, 255, 255, 255, 234, 234, 255, 255, 255, 234, 97, 234, 255, 234,
+        97,
+      ],
+    ],
+    [
+      { topLeft: 6, topRight: 4, bottomLeft: 2 },
+      [
+        0, 75, 0, 234, 97, 149, 255, 255, 255, 234, 242, 255, 255, 255, 255, 202, 255, 255, 255,
+        255,
+      ],
+    ],
+    [
+      { bottomLeft: 6, topRight: 5.5 },
+      [246, 127, 0, 84, 0, 176, 255, 255, 255, 84, 51, 246, 255, 255, 202, 0, 51, 176, 246, 254],
+    ],
+  ] as const) {
+    const data = new Uint8Array(stride * height + 1).fill(255)
+    const pixels = { ...layout, width, height, stride, data: data.subarray(1, -1) }
+    pixels.data[7] = 128
+    pixels.data[11] = 0
+    const wanted = data.slice()
+    for (const [i, a] of expected.entries())
+      wanted[1 + Math.floor(i / width) * stride + (i % width) * 4 + 3] = a
+    expect(roundCorners(pixels, { radius })).toBe(pixels)
+    expect(data).toEqual(wanted)
+  }
+})
+
+it('keeps zero-radius corners square and applies overlapping antialiasing only once', () => {
+  const pixels = { ...layout, height: 1, data: Uint8Array.of(1, 2, 3, 254) }
+  roundCorners(pixels, { radius: 0 })
+  expect(pixels.data[3]).toBe(254)
+  roundCorners(pixels, { radius: { topLeft: 1, bottomRight: 1 } })
+  expect(pixels.data[3]).toBe(201)
+})
+
 it('matches Jimp mask clipping, rounded offsets and RGB means independent of source alpha', () => {
   const input = new Uint8Array(25)
   input.set([255, 170, 0, 0, 0, 0, 0, 255, 255, 255, 255, 0, 77])
@@ -152,9 +198,15 @@ it('validates geometry and mask storage before changing alpha', () => {
   invalid(() => circle(pixels, { radius: -1 }))
   invalid(() => circle(pixels, { radius: Infinity }))
   invalid(() => circle(pixels, { x: NaN }))
+  for (const radius of [-1, Infinity, NaN, { topLeft: 1, bottomLeft: -1 }])
+    invalid(() => roundCorners(pixels, { radius }))
+  for (const radius of [null, undefined, '7', [], { topRight: null }])
+    invalid(() => Reflect.apply(roundCorners, undefined, [pixels, { radius }]))
+  invalid(() => Reflect.apply(mask, undefined, [pixels, source, { channel: 'red', x: 100 }]))
   invalid(() => mask(pixels, source, { y: Infinity }))
   invalid(() => mask(pixels, { ...source, data: data.subarray(7) }))
   invalid(() => mask(pixels, { ...source, format: 'gray8', alpha: 'none', stride: 13 }))
+  invalid(() => mask(pixels, { ...source, format: 'gray8', alpha: 'none', sampleBitDepths: [7] }))
   expect(data).toEqual(new Uint8Array(20).fill(255))
 })
 
@@ -165,6 +217,7 @@ it('requires complete straight-alpha rgba8 rows before accessing any pixel', () 
     { ...pixels, format: 'rgba16', data: new Uint16Array(13) },
     { ...pixels, alpha: 'premultiplied' },
     { ...pixels, alpha: 'unspecified' },
+    { ...pixels, sampleBitDepths: [8, 8, 8, 7] },
     { ...pixels, width: 0 },
     { ...pixels, height: 1.5 },
     { ...pixels, height: Number.MAX_SAFE_INTEGER },
@@ -177,6 +230,7 @@ it('requires complete straight-alpha rgba8 rows before accessing any pixel', () 
     invalid(() => setPixelColor(bad, 0xffffffff, 0, 0))
     invalid(() => hasAlpha(bad))
     invalid(() => circle(bad))
+    invalid(() => roundCorners(bad, { radius: 2 }))
     invalid(() => mask(pixels, bad))
     invalid(() => mask(bad, pixels))
   }

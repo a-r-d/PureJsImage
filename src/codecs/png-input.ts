@@ -4,16 +4,27 @@ import type { ImageSource } from '../source.ts'
 import type { PngAcceleration, PngInflater } from './png.ts'
 import { isPng, signature } from './png-common.ts'
 
+export interface PngDecoding {
+  readonly accelerations: readonly PngAcceleration[]
+  readonly recoverPalette: boolean
+  readonly maxExtraInflatedBytes: number
+}
+
+export const defaultDecoding: PngDecoding = {
+  accelerations: [],
+  recoverPalette: false,
+  maxExtraInflatedBytes: 0,
+}
+
 export const decodePng = async (
   source: ImageSource,
   limits: ImageLimits,
   options?: Readonly<DecoderOptions>,
-  accelerations?: readonly PngAcceleration[],
+  decoding?: PngDecoding,
   inflate?: PngInflater,
-  recoverPalette = false,
 ): Promise<ImageDecoder> => {
   const { createPngDecoder } = await import('./png-decode.ts')
-  return createPngDecoder(source, limits, options, accelerations, inflate, recoverPalette)
+  return createPngDecoder(source, limits, options, decoding, inflate)
 }
 
 // The scientific reader exposes the default PNG raster as a single dataset.

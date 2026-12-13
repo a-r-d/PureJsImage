@@ -1,4 +1,13 @@
-import type { ImageWorker } from 'purejsimage/worker'
+import { createImageWorker, type ImageWorker } from 'purejsimage/worker'
+
+// Accept one photo up to 12 MiB and let smaller photos share 8 MiB of waiting space.
+export function createUploadClient(create: () => Worker) {
+  return createImageWorker(create, {
+    maxInputBytes: 12 * 1024 * 1024,
+    maxQueuedJobs: 3,
+    maxQueuedBytes: 8 * 1024 * 1024,
+  })
+}
 
 // Use a client whose worker registers the JPEG codec and any other input codecs.
 export function compressUpload(

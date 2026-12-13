@@ -14,6 +14,7 @@ import {
   resolveLimits,
   validateAnimationPixels,
   validateImageDimensions,
+  validateInputSize,
 } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
 import { type ImageSink, Uint8ArraySink } from '../sink.ts'
@@ -510,6 +511,7 @@ export const openWebpAnimation = async (
   options: Readonly<OpenWebpAnimationOptions> = {},
 ): Promise<WebpAnimation> => {
   const limits = resolveLimits(options.limits)
+  validateInputSize(bytes.byteLength, limits)
   const parsed = await parseWebp(bytes)
   validateImageDimensions(parsed.width, parsed.height, parsed.frames, limits)
   if (!parsed.animated) throw invalidInput('WebP is not animated')

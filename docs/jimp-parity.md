@@ -263,13 +263,12 @@ These features are in the development checkout and are excluded from the
   `rgbaToInt`, `intToRGBA` and `hasAlpha`. Use straight-alpha RGBA8
   `RawPixels`. The setter mutates that result and clamps coordinates as in
   Jimp 1.7. See [pixel compatibility tests](../tests/rgba.test.ts).
-- The same entry adds `circle(pixels, options)` and `mask(pixels, source, options)`
-  for an existing RGBA8 output. Both change alpha in place. As in Jimp 1.7,
-  a zero circle radius selects the default and the inside rim can increase
-  alpha. Jimp 2.3 treats zero radius as fully transparent. The mask uses
-  gray8 or mean RGB from straight RGBA8 and ignores source alpha. Source
-  and target byte views must be separate. Resize before collecting pixels
-  to keep these operations small.
+- The same entry adds `circle(pixels, options)`, `roundCorners(pixels, options)`
+  and `mask(pixels, source, options)` for an existing RGBA8 output. These
+  change alpha in place. As in Jimp 1.7, a zero circle radius selects
+  the default and the inside rim can increase
+  alpha. Jimp 2.3 treats zero circle radius as fully transparent. See
+  [masks and rounded corners](#masks-and-rounded-corners) for both versions.
 - Use `.composite(circleMask())` or `.composite(pixelMask(stencil))` on a
   straight RGBA8 base to multiply alpha one row at a time. A zero circle
   radius clears the image. A gray8 stencil uses its sample value. RGBA
@@ -295,15 +294,57 @@ These features are in the development checkout and are excluded from the
 - [`keepPhotoCredits`](../src/codec-entries/jpeg.ts) can retain just the
   selected JPEG Artist and Copyright fields. Verify the text before sharing.
 
+### Masks and rounded corners
+
+In the development checkout, use `mask` on straight RGBA8 pixels with a
+separate mask buffer. The mask clips to the overlap and leaves other pixels
+unchanged. Choose the channel explicitly when moving between Jimp versions.
+
+| Source | Channel | Result on a straight RGBA8 mask |
+| --- | --- | --- |
+| Jimp 1.7 | `'mean'` | Average RGB, ignore mask alpha and truncate the scaled alpha. This is the `mask` default. |
+| [Jimp 2.3](https://jimp-dev.github.io/jimp/methods/mask/) | `'luminance'` | Convert sRGB to gray using linear light. Multiply by mask alpha, scale the destination alpha and round. |
+| Alpha stencil | `'alpha'` | Use mask alpha alone. This is the `pixelMask` default. |
+
+Use full-range 8-bit samples. For a gray8 mask each byte supplies the
+mask value directly. The `'mean'` mode truncates the scaled alpha and the
+other modes round. Resize before collecting the full bitmap to limit memory.
+Both operations below keep RGB intact, even in fully transparent pixels.
+
+```ts
+import { mask, roundCorners } from 'purejsimage/rgba'
+
+const badge = await photo.toRaw({ format: 'rgba8' })
+const stencil = await logo.toRaw({ format: 'rgba8' })
+mask(badge, stencil, { x: -8, y: 4, channel: 'luminance' })
+roundCorners(badge, { radius: { topLeft: 12, bottomRight: 12 } })
+```
+
+`mask` rounds offsets to whole pixels. To apply the mask without collecting
+the base image, use a straight RGBA8 pipeline with integer offsets.
+
+```ts
+import { pixelMask } from 'purejsimage/rgba'
+
+const layer = pixelMask(stencil, { channel: 'luminance' })
+const masked = photo.composite(layer, { left: -8, top: 4 })
+```
+
+As with [Jimp 2.3 rounded corners](https://jimp-dev.github.io/jimp/methods/round-corners/),
+`{ radius: 12 }` rounds all four corners. Omitted corners stay square.
+If two adjacent corners need more room than the side allows, all radii
+shrink by the same factor. The antialiased edge keeps transparent pixels
+transparent.
+
 ## Which gaps to close first
 
 These priorities reflect how much application code and full-image storage
 a migration would otherwise require. They are recommendations, with no
 release commitments.
 
-1. **Masks and overlays.** Compare the new row masks against Jimp 2.3
-   on real application assets. Check partly transparent edges and offsets
-   before replacing an existing mask.
+1. **Masks and overlays.** Check partly transparent edges and offsets
+   on application assets. Rounded corners still require a collected bitmap.
+   Keep a separate path for blend modes beyond source-over.
 2. **Color and border recipes.** Provide tested lookup tables for common
    effects. Check whether applications using border trim need to preserve
    selected edges. Keep channel rounding and alpha policy explicit.
@@ -322,11 +363,12 @@ release commitments.
 ## Reproduce the comparisons
 
 After `npm ci`, run the focused tests with the pinned Jimp 1.7.0 development
-dependency. The 2.3.0 comparison uses the published declarations and upstream
-documentation. These tests do not run Jimp 2.3.0.
+dependency. The [mask tests](../tests/rgba-layers.test.ts) and
+[rounded corner tests](../tests/rgba.test.ts) also check alpha arrays recorded
+with Jimp 2.3.0. The test suite does not install a second Jimp version.
 
 ```sh
-npm test -- tests/migrate-from-jimp.test.ts tests/jimp-parity.test.ts tests/rgba.test.ts
+npm test -- tests/migrate-from-jimp.test.ts tests/jimp-parity.test.ts tests/rgba*.test.ts
 ```
 
 The tests check selected behaviors. Compare your own orientation, dimensions,

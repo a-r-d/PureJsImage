@@ -1,6 +1,13 @@
 import { invalidInput } from './errors.ts'
 import type { RawPixels } from './raw-output.ts'
-import { checkedRows, circleRow, maskRow } from './rgba-rows.ts'
+import {
+  checkedRows,
+  checkMaskChannel,
+  circleRow,
+  type MaskChannel,
+  maskRow,
+  maskSamples,
+} from './rgba-rows.ts'
 
 export type { CompositeLayer } from './pipeline.ts'
 export { circleMask, pixelMask, rawOverlay } from './rgba-rows.ts'
@@ -233,15 +240,94 @@ export const circle = <T extends RawPixels>(
   return pixels
 }
 
+type CornerRadii = Readonly<{
+  topLeft?: number
+  topRight?: number
+  bottomLeft?: number
+  bottomRight?: number
+}>
+
+const cornerCoverage = (radius: number, x: number, dySquared: number) => {
+  if (x >= radius) return 1
+  const dx = radius - x
+  return Math.max(0, Math.min(1, radius + 0.5 - Math.sqrt(dx * dx + dySquared)))
+}
+
 /**
- * Scale alpha in place by a gray8 sample or mean RGB divided by 255, truncating to a byte.
- * For straight rgba8 sources, ignore alpha. Round offsets and clip to the intersection.
- * Source and destination byte views must not overlap.
+ * Round the corners of a straight rgba8 image in place. One radius in pixels applies
+ * to all corners. Omitted corners stay square. If adjacent radii exceed an edge,
+ * all radii shrink in proportion. Antialiasing multiplies the existing alpha.
+ */
+export const roundCorners = <T extends RawPixels>(
+  pixels: T,
+  options: Readonly<{ radius: number | CornerRadii }>,
+): T => {
+  const data = rgbaData(pixels)
+  if (!options || typeof options !== 'object' || Array.isArray(options))
+    throw invalidInput('Expected rounded corner options')
+  const { radius } = options
+  if (
+    typeof radius !== 'number' &&
+    (!radius || typeof radius !== 'object' || Array.isArray(radius))
+  )
+    throw invalidInput('Expected a corner radius or individual corner radii')
+  const {
+    topLeft = 0,
+    topRight = 0,
+    bottomLeft = 0,
+    bottomRight = 0,
+  } = typeof radius === 'number'
+    ? { topLeft: radius, topRight: radius, bottomLeft: radius, bottomRight: radius }
+    : radius
+  for (const r of [topLeft, topRight, bottomLeft, bottomRight])
+    if (!Number.isFinite(r) || r < 0 || r > Number.MAX_SAFE_INTEGER)
+      throw invalidInput('Corner radii must be between 0 and Number.MAX_SAFE_INTEGER')
+  if (!topLeft && !topRight && !bottomLeft && !bottomRight) return pixels
+  const { width, height, stride } = pixels
+  const scale = Math.min(
+    1,
+    width / Math.max(topLeft + topRight, bottomLeft + bottomRight),
+    height / Math.max(topLeft + bottomLeft, topRight + bottomRight),
+  )
+  const tl = topLeft * scale
+  const tr = topRight * scale
+  const bl = bottomLeft * scale
+  const br = bottomRight * scale
+  for (let y = 0; y < height; y++) {
+    const top = y + 0.5
+    const bottom = height - top
+    const left = top < tl ? tl : bottom < bl ? bl : 0
+    const right = top < tr ? tr : bottom < br ? br : 0
+    if (!left && !right) continue
+    const leftDySquared = (left - (top < tl ? top : bottom)) ** 2
+    const rightDySquared = (right - (top < tr ? top : bottom)) ** 2
+    // Skip the straight span. Opposite corners can overlap, so apply coverage just once.
+    const leftWidth = Math.ceil(left)
+    const skip = Math.max(0, width - leftWidth - Math.ceil(right))
+    for (let i = 0; i < width - skip; i++) {
+      const x = i < leftWidth ? i : i + skip
+      const coverage = Math.min(
+        cornerCoverage(left, x + 0.5, leftDySquared),
+        cornerCoverage(right, width - x - 0.5, rightDySquared),
+      )
+      if (coverage === 1) continue
+      const offset = y * stride + x * 4 + 3
+      data[offset] = Math.round((data[offset] ?? 0) * coverage)
+    }
+  }
+  return pixels
+}
+
+/**
+ * Scale alpha in place. 'mean' (default) averages RGB and ignores mask alpha,
+ * truncating like Jimp 1.7. 'luminance' uses sRGB luminance times mask alpha
+ * like Jimp 2.3. 'alpha' uses only mask alpha. Gray8 supplies the sample directly.
+ * Round offsets and clip to the intersection. Byte views must not overlap.
  */
 export const mask = <T extends RawPixels>(
   pixels: T,
   source: RawPixels,
-  options: Readonly<{ x?: number; y?: number }> = {},
+  options: Readonly<{ x?: number; y?: number; channel?: MaskChannel }> = {},
 ): T => {
   const data = rgbaData(pixels)
   const gray = source?.format === 'gray8' && source.alpha === 'none'
@@ -249,7 +335,8 @@ export const mask = <T extends RawPixels>(
   if (overlaps(input, data)) throw invalidInput('Mask and destination byte views must not overlap')
   if (!options || typeof options !== 'object' || Array.isArray(options))
     throw invalidInput('Expected mask options')
-  const { x = 0, y = 0 } = options
+  const { x = 0, y = 0, channel = 'mean' } = options
+  checkMaskChannel(channel)
   if (!Number.isFinite(x) || !Number.isFinite(y))
     throw invalidInput('Mask offsets must be finite numbers')
   const left = Math.round(x)
@@ -260,10 +347,11 @@ export const mask = <T extends RawPixels>(
   const y1 = Math.min(pixels.height, top + source.height)
   if (x0 >= x1 || y0 >= y1) return pixels
   const start = (x0 - left) * (gray ? 1 : 4)
+  const samples = maskSamples(channel, gray)
   for (let row = y0; row < y1; row++) {
     const src = (row - top) * source.stride + start
     const dst = row * pixels.stride + x0 * 4 + 3
-    maskRow(data, dst, x1 - x0, input, src, gray ? 'gray-truncate' : 'mean', 1)
+    maskRow(data, dst, x1 - x0, input, src, samples, 1)
   }
   return pixels
 }

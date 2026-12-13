@@ -1,0 +1,13 @@
+{
+  "name": "jpeg-thumbnail-study",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@jsquash/jpeg": "1.6.0",
+    "@jsquash/resize": "2.1.1",
+    "imagescript": "4.3.0",
+    "jimp": "2.3.0",
+    "purejsimage": "0.21.0",
+    "sharp": "0.35.6"
+  }
+}

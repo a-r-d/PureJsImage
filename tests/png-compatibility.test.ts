@@ -2,7 +2,7 @@ import { deflateSync, inflateSync } from 'node:zlib'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 
-import { pngCodec } from '../src/codec-entries/png.ts'
+import { createPngCodec, pngCodec } from '../src/codec-entries/png.ts'
 import { crc32 } from '../src/codecs/crc32.ts'
 import { createImageLibrary } from '../src/index.ts'
 import { Image } from './image-library.ts'
@@ -23,6 +23,7 @@ interface Adam7Pass {
 }
 
 interface FixtureOptions {
+  readonly compressed?: Buffer
   readonly width?: number
   readonly height?: number
   readonly interlace?: boolean
@@ -211,7 +212,8 @@ const pngFixture = (format: PngFormat, options: FixtureOptions = {}): Buffer => 
   header[8] = format.bitDepth
   header[9] = format.colorType
   header[12] = options.interlace ? 1 : 0
-  const compressed = deflateSync(imageData(width, height, format, options.interlace ?? false))
+  const compressed =
+    options.compressed ?? deflateSync(imageData(width, height, format, options.interlace ?? false))
   const idat: Buffer[] = []
   if (options.splitIdat && compressed.byteLength >= 3) {
     const first = Math.floor(compressed.byteLength / 3)
@@ -406,6 +408,80 @@ describe('PNG Adam7 compatibility', () => {
     const images = createImageLibrary([pngCodec])
     const image = await images.open(input, { limits: { maxDecodedBytes: 700 } })
     await expect(image.png().toBuffer()).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  })
+})
+
+describe('PNG inflated padding', () => {
+  const library = (maxExtraInflatedBytes: number) =>
+    createImageLibrary([createPngCodec({ maxExtraInflatedBytes })])
+  const gray: PngFormat = { label: 'gray', colorType: 0, bitDepth: 8 }
+
+  it('accepts only integer allowances from zero through 64 KiB', () => {
+    for (const maxExtraInflatedBytes of [-1, 1.5, NaN, Infinity, 65_537, null, '2']) {
+      expect(() => Reflect.apply(createPngCodec, undefined, [{ maxExtraInflatedBytes }])).toThrow(
+        expect.objectContaining({ code: 'INVALID_INPUT' }),
+      )
+    }
+    expect(createPngCodec({ maxExtraInflatedBytes: 0 })).toBe(pngCodec)
+  })
+
+  it.each([false, true])('stops after all packed scanlines, Adam7 %s', async (interlace) => {
+    const format: PngFormat = { label: 'packed gray', colorType: 0, bitDepth: 2 }
+    const raw = imageData(13, 11, format, interlace)
+    const fixture = (data: Buffer) =>
+      pngFixture(format, { interlace, splitIdat: true, compressed: deflateSync(data) })
+    const input = fixture(Buffer.concat([raw, Buffer.from([0, 1, 2, 3, 4])]))
+    const images = library(5)
+    const expected = PNG.sync.read(fixture(raw))
+    const result = await (await images.open(input)).toRaw({ format: 'rgba8' })
+    expect(Buffer.from(result.data)).toEqual(expected.data)
+    const strict = await images.open(input, { tolerantDecoding: false })
+    await expect(strict.toRaw()).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    await expect((await Image.open(input)).toRaw()).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    await expect((await library(4).open(input)).toRaw()).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+    const short = await images.open(fixture(raw.subarray(0, -1)))
+    await expect(short.toRaw()).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
+  })
+
+  it('counts all padding across inflate chunks and against maxDecodedBytes', async () => {
+    const input = pngFixture(gray, {
+      width: 1,
+      height: 1,
+      compressed: deflateSync(Buffer.alloc(2 + 65_536)),
+    })
+    const images = library(65_536)
+    expect([...(await (await images.open(input)).toRaw()).data]).toEqual([0])
+    const over = await library(65_535).open(input)
+    await expect(over.toRaw()).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      message: expect.stringContaining('maxExtraInflatedBytes'),
+    })
+    const capped = await images.open(input, { limits: { maxDecodedBytes: 65_537 } })
+    await expect(capped.toRaw()).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      message: expect.stringContaining('maxDecodedBytes'),
+    })
+  })
+
+  it('checks the end of the zlib stream and IDAT even with a padding allowance', async () => {
+    const compressed = deflateSync(Buffer.from([0, 42, 0, 55]))
+    const png = (data: Buffer) =>
+      pngFixture(gray, { width: 1, height: 1, splitIdat: true, compressed: data })
+    const badCrc = png(compressed)
+    const last = chunks(badCrc).findLast((chunk) => chunkType(chunk) === 'IDAT')
+    if (!last) throw new Error('Missing IDAT fixture')
+    last[last.length - 1] = last.readUInt8(last.length - 1) ^ 1
+    const images = library(2)
+    const badAdler = Buffer.from(compressed)
+    badAdler[badAdler.length - 1] = badAdler.readUInt8(badAdler.length - 1) ^ 1
+    for (const input of [badCrc, png(badAdler), png(compressed.subarray(0, -1))]) {
+      await expect((await images.open(input)).toRaw()).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+        message: expect.stringContaining(input === badCrc ? 'IDAT checksum' : 'decompressed'),
+      })
+    }
   })
 })
 

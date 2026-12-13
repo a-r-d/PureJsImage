@@ -117,6 +117,46 @@ export const run = async (code: string) => {
   const timeout = createImageWorker(() => spawn(''), { timeoutMs: 50 })
   const stalled = await rejected(timeout.run(input, job))
   timeout.close()
+  for (const maxQueuedBytes of [-1, 0.5, Infinity]) {
+    try {
+      createImageWorker(() => spawn(), { maxQueuedBytes })
+      throw new Error('Worker accepted an invalid queue size')
+    } catch (error) {
+      if (!(error instanceof ImageError && error.code === 'INVALID_INPUT')) throw error
+    }
+  }
+  const bounded = createImageWorker(() => spawn(), {
+    maxQueuedJobs: 4,
+    maxQueuedBytes: input.length * 2,
+  })
+  const activeJob = new AbortController()
+  const queuedJob = new AbortController()
+  const started = rejected(bounded.run(input, job, { signal: activeJob.signal }))
+  const waitingBlob = rejected(bounded.run(blob, job, { signal: queuedJob.signal }))
+  const accepted = input.slice()
+  const waitingBytes = bounded.run(accepted, job, { transfer: true })
+  // There are still two job slots. The waiting Blob and buffer fill the byte allowance.
+  const excess = input.slice()
+  const queueLimit = await rejected(bounded.run(excess, job, { transfer: true }))
+  queuedJob.abort()
+  const replacement = bounded.run(blob, job)
+  activeJob.abort()
+  // The next job has the active slot, even before its startup microtask.
+  copy.set(input, 2)
+  const lastJob = bounded.run(view, job)
+  const queueRecovery = [
+    await started,
+    await waitingBlob,
+    same(await waitingBytes),
+    same(await replacement),
+    same(await lastJob),
+  ]
+  bounded.close()
+  const noWaiting = createImageWorker(() => spawn(), { maxQueuedBytes: 0 })
+  const immediate = noWaiting.run(blob, job)
+  const noQueue = await rejected(noWaiting.run(blob, job))
+  const immediateOnly = same(await immediate) && same(await noWaiting.run(input, job))
+  noWaiting.close()
   for (const url of urls) URL.revokeObjectURL(url)
   return {
     progress,
@@ -139,5 +179,10 @@ export const run = async (code: string) => {
     closed,
     failure,
     stalled,
+    queueLimit,
+    ownership: [accepted.byteLength === 0, same(excess, input)],
+    queueRecovery,
+    noQueue,
+    immediateOnly,
   }
 }

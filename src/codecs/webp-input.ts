@@ -6,7 +6,7 @@ import type {
   ImageMetadata,
 } from '../codec.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
-import { type ImageLimits, validateImageDimensions } from '../limits.ts'
+import { type ImageLimits, resolveImageLimit, validateImageDimensions } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import type { RgbIccTransform } from './icc.ts'
@@ -237,6 +237,7 @@ const decodeAlpha = async (
   chunk: WebpChunk,
   width: number,
   height: number,
+  maxHuffmanBytes: number,
   kernel?: WebpKernel,
 ): Promise<AlphaRows> => {
   if (chunk.length < 1) throw truncatedInput('WebP alpha chunk is truncated')
@@ -258,6 +259,7 @@ const decodeAlpha = async (
           chunk.length - 1,
           width,
           height,
+          maxHuffmanBytes,
           kernel,
         )
       : undefined
@@ -461,6 +463,7 @@ export const createWebpBitstreamDecoder = async (
   limits: ImageLimits,
   accelerations?: readonly WebpAcceleration[],
 ): Promise<ImageDecoder> => {
+  const maxHuffmanBytes = resolveImageLimit(limits, 'maxWebpHuffmanBytes')
   let kernel: WebpKernel | undefined
   if (accelerations?.length) {
     const dimensions =
@@ -480,6 +483,7 @@ export const createWebpBitstreamDecoder = async (
       image.offset,
       image.length,
       (width, height) => validateImageDimensions(width, height, 1, limits),
+      maxHuffmanBytes,
       kernel,
     )
   } else {
@@ -494,7 +498,7 @@ export const createWebpBitstreamDecoder = async (
   }
   const alpha =
     image.type === 'VP8 ' && alphaChunk
-      ? await decodeAlpha(data, alphaChunk, decoded.width, decoded.height, kernel)
+      ? await decodeAlpha(data, alphaChunk, decoded.width, decoded.height, maxHuffmanBytes, kernel)
       : undefined
   return new WebpPixelDecoder(decoded, alpha)
 }

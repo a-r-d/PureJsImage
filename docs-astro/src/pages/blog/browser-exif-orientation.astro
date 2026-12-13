@@ -1,12 +1,24 @@
 ---
 import RecipeCode from '../../components/RecipeCode.astro'
 import SiteLayout from '../../layouts/SiteLayout.astro'
+
 const run = `npm ci
 npx playwright install firefox webkit
-node scripts/measure-browser-orientation.ts > local-results.csv`
+node scripts/measure-browser-orientation.ts > local-results.csv
+node scripts/measure-browser-crops.ts > local-crops.csv`
+const crop = `async function cropJpeg(image, x, y, width, height) {
+  await image.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Missing Canvas 2D')
+  ctx.drawImage(image, -x, -y)
+  return canvas
+}`
 ---
 <SiteLayout title="Do browsers rotate JPEG, PNG and WebP on Canvas? | PureJsImage"
-  description="We tested eight EXIF orientations in Chrome, Firefox and WebKit. Compare the results for JPEG, PNG and WebP with Canvas and createImageBitmap."
+  description="Compare eight EXIF orientations in Chrome, Firefox and WebKit. Try a Canvas workaround when drawImage crops the wrong part of a JPEG."
   canonical="https://purejsimage.com/blog/browser-exif-orientation/" current="blog/">
   <main id="main">
     <header class="page-hero"><div class="container">
@@ -17,12 +29,12 @@ node scripts/measure-browser-orientation.ts > local-results.csv`
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Browser orientation test"><div class="nav-group">
         <strong>On this page</strong>
-        <a href="#results">Results by format</a><a href="#upload">Upload previews</a><a href="#reproduce">Run the test</a>
+        <a href="#results">Results by format</a><a href="#canvas-crop">JPEG crops</a><a href="#upload">Upload previews</a><a href="#reproduce">Run both tests</a>
       </div></nav>
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>All three browsers drew our tagged JPEGs upright. Chrome and Firefox also corrected PNG orientation. WebKit drew the PNG pixels as stored. All three drew the WebP pixels as stored.</p>
+          <p>All three browsers drew our full JPEGs upright, but Playwright WebKit cropped the wrong area on six orientations when we specified a source rectangle. Only Chrome and Firefox corrected PNG orientation. All three drew the WebP pixels as stored.</p>
         </section>
         <section id="results">
           <h2>One scene, three image formats</h2>
@@ -49,17 +61,34 @@ node scripts/measure-browser-orientation.ts > local-results.csv`
           <p>We drew an <code>HTMLImageElement</code> and tried <code>createImageBitmap(blob)</code> three ways. We omitted <code>imageOrientation</code>, set it to <code>'from-image'</code> and set it to <code>'none'</code>. All four paths agreed within each browser and format. In particular, <code>'none'</code> still gave us upright JPEG pixels on these builds.</p>
           <p>This test covers these files and browser versions on Linux. It leaves iPhone Safari, native photo pickers, other EXIF layouts and CSS rendering untested. You can <a href="/exif-orientation-test/#css">compare CSS image orientation separately</a>.</p>
         </section>
+        <section id="canvas-crop">
+          <h2>What if drawImage crops the wrong part of a JPEG?</h2>
+          <p>Our <a href="/fixtures/exif/orientation-2.jpg">mirrored JPEG</a> has a yellow sun in the upper left when displayed upright. In Playwright WebKit 27.2, the top-left 96 × 96 pixels of the full canvas contained 2,204 yellow pixels. Asking <code>drawImage(image, 0, 0, 96, 96, 0, 0, 96, 96)</code> for that same square gave us zero.</p>
+          <p>We tried three rectangles on each of the eight JPEGs. For each crop we compared every RGBA byte with <code>getImageData()</code> from the full image drawn in the same browser.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th scope="col">Linux, headless</th><th scope="col">Source rectangle matches</th><th scope="col">Canvas clipping matches</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Chrome 158</th><td>24 / 24</td><td>24 / 24</td></tr>
+              <tr><th scope="row">Firefox 157</th><td>24 / 24</td><td>24 / 24</td></tr>
+              <tr><th scope="row">Playwright WebKit 27.2</th><td>6 / 24</td><td>24 / 24</td></tr>
+            </tbody>
+          </table></div>
+          <p>For a crop at the original resolution, make the canvas the size of the crop. Move the image left by <code>x</code> and up by <code>y</code> so the canvas clips the rest. Pass an <code>HTMLImageElement</code> and whole-pixel coordinates in the upright image.</p>
+          <RecipeCode id="crop-jpeg" label="JavaScript" code={crop} />
+          <p>The nine-argument call differed on tags 2, 3, 4, 6, 7 and 8 in WebKit. All full-image controls matched. <a href="https://bugs.webkit.org/show_bug.cgi?id=214467">WebKit bug 214467</a> tracks a related test failure. We haven’t confirmed a common cause or tested Safari, fractional coordinates or resizing.</p>
+        </section>
         <section id="upload">
           <h2>Keep an upload preview and crop in sync</h2>
           <p>Choose one step to turn the original pixels upright. Generate the preview and the final crop from that result. When saving a new file, remove the orientation tag or set it to 1. If you rotate a JPEG after the browser already corrected it, you can turn it sideways again.</p>
           <p>Test a mirror as well as a rotation. Tag 2 keeps the original width and height. Check which side the sun lands on to catch a reversed crop. See <a href="/blog/sideways-phone-photos/#crop">how to map preview coordinates</a>.</p>
         </section>
         <section id="reproduce">
-          <h2>Reproduce the 288 measurements</h2>
-          <p><a href="/fixtures/exif/browser-results.csv" download>Download the raw CSV</a> or <a href="/exif-orientation-test/">try the eight JPEGs in your browser</a>. We ran the <a href="https://github.com/a-r-d/PureJsImage/blob/main/scripts/measure-browser-orientation.ts">measurement script</a> from the repository root with Node.js 24.16.0, installed Chrome and Playwright 1.64.1.</p>
+          <h2>Reproduce the orientation and crop tests</h2>
+          <p>Download the <a href="/fixtures/exif/browser-results.csv" download>288 orientation measurements</a> and <a href="/fixtures/exif/crop-results.csv" download>96 crop measurements</a> as CSV or <a href="/exif-orientation-test/">try the eight JPEGs in your browser</a>. We ran the <a href="https://github.com/a-r-d/PureJsImage/blob/main/scripts/measure-browser-orientation.ts">orientation script</a> and <a href="https://github.com/a-r-d/PureJsImage/blob/main/scripts/measure-browser-crops.ts">crop script</a> from the repository root with Node.js 24.16.0, installed Chrome and Playwright 1.64.1.</p>
           <RecipeCode id="orientation-bench" label="Terminal" code={run} />
           <p>Sharp 0.35.5 produced the PNG and lossless WebP copies without rotating the pixels. We verified the tag and stored dimensions before loading each file. Playwright served the fixtures from memory. The browser drew each image at its decoded size. We checked dimensions and sampled four colors, allowing a difference of 24 per RGB channel for rounding.</p>
           <p>Three browsers × three formats × eight tags × four paths gives 288 rows. The CSV labels a match with the reference as <code>upright</code>. For tag 1, stored and upright are the same.</p>
+          <p>The JPEG crop CSV has four rows per browser and tag, one per rectangle plus the 384 × 256 control. Zero in <code>rectDiffBytes</code> or <code>clippedDiffBytes</code> means an exact match for that method.</p>
         </section>
       </article>
     </div>

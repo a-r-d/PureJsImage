@@ -56,6 +56,11 @@ test('image worker ownership, parity, limits, cancellation, recovery and shutdow
     closed: ['AbortError', 'AbortError', 'UNSUPPORTED_OPERATION'],
     failure: ['Error', true],
     stalled: 'TimeoutError',
+    queueLimit: 'LIMIT_EXCEEDED',
+    ownership: [true, true],
+    queueRecovery: ['AbortError', 'AbortError', true, true, true],
+    noQueue: 'LIMIT_EXCEEDED',
+    immediateOnly: true,
   })
 })
 

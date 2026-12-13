@@ -14,7 +14,7 @@ import {
   createWasmPngAcceleratorWithLoaders,
 } from '../src/accelerators/wasm/png.ts'
 import type { DecodeRequest, ImageCodec, ImageDecoder, ImageEncoder } from '../src/codec.ts'
-import { pngCodec } from '../src/codec-entries/png.ts'
+import { createPngCodec, pngCodec } from '../src/codec-entries/png.ts'
 import { crc32 } from '../src/codecs/crc32.ts'
 import { acceleratePngCodec, type PngDecodeAcceleration } from '../src/codecs/png.ts'
 import { defaultImageLimits } from '../src/limits.ts'
@@ -570,6 +570,7 @@ const acceleratedWithArtifact = (
   direction: 'decode' | 'encode',
   onLoad?: () => void,
   onUnfilter?: () => void,
+  reference = pngCodec,
 ): ImageCodec => {
   const loader = async (): Promise<WebAssembly.Instance> => {
     onLoad?.()
@@ -587,7 +588,7 @@ const acceleratedWithArtifact = (
   return createWasmPngAcceleratorWithLoaders(loaders, {
     minimumEncodePixels: 1,
     minimumPixels: 1,
-  }).accelerate(pngCodec)
+  }).accelerate(reference)
 }
 
 class FailingSink implements ImageSink {
@@ -619,6 +620,34 @@ const transparentRgbRows = (width: number, height: number): Uint8Array => {
 }
 
 describe('Rust/WASM PNG accelerator', () => {
+  it.each(artifactCases)(
+    'retains $kind acceleration when accepting bounded inflated padding',
+    async ({ kind, url }) => {
+      let calls = 0
+      const codec = acceleratedWithArtifact(
+        kind,
+        url,
+        'decode',
+        undefined,
+        () => {
+          calls += 1
+        },
+        createPngCodec({ maxExtraInflatedBytes: 2 }),
+      )
+      const fixture = (...padding: number[]) =>
+        pngFromScanlines(1, 1, 8, 2, Uint8Array.of(0, 1, 2, 3, ...padding))
+      const guarded = singleUseIdatSource(fixture(4, 5))
+      const decoder = await codec.createDecoder?.(guarded.source, defaultImageLimits)
+      if (!decoder) throw new Error('Missing PNG decoder')
+      expect([...(await decoderPixels(decoder)).data]).toEqual([1, 2, 3])
+      expect(guarded.idatReads()).toBe(1)
+      expect(calls).toBeGreaterThan(0)
+      await expect(decode(codec, fixture(4, 5, 6))).rejects.toMatchObject({
+        code: 'LIMIT_EXCEEDED',
+      })
+    },
+  )
+
   it.each(artifactCases)(
     'keeps the initial $kind memory within four WASM pages',
     async ({ url }) => {
