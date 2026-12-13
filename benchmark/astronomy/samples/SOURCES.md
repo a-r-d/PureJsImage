@@ -95,3 +95,36 @@ for (const name of ['galaxy', 'nebula']) {
 
 Each preview is a display rendering of the corresponding cropped observation. The source
 credits and CC BY 4.0 license above apply to these JPEGs as well.
+
+## M51 core in three original filter planes
+
+The [Hubble color lab](../../../docs-astro/src/pages/astronomy/hubble.astro)
+uses three 384 × 320 crops of the M51 drizzled ACS mosaics linked above.
+Credit NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team
+(STScI/AURA) via [MAST](https://archive.stsci.edu/prepds/m51/).
+The [MAST policy](https://archive.stsci.edu/publishing/data-use) and
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) apply.
+
+| Cutout in docs-astro/public/fixtures/astronomy | MAST source | SHA-256 of cutout |
+| --- | --- | --- |
+| m51-f814w.fits | h_m51_i_s20_drz_sci.fits | `517e5bf2fada9436cefb65693c36ab8fa6d6fe00f55f211d00685921b60cdb0f` |
+| m51-f555w.fits | h_m51_v_s20_drz_sci.fits | `82ea3c2f8d2f75f28b1a6a8f89c817ec2627be04f496f457a97c7e95c6247b40` |
+| m51-f435w.fits | h_m51_b_s20_drz_sci.fits | `3b031a6d346353057d8ec9bcddadde0ce5fa5d68c9f6ec661de5ac9a2ec0490b` |
+
+Each FITS primary image is 495,360 bytes. The original Float32 samples
+start at zero-based (852, 1032) with no binning, rotation, scaling or
+resampling. [The preparation script](hubble.ts) checks every row against the
+archive bytes and subtracts the crop origin from each file's reference pixel.
+It copies selected observation metadata and uses the declared TAN axes.
+These drizzled products also have SIP coefficients without a corresponding
+`-SIP` axis label. The demo omits those terms. Treat the sky coordinates
+as approximate and use the archive products for precision astrometry.
+
+Use Node 24 from the repository root to verify the local files or rebuild
+them from about 79 MB of original data. To use existing originals, pass
+their directory instead of `--check`.
+
+```sh
+node benchmark/astronomy/samples/hubble.ts --check
+node benchmark/astronomy/samples/hubble.ts
+```
