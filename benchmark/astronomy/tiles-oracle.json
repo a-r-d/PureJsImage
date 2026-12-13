@@ -1,0 +1,260 @@
+{
+  "astropy": "8.0.3",
+  "numpy": "2.3.5",
+  "fitsio": "1.4.2",
+  "cfitsio": "4.060",
+  "results": [
+    {
+      "case": "GZIP_1/i1",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_1/u1",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_1/i2",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_1/u2",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_1/i4",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_1/u4",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_1/f4",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_1/f8",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_1/i8",
+      "astropy": "exact",
+      "cfitsio": "unsupported int64 tile datatype",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_1/u8",
+      "astropy": "exact",
+      "cfitsio": "unsupported int64 tile datatype",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_2/i1",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_2/u1",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_2/i2",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_2/u2",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_2/i4",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_2/u4",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_2/f4",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_2/f8",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_2/i8",
+      "astropy": "exact",
+      "cfitsio": "unsupported int64 tile datatype",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_2/u8",
+      "astropy": "exact",
+      "cfitsio": "unsupported int64 tile datatype",
+      "maxAbsError": 0
+    },
+    {
+      "case": "RICE_1/i1",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "RICE_1/u1",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "RICE_1/i2",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "RICE_1/u2",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "RICE_1/i4",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "RICE_1/u4",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "RICE_1/f4/NO_DITHER",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0.0084075927734375
+    },
+    {
+      "case": "RICE_1/f4/SUBTRACTIVE_DITHER_1",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0.012486065737903118
+    },
+    {
+      "case": "RICE_1/f4/SUBTRACTIVE_DITHER_2",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0.012485504150390625
+    },
+    {
+      "case": "RICE_1/f8/NO_DITHER",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0.008407346410209016
+    },
+    {
+      "case": "RICE_1/f8/SUBTRACTIVE_DITHER_1",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0.012486447393893485
+    },
+    {
+      "case": "RICE_1/f8/SUBTRACTIVE_DITHER_2",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0.012485123937949538
+    },
+    {
+      "case": "HCOMPRESS_1/u1",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "HCOMPRESS_1/i2",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "HCOMPRESS_1/i4",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "PLIO_1/i4",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_1/special",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_1/blank",
+      "astropy": "exact",
+      "cfitsio": "fitsio returns the scaled BLANK sentinel",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_2/special",
+      "astropy": "exact",
+      "cfitsio": "exact",
+      "maxAbsError": 0
+    },
+    {
+      "case": "GZIP_2/blank",
+      "astropy": "exact",
+      "cfitsio": "fitsio returns the scaled BLANK sentinel",
+      "maxAbsError": 0
+    },
+    {
+      "case": "RICE_1/special",
+      "astropy": "exact",
+      "cfitsio": "fitsio maps gzip fallback infinities to NaN",
+      "maxAbsError": 0
+    },
+    {
+      "case": "RICE_1/blank",
+      "astropy": "exact",
+      "cfitsio": "fitsio returns the scaled BLANK sentinel",
+      "maxAbsError": 0
+    }
+  ]
+}

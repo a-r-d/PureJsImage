@@ -111,6 +111,11 @@ try {
   for (const problem of problems) {
     if (problem.runtime === 'Node.js') run(problemUrl(problem.id), problem.code)
   }
+  run(
+    'FITS channel cutout',
+    readFileSync(join(root, 'examples/recipes/fits-channel.ts'), 'utf8'),
+    true,
+  )
   if (!count) throw new Error('Missing Node.js examples')
   const target = published ? `npm ${docsVersion}` : 'checkout'
   console.log(

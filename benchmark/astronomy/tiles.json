@@ -1,0 +1,288 @@
+{
+  "node": "v24.22.3",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "source": "galaxy.fits/F555W",
+  "region": {
+    "x": 159,
+    "y": 77,
+    "width": 48,
+    "height": 48
+  },
+  "measurements": [
+    {
+      "mode": "IMAGE",
+      "dimensions": [696, 472],
+      "sha256": "5b9d5645906483bb2566046c018953ed29986caeed4b982e7eafd48d1fc524a3",
+      "timings": [
+        {
+          "cold": true,
+          "encodeMs": 622.4624569999996,
+          "regionMs": 147.7075160000004,
+          "decodeMs": 306.8714199999995,
+          "encodeMPs": 0.5277619498263173,
+          "decodeMPs": 1.0705200243150716,
+          "requests": 49,
+          "sourceBytes": 7488,
+          "outputBytes": 662400,
+          "peakRssKiB": 80576
+        },
+        {
+          "cold": false,
+          "encodeMs": 50.833770000001095,
+          "regionMs": 1.5656449999987672,
+          "decodeMs": 340.70735200000126,
+          "encodeMPs": 6.462475633815727,
+          "decodeMPs": 0.9642057856150953,
+          "requests": 49,
+          "sourceBytes": 7488,
+          "outputBytes": 662400,
+          "peakRssKiB": 83136
+        },
+        {
+          "cold": false,
+          "encodeMs": 39.9473109999999,
+          "regionMs": 5.326436999999714,
+          "decodeMs": 298.5153649999993,
+          "encodeMPs": 8.223632374154066,
+          "decodeMPs": 1.1004860671074697,
+          "requests": 49,
+          "sourceBytes": 7488,
+          "outputBytes": 662400,
+          "peakRssKiB": 87104
+        },
+        {
+          "cold": false,
+          "encodeMs": 163.66488300000128,
+          "regionMs": 28.835275999999794,
+          "decodeMs": 121.78105799999867,
+          "encodeMPs": 2.007223504384856,
+          "decodeMPs": 2.697562374601833,
+          "requests": 49,
+          "sourceBytes": 7488,
+          "outputBytes": 662400,
+          "peakRssKiB": 87360
+        }
+      ]
+    },
+    {
+      "mode": "RICE_1",
+      "dimensions": [696, 472],
+      "sha256": "5b9d5645906483bb2566046c018953ed29986caeed4b982e7eafd48d1fc524a3",
+      "timings": [
+        {
+          "cold": true,
+          "encodeMs": 956.116188,
+          "regionMs": 393.1676179999995,
+          "decodeMs": 728.9294019999998,
+          "encodeMPs": 0.3435900407534989,
+          "decodeMPs": 0.4506773894682329,
+          "requests": 4,
+          "sourceBytes": 15665,
+          "outputBytes": 195840,
+          "peakRssKiB": 83188
+        },
+        {
+          "cold": false,
+          "encodeMs": 253.0844390000002,
+          "regionMs": 184.2231410000004,
+          "decodeMs": 359.7790729999997,
+          "encodeMPs": 1.298033183304485,
+          "decodeMPs": 0.9130936862467269,
+          "requests": 4,
+          "sourceBytes": 15665,
+          "outputBytes": 195840,
+          "peakRssKiB": 87796
+        },
+        {
+          "cold": false,
+          "encodeMs": 151.26782600000115,
+          "regionMs": 45.27406699999847,
+          "decodeMs": 264.0438060000015,
+          "encodeMPs": 2.1717242105403,
+          "decodeMPs": 1.2441571910988063,
+          "requests": 4,
+          "sourceBytes": 15665,
+          "outputBytes": 195840,
+          "peakRssKiB": 90100
+        },
+        {
+          "cold": false,
+          "encodeMs": 148.72911600000043,
+          "regionMs": 43.8316190000005,
+          "decodeMs": 186.73127099999874,
+          "encodeMPs": 2.208794140886301,
+          "decodeMPs": 1.759276837996793,
+          "requests": 4,
+          "sourceBytes": 15665,
+          "outputBytes": 195840,
+          "peakRssKiB": 91508
+        }
+      ]
+    },
+    {
+      "mode": "GZIP_1",
+      "dimensions": [696, 472],
+      "sha256": "5b9d5645906483bb2566046c018953ed29986caeed4b982e7eafd48d1fc524a3",
+      "timings": [
+        {
+          "cold": true,
+          "encodeMs": 704.0126330000003,
+          "regionMs": 45.230365999999776,
+          "decodeMs": 672.8370400000003,
+          "encodeMPs": 0.4666279901826703,
+          "decodeMPs": 0.48824898224984736,
+          "requests": 4,
+          "sourceBytes": 20325,
+          "outputBytes": 279360,
+          "peakRssKiB": 93420
+        },
+        {
+          "cold": false,
+          "encodeMs": 1810.6560879999997,
+          "regionMs": 132.5446809999994,
+          "decodeMs": 1549.9933600000004,
+          "encodeMPs": 0.18143257694113804,
+          "decodeMPs": 0.2119441337477729,
+          "requests": 4,
+          "sourceBytes": 20325,
+          "outputBytes": 279360,
+          "peakRssKiB": 101484
+        },
+        {
+          "cold": false,
+          "encodeMs": 1645.1459379999997,
+          "regionMs": 162.08603599999878,
+          "decodeMs": 2221.1607910000002,
+          "encodeMPs": 0.19968562813301008,
+          "decodeMPs": 0.147901044053681,
+          "requests": 4,
+          "sourceBytes": 20325,
+          "outputBytes": 279360,
+          "peakRssKiB": 105324
+        },
+        {
+          "cold": false,
+          "encodeMs": 725.7411630000006,
+          "regionMs": 67.32348099999945,
+          "decodeMs": 428.6758090000003,
+          "encodeMPs": 0.45265725130159074,
+          "decodeMPs": 0.7663413542423612,
+          "requests": 4,
+          "sourceBytes": 20325,
+          "outputBytes": 279360,
+          "peakRssKiB": 109292
+        }
+      ]
+    },
+    {
+      "mode": "GZIP_2",
+      "dimensions": [696, 472],
+      "sha256": "5b9d5645906483bb2566046c018953ed29986caeed4b982e7eafd48d1fc524a3",
+      "timings": [
+        {
+          "cold": true,
+          "encodeMs": 4983.0280569999995,
+          "regionMs": 533.7257329999993,
+          "decodeMs": 2975.496242000001,
+          "encodeMPs": 0.06592617907067909,
+          "decodeMPs": 0.11040578555030818,
+          "requests": 4,
+          "sourceBytes": 18689,
+          "outputBytes": 244800,
+          "peakRssKiB": 92820
+        },
+        {
+          "cold": false,
+          "encodeMs": 1283.3145809999987,
+          "regionMs": 71.07552900000155,
+          "decodeMs": 468.34915199999887,
+          "encodeMPs": 0.25598711716032496,
+          "decodeMPs": 0.7014254186158979,
+          "requests": 4,
+          "sourceBytes": 18689,
+          "outputBytes": 244800,
+          "peakRssKiB": 95380
+        },
+        {
+          "cold": false,
+          "encodeMs": 754.3421369999996,
+          "regionMs": 52.740819999999076,
+          "decodeMs": 796.1057170000022,
+          "encodeMPs": 0.4354946964867749,
+          "decodeMPs": 0.41264871358787025,
+          "requests": 4,
+          "sourceBytes": 18689,
+          "outputBytes": 244800,
+          "peakRssKiB": 98452
+        },
+        {
+          "cold": false,
+          "encodeMs": 636.2827489999981,
+          "regionMs": 63.09682800000155,
+          "decodeMs": 322.93959800000084,
+          "encodeMPs": 0.5162987689298503,
+          "decodeMPs": 1.0172552453601529,
+          "requests": 4,
+          "sourceBytes": 18689,
+          "outputBytes": 244800,
+          "peakRssKiB": 98836
+        }
+      ]
+    },
+    {
+      "mode": "HCOMPRESS_1",
+      "dimensions": [696, 472],
+      "sha256": "5b9d5645906483bb2566046c018953ed29986caeed4b982e7eafd48d1fc524a3",
+      "timings": [
+        {
+          "cold": true,
+          "encodeMs": 1908.2915039999998,
+          "regionMs": 317.9019040000003,
+          "decodeMs": 734.8292259999998,
+          "encodeMPs": 0.17214979960420138,
+          "decodeMPs": 0.4470589742166843,
+          "requests": 4,
+          "sourceBytes": 16567,
+          "outputBytes": 207360,
+          "peakRssKiB": 98972
+        },
+        {
+          "cold": false,
+          "encodeMs": 620.3096830000004,
+          "regionMs": 22.062482000000273,
+          "decodeMs": 303.5672059999997,
+          "encodeMPs": 0.5295935385229184,
+          "decodeMPs": 1.082172229104353,
+          "requests": 4,
+          "sourceBytes": 16567,
+          "outputBytes": 207360,
+          "peakRssKiB": 101276
+        },
+        {
+          "cold": false,
+          "encodeMs": 361.7744990000001,
+          "regionMs": 21.168235999999524,
+          "decodeMs": 714.5451110000004,
+          "encodeMPs": 0.908057369737384,
+          "decodeMPs": 0.4597498393631859,
+          "requests": 4,
+          "sourceBytes": 16567,
+          "outputBytes": 207360,
+          "peakRssKiB": 102300
+        },
+        {
+          "cold": false,
+          "encodeMs": 809.0105640000002,
+          "regionMs": 23.581089000001157,
+          "decodeMs": 562.6102279999996,
+          "encodeMPs": 0.4060663909946174,
+          "decodeMPs": 0.5839069104161403,
+          "requests": 4,
+          "sourceBytes": 16567,
+          "outputBytes": 207360,
+          "peakRssKiB": 103324
+        }
+      ]
+    }
+  ]
+}

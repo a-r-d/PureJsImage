@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
 import sharp from 'sharp'
+import { createCelestialWcs } from '../src/scientific/astronomy/wcs.ts'
 import { openFits } from '../src/scientific/readers/fits.ts'
+import { encodeFitsCompressed } from '../src/scientific/writers/fits.ts'
 
 async function download(page: Page, format: 'PNG' | 'FITS') {
   const pending = page.waitForEvent('download')
@@ -66,6 +68,12 @@ test('guides a spiral arm cutout from RGB to blue and exports the same FITS samp
   const bytes = await download(page, 'FITS')
   const { hdus } = await openFits(bytes)
   expect(hdus[0]).toMatchObject({ dimensions: [288, 196], bitpix: -64 })
+  const sky = createCelestialWcs((await (await openFits(bytes)).openImage(0)).hdu).pixelToSky(
+    144,
+    97,
+  )
+  expect(sky.lon).toBeCloseTo(202.50243, 5)
+  expect(sky.lat).toBeCloseTo(47.22418, 5)
   expect(bytes.readDoubleBE((hdus[0]?.dataByteOffset ?? 0) + (97 * 288 + 144) * 8)).toBe(938)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await page.getByRole('button', { name: 'Full galaxy' }).click()
@@ -108,6 +116,33 @@ test('opens gzip-wrapped Rice tiles, exports a selected plane and distinguishes 
     Array.from({ length: 35 }, (_, i) => (i + 35) * 11 - 452),
   )
   expect(requests).toEqual([])
+})
+
+test('opens lossless HCOMPRESS images and PLIO masks and exports their values', async ({
+  page,
+}) => {
+  await page.goto('/astronomy/')
+  await expect(page.locator('#sky-fits')).toBeEnabled()
+  for (const compression of ['HCOMPRESS_1', 'PLIO_1'] as const) {
+    const width = compression === 'HCOMPRESS_1' ? 9 : 11
+    const values = Int32Array.from({ length: width * 7 }, (_, i) =>
+      compression === 'HCOMPRESS_1' ? i - 40 : i % 3,
+    )
+    const bytes = await encodeFitsCompressed({ dimensions: [width, 7], values, compression })
+    await page.locator('#sky-file').setInputFiles({
+      name: 'field.fits.fz',
+      mimeType: 'application/fits',
+      buffer: Buffer.from(bytes),
+    })
+    await expect(page.locator('#sky-info')).toContainText(`${width} × 7`)
+    const saved = await download(page, 'FITS')
+    const hdu = (await openFits(saved)).hdus[0]
+    if (!hdu) throw new Error('Missing FITS export')
+    expect(hdu.dimensions).toEqual([width, 7])
+    expect(Array.from(values, (_, i) => saved.readDoubleBE(hdu.dataByteOffset + i * 8))).toEqual([
+      ...values,
+    ])
+  }
 })
 
 test('rejects invalid data and reads an ASDF cube and XISF components locally', async ({
@@ -173,6 +208,21 @@ test('keeps astronomy and FITS instructions in the reading column and code insid
       page.getByRole('navigation', { name: 'Astronomy' }).locator('a[aria-current="page"]'),
     ).toHaveCount(1)
     await page.setViewportSize({ width: 375, height: 800 })
+    if (guide === 'astronomy') {
+      await expect(article.locator('#spectrum')).toBeVisible()
+      await article.getByText('View the full example').click()
+      await expect(article.locator('details pre code')).toContainText('encodeFitsCutout')
+    }
+    const examples = article.locator('pre')
+    await expect(examples).toHaveCount(6)
+    await expect(article.getByRole('button', { name: /^Copy / })).toHaveCount(6)
+    for (const example of await examples.all()) {
+      const colors = await example
+        .locator('code span')
+        .evaluateAll((tokens) => new Set(tokens.map((token) => getComputedStyle(token).color)).size)
+      expect(colors).toBeGreaterThan(1)
+      expect(await example.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
+    }
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(375)

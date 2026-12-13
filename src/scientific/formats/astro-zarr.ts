@@ -161,12 +161,10 @@ const skyDataset = (
   })
 }
 
-export const openAstroZarr = async (
+export const openSkyStore = async (
   context: Readonly<ScientificOpenContext>,
-  reader: ScientificReaderDescriptor,
-  arrayPath: string,
   limits: Readonly<AstroZarrLimits>,
-): Promise<ScientificDocument> => {
+) => {
   const { primary, companions, signal } = context
   throwIfAborted(signal)
   if (companions === undefined)
@@ -203,6 +201,22 @@ export const openAstroZarr = async (
     if (group.ome !== undefined || group.multiscales !== undefined || group.omero !== undefined) {
       throw unsupportedOperation('Astronomy Zarr does not interpret OME or multiscale groups')
     }
+    return { store, format, group }
+  } catch (error) {
+    await store.close()
+    throw error
+  }
+}
+
+export const openAstroZarr = async (
+  context: Readonly<ScientificOpenContext>,
+  reader: ScientificReaderDescriptor,
+  arrayPath: string,
+  limits: Readonly<AstroZarrLimits>,
+): Promise<ScientificDocument> => {
+  const { signal } = context
+  const { store, format, group } = await openSkyStore(context, limits)
+  try {
     const image = await store.openArray(arrayPath, signal)
     const unit = arrayUnit(image)
     const variable =

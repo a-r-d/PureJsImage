@@ -1,0 +1,9 @@
+{
+  "units": "d",
+  "scale": "utc",
+  "format": "mjd",
+  "type": "time",
+  "_ARRAY_DIMENSIONS": [
+    "time"
+  ]
+}

@@ -6,8 +6,9 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { createImageLibrary } from 'purejsimage'
 import { pngCodec } from 'purejsimage/codecs/png'
 import { createScientificLibrary, renderScientificPlane } from 'purejsimage/scientific'
+import { celestialFitsHeader, createCelestialWcs } from 'purejsimage/scientific/astronomy'
 import { createScientificPathContext } from 'purejsimage/scientific/node'
-import { fitsReader } from 'purejsimage/scientific/readers/fits'
+import { fitsReader, openFits } from 'purejsimage/scientific/readers/fits'
 import { encodeFits } from 'purejsimage/scientific/writers/fits'
 
 const science = createScientificLibrary({ readers: [fitsReader] })
@@ -18,9 +19,11 @@ await mkdir('.tmp/astronomy-example', { recursive: true })
 const region = { x: 48, y: 48, width: 448, height: 384 }
 const { width, height } = region
 const expected = createHash('sha256')
-const input = await science.open(
-  await createScientificPathContext('docs-astro/public/fixtures/astronomy/galaxy.fits'),
+const context = await createScientificPathContext(
+  'docs-astro/public/fixtures/astronomy/galaxy.fits',
 )
+const input = await science.open(context)
+const original = (await (await openFits(context.primary.source)).openImage(0)).hdu
 try {
   const primary = input.datasets[0]
   assert(primary)
@@ -45,9 +48,13 @@ try {
     dimensions: [width, height],
     sampleType: 'uint16',
     blocks: checkedStrips(),
-    // Only the specified metadata is written. Omit the cube's WCS because
-    // a crop needs new reference pixels and this image has no filter axis.
-    header: { OBJECT: 'Whirlpool Galaxy (M51)', FILTER: 'F555W' },
+    // Move the reference pixel with the crop and omit the filter axis.
+    header: {
+      ...celestialFitsHeader(original, region),
+      OBJECT: 'Whirlpool Galaxy (M51)',
+      FILTER: 'F555W',
+    },
+    checksum: true,
     comments: [
       'NASA, ESA, S. Beckwith (STScI), and the Hubble Heritage Team',
       '(STScI/AURA) via MAST. https://archive.stsci.edu/prepds/m51/',
@@ -61,8 +68,14 @@ try {
 }
 
 // Reopen the file and compare every decoded sample before applying a palette.
-const saved = await science.open(await createScientificPathContext(`${output}.fits`))
+const savedContext = await createScientificPathContext(`${output}.fits`)
+const saved = await science.open(savedContext)
 try {
+  const cutout = await (await openFits(savedContext.primary.source)).openImage(0)
+  assert.deepEqual(
+    createCelestialWcs(cutout.hdu).pixelToSky(0, 0),
+    createCelestialWcs(original).pixelToSky(region.x, region.y),
+  )
   const primary = saved.datasets[0]
   assert(primary)
   const image = await saved.openDataset(primary.id)

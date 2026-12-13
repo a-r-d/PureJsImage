@@ -1,0 +1,8 @@
+{
+  "doppler_type": "radio",
+  "type": "doppler",
+  "units": "m/s",
+  "_ARRAY_DIMENSIONS": [
+    "frequency"
+  ]
+}

@@ -1,0 +1,75 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro'
+import '../../styles/sky-hubble.css'
+
+const filters = ['F814W', 'F555W', 'F435W']
+---
+
+<SiteLayout title="Build a Hubble color image of M51 | PureJsImage" description="Align three Hubble observations, assign colors, inspect original measurements and save PNG or floating-point FITS in your browser." canonical="https://purejsimage.com/astronomy/hubble/" current="astronomy/" analytics={false} noReferrer>
+  <main id="main" class="container hubble">
+    <header>
+      <p class="eyebrow"><a href="/astronomy/">Astronomy</a> / Hubble · Advanced Camera for Surveys</p>
+      <h1>Build a Hubble color image</h1>
+      <p>Three filters reveal different parts of the Whirlpool Galaxy. Try putting blue light in the red channel, then inspect the same pixel in each exposure.</p>
+    </header>
+    <section class="h-lab" aria-label="Whirlpool Galaxy color lab">
+      <div class="h-stage">
+        <div class="h-view">
+          <canvas id="h-image" width="384" height="320" role="img" aria-label="M51 core. Select a pixel with the pointer or use the arrow keys." tabindex="0"></canvas>
+          <div id="h-marker" hidden></div>
+          <span class="h-scale" aria-hidden="true">10″</span>
+        </div>
+        <div class="h-info"><strong>M51 <span>/</span> NGC 5194</strong><span id="h-status" role="status">Opening three FITS cutouts…</span></div>
+      </div>
+      <fieldset disabled id="h-controls" aria-label="Color and alignment controls">
+        <div class="h-heading"><h2>Channel mixer</h2><button id="h-reset" type="button">Reset</button></div>
+        {['Red', 'Green', 'Blue'].map((channel, i) => (
+          <label class="h-channel">
+            <span class="h-dot"></span>{channel}
+            <select id={`h-chan-${i}`}>{filters.map((filter, n) => <option value={n} selected={n === i}>{filter}</option>)}</select>
+          </label>
+        ))}
+        <label class="h-check"><input id="h-align" type="checkbox" checked /> Align on the F555W sky grid</label>
+        <div class="h-adjust">
+          <label for="h-bright">Brightness <output id="h-bright-val" for="h-bright"></output></label>
+          <input id="h-bright" type="range" min="-3" max="3" value="0" step="0.1" />
+          <label for="h-q">Asinh stretch <output id="h-q-val" for="h-q"></output></label>
+          <input id="h-q" type="range" min="0" max="30" value="8" />
+        </div>
+        <div class="h-buttons">
+          <button id="h-png" type="button">Save PNG</button>
+          <button id="h-fits" type="button">Save FITS</button>
+        </div>
+        <p>PNG saves the colors you see. FITS saves all three filter planes with their current alignment and no stretch.</p>
+      </fieldset>
+    </section>
+    <section class="h-samples" aria-label="Inspect measurements">
+      <div class="h-heading"><h2>Pixel inspector</h2><output id="h-location" for="h-image"></output></div>
+      <div class="h-table">
+        <table>
+          <thead><tr><th>Filter</th><th>Original</th><th>On F555W grid</th></tr></thead>
+          <tbody>{filters.map((filter, i) => (
+            <tr>
+              <th scope="row"><a href={`/fixtures/astronomy/m51-${filter.toLowerCase()}.fits`} download title={`Download ${filter} cutout`}>{filter}</a></th>
+              <td id={`h-raw-${i}`}></td><td id={`h-mapped-${i}`}></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <p>Click a pixel or focus the image and use the arrow keys. Positions count from 1 at the lower left. The original column shows the same array index in each file. The aligned column samples the same sky position. The archive headers give the unit as electrons.</p>
+    </section>
+    <article>
+      <h2>What makes the colors?</h2>
+      <p><a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy-reprojection.md">Align images on a common sky grid in TypeScript</a> or <a href="/scientific/astronomy/#processing">explore other workflows</a>.</p>
+      <p>Hubble recorded near-infrared (F814W), visible (F555W) and blue (F435W) light in separate images. Dust lanes look darker in blue. Choose F435W for all three channels to see them in grayscale.</p>
+      <p>Each filter has a slightly different sky grid. The browser uses <code>reprojectSky</code> to interpolate the two outer bands onto F555W with bilinear weights. The preview uses the first and 99th percentiles of each band to balance the intensities and applies <code>luptonRgb</code> to stretch the shared brightness. Set the stretch to zero for a linear view. Bilinear alignment does not preserve integrated flux. Turn alignment off to export the original samples.</p>
+      <p>These are 384 × 320 excerpts at 0.2 arcseconds per pixel. The original floating-point samples are unchanged. We use the declared TAN grid and omit distortion terms without a SIP axis label. For astrometry and calibrated measurements use the <a href="https://archive.stsci.edu/prepds/m51/">MAST archive products</a>.</p>
+      <p class="h-credit">NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA), via MAST. Cropped and color mapped under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+    </article>
+    <noscript>Enable JavaScript to combine the images. The filter links download each original cutout.</noscript>
+  </main>
+  <script>
+    import { startHubble } from '../../scripts/sky-hubble.ts'
+    startHubble()
+  </script>
+</SiteLayout>

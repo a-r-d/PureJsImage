@@ -206,7 +206,10 @@ try {
     'dist/scientific/readers/asdf.js',
     'dist/scientific/readers/xisf.js',
     'dist/scientific/readers/astro-zarr.js',
+    'dist/scientific/writers/asdf.js',
+    'dist/scientific/writers/xisf.js',
     'dist/scientific/writers/fits.js',
+    'dist/scientific/astronomy/index.js',
     'dist/scientific/fits-tan.js',
     'dist/scientific/readers/gsf.js',
     'dist/scientific/readers/mrc.js',
@@ -430,7 +433,10 @@ export { fitsReader } from 'purejsimage/scientific/readers/fits'
 export { asdfReader } from 'purejsimage/scientific/readers/asdf'
 export { xisfReader } from 'purejsimage/scientific/readers/xisf'
 export { astroZarrReader } from 'purejsimage/scientific/readers/astro-zarr'
+export { encodeAsdf } from 'purejsimage/scientific/writers/asdf'
+export { encodeXisf } from 'purejsimage/scientific/writers/xisf'
 export { encodeFits, writeFits } from 'purejsimage/scientific/writers/fits'
+export { fitsTileDecoders, openXradioImage, astroPlane, asAstroSource, createCelestialWcs, reprojectSky, mosaicSky, registerStars, stackFrames, aperturePhotometry, fitsSpectralCube, spectralMoments, luptonRgb, openSer, projectHips } from 'purejsimage/scientific/astronomy'
 export { createFitsTanProjection } from 'purejsimage/scientific/fits-tan'
 export { mrcReader } from 'purejsimage/scientific/readers/mrc'
 export { jpegReader } from 'purejsimage/scientific/readers/jpeg'

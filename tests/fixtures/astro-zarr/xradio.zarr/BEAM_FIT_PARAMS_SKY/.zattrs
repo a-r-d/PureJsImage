@@ -1,0 +1,11 @@
+{
+  "type": "beam_fit_params_sky",
+  "units": "rad",
+  "coordinates": "velocity",
+  "_ARRAY_DIMENSIONS": [
+    "time",
+    "frequency",
+    "polarization",
+    "beam_params_label"
+  ]
+}

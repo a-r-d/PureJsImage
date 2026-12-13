@@ -1,0 +1,196 @@
+{
+  "initial": [
+    {
+      "node": "v24.22.3",
+      "name": "8bit_mono.ser",
+      "hash": "8214442ce5d93ccd5118429081dd027e44f1603d645b5f394c16b19e9e0dbbb5",
+      "width": 968,
+      "height": 608,
+      "utc": "2019-02-17T20:52:36.7990000Z",
+      "frameCount": 20,
+      "region": {
+        "ms": 1.7116920000007667,
+        "readBytes": 986,
+        "calls": 22
+      },
+      "rankMs": 1337.2393139999986,
+      "stackMs": 12918.915934000002,
+      "readBytes": 14770970,
+      "calls": 6658,
+      "shifts": [
+        {
+          "index": 10,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "index": 11,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "index": 9,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "index": 4,
+          "dx": 0,
+          "dy": -2
+        },
+        {
+          "index": 8,
+          "dx": 0,
+          "dy": 0
+        }
+      ],
+      "verifiedPixels": 588544,
+      "maxRSS": 119844
+    },
+    {
+      "node": "v24.22.3",
+      "name": "16bit_mono.ser",
+      "hash": "43820987b37e545ebb2c3fa724699e3dbb70835a474400f3cadcaa53544f8aa0",
+      "width": 432,
+      "height": 650,
+      "utc": "2018-05-24T21:52:25.0490000Z",
+      "frameCount": 20,
+      "region": {
+        "ms": 126.14866499999698,
+        "readBytes": 1786,
+        "calls": 22
+      },
+      "rankMs": 5183.783596000005,
+      "stackMs": 5693.000219999994,
+      "readBytes": 14154962,
+      "calls": 1885,
+      "shifts": [
+        {
+          "index": 13,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "index": 10,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "index": 11,
+          "dx": 0,
+          "dy": -1
+        },
+        {
+          "index": 9,
+          "dx": -1,
+          "dy": 0
+        },
+        {
+          "index": 14,
+          "dx": 1,
+          "dy": 0
+        }
+      ],
+      "verifiedPixels": 280800,
+      "maxRSS": 131748
+    }
+  ],
+  "verified": [
+    {
+      "node": "v24.22.3",
+      "name": "8bit_mono.ser",
+      "hash": "8214442ce5d93ccd5118429081dd027e44f1603d645b5f394c16b19e9e0dbbb5",
+      "sampleHash": "9becb44dac8fdebcd05789096bc998ca5cd3598d1a7138eab86d20b7657b29c4",
+      "width": 968,
+      "height": 608,
+      "utc": "2019-02-17T20:52:36.7990000Z",
+      "frameCount": 20,
+      "region": {
+        "ms": 241.3181839999961,
+        "readBytes": 986,
+        "calls": 22
+      },
+      "rankMs": 1484.6614760000011,
+      "stackMs": 13005.835836999999,
+      "readBytes": 14770970,
+      "calls": 6658,
+      "shifts": [
+        {
+          "index": 10,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "index": 11,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "index": 9,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "index": 4,
+          "dx": 0,
+          "dy": -2
+        },
+        {
+          "index": 8,
+          "dx": 0,
+          "dy": 0
+        }
+      ],
+      "verifiedPixels": 588544,
+      "maxRSS": 125208
+    },
+    {
+      "node": "v24.22.3",
+      "name": "16bit_mono.ser",
+      "hash": "43820987b37e545ebb2c3fa724699e3dbb70835a474400f3cadcaa53544f8aa0",
+      "sampleHash": "2468baef4f2f1a307418e2722e6fe6cbab5e3f129e23d1ee8601fd8190cd6506",
+      "width": 432,
+      "height": 650,
+      "utc": "2018-05-24T21:52:25.0490000Z",
+      "frameCount": 20,
+      "region": {
+        "ms": 28.90933500000392,
+        "readBytes": 1786,
+        "calls": 22
+      },
+      "rankMs": 5507.4518309999985,
+      "stackMs": 3340.2801180000097,
+      "readBytes": 14154962,
+      "calls": 1885,
+      "shifts": [
+        {
+          "index": 13,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "index": 10,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "index": 11,
+          "dx": 0,
+          "dy": -1
+        },
+        {
+          "index": 9,
+          "dx": -1,
+          "dy": 0
+        },
+        {
+          "index": 14,
+          "dx": 1,
+          "dy": 0
+        }
+      ],
+      "verifiedPixels": 280800,
+      "maxRSS": 137960
+    }
+  ]
+}

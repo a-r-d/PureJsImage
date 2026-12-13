@@ -604,6 +604,19 @@
         "tests/fits-tiles.test.ts",
         "tests/fits-tables.test.ts",
         "tests/fits-writer.test.ts",
+        "tests/fits-writing.test.ts",
+        "tests/fits-tile-writer.test.ts",
+        "tests/fits-plio.test.ts",
+        "tests/fits-hcompress.test.ts",
+        "tests/astronomy-wcs.test.ts",
+        "tests/astronomy-reproject.test.ts",
+        "tests/astronomy-frame.test.ts",
+        "tests/astronomy-stack.test.ts",
+        "tests/astronomy-measurements.test.ts",
+        "tests/astronomy-display.test.ts",
+        "browser-tests/astronomy.pw.ts",
+        "browser-tests/astronomy-stack.pw.ts",
+        "browser-tests/astronomy-workflows.pw.ts",
         "browser-tests/astronomy-formats.pw.ts",
         "browser-tests/scientific.pw.ts"
       ],
@@ -620,11 +633,23 @@
       "packageExport": "purejsimage/scientific/readers/asdf",
       "extensions": ["asdf"],
       "mediaTypes": ["application/x-asdf"],
-      "resourceModel": "single",
+      "resourceModel": "companion-set",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "evidence": ["tests/asdf-reader.test.ts", "browser-tests/astronomy-formats.pw.ts"],
-      "fixtures": ["tests/fixtures/asdf/observations.asdf"]
+      "evidence": [
+        "tests/asdf-reader.test.ts",
+        "tests/asdf-arrays.test.ts",
+        "browser-tests/astronomy-workflows.pw.ts",
+        "browser-tests/astronomy-formats.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/asdf/observations.asdf",
+        "tests/fixtures/asdf/bzp2.asdf",
+        "tests/fixtures/asdf/zlib.asdf",
+        "tests/fixtures/asdf/lz4.asdf",
+        "tests/fixtures/asdf/views.asdf",
+        "tests/fixtures/asdf/external.asdf"
+      ]
     },
     {
       "id": "purejsimage/xisf",
@@ -636,7 +661,13 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": true,
-      "evidence": ["tests/xisf.test.ts", "browser-tests/astronomy-formats.pw.ts"],
+      "evidence": [
+        "tests/xisf.test.ts",
+        "tests/xisf-writing.test.ts",
+        "browser-tests/astronomy-workflows.pw.ts",
+        "browser-tests/astronomy-stack.pw.ts",
+        "browser-tests/astronomy-formats.pw.ts"
+      ],
       "fixtures": ["tests/fixtures/xisf/uint16-rgb-zlib.xisf"]
     },
     {
@@ -649,8 +680,15 @@
       "resourceModel": "directory-like",
       "datasetKinds": ["image", "volume", "spectrum-image"],
       "directRangeReads": true,
-      "evidence": ["tests/astro-zarr.test.ts", "browser-tests/astronomy-formats.pw.ts"],
-      "fixtures": ["tests/fixtures/astro-zarr/equatorial.zarr/zarr.json"]
+      "evidence": [
+        "tests/astro-zarr.test.ts",
+        "tests/astronomy-xradio.test.ts",
+        "browser-tests/astronomy-formats.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/astro-zarr/equatorial.zarr/zarr.json",
+        "tests/fixtures/astro-zarr/xradio.zarr/.zgroup"
+      ]
     },
     {
       "id": "purejsimage/mrc",

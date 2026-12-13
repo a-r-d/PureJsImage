@@ -4,9 +4,18 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Write FITS tables and compressed tiles, check HDU integrity and export coordinate-aware cutouts.
+- Align and stack astronomical exposures, reproject sky measurements, measure stellar flux,
+  extract spectra and explore HEALPix, HiPS, XRADIO and planetary SER data through explicit imports.
+- Read additional XISF and ASDF data and write selected numeric arrays. Try the new workflows
+  in the [astronomy viewer](https://purejsimage.com/astronomy/).
+
 ### Testing, CI and docs
 
-- Test that the thumbnail endpoint answers `Upload interrupted` and keeps the cause out of the response when the upload body throws after its last byte.
+- Test that the thumbnail endpoint returns HTTP 400 and `Upload interrupted` without
+  exposing the underlying error when an upload fails after the last byte.
 
 ## [0.22.0] - 2026-12-13
 

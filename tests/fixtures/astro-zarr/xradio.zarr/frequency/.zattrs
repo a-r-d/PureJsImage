@@ -1,0 +1,35 @@
+{
+  "frame": "LSRK",
+  "observer": "lsrk",
+  "reference_frequency": {
+    "attrs": {
+      "units": "Hz",
+      "observer": "lsrk",
+      "type": "spectral_coord"
+    },
+    "data": 1001000000.0,
+    "dims": []
+  },
+  "rest_frequencies": {
+    "data": 1001000000.0,
+    "dims": [],
+    "attrs": {
+      "units": "Hz",
+      "type": "quantity"
+    }
+  },
+  "rest_frequency": {
+    "data": 1001000000.0,
+    "dims": [],
+    "attrs": {
+      "units": "Hz",
+      "type": "quantity"
+    }
+  },
+  "type": "spectral_coord",
+  "units": "Hz",
+  "wave_units": "mm",
+  "_ARRAY_DIMENSIONS": [
+    "frequency"
+  ]
+}

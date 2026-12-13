@@ -1,0 +1,107 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro'
+---
+<SiteLayout title="FITS spectral cube viewer | PureJsImage" description="Measure spectra and export integrated maps from your own FITS cube or a 53-channel observation of L1448 in your browser." canonical="https://purejsimage.com/astronomy/cube/" current="astronomy/" analytics={false} noReferrer>
+<main id="main" class="container cube">
+  <header>
+    <a href="/astronomy/">← Astronomy</a>
+    <p class="cube-label">Astronomy · FITS spectral cubes</p>
+    <h1>Measure a spectrum in a FITS cube</h1>
+    <p>Pick a point on the L1448 cloud to see how the gas moves, or open a cube from your computer. Your files stay in this tab.</p>
+  </header>
+  <section class="source" aria-label="FITS input">
+    <label>Open a local cube<input type="file" id="local" accept=".fits,.fit,.fts,.fz,.gz"/></label>
+    <label>Image<select id="hdu"></select></label>
+    <label>Spectral axis<select id="axis"></select></label>
+    <label id="fixed-label" hidden><span id="extra">Other axis index</span><input id="fixed" type="number" value="0" min="0" step="1" required/></label>
+    <label>Coordinate unit<select id="unit"></select></label>
+  </section>
+  <p id="status" role="status">Reading L1448 from the Astropy data archive (2.34 MB)…</p>
+  <div class="instrument">
+    <section>
+      <div class="viewport" id="viewport">
+        <canvas id="map" width="525" height="525" tabindex="0" aria-label="Spectral map. Click or use arrow keys to select a pixel."></canvas>
+        <span id="target" hidden></span>
+      </div>
+      <div class="legend"><span id="min"></span><i></i><span id="max"></span></div>
+      <p id="pixel" aria-live="polite"></p>
+    </section>
+    <section>
+      <div class="top">
+        <label>Map
+          <select id="mode">
+            <option value="channel">Single channel</option>
+            <option value="moment0">Integrated intensity · M0</option>
+            <option value="moment1">Centroid · M1</option>
+            <option value="moment2">Variance · M2</option>
+            <option value="mean">Channel average</option>
+          </select>
+        </label>
+        <button id="save" disabled>Save FITS</button>
+      </div>
+      <label>Channel <output id="velocity"></output>
+        <input id="channel" type="range" min="0" max="52" value="25" />
+      </label>
+      <div class="top">
+        <label>First channel <input type="number" min="0" max="52" value="0" id="first"/></label>
+        <label>Last channel <input type="number" min="0" max="52" value="52" id="last"/></label>
+      </div>
+      <h2>Aperture spectrum</h2>
+      <label>Radius <output id="radius-label">One pixel</output>
+        <input type="range" min="0" max="10" value="0" step="0.5" id="radius"/>
+      </label>
+      <canvas id="spectrum" width="760" height="280" aria-label="Summed intensity by spectral coordinate"></canvas>
+      <p id="sum"></p>
+    </section>
+  </div>
+  <aside>
+    <h2>Which cubes can I open?</h2>
+    <p>Choose a 3D or 4D FITS image with a separate linear frequency, wavelength or velocity axis. For a fourth axis such as Stokes, choose one index. The unit selector rescales coordinates and moments within the same physical quantity. It keeps the original reference frame.</p>
+    <p>Use up to 32 MiB per file, 2,048 channels and 2,048 pixels per side. The viewer caches up to 6,291,456 samples with at most 1,048,576 pixels per map. For larger observations, <a href="/scientific/astronomy/#spectrum">read a region in code</a>.</p>
+    <h2>Reading the map</h2>
+    <p><a href="/scientific/astronomy/#spectrum">Extract a spectrum in Node.js</a> or <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy.md#measure-a-spectrum">calculate these maps from the same L1448 file</a>.</p>
+    <p>In the L1448 example, velocities use the optical convention in the local standard of rest (LSRK). Each bin spans 66.42361 m/s. This <a href="https://github.com/astropy/astropy-data/tree/gh-pages/l1448">Astropy example cube</a> has no brightness unit. The chart shows the sum of the samples inside the aperture, including partial pixels. A radius of zero selects one pixel.</p>
+    <p>The highlighted range includes both endpoints. Maps include negative intensities, so noisy regions can have negative second moments or centroids outside the range. No continuum subtraction, clipping or beam correction is applied. Color limits use a sampled ZScale estimate. The exported FITS keeps the map values and the supported sky grid on axes 1 and 2. The status warns if the grid is unavailable. HISTORY records the selected channels and coordinate step.</p>
+  </aside>
+</main>
+<script>
+  import { startCube } from '../../scripts/astro-cube.ts'
+  startCube()
+</script>
+</SiteLayout>
+
+<style>
+  .cube {padding-block: 2.75rem 5rem;max-width: 1120px}
+  header, aside {max-width: 75ch}
+  .cube-label {margin-top: 1.35rem;color: var(--muted);letter-spacing:.12em;font: 600 .82rem monospace}
+  h1 {font-size:clamp(2.1rem,5vw,3.5rem);line-height:1.08;letter-spacing:-.04em;margin:.4em 0}
+  h2 {font-size:1.15rem;margin:1.35em 0 .6em}
+  .instrument {display:grid;grid-template-columns:1.08fr 1fr;gap:clamp(1.5rem,4vw,3.75rem);margin-block:2rem;background:#0f202c;color:#eef9ff;padding:clamp(1rem,3vw,2.1rem);border-radius:16px}
+  .viewport {margin-inline:auto;position:relative;overflow:hidden;border-radius:6px;background:#071118}
+  .source {display:flex;gap:1rem;flex-wrap:wrap;align-items:end;margin:1.5rem 0 1rem}
+  .source [hidden] {display:none}
+  .source label {color:var(--muted);flex:1 1 9rem}
+  .source label:first-child {flex-basis:16rem}
+  .source input[type=file] {display:block;width:100%;padding:.45rem 0}
+  .source input::file-selector-button {background:#77edd0;color:#0f202c;border:0;padding:.6rem;border-radius:.4rem;cursor:pointer}
+  .instrument section {min-width:0}
+  #status {color:var(--muted);font-size:.95rem}
+  #target {position:absolute;border-radius:50%;border:1.5px solid white;box-shadow:0 0 0 1px #0009;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none}
+  .instrument canvas {display:block;width:100%}
+  #map {cursor:crosshair;image-rendering:pixelated}
+  .top,.legend {display:flex;justify-content:space-between;align-items:end;gap:.7rem}
+  .legend {font:.78rem monospace;align-items:center;margin:.9rem 0}
+  .legend i {flex:1;height:6px;border-radius:2px;background:linear-gradient(to right,#440154,#31688e,#35b779,#fde725)}
+  label {display:block;color:#acd1df;font-size:.88rem;min-width:0}
+  output {float:right;color:white;font: .93rem monospace}
+  .top {margin-bottom:1rem}
+  .top label {flex:1}
+  select,input[type=number],button {display:block;width:100%;background:#183647;color:white;font:inherit;border:1px solid #396072;border-radius:.4rem;padding:.58rem;margin-top:.35rem;min-height:2.7rem}
+  button {background:#7be5ca;color:#0f202c;font-weight:650;width:auto;cursor:pointer;padding-inline:1rem}
+  button:disabled {opacity:.5;cursor:wait}
+  input[type=range] {display:block;width:100%;margin:.7rem 0 1.1rem;accent-color:#73e4ca}
+  #pixel,#sum {font: .9rem/1.6 monospace;color:#d5f4ff}
+  #spectrum {background:#091823;border-radius:6px}
+
+  @media(max-width:800px){.instrument{grid-template-columns:1fr}.top{flex-wrap:wrap}}
+</style>

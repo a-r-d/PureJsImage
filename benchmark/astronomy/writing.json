@@ -1,0 +1,30 @@
+{
+  "node": "v24.22.3",
+  "sourceBytes": 1975680,
+  "requests": 84,
+  "bytes": 23962,
+  "elapsedMs": 94.092807,
+  "cutoutBytes": 28800,
+  "mixedBytes": 23040,
+  "oracle": {
+    "astropy": "8.0.3",
+    "fitsio": "1.4.2",
+    "cfitsio": "4.060",
+    "checkedHDUs": 5,
+    "wcsMaxAbsoluteError": 0
+  },
+  "remote": {
+    "url": "https://purejsimage.com/fixtures/astronomy/galaxy.fits",
+    "probeMs": 974.5572709999997,
+    "totalMs": 1961.157376,
+    "requests": 4,
+    "bytesFetched": 786433,
+    "transferBytes": 786433,
+    "uniqueBytes": 786432,
+    "cacheHits": 81,
+    "cacheBytes": 786432,
+    "coalescedConsumers": 0,
+    "abortedConsumers": 0,
+    "matchedBytes": 28800
+  }
+}

@@ -1,0 +1,202 @@
+{
+  "node": "v24.22.3",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "region": {
+    "x": 48,
+    "y": 48,
+    "width": 448,
+    "height": 384
+  },
+  "hash": "3f97611a1d3ee25a7b411f5d9838e842efb02c12d8dd8c17b0df1e359e4e7b6b",
+  "runs": [
+    {
+      "openMs": 72.41632800000116,
+      "firstBlockMs": 118.03030600000056,
+      "elapsedMs": 354.78773700000056,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 77372
+    },
+    {
+      "openMs": 0.8796889999994164,
+      "firstBlockMs": 1.34192400000029,
+      "elapsedMs": 107.46846899999946,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 79804
+    },
+    {
+      "openMs": 0.5622449999991659,
+      "firstBlockMs": 6.987526999999318,
+      "elapsedMs": 69.9763469999998,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 80188
+    },
+    {
+      "openMs": 17.134122000001298,
+      "firstBlockMs": 19.613713000000644,
+      "elapsedMs": 77.9806239999998,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 81724
+    },
+    {
+      "openMs": 0.5555260000000999,
+      "firstBlockMs": 23.434016000001066,
+      "elapsedMs": 124.22427400000015,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 84412
+    },
+    {
+      "openMs": 17.00130999999965,
+      "firstBlockMs": 17.59778600000027,
+      "elapsedMs": 76.3963019999992,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 84412
+    },
+    {
+      "openMs": 18.50763999999981,
+      "firstBlockMs": 18.86674200000016,
+      "elapsedMs": 75.16442000000097,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 84412
+    },
+    {
+      "openMs": 0.48084300000118674,
+      "firstBlockMs": 0.7563840000002529,
+      "elapsedMs": 36.971542000001136,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 84412
+    },
+    {
+      "openMs": 11.615635000000111,
+      "firstBlockMs": 13.154274000000441,
+      "elapsedMs": 183.2560709999998,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 85436
+    },
+    {
+      "openMs": 52.29968799999915,
+      "firstBlockMs": 52.64911799999936,
+      "elapsedMs": 95.20959000000039,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 85564
+    },
+    {
+      "openMs": 2.9266829999996844,
+      "firstBlockMs": 3.2383439999994152,
+      "elapsedMs": 50.47765999999865,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 85564
+    },
+    {
+      "openMs": 0.3873639999983425,
+      "firstBlockMs": 0.6623799999997573,
+      "elapsedMs": 46.3690289999995,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 85564
+    },
+    {
+      "openMs": 0.4406519999993179,
+      "firstBlockMs": 0.7382499999985157,
+      "elapsedMs": 65.03593099999853,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 85564
+    },
+    {
+      "openMs": 21.60221100000126,
+      "firstBlockMs": 21.94422400000076,
+      "elapsedMs": 55.570128000001205,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 85564
+    },
+    {
+      "openMs": 25.701065999999628,
+      "firstBlockMs": 26.001123000000007,
+      "elapsedMs": 49.213228999999046,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 85564
+    },
+    {
+      "openMs": 0.45024799999919196,
+      "firstBlockMs": 40.648441999999704,
+      "elapsedMs": 88.79216799999995,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 85948
+    },
+    {
+      "openMs": 0.4360020000003715,
+      "firstBlockMs": 0.7991789999996399,
+      "elapsedMs": 66.96862300000066,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 86204
+    },
+    {
+      "openMs": 0.4798580000006041,
+      "firstBlockMs": 0.7649799999999232,
+      "elapsedMs": 91.8150370000003,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 86204
+    },
+    {
+      "openMs": 14.76719900000171,
+      "firstBlockMs": 15.172794000000067,
+      "elapsedMs": 45.00632500000029,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 86204
+    },
+    {
+      "openMs": 29.372878000000128,
+      "firstBlockMs": 29.71440099999927,
+      "elapsedMs": 58.01977799999986,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 86204
+    },
+    {
+      "openMs": 9.340680999999677,
+      "firstBlockMs": 9.658474999998361,
+      "elapsedMs": 62.906927999998516,
+      "sourceBytes": 346944,
+      "reads": 385,
+      "outputBytes": 348480,
+      "peakRssKiB": 86204
+    }
+  ]
+}

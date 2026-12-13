@@ -1,0 +1,85 @@
+{
+  "node": "v24.22.3",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "source": "generated Float32, no I/O",
+  "tasks": [
+    {
+      "method": "mean",
+      "side": 512,
+      "count": 9,
+      "reads": 36,
+      "bytes": 9437184,
+      "largestTile": 262144,
+      "firstTileMs": 903.2420309999998,
+      "totalMs": 2975.9234730000007,
+      "sourceMiBPerSecond": 3.0242713166703794,
+      "maxAbsoluteError": 0,
+      "peakRssKiB": 87200
+    },
+    {
+      "method": "median",
+      "side": 512,
+      "count": 9,
+      "reads": 36,
+      "bytes": 9437184,
+      "largestTile": 262144,
+      "firstTileMs": 2079.6759729999994,
+      "totalMs": 4613.150817,
+      "sourceMiBPerSecond": 1.9509442368183474,
+      "maxAbsoluteError": 0,
+      "peakRssKiB": 107136
+    },
+    {
+      "method": "sigma-clipped",
+      "side": 512,
+      "count": 9,
+      "reads": 36,
+      "bytes": 9437184,
+      "largestTile": 262144,
+      "firstTileMs": 1149.4895130000004,
+      "totalMs": 3029.460679,
+      "sourceMiBPerSecond": 2.9708258180696463,
+      "maxAbsoluteError": 0,
+      "peakRssKiB": 104516
+    },
+    {
+      "method": "mean",
+      "side": 512,
+      "count": 72,
+      "reads": 288,
+      "bytes": 75497472,
+      "largestTile": 262144,
+      "firstTileMs": 1132.222725,
+      "totalMs": 3281.985131,
+      "sourceMiBPerSecond": 21.937942167965296,
+      "maxAbsoluteError": 0,
+      "peakRssKiB": 117904
+    },
+    {
+      "method": "median",
+      "side": 512,
+      "count": 72,
+      "reads": 648,
+      "bytes": 75497472,
+      "largestTile": 220900,
+      "firstTileMs": 9379.213289000001,
+      "totalMs": 16589.608411,
+      "sourceMiBPerSecond": 4.340066276203317,
+      "maxAbsoluteError": 0,
+      "peakRssKiB": 153220
+    },
+    {
+      "method": "mean",
+      "side": 2048,
+      "count": 72,
+      "reads": 4608,
+      "bytes": 1207959552,
+      "largestTile": 262144,
+      "firstTileMs": 2243.322423,
+      "totalMs": 31314.635535,
+      "sourceMiBPerSecond": 36.78791019976659,
+      "maxAbsoluteError": 0,
+      "peakRssKiB": 161052
+    }
+  ]
+}
