@@ -8,7 +8,7 @@
  * selector mask covers one 64x64 tile plus a three-pixel halo. All scratch is
  * bounded independently of image area and comes from the encoder memory ledger.
  * Forward transforms invert our decoder's normative inverse transforms; the
- * forward and inverse rectangle kernels share mirrored samples. First-party.
+ * forward rectangle kernel shares mirrored samples. First-party.
  */
 import type { JpegXlEncoderMemory } from './jpegxl-encoder-memory.ts'
 import { invalidJpegXlInput } from './jpegxl-errors.ts'
@@ -17,7 +17,6 @@ import {
   jpegXlVarDctStrategyBlockHeights,
   jpegXlVarDctStrategyBlockWidths,
 } from './jpegxl-vardct-jpeg.ts'
-import { inverseJpegXlTransform } from './jpegxl-vardct-render.ts'
 
 const bases = new Map<number, Float64Array>()
 const dctBasis = (size: number): Float64Array => {
@@ -231,95 +230,6 @@ export const forwardJpegXlLibjxlTransform = (
   }
 }
 
-const inverseWeights = new Map<number, Float64Array>()
-const inverseWeightTable = (size: number): Float64Array => {
-  const previous = inverseWeights.get(size)
-  if (previous) return previous
-  const forward = dctBasis(size)
-  const result = new Float64Array((size * size) / 2)
-  for (let x = 0; x < size / 2; x++)
-    for (let k = 0; k < size; k++) result[x * size + k] = forward[k * size + x] ?? 0
-  inverseWeights.set(size, result)
-  return result
-}
-
-/** Inverse transform; rectangles use cached weights in dot-product order. */
-export const inverseJpegXlLibjxlTransform = (
-  strategy: number,
-  coefficients: Float64Array,
-  scratch: Float64Array,
-  destination: Float32Array,
-  active: Uint16Array,
-): void => {
-  const width = (jpegXlVarDctStrategyBlockWidths[strategy] ?? 0) * 8
-  const height = (jpegXlVarDctStrategyBlockHeights[strategy] ?? 0) * 8
-  if (width === 8 && height === 8) {
-    inverseJpegXlTransform(strategy, coefficients, scratch, destination, active)
-    return
-  }
-  if (width < 8 || height < 8 || width > 64 || height > 64)
-    throw invalidJpegXlInput('libjxl inverse transform extent is invalid')
-  const horizontal = inverseWeightTable(width),
-    vertical = inverseWeightTable(height),
-    stride = height >= width ? height : 1,
-    pairStride = 2 * stride,
-    scale = Math.sqrt(width * height)
-  for (let v = 0; v < height; v++) {
-    const row = height >= width ? v : v * width
-    for (let x = 0; x < width / 2; x++) {
-      let even = 0,
-        odd = 0,
-        at = row
-      const offset = x * width
-      for (let h = 0; h < width; h += 2) {
-        even += (coefficients[at] ?? 0) * (horizontal[offset + h] ?? 0)
-        odd += (coefficients[at + stride] ?? 0) * (horizontal[offset + h + 1] ?? 0)
-        at += pairStride
-      }
-      scratch[v * width + x] = even + odd
-      scratch[v * width + width - 1 - x] = even - odd
-    }
-  }
-  for (let y = 0; y < height / 2; y++) {
-    const offset = y * height
-    for (let x = 0; x < width; x += 4) {
-      let e0 = 0,
-        o0 = 0,
-        e1 = 0,
-        o1 = 0,
-        e2 = 0,
-        o2 = 0,
-        e3 = 0,
-        o3 = 0,
-        at = x
-      for (let v = 0; v < height; v += 2) {
-        const e = vertical[offset + v] ?? 0,
-          o = vertical[offset + v + 1] ?? 0,
-          odd = at + width
-        e0 += (scratch[at] ?? 0) * e
-        o0 += (scratch[odd] ?? 0) * o
-        e1 += (scratch[at + 1] ?? 0) * e
-        o1 += (scratch[odd + 1] ?? 0) * o
-        e2 += (scratch[at + 2] ?? 0) * e
-        o2 += (scratch[odd + 2] ?? 0) * o
-        e3 += (scratch[at + 3] ?? 0) * e
-        o3 += (scratch[odd + 3] ?? 0) * o
-        at += 2 * width
-      }
-      const top = y * width + x,
-        bottom = (height - 1 - y) * width + x
-      destination[top] = (e0 + o0) * scale
-      destination[bottom] = (e0 - o0) * scale
-      destination[top + 1] = (e1 + o1) * scale
-      destination[bottom + 1] = (e1 - o1) * scale
-      destination[top + 2] = (e2 + o2) * scale
-      destination[bottom + 2] = (e2 - o2) * scale
-      destination[top + 3] = (e3 + o3) * scale
-      destination[bottom + 3] = (e3 - o3) * scale
-    }
-  }
-}
-
 const lfScales = new Map<number, Float64Array>()
 const inverseLfScales = (size: number): Float64Array => {
   const cached = lfScales.get(size)
@@ -381,6 +291,7 @@ const gaborishSourceCache = (
     storage.subarray(i * 192 + 128, i * 192 + 192),
   ])
   return {
+    prepareRate: source.prepareRate,
     quantize: source.quantize,
     zeroQuantizationThresholds: source.zeroQuantizationThresholds,
     release(): void {
@@ -388,14 +299,12 @@ const gaborishSourceCache = (
       memory.release(xs)
       memory.release(ys)
     },
-    readBlock(x, y, correlated) {
-      // Correlated reads also update the encoder's activity-dependent quantizer.
-      if (correlated) return source.readBlock(x, y, true)
+    readBlock(x, y) {
       const index = (y % 3) * 10 + (x % 10)
       const target = blocks[index]
       if (!target) throw invalidJpegXlInput('libjxl Gaborish cache block is missing')
       if (xs[index] !== x || ys[index] !== y) {
-        const block = source.readBlock(x, y, false)
+        const block = source.readBlock(x, y)
         for (let c = 0; c < 3; c++) {
           const from = block[c],
             to = target[c]
@@ -444,15 +353,15 @@ export const jpegXlInverseGaborishSource = (
   let cachedX = -1,
     cachedY = -1
   return {
+    prepareRate: source.prepareRate,
     quantize: source.quantize,
     zeroQuantizationThresholds: source.zeroQuantizationThresholds,
     release: () => {
       for (const buffer of [...halo, ...output]) memory.release(buffer)
       sourceCache.release()
     },
-    readBlock: (bx, by, correlated) => {
+    readBlock: (bx, by) => {
       if (bx === cachedX && by === cachedY) {
-        if (correlated) sourceCache.readBlock(bx, by, true)
         return output
       }
       const left = bx * 8 - 2,
@@ -463,7 +372,7 @@ export const jpegXlInverseGaborishSource = (
         const y0 = sy === 0 ? 0 : Math.max(0, sy * 8 - top),
           y1 = sy === lastBlockY ? 12 : Math.min(12, (sy + 1) * 8 - top)
         for (let sx = Math.max(0, bx - 1); sx <= Math.min(blocksWide - 1, bx + 1); sx++) {
-          const block = sourceCache.readBlock(sx, sy, false)
+          const block = sourceCache.readBlock(sx, sy)
           if (sy > lastBlockY || sx > lastBlockX) continue
           const x0 = sx === 0 ? 0 : Math.max(0, sx * 8 - left),
             x1 = sx === lastBlockX ? 12 : Math.min(12, (sx + 1) * 8 - left),
@@ -525,8 +434,6 @@ export const jpegXlInverseGaborishSource = (
             target[y * 8 + x] = sum * gaborishNorm
           }
       }
-      // Preserve the encoder's activity state for its rate-aware quantizer.
-      if (correlated) sourceCache.readBlock(bx, by, true)
       cachedX = bx
       cachedY = by
       return output
@@ -549,14 +456,14 @@ export const jpegXlSelectorTileCache = (
   let tileX = -1,
     tileY = -1
   return {
+    prepareRate: source.prepareRate,
     quantize: source.quantize,
     zeroQuantizationThresholds: source.zeroQuantizationThresholds,
     release: () => {
       memory.release(storage)
       memory.release(present)
     },
-    readBlock: (x, y, correlated) => {
-      if (correlated) return source.readBlock(x, y, true)
+    readBlock: (x, y) => {
       const tx = Math.floor(x / 8),
         ty = Math.floor(y / 8)
       if (tx !== tileX || ty !== tileY) {
@@ -568,7 +475,7 @@ export const jpegXlSelectorTileCache = (
       const target = blocks[index]
       if (!target) throw invalidJpegXlInput('libjxl selector cache block is missing')
       if (!present[index]) {
-        const block = source.readBlock(x, y, false)
+        const block = source.readBlock(x, y)
         for (let c = 0; c < 3; c++) {
           const from = block[c],
             to = target[c]
@@ -593,7 +500,9 @@ export const jpegXlSelectorTileMask = (
     height = blocksHigh * 8
   const luma = memory.allocate(Float32Array, 70 * 70)
   const raw = memory.allocate(Float32Array, 68 * 68)
-  const data = memory.allocate(Float32Array, 64 * 64)
+  // Once all Laplacians are computed, luma is dead. The blur writes its
+  // result there and leaves raw available for candidate scoring until fill.
+  const data = luma.subarray(0, 64 * 64)
   const numeratorMul = ((18.6580932135 * Math.LN2) / 73.377132366608819) * 3 * 226.77216153508914
   const denominatorMul = Math.LN2 * 226.77216153508914
   const offset = 7.7825991679894591 * Math.LN2 + 0.01
@@ -606,6 +515,7 @@ export const jpegXlSelectorTileMask = (
   const kernel = Float64Array.of(1, near, far, near, corner, knight, far, knight, farCorner)
   return {
     data,
+    scratch: raw.buffer,
     fill(blockX: number, blockY: number): void {
       const originX = blockX * 8,
         originY = blockY * 8
@@ -615,7 +525,6 @@ export const jpegXlSelectorTileMask = (
           const block = source.readBlock(
             Math.max(0, Math.min(blocksWide - 1, bx)),
             Math.max(0, Math.min(blocksHigh - 1, by)),
-            false,
           )[1]
           if (!block) throw invalidJpegXlInput('libjxl tile mask luma is missing')
           for (let y = Math.max(originY - 3, by * 8); y < Math.min(originY + 67, by * 8 + 8); y++)
@@ -658,7 +567,6 @@ export const jpegXlSelectorTileMask = (
     release(): void {
       memory.release(luma)
       memory.release(raw)
-      memory.release(data)
     },
   }
 }
