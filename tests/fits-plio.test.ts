@@ -46,7 +46,9 @@ describe('FITS PLIO_1 masks', () => {
       compression: 'PLIO_1',
       tile: [4, 2],
     })
-    await expect(openFits(file)).rejects.toThrow(/fitsTileDecoders/)
+    const catalog = await openFits(file)
+    expect(catalog.hdus[1]?.unsupportedReason).toMatch(/fitsTileDecoders/)
+    await expect(catalog.openImage(1)).rejects.toThrow(/fitsTileDecoders/)
     const doc = await openFits(file, { tileDecoders })
     expect(doc.hdus[1]?.cards.find((c) => c.keyword === 'TFORM1')?.value).toMatch(/^1PI/)
     const image = await doc.openImage(1)
