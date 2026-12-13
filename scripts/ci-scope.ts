@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { matchesGlob } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { browserFiles } from './browser-files.ts'
 
 const browsers = ['chromium', 'firefox', 'webkit']
@@ -13,10 +14,11 @@ const full = {
   specs: '',
   tests: '',
   docs: false,
+  docsOnly: false,
 }
 
 // Only leaf tests and documentation can narrow a run. One unknown path wins over
-// every other file in the diff, including when a PR mixes tests and library code.
+// every other file in the diff, including when a push mixes tests and library code.
 export const ciPlan = (paths: readonly string[]) => {
   if (!paths.length || paths.length > 100) return full
   const tests = new Set<string>()
@@ -50,26 +52,60 @@ export const ciPlan = (paths: readonly string[]) => {
     return { ...full, scope: 'site', matrix: matrix(suites) }
   }
 
-  if (docs || (!tests.size && !specs.length)) {
+  const docsOnly = !tests.size && !specs.length
+  if (docs || docsOnly) {
     tests.add('tests/project-contract.test.ts')
     tests.add('tests/docs-reference.test.ts')
   }
+  if (paths.includes('README.md')) tests.add('tests/package-metrics.test.ts')
   return {
     scope: 'focused',
     matrix: specs.length ? [{ browser: 'all', suite: 'changed' }] : [],
     specs: specs.join(' '),
     tests: [...tests].join(' '),
     docs,
+    docsOnly,
   }
 }
 
-// Actions checks out the proposed merge. Compare its tree to the exact base it
-// was built on. Git's NUL-delimited raw records include modes and have no API
-// pagination limit. Deletions (including renames) and symlinks need full CI.
-export const changedFiles = (base: string, cwd = process.cwd()): string[] => {
+// The README ships in the npm package. A text edit changes the same byte count
+// in three generated files. Only discount that exact change, and only while the
+// rounded size shown on the performance page stays the same.
+const metrics = [
+  'benchmark/generated/package-metrics.json',
+  'docs-astro/src/data/package-metrics.json',
+  'docs-astro/src/data/documentation-data.json',
+]
+
+const record = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const matchesSizeChange = (before: unknown, after: unknown, delta: number): boolean => {
+  if (!record(before)) return false
+  const summary = record(before.sizes) ? before.sizes.installedPackage : undefined
+  const entry = summary ?? before.package
+  const key = summary ? 'bytes' : 'unpackedPackageBytes'
+  if (!record(entry)) return false
+  const bytes = entry[key]
+  if (typeof bytes !== 'number' || !Number.isSafeInteger(bytes)) return false
+  const display = (value: number) => (value / 1024 / 1024).toFixed(1)
+  if (display(bytes) !== display(bytes + delta)) return false
+  entry[key] = bytes + delta
+  return isDeepStrictEqual(before, after)
+}
+
+// Compare the entire push, or the proposed merge against its first parent.
+// NUL-delimited raw records include modes. Renames include a deletion.
+export const changedFiles = (
+  base: string,
+  cwd = process.cwd(),
+  event = 'pull_request',
+): string[] => {
   const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' })
-  if (!base || git('rev-parse', 'HEAD^1').trim() !== base) return []
-  const fields = git('diff', '--raw', '-z', '--no-renames', 'HEAD^1', 'HEAD', '--').split('\0')
+  if (!/^[0-9a-f]{40}$/u.test(base) || /^0+$/u.test(base)) return []
+  if (event !== 'push' && event !== 'pull_request') return []
+  if (event === 'pull_request' && git('rev-parse', 'HEAD^1').trim() !== base) return []
+  const fields = git('diff', '--raw', '-z', '--no-renames', base, 'HEAD', '--').split('\0')
   if (fields.pop() !== '' || fields.length % 2 !== 0) return []
   const paths: string[] = []
   for (let i = 0; i < fields.length; i += 2) {
@@ -78,17 +114,30 @@ export const changedFiles = (base: string, cwd = process.cwd()): string[] => {
     if (!header || !path || !/^:(?:000000|100644) 100644 \w+ \w+ [AM]$/u.test(header)) return []
     paths.push(path)
   }
+  if (paths.length > 100) return []
+  if (paths.includes('README.md') && metrics.every((path) => paths.includes(path))) {
+    const size = (rev: string) => Number(git('cat-file', '-s', `${rev}:README.md`))
+    const delta = size('HEAD') - size(base)
+    for (const path of metrics) {
+      const before: unknown = JSON.parse(git('show', `${base}:${path}`))
+      const after: unknown = JSON.parse(git('show', `HEAD:${path}`))
+      if (!matchesSizeChange(before, after, delta)) return []
+    }
+    return paths.filter((path) => !metrics.includes(path))
+  }
   return paths
 }
 
 if (import.meta.main) {
   let paths: string[] = []
-  if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
-    try {
-      paths = changedFiles(process.env.BASE_SHA ?? '')
-    } catch {
-      console.warn('Could not verify the pull request diff. Running full CI.')
-    }
+  try {
+    paths = changedFiles(
+      process.env.BASE_SHA ?? '',
+      process.cwd(),
+      process.env.GITHUB_EVENT_NAME ?? '',
+    )
+  } catch {
+    console.warn('Could not verify the changed files. Running full CI.')
   }
   const plan = ciPlan(paths)
   console.log(plan)

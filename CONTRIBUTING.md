@@ -88,7 +88,16 @@ listed in `vitest.config.ts`. Run it with `npm run test:slow`, or run `npm run c
 when you change JPEG XL encoder, ICC, or color code. `npm run browser:test` runs the heavy JPEG XL
 browser parity files in Chromium only, and `npm run browser:test:full` runs them in every browser.
 
-### Which checks will my pull request run?
+### Which checks will my change run?
+
+CI checks the files in your pull request or the whole push to main. A README edit
+runs documentation checks and focused tests. It skips the package build, browser
+suites and Pages deployment. CodeQL runs separately.
+
+The README ships in the npm package. If its byte count changes, run `npm run size`
+and then `npm run documentation:write`. Include the generated files in your commit.
+The same focused checks apply when only the recorded byte counts change and the
+size displayed on the website stays the same.
 
 Adding a test and updating `CHANGELOG.md` runs type, lint and format checks plus the
 edited tests. Vitest runs each file in its usual tier. Playwright runs changed specs
@@ -97,11 +106,9 @@ pull request. CI will check the documentation too.
 
 Website changes run the Node 22 check and browser compatibility tests. Library code,
 shared test helpers, configuration, dependencies, deletions and unrecognized paths
-trigger full CI, including the Imazen corpus. CodeQL runs separately.
-
-Pushes to main always run both Node test tiers and all browser suites. Node 24 also
-builds the package and runs consumer checks and fast tests. Pages uses the site built
-by the Node 22 check. Manual Pages deployments run their own check.
+trigger full CI. This includes both Node test tiers, consumer checks on Node 24,
+benchmark lane types and all browser suites. Full pull request runs also check the
+Imazen corpus. On main, Pages deploys the site when the Node 22 check builds it.
 
 The browser test server also loads a scientific comparison harness and pinned fixtures.
 Prepare them from the repository root before running even a single browser test. Install

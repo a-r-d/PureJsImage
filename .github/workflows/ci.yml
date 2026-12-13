@@ -11,7 +11,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Cancel superseded PRs. On main only cancel matching jobs, so a docs push
+  # cannot stop an earlier build before it publishes its Pages artifact.
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -32,17 +34,28 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Select checks from the merge diff
+      - name: Select checks from the full push or pull request diff
         id: plan
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: node scripts/ci-scope.ts
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          FORCED_PUSH: ${{ github.event.forced }}
+        run: |
+          if [[ "$FORCED_PUSH" == true ]]; then
+            unset BASE_SHA
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$BASE_SHA" =~ ^[0-9a-f]{40}$ && ! "$BASE_SHA" =~ ^0+$ ]]; then
+            # Multi-commit pushes may start outside the shallow checkout.
+            git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null ||
+              git fetch --no-tags --depth=1 origin "$BASE_SHA" || unset BASE_SHA
+          fi
+          node scripts/ci-scope.ts
 
       # Keep small contributions in this job so they need only one runner and install.
-      - name: Check types and style
+      - name: Install dependencies for focused checks
         if: steps.plan.outputs.scope == 'focused'
+        run: npm ci
+      - name: Check types and style
+        if: steps.plan.outputs.scope == 'focused' && steps.plan.outputs.docsOnly != 'true'
         run: |
-          npm ci
           # Root type checking includes benchmark scripts that import dist.
           npm run build
           npm run typecheck
@@ -50,7 +63,15 @@ jobs:
           npm run format:check
       - name: Verify generated documentation
         if: steps.plan.outputs.docs == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
+          # Catch stale package sizes without building and packing the library.
+          if git diff --quiet "$BASE_SHA" HEAD -- benchmark/generated/package-metrics.json &&
+            [[ "$(git cat-file -s "$BASE_SHA:README.md")" != "$(git cat-file -s HEAD:README.md)" ]]; then
+            echo "::error::README size changed. Run npm run size and npm run documentation:write, then commit the generated files."
+            exit 1
+          fi
           npm run capabilities:check
           npm run comparison:check
           npm run package-metrics:check
@@ -71,6 +92,9 @@ jobs:
   check:
     needs: changes
     if: needs.changes.outputs.scope != 'focused'
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-node-${{ matrix.node-version }}
+      cancel-in-progress: true
     name: Clean checkout Node ${{ matrix.node-version }}
     runs-on: ubuntu-latest
     # `npm run check` runs the fast test tier; the slow-tests job below runs the rest.
@@ -125,7 +149,7 @@ jobs:
           path: benchmark/.tmp/docs-site
 
   pages:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'a-r-d/PureJsImage'
+    if: needs.check.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'a-r-d/PureJsImage'
     needs: check
     permissions:
       contents: read
@@ -138,6 +162,9 @@ jobs:
   slow-tests:
     needs: changes
     if: needs.changes.outputs.scope == 'full'
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-slow
+      cancel-in-progress: true
     name: Slow tests Node 22
     runs-on: ubuntu-latest
     # Exhaustive JPEG XL encoder searches that `npm run check` leaves out; see vitest.config.ts.
@@ -164,6 +191,9 @@ jobs:
   benchmark-lane-types:
     needs: changes
     if: needs.changes.outputs.scope == 'full'
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-lanes
+      cancel-in-progress: true
     name: Benchmark lane types
     runs-on: ubuntu-latest
     # The viewer and scientific competitor harnesses import packages that only their pinned lane
@@ -200,6 +230,9 @@ jobs:
   browser:
     needs: changes
     if: needs.changes.outputs.browsers != '[]'
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.browser }}-${{ matrix.suite }}
+      cancel-in-progress: true
     name: Browser ${{ matrix.browser }} / ${{ matrix.suite }}
     runs-on: ubuntu-latest
     # Keep the long original-photo searches isolated from other browser workers.
