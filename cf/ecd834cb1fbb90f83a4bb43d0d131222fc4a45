@@ -1,0 +1,25 @@
+browser-tests/playground.pw.ts
+  s_e5553f66d3d186::t_237ed6e92ecc88 101,104,106-111,183
+docs-astro/src/scripts/playground/worker.ts
+  s_e5553f66d3d186::t_237ed6e92ecc88 31-35
+benchmark/hdr-gain-map-study/compare.mts
+  s_e5553f66d3d186::t_237ed6e92ecc88 76-84,86
+docs-astro/src/scripts/playground/main.ts
+  s_e5553f66d3d186::t_237ed6e92ecc88 145,154-156,159,161,179,209
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cfecd834cb1fbb90f83a4bb43d0d131222fc4a45",
+  "prompts": {},
+  "sessions": {
+    "s_e5553f66d3d186": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26d34-55b5-75c1-9b39-07f8619c5fff",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
