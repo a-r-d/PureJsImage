@@ -26,10 +26,30 @@ const PROJECTION: [i16; 4096] = {
     table
 };
 
+// Independent pixels vectorize well with separate terms. The scalar build
+// combines both terms in one addition and reuses each column three times.
+#[cfg(target_feature = "simd128")]
 #[derive(Clone, Copy, Default)]
 struct Pair {
     a: i32,
     b: i32,
+}
+
+#[cfg(target_feature = "simd128")]
+#[inline(always)]
+fn coefficients(a: i32, b: i32) -> Pair {
+    Pair { a, b }
+}
+
+#[cfg(not(target_feature = "simd128"))]
+type Pair = i64;
+
+#[cfg(not(target_feature = "simd128"))]
+#[inline(always)]
+fn coefficients(a: i32, b: i32) -> Pair {
+    // The scale is in 0..=513 and total weight is at most 32. Its
+    // sum cannot carry into the signed offset in the high half.
+    (i64::from(b) << 32) | i64::from(a)
 }
 
 fn coefficient_row<const N: usize>(
@@ -43,7 +63,7 @@ fn coefficient_row<const N: usize>(
     let bottom = &prefix[(y + N) * PITCH + x..][..row.len() + N];
     let n = (N * N) as i32;
     let reciprocal = if N == 5 { 164 } else { 455 };
-    for (c, pair) in row.iter_mut().enumerate() {
+    for (c, dest) in row.iter_mut().enumerate() {
         let packed = bottom[c + N]
             .wrapping_sub(top[c + N])
             .wrapping_sub(bottom[c].wrapping_sub(top[c]));
@@ -57,10 +77,7 @@ fn coefficient_row<const N: usize>(
         } else {
             (256 - a) * reciprocal
         };
-        *pair = Pair {
-            a,
-            b: (factor * sum + 2048) >> 12,
-        };
+        *dest = coefficients(a, (factor * sum + 2048) >> 12);
     }
 }
 
@@ -92,20 +109,18 @@ fn coefficient_row10<const N: usize>(
         sums[i] += sums[i - 1];
         squares[i] = squares[i].wrapping_add(squares[i - 1]);
     }
-    for (i, pair) in row.iter_mut().enumerate() {
+    for (i, dest) in row.iter_mut().enumerate() {
         let sum = sums[i + N] - sums[i];
         let square = squares[i + N].wrapping_sub(squares[i]);
         let normalized = (sum + 2) >> 2;
         let variance = (((square + 8) >> 4) * n).saturating_sub(normalized * normalized);
         let z = ((u64::from(variance) * u64::from(scale) + 524288) >> 20).min(255);
         let a = i32::from(PROJECTION[z as usize]);
-        *pair = Pair {
-            a,
-            b: ((256 - a) * sum as i32 * reciprocal + 2048) >> 12,
-        };
+        *dest = coefficients(a, ((256 - a) * sum as i32 * reciprocal + 2048) >> 12);
     }
 }
 
+#[cfg(target_feature = "simd128")]
 #[inline(always)]
 fn narrow(t: &[Pair], m: &[Pair], b: &[Pair], sample: i32) -> i32 {
     let a =
@@ -114,11 +129,24 @@ fn narrow(t: &[Pair], m: &[Pair], b: &[Pair], sample: i32) -> i32 {
         3 * (t[0].b + t[2].b + b[0].b + b[2].b) + 4 * (t[1].b + m[0].b + m[1].b + m[2].b + b[1].b);
     (a * sample + b + 256) >> 9
 }
+#[cfg(target_feature = "simd128")]
 #[inline(always)]
 fn wide(p: &[Pair], sample: i32) -> i32 {
     let a = 5 * (p[0].a + p[2].a) + 6 * p[1].a;
     let b = 5 * (p[0].b + p[2].b) + 6 * p[1].b;
     a * sample + b
+}
+
+#[cfg(not(target_feature = "simd128"))]
+#[inline(always)]
+fn apply(p: Pair, sample: i32) -> i32 {
+    (p as i32) * sample + (p >> 32) as i32
+}
+
+#[cfg(not(target_feature = "simd128"))]
+#[inline(always)]
+fn wide(p: &[Pair], sample: i32) -> i32 {
+    apply(5 * (p[0] + p[2]) + 6 * p[1], sample)
 }
 
 fn project<const D: u32, const NARROW: bool, const WIDE: bool, const EVEN: bool>(
@@ -138,11 +166,31 @@ fn project<const D: u32, const NARROW: bool, const WIDE: bool, const EVEN: bool>
     let l = &large[slot];
     let prev = &large[slot ^ 1];
     let n = (dst.len() / (1 + usize::from(D > 8))).min(TILE);
+    #[cfg(not(target_feature = "simd128"))]
+    // Each column has weights 3,4,3 at the edges and 4,4,4 in the middle.
+    let column = |x: usize| {
+        let outer = t[x] + b[x];
+        let edge = 3 * outer + 4 * m[x];
+        (edge, edge + outer)
+    };
+    #[cfg(not(target_feature = "simd128"))]
+    let (mut left, mut middle) = (column(0).0, column(1));
     for x in 0..n {
         let sample = read_sample::<D>(src, x);
         let scaled = sample << 4;
         let f3 = if NARROW {
-            narrow(&t[x..], &m[x..], &b[x..], sample)
+            #[cfg(target_feature = "simd128")]
+            {
+                narrow(&t[x..], &m[x..], &b[x..], sample)
+            }
+            #[cfg(not(target_feature = "simd128"))]
+            {
+                let right = column(x + 2);
+                let pair = left + middle.1 + right.0;
+                left = middle.0;
+                middle = right;
+                (apply(pair, sample) + 256) >> 9
+            }
         } else {
             scaled
         };

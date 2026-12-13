@@ -606,9 +606,11 @@ the pinned tundra photograph. The AVIF photograph is a checksum-pinned libavif
 fixture already used by the codec conformance suite.
 An engine is marked unsupported when its public API or installed codec build
 cannot express the exact workflow.
-`purejsimage` uses the default TypeScript codecs. `purejsimage-wasm` explicitly registers the
-published JPEG, PNG, and WebP scalar/SIMD accelerator providers and retains their normal eligibility
-and fallback rules; TIFF and AVIF execute through the same TypeScript reference codecs.
+`purejsimage` uses the default TypeScript codecs. `purejsimage-wasm` registers the
+JPEG, PNG, WebP, AVIF and resize accelerators. Each stage can use SIMD, scalar WASM or
+TypeScript depending on the input and runtime. TIFF decoding stays in TypeScript.
+When comparing individual kernels, count calls to the relevant WASM export and check
+the output against TypeScript. The engine name alone cannot tell you which stages ran in WASM.
 `purejsimage-experimental-heic` is reserved for the HEIF profile and directly imports the
 experimental codec. It must not be added to the default or competitor engine lists.
 

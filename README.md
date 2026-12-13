@@ -1144,12 +1144,12 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
 | Core API | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Common web codecs | 823.2 KiB | 312.8 KiB | 256.1 KiB |
-| All stable codecs | 1618.9 KiB | 577.4 KiB | 461.6 KiB |
+| Common web codecs | 823.2 KiB | 312.8 KiB | 255.9 KiB |
+| All stable codecs | 1619.0 KiB | 577.4 KiB | 461.8 KiB |
 | Scientific platform | 227.5 KiB | 69.8 KiB | 59.0 KiB |
-| All scientific readers | 1306.3 KiB | 386.7 KiB | 308.9 KiB |
+| All scientific readers | 1306.3 KiB | 386.6 KiB | 308.9 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
-| All Geo readers | 653.7 KiB | 202.3 KiB | 165.2 KiB |
+| All Geo readers | 653.7 KiB | 202.3 KiB | 165.1 KiB |
 
 The extracted npm package is 10.7 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
@@ -1163,12 +1163,12 @@ Generated for purejsimage 0.22.0. Use these imports to select an entry point; th
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 823.2 KiB | 312.8 KiB | 256.1 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1618.9 KiB | 577.4 KiB | 461.6 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 823.2 KiB | 312.8 KiB | 255.9 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1619.0 KiB | 577.4 KiB | 461.8 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 227.5 KiB | 69.8 KiB | 59.0 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1306.3 KiB | 386.7 KiB | 308.9 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1306.3 KiB | 386.6 KiB | 308.9 KiB |
 
-The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1008.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
+The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
 [Complete size and footprint tables →](https://purejsimage.com/performance/#package-footprint) · [Machine-readable package metrics](benchmark/generated/package-metrics.json)
 <!-- package-metrics:bundle:end -->
@@ -1236,6 +1236,32 @@ The [benchmark report](benchmark/decompression/README.md) measures each change s
   prompted us to measure this step separately from decompression. Our Blosc
   decoder reverses the [Bitshuffle matrix transpose](https://github.com/kiyo-masui/bitshuffle/blob/54b949450d3c8fbac57d7968d4a4c35861cc038a/README.rst#L14-L25)
   eight bytes at a time.
+
+### PNG and JPEG decoding
+
+The [benchmark report](benchmark/jpeg-png-decode/README.md) shows which images
+decoded faster after [PR #80](https://github.com/a-r-d/PureJsImage/pull/80)
+and which took longer. Pixel hashes and layouts matched the previous decoder
+on all 138 inputs.
+
+- **PNG palettes.** [Arm’s example](https://developer.arm.com/documentation/101964/latest/)
+  shows how to turn palette indices into pixels. After our first prototype,
+  [FastPair](https://arxiv.org/abs/2609.15034) by Isaacs et al. prompted us to
+  measure palette lookups and pixel writes separately. Like Daniel Lemire’s
+  [Base64 decoder](https://arxiv.org/abs/2610.17406), our decoder processes
+  valid groups together. If a group contains a bad index, it checks one pixel
+  at a time to report the first error.
+- **PNG filters.** The decoder now shares a lookup table with
+  [our encoder](https://github.com/a-r-d/PureJsImage/commit/2e8befb0960fe65d1adc9fec05cfa0618495af1d)
+  to compute the [Paeth predictor](https://www.w3.org/TR/png-3/#9Filters).
+- **ICC color conversion.** We skip a calculation when we can prove that the
+  other two color channels cannot change the output byte. We developed this
+  check independently of [Certunda](https://arxiv.org/abs/2612.12468), where
+  Zhang et al. use bounds to verify rounding in neural networks.
+- **JPEG color conversion.** Park and Nagarakatte’s
+  [RLIBM paper](https://arxiv.org/abs/2510.13426) describes how to choose
+  coefficients that preserve rounded results. Our integer conversion matches
+  the previous RGB output for [all 16,777,216 YCbCr combinations](tests/jpeg-ycbcr.test.ts).
 
 ## Development
 

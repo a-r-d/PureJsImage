@@ -9,13 +9,14 @@ import {
 } from '../../codecs/jpeg.ts'
 import type { JpegCoefficientRenderImage, JpegIccChunk } from '../../codecs/jpeg-baseline.ts'
 import { readUint16 } from '../../codecs/jpeg-codestream.ts'
+import { type DecodeScalePlan, plannedDecodeScale } from '../../decode-scale.ts'
 import { invalidInput } from '../../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../../limits.ts'
 import type { PixelBlock, PixelFormat } from '../../pixel.ts'
 import type { ImageSink } from '../../sink.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 
-const abiVersion = 6
+const abiVersion = 7
 const components = 3
 const blockValues = 64
 const huffmanLengths = 16
@@ -170,6 +171,9 @@ interface ScanPlane {
   readonly blocksPerLine: number
   readonly blocksPerColumn: number
   readonly coefficients: Int16Array
+  readonly coefficientStride: number
+  readonly nonzero?: Int16Array
+  minimum?: Int16Array
 }
 
 interface ScanSelector {
@@ -247,6 +251,10 @@ const runProgressiveScan = (
     const { selected, start: ss, end, high, low, columns, rows, restartInterval, tolerant } = scan
     const ac = ss === 0 ? 0 : 1
     const single = selected.length === 1
+    const first = selected[0]?.component
+    if (!first) throw invalidInput('Empty progressive JPEG scan')
+    const size = first.coefficientStride
+    const blockLength = size * size
     let rowValues = 0
     const planes = selected.map(({ component, table }, c) => {
       new Uint8Array(memory.buffer, hOffset, components)[c] = component.horizontalSampling
@@ -256,21 +264,51 @@ const runProgressiveScan = (
         new Uint8Array(memory.buffer, symbolsOffset[ac] + c * 256, 256).set(table.symbols)
       } else if (ac || high === 0) throw invalidInput('Progressive JPEG Huffman table is missing')
       const lines = single ? 1 : component.verticalSampling
-      const length = columns * (single ? 1 : component.horizontalSampling) * lines * 64
+      const length = columns * (single ? 1 : component.horizontalSampling) * lines * blockLength
       const offset = rowValues
       rowValues += length
       return {
-        component,
-        stride: component.blocksPerLineForMcu * 64 * lines,
+        data: component.coefficients,
+        stride: component.blocksPerLineForMcu * blockLength * lines,
         length,
         offset,
       }
     })
+    // AC scans select one component. Stage its spectral masks separately so
+    // DC scans and IDCT rows transfer only the retained coefficients.
+    if (ac && first.nonzero) {
+      // A first scan can produce -32768 only with a shift of at least
+      // six (the amplitude has at most ten bits). Later corrections to
+      // a discarded minimum still have to report coefficient overflow.
+      if (high === 0 && low >= 6) first.minimum ??= new Int16Array(first.nonzero.length)
+      for (const data of [first.nonzero, first.minimum]) {
+        if (!data) continue
+        planes.push({
+          data,
+          stride: first.blocksPerLineForMcu * 4,
+          length: columns * 4,
+          offset: rowValues,
+        })
+        rowValues += columns * 4
+      }
+    }
     const required = rowOffset + rowValues * 2
     if (required > memory.buffer.byteLength) {
       memory.grow(Math.ceil((required - memory.buffer.byteLength) / wasmPageBytes))
     }
-    if (start(ss, end, high, low, selected.length, restartInterval, tolerant ? 1 : 0) !== 0) {
+    if (
+      start(
+        ss,
+        end,
+        high,
+        low,
+        selected.length,
+        restartInterval,
+        tolerant ? 1 : 0,
+        size,
+        ac && first.minimum ? 1 : 0,
+      ) !== 0
+    ) {
       throw invalidInput('Invalid progressive JPEG scan')
     }
     const window = new Uint8Array(memory.buffer, inputOffset, 65_536)
@@ -279,8 +317,8 @@ const runProgressiveScan = (
     let length = 0
     let final = false
     for (let y = 0; y < rows; y++) {
-      for (const { component, stride, length: count, offset: target } of planes) {
-        tile.set(component.coefficients.subarray(y * stride, y * stride + count), target)
+      for (const { data, stride, length: count, offset: target } of planes) {
+        tile.set(data.subarray(y * stride, y * stride + count), target)
       }
       let x = 0
       while (x < columns) {
@@ -320,8 +358,8 @@ const runProgressiveScan = (
           offset = length
         }
       }
-      for (const { component, stride, length: count, offset: target } of planes) {
-        component.coefficients.set(tile.subarray(target, target + count), y * stride)
+      for (const { data, stride, length: count, offset: target } of planes) {
+        data.set(tile.subarray(target, target + count), y * stride)
       }
     }
   }
@@ -386,7 +424,10 @@ const progressiveLayout = (header: Uint8Array, limits: ImageLimits, minimumPixel
   }
 }
 
-const allocateProgressiveFrame = (layout: NonNullable<ReturnType<typeof progressiveLayout>>) => {
+const allocateProgressiveFrame = (
+  layout: NonNullable<ReturnType<typeof progressiveLayout>>,
+  coefficientStride: number,
+) => {
   const {
     width,
     height,
@@ -398,6 +439,7 @@ const allocateProgressiveFrame = (layout: NonNullable<ReturnType<typeof progress
   } = layout
   const components: ProgressivePlane[] = specs.map((spec) => {
     const blocksPerLineForMcu = spec.horizontalSampling * mcusPerLine
+    const blocks = blocksPerLineForMcu * mcusPerColumn * spec.verticalSampling
     return {
       ...spec,
       blocksPerLineForMcu,
@@ -407,9 +449,9 @@ const allocateProgressiveFrame = (layout: NonNullable<ReturnType<typeof progress
       blocksPerColumn: Math.ceil(
         (Math.ceil(height / 8) * spec.verticalSampling) / maximumVerticalSampling,
       ),
-      coefficients: new Int16Array(
-        blocksPerLineForMcu * mcusPerColumn * spec.verticalSampling * 64,
-      ),
+      coefficientStride,
+      coefficients: new Int16Array(blocks * coefficientStride * coefficientStride),
+      ...(coefficientStride < 8 && { nonzero: new Int16Array(blocks * 4) }),
       successive: new Int8Array(64).fill(-1),
     }
   })
@@ -494,7 +536,7 @@ const zigZag = Uint8Array.of(
 const readProgressiveCoefficients = async (
   source: ImageSource,
   limits: ImageLimits,
-  options: Readonly<DecoderOptions>,
+  options: Readonly<DecoderOptions> & DecodeScalePlan,
   minimumPixels: number,
   acquire: () => Promise<{ run: RunProgressiveScan; release(): void } | undefined>,
 ): Promise<JpegCoefficientRenderImage | undefined> => {
@@ -528,7 +570,8 @@ const readProgressiveCoefficients = async (
         if (!layout) return undefined
         session = await acquire()
         if (!session) return undefined
-        frame = allocateProgressiveFrame(layout)
+        const scale = options[plannedDecodeScale]?.(layout.width, layout.height) ?? 1
+        frame = allocateProgressiveFrame(layout, 8 / scale)
       } else if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4) {
         return undefined
       } else if (marker === 0xdb) {
@@ -650,7 +693,9 @@ const readProgressiveCoefficients = async (
       components: frame.components.map((c) => {
         const table = quantization.get(c.quantizationId)
         if (!table) throw invalidInput('Progressive JPEG quantization table is missing')
-        return { ...c, quantization: table }
+        // Neither the reference renderer nor WASM needs scan masks after EOI.
+        const { nonzero, minimum, ...render } = c
+        return { ...render, quantization: table }
       }),
     }
   } finally {
@@ -768,6 +813,9 @@ const createDecoderPool = (
           return undefined
         const { region, scaleDenominator } = request
         const blockSize = 8 / scaleDenominator
+        const coefficientStride = coefficients?.[0]?.coefficientStride ?? 8
+        if (coefficientStride !== 8 && coefficientStride !== blockSize) return undefined
+        const coefficientCount = coefficientStride * coefficientStride
         const scaledWidth = Math.ceil(jpeg.width / scaleDenominator)
         const scaledHeight = Math.ceil(jpeg.height / scaleDenominator)
         const cropped = region.width !== scaledWidth || region.height !== scaledHeight
@@ -894,7 +942,10 @@ const createDecoderPool = (
         }
         // Match the reference reader's lookahead on crops, which can end before EOI.
         const capacity = coefficients
-          ? coefficients.reduce((n, c) => n + c.blocksPerLineForMcu * c.verticalSampling * 128, 0)
+          ? coefficients.reduce(
+              (n, c) => n + c.blocksPerLineForMcu * c.verticalSampling * coefficientCount * 2,
+              0,
+            )
           : Math.min(cropped ? 65_536 : decoderInputWindowBytes, inputLength - readOffset)
         const xMapOffset = Math.ceil((inputOffset + capacity) / 4) * 4
         const xMapBytes = needsXMap() ? scaledWidth * components * 10 : 0
@@ -956,7 +1007,7 @@ const createDecoderPool = (
           entropy?.restartInterval ?? 0,
           'tolerantDecoding' in request && request.tolerantDecoding ? 1 : 0,
           blockSize,
-          coefficients ? 1 : 0,
+          coefficients ? (coefficientStride === 8 ? 1 : 2) : 0,
         )
         if (status !== 0) return undefined
         if (
@@ -980,7 +1031,7 @@ const createDecoderPool = (
               const tile = new Int16Array(window.buffer, window.byteOffset, capacity / 2)
               let target = 0
               for (const c of coefficients) {
-                const count = c.blocksPerLineForMcu * c.verticalSampling * 64
+                const count = c.blocksPerLineForMcu * c.verticalSampling * coefficientCount
                 const from = coefficientRow * count
                 tile.set(c.coefficients.subarray(from, from + count), target)
                 target += count

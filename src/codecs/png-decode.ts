@@ -22,7 +22,7 @@ import {
   parseRgbIccTransform16,
 } from './icc.ts'
 import type { PngAcceleration, PngColorType, PngInflater, PngRegion } from './png.ts'
-import { bytesPerPixel, paeth, scanlineBlockRows } from './png-common.ts'
+import { bytesPerPixel, decodeBlockRows, paeth, scanlineBlockRows } from './png-common.ts'
 import { inflateWebPng } from './png-inflate.ts'
 import { defaultDecoding, type PngDecoding } from './png-input.ts'
 import {
@@ -835,12 +835,7 @@ class PngDecoder implements ImageDecoder {
     let current = createRow()
     let previous = createRow()
     const outputStride = region.width * bytesPerPixel(this.pixelFormat)
-    // Keep 32-row batches for narrow images. For wide rows, let the consumer
-    // work on up to 64 KiB (at least one row) while more scanlines inflate.
-    const rowsPerBlock = Math.min(
-      region.height,
-      outputStride <= 8192 ? scanlineBlockRows : Math.max(1, Math.floor(65_536 / outputStride)),
-    )
+    const rowsPerBlock = Math.min(region.height, decodeBlockRows(outputStride))
     let block = new Uint8Array(outputStride * rowsPerBlock)
     const colors = packedPalette(this.#description)
     let packed = colors ? new DataView(block.buffer) : undefined

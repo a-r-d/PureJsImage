@@ -7,6 +7,7 @@ import {
   type PngEncodeAccelerationRequest,
   type PngRowFilter,
 } from '../../codecs/png.ts'
+import { decodeBlockRows } from '../../codecs/png-common.ts'
 import { invalidInput, truncatedInput } from '../../errors.ts'
 import type { PixelBlock, PixelFormat } from '../../pixel.ts'
 
@@ -284,10 +285,11 @@ const createDecodedRows = (
     const rowBytes = request.width * channels
     const scanlineBytes = rowBytes + 1
     const rowsPerCall = Math.floor(lease.input.byteLength / scanlineBytes)
+    const rowsPerBlock = decodeBlockRows(rowBytes)
     let filled = 0
     let bufferedRows = 0
     let outputY = 0
-    let blockRows = Math.min(batchRows, request.height)
+    let blockRows = Math.min(rowsPerBlock, request.height)
     try {
       let data = new Uint8Array(blockRows * rowBytes)
       let finalPartialBlock: PixelBlock | undefined
@@ -327,11 +329,11 @@ const createDecodedRows = (
               released = true
             },
           }
-          if (blockRows === batchRows) yield block
+          if (blockRows === rowsPerBlock) yield block
           else finalPartialBlock = block
           outputY += blockRows
           bufferedRows = 0
-          blockRows = Math.min(batchRows, request.height - outputY)
+          blockRows = Math.min(rowsPerBlock, request.height - outputY)
           // Consumers can hold multiple blocks. Reuse this storage only if
           // this particular block was released before requesting the next.
           if (blockRows > 0 && (!released || data.byteLength !== blockRows * rowBytes)) {

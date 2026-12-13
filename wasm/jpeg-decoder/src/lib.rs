@@ -9,7 +9,7 @@ const ZIG_ZAG: [usize; BLOCK_VALUES] = [
 ];
 
 // The ABI is intentionally scalar so it works in every modern WASM runtime.
-const ABI_VERSION: u32 = 6;
+const ABI_VERSION: u32 = 7;
 const BLOCK: usize = 8;
 const BLOCK_VALUES: usize = BLOCK * BLOCK;
 const COMPONENTS: usize = 3;
@@ -120,7 +120,7 @@ struct DecoderState {
     input_capacity: usize,
     final_window: bool,
     maximum_mcu_bytes: usize,
-    coefficient_rows: bool,
+    coefficient_stride: usize,
     bits: u32,
     bit_count: u8,
     width: usize,
@@ -171,7 +171,7 @@ impl DecoderState {
             input_capacity: 0,
             final_window: false,
             maximum_mcu_bytes: 0,
-            coefficient_rows: false,
+            coefficient_stride: 0,
             bits: 0,
             bit_count: 0,
             width: 0,
@@ -2104,8 +2104,8 @@ pub extern "C" fn jpeg_decoder_start(
         || maximum_vertical_sampling > 4
         || mcus_per_line == 0
         || mcus_per_column == 0
-        || coefficient_rows > 1
-        || (coefficient_rows != 0 && (pointer & 1 != 0 || length > isize::MAX as usize))
+        || coefficient_rows > 2
+        || (coefficient_rows != 0 && ((pointer | length) & 1 != 0 || length > isize::MAX as usize))
         || tolerant_decoding > 1
     {
         return ERROR_CONFIGURATION;
@@ -2224,7 +2224,11 @@ pub extern "C" fn jpeg_decoder_start(
         input_pointer: pointer,
         input_length: length,
         input_offset: if coefficient_rows != 0 { length } else { 0 },
-        coefficient_rows: coefficient_rows != 0,
+        coefficient_stride: match coefficient_rows {
+            0 => 0,          // compressed baseline stream
+            1 => BLOCK,      // full progressive blocks, possibly rendered at a smaller scale
+            _ => block_size, // compact progressive blocks
+        },
         input_capacity: length,
         final_window: final_window != 0,
         // Each block has at most 64 symbols of 16 bits plus 16 amplitude
@@ -2341,7 +2345,7 @@ pub extern "C" fn jpeg_decoder_next() -> u32 {
         if scratch.state.next_row < scratch.state.mcus_per_column {
             let row = scratch.state.next_row;
             let current = scratch.state.current_buffer;
-            let result = if scratch.state.coefficient_rows {
+            let result = if scratch.state.coefficient_stride != 0 {
                 progressive::reconstruct(scratch, current)
             } else {
                 decode_mcu_row(scratch, row, current)
@@ -2371,7 +2375,7 @@ pub extern "C" fn jpeg_decoder_next() -> u32 {
             return STATUS_OK;
         }
         if scratch.state.pending {
-            if !scratch.state.coefficient_rows {
+            if scratch.state.coefficient_stride == 0 {
                 if let Err(status) = finish_entropy(scratch) {
                     return status;
                 }
@@ -2403,6 +2407,7 @@ pub extern "C" fn jpeg_decoder_refill(length: u32, final_window: u32) -> u32 {
         || state.final_window
         || final_window > 1
         || valid > state.input_capacity
+        || (state.coefficient_stride != 0 && valid != state.input_capacity)
         || valid <= state.input_length - state.input_offset
     {
         return ERROR_CONFIGURATION;
