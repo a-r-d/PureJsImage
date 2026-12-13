@@ -1,0 +1,130 @@
+---
+const assets = '/research/hdr-gain-maps/'
+const outputs = [
+  {
+    name: 'paired',
+    file: 'paired.jpg',
+    base: 'paired-base.jpg',
+    primaryBytes: 3796,
+    mapBytes: 914,
+  },
+  {
+    name: 'ordinary',
+    file: 'base-only.jpg',
+    base: 'base-only.jpg',
+    primaryBytes: 2475,
+    mapBytes: 0,
+  },
+]
+---
+<figure>
+  <fieldset>
+    <legend>Compare the two JPEG exports</legend>
+    <input type="radio" name="hdr-export" id="hdr-paired" checked />
+    <label for="hdr-paired">Paired resize</label>
+    <input type="radio" name="hdr-export" id="hdr-ordinary" />
+    <label for="hdr-ordinary">Ordinary resize</label>
+    {outputs.map(({ name, file, base, primaryBytes, mapBytes }) => (
+      <div class="export" data-export={name}>
+        <div class="images">
+          <div>
+            <div class="preview"><img src={assets + base} alt="Color checkerboard in the resized base JPEG" width="160" height="90" /></div>
+            <strong>Base image</strong>
+            <span>160 × 90</span>
+          </div>
+          <span class="join" aria-hidden="true">{mapBytes ? '+' : '·'}</span>
+          <div>
+            <div class="preview">
+              {mapBytes
+                ? <img src={assets + 'gain-map.jpg'} alt="Gain map extracted from the paired JPEG" width="40" height="22" />
+                : <span class="empty" aria-hidden="true"></span>}
+            </div>
+            <strong>Gain map</strong>
+            <span>{mapBytes ? '40 × 22' : 'Missing'}</span>
+          </div>
+        </div>
+        <div class="bar" aria-hidden="true">
+          <div style={{flex:primaryBytes}}></div>
+          {mapBytes > 0 && <div style={{flex:mapBytes}}></div>}
+        </div>
+        <div class="parts">
+          <span>Base · {primaryBytes.toLocaleString('en-US')} bytes</span>
+          <span>Map · {mapBytes} bytes</span>
+        </div>
+        <a href={assets + file} download={file}>Download {file} <span>({(primaryBytes + mapBytes).toLocaleString('en-US')} bytes)</span></a>
+      </div>
+    ))}
+  </fieldset>
+  <figcaption>Each preview shows one image inside the selected JPEG. The bar shows how many bytes each part takes, including headers. Download the whole file to test your viewer.</figcaption>
+</figure>
+
+<style>
+  figure { margin: 1.4rem 0; }
+  fieldset {
+    margin: 0;
+    min-width: 0;
+    border: 0;
+    border-radius: var(--radius);
+    padding: clamp(14px, 4vw, 32px);
+    background: #151820;
+    color: #f4f6ff;
+    text-align: center;
+  }
+  legend, input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  label {
+    display: inline-block;
+    border: 1px solid #4a5266;
+    padding: 0.65rem clamp(8px, 2vw, 16px);
+    color: #d9deef;
+    font-size: clamp(0.75rem, 2.5vw, 0.9rem);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  label:first-of-type { border-radius: 10px 0 0 10px; }
+  label:last-of-type { border-radius: 0 10px 10px 0; }
+  input:checked + label { background: #ecedff; color: #181735; border-color: #ecedff; }
+  input:focus-visible + label { outline: 3px solid #b7ed55; outline-offset: 2px; }
+  #hdr-paired:checked ~ [data-export="ordinary"],
+  #hdr-ordinary:checked ~ [data-export="paired"] { display: none; }
+  .images {
+    display: grid;
+    grid-template-columns: 1fr 9% 1fr;
+    align-items: center;
+    margin: 1.5rem auto;
+    background-image: radial-gradient(circle, #353c4d 0.8px, transparent 1px);
+    background-size: 14px 14px;
+  }
+  .images > div { min-width: 0; }
+  .preview {
+    aspect-ratio: 16/9;
+    display: grid;
+    align-items: center;
+    max-width: 260px;
+    margin: 0 auto 0.6rem;
+  }
+  .preview img, .empty { width: 100%; border-radius: 6px; }
+  .empty {
+    height: 100%;
+    border: 1px dashed #8791ad;
+    background: repeating-linear-gradient(130deg, #252a36 0 2px, #1b1f2b 2px 8px);
+  }
+  .images strong { display: block; font-size: 0.92rem; }
+  .images span, .parts { color: #c0c8de; font: 0.81rem/1.5 var(--font-mono); }
+  .images .join { font-size: clamp(1rem, 4vw, 2rem); padding-bottom: 3.5rem; }
+  .bar, .parts { display: flex; gap: 4px; justify-content: space-between; }
+  .bar > div { height: 8px; border-radius: 4px; background: #b2a1ff; }
+  .bar > div + div { background: var(--lime); }
+  .parts { text-align: left; margin: 0.5rem 0 1.2rem; flex-wrap: wrap; }
+  @media (max-width: 360px) { .parts { font-size: 0.73rem; } }
+  .parts span:first-child { color: #c1afff; }
+  [data-export="paired"] .parts span:last-child { color: var(--lime); }
+  .export a { color: #f4f6ff; font-size: 0.88rem; text-underline-offset: 3px; }
+  .export a span { white-space: nowrap; }
+  figcaption { margin-top: 0.8rem; color: var(--text-soft); font-size: 0.92rem; }
+</style>

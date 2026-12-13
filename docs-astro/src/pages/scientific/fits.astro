@@ -8,6 +8,9 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
 <h2 id="quick-answer-title">Quick Answer</h2>
 <p>Register <code>fitsReader</code> and choose an image from <code>source.datasets</code>. The Node.js example renders the first slice of a cube. The browser example reads a 2 × 2 region of a 2D image, such as the <a href="../#scientific-sources-title">Hubble mosaic</a>.</p>
 </section>
+<h2 id="hubble">Try a Hubble data cube</h2>
+<p>Download the <a href="https://fits.gsfc.nasa.gov/samples/WFPC2u5780205r_c0fx.fits">WFPC II cube from NASA</a> as <code>observation.fits</code>. The first image contains four 200 × 200 planes. Set <code>index</code> to 0 through 3 in the Node.js example to select a plane.</p>
+<p><strong>Version note.</strong> PureJsImage 0.21.0 stops at <code>FITS header repeats ORIGIN</code> on this file. The development version keeps both strings in the header and leaves the summary value out when they disagree. For a cube you can open with 0.21.0, use the <a href="/demo-data/scientific/synthetic-cube.fits" download="observation.fits">three-plane example</a> with index 0 through 2.</p>
 <h2>Node.js example</h2><pre><code>import &#123; createScientificLibrary, renderScientificPlane &#125; from 'purejsimage/scientific'
 import &#123; createScientificPathContext &#125; from 'purejsimage/scientific/node'
 import &#123; fitsReader &#125; from 'purejsimage/scientific/readers/fits'

@@ -1,0 +1,279 @@
+---
+import ToolLayout from '../../layouts/ToolLayout.astro'
+import {
+  examples,
+  maxBudgetMiB,
+  maxDimension,
+  maxJobs,
+  photo,
+} from '../../utils/image-memory-calculator.ts'
+---
+
+<ToolLayout slug="image-memory-calculator">
+  <div class="memory-grid">
+    <form id="memory-calculator" class="tool-card" aria-labelledby="memory-inputs" autocomplete="off">
+      <h2 id="memory-inputs">Resize settings</h2>
+      <a id="memory-jump" href="#memory-heading" hidden></a>
+      <div class="examples" role="group" aria-label="Load an example">
+        {examples.map(({ label }, index) => (
+          <button class="tool-btn" type="button" data-example={index}>{label}</button>
+        ))}
+      </div>
+
+      <div class="settings">
+        <label>Source width (px)
+          <input name="sourceWidth" type="number" inputmode="numeric" min="1" max={maxDimension} value={photo.sourceWidth} required />
+        </label>
+        <label>Source height (px)
+          <input name="sourceHeight" type="number" inputmode="numeric" min="1" max={maxDimension} value={photo.sourceHeight} required />
+        </label>
+        <label>Output width (px)
+          <input name="outputWidth" type="number" inputmode="numeric" min="1" max={maxDimension} value={photo.outputWidth} required />
+        </label>
+        <label>Output height (px)
+          <input name="outputHeight" type="number" inputmode="numeric" min="1" max={maxDimension} value={photo.outputHeight} required />
+        </label>
+        <label>Channels
+          <select name="channels">
+            <option value="1">Gray (1)</option>
+            <option value="2">Gray + alpha (2)</option>
+            <option value="3">RGB (3)</option>
+            <option value="4" selected>RGBA (4)</option>
+          </select>
+        </label>
+        <label>Bits per channel
+          <select name="depth">
+            <option value="8" selected>8 bits</option>
+            <option value="16">16 bits</option>
+            <option value="32">32 bits</option>
+          </select>
+        </label>
+        <label>Concurrent jobs
+          <input name="jobs" type="number" inputmode="numeric" min="1" max={maxJobs} value={photo.jobs} required />
+        </label>
+        <label>Pixel budget (MiB)
+          <input name="budgetMiB" type="number" inputmode="numeric" min="1" max={maxBudgetMiB} value={photo.budgetMiB} required aria-describedby="memory-budget-help" />
+        </label>
+      </div>
+      <label class="extra"><input type="checkbox" name="extraCopy" /> Keep an extra copy of the source</label>
+      <p id="memory-budget-help">Enter the memory available for pixels after reserving space for your runtime, files and codec.</p>
+      <p id="memory-error" role="alert"></p>
+    </form>
+
+    <section class="tool-card results" aria-labelledby="memory-heading">
+      <h2 id="memory-heading" tabindex="-1">Pixel buffers across all jobs</h2>
+      <noscript>Enable JavaScript to update the estimate. The worked example below uses the initial settings.</noscript>
+      <div id="memory-result" hidden>
+        <div role="status" aria-atomic="true">
+          <strong id="memory-total"></strong>
+          <p id="memory-bytes"></p>
+          <p id="memory-room"></p>
+        </div>
+
+        <div class="allocation" id="memory-chart" aria-hidden="true">
+          <div class="jobs"></div>
+          <div class="excess"></div>
+        </div>
+        <p id="memory-capacity"></p>
+
+        <table>
+          <caption>Memory per job</caption>
+          <tbody>
+            <tr>
+              <th scope="row"><span class="source"></span>Source</th>
+              <td id="memory-source"></td>
+            </tr>
+            <tr id="memory-copy-row" hidden>
+              <th scope="row"><span class="copy"></span>Extra copy</th>
+              <td id="memory-copy"></td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="output"></span>Output</th>
+              <td id="memory-output"></td>
+            </tr>
+            <tr><th scope="row">One job</th><td id="memory-per-job"></td></tr>
+          </tbody>
+        </table>
+        <p id="memory-format"></p>
+      </div>
+    </section>
+  </div>
+  <section class="memory-guide">
+    <h2>How much memory does a 12 MP photo use?</h2>
+    <p>Each 8-bit RGBA pixel takes four bytes. A 4,000 × 3,000 image needs 48,000,000 bytes (45.78 MiB) once decoded, even if the JPEG is only a few megabytes. A 1,200 × 900 output adds 4,320,000 bytes. Keeping both in memory for four jobs takes 209,280,000 bytes (199.58 MiB).</p>
+    <p>Multiply width × height × channels × bits per channel ÷ 8 for each buffer. The calculator assumes tightly packed rows and the same pixel format for both images. It adds each job’s buffers and multiplies by concurrent jobs. One MiB is 1,048,576 bytes. The budget check uses exact bytes. The calculation runs in your browser without uploading a file.</p>
+
+    <h2>Before you deploy</h2>
+    <p>Try the 24 MP batch, then change concurrent jobs from four to two. That halves the pixel memory. Making the output smaller saves less because each job still holds the full source.</p>
+    <p>Streaming a resize can use fewer pixels at once. A decoder may also need temporary storage. To check a PureJsImage JPEG resize, <a href="/api/#entry-evidence">inspect its working memory plan</a>. Measure peak resident memory (RSS) for the whole process with your largest inputs, both at startup and after warmup. See the <a href="/guides/#lambda">Lambda memory measurements</a>.</p>
+  </section>
+  <script>
+    import { startImageMemoryCalculator } from '../../scripts/image-memory-calculator.ts'
+    startImageMemoryCalculator()
+  </script>
+</ToolLayout>
+
+<style>
+  .memory-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+    --copy-color: #e4a027;
+    --output-color: #26aa89;
+  }
+  .tool-card {
+    min-width: 0;
+    padding: clamp(1rem, 3vw, 2rem);
+  }
+  .memory-grid h2, .memory-guide h2 {
+    margin: 0;
+    font-size: 1.35rem;
+    letter-spacing: -.03em;
+    line-height: 1.3;
+  }
+  .memory-grid p {
+    color: var(--text-soft);
+    font-size: .92rem;
+    margin: .65rem 0 0;
+  }
+  #memory-jump { display: none; }
+  .examples {
+    display: flex;
+    gap: .45rem;
+    flex-wrap: wrap;
+    margin: 1rem 0;
+  }
+  .examples .tool-btn { font-size: .86rem; padding: .45rem .75rem; }
+  .settings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .85rem 1rem;
+  }
+  label {
+    font-size: .9rem;
+    font-weight: 600;
+  }
+  input[type="number"], select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 500;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    height: 2.7rem;
+    padding-inline: .7rem;
+    margin-top: .25rem;
+  }
+  input:invalid { border-color: var(--danger); }
+  .extra {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    margin-top: 1.2rem;
+    cursor: pointer;
+  }
+  .extra input {
+    width: 1.15rem;
+    height: 1.15rem;
+    flex: none;
+    margin: 0;
+    accent-color: var(--brand);
+  }
+  .results { font-variant-numeric: tabular-nums; }
+  #memory-total {
+    display: block;
+    font-size: clamp(2.2rem, 4.5vw, 3.7rem);
+    line-height: 1.12;
+    margin-top: 1.15rem;
+    letter-spacing: -.05em;
+    overflow-wrap: anywhere;
+  }
+  #memory-bytes { margin-top: .25rem; }
+  #memory-room {
+    color: var(--brand-strong);
+    font-size: 1rem;
+    font-weight: 650;
+    margin-top: 1.25rem;
+  }
+  #memory-error:empty { display: none; }
+  #memory-error, #memory-room.over { color: var(--danger); }
+  .allocation {
+    position: relative;
+    height: 2.8rem;
+    margin-top: .5rem;
+    background: var(--surface-soft);
+    border-radius: .6rem;
+    overflow: hidden;
+    outline: 1px solid var(--line);
+  }
+  .jobs {
+    width: var(--fill);
+    height: 100%;
+    background: linear-gradient(to right, var(--brand) 0 var(--source-end), var(--copy-color) var(--source-end) var(--copy-end), var(--output-color) var(--copy-end));
+    background-size: var(--job) 100%;
+  }
+  .excess {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: var(--over);
+    background: repeating-linear-gradient(-45deg, #0007 0 4px, transparent 4px 8px);
+  }
+  table {
+    width: 100%;
+    margin-top: 1.45rem;
+    border-collapse: collapse;
+    font-size: .95rem;
+  }
+  caption {
+    text-align: left;
+    font-weight: 650;
+    margin-bottom: .25rem;
+  }
+  th, td {
+    padding: .5rem 0;
+    border-top: 1px solid var(--line);
+    font-weight: 500;
+  }
+  th {
+    text-align: left;
+    text-transform: none;
+    letter-spacing: normal;
+    font-size: inherit;
+    background: none;
+    vertical-align: middle;
+    border-bottom: none;
+  }
+  td { text-align: right; }
+  tr:last-child :is(th, td) { font-weight: 700; }
+  th span {
+    display: inline-block;
+    width: .75rem;
+    height: .75rem;
+    border-radius: .18rem;
+    margin-right: .5rem;
+  }
+  .source { background: var(--brand); }
+  .copy { background: var(--copy-color); }
+  .output { background: var(--output-color); }
+  .memory-guide { max-width: 78ch; margin: 3rem auto; }
+  .memory-guide h2 { margin-top: 2rem; }
+  @media (max-width: 850px) {
+    .memory-grid { grid-template-columns: minmax(0, 1fr); }
+    #memory-jump:not([hidden]) {
+      display: inline-block;
+      margin-top: .6rem;
+      font-weight: 650;
+      font-size: 1rem;
+    }
+  }
+  @media (max-width: 460px) {
+    .settings { gap: .7rem; }
+    .settings label { font-size: .8rem; display: flex; flex-direction: column; justify-content: space-between; }
+    input[type="number"], select { padding-inline: .4rem; }
+    .examples .tool-btn { font-size: .8rem; padding-inline: .5rem; }
+  }
+</style>

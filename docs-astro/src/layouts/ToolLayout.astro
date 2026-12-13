@@ -1,0 +1,40 @@
+---
+import { tools, type ToolSlug } from '../data/tools.ts'
+import SiteLayout from './SiteLayout.astro'
+interface Props {
+  slug: ToolSlug
+}
+const tool = tools.find(({ slug }) => slug === Astro.props.slug)
+if (!tool) throw new Error('Unknown image tool')
+const next = tools.find(({ slug }) => slug === tool.next)
+const canonical = `https://purejsimage.com/tools/${tool.slug}/`
+---
+<SiteLayout title={tool.title + ' | PureJsImage'} description={tool.description} canonical={canonical} current="tools/" analytics={false}>
+  <main class="container tool-shell" id="main">
+    <header class="tool-intro">
+      <a href="/tools/">← All image tools</a>
+      <h1>{tool.title}</h1>
+      <p>{tool.description}</p>
+    </header>
+    <slot />
+    <nav aria-label="Related image tools" class="tool-next">
+      <a href="/tools/">All image tools</a>
+      {next && <a href={`/tools/${next.slug}/`}>{next.title} →</a>}
+    </nav>
+  </main>
+</SiteLayout>
+<style>
+  .tool-shell{max-width:1160px;padding-block:clamp(20px,3vw,43px) 54px;overflow-wrap:anywhere}
+  .tool-intro{margin-bottom:25px}
+  .tool-intro a,.tool-next a{font-size:.88rem;text-decoration:none;font-weight:600}
+  .tool-intro a:hover,.tool-next a:hover{text-decoration:underline}
+  .tool-intro h1{font-size:clamp(1.9rem,4.4vw,3.12rem);line-height:1.08;letter-spacing:-.05em;margin:12px 0 9px}
+  .tool-intro p{margin:0;color:var(--text-soft);font-size:clamp(1rem,1.5vw,1.12rem);line-height:1.5}
+  .tool-next{margin-top:40px;border-top:1px solid var(--line);padding-top:20px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  :global(.tool-card){min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-sm)}
+  :global(.tool-btn){display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;min-height:42px;padding:9px 15px;background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:var(--radius-sm);font:600 .92rem/1.35 var(--font-sans);text-decoration:none}
+  :global(.tool-btn.primary){color:white;background:#5943cd;border-color:transparent}
+  :global(.tool-btn:hover){border-color:var(--brand-strong);box-shadow:var(--shadow-sm)}
+  :global(.tool-btn.primary:hover){background:#4933b8}
+  :global(.tool-btn:disabled){opacity:.55;cursor:default}
+</style>

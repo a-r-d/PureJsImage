@@ -1,13 +1,13 @@
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
 import { resolveLimits, validateImageDimensions } from '../../limits.ts'
-import { rasterSampleBytes, type RasterBlock, type RasterSampleType } from '../../raster.ts'
+import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import {
   createImageSource,
-  readExactly,
   type ImageInput,
   type ImageSource,
   type ImageSourceReadOptions,
+  readExactly,
 } from '../../source.ts'
 import type {
   MultidimensionalRasterDataset,
@@ -21,7 +21,7 @@ const supportedBitpix = new Set([8, 16, 32, 64, -32, -64])
 
 export type FitsHeaderValue = string | boolean | number | bigint
 
-/** One immutable 80-byte FITS header card. Repeated COMMENT and HISTORY cards are retained. */
+/** One immutable 80-byte FITS header card. Repeated COMMENT, HISTORY and string ORIGIN cards retain their order. */
 export interface FitsHeaderCard {
   readonly keyword: string
   readonly kind: 'value' | 'comment' | 'history' | 'blank' | 'end' | 'other'
@@ -222,11 +222,26 @@ const parseCard = (raw: string): FitsHeaderCard => {
 
 const valueCards = (cards: readonly FitsHeaderCard[]): ReadonlyMap<string, FitsHeaderValue> => {
   const values = new Map<string, FitsHeaderValue>()
+  let ambiguousOrigin = false
   for (const card of cards) {
     if (card.kind !== 'value' || card.value === undefined) continue
-    if (values.has(card.keyword)) throw invalidInput(`FITS header repeats ${card.keyword}`)
+    const previous = values.get(card.keyword)
+    if (previous !== undefined) {
+      // Some Hubble files name multiple processing systems. FITS 4.0 §4.1.2.3
+      // leaves a conflicting value indeterminate. Keep every original card.
+      if (
+        card.keyword === 'ORIGIN' &&
+        typeof previous === 'string' &&
+        typeof card.value === 'string'
+      ) {
+        if (previous !== card.value) ambiguousOrigin = true
+        continue
+      }
+      throw invalidInput(`FITS header repeats ${card.keyword}`)
+    }
     values.set(card.keyword, card.value)
   }
+  if (ambiguousOrigin) values.delete('ORIGIN')
   return values
 }
 
@@ -481,8 +496,9 @@ class FitsRasterDataset implements FitsDataset {
     this.hdu = hdu
     this.bitpix = hdu.bitpix
     this.storedSampleType = storedSampleType(hdu.bitpix)
-    this.bscale = optionalNumber(valueCards(hdu.cards), 'BSCALE', 1)
-    this.bzero = optionalNumber(valueCards(hdu.cards), 'BZERO', 0)
+    const values = valueCards(hdu.cards)
+    this.bscale = optionalNumber(values, 'BSCALE', 1)
+    this.bzero = optionalNumber(values, 'BZERO', 0)
     const blankValue = cardValue(hdu, 'BLANK')
     if (blankValue !== undefined) {
       if (hdu.bitpix < 0 || typeof blankValue !== 'number' || !Number.isSafeInteger(blankValue)) {
@@ -499,13 +515,7 @@ class FitsRasterDataset implements FitsDataset {
       Object.freeze({ samplesPerPixel: 1, ...(typeof unit === 'string' ? { unit } : {}) }),
     ])
     this.metadata = Object.freeze(
-      Object.fromEntries(
-        hdu.cards.flatMap((card) =>
-          card.kind === 'value' && card.value !== undefined
-            ? [[card.keyword, String(card.value)] as const]
-            : [],
-        ),
-      ),
+      Object.fromEntries(Array.from(values, ([keyword, value]) => [keyword, String(value)])),
     )
   }
 

@@ -148,6 +148,7 @@ try {
         title: 'Check the format and the requested operation',
         text: 'For `UNSUPPORTED_FORMAT`, check the actual file format and the codecs you registered. For `UNSUPPORTED_OPERATION`, the requested feature may be unavailable even when the library recognizes the file. Offer a supported conversion or ask for a different export.',
         links: [
+          { href: '/troubleshooting/', label: 'Find a fix by error message or symptom' },
           { href: '/codecs/', label: 'Check format support' },
           { href: '/docs/input-limits/', label: 'Choose upload limits' },
         ],

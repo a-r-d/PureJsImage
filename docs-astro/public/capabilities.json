@@ -7575,9 +7575,9 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "boundary": "Supported image HDUs with ranked axes, native numeric samples, and linear physical coordinates.",
-      "evidence": ["tests/fits.test.ts"],
-      "fixtures": ["tests/fits.test.ts"]
+      "boundary": "Image HDUs with ranked axes, native numeric samples and linear physical coordinates. Repeated ORIGIN strings stay in header order. Conflicting origins have no single summary value.",
+      "evidence": ["tests/fits.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fits.test.ts", "benchmark/fits/SOURCES.md"]
     },
     {
       "id": "purejsimage/mrc",

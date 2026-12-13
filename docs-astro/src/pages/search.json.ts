@@ -4,13 +4,15 @@ import { pages } from '../data/docs/catalog.ts'
 import documentation from '../data/documentation-data.json' with { type: 'json' }
 import { recipePath } from '../data/recipes.ts'
 import { imageTasks } from '../data/tasks.ts'
+import { tools } from '../data/tools.ts'
+import { problemIndex } from '../data/troubleshooting/index.ts'
 import apiSource from './api.astro?raw'
 
 export const prerender = true
 
 // Use the same method names and fragment IDs that the API page renders.
 export function GET(): Response {
-  const entries = [
+  const entries: { title: string; href: string; keywords: string; markdown?: string }[] = [
     {
       title: 'Make your first thumbnail',
       href: '/guides/#install',
@@ -87,10 +89,39 @@ export function GET(): Response {
     if (existing) existing.keywords += ` ${post.title}`
     else entries.push({ title: post.title, href: post.href, keywords: post.topic })
   }
+  entries.push(
+    { title: 'Free image tools', href: '/tools/', keywords: 'inspect compare test calculator' },
+    ...tools.map(({ slug, title, keywords }) => ({ title, href: `/tools/${slug}/`, keywords })),
+    {
+      title: 'Analyze a scanned TIFF page with image-js',
+      href: '/guides/image-js/',
+      keywords: 'image-js imagejs grayscale pixels PackBits CCITT Group 4 ink regions',
+    },
+    {
+      title: 'Image playground',
+      href: '/playground/',
+      keywords: 'try resize crop focal point quality change image code browser interactive example',
+    },
+    {
+      title: 'Troubleshooting',
+      href: '/troubleshooting/',
+      keywords: 'fix error message symptom debugging problems',
+      markdown: '/troubleshooting/index.md',
+    },
+    ...problemIndex.map(({ title, href, keywords, markdown }) => ({
+      title,
+      href,
+      keywords,
+      markdown,
+    })),
+  )
   return Response.json(
     entries.map((entry) => ({
       ...entry,
-      markdown: pages.find((page) => page.path === entry.href)?.markdown ?? recipePath(entry.href),
+      markdown:
+        entry.markdown ??
+        pages.find((page) => page.path === entry.href)?.markdown ??
+        recipePath(entry.href),
     })),
   )
 }

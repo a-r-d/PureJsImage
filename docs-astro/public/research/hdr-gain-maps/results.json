@@ -1,0 +1,1585 @@
+{
+  "versions": {
+    "node": "v24.16.0",
+    "sharp": "0.35.5",
+    "vips": "8.18.7",
+    "uhdr": "2.0.2",
+    "exifTool": "13.65",
+    "pureJsImage": "0.21.0",
+    "gainmapJs": "3.7.5"
+  },
+  "fixtures": {
+    "xmp": [
+      "https://purejsimage.com/demo-data/hdr-surgery-synthetic-xmp.jpg",
+      "127a7f2f11d3952354b13a20243ae524ee125cedfd82bd60ae234342cfd06d58"
+    ],
+    "iso": [
+      "https://purejsimage.com/demo-data/hdr-surgery-synthetic-iso.jpg",
+      "f515893c8e09f29a40c8b8193150bd0c05b021b4b012624e2312170034d8f24b"
+    ],
+    "dual": [
+      "https://purejsimage.com/demo-data/hdr-surgery-synthetic-dual.jpg",
+      "d43c5d798e86266c0cd96664bb028675651101db203dc0fbf5dcb8fe81c7e788"
+    ],
+    "odd-scale": [
+      "https://purejsimage.com/demo-data/hdr-surgery-synthetic-odd-scale.jpg",
+      "b34a312dceb37f890ceafc018d20fbe4575a73862bfa03d3cd0b59afd7da886d"
+    ],
+    "rgb-progressive": [
+      "https://purejsimage.com/demo-data/hdr-surgery-synthetic-rgb-progressive.jpg",
+      "2b58e9994df3dd4435911a8d2010f2d012ed470ee96854f7d788ed052f433563"
+    ],
+    "chart": [
+      "https://raw.githubusercontent.com/NMoroney/Awesome-Gain-Maps/31792c11802cbbca05978e366838f1e2544c545e/images/gain_mapped-test_chart-color_01.jpg",
+      "4a211ebf9be1dea35ddcb0d5fcb0d2bd457104974ab4858bb6f8bb50ffca244b"
+    ],
+    "rgba": [
+      "https://raw.githubusercontent.com/NMoroney/Awesome-Gain-Maps/31792c11802cbbca05978e366838f1e2544c545e/images/rgba_uhdr.jpg",
+      "8278514eaa9fe814e891811d17316892cea3aa99e292ed776969192a23924ba3"
+    ],
+    "apple": [
+      "https://raw.githubusercontent.com/google/libultrahdr/d8e97e369e8719e4cd4120cbda071503341d9c3f/tests/data/apple_gainmap_new.jpg",
+      "492a94bd0636bcf15b3f560c68142a7783936c1597e78b0d0461d8be7fddc078"
+    ],
+    "pixel-01": [
+      "https://raw.githubusercontent.com/MishaalRahmanGH/Ultra_HDR_Samples/de109721ca479b2b0f31cc709e70b614531b413f/Originals/Ultra_HDR_Samples_Originals_01.jpg",
+      "b52c5f4b9f7c8e831ebe78c3338d6ed1b9a4d3aa4b6c30be7a1851294e094403"
+    ],
+    "pixel-02": [
+      "https://raw.githubusercontent.com/MishaalRahmanGH/Ultra_HDR_Samples/de109721ca479b2b0f31cc709e70b614531b413f/Originals/Ultra_HDR_Samples_Originals_02.jpg",
+      "dacf902fbcfb32b1ab29afbfba21e8880d2da205c76bb2a3678773c1f79c1359"
+    ],
+    "pixel-05": [
+      "https://raw.githubusercontent.com/MishaalRahmanGH/Ultra_HDR_Samples/de109721ca479b2b0f31cc709e70b614531b413f/Originals/Ultra_HDR_Samples_Originals_05.jpg",
+      "9db9e5476c9075dfcdb2ba88843c3f81ceba1b515db2ad7cef415828026ba852"
+    ]
+  },
+  "variants": {
+    "xmp": {
+      "original": {
+        "bytes": 8438,
+        "sha256": "127a7f2f11d3952354b13a20243ae524ee125cedfd82bd60ae234342cfd06d58",
+        "primary": {
+          "width": 320,
+          "height": 180,
+          "channels": 3,
+          "sha256": "daf89ff735979a8a43309df8f9e4818c1e491f168819fb59779b7918d7ab8584"
+        },
+        "pureStatus": "valid",
+        "representations": ["ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 1102,
+        "secondary": {
+          "width": 80,
+          "height": 45,
+          "channels": 3,
+          "sha256": "9c3b35063c65e9c60606811e95b81747ad61b42bf0643309c3159b5b0d922475"
+        }
+      },
+      "pureJpeg": {
+        "bytes": 2475,
+        "sha256": "9b2b609b71aae8395f5278d34089325cecbcfb466985390fe90098c833994751",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "13151b39a8c9ae2570a6899b294d5f1103814819a23b25452711c5465ca20a2e"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpDefault": {
+        "bytes": 1767,
+        "sha256": "23fd7b7a72f7dd2b4c7bc50aca34734abbc1cf9b2925dbf298dbf6afe4854d9f",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "b34dc40934a866a25e50ef8e6d3fdddab44fc96784ec35cd6116e4e7289e27f2"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpMetadata": {
+        "bytes": 2569,
+        "sha256": "defb50215578fd20c8d66c8a76931b141629b45b51d66ae6a3019182c7cdc13f",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "b34dc40934a866a25e50ef8e6d3fdddab44fc96784ec35cd6116e4e7289e27f2"
+        },
+        "pureStatus": "invalid",
+        "representations": [],
+        "reason": "GContainer gain-map length does not match an MPF image",
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpPaired": {
+        "bytes": 1767,
+        "sha256": "23fd7b7a72f7dd2b4c7bc50aca34734abbc1cf9b2925dbf298dbf6afe4854d9f",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "b34dc40934a866a25e50ef8e6d3fdddab44fc96784ec35cd6116e4e7289e27f2"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "purePaired": {
+        "bytes": 4710,
+        "sha256": "7aff955fdfb91545a03b62c7902a46e1cf8c4f59a32bba5dcaa9f58eed2855ba",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "8d002126fd91c0c2978980887397e5a5a0bb29d62a1a68a99ad3ee87e150ce75"
+        },
+        "pureStatus": "valid",
+        "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 914,
+        "gainmapJsBytes": 914,
+        "exifToolSecondaryBytes": 914,
+        "secondary": {
+          "width": 40,
+          "height": 22,
+          "channels": 3,
+          "sha256": "c084f586be8fc9979e447d48d94ff09af23cff5e554b2405d4fcfcdb76993eca"
+        }
+      },
+      "pureXmp": {
+        "bytes": 4581,
+        "sha256": "9f5792a5381d9f39347cb0f9eb000557d0426cef1b6316dc1f034dba14df57af",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "8d002126fd91c0c2978980887397e5a5a0bb29d62a1a68a99ad3ee87e150ce75"
+        },
+        "pureStatus": "valid",
+        "representations": ["ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 821,
+        "secondary": {
+          "width": 40,
+          "height": 22,
+          "channels": 3,
+          "sha256": "c084f586be8fc9979e447d48d94ff09af23cff5e554b2405d4fcfcdb76993eca"
+        }
+      },
+      "hdrgmControl": {
+        "bytes": 4629,
+        "sha256": "23c95f71fc5f704f8b9465f66d98762991e52a6da41277a666c1d8f0dadb507a",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "8d002126fd91c0c2978980887397e5a5a0bb29d62a1a68a99ad3ee87e150ce75"
+        },
+        "pureStatus": "valid",
+        "representations": ["ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 861,
+        "gainmapJsBytes": 861,
+        "exifToolSecondaryBytes": 861,
+        "secondary": {
+          "width": 40,
+          "height": 22,
+          "channels": 3,
+          "sha256": "c084f586be8fc9979e447d48d94ff09af23cff5e554b2405d4fcfcdb76993eca"
+        }
+      }
+    },
+    "iso": {
+      "original": {
+        "bytes": 8144,
+        "sha256": "f515893c8e09f29a40c8b8193150bd0c05b021b4b012624e2312170034d8f24b",
+        "primary": {
+          "width": 320,
+          "height": 180,
+          "channels": 3,
+          "sha256": "daf89ff735979a8a43309df8f9e4818c1e491f168819fb59779b7918d7ab8584"
+        },
+        "pureStatus": "valid",
+        "representations": ["iso-21496-1"],
+        "reason": null,
+        "sharpGainMapBytes": 773,
+        "gainmapJsBytes": 773,
+        "exifToolSecondaryBytes": 773,
+        "secondary": {
+          "width": 80,
+          "height": 45,
+          "channels": 3,
+          "sha256": "9c3b35063c65e9c60606811e95b81747ad61b42bf0643309c3159b5b0d922475"
+        }
+      },
+      "pureJpeg": {
+        "bytes": 2475,
+        "sha256": "9b2b609b71aae8395f5278d34089325cecbcfb466985390fe90098c833994751",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "13151b39a8c9ae2570a6899b294d5f1103814819a23b25452711c5465ca20a2e"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpDefault": {
+        "bytes": 1767,
+        "sha256": "23fd7b7a72f7dd2b4c7bc50aca34734abbc1cf9b2925dbf298dbf6afe4854d9f",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "b34dc40934a866a25e50ef8e6d3fdddab44fc96784ec35cd6116e4e7289e27f2"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpMetadata": {
+        "bytes": 1957,
+        "sha256": "d55503f39a3fc594116b0156c30b8f2ba2d00b4bda2e808e031453960c2b88dc",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "b34dc40934a866a25e50ef8e6d3fdddab44fc96784ec35cd6116e4e7289e27f2"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpPaired": {
+        "bytes": 3752,
+        "sha256": "fa957fc0bd3258d2daa26cb249d16726e7af82919426d5fad2ea44a4f3e388d9",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "8f1a7f8abc3350280315a9534712785d47169ddaacdcd86fe9164035dbdf3a22"
+        },
+        "pureStatus": "valid",
+        "representations": ["iso-21496-1"],
+        "reason": null,
+        "sharpGainMapBytes": 278,
+        "gainmapJsBytes": 278,
+        "exifToolSecondaryBytes": 278,
+        "secondary": {
+          "width": 40,
+          "height": 23,
+          "channels": 3,
+          "sha256": "3b2a9c984a71918e74613174749287949b5e6d94a8a81836f03b7750bb5e7f0c"
+        }
+      },
+      "purePaired": {
+        "bytes": 4710,
+        "sha256": "7aff955fdfb91545a03b62c7902a46e1cf8c4f59a32bba5dcaa9f58eed2855ba",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "8d002126fd91c0c2978980887397e5a5a0bb29d62a1a68a99ad3ee87e150ce75"
+        },
+        "pureStatus": "valid",
+        "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 914,
+        "gainmapJsBytes": 914,
+        "exifToolSecondaryBytes": 914,
+        "secondary": {
+          "width": 40,
+          "height": 22,
+          "channels": 3,
+          "sha256": "c084f586be8fc9979e447d48d94ff09af23cff5e554b2405d4fcfcdb76993eca"
+        }
+      },
+      "pureXmp": {
+        "bytes": 4581,
+        "sha256": "9f5792a5381d9f39347cb0f9eb000557d0426cef1b6316dc1f034dba14df57af",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "8d002126fd91c0c2978980887397e5a5a0bb29d62a1a68a99ad3ee87e150ce75"
+        },
+        "pureStatus": "valid",
+        "representations": ["ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 821,
+        "secondary": {
+          "width": 40,
+          "height": 22,
+          "channels": 3,
+          "sha256": "c084f586be8fc9979e447d48d94ff09af23cff5e554b2405d4fcfcdb76993eca"
+        }
+      },
+      "hdrgmControl": {
+        "bytes": 4629,
+        "sha256": "23c95f71fc5f704f8b9465f66d98762991e52a6da41277a666c1d8f0dadb507a",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "8d002126fd91c0c2978980887397e5a5a0bb29d62a1a68a99ad3ee87e150ce75"
+        },
+        "pureStatus": "valid",
+        "representations": ["ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 861,
+        "gainmapJsBytes": 861,
+        "exifToolSecondaryBytes": 861,
+        "secondary": {
+          "width": 40,
+          "height": 22,
+          "channels": 3,
+          "sha256": "c084f586be8fc9979e447d48d94ff09af23cff5e554b2405d4fcfcdb76993eca"
+        }
+      }
+    },
+    "dual": {
+      "original": {
+        "bytes": 8567,
+        "sha256": "d43c5d798e86266c0cd96664bb028675651101db203dc0fbf5dcb8fe81c7e788",
+        "primary": {
+          "width": 320,
+          "height": 180,
+          "channels": 3,
+          "sha256": "daf89ff735979a8a43309df8f9e4818c1e491f168819fb59779b7918d7ab8584"
+        },
+        "pureStatus": "valid",
+        "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 1195,
+        "gainmapJsBytes": 1195,
+        "exifToolSecondaryBytes": 1195,
+        "secondary": {
+          "width": 80,
+          "height": 45,
+          "channels": 3,
+          "sha256": "9c3b35063c65e9c60606811e95b81747ad61b42bf0643309c3159b5b0d922475"
+        }
+      },
+      "pureJpeg": {
+        "bytes": 2475,
+        "sha256": "9b2b609b71aae8395f5278d34089325cecbcfb466985390fe90098c833994751",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "13151b39a8c9ae2570a6899b294d5f1103814819a23b25452711c5465ca20a2e"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpDefault": {
+        "bytes": 1767,
+        "sha256": "23fd7b7a72f7dd2b4c7bc50aca34734abbc1cf9b2925dbf298dbf6afe4854d9f",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "b34dc40934a866a25e50ef8e6d3fdddab44fc96784ec35cd6116e4e7289e27f2"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpMetadata": {
+        "bytes": 1957,
+        "sha256": "d55503f39a3fc594116b0156c30b8f2ba2d00b4bda2e808e031453960c2b88dc",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "b34dc40934a866a25e50ef8e6d3fdddab44fc96784ec35cd6116e4e7289e27f2"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpPaired": {
+        "bytes": 3752,
+        "sha256": "fa957fc0bd3258d2daa26cb249d16726e7af82919426d5fad2ea44a4f3e388d9",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "8f1a7f8abc3350280315a9534712785d47169ddaacdcd86fe9164035dbdf3a22"
+        },
+        "pureStatus": "valid",
+        "representations": ["iso-21496-1"],
+        "reason": null,
+        "sharpGainMapBytes": 278,
+        "gainmapJsBytes": 278,
+        "exifToolSecondaryBytes": 278,
+        "secondary": {
+          "width": 40,
+          "height": 23,
+          "channels": 3,
+          "sha256": "3b2a9c984a71918e74613174749287949b5e6d94a8a81836f03b7750bb5e7f0c"
+        }
+      },
+      "purePaired": {
+        "bytes": 4710,
+        "sha256": "7aff955fdfb91545a03b62c7902a46e1cf8c4f59a32bba5dcaa9f58eed2855ba",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "8d002126fd91c0c2978980887397e5a5a0bb29d62a1a68a99ad3ee87e150ce75"
+        },
+        "pureStatus": "valid",
+        "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 914,
+        "gainmapJsBytes": 914,
+        "exifToolSecondaryBytes": 914,
+        "secondary": {
+          "width": 40,
+          "height": 22,
+          "channels": 3,
+          "sha256": "c084f586be8fc9979e447d48d94ff09af23cff5e554b2405d4fcfcdb76993eca"
+        }
+      },
+      "pureXmp": {
+        "bytes": 4581,
+        "sha256": "9f5792a5381d9f39347cb0f9eb000557d0426cef1b6316dc1f034dba14df57af",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "8d002126fd91c0c2978980887397e5a5a0bb29d62a1a68a99ad3ee87e150ce75"
+        },
+        "pureStatus": "valid",
+        "representations": ["ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 821,
+        "secondary": {
+          "width": 40,
+          "height": 22,
+          "channels": 3,
+          "sha256": "c084f586be8fc9979e447d48d94ff09af23cff5e554b2405d4fcfcdb76993eca"
+        }
+      },
+      "hdrgmControl": {
+        "bytes": 4629,
+        "sha256": "23c95f71fc5f704f8b9465f66d98762991e52a6da41277a666c1d8f0dadb507a",
+        "primary": {
+          "width": 160,
+          "height": 90,
+          "channels": 3,
+          "sha256": "8d002126fd91c0c2978980887397e5a5a0bb29d62a1a68a99ad3ee87e150ce75"
+        },
+        "pureStatus": "valid",
+        "representations": ["ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 861,
+        "gainmapJsBytes": 861,
+        "exifToolSecondaryBytes": 861,
+        "secondary": {
+          "width": 40,
+          "height": 22,
+          "channels": 3,
+          "sha256": "c084f586be8fc9979e447d48d94ff09af23cff5e554b2405d4fcfcdb76993eca"
+        }
+      }
+    },
+    "odd-scale": {
+      "original": {
+        "bytes": 8518,
+        "sha256": "b34a312dceb37f890ceafc018d20fbe4575a73862bfa03d3cd0b59afd7da886d",
+        "primary": {
+          "width": 319,
+          "height": 187,
+          "channels": 3,
+          "sha256": "d70db68e3d57f2f32f22f75ef449ec089a8676afc7814e617c4b791020b93734"
+        },
+        "pureStatus": "valid",
+        "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 1219,
+        "gainmapJsBytes": 1219,
+        "exifToolSecondaryBytes": 1219,
+        "secondary": {
+          "width": 79,
+          "height": 46,
+          "channels": 3,
+          "sha256": "ea9810a3b4800f037db88f856cd5a45764440d8904224cea17b61ff211b572f5"
+        }
+      },
+      "pureJpeg": {
+        "bytes": 3210,
+        "sha256": "dca91de8521a85476acd8ef948a600d1972a9454eeab2c849aea0c664c2a7217",
+        "primary": {
+          "width": 160,
+          "height": 94,
+          "channels": 3,
+          "sha256": "b19d749e15f2cb5cd6a861465d57e263550058dceae1b09239829a8700ec5013"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpDefault": {
+        "bytes": 2455,
+        "sha256": "869af6948d55ce961b8bab9ff1143de5b93654efe7fcf30f4fd1f8f97ab98c16",
+        "primary": {
+          "width": 160,
+          "height": 94,
+          "channels": 3,
+          "sha256": "18954a4f41992ef424eb8f34668e6a8aa8d1ba533d13b9278b36da7b0b41a235"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpMetadata": {
+        "bytes": 2645,
+        "sha256": "52d2954511bdbbd6f6d80b0e406ca1b4ad257644782f150d467e9f9d3a68572a",
+        "primary": {
+          "width": 160,
+          "height": 94,
+          "channels": 3,
+          "sha256": "18954a4f41992ef424eb8f34668e6a8aa8d1ba533d13b9278b36da7b0b41a235"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpPaired": {
+        "bytes": 4418,
+        "sha256": "630c9ebcda1699e3b9e08317818e4c56abe69aed2eef162411c73d2f19275d51",
+        "primary": {
+          "width": 160,
+          "height": 94,
+          "channels": 3,
+          "sha256": "f1ac583f545abec4260bcd076d220ab88856c05847fc22555a2da67d9a9bde94"
+        },
+        "pureStatus": "valid",
+        "representations": ["iso-21496-1"],
+        "reason": null,
+        "sharpGainMapBytes": 278,
+        "gainmapJsBytes": 278,
+        "exifToolSecondaryBytes": 278,
+        "secondary": {
+          "width": 40,
+          "height": 23,
+          "channels": 3,
+          "sha256": "d76a1d8cd6b961891ba4076190070591842658f9046796a2491649b021277f66"
+        }
+      },
+      "purePaired": {
+        "bytes": 5463,
+        "sha256": "a6ab9d717b618ef76439f6e462160f841d42d27615e78831e4b6d6409bc42cca",
+        "primary": {
+          "width": 160,
+          "height": 94,
+          "channels": 3,
+          "sha256": "b19d749e15f2cb5cd6a861465d57e263550058dceae1b09239829a8700ec5013"
+        },
+        "pureStatus": "valid",
+        "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 914,
+        "gainmapJsBytes": 914,
+        "exifToolSecondaryBytes": 914,
+        "secondary": {
+          "width": 40,
+          "height": 23,
+          "channels": 3,
+          "sha256": "9efcc99a8e741c371d7df42bab57e7190244b8d63512ae3bb05ba535eed8f576"
+        }
+      },
+      "pureXmp": {
+        "bytes": 5334,
+        "sha256": "1c53227840b0e6f9e1843af5ac4186b9950c5596903f0c7ce48629c9865a7c90",
+        "primary": {
+          "width": 160,
+          "height": 94,
+          "channels": 3,
+          "sha256": "b19d749e15f2cb5cd6a861465d57e263550058dceae1b09239829a8700ec5013"
+        },
+        "pureStatus": "valid",
+        "representations": ["ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 821,
+        "secondary": {
+          "width": 40,
+          "height": 23,
+          "channels": 3,
+          "sha256": "9efcc99a8e741c371d7df42bab57e7190244b8d63512ae3bb05ba535eed8f576"
+        }
+      },
+      "hdrgmControl": {
+        "bytes": 5382,
+        "sha256": "c6a986e58b3d7a5932538d79c51520616d122349f9d750fcf2e0e67cf1551b01",
+        "primary": {
+          "width": 160,
+          "height": 94,
+          "channels": 3,
+          "sha256": "b19d749e15f2cb5cd6a861465d57e263550058dceae1b09239829a8700ec5013"
+        },
+        "pureStatus": "valid",
+        "representations": ["ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 861,
+        "gainmapJsBytes": 861,
+        "exifToolSecondaryBytes": 861,
+        "secondary": {
+          "width": 40,
+          "height": 23,
+          "channels": 3,
+          "sha256": "9efcc99a8e741c371d7df42bab57e7190244b8d63512ae3bb05ba535eed8f576"
+        }
+      }
+    },
+    "rgb-progressive": {
+      "original": {
+        "bytes": 8055,
+        "sha256": "2b58e9994df3dd4435911a8d2010f2d012ed470ee96854f7d788ed052f433563",
+        "primary": {
+          "width": 321,
+          "height": 183,
+          "channels": 3,
+          "sha256": "612012d52f30c6dc4aa32a5ecf8f557a9f4e89f0d94d917677e5e71f76e9429d"
+        },
+        "pureStatus": "valid",
+        "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 2706,
+        "gainmapJsBytes": 2706,
+        "exifToolSecondaryBytes": 2706,
+        "secondary": {
+          "width": 107,
+          "height": 61,
+          "channels": 3,
+          "sha256": "9295443d91c52ffc26b85e6716528bd04b59ea9cdcb847c321ec55eccd5ee6f1"
+        }
+      },
+      "pureJpeg": {
+        "bytes": 3290,
+        "sha256": "972485bf8a8f8acd1f848b91c4fdc3658b7b4457f53e88e5e355f73415a26a65",
+        "primary": {
+          "width": 161,
+          "height": 92,
+          "channels": 3,
+          "sha256": "97a9b61e0557317f5bbd0b3750775af1487c08257f2ee5316c6f940b1014bb41"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpDefault": {
+        "bytes": 2541,
+        "sha256": "46430837157a64d0694aea15ef72b7cc012432edceab56cfba522a3957de4034",
+        "primary": {
+          "width": 161,
+          "height": 92,
+          "channels": 3,
+          "sha256": "c270fa8b67943e47ad266060b0aa0b1f220509d744ee317a3d16b68faddae33c"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpMetadata": {
+        "bytes": 2731,
+        "sha256": "ca9f6dc9afdb3cd82c739bc14b1c102754d55554d88a1db8f7219da40373b702",
+        "primary": {
+          "width": 161,
+          "height": 92,
+          "channels": 3,
+          "sha256": "c270fa8b67943e47ad266060b0aa0b1f220509d744ee317a3d16b68faddae33c"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpPaired": {
+        "bytes": 4901,
+        "sha256": "87daa00a95f311ea2e175887be8117e702d32f47e46f2689943893149d57a091",
+        "primary": {
+          "width": 161,
+          "height": 92,
+          "channels": 3,
+          "sha256": "a703e6e416a305eaaf90a3d52122fbbc588d97ea84534bf6b06bd44d767fe9ac"
+        },
+        "pureStatus": "valid",
+        "representations": ["iso-21496-1"],
+        "reason": null,
+        "sharpGainMapBytes": 707,
+        "gainmapJsBytes": 707,
+        "exifToolSecondaryBytes": 707,
+        "secondary": {
+          "width": 54,
+          "height": 31,
+          "channels": 3,
+          "sha256": "938d527e829f4158aa6a9b00e1ac55120c892270b89a01ceef025c35ea3162ff"
+        }
+      },
+      "purePaired": {
+        "bytes": 6650,
+        "sha256": "bc25ab9094ff4160ba486d0243f67f1695f97476553387add0a7cb09f4147b26",
+        "primary": {
+          "width": 161,
+          "height": 92,
+          "channels": 3,
+          "sha256": "97a9b61e0557317f5bbd0b3750775af1487c08257f2ee5316c6f940b1014bb41"
+        },
+        "pureStatus": "valid",
+        "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 2020,
+        "gainmapJsBytes": 2020,
+        "exifToolSecondaryBytes": 2020,
+        "secondary": {
+          "width": 54,
+          "height": 31,
+          "channels": 3,
+          "sha256": "283ffdd2f09758141c60384bdc90e5829689442b5eb589eb52ec44655bebf1d1"
+        }
+      },
+      "pureXmp": {
+        "bytes": 6441,
+        "sha256": "f48daeda95e4165e164aee2e7cce20e2ae484ae62523191b887997b6d25d6fd4",
+        "primary": {
+          "width": 161,
+          "height": 92,
+          "channels": 3,
+          "sha256": "97a9b61e0557317f5bbd0b3750775af1487c08257f2ee5316c6f940b1014bb41"
+        },
+        "pureStatus": "valid",
+        "representations": ["ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 1847,
+        "secondary": {
+          "width": 54,
+          "height": 31,
+          "channels": 3,
+          "sha256": "283ffdd2f09758141c60384bdc90e5829689442b5eb589eb52ec44655bebf1d1"
+        }
+      },
+      "hdrgmControl": {
+        "bytes": 6509,
+        "sha256": "85010ecebefdbafb7e1ef79c96c8ba7e66c6034b2f22996787f2498e3e3de701",
+        "primary": {
+          "width": 161,
+          "height": 92,
+          "channels": 3,
+          "sha256": "97a9b61e0557317f5bbd0b3750775af1487c08257f2ee5316c6f940b1014bb41"
+        },
+        "pureStatus": "valid",
+        "representations": ["ultra-hdr-xmp"],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 1907,
+        "exifToolSecondaryBytes": 1907,
+        "secondary": {
+          "width": 54,
+          "height": 31,
+          "channels": 3,
+          "sha256": "283ffdd2f09758141c60384bdc90e5829689442b5eb589eb52ec44655bebf1d1"
+        }
+      }
+    },
+    "apple": {
+      "original": {
+        "bytes": 50824,
+        "sha256": "492a94bd0636bcf15b3f560c68142a7783936c1597e78b0d0461d8be7fddc078",
+        "primary": {
+          "width": 384,
+          "height": 512,
+          "channels": 3,
+          "sha256": "e6156c7c20e537bf6dce2f7aab7dc9b38b3719210d81095ed4b0031ddb161b12"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 6003,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 6003,
+        "secondary": {
+          "width": 192,
+          "height": 256,
+          "channels": 3,
+          "sha256": "70587450f5b591bd1fe3d43be2b17fff0086fad579f1f34d0a54453de9c46c60"
+        }
+      },
+      "pureJpeg": {
+        "bytes": 7296,
+        "sha256": "75c42bd47952dc9c898d7f4247fc247a4031fbdc7fcd0a6df2c704ab56ee3c04",
+        "primary": {
+          "width": 192,
+          "height": 256,
+          "channels": 3,
+          "sha256": "2271a7350c5461eb53a3460978d451a5b814edacdd20d2b482582c4cd556c4b6"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpDefault": {
+        "bytes": 6668,
+        "sha256": "75b45f537acf59fde3a6336297dc1a57047f44b4dcb1659cc51a2a1232e0e10f",
+        "primary": {
+          "width": 192,
+          "height": 256,
+          "channels": 3,
+          "sha256": "e5903ceb1bdef4d8358c8f1fc0355c05db6241b7710080473acb57914e8addd1"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpMetadata": {
+        "bytes": 9880,
+        "sha256": "9fb1f2f541242fc1a7f1b39ea6c183c9226b428f1fe19f9c9dba9527f933a775",
+        "primary": {
+          "width": 192,
+          "height": 256,
+          "channels": 3,
+          "sha256": "0dda18c2f07b8b9aa6473f1aa1be1c5c7f4eb166e99e548e3e1b9c2149da418d"
+        },
+        "pureStatus": "not-present",
+        "representations": [],
+        "reason": null,
+        "sharpGainMapBytes": 0,
+        "gainmapJsBytes": 0,
+        "exifToolSecondaryBytes": 0,
+        "secondary": null
+      },
+      "sharpPaired": {
+        "bytes": 9223,
+        "sha256": "21a5a2d9a87d28a003c7a6a6a50f9275d597af36ffe65e27889a4af0e98dcbbf",
+        "primary": {
+          "width": 192,
+          "height": 256,
+          "channels": 3,
+          "sha256": "e5903ceb1bdef4d8358c8f1fc0355c05db6241b7710080473acb57914e8addd1"
+        },
+        "pureStatus": "valid",
+        "representations": ["iso-21496-1"],
+        "reason": null,
+        "sharpGainMapBytes": 1094,
+        "gainmapJsBytes": 1094,
+        "exifToolSecondaryBytes": 1094,
+        "secondary": {
+          "width": 96,
+          "height": 128,
+          "channels": 3,
+          "sha256": "f283c48c82634330c5c4fe0699803bc480e7d0620c67d518f72c53e2a47097a4"
+        }
+      }
+    }
+  },
+  "controls": {
+    "chart": {
+      "original": {
+        "input": {
+          "bytes": 74204,
+          "sha256": "4a211ebf9be1dea35ddcb0d5fcb0d2bd457104974ab4858bb6f8bb50ffca244b",
+          "primary": {
+            "width": 700,
+            "height": 700,
+            "channels": 3,
+            "sha256": "10062173c43f2e3777ed64b78910f13da99103b1aac6e82c6ec2256ef1da1169"
+          },
+          "pureStatus": "valid",
+          "representations": ["ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 30656,
+          "gainmapJsBytes": 30656,
+          "exifToolSecondaryBytes": 30656,
+          "secondary": {
+            "width": 700,
+            "height": 700,
+            "channels": 3,
+            "sha256": "2b758e24902250ec51878a39226e278f0797e1ed4c18b71876ab1556e8aa44e8"
+          }
+        },
+        "sharpPaired": {
+          "bytes": 34312,
+          "sha256": "753bfb18b3718d87b9a84df8db078bd1f2c1d12aa4c9106facf3f7bb822a414f",
+          "primary": {
+            "width": 350,
+            "height": 350,
+            "channels": 3,
+            "sha256": "3755c899b80043805a7be5696923ae632fd1162b014198120697a8567fc8eb2f"
+          },
+          "pureStatus": "invalid",
+          "representations": [],
+          "reason": "ISO 21496-1 channel count conflicts with the gain-map JPEG",
+          "sharpGainMapBytes": 15365,
+          "gainmapJsBytes": 15365,
+          "exifToolSecondaryBytes": 15365,
+          "secondary": {
+            "width": 350,
+            "height": 350,
+            "channels": 3,
+            "sha256": "fba1ab04c05c6519e3309a43401468f8ad93bc45d288dfbd540824d7b3879a16"
+          }
+        },
+        "purePaired": {
+          "bytes": 39660,
+          "sha256": "2f7fb46a177d180dc057d6533977a98d6cdf89f317e789660bed6c12943e1eaa",
+          "primary": {
+            "width": 350,
+            "height": 350,
+            "channels": 3,
+            "sha256": "20dbf26e47b7333d6d88ace0c16a1c38117c7a8312ff9df50cd40161238c9396"
+          },
+          "pureStatus": "valid",
+          "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 19884,
+          "gainmapJsBytes": 19884,
+          "exifToolSecondaryBytes": 19884,
+          "secondary": {
+            "width": 350,
+            "height": 350,
+            "channels": 3,
+            "sha256": "595b3fc7fa6c60a53ab7a85531dac2ba790d9de67dbda0fe8a810c7b578ba965"
+          }
+        }
+      },
+      "primary": {
+        "input": {
+          "bytes": 74204,
+          "sha256": "10b1a16c40b9bbfcf5690f4d774a64b6f553bac450c550c7d2a807f4244a58d6",
+          "primary": {
+            "width": 700,
+            "height": 700,
+            "channels": 3,
+            "sha256": "10062173c43f2e3777ed64b78910f13da99103b1aac6e82c6ec2256ef1da1169"
+          },
+          "pureStatus": "valid",
+          "representations": ["ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 30656,
+          "gainmapJsBytes": 30656,
+          "exifToolSecondaryBytes": 30656,
+          "secondary": {
+            "width": 700,
+            "height": 700,
+            "channels": 3,
+            "sha256": "2b758e24902250ec51878a39226e278f0797e1ed4c18b71876ab1556e8aa44e8"
+          }
+        },
+        "sharpPaired": {
+          "bytes": 34312,
+          "sha256": "753bfb18b3718d87b9a84df8db078bd1f2c1d12aa4c9106facf3f7bb822a414f",
+          "primary": {
+            "width": 350,
+            "height": 350,
+            "channels": 3,
+            "sha256": "3755c899b80043805a7be5696923ae632fd1162b014198120697a8567fc8eb2f"
+          },
+          "pureStatus": "invalid",
+          "representations": [],
+          "reason": "ISO 21496-1 channel count conflicts with the gain-map JPEG",
+          "sharpGainMapBytes": 15365,
+          "gainmapJsBytes": 15365,
+          "exifToolSecondaryBytes": 15365,
+          "secondary": {
+            "width": 350,
+            "height": 350,
+            "channels": 3,
+            "sha256": "fba1ab04c05c6519e3309a43401468f8ad93bc45d288dfbd540824d7b3879a16"
+          }
+        },
+        "purePaired": {
+          "bytes": 39660,
+          "sha256": "2f7fb46a177d180dc057d6533977a98d6cdf89f317e789660bed6c12943e1eaa",
+          "primary": {
+            "width": 350,
+            "height": 350,
+            "channels": 3,
+            "sha256": "20dbf26e47b7333d6d88ace0c16a1c38117c7a8312ff9df50cd40161238c9396"
+          },
+          "pureStatus": "valid",
+          "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 19884,
+          "gainmapJsBytes": 19884,
+          "exifToolSecondaryBytes": 19884,
+          "secondary": {
+            "width": 350,
+            "height": 350,
+            "channels": 3,
+            "sha256": "595b3fc7fa6c60a53ab7a85531dac2ba790d9de67dbda0fe8a810c7b578ba965"
+          }
+        }
+      },
+      "secondary": {
+        "input": {
+          "bytes": 74204,
+          "sha256": "08e592ea9bc6a08e32c38e4e3ad95642ef90627a1e9b5ae72e5cdd8a0eb5d3ac",
+          "primary": {
+            "width": 700,
+            "height": 700,
+            "channels": 3,
+            "sha256": "10062173c43f2e3777ed64b78910f13da99103b1aac6e82c6ec2256ef1da1169"
+          },
+          "pureStatus": "valid",
+          "representations": ["ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 0,
+          "gainmapJsBytes": 0,
+          "exifToolSecondaryBytes": 30656,
+          "secondary": {
+            "width": 700,
+            "height": 700,
+            "channels": 3,
+            "sha256": "2b758e24902250ec51878a39226e278f0797e1ed4c18b71876ab1556e8aa44e8"
+          }
+        },
+        "sharpPaired": {
+          "bytes": 14091,
+          "sha256": "74bcea6bfdb3b38ec12d18c5d37c0029112a48d9a46b9e08ee841ba57e92e4fd",
+          "primary": {
+            "width": 350,
+            "height": 350,
+            "channels": 3,
+            "sha256": "1ce3658c34efebda2b8833ac3dcb44bb10fb3d95fdfaad4a49d10544d184a89f"
+          },
+          "pureStatus": "not-present",
+          "representations": [],
+          "reason": null,
+          "sharpGainMapBytes": 0,
+          "gainmapJsBytes": 0,
+          "exifToolSecondaryBytes": 0,
+          "secondary": null
+        },
+        "purePaired": {
+          "bytes": 39660,
+          "sha256": "2f7fb46a177d180dc057d6533977a98d6cdf89f317e789660bed6c12943e1eaa",
+          "primary": {
+            "width": 350,
+            "height": 350,
+            "channels": 3,
+            "sha256": "20dbf26e47b7333d6d88ace0c16a1c38117c7a8312ff9df50cd40161238c9396"
+          },
+          "pureStatus": "valid",
+          "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 19884,
+          "gainmapJsBytes": 19884,
+          "exifToolSecondaryBytes": 19884,
+          "secondary": {
+            "width": 350,
+            "height": 350,
+            "channels": 3,
+            "sha256": "595b3fc7fa6c60a53ab7a85531dac2ba790d9de67dbda0fe8a810c7b578ba965"
+          }
+        }
+      },
+      "both": {
+        "input": {
+          "bytes": 74204,
+          "sha256": "60e61b79b1f472f8d12daa03e8568cf709841cc6b6c99bfe0b4d95313882d3fe",
+          "primary": {
+            "width": 700,
+            "height": 700,
+            "channels": 3,
+            "sha256": "10062173c43f2e3777ed64b78910f13da99103b1aac6e82c6ec2256ef1da1169"
+          },
+          "pureStatus": "valid",
+          "representations": ["ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 0,
+          "gainmapJsBytes": 0,
+          "exifToolSecondaryBytes": 30656,
+          "secondary": {
+            "width": 700,
+            "height": 700,
+            "channels": 3,
+            "sha256": "2b758e24902250ec51878a39226e278f0797e1ed4c18b71876ab1556e8aa44e8"
+          }
+        },
+        "sharpPaired": {
+          "bytes": 14091,
+          "sha256": "74bcea6bfdb3b38ec12d18c5d37c0029112a48d9a46b9e08ee841ba57e92e4fd",
+          "primary": {
+            "width": 350,
+            "height": 350,
+            "channels": 3,
+            "sha256": "1ce3658c34efebda2b8833ac3dcb44bb10fb3d95fdfaad4a49d10544d184a89f"
+          },
+          "pureStatus": "not-present",
+          "representations": [],
+          "reason": null,
+          "sharpGainMapBytes": 0,
+          "gainmapJsBytes": 0,
+          "exifToolSecondaryBytes": 0,
+          "secondary": null
+        },
+        "purePaired": {
+          "bytes": 39660,
+          "sha256": "2f7fb46a177d180dc057d6533977a98d6cdf89f317e789660bed6c12943e1eaa",
+          "primary": {
+            "width": 350,
+            "height": 350,
+            "channels": 3,
+            "sha256": "20dbf26e47b7333d6d88ace0c16a1c38117c7a8312ff9df50cd40161238c9396"
+          },
+          "pureStatus": "valid",
+          "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 19884,
+          "gainmapJsBytes": 19884,
+          "exifToolSecondaryBytes": 19884,
+          "secondary": {
+            "width": 350,
+            "height": 350,
+            "channels": 3,
+            "sha256": "595b3fc7fa6c60a53ab7a85531dac2ba790d9de67dbda0fe8a810c7b578ba965"
+          }
+        }
+      }
+    },
+    "rgba": {
+      "original": {
+        "input": {
+          "bytes": 5319,
+          "sha256": "8278514eaa9fe814e891811d17316892cea3aa99e292ed776969192a23924ba3",
+          "primary": {
+            "width": 31,
+            "height": 32,
+            "channels": 3,
+            "sha256": "78bd0a855988da604b86bfe999e97458260c380f3c0ff9b6f63a7d5229e89bfe"
+          },
+          "pureStatus": "valid",
+          "representations": ["ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 1812,
+          "gainmapJsBytes": 1812,
+          "exifToolSecondaryBytes": 1812,
+          "secondary": {
+            "width": 31,
+            "height": 32,
+            "channels": 3,
+            "sha256": "6293f6f949dfc563206b024d98d17d4727ff5a4ae906dacb1b26f50162e030e2"
+          }
+        },
+        "sharpPaired": {
+          "bytes": 1985,
+          "sha256": "524b347371d4997c79862dba61a89de67fe940d363012dab68871467bc3444bc",
+          "primary": {
+            "width": 16,
+            "height": 16,
+            "channels": 3,
+            "sha256": "dbfea8d7616c30d3506b530cae60efe6126644a5dc6a6c14cc58777e9e5bdc39"
+          },
+          "pureStatus": "invalid",
+          "representations": [],
+          "reason": "ISO 21496-1 channel count conflicts with the gain-map JPEG",
+          "sharpGainMapBytes": 393,
+          "gainmapJsBytes": 393,
+          "exifToolSecondaryBytes": 393,
+          "secondary": {
+            "width": 16,
+            "height": 16,
+            "channels": 3,
+            "sha256": "3ea7bf2fe31f7cd4b13e63aad69551dcd0215522b0126ad304d9cbd4d0f7b482"
+          }
+        },
+        "purePaired": {
+          "bytes": 3239,
+          "sha256": "86595ba6466abac19377a9eb7ee8d4a46a61e926c20cba9be8c06b0d07edfee1",
+          "primary": {
+            "width": 16,
+            "height": 16,
+            "channels": 3,
+            "sha256": "33ba95aa1507bffdbeb2a2acc2b6c108e099d6f4163583710db8f7dec411ab37"
+          },
+          "pureStatus": "valid",
+          "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 1229,
+          "gainmapJsBytes": 1229,
+          "exifToolSecondaryBytes": 1229,
+          "secondary": {
+            "width": 16,
+            "height": 16,
+            "channels": 3,
+            "sha256": "2a75e75a877a447dd183ec37f29884b8a12c8d71ae94d9aa1e31ffa498fa2aac"
+          }
+        }
+      },
+      "primary": {
+        "input": {
+          "bytes": 5319,
+          "sha256": "3387f122defd7228008786a383be28eded327b895bf9c5acea5a0a4e9403184f",
+          "primary": {
+            "width": 31,
+            "height": 32,
+            "channels": 3,
+            "sha256": "78bd0a855988da604b86bfe999e97458260c380f3c0ff9b6f63a7d5229e89bfe"
+          },
+          "pureStatus": "valid",
+          "representations": ["ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 1812,
+          "gainmapJsBytes": 1812,
+          "exifToolSecondaryBytes": 1812,
+          "secondary": {
+            "width": 31,
+            "height": 32,
+            "channels": 3,
+            "sha256": "6293f6f949dfc563206b024d98d17d4727ff5a4ae906dacb1b26f50162e030e2"
+          }
+        },
+        "sharpPaired": {
+          "bytes": 1985,
+          "sha256": "524b347371d4997c79862dba61a89de67fe940d363012dab68871467bc3444bc",
+          "primary": {
+            "width": 16,
+            "height": 16,
+            "channels": 3,
+            "sha256": "dbfea8d7616c30d3506b530cae60efe6126644a5dc6a6c14cc58777e9e5bdc39"
+          },
+          "pureStatus": "invalid",
+          "representations": [],
+          "reason": "ISO 21496-1 channel count conflicts with the gain-map JPEG",
+          "sharpGainMapBytes": 393,
+          "gainmapJsBytes": 393,
+          "exifToolSecondaryBytes": 393,
+          "secondary": {
+            "width": 16,
+            "height": 16,
+            "channels": 3,
+            "sha256": "3ea7bf2fe31f7cd4b13e63aad69551dcd0215522b0126ad304d9cbd4d0f7b482"
+          }
+        },
+        "purePaired": {
+          "bytes": 3239,
+          "sha256": "86595ba6466abac19377a9eb7ee8d4a46a61e926c20cba9be8c06b0d07edfee1",
+          "primary": {
+            "width": 16,
+            "height": 16,
+            "channels": 3,
+            "sha256": "33ba95aa1507bffdbeb2a2acc2b6c108e099d6f4163583710db8f7dec411ab37"
+          },
+          "pureStatus": "valid",
+          "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 1229,
+          "gainmapJsBytes": 1229,
+          "exifToolSecondaryBytes": 1229,
+          "secondary": {
+            "width": 16,
+            "height": 16,
+            "channels": 3,
+            "sha256": "2a75e75a877a447dd183ec37f29884b8a12c8d71ae94d9aa1e31ffa498fa2aac"
+          }
+        }
+      },
+      "secondary": {
+        "input": {
+          "bytes": 5319,
+          "sha256": "cef790576f11ce1f950df3148ecdb5af547bf8602744aeb455ecf9e8ba802010",
+          "primary": {
+            "width": 31,
+            "height": 32,
+            "channels": 3,
+            "sha256": "78bd0a855988da604b86bfe999e97458260c380f3c0ff9b6f63a7d5229e89bfe"
+          },
+          "pureStatus": "valid",
+          "representations": ["ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 0,
+          "gainmapJsBytes": 0,
+          "exifToolSecondaryBytes": 1812,
+          "secondary": {
+            "width": 31,
+            "height": 32,
+            "channels": 3,
+            "sha256": "6293f6f949dfc563206b024d98d17d4727ff5a4ae906dacb1b26f50162e030e2"
+          }
+        },
+        "sharpPaired": {
+          "bytes": 342,
+          "sha256": "1d0db3dc6f4f9407b3450e06caaba8edaf2583cb9614cc2534fb30ded98354f1",
+          "primary": {
+            "width": 16,
+            "height": 16,
+            "channels": 3,
+            "sha256": "dbfea8d7616c30d3506b530cae60efe6126644a5dc6a6c14cc58777e9e5bdc39"
+          },
+          "pureStatus": "not-present",
+          "representations": [],
+          "reason": null,
+          "sharpGainMapBytes": 0,
+          "gainmapJsBytes": 0,
+          "exifToolSecondaryBytes": 0,
+          "secondary": null
+        },
+        "purePaired": {
+          "bytes": 3239,
+          "sha256": "86595ba6466abac19377a9eb7ee8d4a46a61e926c20cba9be8c06b0d07edfee1",
+          "primary": {
+            "width": 16,
+            "height": 16,
+            "channels": 3,
+            "sha256": "33ba95aa1507bffdbeb2a2acc2b6c108e099d6f4163583710db8f7dec411ab37"
+          },
+          "pureStatus": "valid",
+          "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 1229,
+          "gainmapJsBytes": 1229,
+          "exifToolSecondaryBytes": 1229,
+          "secondary": {
+            "width": 16,
+            "height": 16,
+            "channels": 3,
+            "sha256": "2a75e75a877a447dd183ec37f29884b8a12c8d71ae94d9aa1e31ffa498fa2aac"
+          }
+        }
+      },
+      "both": {
+        "input": {
+          "bytes": 5319,
+          "sha256": "d305ff7307683560a6a9cc9941bd21b68fc24cab6eb24e45e150229a495d5c6b",
+          "primary": {
+            "width": 31,
+            "height": 32,
+            "channels": 3,
+            "sha256": "78bd0a855988da604b86bfe999e97458260c380f3c0ff9b6f63a7d5229e89bfe"
+          },
+          "pureStatus": "valid",
+          "representations": ["ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 0,
+          "gainmapJsBytes": 0,
+          "exifToolSecondaryBytes": 1812,
+          "secondary": {
+            "width": 31,
+            "height": 32,
+            "channels": 3,
+            "sha256": "6293f6f949dfc563206b024d98d17d4727ff5a4ae906dacb1b26f50162e030e2"
+          }
+        },
+        "sharpPaired": {
+          "bytes": 342,
+          "sha256": "1d0db3dc6f4f9407b3450e06caaba8edaf2583cb9614cc2534fb30ded98354f1",
+          "primary": {
+            "width": 16,
+            "height": 16,
+            "channels": 3,
+            "sha256": "dbfea8d7616c30d3506b530cae60efe6126644a5dc6a6c14cc58777e9e5bdc39"
+          },
+          "pureStatus": "not-present",
+          "representations": [],
+          "reason": null,
+          "sharpGainMapBytes": 0,
+          "gainmapJsBytes": 0,
+          "exifToolSecondaryBytes": 0,
+          "secondary": null
+        },
+        "purePaired": {
+          "bytes": 3239,
+          "sha256": "86595ba6466abac19377a9eb7ee8d4a46a61e926c20cba9be8c06b0d07edfee1",
+          "primary": {
+            "width": 16,
+            "height": 16,
+            "channels": 3,
+            "sha256": "33ba95aa1507bffdbeb2a2acc2b6c108e099d6f4163583710db8f7dec411ab37"
+          },
+          "pureStatus": "valid",
+          "representations": ["iso-21496-1", "ultra-hdr-xmp"],
+          "reason": null,
+          "sharpGainMapBytes": 1229,
+          "gainmapJsBytes": 1229,
+          "exifToolSecondaryBytes": 1229,
+          "secondary": {
+            "width": 16,
+            "height": 16,
+            "channels": 3,
+            "sha256": "2a75e75a877a447dd183ec37f29884b8a12c8d71ae94d9aa1e31ffa498fa2aac"
+          }
+        }
+      }
+    }
+  },
+  "camera": [
+    {
+      "name": "pixel-01",
+      "primarySize": 2683841,
+      "mapStart": 2684148,
+      "length": 62570,
+      "scannedEnd": 2684148,
+      "gap": 307,
+      "result": {
+        "container": "jpeg",
+        "status": "invalid",
+        "error": {
+          "code": "INVALID_INPUT",
+          "message": "MPF declared primary size must end where the first secondary image begins"
+        }
+      },
+      "gainmapJsBytes": 62570,
+      "sharpGainMapBytes": 62570,
+      "secondary": {
+        "width": 1020,
+        "height": 768,
+        "channels": 3,
+        "sha256": "f5b59d90ac130f60e3645fdd295875394ff011eb61039115e386e9d3ce38cfe4"
+      },
+      "adjustedStatus": "valid",
+      "adjustedMap": {
+        "width": 1020,
+        "height": 768
+      }
+    },
+    {
+      "name": "pixel-02",
+      "primarySize": 2852770,
+      "mapStart": 2853078,
+      "length": 62677,
+      "scannedEnd": 2853078,
+      "gap": 308,
+      "result": {
+        "container": "jpeg",
+        "status": "invalid",
+        "error": {
+          "code": "INVALID_INPUT",
+          "message": "MPF declared primary size must end where the first secondary image begins"
+        }
+      },
+      "gainmapJsBytes": 62677,
+      "sharpGainMapBytes": 62677,
+      "secondary": {
+        "width": 1020,
+        "height": 768,
+        "channels": 3,
+        "sha256": "f047ce51ddfaaeecac3bcf01cfd1612757712002e0173393cf57c29a5f99b0e1"
+      },
+      "adjustedStatus": "valid",
+      "adjustedMap": {
+        "width": 1020,
+        "height": 768
+      }
+    },
+    {
+      "name": "pixel-05",
+      "primarySize": 2253567,
+      "mapStart": 2253874,
+      "length": 37085,
+      "scannedEnd": 2253874,
+      "gap": 307,
+      "result": {
+        "container": "jpeg",
+        "status": "invalid",
+        "error": {
+          "code": "INVALID_INPUT",
+          "message": "MPF declared primary size must end where the first secondary image begins"
+        }
+      },
+      "gainmapJsBytes": 37085,
+      "sharpGainMapBytes": 37085,
+      "secondary": {
+        "width": 1020,
+        "height": 768,
+        "channels": 3,
+        "sha256": "692a4631d7dea683309ea3dbe55300f0a88c7123423ac6794a90bd2e1921105e"
+      },
+      "adjustedStatus": "valid",
+      "adjustedMap": {
+        "width": 1020,
+        "height": 768
+      }
+    }
+  ]
+}

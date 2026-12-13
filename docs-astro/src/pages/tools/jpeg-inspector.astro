@@ -1,0 +1,84 @@
+---
+import ToolLayout from '../../layouts/ToolLayout.astro'
+import '../../styles/jpeg-inspector.css'
+---
+<ToolLayout slug="jpeg-inspector">
+  <section class="tool-card jpg" aria-label="Inspect a JPEG">
+    <div class="jpg-toolbar" id="jpg-drop">
+      <button class="tool-btn primary" type="button" id="jpg-choose">Open JPEG</button>
+      <input hidden type="file" accept="image/jpeg,.jpg,.jpeg,.jpe" id="jpg-file" aria-label="Choose JPEG" />
+      <span>or drop one here · 32 MiB max · No upload</span>
+      <div class="jpg-samples" role="group" aria-label="Try a sample">
+        <button class="tool-btn" type="button" id="jpg-progressive">Progressive sample</button>
+        <button class="tool-btn" type="button" id="jpg-baseline">Baseline sample</button>
+      </div>
+    </div>
+    <p id="jpg-status" role="status">Preparing the sample…</p>
+    <div id="jpg-result" hidden>
+      <dl class="jpg-facts">
+        <div><dt>Encoding</dt><dd id="jpg-mode"></dd></div>
+        <div><dt>Stored pixels</dt><dd id="jpg-dimensions"></dd></div>
+        <div><dt>Color</dt><dd id="jpg-color"></dd></div>
+        <div><dt>Subsampling</dt><dd id="jpg-sampling"></dd></div>
+      </dl>
+      <div class="jpg-grid">
+        <div class="jpg-viewer">
+          <img alt="JPEG preview through the selected scan" id="jpg-image" />
+          <span id="jpg-unavailable" hidden></span>
+          <span id="jpg-progress"></span>
+        </div>
+        <div class="jpg-chart">
+          <h2>Scan by scan</h2>
+          <p id="jpg-instructions"></p>
+          <div id="jpg-bars" role="group" aria-label="Compressed bytes per scan"></div>
+          <div aria-live="polite">
+            <strong id="jpg-scan"></strong>
+            <p id="jpg-details"></p>
+          </div>
+        </div>
+      </div>
+      <div class="jpg-extra">
+        <div>
+          <h2>Metadata markers</h2>
+          <p id="jpg-metadata"></p>
+          <p id="jpg-trailing" hidden></p>
+        </div>
+        <button class="tool-btn" type="button" id="jpg-save">Save structure as JSON</button>
+      </div>
+      <details>
+        <summary id="jpg-summary">Marker offsets</summary>
+        <div class="jpg-table">
+          <table>
+            <thead><tr><th>Marker</th><th>Byte offset</th><th>Header bytes</th><th>Scan bytes</th></tr></thead>
+            <tbody id="jpg-rows"></tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </section>
+  <section class="jpg-guide" aria-label="Reading the JPEG report">
+    <div>
+      <h2>What changes between scans?</h2>
+      <p>Open the progressive sample and select scan 1. Each 8 × 8 block starts with its average level. Later scans add detail or refine earlier values. Compare the edges of the sail and trees with the last scan.</p>
+      <p>SOF2 marks progressive encoding. SOF0 marks baseline encoding, even if the file has separate scans for different components. Each SOS marker starts a scan.</p>
+    </div>
+    <div>
+      <h2>What does 4:2:0 mean?</h2>
+      <p>In the progressive sample, four brightness samples share a pair of color samples. Switch to the 4:4:4 baseline sample to see a file with full color resolution. Either encoding can use either sampling pattern.</p>
+      <p>Try <a href="/demo/">the browser demo</a> to save another JPEG with progressive encoding on or off.</p>
+    </div>
+    <div>
+      <h2>What stays private?</h2>
+      <p>Your file stays in this tab. The report lists offsets, sizes, scan settings and known metadata signatures. It leaves out the file name, image and tag values. Unrecognized markers may still contain private information.</p>
+    </div>
+    <div>
+      <h2>What does this check?</h2>
+      <p>PureJsImage reads the first 8-bit JPEG frame and scans through its end marker. The inspector accepts up to 100 megapixels, 512 markers after SOI and 128 scans. This checks marker structure only. A damaged image can still pass. For images up to 12 megapixels, the browser previews a copy ending after the selected scan.</p>
+    </div>
+  </section>
+  <noscript>Enable JavaScript to inspect a JPEG in your browser.</noscript>
+  <script>
+    import { startJpegInspector } from '../../scripts/jpeg-inspector.ts'
+    startJpegInspector()
+  </script>
+</ToolLayout>

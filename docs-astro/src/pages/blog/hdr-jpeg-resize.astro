@@ -1,0 +1,121 @@
+---
+import HdrResizeDiagram from '../../components/HdrResizeDiagram.astro'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const resize = `import { readFile, writeFile } from 'node:fs/promises'
+import { inspectGainMapImage, openGainMapImage } from 'purejsimage/hdr'
+
+const input = await readFile('hdr.jpg')
+const photo = await openGainMapImage(input)
+try {
+  const thumbnail = await photo.resize({ width: 160, height: 90 }).jpeg({
+    baseQuality: 80,
+    gainMapQuality: 80,
+    metadataMode: 'dual',
+  })
+  const check = await inspectGainMapImage(thumbnail)
+  if (check.status !== 'valid') throw new Error(check.status)
+  console.log(check.baseDimensions, check.gainMapDimensions)
+  await writeFile('thumbnail.jpg', thumbnail)
+} finally {
+  photo.close()
+}`
+
+const methods = [
+  ['Original files', 5, 4, 4, 5],
+  ['Sharp resize', 0, 0, 0, 0],
+  ['PureJsImage resize', 0, 0, 0, 0],
+  ['Sharp keepMetadata()', 0, 0, 0, 0],
+  ['Sharp keepGainMap()', 4, 4, 4, 4],
+  ['PureJsImage paired, XMP only', 5, 0, 0, 5],
+  ['PureJsImage paired, XMP and ISO', 5, 5, 5, 5],
+] as const
+---
+<SiteLayout title="Why does a JPEG lose its HDR gain map after resizing? | PureJsImage"
+  description="Test a JPEG thumbnail for a missing gain map. Compare Sharp and PureJsImage, then resize both images together in Node.js."
+  canonical="https://purejsimage.com/blog/hdr-jpeg-resize/" current="blog/">
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/blog/">PureJsImage blog</a> · HDR JPEG · December 12, 2026</p>
+      <h1>Why does a JPEG lose its HDR gain map after resizing?</h1>
+      <p class="page-lede">Both thumbnails opened. Only one still contained the second image that lets an HDR display bring out highlights.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="HDR JPEG resize"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#inspect">Check the thumbnail</a>
+        <a href="#resize">Resize in Node.js</a>
+        <a href="#results">Compare five files</a>
+        <a href="#prefix">Why readers disagree</a>
+        <a href="#camera">iPhone and Pixel files</a>
+        <a href="#reproduce">Repeat the test</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>An ordinary JPEG resize can save only the base image. In an Ultra HDR JPEG, a second image called the gain map tells a viewer where to boost brightness. Resize both images together, then check that your target viewer recognizes the map.</p>
+        </section>
+        <section id="inspect">
+          <h2>Check the thumbnail</h2>
+          <p>We resized the same 320 × 180 test pattern two ways. Switch between them below. Both base images are 160 × 90. The paired export also contains a 914-byte gain map.</p>
+          <HdrResizeDiagram />
+          <p><a href="/tools/hdr-gain-map-inspector/">Compare your original and thumbnail</a> in the gain map inspector. Download the thumbnail your site actually serves. A CDN may have re-encoded the file after you saved it.</p>
+          <ol>
+            <li><a href="/hdr-surgery/">Open the original in the gain map inspector</a>. Look for dimensions for both images. If the inspector cannot read the original, check with a second tool before blaming the resize.</li>
+            <li>Open the thumbnail. If the map is missing, check whether the resize processed both images. Copying tags alone can leave a reference to an image that no longer exists.</li>
+            <li>If the map is present, check the file in the app that will display it. The app also needs to understand the gain settings. See <a href="#prefix">why a reader can miss a map</a>.</li>
+          </ol>
+        </section>
+        <section id="resize">
+          <h2>Resize both images in Node.js</h2>
+          <p>If you already use Sharp, try its experimental <a href="https://sharp.pixelplumbing.com/api-output/#keepgainmap"><code>keepGainMap()</code></a> with a supported JPEG. Check the output even if the call succeeds. We got an ordinary JPEG back for one input.</p>
+          <p>For a JavaScript implementation without native addons, use the <a href="/api/#entry-hdr">provisional PureJsImage HDR API</a>. The <code>dual</code> option writes the gain settings in two forms, Ultra HDR XMP and ISO 21496-1. Both describe the same map.</p>
+          <p>In an empty folder, <a href="/demo-data/hdr-surgery-synthetic-dual.jpg" download="hdr.jpg">download the sample as hdr.jpg</a>. Save the following code as <code>resize.mjs</code>. The dimensions here fit this sample’s shape.</p>
+          <RecipeCode id="resize-code" label="resize.mjs" code={resize} />
+          <RecipeCode id="resize-command" label="Terminal" code={'npm install purejsimage@0.21.0\nnode resize.mjs'} />
+          <p>On Node.js 24 the script wrote <code>thumbnail.jpg</code> and printed a 160 × 90 base and a 40 × 22 map. Open the result in your viewer. If the input has no supported gain map, <code>openGainMapImage()</code> rejects it. Keep the original if you need to try another reader.</p>
+        </section>
+        <section id="results">
+          <h2>Which exports kept a readable map?</h2>
+          <p>We maintain PureJsImage. We tested five synthetic JPEGs at half size and quality 80. Three share the same decoded image and map but use different gain metadata. The other two test an unusual scale and a three-channel map with a progressive base.</p>
+          <p>Read each column as a separate check on the same five files. The ExifTool column counts second JPEGs we could extract. Sharp and gainmap-js had to return those same map bytes. PureJsImage had to report a valid pair and point to the same bytes.</p>
+          <div class="table-wrap"><table aria-label="Files with a second JPEG or a recognized map out of five synthetic files">
+            <thead><tr><th scope="col">Export</th><th scope="col">ExifTool</th><th scope="col">Sharp</th><th scope="col">gainmap-js</th><th scope="col">PureJsImage</th></tr></thead>
+            <tbody>{methods.map(([method,...counts])=><tr>
+              <th scope="row">{method}</th>
+              {counts.map(count=><td>{count}/5</td>)}
+            </tr>)}</tbody>
+          </table></div>
+          <p>Look at the XMP-only row. All five maps were in the files. Two readers missed every one. Adding ISO metadata let all three readers find the maps, even though the decoded base and map pixels stayed identical.</p>
+        </section>
+        <section id="prefix">
+          <h2>How five letters changed the result</h2>
+          <p>We tried a smaller change on two <a href="https://github.com/NMoroney/Awesome-Gain-Maps/tree/31792c11802cbbca05978e366838f1e2544c545e/images">independent test images</a>. The XMP uses a short name called an <a href="https://www.w3.org/TR/xml-names/#ns-qualnames">XML namespace prefix</a>. We changed <code>hdrgm</code> to <code>gmalt</code> in the declaration and every matching field in the second JPEG.</p>
+          <p>The two names have the same length. The namespace address, offsets, decoded pixels and nine fields read by ExifTool stayed the same. Sharp and gainmap-js went from finding both maps to finding neither. Changing only the prefix in the base JPEG had no effect.</p>
+          <p>PureJsImage 0.21.0 writes <code>h</code>. We repeated its XMP-only exports with an experimental writer that uses <code>hdrgm</code>. Now gainmap-js found five maps and Sharp found four. Sharp still missed the file made from the progressive sample. This experiment changed the writer in a separate process. The npm package still uses <code>h</code>.</p>
+          <p>If you try this experiment, use the <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/hdr-gain-map-study/prefix.mts">test writer</a>. It recalculates byte offsets when a prefix changes length.</p>
+          <p>We also saw the reverse problem. When Sharp resized the two original test images with <code>keepGainMap()</code>, both Sharp and gainmap-js read the output maps. PureJsImage rejected the pairs because the ISO channel counts disagreed. These checks alone cannot settle which reader is correct.</p>
+        </section>
+        <section id="camera">
+          <h2>When a phone photo fails the check</h2>
+          <p>Our own reader missed a map in an <a href="https://github.com/google/libultrahdr/blob/d8e97e369e8719e4cd4120cbda071503341d9c3f/tests/data/apple_gainmap_new.jpg">iPhone 13 mini JPEG</a>. PureJsImage reported <code>not-present</code> and gainmap-js missed it too. Sharp found a 192 × 256 map and wrote a thumbnail with a 96 × 128 map that PureJsImage could read.</p>
+          <p>In three <a href="https://github.com/MishaalRahmanGH/Ultra_HDR_Samples/tree/de109721ca479b2b0f31cc709e70b614531b413f/Originals">Pixel 6 Pro originals</a>, the image directory understated the length of the first JPEG by 307 or 308 bytes. PureJsImage rejected all three pairs. Sharp and gainmap-js found all three maps. Correcting only that length on test copies in memory changed all three PureJsImage inspections to <code>valid</code>.</p>
+          <p>These are individual examples. A failed inspection tells you what that reader could verify. Save the source before generating derivatives and test files from the cameras your users have.</p>
+        </section>
+        <section id="reproduce">
+          <h2>Repeat the test</h2>
+          <p>We used Linux x64, Node.js 24.16.0, PureJsImage 0.21.0, Sharp 0.35.5, libvips 8.18.7, libultrahdr 2.0.2, gainmap-js 3.7.5 and ExifTool 13.65. We checked file structure and decoded components. Display brightness and visual quality remain untested.</p>
+          <p>From a PureJsImage checkout, run the <a href="https://github.com/a-r-d/PureJsImage/tree/main/benchmark/hdr-gain-map-study">experiment</a> with Node.js 24, npm, curl and Perl. The first run downloads about 8 MB of images and checks their SHA-256 hashes.</p>
+          <RecipeCode id="study-command" label="Run the study" code={'cd benchmark/hdr-gain-map-study\nnpm ci --ignore-scripts\nnpm test'} />
+          <p><a href="/research/hdr-gain-maps/results.csv" download>Download 69 checks (CSV)</a> · <a href="/research/hdr-gain-maps/results.json" download>Get the hashes, input URLs and Pixel checks (JSON)</a></p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+
+<style>
+  tbody th { text-transform: none; letter-spacing: normal; font-size: inherit; }
+  :is(td, thead th):not(:first-child) { text-align: center; font-variant-numeric: tabular-nums; }
+</style>

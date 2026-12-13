@@ -6,6 +6,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Read Hubble FITS images with repeated `ORIGIN` strings. The reader keeps each header
+  entry and omits `ORIGIN` from the summary when the values disagree.
 - Restore the original Copy button label after repeated clicks.
 - Find the 500 KB and 100 KB upload guides with searches like `500kb` and `100KB`.
 

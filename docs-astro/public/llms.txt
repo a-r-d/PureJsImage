@@ -6,9 +6,16 @@ Keep Sharp if you need a specific libvips operation or your own benchmarks show 
 
 The opening examples use [npm 0.21.0](https://www.npmjs.com/package/purejsimage). Run `npm ls purejsimage` in an existing project. The reference below follows the [source checkout](https://github.com/a-r-d/PureJsImage). Check your installed exports and types before using a development feature such as `purejsimage/similarity`.
 
+## Diagnose a problem
+
+Use the [browser tools](https://purejsimage.com/tools/) to [estimate pixel buffer memory](https://purejsimage.com/tools/image-memory-calculator/), [inspect JPEG scans](https://purejsimage.com/tools/jpeg-inspector/), [check browser format support](https://purejsimage.com/tools/browser-image-test/), [compare output formats](https://purejsimage.com/tools/compare-image-formats/), [inspect alpha](https://purejsimage.com/tools/alpha-debugger/) or [compare HDR gain maps](https://purejsimage.com/tools/hdr-gain-map-inspector/).
+
+Find a symptom or error in the [troubleshooting index](https://purejsimage.com/troubleshooting/index.json) or [list of fixes in Markdown](https://purejsimage.com/troubleshooting/index.md). Each fix gives the cause, a runnable check and the expected result. Start with [HTTP 413](https://purejsimage.com/troubleshooting/http-413.md) if the server rejects a file that fits the image limit.
+
 ## Find an example or a method
 
 - [Start with a square thumbnail](https://purejsimage.com/docs/index.md)
+- [Read a scanned TIFF page into image-js and measure ink regions](https://purejsimage.com/guides/image-js/)
 - [All topics and methods in JSON](https://purejsimage.com/docs/index.json). Each entry links to its HTML and Markdown. Check the version field before using a method.
 - [npm 0.21.0 signatures and defaults in JSON](https://purejsimage.com/docs/v/0.21.0/index.json)
 - [npm 0.21.0 methods and examples in one Markdown file](https://purejsimage.com/docs/v/0.21.0/api.md)

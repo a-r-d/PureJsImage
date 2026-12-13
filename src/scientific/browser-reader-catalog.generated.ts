@@ -140,7 +140,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "volume"
     ],
     "directRangeReads": true,
-    "boundary": "Supported image HDUs with ranked axes, native numeric samples, and linear physical coordinates."
+    "boundary": "Image HDUs with ranked axes, native numeric samples and linear physical coordinates. Repeated ORIGIN strings stay in header order. Conflicting origins have no single summary value."
   },
   {
     "id": "purejsimage/mrc",

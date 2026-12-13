@@ -120,6 +120,7 @@ export function reference(pinned = false) {
         href: chapterUrl(data.id),
         markdown: pageFor(data).markdown,
       })),
+      troubleshooting: '/troubleshooting/index.json',
       capabilities: '/capabilities.json',
     }),
     methods: methods

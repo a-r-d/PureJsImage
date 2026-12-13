@@ -4,7 +4,7 @@ import { openFits } from '../src/scientific/formats/fits.ts'
 import { ScientificReaderRegistry } from '../src/scientific/index.ts'
 import { fitsReader } from '../src/scientific/readers/fits.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
-import { MemorySource, type ImageSource } from '../src/source.ts'
+import { type ImageSource, MemorySource } from '../src/source.ts'
 
 type FixtureValue = string | boolean | number
 
@@ -141,6 +141,59 @@ class RecordingSource implements ImageSource {
 }
 
 describe('FITS scientific image arrays', () => {
+  it('keeps both ORIGIN strings in order and reads the cube without choosing an origin', async () => {
+    const first = card('ORIGIN', 'STScI-STSDAS', 'original pipeline')
+    const second = card('ORIGIN', 'NOAO-IRAF', 'later export')
+    const bytes = documentBytes({
+      primary: true,
+      bitpix: -32,
+      dimensions: [2, 1, 2],
+      values: [1, 2, 3, 4],
+      extraCards: [first, card('BSCALE', 2), second],
+    })
+    const document = await openFits(bytes)
+    const origins = document.hdus[0]?.cards.filter((entry) => entry.keyword === 'ORIGIN')
+    expect(origins?.map((entry) => entry.raw)).toEqual([first, second])
+    const image = await document.openImage(0)
+    expect(image.metadata).not.toHaveProperty('ORIGIN')
+    expect(image.metadata).toHaveProperty('BSCALE', '2')
+    expect(await readValues(image, { z: 1 })).toEqual([6, 8])
+  })
+
+  it('summarizes matching origins per HDU and keeps a conflict ambiguous after a third card', async () => {
+    const first = card('ORIGIN', 'original')
+    const second = card('ORIGIN', 'export')
+    const image = { bitpix: 8, dimensions: [1], values: [7] }
+    const document = await openFits(
+      documentBytes(
+        { ...image, primary: true, extraCards: [first, second, first] },
+        { ...image, primary: false, extraCards: [second, second] },
+      ),
+    )
+    expect((await document.openImage(0)).metadata).not.toHaveProperty('ORIGIN')
+    expect((await document.openImage(1)).metadata).toHaveProperty('ORIGIN', 'export')
+  })
+
+  it.each([
+    ['NAXIS1', [card('NAXIS1', 2)]],
+    ['BITPIX', [card('BITPIX', 8)]],
+    ['BSCALE', [card('BSCALE', 1), card('BSCALE', 2)]],
+    ['ORIGIN', [card('ORIGIN', 'first'), card('ORIGIN', 2)]],
+    ['ORIGIN', [card('ORIGIN', 1), card('ORIGIN', 'second')]],
+  ] as const)('rejects ambiguous or malformed repeated %s values', async (keyword, extraCards) => {
+    const bytes = documentBytes({
+      primary: true,
+      bitpix: 8,
+      dimensions: [1],
+      values: [1],
+      extraCards,
+    })
+    await expect(openFits(bytes)).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      message: `FITS header repeats ${keyword}`,
+    })
+  })
+
   it.each([
     [8, 'uint8', [0, 127, 255]],
     [16, 'int16', [-32_768, 0, 32_767]],
