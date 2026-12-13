@@ -157,3 +157,65 @@ describe('standalone Zstandard decoder', () => {
     expectImageError(() => decodeZstd(entropyFixture.subarray(0, -1)))
   })
 })
+
+it('decodes four small Huffman streams and reuses the table for treeless literals only in the same frame', () => {
+  // Direct weights [1,1] give one-bit codes. Each stream starts at the
+  // highest set bit and has exactly two bits of payload below it.
+  const four = (tree: boolean, first: number) => {
+    const body = [...(tree ? [128, 0x10] : []), 1, 0, 1, 0, 1, 0, first, 5, 6, 7]
+    const header = (body.length << 14) | (8 << 4) | (tree ? 6 : 7)
+    return [header & 255, (header >>> 8) & 255, header >>> 16, ...body, 0]
+  }
+  const a = four(true, 4),
+    b = four(false, 7)
+  const frame = singleSegmentFrame(16, [
+    ...block(2, false, a.length, a),
+    ...block(2, true, b.length, b),
+  ])
+  expect(decodeZstd(frame)).toEqual(Uint8Array.of(0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1))
+  const orphan = singleSegmentFrame(16, [
+    ...block(2, false, b.length, b),
+    ...block(2, true, a.length, a),
+  ])
+  expectImageError(() => decodeZstd(Buffer.concat([frame, orphan])), 'INVALID_INPUT')
+  for (const [marker, code] of [
+    [0, 'INVALID_INPUT'],
+    [2, 'TRUNCATED_INPUT'],
+    [8, 'INVALID_INPUT'],
+  ] as const) {
+    const payload = four(true, marker)
+    expectImageError(
+      () =>
+        decodeZstd(
+          singleSegmentFrame(16, [
+            ...block(2, false, payload.length, payload),
+            ...block(2, true, b.length, b),
+          ]),
+        ),
+      code,
+    )
+  }
+})
+
+it('reads a 32-bit sequence suffix as three fields and enforces frame history', () => {
+  // RLE literals and RLE sequence tables. OF=2, ML=51 and LL=34 need
+  // 2 + 15 + 15 bits. Suffixes 1,2,3 select distance 2 and lengths 32773,32771.
+  const payload = [0x3d, 0, 8, 65, 1, 0x54, 34, 2, 51, 3, 0, 1, 64, 1]
+  const frame = Uint8Array.of(
+    ...magic,
+    0xa0,
+    8,
+    0,
+    1,
+    0,
+    ...block(2, true, payload.length, payload),
+  )
+  expect(Buffer.compare(decodeZstd(frame), Buffer.alloc(65544, 65))).toBe(0)
+  expectImageError(() => decodeZstd(frame, { maxOutputBytes: 65543 }), 'LIMIT_EXCEEDED')
+  const bad = [0, 1, 0x54, 0, 0, 0, 1]
+  expectImageError(
+    () =>
+      decodeZstd(Buffer.concat([frame, singleSegmentFrame(3, block(2, true, bad.length, bad))])),
+    'INVALID_INPUT',
+  )
+})
