@@ -89,12 +89,12 @@ names represent one format. Jimp 2.3 also has two MIME names for ICO.
 
 | Jimp format | PureJsImage path | What to verify |
 | --- | --- | --- |
-| `image/jpeg` | [`jpegCodec` and `.jpeg()`](../jpeg-codec-support.md) | Apply `.autoOrient()` before setting display coordinates. Set `quality` and the background explicitly. Jimp 1.7 defaults to quality 100 and PureJsImage defaults to 80. |
-| `image/png` | [`pngCodec` and `.png()`](../png-codec-support.md) | `PNGColorType` and `PNGFilterType` have no direct mapping. Choose the input pixel format, `compressionLevel`, `optimize` and `palette`. Check bit depth and transparency after decoding. |
-| `image/gif` | [`gifCodec` and `.gif()`](../gif-codec-support.md) | Jimp 1.7 reads the first frame. Select `{ frame: 0 }` explicitly or use `{ animated: true }` for the sequence. GIF has one-bit transparency. |
-| `image/tiff` | [`tiffCodec` and `.tiff()`](../tiff-codec-support.md) | Select the page with `frame`. Check the compression and pixel format. The ordinary writer uses Deflate. |
-| `image/bmp`, `image/x-ms-bmp` | [`bmpCodec` and `.bmp()`](../bmp-codec-support.md) | Check alpha handling, especially on 1.7 inputs. `.bmp({ alpha: true })` is available. Jimp's `BmpCompression` and 2.3 palette writer options have no direct mapping. |
-| **2.3** `image/x-icon`, `image/vnd.microsoft.icon` | [`icoCodec` and `.ico({ sizes })`](../ico-codec-support.md) | Reads a selected PNG or DIB icon. Check icon sizes and transparency. CUR is unsupported. |
+| `image/jpeg` | [`jpegCodec` and `.jpeg()`](codecs/jpeg-codec-support.md) | Apply `.autoOrient()` before setting display coordinates. Set `quality` and the background explicitly. Jimp 1.7 defaults to quality 100 and PureJsImage defaults to 80. |
+| `image/png` | [`pngCodec` and `.png()`](codecs/png-codec-support.md) | `PNGColorType` and `PNGFilterType` have no direct mapping. Choose the input pixel format, `compressionLevel`, `optimize` and `palette`. Check bit depth and transparency after decoding. |
+| `image/gif` | [`gifCodec` and `.gif()`](codecs/gif-codec-support.md) | Jimp 1.7 reads the first frame. Select `{ frame: 0 }` explicitly or use `{ animated: true }` for the sequence. GIF has one-bit transparency. |
+| `image/tiff` | [`tiffCodec` and `.tiff()`](codecs/tiff-codec-support.md) | Select the page with `frame`. Check the compression and pixel format. The ordinary writer uses Deflate. |
+| `image/bmp`, `image/x-ms-bmp` | [`bmpCodec` and `.bmp()`](codecs/bmp-codec-support.md) | Check alpha handling, especially on 1.7 inputs. `.bmp({ alpha: true })` is available. Jimp's `BmpCompression` and 2.3 palette writer options have no direct mapping. |
+| **2.3** `image/x-icon`, `image/vnd.microsoft.icon` | [`icoCodec` and `.ico({ sizes })`](codecs/ico-codec-support.md) | Reads a selected PNG or DIB icon. Check icon sizes and transparency. CUR is unsupported. |
 
 Jimp 2.3 adds [`Jimp.readFrames`, `Jimp.fromBufferFrames`, `Jimp.encodeFrames`
 and `Jimp.writeFrames`](https://github.com/jimp-dev/jimp/blob/v2.3.0/packages/core/src/index.ts).

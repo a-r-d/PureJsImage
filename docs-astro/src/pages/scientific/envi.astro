@@ -3,25 +3,29 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
 ---
 
 <SiteLayout title="Read ENVI rasters in JavaScript | PureJsImage" description="Open ENVI Standard hyperspectral cubes and ENVI Classification maps with bounded BSQ, BIL, and BIP reads in JavaScript, TypeScript, Node.js, and browsers." canonical="https://purejsimage.com/scientific/envi/" current="scientific/">
-<main id="main"><header class="page-hero"><div class="container"><p class="eyebrow">Scientific raster format</p><h1>Read ENVI rasters in JavaScript</h1><p class="page-lede">ENVI stores a small text <code>.hdr</code> file beside a binary raster. PureJsImage opens ENVI Standard hyperspectral data and ENVI Classification class maps while preserving native numeric samples and declared metadata.</p></div></header><div class="container docs-layout"><article class="content">
-<h2>Import</h2><pre><code>import &#123; createScientificLibrary, renderSpectralBand &#125; from 'purejsimage/scientific'
-import &#123; enviReader &#125; from 'purejsimage/scientific/readers/envi'</code></pre>
-<h2>Minimal Node.js example</h2><pre><code>import &#123; createScientificLibrary, renderSpectralBand &#125; from 'purejsimage/scientific'
+<main id="main"><header class="page-hero"><div class="container"><p class="eyebrow">Scientific raster format</p><h1>Read ENVI rasters in JavaScript</h1><p class="page-lede">An ENVI image has two parts. The <code>.hdr</code> header describes the bands, dimensions and sample type. A separate binary file holds the measurements.</p></div></header><div class="container docs-layout"><article class="content">
+<section class="quick-answer" aria-labelledby="quick-answer-title">
+<h2 id="quick-answer-title">Quick Answer</h2>
+<p>Register <code>enviReader</code>. In Node.js, open <code>scene.hdr</code> beside <code>scene.bin</code> to read the 681 nm band. In the browser, open <code>scene.bin</code> and pass <code>scene.hdr</code> as its companion. The names must match before the extension.</p>
+</section>
+<h2>Node.js example</h2><pre><code>import &#123; createScientificLibrary, renderSpectralBand &#125; from 'purejsimage/scientific'
 import &#123; createScientificPathContext &#125; from 'purejsimage/scientific/node'
 import &#123; enviReader &#125; from 'purejsimage/scientific/readers/envi'
 
 const science = createScientificLibrary(&#123; readers: [enviReader] &#125;)
-const document = await science.open(await createScientificPathContext('scene.hdr'))
-const dataset = await document.openDataset(document.datasets[0].id)
+const source = await science.open(await createScientificPathContext('scene.hdr'))
+const first = source.datasets[0]
+if (!first) throw new Error('No image found')
+const dataset = await source.openDataset(first.id)
 const display = await renderSpectralBand(dataset, &#123;
-  wavelength: 1648.7,
+  wavelength: 681,
   spectralAxis: 'channel',
   plane: &#123; displayAxes: ['x', 'y'], fixedIndices: [] &#125;,
   range: &#123; mode: 'percentile', low: 1, high: 99 &#125;,
   palette: 'viridis',
 &#125;)
 for await (const pixels of display.image.pixels) console.log(pixels.width, pixels.height)</code></pre>
-<h2>Minimal browser example</h2><pre><code>import &#123; createScientificLibrary &#125; from 'purejsimage/scientific'
+<h2>Browser example</h2><pre><code>import &#123; createScientificLibrary &#125; from 'purejsimage/scientific'
 import &#123; createScientificFileContext &#125; from 'purejsimage/scientific/browser'
 import &#123; enviReader &#125; from 'purejsimage/scientific/readers/envi'
 
@@ -31,11 +35,13 @@ const header = headerInput?.files?.[0]
 const data = binaryInput?.files?.[0]
 if (!header || !data) throw new Error('Choose an ENVI header and binary file')
 const science = createScientificLibrary(&#123; readers: [enviReader] &#125;)
-const document = await science.open(createScientificFileContext(header, &#123; companions: [data] &#125;))
-const dataset = await document.openDataset(document.datasets[0].id)
+const source = await science.open(createScientificFileContext(data, &#123; companions: [header] &#125;))
+const first = source.datasets[0]
+if (!first) throw new Error('No image found')
+const dataset = await source.openDataset(first.id)
 for await (const block of dataset.readPlane(&#123;
-  displayAxes: ['x', 'y'], fixedIndices: [&#123; axisId: 'channel', index: 172 &#125;],
-  x: 0, y: 0, width: 512, height: 512,
+  displayAxes: ['x', 'y'], fixedIndices: [&#123; axisId: 'channel', index: 0 &#125;],
+  x: 0, y: 0, width: 16, height: 16,
 &#125;)) console.log(block.data)</code></pre>
 <h2>Supported features</h2><table><thead><tr><th>Feature</th><th>Support</th></tr></thead><tbody><tr><td>ENVI Standard</td><td>Read</td></tr><tr><td>ENVI Classification</td><td>Read class names and exact RGB lookup colors; bounded categorical preview</td></tr><tr><td>Interleave</td><td>BSQ, BIL, BIP</td></tr><tr><td>Samples</td><td>uint8, int16, int32, float32, float64, uint16, uint32</td></tr><tr><td>Byte order</td><td>Little-endian and big-endian</td></tr><tr><td>Spectral metadata</td><td>Band names, wavelength centers, units, FWHM, default bands</td></tr></tbody></table>
 <h2>Dataset mapping</h2><p>ENVI samples map to labeled spatial axis <code>x</code>, lines to <code>y</code>, and bands to a labeled spectral <code>channel</code> axis. Axis entries retain each actual wavelength center. PureJsImage does not manufacture wavelengths between declared channels.</p>

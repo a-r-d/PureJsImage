@@ -1,7 +1,15 @@
 import { expect, type Page, test } from '@playwright/test'
 
 const overflowViewports = [390, 768, 1024, 1280, 1440] as const
-const desktopPrimaryLabels = ['Demos', 'Apps', 'Guides', 'Blog', 'Reference', 'Benchmarks'] as const
+const desktopPrimaryLabels = [
+  'Docs',
+  'Guides',
+  'API',
+  'Formats',
+  'Tools',
+  'Benchmarks',
+  'Blog',
+] as const
 
 const noHorizontalOverflow = async (page: Page) => {
   const { clientWidth, scrollWidth } = await page.evaluate(() => ({
@@ -48,7 +56,7 @@ test('keeps a one-line desktop header with the grouped navigation', async ({ pag
   const nav = page.locator('[data-nav]')
   await expect(nav.getByRole('link', { name: 'Guides' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Contribute' })).toHaveCount(0)
-  await page.locator('.nav-summary', { hasText: 'Reference' }).click()
+  await page.locator('.nav-summary', { hasText: 'Formats' }).click()
   await expect(nav.getByRole('link', { name: 'API' })).toHaveAttribute('href', /\/api\/$/u)
   await expect(nav.getByRole('link', { name: 'Codec support' })).toHaveAttribute(
     'href',
@@ -89,12 +97,11 @@ test('keeps a one-line desktop header with the grouped navigation', async ({ pag
     expect(metric.height).toBeLessThan(40)
   }
 
-  await page.locator('.nav-summary', { hasText: 'Demos' }).click()
+  await page.locator('.nav-summary', { hasText: 'Tools' }).click()
   await expect(nav.getByRole('link', { name: 'Image converter' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Whole-slide viewer' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Scientific explorer' })).toBeVisible()
-  await expect(nav.getByRole('link', { name: 'Geo raster labs' })).toBeVisible()
-  await page.locator('.nav-summary', { hasText: 'Apps' }).click()
+  await expect(nav.getByRole('link', { name: 'Map viewer' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Scientific imagery' })).toHaveAttribute(
     'href',
     'https://lab.purejsimage.com/',
@@ -114,7 +121,12 @@ test('switches to compact navigation before the desktop row would be crushed', a
   await expect(page.locator('[data-menu-toggle]')).toBeVisible()
   await expect(page.locator('.header-actions .github-header')).toBeVisible()
   await expect(page.locator('[data-nav]')).toBeHidden()
-  await expect(page.locator('[data-nav] > a:not(.button)')).toHaveText(['Guides', 'Blog'])
+  await expect(page.locator('[data-nav] > a:not(.button)')).toHaveText([
+    'Docs',
+    'Guides',
+    'API',
+    'Blog',
+  ])
 
   await noHorizontalOverflow(page)
 })
@@ -146,7 +158,7 @@ test('opens and closes the compact menu as a bounded panel', async ({ page }) =>
     expect(panel.y + panel.height).toBeLessThanOrEqual(845)
   }
 
-  await navigation.locator('.nav-summary', { hasText: 'Demos' }).focus()
+  await navigation.locator('.nav-summary', { hasText: 'Tools' }).focus()
   await page.keyboard.press('Tab')
   const outline = await page.evaluate(() => {
     const focused = document.activeElement
@@ -157,7 +169,7 @@ test('opens and closes the compact menu as a bounded panel', async ({ page }) =>
 
   await navigation.getByRole('link', { name: 'Guides' }).focus()
   await page.keyboard.press('Tab')
-  await expect(navigation.getByRole('link', { name: 'Blog' })).toBeFocused()
+  await expect(navigation.getByRole('link', { name: 'API' })).toBeFocused()
 
   await page.keyboard.press('Escape')
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -179,7 +191,7 @@ test('links to the blog, RSS feed and migration guides', async ({ page }) => {
   await page.goto('/guides/')
   const navigation = page.getByRole('navigation', { name: 'Primary navigation' })
   const blog = navigation.getByRole('link', { name: 'Blog' })
-  await navigation.getByRole('link', { name: 'Guides' }).focus()
+  await navigation.locator('.nav-summary', { hasText: 'Benchmarks' }).focus()
   await page.keyboard.press('Tab')
   await expect(blog).toBeFocused()
   await expect(blog).not.toHaveAttribute('aria-current')
@@ -212,21 +224,21 @@ test('links to the blog, RSS feed and migration guides', async ({ page }) => {
   )
 })
 
-test('opens the Demos submenu with the keyboard', async ({ page }) => {
+test('opens the Tools submenu with the keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/guides/')
 
-  const demos = page.locator('.nav-summary', { hasText: 'Demos' })
+  const demos = page.locator('.nav-summary', { hasText: 'Tools' })
   await demos.focus()
   await page.keyboard.press('Enter')
-  await expect(page.locator('.nav-disclosure').first()).toHaveAttribute('open', '')
+  await expect(page.locator('.nav-disclosure').filter({ has: demos })).toHaveAttribute('open', '')
   await expect(page.getByRole('link', { name: 'Image converter' })).toBeVisible()
 
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'Image converter' })).toBeFocused()
 
   await page.keyboard.press('Escape')
-  await expect(page.locator('.nav-disclosure').first()).not.toHaveAttribute('open')
+  await expect(page.locator('.nav-disclosure').filter({ has: demos })).not.toHaveAttribute('open')
   await expect(demos).toBeFocused()
 })
 
@@ -237,25 +249,22 @@ test('marks the current page and its containing group', async ({ page }) => {
     name: 'Guides',
   })
   await expect(guides).toHaveAttribute('aria-current', 'page')
-  await expect(page.locator('.nav-summary', { hasText: 'Reference' })).not.toHaveAttribute(
+  await expect(page.locator('.nav-summary', { hasText: 'Formats' })).not.toHaveAttribute(
     'aria-current',
   )
-  await expect(page.locator('.nav-summary', { hasText: 'Demos' })).not.toHaveAttribute(
+  await expect(page.locator('.nav-summary', { hasText: 'Tools' })).not.toHaveAttribute(
     'aria-current',
   )
   await expect(page.locator('.nav-summary', { hasText: 'Benchmarks' })).not.toHaveAttribute(
     'aria-current',
   )
-  await expect(page.locator('.nav-summary', { hasText: 'Apps' })).not.toHaveAttribute(
-    'aria-current',
-  )
 
   await page.goto('/demo/')
-  await expect(page.locator('.nav-summary', { hasText: 'Demos' })).toHaveAttribute(
+  await expect(page.locator('.nav-summary', { hasText: 'Tools' })).toHaveAttribute(
     'aria-current',
     'true',
   )
-  await page.locator('.nav-summary', { hasText: 'Demos' }).click()
+  await page.locator('.nav-summary', { hasText: 'Tools' }).click()
   const converter = page.getByRole('link', { name: 'Image converter' })
   const explorer = page.getByRole('link', { name: 'Scientific explorer' })
   await expect(converter).toHaveAttribute('aria-current', 'page')
@@ -265,17 +274,17 @@ test('marks the current page and its containing group', async ({ page }) => {
   )
 
   await page.goto('/scientific-formats/')
-  await expect(page.locator('.nav-summary', { hasText: 'Reference' })).toHaveAttribute(
+  await expect(page.locator('.nav-summary', { hasText: 'Formats' })).toHaveAttribute(
     'aria-current',
     'true',
   )
-  await page.locator('.nav-summary', { hasText: 'Reference' }).click()
+  await page.locator('.nav-summary', { hasText: 'Formats' }).click()
   await expect(
     page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', {
       name: 'Scientific formats',
     }),
   ).toHaveAttribute('aria-current', 'page')
-  await expect(page.locator('.nav-summary', { hasText: 'Demos' })).not.toHaveAttribute(
+  await expect(page.locator('.nav-summary', { hasText: 'Tools' })).not.toHaveAttribute(
     'aria-current',
   )
 
@@ -332,3 +341,58 @@ for (const width of overflowViewports) {
     await noHorizontalOverflow(page)
   })
 }
+
+test('opens search on demand, follows an API result and restores focus on Escape', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 700 })
+  await page.goto('/guides/')
+  const trigger = page.getByRole('button', { name: 'Search documentation' })
+  const dialog = page.getByRole('dialog', { name: 'Search documentation' })
+  await trigger.click()
+  const input = dialog.getByRole('searchbox')
+  await expect(input).toBeFocused()
+  await input.fill('toBlob')
+  const result = dialog.getByRole('link', { name: 'toBlob(options?)' })
+  await expect(result).toHaveAttribute('href', '/docs/api/to-blob/')
+  await page.keyboard.press('ArrowDown')
+  await expect(result).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/docs\/api\/to-blob\/$/u)
+  await expect(page.getByRole('heading', { name: 'toBlob()', level: 1 })).toBeInViewport()
+  await trigger.click()
+  await input.fill('100kb')
+  await expect(dialog.getByRole('link').first()).toHaveAttribute('href', '/guides/node-red/')
+  await input.fill('zzzzzz')
+  await expect(dialog.getByRole('status')).toContainText('No matches')
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+  await page.keyboard.press('Control+k')
+  await expect(dialog).toBeVisible()
+  await noHorizontalOverflow(page)
+})
+
+test('keeps compact navigation and the fit examples usable without scripts', async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    javaScriptEnabled: false,
+    viewport: { width: 320, height: 640 },
+  })
+  try {
+    await page.goto('/resize-image-nodejs/#crop')
+    await expect(page.locator('[data-nav]').getByRole('link', { name: 'API' })).toBeVisible()
+    await expect(page.locator('.site-header .brand span')).toBeVisible()
+    await expect(page.locator('[data-nav]').getByRole('link', { name: 'Contribute' })).toBeVisible()
+    await expect(page.locator('[data-open-search]')).toBeHidden()
+    await page
+      .locator('label')
+      .filter({ has: page.locator('input[name="resize-fit"][value="outside"]') })
+      .click()
+    await expect(page.locator('#size-outside')).toBeVisible()
+    await expect(page.locator('#size-outside')).toContainText('288 × 192')
+    await noHorizontalOverflow(page)
+  } finally {
+    await page.close()
+  }
+})

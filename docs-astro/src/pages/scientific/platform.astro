@@ -5,8 +5,8 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
 ---
 
 <SiteLayout
-  title="Browser-native scientific image analysis platform | PureJsImage"
-  description="Build local apps for microscopy and instrument images with labeled axes, range-backed readers, bounded numeric tiles, ROIs and analysis graphs."
+  title="Scientific image analysis in the browser | PureJsImage"
+  description="Read a region of a microscopy image, measure the original samples and save the analysis steps. Includes a TypeScript example for the alpha APIs."
   canonical="https://purejsimage.com/scientific/platform/"
   current="scientific/"
 >
@@ -14,61 +14,68 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
     <header class="page-hero">
       <div class="container">
         <p class="eyebrow">Alpha application platform</p>
-        <h1>Browser-native scientific image analysis, without a mandatory conversion step.</h1>
-        <p class="page-lede">Build local, reproducible tools for materials microscopy and instrument imagery on original vendor files and large multidimensional datasets. The platform keeps quantitative samples separate from display pixels and preserves bounded reads from source through analysis.</p>
-        <div class="page-meta"><span class="pill">Application APIs: alpha</span><span class="pill">Provider and extension APIs: experimental</span><span class="pill">Codec pipeline: established npm path</span></div>
+        <h1>Scientific image analysis in the browser</h1>
+        <p class="page-lede">Build tools for materials microscopy and instrument imagery. Select a region, measure the original samples and change the display colors without changing the measurements.</p>
+        <div class="page-meta"><span class="pill">Application APIs: alpha</span><span class="pill">Provider and extension APIs: experimental</span></div>
       </div>
     </header>
 
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Scientific pages"><div class="nav-group"><strong>Scientific</strong><a href="../">Raster Explorer</a><a href="../benchmarks/">Reader benchmarks</a><a href="./" aria-current="page">Application platform</a><a href="../volumes/">Volumes</a></div><div class="nav-group"><strong>Reference</strong><a href="../../api/#application-entrypoints">Application APIs</a><a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/architecture/application-platform.md">Architecture</a></div></nav>
       <article class="content">
-        <div class="callout warning"><strong>Introduced in 0.10.0.</strong> These application entrypoints are alpha and provider and extension APIs remain experimental. Use the ordinary codec pipeline for established image workflows.</div>
-        <div class="callout"><strong>See the platform in an application.</strong> <a href="https://lab.purejsimage.com/" target="_blank" rel="noreferrer">PureJsImage Lab</a> is the first application built on these APIs: an in-progress, browser-native electron microscopy file analysis workbench.</div>
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Register a <a href="../../scientific-formats/">reader for your file format</a> with <code>createScientificLibrary()</code>, then open a dataset. Use <code>purejsimage/analysis</code> to measure a region of interest (ROI) or plot values along a line.</p>
+          <p><a href="#example">See the TypeScript example</a> or <a href="https://lab.purejsimage.com/" target="_blank" rel="noreferrer">try PureJsImage Lab</a> for electron microscopy.</p>
+        </section>
+        <div class="callout warning"><strong>Introduced in 0.10.0.</strong> The application APIs remain in alpha. Provider and extension APIs are experimental. For ordinary resizing and encoding, use the established <code>purejsimage</code> pipeline.</div>
         <section id="architecture">
           <h2>Application architecture</h2>
-          <p>The scientific platform layers above portable readers and sources without pulling application code back into codecs. The ordinary image pipeline stays a separate path through the same source boundary.</p>
+          <p>Scientific readers and image codecs use the same <code>ImageSource</code> interface for reading bytes. Importing the ordinary image pipeline does not load the analysis code.</p>
           <ApplicationPlatformDiagram />
         </section>
 
         <section id="model">
-          <h2>One labeled-axis data model</h2>
-          <p><code>ScientificDataset</code> describes arbitrary named axes, sample types, components, resolution levels, physical coordinates, and bounded region reads. Native one-dimensional spectra and profiles retain one true axis and advertise bounded <code>readSeries()</code> support rather than inventing a singleton display dimension; raster datasets continue to advertise their exact ordered <code>readPlane()</code> pairs. First-party GSF, ENVI, FITS, MRC, CBF, OME-TIFF, and Aperio SVS readers expose that model directly. Aperio documents keep the calibrated pyramid and label, macro, thumbnail, or other associated images as distinct datasets. An application chooses a dataset from a document rather than assuming one fixed <code>z/c/t</code> layout.</p>
-          <p>Local browser <code>File</code> resources, Node file adapters, in-memory bytes, and HTTP Range-backed <code>ImageSource</code> implementations meet at the same portable reader boundary. Source identity starts with available file or remote metadata; displaying the first tile does not require hashing a multi-gigabyte file.</p>
-          <p><code>createAperioSvsReader(&#123; limits &#125;)</code> configures explicit source-size, dimension, directory, requested-region, decoded-byte, and associated-image ceilings. Large reported SVS sizes remain lazy while every actual decode is admitted before allocation. Slide enumeration records only ICC presence, tag, and byte length; it does not download or base64-encode profile payloads merely to build descriptors.</p>
+          <h2>Choose a dataset and its axes</h2>
+          <p>A single file can contain several datasets. For example, an Aperio slide can store its image pyramid, label and thumbnail separately. Check the <code>ScientificDataset</code> descriptor for axis names, sample types, units, physical coordinates and resolution levels.</p>
+          <p>Use <code>readSeries()</code> for a one-dimensional spectrum. For an image, choose a supported pair of axes in the order the reader lists them. Use <code>readPlane()</code> to select a region and fix the other axes, such as the depth of a <a href="../volumes/">volume slice</a>.</p>
+          <p>You can read a browser <code>File</code>, a local file in Node.js, bytes in memory or a remote file over HTTP Range. File metadata lets the app identify a source for the first tile. Verifying the full contents requires a separate hash.</p>
+          <p>For <a href="../../wsi/">whole slides</a>, use <code>createAperioSvsReader(&#123; limits &#125;)</code> to limit file size, dimensions, directories, regions, decoded bytes and associated images. Listing slide images records the ICC tag and profile length without fetching the profile itself.</p>
         </section>
 
         <section id="runtime">
-          <h2>Bounded numeric tiles and explicit lifetimes</h2>
-          <p>Readers yield portable <code>RasterBlock</code> bytes. Repeated quantitative work converts them once to native-endian typed <code>NumericTile</code> values. The tile runtime adds byte budgets, bounded concurrency, request coalescing, semantic source and derived cache identities, measurable cache behavior, cancellation, and release propagation without making full-frame materialization the generic fallback.</p>
-          <div class="callout"><strong>Lifecycle rule.</strong> Release every numeric tile, execution result, and prepared plan; dispose the tile runtime; close the scientific document; and pass an <code>AbortSignal</code> through reads, planning, and execution. Reducer scratch uses lexical scopes released internally by the runtime. Intermediate lazy datasets captured by later lazy outputs remain owned and accounted until the execution result is released.</div>
+          <h2>Read tiles and release memory</h2>
+          <p>Readers return bytes in <code>RasterBlock</code> objects. A <code>NumericTile</code> gives you the samples in a typed array. The tile runtime can share a pending read across requests, cache tiles and limit both memory and concurrent work.</p>
+          <div class="callout"><strong>Clean up after each analysis.</strong> Pass an <code>AbortSignal</code> through reads, planning and execution. Release each tile after use. Finish reading lazy outputs before releasing the execution result, since they can still depend on earlier datasets. Dispose of the prepared plan and tile runtime, then close the document.</div>
         </section>
 
         <section id="analysis">
           <h2>ROIs, results, and reproducible graphs</h2>
-          <p>Versioned pixel or physical-coordinate ROIs bind to graph inputs. Initial bounded operations cover resolution-level selection, crop, resampling, thresholding, Gaussian blur, projection, statistics, histograms, line profiles, and deterministic connected components with per-object measurements. Results remain typed and bounded rather than becoming an implicit display image.</p>
-          <p>The analysis entry also exposes JSON-safe plans over bounded numeric tiles for parsed band math, normalized difference, linear combinations, raster subtraction, unit-aware slope/aspect/hillshade, regional statistics, line profiles, and explicit target-grid resampling. Cross-CRS execution requires a matching caller-supplied inverse transform with recorded identity and exact or estimated accuracy; the library never invents or silently labels a transform.</p>
-          <p>Canonical graph JSON, invocation identities, explicit provider policy, implementation versions, and project hashes make mutation, planning, and execution independently auditable. Dry-run validates the graph and estimates setup, transfer, compute, readback, and memory costs before execution begins.</p>
-          <p>Threshold and Gaussian blur now materialize lazy output tiles through the exact provider selected during planning. Crop and slice remain coordinate views; resample and projection are the next neighborhood/reducer convergence work; statistics, histogram, and line profile remain result reducers.</p>
-          <p>Connected components is the first globally prepared transform. Graph execution scans the selected plane in a fixed row-major tile order, reconciles component boundaries under checked scan/finalization memory bounds, then returns a lazy uint32 label dataset plus a bounded columnar object table. It does not retain a full mask or label plane; lazy label reads recompute only requested source tiles. Labels, ordering, counts, and integer bounds are exact; floating shape and calibrated columns are tolerance-based. The same execution characteristic can host a future bounded watershed implementation, but watershed is not included.</p>
+          <p>Define a region in pixels or calibrated physical coordinates. A graph records how operations fit together. For example, you can choose a resolution level, crop the image, apply a Gaussian blur and calculate a histogram for the region.</p>
+          <p>For <a href="../../geo/">geospatial data</a>, you can combine bands, calculate normalized differences, derive slope or hillshade and resample onto a target grid. To cross coordinate reference systems, supply an inverse transform and record its identity and accuracy.</p>
+          <p>Use a dry run to check the graph and estimate memory use, data transfer and computation before processing pixels. Save the graph as JSON with source identities, operation versions and project hashes so you can check what changed between runs.</p>
+          <p>Threshold and Gaussian blur compute tiles on demand with the provider chosen during planning. Crop and slice change the view of the original data. Statistics, histograms and line profiles return measurements.</p>
+          <p>The connected components operation scans tiles in row order and joins objects across tile boundaries. It returns a table of objects and a <code>uint32</code> label image. Reading a label region recomputes the tiles it needs, so the full mask and label image can stay out of memory. Labels, order, counts and integer bounds are exact. Floating-point shape and calibrated measurements can vary within tolerance.</p>
         </section>
 
         <section id="extensions">
-          <h2>Trusted extensions today; accelerator choices by measured fit</h2>
-          <p><code>purejsimage/extensions</code> composes explicitly supplied readers, value types, operations, providers, and migrations into application-local registries. Contributed IDs must remain under the extension's declared ID namespace. Nothing auto-registers globally.</p>
-          <p>Extensions execute trusted code in the caller's process and are not a sandbox. A Worker or iframe RPC host for untrusted packages is future work. The strict TypeScript reference provider remains permanent; explicitly registered WASM and WebGPU providers are future options and will be selected only when their exact semantics and measured setup, transfer, compute, readback, and memory costs fit the plan.</p>
+          <h2>Register trusted extensions</h2>
+          <p>Use <code>purejsimage/extensions</code> to register readers, value types, operations, providers and migrations in your application. Each extension must use its own ID namespace. Registrations stay local to your app.</p>
+          <p>Only load code you trust. Extensions run with your app’s permissions, without a sandbox. The reference provider uses TypeScript. WASM and WebGPU providers for these analysis operations are future work. Provider selection depends on support for the requested operation and the cost of setup, transfers, computation, readback and memory.</p>
         </section>
 
         <section id="example">
-          <h2>A complete, compiled application lifecycle</h2>
-          <p>This example uses only package entry points and is compiled and tested against the exact packed package. It opens a document, selects and identifies a dataset, reads and releases a tile, creates an ROI and graph, dry-runs and executes it, serializes a hashed project, and releases every owned resource. The source below is imported directly from the repository's compiled external example, so the website copy cannot drift independently.</p>
+          <h2>TypeScript example</h2>
+          <p>The first function labels connected regions in an Aperio slide. The second measures a region of a GSF height map and returns the project as JSON. Both use public package imports and show how to release resources.</p>
+          <p>The example uses <code>0.9.0</code> as a placeholder in the project history. Record the actual package version and build in your app.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">examples/scientific-application-platform/index.ts</span></div><pre><code>{applicationExample}</code></pre></div>
         </section>
 
         <section id="scope">
-          <h2>Alpha scope and honest limitations</h2>
-          <p>The application platform is alpha in PureJsImage 0.10.0. Provider and extension APIs are experimental and may change in later releases through explicit versioning. The ordinary codec workflow, including immutable <code>resize().jpeg()</code> pipelines, continues as the established npm package path and is not replaced by these entries.</p>
-          <p>The current focus is native, range-backed analysis for AFM, detector, diffraction, hyperspectral, and volumetric data. PureJsImage does not yet claim mature SEM/TEM workflows, DM3/DM4, EDS overlays, FFT tooling, mature particle or grain workflows, broad segmentation, watershed, registration, morphology, 3D mesh editing, or a mature plugin system. Quantitative uint64 analysis above <code>2^53 - 1</code> is also not yet exact in every operation and result path.</p>
+          <h2>Alpha scope and limits</h2>
+          <p>The application APIs are optional. Provider and extension APIs may change in later versions. The ordinary <code>resize().jpeg()</code> pipeline works independently.</p>
+          <p>Check the <a href="../../scientific-formats/#purejsimage-digital-micrograph">DigitalMicrograph reader limits</a> before opening a DM3 or DM4 file. Reading a file is only one part of an electron microscopy workflow. The platform does not provide a complete SEM or TEM analysis suite, EDS overlays, FFT tools, watershed segmentation, registration, morphology, particle or grain analysis workflows, or 3D mesh editing.</p>
+          <p>Native tiles preserve <code>uint64</code> values. Operations that convert samples to JavaScript numbers can reject values above <code>Number.MAX_SAFE_INTEGER</code> (2<sup>53</sup> − 1).</p>
         </section>
       </article>
       <aside class="toc" aria-label="On this page"><strong>On this page</strong><a href="#architecture">Architecture</a><a href="#model">Labeled axes</a><a href="#runtime">Tile runtime</a><a href="#analysis">Graphs and ROIs</a><a href="#extensions">Extensions</a><a href="#example">Complete example</a><a href="#scope">Alpha scope</a></aside>

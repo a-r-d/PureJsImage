@@ -3,24 +3,28 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
 ---
 
 <SiteLayout title="Read FITS images and data cubes in JavaScript | PureJsImage" description="Inspect FITS HDUs and read primary images or IMAGE extensions, including 1D arrays, 2D FITS images, and 3D FITS data cubes in JavaScript and TypeScript." canonical="https://purejsimage.com/scientific/fits/" current="scientific/">
-<main id="main"><header class="page-hero"><div class="container"><p class="eyebrow">Scientific raster format</p><h1>Read FITS images and data cubes in JavaScript</h1><p class="page-lede">The Flexible Image Transport System, or FITS, stores a sequence of Header/Data Units. A FITS file may contain a primary array, IMAGE extensions, tables, or other extensions. PureJsImage exposes the HDU document first so an application can choose a FITS image or FITS data cube explicitly.</p></div></header><div class="container docs-layout"><article class="content">
-<h2>Import</h2><pre><code>import &#123; createScientificLibrary, renderScientificPlane &#125; from 'purejsimage/scientific'
-import &#123; fitsReader &#125; from 'purejsimage/scientific/readers/fits'</code></pre>
-<h2>Minimal Node.js example</h2><pre><code>import &#123; createScientificLibrary, renderScientificPlane &#125; from 'purejsimage/scientific'
+<main id="main"><header class="page-hero"><div class="container"><p class="eyebrow">Scientific raster format</p><h1>Read FITS images and data cubes in JavaScript</h1><p class="page-lede">Open a FITS file to see its image arrays. Each array lives in a Header/Data Unit (HDU), which pairs the data with its header.</p></div></header><div class="container docs-layout"><article class="content">
+<section class="quick-answer" aria-labelledby="quick-answer-title">
+<h2 id="quick-answer-title">Quick Answer</h2>
+<p>Register <code>fitsReader</code> and choose an image from <code>source.datasets</code>. The Node.js example renders the first slice of a cube. The browser example reads a 2 × 2 region of a 2D image, such as the <a href="../#scientific-sources-title">Hubble mosaic</a>.</p>
+</section>
+<h2>Node.js example</h2><pre><code>import &#123; createScientificLibrary, renderScientificPlane &#125; from 'purejsimage/scientific'
 import &#123; createScientificPathContext &#125; from 'purejsimage/scientific/node'
 import &#123; fitsReader &#125; from 'purejsimage/scientific/readers/fits'
 
 const science = createScientificLibrary(&#123; readers: [fitsReader] &#125;)
-const document = await science.open(await createScientificPathContext('observation.fits'))
-console.log(document.datasets)
-const dataset = await document.openDataset(document.datasets[0].id)
+const source = await science.open(await createScientificPathContext('observation.fits'))
+console.log(source.datasets)
+const first = source.datasets[0]
+if (!first) throw new Error('No image found')
+const dataset = await source.openDataset(first.id)
 const display = await renderScientificPlane(dataset, &#123;
   plane: &#123; displayAxes: ['x', 'y'], fixedIndices: [&#123; axisId: 'axis-3', index: 0 &#125;] &#125;,
   range: &#123; mode: 'percentile', low: 1, high: 99 &#125;,
   palette: 'magma',
 &#125;)
 for await (const pixels of display.pixels) console.log(pixels.data)</code></pre>
-<h2>Minimal browser example</h2><pre><code>import &#123; createScientificLibrary &#125; from 'purejsimage/scientific'
+<h2>Browser example</h2><pre><code>import &#123; createScientificLibrary &#125; from 'purejsimage/scientific'
 import &#123; createScientificFileContext &#125; from 'purejsimage/scientific/browser'
 import &#123; fitsReader &#125; from 'purejsimage/scientific/readers/fits'
 
@@ -28,13 +32,13 @@ const input = document.querySelector&lt;HTMLInputElement&gt;('#fits')
 const file = input?.files?.[0]
 if (!file) throw new Error('Choose a FITS file')
 const science = createScientificLibrary(&#123; readers: [fitsReader] &#125;)
-const document = await science.open(createScientificFileContext(file))
-const imageHdu = document.datasets[0]
+const source = await science.open(createScientificFileContext(file))
+const imageHdu = source.datasets[0]
 if (!imageHdu) throw new Error('No supported FITS image array')
-const dataset = await document.openDataset(imageHdu.id)
+const dataset = await source.openDataset(imageHdu.id)
 for await (const block of dataset.readPlane(&#123;
-  displayAxes: ['x', 'y'], fixedIndices: [&#123; axisId: 'axis-3', index: 2 &#125;],
-  x: 100, y: 100, width: 256, height: 256,
+  displayAxes: ['x', 'y'], fixedIndices: [],
+  x: 50, y: 50, width: 2, height: 2,
 &#125;)) console.log(block.data)</code></pre>
 <h2>Supported features</h2><table><thead><tr><th>Feature</th><th>Support</th></tr></thead><tbody><tr><td>HDU inspection</td><td>Primary and extensions</td></tr><tr><td>Image arrays</td><td>Primary arrays and <code>XTENSION='IMAGE'</code></td></tr><tr><td>Axes</td><td>NAXIS 1, 2, and 3</td></tr><tr><td>BITPIX</td><td>8, 16, 32, -32, -64</td></tr><tr><td>Physical values</td><td>BSCALE, BZERO, integer BLANK</td></tr><tr><td>Headers</td><td>Typed cards, repeated COMMENT and HISTORY, unknown cards</td></tr></tbody></table>
 <h2>Dataset mapping</h2><p>NAXIS1 maps to labeled axis <code>x</code>, NAXIS2 to <code>y</code>, and higher ranks to stable <code>axis-N</code> IDs with FITS coordinate metadata when present. A one-dimensional array has a synthetic height-1 Y axis. Identity scaling preserves the stored sample type. Standard unsigned 16-bit and 32-bit BZERO conventions use uint16 and uint32 output. Other scaling and integer BLANK conversion use float64 physical values.</p>

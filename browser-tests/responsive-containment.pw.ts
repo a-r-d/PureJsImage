@@ -141,11 +141,18 @@ for (const route of ['/wsi/', '/ome-zarr/'] as const) {
   })
 }
 
-test('presents a compact homepage comparison summary and keeps the full matrix in HTML', async ({
-  page,
-}) => {
+test('links the homepage TIFF results to the complete library comparison', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/homepage.html')
+  await waitForContainment(page)
+
+  const results = page.locator('#tiff-library-comparison')
+  await expect(results).toBeVisible()
+  await expect(results).toContainText('2026-11-23')
+  await expect(results).toContainText('104 of 106 TIFF display images')
+  await expect(results.locator('table')).toHaveCount(0)
+  await results.getByRole('link', { name: 'Compare TIFF libraries' }).click()
+  await expect(page).toHaveURL(/\/tiff-comparison\/$/)
   await waitForContainment(page)
 
   const summary = page.locator('.comparison-mobile-summary')
@@ -167,7 +174,7 @@ test('presents a compact homepage comparison summary and keeps the full matrix i
 
   await disclosure.locator('summary').click()
   await expect(disclosure).toHaveAttribute('open', '')
-  await expect(page.getByRole('columnheader', { name: 'Decode coverage' })).toBeVisible()
+  await expect(disclosure.getByRole('columnheader', { name: 'Decode coverage' })).toBeVisible()
   await noHorizontalOverflow(page)
   await assertPermittedInnerScrollOnly(page)
 
@@ -175,7 +182,7 @@ test('presents a compact homepage comparison summary and keeps the full matrix i
   await waitForContainment(page)
   await expect(disclosure).toHaveAttribute('open', '', { timeout: 5_000 })
   await expect(summary).toBeHidden()
-  await expect(page.getByRole('columnheader', { name: 'Decode coverage' })).toBeVisible()
+  await expect(disclosure.getByRole('columnheader', { name: 'Decode coverage' })).toBeVisible()
   await noHorizontalOverflow(page)
 })
 

@@ -4,11 +4,11 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
 const sections = [
   { href: '#install', label: 'Install and resize' },
-  { href: '#frameworks', label: 'Frameworks and tools' },
   { href: '#browser', label: 'Browser preview' },
   { href: '#library', label: 'Register codecs' },
   { href: '#open', label: 'Inspect an image' },
-  { href: '#pipeline', label: 'Resize options' },
+  { href: '#pipeline', label: 'Make two sizes' },
+  { href: '#resize-fit', label: 'Crop, pad or fit' },
   { href: '#recipes', label: 'Recipes' },
   { href: '#lambda', label: 'AWS Lambda' },
   { href: '#errors', label: 'Handle failures' },
@@ -64,28 +64,48 @@ export async function encode(pipeline: Image) {
   <main id="main">
     <header class="page-hero">
       <div class="container">
-        <p class="eyebrow">PureJsImage guides</p>
+        <p class="eyebrow"><a href="/docs/">Docs</a> / Guides</p>
         <h1>Process images in JavaScript</h1>
-        <nav class="tasks" aria-label="Image processing tasks">
-          <a href="../resize-image-nodejs/"><span>Node.js &amp; AWS Lambda</span>Resize a JPEG file or Buffer</a>
-          <a href="../compress-image-before-upload/"><span>Browser uploads</span>Compress a photo to 500 KB</a>
-          <a href="../raw-pixels/"><span>Canvas &amp; raw pixels</span>Save RGBA pixels as PNG</a>
+        <p class="start">Make a <a href="#install">JPEG thumbnail in Node.js</a> or <a href="#browser">preview a photo before upload</a>. Both examples run without native addons or WebAssembly.</p>
+        <nav class="tasks" id="frameworks" aria-label="Image processing tasks">
+          <div>
+            <h2>Photos and uploads</h2>
+            <a href="/resize-image-nodejs/">Resize a JPEG file or Buffer</a>
+            <a href="/compress-image-before-upload/">Compress a photo to 500 KB</a>
+            <a href="/raw-pixels/">Save Canvas or RGBA pixels as PNG</a>
+            <a href="/guides/text-watermark/">Add a text watermark</a>
+            <a href="/exif-orientation-test/">Test all eight EXIF orientations</a>
+            <a href="/guides/find-duplicate-images/">Find similar photos <small>Unreleased</small></a>
+          </div>
+          <div>
+            <h2>Frameworks and tools</h2>
+            <a href="/guides/react-image-upload/">Resize before upload in React</a>
+            <a href="/guides/image-endpoints/">Handle uploads in Express, Next.js or Workers</a>
+            <a href="/guides/astro-image-service/">Serve Astro thumbnails without Sharp at runtime</a>
+            <a href="/guides/deno-supabase/">Save previews in Deno and Supabase</a>
+            <a href="/guides/nifra/">Serve local photos in Nifra</a>
+            <a href="/guides/node-red/">Compress to 100 KB in Node-RED</a>
+            <a href="/guides/webpack-jpeg-budget/">Limit JPEG file size in webpack</a>
+          </div>
+          <div>
+            <h2>Migration and deployment</h2>
+            <a href="/guides/migrate-from-jimp/">Migrate from Jimp</a>
+            <a href="/guides/jimp-webp/">Keep Jimp and add WebP</a>
+            <a href="/guides/migrate-from-sharp/">Migrate from Sharp</a>
+            <a href="/guides/upgrade-from-0-17/">Upgrade a Worker from 0.17 to 0.21</a>
+            <a href="#lambda">Deploy on AWS Lambda</a>
+            <a href="/blog/sharp-aws-lambda/">Fix Sharp packaging on Lambda</a>
+          </div>
         </nav>
-        <p class="migration">Move to PureJsImage from <a href="/guides/migrate-from-jimp/">Jimp</a> or <a href="/guides/migrate-from-sharp/">Sharp</a>.</p>
       </div>
     </header>
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Documentation pages">
         <div class="nav-group">
           <strong>Guides</strong>
-          <a href="../guides/" aria-current="page">Getting started</a>
+          <a href="#install" aria-current="page">Getting started</a>
+          <a href="#frameworks">All guides by task</a>
           {sections.slice(1).map(({ href, label }) => <a class="compact-link" href={href}>{label}</a>)}
-          <a href="../resize-image-nodejs/">JPEG thumbnails</a>
-          <a href="../compress-image-before-upload/">Upload limits</a>
-          <a href="../raw-pixels/">Raw pixels</a>
-          <a href="/guides/text-watermark/">Text watermarks</a>
-          <a href="/guides/migrate-from-jimp/">Migrate from Jimp</a>
-          <a href="/guides/migrate-from-sharp/">Migrate from Sharp</a>
         </div>
         <div class="nav-group">
           <strong>Reference</strong>
@@ -110,32 +130,15 @@ export async function encode(pipeline: Image) {
           <p>You can also <a href="../resize-image-nodejs/#buffer">resize an uploaded Buffer</a> or <a href="../resize-image-nodejs/#srcset">generate a responsive WebP srcset</a>.</p>
         </section>
 
-        <section id="frameworks">
-          <h2>Frameworks and tools</h2>
-          <p>Choose a starting point for the code you already have.</p>
-          <ul>
-            <li><strong>Astro.</strong> <a href="/guides/astro-image-service/">Serve JPEG thumbnails without Sharp at runtime</a> and keep the build-time image service.</li>
-            <li><strong>Deno and Supabase.</strong> <a href="/guides/deno-supabase/">Resize an upload into two JPEGs</a> in a Supabase Edge Function.</li>
-            <li><strong>Node-RED.</strong> Import a flow to <a href="/guides/node-red/">compress a JPEG to 100 KB</a> and handle uploads that cannot fit.</li>
-            <li><strong>Image matching.</strong> <a href="/guides/find-duplicate-images/">Try a perceptual hash</a> on resized and recompressed photos in your browser.</li>
-            <li><strong>Jimp.</strong> <a href="/guides/jimp-webp/">Read and write WebP</a> while keeping your Jimp plugins and transforms.</li>
-            <li><strong>React.</strong> <a href="/guides/react-image-upload/">Resize a photo before upload</a> in a browser worker.</li>
-            <li><strong>webpack.</strong> <a href="/guides/webpack-jpeg-budget/">Fail a build if a JPEG exceeds its byte limit</a> at the original dimensions.</li>
-            <li><strong>Nifra.</strong> <a href="/guides/nifra/">Resize JPEG and PNG images</a> and serve WebP to clients that request it.</li>
-            <li><strong>HTTP endpoints.</strong> Serve thumbnails with <a href="/guides/image-endpoints/#express">Express</a>, <a href="/guides/image-endpoints/#nextjs">Next.js on Vercel</a> or <a href="/guides/image-endpoints/#workers">Cloudflare Workers</a>.</li>
-            <li><strong>Cloudflare Workers.</strong> <a href="/guides/upgrade-from-0-17/">Upgrade from PureJsImage 0.17.0 to 0.21.0</a> and compare output sizes locally.</li>
-            <li>Check the preview and the saved image with <a href="/exif-orientation-test/">eight EXIF orientation test files</a>.</li>
-          </ul>
-        </section>
-
         <section id="browser">
           <h2>Preview a photo in the browser</h2>
-          <p>Pass a JPEG or PNG <code>File</code> from a file input to this function in a TypeScript app. The browser entry uses the same codecs and limits as Node.js without a <code>Buffer</code> polyfill.</p>
+          <p>Pass a JPEG or PNG <code>File</code> from a file input to this function in a TypeScript app. It returns a JPEG <code>Blob</code> up to 1200 pixels wide and fills transparent areas with white.</p>
           <RecipeCode id="browser-code" label="browser-images.ts" code={preview} />
           <p>Set an image element’s <code>src</code> to <code>URL.createObjectURL(await makePreview(file))</code>. Call <code>URL.revokeObjectURL()</code> with the old URL when you remove or replace the preview.</p>
           <p>Use <code>toUint8Array()</code> for bytes or <code>toSink()</code> for a custom destination. Browsers cannot open arbitrary local paths. Only Node.js supports <code>toFile(path)</code>.</p>
           <ul>
-            <li><a href="../compress-image-before-upload/#browser">Connect a file picker and enforce an upload size limit</a>.</li>
+            <li><a href="../compress-image-before-upload/#browser">Set a byte limit</a> if your server rejects large uploads. Resizing alone cannot guarantee a file size.</li>
+            <li><a href="/guides/react-image-upload/#worker">Run compression in a Web Worker</a> to keep the page responsive.</li>
             <li><a href="../raw-pixels/">Resize Canvas ImageData or save an RGBA Uint8Array as PNG</a>.</li>
             <li><a href="../demo/">Try the converter with a local image</a>.</li>
           </ul>
@@ -146,7 +149,7 @@ export async function encode(pipeline: Image) {
         <section id="library">
           <h2>Register the formats you need</h2>
           <p>PureJsImage ships as ES modules with TypeScript declarations. The default package has no runtime dependencies and requires no native addons, external binaries or WebAssembly.</p>
-          <p>To convert PNG to WebP, register both codecs. Create the library once outside your request handler and reuse it. The Node.js examples below use this <code>images</code> library.</p>
+          <p>A codec reads or writes an image format. To convert PNG to WebP, register both codecs. Create the library once outside your request handler and reuse it. The Node.js examples below use this <code>images</code> library.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">images.ts</span></div><button class="code-copy" type="button" data-copy="library-code" aria-label="Copy images.ts">Copy</button><pre><code id="library-code"><span class="tok-key">import</span> &#123; createImageLibrary &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage'</span>
 <span class="tok-key">import</span> &#123; jpegCodec &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/codecs/jpeg'</span>
 <span class="tok-key">import</span> &#123; pngCodec &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/codecs/png'</span>
@@ -199,7 +202,7 @@ console.<span class="tok-method">log</span>(&#123;
 
         <section id="pipeline">
           <h2>Make two sizes from one upload</h2>
-          <p>Each transform returns a new <code>Image</code> and leaves the source unchanged. The two pipelines below share the same input. Each runs when you request its output.</p>
+          <p>Pass your uploaded bytes as <code>upload</code> to the <a href="#library">library above</a>. Each call to <code>resize()</code> returns a new image, so you can make a wide JPEG and a square WebP from the same source. Each runs when you call <code>toBuffer()</code>.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">variants.ts</span></div><button class="code-copy" type="button" data-copy="branch-code" aria-label="Copy variants.ts">Copy</button><pre><code id="branch-code"><span class="tok-key">const</span> source = (<span class="tok-key">await</span> images.<span class="tok-method">open</span>(upload)).<span class="tok-method">autoOrient</span>()
 
 <span class="tok-key">const</span> hero = source
@@ -213,18 +216,19 @@ console.<span class="tok-method">log</span>(&#123;
 <span class="tok-key">const</span> heroBytes = <span class="tok-key">await</span> hero.<span class="tok-method">toBuffer</span>()
 <span class="tok-key">const</span> thumbBytes = <span class="tok-key">await</span> thumb.<span class="tok-method">toBuffer</span>()</code></pre></div>
           <h3 id="resize-fit">Choose a resize mode</h3>
-          <p>Specify a width or height alone to keep the aspect ratio. To use <code>fit</code>, supply both dimensions.</p>
+          <p><a href="/resize-image-nodejs/#crop">Compare the five fits on one image</a>. Specify a width or height alone to keep the aspect ratio. To use <code>fit</code>, supply both dimensions.</p>
           <div class="table-wrap"><table><thead><tr><th scope="col">Fit</th><th scope="col">Result</th><th scope="col">Typical use</th></tr></thead><tbody>
-            <tr><td><code>cover</code></td><td>Fills exact dimensions and center-crops overflow. Default when both dimensions are present.</td><td>Cards and hero images</td></tr>
-            <tr><td><code>contain</code></td><td>Fits inside exact dimensions and pads the remaining canvas.</td><td>Logos and product images</td></tr>
-            <tr><td><code>fill</code></td><td>Uses the exact dimensions without preserving aspect ratio.</td><td>Known geometric assets</td></tr>
-            <tr><td><code>inside</code></td><td>Preserves aspect ratio inside the maximum dimensions.</td><td>General upload limits</td></tr>
-            <tr><td><code>outside</code></td><td>Preserves aspect ratio while meeting both minimum dimensions.</td><td>Minimum-size masters</td></tr>
+            <tr><td><code>cover</code></td><td>Fill the box and crop the edges. This is the default with two dimensions.</td><td>Avatars and banners</td></tr>
+            <tr><td><code>contain</code></td><td>Keep the whole image and pad any gaps.</td><td><a href="#contain">Square logo with padding</a></td></tr>
+            <tr><td><code>fill</code></td><td>Stretch the image to the exact width and height.</td><td>Correct a stretched image</td></tr>
+            <tr><td><code>inside</code></td><td>Keep the proportions and fit within both limits.</td><td>Upload with a maximum size</td></tr>
+            <tr><td><code>outside</code></td><td>Keep the proportions and reach at least the requested width and height.</td><td>Photo with a minimum print size</td></tr>
           </tbody></table></div>
-          <p>Resize uses <code>lanczos3</code> by default to suppress downscale aliasing. Choose <code>bilinear</code> for a faster lower-quality path or <code>nearest</code> to preserve hard pixel edges. Set <code>withoutEnlargement: true</code> when small uploads should remain at their original size.</p>
+          <p>To keep small uploads at their original size, use <code>withoutEnlargement: true</code> with one dimension or <code>fit: 'inside'</code>. A fixed-size <code>cover</code> crop can still enlarge a small photo. <a href="/guides/migrate-from-sharp/#resize">Compare resize examples</a>.</p>
+          <p>The default <code>lanczos3</code> filter keeps detail when shrinking a photo. Try <code>bilinear</code> for a faster preview or <code>nearest</code> for sharp edges in pixel art.</p>
           <div class="callout"><strong>Position and padding.</strong> Use <code>position</code> with <code>cover</code> or <code>contain</code>. Only <code>cover</code> accepts a focal point such as <code>&#123; x: 0.8, y: 0.5 &#125;</code>. Only <code>contain</code> accepts a resize <code>background</code>.</div>
           <h3>Transform order</h3>
-          <p>Spatial operations execute in call order. A crop after a resize uses resized coordinates, and a second resize works from the first resize result. <code>rotate()</code> uses clockwise degrees, <code>flip()</code> mirrors top-to-bottom, and <code>flop()</code> mirrors left-to-right.</p>
+          <p>Transforms run in the order you call them. If you resize first, measure the <a href="#crop">crop rectangle</a> on the resized image. <code>rotate()</code> turns clockwise, <code>flip()</code> mirrors top to bottom and <code>flop()</code> mirrors left to right.</p>
         </section>
 
         <section id="recipes">
@@ -325,12 +329,13 @@ console.<span class="tok-method">log</span>(&#123;
           <h2>Handle failures</h2>
           <p>Check <code>error.code</code> when opening or writing images. For example, <code>LIMIT_EXCEEDED</code> can mean an upload is too large, while <code>UNSUPPORTED_FORMAT</code> can mean a codec is missing.</p>
           <RecipeCode id="error-code" label="errors.ts" code={handleError} />
-          <p>See <a href="../api/#errors">all five error codes</a> or <a href="/blog/">troubleshoot common image problems</a>.</p>
+          <p>For HTTP uploads, <a href="/guides/image-endpoints/#errors">choose a response status</a> and follow the example for <a href="/guides/image-endpoints/#express">Express</a>, <a href="/guides/image-endpoints/#nextjs">Next.js on Vercel</a> or <a href="/guides/image-endpoints/#workers">Cloudflare Workers</a>.</p>
+          <p>Look up an <a href="../api/#errors">error code</a> or <a href="/blog/">troubleshoot common image problems</a>.</p>
         </section>
 
         <section id="scientific-browser">
           <h2>Open scientific rasters in a browser</h2>
-          <div class="callout warning"><strong>Alpha API.</strong> PureJsImage introduced the scientific API in 0.10.0. Provider and extension APIs are experimental.</div>
+          <div class="callout warning"><strong>Alpha API.</strong> The scientific provider and extension APIs are experimental.</div>
           <p>Use the scientific readers for GSF and ENVI. Pass a GSF <code>File</code> to <code>createScientificFileContext()</code>. For ENVI, select both the header and its companion binary. The dataset keeps native samples, units, no-data markers, channel names and wavelengths. The renderer converts those samples to display pixels.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">scientific-worker.ts</span></div><button class="code-copy" type="button" data-copy="scientific-code" aria-label="Copy scientific-worker.ts">Copy</button><pre><code id="scientific-code"><span class="tok-key">import</span> &#123; createScientificLibrary, renderScientificPlane &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/scientific'</span>
 <span class="tok-key">import</span> &#123; createScientificFileContext &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/scientific/browser'</span>
@@ -451,49 +456,43 @@ console.<span class="tok-method">log</span>(&#123;
     padding-block: clamp(24px, 4vw, 42px) 24px;
   }
 
+  .start {
+    margin: 12px 0 0;
+    color: var(--text-soft);
+  }
+
   .tasks {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-    margin-top: 22px;
+    gap: 24px;
+    margin-top: 28px;
+  }
+
+  .tasks h2 {
+    border-bottom: 1px solid var(--line-strong);
+    margin: 0 0 6px;
+    padding-bottom: 10px;
+    font-size: 1.05rem;
+    letter-spacing: -0.02em;
   }
 
   .tasks a {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: 8px;
-    padding: 14px 18px;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    font-weight: 700;
-    line-height: 1.45;
+    display: block;
+    width: fit-content;
+    padding-block: 6px;
+    line-height: 1.4;
+    font-size: 0.95rem;
     text-decoration: none;
-  }
-
-  .tasks a::after {
-    grid-area: 1 / 2 / 3 / 3;
-    content: "→";
-    font-size: 1.2rem;
   }
 
   .tasks a:hover,
   .tasks a:focus-visible {
-    border-color: var(--brand);
-    background: var(--brand-soft);
+    text-decoration: underline;
   }
 
-  .tasks span {
+  .tasks small {
+    margin-left: 4px;
     color: var(--text-soft);
-    font-size: 0.8rem;
-    font-weight: 550;
-  }
-
-  .migration {
-    margin: 16px 0 0;
-    color: var(--text-soft);
-    font-size: 0.9375rem;
   }
 
   .docs-layout {
@@ -509,11 +508,22 @@ console.<span class="tok-method">log</span>(&#123;
   @media (max-width: 820px) {
     .tasks {
       grid-template-columns: 1fr;
-      gap: 8px;
+      gap: 20px;
+    }
+
+    .tasks > div {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 18px;
+    }
+
+    .tasks h2 {
+      grid-column: 1 / -1;
     }
 
     .tasks a {
-      padding: 9px 14px;
+      padding-block: 9px;
+      font-size: 0.9rem;
     }
 
     .side-nav {

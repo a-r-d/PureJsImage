@@ -18,25 +18,22 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
   openGraph={{
     title: 'Scientific format reference | PureJsImage',
     description:
-      'Generated support and benchmark reference for every explicit PureJsImage scientific reader.',
+      'Find the reader for a scientific image, check its sample types and see which parts of a file it can read separately.',
     url: 'https://purejsimage.com/scientific-formats/',
   }}
 >
   <main id="main" data-scientific-reader-count={documentation.support.scientificReaderCount}>
     <header class="page-hero">
       <div class="container">
-        <p class="eyebrow">Generated scientific reader contract</p>
-        <h1>Scientific format and benchmark reference.</h1>
+        <p class="eyebrow">TypeScript reference</p>
+        <h1>Scientific image formats</h1>
         <p class="page-lede">
-          This page is generated from <code>capabilities/manifest.json</code>, the current package
-          metrics, and the indexed scientific benchmark artifacts. It distinguishes package support
-          from the smaller set in the live explorer.
+          Find your file format, copy the import path and check the supported sample types.
+          Each card lists the file extensions, reading limits and available benchmarks.
         </p>
         <div class="page-meta">
           <span class="pill">{documentation.support.scientificReaderCount} readers</span>
           <span class="pill">{documentation.support.scientificReaderFamilies.length} format families</span>
-          <span class="pill">Native precision</span>
-          <span class="pill">Direct-range evidence</span>
         </div>
       </div>
     </header>
@@ -45,7 +42,7 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
       <nav class="side-nav" aria-label="Format index">
         <div class="nav-group">
           <strong>On this page</strong>
-          <a href="#coverage-scope">Coverage scope</a>
+          <a href="#coverage-scope">Choosing a reader</a>
           {
             families.map((family) => (
               <>
@@ -60,40 +57,28 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
               </>
             ))
           }
-          <a href="#methods">Methods and artifacts</a>
+          <a href="#methods">How we test readers</a>
         </div>
         <div class="nav-group">
           <strong>Related</strong>
           <a href="../codecs/">Codec support</a>
           <a href="../scientific/">Scientific explorer</a>
-          <a href="../geo/">Geo raster labs</a>
+          <a href="../geo/">GeoTIFF and GeoZarr viewer</a>
           <a href="../ome-zarr/">OME-Zarr WSI viewer</a>
-          <a href="../scientific/benchmarks/">Reader tables</a>
+          <a href="../scientific/benchmarks/">Reader benchmarks</a>
           <a href="../performance/#scientific-readers">Scientific charts</a>
         </div>
       </nav>
 
       <div class="content">
-        <section id="coverage-scope">
-          <h2>Coverage scope</h2>
-          <p>
-            The reader surface includes common raster and whole-slide data; DM3 and DM4; TIA SER and
-            EMI; NCEM and Velox EMD; 4D-STEM detector data; AFM, SPM, and surface metrology; NIfTI,
-            NRRD, MRC, and MetaImage volumes; OME-TIFF and Aperio SVS; spectroscopy and detector
-            interchange; and raw NumPy arrays. “Direct range” means the reader can request selected
-            source spans through the scientific source abstraction; it does not promise that every
-            operation avoids all metadata or companion-resource reads.
-          </p>
-          <p>
-            The <a href="../ome-zarr/">OME-Zarr WSI viewer</a> is the measured browser proof for
-            remote, sharded OME-NGFF pyramids; the general scientific explorer remains local-file
-            focused.
-          </p>
-          <div class="callout warning">
-            <strong>Live explorer boundary.</strong> The browser explorer currently wires only its five
-            generated demo reader IDs. Package readers below require explicit application registration
-            unless and until their UI integration lands.
-          </div>
+        <section id="coverage-scope" class="quick-answer">
+          <h2>Quick Answer</h2>
+          <p>Use a scientific reader when you need the original measurements, such as heights or detector counts. For an ordinary photo resize or conversion, use an <a href="../codecs/">image codec</a>.</p>
+          <ul>
+            <li><strong>Preview a file.</strong> Open it in the <a href="../scientific/">local viewer</a>. For a public slide URL, choose <a href="../wsi/">Aperio SVS</a> or <a href="../ome-zarr/">OME-Zarr</a>.</li>
+            <li><strong>Read samples in code.</strong> Register the reader with <a href="../api/#scientific"><code>createScientificLibrary()</code></a>. See how to read <a href="../scientific/fits/">a region of a FITS image</a> or <a href="../scientific/envi/">one ENVI band</a>.</li>
+            <li><strong>Work with a large file.</strong> Look for <strong>Range reads: Yes</strong>. The reader can request part of the file, though it may also need metadata or companion files.</li>
+          </ul>
         </section>
 
         {
@@ -101,9 +86,7 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
             <section id={family.id}>
               <h2>{family.label}</h2>
               <p>
-                {family.entries.length} explicit reader {
-                  family.entries.length === 1 ? 'export' : 'exports'
-                }.
+                {family.entries.length} {family.entries.length === 1 ? 'reader' : 'readers'}
               </p>
               <div class="scientific-format-grid">
                 {
@@ -129,18 +112,18 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
         }
 
         <section id="methods">
-          <h2>Methods and artifacts</h2>
+          <h2>How we test readers</h2>
           <p>
-            Baseline rows validate descriptor identity, selected shapes, native sample type, calibration
-            assertions, sample hashes, and output bytes before admitting timing. Range rows additionally
-            record request count, returned and unique source bytes, overfetch, and resource completeness.
+            Before reporting a time, we check the dataset, dimensions, sample type, calibration
+            and output bytes. For range reads, we also count requests and compare the bytes
+            returned with the bytes needed for the selected region.
           </p>
           <p>
             <a class="text-link" href="../performance/#scientific-readers">
               Scientific benchmark charts and methodology →
             </a>
             {' · '}
-            <a class="text-link" href="../scientific/">Wired browser explorer →</a>
+            <a class="text-link" href="../scientific/">Open the scientific explorer →</a>
           </p>
         </section>
       </div>

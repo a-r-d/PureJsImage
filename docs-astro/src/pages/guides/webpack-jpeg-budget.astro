@@ -33,7 +33,7 @@ export default {
     <header class="page-hero"><div class="container">
       <p class="eyebrow"><a href="/guides/">Guides</a> · Build tools</p>
       <h1>Set a JPEG file size limit in webpack 5</h1>
-      <p class="page-lede">Keep each photo under a byte limit without changing its display size.</p>
+      <p class="page-lede">Catch oversized JPEGs before you deploy. Keep the display dimensions and let webpack try lower quality settings only for files over the limit.</p>
     </div></header>
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="JPEG size limits in webpack"><div class="nav-group">
@@ -45,7 +45,7 @@ export default {
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>Add <code>jpegBudget(150_000)</code> from the <a href="#config">example below</a> to webpack’s production minimizers. It leaves JPEGs up to 150,000 bytes unchanged and uses PureJsImage to compress larger files. If no attempt fits, the build fails and names the file.</p>
+          <p>Add <a href="#config"><code>jpegBudget(150_000)</code></a> to webpack’s production minimizers. It checks emitted JPEG files, leaves those up to 150,000 bytes unchanged and uses PureJsImage to compress larger files. If no attempt fits, the build names the file and fails so you can <a href="#limits">choose a smaller source or raise the limit</a>.</p>
         </section>
 
         <section id="run">

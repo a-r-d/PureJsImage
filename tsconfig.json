@@ -98,6 +98,7 @@
   "include": [
     "src/**/*.ts",
     "docs-astro/src/**/*.ts",
+    "docs/evaluations/**/*.ts",
     "examples/jpeg-upload/**/*.ts",
     "examples/image-endpoints/thumbnail.ts",
     "examples/jimp-webp/format.ts",

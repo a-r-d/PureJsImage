@@ -2,22 +2,38 @@
 import SiteLayout from '../layouts/SiteLayout.astro'
 ---
 
-<SiteLayout title="TIFF support | PureJsImage" description="PureJsImage TIFF decode, encode, scientific raster, OME-TIFF, whole-slide, compression, memory, and extension-profile support." canonical="https://purejsimage.com/tiff/" current="codecs/">
+<SiteLayout title="Read and write TIFF files in JavaScript | PureJsImage" description="Read TIFF pages, BigTIFF tiles, OME-TIFF microscopy planes and whole-slide regions in Node.js or the browser. Check output formats and memory limits." canonical="https://purejsimage.com/tiff/" current="codecs/">
 <main id="main">
-    <header class="page-hero"><div class="container"><p class="eyebrow">TIFF reference</p><h1>TIFF is a full document, raster, and image codec.</h1><p class="page-lede">PureJsImage supports broad Classic TIFF and BigTIFF display decoding, native scientific and GeoTIFF rasters, OME-TIFF datasets, Aperio whole-slide pyramids, bounded remote region reads, and structured RGB/RGBA output.</p><div class="page-meta"><span class="pill">Classic TIFF + BigTIFF</span><span class="pill">Strip/tile bounded</span><span class="pill">Node + browser</span></div></div></header>
+    <header class="page-hero">
+      <div class="container">
+        <p class="eyebrow">TIFF reference</p>
+        <h1>Read and write TIFF files in JavaScript</h1>
+        <p class="page-lede">
+          Open a single page, inspect tags or read a region of a large image.
+          PureJsImage reads Classic TIFF and BigTIFF in Node.js and browsers.
+          It writes 8-bit RGB or RGBA with Deflate compression.
+        </p>
+        <div class="page-meta">
+          <a href="../api/#open">Select a page</a>
+          <a href="#scientific">Read scientific samples</a>
+          <a href="#whole-slide">Read a slide region</a>
+          <a href="#encode">Write a TIFF</a>
+        </div>
+      </div>
+    </header>
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Documentation pages"><div class="nav-group"><strong>Learn</strong><a href="../guides/">Getting started</a><a href="../guides/#recipes">Recipes</a></div><div class="nav-group"><strong>Reference</strong><a href="../api/">API reference</a><a href="../codecs/">Codec support</a><a href="../scientific-formats/">Scientific formats</a><a href="../tiff/" aria-current="page">TIFF</a><a href="../performance/">Performance</a></div></nav>
       <article class="content">
         <section id="overview" data-search-item>
-          <h2>Entry points</h2>
+          <h2>Which TIFF import should I use?</h2>
           <div class="table-wrap"><table><thead><tr><th>Import</th><th>Purpose</th></tr></thead><tbody>
-            <tr><td><code>purejsimage/codecs/tiff</code></td><td>Default display-image TIFF codec and <code>createTiffCodec()</code> composition.</td></tr>
-            <tr><td><code>purejsimage/tiff</code></td><td>Validated IFD document graph, bounded tag access, raster decoders, and profile registry.</td></tr>
-            <tr><td><code>purejsimage/scientific</code></td><td>OME-TIFF multidimensional datasets and native plane reads.</td></tr>
+            <tr><td><code>purejsimage/codecs/tiff</code></td><td>Use <code>tiffCodec</code> to convert or resize a page. To read WebP inside a TIFF, pass the WebP codec to <code>createTiffCodec()</code>.</td></tr>
+            <tr><td><code>purejsimage/tiff</code></td><td>Read tags, inspect image file directories (IFDs), decode numeric samples and register custom profiles.</td></tr>
+            <tr><td><code>purejsimage/scientific</code></td><td>Open an OME-TIFF dataset and select a plane by its coordinates.</td></tr>
             <tr><td><code>purejsimage/pathology</code></td><td>Generic whole-slide API and the first-party Aperio SVS profile.</td></tr>
             <tr><td><code>purejsimage/compression/zstd</code></td><td>Reusable first-party Zstandard decoder also used by TIFF Compression 50000.</td></tr>
           </tbody></table></div>
-          <p>All paths are first-party TypeScript with no runtime dependency, native library, external process, or automatically loaded WebAssembly module. WebP-in-TIFF is available only when the caller explicitly composes the WebP codec.</p>
+          <p>These imports need no native libraries or runtime dependencies. See the <a href="../api/#tiff-documents">TIFF document API</a> for directory and tag access.</p>
         </section>
 
         <section id="decode" data-search-item>
@@ -59,13 +75,18 @@ import SiteLayout from '../layouts/SiteLayout.astro'
             <li>Horizontal Predictor 2 for supported 2- through 64-bit samples and floating Predictor 3 for float16/32/64.</li>
             <li>FillOrder 2 normalization before predictor reversal.</li>
           </ul>
-          <div class="callout"><strong>Full contract.</strong> The generated <a href="https://github.com/a-r-d/PureJsImage/blob/main/tiff-codec-support.md" target="_blank" rel="noreferrer">TIFF capability checklist</a> is generated from the authoritative manifest and records every implemented and planned boundary.</div>
+          <div class="callout"><strong>Full contract.</strong> The generated <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/tiff-codec-support.md" target="_blank" rel="noreferrer">TIFF capability checklist</a> is generated from the authoritative manifest and records every implemented and planned boundary.</div>
         </section>
 
         <section id="conformance" data-search-item>
           <h2>Imazen conformance baseline</h2>
-          <p>The historical 2026-08-10 154-file TIFF corpus run records 148 passes, 2 structured <code>UNSUPPORTED_OPERATION</code> results, and 4 safely rejected robustness inputs. It records zero decode failures, invalid outputs, raw exceptions, timeouts, crashes, or out-of-memory results. Current operation-level TIFF and scientific-reader timings are kept on the <a href="../performance/">generated performance page</a>.</p>
-          <p>Every file runs in an isolated worker with a 30-second timeout and 512 MiB heap limit. A pass means metadata inspection, TIFF-to-PNG decode, PNG reopen, and output-dimension validation all completed. This corpus result demonstrates safe end-to-end handling; it is not by itself an exact-pixel comparison.</p>
+          <p>On August 10, 2026, we tested 154 TIFF files. 148 passed, two returned <code>UNSUPPORTED_OPERATION</code> and four robustness test files were safely rejected.
+            We saw no decode failures, invalid outputs, unexpected exceptions, timeouts,
+            crashes or out-of-memory errors.</p>
+          <p>Each file ran in a separate worker with a 30-second timeout and a 512 MiB heap limit.
+            A pass required reading metadata, converting the TIFF to PNG, reopening the PNG
+            and checking its dimensions. See the <a href="#library-comparison">separate 106-file
+            comparison</a> for pixel matches or <a href="../performance/">benchmarks</a> for timing.</p>
           <p>Exact pixels are tested separately with pinned fixtures and independent ImageMagick/LibTIFF, tifffile/imagecodecs, Esri LERC, libwebp, GeoTIFF.js, and OpenSlide oracles. The corpus worker explicitly composes WebP-in-TIFF while the default TIFF codec remains independent. Unsupported totals record only the first boundary reached.</p>
           <p><a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/results/imazen-tiff-conformance.md" target="_blank" rel="noreferrer">Read the complete Imazen TIFF report →</a></p>
         </section>
@@ -172,7 +193,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
         </section>
 
         <section id="limits" data-search-item>
-          <h2>Explicit remaining boundaries</h2>
+          <h2>What TIFF features are unsupported?</h2>
           <ul>
             <li>No automatic display mapping for arbitrary scientific multiband data. Use native raster blocks or provide an explicit channel/range mapping.</li>
             <li>No raw numeric CMYK preservation or general CMYK ICC profile classes beyond the supported bounded <code>lut16 A2B0</code> path.</li>
@@ -181,7 +202,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
             <li>No multi-area Leica scene composition in the external example.</li>
             <li>No alternate TIFF compression or pixel profiles beyond Deflate-predicted RGB/RGBA strips and tiles.</li>
           </ul>
-          <p>Recognized but unsupported combinations fail with a structured <code>ImageError</code>; they are not silently approximated.</p>
+          <p>PureJsImage reports an <code>ImageError</code> for combinations it recognizes but cannot process.</p>
         </section>
       </article>
       <aside class="toc" aria-label="On this page"><strong>On this page</strong><a href="#overview">Entry points</a><a href="#decode">Decode</a><a href="#conformance">Conformance</a><a href="#library-comparison">Library comparison</a><a href="#scientific">Scientific + OME</a><a href="#whole-slide">Whole-slide</a><a href="#profiles">Profiles</a><a href="#encode">Output</a><a href="#memory">Memory</a><a href="#limits">Boundaries</a></aside>

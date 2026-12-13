@@ -1,0 +1,259 @@
+---
+// This baseline 4:4:4 fixture has 32 MCU rows, each 8 pixels high at full scale.
+const jpeg = '/fixtures/exif/orientation-1.jpg'
+---
+
+<figure data-jpeg-scan aria-label="Pixel rows held at the decoder output">
+  <div class="heading">
+    <strong>Baseline JPEG</strong>
+    <a href={jpeg} aria-label="Open the sample JPEG (384 × 256 px)">
+      384 × 256 px
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <path d="M3 13 13 3M4 3h9v9" />
+      </svg>
+    </a>
+  </div>
+  <div class="comparison">
+    <div>
+      <div class="frame" aria-hidden="true">
+        <img src={jpeg} width="384" height="256" loading="lazy" alt="" />
+      </div>
+      <div class="label">Full bitmap <strong>256 rows</strong></div>
+      <div class="blocks" aria-hidden="true"></div>
+    </div>
+    <div class="stream">
+      <div class="frame" aria-hidden="true">
+        <img class="preview" src={jpeg} width="384" height="256" loading="lazy" alt="" />
+        <img class="slice" src={jpeg} width="384" height="256" loading="lazy" alt="" />
+      </div>
+      <div class="label">PureJsImage <strong>8 rows</strong></div>
+      <div class="blocks" aria-hidden="true"></div>
+    </div>
+  </div>
+  <div class="controls" hidden>
+    <button type="button" aria-label="Play scan">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <path class="play" d="M3 1L15 8 3 15Z" />
+        <path class="pause" d="M3 2h4v12H3zM10 2h4v12h-4z" />
+      </svg>
+    </button>
+    <input type="range" min="1" max="32" value="16" aria-label="JPEG row group" />
+    <span data-rows aria-hidden="true">Rows 121–128</span>
+  </div>
+  <figcaption>
+    Each bar represents 8 pixel rows at full scale (4:4:4).
+    Stripes mark rows the decoder has released.
+    Resize and output buffers use extra memory.
+  </figcaption>
+</figure>
+
+<script>
+  const diagram = document.querySelector<HTMLElement>('[data-jpeg-scan]')
+  const controls = diagram?.querySelector<HTMLElement>('.controls')
+  const toggle = controls?.querySelector('button')
+  const slider = controls?.querySelector('input')
+  const rows = controls?.querySelector('[data-rows]')
+  if (diagram && controls && toggle && slider && rows) {
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    let playing = !motion.matches
+    let visible = false
+    let timer: number | undefined
+
+    const showGroup = (group: number) => {
+      const text = `Rows ${group * 8 - 7}–${group * 8}`
+      diagram.style.setProperty('--group', String(group - 1))
+      slider.valueAsNumber = group
+      slider.setAttribute('aria-valuetext', text)
+      rows.textContent = text
+    }
+
+    const sync = () => {
+      window.clearInterval(timer)
+      toggle.setAttribute('aria-label', playing ? 'Pause scan' : 'Play scan')
+      if (visible && playing) {
+        timer = window.setInterval(() => showGroup(slider.valueAsNumber % 32 + 1), 220)
+      }
+    }
+
+    toggle.addEventListener('click', () => {
+      playing = !playing
+      sync()
+    })
+    slider.addEventListener('input', () => {
+      playing = false
+      sync()
+      showGroup(slider.valueAsNumber)
+    })
+    motion.addEventListener('change', () => {
+      if (motion.matches) playing = false
+      sync()
+    })
+    new IntersectionObserver(([entry]) => {
+      visible = entry?.isIntersecting ?? false
+      sync()
+    }).observe(diagram)
+    showGroup(slider.valueAsNumber)
+    sync()
+    controls.hidden = false
+  }
+</script>
+
+<style>
+  figure {
+    --group: 15;
+    --step: calc(100% / 32);
+    --start: calc(var(--group) * var(--step));
+    --accent: #bbb3ff;
+    container-type: inline-size;
+    min-width: 0;
+    margin: 0;
+    padding: clamp(16px, 2vw, 26px);
+    color: #f8f8fa;
+    background: linear-gradient(145deg, #212339, #12141e 68%);
+    border: 1px solid #353849;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+  }
+  .heading,
+  .label,
+  .controls:not([hidden]),
+  a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    line-height: 1.35;
+  }
+  .heading {
+    margin-bottom: 18px;
+    font-size: 17px;
+  }
+  a {
+    color: #d8d5fc;
+    font: 13px var(--font-mono);
+    text-underline-offset: 4px;
+  }
+  .comparison {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(12px, 4cqw, 24px);
+  }
+  .stream {
+    --accent: var(--lime);
+  }
+  .frame {
+    position: relative;
+    overflow: hidden;
+    border-radius: 9px;
+    background: #10121c;
+    isolation: isolate;
+  }
+  img {
+    width: 100%;
+    display: block;
+  }
+  .preview {
+    opacity: 0.42;
+    filter: saturate(0.55);
+  }
+  .slice {
+    position: absolute;
+    inset: 0;
+    clip-path: inset(var(--start) 0 calc(100% - var(--start) - var(--step)));
+  }
+  .stream .frame::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--start);
+    background: repeating-linear-gradient(-45deg, #232634 0 1px, #191c29 1px 6px);
+    z-index: 1;
+  }
+  .stream .frame::after {
+    content: '';
+    position: absolute;
+    inset: var(--start) 0 auto;
+    height: var(--step);
+    box-shadow: 0 -1px var(--accent), 0 1px var(--accent), 0 0 12px #b7ed5580;
+    z-index: 2;
+  }
+  .label {
+    margin: 14px 0 10px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .label strong {
+    color: var(--accent);
+    font: 600 14px var(--font-mono);
+  }
+  .blocks {
+    height: 13px;
+    background: var(--accent);
+    mask-image: repeating-linear-gradient(to right, #000 0 calc(var(--step) - min(0.35cqw, 2px)), transparent 0 var(--step));
+  }
+  .stream .blocks {
+    background: linear-gradient(to right, #44495b var(--start), var(--accent) 0 calc(var(--start) + var(--step)), #44495b 0);
+  }
+  .controls {
+    margin-top: 25px;
+    padding-top: 16px;
+    border-top: 1px solid #ffffff26;
+  }
+  button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border: 1px solid #ffffff38;
+    background: #ffffff0d;
+    color: inherit;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  button:hover {
+    background: #ffffff1f;
+  }
+  [aria-label="Pause scan"] .play,
+  [aria-label="Play scan"] .pause {
+    display: none;
+  }
+  input {
+    min-width: 0;
+    width: 100%;
+    height: 40px;
+    margin: 0 6px;
+    accent-color: var(--lime);
+    color-scheme: dark;
+    cursor: pointer;
+  }
+  [data-rows] {
+    min-width: 12ch;
+    font: 13px var(--font-mono);
+    text-align: right;
+    white-space: nowrap;
+  }
+  :focus-visible {
+    outline-color: var(--lime);
+  }
+  figcaption {
+    margin-top: 12px;
+    color: #c3c7d5;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  @container (max-width: 375px) {
+    .label {
+      align-items: start;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .heading {
+      font-size: 15px;
+    }
+    a,
+    [data-rows] {
+      font-size: 12px;
+    }
+  }
+</style>

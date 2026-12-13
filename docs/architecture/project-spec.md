@@ -1,26 +1,13 @@
-# PureJsImage
+# PureJsImage architecture and performance goals
 
-## Project Architecture, Scope, and Performance Plan
+PureJsImage reads, transforms and writes images in Node.js and browsers. It also
+reads numeric data from scientific images, maps and whole-slide scans. The codecs
+and shared processing pipeline are written in TypeScript in this repository.
 
-**Working description**
-
-> PureJsImage is building a broad suite of first-party image codecs in strict
-> TypeScript, designed for low memory use, portable deployment, strong
-> conformance, hostile-input safety, and competitive performance.
-
-Production codec implementations live in this repository. A shared lazy image
-and raster pipeline provides metadata inspection, region decode, transforms,
-resizing, conversion, and encoding across Node.js, modern browsers, serverless
-deployments, and specialized raster workloads.
-
-The original motivating workload is the common application path that Jimp makes
-easy—decode, orient, crop, resize, and encode—without Jimp's source-sized mutable
-RGBA boundary. That workload remains important evidence for the architecture,
-but it does not define the project's eventual codec or raster scope.
-
-PureJsImage is not an advanced image editor, drawing API, or canvas library. Its
-pipeline exists to make the codec suite useful for ordinary application images
-and for native numeric, scientific, geospatial, and whole-slide rasters.
+The original problem was the memory needed to make a thumbnail in AWS Lambda.
+A 24-megapixel image takes 96 MB as an RGBA bitmap with eight bits per channel.
+When the format allows it, the pipeline works on rows or tiles and releases them
+as soon as the resize step has used them.
 
 The top-level engineering constraints are:
 

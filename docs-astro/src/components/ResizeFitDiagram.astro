@@ -1,0 +1,179 @@
+---
+const source = '/fixtures/exif/orientation-1.jpg'
+const fits = [
+  {
+    name: 'inside',
+    width: 192,
+    height: 128,
+    detail: 'The image reaches the width limit first. You keep the whole scene without padding.',
+  },
+  {
+    name: 'cover',
+    width: 192,
+    height: 192,
+    detail:
+      'A center crop trims 48 pixels from each side of the scaled image, cutting off part of the sun.',
+  },
+  {
+    name: 'contain',
+    width: 192,
+    height: 192,
+    detail:
+      'The square keeps the whole scene with 32 pixels of white padding at the top and bottom.',
+  },
+  {
+    name: 'outside',
+    width: 288,
+    height: 192,
+    detail:
+      'The shorter side reaches 192 pixels. You keep the full scene, including the parts outside the square.',
+  },
+  {
+    name: 'fill',
+    width: 192,
+    height: 192,
+    detail:
+      'The image fills the square without cropping. The width shrinks more than the height, turning the sun into an oval.',
+  },
+]
+---
+<fieldset>
+  <legend>Compare fit modes</legend>
+  <p class="key">The dashed square marks the 192 × 192 target. Both images use the same scale.</p>
+  <div class="choices">
+    {fits.map(({ name, width, height, detail }) => (
+      <>
+        <label>
+          <input type="radio" name="resize-fit" value={name} checked={name === 'inside'}
+            aria-describedby={`size-${name} detail-${name}`} />
+          {name}
+        </label>
+        <div class="preview">
+          <div class="pair">
+            <div>
+              <div class="caption"><strong>Original</strong> 384 × 256</div>
+              <img src={source} alt="Sun above a mountain lake" width="384" height="256" />
+            </div>
+            <div>
+              <div class="caption" id={`size-${name}`}><strong>Output</strong> {width} × {height}</div>
+              <div class="stage">
+                <img class={name} src={source} alt="" width={width} height={height}
+                  style={`width: ${100 * width / 384}%; height: ${100 * height / 256}%`} />
+              </div>
+            </div>
+          </div>
+          <p id={`detail-${name}`}>{detail}</p>
+          <pre><code>{`.resize({ width: 192, height: 192, fit: '${name}'${name === 'contain' ? ", background: '#ffffff'" : ''} })`}</code></pre>
+        </div>
+      </>
+    ))}
+  </div>
+</fieldset>
+<style>
+  fieldset {
+    min-width: 0;
+    margin: 24px 0;
+    padding: 12px clamp(12px, 3vw, 22px) 20px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  legend {
+    padding-inline: 6px;
+    font-weight: 700;
+  }
+  fieldset .key {
+    margin: 0 0 12px;
+    font-size: 14px;
+  }
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  label {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    font: 600 14px/1.5 var(--font-mono);
+    cursor: pointer;
+  }
+  label:hover {
+    border-color: var(--brand-strong);
+  }
+  label:has(:checked) {
+    background: var(--brand-soft);
+    color: var(--brand-strong);
+    border-color: currentColor;
+  }
+  input {
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--brand-strong);
+  }
+  .preview {
+    display: none;
+    order: 1;
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  label:has(:checked) + .preview {
+    display: block;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    gap: 16px;
+    margin-top: 12px;
+  }
+  .caption {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .pair img {
+    display: block;
+    width: 100%;
+  }
+  .stage {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    position: relative;
+    aspect-ratio: 3 / 2;
+    background: radial-gradient(var(--line-strong) 1px, transparent 1px) center / 10px 10px var(--surface-soft);
+  }
+  .stage::after {
+    content: '';
+    position: absolute;
+    inset: 12.5% 25%;
+    outline: 2px dashed var(--text);
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+  .stage .cover {
+    object-fit: cover;
+  }
+  .stage .contain {
+    object-fit: contain;
+    background: white;
+  }
+  pre {
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-code);
+    color: #e9f2eb;
+    font: 14px/1.6 var(--font-mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+</style>

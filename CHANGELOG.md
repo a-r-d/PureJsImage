@@ -11,6 +11,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Search the documentation by task, format or API method with Ctrl+K or Cmd+K.
+- Compare five resize modes and step through a baseline JPEG one strip at a time.
+- Find the codec checklists, browser guide, architecture and benchmark archive in [docs](docs/README.md).
 - Meet the contributors in the README and follow the updated first pull request guide.
 - Limit WebP Huffman table memory per frame with `maxWebpHuffmanBytes`.
   Lossless WebP and compressed alpha default to 8 MiB.

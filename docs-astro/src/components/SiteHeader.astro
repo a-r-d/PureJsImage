@@ -1,4 +1,5 @@
 ---
+import SiteSearch from './SiteSearch.astro'
 import { ThemeToggle } from './ThemeToggle'
 
 interface Props {
@@ -15,32 +16,32 @@ interface NavLink {
 const { current, skipLabel = 'Skip to content' } = Astro.props
 const demoItems = [
   { href: 'demo/', label: 'Image converter' },
+  { href: 'jpeg-xl/', label: 'JPEG XL tools' },
+  { href: 'exif-orientation-test/', label: 'EXIF orientation test' },
   { href: 'wsi/', label: 'Whole-slide viewer' },
   { href: 'ome-zarr/', label: 'OME-Zarr viewer' },
   { href: 'scientific/', label: 'Scientific explorer' },
   { href: '4d-stem/', label: '4D-STEM explorer' },
-  { href: 'geo/', label: 'Geo raster labs' },
+  { href: 'geo/', label: 'Map viewer' },
   { href: 'xray/', label: 'Raster X-Ray' },
   { href: 'hdr-surgery/', label: 'HDR Surgery' },
-  { href: 'jpeg-xl/', label: 'JPEG XL tools' },
 ] as const satisfies readonly NavLink[]
 const appItems = [
   { href: 'https://lab.purejsimage.com/', label: 'Scientific imagery' },
   { href: 'https://geo.purejsimage.com/', label: 'Geospatial' },
 ] as const satisfies readonly NavLink[]
 const benchmarkItems = [
+  { href: 'blog/javascript-image-processing-benchmarks-2026/', label: 'JPEG resize study' },
   { href: 'performance/', label: 'Web codec charts' },
   { href: 'performance/#scientific-readers', label: 'Scientific reader charts' },
   { href: 'scientific/benchmarks/', label: 'Scientific reader tables' },
 ] as const satisfies readonly NavLink[]
-const referenceItems = [
-  { href: 'api/', label: 'API' },
+const formatItems = [
   { href: 'codecs/', label: 'Codec support' },
   { href: 'scientific-formats/', label: 'Scientific formats' },
 ] as const satisfies readonly NavLink[]
 const demoIsCurrent = demoItems.some(({ href }) => current === href)
-const referenceIsCurrent =
-  current === 'api/' || current === 'codecs/' || current === 'scientific-formats/'
+const formatIsCurrent = current === 'codecs/' || current === 'scientific-formats/'
 const benchmarkIsCurrent = current === 'performance/' || current === 'scientific/benchmarks/'
 const configuredBase = import.meta.env.BASE_URL
 const siteBase = configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`
@@ -54,9 +55,26 @@ const siteBase = configuredBase.endsWith('/') ? configuredBase : `${configuredBa
       <span>PureJsImage</span>
     </a>
     <nav class="site-nav" id="site-nav" data-nav aria-label="Primary navigation">
+      <a href={`${siteBase}docs/`} aria-current={current === 'docs/' ? 'page' : undefined}>Docs</a>
+      <a href={`${siteBase}guides/`} aria-current={current === 'guides/' ? 'page' : undefined}>Guides</a>
+      <a href={`${siteBase}docs/api/`} aria-current={current === 'docs/api/' || current === 'api/' ? 'page' : undefined}>API</a>
       <details class="nav-disclosure" data-nav-disclosure>
-        <summary class="nav-summary" aria-current={demoIsCurrent ? 'true' : undefined}>Demos</summary>
-        <div class="nav-submenu" role="group" aria-label="Demos">
+        <summary class="nav-summary" aria-current={formatIsCurrent ? 'true' : undefined}>
+          Formats
+        </summary>
+        <div class="nav-submenu" role="group" aria-label="Formats">
+          {
+            formatItems.map(({ href, label }) => (
+              <a href={`${siteBase}${href}`} aria-current={current === href ? 'page' : undefined}>
+                {label}
+              </a>
+            ))
+          }
+        </div>
+      </details>
+      <details class="nav-disclosure" data-nav-disclosure>
+        <summary class="nav-summary" aria-current={demoIsCurrent ? 'true' : undefined}>Tools</summary>
+        <div class="nav-submenu" role="group" aria-label="Tools">
           {
             demoItems.map(({ href, label }) => (
               <a href={`${siteBase}${href}`} aria-current={current === href ? 'page' : undefined}>
@@ -64,35 +82,11 @@ const siteBase = configuredBase.endsWith('/') ? configuredBase : `${configuredBa
               </a>
             ))
           }
-        </div>
-      </details>
-      <details class="nav-disclosure" data-nav-disclosure>
-        <summary class="nav-summary">Apps</summary>
-        <div class="nav-submenu" role="group" aria-label="Apps">
+          <span class="nav-group-title">More apps</span>
           {
             appItems.map(({ href, label }) => (
               <a href={href} target="_blank" rel="noreferrer">
-                {label}
-              </a>
-            ))
-          }
-        </div>
-      </details>
-      <a href={`${siteBase}guides/`} aria-current={current === 'guides/' ? 'page' : undefined}>
-        Guides
-      </a>
-      <a href={`${siteBase}blog/`} aria-current={current === 'blog/' ? 'page' : undefined}>
-        Blog
-      </a>
-      <details class="nav-disclosure" data-nav-disclosure>
-        <summary class="nav-summary" aria-current={referenceIsCurrent ? 'true' : undefined}>
-          Reference
-        </summary>
-        <div class="nav-submenu" role="group" aria-label="Reference">
-          {
-            referenceItems.map(({ href, label }) => (
-              <a href={`${siteBase}${href}`} aria-current={current === href ? 'page' : undefined}>
-                {label}
+                {label} <span aria-hidden="true">↗</span>
               </a>
             ))
           }
@@ -112,6 +106,7 @@ const siteBase = configuredBase.endsWith('/') ? configuredBase : `${configuredBa
           }
         </div>
       </details>
+      <a href={`${siteBase}blog/`} aria-current={current === 'blog/' ? 'page' : undefined}>Blog</a>
       <div class="nav-panel-extras">
         <div class="nav-project">
           <p class="nav-heading">Project</p>
@@ -128,6 +123,7 @@ const siteBase = configuredBase.endsWith('/') ? configuredBase : `${configuredBa
       </div>
     </nav>
     <div class="header-actions">
+      <SiteSearch />
       <ThemeToggle client:load />
       <a
         class="icon-button github-header"
@@ -163,3 +159,35 @@ const siteBase = configuredBase.endsWith('/') ? configuredBase : `${configuredBa
     </div>
   </div>
 </header>
+
+<style>
+  @media (max-width: 365px) {
+    .brand span { display: none }
+  }
+  @media (scripting: none) {
+    .header-actions :global([data-theme-toggle]),
+    .menu-button { display:none }
+  }
+  @media (scripting: none) and (max-width: 1140px) {
+    .site-header { height:auto; position:static }
+    .header-inner { flex-wrap:wrap; padding-block:12px; gap:6px }
+    .site-nav {
+      position:static;
+      order:1;
+      display:flex;
+      flex:1 0 100%;
+      flex-flow:row wrap;
+      max-height:none;
+      gap:0;
+      padding:0;
+      overflow:visible;
+      border:none;
+      box-shadow:none;
+    }
+    .brand span { display:inline }
+    .nav-panel-extras, .nav-project { display:contents }
+    .nav-heading, .nav-project a[target="_blank"] { display:none }
+    .nav-disclosure[open] { flex-basis:100% }
+    .site-nav a:not(.button), .nav-summary { padding:.55rem }
+  }
+</style>

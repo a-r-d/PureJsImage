@@ -58,7 +58,7 @@ test('leads the homepage with portable codecs, memory comparison, and open-sourc
   await page.locator('.metric-info').nth(2).focus()
   await expect(page.locator('#metric-jimp-tooltip')).toContainText('24-megapixel JPEG resize')
   await expect(page.locator('#metric-jimp-tooltip')).toHaveCSS('opacity', '1')
-  await expect(page.locator('.home-wsi-showcase')).toContainText('One scientific application')
+  await expect(page.locator('.home-wsi-showcase')).toContainText('Whole-slide microscopy')
   await expect(page.locator('.home-wsi-image img')).toHaveAttribute(
     'src',
     'assets/whole-slide-viewer-showcase.jpg',
@@ -507,4 +507,20 @@ test('converts to constrained AVIF and keeps original beside output on a large s
   expect(original).not.toBeNull()
   expect(converted).not.toBeNull()
   expect(converted?.x ?? 0).toBeGreaterThan((original?.x ?? 0) + 80)
+})
+
+test('lets a reader step through a JPEG strip at a time with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/homepage.html#memory-model')
+  const scan = page.locator('[data-jpeg-scan]')
+  const slider = scan.getByRole('slider', { name: 'JPEG row group' })
+  await expect(scan.getByRole('button', { name: 'Play scan' })).toBeVisible()
+  await slider.press('End')
+  await expect(scan.locator('[data-rows]')).toHaveText('Rows 249–256')
+  await slider.press('Home')
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Rows 1–8')
+  await scan.getByRole('button', { name: 'Play scan' }).click()
+  await expect(slider).not.toHaveValue('1')
+  await scan.getByRole('button', { name: 'Pause scan' }).click()
+  await expect(scan.getByRole('button', { name: 'Play scan' })).toBeVisible()
 })

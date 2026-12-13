@@ -3,29 +3,39 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
 ---
 
 <SiteLayout title="Read CBF X-ray diffraction images in JavaScript | PureJsImage" description="Read common CBF area-detector images with byte-offset compression as native integer photon counts in JavaScript, TypeScript, Node.js, and browsers." canonical="https://purejsimage.com/scientific/cbf/" current="scientific/">
-<main id="main"><header class="page-hero"><div class="container"><p class="eyebrow">Scientific detector format</p><h1>Read CBF X-ray diffraction images in JavaScript</h1><p class="page-lede">CBF is the binary form of imgCIF used for X-ray diffraction area-detector frames. PureJsImage reads one common binary subset and preserves detector counts as a quantitative 2D raster.</p></div></header><div class="container docs-layout"><article class="content">
-<h2>Import</h2><pre><code>import &#123; createScientificLibrary, renderScientificPlane &#125; from 'purejsimage/scientific'
-import &#123; cbfReader &#125; from 'purejsimage/scientific/readers/cbf'</code></pre>
+<main id="main"><header class="page-hero"><div class="container"><p class="eyebrow">Scientific detector format</p><h1>Read CBF X-ray diffraction images in JavaScript</h1><p class="page-lede">A Crystallographic Binary File (CBF) can hold a diffraction image. This reader keeps the detector counts so you can inspect them before choosing display colors.</p></div></header><div class="container docs-layout"><article class="content">
+<section class="quick-answer" aria-labelledby="quick-answer-title">
+<h2 id="quick-answer-title">Quick Answer</h2>
+<p>Register <code>cbfReader</code> and check that the file uses a <a href="#subset">supported encoding</a>. To see faint features next to bright spots, use a logarithmic scale for the preview.</p>
+</section>
 <h2>Node.js example</h2><pre><code>import &#123; createScientificLibrary, renderScientificPlane &#125; from 'purejsimage/scientific'
 import &#123; createScientificPathContext &#125; from 'purejsimage/scientific/node'
 import &#123; cbfReader &#125; from 'purejsimage/scientific/readers/cbf'
 
 const science = createScientificLibrary(&#123; readers: [cbfReader] &#125;)
-const document = await science.open(await createScientificPathContext('diffraction.cbf'))
-const frame = await document.openDataset(document.datasets[0].id)
+const source = await science.open(await createScientificPathContext('diffraction.cbf'))
+const first = source.datasets[0]
+if (!first) throw new Error('No image found')
+const frame = await source.openDataset(first.id)
 const display = await renderScientificPlane(frame, &#123;
   plane: &#123; displayAxes: ['x', 'y'], fixedIndices: [] &#125;,
   range: &#123; mode: 'percentile', low: 1, high: 99.9 &#125;,
   scale: 'log',
   palette: 'inferno',
 &#125;)</code></pre>
-<h2>Browser example</h2><pre><code>const file = document.querySelector&lt;HTMLInputElement&gt;('#cbf')?.files?.[0]
+<h2>Browser example</h2><pre><code>import &#123; createScientificLibrary &#125; from 'purejsimage/scientific'
+import &#123; createScientificFileContext &#125; from 'purejsimage/scientific/browser'
+import &#123; cbfReader &#125; from 'purejsimage/scientific/readers/cbf'
+
+const file = document.querySelector&lt;HTMLInputElement&gt;('#cbf')?.files?.[0]
 if (!file) throw new Error('Choose a CBF file')
 const science = createScientificLibrary(&#123; readers: [cbfReader] &#125;)
-const document = await science.open(createScientificFileContext(file))
-const frame = await document.openDataset(document.datasets[0].id)
+const source = await science.open(createScientificFileContext(file))
+const first = source.datasets[0]
+if (!first) throw new Error('No image found')
+const frame = await source.openDataset(first.id)
 console.log(frame.descriptor.metadata, frame.descriptor.axes)</code></pre>
-<h2>Supported subset</h2><table><thead><tr><th>Feature</th><th>Support</th></tr></thead><tbody><tr><td>Transfer encoding</td><td><code>BINARY</code></td></tr><tr><td>Compression</td><td><code>x-CBF_BYTE_OFFSET</code></td></tr><tr><td>Element byte order</td><td><code>LITTLE_ENDIAN</code></td></tr><tr><td>Element types</td><td>signed and unsigned 8-bit, 16-bit, and 32-bit integers</td></tr><tr><td>Data shape</td><td>one 2D detector frame</td></tr></tbody></table>
+<h2 id="subset">Supported subset</h2><table><thead><tr><th>Feature</th><th>Support</th></tr></thead><tbody><tr><td>Transfer encoding</td><td><code>BINARY</code></td></tr><tr><td>Compression</td><td><code>x-CBF_BYTE_OFFSET</code></td></tr><tr><td>Element byte order</td><td><code>LITTLE_ENDIAN</code></td></tr><tr><td>Element types</td><td>signed and unsigned 8-bit, 16-bit, and 32-bit integers</td></tr><tr><td>Data shape</td><td>one 2D detector frame</td></tr></tbody></table>
 <h2>Binary section validation</h2><p>The reader uses a bounded header scan to locate the CBF binary marker. It validates MIME headers, declared binary bytes, element count, two-dimensional shape, padding, and the closing binary boundary before exposing the dataset. Offset and size arithmetic uses checked values.</p>
 <h2>Byte-offset compression</h2><p>Byte-offset data stores differences from a running base value. One-byte deltas are read directly. The reserved value <code>-128</code> selects a 16-bit delta, <code>-32768</code> selects a 32-bit delta, and <code>-2147483648</code> selects a 64-bit delta. Escape values use little-endian order. Decoding writes directly into native integer output blocks without retaining a separate delta list.</p>
 <h2>Native detector counts</h2><p>The dataset has labeled spatial <code>x</code> and <code>y</code> axes. No RGB conversion occurs until <code>renderScientificPlane()</code> is called. Detector name, exposure time, and wavelength are exposed only when their standard imgCIF fields are present. Other simple single-line CIF fields remain in descriptor metadata.</p>

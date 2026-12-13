@@ -778,7 +778,7 @@ npm run browser:bench
 PureJsImage and native `createImageBitmap` + `OffscreenCanvas` results are
 complete decode-resize-encode pipelines. jSquash JPEG, PNG, and WebP results are
 codec-only decode or encode measurements and are deliberately labeled as such.
-See `../browser-support.md` for exact engine versions and measurement details.
+See `../docs/browser-support.md` for exact engine versions and measurement details.
 
 Verify and benchmark ICO inputs:
 

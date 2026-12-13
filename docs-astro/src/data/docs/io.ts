@@ -1,0 +1,406 @@
+import type { Method, Parameter } from './types.ts'
+
+const executionOptions: readonly Parameter[] = [
+  {
+    name: 'options.signal',
+    type: 'AbortSignal',
+    description: 'Cancel this output operation, including reads from its source.',
+  },
+  {
+    name: 'options.evidence',
+    type: 'EvidenceContext',
+    description: 'Pass a session context from `purejsimage/evidence` to record the work.',
+  },
+]
+
+const jpegLibrary = `import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+
+const images = createImageLibrary([jpegCodec])`
+
+const browserPhoto = `import { createImageLibrary } from 'purejsimage/browser'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+
+const images = createImageLibrary([jpegCodec])
+const response = await fetch('/photo.jpg')
+if (!response.ok) throw new Error(response.statusText)
+const photo = await images.open(await response.blob(), {
+  limits: { maxInputBytes: 12_000_000, maxPixels: 24_000_000 },
+})`
+
+export const io: readonly Method[] = [
+  {
+    id: 'formats',
+    name: 'formats',
+    signature: 'formats(): readonly string[]',
+    summary:
+      'Check which image formats you registered before opening a file or choosing an encoder.',
+    parameters: [],
+    returns: 'A new array of format names in registration order.',
+    example: `import { createImageLibrary } from 'purejsimage'
+import { allWebCodecs } from 'purejsimage/codecs/web'
+
+const images = createImageLibrary(allWebCodecs)
+console.log(images.formats().join(', '))`,
+    expected: 'Prints `jpeg, png, webp, avif`.',
+    pitfall:
+      'A registered codec can be read-only. Check output support before choosing a format for `encode()`.',
+    memory: 'Only allocates the list of names. It reads no files.',
+    related: ['open', 'encode'],
+    source: 'src/codec.ts',
+    runtime: 'Node.js',
+    guide: { href: '/guides/#library', label: 'Register codecs for input and output' },
+  },
+  {
+    id: 'open',
+    name: 'open',
+    signature: 'open(input: ImageInput, options?: ImageOpenOptions): Promise<Image>',
+    summary:
+      'Open an encoded image from a file, byte array or custom source. The library detects the format from the contents.',
+    parameters: [
+      {
+        name: 'input',
+        type: 'ImageInput',
+        description:
+          'A File, Blob, Uint8Array, ArrayBuffer or ImageSource. Node.js also accepts a Buffer or local path.',
+      },
+      {
+        name: 'options.limits',
+        type: 'ImageLimitOptions',
+        description:
+          'Limit compressed bytes, dimensions, pixels, frames and decoded bytes. Override only the limits you need.',
+      },
+      {
+        name: 'options.frame',
+        type: 'number',
+        description:
+          'Choose one frame or TIFF page, starting at zero. For an animation, this gives the displayed frame with earlier changes applied.',
+      },
+      {
+        name: 'options.animated',
+        type: 'boolean',
+        default: 'false',
+        description:
+          'Process every frame of a GIF, WebP or APNG. Omit `frame` when this is true. For a single frame from an animation, set `frame` instead.',
+      },
+      {
+        name: 'options.resolutionLevel',
+        type: 'number',
+        description:
+          'Select a stored resolution. On TIFF, 0 is full size and higher levels select smaller images.',
+      },
+      {
+        name: 'options.tolerantDecoding',
+        type: 'boolean',
+        default: 'true',
+        description:
+          'Set to false to require the exact restart marker sequence in a baseline JPEG.',
+      },
+      {
+        name: 'options.alphaChannel',
+        type: 'number',
+        description:
+          'If a JPEG XL file has multiple alpha channels, select one by its zero-based index.',
+      },
+      {
+        name: 'options.alphaOutput',
+        type: "'preserve' | 'straight'",
+        description:
+          'Choose `straight` to unpremultiply JPEG XL colors. Fully transparent pixels then have zero color.',
+      },
+      {
+        name: 'options.hdrOutput',
+        type: "'encoded' | 'linear-float' | 'tone-map-srgb'",
+        description:
+          'For supported JPEG XL images with PQ or HLG, choose linear floating-point samples or tone-map to sRGB for a standard display.',
+      },
+      {
+        name: 'options.colorOutput',
+        type: "'preserve' | 'srgb'",
+        description:
+          'Preserve source colors or convert supported JPEG XL colors to sRGB. Omit `keepIcc()` when converting to sRGB.',
+      },
+      {
+        name: 'options.threads',
+        type: 'number',
+        default: '1',
+        description:
+          'Maximum parallel jobs for operations that support them. Extra jobs can use more memory.',
+      },
+      {
+        name: 'options.signal',
+        type: 'AbortSignal',
+        description:
+          'Cancel opening the source. Pass the signal to later calls too if they should stop.',
+      },
+    ],
+    returns:
+      'A promise for an Image. Call `metadata()` to inspect it or add transforms and choose an output.',
+    example: `${jpegLibrary}
+const photo = await images.open('photo.jpg', {
+  limits: { maxInputBytes: 12_000_000, maxPixels: 24_000_000 },
+})
+const { format, width, height } = await photo.metadata()
+console.log(format, width, height)`,
+    expected: 'Prints `jpeg 1400 864` for the sample photo.',
+    pitfall:
+      'Opening a file checks its size and format. A later metadata or output call can still fail on a pixel limit or a damaged image.',
+    memory:
+      'A path or Blob lets the decoder read ranges. If you pass a byte array, keep it unchanged until all outputs finish. Limit upload size before buffering a request.',
+    related: ['formats', 'metadata', 'from-raw', 'auto-orient'],
+    source: 'src/image-core.ts',
+    runtime: 'Node.js',
+    guide: { href: '/guides/#open', label: 'Inspect an upload before resizing' },
+  },
+  {
+    id: 'metadata',
+    name: 'metadata',
+    signature: 'metadata(options?: Readonly<AbortOptions>): Promise<ImageMetadata>',
+    summary:
+      'Read dimensions and format, or check what a crop or resize would produce before encoding.',
+    parameters: [
+      { name: 'options.signal', type: 'AbortSignal', description: 'Cancel the metadata read.' },
+    ],
+    returns:
+      'An ImageMetadata object with width, height, format, MIME type and alpha information. Orientation, bit depth and frame count depend on the source.',
+    example: `${jpegLibrary}
+const photo = await images.open('photo.jpg')
+const preview = photo.autoOrient().resize({
+  width: 400, height: 400, fit: 'inside',
+})
+const original = await photo.metadata()
+const planned = await preview.metadata()
+console.log(original.width, original.height)
+console.log(planned.width, planned.height)`,
+    expected: 'Prints `1400 864` for the original and `400 247` for the preview.',
+    pitfall:
+      'After a transform, dimensions describe the planned result. Keep the original Image if you need both sizes.',
+    memory: 'Reads metadata and calculates the new dimensions without creating the preview pixels.',
+    related: ['open', 'auto-orient', 'resize'],
+    source: 'src/image-core.ts',
+    runtime: 'Node.js',
+    guide: { href: '/guides/migrate-from-sharp/#preview', label: 'Check a resize before saving' },
+  },
+  {
+    id: 'auto-orient',
+    name: 'autoOrient',
+    signature: 'autoOrient(): Image',
+    summary:
+      'Turn a phone photo upright using its EXIF orientation, including mirrored orientations.',
+    parameters: [],
+    returns:
+      'A new Image with the orientation step added. Photos without an orientation tag keep their current orientation.',
+    example: `${jpegLibrary}
+const photo = await images.open('photo.jpg')
+const upright = photo.autoOrient()
+const { width, height } = await upright.metadata()
+console.log(width, height)
+await upright.resize({ width: 350 }).jpeg().toFile('upright.jpg')`,
+    expected: 'The sample is already upright. It prints `1400 864` and writes a 350 × 216 JPEG.',
+    pitfall:
+      'Apply orientation before cropping to match the coordinates in an upright preview. Adding another rotation can turn the photo twice.',
+    memory:
+      'Quarter turns and some mirrored orientations reorder rows and can require extra storage. Check the upright dimensions with `metadata()` before encoding.',
+    related: ['metadata', 'crop', 'resize', 'keep-exif'],
+    source: 'src/image-core.ts',
+    runtime: 'Node.js',
+    guide: { href: '/blog/sideways-phone-photos/#resize', label: 'Fix a sideways phone photo' },
+  },
+  {
+    id: 'keep-exif',
+    name: 'keepExif',
+    signature: 'keepExif(): Image',
+    summary: 'Copy existing EXIF tags into a compatible output. The default is to remove them.',
+    parameters: [],
+    returns: 'A new Image that requests EXIF preservation when you encode it.',
+    example: `import { createImageLibrary, defaultImageLimits, MemorySource } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+
+const images = createImageLibrary([jpegCodec])
+const photo = await images.open('photo.jpg')
+const bytes = await photo.autoOrient().resize({ width: 700 })
+  .keepExif().jpeg().toBuffer()
+const tags = await jpegCodec.preservedMetadata(
+  new MemorySource(bytes), defaultImageLimits,
+)
+console.log(tags.exif?.byteLength ?? 0)`,
+    expected:
+      'Prints the number of EXIF bytes in the new JPEG. The sample has none, so it prints `0`. Try a camera JPEG with EXIF to see a positive count.',
+    pitfall:
+      'EXIF can include GPS coordinates. Omit this method on public copies if you need to remove location data. Applying `autoOrient()` resets a retained orientation tag to 1.',
+    memory:
+      'In 0.21.0, preserving JPEG metadata can read the entire compressed input. Budget for that read as well as the output bytes.',
+    related: ['auto-orient', 'keep-icc', 'jpeg'],
+    source: 'src/image-core.ts',
+    runtime: 'Node.js',
+    guide: { href: '/guides/#metadata', label: 'Keep EXIF and ICC together' },
+  },
+  {
+    id: 'keep-icc',
+    name: 'keepIcc',
+    signature: 'keepIcc(): Image',
+    summary: 'Keep an embedded ICC color profile when exporting to a format that can carry it.',
+    parameters: [],
+    returns:
+      'A new Image that keeps tagged colors in their original color space and requests the matching profile on output.',
+    example: `import { createImageLibrary, defaultImageLimits, MemorySource } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+
+const images = createImageLibrary([jpegCodec])
+const photo = await images.open('photo.jpg')
+const bytes = await photo.resize({ width: 700 }).keepIcc().jpeg().toBuffer()
+const tags = await jpegCodec.preservedMetadata(
+  new MemorySource(bytes), defaultImageLimits,
+)
+console.log(tags.icc?.byteLength ?? 0)`,
+    expected:
+      'Prints `0` for the untagged sample. With an embedded RGB profile, it prints the profile size in bytes.',
+    pitfall:
+      'The profile must match the output channels. An RGB profile cannot describe grayscale pixels. Use `keepExif()` separately for camera tags.',
+    memory:
+      'The encoder needs the profile bytes. In 0.21.0, reading JPEG metadata for preservation can also load the whole compressed input.',
+    related: ['keep-exif', 'jpeg', 'png'],
+    source: 'src/image-core.ts',
+    runtime: 'Node.js',
+    guide: { href: '/guides/#metadata', label: 'Keep a profile when resizing' },
+  },
+  {
+    id: 'to-buffer',
+    name: 'toBuffer',
+    signature: 'toBuffer(options?: Readonly<ImageExecutionOptions>): Promise<Uint8Array>',
+    summary: 'Get the complete encoded file in memory. In Node.js the result is a Buffer.',
+    parameters: executionOptions,
+    returns:
+      'A promise for a Uint8Array. The Node.js Buffer returned at runtime also supports Buffer methods.',
+    example: `${jpegLibrary}
+const photo = await images.open('photo.jpg')
+const thumbnail = await photo.autoOrient()
+  .resize({ width: 350, withoutEnlargement: true })
+  .jpeg({ quality: 80 })
+  .toBuffer()
+console.log(Buffer.isBuffer(thumbnail), thumbnail.byteLength)`,
+    expected: 'Prints `true 20480`. The 350 × 216 JPEG occupies 20,480 bytes.',
+    pitfall:
+      'Choose an encoder such as `jpeg()` first. To work with individual pixels, call `toRaw()` before encoding.',
+    memory:
+      'The encoded chunks and the final buffer can coexist while the library joins them. Use `toSink()` if you can consume chunks as they arrive.',
+    related: ['jpeg', 'to-uint8-array', 'to-raw', 'to-sink'],
+    source: 'src/image-core.ts',
+    runtime: 'Node.js',
+    guide: { href: '/resize-image-nodejs/#buffer', label: 'Resize an uploaded Buffer' },
+  },
+  {
+    id: 'to-uint8-array',
+    name: 'toUint8Array',
+    signature: 'toUint8Array(options?: Readonly<ImageExecutionOptions>): Promise<Uint8Array>',
+    summary:
+      'Get encoded file bytes for a web response or another JavaScript API in Node.js or a browser.',
+    parameters: executionOptions,
+    returns: 'A promise for a Uint8Array containing the complete encoded file.',
+    example: `${browserPhoto}
+const bytes = await photo.autoOrient().resize({ width: 350 })
+  .jpeg({ quality: 80 }).toUint8Array()
+const preview = new Response(bytes, { headers: { 'Content-Type': 'image/jpeg' } })
+console.log(preview.headers.get('Content-Type'), bytes.byteLength)`,
+    expected: 'Prints `image/jpeg 20480`. The second value is the preview size in bytes.',
+    pitfall:
+      'Set the response Content-Type to match the chosen encoder. The byte array alone has no MIME type.',
+    memory:
+      'Collects the full encoded file. Passing the bytes to another API can make an additional copy.',
+    related: ['to-buffer', 'to-blob', 'to-sink', 'to-raw'],
+    source: 'src/image-core.ts',
+    runtime: 'Browser',
+    guide: { href: '/guides/image-endpoints/#handler', label: 'Send an image in an HTTP response' },
+  },
+  {
+    id: 'to-blob',
+    name: 'toBlob',
+    signature: 'toBlob(options?: Readonly<ImageExecutionOptions>): Promise<Blob>',
+    summary: 'Create a Blob for a browser upload, preview or download.',
+    parameters: executionOptions,
+    returns: 'A promise for a Blob with the output codec’s MIME type.',
+    example: `${browserPhoto}
+const preview = await photo.autoOrient().resize({ width: 350 })
+  .jpeg({ quality: 80 }).toBlob()
+const form = new FormData()
+form.append('photo', preview, 'preview.jpg')
+console.log(preview.type, preview.size, form.has('photo'))`,
+    expected:
+      'Prints `image/jpeg 20480 true`. The form contains the preview and is ready to upload.',
+    pitfall:
+      'Choose an encoder before calling `toBlob()`. Changing the filename in FormData does not change the file format.',
+    memory:
+      'The library collects the encoded bytes and copies them into a Blob. Resize before encoding to keep the output small.',
+    related: ['to-uint8-array', 'from-canvas', 'encode-to-size'],
+    source: 'src/image-core.ts',
+    runtime: 'Browser',
+    guide: { href: '/guides/#browser', label: 'Preview an upload in the browser' },
+  },
+  {
+    id: 'to-sink',
+    name: 'toSink',
+    signature: 'toSink(sink: ImageSink, options?: Readonly<ImageExecutionOptions>): Promise<void>',
+    summary:
+      'Consume encoded chunks as the encoder writes them. For example, calculate a file hash without keeping the whole output.',
+    parameters: [
+      {
+        name: 'sink',
+        type: 'ImageSink',
+        description:
+          'Provide async methods `write(chunk)`, `close()` and `abort(reason)`. Finish each write before resolving its promise.',
+      },
+      ...executionOptions,
+    ],
+    returns: 'A promise that resolves after the final write and successful close.',
+    example: `import { createHash } from 'node:crypto'
+${jpegLibrary}
+const photo = await images.open('photo.jpg')
+const hash = createHash('sha256')
+await photo.resize({ width: 350 }).jpeg({ quality: 80 }).toSink({
+  async write(chunk) { hash.update(chunk) },
+  async close() { console.log(hash.digest('hex')) },
+  async abort() { hash.destroy() },
+})`,
+    expected:
+      'Prints a 64-character SHA-256 digest beginning with `bbe7ff06` for the resized sample.',
+    pitfall:
+      'Earlier writes may have succeeded when a later write fails. Discard partial output in `abort()` and publish only after `close()` succeeds.',
+    memory:
+      'The hash consumes each chunk immediately. If your sink keeps chunks beyond a write, copy them first and account for that storage.',
+    related: ['to-file', 'to-buffer', 'to-uint8-array'],
+    source: 'src/image-core.ts',
+    runtime: 'Node.js',
+  },
+  {
+    id: 'to-file',
+    name: 'toFile',
+    signature: 'toFile(path: string, options?: Readonly<ImageExecutionOptions>): Promise<void>',
+    summary: 'Write an encoded image to a local path in Node.js.',
+    parameters: [
+      {
+        name: 'path',
+        type: 'string',
+        description:
+          'A new output path in an existing directory. Relative paths start at the process working directory.',
+      },
+      ...executionOptions,
+    ],
+    returns: 'A promise that resolves after the output file closes.',
+    example: `${jpegLibrary}
+const photo = await images.open('photo.jpg')
+await photo.autoOrient().resize({ width: 350 }).jpeg().toFile('thumb.jpg')
+
+const saved = await images.open('thumb.jpg')
+const { format, width, height } = await saved.metadata()
+console.log(format, width, height)`,
+    expected: 'Creates `thumb.jpg`, reopens it and prints `jpeg 350 216`.',
+    pitfall:
+      'Use a different path from your input. An existing file can be overwritten or removed on failure. Browsers should use `toBlob()`.',
+    memory:
+      'Writes chunks to disk without collecting the full encoded file in a return buffer. The codec and transforms still need working memory.',
+    related: ['open', 'jpeg', 'to-sink', 'to-blob'],
+    source: 'src/image-core.ts',
+    runtime: 'Node.js',
+    guide: { href: '/resize-image-nodejs/#file', label: 'Make a thumbnail on disk' },
+  },
+]

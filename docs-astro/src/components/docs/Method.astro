@@ -1,0 +1,34 @@
+---
+import { exampleSetup, sample, sampleFor } from '../../data/docs/catalog.ts'
+import type { Method } from '../../data/docs/types.ts'
+import ResizeFitDiagram from '../ResizeFitDiagram.astro'
+import Example from './Example.astro'
+import Inline from './Inline.astro'
+
+interface Props {
+  method: Method
+}
+const { method } = Astro.props
+const photo = sampleFor(method)
+---
+<div class="doc-signature"><code>{method.signature}</code></div>
+<section id="example">
+  <h2>Example</h2>
+  <p><Inline text={exampleSetup(method)} /></p>
+  {photo && <p><a download="photo.jpg" href={sample}>Download the sample JPEG</a>. {photo}</p>}
+  {method.example.includes('caption.ttf') && <p>Supply a TrueType font named <code>caption.ttf</code>.</p>}
+  <Example code={method.example} expected={method.expected} id="example-source" label={method.runtime === 'Browser'?'Browser · JavaScript':'Node.js · example.mjs'} />
+</section>
+{method.id==='resize' && <section id="fit"><h2>How the image fits</h2><ResizeFitDiagram /></section>}
+<section id="parameters">
+  <h2>Parameters</h2>
+  {method.parameters.length ? <dl class="doc-params">
+    {method.parameters.map(param=><div>
+      <dt><code>{param.name}</code> <span>{param.type}</span></dt>
+      <dd><Inline text={param.description} />{param.default!==undefined && <span class="doc-default">Default <code>{param.default}</code></span>}</dd>
+    </div>)}
+  </dl> : <p>This method takes no parameters.</p>}
+</section>
+<section id="returns"><h2>Returns</h2><p><Inline text={method.returns} /></p></section>
+<section id="memory"><h2>Memory use</h2><p><Inline text={method.memory} /></p></section>
+<section id="pitfall"><h2>Common mistake</h2><p><Inline text={method.pitfall} /></p></section>

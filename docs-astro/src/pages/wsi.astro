@@ -92,14 +92,14 @@ const highlightedImplementationCode = highlightTypeScript(implementationCode)
 ---
 
 <SiteLayout
-  title="No Conversion Needed | PureJsImage whole-slide demo"
+  title="Aperio SVS whole-slide viewer | PureJsImage"
   description="Pan and zoom a 2.12 GB Aperio SVS directly from static object storage while measuring the byte ranges actually fetched."
   canonical="https://purejsimage.com/wsi/"
   bodyClass="wsi-page svs-wsi-page"
   current="wsi/"
   skipLabel="Skip to whole-slide viewer"
   openGraph={{
-    title: 'No Conversion Needed | a zero-dependency whole-slide viewer',
+    title: 'Aperio SVS whole-slide viewer | PureJsImage',
     description: 'Browse a 2.12 GB Aperio SVS from static object storage and measure the fraction actually fetched.',
     url: 'https://purejsimage.com/wsi/',
   }}
@@ -109,11 +109,13 @@ const highlightedImplementationCode = highlightTypeScript(implementationCode)
       <div class="container wsi-hero-grid">
         <div>
           <p class="eyebrow">Whole-slide image · measured in your browser</p>
-          <h1>No conversion needed.</h1>
-          <p class="wsi-lede">Pan and zoom a <strong>2.12 GB original Aperio SVS</strong>. PureJsImage reads its existing JPEG tiles with HTTP Range. No tile server, converted copy, or sidecar index is involved.</p>
-          <div class="wsi-proof-pills" aria-label="Demo constraints">
-            <span>Original SVS</span><span>Static object storage</span><span>0 runtime dependencies</span><span>Worker decode</span>
-          </div>
+          <h1>View an Aperio SVS slide in your browser</h1>
+          <p class="wsi-lede">Zoom in on the <strong>2.12 GB sample</strong> or paste a public SVS URL. Your browser requests parts of the file as you pan. The counter shows how much it has fetched.</p>
+          <nav class="wsi-proof-pills" aria-label="Slide viewers and examples">
+            <span><a href="../ome-zarr/">View an OME-Zarr store</a></span>
+            <span><a href="#wsi-comparison-title">Compare slide formats</a></span>
+            <span><a href="#wsi-code-title">Read SVS tiles in TypeScript</a></span>
+          </nav>
         </div>
         <aside class="wsi-claim-card">
           <span>MEASURED LIVE</span>
@@ -148,7 +150,7 @@ const highlightedImplementationCode = highlightTypeScript(implementationCode)
             ))}
           </div>
         </div>
-        <p class="wsi-source-note">These are unmodified public Aperio slides from the <a href="https://github.com/episphere/imagebox3" target="_blank" rel="noreferrer">ImageBox3</a> Google Cloud test bucket. Each URL was verified for byte ranges, wildcard CORS, exposed <code>Content-Range</code>, Aperio metadata, and native tile decode. No PureJsImage proxy is involved.</p>
+        <p class="wsi-source-note">Samples come directly from <a href="https://github.com/episphere/imagebox3" target="_blank" rel="noreferrer">ImageBox3</a>. To use your own URL, the server must accept HTTP range requests, allow this site to read the responses (CORS) and expose the <code>Content-Range</code> header.</p>
 
         <div class="wsi-workspace">
           <section class="wsi-canvas-panel" aria-labelledby="wsi-viewer-title">
@@ -193,12 +195,12 @@ const highlightedImplementationCode = highlightTypeScript(implementationCode)
             <section class="wsi-activity" aria-labelledby="wsi-activity-title">
               <div><strong id="wsi-activity-title">Tile requests</strong><span><i class="pending"></i>Pending <i class="decoded"></i>Decoded <i class="cancelled"></i>Cancelled</span></div>
               <div class="wsi-request-strip" id="wsi-request-strip" aria-live="polite" data-scroll-region="chips"></div>
-              <p>Drag quickly: offscreen work turns red as its <code>AbortController</code> is cancelled instead of piling up.</p>
+              <p>Drag quickly to see the viewer cancel tiles that leave the screen. Cancelled tiles turn red.</p>
             </section>
           </section>
 
           <aside class="wsi-instrument" aria-labelledby="wsi-instrument-title">
-            <header><div><p class="demo-card-kicker">Measurement instrument</p><h2 id="wsi-instrument-title">What this tab actually used</h2></div><span>MEASURED</span></header>
+            <header><div><p class="demo-card-kicker">Network activity</p><h2 id="wsi-instrument-title">Data fetched by this tab</h2></div><span>MEASURED</span></header>
             <dl>
               <div><dt>Slide</dt><dd id="wsi-stat-slide">Not available</dd></div>
               <div><dt>Full file size</dt><dd id="wsi-stat-size">Not available</dd></div>
@@ -217,7 +219,7 @@ const highlightedImplementationCode = highlightTypeScript(implementationCode)
               <div><dt>Cache resident</dt><dd id="wsi-stat-cache-resident">0 tiles / 0 B source cache</dd></div>
             </dl>
             <button class="button secondary" id="wsi-reset" type="button" disabled>Reset counters</button>
-            <p class="wsi-instrument-note">Reset starts the on-screen counters over against the worker’s real <code>HttpRangeSource.stats</code>. Cached source bytes may satisfy later tiles without a new download.</p>
+            <p class="wsi-instrument-note">Reset clears the counters and keeps the cache. Pan back to a region you visited to see whether it needs another download.</p>
           </aside>
         </div>
       </div>
@@ -226,15 +228,15 @@ const highlightedImplementationCode = highlightTypeScript(implementationCode)
     <section class="section wsi-how" aria-labelledby="wsi-how-title">
       <div class="container">
         <div class="demo-section-heading">
-          <div><p class="eyebrow">The access pattern</p><h2 id="wsi-how-title">The browser asks for TIFF tiles, not another format.</h2></div>
-          <p>The worker owns the range source, TIFF directory, JPEG decode, tile cancellation, and source-byte counters. The main thread owns only interaction, a bounded 192-tile bitmap LRU, and canvas drawing.</p>
+          <div><p class="eyebrow">How it works</p><h2 id="wsi-how-title">How the browser reads the slide</h2></div>
+          <p>A web worker reads the TIFF directory, downloads tiles and decodes JPEG data. The page draws the tiles on a canvas and caches up to 192 bitmaps for reuse.</p>
         </div>
         <div class="wsi-flow" aria-label="Whole-slide data flow">
           <div><span>1</span><strong>HTTP Range</strong><small>Read TIFF metadata and only requested byte spans</small></div>
           <i aria-hidden="true">→</i>
-          <div><span>2</span><strong>Worker decode</strong><small>Composite released <code>PixelBlock</code>s into one native tile</small></div>
+          <div><span>2</span><strong>Worker decode</strong><small>Copy each <code>PixelBlock</code> into a tile and release the block</small></div>
           <i aria-hidden="true">→</i>
-          <div><span>3</span><strong>Canvas + LRU</strong><small>Draw cached coarser tiles beneath incoming detail</small></div>
+          <div><span>3</span><strong>Canvas and cache</strong><small>Draw cached coarser tiles beneath incoming detail</small></div>
         </div>
       </div>
     </section>
@@ -242,27 +244,27 @@ const highlightedImplementationCode = highlightTypeScript(implementationCode)
     <section class="section wsi-comparison" aria-labelledby="wsi-comparison-title">
       <div class="container">
         <div class="demo-section-heading">
-          <div><p class="eyebrow">Measured vs cited</p><h2 id="wsi-comparison-title">What “no conversion” changes</h2></div>
-          <p>No synthetic timings and no claim that PureJsImage is faster than Viv, OpenSlide, or libvips. This comparison is only about the path from an existing slide in object storage to a browser viewport.</p>
+          <div><p class="eyebrow">Storage and setup</p><h2 id="wsi-comparison-title">Serving SVS and OME-Zarr</h2></div>
+          <p>This example starts with an SVS file in object storage. Converting the slide to OME-Zarr adds a preparation step. The table compares setup and storage requirements. We measured only the SVS workflow.</p>
         </div>
         <div class="wsi-table-wrap" data-table-wrap>
           <p class="table-scroll-cue" data-scroll-cue hidden>Scroll table horizontally</p>
           <div class="table-wrap-scroller" data-scroll-region="table">
           <table>
-            <thead><tr><th scope="col">Question</th><th scope="col">This demo</th><th scope="col">Convert-to-OME-Zarr path</th></tr></thead>
+            <thead><tr><th scope="col">Question</th><th scope="col">This demo</th><th scope="col">After conversion to OME-Zarr</th></tr></thead>
             <tbody>
               <tr><th scope="row">Source file</th><td>Original SVS, unmodified <span class="wsi-measure-label">Measured</span></td><td>A converted copy is required</td></tr>
-              <tr><th scope="row">Storage for serving</th><td>2.12 GB as-is <span class="wsi-measure-label">Measured</span></td><td>About an order of magnitude larger for lossy-JPEG WSI <a class="wsi-cited-label" href="https://ngff.openmicroscopy.org/" target="_blank" rel="noreferrer">Cited · OME NGFF ↗</a></td></tr>
-              <tr><th scope="row">Preprocessing</th><td>None <span class="wsi-measure-label">Measured</span></td><td><code>bioformats2raw</code> + <code>raw2ometiff</code> per slide; timing not measured here</td></tr>
-              <tr><th scope="row">Serving</th><td>Static object storage + HTTP Range <span class="wsi-measure-label">Measured</span></td><td>Static serving is possible after conversion; conversion infrastructure is still required</td></tr>
-              <tr><th scope="row">Sidecar index</th><td>None <span class="wsi-measure-label">Measured</span></td><td>Not required by Zarr; some OME-TIFF random-access workflows generate an IFD index</td></tr>
+              <tr><th scope="row">Storage for serving</th><td>2.12 GB as-is <span class="wsi-measure-label">Measured</span></td><td>Depends on compression, chunk size and pyramid levels. See the <a class="wsi-cited-label" href="https://ngff.openmicroscopy.org/" target="_blank" rel="noreferrer">OME-NGFF specification ↗</a></td></tr>
+              <tr><th scope="row">Preprocessing</th><td>None <span class="wsi-measure-label">Measured</span></td><td>Convert each slide to OME-Zarr, for example with <code>bioformats2raw</code></td></tr>
+              <tr><th scope="row">Serving</th><td>Static object storage + HTTP Range <span class="wsi-measure-label">Measured</span></td><td>Static hosting for the converted store</td></tr>
+              <tr><th scope="row">Sidecar index</th><td>None <span class="wsi-measure-label">Measured</span></td><td>No separate index required by Zarr</td></tr>
               <tr><th scope="row">Bytes to browse</th><td>See the live counter above <span class="wsi-measure-label">Measured</span></td><td>Not measured here</td></tr>
               <tr><th scope="row">Demo runtime dependencies</th><td>0 <span class="wsi-measure-label">Measured</span></td><td>Varies</td></tr>
             </tbody>
           </table>
           </div>
         </div>
-        <div class="wsi-tradeoff"><strong>OME-Zarr is often the right call.</strong><p>It is an open, actively developed format with broad tool support, standardized metadata, and independently accessible chunks. This demo is for a different moment: an Aperio slide is already sitting in a bucket and you want to inspect it before building a conversion pipeline.</p></div>
+        <div class="wsi-tradeoff"><strong>Already have an OME-Zarr store?</strong><p>Try the <a href="../ome-zarr/">OME-Zarr viewer</a> to inspect a public store and track the chunks your browser downloads.</p></div>
         <p class="wsi-clinical-note">Technical demonstration only. This viewer is not a diagnostic tool and has not been validated for clinical use.</p>
       </div>
     </section>
@@ -270,7 +272,7 @@ const highlightedImplementationCode = highlightTypeScript(implementationCode)
     <section class="section wsi-code" aria-labelledby="wsi-code-title">
       <div class="container">
         <div class="demo-section-heading">
-          <div><p class="eyebrow">Build it with PureJsImage</p><h2 id="wsi-code-title">Decode only the native tiles in view.</h2></div>
+          <div><p class="eyebrow">Build it with PureJsImage</p><h2 id="wsi-code-title">Read visible SVS tiles in TypeScript</h2></div>
           <p>The worker opens the original SVS through <code>HttpRangeSource</code>, reads its TIFF pyramid with <code>openAperioSvs()</code>, and decodes only the tile coordinates selected by the canvas viewport. Every returned block is released after it is copied into one transferable bitmap.</p>
         </div>
         <div class="code-window wsi-code-window">

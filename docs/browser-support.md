@@ -1,9 +1,8 @@
-# Browser validation and performance
+# Browser workers and compatibility tests
 
-PureJsImage browser support is tested in real browser engines with Playwright.
-Chromium, Firefox, and WebKit all run the compatibility suite. Chromium also
-runs the performance suite. Firefox and WebKit are compatibility gates only so
-performance numbers remain reproducible within one engine.
+Use a Web Worker to resize photos without blocking the page. For a single
+upload, try the [browser example](https://purejsimage.com/compress-image-before-upload/).
+For a queue of files, set up a worker and reuse it across uploads.
 
 ## Run a thumbnail in a Web Worker
 
@@ -72,12 +71,12 @@ It does not enable parallel codec execution.
   compressed data and browser overhead are additional. These limits
   cannot cap the browser process's total memory.
 
-See the [browser comparison](benchmark/ordinary/README.md#browser-thumbnail)
+See the [browser comparison](../benchmark/ordinary/README.md#browser-thumbnail)
 for the same 12 MP JPEG resized to 800 pixels on the page and in a worker.
 
 ## Compress a photo before upload
 
-In the development build, use the [upload example](examples/worker-upload.ts)
+In the development build, use the [upload example](../examples/worker-upload.ts)
 with the JPEG worker above. Update both the page and the worker together.
 An older worker can reject a job that uses these options.
 
@@ -136,14 +135,15 @@ and cleanup after an output failure.
 The bundle check uses esbuild's browser platform and rejects any `node:` import
 in the complete all-codec browser graph.
 
-Run all engines:
+Run the compatibility suite in Chromium, Firefox and WebKit. The longest JPEG XL tests run in Chromium by default.
 
 ```sh
 npx playwright install chromium firefox webkit
 npm run browser:test
 ```
 
-Run one compatibility gate:
+Use `npm run browser:test:full` to include the long JPEG XL tests in all three engines.
+To run only Firefox, use this command.
 
 ```sh
 npm run browser:test -- --project=firefox

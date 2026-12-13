@@ -1,0 +1,38 @@
+---
+import { docsVersion, isWorkflow, lake, sample, workflowSetup } from '../../data/docs/catalog.ts'
+import type { Chapter } from '../../data/docs/types.ts'
+import JpegMemoryDiagram from '../JpegMemoryDiagram.astro'
+import ResizeFitDiagram from '../ResizeFitDiagram.astro'
+import Example from './Example.astro'
+import Inline from './Inline.astro'
+
+interface Props {
+  chapter: Chapter
+}
+const { chapter } = Astro.props
+const intro = chapter.id === 'index'
+---
+{chapter.sections.map((section,index)=>(
+  <section id={section.id}>
+    <h2>{section.title}</h2>
+    {section.text && <p><Inline text={section.text} /></p>}
+    {intro && index===0 && <>
+      <figure class="crop-preview" aria-label="A square crop removes the sides of the landscape">
+        <div><div class="crop-source"><img src={lake} alt="A mountain lake with a sun on the left and a boat on the right" width="384" height="256" /></div><span>Original · 384 × 256</span></div>
+        <svg width="40" height="20" viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 10h36m-8-8 8 8-8 8"/></svg>
+        <div><img class="crop-result" src={lake} alt="The center square crops most of the sun and keeps the boat" width="160" height="160" /><span>Crop · 160 × 160</span></div>
+      </figure>
+      <p>Use Node.js 22 or newer. <a href={lake} download="lake.jpg">Download lake.jpg</a> into an empty folder. Install PureJsImage there and save the code below as <code>avatar.mjs</code>.</p>
+      <div class="doc-install"><code id="install-command">npm install purejsimage@{docsVersion}</code><button type="button" data-copy="install-command" aria-label="Copy install command">Copy</button></div>
+    </>}
+    {chapter.id==='resize-and-crop' && index===0 && <ResizeFitDiagram />}
+    {chapter.id==='memory' && index===0 && <JpegMemoryDiagram />}
+    {section.code && isWorkflow(chapter) && <>
+      <p><Inline text={workflowSetup} /></p>
+      {section.code.includes('photo.jpg') && <p>Save the <a href={sample} download="photo.jpg">sample JPEG</a> as <code>photo.jpg</code>.</p>}
+    </>}
+    {section.code && <Example code={section.code} expected={section.expected} id={`code-${section.id}`} label={intro?'avatar.mjs':chapter.runtime==='Browser'?'Browser · JavaScript':'Node.js · JavaScript'}/>}
+    {intro && section.code && <p>Run <code>node avatar.mjs</code> in the same folder.</p>}
+    {section.links && (chapter.id==='api' ? <dl class="doc-directory">{section.links.map(link=><div><dt><a href={link.href}>{link.label}</a></dt><dd><Inline text={link.summary ?? ''}/></dd></div>)}</dl> : <ul class="doc-links">{section.links.map(link=><li><a href={link.href}>{link.label}</a></li>)}</ul>)}
+  </section>
+))}

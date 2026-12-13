@@ -141,7 +141,7 @@ export const comparisonEvidence: readonly ComparisonEvidence[] = Object.freeze([
     id: 'purejsimage-manifest',
     kind: 'source',
     label: 'PureJsImage generated TIFF capability contract and focused evidence',
-    url: 'https://github.com/a-r-d/PureJsImage/blob/main/tiff-codec-support.md',
+    url: 'https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/tiff-codec-support.md',
   },
   {
     id: 'purejsimage-tiff-source',

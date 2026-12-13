@@ -21,9 +21,9 @@ export async function preview(input: string | Uint8Array) {
 >
   <main id="main">
     <header class="page-hero"><div class="container">
-      <p class="eyebrow"><a href="/guides/">Guides</a> · Node.js</p>
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Node.js · <a href="/recipes/sharp.md" type="text/markdown">Example in Markdown</a></p>
       <h1>Migrate from Sharp to PureJsImage</h1>
-      <p class="page-lede">Move a JPEG preview function off native dependencies. Keep the same file and Buffer inputs, then check the photos most likely to change.</p>
+      <p class="page-lede">Fit a JPEG inside 480 × 320 pixels in Node.js without shipping a native addon. Start with a file path or Buffer and return the bytes, dimensions and file size.</p>
     </div></header>
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Sharp migration"><div class="nav-group">
@@ -38,8 +38,12 @@ export async function preview(input: string | Uint8Array) {
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>Register <code>jpegCodec</code> once, replace <code>sharp(input)</code> with <code>await images.open(input)</code> and chain <code>autoOrient().resize().jpeg().toBuffer()</code>. For a preview that never grows a small photo, use <code>fit: 'inside'</code> with <code>withoutEnlargement: true</code>. PureJsImage can still enlarge the photo with <code>cover</code>.</p>
-          <p><a href="https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/migrations/playground?file=recipes.ts">Try the preview in StackBlitz</a>. Check the dimensions and file size for the sample JPEG or your own. The browser example runs PureJsImage only.</p>
+          <p>For a <a href="#preview">JPEG preview</a>, register <code>jpegCodec</code> once and replace <code>sharp(input)</code> with <code>await images.open(input)</code>. Use <code>fit: 'inside'</code> with <code>withoutEnlargement: true</code> to keep small photos at their original size. <a href="#verify">Compare the results for <code>cover</code></a> before copying that setting from Sharp.</p>
+          <ul>
+            <li>If Sharp fails to load on Lambda, <a href="/blog/sharp-aws-lambda/#sharp">check the binaries in your ZIP</a> first. You may only need a packaging fix.</li>
+            <li><a href="#keep-sharp">Keep Sharp</a> if you pipe Node streams through it or rely on its automatic crop strategies.</li>
+            <li>If resize speed matters most, <a href="/blog/javascript-image-processing-benchmarks-2026/#measurements">compare the JPEG timings</a>. Sharp was fastest on both test inputs.</li>
+          </ul>
         </section>
 
         <section id="preview">
@@ -51,6 +55,7 @@ export async function preview(input: string | Uint8Array) {
           <p>In an empty folder, save the second example as <code>preview.ts</code>. Add a JPEG named <code>photo.jpg</code> or <a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">download the sample</a>. Use Node.js 24.3 or later to run this <a href="https://nodejs.org/api/typescript.html">TypeScript file directly</a>.</p>
           <RecipeCode id="sharp-run" label="Terminal" code={'npm init -y\nnpm pkg set type=module\nnpm install purejsimage@0.21.0\nnode preview.ts photo.jpg'} />
           <p>The sample produces a 480 × 296 JPEG. The script refuses to overwrite <code>preview.jpg</code>. The <a href="https://nodejs.org/api/esm.html#importmetamain"><code>import.meta.main</code></a> check lets you import <code>preview</code> in your app without writing a file.</p>
+          <p>To try the resize without installing anything, <a href="https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/migrations/playground?file=recipes.ts">open the PureJsImage preview in StackBlitz</a> and choose a JPEG.</p>
         </section>
 
         <section id="calls">

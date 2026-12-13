@@ -2,7 +2,7 @@
 import Layout from '../../layouts/JpegXlLayout.astro'
 import Tool from '../../components/JpegXlAdvanced.astro'
 ---
-<Layout title="JPEG XL native precision and channels" description="Inspect actual integer and float bit patterns, alpha, channel grids and color metadata. Export native samples separately from a mapped display." path="native/"><Tool tool="native"/><section class="jxl-card copy"><h2>Browser API</h2><pre><code>{`import { openJpegXlSequence, jpegXlNativeUnsignedPlanes } from 'purejsimage/jpegxl'
+<Layout title="JPEG XL native precision and channels" description="Check a 16-bit or floating-point JPEG XL file before converting it to PNG. Inspect sample values, alpha channels and color metadata." path="native/"><Tool tool="native"/><section class="jxl-card copy"><h2>Read the first sample in a layer</h2><p>Use the selected <code>File</code> in a web worker to inspect the original sample bits. The canvas preview maps a single channel to display values and cannot show the full precision.</p><pre><code>{`import { openJpegXlSequence, jpegXlNativeUnsignedPlanes } from 'purejsimage/jpegxl'
 const sequence = await openJpegXlSequence(file)
 try {
   for await (const layer of sequence.layers()) {
@@ -10,4 +10,4 @@ try {
     console.log(layer.header, bits[0]?.[0])
     break
   }
-} finally { await sequence.close() }`}</code></pre><p>Run codec work in a worker. The example uses the same public APIs as this tool. The display is a scalar plane mapping. Native export supports preservable static Modular integer/binary32 layouts with orientation 1 and default luminance metadata. Additional metadata, custom chromaticities and unsupported writer combinations fail explicitly. A canvas does not prove sample precision.</p></section></Layout>
+} finally { await sequence.close() }`}</code></pre><p>Native export supports selected static Modular layouts with integer or 32-bit floating-point samples, orientation 1 and default luminance metadata. The tool reports an error for extra metadata, custom chromaticities or layouts the encoder cannot preserve.</p></section></Layout>

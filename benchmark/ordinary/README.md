@@ -92,7 +92,7 @@ wrong output or change of output hash between trials fails the command.
 ## Browser thumbnail
 
 Resize the same JPEG to 800 × 600 with Lanczos3 and encode JPEG at quality
-80. The [worker](../../browser-support.md#run-a-thumbnail-in-a-web-worker)
+80. The [worker](../../docs/browser-support.md#run-a-thumbnail-in-a-web-worker)
 receives a transferred buffer and returns the same bytes as the main thread.
 Pica uses browser JPEG decoding and Canvas encoding. jSquash loads its
 JPEG and resize WASM modules. Each method runs in a fresh browser.

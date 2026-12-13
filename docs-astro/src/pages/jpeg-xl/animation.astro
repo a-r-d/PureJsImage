@@ -2,9 +2,9 @@
 import Layout from '../../layouts/JpegXlLayout.astro'
 import Tool from '../../components/JpegXlAdvanced.astro'
 ---
-<Layout title="JPEG XL animation player and creator" description="Play, step through and export frames, or create a bounded animation from local sRGB images. Timing retains its encoded rational tick rate." path="animation/"><Tool tool="animation"/><section class="jxl-card copy"><h2>Browser API</h2><pre><code>{`import { openJpegXlSequence } from 'purejsimage/jpegxl'
+<Layout title="JPEG XL animation player and creator" description="Step through a JPEG XL animation, export frames or make an animation from local sRGB images." path="animation/"><Tool tool="animation"/><section class="jxl-card copy"><h2>Read the first frame and its timing</h2><p>In a web worker, open the selected <code>File</code> as a sequence. The frame duration is in ticks. The animation header gives the tick rate.</p><pre><code>{`import { openJpegXlSequence } from 'purejsimage/jpegxl'
 const sequence = await openJpegXlSequence(file)
 try {
   const frame = await sequence.frame(0)
   console.log(frame.durationTicks, frame.header.animation)
-} finally { await sequence.close() }`}</code></pre><p>Run codec work in a worker. The example uses the same public APIs as this tool. Playback retains rational timing and replays dependencies when selecting frames. The sRGB display retains only the selected frame; loop timing includes the cost of replay. Lossy creation is Experimental.</p></section></Layout>
+} finally { await sequence.close() }`}</code></pre><p>The player keeps only the selected sRGB frame for display. When a frame depends on earlier ones, the decoder replays them, which can slow playback. Lossy animation encoding is experimental.</p></section></Layout>

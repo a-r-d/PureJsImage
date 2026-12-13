@@ -1,0 +1,57 @@
+---
+import {
+  chapterGroups,
+  chapterUrl,
+  type DocPage,
+  methodGroups,
+  methodUrl,
+} from '../../data/docs/catalog.ts'
+
+interface Props {
+  page: DocPage
+}
+const { page } = Astro.props
+const api = page.slug === 'api' || 'signature' in page.data
+---
+<nav class="doc-menu" aria-label="Documentation">
+  <input type="checkbox" id="doc-toggle" aria-controls="doc-tree" />
+  <label for="doc-toggle"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4h16M2 10h16M2 16h10"/></svg>Browse docs <span aria-hidden="true">⌄</span></label>
+  <div id="doc-tree">
+    <div class="doc-switch">
+      <a href="/docs/" aria-current={!api?'true':undefined}>Learn</a>
+      <a href="/docs/api/" aria-current={api?'true':undefined}>API</a>
+    </div>
+    {api ? <>
+      <a class="doc-nav-link" href="/docs/api/" aria-current={page.slug==='api'?'page':undefined}>All methods</a>
+      {methodGroups.map(group=>
+        <details open={group.items.some(item=>methodUrl(item.id)===page.path) || (page.slug==='api' && group.label!=='Unreleased')}>
+          <summary>{group.label}</summary>
+          {group.items.map(item=>
+            <a class="doc-nav-link method-name" href={methodUrl(item.id)} aria-current={methodUrl(item.id)===page.path?'page':undefined}>{item.name}()</a>
+          )}
+        </details>
+      )}
+    </> : chapterGroups.map(group=>
+      <details open>
+        <summary>{group.label}</summary>
+        {group.items.map(item=>
+          <a class="doc-nav-link" href={chapterUrl(item.id)} aria-current={chapterUrl(item.id)===page.path?'page':undefined}>{item.id==='index'?'Introduction':item.title}</a>
+        )}
+      </details>
+    )}
+    <details open>
+      <summary>Reference</summary>
+      <a class="doc-nav-link" href="/docs/agents/" aria-current={page.slug==='agents'?'page':undefined}>For AI agents</a>
+      <a class="doc-nav-link" href="/codecs/">Format support</a>
+      <a class="doc-nav-link" href="/scientific-formats/">Scientific formats</a>
+      <a class="doc-nav-link" href="/api/">Full API on one page</a>
+    </details>
+  </div>
+</nav>
+<script>
+  const tree = document.querySelector('#doc-tree')
+  const current = tree?.querySelector<HTMLElement>('[aria-current="page"]')
+  if (tree && current && current.offsetTop + current.offsetHeight > tree.clientHeight) {
+    tree.scrollTop = current.offsetTop - tree.clientHeight / 2
+  }
+</script>

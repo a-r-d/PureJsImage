@@ -1,0 +1,20 @@
+---
+import { Code } from 'astro:components'
+import Inline from './Inline.astro'
+
+interface Props {
+  code: string
+  expected?: string
+  id: string
+  label: string
+}
+const { code, expected, id, label } = Astro.props
+---
+<div class="doc-example">
+  <div class="code-window">
+    <div class="window-bar"><span class="window-title">{label}</span></div>
+    <button type="button" class="code-copy" data-copy={id} aria-label={`Copy ${label}`}>Copy</button>
+    <Code id={id} code={code.trim()} lang="js" theme="github-dark" />
+  </div>
+  {expected && <p class="doc-result"><strong>Result</strong> <Inline text={expected} /></p>}
+</div>

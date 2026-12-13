@@ -2,7 +2,7 @@
 import Layout from '../../layouts/JpegXlLayout.astro'
 import Workbench from '../../components/JpegXlWorkbench.astro'
 ---
-<Layout title="Exact JPEG recompression" description="Transfer eligible grayscale or color JPEG coefficients to JPEG XL and reconstruct the original JPEG bytes." path="jpeg-recompression/"><Workbench tool="exact"/><section class="jxl-card"><h2>Browser API</h2><pre><code>{`import { transcodeJpegToJpegXl, reconstructJpegFromJpegXl } from 'purejsimage/jpegxl'
+<Layout title="Exact JPEG recompression" description="Check if a JPEG takes less space as JPEG XL. Recover the original JPEG byte for byte and compare file sizes before you keep the result." path="jpeg-recompression/"><Workbench tool="exact"/><section class="jxl-card"><h2 id="exact-code">Store a JPEG and get the original file back</h2><p>Use this when you need the original JPEG bytes, including its metadata. Install <code>purejsimage</code> with npm and pass the selected JPEG <code>File</code> to a web worker as <code>file</code>. This example accepts larger results so you can compare sizes. Set <code>onlyIfSmaller</code> to <code>true</code> to reject them.</p><pre><code>{`import { transcodeJpegToJpegXl, reconstructJpegFromJpegXl } from 'purejsimage/jpegxl'
 const bytes = new Uint8Array(await file.arrayBuffer())
 const jxl = await transcodeJpegToJpegXl(bytes, {reconstruction: 'required', onlyIfSmaller: false})
 const original = await reconstructJpegFromJpegXl(jxl.data)

@@ -66,9 +66,9 @@ const rangeReaderLabels = benchmark.range.readerIds.map(readerLabel).join(', ')
     <BenchmarkClusterNav current="reader-tables" />
     <header class="page-hero">
       <div class="container">
-        <p class="eyebrow">Scientific reader evidence</p>
-        <h1>Reader behavior under measurement.</h1>
-        <p class="page-lede">A compact, reproducible view of the first PureJsImage scientific-reader baseline: isolated operation timing, source-read behavior, absolute process memory, and output correctness across native scientific formats.</p>
+        <p class="eyebrow">Scientific image benchmarks</p>
+        <h1>How much data does each reader load?</h1>
+        <p class="page-lede">Compare the time, peak memory and bytes read for each operation. Check the input size before comparing results from different readers.</p>
         <div class="page-meta"><span class="pill">Baseline · {recordedDate}</span><span class="pill">{benchmark.summary.readerCount} readers</span><span class="pill">{benchmark.summary.workloadCount} workloads</span><span class="pill">Linux x64 · Node {benchmark.generatedFrom.environment.nodeVersion.replace(/^v/, '')}</span></div>
       </div>
     </header>
@@ -82,20 +82,20 @@ const rangeReaderLabels = benchmark.range.readerIds.map(readerLabel).join(', ')
 
       <article class="content">
         <section id="overview">
-          <h2>What this page records</h2>
-          <div class="callout"><strong>This is a dated baseline, not a regression gate.</strong> The page publishes a compact snapshot of the checked benchmark report so the evidence is stable and reviewable. Cross-engine scientific charts live on the <a href="../../performance/#scientific-readers">performance page</a>. Fixture preparation and output validation were excluded from timed operations, and the raw local artifact remains separate from this public data. <a href={benchmarkJsonHref}>Download the JSON snapshot</a>.</div>
+          <h2>How to read the results</h2>
+          <div class="callout">These results come from the run on {recordedDate}. We excluded file preparation and output checks from the timings. <a href={benchmarkJsonHref}>Download the results as JSON</a> or <a href="../../performance/#scientific-readers">compare libraries on the same task</a>.</div>
           <div class="stat-grid">
-            <div class="card stat-card"><strong>{benchmark.summary.readerCount}</strong><span>public reader IDs exercised</span></div>
-            <div class="card stat-card"><strong>{benchmark.summary.workloadCount}</strong><span>baseline workload results</span></div>
+            <div class="card stat-card"><strong>{benchmark.summary.readerCount}</strong><span>readers tested</span></div>
+            <div class="card stat-card"><strong>{benchmark.summary.workloadCount}</strong><span>operations measured</span></div>
             <div class="card stat-card"><strong>{benchmark.summary.supported}</strong><span>supported outputs · {benchmark.summary.error + benchmark.summary['invalid-output']} invalid or error results</span></div>
-            <div class="card stat-card"><strong>{benchmark.range.readerCount}</strong><span>readers with direct range coverage</span></div>
+            <div class="card stat-card"><strong>{benchmark.range.readerCount}</strong><span>readers tested with byte ranges</span></div>
           </div>
-          <p>The baseline used <strong>{benchmark.generatedFrom.runs} measured runs</strong> after <strong>{benchmark.generatedFrom.warmups} warmup</strong> per workload, with an isolated process for each run. It contains {benchmark.summary.representativeWorkloadCount} representative measurements and {benchmark.summary.correctnessOnlyWorkloadCount} correctness-only measurements; correctness-only rows verify reader contracts without claiming representative large-input performance.</p>
+          <p>The baseline used <strong>{benchmark.generatedFrom.runs} measured runs</strong> after <strong>{benchmark.generatedFrom.warmups} warmup</strong> per workload, with an isolated process for each run. It contains {benchmark.summary.representativeWorkloadCount} performance tests and {benchmark.summary.correctnessOnlyWorkloadCount} checks of output correctness. Use the correctness checks to verify output. Compare speed and memory only for the performance tests.</p>
           <p>Recorded on {recordedDate} from commit <code>{shortCommit}</code> using {benchmark.generatedFrom.environment.cpuModel ?? 'an unreported CPU'} with {benchmark.generatedFrom.environment.logicalCpuCount} logical CPUs. The benchmark process reported {benchmark.generatedFrom.environment.operatingSystem} {benchmark.generatedFrom.environment.operatingSystemVersion}.</p>
         </section>
 
         <section id="method">
-          <h2>Measurement boundary</h2>
+          <h2>What we measured</h2>
           <p>Each workload opens a scientific source through the same public reader boundary, detects and opens its document, enumerates datasets, opens the selected dataset, reads the selected plane or series, validates the result, and closes all resources. The report keeps process startup, module import, registry construction, fixture preparation, and validation evidence separate from the core operation timing.</p>
           <ul>
             <li><strong>Timing:</strong> total wall time, time to the first emitted block, and complete selected operation are reported as median / p95.</li>
@@ -122,10 +122,10 @@ const rangeReaderLabels = benchmark.range.readerIds.map(readerLabel).join(', ')
         </section>
 
         <section id="range">
-          <h2>Range-backed coverage</h2>
-          <p>The separate range profile covers {benchmark.range.workloadCount} direct-range workloads across {benchmark.range.readerCount} readers at {benchmark.range.sourceLatencyMilliseconds.join(', ')} ms of underlying-read latency. It shows round-trip cost and coalescing without pretending that a full-file reader has remote range semantics.</p>
+          <h2>Byte range tests</h2>
+          <p>The range tests run {benchmark.range.workloadCount} operations across {benchmark.range.readerCount} readers. They add {benchmark.range.sourceLatencyMilliseconds.join(', ')} ms of delay per read to show the cost of making several small requests.</p>
           <p>{rangeReaderLabels}.</p>
-          <p>The published snapshot above is the zero-latency baseline. Run the range profile locally for the expanded latency matrix and inspect its isolated-process report before making performance claims.</p>
+          <p>The tables above use no added delay. Run the range tests locally to compare different delays.</p>
         </section>
 
         <section id="reproduce">
@@ -136,11 +136,11 @@ npm run bench:scientific:baseline
 npm run bench:scientific:range
 npm run bench:scientific:scaling
 npm run bench:scientific:full</code></pre>
-          <p>Use smoke and baseline for contract and startup checks, scaling for representative medium and large performance workloads, range for direct-range latency coverage, and full for the complete profile. Only validated representative rows with at least three runs and less than 10% coefficient of variation are chart-eligible. Generated fixtures and raw reports stay under the ignored benchmark artifact directory; the page's <a href={benchmarkJsonHref}>JSON snapshot</a> is the reviewable public surface.</p>
+          <p>Start with <code>smoke</code> to check the setup. Use <code>baseline</code> to repeat these tests, <code>range</code> for network delays and <code>scaling</code> for larger inputs. Run <code>full</code> for all tests. The charts require valid output, at least three runs and a coefficient of variation below 10%.</p>
         </section>
       </article>
 
-      <aside class="toc" aria-label="On this page"><strong>On this page</strong><a href="#overview">Overview</a><a href="#method">Measurement boundary</a><a href="#readers">Reader coverage</a><a href="#workloads">Workload detail</a><a href="#range">Range coverage</a><a href="#reproduce">Reproduce</a></aside>
+      <aside class="toc" aria-label="On this page"><strong>On this page</strong><a href="#overview">Overview</a><a href="#method">What we measured</a><a href="#readers">Reader coverage</a><a href="#workloads">Workload detail</a><a href="#range">Range coverage</a><a href="#reproduce">Reproduce</a></aside>
     </div>
   </main>
 </SiteLayout>

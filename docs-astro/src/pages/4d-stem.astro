@@ -4,7 +4,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
 <SiteLayout
   title="Interactive 4D-STEM explorer | PureJsImage"
-  description="Explore linked scan and diffraction space, create virtual detector maps, reduce scan regions, and inspect live execution evidence entirely in your browser."
+  description="Explore 4D-STEM data in your browser. Pick a scan position to see its diffraction pattern or select a detector region to create a virtual image."
   canonical="https://purejsimage.com/4d-stem/"
   bodyClass="stem-page"
   current="4d-stem/"
@@ -12,7 +12,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
   openGraph={{
     title: 'Interactive 4D-STEM explorer | PureJsImage',
     description:
-      'A client-side linked scan and diffraction explorer with bounded analysis and live execution evidence.',
+      'Open a processed MIB file or try the sample to see how diffraction patterns vary across a scan.',
     url: 'https://purejsimage.com/4d-stem/',
     image: 'https://purejsimage.com/assets/4d-stem-explorer.png',
   }}
@@ -22,17 +22,17 @@ import SiteLayout from '../layouts/SiteLayout.astro'
     <section class="stem-hero">
       <div class="container stem-hero-grid">
         <div>
-          <p class="eyebrow">Flagship scientific explorer</p>
-          <h1>See scan space and diffraction space together.</h1>
-          <p class="stem-lede">Open the built-in processed MIB acquisition, move through scan positions, draw a detector ROI to make a virtual image, or draw a scan ROI to reduce diffraction patterns. The reader, analysis graph, tile cache, and evidence collector all run locally in one dedicated browser worker.</p>
+          <p class="eyebrow">4D-STEM viewer</p>
+          <h1>Compare diffraction patterns across a scan</h1>
+          <p class="stem-lede">Click a scan position to see its diffraction pattern. Drag across the detector to make a virtual image, or select a scan region to see the sum or mean of its diffraction patterns.</p>
           <div class="stem-hero-actions">
             <button class="button" id="stem-load-fixture" type="button">Reload built-in 4D-STEM</button>
-            <a class="button secondary" href="../scientific/">Open the general scientific explorer</a>
+            <a class="button secondary" href="../scientific/">Other scientific formats</a>
           </div>
         </div>
         <aside class="stem-quick-answer">
           <strong>Quick answer</strong>
-          <p>The left view is the scan map. The right view is detector intensity. Click the scan map to move the detector cursor. Drag on either view to calculate a bounded reduction. Use the zoom control or wheel, Shift plus arrow keys to pan, and Fit views to reset.</p>
+          <p>The scan map is on the left and detector intensity is on the right. Use the wheel to zoom, Shift and the arrow keys to pan, and <em>Fit views</em> to reset.</p>
           <p>No file is uploaded. The demonstration uses native uint16 counts until the explicit float64 reduction output.</p>
         </aside>
       </div>
@@ -45,7 +45,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
             <p class="eyebrow">Linked workspace</p>
             <h2 id="stem-workspace-title">Interactive 4D-STEM microscope</h2>
           </div>
-          <p id="stem-status" aria-live="polite">Opening the deterministic MIB fixture…</p>
+          <p id="stem-status" aria-live="polite">Opening the sample MIB file…</p>
         </header>
 
         <div class="stem-source-bar">
@@ -57,7 +57,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
           <label>Optional HDR<input id="stem-hdr-file" type="file" accept=".hdr,text/plain" /></label>
           <button class="button small" id="stem-open-mib" type="button" disabled>Open local MIB</button>
         </div>
-        <p id="stem-source-summary" class="stem-source-summary">Preparing source and descriptor…</p>
+        <p id="stem-source-summary" class="stem-source-summary">Reading file details…</p>
         <div class="stem-action-bar">
           <button class="button secondary small" id="stem-download-navigation" type="button">Export navigation PNG</button>
           <button class="button secondary small" id="stem-download-diffraction" type="button">Export diffraction PNG</button>
@@ -119,7 +119,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
         <section class="stem-evidence" aria-labelledby="stem-evidence-title">
           <header>
             <div><p class="eyebrow">Observed session</p><h3 id="stem-evidence-title">Live execution evidence</h3></div>
-            <p>These values describe work that occurred in this browser tab. They are not estimates from the source size.</p>
+            <p>These counters show how much data this tab read and how much it reused.</p>
           </header>
           <dl>
             <div><dt>Source coverage</dt><dd id="stem-evidence-coverage">0 B of 0 B</dd></div>
@@ -134,7 +134,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
             <div><dt>Operation</dt><dd id="stem-evidence-operation">Opening dataset</dd></div>
             <div><dt>Provider</dt><dd id="stem-evidence-provider">Not selected</dd></div>
           </dl>
-          <details><summary>Recent evidence timeline</summary><ol id="stem-evidence-timeline"></ol></details>
+          <details><summary>Recent activity</summary><ol id="stem-evidence-timeline"></ol></details>
         </section>
       </div>
     </section>
@@ -142,14 +142,14 @@ import SiteLayout from '../layouts/SiteLayout.astro'
     <section class="stem-explainer">
       <div class="container stem-explainer-grid">
         <div>
-          <p class="eyebrow">One dataset model</p>
-          <h2>The reader describes axes. The application composes behavior.</h2>
+          <p class="eyebrow">How it works</p>
+          <h2>How the two views stay in sync</h2>
         </div>
         <ol>
-          <li><strong>MIB reader</strong><span>Valid HDR metadata exposes scanX, scanY, kx, and ky without storing UI state in the reader.</span></li>
-          <li><strong>Analysis controller</strong><span>Two explicit operation descriptors select the first-party TypeScript provider.</span></li>
-          <li><strong>Bounded tile runtime</strong><span>Detector bounding regions and requested output tiles are retained under explicit limits.</span></li>
-          <li><strong>Evidence session</strong><span>Source reads, provider choice, cache ownership, releases, and cancellations remain observable.</span></li>
+          <li><strong>MIB reader</strong><span>The HDR file identifies the scan positions (scanX, scanY) and detector coordinates (kx, ky).</span></li>
+          <li><strong>Analysis controller</strong><span>A browser worker uses your selection to calculate either a virtual image or a combined diffraction pattern.</span></li>
+          <li><strong>Tile cache</strong><span>The viewer limits how much detector data and how many image tiles it keeps in memory.</span></li>
+          <li><strong>Activity</strong><span>Use the counters above to see how many tiles the viewer read from the file or found in the cache.</span></li>
         </ol>
       </div>
     </section>

@@ -52,17 +52,27 @@ const sourceRoot = `https://github.com/a-r-d/PureJsImage/tree/${report.purejsima
     <header class="page-hero">
       <div class="container">
         <h1>File size and visual quality</h1>
-        <p class="page-lede">Compare JPEG, WebP, AVIF and JPEG XL encoders on the same five images.</p>
+        <p class="page-lede">
+          Which encoder makes the smallest file at the quality you need? Compare three photos,
+          a screenshot and a logo in JPEG, WebP, AVIF and JPEG XL.
+          These charts use <a href={sourceRoot}>PureJsImage {report.purejsimageVersion}</a>.
+          See <a href="#method">how we measured quality</a> for all library versions.
+        </p>
       </div>
     </header>
 
     <section class="container quality-intro quick-answer" aria-labelledby="quick-answer">
       <h2 id="quick-answer">Quick Answer</h2>
-      <p>At the same SSIMULACRA2 score, the point farther left gives you a smaller file.
-        {example.every(x => x !== undefined) && <> For the JPEG workbench screenshot at a score of 70, the estimates are {example[0]} KiB for jSquash, {example[1]} KiB for PureJsImage TypeScript and {example[2]} KiB for Jimp.</>}
+      <p>Each encoder interprets <code>quality: 70</code> differently. Compare the files at the same
+        measured quality score instead.
+        {example.every(x => x !== undefined) && <> At a SSIMULACRA2 score of 70, the screenshot JPEG came to an estimated {example[0]} KiB with jSquash, {example[1]} KiB with PureJsImage TypeScript and {example[2]} KiB with Jimp.</>}
       </p>
+      <p>Pick the column closest to your images and compare sizes down that column.
+        If an upload must fit a fixed limit, <a href="/blog/jpeg-file-size/#run">try the Node.js example for a 100 KB JPEG</a>.
+        These estimates cannot predict the exact size of a different photo.</p>
       <h3>How to read the charts</h3>
-      <p>Every chart shows SSIMULACRA2 scores from {chartScores.min} to {chartScores.max}. The file size axis is logarithmic and adjusts to the points in that range.
+      <p>Higher SSIMULACRA2 scores mean a closer match to the source. At the same score, the point farther left gives you a smaller file.
+        The charts show scores from {chartScores.min} to {chartScores.max}. The file size axis is logarithmic and adjusts to the points in that range.
         Open “Measured points” below a chart or download the JSON to see every score, including lower-quality results and lossless defaults.</p>
       <p>A line connects the tested quality settings. Encoders share a line when their files match byte for byte at every tested setting for that image.
         Diamonds mark encoder defaults. A shared line can have more than one default.</p>
@@ -75,13 +85,13 @@ const sourceRoot = `https://github.com/a-r-d/PureJsImage/tree/${report.purejsima
     {groups.map(({ format, title, charts, encoders }) => <section class="quality-format" aria-labelledby={format}>
       <div class="container">
         <h2 id={format}>{title}</h2>
-        {format === 'jpeg' && <p>PureJsImage TS optimized is <code>jpeg({'{'} quality, optimize: true {'}'})</code>. It uses different quantization from the default encoder, so the same quality number gives a different file size and score. Encoding in this mode takes longer.</p>}
-        {format === 'jpeg' && <p>Jimp and image-js matched jpeg-js at every explicit quality setting on these five images. Jimp defaults to quality 100. The image-js and jpeg-js defaults matched quality 50.</p>}
-        {format === 'avif' && fixedAvif && <p>The measured PureJsImage AVIF encoder uses fixed quantization and 4:2:0 chroma. It produces one point per image. Changing the quality setting produced identical bytes at both ends of the sweep. {tundraAvif && <>On Tundra, the default scored {tundraAvif.ssimulacra2.toFixed(1)} at {kib(tundraAvif.bytes)} KiB.</>}</p>}
-        {format === 'jxl' && <p>PureJsImage’s lossy sweep uses distance 25 to 0.25. The lossy mode uses distance 1 when omitted. PureJsImage and ImageScript both default to lossless JPEG XL. {sharpJxl ? '' : 'The installed Sharp build has no JPEG XL encoder.'}</p>}
+        {format === 'jpeg' && <p>To try the “PureJsImage TS optimized” setting, use <code>jpeg({'{'} quality: 80, optimize: true {'}'})</code>. It changes how the encoder rounds image detail, so the same quality setting gives a different file size and score. Encoding in this mode takes longer.</p>}
+        {format === 'jpeg' && <p>Jimp and image-js matched jpeg-js at every explicit quality setting on these five images. In this test Jimp defaulted to quality 100. The image-js and jpeg-js defaults matched quality 50.</p>}
+        {format === 'avif' && fixedAvif && <p>PureJsImage {report.purejsimageVersion} used fixed quantization and 4:2:0 chroma for AVIF. Each image has one point because the highest and lowest quality settings produced identical bytes. {tundraAvif && <>On Tundra, the default scored {tundraAvif.ssimulacra2.toFixed(1)} at {kib(tundraAvif.bytes)} KiB.</>}</p>}
+        {format === 'jxl' && <p>PureJsImage and ImageScript default to lossless JPEG XL. For lossy PureJsImage output, a lower distance asks the encoder to preserve more detail. We tested distances from 25 to 0.25. The default in lossy mode is 1. {sharpJxl ? '' : 'The Sharp build we tested had no JPEG XL encoder.'} <a href="/jpeg-xl/convert/">Compare a preview with your original</a>.</p>}
         {format === 'webp' && <p>ImageScript defaults to lossless WebP. Its score of 100 is in the measured-points table below each chart.</p>}
         <h3 class="quality-table-title">Estimated size at matched quality</h3>
-        <p>Sizes are in KiB (1,024 bytes). A dash means the measured settings did not bracket that score.</p>
+        <p>Sizes are in KiB (1,024 bytes). A dash means the tested settings did not give us enough data to estimate the size at that score.</p>
         {[70, 50, 90].map(target => <details class="quality-match" open={target === 70}>
           <summary>SSIMULACRA2 {target}</summary>
           <TableWrap>
@@ -90,7 +100,7 @@ const sourceRoot = `https://github.com/a-r-d/PureJsImage/tree/${report.purejsima
               <thead><tr><th scope="col">Encoder</th>{charts.map(c => <th scope="col">{c.image.label}</th>)}</tr></thead>
               <tbody>{encoders.map(encoder => <tr><th scope="row">{encoder}</th>{charts.map(c => {
                 const value = c.series.find(s => s.encoder === encoder)?.matchedBytes[report.targets.indexOf(target)]
-                return <td>{value == null ? <span aria-label="No bracket">–</span> : kib(value)}</td>
+                return <td>{value == null ? <span role="img" aria-label="No size estimate">–</span> : kib(value)}</td>
               })}</tr>)}</tbody>
             </table>
           </TableWrap>
@@ -126,7 +136,7 @@ const sourceRoot = `https://github.com/a-r-d/PureJsImage/tree/${report.purejsima
         </table></TableWrap>
       </details>
       <h3>Reproduce the charts</h3>
-      <p>Use the locked dev dependencies and the libjxl v0.12.0 metric tools. Set <code>QUALITY_METRICS_DIR</code> if the tools are in a different build directory.</p>
+      <p>Start in a checkout of the <a href={sourceRoot}>tested PureJsImage revision</a> with the libjxl v0.12.0 metric tools installed. Set <code>QUALITY_METRICS_DIR</code> if the tools are in a different build directory.</p>
       <pre><code>{'npm ci\nnpm run fixtures:prepare\nnpm run quality:curves\nnpm run docs:build'}</code></pre>
       <p>The JSON includes input and output hashes, byte counts, all three metrics and every matched-quality estimate.</p>
       <nav class="quality-links" aria-label="Measurement files">

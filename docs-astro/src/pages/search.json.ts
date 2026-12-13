@@ -1,0 +1,96 @@
+/// <reference types="vite/client" />
+import { blogPosts } from '../data/blog.ts'
+import { pages } from '../data/docs/catalog.ts'
+import documentation from '../data/documentation-data.json' with { type: 'json' }
+import { recipePath } from '../data/recipes.ts'
+import { imageTasks } from '../data/tasks.ts'
+import apiSource from './api.astro?raw'
+
+export const prerender = true
+
+// Use the same method names and fragment IDs that the API page renders.
+export function GET(): Response {
+  const entries = [
+    {
+      title: 'Make your first thumbnail',
+      href: '/guides/#install',
+      keywords: 'getting started install npm Node.js',
+    },
+    {
+      title: 'Full API on one page',
+      href: '/api/',
+      keywords: 'createImageLibrary methods options',
+    },
+    {
+      title: 'Set input byte and pixel limits',
+      href: '/api/#limits',
+      keywords:
+        'maxInputBytes maxPixels maxDecodedBytes maxWidth maxHeight maxFrames maxAnimationPixels maxWebpHuffmanBytes ImageLimits untrusted files',
+    },
+    {
+      title: 'Handle an image error',
+      href: '/api/#errors',
+      keywords:
+        'ImageError LIMIT_EXCEEDED UNSUPPORTED_OPERATION UNSUPPORTED_FORMAT INVALID_INPUT TRUNCATED_INPUT unsupported format invalid input',
+    },
+    {
+      title: 'Compare resize modes',
+      href: '/resize-image-nodejs/#crop',
+      keywords: 'fit fill cover contain inside outside padding',
+    },
+    {
+      title: 'Speed, quality and memory',
+      href: '/performance/',
+      keywords: 'compare benchmark speed Jimp Sharp',
+    },
+    {
+      title: 'Use a browser worker',
+      href: '/api/#entry-worker',
+      keywords: 'createImageWorker serveImageWorker queue',
+    },
+    { title: 'JPEG XL tools', href: '/jpeg-xl/', keywords: 'jxl recompression lossless' },
+    {
+      title: 'Contribute to PureJsImage',
+      href: '/contributing/',
+      keywords: 'contributors issues pull request test',
+    },
+    ...imageTasks(documentation.support.stableCodecNames),
+    {
+      title: 'Read scientific files',
+      href: '/scientific-formats/',
+      keywords: documentation.support.scientificReaderFamilies
+        .flatMap((family) => family.readerIds)
+        .join(' '),
+    },
+  ]
+  for (const { data, path, title } of pages) {
+    if ('sections' in data)
+      entries.push({
+        title,
+        href: path,
+        keywords: `docs ${data.sections.map((section) => section.title).join(' ')}`,
+      })
+  }
+  for (const [, id, title] of apiSource.matchAll(
+    /<ApiMethod\s+id="([^"]+)">([^<]+)<\/ApiMethod>/gu,
+  )) {
+    if (!id || !title) continue
+    const page = pages.find(({ data }) => 'signature' in data && data.id === id)
+    const parameters =
+      page && 'parameters' in page.data
+        ? page.data.parameters.map((param) => param.name).join(' ')
+        : ''
+    entries.push({ title, href: page?.path ?? `/api/#${id}`, keywords: `api ${id} ${parameters}` })
+  }
+  for (const post of blogPosts) {
+    const existing = entries.find(({ href }) => href === post.href)
+    if (existing) existing.keywords += ` ${post.title}`
+    else entries.push({ title: post.title, href: post.href, keywords: post.topic })
+  }
+  return Response.json(
+    entries.map((entry) => ({
+      ...entry,
+      markdown: pages.find((page) => page.path === entry.href)?.markdown ?? recipePath(entry.href),
+    })),
+  )
+}

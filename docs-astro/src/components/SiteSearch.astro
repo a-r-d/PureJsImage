@@ -1,0 +1,52 @@
+<button class="icon-button launch" type="button" data-open-search hidden aria-label="Search documentation" aria-haspopup="dialog">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>
+  </svg>
+  <span>Search <kbd>Ctrl K</kbd></span>
+</button>
+<dialog id="docs-search" aria-label="Search documentation">
+  <form method="dialog">
+    <input type="search" placeholder="Search guides, formats or methods" aria-label="Search documentation" autocomplete="off" />
+    <button type="submit" aria-label="Close search">Close</button>
+  </form>
+  <p role="status">Loading…</p>
+  <nav aria-label="Search results"></nav>
+</dialog>
+
+<script>
+  import { initializeSearch } from '../scripts/search.ts'
+  initializeSearch()
+</script>
+
+<style>
+  .launch[hidden] { display:none }
+  .launch span { display:none }
+  kbd { margin-left:.4rem; color:var(--text-soft); font: .75rem var(--font-mono) }
+  @media (max-width:1240px) { kbd { display:none } }
+  @media (min-width:1141px) {
+    .launch { display:flex; gap:.45rem; width:auto; padding:0 .75rem; font:inherit; font-size:.88rem; color:var(--text-soft) }
+    .launch span { display:inline }
+  }
+  dialog {
+    position:fixed;
+    inset:10dvh 0 auto;
+    margin:0 auto;
+    padding:0;
+    width:min(36rem,94vw);
+    max-height:80dvh;
+    color:var(--text);
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:1rem;
+    box-shadow:var(--shadow-lg);
+    overscroll-behavior:contain;
+  }
+  dialog::backdrop { background:rgb(13 18 22 / 58%) }
+  form { position:sticky; top:0; background:var(--surface); display:flex; align-items:center; gap:.6rem; padding:1rem; border-bottom:1px solid var(--line) }
+  input { font:inherit; flex:1; min-width:0; color:inherit; background:transparent; border:none; padding:.4rem }
+  form button { font:inherit; font-size:.85rem; padding:.35rem .65rem; border-radius:.5rem; border:1px solid var(--line); background:var(--surface-soft); color:inherit; cursor:pointer }
+  p { font-size:.85rem; color:var(--text-soft); margin:.85rem 1.3rem .35rem }
+  nav { display:grid; padding:0 .55rem .6rem }
+  nav :global(a) { scroll-margin-top:6rem; padding:.7rem .8rem; color:inherit; border-radius:.55rem; text-decoration:none; overflow-wrap:anywhere }
+  nav :global(a:hover), nav :global(a:focus-visible) { background:var(--brand-soft); color:var(--brand-strong) }
+</style>

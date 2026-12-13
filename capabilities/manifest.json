@@ -563,7 +563,7 @@
     {
       "id": "jpeg",
       "name": "JPEG",
-      "supportFile": "jpeg-codec-support.md",
+      "supportFile": "docs/codecs/jpeg-codec-support.md",
       "packageFormat": "jpeg",
       "readmeSummary": "8-bit baseline and progressive, grayscale, RGB and CMYK. Supports lossless turns and aligned crops on grayscale and YCbCr. Gain maps use the HDR API.",
       "wasmSummary": "Baseline and progressive read; baseline write",
@@ -818,7 +818,7 @@
     {
       "id": "png",
       "name": "PNG",
-      "supportFile": "png-codec-support.md",
+      "supportFile": "docs/codecs/png-codec-support.md",
       "packageFormat": "png",
       "readmeSummary": "1–16-bit PNG and APNG decode. Still and animated 8/16-bit grayscale, RGB and RGBA output. Exact still palettes and optional color reduction for 8-bit PNG and APNG.",
       "wasmSummary": "8-bit read/write",
@@ -1055,7 +1055,7 @@
     {
       "id": "webp",
       "name": "WebP",
-      "supportFile": "webp-codec-support.md",
+      "supportFile": "docs/codecs/webp-codec-support.md",
       "packageFormat": "webp",
       "readmeSummary": "Static and animated lossy, lossless and near-lossless output with alpha. Optional low-memory lossy encoding.",
       "wasmSummary": "Lossy decode; lossless steps",
@@ -1326,7 +1326,7 @@
     {
       "id": "bmp",
       "name": "BMP",
-      "supportFile": "bmp-codec-support.md",
+      "supportFile": "docs/codecs/bmp-codec-support.md",
       "packageFormat": "bmp",
       "readmeSummary": "Common Windows/OS2 and palette/RLE inputs; 24-bit RGB or 32-bit RGBA output.",
       "read": {
@@ -1508,7 +1508,7 @@
     {
       "id": "tiff",
       "name": "TIFF",
-      "supportFile": "tiff-codec-support.md",
+      "supportFile": "docs/codecs/tiff-codec-support.md",
       "packageFormat": "tiff",
       "readmeSummary": "Classic TIFF/BigTIFF, strips, tiles and pages. Scientific, OME and whole-slide APIs are separate.",
       "read": {
@@ -1719,7 +1719,7 @@
     {
       "id": "gif",
       "name": "GIF",
-      "supportFile": "gif-codec-support.md",
+      "supportFile": "docs/codecs/gif-codec-support.md",
       "packageFormat": "gif",
       "readmeSummary": "Any frame or every animated frame; static and animated output with 256-color palettes.",
       "read": {
@@ -1900,7 +1900,7 @@
     {
       "id": "ico",
       "name": "ICO",
-      "supportFile": "ico-codec-support.md",
+      "supportFile": "docs/codecs/ico-codec-support.md",
       "packageFormat": "ico",
       "readmeSummary": "One selected PNG or DIB icon on read; multi-size icon output. No CUR.",
       "read": {
@@ -2088,7 +2088,7 @@
     {
       "id": "jpeg2000",
       "name": "JPEG 2000 / JP2",
-      "supportFile": "jpeg2000-codec-support.md",
+      "supportFile": "docs/codecs/jpeg2000-codec-support.md",
       "packageFormat": "jp2",
       "readmeSummary": "Static Part 1 JP2, 1–16-bit samples. No HTJ2K, JPX or encoding.",
       "read": {
@@ -2481,7 +2481,7 @@
     {
       "id": "avif",
       "name": "AVIF",
-      "supportFile": "avif-codec-support.md",
+      "supportFile": "docs/codecs/avif-codec-support.md",
       "packageFormat": "avif",
       "wasmSummary": "Eligible 8-bit monochrome, 4:2:0 and 4:4:4 stills decode in superblock rows across one or more tiles. Separate 8-bit and 10-bit alpha items decode alongside eligible color items and merge in straight or premultiplied form. Ordinary image grids stream eligible color and alpha cells. Filtered 10-bit 4:2:0 stills support deblocking, CDEF and Wiener restoration up to 2048 pixels wide. Filtered 10-bit 4:4:4 stills of that width support self-guided restoration. High-depth acceleration requires screen content tools to be disabled.",
       "readmeSummary": "Common 8/10/12-bit stills and alpha. Writes quality-controlled 8-bit monochrome and YUV 4:2:0 stills. Alpha is lossless by default.",
@@ -3148,33 +3148,32 @@
         "",
         "Current measurements and compatibility details are recorded in:",
         "",
-        "- [Lossy AVIF rate and quality measurements](benchmark/results/avif-lossy-encode-2026-12-02.json)",
-        "- [Lossy AVIF rate and quality curves](benchmark/results/avif-lossy-encode-2026-12-02.png)",
-        "- [`benchmark/results/avif-research-baseline-2026-08-06.md`](benchmark/results/avif-research-baseline-2026-08-06.md)",
-        "- [`benchmark/results/avif-phase-b1-bitstream-2026-08-06.md`](benchmark/results/avif-phase-b1-bitstream-2026-08-06.md)",
-        "- [`benchmark/results/avif-phase-b2-restricted-decode-2026-08-06.md`](benchmark/results/avif-phase-b2-restricted-decode-2026-08-06.md)",
-        "- [`benchmark/results/avif-common-opaque-420-2026-08-07.md`](benchmark/results/avif-common-opaque-420-2026-08-07.md)",
-        "- [`benchmark/results/avif-post-filters-2026-08-08.md`](benchmark/results/avif-post-filters-2026-08-08.md)",
-        "- [`benchmark/results/avif-qmatrix-sharp-2026-08-08.md`](benchmark/results/avif-qmatrix-sharp-2026-08-08.md)",
-        "- [`benchmark/results/avif-bounded-row-output-2026-08-09.md`](benchmark/results/avif-bounded-row-output-2026-08-09.md)",
-        "- [`benchmark/results/avif-high-bit-lossy-2026-08-09.md`](benchmark/results/avif-high-bit-lossy-2026-08-09.md)",
-        "- [`benchmark/results/avif-high-bit-post-filters-2026-08-09.md`](benchmark/results/avif-high-bit-post-filters-2026-08-09.md)",
-        "- [`benchmark/results/avif-layered-selection-2026-08-09.md`](benchmark/results/avif-layered-selection-2026-08-09.md)",
-        "- [`benchmark/results/avif-memory-bounded-superres-2026-08-09.json`](benchmark/results/avif-memory-bounded-superres-2026-08-09.json)",
-        "- [`benchmark/results/avif-compatibility-survey-2026-08-10.md`](benchmark/results/avif-compatibility-survey-2026-08-10.md)",
-        "- [`benchmark/results/avif-imazen-compatibility-2026-08-11.md`](benchmark/results/avif-imazen-compatibility-2026-08-11.md)",
-        "- [`benchmark/results/avif-imazen-compatibility-2026-08-11.json`](benchmark/results/avif-imazen-compatibility-2026-08-11.json)",
-        "- [`benchmark/results/avif-memory-bounded-filtered-2026-08-10.json`](benchmark/results/avif-memory-bounded-filtered-2026-08-10.json)",
-        "- [`benchmark/results/avif-memory-auxiliary-film-grain-2026-08-10.json`](benchmark/results/avif-memory-auxiliary-film-grain-2026-08-10.json)",
-        "- [`benchmark/results/avif-memory-high-depth-2026-08-09.json`](benchmark/results/avif-memory-high-depth-2026-08-09.json)",
-        "- [`benchmark/results/avif-imir-2026-08-09.md`](benchmark/results/avif-imir-2026-08-09.md)",
+        "- [Lossy AVIF rate and quality measurements](../../benchmark/results/avif-lossy-encode-2026-12-02.json)",
+        "- [`benchmark/results/avif-research-baseline-2026-08-06.md`](../../benchmark/results/avif-research-baseline-2026-08-06.md)",
+        "- [`benchmark/results/avif-phase-b1-bitstream-2026-08-06.md`](../../benchmark/results/avif-phase-b1-bitstream-2026-08-06.md)",
+        "- [`benchmark/results/avif-phase-b2-restricted-decode-2026-08-06.md`](../../benchmark/results/avif-phase-b2-restricted-decode-2026-08-06.md)",
+        "- [`benchmark/results/avif-common-opaque-420-2026-08-07.md`](../../benchmark/results/avif-common-opaque-420-2026-08-07.md)",
+        "- [`benchmark/results/avif-post-filters-2026-08-08.md`](../../benchmark/results/avif-post-filters-2026-08-08.md)",
+        "- [`benchmark/results/avif-qmatrix-sharp-2026-08-08.md`](../../benchmark/results/avif-qmatrix-sharp-2026-08-08.md)",
+        "- [`benchmark/results/avif-bounded-row-output-2026-08-09.md`](../../benchmark/results/avif-bounded-row-output-2026-08-09.md)",
+        "- [`benchmark/results/avif-high-bit-lossy-2026-08-09.md`](../../benchmark/results/avif-high-bit-lossy-2026-08-09.md)",
+        "- [`benchmark/results/avif-high-bit-post-filters-2026-08-09.md`](../../benchmark/results/avif-high-bit-post-filters-2026-08-09.md)",
+        "- [`benchmark/results/avif-layered-selection-2026-08-09.md`](../../benchmark/results/avif-layered-selection-2026-08-09.md)",
+        "- [`benchmark/results/avif-memory-bounded-superres-2026-08-09.json`](../../benchmark/results/avif-memory-bounded-superres-2026-08-09.json)",
+        "- [`benchmark/results/avif-compatibility-survey-2026-08-10.md`](../../benchmark/results/avif-compatibility-survey-2026-08-10.md)",
+        "- [`benchmark/results/avif-imazen-compatibility-2026-08-11.md`](../../benchmark/results/avif-imazen-compatibility-2026-08-11.md)",
+        "- [`benchmark/results/avif-imazen-compatibility-2026-08-11.json`](../../benchmark/results/avif-imazen-compatibility-2026-08-11.json)",
+        "- [`benchmark/results/avif-memory-bounded-filtered-2026-08-10.json`](../../benchmark/results/avif-memory-bounded-filtered-2026-08-10.json)",
+        "- [`benchmark/results/avif-memory-auxiliary-film-grain-2026-08-10.json`](../../benchmark/results/avif-memory-auxiliary-film-grain-2026-08-10.json)",
+        "- [`benchmark/results/avif-memory-high-depth-2026-08-09.json`](../../benchmark/results/avif-memory-high-depth-2026-08-09.json)",
+        "- [`benchmark/results/avif-imir-2026-08-09.md`](../../benchmark/results/avif-imir-2026-08-09.md)",
         ""
       ]
     },
     {
       "id": "heif",
       "name": "HEIF / HEIC (experimental)",
-      "supportFile": "heif-codec-support.md",
+      "supportFile": "docs/codecs/heif-codec-support.md",
       "packageFormat": "heif",
       "readmeSummary": "Opt-in HEVC and uncompressed still subsets, including alpha and grids. Patent notice below.",
       "experimental": true,
@@ -3578,7 +3577,7 @@
     {
       "id": "gsf",
       "name": "Gwyddion Simple Field",
-      "supportFile": "gsf-scientific-raster-support.md",
+      "supportFile": "docs/codecs/gsf-scientific-raster-support.md",
       "read": {
         "status": "supported",
         "label": "Yes"
@@ -3634,7 +3633,7 @@
     {
       "id": "envi",
       "name": "ENVI Standard",
-      "supportFile": "envi-scientific-raster-support.md",
+      "supportFile": "docs/codecs/envi-scientific-raster-support.md",
       "read": {
         "status": "supported",
         "label": "Yes"
@@ -3693,7 +3692,7 @@
     {
       "id": "nanoscope-spm",
       "name": "Bruker Nanoscope SPM investigation",
-      "supportFile": "nanoscope-spm-investigation.md",
+      "supportFile": "docs/codecs/nanoscope-spm-investigation.md",
       "read": {
         "status": "planned",
         "label": "Investigation only"
@@ -3752,7 +3751,7 @@
     {
       "id": "jpegxl",
       "name": "JPEG XL",
-      "supportFile": "jpegxl-codec-support.md",
+      "supportFile": "docs/codecs/jpegxl-codec-support.md",
       "packageFormat": "jpegxl",
       "readmeSummary": "Lossless/static lossy, exact JPEG recovery, high-depth samples and separate animation APIs. Lossy animation is Experimental.",
       "read": {
@@ -4131,7 +4130,7 @@
         "- [x] Check a kept profile's compressed stream when the encoder is created. Above `maxIccCompressedBytes` (4 MiB), lossless `keepIcc()` output writes the equal structured color when one exists, and otherwise fails with `LIMIT_EXCEEDED` before any rows.",
         "- [ ] Keep ICC profiles whose compressed stream is larger than 4 MiB in lossless `keepIcc()` output. They need a Level 10 codestream and a raised `maxIccCompressedBytes` on both the writer and the reader.",
         "",
-        "The [static lossy qualification](benchmark/jpegxl/production-program/m7-visual-contrast-qualification.md) closes the registered sunset, screenshot, map and PQ visual defects and records measured compression, runtime, independent-decoder, browser and resource results. The original 240-source splits, capped/original distinction, wide or missing quality brackets, and tested-reference limits remain explicit. The workbench exposes lossless and static lossy controls separately from exact JPEG recompression, with local comparison, download, reopen and cancellation. Lossy animation remains Experimental.",
+        "The [static lossy qualification](../../benchmark/jpegxl/production-program/m7-visual-contrast-qualification.md) closes the registered sunset, screenshot, map and PQ visual defects and records measured compression, runtime, independent-decoder, browser and resource results. The original 240-source splits, capped/original distinction, wide or missing quality brackets, and tested-reference limits remain explicit. The workbench exposes lossless and static lossy controls separately from exact JPEG recompression, with local comparison, download, reopen and cancellation. Lossy animation remains Experimental.",
         "",
         "## PR 35 precision, memory and evidence corrections",
         "",
@@ -4592,7 +4591,7 @@
     {
       "id": "hdr",
       "name": "Radiance HDR / RGBE",
-      "supportFile": "hdr-codec-support.md",
+      "supportFile": "docs/codecs/hdr-codec-support.md",
       "packageFormat": "hdr",
       "readmeSummary": "RGBE decode to float32 RGB and RGBE output. No XYZE.",
       "read": {
@@ -4653,7 +4652,7 @@
     {
       "id": "qoi",
       "name": "QOI",
-      "supportFile": "qoi-codec-support.md",
+      "supportFile": "docs/codecs/qoi-codec-support.md",
       "packageFormat": "qoi",
       "readmeSummary": "QOI v1 RGB/RGBA still images.",
       "read": {
@@ -4709,7 +4708,7 @@
     {
       "id": "netpbm",
       "name": "Netpbm and PFM",
-      "supportFile": "netpbm-codec-support.md",
+      "supportFile": "docs/codecs/netpbm-codec-support.md",
       "packageFormat": "netpbm",
       "readmeSummary": "PBM, PGM, PPM, PAM and float32 PFM; one image per file.",
       "read": {
@@ -4777,7 +4776,7 @@
     {
       "id": "tga",
       "name": "TGA / TARGA",
-      "supportFile": "tga-codec-support.md",
+      "supportFile": "docs/codecs/tga-codec-support.md",
       "packageFormat": "tga",
       "readmeSummary": "Palette, grayscale and RGB/RGBA inputs, including RLE; RGB/RGBA output.",
       "read": {

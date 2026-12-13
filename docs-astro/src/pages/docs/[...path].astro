@@ -1,0 +1,143 @@
+---
+import Chapter from '../../components/docs/Chapter.astro'
+import Contents from '../../components/docs/Contents.astro'
+import Inline from '../../components/docs/Inline.astro'
+import Method from '../../components/docs/Method.astro'
+import {
+  chapterGroups,
+  type DocPage,
+  docsUrl,
+  docsVersion,
+  linksFor,
+  methodGroups,
+  pages,
+  sourceUrl,
+} from '../../data/docs/catalog.ts'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+import '../../styles/docs.css'
+
+export function getStaticPaths() {
+  return pages.map((page) => ({
+    params: { path: page.slug === 'index' ? undefined : page.slug },
+    props: { page },
+  }))
+}
+
+interface Props {
+  page: DocPage
+}
+const { page } = Astro.props
+const { data, title, path, markdown } = page
+const method = 'signature' in data ? data : undefined
+const group = method
+  ? methodGroups.find((g) => g.items.some((item) => item.id === method.id))
+  : chapterGroups.find((g) => g.items.some((item) => item.id === data.id))
+const links = linksFor(data)
+const headings =
+  'sections' in data
+    ? data.sections
+    : [
+        { id: 'example', title: 'Example' },
+        ...(data.id === 'resize' ? [{ id: 'fit', title: 'How the image fits' }] : []),
+        { id: 'parameters', title: 'Parameters' },
+        { id: 'returns', title: 'Returns' },
+        { id: 'memory', title: 'Memory use' },
+        { id: 'pitfall', title: 'Common mistake' },
+      ]
+const position = pages.findIndex((item) => item.path === path)
+const previous = pages[position - 1]
+const next = pages[position + 1]
+const inApi = Boolean(method) || page.slug === 'api'
+const plain = data.summary.replaceAll('`', '')
+const description = plain.length <= 160 ? plain : plain.slice(0, plain.lastIndexOf('. ', 159) + 1)
+const pageTitle =
+  title +
+  (method?.unreleased ? ' (unreleased)' : '') +
+  (page.slug === 'index' ? '' : method ? ' | PureJsImage API' : ' | PureJsImage docs')
+---
+<SiteLayout title={pageTitle} description={description} canonical={docsUrl(path)} current={inApi ? 'docs/api/' : 'docs/'} markdownPath={markdown} bodyClass="docs-site">
+  <div class="manual">
+    <Contents page={page} />
+    <main id="main" class="doc-text">
+      <header>
+        <div class="doc-heading">
+          <nav aria-label="Breadcrumb">
+            <a href="/docs/">Docs</a>
+            {method && <><span>/</span><a href="/docs/api/">API</a></>}
+            <span>/</span>{group?.label??'Reference'}
+          </nav>
+          <a class="doc-markdown" href={markdown} type="text/markdown"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1" y="4" width="18" height="12" rx="2"/><path d="M4 13V7l3 3 3-3v6m5-6v6m-2-2 2 2 2-2"/></svg>Markdown</a>
+        </div>
+        <h1 class:list={{'method-heading':method}}>{title}</h1>
+        {method?.unreleased && <p class="doc-alert"><strong>Unreleased.</strong> This method needs a <a href="https://github.com/a-r-d/PureJsImage">source checkout</a>. It is unavailable in <code>purejsimage@{docsVersion}</code>.</p>}
+        <p class="doc-lede"><Inline text={data.summary}/></p>
+        {page.slug==='api' && <p><a href="/docs/agents/#versions">Download the {docsVersion} reference</a> or <a href="/api/">browse all types and options</a>.</p>}
+      </header>
+      {'signature' in data ? <Method method={data} /> : <Chapter chapter={data} />}
+      {links.length>0 && <section id="related">
+        <h2>See also</h2>
+        <ul class="doc-links">{links.map(({href,label})=><li><a href={href}>{label}</a></li>)}</ul>
+      </section>}
+      <div class="doc-meta">
+        <span>{method?.unreleased?'Development build':`PureJsImage ${docsVersion}`}</span>
+        {method && <a href={sourceUrl(method)}>View source ↗</a>}
+        <a href="/docs/agents/">For AI agents</a>
+      </div>
+      <nav class="doc-next" aria-label="Previous and next pages">
+        {previous && <a href={previous.path} rel="prev"><span>← Previous</span>{previous.title}</a>}
+        {next && <a href={next.path} rel="next"><span>Next →</span>{next.title}{'signature' in next.data && next.data.unreleased ? ' (unreleased)' : ''}</a>}
+      </nav>
+    </main>
+    <aside class="doc-rail">
+      <nav aria-label="On this page">
+        <strong>On this page</strong>
+        {headings.map(heading=><a href={`#${heading.id}`}>{heading.title}</a>)}
+        {links.length>0 && <a href="#related">See also</a>}
+      </nav>
+      <div class="doc-tools">
+        <span>{method?.unreleased?'Unreleased':`Version ${docsVersion}`}</span>
+        <button type="button" data-copy-page={markdown} hidden>Copy page as Markdown</button>
+        {method && <a href={sourceUrl(method)}>View source ↗</a>}
+        <a href={inApi?'/docs/':'/docs/api/'}>{inApi?'Browse tutorials':'Browse the API'} →</a>
+      </div>
+    </aside>
+  </div>
+</SiteLayout>
+<script>
+  const copy = document.querySelector<HTMLButtonElement>('[data-copy-page]')
+  const path = copy?.dataset.copyPage
+  if (copy && path && navigator.clipboard) {
+    copy.hidden = false
+    copy.addEventListener('click',async()=>{
+      try {
+        const response = await fetch(path)
+        if(!response.ok) throw new Error()
+        const body=await response.text()
+        if (!body.startsWith('# ')) throw new Error()
+        await navigator.clipboard.writeText(body)
+        copy.textContent='Copied'
+        window.setTimeout(()=>{copy.textContent='Copy page as Markdown'},1800)
+      } catch {
+        window.location.assign(path)
+      }
+    })
+  }
+  const sections = document.querySelectorAll('.doc-text section[id]')
+  const links = document.querySelectorAll<HTMLAnchorElement>('.doc-rail nav a')
+  let activeId: string | undefined
+  const highlight=()=>{
+    let id=sections[0]?.id
+    for (const section of sections) {
+      if (section.getBoundingClientRect().top > 150) break
+      id=section.id
+    }
+    if (activeId === id) return
+    activeId = id
+    for (const link of links) {
+      if (link.hash==='#'+id) link.setAttribute('aria-current','location')
+      else link.removeAttribute('aria-current')
+    }
+  }
+  highlight()
+  window.addEventListener('scroll',highlight,{passive:true})
+</script>

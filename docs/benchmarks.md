@@ -1,26 +1,13 @@
-# Benchmarks
+# Benchmark archive
 
-PureJsImage's benchmark northstar is to beat Jimp on validated image-processing
-workflows, with peak memory as the primary AWS Lambda constraint. These are
-comparisons with the JavaScript library **Jimp**, not the desktop application
-GIMP.
+These measurements show how the early implementations performed. For a recent
+comparison, see [the web codec charts](https://purejsimage.com/performance/) or
+[the five-library JPEG experiment](https://purejsimage.com/blog/javascript-image-processing-benchmarks-2026/).
+The [benchmark guide](../benchmark/README.md) explains how to run the suite.
 
-The `competitors` profile expands the comparison to `sharp@0.35.3`,
-`image-js@1.7.0`, and jSquash's pinned JPEG 1.6.0, PNG 3.1.1, WebP 1.5.0, and
-resize 2.1.1 packages. Sharp is the native dependency, jSquash uses
-WebAssembly, image-js and Jimp are pure JavaScript, and `sharp-single-thread`
-is reported separately after calling `sharp.concurrency(1)` in its own process.
-These versions were the stable npm releases when pinned on August 8, 2026.
-
-On November 23, 2026 the suite moved from Jimp 1.6.0 to 1.7.0 and from Sharp
-0.35.3 to 0.35.5. The results on this page were recorded with Jimp 1.6.0 and
-Sharp 0.35.3. Each result file records the engine versions it ran with. The
-current web codec snapshot in the README and on the website was recorded on
-November 25, 2026 with Jimp 1.7.0, Sharp 0.35.5, and ImageScript 4.0.0.
-
-ImageScript 4.0.0, a pure TypeScript library, joined the `web-codecs` and
-`competitors` profiles on November 24, 2026. The current web codec snapshot
-includes it; the older results on this page do not.
+The original comparisons used Jimp 1.6.0 and Sharp 0.35.3. The November 25, 2026
+web codec results used Jimp 1.7.0 and Sharp 0.35.5 and included ImageScript 4.0.0.
+Check the versions in the result files before comparing runs.
 
 A result only counts when the output is supported, decodes successfully, has
 the expected dimensions, and passes the workflow's pixel or structural checks.
@@ -77,8 +64,8 @@ jSquash passed seven workflows and reported seven unsupported without
 substituting a decode for metadata inspection or approximating crop and alpha
 semantics:
 
-- [readable competitor report](benchmark/results/competitors-2026-08-08.md)
-- [machine-readable competitor report](benchmark/results/competitors-2026-08-08.json)
+- [readable competitor report](../benchmark/results/competitors-2026-08-08.md)
+- [machine-readable competitor report](../benchmark/results/competitors-2026-08-08.json)
 
 ## Bundle and npm package size comparison
 
@@ -155,13 +142,13 @@ stable downloadable source.
 
 Reports:
 
-- [large JPEG metadata](benchmark/results/purejsimage-phase1-metadata-2026-08-06.md)
-- [current JPEG workflows](benchmark/results/jpeg-easy-wins-phase4-final-2026-08-07.md)
-- [JPEG resize before optimization](benchmark/results/jpeg-easy-wins-baseline-2026-08-07.md)
-- [JPEG resize after optimization](benchmark/results/jpeg-easy-wins-final-released-2026-08-07.md)
-- [JPEG encoder and subsampling probe](benchmark/results/purejsimage-jpeg-jit-subsampling-2026-08-07.md)
-- [cold JPEG resize](benchmark/results/purejsimage-first-party-jpeg-resize-cold-2026-08-06.md)
-- [warm JPEG resize](benchmark/results/purejsimage-first-party-jpeg-resize-warm-2026-08-06.md)
+- [large JPEG metadata](../benchmark/results/purejsimage-phase1-metadata-2026-08-06.md)
+- [current JPEG workflows](../benchmark/results/jpeg-easy-wins-phase4-final-2026-08-07.md)
+- [JPEG resize before optimization](../benchmark/results/jpeg-easy-wins-baseline-2026-08-07.md)
+- [JPEG resize after optimization](../benchmark/results/jpeg-easy-wins-final-released-2026-08-07.md)
+- [JPEG encoder and subsampling probe](../benchmark/results/purejsimage-jpeg-jit-subsampling-2026-08-07.md)
+- [cold JPEG resize](../benchmark/results/purejsimage-first-party-jpeg-resize-cold-2026-08-06.md)
+- [warm JPEG resize](../benchmark/results/purejsimage-first-party-jpeg-resize-warm-2026-08-06.md)
 
 ## PNG
 
@@ -177,10 +164,10 @@ encoder evaluates PNG filters 0-4 per row.
 
 Reports:
 
-- [large PNG resize](benchmark/results/purejsimage-adaptive-png-resize-2026-08-06.md)
-- [PNG crop and resize](benchmark/results/purejsimage-adaptive-png-crop-resize-2026-08-06.md)
-- [transparent PNG resize](benchmark/results/purejsimage-adaptive-png-alpha-resize-2026-08-06.md)
-- [100-megapixel stress](benchmark/results/purejsimage-adaptive-stress-100mp-2026-08-06.md)
+- [large PNG resize](../benchmark/results/purejsimage-adaptive-png-resize-2026-08-06.md)
+- [PNG crop and resize](../benchmark/results/purejsimage-adaptive-png-crop-resize-2026-08-06.md)
+- [transparent PNG resize](../benchmark/results/purejsimage-adaptive-png-alpha-resize-2026-08-06.md)
+- [100-megapixel stress](../benchmark/results/purejsimage-adaptive-stress-100mp-2026-08-06.md)
 
 ## GIF and cross-format conversion
 
@@ -195,7 +182,7 @@ encoding are outside the current scope.
 | Twilio MMS GIF to JPEG | 80.5 ms | 103.5 ms | 97.5 MiB | 130.9 MiB |
 | Lambda GIF logo normalization | 39.2 ms | 27.5 ms | 86.9 MiB | 94.9 MiB |
 
-See the [complete cross-format report](benchmark/results/purejsimage-phase5-first-party-cold-2026-08-06.md).
+See the [complete cross-format report](../benchmark/results/purejsimage-phase5-first-party-cold-2026-08-06.md).
 
 ## BMP
 
@@ -213,8 +200,8 @@ fixtures, and it rejected the OS/2 v1 fixture.
 
 Reports:
 
-- [PureJsImage BMP](benchmark/results/purejsimage-bmp-baseline-2026-08-06.md)
-- [Jimp BMP](benchmark/results/jimp-bmp-baseline-2026-08-06.md)
+- [PureJsImage BMP](../benchmark/results/purejsimage-bmp-baseline-2026-08-06.md)
+- [Jimp BMP](../benchmark/results/jimp-bmp-baseline-2026-08-06.md)
 
 ## TIFF
 
@@ -230,8 +217,8 @@ planar-alpha PackBits and Deflate fixtures.
 
 Reports:
 
-- [PureJsImage TIFF](benchmark/results/purejsimage-tiff-baseline-2026-08-07.md)
-- [Jimp TIFF](benchmark/results/jimp-tiff-baseline-2026-08-07.md)
+- [PureJsImage TIFF](../benchmark/results/purejsimage-tiff-baseline-2026-08-07.md)
+- [Jimp TIFF](../benchmark/results/jimp-tiff-baseline-2026-08-07.md)
 
 ## WebP
 
@@ -260,9 +247,9 @@ planes. Reproducible 4000x3000 lossy and lossless pressure fixtures gate both
 paths; compressed RIFF input and compact VP8L transform maps remain source-sized.
 
 See the
-[oracle-validated WebP report](benchmark/results/webp-oracle-validated-2026-08-08.md),
-[12 MP lossy pressure report](benchmark/results/webp-memory-lossy-2026-08-09.md), and
-[12 MP lossless pressure report](benchmark/results/webp-memory-lossless-2026-08-09.md).
+[oracle-validated WebP report](../benchmark/results/webp-oracle-validated-2026-08-08.md),
+[12 MP lossy pressure report](../benchmark/results/webp-memory-lossy-2026-08-09.md), and
+[12 MP lossless pressure report](../benchmark/results/webp-memory-lossless-2026-08-09.md).
 
 ## ICO
 
@@ -284,7 +271,7 @@ Every timing above passed metadata, dimensions, and pinned pixel validation.
 Input reads, worker startup, warmup, and validation remained outside the timed
 region.
 
-See the [complete ICO report](benchmark/results/ico-first-party-2026-08-08.md).
+See the [complete ICO report](../benchmark/results/ico-first-party-2026-08-08.md).
 
 ## AVIF
 
@@ -310,10 +297,10 @@ not a direct performance comparison.
 
 Reports:
 
-- [AVIF research baseline](benchmark/results/avif-research-baseline-2026-08-06.md)
-- [AV1 bitstream inspection](benchmark/results/avif-phase-b1-bitstream-2026-08-06.md)
-- [restricted pixel decode](benchmark/results/avif-phase-b2-restricted-decode-2026-08-06.md)
-- [common opaque photographs](benchmark/results/avif-common-opaque-420-2026-08-07.md)
+- [AVIF research baseline](../benchmark/results/avif-research-baseline-2026-08-06.md)
+- [AV1 bitstream inspection](../benchmark/results/avif-phase-b1-bitstream-2026-08-06.md)
+- [restricted pixel decode](../benchmark/results/avif-phase-b2-restricted-decode-2026-08-06.md)
+- [common opaque photographs](../benchmark/results/avif-common-opaque-420-2026-08-07.md)
 
 ## HEIF / HEVC
 
@@ -341,8 +328,8 @@ above the desired Lambda memory tier and is an explicit optimization target.
 
 Reports:
 
-- [cold iPhone HEIF/HEVC workflows](benchmark/results/heif-iphone-cold-2026-08-07.md)
-- [warm iPhone HEIF/HEVC workflows](benchmark/results/heif-iphone-warm-2026-08-07.md)
+- [cold iPhone HEIF/HEVC workflows](../benchmark/results/heif-iphone-cold-2026-08-07.md)
+- [warm iPhone HEIF/HEVC workflows](../benchmark/results/heif-iphone-warm-2026-08-07.md)
 
 ## Reproducing the benchmarks
 
@@ -374,6 +361,6 @@ npm run bench:heif:warm
 ```
 
 The harness design, validation rules, profiles, corpus manifest, and raw result
-format are documented in [benchmark/README.md](benchmark/README.md). The
+format are documented in [benchmark/README.md](../benchmark/README.md). The
 original complete Jimp baseline is in
-[benchmark/results/jimp-baseline-2026-08-06.md](benchmark/results/jimp-baseline-2026-08-06.md).
+[benchmark/results/jimp-baseline-2026-08-06.md](../benchmark/results/jimp-baseline-2026-08-06.md).

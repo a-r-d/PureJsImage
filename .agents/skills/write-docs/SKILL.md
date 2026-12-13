@@ -26,6 +26,23 @@ Codec capability tables still follow `rollout-codec-capability`. Edit
 `capabilities/manifest.json` and regenerate; do not hand-edit generated README
 codec tables, `*-codec-support.md`, or website codec matrices.
 
+## Write for a first visit
+
+Assume the reader found this exact page through a question, an error message
+or a link from a coding agent. They may never see the homepage. Start with
+their input, the result they want and the constraint that matters to them.
+Explain where PureJsImage helps and when their existing tool is a better fit.
+Tie comparisons to a specific test or a concrete deployment requirement.
+
+Give them one example they can run, a sample input and a way to check the
+output. Name the runtime and distinguish npm releases from unreleased code.
+Link directly to the relevant method, limit or troubleshooting section.
+For a short Markdown example, include enough context to use it on its own.
+
+Keep planning notes and contributor instructions in project documents.
+Review the page by following a real task from question to working result.
+Keep the detail a reader needs to make that decision or diagnose a failure.
+
 ## Voice
 
 Lead with the fact. Use short sentences. Prefer common words. Keep real format

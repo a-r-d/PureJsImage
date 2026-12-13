@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { capabilityClaims, readCapabilityManifest } from '../scripts/capability-manifest.ts'
 import type { ImageCodec } from '../src/codec.ts'
@@ -160,6 +161,19 @@ describe('generated codec capability contract', () => {
     }
   })
 
+  it('resolves local evidence links from the generated pages in docs/codecs', async () => {
+    const manifest = await readCapabilityManifest()
+    for (const { supportFile } of manifest.codecs) {
+      const directory = dirname(supportFile)
+      expect(directory).toBe('docs/codecs')
+      const page = readFileSync(supportFile, 'utf8')
+      for (const [, path] of page.matchAll(/\]\(([^):#\s]+)(?:#[^)]*)?\)/g)) {
+        if (path)
+          expect(existsSync(resolve(directory, path)), `${supportFile} → ${path}`).toBe(true)
+      }
+    }
+  })
+
   it('lists common static JPEG XL decoding with stable lossless and exact transcode', async () => {
     const manifest = await readCapabilityManifest()
     const jpegxl = manifest.codecs.find(({ id }) => id === 'jpegxl')
@@ -167,11 +181,13 @@ describe('generated codec capability contract', () => {
 
     expect(jpegxl.packageFormat).toBe('jpegxl')
     expect(readFileSync('README.md', 'utf8')).toContain(
-      '| [JPEG XL](jpegxl-codec-support.md) | Stable common static | Stable lossless, static lossy and exact transcode |',
+      `| [JPEG XL](${jpegxl.supportFile}) | Stable common static | Stable lossless, static lossy and exact transcode |`,
     )
-    expect(readFileSync('docs-astro/src/pages/codecs.astro', 'utf8')).toContain(
-      '<strong>JPEG XL</strong>',
-    )
+    const page = readFileSync('docs-astro/src/pages/codecs.astro', 'utf8')
+    expect(page).toContain('<strong>JPEG XL</strong>')
+    expect(page).toContain('<summary>JPEG XL format limits</summary>')
+    expect(page).toContain('<summary>JPEG XL memory use</summary>')
+    expect(page).not.toContain('Future WASM codec providers')
 
     const llmsGuide = readFileSync('docs-astro/public/llms.txt', 'utf8')
     expect(llmsGuide).toContain('### JPEG XL')

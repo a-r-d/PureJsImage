@@ -35,7 +35,7 @@ const usage = [
     <header class="page-hero"><div class="container">
       <p class="eyebrow"><a href="/guides/">Guides</a> · Astro</p>
       <h1>Serve Astro JPEG thumbnails without Sharp at runtime</h1>
-      <p class="page-lede">Call Astro’s <code>getImage()</code> on a static page and an on-demand page. Choose a different image service for each.</p>
+      <p class="page-lede">If Sharp works on your build machine but your Node server blocks native addons, you can keep calling Astro’s <code>getImage()</code> in both places.</p>
     </div></header>
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Astro image service"><div class="nav-group">
@@ -48,7 +48,7 @@ const usage = [
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>Set <code>image.service.build</code> to Sharp and <code>image.service.runtime</code> to a local PureJsImage service. The example below serves two JPEG sizes on Astro’s Node server with native addons disabled. Use it when you control the source photo and know which sizes you need.</p>
+          <p>For a fully static site, let Sharp generate the files at build time. For on-demand pages, <a href="#config">set <code>image.service.build</code> to Sharp</a> and <code>image.service.runtime</code> to a local PureJsImage service. The example serves <a href="#runtime">one JPEG at 160 or 320 pixels wide</a> with native addons disabled on the server.</p>
         </section>
 
         <section id="run">

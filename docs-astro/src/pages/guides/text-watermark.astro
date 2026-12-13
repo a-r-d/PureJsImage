@@ -28,7 +28,7 @@ node watermark.ts photo.jpg caption.ttf`
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>Load a font with <code>loadFont()</code> from <code>purejsimage/text</code>. Use <code>text()</code> to draw the watermark on a small PNG, then <code>composite()</code> to place it on the resized photo. For plain text without a background, call <code>text()</code> directly on the photo.</p>
+          <p>Resize the photo first so the watermark stays the same size in pixels. Load a font with <code>loadFont()</code> from <code>purejsimage/text</code> and use <a href="/api/#text"><code>text()</code></a> to draw directly on the photo. For a label with a background, <a href="#run">draw it on a small PNG</a> and use <code>composite()</code> to place it in the corner.</p>
         </section>
         <section id="run">
           <h2>Run the watermark script</h2>
@@ -51,7 +51,7 @@ node watermark.ts photo.jpg caption.ttf`
             <figcaption>Placement preview of the lower right corner. The script uses your font.</figcaption>
           </figure>
           <p>Read <code>metadata()</code> after <a href="/blog/sideways-phone-photos/">applying orientation</a> and resizing. Subtract the label size and margin from those dimensions. The script rejects a resized photo narrower than 144 pixels or shorter than 72 pixels so the margins still fit.</p>
-          <p>The zeroes in the gray pixel array make a black background. The <code>opacity</code> setting applies to the entire label, including the letters. For a batch of photos, create the PNG once and reuse its bytes with <a href="/api/#image"><code>composite()</code></a>.</p>
+          <p>The zeroes in the gray pixel array make a black background. The <code>opacity</code> setting applies to the entire label, including the letters. For a batch of photos, create the PNG once and reuse its bytes with <a href="/api/#composite"><code>composite()</code></a>.</p>
         </section>
         <section id="font">
           <h2>Replace Jimp print()</h2>

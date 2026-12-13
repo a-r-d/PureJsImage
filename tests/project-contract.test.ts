@@ -136,7 +136,7 @@ describe('package contract', () => {
       'docs-astro/src/pages/scientific/platform.astro',
       'utf8',
     )
-    const specification = readFileSync('project-spec.md', 'utf8')
+    const specification = readFileSync('docs/architecture/project-spec.md', 'utf8')
     const roadmap = readFileSync('ROADMAP.md', 'utf8')
 
     expect(packageJson.description).toBe(
@@ -164,7 +164,7 @@ describe('package contract', () => {
     expect(docsHome).toContain('documentation.support.scientificReaderCount')
     expect(docsHome).not.toContain('86.7%')
     expect(docsHome).not.toContain('87.6%')
-    expect(docsHome).toContain('6000 × 4000 baseline JPEG resize')
+    expect(docsHome).toContain('<JpegMemoryDiagram />')
     expect(docsHome).toContain('Low-memory JPEG demo')
     expect(docsHome).toContain('Measured performance across common image workflows')
     expect(readme).toContain('## Special thanks')
@@ -472,9 +472,10 @@ describe('package contract', () => {
       expect(source.startsWith('data:'), source).toBe(false)
     }
     expect(readme).toContain('docs-astro/public/assets/readme/whole-slide-viewer.jpg')
-    expect(readme.indexOf('docs-astro/public/assets/readme/whole-slide-viewer.jpg')).toBeLessThan(
-      readme.indexOf('## Choose the API for your data'),
-    )
+    const viewer = readme.indexOf('docs-astro/public/assets/readme/whole-slide-viewer.jpg')
+    expect(readme.indexOf('## Viewing large images')).toBeGreaterThan(0)
+    expect(viewer).toBeGreaterThan(readme.indexOf('## Viewing large images'))
+    expect(viewer).toBeLessThan(readme.indexOf('## Scientific datasets'))
     expect(readme).not.toContain('docs-astro/public/assets/readme/scientific-explorer.jpg')
     expect(readme).toContain('docs-astro/public/assets/readme/web-codec-speed.svg')
     expect(readme).toContain('docs-astro/public/assets/readme/web-codec-memory.svg')
@@ -547,8 +548,21 @@ describe('package contract', () => {
     )
     expect(packageJson.scripts.check).toContain('npm run comparison:check')
     expect(readme).toContain('https://purejsimage.com/tiff-comparison/')
-    expect(docsHome).toContain('href="tiff-comparison/"')
+    const summary = docsHome.slice(
+      docsHome.indexOf('<!-- library-comparison:index:start -->'),
+      docsHome.indexOf('<!-- library-comparison:index:end -->'),
+    )
+    expect(summary).toContain('href="tiff-comparison/"')
+    expect(summary).toContain('2026-11-23')
+    expect(summary).toContain('PureJsImage decoded 104 of 106 TIFF display images')
+    expect(summary).toContain(
+      '57 matched the reference pixels exactly and 47 had pixel differences',
+    )
+    expect(summary).not.toContain('<table')
+    expect(summary).not.toContain('comparison-mobile-summary')
     expect(tiffGuide).toContain('href="../tiff-comparison/"')
+    expect(comparison).toContain('href="../tiff/">TIFF demo and details')
+    expect(comparison).toContain('href="./#methodology"')
     expect(comparison).toContain('Grouped by TIFF workflow')
     expect(comparison).toContain('Not verified')
     expect(comparison).toContain('Versioned evidence')
@@ -556,22 +570,21 @@ describe('package contract', () => {
     expect(readme).toContain('PureJsImage decoded 104/106 comparable display cases')
     expect(readme).not.toContain('104/106 decoded<br>')
     expect(readme).not.toContain('0.8.0 workspace')
-    expect(docsHome).toContain(
+    expect(comparison).toContain(
       '<strong>104/106 decoded</strong><small>57 exact · 47 pixel mismatches</small>',
     )
-    expect(docsHome).toContain('Scientific and instrument imagery')
-    expect(docsHome).toContain('This table covers TIFF, OME microscopy')
-    expect(docsHome).toContain('One scientific application')
+    expect(comparison).toContain('This table covers TIFF, OME microscopy')
     expect(docsHome).toContain('assets/whole-slide-viewer-showcase.jpg')
     const benchmarkPosition = docsHome.indexOf('id="benchmark"')
     const wholeSlidePosition = docsHome.indexOf('class="section home-wsi-showcase"')
     const memoryModelPosition = docsHome.indexOf('id="memory-model"')
     const tiffComparisonPosition = docsHome.indexOf('id="tiff-library-comparison"')
-    expect(benchmarkPosition).toBeLessThan(wholeSlidePosition)
-    expect(wholeSlidePosition).toBeLessThan(memoryModelPosition)
-    expect(memoryModelPosition).toBeLessThan(tiffComparisonPosition)
-    expect(docsHome).toContain('38 at or above 40 dB PSNR')
-    expect(docsHome).toContain('Jimp uses utif2 for TIFF internally')
+    expect(benchmarkPosition).toBeGreaterThanOrEqual(0)
+    expect(benchmarkPosition).toBeLessThan(memoryModelPosition)
+    expect(memoryModelPosition).toBeLessThan(wholeSlidePosition)
+    expect(wholeSlidePosition).toBeLessThan(tiffComparisonPosition)
+    expect(comparison).toContain('38 at or above 40 dB PSNR')
+    expect(comparison).toContain('Jimp uses utif2 for TIFF internally')
     expect(tiffGuide).toContain('Decoded / comparable')
     expect(comparison).toContain(
       'benchmark snapshot at commit c341a4c68dba1e8d44b21de1ac7de3493e7d223a',
@@ -643,7 +656,9 @@ describe('package contract', () => {
     expect(demo).toContain('demo-metric-comparison')
     expect(demo).toContain('Max observed JS heap')
     expect(demo).toContain(`purejsimage@${packageJson.version}/dist/browser.js`)
-    expect(demo).toContain(`purejsimage@${packageJson.version}/dist/codec-entries/all.js`)
+    for (const format of ['jpeg', 'webp']) {
+      expect(demo).toContain(`purejsimage@${packageJson.version}/dist/codec-entries/${format}.js`)
+    }
     expect(demo).not.toMatch(/<script[^>]+src=["']https?:/)
     expect(packageJson.scripts['docs:build']).toBe('node scripts/build-docs-site.ts')
     expect(packageJson.scripts.check).toContain('npm run docs:build')
@@ -775,9 +790,12 @@ describe('package contract', () => {
       expect(llms).toContain(`\`${entry}\``)
       expect(rootTsconfig.compilerOptions.paths).toHaveProperty(entry)
     }
-    expect(llms).toContain('## Scientific application platform (alpha in 0.10.0)')
-    expect(llms).toContain('PureJsImage 0.10.0 introduces these alpha application entrypoints')
-    expect(llms).toContain('initial bounded ROI masks, statistics, histograms, line profiles')
+    const platform = llms.split('## Scientific application platform')[1]?.split('\n## ')[0]
+    expect(platform).toContain('The application APIs are alpha.')
+    expect(platform).toContain('first shipped in PureJsImage 0.10.0')
+    for (const topic of ['ROI masks', 'statistics', 'histograms', 'line profiles']) {
+      expect(llms).toContain(topic)
+    }
     expect(packageJson.exports).toHaveProperty('./scientific/node')
     expect(scientificApi).not.toHaveProperty('openGsf')
     expect(scientificApi).not.toHaveProperty('encodeGsf')

@@ -654,7 +654,7 @@ each size result. Use the [quality curves](docs-astro/src/data/quality-curves.js
 
 ### 8. Browser workers
 
-Implemented in [purejsimage/worker](browser-support.md#run-a-thumbnail-in-a-web-worker).
+Implemented in [purejsimage/worker](docs/browser-support.md#run-a-thumbnail-in-a-web-worker).
 See the [browser comparisons](benchmark/ordinary/README.md#browser-thumbnail)
 and [three-engine tests](browser-tests/image-worker.pw.ts).
 

@@ -63,7 +63,7 @@ const examples = [
     title: 'Convert an RGBA Uint8Array to PNG in Node.js',
     label: 'icon.mjs',
     code: nodeExample,
-    text: 'Each group of four bytes holds red, green, blue and alpha. These 16 bytes describe a 2 × 2 icon. Nearest neighbor keeps the edges sharp as the icon grows.',
+    text: 'Each group of four bytes holds red, green, blue and alpha. These 16 bytes describe a 2 × 2 icon. Nearest neighbor keeps its edges sharp as the icon grows.',
   },
   {
     id: 'jimp-bitmap',
@@ -87,21 +87,21 @@ export function resizeBitmap(image) {
     title: 'Read a PNG as raw RGBA pixels',
     label: 'read.mjs',
     code: decodeExample,
-    text: 'Run this after the first example. The first four bytes are the top left pixel. For RGBA8, the red byte at (x, y) is at y × stride + x × 4. Omit the format to keep the current sample type and channel count.',
+    text: 'The first four bytes are the top left pixel. For RGBA8, the red byte at (x, y) is at y × stride + x × 4. Omit the format to keep the current sample type and channel count.',
   },
   {
     id: 'resize-imagedata',
     title: 'Resize ImageData in JavaScript',
     label: 'Browser module',
     code: imageDataExample,
-    text: 'This browser example creates a two-color gradient. Both ends of the pipeline use pixels, so you can pass an empty codec list. Use a bundler that resolves npm imports.',
+    text: 'In a browser app that supports npm imports, paste this into a module to draw a two-color gradient. Both input and output are pixels, so you can pass an empty codec list.',
   },
   {
     id: 'canvas-to-png',
     title: 'Convert Canvas to a PNG Blob',
     label: 'Browser module',
     code: canvasExample,
-    text: 'Use fromCanvas() with a readable 2D HTMLCanvasElement or OffscreenCanvas. It takes a snapshot at the current backing resolution. Later drawing leaves that snapshot unchanged. A canvas containing cross-origin images needs permission to read the pixels.',
+    text: 'Use fromCanvas() with a readable 2D canvas or OffscreenCanvas. It copies the pixels at the canvas resolution, regardless of the CSS display size. Later drawing leaves the copy unchanged. Images from another site need permission to read their pixels.',
   },
 ]
 ---
@@ -113,7 +113,7 @@ export function resizeBitmap(image) {
       <div class="container">
         <p class="eyebrow">JavaScript image processing</p>
         <h1>Convert RGBA pixels to PNG and resize Canvas ImageData</h1>
-        <p class="page-lede">Pass typed arrays between your code and PureJsImage. Choose a file format only when you need a file.</p>
+        <p class="page-lede">Make a PNG from a typed array in Node.js or resize pixels in a browser without saving an intermediate file.</p>
       </div>
     </header>
     <div class="container docs-layout">
@@ -128,8 +128,13 @@ export function resizeBitmap(image) {
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>Call <code>images.fromRaw(bytes, &#123; width, height, format: 'rgba8' &#125;)</code> and then <code>.png().toBuffer()</code> to make a PNG from raw bytes. In a browser, use <code>fromImageData()</code> or <code>fromCanvas()</code> as input and <code>toImageData()</code> to draw the result.</p>
-          <p>The code examples use PureJsImage 0.21.0. Install it with <code>npm install purejsimage</code>. The round avatar option in the demo uses the development build.</p>
+          <p>For raw RGBA bytes, call <code>images.fromRaw(bytes, &#123; width, height, format: 'rgba8' &#125;)</code> and then <code>.png().toBuffer()</code> in Node.js. For a PNG or JPEG file, use <code>images.open()</code> with the matching codec.</p>
+          <ul>
+            <li><a href="#rgba-to-png">Write a PNG</a> or <a href="#png-to-rgba">read its pixels back</a> in Node.js.</li>
+            <li><a href="#jimp-bitmap">Reuse a Jimp bitmap</a> without copying the input bytes.</li>
+            <li>In a browser, use <code>canvas.toBlob()</code> for a simple PNG export. Use PureJsImage to <a href="#resize-imagedata">resize ImageData with a specific filter</a> or <a href="#canvas-to-png">resize before saving a PNG</a>.</li>
+          </ul>
+          <p>Install with <code>npm install purejsimage</code>. The code examples work with PureJsImage 0.21.0.</p>
         </section>
         <section id="try">
           <h2>Try it in your browser</h2>
@@ -145,12 +150,14 @@ export function resizeBitmap(image) {
             <output id="pixel-status" aria-live="polite">Loading the pixel demo…</output>
             <noscript>Enable JavaScript to try the demo. The recipes below work independently.</noscript>
           </div>
-          <p>Choose <strong>Round avatar</strong> to crop around the sun and clear the corners with <a href="/api/#rgba"><code>circle()</code></a>. The checkerboard shows transparency. Only the artwork goes into the PNG.</p>
+          <p>Choose <strong>Round avatar</strong> to crop around the sun and clear the corners with <a href="/api/#rgba"><code>circle()</code></a>. The checkerboard shows transparency. This option uses the development build of PureJsImage.</p>
         </section>
         {examples.map(({id,title,text,label,code})=>(
           <section id={id}>
             <h2>{title}</h2>
             <p>{text}</p>
+            {id === 'rgba-to-png' && <p>In an empty folder with Node.js 22 or later, run <code>npm install purejsimage</code>. Save the code as <code>icon.mjs</code> and run <code>node icon.mjs</code>. Open <code>icon.png</code> to see three colored squares and a transparent lower right corner.</p>}
+            {id === 'png-to-rgba' && <p>Save this as <code>read.mjs</code> beside <a href="#rgba-to-png">the icon from the first example</a> and run <code>node read.mjs</code>. The first line should show <code>256 256 1024</code> for width, height and bytes per row.</p>}
             <div class="code-window">
               <div class="window-bar"><span class="window-title">{label}</span></div>
               <button class="code-copy" type="button" data-copy={id+'-code'}>Copy</button>

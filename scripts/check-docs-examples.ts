@@ -1,0 +1,96 @@
+// After npm run build, run node scripts/check-docs-examples.ts.
+// Add --published <consumer directory> to check published examples against its
+// installed purejsimage. Development examples always use this checkout.
+import { spawnSync } from 'node:child_process'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { docsVersion, lake, pages, sample } from '../docs-astro/src/data/docs/catalog.ts'
+import { textFontFixture } from '../tests/text-font-fixture.ts'
+
+const root = resolve(import.meta.dirname, '..')
+if (!existsSync(join(root, 'dist/index.js'))) throw new Error('Run npm run build first')
+const [flag, consumer, ...extra] = process.argv.slice(2)
+if (flag !== undefined && (flag !== '--published' || !consumer || extra.length > 0))
+  throw new Error('Usage: node scripts/check-docs-examples.ts [--published <consumer directory>]')
+
+const published = consumer && realpathSync(resolve(consumer, 'node_modules/purejsimage'))
+if (published) {
+  const pkg: unknown = JSON.parse(readFileSync(join(published, 'package.json'), 'utf8'))
+  if (
+    published === root ||
+    !pkg ||
+    typeof pkg !== 'object' ||
+    !('name' in pkg) ||
+    pkg.name !== 'purejsimage' ||
+    !('version' in pkg) ||
+    pkg.version !== docsVersion
+  )
+    throw new Error(`Expected an independent install of purejsimage@${docsVersion} in ${consumer}`)
+}
+
+const inputs = new Map([
+  ['photo.jpg', readFileSync(join(root, 'docs-astro/public', sample))],
+  ['lake.jpg', readFileSync(join(root, 'docs-astro/public', lake))],
+  ['caption.ttf', textFontFixture()],
+])
+const temp = mkdtempSync(join(tmpdir(), 'purejsimage-docs-'))
+let count = 0
+let development = 0
+try {
+  const run = (label: string, code: string, unreleased = false) => {
+    const cwd = join(temp, String(++count))
+    if (unreleased) development++
+    mkdirSync(join(cwd, 'node_modules'), { recursive: true })
+    symlinkSync(
+      unreleased || !published ? root : published,
+      join(cwd, 'node_modules/purejsimage'),
+      'junction',
+    )
+    for (const [name, bytes] of inputs) writeFileSync(join(cwd, name), bytes)
+    writeFileSync(join(cwd, 'example.mjs'), code)
+
+    const result = spawnSync(process.execPath, ['example.mjs'], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 60_000,
+    })
+    if (result.error || result.status !== 0)
+      throw new Error(`${label} failed\n${result.error?.message ?? result.stderr}`)
+    const outputs = readdirSync(cwd).filter(
+      (name) => name !== 'node_modules' && name !== 'example.mjs' && !inputs.has(name),
+    )
+    if (!result.stdout.trim() && outputs.length === 0)
+      throw new Error(`${label} produced no output`)
+    for (const name of outputs)
+      if (!statSync(join(cwd, name)).size) throw new Error(`${label} wrote an empty ${name}`)
+  }
+  for (const { data, path } of pages) {
+    if (data.runtime !== 'Node.js') continue
+    if ('example' in data) {
+      run(path, data.example, data.unreleased)
+      continue
+    }
+    for (const { id, code } of data.sections) {
+      if (code !== undefined) run(`${path}#${id}`, code)
+    }
+  }
+  if (!count) throw new Error('Missing Node.js examples')
+  const target = published ? `npm ${docsVersion}` : 'checkout'
+  console.log(
+    `Passed ${count} Node.js docs examples (${count - development} on ${target}, ${development} unreleased on checkout).`,
+  )
+} finally {
+  rmSync(temp, { recursive: true, force: true })
+}

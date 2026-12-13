@@ -1,6 +1,7 @@
 ---
 import thumbnail from '../../../examples/jpeg-upload/thumbnail.ts?raw'
 import RecipeCode from '../components/RecipeCode.astro'
+import ResizeFitDiagram from '../components/ResizeFitDiagram.astro'
 import SiteLayout from '../layouts/SiteLayout.astro'
 
 const cli = `import { createImageLibrary } from 'purejsimage'
@@ -73,19 +74,23 @@ export async function handler(event: { body: string, isBase64Encoded: boolean })
   canonical="https://purejsimage.com/resize-image-nodejs/" current="guides/">
   <main id="main">
     <header class="page-hero"><div class="container">
-      <p class="eyebrow">Node.js image processing</p>
+      <p class="eyebrow">Node.js image processing · <a href="/recipes/thumbnail.md" type="text/markdown">Example in Markdown</a></p>
       <h1>Resize a JPEG in Node.js without native addons</h1>
       <p class="page-lede">Read a file or a Buffer, apply the camera orientation and make a thumbnail that fits inside 320 × 320 pixels.</p>
     </div></header>
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Thumbnail examples"><div class="nav-group">
-        <strong>On this page</strong><a href="#file">File to file</a><a href="#buffer">Buffer to Buffer</a>
-        <a href="#srcset">Responsive images</a><a href="#lambda">AWS Lambda</a><a href="#crop">Fit or crop</a>
+        <strong>On this page</strong><a href="#file">File to file</a><a href="#crop">Compare fit modes</a>
+        <a href="#buffer">Buffer to Buffer</a><a href="#srcset">Responsive images</a><a href="#lambda">AWS Lambda</a>
       </div></nav>
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>In Node.js 22 or later, register <code>jpegCodec</code> and use <code>resize()</code> with <code>fit: 'inside'</code> to preserve the aspect ratio. Write a file with <code>toFile()</code> or get a Node.js Buffer with <code>toBuffer()</code>. The default pipeline runs in JavaScript.</p>
+          <p>In Node.js 22 or later, use PureJsImage to <a href="#file">resize a JPEG file</a> or <a href="#buffer">resize an uploaded Buffer</a> in JavaScript. Call <code>autoOrient()</code> before <code>resize()</code> to turn phone photos upright. Use <a href="#crop"><code>fit: 'inside'</code></a> to keep the whole photo.</p>
+          <ul>
+            <li>Choose PureJsImage if you want to <a href="#lambda">deploy without native binaries</a> or reuse the same resize settings <a href="/guides/#browser">in a browser</a>.</li>
+            <li>If speed matters most, <a href="/blog/javascript-image-processing-benchmarks-2026/#measurements">compare the JPEG timings</a>. Sharp was fastest on both 12 megapixel inputs in our Node.js test.</li>
+          </ul>
         </section>
         <section id="file">
           <h2>Resize a JPEG file with JavaScript</h2>
@@ -93,17 +98,29 @@ export async function handler(event: { body: string, isBase64Encoded: boolean })
           <RecipeCode id="install-code" label="Terminal" code="npm install purejsimage" />
           <RecipeCode id="resize-file" label="resize.mjs" code={cli} />
           <RecipeCode id="resize-run" label="Run the script" code="node resize.mjs photo.jpg" />
-          <p>Open <code>thumb.jpg</code>. A 1200 × 800 landscape photo becomes 320 × 213. A 200 × 200 icon stays at 200 × 200. Use a fresh output path to avoid replacing a file you need.</p>
+          <p>Open <code>thumb.jpg</code>. The 1400 × 864 sample becomes 320 × 197. With <code>withoutEnlargement: true</code>, a 200 × 200 icon stays at 200 × 200. Use a fresh output path to avoid replacing a file you need.</p>
+          <p>Already using <a href="/guides/migrate-from-sharp/#preview">Sharp</a> or <a href="/guides/migrate-from-jimp/#avatar">Jimp</a>? Compare the same task in both libraries before changing your code.</p>
+        </section>
+        <section id="crop">
+          <h2>Which resize fit should I use?</h2>
+          <p>Use <code>inside</code> to keep the whole photo within a size limit. For a square avatar, use <code>cover</code> to crop from the center. PureJsImage uses <code>cover</code> by default when you set both width and height.</p>
+          <ResizeFitDiagram />
+          <p>To try it in Node.js, <a href="/fixtures/exif/orientation-1.jpg" download="landscape.jpg">download the landscape JPEG</a> as <code>landscape.jpg</code>. Replace the <code>.resize()</code> line in <a href="#file">resize.mjs</a> with the line above and run <code>node resize.mjs landscape.jpg</code>.</p>
+          <ul>
+            <li>For a subject near the right edge, add <code>position: &#123; x: 0.8, y: 0.5 &#125;</code> to the cover resize. Coordinates run from 0 to 1 from the top left after orientation. To choose a crop automatically, try <a href="/api/#smart-crop"><code>smartCrop()</code></a>.</li>
+            <li>For a 500 KB upload limit, <a href="../compress-image-before-upload/">choose a JPEG quality by file size</a>. Dimensions alone cannot guarantee a byte limit.</li>
+            <li>For decoded pixels, <a href="../raw-pixels/">create an image from an RGBA typed array</a>.</li>
+          </ul>
         </section>
         <section id="buffer">
           <h2>Resize a Buffer in memory</h2>
-          <p>Use this TypeScript function when your app already has the uploaded bytes. A Node Buffer is a Uint8Array, so you can pass it directly. The library is created once and reused across calls.</p>
+          <p>Use this TypeScript function when your app already has the uploaded bytes. Install with <code>npm install purejsimage</code>, then pass a Node Buffer directly to <code>await thumbnail(buffer)</code>. It returns a JPEG Buffer that you can send as <code>image/jpeg</code>.</p>
           <RecipeCode id="resize-buffer" label="thumbnail.ts" code={thumbnail} />
           <p>Keep the input available until encoding finishes. The example rejects inputs above 12 MB or 24 megapixels. Set a request size limit before reading the body into memory.</p>
         </section>
         <section id="srcset">
           <h2>Generate responsive images and a WebP srcset at build time</h2>
-          <p>Run <code>node responsive.mjs</code> beside <code>photo.jpg</code> in a fresh output folder. This writes a JPEG fallback and up to three WebP files. Use the printed list as the <code>srcset</code> of a WebP source in a picture element.</p>
+          <p>Save this as <code>responsive.mjs</code> beside the <a href="#file">sample JPEG</a> in a fresh folder. Run <code>npm install purejsimage</code> and <code>node responsive.mjs</code>. This writes a JPEG fallback and up to three WebP files. Use the printed list as the <code>srcset</code> of a WebP source in a picture element.</p>
           <RecipeCode id="resize-srcset" label="responsive.mjs" code={responsive} />
           <p>The sample is 1400 pixels wide. Asking for 1440 with enlargement disabled produces a 1400-pixel file. Use <code>1400w</code> in the markup. When two sizes produce the same width, keep one entry.</p>
         </section>
@@ -112,16 +129,6 @@ export async function handler(event: { body: string, isBase64Encoded: boolean })
           <p>This handler expects a binary JPEG request delivered as base64 in a proxy event. Compile both TypeScript files to ESM, deploy them with PureJsImage and configure your HTTP integration for binary responses. Multipart uploads need a separate parser.</p>
           <RecipeCode id="lambda-handler" label="handler.ts" code={handler} />
           <p>Base64 adds about a third to the file size. Keep the request below your service limits. For larger inputs, read the object from storage instead. For a function you can test without an HTTP gateway, <a href="/blog/sharp-aws-lambda/">build and run a thumbnail ZIP locally</a>. See <a href="../guides/#lambda">Lambda memory measurements</a> and <a href="../performance/">benchmark comparisons with Sharp and Jimp</a>.</p>
-        </section>
-        <section id="crop">
-          <h2>Choose a fit or crop</h2>
-          <p>Use a focal point when you know where the subject is. Otherwise, <a href="/api/#smart-crop"><code>smartCrop()</code></a> can pick a region from a small preview. Check the result on your own photos.</p>
-          <ul>
-            <li>For an exact square avatar, use <code>fit: 'cover'</code> and remove <code>withoutEnlargement</code> if small inputs can grow. Parts of the photo may be cropped.</li>
-            <li>For a subject near the right edge, add <code>position: &#123; x: 0.8, y: 0.5 &#125;</code> to the cover resize. Coordinates run from 0 to 1 from the top left after orientation.</li>
-            <li>For a 500 KB upload limit, <a href="../compress-image-before-upload/">choose a JPEG quality by file size</a>. Dimensions alone cannot guarantee a byte limit.</li>
-            <li>For decoded pixels, <a href="../raw-pixels/">create an image from an RGBA typed array</a>.</li>
-          </ul>
         </section>
       </article>
     </div>

@@ -24,7 +24,7 @@ node try.ts`
     <header class="page-hero"><div class="container">
       <p class="eyebrow"><a href="/guides/">Guides</a> · Node.js</p>
       <h1>Resize images in Nifra with JavaScript</h1>
-      <p class="page-lede">Serve a local photo at the width a page needs. Let Nifra handle the request and PureJsImage resize the pixels.</p>
+      <p class="page-lede">Serve a local JPEG or PNG at the width your page needs. Return WebP when the browser requests it, without a native addon or WebAssembly.</p>
     </div></header>
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Nifra image guide"><div class="nav-group">
@@ -38,7 +38,8 @@ node try.ts`
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>Pass a custom <code>ImageBackend</code> to Nifra’s <code>createImageHandler()</code>. Mount it at <code>/_image</code> and point <code>selfHostedLoader()</code> at the same path. This Node.js example reads local JPEG and PNG files and can return WebP without a native image addon or WebAssembly codec.</p>
+          <p>Pass the <a href="#route">PureJsImage backend</a> to Nifra’s <code>createImageHandler()</code>. Mount it at <code>/_image</code> and point <code>selfHostedLoader()</code> at the same path. A request for <code>/_image?src=/photo.jpg&amp;w=320</code> then reads <code>photos/photo.jpg</code> and returns a thumbnail up to 320 pixels wide.</p>
+          <p>Use this route for public files on disk. If a client sends JPEG bytes in a POST request, <a href="/guides/image-endpoints/#handler">handle the upload body</a> instead.</p>
         </section>
 
         <section id="run">
@@ -91,7 +92,7 @@ node try.ts`
             <li><strong>413</strong> · Check the original file against the limits of 2,000,000 bytes, 4,000,000 pixels and one frame. A two-frame PNG also triggers this error. Asking for a smaller thumbnail cannot bypass these limits.</li>
             <li><strong>415</strong> · Check that the file is a supported still JPEG or PNG. WebP is an output only in this example.</li>
           </ul>
-          <p>Test <a href="/exif-orientation-test/#compare">mirrored and rotated JPEGs</a> before serving phone photos. For a route that accepts an upload directly, see <a href="/guides/image-endpoints/">JPEG thumbnail endpoints</a>.</p>
+          <p>Test <a href="/exif-orientation-test/#compare">mirrored and rotated JPEGs</a> before serving phone photos.</p>
         </section>
       </article>
     </div>

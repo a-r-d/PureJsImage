@@ -1,15 +1,62 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro'
+
+const converter = `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>JPEG to WebP</title>
+<label>Choose a JPEG <input type="file" accept="image/jpeg" disabled></label>
+<a hidden download="photo.webp">Save WebP</a>
+<output aria-live="polite">Loading PureJsImage…</output>
+<script type="module">
+  import { createImageLibrary } from
+    'https://cdn.jsdelivr.net/npm/purejsimage@0.21.0/dist/browser.js'
+  import { jpegCodec } from
+    'https://cdn.jsdelivr.net/npm/purejsimage@0.21.0/dist/codec-entries/jpeg.js'
+  import { webpCodec } from
+    'https://cdn.jsdelivr.net/npm/purejsimage@0.21.0/dist/codec-entries/webp.js'
+
+  const images = createImageLibrary([jpegCodec, webpCodec])
+  const input = document.querySelector('input')
+  const link = document.querySelector('a')
+  const status = document.querySelector('output')
+  input.disabled = false
+  status.value = ''
+  input.onchange = async () => {
+    const file = input.files[0]
+    if (!file) return
+    if (link.href) URL.revokeObjectURL(link.href)
+    link.hidden = true
+    input.disabled = true
+    status.value = 'Converting…'
+    try {
+      const image = await images.open(file, {
+        limits: { maxInputBytes: 12_000_000, maxPixels: 24_000_000 },
+      })
+      const blob = await image.autoOrient()
+        .resize({ width: 800, withoutEnlargement: true })
+        .webp({ quality: 82 }).toBlob()
+      link.href = URL.createObjectURL(blob)
+      link.hidden = false
+      status.value = blob.size + ' bytes'
+    } catch {
+      status.value = 'Try a smaller JPEG.'
+    } finally {
+      input.disabled = false
+    }
+  }
+</script>
+</html>`
 ---
 
-<SiteLayout title="Browser demo | PureJsImage" description="Open TIFF, BigTIFF, GeoTIFF, OME-TIFF, and whole-slide images locally in your browser. Drop a file or load a public example to inspect, pan, and zoom." canonical="https://purejsimage.com/demo/" bodyClass="demo-page" current="demo/" skipLabel="Skip to image workspace" openGraph={{"title":"PureJsImage browser TIFF viewer","description":"Drop a TIFF into a local browser viewer, or open a public GeoTIFF example and inspect it without an upload.","url":"https://purejsimage.com/demo/"}}>
+<SiteLayout title="View and convert images in your browser | PureJsImage" description="Open a TIFF, zoom in and save a PNG clip, or resize a JPEG and download it as WebP. Your images stay in your browser. Copy a working HTML example." canonical="https://purejsimage.com/demo/" bodyClass="demo-page" current="demo/" skipLabel="Skip to image workspace" openGraph={{"title":"PureJsImage browser image viewer and converter","description":"Open a local image or a public GeoTIFF sample. Zoom in, save a PNG clip or convert the file in your browser.","url":"https://purejsimage.com/demo/"}}>
 <main id="main">
     <section class="demo-intro">
       <div class="container demo-intro-row">
         <div>
-          <p class="eyebrow">Browser image viewer + converter</p>
-          <h1 id="workspace-title">Open an image. Choose what to do.</h1>
-          <p>View any supported image with pan and zoom, or switch to Convert and create JPEG, PNG, WebP, AVIF, TIFF, and other first-party output. The selected mode never changes when you choose a file.</p>
+          <p class="eyebrow">PureJsImage browser demo</p>
+          <h1 id="workspace-title">View and convert images locally</h1>
+          <p>Drop a file to zoom in and save a PNG clip. Choose <strong>Convert</strong> to resize it or change formats. Building your own converter? <a href="#webp-example">Copy the HTML example</a>.</p>
         </div>
         <p class="demo-local-summary"><strong>No server upload</strong><span>Your files stay in this tab. Public samples load from their named source only when you click Open here.</span></p>
       </div>
@@ -22,7 +69,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
             <label class="demo-drop-zone" id="demo-drop-zone" for="demo-file">
               <input class="demo-file-input" id="demo-file" type="file" accept="image/*,.avif,.btf,.ico,.jp2,.j2c,.j2k,.svs,.tf2,.tf8,.tif,.tiff">
               <span class="demo-drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v5h14v-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg></span>
-              <span><strong>Open or drop a weird image</strong><small>TIFF, BigTIFF, OME-TIFF, SVS, or another supported image</small></span>
+              <span><strong>Open or drop an image</strong><small>JPEG, PNG, WebP, TIFF, BigTIFF, OME-TIFF, SVS and more</small></span>
               <span class="button small" aria-hidden="true">Choose file</span>
             </label>
 
@@ -217,7 +264,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
                 </button>
                 <button id="demo-mode-convert" class="demo-mode-button" type="button" role="tab" aria-selected="false" aria-controls="demo-convert-panel">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3m3 3-3 3M17 17H6l3 3m-3-3 3-3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>
-                  <span><strong>Convert</strong><small>Transform and encode an output</small></span>
+                  <span><strong>Convert</strong><small>Resize, rotate or change formats</small></span>
                 </button>
               </div>
 
@@ -265,7 +312,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
                 <div class="demo-viewer-empty" id="demo-viewer-empty">
                   <span aria-hidden="true"><svg viewBox="0 0 48 48"><title>Image placeholder</title><path d="M9 8h30v32H9zM9 31l8-8 7 7 5-5 10 10M31 18h.1" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"/></svg></span>
                   <h3>Drop a file or open an example</h3>
-                  <p>The viewer decodes the visible region locally for any supported image. Drag to pan, scroll to zoom, or choose a TIFF page or pyramid level.</p>
+                  <p>Try the JPEG 2000 photograph in the sample library. Select Open here, drag to pan and scroll to zoom. Choose Save visible clip to download the part you see.</p>
                 </div>
                 <div class="demo-viewer-loading" id="demo-viewer-loading" role="status" aria-live="polite" hidden>
                   <span class="demo-spinner" aria-hidden="true"></span>
@@ -289,9 +336,9 @@ import SiteLayout from '../layouts/SiteLayout.astro'
                   <div><dt>Layout</dt><dd id="demo-viewer-storage">Not available</dd></div>
                 </dl>
                 <div class="demo-viewer-help">
-                  <strong>Navigate the source</strong>
-                  <p>Use Previous, Play, or Next for a multi-image time series. Drag to pan. Scroll, pinch, or use +/− to zoom around the pointer. <b>Fit</b> frames the image; <b>1:1</b> maps one source pixel to one CSS pixel.</p>
-                  <p>“Save visible clip” runs the current source region through the PureJsImage PNG encoder. Clips above 16 megapixels require zooming in first.</p>
+                  <strong>Explore the image</strong>
+                  <p>Use Previous, Play or Next for a time series. Drag to pan. Scroll, pinch or use +/− to zoom. <b>Fit</b> shows the whole image. <b>1:1</b> maps one source pixel to one CSS pixel.</p>
+                  <p><b>Save visible clip</b> downloads the visible region as a PNG. If the clip exceeds 16 megapixels, zoom in first.</p>
                 </div>
               </aside>
             </div>
@@ -309,7 +356,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
               <fieldset id="demo-controls" disabled>
                 <legend>Conversion options</legend>
                 <div class="demo-control-section">
-                  <div class="demo-control-heading"><span>Output</span><small>First-party encoder</small></div>
+                  <div class="demo-control-heading"><span>Output</span><small>Download format</small></div>
                   <label class="demo-field"><span>Convert to</span>
                     <select id="demo-output-format">
                       <optgroup label="Web">
@@ -355,8 +402,8 @@ import SiteLayout from '../layouts/SiteLayout.astro'
                   </div>
                 </div>
                 <div class="demo-control-section">
-                  <div class="demo-control-heading"><span>Acceleration</span><small>Explicit opt-in</small></div>
-                  <label class="demo-check"><input id="demo-wasm-enabled" type="checkbox"><span><strong>Rust/WASM JPEG decoder</strong><small>Eligible baseline JPEG input can use the optional accelerator. Other work remains TypeScript.</small></span></label>
+                  <div class="demo-control-heading"><span>Acceleration</span><small>Optional</small></div>
+                  <label class="demo-check"><input id="demo-wasm-enabled" type="checkbox"><span><strong>Rust/WASM JPEG decoder</strong><small>Try WASM for baseline JPEGs. Other files use the default JavaScript decoder.</small></span></label>
                   <p class="demo-accelerator-status" id="demo-accelerator-status">TypeScript reference selected.</p>
                 </div>
               </fieldset>
@@ -372,9 +419,9 @@ import SiteLayout from '../layouts/SiteLayout.astro'
                 </article>
 
                 <div class="demo-convert-note" id="demo-convert-empty">
-                  <p class="demo-card-kicker">Complete pipeline</p>
-                  <h3>Converted output appears here.</h3>
-                  <p>The converter reopens its own output and verifies dimensions before offering a download. Whole-slide inputs should use a visible clip rather than converting the complete base level.</p>
+                  <p class="demo-card-kicker">Preview</p>
+                  <h3>Compare your original and converted files</h3>
+                  <p>Choose an output format and click Convert. The demo checks the dimensions before you download. For a whole slide, use Save visible clip in View image to export a small region.</p>
                   <div><span>INPUT</span><i></i><span>PIXELS</span><i></i><span>OUTPUT</span></div>
                 </div>
 
@@ -389,7 +436,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
               <dl class="demo-metrics" id="demo-metrics" aria-label="Conversion measurements" hidden>
                 <div><dt>Conversion time</dt><dd id="demo-metric-elapsed">Not available</dd><small>Decode, transform, and encode</small></div>
-                <div><dt>Decode mode</dt><dd id="demo-metric-provider">Not available</dd><small>Enabled mode; selectors may fall back</small></div>
+                <div><dt>Decode mode</dt><dd id="demo-metric-provider">Not available</dd><small>WASM can fall back to JavaScript</small></div>
                 <div><dt>WASM vs TypeScript</dt><dd id="demo-metric-comparison">Not available</dd><small>Same file and settings in this tab</small></div>
                 <div><dt>Max observed JS heap</dt><dd id="demo-metric-memory">Not available</dd><small>Browser estimate at checkpoints</small></div>
                 <div><dt>Known file bytes</dt><dd id="demo-metric-known-bytes">Not available</dd><small>Input + output, not scratch memory</small></div>
@@ -408,38 +455,37 @@ import SiteLayout from '../layouts/SiteLayout.astro'
       <div class="container">
         <div class="demo-section-heading">
           <div><h2 id="log-title">Operation log</h2></div>
-          <p>Detection, directory selection, viewport reads, exports, validation, errors, timings, and available memory observations appear here.</p>
+          <p>Check the detected format, conversion times and errors. Review file names before sharing a copied log.</p>
         </div>
         <div class="demo-log-window">
           <div class="demo-log-toolbar"><div><i></i><i></i><i></i><strong>purejsimage://browser-operation</strong></div><div><button id="demo-clear-log" type="button">Clear</button><button id="demo-copy-log" type="button">Copy log</button></div></div>
           <ol id="demo-log-list" aria-live="polite" aria-label="Image operation log"></ol>
         </div>
-        <div class="callout warning demo-memory-note"><strong>What “max memory” means here.</strong> Chromium exposes an estimated current JavaScript heap size, so this demo records the maximum observed value at operation checkpoints. It is not process RSS and can miss short-lived allocations while JavaScript is running. Firefox and Safari do not expose a comparable value, so the UI says “Not exposed” instead of inventing one. Input and output file bytes are reported separately and exactly.</div>
+        <div class="callout warning demo-memory-note"><strong>How to read memory use.</strong> The demo samples the JavaScript heap in Chromium. It can miss brief peaks and excludes other browser memory. Firefox and Safari show “Not exposed”. The input and output sizes count only the file bytes.</div>
       </div>
     </section>
 
     <section class="section demo-loading" aria-labelledby="loading-title">
-      <div class="container demo-loading-grid">
+      <div class="container demo-loading-grid" id="webp-example">
         <div>
           <p class="eyebrow">Use it in a site</p>
-          <h2 id="loading-title">How this demo loads PureJsImage</h2>
-          <p>This page serves a deterministic ESM bundle generated from <code>src/browser.ts</code>, the explicit all-codec entry, and the optional JPEG WASM entry on the same repository commit. The TypeScript path remains the default; the WASM module is fetched from this site only after you enable it and submit eligible work.</p>
-          <p>For an application, install from npm and let your bundler resolve the browser export. For a quick no-build experiment, the pinned npm package is also available from jsDelivr. Raw GitHub file URLs are not used because they are not a dependable JavaScript package CDN.</p>
+          <h2 id="loading-title">Convert a JPEG to WebP with JavaScript</h2>
+          <p>Save the example as <code>index.html</code> and open it in a browser with an internet connection. It loads PureJsImage 0.21.0 from jsDelivr. The image stays on your device.</p>
+          <p>Choose a JPEG up to 12 MB and 24 megapixels or <a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">download the sample</a>. Select <strong>Save WebP</strong> for an upright image up to 800 pixels wide. The example uses JavaScript and loads only the JPEG and WebP codecs.</p>
+          <p>For an npm project, start with the <a href="/guides/#browser">browser preview function</a>. If the server limits file size, <a href="/compress-image-before-upload/">set a byte limit</a>. A quality setting alone cannot guarantee the file will fit.</p>
         </div>
         <div class="code-window">
-          <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">npm CDN · pinned release</span></div>
+          <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">index.html</span></div>
           <button class="code-copy" type="button" data-copy="demo-cdn-code">Copy</button>
-          <pre><code id="demo-cdn-code">import &#123; createImageLibrary &#125; from
-  'https://cdn.jsdelivr.net/npm/purejsimage@0.21.0/dist/browser.js'
-import &#123; allCodecs &#125; from
-  'https://cdn.jsdelivr.net/npm/purejsimage@0.21.0/dist/codec-entries/all.js'
-
-const images = createImageLibrary(allCodecs)
-const image = await images.open(file)
-const output = await image.webp(&#123; quality: 82 &#125;).toBlob()</code></pre>
+          <pre><code id="demo-cdn-code">{converter}</code></pre>
         </div>
       </div>
     </section>
   </main>
 <script is:inline src="../assets/demo-app.js" type="module"></script>
 </SiteLayout>
+<style>
+  #webp-example {
+    align-items: start;
+  }
+</style>

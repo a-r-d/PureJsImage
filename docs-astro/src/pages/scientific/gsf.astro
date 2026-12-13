@@ -3,16 +3,20 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
 ---
 
 <SiteLayout title="Read GSF AFM surface files in JavaScript | PureJsImage" description="Read and write Gwyddion Simple Field AFM and SPM height maps with native float32 samples in JavaScript and TypeScript." canonical="https://purejsimage.com/scientific/gsf/" current="scientific/">
-<main id="main"><header class="page-hero"><div class="container"><p class="eyebrow">Scientific raster format</p><h1>Read GSF AFM surface files in JavaScript</h1><p class="page-lede">Gwyddion Simple Field, usually called GSF, stores one two-dimensional float32 field with a text header. AFM and SPM software commonly use it for a height map with physical X/Y extent, offsets, and value units.</p></div></header><div class="container docs-layout"><article class="content">
-<h2>Import</h2><pre><code>import &#123; createScientificLibrary, renderScientificPlane &#125; from 'purejsimage/scientific'
-import &#123; gsfReader &#125; from 'purejsimage/scientific/readers/gsf'</code></pre>
-<h2>Minimal Node.js example</h2><pre><code>import &#123; createScientificLibrary, renderScientificPlane &#125; from 'purejsimage/scientific'
+<main id="main"><header class="page-hero"><div class="container"><p class="eyebrow">Scientific raster format</p><h1>Read GSF AFM surface files in JavaScript</h1><p class="page-lede">Gwyddion Simple Field (GSF) stores a two-dimensional grid of float32 measurements. An atomic force microscope can use this grid to record surface heights.</p></div></header><div class="container docs-layout"><article class="content">
+<section class="quick-answer" aria-labelledby="quick-answer-title">
+<h2 id="quick-answer-title">Quick Answer</h2>
+<p>Register <code>gsfReader</code> and open the <code>.gsf</code> file. Use <code>readPlane()</code> for the measured values or <code>renderScientificPlane()</code> for a shaded preview.</p>
+</section>
+<h2>Node.js example</h2><pre><code>import &#123; createScientificLibrary, renderScientificPlane &#125; from 'purejsimage/scientific'
 import &#123; createScientificPathContext &#125; from 'purejsimage/scientific/node'
 import &#123; gsfReader &#125; from 'purejsimage/scientific/readers/gsf'
 
 const science = createScientificLibrary(&#123; readers: [gsfReader] &#125;)
-const document = await science.open(await createScientificPathContext('surface.gsf'))
-const dataset = await document.openDataset(document.datasets[0].id)
+const source = await science.open(await createScientificPathContext('surface.gsf'))
+const first = source.datasets[0]
+if (!first) throw new Error('No image found')
+const dataset = await source.openDataset(first.id)
 const display = await renderScientificPlane(dataset, &#123;
   plane: &#123; displayAxes: ['x', 'y'], fixedIndices: [] &#125;,
   range: &#123; mode: 'dataset' &#125;,
@@ -20,7 +24,7 @@ const display = await renderScientificPlane(dataset, &#123;
   relief: &#123; azimuth: 315, elevation: 45, strength: 0.5 &#125;,
 &#125;)
 for await (const pixels of display.pixels) console.log(pixels.data)</code></pre>
-<h2>Minimal browser example</h2><pre><code>import &#123; createScientificLibrary &#125; from 'purejsimage/scientific'
+<h2>Browser example</h2><pre><code>import &#123; createScientificLibrary &#125; from 'purejsimage/scientific'
 import &#123; createScientificFileContext &#125; from 'purejsimage/scientific/browser'
 import &#123; gsfReader &#125; from 'purejsimage/scientific/readers/gsf'
 
@@ -28,10 +32,12 @@ const input = document.querySelector&lt;HTMLInputElement&gt;('#surface')
 const file = input?.files?.[0]
 if (!file) throw new Error('Choose a GSF file')
 const science = createScientificLibrary(&#123; readers: [gsfReader] &#125;)
-const document = await science.open(createScientificFileContext(file))
-const dataset = await document.openDataset(document.datasets[0].id)
+const source = await science.open(createScientificFileContext(file))
+const first = source.datasets[0]
+if (!first) throw new Error('No image found')
+const dataset = await source.openDataset(first.id)
 for await (const block of dataset.readPlane(&#123; displayAxes: ['x', 'y'], fixedIndices: [] &#125;)) &#123;
-  console.log(dataset.descriptor.sampleType) // float32
+  console.log(block.width, block.height, block.data)
 &#125;</code></pre>
 <h2>Supported features</h2><table><thead><tr><th>Feature</th><th>Support</th></tr></thead><tbody><tr><td>Gwyddion Simple Field 1.0</td><td>Read and write</td></tr><tr><td>Samples</td><td>Little-endian float32</td></tr><tr><td>Physical metadata</td><td>X/Y extent, offsets, units, title</td></tr><tr><td>Unknown header fields</td><td>Retained</td></tr><tr><td>Regions</td><td>Bounded row reads</td></tr></tbody></table>
 <h2>Dataset mapping</h2><p><code>XRes</code> and <code>YRes</code> become labeled spatial axes <code>x</code> and <code>y</code>. <code>XReal / XRes</code> and <code>YReal / YRes</code> become their physical steps. <code>ZUnits</code> becomes the scalar component unit. Samples remain float32.</p>

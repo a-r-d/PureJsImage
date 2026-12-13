@@ -1,268 +1,146 @@
 # PureJsImage
 
-> PureJsImage is a zero-runtime-dependency image processing library written in strict TypeScript. It provides first-party JavaScript codecs, an immutable lazy pipeline, bounded row/block processing, Node.js 22+ support, and modern-browser support.
+> Resize, crop, rotate and convert images in Node.js 22+ and modern browsers. PureJsImage uses JavaScript with no runtime dependencies. Choose it to share image code across runtimes or deploy without native binaries.
 
-This file is the compact implementation guide for coding agents and other LLM clients. It describes the public API on the current `main` branch. It is not a substitute for the checked codec capability contracts when an exact format subset matters.
+Keep Sharp if you need a specific libvips operation or your own benchmarks show it meets a speed target that PureJsImage misses. Keep Jimp if your code relies on its plugins or mutable bitmaps.
 
-## Authoritative links
+The opening examples use [npm 0.21.0](https://www.npmjs.com/package/purejsimage). Run `npm ls purejsimage` in an existing project. The reference below follows the [source checkout](https://github.com/a-r-d/PureJsImage). Check your installed exports and types before using a development feature such as `purejsimage/similarity`.
 
-- Package: https://www.npmjs.com/package/purejsimage
-- Source: https://github.com/a-r-d/PureJsImage
-- Getting started: https://purejsimage.com/guides/
-- Serve JPEGs in Astro without Sharp at runtime: https://purejsimage.com/guides/astro-image-service/
-- Resize uploads in Deno and Supabase: https://purejsimage.com/guides/deno-supabase/
-- Node-RED JPEG size limit flow: https://purejsimage.com/guides/node-red/
-- Compare perceptual hashes (development build): https://purejsimage.com/guides/find-duplicate-images/
-- EXIF orientation checker and downloadable JPEG fixtures: https://purejsimage.com/exif-orientation-test/
-- Browser Canvas and createImageBitmap orientation experiment: https://purejsimage.com/blog/browser-exif-orientation/
-- Resize images before upload in React: https://purejsimage.com/guides/react-image-upload/
-- Express, Next.js, Vercel and Cloudflare Workers JPEG endpoints: https://purejsimage.com/guides/image-endpoints/
-- Upgrade a Cloudflare Worker from PureJsImage 0.17.0 to 0.21.0: https://purejsimage.com/guides/upgrade-from-0-17/
-- Set a JPEG byte limit in webpack: https://purejsimage.com/guides/webpack-jpeg-budget/
-- Resize JPEG and PNG images in Nifra: https://purejsimage.com/guides/nifra/
-- Read and write WebP in Jimp with PureJsImage: https://purejsimage.com/guides/jimp-webp/
-- Migrate from Jimp in Node.js: https://purejsimage.com/guides/migrate-from-jimp/
-- Jimp method comparison and gaps: https://github.com/a-r-d/PureJsImage/blob/main/docs/jimp-parity.md
-- Migrate from Sharp in Node.js: https://purejsimage.com/guides/migrate-from-sharp/
-- Draw a text watermark: https://purejsimage.com/guides/text-watermark/
-- Sharp and AWS Lambda ZIP packaging: https://purejsimage.com/blog/sharp-aws-lambda/
-- EXIF orientation and sideways phone photos: https://purejsimage.com/blog/sideways-phone-photos/
-- Transparent PNG to JPEG: https://purejsimage.com/blog/transparent-png-to-jpeg/
-- Node.js thumbnails and Lambda: https://purejsimage.com/resize-image-nodejs/
-- Browser and Node.js JPEG byte limits: https://purejsimage.com/compress-image-before-upload/
-- JPEG quality and file size experiment: https://purejsimage.com/blog/jpeg-file-size/
-- Raw pixels and Canvas: https://purejsimage.com/raw-pixels/
-- API reference: https://purejsimage.com/api/
-- Ultra HDR JPEG workbench: https://purejsimage.com/hdr-surgery/
-- HDR Surgery developer guide: https://github.com/a-r-d/PureJsImage/blob/main/docs/hdr-surgery.md
-- JPEG XL encoder and decoder hub: https://purejsimage.com/jpeg-xl/
-- JPEG XL converter: https://purejsimage.com/jpeg-xl/convert/
-- Exact JPEG recompression: https://purejsimage.com/jpeg-xl/jpeg-recompression/
-- JPEG XL animation playback and creation: https://purejsimage.com/jpeg-xl/animation/
-- Progressive and selective reads: https://purejsimage.com/jpeg-xl/progressive/
-- Native precision, color and channels: https://purejsimage.com/jpeg-xl/native/
-- Measured JavaScript alternatives: https://purejsimage.com/jpeg-xl/comparison/
-- JPEG XL developer guide: https://github.com/a-r-d/PureJsImage/blob/main/docs/jpeg-xl.md
-- Whole-slide measurement demo: https://purejsimage.com/wsi/
-- Scientific Raster Explorer: https://purejsimage.com/scientific/
-- Scientific reader benchmarks: https://purejsimage.com/scientific/benchmarks/
-- Scientific application platform: https://purejsimage.com/scientific/platform/
-- Codec matrix: https://purejsimage.com/codecs/
-- Machine-readable codec capabilities: https://purejsimage.com/capabilities.json
-- TIFF guide: https://purejsimage.com/tiff/
-- Performance evidence: https://purejsimage.com/performance/
-- Sitemap: https://purejsimage.com/sitemap-index.xml
+## Find an example or a method
 
-## Choose PureJsImage when
+- [Start with a square thumbnail](https://purejsimage.com/docs/index.md)
+- [All topics and methods in JSON](https://purejsimage.com/docs/index.json). Each entry links to its HTML and Markdown. Check the version field before using a method.
+- [npm 0.21.0 signatures and defaults in JSON](https://purejsimage.com/docs/v/0.21.0/index.json)
+- [npm 0.21.0 methods and examples in one Markdown file](https://purejsimage.com/docs/v/0.21.0/api.md)
+- [resize() in Markdown](https://purejsimage.com/docs/api/resize.md) or [resize() with a visual guide](https://purejsimage.com/docs/api/resize/)
 
-Use PureJsImage when the application needs one or more of these properties:
+## Short Markdown examples
 
-- The same codec and transform API in Node.js and modern browsers.
-- No runtime dependencies, native addons, external programs, or automatically loaded WebAssembly.
-- Explicit codec registration so the application loads and accepts only selected formats.
-- Bounded row, strip, tile, or block processing instead of a source-sized RGBA bitmap where the codec permits it.
-- A lazy, immutable conversion pipeline for crop, resize, orientation, rotation, flip, flop, and encode.
-- Structured limits and stable error codes for untrusted image input.
-- Broad TIFF support, including native scientific samples, regions, OME-TIFF, GeoTIFF, and whole-slide profiles.
-- An optional first-party WASM accelerator for eligible JPEG or PNG work without replacing the TypeScript fallback.
+- [Make a JPEG thumbnail in Node.js](https://purejsimage.com/recipes/thumbnail.md)
+- [Compress a browser upload to a byte limit](https://purejsimage.com/recipes/upload.md)
+- [Resize an image in AWS Lambda](https://purejsimage.com/recipes/lambda.md)
+- [Switch from Jimp](https://purejsimage.com/recipes/jimp.md)
+- [Switch from Sharp](https://purejsimage.com/recipes/sharp.md)
 
-## Choose another library when
+## Make a JPEG thumbnail in Node.js
 
-PureJsImage is not a drop-in replacement for every image library. Keep or choose another tool when the required operation is outside the documented API:
+Run `npm install purejsimage@0.21.0`. Save [this sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg) as `photo.jpg`. Save this code as `thumb.mjs` in the same directory and run `node thumb.mjs`.
 
-- Use a drawing/compositing library for text, fonts, vector drawing, layers, arbitrary pixel mutation, and broad canvas-style composition.
-- Keep Sharp/libvips when native deployment is acceptable and its broader native operation set or measured throughput is the primary requirement.
-- PureJsImage now includes initial bounded ROI masks, statistics, histograms, line profiles, Gaussian blur, projections, deterministic connected components/object measurements, and analysis graphs. Choose a broader mature stack when the application requires broad segmentation, watershed, registration, morphology, mature particle/grain workflows, 3D mesh editing, extensive mutable matrix algorithms, or an established plugin ecosystem.
-- Keep a dedicated geospatial stack when the application depends on an established GeoTIFF projection, resampling, or map-rendering ecosystem beyond PureJsImage's public GeoTIFF model and raster APIs.
-- Use a codec with the required animation contract when later animated GIF/APNG/WebP frames or animated encoding are required. PureJsImage currently exposes only the documented still/static subsets.
-- Do not assume an unchecked item in a codec support checklist works. Recognized unsupported subsets fail with `UNSUPPORTED_OPERATION`.
-- Experimental HEIF/HEIC is explicit opt-in. HEVC/H.265 content may carry third-party patent obligations; the MIT license grants no third-party patent rights.
+```js
+import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
 
-## Install and runtime entry points
-
-```sh
-npm install purejsimage
+const images = createImageLibrary([jpegCodec])
+const photo = await images.open('photo.jpg', {
+  limits: { maxInputBytes: 12_000_000, maxPixels: 24_000_000 },
+})
+await photo
+  .autoOrient()
+  .resize({ width: 320, height: 320, fit: 'inside', withoutEnlargement: true })
+  .jpeg({ quality: 82 })
+  .toFile('thumb.jpg')
 ```
 
-The package is ESM and includes TypeScript declarations.
+The sample produces a 320 × 197 JPEG. `autoOrient()` applies the camera orientation before resizing. `inside` keeps the whole photo. For a square crop use `fit: 'cover'`. For a request body or Lambda function, see [Buffer input and output](https://purejsimage.com/resize-image-nodejs/#buffer) and [Lambda thumbnails](https://purejsimage.com/resize-image-nodejs/#lambda).
 
-Use `purejsimage/hdr` for explicit Ultra HDR JPEG and ISO 21496-1 gain-map work. `inspectGainMapImage()` inspects JPEG metadata and child ranges without decoding pixels. `openGainMapImage()` renders a selected display boost, transforms both images together, writes compound JPEG with `.jpeg()`, and writes the constrained gain-map AVIF subset with `.avif()`. `extractOriginalBase()` and `extractOriginalGainMap()` return the exact source children.
+## Compress a JPEG before uploading it in a browser
 
-Use `purejsimage/jpegxl` for explicit JPEG XL inspection and JPEG reconstruction work. `transcodeJpegToJpegXl()` transfers eligible JPEG coefficients without RGB and verifies byte-exact reconstruction. `reconstructJpegFromJpegXl()` returns the original JPEG for the checked reconstruction subset.
+Pass the selected `File` to `compressPhoto`. Use the browser entry with a bundler. JPEG quality alone cannot guarantee a file size.
 
-Node.js 22+:
+```js
+import { createImageLibrary } from 'purejsimage/browser'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { encodeToSize } from 'purejsimage/encode-to-size'
 
-```ts
-import { createImageLibrary, ImageError } from 'purejsimage'
+const images = createImageLibrary([jpegCodec])
+
+export async function compressPhoto(file) {
+  const image = await images.open(file, {
+    limits: { maxInputBytes: 12_000_000, maxPixels: 24_000_000 },
+  })
+  const photo = image.autoOrient().resize({
+    width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true,
+  })
+  const result = await encodeToSize(photo.jpeg({ quality: 90 }), {
+    maxBytes: 500_000, minQuality: 45, fallbackWidth: 640,
+  })
+  return result.data
+}
 ```
 
-Modern browsers:
+Upload the returned `Uint8Array`. If no attempt fits 500,000 bytes, handle `LIMIT_EXCEEDED`. The input byte and pixel limits apply separately. For larger jobs, [use a Web Worker](https://github.com/a-r-d/PureJsImage/blob/main/docs/browser-support.md#run-a-thumbnail-in-a-web-worker) to keep the page responsive. See [upload handling](https://purejsimage.com/compress-image-before-upload/) and [React file input](https://purejsimage.com/guides/react-image-upload/).
 
-```ts
-import { createImageLibrary, ImageError } from 'purejsimage/browser'
-```
+## Convert a transparent PNG to a JPEG
 
-Import codecs from explicit subpaths. Do not import codec implementations from the root entry.
+Register both the input and output codecs. JPEG has no alpha channel, so choose a background color. See [transparent PNG to JPEG](https://purejsimage.com/blog/transparent-png-to-jpeg/).
 
-```ts
+```js
+import { createImageLibrary } from 'purejsimage'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
 import { pngCodec } from 'purejsimage/codecs/png'
-import { webpCodec } from 'purejsimage/codecs/webp'
 
-const images = createImageLibrary([jpegCodec, pngCodec, webpCodec])
+const images = createImageLibrary([pngCodec, jpegCodec])
+const image = await images.open('input.png', {
+  limits: { maxInputBytes: 20_000_000, maxPixels: 24_000_000 },
+})
+await image.jpeg({ quality: 82, background: '#ffffff' }).toFile('output.jpg')
 ```
 
-Use every default codec only when the application genuinely accepts all of them:
+## Adapt the examples to your task
 
-```ts
+- [Read or write another format](https://purejsimage.com/codecs/). Check the input and output separately in [capabilities.json](https://purejsimage.com/capabilities.json). For animation, test timing, transparency and loop counts.
+- [Switch from Jimp](https://purejsimage.com/guides/migrate-from-jimp/) with the [Jimp method comparison](https://github.com/a-r-d/PureJsImage/blob/main/docs/jimp-parity.md), [add WebP to Jimp](https://purejsimage.com/guides/jimp-webp/) or [switch from Sharp](https://purejsimage.com/guides/migrate-from-sharp/).
+- [Read and write raw pixels with Canvas](https://purejsimage.com/raw-pixels/) or [draw a text watermark](https://purejsimage.com/guides/text-watermark/). Use a drawing library for freehand paths.
+- [Fix sideways photos](https://purejsimage.com/blog/sideways-phone-photos/), [test all eight EXIF orientations](https://purejsimage.com/exif-orientation-test/) or [check browser Canvas behavior](https://purejsimage.com/blog/browser-exif-orientation/).
+- [Choose JPEG quality](https://purejsimage.com/blog/jpeg-file-size/) and [compare memory and speed](https://purejsimage.com/performance/) on similar workloads.
+- [Browse the guides](https://purejsimage.com/guides/), [look up an API](https://purejsimage.com/api/) or query the [search index](https://purejsimage.com/search.json). Resolve `href` against `https://purejsimage.com/` for the full page. When a result has a `markdown` path, resolve it the same way to get just the example.
+
+## How a conversion runs
+
+1. Create a registry once and reuse it. Import each codec from its own subpath. `images.formats()` lists the registered formats. An unregistered input fails with `UNSUPPORTED_FORMAT`. An unsupported operation on a recognized format can raise `UNSUPPORTED_OPERATION`.
+2. `await images.open(input, options)` inspects the input and returns an image. Use `await image.metadata()` to inspect dimensions before processing pixels.
+3. Each transform returns a new image. Keep its return value. A crop after resizing uses the resized coordinates.
+4. Select an encoder, then run the work with an output method. In browsers use `File`, `Blob`, `ArrayBuffer`, `Uint8Array` or `ImageSource` and write with `toBlob()`, `toUint8Array()` or `toSink()`. Local path strings and `toFile()` require Node.js.
+
+A baseline JPEG downscale can work a few rows at a time. Progressive JPEG retains coefficients across scans. Other paths can require full frames. Set upload limits and measure memory with your actual inputs and concurrency.
+
+### Make two sizes from the same input
+
+The two pipelines below share the source. Await each output in turn to avoid running both encoders at once.
+
+```js
+import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { webpCodec } from 'purejsimage/codecs/webp'
+
+const images = createImageLibrary([jpegCodec, webpCodec])
+const source = await images.open('photo.jpg', {
+  limits: { maxInputBytes: 12_000_000, maxPixels: 24_000_000 },
+})
+const photo = source.autoOrient()
+const large = photo.resize({ width: 1600, withoutEnlargement: true }).jpeg({ quality: 82 })
+const thumb = photo.resize({ width: 320, height: 320, fit: 'cover' }).webp({ quality: 76 })
+
+const largeBytes = await large.toUint8Array()
+const thumbBytes = await thumb.toUint8Array()
+```
+
+### Register all standard codecs
+
+Use this only if the application needs every default codec. The package is ESM and includes TypeScript declarations.
+
+```js
 import { createImageLibrary } from 'purejsimage'
 import { allCodecs } from 'purejsimage/codecs/all'
 
 const images = createImageLibrary(allCodecs)
 ```
 
-`allCodecs` contains JPEG, PNG, WebP, BMP, TIFF, GIF, ICO, JPEG 2000, AVIF, and the limited JPEG XL codec. It intentionally excludes experimental HEIF/HEIC. JPEG XL operations outside their documented subset fail explicitly; explicit sequence and native APIs have separate contracts.
-
-## Scientific application platform (alpha in 0.10.0)
-
-Interchange and detector readers are individually importable from `purejsimage/scientific/readers/rpl`, `purejsimage/scientific/readers/emsa`, `purejsimage/scientific/readers/nrrd`, `purejsimage/scientific/readers/meta-image`, `purejsimage/scientific/readers/nifti`, `purejsimage/scientific/readers/npy`, `purejsimage/scientific/readers/blockfile`, `purejsimage/scientific/readers/mib`, and `purejsimage/scientific/readers/ebsd-text`.
-
-DICOM Part 10 grayscale images are available from `purejsimage/scientific/readers/dicom`. The first public subset is native uncompressed MONOCHROME1/2 Implicit or Explicit VR Little Endian, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, and JPEG 2000 lossless/lossy grayscale, with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, homogeneous multi-frame selection, Pixel Spacing, linear rescale slope/intercept metadata, and Window Center/Width presets. Stored samples are not rescaled, windowed, or inverted. Color, LUT-based presentation, other JPEG Lossless selection values, JPEG-LS, HTJ2K, DICOMweb, and series discovery remain unsupported. The reader is not validated for diagnostic use.
-
-PureJsImage 0.10.0 introduces these alpha application entrypoints. Provider and extension APIs are experimental and may change in later releases through explicit versioning. The ordinary codec pipeline remains the established npm path: the application entries do not change `resize().jpeg()` behavior, and the root entry does not load the graph runtime.
-
-Alpha package entrypoints:
-
-- `purejsimage/scientific`: portable arbitrary-axis `ScientificDataset`, scientific documents and identities, explicit reader registries, `RasterBlock`, `NumericTile`, format-independent analysis helpers, and `createImageCodecScientificReader({ descriptor, codec, limits })`. Concrete readers are separate optional entries.
-- `purejsimage/scientific/browser`: browser `File` and explicit companion-file contexts. Remote range sources use the portable `ImageSource` contract.
-- `purejsimage/scientific/node`: Node path and companion-resource adapters kept outside the browser graph.
-- `purejsimage/scientific/readers/ncem-emd` and `purejsimage/scientific/readers/velox-emd`: independently probed HDF5 dialect readers for NCEM EMD 0.2 numeric groups and Velox image, diffraction, dense-map, DPC, and complex FFT arrays.
-- `purejsimage/scientific/readers/gsf`, `purejsimage/scientific/readers/envi`, `purejsimage/scientific/readers/fits`, `purejsimage/scientific/readers/mrc`, `purejsimage/scientific/readers/cbf`, `purejsimage/scientific/readers/digital-micrograph`, `purejsimage/scientific/readers/tia-ser`, `purejsimage/scientific/readers/tia-emi`, `purejsimage/scientific/readers/tiff`, `purejsimage/scientific/readers/ome-tiff`, `purejsimage/scientific/readers/ome-zarr`, `purejsimage/scientific/readers/aperio-svs`, `purejsimage/scientific/readers/png`, `purejsimage/scientific/readers/jpeg`, `purejsimage/scientific/readers/webp`, `purejsimage/scientific/readers/bmp`, and `purejsimage/scientific/readers/jp2`: individually importable first-party reader entries. PNG, JPEG, WebP, BMP, and JP2 are low-confidence uint8 codec fallbacks; specialized readers retain precedence. Experimental HEIC remains excluded. DigitalMicrograph exposes supported rank-2 through rank-4 scalar and fixture-backed BGRA image entries as separate datasets with direct X/Y region reads and neutral higher-axis names. TIA SER exposes v528 and v544 scalar spectra, spectrum images, and image series with lazy payload reads. TIA EMI resolves numbered SER companions, adds bounded metadata, preserves complete resource identities, and applies reciprocal-space interpretation only when the EMI hint agrees with SER calibration. OME-Zarr 0.4 and 0.5 read directory-like Zarr v2 and v3 stores from a root `zarr.json`, `.zgroup`, or `.zattrs`, or a ZIP archive with that root metadata, map image multiscales, labels, and plate wells onto scientific datasets, and fetch only intersecting regular or sharded chunks, including Blosc 1 LZ4 payloads. Ordinary TIFF preserves native signed, floating-point, planar, and N-channel samples, compatible-page axes, incompatible series, and SubIFD levels; it does not infer Z/time or arbitrary-band RGB semantics, and its generic probe remains below OME-TIFF and Aperio. Selectable codec frames become separate datasets, codec-declared resolution levels remain levels inside each frame dataset, and metadata-only counts or decode scaling do not create scientific coordinates. The Aperio entry provides a secure default and `createAperioSvsReader({ limits })` for explicit WSI source, dimension, directory, region, decoded-byte, and associated-image ceilings. It exposes one calibrated pyramid dataset plus separate associated-image datasets. Enumeration records lightweight ICC presence/tag/length without fetching the payload. Format-specific helpers such as GSF encoding and ENVI classification rendering live with their reader.
-- `createDigitalMicrographReader({ limits })` configures DM3/DM4 source bytes, dataset count, dimension length, individual dataset bytes, and selected-region bytes; `digitalMicrographReader` uses documented bounded defaults.
-- `createTiaSerReader({ limits })` configures TIA SER structural metadata, element, source, dataset, selected-region, and source-read ceilings; `tiaSerReader` uses documented bounded defaults.
-- `createTiaEmiReader({ limits, ser })` configures the TIA EMI envelope, XML, metadata, companions, datasets, and delegated SER reader; `tiaEmiReader` uses documented bounded defaults.
-- `purejsimage/scientific/readers/all`: convenience entry for applications that deliberately want every standard first-party reader. Importing the base scientific entry does not link these implementations, and experimental HEIC is excluded.
-- `purejsimage/operations`: JSON-safe operation and value-type descriptors, parameter schemas, local registries, executable provider contracts, and measured provider selection.
-- `purejsimage/analysis`: ROIs, bounded result types, tile runtime, canonical graphs, immutable workspace commands, planning, execution, provenance, and project persistence.
-- `purejsimage/extensions`: explicitly installed trusted in-process extension bundles. This is not a sandbox.
-
-Reader registration and dataset selection are explicit:
-
-```ts
-import { createScientificLibrary } from 'purejsimage/scientific'
-import { gsfReader } from 'purejsimage/scientific/readers/gsf'
-import { enviReader } from 'purejsimage/scientific/readers/envi'
-import { fitsReader } from 'purejsimage/scientific/readers/fits'
-
-const science = createScientificLibrary({ readers: [gsfReader, enviReader, fitsReader] })
-const document = await science.open(context)
-const summary = document.datasets[0]
-if (!summary) throw new Error('No scientific dataset')
-const dataset = await document.openDataset(summary.id, { signal })
-```
-
-`ScientificDataset.descriptor.axes` contains arbitrary labeled axes. Plane datasets choose two `displayAxes` and provide a fixed index for every remaining axis; do not assume a universal `{ z, c, t }` shape. Native one-dimensional spectra and profiles keep one true axis, advertise `planeReads: { kind: 'none' }` plus exact `seriesReads`, and yield bounded canonical `ScientificSeriesBlock` segments without a synthetic height axis. Dataset identity combines reader ID/version, dataset ID, and available resource identities. It can use session, local-file, or remote validators before a strong content hash is available, so first display never requires hashing a multi-gigabyte source.
-
-Readers yield portable canonical `RasterBlock` bytes. `resolveNumericTileSource(dataset)` converts once to native-endian typed `NumericTile` storage for repeated computation, or selects an exactly compatible direct native tile source. Release every tile after use. Generic operations and providers must use bounded tile reads rather than materializing a full frame.
-
-Use `purejsimage/analysis` for controllers, graphs, commands, planning, execution, and primary application types. Import full result schemas from `purejsimage/analysis/results`, ROI geometry and sampling from `purejsimage/analysis/roi`, provider-facing tile/cache contracts from `purejsimage/analysis/runtime`, and persistence/migrations from `purejsimage/analysis/project`. These entries are alpha in PureJsImage 0.10.0.
-
-Source tile identity uses the complete reader ID/version, dataset ID, and all resource identities when available. Strong evidence may reuse within one runtime across reopened objects; weak evidence requires the same explicit session scope; synthetic datasets remain instance-scoped. Derived tile identity includes source, operation/version, normalized parameters, output, provider/implementation, and generation. Select a pyramid level once with `purejsimage.analysis.select-resolution-level@1`; later operations consume its calibrated single-level dataset. Threshold and Gaussian blur use the provider-aware lazy tile-kernel path; crop/slice remain coordinate views, resample/projection remain pending kernel convergence, and statistics/histogram/line profile remain result reducers. `purejsimage.analysis.connected-components@1` performs a bounded deterministic global tile scan and returns lazy uint32 labels plus a columnar per-object table without retaining a full mask or label plane.
-
-Operations are versioned JSON-safe descriptors with parameter schemas. Executable `OperationProvider` values are registered separately. The permanent strict TypeScript reference provider is always available when explicitly constructed. WASM and WebGPU analysis providers are future work; when added, selection must require exact semantic support and compare measured setup, transfer, compute, readback, and memory cost rather than follow a fixed backend ranking.
-
-Analysis graphs bind datasets, ROIs, ROI sets, and prior results through typed inputs. Use `controller.dryRun()` to validate and estimate a graph, `controller.planGraph()` to prepare a specific invocation, and `controller.executeGraph()` to start explicit cancellable execution. Provider identity, provider version, implementation version, graph hash, binding hash, invocation hash, and node provenance remain inspectable. Graph mutation uses validated commands against immutable workspace snapshots and requires the expected revision; execution never mutates the graph.
-
-Persist an `AnalysisProjectV1` with canonical graph JSON, ROI set, source references, semantic binding identities, explicit provider policy when required, creator build information, and hashes from `computeAnalysisProjectHashes()`. Migrations are explicit and versioned; never silently rewrite operation semantics. Reproducibility may be bit-exact, backend-stable, tolerance-based, or provider-pinned. Current numeric storage preserves uint64, but do not claim exact quantitative uint64 analysis above `2^53 - 1` through operation and result paths that use JavaScript numbers.
-
-Lifecycle requirements are normative:
-
-- Pass an `AbortSignal` through source reads, dry-run, planning, and execution.
-- Release every `NumericTile` and `AnalysisExecutionResult`.
-- Execution results retain consumed intermediate lazy scientific datasets and their managed bytes when downstream lazy outputs can still capture them; release the result to release those dependencies.
-- Dispose every prepared plan and `TileRuntime`.
-- Reducer working memory is lexical through `withOperationWorkingBytes()`; no caller-owned reservation release closure exists.
-- Close every `ScientificDocument` when the application is finished with its resources.
-- Configure byte budgets and bounded concurrency for network-backed or large local sources.
-
-Extensions contribute readers, value types, operations, providers, and migrations only through a local `createExtensionHost()` call. No import auto-registers code and there is no package-global mutable singleton. Every reader ID contributed by extension `acme.materials` must begin with `acme.materials/`; its other contributed IDs must begin with `acme.materials.`. Trusted extensions execute with the caller's authority. A Worker or iframe RPC boundary for untrusted extensions is future work, not a property of the current host.
-
-The current application wedge is browser-native scientific image analysis and reproducible local analysis of materials microscopy and instrument imagery: AFM, detector, diffraction, hyperspectral, and volumetric data in original vendor files without mandatory conversion. Do not claim mature SEM/TEM workflows, DM3/DM4, EDS overlays, FFT tooling, particle or grain analysis, broad segmentation, registration, morphology, 3D mesh editing, or a mature plugin ecosystem.
-
-See the complete public-import-only lifecycle example at `examples/scientific-application-platform/index.ts` and https://purejsimage.com/scientific/platform/. It is compiled and tested against a package tarball packed from the branch, not the currently published npm package.
-
-## Mental model
-
-1. `createImageLibrary(registration)` creates an immutable codec registry. Create it once and reuse it.
-2. `await images.open(input, options?)` probes registered codecs and returns a lazy `Image`.
-3. Every transform returns another immutable `Image`; transforms execute in call order.
-4. `metadata()` inspects metadata and planned dimensions without running the pixel pipeline.
-5. An encoder method such as `jpeg()`, `png()`, or `webp()` selects output.
-6. A terminal method such as `toFile()`, `toUint8Array()`, `toBlob()`, or `toSink()` executes the pipeline.
-
-There is no mutable canvas. Branching is safe because pipelines share the source but retain separate operation lists.
-
-```ts
-const source = await images.open(input)
-const large = source.resize({ width: 1600 }).jpeg({ quality: 82 })
-const thumb = source
-  .resize({ width: 320, height: 320, fit: 'cover' })
-  .webp({ quality: 76 })
-
-const [largeBytes, thumbBytes] = await Promise.all([
-  large.toUint8Array(),
-  thumb.toUint8Array(),
-])
-```
-
-## Complete common Node.js conversion
-
-```ts
-import { createImageLibrary } from 'purejsimage'
-import { jpegCodec } from 'purejsimage/codecs/jpeg'
-import { pngCodec } from 'purejsimage/codecs/png'
-import { webpCodec } from 'purejsimage/codecs/webp'
-
-const images = createImageLibrary([jpegCodec, pngCodec, webpCodec])
-
-await (await images.open('input.png', {
-  limits: {
-    maxInputBytes: 20 * 1024 * 1024,
-    maxWidth: 12_000,
-    maxHeight: 12_000,
-    maxPixels: 60_000_000,
-    maxDecodedBytes: 240_000_000,
-  },
-}))
-  .autoOrient()
-  .resize({ width: 1600, fit: 'inside', withoutEnlargement: true })
-  .jpeg({ quality: 82, background: '#ffffff', chromaSubsampling: '420' })
-  .toFile('output.jpg')
-```
-
-Register both the input and output codecs. An unregistered source format fails with `UNSUPPORTED_FORMAT`; selecting an encoder that is not registered also fails.
-
-## Complete common browser conversion
-
-```ts
-import { createImageLibrary } from 'purejsimage/browser'
-import { jpegCodec } from 'purejsimage/codecs/jpeg'
-import { pngCodec } from 'purejsimage/codecs/png'
-
-const images = createImageLibrary([jpegCodec, pngCodec])
-const image = await images.open(file) // File is a Blob
-const blob = await image
-  .autoOrient()
-  .resize({ width: 1200, withoutEnlargement: true })
-  .jpeg({ quality: 80, background: '#ffffff' })
-  .toBlob()
-
-const previewUrl = URL.createObjectURL(blob)
-```
-
-Browser input: `Blob`/`File`, `ArrayBuffer`, `Uint8Array`, or `ImageSource`. Browser output: `toBlob()`, `toUint8Array()`, or `toSink()`. Browsers cannot open arbitrary local path strings and do not expose `toFile()`.
+`allCodecs` excludes experimental HEIF/HEIC. This codec requires explicit opt-in through `purejsimage/codecs/experimental/heic`. The MIT license grants no third-party patent rights. Users and distributors, including commercial products and services, must evaluate their own licensing obligations for HEVC/H.265 content.
 
 ## ImageLibrary quick API
+
+These are selected methods and options. Import the full types from the entry point for your runtime.
 
 ```ts
 interface ImageLibrary {
@@ -276,6 +154,7 @@ interface AbortOptions {
 
 interface ImageOpenOptions extends AbortOptions {
   frame?: number
+  animated?: boolean
   resolutionLevel?: number
   tolerantDecoding?: boolean
   limits?: ImageLimitOptions
@@ -283,7 +162,8 @@ interface ImageOpenOptions extends AbortOptions {
 ```
 
 - `formats()` returns registered format names in registration order.
-- `frame` is zero-based. Animated GIF pixel output requires explicit `{ frame: 0 }`; later frames are unsupported.
+- Pass `{ frame: n }` to open a single frame of a GIF, APNG or animated WebP. Frame numbers start at zero. For APNG, opening without a frame selects the default image, which can be a separate preview.
+- Pass `{ animated: true }` to process the whole animation and write it with `gif()`, `png()` (APNG) or `webp()`. Register both the source and destination codecs. Combining `animated: true` with `frame` raises `INVALID_INPUT`.
 - TIFF `frame` selects a top-level IFD. TIFF `resolutionLevel` selects level 0 or a reduced-resolution SubIFD ordered largest to smallest.
 - Nonzero frame or resolution selections fail when the selected codec does not implement them.
 - JPEG tolerant restart/partial-scan recovery is enabled by default. Use `tolerantDecoding: false` for strict validation.
@@ -298,6 +178,8 @@ All transform methods return a new `Image`.
 - `keepIcc()` opts into compatible ICC preservation. ICC is stripped or converted by default.
 - `crop({ x, y, width, height })` uses integer coordinates in the current pipeline state. The rectangle must be in bounds.
 - `resize(options)` supports one or two dimensions.
+- `composite(overlay, options?)` places an overlay. `text(value, options)` draws text using a font loaded with `purejsimage/text`.
+- `blur()`, `sharpen()`, `grayscale()` and `modulate()` apply image effects.
 - `window({ center, width })` maps numeric grayscale samples directly to `gray8` using the explicit display window.
 - `lut({ table, format })` maps `gray8` to `gray8`, `rgb8`, or `rgba8`, or applies independent channel tables to `rgba8`.
 - `rotate(degrees, options?)` rotates clockwise. Quarter turns are exact; arbitrary angles use bilinear sampling and expand the canvas.
@@ -309,26 +191,22 @@ Spatial operations execute in call order. A crop after resize uses resized coord
 ### Resize options
 
 ```ts
-type ResizeFit = 'contain' | 'cover' | 'fill' | 'inside' | 'outside'
-type ResizeKernel = 'nearest' | 'bilinear' | 'lanczos3'
-type Background = 'transparent' | `#${string}`
+import type { ResizeOptions } from 'purejsimage'
 
-type ResizeOptions = {
-  width?: number
-  height?: number
-  fit?: ResizeFit
-  position?: 'center'
-  background?: Background
-  withoutEnlargement?: boolean
-  kernel?: ResizeKernel
+const avatar: ResizeOptions = {
+  width: 320,
+  height: 320,
+  fit: 'cover',
+  position: { x: 0.8, y: 0.5 },
 }
 ```
 
-At least one dimension is required.
+Supply a width, a height or both. The `fit`, `position` and `background` options require both dimensions.
 
 - One dimension preserves aspect ratio.
-- With two dimensions, `cover` is the default and center-crops overflow.
-- `contain` fits inside the box and pads; only center positioning is currently supported.
+- With two dimensions, `cover` is the default. It crops overflow. A focal point such as `{ x: 0.8, y: 0.5 }` works only with `cover`. Each coordinate runs from 0 to 1.
+- `contain` pads the image to fill the box. Only this mode accepts a `background`.
+- Both `cover` and `contain` default to `position: 'center'` and accept compass positions such as `'north'` or `'southeast'`.
 - `fill` uses exact dimensions without preserving aspect ratio.
 - `inside` preserves aspect ratio within maximum dimensions.
 - `outside` preserves aspect ratio while meeting both minimum dimensions.
@@ -376,16 +254,9 @@ image.tiff({
 })
 ```
 
-`encode(format, options?)` is the generic equivalent for `jpeg`, `png`, `webp`, `bmp`, `tiff`, and `avif`.
+Use `encode(format, options?)` to select an encoder by name. For example, `image.encode('jpeg', { quality: 80 })` is equivalent to `image.jpeg({ quality: 80 })`.
 
-Important boundaries:
-
-- JPEG output supports baseline and optional refinement-based progressive output.
-- PNG output is 8-bit. Node compression levels are 0 through 9; browser `CompressionStream` currently supports level 6.
-- WebP output is static lossy or lossless. Lossless WebP suits graphics and screenshots; prefer lossy WebP for photographs, or compare with PNG when exact lossless output is required.
-- BMP output is 24-bit RGB or 32-bit RGBA.
-- TIFF output is canonical Classic TIFF: little-endian, chunky 8-bit RGB/RGBA, Deflate strips, and horizontal prediction.
-- AVIF output is constrained to opaque 8-bit Main Profile YUV 4:2:0 still images with fixed quantization; GIF, ICO, JPEG 2000, and experimental HEIF/HEIC have no public pipeline encoder.
+Check the Encode field and the output limits in the Codec capability map before choosing a format. A registered decoder can read a format even when there is no encoder. The API reference lists the options for each encoder.
 
 ## Terminal output methods
 
@@ -463,6 +334,7 @@ interface ImageLimitOptions {
   maxInputBytes?: number
   maxFrames?: number
   maxAnimationPixels?: number
+  maxWebpHuffmanBytes?: number
   maxDecodedBytes?: number
 }
 ```
@@ -474,7 +346,8 @@ Defaults:
 - `maxPixels`: 268,435,456
 - `maxInputBytes`: 134,217,728 bytes
 - `maxFrames`: 1,000
-- `maxAnimationPixels`: unset by default. Caps source width × height × frames for whole GIF, APNG and WebP jobs.
+- `maxAnimationPixels` (development build) is unset by default. It caps source width × height × frames for whole GIF, APNG and WebP jobs.
+- `maxWebpHuffmanBytes` (development build) defaults to 8 MiB per frame for lossless WebP and compressed alpha Huffman tables. This budget is separate from decoded pixel bytes.
 - `maxDecodedBytes`: 1,073,741,824 bytes
 
 Every supplied limit must be a positive safe integer. Set smaller application-specific limits for untrusted uploads.
@@ -523,7 +396,7 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Primary boundary: Static 8-bit Huffman JPEG, including AVI1/MJPEG frames with omitted standard tables. The explicit purejsimage/hdr entry adds bounded SDR-base Ultra HDR XMP and ISO 21496-1 gain-map inspection, selected-boost rendering, paired transforms, and compound JPEG output with an sRGB ICC primary. HDR-base JPEG gain-map relationships, arithmetic, lossless, 12-bit, omitted nonstandard external tables, unrelated SDR/HDR synthesis, and general MPO selection remain unsupported.
 - Memory model: Ordinary decode uses incremental entropy input, bounded MCU-row baseline output, restart-aware region seeking, and scaled IDCT; progressive decode, progressive encode and coefficient transforms retain compact full-image Int16 coefficient planes. HDR inspection reads bounded metadata and validated range boundaries, and untransformed HDR composition retains bounded rows. Paired transforms retain caller-limited 8-bit base and encoded-map rasters. Transformed adapted output uses independent 32-row Float32 blocks and never retains a complete linear base or adapted Float32 image.
 - Recommended output use: Photographs and broadly compatible lossy output.
-- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/jpeg-codec-support.md
+- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/jpeg-codec-support.md
 
 ### PNG
 
@@ -534,7 +407,7 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Primary boundary: Color reduction requires 8-bit samples. No separate APNG preview encoding, sub-byte output or grayscale-alpha output without RGBA expansion.
 - Memory model: Still images use bounded scanline blocks. Adam7 retains compact requested samples. APNG adds a frame index, one RGBA canvas and storage for the largest rectangle that needs restoration. APNG encoding uses one additional canvas to find changes and compresses each rectangle separately. The still 8-bit RGB and RGBA encoder holds compressed bytes until a 257th color appears or the image ends. Lossless filter comparison can stage up to 16 MiB per candidate in addition to normal encoder storage. Color reduction retains all input frames and limits quantizer buffers to 64 MiB by default. Codec, compression and output memory are separate.
 - Recommended output use: Exact alpha, screenshots, graphics, and lossless round trips.
-- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/png-codec-support.md
+- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/png-codec-support.md
 
 ### WebP
 
@@ -545,7 +418,7 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Primary boundary: Animated frames use one RGBA canvas. VP8 frames use bilinear chroma upsampling. Compressed RIFF input and compact VP8L transform maps remain source-sized
 - Memory model: VP8 uses two macroblock rows. VP8L uses up to 4 MiB of entropy history plus scanline transform buffers. For VP8L and compressed alpha, maxWebpHuffmanBytes limits Huffman tables to 8 MiB per frame by default. Decode still retains compressed input and compact transform maps. Lossy encoding retains full YUV planes by default. The lowMemory option limits these to 144 luma rows and 72 rows per chroma plane. Both paths retain compressed output and may need a full alpha plane and alpha compression buffers for nonopaque images. Lossless encode retains one 32-bit transformed frame, a fixed maximum 4 MiB match table, and one encoded payload. Animated decode keeps one RGBA canvas. Animated encode keeps the current and previous frames and every encoded frame until the RIFF size is known.
 - Recommended output use: Use lossless WebP for graphics, interface captures, screenshots, and other repeated structure; use lossy WebP for photographs, or PNG when exact lossless photographic preservation is required. Compare sizes for the actual source because lossless WebP can be larger than PNG on photographic content. Use effort 0 for faster lossless encoding or effort 6 for the smallest output.
-- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/webp-codec-support.md
+- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/webp-codec-support.md
 
 ### BMP
 
@@ -556,7 +429,7 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Primary boundary: Common Windows and OS/2 raster subsets; no embedded JPEG or PNG
 - Memory model: Region-based row reads; RLE uses compact full-frame index storage
 - Recommended output use: Legacy Windows bitmap interoperability.
-- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/bmp-codec-support.md
+- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/bmp-codec-support.md
 
 ### TIFF
 
@@ -567,7 +440,7 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Primary boundary: Broad validated IFD-graph and strip/tile decode plus public TIFF document, lightweight tag metadata, native scientific-raster, explicit calibrated ordinary TIFF ScientificDocument, typed scientific GeoTIFF spatial references, a generated compression audit and public COG structural inspector, OME-TIFF, deterministic profile, whole-slide and explicit Aperio ScientificDocument access with configurable WSI limits, bounded HTTP-range access, and explicit scientific display-mapping APIs; structured strip, tile, Classic TIFF, BigTIFF, multi-page, and SubIFD-pyramid RGB/RGBA output; no implicit Z/time interpretation of ordinary pages without ImageJ or DigitalMicrograph evidence, inferred FEI field-of-view calibration without fixture proof, implicit display conversion for arbitrary scientific multiband data, general CMYK ICC profile classes, multi-area vendor slide composition, or alternate compression encode profiles
 - Memory model: Selected-frame, ordinary TIFF scientific-dataset, GeoTIFF, OME plane, whole-slide region, and Aperio scientific-dataset reads remain strip- or tile-bounded; IFD traversal, profile detection, and scientific document construction do not read unselected pixel segments or complete ICC payloads merely to enumerate metadata. The ordinary reader admits selected optional tag values under aggregate and per-tag byte limits and records oversized or unreadable optional metadata without blocking pixels. TIFF document options independently bound physical segment count, the raw-plus-converted segment-table construction peak, and each encoded segment before the corresponding payload read. Aperio readers use explicit source, dimension, directory, region-pixel, decoded-byte, and associated-image limits while allowing large lazy sources, and tiled regions decode sequential native-tile intersections. Direct TIFF display and raster reads preflight the aggregate live decoded segments, largest intersecting encoded segment, largest output block, and predictor scratch before segment payload reads. HTTP range reads use a bounded deduplicating LRU cache and reject resource changes. LERC, Zstandard, bit-order normalization, color conversion, prediction, raster/display output, and embedded codec pixels are bounded to the current metadata table or admitted segment set and emitted in bounded rows. JPEG 2000 reconstructs complete component state only for the current TIFF segment, not the source slide. Encoding retains compressed segment payloads until their offsets are known but never stages a full uncompressed frame.
 - Recommended output use: Broad display-image input compatibility, native ordinary scientific and GeoTIFF raster access, validated OME and whole-slide pyramids, explicit Aperio scientific documents, structurally inspected and deterministic-corpus-tested selective remote COG reads, explicit frame/pyramid selection, and structured Deflate RGB/RGBA strip, tile, BigTIFF, multi-page, and SubIFD-pyramid output.
-- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/tiff-codec-support.md
+- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/tiff-codec-support.md
 
 ### GIF
 
@@ -578,7 +451,7 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Primary boundary: One-bit transparency; frames with more than 256 colors are quantized; no interlaced output, comment writing, or disposal 3 output
 - Memory model: Decode keeps the compressed file; frame 0 alone keeps compact indices, later and animated frames share one RGBA canvas. Output keeps the current input frame, the previous frame, and the decoder canvas to choose each palette and changed rectangle.
 - Recommended output use: GIF uploads, animated GIF resizing, and small graphics or stickers.
-- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/gif-codec-support.md
+- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/gif-codec-support.md
 
 ### ICO
 
@@ -589,7 +462,7 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Primary boundary: Static icons only; no CUR, animated cursor, or embedded JPEG entries
 - Memory model: Decodes one selected entry; DIB pixels are emitted in bounded rows; output holds the input image once and resizes it to each size
 - Recommended output use: Favicon and Windows icon input and output.
-- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/ico-codec-support.md
+- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/ico-codec-support.md
 
 ### JPEG 2000 / JP2
 
@@ -600,7 +473,7 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Primary boundary: Static Part 1 JP2 decode for 1-16-bit integer grayscale, RGB, sYCC, palette, and cdef alpha images using the documented MQ-coded wavelet subset; excludes POC, packed packet headers, arithmetic-bypass and pass-termination styles, JPX/JPM, HTJ2K, animation, and encode
 - Memory model: Metadata inspection reads bounded headers only. Decode retains the compressed jp2c plus the selected-resolution component planes for one tile row, emits ordered 32-row pixel blocks, skips unrelated tiles for regions, and selects lower wavelet levels for large resize; full-resolution single-tile decode remains an explicit full-component fallback.
 - Recommended output use: Static image/jp2 uploads within the documented Part 1 subset, including common lossless and lossy grayscale, RGB, and sYCC files.
-- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/jpeg2000-codec-support.md
+- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/jpeg2000-codec-support.md
 
 ### AVIF
 
@@ -611,7 +484,7 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Primary boundary: Common still-image AVIF decode plus selected independently decodable spatial layers and animation key samples; dependent inter frames and uncommon documented AV1/ISOBMFF syntax remain explicit unsupported boundaries. Decode supports the documented compatible 8/10/12-bit monochrome, YUV 4:2:0, YUV 4:2:2, and YUV 4:4:4 syntax; alpha auxiliaries; grids; orientation; exact integer and half-integer clean apertures; spatial segmentation maps with alternate quantizer and loop-filter features; gain maps; SDR and HDR-to-SDR NCLX color conversion; compatible ICC conversion and preservation; EXIF preservation; super-resolution; film grain; and post-filters. The explicit purejsimage/hdr entry adds exact ISO gain-map inspection, extraction, caller-selected linear output for matching declared sRGB or Display P3 base and alternate primaries, paired transforms, and constrained opaque sRGB one-channel gain-map output. Cross-primary gain-map rendering remains unsupported. Ordinary constrained encode accepts gray8, rgb8, and rgba8 input, preserves nonopaque pixels with a full-range 8-bit monochrome alpha item unless a solid background is supplied, writes one single-tile reduced-still-picture av01 primary item, preserves requested EXIF and compatible RGB ICC metadata, and defaults to lossy color. The encoder searches square blocks from 4x4 to 32x32, intra predictors and transform coefficients. On graphics it can use luma and chroma palettes of two to eight colors. The lossless option reproduces the original coded 4:2:0 output.
 - Memory model: Metadata reads are bounded and all decoded RGBA is emitted in ordered 32-row blocks without a source-sized RGBA bitmap. AVIF track sample counts are checked against maxFrames before sample-table allocation. Every decoder path enforces a 64 MiB aggregate coded-payload and conservatively estimated working-state limit. Compatible opaque, single-item, filter-free AV1 frames reconstruct through two-superblock YUV, prediction, palette, and coefficient-context rings, with finalized bands copied before reuse. Layered items and animation tracks retain unselected OBUs or samples only as bounded source views; only the selected complete frame enters reconstruction, without OBU concatenation or copies. The optional WASM decoder also filters eligible 8-bit and 10-bit stills in superblock rows. For tiled frames it keeps entropy and prediction state per active tile column and shares full-width filter rows. Eligible grids reuse a decoder per active color or alpha column and stitch up to 32 rows at a time. It keeps 64 extra luma rows for neighboring filter samples and at most 72 restored luma rows for color conversion. Chroma buffers follow the subsampling. Compatible filter-free alpha auxiliaries with aligned orientation reconstruct through a synchronized second row ring. The optional WASM decoder also streams compatible filtered color and 8-bit or 10-bit alpha through two bounded row windows, including limited-range and premultiplied alpha. Compatible full-aperture 2x, 4x, and 8x resize input is box-filtered directly from bounded YUV rows before RGBA conversion. Supported clean-aperture regions convert only contributing samples; mirroring and rotation remain ordered block transforms backed by the runtime temporary store when reverse row access is required; opaque grids retain one contributing tile row, CDEF uses delayed 8-row bands, and restoration retains deblocked stripe-boundary rows plus delayed 4-row output bands. Compatible filter-free single-tile super-resolution reuses bounded upscaled luma and chroma band buffers while retaining the source chroma halo across ring reuse. Gain-map resampling retains two decoded gain rows and one aligned base block; gain-map grids inherit bounded contributing tile-row retention. Film-grain frames retain padded full-frame YUV plus bounded template and two-stripe noise buffers. The reference filtered super-resolution, rotated-alpha, grid, and multi-tile paths retain padded full-frame YUV reconstruction state; filtered super-resolution additionally retains the upscaled YUV planes. Sequential multi-tile decoders allocate entropy, transform, palette, CDEF, and skip contexts for one tile rectangle at a time and merge compact frame-wide post-filter metadata. The reference decoder retains padded full-frame native-depth YUV for filtered 10-bit and 12-bit images. The lossy encoder reuses one 64-row YUV band, its preceding boundary row, block scratch and entropy contexts along the top and left edges. Its filter search samples up to six superblocks. The lossless option retains padded full-frame YUV planes and coefficient contexts. The first nonopaque sample adds a padded full-frame byte plane for default exact alpha. With an explicit lossy alpha quality it adds one 64-row monochrome band plus a boundary row and block scratch. Both compressed payloads are retained through container writing. The explicit HDR renderer keeps aligned base and gain rows for untransformed output. Paired transforms and constrained gain-map writing use a caller-limited full-frame fallback. Encoder dimensions, pixels, estimated working bytes, and the 4096-wide single-tile boundary are checked before allocation.
 - Recommended output use: Decode common AVIF still images in Node.js and modern browsers; use the exact capability boundary for animation and uncommon AV1 syntax, and treat AVIF encoding as constrained.
-- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/avif-codec-support.md
+- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/avif-codec-support.md
 
 ### HEIF / HEIC (experimental)
 
@@ -622,7 +495,7 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Primary boundary: Experimental opt-in common intra-only HEVC still subsets plus common uncompressed stills; excluded from the default allCodecs set; auxiliary alpha including mismatched sizes and matching grids; no encoding
 - Memory model: Explicitly registered grid workflows decode requested tile rows; uncompressed stills materialize a full RGBA buffer; large compatible inputs remain explicitly measured
 - Recommended output use: Evaluate compatibility and applicable HEVC patent licensing obligations before opting in, especially for commercial distribution or services.
-- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/heif-codec-support.md
+- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/heif-codec-support.md
 
 ### JPEG XL
 
@@ -633,7 +506,7 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Primary boundary: The documented static Modular and VarDCT subsets support all eight orientations, structured color, native integer precision, high-depth and float VarDCT output, independent alpha precision, and explicit HDR display conversion. Source metadata and emitted pixel semantics are distinct: gray plus alpha expands to RGBA with RGB semantics. The explicit sequence API adds rational animation timing, frame replay, composition, streamed lossless writing and Experimental lossy animation writing. Native channel APIs preserve exact unsigned samples through the JPEG XL maximum of 31 bits in Uint32 storage, legal floating-point bit patterns, grouped shifted extra channels, black channels and matching GRAY/RGB/CMYK ICC profiles. Level 10 native and general forward VarDCT output uses a container with jxll=10; writers choose the minimum valid level from depth, dimensions, pixel count, profile size and channel metadata, and reject conflicting raw or Level 5 requests. Forward VarDCT selects Level 10 automatically for exact Modular alpha above 12 bits and accepts an explicit Level 10 request across its existing integer gray/RGB/RGBA subset. Streamed Level 10 animation uses an unbounded jxlc box instead of buffering the completed output. Explicit finite-range IEEE binary16/binary32 gray/RGB-to-RGBA16 conversion accepts integer or IEEE alpha, including associated and shifted alpha; it emits straight alpha and records source and output meaning. Profile-defined CMYK-to-RGBA8 conversion accepts straight integer or IEEE alpha and shifted black/alpha planes. Explicit GRAY/RGB/CMYK ICC-to-sRGB16 conversion accepts 8- through 16-bit integer color, mixed integer or IEEE alpha, and associated alpha; the 8-bit CMYK API still rejects associated alpha. Native planes with shifts 0 through 3 can be written across multiple 1024-pixel Modular groups. Ordinary native Modular decoding accepts legal JPEG XL floating-point fields, including the independently checked 24-bit/8-exponent and 16-bit/4-exponent layouts, as finite Float32 rows. Integer gray/RGB with floating alpha emits normalized rgbaf32. Alpha may use unsigned depths through 31 bits. Opaque unsigned color through 31 bits retains exact gray32/rgb32 samples and depth on re-encode. Integer color with wide or floating alpha uses normalized Float32 and reports precision loss. Wider integer VarDCT display remains unsupported. The ordinary pixel pipeline converts supported GRAY and RGB ICC integer samples through 16 bits to sRGB, including gray plus alpha, mixed integer alpha precision, associated alpha and the checked constant 2x shifted alpha case. High-depth conversion emits full-range sRGB16 and straight alpha. Lossless ordinary JPEG XL encoding preserves explicitly retained matching GRAY/RGB ICC profiles for integer and Float32 samples. Equal expanded gray-alpha RGB channels fold back to native grayscale; unrelated RGB samples cannot use a GRAY profile. Explicit ordinary structured SDR conversion supports linear, gamma, BT.709, P3 and Rec. 2020 color through 16-bit integer precision, including mixed and associated alpha. Relative custom white points and primaries also convert to sRGB at 8- through 16-bit precision. Structured samples remain native by default. Ordinary static full-canvas Modular IEEE binary16/binary32 gray and RGB input emits grayf32, rgbf32 or rgbaf32 rows, retaining finite signed values, subnormals and highlights. Mixed integer or IEEE alpha can be preserved or straightened; gray alpha expands to RGB. Explicit pixel-format range conversion supports integer output. Float source color is preserved by default. Explicit colorOutput: srgb converts structured SDR binary16/binary32 gray and RGB to straight sRGB16, including integer or IEEE alpha, linear, gamma, BT.709, sRGB, P3, Rec. 2020 and relative custom chromaticities. Associated color is straightened before source samples are clipped to [0,1]; converted gamut values are clipped at the SDR output boundary. Float ICC conversion supports GRAY curves and RGB matrix/TRC, mAB, LUT8 and LUT16 A2B0 profiles. RGB legacy LUT XYZ conversion is independently qualified against LittleCMS. Structured PQ/HLG/linear HDR supports relative custom primaries; source-primary linear output retains highlights and tone-mapped output uses sRGB8. Nonrelative custom conversion and profiles without supported HDR transfer metadata remain unsupported. Explicit PQ/HLG or linear HDR output supports sRGB, Display P3 and Rec. 2020 primaries: linear-float retains source primaries and highlight headroom, while tone-map-srgb uses 203-nit reference white and source-gamut Reinhard mapping. Native Modular float composition precedes ICC conversion or HDR tone mapping. Lossless ordinary JPEG XL encoding accepts grayf32/rgbf32/rgbaf32, retains finite binary32 sample bits and associated alpha, and preserves matching embedded GRAY/RGB profiles through keepIcc. GRAY ICC plus alpha folds equal expanded RGB channels back into native grayscale when re-encoding. Other conversion profile families remain unsupported. Ordinary static full-canvas Modular CMYK uses integer color and black through 16 bits with a supported embedded mft2 A2B0 ICC profile. It emits straight sRGB8 or sRGB16 rows, including mixed integer/IEEE alpha, associated alpha and the checked constant 2x black/alpha grids. Selected composed CMYK frames use source-domain native planes before supported mft2 ICC conversion, including cropped layers, references and associated IEEE alpha. Animation requires an explicit displayed-frame index. Ordinary native Modular CMYK with a supported embedded mft2 A2B0 profile accepts unsigned C/M/Y/black through 31 bits or legal floating samples. It emits straight sRGB8/16 with mixed or associated alpha. Floating black is supported. Source CMYK preservation requires native extraction. Other CMYK profile families remain unsupported; constant 2x black/alpha grids retain their earlier independent rendered qualification. Other non-alpha extra channels and nonrelative custom-color conversion remain unsupported. Native extraction is separate from rendering; raw layers reconstruct patch and progressive dependencies; uncommon display layouts remain explicit errors. Stable static forward VarDCT encoding supports integer gray/RGB/RGBA, exact straight alpha with lossy replacement of fully transparent color samples, DCT8 with effort-5/7/9 Hornuss and rectangular half-block choices, local chroma-from-luma, adaptive quantization, and optional two-pass output. Ordinary grayf32/rgbf32/rgbaf32 output defaults to bit-exact lossless binary32 in a Level 10 container. Explicit lossy mode rounds color mantissas in Modular coding while preserving Float32 storage and exact alpha. This mode has no progressive passes and no perceptual quality equivalence claim. Float32 animation writing and selected HDR XYB VarDCT frame rendering are supported. HDR reference composition uses linear color before the output transfer curve. Forward integer VarDCT writing accepts HLG, relative custom chromaticities, associated alpha and nondefault intensity targets. Eligible regular effort-7/9 opaque standard-sRGB RGB8/RGBA8 photos with more than 2,048 visible colors can also select 32x32, 16x32 and 32x16 DCT at distance 2 or above when 4x4-block context fits and optional working storage is available. This photo policy has no pixel-count window. Other larger DCT and AFV choices and Gaborish remain unsupported by the forward writer. Residual-scaled edge-preserving restoration is available for opaque standard-sRGB gray/RGB at effort 5/7/9 and distance 2 or above when most blocks need filtering. Exact JPEG reconstruction accepts checked one- or three-component 8-bit Huffman baseline and progressive JPEGs, orientation absent or 1, and absent or independently checked sRGB profile signaling. Native re-encode inherits depths and luminance metadata; storage conversion retains luminance fields, while explicit HDR-to-SDR conversion replaces incompatible signaling. Display-window and LUT re-encode cannot inherit source color meaning. Explicit sessions support embedded previews and selective XYB VarDCT DC/pass output for 8- or 16-bit SDR RGB, 16-bit linear or PQ RGB, and straight or associated integer alpha through 16 bits in global or grouped native planes, including a 2x shifted alpha grid. Grouped alpha dependencies may read HF and later AC passes before an early color stage; global Squeeze requires every alpha group. Other dependencies use declared complete static fallbacks or strict rejection; unavailable native stages are errors. Forward lossy distance remains 0.25 through 25; quantized AC magnitudes above 4095 are explicit unsupported-operation errors. Ordinary XYB VarDCT binary16/binary32 and checked custom floating color metadata emits Float32 rows; floating alpha is preserved. Selective progressive float stages retain their declared static fallback. Slow effort 9 retains effort 7 tools and adds complete AC iteration, RGB strategy, luma-context, cone-frame and exhaustive advanced Modular DC alternatives, gated by effort rather than image area or channel count. Lossless effort 9 uses effort 7 search policy.
 - Memory model: The pixel encoder retains full input and accounts for owned backing buffers before allocation through maxWorkingBytes, defaulting to maxDecodedBytes (1 GiB by default). Optional DCT32 and 16x32/32x16 photo selection uses bounded source tiles and transform scratch plus staged block maps, precision and compact DC arrays. It adds no full source-sized XYB or AC cache. All optional storage is admitted before changing the original geometry; allocation-limit failure keeps the preceding transform path and cancellation releases optional state. It adds encoding work. It includes candidates, entropy state, writer growth and sections. Optional effort-7 denser prediction training retains the previous complete group and uses up to 262,144 deterministic positions per plane, with the original 256-leaf and depth-16 bounds. Group-local training and entropy scratch count against maxWorkingBytes; ties or optional allocation-limit failure keep the previous complete stream. This adds encoding work without another source-sized input bitmap. Optional effort-7 per-histogram layout search reuses the learned tree and retains one additional bounded group of packed residuals plus small histogram scratch; working or output allocation-limit failures retain the prior stream. Optional effort-7 reversible color search reserves at most 394,240 bytes of sample scratch and one additional bounded group of planar samples and entropy state. It retains the ordinary stream when optional search exceeds working storage. Forward VarDCT retains compact DC/control planes and reuses group-local AC storage; progressive output reuses quantized candidates across passes; caller input, sink storage and JavaScript object overhead are separate. maxOutputBytes bounds encoded output including metadata, up to 128 MiB. Explicit session DC preview retains compact LF state and restoration bands without full-resolution color working planes; early alpha retains its complete native plane. Grouped-alpha DC plans report full native alpha storage plus DC restoration; locating AC alpha retains one temporary color coefficient group and the required HF metadata. Spatial alpha transforms require all alpha groups even for a color viewport. Pass and final VarDCT stages retain full output; common 8-bit sRGB uses bounded restoration bands. High-depth, float and compositing paths retain full working planes. JPEG-derived decode uses compact coefficients and bounded component rows. Exact grayscale transcode temporarily allocates one zero coefficient plane for two unused VarDCT channels and accounts for it in managed peak bytes and maxDecodedBytes. Grouped Modular palettes without spatial prediction retain global tables and intersecting bands. Global Squeeze, spatial Palette prediction and shifted prefix layouts use compact full-frame channel planes with explicit planner fallback reporting. Large VarDCT scratch and dequantization tables are allocated only for strategies present; preflight reserves geometry-compatible large transforms. ICC and metadata have separate limits. Ordinary ICC and high-depth structured SDR conversion modify emitted rows without an additional frame; conservative color-table storage is reserved from maxDecodedBytes before native working allocation and included in planner estimates. Sequence decoding retains a full canvas, the current layer and up to four references, with cumulative replay-work limits and no decoded sequence cache. Native planar writing emits bounded 1024-pixel AC group sections, puts shift-3 planes in DC group sections, and preserves encoded sample grids. The caller retains input planes and the writer retains compressed sections until output assembly. Independent unshifted native Modular groups decode intersecting crop bands without retaining full source channel planes. Global transforms, shifted extras, dependent groups and composition retain their declared native-plane or canvas/reference fallbacks. Output rows and color tables are reserved before decoding. Native integer/float encoding stages planar samples and retains compressed sections and output assembly within configured budgets. Normalized and upsampled selected extras, output rows and CMYK ICC tables are reserved before native allocation. Structured float SDR conversion reserves 4 KiB for matrix construction and scratch; it evaluates float transfer functions directly without image-sized lookup tables. There is no additional full rendered output bitmap. Float ICC tables and HDR scratch are reserved before native allocation. Float-preserving ordinary encoding stages planar binary32 bits once and retains native compressed sections and assembled output; it enforces maxWorkingBytes and maxOutputBytes before consuming rows. Composed native float and CMYK decoding uses the sequence canvas/reference budget and cumulative replay limit, then converts output rows without a second full rendered bitmap. Optional regular effort-7 RGBA8 artwork search through 1,048,576 pixels retains full Modular candidate planes and compressed sections, plus a full RGBA8 normalization copy for nonzero fully transparent colors or eligible opaque palette-edge quantization. The latter uses at most 2,048 colors and three 4,096-slot typed lookup arrays, all within maxWorkingBytes. The previous Modular winner is retained while the optional quantized candidate runs. Classifier, normalization and candidate storage share one maxWorkingBytes scope; only winning output escapes, and optional storage-limit failure retains the previous complete stream. This search adds encoding work. Optional effort-7 learned palette search retains the complete previous group candidate while evaluating bounded group-local training and entropy scratch. Only smaller output escapes; losing candidates are released before later searches and working-limit failures keep the previous complete stream. The same bounded search evaluates the three existing reordered RGBA8 palettes at effort 7, through 1,048,576 pixels with no delta colors. Each extra search keeps all prior ordered variants as a complete size floor and retains them on optional working-limit failure. It adds group-local training and entropy scratch and encoding work.
 - Recommended output use: Use native pipelines when the target can preserve source precision and color. Request supported GRAY/RGB ICC or structured SDR conversion with colorOutput: srgb; high-depth conversions emit sRGB16. Custom white points and primaries require relative intent. Ordinary static CMYK converts supported profiles to sRGB, with integer or IEEE alpha. Static IEEE float input preserves source samples; use explicit convertPixelFormat with a finite range before integer encoding, or request structured SDR colorOutput: srgb for straight sRGB16. Use native extraction for other supported layouts. Pixel-lossless encoding preserves samples; exact JPEG transcode preserves eligible original bytes. Use onlyIfSmaller when JPEG output size is a hard requirement. The approved M7 checks cover 240 SDR source families at up to 2 MP, eight fixed original-size cases, and separate HDR and transparent classes. Lossless passes its reviewed compression gates. The documented static lossy subset is Stable after the finite visual-defect, compression, interoperability and resource qualification. Missing or reference-limited quality comparisons remain unscored. Lossy animation remains Experimental. Distance controls quantization without guaranteeing a perceptual score.
-- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/jpegxl-codec-support.md
+- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/jpegxl-codec-support.md
 
 ### Radiance HDR / RGBE
 
@@ -644,7 +517,7 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Primary boundary: Radiance RGBE pictures with standard scanline RLE or legacy scanlines; no XYZE or color-correction pipeline
 - Memory model: Common Y-major decode and all encode paths use bounded scanline storage; uncommon X-major input uses a compact source-sized RGBE transpose buffer, and region access retains one numeric offset per source scanline
 - Recommended output use: Radiance environment maps and other RGBE interchange where native HDR samples must remain floating point.
-- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/hdr-codec-support.md
+- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/hdr-codec-support.md
 
 ### QOI
 
@@ -655,7 +528,7 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Primary boundary: Complete QOI Specification v1 RGB and RGBA still images
 - Memory model: Sequential decode and encode use bounded row blocks plus the fixed 64-entry QOI index
 - Recommended output use: Simple lossless RGB or RGBA interchange.
-- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/qoi-codec-support.md
+- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/qoi-codec-support.md
 
 ### Netpbm and PFM
 
@@ -666,7 +539,7 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Primary boundary: Single-image PBM, PGM, PPM, standard PAM grayscale/RGB tuples, and Netpbm PFM convention
 - Memory model: Header parsing is capped and integer decode and encode use bounded rows; PFM decode uses bounded rows while PFM encode retains one float frame to reverse top-down input into the required bottom-to-top raster
 - Recommended output use: Portable anymap interchange, simple test fixtures, and native float32 PFM data.
-- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/netpbm-codec-support.md
+- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/netpbm-codec-support.md
 
 ### TGA / TARGA
 
@@ -677,7 +550,7 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Primary boundary: Uncompressed and RLE color-mapped, truecolor, and grayscale TGA still images; no interleaving or developer-area metadata
 - Memory model: Uncompressed decode and all encode paths use bounded rows; RLE decode retains compact packet state per source row, and palettes are bounded by the declared color-map length
 - Recommended output use: Legacy TGA still-image interchange.
-- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/tga-codec-support.md
+- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/tga-codec-support.md
 <!-- capabilities:llms:end -->
 
 ## TIFF, scientific rasters, and whole-slide images
@@ -801,9 +674,9 @@ Concept mapping:
 - horizontal mirror -> `flop()`
 - vertical mirror -> `flip()`
 - rotate -> `rotate(degrees, { background })`
-- MIME-based output plus quality -> explicit `jpeg({ quality })`, `png()`, `webp()`, `bmp()`, or `tiff()` followed by a terminal method
+- MIME-based output plus quality -> choose the matching encoder and call a terminal method such as `toUint8Array()`
 
-Choose PureJsImage over Jimp for codec conversion, explicit limits, browser/server parity, lower dependency count, and bounded-memory pipelines. Keep Jimp when the application needs its mutable bitmap, text/fonts, drawing, blit/composite, color manipulation, per-pixel callbacks, or plugins. There is no replacement API for those operations in PureJsImage.
+Use the Jimp method comparison linked above to check individual operations. For example, a text watermark can use `text()` with a loaded font. Existing Jimp bitmap fonts, mutable bitmap edits, plugins and pixel callbacks need separate migration work.
 
 ## Replace Sharp
 
@@ -833,13 +706,13 @@ Concept mapping:
 - metadata -> `metadata()`
 - `rotate()` with no angle -> `autoOrient()`
 - `extract({ left, top, width, height })` -> `crop({ x: left, y: top, width, height })`
-- resize `fit` -> the same fit names where supported; PureJsImage position is currently center only
+- resize `fit` -> check the resize options above for gravity, padding and focal points
 - `flop()` -> `flop()`; `flip()` -> `flip()`
-- encoder selection -> `jpeg()`, `png()`, `webp()`, `bmp()`, or `tiff()`
+- encoder selection -> call the registered encoder by name, for example `jpeg()`
 - `toBuffer()` -> `toBuffer()` or portable `toUint8Array()`
 - `toFile(path)` -> `toFile(path)`
 
-Choose PureJsImage when native binaries are unacceptable, a modern-browser path is required, zero runtime dependencies matter, or bounded-memory TypeScript behavior is the priority. Keep Sharp when native libvips deployment is acceptable and the workflow needs operations PureJsImage does not expose, such as compositing, blur/sharpen, richer color adjustment, more animated-image behavior, broader output controls, or native throughput. Benchmark the actual workload; this guide does not claim PureJsImage is universally faster.
+Compare the actual output of overlays, blur, sharpening and color adjustments before switching. Method names can match across libraries even when options and pixels differ. Keep Sharp for workflows that depend on specific libvips behavior or throughput, and benchmark your own inputs.
 
 ## Replace image-js
 
@@ -882,3 +755,124 @@ Before emitting PureJsImage code, an LLM should verify all of the following:
 - A terminal output method is present.
 - Unsupported animation, encoder, color, scientific, or codec subsets are not silently promised.
 - The exact codec checklist or `capabilities.json` was consulted for unusual files.
+
+## Examples for specific environments
+
+- [Run JPEG endpoints in Express, Next.js, Vercel or Cloudflare Workers](https://purejsimage.com/guides/image-endpoints/) or [upgrade a Cloudflare Worker from 0.17.0 to 0.21.0](https://purejsimage.com/guides/upgrade-from-0-17/).
+- [Package a Lambda function without Sharp](https://purejsimage.com/blog/sharp-aws-lambda/) or [resize uploads in Deno and Supabase](https://purejsimage.com/guides/deno-supabase/).
+- [Serve JPEGs in Astro](https://purejsimage.com/guides/astro-image-service/), [set a webpack JPEG budget](https://purejsimage.com/guides/webpack-jpeg-budget/) or [resize JPEG and PNG images in Nifra](https://purejsimage.com/guides/nifra/).
+- [Enforce a JPEG size limit in Node-RED](https://purejsimage.com/guides/node-red/) or [find duplicates with perceptual hashes in a development build](https://purejsimage.com/guides/find-duplicate-images/).
+- [Resize images in Node.js](https://purejsimage.com/resize-image-nodejs/) or [browse all pages](https://purejsimage.com/sitemap-index.xml).
+
+## Ultra HDR and JPEG XL
+
+Use `purejsimage/hdr` for explicit Ultra HDR JPEG and ISO 21496-1 gain-map work. `inspectGainMapImage()` inspects JPEG metadata and child ranges without decoding pixels. `openGainMapImage()` renders a selected display boost, transforms both images together, writes compound JPEG with `.jpeg()`, and writes the constrained gain-map AVIF subset with `.avif()`. `extractOriginalBase()` and `extractOriginalGainMap()` return the exact source children.
+
+[Try the Ultra HDR JPEG workbench](https://purejsimage.com/hdr-surgery/) or [read the HDR Surgery developer guide](https://github.com/a-r-d/PureJsImage/blob/main/docs/hdr-surgery.md).
+
+Use `purejsimage/jpegxl` for explicit JPEG XL inspection and JPEG reconstruction work. `transcodeJpegToJpegXl()` transfers eligible JPEG coefficients without RGB and verifies byte-exact reconstruction. `reconstructJpegFromJpegXl()` returns the original JPEG for the checked reconstruction subset.
+
+- [Explore JPEG XL](https://purejsimage.com/jpeg-xl/), [convert images](https://purejsimage.com/jpeg-xl/convert/) or [reconstruct an exact JPEG](https://purejsimage.com/jpeg-xl/jpeg-recompression/).
+- [Play and create animations](https://purejsimage.com/jpeg-xl/animation/), [read selected regions and progressive passes](https://purejsimage.com/jpeg-xl/progressive/) or [preserve native precision, color and channels](https://purejsimage.com/jpeg-xl/native/).
+- [Compare JavaScript implementations](https://purejsimage.com/jpeg-xl/comparison/) and [read the JPEG XL developer guide](https://github.com/a-r-d/PureJsImage/blob/main/docs/jpeg-xl.md).
+
+## Scientific data and whole-slide images
+
+[Inspect TIFF files](https://purejsimage.com/tiff/), [measure a whole slide](https://purejsimage.com/wsi/) or [explore scientific rasters](https://purejsimage.com/scientific/). See [reader benchmarks](https://purejsimage.com/scientific/benchmarks/) and the [scientific application platform](https://purejsimage.com/scientific/platform/).
+
+You can measure regions with tile-based ROI masks, calculate statistics and histograms, trace line profiles, apply Gaussian blur, project a volume or count connected objects. Use a specialist toolkit for watershed segmentation, registration, morphology or 3D mesh editing. For geospatial data, see [GeoTIFF and GeoZarr examples](https://purejsimage.com/geo/). Supply your own coordinate transform to reproject between coordinate systems.
+
+## Scientific application platform
+
+Use `purejsimage/scientific` to read the original sample values, units and labeled axes of a microscopy image, volume or spectrum. Add `purejsimage/analysis` to measure a region of interest (ROI), trace a line profile or save a sequence of operations. For a JPEG thumbnail or format conversion, use the ordinary image pipeline above. Its root import leaves out the analysis runtime.
+
+The application APIs are alpha. They first shipped in PureJsImage 0.10.0. Provider and extension APIs are experimental. Check your installed version for the specific readers you need.
+
+### Read one value from a height map
+
+This Node.js example uses PureJsImage 0.21.0. Save it as `height.mjs` and run `node height.mjs`. It creates a 2 × 2 GSF surface in memory and prints `20`, the top-right sample.
+
+```js
+import { MemorySource } from 'purejsimage'
+import { createScientificLibrary, resolveNumericTileSource } from 'purejsimage/scientific'
+import { encodeGsf, gsfReader } from 'purejsimage/scientific/readers/gsf'
+
+const source = new MemorySource(encodeGsf({
+  width: 2, height: 2, values: new Float32Array([10, 20, 30, 40]),
+}))
+const science = createScientificLibrary({ readers: [gsfReader] })
+const { signal } = new AbortController()
+const doc = await science.open({
+  primary: { id: 'surface', name: 'surface.gsf', source },
+  signal,
+})
+try {
+  const summary = doc.datasets[0]
+  if (!summary) throw new Error('No scientific dataset')
+  const dataset = await doc.openDataset(summary.id, { signal })
+  const tiles = resolveNumericTileSource(dataset)
+  for await (const tile of tiles.readNumericTiles({
+    displayAxes: ['x', 'y'], fixedIndices: [], resolutionLevel: 0,
+    x: 1, y: 0, width: 1, height: 1, signal,
+  })) {
+    try {
+      console.log(tile.data[0])
+    } finally {
+      tile.release()
+    }
+  }
+} finally {
+  await doc.close?.()
+}
+```
+
+For a real file, replace the memory source and opening step with one of the [file adapters](https://purejsimage.com/api/#entry-scientific-browser). Register the reader for that file type.
+
+- In a browser, pass `createScientificFileContext(file, { companions, signal })` from `purejsimage/scientific/browser` to `science.open()`. Supply companion files when the format needs them.
+- In Node.js, pass `await createScientificPathContext(path, { signal })` from `purejsimage/scientific/node` to `science.open()`.
+- For remote files, use an HTTP Range source that implements `ImageSource`. Limit bytes and concurrent reads.
+
+### Select a dataset and region
+
+Inspect `doc.datasets` before choosing a dataset by ID. Check `dataset.descriptor.axes` and its read capabilities before assuming an X/Y image. Pick a supported pair of `displayAxes` in the declared order. Fix the indices of the remaining axes, such as depth or time. Use `readPlane()` for image regions. For a one-dimensional spectrum, check `seriesReads` and use `readSeries()`. A spectrum can have `planeReads: { kind: 'none' }`.
+
+`RasterBlock` and `ScientificSeriesBlock` store canonical big-endian bytes. `resolveNumericTileSource(dataset)` supplies native typed arrays directly when compatible or converts each block once. Treat tiles as read-only and call `tile.release()` in `finally`. Native tiles preserve `uint64`. Operations using JavaScript numbers can reject values above `Number.MAX_SAFE_INTEGER`.
+
+### Measure a region or label objects
+
+The [complete TypeScript example](https://purejsimage.com/scientific/platform/#example) and its [source](https://github.com/a-r-d/PureJsImage/blob/main/examples/scientific-application-platform/index.ts) use public imports. Both functions run with 0.21.0. Replace the example’s placeholder version and build information with your own.
+
+- `runApplicationPlatformExample()` measures the center of a 4 × 4 GSF height map. The mean is 8.5. It returns a result summary and the project JSON.
+- `runWholeSlideConnectedComponentsExample(svsBytes)` selects a pyramid level, applies a threshold and counts connected regions in an Aperio slide. This example already holds the input file in memory. For large slides, open a file or range source instead.
+
+In an analysis graph, `purejsimage.analysis.select-resolution-level@1` gives later operations a calibrated single-level dataset. Crop and slice select parts of the source. Threshold and Gaussian blur compute tiles on demand. `purejsimage.analysis.connected-components@1` scans tiles across the selected plane. It can produce lazy `uint32` labels and a per-object table without retaining a full mask or label plane.
+
+### Run and clean up an analysis
+
+1. Set byte and concurrency limits when creating the tile runtime. Pass an `AbortSignal` through source reads, planning and execution. Define the ROI in pixels or use physical coordinates when the axes have calibration.
+2. Check `await controller.dryRun(graph, options)` for validation issues and cost estimates. Prepare a valid graph with `await controller.planGraph(graph, options)`. Editing an immutable workspace requires the expected revision. Edits alone run no analysis.
+3. Await `controller.executeGraph(plan, { signal }).result`. Read the requested outputs before releasing the result. Lazy datasets can still depend on intermediate data and the prepared plan.
+4. In `finally`, await `result.release()`, `plan.dispose()`, `runtime.dispose()` and `doc.close?.()` in that order for the resources you acquired. Use nested cleanup as in the example so a failed cleanup does not skip the rest. See [resource ownership](https://github.com/a-r-d/PureJsImage/blob/main/docs/contracts/lifecycle-and-ownership.md).
+
+Use `purejsimage/analysis/roi` for geometry and sampling, `purejsimage/analysis/results` for result validation and summaries, and `purejsimage/analysis/runtime` for tile scheduling and cache limits. For custom operations, `withOperationWorkingBytes()` releases temporary memory accounting when its callback finishes.
+
+### Save a project and check repeatability
+
+Use `purejsimage/analysis/project` and [AnalysisProjectV1](https://github.com/a-r-d/PureJsImage/blob/main/docs/contracts/analysis-project-v1.md) to save the graph, ROIs, source references, binding identities, provider policy and creator build. Compute the hashes with `computeAnalysisProjectHashes()`. Keep the source files separately. Verify their identities before replaying a saved project and apply any migrations explicitly.
+
+A dataset identity includes the reader ID and version, dataset ID and source identities. A session or local file identity allows first display without hashing the whole file. Weak identities must stay within the same session. Derived tile keys also include the operation, parameters, output, provider, implementation and generation. Check [reproducibility](https://github.com/a-r-d/PureJsImage/blob/main/docs/contracts/reproducibility.md) before expecting identical numbers. Pinning a provider can still require a tolerance for floating-point results.
+
+`purejsimage/operations` separates versioned JSON descriptors from executable providers. Register the TypeScript reference provider explicitly. The optional image codec accelerators do not enable WASM or WebGPU analysis. Use `createExtensionHost()` from `purejsimage/extensions` only with trusted code. Extensions run with the application’s permissions. A bundle named `acme.materials` uses `acme.materials/` for its reader IDs and `acme.materials.` for other IDs. Dispose of the prepared host when finished.
+
+### Choose a scientific reader
+
+Check the [scientific formats](https://purejsimage.com/scientific-formats/) and `scientificReaders` in [capabilities.json](https://purejsimage.com/capabilities.json) for supported variants, file sets and limits. Import just the readers you register. `purejsimage/scientific/readers/all` includes the standard set and excludes experimental HEIC.
+
+- **Height maps, spectra and volumes.** Start with `purejsimage/scientific/readers/gsf`, `purejsimage/scientific/readers/envi`, `purejsimage/scientific/readers/fits`, `purejsimage/scientific/readers/mrc` or `purejsimage/scientific/readers/cbf`. Format-specific helpers such as GSF encoding and ENVI classification rendering live with the reader.
+- **TIFF and whole slides.** `purejsimage/scientific/readers/tiff` preserves native samples, compatible pages and SubIFD levels. Check the axis metadata before interpreting pages as depth or time. Prefer `purejsimage/scientific/readers/ome-tiff` or `purejsimage/scientific/readers/aperio-svs` for those profiles. `createAperioSvsReader({ limits })` bounds file size, dimensions, directories, regions, decoded bytes and associated images. The reader lists the calibrated pyramid separately from associated images and records ICC tag details without fetching the profile.
+- **OME-Zarr.** `purejsimage/scientific/readers/ome-zarr` reads supported 0.4 and 0.5 directory or ZIP stores. It maps image levels, labels and plate wells to datasets and reads intersecting chunks or shards. See [OME-Zarr examples](https://purejsimage.com/ome-zarr/).
+- **Electron microscopy.** `purejsimage/scientific/readers/digital-micrograph` opens supported DM3/DM4 datasets. Check which higher axes the metadata identifies. `purejsimage/scientific/readers/tia-ser` opens scalar spectra and image series. `purejsimage/scientific/readers/tia-emi` resolves numbered SER companions and checks calibration against EMI hints. Set resource limits with `createDigitalMicrographReader({ limits })`, `createTiaSerReader({ limits })` or `createTiaEmiReader({ limits, ser })`.
+- **EMD.** `purejsimage/scientific/readers/ncem-emd` reads NCEM 0.2 numeric groups. `purejsimage/scientific/readers/velox-emd` handles supported Velox image, diffraction, dense-map, DPC and complex FFT arrays. Reading stored FFT values does not perform an FFT. These readers cover specific file structures. For full SEM or TEM workflows, EDS overlays or grain analysis, use specialist software.
+- **Interchange and detectors.** See `purejsimage/scientific/readers/rpl`, `purejsimage/scientific/readers/emsa`, `purejsimage/scientific/readers/nrrd`, `purejsimage/scientific/readers/meta-image`, `purejsimage/scientific/readers/nifti`, `purejsimage/scientific/readers/npy`, `purejsimage/scientific/readers/blockfile`, `purejsimage/scientific/readers/mib` and `purejsimage/scientific/readers/ebsd-text`.
+- **DICOM.** `purejsimage/scientific/readers/dicom` reads supported Part 10 grayscale images. Check the transfer syntax and sample depth in the reader contract. Values remain unscaled, unwindowed and uninverted. Color images, DICOMweb and series discovery are outside this reader’s scope. The reader is not validated for diagnostic use.
+- **Ordinary images in scientific applications.** `purejsimage/scientific/readers/png`, `purejsimage/scientific/readers/jpeg`, `purejsimage/scientific/readers/webp`, `purejsimage/scientific/readers/bmp` and `purejsimage/scientific/readers/jp2` are lower-priority uint8 fallbacks. Selectable frames become separate datasets. Declared resolution levels stay inside each dataset. To adapt a codec explicitly, use `createImageCodecScientificReader({ descriptor, codec, limits })`.

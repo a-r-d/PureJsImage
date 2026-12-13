@@ -102,13 +102,21 @@ const statusHtml = (level: CapabilityLevel): string => {
   return `<span class="no">${html(level.label)}</span>`
 }
 
+// Keep the full reference text in the page so browser Find can open a matching disclosure.
+const tableDetail = (codec: CodecCapability, field: 'boundary' | 'memory'): string => {
+  const value = codec[field]
+  if (value.length <= 400) return html(value)
+  const label = field === 'boundary' ? 'format limits' : 'memory use'
+  return `<details><summary>${html(codec.name)} ${label}</summary><p>${html(value)}</p></details>`
+}
+
 const matrixBlock = (codecs: readonly CodecCapability[]): string => {
   const rows = codecs.map(
     (codec) =>
-      `            <tr><td><strong>${html(codec.name)}</strong></td><td>${statusHtml(codec.read)}</td><td>${statusHtml(codec.write)}</td><td>${html(codec.boundary)}</td></tr>`,
+      `            <tr><th scope="row"><strong>${html(codec.name)}</strong></th><td>${statusHtml(codec.read)}</td><td>${statusHtml(codec.write)}</td><td>${tableDetail(codec, 'boundary')}</td></tr>`,
   )
   return [
-    '          <div class="table-wrap"><table><thead><tr><th>Codec</th><th>Decode</th><th>Encode</th><th>Primary boundary</th></tr></thead><tbody>',
+    '          <div class="table-wrap"><table><thead><tr><th>Codec</th><th>Decode</th><th>Encode</th><th>Supported features and limits</th></tr></thead><tbody>',
     ...rows,
     '          </tbody></table></div>',
   ].join('\n')
@@ -139,10 +147,10 @@ const cardsBlock = (codecs: readonly CodecCapability[]): string => {
 const memoryBlock = (codecs: readonly CodecCapability[]): string => {
   const rows = codecs.map(
     (codec) =>
-      `            <tr><td><strong>${html(codec.name)}</strong></td><td>${html(codec.memory)}</td></tr>`,
+      `            <tr><th scope="row"><strong>${html(codec.name)}</strong></th><td>${tableDetail(codec, 'memory')}</td></tr>`,
   )
   return [
-    '          <div class="table-wrap"><table><thead><tr><th>Path</th><th>Current working model</th></tr></thead><tbody>',
+    '          <div class="table-wrap"><table><thead><tr><th>Codec</th><th>What stays in memory</th></tr></thead><tbody>',
     ...rows,
     '          </tbody></table></div>',
   ].join('\n')
@@ -293,14 +301,6 @@ codecPage = replaceRegion(codecPage, 'matrix', matrixBlock(codecs))
 codecPage = replaceRegion(codecPage, 'cards', cardsBlock(codecs))
 codecPage = replaceRegion(codecPage, 'memory', memoryBlock(codecs))
 codecPage = replaceRegion(codecPage, 'outputs', outputsBlock(codecs))
-codecPage = codecPage.replace(
-  / {10}<div class="callout"><strong>Detection is separate from support\.<\/strong>.*?<\/div>/s,
-  `          <div class="callout"><strong>Detection is separate from support.</strong> Recognizable PDF, SVG, CUR, or unregistered codec input gets a specific error instead of being mistaken for unknown bytes. JPEG XL is registered for limited decode: ${jpegxl.boundary}</div>`,
-)
-codecPage = codecPage.replace(
-  /CUR is not a current codec entry point\..*? The linked scope documents define the exact implemented and unsupported boundaries\./,
-  `CUR is not a current codec entry point. ${jpegxl.description} The linked scope documents define the exact implemented and unsupported boundaries.`,
-)
 outputs.set('docs-astro/src/pages/codecs.astro', codecPage)
 
 for (const codec of manifest.codecs) {

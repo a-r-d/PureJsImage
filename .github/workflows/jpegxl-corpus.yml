@@ -12,7 +12,7 @@ on:
       - 'capabilities/**'
       - 'docs/jpeg-xl.md'
       - 'docs/architecture/jpegxl*.md'
-      - 'jpegxl-codec-support.md'
+      - 'docs/codecs/jpegxl-codec-support.md'
   workflow_dispatch:
 
 permissions:

@@ -53,9 +53,9 @@ Edit only `capabilities/manifest.json` for public capability data:
 Do not directly edit generated regions or files:
 
 - the README codec table and roadmap links;
-- root `*-codec-support.md` pages;
-- capability tables and cards in `docs/codecs.html`;
-- `docs/capabilities.json`; or
+- generated `docs/codecs/*-codec-support.md` pages;
+- capability tables and cards in `docs-astro/src/pages/codecs.astro`;
+- `docs-astro/public/capabilities.json`; or
 - `tests/generated/capability-expectations.json`.
 
 Regenerate them with:

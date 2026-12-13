@@ -51,7 +51,8 @@ curl -fsS -X POST -H "apikey: $PUBLISHABLE_KEY" \\
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>Use <code>purejsimage/browser</code> in Deno to open JPEG bytes. Apply <code>autoOrient()</code> and call <code>variants()</code> for 256 and 1280 pixel previews. The Supabase Edge Function below reads the signed-in user’s original and saves the previews beside it in a private bucket.</p>
+          <p>In Deno, <a href="#sizes">pass JPEG bytes to <code>previews()</code></a> for an upright thumbnail up to 256 pixels on its longest side. If the original exceeds 1280 pixels on either side, you also get a 1280-pixel copy.</p>
+          <p>For Supabase, <a href="#upload">call the Edge Function after uploading</a> the original to a <a href="#storage">private bucket</a> to save the previews beside the signed-in user’s photo.</p>
         </section>
 
         <section id="run">
@@ -73,7 +74,7 @@ curl -fsS -X POST -H "apikey: $PUBLISHABLE_KEY" \\
           <h2>Make two JPEG sizes from one upload</h2>
           <p>For an existing Deno project, add this entry to the function’s <a href="https://supabase.com/docs/guides/functions/dependencies">deno.json</a>. The example already includes it.</p>
           <RecipeCode id="deno-config" label="deno.json" code={imports} />
-          <p>Pass the JPEG bytes to <code>previews()</code>. Each output fits inside a square and keeps the photo’s aspect ratio. If the longest side is already 1280 pixels or less, use the original at article size and save only the thumbnail.</p>
+          <p>Use <code>purejsimage/browser</code> to open the JPEG in Deno. <code>autoOrient()</code> turns the photo upright before <code>variants()</code> makes the previews. Each output keeps the original proportions. Use the original at article size if you get only a thumbnail.</p>
           <RecipeCode id="deno-sizes" label="previews.ts" code={previews} />
           <p>The <a href="/fixtures/exif/orientation-6.jpg">rotated test image</a> produced a single upright 256 × 171 JPEG of 6,783 bytes. See <a href="/blog/sideways-phone-photos/">how EXIF orientation changes a photo’s display size</a>.</p>
         </section>

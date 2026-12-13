@@ -157,15 +157,15 @@ const highlightedHttpAdapterCode = highlightTypeScript(httpAdapterCode)
 ---
 
 <SiteLayout
-  title="Only the Viewport | PureJsImage OME-Zarr viewer"
+  title="OME-Zarr whole-slide viewer | PureJsImage"
   description="Pan and zoom a multi-gigabyte OME-Zarr whole-slide image from object storage, with live counts of shard, chunk, range and cache activity."
   canonical="https://purejsimage.com/ome-zarr/"
   bodyClass="wsi-page ome-zarr-page"
   current="ome-zarr/"
   skipLabel="Skip to OME-Zarr viewer"
   openGraph={{
-    title: 'Only the Viewport | PureJsImage OME-Zarr viewer',
-    description: 'Browse a multi-gigabyte OME-Zarr WSI from static object storage and measure what the visible viewport actually fetches.',
+    title: 'OME-Zarr whole-slide viewer | PureJsImage',
+    description: 'Pan and zoom an OME-Zarr whole-slide image. See how much data your browser downloads as you move.',
     url: 'https://purejsimage.com/ome-zarr/',
     image: 'https://purejsimage.com/assets/ome-zarr-open-graph.png',
     imageAlt: 'PureJsImage OME-Zarr viewer with active channels and measured fetched bytes',
@@ -180,17 +180,19 @@ const highlightedHttpAdapterCode = highlightTypeScript(httpAdapterCode)
       <div class="container wsi-hero-grid">
         <div>
           <p class="eyebrow">OME-Zarr whole-slide image · measured in your browser</p>
-          <h1>Only the viewport.</h1>
-          <p class="wsi-lede">Pan and zoom a multi-gigabyte OME-Zarr whole-slide image. PureJsImage reads only the metadata, shard indexes, and chunks needed for the viewport, directly from object storage. There is no application server or tile proxy.</p>
-          <p class="ome-zarr-reader-scope">This sample is a large remote sharded whole-slide image. The same reader also handles Z/T navigation, channel display metadata, labels, image collections, and HCS plates and wells.</p>
-          <div class="wsi-proof-pills" aria-label="Demo constraints">
-            <span>Reader: NGFF 0.4 + 0.5</span><span>Reader: Zarr v2 + v3</span><span>Current sample: v3 sharded</span><span>Browser HTTP access</span><span>0 runtime dependencies</span>
-          </div>
+          <h1>Explore an OME-Zarr slide</h1>
+          <p class="wsi-lede">Zoom in on the sample or paste a public store URL ending in <code>.zarr</code>. The image is split into blocks called chunks. Watch the byte counter as your browser loads them.</p>
+          <p class="ome-zarr-reader-scope">Choose Feature Tour to try channels, labels and time points on a small simulated dataset.</p>
+          <nav class="wsi-proof-pills" aria-label="Slide viewers and examples">
+            <span><a href="../wsi/">View an Aperio SVS file</a></span>
+            <span><a href="#ome-zarr-support-title">Check supported versions</a></span>
+            <span><a href="#ome-zarr-code-title">Read a region in TypeScript</a></span>
+          </nav>
         </div>
         <aside class="wsi-claim-card">
           <span>MEASURED LIVE</span>
           <strong id="ome-zarr-measured-bytes">Reading metadata</strong>
-          <p>fetched across metadata objects, shard indexes, and visible logical chunks</p>
+          <p>fetched for image data, metadata and indexes</p>
           <small><span id="ome-zarr-measured-fraction">Opening…</span><span class="wsi-metadata-summary" id="ome-zarr-metadata-summary">Metadata objects pending</span></small>
         </aside>
       </div>
@@ -242,8 +244,9 @@ const highlightedHttpAdapterCode = highlightTypeScript(httpAdapterCode)
             <p class="ome-zarr-source-credit">Public WSI from <a href="https://www.jax.org/" target="_blank" rel="noreferrer">The Jackson Laboratory</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> · no proxy</p>
             <details class="ome-zarr-source-details">
               <summary>Sample and HTTP details</summary>
-              <p><strong>Feature Tour:</strong> a synthetic same-origin store generated from this repo's fixture code. It is not a real experiment.</p>
-              <p>The public stores are OME 2024 NGFF Challenge conversions. Their shard responses return valid HTTP 206 ranges; Google Cloud currently hides <code>Content-Range</code> from browser JavaScript, so this demo establishes each object size with a measured HEAD request and still validates 206 plus exact response length. No PureJsImage proxy is involved.</p>
+              <p>Use a public URL that allows this site to read the data (CORS). For a local directory, see <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/scientific-ome-zarr.md">how to open a store in code</a>.</p>
+              <p><strong>Feature Tour</strong> uses simulated data hosted on this site.</p>
+              <p>The public stores come from the OME 2024 NGFF Challenge. When the server hides <code>Content-Range</code>, the viewer checks the object size with a HEAD request. It still checks for HTTP 206 and the expected number of bytes.</p>
             </details>
           </aside>
 
@@ -305,12 +308,12 @@ const highlightedHttpAdapterCode = highlightTypeScript(httpAdapterCode)
                 <section class="wsi-activity" aria-labelledby="ome-zarr-activity-title">
                   <div><strong id="ome-zarr-activity-title">Viewport tile jobs</strong><span><i class="pending"></i>Pending <i class="decoded"></i>Decoded <i class="cancelled"></i>Cancelled</span></div>
                   <div class="wsi-request-strip" id="ome-zarr-request-strip" aria-live="polite" data-scroll-region="chips"></div>
-                  <p>Each chip is a render job, not an HTTP request. Actual object and range requests are counted separately in the instrument.</p>
+                  <p>Each marker tracks one tile being drawn. The network counters show separate totals for whole objects and byte ranges.</p>
                 </section>
               </section>
 
               <aside class="wsi-instrument" aria-labelledby="ome-zarr-instrument-title">
-                <header><div><p class="demo-card-kicker">Measurement instrument</p><h2 id="ome-zarr-instrument-title">What this tab actually used</h2></div><span>MEASURED</span></header>
+                <header><div><p class="demo-card-kicker">Network activity</p><h2 id="ome-zarr-instrument-title">Data fetched by this tab</h2></div><span>MEASURED</span></header>
                 <dl>
                   <div><dt>Store</dt><dd id="ome-zarr-stat-store">Not available</dd></div>
                   <div><dt>OME-NGFF</dt><dd id="ome-zarr-stat-version">Not available</dd></div>
@@ -347,7 +350,7 @@ const highlightedHttpAdapterCode = highlightTypeScript(httpAdapterCode)
                   <div><dt>Objects opened</dt><dd id="ome-zarr-stat-objects-opened">0</dd></div>
                 </dl>
                 <button class="button secondary" id="ome-zarr-reset" type="button" disabled>Reset counters</button>
-                <p class="wsi-instrument-note">Reset starts the on-screen counters over. It does not clear useful source or bitmap caches, so later pans may finish without new downloads.</p>
+                <p class="wsi-instrument-note">Reset clears the counters and keeps the cache. Pan back to a region you visited to see whether it needs another download.</p>
               </aside>
             </div>
             <p class="wsi-clinical-note ome-zarr-trust-line">Read-only technical demonstration. Not validated for diagnostic use.</p>
@@ -359,8 +362,8 @@ const highlightedHttpAdapterCode = highlightTypeScript(httpAdapterCode)
     <section class="section ome-zarr-evidence" aria-labelledby="ome-zarr-evidence-title">
       <div class="container">
         <div class="demo-section-heading">
-          <div><p class="eyebrow">What's already verified</p><h2 id="ome-zarr-evidence-title">OME-Zarr 0.5 attribute-case conformance</h2></div>
-          <p>This is attribute-case conformance plus a separate public-store compatibility corpus. It is not a claim of complete Zarr v3 or full hierarchy conformance.</p>
+          <div><p class="eyebrow">Reader tests</p><h2 id="ome-zarr-evidence-title">OME-Zarr 0.5 metadata checks</h2></div>
+          <p>One set of tests checks OME-Zarr 0.5 attributes. A separate set opens public stores. These tests cover a subset of Zarr v3 features and store layouts.</p>
         </div>
         <dl class="ome-zarr-evidence-grid">
           <div><dt>OME-Zarr version tested</dt><dd id="ome-zarr-evidence-version">{conformanceReport.omeZarrVersion}</dd></div>
@@ -385,8 +388,8 @@ const highlightedHttpAdapterCode = highlightTypeScript(httpAdapterCode)
     <section class="section ome-zarr-support" aria-labelledby="ome-zarr-support-title">
       <div class="container">
         <div class="demo-section-heading">
-          <div><p class="eyebrow">What it supports</p><h2 id="ome-zarr-support-title">What the reader covers, and what it does not.</h2></div>
-          <p>The capability manifest and the OME-Zarr support doc have the full details on codecs, data types, storage, validation modes, and serving.</p>
+          <div><p class="eyebrow">What it supports</p><h2 id="ome-zarr-support-title">Supported OME-Zarr features</h2></div>
+          <p>Check the array layout, compression and storage requirements before opening your own store.</p>
         </div>
         <div class="ome-zarr-support-grid">
           <section aria-labelledby="ome-zarr-implemented-title">
@@ -405,8 +408,8 @@ const highlightedHttpAdapterCode = highlightTypeScript(httpAdapterCode)
     <section class="section wsi-how" aria-labelledby="ome-zarr-how-title">
       <div class="container">
         <div class="demo-section-heading">
-          <div><p class="eyebrow">How it fetches data</p><h2 id="ome-zarr-how-title">Read metadata, then only the chunks in view.</h2></div>
-          <p>The worker owns the URL-backed store, OME-Zarr reader, channel composition, cancellation, and network counters. The main thread owns interaction, a bounded 192-bitmap cache, best-level selection, and canvas drawing.</p>
+          <div><p class="eyebrow">How it fetches data</p><h2 id="ome-zarr-how-title">How the viewer finds a chunk</h2></div>
+          <p>A web worker reads the store, combines channels and cancels requests as you move. The main thread chooses the zoom level, draws the canvas and caches up to 192 bitmaps.</p>
         </div>
         <div class="wsi-flow" aria-label="OME-Zarr whole-slide data flow">
           <div><span>1</span><strong>NGFF metadata</strong><small>List image fields, wells, labels, channels, and calibrated axes</small></div>
@@ -422,7 +425,7 @@ const highlightedHttpAdapterCode = highlightTypeScript(httpAdapterCode)
     <section class="section wsi-code" aria-labelledby="ome-zarr-code-title">
       <div class="container">
         <div class="demo-section-heading">
-          <div><p class="eyebrow">Build it with PureJsImage</p><h2 id="ome-zarr-code-title">The viewport read happens in a worker.</h2></div>
+          <div><p class="eyebrow">Build it with PureJsImage</p><h2 id="ome-zarr-code-title">Read a region in a web worker</h2></div>
           <p>The demo uses PureJsImage for OME-NGFF parsing, pyramid metadata, shard indexes, codecs, and bounded region reads. App code only fetches remote objects, chooses the visible level and region, and composites returned blocks for the canvas.</p>
         </div>
         <div class="code-window wsi-code-window">

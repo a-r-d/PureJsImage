@@ -13,6 +13,10 @@ const date = (value: string): string => value.slice(0, 10)
 const github = (path: string | null): string | null =>
   path === null ? null : `https://github.com/a-r-d/PureJsImage/blob/main/${path}`
 const ordinaryEnvironment = `${documentation.ordinary.environment.os}, ${documentation.ordinary.environment.architecture}, Node ${documentation.ordinary.environment.node}, ${documentation.ordinary.environment.cpu}`
+const codecVersion = documentation.ordinary.engineVersions.find(
+  ({ id }) => id === 'purejsimage',
+)?.version
+const gifVersion = documentation.gif.engineVersions.find(({ id }) => id === 'purejsimage')?.version
 const browserNames: Record<string, string> = {
   main: 'PureJsImage on the page',
   worker: 'PureJsImage in a worker',
@@ -43,8 +47,8 @@ const webCodecCharts = [
     title: 'Web codec speed',
     explanation: 'Median wall time · logarithmic scale · lower is better',
     src: documentation.ordinary.charts.speed.src,
-    alt: 'Web codec speed chart from the current validated web codec benchmark profile',
-    caption: `Environment: ${ordinaryEnvironment}. Resize workflows use each engine’s documented default kernel.`,
+    alt: 'Median time to read, resize and save images with each library',
+    caption: `Test system: ${ordinaryEnvironment}. Each library used its default resize filter.`,
     width: documentation.ordinary.charts.speed.width,
     height: documentation.ordinary.charts.speed.height,
     eager: true,
@@ -55,8 +59,8 @@ const webCodecCharts = [
     title: 'Web codec quality',
     explanation: 'Premultiplied-RGBA PSNR · higher is better',
     src: documentation.ordinary.charts.quality.src,
-    alt: 'Web codec quality chart from the current validated web codec benchmark profile',
-    caption: `Environment: ${ordinaryEnvironment}. The quality oracle runs outside timed regions.`,
+    alt: 'How closely each library’s output matches the reference image, measured in decibels',
+    caption: `Test system: ${ordinaryEnvironment}. We checked image quality after stopping the timer.`,
     width: documentation.ordinary.charts.quality.width,
     height: documentation.ordinary.charts.quality.height,
   },
@@ -66,7 +70,7 @@ const webCodecCharts = [
     title: 'Web codec peak memory',
     explanation: 'Absolute process peak RSS · lower is better',
     src: documentation.ordinary.charts.memory.src,
-    alt: 'Web codec peak memory chart from the current validated web codec benchmark profile',
+    alt: 'Peak memory used by each library and the Node.js process running it',
     caption: `Environment: ${ordinaryEnvironment}. RSS includes the Node.js runtime and native allocations.`,
     width: documentation.ordinary.charts.memory.width,
     height: documentation.ordinary.charts.memory.height,
@@ -80,7 +84,7 @@ const gifCharts = [
     title: 'GIF speed',
     explanation: 'Median wall time · logarithmic scale · lower is better',
     src: documentation.gif.charts.speed.src,
-    alt: 'GIF speed chart from the current validated GIF benchmark profile',
+    alt: 'Median time to create a GIF, resize an animation or export a single frame',
     caption: `Environment: ${gifEnvironment}. Timings include palette building, dithering, and GIF encoding.`,
     width: documentation.gif.charts.speed.width,
     height: documentation.gif.charts.speed.height,
@@ -91,19 +95,19 @@ const gifCharts = [
     title: 'GIF peak memory',
     explanation: 'Absolute process peak RSS · lower is better',
     src: documentation.gif.charts.memory.src,
-    alt: 'GIF peak memory chart from the current validated GIF benchmark profile',
+    alt: 'Peak process memory for each GIF task by library',
     caption: `Environment: ${gifEnvironment}. RSS includes the Node.js runtime and native allocations.`,
     width: documentation.gif.charts.memory.width,
     height: documentation.gif.charts.memory.height,
   },
 ] as const
-const scientificCaption = `Generated from the ${date(documentation.scientific.competitors.createdAt)} scientific competitor artifact. Each SVG records scale direction, environment, engine class, unsupported rows, and material input-copy differences.`
+const scientificCaption = `Tested on ${date(documentation.scientific.competitors.createdAt)}. The chart shows the test system, unsupported operations and where libraries had to copy the input.`
 const scientificCharts = [
   {
     id: 'first-block',
     tab: 'First usable block',
     title: 'First usable block',
-    explanation: 'Latency until validated selected data becomes available · lower is better',
+    explanation: 'Time until you can use the first part of your selection · lower is better',
     src: documentation.scientific.charts['Scientific first-block latency'],
     alt: 'Scientific first usable block latency for shared validated scientific JS and WASM workloads',
     caption: scientificCaption,
@@ -114,7 +118,7 @@ const scientificCharts = [
     id: 'selected-operation',
     tab: 'Selected operation',
     title: 'Selected operation',
-    explanation: 'Complete public operation path for the pinned selection · lower is better',
+    explanation: 'Time to read the full selection · lower is better',
     src: documentation.scientific.charts['Scientific selected-operation time'],
     alt: 'Scientific selected-operation time for shared validated scientific JS and WASM workloads',
     caption: scientificCaption,
@@ -136,7 +140,7 @@ const scientificCharts = [
     id: 'source-io',
     tab: 'Source I/O',
     title: 'Source I/O',
-    explanation: 'Instrumented request count, returned bytes, unique bytes, and overfetch',
+    explanation: 'Requests, bytes returned and extra data read outside the selection',
     src: documentation.scientific.charts['Scientific source I/O'],
     alt: 'Scientific source I/O for shared validated scientific JS and WASM workloads',
     caption: scientificCaption,
@@ -165,13 +169,13 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
 
 <SiteLayout
   title="Web codec and scientific reader benchmarks | PureJsImage"
-  description="Correctness-gated benchmarks for web codecs and scientific readers: speed, quality, peak RSS, source I/O, first-block latency and package size."
+  description="Compare JavaScript image libraries on resize speed, output quality, peak memory and bundle size. See separate tests for browser workers and scientific data."
   canonical="https://purejsimage.com/performance/"
   current="performance/"
   openGraph={{
     title: 'Web codec and scientific reader benchmarks | PureJsImage',
     description:
-      'Separate, correctness-gated benchmark evidence for web codec workflows and native scientific readers.',
+      'Compare speed, output quality and peak memory for photo processing, browser workers and scientific image readers.',
     url: 'https://purejsimage.com/performance/',
   }}
 >
@@ -179,19 +183,19 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
     <BenchmarkClusterNav current="web-codecs" />
     <header class="page-hero">
       <div class="container">
-        <p class="eyebrow">Generated performance evidence</p>
+        <p class="eyebrow">JavaScript image processing</p>
         <h1>Web codec and scientific reader benchmarks.</h1>
-        <p><a href="/blog/javascript-image-processing-benchmarks-2026/">Compare five Node.js libraries on a 12 MP JPEG, from first resize to peak memory</a>.</p>
         <p class="page-lede">
-          Results stay separated by workload class. A timing is admitted only after dimensions,
-          selection, sample or pixel hashes, output validation, and any required quality oracle pass.
-          Unsupported and invalid rows never count as fast.
+          Resizing large uploads in Node.js? On our 24 MP JPEG, PureJsImage peaked at {mib(documentation.ordinary.headline.pureJsImagePeakRssBytes)} and Jimp at {mib(documentation.ordinary.headline.jimpPeakRssBytes)}.
+          In a separate <a href="/blog/javascript-image-processing-benchmarks-2026/">12 MP thumbnail test</a>, Sharp was fastest on both baseline and progressive JPEG.
         </p>
         <div class="page-meta">
-          <span class="pill">Isolated processes</span>
-          <span class="pill">Absolute peak RSS</span>
-          <span class="pill">Pinned fixtures</span>
-          <span class="pill">Generated claims</span>
+          <a href="#common-web-codecs">Photo resizing</a>
+          <a href="#image-jobs">Browser workers</a>
+          <a href="#gif-benchmarks">Animated GIFs</a>
+          <a href="#scientific-readers">Scientific data</a>
+          <a href="#package-footprint">Package sizes</a>
+          <a href="#lambda">AWS Lambda</a>
         </div>
       </div>
     </header>
@@ -204,25 +208,24 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
             <h2 id="web-codec-benchmarks">Speed, quality, and peak memory.</h2>
           </div>
           <p>
-            The {date(documentation.ordinary.createdAt)} profile recorded {
+            We tested PureJsImage {codecVersion} on {date(documentation.ordinary.createdAt)} alongside other JavaScript libraries, jSquash WebAssembly and Sharp/libvips.
+            We also tested PureJsImage with optional WASM. Across all libraries, {
               documentation.ordinary.statusCounts.pass
-            } validated passes and {documentation.ordinary.statusCounts.unsupported} explicit
-            unsupported rows across TypeScript, explicitly registered PureJsImage WASM, other pure
-            JavaScript libraries, jSquash WebAssembly, and Sharp/libvips.
+            } results passed validation and {documentation.ordinary.statusCounts.unsupported} tasks were unsupported.
           </p>
         </div>
         <div class="benchmark-facts benchmark-facts-quad">
           <div>
             <strong>{documentation.ordinary.headline.memoryReductionPercent.toFixed(1)}%</strong>
-            <span>less peak RSS than Jimp</span>
+            <span>less peak memory than Jimp on the 24 MP photo</span>
           </div>
           <div>
             <strong>{mib(documentation.ordinary.headline.pureJsImagePeakRssBytes)}</strong>
-            <span>PureJsImage northstar RSS</span>
+            <span>PureJsImage peak RSS on the 24 MP photo</span>
           </div>
           <div>
             <strong>{documentation.ordinary.statusCounts.pass}</strong>
-            <span>validated result rows</span>
+            <span>outputs that passed validation</span>
           </div>
           <div>
             <strong>0</strong>
@@ -230,24 +233,26 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
           </div>
         </div>
         <p class="section-note">
-          The memory headline is the same 24-megapixel northstar photo workflow within one result and
-          one environment fingerprint: {mib(documentation.ordinary.headline.pureJsImagePeakRssBytes)}
-          for the TypeScript path versus {mib(documentation.ordinary.headline.jimpPeakRssBytes)} for
-          Jimp. It is not a cross-date comparison.
+          For the 24 MP test, each library oriented and center-cropped a 6000 × 4000 JPEG,
+          resized it to 1200 × 900 and saved a JPEG at quality 80.
+          Peak RSS measures the most memory the process held in RAM.
+          This includes Node.js and native allocations. The result is for one photo in an isolated
+          process. Test concurrent uploads separately before choosing a server memory limit.
+          See <a href="/guides/migrate-from-jimp/#avatar">the same avatar crop in Jimp and PureJsImage</a>.
         </p>
         <p class="benchmark-scope" aria-label="Web codec benchmark formats">
           <span>JPEG</span><span>PNG</span><span>WebP</span><span>TIFF</span><span>AVIF</span>
         </p>
         <p class="section-note">
-          This suite measures JPEG, PNG, WebP, TIFF, and AVIF. It does not represent every stable
-          PureJsImage codec.
+          This test does not represent every stable PureJsImage codec. If your priority is a smaller
+          download, <a href="/quality/">compare file sizes at the same visual quality score</a>.
         </p>
         <BenchmarkGallery
           id="web-codec"
           legend="Choose a web codec benchmark chart"
           charts={webCodecCharts}
         />
-        <h3>Recorded web codec engines</h3>
+        <h3>Library versions in the photo tests</h3>
         <TableWrap>
           <table>
             <thead><tr><th>Engine</th><th>Version</th><th>Class</th></tr></thead>
@@ -275,9 +280,9 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
       <div class="container">
         <h2>Does resizing a JPEG in a Web Worker keep the page responsive?</h2>
         <p>
-          Yes. The <a href="../api/#entry-worker">worker</a> and the page produced identical
-          JPEGs. The worker left the page free to run a timer while it resized the photo.
-          The timer gap shows the longest pause during a typical warm job. Smaller is better.
+          If a file picker freezes while generating a preview, move the resize to a <a href="../api/#entry-worker">worker</a>. In Chrome, both PureJsImage methods
+          produced identical JPEGs in about the same time once loaded. The worker let the page
+          keep running. The timer gap shows the longest pause during a typical warm job.
         </p>
         <TableWrap>
           <table>
@@ -304,6 +309,8 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
           The same quality setting can produce different visual quality across encoders.
         </p>
         <p>
+          <a class="text-link" href="/guides/react-image-upload/#worker">Run the resize in a React upload worker →</a>
+          ·
           <a class="text-link" href={github('benchmark/ordinary/README.md') ?? '#'}>
             Compare upload sizes, JPEG attachments, transparent screenshots and WebP quality →
           </a>
@@ -319,17 +326,16 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
             <h2>Animated and still GIF speed and peak memory.</h2>
           </div>
           <p>
-            The {date(documentation.gif.createdAt)} GIF profile recorded {
+            On {date(documentation.gif.createdAt)} we tested PureJsImage {gifVersion} alongside Sharp/libvips, ImageScript and Jimp. Across the libraries, {
               documentation.gif.statusCounts.pass
-            } validated passes and {documentation.gif.statusCounts.unsupported} explicit unsupported
-            rows against Sharp/libvips, ImageScript, and Jimp. It resizes every frame of animated
-            GIFs, re-encodes a 36-frame GIF, composites the last frame to PNG, and writes GIF from a
-            JPEG photo and a transparent logo.
+            } results passed validation and {documentation.gif.statusCounts.unsupported} tasks
+            were unsupported. We tested resizing every frame, re-encoding a 36-frame GIF,
+            exporting the last frame as PNG and creating GIFs from a JPEG photo and a transparent logo.
           </p>
         </div>
         <p class="section-note">
-          Validation decodes every output frame. GIF workflows have no PSNR reference, so this
-          profile has no quality chart.
+          We decoded every output frame to check that it opened. We did not score the GIFs
+          against a reference image, so the timings cannot tell you which palette looks best.
         </p>
         <BenchmarkGallery id="gif" legend="Choose a GIF benchmark chart" charts={gifCharts} />
         <p>
@@ -337,7 +343,7 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
             class="text-link"
             href={github(documentation.gif.reportMarkdown) ?? '#'}
             target="_blank"
-            rel="noreferrer">Current GIF benchmark report →</a
+            rel="noreferrer">GIF benchmark report →</a
           >
         </p>
       </div>
@@ -348,36 +354,34 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
         <div class="section-heading">
           <div>
             <p class="section-label">Scientific readers</p>
-            <h2>First usable data, selected operations, source I/O, and footprint.</h2>
+            <h2>How quickly can you read the data you need?</h2>
           </div>
           <p>
-            The {date(documentation.scientific.baseline.createdAt)} PureJsImage baseline validated {
+            For an interactive viewer, check how soon the first block arrives. For a batch job,
+            compare the time to read the whole selection. On {date(documentation.scientific.baseline.createdAt)}, PureJsImage {documentation.scientific.baseline.engine.version} passed {
               documentation.scientific.baseline.statusCounts.supported
-            }/{documentation.scientific.baseline.workloadCount} workloads across {
-              documentation.support.scientificReaderCount
-            } explicit readers. The competitor charts use only shared workloads with validated output;
-            every published workload includes a PureJsImage row plus at least one external engine.
-            The {date(documentation.scientific.scaling.createdAt)} scaling profile admitted {
+            } of {documentation.scientific.baseline.workloadCount} tests. Each comparison chart
+            includes at least one other library that completed the same task correctly.
+            On {date(documentation.scientific.scaling.createdAt)}, {
               documentation.scientific.scaling.chartEligibleWorkloadCount
-            }/{documentation.scientific.scaling.workloadCount} PureJsImage medium/large rows under the
-            10% CV threshold. Unsupported semantics remain visible in chart notes and report status
-            counts.
+            } of {documentation.scientific.scaling.workloadCount} medium and large tests had a
+            coefficient of variation below 10%. The chart notes identify unsupported operations.
           </p>
         </div>
         {
           documentation.scientific.crossEnvironmentDisclaimer && (
             <div class="callout warning">
-              <strong>Environment boundary.</strong>{' '}
-              {documentation.scientific.crossEnvironmentDisclaimer}
+              <strong>Compare results within each chart.</strong> We ran the photo and scientific
+              tests separately. Their times and memory readings are not directly comparable.
             </div>
           )
         }
         {
           documentation.scientific.competitors.noisyRows.length > 0 && (
             <div class="callout warning">
-              <strong>Measured noise remains visible.</strong> Rows at or above 10% coefficient of
-              variation are labeled directly in the timing charts and are not used as documentation
-              headlines. See the generated JSON for the exact engine, workload, metric, and CV.
+              <strong>Some timings varied across runs.</strong> The charts mark rows with a
+              coefficient of variation of 10% or more. Small differences on those rows may
+              disappear when you repeat the test.
             </div>
           )
         }
@@ -387,16 +391,16 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
           charts={scientificCharts}
         />
 
-        <h3>Scientific metric contract</h3>
+        <h3>How to read the scientific charts</h3>
         <TableWrap>
           <table>
             <thead><tr><th>Metric</th><th>Interpretation</th></tr></thead>
             <tbody>
-              <tr><td>Time to first usable block</td><td>Latency until validated selected data becomes available after open and initialization.</td></tr>
-              <tr><td>Selected-operation wall time</td><td>Complete public operation path for the pinned selection; validation remains outside timing.</td></tr>
+              <tr><td>Time to first usable block</td><td>How long you wait for the first block after opening the file and setting up the reader.</td></tr>
+              <tr><td>Selected-operation wall time</td><td>Time to finish the requested read. We check the result after stopping the timer.</td></tr>
               <tr><td>Absolute peak RSS</td><td>Whole isolated process, including runtime, native allocations, and WASM memory.</td></tr>
-              <tr><td>Source requests and bytes</td><td>Instrumented request count, returned bytes, unique bytes, and overfetch for the selected operation.</td></tr>
-              <tr><td>Import and initialization</td><td>Module import, registry construction, and WASM initialization remain separate from steady-state work.</td></tr>
+              <tr><td>Source requests and bytes</td><td>How many reads the library made and how much data it fetched, including repeated bytes and bytes outside the selection.</td></tr>
+              <tr><td>Import and initialization</td><td>Time to load the code, register readers and start WASM. We measure this separately from repeat reads.</td></tr>
               <tr><td>Bundle and WASM footprint</td><td>gzip/Brotli JavaScript, external or embedded WASM, installed bytes, and package count.</td></tr>
               <tr><td>Correctness</td><td>Expected shape, native sample type, selected-sample hash, calibration assertions, and output bytes.</td></tr>
             </tbody>
@@ -445,14 +449,14 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
     <section class="section tint" id="package-footprint">
       <div class="container">
         <div class="section-heading">
-          <div><p class="section-label">Current generated sizes</p><h2>Entry points, installed packages, and WASM assets.</h2></div>
+          <div><p class="section-label">Package sizes</p><h2>JavaScript bundles, installed packages and WASM files</h2></div>
           <p>
-            Minified JavaScript uses one deterministic esbuild configuration. npm package values are
-            extracted installed bytes, not compressed tarball downloads. Native and WASM payloads are
-            labeled separately from JavaScript wrappers.
+            For browser downloads, compare gzip or Brotli sizes. For a server deployment, check
+            installed size after npm unpacks the package. We used the same esbuild settings for
+            all minified JavaScript. Native and WASM payloads are separate from JavaScript wrappers.
           </p>
         </div>
-        <h3>PureJsImage major entries</h3>
+        <h3>How much code does each import add?</h3>
         <TableWrap>
           <table>
             <thead><tr><th>Entry</th><th>Import</th><th>Minified</th><th>gzip</th><th>Brotli</th><th>Installed</th></tr></thead>
@@ -472,12 +476,11 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
             </tbody>
           </table>
         </TableWrap>
-        <h3>Package footprint context</h3>
+        <h3>Compare libraries for JPEG and PNG</h3>
         <p>
-          The PureJsImage common-web entry is measured above. The competitor table preserves the
-          historical JPEG/PNG-matched package targets so adding AVIF does not silently redefine the
-          older footprint comparison; each common-web benchmark report records the exact installed
-          engine package set it used.
+          Every import below covers JPEG and PNG. Some include other formats too. The common web
+          bundle above also includes AVIF. For libraries that load native code or WASM, the
+          JavaScript column alone understates how much code you need.
         </p>
         <TableWrap>
           <table>
@@ -518,12 +521,11 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
 
     <section class="section" id="lambda">
       <div class="container prose">
-        <p class="section-label">Historical deployment evidence</p>
-        <h2>AWS Lambda measurements remain separately dated.</h2>
+        <p class="section-label">Deployment tests</p>
+        <h2>AWS Lambda results from August 9, 2026</h2>
         <p>
-          The August 9, 2026 Lambda reports remain useful for x86_64/ARM64, cold/warm, memory-tier,
-          and explicit JPEG WASM context. They are historical deployment snapshots, not merged into
-          the current local headline or scientific-reader charts.
+          The reports compare x86_64 and ARM64, cold and warm starts, memory tiers and optional
+          JPEG WASM. We keep these runs separate from the local charts above. See <a href="../blog/sharp-aws-lambda/">how to package a JPEG resize function for Lambda</a>.
         </p>
         <p>
           <a class="text-link" href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/results/aws-lambda-arm-wasm-2026-08-09.md" target="_blank" rel="noreferrer">ARM and explicit WASM report →</a>
@@ -535,15 +537,16 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
     <section class="section tint" id="methodology">
       <div class="container prose">
         <p class="section-label">Methodology</p>
-        <h2>Reproduce and interpret the evidence.</h2>
+        <h2>How to reproduce the benchmarks</h2>
         <ul>
-          <li>Input bytes and fixture hashes are pinned before measurement.</li>
-          <li>Measured samples run in isolated processes after configured untimed warmups.</li>
-          <li>Output validation and independent quality measurement remain outside timed regions.</li>
-          <li>Web codec resize charts use engine-default kernels and are default-experience comparisons.</li>
-          <li>Scientific charts compare only shared operations; they do not create an all-format winner score.</li>
-          <li>Different environment fingerprints are not compared without an explicit disclaimer.</li>
+          <li>Use the same input files and verify their hashes before timing.</li>
+          <li>Run each Node.js test in a separate process. Exclude warmup runs from the timings.</li>
+          <li>Check dimensions, pixels or sample hashes and measure output quality after stopping the timer.</li>
+          <li>Keep each library’s default resize filter. Different filters can affect both speed and image quality.</li>
+          <li>Compare scientific readers on the same operation, input selection and test system.</li>
         </ul>
+        <p>Start in the <a href="https://github.com/a-r-d/PureJsImage">PureJsImage repository</a>.
+          Follow the <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/README.md">benchmark setup instructions</a> to install the extra libraries for each test.</p>
         <pre><code>npm run fixtures:prepare
 npm run fixtures:verify
 npm run bench:web-codecs

@@ -1,6 +1,18 @@
 import { expect, test } from '@playwright/test'
 import { blogPosts } from '../docs-astro/src/data/blog.ts'
 
+const problems = [
+  ['Why is my PNG background black?', '/blog/transparent-png-to-jpeg/'],
+  ['Jimp out of memory', '/guides/migrate-from-jimp/'],
+  ['sharp linux-x64', '/blog/sharp-aws-lambda/'],
+  ['How do I reduce jpg size?', '/compress-image-before-upload/'],
+  ['sideways iPhone photos', '/blog/sideways-phone-photos/'],
+  ['Jimp Unsupported MIME type: image/webp', '/guides/jimp-webp/'],
+  ['resize an image in JavaScript', '/resize-image-nodejs/'],
+  ['Could not load the "sharp" module using the linux-x64 runtime', '/blog/sharp-aws-lambda/'],
+  ['JPEG out of memory', '/#memory-model'],
+] as const
+
 const integrationGuides = [
   ['Astro', '/guides/astro-image-service/'],
   ['Deno Supabase', '/guides/deno-supabase/'],
@@ -43,7 +55,7 @@ test('searches the full task list and opens a migration guide on a phone', async
     await search.fill(query)
     await expect(results).toHaveAttribute('href', '/guides/node-red/')
   }
-  for (const [query, path] of integrationGuides) {
+  for (const [query, path] of [...integrationGuides, ...problems]) {
     await search.fill(query)
     await expect(results).toHaveAttribute('href', path)
   }
@@ -177,5 +189,61 @@ test('counts starter and fixture clicks separately without recording query strin
       'data-action',
       JSON.stringify(['event', action, { page_path: path }]),
     )
+  }
+})
+
+test('finds solutions from symptoms, method names and limit options on a guide', async ({
+  page,
+}) => {
+  await page.goto('/guides/')
+  await page.getByRole('button', { name: 'Search documentation' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Search documentation' })
+  for (const [query, href] of [
+    ...problems,
+    ['maxPixels', '/api/#limits'],
+    ['autoOrient()', '/docs/api/auto-orient/'],
+    ['Jimp', '/guides/migrate-from-jimp/'],
+    ['Sharp', '/guides/migrate-from-sharp/'],
+    ['jpeg()', '/docs/api/jpeg/'],
+    ['WebP to PNG', '/demo/'],
+  ] as const) {
+    await dialog.getByRole('searchbox').fill(query)
+    await expect(dialog.getByRole('link').first(), query).toHaveAttribute('href', href)
+  }
+})
+
+test('each Markdown example is reachable from its guide and the agent index', async ({
+  page,
+  request,
+}) => {
+  const index = await (await request.get('/llms.txt')).text()
+  const search = await (await request.get('/search.json')).text()
+  for (const [task, guide, method] of [
+    ['thumbnail', '/resize-image-nodejs/', 'thumbnail'],
+    ['upload', '/compress-image-before-upload/', 'compressPhoto'],
+    ['jimp', '/guides/migrate-from-jimp/', 'avatar'],
+    ['sharp', '/guides/migrate-from-sharp/', 'preview'],
+    ['lambda', '/blog/sharp-aws-lambda/', 'handler'],
+  ] as const) {
+    const href = `/recipes/${task}.md`
+    expect(index).toContain(`https://purejsimage.com${href}`)
+    expect(search).toContain(`"markdown":"${href}"`)
+    await page.goto(guide)
+    await expect(page.locator('link[rel="alternate"][type="text/markdown"]')).toHaveAttribute(
+      'href',
+      href,
+    )
+    await expect(page.getByRole('link', { name: 'Example in Markdown' })).toHaveAttribute(
+      'href',
+      href,
+    )
+    const response = await request.get(href)
+    expect(response.ok(), href).toBe(true)
+    const body = await response.text()
+    expect(body).toMatch(/^# /)
+    expect(body).toContain('npm install purejsimage@')
+    expect(body).toContain(`export async function ${method}(`)
+    expect(body).toContain('https://purejsimage.com/assets/readme/whole-slide-viewer.jpg')
+    expect(body).toContain(`https://purejsimage.com${guide}`)
   }
 })

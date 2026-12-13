@@ -27,7 +27,7 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
     <header class="page-hero"><div class="container">
       <p class="eyebrow"><a href="/guides/">Guides</a> · Uploads</p>
       <h1>Resize a JPEG upload on the server</h1>
-      <p class="page-lede">Send a photo to Express, Next.js or Cloudflare Workers. Get a thumbnail back in the same request.</p>
+      <p class="page-lede">Return a thumbnail to any client that can send a JPEG. Use the same PureJsImage code in Express, Next.js or Cloudflare Workers.</p>
     </div></header>
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Thumbnail endpoints"><div class="nav-group">
@@ -42,7 +42,8 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>POST the JPEG bytes to <code>/api/thumbnail</code> with <code>Content-Type: image/jpeg</code>. The handler accepts up to 2,000,000 bytes and 4,000,000 pixels, applies EXIF orientation and fits the photo inside 320 × 320 pixels. It returns a JPEG at quality 80 and leaves smaller photos at their original display size.</p>
+          <p>POST the JPEG bytes to <code>/api/thumbnail</code> with <code>Content-Type: image/jpeg</code>. The <a href="#handler">shared handler</a> accepts up to 2,000,000 bytes and 4,000,000 pixels, turns the photo upright and fits it inside 320 × 320 pixels. It returns a JPEG at quality 80 and leaves smaller photos at their original display size.</p>
+          <p>If the original is too large to send, <a href="/compress-image-before-upload/#browser">resize it in the browser first</a>. Keep the server limits in place for other clients.</p>
         </section>
 
         <section id="run">
@@ -66,14 +67,14 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
 
         <section id="handler">
           <h2>Limit the upload before decoding</h2>
-          <p>For an image service that resizes files on disk, see <a href="/guides/nifra/">how to serve JPEG, PNG and WebP in Nifra</a>.</p>
+          <p>To add this endpoint to an existing app, install <code>purejsimage@0.21.0</code>. Copy <code>thumbnail.ts</code> and the entry point for <a href="#express">Express</a>, <a href="#nextjs">Next.js</a> or <a href="#workers">Cloudflare Workers</a>.</p>
           <p>Each server uses <code>thumbnail.ts</code>. The handler checks <code>Content-Length</code> before allocating space, then counts bytes as they arrive. Without a length it reserves 2 MB and stops at the first chunk that would overflow the buffer.</p>
           <p>A small JPEG can expand to millions of pixels. The separate pixel limit applies to the original dimensions. The decoder and encoder need additional memory, especially for progressive JPEGs and <a href="/blog/sideways-phone-photos/">phone photos that need rotation</a>.</p>
           <details>
             <summary>Copy the shared TypeScript handler</summary>
             <RecipeCode id="endpoint-handler" label="thumbnail.ts" code={thumbnail} />
           </details>
-          <p>For an existing app, install <code>purejsimage@0.21.0</code> and copy the shared handler and your server’s entry point. The shared file imports <code>purejsimage/browser</code> so the same byte-based code runs without Node file APIs. Its only registered codec is JPEG.</p>
+          <p>The handler imports <code>purejsimage/browser</code> so it can read bytes without Node file APIs. Its only registered codec is JPEG. For local files on disk, see <a href="/guides/nifra/#route">how to serve JPEG, PNG and WebP in Nifra</a>.</p>
           <p>The <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/image-endpoints/tsconfig.example.json">example TypeScript config</a> enables <code>allowImportingTsExtensions</code> for the <code>.ts</code> imports and includes <code>DOM.AsyncIterable</code> so TypeScript recognizes streamed request bodies.</p>
         </section>
 

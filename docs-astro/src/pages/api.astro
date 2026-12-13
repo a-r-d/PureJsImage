@@ -1,24 +1,137 @@
 ---
 import ApiMethod from '../components/ApiMethod.astro'
+import RecipeCode from '../components/RecipeCode.astro'
 import SiteLayout from '../layouts/SiteLayout.astro'
+
+const thumbnail = `import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+
+const images = createImageLibrary([jpegCodec])
+const photo = await images.open('photo.jpg')
+const thumbnail = await photo.autoOrient()
+  .resize({ width: 320, withoutEnlargement: true })
+  .jpeg({ quality: 82 })
+  .toBuffer()
+
+console.log(thumbnail.byteLength)`
+
+const avatar = `import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { smartCrop } from 'purejsimage/smart-crop'
+
+const images = createImageLibrary([jpegCodec])
+const photo = await images.open('photo.jpg')
+const { image } = await smartCrop(photo, { width: 240, height: 240 })
+await image.jpeg({ quality: 85 }).toFile('avatar.jpg')`
+
+const trace = `import { createImageLibrary, FileSource } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import {
+  createEvidenceSession, explainImage, instrumentImageSource,
+} from 'purejsimage/evidence'
+
+const images = createImageLibrary([jpegCodec])
+const evidence = createEvidenceSession({ mode: 'trace' })
+const file = await FileSource.open('photo.jpg')
+const photo = await images.open(instrumentImageSource(file, evidence.context))
+const thumbnail = photo.autoOrient().resize({ width: 320 }).jpeg()
+const plan = await explainImage(thumbnail)
+const bytes = await thumbnail.toBuffer({ evidence: evidence.context })
+const report = evidence.finalize()
+console.log(plan.decoderRegion, bytes.byteLength, report.managedMemory)`
+
+const hdr = `import { readFile } from 'node:fs/promises'
+import { openGainMapImage } from 'purejsimage/hdr'
+
+const image = await openGainMapImage(await readFile('hdr.jpg'))
+try {
+  const crop = image.crop({ x: 40, y: 10, width: 240, height: 160 })
+  const preview = crop.resize({ width: 120, height: 80, kernel: 'lanczos3' })
+  const jpeg = await preview.jpeg({ metadataMode: 'dual' })
+  console.log(jpeg.byteLength)
+} finally {
+  image.close()
+}`
+
+const omePlane = `import { FileSource } from 'purejsimage'
+import { createScientificLibrary } from 'purejsimage/scientific'
+import { omeTiffReader } from 'purejsimage/scientific/readers/ome-tiff'
+
+const science = createScientificLibrary({ readers: [omeTiffReader] })
+const source = await FileSource.open('image.ome.tiff')
+const doc = await science.open({ primary: { id: 'image', source } })
+try {
+  const first = doc.datasets[0]
+  if (!first) throw new Error('No datasets found')
+  const dataset = await doc.openDataset(first.id)
+  const blocks = dataset.readPlane({
+    displayAxes: ['x', 'y'],
+    fixedIndices: [
+      { axisId: 'z', index: 0 },
+      { axisId: 'channel', index: 0 },
+      { axisId: 'time', index: 0 },
+    ],
+    x: 0, y: 0, width: 1, height: 1,
+  })
+  for await (const block of blocks) {
+    try {
+      console.log(block.format, block.data)
+    } finally {
+      block.release?.()
+    }
+  }
+} finally {
+  await doc.close?.()
+}`
 ---
 
-<SiteLayout title="API reference | PureJsImage" description="PureJsImage API reference: the codec pipeline and the alpha scientific platform, including readers, labeled datasets, operations and analysis graphs." canonical="https://purejsimage.com/api/" current="api/">
-<main id="main">
-    <header class="page-hero"><div class="container"><p class="eyebrow">API reference</p><h1>Public API and runtime contracts.</h1><p class="page-lede">Codec registration, immutable image pipelines, labeled scientific datasets, analysis operations and graphs, sources, safety limits, metadata preservation, and typed errors.</p><div class="page-meta"><span class="pill">Codec pipeline: established npm path</span><span class="pill">Application platform: alpha</span><span class="pill">Extensions: experimental</span></div></div></header>
+<SiteLayout
+  title="Image processing API reference | PureJsImage"
+  description="Open, resize and encode images in Node.js and browsers with PureJsImage. Find TypeScript options, raw pixel and Canvas methods, memory limits and error codes."
+  canonical="https://purejsimage.com/api/"
+  current="api/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow">Node.js and browsers</p>
+      <h1>PureJsImage API reference</h1>
+      <p class="page-lede">Browse the API on one page, <a href="/docs/api/">find a runnable example for a method</a> or <a href="/docs/">make your first thumbnail</a>.</p>
+    </div></header>
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Documentation pages"><div class="nav-group"><strong>Learn</strong><a href="../guides/">Getting started</a><a href="../guides/#recipes">Recipes</a></div><div class="nav-group"><strong>Reference</strong><a href="../api/" aria-current="page">API reference</a><a href="../codecs/">Codec support</a><a href="../scientific-formats/">Scientific formats</a><a href="../performance/">Performance</a></div></nav>
       <article class="content">
+        <div class="doc-search" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/></svg>
+          <input type="search" data-doc-search placeholder="Filter methods, options, and types…" aria-label="Filter API reference">
+        </div>
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>Call <a href="#open"><code>open()</code></a> to start an image pipeline. Use <a href="#auto-orient"><code>autoOrient()</code></a> before <a href="#resize"><code>resize()</code></a>, then check the planned dimensions with <a href="#metadata"><code>metadata()</code></a>.</p>
-          <p>To add a watermark, use <a href="#composite"><code>composite()</code></a>. To read pixels, call <a href="#to-raw"><code>toRaw()</code></a>. To fit an upload limit, use <a href="#encode-to-size"><code>encodeToSize()</code></a>.</p>
+          <p>Register the <a href="#codec-imports">codecs</a> for your input and output, then call <a href="#open"><code>open()</code></a>. For phone photos, call <a href="#auto-orient"><code>autoOrient()</code></a> before <a href="#resize"><code>resize()</code></a>. Finish with <a href="#jpeg"><code>jpeg()</code></a> and <a href="#to-uint8-array"><code>toUint8Array()</code></a> to get the bytes.</p>
+          <nav aria-label="Common image tasks">
+            <ul class="api-tasks">
+              <li><a href="#metadata">Check dimensions and metadata</a></li>
+              <li><a href="#smart-crop">Crop around a subject</a></li>
+              <li><a href="#resize-options">Choose a resize mode</a></li>
+              <li><a href="#composite">Add a watermark</a></li>
+              <li><a href="#encode-to-size">Fit an upload size limit</a></li>
+              <li><a href="#to-raw">Read pixels</a> or <a href="#from-canvas">use Canvas</a></li>
+              <li><a href="#entry-worker">Run a browser worker</a></li>
+              <li><a href="#limits">Limit memory and image size</a></li>
+              <li><a href="#errors">Look up an error code</a></li>
+              <li><a href="#scientific">Read a scientific dataset</a></li>
+            </ul>
+          </nav>
         </section>
-        <div class="doc-search" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/></svg><input type="search" data-doc-search placeholder="Filter methods, options, and types…" aria-label="Filter API reference"></div>
 
         <section id="library" data-search-item>
-          <h2>ImageLibrary</h2>
-          <p>Create a frozen library with the codec implementations your application accepts. Registration order is preserved in <code>formats()</code>; duplicate format names are rejected.</p>
+          <h2>Create an ImageLibrary</h2>
+          <p>Import <code>createImageLibrary</code> from <code>purejsimage</code> in Node.js or <code>purejsimage/browser</code> in a browser. Register the codecs for both input and output. You can reuse the same library for many images.</p>
+          <div data-search-item>
+            <p>In Node.js 22 or later, run <code>npm install purejsimage</code>. Save this script beside the <a href="/fixtures/exif/orientation-1.jpg" download="photo.jpg">sample JPEG</a> named <code>photo.jpg</code>. Run <code>node thumbnail.mjs</code> to print the size of the thumbnail in bytes.</p>
+            <RecipeCode id="thumbnail-code" label="thumbnail.mjs" code={thumbnail} />
+            <p>To save the result, <a href="/resize-image-nodejs/#file">write a JPEG file</a>. In a browser, <a href="/guides/#browser">pass a File to <code>open()</code> and return a Blob</a>.</p>
+          </div>
+          <p>The library is frozen after creation. <code>formats()</code> lists codecs in registration order. Duplicate format names raise an error.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">Signature</span></div><pre><code><span class="tok-key">function</span> <span class="tok-method">createImageLibrary</span>(registration: Iterable&lt;ImageCodec&gt; | ImageLibraryConfiguration): ImageLibrary
 
 <span class="tok-key">interface</span> ImageLibrary &#123;
@@ -29,15 +142,38 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
 <span class="tok-key">interface</span> ImageOpenOptions &#123;
   frame?: number
+  animated?: boolean
   resolutionLevel?: number
   tolerantDecoding?: boolean
+  alphaChannel?: number
+  alphaOutput?: 'preserve' | 'straight'
+  hdrOutput?: 'encoded' | 'linear-float' | 'tone-map-srgb'
+  colorOutput?: 'preserve' | 'srgb'
   limits?: ImageLimitOptions
+  threads?: number
+  signal?: AbortSignal
 &#125;</code></pre></div>
           <div class="api-list">
-            <article class="api-item" data-search-item><ApiMethod id="formats">formats()</ApiMethod><p>Returns the format names registered in this library.</p><span class="returns">returns readonly string[]</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="open">open(input, options?)</ApiMethod><p>Creates a source, validates optional zero-based frame and resolution-level selections, enforces the input-byte limit, probes registered codecs, and returns a lazy image pipeline. TIFF supports explicit top-level <code>frame</code> selection and <code>resolutionLevel</code> selection, where level 0 is the full-resolution frame and later levels are reduced-resolution SubIFDs ordered from largest to smallest. Codecs reject nonzero selections they do not support. Static GIFs decode without a selection. For APNG, animated GIF or animated WebP, pass <code>&#123; frame: n &#125;</code> for one composited frame, or <code>&#123; animated: true &#125;</code> to run crop, resize, rotate, flip, and flop on every frame and write APNG, GIF or WebP. Without either option, PNG returns its default image, which can be a separate preview. Animated GIF and WebP require an explicit selection. Formats without animation support ignore <code>animated</code>. Baseline JPEG restart recovery defaults to <code>tolerantDecoding: true</code> for compatibility with malformed real-world files. Set <code>&#123; tolerantDecoding: false &#125;</code> to require exact restart sequencing and permit an explicitly registered JPEG decode accelerator.</p><span class="returns">returns Promise&lt;Image&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="formats">formats()</ApiMethod><p>Returns the format names registered in this library. <a href="/guides/#library">List the formats in a JPEG, PNG and WebP library</a>.</p><span class="returns">returns readonly string[]</span></article>
+            <article class="api-item" data-search-item>
+              <ApiMethod id="open">open(input, options?)</ApiMethod>
+              <p>Pass a supported <a href="#sources">input</a> and optional <a href="#limits">limits</a>. The library checks the input size and detects the format. It waits to process pixels until you request output.</p>
+              <p><a href="/resize-image-nodejs/#file">Open a local file</a> · <a href="/resize-image-nodejs/#buffer">Read a Node.js Buffer</a> · <a href="/guides/#browser">Preview a browser File</a></p>
+              <h4>Choose a frame</h4>
+              <ul>
+                <li>For a single composited frame of an APNG, GIF or WebP, pass <code>&#123; frame: 0 &#125;</code> for the first frame, <code>&#123; frame: 1 &#125;</code> for the second and so on.</li>
+                <li>To process the whole animation, pass <code>&#123; animated: true &#125;</code> and omit <code>frame</code>. You can crop, resize, rotate, flip or flop each frame and write APNG, GIF or WebP. Formats without animation support ignore <code>animated</code>.</li>
+                <li>Without either option, PNG returns its default image, which can be a separate preview. Static GIFs open directly. Animated GIF and WebP require a selection.</li>
+              </ul>
+              <h4>Read a TIFF page or a smaller preview</h4>
+              <p>Use <code>frame</code> to select a top-level TIFF page, counting from zero. Set <code>resolutionLevel</code> to 0 for full size or choose a smaller SubIFD starting at 1, ordered from largest to smallest. Codecs reject unsupported nonzero selections.</p>
+              <h4>Check JPEG restart markers</h4>
+              <p>Baseline JPEG decoding tries to recover from misplaced restart markers by default. Set <code>tolerantDecoding: false</code> to require the exact sequence.</p>
+              <span class="returns">returns Promise&lt;Image&gt;</span>
+            </article>
           </div>
-          <h3>Codec imports</h3>
+          <h3 id="codec-imports">Codec imports</h3>
+          <p>These are common imports. See <a href="../codecs/">codec support</a> for the full list.</p>
           <div class="table-wrap"><table><thead><tr><th>Entry</th><th>Named export</th></tr></thead><tbody>
             <tr><td><code>purejsimage/codecs/jpeg</code></td><td><code>jpegCodec</code></td></tr>
             <tr><td><code>purejsimage/codecs/jpeg2000</code></td><td><code>jpeg2000Codec</code></td></tr>
@@ -52,7 +188,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
             <tr><td><code>purejsimage/codecs/web</code></td><td><code>allWebCodecs</code> (JPEG, PNG, WebP, AVIF)</td></tr>
             <tr><td><code>purejsimage/codecs/all</code></td><td><code>allCodecs</code></td></tr>
           </tbody></table></div>
-          <p><code>allWebCodecs</code> is the compact common-web group. TIFF remains a direct import because its broader implementation would substantially increase that bundle. <code>allCodecs</code> contains all 14 stable codecs. Both aggregates intentionally exclude experimental HEIF/HEIC.</p>
+          <p>Use <code>allWebCodecs</code> for the four web formats. Add TIFF separately if you need it. The larger <code>allCodecs</code> bundle includes all 14 stable codecs. Both exclude experimental HEIF/HEIC.</p>
           <h3 id="experimental-heic">Experimental HEIC opt-in</h3>
           <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">import</span> &#123; createImageLibrary &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage'</span>
 <span class="tok-key">import</span> &#123; allCodecs &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/codecs/all'</span>
@@ -61,21 +197,32 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 <span class="tok-key">const</span> images = createImageLibrary(&#123;
   codecs: [...allCodecs, experimentalHeicCodec],
 &#125;)</code></pre></div>
-          <div class="callout warning"><strong>Experimental and opt-in.</strong> HEIC commonly contains HEVC/H.265 image data that may be subject to third-party patent rights. PureJsImage's MIT license covers this implementation's copyright and grants no third-party patent rights. Users and distributors are responsible for determining whether their use requires additional licenses, particularly for commercial products, services, or high-volume distribution. The codec is shipped in the package but is never loaded by the root entry, <code>allCodecs</code>, or the default browser demo. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/heif-codec-support.md" target="_blank" rel="noreferrer">experimental HEIF/HEIC contract</a>.</div>
+          <div class="callout warning"><strong>Experimental and opt-in.</strong> HEIC commonly contains HEVC/H.265 image data that may be subject to third-party patent rights. PureJsImage's MIT license covers this implementation's copyright and grants no third-party patent rights. Users and distributors are responsible for determining whether their use requires additional licenses, particularly for commercial products, services, or high-volume distribution. The codec is shipped in the package but is never loaded by the root entry, <code>allCodecs</code>, or the default browser demo. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/heif-codec-support.md" target="_blank" rel="noreferrer">experimental HEIF/HEIC contract</a>.</div>
         </section>
 
         <section id="raw-pixels" data-search-item>
           <h2>Raw pixels and Canvas</h2>
           <p><a href="../raw-pixels/">Run the Canvas demo and copy the Node.js and browser recipes</a>.</p>
           <ApiMethod id="from-raw">images.fromRaw(data, options)</ApiMethod>
-          <p>Returns an image synchronously. Supply width, height and format. Use Uint8Array or Uint8ClampedArray for gray8, rgb8 and rgba8, Uint16Array for gray16, rgb16 and rgba16, and Float32Array for grayf32, rgbf32 and rgbaf32. Optional stride is in bytes and must fit a row and align to a sample. The default is packed rows. The input view must extend through the final pixel. Input and decoded byte limits apply before copying.</p>
+          <p>Supply <code>width</code>, <code>height</code> and <code>format</code>. You get an <code>Image</code> immediately. Match the array type to the pixel format.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Array type</th><th>Pixel formats</th></tr></thead>
+              <tbody>
+                <tr><td><code>Uint8Array</code> or <code>Uint8ClampedArray</code></td><td><code>gray8</code>, <code>rgb8</code>, <code>rgba8</code></td></tr>
+                <tr><td><code>Uint16Array</code></td><td><code>gray16</code>, <code>rgb16</code>, <code>rgba16</code></td></tr>
+                <tr><td><code>Float32Array</code></td><td><code>grayf32</code>, <code>rgbf32</code>, <code>rgbaf32</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Rows are packed by default. If a row has padding, set <code>stride</code> to the distance in bytes between row starts. It must fit one row and be a multiple of the sample size. The view must include the final pixel. The library checks input and decoded byte limits before copying.</p>
           <p>Ownership defaults to <code>copy</code>. With <code>ownership: 'borrow'</code>, keep the view valid and stable during execution. RGBA defaults to straight alpha. Only rgba8 accepts <code>alpha: 'premultiplied'</code>. Other options are <code>limits</code>, <code>threads</code> and <code>signal</code>.</p>
           <p><a href="/raw-pixels/#rgba-to-png">Save RGBA bytes as a PNG</a></p>
           <ApiMethod id="to-raw">image.toRaw(options?)</ApiMethod>
           <p>Returns a promise for <code>RawPixels</code> with width, height, format, byte stride, alpha and a new packed data array. Color semantics and sample bit depths are included when available. Call on a still image or selected frame before encoding or preserving metadata. Omit format for native samples. Use <code>format: 'rgba8'</code> for 8-bit RGBA from integer samples or <a href="#convert-pixel-format"><code>convertPixelFormat()</code></a> for other conversions. Pass a signal to cancel.</p>
           <p><a href="/raw-pixels/#png-to-rgba">Read RGBA bytes from a PNG</a></p>
           <ApiMethod id="from-image-data">images.fromImageData(data, options?)</ApiMethod>
-          <p>Use <code>purejsimage/browser</code> to read 8-bit sRGB ImageData. You can set ownership, limits, threads and a signal.</p>
+          <p>Use <code>purejsimage/browser</code> to read 8-bit sRGB ImageData. You can set ownership, limits, threads and a signal. <a href="/raw-pixels/#resize-imagedata">Resize ImageData and draw it on a canvas</a>.</p>
           <ApiMethod id="from-canvas">images.fromCanvas(canvas, options?)</ApiMethod>
           <p>In a browser, take a snapshot of a readable 2D Canvas or OffscreenCanvas. You can set limits, threads and a signal.</p>
           <p><a href="/raw-pixels/#canvas-to-png">Save a canvas as a PNG Blob</a></p>
@@ -86,16 +233,17 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
         <section id="image-tools" data-search-item>
           <h2>Image helpers <span class="pill">development build</span></h2>
-          <ApiMethod id="perceptual-hash">perceptualHash(image, options?)</ApiMethod>
+          <p><strong>Unreleased.</strong> The helpers in this section are unavailable in 0.21.0. For the npm package, see <a href="#raw-pixels">raw pixels and Canvas</a>, <a href="#text">text()</a> and <a href="#composite">composite()</a>.</p>
+          <ApiMethod id="perceptual-hash">perceptualHash(image, options?) (unreleased)</ApiMethod>
           <p>Import from <code>purejsimage/similarity</code>. Call <code>await perceptualHash(image.autoOrient())</code> on a still image or selected frame. It makes a 32 × 32 grayscale preview over white and returns 16 lowercase hex digits. Pass an optional <code>signal</code> to cancel. <a href="/guides/find-duplicate-images/">Try two JPEGs</a>.</p>
-          <ApiMethod id="hamming-distance">hammingDistance(first, second)</ApiMethod>
+          <ApiMethod id="hamming-distance">hammingDistance(first, second) (unreleased)</ApiMethod>
           <p>Pass two 16-digit hex hashes from <code>purejsimage/similarity</code>. The result is the number of different bits, from 0 to 64. Two solid colors can score zero. Check the photos before removing a file. Hashes from Jimp use a different algorithm.</p>
-          <ApiMethod id="measure-text">measureText(value, options)</ApiMethod>
+          <ApiMethod id="measure-text">measureText(value, options) (unreleased)</ApiMethod>
           <p>Import from <code>purejsimage/text</code>. Pass the same <code>font</code>, <code>size</code> and optional <code>maxWidth</code> and <code>lineHeight</code> you use for <a href="#text">text()</a>. Read <code>width</code> for the longest line, <code>boxWidth</code> for alignment, <code>height</code> for line boxes and <code>lineCount</code> for wrapped lines. It measures advances before drawing or clipping. An empty string returns four zeroes.</p>
-          <ApiMethod id="create-png-codec">createPngCodec(options?)</ApiMethod>
+          <ApiMethod id="create-png-codec">createPngCodec(options?) (unreleased)</ApiMethod>
           <p>Import from <code>purejsimage/codecs/png</code>. To recover a missing palette entry, register <code>createPngCodec(&#123; invalidPaletteIndex: 'opaque-black' &#125;)</code> instead of <code>pngCodec</code>. This replaces invalid PNG and APNG indices with opaque black during pixel decoding. The default codec and <code>tolerantDecoding: false</code> reject those pixels. A metadata check alone does not inspect the indices.</p>
           <p>To allow extra bytes after the last declared scanline, set <code>maxExtraInflatedBytes</code> to an integer from 0 to 65,536 per raster. The default is 0. A positive allowance still requires complete rows and a valid checksum. Exceeding the allowance raises <code>LIMIT_EXCEEDED</code>. Strict decoding disables both recovery options.</p>
-          <h3 id="rgba">Raw layers and masks</h3>
+          <h3 id="rgba">Raw layers and masks <span class="pill">unreleased</span></h3>
           <p>Import <code>rawOverlay</code>, <code>pixelMask</code> and <code>circleMask</code> from <code>purejsimage/rgba</code>. Pass the layer to <code>image.composite(layer, options)</code>. The base image goes through the layer one row at a time. Calling <code>composite()</code> copies any supplied overlay or mask pixels, so size the layer first.</p>
           <ul>
             <li><code>rawOverlay(label)</code> blends gray8, rgb8 or straight rgba8 pixels. It defaults to the bottom right. Use <code>&#123; left: 8, top: 8 &#125;</code> as the second argument to <code>composite()</code> to move the label.</li>
@@ -120,45 +268,35 @@ import SiteLayout from '../layouts/SiteLayout.astro'
             <li><code>trimBounds(pixels, &#123; tolerance: 4, padding: 2 &#125;)</code> finds a crop against the top left pixel or a supplied <code>color</code> in <code>0xRRGGBBAA</code> order. Pass the returned <code>region</code> to <code>image.crop()</code>. When the whole image matches, <code>empty</code> is true and the region covers the full frame.</li>
             <li><code>diff(before, after, &#123; tolerance: 4 &#125;)</code> requires equal dimensions. It returns <code>mismatches</code>, the changed <code>fraction</code> and a bounding <code>region</code> or <code>null</code> for a match. Supply a separate <code>output</code> buffer for red changes on a transparent background.</li>
           </ul>
-          <h3>createPlaceholder(image, options?)</h3>
+          <ApiMethod id="create-placeholder">createPlaceholder(image, options?) (unreleased)</ApiMethod>
           <p>Import from <code>purejsimage/placeholder</code>. Await a CSS hex <code>dominantColor</code> and a <code>blurHash</code> from a 32 × 32 sample. Use a still image or selected frame before encoding. Set <code>background</code> to a six-digit hex color for transparent pixels. White is the default.</p>
-          <h3>keepPhotoCredits(image, fields?)</h3>
+          <ApiMethod id="keep-photo-credits">keepPhotoCredits(image, fields?) (unreleased)</ApiMethod>
           <p>Import from <code>purejsimage/codecs/jpeg</code>. For JPEG input, copy printable ASCII <code>artist</code> and <code>copyright</code> strings to fresh EXIF. Supply an array such as <code>['copyright']</code> to keep only one. Other EXIF tags are discarded even with <code>keepExif()</code>. ICC is independent.</p>
-          <h3>rasterizeSvg(source, options?)</h3>
+          <ApiMethod id="rasterize-svg">rasterizeSvg(source, options?) (unreleased)</ApiMethod>
           <p>Import from <code>purejsimage/svg</code>. Convert simple static SVG text into straight RGBA8 pixels. Pass the result to <code>images.fromRaw(icon.data, icon)</code>. Solid shapes and basic paths work. Labels require a supplied font. Strokes, gradients, scripts and external references are unsupported. The helper allocates a full canvas of up to 16,777,216 pixels and accepts up to 1 MiB of SVG.</p>
-          <h3>encodePngAnimation(frames, options)</h3>
+          <ApiMethod id="encode-png-animation">encodePngAnimation(frames, options) (unreleased)</ApiMethod>
           <p>Import from <code>purejsimage/apng</code>. Supply <code>width</code>, <code>height</code> and an exact <code>frameCount</code>. Each frame contains tightly packed RGBA8 <code>data</code> and <code>durationMs</code>. Read the output chunks with <code>for await</code>. The encoder keeps one canvas and queues the current frame's compressed chunks. Discard partial output on failure.</p>
         </section>
 
         <section id="entry-worker" data-search-item>
           <h2><code>purejsimage/worker</code></h2>
           <p>Run crop, resize and encode jobs in a dedicated browser worker. Register codecs with <code>serveImageWorker(library)</code> inside the worker. On the page, call <code>createImageWorker(factory)</code> and reuse the client.</p>
-          <p><code>client.run(input, job, options)</code> returns a promise for a Uint8Array. Pass a File, Blob, ArrayBuffer or Uint8Array. Byte inputs are copied by default. With <code>transfer: true</code> the full buffer detaches as soon as the queue accepts it. Pass <code>signal</code> to cancel and <code>onProgress</code> for stages. Call <code>client.close()</code> to release the worker.</p>
-          <p>In the development build, set <code>autoOrient: true</code> to apply EXIF orientation before crop and resize. For JPEG or lossy WebP, set <code>sizeTarget: &#123; maxBytes: 100_000 &#125;</code> to cap the entire output. If no attempt fits, the job fails with <code>LIMIT_EXCEEDED</code>.</p>
-          <p>The development build also accepts <code>createImageWorker(factory, &#123; maxQueuedBytes: 8 * 1024 * 1024 &#125;)</code> to cap waiting inputs at 8 MiB. A job over that cap fails before transfer. The active job is separate. Supply both resize dimensions when setting <code>fit</code>. Set <code>serveImageWorker(library, &#123; maxCacheBytes: 0 &#125;)</code> to disable the quality search cache and trade memory for repeated work.</p>
-          <p><a href="https://github.com/a-r-d/PureJsImage/blob/main/browser-support.md#run-a-thumbnail-in-a-web-worker">Copy the two-file example and check the queue and memory limits</a>. <a href="../performance/#image-jobs">Compare worker and main-thread timings</a>.</p>
+          <p>Pass a File, Blob, ArrayBuffer or Uint8Array to <code>client.run(input, job, options)</code>. It returns a promise for a Uint8Array. Byte inputs are copied by default. With <code>transfer: true</code>, the full buffer detaches when the queue accepts it. Pass <code>signal</code> to cancel and <code>onProgress</code> for updates. Call <code>client.close()</code> when finished.</p>
+          <p><a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/browser-support.md#run-a-thumbnail-in-a-web-worker">Try the two-file worker example</a> or <a href="../performance/#image-jobs">compare worker and main-thread timings</a>.</p>
+          <h3>Worker options in the development build</h3>
+          <p>These options are unavailable in 0.21.0. Set <code>autoOrient: true</code> to apply EXIF orientation before crop and resize. For JPEG or lossy WebP, set <code>sizeTarget: &#123; maxBytes: 100_000 &#125;</code> to cap the entire output. If no attempt fits, the job fails with <code>LIMIT_EXCEEDED</code>.</p>
+          <p>Use <code>createImageWorker(factory, &#123; maxQueuedBytes: 8 * 1024 * 1024 &#125;)</code> to cap waiting inputs at 8 MiB. A job over that cap fails before transfer. The active job is separate. Supply both resize dimensions when setting <code>fit</code>.</p>
+          <p>Set <code>serveImageWorker(library, &#123; maxCacheBytes: 0 &#125;)</code> to disable the quality search cache and trade memory for repeated work.</p>
+          <p><a href="/compress-image-before-upload/#worker">Cap a JPEG upload in a worker with the development build</a>.</p>
         </section>
 
         <section id="entry-hdr" data-search-item>
           <h2><code>purejsimage/hdr</code> <span class="pill">provisional</span></h2>
-          <p>Explicit gain-map HDR inspection, extraction, caller-selected linear rendering, paired geometry, and constrained JPEG or AVIF output. Importing the root package, browser entry, or ordinary JPEG and AVIF codec entries does not load this subsystem. Ordinary JPEG decode continues to return the SDR primary.</p>
-          <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><button class="code-copy" type="button" data-copy="hdr-code">Copy</button><pre><code id="hdr-code"><span class="tok-key">import</span> &#123; openGainMapImage &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/hdr'</span>
-
-<span class="tok-key">const</span> image = <span class="tok-key">await</span> <span class="tok-method">openGainMapImage</span>(input)
-<span class="tok-key">try</span> &#123;
-  <span class="tok-key">for await</span> (<span class="tok-key">const</span> block <span class="tok-key">of</span> image.<span class="tok-method">render</span>(&#123; displayBoost: <span class="tok-number">4</span> &#125;)) &#123;
-    <span class="tok-comment">// Linear rgbf32 or rgbaf32. Values above 1 are retained.</span>
-  &#125;
-
-  <span class="tok-key">const</span> jpeg = <span class="tok-key">await</span> image
-    .<span class="tok-method">crop</span>(&#123; x: <span class="tok-number">100</span>, y: <span class="tok-number">50</span>, width: <span class="tok-number">1200</span>, height: <span class="tok-number">800</span> &#125;)
-    .<span class="tok-method">resize</span>(&#123; width: <span class="tok-number">600</span>, height: <span class="tok-number">400</span>, kernel: <span class="tok-string">'lanczos3'</span> &#125;)
-    .<span class="tok-method">jpeg</span>(&#123; metadataMode: <span class="tok-string">'dual'</span> &#125;)
-&#125; <span class="tok-key">finally</span> &#123;
-  image.<span class="tok-method">close</span>()
-&#125;</code></pre></div>
+          <p>Use this import to inspect, extract or render an HDR gain map. You can also crop or resize both images together and write JPEG or AVIF. The standard JPEG decoder returns the SDR base image. <a href="/hdr-surgery/">Try it with a sample HDR image</a>.</p>
+          <p>Save the <a href="/demo-data/hdr-surgery-synthetic-dual.jpg" download="hdr.jpg">320 × 180 gain-map JPEG</a> as <code>hdr.jpg</code>. Run <code>node crop-hdr.mjs</code> to crop both layers and print the encoded size in bytes.</p>
+          <RecipeCode id="hdr-code" label="crop-hdr.mjs" code={hdr} />
           <div class="api-list">
-            <article class="api-item" data-search-item><h3>inspectGainMapImage(input, options?)</h3><p>Cheap JPEG gain-map probe. Reports valid, absent, unsupported, or invalid without entropy-decoding either child image.</p><span class="returns">returns Promise&lt;GainMapProbeInspection&gt;</span></article>
+            <article class="api-item" data-search-item><h3>inspectGainMapImage(input, options?)</h3><p>Checks for a JPEG gain map without decoding the pixels. Reports valid, absent, unsupported or invalid.</p><span class="returns">returns Promise&lt;GainMapProbeInspection&gt;</span></article>
             <article class="api-item" data-search-item><h3>openGainMapImage(input, options?)</h3><p>Opens a validated Ultra HDR or ISO 21496-1 JPEG or AVIF relationship. ISO metadata wins when matching ISO and Ultra HDR representations are present.</p><span class="returns">returns Promise&lt;OpenedGainMapImage&gt;</span></article>
             <article class="api-item" data-search-item><h3>inspection()</h3><p>Returns immutable normalized metadata, exact ISO rationals where available, dimensions, color semantics, representation selection, and validated JPEG ranges.</p><span class="returns">returns GainMapImageInspection</span></article>
             <article class="api-item" data-search-item><h3>extractOriginalBase() and extractOriginalGainMap()</h3><p>Copies the original validated encoded JPEG range or AV1 item payload without decoding pixels. The names distinguish original bytes from transformed inspection and preview state.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
@@ -176,92 +314,107 @@ import SiteLayout from '../layouts/SiteLayout.astro'
           <p>For JPEG thumbnails, call <code>explainImage(image, &#123; maxWorkingBytes &#125;)</code> to inspect <code>workingMemory</code>. It lists the buffer reservations, total required bytes and whether the request fits. Include <code>destination: "sink"</code> when planning a streamed output.</p>
           <p>Import <code>encodeWithBudget</code>, <code>explainVariants</code> and <code>variants</code> from <code>purejsimage/variants</code>. Pass the budget to <code>encodeWithBudget(image, options)</code> or as the third argument to the variant functions. The variant plan lists shared buffers and any extra passes needed. A pass over budget raises <code>LIMIT_EXCEEDED</code> before the first sink write.</p>
           <p>Use the single-threaded reference JPEG codec, optional <code>autoOrient()</code>, one resize and JPEG output. ICC profiles, metadata preservation and accelerators are unsupported with this limit. Allow at least 2 MiB for the decoder. The limit covers managed buffers per call. Caller storage, JavaScript objects and process overhead require separate capacity.</p>
-          <p>Creates a caller-owned, opt-in execution evidence session. Summary mode retains bounded counters, merged source ranges, and PureJsImage-managed byte totals. Trace mode adds bounded events, child scopes, dependency IDs, cache activity, and allocation leases. Importing the root package does not create a collector or include the Raster X-Ray interface.</p>
-          <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">import</span> &#123; createEvidenceSession, explainImage, instrumentImageSource &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/evidence'</span>
-
-<span class="tok-key">const</span> evidence = createEvidenceSession(&#123; mode: <span class="tok-string">'trace'</span> &#125;)
-<span class="tok-key">const</span> source = instrumentImageSource(inputSource, evidence.context)
-<span class="tok-key">const</span> image = <span class="tok-key">await</span> images.open(source)
-<span class="tok-key">const</span> plan = <span class="tok-key">await</span> explainImage(image.resize(&#123; width: 800 &#125;).png())
-<span class="tok-key">const</span> output = <span class="tok-key">await</span> image.resize(&#123; width: 800 &#125;).png().toBuffer(&#123;
-  evidence: evidence.context,
-&#125;)
-<span class="tok-key">const</span> report = evidence.finalize()</code></pre></div>
-          <p>Reports are versioned, immutable, and JSON safe. Source names are excluded by default. Managed bytes cover only allocations explicitly owned and accounted by PureJsImage, not process RSS or total browser memory. See the <a href="../xray/">Raster X-Ray browser inspector</a> and the <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/execution-evidence.md">execution evidence guide</a>.</p>
+          <h3>Trace a JPEG resize</h3>
+          <p>Run <code>node trace.mjs</code> beside the <a href="/fixtures/exif/orientation-1.jpg" download="photo.jpg">sample photo.jpg</a>. This prints the area the decoder needs, the output size in bytes and the memory tracked by the library.</p>
+          <RecipeCode id="trace-code" label="trace.mjs" code={trace} />
+          <p>Summary mode records counts, byte ranges and memory totals. Trace mode also records individual events and cache use. Reports can be saved as JSON and omit source names by default. Measure total process or browser memory separately.</p>
+          <p><a href="../xray/">Inspect a report in Raster X-Ray</a> · <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/execution-evidence.md">Read the report field guide</a></p>
         </section>
 
         <section id="application-entrypoints" data-search-item>
-          <h2>Application-platform package entries</h2>
-          <p>The application platform is an <strong>alpha API introduced in PureJsImage 0.10.0</strong>. Provider and trusted-extension APIs are <strong>experimental</strong>. The ordinary <code>purejsimage</code> codec pipeline remains the established path: these opt-in entries do not change <code>resize().jpeg()</code> behavior or load analysis code into the root entry.</p>
-          <div class="callout warning"><strong>Lifecycle is part of the API.</strong> Pass <code>AbortSignal</code> through source reads, planning, and execution. Release every <code>NumericTile</code> and execution result, dispose prepared plans and tile runtimes, and close scientific documents. The library cannot infer when application-held resources are no longer needed.</div>
+          <h2>Scientific datasets and analysis</h2>
+          <p>To read measurements, use <a href="#entry-scientific">scientific readers</a>. To calculate statistics or label regions, see the <a href="/scientific/platform/#example">TypeScript analysis example</a>. These separate imports are alpha APIs. Providers and extensions are experimental.</p>
+          <div class="callout warning"><strong>Release resources when finished.</strong> Release each <code>NumericTile</code> and execution result, dispose of prepared plans and tile runtimes, then close the document. To cancel work, pass an <code>AbortSignal</code> through reads, planning and execution.</div>
         </section>
 
         <section id="entry-scientific" data-search-item>
           <h2><code>purejsimage/scientific</code> <span class="pill">alpha</span></h2>
-          <p>Portable labeled-axis datasets, explicit reader registries, document and source identity, <code>RasterBlock</code> reads, and native <code>NumericTile</code> conversion. Concrete formats remain optional through individual reader entries. Use <code>createScientificLibrary()</code>, select a summary from <code>document.datasets</code>, then call <code>openDataset(id)</code>. <code>resolveNumericTileSource()</code> uses a compatible direct native source when supplied or the permanent RasterBlock conversion adapter otherwise.</p>
+          <p>Register your <a href="#entry-scientific-readers">readers</a> with <code>createScientificLibrary()</code>. Open a document, choose an entry in <code>document.datasets</code>, then call <code>document.openDataset(id)</code>. Read native samples as <code>RasterBlock</code> values or use <code>resolveNumericTileSource()</code> for <code>NumericTile</code> values. It converts blocks when no direct tile source is available.</p>
         </section>
 
         <section id="entry-scientific-browser" data-search-item>
           <h2><code>purejsimage/scientific/browser</code> <span class="pill">alpha</span></h2>
-          <p><code>createScientificFileContext(file, options?)</code> wraps a browser <code>File</code> and explicit companion files without exposing Node paths. For remote data, pass an HTTP Range-backed <code>ImageSource</code> through the portable scientific context. Browsers cannot open arbitrary local path strings.</p>
+          <p>Pass a browser <code>File</code> and any companion files to <code>createScientificFileContext(file, options?)</code>. Browsers cannot open local path strings. For remote data, use an <code>ImageSource</code> that supports HTTP Range requests. <a href="/guides/#scientific-browser">Display a GSF height map in a browser</a>.</p>
         </section>
 
         <section id="entry-scientific-node" data-search-item>
           <h2><code>purejsimage/scientific/node</code> <span class="pill">alpha</span></h2>
-          <p><code>createScientificPathContext(path, options?)</code> opens the primary file and resolves constrained sibling companions. Filesystem paths and Node resources remain in this adapter and do not enter the portable browser module graph.</p>
+          <p>Use <code>createScientificPathContext(path, options?)</code> to open a file by path in Node.js. It can resolve companion files in the same directory. For a file picker, use the <a href="#entry-scientific-browser">browser import</a>.</p>
         </section>
 
         <section id="entry-scientific-readers" data-search-item>
-          <h2>Scientific reader entries <span class="pill">alpha</span></h2>
-          <p>Interchange and detector entries: <code>purejsimage/scientific/readers/rpl</code>, <code>purejsimage/scientific/readers/emsa</code>, <code>purejsimage/scientific/readers/nrrd</code>, <code>purejsimage/scientific/readers/meta-image</code>, <code>purejsimage/scientific/readers/nifti</code>, <code>purejsimage/scientific/readers/npy</code>, <code>purejsimage/scientific/readers/blockfile</code>, <code>purejsimage/scientific/readers/mib</code>, and <code>purejsimage/scientific/readers/ebsd-text</code>.</p>
-          <p>DICOM Part 10 grayscale images are available from <code>purejsimage/scientific/readers/dicom</code>. The first public subset is native uncompressed MONOCHROME1/2 Implicit or Explicit VR Little Endian, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, and JPEG 2000 lossless/lossy grayscale, with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, homogeneous multi-frame selection, Pixel Spacing, linear rescale slope/intercept metadata, and Window Center/Width presets. Stored samples are not rescaled, windowed, or inverted. Color, LUT-based presentation, other JPEG Lossless selection values, JPEG-LS, HTJ2K, DICOMweb, and series discovery remain unsupported. The reader is not validated for diagnostic use.</p>
-          <p>HDF5 dialect readers are available from <code>purejsimage/scientific/readers/ncem-emd</code> and <code>purejsimage/scientific/readers/velox-emd</code>. They identify their internal hierarchy rather than relying on the shared <code>.emd</code> extension.</p>
-          <p>Import only the formats an application registers: <code>purejsimage/scientific/readers/gsf</code>, <code>purejsimage/scientific/readers/envi</code>, <code>purejsimage/scientific/readers/fits</code>, <code>purejsimage/scientific/readers/mrc</code>, <code>purejsimage/scientific/readers/cbf</code>, <code>purejsimage/scientific/readers/digital-micrograph</code>, <code>purejsimage/scientific/readers/tia-ser</code>, <code>purejsimage/scientific/readers/tia-emi</code>, <code>purejsimage/scientific/readers/tiff</code>, <code>purejsimage/scientific/readers/ome-tiff</code>, <code>purejsimage/scientific/readers/ome-zarr</code>, <code>purejsimage/scientific/readers/aperio-svs</code>, <code>purejsimage/scientific/readers/png</code>, <code>purejsimage/scientific/readers/jpeg</code>, <code>purejsimage/scientific/readers/webp</code>, <code>purejsimage/scientific/readers/bmp</code>, or <code>purejsimage/scientific/readers/jp2</code>. PNG, JPEG, WebP, BMP, and JP2 are low-confidence uint8 codec fallbacks, so specialized scientific readers retain precedence. DigitalMicrograph exposes supported rank-2 through rank-4 scalar and fixture-backed BGRA entries as separate datasets. Ordinary rank-3 arrays use X/Y/Z, while EELS uses X/Y/energy and 4D-STEM uses logical scanX/scanY/kx/ky only when exact Gatan metadata identifies those roles; ambiguous rank-4 arrays remain dimension-0 through dimension-3. Direct reads cover the first physical storage plane: X/Y for images, volumes, and EELS; kx/ky for the verified C-ordered 4D-STEM layout. TIA SER exposes v528 and v544 scalar spectra, spectrum images, and image series with lazy payload reads. The preferred TIA EMI path resolves numbered SER companions, adds bounded acquisition metadata, includes both resources in identity, and applies reciprocal-space interpretation only when EMI mode and SER calibration agree. OME-Zarr 0.4 and 0.5 read directory-like Zarr v2 and v3 stores from a root <code>zarr.json</code>, <code>.zgroup</code>, or <code>.zattrs</code>, or a ZIP archive with that root metadata, map image multiscales, labels, and plate wells onto scientific datasets, and fetch only intersecting regular or sharded chunks, including Blosc 1 LZ4 payloads. Ordinary TIFF instead preserves native signed, floating-point, planar, and N-channel samples, uses labeled page axes for compatible pages, keeps incompatible series separate, and exposes SubIFDs as levels without guessing Z/time or arbitrary-band RGB semantics. Its generic probe remains below OME-TIFF and Aperio. The base scientific entry exports <code>createImageCodecScientificReader(&#123; descriptor, codec, limits &#125;)</code> for deliberate composition without linking concrete codecs into that entry. Selectable frames become separate datasets and codec-declared resolution levels remain within each frame dataset; metadata-only frame counts and decode scaling do not create scientific coordinates. The Aperio entry exports the secure default reader plus <code>createAperioSvsReader(&#123; limits &#125;)</code> for explicit WSI source, dimension, directory, region, decoded-byte, and associated-image ceilings. It exposes a calibrated multiresolution <code>pyramid</code> dataset and separate associated-image datasets without eagerly embedding ICC payload bytes. Applications that deliberately need every first-party format can import <code>purejsimage/scientific/readers/all</code>. These entries export reader values without registering them globally, and the all-readers entry excludes experimental HEIC.</p>
-          <p>DigitalMicrograph applications that need different admission ceilings can use <code>createDigitalMicrographReader(&#123; limits &#125;)</code> to configure source bytes, dataset count, dimension length, individual dataset bytes, and selected-region bytes.</p>
-          <p>TIA SER applications can use <code>createTiaSerReader(&#123; limits &#125;)</code> to configure structural metadata, element, source, dataset, selected-region, and source-read ceilings.</p>
-          <p>TIA EMI applications can use <code>createTiaEmiReader(&#123; limits, ser &#125;)</code> to configure binary-envelope, XML, metadata, companion, dataset, and delegated SER ceilings.</p>
+          <h2>Scientific reader imports <span class="pill">alpha</span></h2>
+          <p><a href="/scientific-formats/">Find a reader by file type</a> and register just the formats you need. You can import the full set from <code>purejsimage/scientific/readers/all</code>. It excludes experimental HEIC. No import registers a reader globally.</p>
+          <h3>Interchange and detector files</h3>
+          <p><code>purejsimage/scientific/readers/rpl</code>, <code>purejsimage/scientific/readers/emsa</code>, <code>purejsimage/scientific/readers/nrrd</code>, <code>purejsimage/scientific/readers/meta-image</code>, <code>purejsimage/scientific/readers/nifti</code>, <code>purejsimage/scientific/readers/npy</code>, <code>purejsimage/scientific/readers/blockfile</code>, <code>purejsimage/scientific/readers/mib</code>, and <code>purejsimage/scientific/readers/ebsd-text</code>.</p>
+          <h3>DICOM grayscale images</h3>
+          <p><code>purejsimage/scientific/readers/dicom</code> reads DICOM Part 10 grayscale images. It is not validated for diagnostic use.</p>
+          <ul>
+            <li>Transfer syntaxes include native uncompressed MONOCHROME1/2 Implicit or Explicit VR Little Endian, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1 and JPEG 2000 grayscale (lossless or lossy).</li>
+            <li>Samples can be signed or unsigned, with 8-bit or 16-bit allocation as the syntax permits. The reader normalizes 12-bit values in 16-bit storage and can select frames in homogeneous multi-frame files.</li>
+            <li>Pixel Spacing, linear rescale slope and intercept, and Window Center/Width are metadata. Stored samples are not rescaled, windowed or inverted.</li>
+            <li>Unsupported cases include color, LUT presentation, other JPEG Lossless selection values, JPEG-LS, HTJ2K, DICOMweb and series discovery.</li>
+          </ul>
+          <h3>Electron microscopy</h3>
+          <p><code>purejsimage/scientific/readers/ncem-emd</code> and <code>purejsimage/scientific/readers/velox-emd</code> both read <code>.emd</code> files. They distinguish the two formats by their HDF5 structure.</p>
+          <p><code>purejsimage/scientific/readers/digital-micrograph</code> exposes supported two- to four-dimensional scalar arrays and tested BGRA images as separate datasets. Three-dimensional arrays use X/Y/Z, or X/Y/energy for EELS. A 4D-STEM dataset uses scanX/scanY/kx/ky only when Gatan metadata identifies the axes. Otherwise the axes keep their numeric names.</p>
+          <p>Direct plane reads use X/Y for images, volumes and EELS, or kx/ky for the supported C-ordered 4D-STEM layout.</p>
+          <p><code>purejsimage/scientific/readers/tia-ser</code> reads v528 and v544 spectra, spectrum images and image series on demand. If you have a matching EMI file, use <code>purejsimage/scientific/readers/tia-emi</code>. It finds numbered SER companions, reads acquisition metadata and identifies the dataset from both files. It uses reciprocal space only when EMI mode and SER calibration agree.</p>
+          <h4>Reader limits</h4>
+          <ul>
+            <li><code>createDigitalMicrographReader(&#123; limits &#125;)</code> limits source size, dataset count and size, dimension length and selected region size.</li>
+            <li><code>createTiaSerReader(&#123; limits &#125;)</code> limits structural metadata, elements, source, dataset, selected region and source reads.</li>
+            <li><code>createTiaEmiReader(&#123; limits, ser &#125;)</code> limits the binary envelope, XML, metadata, companions, datasets and SER reads.</li>
+          </ul>
+          <h3>Height maps, spectra and diffraction</h3>
+          <p><code>purejsimage/scientific/readers/gsf</code>, <code>purejsimage/scientific/readers/envi</code>, <code>purejsimage/scientific/readers/fits</code>, <code>purejsimage/scientific/readers/mrc</code> and <code>purejsimage/scientific/readers/cbf</code>. <a href="#scientific">Read and display samples</a>.</p>
+          <h3>TIFF, slides and OME-Zarr</h3>
+          <p>Use <code>purejsimage/scientific/readers/ome-tiff</code> for OME-TIFF and <code>purejsimage/scientific/readers/aperio-svs</code> for Aperio slides. Both take priority over the general TIFF reader.</p>
+          <p>Aperio exposes a calibrated <code>pyramid</code> dataset and separate associated images. ICC data loads separately. Use <code>createAperioSvsReader(&#123; limits &#125;)</code> to limit the source, dimensions, directories, regions, decoded bytes and associated images.</p>
+          <p><code>purejsimage/scientific/readers/tiff</code> preserves native signed, floating-point, planar and multichannel samples. Compatible pages share a page axis. Incompatible series stay separate. SubIFDs become levels. The reader does not infer depth, time or RGB from arbitrary bands.</p>
+          <p><code>purejsimage/scientific/readers/ome-zarr</code> reads OME-Zarr 0.4 and 0.5 from Zarr v2 and v3 directories or ZIP files. The root must contain <code>zarr.json</code>, <code>.zgroup</code> or <code>.zattrs</code>. Image scales, labels and plate wells map to datasets. The reader fetches only intersecting regular or sharded chunks, including Blosc 1 LZ4 payloads.</p>
+          <h3>Photos as datasets</h3>
+          <p>For 8-bit samples, use <code>purejsimage/scientific/readers/png</code>, <code>purejsimage/scientific/readers/jpeg</code>, <code>purejsimage/scientific/readers/webp</code>, <code>purejsimage/scientific/readers/bmp</code> or <code>purejsimage/scientific/readers/jp2</code>. More specific scientific readers take priority.</p>
+          <p>To supply a codec yourself, use <code>createImageCodecScientificReader(&#123; descriptor, codec, limits &#125;)</code> from <code>purejsimage/scientific</code>. Each selectable frame becomes a dataset with its own declared resolution levels. Frame counts from metadata alone and scaled decoding do not create axes.</p>
         </section>
 
         <section id="entry-operations" data-search-item>
           <h2><code>purejsimage/operations</code> <span class="pill">alpha</span></h2>
-          <p>JSON-safe, versioned value-type and operation descriptors, parameter schemas, local registries, provider contracts, semantic support checks, and cost-based provider planning. Executable providers remain separate from descriptors. The strict TypeScript reference provider is permanent; future WASM or WebGPU providers require explicit registration and exact semantic support.</p>
+          <p>Define operations and parameters as versioned JSON. Register the code that runs them separately. The planner checks which implementations support the exact operation and then compares their costs. See <a href="/scientific/platform/#extensions">how to register a provider</a>.</p>
         </section>
 
         <section id="entry-analysis" data-search-item>
           <h2><code>purejsimage/analysis</code> <span class="pill">alpha</span></h2>
-          <p>The intentional application workflow entry: controllers, built-in bundle construction, graph/workspace commands, planning and execution, primary project/ROI/result types, operation IDs, and bounded numeric-raster plans. Initial graph operations include resolution-level selection, crop, resampling, thresholding, Gaussian blur, projection, statistics, histograms, line profiles, and deterministic connected components with lazy uint32 labels and a columnar object table. Stateless tile primitives add parsed band math, normalized difference, linear combination, subtraction, terrain derivatives, regional results, and explicit target-grid resampling or caller-supplied inverse reprojection. See the <a href="../scientific/platform/">complete compiled application example</a>.</p>
-          <p>Raster plans are versioned JSON-safe data. They explicitly record raw or scaled band values, nodata, units, resampling, and coordinate-transform identity and accuracy. Executors expose explicit tile and memory limits and consume only caller-provided bounded <code>NumericTile</code> values; they do not discover transforms, read whole datasets, or create a global cache.</p>
+          <p>Start with the <a href="/scientific/platform/#example">TypeScript example</a> to label connected regions in a slide or measure a region of a height map. This import includes project and workspace commands, operation IDs, analysis graphs, regions of interest and results.</p>
+          <p>Combine cropping, resampling, thresholding, Gaussian blur, projection, statistics, histograms and line profiles. You can select a resolution level or find connected components with on-demand uint32 labels and a columnar object table.</p>
+          <p>For band math, terrain derivatives or reprojection, supply <code>NumericTile</code> values and set tile and memory limits. For reprojection, also supply an inverse transform. The JSON plan records raw or scaled values, missing data, units, resampling and transform identity and accuracy.</p>
         </section>
 
         <section id="entry-analysis-specialized" data-search-item>
-          <h2>Analysis specialist entries <span class="pill">alpha</span></h2>
-          <p><code>purejsimage/analysis/results</code> exposes full result schemas, validation, summaries, and memory accounting. <code>purejsimage/analysis/roi</code> exposes geometry, coordinate conversion, masks, and line sampling. <code>purejsimage/analysis/runtime</code> exposes <code>TileRuntime</code>, semantic source/derived identities, tile sources, cache keys, memory estimates, and provider-facing derived tiles. <code>purejsimage/analysis/project</code> exposes canonical project hashes, persistence contracts, explicit migrations, and canonical JSON helpers.</p>
-          <p>Source cache identity uses complete reader/dataset/resource evidence when available and an explicit session or instance scope otherwise. Derived identity includes source, operation/version, normalized parameters, output, provider/implementation, and generation.</p>
+          <h2>Analysis imports by task <span class="pill">alpha</span></h2>
+          <ul>
+            <li>Validate, summarize and measure result sizes with <code>purejsimage/analysis/results</code>.</li>
+            <li>Convert coordinates, make masks and sample a line with <code>purejsimage/analysis/roi</code>.</li>
+            <li>Manage tile sources, derived tiles, cache keys and memory estimates with <code>TileRuntime</code> from <code>purejsimage/analysis/runtime</code>.</li>
+            <li>Save and migrate projects with <code>purejsimage/analysis/project</code>. It includes canonical JSON and project hashes.</li>
+          </ul>
+          <p>Cache keys use reader, dataset and resource IDs when available. Otherwise reuse is limited to the session or instance. Derived keys also include the operation and version, normalized parameters, output, provider, implementation and generation.</p>
         </section>
 
         <section id="entry-extensions" data-search-item>
           <h2><code>purejsimage/extensions</code> <span class="pill">experimental</span></h2>
-          <p>Composes explicitly supplied trusted bundles into isolated application-owned registries. Reader IDs must begin with the extension ID plus <code>/</code>; value type, operation, provider, and migration IDs must begin with the extension ID plus <code>.</code>. No package-global singleton or hidden auto-registration exists.</p>
-          <div class="callout warning"><strong>Trusted code, not a sandbox.</strong> Extension providers execute in the caller's realm and can use the caller's authority. A future Worker or iframe RPC boundary is required before accepting untrusted extension packages.</div>
+          <p><a href="/scientific/platform/#extensions">Register extensions in your own app</a>. Prefix reader IDs with the extension ID and <code>/</code>. Prefix value type, operation, provider and migration IDs with the extension ID and <code>.</code>. Each app keeps its own registry.</p>
+          <div class="callout warning"><strong>Load only extensions you trust.</strong> They run with your app’s permissions. There is no sandbox.</div>
         </section>
 
         <section id="tiff-documents" data-search-item>
           <h2>TIFF documents, rasters, and profiles</h2>
-          <p><code>purejsimage/tiff</code> exposes the validated TIFF IFD graph independently of the display-image pipeline. <code>openTiffDocument(source, options?)</code> returns a <code>TiffDocument</code> with stable top-level and SubIFD directory objects. Each <code>TiffDirectory</code> exposes its absolute source <code>offset</code>; <code>getDirectoryByOffset(offset)</code> resolves parsed metadata pointers. <code>getTagInfo(tag)</code> reports bounded field/count/byte-length metadata without fetching an external payload; <code>getTag()</code> reads bounded cached values. A directory creates either an <code>ImageDecoder</code> for display pixels or a <code>RasterDecoder</code> for native-precision, arbitrary-channel samples. <code>readBytes(offset, length, &#123; maxBytes &#125;)</code> performs an exact bounded private-metadata read and returns a defensive copy without exposing the underlying <code>ImageSource</code>.</p>
-          <p><code>TiffDocumentOptions</code> adds <code>maxSegmentCount</code> (1,048,576), <code>maxSegmentTableBytes</code> (32 MiB), and <code>maxEncodedSegmentBytes</code> (128 MiB). Segment count and the raw-plus-converted table construction peak are admitted before table payload reads. Display and raster requests include the largest intersecting encoded segment with retained decoded segments, output, and predictor scratch under <code>maxDecodedBytes</code>.</p>
-          <div class="code-window"><div class="window-bar"><span class="window-title">Labeled-axis OME-TIFF</span></div><pre><code><span class="tok-key">import</span> &#123; MemorySource &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage'</span>
-<span class="tok-key">import</span> &#123; createScientificLibrary &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/scientific'</span>
-<span class="tok-key">import</span> &#123; omeTiffReader &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/scientific/readers/ome-tiff'</span>
-
-<span class="tok-key">const</span> science = createScientificLibrary(&#123; readers: [omeTiffReader] &#125;)
-<span class="tok-key">const</span> document = <span class="tok-key">await</span> science.open(&#123; primary: &#123; id: <span class="tok-string">'image'</span>, source: <span class="tok-key">new</span> MemorySource(bytes) &#125; &#125;)
-<span class="tok-key">const</span> dataset = <span class="tok-key">await</span> document.openDataset(document.datasets[0].id)
-<span class="tok-key">for await</span> (<span class="tok-key">const</span> block <span class="tok-key">of</span> dataset.readPlane(&#123;
-  displayAxes: [<span class="tok-string">'x'</span>, <span class="tok-string">'y'</span>], fixedIndices: [&#123; axisId: <span class="tok-string">'channel'</span>, index: 0 &#125;], resolutionLevel: 0,
-  x: 0, y: 0, width: 512, height: 512,
-&#125;)) &#123;
-  consume(block)
-&#125;</code></pre></div>
+          <p>Import <code>openTiffDocument</code> from <code>purejsimage/tiff</code> to inspect pages and smaller images (SubIFDs). Each directory has a source <code>offset</code>. Find a parsed directory with <code>getDirectoryByOffset(offset)</code>.</p>
+          <p>Use <code>getTagInfo(tag)</code> to check the field type, count and byte length before loading a value with <code>getTag()</code>. For private metadata, <code>readBytes(offset, length, &#123; maxBytes &#125;)</code> returns a copy. Choose <code>ImageDecoder</code> for display pixels or <code>RasterDecoder</code> for the original sample precision and channels.</p>
+          <p>By default, <code>TiffDocumentOptions</code> caps the segment count at 1,048,576, segment tables at 32 MiB and each encoded segment at 128 MiB. Adjust <code>maxSegmentCount</code>, <code>maxSegmentTableBytes</code> and <code>maxEncodedSegmentBytes</code> as needed. The table limit includes raw and converted data during construction. <code>maxDecodedBytes</code> also counts the largest requested encoded segment, retained decoded segments, output and temporary predictor buffers.</p>
+          <h3>Read one pixel from an OME-TIFF file</h3>
+          <p>Run <code>node read-ome.mjs</code> beside <code>image.ome.tiff</code>. This reads the top left pixel at the first depth, channel and time point and prints its format and bytes.</p>
+          <RecipeCode id="ome-plane-code" label="read-ome.mjs" code={omePlane} />
           <p><code>omeTiffReader</code> validates OME dimensions, sample type, labeled axes, channel metadata, physical pixel size, dimension order, and explicit or implicit <code>TiffData</code> mappings before exposing a <code>ScientificDataset</code>. <code>readPlane()</code> preserves native sample types without materializing a source-sized display bitmap.</p>
           <p><code>purejsimage/pathology</code> exports <code>openAperioSvs()</code>, <code>aperioSvsProfile</code>, and the generic <code>WholeSlideImage</code> contract. Aperio levels and label, macro, or thumbnail images decode by requested region. TIFF compression tags 33003 and 33005 use the reusable <code>createJpeg2000CodestreamDecoder()</code>; JPEG 2000 reconstruction remains bounded to the current TIFF tile or strip, though the current codestream decoder retains that segment's complete component state.</p>
           <h3 id="tiff-profile-authoring">Third-party TIFF profile authoring</h3>
@@ -295,8 +448,8 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
 <span class="tok-key">const</span> registry = createTiffProfileRegistry([vendorProfile])
 <span class="tok-key">const</span> dataset = <span class="tok-key">await</span> registry.openWith(document, vendorProfile)</code></pre></div>
-          <div class="callout"><strong>Public boundary.</strong> Profile code must bound every metadata read with <code>getTag(tag, &#123; maxBytes &#125;)</code> or <code>readBytes(offset, length, &#123; maxBytes &#125;)</code>, validate metadata-to-IFD mappings before decoding, and retain structured unsupported errors for ambiguous vendor semantics. Tag values are cached, but each caller's limit is checked before cache access; byte-valued tags and raw reads return defensive copies. The checked <code>examples/tiff-profile-leica</code> driver compiles as an external package and imports only <code>purejsimage</code>, <code>purejsimage/tiff</code>, and <code>purejsimage/pathology</code>.</div>
-          <p><a href="../tiff/">See the dedicated TIFF guide for the complete supported-format list, scientific and whole-slide workflows, output profile, memory model, and current limitations →</a></p>
+          <div class="callout"><strong>Limit metadata reads.</strong> Use <code>getTag(tag, &#123; maxBytes &#125;)</code> or <code>readBytes(offset, length, &#123; maxBytes &#125;)</code>. Validate directory mappings before decoding and report ambiguous layouts as unsupported. The reader checks limits even for cached tags. Byte-valued tags and raw reads return copies. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/tiff-profile-leica/index.ts">Leica profile example</a>.</div>
+          <p><a href="../tiff/">Read the TIFF guide for formats, examples and memory limits</a>.</p>
         </section>
         <section id="zstandard" data-search-item>
           <h2>Zstandard decompression</h2>
@@ -314,7 +467,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
         <section id="wasm-acceleration" data-search-item>
           <h2>Optional WASM acceleration</h2>
-          <p>JPEG, PNG, WebP, and resize have first-party WebAssembly accelerators as explicit package entries. The root, browser, and codec imports never load them automatically. Register a provider through <code>ImageLibraryConfiguration</code>; ineligible or unavailable work continues through the TypeScript codec or resize kernel.</p>
+          <p>To use WebAssembly, import each accelerator you want and register it alongside your codecs. Normal imports never load WASM. If an accelerator is unavailable or cannot handle a request, the library uses the TypeScript implementation.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">Node.js</span></div><pre><code><span class="tok-key">import</span> &#123; createImageLibrary &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage'</span>
 <span class="tok-key">import</span> &#123; wasmJpegAccelerator &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/accelerators/wasm/jpeg'</span>
 <span class="tok-key">import</span> &#123; wasmPngAccelerator &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/accelerators/wasm/png'</span>
@@ -333,7 +486,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 &#125;)</code></pre></div>
           <p>Browser applications use <code>createImageLibrary</code> from <code>purejsimage/browser</code>. The accelerator import paths stay the same and resolve to browser-safe loaders.</p>
           <h3>Configuration</h3>
-          <p>The ready-made providers use defaults chosen to avoid paying module and copy overhead on small images. Use the factory exports when an application needs different thresholds or input limits.</p>
+          <p>On small images, loading WASM and copying data can take longer than processing the pixels. Adjust the size thresholds with the options below.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">interface</span> WasmJpegAcceleratorOptions &#123;
   minimumPixels?: number
   minimumEncodePixels?: number
@@ -362,7 +515,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 <span class="tok-key">function</span> <span class="tok-method">createWasmWebpAccelerator</span>(options?: WasmWebpAcceleratorOptions): ImageCodecAccelerator
 <span class="tok-key">function</span> <span class="tok-method">createWasmResizeAccelerator</span>(options?: WasmResizeAcceleratorOptions): ImageResizeAccelerator</code></pre></div>
           <p>JPEG and PNG pixel thresholds default to 65,536. WebP defaults to 16,384 pixels and accepts at most 64 million pixels. JPEG accepts at most 32 MiB of compressed input and a 16 MiB encoder row by default; PNG accepts at most a 16 MiB row. Every supplied value must be a positive integer. The resize accelerator has no size threshold; <code>variant</code> forces the scalar or SIMD module, and <code>auto</code> tries SIMD first.</p>
-          <h3>Eligible workflows</h3>
+          <h3>When does WASM run?</h3>
           <div class="table-wrap"><table><thead><tr><th>Provider</th><th>Accelerated work</th><th>TypeScript fallback examples</th></tr></thead><tbody>
             <tr><td><strong>JPEG</strong></td><td>Common baseline and progressive YCbCr decode at full, 1/2, and 1/4 scale, and baseline <code>gray8</code>, <code>rgb8</code>, or <code>rgba8</code> encode</td><td>Progressive output, 1/8-scale decode, crops (except scaled 4:4:4 baseline), full-scale ICC-transformed decode, metadata-preserving output, small images, and inputs beyond configured limits</td></tr>
             <tr><td><strong>PNG</strong></td><td>Full-image, non-interlaced 8-bit grayscale, RGB, or RGBA decode without <code>tRNS</code>; adaptive-filter <code>gray8</code>, <code>rgb8</code>, or <code>rgba8</code> encode</td><td>Palette, grayscale-alpha, sub-byte, 16-bit, <code>tRNS</code>, Adam7, APNG composition, crop, compression level 0, small images, and rows beyond configured limits</td></tr>
@@ -373,21 +526,31 @@ import SiteLayout from '../layouts/SiteLayout.astro'
         </section>
 
         <section id="image" data-search-item>
-          <h2>Image</h2>
-          <p>Every transform returns a new immutable <code>Image</code> sharing the same input context. No pixel work occurs until an output method is called.</p>
+          <h2>Image methods</h2>
+          <p>Each transform returns a new <code>Image</code> and leaves the original unchanged. Both read from the same source. Call <a href="#metadata"><code>metadata()</code></a> to check the planned result before you process the pixels.</p>
+          <nav aria-label="Image methods">
+            <ul>
+              <li>Change the shape with <a href="#crop">crop()</a>, <a href="#resize">resize()</a>, <a href="#rotate">rotate()</a>, <a href="#flip">flip()</a> or <a href="#flop">flop()</a>.</li>
+              <li>Adjust the image with <a href="#blur">blur()</a>, <a href="#sharpen">sharpen()</a>, <a href="#modulate">modulate()</a> or <a href="#grayscale">grayscale()</a>.</li>
+              <li>Draw a <a href="#text">text label</a> or <a href="#composite">overlay an image</a>.</li>
+              <li>Choose an <a href="#encode">encoder</a> and write to a <a href="#to-file">file</a>, <a href="#to-buffer">Buffer</a>, <a href="#to-blob">Blob</a> or <a href="#to-sink">custom sink</a>. For unencoded pixels, use <a href="#to-raw">toRaw()</a>.</li>
+            </ul>
+          </nav>
           <div class="api-list">
             <article class="api-item" data-search-item>
               <ApiMethod id="metadata">metadata()</ApiMethod>
               <p>Read the source metadata or check how the planned transforms affect dimensions, format, alpha and orientation. This call skips pixel processing.</p>
               <p><a href="/guides/migrate-from-sharp/#preview">Read the dimensions of a resized JPEG</a></p>
               <span class="returns">returns Promise&lt;ImageMetadata&gt;</span>
-              <h4>ImageMetadata</h4>
+              <h4>Common ImageMetadata fields</h4>
               <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">interface</span> ImageMetadata &#123;
   width: number
   height: number
   format: string
   mimeType: string
   hasAlpha: boolean
+  intrinsicWidth?: number
+  intrinsicHeight?: number
   orientation?: number
   colorSpace?: string
   colorProfile?:
@@ -412,15 +575,26 @@ import SiteLayout from '../layouts/SiteLayout.astro'
               <p><a href="/blog/sideways-phone-photos/#resize">Turn a phone photo upright before resizing</a></p>
               <span class="returns">returns Image</span>
             </article>
-            <article class="api-item" data-search-item><ApiMethod id="keep-exif">keepExif()</ApiMethod><p>Opts into retaining source EXIF in a compatible output. EXIF is stripped by default; pixel reorientation normalizes a retained orientation tag to 1.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="keep-icc">keepIcc()</ApiMethod><p>Opts into retaining a compatible source ICC profile instead of converting tagged samples and stripping the profile.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="smart-crop">smartCrop(image, options), trimTransparent(image, options?)</ApiMethod><p>Import from <code>purejsimage/smart-crop</code>. Start with a still or a selected frame before transforms. Both return a source rectangle in <code>region</code> and an oriented pipeline in <code>image</code>. For a crop, supply width and height. The default attention strategy scores a preview up to 128 pixels per side and reads the source again to encode. A gravity or focal <code>position</code> skips the preview. Trimming keeps alpha above <code>threshold</code> (0 to 255, default 0). Check <code>empty</code> before using the 1 × 1 fallback. Both helpers accept an abort signal.</p></article>
-            <article class="api-item" data-search-item><ApiMethod id="crop">crop(options)</ApiMethod><p>Pass a rectangle with integer coordinates in <a href="#crop-options">CropOptions</a>. The <code>x</code> and <code>y</code> offsets may be zero. Width and height must be positive. Out-of-bounds crops fail.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="keep-exif">keepExif()</ApiMethod><p>Keeps EXIF metadata in a compatible output. By default the encoder removes it. Reorienting the pixels resets a retained orientation tag to 1. <a href="/guides/#metadata">Keep EXIF when resizing</a>.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="keep-icc">keepIcc()</ApiMethod><p>Keeps the original color profile and tagged colors in a <a href="#preservation">compatible format</a>. <a href="/guides/#metadata">Keep ICC when resizing</a>.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item>
+              <ApiMethod id="smart-crop">smartCrop(image, options)</ApiMethod>
+              <p>Make a crop with the requested width and height. Start with a still image or a selected frame before calling <code>autoOrient()</code> or other transforms. The helper handles orientation and resizing.</p>
+              <p>In a new directory, run <code>npm install purejsimage</code> and save the <a href="/fixtures/exif/orientation-1.jpg" download="photo.jpg">sample JPEG</a> as <code>photo.jpg</code>. Run <code>node avatar.mjs</code> to write <code>avatar.jpg</code>.</p>
+              <RecipeCode id="avatar-code" label="avatar.mjs" code={avatar} />
+              <p>The default <code>attention</code> mode scores a preview up to 128 pixels per side and reads the source again to encode. Set a <a href="/resize-image-nodejs/#crop">focal point or compass position</a> to skip the preview. The result also includes the source rectangle in <code>region</code>. Pass <code>signal</code> to cancel.</p>
+            </article>
+            <article class="api-item" data-search-item>
+              <ApiMethod id="trim-transparent">trimTransparent(image, options?)</ApiMethod>
+              <p>Import from <code>purejsimage/smart-crop</code>. Call <code>await trimTransparent(logo)</code> before other transforms to remove transparent edges. The result contains the oriented <code>image</code> and source <code>region</code>. Check <code>empty</code> before using the 1 × 1 fallback.</p>
+              <p>Pixels with alpha above <code>threshold</code> count as visible (0 to 255, default 0). Pass <code>signal</code> to cancel.</p>
+            </article>
+            <article class="api-item" data-search-item><ApiMethod id="crop">crop(options)</ApiMethod><p>Pass a rectangle with integer coordinates in <a href="#crop-options">CropOptions</a>. The <code>x</code> and <code>y</code> offsets may be zero. Width and height must be positive. Out-of-bounds crops fail. <a href="/blog/sideways-phone-photos/#crop">Crop an upright portrait</a>.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item>
               <ApiMethod id="resize">resize(options)</ApiMethod>
-              <p>Set width, height or both. With both dimensions, choose contain, cover, fill, inside or outside. The default kernel is Lanczos 3. You can also use nearest or bilinear. See <a href="#resize-options">ResizeOptions and defaults</a>.</p>
+              <p>Set one dimension to keep the aspect ratio. With both dimensions, <code>resize()</code> crops to fill the box by default. Choose a different <a href="#resize-options">fit or resampling kernel</a> if needed.</p>
               <p>For cover and contain, set <code>position</code> to center or a compass direction such as <code>northeast</code>. Cover also accepts a focal point such as <code>position: &#123; x: 0.8, y: 0.2 &#125;</code>. Each coordinate runs from 0 to 1 from the top left.</p>
-              <p><a href="/resize-image-nodejs/#buffer">Resize an uploaded Buffer in Node.js</a></p>
+              <p><a href="/resize-image-nodejs/#file">Resize a JPEG file</a> · <a href="/resize-image-nodejs/#buffer">Resize an uploaded Buffer in Node.js</a></p>
               <span class="returns">returns Image</span>
             </article>
             <article class="api-item" data-search-item><ApiMethod id="window">window(options)</ApiMethod><p>Maps numeric grayscale samples to <code>gray8</code> through an explicit center and width, overriding the source's normal display range for this pipeline.</p><span class="returns">returns Image</span></article>
@@ -467,15 +641,15 @@ import SiteLayout from '../layouts/SiteLayout.astro'
               <span class="returns">returns Image</span>
             </article>
             <article class="api-item" data-search-item><ApiMethod id="lut">lut(options)</ApiMethod><p>Applies a 256-entry lookup table. <code>gray8</code> input may produce <code>gray8</code>, <code>rgb8</code>, or <code>rgba8</code>; <code>rgba8</code> input uses independent interleaved channel tables and remains <code>rgba8</code>.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="rotate">rotate(degrees, options?)</ApiMethod><p>Rotates clockwise by any finite number of degrees. Quarter turns are exact. Other angles use bilinear sampling and expand the canvas. See <a href="#rotate-options">RotateOptions</a>.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="rotate">rotate(degrees, options?)</ApiMethod><p>Rotates clockwise by any finite number of degrees. Quarter turns are exact. Other angles use bilinear sampling and expand the canvas. See <a href="#rotate-options">RotateOptions</a> or <a href="/guides/#crop">rotate a cropped photo</a>.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item><ApiMethod id="flip">flip()</ApiMethod><p>Mirrors pixels vertically, from top to bottom.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="flop">flop()</ApiMethod><p>Mirrors pixels horizontally, from left to right.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="flop">flop()</ApiMethod><p>Mirrors pixels horizontally, from left to right. <a href="/guides/#crop">Mirror a rotated photo</a>.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item><ApiMethod id="encode-to-size">encodeToSize(image, options)</ApiMethod>
               <p>Import <code>encodeToSize</code> from <code>purejsimage/encode-to-size</code>. Pass a still image with one JPEG or lossy WebP output and set <code>maxBytes</code> for the whole file, including metadata.</p>
               <p>The search returns the highest tested quality that fits. The encoder's quality sets the ceiling (default 100). <code>minQuality</code> defaults to 1. <code>maxAttempts</code> defaults to 10 and accepts 1 to 100. Set <code>fallbackWidth</code> to allow a proportional downscale if the minimum quality misses. Both sizes share the attempt limit.</p>
               <p>The result includes format, width, height, quality, bytes, attempts and a <code>Uint8Array</code> in <code>data</code>. Pass a <code>sink</code> to receive only the selected file there. A miss raises <code>LIMIT_EXCEEDED</code> and leaves the sink untouched. Use <code>signal</code> to cancel.</p>
               <p>The search can retain two files up to the byte limit each. It can also cache smaller output samples up to <code>maxCacheBytes</code> (default 8 MiB). Set it to zero to repeat decoding on each attempt.</p>
-              <p><a href="/compress-image-before-upload/#node">Fit a JPEG into 500 KB</a></p>
+              <p><a href="/compress-image-before-upload/#node">Fit a JPEG into 500 KB</a> · <a href="/compress-image-before-upload/#webp">Limit a WebP upload</a></p>
               <span class="returns">returns Promise&lt;SizeTargetResult&gt;</span>
             </article>
             <article class="api-item" data-search-item><ApiMethod id="avif">avif(options?)</ApiMethod><p>Writes an 8-bit YUV 4:2:0 still image. Nonopaque RGBA input adds a lossless alpha item. Set <code>background</code> to a solid color such as <code>#ffffff</code> to flatten transparency. Before encoding, <code>metadata().hasAlpha</code> reports whether the input can carry alpha. Reopen the encoded file to check whether a nonopaque pixel required an alpha item.</p><span class="returns">returns Image</span></article>
@@ -484,15 +658,34 @@ import SiteLayout from '../layouts/SiteLayout.astro'
               <p>Choose JPEG XL output. See <a href="/codecs/#jpegxl">JPEG XL format support</a> and <a href="/jpeg-xl/convert/">try the converter</a>.</p>
               <span class="returns">returns Image</span>
             </article>
-            <article class="api-item" data-search-item><ApiMethod id="jpeg">jpeg(options?)</ApiMethod><p>Appends JPEG output. Quality is 1–100. Background accepts transparent, #RRGGBB, or #RRGGBBAA. Chroma subsampling is 420, 422, or 444.</p>
+            <article class="api-item" data-search-item>
+              <ApiMethod id="jpeg">jpeg(options?)</ApiMethod>
+              <p>Choose JPEG output with <code>image.jpeg(&#123; quality: 82 &#125;)</code>. Quality ranges from 1 to 100 and defaults to 80. Set <code>background</code> to <code>transparent</code>, <code>#RRGGBB</code> or <code>#RRGGBBAA</code>. Choose <code>'420'</code>, <code>'422'</code> or <code>'444'</code> for <code>chromaSubsampling</code>.</p>
+              <p><a href="/resize-image-nodejs/#file">Write a JPEG thumbnail</a> · <a href="/blog/transparent-png-to-jpeg/#white">Put a transparent PNG on white</a> · <a href="/compress-image-before-upload/#node">Set a byte limit</a></p>
+              <p>For progressive output, set <code>progressive: true</code>. The encoder keeps the compressed image coefficients until it finishes writing all scans. The default baseline encoder works in rows.</p>
+              <h4>Rotate or crop a JPEG without changing quality settings</h4>
               <p><code>image.autoOrient().jpeg(&#123; preserveCoefficients: true &#125;)</code> reorders the source JPEG’s quantized DCT coefficients and writes a sequential JPEG. It accepts 8-bit Huffman baseline or progressive grayscale and YCbCr images with 4:4:4, 4:2:0, 4:2:2, or 4:4:0 sampling. Combine <code>autoOrient()</code>, quarter turns, <code>flip()</code>, <code>flop()</code> and <code>crop()</code> in pipeline order. Each crop must start on the current MCU grid. For 4:2:0 use multiples of 16 on both axes. For 4:2:2 use multiples of 16 horizontally and 8 vertically. A quarter turn swaps these axes. Grayscale and 4:4:4 use multiples of 8. The width and height can end inside a block. Misaligned origins raise an error even with <code>trimEdges</code>. Other transforms, additional encodes, and JPEG settings such as quality or subsampling raise an <code>ImageError</code>.</p>
               <p>Each coefficient keeps its original quantization step. JPEGs that redefine a quantization table after a component starts using it can raise an error. A quarter turn swaps the axes of the quantization tables and chroma sampling. Decoders can round a transformed sample differently by a level. The transform stores one full image of 16-bit coefficients and streams the encoded output. EXIF and ICC are stripped by default. Use <code>keepExif()</code> or <code>keepIcc()</code> to retain them. Keeping ICC preserves the color interpretation of tagged samples. Reorientation sets a kept EXIF orientation to 1.</p>
               <p>By default the output keeps the exact dimensions of the requested turn. A partial MCU at the right or bottom can stay on either of those edges. A transform that moves a partial MCU to the left or top raises an <code>ImageError</code>. Add <code>trimEdges: true</code> to drop just the affected source edges. For example, a clockwise turn of a 1200×1800 4:2:0 JPEG trims eight source rows and produces 1792×1200. With subsampled chroma, decoded colors along the cut can change because interpolation uses the new boundary. Trimming an entire image raises an error.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="png">png(options?)</ApiMethod><p>Appends 8-bit or 16-bit PNG output. Lossless still <code>optimize: true</code> compares three filters, with up to 16 MiB of additional storage per candidate. For lossy 8-bit indexed PNG or APNG, use <code>quantize: &#123; colors: 256, dither: 0 &#125;</code>. Choose 2 to 256 colors and a dithering strength from 0 to 1. Alpha may change. The shared palette requires all frames. <code>quantize.maxWorkingBytes</code> limits samples and quantizer buffers to 64 MiB by default, excluding codec and output storage. Omit <code>optimize</code> and <code>palette: false</code> when quantizing. With <code>animated: true</code> on APNG, GIF or WebP input, writes APNG with the first frame as the default image. The encoder keeps one canvas to find changed rectangles and preserves alpha, play counts and fractional delays. Node supports compression levels 0–9. Browser CompressionStream output currently supports the default level 6.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="webp">webp(options?)</ApiMethod><p>Appends static or animated lossy or lossless WebP output. Lossy quality is 1–100. For lossy output, <code>lowMemory: true</code> limits YUV storage to 144 luma rows and 72 rows per chroma plane. Sampling the first band can change encoded pixels and size. Compressed output and alpha storage can still grow with image size. Lossless WebP suits graphics and screenshots; prefer lossy WebP for photographs, or compare with PNG when exact lossless output is required.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item>
+              <ApiMethod id="png">png(options?)</ApiMethod>
+              <p>Write an 8-bit or 16-bit PNG. Node.js accepts compression levels 0–9. Browser CompressionStream output uses level 6.</p>
+              <p><a href="/raw-pixels/#rgba-to-png">Save RGBA bytes as a PNG</a> · <a href="/raw-pixels/#canvas-to-png">Export a canvas</a> · <a href="/guides/#contain">Pad a logo</a></p>
+              <p><strong>Lossless compression.</strong> On a still image, <code>optimize: true</code> compares three filters with up to 16 MiB of additional storage per candidate.</p>
+              <p><strong>Smaller palette.</strong> For lossy 8-bit PNG or APNG, set <code>quantize: &#123; colors: 256, dither: 0 &#125;</code>. Choose 2 to 256 colors and a dithering strength from 0 to 1. Alpha may change. Omit <code>optimize</code> and <code>palette: false</code> when quantizing. The shared palette needs all frames. By default <code>quantize.maxWorkingBytes</code> allows 64 MiB for samples and quantizer buffers, excluding codec and output storage.</p>
+              <p><strong>Animation.</strong> Open APNG, GIF or WebP with <a href="#open"><code>animated: true</code></a> to write APNG. The first frame becomes the default image. The encoder keeps one canvas to find changes and preserves alpha, play counts and fractional delays.</p>
+              <span class="returns">returns Image</span>
+            </article>
+            <article class="api-item" data-search-item>
+              <ApiMethod id="webp">webp(options?)</ApiMethod>
+              <p>Write a still image or animation. For photos, try <code>image.webp(&#123; quality: 80 &#125;)</code>. Lossy quality ranges from 1 to 100. For graphics and screenshots, try <code>lossless: true</code>.</p>
+              <p><a href="/compress-image-before-upload/#webp">Convert PNG to WebP in a browser</a> · <a href="/resize-image-nodejs/#srcset">Make several WebP sizes in Node.js</a></p>
+              <p>For lossy output, <code>lowMemory: true</code> limits YUV storage to 144 luma rows and 72 rows per chroma plane. Sampling the first band can change encoded pixels and file size. Compressed output and alpha storage can still grow with image size.</p>
+              <span class="returns">returns Image</span>
+            </article>
             <article class="api-item" data-search-item><ApiMethod id="bmp">bmp(options?)</ApiMethod><p>Appends BMP output. The alpha option selects 32-bit RGBA or 24-bit RGB output.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item><ApiMethod id="gif">gif(options?)</ApiMethod><p>Appends GIF89a output. Images with 256 or fewer colors keep their exact colors. Larger color sets get a Wu palette refined with k-means and Floyd-Steinberg dithering that fades out on edges and texture; <code>dither: 0</code> turns it off. Alpha below 128 becomes transparent. With <code>open(input, &#123; animated: true &#125;)</code> every frame is written, each drawing only its changed rectangle, and the source loop count is kept unless <code>loop</code> sets one.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="ico">ico(options?)</ApiMethod><p>Appends Windows icon output with one entry per size, 16, 32, and 48 by default, up to 256. Each size fits the image on a transparent square with Lanczos resizing. Sizes below 256 are 32-bit BMP entries with AND masks for older readers; 256 is a PNG entry.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="ico">ico(options?)</ApiMethod><p>Writes a Windows icon at 16, 32 and 48 pixels by default. Set <code>sizes</code> to choose sizes up to 256 pixels. Each size fits the image on a transparent square with Lanczos resizing. Sizes below 256 are 32-bit BMP entries with AND masks for older readers; 256 is a PNG entry. <a href="/guides/#icons">Read an icon and save it as PNG</a>.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item><ApiMethod id="hdr">hdr(options?)</ApiMethod><p>Appends Radiance RGBE output. Native float RGB remains HDR; display pixels are converted through the normal numeric path. Optional exposure and gamma values are written as header metadata.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item><ApiMethod id="qoi">qoi(options?)</ApiMethod><p>Appends lossless QOI output with explicit RGB or RGBA channels and sRGB or linear colorspace metadata.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item>
@@ -503,15 +696,15 @@ import SiteLayout from '../layouts/SiteLayout.astro'
               <span class="returns">returns Image</span>
             </article>
             <article class="api-item" data-search-item><ApiMethod id="tga">tga(options?)</ApiMethod><p>Appends 24-bit RGB or 32-bit RGBA TGA output with optional lossless RLE.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="tiff">tiff(options?)</ApiMethod><p>Appends canonical Classic TIFF output: little-endian, chunky 8-bit RGB or RGBA, independently Deflate-compressed strips, and horizontal prediction. Node supports compression levels 0–9; browser CompressionStream output supports level 6.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="tiff">tiff(options?)</ApiMethod><p>Writes <a href="/tiff/">Classic TIFF</a> with little-endian, interleaved 8-bit RGB or RGBA samples. Each strip uses Deflate compression and horizontal prediction. Node.js supports compression levels 0–9. Browser CompressionStream output uses level 6.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item><ApiMethod id="encode">encode(format, options?)</ApiMethod><p>Use the registered output format name in place of a specific method. For example, <code>image.encode('jpeg', options)</code> is equivalent to <a href="#jpeg"><code>image.jpeg(options)</code></a>.</p><span class="returns">returns Image</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="to-buffer">toBuffer(options?)</ApiMethod><p>Executes the pipeline and collects encoded chunks into Node.js bytes. The runtime value remains a <code>Buffer</code>, exposed through the portable <code>Uint8Array</code> public type so consumers do not need Node ambient declarations.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="to-uint8-array">toUint8Array(options?)</ApiMethod><p>Executes and returns portable encoded bytes. Available in Node and browsers.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="to-blob">toBlob(options?)</ApiMethod><p>Executes and returns a Blob with the registered output codec MIME type. Intended for browser previews, uploads, and downloads.</p><span class="returns">returns Promise&lt;Blob&gt;</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="to-sink">toSink(sink, options?)</ApiMethod><p>Executes into a custom <code>ImageSink</code> for streaming or application-owned output.</p><span class="returns">returns Promise&lt;void&gt;</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="to-file">toFile(path, options?)</ApiMethod><p>Node-only file output. If encoding fails or is cancelled, the partial output file is removed.</p><span class="returns">returns Promise&lt;void&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="to-buffer">toBuffer(options?)</ApiMethod><p>Collects the encoded file in memory. In Node.js the result is a <code>Buffer</code>. The TypeScript return type is <code>Uint8Array</code> so the same code works without Node types. <a href="#library">Resize a JPEG into a Buffer</a>.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="to-uint8-array">toUint8Array(options?)</ApiMethod><p>Returns the encoded bytes in Node.js and browsers. <a href="/guides/image-endpoints/#handler">Send the JPEG bytes in an HTTP response</a>.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="to-blob">toBlob(options?)</ApiMethod><p>Returns a Blob with the output format’s MIME type. <a href="/guides/#browser">Preview an upload</a> or <a href="/raw-pixels/#canvas-to-png">export a canvas as PNG</a>.</p><span class="returns">returns Promise&lt;Blob&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="to-sink">toSink(sink, options?)</ApiMethod><p>Writes encoded chunks to a <a href="#advanced">custom ImageSink</a> as they become available.</p><span class="returns">returns Promise&lt;void&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="to-file">toFile(path, options?)</ApiMethod><p>Writes to a local path in Node.js. If encoding fails or you cancel it, the library removes the partial file. <a href="/resize-image-nodejs/#file">Save a JPEG thumbnail</a>.</p><span class="returns">returns Promise&lt;void&gt;</span></article>
           </div>
-          <div class="callout"><strong>Progressive output.</strong> Set <code>progressive: true</code> to emit a refinement-based progressive JPEG. This retains compact quantized coefficient planes until all scans are written; baseline output remains the bounded-row default.</div>
+          <p><a href="#encoder-options">Compare encoder options</a> · <a href="../codecs/">Check input and output formats</a></p>
         </section>
 
         <section id="options" data-search-item>
@@ -524,6 +717,19 @@ import SiteLayout from '../layouts/SiteLayout.astro'
   height: number
 &#125;</code></pre></div>
           <ApiMethod id="resize-options">ResizeOptions</ApiMethod>
+          <p>For a 1200 × 800 photo and a 300 × 300 target, compare each <code>fit</code> below or <a href="/resize-image-nodejs/#crop">see the crops side by side</a>. <a href="/resize-image-nodejs/#crop">Compare the five modes on an image</a>.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Fit</th><th>Output</th><th>What happens to the photo</th></tr></thead>
+              <tbody>
+                <tr><td><code>cover</code> (default)</td><td>300 × 300</td><td>Crops the left and right edges.</td></tr>
+                <tr><td><code>contain</code></td><td>300 × 300</td><td>Adds padding above and below.</td></tr>
+                <tr><td><code>inside</code></td><td>300 × 200</td><td>Fits the whole photo without padding.</td></tr>
+                <tr><td><code>outside</code></td><td>450 × 300</td><td>Keeps the whole photo and fills at least the requested area.</td></tr>
+                <tr><td><code>fill</code></td><td>300 × 300</td><td>Stretches the photo to the requested shape.</td></tr>
+              </tbody>
+            </table>
+          </div>
           <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">type</span> ResizeFit = <span class="tok-string">'contain'</span> | <span class="tok-string">'cover'</span> | <span class="tok-string">'fill'</span> | <span class="tok-string">'inside'</span> | <span class="tok-string">'outside'</span>
 <span class="tok-key">type</span> ResizeKernel = <span class="tok-string">'nearest'</span> | <span class="tok-string">'bilinear'</span> | <span class="tok-string">'lanczos3'</span>
 <span class="tok-key">type</span> Background = <span class="tok-string">'transparent'</span> | `#$&#123;string&#125;`
@@ -536,12 +742,14 @@ import SiteLayout from '../layouts/SiteLayout.astro'
   background?: Background
   withoutEnlargement?: boolean
   kernel?: ResizeKernel
+  colorSpace?: 'encoded' | 'linear-light'
 &#125; <span class="tok-comment">// width or height is required</span></code></pre></div>
           <div class="table-wrap"><table><thead><tr><th>Option</th><th>Default</th><th>Notes</th></tr></thead><tbody>
             <tr><td><code>fit</code></td><td><code>cover</code> with two dimensions</td><td>Fit, position, and background require both width and height.</td></tr>
             <tr><td><code>position</code></td><td><code>center</code></td><td>Cover and contain accept center or any of the eight compass directions. Cover also accepts normalized focal coordinates.</td></tr>
             <tr><td><code>background</code></td><td>transparent</td><td>Valid with contain. Accepts six- or eight-digit hex.</td></tr>
-            <tr><td><code>kernel</code></td><td><code>lanczos3</code></td><td>Lanczos 3 minimizes downscale aliasing. Bilinear is faster but lower quality; nearest preserves hard pixel edges.</td></tr>
+            <tr><td><code>kernel</code></td><td><code>lanczos3</code></td><td>Lanczos 3 helps reduce aliasing when shrinking images. Bilinear uses fewer samples. Nearest preserves hard pixel edges.</td></tr>
+            <tr><td><code>colorSpace</code></td><td><code>encoded</code></td><td>Choose <code>linear-light</code> to resample in linear light.</td></tr>
             <tr><td><code>withoutEnlargement</code></td><td><code>false</code></td><td>Caps the scale at 1 where the fit permits it.</td></tr>
           </tbody></table></div>
           <h3>WindowOptions and LutOptions</h3>
@@ -560,10 +768,14 @@ import SiteLayout from '../layouts/SiteLayout.astro'
   background?: Background <span class="tok-comment">// transparent by default</span>
 &#125;</code></pre></div>
           <p>Positive degrees rotate clockwise. Arbitrary angles expand to the smallest integer canvas that contains the result and use the requested six- or eight-digit hex background, or transparency by default.</p>
-          <h3>Encoder options</h3>
+          <h3 id="encoder-options">Encoder options</h3>
+          <p>These are common options by encoder. See <a href="#jpeg">jpeg()</a>, <a href="#png">png()</a> and <a href="#webp">webp()</a> for examples and restrictions.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">interface</span> JpegEncodeOptions &#123;
-  quality?: number                <span class="tok-comment">// 1–100</span>
-  progressive?: boolean          <span class="tok-comment">// refinement-based output; false by default</span>
+  quality?: number               <span class="tok-comment">// 1–100, default 80</span>
+  progressive?: boolean          <span class="tok-comment">// false by default</span>
+  optimize?: boolean
+  preserveCoefficients?: boolean
+  trimEdges?: boolean
   background?: Background
   chromaSubsampling?: <span class="tok-string">'420'</span> | <span class="tok-string">'422'</span> | <span class="tok-string">'444'</span>
   restartInterval?: number       <span class="tok-comment">// 0–65535; 0 disables restart markers</span>
@@ -581,6 +793,9 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 &#125;
 <span class="tok-key">interface</span> WebpEncodeOptions &#123;
   lossless?: boolean
+  lowMemory?: boolean
+  effort?: number
+  nearLossless?: number
   quality?: number
   loop?: number                  <span class="tok-comment">// animated output; source loop count by default</span>
 &#125;
@@ -623,12 +838,12 @@ import SiteLayout from '../layouts/SiteLayout.astro'
             <tr><td><strong>Other formats</strong></td><td>Not implemented</td><td>Not implemented</td></tr>
           </tbody></table></div>
           <p>With <code>keepIcc()</code>, tagged samples remain in their source color space and the original profile is embedded in the output, avoiding a double conversion. The profile must match the output pixel model. With <code>keepExif()</code>, <code>autoOrient()</code>, <code>rotate()</code>, <code>flip()</code>, and <code>flop()</code> normalize a retained EXIF orientation to 1 because the pixels have already moved.</p>
-          <div class="callout warning"><strong>Explicit capability boundary.</strong> Asking for preservation across an unsupported source or output combination throws an <code>ImageError</code> instead of silently dropping requested metadata.</div>
+          <div class="callout warning"><strong>Check both formats.</strong> If either the input or output format cannot preserve the requested metadata, the operation throws an <a href="#errors"><code>ImageError</code></a>.</div>
         </section>
 
         <section id="scientific" data-search-item>
           <h2>Scientific raster API</h2>
-          <p>Import display mapping, volume operations, statistics, spectral helpers, and the reader registry from <code>purejsimage/scientific</code>. Import concrete formats from their <code>purejsimage/scientific/readers/*</code> entries. Explicit registries return labeled-axis <code>ScientificDataset</code> values and native <code>RasterBlock</code> samples instead of registering photographic <code>ImageCodec</code> entries.</p>
+          <p><a href="/guides/#scientific-browser">Display a height map in the browser</a> or <a href="/scientific/platform/#example">measure a region in TypeScript</a>. Import the <a href="#entry-scientific-readers">reader for your format</a> separately. Use <code>purejsimage/scientific</code> for the registry, display, volume, statistics and spectral functions. Each <code>ScientificDataset</code> has labeled axes and returns native samples in <code>RasterBlock</code> values.</p>
           <div class="api-list">
             <article class="api-item" data-search-item><h3>createScientificLibrary(&#123; readers &#125;)</h3><p>Creates an immutable local reader registry. <code>open(context)</code> returns a <code>ScientificDocument</code>; each summary has a stable ID, labeled descriptor, and structured source identity.</p><span class="returns">returns ScientificLibrary</span></article>
             <article class="api-item" data-search-item><h3>dataset.readSeries(request)</h3><p>Reads bounded native one-dimensional spectra or profiles from their single true axis. The descriptor uses <code>planeReads: &#123; kind: 'none' &#125;</code> and advertises exact <code>seriesReads</code> axes; emitted <code>ScientificSeriesBlock</code> values are tightly packed canonical big-endian segments with explicit start, length, format, data, and optional release ownership. <code>normalizeScientificSeriesReadRequest()</code> validates selections before I/O, while <code>readScientificSeriesFromPlane()</code> is the explicit bounded row/column fallback for existing plane readers.</p><span class="returns">returns AsyncIterable&lt;ScientificSeriesBlock&gt;</span></article>
@@ -652,12 +867,13 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <article class="api-item" data-search-item><h3>renderSpectralComposite()</h3><p>Maps requested red, green, and blue wavelengths to actual channels and returns bounded false-color RGB blocks.</p></article>
             <article class="api-item" data-search-item><h3>integrateSpectralRange() and bandRatio()</h3><p>Produce native float64 derived raster datasets without an RGBA intermediate. Invalid, no-data, and zero-denominator results remain NaN.</p></article>
           </div>
-          <div class="callout"><strong>Quantitative/display boundary.</strong> Range selection, display transfers, palettes, relief, and false color affect only emitted display pixels. Linear, log, sqrt, and asinh are applied after the selected range maps to a normalized interval. Relief is display hillshading in sample coordinates and does not use physical X/Y spacing. These operations do not rewrite source samples or metadata.</div>
+          <div class="callout"><strong>Display settings leave source samples unchanged.</strong> Range, palettes, relief and false color affect only displayed pixels. Linear, log, sqrt and asinh apply after range normalization. Relief uses sample coordinates and ignores physical X/Y spacing.</div>
           <p><a class="text-link" href="../scientific/">Scientific Raster Explorer</a> · <a href="../scientific/envi/">ENVI guide</a> · <a href="../scientific/gsf/">GSF guide</a> · <a href="../scientific/fits/">FITS guide</a> · <a href="../scientific/mrc/">MRC guide</a> · <a href="../scientific/cbf/">CBF guide</a> · <a href="../scientific/volumes/">Volume operations</a></p>
         </section>
 
         <section id="sources" data-search-item>
-          <h2>Inputs &amp; sources</h2>
+          <h2>Inputs and sources</h2>
+          <p>In a browser, pass a <code>File</code>, <code>Blob</code>, <code>ArrayBuffer</code>, <code>Uint8Array</code> or custom <code>ImageSource</code> to <a href="#open"><code>open()</code></a>. In Node.js you can also pass a local path or a <code>Buffer</code>.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">type</span> BrowserImageInput = ArrayBuffer | Blob | ImageSource | Uint8Array
 <span class="tok-key">type</span> NodeImageInput = BrowserImageInput | string
 
@@ -671,12 +887,13 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <article class="api-item" data-search-item><h3>FileSource</h3><p>Node-only. Use <code>await FileSource.open(path)</code> to build a file-backed source explicitly.</p></article>
             <article class="api-item" data-search-item><h3>HttpRangeSource</h3><p>Optional bounded HTTP range reads with request and byte statistics. Import from <code>purejsimage/sources/http-range</code>. Use <code>openSignal</code> for the probe, <code>lifetimeSignal</code> for the source, and a per-read signal for one consumer. A single consumer abort does not cancel a shared block fetch still needed by others.</p></article>
           </div>
-          <p>For an in-range read, custom <code>read()</code> implementations must return exactly <code>min(length, size - offset)</code> bytes as a <code>Uint8Array</code>, or reject when the backing read fails. Returned bytes may be reused or invalidated when the next read begins. Short, oversized, detached, and rejected reads surface as <code>ImageError</code> results. Public open, metadata, decode, raster, whole-slide, source-read, and terminal output options accept an optional <code>AbortSignal</code>; cancellation aborts the active sink and is rethrown as <code>AbortError</code>.</p>
+          <p>For an in-range read, return exactly <code>min(length, size - offset)</code> bytes in a <code>Uint8Array</code>. Reject the promise if the read fails. Short, oversized or detached results and failed reads raise an <code>ImageError</code>. Copy bytes you need to keep before the next read can reuse the buffer.</p>
+          <p>Pass an <code>AbortSignal</code> to cancel opening, metadata, decoding, raster and whole-slide operations, source reads or output. Cancelling output also aborts the active sink. The default cancellation reason is an <code>AbortError</code>.</p>
         </section>
 
         <section id="limits" data-search-item>
           <h2>Safety limits</h2>
-          <p>Pass a partial limits object to <code>open()</code>. Every provided value must be a positive safe integer.</p>
+          <p>Pass limits to <a href="#open"><code>open()</code></a> as positive safe integers. For example, <code>images.open(input, &#123; limits: &#123; maxPixels: 24_000_000 &#125; &#125;)</code> sets a 24 megapixel limit. Omitted limits keep their defaults. <a href="/resize-image-nodejs/#buffer">Limit an uploaded Buffer</a>.</p>
           <div class="table-wrap"><table><thead><tr><th>Limit</th><th>Default</th><th>Enforcement</th></tr></thead><tbody>
             <tr><td><code>maxWidth</code></td><td>100,000</td><td>Declared and transformed width</td></tr>
             <tr><td><code>maxHeight</code></td><td>100,000</td><td>Declared and transformed height</td></tr>
@@ -687,13 +904,15 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <tr><td><code>maxDecodedBytes</code></td><td>1,073,741,824 (1 GiB)</td><td>Worst-case dimensions and streaming expansion</td></tr>
             <tr><td><code>maxWebpHuffmanBytes</code> (development build)</td><td>8,388,608 (8 MiB)</td><td>Huffman groups and lookup tables per frame for lossless WebP or compressed alpha</td></tr>
           </tbody></table></div>
-          <p>Use <code>maxAnimationPixels</code> with <code>animated: true</code>. GIF and WebP count at least one canvas. PNG counts only APNG frames and excludes a separate preview. The same limit applies to <code>openGifAnimation</code>, <code>openWebpAnimation</code> and <code>encodePngAnimation</code>. Metadata and individual frame selection skip the total. Selecting a late frame can still require earlier frames.</p>
+          <h3>Limits in the development build</h3>
+          <p>These two limits are unavailable in 0.21.0. Use <code>maxAnimationPixels</code> with <code>animated: true</code>. GIF and WebP count at least one canvas. PNG counts only APNG frames and excludes a separate preview. The same limit applies to <code>openGifAnimation</code>, <code>openWebpAnimation</code> and <code>encodePngAnimation</code>. Metadata and individual frame selection skip the total. Selecting a late frame can still require earlier frames.</p>
           <p><code>maxWebpHuffmanBytes</code> charges 2 KiB per group plus the lookup storage built during decoding, including temporary tables. The decoder checks the budget before allocating each group set or table. <a href="/guides/upgrade-from-0-17/#checkout">Test the limit in a local Worker</a>.</p>
-          <div class="callout"><strong>Configure application limits.</strong> Choose limits for your deployment. Keep separate memory and frame limits even when you cap total pixels.</div>
+          <div class="callout"><strong>Check your memory budget.</strong> A small compressed file can expand to many pixels. Set separate limits for input bytes, decoded bytes and frame count.</div>
         </section>
 
         <section id="errors" data-search-item>
           <h2>ImageError</h2>
+          <p>Import <code>ImageError</code> from the same entry as <code>createImageLibrary</code>. In a <code>catch</code> block, check <code>error instanceof ImageError</code> before reading <code>error.code</code>. <a href="/guides/#errors">Handle encoding errors in TypeScript</a>.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">type</span> ImageErrorCode =
   | <span class="tok-string">'INVALID_INPUT'</span>
   | <span class="tok-string">'LIMIT_EXCEEDED'</span>
@@ -710,14 +929,62 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
         </section>
 
         <section id="advanced" data-search-item>
-          <h2>Advanced contracts</h2>
-          <p>The Node root and browser entry export the primitives used to author custom codecs, accelerators, and sinks: <code>ImageCodec</code>, <code>ImageCodecAccelerator</code>, <code>ImageLibraryConfiguration</code>, <code>ImageDecoder</code>, <code>ImageEncoder</code>, <code>CodecRegistry</code>, <code>ImageSink</code>, <code>Uint8ArraySink</code>, <code>PixelBlock</code>, <code>PixelFormat</code>, and <code>BufferPool</code>. Node additionally exports <code>BufferSink</code>, <code>FileSink</code>, and <code>FileSource</code>.</p>
-          <p>These interfaces support custom codecs and sinks. A decoder yields ordered pixel blocks; an encoder consumes them and writes encoded chunks to a sink. Implementations must preserve the release callback and source-buffer lifetime contracts.</p>
+          <h2>Custom codecs and sinks</h2>
+          <p>A decoder yields pixel blocks in order. An encoder reads the blocks and writes chunks to a sink. If a block has a release callback, call it when you finish reading the block. Check the <a href="#sources">source buffer rules</a> before retaining bytes.</p>
+          <p>Both the Node.js and browser entries export these types and classes.</p>
+          <ul>
+            <li>Register codecs with <code>ImageCodec</code>, <code>ImageCodecAccelerator</code>, <code>ImageLibraryConfiguration</code> and <code>CodecRegistry</code>.</li>
+            <li>Process pixels with <code>ImageDecoder</code>, <code>ImageEncoder</code>, <code>PixelBlock</code>, <code>PixelFormat</code> and <code>BufferPool</code>.</li>
+            <li>Write output with <code>ImageSink</code> or <code>Uint8ArraySink</code>. Node.js also exports <code>BufferSink</code>, <code>FileSink</code> and <code>FileSource</code>.</li>
+          </ul>
           <p><a class="text-link" href="https://github.com/a-r-d/PureJsImage/blob/main/src/index.ts" target="_blank" rel="noreferrer">View public exports on GitHub →</a></p>
         </section>
         <div class="empty-search" data-search-empty>No API entries match that filter.</div>
       </article>
-      <aside class="toc" aria-label="On this page"><strong>On this page</strong><a href="#library">ImageLibrary</a><a href="#entry-hdr">Gain-map HDR</a><a href="#application-entrypoints">Application entries</a><a href="#entry-scientific">Scientific</a><a href="#entry-operations">Operations</a><a href="#entry-analysis">Analysis</a><a href="#entry-extensions">Extensions</a><a href="#image">Image</a><a href="#options">Operation options</a><a href="#scientific">Scientific rasters</a><a href="#sources">Inputs &amp; sources</a><a href="#limits">Safety limits</a><a href="#errors">ImageError</a></aside>
+      <aside class="toc" aria-label="On this page">
+        <strong>On this page</strong>
+        <a href="#library">ImageLibrary</a>
+        <a href="#image">Image methods</a>
+        <a href="#options">Options</a>
+        <a href="#sources">Inputs and sources</a>
+        <a href="#raw-pixels">Pixels and Canvas</a>
+        <a href="#preservation">EXIF and ICC</a>
+        <a href="#limits">Safety limits</a>
+        <a href="#errors">ImageError</a>
+        <a href="#image-tools">Unreleased helpers</a>
+        <strong>Processing</strong>
+        <a href="#entry-worker">Browser workers</a>
+        <a href="#wasm-acceleration">WASM acceleration</a>
+        <a href="#entry-evidence">Memory reports</a>
+        <a href="#entry-hdr">Gain-map HDR</a>
+        <a href="#tiff-documents">TIFF documents</a>
+        <a href="#zstandard">Zstandard</a>
+        <a href="#advanced">Custom codecs</a>
+        <strong>Scientific APIs</strong>
+        <a href="#application-entrypoints">Packages</a>
+        <a href="#entry-scientific">Datasets</a>
+        <a href="#scientific">Scientific rasters</a>
+        <a href="#entry-operations">Operations</a>
+        <a href="#entry-analysis">Analysis</a>
+        <a href="#entry-extensions">Extensions</a>
+      </aside>
     </div>
   </main>
 </SiteLayout>
+
+<style>
+  .doc-search { margin-top: 0; }
+  .api-tasks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0.5rem 2rem;
+  }
+  .api-tasks li + li { margin-top: 0; }
+  .toc a + strong { margin-top: 1.25rem; }
+  @media (max-width: 820px) {
+    .page-hero { padding: 1.5rem 0; }
+    .page-lede { margin-top: 0.75rem; }
+    .docs-layout { padding-top: 1rem; }
+    .side-nav, .doc-search { margin-bottom: 1rem; }
+  }
+</style>

@@ -8,7 +8,7 @@ Decode common static JPEG XL with native precision, color, alpha and HDR; read w
 Decode status: Stable common static. Encode status: Stable lossless, static lossy and exact transcode.
 <!-- capabilities:jpegxl-summary:end -->
 
-The [capability contract](../jpegxl-codec-support.md) lists the checked syntax and
+The [capability contract](codecs/jpegxl-codec-support.md) lists the checked syntax and
 unsupported cases. Unsupported operations fail with an `ImageError`. M6 covers
 progressive and range-aware work; general lossy encoding belongs to M7. M10 adds
 bounded native Level 10 samples, CMYK profile conversion and exact 31-bit integer

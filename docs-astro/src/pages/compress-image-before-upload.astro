@@ -1,9 +1,9 @@
 ---
 import browser from '../../../examples/jpeg-upload/browser.ts?raw'
-import node from '../../../examples/jpeg-upload/upload.ts?raw'
-import picker from '../../../examples/jpeg-upload/main.ts?raw'
-import worker from '../../../examples/worker-upload.ts?raw'
 import html from '../../../examples/jpeg-upload/index.html?raw'
+import picker from '../../../examples/jpeg-upload/main.ts?raw'
+import node from '../../../examples/jpeg-upload/upload.ts?raw'
+import worker from '../../../examples/worker-upload.ts?raw'
 import RecipeCode from '../components/RecipeCode.astro'
 import SiteLayout from '../layouts/SiteLayout.astro'
 
@@ -55,7 +55,7 @@ export function makeUploader(maxBytes: number) {
   canonical="https://purejsimage.com/compress-image-before-upload/" current="guides/">
   <main id="main">
     <header class="page-hero"><div class="container">
-      <p class="eyebrow">JavaScript image compression</p>
+      <p class="eyebrow">JavaScript image compression · <a href="/recipes/upload.md" type="text/markdown">Example in Markdown</a></p>
       <h1>Compress a JPEG before upload</h1>
       <p class="page-lede">Set a file size limit, check the actual bytes and preview the result before sending it.</p>
     </div></header>
@@ -68,11 +68,15 @@ export function makeUploader(maxBytes: number) {
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>Use <code>encodeToSize()</code> with <code>maxBytes: 500_000</code> for a 500 KB JPEG. It tries several quality settings and returns the highest quality it tested that fits. If no attempt fits, it throws <code>LIMIT_EXCEEDED</code>.</p>
+          <p>For a 500 KB upload limit, pass <code>maxBytes: 500_000</code> to PureJsImage’s <a href="/api/#encode-to-size"><code>encodeToSize()</code></a>. It returns the highest JPEG quality it tested that fits. If every attempt is too large, it throws <a href="#limits"><code>LIMIT_EXCEEDED</code></a>.</p>
+          <ul>
+            <li><a href="#try">Try the compressor</a> or copy the code for a <a href="#browser">file input</a>, <a href="#uppy">Uppy</a> or <a href="#node">Node.js</a>.</li>
+            <li>If you only want a smaller photo, a <a href="/guides/#browser">single resize at fixed quality</a> saves work. The file size will vary with the photo.</li>
+          </ul>
         </section>
         <section id="try">
           <h2>Try a file size limit</h2>
-          <p>Start with the sample screenshot or choose a JPEG up to 12 MB and 24 megapixels. The image stays in your browser.</p>
+          <p>Click <strong>Compress JPEG</strong> to fit the sample screenshot into 100 KB. Try 50 KB and compare the small text. You can also choose your own JPEG up to 12 MB and 24 megapixels. It stays in your browser.</p>
           <div class="compressor">
             <label>JPEG file <input id="upload-file" type="file" accept="image/jpeg" /></label>
             <div class="controls">
@@ -95,14 +99,13 @@ export function makeUploader(maxBytes: number) {
         </section>
         <section id="browser">
           <h2>Compress a File in the browser</h2>
-          <p>Using React? <a href="/guides/react-image-upload/">Try the React upload preview</a> to resize the photo in a worker and keep the page responsive.</p>
-          <p>Use PureJsImage 0.21.0 or later and Node.js 22.12 or newer for Vite. Save these three files in an empty directory. Run the commands below to start Vite, then open its local URL. The demo above uses this same function.</p>
+          <p><a href="https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/jpeg-upload">Run the file picker in StackBlitz</a> or <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/jpeg-upload">get the source on GitHub</a>. For React, try the <a href="/guides/react-image-upload/">upload preview in a Web Worker</a> to keep the page responsive.</p>
+          <p>To run locally, save the three files below in an empty folder. With Node.js 22.12 or newer, run these commands there and open the local URL that Vite prints. The example uses PureJsImage 0.21.0 or later.</p>
           <RecipeCode id="install-code" label="Terminal" code={'npm install purejsimage\nnpm install -D vite\nnpx vite'} />
           <RecipeCode id="compress-browser" label="browser.ts" code={browser} />
-          <p>Connect a file input to the function. The example prepares a multipart form without sending it. Check the file again on your server because clients can bypass browser checks.</p>
+          <p>The file picker calls the same function as the demo, with a 500 KB limit. It prepares a multipart form and displays the byte count. Send <code>body</code> to your upload endpoint when you are ready. Check the file again on your server because clients can bypass browser checks.</p>
           <RecipeCode id="compress-input" label="index.html" code={html} />
           <RecipeCode id="compress-handler" label="main.ts" code={picker} />
-          <p><a href="https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/jpeg-upload">Open the starter in StackBlitz</a> or download the <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/jpeg-upload">browser starter</a>.</p>
         </section>
         <section id="uppy">
           <h2>Set a JPEG byte limit in Uppy</h2>
@@ -112,15 +115,16 @@ export function makeUploader(maxBytes: number) {
         </section>
         <section id="worker">
           <h2>Compress a phone photo in a Web Worker</h2>
-          <p>This example needs the development build on both the page and the worker. For version 0.21.0, use the <a href="#browser">browser example</a> above.</p>
+          <p>For PureJsImage 0.21.0, use the <a href="/guides/react-image-upload/">React worker example</a>. The built-in byte limit shown below needs the development build on both the page and the worker.</p>
           <p>Set up a <a href="../api/#entry-worker">worker client with the JPEG codec</a>. The worker applies EXIF orientation before resizing. It tries a smaller width if quality 45 still exceeds the byte limit.</p>
           <RecipeCode id="compress-worker" label="worker-upload.ts" code={worker} />
           <p>Pass <code>100_000</code> for a 100 KB limit. The result is a Uint8Array. If no attempt fits, handle <code>LIMIT_EXCEEDED</code> and let the user choose another photo.</p>
         </section>
         <section id="node">
           <h2>Compress an uploaded JPEG in Node.js</h2>
-          <p>Run <code>npm install purejsimage</code>. Save this as <code>upload.mjs</code> in a Node.js 22 or newer project. Run <code>node upload.mjs photo.jpg</code>. It writes <code>upload.jpg</code> only if the file fits and the destination is free.</p>
+          <p>In a Node.js 22 or newer project, run <code>npm install purejsimage</code>. Save this as <code>upload.mjs</code> beside <a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">the sample JPEG</a> or your own <code>photo.jpg</code>. Run <code>node upload.mjs photo.jpg</code> to write <code>upload.jpg</code> and print its byte count, quality and number of attempts. The script refuses to overwrite an existing file.</p>
           <RecipeCode id="compress-node" label="upload.mjs" code={node} />
+          <p>On PureJsImage 0.21.0 the sample prints <code>318616 90 1</code>. The first attempt fits the 500 KB limit, but the file grew. Change <code>maxBytes</code> to <code>100_000</code> and choose a new output path to see the smaller result.</p>
           <p>For a request body, pass a <code>Uint8Array</code> to <code>images.open()</code> and return <code>result.data</code> directly. See also <a href="../resize-image-nodejs/">JPEG thumbnails in Node.js and AWS Lambda</a>.</p>
         </section>
         <section id="webp">
@@ -131,13 +135,12 @@ export function makeUploader(maxBytes: number) {
         </section>
         <section id="limits">
           <h2>What if the JPEG is still too large?</h2>
-          <p>Already under the limit? See <a href="/blog/jpeg-file-size/">why a 232 KB JPEG grew to 319 KB</a> and when to keep the original.</p>
           <ul>
             <li><strong>Check the units.</strong> 500 KB is 500,000 bytes. 500 KiB is 512,000 bytes. The limit covers the JPEG file. A whole HTTP request also includes headers and form fields.</li>
             <li><strong>Reduce dimensions.</strong> The examples fit the photo within 1600 × 1600, then allow a second try at 640 pixels wide if that is smaller. For a tiny limit, start with a smaller preview.</li>
             <li><strong>Choose a quality floor.</strong> The examples try quality 90 first and allow values down to 45. A lower floor can introduce more artifacts. The default budget is ten encodes across both sizes.</li>
           </ul>
-          <p>A small input can grow when re-encoded. If the original already fits and you do not need to resize or change its metadata, keep it. For transparency, <a href="../raw-pixels/#canvas-to-png">save a PNG instead</a>.</p>
+          <p>If the original already fits and you do not need to resize or change its metadata, keep it. See <a href="/blog/jpeg-file-size/">why a 232 KB JPEG grew to 319 KB</a>. For transparency, <a href="../raw-pixels/#canvas-to-png">save a PNG instead</a>.</p>
         </section>
       </article>
     </div>

@@ -1,11 +1,13 @@
 ---
-import SiteHeader from '../components/SiteHeader.astro'
 import SiteFooter from '../components/SiteFooter.astro'
+import SiteHeader from '../components/SiteHeader.astro'
+import { recipePath } from '../data/recipes.ts'
 import '../styles/global.css'
 
 interface Props {
   readonly title: string
   readonly description?: string
+  readonly markdownPath?: string
   readonly canonical?: string
   readonly bodyClass?: string
   readonly current?: string
@@ -40,6 +42,7 @@ const {
   openGraph,
   twitterCard,
 } = Astro.props
+const markdown = Astro.props.markdownPath ?? recipePath(Astro.url.pathname)
 const base = import.meta.env.BASE_URL
 const assetBase = base.endsWith('/') ? base : `${base}/`
 
@@ -88,6 +91,8 @@ const card = twitterCard ?? (og ? 'summary_large_image' : undefined)
     }
     {card && <meta name="twitter:card" content={card} />}
     {canonical && <link rel="canonical" href={canonical} />}
+    <link rel="help" type="text/plain" title="PureJsImage guide for AI agents" href={`${assetBase}llms.txt`} />
+    {markdown && <link rel="alternate" type="text/markdown" title={Astro.props.markdownPath ? "Page in Markdown" : "Example in Markdown"} href={markdown} />}
     <link rel="alternate" type="application/rss+xml" title="PureJsImage blog" href={`${assetBase}blog/rss.xml`} />
     <link rel="icon" href={`${assetBase}favicon.svg`} type="image/svg+xml" />
     <title>{title}</title>

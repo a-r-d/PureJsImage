@@ -21,7 +21,7 @@ const tryIt =
     <header class="page-hero"><div class="container">
       <p class="eyebrow"><a href="/guides/">Guides</a> · React</p>
       <h1>Resize a JPEG before upload in React</h1>
-      <p class="page-lede">Set a file size limit, preview the resized photo and get a new File for your upload form.</p>
+      <p class="page-lede">If your form rejects large phone photos, let users preview a smaller JPEG before they send it. The picker offers 100 KB, 250 KB and 500 KB limits.</p>
     </div></header>
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="React image upload"><div class="nav-group">
@@ -35,7 +35,7 @@ const tryIt =
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>Read <code>event.currentTarget.files?.[0]</code> in your React file input. Send the file to a Web Worker that calls <code>autoOrient()</code>, <code>resize()</code> and <code>encodeToSize()</code>. Use the returned JPEG for both the preview and the upload.</p>
+          <p>Read <code>event.currentTarget.files?.[0]</code> in your React file input. Send the file to a <a href="#worker">Web Worker</a> that resizes it and calls <a href="#resize"><code>encodeToSize()</code></a>. The file input still holds the original, so <a href="#upload">send the returned <code>File</code></a> when the user confirms.</p>
           <p><a href={tryIt}>Open the React example in StackBlitz</a> or <a href={starter}>get the source on GitHub</a>.</p>
         </section>
 
