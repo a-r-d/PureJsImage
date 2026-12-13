@@ -1,0 +1,104 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro'
+import '../../styles/sky-stack.css'
+---
+<SiteLayout
+  title="Align and stack FITS or XISF exposures in your browser | PureJsImage"
+  description="Align astronomical images by matching stars. Combine exposures, inspect rejected samples and save a scientific FITS stack."
+  canonical="https://purejsimage.com/astronomy/stack/"
+  current="astronomy/"
+  analytics={false}
+  noReferrer
+>
+  <main id="main" class="sky-stack">
+    <div class="container">
+      <header>
+        <div>
+          <a href="/astronomy/">← Astronomy</a>
+          <h1>Align and stack exposures</h1>
+          <p>Compare one noisy frame with a stack. Your files stay in this tab.</p>
+        </div>
+        <div class="actions">
+          <button type="button" id="stack-sample">M51 example</button>
+          <button type="button" id="stack-choose" class="primary">Open FITS or XISF</button>
+          <input id="stack-files" type="file" multiple hidden accept=".fit,.fits,.fts,.fz,.gz,.xisf" aria-label="Select two to twelve exposures"/>
+        </div>
+      </header>
+      <section class="stage" aria-label="Exposure comparison">
+        <div class="toolbar">
+          <label>Alignment
+            <select id="stack-model">
+              <option value="translation">Translation</option>
+              <option value="similarity">Rotation + scale</option>
+              <option value="affine">Affine</option>
+              <option value="none">Already aligned</option>
+            </select>
+          </label>
+          <label>Combine
+            <select id="stack-method">
+              <option value="sigma-clipped">2.3σ clipped mean</option>
+              <option value="median">Median</option>
+              <option value="mean">Mean</option>
+            </select>
+          </label>
+          <button type="button" id="stack-save" disabled>Save stack as FITS ↓</button>
+        </div>
+        <div class="status">
+          <p id="stack-status" role="status">Preparing seven simulated exposures from Hubble data…</p>
+          <button type="button" id="stack-stop" hidden>Cancel</button>
+        </div>
+        <fieldset id="stack-view" disabled>
+          <legend class="sr">Inspect the stack</legend>
+          <div class="images">
+            <figure>
+              <figcaption>
+                <strong id="stack-caption">Individual frame</strong>
+                <label><input type="checkbox" id="stack-stars" checked/> Sources</label>
+              </figcaption>
+              <canvas id="stack-before" width="384" height="320" role="img" aria-label="Selected original frame and detected sources"></canvas>
+              <div class="frame-picker">
+                <input type="range" min="1" max="7" value="3" id="stack-frame" aria-label="Choose individual frame"/>
+                <output id="stack-index" for="stack-frame"></output>
+              </div>
+            </figure>
+            <figure>
+              <figcaption>
+                <strong>Combined image</strong>
+                <label><input type="checkbox" id="stack-rejections"/> Rejected pixels</label>
+              </figcaption>
+              <canvas id="stack-after" width="384" height="320" role="img" aria-label="Combined exposures with optional rejected pixel markers"></canvas>
+              <p id="stack-details">Both previews use the first frame’s brightness scale.</p>
+            </figure>
+          </div>
+          <dl>
+            <div><dt>Detected sources</dt><dd id="stack-count">—</dd></div>
+            <div><dt>Alignment RMS</dt><dd id="stack-rms">—</dd></div>
+            <div><dt>Noise estimate</dt><dd id="stack-noise">—</dd></div>
+            <div><dt>Samples rejected</dt><dd id="stack-rejected">—</dd></div>
+            <div><dt>Measurement arrays</dt><dd id="stack-memory">—</dd></div>
+          </dl>
+          <p id="stack-fit">The first frame defines the target grid.</p>
+        </fieldset>
+        <noscript>Enable JavaScript to run alignment and stacking in this tab.</noscript>
+      </section>
+      <div class="notes">
+        <section>
+          <h2>What to look for</h2>
+          <p>The example starts with <a href="/fixtures/astronomy/m51-f555w.fits" download>one Hubble observation of M51</a> through the F555W filter. We simulate seven exposures with repeatable shifts, noise and bright defects. Move the slider to see the shifts. Mint rings mark compact sources, including knots of gas.</p>
+          <p>Try the mean, then the clipped mean. Pink marks show where clipping removed at least one measurement. A short stack can retain outliers. The noise estimate uses the median absolute deviation of horizontal pixel differences, scaled by 1.4826 and divided by √2. Sky structure and interpolation also affect this estimate.</p>
+        </section>
+        <section>
+          <h2>Use your own images</h2>
+          <p>For larger files, see <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy-stack.md">how to calibrate, align and stack one tile at a time</a>.</p>
+          <p>Choose 2 to 12 calibrated, equal-sized monochrome exposures of the same field with comparable brightness. The first image in each file must be 2D. Use up to 32 MiB per file, 2,048 pixels per side, 1,048,576 pixels per image and 6,291,456 pixels total.</p>
+          <p>Memory counts input samples and masks plus the stack and count maps. It excludes previews, decoder buffers and temporary storage. The FITS download includes the Float64 stack and maps of coverage, rejections and invalid samples. It omits WCS and instrument metadata.</p>
+        </section>
+      </div>
+      <p class="credit">M51 image credit to NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA) via <a href="https://archive.stsci.edu/prepds/m51/">MAST</a>. Cropped and modified under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+    </div>
+  </main>
+  <script>
+    import { startSkyStack } from '../../scripts/sky-stack.ts'
+    startSkyStack()
+  </script>
+</SiteLayout>

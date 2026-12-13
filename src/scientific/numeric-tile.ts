@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../abort.ts'
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
+import type { EvidenceContext, EvidenceManagedLease } from '../evidence.ts'
 import type { RasterBlock, RasterSampleType } from '../raster.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
@@ -9,7 +10,6 @@ import type {
 } from './dataset.ts'
 import { normalizeScientificPlaneReadRequest } from './dataset.ts'
 import { validateRasterBlock } from './samples.ts'
-import type { EvidenceContext, EvidenceManagedLease } from '../evidence.ts'
 
 export type NumericArray =
   | Uint8Array
@@ -95,7 +95,7 @@ const numericSampleBytes = (sampleType: NumericSampleType): 1 | 2 | 4 | 8 => {
   return 8
 }
 
-const arraySampleType = (data: NumericArray): NumericSampleType => {
+export const arraySampleType = (data: NumericArray): NumericSampleType => {
   if (data instanceof Uint8Array) return 'uint8'
   if (data instanceof Uint16Array) return 'uint16'
   if (data instanceof Uint32Array) return 'uint32'

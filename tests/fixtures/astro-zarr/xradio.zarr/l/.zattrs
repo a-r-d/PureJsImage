@@ -1,0 +1,6 @@
+{
+  "note": "l is the projection plane coordinate towards the east, measured from the reference direction: l = x*cdelt, where x is the pixel offset from the reference pixel. For the SIN projection without projection parameters it is the direction cosine l of AIPS Memo #27, Section III.",
+  "_ARRAY_DIMENSIONS": [
+    "l"
+  ]
+}

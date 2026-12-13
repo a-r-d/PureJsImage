@@ -2461,3 +2461,27 @@ application APIs in alpha. No new imports are required on the ordinary image pat
 
 Tile-compressed FITS output, table writing, generalized WCS, external ASDF data, distributed
 XISF and complex radio visibilities remain outside this increment. No release is implied.
+
+### Astronomical image processing follow-up
+
+This work extends the earlier astronomy increment. Keep the application graph and
+ordinary image roots independent of the opt-in astronomy code.
+
+- [x] Reuse scientific plane requests, numeric tile ownership and masks for selected
+      observations. Reject implicit 64-bit integer narrowing.
+- [x] Read and write the tested compressed FITS subsets. Verify mixed HDUs,
+      checksums, cutout geometry and unquantized scientific samples independently.
+- [x] Add celestial projection, WCS-free registration, calibration and stacking.
+      Restrict area integration to undistorted TAN and expose valid coverage.
+- [x] Compare photometry, channel integration, HEALPix and radio masks to
+      [reference data](../../benchmark/astronomy/README.md).
+- [x] Keep SER video separate from microscopy SER and extend XISF and ASDF without
+      asserting instrument calibration or full Roman compatibility.
+- [x] Reopen a single-channel FITS cutout with its frequency, rest frequency and
+      intensity unit. Check the [public example](../../examples/recipes/fits-channel.ts)
+      and verify compressed local uploads in the astronomy viewer and stacker in
+      Chromium, Firefox and WebKit.
+- [ ] Verify an actual Roman simulation end to end with GWCS and instrument metadata.
+- [ ] Generate HiPS surveys with bounded memory.
+
+No release or version change is included.

@@ -199,10 +199,25 @@
       "import": "./dist/scientific/readers/astro-zarr.js",
       "default": "./dist/scientific/readers/astro-zarr.js"
     },
+    "./scientific/writers/asdf": {
+      "types": "./dist/scientific/writers/asdf.d.ts",
+      "import": "./dist/scientific/writers/asdf.js",
+      "default": "./dist/scientific/writers/asdf.js"
+    },
+    "./scientific/writers/xisf": {
+      "types": "./dist/scientific/writers/xisf.d.ts",
+      "import": "./dist/scientific/writers/xisf.js",
+      "default": "./dist/scientific/writers/xisf.js"
+    },
     "./scientific/writers/fits": {
       "types": "./dist/scientific/writers/fits.d.ts",
       "import": "./dist/scientific/writers/fits.js",
       "default": "./dist/scientific/writers/fits.js"
+    },
+    "./scientific/astronomy": {
+      "types": "./dist/scientific/astronomy/index.d.ts",
+      "import": "./dist/scientific/astronomy/index.js",
+      "default": "./dist/scientific/astronomy/index.js"
     },
     "./scientific/fits-tan": {
       "types": "./dist/scientific/fits-tan.d.ts",

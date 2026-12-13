@@ -1,5 +1,6 @@
 import { createImageLibrary } from '../../../src/browser.ts'
 import { pngCodec } from '../../../src/codec-entries/png.ts'
+import { fitsTileDecoders } from '../../../src/scientific/astronomy/fits-tiles.ts'
 import {
   type ScientificDataset,
   supportsScientificPlaneRead,
@@ -29,7 +30,11 @@ import {
 import { isDedicatedWorkerMessage } from './worker-message.ts'
 
 const readers = new ScientificReaderRegistry([
-  createFitsReader({ maxInputBytes: 64 * 1024 * 1024, maxDecodedBytes: 128 * 1024 * 1024 }),
+  createFitsReader({
+    maxInputBytes: 64 * 1024 * 1024,
+    maxDecodedBytes: 128 * 1024 * 1024,
+    tileDecoders: fitsTileDecoders,
+  }),
   asdfReader,
   createXisfReader({ limits: { maxBlockBytes: 64 * 1024 * 1024 } }),
 ])

@@ -61,6 +61,8 @@ export interface FitsHdu {
 }
 
 export interface FitsOpenOptions extends ImageLimitOptions, AbortOptions {
+  /** Explicit HCOMPRESS_1 and PLIO_1 support from purejsimage/scientific/astronomy. */
+  readonly tileDecoders?: NonNullable<FitsTileLayout['decoders']>
   readonly rowsPerBlock?: number
   /** Total 2880-byte header blocks across all HDUs. Defaults to 1024. */
   readonly maxHeaderBlocks?: number
@@ -344,6 +346,7 @@ const parseHdu = async (
   offset: number,
   maxHeaderBlocks: number,
   options: Readonly<AbortOptions>,
+  decoders?: FitsTileLayout['decoders'],
 ): Promise<{ readonly hdu: ParsedHdu; readonly nextOffset: number }> => {
   const header = await readHeader(source, offset, maxHeaderBlocks, options)
   const primary = index === 0
@@ -409,6 +412,7 @@ const parseHdu = async (
         compression,
         dataByteOffset,
         dataByteLength,
+        decoders,
       )
     } catch (error) {
       // Unsupported compression in one HDU must not hide other images or tables.
@@ -853,7 +857,14 @@ export const openFits = async (
   const hdus: ParsedHdu[] = []
   let offset = 0
   while (offset < source.size) {
-    const parsed = await parseHdu(source, hdus.length, offset, remainingHeaderBlocks, readOptions)
+    const parsed = await parseHdu(
+      source,
+      hdus.length,
+      offset,
+      remainingHeaderBlocks,
+      readOptions,
+      options.tileDecoders,
+    )
     remainingHeaderBlocks -= (parsed.hdu.dataByteOffset - offset) / blockBytes
     hdus.push(parsed.hdu)
     offset = parsed.nextOffset

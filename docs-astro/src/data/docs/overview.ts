@@ -77,6 +77,7 @@ export const science: Chapter = {
         { href: '/scientific-formats/', label: 'Find a format and copy its import' },
         { href: '/scientific/', label: 'Inspect a sample or open a local file' },
         { href: '/scientific/envi/', label: 'Read an ENVI header and its data' },
+        { href: '/scientific/astronomy/', label: 'Read a FITS cube or stack telescope images' },
       ],
     },
     {

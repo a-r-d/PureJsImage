@@ -1,7 +1,11 @@
-import { throwIfAborted, type AbortOptions } from '../../abort.ts'
+import { type AbortOptions, throwIfAborted } from '../../abort.ts'
+import { decodeLz4Block } from '../../compression/lz4/block.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
+import type { ScientificCompanionResolver, ScientificResource } from '../reader.ts'
+import { decodeAsdfBzip2 } from './asdf-bzip2.ts'
 import { type AsdfArray, type AsdfTreeLimits, parseAsdfTree } from './asdf-tree.ts'
+import { inflateBlock } from './deflate-block.ts'
 
 // https://www.asdf-format.org/projects/asdf-standard/en/latest/file_layout.html
 export const asdfSignature = new TextEncoder().encode('#ASDF ')
@@ -53,7 +57,15 @@ const readTree = async (source: ImageSource, maxHeaderBytes: number, options: Ab
   throw truncatedInput('ASDF tree is missing its document end marker')
 }
 
+export interface AsdfBlockLimits {
+  /** Limit on either compressed or expanded bytes in a compressed block. */
+  readonly maxBlockBytes: number
+  readonly maxExternalFiles: number
+}
+
 interface AsdfBlock {
+  readonly compression: 'raw' | 'zlib' | 'bzp2' | 'lz4'
+  readonly decoded: number
   readonly start: number
   readonly used: number
   readonly next: number
@@ -87,48 +99,178 @@ const readBlock = async (
     const headerSize = view.getUint16(4)
     if (headerSize < minimumHeader - 6) throw invalidInput('ASDF block header is too short')
     if (view.getUint32(6) !== 0) throw unsupportedOperation('Unsupported ASDF block flags')
-    if (view.getUint32(10) !== 0)
-      throw unsupportedOperation('Compressed ASDF blocks are unsupported')
+    const marker = view.getUint32(10)
+    const compression =
+      marker === 0
+        ? 'raw'
+        : marker === 0x7a6c6962
+          ? 'zlib'
+          : marker === 0x627a7032
+            ? 'bzp2'
+            : marker === 0x6c7a3400
+              ? 'lz4'
+              : undefined
+    if (!compression) throw unsupportedOperation('Unknown ASDF block compression')
     const allocated = blockSize(view, 14)
     const used = blockSize(view, 22)
     const decoded = blockSize(view, 30)
-    if (allocated < used || decoded !== used) throw invalidInput('Inconsistent ASDF block sizes')
+    if (allocated < used || (compression === 'raw' && decoded !== used))
+      throw invalidInput('Inconsistent ASDF block sizes')
     const start = offset + 6 + headerSize
     if (allocated > Number.MAX_SAFE_INTEGER - start)
       throw limitExceeded('ASDF block extent exceeds safe integers')
     // With padding and no index, Python asdf may seek past the last payload
     // without writing the trailing reservation. Every used byte must exist.
-    if (used === source.size - start) return { start, used, next: source.size }
+    if (used === source.size - start)
+      return { start, used, decoded, compression, next: source.size }
     if (allocated > source.size - start) throw truncatedInput('ASDF block extends past EOF')
-    return { start, used, next: start + allocated }
+    return { start, used, decoded, compression, next: start + allocated }
   }
   throw limitExceeded('ASDF tree padding exceeds maxHeaderBytes')
 }
 
+// Python asdf's lz4 extension frames each lz4.block with a big-endian
+// compressed length. Its first four payload bytes store the raw size in LE.
+const unpackLz4 = (encoded: Uint8Array, output: Uint8Array, signal?: AbortSignal): void => {
+  const view = new DataView(encoded.buffer, encoded.byteOffset, encoded.length)
+  let cursor = 0
+  let written = 0
+  let chunks = 0
+  while (cursor < encoded.length) {
+    throwIfAborted(signal)
+    if (++chunks > 65536) throw limitExceeded('Too many ASDF LZ4 chunks')
+    if (encoded.length - cursor < 8) throw truncatedInput('Missing ASDF LZ4 chunk header')
+    const length = view.getUint32(cursor)
+    cursor += 4
+    if (length < 5 || length > encoded.length - cursor)
+      throw invalidInput('Invalid ASDF LZ4 chunk extent')
+    const size = view.getUint32(cursor, true)
+    if (size < 1 || size > output.length - written)
+      throw limitExceeded('ASDF LZ4 exceeds declared size')
+    const bytes = decodeLz4Block(encoded.subarray(cursor + 4, cursor + length), {
+      maxOutputBytes: size,
+      expectedOutputBytes: size,
+    })
+    output.set(bytes, written)
+    written += size
+    cursor += length
+  }
+  if (written !== output.length) throw invalidInput('ASDF LZ4 decoded length mismatch')
+}
+
+interface BlockCache {
+  block?: AsdfBlock
+  bytes?: Uint8Array
+}
+
+const blockSource = (
+  source: ImageSource,
+  block: AsdfBlock,
+  cache: BlockCache,
+  limits: AsdfBlockLimits,
+): ImageSource => {
+  const { decoded, compression, start, used } = block
+  if (!decoded || !used) throw invalidInput('Missing data in referenced ASDF block')
+  if (
+    compression !== 'raw' &&
+    Math.max(used, decoded) > Math.min(0xffff_ffff, limits.maxBlockBytes)
+  )
+    throw limitExceeded('ASDF compressed block exceeds maxBlockBytes')
+  return {
+    size: decoded,
+    async read(offset, length, request = {}) {
+      throwIfAborted(request.signal)
+      if (
+        !Number.isSafeInteger(offset) ||
+        !Number.isSafeInteger(length) ||
+        offset < 0 ||
+        length < 0
+      )
+        throw invalidInput('Invalid ASDF byte range')
+      const count = Math.max(0, Math.min(length, decoded - offset))
+      if (!count) return new Uint8Array(0)
+      if (compression === 'raw') return readExactly(source, start + offset, count, request)
+      if (cache.block === block && cache.bytes) return cache.bytes.subarray(offset, offset + count)
+      const encoded = Uint8Array.from(await readExactly(source, start, used, request))
+      throwIfAborted(request.signal)
+      const output = new Uint8Array(decoded)
+      if (compression === 'zlib') await inflateBlock('ASDF', encoded, output, request.signal)
+      else if (compression === 'bzp2') decodeAsdfBzip2(encoded, output, request.signal)
+      else unpackLz4(encoded, output, request.signal)
+      throwIfAborted(request.signal)
+      // Share only completed, validated blocks. Concurrent calls retain independent cancellation.
+      cache.block = block
+      cache.bytes = output
+      return output.subarray(offset, offset + count)
+    },
+  }
+}
+
+interface AsdfEntry {
+  readonly array: AsdfArray
+  readonly block: AsdfBlock
+  readonly data: ImageSource
+  readonly companion?: ScientificResource
+}
+
 export const readAsdf = async (
   source: ImageSource,
-  limits: AsdfTreeLimits,
+  limits: AsdfTreeLimits & AsdfBlockLimits,
   options: AbortOptions,
+  companions?: ScientificCompanionResolver,
 ) => {
   throwIfAborted(options.signal)
   if (!Number.isSafeInteger(source.size) || source.size < 0) throw invalidInput('Invalid ASDF size')
   const { text, end } = await readTree(source, limits.maxHeaderBytes, options)
   const { arrays, ...metadata } = parseAsdfTree(text, limits)
   const blocks: AsdfBlock[] = []
-  const entries: (AsdfArray & { readonly dataByteOffset: number })[] = []
+  const external = new Map<string, { companion: ScientificResource; block: AsdfBlock }>()
+  const cache: BlockCache = {}
+  const entries: AsdfEntry[] = []
   let offset = end
   for (const array of arrays) {
-    while (blocks.length <= array.source) {
-      const maxOffset = blocks.length === 0 ? limits.maxHeaderBytes : offset
-      const block = await readBlock(source, offset, maxOffset, options)
-      blocks.push(block)
-      offset = block.next
+    throwIfAborted(options.signal)
+    let block: AsdfBlock | undefined
+    let companion: ScientificResource | undefined
+    if (typeof array.source === 'string') {
+      let item = external.get(array.source)
+      if (!item) {
+        if (!companions)
+          throw unsupportedOperation('External ASDF arrays require a companion resolver')
+        if (external.size >= limits.maxExternalFiles)
+          throw limitExceeded('ASDF exceeds maxExternalFiles')
+        const resource = await companions.resolve(
+          { kind: 'relative-name', name: array.source },
+          options,
+        )
+        throwIfAborted(options.signal)
+        if (!resource) throw invalidInput('Missing ASDF companion')
+        // ASDF ndarray references always select the first block. No recursion,
+        // tree interpretation, remote URI lookup or index seeking is needed.
+        const tree = await readTree(resource.source, limits.maxHeaderBytes, options)
+        const first = await readBlock(resource.source, tree.end, limits.maxHeaderBytes, options)
+        item = { companion: resource, block: first }
+        external.set(array.source, item)
+      }
+      block = item.block
+      companion = item.companion
+    } else {
+      while (blocks.length <= array.source) {
+        const maxOffset = blocks.length === 0 ? limits.maxHeaderBytes : offset
+        const record = await readBlock(source, offset, maxOffset, options)
+        blocks.push(record)
+        offset = record.next
+      }
+      block = blocks[array.source]
     }
-    const block = blocks[array.source]
-    if (block === undefined || array.byteLength > block.used - array.offset) {
+    if (!block || (!array.strides && array.byteLength > block.decoded - array.offset))
       throw invalidInput('ASDF ndarray extends past its block data')
-    }
-    entries.push({ ...array, dataByteOffset: block.start + array.offset })
+    entries.push({
+      array,
+      block,
+      data: blockSource(companion?.source ?? source, block, cache, limits),
+      ...(companion ? { companion } : {}),
+    })
   }
   return { metadata, entries }
 }

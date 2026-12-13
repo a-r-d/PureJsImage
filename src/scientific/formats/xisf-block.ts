@@ -1,15 +1,10 @@
 import { throwIfAborted } from '../../abort.ts'
 import { decodeLz4Block } from '../../compression/lz4/block.ts'
 import { decodeZstd } from '../../compression/zstd/index.ts'
-import {
-  ImageError,
-  invalidInput,
-  limitExceeded,
-  truncatedInput,
-  unsupportedOperation,
-} from '../../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import { type XmlElement, xmlChildren } from '../../xml.ts'
+import { inflateBlock } from './deflate-block.ts'
 
 type Codec = 'zlib' | 'lz4' | 'lz4hc' | 'zstd'
 
@@ -147,7 +142,7 @@ export const parseXisfBlock = (
   element: XmlElement,
   headerEnd: number,
   sourceSize: number,
-  decoded: number,
+  expected: number | undefined,
   sampleBytes: number,
   maxBlockBytes: number,
 ): XisfBlock => {
@@ -189,6 +184,12 @@ export const parseXisfBlock = (
   if (order !== 'little' && order !== 'big') throw invalidInput('Invalid XISF byteOrder')
   const checksum = attribute('checksum')
   const compression = attribute('compression')
+  // A String property can store UTF-8 bytes without declaring a character count.
+  const decoded =
+    expected ??
+    (compression === undefined
+      ? encoded
+      : xisfLength(compression.split(':', 2)[1], 'property length'))
   const table = attribute('subblocks')
   if (compression === undefined && (table !== undefined || encoded !== decoded)) {
     throw invalidInput('XISF image size or subblocks disagree with uncompressed storage')
@@ -210,47 +211,6 @@ export const parseXisfBlock = (
       ? {}
       : { compression: parseCompression(compression, table, encoded, decoded, sampleBytes) }),
   }
-}
-
-const inflate = async (
-  encoded: Uint8Array<ArrayBuffer>,
-  output: Uint8Array,
-  signal?: AbortSignal,
-): Promise<void> => {
-  if (typeof DecompressionStream !== 'function')
-    throw unsupportedOperation('XISF zlib requires DecompressionStream')
-  let cursor = 0
-  // Feed bounded compressed spans so an expanding stream cannot queue an entire image.
-  const stream = new ReadableStream<Uint8Array<ArrayBuffer>>({
-    pull(controller) {
-      if (cursor >= encoded.length) controller.close()
-      else {
-        controller.enqueue(encoded.subarray(cursor, cursor + 8192))
-        cursor += 8192
-      }
-    },
-  })
-  const reader = stream.pipeThrough(new DecompressionStream('deflate')).getReader()
-  let written = 0
-  try {
-    for (;;) {
-      throwIfAborted(signal)
-      const next = await reader.read()
-      if (next.done) break
-      if (next.value.byteLength > output.length - written)
-        throw limitExceeded('XISF zlib exceeds declared size')
-      output.set(next.value, written)
-      written += next.value.byteLength
-    }
-  } catch (error) {
-    await reader.cancel().catch(() => undefined)
-    throwIfAborted(signal)
-    if (error instanceof ImageError) throw error
-    throw invalidInput('Invalid XISF zlib stream')
-  } finally {
-    reader.releaseLock()
-  }
-  if (written !== output.length) throw invalidInput('XISF zlib output is shorter than declared')
 }
 
 // Plain attachments can be read directly. Checksums cover the complete serialized block,
@@ -296,7 +256,7 @@ export const loadXisfBlock = async (
     // XISF 1.0 revision 2 stores incompressible subblocks unchanged.
     if (part.encoded !== part.decoded && compression.codec === 'zlib') {
       output ??= new Uint8Array(block.decoded)
-      await inflate(data, output.subarray(written, written + part.decoded), signal)
+      await inflateBlock('XISF', data, output.subarray(written, written + part.decoded), signal)
     } else {
       const bytes =
         part.encoded === part.decoded

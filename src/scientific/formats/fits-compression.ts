@@ -1,7 +1,13 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import {
+  ImageError,
+  invalidInput,
+  limitExceeded,
+  truncatedInput,
+  unsupportedOperation,
+} from '../../errors.ts'
 import type { ImageLimits } from '../../limits.ts'
-import { type ImageSource, MemorySource } from '../../source.ts'
+import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import { boundedGzipSource } from '../readers/interchange-shared.ts'
 
 // Tiles must fit in one typed array. The HDU reader also checks the configured
@@ -158,18 +164,96 @@ export const decodeFitsGzip = async (
   return output
 }
 
-/** Whole-file gzip has no tile index. Retain the bounded inflated file for subsequent range reads. */
-export const openFitsGzip = (
+// Whole-file gzip has no tile index. Feed bounded compressed ranges to the
+// inflater and retain fixed-size decoded pages for subsequent range reads.
+// This avoids allocating a second copy of the entire file at either end.
+export const openFitsGzip = async (
   source: ImageSource,
   limits: Readonly<ImageLimits>,
   signal?: AbortSignal,
-): Promise<ImageSource> =>
-  boundedGzipSource(
-    source,
-    Math.min(maxArrayBytes, limits.maxInputBytes),
-    Math.min(maxArrayBytes, limits.maxDecodedBytes),
-    signal,
-  )
+): Promise<ImageSource> => {
+  throwIfAborted(signal)
+  if (source.size > Math.min(maxArrayBytes, limits.maxInputBytes))
+    throw limitExceeded('FITS gzip exceeds maxInputBytes')
+  const options = signal === undefined ? {} : { signal }
+  const maximum = Math.min(maxArrayBytes, limits.maxDecodedBytes)
+  const pageSize = 256 * 1024
+  const pages: Uint8Array[] = []
+  let size = 0
+  let offset = 0
+  let inflater: DecompressionStream
+  try {
+    inflater = new DecompressionStream('gzip')
+  } catch {
+    throw unsupportedOperation('This runtime does not provide gzip decompression')
+  }
+  let readError: unknown
+  const compressed = new ReadableStream<Uint8Array<ArrayBuffer>>({
+    async pull(controller) {
+      throwIfAborted(signal)
+      if (offset === source.size) {
+        controller.close()
+        return
+      }
+      const count = Math.min(65536, source.size - offset)
+      try {
+        const data = await readExactly(source, offset, count, options)
+        offset += count
+        controller.enqueue(Uint8Array.from(data))
+      } catch (error) {
+        readError = error
+        throw error
+      }
+    },
+  })
+  try {
+    await compressed.pipeThrough(inflater).pipeTo(
+      new WritableStream<Uint8Array>({
+        write(chunk) {
+          if (size + chunk.length > maximum)
+            throw limitExceeded('FITS gzip exceeds maxDecodedBytes')
+          for (let i = 0; i < chunk.length; ) {
+            const start = size % pageSize
+            if (start === 0) pages.push(new Uint8Array(Math.min(maximum - size, pageSize)))
+            const count = Math.min(pageSize - start, chunk.length - i)
+            pages[pages.length - 1]?.set(chunk.subarray(i, i + count), start)
+            i += count
+            size += count
+          }
+        },
+      }),
+      options,
+    )
+  } catch (error) {
+    throwIfAborted(signal)
+    if (readError !== undefined) throw readError
+    if (error instanceof ImageError) throw error
+    throw invalidInput('FITS gzip stream is invalid or truncated')
+  }
+  return {
+    size,
+    async read(start, length, request) {
+      throwIfAborted(request?.signal)
+      if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(length) || length < 0)
+        throw invalidInput('Invalid FITS gzip read range')
+      const count = Math.max(0, Math.min(length, size - start))
+      const page = pages[Math.floor(start / pageSize)]
+      const local = start % pageSize
+      if (page && local + count <= pageSize) return page.subarray(local, local + count)
+      const result = new Uint8Array(count)
+      for (let i = 0; i < count; ) {
+        const pos = start + i
+        const from = pos % pageSize
+        const bytes = Math.min(pageSize - from, count - i)
+        const part = pages[Math.floor(pos / pageSize)]
+        if (!part) throw truncatedInput('Missing FITS gzip page')
+        result.set(part.subarray(from, from + bytes), i)
+        i += bytes
+      }
+      return result
+    },
+  }
+}
 
 /** A probe may end in the middle of the gzip stream. Only inspect the first FITS card. */
 export const probeFitsGzip = async (
@@ -201,4 +285,130 @@ export const probeFitsGzip = async (
     await reader?.cancel().catch(() => undefined)
     reader?.releaseLock()
   }
+}
+
+// The FITS subtractive dither sequence uses a single-precision table and an
+// exact integer recurrence. Allocate it only for images that require dithering.
+let ditherValues: Float32Array | undefined
+const ditherSequence = (): Float32Array => {
+  if (ditherValues !== undefined) return ditherValues
+  const values = new Float32Array(10000)
+  let state = 1
+  for (let i = 0; i < values.length; i++) {
+    state = (16807 * state) % 2147483647
+    values[i] = state / 2147483647
+  }
+  ditherValues = values
+  return values
+}
+
+// FITS 4.0 §10.2.1. Call once per pixel, including NaN and preserved zero.
+// The header seed is one-based. Our tile index is zero-based.
+export const fitsDither = (tile: number, seed: number | undefined): (() => number) | undefined => {
+  if (seed === undefined) return undefined
+  const random = ditherSequence()
+  let offset = (tile + seed - 1) % 10000
+  let index = Math.floor((random[offset] ?? 0) * 500)
+  return () => {
+    const value = random[index++] ?? 0
+    if (index === 10000) {
+      offset = (offset + 1) % 10000
+      index = Math.floor((random[offset] ?? 0) * 500)
+    }
+    return value
+  }
+}
+
+// The bit cost of a split k is n(k+1) + sum(floor(d / 2^k)). Minimize
+// this exactly, including the direct-code option. Raising k saves
+// sum(ceil(floor(d / 2^k) / 2)) unary bits at a cost of n low bits.
+// If m = floor(log2(mean d)), this always helps below m-1 and never
+// helps above m. Only three candidates can be optimal (clip to legal k).
+const riceSplit = (
+  differences: Uint32Array,
+  count: number,
+  sum: number,
+  width: number,
+  maxSplit: number,
+): number => {
+  const m = 31 - Math.clz32(sum / count)
+  let best = width
+  let cost = count * width
+  for (let k = Math.max(0, Math.min(m - 1, maxSplit)); k <= Math.min(maxSplit, m + 1); k++) {
+    let bits = count * (k + 1)
+    for (let i = 0; i < count; i++) bits += (differences[i] ?? 0) >>> k
+    if (bits < cost) {
+      best = k
+      cost = bits
+    }
+  }
+  return best
+}
+
+/** FITS 4.0 §10.4.1. Input is contiguous stored big-endian image data. */
+export const encodeFitsRice = (
+  data: Uint8Array,
+  bytePix: number,
+  blockSize: 16 | 32,
+): Uint8Array => {
+  if (bytePix !== 1 && bytePix !== 2 && bytePix !== 4)
+    throw unsupportedOperation('FITS Rice supports 8-, 16- and 32-bit integers')
+  checkTileBytes(data.length)
+  if (data.length % bytePix !== 0 || (blockSize !== 16 && blockSize !== 32))
+    throw invalidInput('Invalid FITS Rice block or sample width')
+  const pixels = data.length / bytePix
+  const width = bytePix * 8
+  const codeBits = bytePix === 1 ? 3 : bytePix === 2 ? 4 : 5
+  const directCode = bytePix === 4 ? 26 : (1 << codeBits) - 1
+  // Even a direct-coded tile fits, including the initial predictor and headers.
+  const capacity = data.length + bytePix + Math.ceil((Math.ceil(pixels / blockSize) * codeBits) / 8)
+  checkTileBytes(capacity)
+  const output = new Uint8Array(capacity)
+  output.set(data.subarray(0, bytePix))
+  let bit = width
+  const put = (word: number, bits: number): void => {
+    while (bits > 0) {
+      const room = 8 - (bit % 8)
+      const take = Math.min(bits, room)
+      const pos = Math.floor(bit / 8)
+      bits -= take
+      output[pos] = (output[pos] ?? 0) | (((word >>> bits) & ((1 << take) - 1)) << (room - take))
+      bit += take
+    }
+  }
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
+  const sample = (i: number): number =>
+    bytePix === 1 ? view.getUint8(i) : bytePix === 2 ? view.getUint16(i * 2) : view.getUint32(i * 4)
+  let last = sample(0)
+  const differences = new Uint32Array(blockSize)
+  for (let start = 0; start < pixels; start += blockSize) {
+    const count = Math.min(blockSize, pixels - start)
+    let sum = 0
+    for (let i = 0; i < count; i++) {
+      const next = sample(start + i)
+      // Wrap before sign-folding, including the INT_MIN to INT_MAX transition.
+      const diff = ((next - last) << (32 - width)) >> (32 - width)
+      const value = ((diff << 1) ^ (diff >> 31)) >>> 0
+      differences[i] = value
+      sum += value
+      last = next
+    }
+    if (sum === 0) {
+      bit += codeBits
+      continue
+    }
+    const k = riceSplit(differences, count, sum, width, directCode - 2)
+    if (k === width) {
+      put(directCode, codeBits)
+      for (let i = 0; i < count; i++) put(differences[i] ?? 0, width)
+    } else {
+      put(k + 1, codeBits)
+      for (let i = 0; i < count; i++) {
+        const value = differences[i] ?? 0
+        bit += value >>> k
+        put(value | (1 << k), k + 1)
+      }
+    }
+  }
+  return output.subarray(0, Math.ceil(bit / 8))
 }

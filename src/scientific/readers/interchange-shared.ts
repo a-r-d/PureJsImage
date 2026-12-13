@@ -2,7 +2,7 @@ import { throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock, RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
-import { MemorySource, readExactly, type ImageSource } from '../../source.ts'
+import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificAxisDescriptor,
@@ -36,6 +36,8 @@ export interface ContiguousArrayDefinition {
   readonly sourceSampleType: RasterSampleType
   readonly sourceLittleEndian: boolean
   readonly axes: readonly ScientificAxisDescriptor[]
+  /** Pixel strides in descriptor axis order, relative to the first logical pixel. */
+  readonly axisStrides?: readonly number[]
   readonly components: readonly ScientificComponentDescriptor[]
   readonly metadata?: ScientificMetadataObject
   readonly noDataValue?: number
@@ -174,7 +176,7 @@ const compactStridedSamples = (
 ): Uint8Array => {
   const output = new Uint8Array(width * pixelBytes)
   for (let x = 0; x < width; x += 1) {
-    const start = x * horizontalStride * pixelBytes
+    const start = (horizontalStride < 0 ? x - width + 1 : x) * horizontalStride * pixelBytes
     output.set(input.subarray(start, start + pixelBytes), x * pixelBytes)
   }
   return output
@@ -233,14 +235,34 @@ class ContiguousArrayDataset implements ScientificDataset {
       [pixels, this.#sourcePixelBytes],
       'Interchange payload bytes',
     )
-    if (definition.dataOffset + payloadBytes > definition.source.size) {
+    if (
+      definition.axisStrides === undefined &&
+      definition.dataOffset + payloadBytes > definition.source.size
+    ) {
       throw invalidInput('Interchange payload is truncated')
     }
     const strides: number[] = []
     let stride = 1
-    for (const axis of definition.axes) {
-      strides.push(stride)
+    const custom = definition.axisStrides
+    if (custom !== undefined && custom.length !== definition.axes.length)
+      throw invalidInput('Interchange array stride rank mismatch')
+    let first = definition.dataOffset
+    let end = first + this.#sourcePixelBytes
+    for (const [index, axis] of definition.axes.entries()) {
+      const step = custom === undefined ? stride : custom[index]
+      if (step === undefined || !Number.isSafeInteger(step))
+        throw invalidInput('Invalid interchange axis stride')
+      strides.push(step)
       stride = checkedProduct([stride, axis.length], 'Interchange axis stride')
+      if (custom !== undefined) {
+        const distance = (axis.length - 1) * step * this.#sourcePixelBytes
+        first += Math.min(distance, 0)
+        end += Math.max(distance, 0)
+        if (!Number.isSafeInteger(first) || !Number.isSafeInteger(end))
+          throw limitExceeded('Interchange stride exceeds safe integers')
+        if (first < 0 || end > definition.source.size)
+          throw invalidInput('Interchange stride exceeds source')
+      }
     }
     this.#axisStrides = Object.freeze(strides)
     const planeReads =
@@ -329,7 +351,7 @@ class ContiguousArrayDataset implements ScientificDataset {
     if (horizontalStride === undefined || verticalStride === undefined) {
       throw invalidInput('Interchange display axes are unavailable')
     }
-    const sourceSpanPixels = (selected.width - 1) * horizontalStride + 1
+    const sourceSpanPixels = (selected.width - 1) * Math.abs(horizontalStride) + 1
     const sourceRowBytes = checkedProduct(
       [sourceSpanPixels, this.#sourcePixelBytes],
       'Interchange source row bytes',
@@ -395,7 +417,8 @@ class ContiguousArrayDataset implements ScientificDataset {
           const pixel =
             fixedOffset +
             (selected.y + localY + row) * verticalStride +
-            selected.x * horizontalStride
+            selected.x * horizontalStride +
+            Math.min(horizontalStride, 0) * (selected.width - 1)
           const span = await readExactly(
             this.#definition.source,
             this.#definition.dataOffset + pixel * this.#sourcePixelBytes,
@@ -447,9 +470,13 @@ class ContiguousArrayDataset implements ScientificDataset {
     if (outputBytes > this.#definition.limits.maxRegionBytes) {
       throw limitExceeded('Interchange series exceeds maxRegionBytes')
     }
-    const sourceBytes = selected.length * this.#sourcePixelBytes
+    const stride = this.#axisStrides[0] ?? 1
+    const sourceBytes = ((selected.length - 1) * Math.abs(stride) + 1) * this.#sourcePixelBytes
+    if (sourceBytes > this.#definition.limits.maxRegionBytes)
+      throw limitExceeded('Interchange series span exceeds maxRegionBytes')
+    const first = selected.start * stride + Math.min(stride, 0) * (selected.length - 1)
     const data = await this.#readCanonical(
-      this.#definition.dataOffset + selected.start * this.#sourcePixelBytes,
+      this.#definition.dataOffset + first * this.#sourcePixelBytes,
       sourceBytes,
       selected.signal,
     )
@@ -461,7 +488,10 @@ class ContiguousArrayDataset implements ScientificDataset {
         channels: this.#definition.transform === undefined ? this.descriptor.components.length : 1,
         planar: false,
       }),
-      data,
+      data:
+        stride === 1
+          ? data
+          : compactStridedSamples(data, selected.length, stride, this.#outputPixelBytes),
     }
   }
 }

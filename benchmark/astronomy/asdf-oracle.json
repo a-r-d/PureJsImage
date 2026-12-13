@@ -1,0 +1,17 @@
+{
+  "asdf": "6.0.0",
+  "numpy": "2.3.5",
+  "lz4": "4.4.5",
+  "writerSha256": [
+    "d1ea142b5f46cbd682cde59fe1c233218deafa98200eecbbffedd0d72ff63e9e",
+    "fd75184ba49a8d2a2a9410d6907cfa7d39d750b74373d9fd94a065d28fb55dcc"
+  ],
+  "fixtures": {
+    "zlib.asdf": "736fe8aaad3f95588b5a16b3dab6a26f43d5325c1054a08b98e7c1e862c90de4",
+    "bzp2.asdf": "70068f881a230e62477ecc03ddbad15062de0e358323026fb348f5c1d8e1a5d7",
+    "lz4.asdf": "3bf21e60a2cdc4bf201df0d327e6aed21bace4867b64adf1b4cee7ded0006afe",
+    "external.asdf": "8d816dbe87bee885a8c6449b7925e0182005ee874c52cc530eb90b5d32398de8",
+    "external0000.asdf": "fee58c7e3a64d54aa7b16cb7d4e60c92353396d31cc80c28e4b4f7722a6a5523",
+    "views.asdf": "37380c39fe79b972b465461f278d9b7f5f4946c8e6096b736ac23b0b58052179"
+  }
+}

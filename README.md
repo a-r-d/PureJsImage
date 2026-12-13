@@ -38,7 +38,8 @@ binaries, or resize a large JPEG without keeping every decoded pixel in memory.
 
 **Try it with Hubble data.** Switch filters on the [Whirlpool Galaxy](https://purejsimage.com/astronomy/#galaxy)
 or change the colors of the [Pillars of Creation](https://purejsimage.com/astronomy/#nebula).
-PureJsImage renders both from FITS files in your browser.
+You can also [align three Hubble exposures](https://purejsimage.com/astronomy/hubble/)
+or [extract a spectrum from a FITS cube](docs/astronomy.md#try-a-fits-cube).
 
 Hubble images by NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA),
 and by Jeff Hester, Paul Scowen (ASU) and NASA/ESA. Cropped and color mapped.
@@ -1005,6 +1006,12 @@ reads and file ranges. Use it to see which parts of a large source an operation 
 
 ## Scientific datasets
 
+**Astronomy processing (source build).** [Stack exposures](https://purejsimage.com/astronomy/stack/),
+[measure a star](docs/astronomy.md#measure-a-star) or [explore the L1448 cloud](https://purejsimage.com/astronomy/cube/).
+The [runnable FITS example](docs/astronomy.md#try-a-fits-cube) uses
+`purejsimage/scientific/astronomy`, which is absent from npm 0.22.0.
+See the [validation and performance report](benchmark/astronomy/README.md).
+
 [Explore Hubble images](https://purejsimage.com/astronomy/) or
 [plot a planet transit](https://purejsimage.com/astronomy/tess/) from a real TESS table.
 The [astronomy guide](https://purejsimage.com/scientific/astronomy/) covers compressed FITS,
@@ -1147,11 +1154,11 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Common web codecs | 823.2 KiB | 312.8 KiB | 255.9 KiB |
 | All stable codecs | 1619.0 KiB | 577.4 KiB | 461.8 KiB |
 | Scientific platform | 227.5 KiB | 69.8 KiB | 59.0 KiB |
-| All scientific readers | 1306.3 KiB | 386.6 KiB | 308.9 KiB |
+| All scientific readers | 1317.8 KiB | 390.5 KiB | 312.4 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
 | All Geo readers | 653.7 KiB | 202.3 KiB | 165.1 KiB |
 
-The extracted npm package is 10.7 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 11.0 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -1166,7 +1173,7 @@ Generated for purejsimage 0.22.0. Use these imports to select an entry point; th
 | Core + common web codecs | `purejsimage/codecs/web` | 823.2 KiB | 312.8 KiB | 255.9 KiB |
 | Core + all stable codecs | `purejsimage/codecs/all` | 1619.0 KiB | 577.4 KiB | 461.8 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 227.5 KiB | 69.8 KiB | 59.0 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1306.3 KiB | 386.6 KiB | 308.9 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1317.8 KiB | 390.5 KiB | 312.4 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
