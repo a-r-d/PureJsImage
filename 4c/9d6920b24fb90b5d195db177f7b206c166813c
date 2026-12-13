@@ -1,0 +1,19 @@
+browser-tests/geo-showcase.pw.ts
+  s_e5553f66d3d186::t_bd4cf88f68d88b 256-258
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4c9d6920b24fb90b5d195db177f7b206c166813c",
+  "prompts": {},
+  "sessions": {
+    "s_e5553f66d3d186": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26d34-55b5-75c1-9b39-07f8619c5fff",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
