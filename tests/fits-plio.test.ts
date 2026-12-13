@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { fitsTileDecoders as tileDecoders } from '../src/scientific/astronomy/fits-tiles.ts'
 import { decodeFitsPlio, encodeFitsPlio } from '../src/scientific/formats/fits-plio.ts'
 import { openFits } from '../src/scientific/readers/fits.ts'
 import { encodeFitsCompressed } from '../src/scientific/writers/fits.ts'
@@ -45,7 +46,8 @@ describe('FITS PLIO_1 masks', () => {
       compression: 'PLIO_1',
       tile: [4, 2],
     })
-    const doc = await openFits(file)
+    await expect(openFits(file)).rejects.toThrow(/fitsTileDecoders/)
+    const doc = await openFits(file, { tileDecoders })
     expect(doc.hdus[1]?.cards.find((c) => c.keyword === 'TFORM1')?.value).toMatch(/^1PI/)
     const image = await doc.openImage(1)
     const result = await image

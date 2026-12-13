@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { fitsTileDecoders as tileDecoders } from '../src/scientific/astronomy/fits-tiles.ts'
 import {
   decodeFitsHcompress,
   encodeFitsHcompress,
@@ -54,7 +55,8 @@ describe('FITS lossless integer HCOMPRESS_1', () => {
       tile: [9, 8],
       values: Int16Array.from({ length: 15 * 13 }, (_, i) => i - 100),
     })
-    const file = await openFits(bytes)
+    await expect((await openFits(bytes)).openImage(1)).rejects.toThrow(/fitsTileDecoders/)
+    const file = await openFits(bytes, { tileDecoders })
     const image = await file.openImage(1)
     const region = { x: 14, y: 12, width: 1, height: 1, z: 0, t: 0 }
     const selected = await image.readPlane(region)[Symbol.asyncIterator]().next()
@@ -65,7 +67,7 @@ describe('FITS lossless integer HCOMPRESS_1', () => {
       height: 1,
       data: new Uint8Array([0, 94]),
     })
-    const small = await openFits(bytes, { maxDecodedBytes: 9 * 8 * 12 - 1 })
+    const small = await openFits(bytes, { tileDecoders, maxDecodedBytes: 9 * 8 * 12 - 1 })
     const stream = (await small.openImage(1)).readPlane({ ...region, x: 0, y: 0 })
     await expect(stream[Symbol.asyncIterator]().next()).rejects.toMatchObject({
       code: 'LIMIT_EXCEEDED',

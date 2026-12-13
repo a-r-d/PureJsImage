@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { cpus } from 'node:os'
+import { fitsTileDecoders as tileDecoders } from '../../src/scientific/astronomy/fits-tiles.ts'
 import { type FitsDataset, openFits } from '../../src/scientific/formats/fits.ts'
 import { encodeFits, encodeFitsCompressed } from '../../src/scientific/writers/fits.ts'
 
@@ -71,13 +72,16 @@ if (!selected) {
           })
     const saved = performance.now()
     let reads = 0
-    const doc = await openFits({
-      size: encoded.length,
-      async read(offset, length) {
-        reads++
-        return encoded.subarray(offset, offset + length)
+    const doc = await openFits(
+      {
+        size: encoded.length,
+        async read(offset, length) {
+          reads++
+          return encoded.subarray(offset, offset + length)
+        },
       },
-    })
+      { tileDecoders },
+    )
     const raster = await doc.openImage(selected === 'IMAGE' ? 0 : 1)
     const cutout = await read(raster, 0, region)
     const first = performance.now()

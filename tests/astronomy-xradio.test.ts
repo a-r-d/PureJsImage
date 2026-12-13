@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
+import { openXradioImage } from '../src/scientific/astronomy/xradio.ts'
 import { createScientificPathContext } from '../src/scientific/node.ts'
-import { openXradioImage } from '../src/scientific/readers/astro-zarr.ts'
 
 const context = (name = 'xradio') =>
   createScientificPathContext(`tests/fixtures/astro-zarr/${name}.zarr/.zgroup`, {

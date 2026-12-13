@@ -1,6 +1,7 @@
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
 import { resolveLimits } from '../src/limits.ts'
+import { fitsTileDecoders as tileDecoders } from '../src/scientific/astronomy/fits-tiles.ts'
 import {
   decodeFitsRice,
   encodeFitsRice,
@@ -18,7 +19,7 @@ import {
 import { Uint8ArraySink } from '../src/sink.ts'
 
 async function plane(file: Uint8Array, index = 1, z = 0) {
-  const image = await (await openFits(file)).openImage(index)
+  const image = await (await openFits(file, { tileDecoders })).openImage(index)
   const result = Array<number | bigint>(image.sizeX * image.sizeY)
   for await (const block of image.readPlane({ z, t: 0 })) {
     const tile = rasterBlockToNumericTile(block)
@@ -63,7 +64,7 @@ describe('tiled FITS output', () => {
       Array.from(values, (x) => (x === -427 ? NaN : 4 + x * 1.25)),
     )
     expect(await plane(file, 2)).toEqual(Array.from(values))
-    expect((await (await openFits(file)).openImage(1)).metadata).toMatchObject({
+    expect((await (await openFits(file, { tileDecoders })).openImage(1)).metadata).toMatchObject({
       BUNIT: 'Jy',
       EXTNAME: 'SCI',
     })

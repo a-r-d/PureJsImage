@@ -1,6 +1,7 @@
 // Run with the Astropy and fitsio virtual environment on PATH. Python is only a test oracle.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { fitsTileDecoders as tileDecoders } from '../../src/scientific/astronomy/fits-tiles.ts'
 import { openFits } from '../../src/scientific/formats/fits.ts'
 import { rasterBlockToNumericTile } from '../../src/scientific/numeric-tile.ts'
 import {
@@ -61,7 +62,7 @@ async function check(
     checksum: true,
     ...(quantization ? { quantization } : {}),
   })
-  const image = await (await openFits(data)).openImage(1)
+  const image = await (await openFits(data, { tileDecoders })).openImage(1)
   let maxError = 0
   const output = values.slice()
   let samples = 0
@@ -151,7 +152,7 @@ for (const compression of ['GZIP_1', 'GZIP_2', 'RICE_1'] as const) {
     ['special', encoded, special],
     ['blank', scaled, new Float64Array([444, 437.75, 597.75, NaN, 490.25, 442.75])],
   ] as const) {
-    const image = await (await openFits(bytes)).openImage(1)
+    const image = await (await openFits(bytes, { tileDecoders })).openImage(1)
     const actual = new Float64Array(expected.length)
     for await (const block of image.readPlane({ z: 0, t: 0 })) {
       const tile = rasterBlockToNumericTile(block)

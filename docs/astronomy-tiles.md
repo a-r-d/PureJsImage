@@ -53,6 +53,11 @@ offset. For other types, `bscale` and `bzero` describe the supplied stored sampl
 | `HCOMPRESS_1` | Lossless unsmoothed 8-, 16- and 32-bit integer XY tiles. Each edge tile must also be at least 4 × 4. Maximum side is 8,192 for 16-bit and 262,144 otherwise. |
 | `PLIO_1` | Nonnegative uint8, int16 and int32 masks through 16,777,215. Avoid unsigned offsets. |
 
+Rice and gzip readers are included by default. For [HCOMPRESS and PLIO](astronomy-hcompress.md)
+import `fitsTileDecoders` from `purejsimage/scientific/astronomy` and pass
+`{ tileDecoders: fitsTileDecoders }` to `openFits`, `createFitsReader` or as part of the
+options to `encodeFitsCutout`. The writer selects the encoder by compression name.
+
 HCOMPRESS and PLIO each allow at most 16,777,216 pixels per tile. Neither accepts floating
 data. The reader rejects compressed null-mask columns, unsupported HCOMPRESS settings and
 the ambiguous PLIO unsigned 16-bit offset. CFITSIO 4.060 via fitsio 1.4.2 rejected the

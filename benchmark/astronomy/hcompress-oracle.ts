@@ -1,6 +1,7 @@
 // Run the optional reference comparisons in docs/astronomy-hcompress.md with Node 24.
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { fitsTileDecoders as tileDecoders } from '../../src/scientific/astronomy/fits-tiles.ts'
 import { openFits } from '../../src/scientific/readers/fits.ts'
 import { readRasterSample } from '../../src/scientific/samples.ts'
 import { encodeFitsCompressed } from '../../src/scientific/writers/fits.ts'
@@ -33,7 +34,7 @@ for (const compression of ['HCOMPRESS_1', 'PLIO_1'] as const) {
       results.push({ compression, type: Samples.name, bytes: encoded.byteLength })
       continue
     }
-    const file = await openFits(await readFile(`${prefix}-astropy.fits`))
+    const file = await openFits(await readFile(`${prefix}-astropy.fits`), { tileDecoders })
     const dataset = await file.openImage(1)
     const seen = new Uint8Array(size)
     for await (const block of dataset.readPlane({ z: 0, t: 0 })) {

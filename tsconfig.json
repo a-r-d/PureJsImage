@@ -85,6 +85,8 @@
       "purejsimage/scientific/readers/asdf": ["./src/scientific/readers/asdf.ts"],
       "purejsimage/scientific/readers/xisf": ["./src/scientific/readers/xisf.ts"],
       "purejsimage/scientific/readers/astro-zarr": ["./src/scientific/readers/astro-zarr.ts"],
+      "purejsimage/scientific/writers/asdf": ["./src/scientific/writers/asdf.ts"],
+      "purejsimage/scientific/writers/xisf": ["./src/scientific/writers/xisf.ts"],
       "purejsimage/scientific/writers/fits": ["./src/scientific/writers/fits.ts"],
       "purejsimage/scientific/astronomy": ["./src/scientific/astronomy/index.ts"],
       "purejsimage/scientific/fits-tan": ["./src/scientific/fits-tan.ts"],

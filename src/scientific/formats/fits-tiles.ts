@@ -2,10 +2,9 @@ import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { ImageLimits } from '../../limits.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
+import type { fitsTileDecoders } from '../astronomy/fits-tiles.ts'
 import type { FitsHeaderValue } from './fits.ts'
 import { decodeFitsGzip, decodeFitsRice, fitsDither } from './fits-compression.ts'
-import { decodeFitsHcompress } from './fits-hcompress.ts'
-import { decodeFitsPlio } from './fits-plio.ts'
 import { readFitsBinaryWidth, readFitsHeapDescriptor } from './fits-tables.ts'
 
 type Header = ReadonlyMap<string, FitsHeaderValue>
@@ -35,6 +34,7 @@ interface Rice {
 }
 
 export interface FitsTileLayout {
+  readonly decoders: typeof fitsTileDecoders | undefined
   readonly dimensions: readonly number[]
   readonly shape: readonly number[]
   readonly tableOffset: number
@@ -182,6 +182,7 @@ export const parseFitsTileLayout = (
   compression: string,
   dataOffset: number,
   dataLength: number,
+  decoders?: typeof fitsTileDecoders,
 ): FitsTileLayout => {
   if (
     compression !== 'RICE_1' &&
@@ -213,6 +214,10 @@ export const parseFitsTileLayout = (
     throw unsupportedOperation('FITS tile null masks are unsupported')
   const plio = compression === 'PLIO_1'
   if (plio || compression === 'HCOMPRESS_1') {
+    if (!decoders || typeof decoders[plio ? 'PLIO_1' : 'HCOMPRESS_1'] !== 'function')
+      throw unsupportedOperation(
+        'Include fitsTileDecoders from purejsimage/scientific/astronomy to read HCOMPRESS or PLIO',
+      )
     if (bitpix !== 8 && bitpix !== 16 && bitpix !== 32)
       throw unsupportedOperation(`FITS ${compression} requires 8-, 16- or 32-bit integers`)
     if (plio) {
@@ -258,6 +263,7 @@ export const parseFitsTileLayout = (
     throw unsupportedOperation('FITS Rice floating-point images require quantization')
   return Object.freeze({
     dimensions,
+    decoders,
     shape: Object.freeze(shape),
     tableOffset: dataOffset,
     rowBytes,
@@ -387,9 +393,10 @@ const readTile = async (
   if (raw) return Uint8Array.from(payload)
   if (main.count === 0)
     return decodeFitsGzip(payload, pixels * pixelBytes, pixelBytes, false, signal)
-  if (compression === 'PLIO_1') return decodeFitsPlio(payload, pixels, pixelBytes, signal)
-  if (compression === 'HCOMPRESS_1')
-    return decodeFitsHcompress(payload, width, height, pixelBytes, signal)
+  if (layout.decoders && compression === 'PLIO_1')
+    return layout.decoders.PLIO_1(payload, pixels, pixelBytes, signal)
+  if (layout.decoders && compression === 'HCOMPRESS_1')
+    return layout.decoders.HCOMPRESS_1(payload, width, height, pixelBytes, signal)
   const data = rice
     ? decodeFitsRice(payload, pixels, rice.bytePix, rice.blockSize)
     : await decodeFitsGzip(

@@ -8,6 +8,7 @@ only intersecting tiles. The compressed writer buffers its table and heap up to
 `maxOutputBytes`. This example uses the current source branch after `npm run build`.
 
 ```ts
+import { fitsTileDecoders } from 'purejsimage/scientific/astronomy'
 import { encodeFitsCompressed } from 'purejsimage/scientific/writers/fits'
 import { openFits } from 'purejsimage/scientific/readers/fits'
 
@@ -17,7 +18,7 @@ const bytes = await encodeFitsCompressed({
   compression: 'HCOMPRESS_1',
   tile: [17, 11],
 })
-const observation = await openFits(bytes)
+const observation = await openFits(bytes, { tileDecoders: fitsTileDecoders })
 const field = await observation.openImage(1)
 for await (const block of field.readPlane({ x: 38, y: 27, width: 1, height: 1, t: 0, z: 0 })) {
   console.log(new DataView(block.data.buffer, block.data.byteOffset).getInt16(0)) // 591

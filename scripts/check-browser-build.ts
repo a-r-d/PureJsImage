@@ -119,6 +119,8 @@ const applicationPlatformResult = await build({
   stdin: {
     contents: `
       export * from './src/scientific/astronomy/index.ts'
+      export * from './src/scientific/writers/asdf.ts'
+      export * from './src/scientific/writers/xisf.ts'
       export * from './src/scientific/writers/fits.ts'
       export * from './src/scientific/index.ts'
       export * from './src/scientific/readers/all.ts'
