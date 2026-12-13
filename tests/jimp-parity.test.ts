@@ -42,6 +42,29 @@ it('combines invert and half opacity in one RGBA lookup table', async () => {
   expect(result.data).toEqual(new Uint8Array(reference.bitmap.data))
 })
 
+it('matches Jimp 1.7 posterize(4) via lookup table', async () => {
+  const inputData = new Uint8Array(256 * 4)
+  for (let i = 0; i < 256; i++) {
+    inputData[4 * i] = i
+    inputData[4 * i + 1] = i
+    inputData[4 * i + 2] = i
+    inputData[4 * i + 3] = 255
+  }
+  const reference = new Jimp({ width: 256, height: 1, data: Buffer.from(inputData) })
+  reference.posterize(4)
+  const table = new Uint8Array(256 * 4)
+  for (let i = 0; i < 256; i++) {
+    const level = Math.floor(i / 85) * 85
+    table[4 * i] = table[4 * i + 1] = table[4 * i + 2] = level
+    table[4 * i + 3] = i
+  }
+  const result = await images
+    .fromRaw(inputData, { width: 256, height: 1, format: 'rgba8' })
+    .lut({ format: 'rgba8', table })
+    .toRaw()
+  expect(result.data).toEqual(reference.bitmap.data)
+})
+
 it('distinguishes source-over from Jimp 1.7 blit on a transparent destination', async () => {
   const stamp = new Jimp({ width: 1, height: 1, color: 0xffffff80 })
   const base = new Jimp({ width: 2, height: 1 })

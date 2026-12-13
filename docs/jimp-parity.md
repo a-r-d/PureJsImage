@@ -175,7 +175,21 @@ RGBA images. Test conversions from other pixel formats explicitly.
 | `greyscale` | Partial | `.grayscale()` produces one gray channel and drops alpha. For transparent images, use `.modulate({ saturation: 0 })` to keep RGBA. Jimp 1.7 truncates gray values. PureJsImage and Jimp 2.3 round them. |
 | `brightness` | Partial | `.modulate({ brightness: factor })` uses a multiplier from 0 to 10. Check byte rounding. |
 | `color`, **2.3** `ColorActionName` | Partial | `modulate` adjusts hue, saturation and lightness with different color math. Channel changes, tint, shade, mix and XOR with a fixed color can use a lookup table. Port action order and ranges explicitly. |
-| `invert`, `contrast`, `posterize` | Recipe | Use `.lut` with a separate mapping for each channel. Keep alpha unchanged. Jimp 2.3 changed contrast and posterization rounding. |
+| `invert`, `contrast`, `posterize` | Recipe | Use `.lut` with a separate mapping for each channel. Keep alpha unchanged. Jimp 2.3 changed contrast and posterization rounding.
+
+### Posterize 4 levels (Jimp 1.7)
+
+This table matches Jimp 1.7 `.posterize(4)` for straight RGBA8 input. Each RGB channel maps input values to 4 logarithmic levels; alpha byte is passed through unchanged.
+
+```ts
+const table = new Uint8Array(256 * 4)
+for (let i = 0; i < 256; i++) {
+  const level = Math.floor(i / 85) * 85
+  table[4 * i] = table[4 * i + 1] = table[4 * i + 2] = level
+  table[4 * i + 3] = i
+}
+const edited = image.lut({ format: 'rgba8', table })
+``` |
 | `opacity`, `fade`, `opaque` | Recipe | Map alpha to its scaled value, scale by one minus the fade, or set it to 255. Preserve the RGB bytes. This differs from compositing onto an opaque background. |
 | `normalize` | Recipe | Measure the minimum and maximum for each channel, then apply a lookup table. Decide what to do with constant channels. Jimp 1.7 sets them to zero and 2.3 keeps them. |
 | `threshold`, **2.3** `otsuThreshold` | Partial | On gray pixels map values at or above `max` to `replace` with a table. For automatic thresholds, supply your own histogram and cutoff. With `autoGreyscale: false`, 1.7 tests red and 2.3 tests each channel. |

@@ -11,6 +11,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Posterize 4-level lookup table recipe matching Jimp 1.7 `.posterize(4)`, with documented mapping of RGB channels to levels 0/85/170/255 and alpha preserved unchanged.
 - Search the documentation by task, format or API method with Ctrl+K or Cmd+K.
 - Compare five resize modes and step through a baseline JPEG one strip at a time.
 - Find the codec checklists, browser guide, architecture and benchmark archive in [docs](docs/README.md).
