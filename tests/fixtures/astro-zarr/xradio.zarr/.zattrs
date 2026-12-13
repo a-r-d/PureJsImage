@@ -1,0 +1,70 @@
+{
+  "data_groups": {
+    "base": {
+      "sky": "SKY",
+      "flag": "FLAG_SKY"
+    }
+  },
+  "schema_version": "0.0.4",
+  "coordinate_system_info": {
+    "reference_direction": {
+      "attrs": {
+        "units": "rad",
+        "frame": "fk5",
+        "type": "sky_coord",
+        "equinox": "j2000.0"
+      },
+      "data": [
+        1.0,
+        0.5
+      ],
+      "dims": "sky_dir_label",
+      "coords": {
+        "sky_dir_label": {
+          "data": [
+            "ra",
+            "dec"
+          ],
+          "dims": "sky_dir_label"
+        }
+      }
+    },
+    "native_pole_direction": {
+      "attrs": {
+        "frame": "NATIVE_PROJECTION",
+        "type": "location",
+        "units": "rad"
+      },
+      "data": [
+        3.141592653589793,
+        0.0
+      ],
+      "dims": "ellipsoid_dir_label",
+      "coords": {
+        "ellipsoid_dir_label": {
+          "data": [
+            "lon",
+            "lat"
+          ],
+          "dims": "ellipsoid_dir_label"
+        }
+      }
+    },
+    "pixel_coordinate_transformation_matrix": [
+      [
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        1.0
+      ]
+    ],
+    "projection": "SIN",
+    "projection_parameters": [
+      0.0,
+      0.0
+    ]
+  },
+  "type": "image_dataset"
+}

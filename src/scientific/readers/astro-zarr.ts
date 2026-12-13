@@ -45,16 +45,31 @@ export const astroZarrReaderDescriptor: ScientificReaderDescriptor = Object.free
   }),
 })
 
-export const createAstroZarrReader = (
-  options: Readonly<AstroZarrReaderOptions> = {},
-): ScientificReader => {
-  const arrayPath = normalizeZarrObjectPath(options.arrayPath ?? 'SKY')
+const resolveAstroLimits = (options: Readonly<AstroZarrReaderOptions>) => {
   const limits = Object.freeze({ ...defaults, ...options.limits })
   for (const [name, value] of Object.entries(limits)) {
     if (!Number.isSafeInteger(value) || value < 1) {
       throw invalidInput(`Astronomy Zarr ${name} must be a positive safe integer`)
     }
   }
+  return limits
+}
+
+export type { XradioImage, XradioPlane } from '../formats/xradio.ts'
+
+import { readXradio } from '../formats/xradio.ts'
+
+/** Explicit XRADIO image schema 0.0.4 (XRADIO 1.4.0). */
+export const openXradioImage = (
+  context: Readonly<ScientificOpenContext>,
+  options: { group?: string; limits?: Partial<AstroZarrLimits> } = {},
+) => readXradio(context, options.group ?? 'base', resolveAstroLimits(options))
+
+export const createAstroZarrReader = (
+  options: Readonly<AstroZarrReaderOptions> = {},
+): ScientificReader => {
+  const arrayPath = normalizeZarrObjectPath(options.arrayPath ?? 'SKY')
+  const limits = resolveAstroLimits(options)
   return Object.freeze({
     descriptor: astroZarrReaderDescriptor,
     async probe(context: Readonly<ScientificOpenContext>) {

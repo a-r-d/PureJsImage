@@ -62,3 +62,25 @@ The radio plane fixes frequency and polarization at index 1. Display `l` horizon
 vertically. The spectrum varies frequency at polarization 1, `l` index 1 and `m` index 2. The
 position versus frequency plane fixes polarization 0 and `m` index 1. The optical plane fixes
 wavelength 1 and displays the first two columns of the last two rows.
+
+## XRADIO 1.4.0
+
+The small `xradio.zarr` group is an original generated fixture validated by
+`xradio.image.check_image` against image schema 0.0.4. It has no observational data.
+Reproduce it in a scratch directory with Python 3.12, xradio 1.4.0, xarray
+2026.12.0, zarr 3.4.2, NumPy, Astropy and Dask. The masked sample is 43.
+A 4 × 3 sky plane uses l as the horizontal dimension, m as the vertical dimension.
+
+```python
+from xradio.image import make_empty_sky_image,check_image
+import numpy as np,xarray as xr,sys
+d=make_empty_sky_image([1.0,0.5],[4,3],[0.0001,0.0002],[1e9,1.001e9],['I','Q'],[60000.],do_sky_coords=False)
+axes=['time','frequency','polarization','l','m']
+a=np.arange(48,dtype=np.float32).reshape((1,2,2,4,3))
+d['SKY']=xr.DataArray(a,dims=axes,attrs={'type':'sky','units':'Jy/beam','flag':'FLAG_SKY','beam_fit_params':'BEAM_FIT_PARAMS_SKY'})
+d['FLAG_SKY']=xr.DataArray(a==43,dims=axes,attrs={'type':'flag'})
+d['BEAM_FIT_PARAMS_SKY']=xr.DataArray(np.tile([0.001,0.0005,0.2],(1,2,2,1)),dims=axes[:3]+['beam_params_label'],attrs={'type':'beam_fit_params_sky','units':'rad'})
+d.attrs['data_groups']['base']={'sky':'SKY','flag':'FLAG_SKY'}
+print(check_image(d))
+d.to_zarr('xradio.zarr',zarr_format=2,mode='w',consolidated=False)
+```
