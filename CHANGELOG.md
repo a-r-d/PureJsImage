@@ -11,6 +11,10 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Add a WebP to PNG example for transparent logos in React PDF that takes a still WebP as a Uint8Array and returns a PNG Buffer, registering just the WebP and PNG codecs with byte, pixel and single-frame limits.
+- Show how to pass the result to React PDF as the Image source.
+- Add a test that uses Sharp to create a tiny lossless WebP with transparent, half-transparent and opaque pixels, decodes the PNG and checks the dimensions and alpha bytes 0, 128 and 255.
+
 - Search the documentation by task, format or API method with Ctrl+K or Cmd+K.
 - Compare five resize modes and step through a baseline JPEG one strip at a time.
 - Find the codec checklists, browser guide, architecture and benchmark archive in [docs](docs/README.md).
