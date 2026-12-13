@@ -357,7 +357,7 @@ const createSelector = (
       entropy += channelEntropy
       if (strategy === 0 || strategy >= 4)
         inverseScoreDct(width, height, errors, scratch, pixels, pairs)
-      else inverseJpegXlTransform(strategy, errors, scratch, pixels, active)
+      else inverseJpegXlTransform(strategy, errors, scratch, pixels, active, pairs)
       const channelWeight = c === 0 ? 8.2 : c === 2 ? 1.03 : 1
       const maskOffset = c === 0 ? 12 : c === 2 ? 4 : 0
       let channelLoss = maskedLoss(
@@ -435,7 +435,7 @@ const createSelector = (
       }
     // Compare square and both two-rectangle partitions with their incumbent.
     // Alignment makes every candidate cover whole previous transforms.
-    for (const blocks of [2, 4] as const) {
+    for (let blocks = 2; blocks <= 4; blocks *= 2) {
       const square = blocks === 2 ? 4 : 5
       const vertical = blocks === 2 ? 6 : 10
       const horizontal = blocks === 2 ? 7 : 11
@@ -458,7 +458,7 @@ const createSelector = (
             bestKind = square
             cost0 = squareCost
           }
-          for (const strategy of [vertical, horizontal]) {
+          for (let strategy = vertical; strategy <= horizontal; strategy++) {
             const dx = strategy === vertical ? blocks / 2 : 0,
               dy = strategy === vertical ? 0 : blocks / 2
             let oldLeft = 0,
@@ -677,7 +677,7 @@ const restoreRasterOrder = (
         for (let i = 0; i < size; i++) band[cursor++] = plane[from + i] ?? 0
       }
     }
-    plane.set(band.subarray(0, cursor), start)
+    plane.set(cursor === band.length ? band : band.subarray(0, cursor), start)
   }
 }
 
