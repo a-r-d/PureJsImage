@@ -134,7 +134,7 @@ export function resizeBitmap(image) {
             <li><a href="#jimp-bitmap">Reuse a Jimp bitmap</a> without copying the input bytes.</li>
             <li>In a browser, use <code>canvas.toBlob()</code> for a simple PNG export. Use PureJsImage to <a href="#resize-imagedata">resize ImageData with a specific filter</a> or <a href="#canvas-to-png">resize before saving a PNG</a>.</li>
           </ul>
-          <p>Install with <code>npm install purejsimage</code>. The code examples work with PureJsImage 0.21.0.</p>
+          <p>Install with <code>npm install purejsimage</code>. The code examples work with PureJsImage 0.22.0.</p>
         </section>
         <section id="try">
           <h2>Try it in your browser</h2>
@@ -150,7 +150,7 @@ export function resizeBitmap(image) {
             <output id="pixel-status" aria-live="polite">Loading the pixel demo…</output>
             <noscript>Enable JavaScript to try the demo. The recipes below work independently.</noscript>
           </div>
-          <p>Choose <strong>Round avatar</strong> to crop around the sun and clear the corners with <a href="/api/#rgba"><code>circle()</code></a>. The checkerboard shows transparency. This option uses the development build of PureJsImage.</p>
+          <p>Choose <strong>Round avatar</strong> to crop around the sun and clear the corners with <a href="/api/#rgba"><code>circle()</code></a>. The checkerboard shows transparency. This option uses <code>purejsimage/rgba</code>.</p>
         </section>
         {examples.map(({id,title,text,label,code})=>(
           <section id={id}>
@@ -168,7 +168,7 @@ export function resizeBitmap(image) {
         ))}
         <section id="buffers">
           <h2>Buffer layout, color and memory</h2>
-          <p>Working with a Jimp bitmap? See the <a href="/guides/migrate-from-jimp/">Jimp migration guide</a> for a byte view that respects the buffer offset. The development build also includes <a href="/api/#rgba">pixel and mask helpers</a>.</p>
+          <p>Working with a Jimp bitmap? See the <a href="/guides/migrate-from-jimp/">Jimp migration guide</a> for a byte view that respects the buffer offset. See also <a href="/api/#rgba">pixel and mask helpers</a>.</p>
           <p>Store pixels from left to right, starting with the top row. Treat each group of samples as one pixel. The stride is the distance in bytes between row starts. Padding after the final row is optional.</p>
           <div class="table-wrap"><table>
             <thead><tr><th>Input array</th><th>Pixel formats</th><th>Bytes per sample</th></tr></thead>

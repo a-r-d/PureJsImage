@@ -22,6 +22,8 @@ interface ResourceDefinition {
 interface FixtureDefinition {
   readonly id: string
   readonly realResources?: readonly ResourceDefinition[]
+  readonly realPayloadRanges?: PreparedFixture['payloadRanges']
+  readonly realRepresentative?: boolean
   readonly generatedKey?: keyof typeof generatedScientificFixtures
   readonly generatedRepresentative?: boolean
   readonly provenance: string
@@ -34,6 +36,30 @@ const resource = (id: string, relativePath: string): ResourceDefinition => ({
   name: relativePath.split('/').at(-1) ?? relativePath,
   relativePath,
 })
+
+// Preserve object paths so that each Zarr array resolves its own metadata and chunks.
+const skyChunks: string[] = []
+for (let frequency = 0; frequency < 3; frequency++) {
+  for (let polarization = 0; polarization < 2; polarization++) {
+    for (let l = 0; l < 2; l++) skyChunks.push(`SKY/0.${frequency}.${polarization}.${l}.0`)
+  }
+}
+const skyResources: ResourceDefinition[] = [
+  '.zgroup',
+  '.zattrs',
+  'SKY/.zarray',
+  'SKY/.zattrs',
+  ...['time', 'frequency', 'polarization', 'l', 'm'].flatMap((axis) => [
+    `${axis}/.zarray`,
+    `${axis}/.zattrs`,
+    `${axis}/0`,
+  ]),
+  ...skyChunks,
+].map((name) => ({
+  id: name === '.zgroup' ? 'primary' : name,
+  name,
+  relativePath: `tests/fixtures/astro-zarr/sky.zarr/${name}`,
+}))
 
 const definitions: readonly FixtureDefinition[] = [
   {
@@ -97,6 +123,40 @@ const definitions: readonly FixtureDefinition[] = [
     provenance: 'Repository-generated FITS cube used by the scientific demo.',
     supportBoundary: 'FITS image HDU numeric cube.',
     expectedOracle: 'Primary image dataset exposes x/y axes and a readable plane.',
+  },
+  {
+    id: 'asdf-observations',
+    realRepresentative: false,
+    realResources: [resource('primary', 'tests/fixtures/asdf/observations.asdf')],
+    realPayloadRanges: {
+      primary: [
+        [930, 942],
+        [996, 1092],
+        [1146, 1178],
+      ],
+    },
+    provenance: 'Three synthetic arrays written by Python asdf 6.0.0 and NumPy 2.5.5.',
+    supportBoundary: 'Standalone ASDF with uncompressed internal blocks and a nested array.',
+    expectedOracle: 'The selected science/cube window contains 1.25, 1.5, 2.25 and 2.5.',
+  },
+  {
+    id: 'xisf-rgb-zlib',
+    realRepresentative: false,
+    realResources: [resource('primary', 'tests/fixtures/xisf/uint16-rgb-zlib.xisf')],
+    realPayloadRanges: { primary: [[4096, 4401]] },
+    provenance: 'Synthetic planar RGB image written and reopened by Python xisf 1.0.1.',
+    supportBoundary: 'Single shuffled zlib attachment decoded before selecting the RGB region.',
+    expectedOracle: 'The 5x3 planar RGB window starts at red 75 and ends at blue 2143.',
+  },
+  {
+    id: 'astro-zarr-sky',
+    realRepresentative: false,
+    realResources: skyResources,
+    realPayloadRanges: Object.fromEntries(skyChunks.map((name) => [name, [[0, 40]] as const])),
+    provenance: 'Synthetic Zarr v2 sky group written and reopened by Zarr-Python 3.4.2.',
+    supportBoundary: 'Explicit SKY variable with labeled coordinates and Blosc-compressed chunks.',
+    expectedOracle:
+      'The selected 1.419 GHz LL plane contains rows [8, 9.5, 11] and [8.5, 10, 11.5].',
   },
   {
     id: 'mrc-volume',
@@ -631,11 +691,15 @@ export const prepareScientificFixture = async (fixtureId: string): Promise<Prepa
     sha256: fixtureHash(resources),
     resources,
     payloadRanges:
-      generated?.payloadRanges ?? (await generatedPayloadRanges(definition, resources)),
+      generated?.payloadRanges ??
+      definition.realPayloadRanges ??
+      (await generatedPayloadRanges(definition, resources)),
     provenance: definition.provenance,
     supportBoundary: definition.supportBoundary,
     expectedOracle: definition.expectedOracle,
-    representative: useReal || definition.generatedRepresentative === true,
+    representative: useReal
+      ? definition.realRepresentative !== false
+      : definition.generatedRepresentative === true,
   })
   return prepared
 }

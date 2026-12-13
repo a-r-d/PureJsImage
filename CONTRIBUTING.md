@@ -87,9 +87,42 @@ npm run check
 listed in `vitest.config.ts`. Run it with `npm run test:slow`, or run `npm run check:full` for both,
 when you change JPEG XL encoder, ICC, or color code. `npm run browser:test` runs the heavy JPEG XL
 browser parity files in Chromium only, and `npm run browser:test:full` runs them in every browser.
-CI runs both tiers and every browser. Node 22 runs the full check. Node 24 builds the package and
-runs its consumer checks and fast tests. On pushes to main, Pages uses the site built by the
-Node 22 check. Manual Pages deployments run their own check.
+
+### Which checks will my change run?
+
+CI checks the files in your pull request or the whole push to main. A README edit
+runs documentation checks and focused tests. It skips the package build, browser
+suites and Pages deployment. CodeQL skips verified Markdown-only changes and
+still runs weekly.
+
+The README ships in the npm package. If its byte count changes, run `npm run size`
+and then `npm run documentation:write`. Include the generated files in your commit.
+The same focused checks apply when only the recorded byte counts change and the
+size displayed on the website stays the same.
+
+Adding a test and updating `CHANGELOG.md` runs type, lint and format checks plus the
+edited tests. Vitest runs each file in its usual tier. Playwright runs changed specs
+in the browsers they support. You can include a guide or example README in the same
+pull request. CI will check the documentation too.
+
+If you edit an example with a known test, CI runs that test even when you leave
+the test file untouched. New examples and changes to shared helpers get full CI.
+A recipe can add a TypeScript alias for an existing public codec. Other compiler
+settings trigger full CI.
+
+Website changes run the Node 22 check and browser compatibility tests. Changes to
+a single codec keep both Node versions, benchmark lane types and browser compatibility
+tests. CI selects the affected corpus tests on pull requests. For example, a WebP
+change also checks TIFF because TIFF can contain WebP images.
+
+JPEG and JPEG XL changes run the exhaustive JPEG XL searches. Shared code, changes
+to dependencies, deletions and unknown files trigger full CI. Nightly runs, manual
+CI runs and version tags include all browser suites and the complete Imazen corpus.
+
+On main, CI can reuse a successful focused, website or codec run when the merge
+has the same files and both parents match the tested merge. If GitHub cannot verify
+the match, CI repeats the selected checks. Pages always builds from main when a
+change affects the site, including examples embedded in the guides.
 
 The browser test server also loads a scientific comparison harness and pinned fixtures.
 Prepare them from the repository root before running even a single browser test. Install

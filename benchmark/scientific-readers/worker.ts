@@ -33,6 +33,7 @@ let CountingImageSource: typeof import('./sources.ts').CountingImageSource
 let FragmentingImageSource: typeof import('./sources.ts').FragmentingImageSource
 let LatencyImageSource: typeof import('./sources.ts').LatencyImageSource
 let resourceRunMetrics: typeof import('./sources.ts').resourceRunMetrics
+let payloadBytesRead: typeof import('./sources.ts').payloadBytesRead
 let allScientificReaders: typeof import('./registry.ts').allScientificReaders
 let scientificEngine: typeof import('./registry.ts').scientificEngine
 type ScientificReaderRegistryInstance = InstanceType<
@@ -197,37 +198,6 @@ const emptyRunResult = (
   },
   correctness: emptyCorrectness(),
 })
-
-const intervalIntersection = (
-  intervals: readonly (readonly [number, number])[],
-  ranges: readonly (readonly [number, number])[],
-): number => {
-  const intersections = intervals.flatMap(([readStart, readEnd]) =>
-    ranges
-      .map(
-        ([rangeStart, rangeEnd]) =>
-          [Math.max(readStart, rangeStart), Math.min(readEnd, rangeEnd)] as const,
-      )
-      .filter(([start, end]) => end > start),
-  )
-  if (intersections.length === 0) return 0
-  intersections.sort((left, right) => left[0] - right[0] || left[1] - right[1])
-  let total = 0
-  let start = intersections[0]?.[0] ?? 0
-  let end = intersections[0]?.[1] ?? 0
-  for (let index = 1; index < intersections.length; index += 1) {
-    const interval = intersections[index]
-    if (interval === undefined) continue
-    if (interval[0] > end) {
-      total += end - start
-      start = interval[0]
-      end = interval[1]
-    } else {
-      end = Math.max(end, interval[1])
-    }
-  }
-  return total + end - start
-}
 
 const fixedIndices = (
   descriptor: NormalizedScientificDatasetDescriptor,
@@ -561,7 +531,7 @@ const payloadBytes = (
     const start = before.get(resource.id)
     const end = after.get(resource.id)
     if (start === undefined || end === undefined) continue
-    total += intervalIntersection(end.intervals, fixture.payloadRanges[resource.id] ?? [])
+    total += payloadBytesRead(end, fixture.payloadRanges[resource.id] ?? [], start)
   }
   return total
 }
@@ -690,7 +660,13 @@ const executeOnce = async (
       throw new Error(`Scientific reader ${configuration.workload.readerId} is unavailable`)
     }
     const detectionStartedAt = performance.now()
-    detection = await selectedRegistry.detect(context)
+    // Keep measuring the probe for single-reader runs unless the format requires a reader ID.
+    const requiresSelection =
+      configuration.workload.detectionMode === 'explicit' &&
+      selectedRegistry.descriptors[0]?.capabilities.explicitSelection === true
+    detection = await selectedRegistry.detect(
+      requiresSelection ? { ...context, readerId: configuration.workload.readerId } : context,
+    )
     detectionMilliseconds = performance.now() - detectionStartedAt
     const afterDetection = sourceSnapshots(resources)
     const documentStartedAt = performance.now()
@@ -864,6 +840,7 @@ CountingImageSource = sourcesModule.CountingImageSource
 FragmentingImageSource = sourcesModule.FragmentingImageSource
 LatencyImageSource = sourcesModule.LatencyImageSource
 resourceRunMetrics = sourcesModule.resourceRunMetrics
+payloadBytesRead = sourcesModule.payloadBytesRead
 allScientificReaders = registryModule.allScientificReaders
 scientificEngine = registryModule.scientificEngine
 const moduleImportMilliseconds = performance.now() - moduleImportStartedAt

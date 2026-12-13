@@ -25,7 +25,7 @@ with Jimp, encodes WebP at quality 80, and reopens it. The sample yields a
 to overwrite a file. For a lossless encoding of the resized pixels, replace
 `{ quality: 80 }` with `{ lossless: true }`.
 
-The example pins Jimp and `@jimp/core` 1.7.0 and PureJsImage 0.21.0. To test
+The example pins Jimp and `@jimp/core` 1.7.0 and PureJsImage 0.22.0. To test
 the same files with Jimp 2.3.0, run these commands in the copy.
 
 ```sh

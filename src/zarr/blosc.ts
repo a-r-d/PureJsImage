@@ -33,6 +33,12 @@ const unshuffle = (encoded: Uint8Array, elementBytes: number): Uint8Array => {
   return output
 }
 
+// Expand the four bits of each nibble into the low bits of four byte lanes.
+const spreadBits = Uint32Array.from(
+  { length: 16 },
+  (_, i) => (i & 1) | ((i & 2) << 7) | ((i & 4) << 14) | ((i & 8) << 21),
+)
+
 const bitUnshuffle = (encoded: Uint8Array, elementBytes: number): Uint8Array => {
   if (encoded.byteLength % elementBytes !== 0) {
     throw invalidInput('Blosc bitshuffled payload is not aligned to the element size')
@@ -47,13 +53,18 @@ const bitUnshuffle = (encoded: Uint8Array, elementBytes: number): Uint8Array => 
     const outputGroup = group * 8 * elementBytes
     for (let byte = 0; byte < elementBytes; byte += 1) {
       const row = byte * 8 * rowBytes + group
-      for (let element = 0; element < 8; element += 1) {
-        let value = 0
-        for (let bit = 0; bit < 8; bit += 1) {
-          const packed = encoded[row + bit * rowBytes] ?? 0
-          value |= ((packed >>> element) & 1) << bit
-        }
-        output[outputGroup + element * elementBytes + byte] = value
+      // Transpose an 8 x 8 bit tile into two words of four output bytes each.
+      let lo = 0
+      let hi = 0
+      for (let bit = 0; bit < 8; bit++) {
+        const packed = encoded[row + bit * rowBytes] ?? 0
+        lo |= (spreadBits[packed & 15] ?? 0) << bit
+        hi |= (spreadBits[packed >>> 4] ?? 0) << bit
+      }
+      const base = outputGroup + byte
+      for (let i = 0; i < 4; i++) {
+        output[base + i * elementBytes] = lo >>> (i * 8)
+        output[base + (i + 4) * elementBytes] = hi >>> (i * 8)
       }
     }
   }

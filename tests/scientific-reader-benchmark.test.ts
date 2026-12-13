@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
 import { prepareScientificFixture } from '../benchmark/scientific-readers/catalog.ts'
+import { generatedScientificFixtures } from '../benchmark/scientific-readers/generated-fixtures.ts'
 import { allScientificReaders } from '../benchmark/scientific-readers/registry.ts'
 import {
   CountingImageSource,
   FragmentingImageSource,
   LatencyImageSource,
+  payloadBytesRead,
 } from '../benchmark/scientific-readers/sources.ts'
 import { scientificReaderWorkloads } from '../benchmark/scientific-readers/workloads.ts'
+import { dicomReader } from '../src/scientific/readers/dicom.ts'
 import { type ImageSource, type ImageSourceReadOptions, MemorySource } from '../src/source.ts'
 
 class CountingBackingSource implements ImageSource {
@@ -42,6 +45,20 @@ describe('scientific reader benchmark harness', () => {
       uniqueSourceBytesTouched: 6,
       largestIndividualReadBytes: 4,
     })
+  })
+
+  it('separates detection reads from overlapping metadata and payload reads', async () => {
+    const source = new CountingImageSource(new MemorySource(new Uint8Array(16)))
+    const payload = [[4, 12]] as const
+    await source.read(0, 12)
+    const detection = source.snapshot
+    expect(payloadBytesRead(detection, payload)).toBe(8)
+    await source.read(0, 4)
+    expect(payloadBytesRead(source.snapshot, payload, detection)).toBe(0)
+    await source.read(6, 4)
+    await source.read(8, 6)
+    expect(payloadBytesRead(source.snapshot, payload, detection)).toBe(6)
+    expect(payloadBytesRead(source.snapshot, payload)).toBe(8)
   })
 
   it('fragments reads without changing the ImageSource contract', async () => {
@@ -82,7 +99,7 @@ describe('scientific reader benchmark harness', () => {
     const workloadReaders = new Set(scientificReaderWorkloads.map((workload) => workload.readerId))
     for (const reader of allScientificReaders)
       expect(workloadReaders).toContain(reader.descriptor.id)
-    expect(allScientificReaders).toHaveLength(33)
+    expect(allScientificReaders).toHaveLength(36)
   })
 
   it('keeps microfixtures as contract tests and isolates representative scaling workloads', () => {
@@ -100,6 +117,45 @@ describe('scientific reader benchmark harness', () => {
     expect(
       baselineOnly.every(({ measurementClass }) => measurementClass === 'correctness-only'),
     ).toBe(true)
+  })
+
+  it.each([
+    ['asdf-cube-region', '19693c8b62379c17c7b933c8e63e1d9fdc4e946cc5b6b33fdd4080dc9e94da2c'],
+    ['xisf-rgb-region', 'e25272be3e420b4d648d7ce5e20752e148e3225b13f05fc4f4fe5bf3ed1792e0'],
+    ['astro-zarr-sky-region', '17332d8881fee17d7e0f6596ec60ddc593b8c29a8e03efc02168ed5014e9bff1'],
+  ])('pins the complete %s fixture for correctness checks', async (id, sha256) => {
+    const workload = scientificReaderWorkloads.find((entry) => entry.id === id)
+    if (!workload) throw new Error(`Missing workload ${id}`)
+    expect(workload.profiles).toContain('smoke')
+    const fixture = await prepareScientificFixture(workload.fixtureId)
+    expect(fixture.sha256).toBe(sha256)
+    expect(fixture.representative).toBe(false)
+    expect(Object.keys(fixture.payloadRanges).length).toBeGreaterThan(0)
+  })
+
+  it('selects the DICOM display axes in native row order', async () => {
+    const selection = scientificReaderWorkloads.find(({ id }) => id === 'dicom-plane')?.selection
+    const primary = generatedScientificFixtures['dicom-generated']?.().resources[0]
+    if (!primary || selection?.kind !== 'plane' || !selection.displayAxes) {
+      throw new Error('Missing DICOM benchmark plane')
+    }
+    const document = await dicomReader.open({
+      primary: { id: 'primary', name: primary.name, source: new MemorySource(primary.bytes) },
+    })
+    const summary = document.datasets[0]
+    if (!summary) throw new Error('DICOM fixture has no image')
+    const image = await document.openDataset(summary.id)
+    const values: number[] = []
+    for await (const block of image.readPlane({
+      displayAxes: selection.displayAxes,
+      fixedIndices: [],
+      ...selection.region,
+    })) {
+      values.push(...block.data)
+      block.release?.()
+    }
+    await document.close?.()
+    expect(values).toEqual([0, 1, 2, 3])
   })
 
   it('prepares deterministic generated companion fixtures with hashes', async () => {

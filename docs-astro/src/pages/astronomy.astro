@@ -1,0 +1,162 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro'
+import '../styles/astronomy.css'
+---
+<SiteLayout
+  title="Astronomy viewer | Explore FITS images in your browser | PureJsImage"
+  description="Explore real Hubble observations, switch bands, read pixel values and save a PNG or FITS file. Local files stay in your browser."
+  canonical="https://purejsimage.com/astronomy/"
+  bodyClass="sky-page"
+  current="astronomy/"
+  analytics={false}
+  noReferrer
+>
+  <main id="main" class="sky">
+    <div class="container">
+      <div class="sky-heading">
+        <div>
+          <h1>Astronomy viewer</h1>
+          <p>Explore Hubble images or drop a file here. Your data stays in this tab.</p>
+        </div>
+        <div class="sky-files">
+          <span>FITS · ASDF · XISF<br />Up to 64 MiB</span>
+          <button id="sky-choose" type="button" class="sky-open">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a1 1 0 0 1 1-1h6l3 3h7a1 1 0 0 1 1 1v2M3 19h16l3-8H6l-3 8V8" /></svg>
+            Open file
+          </button>
+          <input id="sky-file" type="file" hidden accept=".fits,.fit,.fts,.fz,.gz,.asdf,.xisf" aria-label="Choose an astronomy file" />
+        </div>
+      </div>
+
+      <div class="sky-sources" role="group" aria-label="Observations">
+        <button id="sky-galaxy" type="button" aria-pressed="true">
+          <span>M51</span> Whirlpool Galaxy
+        </button>
+        <button id="sky-nebula" type="button" aria-pressed="false">
+          <span>M16</span> Pillars of Creation
+        </button>
+        <button id="sky-local" type="button" aria-pressed="false" hidden></button>
+        <a href="/astronomy/tess/">TESS light curve <span aria-hidden="true">→</span></a>
+      </div>
+
+      <div class="sky-grid">
+        <div class="sky-view">
+          <div class="sky-screen" id="sky-screen">
+            <div id="sky-field">
+              <canvas id="sky-image" tabindex="0" role="img" aria-label="Telescope image" aria-describedby="sky-instructions"></canvas>
+              <span id="sky-target" hidden></span>
+            </div>
+            <div id="sky-status" role="status">Opening Hubble data…</div>
+          </div>
+          <div class="sky-probe">
+            <div>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg>
+              <span id="sky-xy"></span>
+              <output id="sky-values" aria-label="Pixel values" aria-live="off"></output>
+              <span id="sky-coordinates"></span>
+            </div>
+            <div class="sky-zoom" role="group" aria-label="Magnification">
+              <button type="button" id="sky-out" aria-label="Zoom out" disabled>−</button>
+              <button type="button" id="sky-fit" aria-label="Fit image">1×</button>
+              <button type="button" id="sky-in" aria-label="Zoom in">+</button>
+            </div>
+          </div>
+          <div id="sky-tour" hidden>
+            <p id="sky-hint" aria-live="polite"></p>
+            <button type="button" id="sky-next" disabled>Explore a spiral arm</button>
+          </div>
+          <p id="sky-instructions">Point, tap or use the arrow keys to inspect a pixel. Zoom in around that point.</p>
+          <p id="sky-info"></p>
+        </div>
+
+        <section class="sky-display" aria-label="Image settings">
+          <div class="sky-between">
+            <h2>Display</h2>
+            <button type="button" id="sky-reset">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M4 10a8.5 8.5 0 1 1 1 7" /></svg>
+              Reset
+            </button>
+          </div>
+          <fieldset id="sky-controls" disabled>
+            <label id="sky-datasets" hidden>Image
+              <select id="sky-dataset"></select>
+            </label>
+            <label id="sky-bands" hidden>Band
+              <select id="sky-layer"></select>
+            </label>
+            <label id="sky-planes" hidden>Plane <span id="sky-depth"></span>
+              <input id="sky-plane" type="number" min="1" value="1"/>
+            </label>
+            <div id="sky-colors" hidden>
+              <span>Color map</span>
+              <div class="sky-buttons" role="group" aria-label="Color map">
+                {['Gray','Inferno','Magma','Viridis'].map((name) =>
+                  <button type="button" data-palette={name === 'Gray' ? 'grayscale' : name.toLowerCase()} aria-pressed={name === 'Gray' ? 'true' : 'false'}>{name}</button>
+                )}
+              </div>
+            </div>
+            <div>
+              <span>Stretch</span>
+              <div class="sky-buttons" role="group" aria-label="Brightness stretch">
+                <button type="button" data-stretch="linear" aria-pressed="false">Linear</button>
+                <button type="button" data-stretch="asinh" aria-pressed="true">Asinh</button>
+                <button type="button" data-stretch="log" aria-pressed="false">Log</button>
+              </div>
+            </div>
+            <div>
+              <canvas id="sky-histogram" role="img" aria-label="Display histogram, dark to bright. Height shows pixel count on a log scale." width="512" height="120"></canvas>
+              <label>
+                <span class="sky-between">Black point <span aria-hidden="true" id="sky-low"></span></span>
+                <input type="range" id="sky-black" min="0" max="40" step="0.1" value="1" />
+              </label>
+              <label>
+                <span class="sky-between">White point <span aria-hidden="true" id="sky-high"></span></span>
+                <input type="range" id="sky-white" min="80" max="100" step="0.01" value="99.9" />
+              </label>
+            </div>
+          </fieldset>
+          <div class="sky-save">
+            <button type="button" id="sky-png" disabled>Save PNG</button>
+            <button type="button" id="sky-fits" disabled>Save FITS</button>
+          </div>
+          <p>PNG saves the colors you see. FITS saves the selected values before display adjustments. Both save the entire frame, even when you zoom in.</p>
+          <p id="sky-save-status" role="status"></p>
+        </section>
+      </div>
+
+      <article class="sky-about" id="sky-galaxy-info">
+        <h2>Three views of the Whirlpool Galaxy</h2>
+        <p>The RGB view maps Hubble’s F814W, F555W and F435W filters to red, green and blue. The spiral arm cutout covers columns 260–547 and rows 244–439 in the sample. Its pixel numbers start again at (1, 1). Sky coordinates stay the same.</p>
+        <p>Image by NASA, ESA, S. Beckwith (STScI), and the Hubble Heritage Team (STScI/AURA). <a href="https://archive.stsci.edu/prepds/m51/">MAST observations</a> · <a href="/fixtures/astronomy/galaxy.fits" download>Download the three-band sample</a></p>
+      </article>
+      <article class="sky-about" id="sky-nebula-info" hidden>
+        <h2>Hydrogen in the Eagle Nebula</h2>
+        <p>Look for the bright rim above the dark pillar. Hubble’s F656N filter isolates light around the hydrogen-alpha line. Try Gray, then Inferno. Both show the same measurements in different colors.</p>
+        <p>Image by Jeff Hester and Paul Scowen (Arizona State University), and NASA/ESA. <a href="https://esahubble.org/projects/fits_liberator/eagledata/">ESA/Hubble observations</a> · <a href="/fixtures/astronomy/nebula.fits" download>Download the single-band sample</a></p>
+      </article>
+      <p id="sky-credit">The Hubble samples were cropped, resized and quantized to 16 bits under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. PureJsImage maps colors in your browser. Include the image credit and license when sharing a sample. Use the original observations for measurements.</p>
+
+      <div class="sky-guide">
+        <div>
+          <h2>Bring out faint details</h2>
+          <p>Start with Linear. Asinh brightens faint structures while keeping bright stars distinct. Log lifts the shadows further. The graph counts pixels at each display brightness, from dark to light.</p>
+          <p>Black and white points are estimated percentiles for each band. At 1% and 99%, the darkest and brightest 1% clip. The probe reads the decoded values.</p>
+          <p>Press Home on the image to inspect pixel (1, 1). This is the lower left for FITS and the upper left for ASDF and XISF. For supported FITS TAN projections the probe also shows right ascension (RA) and declination (Dec) in degrees in the file’s reference frame.</p>
+        </div>
+        <div>
+          <h2>Open your own observation</h2>
+          <p>Choose a FITS image (including supported .fz and .gz files), an ASDF array or an XISF image. Switch the first extra axis or component. Other axes stay on the first plane. RGB assigns the first three planes to red, green and blue. This viewer can’t display 64-bit integers.</p>
+          <p>This tab holds the selected planes in memory. A .gz file must fit in 128 MiB after decompression. The browser also needs space for temporary buffers. Each side can be up to 8,192 pixels. A single plane can have up to 4,194,304 pixels, or 2,097,152 in RGB.</p>
+          <p>FITS exports keep the original array order and use 64-bit floats with a new header without sky coordinates. PNG exports include the full image at its original size.</p>
+          <a href="/scientific/astronomy/">Read the astronomy format guide</a>
+          <p><a href="/astronomy/tess/">Explore the TESS light curve of Pi Mensae</a></p>
+        </div>
+      </div>
+      <noscript>Enable JavaScript to open a telescope image in your browser.</noscript>
+    </div>
+  </main>
+  <script>
+    import { startAstronomy } from '../scripts/astronomy.ts'
+    startAstronomy()
+  </script>
+</SiteLayout>

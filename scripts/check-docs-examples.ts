@@ -4,6 +4,7 @@
 import { spawnSync } from 'node:child_process'
 import {
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -17,6 +18,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { docsVersion, lake, pages, sample } from '../docs-astro/src/data/docs/catalog.ts'
+import { problems, problemUrl } from '../docs-astro/src/data/troubleshooting/index.ts'
 import { textFontFixture } from '../tests/text-font-fixture.ts'
 
 const root = resolve(import.meta.dirname, '..')
@@ -38,6 +40,26 @@ if (published) {
     pkg.version !== docsVersion
   )
     throw new Error(`Expected an independent install of purejsimage@${docsVersion} in ${consumer}`)
+}
+
+// An upcoming release can update docs before its npm tarball exists. Report stale
+// pins without requiring an unpublished version in the example lockfiles.
+for (const file of globSync('examples/**/{package,deno}.json', {
+  cwd: root,
+  exclude: ['**/node_modules/**', '**/dist/**', '**/.*/**'],
+})) {
+  const manifest: unknown = JSON.parse(readFileSync(join(root, file), 'utf8'))
+  if (!manifest || typeof manifest !== 'object') continue
+  const pins =
+    'devDependencies' in manifest
+      ? manifest.devDependencies
+      : 'imports' in manifest
+        ? manifest.imports
+        : undefined
+  if (!pins || typeof pins !== 'object' || !('purejsimage' in pins)) continue
+  const expected = file.endsWith('deno.json') ? `npm:purejsimage@${docsVersion}` : docsVersion
+  if (pins.purejsimage !== expected)
+    console.warn(`Check ${file} against PureJsImage ${docsVersion} and refresh its lockfile.`)
 }
 
 const inputs = new Map([
@@ -85,6 +107,9 @@ try {
     for (const { id, code } of data.sections) {
       if (code !== undefined) run(`${path}#${id}`, code)
     }
+  }
+  for (const problem of problems) {
+    if (problem.runtime === 'Node.js') run(problemUrl(problem.id), problem.code)
   }
   if (!count) throw new Error('Missing Node.js examples')
   const target = published ? `npm ${docsVersion}` : 'checkout'

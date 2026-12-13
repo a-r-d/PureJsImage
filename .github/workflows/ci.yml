@@ -1,21 +1,163 @@
 name: CI
+# Record the synthetic merge SHA so a push can verify exactly which tree passed.
+run-name: >-
+  ${{ github.event_name == 'pull_request' && format('PR #{0} [{1}] {2}', github.event.number, github.sha, github.event.pull_request.title) || '' }}
 
 on:
   push:
     branches:
       - main
       - master
+    tags: ['v*']
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '33 6 * * *'
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Cancel superseded PRs. On main only cancel matching jobs, so a docs push
+  # cannot stop an earlier build before it publishes its Pages artifact.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Select checks and verify documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      scope: ${{ steps.plan.outputs.scope }}
+      browsers: ${{ steps.plan.outputs.matrix }}
+      specs: ${{ steps.plan.outputs.specs }}
+      tests: ${{ steps.plan.outputs.tests }}
+      docsOnly: ${{ steps.plan.outputs.docsOnly }}
+      example: ${{ steps.plan.outputs.example }}
+      formats: ${{ steps.plan.outputs.formats }}
+      wasmFormats: ${{ steps.plan.outputs.wasmFormats }}
+      smoke: ${{ steps.plan.outputs.smoke }}
+      slow: ${{ steps.plan.outputs.slow }}
+      reused: ${{ steps.plan.outputs.reused }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Select checks from the full push or pull request diff
+        id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GH_TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.token || '' }}
+          FORCED_PUSH: ${{ github.event.forced }}
+        run: |
+          if [[ "$FORCED_PUSH" == true || "$GITHUB_REF_TYPE" == tag ]]; then
+            unset BASE_SHA
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$BASE_SHA" =~ ^[0-9a-f]{40}$ && ! "$BASE_SHA" =~ ^0+$ ]]; then
+            # Multi-commit pushes may start outside the shallow checkout.
+            git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null ||
+              git fetch --no-tags --depth=1 origin "$BASE_SHA" || unset BASE_SHA
+          fi
+          node scripts/ci-scope.ts
+
+      # Documentation-only changes need just this runner.
+      - name: Install dependencies for documentation checks
+        if: steps.plan.outputs.reused != 'true' && (steps.plan.outputs.docs == 'true' || steps.plan.outputs.docsOnly == 'true')
+        run: npm ci
+      - name: Verify generated documentation
+        if: steps.plan.outputs.reused != 'true' && steps.plan.outputs.docs == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Catch stale package sizes without building and packing the library.
+          if git diff --quiet "$BASE_SHA" HEAD -- benchmark/generated/package-metrics.json &&
+            [[ "$(git cat-file -s "$BASE_SHA:README.md")" != "$(git cat-file -s HEAD:README.md)" ]]; then
+            echo "::error::README size changed. Run npm run size and npm run documentation:write, then commit the generated files."
+            exit 1
+          fi
+          npm run capabilities:check
+          npm run comparison:check
+          npm run package-metrics:check
+          npm run documentation:check
+      - name: Check documentation contracts
+        if: steps.plan.outputs.reused != 'true' && steps.plan.outputs.docsOnly == 'true'
+        env:
+          TEST_FILES: ${{ steps.plan.outputs.tests }}
+        run: |
+          read -ra files <<< "$TEST_FILES"
+          npm run test:all -- "${files[@]}"
+
+  # Start CodeQL and any selected browser tests alongside this job.
+  focused:
+    name: Check selected tests and examples
+    needs: changes
+    if: needs.changes.outputs.scope == 'focused' && needs.changes.outputs.docsOnly != 'true' && needs.changes.outputs.reused != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check types and style
+        run: |
+          # Root type checking includes benchmark scripts that import dist.
+          npm run build
+          npm run typecheck
+          npm run lint
+          npm run format:check
+      - name: Run selected Node tests in their configured tiers
+        if: needs.changes.outputs.tests != ''
+        env:
+          TEST_FILES: ${{ needs.changes.outputs.tests }}
+        run: |
+          read -ra files <<< "$TEST_FILES"
+          npm run test:all -- "${files[@]}"
+
+  codeql:
+    needs: changes
+    if: >-
+      !cancelled() && needs.changes.outputs.docsOnly != 'true' &&
+      ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
+       (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/codeql.yml
+
+  imazen:
+    needs: changes
+    if: (github.event_name != 'push' || github.ref_type == 'tag') && needs.changes.outputs.formats != '[]'
+    uses: ./.github/workflows/imazen-corpus.yml
+    with:
+      formats: ${{ needs.changes.outputs.formats }}
+      wasm-formats: ${{ needs.changes.outputs.wasmFormats }}
+
+  jpegxl:
+    needs: changes
+    if: (github.event_name != 'push' || github.ref_type == 'tag') && needs.changes.outputs.smoke == 'true'
+    uses: ./.github/workflows/jpegxl-corpus.yml
+
   check:
+    needs: changes
+    if: >-
+      needs.changes.outputs.scope != 'focused' ||
+      (needs.changes.outputs.example == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'push')
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-node-${{ matrix.node-version }}
+      cancel-in-progress: true
     name: Clean checkout Node ${{ matrix.node-version }}
     runs-on: ubuntu-latest
     # `npm run check` runs the fast test tier; the slow-tests job below runs the rest.
@@ -23,9 +165,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version:
-          - 22
-          - 24
+        node-version: ${{ fromJSON((needs.changes.outputs.reused == 'true' || needs.changes.outputs.scope == 'site' || needs.changes.outputs.example == 'true') && '[22]' || '[22,24]') }}
 
     steps:
       - name: Checkout repository
@@ -44,14 +184,25 @@ jobs:
 
       # Run the generated file, documentation, size, type and style checks once.
       - name: Run clean-checkout validation
-        if: matrix.node-version == 22
+        if: matrix.node-version == 22 && needs.changes.outputs.reused != 'true' && needs.changes.outputs.example != 'true'
         run: npm run check
+
+      # Examples are embedded in the guides. Never deploy an artifact from a pull request.
+      - name: Rebuild the site from the trusted main checkout
+        if: needs.changes.outputs.reused == 'true' || needs.changes.outputs.example == 'true'
+        run: npm run build && npm run docs:build && npm run docs:examples
 
       - name: Test the package and runtime on Node 24
         if: matrix.node-version == 24
         run: npm run build && npm run package:types && npm test
 
-      # Only the trusted push uploads the exact site produced by npm run check.
+      - name: Verify the published TIFF to image-js example
+        if: matrix.node-version == 24
+        run: |
+          npm ci --prefix examples/image-js --ignore-scripts --no-audit --no-fund
+          npm test --prefix examples/image-js
+
+      # Only a trusted main push uploads the site.
       - name: Add IndexNow verification key
         if: matrix.node-version == 22 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'a-r-d/PureJsImage'
         env:
@@ -66,8 +217,11 @@ jobs:
           path: benchmark/.tmp/docs-site
 
   pages:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'a-r-d/PureJsImage'
-    needs: check
+    needs: [check, focused]
+    if: >-
+      !cancelled() && needs.check.result == 'success' &&
+      (needs.focused.result == 'success' || needs.focused.result == 'skipped') &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'a-r-d/PureJsImage'
     permissions:
       contents: read
       pages: write
@@ -77,6 +231,11 @@ jobs:
       INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
 
   slow-tests:
+    needs: changes
+    if: needs.changes.outputs.slow == 'true' && needs.changes.outputs.reused != 'true'
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-slow
+      cancel-in-progress: true
     name: Slow tests Node 22
     runs-on: ubuntu-latest
     # Exhaustive JPEG XL encoder searches that `npm run check` leaves out; see vitest.config.ts.
@@ -101,6 +260,11 @@ jobs:
         run: npm run test:slow
 
   benchmark-lane-types:
+    needs: changes
+    if: (needs.changes.outputs.scope == 'full' || needs.changes.outputs.scope == 'codec') && needs.changes.outputs.reused != 'true'
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-lanes
+      cancel-in-progress: true
     name: Benchmark lane types
     runs-on: ubuntu-latest
     # The viewer and scientific competitor harnesses import packages that only their pinned lane
@@ -135,6 +299,11 @@ jobs:
         run: npm run typecheck:lanes
 
   browser:
+    needs: changes
+    if: needs.changes.outputs.browsers != '[]' && needs.changes.outputs.reused != 'true'
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ matrix.browser }}-${{ matrix.suite }}
+      cancel-in-progress: true
     name: Browser ${{ matrix.browser }} / ${{ matrix.suite }}
     runs-on: ubuntu-latest
     # Keep the long original-photo searches isolated from other browser workers.
@@ -142,14 +311,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser:
-          - chromium
-          - firefox
-          - webkit
-        suite:
-          - compatibility
-          - pipeline
-          - photos
+        include: ${{ fromJSON(needs.changes.outputs.browsers) }}
 
     steps:
       - name: Checkout repository
@@ -167,8 +329,8 @@ jobs:
         run: npm ci
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      - name: Install the selected browser
-        run: npx --no-install playwright install --with-deps ${{ matrix.browser == 'chromium' && 'chrome' || matrix.browser }}
+      - name: Install the selected browsers
+        run: npx --no-install playwright install --with-deps ${{ matrix.browser == 'all' && 'chrome firefox webkit' || matrix.browser == 'chromium' && 'chrome' || matrix.browser }}
 
       - name: Build package for executable public examples
         run: npm run build
@@ -200,9 +362,19 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
 
       - name: Run browser tests
+        if: matrix.suite != 'changed'
         env:
           PUREJSIMAGE_BROWSER_SUITE: ${{ matrix.suite }}
         run: npm run browser:test -- --project=${{ matrix.browser }}
+
+      - name: Run changed specs across their configured browsers
+        if: matrix.suite == 'changed'
+        env:
+          SPEC_FILES: ${{ needs.changes.outputs.specs }}
+        run: |
+          read -ra files <<< "$SPEC_FILES"
+          printf '%s\n' "${files[@]}" > "$RUNNER_TEMP/specs.txt"
+          npm run browser:test:full -- --test-list "$RUNNER_TEMP/specs.txt" --workers=1
 
       - name: Upload browser failure traces
         if: failure()

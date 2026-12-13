@@ -12,8 +12,8 @@ if (version === '0.17.0' || version === '0.21.0') {
       ? (await import('purejsimage-old/browser')).createImageLibrary([
           (await import('purejsimage-old/codecs/jpeg')).jpegCodec,
         ])
-      : (await import('purejsimage/browser')).createImageLibrary([
-          (await import('purejsimage/codecs/jpeg')).jpegCodec,
+      : (await import('purejsimage-021/browser')).createImageLibrary([
+          (await import('purejsimage-021/codecs/jpeg')).jpegCodec,
         ])
   const photo = await images.open(input, { limits })
   const bytes = await photo.autoOrient().resize(size).jpeg({ quality: 80 }).toUint8Array()

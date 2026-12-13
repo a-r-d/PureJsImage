@@ -2,12 +2,12 @@
 
 The [Node-RED guide](https://purejsimage.com/guides/node-red/) includes the
 flow, the helper and a sample image. The example runs locally on Node.js 24.
-We tested Node-RED 5.0.10 and PureJsImage 0.21.0.
+We tested Node-RED 5.0.10 and PureJsImage 0.22.0.
 
 ## Import the flow
 
 1. Copy [fit-jpeg.mts](./fit-jpeg.mts) beside your Node-RED `settings.js`.
-   Run `npm install --ignore-scripts purejsimage@0.21.0` in that directory.
+   Run `npm install --ignore-scripts purejsimage@0.22.0` in that directory.
 2. Add `fitJpeg: require('./fit-jpeg.mts').fitJpeg,` inside the existing
    [functionGlobalContext](https://nodered.org/docs/user-guide/writing-functions#loading-additional-modules)
    object in `settings.js`. Restart Node-RED.

@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { copyMatch } from '../copy-match.ts'
 
 export interface Lz4BlockDecodeOptions {
   readonly maxOutputBytes: number
@@ -36,19 +37,17 @@ export const decodeLz4Block = (
     cursor += 1
     return value
   }
-  const push = (value: number): void => {
-    if (written >= options.maxOutputBytes) {
+  const reserve = (count: number): void => {
+    const required = written + count
+    if (required > options.maxOutputBytes) {
       throw limitExceeded(`LZ4 output exceeds ${options.maxOutputBytes} bytes`)
     }
-    if (written >= buffer.byteLength) {
-      const grown = new Uint8Array(
-        Math.min(options.maxOutputBytes, Math.max(buffer.byteLength * 2, 64)),
-      )
-      grown.set(buffer.subarray(0, written))
-      buffer = grown
-    }
-    buffer[written] = value
-    written += 1
+    if (required <= buffer.byteLength) return
+    let capacity = Math.max(64, buffer.byteLength * 2)
+    while (capacity < required) capacity *= 2
+    const grown = new Uint8Array(Math.min(options.maxOutputBytes, capacity))
+    grown.set(buffer.subarray(0, written))
+    buffer = grown
   }
   const readLength = (start: number): number => {
     let length = start
@@ -64,17 +63,22 @@ export const decodeLz4Block = (
     const literalLength = readLength(token >>> 4)
     if (cursor + literalLength > input.byteLength)
       throw invalidInput('LZ4 literals overrun the block')
-    for (let index = 0; index < literalLength; index += 1) push(readByte())
+    reserve(literalLength)
+    if (literalLength >= 32) {
+      buffer.set(input.subarray(cursor, cursor + literalLength), written)
+    } else {
+      for (let i = 0; i < literalLength; i++) buffer[written + i] = input[cursor + i] ?? 0
+    }
+    cursor += literalLength
+    written += literalLength
     if (cursor === input.byteLength) break
     if (cursor + 2 > input.byteLength) throw invalidInput('LZ4 match is missing an offset')
     const offset = readByte() | (readByte() << 8)
     if (offset === 0 || offset > written) throw invalidInput('LZ4 match offset is invalid')
-    const matchLength = readLength(token & 0x0f) + 4
-    let source = written - offset
-    for (let index = 0; index < matchLength; index += 1) {
-      push(buffer[source] ?? 0)
-      source += 1
-    }
+    const count = readLength(token & 0x0f) + 4
+    reserve(count)
+    copyMatch(buffer, written, offset, count)
+    written += count
   }
   if (options.expectedOutputBytes !== undefined && written !== options.expectedOutputBytes) {
     throw invalidInput(`LZ4 decoded ${written} bytes; expected ${options.expectedOutputBytes}`)

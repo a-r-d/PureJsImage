@@ -1,0 +1,11 @@
+{
+  "long_name": "Sky brightness",
+  "units": "Jy/beam",
+  "_ARRAY_DIMENSIONS": [
+    "time",
+    "frequency",
+    "polarization",
+    "l",
+    "m"
+  ]
+}

@@ -203,6 +203,11 @@ try {
     'dist/scientific/readers/velox-emd.js',
     'dist/scientific/readers/envi.js',
     'dist/scientific/readers/fits.js',
+    'dist/scientific/readers/asdf.js',
+    'dist/scientific/readers/xisf.js',
+    'dist/scientific/readers/astro-zarr.js',
+    'dist/scientific/writers/fits.js',
+    'dist/scientific/fits-tan.js',
     'dist/scientific/readers/gsf.js',
     'dist/scientific/readers/mrc.js',
     'dist/scientific/readers/meta-image.js',
@@ -422,6 +427,11 @@ export { createVeloxEmdReader, veloxEmdReader } from 'purejsimage/scientific/rea
 export type { VeloxEmdReaderLimits, VeloxEmdReaderOptions } from 'purejsimage/scientific/readers/velox-emd'
 export { enviReader } from 'purejsimage/scientific/readers/envi'
 export { fitsReader } from 'purejsimage/scientific/readers/fits'
+export { asdfReader } from 'purejsimage/scientific/readers/asdf'
+export { xisfReader } from 'purejsimage/scientific/readers/xisf'
+export { astroZarrReader } from 'purejsimage/scientific/readers/astro-zarr'
+export { encodeFits, writeFits } from 'purejsimage/scientific/writers/fits'
+export { createFitsTanProjection } from 'purejsimage/scientific/fits-tan'
 export { mrcReader } from 'purejsimage/scientific/readers/mrc'
 export { jpegReader } from 'purejsimage/scientific/readers/jpeg'
 export { pngReader } from 'purejsimage/scientific/readers/png'

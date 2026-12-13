@@ -348,17 +348,14 @@ interface PrefixCode {
 
 const prefixCode = (value: number, maximumPrefix: number): PrefixCode => {
   if (value < 1) throw invalidInput('WebP prefix value must be positive')
-  for (let prefix = 0; prefix <= maximumPrefix; prefix += 1) {
-    if (prefix < 4) {
-      if (value === prefix + 1) return { prefix, extra: 0, extraBits: 0 }
-      continue
-    }
-    const extraBits = (prefix - 2) >>> 1
-    const offset = (2 + (prefix & 1)) << extraBits
-    const extra = value - offset - 1
-    if (extra >= 0 && extra < 2 ** extraBits) return { prefix, extra, extraBits }
-  }
-  throw invalidInput(`WebP prefix value ${value} exceeds its alphabet`)
+  const n = value - 1
+  if (n < 4) return { prefix: n, extra: 0, extraBits: 0 }
+  // Each subsequent pair of prefixes doubles the range. The leading
+  // two bits select the prefix and the remaining bits are written raw.
+  const extraBits = 30 - Math.clz32(n)
+  const prefix = 2 * (extraBits + 1) + ((n >>> extraBits) & 1)
+  if (prefix > maximumPrefix) throw invalidInput(`WebP prefix value ${value} exceeds its alphabet`)
+  return { prefix, extraBits, extra: n & ((1 << extraBits) - 1) }
 }
 
 const channel = (color: number, shift: number): number => (color >>> shift) & 255
@@ -477,7 +474,7 @@ const selectPredictorModes = (
       const endX = Math.min(width, startX + predictorBlockSize)
       let bestMode = 0
       let bestCost = Number.POSITIVE_INFINITY
-      for (let mode = 0; mode <= 13; mode += 1) {
+      for (let mode = 0; mode <= 13 && bestCost > 0; mode += 1) {
         let cost = 0
         for (let y = Math.max(1, startY); y < endY; y += 1) {
           for (let x = Math.max(1, startX); x < endX; x += 1) {
@@ -491,6 +488,8 @@ const selectPredictorModes = (
             )
             cost += residualCost(subtractGreen(pixelResidual(pixels[position] ?? 0, predicted)))
           }
+          // Residual costs are nonnegative and ties favor the earlier mode.
+          if (cost >= bestCost) break
         }
         if (cost < bestCost) {
           bestCost = cost
@@ -741,11 +740,99 @@ const resetMatchTable = (matches: MatchTable): void => {
   matches.heads.fill(0)
 }
 
+// Copies insert the same colors as literals in the same order. Simulating that
+// cache over transformed pixels therefore gives parse-independent prices.
+export const createMatchBudget = (
+  pixels: Uint32Array,
+  cacheBits: number,
+  codes: ReadonlyMap<number, number>,
+) => {
+  const cacheSize = cacheBits ? 1 << cacheBits : 0
+  const cache = cacheSize ? new Uint32Array(cacheSize) : undefined
+  // Four 256-symbol channel histograms (B, G, R, A), followed by cache hits.
+  const counts = new Uint32Array(1024 + cacheSize)
+  let literals = 0
+  for (let i = 0; i < pixels.length; i++) {
+    const color = pixels[i] ?? 0
+    if (cache) {
+      const key = colorCacheIndex(color, cacheBits)
+      if (cache[key] === color) {
+        counts[1024 + key] = (counts[1024 + key] ?? 0) + 1
+        continue
+      }
+      cache[key] = color
+    }
+    for (let shift = 0; shift < 32; shift += 8) {
+      const symbol = shift * 32 + channel(color, shift)
+      counts[symbol] = (counts[symbol] ?? 0) + 1
+    }
+    literals++
+  }
+  // Convert in place. Cache hits share green's alphabet. The other three
+  // channels are coded only on misses. At 10 cache bits the arrays below
+  // (8 KiB of prices, 4 KiB of cache, 2 KiB of ring) consume 14 KiB total.
+  const prices = new Float32Array(counts.buffer)
+  for (let i = 0; i < counts.length; i++) {
+    const count = counts[i] ?? 0
+    const total = (i >= 256 && i < 512) || i >= 1024 ? pixels.length : literals
+    prices[i] = count ? Math.log2(total / count) : 0
+  }
+  cache?.fill(0)
+  const ring = new Float32Array(512)
+  let cursor = 0
+  const prepare = (position: number) => {
+    // A long match may jump past the priced prefix. Only cache updates
+    // matter for the gap. No price is needed for the skipped pixels.
+    if (cursor < position) {
+      updateColorCache(cache, cacheBits, pixels, cursor, position - cursor)
+      cursor = position
+    }
+    const end = Math.min(position + 256, pixels.length)
+    for (; cursor < end; cursor++) {
+      const color = pixels[cursor] ?? 0
+      if (cache) {
+        const key = colorCacheIndex(color, cacheBits)
+        if (cache[key] === color) {
+          ring[cursor & 511] = Math.max(1, prices[1024 + key] ?? 0)
+          continue
+        }
+        cache[key] = color
+      }
+      ring[cursor & 511] = Math.max(
+        1,
+        (prices[channel(color, 0)] ?? 0) +
+          (prices[256 + channel(color, 8)] ?? 0) +
+          (prices[512 + channel(color, 16)] ?? 0) +
+          (prices[768 + channel(color, 24)] ?? 0),
+      )
+    }
+  }
+  // Approximate reference costs in bits, using WebP's 2D distance codes.
+  // The 11/5 overheads and 32-pixel cutoff are empirical. When replacing
+  // a copy, charge only the difference and credit only the extra pixels.
+  return (
+    position: number,
+    length: number,
+    distance: number,
+    newLength: number,
+    newDistance: number,
+  ) => {
+    if (newLength >= 32) return true
+    if (cursor < position + 32 && cursor < pixels.length) prepare(position)
+    let cost = 11 + 31 - Math.clz32(codes.get(newDistance) ?? newDistance + 120)
+    if (length >= 2) cost -= 5 + 31 - Math.clz32(codes.get(distance) ?? distance + 120)
+    for (let k = length >= 2 ? length : 0; k < newLength && cost > 0; k++)
+      cost -= ring[(position + k) & 511] ?? 0
+    return cost <= 0
+  }
+}
+
 const bestMatch = (
   pixels: Uint32Array,
   position: number,
   width: number,
   matches: MatchTable,
+  worthExtending: ReturnType<typeof createMatchBudget> | undefined,
 ): { readonly distance: number; readonly length: number } => {
   const candidateCount = matches.candidateCount
   let distance = 1
@@ -762,9 +849,17 @@ const bestMatch = (
   for (let visited = 0; visited < candidateCount; visited += 1) {
     const candidate = matches.slots[bucket + index] ?? -1
     const candidateDistance = position - candidate
-    if (candidate >= 0 && candidateDistance <= 1_048_456) {
+    // The bucket is newest first. A longer match must agree at the
+    // first pixel beyond the current match, even for overlapping copies.
+    if (candidate < 0 || candidateDistance > 1_048_456) break
+    if (pixels[position + length] === pixels[candidate + length]) {
       const candidateLength = matchLength(pixels, position, candidateDistance)
-      if (candidateLength > length) {
+      if (
+        candidateLength > length &&
+        candidateLength >= 2 &&
+        (!worthExtending ||
+          worthExtending(position, length, distance, candidateLength, candidateDistance))
+      ) {
         distance = candidateDistance
         length = candidateLength
       }
@@ -886,6 +981,7 @@ const collectLz77 = (
   width: number,
   cacheBits: number,
   matches: MatchTable,
+  effort = 0,
 ): { readonly histograms: PrefixHistograms; readonly stream: Lz77Stream } => {
   const cacheSize = cacheBits === 0 ? 0 : 1 << cacheBits
   const histograms = createPrefixHistograms(cacheSize)
@@ -901,10 +997,26 @@ const collectLz77 = (
   resetMatchTable(matches)
   const cache = cacheBits === 0 ? undefined : new Uint32Array(cacheSize)
   const distanceCodes = createDistanceCodeMap(width)
+  // Skip auxiliary streams, low efforts and small (possibly packed) images
+  // below the color cache threshold.
+  const budget =
+    effort >= 4 && pixels.length >= 4096
+      ? createMatchBudget(pixels, cacheBits, distanceCodes)
+      : undefined
   let position = 0
   while (position < pixels.length) {
-    const match = bestMatch(pixels, position, width, matches)
-    if (match.length >= 2) {
+    const match = bestMatch(pixels, position, width, matches, budget)
+    // Never defer inside a run. maximumTokenCount relies on the
+    // distance-one match covering the remainder up to the length cap.
+    const defer =
+      effort === 6 &&
+      budget &&
+      match.length >= 2 &&
+      match.length <= 64 &&
+      match.distance !== 1 &&
+      pixels[position] !== pixels[position - 1] &&
+      bestMatch(pixels, position + 1, width, matches, budget).length > match.length
+    if (match.length >= 2 && !defer) {
       recordToken(stream, TOKEN_MATCH, 0, match.length, match.distance, position)
       addHistogramToken(histograms, TOKEN_MATCH, 0, match.length, match.distance, distanceCodes)
       updateMatches(matches, pixels, position, match.length)
@@ -1357,13 +1469,14 @@ const writeMainImage = (
   pixels: Uint32Array,
   width: number,
   deepSearch: boolean,
-  spatialBits: number | undefined,
+  effort: number,
 ): void => {
+  const spatialBits = effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
   const cacheBits = deepSearch ? chooseColorCacheBits(pixels) : 0
   writer.writeBits(cacheBits === 0 ? 0 : 1, 1)
   if (cacheBits !== 0) writer.writeBits(cacheBits, 4)
   const matches = createMatchTable(pixels.length, deepSearch)
-  const collected = collectLz77(pixels, width, cacheBits, matches)
+  const collected = collectLz77(pixels, width, cacheBits, matches, effort)
   const histograms = collected.histograms
   const tables = buildPrefixTables(histograms)
   const map =
@@ -1415,7 +1528,7 @@ const writeImageBits = (
   modeWidth: number,
   colorTransform: ColorTransformPlan | undefined,
   deepSearch: boolean,
-  spatialBits: number | undefined,
+  effort: number,
 ): void => {
   writer.writeBits(1, 1)
   writer.writeBits(0, 2)
@@ -1431,7 +1544,7 @@ const writeImageBits = (
     writer.writeBits(2, 2)
   }
   writer.writeBits(0, 1)
-  writeMainImage(writer, pixels, width, deepSearch, spatialBits)
+  writeMainImage(writer, pixels, width, deepSearch, effort)
 }
 
 const encodeImageBits = (
@@ -1441,17 +1554,17 @@ const encodeImageBits = (
   modeWidth: number,
   colorTransform: ColorTransformPlan | undefined,
   deepSearch: boolean,
-  spatialBits: number | undefined,
+  effort: number,
 ): Uint8Array => {
   const writer = new BitWriter()
-  writeImageBits(writer, pixels, width, modes, modeWidth, colorTransform, deepSearch, spatialBits)
+  writeImageBits(writer, pixels, width, modes, modeWidth, colorTransform, deepSearch, effort)
   return writer.finish()
 }
 
 const encodePaletteImageBits = (
   encoding: PaletteEncoding,
   deepSearch: boolean,
-  spatialBits: number | undefined,
+  effort: number,
 ): Uint8Array => {
   const writer = new BitWriter()
   writer.writeBits(1, 1)
@@ -1459,7 +1572,7 @@ const encodePaletteImageBits = (
   writer.writeBits(encoding.size - 1, 8)
   writeAuxiliaryImage(writer, encoding.deltas, encoding.size)
   writer.writeBits(0, 1)
-  writeMainImage(writer, encoding.pixels, encoding.width, deepSearch, spatialBits)
+  writeMainImage(writer, encoding.pixels, encoding.width, deepSearch, effort)
   return writer.finish()
 }
 
@@ -1474,11 +1587,8 @@ const encodeImageStream = (
   kernel: WebpKernel | undefined,
 ): Uint8Array => {
   applyNearLossless(pixels, nearLossless)
-  const spatialBits = effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
   const palette = effort >= 1 ? createPaletteEncoding(pixels, width, height) : undefined
-  const paletteBits = palette
-    ? encodePaletteImageBits(palette, effort >= 3, spatialBits)
-    : undefined
+  const paletteBits = palette ? encodePaletteImageBits(palette, effort >= 3, effort) : undefined
   if (palette) restorePaletteEncoding(pixels, palette)
 
   const simpleEncoding =
@@ -1506,7 +1616,7 @@ const encodeImageStream = (
     predictor.width,
     colorTransform,
     deepSearch,
-    spatialBits,
+    effort,
   )
   return paletteBits && paletteBits.byteLength < predictiveBits.byteLength
     ? paletteBits
@@ -1552,7 +1662,7 @@ export const encodeAlphaImageStream = (
       predictor.width,
       undefined,
       false,
-      undefined,
+      alphaEffort,
     )
   }
   for (let index = 0; index < pixels.length; index += 1) {

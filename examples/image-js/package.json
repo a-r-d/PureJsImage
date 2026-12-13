@@ -1,0 +1,14 @@
+{
+  "name": "purejsimage-image-js-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "tsc --noEmit && node check.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "image-js": "1.7.0",
+    "purejsimage": "0.22.0",
+    "typescript": "5.9.3"
+  }
+}

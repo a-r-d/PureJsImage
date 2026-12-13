@@ -20,6 +20,8 @@ import { tiffCodec } from '../src/codecs/tiff.ts'
 import { webpCodec } from '../src/codecs/webp.ts'
 import type { ScientificReaderDescriptor } from '../src/scientific/reader.ts'
 import { aperioSvsReaderDescriptor } from '../src/scientific/readers/aperio-svs.ts'
+import { asdfReaderDescriptor } from '../src/scientific/readers/asdf.ts'
+import { astroZarrReaderDescriptor } from '../src/scientific/readers/astro-zarr.ts'
 import { blockfileReaderDescriptor } from '../src/scientific/readers/blockfile.ts'
 import { bmpReaderDescriptor } from '../src/scientific/readers/bmp.ts'
 import { cbfReaderDescriptor } from '../src/scientific/readers/cbf.ts'
@@ -52,6 +54,7 @@ import { tiffReaderDescriptor } from '../src/scientific/readers/tiff.ts'
 import { veloxEmdReaderDescriptor } from '../src/scientific/readers/velox-emd.ts'
 import { webpReaderDescriptor } from '../src/scientific/readers/webp.ts'
 import { x3pReaderDescriptor } from '../src/scientific/readers/x3p.ts'
+import { xisfReaderDescriptor } from '../src/scientific/readers/xisf.ts'
 import codecCapabilityExpectations from './generated/capability-expectations.json' with {
   type: 'json',
 }
@@ -78,6 +81,9 @@ const runtimeScientificReaders: readonly ScientificReaderDescriptor[] = [
   gsfReaderDescriptor,
   enviReaderDescriptor,
   fitsReaderDescriptor,
+  asdfReaderDescriptor,
+  xisfReaderDescriptor,
+  astroZarrReaderDescriptor,
   mrcReaderDescriptor,
   cbfReaderDescriptor,
   pngReaderDescriptor,

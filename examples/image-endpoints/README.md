@@ -16,7 +16,7 @@ folder. Run the following commands there to skip the other two frameworks.
 ```sh
 npm init -y
 npm pkg set type=module
-npm install -D express@5.3.0 purejsimage@0.21.0
+npm install -D express@5.3.0 purejsimage@0.22.0
 node express.ts
 ```
 

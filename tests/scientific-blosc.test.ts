@@ -117,3 +117,26 @@ describe('Blosc scientific compression', () => {
     )
   })
 })
+
+it('inverts every single-bit tile and unaligned multi-block bit planes with a short last block', async () => {
+  const check = async (data: Uint8Array, width: number, blockBytes: number) => {
+    const encoded = rawBlosc(data, { blockBytes, elementBytes: width, flags: 0x24 })
+    const unaligned = new Uint8Array(encoded.length + 2)
+    unaligned.set(encoded, 1)
+    const output = await decodeBlosc(unaligned.subarray(1, -1), { maxOutputBytes: data.length })
+    expect(Buffer.compare(output, data)).toBe(0)
+  }
+  for (let bit = 0; bit < 64; bit++) {
+    const data = new Uint8Array(8)
+    data[bit >>> 3] = 1 << (bit & 7)
+    await check(data, 1, 8)
+  }
+  let state = 123456
+  for (const width of [1, 2, 3, 4, 5, 7, 8, 16, 17, 31, 128, 255]) {
+    const data = Uint8Array.from({ length: width * 56 }, () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+      return state >>> 24
+    })
+    await check(data, width, width * 24)
+  }
+})

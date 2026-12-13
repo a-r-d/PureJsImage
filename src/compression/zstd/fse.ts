@@ -170,24 +170,6 @@ export const rleFseTable = (symbol: number): FseTable => {
 export const initialFseState = (table: FseTable, reader: ReverseBitReader): number =>
   reader.readBits(table.accuracyLog)
 
-export interface DecodedFseSymbol {
-  readonly symbol: number
-  readonly state: number
-}
-
-export const decodeFseSymbol = (
-  table: FseTable,
-  state: number,
-  reader: ReverseBitReader,
-): DecodedFseSymbol => {
-  const entry = table.entries[state]
-  if (entry === undefined) throw invalidInput('Invalid Zstandard FSE state')
-  return {
-    symbol: entry.symbol,
-    state: entry.baseline + reader.readBits(entry.bits),
-  }
-}
-
 export const decodeFseWeights = (
   data: Uint8Array,
   start: number,

@@ -19,7 +19,7 @@ function variant(width: unknown) {
 
 // Change the version when changing the output. Astro caches this URL for a year.
 function query(width: number) {
-  return `?${new URLSearchParams({ href: photo.src, w: String(width), v: '1' })}`
+  return `?${new URLSearchParams({ href: photo.src, w: String(width), v: '2' })}`
 }
 
 const service: LocalImageService = {

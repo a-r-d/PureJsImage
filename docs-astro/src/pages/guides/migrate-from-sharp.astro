@@ -50,10 +50,10 @@ export async function preview(input: string | Uint8Array) {
           <h2>Port a JPEG preview function</h2>
           <p>This <a href="https://sharp.pixelplumbing.com/changelog/v0.35.5/">Sharp 0.35.5</a> function turns a photo upright and fits it inside 480 × 320 pixels. The caller uses the encoded bytes, dimensions, format and byte count.</p>
           <RecipeCode id="sharp-original" label="Before · Sharp" code={original} />
-          <p>The PureJsImage 0.21.0 version returns those four <code>info</code> fields. It accepts JPEG only and adds a 12 MB input limit alongside the 24 megapixel limit. For uploads, also cap the request size before buffering it.</p>
+          <p>The PureJsImage 0.22.0 version returns those four <code>info</code> fields. It accepts JPEG only and adds a 12 MB input limit alongside the 24 megapixel limit. For uploads, also cap the request size before buffering it.</p>
           <RecipeCode id="sharp-preview" label="After · preview.ts" code={preview} />
           <p>In an empty folder, save the second example as <code>preview.ts</code>. Add a JPEG named <code>photo.jpg</code> or <a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">download the sample</a>. Use Node.js 24.3 or later to run this <a href="https://nodejs.org/api/typescript.html">TypeScript file directly</a>.</p>
-          <RecipeCode id="sharp-run" label="Terminal" code={'npm init -y\nnpm pkg set type=module\nnpm install purejsimage@0.21.0\nnode preview.ts photo.jpg'} />
+          <RecipeCode id="sharp-run" label="Terminal" code={'npm init -y\nnpm pkg set type=module\nnpm install purejsimage@0.22.0\nnode preview.ts photo.jpg'} />
           <p>The sample produces a 480 × 296 JPEG. The script refuses to overwrite <code>preview.jpg</code>. The <a href="https://nodejs.org/api/esm.html#importmetamain"><code>import.meta.main</code></a> check lets you import <code>preview</code> in your app without writing a file.</p>
           <p>To try the resize without installing anything, <a href="https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/migrations/playground?file=recipes.ts">open the PureJsImage preview in StackBlitz</a> and choose a JPEG.</p>
         </section>

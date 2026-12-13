@@ -1,4 +1,3 @@
-import { applyJpegXlSplines } from './jpegxl-splines.ts'
 import { throwIfAborted } from '../abort.ts'
 import { limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
@@ -17,6 +16,7 @@ import {
   jpegXlEncodedPoint,
   planJpegXlProgressive,
 } from './jpegxl-progressive-plan.ts'
+import { applyJpegXlSplines } from './jpegxl-splines.ts'
 import {
   decodeJpegXlJpegAcGroup,
   decodeJpegXlJpegDcGroup,
@@ -1117,15 +1117,14 @@ const inverseDct4x4 = (
   const block01 = coefficients[1] ?? 0
   const block10 = coefficients[8] ?? 0
   const block11 = coefficients[9] ?? 0
-  const dc = [
-    block00 + block01 + block10 + block11,
-    block00 + block01 - block10 - block11,
-    block00 - block01 + block10 - block11,
-    block00 - block01 - block10 + block11,
-  ] as const
+  const dc00 = block00 + block01 + block10 + block11
+  const dc01 = block00 + block01 - block10 - block11
+  const dc10 = block00 - block01 + block10 - block11
+  const dc11 = block00 - block01 - block10 + block11
   for (let quadrantY = 0; quadrantY < 2; quadrantY += 1) {
     for (let quadrantX = 0; quadrantX < 2; quadrantX += 1) {
-      coefficientScratch[0] = dc[quadrantY * 2 + quadrantX] ?? 0
+      coefficientScratch[0] =
+        quadrantY === 0 ? (quadrantX === 0 ? dc00 : dc01) : quadrantX === 0 ? dc10 : dc11
       for (let y = 0; y < 4; y += 1) {
         for (let x = 0; x < 4; x += 1) {
           if (x !== 0 || y !== 0) {
@@ -1234,6 +1233,7 @@ export const inverseJpegXlTransform = (
   intermediate: Float64Array,
   output: Float32Array,
   active: Uint16Array,
+  coefficientScratch?: Float64Array,
 ): void => {
   const bw = jpegXlVarDctStrategyBlockWidths[strategy] ?? 0
   const bh = jpegXlVarDctStrategyBlockHeights[strategy] ?? 0
@@ -1250,7 +1250,15 @@ export const inverseJpegXlTransform = (
   else if (strategy === 1) inverseHornuss(coefficients, intermediate, output, width, 0, 0)
   else if (strategy === 2) inverseDct2TopBlock(coefficients, output, width, 0, 0)
   else if (strategy === 3)
-    inverseDct4x4(coefficients, new Float64Array(64), intermediate, output, width, 0, 0)
+    inverseDct4x4(
+      coefficients,
+      coefficientScratch ?? new Float64Array(64),
+      intermediate,
+      output,
+      width,
+      0,
+      0,
+    )
   else if (strategy === 12) inverseDct4x8(coefficients, intermediate, output, width, 0, 0)
   else if (strategy === 13) inverseDct8x4(coefficients, intermediate, output, width, 0, 0)
   else if (strategy >= 14 && strategy <= 17)

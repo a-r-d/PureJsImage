@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Both recipes run with PureJsImage 0.21.0. Jimp and Sharp are not installed.
+Both recipes run with PureJsImage 0.22.0. Jimp and Sharp are not installed.
 The included JPEG is the 1400 × 864 whole-slide viewer screenshot from the
 two migration guides. Compare the results or choose a JPEG from your device.
 The page processes files locally and accepts up to 12 MB and 24 megapixels.

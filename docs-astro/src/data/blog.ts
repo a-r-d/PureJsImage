@@ -5,6 +5,20 @@ export const blogDescription =
 
 export const blogPosts = [
   {
+    href: '/blog/tess-light-curve/',
+    topic: 'Astronomy',
+    title: 'Plot an exoplanet transit from NASA TESS data in JavaScript',
+    description:
+      'Read a FITS table in Node.js and line up five crossings of Pi Mensae c. See a 0.03% dip in the light from its star.',
+  },
+  {
+    href: '/blog/hdr-jpeg-resize/',
+    topic: 'HDR JPEG',
+    title: 'Why does a JPEG lose its HDR gain map after resizing?',
+    description:
+      'Test a JPEG thumbnail for a missing gain map. Compare Sharp and PureJsImage, then resize both images together in Node.js.',
+  },
+  {
     href: '/blog/javascript-image-processing-benchmarks-2026/',
     topic: 'Node.js benchmarks',
     title: 'JavaScript image processing benchmarks 2026',

@@ -2,7 +2,6 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock } from '../../raster.ts'
-import { toScientificDataset } from '../dataset-adapters.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificAxisDescriptor,
@@ -14,8 +13,10 @@ import {
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../dataset.ts'
-import type { FitsDocument, FitsHdu, FitsHeaderValue } from '../formats/fits.ts'
+import { toScientificDataset } from '../dataset-adapters.ts'
+import type { FitsDocument, FitsHdu, FitsHeaderValue, FitsOpenOptions } from '../formats/fits.ts'
 import { openFits } from '../formats/fits.ts'
+import { probeFitsGzip } from '../formats/fits-compression.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
@@ -25,13 +26,32 @@ import type {
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
 import { resourceHasHint } from './shared.ts'
 
+export type {
+  FitsDataset,
+  FitsDocument,
+  FitsHdu,
+  FitsHeaderCard,
+  FitsHeaderValue,
+  FitsOpenOptions,
+} from '../formats/fits.ts'
+export type {
+  FitsComplex,
+  FitsTable,
+  FitsTableCell,
+  FitsTableColumn,
+  FitsTableReadOptions,
+  FitsTableRow,
+  FitsTableValue,
+} from '../formats/fits-tables.ts'
+export { openFits }
+
 const fitsCardBytes = 80
 
 export const fitsReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/fits',
   version: '1.0.0',
   format: 'FITS',
-  extensions: Object.freeze(['fits', 'fit', 'fts']),
+  extensions: Object.freeze(['fits', 'fit', 'fts', 'fz', 'gz']),
   mediaTypes: Object.freeze(['application/fits', 'image/fits']),
   capabilities: Object.freeze({ resources: 'single', datasets: 'multiple', axes: 'ranked' }),
 })
@@ -70,6 +90,8 @@ const hduMetadata = (hdu: FitsHdu) => ({
   dataByteOffset: hdu.dataByteOffset,
   dataByteLength: hdu.dataByteLength,
   ...(hdu.extensionType === undefined ? {} : { extensionType: hdu.extensionType }),
+  ...(hdu.compression === undefined ? {} : { compression: hdu.compression }),
+  ...(hdu.tileDimensions === undefined ? {} : { tileDimensions: hdu.tileDimensions }),
   cards: hdu.cards.map((card) => ({
     keyword: card.keyword,
     kind: card.kind,
@@ -205,68 +227,91 @@ class FitsRankedDataset implements ScientificDataset {
   }
 }
 
-export const fitsReader: ScientificReader = Object.freeze({
-  descriptor: fitsReaderDescriptor,
-  async probe(context: Readonly<ScientificOpenContext>) {
-    throwIfAborted(context.signal)
-    const card = await context.primary.source.read(0, fitsCardBytes, {
-      ...(context.signal === undefined ? {} : { signal: context.signal }),
-    })
-    if (!hasFitsSignature(card)) {
-      return Object.freeze({ confidence: 0, reason: 'FITS SIMPLE card is absent' })
-    }
-    const hinted = resourceHasHint(
-      context.primary,
-      fitsReaderDescriptor.extensions,
-      fitsReaderDescriptor.mediaTypes,
-    )
-    return Object.freeze({
-      confidence: hinted ? 1 : 0.99,
-      reason: hinted ? 'FITS signature and resource hint match' : 'FITS signature matches',
-    })
-  },
-  async open(context: Readonly<ScientificOpenContext>): Promise<ScientificDocument> {
-    throwIfAborted(context.signal)
-    const fits = await openFits(context.primary.source)
-    const supported = fits.hdus.filter(({ canOpenScientificRaster }) => canOpenScientificRaster)
-    const entries = await Promise.all(
-      supported.map(async (hdu) => {
-        const id = `hdu-${hdu.index}`
-        const identity = await createScientificDatasetIdentity({
-          reader: fitsReaderDescriptor,
-          datasetId: id,
-          resources: [context.primary],
-        })
-        const dataset = identifyScientificDataset(
-          await FitsRankedDataset.create(fits, hdu, context.primary.id),
-          identity,
-        )
-        return Object.freeze({
-          id,
-          name:
-            cardString(hdu, 'EXTNAME') ??
-            (hdu.primary ? 'Primary image' : `Image HDU ${hdu.index}`),
-          dataset,
-          identity,
-        })
-      }),
-    )
-    throwIfAborted(context.signal)
-    return Object.freeze({
-      reader: Object.freeze({ id: fitsReaderDescriptor.id, version: fitsReaderDescriptor.version }),
-      format: fitsReaderDescriptor.format,
-      metadata: Object.freeze({ hduCount: fits.hdus.length }),
-      datasets: Object.freeze(
-        entries.map(({ id, name, dataset, identity }) =>
-          Object.freeze({ id, name, descriptor: dataset.descriptor, identity }),
+/** Configure FITS input and decode limits once for the registry. */
+export const createFitsReader = (
+  options: Readonly<Omit<FitsOpenOptions, 'signal'>> = {},
+): ScientificReader => {
+  const limits = Object.freeze({ ...options })
+  return Object.freeze({
+    descriptor: fitsReaderDescriptor,
+    async probe(context: Readonly<ScientificOpenContext>) {
+      throwIfAborted(context.signal)
+      const source = context.primary.source
+      const options = context.signal === undefined ? {} : { signal: context.signal }
+      const prefix = await source.read(0, fitsCardBytes, options)
+      const compressed = prefix[0] === 0x1f && prefix[1] === 0x8b
+      const card = compressed
+        ? await probeFitsGzip(
+            await source.read(0, Math.min(4096, source.size), options),
+            context.signal,
+          )
+        : prefix
+      if (!card || !hasFitsSignature(card)) {
+        return Object.freeze({ confidence: 0, reason: 'FITS SIMPLE card is absent' })
+      }
+      const hinted = resourceHasHint(
+        context.primary,
+        fitsReaderDescriptor.extensions,
+        fitsReaderDescriptor.mediaTypes,
+      )
+      return Object.freeze({
+        confidence: hinted ? 1 : 0.99,
+        reason: hinted ? 'FITS signature and resource hint match' : 'FITS signature matches',
+      })
+    },
+    async open(context: Readonly<ScientificOpenContext>): Promise<ScientificDocument> {
+      throwIfAborted(context.signal)
+      const fits = await openFits(
+        context.primary.source,
+        context.signal === undefined ? limits : { ...limits, signal: context.signal },
+      )
+      const supported = fits.hdus.filter(({ canOpenScientificRaster }) => canOpenScientificRaster)
+      if (supported.length === 0 && fits.hdus.some((hdu) => hdu.compression !== undefined))
+        throw unsupportedOperation('FITS document contains no supported compressed images')
+      const entries = await Promise.all(
+        supported.map(async (hdu) => {
+          const id = `hdu-${hdu.index}`
+          const identity = await createScientificDatasetIdentity({
+            reader: fitsReaderDescriptor,
+            datasetId: id,
+            resources: [context.primary],
+          })
+          const dataset = identifyScientificDataset(
+            await FitsRankedDataset.create(fits, hdu, context.primary.id),
+            identity,
+          )
+          return Object.freeze({
+            id,
+            name:
+              cardString(hdu, 'EXTNAME') ??
+              (hdu.primary ? 'Primary image' : `Image HDU ${hdu.index}`),
+            dataset,
+            identity,
+          })
+        }),
+      )
+      throwIfAborted(context.signal)
+      return Object.freeze({
+        reader: Object.freeze({
+          id: fitsReaderDescriptor.id,
+          version: fitsReaderDescriptor.version,
+        }),
+        format: fitsReaderDescriptor.format,
+        metadata: Object.freeze({ hduCount: fits.hdus.length }),
+        datasets: Object.freeze(
+          entries.map(({ id, name, dataset, identity }) =>
+            Object.freeze({ id, name, descriptor: dataset.descriptor, identity }),
+          ),
         ),
-      ),
-      async openDataset(id: string, options?: Readonly<AbortOptions>) {
-        throwIfAborted(options?.signal ?? context.signal)
-        const entry = entries.find((candidate) => candidate.id === id)
-        if (entry === undefined) throw invalidInput(`Unknown FITS dataset ${id}`)
-        return entry.dataset
-      },
-    })
-  },
-})
+        async openDataset(id: string, options?: Readonly<AbortOptions>) {
+          throwIfAborted(options?.signal ?? context.signal)
+          const entry = entries.find((candidate) => candidate.id === id)
+          if (entry === undefined) throw invalidInput(`Unknown FITS dataset ${id}`)
+          return entry.dataset
+        },
+      })
+    },
+  })
+}
+
+export const fitsReader = createFitsReader()

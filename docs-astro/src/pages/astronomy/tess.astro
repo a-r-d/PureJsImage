@@ -1,0 +1,92 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const product = 'tess2018206045859-s0001-0000000261136679-0120-s_lc.fits'
+const sample = '/fixtures/tess/pi-mensae.fits.gz'
+const snippet = `import { openFits } from 'purejsimage/scientific/readers/fits'
+
+const response = await fetch('https://purejsimage.com${sample}')
+if (!response.ok) throw new Error('Could not load the TESS observation')
+const file = await openFits(new Uint8Array(await response.arrayBuffer()))
+const light = await file.openTable(1)
+console.log(light.rowCount) // 20076
+const [row] = await light.readRows({
+  start: 1, count: 1, columns: ['TIME', 'SAP_FLUX', 'QUALITY'],
+})
+console.log(row) // [1325.2969604950604, 1435492.625, 0]`
+---
+
+<SiteLayout title="See a planet cross Pi Mensae in a TESS light curve | PureJsImage" description="Plot NASA TESS measurements from a FITS binary table in your browser. Compare raw and corrected flux and line up five crossings of Pi Mensae c." canonical="https://purejsimage.com/astronomy/tess/" current="astronomy/" analytics={false} noReferrer>
+  <main id="main" class="container">
+    <header>
+      <p class="eyebrow"><a href="/astronomy/">Astronomy</a> / NASA TESS · Sector 1</p>
+      <h1>Watch a planet cross its star</h1>
+      <p class="page-lede">Each dot is a measurement of Pi Mensae’s brightness. Every 6.27 days, a planet passes in front of the star and blocks a little light. Line up the crossings to see the dip.</p>
+    </header>
+    <section aria-label="Light curve of Pi Mensae" class="observatory">
+      <fieldset disabled id="tess-controls">
+        <legend class="visually-hidden">Plot options</legend>
+        <div class="switches">
+          <label>Time
+            <select id="tess-view">
+              <option value="fold">Align crossings</option>
+              <option value="all">All 28 days</option>
+            </select>
+          </label>
+          <label>Brightness
+            <select id="tess-flux">
+              <option value="pdc">Corrected flux</option>
+              <option value="sap">Aperture flux</option>
+            </select>
+          </label>
+          <label><input id="tess-quality" type="checkbox" checked /> Exclude flagged rows</label>
+        </div>
+      </fieldset>
+      <p id="tess-status" role="status">Opening a 1.2 MB compressed FITS table…</p>
+      <canvas id="tess-plot" role="img" aria-label="Brightness relative to the median in parts per million" aria-describedby="tess-summary"></canvas>
+      <div class="readout">
+        <label for="tess-cursor">Inspect a measurement</label>
+        <input type="range" id="tess-cursor" min="0" max="0" value="0" disabled />
+        <output id="tess-reading" for="tess-cursor"></output>
+      </div>
+      <p id="tess-summary"></p>
+      <noscript>Enable JavaScript to plot the file or download the data below.</noscript>
+    </section>
+    <article class="content">
+      <h2>What the curve shows</h2>
+      <p>The TESS space telescope measured the star about every two minutes in July and August 2018. Switch to <strong>All 28 days</strong> to see when observations stopped. Large gaps mean measurements are missing or filtered out.</p>
+      <p><strong>Align crossings</strong> folds the times around five predicted transits of Pi Mensae c. We use the period of 6.2679 days and the reference time of 2458325.50400 BJD from <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6662726/#T1">Huang et al., Table 1</a>. This illustrates an orbit the team already measured. It does not fit a new orbit.</p>
+      <p><strong>Aperture flux</strong> comes from the sum of the light in a set of pixels. The corrected series reduces instrumental effects. Both series omit missing values. By default the chart keeps rows with <code>QUALITY = 0</code>. A change of −300 parts per million (ppm) means 0.03% less light than the selected series’ median.</p>
+      <h2>Read the FITS table in JavaScript</h2>
+      <p>Want to make this chart? <a href="/blog/tess-light-curve/">Plot the transit in Node.js</a> and save it as an SVG.</p>
+      <p>To inspect one row in a browser, install <code>purejsimage@0.22.0</code> and bundle the example below. It fetches the <a href={sample} download>compressed observation</a>. The first extension holds the measurements, and row numbers start at zero.</p>
+      <pre><code>{snippet}</code></pre>
+      <p>Data from NASA’s Transiting Exoplanet Survey Satellite (TESS), processed by the Science Processing Operations Center and retrieved from <a href={`https://mast.stsci.edu/api/v0.1/Download/file?uri=mast:TESS/product/${product}`}>MAST at STScI</a>. Target TIC 261136679. Funding for the TESS mission is provided by the NASA Explorer Program.</p>
+      <p><a href="/scientific/fits/">Read or write FITS files</a> · <a href="/astronomy/">Explore Hubble images</a> · <a href="/scientific/astronomy/">Astronomy formats in JavaScript</a></p>
+    </article>
+  </main>
+  <script>
+    import { startTess } from '../../scripts/tess.ts'
+    startTess()
+  </script>
+</SiteLayout>
+
+<style>
+  main { padding-block: clamp(26px, 4vw, 56px) 64px; }
+  h1 { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.1; letter-spacing: -.04em; margin: 10px 0; }
+  .page-lede { max-width: 76ch; margin-bottom: 24px; }
+  .observatory { color-scheme: dark; background: #090e17; color: #eef4ff; padding: clamp(14px, 3vw, 30px); border-radius: var(--radius); }
+  .visually-hidden {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+  .switches, .readout { display: flex; gap: 14px 22px; align-items: center; flex-wrap: wrap; }
+  .switches label { display: flex; gap: 8px; align-items: center; font-size: .925rem; }
+  select { color: #eef4ff; background: #1b2535; border: 1px solid #465370; padding: 8px; border-radius: 7px; font: inherit; }
+  input { accent-color: #b9f578; }
+  canvas { display: block; width: 100%; height: clamp(280px, 34vw, 390px); cursor: crosshair; }
+  .observatory p { color: #c7d3e5; line-height: 1.55; font-size: .925rem; margin: 16px 0 0; }
+  .readout { font-size: .875rem; border-top: 1px solid #2d3647; padding-top: 15px; }
+  .readout input { min-width: 110px; flex: 1; }
+  output { color: #b9f578; font-family: var(--font-mono); }
+  article { max-width: 77ch; margin: 40px auto 0; }
+  @media(max-width:620px) { .switches { display:grid; } .switches label { justify-content: space-between; } .switches label:last-child { justify-content: start; } }
+</style>

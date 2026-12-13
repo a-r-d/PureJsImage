@@ -1,0 +1,61 @@
+---
+const shots = [
+  {
+    id: 'galaxy',
+    label: 'Whirlpool Galaxy',
+    detail: 'M51 · Three filters',
+    alt: 'Blue spiral arms sweep around a bright galaxy and its smaller companion.',
+    width: 696,
+    height: 472,
+  },
+  {
+    id: 'nebula',
+    label: 'Pillars of Creation',
+    detail: 'M16 · Hydrogen-alpha',
+    alt: 'A pillar of dark dust in the Eagle Nebula, outlined by glowing hydrogen in false color.',
+    width: 720,
+    height: 480,
+  },
+]
+---
+<section class="hubble container" aria-labelledby="hubble-title">
+  <div class="intro">
+    <div>
+      <p class="section-label">Astronomy</p>
+      <h2 id="hubble-title">Explore Hubble images in your browser</h2>
+    </div>
+    <a class="text-link" href="/scientific/astronomy/">Read the JavaScript examples →</a>
+  </div>
+  <p>Choose an observation to open its FITS data. Change the contrast, switch filters or point to a star to read its sky coordinates.</p>
+  <div class="shots">
+    {shots.map(({id, label, detail, alt, width, height}) => (
+      <a class="shot" href={`/astronomy/#${id}`} aria-label={`Explore the ${label}`}>
+        <img src={`/assets/readme/hubble-${id}.jpg`} alt={alt} width={width} height={height} decoding="async" loading="lazy" />
+        <span class="name"><small>{detail}</small><strong>{label}</strong></span>
+        <span aria-hidden="true" class="arrow">↗</span>
+      </a>
+    ))}
+  </div>
+  <p class="credits">Rendered with PureJsImage from cropped Hubble data. <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md">NASA and ESA image credits and CC BY 4.0 license</a></p>
+</section>
+
+<style>
+  .hubble { padding-block: 20px clamp(38px,5vw,70px); }
+  .intro { display:flex; align-items:end; justify-content:space-between; gap:10px 30px; flex-wrap:wrap; }
+  .intro h2 { margin:0; font-size:clamp(1.75rem,3vw,2.4rem); line-height:1.15; letter-spacing:-.04em; }
+  .hubble > p { margin:14px 0 24px; color:var(--text-soft); line-height:1.55; }
+  .shots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(14px,2vw,24px); }
+  .shot { position:relative; isolation:isolate; overflow:hidden; border-radius:var(--radius); background:#090e17; color:#fff; text-decoration:none; }
+  .shot:focus-visible { outline:3px solid var(--brand); outline-offset:4px; }
+  .shot img { width:100%; aspect-ratio:1.49; height:auto; object-fit:cover; display:block; }
+  .shot::after { content:""; position:absolute; inset:42% 0 0; background:linear-gradient(transparent,rgba(3,8,17,.9)); }
+  .name,.arrow { position:absolute; bottom:clamp(18px,2vw,28px); z-index:1; }
+  .name { display:grid; left:clamp(18px,2vw,28px); gap:5px; color:white; }
+  .name strong { font-size:clamp(1.25rem,2vw,1.625rem); line-height:1.15; letter-spacing:-.02em; }
+  .name small { color:#e0e6f5; font-size:.875rem; }
+  .arrow { right:clamp(18px,2vw,28px); border:1px solid #ffffff88; color:white; width:40px; height:40px; border-radius:50%; display:grid; place-items:center; font-size:1.3rem; }
+  .shot:is(:hover,:focus-visible) .arrow { background:#fff; color:#090e17; }
+  .hubble p.credits { margin:12px 0 0; font-size:.82rem; }
+  @media(max-width:720px) { .shots { grid-template-columns:1fr; } }
+  @media(prefers-reduced-motion:no-preference) { .shot img { transition:transform .45s ease; } .shot:hover img { transform:scale(1.035); } }
+</style>

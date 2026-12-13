@@ -48,7 +48,7 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
 
         <section id="run">
           <h2>Run a local thumbnail server</h2>
-          <p>Use Node.js 24 and Git in a new folder. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/image-endpoints">example project</a> includes PureJsImage 0.21.0 and three local servers. These commands start Express.</p>
+          <p>Use Node.js 24 and Git in a new folder. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/image-endpoints">example project</a> includes PureJsImage 0.22.0 and three local servers. These commands start Express.</p>
           <RecipeCode id="endpoint-setup" label="Terminal 1" code={setup} />
           <p>All three servers use port 3000. Stop the first one before trying another.</p>
           <div class="table-wrap"><table>
@@ -67,7 +67,7 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
 
         <section id="handler">
           <h2>Limit the upload before decoding</h2>
-          <p>To add this endpoint to an existing app, install <code>purejsimage@0.21.0</code>. Copy <code>thumbnail.ts</code> and the entry point for <a href="#express">Express</a>, <a href="#nextjs">Next.js</a> or <a href="#workers">Cloudflare Workers</a>.</p>
+          <p>To add this endpoint to an existing app, install <code>purejsimage@0.22.0</code>. Copy <code>thumbnail.ts</code> and the entry point for <a href="#express">Express</a>, <a href="#nextjs">Next.js</a> or <a href="#workers">Cloudflare Workers</a>.</p>
           <p>Each server uses <code>thumbnail.ts</code>. The handler checks <code>Content-Length</code> before allocating space, then counts bytes as they arrive. Without a length it reserves 2 MB and stops at the first chunk that would overflow the buffer.</p>
           <p>A small JPEG can expand to millions of pixels. The separate pixel limit applies to the original dimensions. The decoder and encoder need additional memory, especially for progressive JPEGs and <a href="/blog/sideways-phone-photos/">phone photos that need rotation</a>.</p>
           <details>

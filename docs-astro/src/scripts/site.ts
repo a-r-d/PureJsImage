@@ -150,10 +150,9 @@ export const initializeSite = () => {
   const syncCodeRegions = () => {
     document.querySelectorAll<HTMLElement>('.container pre, .code-window pre').forEach((block) => {
       block.dataset.scrollRegion = 'code'
-      const windowHost = block.closest('.code-window')
-      const cueHost = windowHost instanceof HTMLElement ? windowHost : block
-      let cue = cueHost.querySelector<HTMLElement>(':scope > [data-scroll-cue]')
-      if (!cue) {
+      const previous = block.previousElementSibling
+      let cue = previous instanceof HTMLElement ? previous : null
+      if (!cue?.hasAttribute('data-scroll-cue')) {
         cue = document.createElement('p')
         cue.className = 'table-scroll-cue'
         cue.dataset.scrollCue = ''

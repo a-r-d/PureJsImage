@@ -28,7 +28,7 @@ The baseline is [PureJsImage 0.21.0](https://github.com/a-r-d/PureJsImage/tree/v
 application code or a combination of operations. **Partial** means an option,
 algorithm or part of the workflow differs. **Gap** means there is no matching
 operation. None of these labels promises identical files or pixel values.
-[Unreleased helpers](#unreleased-helpers) are listed separately.
+[Helpers added in 0.22.0](#helpers-added-in-0220) are listed separately.
 
 Jump to [formats](#formats-frames-and-metadata), [pixels](#bitmap-and-pixel-access),
 [geometry](#geometry), [color and effects](#color-and-effects),
@@ -246,10 +246,10 @@ expect binary perceptual hashes for distance comparisons. Jimp 2.x changed
 the hash calculation and comparison of encoded strings. Avoid mixing
 versions in the same index. See [Jimp's hash migration instructions](https://jimp-dev.github.io/jimp/guides/migrate-to-v2/#hashes).
 
-## Unreleased helpers
+## Helpers added in 0.22.0
 
-These features are in the development checkout and are excluded from the
-0.21.0 comparison.
+Install `purejsimage@0.22.0` to use these helpers. The tables above compare
+Jimp with PureJsImage 0.21.0.
 
 - [`purejsimage/similarity`](../src/similarity.ts) adds `perceptualHash` and
   `hammingDistance`. [Compare two JPEGs](https://purejsimage.com/guides/find-duplicate-images/)
@@ -296,7 +296,7 @@ These features are in the development checkout and are excluded from the
 
 ### Masks and rounded corners
 
-In the development checkout, use `mask` on straight RGBA8 pixels with a
+In 0.22.0, use `mask` on straight RGBA8 pixels with a
 separate mask buffer. The mask clips to the overlap and leaves other pixels
 unchanged. Choose the channel explicitly when moving between Jimp versions.
 

@@ -15,7 +15,7 @@ deno task test
 deno task sample`
 
 const imports = `{
-  "imports": { "purejsimage": "npm:purejsimage@0.21.0" }
+  "imports": { "purejsimage": "npm:purejsimage@0.22.0" }
 }`
 
 const upload = `PHOTO_ID=$(deno eval 'console.log(crypto.randomUUID())')
@@ -57,7 +57,7 @@ curl -fsS -X POST -H "apikey: $PUBLISHABLE_KEY" \\
 
         <section id="run">
           <h2>Try it in Deno</h2>
-          <p>Start with Git and Deno 2.9.9 in an empty folder. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/deno-supabase">example</a> uses PureJsImage 0.21.0 from npm. The tests run local versions of the Auth and Storage endpoints with fake credentials. You can run them without a Supabase account or FFI permission.</p>
+          <p>Start with Git and Deno 2.9.9 in an empty folder. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/deno-supabase">example</a> uses PureJsImage 0.22.0 from npm. The tests run local versions of the Auth and Storage endpoints with fake credentials. You can run them without a Supabase account or FFI permission.</p>
           <RecipeCode id="deno-setup" label="Terminal" code={setup} />
           <p>Open <code>.output/thumb.jpg</code> and <code>.output/web.jpg</code>. Here are the results from our <a href="/assets/readme/whole-slide-viewer.jpg">1400 × 864 sample photo</a> in Deno.</p>
           <div class="table-wrap"><table>

@@ -50,7 +50,7 @@ export default {
 
         <section id="run">
           <h2>Run the build with a sample photo</h2>
-          <p>Use Node.js 24.16 or later and Git in a new directory. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/webpack-jpeg-budget">example project</a> uses webpack 5.113.0, minimizer-webpack-plugin 5.16.1 and PureJsImage 0.21.0.</p>
+          <p>Use Node.js 24.16 or later and Git in a new directory. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/webpack-jpeg-budget">example project</a> uses webpack 5.113.0, minimizer-webpack-plugin 5.16.1 and PureJsImage 0.22.0.</p>
           <RecipeCode id="webpack-setup" label="Terminal" code={setup} />
           <p>Our <a href="/assets/readme/whole-slide-viewer.jpg">sample photo</a> went from 231,879 bytes to <strong>146,786 bytes</strong>. Both images display at 1400 × 864 pixels. Open <code>dist/photo.jpg</code> and compare it with the original.</p>
           <p>Try <code>npm run build -- 100000</code> in the same directory. The smaller budget produces a build error for <code>photo.jpg</code> with the message <code>No output fit maxBytes=100000 in 10 attempts</code>. A failed build can leave the previous file in <code>dist</code>. Deploy only when the build succeeds.</p>
@@ -63,7 +63,7 @@ export default {
         <section id="config">
           <h2>Add the minimizer to an existing build</h2>
           <p>In a webpack 5 project with a TypeScript config, install these two build dependencies. Copy <code>jpeg-budget.ts</code> beside your config file.</p>
-          <RecipeCode id="webpack-install" label="Terminal" code="npm install --save-dev purejsimage@0.21.0 minimizer-webpack-plugin@5.16.1" />
+          <RecipeCode id="webpack-install" label="Terminal" code="npm install --save-dev purejsimage@0.22.0 minimizer-webpack-plugin@5.16.1" />
           <RecipeCode id="webpack-budget" label="jpeg-budget.ts" code={budget} />
           <p>Merge the following settings into your config. Keep your existing entry points and output filenames. If you already have an <a href="https://webpack.js.org/guides/asset-modules/">asset rule</a> that emits JPEG files, keep that rule and skip the one below.</p>
           <RecipeCode id="webpack-config" label="webpack.config.ts" code={config} />

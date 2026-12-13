@@ -1,0 +1,95 @@
+---
+import curve from '../../../../examples/tess-light-curve/curve.ts?raw'
+import preview from '../../../../examples/tess-light-curve/preview.svg?url'
+import transit from '../../../../examples/tess-light-curve/transit.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const starter = 'https://github.com/a-r-d/PureJsImage/tree/main/examples/tess-light-curve'
+const observation =
+  'https://mast.stsci.edu/api/v0.1/Download/file?uri=mast:TESS/product/tess2018206045859-s0001-0000000261136679-0120-s_lc.fits'
+---
+
+<SiteLayout title="Plot a NASA TESS light curve in JavaScript | PureJsImage"
+  description="Read a FITS table in Node.js and plot five transits of Pi Mensae c. Run the TypeScript example or explore the light curve in your browser."
+  canonical="https://purejsimage.com/blog/tess-light-curve/" current="blog/">
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/blog/">PureJsImage blog</a> · Astronomy</p>
+      <h1>Plot an exoplanet transit from NASA TESS data in JavaScript</h1>
+      <p class="page-lede">When Pi Mensae c passes in front of its star, the star looks about 0.03% dimmer. Here’s how to see that dip in 28 days of telescope measurements.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="TESS light curve">
+        <div class="nav-group">
+          <strong>On this page</strong>
+          <a href="#run">Make the chart</a>
+          <a href="#table">Read the FITS table</a>
+          <a href="#fold">Align the crossings</a>
+          <a href="#check">Check the result</a>
+          <a href="#source">Data and timing</a>
+        </div>
+      </nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Open the first table in the TESS light curve file with <code>openFits()</code>. Keep the time and brightness from each usable row together, then plot each measurement against the time from the nearest predicted transit. This puts five crossings on the same graph.</p>
+        </section>
+        <figure>
+          <a href="/astronomy/tess/" aria-label="Explore the Pi Mensae light curve in the browser">
+            <img src={preview} width="800" height="440" alt="Five crossings aligned at hour zero. The green line dips to about 300 parts per million below the usual brightness." />
+          </a>
+          <figcaption>Blue dots show individual measurements. The green line shows the median in each ten-minute interval. <a href="/astronomy/tess/">Explore the original 28 days and the aligned crossings</a>.</figcaption>
+        </figure>
+        <section id="run">
+          <h2>Make the chart in Node.js</h2>
+          <p>Copy the <a href={starter}>starter folder</a> and run <code>npm install</code> followed by <code>npm start</code> inside it with Node.js 24. The script downloads a 1.2 MB <a href="/fixtures/tess/pi-mensae.fits.gz" download>compressed FITS file</a> and writes <code>transit.svg</code>. Open it in a browser.</p>
+          <p>You can also save the two files below in an empty folder. Node.js 24 runs the TypeScript directly.</p>
+          <RecipeCode id="tess-script" label="transit.ts" code={transit} />
+          <details>
+            <summary>Copy curve.ts for the calculations and SVG drawing</summary>
+            <RecipeCode id="tess-curve" label="curve.ts" code={curve} />
+          </details>
+          <RecipeCode id="tess-run" label="Terminal" code={'npm install purejsimage@0.22.0\nnpm pkg set type=module\nnode transit.ts'} />
+        </section>
+        <section id="table">
+          <h2>Read the FITS table</h2>
+          <p>This file holds a light curve, a record of how the brightness of a star changes over time. Its first header describes the observation. The measurements are in the next section, a binary table called <code>LIGHTCURVE</code>. That’s why the script calls <code>openTable(1)</code>.</p>
+          <ul>
+            <li><code>TIME</code> measures days since Barycentric Julian Date (BJD) 2457000.</li>
+            <li><code>PDCSAP_FLUX</code> measures brightness in electrons per second after corrections for instrumental effects.</li>
+            <li><code>QUALITY</code> records flags for each measurement. We use a conservative filter and keep only rows with zero flags and finite time and brightness.</li>
+          </ul>
+          <p>Some rows have a time but no corrected flux. Filtering the columns separately can pair a brightness with the wrong time. Read the columns together and discard whole rows. The <a href="https://spacetelescope.github.io/notebooks/notebooks/MAST/TESS/beginner_how_to_use_lc/beginner_how_to_use_lc.html">MAST light curve guide</a> explains the other columns.</p>
+        </section>
+        <section id="fold">
+          <h2>Align five crossings</h2>
+          <p>Pi Mensae c completes an orbit in about 6.2679 days. One predicted crossing was centered at BJD 2458325.504. Subtract the file’s 2457000 offset to get 1325.504 in the same units as <code>TIME</code>.</p>
+          <RecipeCode id="tess-fold" label="From curve.ts" code={`const days = time - 1325.504
+const hours = 24 * (days - Math.round(days / 6.2679) * 6.2679)`} />
+          <p>Rounding selects the nearest orbit. A measurement an hour before any of the five crossings now lands at −1 hour. Astronomers call this <strong>phase folding</strong>.</p>
+          <p>We take the median brightness across all usable rows before zooming in to six hours on either side. Dividing each measurement by that median, subtracting one and multiplying by a million gives the change in parts per million (ppm).</p>
+        </section>
+        <section id="check">
+          <h2>Check the result</h2>
+          <p>Of 20,076 rows, 18,264 pass the filter and 1,748 fall within the twelve-hour window. The plot shows points between −750 and +750 ppm. The calculations include points beyond those bounds.</p>
+          <p>Within one hour of the predicted center on either side, the median is <strong>−306 ppm</strong>. That’s 0.0306% below the full series median. The timing comes from a published orbit, so this exercise illustrates a known planet.</p>
+          <p>Try switching to <strong>Aperture flux</strong> in the <a href="/astronomy/tess/">interactive chart</a> to see how the result changes before the instrument corrections. Use <strong>All 28 days</strong> to find the gaps in the observations.</p>
+        </section>
+        <section id="source">
+          <h2>Data and timing</h2>
+          <p>NASA’s Transiting Exoplanet Survey Satellite (TESS) observed Pi Mensae, TIC 261136679, in Sector 1. The Science Processing Operations Center processed the <a href={observation}>observation archived at MAST</a>. Funding for the TESS mission is provided by the NASA Explorer Program.</p>
+          <p>The orbital period and reference time come from <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6662726/#T1">Huang et al., Table 1</a>. To try another target, check its time offset, column names and published orbit first.</p>
+          <p><a href="/scientific/fits/#tables">Read more FITS table examples</a> · <a href="/astronomy/">Explore Hubble images</a></p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+
+<style>
+  figure { margin: 1.5rem 0; }
+  figure img { display: block; width: 100%; height: auto; }
+  figcaption { color: var(--text-soft); font-size: .94rem; margin-top: .7rem; }
+  summary { cursor: pointer; font-weight: 600; }
+</style>

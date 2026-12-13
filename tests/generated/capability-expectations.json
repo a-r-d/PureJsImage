@@ -593,13 +593,64 @@
       "version": "1.0.0",
       "format": "FITS",
       "packageExport": "purejsimage/scientific/readers/fits",
-      "extensions": ["fits", "fit", "fts"],
+      "extensions": ["fits", "fit", "fts", "fz", "gz"],
       "mediaTypes": ["application/fits", "image/fits"],
       "resourceModel": "single",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "evidence": ["tests/fits.test.ts"],
-      "fixtures": ["tests/fits.test.ts"]
+      "evidence": [
+        "tests/fits.test.ts",
+        "tests/fits-compression.test.ts",
+        "tests/fits-tiles.test.ts",
+        "tests/fits-tables.test.ts",
+        "tests/fits-writer.test.ts",
+        "browser-tests/astronomy-formats.pw.ts",
+        "browser-tests/scientific.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/astro-tiles/astropy.fits.fz",
+        "tests/fixtures/fits/tables.fits",
+        "benchmark/fits/SOURCES.md"
+      ]
+    },
+    {
+      "id": "purejsimage/asdf",
+      "version": "1.0.0",
+      "format": "ASDF",
+      "packageExport": "purejsimage/scientific/readers/asdf",
+      "extensions": ["asdf"],
+      "mediaTypes": ["application/x-asdf"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "evidence": ["tests/asdf-reader.test.ts", "browser-tests/astronomy-formats.pw.ts"],
+      "fixtures": ["tests/fixtures/asdf/observations.asdf"]
+    },
+    {
+      "id": "purejsimage/xisf",
+      "version": "1.0.0",
+      "format": "XISF",
+      "packageExport": "purejsimage/scientific/readers/xisf",
+      "extensions": ["xisf"],
+      "mediaTypes": ["application/x-xisf"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": ["tests/xisf.test.ts", "browser-tests/astronomy-formats.pw.ts"],
+      "fixtures": ["tests/fixtures/xisf/uint16-rgb-zlib.xisf"]
+    },
+    {
+      "id": "purejsimage/astro-zarr",
+      "version": "1.0.0",
+      "format": "Astronomy Zarr",
+      "packageExport": "purejsimage/scientific/readers/astro-zarr",
+      "extensions": ["zarr"],
+      "mediaTypes": ["application/x-zarr"],
+      "resourceModel": "directory-like",
+      "datasetKinds": ["image", "volume", "spectrum-image"],
+      "directRangeReads": true,
+      "evidence": ["tests/astro-zarr.test.ts", "browser-tests/astronomy-formats.pw.ts"],
+      "fixtures": ["tests/fixtures/astro-zarr/equatorial.zarr/zarr.json"]
     },
     {
       "id": "purejsimage/mrc",

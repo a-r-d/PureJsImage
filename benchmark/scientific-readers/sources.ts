@@ -1,8 +1,8 @@
 import { throwIfAborted } from '../../src/abort.ts'
-import type { SourceIdentity } from '../../src/source-identity-contract.ts'
-import { imageSourceIdentity } from '../../src/source-identity-contract.ts'
 import type { ImageSource, ImageSourceReadOptions } from '../../src/source.ts'
 import { sourceSessionEnd, sourceSessionStart } from '../../src/source.ts'
+import type { SourceIdentity } from '../../src/source-identity-contract.ts'
+import { imageSourceIdentity } from '../../src/source-identity-contract.ts'
 import type { PreparedFixture, PreparedResource, ResourceSourceRunMetrics } from './types.ts'
 
 export interface SourceReadSnapshot {
@@ -319,6 +319,27 @@ export const createInstrumentedResourceSet = (options: {
   }
 }
 
+/** Count unique payload bytes read within this phase, including rereads of earlier phases. */
+export const payloadBytesRead = (
+  current: SourceReadSnapshot,
+  payloadRanges: readonly (readonly [number, number])[],
+  previous?: SourceReadSnapshot,
+): number => {
+  const intervals = previous
+    ? current.intervals.slice(previous.intervals.length)
+    : current.intervals
+  const payloadIntersections: (readonly [number, number])[] = []
+  for (const [start, end] of payloadRanges) {
+    for (const [readStart, readEnd] of intervals) {
+      const intersectionStart = Math.max(start, readStart)
+      const intersectionEnd = Math.min(end, readEnd)
+      if (intersectionEnd > intersectionStart)
+        payloadIntersections.push([intersectionStart, intersectionEnd])
+    }
+  }
+  return intervalUnion(payloadIntersections)
+}
+
 export const resourceRunMetrics = (
   resource: InstrumentedResource,
   payloadRanges: readonly (readonly [number, number])[],
@@ -328,15 +349,6 @@ export const resourceRunMetrics = (
     current.uniqueSourceBytesTouched === 0
       ? null
       : current.requestedBytes / current.uniqueSourceBytesTouched
-  const payloadIntersections: (readonly [number, number])[] = []
-  for (const [start, end] of payloadRanges) {
-    for (const [readStart, readEnd] of current.intervals) {
-      const intersectionStart = Math.max(start, readStart)
-      const intersectionEnd = Math.min(end, readEnd)
-      if (intersectionEnd > intersectionStart)
-        payloadIntersections.push([intersectionStart, intersectionEnd])
-    }
-  }
   return Object.freeze({
     resourceId: resource.prepared.id,
     name: resource.prepared.name,
@@ -348,6 +360,6 @@ export const resourceRunMetrics = (
     largestIndividualReadBytes: current.largestIndividualReadBytes,
     overfetchRatio,
     completeSourceRead: current.uniqueSourceBytesTouched >= resource.prepared.sizeBytes,
-    payloadBytesRead: intervalUnion(payloadIntersections),
+    payloadBytesRead: payloadBytesRead(current, payloadRanges),
   })
 }

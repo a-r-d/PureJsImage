@@ -1,0 +1,141 @@
+---
+import { allCodecs } from '../../../../src/codec-entries/all.ts'
+import { createImageLibrary } from '../../../../src/index.ts'
+import ToolLayout from '../../layouts/ToolLayout.astro'
+import { height, landscape, width } from '../../scripts/browser-image-sample.ts'
+
+// Encode once at build time. A browser can display a format it cannot export.
+const image = createImageLibrary(allCodecs).fromRaw(new Uint8Array(landscape().buffer), {
+  format: 'rgba8',
+  width,
+  height,
+})
+const formats = [
+  { name: 'JPEG', mime: 'image/jpeg', output: image.jpeg() },
+  { name: 'PNG', mime: 'image/png', output: image.png() },
+  { name: 'WebP', mime: 'image/webp', output: image.webp() },
+  { name: 'AVIF', mime: 'image/avif', output: image.avif() },
+  { name: 'JPEG XL', mime: 'image/jxl', output: image.jpegxl() },
+  { name: 'GIF', mime: 'image/gif', output: image.gif() },
+  { name: 'BMP', mime: 'image/bmp', output: image.bmp() },
+  { name: 'TIFF', mime: 'image/tiff', output: image.tiff() },
+]
+const samples = await Promise.all(
+  formats.map(async ({ name, mime, output }) => ({
+    name,
+    mime,
+    src: `data:${mime};base64,${(await output.toBuffer()).toString('base64')}`,
+  })),
+)
+---
+<ToolLayout slug="browser-image-test">
+  <section class="tool-card" aria-labelledby="test-label">
+    <div class="toolbar">
+      <div>
+        <h2 id="test-label">This browser</h2>
+        <p id="test-status" role="status">Checking {samples.length} formats…</p>
+      </div>
+      <div class="actions">
+        <button id="test-again" type="button" class="tool-btn" disabled>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7" /></svg>
+          Run again
+        </button>
+        <button id="copy-results" type="button" class="tool-btn primary" disabled>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></svg>
+          Copy results
+        </button>
+      </div>
+    </div>
+    <noscript>Enable JavaScript to run the image tests in this browser.</noscript>
+    <p id="copy-status" role="status"></p>
+    <textarea id="manual-copy" aria-label="Test results to copy" rows="10" readonly hidden></textarea>
+    <table id="image-results" aria-labelledby="test-label">
+      <thead>
+        <tr><th scope="col">Format</th><th scope="col">Image decode</th><th scope="col">Canvas export</th></tr>
+      </thead>
+      <tbody>
+        {samples.map(({ name, mime, src }) => (
+          <tr data-mime={mime}>
+            <th scope="row"><strong>{name}</strong><code>{mime}</code></th>
+            <td>
+              <div class="preview">
+                <span class="frame" aria-hidden="true">
+                  <img width={width} height={height} alt="" data-sample={src} hidden />
+                </span>
+                <span data-decode>Testing…</span>
+              </div>
+            </td>
+            <td>
+              <span data-export>Testing…</span>
+              <a download hidden></a>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <p class="hint"><strong>PNG fallback</strong> means Canvas returned a PNG when asked for another format. Select a file size to download the actual output.</p>
+  </section>
+  <section class="method" aria-labelledby="method-label">
+    <h2 id="method-label">How the test works</h2>
+    <p>PureJsImage created the eight samples when we built this page. Your browser tries to decode each one as an HTML image and checks for a 32 × 24 pixel landscape.</p>
+    <p>For each export, the test puts the original pixels on a fresh canvas and calls <code>toBlob()</code>. It checks the file signature and MIME type before counting a match. The results stay in this tab.</p>
+    <p>This checks one still image per format. Animation, HDR, transparency and large files can give different results.</p>
+  </section>
+</ToolLayout>
+
+<script>
+  import { testBrowserImages } from '../../scripts/browser-image-test.ts'
+  testBrowserImages()
+</script>
+
+<style>
+  .tool-card { --space: clamp(14px, 3vw, 26px); overflow: hidden; }
+  .toolbar, .actions, .preview { display: flex; align-items: center; gap: 10px; }
+  .toolbar { justify-content: space-between; flex-wrap: wrap; padding: var(--space); gap: 16px; }
+  .actions { flex-wrap: wrap; }
+  .actions svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .actions button:disabled { cursor: wait; opacity: .65; }
+  h2 { font-size: 22px; line-height: 1.3; letter-spacing: -.035em; margin: 0; }
+  p, noscript { margin: 0; color: var(--text-soft); }
+  #test-status { margin-top: 4px; font-size: 15px; }
+  #copy-status:not(:empty), noscript, textarea { margin: 0 var(--space) 16px; }
+  textarea { width: calc(100% - 2 * var(--space)); background: var(--surface-soft); color: var(--text); padding: 12px; border: 1px solid var(--line-strong); border-radius: 10px; }
+  table { table-layout: fixed; font-size: 15px; line-height: 1.4; }
+  th, td { padding: 12px var(--space); vertical-align: middle; }
+  th:first-child { width: 28%; }
+  tbody th { background: transparent; font-size: inherit; text-transform: none; letter-spacing: normal; }
+  tbody tr:last-child th { border: 0; }
+  code, a, textarea { font: 13px/1.5 var(--font-mono); }
+  th code { display: block; color: var(--text-soft); margin-top: 2px; }
+  a:not([hidden]) { display: block; width: fit-content; margin-top: 2px; }
+  .frame { display: grid; flex-shrink: 0; width: 48px; aspect-ratio: 4 / 3; background: var(--surface-soft); border-radius: 5px; overflow: hidden; }
+  .frame img { width: 100%; height: 100%; image-rendering: pixelated; }
+  .frame:has([hidden])::after { content: "×"; align-self: center; text-align: center; }
+  td span { font-weight: 650; }
+  [data-good="true"] { color: color-mix(in srgb, var(--lime-strong) 58%, var(--text)); }
+  [data-good="true"]::before { content: "✓ "; }
+  [data-good="false"] { color: var(--text-soft); }
+  .hint { padding: var(--space); border-top: 1px solid var(--line); font-size: 14px; }
+  .hint strong { color: var(--text); }
+  .method { max-width: 76ch; margin-top: 32px; }
+  .method p { margin-top: 10px; }
+  @media (max-width: 640px) {
+    th, td { padding: 12px 6px; }
+    th:first-child { padding-left: 12px; }
+    td:last-child { padding-right: 12px; }
+    table { font-size: 14px; }
+    .preview { gap: 4px; flex-wrap: wrap; }
+    .frame { width: 36px; }
+    th code { display: none; }
+    a { font-size: 12px; overflow-wrap: anywhere; text-wrap: balance; }
+    .actions { gap: 6px; }
+    .actions button { padding-inline: 10px; }
+  }
+  @media (max-width: 430px) {
+    .preview { flex-direction: column; align-items: flex-start; }
+  }
+  @media (max-width: 375px) {
+    .actions svg { display: none; }
+    .actions button { font-size: 13px; }
+  }
+</style>
