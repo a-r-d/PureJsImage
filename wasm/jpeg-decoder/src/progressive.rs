@@ -11,6 +11,9 @@ pub(super) struct Scan {
     low: u8,
     count: usize,
     eob: u32,
+    stride: usize,
+    minimum_mask: bool,
+    band: u64,
     across: [usize; COMPONENTS],
     down: [usize; COMPONENTS],
 }
@@ -24,6 +27,9 @@ impl Scan {
             low: 0,
             count: 0,
             eob: 0,
+            stride: 0,
+            minimum_mask: false,
+            band: 0,
             across: [0; COMPONENTS],
             down: [0; COMPONENTS],
         }
@@ -40,6 +46,8 @@ pub extern "C" fn jpeg_progressive_scan(
     count: usize,
     interval: u32,
     tolerant: u32,
+    stride: usize,
+    minimum_mask: u32,
 ) -> u32 {
     let s = scratch();
     s.state.initialized = false;
@@ -55,6 +63,10 @@ pub extern "C" fn jpeg_progressive_scan(
         || (high != 0 && high != low + 1)
         || interval > 65535
         || tolerant > 1
+        || !matches!(stride, 1 | 2 | 4 | 8)
+        || minimum_mask > 1
+        || (minimum_mask != 0 && (start == 0 || stride == BLOCK))
+        || (stride < BLOCK && start != 0 && high == 0 && low >= 6 && minimum_mask == 0)
     {
         return ERROR_CONFIGURATION;
     }
@@ -63,6 +75,9 @@ pub extern "C" fn jpeg_progressive_scan(
         end: end as usize,
         high: high as u8,
         low: low as u8,
+        stride,
+        minimum_mask: minimum_mask != 0,
+        band: (u64::MAX << start) & (u64::MAX >> (63 - end)),
         count,
         ..Default::default()
     };
@@ -86,7 +101,7 @@ pub extern "C" fn jpeg_progressive_scan(
         return ERROR_CONFIGURATION;
     }
     #[cfg(all(target_arch = "wasm32", feature = "simd"))]
-    if scan.high != 0 && scan.end - scan.start >= 16 {
+    if scan.stride == BLOCK && scan.high != 0 && scan.end - scan.start >= 16 {
         prepare_spectral_mask(&mut s.spectral_mask, scan);
     }
     s.scan = scan;
@@ -155,12 +170,66 @@ fn refinement_mask(block: &[i16], table: &[[u64; 16]; 16]) -> u64 {
     nonzero
 }
 
-fn decode_ac(s: &mut Scratch, block: &mut [i16], scan: Scan) -> Result<(), u32> {
+// A reduced IDCT uses only the upper-left square. Even a discarded AC
+// participates in run lengths and consumes a bit in every refinement.
+struct AcBlock<'a, const COMPACT: bool> {
+    values: &'a mut [i16],
+    stride: usize,
+    nonzero: u64,
+    minimum: u64,
+}
+
+impl<const COMPACT: bool> AcBlock<'_, COMPACT> {
+    #[inline(always)]
+    fn position(&self, k: usize) -> Option<usize> {
+        let n = ZIG_ZAG[k];
+        if !COMPACT {
+            return Some(n);
+        }
+        let (x, y) = (n % BLOCK, n / BLOCK);
+        (x.max(y) < self.stride).then_some(y * self.stride + x)
+    }
+
+    #[inline(always)]
+    fn store(&mut self, k: usize, value: i16) {
+        if COMPACT {
+            self.nonzero |= 1 << k;
+        }
+        if let Some(index) = self.position(k) {
+            self.values[index] = value;
+        } else if value == i16::MIN {
+            self.minimum |= 1 << k;
+        }
+    }
+
+    #[inline(always)]
+    fn refine(&mut self, s: &mut Scratch, k: usize, bit: i32) -> Result<(), u32> {
+        if let Some(index) = self.position(k) {
+            return correct(s, &mut self.values[index], bit);
+        }
+        // Only -32768 can overflow when a lower magnitude bit is added.
+        if read_bit(s)? != 0 && self.minimum & (1 << k) != 0 {
+            return Err(ERROR_ENTROPY);
+        }
+        Ok(())
+    }
+}
+
+fn decode_ac<const COMPACT: bool>(
+    s: &mut Scratch,
+    block: &mut AcBlock<COMPACT>,
+    scan: Scan,
+) -> Result<(), u32> {
     #[cfg(all(target_arch = "wasm32", feature = "simd"))]
-    let mut occupied = (scan.high != 0 && scan.end - scan.start >= 16)
-        .then(|| refinement_mask(block, &s.spectral_mask));
+    let full_mask = (!COMPACT && scan.high != 0 && scan.end - scan.start >= 16)
+        .then(|| refinement_mask(block.values, &s.spectral_mask));
     #[cfg(not(all(target_arch = "wasm32", feature = "simd")))]
-    let mut occupied: Option<u64> = None;
+    let full_mask = None;
+    let mut occupied = if COMPACT {
+        Some(block.nonzero & scan.band)
+    } else {
+        full_mask
+    };
     let bit = 1i32 << scan.low;
     let mut k = scan.start;
     if s.scan.eob == 0 {
@@ -181,7 +250,7 @@ fn decode_ac(s: &mut Scratch, block: &mut [i16], scan: Scan) -> Result<(), u32> 
                 if size > 10 || k > scan.end {
                     return Err(ERROR_ENTROPY);
                 }
-                block[ZIG_ZAG[k]] = narrow(receive_and_extend(s, size)? * bit)?;
+                block.store(k, narrow(receive_and_extend(s, size)? * bit)?);
                 k += 1;
                 continue;
             }
@@ -212,17 +281,13 @@ fn decode_ac(s: &mut Scratch, block: &mut [i16], scan: Scan) -> Result<(), u32> 
                         break;
                     }
                     zeros -= gap;
-                    let coefficient = ZIG_ZAG
-                        .get(next)
-                        .and_then(|&index| block.get_mut(index))
-                        .ok_or(ERROR_ENTROPY)?;
-                    correct(s, coefficient, bit)?;
+                    block.refine(s, next, bit)?;
                     *mask &= *mask - 1;
                     k = next + 1;
                 }
             } else {
                 while k <= scan.end {
-                    let coef = &mut block[ZIG_ZAG[k]];
+                    let coef = &mut block.values[ZIG_ZAG[k]];
                     if *coef != 0 {
                         correct(s, coef, bit)?;
                     } else if zeros == 0 {
@@ -240,7 +305,7 @@ fn decode_ac(s: &mut Scratch, block: &mut [i16], scan: Scan) -> Result<(), u32> 
                 if k > scan.end {
                     return Err(ERROR_ENTROPY);
                 }
-                block[ZIG_ZAG[k]] = new_value as i16;
+                block.store(k, new_value as i16);
                 k += 1;
             }
         }
@@ -249,13 +314,13 @@ fn decode_ac(s: &mut Scratch, block: &mut [i16], scan: Scan) -> Result<(), u32> 
         if let Some(mut mask) = occupied {
             while mask != 0 {
                 let k = mask.trailing_zeros() as usize;
-                correct(s, &mut block[ZIG_ZAG[k]], bit)?;
+                block.refine(s, k, bit)?;
                 mask &= mask - 1;
             }
         } else if scan.high != 0 {
             for &idx in &ZIG_ZAG[k..=scan.end] {
-                if block[idx] != 0 {
-                    correct(s, &mut block[idx], bit)?;
+                if block.values[idx] != 0 {
+                    correct(s, &mut block.values[idx], bit)?;
                 }
             }
         }
@@ -277,6 +342,24 @@ fn decode_dc(s: &mut Scratch, c: usize, dc: &mut i16, scan: Scan) -> Result<(), 
         s.state.predictors[c] = value;
     }
     Ok(())
+}
+
+// The mask plane follows the coefficients and may start at a two-byte
+// boundary. Keep the same alignment as the coefficient row.
+#[inline(always)]
+fn mask_at(words: &[i16]) -> u64 {
+    u64::from(words[0] as u16)
+        | (u64::from(words[1] as u16) << 16)
+        | (u64::from(words[2] as u16) << 32)
+        | (u64::from(words[3] as u16) << 48)
+}
+
+#[inline(always)]
+fn put_mask(words: &mut [i16], mask: u64) {
+    words[0] = mask as i16;
+    words[1] = (mask >> 16) as i16;
+    words[2] = (mask >> 32) as i16;
+    words[3] = (mask >> 48) as i16;
 }
 
 // Positive results count completed MCUs. A short batch asks for more input.
@@ -313,16 +396,24 @@ pub extern "C" fn jpeg_progressive_batch(
     }
     let mut starts = [0; COMPONENTS];
     let mut required = 0;
+    let block_length = scan.stride * scan.stride;
     for (c, start) in starts.iter_mut().enumerate().take(scan.count) {
         *start = required;
-        required += columns * scan.across[c] * scan.down[c] * 64;
+        required += columns * scan.across[c] * scan.down[c] * block_length;
     }
-    if required != values {
+    let mask_words = if scan.start != 0 && scan.stride < BLOCK {
+        columns * 4
+    } else {
+        0
+    };
+    if required + mask_words * (1 + usize::from(scan.minimum_mask)) != values {
         return -(ERROR_CAPACITY as i32);
     }
     // SAFETY: range, alignment and separation from the module, input, and
     // static scratch are checked above. JS cannot re-enter a synchronous batch.
     let tile = unsafe { core::slice::from_raw_parts_mut(row as *mut i16, values) };
+    let (tile, masks) = tile.split_at_mut(required);
+    let (nonzero, minimum) = masks.split_at_mut(mask_words);
     s.state.input_pointer = input;
     s.state.input_length = length;
     s.state.input_offset = 0;
@@ -344,16 +435,46 @@ pub extern "C" fn jpeg_progressive_batch(
             s.scan.eob = 0;
         }
         if scan.start != 0 {
-            if let Err(status) = decode_ac(s, &mut tile[x * 64..(x + 1) * 64], scan) {
+            let values = &mut tile[x * block_length..(x + 1) * block_length];
+            let result = if scan.stride == BLOCK {
+                let mut block = AcBlock::<false> {
+                    values,
+                    stride: BLOCK,
+                    nonzero: 0,
+                    minimum: 0,
+                };
+                decode_ac(s, &mut block, scan)
+            } else {
+                let flags = &mut nonzero[4 * x..];
+                let mut block = AcBlock::<true> {
+                    values,
+                    stride: scan.stride,
+                    nonzero: mask_at(flags),
+                    minimum: if scan.minimum_mask {
+                        mask_at(&minimum[4 * x..])
+                    } else {
+                        0
+                    },
+                };
+                let result = decode_ac(s, &mut block, scan);
+                put_mask(flags, block.nonzero);
+                if scan.minimum_mask {
+                    put_mask(&mut minimum[4 * x..], block.minimum);
+                }
+                result
+            };
+            if let Err(status) = result {
                 return -(status as i32);
             }
         } else {
             for (c, &start) in starts.iter().enumerate().take(scan.count) {
                 let h = scan.across[c];
                 for by in 0..scan.down[c] {
-                    let base = start + (by * columns + x) * h * 64;
+                    let base = start + (by * columns + x) * h * block_length;
                     for bx in 0..h {
-                        if let Err(status) = decode_dc(s, c, &mut tile[base + bx * 64], scan) {
+                        if let Err(status) =
+                            decode_dc(s, c, &mut tile[base + bx * block_length], scan)
+                        {
                             return -(status as i32);
                         }
                     }
@@ -378,7 +499,8 @@ pub(super) fn reconstruct(s: &mut Scratch, buffer: usize) -> Result<(), u32> {
             s.state.input_length / 2,
         )
     };
-    let mut blocks = values.chunks_exact(64);
+    let stride = s.state.coefficient_stride;
+    let mut blocks = values.chunks_exact(stride * stride);
     for c in 0..COMPONENTS {
         let columns = s.state.plane_widths[c] / size;
         let rows = s.state.plane_core_heights[c] / size;
@@ -387,7 +509,7 @@ pub(super) fn reconstruct(s: &mut Scratch, buffer: usize) -> Result<(), u32> {
                 let block = blocks.next().ok_or(ERROR_CAPACITY)?;
                 for v in 0..size {
                     for u in 0..size {
-                        s.coefficients[8 * v + u] = i32::from(block[8 * v + u]);
+                        s.coefficients[8 * v + u] = i32::from(block[stride * v + u]);
                     }
                 }
                 inverse_dct(s, c, buffer, x, y, true);

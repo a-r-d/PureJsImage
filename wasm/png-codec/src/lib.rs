@@ -263,6 +263,34 @@ fn paeth_rgba(filtered: &[u8], previous: &[u8], output: &mut [u8]) {
     }
 }
 
+// Advance the three independent RGB histories together in one pass.
+fn paeth_rgb(filtered: &[u8], previous: &[u8], output: &mut [u8]) {
+    let mut left = [0_u8; 3];
+    let mut corner = [0_u8; 3];
+    for ((src, top), dest) in filtered
+        .chunks_exact(3)
+        .zip(previous.chunks_exact(3))
+        .zip(output.chunks_exact_mut(3))
+    {
+        for c in 0..3 {
+            let above = top[c];
+            // Relative to the corner, the prediction is a + b. The distances
+            // to left and above are |b| and |a|. Ties favor left, then above.
+            let a = i32::from(left[c]) - i32::from(corner[c]);
+            let b = i32::from(above) - i32::from(corner[c]);
+            let nearest = if b.abs() <= a.abs() { left[c] } else { above };
+            let prediction = if (a + b).abs() < a.abs().min(b.abs()) {
+                corner[c]
+            } else {
+                nearest
+            };
+            left[c] = src[c].wrapping_add(prediction);
+            corner[c] = above;
+            dest[c] = left[c];
+        }
+    }
+}
+
 fn unfilter_row(
     filter: u8,
     filtered: &[u8],
@@ -291,6 +319,21 @@ fn unfilter_row(
             }
         }
         4 => {
+            if bytes_per_pixel == 3 && filtered.len() % 3 == 0 {
+                // A zero residual row reconstructs the previous row by
+                // induction: left starts equal to the corner and stays equal.
+                let (words, tail) = filtered.as_chunks::<8>();
+                if words.iter().all(|word| *word == [0; 8]) && tail.iter().all(|&byte| byte == 0) {
+                    copy_bytes(previous, output);
+                    return;
+                }
+                // A zero run near the start suggests a sparse row. The
+                // per-lane loop below can skip most distance comparisons.
+                if !words.iter().take(6).any(|word| *word == [0; 8]) {
+                    paeth_rgb(filtered, previous, output);
+                    return;
+                }
+            }
             #[cfg(feature = "simd")]
             if bytes_per_pixel == 4 && filtered.len() % 4 == 0 {
                 paeth_rgba(filtered, previous, output);

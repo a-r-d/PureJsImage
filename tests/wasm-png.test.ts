@@ -683,6 +683,53 @@ describe('Rust/WASM PNG accelerator', () => {
   )
 
   it.each(artifactCases)(
+    'resolves RGB Paeth ties independently across a $kind block boundary',
+    async ({ kind, url }) => {
+      // At pixel two, red ties above with the corner, green ties left with
+      // the corner, and blue strictly prefers the corner. All three wrap.
+      const top = Uint8Array.of(100, 100, 128, 120, 90, 255)
+      const bottom = Uint8Array.of(90, 120, 0, 0, 1, 127)
+      const rows = new Uint8Array(33 * 7)
+      rows.set(top, 31 * 7 + 1)
+      rows.set(filteredRow(bottom, top, 3, 4), 32 * 7)
+      const input = pngFromScanlines(2, 33, 8, 2, rows)
+      let calls = 0
+      const codec = acceleratedWithArtifact(kind, url, 'decode', undefined, () => {
+        calls += 1
+      })
+      const guarded = singleUseIdatSource(input)
+      const decoder = await codec.createDecoder?.(guarded.source, defaultImageLimits)
+      if (!decoder) throw new Error('Missing PNG decoder')
+      const actual = await decoderPixels(decoder)
+      expect(calls).toBeGreaterThanOrEqual(2)
+      expect(guarded.idatReads()).toBe(1)
+      expect(actual.data.subarray(-6)).toEqual(bottom)
+      expect(actual).toEqual(await decode(pngCodec, input))
+    },
+  )
+
+  it.each(artifactCases)(
+    'checks the entire $kind RGB Paeth residual before copying the previous row',
+    async ({ kind, url }) => {
+      const width = 17
+      const stride = 3 * width + 1
+      const rows = new Uint8Array(3 * stride)
+      rows.set(sourceRow(width, 0, rgbFormat), 1)
+      rows[stride] = 4
+      rows[2 * stride] = 4
+      // The last residual sits beyond both the zero prefix and the last full word.
+      rows[3 * stride - 1] = 1
+      const input = pngFromScanlines(width, 3, 8, 2, rows)
+      let calls = 0
+      const codec = acceleratedWithArtifact(kind, url, 'decode', undefined, () => {
+        calls += 1
+      })
+      expect(await decode(codec, input)).toEqual(await decode(pngCodec, input))
+      expect(calls).toBeGreaterThan(0)
+    },
+  )
+
+  it.each(artifactCases)(
     'keeps wide mixed-filter rows exact after a consumer edits a yielded $kind block',
     async ({ kind, url }) => {
       const width = 8191
@@ -715,7 +762,7 @@ describe('Rust/WASM PNG accelerator', () => {
         ).toBe(true)
         block.data.fill(0xa5)
       }
-      expect(heights).toEqual([32, 3])
+      expect(heights).toEqual(expected.blockHeights)
     },
   )
 

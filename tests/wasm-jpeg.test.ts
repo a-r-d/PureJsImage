@@ -11,6 +11,7 @@ import { accelerateJpegCodec, type JpegDecodeAcceleration, jpegCodec } from '../
 import { decodeBaselineJpeg, parseBaselineJpegSource } from '../src/codecs/jpeg-baseline.ts'
 import { parseJpegCoefficientImage } from '../src/codecs/jpeg-coefficients.ts'
 import { jpegCoefficientWriter } from '../src/codecs/jpeg-encode.ts'
+import { type DecodeScalePlan, plannedDecodeScale } from '../src/decode-scale.ts'
 import { ImageError } from '../src/errors.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import type { PixelFormat } from '../src/pixel.ts'
@@ -87,7 +88,7 @@ const decodeInput = async (
   codec: ImageCodec,
   input: Uint8Array,
   request: DecodeRequest = {},
-  options: DecoderOptions = {},
+  options: DecoderOptions & DecodeScalePlan = {},
 ): Promise<Uint8Array> => {
   const decoder = await codec.createDecoder?.(new MemorySource(input), defaultImageLimits, options)
   if (!decoder) throw new Error('JPEG decoder is unavailable')
@@ -295,10 +296,23 @@ describe('Rust/WASM JPEG accelerator', () => {
         variant === 'simd' ? simdDecoderArtifactUrl : artifactUrl,
       )
       const batch = numberExport(instance, 'jpeg_progressive_batch')
+      const start = numberExport(instance, 'jpeg_decoder_start')
+      const scan = numberExport(instance, 'jpeg_progressive_scan')
+      let stride = 0
+      let compactRenders = 0
       let calls = 0
       const loader = async () => ({
         exports: {
           ...instance.exports,
+          jpeg_progressive_scan: (...args: number[]) => {
+            stride = args[7] ?? 0
+            return scan(...args)
+          },
+          jpeg_decoder_start: (...args: number[]) => {
+            const status = start(...args)
+            if (status === 0 && args[18] === 2) compactRenders++
+            return status
+          },
           jpeg_progressive_batch: (...args: number[]) => {
             calls++
             return batch(...args)
@@ -329,25 +343,35 @@ describe('Rust/WASM JPEG accelerator', () => {
       for (const input of [...files, ...encoded]) {
         // A third source read would be the reference retry after the accelerator
         // has already read this entire small fixture (baseline probe + scan input).
-        let reads = 0
-        const decoder = await codec.createDecoder?.(
-          {
-            size: input.length,
-            async read(offset, length) {
-              if (++reads > 2) throw new Error('Progressive WASM unexpectedly fell back')
-              return input.subarray(offset, offset + length)
+        const open = async (scale?: 2 | 4 | 8) => {
+          let reads = 0
+          calls = 0
+          const options: DecoderOptions & DecodeScalePlan = scale
+            ? { [plannedDecodeScale]: () => scale, tolerantDecoding: false }
+            : {}
+          const decoder = await codec.createDecoder?.(
+            {
+              size: input.length,
+              async read(offset, length) {
+                if (++reads > 2) throw new Error('Progressive WASM unexpectedly fell back')
+                return input.subarray(offset, offset + length)
+              },
             },
-          },
-          defaultImageLimits,
-        )
+            defaultImageLimits,
+            options,
+          )
+          if (!decoder) throw new Error('Missing progressive decoder')
+          expect(decoder.capabilities.progressive).toBe(true)
+          expect(calls).toBeGreaterThan(0)
+          expect(stride).toBe(8 / (scale ?? 1))
+          return decoder
+        }
+        const decoder = await open()
         const reference = await jpegCodec.createDecoder?.(
           new MemorySource(input),
           defaultImageLimits,
         )
-        if (!decoder || !reference) throw new Error('Missing progressive decoder')
-        expect(decoder.capabilities.progressive).toBe(true)
-        expect(calls).toBeGreaterThan(0)
-        calls = 0
+        if (!reference) throw new Error('Missing progressive decoder')
         for (const request of [
           {},
           { scaleDenominator: 2 },
@@ -358,7 +382,16 @@ describe('Rust/WASM JPEG accelerator', () => {
             await decoderPixels(reference, request),
           )
         }
+        for (const scaleDenominator of [2, 4, 8] as const) {
+          const planned = await open(scaleDenominator)
+          const request = { scaleDenominator }
+          expect(await decoderPixels(planned, request)).toEqual(
+            await decoderPixels(reference, request),
+          )
+          await expect(decoderPixels(planned)).rejects.toThrow('requires a reduced scale')
+        }
       }
+      expect(compactRenders).toBeGreaterThan(0)
     },
   )
 
@@ -376,7 +409,7 @@ describe('Rust/WASM JPEG accelerator', () => {
       // Four three-bit codes: EOB, 16 zeros, two zeros plus a new AC, and a two-block EOB run.
       bytes[ptr('ac_counts') + 2] = 4
       bytes.set([0, 0xf0, 0x21, 0x10], ptr('ac_symbols'))
-      expect(numberExport(instance, 'jpeg_progressive_scan')(1, 63, 1, 0, 1, 0, 0)).toBe(0)
+      expect(numberExport(instance, 'jpeg_progressive_scan')(1, 63, 1, 0, 1, 0, 0, 8, 0)).toBe(0)
       const positions = [1, 9, 17, 27, 29, 63] // spectral positions 1, 4, 8, 24, 40 and 63
       const values = [2, -2, 4, -4, 2, -2]
       const tile = new Int16Array(memory.buffer, input + 64, 128)
@@ -428,13 +461,45 @@ describe('Rust/WASM JPEG accelerator', () => {
     tile[63] = 8
     const scan = numberExport(instance, 'jpeg_progressive_scan')
     const batch = numberExport(instance, 'jpeg_progressive_batch')
-    expect(scan(1, 32, 1, 0, 1, 0, 0)).toBe(0)
+    expect(scan(1, 32, 1, 0, 1, 0, 0, 8, 0)).toBe(0)
     expect(batch(input, 1, 1, tile.byteOffset, 64, 1, 0)).toBe(1)
     expect([tile[1], tile[63]]).toEqual([5, 8])
-    expect(scan(33, 63, 1, 0, 1, 0, 0)).toBe(0)
+    expect(scan(33, 63, 1, 0, 1, 0, 0, 8, 0)).toBe(0)
     expect(batch(input, 1, 1, tile.byteOffset, 64, 1, 0)).toBe(1)
     expect([tile[1], tile[63]]).toEqual([5, 9])
   })
+
+  it.each([artifactUrl, simdDecoderArtifactUrl])(
+    'checks discarded minimum coefficients and mask bounds in compact scans',
+    async (url) => {
+      const instance = await instantiateArtifact(url)
+      const memory = memoryExport(instance)
+      const input = memory.buffer.byteLength
+      memory.grow(1)
+      const bytes = new Uint8Array(memory.buffer)
+      const ptr = (name: string) => numberExport(instance, `jpeg_decoder_${name}_ptr`)()
+      bytes[ptr('horizontal_sampling')] = 1
+      bytes[ptr('vertical_sampling')] = 1
+      bytes[ptr('ac_counts')] = 1
+      bytes[ptr('ac_counts') + 1] = 1
+      bytes.set([10, 0], ptr('ac_symbols'))
+      const scan = numberExport(instance, 'jpeg_progressive_scan')
+      const batch = numberExport(instance, 'jpeg_progressive_batch')
+      // Retain only DC, plus four words each for occupancy and the minimum mask.
+      const row = input + 64
+      bytes.set([0x3f, 0xff, 0], input) // -512 shifted by six bits
+      expect(scan(63, 63, 0, 6, 1, 0, 0, 3, 1)).not.toBe(0)
+      expect(scan(63, 63, 0, 6, 1, 0, 0, 1, 0)).not.toBe(0)
+      expect(scan(63, 63, 0, 6, 1, 0, 0, 1, 1)).toBe(0)
+      expect(batch(input, 3, 1, row, 8, 1, 0)).toBeLessThan(0)
+      expect(batch(input, 3, 1, row, 9, 1, 0)).toBe(1)
+      for (const correction of [0x9f, 0xbf]) {
+        bytes[input] = correction
+        expect(scan(63, 63, 6, 5, 1, 0, 0, 1, 1)).toBe(0)
+        expect(batch(input, 1, 1, row, 9, 1, 0) === 1).toBe(correction === 0x9f)
+      }
+    },
+  )
 
   it('enforces progressive coefficient limits before loading WASM', async () => {
     const { output } = await encodePixels(jpegCodec, 'rgb8', '444', 0, 97, 65, undefined, true)
@@ -448,7 +513,10 @@ describe('Rust/WASM JPEG accelerator', () => {
     ).accelerate(jpegCodec)
     const limits = { ...defaultImageLimits, maxDecodedBytes: 97 * 65 * 4 }
     for (const c of [jpegCodec, codec]) {
-      await expect(c.createDecoder?.(new MemorySource(output), limits)).rejects.toMatchObject({
+      const options = { tolerantDecoding: false, [plannedDecodeScale]: () => 8 as const }
+      await expect(
+        c.createDecoder?.(new MemorySource(output), limits, options),
+      ).rejects.toMatchObject({
         code: 'LIMIT_EXCEEDED',
       })
     }
@@ -478,19 +546,30 @@ describe('Rust/WASM JPEG accelerator', () => {
       }),
       { minimumPixels: 1 },
     ).accelerate(jpegCodec)
-    const decoder = await codec.createDecoder?.(new MemorySource(output), defaultImageLimits)
-    if (!decoder) throw new Error('Missing progressive JPEG decoder')
-    let expectedY = 0
-    const rgb = new Uint8Array(95 * 99 * 3)
-    for await (const block of decoder.decode()) {
-      expect(block.y).toBe(expectedY)
-      rgb.set(block.data.subarray(0, block.height * block.stride), expectedY * block.stride)
-      expectedY += block.height
-      block.release?.()
+    for (const scaleDenominator of [1, 2, 4] as const) {
+      emitted = false
+      failed = false
+      const options = { tolerantDecoding: false, [plannedDecodeScale]: () => scaleDenominator }
+      const decoder = await codec.createDecoder?.(
+        new MemorySource(output),
+        defaultImageLimits,
+        options,
+      )
+      if (!decoder) throw new Error('Missing progressive JPEG decoder')
+      let expectedY = 0
+      const width = Math.ceil(95 / scaleDenominator)
+      const height = Math.ceil(99 / scaleDenominator)
+      const rgb = new Uint8Array(width * height * 3)
+      for await (const block of decoder.decode({ scaleDenominator })) {
+        expect(block.y).toBe(expectedY)
+        rgb.set(block.data.subarray(0, block.height * block.stride), expectedY * block.stride)
+        expectedY += block.height
+        block.release?.()
+      }
+      expect(expectedY).toBe(height)
+      expect(failed).toBe(true)
+      expect(rgb).toEqual(await decodeInput(jpegCodec, output, { scaleDenominator }))
     }
-    expect(expectedY).toBe(99)
-    expect(failed).toBe(true)
-    expect(rgb).toEqual(await decodeInput(jpegCodec, output))
   })
 
   it.each(['scalar', 'simd'] as const)(
@@ -527,12 +606,15 @@ describe('Rust/WASM JPEG accelerator', () => {
       earlyEnd.set([0xff, 0xd9], earlyEnd.length - 2)
       for (const input of [damaged, original.subarray(0, -1), earlyEnd]) {
         for (const tolerantDecoding of [false, true]) {
-          const outcome = (c: ImageCodec) =>
-            decodeInput(c, input, {}, { tolerantDecoding }).catch((error: unknown) => {
-              if (!(error instanceof ImageError)) throw error
-              return { code: error.code, message: error.message }
-            })
-          expect(await outcome(codec)).toEqual(await outcome(jpegCodec))
+          for (const scaleDenominator of [1, 2, 4, 8] as const) {
+            const options = { tolerantDecoding, [plannedDecodeScale]: () => scaleDenominator }
+            const outcome = (c: ImageCodec) =>
+              decodeInput(c, input, { scaleDenominator }, options).catch((error: unknown) => {
+                if (!(error instanceof ImageError)) throw error
+                return { code: error.code, message: error.message }
+              })
+            expect(await outcome(codec)).toEqual(await outcome(jpegCodec))
+          }
         }
       }
     },

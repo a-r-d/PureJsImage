@@ -7,6 +7,11 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 13, [optional WASM decoders](#optional-wasm-decoders-december-13-2026).
+  Progressive JPEG thumbnails and wide PNG resizes use less memory. RGB Paeth
+  reconstruction and AVIF decoding take less time on the measured photos.
+  Keep the existing SIMD loop for AVIF self-guided restoration.
+
 - December 12, WEBP-ENC-124. Opt-in lossy effort 6 reduces Tundra size at SSIMULACRA2 70 from 122,599 to 114,296 bytes. Default bitstreams are unchanged.
 
 - December 12, AVIF-254, 257 and 258. Reuse weighted restoration columns, transform two lanes at once and keep arithmetic lookahead in the low word. Paired fox raw decode improved 2.74% in the repeat and the cropped JPEG improved 2.41%.
@@ -16901,3 +16906,156 @@ Local reruns using the saved isolated trees and RGBA fixtures can use
 For time and peak RSS, run
 `taskset -c 6,7 node compare.ts 011 tundra,screen,alpha,portrait 7 repeat base,candidate`
 then `node stats.ts repeat` in the same artifact directory.
+
+## Optional WASM decoders, December 13, 2026
+
+Baseline `a98a7597`, local candidates identified by Git blob below. Linux x64,
+Core i7-10700, Node 24.16.0. Times are UTC. Each experiment isolates one
+change unless marked combined. Tables show medians with median absolute
+deviations in parentheses. Percentages are medians of paired differences.
+Lower is better. Local artifact paths are relative to `.tmp/hillclimb/`.
+
+### JPEG-WASM-162, 19:53, progressive thumbnails, material
+
+The progressive decoder kept and transferred 64 coefficients per block even
+when the inverse transform only needed a smaller square. Keep that square
+and masks for discarded coefficients that still consume refinement bits.
+The second mask is only needed when a scan can produce −32768. Decoder ABI 7
+checks the layout before reading a row. At 1/8 scale WASM handles the scans
+and TypeScript renders the pixels. Full resolution keeps all 64 coefficients.
+
+`wasm/jpeg-decoder/src/{lib,progressive}.rs` (d4cf28f3, 78438806) and
+`src/accelerators/wasm/jpeg.ts` (f79cfc1f). Tundra 4000 × 3000, ten scans,
+seven fresh alternating pairs per width and variant. Cold process peak in MiB.
+
+| Width | Scalar | SIMD | Paired change, scalar / SIMD | Coefficient bytes transferred |
+| --- | --- | --- | --- | --- |
+| 1200 | 152.01 (0.29) → 127.77 (0.05) | 152.79 (0.14) → 127.47 (0.78) | −16.01% / −16.65% | 420,608,000 → 120,160,000 |
+| 720 | 150.09 (0.69) → 119.69 (2.36) | 149.43 (2.04) → 119.38 (0.78) | −20.26% / −19.95% | 420,608,000 → 41,296,000 |
+| 400 | 141.31 (0.26) → 109.13 (0.78) | 141.02 (0.83) → 109.04 (0.88) | −22.38% / −23.37% | 384,512,000 → 21,016,000 |
+
+All 42 pairs used less memory. Linear memory fell by 128 KiB at each scale.
+The separate `jpeg-progressive-resize-1200` run with all providers and JPEG
+quality 80 reduced peak RSS from 133.63 (0.33) to 108.00 (0.68) MiB,
+−19.56%, 7/7. Time was inconclusive at 343.28 (50.72) → 290.81 (29.52) ms,
+−1.82%, 5/7. Both timing CVs exceeded 16%. Output stayed at 347,724 bytes.
+Retained for memory. See `.tmp/compact-jpeg-bench/report.md`, `pairs1.jsonl`
+and `stock/.tmp/hillclimb/2026-12-13T19-53-24-821Z` under that directory.
+
+### PNG-425 through PNG-429, 19:51 to 19:55, RGB Paeth
+
+`wasm/png-codec/src/lib.rs` (34908ea6). The three RGB histories can advance
+together. On sparse images, the previous per-channel loop skips work.
+Read at most six words to choose between loops. Copy the previous row only
+after verifying that every residual byte is zero. Both loops preserve ties.
+
+| Attempt | Flat image, scalar ms | Paired change | Verdict |
+| --- | --- | --- | --- |
+| PNG-425, flat, unconditional RGB | 29.77 (1.46) → 66.32 (2.09) | +116.47%, 0/15 | rejected |
+| PNG-426, sparse, per-pixel equality | 22.05 (0.51) → 25.86 (2.19) | +21.83%, 1/7 | rejected |
+| PNG-427, sparse2, sampled words | 21.77 (2.63) → 22.28 (0.91) | −2.97%, 4/7 | inconclusive |
+| PNG-428, prefix, early zero run | 23.27 (0.82) → 16.34 (0.73) | −29.76%, 7/7 | promising, superseded |
+| PNG-429, bounded, zero-row copy | 20.66 (1.39) → 10.52 (1.29) | −48.54%, 21/21 | material, retained |
+
+With the original adapter, four warmup pairs and 21 alternating pairs,
+the 3 MP all-Paeth Tundra decode to raw pixels took 126.20 (3.97) → 118.23
+(3.57) ms scalar, −7.26%, 20/21, and 99.50 (3.87) → 86.00 (5.63) ms SIMD,
+−15.97%, 21/21. Adaptive filters used Paeth on 303 of 1500 rows. Gains
+were less clear at −5.26% and −3.37%, 15/21 and 12/21. Horizontal stripes
+were neutral. Seven fresh pairs confirmed warm gains on all-Paeth, 6/7
+for each build. Cold median RSS changed by less than 0.4 MiB. Linear memory,
+420 calls and 18,001,500 transfer bytes were unchanged. See
+`png-rgb-paeth/{warm-trials.md,cold-stats.jsonl,paired.ts}`.
+
+### PNG-430, 19:49 to 19:55, wide PNG resize, material for memory
+
+`src/accelerators/wasm/png.ts` (526aa3f6) reuses the TypeScript policy in
+`src/codecs/png-common.ts`. Above 8192 bytes per row, target 64 KiB of output
+per block with a minimum of one row. The 100 MP RGBA gradient now needs a
+40,000-byte output block instead of 1,280,000. At 12 MP, 512,000 fell to
+64,000 and calls increased from 4,571 to 4,854. Source reads and output
+bytes were identical. Keep the 32-row policy for narrow images.
+
+The stock 12 MP and 100 MP runs were inconclusive on time (CV above 10%).
+100 MP peak RSS was 146.96 → 145.00 MiB. In seven fresh pairs resizing to
+1000 × 1000 PNG, 100 MP cold peak fell from 147.49 (0.43) to 134.36 (0.89)
+MiB, −8.58%, 7/7. Through two warm runs, peak fell from 147.64 (0.31) to
+134.44 (1.00) MiB, −8.41%, 7/7. Warm time was inconclusive at 939.81
+(42.47) → 937.79 (14.51) ms, −3.19%, 4/7. The 12 MP control improved
+from 254.03 (12.97) to 225.51 (3.10) ms, −8.93%, 7/7. Retained. See
+`png-wasm-blocks/{before,after,warm-12,warm-100}.jsonl` and the stock
+comparisons in `png-wasm-blocks/tree/.tmp/hillclimb/` at 19:49:49 and 19:51:17.
+
+### AVIF-260, 19:48 and 19:55, arithmetic decoding, promising
+
+`wasm/avif-decoder/src/symbol.rs` (077d2919). Keep upcoming inverted bits
+below the arithmetic value and refill two bytes at a time. The signed bit
+budget still limits implicit tile padding to 14 bits. The first 15 fresh
+pairs were inconclusive under load. Peak RSS medians stayed within 3.2 MiB
+and linear memory was unchanged. Repeated with 21 alternating warm pairs,
+three opens to RGBA per arm after four warmup pairs. All expected tile bands ran.
+
+| Input | Scalar ms | SIMD ms | Paired change and wins, scalar / SIMD |
+| --- | --- | --- | --- |
+| Fox | 67.175 (0.085) → 66.575 (0.232) | 51.787 (0.195) → 51.087 (0.205) | −0.95% 18/21 / −1.44% 18/21 |
+| Baby | 39.957 (0.059) → 39.840 (0.189) | 16.172 (0.142) → 16.037 (0.142) | −0.54% 17/21 / −1.46% 16/21 |
+| Multitile | 11.719 (0.117) → 11.563 (0.131) | 7.760 (0.160) → 7.579 (0.135) | −1.65% 15/21 / −3.29% 18/21 |
+
+Retained. Each binary shrank by 91 bytes. See `avif-symbols/{stats.txt,warm-results.txt,warm.ts}`.
+
+### AVIF-261, 19:49 to 19:57, self-guided restoration, promising on scalar
+
+`wasm/avif-decoder/src/self_guided.rs` (e161e331). Fox processes 773,760
+self-guided samples in 56 restoration calls. Reusing weighted columns
+avoids repeated scalar additions but creates dependencies between pixels.
+The SIMD compiler did better with independent pixels. These are Fox
+restoration timings from `avif-sgr/log.txt`. IDs match the local trials.
+Only AVIF-SGR-08 was retained.
+
+| Trial | Change | Restoration ms | Paired change | Verdict |
+| --- | --- | --- | --- | --- |
+| AVIF-SGR-01, 19:49 | Rolling columns, SIMD | 11.91 (0.66) → 14.29 (0.47) | +19.95%, 0/7 | rejected |
+| AVIF-SGR-02, 19:50 | Packed columns, SIMD | 18.38 (2.58) → 18.11 (1.65) | +25.61%, 1/7 | rejected |
+| AVIF-SGR-03, 19:51 | Extra row planes, scalar | 21.58 (0.98) → 21.09 (0.98) | +0.69%, 9/21 | neutral, extra stack |
+| AVIF-SGR-04, 19:51 | Reuse wide sums, scalar | 22.89 (2.10) → 22.13 (1.36) | +1.73%, 10/21 | inconclusive |
+| AVIF-SGR-01r, 19:52 | Scalar repeat | 35.06 (0.65) → 33.32 (0.67) | −4.96%, 29/31 | promising |
+| AVIF-SGR-05, 19:53 | Separate coefficient rows, scalar | 22.12 (1.47) → 23.83 (2.32) | +1.00%, 9/21 | inconclusive |
+| AVIF-SGR-06, 19:54 | Pack both sizes, SIMD | 13.93 (1.48) → 18.33 (0.97) | +41.74%, 0/21 | rejected |
+| AVIF-SGR-07, 19:54 | Lazy unpack, scalar | 29.74 (6.00) → 33.20 (3.60) | +0.69%, 12/31 | inconclusive |
+| AVIF-SGR-08r, 19:56 | Packed scalar only, repeat after noisy first run | 17.05 (0.92) → 14.93 (0.56) | −10.64%, 28/31 | promising |
+| AVIF-SGR-08f, 19:56 | Fresh process pairs, scalar | 15.42 (0.15) → 13.83 (0.05) | −9.99%, 15/15 | retained |
+
+In 15 alternating pairs with three warmups and four measured calls each,
+scalar Fox decode to RGBA took 67.254 (0.549) → 65.718 (0.268) ms, −2.10%,
+14/15. Median peak RSS was 108.65 → 108.97 MiB. SIMD time stayed neutral.
+On the 10-bit control, the first short run showed a noisy +5.13% overall.
+AVIF-SGR-08f10r repeated with 12 warmups and eight measured calls. Restoration
+took 4.061 (0.035) → 3.729 (0.044) ms, −8.23%, 20/21. Overall time was
+inconclusive at 12/21. Linear memory and transfers were unchanged.
+
+### Combined verification, 19:57 to 20:01
+
+With both AVIF changes, warm Fox decode took 52.566 (0.430) → 52.141
+(0.199) ms SIMD, −0.81%, 16/21. The first combined scalar run had 17.9%
+candidate CV. A quieter repeat measured 66.947 (0.172) → 64.671 (0.254) ms
+scalar, −3.29%, 19/21, with CV below 1.5% on both sides. See
+`avif-symbols/{combined,confirm}-warm.txt`. The six changed WASM assets
+together grew by 11,222 bytes. Registration stays explicit.
+
+- JPEG and PNG TypeScript corpus reports matched the checked-in baselines.
+  Scalar and SIMD each matched TypeScript on 254 JPEG, 176 PNG and 225 WebP
+  files, including expected errors. JPEG and PNG per-file outcomes also
+  matched the previous binaries. See `wasm-ports/current-reports/`.
+- Progressive JPEG matched on 2,160 generated cases, 360 truncated cases
+  and 264 scaled strict or tolerant corpus cases. The last set exercised
+  scan batches in 204 cases. The rest include inputs handled by TypeScript.
+- Both PNG variants matched TypeScript for all 16,777,216 Paeth neighbor
+  triples. See `png-rgb-paeth/exhaustive-bounded.log`.
+- AV1 symbol checks matched the previous decoder across 13,017,434 reads.
+  Final scalar and SIMD matched TypeScript on 259 AVIF files in both modes.
+  Per mode and variant, 221 produced pixels, including 109 with WASM tile
+  calls, and 38 returned matching errors. Pixel hashes, metadata, dimensions,
+  stride and alpha matched. The original and final tile counts agreed. See
+  `avif-symbols/{all,final}.jsonl`.
+- All 15 selected browser checks passed in Chromium, Firefox and WebKit,
+  including simulated failures after output began.

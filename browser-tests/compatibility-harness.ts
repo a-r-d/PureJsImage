@@ -1193,58 +1193,72 @@ const wasmJpeg = async (): Promise<BrowserWorkflowResult> => {
   const progressive = await (await images.open(await fetchBytes('/fixtures/benchmark-input.png')))
     .jpeg({ quality: 86, chromaSubsampling: '420', progressive: true })
     .toUint8Array()
-  const decoderLoads = { scalar: 0, simd: 0 }
-  const progressiveImages = (variant: 'scalar' | 'simd') =>
-    createImageLibrary({
+  const progressiveImages = (variant: 'scalar' | 'simd') => {
+    const strides = new Set<number>()
+    let renders = 0
+    const load = async () => {
+      const { exports } = await instantiateWasm(
+        variant === 'simd' ? '/jpeg-decoder-simd.wasm' : '/jpeg-decoder.wasm',
+      )
+      const scan = exports.jpeg_progressive_scan
+      const next = exports.jpeg_decoder_next
+      if (typeof scan !== 'function' || typeof next !== 'function')
+        throw new Error('Missing JPEG decoder kernel')
+      return {
+        exports: {
+          ...exports,
+          jpeg_progressive_scan: (...args: number[]) => {
+            const status: unknown = scan(...args)
+            if (status === 0) strides.add(args[7] ?? 0)
+            return status
+          },
+          jpeg_decoder_next: () => {
+            const status: unknown = next()
+            if (status === 1) renders++
+            return status
+          },
+        },
+      }
+    }
+    const library = createImageLibrary({
       codecs: [jpegCodec, pngCodec],
       accelerators: [
         createWasmJpegAcceleratorWithLoaders(
-          variant === 'simd'
-            ? {
-                simdDecoder: async () => {
-                  decoderLoads.simd += 1
-                  return instantiateWasm('/jpeg-decoder-simd.wasm')
-                },
-              }
-            : {
-                decoder: async () => {
-                  decoderLoads.scalar += 1
-                  return instantiateWasm('/jpeg-decoder.wasm')
-                },
-              },
+          variant === 'simd' ? { simdDecoder: load } : { decoder: load },
           { minimumPixels: 1 },
         ),
       ],
     })
-  for (const scale of [1, 2] as const) {
+    return { variant, library, strides, renders: () => renders }
+  }
+  const variants = [progressiveImages('scalar'), progressiveImages('simd')]
+  for (const scale of [1, 2, 4, 8] as const) {
     const decode = async (library: typeof images): Promise<Uint8Array> => {
       const image = await library.open(progressive)
       const { width } = await image.metadata()
-      return (scale === 1 ? image : image.resize({ width: Math.ceil(width / 2) }))
+      return (scale === 1 ? image : image.resize({ width: Math.ceil(width / scale) }))
         .png()
         .toUint8Array()
     }
-    const [progressiveReference, scalar, simd] = await Promise.all([
-      decode(images),
-      decode(progressiveImages('scalar')),
-      decode(progressiveImages('simd')),
-    ])
-    for (const [label, actual] of [
-      ['Scalar', scalar],
-      ['SIMD', simd],
-    ] as const) {
+    const progressiveReference = await decode(images)
+    for (const { library, variant, strides, renders } of variants) {
+      strides.clear()
+      const before = renders()
+      const actual = await decode(library)
+      // At 1/8 the accelerated scans feed the single-coefficient TypeScript renderer.
+      if (
+        strides.size !== 1 ||
+        !strides.has(8 / scale) ||
+        renders() - before !== (scale === 8 ? 0 : 1)
+      )
+        throw new Error(`${variant} WASM progressive JPEG path missed scale ${scale}`)
       if (
         actual.byteLength !== progressiveReference.byteLength ||
         actual.some((value, offset) => value !== progressiveReference[offset])
       ) {
-        throw new Error(`${label} WASM progressive JPEG output differs at scale ${scale}`)
+        throw new Error(`${variant} WASM progressive JPEG output differs at scale ${scale}`)
       }
     }
-  }
-  if (decoderLoads.scalar < 1 || decoderLoads.simd < 1) {
-    throw new Error(
-      `WASM progressive JPEG decoder loads: scalar=${decoderLoads.scalar}, SIMD=${decoderLoads.simd}`,
-    )
   }
   return {
     detail:
@@ -1320,6 +1334,24 @@ const wasmJpegEncode = async (): Promise<BrowserWorkflowResult> => {
 }
 const wasmPng = async (): Promise<BrowserWorkflowResult> => {
   const bytes = await fetchBytes('/fixtures/benchmark-input.png')
+  const wideRows = { scalar: 0, simd: 0 }
+  const loadDecoder = async (variant: 'scalar' | 'simd') => {
+    const { exports } = await instantiateWasm(
+      variant === 'simd' ? '/png-codec-simd.wasm' : '/png-codec.wasm',
+    )
+    const unfilter = exports.png_unfilter_rows
+    if (typeof unfilter !== 'function') throw new Error('Missing PNG unfilter kernel')
+    return {
+      exports: {
+        ...exports,
+        png_unfilter_rows: (...args: number[]) => {
+          const status: unknown = unfilter(...args)
+          if (status === 0 && args[9] === 3) wideRows[variant] += args[10] ?? 0
+          return status
+        },
+      },
+    }
+  }
   let scalarDecoderLoads = 0
   let scalarEncoderLoads = 0
   let unavailableSimdDecoderLoads = 0
@@ -1339,7 +1371,7 @@ const wasmPng = async (): Promise<BrowserWorkflowResult> => {
         {
           decoder: async () => {
             scalarDecoderLoads += 1
-            return instantiateWasm('/png-codec.wasm')
+            return loadDecoder('scalar')
           },
           simdDecoder: async () => {
             unavailableSimdDecoderLoads += 1
@@ -1369,7 +1401,7 @@ const wasmPng = async (): Promise<BrowserWorkflowResult> => {
           },
           simdDecoder: async () => {
             selectedSimdDecoderLoads += 1
-            return instantiateWasm('/png-codec-simd.wasm')
+            return loadDecoder('simd')
           },
           encoder: async () => {
             selectedScalarEncoderLoads += 1
@@ -1411,6 +1443,23 @@ const wasmPng = async (): Promise<BrowserWorkflowResult> => {
   assertExact('Scalar fallback Rust/WASM', scalarFallback)
   assertExact('SIMD Rust/WASM', simd)
   assertExact('TypeScript decode fallback', typescriptFallback)
+  // Force RGB Paeth across several wide blocks, including a partial last block.
+  const wide = await fetchBytes('/fixtures/wide-paeth.png')
+  const expected = await (await images.open(wide)).toRaw()
+  for (const [variant, library] of [
+    ['scalar', scalarFallbackImages],
+    ['simd', simdImages],
+  ] as const) {
+    wideRows[variant] = 0
+    const actual = await (await library.open(wide)).toRaw()
+    if (
+      wideRows[variant] !== expected.height ||
+      actual.format !== expected.format ||
+      actual.data.length !== expected.data.length ||
+      actual.data.some((value, i) => value !== expected.data[i])
+    )
+      throw new Error(`${variant} WASM wide RGB Paeth decode failed`)
+  }
   if (
     unavailableSimdDecoderLoads !== 1 ||
     unavailableSimdEncoderLoads !== 1 ||

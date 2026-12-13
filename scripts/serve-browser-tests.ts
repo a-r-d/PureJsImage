@@ -97,7 +97,7 @@ const animatedGifFixture = (): Uint8Array => {
   return output.slice(0, writer.end())
 }
 
-const benchmarkPng = (width = 640, height = 480): Uint8Array => {
+const benchmarkPixels = (width = 640, height = 480): PNG => {
   const image = new PNG({ width, height })
   let state = 0x4b1d_5eed
   for (let y = 0; y < image.height; y += 1) {
@@ -115,7 +115,7 @@ const benchmarkPng = (width = 640, height = 480): Uint8Array => {
       )
     }
   }
-  return PNG.sync.write(image)
+  return image
 }
 
 const writeSignature = (output: Uint8Array, offset: number, value: string): void => {
@@ -459,13 +459,17 @@ await copyFile(
   'tests/fixtures/apng/valid/default_separate.png',
   resolve(fixtureDirectory, 'separate-preview.png'),
 )
-const png = benchmarkPng()
+const png = PNG.sync.write(benchmarkPixels())
 const image = createImageLibrary([pngCodec, jpegCodec])
 const jpeg = await (await image.open(png)).jpeg({ quality: 85 }).toUint8Array()
-const wasmJpeg = await (await image.open(benchmarkPng(1_024, 1_024)))
+const wasmJpeg = await (await image.open(PNG.sync.write(benchmarkPixels(1_024, 1_024))))
   .jpeg({ quality: 85 })
   .toUint8Array()
 await writeFile(resolve(fixtureDirectory, 'benchmark-input.png'), png)
+await writeFile(
+  resolve(fixtureDirectory, 'wide-paeth.png'),
+  PNG.sync.write(benchmarkPixels(4097, 37), { colorType: 2, filterType: 4 }),
+)
 await writeFile(resolve(fixtureDirectory, 'benchmark-input.jpg'), jpeg)
 await writeFile(resolve(fixtureDirectory, 'wasm-input.jpg'), wasmJpeg)
 await writeFile(resolve(fixtureDirectory, 'mpf-primary.jpg'), mpfJpeg(jpeg, jpeg))

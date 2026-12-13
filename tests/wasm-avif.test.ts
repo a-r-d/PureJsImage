@@ -9,6 +9,7 @@ import {
 } from '../src/accelerators/wasm/avif.ts'
 import type { DecodeRequest, ImageCodec } from '../src/codec.ts'
 import { avifCodec } from '../src/codec-entries/avif.ts'
+import { av1ObuType } from '../src/codecs/av1.ts'
 import { parseAv1Frame } from '../src/codecs/av1-frame.ts'
 import {
   av1ToRgbaRegion,
@@ -16,17 +17,16 @@ import {
   decodeRestrictedAv1IntraRows,
 } from '../src/codecs/av1-intra.ts'
 import {
-  createAv1RestorationBandFilter,
-  applyAv1DeblockAndCdef,
-  type Av1PostFilterState,
   type Av1FilterPlane,
+  type Av1PostFilterState,
   type Av1RestorationPlaneState,
+  applyAv1DeblockAndCdef,
+  createAv1RestorationBandFilter,
 } from '../src/codecs/av1-post-filter.ts'
 import { inspectAvifBitstreams } from '../src/codecs/avif.ts'
 import { createAvifEncoder } from '../src/codecs/avif-encode.ts'
-import { Uint8ArraySink } from '../src/sink.ts'
-import { av1ObuType } from '../src/codecs/av1.ts'
 import { defaultImageLimits } from '../src/limits.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
 
 const fox = 'fox.profile0.8bpc.yuv420'
@@ -303,16 +303,20 @@ describe('AVIF restoration', () => {
     }
   })
 
-  it.each(variants)(
-    'matches every SGR parameter set on odd, high-contrast bands with %s',
-    async (variant) => {
+  // A 129-pixel band leaves one pixel after the first 128-pixel restoration tile.
+  it.each(
+    variants.flatMap((variant) => [
+      { variant, width: 155, height: 31 },
+      { variant, width: 129, height: 32 },
+    ]),
+  )(
+    'matches every SGR parameter set on high-contrast $width × $height bands with $variant',
+    async ({ variant, width, height }) => {
       const { codedImages } = await inspectAvifBitstreams(await fixture(fox))
       const coded = codedImages.find((image) => image.role === 'color')
       const obu = coded?.obus.find((o) => o.type === av1ObuType.frame)
       if (!coded || !obu) throw new Error('Missing AV1 frame header')
-      const width = 155,
-        height = 31,
-        unitSize = 128
+      const unitSize = 128
       const header = {
         ...parseAv1Frame(coded.sequence, obu.payload).header,
         frameHeight: height,
