@@ -7,6 +7,7 @@ All notable changes to PureJsImage are documented in this file.
 ### Fixed
 
 - Restore the original Copy button label after repeated clicks.
+- Find the 500 KB and 100 KB upload guides with searches like `500kb` and `100KB`.
 
 ### Added
 
@@ -18,7 +19,6 @@ All notable changes to PureJsImage are documented in this file.
   and WebP animations. The limit is off by default.
 - Opt into opaque black for missing PNG and APNG palette entries with
   `createPngCodec({ invalidPaletteIndex: 'opaque-black' })`.
-- Updated FeatureFinder search to support both spaced and non-spaced keywords (500 KB/500kb, 100 KB/100kb).
 - Run JPEG examples with Astro, Deno and Supabase, or import a Node-RED flow.
 - Composite raw overlays, apply row masks, trim borders and compare RGBA8
   pixels with `purejsimage/rgba`.
