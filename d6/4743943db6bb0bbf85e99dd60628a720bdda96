@@ -1,0 +1,35 @@
+CONTRIBUTING.md
+  s_e5553f66d3d186::t_3a7738dfcb2eca 90-104
+scripts/ci-scope.ts
+  s_e5553f66d3d186::t_438ba175e9cb74 45-46,97-100
+  s_e5553f66d3d186::t_7880bdd78104b7 1-44,47-96,101-103
+tests/project-contract.test.ts
+  s_e5553f66d3d186::t_586f45f45a9f01 338-342
+tests/ci-scope.test.ts
+  s_e5553f66d3d186::t_92ee2aa64e33ed 1-11,16-30,34-44,51-60,73-82,93-113
+  s_e5553f66d3d186::t_438ba175e9cb74 12-15,31-33,45-50,61-72,83-92
+.github/workflows/imazen-corpus.yml
+  s_e5553f66d3d186::t_586f45f45a9f01 4,9
+.github/workflows/ci.yml
+  s_e5553f66d3d186::t_ad179a23265fc3 46-47
+  s_e5553f66d3d186::t_586f45f45a9f01 18-45,48-70,72-73,81,139-140,165-166,201-202,210,228-229,261,266-273
+  s_e5553f66d3d186::t_73d2df40c9d6b9 274
+CHANGELOG.md
+  s_e5553f66d3d186::t_3a7738dfcb2eca 68-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d64743943db6bb0bbf85e99dd60628a720bdda96",
+  "prompts": {},
+  "sessions": {
+    "s_e5553f66d3d186": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26d34-55b5-75c1-9b39-07f8619c5fff",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
