@@ -357,6 +357,10 @@ const renderStats = (): void => {
   statElements.objectRequests.textContent = stats.objectRequests.toLocaleString()
   statElements.rangeRequests.textContent = stats.rangeRequests.toLocaleString()
   statElements.bytes.textContent = formatBytes(stats.bytesFetched)
+  statElements.bytes.dataset.bytes = String(stats.bytesFetched)
+  statElements.bytes.title = `${stats.bytesFetched.toLocaleString()} bytes in successful HTTP range responses`
+  statElements.metadataBytes.dataset.bytes = String(stats.metadataBytesFetched)
+  statElements.arrayBytes.dataset.bytes = String(stats.arrayBytesFetched)
   statElements.uniqueBytes.textContent = formatBytes(stats.uniqueBytes)
   statElements.metadataBytes.textContent = formatBytes(stats.metadataBytesFetched)
   statElements.arrayBytes.textContent = formatBytes(stats.arrayBytesFetched)
@@ -858,6 +862,16 @@ const updateSelectedSample = (url: string): void => {
     button.setAttribute('aria-pressed', button === selected ? 'true' : 'false')
 }
 
+// Fragments stay out of HTTP requests. Old public links may still use ?url=.
+const fragment = new URLSearchParams(window.location.hash.slice(1))
+const initialState = fragment.has('url') ? fragment : new URLSearchParams(window.location.search)
+const replaceUrl = (parameters: URLSearchParams): void => {
+  const next = new URL(window.location.href)
+  next.search = ''
+  next.hash = parameters.toString()
+  window.history.replaceState(null, '', next)
+}
+
 const scheduleUrlUpdate = (): void => {
   if (
     restoringUrlState ||
@@ -868,30 +882,26 @@ const scheduleUrlUpdate = (): void => {
     return
   urlFrame = requestAnimationFrame(() => {
     urlFrame = undefined
-    const next = new URL(window.location.href)
-    next.searchParams.set('url', metadata?.url ?? urlInput.value)
-    next.searchParams.set('dataset', configuration?.datasetId ?? '')
-    next.searchParams.set(
+    if (metadata === undefined || configuration === undefined) return
+    const parameters = new URLSearchParams({ url: metadata.url })
+    parameters.set('dataset', configuration.datasetId)
+    parameters.set(
       'axes',
       JSON.stringify(
-        Object.fromEntries(
-          configuration?.fixedIndices.map((entry) => [entry.axisId, entry.index]) ?? [],
-        ),
+        Object.fromEntries(configuration.fixedIndices.map((entry) => [entry.axisId, entry.index])),
       ),
     )
-    next.searchParams.set('channels', JSON.stringify(configuration?.channels ?? []))
-    if (configuration?.label === undefined) {
-      next.searchParams.delete('label')
-      next.searchParams.delete('opacity')
-    } else {
-      next.searchParams.set('label', configuration.label.datasetId)
-      next.searchParams.set('opacity', configuration.label.opacity.toFixed(2))
+    parameters.set('channels', JSON.stringify(configuration.channels))
+    if (configuration.label !== undefined) {
+      parameters.set('label', configuration.label.datasetId)
+      parameters.set('opacity', configuration.label.opacity.toFixed(2))
     }
-    next.searchParams.set('cx', centerX.toFixed(2))
-    next.searchParams.set('cy', centerY.toFixed(2))
-    next.searchParams.set('zoom', zoom.toPrecision(6))
-    next.searchParams.set('level', String(selectLevel()?.index ?? 0))
-    window.history.replaceState(null, '', next)
+    // Preserve subpixel positions when a shared view is opened at the same size.
+    parameters.set('cx', String(centerX))
+    parameters.set('cy', String(centerY))
+    parameters.set('zoom', String(zoom))
+    parameters.set('level', String(selectLevel()?.index ?? 0))
+    replaceUrl(parameters)
   })
 }
 
@@ -1208,7 +1218,7 @@ const setMetadataFacts = (opened: OmeZarrMetadata): void => {
 }
 
 const numberParam = (name: string): number | undefined => {
-  const raw = new URL(window.location.href).searchParams.get(name)
+  const raw = initialState.get(name)
   if (raw === null || raw.trim().length === 0) return undefined
   const value = Number(raw)
   return Number.isFinite(value) ? value : undefined
@@ -1216,7 +1226,7 @@ const numberParam = (name: string): number | undefined => {
 
 const restoreConfigurationFromUrl = (): void => {
   if (!restoringUrlState || metadata === undefined || configuration === undefined) return
-  const parameters = new URL(window.location.href).searchParams
+  const parameters = initialState
   const desiredDataset = parameters.get('dataset')
   if (
     desiredDataset !== null &&
@@ -1310,9 +1320,21 @@ const restoreConfigurationFromUrl = (): void => {
 const openUrl = (): void => {
   const input = urlInput.value.trim()
   try {
-    const parsed = new URL(input, window.location.href)
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')
-      throw new Error('Use an HTTP or HTTPS OME-Zarr URL')
+    const parsed = URL.parse(input, input.startsWith('/') ? window.location.origin : undefined)
+    if (
+      !parsed ||
+      (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
+      parsed.search ||
+      parsed.hash ||
+      parsed.username ||
+      parsed.password
+    ) {
+      if (restoringUrlState) replaceUrl(new URLSearchParams())
+      urlInput.value = ''
+      throw new Error(
+        'Use a public HTTP or HTTPS store URL without credentials, a query string or a fragment.',
+      )
+    }
     if (configureTimer !== undefined) {
       window.clearTimeout(configureTimer)
       configureTimer = undefined
@@ -1364,9 +1386,7 @@ const openUrl = (): void => {
       parsedPublished !== undefined && Number.isSafeInteger(parsedPublished) && parsedPublished > 0
         ? parsedPublished
         : undefined
-    const nextUrl = new URL(window.location.href)
-    nextUrl.searchParams.set('url', parsed.href)
-    window.history.replaceState(null, '', nextUrl)
+    replaceUrl(new URLSearchParams({ url: parsed.href }))
     send({
       type: 'open',
       epoch: measurementEpoch,
@@ -1568,7 +1588,7 @@ window.setInterval(() => {
 updateRequestStrip()
 renderHistogram()
 resizeCanvas()
-const configuredUrl = new URL(window.location.href).searchParams.get('url')
+const configuredUrl = initialState.get('url')
 if (configuredUrl !== null) urlInput.value = configuredUrl
 window.pureJsImageOmeZarrReady = true
 openUrl()

@@ -1,0 +1,87 @@
+---
+import inspect from '../../../../examples/image-js/inspect.ts?raw'
+import scan from '../../../../examples/image-js/scan.ts?raw'
+import group4 from '../../../../examples/image-js/scans/ccittfax4.tif?url&inline'
+import lzw from '../../../../examples/image-js/scans/lzw.tif?url&inline'
+import packBits from '../../../../examples/image-js/scans/packbits.tif?url&inline'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const install = `npm init -y
+npm pkg set type=module
+npm install --save-exact image-js@1.7.0 purejsimage@0.21.0`
+const run = `node inspect.ts ccittfax4.tif 1
+node inspect.ts ccittfax4.tif 2`
+---
+<SiteLayout
+  title="Read Group 4 and PackBits TIFFs in image-js | PureJsImage"
+  description="Select a scanned TIFF page with PureJsImage and measure ink regions with image-js. Try two-page Group 4, PackBits and LZW samples in Node.js or a browser."
+  canonical="https://purejsimage.com/guides/image-js/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Node.js and browsers</p>
+      <h1>Read Group 4 and PackBits TIFFs in image-js</h1>
+      <p class="page-lede">When a scanned document gives you <code>Unsupported Compression: 4</code> or <code>Unsupported Compression: PackBits</code>, change how you load the page and keep your image-js analysis.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Scanned TIFFs in image-js"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#samples">Download a scan</a>
+        <a href="#page">Select a page</a>
+        <a href="#measure">Measure ink regions</a>
+        <a href="#limits">Check pixels and limits</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Open the TIFF with <a href="/api/#open"><code>frame: 1</code></a> for the second page. Call <a href="/api/#to-raw"><code>toRaw()</code></a> and pass the packed <code>gray8</code> pixels to the image-js <code>Image</code> constructor with <code>colorModel: 'GREY'</code>. You can then rotate, threshold and measure the page in image-js.</p>
+        </section>
+
+        <section id="samples">
+          <h2>Download a two-page scan</h2>
+          <p>Each file contains the same two 64 × 48 pages. The first has a black square on white paper. The second adds a larger square. Start with the Group 4 file.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Download</th><th>image-js 1.7.0 <code>decode()</code> on this file</th></tr></thead>
+            <tbody>
+              <tr><td><a href={group4} download="ccittfax4.tif">CCITT Group 4</a></td><td><code>Unsupported Compression: 4</code></td></tr>
+              <tr><td><a href={packBits} download="packbits.tif">PackBits</a></td><td><code>Unsupported Compression: PackBits</code></td></tr>
+              <tr><td><a href={lzw} download="lzw.tif">LZW</a></td><td>Reads the first page</td></tr>
+            </tbody>
+          </table></div>
+          <p>If the built-in decoder already reads the page you need, keep using it. To try all three files, put the downloads in an empty directory and run these commands there with Node.js 24.</p>
+          <RecipeCode id="image-js-install" label="Install" code={install} />
+        </section>
+
+        <section id="page">
+          <h2>Choose a page and create an image-js image</h2>
+          <p>Save this as <code>scan.ts</code>. The page number you pass to <code>readPage()</code> starts at 1. PureJsImage counts <a href="/tiff/#decode">TIFF frames</a> from 0, so the function subtracts 1.</p>
+          <RecipeCode id="image-js-scan" label="scan.ts" code={scan} />
+          <p>In a browser project, pass a <code>File</code> from a file picker directly to <code>await readPage(file, 2)</code>. For a sideways page, use <code>inkRegions(image.rotate(90))</code> to measure after a clockwise quarter turn.</p>
+        </section>
+
+        <section id="measure">
+          <h2>Measure ink regions in Node.js</h2>
+          <p>Save this as <code>inspect.ts</code> alongside <code>scan.ts</code> and <code>ccittfax4.tif</code>. It prints the top-left coordinates and area of each connected dark region.</p>
+          <RecipeCode id="image-js-inspect" label="inspect.ts" code={inspect} />
+          <RecipeCode id="image-js-run" label="Compare the two pages" code={run} />
+          <ul>
+            <li>Page 1 prints <code>(4, 5) 36 pixels</code> for the 6 × 6 square.</li>
+            <li>Page 2 also prints <code>(32, 22) 100 pixels</code> for the 10 × 10 square.</li>
+            <li>Substitute <code>packbits.tif</code> or <code>lzw.tif</code> for the same results.</li>
+          </ul>
+          <p>Coordinates start at (0, 0) in the top-left corner. The threshold of 0.5 counts gray values from 0 through 127 as dark. For a faint scan, adjust the threshold and check the mask before trusting the count.</p>
+          <p>The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/image-js">example project</a> includes the generated scans, a lockfile and tests for every pixel, region location and area before and after rotation.</p>
+        </section>
+
+        <section id="limits">
+          <h2>Check pixels and limits</h2>
+          <p><code>Expected packed gray8 pixels</code> means the decoded page needs a different layout. This helper expects one byte per pixel with no row padding. For 16-bit or floating-point measurements, use the <a href="/tiff/#scientific">native TIFF raster API</a> to keep the source precision.</p>
+          <p>The sample caps the file at 1,000,000 bytes and 32 frames. It allows up to 1,000,000 pixels per page and 4,096 pixels per side. An out-of-range frame gives <code>INVALID_INPUT</code>. Check the <a href="/api/#limits">input limits</a> if you get <code>LIMIT_EXCEEDED</code>.</p>
+          <p><code>toRaw()</code> holds the whole selected page in memory. image-js uses that same pixel array. Rotation, the mask and the region map need extra memory. Release previous pages and their regions as you move through a document.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

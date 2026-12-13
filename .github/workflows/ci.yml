@@ -51,6 +51,12 @@ jobs:
         if: matrix.node-version == 24
         run: npm run build && npm run package:types && npm test
 
+      - name: Verify the published TIFF to image-js example
+        if: matrix.node-version == 24
+        run: |
+          npm ci --prefix examples/image-js --ignore-scripts --no-audit --no-fund
+          npm test --prefix examples/image-js
+
       # Only the trusted push uploads the exact site produced by npm run check.
       - name: Add IndexNow verification key
         if: matrix.node-version == 22 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'a-r-d/PureJsImage'

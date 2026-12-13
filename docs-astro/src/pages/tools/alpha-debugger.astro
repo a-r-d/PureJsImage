@@ -1,0 +1,184 @@
+---
+import ToolLayout from '../../layouts/ToolLayout.astro'
+---
+<ToolLayout slug="alpha-debugger">
+  <section class="tool-card debugger" aria-label="Alpha debugger">
+    <div class="controls">
+      <input id="alpha-file" type="file" accept="image/png,image/webp,image/jpeg" aria-label="Image file" hidden />
+      <button id="alpha-open" type="button" class="tool-btn primary">Open image</button>
+      <select id="alpha-example" aria-label="Example">
+        <optgroup label="Examples">
+          <option value="dark">Dark halo</option>
+          <option value="light">Light halo</option>
+          <option value="clean">Clean edge</option>
+        </optgroup>
+        <option value="file" disabled hidden>Local image</option>
+      </select>
+      <label class="view">View
+        <select id="alpha-mode">
+          <option value="straight">Straight alpha</option>
+          <option value="premultiplied">Assume premultiplied</option>
+          <option value="mask">Alpha only</option>
+          <option value="rgb">Ignore alpha</option>
+        </select>
+      </label>
+    </div>
+    <p class="note">Open a still PNG, WebP or JPEG up to 16 MiB, 4,194,304 pixels and 4,096 px per side. Your file stays in this tab.</p>
+    <p id="alpha-loading" role="status"></p>
+    <p id="alpha-error" role="alert"></p>
+    <div class="workspace">
+      {['A', 'B'].map((side, i) => (
+        <div class="preview">
+          <div class="stage">
+            <button type="button" class="picker" aria-label={`Pick a pixel on background ${side}`} aria-describedby="alpha-hint">
+              <canvas width="360" height="360"></canvas>
+              <span class="marker"></span>
+            </button>
+          </div>
+          <div class="caption">
+            <label>
+              <strong>{side}</strong>
+              <input type="color" aria-label={`Background ${side}`} value={i ? '#000000' : '#ffffff'} />
+              <span class="hex"></span>
+            </label>
+            <span class="result"></span>
+          </div>
+        </div>
+      ))}
+      <div class="inspector">
+        <h2>Pixel inspector</h2>
+        <div class="focus">
+          <div class="loupe"><canvas width="9" height="9" id="alpha-detail" aria-label="Nine by nine pixels on background A"></canvas></div>
+          <div class="location">
+            <label>X <input id="alpha-x" type="number" min="0" step="1" /></label>
+            <label>Y <input id="alpha-y" type="number" min="0" step="1" /></label>
+            <button type="button" class="tool-btn" id="alpha-edge">Find edge</button>
+          </div>
+        </div>
+        <dl class="rgba" aria-label="Decoded pixel" aria-live="polite" aria-atomic="true">
+          {['R', 'G', 'B', 'A'].map(channel => <div><dt>{channel}</dt><dd></dd></div>)}
+        </dl>
+        <p id="alpha-pixel"></p>
+      </div>
+    </div>
+    <p class="note" id="alpha-hint">Pick a pixel on either preview. Use the arrow keys to move one pixel. The magnifier follows background A. Each swatch sets a background and the arrow points to the resulting color.</p>
+    <p id="alpha-source" role="status"></p>
+    <dl class="counts">
+      <div><dt>Transparent</dt><dd id="alpha-clear"></dd></div>
+      <div><dt>Partial</dt><dd id="alpha-partial"></dd></div>
+      <div><dt>Opaque</dt><dd id="alpha-solid"></dd></div>
+    </dl>
+    <p id="alpha-report"></p>
+    <p id="alpha-explain" aria-live="polite"></p>
+    <noscript>Enable JavaScript to inspect pixels in this browser.</noscript>
+  </section>
+
+  <section class="guide">
+    <h2>How to trace a bad edge</h2>
+    <p><strong>Dark or light halo.</strong> Compare the examples on white and black. The dark example multiplies the flower’s colors by alpha before storing them. Straight alpha applies that weight again. Try “Assume premultiplied” to see the edge brighten. The light example mixes in white. Re-export from the original with the matte turned off.</p>
+    <p><strong>Black background.</strong> Choose “Alpha only”. Black means transparent, white means opaque and gray is in between. If the background is white in the mask, its color is baked in. If it is black in the mask, check whether the viewer uses black behind transparent pixels or the next export drops alpha.</p>
+    <p><strong>Hidden color.</strong> “Ignore alpha” reveals RGB even where alpha is zero. These colors disappear in a correct composite but can bleed into edges during resizing. Filter premultiplied colors and alpha together, then convert back to straight alpha for PNG.</p>
+    <p class="note">PureJsImage reads <a href="/api/#to-raw">RGBA8 pixels</a> before drawing. Counts and coordinates use the full decoded image. Higher bit depths round to 8 bits. The previews sample up to 800 pixels per side and blend channel values directly, so a linear-light renderer can look different. “Find edge” selects a pixel closest to half opacity, which can also fall inside a translucent region.</p>
+  </section>
+</ToolLayout>
+
+<script>
+  import { startAlphaDebugger } from '../../scripts/alpha-debugger.ts'
+  startAlphaDebugger()
+</script>
+
+<style>
+  .debugger { padding: clamp(14px, 2.3vw, 26px); }
+  .controls, label, .caption { display: flex; align-items: center; gap: 8px; }
+  .controls { flex-wrap: wrap; gap: 12px; }
+  .view { margin-left: auto; font-weight: 600; }
+  select, input {
+    min-width: 0;
+    font: inherit;
+    font-size: 0.92rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 9px;
+    color: var(--text);
+    background: var(--surface);
+    padding: 9px;
+  }
+  .debugger :is(h2, dl, dd, p) { margin: 0; }
+  .debugger p { font-size: 0.94rem; margin-top: 12px; overflow-wrap: anywhere; }
+  .debugger h2 { font-size: 1.12rem; letter-spacing: -0.03em; }
+  .debugger .note, .guide .note { font-size: 0.86rem; color: var(--text-soft); }
+  #alpha-error { color: var(--danger); font-weight: 600; }
+  #alpha-error:empty, #alpha-loading:empty { display: none; }
+  .workspace {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(260px, 0.75fr);
+    gap: 16px;
+    margin-top: 20px;
+  }
+  .preview, .inspector { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .preview { display: flex; flex-direction: column; }
+  .stage { display: grid; place-items: center; flex: 1; background: var(--surface-soft); }
+  .picker {
+    cursor: crosshair;
+    background: none;
+    padding: 0;
+    border: 0;
+    width: 100%;
+    min-width: 1px;
+    position: relative;
+    display: block;
+  }
+  .picker canvas { min-height: 1px; }
+  .picker:focus-visible { outline-offset: -3px; }
+  canvas { width: 100%; height: auto; display: block; }
+  .marker, .loupe::after {
+    pointer-events: none;
+    position: absolute;
+    transform: translate(-50%, -50%);
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px #111, inset 0 0 0 1px #111;
+  }
+  .marker { width: 15px; height: 15px; border-radius: 50%; }
+  .caption {
+    padding: 8px 12px;
+    border-top: 1px solid var(--line);
+    font: 0.86rem var(--font-mono);
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .caption input:disabled { cursor: default; }
+  .caption input { width: 32px; height: 32px; padding: 2px; cursor: pointer; }
+  .inspector { padding: 16px; background: var(--surface-soft); }
+  .focus { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: center; margin: 14px 0; }
+  .loupe { position: relative; background: var(--line); }
+  .loupe canvas { image-rendering: pixelated; }
+  .loupe::after { content: ''; width: 11.11%; height: 11.11%; left: 50%; top: 50%; box-sizing: border-box; }
+  .location { display: grid; gap: 6px; font: 0.9rem var(--font-mono); }
+  .location button { padding: 5px; min-height: 34px; font-size: 0.84rem; }
+  .location input { width: 100%; padding: 6px; }
+  .rgba, .counts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; text-align: center; font-variant-numeric: tabular-nums; }
+  .rgba { padding: 8px 0; background: var(--surface); border-radius: 10px; }
+  dt { font-size: 0.82rem; color: var(--text-soft); }
+  dd { font: 650 1.12rem var(--font-mono); margin-top: 3px; }
+  #alpha-source { font-weight: 650; margin-top: 20px; }
+  .debugger .counts { padding: 14px 0; border-block: 1px solid var(--line); margin: 10px 0; }
+  .counts div + div { border-left: 1px solid var(--line); }
+  .guide { margin: 36px auto; max-width: 75ch; }
+  @media (max-width: 900px) {
+    .workspace { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .inspector { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
+    .inspector h2 { grid-column: 1 / -1; }
+    .focus { grid-row: span 2; margin: 0; }
+    .inspector p { margin: 0; }
+  }
+  @media (max-width: 620px) {
+    .controls { gap: 8px; }
+    .view { margin-left: 0; }
+    .inspector { display: block; }
+    .focus { margin: 12px auto; max-width: 280px; }
+    .inspector p { margin-top: 8px; }
+    .caption label { gap: 4px; }
+    .caption { justify-content: center; font-size: 0.76rem; padding: 6px; }
+    .counts dd { font-size: 0.94rem; }
+    .counts dt { font-size: 0.74rem; }
+  }
+</style>

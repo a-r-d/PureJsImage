@@ -101,9 +101,9 @@
       "minifiedBytes": 665562
     },
     "allReaders": {
-      "brotliBytes": 300835,
-      "gzipBytes": 375190,
-      "minifiedBytes": 1282024
+      "brotliBytes": 300785,
+      "gzipBytes": 375217,
+      "minifiedBytes": 1282122
     },
     "allStableCodecs": {
       "brotliBytes": 470135,
@@ -126,7 +126,7 @@
       "minifiedBytes": 141415
     },
     "installedPackage": {
-      "bytes": 10982202,
+      "bytes": 10982837,
       "productionPackageCount": 1
     },
     "packageVersion": "0.21.0",
@@ -559,7 +559,7 @@
       "oracle": "Primary image dataset exposes x/y axes and a readable plane.",
       "packageExport": "purejsimage/scientific/readers/fits",
       "resourceModel": "single",
-      "supportBoundary": "Supported image HDUs with ranked axes, native numeric samples, and linear physical coordinates."
+      "supportBoundary": "Image HDUs with ranked axes, native numeric samples and linear physical coordinates. Repeated ORIGIN strings stay in header order. Conflicting origins have no single summary value."
     },
     {
       "benchmarkCoverage": {

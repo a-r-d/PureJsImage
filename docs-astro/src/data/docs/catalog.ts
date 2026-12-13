@@ -69,6 +69,7 @@ const agents: Chapter = {
       title: 'Find a page',
       text: 'Every page under /docs/ has a Markdown link. For example, use `/docs/api/resize.md` for the resize method. Resolve paths against `https://purejsimage.com/`. The index includes links to tutorials, methods and their Markdown files.',
       links: [
+        { href: '/troubleshooting/index.json', label: 'Troubleshooting by symptom (JSON)' },
         { href: '/docs/index.md', label: 'Start here in Markdown' },
         { href: '/docs/index.json', label: 'Documentation index (JSON)' },
         { href: '/llms.txt', label: 'Implementation guide and format notes' },
@@ -159,6 +160,12 @@ export function linksFor(data: Method | Chapter) {
     }
   })
   if ('signature' in data) {
+    if (['resize', 'crop', 'jpeg', 'png', 'auto-orient', 'to-blob'].includes(data.id)) {
+      links.push({
+        href: data.id === 'png' ? '/playground/#format=png' : '/playground/',
+        label: 'Try the image playground',
+      })
+    }
     if (data.guide) links.push(data.guide)
     links.push({ href: `/api/#${data.id}`, label: 'Full API reference' })
   }

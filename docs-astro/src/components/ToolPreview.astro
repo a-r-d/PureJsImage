@@ -1,0 +1,82 @@
+---
+import type { ToolSlug } from '../data/tools.ts'
+interface Props {
+  slug: ToolSlug
+}
+const { slug } = Astro.props
+const series = [0, 1, 2]
+---
+<svg viewBox="0 0 312 112" fill="none" aria-hidden="true" class="art">
+  {slug==='image-memory-calculator' && (
+    <g transform="translate(156,38)" stroke="#161830" stroke-width="1.5">
+      {[3,2,1,0].map(i=><g transform={`translate(0,${i*12})`}>
+        <path d="M-68 0v6l68 28 68-28V0" fill={['#459a9a','#7983d7','#7258e0','#8567c9'][i]}/>
+        <path d="M-68 0L0-28 68 0 0 28Z" fill={['#a7f5cb','#83b3ed','#9881ff','#7363cb'][i]}/>
+        {i===0 && [1,2,3,4,5,6,7].map(n=><path d={`M${-68+n*8.5} ${-3.5*n}l68 28M${68-n*8.5} ${-3.5*n}l-68 28`} stroke-opacity=".24" stroke-width="1"/>)}
+      </g>)}
+    </g>
+  )}
+  {slug==='jpeg-inspector' && (
+    <g stroke-linecap="round">
+      {Array.from({length:15},(_,i)=><g transform={`translate(56,${17+i*5.6})`}>
+        <path d="M0 0H200" stroke="#fff" stroke-opacity=".12" stroke-width="2"/>
+        <path d={`M${74-36*Math.sin(i/4)} 0 h${6+2.2*i} m6 0h${12+63*Math.sin(i*.22)}`} stroke={i<7?'#a899ff':'#73dae2'} stroke-width="3"/>
+      </g>)}
+      <circle cx="159" cy="45" r="28" fill="#1f2439" fill-opacity=".38" stroke="#deff97" stroke-width="3"/>
+      <path d="M180 66l20 20" stroke="#deff97" stroke-width="6"/>
+    </g>
+  )}
+  {slug==='browser-image-test' && (
+    <g stroke-linecap="round" stroke-linejoin="round">
+      <rect x="88" y="13" width="136" height="86" rx="9" fill="#22293e" stroke="#9a93ff" stroke-width="2"/>
+      <path d="M89 33h134" stroke="#9a93ff" stroke-width="1.5"/>
+      {series.map(i=><circle cx={100+10*i} cy="23" r="2.7" fill={['#ffbd76','#b0eb91','#9a93ff'][i]}/>)}
+      {series.map(i=><g transform={`translate(${101+i*39},51)`} stroke={i===2?'#ffca77':'#a0edbc'}>
+        <rect width="31" height="31" rx="6" fill="currentColor" fill-opacity=".06"/>
+        <path d={i===2?'M10 16h11':'M8 16l5 5 10-11'} stroke-width="2.6"/>
+      </g>)}
+    </g>
+  )}
+  {slug==='compare-image-formats' && (
+    <g>
+      <defs>
+        <clipPath id="formats-window"><rect x="66" y="14" width="180" height="84" rx="9"/></clipPath>
+      </defs>
+      <g clip-path="url(#formats-window)">
+        <path fill="#928bfa" d="M66 14h180v84H66z"/>
+        <circle cx="104" cy="44" r="18" fill="#ffcf6b"/>
+        <path fill="#483f95" d="M66 84l45-32 16 13 46-40 73 58v24H66z"/>
+        <path fill="#e6f6ec" d="M141 53l32-28 29 23-24-8-8 10-8-5z"/>
+        <path fill="#52cec4" d="M65 74l181 4v23H65z"/>
+        <path fill="#1c4155" d="M184 98l62-44v44zM66 72l76 26H66z"/>
+        <path d="M126 14v84M186 14v84" stroke="#17192d" stroke-width="5"/>
+      </g>
+    </g>
+  )}
+  {slug==='alpha-debugger' && (
+    <g>
+      <defs><pattern id="checker" width="20" height="20" patternUnits="userSpaceOnUse">
+        <rect width="20" height="20" fill="#cbd6ea"/><path fill="#909db8" d="M0 0h10v10H0zM10 10h10v10H10z"/>
+      </pattern></defs>
+      <rect x="63" y="16" width="186" height="80" rx="10" fill="url(#checker)"/>
+      {series.map(i=><circle cx={111+i*45} cy="56" r="32" fill={['#4834bc','#6045eb','#643ee0'][i]} fill-opacity={1-i*.34}/>)}
+    </g>
+  )}
+  {slug==='hdr-gain-map-inspector' && (
+    <g>
+      <defs>
+        <radialGradient id="energy"><stop stop-color="#fff"/><stop offset=".3" stop-color="#acb0d8"/><stop offset="1" stop-color="#25263c"/></radialGradient>
+        <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#8f7bfc"/><stop offset=".8" stop-color="#ffad7a"/><stop offset="1" stop-color="#f9e189"/></linearGradient>
+      </defs>
+      <rect x="52" y="22" width="87" height="68" rx="8" fill="url(#sky)"/>
+      <circle cx="95.5" cy="56" r="15" fill="#fff9ca"/>
+      <path d="M52 60l87 9v13q0 8-8 8H60q-8 0-8-8Z" fill="#313858"/>
+      <path d="M76 76h40m-31 6h21m-26-12h11" stroke="#ffca76" stroke-width="2" stroke-linecap="round"/>
+      <path d="M148 56h16m-8-8v16" stroke="#c9e9f8" stroke-width="2"/>
+      <rect x="173" y="22" width="87" height="68" rx="8" fill="url(#energy)" stroke="#626485"/>
+    </g>
+  )}
+</svg>
+<style>
+  .art{display:block;width:100%;height:122px;background:radial-gradient(ellipse at 50% 120%,#292c4c,transparent 85%),radial-gradient(#ffffff19 .7px,transparent .9px) center/11px 11px,#15182a}
+</style>

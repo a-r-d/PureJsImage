@@ -1,0 +1,114 @@
+---
+import ToolLayout from '../../layouts/ToolLayout.astro'
+---
+
+<ToolLayout slug="compare-image-formats">
+  <section class="comparison tool-card" aria-label="Format comparison">
+    <div class="controls">
+      <button type="button" id="choose-image" class="tool-btn primary">Choose image</button>
+      <input type="file" id="local-image" accept="image/png,image/jpeg,image/webp" aria-label="Local image" hidden />
+      <button type="button" id="sample-image" class="tool-btn">Use example</button>
+      <div class="source">
+        <strong id="image-name">Sunset lake · Example</strong>
+        <span id="image-info"></span>
+      </div>
+      <label class="quality" for="compare-quality">
+        JPEG and WebP quality <output id="quality-value" for="compare-quality">75</output>
+        <input id="compare-quality" type="range" min="1" max="100" value="75" />
+      </label>
+    </div>
+    <p class="limits">Your image stays in this browser. Choose a still JPEG, PNG or WebP up to 8 MiB, 16 megapixels and 8192 pixels per side.</p>
+    <div class="view">
+      <label>Zoom
+        <select id="compare-zoom">
+          <option value="1">Fit</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+          <option value="8">8×</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="compare-difference" /> Highlight differences</label>
+      <span id="compare-status" role="status">Preparing the example…</span>
+    </div>
+    <div id="compare-results" aria-busy="true">
+      {['PNG', 'JPEG', 'WebP'].map((name) => (
+        <article id={`comparison-${name.toLowerCase()}`}>
+          <div class="details">
+            <h2>{name}</h2>
+            <strong class="size"></strong>
+          </div>
+          <button type="button" class="frame" aria-label={`Zoom all previews from ${name}`}>
+            <canvas width="768" height="480"></canvas>
+          </button>
+          <div class="bar"><div></div></div>
+          <div class="details">
+            <span class="change">{name === 'PNG' ? 'Lossless reference' : ''}</span>
+            <a download aria-label={`Download ${name}`}>Download</a>
+          </div>
+        </article>
+      ))}
+    </div>
+    <p class="hint" id="compare-hint">Select a detail in any preview to zoom all three. Select it again to fit.</p>
+    <noscript>Enable JavaScript to run the comparison in your browser.</noscript>
+  </section>
+  <section class="explain">
+    <h2>How to read the results</h2>
+    <p>PureJsImage rotates the image using its orientation tag, fits it within 960 × 960 pixels without enlarging it and places transparency over white. Each download uses the same 8-bit RGB pixels. The bars show file sizes relative to the largest output.</p>
+    <p>Lower the quality and look at sharp edges and smooth gradients. JPEG and WebP interpret the quality number differently. Turn on <strong>Highlight differences</strong> to see how much each color channel changed from PNG. Black means an exact match. The tool multiplies differences by eight so small changes are easier to see.</p>
+  </section>
+</ToolLayout>
+
+<script>
+  import { startComparison } from '../../scripts/compare-image-formats.ts'
+  startComparison()
+</script>
+
+<style>
+  .comparison { padding: clamp(14px, 2.5vw, 28px); }
+  .controls, .view, .details, .view label { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+  .source { display: grid; flex: 1 1 160px; min-width: 0; padding-inline: 4px; }
+  .source strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #image-info, .hint, .limits, .view, .details, .quality { color: var(--text-soft); font-size: .875rem; }
+  .quality { display: grid; grid-template-columns: 1fr auto; align-items: center; color: var(--text); font-weight: 600; gap: 2px 10px; }
+  output { color: var(--brand-strong); font-weight: 750; min-width: 3ch; text-align: right; }
+  input { accent-color: var(--brand); cursor: pointer; margin: 0; }
+  input[type="range"] { grid-column: 1 / -1; width: 100%; min-height: 24px; }
+  .limits { margin: 12px 0 18px; }
+  .view { border-top: 1px solid var(--line); padding: 18px 0; gap: 12px 22px; }
+  .view label { color: var(--text); gap: 8px; cursor: pointer; }
+  .view select { font: inherit; color: inherit; background: var(--surface-soft); border: 1px solid var(--line-strong); border-radius: 8px; padding: 6px 10px; }
+  input[type="checkbox"] { height: 17px; width: 17px; }
+  #compare-status { margin-inline-start: auto; color: var(--brand-strong); font-weight: 650; }
+  #compare-status[data-error] { color: var(--danger); }
+  #compare-results[hidden] { display: none; }
+  #compare-results[aria-busy="true"] a { visibility: hidden; }
+  #compare-results { display: grid; grid-template-columns: repeat(3,minmax(0, 1fr)); gap: 20px; }
+  article { min-width: 0; }
+  .frame { display: grid; overflow: hidden; padding: 0; width: 100%; background: var(--surface-soft); border: none; border-radius: 10px; cursor: zoom-in; }
+  .frame canvas { width: 100%; max-height: 285px; object-fit: contain; }
+  .zoomed .frame { cursor: zoom-out; }
+  .zoomed canvas { image-rendering: pixelated; transform: scale(var(--zoom)); transform-origin: var(--origin); }
+  .details { justify-content: space-between; gap: 4px; font-variant-numeric: tabular-nums; }
+  .details:first-child { margin-bottom: 9px; color: var(--text); }
+  .details h2 { font-size: 1.125rem; margin: 0; letter-spacing: -.02em; }
+  .size { font-family: var(--font-mono); }
+  .bar { height: 6px; border-radius: 8px; background: var(--surface-soft); margin: 15px 0 8px; }
+  .bar div { height: 100%; width: 0; border-radius: inherit; background: var(--brand); }
+  #comparison-png .bar div { background: var(--text-faint); }
+  .details a { font-weight: 650; }
+  .details a:not([href]) { visibility: hidden; }
+  .hint { margin: 20px 0 0; }
+  .explain { max-width: 81ch; margin-top: 32px; }
+  .explain h2 { margin: 0; font-size: 1.35rem; }
+  .explain p { color: var(--text-soft); margin: 10px 0 0; }
+  @media (max-width: 820px) {
+    .quality { flex: 1 0 100%; }
+    #compare-results { gap: 14px; }
+  }
+  @media (max-width: 705px) {
+    #compare-results { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+    #compare-status { margin-left: 0; width: 100%; }
+    .source { flex-basis: 100%; padding: 0; }
+    .view { gap: 12px; }
+  }
+</style>

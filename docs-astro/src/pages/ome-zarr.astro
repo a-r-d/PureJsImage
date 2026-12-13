@@ -160,6 +160,8 @@ const highlightedHttpAdapterCode = highlightTypeScript(httpAdapterCode)
   title="OME-Zarr whole-slide viewer | PureJsImage"
   description="Pan and zoom a multi-gigabyte OME-Zarr whole-slide image from object storage, with live counts of shard, chunk, range and cache activity."
   canonical="https://purejsimage.com/ome-zarr/"
+  analytics={false}
+  noReferrer
   bodyClass="wsi-page ome-zarr-page"
   current="ome-zarr/"
   skipLabel="Skip to OME-Zarr viewer"
@@ -244,7 +246,7 @@ const highlightedHttpAdapterCode = highlightTypeScript(httpAdapterCode)
             <p class="ome-zarr-source-credit">Public WSI from <a href="https://www.jax.org/" target="_blank" rel="noreferrer">The Jackson Laboratory</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> · no proxy</p>
             <details class="ome-zarr-source-details">
               <summary>Sample and HTTP details</summary>
-              <p>Use a public URL that allows this site to read the data (CORS). For a local directory, see <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/scientific-ome-zarr.md">how to open a store in code</a>.</p>
+              <p>Use a public store that allows browser reads (CORS). Its URL appears in browser history. Omit credentials, query strings and fragments. Never enter signed, private or clinical links. For a local directory, see <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/scientific-ome-zarr.md">how to open a store in code</a>.</p>
               <p><strong>Feature Tour</strong> uses simulated data hosted on this site.</p>
               <p>The public stores come from the OME 2024 NGFF Challenge. When the server hides <code>Content-Range</code>, the viewer checks the object size with a HEAD request. It still checks for HTTP 206 and the expected number of bytes.</p>
             </details>
@@ -350,7 +352,7 @@ const highlightedHttpAdapterCode = highlightTypeScript(httpAdapterCode)
                   <div><dt>Objects opened</dt><dd id="ome-zarr-stat-objects-opened">0</dd></div>
                 </dl>
                 <button class="button secondary" id="ome-zarr-reset" type="button" disabled>Reset counters</button>
-                <p class="wsi-instrument-note">Reset clears the counters and keeps the cache. Pan back to a region you visited to see whether it needs another download.</p>
+                <p class="wsi-instrument-note">Bytes fetched counts the bodies of successful range responses, including one-byte probes. It excludes headers, errors and page assets. Reset keeps the viewer cache.</p>
               </aside>
             </div>
             <p class="wsi-clinical-note ome-zarr-trust-line">Read-only technical demonstration. Not validated for diagnostic use.</p>
@@ -380,6 +382,7 @@ const highlightedHttpAdapterCode = highlightTypeScript(httpAdapterCode)
           <a href="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/generated/ome-zarr-conformance.json">Conformance JSON</a>
           <a href="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/generated/ome-zarr-compatibility.json">Compatibility JSON</a>
           <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/scientific-ome-zarr.md">OME-Zarr support documentation</a>
+          <a href="https://github.com/a-r-d/PureJsImage/tree/main/benchmark/zarrcade">Open slides from a Zarrcade gallery</a>
           <a href="https://github.com/a-r-d/PureJsImage/issues">Issue tracker</a>
         </nav>
       </div>
