@@ -562,10 +562,10 @@ describe('package contract', () => {
       docsHome.indexOf('<!-- library-comparison:index:end -->'),
     )
     expect(summary).toContain('href="tiff-comparison/"')
-    expect(summary).toContain('2026-11-23')
+    expect(summary).toContain('2026-12-13')
     expect(summary).toContain('PureJsImage decoded 104 of 106 TIFF display images')
     expect(summary).toContain(
-      '57 matched the reference pixels exactly and 47 had pixel differences',
+      '58 matched the reference pixels exactly and 46 had pixel differences',
     )
     expect(summary).not.toContain('<table')
     expect(summary).not.toContain('comparison-mobile-summary')
@@ -580,7 +580,7 @@ describe('package contract', () => {
     expect(readme).not.toContain('104/106 decoded<br>')
     expect(readme).not.toContain('0.8.0 workspace')
     expect(comparison).toContain(
-      '<strong>104/106 decoded</strong><small>57 exact · 47 pixel mismatches</small>',
+      '<strong>104/106 decoded</strong><small>58 exact · 46 pixel mismatches</small>',
     )
     expect(comparison).toContain('This table covers TIFF, OME microscopy')
     expect(docsHome).toContain('assets/whole-slide-viewer-showcase.jpg')
@@ -592,11 +592,11 @@ describe('package contract', () => {
     expect(benchmarkPosition).toBeLessThan(memoryModelPosition)
     expect(memoryModelPosition).toBeLessThan(wholeSlidePosition)
     expect(wholeSlidePosition).toBeLessThan(tiffComparisonPosition)
-    expect(comparison).toContain('38 at or above 40 dB PSNR')
+    expect(comparison).toContain('37 at or above 40 dB PSNR')
     expect(comparison).toContain('Jimp uses utif2 for TIFF internally')
     expect(tiffGuide).toContain('Decoded / comparable')
     expect(comparison).toContain(
-      'benchmark snapshot at commit c341a4c68dba1e8d44b21de1ac7de3493e7d223a',
+      'benchmark snapshot at commit 5331995db2e72d8acbd88aca24f90932ff7918a5',
     )
     expect(comparison).toContain('Decode coverage, exact pixels, and reported outcomes')
     expect(comparison).toContain('Oracle unavailable')

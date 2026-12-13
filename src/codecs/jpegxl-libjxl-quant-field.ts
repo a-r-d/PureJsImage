@@ -22,9 +22,10 @@
 import type { JpegXlEncoderMemory } from './jpegxl-encoder-memory.ts'
 import { invalidJpegXlInput } from './jpegxl-errors.ts'
 
-/** XYB 8x8 blocks from the encoder. Correlated reads also update rate-aware rounding state. */
+/** XYB 8x8 blocks from the encoder. Rate-aware rounding is prepared separately. */
 export interface JpegXlBlockSource {
-  readBlock(x: number, y: number, correlated: boolean): readonly Float32Array[]
+  readBlock(x: number, y: number): readonly Float32Array[]
+  prepareRate(x: number, y: number): void
   quantize(value: number, channel: number): number
   readonly zeroQuantizationThresholds: readonly number[]
 }
@@ -147,7 +148,7 @@ export const jpegXlLibjxlInitialQuantField = (
   const minima = memory.allocate(Float64Array, 4)
   const loadBlockRow = (by: number): void => {
     for (let bx = 0; bx < blocksWide; bx++) {
-      const block = source.readBlock(bx, by, false)[1]
+      const block = source.readBlock(bx, by)[1]
       if (!block) throw invalidJpegXlInput('libjxl quant field luma is missing')
       for (let y = 0; y < 8; y++)
         for (let x = 0; x < 8; x++)
@@ -215,7 +216,7 @@ export const jpegXlLibjxlInitialQuantField = (
   const scale = (0.765 / distance) * (65536 / globalScale)
   for (let by = 0; by < blocksHigh; by++)
     for (let bx = 0; bx < blocksWide; bx++) {
-      const block = source.readBlock(bx, by, false)
+      const block = source.readBlock(bx, by)
       const xx = block[0],
         yy = block[1],
         bb = block[2]

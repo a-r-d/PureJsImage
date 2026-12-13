@@ -60,7 +60,7 @@ test('copying the example and the complete page gives reusable text', async ({ p
   await expect(page.locator('#parameters h2')).toBeInViewport()
 })
 
-test('search links to the same Markdown as the docs and distinguishes unreleased imports', async ({
+test('search links to the same Markdown as the docs and links to the right package version', async ({
   page,
   request,
 }) => {
@@ -70,7 +70,14 @@ test('search links to the same Markdown as the docs and distinguishes unreleased
   expect(await published.json()).toEqual(reference(true))
   const text = await (await request.get(`${versionPath}api.md`)).text()
   expect(text).toContain('# resize()')
-  expect(text).not.toContain('perceptualHash')
+  expect(text).toContain('perceptualHash')
+  const previous = await request.get('/docs/v/0.21.0/api.md')
+  expect(previous.ok()).toBe(true)
+  const oldText = await previous.text()
+  expect(oldText).toContain('# resize()')
+  expect(oldText).not.toContain('perceptualHash')
+  const previousIndex = await request.get('/docs/v/0.21.0/index.json')
+  expect(await previousIndex.json()).toMatchObject({ version: '0.21.0' })
   const search = await (await request.get('/search.json')).text()
   for (const { markdown } of pages) expect(search).toContain(`"markdown":"${markdown}"`)
   await page.goto('/docs/')
@@ -78,7 +85,8 @@ test('search links to the same Markdown as the docs and distinguishes unreleased
   const input = page.getByRole('dialog').getByRole('searchbox')
   await input.fill('perceptualHash')
   await input.press('Enter')
-  await expect(page.locator('.doc-alert')).toContainText(`purejsimage@${docsVersion}`)
+  await expect(page.locator('.doc-alert')).toHaveCount(0)
+  await expect(page.locator('main')).toContainText(`purejsimage@${docsVersion}`)
   await expect(page.locator('link[rel="alternate"][type="text/markdown"]')).toHaveAttribute(
     'href',
     /\/docs\/api\/perceptual-hash\.md$/u,

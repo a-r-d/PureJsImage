@@ -4,7 +4,7 @@
 
 Keep Sharp if you need a specific libvips operation or your own benchmarks show it meets a speed target that PureJsImage misses. Keep Jimp if your code relies on its plugins or mutable bitmaps.
 
-The opening examples use [npm 0.21.0](https://www.npmjs.com/package/purejsimage). Run `npm ls purejsimage` in an existing project. The reference below follows the [source checkout](https://github.com/a-r-d/PureJsImage). Check your installed exports and types before using a development feature such as `purejsimage/similarity`.
+The opening examples use [npm 0.22.0](https://www.npmjs.com/package/purejsimage). Run `npm ls purejsimage` in an existing project and check the reference for that version.
 
 ## Diagnose a problem
 
@@ -17,8 +17,8 @@ Find a symptom or error in the [troubleshooting index](https://purejsimage.com/t
 - [Start with a square thumbnail](https://purejsimage.com/docs/index.md)
 - [Read a scanned TIFF page into image-js and measure ink regions](https://purejsimage.com/guides/image-js/)
 - [All topics and methods in JSON](https://purejsimage.com/docs/index.json). Each entry links to its HTML and Markdown. Check the version field before using a method.
-- [npm 0.21.0 signatures and defaults in JSON](https://purejsimage.com/docs/v/0.21.0/index.json)
-- [npm 0.21.0 methods and examples in one Markdown file](https://purejsimage.com/docs/v/0.21.0/api.md)
+- [npm 0.22.0 signatures and defaults in JSON](https://purejsimage.com/docs/v/0.22.0/index.json)
+- [npm 0.22.0 methods and examples in one Markdown file](https://purejsimage.com/docs/v/0.22.0/api.md)
 - [resize() in Markdown](https://purejsimage.com/docs/api/resize.md) or [resize() with a visual guide](https://purejsimage.com/docs/api/resize/)
 
 ## Short Markdown examples
@@ -31,7 +31,7 @@ Find a symptom or error in the [troubleshooting index](https://purejsimage.com/t
 
 ## Make a JPEG thumbnail in Node.js
 
-Run `npm install purejsimage@0.21.0`. Save [this sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg) as `photo.jpg`. Save this code as `thumb.mjs` in the same directory and run `node thumb.mjs`.
+Run `npm install purejsimage@0.22.0`. Save [this sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg) as `photo.jpg`. Save this code as `thumb.mjs` in the same directory and run `node thumb.mjs`.
 
 ```js
 import { createImageLibrary } from 'purejsimage'
@@ -353,8 +353,8 @@ Defaults:
 - `maxPixels`: 268,435,456
 - `maxInputBytes`: 134,217,728 bytes
 - `maxFrames`: 1,000
-- `maxAnimationPixels` (development build) is unset by default. It caps source width × height × frames for whole GIF, APNG and WebP jobs.
-- `maxWebpHuffmanBytes` (development build) defaults to 8 MiB per frame for lossless WebP and compressed alpha Huffman tables. This budget is separate from decoded pixel bytes.
+- `maxAnimationPixels` is unset by default. It caps source width × height × frames for whole GIF, APNG and WebP jobs.
+- `maxWebpHuffmanBytes` defaults to 8 MiB per frame for lossless WebP and compressed alpha Huffman tables. This budget is separate from decoded pixel bytes.
 - `maxDecodedBytes`: 1,073,741,824 bytes
 
 Every supplied limit must be a positive safe integer. Set smaller application-specific limits for untrusted uploads.
@@ -768,7 +768,7 @@ Before emitting PureJsImage code, an LLM should verify all of the following:
 - [Run JPEG endpoints in Express, Next.js, Vercel or Cloudflare Workers](https://purejsimage.com/guides/image-endpoints/) or [upgrade a Cloudflare Worker from 0.17.0 to 0.21.0](https://purejsimage.com/guides/upgrade-from-0-17/).
 - [Package a Lambda function without Sharp](https://purejsimage.com/blog/sharp-aws-lambda/) or [resize uploads in Deno and Supabase](https://purejsimage.com/guides/deno-supabase/).
 - [Serve JPEGs in Astro](https://purejsimage.com/guides/astro-image-service/), [set a webpack JPEG budget](https://purejsimage.com/guides/webpack-jpeg-budget/) or [resize JPEG and PNG images in Nifra](https://purejsimage.com/guides/nifra/).
-- [Enforce a JPEG size limit in Node-RED](https://purejsimage.com/guides/node-red/) or [find duplicates with perceptual hashes in a development build](https://purejsimage.com/guides/find-duplicate-images/).
+- [Enforce a JPEG size limit in Node-RED](https://purejsimage.com/guides/node-red/) or [find duplicates with perceptual hashes](https://purejsimage.com/guides/find-duplicate-images/).
 - [Resize images in Node.js](https://purejsimage.com/resize-image-nodejs/) or [browse all pages](https://purejsimage.com/sitemap-index.xml).
 
 ## Ultra HDR and JPEG XL
@@ -786,7 +786,7 @@ Use `purejsimage/jpegxl` for explicit JPEG XL inspection and JPEG reconstruction
 ## Scientific data and whole-slide images
 
 [Explore Hubble images](https://purejsimage.com/astronomy/) or [plot TESS light curves](https://purejsimage.com/astronomy/tess/).
-The [astronomy examples](https://purejsimage.com/scientific/astronomy/) use the development checkout. npm 0.21.0 lacks the following additions.
+The [astronomy examples](https://purejsimage.com/scientific/astronomy/) use PureJsImage 0.22.0.
 
 - Use `openFits(bytes)` from `purejsimage/scientific/readers/fits` to inspect HDUs. Call `await file.openTable(1)` then `await table.readRows({ count: 5, columns: ['TIME', 'SAP_FLUX'] })` for a TESS light curve. Use `fitsReader` with the scientific registry for image data. RICE_1 and GZIP_1/2 tiles decode on demand. Whole-file gzip inflates in memory.
 - Import `encodeFits` or `writeFits` from `purejsimage/scientific/writers/fits` for uncompressed numeric image HDUs. WCS headers must match the output geometry. Use `createFitsTanProjection(hdu)` from `purejsimage/scientific/fits-tan` for supported undistorted RA/Dec TAN headers. Pixel centers start at zero.

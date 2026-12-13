@@ -10,11 +10,11 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
 <section class="quick-answer" aria-labelledby="quick-answer-title">
 <h2 id="quick-answer-title">Quick Answer</h2>
 <p>Use <code>fitsReader</code> with the scientific API for images. Use <code>openFits</code> to <a href="#compression">inspect compressed files</a> or <a href="#tables">read table columns</a>. Use <code>encodeFits</code> to <a href="#write">write a new image</a>. To see a file without coding, <a href="/astronomy/">open the astronomy viewer</a>.</p>
-<p>Compression, table access, the writer and <a href="#coordinates">sky coordinates</a> require the development checkout. To run those examples, use Node.js 24 in the <a href="https://github.com/a-r-d/PureJsImage">repository</a>. Run <code>npm ci</code> and <code>npm run build</code>, then save each example in its own <code>.mjs</code> file at the root.</p>
+<p>Run <code>npm install purejsimage@0.22.0</code> with Node.js 22 or newer. Save each example in its own <code>.mjs</code> file. See the <a href="#coordinates">sky coordinate example</a> to map pixels to positions on the sky.</p>
 </section>
 <h2 id="hubble">Try a Hubble data cube</h2>
 <p>Download the <a href="https://fits.gsfc.nasa.gov/samples/WFPC2u5780205r_c0fx.fits">WFPC II cube from NASA</a> as <code>observation.fits</code>. The first image contains four 200 × 200 planes. Set <code>index</code> to 0 through 3 in the Node.js example to select a plane.</p>
-<p><strong>Version note.</strong> PureJsImage 0.21.0 stops at <code>FITS header repeats ORIGIN</code> on this file. The development version keeps both strings in the header and leaves the summary value out when they disagree. For a cube you can open with 0.21.0, use the <a href="/demo-data/scientific/synthetic-cube.fits" download="observation.fits">three-plane example</a> with index 0 through 2.</p>
+<p><strong>Version note.</strong> PureJsImage 0.21.0 stops at <code>FITS header repeats ORIGIN</code> on this file. Version 0.22.0 keeps both strings in the header and leaves the summary value out when they disagree. For a cube you can open with 0.21.0, use the <a href="/demo-data/scientific/synthetic-cube.fits" download="observation.fits">three-plane example</a> with index 0 through 2.</p>
 <h2>Node.js example</h2><pre><code>import &#123; createScientificLibrary, renderScientificPlane &#125; from 'purejsimage/scientific'
 import &#123; createScientificPathContext &#125; from 'purejsimage/scientific/node'
 import &#123; fitsReader &#125; from 'purejsimage/scientific/readers/fits'

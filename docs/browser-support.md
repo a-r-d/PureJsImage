@@ -51,7 +51,7 @@ It does not enable parallel codec execution.
   a `Uint8Array` covering an entire transferable buffer. All views detach
   immediately, even when queued. Cancellation and failure do not return
   ownership. An already aborted request or a full queue leaves bytes intact.
-  The development build also checks crop and resize dimensions before transfer.
+  Version 0.22.0 also checks crop and resize dimensions before transfer.
   A crop outside the photo still fails after transfer because it needs the
   image dimensions. The worker transfers the output buffer back.
 - Progress stages are `opening`, `processing` and `writing` (first output
@@ -76,7 +76,7 @@ for the same 12 MP JPEG resized to 800 pixels on the page and in a worker.
 
 ## Compress a photo before upload
 
-In the development build, use the [upload example](../examples/worker-upload.ts)
+In 0.22.0, use the [upload example](../examples/worker-upload.ts)
 with the JPEG worker above. Update both the page and the worker together.
 An older worker can reject a job that uses these options.
 

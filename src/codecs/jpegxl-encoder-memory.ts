@@ -48,6 +48,10 @@ export class JpegXlEncoderMemory {
   get liveBytes(): number {
     return this.#live
   }
+  /** Headroom without evicting optional caches. Admission still checks each allocation. */
+  get remainingBytes(): number {
+    return this.#limit - this.#live
+  }
   get peakBytes(): number {
     return this.#peak
   }

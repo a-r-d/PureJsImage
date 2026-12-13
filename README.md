@@ -74,7 +74,7 @@ In the browser, [open a File or Blob](https://purejsimage.com/compress-image-bef
 
 ### Find a working example
 
-[Guide for AI agents](https://purejsimage.com/llms.txt) · [0.21.0 API in JSON](https://purejsimage.com/docs/v/0.21.0/index.json) · [Thumbnail example in Markdown](https://purejsimage.com/recipes/thumbnail.md) · [Format support in JSON](https://purejsimage.com/capabilities.json)
+[Guide for AI agents](https://purejsimage.com/llms.txt) · [0.22.0 API in JSON](https://purejsimage.com/docs/v/0.22.0/index.json) · [Thumbnail example in Markdown](https://purejsimage.com/recipes/thumbnail.md) · [Format support in JSON](https://purejsimage.com/capabilities.json)
 
 | Your input | Working example |
 | --- | --- |
@@ -325,7 +325,7 @@ with that option set to zero, retries run the pipeline again.
 
 ### Edit pixels and make a round avatar
 
-The development build adds `purejsimage/rgba`. Resize before calling `toRaw()`
+PureJsImage 0.22.0 adds `purejsimage/rgba`. Resize before calling `toRaw()`
 so the full pixel buffer is only as large as the avatar. With a JPEG or PNG
 input and the corresponding codecs registered, save the result as PNG to keep
 the transparent corners.
@@ -350,7 +350,7 @@ to include the stencil's alpha like Jimp 2.3. The default averages RGB
 and ignores stencil alpha like Jimp 1.7. Use `roundCorners(avatar, { radius: 16 })`
 to soften all four corners without making transparent pixels visible.
 
-For a JPEG, the development build can also mask one row at a time. This
+For a JPEG, you can also mask one row at a time. This
 version adds alpha after resizing. If you already have straight RGBA8 input,
 skip `convertPixelFormat()` so the mask keeps transparent pixels hidden.
 
@@ -372,7 +372,7 @@ border trimming and visual comparisons.
 
 ### Find near-duplicate photos
 
-In the development build, use `perceptualHash` to rank possible matches
+Use `perceptualHash` to rank possible matches
 before reviewing them. Hash each image once and store its 16 hex digits.
 
 ```ts
@@ -390,7 +390,7 @@ index. [Compare two photos in the browser](https://purejsimage.com/guides/find-d
 
 ### Make a placeholder and keep photo credits
 
-Available in the development build. Make the preview from a still image or
+Make the preview from a still image or
 a selected frame, before choosing an encoder or asking to keep metadata.
 
 ```ts
@@ -595,7 +595,7 @@ Use `#RRGGBB` or `#RRGGBBAA` with an optional `opacity` from 0 to 1.
 For WOFF 1, use `await loadFontAsync(bytes)` from `purejsimage/text`. It also accepts
 TTF and OTF. Compressed WOFF tables require `DecompressionStream` in Node or the browser.
 
-In the development build, import `measureText` from `purejsimage/text` and
+Import `measureText` from `purejsimage/text` and
 pass the same font and wrapping options you use to draw the label.
 
 ```ts
@@ -653,7 +653,7 @@ with the browser entry. Draw the result with
 
 ### Convert a static SVG icon to PNG
 
-The development build includes a separate helper for SVG strings. Register
+Use the separate helper for SVG strings. Register
 the PNG codec in `images` and pass the rendered pixels to `fromRaw()`.
 
 ```ts
@@ -695,7 +695,7 @@ Use [a dedicated Web Worker](docs/browser-support.md#run-a-thumbnail-in-a-web-wo
 for crop, resize and encode jobs. The optional `purejsimage/worker` entry
 supports transferable buffers, progress and cancellation. The
 [image demo](https://purejsimage.com/demo/) uses the same public pipeline.
-The development build can also [orient a phone photo and enforce an upload
+A browser worker can also [orient a phone photo and enforce an upload
 limit in the worker](docs/browser-support.md#compress-a-photo-before-upload).
 Set `maxQueuedBytes` on the client to cap the combined input size of waiting
 jobs before copying or transferring buffers. The active job has its own
@@ -730,7 +730,7 @@ does not expose a preset dictionary or a sync flush for joining chunks.
 
 ### Recover a PNG with a missing palette entry or extra scanline data
 
-In the development build, register `createPngCodec({ invalidPaletteIndex: 'opaque-black' })`
+Register `createPngCodec({ invalidPaletteIndex: 'opaque-black' })`
 from `purejsimage/codecs/png` in place of `pngCodec`. PNG and APNG pixels
 that reference a missing palette entry then decode as opaque black.
 The default codec and `open(input, { tolerantDecoding: false })` reject
@@ -744,7 +744,7 @@ Strict decoding disables both recovery options.
 
 ### Limit WebP decoder tables
 
-In the development build, `open(input, { limits: { maxWebpHuffmanBytes: 2 * 1024 * 1024 } })`
+In 0.22.0, `open(input, { limits: { maxWebpHuffmanBytes: 2 * 1024 * 1024 } })`
 sets a 2 MiB allowance for Huffman groups and tables per frame. The default
 is 8 MiB. This applies to lossless WebP and compressed alpha. Exceeding it
 raises `LIMIT_EXCEEDED`. Set pixel and input limits separately. See the
@@ -823,7 +823,7 @@ alpha channel of nonopaque images can still grow with image size.
 
 ### Animated PNG, GIF and WebP
 
-In the development build, add `limits: { maxAnimationPixels: 100_000_000 }`
+Add `limits: { maxAnimationPixels: 100_000_000 }`
 beside `animated: true` to limit the total source pixels processed.
 A 1000 × 1000 canvas with 100 frames fits exactly. Small updates still
 count as full frames, even if you resize the output. Playback loops do
@@ -873,7 +873,7 @@ const favicon = await (await images.open(logo)).ico({ sizes: [16, 32, 48] }).toB
 
 ### Assemble an APNG from pixels
 
-The development build accepts a sync or async iterable of full RGBA8 frames.
+The APNG encoder accepts a sync or async iterable of full RGBA8 frames.
 For example, use two same-size Canvas `ImageData` snapshots.
 
 ```ts
@@ -1009,7 +1009,7 @@ reads and file ranges. Use it to see which parts of a large source an operation 
 [plot a planet transit](https://purejsimage.com/astronomy/tess/) from a real TESS table.
 The [astronomy guide](https://purejsimage.com/scientific/astronomy/) covers compressed FITS,
 writing numeric FITS images, ASDF arrays, XISF and labeled Zarr sky cubes.
-These additions require the development checkout. With Node.js 24, run `npm run build` then
+Install `purejsimage@0.22.0` to use these APIs. To run the repository example with Node.js 24, run `npm ci`, `npm run build`, then
 `node benchmark/astronomy/example.ts` to export a [Whirlpool Galaxy cutout](benchmark/astronomy/example.ts)
 as both a numeric FITS image and a color PNG.
 
@@ -1135,7 +1135,7 @@ artifacts.
 
 ## Package sizes
 
-Generated from the repository manifests and recorded package metrics (package version 0.21.0). A repository checkout can include APIs newer than the published package.
+Generated from the repository manifests and recorded package metrics (package version 0.22.0). A repository checkout can include APIs newer than the published package.
 
 **14 stable ordinary codecs** and **1 experimental codec** are listed in the [format tables](#supported-formats). Read/write subsets remain separate.
 
@@ -1145,7 +1145,7 @@ Generated from the repository manifests and recorded package metrics (package ve
 | --- | ---: | ---: | ---: |
 | Core API | 24.7 KiB | 8.7 KiB | 7.8 KiB |
 | Common web codecs | 820.2 KiB | 311.4 KiB | 254.7 KiB |
-| All stable codecs | 1615.3 KiB | 575.1 KiB | 459.2 KiB |
+| All stable codecs | 1614.5 KiB | 575.5 KiB | 460.0 KiB |
 | Scientific platform | 227.5 KiB | 69.8 KiB | 59.0 KiB |
 | All scientific readers | 1302.5 KiB | 385.0 KiB | 307.1 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
@@ -1158,13 +1158,13 @@ The extracted npm package is 10.6 MiB with 1 production package, including PureJ
 <!-- Generated by scripts/render-package-metrics.ts. Do not edit this block. -->
 ### Bundle size and npm package size
 
-Generated for purejsimage 0.21.0. Use these imports to select an entry point; the table above also includes the geographic API and readers. Per-codec, per-reader, competitor, installed-package and WASM measurements are linked below.
+Generated for purejsimage 0.22.0. Use these imports to select an entry point; the table above also includes the geographic API and readers. Per-codec, per-reader, competitor, installed-package and WASM measurements are linked below.
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 24.7 KiB | 8.7 KiB | 7.8 KiB |
 | Core + common web codecs | `purejsimage/codecs/web` | 820.2 KiB | 311.4 KiB | 254.7 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1615.3 KiB | 575.1 KiB | 459.2 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1614.5 KiB | 575.5 KiB | 460.0 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 227.5 KiB | 69.8 KiB | 59.0 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1302.5 KiB | 385.0 KiB | 307.1 KiB |
 
@@ -1188,7 +1188,7 @@ The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1008.
 <!-- Generated by scripts/render-library-comparison.ts. Do not edit this block. -->
 ### Historical TIFF conformance comparison
 
-The checked 2026-11-23 snapshot compared documented TIFF capabilities separately from independent RGBA output. PureJsImage decoded 104/106 comparable display cases; 57 were exact and 47 had pixel differences. “Oracle unavailable” means the independent Sharp/ImageMagick path could not produce ground truth, not that an engine failed. Current performance headlines come from the newer generated benchmark index above.
+The checked 2026-12-13 snapshot compared documented TIFF capabilities separately from independent RGBA output. PureJsImage decoded 104/106 comparable display cases; 58 were exact and 46 had pixel differences. “Oracle unavailable” means the independent Sharp/ImageMagick path could not produce ground truth, not that an engine failed. Current performance headlines come from the newer generated benchmark index above.
 
 [Full grouped capability matrix, methods, sources, and per-library results](https://purejsimage.com/tiff-comparison/)
 <!-- library-comparison:readme:end -->
@@ -1197,9 +1197,9 @@ The checked 2026-11-23 snapshot compared documented TIFF capabilities separately
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22087667.svg)](https://doi.org/10.5281/zenodo.22087667)
 
-Cite [PureJsImage 0.21.0](https://doi.org/10.5281/zenodo.25130571) with the
-metadata in [`CITATION.cff`](CITATION.cff). For the current release series use
-[the project DOI](https://doi.org/10.5281/zenodo.22087667). The earlier
+Cite PureJsImage using [`CITATION.cff`](CITATION.cff) and the
+[project DOI](https://doi.org/10.5281/zenodo.22087667). For version 0.21.0,
+use its [archived release](https://doi.org/10.5281/zenodo.25130571). The earlier
 [0.16.0 archive](https://doi.org/10.5281/zenodo.22071815) has a separate DOI.
 
 Research resource identifier · [PureJsImage (RRID:SCR_028874)](https://scicrunch.org/resolver/SCR_028874)

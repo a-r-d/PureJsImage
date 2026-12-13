@@ -115,7 +115,7 @@ export function makeUploader(maxBytes: number) {
         </section>
         <section id="worker">
           <h2>Compress a phone photo in a Web Worker</h2>
-          <p>For PureJsImage 0.21.0, use the <a href="/guides/react-image-upload/">React worker example</a>. The built-in byte limit shown below needs the development build on both the page and the worker.</p>
+          <p>For PureJsImage 0.21.0, use the <a href="/guides/react-image-upload/">React worker example</a>. The built-in byte limit below requires PureJsImage 0.22.0 or later on both the page and the worker.</p>
           <p>Set up a <a href="../api/#entry-worker">worker client with the JPEG codec</a>. The worker applies EXIF orientation before resizing. It tries a smaller width if quality 45 still exceeds the byte limit.</p>
           <RecipeCode id="compress-worker" label="worker-upload.ts" code={worker} />
           <p>Pass <code>100_000</code> for a 100 KB limit. The result is a Uint8Array. If no attempt fits, handle <code>LIMIT_EXCEEDED</code> and let the user choose another photo.</p>
