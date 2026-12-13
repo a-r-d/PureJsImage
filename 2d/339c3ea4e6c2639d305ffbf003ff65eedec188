@@ -1,0 +1,31 @@
+scripts/ci-scope.ts
+  s_e5553f66d3d186::t_9c3c5e603f56e9 99-103,134-138
+  s_e5553f66d3d186::t_cf936decffe7bf 60,106-107,117
+  s_e5553f66d3d186::t_4d079ab9efd908 4,17,21,55-56,67,71-98,105,108,118-127,133,139-140
+CONTRIBUTING.md
+  s_e5553f66d3d186::t_97b8f8577faeef 91-100,109-111
+AGENTS.md
+  s_e5553f66d3d186::t_97b8f8577faeef 8,12-13
+.github/workflows/ci.yml
+  s_e5553f66d3d186::t_8f28de642393bf 66-67,69-74
+  s_e5553f66d3d186::t_c99b251503d661 14-16,37,40-50,53,55-57,95-97,152,165-167,194-196,233-235
+tests/ci-scope.test.ts
+  s_e5553f66d3d186::t_6d0a8de3ef5671 4,8,15,31,39,44,85,88-93,108-112,114-115,117-118,125-156,161-167,172-180
+  s_e5553f66d3d186::t_9c3c5e603f56e9 40-43,157-160,168-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2d339c3ea4e6c2639d305ffbf003ff65eedec188",
+  "prompts": {},
+  "sessions": {
+    "s_e5553f66d3d186": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26d34-55b5-75c1-9b39-07f8619c5fff",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
