@@ -1,0 +1,246 @@
+.hubble {
+  max-width: 1100px;
+  padding-block: 36px 64px;
+}
+.hubble header {
+  margin-bottom: 24px;
+}
+.hubble h1 {
+  font-size: clamp(2.1rem, 4vw, 3.5rem);
+  margin: 6px 0 10px;
+  letter-spacing: -0.05em;
+  line-height: 1.07;
+}
+.hubble header p {
+  max-width: 74ch;
+  margin: 0;
+  color: var(--text-soft);
+}
+.hubble h2 {
+  font-size: 1.2rem;
+  margin: 0;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.hubble .h-lab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 35%);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.h-stage {
+  background: #080b13;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.h-view {
+  position: relative;
+}
+#h-image {
+  width: 100%;
+  display: block;
+  height: auto;
+  cursor: crosshair;
+}
+#h-image:focus-visible {
+  outline-offset: -4px;
+}
+#h-marker {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 0 0 1px #000;
+  pointer-events: none;
+}
+.h-scale {
+  position: absolute;
+  left: 4%;
+  bottom: 5%;
+  width: 13.02%;
+  border: 2px solid white;
+  border-top: none;
+  text-align: center;
+  font: 13px var(--font-mono);
+  text-shadow: 0 1px 3px black;
+  pointer-events: none;
+}
+.h-info {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  font: 12px / 1.4 var(--font-mono);
+}
+.h-info strong span {
+  color: #888;
+}
+#h-status {
+  color: #b7ed55;
+}
+#h-controls {
+  border: none;
+  margin: 0;
+  padding: clamp(18px, 2.4vw, 30px);
+  min-width: 0;
+  align-self: center;
+}
+.h-heading,
+.h-adjust label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.h-heading {
+  margin-bottom: 16px;
+}
+.hubble button {
+  cursor: pointer;
+  font-weight: 650;
+}
+#h-reset {
+  color: var(--brand-strong);
+  background: none;
+  border: none;
+  font-size: 0.9rem;
+}
+.h-channel {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 12px 1fr 1.5fr;
+  gap: 12px;
+  margin-bottom: 9px;
+  font-size: 0.95rem;
+}
+.h-dot {
+  width: 12px;
+  height: 12px;
+  background: #ef5b58;
+  border-radius: 50%;
+}
+.h-channel:nth-of-type(2) .h-dot {
+  background: #30b586;
+}
+.h-channel:nth-of-type(3) .h-dot {
+  background: #4a85e6;
+}
+.h-channel select {
+  font: 0.95rem var(--font-mono);
+  color: var(--text);
+  background: var(--surface-soft);
+  border-radius: 8px;
+  padding: 9px;
+  border: 1px solid var(--line);
+}
+.h-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  margin-top: 14px;
+}
+.hubble input {
+  accent-color: var(--brand);
+}
+.h-adjust {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding: 18px 0 6px;
+}
+.h-adjust input {
+  width: 100%;
+  margin: 6px 0 14px;
+}
+.hubble output {
+  font: 0.84rem / 1.5 var(--font-mono);
+  color: var(--text-soft);
+}
+.h-buttons {
+  display: flex;
+  gap: 10px;
+}
+.h-buttons button {
+  flex: 1;
+  padding: 10px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  background: var(--surface-soft);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+}
+.h-buttons button:first-child {
+  background: var(--brand-strong);
+  color: var(--surface);
+}
+.hubble button:hover {
+  filter: brightness(0.94);
+}
+.hubble button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+.hubble .h-samples {
+  margin: 28px 0 36px;
+  padding: 22px 26px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.h-table table {
+  width: 100%;
+  border-collapse: collapse;
+  line-height: 1.5;
+}
+.h-table td,
+.h-table th {
+  text-align: right;
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.h-table th:first-child {
+  text-align: left;
+}
+.h-table td {
+  font-family: var(--font-mono);
+}
+.hubble .h-samples p,
+#h-controls p,
+.h-credit {
+  margin: 14px 0 0;
+  font-size: 0.85rem;
+  color: var(--text-soft);
+}
+.hubble article {
+  max-width: 79ch;
+  margin: auto;
+}
+@media (max-width: 770px) {
+  .hubble .h-lab {
+    grid-template-columns: 1fr;
+  }
+  .hubble .h-samples {
+    padding: 16px;
+  }
+  .h-table {
+    font-size: clamp(0.67rem, 3.1vw, 0.88rem);
+  }
+  .h-table td,
+  .h-table th {
+    padding-inline: 0;
+  }
+  .hubble output {
+    font-size: 0.77rem;
+  }
+}

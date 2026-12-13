@@ -101,7 +101,7 @@ for (const { band, filter, archive, hash } of bands) {
   const hdu = (await openFits(sample)).hdus[0]
   assert(hdu)
   for (let i = 0; i < region.height; i++) {
-    const row = hdu.dataByteOffset + i * region.width * 4
+    const row: number = hdu.dataByteOffset + i * region.width * 4
     const origin = image.hdu.dataByteOffset + ((i + region.y) * 2150 + region.x) * 4
     assert.deepEqual(
       sample.subarray(row, row + region.width * 4),
