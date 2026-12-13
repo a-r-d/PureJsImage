@@ -5,7 +5,12 @@ import { openFits } from '../src/scientific/formats/fits.ts'
 
 type Astronomy = typeof import('purejsimage/scientific/astronomy') &
   typeof import('purejsimage/scientific/writers/fits') &
-  typeof import('purejsimage/scientific/readers/fits')
+  typeof import('purejsimage/scientific/readers/fits') &
+  typeof import('purejsimage/scientific/writers/asdf') &
+  typeof import('purejsimage/scientific/writers/xisf') &
+  Pick<typeof import('purejsimage/scientific/browser'), 'createScientificFileContext'> &
+  Pick<typeof import('purejsimage/scientific/readers/asdf'), 'asdfReader'> &
+  Pick<typeof import('purejsimage/scientific/readers/xisf'), 'xisfReader'>
 
 test('public browser modules preserve samples through tiled FITS and calibrated sky processing', async ({
   page,
@@ -15,6 +20,11 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
       resolveDir: process.cwd(),
       contents: `
  export * from 'purejsimage/scientific/astronomy'
+ export * from 'purejsimage/scientific/writers/xisf'
+ export * from 'purejsimage/scientific/writers/asdf'
+ export { createScientificFileContext } from 'purejsimage/scientific/browser'
+ export { xisfReader } from 'purejsimage/scientific/readers/xisf'
+ export { asdfReader } from 'purejsimage/scientific/readers/asdf'
  export * from 'purejsimage/scientific/writers/fits'
  export * from 'purejsimage/scientific/readers/fits'
  `,
@@ -60,13 +70,53 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
         checksum: true,
         header,
       })
-      const image = await (await app.openFits(bytes)).openImage(1)
+      const image = await (
+        await app.openFits(bytes, { tileDecoders: app.fitsTileDecoders })
+      ).openImage(1)
       const frame = await app.astroPlane(image).read(region)
       const valid = (await app.verifyFitsChecksums(bytes)).every(
         (h) => h.checksum === 'valid' && h.datasum === 'valid',
       )
       if (valid && values.every((v, i) => v === frame.data[i])) formats.push(compression)
     }
+    const xisf = await app.encodeXisf({
+      images: [
+        {
+          width,
+          height,
+          values: Uint16Array.from(values),
+          compression: 'zlib',
+          checksum: 'sha256',
+          shuffle: true,
+        },
+      ],
+    })
+    const asdf = await app.encodeAsdf({
+      arrays: [{ name: 'image', shape: [height, width], values: Float32Array.from(values) }],
+      compression: 'zlib',
+    })
+    for (const [reader, file, id] of [
+      [app.xisfReader, new File([xisf], 'obs.xisf'), 'image-0'],
+      [app.asdfReader, new File([asdf], 'obs.asdf'), 'image'],
+    ] as const) {
+      const doc = await reader.open(app.createScientificFileContext(file))
+      const plane = app.astroPlane(await doc.openDataset(id))
+      const frame = await plane.read(region)
+      if (values.every((v, i) => frame.data[i] === v)) formats.push(file.name)
+      await doc.close?.()
+    }
+    const ser = await app.openSer(
+      await app.encodeSer({
+        width,
+        height,
+        layout: 'MONO',
+        pixelDepth: 16,
+        frameCount: 1,
+        frames: [Uint16Array.from(values)],
+      }),
+    )
+    const mono = await ser.readFrame(0)
+    if (values.every((v, i) => mono.data[i] === v)) formats.push('ser')
     const source = { width, height, data: values }
     const corrected = app.calibrateFrame(source, {
       bias: { ...source, data: new Int16Array(99).fill(10) },
@@ -89,7 +139,16 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
       first: sky.data[0],
     }
   }, '/astro-module.js')
-  expect(outcome.formats).toEqual(['RICE_1', 'GZIP_1', 'GZIP_2', 'PLIO_1', 'HCOMPRESS_1'])
+  expect(outcome.formats).toEqual([
+    'RICE_1',
+    'GZIP_1',
+    'GZIP_2',
+    'PLIO_1',
+    'HCOMPRESS_1',
+    'obs.xisf',
+    'obs.asdf',
+    'ser',
+  ])
   expect(outcome.first).toBe(-9)
   expect(outcome.coverage).toBe(3)
   expect(outcome.flux).toBeCloseTo(40 * Math.PI, 9)
@@ -98,7 +157,7 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
 
 test('cube demo rejects a different file before parsing it', async ({ page }) => {
   await page.route('https://raw.githubusercontent.com/**', (route) =>
-    route.fulfill({ body: 'wrong data' }),
+    route.fulfill({ body: 'wrong data', headers: { 'Access-Control-Allow-Origin': '*' } }),
   )
   await page.goto('/astronomy/cube/')
   await expect(page.locator('#status')).toContainText('does not match')

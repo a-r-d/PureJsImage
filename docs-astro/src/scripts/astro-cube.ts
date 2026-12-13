@@ -19,12 +19,12 @@ const digest = 'de4d44cd2841d34cfe98915ab322f83e302f13b9599ef8629079249e53ad6d49
 const length = 2341440
 function element(id: string) {
   const item = document.getElementById(id)
-  if (!item) throw new Error('Missing ' + id)
+  if (!item) throw new Error(`Missing ${id}`)
   return item
 }
 function input(id: string) {
   const item = element(id)
-  if (!(item instanceof HTMLInputElement)) throw new Error('Missing input ' + id)
+  if (!(item instanceof HTMLInputElement)) throw new Error(`Missing input ${id}`)
   return item
 }
 function canvas(id: string) {
@@ -106,7 +106,7 @@ function spectrumPlot(s: ExtractedSpectrum, lo: number, hi: number, index: numbe
   plot.lineWidth = 3
   plot.strokeStyle = '#77edd0'
   plot.beginPath()
-  values.forEach((val, i) => plot.lineTo(u(i), v(val)))
+  for (const [i, val] of values.entries()) plot.lineTo(u(i), v(val))
   plot.stroke()
 }
 function drawMap(frame: AstroFrame) {
@@ -191,7 +191,7 @@ async function install(bytes: Uint8Array<ArrayBuffer>) {
       return
     }
     const selected = mode.value
-    const key = lo + '-' + hi
+    const key = `${lo}-${hi}`
     if (selected !== 'channel' && (!cache || range !== key)) {
       const next = await spectralMoments(local, { start: lo, end: hi + 1 })
       if (revision !== version) return
@@ -214,12 +214,12 @@ async function install(bytes: Uint8Array<ArrayBuffer>) {
     drawMap(frame)
     spectrumPlot(spectrum, lo, hi, index)
     marker.hidden = false
-    marker.style.left = ((x + 0.5) * 100) / 105 + '%'
-    marker.style.top = ((104.5 - y) * 100) / 105 + '%'
-    marker.style.width = (Math.max(1, 2 * r) * 100) / 105 + '%'
-    element('radius-label').textContent = r > 0 ? r + ' px' : 'One pixel'
+    marker.style.left = `${((x + 0.5) * 100) / 105}%`
+    marker.style.top = `${((104.5 - y) * 100) / 105}%`
+    marker.style.width = `${(Math.max(1, 2 * r) * 100) / 105}%`
+    element('radius-label').textContent = r > 0 ? `${r} px` : 'One pixel'
     element('velocity').textContent =
-      index + ' · ' + ((spectrum.coordinates[index] ?? 0) / 1000).toFixed(3) + ' km/s'
+      `${index} · ${((spectrum.coordinates[index] ?? 0) / 1000).toFixed(3)} km/s`
     const sky = wcs.pixelToSky(x, y)
     const unit =
       selected === 'moment1'
@@ -251,10 +251,10 @@ async function install(bytes: Uint8Array<ArrayBuffer>) {
       ' px²'
     status.textContent =
       'L1448 · 105 × 105 × 53 · Verified FITS · ' +
-      (selected === 'channel' ? 'Single channel' : hi - lo + 1 + ' channels integrated')
+      (selected === 'channel' ? 'Single channel' : `${hi - lo + 1} channels integrated`)
     save.disabled = false
     save.onclick = () => {
-      const label = selected === 'channel' ? 'channel ' + index : selected + ' channels ' + key
+      const label = selected === 'channel' ? `channel ${index}` : `${selected} channels ${key}`
       void encodeFits({
         dimensions: [105, 105],
         values: frame.data,
@@ -268,7 +268,7 @@ async function install(bytes: Uint8Array<ArrayBuffer>) {
               : {}),
         },
         history: [
-          'L1448 13CO, LSRK optical velocity, ' + label,
+          `L1448 13CO, LSRK optical velocity, ${label}`,
           'Input brightness unit unspecified. Zero-based channels.',
           'Channel step 66.42361 m/s. First channel 2528.19489695 m/s.',
         ],
@@ -277,7 +277,7 @@ async function install(bytes: Uint8Array<ArrayBuffer>) {
         .then((file) => {
           const link = document.createElement('a')
           link.href = URL.createObjectURL(new Blob([file], { type: 'application/fits' }))
-          link.download = 'L1448-' + label.replaceAll(' ', '-') + '.fits'
+          link.download = `L1448-${label.replaceAll(' ', '-')}.fits`
           link.click()
           setTimeout(() => URL.revokeObjectURL(link.href), 5000)
         })
@@ -307,21 +307,23 @@ async function install(bytes: Uint8Array<ArrayBuffer>) {
   }
   await update()
 }
-input('local').onchange = () => {
-  const file = input('local').files?.[0]
-  if (!file) return
-  if (file.size !== length) {
-    status.textContent = 'Choose the original L1448 observation.'
-    return
+export function startCube() {
+  input('local').onchange = () => {
+    const file = input('local').files?.[0]
+    if (!file) return
+    if (file.size !== length) {
+      status.textContent = 'Choose the original L1448 observation.'
+      return
+    }
+    request.abort()
+    void file
+      .arrayBuffer()
+      .then((data) => install(new Uint8Array(data)))
+      .catch(message)
   }
-  request.abort()
-  void file
-    .arrayBuffer()
-    .then((data) => install(new Uint8Array(data)))
-    .catch(message)
+  void remote()
+    .then(install)
+    .catch((error) => {
+      if (!request.signal.aborted) message(error)
+    })
 }
-void remote()
-  .then(install)
-  .catch((error) => {
-    if (!request.signal.aborted) message(error)
-  })

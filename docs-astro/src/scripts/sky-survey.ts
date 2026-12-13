@@ -170,4 +170,6 @@ canvas.addEventListener('keydown', (event) => {
   }
   event.preventDefault()
 })
-choose(selected)
+export function startSurvey() {
+  choose(selected)
+}

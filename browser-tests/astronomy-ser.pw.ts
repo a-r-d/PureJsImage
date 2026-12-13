@@ -19,13 +19,11 @@ test('ranks local SER frames, switches alignment and exports scientific mean and
     frameCount: 4,
     frames,
   })
-  await page
-    .locator('#file')
-    .setInputFiles({
-      name: 'lucky.ser',
-      mimeType: 'application/octet-stream',
-      buffer: Buffer.from(bytes),
-    })
+  await page.locator('#file').setInputFiles({
+    name: 'lucky.ser',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(bytes),
+  })
   await expect(page.locator('#kept')).toHaveText('1 of 4')
   await page.getByRole('button', { name: 'View sharpest' }).click()
   await expect(page.locator('#rank')).toHaveText('Rank 1 of 4')
