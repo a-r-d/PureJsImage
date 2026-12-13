@@ -24,8 +24,13 @@ it('makes a wide logo and a square PNG with transparent padding', async () => {
 
   const wide = await sharp(output.wide).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
   expect(wide.info).toMatchObject({ width: 256, height: 64, channels: 4 })
+  expect(wide.data[3]).toBe(255)
+  expect(wide.data[255 * 4 + 3]).toBe(128)
 
-  const square = await sharp(output.square).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  const square = await sharp(output.square)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
   expect(square.info).toMatchObject({ width: 256, height: 256, channels: 4 })
 
   const clearRow = Buffer.alloc(256 * 4)
