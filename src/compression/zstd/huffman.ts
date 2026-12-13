@@ -1,15 +1,10 @@
 import { invalidInput, truncatedInput } from '../../errors.ts'
-import { ReverseBitReader } from './bitstream.ts'
 import { decodeFseWeights } from './fse.ts'
-
-interface HuffmanEntry {
-  readonly symbol: number
-  readonly bits: number
-}
 
 export interface HuffmanTable {
   readonly accuracyLog: number
-  readonly entries: readonly HuffmanEntry[]
+  // High byte is the number of bits to consume, low byte is the symbol.
+  readonly entries: Uint16Array
 }
 
 export interface ParsedHuffmanTable {
@@ -89,7 +84,7 @@ const buildHuffmanTable = (weights: Uint8Array, accuracyLog: number): HuffmanTab
   }
 
   const tableSize = 2 ** accuracyLog
-  const entries: HuffmanEntry[] = new Array(tableSize)
+  const entries = new Uint16Array(tableSize)
   let symbolOffset = rankCounts[0] ?? 0
   let tableOffset = 0
   for (let weight = 1; weight <= accuracyLog; weight += 1) {
@@ -101,7 +96,7 @@ const buildHuffmanTable = (weights: Uint8Array, accuracyLog: number): HuffmanTab
       if (symbol === undefined) throw invalidInput('Incomplete Zstandard Huffman symbols')
       symbolOffset += 1
       for (let fill = 0; fill < span; fill += 1) {
-        entries[tableOffset] = { symbol, bits }
+        entries[tableOffset] = (bits << 8) | symbol
         tableOffset += 1
       }
     }
@@ -122,13 +117,41 @@ export const decodeHuffmanStream = (
   if (outputStart < 0 || outputLength < 0 || outputStart + outputLength > output.byteLength) {
     throw invalidInput('Invalid Zstandard Huffman output bounds')
   }
-  const reader = new ReverseBitReader(data, start, end)
-  for (let index = 0; index < outputLength; index += 1) {
-    const key = reader.peekBitsPadded(table.accuracyLog)
-    const entry = table.entries[key]
-    if (entry === undefined) throw invalidInput('Invalid Zstandard Huffman code')
-    reader.skipBits(entry.bits)
-    output[outputStart + index] = entry.symbol
+  if (start < 0 || end <= start || end > data.byteLength) {
+    throw truncatedInput('Truncated Zstandard reverse bitstream')
   }
-  reader.assertConsumed()
+  let cursor = end - 1
+  const marker = data[cursor] ?? 0
+  if (marker === 0) throw invalidInput('Invalid Zstandard reverse bitstream end marker')
+  let valid = 31 - Math.clz32(marker)
+  let pool = marker - (1 << valid)
+  const width = table.accuracyLog
+  const mask = (1 << width) - 1
+  const entries = table.entries
+  const limit = outputStart + outputLength
+  for (let i = outputStart; i < limit; i++) {
+    // With at most 10 live bits before refill, 16 more fit in a 32-bit word.
+    if (valid < width && cursor > start) {
+      if (cursor - start >= 2) {
+        cursor -= 2
+        pool = (pool << 16) | ((data[cursor + 1] ?? 0) << 8) | (data[cursor] ?? 0)
+        valid += 16
+      } else {
+        cursor--
+        pool = (pool << 8) | (data[cursor] ?? 0)
+        valid += 8
+      }
+    }
+    // Missing low bits can select a lookup slot, but cannot be consumed.
+    const key = valid >= width ? pool >>> (valid - width) : pool << (width - valid)
+    const entry = entries[key & mask] ?? 0
+    const bits = entry >>> 8
+    if (bits === 0) throw invalidInput('Invalid Zstandard Huffman code')
+    if (bits > valid) throw truncatedInput('Truncated Zstandard reverse bitstream')
+    output[i] = entry & 255
+    valid -= bits
+  }
+  if (valid !== 0 || cursor !== start) {
+    throw invalidInput('Zstandard reverse bitstream has trailing bits')
+  }
 }

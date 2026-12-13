@@ -76,10 +76,10 @@ export class ReverseBitReader {
   }
 
   peekBits(count: number): number {
-    return this.readInternal(count, false, true).value
+    return this.readInternal(count, false, true)
   }
   peekBitsPadded(count: number): number {
-    return this.readInternal(count, true, true).value
+    return this.readInternal(count, true, true)
   }
 
   skipBits(count: number): void {
@@ -87,11 +87,12 @@ export class ReverseBitReader {
   }
 
   readBits(count: number): number {
-    return this.readInternal(count, false, false).value
+    return this.readInternal(count, false, false)
   }
 
   readBitsPadded(count: number): PaddedBitRead {
-    return this.readInternal(count, true, false)
+    const overflow = count > this.bitsRemaining
+    return { value: this.readInternal(count, true, false), overflow }
   }
 
   assertConsumed(): void {
@@ -100,7 +101,7 @@ export class ReverseBitReader {
     }
   }
 
-  private readInternal(count: number, padded: boolean, peek: boolean): PaddedBitRead {
+  private readInternal(count: number, padded: boolean, peek: boolean): number {
     if (!Number.isInteger(count) || count < 0 || count > 31) {
       throw invalidInput('Invalid Zstandard reverse bit count')
     }
@@ -111,15 +112,21 @@ export class ReverseBitReader {
     }
 
     const readable = Math.min(count, available)
-    let position = this.bitPosition
-    let value = 0
-    for (let bit = 0; bit < readable; bit += 1) {
-      const byte = this.data[position >>> 3] ?? 0
-      value = value * 2 + ((byte >>> (position & 7)) & 1)
-      position -= 1
-    }
-    if (readable < count) value *= 2 ** (count - readable)
-    if (!peek) this.bitPosition = position
-    return { value, overflow: count > available }
+    if (readable === 0) return 0
+    // A field occupies up to five bytes. Load only those inside this stream,
+    // shifting away the low partial byte before merging the fifth.
+    const bottom = this.bitPosition + 1 - readable
+    const start = Math.floor(bottom / 8)
+    const shift = bottom & 7
+    const size = readable + shift
+    let word = this.data[start] ?? 0
+    if (size > 8) word |= (this.data[start + 1] ?? 0) << 8
+    if (size > 16) word |= (this.data[start + 2] ?? 0) << 16
+    if (size > 24) word |= (this.data[start + 3] ?? 0) << 24
+    word >>>= shift
+    if (size > 32) word |= (this.data[start + 4] ?? 0) << (32 - shift)
+    const value = (word & (0xffff_ffff >>> (32 - readable))) << (count - readable)
+    if (!peek) this.bitPosition = bottom - 1
+    return value
   }
 }

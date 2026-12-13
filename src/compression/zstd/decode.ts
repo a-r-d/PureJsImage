@@ -6,15 +6,8 @@ import {
   unsupportedOperation,
 } from '../../errors.ts'
 import { ReverseBitReader } from './bitstream.ts'
-import {
-  buildFseTable,
-  decodeFseSymbol,
-  initialFseState,
-  parseFseTable,
-  rleFseTable,
-  type FseTable,
-} from './fse.ts'
-import { decodeHuffmanStream, parseHuffmanTable, type HuffmanTable } from './huffman.ts'
+import { buildFseTable, type FseTable, initialFseState, parseFseTable, rleFseTable } from './fse.ts'
+import { decodeHuffmanStream, type HuffmanTable, parseHuffmanTable } from './huffman.ts'
 import { xxhash64Low32 } from './xxhash64.ts'
 
 const zstandardMagic = 0xfd2f_b528
@@ -503,12 +496,15 @@ const decodeSequences = (
   let literalOffset = 0
 
   for (let sequence = 0; sequence < sequenceCount.count; sequence += 1) {
-    const literalCode = literalTable.table.entries[literalState]?.symbol
-    const offsetCode = offsetTable.table.entries[offsetState]?.symbol
-    const matchCode = matchTable.table.entries[matchState]?.symbol
-    if (literalCode === undefined || offsetCode === undefined || matchCode === undefined) {
+    const literalEntry = literalTable.table.entries[literalState]
+    const offsetEntry = offsetTable.table.entries[offsetState]
+    const matchEntry = matchTable.table.entries[matchState]
+    if (!literalEntry || !offsetEntry || !matchEntry) {
       throw invalidInput('Invalid Zstandard sequence FSE state')
     }
+    const literalCode = literalEntry.symbol
+    const matchCode = matchEntry.symbol
+    const offsetCode = offsetEntry.symbol
     const literalBaseline = literalLengthBaselines[literalCode]
     const literalBits = literalLengthBits[literalCode]
     const matchBaseline = matchLengthBaselines[matchCode]
@@ -523,9 +519,23 @@ const decodeSequences = (
       throw invalidInput('Invalid Zstandard sequence code')
     }
 
-    const offsetValue = 2 ** offsetCode + reader.readBits(offsetCode)
-    const matchLength = matchBaseline + reader.readBits(matchBits)
-    const literalLength = literalBaseline + reader.readBits(literalBits)
+    // The three suffixes are consecutive. Use the existing checked reader
+    // once when they fit in its 31-bit result, otherwise read them separately.
+    const suffix = matchBits + literalBits
+    const total = offsetCode + suffix
+    let offsetValue: number
+    let matchLength: number
+    let literalLength: number
+    if (total <= 31) {
+      const word = reader.readBits(total)
+      offsetValue = ((1 << offsetCode) >>> 0) + (word >>> suffix)
+      matchLength = matchBaseline + ((word >>> literalBits) & ((1 << matchBits) - 1))
+      literalLength = literalBaseline + (word & ((1 << literalBits) - 1))
+    } else {
+      offsetValue = 2 ** offsetCode + reader.readBits(offsetCode)
+      matchLength = matchBaseline + reader.readBits(matchBits)
+      literalLength = literalBaseline + reader.readBits(literalBits)
+    }
     if (literalOffset + literalLength > literals.byteLength) {
       throw invalidInput('Zstandard sequence consumes too many literals')
     }
@@ -535,12 +545,13 @@ const decodeSequences = (
     output.copyMatch(matchOffset, matchLength, frameStart, windowSize, blockLimit)
 
     if (sequence + 1 < sequenceCount.count) {
-      const nextLiteral = decodeFseSymbol(literalTable.table, literalState, reader)
-      literalState = nextLiteral.state
-      const nextMatch = decodeFseSymbol(matchTable.table, matchState, reader)
-      matchState = nextMatch.state
-      const nextOffset = decodeFseSymbol(offsetTable.table, offsetState, reader)
-      offsetState = nextOffset.state
+      // Transition widths are at most 9, 9 and 8 bits, respectively.
+      const tail = matchEntry.bits + offsetEntry.bits
+      const word = reader.readBits(literalEntry.bits + tail)
+      literalState = literalEntry.baseline + (word >>> tail)
+      matchState =
+        matchEntry.baseline + ((word >>> offsetEntry.bits) & ((1 << matchEntry.bits) - 1))
+      offsetState = offsetEntry.baseline + (word & ((1 << offsetEntry.bits) - 1))
     }
   }
 
