@@ -5,10 +5,11 @@ import { buffer } from 'node:stream/consumers'
 import { deflateSync, gunzipSync, inflateSync } from 'node:zlib'
 import { PNG } from 'pngjs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-
 import { crc32 } from '../src/codecs/crc32.ts'
 import { pngCodec } from '../src/codecs/png.ts'
+import { paeth } from '../src/codecs/png-common.ts'
 import { createPngDecoder } from '../src/codecs/png-decode.ts'
+import { getPaethOffsets, paethByte } from '../src/codecs/png-paeth.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { inflatePng } from '../src/node-runtime.ts'
 import type { PixelBlock } from '../src/pixel.ts'
@@ -1082,5 +1083,47 @@ describe('Node PNG inflate', () => {
     ])
     await (await library.open(rgbaPng(3, 2))).png().toBuffer()
     expect(opens).toBe(1)
+  })
+})
+
+describe('PNG scanline arithmetic', () => {
+  it('matches the Paeth tie rules modulo 256 for every byte triple', () => {
+    const table = getPaethOffsets()
+    for (let a = 0; a < 256; a++)
+      for (let b = 0; b < 256; b++)
+        for (let c = 0; c < 256; c++) {
+          if ((paethByte(table, a, b, c) & 255) !== paeth(a, b, c))
+            throw new Error(`Paeth mismatch at ${a},${b},${c}`)
+        }
+  })
+
+  it('handles independent Up carries, Paeth histories and odd crops under every filter', async () => {
+    for (const [type, channels] of [
+      [0, 1],
+      [2, 3],
+      [6, 4],
+    ] as const) {
+      for (const width of [1, 63, 64, 65, 66, 67]) {
+        const stride = width * channels + 1
+        const height = 37
+        const filtered = Uint8Array.from(
+          { length: stride * height },
+          (_, i) => (i * 113 + (i >> 4) * 37) & 255,
+        )
+        for (let y = 0; y < height; y++) filtered[y * stride] = y % 5
+        const bytes = specializedPng(width, height, 8, type, filtered)
+        const reference = PNG.sync.read(bytes)
+        const cropX = width > 1 ? 1 : 0
+        const result = await (await Image.open(bytes))
+          .crop({ x: cropX, y: 1, width: width - cropX, height: 35 })
+          .toRaw({ format: 'rgba8' })
+        const expected = Buffer.concat(
+          Array.from({ length: 35 }, (_, y) =>
+            reference.data.subarray(((y + 1) * width + cropX) * 4, (y + 2) * width * 4),
+          ),
+        )
+        expect(expected.equals(Uint8Array.from(result.data))).toBe(true)
+      }
+    }
   })
 })
