@@ -590,7 +590,9 @@ export const jpegXlSelectorTileMask = (
     height = blocksHigh * 8
   const luma = memory.allocate(Float32Array, 70 * 70)
   const raw = memory.allocate(Float32Array, 68 * 68)
-  const data = memory.allocate(Float32Array, 64 * 64)
+  // Once all Laplacians are computed, luma is dead. The blur writes its
+  // result there and leaves raw available for candidate scoring until fill.
+  const data = luma.subarray(0, 64 * 64)
   const numeratorMul = ((18.6580932135 * Math.LN2) / 73.377132366608819) * 3 * 226.77216153508914
   const denominatorMul = Math.LN2 * 226.77216153508914
   const offset = 7.7825991679894591 * Math.LN2 + 0.01
@@ -603,6 +605,7 @@ export const jpegXlSelectorTileMask = (
   const kernel = Float64Array.of(1, near, far, near, corner, knight, far, knight, farCorner)
   return {
     data,
+    scratch: raw.buffer,
     fill(blockX: number, blockY: number): void {
       const originX = blockX * 8,
         originY = blockY * 8
@@ -654,7 +657,6 @@ export const jpegXlSelectorTileMask = (
     release(): void {
       memory.release(luma)
       memory.release(raw)
-      memory.release(data)
     },
   }
 }
