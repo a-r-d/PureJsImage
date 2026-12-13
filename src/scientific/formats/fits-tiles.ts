@@ -3,7 +3,9 @@ import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.
 import type { ImageLimits } from '../../limits.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import type { FitsHeaderValue } from './fits.ts'
-import { decodeFitsGzip, decodeFitsRice } from './fits-compression.ts'
+import { decodeFitsGzip, decodeFitsRice, fitsDither } from './fits-compression.ts'
+import { decodeFitsHcompress } from './fits-hcompress.ts'
+import { decodeFitsPlio } from './fits-plio.ts'
 import { readFitsBinaryWidth, readFitsHeapDescriptor } from './fits-tables.ts'
 
 type Header = ReadonlyMap<string, FitsHeaderValue>
@@ -44,7 +46,7 @@ export interface FitsTileLayout {
   readonly fallback: Pointer | undefined
   readonly rawFallback: boolean
   readonly rice: Rice | undefined
-  readonly shuffled: boolean
+  readonly compression: string
   readonly quantization: Quantization | undefined
 }
 
@@ -55,15 +57,20 @@ const integer = (values: Header, key: string, fallback?: number): number => {
   return value
 }
 
-const riceParameters = (values: Header, pixelBytes: number): Rice => {
+const parametersFor = (values: Header): Header => {
   const parameters = new Map<string, FitsHeaderValue>()
   for (const [key, name] of values) {
     if (!/^ZNAME\d+$/u.test(key) || typeof name !== 'string') continue
     const value = values.get(`ZVAL${key.slice(5)}`)
     if (value === undefined || parameters.has(name))
-      throw invalidInput('FITS Rice parameters are incomplete or ambiguous')
+      throw invalidInput('FITS tile parameters are incomplete or ambiguous')
     parameters.set(name, value)
   }
+  return parameters
+}
+
+const riceParameters = (values: Header, pixelBytes: number): Rice => {
+  const parameters = parametersFor(values)
   const blockSize = integer(parameters, 'BLOCKSIZE', 32)
   const bytePix = integer(parameters, 'BYTEPIX', 4)
   if (blockSize !== 16 && blockSize !== 32)
@@ -180,7 +187,9 @@ export const parseFitsTileLayout = (
     compression !== 'RICE_1' &&
     compression !== 'RICE_ONE' &&
     compression !== 'GZIP_1' &&
-    compression !== 'GZIP_2'
+    compression !== 'GZIP_2' &&
+    compression !== 'HCOMPRESS_1' &&
+    compression !== 'PLIO_1'
   )
     throw unsupportedOperation(`Unsupported FITS tile compression ${compression}`)
   if (integer(values, 'ZPCOUNT', 0) !== 0 || integer(values, 'ZGCOUNT', 1) !== 1)
@@ -202,7 +211,26 @@ export const parseFitsTileLayout = (
   const fields = tileFields(values, rowBytes)
   if (fields.has('NULL_PIXEL_MASK') || values.has('ZMASKCMP'))
     throw unsupportedOperation('FITS tile null masks are unsupported')
-  const compressed = pointer(fields.get('COMPRESSED_DATA'), 'B')
+  const plio = compression === 'PLIO_1'
+  if (plio || compression === 'HCOMPRESS_1') {
+    if (bitpix !== 8 && bitpix !== 16 && bitpix !== 32)
+      throw unsupportedOperation(`FITS ${compression} requires 8-, 16- or 32-bit integers`)
+    if (plio) {
+      if (bitpix === 16 && values.get('BZERO') === 32768)
+        throw unsupportedOperation('Unsigned FITS PLIO masks wider than 8 bits are unsupported')
+    } else {
+      const parameters = parametersFor(values)
+      if ((parameters.get('SCALE') ?? 0) !== 0 || (parameters.get('SMOOTH') ?? 0) !== 0)
+        throw unsupportedOperation('FITS HCOMPRESS requires lossless, unsmoothed tiles')
+      if (
+        shape.length < 2 ||
+        shape.slice(0, 2).some((size, axis) => ((dimensions[axis] ?? 1) % size || size) < 4) ||
+        shape.slice(2).some((n) => n !== 1)
+      )
+        throw unsupportedOperation('FITS HCOMPRESS requires XY tiles at least 4 by 4')
+    }
+  }
+  const compressed = pointer(fields.get('COMPRESSED_DATA'), plio ? 'I' : 'B')
   const rawFallback = fields.has('UNCOMPRESSED_DATA')
   const gzipFallback = fields.has('GZIP_COMPRESSED_DATA')
   if (rawFallback && gzipFallback) throw invalidInput('Ambiguous FITS tile fallback columns')
@@ -240,24 +268,9 @@ export const parseFitsTileLayout = (
     fallback,
     rawFallback,
     rice: useRice ? riceParameters(values, quantization ? 4 : pixelBytes) : undefined,
-    shuffled: compression === 'GZIP_2',
+    compression,
     quantization,
   })
-}
-
-// The FITS subtractive dither sequence uses a single-precision table and an
-// exact integer recurrence. Allocate it only for images that require dithering.
-let ditherValues: Float32Array | undefined
-const ditherSequence = (): Float32Array => {
-  if (ditherValues !== undefined) return ditherValues
-  const values = new Float32Array(10000)
-  let state = 1
-  for (let i = 0; i < values.length; i++) {
-    state = (16807 * state) % 2147483647
-    values[i] = state / 2147483647
-  }
-  ditherValues = values
-  return values
 }
 
 const scalarValue = (row: DataView, field: Scalar): number => {
@@ -279,20 +292,10 @@ const restoreFloating = (
   const output = pixelBytes === 4 ? bytes : new Uint8Array(bytes.length * 2)
   const input = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
   const result = new DataView(output.buffer, output.byteOffset, output.length)
-  const random = quantization.seed === undefined ? undefined : ditherSequence()
-  // Both the seed in the header and the row numbers in FITS are one-based.
-  let seed = (tile + (quantization.seed ?? 1) - 1) % 10000
-  let index = Math.floor((random?.[seed] ?? 0) * 500)
+  const random = fitsDither(tile, quantization.seed)
   for (let i = 0; i < bytes.length / 4; i++) {
     const integer = input.getInt32(i * 4)
-    let value = integer
-    if (random) {
-      value = integer - (random[index++] ?? 0) + 0.5
-      if (index === 10000) {
-        seed = (seed + 1) % 10000
-        index = Math.floor((random[seed] ?? 0) * 500)
-      }
-    }
+    let value = random ? integer - random() + 0.5 : integer
     value =
       integer === blank
         ? Number.NaN
@@ -332,13 +335,18 @@ const readTile = async (
   source: ImageSource,
   layout: FitsTileLayout,
   tile: number,
-  pixels: number,
+  width: number,
+  height: number,
   limits: Readonly<ImageLimits>,
   signal?: AbortSignal,
 ): Promise<Uint8Array> => {
-  const { pixelBytes, rice, rowBytes, quantization } = layout
+  const { pixelBytes, rice, rowBytes, quantization, compression } = layout
+  const pixels = width * height
   const sampleBytes = quantization ? 4 : pixelBytes
-  const bytes = pixels * Math.max(pixelBytes, rice?.bytePix ?? 0)
+  // The H-transform needs additional coefficient and significance buffers.
+  const bytes =
+    pixels *
+    (compression === 'HCOMPRESS_1' ? pixelBytes + 10 : Math.max(pixelBytes, rice?.bytePix ?? 0))
   if (
     !Number.isSafeInteger(bytes) ||
     bytes > Math.min(0xffff_ffff, limits.maxDecodedBytes) ||
@@ -358,7 +366,11 @@ const readTile = async (
   if (!selected) throw invalidInput('Missing FITS tile data')
   const raw = main.count === 0 && layout.rawFallback
   if (raw && selected.count !== pixels) throw invalidInput('FITS raw tile pixel count mismatch')
-  const length = raw ? pixels * pixelBytes : selected.count
+  // PLIO descriptors count 16-bit words. Offsets and gzip fallback counts are bytes.
+  const length = raw
+    ? pixels * pixelBytes
+    : selected.count * (main.count && compression === 'PLIO_1' ? 2 : 1)
+  if (!Number.isSafeInteger(length)) throw limitExceeded('FITS tile byte length is unsafe')
   if (selected.offset > layout.heapLength - length)
     throw invalidInput('FITS tile pointer lies outside the heap')
   if (length > Math.min(limits.maxInputBytes, 0xffff_ffff))
@@ -375,9 +387,18 @@ const readTile = async (
   if (raw) return Uint8Array.from(payload)
   if (main.count === 0)
     return decodeFitsGzip(payload, pixels * pixelBytes, pixelBytes, false, signal)
+  if (compression === 'PLIO_1') return decodeFitsPlio(payload, pixels, pixelBytes, signal)
+  if (compression === 'HCOMPRESS_1')
+    return decodeFitsHcompress(payload, width, height, pixelBytes, signal)
   const data = rice
     ? decodeFitsRice(payload, pixels, rice.bytePix, rice.blockSize)
-    : await decodeFitsGzip(payload, pixels * sampleBytes, sampleBytes, layout.shuffled, signal)
+    : await decodeFitsGzip(
+        payload,
+        pixels * sampleBytes,
+        sampleBytes,
+        compression === 'GZIP_2',
+        signal,
+      )
   if (quantization) return restoreFloating(data, pixelBytes, tile, scale, zero, blank, quantization)
   return rice && rice.bytePix !== pixelBytes ? narrowRice(data, pixelBytes) : data
 }
@@ -436,7 +457,7 @@ export async function* readFitsTiles(
       const cols = Math.min(tileWidth, width - left)
       const x = Math.max(region.x, left)
       const tile = tileBase + (top / tileHeight) * columns + left / tileWidth
-      const bytes = await readTile(source, layout, tile, cols * rows * planeCount, limits, signal)
+      const bytes = await readTile(source, layout, tile, cols, rows * planeCount, limits, signal)
       throwIfAborted(signal)
       const offset = ((plane * rows + y - top) * cols + x - left) * pixelBytes
       yield {
