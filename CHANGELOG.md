@@ -4,6 +4,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Add a recipe for saving one page of a scanned TIFF as PNG
+
 ### Fixed
 
 - Restore the original Copy button label after repeated clicks.
