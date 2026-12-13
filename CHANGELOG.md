@@ -4,6 +4,10 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Testing, CI and docs
+
+- Test that the thumbnail endpoint answers `Upload interrupted` and keeps the cause out of the response when the upload body throws after its last byte.
+
 ## [0.22.0] - 2026-12-13
 
 ### Fixed

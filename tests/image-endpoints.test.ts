@@ -77,6 +77,28 @@ describe('JPEG thumbnail endpoints', () => {
     expect((await POST(upload(new Uint8Array(8), 'multipart/form-data'))).status).toBe(415)
   })
 
+  it('reports an interrupted upload after the last byte and hides the cause', async () => {
+    const jpeg = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#fff' } })
+      .jpeg()
+      .toBuffer()
+    async function* interruptedBytes() {
+      yield jpeg
+      throw new Error('private upload ID')
+    }
+    async function* interruptedWithLength() {
+      yield jpeg
+      throw new Error('private upload ID')
+    }
+
+    for (const response of [
+      await thumbnail('image/jpeg', null, interruptedBytes()),
+      await thumbnail('image/jpeg', String(jpeg.length), interruptedWithLength()),
+    ]) {
+      expect(response.status).toBe(400)
+      expect(await response.text()).toBe('Upload interrupted')
+    }
+  })
+
   it('rejects a small file whose dimensions exceed the pixel limit', async () => {
     const jpeg = await sharp({
       create: { width: 2001, height: 2000, channels: 3, background: 'blue' },
