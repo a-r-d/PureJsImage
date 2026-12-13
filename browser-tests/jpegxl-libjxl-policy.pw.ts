@@ -5,8 +5,12 @@ import { verifyPolicyPhoto } from '../tests/helpers/jpegxl-libjxl-policy.ts'
 test('the libjxl-derived effort-7 photo stream agrees in Node and the browser', async ({
   page,
 }) => {
-  // Distance 1 keeps Gaborish off; distance 2 signals custom half-strength Gaborish weights.
-  const expected = [await verifyPolicyPhoto(1), await verifyPolicyPhoto(2)]
+  // Exercise disabled, partial and full Gaborish filtering across tile boundaries.
+  const expected = [
+    await verifyPolicyPhoto(1),
+    await verifyPolicyPhoto(2),
+    await verifyPolicyPhoto(3),
+  ]
   const bundle = await build({
     entryPoints: ['tests/helpers/jpegxl-libjxl-policy.ts'],
     bundle: true,
@@ -32,8 +36,9 @@ test('the libjxl-derived effort-7 photo stream agrees in Node and the browser', 
     return JSON.stringify([
       await namespace.verifyPolicyPhoto(1),
       await namespace.verifyPolicyPhoto(2),
+      await namespace.verifyPolicyPhoto(3),
     ])
   })
   expect(actual).toBe(JSON.stringify(expected))
-  expect(expected.map((result) => result.bytes)).toEqual([6873, 3606])
+  expect(expected.map((result) => result.bytes)).toEqual([6873, 3606, 2061])
 })

@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import * as memory from '../src/codecs/jpegxl-encoder-memory.ts'
 import { JpegXlEncoderMemory } from '../src/codecs/jpegxl-encoder-memory.ts'
 import { jpegXlLibjxlPolicyDistance } from '../src/codecs/jpegxl-libjxl-quant-field.ts'
 import { limitExceeded } from '../src/errors.ts'
@@ -7,6 +8,8 @@ import {
   createPolicyArtwork,
   createPolicyPhoto,
   encodePolicyImage,
+  policyHeight,
+  policyWidth,
 } from './helpers/jpegxl-libjxl-policy.ts'
 
 afterEach(() => {
@@ -86,4 +89,25 @@ it('falls back to the established encoder when the policy cannot fit its working
   const result = await encodePolicyImage(photo, 1)
   expect(refused).toBeGreaterThan(0)
   expect(result).toEqual(established)
+})
+
+it('recomputes fine rate weights when the optional block map is refused', async () => {
+  const allocate = memory.allocateJpegXlArray
+  const blocks = Math.ceil(policyWidth / 8) * Math.ceil(policyHeight / 8)
+  let refused = false
+  const rejectRateMap: typeof allocate = (owner, type, length) => {
+    if (!refused && type.BYTES_PER_ELEMENT === 1 && length === blocks) {
+      refused = true
+      throw limitExceeded('Test refused the optional rate map')
+    }
+    return allocate(owner, type, length)
+  }
+  vi.spyOn(memory, 'allocateJpegXlArray').mockImplementation(rejectRateMap)
+  const result = await encodePolicyImage(createPolicyPhoto(), 1)
+  expect(refused).toBe(true)
+  expect(result).toMatchObject({
+    encodedChecksum: 3990350626,
+    decodedChecksum: 27944971,
+    managedLiveBytes: 0,
+  })
 })
