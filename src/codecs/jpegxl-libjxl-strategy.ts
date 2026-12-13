@@ -29,19 +29,19 @@ import {
 } from './jpegxl-libjxl-quant-field.ts'
 import {
   forwardJpegXlLibjxlTransform,
-  inverseJpegXlLibjxlTransform,
   jpegXlInverseGaborishSource,
   jpegXlLibjxlDcGrid,
   jpegXlSelectorTileCache,
   jpegXlSelectorTileMask,
 } from './jpegxl-libjxl-transforms.ts'
+import { forwardScoreDct, inverseScoreDct } from './jpegxl-score-dct.ts'
 import {
   jpegXlVarDctStrategyBlockHeights,
   jpegXlVarDctStrategyBlockWidths,
   naturalJpegXlCoefficientOrder,
 } from './jpegxl-vardct-jpeg.ts'
 import { defaultJpegXlQuantizationBiases } from './jpegxl-vardct-quantization.ts'
-import { jpegXlDequantizationMatrices } from './jpegxl-vardct-render.ts'
+import { inverseJpegXlTransform, jpegXlDequantizationMatrices } from './jpegxl-vardct-render.ts'
 
 /** Regularized SSIM-style structure loss of a luma error, from 8x8 box moments. */
 const regularizedDetailLoss = (
@@ -268,7 +268,9 @@ const createSelector = (
     const lumaPlane = planes[1],
       lumaOutput = transformed[1]
     if (!lumaPlane || !lumaOutput) throw invalidJpegXlInput('libjxl selector scratch is missing')
-    forwardJpegXlLibjxlTransform(strategy, lumaPlane, scratch, lumaOutput, pairs)
+    if (strategy === 0 || strategy >= 4)
+      forwardScoreDct(width, height, lumaPlane, scratch, lumaOutput, pairs)
+    else forwardJpegXlLibjxlTransform(strategy, lumaPlane, scratch, lumaOutput, pairs)
     const tile = Math.floor(y / 8) * Math.ceil(blocksWide / 8) + Math.floor(x / 8)
     const scale = invGlobal / quantizer
     let entropy = 0,
@@ -293,7 +295,9 @@ const createSelector = (
         const plane = planes[c],
           output = transformed[c]
         if (!plane || !output) throw invalidJpegXlInput('libjxl deferred transform is missing')
-        forwardJpegXlLibjxlTransform(strategy, plane, scratch, output, pairs)
+        if (strategy === 0 || strategy >= 4)
+          forwardScoreDct(width, height, plane, scratch, output, pairs)
+        else forwardJpegXlLibjxlTransform(strategy, plane, scratch, output, pairs)
       }
       const coefficients = transformed[c],
         luma = transformed[1],
@@ -351,7 +355,9 @@ const createSelector = (
         return Number.POSITIVE_INFINITY
       }
       entropy += channelEntropy
-      inverseJpegXlLibjxlTransform(strategy, errors, scratch, pixels, active)
+      if (strategy === 0 || strategy >= 4)
+        inverseScoreDct(width, height, errors, scratch, pixels, pairs)
+      else inverseJpegXlTransform(strategy, errors, scratch, pixels, active)
       const channelWeight = c === 0 ? 8.2 : c === 2 ? 1.03 : 1
       const maskOffset = c === 0 ? 12 : c === 2 ? 4 : 0
       let channelLoss = maskedLoss(

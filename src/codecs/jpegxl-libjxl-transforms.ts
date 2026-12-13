@@ -8,7 +8,7 @@
  * selector mask covers one 64x64 tile plus a three-pixel halo. All scratch is
  * bounded independently of image area and comes from the encoder memory ledger.
  * Forward transforms invert our decoder's normative inverse transforms; the
- * forward and inverse rectangle kernels share mirrored samples. First-party.
+ * forward rectangle kernel shares mirrored samples. First-party.
  */
 import type { JpegXlEncoderMemory } from './jpegxl-encoder-memory.ts'
 import { invalidJpegXlInput } from './jpegxl-errors.ts'
@@ -17,7 +17,6 @@ import {
   jpegXlVarDctStrategyBlockHeights,
   jpegXlVarDctStrategyBlockWidths,
 } from './jpegxl-vardct-jpeg.ts'
-import { inverseJpegXlTransform } from './jpegxl-vardct-render.ts'
 
 const bases = new Map<number, Float64Array>()
 const dctBasis = (size: number): Float64Array => {
@@ -227,95 +226,6 @@ export const forwardJpegXlLibjxlTransform = (
       coefficients[out + step] = s1 * scale
       coefficients[out + 2 * step] = s2 * scale
       coefficients[out + 3 * step] = s3 * scale
-    }
-  }
-}
-
-const inverseWeights = new Map<number, Float64Array>()
-const inverseWeightTable = (size: number): Float64Array => {
-  const previous = inverseWeights.get(size)
-  if (previous) return previous
-  const forward = dctBasis(size)
-  const result = new Float64Array((size * size) / 2)
-  for (let x = 0; x < size / 2; x++)
-    for (let k = 0; k < size; k++) result[x * size + k] = forward[k * size + x] ?? 0
-  inverseWeights.set(size, result)
-  return result
-}
-
-/** Inverse transform; rectangles use cached weights in dot-product order. */
-export const inverseJpegXlLibjxlTransform = (
-  strategy: number,
-  coefficients: Float64Array,
-  scratch: Float64Array,
-  destination: Float32Array,
-  active: Uint16Array,
-): void => {
-  const width = (jpegXlVarDctStrategyBlockWidths[strategy] ?? 0) * 8
-  const height = (jpegXlVarDctStrategyBlockHeights[strategy] ?? 0) * 8
-  if (width === 8 && height === 8) {
-    inverseJpegXlTransform(strategy, coefficients, scratch, destination, active)
-    return
-  }
-  if (width < 8 || height < 8 || width > 64 || height > 64)
-    throw invalidJpegXlInput('libjxl inverse transform extent is invalid')
-  const horizontal = inverseWeightTable(width),
-    vertical = inverseWeightTable(height),
-    stride = height >= width ? height : 1,
-    pairStride = 2 * stride,
-    scale = Math.sqrt(width * height)
-  for (let v = 0; v < height; v++) {
-    const row = height >= width ? v : v * width
-    for (let x = 0; x < width / 2; x++) {
-      let even = 0,
-        odd = 0,
-        at = row
-      const offset = x * width
-      for (let h = 0; h < width; h += 2) {
-        even += (coefficients[at] ?? 0) * (horizontal[offset + h] ?? 0)
-        odd += (coefficients[at + stride] ?? 0) * (horizontal[offset + h + 1] ?? 0)
-        at += pairStride
-      }
-      scratch[v * width + x] = even + odd
-      scratch[v * width + width - 1 - x] = even - odd
-    }
-  }
-  for (let y = 0; y < height / 2; y++) {
-    const offset = y * height
-    for (let x = 0; x < width; x += 4) {
-      let e0 = 0,
-        o0 = 0,
-        e1 = 0,
-        o1 = 0,
-        e2 = 0,
-        o2 = 0,
-        e3 = 0,
-        o3 = 0,
-        at = x
-      for (let v = 0; v < height; v += 2) {
-        const e = vertical[offset + v] ?? 0,
-          o = vertical[offset + v + 1] ?? 0,
-          odd = at + width
-        e0 += (scratch[at] ?? 0) * e
-        o0 += (scratch[odd] ?? 0) * o
-        e1 += (scratch[at + 1] ?? 0) * e
-        o1 += (scratch[odd + 1] ?? 0) * o
-        e2 += (scratch[at + 2] ?? 0) * e
-        o2 += (scratch[odd + 2] ?? 0) * o
-        e3 += (scratch[at + 3] ?? 0) * e
-        o3 += (scratch[odd + 3] ?? 0) * o
-        at += 2 * width
-      }
-      const top = y * width + x,
-        bottom = (height - 1 - y) * width + x
-      destination[top] = (e0 + o0) * scale
-      destination[bottom] = (e0 - o0) * scale
-      destination[top + 1] = (e1 + o1) * scale
-      destination[bottom + 1] = (e1 - o1) * scale
-      destination[top + 2] = (e2 + o2) * scale
-      destination[bottom + 2] = (e2 - o2) * scale
-      destination[top + 3] = (e3 + o3) * scale
-      destination[bottom + 3] = (e3 - o3) * scale
     }
   }
 }
