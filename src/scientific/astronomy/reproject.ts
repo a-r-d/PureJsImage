@@ -224,6 +224,37 @@ async function project(
   return { width, height, data, mask, footprint, ...(weights ? { weights } : {}) }
 }
 
+// A shared tangent point, frame and pole make the inter-grid transform
+// affine. In particular, preserve exact pixel centres and boundaries when
+// two independent headers describe the same grid. Round-tripping through
+// spherical coordinates can otherwise leak valid neighbors into mask holes.
+const tangentMap = (source: CelestialWcs, target: CelestialWcs) => {
+  const a = source.tangentPlane
+  const b = target.tangentPlane
+  if (
+    !a ||
+    !b ||
+    source.frame !== target.frame ||
+    a.lon !== b.lon ||
+    a.lat !== b.lat ||
+    a.lonPole !== b.lonPole
+  )
+    return
+  const det = a.xx * a.yy - a.xy * a.yx
+  const xx = (a.yy * b.xx - a.xy * b.yx) / det
+  const xy = (a.yy * b.xy - a.xy * b.yy) / det
+  const yx = (a.xx * b.yx - a.yx * b.xx) / det
+  const yy = (a.xx * b.yy - a.yx * b.xy) / det
+  return {
+    xx,
+    xy,
+    yx,
+    yy,
+    x: a.crpixX - (xx * b.crpixX + xy * b.crpixY),
+    y: a.crpixY - (yx * b.crpixX + yy * b.crpixY),
+  }
+}
+
 // Cache every transformed centre or corner. A four-corner bounding box alone
 // misses curved edges and discontinuities on non-gnomonic sky projections.
 const mapGrid = (
@@ -234,6 +265,7 @@ const mapGrid = (
   source: CelestialWcs,
   grid: AstroSource,
 ): AstroRegion | undefined => {
+  const affine = tangentMap(source, target)
   const area = method === 'area'
   const extra = area ? 1 : 0
   let minX = Infinity
@@ -246,7 +278,11 @@ const mapGrid = (
     for (let i = 0; i < block.width + extra; i++, n += 2) {
       let x = block.x + i - extra * 0.5
       let y = block.y + j - extra * 0.5
-      if (target !== source || target.projection !== 'TAN' || target.distortion !== 'none') {
+      if (affine) {
+        const dx = affine.xx * x + affine.xy * y + affine.x
+        y = affine.yx * x + affine.yy * y + affine.y
+        x = dx
+      } else {
         try {
           const sky = target.pixelToSky(x, y)
           const native =
@@ -256,7 +292,6 @@ const mapGrid = (
           const pixel = source.skyToPixel(native.lon, native.lat)
           x = pixel.x
           y = pixel.y
-          if (!Number.isFinite(x) || !Number.isFinite(y)) throw invalidInput('Nonfinite WCS result')
         } catch (error) {
           if (!(error instanceof WcsDomainError)) throw error
           outside = true
@@ -264,6 +299,7 @@ const mapGrid = (
           continue
         }
       }
+      if (!Number.isFinite(x) || !Number.isFinite(y)) throw invalidInput('Nonfinite WCS result')
       if (!area && (x < -0.5 || y < -0.5 || x >= grid.width - 0.5 || y >= grid.height - 0.5)) {
         coords[n] = NaN
         continue

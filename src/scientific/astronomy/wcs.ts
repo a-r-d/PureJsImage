@@ -23,6 +23,9 @@ export {
 
 /** Native projection plane in degrees relative to the zero-based reference pixel. */
 export interface TangentPlane {
+  readonly lon: number
+  readonly lat: number
+  readonly lonPole: number
   readonly crpixX: number
   readonly crpixY: number
   readonly xx: number
@@ -145,12 +148,12 @@ const checkDistortion = (cards: WcsCards, axes: ReturnType<typeof celestialAxes>
 
 // Reuse the existing direct TAN equations on standard grids. Other orientations
 // require the more general spherical rotation in WCS II, section 2.3.
-const directTan = (plane: TangentPlane, lon: number, lat: number) => {
+const directTan = (plane: TangentPlane) => {
   const header = {
     CTYPE1: 'RA---TAN',
     CTYPE2: 'DEC--TAN',
-    CRVAL1: lon,
-    CRVAL2: lat,
+    CRVAL1: plane.lon,
+    CRVAL2: plane.lat,
     CRPIX1: plane.crpixX + 1,
     CRPIX2: plane.crpixY + 1,
     CD1_1: plane.xx,
@@ -213,7 +216,7 @@ export const createCelestialWcs = (
   const latPole = number('LATPOLE', 90)
   const tangent =
     projection === 'TAN' && distortion === 'none'
-      ? Object.freeze({ crpixX, crpixY, xx, xy, yx, yy })
+      ? Object.freeze({ lon, lat, lonPole, crpixX, crpixY, xx, xy, yx, yy })
       : undefined
   if (tangent && lonPole === 180 && Math.abs(lat) < 90)
     return Object.freeze({
@@ -221,7 +224,7 @@ export const createCelestialWcs = (
       projection,
       distortion,
       tangentPlane: tangent,
-      ...directTan(tangent, lon, lat),
+      ...directTan(tangent),
     })
 
   const xi = projection === 'SIN' ? number(`PV${j}_1`, 0) : 0

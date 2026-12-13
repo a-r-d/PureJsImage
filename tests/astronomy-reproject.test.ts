@@ -200,6 +200,29 @@ describe('celestial reprojection', () => {
     expect(projected.footprint.every((v) => v === 1)).toBe(true)
   })
 
+  it('preserves exact mask boundaries across two independently parsed TAN headers', async () => {
+    const cards = {
+      CRPIX1: 2.5,
+      CRPIX2: 2,
+      CRVAL1: 301,
+      CRVAL2: -87,
+      CD1_1: -0.00001,
+      CD2_2: 0.00001,
+    }
+    const source = {
+      width: 4,
+      height: 3,
+      data: Float64Array.of(-1, 3, 4, NaN, 100, 2.25, 9, 7, -9, 8, 4, 1),
+      mask: Uint8Array.of(1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1),
+    }
+    const target = { width: 4, height: 3, wcs: grid(cards) }
+    for (const method of ['nearest', 'bilinear', 'bicubic', 'area'] as const) {
+      const sky = await reprojectSky({ source, wcs: grid(cards) }, target, { method })
+      expect(sky.data).toEqual(Float64Array.of(-1, 3, 4, NaN, NaN, 2.25, 9, 7, -9, 8, 4, 1))
+      expect(sky.footprint).toEqual(Float64Array.of(1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1))
+    }
+  })
+
   it('keeps valid bilinear weights and requires complete cubic support', async () => {
     const wcs = grid()
     const source = {

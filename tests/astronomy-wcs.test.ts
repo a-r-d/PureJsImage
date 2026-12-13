@@ -47,6 +47,9 @@ describe('Celestial coordinates', () => {
       make('CAR', { CUNIT1: 'arcsec', CUNIT2: 'arcmin' }).pixelToSky(3600, 60).lat,
     ).toBeCloseTo(1, 10)
     expect(make('TAN', { CRVAL1: 1, CD1_1: 2, CD2_2: 3, CDELT1: 100 }).tangentPlane).toEqual({
+      lon: 1,
+      lat: 0,
+      lonPole: 180,
       crpixX: 0,
       crpixY: 0,
       xx: 2,

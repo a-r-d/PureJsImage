@@ -79,7 +79,10 @@ against input pixel boundaries. We triangulate each convex intersection
 and apply the [van Oosterom and Strackee solid angle](https://doi.org/10.1109/TBME.1983.325207)
 to rays (u,v,1), with tangent coordinates in radians. Factoring out the
 linear matrix determinant lets us difference nearby vertices in pixel
-units before evaluating the numerator. The target must stay on one side
+units before evaluating the numerator. Grids with the same TAN reference
+direction, pole and frame use a direct affine map between pixel planes.
+This avoids tiny interpolation weights at masked pixel boundaries when
+separate input files have identical grids. The target must stay on one side
 of the source tangent horizon. Very small angular scales and nearly
 singular WCS matrices can amplify floating-point coordinate errors.
 
