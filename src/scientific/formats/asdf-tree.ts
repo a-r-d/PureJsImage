@@ -12,7 +12,8 @@ export interface AsdfTreeLimits {
 export interface AsdfArray {
   readonly path: string
   readonly tag: string
-  readonly source: number
+  readonly source: number | string
+  readonly strides?: readonly number[]
   readonly offset: number
   readonly shape: readonly number[]
   readonly datatype: RasterSampleType
@@ -56,11 +57,13 @@ const parseArray = (
 ): AsdfArray => {
   const index = fields.get('source')
   if (index === undefined) throw invalidInput('ASDF ndarray is missing its source')
-  if (!/^[0-9]+$/u.test(index)) {
-    throw unsupportedOperation('ASDF requires an internal, non-streaming binary block source')
-  }
-  const source = decimal(index, 'source')
-  if (source >= limits.maxBlocks) throw limitExceeded('ASDF source exceeds maxBlocks')
+  // Only a sibling ASDF file resolved by the caller can supply an external
+  // block. Never treat a URI or path from the file as a network request.
+  const source = /^[0-9]+$/u.test(index) ? decimal(index, 'source') : index
+  if (typeof source === 'string' && !/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,120}\.asdf$/iu.test(source))
+    throw unsupportedOperation('ASDF requires a block index or a sibling .asdf file name')
+  if (typeof source === 'number' && source >= limits.maxBlocks)
+    throw limitExceeded('ASDF source exceeds maxBlocks')
   const offset = decimal(fields.get('offset') ?? '0', 'offset')
   const datatype = numericTypes.find((type) => type === fields.get('datatype'))
   if (datatype === undefined) throw unsupportedOperation('ASDF requires a real numeric scalar type')
@@ -91,7 +94,25 @@ const parseArray = (
   }
   const byteLength = elements * rasterSampleBytes(datatype)
   if (!Number.isSafeInteger(byteLength)) throw limitExceeded('ASDF array exceeds safe integers')
-  return { path, tag, source, offset, shape, datatype, byteorder, byteLength }
+  const array: AsdfArray = { path, tag, source, offset, shape, datatype, byteorder, byteLength }
+  const steps = fields.get('strides')
+  if (steps === undefined) return array
+  if (!steps.startsWith('[') || !steps.endsWith(']'))
+    throw invalidInput('ASDF strides must be a flow sequence')
+  const partsByAxis = steps.slice(1, -1).split(',', shape.length + 1)
+  if (partsByAxis.length !== shape.length) throw invalidInput('ASDF stride rank mismatch')
+  const strides = partsByAxis.map((part) => {
+    const value = part.trim()
+    const step = value.startsWith('-')
+      ? -decimal(value.slice(1), 'stride')
+      : decimal(value, 'stride')
+    if (step === 0 && tag === '!core/ndarray-1.0.0')
+      throw invalidInput('ASDF ndarray 1.0 forbids zero strides')
+    if (step % rasterSampleBytes(datatype) !== 0)
+      throw unsupportedOperation('ASDF requires sample-aligned strides')
+    return step
+  })
+  return { ...array, strides }
 }
 
 // Recognize only the block mapping form emitted by Python asdf. Never construct
@@ -162,7 +183,7 @@ export const parseAsdfTree = (text: string, limits: AsdfTreeLimits): AsdfTree =>
         const childIndent = ' '.repeat(indent + 2)
         while (lines[position]?.startsWith(childIndent)) {
           const field = lines[position++] ?? ''
-          const pair = /^(source|offset|datatype|byteorder|shape):(?: (.*))?$/u.exec(
+          const pair = /^(source|offset|datatype|byteorder|shape|strides):(?: (.*))?$/u.exec(
             field.slice(childIndent.length),
           )
           const name = pair?.[1]

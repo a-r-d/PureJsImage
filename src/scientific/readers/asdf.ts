@@ -1,8 +1,9 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput } from '../../errors.ts'
+import { rasterSampleBytes } from '../../raster.ts'
 import { normalizeScientificMetadataObject, type ScientificAxisDescriptor } from '../dataset.ts'
+import { type AsdfBlockLimits, asdfSignature, readAsdf } from '../formats/asdf.ts'
 import type { AsdfTreeLimits } from '../formats/asdf-tree.ts'
-import { asdfSignature, readAsdf } from '../formats/asdf.ts'
 import {
   createScientificDatasetIdentity,
   identifyScientificDataset,
@@ -17,10 +18,12 @@ import { resourceHasHint } from './shared.ts'
 export interface AsdfReaderLimits extends AsdfTreeLimits, ContiguousArrayLimits {}
 
 export interface AsdfReaderOptions {
-  readonly limits?: Partial<AsdfReaderLimits>
+  readonly limits?: Partial<AsdfReaderLimits & AsdfBlockLimits>
 }
 
-const defaults: AsdfReaderLimits = {
+const defaults: AsdfReaderLimits & AsdfBlockLimits = {
+  maxBlockBytes: 134217728,
+  maxExternalFiles: 32,
   maxHeaderBytes: 1_048_576,
   maxBlocks: 1024,
   maxArrays: 256,
@@ -37,7 +40,7 @@ export const asdfReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   format: 'ASDF',
   extensions: Object.freeze(['asdf']),
   mediaTypes: Object.freeze(['application/x-asdf']),
-  capabilities: Object.freeze({ resources: 'single', datasets: 'multiple', axes: 'ranked' }),
+  capabilities: Object.freeze({ resources: 'companion-set', datasets: 'multiple', axes: 'ranked' }),
 })
 
 const axesFor = (shape: readonly number[]): readonly ScientificAxisDescriptor[] =>
@@ -75,22 +78,39 @@ export const createAsdfReader = (options: Readonly<AsdfReaderOptions> = {}): Sci
     },
     async open(context: Readonly<ScientificOpenContext>): Promise<ScientificDocument> {
       const options = context.signal === undefined ? {} : { signal: context.signal }
-      const { metadata, entries } = await readAsdf(context.primary.source, limits, options)
+      const { metadata, entries } = await readAsdf(
+        context.primary.source,
+        limits,
+        options,
+        context.companions,
+      )
       const datasets = await Promise.all(
-        entries.map(async (entry) => {
+        entries.map(async ({ array: entry, block, data, companion }) => {
           const identity = await createScientificDatasetIdentity({
             reader: asdfReaderDescriptor,
             datasetId: entry.path,
-            resources: [context.primary],
+            resources: companion ? [context.primary, companion] : [context.primary],
           })
           const dataset = createContiguousArrayDataset({
-            source: context.primary.source,
-            dataOffset: entry.dataByteOffset,
+            source: data,
+            dataOffset: entry.offset,
+            ...(entry.strides
+              ? {
+                  axisStrides: entry.strides
+                    .map((s) => s / rasterSampleBytes(entry.datatype))
+                    .reverse(),
+                }
+              : {}),
             sourceSampleType: entry.datatype,
             sourceLittleEndian: entry.byteorder === 'little',
             axes: axesFor(entry.shape),
             components: [{ id: 'value', name: 'Value', kind: 'scalar' }],
-            metadata: normalizeScientificMetadataObject(entry),
+            metadata: normalizeScientificMetadataObject({
+              ...entry,
+              ...(block.compression === 'raw'
+                ? { dataByteOffset: block.start + entry.offset }
+                : { compression: block.compression, blockByteOffset: block.start }),
+            }),
             limits,
           })
           return { id: entry.path, identity, dataset: identifyScientificDataset(dataset, identity) }

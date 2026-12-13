@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { getScientificDatasetIdentity, ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { asdfReader, createAsdfReader } from '../src/scientific/readers/asdf.ts'
-import { MemorySource, type ImageSource } from '../src/source.ts'
+import { type ImageSource, MemorySource } from '../src/source.ts'
 
 // Generated with asdf 6.0.0, asdf_standard 1.5.0 and NumPy 2.5.5. Reopen with
 // asdf.open(path, validate_checksums=True) to check against the Python reader.
@@ -174,7 +174,7 @@ describe('standalone ASDF scientific reader', () => {
     ['source: 0', 'source: https://example.invalid/data.asdf'],
     ['source: 0', 'source: -1'],
     ['source: 0', 'data: [[0, 1]]'],
-    ['offset: 2', 'strides: [4, 2]'],
+    ['offset: 2', 'strides: [4, 1]'],
     ['offset: 2', 'mask: -999'],
     ['datatype: uint16', 'datatype: float16'],
     ['datatype: uint16', 'datatype: complex64'],
@@ -216,10 +216,10 @@ describe('standalone ASDF scientific reader', () => {
     await expect(open(bytes)).rejects.toThrow(/signature/u)
   })
 
-  it('rejects streaming, compression, unsafe sizes and inconsistent block extents', async () => {
+  it('rejects streaming, unknown compression, unsafe sizes and inconsistent block extents', async () => {
     for (const offset of [6, 10]) {
       const { bytes, view } = legacyFile()
-      view.setUint32(offset, offset === 6 ? 1 : 0x7a6c6962)
+      view.setUint32(offset, offset === 6 ? 1 : 0x554e4b4e)
       await expect(open(bytes)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
     }
     for (const offset of [14, 22, 30]) {
