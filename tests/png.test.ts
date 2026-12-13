@@ -14,6 +14,7 @@ import { defaultImageLimits } from '../src/limits.ts'
 import { inflatePng } from '../src/node-runtime.ts'
 import type { PixelBlock } from '../src/pixel.ts'
 import { MemorySource } from '../src/source.ts'
+import { paletteRows } from './helpers/indexed-png.ts'
 import { HostileSource } from './hostile-source.ts'
 import { adobeRgbProfile, displayP3RgbProfile, grayGammaProfile } from './icc-fixtures.ts'
 import { createTestImageLibrary, Image } from './image-library.ts'
@@ -637,26 +638,31 @@ describe('PNG pixel pipeline', () => {
     expect(output.data).toEqual(reference.data)
   })
 
-  it('reuses only released PNG blocks and ignores stale releases', async () => {
-    const input = rgbaPng(2048, 103)
-    const reference = PNG.sync.read(input).data
-    const decoder = await createPngDecoder(new MemorySource(input), defaultImageLimits)
-    const blocks: PixelBlock[] = []
-    for await (const block of decoder.decode()) {
-      blocks.push(block)
-      const start = block.y * block.stride
-      expect(reference.subarray(start, start + block.data.length).equals(block.data)).toBe(true)
-      if (blocks.length === 1) block.release?.()
-      if (blocks.length === 2) blocks[0]?.release?.()
-    }
-    expect(blocks.map((block) => block.height)).toEqual([32, 32, 32, 7])
-    expect(blocks[0]?.data).toBe(blocks[1]?.data)
-    expect(blocks[1]?.data).not.toBe(blocks[2]?.data)
-    const retained = blocks[1]
-    if (!retained) throw new Error('Missing retained block')
-    const start = retained.y * retained.stride
-    expect(reference.subarray(start, start + retained.data.length).equals(retained.data)).toBe(true)
-  })
+  it.each(['rgba', 'indexed'])(
+    'reuses only released %s PNG blocks and ignores stale releases',
+    async (mode) => {
+      const input = mode === 'indexed' ? paletteRows(19, 103, 256, true) : rgbaPng(2048, 103)
+      const reference = PNG.sync.read(input).data
+      const decoder = await createPngDecoder(new MemorySource(input), defaultImageLimits)
+      const blocks: PixelBlock[] = []
+      for await (const block of decoder.decode()) {
+        blocks.push(block)
+        const start = block.y * block.stride
+        expect(reference.subarray(start, start + block.data.length).equals(block.data)).toBe(true)
+        if (blocks.length === 1) block.release?.()
+        if (blocks.length === 2) blocks[0]?.release?.()
+      }
+      expect(blocks.map((block) => block.height)).toEqual([32, 32, 32, 7])
+      expect(blocks[0]?.data).toBe(blocks[1]?.data)
+      expect(blocks[1]?.data).not.toBe(blocks[2]?.data)
+      const retained = blocks[1]
+      if (!retained) throw new Error('Missing retained block')
+      const start = retained.y * retained.stride
+      expect(reference.subarray(start, start + retained.data.length).equals(retained.data)).toBe(
+        true,
+      )
+    },
+  )
 
   it.each([2049, 4096, 10_000, 17_000])(
     'bounds PNG blocks at width %i without splitting a row',
