@@ -5,6 +5,7 @@ import {
   truncatedInput,
   unsupportedOperation,
 } from '../../errors.ts'
+import { copyMatch } from '../copy-match.ts'
 import { ReverseBitReader } from './bitstream.ts'
 import { buildFseTable, type FseTable, initialFseState, parseFseTable, rleFseTable } from './fse.ts'
 import { decodeHuffmanStream, type HuffmanTable, parseHuffmanTable } from './huffman.ts'
@@ -95,7 +96,11 @@ class OutputBuffer {
       throw invalidInput('Invalid Zstandard literal copy bounds')
     }
     this.reserve(this.length + count, blockLimit)
-    this.data.set(data.subarray(start, start + count), this.length)
+    if (count < 32) {
+      for (let i = 0; i < count; i++) this.data[this.length + i] = data[start + i] ?? 0
+    } else {
+      this.data.set(data.subarray(start, start + count), this.length)
+    }
     this.length += count
   }
 
@@ -113,10 +118,8 @@ class OutputBuffer {
       throw invalidInput('Zstandard match offset precedes frame history')
     }
     this.reserve(this.length + count, blockLimit)
-    for (let index = 0; index < count; index += 1) {
-      this.data[this.length] = this.data[this.length - offset] ?? 0
-      this.length += 1
-    }
+    copyMatch(this.data, this.length, offset, count)
+    this.length += count
   }
 
   view(start = 0, end = this.length): Uint8Array {
