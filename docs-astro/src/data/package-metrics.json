@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.21.0",
-    "unpackedPackageBytes": 10982837,
+    "unpackedPackageBytes": 11147917,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -232,11 +232,20 @@
       ]
     },
     {
+      "id": "astronomy",
+      "label": "Astronomy",
+      "readerIds": [
+        "purejsimage/fits",
+        "purejsimage/asdf",
+        "purejsimage/xisf",
+        "purejsimage/astro-zarr"
+      ]
+    },
+    {
       "id": "spectroscopy-and-detector-interchange",
       "label": "Spectroscopy and detector interchange",
       "readerIds": [
         "purejsimage/envi",
-        "purejsimage/fits",
         "purejsimage/cbf",
         "purejsimage/rpl",
         "purejsimage/emsa",
@@ -300,11 +309,35 @@
     },
     {
       "demoWired": true,
-      "family": "Spectroscopy and detector interchange",
+      "family": "Astronomy",
       "format": "FITS",
       "id": "purejsimage/fits",
       "packageExport": "purejsimage/scientific/readers/fits",
       "targetId": "scientific-reader-fits"
+    },
+    {
+      "demoWired": false,
+      "family": "Astronomy",
+      "format": "ASDF",
+      "id": "purejsimage/asdf",
+      "packageExport": "purejsimage/scientific/readers/asdf",
+      "targetId": "scientific-reader-asdf"
+    },
+    {
+      "demoWired": false,
+      "family": "Astronomy",
+      "format": "XISF",
+      "id": "purejsimage/xisf",
+      "packageExport": "purejsimage/scientific/readers/xisf",
+      "targetId": "scientific-reader-xisf"
+    },
+    {
+      "demoWired": false,
+      "family": "Astronomy",
+      "format": "Astronomy Zarr",
+      "id": "purejsimage/astro-zarr",
+      "packageExport": "purejsimage/scientific/readers/astro-zarr",
+      "targetId": "scientific-reader-astro-zarr"
     },
     {
       "demoWired": true,
@@ -893,18 +926,63 @@
     },
     {
       "category": "purejsimage-entry",
-      "configuredCeilingMinifiedBytes": 60000,
+      "configuredCeilingMinifiedBytes": 80000,
       "entry": {
         "packageExports": ["purejsimage/scientific/readers/fits"],
         "sourceEntries": ["./src/scientific/readers/fits.ts"]
       },
-      "gzipBytes": 16377,
+      "gzipBytes": 24848,
       "id": "scientific-reader-fits",
       "implementation": "package-core",
-      "minifiedJsBytes": 50945,
+      "minifiedJsBytes": 74357,
       "name": "Scientific reader: FITS",
       "recordedBaselineMinifiedBytes": 44278,
-      "brotliBytes": 14416
+      "brotliBytes": 21754
+    },
+    {
+      "category": "purejsimage-entry",
+      "configuredCeilingMinifiedBytes": 60000,
+      "entry": {
+        "packageExports": ["purejsimage/scientific/readers/asdf"],
+        "sourceEntries": ["./src/scientific/readers/asdf.ts"]
+      },
+      "gzipBytes": 14424,
+      "id": "scientific-reader-asdf",
+      "implementation": "package-core",
+      "minifiedJsBytes": 45171,
+      "name": "Scientific reader: ASDF",
+      "recordedBaselineMinifiedBytes": null,
+      "brotliBytes": 12619
+    },
+    {
+      "category": "purejsimage-entry",
+      "configuredCeilingMinifiedBytes": 80000,
+      "entry": {
+        "packageExports": ["purejsimage/scientific/readers/xisf"],
+        "sourceEntries": ["./src/scientific/readers/xisf.ts"]
+      },
+      "gzipBytes": 20745,
+      "id": "scientific-reader-xisf",
+      "implementation": "package-core",
+      "minifiedJsBytes": 61209,
+      "name": "Scientific reader: XISF",
+      "recordedBaselineMinifiedBytes": null,
+      "brotliBytes": 18008
+    },
+    {
+      "category": "purejsimage-entry",
+      "configuredCeilingMinifiedBytes": 120000,
+      "entry": {
+        "packageExports": ["purejsimage/scientific/readers/astro-zarr"],
+        "sourceEntries": ["./src/scientific/readers/astro-zarr.ts"]
+      },
+      "gzipBytes": 29526,
+      "id": "scientific-reader-astro-zarr",
+      "implementation": "package-core",
+      "minifiedJsBytes": 94940,
+      "name": "Scientific reader: Astronomy Zarr",
+      "recordedBaselineMinifiedBytes": null,
+      "brotliBytes": 25780
     },
     {
       "category": "purejsimage-entry",
@@ -1303,13 +1381,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 375217,
+      "gzipBytes": 394288,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1282122,
+      "minifiedJsBytes": 1333794,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 300785
+      "brotliBytes": 314469
     },
     {
       "category": "purejsimage-entry",

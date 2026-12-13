@@ -762,6 +762,11 @@ describe('package contract', () => {
       'purejsimage/scientific/readers/velox-emd',
       'purejsimage/scientific/readers/envi',
       'purejsimage/scientific/readers/fits',
+      'purejsimage/scientific/readers/asdf',
+      'purejsimage/scientific/readers/xisf',
+      'purejsimage/scientific/readers/astro-zarr',
+      'purejsimage/scientific/writers/fits',
+      'purejsimage/scientific/fits-tan',
       'purejsimage/scientific/readers/gsf',
       'purejsimage/scientific/readers/rpl',
       'purejsimage/scientific/readers/emsa',
@@ -809,6 +814,9 @@ describe('package contract', () => {
     expect(gsfReaderApi).toHaveProperty('encodeGsf')
     expect(enviReaderApi).toHaveProperty('renderEnviClassification')
     expect(allScientificReaders).toHaveProperty('fitsReader')
+    expect(allScientificReaders).toHaveProperty('asdfReader')
+    expect(allScientificReaders).toHaveProperty('xisfReader')
+    expect(allScientificReaders).toHaveProperty('astroZarrReader')
     expect(allScientificReaders).toHaveProperty('enviReader')
     expect(allScientificReaders).toHaveProperty('digitalMicrographReader')
     expect(allScientificReaders).toHaveProperty('createDigitalMicrographReader')
@@ -1003,6 +1011,11 @@ describe('package contract', () => {
       './scientific/readers/gsf',
       './scientific/readers/envi',
       './scientific/readers/fits',
+      './scientific/readers/asdf',
+      './scientific/readers/xisf',
+      './scientific/readers/astro-zarr',
+      './scientific/writers/fits',
+      './scientific/fits-tan',
       './scientific/readers/mrc',
       './scientific/readers/cbf',
       './scientific/readers/dicom',

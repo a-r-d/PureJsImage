@@ -1,6 +1,8 @@
 import type { ScientificReader } from '../../src/scientific/reader.ts'
 import {
   aperioSvsReader,
+  asdfReader,
+  astroZarrReader,
   blockfileReader,
   bmpReader,
   cbfReader,
@@ -31,6 +33,7 @@ import {
   veloxEmdReader,
   webpReader,
   x3pReader,
+  xisfReader,
 } from '../../src/scientific/readers/all.ts'
 import { createMrcReader } from '../../src/scientific/readers/mrc.ts'
 import { createTiffReader } from '../../src/scientific/readers/tiff.ts'
@@ -55,6 +58,9 @@ export const allScientificReaders: readonly ScientificReader[] = Object.freeze([
   x3pReader,
   enviReader,
   fitsReader,
+  asdfReader,
+  xisfReader,
+  astroZarrReader,
   benchmarkMrcReader,
   cbfReader,
   dicomReader,

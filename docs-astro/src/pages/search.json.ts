@@ -52,6 +52,27 @@ export function GET(): Response {
     },
     { title: 'JPEG XL tools', href: '/jpeg-xl/', keywords: 'jxl recompression lossless' },
     {
+      title: 'Explore Hubble images in your browser',
+      href: '/astronomy/',
+      keywords: 'FITS ASDF XISF viewer stretch nebula galaxy astronomy bands',
+    },
+    {
+      title: 'Plot a TESS light curve',
+      href: '/astronomy/tess/',
+      keywords: 'pi mensae transit photometry binary FITS table TIME SAP_FLUX',
+    },
+    {
+      title: 'Astronomy images, cubes and spectra',
+      href: '/scientific/astronomy/',
+      keywords: 'JavaScript ASDF XISF astronomy Zarr sky radio frequency axes XRADIO',
+    },
+    {
+      title: 'Read and write FITS files',
+      href: '/scientific/fits/',
+      keywords: 'fz gzip rice WCS TAN sky coordinates table HDU encodeFits writeFits',
+    },
+
+    {
       title: 'Contribute to PureJsImage',
       href: '/contributing/',
       keywords: 'contributors issues pull request test',

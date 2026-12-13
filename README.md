@@ -31,6 +31,19 @@ you need to shrink a photo before upload, ship a Lambda function without native
 binaries, or resize a large JPEG without keeping every decoded pixel in memory.
 [See how JPEG memory use depends on the file](https://purejsimage.com/#memory-model).
 
+<p align="center">
+  <a href="https://purejsimage.com/astronomy/#galaxy"><img width="49%" src="docs-astro/public/assets/readme/hubble-galaxy.jpg" alt="Open the Whirlpool Galaxy in the FITS viewer"></a>
+  <a href="https://purejsimage.com/astronomy/#nebula"><img width="49%" src="docs-astro/public/assets/readme/hubble-nebula.jpg" alt="Open the Pillars of Creation in the FITS viewer"></a>
+</p>
+
+**Try it with Hubble data.** Switch filters on the [Whirlpool Galaxy](https://purejsimage.com/astronomy/#galaxy)
+or change the colors of the [Pillars of Creation](https://purejsimage.com/astronomy/#nebula).
+PureJsImage renders both from FITS files in your browser.
+
+Hubble images by NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA),
+and by Jeff Hester, Paul Scowen (ASU) and NASA/ESA. Cropped and color mapped.
+[Sources and changes](benchmark/astronomy/samples/SOURCES.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
 ## Start with an image
 
 Run `npm install purejsimage` with Node.js 22 or newer. Save a [sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg)
@@ -941,6 +954,14 @@ reads and file ranges. Use it to see which parts of a large source an operation 
 
 ## Scientific datasets
 
+[Explore Hubble images](https://purejsimage.com/astronomy/) or
+[plot a planet transit](https://purejsimage.com/astronomy/tess/) from a real TESS table.
+The [astronomy guide](https://purejsimage.com/scientific/astronomy/) covers compressed FITS,
+writing numeric FITS images, ASDF arrays, XISF and labeled Zarr sky cubes.
+These additions require the development checkout. With Node.js 24, run `npm run build` then
+`node benchmark/astronomy/example.ts` to export a [Whirlpool Galaxy cutout](benchmark/astronomy/example.ts)
+as both a numeric FITS image and a color PNG.
+
 [Scientific explorer](https://purejsimage.com/scientific/) ·
 [4D-STEM explorer](https://purejsimage.com/4d-stem/) ·
 [PureJsImage Lab for electron microscopy](https://lab.purejsimage.com/)
@@ -1049,7 +1070,7 @@ and the [machine-readable manifest](docs-astro/public/geo-capabilities.json).
 
 ### Scientific readers
 
-Import the **33 scientific readers** from `purejsimage/scientific/readers/*` or choose a group below. Counts come from the reader manifest and package exports.
+Import the **36 scientific readers** from `purejsimage/scientific/readers/*` or choose a group below. Counts come from the reader manifest and package exports.
 
 | Reader family | Count | Representative formats |
 | --- | ---: | --- |
@@ -1057,7 +1078,8 @@ Import the **33 scientific readers** from `purejsimage/scientific/readers/*` or 
 | [Electron microscopy](https://purejsimage.com/scientific-formats/#electron-microscopy) | 7 | Gatan DigitalMicrograph, FEI/Thermo TIA SER, FEI/Thermo TIA EMI, NCEM EMD 0.2, FEI/Thermo Velox EMD, NanoMegas ASTAR blockfile, Quantum Detectors Merlin MIB |
 | [AFM, SPM, and surface metrology](https://purejsimage.com/scientific-formats/#afm-spm-surface-metrology) | 5 | Gwyddion Simple Field, Nanonis SXM, Igor Binary Wave v5, Digital Surf SUR/PRO, X3P surface exchange |
 | [Medical and volume interchange](https://purejsimage.com/scientific-formats/#medical-volume-interchange) | 5 | MRC/CCP4, NRRD, MetaImage MHD/MHA, NIfTI-1/2, DICOM Part 10 Image |
-| [Spectroscopy and detector interchange](https://purejsimage.com/scientific-formats/#spectroscopy-detector-interchange) | 6 | ENVI, FITS, CBF/imgCIF, Lispix RPL/RAW, EMSA/MAS spectrum, ANG/CTF orientation map |
+| [Astronomy](https://purejsimage.com/scientific-formats/#astronomy) | 4 | FITS, ASDF, XISF, Astronomy Zarr |
+| [Spectroscopy and detector interchange](https://purejsimage.com/scientific-formats/#spectroscopy-detector-interchange) | 5 | ENVI, CBF/imgCIF, Lispix RPL/RAW, EMSA/MAS spectrum, ANG/CTF orientation map |
 | [Raw numeric interchange](https://purejsimage.com/scientific-formats/#raw-numeric-interchange) | 1 | NumPy NPY |
 
 Find imports and supported variants in the [scientific format reference](https://purejsimage.com/scientific-formats/), the [API reference](https://purejsimage.com/api/#scientific), and the machine-readable [capability manifest](capabilities/manifest.json).
@@ -1114,7 +1136,7 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 **14 stable ordinary codecs** and **1 experimental codec** are listed in the [format tables](#supported-formats). Read/write subsets remain separate.
 
-**33 scientific readers** are grouped in the [reader table](#scientific-reader-package-surface). This count includes ordinary image adapters; it is not an additional count of unique file formats.
+**36 scientific readers** are grouped in the [reader table](#scientific-reader-package-surface). This count includes ordinary image adapters; it is not an additional count of unique file formats.
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
@@ -1122,11 +1144,11 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Common web codecs | 819.0 KiB | 310.9 KiB | 254.2 KiB |
 | All stable codecs | 1614.2 KiB | 574.6 KiB | 459.1 KiB |
 | Scientific platform | 227.5 KiB | 69.8 KiB | 59.0 KiB |
-| All scientific readers | 1252.1 KiB | 366.4 KiB | 293.7 KiB |
+| All scientific readers | 1302.5 KiB | 385.0 KiB | 307.1 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
 | All Geo readers | 650.0 KiB | 200.5 KiB | 163.6 KiB |
 
-The extracted npm package is 10.5 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 10.6 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -1141,7 +1163,7 @@ Generated for purejsimage 0.21.0. Use these imports to select an entry point; th
 | Core + common web codecs | `purejsimage/codecs/web` | 819.0 KiB | 310.9 KiB | 254.2 KiB |
 | Core + all stable codecs | `purejsimage/codecs/all` | 1614.2 KiB | 574.6 KiB | 459.1 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 227.5 KiB | 69.8 KiB | 59.0 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1252.1 KiB | 366.4 KiB | 293.7 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1302.5 KiB | 385.0 KiB | 307.1 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1008.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

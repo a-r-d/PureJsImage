@@ -13,6 +13,13 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Explore Hubble images and a TESS light curve in the [astronomy viewer](https://purejsimage.com/astronomy/).
+- Read FITS tables, exact 64-bit images, Rice and gzip tiles and whole-file gzip.
+  Write uncompressed FITS images and cubes. Convert between pixels and sky coordinates
+  for supported undistorted TAN headers.
+- Read numeric ASDF arrays, monolithic XISF images and labeled astronomy Zarr
+  cubes through the [scientific API](https://purejsimage.com/scientific/astronomy/).
+
 - Search the documentation by task, format or API method with Ctrl+K or Cmd+K.
 - Compare five resize modes and step through a baseline JPEG one strip at a time.
 - Find the codec checklists, browser guide, architecture and benchmark archive in [docs](docs/README.md).

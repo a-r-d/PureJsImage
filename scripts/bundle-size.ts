@@ -642,9 +642,14 @@ const readerFamily = (reader: ScientificReaderCapability): string => {
       'purejsimage/nifti',
       'purejsimage/dicom',
     ],
+    Astronomy: [
+      'purejsimage/fits',
+      'purejsimage/asdf',
+      'purejsimage/xisf',
+      'purejsimage/astro-zarr',
+    ],
     'Spectroscopy and detector interchange': [
       'purejsimage/envi',
-      'purejsimage/fits',
       'purejsimage/cbf',
       'purejsimage/rpl',
       'purejsimage/emsa',
@@ -665,6 +670,7 @@ const readerGroups = (
     'Electron microscopy',
     'AFM, SPM, and surface metrology',
     'Medical and volume interchange',
+    'Astronomy',
     'Spectroscopy and detector interchange',
     'Raw numeric interchange',
   ] as const

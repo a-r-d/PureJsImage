@@ -160,6 +160,7 @@ test('opens, maps, and locally reloads GSF, ENVI, FITS, and MRC rasters', async 
     buffer: cube,
   })
   await expect(page.locator('#scientific-metric-name')).toHaveText('two-origins.fits')
+  await expect(page.locator('#scientific-selection')).toHaveText('HDU 0, XY slice 1')
   await page.locator('#scientific-slice-index').fill('2')
   await expect(page.locator('#scientific-selection')).toHaveText('HDU 0, XY slice 3')
   expect(await canvasSignature(page)).toBe(thirdSlice)

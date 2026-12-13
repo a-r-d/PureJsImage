@@ -3,6 +3,7 @@ import jpegStudy from '../../../benchmark/ordinary/jpeg-2026/results.json'
 import codeMeta from '../../../codemeta.json' with { type: 'json' }
 import BenchmarkGallery from '../components/BenchmarkGallery.astro'
 import FeatureFinder from '../components/FeatureFinder.astro'
+import HubbleGallery from '../components/HubbleGallery.astro'
 import JpegMemoryDiagram from '../components/JpegMemoryDiagram.astro'
 import { blogPosts } from '../data/blog.ts'
 import documentation from '../data/documentation-data.json'
@@ -221,6 +222,8 @@ const webCodecCharts = [
         </div>
       </div>
     </section>
+
+    <HubbleGallery />
 
     <FeatureFinder />
 

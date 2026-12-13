@@ -843,6 +843,17 @@ try {
 
         <section id="scientific" data-search-item>
           <h2>Scientific raster API</h2>
+          <article class="api-item" data-search-item id="astronomy">
+            <h3>Read astronomical images, cubes and tables</h3>
+            <p>The <a href="/scientific/astronomy/">astronomy guide</a> includes working examples from the development checkout. The additions below are unavailable in npm 0.21.0.</p>
+            <ul>
+              <li><code>purejsimage/scientific/readers/fits</code> exports <code>fitsReader</code> and <code>createFitsReader(options)</code>. Use <code>openFits(bytes)</code> for headers, table row windows and numeric images.</li>
+              <li><code>purejsimage/scientific/writers/fits</code> exports <code>encodeFits(options)</code> for bytes and <code>writeFits(options, sink)</code> for uncompressed FITS output.</li>
+              <li><code>purejsimage/scientific/fits-tan</code> exports <code>createFitsTanProjection(hdu)</code> for undistorted RA and Dec in degrees.</li>
+              <li>Register <code>asdfReader</code> from <code>purejsimage/scientific/readers/asdf</code> for internal numeric arrays or <code>xisfReader</code> from <code>purejsimage/scientific/readers/xisf</code> for monolithic images.</li>
+              <li>Register <code>astroZarrReader</code> from <code>purejsimage/scientific/readers/astro-zarr</code> and set <code>readerId</code> to <code>purejsimage/astro-zarr</code> for a labeled sky cube.</li>
+            </ul>
+          </article>
           <p><a href="/guides/#scientific-browser">Display a height map in the browser</a> or <a href="/scientific/platform/#example">measure a region in TypeScript</a>. Import the <a href="#entry-scientific-readers">reader for your format</a> separately. Use <code>purejsimage/scientific</code> for the registry, display, volume, statistics and spectral functions. Each <code>ScientificDataset</code> has labeled axes and returns native samples in <code>RasterBlock</code> values.</p>
           <div class="api-list">
             <article class="api-item" data-search-item><h3>createScientificLibrary(&#123; readers &#125;)</h3><p>Creates an immutable local reader registry. <code>open(context)</code> returns a <code>ScientificDocument</code>; each summary has a stable ID, labeled descriptor, and structured source identity.</p><span class="returns">returns ScientificLibrary</span></article>

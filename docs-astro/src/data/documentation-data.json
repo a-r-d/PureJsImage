@@ -6,7 +6,7 @@
   },
   "support": {
     "experimentalCodecs": ["HEIF / HEIC (experimental)"],
-    "scientificReaderCount": 33,
+    "scientificReaderCount": 36,
     "scientificReaderFamilies": [
       {
         "id": "common-raster-whole-slide",
@@ -59,11 +59,20 @@
         ]
       },
       {
+        "id": "astronomy",
+        "label": "Astronomy",
+        "readerIds": [
+          "purejsimage/fits",
+          "purejsimage/asdf",
+          "purejsimage/xisf",
+          "purejsimage/astro-zarr"
+        ]
+      },
+      {
         "id": "spectroscopy-detector-interchange",
         "label": "Spectroscopy and detector interchange",
         "readerIds": [
           "purejsimage/envi",
-          "purejsimage/fits",
           "purejsimage/cbf",
           "purejsimage/rpl",
           "purejsimage/emsa",
@@ -101,9 +110,9 @@
       "minifiedBytes": 665562
     },
     "allReaders": {
-      "brotliBytes": 300785,
-      "gzipBytes": 375217,
-      "minifiedBytes": 1282122
+      "brotliBytes": 314469,
+      "gzipBytes": 394288,
+      "minifiedBytes": 1333794
     },
     "allStableCodecs": {
       "brotliBytes": 470135,
@@ -126,7 +135,7 @@
       "minifiedBytes": 141415
     },
     "installedPackage": {
-      "bytes": 10982837,
+      "bytes": 11147917,
       "productionPackageCount": 1
     },
     "packageVersion": "0.21.0",
@@ -551,15 +560,72 @@
       },
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "extensions": ["fits", "fit", "fts"],
-      "family": "spectroscopy-detector-interchange",
+      "extensions": ["fits", "fit", "fts", "fz", "gz"],
+      "family": "astronomy",
       "format": "FITS",
       "id": "purejsimage/fits",
       "nativePrecision": "Native numeric samples (float64)",
       "oracle": "Primary image dataset exposes x/y axes and a readable plane.",
       "packageExport": "purejsimage/scientific/readers/fits",
       "resourceModel": "single",
-      "supportBoundary": "Image HDUs with ranked axes, native numeric samples and linear physical coordinates. Repeated ORIGIN strings stay in header order. Conflicting origins have no single summary value."
+      "supportBoundary": "Read image HDUs and cubes, including supported RICE_1, GZIP_1 and GZIP_2 tiles. Whole-file gzip inflates in memory. Use openFits for ASCII and binary tables. The separate FITS writer produces uncompressed image HDUs. No celestial reprojection."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["asdf"],
+      "family": "astronomy",
+      "format": "ASDF",
+      "id": "purejsimage/asdf",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/asdf",
+      "resourceModel": "single",
+      "supportBoundary": "Read dense numeric arrays from internal, uncompressed ASDF blocks. Only a subset of YAML metadata is understood. External arrays, strided views and coordinate transforms are unsupported."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "extensions": ["xisf"],
+      "family": "astronomy",
+      "format": "XISF",
+      "id": "purejsimage/xisf",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/xisf",
+      "resourceModel": "single",
+      "supportBoundary": "Read real-valued images in monolithic XISF 1.0 files. Raw attachments support range reads. Compressed, inline and checksummed data require bounded blocks in memory. No complex samples or external data."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "spectrum-image"],
+      "directRangeReads": true,
+      "extensions": ["zarr"],
+      "family": "astronomy",
+      "format": "Astronomy Zarr",
+      "id": "purejsimage/astro-zarr",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/astro-zarr",
+      "resourceModel": "directory-like",
+      "supportBoundary": "Select a named image array in a Zarr v2 or v3 store with labeled sky axes. Read planes, spectra and one-dimensional coordinates. Requires an explicit reader ID. No reprojection, flag masking or complex arrays."
     },
     {
       "benchmarkCoverage": {

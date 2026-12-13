@@ -25,6 +25,7 @@ const scientificFormatAnchors: Readonly<Record<string, string>> = {
   'Electron microscopy': 'electron-microscopy',
   'AFM, SPM, and surface metrology': 'afm-spm-surface-metrology',
   'Medical and volume interchange': 'medical-volume-interchange',
+  Astronomy: 'astronomy',
   'Spectroscopy and detector interchange': 'spectroscopy-detector-interchange',
   'Raw numeric interchange': 'raw-numeric-interchange',
 }

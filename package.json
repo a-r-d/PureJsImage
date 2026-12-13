@@ -184,6 +184,31 @@
       "import": "./dist/scientific/readers/fits.js",
       "default": "./dist/scientific/readers/fits.js"
     },
+    "./scientific/readers/asdf": {
+      "types": "./dist/scientific/readers/asdf.d.ts",
+      "import": "./dist/scientific/readers/asdf.js",
+      "default": "./dist/scientific/readers/asdf.js"
+    },
+    "./scientific/readers/xisf": {
+      "types": "./dist/scientific/readers/xisf.d.ts",
+      "import": "./dist/scientific/readers/xisf.js",
+      "default": "./dist/scientific/readers/xisf.js"
+    },
+    "./scientific/readers/astro-zarr": {
+      "types": "./dist/scientific/readers/astro-zarr.d.ts",
+      "import": "./dist/scientific/readers/astro-zarr.js",
+      "default": "./dist/scientific/readers/astro-zarr.js"
+    },
+    "./scientific/writers/fits": {
+      "types": "./dist/scientific/writers/fits.d.ts",
+      "import": "./dist/scientific/writers/fits.js",
+      "default": "./dist/scientific/writers/fits.js"
+    },
+    "./scientific/fits-tan": {
+      "types": "./dist/scientific/fits-tan.d.ts",
+      "import": "./dist/scientific/fits-tan.js",
+      "default": "./dist/scientific/fits-tan.js"
+    },
     "./scientific/readers/mrc": {
       "types": "./dist/scientific/readers/mrc.d.ts",
       "import": "./dist/scientific/readers/mrc.js",

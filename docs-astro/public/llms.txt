@@ -785,6 +785,14 @@ Use `purejsimage/jpegxl` for explicit JPEG XL inspection and JPEG reconstruction
 
 ## Scientific data and whole-slide images
 
+[Explore Hubble images](https://purejsimage.com/astronomy/) or [plot TESS light curves](https://purejsimage.com/astronomy/tess/).
+The [astronomy examples](https://purejsimage.com/scientific/astronomy/) use the development checkout. npm 0.21.0 lacks the following additions.
+
+- Use `openFits(bytes)` from `purejsimage/scientific/readers/fits` to inspect HDUs. Call `await file.openTable(1)` then `await table.readRows({ count: 5, columns: ['TIME', 'SAP_FLUX'] })` for a TESS light curve. Use `fitsReader` with the scientific registry for image data. RICE_1 and GZIP_1/2 tiles decode on demand. Whole-file gzip inflates in memory.
+- Import `encodeFits` or `writeFits` from `purejsimage/scientific/writers/fits` for uncompressed numeric image HDUs. WCS headers must match the output geometry. Use `createFitsTanProjection(hdu)` from `purejsimage/scientific/fits-tan` for supported undistorted RA/Dec TAN headers. Pixel centers start at zero.
+- Use `asdfReader` from `purejsimage/scientific/readers/asdf` for contiguous arrays in uncompressed internal blocks, or `xisfReader` from `purejsimage/scientific/readers/xisf` for monolithic images. Compressed XISF needs a full bounded block.
+- Select `astroZarrReader` from `purejsimage/scientific/readers/astro-zarr` explicitly with `readerId: 'purejsimage/astro-zarr'` for labeled sky axes. The default array is SKY. Use `createAstroZarrReader({ arrayPath: 'flux' })` to choose another variable.
+
 [Inspect TIFF files](https://purejsimage.com/tiff/), [measure a whole slide](https://purejsimage.com/wsi/) or [explore scientific rasters](https://purejsimage.com/scientific/). See [reader benchmarks](https://purejsimage.com/scientific/benchmarks/) and the [scientific application platform](https://purejsimage.com/scientific/platform/).
 
 You can measure regions with tile-based ROI masks, calculate statistics and histograms, trace line profiles, apply Gaussian blur, project a volume or count connected objects. Use a specialist toolkit for watershed segmentation, registration, morphology or 3D mesh editing. For geospatial data, see [GeoTIFF and GeoZarr examples](https://purejsimage.com/geo/). Supply your own coordinate transform to reproject between coordinate systems.

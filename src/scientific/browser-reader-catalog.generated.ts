@@ -128,7 +128,9 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "extensions": [
       "fits",
       "fit",
-      "fts"
+      "fts",
+      "fz",
+      "gz"
     ],
     "mediaTypes": [
       "application/fits",
@@ -140,7 +142,65 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "volume"
     ],
     "directRangeReads": true,
-    "boundary": "Image HDUs with ranked axes, native numeric samples and linear physical coordinates. Repeated ORIGIN strings stay in header order. Conflicting origins have no single summary value."
+    "boundary": "Read image HDUs and cubes, including supported RICE_1, GZIP_1 and GZIP_2 tiles. Whole-file gzip inflates in memory. Use openFits for ASCII and binary tables. The separate FITS writer produces uncompressed image HDUs. No celestial reprojection."
+  },
+  {
+    "id": "purejsimage/asdf",
+    "version": "1.0.0",
+    "format": "ASDF",
+    "packageExport": "purejsimage/scientific/readers/asdf",
+    "extensions": [
+      "asdf"
+    ],
+    "mediaTypes": [
+      "application/x-asdf"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "volume",
+      "spectrum"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read dense numeric arrays from internal, uncompressed ASDF blocks. Only a subset of YAML metadata is understood. External arrays, strided views and coordinate transforms are unsupported."
+  },
+  {
+    "id": "purejsimage/xisf",
+    "version": "1.0.0",
+    "format": "XISF",
+    "packageExport": "purejsimage/scientific/readers/xisf",
+    "extensions": [
+      "xisf"
+    ],
+    "mediaTypes": [
+      "application/x-xisf"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read real-valued images in monolithic XISF 1.0 files. Raw attachments support range reads. Compressed, inline and checksummed data require bounded blocks in memory. No complex samples or external data."
+  },
+  {
+    "id": "purejsimage/astro-zarr",
+    "version": "1.0.0",
+    "format": "Astronomy Zarr",
+    "packageExport": "purejsimage/scientific/readers/astro-zarr",
+    "extensions": [
+      "zarr"
+    ],
+    "mediaTypes": [
+      "application/x-zarr"
+    ],
+    "resourceModel": "directory-like",
+    "datasetKinds": [
+      "image",
+      "volume",
+      "spectrum-image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Select a named image array in a Zarr v2 or v3 store with labeled sky axes. Read planes, spectra and one-dimensional coordinates. Requires an explicit reader ID. No reprojection, flag masking or complex arrays."
   },
   {
     "id": "purejsimage/mrc",
@@ -687,6 +747,9 @@ export const importGeneratedScientificReaderModule = (id: string): Promise<unkno
     case "purejsimage/x3p": return import('./readers/x3p.ts')
     case "purejsimage/envi": return import('./readers/envi.ts')
     case "purejsimage/fits": return import('./readers/fits.ts')
+    case "purejsimage/asdf": return import('./readers/asdf.ts')
+    case "purejsimage/xisf": return import('./readers/xisf.ts')
+    case "purejsimage/astro-zarr": return import('./readers/astro-zarr.ts')
     case "purejsimage/mrc": return import('./readers/mrc.ts')
     case "purejsimage/cbf": return import('./readers/cbf.ts')
     case "purejsimage/png": return import('./readers/png.ts')

@@ -1,0 +1,105 @@
+---
+import AstronomyNav from '../../components/AstronomyNav.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const arrays = `import { createScientificLibrary } from 'purejsimage/scientific'
+import { createScientificPathContext } from 'purejsimage/scientific/node'
+import { asdfReader } from 'purejsimage/scientific/readers/asdf'
+import { xisfReader } from 'purejsimage/scientific/readers/xisf'
+
+const science = createScientificLibrary({ readers: [asdfReader, xisfReader] })
+for (const file of [
+  'tests/fixtures/asdf/observations.asdf',
+  'tests/fixtures/xisf/uint16-rgb-zlib.xisf',
+]) {
+  const doc = await science.open(await createScientificPathContext(file))
+  try {
+    console.log(doc.datasets.map(d => d.id))
+    const image = await doc.openDataset(doc.datasets[0].id)
+    console.log(image.descriptor.sampleType, image.descriptor.components)
+    for await (const block of image.readPlane({
+      displayAxes: ['x', 'y'], fixedIndices: [],
+      x: 0, y: 0, width: 2, height: 2,
+    })) {
+      console.log(block.x, block.y, block.data)
+      block.release?.()
+    }
+  } finally {
+    await doc.close?.()
+  }
+}`
+const sky = `import { createScientificPathContext } from 'purejsimage/scientific/node'
+import { astroZarrReader } from 'purejsimage/scientific/readers/astro-zarr'
+
+const context = await createScientificPathContext(
+  'tests/fixtures/astro-zarr/sky.zarr/.zgroup',
+  { readerId: 'purejsimage/astro-zarr' },
+)
+const doc = await astroZarrReader.open(context)
+try {
+  const sky = await doc.openDataset('SKY')
+  const flux = []
+  for await (const block of sky.readSeries({
+    axisId: 'frequency',
+    fixedIndices: [
+      { axisId: 'polarization', index: 1 },
+      { axisId: 'l', index: 1 },
+      { axisId: 'm', index: 2 },
+    ],
+  })) {
+    const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+    for (let i = 0; i < block.length; i++) flux.push(view.getFloat32(i * 4))
+    block.release?.()
+  }
+  console.log(flux) // [-3.5, 8.5, 20.5]
+} finally {
+  await doc.close?.()
+}`
+---
+<SiteLayout title="Read astronomy images and spectra in JavaScript | PureJsImage" description="Open FITS images, XISF frames, ASDF arrays and Zarr sky cubes in Node.js or a browser. Keep native measurements when exporting a FITS cutout or a color PNG." canonical="https://purejsimage.com/scientific/astronomy/" current="scientific/">
+  <main id="main">
+    <header class="page-hero">
+      <div class="container">
+        <p class="eyebrow">Scientific images</p>
+        <h1>Astronomy images and spectra in JavaScript</h1>
+        <p class="page-lede">Read the numbers behind a telescope image. Select a filter, crop a region or extract a spectrum. Choose a color palette only when you need pixels for a screen.</p>
+      </div>
+    </header>
+    <div class="container docs-layout">
+      <AstronomyNav current="astronomy" />
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>To see a file right away, <a href="/astronomy/">open the astronomy viewer</a>. It runs locally in your browser. For code, start with the task below. Each reader is a separate import. You can use the same scientific raster API in Node.js and browsers.</p>
+          <ul>
+            <li><a href="../fits/">Read or write FITS</a>, including how to open <code>.fits.gz</code> and tiled <code>.fits.fz</code> images.</li>
+            <li><a href="/astronomy/tess/">Plot a light curve from a FITS table</a> with 20,076 TESS observations.</li>
+            <li><a href="#arrays">Read a region of an XISF or ASDF image</a> with its original sample type.</li>
+            <li><a href="#zarr">Read a spectrum from a Zarr cube</a> at one sky position.</li>
+          </ul>
+        </section>
+        <p><strong>Version.</strong> These examples use the development checkout. The new readers, FITS compression, table access and writer are unavailable in npm 0.21.0. From a <a href="https://github.com/a-r-d/PureJsImage">project checkout</a> with Node.js 24, run <code>npm ci</code> and <code>npm run build</code>. Save each example below as its own <code>.mjs</code> file in the repository root.</p>
+        <h2 id="cutout">Make a FITS cutout and a color PNG</h2>
+        <a href="/astronomy/#galaxy"><img src="/assets/readme/hubble-galaxy.jpg" width="696" height="472" alt="The spiral arms of the Whirlpool Galaxy. Open the three filters in the viewer." /></a>
+        <p>Hubble recorded this field through three filters. In the <a href="/astronomy/#galaxy">viewer</a>, switch from RGB to the green channel to see the F555W measurements. The <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md">sample</a> was cropped, averaged and converted to 16 bits for display. Credit NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+        <pre><code>node benchmark/astronomy/example.ts</code></pre>
+        <p>The <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/astronomy/example.ts">example</a> writes a 448 × 384 cutout to <code>.tmp/astronomy-example/</code>. It reopens <code>m51-f555w.fits</code> and verifies all 172,032 unsigned samples. The PNG uses an asinh stretch to reveal faint structure. Its colors are for display. Use the FITS output for numeric operations on the sample.</p>
+        <p>Cropping changes where the sky reference point lands. This example deliberately omits the original coordinates. For astrometry, work from the archive observations and update the projection for your output geometry.</p>
+        <h2 id="arrays">Open ASDF and XISF files</h2>
+        <p>Use <code>doc.datasets</code> to choose the array. The first file lists <code>image</code>, <code>science/cube</code> and <code>spectrum</code>. The second lists <code>image-0</code>, an RGB image. This example reads the top-left four samples per component. The blocks contain bytes in the scientific API’s canonical big-endian layout.</p>
+        <pre><code>{arrays}</code></pre>
+        <p>For a browser file picker, pass the selected <code>File</code> to <code>createScientificFileContext(file)</code> from <code>purejsimage/scientific/browser</code> in place of the Node path context. Try the two files in the <a href="/astronomy/">viewer</a>.</p>
+        <h3>Which files work?</h3>
+        <p><strong>ASDF.</strong> The reader handles a subset of <a href="https://www.asdf-format.org/projects/asdf-standard/en/latest/file_layout.html">ASDF</a> with simple nested mappings and dense, C-order numeric arrays in internal, uncompressed blocks. It reads series and XY planes. For the sample cube, use <code>fixedIndices: [&#123; axisId: 'axis0', index: 1 &#125;]</code>. Compressed, streamed, external, masked and strided arrays, general YAML, MD5 verification and instrument models are outside this subset. For an instrument pipeline or a complex JWST data model, start with the instrument’s own tools.</p>
+        <p><strong>XISF.</strong> The reader accepts real-valued Gray, RGB and CIELab images in monolithic XISF 1.0 files. It reads unsigned integers and 32- or 64-bit floats. Uncompressed attachments without a checksum allow region reads. Inline data, checksums and zlib, LZ4, LZ4HC or Zstandard compression can require a full block, up to 256 MiB each for stored and decoded data by default. Lower the cap with <code>createXisfReader(&#123; limits: &#123; maxBlockBytes: 16 * 1024 * 1024 &#125; &#125;)</code>. External data and complex pixels are unsupported.</p>
+        <h2 id="zarr">Read a spectrum at a sky position</h2>
+        <p>Choose <code>purejsimage/astro-zarr</code> explicitly. A Zarr group can represent many things. This reader expects a named numeric array with labeled sky axes, such as the <a href="https://xradio.readthedocs.io/en/stable/image_data/schema.html">XRADIO</a> pair <code>l</code> and <code>m</code>. The example fixes polarization and position, then reads three frequencies from the sample’s float32 array.</p>
+        <pre><code>{sky}</code></pre>
+        <p>Point at <code>.zgroup</code> for Zarr v2 or <code>zarr.json</code> for v3. Keep the array directories and coordinate files together. Use <code>createAstroZarrReader(&#123; arrayPath: 'flux' &#125;)</code> for a variable other than <code>SKY</code>. The v3 fixture in <code>tests/fixtures/astro-zarr/equatorial.zarr</code> uses wavelength, declination and right ascension.</p>
+        <p>One-dimensional coordinate vectors and units are available when present. Missing vectors give index coordinates. The reader skips flag masks and does not unpack scaled arrays, interpret CASA tables, transform sky frames or read complex visibilities. Use the <a href="/ome-zarr/">OME-Zarr viewer</a> for microscopy multiscales.</p>
+        <p><a href="/scientific-formats/#astronomy">Reader support and package sizes</a> · <a href="../fits/">FITS examples</a> · <a href="/api/#scientific">Scientific raster API</a></p>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+<style>article img { max-width:100%; height:auto; border-radius:var(--radius); }</style>
