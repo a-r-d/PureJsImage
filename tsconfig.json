@@ -18,6 +18,7 @@
       "purejsimage/codecs/jpeg": ["./src/codec-entries/jpeg.ts"],
       "purejsimage/codecs/png": ["./src/codec-entries/png.ts"],
       "purejsimage/codecs/webp": ["./src/codec-entries/webp.ts"],
+      "purejsimage/codecs/tiff": ["./src/codec-entries/tiff.ts"],
       "purejsimage/worker": ["./src/worker.ts"],
       "purejsimage/apng": ["./src/browser-apng.ts"],
       "purejsimage/placeholder": ["./src/placeholder.ts"],
