@@ -12,6 +12,11 @@ All notable changes to PureJsImage are documented in this file.
 - Read additional XISF and ASDF data and write selected numeric arrays. Try the new workflows
   in the [astronomy viewer](https://purejsimage.com/astronomy/).
 
+### Testing, CI and docs
+
+- Test that the thumbnail endpoint returns HTTP 400 and `Upload interrupted` without
+  exposing the underlying error when an upload fails after the last byte.
+
 ## [0.22.0] - 2026-12-13
 
 ### Fixed
