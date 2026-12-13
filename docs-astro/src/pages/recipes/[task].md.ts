@@ -61,7 +61,7 @@ function codeBlock(language: string, source: string): string {
 function browserExample(): string {
   return `Compress a JPEG File or Blob before sending it. A fixed quality setting cannot guarantee a byte limit. This example tries quality levels from 90 down to 45 and allows a smaller width if necessary.
 
-Run \`npm install purejsimage@0.21.0\` in a browser project with a TypeScript bundler. Save this as upload.ts.
+Run \`npm install purejsimage@0.22.0\` in a browser project with a TypeScript bundler. Save this as upload.ts.
 
 ${codeBlock('ts', upload)}
 
@@ -97,7 +97,7 @@ export function GET({ props }: { props: (typeof recipes)[number] }): Response {
 
 To run the TypeScript file directly, use Node.js 24.16 or newer in an empty folder. Save the ${sample} as photo.jpg.
 
-${codeBlock('sh', 'npm init -y\nnpm pkg set type=module\nnpm install purejsimage@0.21.0')}
+${codeBlock('sh', 'npm init -y\nnpm pkg set type=module\nnpm install purejsimage@0.22.0')}
 
 Save as ${task}.ts.
 

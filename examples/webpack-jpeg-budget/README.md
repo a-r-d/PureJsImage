@@ -18,7 +18,7 @@ Deploy only after a successful build.
 
 To use the [recipe](https://purejsimage.com/guides/webpack-jpeg-budget/)
 in an existing TypeScript build, install `minimizer-webpack-plugin@5.16.1` and
-`purejsimage@0.21.0` as dev dependencies. Copy [jpeg-budget.ts](./jpeg-budget.ts)
+`purejsimage@0.22.0` as dev dependencies. Copy [jpeg-budget.ts](./jpeg-budget.ts)
 and add `jpegBudget(150_000)` to the minimizers in your production configuration.
 See [build.ts](./build.ts) for the full example. Keep your project's asset
 filenames and entry points.

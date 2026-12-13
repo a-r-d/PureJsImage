@@ -80,9 +80,9 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
   },
   {
     topic: 'Migration',
-    title: 'Upgrade a Worker from 0.17 to 0.21',
+    title: 'Upgrade a Worker from 0.17 to 0.22',
     href: '/guides/upgrade-from-0-17/',
-    keywords: 'purejsimage 0.17.0 0.21.0 cloudflare workers migrate jpeg bytes encodeToSize',
+    keywords: 'purejsimage 0.17.0 0.21.0 0.22.0 cloudflare workers migrate jpeg bytes encodeToSize',
   },
   {
     topic: 'Photos',

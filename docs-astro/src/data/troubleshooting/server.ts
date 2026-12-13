@@ -1,9 +1,9 @@
 import type { Problem } from './types.ts'
 
 const setup =
-  'In an empty folder with Node.js 22 or newer, run `npm install purejsimage@0.21.0`. Save the code as `check.mjs` and run `node check.mjs`.'
+  'In an empty folder with Node.js 22 or newer, run `npm install purejsimage@0.22.0`. Save the code as `check.mjs` and run `node check.mjs`.'
 const withPhoto =
-  'Save the sample JPEG as `photo.jpg` in an empty folder. With Node.js 22 or newer, run `npm install purejsimage@0.21.0`. Save the code as `check.mjs` and run `node check.mjs`.'
+  'Save the sample JPEG as `photo.jpg` in an empty folder. With Node.js 22 or newer, run `npm install purejsimage@0.22.0`. Save the code as `check.mjs` and run `node check.mjs`.'
 
 export const server: readonly Problem[] = [
   {

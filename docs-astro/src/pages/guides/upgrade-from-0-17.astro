@@ -31,15 +31,15 @@ assert.equal(pixels.data.byteLength, pixels.stride * pixels.height)
 console.log(bytes.byteLength, pixels.data.byteLength)`
 ---
 <SiteLayout
-  title="Upgrade PureJsImage from 0.17.0 to 0.21.0 in Cloudflare Workers"
-  description="Upgrade a Cloudflare Worker to PureJsImage 0.21.0. Test JPEG previews under 100,000 bytes, check pixels and review PNG and WebP changes."
+  title="Upgrade PureJsImage from 0.17.0 to 0.22.0 in Cloudflare Workers"
+  description="Upgrade a Cloudflare Worker to PureJsImage 0.22.0. Test JPEG previews under 100,000 bytes, check pixels and review PNG and WebP changes."
   canonical="https://purejsimage.com/guides/upgrade-from-0-17/"
   current="guides/"
 >
   <main id="main">
     <header class="page-hero"><div class="container">
       <p class="eyebrow"><a href="/guides/">Guides</a> · Cloudflare Workers</p>
-      <h1>Upgrade PureJsImage from 0.17.0 to 0.21.0</h1>
+      <h1>Upgrade PureJsImage from 0.17.0 to 0.22.0</h1>
       <p class="page-lede">Keep your Cloudflare Worker’s JPEG previews the same size in pixels. Lower quality only when the file would exceed 100 KB.</p>
     </div></header>
     <div class="container docs-layout">
@@ -61,27 +61,27 @@ console.log(bytes.byteLength, pixels.data.byteLength)`
 
         <section id="upgrade">
           <h2>Update the package first</h2>
-          <p>Save a few responses from your existing Worker, including a rotated photo and an upload that exceeds your limits. In the app directory, run <code>npm install --save-exact purejsimage@0.21.0</code>. Check <code>npm ls purejsimage</code> and the lockfile. If the Worker imports a local copy of the library, updating npm dependencies alone leaves that copy in use.</p>
+          <p>Save a few responses from your existing Worker, including a rotated photo and an upload that exceeds your limits. In the app directory, run <code>npm install --save-exact purejsimage@0.22.0</code>. Check <code>npm ls purejsimage</code> and the lockfile. If the Worker imports a local copy of the library, updating npm dependencies alone leaves that copy in use.</p>
           <p>Replay the same requests with your current settings. Check the status codes, dimensions, orientation and file sizes. You can keep <code>await preview.toUint8Array()</code> for fixed quality. The <code>purejsimage/worker</code> entry runs jobs in a browser Web Worker. A <a href="/guides/image-endpoints/#workers">Cloudflare Worker</a> can use the browser entry directly.</p>
         </section>
 
         <section id="limit">
           <h2>Fit a JPEG preview into 100,000 bytes</h2>
-          <p>At quality 80, both versions produced the same 130,953-byte JPEG from our <a href="/assets/readme/whole-slide-viewer.jpg">sample photo</a>. With <a href="/api/#encode-to-size">encodeToSize()</a> in 0.21.0, the Worker returned 99,506 bytes at quality 67 with the same 960 × 592 dimensions.</p>
+          <p>At quality 80, versions 0.17.0 and 0.21.0 produced the same 130,953-byte JPEG from our <a href="/assets/readme/whole-slide-viewer.jpg">sample photo</a>. With <a href="/api/#encode-to-size">encodeToSize()</a> in 0.21.0, the Worker returned 99,506 bytes at quality 67 with the same 960 × 592 dimensions.</p>
           <p>Copy both files below to try the size limit. Send the JPEG as the POST body with <code>Content-Type: image/jpeg</code>. The handler counts incoming bytes up to 2,000,000 and allows up to 12 million source pixels. It applies <a href="/api/#auto-orient">EXIF orientation</a> and fits the result inside 960 × 960 without enlarging small images.</p>
           <RecipeCode id="upgrade-worker" label="worker.ts" code={worker} />
           <details>
             <summary>Copy the request handler and limits</summary>
             <p>The handler imports a type from Cloudflare. In an existing TypeScript app, run <code>npm install --save-dev @cloudflare/workers-types@5.20261210.1</code> if you need it. The example already includes it.</p>
-            <p>The sample keeps TypeScript’s default DOM types. With Worker types alone, the 0.21.0 declarations can report missing Canvas types. The handler itself runs without Canvas.</p>
+            <p>Keep TypeScript’s default DOM types for the Canvas declarations. The handler itself runs without Canvas.</p>
             <RecipeCode id="upgrade-endpoint" label="endpoint.ts" code={endpoint} />
           </details>
           <p>The search tries up to ten encodes between quality 45 and 80. It keeps the dimensions fixed and counts the entire JPEG. If no attempt fits, <code>encodeToSize()</code> throws <code>LIMIT_EXCEEDED</code> and this handler returns HTTP 413. Successful responses report the chosen quality and number of encodes in <code>X-Quality</code> and <code>X-Attempts</code>.</p>
         </section>
 
         <section id="test">
-          <h2>Test both versions locally</h2>
-          <p>Start in an empty directory with Git and Node.js 24. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/worker-upgrade">example project</a> installs 0.17.0 as <code>purejsimage-old</code> alongside 0.21.0. The tests send requests to both handlers in <a href="https://developers.cloudflare.com/workers/testing/miniflare/">Miniflare</a>. No Cloudflare account or deployment is needed.</p>
+          <h2>Reproduce the 0.17.0 and 0.21.0 comparison</h2>
+          <p>Start in an empty directory with Git and Node.js 24. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/worker-upgrade">example project</a> uses 0.22.0 for the migration tests and keeps 0.17.0 and 0.21.0 as npm aliases for this comparison. The tests send requests to both handlers in <a href="https://developers.cloudflare.com/workers/testing/miniflare/">Miniflare</a>. No Cloudflare account or deployment is needed.</p>
           <RecipeCode id="upgrade-setup" label="Terminal" code={setup} />
           <p>The 0.17.0 handler encodes once at quality 80 and rejects results over 100,000 bytes. The 0.21.0 handler can lower quality to stay within that limit. These are the local results, including the file sizes before rejection.</p>
           <div class="table-wrap"><table>
@@ -111,9 +111,9 @@ console.log(bytes.byteLength, pixels.data.byteLength)`
 
         <section id="formats">
           <h2>Check other formats before switching</h2>
-          <p>The sample accepts JPEG only. If your app registers other codecs, review the <a href="https://github.com/a-r-d/PureJsImage/blob/v0.21.0/CHANGELOG.md">changes since 0.17.0</a> and keep your existing input limits.</p>
+          <p>The sample accepts JPEG only. If your app registers other codecs, review the <a href="https://github.com/a-r-d/PureJsImage/blob/v0.22.0/CHANGELOG.md">changes since 0.17.0</a> and keep your existing input limits.</p>
           <ul>
-            <li><strong>PNG decoding.</strong> Since 0.18.0, a 16-bit PNG can return 16-bit samples. Use <code>toRaw()</code> without options in 0.21.0 to keep that precision. An out-of-range palette index or extra inflated rows still raise <code>INVALID_INPUT</code> with <code>tolerantDecoding: true</code>.</li>
+            <li><strong>PNG decoding.</strong> Since 0.18.0, a 16-bit PNG can return 16-bit samples. Use <code>toRaw()</code> without options to keep that precision. By default, an out-of-range palette index or extra inflated rows raise <code>INVALID_INPUT</code> with <code>tolerantDecoding: true</code>.</li>
             <li><strong>PNG encoding.</strong> Since 0.19.0, 8-bit RGB and RGBA images with up to 256 colors can use an exact palette when it saves space. Compare decoded pixels or pass <code>png(&#123; palette: false &#125;)</code> if your reader needs direct color.</li>
             <li><strong>WebP.</strong> Lossy encoding can change RGB values under fully transparent pixels. Check alpha and the visible result. The <code>lowMemory</code> option limits YUV row storage during lossy encoding only. If your Worker excludes lossless WebP (VP8L) or compressed alpha (ALPH), keep those checks. <code>maxDecodedBytes</code> covers pixel bytes. Decoder tables need additional memory.</li>
             <li><strong>AVIF.</strong> Since 0.20.0, <code>avif()</code> defaults to lossy quality 72. Pass <code>lossless: true</code> for lossless output and <code>background: '#ffffff'</code> if you previously flattened transparency onto white.</li>
@@ -121,8 +121,8 @@ console.log(bytes.byteLength, pixels.data.byteLength)`
         </section>
         <section id="checkout">
           <h2>Can you remove a local codec patch?</h2>
-          <p>If you patched PNG recovery or WebP memory limits, keep the patch when moving to 0.21.0. PureJsImage 0.22.0 adds the controls in these <a href="https://github.com/a-r-d/PureJsImage/tree/v0.22.0/examples/worker-upgrade/checkout">migration tests</a>.</p>
-          <p>To test a replacement, use a full clone, run <code>npm ci</code> in the root, then run <code>npm install</code> and <code>npm run test:checkout</code> in <code>examples/worker-upgrade</code>.</p>
+          <p>Compare your patched decoder with <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/worker-upgrade">the published 0.22.0 package</a> on the same uploads. If you import a local copy, switch those imports to the npm package in your test branch first.</p>
+          <p>Copy the <code>examples/worker-upgrade</code> folder into an empty directory. With Node.js 24, run <code>npm install</code> and <code>npm run test:migration</code> there. These tests use the npm package and need no Cloudflare account.</p>
           <ul>
             <li><strong>Progressive JPEG.</strong> The test rotates an 8000 × 6000 image to give a 1500 × 2000 preview. The quarter-scale plan fits a 64 MiB working budget and fails at 16 MiB. A separate case checks an embedded ICC profile.</li>
             <li><strong>PNG.</strong> The test uses <a href="/api/#create-png-codec"><code>createPngCodec()</code></a> to replace missing palette entries with opaque black and allow four extra decompressed bytes. It rejects the same file at three bytes. Leave recovery off when validating uploads.</li>

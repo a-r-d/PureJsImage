@@ -1,7 +1,7 @@
 import type { Problem } from './types.ts'
 
 const moduleSetup =
-  'Run `npm install purejsimage@0.21.0` in a browser project with an ES module bundler. Run this code in the page entry module.'
+  'Run `npm install purejsimage@0.22.0` in a browser project with an ES module bundler. Run this code in the page entry module.'
 
 export const browser: readonly Problem[] = [
   {
@@ -221,11 +221,11 @@ console.log(output.type, output.size > 0)`,
     steps: [
       'Keep one worker client for the picker. Give each selection its own `AbortController` and pass the signal to `run()`.',
       'Abort the old request before starting the new one. Ignore a canceled result, but report errors from the current request.',
-      'Close the client when the picker goes away. The 0.21.0 worker helper resizes stored pixels. For phone photos that need EXIF correction, use the custom worker linked below.',
+      'Close the client when the picker goes away. Set `autoOrient: true` to apply the camera orientation before resizing phone photos.',
     ],
     runtime: 'Browser',
     setup:
-      'Run `npm install purejsimage@0.21.0` and `npm install -D esbuild`. Save the code as `demo.js` and run `npx esbuild demo.js --bundle --format=esm --outfile=preview.js`. Serve the bundle and sample JPEG at `/preview.js` and `/photo.jpg`. Load `<script type="module" src="/preview.js"></script>` in the page.',
+      'Run `npm install purejsimage@0.22.0` and `npm install -D esbuild`. Save the code as `demo.js` and run `npx esbuild demo.js --bundle --format=esm --outfile=preview.js`. Serve the bundle and sample JPEG at `/preview.js` and `/photo.jpg`. Load `<script type="module" src="/preview.js"></script>` in the page.',
     code: `import { createImageLibrary } from 'purejsimage/browser'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
 import { createImageWorker, serveImageWorker } from 'purejsimage/worker'
@@ -244,7 +244,7 @@ if (typeof document === 'undefined') {
     const { signal } = controller
     try {
       const bytes = await client.run(file, {
-        format: 'jpeg', resize: { width }, quality: 80,
+        format: 'jpeg', autoOrient: true, resize: { width }, quality: 80,
       }, { signal })
       if (!signal.aborted) console.log('Preview', width, bytes.byteLength)
     } catch (error) {

@@ -27,7 +27,7 @@ compress.supportsBinary = () => true
 // A previous optimizer may already have set the generic minimized flag.
 compress.getAssetFlag = () => 'jpegBudgetChecked'
 // Bump this cache key when changing the codec or the recipe.
-compress.getMinimizerVersion = () => 'purejsimage-0.21.0-jpeg-1'
+compress.getMinimizerVersion = () => 'purejsimage-0.22.0-jpeg-1'
 
 export function jpegBudget(maxBytes: number) {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)

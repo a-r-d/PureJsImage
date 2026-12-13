@@ -1,7 +1,7 @@
 # Resize local images with Nifra and PureJsImage
 
 Serve JPEG or PNG files through Nifra’s `/_image` route. This example uses
-`@nifrajs/core` and `@nifrajs/image` 5.19.0 with PureJsImage 0.21.0.
+`@nifrajs/core` and `@nifrajs/image` 5.19.0 with PureJsImage 0.22.0.
 
 ## Try a rotated photo
 

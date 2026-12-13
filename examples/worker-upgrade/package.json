@@ -5,7 +5,8 @@
   "scripts": {
     "typecheck": "tsc",
     "test": "node check.ts",
-    "test:checkout": "tsc -p checkout && node checkout/check.ts && node checkout/webp-check.ts",
+    "test:migration": "tsc && node checkout/check.ts && node checkout/webp-check.ts",
+    "test:checkout": "tsc -p checkout/tsconfig.source.json && node checkout/check.ts --checkout && node checkout/webp-check.ts --checkout",
     "memory": "node memory.ts"
   },
   "devDependencies": {
@@ -13,7 +14,8 @@
     "@types/node": "24.19.5",
     "esbuild": "0.28.2",
     "miniflare": "5.20261208.1",
-    "purejsimage": "0.21.0",
+    "purejsimage": "0.22.0",
+    "purejsimage-021": "npm:purejsimage@0.21.0",
     "purejsimage-old": "npm:purejsimage@0.17.0",
     "sharp": "0.35.5",
     "typescript": "5.9.3"

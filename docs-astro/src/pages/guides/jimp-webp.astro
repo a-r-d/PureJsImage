@@ -6,7 +6,7 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
 
 const install = `npm init -y
 npm pkg set type=module
-npm install --save-dev --save-exact --ignore-scripts jimp@2.3.0 @jimp/core@2.3.0 purejsimage@0.21.0
+npm install --save-dev --save-exact --ignore-scripts jimp@2.3.0 @jimp/core@2.3.0 purejsimage@0.22.0
 npm install --save-dev --save-exact --ignore-scripts typescript@5.9.3 @types/node@24.19.5 @types/pngjs@6.0.5`
 const run = `curl -fsS https://purejsimage.com/assets/readme/whole-slide-viewer.jpg -o photo.jpg
 npm exec -- tsc --strict --target es2024 --module nodenext --rewriteRelativeImportExtensions --outDir dist thumbnail.ts

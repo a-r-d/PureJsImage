@@ -11,7 +11,7 @@
     "@astrojs/node": "11.2.0",
     "@types/node": "24.19.5",
     "astro": "7.5.1",
-    "purejsimage": "0.21.0",
+    "purejsimage": "0.22.0",
     "sharp": "0.35.5",
     "typescript": "5.9.3"
   }

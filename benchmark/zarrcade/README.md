@@ -1,49 +1,64 @@
 # Open public OME-Zarr slides from Zarrcade
 
-Use this checkout to try a local [Zarrcade](https://github.com/JaneliaSciComp/zarrcade) gallery
-with two public slides from [The Jackson Laboratory](https://www.jax.org/)
-([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The gallery opens the PureJsImage
-viewer in a new tab. You can compare the viewer's byte counter with the browser requests.
+Add PureJsImage to a [Zarrcade](https://github.com/JaneliaSciComp/zarrcade) gallery to see
+how many bytes the viewer reads as you zoom and pan. Try
+[JAX 41028](https://purejsimage.com/ome-zarr/#url=https%3A%2F%2Fstorage.googleapis.com%2Fjax-public-ngff%2Fpublic%2F41028.zarr)
+or [JAX 46125](https://purejsimage.com/ome-zarr/#url=https%3A%2F%2Fstorage.googleapis.com%2Fjax-public-ngff%2Fpublic%2F46125.zarr%2F)
+in the hosted viewer. Both public slides come from [The Jackson Laboratory](https://www.jax.org/)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
-## Run the gallery
+## Try a two-slide gallery
 
-Use Node.js 24, the repository's development dependencies and a local Chrome installation.
-Run these commands from the repository root. The gallery goes into the temporary site build.
-A new docs build removes it. Keep this preview local.
+From the PureJsImage repository root, use Node.js 24 and Python 3. These commands create
+a local gallery and open slides on purejsimage.com. You can skip building PureJsImage.
 
 ```sh
-npm run docs:build
-npx --yes @janelia/zarrcade@3.0.0 init benchmark/.tmp/docs-site/gallery
-node benchmark/zarrcade/prepare.ts
-npm run docs:preview -- --host 127.0.0.1 --port 4541
+npx --yes @janelia/zarrcade@3.0.0 init benchmark/.tmp/zarrcade/gallery
+node benchmark/zarrcade/prepare.ts --hosted
+python3 -m http.server 4542 --bind 127.0.0.1 --directory benchmark/.tmp/zarrcade
 ```
 
-Open [the gallery](http://127.0.0.1:4541/gallery/). Hover over **JAX 41028** and click the
+Open [the gallery](http://127.0.0.1:4542/gallery/). Hover over **JAX 41028** and click the
 PureJsImage icon. Then open the details for **JAX 46125** and click **PureJsImage**.
 The gallery uses local placeholder thumbnails so the first dataset request comes from the viewer.
 
-The [setup script](prepare.ts) copies the site icon to `icons/purejsimage.svg` and appends this
-entry to the gallery's `viewers` array. Keep the existing entries. The URL points to this local
-build. Check that your own viewer deployment understands `#url=` before changing the host.
+## Add the viewer to an existing gallery
+
+Use [public stores only](#use-public-links-only). Copy the [icon](../../docs-astro/public/favicon.svg)
+to `icons/purejsimage.svg`. Append this object to the `viewers` array in `config.json`.
+If the array is missing, start with the
+[built-in viewers](https://github.com/JaneliaSciComp/zarrcade#built-in-viewers) you want to keep.
+Zarrcade replaces the default list when you supply your own.
 
 ```json
 {
   "name": "PureJsImage",
   "icon": "purejsimage.svg",
-  "urlTemplate": "http://127.0.0.1:4541/ome-zarr/#url={ENCODED_URL}",
+  "urlTemplate": "https://purejsimage.com/ome-zarr/#url={ENCODED_URL}",
   "enabled": true
 }
 ```
 
 ## Check the first view
 
-With the preview running, run the following in a second terminal. The test reads public data
-from Google Cloud Storage. It checks the Avivator and Neuroglancer link destinations without
-launching those services.
+With the two-slide gallery running, use a second terminal. Install the repository's development
+dependencies and Chrome first. The test reads public data from Google Cloud Storage. It checks
+the Avivator and Neuroglancer link destinations without launching those services.
 
 ```sh
 npx playwright install firefox webkit
-node benchmark/zarrcade/verify.ts
+node benchmark/zarrcade/verify.ts --hosted
+```
+
+To test a local viewer build instead, run these commands from the repository root.
+They create a separate gallery in the temporary docs build. A new build removes it.
+Keep this preview local. Run `node benchmark/zarrcade/verify.ts` in a second terminal.
+
+```sh
+npm run docs:build
+npx --yes @janelia/zarrcade@3.0.0 init benchmark/.tmp/docs-site/gallery
+node benchmark/zarrcade/prepare.ts
+npm run docs:preview -- --host 127.0.0.1 --port 4541
 ```
 
 The [check](verify.ts) uses a fresh browser context for each slide at 1440 × 900 and device

@@ -26,16 +26,19 @@ export default {
           maxWebpHuffmanBytes: path === '/restricted' ? 1 : 2 * 1024 * 1024,
         },
       })
-      // Exercise the full RGBA allocation an app doing its own pixel edits would need.
-      const pixels = await image.toRaw({ format: 'rgba8' })
-      if (path === '/pixels') return new Response(pixels.data.slice())
-      const jpeg = await images
-        .fromRaw(pixels.data, {
+      // A preview can skip the full RGBA allocation needed for custom pixel edits.
+      let source = image
+      if (path === '/pixels' || path === '/from-pixels') {
+        const pixels = await image.toRaw({ format: 'rgba8' })
+        if (path === '/pixels') return new Response(pixels.data.slice())
+        source = images.fromRaw(pixels.data, {
           width: pixels.width,
           height: pixels.height,
           format: 'rgba8',
           ownership: 'borrow',
         })
+      }
+      const jpeg = await source
         .resize({ width: 960, height: 960, fit: 'inside', withoutEnlargement: true })
         .jpeg({ background: '#ffffff', quality: 80 })
         .toUint8Array()

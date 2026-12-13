@@ -1,4 +1,10 @@
-import type { Display, SkyImage, SkyReply, SkyRequest } from './astronomy-types.ts'
+import {
+  type Display,
+  type SkyImage,
+  type SkyReply,
+  type SkyRequest,
+  spiralArm,
+} from './astronomy-types.ts'
 import { isDedicatedWorkerMessage } from './worker-message.ts'
 
 const element = <T extends HTMLElement = HTMLElement>(id: string) => {
@@ -37,6 +43,22 @@ function plot(histogram: Uint32Array[]) {
 
 type Observation = 'galaxy' | 'nebula' | 'local'
 
+const tour = [
+  ['Follow one pixel from a color image to a single Hubble filter.', 'Explore a spiral arm'],
+  [
+    '1 / 3 · Find the bright knot in the circle. Its blue value in this sample is 938.',
+    'Isolate blue',
+  ],
+  [
+    '2 / 3 · This grayscale view shows blue light. Look for faint detail around the knot.',
+    'Lift the shadows',
+  ],
+  [
+    '3 / 3 · Asinh brightens the arm. The same pixel still reads 938. Save PNG for color or FITS for the values.',
+    'Full galaxy',
+  ],
+] as const
+
 export function startAstronomy() {
   const file = input('file')
   const status = element('status')
@@ -55,6 +77,7 @@ export function startAstronomy() {
   const saved = element('save-status')
   const png = button('png')
   const fits = button('fits')
+  const next = button('next')
   const stretches = document.querySelectorAll<HTMLButtonElement>('[data-stretch]')
   const palettes = document.querySelectorAll<HTMLButtonElement>('[data-palette]')
 
@@ -62,6 +85,7 @@ export function startAstronomy() {
   let loading: AbortController | undefined
   let local: File | undefined
   let observation: Observation = 'galaxy'
+  let step = 0
   let format = ''
   let catalog: SkyImage[] = []
   let selected: SkyImage | undefined
@@ -158,7 +182,7 @@ export function startAstronomy() {
     for (const node of palettes)
       node.setAttribute('aria-pressed', String(node.dataset.palette === palette))
     saved.textContent = ''
-    png.disabled = fits.disabled = true
+    png.disabled = fits.disabled = next.disabled = true
     if (pending) {
       dirty = true
       return
@@ -167,6 +191,7 @@ export function startAstronomy() {
     send({
       type: 'render',
       dataset: selected.id,
+      arm: step > 0,
       layer,
       stretch,
       strength: observation === 'galaxy' ? 30 : observation === 'nebula' ? 2 : 10,
@@ -181,16 +206,28 @@ export function startAstronomy() {
     white.value = '99.9'
     stretch = 'asinh'
     palette = observation === 'nebula' ? 'inferno' : 'grayscale'
+    if (observation === 'galaxy') {
+      const [hint, label] = tour[step] ?? tour[0]
+      element('hint').textContent = hint
+      next.textContent = label
+      if (step > 0) {
+        bands.value = step === 1 ? '-1' : '2'
+        if (step === 2) stretch = 'linear'
+        if (step === 3) palette = 'magma'
+      }
+    }
     magnify(1)
     render()
   }
   function selectImage() {
     selected = catalog.find((entry) => entry.id === datasets.value)
     if (!selected) return
+    element('tour').hidden = observation !== 'galaxy'
+    if (step > 0) selected = { ...selected, width: spiralArm.width, height: spiralArm.height }
     const { layers, width, height, sampleType } = selected
     x = Math.floor(width / 2)
     y = Math.floor(height / 2)
-    target.hidden = true
+    target.hidden = step === 0
     field.hidden = true
     status.textContent = 'Reading image planes…'
     element('info').textContent =
@@ -226,6 +263,11 @@ export function startAstronomy() {
   bands.onchange = render
   black.oninput = white.oninput = render
   button('reset').onclick = reset
+  next.onclick = () => {
+    step = (step + 1) % tour.length
+    history.replaceState(null, '', step ? '#spiral-arm' : '#galaxy')
+    selectImage()
+  }
   for (const node of stretches)
     node.onclick = () => {
       const value = node.dataset.stretch
@@ -242,7 +284,7 @@ export function startAstronomy() {
 
   function setSaving(active: boolean) {
     saving = active
-    png.disabled = fits.disabled = controls.disabled = active
+    png.disabled = fits.disabled = next.disabled = controls.disabled = active
   }
   function save(format: 'png' | 'fits') {
     setSaving(true)
@@ -295,7 +337,7 @@ export function startAstronomy() {
         ctx.putImageData(new ImageData(reply.pixels, selected.width, selected.height), 0, 0)
         field.hidden = false
         status.textContent = ''
-        png.disabled = fits.disabled = false
+        png.disabled = fits.disabled = next.disabled = false
         plot(reply.histogram)
         probe(x, y, !target.hidden)
         break
@@ -318,7 +360,8 @@ export function startAstronomy() {
         break
       case 'download': {
         const link = document.createElement('a')
-        link.download = `${observation === 'local' ? 'observation' : observation}.${reply.format}`
+        const name = step ? 'm51-spiral-arm' : observation === 'local' ? 'observation' : observation
+        link.download = `${name}.${reply.format}`
         link.href = URL.createObjectURL(reply.blob)
         link.click()
         setTimeout(() => URL.revokeObjectURL(link.href), 30000)
@@ -333,6 +376,8 @@ export function startAstronomy() {
 
   async function open(which: Observation) {
     observation = which
+    step = which === 'galaxy' && location.hash === '#spiral-arm' ? 1 : 0
+    element('tour').hidden = true
     loading?.abort()
     const controller = new AbortController()
     loading = controller
@@ -340,7 +385,7 @@ export function startAstronomy() {
     worker = undefined
     selected = undefined
     pending = dirty = saving = false
-    png.disabled = fits.disabled = controls.disabled = field.hidden = true
+    png.disabled = fits.disabled = next.disabled = controls.disabled = field.hidden = true
     element('datasets').hidden = element('bands').hidden = element('planes').hidden = true
     saved.textContent =
       sky.textContent =

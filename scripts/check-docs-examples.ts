@@ -4,6 +4,7 @@
 import { spawnSync } from 'node:child_process'
 import {
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -39,6 +40,26 @@ if (published) {
     pkg.version !== docsVersion
   )
     throw new Error(`Expected an independent install of purejsimage@${docsVersion} in ${consumer}`)
+}
+
+// An upcoming release can update docs before its npm tarball exists. Report stale
+// pins without requiring an unpublished version in the example lockfiles.
+for (const file of globSync('examples/**/{package,deno}.json', {
+  cwd: root,
+  exclude: ['**/node_modules/**', '**/dist/**', '**/.*/**'],
+})) {
+  const manifest: unknown = JSON.parse(readFileSync(join(root, file), 'utf8'))
+  if (!manifest || typeof manifest !== 'object') continue
+  const pins =
+    'devDependencies' in manifest
+      ? manifest.devDependencies
+      : 'imports' in manifest
+        ? manifest.imports
+        : undefined
+  if (!pins || typeof pins !== 'object' || !('purejsimage' in pins)) continue
+  const expected = file.endsWith('deno.json') ? `npm:purejsimage@${docsVersion}` : docsVersion
+  if (pins.purejsimage !== expected)
+    console.warn(`Check ${file} against PureJsImage ${docsVersion} and refresh its lockfile.`)
 }
 
 const inputs = new Map([

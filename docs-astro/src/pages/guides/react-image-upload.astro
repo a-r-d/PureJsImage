@@ -42,7 +42,7 @@ const tryIt =
         <section id="try">
           <h2>Compare three file size limits</h2>
           <p><a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">Download the sample JPEG</a>, open the starter and choose the file. Change the limit while the preview is loading. The app shows the latest result and lets you save it locally. It never uploads the photo.</p>
-          <p>These are the results for the 231,879-byte sample with PureJsImage 0.21.0.</p>
+          <p>These are the results for the 231,879-byte sample with PureJsImage 0.22.0.</p>
           <div class="table-wrap"><table>
             <thead><tr><th>JPEG limit</th><th>Output pixels</th><th>File bytes</th></tr></thead>
             <tbody>
@@ -57,7 +57,7 @@ const tryIt =
         <section id="resize">
           <h2>Resize the image and cap the bytes</h2>
           <p>In an existing React and Vite project, install PureJsImage and save the files below next to each other. The starter uses React 19 and TypeScript.</p>
-          <RecipeCode id="react-install" label="Terminal" code="npm install purejsimage@0.21.0" />
+          <RecipeCode id="react-install" label="Terminal" code="npm install purejsimage@0.22.0" />
           <RecipeCode id="react-resize" label="photo.ts" code={photo} />
           <p>The function accepts JPEGs up to 12 MB and 24 megapixels. It <a href="/blog/sideways-phone-photos/">turns phone photos upright</a> and fits the whole image inside 1280 × 1280 without enlarging it.</p>
           <p>For a 100 KB limit, pass <code>100_000</code> as <code>maxBytes</code>. If quality 45 still exceeds the limit, the encoder can try a smaller width of 640 pixels. If no attempt fits, it throws <code>LIMIT_EXCEEDED</code>.</p>

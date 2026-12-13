@@ -90,6 +90,7 @@ for (const { width, height, largeHeight, smallHeight, staticHeight } of [
           ['w', '321'],
           ['w', '320px'],
           ['v', '0'],
+          ['v', '1'],
           ['format', 'png'],
           ['quality', '100'],
         ] as const) {

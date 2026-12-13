@@ -1,8 +1,38 @@
 import assert from 'node:assert/strict'
-import { crc32 } from 'node:zlib'
+import { crc32, deflateSync } from 'node:zlib'
 import sharp from 'sharp'
-import { expectedIndexedRgba, indexedPng } from '../../../tests/helpers/indexed-png.ts'
 import { localWorker } from '../local.ts'
+
+// A 3 × 2 checkerboard. Only palette entry zero exists. Every other pixel
+// refers to entry 255. Each scanline starts with filter byte zero.
+const color = [44, 88, 187, 127]
+const black = [0, 0, 0, 255]
+const expected = [color, black, color, black, color, black].flat()
+
+function chunk(name: string, data: Uint8Array) {
+  const bytes = Buffer.alloc(data.length + 12)
+  bytes.writeUInt32BE(data.length)
+  bytes.write(name, 4)
+  bytes.set(data, 8)
+  bytes.writeUInt32BE(crc32(bytes.subarray(4, -4)), bytes.length - 4)
+  return bytes
+}
+
+function indexedPng(adam7: boolean, missingPalette = false) {
+  const header = Buffer.from([0, 0, 0, 3, 0, 0, 0, 2, 8, 3, 0, 0, Number(adam7)])
+  // Adam7 visits x = 0, 2, 1 in separate passes on the first row.
+  const first = adam7 ? [0, 0, 0, 0, 0, 255] : [0, 0, 255, 0]
+  const rows = [...first, 0, 255, 0, 255]
+  if (!missingPalette) rows.push(0, 0, 0, 0)
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    chunk('IHDR', header),
+    missingPalette ? Buffer.alloc(0) : chunk('PLTE', Buffer.from(color.slice(0, 3))),
+    chunk('tRNS', Buffer.from(color.slice(3))),
+    chunk('IDAT', deflateSync(Buffer.from(rows))),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
 
 const mf = await localWorker('checkout/worker.ts')
 const post = (path: string, body: Buffer) =>
@@ -55,14 +85,14 @@ try {
   await checkPhoto(false)
   await checkPhoto(true)
   for (const adam7 of [false, true]) {
-    const input = indexedPng(8, adam7, true, 'extra-row')
+    const input = indexedPng(adam7)
     const response = await post('png', input)
     assert.equal(response.status, 200)
-    assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], expectedIndexedRgba(true))
+    assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], expected)
     await rejects('png/default', input, 'INVALID_INPUT')
     await rejects('png/strict', input, 'INVALID_INPUT')
     await rejects('png/tight', input, 'LIMIT_EXCEEDED')
-    await rejects('png', indexedPng(8, adam7, true, 'missing'), 'INVALID_INPUT')
+    await rejects('png', indexedPng(adam7, true), 'INVALID_INPUT')
     // Break the zlib checksum but keep the outer PNG chunk valid.
     const start = input.indexOf('IDAT')
     const end = start + 4 + input.readUInt32BE(start - 4)

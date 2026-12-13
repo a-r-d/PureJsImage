@@ -9,7 +9,7 @@
   "devDependencies": {
     "@types/node": "24.19.5",
     "minimizer-webpack-plugin": "5.16.1",
-    "purejsimage": "0.21.0",
+    "purejsimage": "0.22.0",
     "sharp": "0.35.5",
     "typescript": "5.9.3",
     "webpack": "5.113.0"

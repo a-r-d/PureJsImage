@@ -278,6 +278,30 @@
   font: 500 0.78rem / 1.5 var(--font-mono);
   color: #96a6bf;
 }
+#sky-tour:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 12px;
+  border-left: 2px solid var(--accent);
+  padding-left: 12px;
+}
+#sky-hint {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+#sky-next {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+@media (max-width: 600px) {
+  #sky-tour {
+    align-items: start;
+    flex-direction: column;
+  }
+}
 .sky-display {
   background: var(--panel);
   border: 1px solid var(--edge);

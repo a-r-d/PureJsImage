@@ -61,6 +61,10 @@ import '../styles/astronomy.css'
               <button type="button" id="sky-in" aria-label="Zoom in">+</button>
             </div>
           </div>
+          <div id="sky-tour" hidden>
+            <p id="sky-hint" aria-live="polite"></p>
+            <button type="button" id="sky-next" disabled>Explore a spiral arm</button>
+          </div>
           <p id="sky-instructions">Point, tap or use the arrow keys to inspect a pixel. Zoom in around that point.</p>
           <p id="sky-info"></p>
         </div>
@@ -115,14 +119,14 @@ import '../styles/astronomy.css'
             <button type="button" id="sky-png" disabled>Save PNG</button>
             <button type="button" id="sky-fits" disabled>Save FITS</button>
           </div>
-          <p>PNG saves the colors you see. FITS saves the selected values before display adjustments.</p>
+          <p>PNG saves the colors you see. FITS saves the selected values before display adjustments. Both save the entire frame, even when you zoom in.</p>
           <p id="sky-save-status" role="status"></p>
         </section>
       </div>
 
       <article class="sky-about" id="sky-galaxy-info">
         <h2>Three views of the Whirlpool Galaxy</h2>
-        <p>Switch from RGB to the blue band. Look for bright knots along the spiral arms. The RGB view maps Hubble’s F814W, F555W and F435W filters to red, green and blue.</p>
+        <p>The RGB view maps Hubble’s F814W, F555W and F435W filters to red, green and blue. The spiral arm cutout covers columns 260–547 and rows 244–439 in the sample. Its pixel numbers start again at (1, 1). Sky coordinates stay the same.</p>
         <p>Image by NASA, ESA, S. Beckwith (STScI), and the Hubble Heritage Team (STScI/AURA). <a href="https://archive.stsci.edu/prepds/m51/">MAST observations</a> · <a href="/fixtures/astronomy/galaxy.fits" download>Download the three-band sample</a></p>
       </article>
       <article class="sky-about" id="sky-nebula-info" hidden>

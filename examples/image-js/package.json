@@ -8,7 +8,7 @@
   "devDependencies": {
     "@types/node": "24.19.5",
     "image-js": "1.7.0",
-    "purejsimage": "0.21.0",
+    "purejsimage": "0.22.0",
     "typescript": "5.9.3"
   }
 }

@@ -71,9 +71,9 @@ export function turnLeft(image: JimpInstance) {
         <section id="run">
           <h2>Run the port and compare the output</h2>
           <p>In a fresh folder, save the second example as <code>jimp.ts</code> and <a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">download the sample JPEG</a> as <code>photo.jpg</code>. We used Node.js 24.16.0.</p>
-          <RecipeCode id="jimp-run" label="Terminal" code={'npm init -y\nnpm pkg set type=module\nnpm install purejsimage@0.21.0\nnode jimp.ts photo.jpg'} />
+          <RecipeCode id="jimp-run" label="Terminal" code={'npm init -y\nnpm pkg set type=module\nnpm install purejsimage@0.22.0\nnode jimp.ts photo.jpg'} />
           <p>Open <code>avatar.jpg</code>. The script refuses to overwrite an existing file. In an app, import <code>avatar</code> and pass a path, Buffer or Uint8Array. The Node result is a Buffer typed as <code>Uint8Array</code>. For a file-only workflow, replace Jimp’s <code>write('out.jpg')</code> with <code>.jpeg(&#123; quality: 82 &#125;).toFile('out.jpg')</code> on a fresh path.</p>
-          <p>Set quality explicitly. Jimp 1.7 defaults to 100 and PureJsImage 0.21.0 defaults to 80. Even at the same setting, resize filters and JPEG encoders can produce different detail and file sizes.</p>
+          <p>Set quality explicitly. Jimp 1.7 defaults to 100 and PureJsImage 0.22.0 defaults to 80. Even at the same setting, resize filters and JPEG encoders can produce different detail and file sizes.</p>
           <p>For the 1400 × 864 sample screenshot, both versions produced a 128 × 128 JPEG at quality 82. Jimp wrote 6,453 bytes and PureJsImage wrote 5,600 bytes.</p>
           <p>Test a sideways phone photo, a transparent logo and a small input. Compare the decoded dimensions, subject position and background. If the server enforces a byte limit, check <code>output.byteLength</code> or <a href="/compress-image-before-upload/">encode to a target size</a>.</p>
         </section>

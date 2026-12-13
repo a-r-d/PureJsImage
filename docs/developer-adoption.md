@@ -141,7 +141,7 @@ A copy or a click cannot tell us if the package ran successfully.
 
 The migration, Worker, webpack and Nifra examples landed in
 [#44](https://github.com/a-r-d/PureJsImage/pull/44). The Astro, Deno and
-Node-RED examples use 0.21.0. The similarity example uses the `purejsimage/similarity` entry point in
+Node-RED examples use 0.22.0. The similarity example uses the `purejsimage/similarity` entry point in
 0.22.0.
 
 For each review record the URL, window, source, counts, one observation, one

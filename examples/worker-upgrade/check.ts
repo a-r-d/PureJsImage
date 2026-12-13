@@ -28,7 +28,8 @@ assert(busy.byteLength < limits.maxInputBytes)
 
 let upright: Buffer | undefined
 for (const entry of ['legacy.ts', 'worker.ts']) {
-  const mf = await localWorker(entry)
+  // Reproduce the original JPEG comparison even as the migration tests move forward.
+  const mf = await localWorker(entry, { purejsimage: 'purejsimage-021' })
   const url = 'http://localhost/preview'
   const post = (body: Uint8Array, type = 'image/jpeg') =>
     mf.dispatchFetch(url, {

@@ -1,8 +1,9 @@
 import { copyFile, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-// Run only on the temporary gallery created by the Zarrcade CLI in the site preview.
-const directory = 'benchmark/.tmp/docs-site/gallery'
+// Only touch fresh Zarrcade galleries. Keep the hosted example outside the site build.
+const hosted = process.argv.includes('--hosted')
+const directory = hosted ? 'benchmark/.tmp/zarrcade/gallery' : 'benchmark/.tmp/docs-site/gallery'
 const file = join(directory, 'config.json')
 const config: unknown = JSON.parse(await readFile(file, 'utf8'))
 if (
@@ -13,12 +14,14 @@ if (
   !('dataUrl' in config) ||
   config.dataUrl !== ''
 )
-  throw new Error('Start with a fresh Zarrcade gallery in the site preview')
+  throw new Error('Start with a fresh Zarrcade gallery')
 
 const viewer = {
   name: 'PureJsImage',
   icon: 'purejsimage.svg',
-  urlTemplate: 'http://127.0.0.1:4541/ome-zarr/#url={ENCODED_URL}',
+  urlTemplate: hosted
+    ? 'https://purejsimage.com/ome-zarr/#url={ENCODED_URL}'
+    : 'http://127.0.0.1:4541/ome-zarr/#url={ENCODED_URL}',
   enabled: true,
 }
 await copyFile('docs-astro/public/favicon.svg', join(directory, 'icons', viewer.icon))
@@ -28,6 +31,7 @@ await writeFile(
   JSON.stringify(
     {
       ...config,
+      title: 'Public slides from The Jackson Laboratory (CC BY 4.0)',
       dataUrl: 'slides.csv',
       data: { pathColumn: 'path', thumbnailColumn: 'thumbnail' },
       display: { titleColumn: 'name' },

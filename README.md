@@ -1205,6 +1205,38 @@ use its [archived release](https://doi.org/10.5281/zenodo.25130571). The earlier
 Research resource identifier · [PureJsImage (RRID:SCR_028874)](https://scicrunch.org/resolver/SCR_028874)
 · [bio.tools entry](https://bio.tools/purejsimage)
 
+## Research references
+
+### Lossless WebP encoding
+
+Yingquan (Cody) Wu’s [*Improved LZ77 Compression with Match-Length-Dependent Sliding Windows*](https://arxiv.org/abs/2610.06530v1)
+(2026, [revised preprint](https://arxiv.org/abs/2610.06530v2)) inspired the
+[lossless WebP encoder changes in PR #78](https://github.com/a-r-d/PureJsImage/pull/78).
+Wu studied how far back to search for a match of a given length. PureJsImage
+also estimates whether copying the extra pixels in a longer match saves enough
+bits to cover the cost of a greater distance. The [WebP benchmark report](benchmark/webp/lossless.md)
+explains how we chose and tested this rule.
+
+### TIFF and scientific image decoding
+
+Three questions guided the [decoder experiments in PR #79](https://github.com/a-r-d/PureJsImage/pull/79).
+The [benchmark report](benchmark/decompression/README.md) measures each change separately.
+
+- **How can a copy repeat bytes it is still writing?** Yakiv Shavidze’s
+  [GPU LZ77 study, §V](https://arxiv.org/abs/2608.10188) describes overlapping
+  matches as repeating patterns. His [study of random access, §III.B](https://arxiv.org/abs/2609.16731)
+  covers earlier CPU implementations. Our LZ4 and Zstandard decoders can double
+  the number of available bytes with each copy.
+- **Where does Huffman decoding spend time?** Igor Zavadskyi and Maksym Kovalchuk’s
+  [*Engineering a Faster Huffman Decoder*](https://doi.org/10.1109/DCC66757.2026.00029)
+  prompted us to measure table lookups and bit buffering separately. In Zstandard,
+  packing the table helped only when we also changed how we refilled the bit buffer.
+- **How much time goes into rearranging data?** Zhuoxun Yang and colleagues’
+  [work on scientific compression with GPUs](https://doi.org/10.1145/3806645.3807811)
+  prompted us to measure this step separately from decompression. Our Blosc
+  decoder reverses the [Bitshuffle matrix transpose](https://github.com/kiyo-masui/bitshuffle/blob/54b949450d3c8fbac57d7968d4a4c35861cc038a/README.rst#L14-L25)
+  eight bytes at a time.
+
 ## Development
 
 <p><a href="https://ard.ninja/blog/2026-08-20-why-i-started-building-purejsimage/">Why I started building PureJsImage</a></p>

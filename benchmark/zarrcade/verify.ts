@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
-import { chromium, firefox, webkit, type Browser, type Response } from '@playwright/test'
+import { type Browser, chromium, firefox, type Response, webkit } from '@playwright/test'
 
-const origin = 'http://127.0.0.1:4541'
+const hosted = process.argv.includes('--hosted')
+const origin = hosted ? 'http://127.0.0.1:4542' : 'http://127.0.0.1:4541'
+const viewerOrigin = hosted ? 'https://purejsimage.com' : origin
 const samples = [
   { id: '41028', entry: 'card', dimensions: '53,760 × 32,256', suffix: '' },
   { id: '46125', entry: 'detail', dimensions: '38,400 × 38,656', suffix: '/' },
@@ -19,7 +21,8 @@ async function verify(browser: Browser, sample: (typeof samples)[number]) {
   const responses: Response[] = []
   const unexpected: string[] = []
   context.on('request', (request) => {
-    if (!request.url().startsWith(root) && new URL(request.url()).origin !== origin)
+    const destination = new URL(request.url()).origin
+    if (!request.url().startsWith(root) && destination !== origin && destination !== viewerOrigin)
       unexpected.push(request.url())
   })
   context.on('response', (response) => {
@@ -40,7 +43,7 @@ async function verify(browser: Browser, sample: (typeof samples)[number]) {
   const link = container.getByTitle('Open in PureJsImage')
   assert.equal(
     await link.getAttribute('href'),
-    `${origin}/ome-zarr/#url=${encodeURIComponent(store)}`,
+    `${viewerOrigin}/ome-zarr/#url=${encodeURIComponent(store)}`,
   )
   assert.equal(
     await link

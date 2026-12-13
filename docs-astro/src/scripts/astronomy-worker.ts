@@ -19,7 +19,13 @@ import { asdfReader } from '../../../src/scientific/readers/asdf.ts'
 import { createFitsReader } from '../../../src/scientific/readers/fits.ts'
 import { createXisfReader } from '../../../src/scientific/readers/xisf.ts'
 import { BlobSource, MemorySource } from '../../../src/source.ts'
-import type { Display, SkyImage, SkyReply, SkyRequest } from './astronomy-types.ts'
+import {
+  type Display,
+  type SkyImage,
+  type SkyReply,
+  type SkyRequest,
+  spiralArm,
+} from './astronomy-types.ts'
 import { isDedicatedWorkerMessage } from './worker-message.ts'
 
 const readers = new ScientificReaderRegistry([
@@ -33,6 +39,7 @@ const send = (reply: SkyReply, transfer: ArrayBuffer[] = []) =>
 
 interface Selection {
   image: SkyImage
+  arm: boolean
   layer: number
   values: Float64Array
   samples: Float64Array[]
@@ -107,9 +114,11 @@ async function readBands(
   dataset: ScientificDataset,
   target: Float64Array,
   band: number,
-  width: number,
+  image: SkyImage,
   bands: number,
+  arm: boolean,
 ) {
+  const region = arm ? spiralArm : { x: 0, y: 0, width: image.width, height: image.height }
   const { components, axes, noDataValue } = dataset.descriptor
   const component = components.length > 1 ? band : 0
   const fixedIndices = axes
@@ -117,6 +126,7 @@ async function readBands(
     .map(({ id }, i) => ({ axisId: id, index: i === 0 && components.length === 1 ? band : 0 }))
   const tiles = resolveNumericTileSource(dataset, { targetSampleType: 'float64' })
   for await (const tile of tiles.readNumericTiles({
+    ...region,
     displayAxes: ['x', 'y'],
     fixedIndices,
     targetSampleType: 'float64',
@@ -129,7 +139,7 @@ async function readBands(
         const first = i * (target.length / bands)
         for (let row = 0; row < tile.height; row++) {
           let start = offset + row * tile.rowStrideElements
-          let end = first + (tile.y + row) * width + tile.x
+          let end = first + (tile.y - region.y + row) * region.width + tile.x - region.x
           for (let x = 0; x < tile.width; x++, start += step) {
             const value = tile.data[start] ?? Number.NaN
             target[end++] = value === noDataValue ? Number.NaN : value
@@ -165,18 +175,25 @@ function distribution(values: Float64Array) {
 }
 
 async function readSelection(settings: Display): Promise<Selection> {
-  const { dataset, layer } = settings
-  if (selection && selection.image.id === dataset && selection.layer === layer) return selection
-  const image = catalog.find((entry) => entry.id === dataset)
+  const { dataset, layer, arm } = settings
   if (
-    !image ||
+    selection &&
+    selection.image.id === dataset &&
+    selection.layer === layer &&
+    selection.arm === arm
+  )
+    return selection
+  const original = catalog.find((entry) => entry.id === dataset)
+  if (
+    !original ||
     !source ||
     layer < -1 ||
-    layer >= image.layers ||
-    (layer === -1 && image.layers < 3)
+    layer >= original.layers ||
+    (layer === -1 && original.layers < 3)
   ) {
     throw new Error('Choose an available plane.')
   }
+  const image = arm ? { ...original, width: spiralArm.width, height: spiralArm.height } : original
   const size = image.width * image.height
   const count = layer === -1 ? 3 : 1
   if (size > 4194304 || image.width > 8192 || image.height > 8192) {
@@ -193,13 +210,13 @@ async function readSelection(settings: Display): Promise<Selection> {
   const samples: Float64Array[] = []
   // XISF stores components together. Decode a compressed image only once.
   const together = opened.descriptor.components.length > 1
-  if (together) await readBands(opened, values, Math.max(0, layer), image.width, count)
+  if (together) await readBands(opened, values, Math.max(0, layer), image, count, arm)
   for (let i = 0; i < count; i++) {
     const plane = values.subarray(i * size, (i + 1) * size)
-    if (!together) await readBands(opened, plane, count === 1 ? layer : i, image.width, 1)
+    if (!together) await readBands(opened, plane, count === 1 ? layer : i, image, 1, arm)
     samples.push(distribution(plane))
   }
-  return { image, layer, values, samples, projection: projectionFor(opened) }
+  return { image, arm, layer, values, samples, projection: projectionFor(opened) }
 }
 
 // Resolve the stretch once per display change, outside the pixel loop.
@@ -293,6 +310,8 @@ function validRequest(value: unknown): value is SkyRequest {
     )
   return (
     value.type === 'render' &&
+    'arm' in value &&
+    typeof value.arm === 'boolean' &&
     'dataset' in value &&
     typeof value.dataset === 'string' &&
     'layer' in value &&
@@ -339,7 +358,10 @@ self.addEventListener('message', async (event: MessageEvent<unknown>) => {
         )
         let sky: { ra: number; dec: number } | undefined
         try {
-          sky = selection.projection?.pixelToSky(x, y)
+          sky = selection.projection?.pixelToSky(
+            x + (selection.arm ? spiralArm.x : 0),
+            y + (selection.arm ? spiralArm.y : 0),
+          )
         } catch {
           // A bad coordinate transform should leave the pixel probe available.
         }

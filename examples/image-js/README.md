@@ -1,6 +1,6 @@
 # Measure ink on a scanned TIFF page with image-js
 
-Use Node.js 24 in this directory. The example installs the published PureJsImage 0.21.0 and
+Use Node.js 24 in this directory. The example installs the published PureJsImage 0.22.0 and
 image-js 1.7.0 packages. You can run it without installing the rest of this repository.
 
 ```sh

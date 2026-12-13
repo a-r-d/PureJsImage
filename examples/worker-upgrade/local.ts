@@ -2,10 +2,14 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { Miniflare } from 'miniflare'
 
-// Bundle each Worker separately. Each entry uses its nearest tsconfig.json.
-export async function localWorker(entry: string) {
+export async function localWorker(entry: string, alias: Record<string, string> = {}) {
   const { outputFiles } = await build({
     entryPoints: [entry],
+    // Only the checkout test should resolve the repository's source aliases.
+    tsconfig: process.argv.includes('--checkout')
+      ? 'checkout/tsconfig.source.json'
+      : 'tsconfig.json',
+    alias,
     platform: 'browser',
     format: 'esm',
     bundle: true,

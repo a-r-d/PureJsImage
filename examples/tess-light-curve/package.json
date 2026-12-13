@@ -1,0 +1,14 @@
+{
+  "name": "purejsimage-tess-light-curve",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node transit.ts",
+    "test": "tsc --noEmit && node --test check.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "purejsimage": "0.22.0",
+    "typescript": "5.9.3"
+  }
+}

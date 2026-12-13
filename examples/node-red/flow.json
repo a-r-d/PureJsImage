@@ -4,7 +4,7 @@
     "type": "tab",
     "label": "JPEG byte limit",
     "disabled": false,
-    "info": "Install purejsimage@0.21.0 beside settings.js and expose fit-jpeg.mts as fitJpeg in functionGlobalContext. Set the Read JPEG path to a small local photo. See https://purejsimage.com/guides/node-red/"
+    "info": "Install purejsimage@0.22.0 beside settings.js and expose fit-jpeg.mts as fitJpeg in functionGlobalContext. Set the Read JPEG path to a small local photo. See https://purejsimage.com/guides/node-red/"
   },
   {
     "id": "b4099774b77fa702",

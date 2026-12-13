@@ -1,5 +1,8 @@
 import type { ScientificPalette } from '../../../src/scientific/palettes.ts'
 
+// Zero-based FITS coordinates in the bundled 696 × 472 M51 sample.
+export const spiralArm = { x: 259, y: 243, width: 288, height: 196 }
+
 export interface SkyImage {
   id: string
   name: string
@@ -14,6 +17,7 @@ export interface SkyImage {
 export interface Display {
   type: 'render'
   dataset: string
+  arm: boolean
   /** -1 maps the first three planes to RGB. */
   layer: number
   black: number
