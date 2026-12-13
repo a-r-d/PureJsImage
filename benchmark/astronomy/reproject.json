@@ -1,0 +1,182 @@
+[
+  {
+    "node": "v24.22.3",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "maxSourcePixels": 256,
+    "method": "bilinear",
+    "hash": "cfcfc25454e1e21ea156a2a752f2832407fb0eea053c9e5703cf0b642c640b7d",
+    "runs": [
+      {
+        "elapsedMs": 186.17470400000002,
+        "reads": 1042,
+        "sourceBytes": 34952,
+        "peakRssKiB": 94536
+      },
+      {
+        "elapsedMs": 67.71263399999998,
+        "reads": 1042,
+        "sourceBytes": 34952,
+        "peakRssKiB": 94792
+      },
+      {
+        "elapsedMs": 71.22270700000013,
+        "reads": 1042,
+        "sourceBytes": 34952,
+        "peakRssKiB": 94792
+      },
+      {
+        "elapsedMs": 42.13644599999998,
+        "reads": 1042,
+        "sourceBytes": 34952,
+        "peakRssKiB": 94792
+      },
+      {
+        "elapsedMs": 36.63259999999991,
+        "reads": 1042,
+        "sourceBytes": 34952,
+        "peakRssKiB": 94920
+      },
+      {
+        "elapsedMs": 203.00306,
+        "reads": 1042,
+        "sourceBytes": 34952,
+        "peakRssKiB": 94920
+      }
+    ]
+  },
+  {
+    "node": "v24.22.3",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "maxSourcePixels": 262144,
+    "method": "bilinear",
+    "hash": "cfcfc25454e1e21ea156a2a752f2832407fb0eea053c9e5703cf0b642c640b7d",
+    "runs": [
+      {
+        "elapsedMs": 120.92847200000006,
+        "reads": 244,
+        "sourceBytes": 30968,
+        "peakRssKiB": 89108
+      },
+      {
+        "elapsedMs": 101.58048000000008,
+        "reads": 244,
+        "sourceBytes": 30968,
+        "peakRssKiB": 92436
+      },
+      {
+        "elapsedMs": 25.781504999999925,
+        "reads": 244,
+        "sourceBytes": 30968,
+        "peakRssKiB": 92436
+      },
+      {
+        "elapsedMs": 28.597606999999925,
+        "reads": 244,
+        "sourceBytes": 30968,
+        "peakRssKiB": 92564
+      },
+      {
+        "elapsedMs": 28.24264499999981,
+        "reads": 244,
+        "sourceBytes": 30968,
+        "peakRssKiB": 95508
+      },
+      {
+        "elapsedMs": 37.42147100000011,
+        "reads": 244,
+        "sourceBytes": 30968,
+        "peakRssKiB": 96532
+      }
+    ]
+  },
+  {
+    "node": "v24.22.3",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "maxSourcePixels": 256,
+    "method": "area",
+    "hash": "01b7bfa25da8704fdab792f0a6aed8ad71eefe9a76f00a1c4eed3ae61bdc1beb",
+    "runs": [
+      {
+        "elapsedMs": 347.95129899999984,
+        "reads": 1154,
+        "sourceBytes": 35320,
+        "peakRssKiB": 93392
+      },
+      {
+        "elapsedMs": 262.2640529999999,
+        "reads": 1154,
+        "sourceBytes": 35320,
+        "peakRssKiB": 93392
+      },
+      {
+        "elapsedMs": 168.1382779999999,
+        "reads": 1154,
+        "sourceBytes": 35320,
+        "peakRssKiB": 93648
+      },
+      {
+        "elapsedMs": 94.48779100000002,
+        "reads": 1154,
+        "sourceBytes": 35320,
+        "peakRssKiB": 94160
+      },
+      {
+        "elapsedMs": 85.78865300000007,
+        "reads": 1154,
+        "sourceBytes": 35320,
+        "peakRssKiB": 94672
+      },
+      {
+        "elapsedMs": 120.12497500000018,
+        "reads": 1154,
+        "sourceBytes": 35320,
+        "peakRssKiB": 95184
+      }
+    ]
+  },
+  {
+    "node": "v24.22.3",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "maxSourcePixels": 262144,
+    "method": "area",
+    "hash": "01b7bfa25da8704fdab792f0a6aed8ad71eefe9a76f00a1c4eed3ae61bdc1beb",
+    "runs": [
+      {
+        "elapsedMs": 185.16482400000018,
+        "reads": 244,
+        "sourceBytes": 30968,
+        "peakRssKiB": 91040
+      },
+      {
+        "elapsedMs": 224.50527499999998,
+        "reads": 244,
+        "sourceBytes": 30968,
+        "peakRssKiB": 95520
+      },
+      {
+        "elapsedMs": 77.29075899999998,
+        "reads": 244,
+        "sourceBytes": 30968,
+        "peakRssKiB": 95520
+      },
+      {
+        "elapsedMs": 175.12705499999993,
+        "reads": 244,
+        "sourceBytes": 30968,
+        "peakRssKiB": 95648
+      },
+      {
+        "elapsedMs": 111.80137699999977,
+        "reads": 244,
+        "sourceBytes": 30968,
+        "peakRssKiB": 95648
+      },
+      {
+        "elapsedMs": 55.755615000000034,
+        "reads": 244,
+        "sourceBytes": 30968,
+        "peakRssKiB": 95648
+      }
+    ]
+  }
+]
