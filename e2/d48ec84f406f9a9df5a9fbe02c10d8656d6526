@@ -1,0 +1,290 @@
+src/scientific/readers/all.ts
+  s_e5553f66d3d186::t_1eefbe308e4f62 2-3,36
+src/scientific/formats/asdf-tree.ts
+  s_e5553f66d3d186::t_5722fa4bf596a1 1-194
+docs-astro/src/components/SiteHeader.astro
+  s_e5553f66d3d186::t_ce1db0d09c2177 26
+tests/fits-tan.test.ts
+  s_e5553f66d3d186::t_71790697507623 1-132
+docs-astro/src/scripts/astronomy-worker.ts
+  s_e5553f66d3d186::t_0c03dfada37b13 19,26,149-151,153-156,158-164,225,308-311
+  s_e5553f66d3d186::t_a2d65a01ebb23b 1-18,20-25,27-148,152,157,165-224,226-307,312-358
+tsconfig.browser.json
+  s_e5553f66d3d186::t_97d2537df560f1 33
+  s_e5553f66d3d186::t_1eefbe308e4f62 32
+CHANGELOG.md
+  s_e5553f66d3d186::t_ce1db0d09c2177 16-22
+benchmark/scientific-readers/registry.ts
+  s_e5553f66d3d186::t_fcd7c474e18eb0 4-5,36,61-63
+src/scientific/formats/fits-tables.ts
+  s_e5553f66d3d186::t_b251ede4c57fdc 1-558
+  s_e5553f66d3d186::t_0ea2e96883dfef 559-579
+tests/fits-tables.test.ts
+  s_e5553f66d3d186::t_cf507dae7b0c90 1-320
+  s_e5553f66d3d186::t_8cf646f7e36181 321-401
+browser-tests/astronomy-formats.pw.ts
+  s_e5553f66d3d186::t_78d6e2e91fac6e 1-117,122-163,165-196,198-203,205-217
+  s_e5553f66d3d186::t_39cdf0a6a55460 118,164,204
+  s_e5553f66d3d186::t_463d0187b4445f 197
+  s_e5553f66d3d186::t_1a62dbac214687 119-121
+src/scientific/writers/fits.ts
+  s_e5553f66d3d186::t_1eefbe308e4f62 1
+docs-astro/src/components/AstronomyNav.astro
+  s_e5553f66d3d186::t_b1072117dc4d63 2-4,6-20
+  s_e5553f66d3d186::t_dba65ee3bbb856 1,5,21-34
+tests/scientific-reader-benchmark.test.ts
+  s_e5553f66d3d186::t_dfad08d5b2f07f 4,13,134-137,139-158
+  s_e5553f66d3d186::t_9440eafebe8ad4 62,122-133,159-160
+  s_e5553f66d3d186::t_fcd7c474e18eb0 102
+  s_e5553f66d3d186::t_dbf50c0d97bf10 138
+  s_e5553f66d3d186::t_865ed8c6367b43 10,50-61
+  s_e5553f66d3d186::t_62a357ab1caafb 63
+benchmark/generated/package-metrics.json
+  s_e5553f66d3d186::t_97d2537df560f1 946-977
+  s_e5553f66d3d186::t_f60c2d6d1f7cc2 179,234-243,312,318-341,929,934,937,940-945,978-985,1384,1387,1390
+browser-tests/scientific.pw.ts
+  s_e5553f66d3d186::t_bd0758a3f61d07 163
+benchmark/scientific-readers/workloads.ts
+  s_e5553f66d3d186::t_dfad08d5b2f07f 478
+  s_e5553f66d3d186::t_fcd7c474e18eb0 122-173
+docs/architecture/application-platform.md
+  s_e5553f66d3d186::t_092f9ba516e8f2 2443-2463
+docs-astro/src/styles/astronomy.css
+  s_e5553f66d3d186::t_0c03dfada37b13 1-544
+src/scientific/readers/fits.ts
+  s_e5553f66d3d186::t_cf507dae7b0c90 16,19,29-47,54,93-94
+  s_e5553f66d3d186::t_a2d65a01ebb23b 17,230-304,306-317
+docs-astro/src/pages/scientific-formats.astro
+  s_e5553f66d3d186::t_ce1db0d09c2177 33
+docs-astro/src/pages/scientific/astronomy.astro
+  s_e5553f66d3d186::t_dba65ee3bbb856 2,69
+  s_e5553f66d3d186::t_a030c2e713ae2c 1,3-68,70-105
+docs/scientific-reader-registry.md
+  s_e5553f66d3d186::t_ce1db0d09c2177 163
+scripts/check-package-types.ts
+  s_e5553f66d3d186::t_97d2537df560f1 210,434
+  s_e5553f66d3d186::t_1eefbe308e4f62 206-209,430-433
+docs-astro/src/components/HubbleGallery.astro
+  s_e5553f66d3d186::t_bd0758a3f61d07 39
+  s_e5553f66d3d186::t_63f769446e0517 1-38,40-61
+docs-astro/src/data/package-metrics.json
+  s_e5553f66d3d186::t_97d2537df560f1 946-977
+  s_e5553f66d3d186::t_467ba3386f8345 179,234-243,312,318-341,929,934,937,940-945,978-985,1384,1387,1390
+docs-astro/src/scripts/astronomy-types.ts
+  s_e5553f66d3d186::t_0c03dfada37b13 1-43
+benchmark/scientific-readers/catalog.ts
+  s_e5553f66d3d186::t_9440eafebe8ad4 26,129,144,153
+  s_e5553f66d3d186::t_463d0187b4445f 131-137,158-160,694-696
+  s_e5553f66d3d186::t_7fa257c9398c07 700-702
+  s_e5553f66d3d186::t_ddad5252273d68 25,40-63,127-128,130,138-143,145-152,154-157
+docs-astro/src/pages/api.astro
+  s_e5553f66d3d186::t_ce1db0d09c2177 846-856
+benchmark/astronomy/samples/prepare.ts
+  s_e5553f66d3d186::t_8dad1bdfd70df7 1-17,19-50,52-171,174-177,187-188,195
+  s_e5553f66d3d186::t_59e5f81d89b7fa 18,51,172-173,178-186,189-194
+docs-astro/src/pages/scientific/fits.astro
+  s_e5553f66d3d186::t_e9d7af579cc290 6,12-13,50-62,64-97,104,107-117,119-121
+  s_e5553f66d3d186::t_dba65ee3bbb856 2,7-9,118
+  s_e5553f66d3d186::t_b3016aa3bb25c2 98-103,105-106
+  s_e5553f66d3d186::t_8286c89820ebf4 63
+docs-astro/src/pages/index.astro
+  s_e5553f66d3d186::t_63f769446e0517 6,226
+  s_e5553f66d3d186::t_eb2727280fd130 227
+tests/fits-writer.test.ts
+  s_e5553f66d3d186::t_b251ede4c57fdc 2-516
+  s_e5553f66d3d186::t_3c02d7295328d4 1
+src/scientific/formats/fits-tiles.ts
+  s_e5553f66d3d186::t_cf507dae7b0c90 1-298,301-452
+  s_e5553f66d3d186::t_b251ede4c57fdc 299-300
+docs-astro/src/scripts/astronomy.ts
+  s_e5553f66d3d186::t_bd0758a3f61d07 408,410-414,416-417
+  s_e5553f66d3d186::t_7aa6d37c573521 409
+  s_e5553f66d3d186::t_0c03dfada37b13 1-407,415,418
+tests/hdf5-dialect-probe.test.ts
+  s_e5553f66d3d186::t_fcd7c474e18eb0 151,164-165
+browser-tests/astronomy.pw.ts
+  s_e5553f66d3d186::t_bd0758a3f61d07 1-112,114-132
+  s_e5553f66d3d186::t_b0bb7384bbbe96 113
+  s_e5553f66d3d186::t_dba65ee3bbb856 133-150
+tests/fits-tiles.test.ts
+  s_e5553f66d3d186::t_b251ede4c57fdc 1-5,7-247,283-291,296-378,387-388
+  s_e5553f66d3d186::t_a2d65a01ebb23b 6,248-282,292-295,379-386
+scripts/bundle-size-budgets.ts
+  s_e5553f66d3d186::t_250b4ac1939134 91-92,95
+  s_e5553f66d3d186::t_97d2537df560f1 93-94
+docs-astro/src/pages/search.json.ts
+  s_e5553f66d3d186::t_ce1db0d09c2177 54-74
+package.json
+  s_e5553f66d3d186::t_1eefbe308e4f62 187-206
+  s_e5553f66d3d186::t_97d2537df560f1 207-211
+benchmark/astronomy/samples/SOURCES.md
+  s_e5553f66d3d186::t_a442b1c269b270 3,25-26
+  s_e5553f66d3d186::t_092f9ba516e8f2 72-97
+  s_e5553f66d3d186::t_71946b9985a8af 1-2,4-24,27-71
+tsconfig.json
+  s_e5553f66d3d186::t_97d2537df560f1 88
+  s_e5553f66d3d186::t_1eefbe308e4f62 84-87
+scripts/render-package-metrics.ts
+  s_e5553f66d3d186::t_97d2537df560f1 28
+docs-astro/public/llms.txt
+  s_e5553f66d3d186::t_ce1db0d09c2177 788-795
+tests/asdf-reader.test.ts
+  s_e5553f66d3d186::t_5722fa4bf596a1 1-274
+  s_e5553f66d3d186::t_bbf9d81e00befb 275-286
+scripts/bundle-size.ts
+  s_e5553f66d3d186::t_bc4979c9bc050d 645-650
+  s_e5553f66d3d186::t_1eefbe308e4f62 673
+capabilities/manifest.json
+  s_e5553f66d3d186::t_bc4979c9bc050d 103,129-130,132,135-136,143-144,146,149-150,157-158,160,163-164
+  s_e5553f66d3d186::t_1eefbe308e4f62 108-128,131,133-134,137-142,145,147-148,151-156,159,161-162
+benchmark/astronomy/TESS.md
+  s_e5553f66d3d186::t_fab4799bda0f5e 1-21
+src/scientific/fits-tan.ts
+  s_e5553f66d3d186::t_92404485b33a54 1
+docs-astro/src/scripts/scientific-explorer.ts
+  s_e5553f66d3d186::t_bd0758a3f61d07 439-440
+README.md
+  s_e5553f66d3d186::t_ce1db0d09c2177 957-964,1139,1151
+  s_e5553f66d3d186::t_97d2537df560f1 1073,1081-1082
+  s_e5553f66d3d186::t_bd0758a3f61d07 34-46
+  s_e5553f66d3d186::t_a8abad11182a18 1147,1166
+tests/project-contract.test.ts
+  s_e5553f66d3d186::t_1eefbe308e4f62 765-768,817-819,1014-1017
+  s_e5553f66d3d186::t_97d2537df560f1 769,1018
+.gitattributes
+  s_e5553f66d3d186::t_b962a857498326 5-10
+docs-astro/src/scripts/tess.ts
+  s_e5553f66d3d186::t_bd0758a3f61d07 175
+  s_e5553f66d3d186::t_995ee8d87bb4e3 1-143,146-174,176-204
+  s_e5553f66d3d186::t_a2d65a01ebb23b 144-145
+docs-astro/src/pages/astronomy/tess.astro
+  s_e5553f66d3d186::t_fab4799bda0f5e 1-27,29-77,79-91
+  s_e5553f66d3d186::t_bd0758a3f61d07 28,78
+docs-astro/src/pages/scientific.astro
+  s_e5553f66d3d186::t_ce1db0d09c2177 194
+src/scientific/formats/fits-writer.ts
+  s_e5553f66d3d186::t_b251ede4c57fdc 1-545
+  s_e5553f66d3d186::t_dd1e008e0477d8 546-653
+src/scientific/formats/fits-tan.ts
+  s_e5553f66d3d186::t_8e7781ef783757 1-8,10-12,14-45,48-50,52-64,70-148
+  s_e5553f66d3d186::t_7ea2ca9a921c25 9,47
+  s_e5553f66d3d186::t_71790697507623 13,46,51,65-69
+scripts/render-documentation.ts
+  s_e5553f66d3d186::t_1eefbe308e4f62 914,929
+tests/capability-manifest.test.ts
+  s_e5553f66d3d186::t_bc4979c9bc050d 23-24,57
+  s_e5553f66d3d186::t_1eefbe308e4f62 84-86
+benchmark/scientific-readers/sources.ts
+  s_e5553f66d3d186::t_7fa257c9398c07 4-5,328-330
+  s_e5553f66d3d186::t_865ed8c6367b43 322-324,326-327,333,340-351,363
+tests/fits.test.ts
+  s_e5553f66d3d186::t_05055c378d6342 144-168,365-381
+  s_e5553f66d3d186::t_cf507dae7b0c90 226,475-481
+  s_e5553f66d3d186::t_b8f47d46bda151 382
+docs-astro/src/pages/astronomy.astro
+  s_e5553f66d3d186::t_bd0758a3f61d07 145
+  s_e5553f66d3d186::t_0c03dfada37b13 1-144,146-158
+benchmark/scientific-readers/worker.ts
+  s_e5553f66d3d186::t_fcd7c474e18eb0 663-669
+  s_e5553f66d3d186::t_865ed8c6367b43 36,534,843
+browser-tests/tess.pw.ts
+  s_e5553f66d3d186::t_bd0758a3f61d07 12,15
+  s_e5553f66d3d186::t_a2d65a01ebb23b 1-11,13-14,16-29
+src/scientific/formats/asdf.ts
+  s_e5553f66d3d186::t_5722fa4bf596a1 1-134
+src/scientific/formats/fits.ts
+  s_e5553f66d3d186::t_413b9a31982f95 831-834
+  s_e5553f66d3d186::t_cf507dae7b0c90 1-8,17,25-27,50,53-54,63,69,82-83,88,97-98,104-106,108,111-117,125-129,131,315,322,346,348,358,363,385-426,428-433,438-440,445,463,476,558-559,563,566,572-573,578-581,606-635,637,649-675,687,695,724,730-740,760-761,788-801,808,822-823,835-836,840-852
+  s_e5553f66d3d186::t_b251ede4c57fdc 247-248
+  s_e5553f66d3d186::t_05055c378d6342 65,338,837-839,856-857
+benchmark/astronomy/example.ts
+  s_e5553f66d3d186::t_55425549798ed1 1-98
+docs-astro/public/capabilities.json
+  s_e5553f66d3d186::t_6169dc5d90a7f6 7573,7578-7634
+docs-astro/src/data/documentation-data.json
+  s_e5553f66d3d186::t_a069d8af213ffa 9,61-70,113-115,138,563-564,571-628
+src/scientific/browser-reader-catalog.generated.ts
+  s_e5553f66d3d186::t_07f76f861a7efb 131-133,145-203,750-752
+src/scientific/formats/astro-zarr-coordinates.ts
+  s_e5553f66d3d186::t_37e35f20c0b6d5 1-202
+src/scientific/formats/astro-zarr.ts
+  s_e5553f66d3d186::t_bb5d66e6624a50 1-268
+src/scientific/formats/fits-compression.ts
+  s_e5553f66d3d186::t_4cb7c985cd10c4 1-204
+src/scientific/formats/xisf-block.ts
+  s_e5553f66d3d186::t_dcf57ef08ab6d4 1-315
+src/scientific/readers/asdf.ts
+  s_e5553f66d3d186::t_63d53637c61c40 1-123
+src/scientific/readers/astro-zarr.ts
+  s_e5553f66d3d186::t_285ca20059d96d 1-71
+src/scientific/readers/xisf.ts
+  s_e5553f66d3d186::t_0bc85048617086 1-331
+src/zarr/core.ts
+  s_e5553f66d3d186::t_be0b66daa944c8 853,1870
+tests/astro-zarr.test.ts
+  s_e5553f66d3d186::t_552b6ad1b074d0 1-445
+tests/fits-compression.test.ts
+  s_e5553f66d3d186::t_3b8370995331fc 1-187
+tests/fixtures/astro-zarr/README.md
+  s_e5553f66d3d186::t_f1ed1a877008e1 1-64
+tests/fixtures/astro-zarr/equatorial.zarr/dec/zarr.json
+  s_e5553f66d3d186::t_ee3c1865705f26 1-39
+tests/fixtures/astro-zarr/equatorial.zarr/flux/zarr.json
+  s_e5553f66d3d186::t_4de3681d89bd65 1-39
+tests/fixtures/astro-zarr/equatorial.zarr/ra/zarr.json
+  s_e5553f66d3d186::t_996e3e1b847f66 1-40
+tests/fixtures/astro-zarr/equatorial.zarr/wavelength/zarr.json
+  s_e5553f66d3d186::t_deb2fd9036401a 1-39
+tests/fixtures/astro-zarr/equatorial.zarr/zarr.json
+  s_e5553f66d3d186::t_3bc3ffedf7137d 1-5
+tests/fixtures/astro-zarr/oracle.json
+  s_e5553f66d3d186::t_2ada506855d64a 1-10
+tests/fixtures/astro-zarr/sky.zarr/.zattrs
+  s_e5553f66d3d186::t_e03e3c966bba19 1-6
+tests/fixtures/astro-zarr/sky.zarr/.zgroup
+  s_e5553f66d3d186::t_72d2d5db107ae4 1-3
+tests/fixtures/astro-zarr/sky.zarr/SKY/.zarray
+  s_e5553f66d3d186::t_736bf3a2e31eb3 1-29
+tests/fixtures/astro-zarr/sky.zarr/SKY/.zattrs
+  s_e5553f66d3d186::t_bd11e5b90216fc 1-11
+tests/fixtures/astro-zarr/sky.zarr/frequency/.zarray
+  s_e5553f66d3d186::t_d7827142c885bc 1-21
+tests/fixtures/astro-zarr/sky.zarr/frequency/.zattrs
+  s_e5553f66d3d186::t_824c1f7fd45993 1-7
+tests/fixtures/astro-zarr/sky.zarr/l/.zarray
+  s_e5553f66d3d186::t_16110e83a56e8d 1-21
+tests/fixtures/astro-zarr/sky.zarr/l/.zattrs
+  s_e5553f66d3d186::t_ced12a48b84e1b 1-6
+tests/fixtures/astro-zarr/sky.zarr/m/.zarray
+  s_e5553f66d3d186::t_5bb59fcbdf36f1 1-21
+tests/fixtures/astro-zarr/sky.zarr/m/.zattrs
+  s_e5553f66d3d186::t_91048d6fea3b0d 1-6
+tests/fixtures/astro-zarr/sky.zarr/polarization/.zarray
+  s_e5553f66d3d186::t_01c4e9f516ad97 1-21
+tests/fixtures/astro-zarr/sky.zarr/polarization/.zattrs
+  s_e5553f66d3d186::t_c815e1cc18f538 1-5
+tests/fixtures/astro-zarr/sky.zarr/time/.zarray
+  s_e5553f66d3d186::t_170f3a18f55641 1-21
+tests/fixtures/astro-zarr/sky.zarr/time/.zattrs
+  s_e5553f66d3d186::t_c64ad8ce562bdc 1-7
+tests/generated/capability-expectations.json
+  s_e5553f66d3d186::t_36a673b3bb89db 596,601-653
+tests/xisf.test.ts
+  s_e5553f66d3d186::t_02fcf3d1b04c17 1-331
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e2d48ec84f406f9a9df5a9fbe02c10d8656d6526",
+  "prompts": {},
+  "sessions": {
+    "s_e5553f66d3d186": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26d34-55b5-75c1-9b39-07f8619c5fff",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
