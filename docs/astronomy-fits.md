@@ -14,6 +14,7 @@ import { encodeFitsCutout, verifyFitsChecksums } from 'purejsimage/scientific/wr
 
 const source = await HttpRangeSource.open(
   'https://purejsimage.com/fixtures/astronomy/galaxy.fits',
+  { allowHeadSizeFallback: true, expectedSize: 1_975_680 },
 )
 const cutout = await encodeFitsCutout(source, {
   x: 48, y: 57, width: 127, height: 83,
@@ -25,8 +26,9 @@ console.log(await verifyFitsChecksums(cutout))
 
 The [M51 example](../benchmark/astronomy/samples/SOURCES.md) is a downsampled
 uint16 copy. Use original observations for measurements. The server must support
-HTTP ranges. Browsers also require an allowed origin and a readable Content-Range
-header for cross-origin requests. You can pass a File, Blob or Uint8Array directly.
+HTTP ranges. Browsers also require an allowed origin. The sample uses a known
+file size when CORS hides Content-Range. For a different observation use its
+actual size or expose Content-Range. File, Blob and Uint8Array inputs work too.
 The two checksum fields should both report `valid`.
 
 All coordinates and the optional `hdu` index start at zero. Give one index for
@@ -117,11 +119,15 @@ Run the independent checks from the repository root in a development environment
 
 ```sh
 python3 -m pip install astropy==8.0.3 fitsio==1.4.2
-node benchmark/astronomy/writing.ts
+node benchmark/astronomy/writing.ts --remote
 ```
 
 The [recorded run](../benchmark/astronomy/writing.json) checked five HDUs with
 Astropy and CFITSIO, compared table values and checked a file written by Astropy.
 The Hubble cutout matched every source value and all three sampled world
-coordinates. The script records logical reads from memory. Network latency,
-cache behavior, and the Python oracle are outside that timing.
+coordinates. In memory the reader requested 23,962 bytes in 84 reads. With
+the default HTTP cache, four requests transferred 786,433 bytes including
+the one-byte probe. Both paths produced the same 28,800-byte output.
+The report separates probe time and total remote time from the in-memory
+measurement. The Python checks run outside both timings. Omit `--remote` to
+skip network access.

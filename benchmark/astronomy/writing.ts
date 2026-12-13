@@ -8,6 +8,7 @@ import {
   encodeFitsCutout,
   verifyFitsChecksums,
 } from '../../src/scientific/writers/fits.ts'
+import { HttpRangeSource } from '../../src/sources/http-range.ts'
 
 const directory = '.tmp/astronomy-writing'
 await mkdir(directory, { recursive: true })
@@ -27,16 +28,32 @@ const source = {
     return data.subarray(offset, offset + length)
   },
 }
-const start = performance.now()
-const cutout = await encodeFitsCutout(source, {
+const region = {
   x: 48,
   y: 57,
   width: 127,
   height: 83,
   higherAxisIndices: [1],
   checksum: true,
-})
+}
+const start = performance.now()
+const cutout = await encodeFitsCutout(source, region)
 const elapsedMs = performance.now() - start
+const remoteCheck = async () => {
+  const url = 'https://purejsimage.com/fixtures/astronomy/galaxy.fits'
+  const t = performance.now()
+  const remote = await HttpRangeSource.open(url, {
+    allowHeadSizeFallback: true,
+    expectedSize: source.size,
+  })
+  const probeMs = performance.now() - t
+  assert.equal(remote.size, source.size)
+  const output = await encodeFitsCutout(remote, region)
+  const totalMs = performance.now() - t
+  assert.deepEqual(output, cutout)
+  return { url, probeMs, totalMs, ...remote.stats, matchedBytes: output.length }
+}
+const remote = process.argv.includes('--remote') ? await remoteCheck() : undefined
 const mixed = await encodeFits({
   values: new Uint16Array([0, 1, 2, 65535]),
   dimensions: [2, 2],
@@ -141,6 +158,7 @@ console.log(
       cutoutBytes: cutout.length,
       mixedBytes: mixed.length,
       oracle: JSON.parse(result),
+      remote,
     },
     null,
     2,

@@ -175,6 +175,11 @@ const valueCard = (keyword: string, value: FitsHeaderValue): string => {
 const reservedKeyword =
   /^(?:SIMPLE|XTENSION|BITPIX|NAXIS\d*|EXTEND|PCOUNT|GCOUNT|GROUPS|END|BSCALE|BZERO|BLANK|CHECKSUM|DATASUM|COMMENT|HISTORY|CONTINUE|HIERARCH|LONGSTRN|TFIELDS|THEAP|ZIMAGE|ZCMPTYPE)$/u
 
+// Reserve the tile-compression and table layout cards, but allow scientific
+// keywords such as the source redshift ZSOURCE and its alternate WCS variants.
+const reservedTableKeyword =
+  /^(?:Z(?:SIMPLE|TENSION|BITPIX|NAXIS\d*|EXTEND|PCOUNT|GCOUNT|BLOCKED|HECKSUM|DATASUM|TILE\d+|NAME\d+|VAL\d+|QUANTIZ|DITHER0|BLANK|SCALE|ZERO|TABLE)|T(?:FORM|TYPE|BCOL|UNIT|NULL|SCAL|ZERO|DIM|DISP)\d+)$/u
+
 const encodeHeader = (
   cards: string[],
   options: FitsHeaderOptions,
@@ -199,10 +204,7 @@ const encodeHeader = (
       if (
         !/^[A-Z0-9_-]{1,8}$/u.test(keyword) ||
         reservedKeyword.test(keyword) ||
-        (table &&
-          /^(?:Z[A-Z0-9_-]*|T(?:FORM|TYPE|BCOL|UNIT|NULL|SCAL|ZERO|DIM|DISP)\d+)$/u.test(
-            keyword,
-          )) ||
+        (table && reservedTableKeyword.test(keyword)) ||
         value === undefined
       ) {
         throw invalidInput(`Invalid or reserved FITS header keyword ${keyword}`)

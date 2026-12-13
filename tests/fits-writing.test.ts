@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
 import { openFits } from '../src/scientific/readers/fits.ts'
 import {
+  createFitsCompressedExtension,
   encodeFits,
   encodeFitsCutout,
   type FitsTableWriteOptions,
@@ -29,6 +30,28 @@ const table: FitsTableWriteOptions = {
 }
 
 describe('FITS extension writing', () => {
+  it('retains source redshift in a compressed HDU without allowing layout overrides', async () => {
+    const image = await createFitsCompressedExtension({
+      dimensions: [2, 2],
+      compression: 'RICE_1',
+      values: new Int16Array([5, 6, -7, 8]),
+      header: { ZSOURCE: 0.005, ZSOURCEA: 0.003 },
+    })
+    const file = await encodeFits({ extensions: [table, image], checksum: true })
+    const hdu = (await openFits(file)).hdus[2]
+    expect(hdu?.cards.find((c) => c.keyword === 'ZSOURCE')?.value).toBe(0.005)
+    expect(hdu?.cards.find((c) => c.keyword === 'ZSOURCEA')?.value).toBe(0.003)
+    expect((await verifyFitsChecksums(file))[2]).toMatchObject({
+      checksum: 'valid',
+      datasum: 'valid',
+    })
+    for (const key of ['ZTILE1', 'ZBITPIX', 'ZNAME1', 'ZQUANTIZ', 'TFORM1']) {
+      await expect(
+        encodeFits({ extensions: [{ ...image, header: { [key]: 3 } }] }),
+      ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    }
+  })
+
   it('round-trips both Astropy tables and preserves TFORM, TDIM, units, K and P/Q arrays', async () => {
     const doc = await openFits(source)
     const ascii = await doc.openTable(1)
