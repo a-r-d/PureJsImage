@@ -1,15 +1,12 @@
 name: Imazen codec corpus
 
 on:
-  pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
+# The calling CI workflow owns cancellation for the entire pull request.
 jobs:
   validate:
     name: ${{ matrix.format }} corpus

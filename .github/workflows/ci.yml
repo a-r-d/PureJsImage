@@ -15,7 +15,62 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Select checks and run focused tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      scope: ${{ steps.plan.outputs.scope }}
+      browsers: ${{ steps.plan.outputs.matrix }}
+      specs: ${{ steps.plan.outputs.specs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Select checks from the merge diff
+        id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci-scope.ts
+
+      # Keep small contributions in this job so they need only one runner and install.
+      - name: Check types and style
+        if: steps.plan.outputs.scope == 'focused'
+        run: |
+          npm ci
+          # Root type checking includes benchmark scripts that import dist.
+          npm run build
+          npm run typecheck
+          npm run lint
+          npm run format:check
+      - name: Verify generated documentation
+        if: steps.plan.outputs.docs == 'true'
+        run: |
+          npm run capabilities:check
+          npm run comparison:check
+          npm run package-metrics:check
+          npm run documentation:check
+      - name: Run selected Node tests in their configured tiers
+        if: steps.plan.outputs.tests != ''
+        env:
+          TEST_FILES: ${{ steps.plan.outputs.tests }}
+        run: |
+          read -ra files <<< "$TEST_FILES"
+          npm run test:all -- "${files[@]}"
+
+  imazen:
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.scope == 'full'
+    uses: ./.github/workflows/imazen-corpus.yml
+
   check:
+    needs: changes
+    if: needs.changes.outputs.scope != 'focused'
     name: Clean checkout Node ${{ matrix.node-version }}
     runs-on: ubuntu-latest
     # `npm run check` runs the fast test tier; the slow-tests job below runs the rest.
@@ -23,9 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version:
-          - 22
-          - 24
+        node-version: ${{ fromJSON(needs.changes.outputs.scope == 'site' && '[22]' || '[22,24]') }}
 
     steps:
       - name: Checkout repository
@@ -83,6 +136,8 @@ jobs:
       INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
 
   slow-tests:
+    needs: changes
+    if: needs.changes.outputs.scope == 'full'
     name: Slow tests Node 22
     runs-on: ubuntu-latest
     # Exhaustive JPEG XL encoder searches that `npm run check` leaves out; see vitest.config.ts.
@@ -107,6 +162,8 @@ jobs:
         run: npm run test:slow
 
   benchmark-lane-types:
+    needs: changes
+    if: needs.changes.outputs.scope == 'full'
     name: Benchmark lane types
     runs-on: ubuntu-latest
     # The viewer and scientific competitor harnesses import packages that only their pinned lane
@@ -141,6 +198,8 @@ jobs:
         run: npm run typecheck:lanes
 
   browser:
+    needs: changes
+    if: needs.changes.outputs.browsers != '[]'
     name: Browser ${{ matrix.browser }} / ${{ matrix.suite }}
     runs-on: ubuntu-latest
     # Keep the long original-photo searches isolated from other browser workers.
@@ -148,14 +207,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser:
-          - chromium
-          - firefox
-          - webkit
-        suite:
-          - compatibility
-          - pipeline
-          - photos
+        include: ${{ fromJSON(needs.changes.outputs.browsers) }}
 
     steps:
       - name: Checkout repository
@@ -173,8 +225,8 @@ jobs:
         run: npm ci
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      - name: Install the selected browser
-        run: npx --no-install playwright install --with-deps ${{ matrix.browser == 'chromium' && 'chrome' || matrix.browser }}
+      - name: Install the selected browsers
+        run: npx --no-install playwright install --with-deps ${{ matrix.browser == 'all' && 'chrome firefox webkit' || matrix.browser == 'chromium' && 'chrome' || matrix.browser }}
 
       - name: Build package for executable public examples
         run: npm run build
@@ -206,9 +258,19 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
 
       - name: Run browser tests
+        if: matrix.suite != 'changed'
         env:
           PUREJSIMAGE_BROWSER_SUITE: ${{ matrix.suite }}
         run: npm run browser:test -- --project=${{ matrix.browser }}
+
+      - name: Run changed specs across their configured browsers
+        if: matrix.suite == 'changed'
+        env:
+          SPEC_FILES: ${{ needs.changes.outputs.specs }}
+        run: |
+          read -ra files <<< "$SPEC_FILES"
+          printf '%s\n' "${files[@]}" > "$RUNNER_TEMP/specs.txt"
+          npm run browser:test:full -- --test-list "$RUNNER_TEMP/specs.txt" --workers=1
 
       - name: Upload browser failure traces
         if: failure()

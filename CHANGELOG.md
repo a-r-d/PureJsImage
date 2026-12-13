@@ -65,6 +65,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- Run the edited tests on small pull requests and skip unrelated browser and
+  codec corpus jobs. Library changes still get the full checks.
 - Check crop and resize dimensions before transferring a buffer to a browser worker.
 - Check `maxInputBytes` before reading WebP headers in `openWebpAnimation()`.
 - Reuse AVIF transform samples across four frequencies and skip coefficient

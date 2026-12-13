@@ -87,9 +87,21 @@ npm run check
 listed in `vitest.config.ts`. Run it with `npm run test:slow`, or run `npm run check:full` for both,
 when you change JPEG XL encoder, ICC, or color code. `npm run browser:test` runs the heavy JPEG XL
 browser parity files in Chromium only, and `npm run browser:test:full` runs them in every browser.
-CI runs both tiers and every browser. Node 22 runs the full check. Node 24 builds the package and
-runs its consumer checks and fast tests. On pushes to main, Pages uses the site built by the
-Node 22 check. Manual Pages deployments run their own check.
+
+### Which checks will my pull request run?
+
+Adding a test and updating `CHANGELOG.md` runs type, lint and format checks plus the
+edited tests. Vitest runs each file in its usual tier. Playwright runs changed specs
+in the browsers they support. You can include a guide or example README in the same
+pull request. CI will check the documentation too.
+
+Website changes run the Node 22 check and browser compatibility tests. Library code,
+shared test helpers, configuration, dependencies, deletions and unrecognized paths
+trigger full CI, including the Imazen corpus. CodeQL runs separately.
+
+Pushes to main always run both Node test tiers and all browser suites. Node 24 also
+builds the package and runs consumer checks and fast tests. Pages uses the site built
+by the Node 22 check. Manual Pages deployments run their own check.
 
 The browser test server also loads a scientific comparison harness and pinned fixtures.
 Prepare them from the repository root before running even a single browser test. Install

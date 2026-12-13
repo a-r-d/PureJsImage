@@ -335,7 +335,11 @@ describe('package contract', () => {
     const workflow = readFileSync('.github/workflows/imazen-corpus.yml', 'utf8')
     const corpusCommit = '28205bbc5cf40364d012c462240ba28143373d67'
 
-    expect(workflow).toMatch(/^on:\n {2}pull_request:\n\npermissions:/mu)
+    const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
+    expect(ci).toContain(
+      "if: github.event_name == 'pull_request' && needs.changes.outputs.scope == 'full'\n    uses: ./.github/workflows/imazen-corpus.yml",
+    )
+    expect(workflow).toMatch(/^on:\n {2}workflow_call:\n\npermissions:/mu)
     expect(workflow).not.toContain('\n  push:')
     expect(workflow).not.toContain('\n  schedule:')
     expect(workflow).not.toContain('\n  workflow_dispatch:')
