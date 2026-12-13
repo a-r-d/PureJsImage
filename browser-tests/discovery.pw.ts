@@ -35,6 +35,14 @@ test('searches the full task list and opens a migration guide on a phone', async
   await expect(results).toHaveAttribute('href', '/guides/react-image-upload/')
   await search.fill('EXIF fixtures')
   await expect(results).toHaveAttribute('href', '/exif-orientation-test/')
+  for (const query of ['500 KB', '500kb', 'compress jpg 500kb']) {
+    await search.fill(query)
+    await expect(results).toHaveAttribute('href', '/compress-image-before-upload/')
+  }
+  for (const query of ['100 KB', '100KB', 'Node-RED 100kb']) {
+    await search.fill(query)
+    await expect(results).toHaveAttribute('href', '/guides/node-red/')
+  }
   for (const [query, path] of integrationGuides) {
     await search.fill(query)
     await expect(results).toHaveAttribute('href', path)

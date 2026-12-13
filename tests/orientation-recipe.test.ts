@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { makeThumbnail } from '../examples/recipes/orientation.ts'
@@ -26,6 +27,19 @@ const checkMarker = async (jpeg: Uint8Array, x: number, y: number) => {
   expect(blue).toBeLessThan(65)
 }
 
+const checkYellowMarker = async (jpeg: Uint8Array, x: number, y: number) => {
+  const [red, green, blue] = await sharp(jpeg)
+    .extract({ left: x, top: y, width: 1, height: 1 })
+    .raw()
+    .toBuffer()
+  expect(red).toBeGreaterThanOrEqual(231)
+  expect(red).toBeLessThanOrEqual(255)
+  expect(green).toBeGreaterThanOrEqual(178)
+  expect(green).toBeLessThanOrEqual(226)
+  expect(blue).toBeGreaterThanOrEqual(64)
+  expect(blue).toBeLessThanOrEqual(112)
+}
+
 it('turns the tagged JPEG upright and leaves no rotation for the next upload', async () => {
   const portrait = await makeThumbnail(await phonePhoto())
   const metadata = await sharp(portrait).metadata()
@@ -45,4 +59,19 @@ it('crops the upright full-size photo before resizing the square', async () => {
   })
   expect(await sharp(square).metadata()).toMatchObject({ width: 400, height: 400 })
   await checkMarker(square, 100, 100)
+})
+
+it('crops a mirrored JPEG and preserves the correct yellow region', async () => {
+  // EXIF orientation 2 moves the sun from the right to the top left.
+  const bufferedImage = await readFile('docs-astro/public/fixtures/exif/orientation-2.jpg')
+  const portrait = await makeThumbnail(bufferedImage, {
+    x: 0,
+    y: 0,
+    width: 112,
+    height: 104,
+  })
+  const metadata = await sharp(portrait).metadata()
+  expect(metadata).toMatchObject({ format: 'jpeg', width: 112, height: 104 })
+  expect(metadata.exif).toBeUndefined()
+  await checkYellowMarker(portrait, 56, 52)
 })

@@ -4,8 +4,16 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Restore the original Copy button label after repeated clicks.
+- Find the 500 KB and 100 KB upload guides with searches like `500kb` and `100KB`.
+
 ### Added
 
+- Add a recipe that makes a wide logo and a square padded PNG from one source image.
+- Check that a mirrored JPEG crop keeps the correct side of the photo.
+- Build a standalone JPEG size limit tool with Bun in `examples/bun-attachment/`.
 - Rank similar photos with `perceptualHash()` and `hammingDistance()` from
   `purejsimage/similarity`. Try the comparison in the browser.
 - Measure text layout and wrapping with `measureText()` from `purejsimage/text`.
