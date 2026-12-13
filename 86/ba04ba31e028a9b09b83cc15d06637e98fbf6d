@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_a1387a582fbbc1::t_d51c4e84b68c10 15
+tests/orientation-recipe.test.ts
+  s_a1387a582fbbc1::t_d51c4e84b68c10 1,65-66,74
+  s_a1387a582fbbc1::t_97f29af793e1a5 30-42,63-64,67-73,75-76
+  s_a1387a582fbbc1::t_aeaeda0df001df 77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "86ba04ba31e028a9b09b83cc15d06637e98fbf6d",
+  "prompts": {},
+  "sessions": {
+    "s_a1387a582fbbc1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b91-6da0-7d21-b12d-b8ff7e9a6449",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
