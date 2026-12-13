@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
-import { expectedIndexedRgba, indexedPng } from '../tests/helpers/indexed-png.ts'
+import { expectedIndexedRgba, indexedPng, paletteRows } from '../tests/helpers/indexed-png.ts'
 
 declare const pngApi: typeof import('../src/browser.ts') &
   typeof import('../src/codec-entries/png.ts')
@@ -23,6 +23,20 @@ test('PNG recovery is opt-in for invalid indices and bounded inflated padding', 
   const content = bundle.outputFiles[0]?.text
   if (!content) throw new Error('Missing PNG browser bundle')
   await page.addScriptTag({ content })
+  const pixels = await page.evaluate(
+    async (bytes) => {
+      const image = await pngApi.createImageLibrary([pngApi.pngCodec]).open(Uint8Array.from(bytes))
+      const result = await image.crop({ x: 1, y: 1, width: 7, height: 33 }).toRaw()
+      return [...result.data]
+    },
+    [...paletteRows(8, 34, 256, false)],
+  )
+  expect(pixels).toEqual(
+    Array.from({ length: 7 * 33 * 3 }, (_, i) => {
+      const index = ((1 + (Math.floor(i / 3) % 7)) * 71 + (1 + Math.floor(i / 21)) * 109) % 256
+      return ((index * 3 + (i % 3)) * 37 + 91) & 255
+    }),
+  )
   const cases = []
   for (const depth of [1, 2, 4, 8] as const) {
     for (const adam7 of [false, true]) {

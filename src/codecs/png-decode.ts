@@ -393,6 +393,74 @@ const uint16 = (data: Uint8Array, offset: number): number => {
   return high * 256 + low
 }
 
+// RGB occupies the low 24 bits so adjacent colors can be joined without
+// masking off alpha. Recovery, if enabled, has already padded the palette.
+const packedPalette = ({
+  colorType,
+  bitDepth,
+  palette,
+  transparency,
+}: PngDescription): Uint32Array | undefined => {
+  if (colorType !== 3 || bitDepth !== 8 || !palette) return undefined
+  const colors = new Uint32Array(palette.length / 3)
+  for (let i = 0; i < colors.length; i++) {
+    const p = i * 3
+    const alpha = transparency ? (transparency[i] ?? 255) : 0
+    colors[i] =
+      (palette[p] ?? 0) |
+      ((palette[p + 1] ?? 0) << 8) |
+      ((palette[p + 2] ?? 0) << 16) |
+      (alpha << 24)
+  }
+  return colors
+}
+
+const expandPaletteRow = (
+  row: Uint8Array,
+  colors: Uint32Array,
+  alpha: boolean,
+  start: number,
+  width: number,
+  dest: DataView,
+  offset: number,
+): void => {
+  const end = start + width
+  let x = start
+  if (!alpha) {
+    // Four RGB pixels exactly fill three words. Never store a fourth
+    // byte past a row. On failure restart at the group's first index
+    // so the scalar check reports the first bad pixel in scan order.
+    const count = colors.length
+    for (; x + 4 <= end; x += 4, offset += 12) {
+      const i = row[x] ?? 0
+      const j = row[x + 1] ?? 0
+      const k = row[x + 2] ?? 0
+      const l = row[x + 3] ?? 0
+      if (count < 256 && Math.max(i, j, k, l) >= count) break
+      const a = colors[i] ?? 0
+      const b = colors[j] ?? 0
+      const c = colors[k] ?? 0
+      const d = colors[l] ?? 0
+      dest.setUint32(offset, a | (b << 24), true)
+      dest.setUint32(offset + 4, (b >>> 8) | (c << 16), true)
+      dest.setUint32(offset + 8, (c >>> 16) | (d << 8), true)
+    }
+  }
+  for (; x < end; x++) {
+    const index = row[x] ?? 0
+    const color = colors[index]
+    if (color === undefined) throw invalidInput(`PNG palette index ${index} is out of range`)
+    if (alpha) {
+      dest.setUint32(offset, color, true)
+      offset += 4
+    } else {
+      dest.setUint16(offset, color, true)
+      dest.setUint8(offset + 2, color >>> 16)
+      offset += 3
+    }
+  }
+}
+
 const convertRow = (
   row: Uint8Array,
   description: PngDescription,
@@ -693,6 +761,8 @@ class PngDecoder implements ImageDecoder {
       outputStride <= 8192 ? scanlineBlockRows : Math.max(1, Math.floor(65_536 / outputStride)),
     )
     let block = new Uint8Array(outputStride * rowsPerBlock)
+    const colors = packedPalette(this.#description)
+    let packed = colors ? new DataView(block.buffer) : undefined
     let blockHeight = 0
     let outputY = 0
     let filled = 0
@@ -721,14 +791,20 @@ class PngDecoder implements ImageDecoder {
 
         unfilter(scanline, previous.pixels, filterBytesPerPixel)
         if (row >= region.y && row < region.y + region.height) {
-          convertRow(
-            current.pixels,
-            this.#description,
-            region.x,
-            region.width,
-            block,
-            blockHeight * outputStride,
-          )
+          const offset = blockHeight * outputStride
+          if (colors && packed) {
+            expandPaletteRow(
+              current.pixels,
+              colors,
+              this.#description.hasAlpha,
+              region.x,
+              region.width,
+              packed,
+              offset,
+            )
+          } else {
+            convertRow(current.pixels, this.#description, region.x, region.width, block, offset)
+          }
           blockHeight += 1
           if (blockHeight === rowsPerBlock) {
             // A late release must never authorize reuse of a newer block.
@@ -742,8 +818,10 @@ class PngDecoder implements ImageDecoder {
             outputY += blockHeight
             blockHeight = 0
             const remainingRows = region.height - outputY
-            if (remainingRows > 0 && (!released || remainingRows < rowsPerBlock))
+            if (remainingRows > 0 && (!released || remainingRows < rowsPerBlock)) {
               block = new Uint8Array(outputStride * Math.min(rowsPerBlock, remainingRows))
+              if (colors) packed = new DataView(block.buffer)
+            }
           }
         }
         const finished = current
