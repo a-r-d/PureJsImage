@@ -17,6 +17,9 @@ See [ordinary image jobs](ordinary/README.md) for the six-file upload,
 byte-limited JPEG, transparent screenshot, Web Worker and WebP quality comparisons.
 The guide links the raw runs and includes reproduction commands.
 
+See [lossless WebP match selection](webp/lossless.md) for compression, encode
+and decode throughput, and memory comparisons across efforts 0 to 6.
+
 ## Authoritative inventories and generated metrics
 
 The repository keeps current support, package entry, and measurement claims in separate sources:

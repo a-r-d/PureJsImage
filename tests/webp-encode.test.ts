@@ -222,16 +222,16 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
 
   it('keeps pinned lossless bitstreams for the official logo and odd RGBA fixtures', async () => {
     const logo = await (await Image.open(logoRgba(1200, 480))).webp({ lossless: true }).toBuffer()
-    expect(logo.byteLength).toBe(2188)
-    expect(sha256(logo)).toBe('44a5f0e6925af63fa0305ea86b57544b9288d855c66507a5e853637ea00d0a1f')
+    expect(logo.byteLength).toBe(1918)
+    expect(sha256(logo)).toBe('c4f6814086bd1a3085c142accd67954e24170abb669f44e66bf75b04db3f5819')
     const logoPixels = await sharpRgba(logo)
     const logoDecoded = PNG.sync.read(await (await Image.open(logo)).png().toBuffer())
     expect(logoDecoded.data).toEqual(logoPixels)
     expect(sample(logoDecoded.data, 1200, 0, 0)).toEqual([0, 0, 0, 0])
 
     const odd = await (await Image.open(oddRgba())).webp({ lossless: true }).toBuffer()
-    expect(odd.byteLength).toBe(1846)
-    expect(sha256(odd)).toBe('8e6cb43e37b3f2b0c1213dea59d2e85b0c09bfa1b20b7c84e18a7896a68ce3ee')
+    expect(odd.byteLength).toBe(1860)
+    expect(sha256(odd)).toBe('273620e3a0c34efd64c7fac090e1a56d75d5328d66cac5fec1a3465d176cc456')
     const oddDecoded = PNG.sync.read(await (await Image.open(odd)).png().toBuffer())
     expect(await sharpRgba(odd)).toEqual(oddDecoded.data)
   })
@@ -298,6 +298,7 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     for (const [width, height] of [
       [1, 161],
       [35, 21],
+      [129, 65],
     ] as const) {
       const alpha = (x: number, y: number): number => ((x >>> 2) * 51 + y * 13 + 71) & 255
       const source = writeRgbaPng(width, height, (x, y) => [90, 120, 150, alpha(x, y)])

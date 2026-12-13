@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.22.0",
-    "unpackedPackageBytes": 11154873,
+    "unpackedPackageBytes": 11159912,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1426,13 +1426,13 @@
         "packageExports": ["purejsimage/codecs/webp"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/webp.ts"]
       },
-      "gzipBytes": 87853,
+      "gzipBytes": 88372,
       "id": "codec-webp",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 243634,
+      "minifiedJsBytes": 244780,
       "name": "Core + WebP",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 73776
+      "brotliBytes": 74306
     },
     {
       "category": "purejsimage-entry",
@@ -1622,13 +1622,13 @@
         "packageExports": ["purejsimage/codecs/web"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/web.ts"]
       },
-      "gzipBytes": 318837,
+      "gzipBytes": 319331,
       "id": "codecs-web",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 839853,
+      "minifiedJsBytes": 840999,
       "name": "Core + common web codecs",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 260836
+      "brotliBytes": 261199
     },
     {
       "category": "purejsimage-entry",
@@ -1653,13 +1653,13 @@
         "packageExports": ["purejsimage/codecs/all"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/all.ts"]
       },
-      "gzipBytes": 589930,
+      "gzipBytes": 590403,
       "id": "codecs-all",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 1654694,
+      "minifiedJsBytes": 1655845,
       "name": "Core + all stable codecs",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 471264
+      "brotliBytes": 472124
     },
     {
       "category": "competitor",
@@ -1698,13 +1698,13 @@
       "entry": {
         "packageExports": ["purejsimage/codecs/all"]
       },
-      "gzipBytes": 589930,
+      "gzipBytes": 590403,
       "id": "purejsimage-all",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 1654694,
+      "minifiedJsBytes": 1655845,
       "name": "PureJsImage (all stable codecs)",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 471264
+      "brotliBytes": 472124
     },
     {
       "category": "competitor",
