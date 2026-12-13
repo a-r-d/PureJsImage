@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
 import { astroPlane } from '../src/scientific/astronomy/frame.ts'
 import { openFits } from '../src/scientific/readers/fits.ts'
-import { encodeFits } from '../src/scientific/writers/fits.ts'
+import { encodeFits, encodeFitsCompressed } from '../src/scientific/writers/fits.ts'
 import { encodeXisf } from '../src/scientific/writers/xisf.ts'
 
 async function save(page: Page) {
@@ -38,6 +38,32 @@ test('finds sources on a Hubble field, aligns simulated shifts, clips and export
   expect(sum).toBe(rejected)
   await page.setViewportSize({ width: 360, height: 750 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+})
+
+test('stacks lossless HCOMPRESS exposures from the local file picker', async ({ page }) => {
+  const inputs = await Promise.all(
+    [0, 1].map(async (offset) => {
+      const bytes = await encodeFitsCompressed({
+        dimensions: [8, 8],
+        values: Int16Array.from({ length: 64 }, (_, i) => i + offset),
+        compression: 'HCOMPRESS_1',
+      })
+      return {
+        name: `exposure-${offset}.fits.fz`,
+        mimeType: 'application/fits',
+        buffer: Buffer.from(bytes),
+      }
+    }),
+  )
+  await page.goto('/astronomy/stack/')
+  await page.locator('#stack-model').selectOption('none')
+  await page.locator('#stack-method').selectOption('mean')
+  await page.locator('#stack-files').setInputFiles(inputs)
+  await expect(page.locator('#stack-status')).toContainText('2 local frames')
+  const output = await save(page)
+  const source = astroPlane(await output.openImage(0))
+  const frame = await source.read({ x: 0, y: 0, width: 8, height: 8 })
+  expect(frame.data).toEqual(Float64Array.from({ length: 64 }, (_, i) => i + 0.5))
 })
 
 test('combines local FITS and XISF measurements without quantizing fractional means', async ({

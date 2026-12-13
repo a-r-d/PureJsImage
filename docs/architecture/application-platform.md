@@ -2477,6 +2477,10 @@ ordinary image roots independent of the opt-in astronomy code.
       [reference data](../../benchmark/astronomy/README.md).
 - [x] Keep SER video separate from microscopy SER and extend XISF and ASDF without
       asserting instrument calibration or full Roman compatibility.
+- [x] Reopen a single-channel FITS cutout with its frequency, rest frequency and
+      intensity unit. Check the [public example](../../examples/recipes/fits-channel.ts)
+      and verify compressed local uploads in the astronomy viewer and stacker in
+      Chromium, Firefox and WebKit.
 - [ ] Verify an actual Roman simulation end to end with GWCS and instrument metadata.
 - [ ] Generate HiPS surveys with bounded memory.
 

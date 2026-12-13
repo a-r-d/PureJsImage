@@ -48,6 +48,7 @@ for await (const block of dataset.readPlane(&#123;
   x: 50, y: 50, width: 2, height: 2,
 &#125;)) console.log(block.data)</code></pre>
 <h2 id="compression">Open compressed FITS files</h2>
+<p>The <a href="/astronomy/">viewer</a> includes the optional decoders for lossless HCOMPRESS and PLIO masks. For these in code, follow the <a href="/scientific/astronomy/#spectrum">source build instructions</a> and pass <code>openFits(bytes, &#123; tileDecoders: fitsTileDecoders &#125;)</code> with <code>fitsTileDecoders</code> from <code>purejsimage/scientific/astronomy</code>. Check <code>file.hdus</code> first. A compressed image often lives in HDU 1 after an empty primary HDU.</p>
 <p>A <code>.fits.gz</code> file wraps the whole observation in gzip. The reader must inflate it in memory before it can find a plane. A <code>.fits.fz</code> file commonly stores individual compressed tiles in a binary table. You can read a cutout by decoding just the tiles it touches. Check the header because filenames alone do not tell you how a file is stored.</p>
 <pre><code>import &#123; readFile &#125; from 'node:fs/promises'
 import &#123; openFits &#125; from 'purejsimage/scientific/readers/fits'
@@ -118,7 +119,7 @@ console.log(projection.skyToPixel(ra, dec)) // near (0, 0)</code></pre>
 <h2 id="limits">Native samples and limits</h2>
 <p>NAXIS1 maps to <code>x</code> and NAXIS2 to <code>y</code>. Use <code>axis-3</code>, <code>axis-4</code> and so on to select higher dimensions through the scientific registry. A 1D array has a synthetic height of one. For direct reads, use <code>openImage(index)</code> up to three dimensions or <code>openImageSlice(index, indices)</code> with one index per higher axis.</p>
 <p>BITPIX 8, 16, 32, 64, −32 and −64 are supported. Standard unsigned offsets preserve unsigned values. Other scaling and integer BLANK usually produce float64 samples. BITPIX 64 requires unscaled signed or standard unsigned values without BLANK. Read those with exact integer APIs. Converting them to ordinary JavaScript numbers can lose precision.</p>
-<p>To read lossless HCOMPRESS and PLIO masks, import <code>fitsTileDecoders</code> from <code>purejsimage/scientific/astronomy</code> and call <code>openFits(bytes, &#123; tileDecoders: fitsTileDecoders &#125;)</code>. Random groups and separate tile null masks are unsupported. The display pipeline maps a range to colors after reading the numeric values. Percentiles can be approximate when sampling is bounded.</p>
+<p>Random groups and separate tile null masks are unsupported. The display pipeline maps a range to colors after reading the numeric values. Percentiles can be approximate when sampling is bounded.</p>
 <h2>Official specification</h2><p><a href="https://fits.gsfc.nasa.gov/fits_standard.html">NASA/GSFC FITS Standard</a> · <a href="https://fits.gsfc.nasa.gov/fits_primer.html">FITS Primer</a> · <a href="https://fits.gsfc.nasa.gov/fits_samples.html">Official FITS samples</a></p>
 <p><a href="../">Scientific Raster Explorer</a> · <a href="../envi/">ENVI guide</a> · <a href="../gsf/">GSF guide</a> · <a href="../../api/#scientific">API</a> · <a href="../../tiff/">TIFF and OME-TIFF</a> · <a href="../../wsi/">Whole-slide viewer</a></p>
 </article></div></main></SiteLayout>

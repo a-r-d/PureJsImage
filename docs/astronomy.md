@@ -2,10 +2,31 @@
 
 ## Quick answer
 
-Build this branch with Node.js 24 and `npm run build`. Import
-`purejsimage/scientific/astronomy` for measurement and sky geometry. Register only
-the file readers you use. The same code works in a browser bundler. All measurements
-below operate on scalar samples. Display functions produce a separate buffer.
+Open [a Hubble image](https://purejsimage.com/astronomy/hubble/),
+[stack your exposures](https://purejsimage.com/astronomy/stack/) or
+[measure a spectrum](https://purejsimage.com/astronomy/cube/) in your browser.
+For code, use `purejsimage/scientific/astronomy` in a source build. It works in
+Node.js and browser bundlers. Measurements use the original samples. Display
+functions produce a separate buffer.
+
+## Try a FITS cube
+
+The astronomy processing module is unavailable in npm 0.22.0. From the root of
+this checkout, use Node.js 24 to run [the example](../examples/recipes/fits-channel.ts).
+It creates a tiny cube in memory, so you need no observation files.
+
+```sh
+npm ci
+npm run build
+node examples/recipes/fits-channel.ts
+```
+
+At pixel (1, 0) you should see 2, 6 and 10 K at 1420, 1420.5 and 1421 MHz.
+The script saves the middle channel as `channel.fits` in your working directory.
+It reopens the cutout and checks the value, coordinate, units, mask and checksums.
+To try a real cube, follow [Measure a spectrum](#measure-a-spectrum).
+
+## Choose a workflow
 
 | Task | Runnable example | What to check |
 | --- | --- | --- |
@@ -97,8 +118,10 @@ but unavailable sky gives NaN flux. A failed WCS transformation raises an error.
 
 ### Measure a spectrum
 
-Download the [L1448 sample](../benchmark/astronomy/README.md#l1448) or pass its URL
-to the browser loader. The original file supplies velocity in m/s and no brightness unit.
+Save the [L1448 sample](https://raw.githubusercontent.com/astropy/astropy-data/406636dfa28fbb3a844e9ff6440bc98692b8d6f8/l1448/l1448_13co.fits)
+as `l1448_13co.fits` in your working directory, or pass its URL to the browser
+loader. See the [sample checksum and reference results](../benchmark/astronomy/README.md#l1448).
+The original file supplies velocity in m/s and no brightness unit.
 
 ```ts
 import { openFits } from 'purejsimage/scientific/readers/fits'
@@ -114,7 +137,10 @@ const maps = await spectralMoments(cube, {
 console.log(point.coordinates[0], disk.areas[0], maps.moment0.data[0]) // 2528.19…, 28.27…, 2330.11…
 ```
 
-The FITS adapter accepts a separable linear spectral axis 3. For other storage provide
+Use `openImage` on a three-dimensional cube with a separable linear spectral axis 3.
+To keep a single channel and its coordinates, call `encodeFitsCutout` with
+`higherAxisIndices: [channel]`. A 2D `openImageSlice` result loses the channel axis.
+For other storage provide
 a `SpectralCube` with center and positive width per channel in a common unit. Channel
 ranges start at zero and exclude `end`. Aperture spectra sum valid fractional pixels
 without background subtraction. Read `areas` and `mask` alongside the flux.

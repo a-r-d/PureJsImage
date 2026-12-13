@@ -46,6 +46,7 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
     </section>
     <article>
       <h2>What the bars measure</h2>
+      <p><a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy-ser.md">Rank and stack frames from a SER file in TypeScript</a>.</p>
       <p>The height of a bar shows the mean squared difference between neighboring samples. More detail usually gives a higher score. Noise can also raise the score. Move <strong>Keep best</strong> to trade detail for noise reduction. Both views use the same linear display scale.</p>
       <p>The optional alignment matches a central patch to the sharpest frame using whole-pixel translations. It cannot correct local warping. The FITS download keeps the floating-point mean and the coverage count at each pixel.</p>
       <p>This demo uses the first 100 frames at most, up to 4 million pixels per frame. For color recordings it ranks all three channels and displays the green channel. Bayer frames retain the raw mosaic and move in two-pixel steps. If a 16-bit recording looks scrambled, try the other flag convention.</p>

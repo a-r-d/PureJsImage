@@ -1,4 +1,5 @@
 ---
+import channelExample from '../../../../examples/recipes/fits-channel.ts?raw'
 import AstronomyNav from '../../components/AstronomyNav.astro'
 import SiteLayout from '../../layouts/SiteLayout.astro'
 
@@ -72,21 +73,35 @@ try {
           <h2 id="quick-answer-title">Quick Answer</h2>
           <p>To see a file right away, <a href="/astronomy/">open the astronomy viewer</a>. It runs locally in your browser. For code, start with the task below. Each reader is a separate import. You can use the same scientific raster API in Node.js and browsers.</p>
           <ul>
+            <li><a href="#spectrum">Extract a spectrum and save a single FITS channel</a> with a small, self-contained example.</li>
             <li><a href="../fits/">Read or write FITS</a>, including how to open <code>.fits.gz</code> and tiled <code>.fits.fz</code> images.</li>
             <li><a href="/astronomy/tess/">Plot a light curve from a FITS table</a> with 20,076 TESS observations.</li>
             <li><a href="#arrays">Read a region of an XISF or ASDF image</a> with its original sample type.</li>
             <li><a href="#zarr">Read a spectrum from a Zarr cube</a> at one sky position.</li>
           </ul>
         </section>
-        <p>Run <code>npm install purejsimage@0.22.0</code> with Node.js 22 or newer. Save each example below as its own <code>.mjs</code> file.</p>
         <h2 id="processing">Process an observation</h2>
-        <p>Build the current branch for the new <code>purejsimage/scientific/astronomy</code> module. Use <code>astroPlane</code> to read one plane or region. A mask byte of zero means invalid. Use <code>createCelestialWcs</code> for sky coordinates and <code>mosaicSky</code> to combine exposures.</p>
+        <p>Try these tools in the browser without installing anything. Each uses numeric samples for calculations and a separate color image for display.</p>
         <ul>
           <li><a href="/astronomy/hubble/">Align three Hubble filters</a> and export a color PNG or scientific FITS.</li>
           <li><a href="/astronomy/stack/">Register and stack exposures</a> or <a href="/astronomy/planetary/">rank lunar video frames</a>.</li>
           <li><a href="/astronomy/cube/">Measure the L1448 spectrum</a> and <a href="/astronomy/sky/">browse a HiPS survey</a>.</li>
         </ul>
-        <p>See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy.md">workflow examples and numerical limits</a>.</p>
+        <p>For code, see <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy.md">workflow examples and numerical limits</a>.</p>
+        <h2 id="spectrum">Extract a spectrum and save one channel</h2>
+        <p><strong>Source build required.</strong> npm 0.22.0 includes basic FITS reading and writing. The processing module, XRADIO helper and new writers require the source build. With Node.js 24, run the following commands once from a terminal.</p>
+        <pre><code>{`git clone https://github.com/a-r-d/PureJsImage.git
+cd PureJsImage
+npm ci
+npm run build
+node examples/recipes/fits-channel.ts`}</code></pre>
+        <p>The example creates a small test cube with three frequencies. Pixel (1, 0) has values of 2, 6 and 10 K. The script writes <code>channel.fits</code> in the current directory, then verifies the middle sample (6 K at 1420.5 MHz) and both FITS checksums.</p>
+        <details>
+          <summary>View the full example</summary>
+          <pre><code>{channelExample}</code></pre>
+        </details>
+        <p>For your own cube, use <code>openImage</code> with a three-dimensional image and a linear spectral axis 3. Coordinates and channel indices start at zero. Check the returned mask before using a sample. A zero byte means the sample is invalid.</p>
+        <p>Next, <a href="/astronomy/cube/">try the L1448 observation</a> or <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy.md#measure-a-spectrum">extract an aperture spectrum in code</a>. Run the remaining examples from the same checkout so their sample files are available.</p>
         <h2 id="cutout">Make a FITS cutout and a color PNG</h2>
         <a href="/astronomy/#galaxy"><img src="/assets/readme/hubble-galaxy.jpg" width="696" height="472" alt="The spiral arms of the Whirlpool Galaxy. Open the three filters in the viewer." /></a>
         <p>Hubble recorded this field through three filters. In the <a href="/astronomy/#galaxy">viewer</a>, switch from RGB to the green channel to see the F555W measurements. The <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md">sample</a> was cropped, averaged and converted to 16 bits for display. Credit NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
@@ -102,7 +117,7 @@ try {
         <p><strong>XISF.</strong> The reader accepts real-valued Gray, RGB and CIELab images in monolithic XISF 1.0 files. It reads unsigned integers and 32- or 64-bit floats. Uncompressed attachments without a checksum allow region reads. Inline data, checksums and zlib, LZ4, LZ4HC or Zstandard compression can require a full block, up to 256 MiB each for stored and decoded data by default. Lower the cap with <code>createXisfReader(&#123; limits: &#123; maxBlockBytes: 16 * 1024 * 1024 &#125; &#125;)</code>. Use <code>encodeXisf</code> for monolithic output. External data and complex pixels are unsupported.</p>
         <h2 id="zarr">Read a spectrum at a sky position</h2>
         <p>For an XRADIO 1.4.0 sky image in schema 0.0.4 and Zarr v2, use <code>openXradioImage(context)</code> from <code>purejsimage/scientific/astronomy</code>. Pick a time, frequency and polarization to read the plane, validity mask and optional Gaussian beam.</p>
-        <p>Choose <code>purejsimage/astro-zarr</code> explicitly. A Zarr group can represent many things. This reader expects a named numeric array with labeled sky axes, such as the <a href="https://xradio.readthedocs.io/en/stable/image_data/schema.html">XRADIO</a> pair <code>l</code> and <code>m</code>. The example fixes polarization and position, then reads three frequencies from the sample’s float32 array.</p>
+        <p>For a labeled array, import <code>purejsimage/scientific/readers/astro-zarr</code> and select the reader ID <code>purejsimage/astro-zarr</code>. The example fixes polarization and position, then reads three frequencies from the sample’s float32 array.</p>
         <pre><code>{sky}</code></pre>
         <p>Point at <code>.zgroup</code> for Zarr v2 or <code>zarr.json</code> for v3. Keep the array directories and coordinate files together. Use <code>createAstroZarrReader(&#123; arrayPath: 'flux' &#125;)</code> for a variable other than <code>SKY</code>. The v3 fixture in <code>tests/fixtures/astro-zarr/equatorial.zarr</code> uses wavelength, declination and right ascension.</p>
         <p>One-dimensional coordinate vectors and units are available when present. Missing vectors give index coordinates. The reader skips flag masks and does not unpack scaled arrays, interpret CASA tables, transform sky frames or read complex visibilities. Use the <a href="/ome-zarr/">OME-Zarr viewer</a> for microscopy multiscales.</p>

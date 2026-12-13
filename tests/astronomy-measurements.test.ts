@@ -6,7 +6,9 @@ import {
   spectralMoments,
 } from '../src/scientific/astronomy/cube.ts'
 import { aperturePhotometry } from '../src/scientific/astronomy/photometry.ts'
+import { createSpectralAxis } from '../src/scientific/astronomy/wcs-spectral.ts'
 import { openFits } from '../src/scientific/formats/fits.ts'
+import { encodeFitsCutout } from '../src/scientific/formats/fits-cutout.ts'
 import { encodeFits } from '../src/scientific/formats/fits-writer.ts'
 
 it('matches Photutils 3.1.1 exact circular and annular photometry including masks and variance', () => {
@@ -99,6 +101,42 @@ it('retains negative values and accounts for descending channels, widths, masks 
   await expect(
     extractSpectrum(cube, { x: 0, y: 0 }, { signal: AbortSignal.abort() }),
   ).rejects.toThrow()
+})
+
+it('keeps the selected channel, rest frequency and units in a single-channel FITS cutout', async () => {
+  const input = await encodeFits({
+    dimensions: [2, 2, 3],
+    values: Float32Array.from({ length: 12 }, (_, i) => i),
+    header: {
+      CTYPE3: 'FREQ',
+      CUNIT3: 'Hz',
+      CRVAL3: 1_400_000_000,
+      CDELT3: -120,
+      CRPIX3: 1,
+      RESTFREQ: 1_420_405_751,
+      BUNIT: 'Jy/beam',
+    },
+  })
+  const cutout = await encodeFitsCutout(input, {
+    x: 1,
+    y: 0,
+    width: 1,
+    height: 2,
+    higherAxisIndices: [2],
+  })
+  const image = await (await openFits(cutout)).openImage(0)
+  expect(image.hdu.dimensions).toEqual([1, 2, 1])
+  expect(createSpectralAxis(image.hdu).restFrequencyHz).toBe(1_420_405_751)
+  const cube = fitsSpectralCube(image)
+  const spectrum = await extractSpectrum(cube, { x: 0, y: 1 })
+  expect(spectrum.coordinates).toEqual(Float64Array.of(1_399_999_760))
+  expect(spectrum.values).toEqual(Float64Array.of(11))
+  expect(spectrum.intensityUnit).toBe('Jy/beam')
+  expect((await spectralMoments(cube)).moment0.data).toEqual(Float64Array.of(1080, 1320))
+
+  // A 2D slice still has the original header, but no longer knows its channel index.
+  const slice = await (await openFits(input)).openImageSlice(0, [2])
+  expect(() => fitsSpectralCube(slice)).toThrow(/openImage/)
 })
 
 it('reads only the selected FITS region and spectral slab', async () => {

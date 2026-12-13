@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded } from '../../errors.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { FitsDataset } from '../formats/fits.ts'
 import {
   type AstroFrame,
@@ -22,8 +22,10 @@ export interface SpectralCube {
   channel(index: number): { center: number; width: number; source: AstroSource | AstroFrame }
 }
 
-/** Linear, separable axis 3 of one FITS image. Pass a slice for additional axis selections. */
+/** Linear, separable axis 3 of a FITS cube, including a single-channel cutout. */
 export function fitsSpectralCube(image: FitsDataset): SpectralCube {
+  if (image.hdu.dimensions.length !== 3)
+    throw unsupportedOperation('Use openImage on a 3D FITS cube. A 2D slice has no channel axis.')
   const axis = createSpectralAxis(image.hdu, 3)
   const intensityUnit = image.channels[0]?.unit
   return {
@@ -38,7 +40,11 @@ export function fitsSpectralCube(image: FitsDataset): SpectralCube {
       return {
         center: axis.pixelToWorld(index),
         width: Math.abs(axis.step),
-        source: astroPlane(image, { fixedIndices: [{ axisId: 'z', index }] }),
+        // The raster adapter omits singleton axes from the plane request.
+        source:
+          image.sizeZ === 1
+            ? astroPlane(image)
+            : astroPlane(image, { fixedIndices: [{ axisId: 'z', index }] }),
       }
     },
   }

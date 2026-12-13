@@ -54,6 +54,7 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
   </div>
   <aside>
     <h2>Reading the map</h2>
+    <p><a href="/scientific/astronomy/#spectrum">Extract a spectrum in Node.js</a> or <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy.md#measure-a-spectrum">calculate these maps from the same L1448 file</a>.</p>
     <p>Velocities use the optical convention in the local standard of rest (LSRK). Each bin spans 66.42361 m/s. This <a href="https://github.com/astropy/astropy-data/tree/gh-pages/l1448">Astropy example cube</a> has no brightness unit. The chart shows the sum of the samples inside the aperture, including partial pixels. A radius of zero selects one pixel.</p>
     <p>The highlighted range includes both endpoints. Maps include negative intensities, so noisy regions can have negative second moments or centroids outside the range. No continuum subtraction, clipping or beam correction is applied. Color limits use a sampled ZScale estimate. The exported FITS keeps the map values and spatial coordinates.</p>
   </aside>

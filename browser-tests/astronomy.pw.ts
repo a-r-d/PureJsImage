@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
 import sharp from 'sharp'
 import { openFits } from '../src/scientific/readers/fits.ts'
+import { encodeFitsCompressed } from '../src/scientific/writers/fits.ts'
 
 async function download(page: Page, format: 'PNG' | 'FITS') {
   const pending = page.waitForEvent('download')
@@ -110,6 +111,33 @@ test('opens gzip-wrapped Rice tiles, exports a selected plane and distinguishes 
   expect(requests).toEqual([])
 })
 
+test('opens lossless HCOMPRESS images and PLIO masks and exports their values', async ({
+  page,
+}) => {
+  await page.goto('/astronomy/')
+  await expect(page.locator('#sky-fits')).toBeEnabled()
+  for (const compression of ['HCOMPRESS_1', 'PLIO_1'] as const) {
+    const width = compression === 'HCOMPRESS_1' ? 9 : 11
+    const values = Int32Array.from({ length: width * 7 }, (_, i) =>
+      compression === 'HCOMPRESS_1' ? i - 40 : i % 3,
+    )
+    const bytes = await encodeFitsCompressed({ dimensions: [width, 7], values, compression })
+    await page.locator('#sky-file').setInputFiles({
+      name: 'field.fits.fz',
+      mimeType: 'application/fits',
+      buffer: Buffer.from(bytes),
+    })
+    await expect(page.locator('#sky-info')).toContainText(`${width} × 7`)
+    const saved = await download(page, 'FITS')
+    const hdu = (await openFits(saved)).hdus[0]
+    if (!hdu) throw new Error('Missing FITS export')
+    expect(hdu.dimensions).toEqual([width, 7])
+    expect(Array.from(values, (_, i) => saved.readDoubleBE(hdu.dataByteOffset + i * 8))).toEqual([
+      ...values,
+    ])
+  }
+})
+
 test('rejects invalid data and reads an ASDF cube and XISF components locally', async ({
   page,
 }) => {
@@ -173,6 +201,11 @@ test('keeps astronomy and FITS instructions in the reading column and code insid
       page.getByRole('navigation', { name: 'Astronomy' }).locator('a[aria-current="page"]'),
     ).toHaveCount(1)
     await page.setViewportSize({ width: 375, height: 800 })
+    if (guide === 'astronomy') {
+      await expect(article.locator('#spectrum')).toBeVisible()
+      await article.getByText('View the full example').click()
+      await expect(article.locator('details pre code')).toContainText('encodeFitsCutout')
+    }
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(375)

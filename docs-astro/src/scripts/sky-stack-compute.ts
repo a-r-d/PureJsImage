@@ -1,4 +1,5 @@
 import { luptonRgb, zScale } from '../../../src/scientific/astronomy/display.ts'
+import { fitsTileDecoders } from '../../../src/scientific/astronomy/fits-tiles.ts'
 import { type AstroFrame, astroPlane } from '../../../src/scientific/astronomy/frame.ts'
 import {
   alignedSource,
@@ -13,7 +14,11 @@ import { createXisfReader } from '../../../src/scientific/readers/xisf.ts'
 import { BlobSource } from '../../../src/source.ts'
 
 const readers = new ScientificReaderRegistry([
-  createFitsReader({ maxInputBytes: 32 * 1024 * 1024, maxDecodedBytes: 64 * 1024 * 1024 }),
+  createFitsReader({
+    maxInputBytes: 32 * 1024 * 1024,
+    maxDecodedBytes: 64 * 1024 * 1024,
+    tileDecoders: fitsTileDecoders,
+  }),
   createXisfReader({ limits: { maxBlockBytes: 32 * 1024 * 1024 } }),
 ])
 

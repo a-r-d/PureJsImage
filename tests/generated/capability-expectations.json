@@ -614,6 +614,8 @@
         "tests/astronomy-stack.test.ts",
         "tests/astronomy-measurements.test.ts",
         "tests/astronomy-display.test.ts",
+        "browser-tests/astronomy.pw.ts",
+        "browser-tests/astronomy-stack.pw.ts",
         "browser-tests/astronomy-workflows.pw.ts",
         "browser-tests/astronomy-formats.pw.ts",
         "browser-tests/scientific.pw.ts"

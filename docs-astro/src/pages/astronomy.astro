@@ -153,6 +153,7 @@ import '../styles/astronomy.css'
         </div>
         <div>
           <h2>Open your own observation</h2>
+          <p>This viewer includes Rice, gzip, lossless HCOMPRESS and PLIO mask decoders. <a href="/scientific/fits/#compression">Read compressed FITS files in JavaScript</a>.</p>
           <p>Choose a FITS image (including supported .fz and .gz files), an ASDF array or an XISF image. Switch the first extra axis or component. Other axes stay on the first plane. RGB assigns the first three planes to red, green and blue. This viewer can’t display 64-bit integers.</p>
           <p>This tab holds the selected planes in memory. A .gz file must fit in 128 MiB after decompression. The browser also needs space for temporary buffers. Each side can be up to 8,192 pixels. A single plane can have up to 4,194,304 pixels, or 2,097,152 in RGB.</p>
           <p>FITS exports keep the original array order and use 64-bit floats with a new header without sky coordinates. PNG exports include the full image at its original size.</p>

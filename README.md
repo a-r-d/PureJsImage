@@ -38,7 +38,8 @@ binaries, or resize a large JPEG without keeping every decoded pixel in memory.
 
 **Try it with Hubble data.** Switch filters on the [Whirlpool Galaxy](https://purejsimage.com/astronomy/#galaxy)
 or change the colors of the [Pillars of Creation](https://purejsimage.com/astronomy/#nebula).
-PureJsImage renders both from FITS files in your browser.
+You can also [align three Hubble exposures](https://purejsimage.com/astronomy/hubble/)
+or [extract a spectrum from a FITS cube](docs/astronomy.md#try-a-fits-cube).
 
 Hubble images by NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA),
 and by Jeff Hester, Paul Scowen (ASU) and NASA/ESA. Cropped and color mapped.
@@ -1005,10 +1006,11 @@ reads and file ranges. Use it to see which parts of a large source an operation 
 
 ## Scientific datasets
 
-On the current branch, import [astronomy workflows](docs/astronomy.md) from
-`purejsimage/scientific/astronomy`. Align Hubble filters, calibrate and stack exposures,
-measure a star or extract a spectrum from selected regions. FITS, XISF and ASDF writers
-have separate imports. See the [validation and performance report](benchmark/astronomy/README.md).
+**Astronomy processing (source build).** [Stack exposures](https://purejsimage.com/astronomy/stack/),
+[measure a star](docs/astronomy.md#measure-a-star) or [explore the L1448 cloud](https://purejsimage.com/astronomy/cube/).
+The [runnable FITS example](docs/astronomy.md#try-a-fits-cube) uses
+`purejsimage/scientific/astronomy`, which is absent from npm 0.22.0.
+See the [validation and performance report](benchmark/astronomy/README.md).
 
 [Explore Hubble images](https://purejsimage.com/astronomy/) or
 [plot a planet transit](https://purejsimage.com/astronomy/tess/) from a real TESS table.
