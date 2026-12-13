@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
+import { astroPlane, createCelestialWcs } from '../src/scientific/astronomy/index.ts'
 import { openFits } from '../src/scientific/formats/fits.ts'
+import { encodeFits, verifyFitsChecksums } from '../src/scientific/writers/fits.ts'
 
 type Astronomy = typeof import('purejsimage/scientific/astronomy') &
   typeof import('purejsimage/scientific/writers/fits') &
@@ -193,4 +195,103 @@ test('explore an independently verified L1448 spectrum and save an integrated FI
       7,
     )
   }
+})
+
+test('opens local HDUs, selects polarization and rescales a descending frequency axis before export', async ({
+  page,
+}) => {
+  const sky = {
+    CTYPE1: 'RA---TAN',
+    CTYPE2: 'DEC--TAN',
+    CRVAL1: 40,
+    CRVAL2: 30,
+    CRPIX1: 2,
+    CRPIX2: 2,
+    CDELT1: -0.001,
+    CDELT2: 0.001,
+  }
+  const bytes = await encodeFits({
+    dimensions: [2, 2, 1],
+    values: Float32Array.of(1, 2, 3, 4),
+    header: { CTYPE3: 'WAVE', CUNIT3: 'nm', CRPIX3: 1, CRVAL3: 470, CDELT3: 1 },
+    extensions: [
+      {
+        dimensions: [3, 2, 2, 3],
+        values: Float32Array.from({ length: 36 }, (_, i) => i),
+        header: {
+          ...sky,
+          EXTNAME: 'SCI',
+          CTYPE3: 'STOKES',
+          CTYPE4: 'FREQ',
+          CUNIT4: 'MHz',
+          CRVAL4: 1400,
+          CRPIX4: 1,
+          CDELT4: -2,
+          BUNIT: 'K',
+        },
+      },
+    ],
+  })
+  await page.route('https://raw.githubusercontent.com/**', (route) => route.abort())
+  await page.goto('/astronomy/cube/')
+  await page
+    .locator('#local')
+    .setInputFiles({ name: 'radio.fits', mimeType: 'application/fits', buffer: Buffer.from(bytes) })
+  await expect(page.locator('#velocity')).toContainText('470 nm')
+  await expect(page.locator('#fixed')).toBeHidden()
+  await expect(page.locator('#status')).toContainText('Export without sky')
+  await page.locator('#hdu').selectOption('1')
+  await expect(page.locator('#velocity')).toContainText('1398 MHz')
+  await expect(page.locator('#fixed')).toBeVisible()
+  await page.locator('#fixed').fill('1')
+  await page.locator('#fixed').press('Tab')
+  await expect(page.locator('#pixel')).toContainText('22.0000 K')
+  await page.locator('#unit').selectOption('GHz')
+  await expect(page.locator('#velocity')).toContainText('1.398 GHz')
+  await page.locator('#mode').selectOption('moment0')
+  await expect(page.locator('#pixel')).toContainText('0.132000 K GHz')
+  const pending = page.waitForEvent('download')
+  await page.locator('#save').click()
+  const saved = await readFile(await (await pending).path())
+  expect(await verifyFitsChecksums(saved)).toEqual([
+    { hdu: 0, checksum: 'valid', datasum: 'valid' },
+  ])
+  const image = await (await openFits(saved)).openImage(0)
+  expect(image.hdu.dimensions).toEqual([3, 2])
+  expect(image.channels[0]?.unit).toBe('K GHz')
+  expect(createCelestialWcs(image.hdu).pixelToSky(1, 1).lon).toBeCloseTo(40, 9)
+  expect((await astroPlane(image).read({ x: 1, y: 1, width: 1, height: 1 })).data[0]).toBeCloseTo(
+    0.132,
+    10,
+  )
+  await page.setViewportSize({ width: 360, height: 740 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  await page.locator('#local').setInputFiles({
+    name: 'other.fits',
+    mimeType: 'application/fits',
+    buffer: Buffer.from(await encodeFits({ dimensions: [2, 2], values: new Uint8Array(4) })),
+  })
+  await expect(page.locator('#status')).toContainText('three or four axes')
+  await expect(page.locator('#save')).toBeDisabled()
+  await expect(page.locator('#pixel')).toBeEmpty()
+})
+
+test('handles a spectral axis stored along rows and a missing channel', async ({ page }) => {
+  const bytes = await encodeFits({
+    dimensions: [3, 2, 2],
+    values: Float32Array.from({ length: 12 }, (_, i) => (i === 10 ? NaN : i)),
+    header: { CTYPE1: 'VRAD', CRPIX1: 1, CRVAL1: 0, CDELT1: 1000, CUNIT1: 'm/s', BUNIT: 'K' },
+  })
+  await page.route('https://raw.githubusercontent.com/**', (route) => route.abort())
+  await page.goto('/astronomy/cube/')
+  await page
+    .locator('#local')
+    .setInputFiles({ name: 'line.fits', mimeType: 'application/fits', buffer: Buffer.from(bytes) })
+  await expect(page.locator('#pixel')).toContainText('No data')
+  await page.locator('#unit').selectOption('km/s')
+  await page.locator('#channel').fill('2')
+  await expect(page.locator('#velocity')).toContainText('2 km/s')
+  await expect(page.locator('#pixel')).toContainText('11.0000 K')
+  await page.locator('#mode').selectOption('moment0')
+  await expect(page.locator('#pixel')).toContainText('20.0000 K km/s')
 })

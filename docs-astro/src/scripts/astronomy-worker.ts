@@ -5,10 +5,6 @@ import {
   type ScientificDataset,
   supportsScientificPlaneRead,
 } from '../../../src/scientific/dataset.ts'
-import {
-  createFitsTanProjection,
-  type FitsTanProjection,
-} from '../../../src/scientific/formats/fits-tan.ts'
 import { encodeFits } from '../../../src/scientific/formats/fits-writer.ts'
 import { resolveNumericTileSource } from '../../../src/scientific/numeric-tile.ts'
 import { scientificPaletteTable } from '../../../src/scientific/palettes.ts'
@@ -27,6 +23,7 @@ import {
   type SkyRequest,
   spiralArm,
 } from './astronomy-types.ts'
+import { fitsHeaderFor, readSkyGrid } from './sky-grid.ts'
 import { isDedicatedWorkerMessage } from './worker-message.ts'
 
 const readers = new ScientificReaderRegistry([
@@ -48,33 +45,13 @@ interface Selection {
   layer: number
   values: Float64Array
   samples: Float64Array[]
-  projection: FitsTanProjection | undefined
+  grid: ReturnType<typeof readSkyGrid>
 }
 
 let source: ScientificDocument | undefined
 const catalog: SkyImage[] = []
 let selection: Selection | undefined
 let display: Display | undefined
-
-function projectionFor(dataset: ScientificDataset) {
-  const header = dataset.descriptor.metadata?.['purejsimage:fits']
-  if (!header || typeof header !== 'object' || !('cards' in header)) return
-  const cards: unknown = header.cards
-  if (
-    !Array.isArray(cards) ||
-    !cards.every(
-      (card: unknown): card is { keyword: string } =>
-        !!card && typeof card === 'object' && 'keyword' in card && typeof card.keyword === 'string',
-    )
-  )
-    return
-  try {
-    return createFitsTanProjection({ cards })
-  } catch {
-    // A missing, unsupported, or invalid projection does not invalidate image data.
-    return
-  }
-}
 
 async function open(file: File) {
   if (file.size > 64 * 1024 * 1024) throw new Error('Choose a file up to 64 MiB.')
@@ -221,7 +198,14 @@ async function readSelection(settings: Display): Promise<Selection> {
     if (!together) await readBands(opened, plane, count === 1 ? layer : i, image, 1, arm)
     samples.push(distribution(plane))
   }
-  return { image, arm, layer, values, samples, projection: projectionFor(opened) }
+  return {
+    image,
+    arm,
+    layer,
+    values,
+    samples,
+    grid: readSkyGrid(fitsHeaderFor(opened), arm ? spiralArm : undefined),
+  }
 }
 
 // Resolve the stretch once per display change, outside the pixel loop.
@@ -296,8 +280,15 @@ async function save(active: Selection, settings: Display, format: 'png' | 'fits'
   const bytes = await encodeFits({
     dimensions: active.layer === -1 ? [width, height, 3] : [width, height],
     values: active.values,
+    checksum: true,
+    history: [
+      active.grid ? 'Retains primary sky grid.' : 'No supported sky grid.',
+      active.arm ? 'Crop from zero-based x=259 y=243.' : 'Full spatial plane.',
+      active.layer < 0 ? 'First three bands.' : `Zero-based plane ${active.layer}`,
+    ],
     header: {
       ORIGIN: 'PureJsImage',
+      ...active.grid?.cards,
       ...(/^[A-Za-z0-9 ./^()*_-]{1,60}$/u.test(unit) ? { BUNIT: unit } : {}),
     },
   })
@@ -363,10 +354,11 @@ self.addEventListener('message', async (event: MessageEvent<unknown>) => {
         )
         let sky: { ra: number; dec: number } | undefined
         try {
-          sky = selection.projection?.pixelToSky(
-            x + (selection.arm ? spiralArm.x : 0),
-            y + (selection.arm ? spiralArm.y : 0),
-          )
+          const wcs = selection.grid?.wcs
+          if (wcs && wcs.frame !== 'Galactic') {
+            const position = wcs.pixelToSky(x, y)
+            sky = { ra: position.lon, dec: position.lat }
+          }
         } catch {
           // A bad coordinate transform should leave the pixel probe available.
         }

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
 import sharp from 'sharp'
+import { createCelestialWcs } from '../src/scientific/astronomy/wcs.ts'
 import { openFits } from '../src/scientific/readers/fits.ts'
 import { encodeFitsCompressed } from '../src/scientific/writers/fits.ts'
 
@@ -67,6 +68,12 @@ test('guides a spiral arm cutout from RGB to blue and exports the same FITS samp
   const bytes = await download(page, 'FITS')
   const { hdus } = await openFits(bytes)
   expect(hdus[0]).toMatchObject({ dimensions: [288, 196], bitpix: -64 })
+  const sky = createCelestialWcs((await (await openFits(bytes)).openImage(0)).hdu).pixelToSky(
+    144,
+    97,
+  )
+  expect(sky.lon).toBeCloseTo(202.50243, 5)
+  expect(sky.lat).toBeCloseTo(47.22418, 5)
   expect(bytes.readDoubleBE((hdus[0]?.dataByteOffset ?? 0) + (97 * 288 + 144) * 8)).toBe(938)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await page.getByRole('button', { name: 'Full galaxy' }).click()
@@ -205,6 +212,16 @@ test('keeps astronomy and FITS instructions in the reading column and code insid
       await expect(article.locator('#spectrum')).toBeVisible()
       await article.getByText('View the full example').click()
       await expect(article.locator('details pre code')).toContainText('encodeFitsCutout')
+    }
+    const examples = article.locator('pre')
+    await expect(examples).toHaveCount(6)
+    await expect(article.getByRole('button', { name: /^Copy / })).toHaveCount(6)
+    for (const example of await examples.all()) {
+      const colors = await example
+        .locator('code span')
+        .evaluateAll((tokens) => new Set(tokens.map((token) => getComputedStyle(token).color)).size)
+      expect(colors).toBeGreaterThan(1)
+      expect(await example.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
     }
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))

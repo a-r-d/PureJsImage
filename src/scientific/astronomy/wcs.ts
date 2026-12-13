@@ -264,3 +264,30 @@ export const createCelestialWcs = (
     },
   })
 }
+
+/** Primary sky coordinates for a 2D product on this grid. The optional origin
+ * is the zero-based lower-index corner of an unscaled crop. Excludes other
+ * axes, alternate solutions, detector calibration and observation metadata. */
+export function celestialFitsHeader(
+  header: WcsHeader,
+  origin = { x: 0, y: 0 },
+): Record<string, string | number> {
+  createCelestialWcs(header)
+  if (!Number.isSafeInteger(origin.x) || !Number.isSafeInteger(origin.y))
+    throw invalidInput('Expected an integer sky grid origin')
+  const result: Record<string, string | number> = { WCSAXES: 2 }
+  for (const { keyword, value } of header.cards) {
+    if (
+      !/^(?:C(?:TYPE|UNIT|RVAL|RPIX|DELT)[12]|LONPOLE|LATPOLE|RADESYS|RADECSYS|EQUINOX|(?:PC|CD)[12]_[12]|PV[12]_\d+|(?:A|B|AP|BP)_(?:ORDER|DMAX|\d+_\d+))$/u.test(
+        keyword,
+      )
+    )
+      continue
+    if (typeof value !== 'number' && typeof value !== 'string')
+      throw invalidInput('Invalid celestial FITS card')
+    result[keyword] = value
+  }
+  result.CRPIX1 = finite(result.CRPIX1, 'CRPIX1') - origin.x
+  result.CRPIX2 = finite(result.CRPIX2, 'CRPIX2') - origin.y
+  return result
+}

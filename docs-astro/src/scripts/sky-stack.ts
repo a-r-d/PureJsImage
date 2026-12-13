@@ -45,6 +45,7 @@ export function startSkyStack() {
   const status = element('status')
   const stop = element('stop')
   let selection: File[] = []
+  let tess = location.hash === '#tess'
   let worker: Worker | undefined
   let result: StackView | undefined
 
@@ -65,12 +66,37 @@ export function startSkyStack() {
       }
     }
     const fit = frame.registration
+    const check = frame.check
     element('caption').textContent = frame.name
     element('index').textContent = `${index + 1} / ${exposures.length}`
     element('count').textContent = String(frame.stars.length)
-    element('rms').textContent = fit ? `${fit.rms.toFixed(2)} px` : index ? 'Skipped' : 'Reference'
+    element('rms').textContent = check
+      ? `${check.rms.toFixed(2)} px`
+      : fit
+        ? `${fit.rms.toFixed(2)} px`
+        : index
+          ? 'Skipped'
+          : 'Reference'
     element('noise').textContent = `${noise(frame.noise)} → ${noise(result.noise)}`
-    if (fit) {
+    if (check) {
+      const label =
+        check.method === 'wcs'
+          ? 'Sky coordinates (WCS)'
+          : check.method === 'unchanged'
+            ? 'Original grid'
+            : check.method === 'translation'
+              ? 'Translation'
+              : 'Rotation and scale'
+      element('fit').textContent =
+        label +
+        ' · ' +
+        check.matches +
+        ' of ' +
+        check.checked +
+        (check.method === 'wcs' ? ' projected stars' : ' held-out stars') +
+        ' within 1 px of frame 1' +
+        (fit ? ` · ${fit.inliers} fit matches to frame 1` : '')
+    } else if (fit) {
       const { a, b, c, d, tx, ty } = fit.transform
       const matrix = [a, b, c, d].map((v) => v.toFixed(3))
       element('fit').textContent =
@@ -120,6 +146,7 @@ export function startSkyStack() {
     const registration = model.value
     const combination = method.value
     if (
+      registration !== 'auto' &&
       registration !== 'none' &&
       registration !== 'translation' &&
       registration !== 'similarity' &&
@@ -145,7 +172,13 @@ export function startSkyStack() {
         } else if (reply.kind === 'result') {
           result = reply.result
           const { width, height, exposures, bytes } = result
-          status.textContent = `${exposures.length} ${selection.length ? 'local' : 'simulated'} frames · ${width} × ${height} · ${method.selectedOptions[0]?.textContent ?? ''}`
+          status.textContent = `${exposures.length} ${selection.length ? 'local' : tess ? 'TESS' : 'simulated'} frames · ${width} × ${height} · ${method.selectedOptions[0]?.textContent ?? ''}`
+          status.textContent +=
+            ' · ' +
+            (result.grid ? `${result.grid} sky grid` : 'No sky grid') +
+            ' · ' +
+            (result.unit || 'Unit unknown') +
+            ` · ${result.fullCoverage.toFixed(1)}% of pixels used every frame`
           stop.hidden = true
           save.disabled = false
           view.disabled = false
@@ -161,7 +194,12 @@ export function startSkyStack() {
         if (worker === current)
           cancel('The worker could not process these images. Try smaller cutouts.', true)
       }
-      const request: StackRequest = { files: selection, model: registration, method: combination }
+      const request: StackRequest = {
+        files: selection,
+        tess,
+        model: registration,
+        method: combination,
+      }
       current.postMessage(request)
     } catch {
       cancel('Enable browser workers to process the frames.', true)
@@ -176,19 +214,23 @@ export function startSkyStack() {
       cancel('Choose 2 to 12 files.', true)
       return
     }
+    tess = false
     selection = selected
     picker.value = '2'
     run()
   })
-  element('sample').addEventListener('click', () => {
+  function example(real: boolean) {
+    tess = real
     selection = []
-    model.value = 'translation'
+    model.value = 'auto'
     method.value = 'sigma-clipped'
     marks.checked = false
     picker.max = '7'
     picker.value = '3'
     run()
-  })
+  }
+  element('sample').addEventListener('click', () => example(false))
+  element('tess').addEventListener('click', () => example(true))
   save.addEventListener('click', () => {
     save.disabled = true
     worker?.postMessage('save')

@@ -2481,6 +2481,13 @@ ordinary image roots independent of the opt-in astronomy code.
       intensity unit. Check the [public example](../../examples/recipes/fits-channel.ts)
       and verify compressed local uploads in the astronomy viewer and stacker in
       Chromium, Firefox and WebKit.
+- [x] Check automatic alignment with and without the [TESS sky coordinates](../../benchmark/astronomy/TESS.md#seven-exposures-of-the-same-field).
+      Keep the reference WCS in stacked measurements, count maps and cropped viewer exports.
+      Verify FITS checksums, positions and a real seven-exposure stack.
+- [x] Open local 3D and 4D FITS cubes in the browser. Select an image, linear spectral
+      axis, extra index and units. Verify missing channels, integrated maps, descending
+      coordinates and exports in Chromium, Firefox and WebKit. Omit sky cards when
+      the retained spatial grid is unavailable or unsupported.
 - [ ] Verify an actual Roman simulation end to end with GWCS and instrument metadata.
 - [ ] Generate HiPS surveys with bounded memory.
 

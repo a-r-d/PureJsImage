@@ -2,7 +2,78 @@
 
 ## Quick Answer
 
-Use `astroPlane` to select a scalar image. Calibrate the measurements, register a set of bright sources, then combine matching pixels. All processing runs locally. The separate `purejsimage/scientific/astronomy` entry point in this branch works in Node.js and modern browsers. It adds no runtime dependencies.
+[Stack seven TESS exposures in your browser](https://purejsimage.com/astronomy/stack/#tess) or
+open your own calibrated FITS or XISF images. The first exposure sets the grid. Check
+how many stars agree, then save the combined measurements and three sample-count maps.
+
+## Stack seven TESS exposures
+
+These are seven different observations of the same stars. The telescope tracked the
+field closely. To make the offsets easy to see, we started the first crop at
+pixel (920, 880), then added 3 to x and subtracted 2 from y for each new crop.
+Both coordinates start at zero.
+
+1. Open **Real TESS exposures** in the [stacker](https://purejsimage.com/astronomy/stack/#tess).
+   Leave **Auto** and the 2.3σ clipped mean selected. The seven cutouts total 1.94 MB.
+2. Select frame 2. Of the 116 detected sources projected into the reference image,
+   114 should have a match within one pixel. The root mean square (RMS) separation
+   of those matches is about 0.06 pixel. A small RMS with very few matches is weak evidence.
+3. Turn on **Rejected pixels**. The clipped mean drops 55 samples. A rejected sample
+   might be a defect or a real change in brightness. Switch to **Mean** to see what
+   clipping removes. Return to the clipped mean before saving.
+4. Choose **Save stack as FITS**. The primary image contains floating-point rates
+   in electrons/s. The three extensions count accepted, rejected and invalid
+   samples at each pixel. They should add up to seven everywhere. All seven
+   exposures contributed at 88.5% of pixels. Check coverage near the edges.
+
+### Reproduce the result with Node.js 24
+
+Use a source checkout. npm 0.22.0 lacks the astronomy processing module.
+Run these commands from the repository root, choosing a new output directory.
+
+```sh
+npm ci
+npm run build
+node examples/recipes/tess-stack.ts tess-run
+```
+
+The [script](../examples/recipes/tess-stack.ts) requests parts of the calibrated
+[NASA TESS images](https://registry.opendata.aws/mast-tess/) over HTTP. It read
+25,690,119 bytes in our run. It checks each crop against a pinned hash and writes
+the seven inputs and `tess-run/stack.fits`. It then reopens the stack and verifies
+the samples, checksums and reference position. To use the same crops without
+contacting the archive, run `node examples/recipes/tess-stack.ts local-run --offline`.
+
+[Observation IDs, coordinates and validation](../benchmark/astronomy/TESS.md#seven-exposures-of-the-same-field)
+
+### Decide whether to accept the alignment
+
+Pass `autoAlignExposure(moving, reference)` a source, a catalog of stars ordered by
+brightness and, when available, a celestial WCS for each exposure. Use the returned
+`source` with `stackFrames` or `stackTiles`. The returned `method`, `checked`,
+`matches` and `rms` explain the choice.
+
+- With two sky grids, the function projects up to 128 moving stars onto the first
+  image and checks those inside the field. If too few agree it stops. Check
+  the sky field, filter and headers before trying a manual fit.
+- Without a pair of sky grids it holds out the faintest third of the moving
+  catalog. It compares the unchanged grid, translation and rotation with scale.
+  Each check star needs a distinct target within one pixel. All three choices
+  exclude targets already matched to the brighter stars.
+- A check needs at least three matches and at least 20% of the tested stars.
+  Each unmatched star contributes one squared pixel to the comparison. A more
+  complex fit must improve mean squared error by more than 0.01 squared pixel.
+  RMS reports only the matched stars. Inspect the matches in crowded fields.
+
+The stacker uses bilinear interpolation for surface brightness. It assumes the
+same bandpass and comparable calibration. For integrated flux, see
+[area reprojection](astronomy-reprojection.md). To save the reference grid in
+code, pass `celestialFitsHeader(referenceHdu)` to each output image on that grid.
+For a simple crop, pass its zero-based origin as the second argument. This
+helper excludes detector calibration, unrelated axes and alternate solutions.
+If you rescale or rotate the output grid, supply its actual coordinates instead.
+
+## Calibrate your own frames
 
 Try the [stacking demo](https://purejsimage.com/astronomy/stack/) in the site build. For a small numerical check, build the package with `npm run build`, then save this as a .ts file and run it with Node.js 24 in the checkout or in a browser bundler pointed at this build.
 

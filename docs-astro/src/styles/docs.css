@@ -254,47 +254,6 @@
   padding: 4px 10px;
   background: var(--surface);
 }
-.doc-example {
-  margin-top: 18px;
-  min-width: 0;
-}
-.doc-example .code-window {
-  background: #24292e;
-  border: none;
-  border-radius: 12px;
-  box-shadow: none;
-  overflow: hidden;
-}
-.doc-example .window-bar {
-  border-radius: 0;
-  background: #1c2127;
-  min-height: 44px;
-  padding: 0 72px 0 18px;
-}
-.doc-example .window-title {
-  color: #c6cdd7;
-  margin: 0;
-}
-.doc-example .code-copy {
-  background: #30373e;
-  color: white;
-  top: 8px;
-}
-.doc-example .code-window pre {
-  padding: 18px 20px;
-  border-radius: 0;
-  line-height: 1.6;
-  font-size: 0.835rem;
-}
-.doc-example .doc-result {
-  margin: 14px 0;
-  color: var(--text-soft);
-  font-size: 0.95rem;
-}
-.doc-example .doc-result strong {
-  color: var(--text);
-  margin-right: 0.35rem;
-}
 .doc-links {
   list-style: none;
   padding: 0;
@@ -507,10 +466,6 @@
   }
   .doc-text header .doc-lede {
     font-size: 1.04rem;
-  }
-  .doc-example .code-window pre {
-    padding: 15px;
-    font-size: 0.8rem;
   }
   .doc-next a {
     padding: 12px;

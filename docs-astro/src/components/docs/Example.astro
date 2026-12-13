@@ -6,15 +6,89 @@ interface Props {
   code: string
   expected?: string
   id: string
+  lang?: 'js' | 'ts' | 'bash'
   label: string
 }
-const { code, expected, id, label } = Astro.props
+const { code, expected, id, label, lang = 'js' } = Astro.props
 ---
 <div class="doc-example">
   <div class="code-window">
-    <div class="window-bar"><span class="window-title">{label}</span></div>
-    <button type="button" class="code-copy" data-copy={id} aria-label={`Copy ${label}`}>Copy</button>
-    <Code id={id} code={code.trim()} lang="js" theme="github-dark" />
+    <div class="window-bar">
+      <span class="window-title">{label}</span>
+      <button type="button" class="code-copy" data-copy={id} aria-label={`Copy ${label}`}>Copy</button>
+    </div>
+    <Code id={id} code={code.trim()} lang={lang} theme="github-dark-default" />
   </div>
   {expected && <p class="doc-result"><strong>Result</strong> <Inline text={expected} /></p>}
 </div>
+
+<style>
+  .doc-example {
+    margin-top: 18px;
+    min-width: 0;
+  }
+  .doc-example .code-window {
+    background: #0d1117;
+    border: none;
+    border-radius: 12px;
+    box-shadow: none;
+    overflow: hidden;
+  }
+  .doc-example .window-bar {
+    border-radius: 0;
+    background: #161b22;
+    min-height: 44px;
+    justify-content: space-between;
+    padding: 6px 10px 6px 18px;
+  }
+  .doc-example .window-title {
+    color: #c6cdd7;
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+    margin: 0;
+  }
+  .doc-example .code-copy {
+    position: static;
+    background: #30373e;
+    color: white;
+    font-size: 0.75rem;
+  }
+  .doc-example .code-copy:hover {
+    background: #434c56;
+  }
+  .doc-example .code-window :global(pre) {
+    padding: 18px 20px;
+    border-radius: 0;
+    line-height: 1.6;
+    font-size: 0.835rem;
+  }
+  .doc-example .doc-result {
+    margin: 14px 0;
+    color: var(--text-soft);
+    font-size: 0.95rem;
+  }
+  .doc-example .doc-result strong {
+    color: var(--text);
+    margin-right: 0.35rem;
+  }
+
+  /* Indent wrapped lines without adding spaces to the copied source. */
+  :global(.content) .doc-example :global(.line) {
+    display: inline-block;
+    width: 100%;
+    padding-left: 2ch;
+    text-indent: -2ch;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  /* Allow a break between tokens before splitting a long name or string. */
+  :global(.content) .doc-example :global(.line > span)::before {
+    content: '\200b';
+  }
+  @media (max-width: 840px) {
+    .doc-example .code-window :global(pre) {
+      padding: 15px;
+      font-size: 0.8rem;
+    }
+  }
+</style>

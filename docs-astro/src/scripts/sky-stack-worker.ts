@@ -1,9 +1,8 @@
-import type { StackedFrame } from '../../../src/scientific/astronomy/stack.ts'
 import { encodeFits } from '../../../src/scientific/writers/fits.ts'
 import { runStack, type StackReply, type StackRequest } from './sky-stack-compute.ts'
 import { isDedicatedWorkerMessage } from './worker-message.ts'
 
-let output: StackedFrame | undefined
+let output: Awaited<ReturnType<typeof runStack>>['output'] | undefined
 const send = (reply: StackReply, transfer: ArrayBuffer[] = []) =>
   self.postMessage(reply, { transfer })
 self.onmessage = async (event: MessageEvent<StackRequest | 'save'>) => {
@@ -11,24 +10,14 @@ self.onmessage = async (event: MessageEvent<StackRequest | 'save'>) => {
   try {
     if (event.data === 'save') {
       if (!output) throw new Error('No stack available.')
-      const dimensions = [output.width, output.height]
-      const file = await encodeFits({
-        dimensions,
-        values: output.data,
-        history: ['PureJsImage stack. No WCS or instrument calibration supplied.'],
-        extensions: [
-          { dimensions, values: output.coverage, header: { EXTNAME: 'COVERAGE' } },
-          { dimensions, values: output.rejected, header: { EXTNAME: 'REJECTED' } },
-          { dimensions, values: output.invalid, header: { EXTNAME: 'INVALID' } },
-        ],
-      })
+      const file = await encodeFits(output)
       send({ kind: 'file', file }, [file.buffer])
       return
     }
-    const { result, stack } = await runStack(event.data, (message) =>
+    const { result, output: product } = await runStack(event.data, (message) =>
       send({ kind: 'progress', message }),
     )
-    output = stack
+    output = product
     send({ kind: 'result', result }, [
       result.rgba.buffer,
       result.rejected.buffer,

@@ -1,6 +1,7 @@
 ---
 import channelExample from '../../../../examples/recipes/fits-channel.ts?raw'
 import AstronomyNav from '../../components/AstronomyNav.astro'
+import Example from '../../components/docs/Example.astro'
 import SiteLayout from '../../layouts/SiteLayout.astro'
 
 const arrays = `import { createScientificLibrary } from 'purejsimage/scientific'
@@ -73,6 +74,7 @@ try {
           <h2 id="quick-answer-title">Quick Answer</h2>
           <p>To see a file right away, <a href="/astronomy/">open the astronomy viewer</a>. It runs locally in your browser. For code, start with the task below. Each reader is a separate import. You can use the same scientific raster API in Node.js and browsers.</p>
           <ul>
+            <li><a href="#stack">Align seven TESS exposures</a> and check the result against the sky coordinates.</li>
             <li><a href="#spectrum">Extract a spectrum and save a single FITS channel</a> with a small, self-contained example.</li>
             <li><a href="../fits/">Read or write FITS</a>, including how to open <code>.fits.gz</code> and tiled <code>.fits.fz</code> images.</li>
             <li><a href="/astronomy/tess/">Plot a light curve from a FITS table</a> with 20,076 TESS observations.</li>
@@ -85,32 +87,37 @@ try {
         <ul>
           <li><a href="/astronomy/hubble/">Align three Hubble filters</a> and export a color PNG or scientific FITS.</li>
           <li><a href="/astronomy/stack/">Register and stack exposures</a> or <a href="/astronomy/planetary/">rank lunar video frames</a>.</li>
-          <li><a href="/astronomy/cube/">Measure the L1448 spectrum</a> and <a href="/astronomy/sky/">browse a HiPS survey</a>.</li>
+          <li><a href="/astronomy/cube/">Open your FITS cube or measure the L1448 spectrum</a> and <a href="/astronomy/sky/">browse a HiPS survey</a>.</li>
         </ul>
         <p>For code, see <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy.md">workflow examples and numerical limits</a>.</p>
         <h2 id="spectrum">Extract a spectrum and save one channel</h2>
         <p><strong>Source build required.</strong> npm 0.22.0 includes basic FITS reading and writing. The processing module, XRADIO helper and new writers require the source build. With Node.js 24, run the following commands once from a terminal.</p>
-        <pre><code>{`git clone https://github.com/a-r-d/PureJsImage.git
+        <Example id="setup" label="Terminal · Setup" lang="bash" code={`git clone https://github.com/a-r-d/PureJsImage.git
 cd PureJsImage
 npm ci
 npm run build
-node examples/recipes/fits-channel.ts`}</code></pre>
+node examples/recipes/fits-channel.ts`} />
         <p>The example creates a small test cube with three frequencies. Pixel (1, 0) has values of 2, 6 and 10 K. The script writes <code>channel.fits</code> in the current directory, then verifies the middle sample (6 K at 1420.5 MHz) and both FITS checksums.</p>
         <details>
           <summary>View the full example</summary>
-          <pre><code>{channelExample}</code></pre>
+          <Example id="fits-channel" label="fits-channel.ts" lang="ts" code={channelExample} />
         </details>
         <p>For your own cube, use <code>openImage</code> with a three-dimensional image and a linear spectral axis 3. Coordinates and channel indices start at zero. Check the returned mask before using a sample. A zero byte means the sample is invalid.</p>
         <p>Next, <a href="/astronomy/cube/">try the L1448 observation</a> or <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy.md#measure-a-spectrum">extract an aperture spectrum in code</a>. Run the remaining examples from the same checkout so their sample files are available.</p>
+        <h2 id="stack">Stack seven real exposures</h2>
+        <p><a href="/astronomy/stack/#tess">Open the TESS stacker</a> and select frame 2. The FITS coordinates predict where each star lands on the first image. Look for 114 matches out of 116 stars and about 0.06 pixel RMS separation. Turn on rejected pixels to see where the clipped mean discarded a sample.</p>
+        <p>After building the checkout above, use a new directory for the seven cutouts and the finished stack. Add <code>--offline</code> to use the copies in the repository.</p>
+        <Example id="run-stack" label="Terminal · TESS stack" lang="bash" code="node examples/recipes/tess-stack.ts tess-run" />
+        <p><a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy-stack.md#stack-seven-tess-exposures">Follow the stacking tutorial</a> to check the units, coverage and sky grid in <code>stack.fits</code>. The <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/recipes/tess-stack.ts">Node.js example</a> reopens the file and checks the measurements.</p>
         <h2 id="cutout">Make a FITS cutout and a color PNG</h2>
         <a href="/astronomy/#galaxy"><img src="/assets/readme/hubble-galaxy.jpg" width="696" height="472" alt="The spiral arms of the Whirlpool Galaxy. Open the three filters in the viewer." /></a>
         <p>Hubble recorded this field through three filters. In the <a href="/astronomy/#galaxy">viewer</a>, switch from RGB to the green channel to see the F555W measurements. The <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md">sample</a> was cropped, averaged and converted to 16 bits for display. Credit NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
-        <pre><code>node benchmark/astronomy/example.ts</code></pre>
+        <Example id="run-cutout" label="Terminal · M51 cutout" lang="bash" code="node benchmark/astronomy/example.ts" />
         <p>The <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/astronomy/example.ts">example</a> writes a 448 × 384 cutout to <code>.tmp/astronomy-example/</code>. It reopens <code>m51-f555w.fits</code> and verifies all 172,032 unsigned samples. The PNG uses an asinh stretch to reveal faint structure. Its colors are for display. Use the FITS output for numeric operations on the sample.</p>
-        <p>Cropping changes where the sky reference point lands. This example deliberately omits the original coordinates. For astrometry, work from the archive observations and update the projection for your output geometry.</p>
+        <p>The example uses <code>celestialFitsHeader</code> to shift the reference pixel with the crop. It checks that the first output pixel still points to the same sky position as pixel (48, 48) in the original.</p>
         <h2 id="arrays">Open ASDF and XISF files</h2>
         <p>Use <code>doc.datasets</code> to choose the array. The first file lists <code>image</code>, <code>science/cube</code> and <code>spectrum</code>. The second lists <code>image-0</code>, an RGB image. This example reads the top-left four samples per component. The blocks contain bytes in the scientific API’s canonical big-endian layout.</p>
-        <pre><code>{arrays}</code></pre>
+        <Example id="open-arrays" label="Node.js · ASDF and XISF" lang="js" code={arrays} />
         <p>For a browser file picker, pass the selected <code>File</code> to <code>createScientificFileContext(file)</code> from <code>purejsimage/scientific/browser</code> in place of the Node path context. Try the two files in the <a href="/astronomy/">viewer</a>.</p>
         <h3>Which files work?</h3>
         <p><strong>ASDF.</strong> The reader handles a subset of <a href="https://www.asdf-format.org/projects/asdf-standard/en/latest/file_layout.html">ASDF</a> with simple nested mappings and numeric arrays in raw, zlib, bzip2 or LZ4 blocks, including supported strides, offsets and sibling ASDF files. It reads series and XY planes. For the sample cube, use <code>fixedIndices: [&#123; axisId: 'axis0', index: 1 &#125;]</code>. Streamed or masked arrays, general YAML and instrument models are outside this subset. For an instrument pipeline or a complex JWST data model, start with the instrument’s own tools.</p>
@@ -118,7 +125,7 @@ node examples/recipes/fits-channel.ts`}</code></pre>
         <h2 id="zarr">Read a spectrum at a sky position</h2>
         <p>For an XRADIO 1.4.0 sky image in schema 0.0.4 and Zarr v2, use <code>openXradioImage(context)</code> from <code>purejsimage/scientific/astronomy</code>. Pick a time, frequency and polarization to read the plane, validity mask and optional Gaussian beam.</p>
         <p>For a labeled array, import <code>purejsimage/scientific/readers/astro-zarr</code> and select the reader ID <code>purejsimage/astro-zarr</code>. The example fixes polarization and position, then reads three frequencies from the sample’s float32 array.</p>
-        <pre><code>{sky}</code></pre>
+        <Example id="read-sky" label="Node.js · Zarr spectrum" lang="js" code={sky} />
         <p>Point at <code>.zgroup</code> for Zarr v2 or <code>zarr.json</code> for v3. Keep the array directories and coordinate files together. Use <code>createAstroZarrReader(&#123; arrayPath: 'flux' &#125;)</code> for a variable other than <code>SKY</code>. The v3 fixture in <code>tests/fixtures/astro-zarr/equatorial.zarr</code> uses wavelength, declination and right ascension.</p>
         <p>One-dimensional coordinate vectors and units are available when present. Missing vectors give index coordinates. The reader skips flag masks and does not unpack scaled arrays, interpret CASA tables, transform sky frames or read complex visibilities. Use the <a href="/ome-zarr/">OME-Zarr viewer</a> for microscopy multiscales.</p>
         <p><a href="/scientific-formats/#astronomy">Reader support and package sizes</a> · <a href="../fits/">FITS examples</a> · <a href="/api/#scientific">Scientific raster API</a></p>

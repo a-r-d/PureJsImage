@@ -1006,8 +1006,8 @@ reads and file ranges. Use it to see which parts of a large source an operation 
 
 ## Scientific datasets
 
-**Astronomy processing (source build).** [Stack exposures](https://purejsimage.com/astronomy/stack/),
-[measure a star](docs/astronomy.md#measure-a-star) or [explore the L1448 cloud](https://purejsimage.com/astronomy/cube/).
+**Astronomy processing (source build).** [Stack seven TESS exposures](docs/astronomy-stack.md#stack-seven-tess-exposures),
+[measure a star](docs/astronomy.md#measure-a-star) or [open your own FITS cube](https://purejsimage.com/astronomy/cube/).
 The [runnable FITS example](docs/astronomy.md#try-a-fits-cube) uses
 `purejsimage/scientific/astronomy`, which is absent from npm 0.22.0.
 See the [validation and performance report](benchmark/astronomy/README.md).
@@ -1016,7 +1016,7 @@ See the [validation and performance report](benchmark/astronomy/README.md).
 [plot a planet transit](https://purejsimage.com/astronomy/tess/) from a real TESS table.
 The [astronomy guide](https://purejsimage.com/scientific/astronomy/) covers compressed FITS,
 writing numeric FITS images, ASDF arrays, XISF and labeled Zarr sky cubes.
-Install `purejsimage@0.22.0` to use these APIs. To run the repository example with Node.js 24, run `npm ci`, `npm run build`, then
+For the repository example, use Node.js 24 with a source checkout. Run `npm ci`, `npm run build`, then
 `node benchmark/astronomy/example.ts` to export a [Whirlpool Galaxy cutout](benchmark/astronomy/example.ts)
 as both a numeric FITS image and a color PNG.
 

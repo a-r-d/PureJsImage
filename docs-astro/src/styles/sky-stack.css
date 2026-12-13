@@ -16,7 +16,7 @@
 .sky-stack .actions,
 .sky-stack .toolbar,
 .sky-stack label,
-.sky-stack .status,
+.sky-stack .stack-status,
 .sky-stack figcaption,
 .sky-stack .frame-picker {
   display: flex;
@@ -25,7 +25,7 @@
 }
 .sky-stack header,
 .sky-stack figcaption,
-.sky-stack .status {
+.sky-stack .stack-status {
   justify-content: space-between;
 }
 .sky-stack header,
@@ -107,15 +107,15 @@
   gap: 7px;
   color: #d6dfed;
 }
-.sky-stack .status {
+.sky-stack .stack-status {
   margin: 14px 0;
   min-height: 26px;
 }
-.sky-stack .status p {
+.sky-stack .stack-status p {
   font-size: 0.89rem;
   color: var(--mint);
 }
-.sky-stack .status [data-error] {
+.sky-stack .stack-status [data-error] {
   color: #ffb0bf;
 }
 .sky-stack .images,

@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { tessCutouts, tessName } from '../examples/recipes/tess-cutouts.ts'
 import {
   type AstroRegion,
   type AstroSource,
@@ -7,6 +9,7 @@ import {
 } from '../src/scientific/astronomy/frame.ts'
 import {
   alignedSource,
+  autoAlignExposure,
   calibratedSource,
   calibrateFrame,
   correctBadPixels,
@@ -19,6 +22,7 @@ import {
   stackFrames,
   stackTiles,
 } from '../src/scientific/astronomy/stack.ts'
+import { celestialFitsHeader, createCelestialWcs } from '../src/scientific/astronomy/wcs.ts'
 import { openFits } from '../src/scientific/formats/fits.ts'
 
 const frame = (values: number[], width = values.length) => ({
@@ -357,4 +361,176 @@ describe('threshold sources and alignment', () => {
       alignedSource(input, t, input, { limits: { maxWorkingBytes: 20 } }).read(region(2)),
     ).rejects.toThrow(/maxWorkingBytes/)
   })
+})
+
+describe('automatic alignment', () => {
+  const source = { width: 128, height: 128, data: new Float32Array(128 * 128) }
+  const points = [
+    [13, 22],
+    [55, 41],
+    [73, 19],
+    [29, 69],
+    [88, 82],
+    [57, 90],
+    [82, 57],
+    [15, 48],
+    [45, 18],
+    [65, 65],
+    [31, 85],
+    [93, 33],
+  ] as const
+  const stars = points.map(([x, y]) => ({ x, y }))
+  const moving = { source, stars }
+  const shifted = stars.map(({ x, y }) => ({ x: x + 5, y: y - 2 }))
+
+  it('selects the simplest transform supported by the fainter stars', async () => {
+    expect(autoAlignExposure(moving, moving)).toMatchObject({
+      method: 'unchanged',
+      checked: 4,
+      matches: 4,
+      rms: 0,
+    })
+    const shift = autoAlignExposure(moving, { source, stars: shifted })
+    expect(shift).toMatchObject({
+      method: 'translation',
+      checked: 4,
+      matches: 4,
+      rms: 0,
+      registration: { inliers: 8 },
+    })
+    const rotation = autoAlignExposure(moving, {
+      source,
+      stars: stars.map(({ x, y }) => ({ x: 110 - y, y: x + 2 })),
+    })
+    expect(rotation.method).toBe('similarity')
+    expect(rotation.rms).toBeLessThan(1e-8)
+    const invalid = shifted.slice(0, 8).concat([
+      { x: 0, y: 1 },
+      { x: 0, y: 2 },
+      { x: 0, y: 3 },
+      { x: 0, y: 4 },
+    ])
+    expect(() => autoAlignExposure(moving, { source, stars: invalid })).toThrow(/independent/)
+    expect(() => autoAlignExposure({ source, stars: stars.slice(0, 5) }, moving)).toThrow(/Too few/)
+    expect(() => autoAlignExposure(moving, moving, { signal: AbortSignal.abort() })).toThrow()
+  })
+
+  it('cannot confirm the unchanged grid by reusing the same reference stars', () => {
+    const targets = stars.slice(0, 4)
+    // Each close pair straddles one reference star. There are no independent matches.
+    const pairs = [
+      ...targets.map(({ x, y }) => ({ x: x - 0.75, y })),
+      ...targets.slice(0, 3).map(({ x, y }) => ({ x: x + 0.75, y })),
+    ]
+    expect(() => autoAlignExposure({ source, stars: pairs }, { source, stars: targets })).toThrow(
+      /independent/,
+    )
+  })
+
+  it('checks the WCS against measured stars and rejects inconsistent solutions', async () => {
+    const header = {
+      CTYPE1: 'RA---TAN',
+      CTYPE2: 'DEC--TAN',
+      CRVAL1: 170,
+      CRVAL2: 50,
+      CRPIX1: 60,
+      CRPIX2: 60,
+      CDELT1: -0.01,
+      CDELT2: 0.01,
+    }
+    const wcs = (x: number, y: number) =>
+      createCelestialWcs({
+        cards: Object.entries({ ...header, CRPIX1: x, CRPIX2: y }).map(([keyword, value]) => ({
+          keyword,
+          value,
+        })),
+      })
+    const target = { source, stars: shifted, wcs: wcs(65, 58) }
+    const data = source.data.slice()
+    data[22 * 128 + 13] = 15
+    const match = autoAlignExposure(
+      { ...moving, source: { ...source, data }, wcs: wcs(60, 60) },
+      target,
+    )
+    expect(match).toMatchObject({ method: 'wcs', checked: 12, matches: 12 })
+    expect(match.rms).toBeLessThan(1e-8)
+    const sample = await match.source.read({ x: 18, y: 20, width: 1, height: 1 })
+    expect(sample.data[0]).toBeCloseTo(15, 8)
+    expect(() => autoAlignExposure({ ...moving, wcs: wcs(65, 58) }, target)).toThrow(
+      /sky coordinates/,
+    )
+  })
+
+  it('keeps a cropped primary grid separate from instrument calibration and other axes', () => {
+    const cards = Object.entries({
+      CTYPE1: 'RA---TAN',
+      CTYPE2: 'DEC--TAN',
+      CTYPE3: 'FREQ',
+      CRVAL1: 2,
+      CRVAL2: 14,
+      CRPIX1: 30,
+      CRPIX2: 2,
+      CRPIX3: 5,
+      CD1_1: -0.01,
+      CD2_2: 0.01,
+      CD3_3: 3,
+      EXPTIME: 100,
+      BUNIT: 'K',
+      BSCALE: 2,
+    }).map(([keyword, value]) => ({ keyword, value }))
+    const map = celestialFitsHeader({ cards }, { x: 20, y: 17 })
+    expect(map).toEqual({
+      WCSAXES: 2,
+      CTYPE1: 'RA---TAN',
+      CTYPE2: 'DEC--TAN',
+      CRVAL1: 2,
+      CRVAL2: 14,
+      CRPIX1: 10,
+      CRPIX2: -15,
+      CD1_1: -0.01,
+      CD2_2: 0.01,
+    })
+    expect(() =>
+      celestialFitsHeader({ cards: [...cards, { keyword: 'CD1_3', value: 1 }] }),
+    ).toThrow(/separable/)
+    expect(() => celestialFitsHeader({ cards }, { x: 1.5, y: 0 })).toThrow(/integer/)
+  })
+})
+
+it('recovers all six TESS translations without using the archive WCS to fit', async () => {
+  const observations = await Promise.all(
+    tessCutouts.map(async ([time, hash]) => {
+      const bytes = readFileSync(`docs-astro/public/fixtures/tess/${tessName(time)}`)
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(hash)
+      const image = await (await openFits(bytes)).openImage(0)
+      const source = await astroPlane(image).read({ x: 0, y: 0, width: 256, height: 256 })
+      const stars = detectStars(source, { maxStars: 128 }).stars.filter(
+        (star) => !star.touchesEdge && star.fwhm >= 1 && star.fwhm < 20,
+      )
+      return { source, stars, grid: createCelestialWcs(image.hdu) }
+    }),
+  )
+  const first = observations[0]
+  if (!first) throw new Error('Missing TESS reference')
+  for (const moving of observations.slice(1)) {
+    const fit = autoAlignExposure(
+      { source: moving.source, stars: moving.stars },
+      { source: first.source, stars: first.stars },
+    )
+    expect(fit.method).toBe('translation')
+    expect(fit.matches).toBeGreaterThanOrEqual(35)
+    expect(fit.rms).toBeLessThan(0.02)
+    if (!fit.registration) throw new Error('Expected a translation')
+    const { tx, ty } = fit.registration.transform
+    let squared = 0
+    for (let i = 0; i < 5; i++)
+      for (let j = 0; j < 5; j++) {
+        const x = (i * 255) / 4,
+          y = (j * 255) / 4
+        const sky = moving.grid.pixelToSky(x, y)
+        const target = first.grid.skyToPixel(sky.lon, sky.lat)
+        squared += (target.x - x - tx) ** 2 + (target.y - y - ty) ** 2
+      }
+    expect(Math.sqrt(squared / 25)).toBeLessThan(0.01)
+  }
 })

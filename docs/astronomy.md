@@ -33,7 +33,7 @@ To try a real cube, follow [Measure a spectrum](#measure-a-spectrum).
 | Save part of a remote observation | [HTTP cutout](astronomy-fits.md#save-a-remote-region) | Compare the new CRPIX and verify both checksums |
 | Convert pixels to sky positions | [Celestial WCS](astronomy-wcs.md) | Angles are degrees. Pixel centers start at zero |
 | Combine telescope images | [Mosaics](astronomy-reprojection.md) | Match physical units, bandpass, calibration, frame and quantity |
-| Calibrate, align and stack exposures | [Stacking](astronomy-stack.md) | Inspect fit residuals, coverage, rejection and invalid counts |
+| Calibrate, align and stack exposures | [Stack seven TESS exposures](astronomy-stack.md#stack-seven-tess-exposures) | Inspect fit residuals, coverage, rejection and invalid counts |
 | Measure stellar flux | [Weighted aperture](#measure-a-star) | Check flags and valid area before using a flux |
 | Extract a spectral line | [Velocity channels](#measure-a-spectrum) | Check axis type, frame, channel width and sample units |
 | Convert without display quantization | [Lossless FITS](astronomy-tiles.md), [XISF](astronomy-xisf.md), [ASDF](astronomy-asdf.md) | Preserve native types, record metadata and masks separately when required |
@@ -117,6 +117,19 @@ covariance model. Errors and SNR are omitted if unknown. Flags include `edge`, `
 but unavailable sky gives NaN flux. A failed WCS transformation raises an error.
 
 ### Measure a spectrum
+
+In the [cube viewer](https://purejsimage.com/astronomy/cube/), open a local FITS
+image, choose the image HDU and spectral axis, then click a pixel or use the arrow
+keys. For 4D data, choose the extra axis index as well. Use the coordinate unit
+selector to rescale the chart and moments. For example, changing MHz to GHz
+divides an integrated intensity by 1,000. It does not change the input samples.
+Gaps in the spectrum mark missing data.
+
+The viewer reads linear FREQ, WAVE, VRAD, VOPT and VELO axes. It caches one
+selection of up to 6,291,456 samples. The saved map keeps a supported primary sky
+grid on FITS axes 1 and 2. When frequencies run along rows or columns, the viewer
+reorders the values and omits the sky grid. For a larger cube stored as XY planes
+with channels on axis 3, extract a region in code.
 
 Save the [L1448 sample](https://raw.githubusercontent.com/astropy/astropy-data/406636dfa28fbb3a844e9ff6440bc98692b8d6f8/l1448/l1448_13co.fits)
 as `l1448_13co.fits` in your working directory, or pass its URL to the browser

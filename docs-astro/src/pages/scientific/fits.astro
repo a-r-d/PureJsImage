@@ -1,6 +1,99 @@
 ---
 import AstronomyNav from '../../components/AstronomyNav.astro'
+import Example from '../../components/docs/Example.astro'
 import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const readPlane = `import { createScientificLibrary, renderScientificPlane } from 'purejsimage/scientific'
+import { createScientificPathContext } from 'purejsimage/scientific/node'
+import { fitsReader } from 'purejsimage/scientific/readers/fits'
+
+const science = createScientificLibrary({ readers: [fitsReader] })
+const source = await science.open(await createScientificPathContext('observation.fits'))
+console.log(source.datasets)
+const first = source.datasets[0]
+if (!first) throw new Error('No image found')
+const dataset = await source.openDataset(first.id)
+const display = await renderScientificPlane(dataset, {
+  plane: { displayAxes: ['x', 'y'], fixedIndices: [{ axisId: 'axis-3', index: 0 }] },
+  range: { mode: 'percentile', low: 1, high: 99 },
+  palette: 'magma',
+})
+for await (const pixels of display.pixels) console.log(pixels.data)`
+
+const openFile = `import { createScientificLibrary } from 'purejsimage/scientific'
+import { createScientificFileContext } from 'purejsimage/scientific/browser'
+import { fitsReader } from 'purejsimage/scientific/readers/fits'
+
+const input = document.querySelector<HTMLInputElement>('#fits')
+const file = input?.files?.[0]
+if (!file) throw new Error('Choose a FITS file')
+const science = createScientificLibrary({ readers: [fitsReader] })
+const source = await science.open(createScientificFileContext(file))
+const imageHdu = source.datasets[0]
+if (!imageHdu) throw new Error('No supported FITS image array')
+const dataset = await source.openDataset(imageHdu.id)
+for await (const block of dataset.readPlane({
+  displayAxes: ['x', 'y'], fixedIndices: [],
+  x: 50, y: 50, width: 2, height: 2,
+})) console.log(block.data)`
+
+const readTiles = `import { readFile } from 'node:fs/promises'
+import { openFits } from 'purejsimage/scientific/readers/fits'
+
+const bytes = await readFile('tests/fixtures/astro-tiles/astropy.fits.fz')
+const file = await openFits(bytes, {
+  maxInputBytes: 8 * 1024 * 1024,
+  maxDecodedBytes: 32 * 1024 * 1024,
+})
+const image = file.hdus[1]
+console.log(image.compression, image.dimensions) // RICE_1 [7, 5, 3]
+const plane = await file.openImageSlice(1, [1])
+for await (const block of plane.readPlane({ z: 0, t: 0, x: 0, y: 0, width: 2, height: 2 })) {
+  console.log(block.x, block.y, block.data)
+  block.release?.()
+}`
+
+const readTable = `import { readFile } from 'node:fs/promises'
+import { openFits } from 'purejsimage/scientific/readers/fits'
+
+const file = await openFits(await readFile('docs-astro/public/fixtures/tess/pi-mensae.fits.gz'))
+const light = await file.openTable(1)
+console.log(light.columns.map(column => column.name))
+const rows = await light.readRows({
+  start: 1, count: 2, columns: ['TIME', 'SAP_FLUX', 'QUALITY'],
+})
+console.log(rows[0]) // [1325.2969604950604, 1435492.625, 0]
+const flux = await light.readColumn('SAP_FLUX', { start: 1, count: 2 })
+console.log(flux[0]) // 1435492.625`
+
+const writeImage = `import { encodeFits } from 'purejsimage/scientific/writers/fits'
+import { openFits } from 'purejsimage/scientific/readers/fits'
+
+const bytes = await encodeFits({
+  dimensions: [2, 2],
+  values: new Uint16Array([0, 42, 32768, 65535]),
+  header: { OBJECT: 'Test image', BUNIT: 'adu' },
+  extensions: [{
+    dimensions: [2, 2], values: new Uint8Array([0, 0, 0, 1]),
+    header: { EXTNAME: 'DQ' },
+  }],
+})
+console.log((await openFits(bytes)).hdus.length) // 2
+
+// Optional whole-file compression in Node.js 24 or a modern browser.
+const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))
+const gzip = new Uint8Array(await new Response(stream).arrayBuffer())
+console.log((await openFits(gzip)).hdus.length) // 2`
+
+const skyPosition = `import { readFile } from 'node:fs/promises'
+import { openFits } from 'purejsimage/scientific/readers/fits'
+import { createFitsTanProjection } from 'purejsimage/scientific/fits-tan'
+
+const file = await openFits(await readFile('docs-astro/public/fixtures/astronomy/galaxy.fits'))
+const projection = createFitsTanProjection(file.hdus[0])
+const { ra, dec } = projection.pixelToSky(0, 0)
+console.log(ra.toFixed(5), dec.toFixed(5)) // 202.39132 47.13460
+console.log(projection.skyToPixel(ra, dec)) // near (0, 0)`
 ---
 
 <SiteLayout title="Read and write FITS files in JavaScript | PureJsImage" description="Read images, compressed tiles and table rows in JavaScript. Write numeric FITS images and cubes. Try a Hubble image or a TESS light curve." canonical="https://purejsimage.com/scientific/fits/" current="scientific/">
@@ -10,111 +103,33 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
 <section class="quick-answer" aria-labelledby="quick-answer-title">
 <h2 id="quick-answer-title">Quick Answer</h2>
 <p>Use <code>fitsReader</code> with the scientific API for images. Use <code>openFits</code> to <a href="#compression">inspect compressed files</a> or <a href="#tables">read table columns</a>. Use <code>encodeFits</code> to <a href="#write">write a new image</a>. To see a file without coding, <a href="/astronomy/">open the astronomy viewer</a>.</p>
-<p>Run <code>npm install purejsimage@0.22.0</code> with Node.js 22 or newer. Save each example in its own <code>.mjs</code> file. See the <a href="#coordinates">sky coordinate example</a> to map pixels to positions on the sky.</p>
+<p>Run <code>npm install purejsimage@0.22.0</code> with Node.js 22 or newer. Save each Node.js example in its own <code>.mjs</code> file. The browser example uses TypeScript. See the <a href="#coordinates">sky coordinate example</a> to map pixels to positions on the sky.</p>
 </section>
 <h2 id="hubble">Try a Hubble data cube</h2>
 <p>Download the <a href="https://fits.gsfc.nasa.gov/samples/WFPC2u5780205r_c0fx.fits">WFPC II cube from NASA</a> as <code>observation.fits</code>. The first image contains four 200 × 200 planes. Set <code>index</code> to 0 through 3 in the Node.js example to select a plane.</p>
 <p><strong>Version note.</strong> PureJsImage 0.21.0 stops at <code>FITS header repeats ORIGIN</code> on this file. Version 0.22.0 keeps both strings in the header and leaves the summary value out when they disagree. For a cube you can open with 0.21.0, use the <a href="/demo-data/scientific/synthetic-cube.fits" download="observation.fits">three-plane example</a> with index 0 through 2.</p>
-<h2>Node.js example</h2><pre><code>import &#123; createScientificLibrary, renderScientificPlane &#125; from 'purejsimage/scientific'
-import &#123; createScientificPathContext &#125; from 'purejsimage/scientific/node'
-import &#123; fitsReader &#125; from 'purejsimage/scientific/readers/fits'
-
-const science = createScientificLibrary(&#123; readers: [fitsReader] &#125;)
-const source = await science.open(await createScientificPathContext('observation.fits'))
-console.log(source.datasets)
-const first = source.datasets[0]
-if (!first) throw new Error('No image found')
-const dataset = await source.openDataset(first.id)
-const display = await renderScientificPlane(dataset, &#123;
-  plane: &#123; displayAxes: ['x', 'y'], fixedIndices: [&#123; axisId: 'axis-3', index: 0 &#125;] &#125;,
-  range: &#123; mode: 'percentile', low: 1, high: 99 &#125;,
-  palette: 'magma',
-&#125;)
-for await (const pixels of display.pixels) console.log(pixels.data)</code></pre>
-<h2>Browser example</h2><pre><code>import &#123; createScientificLibrary &#125; from 'purejsimage/scientific'
-import &#123; createScientificFileContext &#125; from 'purejsimage/scientific/browser'
-import &#123; fitsReader &#125; from 'purejsimage/scientific/readers/fits'
-
-const input = document.querySelector&lt;HTMLInputElement&gt;('#fits')
-const file = input?.files?.[0]
-if (!file) throw new Error('Choose a FITS file')
-const science = createScientificLibrary(&#123; readers: [fitsReader] &#125;)
-const source = await science.open(createScientificFileContext(file))
-const imageHdu = source.datasets[0]
-if (!imageHdu) throw new Error('No supported FITS image array')
-const dataset = await source.openDataset(imageHdu.id)
-for await (const block of dataset.readPlane(&#123;
-  displayAxes: ['x', 'y'], fixedIndices: [],
-  x: 50, y: 50, width: 2, height: 2,
-&#125;)) console.log(block.data)</code></pre>
+<h2>Node.js example</h2>
+<Example id="read-plane" label="Node.js · read-plane.mjs" lang="js" code={readPlane} />
+<h2>Browser example</h2>
+<Example id="open-file" label="Browser · open-file.ts" lang="ts" code={openFile} />
 <h2 id="compression">Open compressed FITS files</h2>
 <p>The <a href="/astronomy/">viewer</a> includes the optional decoders for lossless HCOMPRESS and PLIO masks. For these in code, follow the <a href="/scientific/astronomy/#spectrum">source build instructions</a> and pass <code>openFits(bytes, &#123; tileDecoders: fitsTileDecoders &#125;)</code> with <code>fitsTileDecoders</code> from <code>purejsimage/scientific/astronomy</code>. Check <code>file.hdus</code> first. A compressed image often lives in HDU 1 after an empty primary HDU.</p>
 <p>A <code>.fits.gz</code> file wraps the whole observation in gzip. The reader must inflate it in memory before it can find a plane. A <code>.fits.fz</code> file commonly stores individual compressed tiles in a binary table. You can read a cutout by decoding just the tiles it touches. Check the header because filenames alone do not tell you how a file is stored.</p>
-<pre><code>import &#123; readFile &#125; from 'node:fs/promises'
-import &#123; openFits &#125; from 'purejsimage/scientific/readers/fits'
-
-const bytes = await readFile('tests/fixtures/astro-tiles/astropy.fits.fz')
-const file = await openFits(bytes, &#123;
-  maxInputBytes: 8 * 1024 * 1024,
-  maxDecodedBytes: 32 * 1024 * 1024,
-&#125;)
-const image = file.hdus[1]
-console.log(image.compression, image.dimensions) // RICE_1 [7, 5, 3]
-const plane = await file.openImageSlice(1, [1])
-for await (const block of plane.readPlane(&#123; z: 0, t: 0, x: 0, y: 0, width: 2, height: 2 &#125;)) &#123;
-  console.log(block.x, block.y, block.data)
-  block.release?.()
-&#125;</code></pre>
+<Example id="read-tiles" label="Node.js · read-tiles.mjs" lang="js" code={readTiles} />
 <p>The example reads a small local fixture into memory. For large inputs, use the path context above or pass an <code>ImageSource</code> to <code>openFits</code>. You can also set limits through <code>createFitsReader(&#123; maxDecodedBytes: 33554432 &#125;)</code> in a registry. Set the limit to fit the inflated file or individual decoded tiles. Allow extra space for input bytes, temporary buffers and your output. A whole-file gzip limit is not a limit on peak process memory.</p>
 <p>The reader handles <code>RICE_1</code> integer tiles with 1, 2 or 4 bytes per pixel and blocks of 16 or 32, plus <code>GZIP_1</code> and byte-shuffled <code>GZIP_2</code>. Gzip needs <code>DecompressionStream</code>. Supported quantized floats use <code>NO_DITHER</code>, <code>SUBTRACTIVE_DITHER_1</code> or <code>SUBTRACTIVE_DITHER_2</code>. Quantization in the source may already have lost precision. Place each output block at its own <code>x</code> and <code>y</code>. A tile can be narrower than the requested region.</p>
 <h2 id="tables">Read rows and columns of a FITS table</h2>
 <p>A FITS file can have an empty primary array and a useful table in its first extension. Inspect <code>file.hdus</code> and select an HDU by its zero-based index. The image registry lists image datasets. Use <code>openTable</code> on the file to read text or binary rows.</p>
-<pre><code>import &#123; readFile &#125; from 'node:fs/promises'
-import &#123; openFits &#125; from 'purejsimage/scientific/readers/fits'
-
-const file = await openFits(await readFile('docs-astro/public/fixtures/tess/pi-mensae.fits.gz'))
-const light = await file.openTable(1)
-console.log(light.columns.map(column =&gt; column.name))
-const rows = await light.readRows(&#123;
-  start: 1, count: 2, columns: ['TIME', 'SAP_FLUX', 'QUALITY'],
-&#125;)
-console.log(rows[0]) // [1325.2969604950604, 1435492.625, 0]
-const flux = await light.readColumn('SAP_FLUX', &#123; start: 1, count: 2 &#125;)
-console.log(flux[0]) // 1435492.625</code></pre>
+<Example id="read-table" label="Node.js · read-table.mjs" lang="js" code={readTable} />
 <p>Pass a row count for each window. Select columns by name or zero-based index. Cells stay in the requested order. Missing numeric values return <code>null</code>. Expect arrays for vector columns and <code>bigint</code> for exact 64-bit integer fields. The reader supports common ASCII columns, binary arrays and P/Q heap descriptors. It does not read compressed tables. <a href="/astronomy/tess/">Explore the same TESS table</a>.</p>
 <h2 id="write">Write a FITS image or cube</h2>
 <p>Give the writer your numeric samples with X changing fastest. Put each additional image in <code>extensions</code>. This example creates a 2 × 2 image with a matching quality mask. The writer handles unsigned offsets, big-endian storage and 2880-byte padding.</p>
-<pre><code>import &#123; encodeFits &#125; from 'purejsimage/scientific/writers/fits'
-import &#123; openFits &#125; from 'purejsimage/scientific/readers/fits'
-
-const bytes = await encodeFits(&#123;
-  dimensions: [2, 2],
-  values: new Uint16Array([0, 42, 32768, 65535]),
-  header: &#123; OBJECT: 'Test image', BUNIT: 'adu' &#125;,
-  extensions: [&#123;
-    dimensions: [2, 2], values: new Uint8Array([0, 0, 0, 1]),
-    header: &#123; EXTNAME: 'DQ' &#125;,
-  &#125;],
-&#125;)
-console.log((await openFits(bytes)).hdus.length) // 2
-
-// Optional whole-file compression in Node.js 24 or a modern browser.
-const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))
-const gzip = new Uint8Array(await new Response(stream).arrayBuffer())
-console.log((await openFits(gzip)).hdus.length) // 2</code></pre>
+<Example id="write-image" label="Node.js · write-image.mjs" lang="js" code={writeImage} />
 <p>Use <code>writeFits(options, sink)</code> to stream output to an <code>ImageSink</code>. The writer closes the sink on success. Instead of <code>values</code>, supply a <code>sampleType</code> and <code>blocks</code> from a scalar dataset. Send strips top to bottom in array order, or tiles left to right within a band. Partial-width tiles need space for a band, capped by <code>maxTileBandBytes</code> (8 MiB by default). The default output ceiling is 128 MiB. <a href="../astronomy/#cutout">Try a real FITS cutout and PNG export</a>.</p>
 <p>This example produces an uncompressed FITS file. The current branch also offers <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy-tiles.md">tiled compression</a> and <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy-fits.md">table writing, checksums and coordinate-aware cutouts</a>. The optional last step uses the runtime’s gzip stream to make a <code>.fits.gz</code> copy. This small example holds both files in memory. For larger files stream the sink into a compressor. The writer does not produce tile-compressed images or tables.</p>
 <p>Reading and writing both limit the total header size to 1,024 blocks by default. Set <code>maxHeaderBlocks</code> for an observation with many extensions. If you change the image geometry, update the coordinate cards yourself. Custom <code>bscale</code> and <code>bzero</code> describe the stored numbers. The writer does not rescale your input.</p>
 <h2 id="coordinates">Find sky coordinates for a pixel</h2>
-<pre><code>import &#123; readFile &#125; from 'node:fs/promises'
-import &#123; openFits &#125; from 'purejsimage/scientific/readers/fits'
-import &#123; createFitsTanProjection &#125; from 'purejsimage/scientific/fits-tan'
-
-const file = await openFits(await readFile('docs-astro/public/fixtures/astronomy/galaxy.fits'))
-const projection = createFitsTanProjection(file.hdus[0])
-const &#123; ra, dec &#125; = projection.pixelToSky(0, 0)
-console.log(ra.toFixed(5), dec.toFixed(5)) // 202.39132 47.13460
-console.log(projection.skyToPixel(ra, dec)) // near (0, 0)</code></pre>
+<Example id="sky-position" label="Node.js · sky-position.mjs" lang="js" code={skyPosition} />
 <p>Pass zero-based pixel centers in FITS array order. The <a href="/astronomy/#galaxy">viewer</a> shows one-based FITS positions, so the first pixel above appears as (1, 1). The helper supports undistorted <code>RA---TAN</code> and <code>DEC--TAN</code> axes with a CD matrix or CDELT with optional PC. Angles are degrees in the file’s frame. It does not transform reference frames or correct SIP distortion.</p>
 <h2 id="limits">Native samples and limits</h2>
 <p>NAXIS1 maps to <code>x</code> and NAXIS2 to <code>y</code>. Use <code>axis-3</code>, <code>axis-4</code> and so on to select higher dimensions through the scientific registry. A 1D array has a synthetic height of one. For direct reads, use <code>openImage(index)</code> up to three dimensions or <code>openImageSlice(index, indices)</code> with one index per higher axis.</p>
