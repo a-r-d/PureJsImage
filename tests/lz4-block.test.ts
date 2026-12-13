@@ -37,3 +37,60 @@ describe('LZ4 block decoder', () => {
     }
   })
 })
+
+function extension(n: number) {
+  if (n < 15) return []
+  const remaining = n - 15
+  return [...Array<number>(Math.floor(remaining / 255)).fill(255), remaining % 255]
+}
+
+it('copies only initialized bytes across scalar, bulk and growth boundaries', () => {
+  for (const distance of [1, 2, 3, 7, 31, 32, 33, 65535]) {
+    const seed = Buffer.alloc(distance)
+    for (let i = 0; i < distance; i++) seed[i] = (i * 17 + 5) & 255
+    for (const length of [4, 31, 32, 33, 4097, 65537]) {
+      const token = (Math.min(15, distance) << 4) | Math.min(length - 4, 15)
+      const bytes = Buffer.concat([
+        Buffer.from([0, 0, token, ...extension(distance)]),
+        seed,
+        Buffer.from([
+          distance & 255,
+          distance >>> 8,
+          ...extension(length - 4),
+          0x50,
+          1,
+          2,
+          3,
+          4,
+          5,
+          0,
+        ]),
+      ]).subarray(2, -1)
+      const n = distance + length + 5
+      const expected = Buffer.alloc(n)
+      for (let i = 0; i < n - 5; i++) expected[i] = seed[i % distance] ?? 0
+      expected.set([1, 2, 3, 4, 5], n - 5)
+      for (const options of [
+        { maxOutputBytes: n },
+        { maxOutputBytes: n, expectedOutputBytes: n },
+      ]) {
+        expect(Buffer.compare(decodeLz4Block(bytes, options), expected)).toBe(0)
+      }
+      expect(() => decodeLz4Block(bytes, { maxOutputBytes: n - 1 })).toThrowError(
+        expect.objectContaining({ code: 'LIMIT_EXCEEDED' }),
+      )
+      expect(() =>
+        decodeLz4Block(bytes, { maxOutputBytes: n + 1, expectedOutputBytes: n + 1 }),
+      ).toThrowError(expect.objectContaining({ code: 'INVALID_INPUT' }))
+    }
+  }
+  for (const input of [
+    [0, 0, 0],
+    [0x10, 12, 2, 0],
+    [0x1f, 12, 1, 0, 255],
+  ]) {
+    expect(() => decodeLz4Block(Uint8Array.from(input), { maxOutputBytes: 200 })).toThrowError(
+      expect.objectContaining({ code: 'INVALID_INPUT' }),
+    )
+  }
+})
