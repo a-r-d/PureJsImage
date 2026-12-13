@@ -237,7 +237,7 @@ const selectTransforms = (
     if (!sourcePrepared)
       for (let dy = 0; dy < bh; dy++)
         for (let dx = 0; dx < bw; dx++) {
-          const block = source.readBlock(x + dx, y + dy, false)
+          const block = source.readBlock(x + dx, y + dy)
           for (let c = 0; c < 3; c++) {
             const from = block[c],
               target = planes[c]
@@ -282,8 +282,7 @@ const selectTransforms = (
       lumaLoss = 0,
       spatialBound = 0
     if (x !== roundingX || y !== roundingY) {
-      // Only the unfiltered source read prepares the writer's rate-aware rounding state.
-      maskSource.readBlock(x, y, true)
+      maskSource.prepareRate(x, y)
       roundingX = x
       roundingY = y
     }
@@ -734,7 +733,7 @@ const writeSelectedGeometry = (
           stride = bw * 8
         for (let dy = 0; dy < bh; dy++)
           for (let dx = 0; dx < bw; dx++) {
-            const block = source.readBlock(ox + x + dx, oy + y + dy, false)
+            const block = source.readBlock(ox + x + dx, oy + y + dy)
             for (let c = 0; c < 3; c++) {
               const plane = block[c],
                 target = planes[c]
@@ -760,7 +759,7 @@ const writeSelectedGeometry = (
               )
         }
         // Set the existing rate-aware quantizer's activity state at the leader.
-        source.readBlock(ox + x, oy + y, true)
+        source.prepareRate(ox + x, oy + y)
         const tile =
           Math.floor((oy + y) / 8) * Math.ceil(base.blocksWide / 8) + Math.floor((ox + x) / 8)
         const yCoefficients = transformed[1]

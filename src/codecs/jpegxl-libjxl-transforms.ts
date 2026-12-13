@@ -381,6 +381,7 @@ const gaborishSourceCache = (
     storage.subarray(i * 192 + 128, i * 192 + 192),
   ])
   return {
+    prepareRate: source.prepareRate,
     quantize: source.quantize,
     zeroQuantizationThresholds: source.zeroQuantizationThresholds,
     release(): void {
@@ -388,14 +389,12 @@ const gaborishSourceCache = (
       memory.release(xs)
       memory.release(ys)
     },
-    readBlock(x, y, correlated) {
-      // Correlated reads also update the encoder's activity-dependent quantizer.
-      if (correlated) return source.readBlock(x, y, true)
+    readBlock(x, y) {
       const index = (y % 3) * 10 + (x % 10)
       const target = blocks[index]
       if (!target) throw invalidJpegXlInput('libjxl Gaborish cache block is missing')
       if (xs[index] !== x || ys[index] !== y) {
-        const block = source.readBlock(x, y, false)
+        const block = source.readBlock(x, y)
         for (let c = 0; c < 3; c++) {
           const from = block[c],
             to = target[c]
@@ -444,15 +443,15 @@ export const jpegXlInverseGaborishSource = (
   let cachedX = -1,
     cachedY = -1
   return {
+    prepareRate: source.prepareRate,
     quantize: source.quantize,
     zeroQuantizationThresholds: source.zeroQuantizationThresholds,
     release: () => {
       for (const buffer of [...halo, ...output]) memory.release(buffer)
       sourceCache.release()
     },
-    readBlock: (bx, by, correlated) => {
+    readBlock: (bx, by) => {
       if (bx === cachedX && by === cachedY) {
-        if (correlated) sourceCache.readBlock(bx, by, true)
         return output
       }
       const left = bx * 8 - 2,
@@ -463,7 +462,7 @@ export const jpegXlInverseGaborishSource = (
         const y0 = sy === 0 ? 0 : Math.max(0, sy * 8 - top),
           y1 = sy === lastBlockY ? 12 : Math.min(12, (sy + 1) * 8 - top)
         for (let sx = Math.max(0, bx - 1); sx <= Math.min(blocksWide - 1, bx + 1); sx++) {
-          const block = sourceCache.readBlock(sx, sy, false)
+          const block = sourceCache.readBlock(sx, sy)
           if (sy > lastBlockY || sx > lastBlockX) continue
           const x0 = sx === 0 ? 0 : Math.max(0, sx * 8 - left),
             x1 = sx === lastBlockX ? 12 : Math.min(12, (sx + 1) * 8 - left),
@@ -525,8 +524,6 @@ export const jpegXlInverseGaborishSource = (
             target[y * 8 + x] = sum * gaborishNorm
           }
       }
-      // Preserve the encoder's activity state for its rate-aware quantizer.
-      if (correlated) sourceCache.readBlock(bx, by, true)
       cachedX = bx
       cachedY = by
       return output
@@ -549,14 +546,14 @@ export const jpegXlSelectorTileCache = (
   let tileX = -1,
     tileY = -1
   return {
+    prepareRate: source.prepareRate,
     quantize: source.quantize,
     zeroQuantizationThresholds: source.zeroQuantizationThresholds,
     release: () => {
       memory.release(storage)
       memory.release(present)
     },
-    readBlock: (x, y, correlated) => {
-      if (correlated) return source.readBlock(x, y, true)
+    readBlock: (x, y) => {
       const tx = Math.floor(x / 8),
         ty = Math.floor(y / 8)
       if (tx !== tileX || ty !== tileY) {
@@ -568,7 +565,7 @@ export const jpegXlSelectorTileCache = (
       const target = blocks[index]
       if (!target) throw invalidJpegXlInput('libjxl selector cache block is missing')
       if (!present[index]) {
-        const block = source.readBlock(x, y, false)
+        const block = source.readBlock(x, y)
         for (let c = 0; c < 3; c++) {
           const from = block[c],
             to = target[c]
@@ -615,7 +612,6 @@ export const jpegXlSelectorTileMask = (
           const block = source.readBlock(
             Math.max(0, Math.min(blocksWide - 1, bx)),
             Math.max(0, Math.min(blocksHigh - 1, by)),
-            false,
           )[1]
           if (!block) throw invalidJpegXlInput('libjxl tile mask luma is missing')
           for (let y = Math.max(originY - 3, by * 8); y < Math.min(originY + 67, by * 8 + 8); y++)

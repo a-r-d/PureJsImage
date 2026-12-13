@@ -1402,10 +1402,13 @@ function* prepare8(
   let acRateWeightY = originalDarkAc || originalPhotoAc ? 0.1 : 0.05
   let fineAcRateWeightY = 0.05
   let currentAcRateWeightY = acRateWeightY
-  const fillCorrelated = (blockX: number, blockY: number): void => {
+  const restoreMappedRate = (blockX: number, blockY: number): void => {
     if (fineRateMap)
       currentAcRateWeightY =
         fineRateMap[blockY * blocksWide + blockX] === 1 ? fineAcRateWeightY : acRateWeightY
+  }
+  const fillCorrelated = (blockX: number, blockY: number): void => {
+    restoreMappedRate(blockX, blockY)
     fill(blockX, blockY)
     if (originalDarkAc && !fineRateMap) {
       // Preserve the fine-quality policy if its optional cache cannot be allocated.
@@ -3084,9 +3087,11 @@ function* prepare8(
     return rewriteJpegXlLibjxlGeometry(
       resultGeometry,
       {
-        readBlock: (x, y, correlated) => {
-          if (correlated) fillCorrelated(x, y)
-          else fill(x, y)
+        // Coarse rates are constant. Only an uncached fine rate needs the
+        // original Float32 mean and activity calculation on unfiltered pixels.
+        prepareRate: originalDarkAc && !fineRateMap ? fillCorrelated : restoreMappedRate,
+        readBlock: (x, y) => {
+          fill(x, y)
           return planes
         },
         quantize: quantizeAc,
