@@ -6,6 +6,7 @@ import {
   createCelestialWcs,
   detectStars,
   registerStars,
+  type StarPosition,
 } from 'purejsimage/scientific/astronomy'
 import { openFits } from 'purejsimage/scientific/readers/fits'
 
@@ -23,7 +24,7 @@ const reference = await catalog('f555w')
 const results = []
 for (const filter of ['f435w', 'f814w']) {
   const moving = await catalog(filter)
-  const expected = []
+  const expected: (StarPosition & { target: StarPosition })[] = []
   for (let j = 0; j < 5; j++) {
     for (let i = 0; i < 5; i++) {
       const x = (i * (moving.width - 1)) / 4
