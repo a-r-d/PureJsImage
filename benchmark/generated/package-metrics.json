@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.21.0",
-    "unpackedPackageBytes": 11148172,
+    "unpackedPackageBytes": 11152390,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -631,13 +631,13 @@
         "packageExports": ["purejsimage/variants"],
         "sourceEntries": ["./src/variants.ts"]
       },
-      "gzipBytes": 23202,
+      "gzipBytes": 23206,
       "id": "variants",
       "implementation": "package-core",
-      "minifiedJsBytes": 67521,
+      "minifiedJsBytes": 67532,
       "name": "Multiple image outputs",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 20421
+      "brotliBytes": 20426
     },
     {
       "category": "purejsimage-entry",
@@ -1411,13 +1411,13 @@
         "packageExports": ["purejsimage/codecs/png"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/png.ts"]
       },
-      "gzipBytes": 68372,
+      "gzipBytes": 68866,
       "id": "codec-png",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 198535,
+      "minifiedJsBytes": 199734,
       "name": "Core + PNG",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 57951
+      "brotliBytes": 58241
     },
     {
       "category": "purejsimage-entry",
@@ -1486,13 +1486,13 @@
         "packageExports": ["purejsimage/codecs/ico"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/ico.ts"]
       },
-      "gzipBytes": 72612,
+      "gzipBytes": 73138,
       "id": "codec-ico",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 211618,
+      "minifiedJsBytes": 212809,
       "name": "Core + ICO",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 61416
+      "brotliBytes": 61818
     },
     {
       "category": "purejsimage-entry",
@@ -1622,13 +1622,13 @@
         "packageExports": ["purejsimage/codecs/web"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/web.ts"]
       },
-      "gzipBytes": 318356,
+      "gzipBytes": 318837,
       "id": "codecs-web",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 838658,
+      "minifiedJsBytes": 839853,
       "name": "Core + common web codecs",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 260276
+      "brotliBytes": 260836
     },
     {
       "category": "purejsimage-entry",
@@ -1653,13 +1653,13 @@
         "packageExports": ["purejsimage/codecs/all"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/all.ts"]
       },
-      "gzipBytes": 588408,
+      "gzipBytes": 588915,
       "id": "codecs-all",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 1652922,
+      "minifiedJsBytes": 1654117,
       "name": "Core + all stable codecs",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 470135
+      "brotliBytes": 470206
     },
     {
       "category": "competitor",
@@ -1668,13 +1668,13 @@
       "entry": {
         "packageExports": ["purejsimage"]
       },
-      "gzipBytes": 100402,
+      "gzipBytes": 100905,
       "id": "purejsimage-matched",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 288213,
+      "minifiedJsBytes": 289407,
       "name": "PureJsImage (matched)",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 83237
+      "brotliBytes": 83734
     },
     {
       "category": "competitor",
@@ -1698,13 +1698,13 @@
       "entry": {
         "packageExports": ["purejsimage/codecs/all"]
       },
-      "gzipBytes": 588408,
+      "gzipBytes": 588915,
       "id": "purejsimage-all",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 1652922,
+      "minifiedJsBytes": 1654117,
       "name": "PureJsImage (all stable codecs)",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 470135
+      "brotliBytes": 470206
     },
     {
       "category": "competitor",
