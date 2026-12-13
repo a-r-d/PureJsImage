@@ -3,6 +3,7 @@ import type { EncodeRequest, ImageAnimationEncoder } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
 import { scanlineBlockRows } from './png-common.ts'
 import { type QuantizeOptions, quantizeLayout } from './png-options.ts'
+import { ditherSearch, nearest } from './png-palette-search.ts'
 
 export interface Palette {
   rgb: Uint8Array
@@ -18,30 +19,6 @@ const bin = (r: number, g: number, b: number, a: number) =>
   a === 255
     ? ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3)
     : 32768 | ((a >> 5) << 12) | ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4)
-
-const nearest = (
-  centers: Float64Array,
-  start: number,
-  r: number,
-  g: number,
-  b: number,
-  a: number,
-) => {
-  let best = Infinity,
-    index = start
-  for (let j = start * 4; j < centers.length; j += 4) {
-    const dr = r - (centers[j] ?? 0),
-      dg = g - (centers[j + 1] ?? 0),
-      db = b - (centers[j + 2] ?? 0),
-      da = a - (centers[j + 3] ?? 0)
-    const error = 0.299 * dr * dr + 0.587 * dg * dg + 0.114 * db * db + 0.25 * da * da
-    if (error < best) {
-      best = error
-      index = j >> 2
-    }
-  }
-  return index
-}
 
 const buildPalette = (pixels: Uint8Array, channels: number, colors: number) => {
   const exact = new Map<number, number>()
@@ -200,7 +177,7 @@ export const collectIndexed = (
   animated: boolean,
 ): ImageAnimationEncoder => {
   const { width, height, pixelFormat, signal } = request
-  const { channels, stride, bytes } = quantizeLayout(request, options, frames, animated)
+  const { channels, stride, bytes, required } = quantizeLayout(request, options, frames, animated)
   throwIfAborted(signal)
   const pixels = new Uint8Array(bytes),
     delays = new Float64Array(frames)
@@ -254,6 +231,16 @@ export const collectIndexed = (
       const palette = buildPalette(pixels, channels, options.colors)
       const rows = new Uint8Array(width * Math.min(height, scanlineBlockRows))
       const strength = palette.exact ? 0 : options.dither
+      const search =
+        strength && !palette.exact
+          ? ditherSearch(
+              palette.centers,
+              palette.start,
+              palette.lut,
+              width * height * frames,
+              options.maxWorkingBytes - required,
+            )
+          : undefined
       let errors = new Float32Array(strength ? (width + 2) * 4 : 0),
         next = new Float32Array(errors.length)
       const output = await open(palette)
@@ -290,7 +277,9 @@ export const collectIndexed = (
                 green = 128 + ((g - 128) * a) / 255 + (errors[j + 1] ?? 0),
                 blue = 128 + ((b - 128) * a) / 255 + (errors[j + 2] ?? 0),
                 alpha = a + (errors[j + 3] ?? 0)
-              const index = nearest(palette.centers, palette.start, red, green, blue, alpha)
+              const index = search
+                ? search(red, green, blue, alpha)
+                : nearest(palette.centers, palette.start, red, green, blue, alpha)
               rows[row + x] = index
               for (let c = 0; c < 4; c++) {
                 const v = c === 0 ? red : c === 1 ? green : c === 2 ? blue : alpha

@@ -86,5 +86,5 @@ export const quantizeLayout = (
     throw limitExceeded(
       `PNG quantization requires ${required} working bytes including ${bytes} decoded bytes`,
     )
-  return { channels, stride, bytes }
+  return { channels, stride, bytes, required }
 }
