@@ -4,6 +4,10 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Add test for JPEG upload interrupted after delivering complete bytes.
+
 ## [0.22.0] - 2026-12-13
 
 ### Fixed

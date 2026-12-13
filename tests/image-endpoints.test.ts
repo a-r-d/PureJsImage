@@ -93,4 +93,30 @@ describe('JPEG thumbnail endpoints', () => {
     expect(get.status).toBe(405)
     expect(get.headers.get('allow')).toBe('POST')
   })
+
+  it('interrupts upload after delivering complete JPEG and returns Upload interrupted', async () => {
+    const jpeg = await sharp({
+      create: { width: 20, height: 20, channels: 3, background: 'red' },
+    })
+      .jpeg()
+      .toBuffer()
+
+    async function* throwingChunks1() {
+      yield new Uint8Array(jpeg)
+      throw new Error('private upload ID')
+    }
+
+    let response = await thumbnail('image/jpeg', null, throwingChunks1())
+    expect(response.status).toBe(400)
+    expect(await response.text()).toBe('Upload interrupted')
+
+    async function* throwingChunks2() {
+      yield new Uint8Array(jpeg)
+      throw new Error('private upload ID')
+    }
+
+    response = await thumbnail('image/jpeg', String(jpeg.length), throwingChunks2())
+    expect(response.status).toBe(400)
+    expect(await response.text()).toBe('Upload interrupted')
+  })
 })
