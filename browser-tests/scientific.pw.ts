@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { createGeneratedFourDStemFixture } from '../benchmark/four-d-stem/generated-fixture.ts'
 
 const canvasSignature = async (page: Page): Promise<number> =>
@@ -141,6 +141,29 @@ test('opens, maps, and locally reloads GSF, ENVI, FITS, and MRC rasters', async 
   )
   await page.locator('#scientific-slice-index').fill('2')
   await expect(page.locator('#scientific-selection')).toHaveText('HDU 0, XY slice 3')
+
+  const thirdSlice = await canvasSignature(page)
+  const cube = await readFile('docs-astro/public/demo-data/scientific/synthetic-cube.fits')
+  const end = cube.indexOf('END'.padEnd(80))
+  expect(end).toBeGreaterThan(0)
+  expect(end + 3 * 80).toBeLessThanOrEqual(2880)
+  cube.write(
+    ["ORIGIN  = 'First system'", "ORIGIN  = 'Second system'", 'END']
+      .map((line) => line.padEnd(80))
+      .join(''),
+    end,
+    'ascii',
+  )
+  await page.locator('#scientific-fits-file').setInputFiles({
+    name: 'two-origins.fits',
+    mimeType: 'application/fits',
+    buffer: cube,
+  })
+  await expect(page.locator('#scientific-metric-name')).toHaveText('two-origins.fits')
+  await expect(page.locator('#scientific-selection')).toHaveText('HDU 0, XY slice 1')
+  await page.locator('#scientific-slice-index').fill('2')
+  await expect(page.locator('#scientific-selection')).toHaveText('HDU 0, XY slice 3')
+  expect(await canvasSignature(page)).toBe(thirdSlice)
 
   await page.getByRole('tab', { name: 'MRC volumes' }).click()
   await page.locator('#scientific-mrc-file').setInputFiles({

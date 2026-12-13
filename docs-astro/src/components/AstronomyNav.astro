@@ -1,0 +1,34 @@
+---
+interface Props {
+  readonly current: 'astronomy' | 'fits'
+}
+const { current } = Astro.props
+const links =
+  current === 'fits'
+    ? [
+        ['hubble', 'Hubble cube'],
+        ['compression', 'Compression'],
+        ['tables', 'Tables'],
+        ['write', 'Write FITS'],
+        ['coordinates', 'Sky coordinates'],
+        ['limits', 'Samples and limits'],
+      ]
+    : [
+        ['cutout', 'FITS cutout to PNG'],
+        ['arrays', 'ASDF and XISF'],
+        ['zarr', 'Zarr spectra'],
+      ]
+---
+<nav class="side-nav" aria-label="Astronomy">
+  <div class="nav-group">
+    <strong>Astronomy</strong>
+    <a href="/scientific/astronomy/" aria-current={current === 'astronomy' ? 'page' : undefined}>Images and spectra</a>
+    <a href="/scientific/fits/" aria-current={current === 'fits' ? 'page' : undefined}>Read and write FITS</a>
+    <a href="/astronomy/">Hubble viewer</a>
+    <a href="/astronomy/tess/">TESS light curve</a>
+  </div>
+  <div class="nav-group">
+    <strong>On this page</strong>
+    {links.map(([id,label]) => <a href={`#${id}`}>{label}</a>)}
+  </div>
+</nav>

@@ -911,9 +911,9 @@ const readerFamilyIds: Readonly<Record<string, readonly string[]>> = {
     'purejsimage/nifti',
     'purejsimage/dicom',
   ],
+  astronomy: ['purejsimage/fits', 'purejsimage/asdf', 'purejsimage/xisf', 'purejsimage/astro-zarr'],
   'spectroscopy-detector-interchange': [
     'purejsimage/envi',
-    'purejsimage/fits',
     'purejsimage/cbf',
     'purejsimage/rpl',
     'purejsimage/emsa',
@@ -926,6 +926,7 @@ const readerFamilyLabels: Readonly<Record<string, string>> = {
   'electron-microscopy': 'Electron microscopy',
   'afm-spm-surface-metrology': 'AFM, SPM, and surface metrology',
   'medical-volume-interchange': 'Medical and volume interchange',
+  astronomy: 'Astronomy',
   'spectroscopy-detector-interchange': 'Spectroscopy and detector interchange',
   'raw-numeric-interchange': 'Raw numeric interchange',
 }

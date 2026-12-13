@@ -24,6 +24,10 @@ await photo.autoOrient()
       expected:
         'Open avatar.jpg. You should see a 160 × 160 JPEG with the left and right edges cropped. Only part of the sun remains.',
       links: [
+        {
+          href: '/playground/#width=160&height=160',
+          label: 'Try this crop and move the focal point',
+        },
         { href: '/docs/resize-and-crop/', label: 'Compare five resize modes' },
         { href: '/docs/browser/', label: 'Use a browser File or Blob' },
         { href: '/docs/input-limits/', label: 'Set limits for user uploads' },

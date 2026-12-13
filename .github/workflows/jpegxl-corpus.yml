@@ -1,25 +1,14 @@
 name: JPEG XL smoke
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/jpegxl-corpus.yml'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'src/**'
-      - 'tests/jpegxl*'
-      - 'benchmark/jpegxl/**'
-      - 'capabilities/**'
-      - 'docs/jpeg-xl.md'
-      - 'docs/architecture/jpegxl*.md'
-      - 'docs/codecs/jpegxl-codec-support.md'
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: jpegxl-smoke-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

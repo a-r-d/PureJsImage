@@ -634,6 +634,13 @@ const openStore = async (
   let nextStore: OmeZarrHttpStore | undefined
   try {
     const context = await createOmeZarrHttpContext(url, {
+      fetch: (input, init) =>
+        fetch(input, {
+          ...init,
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+          cache: 'no-store',
+        }),
       maxCacheBytesPerSource: 8_388_608,
       maxOpenSources: 8,
     })

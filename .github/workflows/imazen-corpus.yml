@@ -1,15 +1,19 @@
 name: Imazen codec corpus
 
 on:
-  pull_request:
+  workflow_call:
+    inputs:
+      formats:
+        type: string
+        required: true
+      wasm-formats:
+        type: string
+        required: true
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
+# The calling CI workflow owns cancellation for the entire pull request.
 jobs:
   validate:
     name: ${{ matrix.format }} corpus
@@ -20,14 +24,7 @@ jobs:
       max-parallel: 3
       fail-fast: false
       matrix:
-        format:
-          - jpeg
-          - png
-          - webp
-          - tiff
-          - gif
-          - bmp
-          - heic
+        format: ${{ fromJSON(inputs.formats) }}
 
     steps:
       - name: Checkout PureJsImage
@@ -73,6 +70,7 @@ jobs:
           retention-days: 30
 
   validate-wasm:
+    if: inputs.wasm-formats != '[]'
     name: ${{ matrix.format }} ${{ matrix.variant }} WASM corpus
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -80,10 +78,7 @@ jobs:
       max-parallel: 2
       fail-fast: false
       matrix:
-        format:
-          - jpeg
-          - png
-          - webp
+        format: ${{ fromJSON(inputs.wasm-formats) }}
         variant:
           - scalar
           - simd

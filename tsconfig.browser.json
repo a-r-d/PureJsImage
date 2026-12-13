@@ -29,6 +29,8 @@
     "src/text/index.ts",
     "src/scientific/browser.ts",
     "src/scientific/readers/all.ts",
+    "src/scientific/writers/fits.ts",
+    "src/scientific/fits-tan.ts",
     "src/geo/index.ts",
     "src/geo/browser.ts",
     "src/geo/readers/index.ts",

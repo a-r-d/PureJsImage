@@ -1,0 +1,118 @@
+---
+import Example from '../../components/docs/Example.astro'
+import Inline from '../../components/docs/Inline.astro'
+import { docsUrl } from '../../data/docs/catalog.ts'
+import {
+  groups,
+  home,
+  markdownUrl,
+  problemUrl,
+  samplesFor,
+} from '../../data/troubleshooting/index.ts'
+import type { Problem } from '../../data/troubleshooting/types.ts'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+import '../../styles/docs.css'
+
+export function getStaticPaths() {
+  return groups.flatMap((group) =>
+    group.items.map((item) => ({
+      params: { id: item.id },
+      props: { problem: item, category: group.title },
+    })),
+  )
+}
+
+interface Props {
+  problem: Problem
+  category: string
+}
+const { problem: p, category } = Astro.props
+const canonical = docsUrl(problemUrl(p.id))
+const markdown = markdownUrl(p.id)
+const assets = samplesFor(p)
+const related = p.links.filter((item) => !item.href.startsWith('/fixtures/'))
+const answer = p.answer.replaceAll('`', '')
+const description =
+  answer.length <= 160 ? answer : `${answer.slice(0, 156).replace(/\s+\S*$/u, '')}…`
+const article = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: p.title,
+  url: canonical,
+  description: answer,
+  articleSection: category,
+  keywords: p.keywords,
+  author: { '@type': 'Organization', name: 'PureJsImage', url: 'https://purejsimage.com/' },
+}
+const contents = [
+  ['answer', 'Quick answer'],
+  ['cause', 'Why this happens'],
+  ['fix', 'How to fix it'],
+  ['example', 'Try it yourself'],
+  ['check', 'Check the result'],
+  ['related', 'Related guides'],
+]
+---
+<SiteLayout title={p.title+' | PureJsImage'} description={description} canonical={canonical} current="docs/" markdownPath={markdown} bodyClass="docs-site">
+  <script type="application/ld+json" set:html={JSON.stringify(article).replaceAll('<','\\u003c')} />
+  <div class="manual">
+    <nav class="doc-menu" aria-label="Troubleshooting">
+      <input type="checkbox" id="doc-toggle" aria-controls="doc-tree"/>
+      <label for="doc-toggle">Browse fixes <span aria-hidden="true">⌄</span></label>
+      <div id="doc-tree">
+        <a href={home} class="doc-nav-link back">← All problems</a>
+        {groups.map(group=><details open={group.title===category}>
+          <summary>{group.title}</summary>
+          {group.items.map(item=><a class="doc-nav-link" aria-current={p.id===item.id?'page':undefined} href={problemUrl(item.id)}>{item.title}</a>)}
+        </details>)}
+        <a class="doc-nav-link" href="/docs/errors/">Handle image errors</a>
+        <a class="doc-nav-link" href="/playground/">Image playground</a>
+      </div>
+    </nav>
+    <main class="doc-text" id="main">
+      <header>
+        <div class="doc-heading">
+          <nav aria-label="Breadcrumb"><a href={home}>Troubleshooting</a><span>/</span>{category}</nav>
+          <a class="doc-markdown" href={markdown} type="text/markdown">Markdown</a>
+        </div>
+        <h1>{p.title}</h1>
+      </header>
+      <section id="answer">
+        <h2>Quick answer</h2>
+        <p><Inline text={p.answer}/></p>
+      </section>
+      <section id="cause"><h2>Why this happens</h2><p><Inline text={p.cause}/></p></section>
+      <section id="fix"><h2>How to fix it</h2>
+        <ol>{p.steps.map(step=><li><p><Inline text={step}/></p></li>)}</ol>
+      </section>
+      <section id="example">
+        <h2>Try it yourself</h2>
+        <p><Inline text={p.setup}/></p>
+        {assets.map(({href,label})=><p><a href={href} download={href.startsWith('/assets/')?'photo.jpg':true}>{label}</a></p>)}
+        <Example id="reproduction" code={p.code} label={p.runtime+' · JavaScript'} />
+      </section>
+      <section id="check"><h2>Check the result</h2><p><Inline text={p.check}/></p></section>
+      <section id="related"><h2>Related guides</h2>
+        <ul class="doc-links">{related.map(item=><li><a href={item.href}>{item.label}</a></li>)}</ul>
+        <p><a href={home}>Find another problem →</a></p>
+      </section>
+    </main>
+    <aside class="doc-rail">
+      <nav aria-label="On this page">
+        <strong>On this page</strong>
+        {contents.map(([id,label])=><a href={'#'+id}>{label}</a>)}
+      </nav>
+      <div class="doc-tools"><a href="/docs/api/">API reference →</a><a href="/docs/agents/">Docs for AI agents →</a></div>
+    </aside>
+  </div>
+</SiteLayout>
+<style>
+  .back { color:var(--brand-strong); margin:0 0 18px; font-weight:650 }
+  #answer { background:var(--brand-soft); border-radius:14px; padding:20px 24px; margin-top:25px }
+  #answer h2 { font-size:1.04rem; color:var(--brand-strong) }
+  #answer p { font-size:1.05rem; margin-top:7px;color:var(--text) }
+  ol {padding-left:1.5rem}
+  li::marker {color:var(--brand-strong);font-weight:650}
+  li p {padding-left:6px;margin-block:10px}
+  .doc-text h1 {font-size:clamp(1.8rem,3vw,2.7rem)}
+</style>

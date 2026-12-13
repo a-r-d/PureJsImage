@@ -4,13 +4,29 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Check that mirrored phone photos in the React upload example keep the correct
+  side of the photo.
+
+## [0.22.0] - 2026-12-13
+
 ### Fixed
 
+- Read Hubble FITS images with repeated `ORIGIN` strings. The reader keeps each header
+  entry and omits `ORIGIN` from the summary when the values disagree.
 - Restore the original Copy button label after repeated clicks.
 - Find the 500 KB and 100 KB upload guides with searches like `500kb` and `100KB`.
 
 ### Added
 
+- Explore Hubble images and a TESS light curve in the [astronomy viewer](https://purejsimage.com/astronomy/).
+- Read FITS tables, exact 64-bit images, Rice and gzip tiles and whole-file gzip.
+  Write uncompressed FITS images and cubes. Convert between pixels and sky coordinates
+  for supported undistorted TAN headers.
+- Read numeric ASDF arrays, monolithic XISF images and labeled astronomy Zarr
+  cubes through the [scientific API](https://purejsimage.com/scientific/astronomy/).
+- Save a single page from a scanned TIFF as a PNG with the new recipe.
 - Search the documentation by task, format or API method with Ctrl+K or Cmd+K.
 - Compare five resize modes and step through a baseline JPEG one strip at a time.
 - Find the codec checklists, browser guide, architecture and benchmark archive in [docs](docs/README.md).
@@ -28,8 +44,6 @@ All notable changes to PureJsImage are documented in this file.
   canvas when the browser crops the wrong region.
 - Add a recipe that makes a wide logo and a square padded PNG from one source image.
 - Check that a mirrored JPEG crop keeps the correct side of the photo.
-- Check that mirrored phone photos in the React upload example keep the correct
-  side of the photo.
 - Build a standalone JPEG size limit tool with Bun in `examples/bun-attachment/`.
 - Rank similar photos with `perceptualHash()` and `hammingDistance()` from
   `purejsimage/similarity`. Try the comparison in the browser.
@@ -58,6 +72,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- Run focused checks for small contributions and select browser and corpus tests
+  by codec. Reuse passing checks for matching merges and run the full suite nightly.
 - Check crop and resize dimensions before transferring a buffer to a browser worker.
 - Check `maxInputBytes` before reading WebP headers in `openWebpAnimation()`.
 - Reuse AVIF transform samples across four frequencies and skip coefficient
@@ -2411,4 +2427,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.19.0]: https://github.com/a-r-d/PureJsImage/compare/v0.18.0...v0.19.0
 [0.20.0]: https://github.com/a-r-d/PureJsImage/compare/v0.19.0...v0.20.0
 [0.21.0]: https://github.com/a-r-d/PureJsImage/compare/v0.20.0...v0.21.0
-[Unreleased]: https://github.com/a-r-d/PureJsImage/compare/v0.21.0...HEAD
+[0.22.0]: https://github.com/a-r-d/PureJsImage/compare/v0.21.0...v0.22.0
+[Unreleased]: https://github.com/a-r-d/PureJsImage/compare/v0.22.0...HEAD

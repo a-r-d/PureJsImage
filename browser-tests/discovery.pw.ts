@@ -198,8 +198,15 @@ test('finds solutions from symptoms, method names and limit options on a guide',
   await page.goto('/guides/')
   await page.getByRole('button', { name: 'Search documentation' }).click()
   const dialog = page.getByRole('dialog', { name: 'Search documentation' })
+  // The task finder lists guides. Site search also finds individual fixes.
+  const fixes = new Map([
+    ['Jimp out of memory', '/troubleshooting/jimp-out-of-memory/'],
+    ['sharp linux-x64', '/troubleshooting/sharp-lambda-linux/'],
+  ])
   for (const [query, href] of [
     ...problems,
+    ['HTTP 413', '/troubleshooting/http-413/'],
+    ['1102', '/troubleshooting/worker-memory-limit/'],
     ['maxPixels', '/api/#limits'],
     ['autoOrient()', '/docs/api/auto-orient/'],
     ['Jimp', '/guides/migrate-from-jimp/'],
@@ -208,7 +215,11 @@ test('finds solutions from symptoms, method names and limit options on a guide',
     ['WebP to PNG', '/demo/'],
   ] as const) {
     await dialog.getByRole('searchbox').fill(query)
-    await expect(dialog.getByRole('link').first(), query).toHaveAttribute('href', href)
+    await expect(dialog.getByRole('link').first(), query).toHaveAttribute(
+      'href',
+      fixes.get(query) ?? href,
+    )
+    if (fixes.has(query)) await expect(dialog.locator(`a[href="${href}"]`)).toBeVisible()
   }
 })
 

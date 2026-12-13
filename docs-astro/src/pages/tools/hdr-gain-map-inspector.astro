@@ -1,0 +1,111 @@
+---
+import ToolLayout from '../../layouts/ToolLayout.astro'
+
+const files = [
+  { id: 'original', label: 'Original JPEG' },
+  { id: 'export', label: 'Exported JPEG' },
+]
+---
+
+<ToolLayout slug="hdr-gain-map-inspector">
+  <section class="tool-card inspector" aria-label="Compare JPEG gain maps">
+    <noscript>Enable JavaScript to check JPEG gain maps in this browser.</noscript>
+    <div class="actions">
+      <strong>Try a sample export</strong>
+      <button class="tool-btn" type="button" id="with-map" aria-pressed="false">With gain map</button>
+      <button class="tool-btn" type="button" id="without-map" aria-pressed="false">Without gain map</button>
+      <button class="tool-btn" type="button" id="clear-files" disabled>Clear files</button>
+    </div>
+
+    <div id="comparison" role="status" aria-atomic="true">
+      <strong>Check one JPEG or compare two</strong>
+      <span>Choose a file or drop it into either box. Each file can be up to 128 MiB.</span>
+    </div>
+    <div class="pair">
+      {files.map(({ id, label }) => (
+        <article id={id} aria-labelledby={id + '-title'}>
+          <h2 id={id + '-title'}>{label}</h2>
+          <label class="drop">
+            <input type="file" accept=".jpg,.jpeg,image/jpeg" aria-label={label} />
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <circle cx="9" cy="9" r="2" />
+              <path d="m3 17 5-4 4 3 5-6 4 4" />
+            </svg>
+            <span>Choose JPEG</span>
+          </label>
+          <div class="result" hidden>
+            <strong class="finding"></strong>
+            <div class="bar" hidden aria-hidden="true"><i></i></div>
+            <dl>
+              <div><dt>File size</dt><dd class="size"></dd></div>
+              <div hidden><dt>Base image</dt><dd class="base"></dd></div>
+              <div hidden><dt>Gain map</dt><dd class="map"></dd></div>
+              <div hidden><dt>Map byte offset</dt><dd class="offset"></dd></div>
+              <div hidden><dt>Metadata</dt><dd class="metadata"></dd></div>
+            </dl>
+            <p class="warning"></p>
+          </div>
+        </article>
+      ))}
+    </div>
+    <p class="privacy">Your files stay in this browser. Nothing is uploaded.</p>
+  </section>
+
+  <section class="guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">What counts as a gain map?</h2>
+    <p>A gain map is a second image that tells a viewer where to adjust brightness. This check looks for a linked JPEG and matching Ultra HDR XMP or ISO 21496-1 metadata with an SDR base. It reads the file structure without decoding the pixels.</p>
+    <p>If the map is missing, try <a href="/hdr-surgery/">resizing both images in HDR Surgery</a>. Check the file your website actually serves, since it may have been compressed again. If the map is present but the photo still looks flat, <a href="/blog/hdr-jpeg-resize/#prefix">check whether your viewer recognizes the metadata</a>.</p>
+  </section>
+
+  <script>
+    import { startHdrInspector } from '../../scripts/hdr-gain-map-inspector.ts'
+    startHdrInspector()
+  </script>
+</ToolLayout>
+
+<style>
+  .inspector { padding: clamp(1rem, 3vw, 1.7rem); }
+  .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+  .actions strong { margin-right: .4rem; }
+  #clear-files { margin-left: auto; }
+  .actions button[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-strong); }
+  .privacy { margin: 1rem 0 0; font-size: .9rem; color: var(--text-soft); }
+  #comparison { margin: 1.35rem 0; display: grid; gap: .2rem; padding: 1rem 1.25rem; background: var(--brand-soft); border-radius: var(--radius-sm); }
+  #comparison strong { font-size: 1.15rem; line-height: 1.35; }
+  #comparison span { font-size: .95rem; }
+  #comparison[data-tone="positive"] { background: color-mix(in srgb, var(--lime) 24%, transparent); }
+  #comparison[data-tone="caution"] { background: color-mix(in srgb, var(--amber) 19%, transparent); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  article { min-width: 0; }
+  h2 { font-size: 1.15rem; margin: 0 0 .6rem; }
+  .drop { position: relative; display: flex; align-items: center; justify-content: center; padding: 1.5rem .75rem; gap: .7rem; border: 1.5px dashed var(--brand); border-radius: var(--radius-sm); font-weight: 650; color: var(--brand-strong); }
+  .drop svg { flex: none; }
+  .drop span { overflow-wrap: anywhere; }
+  .drop:hover, .drop:focus-within, .drop.active { background: var(--brand-soft); }
+  .drop:focus-within { outline: 3px solid var(--brand); outline-offset: 3px; }
+  input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+  input::file-selector-button { cursor: pointer; }
+  .result { padding-top: 1rem; }
+  .bar { position: relative; height: 12px; margin-top: .65rem; background: var(--brand); border-radius: 4px; overflow: hidden; }
+  .bar i { position: absolute; height: 100%; background: var(--lime); }
+  dl { margin: .55rem 0 0; }
+  dl div:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0 1rem; padding: .45rem 0; border-bottom: 1px solid var(--line); font-size: .92rem; }
+  dt { color: var(--text-soft); }
+  .base::before, .map::before { content: ''; display: inline-block; width: .65rem; height: .65rem; margin-right: .45rem; border-radius: .15rem; background: var(--brand); }
+  .map::before { background: var(--lime); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  dd { margin-left: auto; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .warning { color: var(--text-soft); overflow-wrap: anywhere; }
+  .warning:empty { display: none; }
+  .guide { max-width: 78ch; margin-top: 2rem; }
+  .guide h2 { font-size: 1.4rem; }
+  .guide p { margin: .6rem 0; }
+  @media (max-width: 750px) {
+    .pair { grid-template-columns: 1fr; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; }
+    .actions strong { margin: 0; }
+    .actions button { padding-inline: .5rem; }
+    #clear-files { grid-column: 2; grid-row: 1; }
+    .drop { padding-block: 1rem; }
+  }
+</style>

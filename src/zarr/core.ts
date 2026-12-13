@@ -850,7 +850,7 @@ const parseV2ArrayMetadata = (value: unknown, path: string): ZarrArrayMetadata =
   })
 }
 
-const parseArrayMetadata = (value: unknown, path: string): ZarrArrayMetadata => {
+export const parseZarrArrayMetadata = (value: unknown, path: string): ZarrArrayMetadata => {
   if (!isRecord(value)) throw invalidInput(`Zarr array metadata at ${path} is not an object`)
   if (value.zarr_format === 2) return parseV2ArrayMetadata(value, path)
   if (value.zarr_format !== 3) {
@@ -1867,7 +1867,7 @@ class ObjectZarrStore implements ZarrStore {
     if (node !== undefined && node.format !== this.format) {
       throw invalidInput(`Zarr array ${relative} format does not match the store`)
     }
-    const parsed = parseArrayMetadata(json, relative)
+    const parsed = parseZarrArrayMetadata(json, relative)
     if (parsed.shape.length > this.#limits.maxDimensions) {
       throw limitExceeded(
         `Zarr array ${relative} rank exceeds ${this.#limits.maxDimensions} dimensions`,

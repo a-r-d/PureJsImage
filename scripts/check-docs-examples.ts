@@ -17,6 +17,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { docsVersion, lake, pages, sample } from '../docs-astro/src/data/docs/catalog.ts'
+import { problems, problemUrl } from '../docs-astro/src/data/troubleshooting/index.ts'
 import { textFontFixture } from '../tests/text-font-fixture.ts'
 
 const root = resolve(import.meta.dirname, '..')
@@ -85,6 +86,9 @@ try {
     for (const { id, code } of data.sections) {
       if (code !== undefined) run(`${path}#${id}`, code)
     }
+  }
+  for (const problem of problems) {
+    if (problem.runtime === 'Node.js') run(problemUrl(problem.id), problem.code)
   }
   if (!count) throw new Error('Missing Node.js examples')
   const target = published ? `npm ${docsVersion}` : 'checkout'

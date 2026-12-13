@@ -436,6 +436,8 @@ export const startScientificExplorer = (): void => {
     opened = true
     mode = metadata.mode
     openedMetadata = metadata
+    selection.textContent = ''
+    selection.hidden = true
     if (metadata.mode === 'generic') setGenericAxes(metadata)
     dataset.replaceChildren(
       ...metadata.datasets.map((entry) => {

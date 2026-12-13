@@ -88,7 +88,11 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 816_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
   'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 75_000 },
-  'scientific-reader-fits': { baselineMinifiedBytes: 44_278, maxMinifiedBytes: 60_000 },
+  // 2026-12-12: owner approved the single FITS reader with compressed images and tables.
+  'scientific-reader-fits': { baselineMinifiedBytes: 44_278, maxMinifiedBytes: 80_000 },
+  'scientific-reader-asdf': { maxMinifiedBytes: 60_000 },
+  'scientific-reader-xisf': { maxMinifiedBytes: 80_000 },
+  'scientific-reader-astro-zarr': { maxMinifiedBytes: 120_000 },
   'scientific-reader-mrc': { baselineMinifiedBytes: 38_787, maxMinifiedBytes: 51_000 },
   'scientific-reader-cbf': { baselineMinifiedBytes: 41_686, maxMinifiedBytes: 55_000 },
   'scientific-reader-digital-micrograph': { maxMinifiedBytes: 100_000 },

@@ -22,6 +22,7 @@ import {
   createPureJsImageEntryTargets,
 } from '../scripts/bundle-size-config.ts'
 import { parseCapabilityManifest } from '../scripts/capability-manifest.ts'
+import { ciPlan } from '../scripts/ci-scope.ts'
 import * as analysisApi from '../src/analysis/index.ts'
 import * as analysisProjectApi from '../src/analysis/project-entry.ts'
 import * as analysisResultsApi from '../src/analysis/results.ts'
@@ -331,11 +332,20 @@ describe('package contract', () => {
     expect(astroConfig).toContain('integrations: [react(), sitemap()]')
   })
 
-  it('runs the pinned Imazen codec corpus only for pull requests', () => {
+  it('runs the pinned Imazen corpus on selected PRs, nightly, manually and on version tags', () => {
     const workflow = readFileSync('.github/workflows/imazen-corpus.yml', 'utf8')
     const corpusCommit = '28205bbc5cf40364d012c462240ba28143373d67'
 
-    expect(workflow).toMatch(/^on:\n {2}pull_request:\n\npermissions:/mu)
+    const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
+    expect(ci).toContain("github.event_name != 'push' || github.ref_type == 'tag'")
+    expect(ci).toContain('uses: ./.github/workflows/imazen-corpus.yml')
+    expect(ci).toContain('  schedule:')
+    expect(ci).toContain('  workflow_dispatch:')
+    expect(ci).toContain("    tags: ['v*']")
+    expect(workflow).toContain('  workflow_call:')
+    expect(workflow).toContain('fromJSON(inputs.formats)')
+    expect(workflow).toContain('fromJSON(inputs.wasm-formats)')
+    expect(workflow).toContain("if: inputs.wasm-formats != '[]'")
     expect(workflow).not.toContain('\n  push:')
     expect(workflow).not.toContain('\n  schedule:')
     expect(workflow).not.toContain('\n  workflow_dispatch:')
@@ -349,11 +359,10 @@ describe('package contract', () => {
     expect(workflow).toContain('          - scalar')
     expect(workflow).toContain('          - simd')
     expect(workflow).toContain('if: always()')
-    for (const format of ['jpeg', 'png', 'webp']) {
-      expect(workflow).toContain(`          - ${format}`)
-    }
-    for (const format of ['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic']) {
-      expect(workflow).toContain(`          - ${format}`)
+    const full = ciPlan([])
+    expect(full.wasmFormats).toEqual(['jpeg', 'png', 'webp'])
+    expect(full.formats).toEqual(['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic'])
+    for (const format of full.formats) {
       const baseline = readFileSync(`benchmark/results/imazen-${format}-conformance.json`, 'utf8')
       expect(baseline).toContain(`"codecCorpusGitCommit": "${corpusCommit}"`)
     }
@@ -553,10 +562,10 @@ describe('package contract', () => {
       docsHome.indexOf('<!-- library-comparison:index:end -->'),
     )
     expect(summary).toContain('href="tiff-comparison/"')
-    expect(summary).toContain('2026-11-23')
+    expect(summary).toContain('2026-12-13')
     expect(summary).toContain('PureJsImage decoded 104 of 106 TIFF display images')
     expect(summary).toContain(
-      '57 matched the reference pixels exactly and 47 had pixel differences',
+      '58 matched the reference pixels exactly and 46 had pixel differences',
     )
     expect(summary).not.toContain('<table')
     expect(summary).not.toContain('comparison-mobile-summary')
@@ -571,7 +580,7 @@ describe('package contract', () => {
     expect(readme).not.toContain('104/106 decoded<br>')
     expect(readme).not.toContain('0.8.0 workspace')
     expect(comparison).toContain(
-      '<strong>104/106 decoded</strong><small>57 exact · 47 pixel mismatches</small>',
+      '<strong>104/106 decoded</strong><small>58 exact · 46 pixel mismatches</small>',
     )
     expect(comparison).toContain('This table covers TIFF, OME microscopy')
     expect(docsHome).toContain('assets/whole-slide-viewer-showcase.jpg')
@@ -583,11 +592,11 @@ describe('package contract', () => {
     expect(benchmarkPosition).toBeLessThan(memoryModelPosition)
     expect(memoryModelPosition).toBeLessThan(wholeSlidePosition)
     expect(wholeSlidePosition).toBeLessThan(tiffComparisonPosition)
-    expect(comparison).toContain('38 at or above 40 dB PSNR')
+    expect(comparison).toContain('37 at or above 40 dB PSNR')
     expect(comparison).toContain('Jimp uses utif2 for TIFF internally')
     expect(tiffGuide).toContain('Decoded / comparable')
     expect(comparison).toContain(
-      'benchmark snapshot at commit c341a4c68dba1e8d44b21de1ac7de3493e7d223a',
+      'benchmark snapshot at commit 5331995db2e72d8acbd88aca24f90932ff7918a5',
     )
     expect(comparison).toContain('Decode coverage, exact pixels, and reported outcomes')
     expect(comparison).toContain('Oracle unavailable')
@@ -762,6 +771,11 @@ describe('package contract', () => {
       'purejsimage/scientific/readers/velox-emd',
       'purejsimage/scientific/readers/envi',
       'purejsimage/scientific/readers/fits',
+      'purejsimage/scientific/readers/asdf',
+      'purejsimage/scientific/readers/xisf',
+      'purejsimage/scientific/readers/astro-zarr',
+      'purejsimage/scientific/writers/fits',
+      'purejsimage/scientific/fits-tan',
       'purejsimage/scientific/readers/gsf',
       'purejsimage/scientific/readers/rpl',
       'purejsimage/scientific/readers/emsa',
@@ -809,6 +823,9 @@ describe('package contract', () => {
     expect(gsfReaderApi).toHaveProperty('encodeGsf')
     expect(enviReaderApi).toHaveProperty('renderEnviClassification')
     expect(allScientificReaders).toHaveProperty('fitsReader')
+    expect(allScientificReaders).toHaveProperty('asdfReader')
+    expect(allScientificReaders).toHaveProperty('xisfReader')
+    expect(allScientificReaders).toHaveProperty('astroZarrReader')
     expect(allScientificReaders).toHaveProperty('enviReader')
     expect(allScientificReaders).toHaveProperty('digitalMicrographReader')
     expect(allScientificReaders).toHaveProperty('createDigitalMicrographReader')
@@ -876,6 +893,7 @@ describe('package contract', () => {
     ]).filter(
       (path) =>
         !path.startsWith('benchmark/competitors-js/node_modules/') &&
+        !path.startsWith('benchmark/hdr-gain-map-study/node_modules/') &&
         !path.startsWith('benchmark/ordinary/jpeg-2026/node_modules/') &&
         !path.startsWith('benchmark/viewers/node_modules/') &&
         !path.startsWith('benchmark/viewers/.tmp/'),
@@ -1002,6 +1020,11 @@ describe('package contract', () => {
       './scientific/readers/gsf',
       './scientific/readers/envi',
       './scientific/readers/fits',
+      './scientific/readers/asdf',
+      './scientific/readers/xisf',
+      './scientific/readers/astro-zarr',
+      './scientific/writers/fits',
+      './scientific/fits-tan',
       './scientific/readers/mrc',
       './scientific/readers/cbf',
       './scientific/readers/dicom',

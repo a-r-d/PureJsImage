@@ -15,6 +15,7 @@ interface Props {
   readonly hideHeader?: boolean
   readonly noindex?: boolean
   readonly analytics?: boolean
+  readonly noReferrer?: boolean
   readonly skipLabel?: string
   readonly openGraph?: {
     readonly title: string
@@ -67,6 +68,7 @@ const card = twitterCard ?? (og ? 'summary_large_image' : undefined)
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    {Astro.props.noReferrer && <meta name="referrer" content="no-referrer" />}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {description && <meta name="description" content={description} />}
     {noindex && <meta name="robots" content="noindex" />}
@@ -101,20 +103,22 @@ const card = twitterCard ?? (og ? 'summary_large_image' : undefined)
         localStorage.getItem('purejsimage-theme') ||
         (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light')
     </script>
-    <script is:inline define:vars={{ analytics }}>
-      if (analytics && location.hostname === 'purejsimage.com') {
-        window.dataLayer = window.dataLayer || [];
-        window.gtag = function () {
-          window.dataLayer.push(arguments);
-        };
-        window.gtag('js', new Date());
-        window.gtag('config', 'G-XHT55R2H3N');
-        var script = document.createElement('script');
-        script.async = true;
-        script.src = 'https://www.googletagmanager.com/gtag/js?id=G-XHT55R2H3N';
-        document.head.appendChild(script);
-      }
-    </script>
+    {analytics && (
+      <script is:inline>
+        if (location.hostname === 'purejsimage.com') {
+          window.dataLayer = window.dataLayer || [];
+          window.gtag = function () {
+            window.dataLayer.push(arguments);
+          };
+          window.gtag('js', new Date());
+          window.gtag('config', 'G-XHT55R2H3N');
+          var script = document.createElement('script');
+          script.async = true;
+          script.src = 'https://www.googletagmanager.com/gtag/js?id=G-XHT55R2H3N';
+          document.head.appendChild(script);
+        }
+      </script>
+    )}
   </head>
   <body class={bodyClass}>
     {!hideHeader && <SiteHeader current={current} home={home} skipLabel={skipLabel} />}

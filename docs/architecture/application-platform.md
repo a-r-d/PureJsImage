@@ -2440,3 +2440,24 @@ to own only generic descriptors, definitions, providers, and registries.
 - [x] Add the deterministic fixture, worker-owned linked application, evidence UI, focused browser
       coverage, bounded-I/O benchmark, real-data provenance, and public documentation.
 - [x] Pass the Phase 3 acceptance gates recorded in the flagship architecture document.
+
+### Astronomy readers and browser examples
+
+These additions use the existing scientific dataset and block contracts. They keep the
+application APIs in alpha. No new imports are required on the ordinary image path.
+
+- [x] Validate the FITS reader against independently produced image, cube, tile, gzip and
+      table fixtures. Keep tables separate from raster datasets. Test exact 64-bit samples
+      and budget the total number of retained header blocks across all HDUs.
+- [x] Expose an opt-in FITS image writer and a separate undistorted RA/Dec TAN transform.
+      Verify a numeric cutout after reopening it and compare projection results with Astropy.
+- [x] Connect ASDF internal arrays, monolithic XISF images and explicitly selected astronomy
+      Zarr variables to the shared scientific API. Exercise imports, metadata, samples and
+      cancellation in focused tests. Check the scientific benchmark inventory and smoke cases.
+- [x] Exercise the Hubble worker, local uploads, TESS light curve, FITS and PNG exports,
+      homepage links and guide layouts in Chromium, Firefox and WebKit. Record the observation
+      provenance in [the samples directory](../../benchmark/astronomy/samples/SOURCES.md)
+      and [the TESS notes](../../benchmark/astronomy/TESS.md).
+
+Tile-compressed FITS output, table writing, generalized WCS, external ASDF data, distributed
+XISF and complex radio visibilities remain outside this increment. No release is implied.
