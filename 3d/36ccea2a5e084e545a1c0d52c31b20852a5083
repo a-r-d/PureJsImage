@@ -1,0 +1,23 @@
+docs-astro/src/components/FeatureFinder.astro
+  s_a1387a582fbbc1::t_a1f924026b7d16 29
+browser-tests/discovery.pw.ts
+  s_a1387a582fbbc1::t_af71522f964c42 38-45
+CHANGELOG.md
+  s_a1387a582fbbc1::t_a1f924026b7d16 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3d36ccea2a5e084e545a1c0d52c31b20852a5083",
+  "prompts": {},
+  "sessions": {
+    "s_a1387a582fbbc1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26b91-6da0-7d21-b12d-b8ff7e9a6449",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
