@@ -15,6 +15,12 @@ Open the local address and choose a JPEG. The page reports the encoded byte
 count. The file stays local. Use the prepared `FormData` as the body of your
 own POST request when you have an endpoint. Validate the upload on the server.
 
+Try the [sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg)
+(231,879 bytes, 1400x864). With the 500 KB limit the page should show
+`Ready to upload 318616 bytes`. Your browser may produce a slightly different
+count, but it should stay below 500,000 bytes. The page shows an error message
+instead if the file is too large or no attempt fits.
+
 ## Node.js
 
 After `npm install`, copy `upload.ts` to `upload.mjs`. It uses JavaScript syntax and runs in Node.js 22.
