@@ -44,6 +44,37 @@ including rejection of substituted data. The linked guides include the input URL
 hashes, licensing notes and download commands for optional large files. Also see the
 existing [TESS dataset](TESS.md). A public download alone does not grant redistribution rights.
 
+## How well does registration transfer across filters?
+
+[Run the six fits](registration.ts) on M51 after building the package. The
+[results](registration.json) use the 5σ catalogs independently detected in each
+filter. Only centroid positions enter the fit. For evaluation, transform a 5 × 5
+grid spanning the image through the two declared TAN headers and compare its
+positions on the F555W plane with each fit computed without WCS. Values below are RMS
+discrepancies in pixels against that header mapping. The WCS is a useful
+independent comparison, with its own astrometric uncertainty.
+
+| Moving band | Unchanged grid | Translation | Similarity | Affine |
+| --- | ---: | ---: | ---: | ---: |
+| F435W | 0.269 | 0.231 | 0.289 | 0.273 |
+| F814W | 0.110 | 0.231 | 0.200 | No consensus |
+
+Even with 24 to 56 matched detections the fitted transformation often disagrees
+more with the headers than simply keeping the original coordinates. Color changes
+the brightness order and apparent centers of extended features. Inspect matches
+and use reliable WCS where available, as in the Hubble demo. The lower residuals
+on controlled same-catalog tests do not predict this cross-filter error.
+
+[Beroiz, Cabral and Sanchez (2020)](https://arxiv.org/abs/1909.02946) describe
+triangle signatures invariant to rotation, translation and uniform scaling. The
+similarity search here divides two shorter sides by the longest and sorts a
+bounded set of patterns from the 16 brightest detections. A spatial hash scores
+one-to-one correspondences and the best fit is refined on inliers. Four-point
+area ratios extend candidate generation to affine maps. Nearly equal lengths,
+faint sources and limited common structure can make matches ambiguous. The raw
+runs time only registration after detection, with the first call followed by five
+repetitions for successful fits. Main has no registration baseline.
+
 ## Performance and memory
 
 ![FITS storage and window costs, and measured peak process memory for mean stacking](storage.svg)
@@ -118,6 +149,7 @@ node "$base/benchmark/astronomy/baseline.ts"
 node benchmark/astronomy/baseline.ts
 node benchmark/astronomy/tiles.ts
 node benchmark/astronomy/stack.ts
+node benchmark/astronomy/registration.ts
 for limit in small default
 do
   node benchmark/astronomy/reproject.ts "$limit" bilinear

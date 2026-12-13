@@ -79,6 +79,11 @@ The first 128 entries per catalog determine the score. The default inlier requir
 
 `alignedSource` uses inverse mapping and nearest or bilinear sampling. It reads just the bounding rectangle needed for each output tile. Centers outside the half-pixel image boundary are invalid. Samples inside the last half pixel use the edge value. Missing interpolation support above 1e-12 makes the result invalid. Values represent surface brightness. Interpolation correlates noise. Use celestial area reprojection for integrated flux where applicable.
 
+For [real M51 filters](../benchmark/astronomy/README.md#how-well-does-registration-transfer-across-filters),
+the default affine search found no consensus between F814W and F555W. Changes in
+bandpass and crowding can make corresponding sources hard to identify. Prefer
+reliable WCS for these observations and check the registration on independent sources.
+
 ### Combine many exposures
 
 `stackFrames` returns a full result. For a large output, consume `for await (const tile of stackTiles(inputs, options))` and write each tile before advancing. Both accept arrays of frames or lazy sources. A scalar weight belongs to an entire exposure.
