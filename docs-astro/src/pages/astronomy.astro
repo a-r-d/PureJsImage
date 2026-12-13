@@ -39,6 +39,14 @@ import '../styles/astronomy.css'
         <a href="/astronomy/tess/">TESS light curve <span aria-hidden="true">→</span></a>
       </div>
 
+      <nav class="workflows" aria-label="Astronomy workflows">
+        <a href="/astronomy/hubble/">Build a Hubble image</a>
+        <a href="/astronomy/stack/">Stack exposures</a>
+        <a href="/astronomy/cube/">Measure a spectrum</a>
+        <a href="/astronomy/sky/">Explore the sky</a>
+        <a href="/astronomy/planetary/">Rank lunar frames</a>
+      </nav>
+
       <div class="sky-grid">
         <div class="sky-view">
           <div class="sky-screen" id="sky-screen">
@@ -160,3 +168,8 @@ import '../styles/astronomy.css'
     startAstronomy()
   </script>
 </SiteLayout>
+
+<style>
+  .workflows {display:flex;gap:.6rem 1.4rem;flex-wrap:wrap;margin:0 0 1.1rem;font-size:.9rem}
+  .workflows a {text-decoration:underline;text-underline-offset:.25em}
+</style>

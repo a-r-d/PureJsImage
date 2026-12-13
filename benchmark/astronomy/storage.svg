@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 616" width="980" height="616" font-family="system-ui, sans-serif" fill="#17333f"><rect width="980" height="616" fill="#faf9f5"/><path fill="#112b39" d="M0 0h980v82H0z"/><text x="34" y="34" fill="#9cd8cb" font-size="14">PUREJSIMAGE   /   ASTRONOMY   /   NODE 24.22.3</text><text x="34" y="65" fill="white" font-weight="650" font-size="24">Hubble M51 · F555W storage and window reads</text>
+<text x="34" y="116" text-anchor="start" font-size="16">Encoding</text>
+<text x="202" y="116" text-anchor="start" font-size="16">Whole file · KiB</text>
+<text x="521" y="116" text-anchor="start" font-size="16">Reads</text>
+<text x="658" y="116" text-anchor="start" font-size="16">Window · KiB</text>
+<text x="943" y="116" text-anchor="end" font-size="16">Time · ms</text>
+<text x="34" y="151" text-anchor="start" font-size="16">IMAGE</text>
+<rect x="202" y="138" width="240.87272727272727" height="14" rx="2" fill="#108478"/>
+<text x="487" y="151" text-anchor="end" font-size="16">646.9</text>
+<text x="548" y="151" text-anchor="middle" font-size="16">49</text>
+<rect x="658" y="138" width="44.04705882352941" height="14" rx="2" fill="#3558ad"/>
+<text x="834" y="151" text-anchor="end" font-size="16">7.3</text>
+<text x="943" y="151" text-anchor="end" font-size="16">5.33</text>
+<text x="34" y="187" text-anchor="start" font-size="16">RICE_1</text>
+<rect x="202" y="174" width="71.21454545454546" height="14" rx="2" fill="#108478"/>
+<text x="487" y="187" text-anchor="end" font-size="16">191.3</text>
+<text x="548" y="187" text-anchor="middle" font-size="16">4</text>
+<rect x="658" y="174" width="92.1470588235294" height="14" rx="2" fill="#3558ad"/>
+<text x="834" y="187" text-anchor="end" font-size="16">15.3</text>
+<text x="943" y="187" text-anchor="end" font-size="16">45.27</text>
+<text x="34" y="223" text-anchor="start" font-size="16">GZIP_1</text>
+<rect x="202" y="210" width="101.58545454545454" height="14" rx="2" fill="#108478"/>
+<text x="487" y="223" text-anchor="end" font-size="16">272.8</text>
+<text x="548" y="223" text-anchor="middle" font-size="16">4</text>
+<rect x="658" y="210" width="119.55882352941177" height="14" rx="2" fill="#3558ad"/>
+<text x="834" y="223" text-anchor="end" font-size="16">19.8</text>
+<text x="943" y="223" text-anchor="end" font-size="16">132.54</text>
+<text x="34" y="259" text-anchor="start" font-size="16">GZIP_2</text>
+<rect x="202" y="246" width="89.01818181818182" height="14" rx="2" fill="#108478"/>
+<text x="487" y="259" text-anchor="end" font-size="16">239.1</text>
+<text x="548" y="259" text-anchor="middle" font-size="16">4</text>
+<rect x="658" y="246" width="109.93529411764706" height="14" rx="2" fill="#3558ad"/>
+<text x="834" y="259" text-anchor="end" font-size="16">18.3</text>
+<text x="943" y="259" text-anchor="end" font-size="16">63.10</text>
+<text x="34" y="295" text-anchor="start" font-size="16">HCOMPRESS_1</text>
+<rect x="202" y="282" width="75.40363636363637" height="14" rx="2" fill="#108478"/>
+<text x="487" y="295" text-anchor="end" font-size="16">202.5</text>
+<text x="548" y="295" text-anchor="middle" font-size="16">4</text>
+<rect x="658" y="282" width="97.45294117647059" height="14" rx="2" fill="#3558ad"/>
+<text x="834" y="295" text-anchor="end" font-size="16">16.2</text>
+<text x="943" y="295" text-anchor="end" font-size="16">22.06</text>
+<text x="34" y="337" text-anchor="start" font-size="15">696 × 472 unsigned pixels. Window times are warm medians for a 48 × 48 region in memory.</text>
+<path stroke="#aac4c8" d="M34 360H945"/>
+<text x="34" y="402" text-anchor="start" font-size="22">Mean stacking · generated Float32 exposures</text>
+<text x="34" y="445" text-anchor="start" font-size="16">Frames</text>
+<text x="240" y="445" text-anchor="start" font-size="16">Total input · MiB</text>
+<text x="621" y="445" text-anchor="start" font-size="16">Peak process RSS · MiB</text>
+<text x="34" y="482" text-anchor="start" font-size="16">9 × 512²</text>
+<rect x="240" y="469" width="2" height="14" rx="2" fill="#108478"/>
+<text x="575" y="482" text-anchor="end" font-size="16">9.0</text>
+<rect x="621" y="469" width="121.11111111111111" height="14" rx="2" fill="#3558ad"/>
+<text x="943" y="482" text-anchor="end" font-size="16">85.2</text>
+<text x="34" y="520" text-anchor="start" font-size="16">72 × 512²</text>
+<rect x="240" y="507" width="16" height="14" rx="2" fill="#108478"/>
+<text x="575" y="520" text-anchor="end" font-size="16">72.0</text>
+<rect x="621" y="507" width="163.75555555555556" height="14" rx="2" fill="#3558ad"/>
+<text x="943" y="520" text-anchor="end" font-size="16">115.1</text>
+<text x="34" y="558" text-anchor="start" font-size="16">72 × 2048²</text>
+<rect x="240" y="545" width="256" height="14" rx="2" fill="#108478"/>
+<text x="575" y="558" text-anchor="end" font-size="16">1152.0</text>
+<rect x="621" y="545" width="223.68333333333334" height="14" rx="2" fill="#3558ad"/>
+<text x="943" y="558" text-anchor="end" font-size="16">157.3</text>
+<text x="34" y="593" text-anchor="start" font-size="15">Each run used a fresh process. Input bytes are cumulative. Timings vary with shared CPU load.</text>
+</svg>

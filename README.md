@@ -1005,6 +1005,11 @@ reads and file ranges. Use it to see which parts of a large source an operation 
 
 ## Scientific datasets
 
+On the current branch, import [astronomy workflows](docs/astronomy.md) from
+`purejsimage/scientific/astronomy`. Align Hubble filters, calibrate and stack exposures,
+measure a star or extract a spectrum from selected regions. FITS, XISF and ASDF writers
+have separate imports. See the [validation and performance report](benchmark/astronomy/README.md).
+
 [Explore Hubble images](https://purejsimage.com/astronomy/) or
 [plot a planet transit](https://purejsimage.com/astronomy/tess/) from a real TESS table.
 The [astronomy guide](https://purejsimage.com/scientific/astronomy/) covers compressed FITS,

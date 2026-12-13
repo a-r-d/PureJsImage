@@ -4,7 +4,7 @@
 
 Use `astroPlane` to select a scalar image. Calibrate the measurements, register a set of bright sources, then combine matching pixels. All processing runs locally. The separate `purejsimage/scientific/astronomy` entry point in this branch works in Node.js and modern browsers. It adds no runtime dependencies.
 
-Try the [stacking demo](/astronomy/stack/) in the site build. For a small numerical check, build the package with `npm run build`, then save this as a .ts file and run it with Node.js 24 in the checkout or in a browser bundler pointed at this build.
+Try the [stacking demo](https://purejsimage.com/astronomy/stack/) in the site build. For a small numerical check, build the package with `npm run build`, then save this as a .ts file and run it with Node.js 24 in the checkout or in a browser bundler pointed at this build.
 
 ```ts
 import {
