@@ -114,7 +114,10 @@ run-to-run variation limit timing conclusions. Repeat locally before choosing se
   require space proportional to exposure count times tile area.
 * Browser demos report buffer costs where available. There is no portable
   browser process peak measurement here. Use the [package metrics](../../README.md)
-  for bundle sizes. No runtime dependency or ordinary codec entry point was added.
+  for bundle sizes. The unpacked npm package grew from 11,168,528 to 11,525,390
+  bytes. Minified FITS grew from 74,357 to 76,679 bytes. All scientific readers
+  together grew from 1,337,687 to 1,349,408 bytes. The core and ordinary image
+  codec bundle sizes were unchanged. Existing size ceilings still apply.
 
 ### Methods and references
 
