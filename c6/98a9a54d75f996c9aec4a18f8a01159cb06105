@@ -1,0 +1,323 @@
+benchmark/zarrcade/prepare.ts
+  s_e5553f66d3d186::t_29923885e27e09 1-39
+browser-tests/alpha-debugger.pw.ts
+  s_e5553f66d3d186::t_c8845517fab769 3-98
+  s_e5553f66d3d186::t_dccba4caafc4ff 1-2
+benchmark/zarrcade/verify.ts
+  s_e5553f66d3d186::t_29923885e27e09 1-162
+docs-astro/src/scripts/compare-image-formats.ts
+  s_e5553f66d3d186::t_c8845517fab769 1-178
+docs-astro/src/pages/tools/alpha-debugger.astro
+  s_e5553f66d3d186::t_c8845517fab769 10-14,27,40,64,81,86-87,110,119,126,130,148,179-180
+  s_e5553f66d3d186::t_87b037696fa9b0 1-9,15-26,28-39,41-63,65-80,82-85,88-109,111-118,120-125,127-129,131-147,149-178,181-184
+browser-tests/scientific.pw.ts
+  s_e5553f66d3d186::t_0975ac77560a92 145-149,157-166
+  s_e5553f66d3d186::t_5e01b23bafb17f 3
+  s_e5553f66d3d186::t_94034ed13a194b 150-156
+tests/jpeg-inspector.test.ts
+  s_e5553f66d3d186::t_29923885e27e09 1-55
+tests/troubleshooting.test.ts
+  s_e5553f66d3d186::t_e2e9ae03d7c91c 1-41
+docs-astro/src/pages/troubleshooting/index.json.ts
+  s_e5553f66d3d186::t_8fe7362875e3cd 1-5
+  s_e5553f66d3d186::t_793fcd75a76465 6
+tests/fits.test.ts
+  s_e5553f66d3d186::t_9f462ba68948c1 157-166,173-174
+  s_e5553f66d3d186::t_5e01b23bafb17f 7
+  s_e5553f66d3d186::t_6f23343bcbe3c0 144-156,175-183,191-196
+  s_e5553f66d3d186::t_94034ed13a194b 167-172,184-190
+docs-astro/src/pages/tools/index.astro
+  s_e5553f66d3d186::t_c5e3f2d70b6ca8 1-57
+browser-tests/tool-directory.pw.ts
+  s_e5553f66d3d186::t_7499f78826f18b 1-25,29-33
+  s_e5553f66d3d186::t_5bb0fc6a3b08cd 26-28
+benchmark/zarrcade/slides.csv
+  s_e5553f66d3d186::t_29923885e27e09 1-3
+docs-astro/src/pages/troubleshooting/[id].md.ts
+  s_e5553f66d3d186::t_8fe7362875e3cd 2,4-5,7-11,14
+  s_e5553f66d3d186::t_793fcd75a76465 1,3,6,12-13,15-16
+benchmark/fits/SOURCES.md
+  s_e5553f66d3d186::t_b7fbe7417db05e 18-34
+docs-astro/src/scripts/ome-zarr-worker.ts
+  s_e5553f66d3d186::t_29923885e27e09 637-643
+docs-astro/src/data/troubleshooting/server.ts
+  s_e5553f66d3d186::t_53ac05ba3842af 93,223
+  s_e5553f66d3d186::t_b026e2c2a54686 69,87,113,152,156,193
+  s_e5553f66d3d186::t_977bf6a6037b96 1-11,14-46,59-62,66-68,70-86,88-92,94,99-103,106-112,114-142,145-151,153-155,157-175,180,185-189,192,194-222,224-229,232-272
+  s_e5553f66d3d186::t_134d0fe0a1181b 63
+  s_e5553f66d3d186::t_64f51cb502bc54 12-13,47-58,64-65,95-98,104-105,143-144,176-179,181-184,190-191,230-231
+  s_e5553f66d3d186::t_3ce093175d3564 273-275
+docs-astro/src/styles/playground.css
+  s_e5553f66d3d186::t_1db48023174e5c 303-305
+  s_e5553f66d3d186::t_9d543b4717b6a5 1-5,9-220,222-302,306-496
+  s_e5553f66d3d186::t_167f81cd8f70a1 6-8
+  s_e5553f66d3d186::t_63e499d6945498 221
+browser-tests/hdr-article.pw.ts
+  s_e5553f66d3d186::t_60a2fe511cf9eb 1-46
+benchmark/zarrcade/README.md
+  s_e5553f66d3d186::t_ca19065a9da87b 1-85
+docs-astro/src/pages/tools/image-memory-calculator.astro
+  s_e5553f66d3d186::t_87b037696fa9b0 1-279
+docs-astro/src/scripts/browser-image-sample.ts
+  s_e5553f66d3d186::t_87b037696fa9b0 1-25
+browser-tests/playground.pw.ts
+  s_e5553f66d3d186::t_abe4caf5271561 64-66,71-73,92-104,126-130,139-145,161,170-172
+  s_e5553f66d3d186::t_0324715aebf317 82,87
+  s_e5553f66d3d186::t_f4713b0968ff64 83-86,88
+  s_e5553f66d3d186::t_14c008713a5aba 77-78,80-81,89,134-135
+  s_e5553f66d3d186::t_e78e64dba4c8d5 1-25,27-63,67-70,74,79,90-91,109-125,131-133,136-138,146-154,160,162-169,173-176
+  s_e5553f66d3d186::t_4af7612ccfa365 26,75-76,105,159
+  s_e5553f66d3d186::t_66fa7c1a416f91 106-108,155-158
+benchmark/hdr-gain-map-study/compare.mts
+  s_e5553f66d3d186::t_4016882ce995e7 6-20,23-69,97-99,101-103,113,149,199-202,208-226,324-343,381
+  s_e5553f66d3d186::t_0bea88e54a63fe 21-22,73-96,100,104-112,127,131,141,156,198,203-207,227-323,349,356-379,382,385,390
+  s_e5553f66d3d186::t_1317d591adaa0c 118,130,155,167-179,184,196,389
+  s_e5553f66d3d186::t_da4a95659dd397 180-183
+  s_e5553f66d3d186::t_112c367f253769 1-5,70-72,114-117,119-126,128-129,132-140,142-148,150-154,157-166,185-195,197,344-348,350-355,380,383-384,386-388,391
+scripts/check-docs-examples.ts
+  s_e5553f66d3d186::t_8fe7362875e3cd 20,90-91
+  s_e5553f66d3d186::t_29aa2f567e5cdf 92
+docs-astro/public/capabilities.json
+  s_e5553f66d3d186::t_db54e98d0d0033 7578-7580
+README.md
+  s_e5553f66d3d186::t_56ddd6dbd69417 1144
+  s_e5553f66d3d186::t_c2d4926b6bbdf7 1125
+docs-astro/src/pages/index.astro
+  s_e5553f66d3d186::t_f27a61f1c5dc82 291
+browser-tests/browser-image-test.pw.ts
+  s_e5553f66d3d186::t_b45a4f91189faf 1-72
+docs-astro/src/pages/tools/browser-image-test.astro
+  s_e5553f66d3d186::t_87b037696fa9b0 1-129,131-132,136-141
+  s_e5553f66d3d186::t_c8845517fab769 130,133-135
+benchmark/hdr-gain-map-study/package.json
+  s_e5553f66d3d186::t_4016882ce995e7 7
+  s_e5553f66d3d186::t_ddd903afb180c2 1-6,8-18
+docs-astro/src/components/FeatureFinder.astro
+  s_e5553f66d3d186::t_f27a61f1c5dc82 45
+  s_e5553f66d3d186::t_8fe7362875e3cd 42-44
+docs-astro/src/data/troubleshooting/index.ts
+  s_e5553f66d3d186::t_314be8698cca6b 40-61,65-73
+  s_e5553f66d3d186::t_793fcd75a76465 1-12,14-16,28,33-36,38,62-63,74
+  s_e5553f66d3d186::t_8fe7362875e3cd 13,17-27,29-32,37,39,64
+docs-astro/public/research/hdr-gain-maps/results.csv
+  s_e5553f66d3d186::t_c25345b99576fd 1-70
+docs-astro/src/components/SiteHeader.astro
+  s_e5553f66d3d186::t_f27a61f1c5dc82 19
+  s_e5553f66d3d186::t_8fe7362875e3cd 20
+browser-tests/hdr-gain-map-inspector.pw.ts
+  s_e5553f66d3d186::t_b45a4f91189faf 1-67
+browser-tests/image-memory-calculator.pw.ts
+  s_e5553f66d3d186::t_b45a4f91189faf 1-60
+docs-astro/src/pages/guides/image-js.astro
+  s_e5553f66d3d186::t_b45a4f91189faf 1-87
+docs-astro/src/scripts/image-memory-calculator.ts
+  s_e5553f66d3d186::t_87b037696fa9b0 1-97
+docs-astro/src/scripts/ome-zarr-viewer.ts
+  s_e5553f66d3d186::t_ef86fd602e4bee 899-902
+  s_e5553f66d3d186::t_29923885e27e09 360-363,865-874,885-888,891,894-897,903-904,1221,1229,1323-1337,1389,1591
+docs-astro/src/pages/guides.astro
+  s_e5553f66d3d186::t_f27a61f1c5dc82 89
+docs-astro/src/pages/troubleshooting/index.astro
+  s_e5553f66d3d186::t_8fe7362875e3cd 2-3,6-17
+  s_e5553f66d3d186::t_26479ac23628bc 1,4-5,18-165
+docs-astro/src/data/package-metrics.json
+  s_e5553f66d3d186::t_56ddd6dbd69417 179,901,904,907,1306,1309,1312
+.github/workflows/ci.yml
+  s_e5553f66d3d186::t_f27a61f1c5dc82 54-59
+browser-tests/ome-zarr.pw.ts
+  s_e5553f66d3d186::t_29923885e27e09 106-157,226-231,295,298-306,313,461-462,542
+  s_e5553f66d3d186::t_0edfcd8f679f79 10,12-13,210-225,232
+docs-astro/public/llms.txt
+  s_e5553f66d3d186::t_f27a61f1c5dc82 11-12,18
+  s_e5553f66d3d186::t_8fe7362875e3cd 9-10,13-14
+benchmark/hdr-gain-map-study/README.md
+  s_e5553f66d3d186::t_da4bfd44d08226 64-69
+  s_e5553f66d3d186::t_0dfd3438134a93 1-63,70-126
+docs-astro/src/components/docs/Contents.astro
+  s_e5553f66d3d186::t_8fe7362875e3cd 44-45
+tests/generated/capability-expectations.json
+  s_e5553f66d3d186::t_db54e98d0d0033 601-602
+docs-astro/src/data/docs/overview.ts
+  s_e5553f66d3d186::t_8fe7362875e3cd 27-30
+benchmark/generated/package-metrics.json
+  s_e5553f66d3d186::t_56ddd6dbd69417 179,901,904,907,1306,1309,1312
+browser-tests/discovery.pw.ts
+  s_e5553f66d3d186::t_134d0fe0a1181b 201-205,208-209,222
+  s_e5553f66d3d186::t_4b8dc3cb1e5f8d 218-221
+docs-astro/src/pages/blog/hdr-jpeg-resize.astro
+  s_e5553f66d3d186::t_f27a61f1c5dc82 63
+  s_e5553f66d3d186::t_3aab3203d80029 1-41,43-60,62,64-66,68-81,83-96,99-108,110-121
+  s_e5553f66d3d186::t_5bbaf14c1bdfbf 42,61,67,82,97-98,109
+tests/project-contract.test.ts
+  s_e5553f66d3d186::t_134d0fe0a1181b 879
+docs-astro/src/components/SiteFooter.astro
+  s_e5553f66d3d186::t_8fe7362875e3cd 19-20
+  s_e5553f66d3d186::t_f27a61f1c5dc82 29
+docs-astro/src/pages/troubleshooting/[id].astro
+  s_e5553f66d3d186::t_314be8698cca6b 36
+  s_e5553f66d3d186::t_793fcd75a76465 1-4,12-16,23-24,55-118
+  s_e5553f66d3d186::t_8fe7362875e3cd 5-11,17-22,25-35,37-54
+docs-astro/src/scripts/site.ts
+  s_e5553f66d3d186::t_314be8698cca6b 153-155
+browser-tests/jpeg-inspector.pw.ts
+  s_e5553f66d3d186::t_b45a4f91189faf 1-61
+docs-astro/src/data/troubleshooting/types.ts
+  s_e5553f66d3d186::t_af23d144b530ba 1-13
+docs-astro/src/pages/playground.astro
+  s_e5553f66d3d186::t_1db48023174e5c 113
+  s_e5553f66d3d186::t_0bea88e54a63fe 1-112,114-151
+docs-astro/src/data/troubleshooting/uploads.ts
+  s_e5553f66d3d186::t_134d0fe0a1181b 135
+  s_e5553f66d3d186::t_36bf84262f0dfa 1-68,70-134,136-188,190-223,225-306
+  s_e5553f66d3d186::t_5a9331405c370c 224
+  s_e5553f66d3d186::t_53ac05ba3842af 69,189
+  s_e5553f66d3d186::t_78a45e434a9c36 307-309
+docs-astro/src/scripts/playground/main.ts
+  s_e5553f66d3d186::t_786cd2e20ebace 1-186,194-322,324-330,335-336
+  s_e5553f66d3d186::t_1db48023174e5c 187-193,323,331-334
+docs-astro/src/data/docs/markdown.ts
+  s_e5553f66d3d186::t_8fe7362875e3cd 123
+docs-astro/src/data/docs/catalog.ts
+  s_e5553f66d3d186::t_8fe7362875e3cd 72,163-168
+docs-astro/src/pages/search.json.ts
+  s_e5553f66d3d186::t_f27a61f1c5dc82 7,93-99
+  s_e5553f66d3d186::t_8fe7362875e3cd 8,15,92,100-117,121-124
+capabilities/manifest.json
+  s_e5553f66d3d186::t_87eb7807acb12a 108-110
+benchmark/fits/verify-hubble.ts
+  s_e5553f66d3d186::t_db54e98d0d0033 33-39,46,55-58,71-74
+  s_e5553f66d3d186::t_87eb7807acb12a 1-32,40-45,47-54,59-70,75-91
+src/scientific/formats/fits.ts
+  s_e5553f66d3d186::t_9f462ba68948c1 225,231,237,244,499-501,518
+  s_e5553f66d3d186::t_5e01b23bafb17f 4,10
+  s_e5553f66d3d186::t_94034ed13a194b 232-236
+  s_e5553f66d3d186::t_87eb7807acb12a 230
+  s_e5553f66d3d186::t_0975ac77560a92 24,228-229,238-241
+benchmark/hdr-gain-map-study/.gitignore
+  s_e5553f66d3d186::t_ddd903afb180c2 1-3
+  s_e5553f66d3d186::t_4016882ce995e7 7
+  s_e5553f66d3d186::t_7cc010de2b64d7 4-6
+browser-tests/troubleshooting-examples.pw.ts
+  s_e5553f66d3d186::t_5bb4464c56ff7f 78,80,82-85,87-89
+  s_e5553f66d3d186::t_095f127a96884b 53,75-77,79,81,86
+  s_e5553f66d3d186::t_98cbd9caffa5eb 1-52,54-74,90-97
+docs-astro/src/layouts/ToolLayout.astro
+  s_e5553f66d3d186::t_f68bb6ec27f3ab 1-6,8,10-40
+  s_e5553f66d3d186::t_ba97b13b153007 7,9
+docs-astro/src/pages/tools/compare-image-formats.astro
+  s_e5553f66d3d186::t_87b037696fa9b0 1-114
+docs-astro/src/pages/tools/hdr-gain-map-inspector.astro
+  s_e5553f66d3d186::t_dd975b1d982228 62-63
+  s_e5553f66d3d186::t_87b037696fa9b0 1-11,13-61,64-111
+  s_e5553f66d3d186::t_0669e50951548e 12
+docs-astro/src/data/blog.ts
+  s_e5553f66d3d186::t_8fe7362875e3cd 8-13
+  s_e5553f66d3d186::t_1ba69a4cff5425 7
+docs-astro/src/data/docs/production.ts
+  s_e5553f66d3d186::t_8fe7362875e3cd 151
+browser-tests/troubleshooting.pw.ts
+  s_e5553f66d3d186::t_e2e9ae03d7c91c 1-65,67-72
+  s_e5553f66d3d186::t_6eb7e92b08fd88 66
+docs-astro/public/research/hdr-gain-maps/results.json
+  s_e5553f66d3d186::t_c25345b99576fd 1-1585
+docs-astro/src/components/HdrResizeDiagram.astro
+  s_e5553f66d3d186::t_b00a37312e9a22 1-3,18-57,59-130
+  s_e5553f66d3d186::t_3aab3203d80029 4-17
+  s_e5553f66d3d186::t_10316491ee58e6 58
+docs-astro/src/pages/scientific/fits.astro
+  s_e5553f66d3d186::t_b7fbe7417db05e 11-13
+docs-astro/src/scripts/compare-image-formats-worker.ts
+  s_e5553f66d3d186::t_87b037696fa9b0 1-158
+docs-astro/src/components/ToolPreview.astro
+  s_e5553f66d3d186::t_c5e3f2d70b6ca8 1-82
+docs-astro/src/scripts/hdr-gain-map-inspector-worker.ts
+  s_e5553f66d3d186::t_87b037696fa9b0 1-73
+docs-astro/src/scripts/jpeg-inspector.ts
+  s_e5553f66d3d186::t_87b037696fa9b0 1-10,12-184,209
+  s_e5553f66d3d186::t_c8845517fab769 11,185-208
+examples/image-js/README.md
+  s_e5553f66d3d186::t_87b037696fa9b0 1-32
+docs-astro/src/pages/ome-zarr.astro
+  s_e5553f66d3d186::t_b05a70a03d4cd1 249,355
+  s_e5553f66d3d186::t_e7c1e4ecdcea07 163-164
+  s_e5553f66d3d186::t_0669e50951548e 385
+examples/image-js/scans/generate.ts
+  s_e5553f66d3d186::t_e7c1e4ecdcea07 1-28
+docs-astro/src/scripts/hdr-gain-map-inspector.ts
+  s_e5553f66d3d186::t_dd975b1d982228 1-211
+benchmark/hdr-gain-map-study/prefix.mts
+  s_e5553f66d3d186::t_4016882ce995e7 10-32
+  s_e5553f66d3d186::t_4f2c2108ff0ece 1-9,33-36
+docs-astro/src/scripts/alpha-debugger-worker.ts
+  s_e5553f66d3d186::t_87b037696fa9b0 1-30
+docs-astro/src/scripts/browser-image-test.ts
+  s_e5553f66d3d186::t_c8845517fab769 1-142
+docs-astro/src/data/troubleshooting/browser.ts
+  s_e5553f66d3d186::t_1201d114ca9813 50-51,83-86,93-94,135-136,174-312
+  s_e5553f66d3d186::t_0bea88e54a63fe 1-20,22-25,27-49,52-62,64,66-82,87-92,95-127,129-134,137-169,171-173
+  s_e5553f66d3d186::t_53ac05ba3842af 128,170
+  s_e5553f66d3d186::t_b0452526cac819 21,26,63,65
+docs-astro/src/styles/jpeg-inspector.css
+  s_e5553f66d3d186::t_c8845517fab769 1-188
+docs-astro/src/utils/jpeg-inspector.ts
+  s_e5553f66d3d186::t_b72393f06cd428 1-186
+docs-astro/src/data/tools.ts
+  s_e5553f66d3d186::t_f68bb6ec27f3ab 1-46
+  s_e5553f66d3d186::t_8c70d4530b6c49 47-52
+docs-astro/src/pages/tools/jpeg-inspector.astro
+  s_e5553f66d3d186::t_c8845517fab769 80-83
+  s_e5553f66d3d186::t_87b037696fa9b0 1-79,84
+CHANGELOG.md
+  s_e5553f66d3d186::t_87eb7807acb12a 9-10
+docs-astro/src/pages/tiff.astro
+  s_e5553f66d3d186::t_f27a61f1c5dc82 18
+browser-tests/compare-image-formats.pw.ts
+  s_e5553f66d3d186::t_b45a4f91189faf 1-89
+examples/image-js/check.ts
+  s_e5553f66d3d186::t_87b037696fa9b0 1-74
+docs-astro/src/layouts/SiteLayout.astro
+  s_e5553f66d3d186::t_0669e50951548e 106-121
+  s_e5553f66d3d186::t_5971d471685e2f 18,71
+docs-astro/src/scripts/alpha-debugger.ts
+  s_e5553f66d3d186::t_c8845517fab769 1-322
+benchmark/hdr-gain-map-study/package-lock.json
+  s_e5553f66d3d186::t_1623f1e6e0219a 1-795
+docs-astro/src/data/documentation-data.json
+  s_e5553f66d3d186::t_2c0172c7373153 104-106,129,562
+docs-astro/src/scripts/playground/settings.ts
+  s_e5553f66d3d186::t_118ff1bdf1515d 1-116
+docs-astro/src/scripts/playground/worker.ts
+  s_e5553f66d3d186::t_1763a56730ef5b 1-40
+docs-astro/src/utils/image-memory-calculator.ts
+  s_e5553f66d3d186::t_7dbfa5a2f447f3 1-109
+examples/image-js/inspect.ts
+  s_e5553f66d3d186::t_54ceb6b8945267 1-10
+examples/image-js/package-lock.json
+  s_e5553f66d3d186::t_7ea60d78e7aeb1 1-617
+examples/image-js/package.json
+  s_e5553f66d3d186::t_d3099bd6e83ba9 1-14
+examples/image-js/scan.ts
+  s_e5553f66d3d186::t_9cb672efb9e538 1-31
+examples/image-js/tsconfig.json
+  s_e5553f66d3d186::t_f8a960d7f737e3 1-12
+src/scientific/browser-reader-catalog.generated.ts
+  s_e5553f66d3d186::t_07a1dbab9e6473 143
+tests/image-memory-calculator.test.ts
+  s_e5553f66d3d186::t_eaa723bcb9f712 1-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c698a9a54d75f996c9aec4a18f8a01159cb06105",
+  "prompts": {},
+  "sessions": {
+    "s_e5553f66d3d186": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26d34-55b5-75c1-9b39-07f8619c5fff",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
