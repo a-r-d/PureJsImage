@@ -142,7 +142,7 @@ export const parseXisfBlock = (
   element: XmlElement,
   headerEnd: number,
   sourceSize: number,
-  decoded: number,
+  expected: number | undefined,
   sampleBytes: number,
   maxBlockBytes: number,
 ): XisfBlock => {
@@ -184,6 +184,12 @@ export const parseXisfBlock = (
   if (order !== 'little' && order !== 'big') throw invalidInput('Invalid XISF byteOrder')
   const checksum = attribute('checksum')
   const compression = attribute('compression')
+  // A String property can store UTF-8 bytes without declaring a character count.
+  const decoded =
+    expected ??
+    (compression === undefined
+      ? encoded
+      : xisfLength(compression.split(':', 2)[1], 'property length'))
   const table = attribute('subblocks')
   if (compression === undefined && (table !== undefined || encoded !== decoded)) {
     throw invalidInput('XISF image size or subblocks disagree with uncompressed storage')

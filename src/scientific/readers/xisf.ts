@@ -1,7 +1,8 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { type ImageLimitOptions, resolveLimits } from '../../limits.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
-import { type ImageSource, readExactly } from '../../source.ts'
+import { createImageSource, type ImageInput, type ImageSource, readExactly } from '../../source.ts'
 import {
   parseXmlDocument,
   type XmlElement,
@@ -18,6 +19,7 @@ import {
   type ScientificPlaneReadRequest,
 } from '../dataset.ts'
 import { loadXisfBlock, parseXisfBlock, type XisfBlock, xisfLength } from '../formats/xisf-block.ts'
+import { type NumericArray, nativeLittleEndian } from '../numeric-tile.ts'
 import {
   createScientificDatasetIdentity,
   identifyScientificDataset,
@@ -72,8 +74,9 @@ const header = async (source: ImageSource, signal?: AbortSignal) => {
     version: root.attributes.version,
     imageCount: images.length,
     properties: xmlChildren(root, 'Metadata').flatMap(properties),
+    blockProperties: xmlChildren(root, 'Metadata').flatMap(blockProperties),
   })
-  return { images, headerEnd: 16 + length, metadata }
+  return { root, images, headerEnd: 16 + length, metadata }
 }
 
 // Keep literal property values, including 64-bit integers. Never resolve metadata references.
@@ -88,18 +91,28 @@ const properties = (element: XmlElement) =>
       value: attributes.value ?? text,
     }))
 
+const blockProperties = (element: XmlElement) =>
+  xmlChildren(element, 'Property')
+    .filter((item) => item.attributes.location !== undefined)
+    .map(({ attributes }) => attributes)
+
 const sampleType = (name: string | undefined): RasterSampleType => {
   switch (name) {
+    case 'Byte':
     case 'UInt8':
       return 'uint8'
+    case 'UShort':
     case 'UInt16':
       return 'uint16'
+    case 'UInt':
     case 'UInt32':
       return 'uint32'
     case 'UInt64':
       return 'uint64'
+    case 'Float':
     case 'Float32':
       return 'float32'
+    case 'Double':
     case 'Float64':
       return 'float64'
     case undefined:
@@ -136,16 +149,17 @@ const copySamples = (
   dest: number,
   bytes: number,
   block: XisfBlock,
+  outputLittleEndian = false,
 ): void => {
   if (block.compression?.shuffled) {
     const samples = block.decoded / bytes
     const count = length / bytes
     for (let lane = 0; lane < bytes; lane += 1) {
       const from = lane * samples + start / bytes
-      const to = dest + (block.littleEndian ? bytes - 1 - lane : lane)
+      const to = dest + (block.littleEndian !== outputLittleEndian ? bytes - 1 - lane : lane)
       for (let i = 0; i < count; i += 1) output[to + i * bytes] = source[from + i] ?? 0
     }
-  } else if (!block.littleEndian || bytes === 1) {
+  } else if (block.littleEndian === outputLittleEndian || bytes === 1) {
     output.set(source.subarray(start, start + length), dest)
   } else {
     for (let i = 0; i < length; i += bytes) {
@@ -196,6 +210,7 @@ const imageDataset = (
         ...(cfa ? { colorFilterArray: cfa.attributes } : {}),
         fitsKeywords: xmlChildren(element, 'FITSKeyword').map(({ attributes }) => attributes),
         properties: properties(element),
+        blockProperties: blockProperties(element),
       },
     },
     capabilities: {
@@ -329,3 +344,122 @@ export const createXisfReader = (
   })
 }
 export const xisfReader = createXisfReader()
+
+export interface XisfPropertyReadOptions extends AbortOptions, ImageLimitOptions {
+  readonly id: string
+  /** Zero-based image. Omit to select file-level metadata. */
+  readonly image?: number
+  /** Maximum stored or decoded bytes for a selected property, default 16 MiB. */
+  readonly maxPropertyBytes?: number
+}
+
+export interface XisfPropertyValue {
+  readonly id: string
+  readonly type: string
+  /** Literal text for scalar properties. Matrices are in row-major order. */
+  readonly value: string | NumericArray
+  readonly shape?: readonly number[]
+}
+
+const propertyTypes = new Map<
+  string,
+  { new (count: number): NumericArray; readonly BYTES_PER_ELEMENT: number }
+>([
+  ['I8', Int8Array],
+  ['UI8', Uint8Array],
+  ['I16', Int16Array],
+  ['UI16', Uint16Array],
+  ['I32', Int32Array],
+  ['UI32', Uint32Array],
+  ['I64', BigInt64Array],
+  ['UI64', BigUint64Array],
+  ['F32', Float32Array],
+  ['F64', Float64Array],
+])
+const arrayAliases = new Map<string, string>([
+  ['ByteArray', 'UI8Vector'],
+  ['ByteMatrix', 'UI8Matrix'],
+  ['IVector', 'I32Vector'],
+  ['IMatrix', 'I32Matrix'],
+  ['UIVector', 'UI32Vector'],
+  ['UIMatrix', 'UI32Matrix'],
+  ['Vector', 'F64Vector'],
+  ['Matrix', 'F64Matrix'],
+])
+
+/** Read one XISF property on demand, without opening or decoding any image attachment. */
+export const readXisfProperty = async (
+  input: ImageInput,
+  options: XisfPropertyReadOptions,
+): Promise<XisfPropertyValue> => {
+  const { id, image, signal, maxPropertyBytes = 16 * 1024 * 1024 } = options
+  throwIfAborted(signal)
+  if (
+    !Number.isSafeInteger(maxPropertyBytes) ||
+    maxPropertyBytes < 1 ||
+    maxPropertyBytes > 0x7fff_ffff
+  )
+    throw invalidInput('Invalid XISF maxPropertyBytes')
+  if (
+    typeof id !== 'string' ||
+    !id ||
+    (image !== undefined && (!Number.isSafeInteger(image) || image < 0))
+  )
+    throw invalidInput('Invalid XISF property selection')
+  const limits = resolveLimits(options)
+  const maximum = Math.min(limits.maxDecodedBytes, maxPropertyBytes)
+  const source = await createImageSource(input, limits, { ...options, buffering: 'none' })
+  const { root, images, headerEnd } = await header(source, signal)
+  const owner = image === undefined ? xmlChildren(root, 'Metadata') : [images[image]]
+  const matches = owner
+    .flatMap((item) => (item ? xmlChildren(item, 'Property') : []))
+    .filter((p) => p.attributes.id === id)
+  const match = matches[0]
+  if (matches.length !== 1 || !match) throw invalidInput('Missing or ambiguous XISF property')
+  const { attributes } = match
+  const type = attributes.type
+  if (!type) throw invalidInput('Missing XISF property type')
+  const array = /^(I\d+|UI\d+|F\d+)(Matrix|Vector)$/u.exec(arrayAliases.get(type) ?? type)
+  if (!attributes.location) {
+    if (array || match.children.length)
+      throw unsupportedOperation('Unsupported XISF property representation')
+    const value = attributes.value ?? match.text
+    if (value.length > maximum || new TextEncoder().encode(value).length > maximum)
+      throw limitExceeded('XISF property exceeds maxPropertyBytes')
+    return { id, type, value }
+  }
+  const Samples = propertyTypes.get(array?.[1] ?? '')
+  if (!Samples && type !== 'String')
+    throw unsupportedOperation('Unsupported XISF property data type')
+  const shape = Samples
+    ? array?.[2] === 'Matrix'
+      ? [xisfLength(attributes.rows, 'rows'), xisfLength(attributes.columns, 'columns')]
+      : [xisfLength(attributes.length, 'length')]
+    : []
+  const count = shape.reduce((n, d) => n * d, 1)
+  const size = Samples?.BYTES_PER_ELEMENT ?? 1
+  if (count * size > maximum) throw limitExceeded('XISF property exceeds maxPropertyBytes')
+  const block = parseXisfBlock(
+    match,
+    headerEnd,
+    source.size,
+    Samples ? count * size : undefined,
+    size,
+    maximum,
+  )
+  if (block.decoded > maximum) throw limitExceeded('XISF property exceeds maxPropertyBytes')
+  const raw =
+    (await loadXisfBlock(source, block, signal)) ??
+    (await readExactly(source, block.offset, block.encoded, options))
+  throwIfAborted(signal)
+  if (!Samples) {
+    try {
+      return { id, type, value: new TextDecoder('utf-8', { fatal: true }).decode(raw) }
+    } catch {
+      throw invalidInput('Invalid XISF UTF-8 property')
+    }
+  }
+  const value = new Samples(count)
+  copySamples(raw, 0, raw.length, new Uint8Array(value.buffer), 0, size, block, nativeLittleEndian)
+  return { id, type, value, shape }
+}
