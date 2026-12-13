@@ -1,0 +1,57 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro'
+import '../../styles/sky-survey.css'
+---
+
+<SiteLayout title="Explore the Digitized Sky Survey | PureJsImage" description="Pan and zoom across a real optical sky survey. Your browser decodes JPEG tiles and projects HEALPix cells into equatorial coordinates." canonical="https://purejsimage.com/astronomy/sky/" current="astronomy/" analytics={false} noReferrer>
+  <main id="main" class="container survey">
+    <header>
+      <p class="eyebrow"><a href="/astronomy/">Astronomy</a> / Digitized Sky Survey</p>
+      <h1>Explore the night sky</h1>
+      <p>Choose a field, then select any point to center it. Your browser loads a wide view first and adds finer detail as survey tiles arrive.</p>
+    </header>
+    <section class="survey-panel" aria-label="Sky viewer">
+      <div class="survey-screen">
+        <div class="survey-target">
+          <canvas id="survey-canvas" width="576" height="432" tabindex="0" role="img" aria-label="Sky image, north up and east left" aria-describedby="survey-help"></canvas>
+          <span aria-hidden="true"></span>
+          <b aria-hidden="true">N ↑</b>
+        </div>
+        <div class="survey-hud">
+          <output id="survey-position" aria-label="Center coordinates"></output>
+          <span id="survey-scale"></span>
+        </div>
+      </div>
+      <div class="survey-settings">
+        <h2>Jump to a field</h2>
+        <div id="survey-fields" role="group" aria-label="Sky positions">
+          <button type="button" aria-pressed="true" value="orion">Orion Nebula <small>M42</small></button>
+          <button type="button" aria-pressed="false" value="whirlpool">Whirlpool Galaxy <small>M51</small></button>
+          <button type="button" aria-pressed="false" value="pleiades">Pleiades <small>M45</small></button>
+          <button type="button" aria-pressed="false" value="andromeda">Andromeda <small>M31</small></button>
+        </div>
+        <div class="survey-zoom" role="group" aria-label="Field of view">
+          <button type="button" id="survey-out" aria-label="Zoom out">−</button>
+          <button type="button" id="survey-reset">Recenter</button>
+          <button type="button" id="survey-in" aria-label="Zoom in">+</button>
+        </div>
+        <p id="survey-help">Click or tap to move. With the image focused, use arrow keys to pan and + or − to zoom.</p>
+        <p id="survey-status" role="status">Opening sky survey…</p>
+        <button type="button" id="survey-retry" hidden>Try again</button>
+      </div>
+    </section>
+    <section class="survey-caption">
+      <h2>How this view works</h2>
+      <p>Each level of the <a href="https://www.ivoa.net/documents/HiPS/">HiPS survey</a> divides a sky tile into four smaller tiles.
+        PureJsImage uses HEALPix indexing to find the cells visible in this field, decodes their JPEG tiles and samples the nearest cell at each output pixel on a tangent plane.
+        The center shows right ascension and declination in ICRS degrees. These color images are for viewing. Use calibrated data for measurements.</p>
+      <p>Images from <a href="https://doi.org/10.26093/cds/aladin/ht9n-7r">Digitized Sky Survey, STScI/NASA, colored and mapped by CDS</a>.
+        The survey loads directly from the Centre de Données astronomiques de Strasbourg.
+        See the <a href="https://archive.stsci.edu/dss/copyright.html">DSS acknowledgements</a> and the
+        <a href="https://alasky.cds.unistra.fr/DSS/DSSColor/properties">survey metadata and license</a>.</p>
+    </section>
+  </main>
+  <script>
+    import '../../scripts/sky-survey.ts'
+  </script>
+</SiteLayout>
