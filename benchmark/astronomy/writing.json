@@ -1,0 +1,16 @@
+{
+  "node": "v24.22.3",
+  "sourceBytes": 1975680,
+  "requests": 84,
+  "bytes": 23962,
+  "elapsedMs": 142.84743700000035,
+  "cutoutBytes": 28800,
+  "mixedBytes": 23040,
+  "oracle": {
+    "astropy": "8.0.3",
+    "fitsio": "1.4.2",
+    "cfitsio": "4.060",
+    "checkedHDUs": 5,
+    "wcsMaxAbsoluteError": 0
+  }
+}

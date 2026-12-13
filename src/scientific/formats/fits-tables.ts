@@ -66,7 +66,7 @@ export interface FitsTableColumn extends FieldLayout {
   readonly dimensions?: readonly number[]
 }
 
-const elementBytes = (code: BinaryCode | 'F', count: number): number => {
+export const elementBytes = (code: BinaryCode | 'F', count: number): number => {
   if (code === 'F') throw invalidInput('FITS F format requires an ASCII table')
   return Math.ceil((binaryBits[code] * count) / 8)
 }
@@ -170,7 +170,7 @@ const readDimensions = (value: string): readonly number[] => {
 const elementCount = (dimensions: readonly number[]): number =>
   checkedSize(dimensions.reduce((count, length) => count * length, 1))
 
-const readColumnLayout = (
+export const readColumnLayout = (
   header: Header,
   index: number,
   binary: boolean,

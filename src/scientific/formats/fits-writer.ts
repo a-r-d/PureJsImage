@@ -5,10 +5,12 @@ import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../.
 import type { ImageSink } from '../../sink.ts'
 import { validateRasterBlock } from '../samples.ts'
 import type { FitsHeaderValue } from './fits.ts'
+import { encodeFitsChecksum, fitsChecksum } from './fits-checksum.ts'
+import { type FitsTableWriteOptions, planFitsTable } from './fits-table-writer.ts'
 
 const blockBytes = 2_880
 const pageBytes = 16 * blockBytes
-const nativeLittleEndian = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1
+export const nativeLittleEndian = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1
 
 export type FitsImageValues =
   | Uint8Array
@@ -22,7 +24,7 @@ export type FitsImageValues =
   | Float32Array
   | Float64Array
 
-interface FitsHeaderOptions {
+export interface FitsHeaderOptions {
   /** Explicit nonstructural value cards. Supply coordinates appropriate to the output image. */
   readonly header?: Readonly<Record<string, FitsHeaderValue>>
   readonly comments?: readonly string[]
@@ -52,7 +54,19 @@ export type FitsImageWriteOptions = FitsHeaderOptions & {
       }
   )
 
+export interface FitsBinaryExtension extends FitsHeaderOptions {
+  readonly kind: 'binary-extension'
+  readonly cards: readonly (readonly [string, FitsHeaderValue])[]
+  readonly data: Uint8Array
+}
+
+export type FitsExtension = FitsImageWriteOptions | FitsTableWriteOptions | FitsBinaryExtension
+
 export type FitsWriteOptions = AbortOptions & {
+  /** Add DATASUM and CHECKSUM to every HDU. The sequential sink buffers one HDU at a time. */
+  readonly checksum?: boolean
+  /** Maximum padded HDU when writing checksums to a sequential sink. Defaults to 8 MiB. */
+  readonly maxChecksumBufferBytes?: number
   /** Total padded file size, including every header. Defaults to 128 MiB. */
   readonly maxOutputBytes?: number
   /** Total 2880-byte header blocks across all HDUs. Defaults to 1024. */
@@ -60,10 +74,10 @@ export type FitsWriteOptions = AbortOptions & {
   /** Maximum bytes in one horizontal band of partial-width tiles. Defaults to 8 MiB. */
   readonly maxTileBandBytes?: number
 } & (
-    | (FitsImageWriteOptions & { readonly extensions?: readonly FitsImageWriteOptions[] })
+    | (FitsImageWriteOptions & { readonly extensions?: readonly FitsExtension[] })
     | (FitsHeaderOptions & {
-        /** Omit the primary image to put all arrays in IMAGE extensions. */
-        readonly extensions: readonly FitsImageWriteOptions[]
+        /** Omit the primary image to put all data in extensions. */
+        readonly extensions: readonly FitsExtension[]
         readonly dimensions?: never
         readonly values?: never
         readonly blocks?: never
@@ -88,7 +102,7 @@ const typedSampleType = (values: FitsImageValues): RasterSampleType => {
   throw invalidInput('FITS values must be a numeric typed array')
 }
 
-const storage = (type: RasterSampleType): { bitpix: number; offset?: number | bigint } => {
+export const storage = (type: RasterSampleType): { bitpix: number; offset?: number | bigint } => {
   switch (type) {
     case 'uint8':
       return { bitpix: 8 }
@@ -166,6 +180,7 @@ const encodeHeader = (
   options: FitsHeaderOptions,
   availableBlocks: number,
   availableBytes: number,
+  table: boolean,
 ): Uint8Array => {
   const availableCards = Math.floor(availableBytes / blockBytes) * 36
   const append = (card: string): void => {
@@ -184,6 +199,10 @@ const encodeHeader = (
       if (
         !/^[A-Z0-9_-]{1,8}$/u.test(keyword) ||
         reservedKeyword.test(keyword) ||
+        (table &&
+          /^(?:Z[A-Z0-9_-]*|T(?:FORM|TYPE|BCOL|UNIT|NULL|SCAL|ZERO|DIM|DISP)\d+)$/u.test(
+            keyword,
+          )) ||
         value === undefined
       ) {
         throw invalidInput(`Invalid or reserved FITS header keyword ${keyword}`)
@@ -251,7 +270,7 @@ const addScaling = (
   }
 }
 
-interface ImagePlan {
+export interface ImagePlan {
   readonly sampleType: RasterSampleType
   readonly width: number
   readonly height: number
@@ -261,7 +280,7 @@ interface ImagePlan {
   readonly source: FitsImageValues | AsyncIterable<RasterBlock>
 }
 
-const planImage = (
+export const planImage = (
   image: FitsImageWriteOptions,
   cards: string[],
   primary: boolean,
@@ -315,6 +334,52 @@ interface HduPlan {
   readonly header: Uint8Array
   readonly image: ImagePlan | undefined
   readonly paddedLength: number
+  readonly table: Uint8Array | undefined
+  readonly asciiTable: boolean
+  readonly checksumOffset: number | undefined
+}
+
+// Only the tiled image writer supplies pre-encoded binary extensions.
+const compressedCards = (hdu: FitsBinaryExtension, cards: string[], remaining: number): void => {
+  const required = ['BITPIX', 'NAXIS', 'NAXIS1', 'NAXIS2', 'PCOUNT', 'GCOUNT', 'TFIELDS']
+  if (!Array.isArray(hdu.cards) || !(hdu.data instanceof Uint8Array)) {
+    throw invalidInput('FITS requires compressed image cards and bytes')
+  }
+  if (hdu.cards.length >= remaining * 36) throw limitExceeded('FITS exceeds maxHeaderBlocks')
+  const values = new Map<string, FitsHeaderValue>()
+  for (const [index, pair] of hdu.cards.entries()) {
+    if (!Array.isArray(pair) || pair.length !== 2)
+      throw invalidInput('Invalid compressed image card')
+    const [key, value] = pair
+    if (
+      typeof key !== 'string' ||
+      values.has(key) ||
+      (index < required.length
+        ? key !== required[index]
+        : !/^(?:Z[A-Z0-9_-]{1,7}|T(?:TYPE|FORM)\d{1,3}|BSCALE|BZERO|BLANK)$/u.test(key))
+    ) {
+      throw invalidInput('Invalid compressed FITS structural keyword')
+    }
+    values.set(key, value)
+    cards.push(valueCard(key, value))
+  }
+  const size = (key: string): number => {
+    const value = values.get(key)
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
+      throw invalidInput('Invalid compressed FITS table dimensions')
+    return value
+  }
+  if (
+    size('BITPIX') !== 8 ||
+    size('NAXIS') !== 2 ||
+    size('GCOUNT') !== 1 ||
+    !size('TFIELDS') ||
+    size('TFIELDS') > 999 ||
+    values.get('ZIMAGE') !== true ||
+    size('NAXIS1') * size('NAXIS2') + size('PCOUNT') !== hdu.data.length
+  ) {
+    throw invalidInput('Inconsistent compressed FITS extension')
+  }
 }
 
 const planFile = (
@@ -322,6 +387,9 @@ const planFile = (
 ): { hdus: HduPlan[]; length: number; maxTileBandBytes: number } => {
   if (!options || typeof options !== 'object') throw invalidInput('FITS requires write options')
   throwIfAborted(options.signal)
+  if (options.checksum !== undefined && typeof options.checksum !== 'boolean') {
+    throw invalidInput('FITS checksum must be a boolean')
+  }
   const maxBytes = positiveInteger(
     options.maxOutputBytes ?? defaultImageLimits.maxInputBytes,
     'maxOutputBytes',
@@ -334,20 +402,35 @@ const planFile = (
   if (options.extensions !== undefined && !Array.isArray(options.extensions)) {
     throw invalidInput('FITS extensions must be an array')
   }
-  const extensions: readonly FitsImageWriteOptions[] = options.extensions ?? []
+  const extensions: readonly FitsExtension[] = options.extensions ?? []
   if (extensions.length >= remaining) throw limitExceeded('FITS exceeds maxHeaderBlocks')
   let length = 0
   const hdus: HduPlan[] = []
   for (let index = 0; index <= extensions.length; index += 1) {
     const primary = index === 0
-    const hdu: FitsWriteOptions | FitsImageWriteOptions | undefined = primary
+    const hdu: FitsWriteOptions | FitsExtension | undefined = primary
       ? options
       : extensions[index - 1]
     if (!hdu || typeof hdu !== 'object')
       throw invalidInput('FITS requires an image for each extension')
     const cards = [primary ? valueCard('SIMPLE', true) : valueCard('XTENSION', 'IMAGE')]
     let image: ImagePlan | undefined
-    if (hdu.dimensions === undefined) {
+    let table: Uint8Array | undefined
+    let asciiTable = false
+    if ('kind' in hdu) {
+      if (primary || 'dimensions' in hdu)
+        throw invalidInput('FITS tables must be separate extensions')
+      asciiTable = hdu.kind === 'ascii'
+      cards[0] = valueCard('XTENSION', asciiTable ? 'TABLE' : 'BINTABLE')
+      if (hdu.kind === 'binary-extension') {
+        compressedCards(hdu, cards, remaining)
+        table = hdu.data
+      } else {
+        const plan = planFitsTable(hdu, maxBytes - length - blockBytes, options.signal)
+        for (const [key, value] of plan.cards) cards.push(valueCard(key, value))
+        table = plan.data
+      }
+    } else if (hdu.dimensions === undefined) {
       if (
         !primary ||
         extensions.length === 0 ||
@@ -364,20 +447,29 @@ const planFile = (
     } else {
       image = planImage(hdu, cards, primary, extensions.length > 0)
     }
-    const paddedLength = Math.ceil((image?.length ?? 0) / blockBytes) * blockBytes
+    const paddedLength = Math.ceil((image?.length ?? table?.length ?? 0) / blockBytes) * blockBytes
     if (length + paddedLength + blockBytes > maxBytes)
       throw limitExceeded('FITS exceeds maxOutputBytes')
-    const header = encodeHeader(cards, hdu, remaining, maxBytes - length - paddedLength)
+    const checksumOffset = options.checksum ? cards.length * 80 : undefined
+    if (options.checksum)
+      cards.push(valueCard('DATASUM', '0'), valueCard('CHECKSUM', '0'.repeat(16)))
+    const header = encodeHeader(
+      cards,
+      hdu,
+      remaining,
+      maxBytes - length - paddedLength,
+      table !== undefined,
+    )
     remaining -= header.length / blockBytes
     length += header.length + paddedLength
-    hdus.push({ header, image, paddedLength })
+    hdus.push({ header, image, paddedLength, table, asciiTable, checksumOffset })
   }
   return { hdus, length, maxTileBandBytes }
 }
 
 // Raster blocks already use FITS byte order. Read native arrays as raw words so
 // NaN payloads and 64-bit integers survive without a round trip through Number.
-const copySamples = (
+export const copySamples = (
   target: Uint8Array,
   offset: number,
   source: Uint8Array,
@@ -472,7 +564,7 @@ class TileBand {
   }
 }
 
-async function* sampleStrips(
+export async function* sampleStrips(
   image: ImagePlan,
   maxTileBandBytes: number,
   target: Uint8Array | undefined,
@@ -562,7 +654,7 @@ const emitFile = async (
   signal?: AbortSignal,
 ): Promise<void> => {
   let offset = 0
-  for (const { header, image, paddedLength } of hdus) {
+  for (const { header, image, paddedLength, table, asciiTable } of hdus) {
     throwIfAborted(signal)
     if (output instanceof Uint8Array) output.set(header, offset)
     else {
@@ -575,6 +667,21 @@ const emitFile = async (
       }
     }
     offset += header.length
+    if (table) {
+      for (let start = 0; start < paddedLength; start += pageBytes) {
+        throwIfAborted(signal)
+        const end = Math.min(start + pageBytes, paddedLength)
+        const page =
+          output instanceof Uint8Array
+            ? output.subarray(offset + start, offset + end)
+            : allocate(end - start)
+        page.set(table.subarray(start, end))
+        if (asciiTable && end > table.length) page.fill(32, table.length - start)
+        if (!(output instanceof Uint8Array)) await output.write(page)
+      }
+      offset += paddedLength
+      continue
+    }
     if (!image) continue
     const bytes = rasterSampleBytes(image.sampleType)
     const littleEndian = nativeLittleEndian && ArrayBuffer.isView(image.source)
@@ -624,11 +731,30 @@ const emitFile = async (
   throwIfAborted(signal)
 }
 
-/** Encode uncompressed primary and IMAGE arrays into one pre-sized allocation. */
+const fillChecksums = (hdus: readonly HduPlan[], output: Uint8Array): void => {
+  let start = 0
+  const encoder = new TextEncoder()
+  for (const { header, paddedLength, checksumOffset } of hdus) {
+    if (checksumOffset === undefined) return
+    const body = start + header.length
+    const end = body + paddedLength
+    const dataSum = fitsChecksum(output.subarray(body, end))
+    encoder.encodeInto(
+      valueCard('DATASUM', String(dataSum)),
+      output.subarray(start + checksumOffset),
+    )
+    const sum = fitsChecksum(output.subarray(start, body), dataSum)
+    encoder.encodeInto(encodeFitsChecksum(sum), output.subarray(start + checksumOffset + 80 + 11))
+    start = end
+  }
+}
+
+/** Encode a primary array and image or table extensions into one pre-sized output. */
 export const encodeFits = async (options: FitsWriteOptions): Promise<Uint8Array<ArrayBuffer>> => {
   const { hdus, length, maxTileBandBytes } = planFile(options)
   const output = allocate(length)
   await emitFile(hdus, output, maxTileBandBytes, options.signal)
+  if (hdus[0]?.checksumOffset !== undefined) fillChecksums(hdus, output)
   return output
 }
 
@@ -639,8 +765,30 @@ export const encodeFits = async (options: FitsWriteOptions): Promise<Uint8Array<
  */
 export const writeFits = async (options: FitsWriteOptions, sink: ImageSink): Promise<void> => {
   const { hdus, maxTileBandBytes } = planFile(options)
+  const checksum = options.checksum
+  if (checksum) {
+    const limit = positiveInteger(
+      options.maxChecksumBufferBytes ?? 8 * 1024 * 1024,
+      'maxChecksumBufferBytes',
+    )
+    if (hdus.some((hdu) => hdu.header.length + hdu.paddedLength > limit))
+      throw limitExceeded('FITS HDU exceeds maxChecksumBufferBytes')
+  }
   try {
-    await emitFile(hdus, sink, maxTileBandBytes, options.signal)
+    if (!checksum) await emitFile(hdus, sink, maxTileBandBytes, options.signal)
+    else {
+      // A forward-only sink cannot backpatch headers after reading a one-shot source.
+      for (const hdu of hdus) {
+        throwIfAborted(options.signal)
+        const buffer = allocate(hdu.header.length + hdu.paddedLength)
+        await emitFile([hdu], buffer, maxTileBandBytes, options.signal)
+        fillChecksums([hdu], buffer)
+        for (let start = 0; start < buffer.length; start += pageBytes) {
+          await sink.write(buffer.slice(start, start + pageBytes))
+          throwIfAborted(options.signal)
+        }
+      }
+    }
     await sink.close()
   } catch (error) {
     try {
