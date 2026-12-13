@@ -11,6 +11,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Meet the contributors in the README and follow the updated first pull request guide.
 - Limit WebP Huffman table memory per frame with `maxWebpHuffmanBytes`.
   Lossless WebP and compressed alpha default to 8 MiB.
 - Allow up to 65,536 extra decompressed bytes per PNG raster with

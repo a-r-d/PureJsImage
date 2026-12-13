@@ -1,5 +1,18 @@
 # Contributing to PureJsImage
 
+We welcome contributions, including your first pull request. A clearer example,
+a small bug fix or a test that catches a regression can help a lot. If your
+change solves a real problem, stays focused and passes the relevant checks,
+there’s a good chance we’ll merge it.
+
+You can send a small fix directly. If you pick an issue, check the
+[open pull requests](https://github.com/a-r-d/PureJsImage/pulls) first so you
+can build on work someone has already started.
+
+If PureJsImage has helped you, please [star the repository](https://github.com/a-r-d/PureJsImage)
+and share it with someone who works with images. A short example of what you
+built is especially helpful. Both are optional and have no effect on PR review.
+
 ## Your first change
 
 Try the [sideways photo recipe](https://purejsimage.com/blog/sideways-phone-photos/)
@@ -12,14 +25,14 @@ npm test -- tests/orientation-recipe.test.ts
 
 The [test](tests/orientation-recipe.test.ts) creates a 1600 × 1200 JPEG with a yellow
 square and an EXIF rotation tag. The [recipe](examples/recipes/orientation.ts)
-should produce a 300 × 400 portrait with yellow at (100, 75). A second case checks
-the crop. Both tests run without a separate build, browser or photo download.
+should produce a 300 × 400 portrait with yellow at (100, 75). Two more cases
+check crops, including which side of a mirrored photo contains the sun.
+All three run without a separate build, browser or photo download.
 
 Have a similar bug? Reproduce it with a small generated image and show the expected
 dimensions or pixel values. Keep personal photos and their metadata private.
 You can [browse open issues](https://github.com/a-r-d/PureJsImage/issues)
-or propose a focused fix directly. Before opening a pull request, follow the
-[checklist](#pull-requests).
+or go straight to the [pull request checklist](#pull-requests).
 
 ### Check a website change
 
@@ -179,8 +192,8 @@ Open pull requests directly against the `main` branch. Before requesting review:
 5. Describe the problem, the chosen approach, the validation performed, and any compatibility,
    bundle-size, or memory tradeoffs.
 
-Pull requests should be clean of conflicts and limited to a coherent change. An issue is optional;
-a clear pull request with evidence is enough for a modular, self-contained addition.
+Keep the pull request focused on one change. If a check fails and you’re
+stuck, include the command and error in the PR so we can help.
 
 ## License
 

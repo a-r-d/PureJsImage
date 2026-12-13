@@ -24,7 +24,8 @@
   <a href="https://purejsimage.com/ome-zarr/"><strong>OME-Zarr demo</strong></a> ·
   <a href="https://purejsimage.com/xray/"><strong>Raster X-Ray</strong></a> ·
   <a href="https://purejsimage.com/hdr-surgery/"><strong>HDR Surgery</strong></a> ·
-  <a href="https://lab.purejsimage.com/"><strong>PureJsImage Lab</strong></a>
+  <a href="https://lab.purejsimage.com/"><strong>PureJsImage Lab</strong></a> ·
+  <a href="#contributors">Contributors</a>
 </p>
 
 <blockquote>Sometimes the wrong tool for the job is the right one 😉</blockquote>
@@ -1158,13 +1159,34 @@ Research resource identifier · [PureJsImage (RRID:SCR_028874)](https://scicrunc
 
 ## Development
 
+First pull requests are welcome. [Run your first test](CONTRIBUTING.md#your-first-change)
+or [browse open issues](https://github.com/a-r-d/PureJsImage/issues).
+If PureJsImage helped you, please [star the repo](https://github.com/a-r-d/PureJsImage)
+and share what you built.
+
 ```sh
-npm install
+npm ci
 npm run check
 ```
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md), the [architecture](project-spec.md), and the
 [roadmap](ROADMAP.md) before larger changes.
+
+## Contributors
+
+Thank you to everyone who has contributed to PureJsImage!
+
+<p>
+  <a href="https://github.com/a-r-d"><img src="https://avatars.githubusercontent.com/u/1312019?s=128&amp;v=4" width="64" height="64" alt="@a-r-d" title="@a-r-d"></a>
+  <a href="https://github.com/zelonepair"><img src="https://avatars.githubusercontent.com/u/235005972?s=128&amp;v=4" width="64" height="64" alt="@zelonepair" title="@zelonepair"></a>
+  <a href="https://github.com/rjhilgefort"><img src="https://avatars.githubusercontent.com/u/2034823?s=128&amp;v=4" width="64" height="64" alt="@rjhilgefort" title="@rjhilgefort"></a>
+  <a href="https://github.com/flaviomartil"><img src="https://avatars.githubusercontent.com/u/60192455?s=128&amp;v=4" width="64" height="64" alt="@flaviomartil" title="@flaviomartil"></a>
+  <a href="https://github.com/Fepo-404"><img src="https://avatars.githubusercontent.com/u/258605098?s=128&amp;v=4" width="64" height="64" alt="@Fepo-404" title="@Fepo-404"></a>
+  <a href="https://github.com/amirplop"><img src="https://avatars.githubusercontent.com/u/96925769?s=128&amp;v=4" width="64" height="64" alt="@amirplop" title="@amirplop"></a>
+</p>
+
+[See their contributions](https://github.com/a-r-d/PureJsImage/graphs/contributors) ·
+[Make your first contribution](CONTRIBUTING.md#your-first-change)
 
 ## License
 
