@@ -22,7 +22,9 @@ const chrome = json('chromium')
 assert(record(host) && typeof host.cpu === 'string' && typeof host.node === 'string')
 assert(record(chrome) && typeof chrome.browser === 'string')
 assert(/^v[0-9.]+$/.test(host.node) && /^[0-9.]+$/.test(chrome.browser))
-export const node = `Node ${host.node.slice(1)}`
+const runtime = host.node,
+  processor = host.cpu
+export const node = `Node ${runtime.slice(1)}`
 export const engine = `Chromium ${chrome.browser.split('.')[0]}`
 export const cpu =
   host.cpu === 'INTEL(R) XEON(R) PLATINUM 8573C'
@@ -32,8 +34,8 @@ export const cpu =
 function parse(file: string, kernel = false) {
   const input = json(file)
   assert(record(input) && Array.isArray(input.rows))
-  assert.equal(input.node, host.node)
-  assert.equal(input.cpu, host.cpu)
+  assert.equal(input.node, runtime)
+  assert.equal(input.cpu, processor)
   const rounds = kernel ? 9 : file.startsWith('noise-') ? 48 : 8
   if (!kernel) {
     assert.equal(input.rounds, rounds)

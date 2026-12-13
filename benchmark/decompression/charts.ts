@@ -179,7 +179,7 @@ figure = head(
 )
 figure +=
   label(45, 239, 'BUFFER', 21, slate, 700) +
-  label(283, 239, node.split('.')[0], 25, blue, 700) +
+  label(283, 239, node.split('.')[0] ?? node, 25, blue, 700) +
   label(753, 239, engine, 25, mint, 700)
 const kernelScale =
   297 / Math.max(...[...hashes, ...browser].map((r) => digest(r, 'base') / digest(r, 'split')))

@@ -8,12 +8,14 @@ How much of a decoder speedup comes from changing the algorithm? We took a claim
 
 ## What the measurements cover
 
-We pinned two clean checkouts and loaded TypeScript directly by absolute file URL in Node. The browser checksum comparison bundles each implementation separately with esbuild targeting ES2022. All controls start with copies of the baseline modules. The [control builder](controls.ts) checks the commit IDs and clean source directories. Later test, report and size updates leave the measured production tree unchanged.
+We pinned two clean checkouts and loaded TypeScript directly by absolute file URL in Node. The browser checksum comparison bundles each implementation separately with esbuild targeting ES2022. All controls start with copies of the baseline modules. The [control builder](controls.ts) checks the commit IDs and clean source directories. The tests and figures were committed after the production changes.
 
 | Version | Commit | Git tree of `src/` |
 |---|---|---|
 | Baseline | `a2f3d592642e2bb01845bb0f31033f8de1ecfafa` | `9659ca95c62c1a1ccb88fedb4372c3b85cd45ca9` |
 | Integrated | `4d011ef8526d25b14a1c2238ba5712081d562150` | `4afedf430a940d85e7e81930bed83e6cd815db15` |
+
+A subsequent merge from main brought in the WebP encoder update. Its baseline (`77cd6007493c3aa84942e0dfef3e14377d990bb9`, source tree `997bbd210f733c4a112d7396fee525cb75c3cfe2`) and the combined source tree (`a7f197451addfc530403598d10660ec5ba1d1909`) differ from the pinned versions only in `src/codecs/webp-lossless-encode.ts`. The [untimed import check](verify-loads.ts) compares every loaded baseline and candidate source file with its counterpart after the merge. All 37 baseline and 38 candidate files match byte for byte. The figures label the actual timing revisions.
 
 - **Independent TIFFs** use Pillow and libtiff to write seven RGB images with both predictor settings, for 14 encodes. Four are graphics and three are 256 × 256 photo crops. The writer sets the strip geometry. The recipe checks each tag, frame magic, absence of checksums and decoded bytes. These images were validation inputs in earlier work and have now been seen. Two further graphics, `map` and `hdr-foliage-headroom-1`, were new to this comparison. Their four encodes have their own row.
 - **Matched TIFFs** use a different set of seven RGB inputs, including two photos, a tissue tile, a screenshot, a plot and two graphics. The [runner](run.ts) writes 128-row strips with horizontal differencing and Node's Zstandard level 3, toggling only the content checksum. Each TIFF measurement starts with in-memory bytes and includes source and decoder creation, all strips, prediction reversal where applicable, block release and assembly into a fresh RGB buffer. The single-frame Zstd rows use the original RGB bytes without differencing.
@@ -82,6 +84,7 @@ git worktree add --detach "$lab/candidate" 4d011ef8526d25b14a1c2238ba5712081d562
 sed -n '/^```python$/,/^```$/p' "$dir/fixtures.md" | sed '1d;$d' > "$lab/fixtures.py"
 (cd "$lab" && python3 fixtures.py)
 node "$dir/controls.ts" "$lab"
+node --import "./$dir/verify-loads.ts" "$dir/run.ts" "$lab" smoke > "$lab/smoke.json"
 mkdir "$lab/raw"
 for run in study repeat; do
   taskset -c "$cpu" node "$dir/run.ts" "$lab" "$run" > "$lab/raw/$run.json"
