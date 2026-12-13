@@ -22,6 +22,7 @@ import {
   createPureJsImageEntryTargets,
 } from '../scripts/bundle-size-config.ts'
 import { parseCapabilityManifest } from '../scripts/capability-manifest.ts'
+import { ciPlan } from '../scripts/ci-scope.ts'
 import * as analysisApi from '../src/analysis/index.ts'
 import * as analysisProjectApi from '../src/analysis/project-entry.ts'
 import * as analysisResultsApi from '../src/analysis/results.ts'
@@ -331,15 +332,20 @@ describe('package contract', () => {
     expect(astroConfig).toContain('integrations: [react(), sitemap()]')
   })
 
-  it('runs the pinned Imazen codec corpus only for pull requests', () => {
+  it('runs the pinned Imazen corpus on selected PRs, nightly, manually and on version tags', () => {
     const workflow = readFileSync('.github/workflows/imazen-corpus.yml', 'utf8')
     const corpusCommit = '28205bbc5cf40364d012c462240ba28143373d67'
 
     const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
-    expect(ci).toContain(
-      "if: github.event_name == 'pull_request' && needs.changes.outputs.scope == 'full'\n    uses: ./.github/workflows/imazen-corpus.yml",
-    )
-    expect(workflow).toMatch(/^on:\n {2}workflow_call:\n\npermissions:/mu)
+    expect(ci).toContain("github.event_name != 'push' || github.ref_type == 'tag'")
+    expect(ci).toContain('uses: ./.github/workflows/imazen-corpus.yml')
+    expect(ci).toContain('  schedule:')
+    expect(ci).toContain('  workflow_dispatch:')
+    expect(ci).toContain("    tags: ['v*']")
+    expect(workflow).toContain('  workflow_call:')
+    expect(workflow).toContain('fromJSON(inputs.formats)')
+    expect(workflow).toContain('fromJSON(inputs.wasm-formats)')
+    expect(workflow).toContain("if: inputs.wasm-formats != '[]'")
     expect(workflow).not.toContain('\n  push:')
     expect(workflow).not.toContain('\n  schedule:')
     expect(workflow).not.toContain('\n  workflow_dispatch:')
@@ -353,11 +359,10 @@ describe('package contract', () => {
     expect(workflow).toContain('          - scalar')
     expect(workflow).toContain('          - simd')
     expect(workflow).toContain('if: always()')
-    for (const format of ['jpeg', 'png', 'webp']) {
-      expect(workflow).toContain(`          - ${format}`)
-    }
-    for (const format of ['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic']) {
-      expect(workflow).toContain(`          - ${format}`)
+    const full = ciPlan([])
+    expect(full.wasmFormats).toEqual(['jpeg', 'png', 'webp'])
+    expect(full.formats).toEqual(['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic'])
+    for (const format of full.formats) {
       const baseline = readFileSync(`benchmark/results/imazen-${format}-conformance.json`, 'utf8')
       expect(baseline).toContain(`"codecCorpusGitCommit": "${corpusCommit}"`)
     }

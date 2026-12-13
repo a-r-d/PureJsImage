@@ -5,12 +5,12 @@
 - Run `npm run check`. It runs the fast test tier.
 - When changing JPEG XL encoder, ICC, or color code, also run `npm run test:slow`, or run
   `npm run check:full` for both. The slow tier holds the exhaustive JPEG XL encoder searches listed
-  in `vitest.config.ts`. CI runs both tiers on library changes and other full runs.
+  in `vitest.config.ts`. CI runs both tiers for JPEG, JPEG XL, shared code and full runs.
 - Run the narrowest relevant benchmark or fixture verification when changing benchmark code.
 - The root typecheck skips the viewer and scientific competitor harness files that import
   lane-only packages. When changing those harnesses or the `src` modules they import, install
   both lanes and run `npm run typecheck:lanes` (see `benchmark/README.md`). CI runs it on
-  full runs, including changes to the harnesses or library.
+  codec and full runs, including changes to the harnesses or library.
 - Keep every implementation and test dependency in `devDependencies`. The published package must have
   no runtime dependency tree.
 - Production codecs and processing code must be implemented in this repository. Do not bundle,

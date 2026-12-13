@@ -92,7 +92,8 @@ browser parity files in Chromium only, and `npm run browser:test:full` runs them
 
 CI checks the files in your pull request or the whole push to main. A README edit
 runs documentation checks and focused tests. It skips the package build, browser
-suites and Pages deployment. CodeQL runs separately.
+suites and Pages deployment. CodeQL skips verified Markdown-only changes and
+still runs weekly.
 
 The README ships in the npm package. If its byte count changes, run `npm run size`
 and then `npm run documentation:write`. Include the generated files in your commit.
@@ -104,11 +105,24 @@ edited tests. Vitest runs each file in its usual tier. Playwright runs changed s
 in the browsers they support. You can include a guide or example README in the same
 pull request. CI will check the documentation too.
 
-Website changes run the Node 22 check and browser compatibility tests. Library code,
-shared test helpers, configuration, dependencies, deletions and unrecognized paths
-trigger full CI. This includes both Node test tiers, consumer checks on Node 24,
-benchmark lane types and all browser suites. Full pull request runs also check the
-Imazen corpus. On main, Pages deploys the site when the Node 22 check builds it.
+If you edit an example with a known test, CI runs that test even when you leave
+the test file untouched. New examples and changes to shared helpers get full CI.
+A recipe can add a TypeScript alias for an existing public codec. Other compiler
+settings trigger full CI.
+
+Website changes run the Node 22 check and browser compatibility tests. Changes to
+a single codec keep both Node versions, benchmark lane types and browser compatibility
+tests. CI selects the affected corpus tests on pull requests. For example, a WebP
+change also checks TIFF because TIFF can contain WebP images.
+
+JPEG and JPEG XL changes run the exhaustive JPEG XL searches. Shared code, changes
+to dependencies, deletions and unknown files trigger full CI. Nightly runs, manual
+CI runs and version tags include all browser suites and the complete Imazen corpus.
+
+On main, CI can reuse a successful focused, website or codec run when the merge
+has the same files and both parents match the tested merge. If GitHub cannot verify
+the match, CI repeats the selected checks. Pages always builds from main when a
+change affects the site, including examples embedded in the guides.
 
 The browser test server also loads a scientific comparison harness and pinned fixtures.
 Prepare them from the repository root before running even a single browser test. Install

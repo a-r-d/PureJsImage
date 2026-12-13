@@ -3,11 +3,14 @@ import { appendFileSync } from 'node:fs'
 import { matchesGlob } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { browserFiles } from './browser-files.ts'
+import { canReuseChecks, record } from './ci-reuse.ts'
 
 const browsers = ['chromium', 'firefox', 'webkit']
 const matrix = (suites: string[]) =>
   suites.flatMap((suite) => browsers.map((browser) => ({ browser, suite })))
 
+const formats = ['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic']
+const wasmFormats = ['jpeg', 'png', 'webp']
 const full = {
   scope: 'full',
   matrix: matrix(['compatibility', 'pipeline', 'photos']),
@@ -15,20 +18,67 @@ const full = {
   tests: '',
   docs: false,
   docsOnly: false,
+  example: false,
+  formats,
+  wasmFormats,
+  slow: true,
+  smoke: true,
 }
 
-// Only leaf tests and documentation can narrow a run. One unknown path wins over
-// every other file in the diff, including when a push mixes tests and library code.
+// Only examples with known consumers get focused checks. The rest get full CI.
+const exampleTests: Record<string, string[]> = {
+  'examples/recipes/flatten.ts': ['flatten-recipe'],
+  'examples/recipes/orientation.ts': ['orientation-recipe', 'orientation-fixtures'],
+  'examples/recipes/watermark.ts': ['watermark-recipe'],
+  'examples/recipes/logo-variants.ts': ['logo-variants'],
+  'examples/recipes/tiff-page-recipe.ts': ['tiff-page-recipe'],
+  'examples/migrations/jimp.ts': ['migrate-from-jimp', 'migration-playground'],
+  'examples/migrations/sharp.ts': ['migrate-from-sharp', 'migration-playground'],
+  'examples/migrations/lambda.ts': ['lambda-thumbnail'],
+  'examples/migrations/playground/recipes.ts': ['migration-playground'],
+  'examples/image-endpoints/app/api/thumbnail/route.ts': ['image-endpoints'],
+  'examples/image-endpoints/thumbnail.ts': ['image-endpoints'],
+  'examples/image-endpoints/worker.ts': ['image-endpoints'],
+  'examples/jimp-webp/format.ts': ['jimp-webp'],
+  'examples/react-upload/photo.ts': ['react-upload'],
+}
+
+// TIFF embeds JPEG, JPEG 2000 and WebP. Every JS corpus round-trips through PNG.
+// JPEG XL also reconstructs JPEG streams and its browser pipeline exports PNG.
+const codecFamily = (path: string) => {
+  if (path === 'src/codec-entries/experimental/heic.ts') return 'heic'
+  const match = /^src\/(?:codecs|codec-entries)\/(\w+)(?:-[\w-]+)?\.ts$/u.exec(path)
+  const name = match?.[1]
+  if (name === 'hevc' || name === 'heif') return 'heic'
+  if (name === 'vp8') return 'webp'
+  if (name === 'av1') return 'avif'
+  if (
+    name &&
+    (formats.includes(name) ||
+      ['jpegxl', 'jpeg2000', 'avif', 'hdr', 'ico', 'netpbm', 'tga', 'qoi'].includes(name))
+  )
+    return name
+  return undefined
+}
+
 export const ciPlan = (paths: readonly string[]) => {
   if (!paths.length || paths.length > 100) return full
   const tests = new Set<string>()
   const specs: string[] = []
+  const codecs = new Set<string>()
   let docs = false
   let site = false
+  let example = false
   for (const path of paths) {
     if (!/^[a-zA-Z0-9_./-]+$/u.test(path) || path.length > 250) return full
     if (path === 'CHANGELOG.md') continue
-    if (/^tests\/[\w-]+\.test\.ts$/u.test(path)) tests.add(path)
+    const codec = codecFamily(path)
+    const related = exampleTests[path]
+    if (codec) codecs.add(codec)
+    else if (path.startsWith('examples/') && related) {
+      example = true
+      for (const name of related) tests.add(`tests/${name}.test.ts`)
+    } else if (/^tests\/[\w-]+\.test\.ts$/u.test(path)) tests.add(path)
     else if (/^browser-tests\/[\w-]+\.pw\.ts$/u.test(path)) {
       if (path === 'browser-tests/viewer-benchmarks.pw.ts') return full
       specs.push(path.slice('browser-tests/'.length))
@@ -39,17 +89,36 @@ export const ciPlan = (paths: readonly string[]) => {
     } else return full
   }
 
-  if (site) {
-    // Site changes can affect any demo. Don't drop a heavy spec edited alongside one.
+  const smoke = paths.some((path) =>
+    /^(tests\/jpegxl|docs\/(jpeg-xl|architecture\/jpegxl|codecs\/jpegxl))/u.test(path),
+  )
+  const selected = { ...full, formats: [], wasmFormats: [], slow: false, smoke }
+  if (site || codecs.size) {
+    if (site && tests.size) return full
+    const slow =
+      codecs.has('jpegxl') ||
+      codecs.has('jpeg') ||
+      [...tests].some((path) => path.startsWith('tests/jpegxl'))
     const suites = ['compatibility']
     for (const suite of ['pipeline', 'photos']) {
       const { testMatch } = browserFiles(suite)
-      if (specs.some((spec) => testMatch.some((glob) => matchesGlob(spec, glob))))
+      if (
+        slow ||
+        (suite === 'pipeline' && codecs.has('png')) ||
+        specs.some((spec) => testMatch.some((glob) => matchesGlob(spec, glob)))
+      )
         suites.push(suite)
     }
-    // The site job runs the fast tier. A mixed change may also include a slow test.
-    if (tests.size) return full
-    return { ...full, scope: 'site', matrix: matrix(suites) }
+    if (codecs.has('jpeg') || codecs.has('jpeg2000') || codecs.has('webp')) codecs.add('tiff')
+    return {
+      ...selected,
+      scope: codecs.size ? 'codec' : 'site',
+      matrix: matrix(suites),
+      formats: formats.filter((name) => codecs.has('png') || codecs.has(name)),
+      wasmFormats: wasmFormats.filter((name) => codecs.has(name)),
+      slow,
+      smoke: smoke || slow,
+    }
   }
 
   const docsOnly = !tests.size && !specs.length
@@ -59,13 +128,46 @@ export const ciPlan = (paths: readonly string[]) => {
   }
   if (paths.includes('README.md')) tests.add('tests/package-metrics.test.ts')
   return {
+    ...selected,
     scope: 'focused',
     matrix: specs.length ? [{ browser: 'all', suite: 'changed' }] : [],
     specs: specs.join(' '),
     tests: [...tests].join(' '),
     docs,
     docsOnly,
+    example,
   }
+}
+
+// A recipe may need a new TypeScript alias for an existing public codec.
+// Compare the entire remaining configuration, including every previous alias.
+const addsCodecAliases = (before: unknown, after: unknown, pkg: unknown): boolean => {
+  if (
+    !record(before) ||
+    !record(after) ||
+    !record(pkg) ||
+    !record(pkg.exports) ||
+    !record(before.compilerOptions) ||
+    !record(after.compilerOptions)
+  )
+    return false
+  const previous = before.compilerOptions.paths
+  const next = after.compilerOptions.paths
+  if (!record(previous) || !record(next)) return false
+  const additions = Object.keys(next).filter((key) => !Object.hasOwn(previous, key))
+  for (const key of additions) {
+    const id = /^purejsimage\/codecs\/([a-z0-9]+)$/u.exec(key)?.[1]
+    const entry = pkg.exports[`./codecs/${id}`]
+    if (
+      !id ||
+      !record(entry) ||
+      entry.import !== `./dist/codec-entries/${id}.js` ||
+      !isDeepStrictEqual(next[key], [`./src/codec-entries/${id}.ts`])
+    )
+      return false
+    delete next[key]
+  }
+  return additions.length > 0 && isDeepStrictEqual(before, after)
 }
 
 // The README ships in the npm package. A text edit changes the same byte count
@@ -76,9 +178,6 @@ const metrics = [
   'docs-astro/src/data/package-metrics.json',
   'docs-astro/src/data/documentation-data.json',
 ]
-
-const record = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const matchesSizeChange = (before: unknown, after: unknown, delta: number): boolean => {
   if (!record(before)) return false
@@ -115,6 +214,20 @@ export const changedFiles = (
     paths.push(path)
   }
   if (paths.length > 100) return []
+  if (
+    paths.includes('tsconfig.json') &&
+    paths.some((path) => path.startsWith('examples/recipes/') && exampleTests[path])
+  ) {
+    if (
+      !addsCodecAliases(
+        JSON.parse(git('show', `${base}:tsconfig.json`)),
+        JSON.parse(git('show', 'HEAD:tsconfig.json')),
+        JSON.parse(git('show', `${base}:package.json`)),
+      )
+    )
+      return []
+    paths.splice(paths.indexOf('tsconfig.json'), 1)
+  }
   if (paths.includes('README.md') && metrics.every((path) => paths.includes(path))) {
     const size = (rev: string) => Number(git('cat-file', '-s', `${rev}:README.md`))
     const delta = size('HEAD') - size(base)
@@ -139,7 +252,9 @@ if (import.meta.main) {
   } catch {
     console.warn('Could not verify the changed files. Running full CI.')
   }
-  const plan = ciPlan(paths)
+  const selected = ciPlan(paths)
+  const reused = selected.scope !== 'full' && (await canReuseChecks())
+  const plan = { ...selected, reused }
   console.log(plan)
   if (process.env.GITHUB_OUTPUT) {
     for (const [key, value] of Object.entries(plan)) {
