@@ -485,7 +485,6 @@ const metricChart = (options: {
   readonly title: string
   readonly unsupported: number
   readonly value: (row: ScientificCompetitorResult) => number
-  readonly variation: (row: ScientificCompetitorResult) => number | null
 }): GeneratedChart => {
   const grouped = [...new Set(options.rows.map(({ workloadId }) => workloadId))].map(
     (workloadId) => ({
@@ -495,7 +494,8 @@ const metricChart = (options: {
   )
   const width = 1900
   const plotLeft = 690
-  const plotWidth = 1040
+  // Reserve a right-aligned column for the value, request count and input copy size.
+  const plotWidth = width - plotLeft - 520
   const rowHeight = 34
   const groupGap = 56
   const plotTop = 230
@@ -534,13 +534,13 @@ const metricChart = (options: {
                 : formatBytes(value)
           const copy =
             row.inputCopyBytes > 0 ? ` · input copy ${formatBytes(row.inputCopyBytes)}` : ''
-          const requests = options.metric === 'bytes' ? ` · ${row.requestCount} requests` : ''
-          const variation = options.variation(row)
-          const noisy =
-            variation !== null && variation >= 10 ? ` · noisy CV ${variation.toFixed(1)}%` : ''
+          const requests =
+            options.metric === 'bytes'
+              ? ` · ${row.requestCount} ${row.requestCount === 1 ? 'request' : 'requests'}`
+              : ''
           return `<text x="660" y="${y + 21}" text-anchor="end" class="engine">${escapeXml(`${row.engineId} ${row.packageVersion} · ${row.implementationClass}`)}</text>
             <rect x="${plotLeft}" y="${y + 5}" width="${Math.max(x - plotLeft, 3)}" height="20" rx="4" fill="${color}" />
-            <text x="${Math.min(x + 12, 1760)}" y="${y + 21}" class="value">${escapeXml(`${valueLabel}${requests}${copy}${noisy}`)}</text>`
+            <text x="${width - 40}" y="${y + 21}" text-anchor="end" class="value">${escapeXml(`${valueLabel}${requests}${copy}`)}</text>`
         })
         .join('\n')
       cursor += group.rows.length * rowHeight + groupGap
@@ -564,10 +564,10 @@ const metricChart = (options: {
     <text x="40" y="64" class="title">${escapeXml(options.title)}</text>
     <text x="40" y="105" class="subtitle">${escapeXml(`${options.subtitle} · ${scale}`)}</text>
     <text x="40" y="143" class="source">Scientific JS/WASM competitor profile · ${escapeXml(options.date)} · ${escapeXml(options.environment)}</text>
-    <text x="40" y="177" class="source">Engine class is recorded per engine; unsupported rows: ${options.unsupported}. Only shared workloads with validated output are charted.</text>
+    <text x="40" y="177" class="source">Only shared workloads with validated output appear here. The full report lists ${options.unsupported} unsupported cases.</text>
     ${groups}
     <text x="40" y="${height - 72}" class="footer">${escapeXml(options.footer)}</text>
-    <text x="40" y="${height - 38}" class="source">Input-copy bytes are shown when material; measured rows at or above 10% coefficient of variation are labeled noisy.</text>
+    <text x="40" y="${height - 38}" class="source">The chart excludes results with a coefficient of variation of 10% or more. Input copy shows how many bytes the reader had to duplicate.</text>
   </svg>\n`
   return { content, filename: options.filename, title: options.title }
 }
@@ -582,7 +582,7 @@ const footprintChart = (options: {
   const width = 1900
   const height = 330 + options.bundles.length * 54
   const plotLeft = 600
-  const plotWidth = 1090
+  const plotWidth = width - plotLeft - 700
   const totals = options.bundles.map(({ gzipJavaScriptBytes, rawWasmBytes }) =>
     Math.max(gzipJavaScriptBytes + rawWasmBytes, 1),
   )
@@ -599,7 +599,7 @@ const footprintChart = (options: {
       const y = 215 + index * 54
       return `<text x="570" y="${y + 22}" text-anchor="end" class="engine">${escapeXml(`${engine.id} ${engine.packageVersion} · ${engine.implementationClass}`)}</text>
         <rect x="${plotLeft}" y="${y + 5}" width="${Math.max(x - plotLeft, 3)}" height="24" rx="4" fill="${engineColors[index % engineColors.length]}" />
-        <text x="${Math.min(x + 12, 1740)}" y="${y + 23}" class="value">${escapeXml(`${formatBytes(bundle.gzipJavaScriptBytes)} gzip JS + ${formatBytes(bundle.rawWasmBytes)} external WASM · installed ${formatBytes(bundle.installedBytes)}`)}</text>`
+        <text x="${width - 40}" y="${y + 23}" text-anchor="end" class="value">${escapeXml(`${formatBytes(bundle.gzipJavaScriptBytes)} gzip JS + ${formatBytes(bundle.rawWasmBytes)} external WASM · installed ${formatBytes(bundle.installedBytes)}`)}</text>`
     })
     .join('\n')
   const content = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
@@ -823,7 +823,6 @@ const scientificCharts: readonly GeneratedChart[] = [
     title: 'Scientific first-block latency',
     unsupported,
     value: ({ firstUsableDataMilliseconds }) => firstUsableDataMilliseconds,
-    variation: ({ firstUsableDataCvPercent }) => firstUsableDataCvPercent,
   }),
   metricChart({
     date: scientificDate,
@@ -837,7 +836,6 @@ const scientificCharts: readonly GeneratedChart[] = [
     title: 'Scientific selected-operation time',
     unsupported,
     value: ({ totalWallMilliseconds }) => totalWallMilliseconds,
-    variation: ({ totalWallCvPercent }) => totalWallCvPercent,
   }),
   metricChart({
     date: scientificDate,
@@ -851,7 +849,6 @@ const scientificCharts: readonly GeneratedChart[] = [
     title: 'Scientific absolute peak RSS',
     unsupported,
     value: ({ peakRssBytes }) => peakRssBytes,
-    variation: ({ peakRssCvPercent }) => peakRssCvPercent,
   }),
   metricChart({
     date: scientificDate,
@@ -865,7 +862,6 @@ const scientificCharts: readonly GeneratedChart[] = [
     title: 'Scientific source I/O',
     unsupported,
     value: ({ sourceBytes }) => sourceBytes,
-    variation: ({ sourceBytesCvPercent }) => sourceBytesCvPercent,
   }),
   footprintChart({
     bundles: scientificCompetitors.bundles,

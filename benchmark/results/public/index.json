@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-06T19:30:16.790Z",
-  "sourceResultIndex": "benchmark/results/result-index-2026-12-06T19-30-16-561Z.json",
+  "generatedAt": "2026-12-13T23:06:39.839Z",
+  "sourceResultIndex": "benchmark/results/result-index-2026-12-13T23-06-39-584Z.json",
   "results": [
     {
-      "commit": "e1fcdc7fe5115f249c69a8d3a7b8fe9b2afa0727",
-      "date": "2026-12-06T18:02:55.144Z",
+      "commit": "24e715a372caaa71685d8a54ead250a7c51902a0",
+      "date": "2026-12-13T22:26:21.828Z",
       "eligibleForDocumentationHeadlines": true,
       "engineVersions": {
-        "purejsimage": "0.19.0 (workspace)",
-        "purejsimage-wasm": "0.19.0 (workspace WASM)",
+        "purejsimage": "0.22.0 (workspace)",
+        "purejsimage-wasm": "0.22.0 (workspace WASM)",
         "jimp": "1.7.0",
         "sharp": "0.35.5",
         "sharp-single-thread": "0.35.5",
@@ -23,27 +23,27 @@
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/competitors-2026-12-06T18-02-55-144Z.json",
-        "benchmark/results/public/competitors-2026-12-06T18-02-55-144Z.md"
+        "benchmark/results/public/competitors-2026-12-13T22-26-21-828Z.json",
+        "benchmark/results/public/competitors-2026-12-13T22-26-21-828Z.md"
       ],
       "sha256": {
-        "json": "54905948671b858cfb535ea11493ac71d74a0e11aee44869144aed6dbc68eb3c",
-        "markdown": "2bed1220973f0556ec4a1ae42e9b38feae0c7cd517a72834c8b06246e903282e"
+        "json": "6b4f1648a9b5cb6c15502b5dc4e077d120efa8d018ebcd196a1304ff92dfd5e0",
+        "markdown": "bf46ddb77275385e5a90d9e1dbf27e31ff73eb2ed54c715384caa2c72ec8e64a"
       },
       "sourceEligibilityForDocumentationHeadlines": true,
       "sourceResultPaths": [
-        "benchmark/results/2026-12-06T18-02-55-144Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-competitors.json",
-        "benchmark/results/2026-12-06T18-02-55-144Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-competitors.md"
+        "benchmark/results/2026-12-13T22-26-21-828Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-competitors.json",
+        "benchmark/results/2026-12-13T22-26-21-828Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-competitors.md"
       ],
       "sourceValidationStatus": "passed"
     },
     {
-      "commit": "ff736c39194b399c7f9d74db9590081fc57dc15f",
-      "date": "2026-12-06T19:30:01.072Z",
+      "commit": "24e715a372caaa71685d8a54ead250a7c51902a0",
+      "date": "2026-12-13T22:19:03.776Z",
       "eligibleForDocumentationHeadlines": true,
       "engineVersions": {
-        "purejsimage": "0.19.0 (workspace)",
-        "purejsimage-wasm": "0.19.0 (workspace WASM)",
+        "purejsimage": "0.22.0 (workspace)",
+        "purejsimage-wasm": "0.22.0 (workspace WASM)",
         "jimp": "1.7.0",
         "sharp": "0.35.5",
         "sharp-single-thread": "0.35.5",
@@ -57,27 +57,27 @@
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/web-codecs-2026-12-06T19-30-01-072Z.json",
-        "benchmark/results/public/web-codecs-2026-12-06T19-30-01-072Z.md"
+        "benchmark/results/public/web-codecs-2026-12-13T22-19-03-776Z.json",
+        "benchmark/results/public/web-codecs-2026-12-13T22-19-03-776Z.md"
       ],
       "sha256": {
-        "json": "1bbcbdfe59a71958746f2e9fb6cf139bdd1807fcbfe62c65103ec252b844a0f7",
-        "markdown": "936d1af6f5b1efb2b98bee65834239637ab8f3c5e5cca5896c8d37a68fb499e1"
+        "json": "46653d377d2094e3f1f1a53e04bf30f5caaaa062624637a389f51516bcba12f2",
+        "markdown": "5f2d6a902d6bc616737ab9acfbffe345bd3fec05db49516f6b0da280079ef078"
       },
       "sourceEligibilityForDocumentationHeadlines": true,
       "sourceResultPaths": [
-        "benchmark/results/2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.json",
-        "benchmark/results/2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.md"
+        "benchmark/results/2026-12-13T22-19-03-776Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.json",
+        "benchmark/results/2026-12-13T22-19-03-776Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.md"
       ],
       "sourceValidationStatus": "passed"
     },
     {
-      "commit": "e1fcdc7fe5115f249c69a8d3a7b8fe9b2afa0727",
-      "date": "2026-12-06T18:06:00.420Z",
+      "commit": "24e715a372caaa71685d8a54ead250a7c51902a0",
+      "date": "2026-12-13T22:29:31.171Z",
       "eligibleForDocumentationHeadlines": false,
       "engineVersions": {
-        "purejsimage": "0.19.0 (workspace)",
-        "purejsimage-wasm": "0.19.0 (workspace WASM)",
+        "purejsimage": "0.22.0 (workspace)",
+        "purejsimage-wasm": "0.22.0 (workspace WASM)",
         "jimp": "1.7.0",
         "sharp": "0.35.5",
         "sharp-single-thread": "0.35.5",
@@ -89,107 +89,107 @@
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/gif-2026-12-06T18-06-00-420Z.json",
-        "benchmark/results/public/gif-2026-12-06T18-06-00-420Z.md"
+        "benchmark/results/public/gif-2026-12-13T22-29-31-171Z.json",
+        "benchmark/results/public/gif-2026-12-13T22-29-31-171Z.md"
       ],
       "sha256": {
-        "json": "aaecd87e3a851e386d427d0a908f93b460086af6c0c97c07af5125e9f56c1b06",
-        "markdown": "38c81906699cdebe07e143a83bc4446098b2efd171dfd4f9a70bdbacfe46036a"
+        "json": "81fbc2cb242c4db329f4bb8f88e02fdb658dca4024ce6100e2b5df046ae638ea",
+        "markdown": "93618204c70132c1fe7487f8f968ec423e22c9a68450ecb6330767ce15a5638b"
       },
       "sourceEligibilityForDocumentationHeadlines": false,
       "sourceResultPaths": [
-        "benchmark/results/2026-12-06T18-06-00-420Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.json",
-        "benchmark/results/2026-12-06T18-06-00-420Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.md"
+        "benchmark/results/2026-12-13T22-29-31-171Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.json",
+        "benchmark/results/2026-12-13T22-29-31-171Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.md"
       ],
       "sourceValidationStatus": "passed"
     },
     {
-      "commit": "da7c9b5c0e3d918220de01ed06cbf7e631ba2578",
-      "date": "2026-08-16T21:15:45.206Z",
+      "commit": "24e715a372caaa71685d8a54ead250a7c51902a0",
+      "date": "2026-12-13T22:32:58.999Z",
       "eligibleForDocumentationHeadlines": true,
       "engineVersions": {
-        "purejsimage-scientific": "0.10.0"
+        "purejsimage-scientific": "0.22.0"
       },
-      "environmentFingerprint": "9be8693c303e4a3a0ebe5ff2948e4f4444c5d8cc3485bfdfe86de22e07b2643b",
-      "fixtureManifestHash": "adf40fe2afa5e8d8804541ec102364c6416b37caf3808d914d2a4c7dc76d7070",
+      "environmentFingerprint": "ade8ea45ccb30eac95b6c5aee5baa851d43bba14889d7c80b8deff952321f388",
+      "fixtureManifestHash": "d526df674276e0216019bef76fd97d07ca98827f4f09e71e78b0e7e1ecc1e205",
       "profile": "scientific-readers-baseline",
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/scientific-readers-baseline-2026-08-16T21-15-45-206Z.json",
-        "benchmark/results/public/scientific-readers-baseline-2026-08-16T21-15-45-206Z.md"
+        "benchmark/results/public/scientific-readers-baseline-2026-12-13T22-32-58-999Z.json",
+        "benchmark/results/public/scientific-readers-baseline-2026-12-13T22-32-58-999Z.md"
       ],
       "sha256": {
-        "json": "adb4cbc711bae79dac37d29d1c72feebfde313a6a16326888a02bd0cd45b522d",
-        "markdown": "5eafb27b3dd51d484fa57fabf74e14d50309ebc45d86d4b4f4a1cbee7d5f7248"
+        "json": "079ac95c65b64d91528650da87dbc3d7817e5ad141c7a9f0a97f082327b0baa2",
+        "markdown": "c5de50ed03c4905314aa658ad3f35015b4b02e4b695470bbe0e1056ac18191b1"
       },
       "sourceEligibilityForDocumentationHeadlines": true,
       "sourceResultPaths": [
-        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-08-16T211545206Z-baseline.json",
-        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-08-16T211545206Z-baseline.md"
+        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-13T223258999Z-baseline.json",
+        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-13T223258999Z-baseline.md"
       ],
       "sourceValidationStatus": "passed"
     },
     {
-      "commit": "326fa6cfe8a9e3ea71e2a159ba6cecb084a64d09",
-      "date": "2026-08-17T23:14:03.564Z",
+      "commit": "24e715a372caaa71685d8a54ead250a7c51902a0",
+      "date": "2026-12-13T22:35:39.195Z",
       "eligibleForDocumentationHeadlines": true,
       "engineVersions": {
-        "purejsimage-scientific": "0.10.0"
+        "purejsimage-scientific": "0.22.0"
       },
-      "environmentFingerprint": "8a536db188ee8aac9fae0f22267d67a412b8a1a9a66b772e8f46ad9a8f9c085f",
+      "environmentFingerprint": "52c4fe07a4ddbec4b3f11da8029930e3595b27e5cbb833ee55ca85bf904be4ac",
       "fixtureManifestHash": "8d86d0b4274b388208714bc3a295caabc015a9763593bab01f5ad05ab3000956",
       "profile": "scientific-readers-scaling",
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/scientific-readers-scaling-2026-08-17T23-14-03-564Z.json",
-        "benchmark/results/public/scientific-readers-scaling-2026-08-17T23-14-03-564Z.md"
+        "benchmark/results/public/scientific-readers-scaling-2026-12-13T22-35-39-195Z.json",
+        "benchmark/results/public/scientific-readers-scaling-2026-12-13T22-35-39-195Z.md"
       ],
       "sha256": {
-        "json": "e532ce130360f839adafd686e3ecade7266068cd32084cf8743e56964e1c1177",
-        "markdown": "5ce748788540d1e94e96454e657c038827a3de29c052981136e7ef6bcafd813d"
+        "json": "b8f791bd0f4b15137994414e6d0983bcc5ee8a6ec0b29437b6feb38d1291a2d1",
+        "markdown": "d9d96d7cddf0da9a86da6a55c86251e9cac1bd6b523716ccf03615a94795abfe"
       },
       "sourceEligibilityForDocumentationHeadlines": true,
       "sourceResultPaths": [
-        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-08-17T231403564Z-scaling.json",
-        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-08-17T231403564Z-scaling.md"
+        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-13T223539195Z-scaling.json",
+        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-13T223539195Z-scaling.md"
       ],
       "sourceValidationStatus": "passed"
     },
     {
-      "commit": "326fa6cfe8a9e3ea71e2a159ba6cecb084a64d09",
-      "date": "2026-08-17T23:07:11.065Z",
+      "commit": "24e715a372caaa71685d8a54ead250a7c51902a0",
+      "date": "2026-12-13T23:00:20.431Z",
       "eligibleForDocumentationHeadlines": false,
       "engineVersions": {
-        "purejsimage-scientific": "0.10.0"
+        "purejsimage-scientific": "0.22.0"
       },
-      "environmentFingerprint": "7281e15661e5ab20e9e2bc00aad91cec29d84dde0e6913933c6ddfdeadf560ba",
-      "fixtureManifestHash": "af402c8e9173de8d81a4120b1c7216df23e2bd0a1cddc094b9572cbbc615b59c",
+      "environmentFingerprint": "ae22cb41b3b732ffe0c283b2fa2b80ae6b93c697b0113b31951ec9d2c9cbed5b",
+      "fixtureManifestHash": "ef7314a25033a2f0c7111cc6fab59c9ecfd659a097d166efb996542614b83efa",
       "profile": "scientific-readers-range",
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/scientific-readers-range-2026-08-17T23-07-11-065Z.json",
-        "benchmark/results/public/scientific-readers-range-2026-08-17T23-07-11-065Z.md"
+        "benchmark/results/public/scientific-readers-range-2026-12-13T23-00-20-431Z.json",
+        "benchmark/results/public/scientific-readers-range-2026-12-13T23-00-20-431Z.md"
       ],
       "sha256": {
-        "json": "408eb1a429a7dda751052d8bbb883f760c57fde8ec8424a19842a36c2d0c192a",
-        "markdown": "16ee7949bb004d6468ae976cce689bfdcc079b9a67c883e91bdb25b23817afb0"
+        "json": "c5b9deee5f666e23aa3e4453d952da8d1c15509c3172bde006c89bbdb7321a8c",
+        "markdown": "f42ed3edebd3376d85c589489727fc54644a2f4ece331d395fab63e6feea81c6"
       },
       "sourceEligibilityForDocumentationHeadlines": true,
       "sourceResultPaths": [
-        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-08-17T230711065Z-range.json",
-        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-08-17T230711065Z-range.md"
+        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-13T230020431Z-range.json",
+        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-13T230020431Z-range.md"
       ],
       "sourceValidationStatus": "passed"
     },
     {
-      "commit": "da7c9b5c0e3d918220de01ed06cbf7e631ba2578",
-      "date": "2026-08-16T21:31:57.753Z",
+      "commit": "24e715a372caaa71685d8a54ead250a7c51902a0",
+      "date": "2026-12-13T22:37:26.963Z",
       "eligibleForDocumentationHeadlines": false,
       "engineVersions": {
-        "purejsimage": "0.10.0",
+        "purejsimage": "0.22.0",
         "geotiff": "3.0.5",
         "tiff": "7.1.3",
         "utif2": "4.1.0",
@@ -200,23 +200,23 @@
         "h5wasm": "0.10.3",
         "itk-wasm-image-io": "1.6.1"
       },
-      "environmentFingerprint": "e577274d6fb034eb89c8f60c03f64a800ea6b63fffe32277690dc24d843f235b",
+      "environmentFingerprint": "4ecc251a6893a537a8ddc0ae76a1502e5bea57412453124dcdf198894d3f69aa",
       "fixtureManifestHash": "20b7918792556a5c58413901b63fabce111dff5d78babdee8c888a5d2b932285",
       "profile": "scientific-competitors-baseline",
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/scientific-competitors-baseline-2026-08-16T21-31-57-753Z.json",
-        "benchmark/results/public/scientific-competitors-baseline-2026-08-16T21-31-57-753Z.md"
+        "benchmark/results/public/scientific-competitors-baseline-2026-12-13T22-37-26-963Z.json",
+        "benchmark/results/public/scientific-competitors-baseline-2026-12-13T22-37-26-963Z.md"
       ],
       "sha256": {
-        "json": "fbe0b00904237e42a4a04d094071b8a68fdafda9b586f25f471e93ea90c58f60",
-        "markdown": "4a965e2fd2bd03e18099ee1c418144a33e702fa9865040fdf2c1deb02b914f37"
+        "json": "7df377262074d50cc519aefd0d5d173255114cacef850d8ead2ca50b795ce723",
+        "markdown": "2ab5d72f88c78d38b70f62f1490f8b568ef6dd741bc151d5ac9a524c1b60e7b5"
       },
       "sourceEligibilityForDocumentationHeadlines": false,
       "sourceResultPaths": [
-        "benchmark/scientific-readers/results/artifacts/scientific-competitors/competitors-node-2026-08-16T21-31-57-770Z.json",
-        "benchmark/scientific-readers/results/artifacts/scientific-competitors/competitors-node-2026-08-16T21-31-57-770Z.md"
+        "benchmark/scientific-readers/results/artifacts/scientific-competitors/competitors-node-2026-12-13T22-37-26-985Z.json",
+        "benchmark/scientific-readers/results/artifacts/scientific-competitors/competitors-node-2026-12-13T22-37-26-985Z.md"
       ],
       "sourceValidationStatus": "passed"
     }

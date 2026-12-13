@@ -1,0 +1,6548 @@
+{
+  "schemaVersion": 2,
+  "createdAt": "2026-12-13T22:29:31.171Z",
+  "profile": "gif",
+  "configuration": {
+    "engines": [
+      "purejsimage",
+      "purejsimage-wasm",
+      "jimp",
+      "sharp",
+      "sharp-single-thread",
+      "imagescript"
+    ],
+    "defaultRuns": 3,
+    "defaultWarmups": 1,
+    "isolatedProcessPerSample": true,
+    "isolatedStartupProcessPerEngine": true,
+    "inputFileReadTimed": false,
+    "outputValidationTimed": false,
+    "qualityMeasurementTimed": false,
+    "qualityMetric": "premultiplied-rgba-psnr-vs-independent-exact-area-reference",
+    "resizeKernelPolicy": {
+      "mode": "engine-defaults",
+      "purejsimage": "lanczos3",
+      "sharp": "lanczos3",
+      "jimp": "bilinear"
+    }
+  },
+  "environment": {
+    "platform": "linux",
+    "osName": "Linux",
+    "osRelease": "7.0.0-44-generic",
+    "architecture": "x64",
+    "node": "v24.16.0",
+    "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
+    "logicalCpus": 16,
+    "totalMemoryBytes": 64920952832,
+    "processIsolation": true,
+    "runner": "local",
+    "fixtureCachePolicy": "Fixture bytes are read before the timed operation; isolated workers do not share decoded state.",
+    "virtualization": false,
+    "runCount": 3,
+    "warmupCount": 1,
+    "v8Version": "13.6.233.17-node.49",
+    "gitRevision": "24e715a372caaa71685d8a54ead250a7c51902a0",
+    "dirty": false,
+    "environmentFingerprint": "54fa4d1cfb21e95c24ef869561cc885e6c8da04b67db0c7f25d5389bfaeb02c5",
+    "fixtureManifestHash": "1e21a6a62cfb7f58e70fed2c4197e6c69ed54648b6c51bb8d82b8cd4de0d3320"
+  },
+  "fixtures": [
+    "animated-photo-480x270",
+    "animated-sticker-320",
+    "animated-gif-cc0",
+    "portrait-2400x3000",
+    "transparent-logo-1200x480"
+  ],
+  "results": [
+    {
+      "engine": "purejsimage",
+      "workflow": "gif-animated-resize",
+      "title": "Resize every frame of a 36-frame photographic GIF to 240 px wide",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 297.79959999999994,
+          "p95": 300.75069900000005,
+          "minimum": 297.445964,
+          "maximum": 300.75069900000005
+        },
+        "cpuMilliseconds": {
+          "median": 386.996
+        },
+        "peakRssBytes": {
+          "median": 131751936,
+          "maximum": 132579328
+        },
+        "peakRssDeltaBytes": {
+          "median": 7237632,
+          "maximum": 8167424
+        },
+        "outputBytes": {
+          "median": 1272059
+        },
+        "finalExternalBytes": {
+          "median": 26505016
+        },
+        "finalArrayBuffersBytes": {
+          "median": 16525128
+        },
+        "output": {
+          "format": "gif",
+          "width": 240,
+          "height": 135,
+          "bytes": 1272059,
+          "sha256": "fec4775e2e36f2150894a9587ff990ba846ff4ba2f63f1903ff1c7e027bc5aa6"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 240,
+            "height": 135,
+            "bytes": 1272059,
+            "sha256": "fec4775e2e36f2150894a9587ff990ba846ff4ba2f63f1903ff1c7e027bc5aa6"
+          },
+          "outputBytes": 1272059,
+          "wallMilliseconds": 297.445964,
+          "cpuMilliseconds": 387.553,
+          "finalMemory": {
+            "rss": 127156224,
+            "heapTotal": 12267520,
+            "heapUsed": 10279024,
+            "external": 26998638,
+            "arrayBuffers": 17018750
+          },
+          "resourceMaxRssBytes": 163315712,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 127942656,
+          "peakRssDeltaBytes": 5767168,
+          "baselineMemory": {
+            "rss": 122175488,
+            "heapTotal": 10432512,
+            "heapUsed": 8950424,
+            "external": 19344606,
+            "arrayBuffers": 9364758
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 240,
+            "height": 135,
+            "bytes": 1272059,
+            "sha256": "fec4775e2e36f2150894a9587ff990ba846ff4ba2f63f1903ff1c7e027bc5aa6"
+          },
+          "outputBytes": 1272059,
+          "wallMilliseconds": 297.79959999999994,
+          "cpuMilliseconds": 382.484,
+          "finalMemory": {
+            "rss": 131358720,
+            "heapTotal": 12267520,
+            "heapUsed": 9956288,
+            "external": 26374336,
+            "arrayBuffers": 16394448
+          },
+          "resourceMaxRssBytes": 165867520,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 132579328,
+          "peakRssDeltaBytes": 8167424,
+          "baselineMemory": {
+            "rss": 124411904,
+            "heapTotal": 11218944,
+            "heapUsed": 8951200,
+            "external": 19344606,
+            "arrayBuffers": 9364758
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 240,
+            "height": 135,
+            "bytes": 1272059,
+            "sha256": "fec4775e2e36f2150894a9587ff990ba846ff4ba2f63f1903ff1c7e027bc5aa6"
+          },
+          "outputBytes": 1272059,
+          "wallMilliseconds": 300.75069900000005,
+          "cpuMilliseconds": 386.996,
+          "finalMemory": {
+            "rss": 131067904,
+            "heapTotal": 12267520,
+            "heapUsed": 10039112,
+            "external": 26505016,
+            "arrayBuffers": 16525128
+          },
+          "resourceMaxRssBytes": 165801984,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 131751936,
+          "peakRssDeltaBytes": 7237632,
+          "baselineMemory": {
+            "rss": 124514304,
+            "heapTotal": 11218944,
+            "heapUsed": 8950712,
+            "external": 19344606,
+            "arrayBuffers": 9364758
+          }
+        }
+      ]
+    },
+    {
+      "engine": "purejsimage",
+      "workflow": "gif-animated-roundtrip",
+      "title": "Decode and re-encode every frame of a 36-frame photographic GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 323.4409579999999,
+          "p95": 324.8884559999999,
+          "minimum": 314.335053,
+          "maximum": 324.8884559999999
+        },
+        "cpuMilliseconds": {
+          "median": 421.449
+        },
+        "peakRssBytes": {
+          "median": 141479936,
+          "maximum": 143704064
+        },
+        "peakRssDeltaBytes": {
+          "median": 4653056,
+          "maximum": 9273344
+        },
+        "outputBytes": {
+          "median": 4828168
+        },
+        "finalExternalBytes": {
+          "median": 35368159
+        },
+        "finalArrayBuffersBytes": {
+          "median": 25388271
+        },
+        "output": {
+          "format": "gif",
+          "width": 480,
+          "height": 270,
+          "bytes": 4828168,
+          "sha256": "3d45f5fbef93e8e5ee6088f937a2c6ff6b747e02a8bae5fd0ef1ac3e45d3535a"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 480,
+            "height": 270,
+            "bytes": 4828168,
+            "sha256": "3d45f5fbef93e8e5ee6088f937a2c6ff6b747e02a8bae5fd0ef1ac3e45d3535a"
+          },
+          "outputBytes": 4828168,
+          "wallMilliseconds": 323.4409579999999,
+          "cpuMilliseconds": 424.54,
+          "finalMemory": {
+            "rss": 138129408,
+            "heapTotal": 12267520,
+            "heapUsed": 9786200,
+            "external": 35492666,
+            "arrayBuffers": 25512778
+          },
+          "resourceMaxRssBytes": 166719488,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 143704064,
+          "peakRssDeltaBytes": 9273344,
+          "baselineMemory": {
+            "rss": 134430720,
+            "heapTotal": 10170368,
+            "heapUsed": 8526472,
+            "external": 19638047,
+            "arrayBuffers": 9658199
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 480,
+            "height": 270,
+            "bytes": 4828168,
+            "sha256": "3d45f5fbef93e8e5ee6088f937a2c6ff6b747e02a8bae5fd0ef1ac3e45d3535a"
+          },
+          "outputBytes": 4828168,
+          "wallMilliseconds": 314.335053,
+          "cpuMilliseconds": 405.099,
+          "finalMemory": {
+            "rss": 135802880,
+            "heapTotal": 11481088,
+            "heapUsed": 9735584,
+            "external": 35161249,
+            "arrayBuffers": 25181361
+          },
+          "resourceMaxRssBytes": 168517632,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 141479936,
+          "peakRssDeltaBytes": 4653056,
+          "baselineMemory": {
+            "rss": 136826880,
+            "heapTotal": 9908224,
+            "heapUsed": 8526112,
+            "external": 19638047,
+            "arrayBuffers": 9658199
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 480,
+            "height": 270,
+            "bytes": 4828168,
+            "sha256": "3d45f5fbef93e8e5ee6088f937a2c6ff6b747e02a8bae5fd0ef1ac3e45d3535a"
+          },
+          "outputBytes": 4828168,
+          "wallMilliseconds": 324.8884559999999,
+          "cpuMilliseconds": 421.449,
+          "finalMemory": {
+            "rss": 133537792,
+            "heapTotal": 12005376,
+            "heapUsed": 9834616,
+            "external": 35368159,
+            "arrayBuffers": 25388271
+          },
+          "resourceMaxRssBytes": 166326272,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 139051008,
+          "peakRssDeltaBytes": 4591616,
+          "baselineMemory": {
+            "rss": 134459392,
+            "heapTotal": 10170368,
+            "heapUsed": 8525936,
+            "external": 19638047,
+            "arrayBuffers": 9658199
+          }
+        }
+      ]
+    },
+    {
+      "engine": "purejsimage",
+      "workflow": "gif-sticker-resize",
+      "title": "Resize every frame of a 24-frame transparent sticker GIF to 160 px",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 46.634525,
+          "p95": 48.42412300000001,
+          "minimum": 46.25244399999997,
+          "maximum": 48.42412300000001
+        },
+        "cpuMilliseconds": {
+          "median": 83.978
+        },
+        "peakRssBytes": {
+          "median": 111374336,
+          "maximum": 112295936
+        },
+        "peakRssDeltaBytes": {
+          "median": 5062656,
+          "maximum": 5591040
+        },
+        "outputBytes": {
+          "median": 54038
+        },
+        "finalExternalBytes": {
+          "median": 15696549
+        },
+        "finalArrayBuffersBytes": {
+          "median": 5716661
+        },
+        "output": {
+          "format": "gif",
+          "width": 160,
+          "height": 160,
+          "bytes": 54038,
+          "sha256": "35452086b89663b1d620b53636d059fb8c9e0e583c91043ceadf21d1b56fd515",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 0
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 160,
+            "height": 160,
+            "bytes": 54038,
+            "sha256": "35452086b89663b1d620b53636d059fb8c9e0e583c91043ceadf21d1b56fd515",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 54038,
+          "wallMilliseconds": 46.634525,
+          "cpuMilliseconds": 71.007,
+          "finalMemory": {
+            "rss": 110485504,
+            "heapTotal": 11481088,
+            "heapUsed": 9654784,
+            "external": 15696549,
+            "arrayBuffers": 5716661
+          },
+          "resourceMaxRssBytes": 137650176,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 111353856,
+          "peakRssDeltaBytes": 5062656,
+          "baselineMemory": {
+            "rss": 106291200,
+            "heapTotal": 10432512,
+            "heapUsed": 8771280,
+            "external": 10166819,
+            "arrayBuffers": 186971
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 160,
+            "height": 160,
+            "bytes": 54038,
+            "sha256": "35452086b89663b1d620b53636d059fb8c9e0e583c91043ceadf21d1b56fd515",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 54038,
+          "wallMilliseconds": 48.42412300000001,
+          "cpuMilliseconds": 83.978,
+          "finalMemory": {
+            "rss": 111554560,
+            "heapTotal": 12005376,
+            "heapUsed": 9698800,
+            "external": 15737509,
+            "arrayBuffers": 5757621
+          },
+          "resourceMaxRssBytes": 138747904,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 112295936,
+          "peakRssDeltaBytes": 5591040,
+          "baselineMemory": {
+            "rss": 106704896,
+            "heapTotal": 10432512,
+            "heapUsed": 8752208,
+            "external": 10166819,
+            "arrayBuffers": 186971
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 160,
+            "height": 160,
+            "bytes": 54038,
+            "sha256": "35452086b89663b1d620b53636d059fb8c9e0e583c91043ceadf21d1b56fd515",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 54038,
+          "wallMilliseconds": 46.25244399999997,
+          "cpuMilliseconds": 99.536,
+          "finalMemory": {
+            "rss": 110387200,
+            "heapTotal": 11481088,
+            "heapUsed": 9662960,
+            "external": 15614629,
+            "arrayBuffers": 5634741
+          },
+          "resourceMaxRssBytes": 139726848,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 111374336,
+          "peakRssDeltaBytes": 4001792,
+          "baselineMemory": {
+            "rss": 107372544,
+            "heapTotal": 10432512,
+            "heapUsed": 8752344,
+            "external": 10166819,
+            "arrayBuffers": 186971
+          }
+        }
+      ]
+    },
+    {
+      "engine": "purejsimage",
+      "workflow": "gif-cc0-resize",
+      "title": "Resize every frame of the 70-frame CC0 GIF to 100 px",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 56.05851099999998,
+          "p95": 56.779944,
+          "minimum": 55.858678000000026,
+          "maximum": 56.779944
+        },
+        "cpuMilliseconds": {
+          "median": 108.009
+        },
+        "peakRssBytes": {
+          "median": 114520064,
+          "maximum": 115249152
+        },
+        "peakRssDeltaBytes": {
+          "median": 5709824,
+          "maximum": 8323072
+        },
+        "outputBytes": {
+          "median": 22784
+        },
+        "finalExternalBytes": {
+          "median": 13388487
+        },
+        "finalArrayBuffersBytes": {
+          "median": 3408599
+        },
+        "output": {
+          "format": "gif",
+          "width": 100,
+          "height": 100,
+          "bytes": 22784,
+          "sha256": "2ec7dc6db724667c15b11d871374af06f22a8e48fae25e5dd25a76ac027a19d9"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 100,
+            "height": 100,
+            "bytes": 22784,
+            "sha256": "2ec7dc6db724667c15b11d871374af06f22a8e48fae25e5dd25a76ac027a19d9"
+          },
+          "outputBytes": 22784,
+          "wallMilliseconds": 56.779944,
+          "cpuMilliseconds": 107.912,
+          "finalMemory": {
+            "rss": 114659328,
+            "heapTotal": 12005376,
+            "heapUsed": 9916992,
+            "external": 14305573,
+            "arrayBuffers": 4325685
+          },
+          "resourceMaxRssBytes": 138743808,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 115249152,
+          "peakRssDeltaBytes": 8323072,
+          "baselineMemory": {
+            "rss": 106926080,
+            "heapTotal": 10432512,
+            "heapUsed": 8674424,
+            "external": 10133269,
+            "arrayBuffers": 153421
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 100,
+            "height": 100,
+            "bytes": 22784,
+            "sha256": "2ec7dc6db724667c15b11d871374af06f22a8e48fae25e5dd25a76ac027a19d9"
+          },
+          "outputBytes": 22784,
+          "wallMilliseconds": 55.858678000000026,
+          "cpuMilliseconds": 108.009,
+          "finalMemory": {
+            "rss": 113623040,
+            "heapTotal": 12005376,
+            "heapUsed": 9484048,
+            "external": 13355620,
+            "arrayBuffers": 3375732
+          },
+          "resourceMaxRssBytes": 140107776,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 114352128,
+          "peakRssDeltaBytes": 5709824,
+          "baselineMemory": {
+            "rss": 108642304,
+            "heapTotal": 10432512,
+            "heapUsed": 8674496,
+            "external": 10133269,
+            "arrayBuffers": 153421
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 100,
+            "height": 100,
+            "bytes": 22784,
+            "sha256": "2ec7dc6db724667c15b11d871374af06f22a8e48fae25e5dd25a76ac027a19d9"
+          },
+          "outputBytes": 22784,
+          "wallMilliseconds": 56.05851099999998,
+          "cpuMilliseconds": 108.551,
+          "finalMemory": {
+            "rss": 113672192,
+            "heapTotal": 12005376,
+            "heapUsed": 9482792,
+            "external": 13388487,
+            "arrayBuffers": 3408599
+          },
+          "resourceMaxRssBytes": 141049856,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 114520064,
+          "peakRssDeltaBytes": 5566464,
+          "baselineMemory": {
+            "rss": 108953600,
+            "heapTotal": 10694656,
+            "heapUsed": 8674288,
+            "external": 10133269,
+            "arrayBuffers": 153421
+          }
+        }
+      ]
+    },
+    {
+      "engine": "purejsimage",
+      "workflow": "gif-last-frame-png",
+      "title": "Composite the last of 36 photographic GIF frames to PNG",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 92.896229,
+          "p95": 94.63590099999999,
+          "minimum": 92.366717,
+          "maximum": 94.63590099999999
+        },
+        "cpuMilliseconds": {
+          "median": 129.619
+        },
+        "peakRssBytes": {
+          "median": 103092224,
+          "maximum": 103456768
+        },
+        "peakRssDeltaBytes": {
+          "median": 3379200,
+          "maximum": 3522560
+        },
+        "outputBytes": {
+          "median": 119830
+        },
+        "finalExternalBytes": {
+          "median": 18225419
+        },
+        "finalArrayBuffersBytes": {
+          "median": 8245531
+        },
+        "output": {
+          "format": "png",
+          "width": 480,
+          "height": 270,
+          "bytes": 119830,
+          "sha256": "4e2707777656b5c90257b1f1830f1cbb136ce40b4655ef0effbadae216d87dcb"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 480,
+            "height": 270,
+            "bytes": 119830,
+            "sha256": "4e2707777656b5c90257b1f1830f1cbb136ce40b4655ef0effbadae216d87dcb"
+          },
+          "outputBytes": 119830,
+          "wallMilliseconds": 94.63590099999999,
+          "cpuMilliseconds": 131.013,
+          "finalMemory": {
+            "rss": 102060032,
+            "heapTotal": 12529664,
+            "heapUsed": 10094768,
+            "external": 18224339,
+            "arrayBuffers": 8244451
+          },
+          "resourceMaxRssBytes": 131342336,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 103092224,
+          "peakRssDeltaBytes": 3522560,
+          "baselineMemory": {
+            "rss": 99569664,
+            "heapTotal": 10432512,
+            "heapUsed": 8802464,
+            "external": 15358138,
+            "arrayBuffers": 5378290
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 480,
+            "height": 270,
+            "bytes": 119830,
+            "sha256": "4e2707777656b5c90257b1f1830f1cbb136ce40b4655ef0effbadae216d87dcb"
+          },
+          "outputBytes": 119830,
+          "wallMilliseconds": 92.896229,
+          "cpuMilliseconds": 129.619,
+          "finalMemory": {
+            "rss": 99737600,
+            "heapTotal": 12005376,
+            "heapUsed": 10105696,
+            "external": 18225419,
+            "arrayBuffers": 8245531
+          },
+          "resourceMaxRssBytes": 128229376,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 100225024,
+          "peakRssDeltaBytes": 2977792,
+          "baselineMemory": {
+            "rss": 97247232,
+            "heapTotal": 10694656,
+            "heapUsed": 8802480,
+            "external": 15358138,
+            "arrayBuffers": 5378290
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 480,
+            "height": 270,
+            "bytes": 119830,
+            "sha256": "4e2707777656b5c90257b1f1830f1cbb136ce40b4655ef0effbadae216d87dcb"
+          },
+          "outputBytes": 119830,
+          "wallMilliseconds": 92.366717,
+          "cpuMilliseconds": 129.274,
+          "finalMemory": {
+            "rss": 102305792,
+            "heapTotal": 12005376,
+            "heapUsed": 10106024,
+            "external": 18225419,
+            "arrayBuffers": 8245531
+          },
+          "resourceMaxRssBytes": 131248128,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 103456768,
+          "peakRssDeltaBytes": 3379200,
+          "baselineMemory": {
+            "rss": 100077568,
+            "heapTotal": 10694656,
+            "heapUsed": 8802568,
+            "external": 15358138,
+            "arrayBuffers": 5378290
+          }
+        }
+      ]
+    },
+    {
+      "engine": "purejsimage",
+      "workflow": "jpeg-to-gif",
+      "title": "Resize a 2400x3000 photo to 800 px and write a 256-color GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 443.56350799999996,
+          "p95": 458.67247699999996,
+          "minimum": 442.65217299999995,
+          "maximum": 458.67247699999996
+        },
+        "cpuMilliseconds": {
+          "median": 601.283
+        },
+        "peakRssBytes": {
+          "median": 128151552,
+          "maximum": 131813376
+        },
+        "peakRssDeltaBytes": {
+          "median": 11026432,
+          "maximum": 16875520
+        },
+        "outputBytes": {
+          "median": 504352
+        },
+        "finalExternalBytes": {
+          "median": 31602485
+        },
+        "finalArrayBuffersBytes": {
+          "median": 21622597
+        },
+        "output": {
+          "format": "gif",
+          "width": 800,
+          "height": 1000,
+          "bytes": 504352,
+          "sha256": "23d2bda691c6c8bb6ef1c8136eed0de54e95b3569636ca98b0f791230eb2bc1c"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 504352,
+            "sha256": "23d2bda691c6c8bb6ef1c8136eed0de54e95b3569636ca98b0f791230eb2bc1c"
+          },
+          "outputBytes": 504352,
+          "wallMilliseconds": 442.65217299999995,
+          "cpuMilliseconds": 599.955,
+          "finalMemory": {
+            "rss": 130928640,
+            "heapTotal": 15810560,
+            "heapUsed": 11125456,
+            "external": 31610645,
+            "arrayBuffers": 21630757
+          },
+          "resourceMaxRssBytes": 164188160,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 131813376,
+          "peakRssDeltaBytes": 16875520,
+          "baselineMemory": {
+            "rss": 114937856,
+            "heapTotal": 11354112,
+            "heapUsed": 9292224,
+            "external": 18535260,
+            "arrayBuffers": 8555412
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 504352,
+            "sha256": "23d2bda691c6c8bb6ef1c8136eed0de54e95b3569636ca98b0f791230eb2bc1c"
+          },
+          "outputBytes": 504352,
+          "wallMilliseconds": 458.67247699999996,
+          "cpuMilliseconds": 623.266,
+          "finalMemory": {
+            "rss": 127500288,
+            "heapTotal": 15810560,
+            "heapUsed": 10541880,
+            "external": 31602485,
+            "arrayBuffers": 21622597
+          },
+          "resourceMaxRssBytes": 165748736,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 128151552,
+          "peakRssDeltaBytes": 10612736,
+          "baselineMemory": {
+            "rss": 117538816,
+            "heapTotal": 11091968,
+            "heapUsed": 9292504,
+            "external": 18535260,
+            "arrayBuffers": 8555412
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 504352,
+            "sha256": "23d2bda691c6c8bb6ef1c8136eed0de54e95b3569636ca98b0f791230eb2bc1c"
+          },
+          "outputBytes": 504352,
+          "wallMilliseconds": 443.56350799999996,
+          "cpuMilliseconds": 601.283,
+          "finalMemory": {
+            "rss": 126099456,
+            "heapTotal": 15548416,
+            "heapUsed": 10871944,
+            "external": 31533845,
+            "arrayBuffers": 21553957
+          },
+          "resourceMaxRssBytes": 164491264,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 127033344,
+          "peakRssDeltaBytes": 11026432,
+          "baselineMemory": {
+            "rss": 116006912,
+            "heapTotal": 11091968,
+            "heapUsed": 9304616,
+            "external": 18535260,
+            "arrayBuffers": 8555412
+          }
+        }
+      ]
+    },
+    {
+      "engine": "purejsimage",
+      "workflow": "logo-to-gif",
+      "title": "Write the transparent 1200x480 logo as GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 18.603296999999998,
+          "p95": 19.78479299999998,
+          "minimum": 18.036684000000008,
+          "maximum": 19.78479299999998
+        },
+        "cpuMilliseconds": {
+          "median": 35.812
+        },
+        "peakRssBytes": {
+          "median": 99917824,
+          "maximum": 101732352
+        },
+        "peakRssDeltaBytes": {
+          "median": 4358144,
+          "maximum": 4644864
+        },
+        "outputBytes": {
+          "median": 59033
+        },
+        "finalExternalBytes": {
+          "median": 21313799
+        },
+        "finalArrayBuffersBytes": {
+          "median": 11333911
+        },
+        "output": {
+          "format": "gif",
+          "width": 1200,
+          "height": 480,
+          "bytes": 59033,
+          "sha256": "9546edd7fcb8452f68c34ab27a9b86977c035db4bc86cea32e82e0b9cbe20adf",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 0
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 59033,
+            "sha256": "9546edd7fcb8452f68c34ab27a9b86977c035db4bc86cea32e82e0b9cbe20adf",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 59033,
+          "wallMilliseconds": 18.036684000000008,
+          "cpuMilliseconds": 35.027,
+          "finalMemory": {
+            "rss": 101117952,
+            "heapTotal": 10956800,
+            "heapUsed": 9449504,
+            "external": 21313799,
+            "arrayBuffers": 11333911
+          },
+          "resourceMaxRssBytes": 130809856,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 101732352,
+          "peakRssDeltaBytes": 2187264,
+          "baselineMemory": {
+            "rss": 99545088,
+            "heapTotal": 10170368,
+            "heapUsed": 8860784,
+            "external": 10167858,
+            "arrayBuffers": 188010
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 59033,
+            "sha256": "9546edd7fcb8452f68c34ab27a9b86977c035db4bc86cea32e82e0b9cbe20adf",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 59033,
+          "wallMilliseconds": 18.603296999999998,
+          "cpuMilliseconds": 35.812,
+          "finalMemory": {
+            "rss": 99098624,
+            "heapTotal": 10694656,
+            "heapUsed": 9449560,
+            "external": 21313799,
+            "arrayBuffers": 11333911
+          },
+          "resourceMaxRssBytes": 127787008,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 99917824,
+          "peakRssDeltaBytes": 4358144,
+          "baselineMemory": {
+            "rss": 95559680,
+            "heapTotal": 10694656,
+            "heapUsed": 8860784,
+            "external": 10167858,
+            "arrayBuffers": 188010
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 59033,
+            "sha256": "9546edd7fcb8452f68c34ab27a9b86977c035db4bc86cea32e82e0b9cbe20adf",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 59033,
+          "wallMilliseconds": 19.78479299999998,
+          "cpuMilliseconds": 38.366,
+          "finalMemory": {
+            "rss": 98922496,
+            "heapTotal": 11218944,
+            "heapUsed": 9450272,
+            "external": 21313799,
+            "arrayBuffers": 11333911
+          },
+          "resourceMaxRssBytes": 126103552,
+          "engine": {
+            "id": "purejsimage",
+            "version": "0.22.0 (workspace)",
+            "kind": "pure-javascript",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 99897344,
+          "peakRssDeltaBytes": 4644864,
+          "baselineMemory": {
+            "rss": 95252480,
+            "heapTotal": 10694656,
+            "heapUsed": 8860800,
+            "external": 10167858,
+            "arrayBuffers": 188010
+          }
+        }
+      ]
+    },
+    {
+      "engine": "purejsimage-wasm",
+      "workflow": "gif-animated-resize",
+      "title": "Resize every frame of a 36-frame photographic GIF to 240 px wide",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 295.77851999999996,
+          "p95": 299.3623080000001,
+          "minimum": 293.59336599999995,
+          "maximum": 299.3623080000001
+        },
+        "cpuMilliseconds": {
+          "median": 395.311
+        },
+        "peakRssBytes": {
+          "median": 129789952,
+          "maximum": 129904640
+        },
+        "peakRssDeltaBytes": {
+          "median": 8044544,
+          "maximum": 9007104
+        },
+        "outputBytes": {
+          "median": 1272059
+        },
+        "finalExternalBytes": {
+          "median": 28172369
+        },
+        "finalArrayBuffersBytes": {
+          "median": 18061409
+        },
+        "output": {
+          "format": "gif",
+          "width": 240,
+          "height": 135,
+          "bytes": 1272059,
+          "sha256": "fec4775e2e36f2150894a9587ff990ba846ff4ba2f63f1903ff1c7e027bc5aa6"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 240,
+            "height": 135,
+            "bytes": 1272059,
+            "sha256": "fec4775e2e36f2150894a9587ff990ba846ff4ba2f63f1903ff1c7e027bc5aa6"
+          },
+          "outputBytes": 1272059,
+          "wallMilliseconds": 299.3623080000001,
+          "cpuMilliseconds": 395.311,
+          "finalMemory": {
+            "rss": 128839680,
+            "heapTotal": 14626816,
+            "heapUsed": 11168784,
+            "external": 28172369,
+            "arrayBuffers": 18061409
+          },
+          "resourceMaxRssBytes": 156807168,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 129904640,
+          "peakRssDeltaBytes": 7880704,
+          "baselineMemory": {
+            "rss": 122023936,
+            "heapTotal": 10956800,
+            "heapUsed": 9255968,
+            "external": 19475682,
+            "arrayBuffers": 9364762
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 240,
+            "height": 135,
+            "bytes": 1272059,
+            "sha256": "fec4775e2e36f2150894a9587ff990ba846ff4ba2f63f1903ff1c7e027bc5aa6"
+          },
+          "outputBytes": 1272059,
+          "wallMilliseconds": 295.77851999999996,
+          "cpuMilliseconds": 396.124,
+          "finalMemory": {
+            "rss": 128688128,
+            "heapTotal": 14626816,
+            "heapUsed": 11191872,
+            "external": 28295249,
+            "arrayBuffers": 18184289
+          },
+          "resourceMaxRssBytes": 154947584,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 129568768,
+          "peakRssDeltaBytes": 9007104,
+          "baselineMemory": {
+            "rss": 120561664,
+            "heapTotal": 11481088,
+            "heapUsed": 9256096,
+            "external": 19475682,
+            "arrayBuffers": 9364762
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 240,
+            "height": 135,
+            "bytes": 1272059,
+            "sha256": "fec4775e2e36f2150894a9587ff990ba846ff4ba2f63f1903ff1c7e027bc5aa6"
+          },
+          "outputBytes": 1272059,
+          "wallMilliseconds": 293.59336599999995,
+          "cpuMilliseconds": 388.25,
+          "finalMemory": {
+            "rss": 129216512,
+            "heapTotal": 14888960,
+            "heapUsed": 11388152,
+            "external": 28033108,
+            "arrayBuffers": 17922148
+          },
+          "resourceMaxRssBytes": 155967488,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 129789952,
+          "peakRssDeltaBytes": 8044544,
+          "baselineMemory": {
+            "rss": 121745408,
+            "heapTotal": 11218944,
+            "heapUsed": 9257224,
+            "external": 19475682,
+            "arrayBuffers": 9364762
+          }
+        }
+      ]
+    },
+    {
+      "engine": "purejsimage-wasm",
+      "workflow": "gif-animated-roundtrip",
+      "title": "Decode and re-encode every frame of a 36-frame photographic GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 335.5438740000001,
+          "p95": 341.47087899999997,
+          "minimum": 317.10083599999996,
+          "maximum": 341.47087899999997
+        },
+        "cpuMilliseconds": {
+          "median": 433.834
+        },
+        "peakRssBytes": {
+          "median": 133300224,
+          "maximum": 134610944
+        },
+        "peakRssDeltaBytes": {
+          "median": 4960256,
+          "maximum": 6250496
+        },
+        "outputBytes": {
+          "median": 4828168
+        },
+        "finalExternalBytes": {
+          "median": 33663389
+        },
+        "finalArrayBuffersBytes": {
+          "median": 23683501
+        },
+        "output": {
+          "format": "gif",
+          "width": 480,
+          "height": 270,
+          "bytes": 4828168,
+          "sha256": "3d45f5fbef93e8e5ee6088f937a2c6ff6b747e02a8bae5fd0ef1ac3e45d3535a"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 480,
+            "height": 270,
+            "bytes": 4828168,
+            "sha256": "3d45f5fbef93e8e5ee6088f937a2c6ff6b747e02a8bae5fd0ef1ac3e45d3535a"
+          },
+          "outputBytes": 4828168,
+          "wallMilliseconds": 341.47087899999997,
+          "cpuMilliseconds": 438.259,
+          "finalMemory": {
+            "rss": 127614976,
+            "heapTotal": 12529664,
+            "heapUsed": 9503584,
+            "external": 33663389,
+            "arrayBuffers": 23683501
+          },
+          "resourceMaxRssBytes": 151965696,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 133300224,
+          "peakRssDeltaBytes": 6250496,
+          "baselineMemory": {
+            "rss": 127049728,
+            "heapTotal": 10694656,
+            "heapUsed": 8821872,
+            "external": 19638047,
+            "arrayBuffers": 9658199
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 480,
+            "height": 270,
+            "bytes": 4828168,
+            "sha256": "3d45f5fbef93e8e5ee6088f937a2c6ff6b747e02a8bae5fd0ef1ac3e45d3535a"
+          },
+          "outputBytes": 4828168,
+          "wallMilliseconds": 335.5438740000001,
+          "cpuMilliseconds": 433.834,
+          "finalMemory": {
+            "rss": 126410752,
+            "heapTotal": 12267520,
+            "heapUsed": 9472960,
+            "external": 33663389,
+            "arrayBuffers": 23683501
+          },
+          "resourceMaxRssBytes": 152506368,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 132055040,
+          "peakRssDeltaBytes": 4960256,
+          "baselineMemory": {
+            "rss": 127094784,
+            "heapTotal": 10694656,
+            "heapUsed": 8821624,
+            "external": 19638047,
+            "arrayBuffers": 9658199
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 480,
+            "height": 270,
+            "bytes": 4828168,
+            "sha256": "3d45f5fbef93e8e5ee6088f937a2c6ff6b747e02a8bae5fd0ef1ac3e45d3535a"
+          },
+          "outputBytes": 4828168,
+          "wallMilliseconds": 317.10083599999996,
+          "cpuMilliseconds": 415.233,
+          "finalMemory": {
+            "rss": 129069056,
+            "heapTotal": 12529664,
+            "heapUsed": 9968152,
+            "external": 34951660,
+            "arrayBuffers": 24971772
+          },
+          "resourceMaxRssBytes": 155525120,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 134610944,
+          "peakRssDeltaBytes": 4681728,
+          "baselineMemory": {
+            "rss": 129929216,
+            "heapTotal": 10956800,
+            "heapUsed": 8821520,
+            "external": 19638047,
+            "arrayBuffers": 9658199
+          }
+        }
+      ]
+    },
+    {
+      "engine": "purejsimage-wasm",
+      "workflow": "gif-sticker-resize",
+      "title": "Resize every frame of a 24-frame transparent sticker GIF to 160 px",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 44.02045899999996,
+          "p95": 59.243628,
+          "minimum": 43.76058499999996,
+          "maximum": 59.243628
+        },
+        "cpuMilliseconds": {
+          "median": 82.309
+        },
+        "peakRssBytes": {
+          "median": 112766976,
+          "maximum": 114155520
+        },
+        "peakRssDeltaBytes": {
+          "median": 5050368,
+          "maximum": 5947392
+        },
+        "outputBytes": {
+          "median": 54038
+        },
+        "finalExternalBytes": {
+          "median": 14187340
+        },
+        "finalArrayBuffersBytes": {
+          "median": 4076380
+        },
+        "output": {
+          "format": "gif",
+          "width": 160,
+          "height": 160,
+          "bytes": 54038,
+          "sha256": "35452086b89663b1d620b53636d059fb8c9e0e583c91043ceadf21d1b56fd515",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 0
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 160,
+            "height": 160,
+            "bytes": 54038,
+            "sha256": "35452086b89663b1d620b53636d059fb8c9e0e583c91043ceadf21d1b56fd515",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 54038,
+          "wallMilliseconds": 43.76058499999996,
+          "cpuMilliseconds": 82.309,
+          "finalMemory": {
+            "rss": 113623040,
+            "heapTotal": 12267520,
+            "heapUsed": 10094136,
+            "external": 16237849,
+            "arrayBuffers": 6126889
+          },
+          "resourceMaxRssBytes": 139390976,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 114155520,
+          "peakRssDeltaBytes": 4857856,
+          "baselineMemory": {
+            "rss": 109297664,
+            "heapTotal": 10694656,
+            "heapUsed": 9066568,
+            "external": 10297895,
+            "arrayBuffers": 186975
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 160,
+            "height": 160,
+            "bytes": 54038,
+            "sha256": "35452086b89663b1d620b53636d059fb8c9e0e583c91043ceadf21d1b56fd515",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 54038,
+          "wallMilliseconds": 59.243628,
+          "cpuMilliseconds": 136.443,
+          "finalMemory": {
+            "rss": 110723072,
+            "heapTotal": 12267520,
+            "heapUsed": 9648504,
+            "external": 14187340,
+            "arrayBuffers": 4076380
+          },
+          "resourceMaxRssBytes": 135499776,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 111579136,
+          "peakRssDeltaBytes": 5050368,
+          "baselineMemory": {
+            "rss": 106528768,
+            "heapTotal": 10694656,
+            "heapUsed": 8970464,
+            "external": 10297895,
+            "arrayBuffers": 186975
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 160,
+            "height": 160,
+            "bytes": 54038,
+            "sha256": "35452086b89663b1d620b53636d059fb8c9e0e583c91043ceadf21d1b56fd515",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 54038,
+          "wallMilliseconds": 44.02045899999996,
+          "cpuMilliseconds": 79.355,
+          "finalMemory": {
+            "rss": 111931392,
+            "heapTotal": 12267520,
+            "heapUsed": 9457312,
+            "external": 14064346,
+            "arrayBuffers": 3953386
+          },
+          "resourceMaxRssBytes": 136380416,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 112766976,
+          "peakRssDeltaBytes": 5947392,
+          "baselineMemory": {
+            "rss": 106819584,
+            "heapTotal": 10694656,
+            "heapUsed": 9061032,
+            "external": 10297895,
+            "arrayBuffers": 186975
+          }
+        }
+      ]
+    },
+    {
+      "engine": "purejsimage-wasm",
+      "workflow": "gif-cc0-resize",
+      "title": "Resize every frame of the 70-frame CC0 GIF to 100 px",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 56.40292699999998,
+          "p95": 65.80058399999999,
+          "minimum": 56.053605000000005,
+          "maximum": 65.80058399999999
+        },
+        "cpuMilliseconds": {
+          "median": 116.472
+        },
+        "peakRssBytes": {
+          "median": 113758208,
+          "maximum": 113840128
+        },
+        "peakRssDeltaBytes": {
+          "median": 4792320,
+          "maximum": 5591040
+        },
+        "outputBytes": {
+          "median": 22784
+        },
+        "finalExternalBytes": {
+          "median": 14443922
+        },
+        "finalArrayBuffersBytes": {
+          "median": 4332962
+        },
+        "output": {
+          "format": "gif",
+          "width": 100,
+          "height": 100,
+          "bytes": 22784,
+          "sha256": "2ec7dc6db724667c15b11d871374af06f22a8e48fae25e5dd25a76ac027a19d9"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 100,
+            "height": 100,
+            "bytes": 22784,
+            "sha256": "2ec7dc6db724667c15b11d871374af06f22a8e48fae25e5dd25a76ac027a19d9"
+          },
+          "outputBytes": 22784,
+          "wallMilliseconds": 65.80058399999999,
+          "cpuMilliseconds": 129.324,
+          "finalMemory": {
+            "rss": 113029120,
+            "heapTotal": 12791808,
+            "heapUsed": 10297744,
+            "external": 14443922,
+            "arrayBuffers": 4332962
+          },
+          "resourceMaxRssBytes": 138485760,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 113758208,
+          "peakRssDeltaBytes": 4792320,
+          "baselineMemory": {
+            "rss": 108965888,
+            "heapTotal": 10956800,
+            "heapUsed": 8983112,
+            "external": 10264345,
+            "arrayBuffers": 153425
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 100,
+            "height": 100,
+            "bytes": 22784,
+            "sha256": "2ec7dc6db724667c15b11d871374af06f22a8e48fae25e5dd25a76ac027a19d9"
+          },
+          "outputBytes": 22784,
+          "wallMilliseconds": 56.053605000000005,
+          "cpuMilliseconds": 116.472,
+          "finalMemory": {
+            "rss": 112656384,
+            "heapTotal": 12529664,
+            "heapUsed": 10230936,
+            "external": 14383849,
+            "arrayBuffers": 4272889
+          },
+          "resourceMaxRssBytes": 137342976,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 113528832,
+          "peakRssDeltaBytes": 5591040,
+          "baselineMemory": {
+            "rss": 107937792,
+            "heapTotal": 10694656,
+            "heapUsed": 8983176,
+            "external": 10264345,
+            "arrayBuffers": 153425
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 100,
+            "height": 100,
+            "bytes": 22784,
+            "sha256": "2ec7dc6db724667c15b11d871374af06f22a8e48fae25e5dd25a76ac027a19d9"
+          },
+          "outputBytes": 22784,
+          "wallMilliseconds": 56.40292699999998,
+          "cpuMilliseconds": 114.961,
+          "finalMemory": {
+            "rss": 113139712,
+            "heapTotal": 12529664,
+            "heapUsed": 10340152,
+            "external": 14621522,
+            "arrayBuffers": 4510562
+          },
+          "resourceMaxRssBytes": 139055104,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 113840128,
+          "peakRssDeltaBytes": 4501504,
+          "baselineMemory": {
+            "rss": 109338624,
+            "heapTotal": 10694656,
+            "heapUsed": 8983240,
+            "external": 10264345,
+            "arrayBuffers": 153425
+          }
+        }
+      ]
+    },
+    {
+      "engine": "purejsimage-wasm",
+      "workflow": "gif-last-frame-png",
+      "title": "Composite the last of 36 photographic GIF frames to PNG",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 83.12979999999999,
+          "p95": 83.23980499999999,
+          "minimum": 82.70396400000004,
+          "maximum": 83.23980499999999
+        },
+        "cpuMilliseconds": {
+          "median": 106.558
+        },
+        "peakRssBytes": {
+          "median": 102694912,
+          "maximum": 103677952
+        },
+        "peakRssDeltaBytes": {
+          "median": 3112960,
+          "maximum": 3137536
+        },
+        "outputBytes": {
+          "median": 119830
+        },
+        "finalExternalBytes": {
+          "median": 18553103
+        },
+        "finalArrayBuffersBytes": {
+          "median": 8245535
+        },
+        "output": {
+          "format": "png",
+          "width": 480,
+          "height": 270,
+          "bytes": 119830,
+          "sha256": "4e2707777656b5c90257b1f1830f1cbb136ce40b4655ef0effbadae216d87dcb"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 480,
+            "height": 270,
+            "bytes": 119830,
+            "sha256": "4e2707777656b5c90257b1f1830f1cbb136ce40b4655ef0effbadae216d87dcb"
+          },
+          "outputBytes": 119830,
+          "wallMilliseconds": 82.70396400000004,
+          "cpuMilliseconds": 106.558,
+          "finalMemory": {
+            "rss": 101969920,
+            "heapTotal": 12267520,
+            "heapUsed": 10210504,
+            "external": 18554183,
+            "arrayBuffers": 8246615
+          },
+          "resourceMaxRssBytes": 124116992,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 102694912,
+          "peakRssDeltaBytes": 3084288,
+          "baselineMemory": {
+            "rss": 99610624,
+            "heapTotal": 10956800,
+            "heapUsed": 9056768,
+            "external": 15685822,
+            "arrayBuffers": 5378294
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 480,
+            "height": 270,
+            "bytes": 119830,
+            "sha256": "4e2707777656b5c90257b1f1830f1cbb136ce40b4655ef0effbadae216d87dcb"
+          },
+          "outputBytes": 119830,
+          "wallMilliseconds": 83.23980499999999,
+          "cpuMilliseconds": 106.863,
+          "finalMemory": {
+            "rss": 103186432,
+            "heapTotal": 12267520,
+            "heapUsed": 10114384,
+            "external": 18552023,
+            "arrayBuffers": 8244455
+          },
+          "resourceMaxRssBytes": 124784640,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 103677952,
+          "peakRssDeltaBytes": 3112960,
+          "baselineMemory": {
+            "rss": 100564992,
+            "heapTotal": 10956800,
+            "heapUsed": 9063144,
+            "external": 15685822,
+            "arrayBuffers": 5378294
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 480,
+            "height": 270,
+            "bytes": 119830,
+            "sha256": "4e2707777656b5c90257b1f1830f1cbb136ce40b4655ef0effbadae216d87dcb"
+          },
+          "outputBytes": 119830,
+          "wallMilliseconds": 83.12979999999999,
+          "cpuMilliseconds": 106.367,
+          "finalMemory": {
+            "rss": 100532224,
+            "heapTotal": 12267520,
+            "heapUsed": 10157464,
+            "external": 18553103,
+            "arrayBuffers": 8245535
+          },
+          "resourceMaxRssBytes": 122970112,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 101310464,
+          "peakRssDeltaBytes": 3137536,
+          "baselineMemory": {
+            "rss": 98172928,
+            "heapTotal": 10956800,
+            "heapUsed": 9056696,
+            "external": 15685822,
+            "arrayBuffers": 5378294
+          }
+        }
+      ]
+    },
+    {
+      "engine": "purejsimage-wasm",
+      "workflow": "jpeg-to-gif",
+      "title": "Resize a 2400x3000 photo to 800 px and write a 256-color GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 232.93216100000006,
+          "p95": 237.11476700000003,
+          "minimum": 232.33166699999998,
+          "maximum": 237.11476700000003
+        },
+        "cpuMilliseconds": {
+          "median": 299.339
+        },
+        "peakRssBytes": {
+          "median": 123723776,
+          "maximum": 125693952
+        },
+        "peakRssDeltaBytes": {
+          "median": 10907648,
+          "maximum": 11763712
+        },
+        "outputBytes": {
+          "median": 504352
+        },
+        "finalExternalBytes": {
+          "median": 32521921
+        },
+        "finalArrayBuffersBytes": {
+          "median": 21821137
+        },
+        "output": {
+          "format": "gif",
+          "width": 800,
+          "height": 1000,
+          "bytes": 504352,
+          "sha256": "23d2bda691c6c8bb6ef1c8136eed0de54e95b3569636ca98b0f791230eb2bc1c"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 504352,
+            "sha256": "23d2bda691c6c8bb6ef1c8136eed0de54e95b3569636ca98b0f791230eb2bc1c"
+          },
+          "outputBytes": 504352,
+          "wallMilliseconds": 232.93216100000006,
+          "cpuMilliseconds": 299.339,
+          "finalMemory": {
+            "rss": 122847232,
+            "heapTotal": 15548416,
+            "heapUsed": 11503736,
+            "external": 32061121,
+            "arrayBuffers": 21360337
+          },
+          "resourceMaxRssBytes": 151486464,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 123723776,
+          "peakRssDeltaBytes": 10182656,
+          "baselineMemory": {
+            "rss": 113541120,
+            "heapTotal": 11616256,
+            "heapUsed": 9504736,
+            "external": 19256164,
+            "arrayBuffers": 8555420
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 504352,
+            "sha256": "23d2bda691c6c8bb6ef1c8136eed0de54e95b3569636ca98b0f791230eb2bc1c"
+          },
+          "outputBytes": 504352,
+          "wallMilliseconds": 232.33166699999998,
+          "cpuMilliseconds": 298.341,
+          "finalMemory": {
+            "rss": 120004608,
+            "heapTotal": 15548416,
+            "heapUsed": 12024432,
+            "external": 32521921,
+            "arrayBuffers": 21821137
+          },
+          "resourceMaxRssBytes": 146210816,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 121020416,
+          "peakRssDeltaBytes": 11763712,
+          "baselineMemory": {
+            "rss": 109256704,
+            "heapTotal": 11616256,
+            "heapUsed": 9504824,
+            "external": 19256164,
+            "arrayBuffers": 8555420
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 504352,
+            "sha256": "23d2bda691c6c8bb6ef1c8136eed0de54e95b3569636ca98b0f791230eb2bc1c"
+          },
+          "outputBytes": 504352,
+          "wallMilliseconds": 237.11476700000003,
+          "cpuMilliseconds": 311.138,
+          "finalMemory": {
+            "rss": 124616704,
+            "heapTotal": 15548416,
+            "heapUsed": 12017656,
+            "external": 32521921,
+            "arrayBuffers": 21821137
+          },
+          "resourceMaxRssBytes": 151425024,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 125693952,
+          "peakRssDeltaBytes": 10907648,
+          "baselineMemory": {
+            "rss": 114786304,
+            "heapTotal": 12140544,
+            "heapUsed": 9504880,
+            "external": 19256164,
+            "arrayBuffers": 8555420
+          }
+        }
+      ]
+    },
+    {
+      "engine": "purejsimage-wasm",
+      "workflow": "logo-to-gif",
+      "title": "Write the transparent 1200x480 logo as GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 17.66584499999999,
+          "p95": 18.082966,
+          "minimum": 17.279697,
+          "maximum": 18.082966
+        },
+        "cpuMilliseconds": {
+          "median": 35.146
+        },
+        "peakRssBytes": {
+          "median": 101871616,
+          "maximum": 102141952
+        },
+        "peakRssDeltaBytes": {
+          "median": 2310144,
+          "maximum": 4243456
+        },
+        "outputBytes": {
+          "median": 59033
+        },
+        "finalExternalBytes": {
+          "median": 21566345
+        },
+        "finalArrayBuffersBytes": {
+          "median": 11324313
+        },
+        "output": {
+          "format": "gif",
+          "width": 1200,
+          "height": 480,
+          "bytes": 59033,
+          "sha256": "9546edd7fcb8452f68c34ab27a9b86977c035db4bc86cea32e82e0b9cbe20adf",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 0
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 59033,
+            "sha256": "9546edd7fcb8452f68c34ab27a9b86977c035db4bc86cea32e82e0b9cbe20adf",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 59033,
+          "wallMilliseconds": 17.66584499999999,
+          "cpuMilliseconds": 36.237,
+          "finalMemory": {
+            "rss": 101052416,
+            "heapTotal": 11218944,
+            "heapUsed": 9650744,
+            "external": 21566345,
+            "arrayBuffers": 11324313
+          },
+          "resourceMaxRssBytes": 129126400,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 101523456,
+          "peakRssDeltaBytes": 2174976,
+          "baselineMemory": {
+            "rss": 99348480,
+            "heapTotal": 10432512,
+            "heapUsed": 9119224,
+            "external": 10430006,
+            "arrayBuffers": 188014
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 59033,
+            "sha256": "9546edd7fcb8452f68c34ab27a9b86977c035db4bc86cea32e82e0b9cbe20adf",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 59033,
+          "wallMilliseconds": 18.082966,
+          "cpuMilliseconds": 35.146,
+          "finalMemory": {
+            "rss": 101036032,
+            "heapTotal": 11218944,
+            "heapUsed": 9651104,
+            "external": 21566345,
+            "arrayBuffers": 11324313
+          },
+          "resourceMaxRssBytes": 127377408,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 101871616,
+          "peakRssDeltaBytes": 4243456,
+          "baselineMemory": {
+            "rss": 97628160,
+            "heapTotal": 10956800,
+            "heapUsed": 9119112,
+            "external": 10430006,
+            "arrayBuffers": 188014
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 59033,
+            "sha256": "9546edd7fcb8452f68c34ab27a9b86977c035db4bc86cea32e82e0b9cbe20adf",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 59033,
+          "wallMilliseconds": 17.279697,
+          "cpuMilliseconds": 34.213,
+          "finalMemory": {
+            "rss": 101404672,
+            "heapTotal": 11218944,
+            "heapUsed": 9649944,
+            "external": 21566345,
+            "arrayBuffers": 11324313
+          },
+          "resourceMaxRssBytes": 129339392,
+          "engine": {
+            "id": "purejsimage-wasm",
+            "version": "0.22.0 (workspace WASM)",
+            "kind": "webassembly",
+            "packageName": "purejsimage"
+          },
+          "peakRssBytes": 102141952,
+          "peakRssDeltaBytes": 2310144,
+          "baselineMemory": {
+            "rss": 99831808,
+            "heapTotal": 10694656,
+            "heapUsed": 9119200,
+            "external": 10430006,
+            "arrayBuffers": 188014
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "gif-animated-resize",
+      "title": "Resize every frame of a 36-frame photographic GIF to 240 px wide",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "unsupported",
+        "errors": [
+          "Jimp 1.7.0 decodes only the first GIF frame"
+        ]
+      },
+      "samples": [
+        {
+          "status": "unsupported",
+          "errors": [
+            "Jimp 1.7.0 decodes only the first GIF frame"
+          ]
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "gif-animated-roundtrip",
+      "title": "Decode and re-encode every frame of a 36-frame photographic GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "unsupported",
+        "errors": [
+          "Jimp 1.7.0 decodes only the first GIF frame"
+        ]
+      },
+      "samples": [
+        {
+          "status": "unsupported",
+          "errors": [
+            "Jimp 1.7.0 decodes only the first GIF frame"
+          ]
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "gif-sticker-resize",
+      "title": "Resize every frame of a 24-frame transparent sticker GIF to 160 px",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "unsupported",
+        "errors": [
+          "Jimp 1.7.0 decodes only the first GIF frame"
+        ]
+      },
+      "samples": [
+        {
+          "status": "unsupported",
+          "errors": [
+            "Jimp 1.7.0 decodes only the first GIF frame"
+          ]
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "gif-cc0-resize",
+      "title": "Resize every frame of the 70-frame CC0 GIF to 100 px",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "unsupported",
+        "errors": [
+          "Jimp 1.7.0 decodes only the first GIF frame"
+        ]
+      },
+      "samples": [
+        {
+          "status": "unsupported",
+          "errors": [
+            "Jimp 1.7.0 decodes only the first GIF frame"
+          ]
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "gif-last-frame-png",
+      "title": "Composite the last of 36 photographic GIF frames to PNG",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "unsupported",
+        "errors": [
+          "Jimp 1.7.0 decodes only the first GIF frame"
+        ]
+      },
+      "samples": [
+        {
+          "status": "unsupported",
+          "errors": [
+            "Jimp 1.7.0 decodes only the first GIF frame"
+          ]
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "jpeg-to-gif",
+      "title": "Resize a 2400x3000 photo to 800 px and write a 256-color GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 5830.9526829999995,
+          "p95": 5863.145602999999,
+          "minimum": 5776.600874000001,
+          "maximum": 5863.145602999999
+        },
+        "cpuMilliseconds": {
+          "median": 6441.176
+        },
+        "peakRssBytes": {
+          "median": 693268480,
+          "maximum": 694820864
+        },
+        "peakRssDeltaBytes": {
+          "median": 419389440,
+          "maximum": 419495936
+        },
+        "outputBytes": {
+          "median": 602232
+        },
+        "finalExternalBytes": {
+          "median": 28114612
+        },
+        "finalArrayBuffersBytes": {
+          "median": 17859603
+        },
+        "output": {
+          "format": "gif",
+          "width": 800,
+          "height": 1000,
+          "bytes": 602232,
+          "sha256": "693bd87ed0046ff1ded6f0fc0b8dd8b6bbc23bdde8bb6c5999379c993cee65a6"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 602232,
+            "sha256": "693bd87ed0046ff1ded6f0fc0b8dd8b6bbc23bdde8bb6c5999379c993cee65a6"
+          },
+          "outputBytes": 602232,
+          "wallMilliseconds": 5830.9526829999995,
+          "cpuMilliseconds": 6510.417,
+          "finalMemory": {
+            "rss": 680095744,
+            "heapTotal": 362405888,
+            "heapUsed": 273990472,
+            "external": 28114612,
+            "arrayBuffers": 17859603
+          },
+          "resourceMaxRssBytes": 693989376,
+          "engine": {
+            "id": "jimp",
+            "version": "1.7.0",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 694820864,
+          "peakRssDeltaBytes": 419389440,
+          "baselineMemory": {
+            "rss": 275431424,
+            "heapTotal": 16338944,
+            "heapUsed": 13929128,
+            "external": 15782396,
+            "arrayBuffers": 5527427
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 602232,
+            "sha256": "693bd87ed0046ff1ded6f0fc0b8dd8b6bbc23bdde8bb6c5999379c993cee65a6"
+          },
+          "outputBytes": 602232,
+          "wallMilliseconds": 5863.145602999999,
+          "cpuMilliseconds": 6441.176,
+          "finalMemory": {
+            "rss": 681967616,
+            "heapTotal": 363782144,
+            "heapUsed": 279394472,
+            "external": 28114612,
+            "arrayBuffers": 17859603
+          },
+          "resourceMaxRssBytes": 692715520,
+          "engine": {
+            "id": "jimp",
+            "version": "1.7.0",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 693268480,
+          "peakRssDeltaBytes": 419495936,
+          "baselineMemory": {
+            "rss": 273772544,
+            "heapTotal": 16076800,
+            "heapUsed": 13933264,
+            "external": 15782396,
+            "arrayBuffers": 5527427
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 602232,
+            "sha256": "693bd87ed0046ff1ded6f0fc0b8dd8b6bbc23bdde8bb6c5999379c993cee65a6"
+          },
+          "outputBytes": 602232,
+          "wallMilliseconds": 5776.600874000001,
+          "cpuMilliseconds": 6346.228,
+          "finalMemory": {
+            "rss": 682926080,
+            "heapTotal": 368431104,
+            "heapUsed": 292133416,
+            "external": 31703826,
+            "arrayBuffers": 21448817
+          },
+          "resourceMaxRssBytes": 687382528,
+          "engine": {
+            "id": "jimp",
+            "version": "1.7.0",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 688365568,
+          "peakRssDeltaBytes": 412909568,
+          "baselineMemory": {
+            "rss": 275456000,
+            "heapTotal": 16601088,
+            "heapUsed": 13932296,
+            "external": 15782396,
+            "arrayBuffers": 5527427
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "logo-to-gif",
+      "title": "Write the transparent 1200x480 logo as GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 2213.0588359999997,
+          "p95": 2253.462837,
+          "minimum": 2202.782922,
+          "maximum": 2253.462837
+        },
+        "cpuMilliseconds": {
+          "median": 2451.541
+        },
+        "peakRssBytes": {
+          "median": 381120512,
+          "maximum": 383250432
+        },
+        "peakRssDeltaBytes": {
+          "median": 259702784,
+          "maximum": 259903488
+        },
+        "outputBytes": {
+          "median": 51327
+        },
+        "finalExternalBytes": {
+          "median": 20405869
+        },
+        "finalArrayBuffersBytes": {
+          "median": 7699093
+        },
+        "output": {
+          "format": "gif",
+          "width": 1200,
+          "height": 480,
+          "bytes": 51327,
+          "sha256": "270606a0b6d785414d2bf0d518f2f1377c04c96245bff6ca3baafbc0858ed7dd",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 0
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 51327,
+            "sha256": "270606a0b6d785414d2bf0d518f2f1377c04c96245bff6ca3baafbc0858ed7dd",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 51327,
+          "wallMilliseconds": 2253.462837,
+          "cpuMilliseconds": 2451.541,
+          "finalMemory": {
+            "rss": 364589056,
+            "heapTotal": 253923328,
+            "heapUsed": 118482448,
+            "external": 20405869,
+            "arrayBuffers": 7699093
+          },
+          "resourceMaxRssBytes": 389443584,
+          "engine": {
+            "id": "jimp",
+            "version": "1.7.0",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 383250432,
+          "peakRssDeltaBytes": 256647168,
+          "baselineMemory": {
+            "rss": 126603264,
+            "heapTotal": 16601088,
+            "heapUsed": 14463016,
+            "external": 10464024,
+            "arrayBuffers": 209055
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 51327,
+            "sha256": "270606a0b6d785414d2bf0d518f2f1377c04c96245bff6ca3baafbc0858ed7dd",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 51327,
+          "wallMilliseconds": 2213.0588359999997,
+          "cpuMilliseconds": 2406.979,
+          "finalMemory": {
+            "rss": 362504192,
+            "heapTotal": 254586880,
+            "heapUsed": 119297880,
+            "external": 20405869,
+            "arrayBuffers": 7699093
+          },
+          "resourceMaxRssBytes": 383967232,
+          "engine": {
+            "id": "jimp",
+            "version": "1.7.0",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 380301312,
+          "peakRssDeltaBytes": 259702784,
+          "baselineMemory": {
+            "rss": 120598528,
+            "heapTotal": 16863232,
+            "heapUsed": 14462560,
+            "external": 10464024,
+            "arrayBuffers": 209055
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 51327,
+            "sha256": "270606a0b6d785414d2bf0d518f2f1377c04c96245bff6ca3baafbc0858ed7dd",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 51327,
+          "wallMilliseconds": 2202.782922,
+          "cpuMilliseconds": 2455.836,
+          "finalMemory": {
+            "rss": 380096512,
+            "heapTotal": 274354176,
+            "heapUsed": 202557864,
+            "external": 20405869,
+            "arrayBuffers": 10150860
+          },
+          "resourceMaxRssBytes": 392466432,
+          "engine": {
+            "id": "jimp",
+            "version": "1.7.0",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 381120512,
+          "peakRssDeltaBytes": 259903488,
+          "baselineMemory": {
+            "rss": 121217024,
+            "heapTotal": 17125376,
+            "heapUsed": 14459352,
+            "external": 10464024,
+            "arrayBuffers": 209055
+          }
+        }
+      ]
+    },
+    {
+      "engine": "sharp",
+      "workflow": "gif-animated-resize",
+      "title": "Resize every frame of a 36-frame photographic GIF to 240 px wide",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 3840.414742,
+          "p95": 3841.974193,
+          "minimum": 3812.3907160000003,
+          "maximum": 3841.974193
+        },
+        "cpuMilliseconds": {
+          "median": 3916.079
+        },
+        "peakRssBytes": {
+          "median": 120729600,
+          "maximum": 122048512
+        },
+        "peakRssDeltaBytes": {
+          "median": 4722688,
+          "maximum": 4976640
+        },
+        "outputBytes": {
+          "median": 1220968
+        },
+        "finalExternalBytes": {
+          "median": 17339526
+        },
+        "finalArrayBuffersBytes": {
+          "median": 4825977
+        },
+        "output": {
+          "format": "gif",
+          "width": 240,
+          "height": 135,
+          "bytes": 1220968,
+          "sha256": "079652d9d7c3fa9822b7401c075b8edaa7915fa43ca3b412455711c1c80e02c1"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 240,
+            "height": 135,
+            "bytes": 1220968,
+            "sha256": "079652d9d7c3fa9822b7401c075b8edaa7915fa43ca3b412455711c1c80e02c1"
+          },
+          "outputBytes": 1220968,
+          "wallMilliseconds": 3841.974193,
+          "cpuMilliseconds": 3916.079,
+          "finalMemory": {
+            "rss": 121622528,
+            "heapTotal": 10170368,
+            "heapUsed": 8249480,
+            "external": 17339526,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 129384448,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 122048512,
+          "peakRssDeltaBytes": 4620288,
+          "baselineMemory": {
+            "rss": 117428224,
+            "heapTotal": 10170368,
+            "heapUsed": 8162400,
+            "external": 16118480,
+            "arrayBuffers": 4825939
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 240,
+            "height": 135,
+            "bytes": 1220968,
+            "sha256": "079652d9d7c3fa9822b7401c075b8edaa7915fa43ca3b412455711c1c80e02c1"
+          },
+          "outputBytes": 1220968,
+          "wallMilliseconds": 3840.414742,
+          "cpuMilliseconds": 3926.106,
+          "finalMemory": {
+            "rss": 120201216,
+            "heapTotal": 10170368,
+            "heapUsed": 8249480,
+            "external": 17339526,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 128225280,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 120729600,
+          "peakRssDeltaBytes": 4722688,
+          "baselineMemory": {
+            "rss": 116006912,
+            "heapTotal": 10170368,
+            "heapUsed": 8162400,
+            "external": 16118480,
+            "arrayBuffers": 4825939
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 240,
+            "height": 135,
+            "bytes": 1220968,
+            "sha256": "079652d9d7c3fa9822b7401c075b8edaa7915fa43ca3b412455711c1c80e02c1"
+          },
+          "outputBytes": 1220968,
+          "wallMilliseconds": 3812.3907160000003,
+          "cpuMilliseconds": 3884.309,
+          "finalMemory": {
+            "rss": 119939072,
+            "heapTotal": 10170368,
+            "heapUsed": 8249312,
+            "external": 17339526,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 127922176,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 120721408,
+          "peakRssDeltaBytes": 4976640,
+          "baselineMemory": {
+            "rss": 115744768,
+            "heapTotal": 10170368,
+            "heapUsed": 8162232,
+            "external": 16118480,
+            "arrayBuffers": 4825939
+          }
+        }
+      ]
+    },
+    {
+      "engine": "sharp",
+      "workflow": "gif-animated-roundtrip",
+      "title": "Decode and re-encode every frame of a 36-frame photographic GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 1686.939269,
+          "p95": 1695.8679309999998,
+          "minimum": 1650.770928,
+          "maximum": 1695.8679309999998
+        },
+        "cpuMilliseconds": {
+          "median": 1689.213
+        },
+        "peakRssBytes": {
+          "median": 139296768,
+          "maximum": 139542528
+        },
+        "peakRssDeltaBytes": {
+          "median": 13791232,
+          "maximum": 13893632
+        },
+        "outputBytes": {
+          "median": 4796600
+        },
+        "finalExternalBytes": {
+          "median": 24490790
+        },
+        "finalArrayBuffersBytes": {
+          "median": 4825977
+        },
+        "output": {
+          "format": "gif",
+          "width": 480,
+          "height": 270,
+          "bytes": 4796600,
+          "sha256": "dd5f6c843ad30572c37a0478c0dc3b21bb27ecc32646f22cc36af5c3d91a208f"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 480,
+            "height": 270,
+            "bytes": 4796600,
+            "sha256": "dd5f6c843ad30572c37a0478c0dc3b21bb27ecc32646f22cc36af5c3d91a208f"
+          },
+          "outputBytes": 4796600,
+          "wallMilliseconds": 1686.939269,
+          "cpuMilliseconds": 1689.213,
+          "finalMemory": {
+            "rss": 137240576,
+            "heapTotal": 9908224,
+            "heapUsed": 8245280,
+            "external": 24490790,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 137240576,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 137809920,
+          "peakRssDeltaBytes": 13676544,
+          "baselineMemory": {
+            "rss": 124133376,
+            "heapTotal": 9908224,
+            "heapUsed": 8158672,
+            "external": 19694112,
+            "arrayBuffers": 4825939
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 480,
+            "height": 270,
+            "bytes": 4796600,
+            "sha256": "dd5f6c843ad30572c37a0478c0dc3b21bb27ecc32646f22cc36af5c3d91a208f"
+          },
+          "outputBytes": 4796600,
+          "wallMilliseconds": 1695.8679309999998,
+          "cpuMilliseconds": 1698.289,
+          "finalMemory": {
+            "rss": 138481664,
+            "heapTotal": 9908224,
+            "heapUsed": 8245208,
+            "external": 24490790,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 138481664,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 139296768,
+          "peakRssDeltaBytes": 13791232,
+          "baselineMemory": {
+            "rss": 125505536,
+            "heapTotal": 9908224,
+            "heapUsed": 8158600,
+            "external": 19694112,
+            "arrayBuffers": 4825939
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 480,
+            "height": 270,
+            "bytes": 4796600,
+            "sha256": "dd5f6c843ad30572c37a0478c0dc3b21bb27ecc32646f22cc36af5c3d91a208f"
+          },
+          "outputBytes": 4796600,
+          "wallMilliseconds": 1650.770928,
+          "cpuMilliseconds": 1651.412,
+          "finalMemory": {
+            "rss": 138625024,
+            "heapTotal": 9646080,
+            "heapUsed": 8245120,
+            "external": 24490790,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 138625024,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 139542528,
+          "peakRssDeltaBytes": 13893632,
+          "baselineMemory": {
+            "rss": 125648896,
+            "heapTotal": 9646080,
+            "heapUsed": 8158512,
+            "external": 19694112,
+            "arrayBuffers": 4825939
+          }
+        }
+      ]
+    },
+    {
+      "engine": "sharp",
+      "workflow": "gif-sticker-resize",
+      "title": "Resize every frame of a 24-frame transparent sticker GIF to 160 px",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 59.628018999999995,
+          "p95": 59.97871000000001,
+          "minimum": 58.84155000000001,
+          "maximum": 59.97871000000001
+        },
+        "cpuMilliseconds": {
+          "median": 82.554
+        },
+        "peakRssBytes": {
+          "median": 110678016,
+          "maximum": 111091712
+        },
+        "peakRssDeltaBytes": {
+          "median": 4268032,
+          "maximum": 4272128
+        },
+        "outputBytes": {
+          "median": 42586
+        },
+        "finalExternalBytes": {
+          "median": 10285664
+        },
+        "finalArrayBuffersBytes": {
+          "median": 128879
+        },
+        "output": {
+          "format": "gif",
+          "width": 160,
+          "height": 160,
+          "bytes": 42586,
+          "sha256": "d06e8cdf7c9ba091e63d62147b8de5113654a01fcea50d3a7a94f60b3592f6cb",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 0
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 160,
+            "height": 160,
+            "bytes": 42586,
+            "sha256": "d06e8cdf7c9ba091e63d62147b8de5113654a01fcea50d3a7a94f60b3592f6cb",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 42586,
+          "wallMilliseconds": 59.97871000000001,
+          "cpuMilliseconds": 83.051,
+          "finalMemory": {
+            "rss": 110100480,
+            "heapTotal": 9908224,
+            "heapUsed": 8242552,
+            "external": 10285664,
+            "arrayBuffers": 128879
+          },
+          "resourceMaxRssBytes": 119017472,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 111091712,
+          "peakRssDeltaBytes": 4268032,
+          "baselineMemory": {
+            "rss": 106823680,
+            "heapTotal": 9908224,
+            "heapUsed": 8155696,
+            "external": 10243000,
+            "arrayBuffers": 128841
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 160,
+            "height": 160,
+            "bytes": 42586,
+            "sha256": "d06e8cdf7c9ba091e63d62147b8de5113654a01fcea50d3a7a94f60b3592f6cb",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 42586,
+          "wallMilliseconds": 58.84155000000001,
+          "cpuMilliseconds": 81.553,
+          "finalMemory": {
+            "rss": 103133184,
+            "heapTotal": 10170368,
+            "heapUsed": 8242480,
+            "external": 10285664,
+            "arrayBuffers": 128879
+          },
+          "resourceMaxRssBytes": 113782784,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 104030208,
+          "peakRssDeltaBytes": 2338816,
+          "baselineMemory": {
+            "rss": 101691392,
+            "heapTotal": 10170368,
+            "heapUsed": 8155624,
+            "external": 10243000,
+            "arrayBuffers": 128841
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 160,
+            "height": 160,
+            "bytes": 42586,
+            "sha256": "d06e8cdf7c9ba091e63d62147b8de5113654a01fcea50d3a7a94f60b3592f6cb",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 42586,
+          "wallMilliseconds": 59.628018999999995,
+          "cpuMilliseconds": 82.554,
+          "finalMemory": {
+            "rss": 109682688,
+            "heapTotal": 10170368,
+            "heapUsed": 8242008,
+            "external": 10285664,
+            "arrayBuffers": 128879
+          },
+          "resourceMaxRssBytes": 118333440,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 110678016,
+          "peakRssDeltaBytes": 4272128,
+          "baselineMemory": {
+            "rss": 106405888,
+            "heapTotal": 10170368,
+            "heapUsed": 8155152,
+            "external": 10243000,
+            "arrayBuffers": 128841
+          }
+        }
+      ]
+    },
+    {
+      "engine": "sharp",
+      "workflow": "gif-cc0-resize",
+      "title": "Resize every frame of the 70-frame CC0 GIF to 100 px",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 86.75794199999999,
+          "p95": 86.87660799999998,
+          "minimum": 85.719549,
+          "maximum": 86.87660799999998
+        },
+        "cpuMilliseconds": {
+          "median": 104.202
+        },
+        "peakRssBytes": {
+          "median": 102846464,
+          "maximum": 105213952
+        },
+        "peakRssDeltaBytes": {
+          "median": 1617920,
+          "maximum": 2347008
+        },
+        "outputBytes": {
+          "median": 71267
+        },
+        "finalExternalBytes": {
+          "median": 10340730
+        },
+        "finalArrayBuffersBytes": {
+          "median": 126583
+        },
+        "output": {
+          "format": "gif",
+          "width": 100,
+          "height": 100,
+          "bytes": 71267,
+          "sha256": "5c928e4774c1c231eb76c4ebb8ba9fbf95296769b49a325b1ff5b322cc73975c"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 100,
+            "height": 100,
+            "bytes": 71267,
+            "sha256": "5c928e4774c1c231eb76c4ebb8ba9fbf95296769b49a325b1ff5b322cc73975c"
+          },
+          "outputBytes": 71267,
+          "wallMilliseconds": 85.719549,
+          "cpuMilliseconds": 103.682,
+          "finalMemory": {
+            "rss": 101883904,
+            "heapTotal": 9908224,
+            "heapUsed": 8242472,
+            "external": 10340730,
+            "arrayBuffers": 126583
+          },
+          "resourceMaxRssBytes": 113647616,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 102846464,
+          "peakRssDeltaBytes": 1617920,
+          "baselineMemory": {
+            "rss": 101228544,
+            "heapTotal": 9908224,
+            "heapUsed": 8155616,
+            "external": 10269385,
+            "arrayBuffers": 126545
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 100,
+            "height": 100,
+            "bytes": 71267,
+            "sha256": "5c928e4774c1c231eb76c4ebb8ba9fbf95296769b49a325b1ff5b322cc73975c"
+          },
+          "outputBytes": 71267,
+          "wallMilliseconds": 86.87660799999998,
+          "cpuMilliseconds": 104.202,
+          "finalMemory": {
+            "rss": 101986304,
+            "heapTotal": 9908224,
+            "heapUsed": 8242592,
+            "external": 10340730,
+            "arrayBuffers": 126583
+          },
+          "resourceMaxRssBytes": 113684480,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 102809600,
+          "peakRssDeltaBytes": 1478656,
+          "baselineMemory": {
+            "rss": 101330944,
+            "heapTotal": 9908224,
+            "heapUsed": 8155736,
+            "external": 10269385,
+            "arrayBuffers": 126545
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 100,
+            "height": 100,
+            "bytes": 71267,
+            "sha256": "5c928e4774c1c231eb76c4ebb8ba9fbf95296769b49a325b1ff5b322cc73975c"
+          },
+          "outputBytes": 71267,
+          "wallMilliseconds": 86.75794199999999,
+          "cpuMilliseconds": 104.306,
+          "finalMemory": {
+            "rss": 104439808,
+            "heapTotal": 9908224,
+            "heapUsed": 8242472,
+            "external": 10340730,
+            "arrayBuffers": 126583
+          },
+          "resourceMaxRssBytes": 115261440,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 105213952,
+          "peakRssDeltaBytes": 2347008,
+          "baselineMemory": {
+            "rss": 102866944,
+            "heapTotal": 9908224,
+            "heapUsed": 8155616,
+            "external": 10269385,
+            "arrayBuffers": 126545
+          }
+        }
+      ]
+    },
+    {
+      "engine": "sharp",
+      "workflow": "gif-last-frame-png",
+      "title": "Composite the last of 36 photographic GIF frames to PNG",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 45.520306000000005,
+          "p95": 46.510042999999996,
+          "minimum": 45.10604500000002,
+          "maximum": 46.510042999999996
+        },
+        "cpuMilliseconds": {
+          "median": 45.772
+        },
+        "peakRssBytes": {
+          "median": 112427008,
+          "maximum": 112680960
+        },
+        "peakRssDeltaBytes": {
+          "median": 3305472,
+          "maximum": 3493888
+        },
+        "outputBytes": {
+          "median": 170681
+        },
+        "finalExternalBytes": {
+          "median": 15238952
+        },
+        "finalArrayBuffersBytes": {
+          "median": 4825977
+        },
+        "output": {
+          "format": "png",
+          "width": 480,
+          "height": 270,
+          "bytes": 170681,
+          "sha256": "722a7b8a4a990005a8bfe02d5c84e640da7fe755416b42486fc9dca964ea9cdf"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 480,
+            "height": 270,
+            "bytes": 170681,
+            "sha256": "722a7b8a4a990005a8bfe02d5c84e640da7fe755416b42486fc9dca964ea9cdf"
+          },
+          "outputBytes": 170681,
+          "wallMilliseconds": 45.520306000000005,
+          "cpuMilliseconds": 45.772,
+          "finalMemory": {
+            "rss": 111742976,
+            "heapTotal": 10170368,
+            "heapUsed": 8244080,
+            "external": 15238952,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 121290752,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 112427008,
+          "peakRssDeltaBytes": 3305472,
+          "baselineMemory": {
+            "rss": 109121536,
+            "heapTotal": 10170368,
+            "heapUsed": 8157968,
+            "external": 15068193,
+            "arrayBuffers": 4825939
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 480,
+            "height": 270,
+            "bytes": 170681,
+            "sha256": "722a7b8a4a990005a8bfe02d5c84e640da7fe755416b42486fc9dca964ea9cdf"
+          },
+          "outputBytes": 170681,
+          "wallMilliseconds": 46.510042999999996,
+          "cpuMilliseconds": 46.789,
+          "finalMemory": {
+            "rss": 106455040,
+            "heapTotal": 9908224,
+            "heapUsed": 8243984,
+            "external": 15238952,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 116150272,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 107286528,
+          "peakRssDeltaBytes": 2928640,
+          "baselineMemory": {
+            "rss": 104357888,
+            "heapTotal": 9908224,
+            "heapUsed": 8157872,
+            "external": 15068193,
+            "arrayBuffers": 4825939
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 480,
+            "height": 270,
+            "bytes": 170681,
+            "sha256": "722a7b8a4a990005a8bfe02d5c84e640da7fe755416b42486fc9dca964ea9cdf"
+          },
+          "outputBytes": 170681,
+          "wallMilliseconds": 45.10604500000002,
+          "cpuMilliseconds": 45.268,
+          "finalMemory": {
+            "rss": 111808512,
+            "heapTotal": 9908224,
+            "heapUsed": 8244032,
+            "external": 15238952,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 121180160,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 112680960,
+          "peakRssDeltaBytes": 3493888,
+          "baselineMemory": {
+            "rss": 109187072,
+            "heapTotal": 9908224,
+            "heapUsed": 8157920,
+            "external": 15068193,
+            "arrayBuffers": 4825939
+          }
+        }
+      ]
+    },
+    {
+      "engine": "sharp",
+      "workflow": "jpeg-to-gif",
+      "title": "Resize a 2400x3000 photo to 800 px and write a 256-color GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 971.8000529999999,
+          "p95": 982.4001650000002,
+          "minimum": 969.246138,
+          "maximum": 982.4001650000002
+        },
+        "cpuMilliseconds": {
+          "median": 972.928
+        },
+        "peakRssBytes": {
+          "median": 158773248,
+          "maximum": 163504128
+        },
+        "peakRssDeltaBytes": {
+          "median": 34340864,
+          "maximum": 35098624
+        },
+        "outputBytes": {
+          "median": 545113
+        },
+        "finalExternalBytes": {
+          "median": 15739573
+        },
+        "finalArrayBuffersBytes": {
+          "median": 4577734
+        },
+        "output": {
+          "format": "gif",
+          "width": 800,
+          "height": 1000,
+          "bytes": 545113,
+          "sha256": "85828d27172fdbe495da2b2c8d13c92539e240507028f890c5f4b3784373417f"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 545113,
+            "sha256": "85828d27172fdbe495da2b2c8d13c92539e240507028f890c5f4b3784373417f"
+          },
+          "outputBytes": 545113,
+          "wallMilliseconds": 982.4001650000002,
+          "cpuMilliseconds": 980.013,
+          "finalMemory": {
+            "rss": 158146560,
+            "heapTotal": 9908224,
+            "heapUsed": 8248288,
+            "external": 15739573,
+            "arrayBuffers": 4577734
+          },
+          "resourceMaxRssBytes": 158146560,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 158773248,
+          "peakRssDeltaBytes": 35098624,
+          "baselineMemory": {
+            "rss": 123674624,
+            "heapTotal": 9908224,
+            "heapUsed": 8162384,
+            "external": 15194382,
+            "arrayBuffers": 4577696
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 545113,
+            "sha256": "85828d27172fdbe495da2b2c8d13c92539e240507028f890c5f4b3784373417f"
+          },
+          "outputBytes": 545113,
+          "wallMilliseconds": 969.246138,
+          "cpuMilliseconds": 970.675,
+          "finalMemory": {
+            "rss": 163504128,
+            "heapTotal": 9908224,
+            "heapUsed": 8248264,
+            "external": 15739573,
+            "arrayBuffers": 4577734
+          },
+          "resourceMaxRssBytes": 163504128,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 163504128,
+          "peakRssDeltaBytes": 34340864,
+          "baselineMemory": {
+            "rss": 129163264,
+            "heapTotal": 9908224,
+            "heapUsed": 8162360,
+            "external": 15194382,
+            "arrayBuffers": 4577696
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 545113,
+            "sha256": "85828d27172fdbe495da2b2c8d13c92539e240507028f890c5f4b3784373417f"
+          },
+          "outputBytes": 545113,
+          "wallMilliseconds": 971.8000529999999,
+          "cpuMilliseconds": 972.928,
+          "finalMemory": {
+            "rss": 157511680,
+            "heapTotal": 10170368,
+            "heapUsed": 8248336,
+            "external": 15739573,
+            "arrayBuffers": 4577734
+          },
+          "resourceMaxRssBytes": 157511680,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 158515200,
+          "peakRssDeltaBytes": 29708288,
+          "baselineMemory": {
+            "rss": 128806912,
+            "heapTotal": 10170368,
+            "heapUsed": 8162432,
+            "external": 15194382,
+            "arrayBuffers": 4577696
+          }
+        }
+      ]
+    },
+    {
+      "engine": "sharp",
+      "workflow": "logo-to-gif",
+      "title": "Write the transparent 1200x480 logo as GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 39.39491699999999,
+          "p95": 39.58493300000001,
+          "minimum": 39.36967200000001,
+          "maximum": 39.58493300000001
+        },
+        "cpuMilliseconds": {
+          "median": 39.964
+        },
+        "peakRssBytes": {
+          "median": 130035712,
+          "maximum": 130560000
+        },
+        "peakRssDeltaBytes": {
+          "median": 19890176,
+          "maximum": 21270528
+        },
+        "outputBytes": {
+          "median": 59033
+        },
+        "finalExternalBytes": {
+          "median": 10247890
+        },
+        "finalArrayBuffersBytes": {
+          "median": 58211
+        },
+        "output": {
+          "format": "gif",
+          "width": 1200,
+          "height": 480,
+          "bytes": 59033,
+          "sha256": "01dc9e798741e02ebb94fad89740af12ba6060cb01ddb387eec0906ee37c5374",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 0
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 59033,
+            "sha256": "01dc9e798741e02ebb94fad89740af12ba6060cb01ddb387eec0906ee37c5374",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 59033,
+          "wallMilliseconds": 39.36967200000001,
+          "cpuMilliseconds": 39.964,
+          "finalMemory": {
+            "rss": 129130496,
+            "heapTotal": 9908224,
+            "heapUsed": 8237208,
+            "external": 10247890,
+            "arrayBuffers": 58211
+          },
+          "resourceMaxRssBytes": 129130496,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 129789952,
+          "peakRssDeltaBytes": 19795968,
+          "baselineMemory": {
+            "rss": 109993984,
+            "heapTotal": 9908224,
+            "heapUsed": 8152000,
+            "external": 10188779,
+            "arrayBuffers": 58173
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 59033,
+            "sha256": "01dc9e798741e02ebb94fad89740af12ba6060cb01ddb387eec0906ee37c5374",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 59033,
+          "wallMilliseconds": 39.58493300000001,
+          "cpuMilliseconds": 40.035,
+          "finalMemory": {
+            "rss": 129867776,
+            "heapTotal": 9908224,
+            "heapUsed": 8236952,
+            "external": 10247890,
+            "arrayBuffers": 58211
+          },
+          "resourceMaxRssBytes": 129736704,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 130560000,
+          "peakRssDeltaBytes": 21270528,
+          "baselineMemory": {
+            "rss": 109289472,
+            "heapTotal": 9908224,
+            "heapUsed": 8151744,
+            "external": 10188779,
+            "arrayBuffers": 58173
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 59033,
+            "sha256": "01dc9e798741e02ebb94fad89740af12ba6060cb01ddb387eec0906ee37c5374",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 59033,
+          "wallMilliseconds": 39.39491699999999,
+          "cpuMilliseconds": 39.932,
+          "finalMemory": {
+            "rss": 129413120,
+            "heapTotal": 9908224,
+            "heapUsed": 8237184,
+            "external": 10247890,
+            "arrayBuffers": 58211
+          },
+          "resourceMaxRssBytes": 129413120,
+          "engine": {
+            "id": "sharp",
+            "version": "0.35.5",
+            "kind": "native",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 130035712,
+          "peakRssDeltaBytes": 19890176,
+          "baselineMemory": {
+            "rss": 110145536,
+            "heapTotal": 9908224,
+            "heapUsed": 8151976,
+            "external": 10188779,
+            "arrayBuffers": 58173
+          }
+        }
+      ]
+    },
+    {
+      "engine": "sharp-single-thread",
+      "workflow": "gif-animated-resize",
+      "title": "Resize every frame of a 36-frame photographic GIF to 240 px wide",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 3814.3590329999997,
+          "p95": 3831.8829060000003,
+          "minimum": 3807.5942579999996,
+          "maximum": 3831.8829060000003
+        },
+        "cpuMilliseconds": {
+          "median": 3880.571
+        },
+        "peakRssBytes": {
+          "median": 118611968,
+          "maximum": 120164352
+        },
+        "peakRssDeltaBytes": {
+          "median": 4546560,
+          "maximum": 4722688
+        },
+        "outputBytes": {
+          "median": 1220968
+        },
+        "finalExternalBytes": {
+          "median": 17339526
+        },
+        "finalArrayBuffersBytes": {
+          "median": 4825977
+        },
+        "output": {
+          "format": "gif",
+          "width": 240,
+          "height": 135,
+          "bytes": 1220968,
+          "sha256": "079652d9d7c3fa9822b7401c075b8edaa7915fa43ca3b412455711c1c80e02c1"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 240,
+            "height": 135,
+            "bytes": 1220968,
+            "sha256": "079652d9d7c3fa9822b7401c075b8edaa7915fa43ca3b412455711c1c80e02c1"
+          },
+          "outputBytes": 1220968,
+          "wallMilliseconds": 3807.5942579999996,
+          "cpuMilliseconds": 3880.571,
+          "finalMemory": {
+            "rss": 116592640,
+            "heapTotal": 9908224,
+            "heapUsed": 8256104,
+            "external": 17339526,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 124522496,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 116989952,
+          "peakRssDeltaBytes": 4722688,
+          "baselineMemory": {
+            "rss": 112267264,
+            "heapTotal": 9908224,
+            "heapUsed": 8168960,
+            "external": 16118480,
+            "arrayBuffers": 4825939
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 240,
+            "height": 135,
+            "bytes": 1220968,
+            "sha256": "079652d9d7c3fa9822b7401c075b8edaa7915fa43ca3b412455711c1c80e02c1"
+          },
+          "outputBytes": 1220968,
+          "wallMilliseconds": 3831.8829060000003,
+          "cpuMilliseconds": 3902.549,
+          "finalMemory": {
+            "rss": 119812096,
+            "heapTotal": 9908224,
+            "heapUsed": 8256056,
+            "external": 17339526,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 127827968,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 120164352,
+          "peakRssDeltaBytes": 4546560,
+          "baselineMemory": {
+            "rss": 115617792,
+            "heapTotal": 9908224,
+            "heapUsed": 8168912,
+            "external": 16118480,
+            "arrayBuffers": 4825939
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 240,
+            "height": 135,
+            "bytes": 1220968,
+            "sha256": "079652d9d7c3fa9822b7401c075b8edaa7915fa43ca3b412455711c1c80e02c1"
+          },
+          "outputBytes": 1220968,
+          "wallMilliseconds": 3814.3590329999997,
+          "cpuMilliseconds": 3879.503,
+          "finalMemory": {
+            "rss": 118546432,
+            "heapTotal": 9908224,
+            "heapUsed": 8256064,
+            "external": 17339526,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 126156800,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 118611968,
+          "peakRssDeltaBytes": 4521984,
+          "baselineMemory": {
+            "rss": 114089984,
+            "heapTotal": 9908224,
+            "heapUsed": 8168920,
+            "external": 16118480,
+            "arrayBuffers": 4825939
+          }
+        }
+      ]
+    },
+    {
+      "engine": "sharp-single-thread",
+      "workflow": "gif-animated-roundtrip",
+      "title": "Decode and re-encode every frame of a 36-frame photographic GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 1657.6626039999999,
+          "p95": 1664.357613,
+          "minimum": 1649.225134,
+          "maximum": 1664.357613
+        },
+        "cpuMilliseconds": {
+          "median": 1662.066
+        },
+        "peakRssBytes": {
+          "median": 139227136,
+          "maximum": 139386880
+        },
+        "peakRssDeltaBytes": {
+          "median": 13684736,
+          "maximum": 14004224
+        },
+        "outputBytes": {
+          "median": 4796600
+        },
+        "finalExternalBytes": {
+          "median": 24490790
+        },
+        "finalArrayBuffersBytes": {
+          "median": 4825977
+        },
+        "output": {
+          "format": "gif",
+          "width": 480,
+          "height": 270,
+          "bytes": 4796600,
+          "sha256": "dd5f6c843ad30572c37a0478c0dc3b21bb27ecc32646f22cc36af5c3d91a208f"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 480,
+            "height": 270,
+            "bytes": 4796600,
+            "sha256": "dd5f6c843ad30572c37a0478c0dc3b21bb27ecc32646f22cc36af5c3d91a208f"
+          },
+          "outputBytes": 4796600,
+          "wallMilliseconds": 1649.225134,
+          "cpuMilliseconds": 1653.885,
+          "finalMemory": {
+            "rss": 138940416,
+            "heapTotal": 10170368,
+            "heapUsed": 8252144,
+            "external": 24490790,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 138940416,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 139386880,
+          "peakRssDeltaBytes": 13684736,
+          "baselineMemory": {
+            "rss": 125702144,
+            "heapTotal": 10170368,
+            "heapUsed": 8165472,
+            "external": 19694112,
+            "arrayBuffers": 4825939
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 480,
+            "height": 270,
+            "bytes": 4796600,
+            "sha256": "dd5f6c843ad30572c37a0478c0dc3b21bb27ecc32646f22cc36af5c3d91a208f"
+          },
+          "outputBytes": 4796600,
+          "wallMilliseconds": 1664.357613,
+          "cpuMilliseconds": 1665.325,
+          "finalMemory": {
+            "rss": 138711040,
+            "heapTotal": 10170368,
+            "heapUsed": 8252272,
+            "external": 24490790,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 138579968,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 139227136,
+          "peakRssDeltaBytes": 13623296,
+          "baselineMemory": {
+            "rss": 125603840,
+            "heapTotal": 10170368,
+            "heapUsed": 8165600,
+            "external": 19694112,
+            "arrayBuffers": 4825939
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 480,
+            "height": 270,
+            "bytes": 4796600,
+            "sha256": "dd5f6c843ad30572c37a0478c0dc3b21bb27ecc32646f22cc36af5c3d91a208f"
+          },
+          "outputBytes": 4796600,
+          "wallMilliseconds": 1657.6626039999999,
+          "cpuMilliseconds": 1662.066,
+          "finalMemory": {
+            "rss": 136663040,
+            "heapTotal": 9646080,
+            "heapUsed": 8252216,
+            "external": 24490790,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 136663040,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 137560064,
+          "peakRssDeltaBytes": 14004224,
+          "baselineMemory": {
+            "rss": 123555840,
+            "heapTotal": 9646080,
+            "heapUsed": 8165544,
+            "external": 19694112,
+            "arrayBuffers": 4825939
+          }
+        }
+      ]
+    },
+    {
+      "engine": "sharp-single-thread",
+      "workflow": "gif-sticker-resize",
+      "title": "Resize every frame of a 24-frame transparent sticker GIF to 160 px",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 59.31532899999999,
+          "p95": 59.94346399999998,
+          "minimum": 59.267922,
+          "maximum": 59.94346399999998
+        },
+        "cpuMilliseconds": {
+          "median": 82.8
+        },
+        "peakRssBytes": {
+          "median": 107008000,
+          "maximum": 108924928
+        },
+        "peakRssDeltaBytes": {
+          "median": 3768320,
+          "maximum": 4292608
+        },
+        "outputBytes": {
+          "median": 42586
+        },
+        "finalExternalBytes": {
+          "median": 10285664
+        },
+        "finalArrayBuffersBytes": {
+          "median": 128879
+        },
+        "output": {
+          "format": "gif",
+          "width": 160,
+          "height": 160,
+          "bytes": 42586,
+          "sha256": "d06e8cdf7c9ba091e63d62147b8de5113654a01fcea50d3a7a94f60b3592f6cb",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 0
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 160,
+            "height": 160,
+            "bytes": 42586,
+            "sha256": "d06e8cdf7c9ba091e63d62147b8de5113654a01fcea50d3a7a94f60b3592f6cb",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 42586,
+          "wallMilliseconds": 59.31532899999999,
+          "cpuMilliseconds": 82.104,
+          "finalMemory": {
+            "rss": 108040192,
+            "heapTotal": 10170368,
+            "heapUsed": 8249104,
+            "external": 10285664,
+            "arrayBuffers": 128879
+          },
+          "resourceMaxRssBytes": 116711424,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 108924928,
+          "peakRssDeltaBytes": 4292608,
+          "baselineMemory": {
+            "rss": 104632320,
+            "heapTotal": 10170368,
+            "heapUsed": 8162184,
+            "external": 10243000,
+            "arrayBuffers": 128841
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 160,
+            "height": 160,
+            "bytes": 42586,
+            "sha256": "d06e8cdf7c9ba091e63d62147b8de5113654a01fcea50d3a7a94f60b3592f6cb",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 42586,
+          "wallMilliseconds": 59.94346399999998,
+          "cpuMilliseconds": 82.8,
+          "finalMemory": {
+            "rss": 105492480,
+            "heapTotal": 9908224,
+            "heapUsed": 8249080,
+            "external": 10285664,
+            "arrayBuffers": 128879
+          },
+          "resourceMaxRssBytes": 114515968,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 105984000,
+          "peakRssDeltaBytes": 3768320,
+          "baselineMemory": {
+            "rss": 102215680,
+            "heapTotal": 9908224,
+            "heapUsed": 8162160,
+            "external": 10243000,
+            "arrayBuffers": 128841
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 160,
+            "height": 160,
+            "bytes": 42586,
+            "sha256": "d06e8cdf7c9ba091e63d62147b8de5113654a01fcea50d3a7a94f60b3592f6cb",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 42586,
+          "wallMilliseconds": 59.267922,
+          "cpuMilliseconds": 83.337,
+          "finalMemory": {
+            "rss": 105828352,
+            "heapTotal": 9908224,
+            "heapUsed": 8249304,
+            "external": 10285664,
+            "arrayBuffers": 128879
+          },
+          "resourceMaxRssBytes": 116936704,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 107008000,
+          "peakRssDeltaBytes": 2228224,
+          "baselineMemory": {
+            "rss": 104779776,
+            "heapTotal": 9908224,
+            "heapUsed": 8162384,
+            "external": 10243000,
+            "arrayBuffers": 128841
+          }
+        }
+      ]
+    },
+    {
+      "engine": "sharp-single-thread",
+      "workflow": "gif-cc0-resize",
+      "title": "Resize every frame of the 70-frame CC0 GIF to 100 px",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 85.83951099999999,
+          "p95": 86.34526800000003,
+          "minimum": 85.654642,
+          "maximum": 86.34526800000003
+        },
+        "cpuMilliseconds": {
+          "median": 103.63
+        },
+        "peakRssBytes": {
+          "median": 106143744,
+          "maximum": 106364928
+        },
+        "peakRssDeltaBytes": {
+          "median": 1785856,
+          "maximum": 2392064
+        },
+        "outputBytes": {
+          "median": 71267
+        },
+        "finalExternalBytes": {
+          "median": 10340730
+        },
+        "finalArrayBuffersBytes": {
+          "median": 126583
+        },
+        "output": {
+          "format": "gif",
+          "width": 100,
+          "height": 100,
+          "bytes": 71267,
+          "sha256": "5c928e4774c1c231eb76c4ebb8ba9fbf95296769b49a325b1ff5b322cc73975c"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 100,
+            "height": 100,
+            "bytes": 71267,
+            "sha256": "5c928e4774c1c231eb76c4ebb8ba9fbf95296769b49a325b1ff5b322cc73975c"
+          },
+          "outputBytes": 71267,
+          "wallMilliseconds": 85.654642,
+          "cpuMilliseconds": 103.093,
+          "finalMemory": {
+            "rss": 105627648,
+            "heapTotal": 9908224,
+            "heapUsed": 8249104,
+            "external": 10340730,
+            "arrayBuffers": 126583
+          },
+          "resourceMaxRssBytes": 116912128,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 106364928,
+          "peakRssDeltaBytes": 1785856,
+          "baselineMemory": {
+            "rss": 104579072,
+            "heapTotal": 9908224,
+            "heapUsed": 8162184,
+            "external": 10269385,
+            "arrayBuffers": 126545
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 100,
+            "height": 100,
+            "bytes": 71267,
+            "sha256": "5c928e4774c1c231eb76c4ebb8ba9fbf95296769b49a325b1ff5b322cc73975c"
+          },
+          "outputBytes": 71267,
+          "wallMilliseconds": 86.34526800000003,
+          "cpuMilliseconds": 104.39,
+          "finalMemory": {
+            "rss": 101076992,
+            "heapTotal": 10170368,
+            "heapUsed": 8249216,
+            "external": 10340730,
+            "arrayBuffers": 126583
+          },
+          "resourceMaxRssBytes": 111509504,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 102027264,
+          "peakRssDeltaBytes": 2392064,
+          "baselineMemory": {
+            "rss": 99635200,
+            "heapTotal": 10170368,
+            "heapUsed": 8162296,
+            "external": 10269385,
+            "arrayBuffers": 126545
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 100,
+            "height": 100,
+            "bytes": 71267,
+            "sha256": "5c928e4774c1c231eb76c4ebb8ba9fbf95296769b49a325b1ff5b322cc73975c"
+          },
+          "outputBytes": 71267,
+          "wallMilliseconds": 85.83951099999999,
+          "cpuMilliseconds": 103.63,
+          "finalMemory": {
+            "rss": 105562112,
+            "heapTotal": 9908224,
+            "heapUsed": 8249136,
+            "external": 10340730,
+            "arrayBuffers": 126583
+          },
+          "resourceMaxRssBytes": 117248000,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 106143744,
+          "peakRssDeltaBytes": 1236992,
+          "baselineMemory": {
+            "rss": 104906752,
+            "heapTotal": 9908224,
+            "heapUsed": 8162216,
+            "external": 10269385,
+            "arrayBuffers": 126545
+          }
+        }
+      ]
+    },
+    {
+      "engine": "sharp-single-thread",
+      "workflow": "gif-last-frame-png",
+      "title": "Composite the last of 36 photographic GIF frames to PNG",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 44.910165999999975,
+          "p95": 45.754310000000004,
+          "minimum": 44.865035000000006,
+          "maximum": 45.754310000000004
+        },
+        "cpuMilliseconds": {
+          "median": 45.159
+        },
+        "peakRssBytes": {
+          "median": 112447488,
+          "maximum": 112582656
+        },
+        "peakRssDeltaBytes": {
+          "median": 3395584,
+          "maximum": 3575808
+        },
+        "outputBytes": {
+          "median": 170681
+        },
+        "finalExternalBytes": {
+          "median": 15238952
+        },
+        "finalArrayBuffersBytes": {
+          "median": 4825977
+        },
+        "output": {
+          "format": "png",
+          "width": 480,
+          "height": 270,
+          "bytes": 170681,
+          "sha256": "722a7b8a4a990005a8bfe02d5c84e640da7fe755416b42486fc9dca964ea9cdf"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 480,
+            "height": 270,
+            "bytes": 170681,
+            "sha256": "722a7b8a4a990005a8bfe02d5c84e640da7fe755416b42486fc9dca964ea9cdf"
+          },
+          "outputBytes": 170681,
+          "wallMilliseconds": 44.910165999999975,
+          "cpuMilliseconds": 45.159,
+          "finalMemory": {
+            "rss": 111648768,
+            "heapTotal": 9908224,
+            "heapUsed": 8250776,
+            "external": 15238952,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 121757696,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 112447488,
+          "peakRssDeltaBytes": 3289088,
+          "baselineMemory": {
+            "rss": 109158400,
+            "heapTotal": 9908224,
+            "heapUsed": 8164600,
+            "external": 15068193,
+            "arrayBuffers": 4825939
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 480,
+            "height": 270,
+            "bytes": 170681,
+            "sha256": "722a7b8a4a990005a8bfe02d5c84e640da7fe755416b42486fc9dca964ea9cdf"
+          },
+          "outputBytes": 170681,
+          "wallMilliseconds": 44.865035000000006,
+          "cpuMilliseconds": 44.978,
+          "finalMemory": {
+            "rss": 111677440,
+            "heapTotal": 9908224,
+            "heapUsed": 8250568,
+            "external": 15238952,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 121581568,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 112582656,
+          "peakRssDeltaBytes": 3395584,
+          "baselineMemory": {
+            "rss": 109187072,
+            "heapTotal": 9908224,
+            "heapUsed": 8164392,
+            "external": 15068193,
+            "arrayBuffers": 4825939
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 480,
+            "height": 270,
+            "bytes": 170681,
+            "sha256": "722a7b8a4a990005a8bfe02d5c84e640da7fe755416b42486fc9dca964ea9cdf"
+          },
+          "outputBytes": 170681,
+          "wallMilliseconds": 45.754310000000004,
+          "cpuMilliseconds": 45.785,
+          "finalMemory": {
+            "rss": 108478464,
+            "heapTotal": 10170368,
+            "heapUsed": 8250704,
+            "external": 15238952,
+            "arrayBuffers": 4825977
+          },
+          "resourceMaxRssBytes": 117837824,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 109301760,
+          "peakRssDeltaBytes": 3575808,
+          "baselineMemory": {
+            "rss": 105725952,
+            "heapTotal": 10170368,
+            "heapUsed": 8164528,
+            "external": 15068193,
+            "arrayBuffers": 4825939
+          }
+        }
+      ]
+    },
+    {
+      "engine": "sharp-single-thread",
+      "workflow": "jpeg-to-gif",
+      "title": "Resize a 2400x3000 photo to 800 px and write a 256-color GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 973.474342,
+          "p95": 1069.4720060000002,
+          "minimum": 965.0885020000001,
+          "maximum": 1069.4720060000002
+        },
+        "cpuMilliseconds": {
+          "median": 974.873
+        },
+        "peakRssBytes": {
+          "median": 158167040,
+          "maximum": 159150080
+        },
+        "peakRssDeltaBytes": {
+          "median": 29261824,
+          "maximum": 34824192
+        },
+        "outputBytes": {
+          "median": 545113
+        },
+        "finalExternalBytes": {
+          "median": 15739573
+        },
+        "finalArrayBuffersBytes": {
+          "median": 4577734
+        },
+        "output": {
+          "format": "gif",
+          "width": 800,
+          "height": 1000,
+          "bytes": 545113,
+          "sha256": "85828d27172fdbe495da2b2c8d13c92539e240507028f890c5f4b3784373417f"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 545113,
+            "sha256": "85828d27172fdbe495da2b2c8d13c92539e240507028f890c5f4b3784373417f"
+          },
+          "outputBytes": 545113,
+          "wallMilliseconds": 1069.4720060000002,
+          "cpuMilliseconds": 1070.98,
+          "finalMemory": {
+            "rss": 152641536,
+            "heapTotal": 9646080,
+            "heapUsed": 8255088,
+            "external": 15739573,
+            "arrayBuffers": 4577734
+          },
+          "resourceMaxRssBytes": 152641536,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 152719360,
+          "peakRssDeltaBytes": 28913664,
+          "baselineMemory": {
+            "rss": 123805696,
+            "heapTotal": 9646080,
+            "heapUsed": 8169120,
+            "external": 15194382,
+            "arrayBuffers": 4577696
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 545113,
+            "sha256": "85828d27172fdbe495da2b2c8d13c92539e240507028f890c5f4b3784373417f"
+          },
+          "outputBytes": 545113,
+          "wallMilliseconds": 965.0885020000001,
+          "cpuMilliseconds": 965.852,
+          "finalMemory": {
+            "rss": 157741056,
+            "heapTotal": 9908224,
+            "heapUsed": 8254984,
+            "external": 15739573,
+            "arrayBuffers": 4577734
+          },
+          "resourceMaxRssBytes": 157741056,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 158167040,
+          "peakRssDeltaBytes": 29261824,
+          "baselineMemory": {
+            "rss": 128905216,
+            "heapTotal": 9908224,
+            "heapUsed": 8169016,
+            "external": 15194382,
+            "arrayBuffers": 4577696
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 545113,
+            "sha256": "85828d27172fdbe495da2b2c8d13c92539e240507028f890c5f4b3784373417f"
+          },
+          "outputBytes": 545113,
+          "wallMilliseconds": 973.474342,
+          "cpuMilliseconds": 974.873,
+          "finalMemory": {
+            "rss": 158666752,
+            "heapTotal": 9908224,
+            "heapUsed": 8254888,
+            "external": 15739573,
+            "arrayBuffers": 4577734
+          },
+          "resourceMaxRssBytes": 158666752,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 159150080,
+          "peakRssDeltaBytes": 34824192,
+          "baselineMemory": {
+            "rss": 124325888,
+            "heapTotal": 9908224,
+            "heapUsed": 8168920,
+            "external": 15194382,
+            "arrayBuffers": 4577696
+          }
+        }
+      ]
+    },
+    {
+      "engine": "sharp-single-thread",
+      "workflow": "logo-to-gif",
+      "title": "Write the transparent 1200x480 logo as GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 39.694323999999995,
+          "p95": 39.878438999999986,
+          "minimum": 38.87477800000002,
+          "maximum": 39.878438999999986
+        },
+        "cpuMilliseconds": {
+          "median": 40.31
+        },
+        "peakRssBytes": {
+          "median": 129822720,
+          "maximum": 134164480
+        },
+        "peakRssDeltaBytes": {
+          "median": 20140032,
+          "maximum": 21245952
+        },
+        "outputBytes": {
+          "median": 59033
+        },
+        "finalExternalBytes": {
+          "median": 10247890
+        },
+        "finalArrayBuffersBytes": {
+          "median": 58211
+        },
+        "output": {
+          "format": "gif",
+          "width": 1200,
+          "height": 480,
+          "bytes": 59033,
+          "sha256": "01dc9e798741e02ebb94fad89740af12ba6060cb01ddb387eec0906ee37c5374",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 0
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 59033,
+            "sha256": "01dc9e798741e02ebb94fad89740af12ba6060cb01ddb387eec0906ee37c5374",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 59033,
+          "wallMilliseconds": 39.694323999999995,
+          "cpuMilliseconds": 40.31,
+          "finalMemory": {
+            "rss": 128819200,
+            "heapTotal": 9908224,
+            "heapUsed": 8243904,
+            "external": 10247890,
+            "arrayBuffers": 58211
+          },
+          "resourceMaxRssBytes": 128819200,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 129822720,
+          "peakRssDeltaBytes": 20140032,
+          "baselineMemory": {
+            "rss": 109682688,
+            "heapTotal": 9908224,
+            "heapUsed": 8158640,
+            "external": 10188779,
+            "arrayBuffers": 58173
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 59033,
+            "sha256": "01dc9e798741e02ebb94fad89740af12ba6060cb01ddb387eec0906ee37c5374",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 59033,
+          "wallMilliseconds": 39.878438999999986,
+          "cpuMilliseconds": 40.651,
+          "finalMemory": {
+            "rss": 133365760,
+            "heapTotal": 9908224,
+            "heapUsed": 8243968,
+            "external": 10247890,
+            "arrayBuffers": 58211
+          },
+          "resourceMaxRssBytes": 133365760,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 134164480,
+          "peakRssDeltaBytes": 21245952,
+          "baselineMemory": {
+            "rss": 112918528,
+            "heapTotal": 9908224,
+            "heapUsed": 8158704,
+            "external": 10188779,
+            "arrayBuffers": 58173
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 59033,
+            "sha256": "01dc9e798741e02ebb94fad89740af12ba6060cb01ddb387eec0906ee37c5374",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 59033,
+          "wallMilliseconds": 38.87477800000002,
+          "cpuMilliseconds": 39.495,
+          "finalMemory": {
+            "rss": 127397888,
+            "heapTotal": 9908224,
+            "heapUsed": 8244040,
+            "external": 10247890,
+            "arrayBuffers": 58211
+          },
+          "resourceMaxRssBytes": 127397888,
+          "engine": {
+            "id": "sharp-single-thread",
+            "version": "0.35.5",
+            "kind": "native-single-thread",
+            "packageName": "sharp"
+          },
+          "peakRssBytes": 128004096,
+          "peakRssDeltaBytes": 19873792,
+          "baselineMemory": {
+            "rss": 108130304,
+            "heapTotal": 9908224,
+            "heapUsed": 8158776,
+            "external": 10188779,
+            "arrayBuffers": 58173
+          }
+        }
+      ]
+    },
+    {
+      "engine": "imagescript",
+      "workflow": "gif-animated-resize",
+      "title": "Resize every frame of a 36-frame photographic GIF to 240 px wide",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 372.14227300000005,
+          "p95": 372.73627899999997,
+          "minimum": 370.649893,
+          "maximum": 372.73627899999997
+        },
+        "cpuMilliseconds": {
+          "median": 466.485
+        },
+        "peakRssBytes": {
+          "median": 160731136,
+          "maximum": 162230272
+        },
+        "peakRssDeltaBytes": {
+          "median": 13664256,
+          "maximum": 18423808
+        },
+        "outputBytes": {
+          "median": 1167525
+        },
+        "finalExternalBytes": {
+          "median": 31838564
+        },
+        "finalArrayBuffersBytes": {
+          "median": 21620347
+        },
+        "output": {
+          "format": "gif",
+          "width": 240,
+          "height": 135,
+          "bytes": 1167525,
+          "sha256": "8ea5c268b58e8b3dddfa686029146717ef38fe3b0d5e21808f3db5f9a162438c"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 240,
+            "height": 135,
+            "bytes": 1167525,
+            "sha256": "8ea5c268b58e8b3dddfa686029146717ef38fe3b0d5e21808f3db5f9a162438c"
+          },
+          "outputBytes": 1167525,
+          "wallMilliseconds": 372.14227300000005,
+          "cpuMilliseconds": 466.485,
+          "finalMemory": {
+            "rss": 145481728,
+            "heapTotal": 17702912,
+            "heapUsed": 13024496,
+            "external": 31838564,
+            "arrayBuffers": 21620347
+          },
+          "resourceMaxRssBytes": 170778624,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 146595840,
+          "peakRssDeltaBytes": 2109440,
+          "baselineMemory": {
+            "rss": 144486400,
+            "heapTotal": 14819328,
+            "heapUsed": 12277248,
+            "external": 16611676,
+            "arrayBuffers": 6393499
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 240,
+            "height": 135,
+            "bytes": 1167525,
+            "sha256": "8ea5c268b58e8b3dddfa686029146717ef38fe3b0d5e21808f3db5f9a162438c"
+          },
+          "outputBytes": 1167525,
+          "wallMilliseconds": 370.649893,
+          "cpuMilliseconds": 465.254,
+          "finalMemory": {
+            "rss": 160133120,
+            "heapTotal": 17965056,
+            "heapUsed": 13023136,
+            "external": 31838564,
+            "arrayBuffers": 21620347
+          },
+          "resourceMaxRssBytes": 168488960,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 160731136,
+          "peakRssDeltaBytes": 18423808,
+          "baselineMemory": {
+            "rss": 142307328,
+            "heapTotal": 14295040,
+            "heapUsed": 12273960,
+            "external": 16611676,
+            "arrayBuffers": 6393499
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 240,
+            "height": 135,
+            "bytes": 1167525,
+            "sha256": "8ea5c268b58e8b3dddfa686029146717ef38fe3b0d5e21808f3db5f9a162438c"
+          },
+          "outputBytes": 1167525,
+          "wallMilliseconds": 372.73627899999997,
+          "cpuMilliseconds": 469.082,
+          "finalMemory": {
+            "rss": 161542144,
+            "heapTotal": 17965056,
+            "heapUsed": 12745864,
+            "external": 31796148,
+            "arrayBuffers": 21577931
+          },
+          "resourceMaxRssBytes": 173010944,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 162230272,
+          "peakRssDeltaBytes": 13664256,
+          "baselineMemory": {
+            "rss": 148566016,
+            "heapTotal": 14557184,
+            "heapUsed": 12281296,
+            "external": 16611676,
+            "arrayBuffers": 6393499
+          }
+        }
+      ]
+    },
+    {
+      "engine": "imagescript",
+      "workflow": "gif-animated-roundtrip",
+      "title": "Decode and re-encode every frame of a 36-frame photographic GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 392.5608390000001,
+          "p95": 395.00757499999986,
+          "minimum": 375.6235589999999,
+          "maximum": 395.00757499999986
+        },
+        "cpuMilliseconds": {
+          "median": 515.391
+        },
+        "peakRssBytes": {
+          "median": 217419776,
+          "maximum": 218431488
+        },
+        "peakRssDeltaBytes": {
+          "median": 17149952,
+          "maximum": 17960960
+        },
+        "outputBytes": {
+          "median": 4776941
+        },
+        "finalExternalBytes": {
+          "median": 78749286
+        },
+        "finalArrayBuffersBytes": {
+          "median": 68531069
+        },
+        "output": {
+          "format": "gif",
+          "width": 480,
+          "height": 270,
+          "bytes": 4776941,
+          "sha256": "2775d519af1c212dc6c5f56574d69d93283f9a5a2b3aab8ca0d7b73702895af6"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 480,
+            "height": 270,
+            "bytes": 4776941,
+            "sha256": "2775d519af1c212dc6c5f56574d69d93283f9a5a2b3aab8ca0d7b73702895af6"
+          },
+          "outputBytes": 4776941,
+          "wallMilliseconds": 375.6235589999999,
+          "cpuMilliseconds": 484.705,
+          "finalMemory": {
+            "rss": 217415680,
+            "heapTotal": 17440768,
+            "heapUsed": 13551960,
+            "external": 127910477,
+            "arrayBuffers": 117692260
+          },
+          "resourceMaxRssBytes": 226054144,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 217419776,
+          "peakRssDeltaBytes": 17960960,
+          "baselineMemory": {
+            "rss": 199458816,
+            "heapTotal": 13770752,
+            "heapUsed": 12237264,
+            "external": 20221092,
+            "arrayBuffers": 10002915
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 480,
+            "height": 270,
+            "bytes": 4776941,
+            "sha256": "2775d519af1c212dc6c5f56574d69d93283f9a5a2b3aab8ca0d7b73702895af6"
+          },
+          "outputBytes": 4776941,
+          "wallMilliseconds": 392.5608390000001,
+          "cpuMilliseconds": 520.506,
+          "finalMemory": {
+            "rss": 217812992,
+            "heapTotal": 17702912,
+            "heapUsed": 12077616,
+            "external": 78749286,
+            "arrayBuffers": 68531069
+          },
+          "resourceMaxRssBytes": 227885056,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 218431488,
+          "peakRssDeltaBytes": 16609280,
+          "baselineMemory": {
+            "rss": 201822208,
+            "heapTotal": 13770752,
+            "heapUsed": 12221992,
+            "external": 20221092,
+            "arrayBuffers": 10002915
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 480,
+            "height": 270,
+            "bytes": 4776941,
+            "sha256": "2775d519af1c212dc6c5f56574d69d93283f9a5a2b3aab8ca0d7b73702895af6"
+          },
+          "outputBytes": 4776941,
+          "wallMilliseconds": 395.00757499999986,
+          "cpuMilliseconds": 515.391,
+          "finalMemory": {
+            "rss": 214769664,
+            "heapTotal": 18227200,
+            "heapUsed": 12075528,
+            "external": 78749286,
+            "arrayBuffers": 68531069
+          },
+          "resourceMaxRssBytes": 223694848,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 215535616,
+          "peakRssDeltaBytes": 17149952,
+          "baselineMemory": {
+            "rss": 198385664,
+            "heapTotal": 14032896,
+            "heapUsed": 12225704,
+            "external": 20221092,
+            "arrayBuffers": 10002915
+          }
+        }
+      ]
+    },
+    {
+      "engine": "imagescript",
+      "workflow": "gif-sticker-resize",
+      "title": "Resize every frame of a 24-frame transparent sticker GIF to 160 px",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 69.72228899999999,
+          "p95": 83.40142099999997,
+          "minimum": 67.52051799999998,
+          "maximum": 83.40142099999997
+        },
+        "cpuMilliseconds": {
+          "median": 137.846
+        },
+        "peakRssBytes": {
+          "median": 183975936,
+          "maximum": 184094720
+        },
+        "peakRssDeltaBytes": {
+          "median": 7741440,
+          "maximum": 8257536
+        },
+        "outputBytes": {
+          "median": 56371
+        },
+        "finalExternalBytes": {
+          "median": 58359108
+        },
+        "finalArrayBuffersBytes": {
+          "median": 48140891
+        },
+        "output": {
+          "format": "gif",
+          "width": 160,
+          "height": 160,
+          "bytes": 56371,
+          "sha256": "6466e7c03ce63bb1561f235067592519176d3123b808eade7bbb874e2f596aa4",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 0
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 160,
+            "height": 160,
+            "bytes": 56371,
+            "sha256": "6466e7c03ce63bb1561f235067592519176d3123b808eade7bbb874e2f596aa4",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 56371,
+          "wallMilliseconds": 83.40142099999997,
+          "cpuMilliseconds": 167.399,
+          "finalMemory": {
+            "rss": 183177216,
+            "heapTotal": 18227200,
+            "heapUsed": 12981160,
+            "external": 58359108,
+            "arrayBuffers": 48140891
+          },
+          "resourceMaxRssBytes": 195944448,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 184094720,
+          "peakRssDeltaBytes": 8257536,
+          "baselineMemory": {
+            "rss": 175837184,
+            "heapTotal": 13770752,
+            "heapUsed": 12093320,
+            "external": 10868960,
+            "arrayBuffers": 650783
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 160,
+            "height": 160,
+            "bytes": 56371,
+            "sha256": "6466e7c03ce63bb1561f235067592519176d3123b808eade7bbb874e2f596aa4",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 56371,
+          "wallMilliseconds": 69.72228899999999,
+          "cpuMilliseconds": 137.846,
+          "finalMemory": {
+            "rss": 182706176,
+            "heapTotal": 18227200,
+            "heapUsed": 12230168,
+            "external": 56225528,
+            "arrayBuffers": 46007311
+          },
+          "resourceMaxRssBytes": 194867200,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 183238656,
+          "peakRssDeltaBytes": 7741440,
+          "baselineMemory": {
+            "rss": 175497216,
+            "heapTotal": 14032896,
+            "heapUsed": 12113576,
+            "external": 10868960,
+            "arrayBuffers": 650783
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 160,
+            "height": 160,
+            "bytes": 56371,
+            "sha256": "6466e7c03ce63bb1561f235067592519176d3123b808eade7bbb874e2f596aa4",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 56371,
+          "wallMilliseconds": 67.52051799999998,
+          "cpuMilliseconds": 136.812,
+          "finalMemory": {
+            "rss": 183386112,
+            "heapTotal": 17965056,
+            "heapUsed": 13194696,
+            "external": 60472954,
+            "arrayBuffers": 50254737
+          },
+          "resourceMaxRssBytes": 194326528,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 183975936,
+          "peakRssDeltaBytes": 7405568,
+          "baselineMemory": {
+            "rss": 176570368,
+            "heapTotal": 14032896,
+            "heapUsed": 12139160,
+            "external": 10868960,
+            "arrayBuffers": 650783
+          }
+        }
+      ]
+    },
+    {
+      "engine": "imagescript",
+      "workflow": "gif-cc0-resize",
+      "title": "Resize every frame of the 70-frame CC0 GIF to 100 px",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 75.052591,
+          "p95": 80.16866000000005,
+          "minimum": 71.91045300000002,
+          "maximum": 80.16866000000005
+        },
+        "cpuMilliseconds": {
+          "median": 129.978
+        },
+        "peakRssBytes": {
+          "median": 195883008,
+          "maximum": 198778880
+        },
+        "peakRssDeltaBytes": {
+          "median": 94773248,
+          "maximum": 99962880
+        },
+        "outputBytes": {
+          "median": 40413
+        },
+        "finalExternalBytes": {
+          "median": 32624590
+        },
+        "finalArrayBuffersBytes": {
+          "median": 22406373
+        },
+        "output": {
+          "format": "gif",
+          "width": 100,
+          "height": 100,
+          "bytes": 40413,
+          "sha256": "1431e27b2c412636ed102b067b1ad7d4211187fa8f5bcf983ff1b83157a99615"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 100,
+            "height": 100,
+            "bytes": 40413,
+            "sha256": "1431e27b2c412636ed102b067b1ad7d4211187fa8f5bcf983ff1b83157a99615"
+          },
+          "outputBytes": 40413,
+          "wallMilliseconds": 75.052591,
+          "cpuMilliseconds": 129.978,
+          "finalMemory": {
+            "rss": 197906432,
+            "heapTotal": 17178624,
+            "heapUsed": 11731064,
+            "external": 32624590,
+            "arrayBuffers": 22406373
+          },
+          "resourceMaxRssBytes": 214855680,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 198778880,
+          "peakRssDeltaBytes": 99962880,
+          "baselineMemory": {
+            "rss": 98816000,
+            "heapTotal": 13770752,
+            "heapUsed": 12124904,
+            "external": 10785170,
+            "arrayBuffers": 566993
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 100,
+            "height": 100,
+            "bytes": 40413,
+            "sha256": "1431e27b2c412636ed102b067b1ad7d4211187fa8f5bcf983ff1b83157a99615"
+          },
+          "outputBytes": 40413,
+          "wallMilliseconds": 80.16866000000005,
+          "cpuMilliseconds": 141.585,
+          "finalMemory": {
+            "rss": 194498560,
+            "heapTotal": 17702912,
+            "heapUsed": 11768544,
+            "external": 36823738,
+            "arrayBuffers": 26605521
+          },
+          "resourceMaxRssBytes": 216412160,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 195235840,
+          "peakRssDeltaBytes": 94322688,
+          "baselineMemory": {
+            "rss": 100913152,
+            "heapTotal": 14032896,
+            "heapUsed": 12117640,
+            "external": 10785170,
+            "arrayBuffers": 566993
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 100,
+            "height": 100,
+            "bytes": 40413,
+            "sha256": "1431e27b2c412636ed102b067b1ad7d4211187fa8f5bcf983ff1b83157a99615"
+          },
+          "outputBytes": 40413,
+          "wallMilliseconds": 71.91045300000002,
+          "cpuMilliseconds": 123.211,
+          "finalMemory": {
+            "rss": 194957312,
+            "heapTotal": 17440768,
+            "heapUsed": 11740840,
+            "external": 32624590,
+            "arrayBuffers": 22406373
+          },
+          "resourceMaxRssBytes": 216412160,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 195883008,
+          "peakRssDeltaBytes": 94773248,
+          "baselineMemory": {
+            "rss": 101109760,
+            "heapTotal": 14295040,
+            "heapUsed": 12134224,
+            "external": 10785170,
+            "arrayBuffers": 566993
+          }
+        }
+      ]
+    },
+    {
+      "engine": "imagescript",
+      "workflow": "gif-last-frame-png",
+      "title": "Composite the last of 36 photographic GIF frames to PNG",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 104.117887,
+          "p95": 106.83920499999999,
+          "minimum": 98.669194,
+          "maximum": 106.83920499999999
+        },
+        "cpuMilliseconds": {
+          "median": 145.376
+        },
+        "peakRssBytes": {
+          "median": 135983104,
+          "maximum": 136613888
+        },
+        "peakRssDeltaBytes": {
+          "median": 30658560,
+          "maximum": 32436224
+        },
+        "outputBytes": {
+          "median": 119682
+        },
+        "finalExternalBytes": {
+          "median": 16712129
+        },
+        "finalArrayBuffersBytes": {
+          "median": 6493912
+        },
+        "output": {
+          "format": "png",
+          "width": 480,
+          "height": 270,
+          "bytes": 119682,
+          "sha256": "4d837d9dae730b2e756e74a43c416cafbf0cf5320457d9036dd8881e05f31f04"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 480,
+            "height": 270,
+            "bytes": 119682,
+            "sha256": "4d837d9dae730b2e756e74a43c416cafbf0cf5320457d9036dd8881e05f31f04"
+          },
+          "outputBytes": 119682,
+          "wallMilliseconds": 104.117887,
+          "cpuMilliseconds": 145.376,
+          "finalMemory": {
+            "rss": 129875968,
+            "heapTotal": 16916480,
+            "heapUsed": 13061160,
+            "external": 16712129,
+            "arrayBuffers": 6493912
+          },
+          "resourceMaxRssBytes": 151674880,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 135557120,
+          "peakRssDeltaBytes": 30515200,
+          "baselineMemory": {
+            "rss": 105041920,
+            "heapTotal": 13508608,
+            "heapUsed": 11891872,
+            "external": 15563833,
+            "arrayBuffers": 5345656
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 480,
+            "height": 270,
+            "bytes": 119682,
+            "sha256": "4d837d9dae730b2e756e74a43c416cafbf0cf5320457d9036dd8881e05f31f04"
+          },
+          "outputBytes": 119682,
+          "wallMilliseconds": 106.83920499999999,
+          "cpuMilliseconds": 153.046,
+          "finalMemory": {
+            "rss": 130363392,
+            "heapTotal": 17178624,
+            "heapUsed": 13257744,
+            "external": 16712129,
+            "arrayBuffers": 6493912
+          },
+          "resourceMaxRssBytes": 152551424,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 135983104,
+          "peakRssDeltaBytes": 30658560,
+          "baselineMemory": {
+            "rss": 105324544,
+            "heapTotal": 13508608,
+            "heapUsed": 11891824,
+            "external": 15563833,
+            "arrayBuffers": 5345656
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 480,
+            "height": 270,
+            "bytes": 119682,
+            "sha256": "4d837d9dae730b2e756e74a43c416cafbf0cf5320457d9036dd8881e05f31f04"
+          },
+          "outputBytes": 119682,
+          "wallMilliseconds": 98.669194,
+          "cpuMilliseconds": 132.597,
+          "finalMemory": {
+            "rss": 131358720,
+            "heapTotal": 17440768,
+            "heapUsed": 13118680,
+            "external": 16712129,
+            "arrayBuffers": 6493912
+          },
+          "resourceMaxRssBytes": 151457792,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 136613888,
+          "peakRssDeltaBytes": 32436224,
+          "baselineMemory": {
+            "rss": 104177664,
+            "heapTotal": 13770752,
+            "heapUsed": 11903016,
+            "external": 15563833,
+            "arrayBuffers": 5345656
+          }
+        }
+      ]
+    },
+    {
+      "engine": "imagescript",
+      "workflow": "jpeg-to-gif",
+      "title": "Resize a 2400x3000 photo to 800 px and write a 256-color GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 564.1841489999999,
+          "p95": 568.087662,
+          "minimum": 562.527207,
+          "maximum": 568.087662
+        },
+        "cpuMilliseconds": {
+          "median": 703.682
+        },
+        "peakRssBytes": {
+          "median": 184545280,
+          "maximum": 184934400
+        },
+        "peakRssDeltaBytes": {
+          "median": 59543552,
+          "maximum": 61059072
+        },
+        "outputBytes": {
+          "median": 462124
+        },
+        "finalExternalBytes": {
+          "median": 75267841
+        },
+        "finalArrayBuffersBytes": {
+          "median": 65049624
+        },
+        "output": {
+          "format": "gif",
+          "width": 800,
+          "height": 1000,
+          "bytes": 462124,
+          "sha256": "96c774f0ca158bef30052c6c68e4d35a978d3efb15e868a008e1a71ce24e4e32"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 462124,
+            "sha256": "96c774f0ca158bef30052c6c68e4d35a978d3efb15e868a008e1a71ce24e4e32"
+          },
+          "outputBytes": 462124,
+          "wallMilliseconds": 564.1841489999999,
+          "cpuMilliseconds": 708.983,
+          "finalMemory": {
+            "rss": 164954112,
+            "heapTotal": 18227200,
+            "heapUsed": 12474464,
+            "external": 55901681,
+            "arrayBuffers": 45683464
+          },
+          "resourceMaxRssBytes": 178262016,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 165707776,
+          "peakRssDeltaBytes": 40730624,
+          "baselineMemory": {
+            "rss": 124977152,
+            "heapTotal": 13770752,
+            "heapUsed": 12147456,
+            "external": 15658032,
+            "arrayBuffers": 5439855
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 462124,
+            "sha256": "96c774f0ca158bef30052c6c68e4d35a978d3efb15e868a008e1a71ce24e4e32"
+          },
+          "outputBytes": 462124,
+          "wallMilliseconds": 568.087662,
+          "cpuMilliseconds": 703.682,
+          "finalMemory": {
+            "rss": 183967744,
+            "heapTotal": 18227200,
+            "heapUsed": 12316200,
+            "external": 75267841,
+            "arrayBuffers": 65049624
+          },
+          "resourceMaxRssBytes": 183967744,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 184934400,
+          "peakRssDeltaBytes": 59543552,
+          "baselineMemory": {
+            "rss": 125390848,
+            "heapTotal": 14032896,
+            "heapUsed": 12160256,
+            "external": 15658032,
+            "arrayBuffers": 5439855
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 800,
+            "height": 1000,
+            "bytes": 462124,
+            "sha256": "96c774f0ca158bef30052c6c68e4d35a978d3efb15e868a008e1a71ce24e4e32"
+          },
+          "outputBytes": 462124,
+          "wallMilliseconds": 562.527207,
+          "cpuMilliseconds": 689.328,
+          "finalMemory": {
+            "rss": 183779328,
+            "heapTotal": 17965056,
+            "heapUsed": 12587728,
+            "external": 75267841,
+            "arrayBuffers": 65049624
+          },
+          "resourceMaxRssBytes": 183779328,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 184545280,
+          "peakRssDeltaBytes": 61059072,
+          "baselineMemory": {
+            "rss": 123486208,
+            "heapTotal": 14295040,
+            "heapUsed": 12161712,
+            "external": 15658032,
+            "arrayBuffers": 5439855
+          }
+        }
+      ]
+    },
+    {
+      "engine": "imagescript",
+      "workflow": "logo-to-gif",
+      "title": "Write the transparent 1200x480 logo as GIF",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 23.954297999999994,
+          "p95": 24.071117999999956,
+          "minimum": 22.367749999999972,
+          "maximum": 24.071117999999956
+        },
+        "cpuMilliseconds": {
+          "median": 46.15
+        },
+        "peakRssBytes": {
+          "median": 108425216,
+          "maximum": 108457984
+        },
+        "peakRssDeltaBytes": {
+          "median": 3547136,
+          "maximum": 3555328
+        },
+        "outputBytes": {
+          "median": 59048
+        },
+        "finalExternalBytes": {
+          "median": 23515602
+        },
+        "finalArrayBuffersBytes": {
+          "median": 13297385
+        },
+        "output": {
+          "format": "gif",
+          "width": 1200,
+          "height": 480,
+          "bytes": 59048,
+          "sha256": "f68b7d147b0a45fcbb6a6a13110dd0aaa76514ca0c6526c90b6b575f4952dae2",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 0
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 59048,
+            "sha256": "f68b7d147b0a45fcbb6a6a13110dd0aaa76514ca0c6526c90b6b575f4952dae2",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 59048,
+          "wallMilliseconds": 22.367749999999972,
+          "cpuMilliseconds": 42.401,
+          "finalMemory": {
+            "rss": 107630592,
+            "heapTotal": 14032896,
+            "heapUsed": 12181928,
+            "external": 23515602,
+            "arrayBuffers": 13297385
+          },
+          "resourceMaxRssBytes": 121540608,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 108425216,
+          "peakRssDeltaBytes": 3547136,
+          "baselineMemory": {
+            "rss": 104878080,
+            "heapTotal": 14032896,
+            "heapUsed": 11851920,
+            "external": 10735433,
+            "arrayBuffers": 517256
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 59048,
+            "sha256": "f68b7d147b0a45fcbb6a6a13110dd0aaa76514ca0c6526c90b6b575f4952dae2",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 59048,
+          "wallMilliseconds": 24.071117999999956,
+          "cpuMilliseconds": 46.15,
+          "finalMemory": {
+            "rss": 107343872,
+            "heapTotal": 13770752,
+            "heapUsed": 12181712,
+            "external": 23515602,
+            "arrayBuffers": 13297385
+          },
+          "resourceMaxRssBytes": 120836096,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 108146688,
+          "peakRssDeltaBytes": 3555328,
+          "baselineMemory": {
+            "rss": 104591360,
+            "heapTotal": 13508608,
+            "heapUsed": 11852072,
+            "external": 10735433,
+            "arrayBuffers": 517256
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "gif",
+            "width": 1200,
+            "height": 480,
+            "bytes": 59048,
+            "sha256": "f68b7d147b0a45fcbb6a6a13110dd0aaa76514ca0c6526c90b6b575f4952dae2",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 59048,
+          "wallMilliseconds": 23.954297999999994,
+          "cpuMilliseconds": 48.117,
+          "finalMemory": {
+            "rss": 107880448,
+            "heapTotal": 14557184,
+            "heapUsed": 12181648,
+            "external": 23515602,
+            "arrayBuffers": 13297385
+          },
+          "resourceMaxRssBytes": 121569280,
+          "engine": {
+            "id": "imagescript",
+            "version": "4.0.0",
+            "kind": "pure-javascript",
+            "packageName": "imagescript"
+          },
+          "peakRssBytes": 108457984,
+          "peakRssDeltaBytes": 3330048,
+          "baselineMemory": {
+            "rss": 105127936,
+            "heapTotal": 14295040,
+            "heapUsed": 11852072,
+            "external": 10735433,
+            "arrayBuffers": 517256
+          }
+        }
+      ]
+    }
+  ],
+  "startup": [
+    {
+      "engine": {
+        "id": "purejsimage",
+        "version": "0.22.0 (workspace)",
+        "kind": "pure-javascript",
+        "packageName": "purejsimage"
+      },
+      "importMilliseconds": 32.037672,
+      "rssAfterImportBytes": 99053568,
+      "firstMetadata": {
+        "status": "pass",
+        "wallMilliseconds": 1.9625120000000038,
+        "errors": []
+      },
+      "firstResize": {
+        "status": "pass",
+        "wallMilliseconds": 388.069028,
+        "errors": []
+      },
+      "footprint": {
+        "bytes": 11549334,
+        "packages": [
+          "purejsimage@0.22.0"
+        ],
+        "productionPackageCount": 1
+      }
+    },
+    {
+      "engine": {
+        "id": "purejsimage-wasm",
+        "version": "0.22.0 (workspace WASM)",
+        "kind": "webassembly",
+        "packageName": "purejsimage"
+      },
+      "importMilliseconds": 38.007946000000004,
+      "rssAfterImportBytes": 100564992,
+      "firstMetadata": {
+        "status": "pass",
+        "wallMilliseconds": 1.9381830000000093,
+        "errors": []
+      },
+      "firstResize": {
+        "status": "pass",
+        "wallMilliseconds": 126.63427300000004,
+        "errors": []
+      },
+      "footprint": {
+        "bytes": 11549334,
+        "packages": [
+          "purejsimage@0.22.0"
+        ],
+        "productionPackageCount": 1
+      }
+    },
+    {
+      "engine": {
+        "id": "jimp",
+        "version": "1.7.0",
+        "kind": "pure-javascript",
+        "packageName": "jimp"
+      },
+      "importMilliseconds": 92.37740699999999,
+      "rssAfterImportBytes": 103739392,
+      "firstMetadata": {
+        "status": "pass",
+        "wallMilliseconds": 2429.959367,
+        "errors": []
+      },
+      "firstResize": {
+        "status": "pass",
+        "wallMilliseconds": 1356.2473050000003,
+        "errors": []
+      },
+      "footprint": {
+        "bytes": 32692351,
+        "packages": [
+          "@borewit/text-codec@0.2.3",
+          "@jimp/core@1.7.0",
+          "@jimp/diff@1.7.0",
+          "@jimp/file-ops@1.7.0",
+          "@jimp/js-bmp@1.7.0",
+          "@jimp/js-gif@1.7.0",
+          "@jimp/js-jpeg@1.7.0",
+          "@jimp/js-png@1.7.0",
+          "@jimp/js-tiff@1.7.0",
+          "@jimp/plugin-blit@1.7.0",
+          "@jimp/plugin-blur@1.7.0",
+          "@jimp/plugin-circle@1.7.0",
+          "@jimp/plugin-color@1.7.0",
+          "@jimp/plugin-contain@1.7.0",
+          "@jimp/plugin-cover@1.7.0",
+          "@jimp/plugin-crop@1.7.0",
+          "@jimp/plugin-displace@1.7.0",
+          "@jimp/plugin-dither@1.7.0",
+          "@jimp/plugin-fisheye@1.7.0",
+          "@jimp/plugin-flip@1.7.0",
+          "@jimp/plugin-hash@1.7.0",
+          "@jimp/plugin-mask@1.7.0",
+          "@jimp/plugin-print@1.7.0",
+          "@jimp/plugin-quantize@1.7.0",
+          "@jimp/plugin-resize@1.7.0",
+          "@jimp/plugin-rotate@1.7.0",
+          "@jimp/plugin-threshold@1.7.0",
+          "@jimp/types@1.7.0",
+          "@jimp/utils@1.7.0",
+          "@tokenizer/inflate@0.4.1",
+          "@tokenizer/token@0.3.0",
+          "@types/node@16.9.1",
+          "any-base@1.1.0",
+          "await-to-js@3.0.0",
+          "bmp-ts@1.0.9",
+          "debug@4.4.3",
+          "exif-parser@0.1.12",
+          "file-type@21.3.4",
+          "gifwrap@0.10.1",
+          "ieee754@1.2.1",
+          "image-q@4.0.0",
+          "jimp@1.7.0",
+          "jpeg-js@0.4.4",
+          "mime@3.0.0",
+          "ms@2.1.3",
+          "omggif@1.0.10",
+          "pako@1.0.11",
+          "parse-bmfont-ascii@1.0.6",
+          "parse-bmfont-binary@1.0.6",
+          "parse-bmfont-xml@1.1.6",
+          "pixelmatch@5.3.0",
+          "pngjs@6.0.0",
+          "pngjs@7.0.0",
+          "sax@1.6.1",
+          "simple-xml-to-json@1.2.7",
+          "strtok3@10.8.0",
+          "tinycolor2@1.6.0",
+          "token-types@6.2.0",
+          "uint8array-extras@1.6.0",
+          "utif2@4.1.0",
+          "xml-parse-from-string@1.0.1",
+          "xml2js@0.5.0",
+          "xmlbuilder@11.0.1",
+          "zod@4.6.7"
+        ],
+        "productionPackageCount": 64
+      }
+    },
+    {
+      "engine": {
+        "id": "sharp",
+        "version": "0.35.5",
+        "kind": "native",
+        "packageName": "sharp"
+      },
+      "importMilliseconds": 26.773528999999996,
+      "rssAfterImportBytes": 100438016,
+      "firstMetadata": {
+        "status": "pass",
+        "wallMilliseconds": 1.8205439999999982,
+        "errors": []
+      },
+      "firstResize": {
+        "status": "pass",
+        "wallMilliseconds": 69.54352000000002,
+        "errors": []
+      },
+      "footprint": {
+        "bytes": 20301173,
+        "packages": [
+          "@img/colour@1.1.0",
+          "@img/sharp-libvips-linux-x64@1.3.4",
+          "@img/sharp-linux-x64@0.35.5",
+          "detect-libc@2.1.2",
+          "semver@7.8.5",
+          "sharp@0.35.5"
+        ],
+        "productionPackageCount": 6
+      }
+    },
+    {
+      "engine": {
+        "id": "sharp-single-thread",
+        "version": "0.35.5",
+        "kind": "native-single-thread",
+        "packageName": "sharp"
+      },
+      "importMilliseconds": 28.186718000000013,
+      "rssAfterImportBytes": 100143104,
+      "firstMetadata": {
+        "status": "pass",
+        "wallMilliseconds": 1.9159860000000037,
+        "errors": []
+      },
+      "firstResize": {
+        "status": "pass",
+        "wallMilliseconds": 69.13738700000002,
+        "errors": []
+      },
+      "footprint": {
+        "bytes": 20301173,
+        "packages": [
+          "@img/colour@1.1.0",
+          "@img/sharp-libvips-linux-x64@1.3.4",
+          "@img/sharp-linux-x64@0.35.5",
+          "detect-libc@2.1.2",
+          "semver@7.8.5",
+          "sharp@0.35.5"
+        ],
+        "productionPackageCount": 6
+      }
+    },
+    {
+      "engine": {
+        "id": "imagescript",
+        "version": "4.0.0",
+        "kind": "pure-javascript",
+        "packageName": "imagescript"
+      },
+      "importMilliseconds": 83.54836999999999,
+      "rssAfterImportBytes": 100663296,
+      "firstMetadata": {
+        "status": "pass",
+        "wallMilliseconds": 1018.335118,
+        "errors": []
+      },
+      "firstResize": {
+        "status": "pass",
+        "wallMilliseconds": 576.602492,
+        "errors": []
+      },
+      "footprint": {
+        "bytes": 2570430,
+        "packages": [
+          "imagescript@4.0.0"
+        ],
+        "productionPackageCount": 1
+      }
+    }
+  ]
+}

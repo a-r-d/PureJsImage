@@ -127,6 +127,27 @@ test('records example copies on migration and integration guides using the path 
   }
 })
 
+test('walks through an overlapping copy on a phone without JavaScript', async ({ browser }) => {
+  const page = await browser.newPage({
+    javaScriptEnabled: false,
+    viewport: { width: 320, height: 800 },
+  })
+  try {
+    await page.goto('/blog/faster-javascript-image-codecs/')
+    const demo = page.getByRole('group', { name: 'Follow the decoder through four copies' })
+    for (const [index, count] of [6, 12, 24, 48].entries()) {
+      await demo.getByText(`Step ${index + 1}`, { exact: true }).click()
+      await expect(demo.getByRole('radio', { name: `Step ${index + 1}` })).toBeChecked()
+      await expect(demo.locator('p:visible')).toContainText(`${count} of 48 bytes are ready`)
+      await expect(demo.getByText('ABC', { exact: true }).filter({ visible: true })).toHaveCount(
+        count / 3,
+      )
+    }
+  } finally {
+    await page.close()
+  }
+})
+
 test('new guides and posts keep code and tables inside small screens', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   for (const path of [

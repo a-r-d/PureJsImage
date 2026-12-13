@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1926" viewBox="0 0 2400 1926" role="img" aria-labelledby="title subtitle">
+    <title id="title">GIF and animated GIF speed</title>
+    <rect width="2400" height="1926" fill="#f8fafc" />
+    <style>
+      text { font-family: Inter, Arial, sans-serif; fill: #172033; }
+      .title { font-size: 56px; font-weight: 750; }
+      .subtitle { font-size: 28px; fill: #526077; }
+      .legend { font-size: 20px; font-weight: 650; }
+      .tick { font-size: 19px; fill: #64748b; }
+      .workflow { font-size: 24px; font-weight: 750; }
+      .engine { font-size: 18px; fill: #40506a; }
+      .value { font-size: 17px; font-weight: 700; fill: #273449; }
+      .unsupported { font-size: 17px; font-weight: 700; fill: #94a3b8; }
+      .footer { font-size: 20px; fill: #526077; }
+      .source { font-size: 18px; fill: #718096; }
+    </style>
+    <text x="54" y="78" class="title" id="heading">GIF and animated GIF speed</text>
+    <text x="54" y="124" class="subtitle" id="subtitle">Median wall time · logarithmic scale · lower is better</text>
+    <text x="54" y="168" class="source">Validated gif profile · 2026-12-13 · linux x64 · v24.16.0</text>
+    <rect x="54" y="214" width="24" height="24" rx="5" fill="#2563eb" />
+        <text x="90" y="233" class="legend">PureJsImage · pure JS</text>
+<rect x="834" y="214" width="24" height="24" rx="5" fill="#c026d3" />
+        <text x="870" y="233" class="legend">PureJsImage · optional WASM</text>
+<rect x="1614" y="214" width="24" height="24" rx="5" fill="#7c3aed" />
+        <text x="1650" y="233" class="legend">Jimp · pure JS</text>
+<rect x="54" y="252" width="24" height="24" rx="5" fill="#ea580c" />
+        <text x="90" y="271" class="legend">Sharp · native/libvips</text>
+<rect x="834" y="252" width="24" height="24" rx="5" fill="#dc2626" />
+        <text x="870" y="271" class="legend">Sharp 1 thread · native/libvips</text>
+<rect x="1614" y="252" width="24" height="24" rx="5" fill="#ca8a04" />
+        <text x="1650" y="271" class="legend">ImageScript · pure JS</text>
+    <line x1="760" y1="330" x2="760" y2="1738" stroke="#dbe3ef" stroke-width="2" />
+        <text x="760" y="314" text-anchor="middle" class="tick">0.1</text>
+<line x1="1052" y1="330" x2="1052" y2="1738" stroke="#dbe3ef" stroke-width="2" />
+        <text x="1052" y="314" text-anchor="middle" class="tick">1</text>
+<line x1="1344" y1="330" x2="1344" y2="1738" stroke="#dbe3ef" stroke-width="2" />
+        <text x="1344" y="314" text-anchor="middle" class="tick">10</text>
+<line x1="1636" y1="330" x2="1636" y2="1738" stroke="#dbe3ef" stroke-width="2" />
+        <text x="1636" y="314" text-anchor="middle" class="tick">100</text>
+<line x1="1928" y1="330" x2="1928" y2="1738" stroke="#dbe3ef" stroke-width="2" />
+        <text x="1928" y="314" text-anchor="middle" class="tick">1,000</text>
+<line x1="2220" y1="330" x2="2220" y2="1738" stroke="#dbe3ef" stroke-width="2" />
+        <text x="2220" y="314" text-anchor="middle" class="tick">10,000</text>
+    <text x="54" y="369" class="workflow">36-frame GIF resize</text>
+        <line x1="54" y1="537" x2="2328" y2="537" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="395" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="380" width="1014.3858401429661" height="19" rx="4" fill="#2563eb" />
+            <text x="1786.3858401429661" y="395" class="value">298 ms</text>
+<text x="730" y="421" text-anchor="end" class="engine">PureJsImage · optional WASM</text>
+            <rect x="760" y="406" width="1013.5222564017427" height="19" rx="4" fill="#c026d3" />
+            <text x="1785.5222564017427" y="421" class="value">296 ms</text>
+<text x="730" y="447" text-anchor="end" class="engine">Jimp · pure JS</text>
+              <text x="772" y="447" class="unsupported">unsupported</text>
+<text x="730" y="473" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="458" width="1338.6384134130344" height="19" rx="4" fill="#ea580c" />
+            <text x="2110.6384134130344" y="473" class="value">3,840 ms</text>
+<text x="730" y="499" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="484" width="1337.775098246455" height="19" rx="4" fill="#dc2626" />
+            <text x="2109.775098246455" y="499" class="value">3,814 ms</text>
+<text x="730" y="525" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="510" width="1042.647029728676" height="19" rx="4" fill="#ca8a04" />
+            <text x="1814.647029728676" y="525" class="value">372 ms</text>
+<text x="54" y="571" class="workflow">36-frame GIF round trip</text>
+        <line x1="54" y1="739" x2="2328" y2="739" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="597" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="582" width="1024.8601442820786" height="19" rx="4" fill="#2563eb" />
+            <text x="1796.8601442820786" y="597" class="value">323 ms</text>
+<text x="730" y="623" text-anchor="end" class="engine">PureJsImage · optional WASM</text>
+            <rect x="760" y="608" width="1029.5187997878793" height="19" rx="4" fill="#c026d3" />
+            <text x="1801.5187997878793" y="623" class="value">336 ms</text>
+<text x="730" y="649" text-anchor="end" class="engine">Jimp · pure JS</text>
+              <text x="772" y="649" class="unsupported">unsupported</text>
+<text x="730" y="675" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="660" width="1234.3130388054274" height="19" rx="4" fill="#ea580c" />
+            <text x="2006.3130388054274" y="675" class="value">1,687 ms</text>
+<text x="730" y="701" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="686" width="1232.092872917188" height="19" rx="4" fill="#dc2626" />
+            <text x="2004.092872917188" y="701" class="value">1,658 ms</text>
+<text x="730" y="727" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="712" width="1049.420836165351" height="19" rx="4" fill="#ca8a04" />
+            <text x="1821.420836165351" y="727" class="value">393 ms</text>
+<text x="54" y="773" class="workflow">Transparent sticker GIF resize</text>
+        <line x1="54" y1="941" x2="2328" y2="941" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="799" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="784" width="779.2626068125658" height="19" rx="4" fill="#2563eb" />
+            <text x="1551.2626068125658" y="799" class="value">47 ms</text>
+<text x="730" y="825" text-anchor="end" class="engine">PureJsImage · optional WASM</text>
+            <rect x="760" y="810" width="771.9471334519942" height="19" rx="4" fill="#c026d3" />
+            <text x="1543.9471334519942" y="825" class="value">44 ms</text>
+<text x="730" y="851" text-anchor="end" class="engine">Jimp · pure JS</text>
+              <text x="772" y="851" class="unsupported">unsupported</text>
+<text x="730" y="877" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="862" width="810.4315113038899" height="19" rx="4" fill="#ea580c" />
+            <text x="1582.43151130389" y="877" class="value">60 ms</text>
+<text x="730" y="903" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="888" width="809.7647475352815" height="19" rx="4" fill="#dc2626" />
+            <text x="1581.7647475352815" y="903" class="value">59 ms</text>
+<text x="730" y="929" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="914" width="830.2645179068545" height="19" rx="4" fill="#ca8a04" />
+            <text x="1602.2645179068545" y="929" class="value">70 ms</text>
+<text x="54" y="975" class="workflow">70-frame GIF resize</text>
+        <line x1="54" y1="1143" x2="2328" y2="1143" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="1001" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="986" width="802.6033349506506" height="19" rx="4" fill="#2563eb" />
+            <text x="1574.6033349506506" y="1001" class="value">56 ms</text>
+<text x="730" y="1027" text-anchor="end" class="engine">PureJsImage · optional WASM</text>
+            <rect x="760" y="1012" width="803.380079478625" height="19" rx="4" fill="#c026d3" />
+            <text x="1575.380079478625" y="1027" class="value">56 ms</text>
+<text x="730" y="1053" text-anchor="end" class="engine">Jimp · pure JS</text>
+              <text x="772" y="1053" class="unsupported">unsupported</text>
+<text x="730" y="1079" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="1064" width="857.9862985152436" height="19" rx="4" fill="#ea580c" />
+            <text x="1629.9862985152436" y="1079" class="value">87 ms</text>
+<text x="730" y="1105" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="1090" width="856.6366725993828" height="19" rx="4" fill="#dc2626" />
+            <text x="1628.6366725993828" y="1105" class="value">86 ms</text>
+<text x="730" y="1131" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="1116" width="839.6067814074563" height="19" rx="4" fill="#ca8a04" />
+            <text x="1611.6067814074563" y="1131" class="value">75 ms</text>
+<text x="54" y="1177" class="workflow">Last GIF frame → PNG</text>
+        <line x1="54" y1="1345" x2="2328" y2="1345" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="1203" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="1188" width="866.6554407438659" height="19" rx="4" fill="#2563eb" />
+            <text x="1638.655440743866" y="1203" class="value">93 ms</text>
+<text x="730" y="1229" text-anchor="end" class="engine">PureJsImage · optional WASM</text>
+            <rect x="760" y="1214" width="852.5689668081741" height="19" rx="4" fill="#c026d3" />
+            <text x="1624.568966808174" y="1229" class="value">83 ms</text>
+<text x="730" y="1255" text-anchor="end" class="engine">Jimp · pure JS</text>
+              <text x="772" y="1255" class="unsupported">unsupported</text>
+<text x="730" y="1281" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="1266" width="776.1959104703378" height="19" rx="4" fill="#ea580c" />
+            <text x="1548.1959104703378" y="1281" class="value">46 ms</text>
+<text x="730" y="1307" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="1292" width="774.4846408176406" height="19" rx="4" fill="#dc2626" />
+            <text x="1546.4846408176406" y="1307" class="value">45 ms</text>
+<text x="730" y="1333" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="1318" width="881.1174009801994" height="19" rx="4" fill="#ca8a04" />
+            <text x="1653.1174009801994" y="1333" class="value">104 ms</text>
+<text x="54" y="1379" class="workflow">JPEG resize → GIF</text>
+        <line x1="54" y1="1547" x2="2328" y2="1547" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="1405" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="1390" width="1064.9110963769729" height="19" rx="4" fill="#2563eb" />
+            <text x="1836.9110963769729" y="1405" class="value">444 ms</text>
+<text x="730" y="1431" text-anchor="end" class="engine">PureJsImage · optional WASM</text>
+            <rect x="760" y="1416" width="983.2310010991891" height="19" rx="4" fill="#c026d3" />
+            <text x="1755.2310010991891" y="1431" class="value">233 ms</text>
+<text x="730" y="1457" text-anchor="end" class="engine">Jimp · pure JS</text>
+            <rect x="760" y="1442" width="1391.5959390292874" height="19" rx="4" fill="#7c3aed" />
+            <text x="2163.5959390292874" y="1457" class="value">5,831 ms</text>
+<text x="730" y="1483" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="1468" width="1164.3724601764577" height="19" rx="4" fill="#ea580c" />
+            <text x="1936.3724601764577" y="1483" class="value">972 ms</text>
+<text x="730" y="1509" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="1494" width="1164.5907566998976" height="19" rx="4" fill="#dc2626" />
+            <text x="1936.5907566998976" y="1509" class="value">973 ms</text>
+<text x="730" y="1535" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="1520" width="1095.4148970469166" height="19" rx="4" fill="#ca8a04" />
+            <text x="1867.4148970469166" y="1535" class="value">564 ms</text>
+<text x="54" y="1581" class="workflow">Transparent logo → GIF</text>
+        <line x1="54" y1="1749" x2="2328" y2="1749" stroke="#e8edf5" stroke-width="2" />
+        <text x="730" y="1607" text-anchor="end" class="engine">PureJsImage · pure JS</text>
+            <rect x="760" y="1592" width="662.7202565217858" height="19" rx="4" fill="#2563eb" />
+            <text x="1434.7202565217858" y="1607" class="value">19 ms</text>
+<text x="730" y="1633" text-anchor="end" class="engine">PureJsImage · optional WASM</text>
+            <rect x="760" y="1618" width="656.1632493612935" height="19" rx="4" fill="#c026d3" />
+            <text x="1428.1632493612935" y="1633" class="value">18 ms</text>
+<text x="730" y="1659" text-anchor="end" class="engine">Jimp · pure JS</text>
+            <rect x="760" y="1644" width="1268.7379443663788" height="19" rx="4" fill="#7c3aed" />
+            <text x="2040.7379443663788" y="1659" class="value">2,213 ms</text>
+<text x="730" y="1685" text-anchor="end" class="engine">Sharp · native/libvips</text>
+            <rect x="760" y="1670" width="757.868535425659" height="19" rx="4" fill="#ea580c" />
+            <text x="1529.868535425659" y="1685" class="value">39 ms</text>
+<text x="730" y="1711" text-anchor="end" class="engine">Sharp 1 thread · native/libvips</text>
+            <rect x="760" y="1696" width="758.8286957919502" height="19" rx="4" fill="#dc2626" />
+            <text x="1530.8286957919502" y="1711" class="value">40 ms</text>
+<text x="730" y="1737" text-anchor="end" class="engine">ImageScript · pure JS</text>
+            <rect x="760" y="1722" width="694.7799668250527" height="19" rx="4" fill="#ca8a04" />
+            <text x="1466.7799668250527" y="1737" class="value">24 ms</text>
+    <text x="54" y="1836" class="footer">Each engine uses its default resize filter. PureJsImage and Sharp use Lanczos 3. Jimp and ImageScript use bilinear. Output quality varies by engine.</text>
+    <text x="54" y="1876" class="source">Source: 2026-12-13T22-29-31-171Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.json · Unsupported rows are explicit; only validated outputs contribute performance bars.</text>
+  </svg>

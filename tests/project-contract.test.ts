@@ -529,16 +529,22 @@ describe('package contract', () => {
       if (chart === undefined) throw new Error(`Missing ordinary ${metric} chart`)
       const svg = readFileSync(`docs-astro/public/${chart.src}`, 'utf8')
       expect(svg).toContain('Progressive JPEG resize')
+      expect(svg).toContain('PureJsImage · optional WASM')
+      expect(svg).not.toContain('fallback for TIFF and AVIF')
       expect(svg).toContain('Lambda JPEG thumbnail')
       expect(svg).toContain('Lossless WebP alpha')
       expect(svg).toContain('JPEG → WebP')
       expect(svg).toContain('AVIF crop + resize')
       expect(svg).toContain('JPEG → AVIF')
     }
+    const measured = documentationData.scientific.competitors.engineVersions.find(
+      (engine) => engine.id === 'purejsimage',
+    )
+    if (!measured) throw new Error('Missing PureJsImage scientific benchmark version')
     for (const chart of Object.values(documentationData.scientific.charts)) {
       const svg = readFileSync(`docs-astro/public/${chart}`, 'utf8')
       expect(svg).toContain('<title>')
-      expect(svg).toContain('purejsimage 0.10.0')
+      expect(svg).toContain(`purejsimage ${measured.packageVersion}`)
       expect(svg).toContain('unsupported')
     }
   })

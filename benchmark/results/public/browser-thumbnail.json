@@ -8,13 +8,13 @@
   },
   "sharp": "0.35.5",
   "scriptHashes": {
-    "/main.js": "e742ab897baad1a4564d3fdf6f97a3b83356348f85e52014e247283d67361b83",
-    "/worker.js": "b08e2e6493401d47306f7715e6937219393720ce784d393da83d5f58ff471892",
+    "/main.js": "159870b9296e5aa5591cee4b86fc75ad9818839528a304693ecfc9d08f9aa20b",
+    "/worker.js": "6550aae3ad70716c50688c788f5fff386f3ad11ed344e97e80100caf6c0e3068",
     "/pica.js": "6c7981f69b4d5df021c950b42733ff22382de57b3d0ac69c6da0ebc81f9af104",
     "/jsquash.js": "0f23c344e205d88950198067fb6d2fcf60cadf29019352a4c6698bc63906d8cb",
-    "/entry.js": "452a310e427a2b06858c15d5efd04aac01161380ca517c0e581a35d0467ccfcc"
+    "/entry.js": "4d004c628b0bae0f38d49d8188a22cb40a8f677caffab352a7ef82f50bcd993b"
   },
-  "createdAt": "2026-12-12T05:48:32.951Z",
+  "createdAt": "2026-12-13T23:06:34.790Z",
   "file": "tundra-4000x3000.jpg",
   "sha256": "af55711534d744a385a805d7c0ff20c7e32c19f9fb886b468b078af24ddb8ab6",
   "node": "v24.16.0",
@@ -27,73 +27,73 @@
       "assets": [
         "/main.js"
       ],
-      "bundleBytes": 218241,
+      "bundleBytes": 218566,
       "samples": [
         {
           "index": 0,
           "psnr": 30.37405892817643,
-          "totalMs": 262.59999990463257,
+          "totalMs": 257.2000000476837,
           "firstProgressMs": null,
-          "maxTimerGapMs": 250.5,
+          "maxTimerGapMs": 245.09999990463257,
           "bytes": 144481,
           "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
-          "rssBefore": 956760064,
-          "peakRss": 1025204224
+          "rssBefore": 959033344,
+          "peakRss": 1028636672
         },
         {
           "index": 1,
           "psnr": 30.37405892817643,
-          "totalMs": 219.19999980926514,
+          "totalMs": 217.09999990463257,
           "firstProgressMs": null,
-          "maxTimerGapMs": 219.19999980926514,
+          "maxTimerGapMs": 217.09999990463257,
           "bytes": 144481,
           "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
-          "rssBefore": 1025097728,
-          "peakRss": 1045839872
+          "rssBefore": 1028636672,
+          "peakRss": 1048625152
         },
         {
           "index": 2,
           "psnr": 30.37405892817643,
-          "totalMs": 192.29999995231628,
+          "totalMs": 213.59999990463257,
           "firstProgressMs": null,
-          "maxTimerGapMs": 192.29999995231628,
+          "maxTimerGapMs": 213.59999990463257,
           "bytes": 144481,
           "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
-          "rssBefore": 1045843968,
-          "peakRss": 1067053056
+          "rssBefore": 1048625152,
+          "peakRss": 1070374912
         },
         {
           "index": 3,
           "psnr": 30.37405892817643,
-          "totalMs": 191.70000004768372,
+          "totalMs": 190.5,
           "firstProgressMs": null,
-          "maxTimerGapMs": 191.70000004768372,
+          "maxTimerGapMs": 190.5,
           "bytes": 144481,
           "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
-          "rssBefore": 1067053056,
-          "peakRss": 1084264448
+          "rssBefore": 1070374912,
+          "peakRss": 1088753664
         },
         {
           "index": 4,
           "psnr": 30.37405892817643,
-          "totalMs": 191.29999995231628,
+          "totalMs": 189.39999985694885,
           "firstProgressMs": null,
-          "maxTimerGapMs": 191.29999995231628,
+          "maxTimerGapMs": 189.39999985694885,
           "bytes": 144481,
           "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
-          "rssBefore": 1084264448,
-          "peakRss": 1104629760
+          "rssBefore": 1088753664,
+          "peakRss": 1107890176
         },
         {
           "index": 5,
           "psnr": 30.37405892817643,
-          "totalMs": 192,
+          "totalMs": 190.40000009536743,
           "firstProgressMs": null,
-          "maxTimerGapMs": 192,
+          "maxTimerGapMs": 190.40000009536743,
           "bytes": 144481,
           "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
-          "rssBefore": 1104629760,
-          "peakRss": 1122426880
+          "rssBefore": 1107890176,
+          "peakRss": 1125568512
         }
       ]
     },
@@ -104,73 +104,73 @@
         "/worker.js",
         "/entry.js"
       ],
-      "bundleBytes": 225779,
+      "bundleBytes": 232179,
       "samples": [
         {
           "index": 0,
           "psnr": 30.37405892817643,
-          "totalMs": 268.30000019073486,
-          "firstProgressMs": 27.40000009536743,
+          "totalMs": 260.2999999523163,
+          "firstProgressMs": 27.700000047683716,
           "maxTimerGapMs": 4.200000047683716,
           "bytes": 144481,
           "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
-          "rssBefore": 953708544,
-          "peakRss": 1036673024
+          "rssBefore": 963276800,
+          "peakRss": 1041702912
         },
         {
           "index": 1,
           "psnr": 30.37405892817643,
-          "totalMs": 209,
-          "firstProgressMs": 0.39999985694885254,
-          "maxTimerGapMs": 4.199999809265137,
+          "totalMs": 206.40000009536743,
+          "firstProgressMs": 0.2999999523162842,
+          "maxTimerGapMs": 4.1000001430511475,
           "bytes": 144481,
           "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
-          "rssBefore": 1036673024,
-          "peakRss": 1057128448
+          "rssBefore": 1041797120,
+          "peakRss": 1063321600
         },
         {
           "index": 2,
           "psnr": 30.37405892817643,
-          "totalMs": 197.29999995231628,
-          "firstProgressMs": 0.2999999523162842,
-          "maxTimerGapMs": 4.200000047683716,
+          "totalMs": 194.80000019073486,
+          "firstProgressMs": 0.20000004768371582,
+          "maxTimerGapMs": 4.1000001430511475,
           "bytes": 144481,
           "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
-          "rssBefore": 1057128448,
-          "peakRss": 1076166656
+          "rssBefore": 1063321600,
+          "peakRss": 1083478016
         },
         {
           "index": 3,
           "psnr": 30.37405892817643,
-          "totalMs": 195.40000009536743,
-          "firstProgressMs": 0.2999999523162842,
-          "maxTimerGapMs": 4.5,
+          "totalMs": 209.79999995231628,
+          "firstProgressMs": 0.39999985694885254,
+          "maxTimerGapMs": 4.199999809265137,
           "bytes": 144481,
           "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
-          "rssBefore": 1076166656,
-          "peakRss": 1096273920
+          "rssBefore": 1083478016,
+          "peakRss": 1101729792
         },
         {
           "index": 4,
           "psnr": 30.37405892817643,
-          "totalMs": 192.80000019073486,
-          "firstProgressMs": 0.3000001907348633,
-          "maxTimerGapMs": 4.200000047683716,
+          "totalMs": 207,
+          "firstProgressMs": 0.40000009536743164,
+          "maxTimerGapMs": 4.1000001430511475,
           "bytes": 144481,
           "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
-          "rssBefore": 1096273920,
-          "peakRss": 1115770880
+          "rssBefore": 1101729792,
+          "peakRss": 1121783808
         },
         {
           "index": 5,
           "psnr": 30.37405892817643,
-          "totalMs": 194.59999990463257,
+          "totalMs": 200.69999980926514,
           "firstProgressMs": 0.2999999523162842,
-          "maxTimerGapMs": 4.099999904632568,
+          "maxTimerGapMs": 4.199999809265137,
           "bytes": 144481,
           "hash": "22d8ed5acf39c8de12fa9bb5e1011d90a24974fd56be0660a19d03338399253c",
-          "rssBefore": 1115770880,
-          "peakRss": 1135054848
+          "rssBefore": 1121783808,
+          "peakRss": 1140400128
         }
       ]
     },
@@ -185,68 +185,68 @@
         {
           "index": 0,
           "psnr": 29.438298693918835,
-          "totalMs": 264.90000009536743,
+          "totalMs": 275.89999985694885,
           "firstProgressMs": null,
-          "maxTimerGapMs": 41.700000047683716,
+          "maxTimerGapMs": 48.799999952316284,
           "bytes": 147030,
           "hash": "847faa6fe245730d1da85148357684f270aad7f9f895704cb25034f2e69e7d2c",
-          "rssBefore": 954548224,
-          "peakRss": 1287106560
+          "rssBefore": 959188992,
+          "peakRss": 1274916864
         },
         {
           "index": 1,
           "psnr": 29.438298693918835,
-          "totalMs": 193.29999995231628,
+          "totalMs": 203.10000014305115,
           "firstProgressMs": null,
-          "maxTimerGapMs": 32.09999990463257,
+          "maxTimerGapMs": 34.200000047683716,
           "bytes": 147030,
           "hash": "847faa6fe245730d1da85148357684f270aad7f9f895704cb25034f2e69e7d2c",
-          "rssBefore": 1240297472,
-          "peakRss": 1347510272
+          "rssBefore": 1239777280,
+          "peakRss": 1357053952
         },
         {
           "index": 2,
           "psnr": 29.438298693918835,
-          "totalMs": 206.09999990463257,
+          "totalMs": 188.59999990463257,
           "firstProgressMs": null,
-          "maxTimerGapMs": 35.799999952316284,
+          "maxTimerGapMs": 31.800000190734863,
           "bytes": 147030,
           "hash": "847faa6fe245730d1da85148357684f270aad7f9f895704cb25034f2e69e7d2c",
-          "rssBefore": 1301602304,
-          "peakRss": 1410883584
+          "rssBefore": 1303257088,
+          "peakRss": 1419481088
         },
         {
           "index": 3,
           "psnr": 29.438298693918835,
-          "totalMs": 212.70000004768372,
+          "totalMs": 196,
           "firstProgressMs": null,
-          "maxTimerGapMs": 35.09999990463257,
+          "maxTimerGapMs": 32.59999990463257,
           "bytes": 147030,
           "hash": "847faa6fe245730d1da85148357684f270aad7f9f895704cb25034f2e69e7d2c",
-          "rssBefore": 1354088448,
-          "peakRss": 1459490816
+          "rssBefore": 1353887744,
+          "peakRss": 1472573440
         },
         {
           "index": 4,
           "psnr": 29.438298693918835,
-          "totalMs": 223.70000004768372,
+          "totalMs": 193,
           "firstProgressMs": null,
-          "maxTimerGapMs": 35.89999985694885,
+          "maxTimerGapMs": 31.90000009536743,
           "bytes": 147030,
           "hash": "847faa6fe245730d1da85148357684f270aad7f9f895704cb25034f2e69e7d2c",
-          "rssBefore": 1239015424,
-          "peakRss": 1352744960
+          "rssBefore": 1284382720,
+          "peakRss": 1404088320
         },
         {
           "index": 5,
           "psnr": 29.438298693918835,
-          "totalMs": 202.70000004768372,
+          "totalMs": 202.5,
           "firstProgressMs": null,
-          "maxTimerGapMs": 33.799999952316284,
+          "maxTimerGapMs": 31.299999952316284,
           "bytes": 147030,
           "hash": "847faa6fe245730d1da85148357684f270aad7f9f895704cb25034f2e69e7d2c",
-          "rssBefore": 1273774080,
-          "peakRss": 1384267776
+          "rssBefore": 1290993664,
+          "peakRss": 1403121664
         }
       ]
     },
@@ -264,68 +264,68 @@
         {
           "index": 0,
           "psnr": 29.715078977754466,
-          "totalMs": 1181.1000001430511,
+          "totalMs": 1187.8999998569489,
           "firstProgressMs": null,
-          "maxTimerGapMs": 1162.7000000476837,
+          "maxTimerGapMs": 1169.5,
           "bytes": 129540,
           "hash": "6da8feab4d288985e636ecd80a0afd2e05360cea0a1d0225f122df8ed4c31ab6",
-          "rssBefore": 960294912,
-          "peakRss": 1435353088
+          "rssBefore": 960344064,
+          "peakRss": 1436131328
         },
         {
           "index": 1,
           "psnr": 29.715078977754466,
-          "totalMs": 588,
+          "totalMs": 586.9000000953674,
           "firstProgressMs": null,
-          "maxTimerGapMs": 588,
+          "maxTimerGapMs": 586.9000000953674,
           "bytes": 129540,
           "hash": "6da8feab4d288985e636ecd80a0afd2e05360cea0a1d0225f122df8ed4c31ab6",
-          "rssBefore": 1435807744,
-          "peakRss": 1506439168
+          "rssBefore": 1436422144,
+          "peakRss": 1506832384
         },
         {
           "index": 2,
           "psnr": 29.715078977754466,
-          "totalMs": 586.6000001430511,
+          "totalMs": 588.0999999046326,
           "firstProgressMs": null,
-          "maxTimerGapMs": 586.7000000476837,
+          "maxTimerGapMs": 588.0999999046326,
           "bytes": 129540,
           "hash": "6da8feab4d288985e636ecd80a0afd2e05360cea0a1d0225f122df8ed4c31ab6",
-          "rssBefore": 1506439168,
-          "peakRss": 1577611264
+          "rssBefore": 1506897920,
+          "peakRss": 1577406464
         },
         {
           "index": 3,
           "psnr": 29.715078977754466,
-          "totalMs": 583.3000001907349,
+          "totalMs": 589,
           "firstProgressMs": null,
-          "maxTimerGapMs": 583.3000001907349,
+          "maxTimerGapMs": 589.1000001430511,
           "bytes": 129540,
           "hash": "6da8feab4d288985e636ecd80a0afd2e05360cea0a1d0225f122df8ed4c31ab6",
-          "rssBefore": 1577037824,
-          "peakRss": 1644093440
+          "rssBefore": 1577406464,
+          "peakRss": 1644867584
         },
         {
           "index": 4,
           "psnr": 29.715078977754466,
-          "totalMs": 582.3000001907349,
+          "totalMs": 590.9000000953674,
           "firstProgressMs": null,
-          "maxTimerGapMs": 582.3000001907349,
+          "maxTimerGapMs": 590.9000000953674,
           "bytes": 129540,
           "hash": "6da8feab4d288985e636ecd80a0afd2e05360cea0a1d0225f122df8ed4c31ab6",
-          "rssBefore": 1644093440,
-          "peakRss": 1713651712
+          "rssBefore": 1644867584,
+          "peakRss": 1714143232
         },
         {
           "index": 5,
           "psnr": 29.715078977754466,
-          "totalMs": 584,
+          "totalMs": 579.3000001907349,
           "firstProgressMs": null,
-          "maxTimerGapMs": 584,
+          "maxTimerGapMs": 579.3000001907349,
           "bytes": 129540,
           "hash": "6da8feab4d288985e636ecd80a0afd2e05360cea0a1d0225f122df8ed4c31ab6",
-          "rssBefore": 1713651712,
-          "peakRss": 1784528896
+          "rssBefore": 1714143232,
+          "peakRss": 1784676352
         }
       ]
     }

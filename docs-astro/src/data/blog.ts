@@ -1,9 +1,16 @@
 export const blogUrl = 'https://purejsimage.com/blog/'
 export const blogTitle = 'JavaScript image benchmarks and troubleshooting | PureJsImage blog'
 export const blogDescription =
-  'Compare five image libraries in Node.js. Fix sideways photos, black JPEG backgrounds and Sharp errors on AWS Lambda. See why a JPEG can grow after compression.'
+  'See how we speed up JavaScript image codecs, compare five Node.js libraries and fix sideways photos, black JPEG backgrounds and Sharp errors on AWS Lambda.'
 
 export const blogPosts = [
+  {
+    href: '/blog/faster-javascript-image-codecs/',
+    topic: 'Compression research',
+    title: 'How we use math and research papers to speed up JavaScript image codecs',
+    description:
+      'Why did one PNG job get three times as fast while another slowed down? See how we tested ideas for PNG, WebP and Zstd, then try a decoder step by step.',
+  },
   {
     href: '/blog/tess-light-curve/',
     topic: 'Astronomy',

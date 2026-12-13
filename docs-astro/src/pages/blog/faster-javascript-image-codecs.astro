@@ -1,0 +1,154 @@
+---
+import RecipeCode from '../../components/RecipeCode.astro'
+import TableWrap from '../../components/TableWrap.astro'
+import { baseBytes, comparisons, currentBytes, ms, trials, webp } from '../../data/codec-changes.ts'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const repo = 'https://github.com/a-r-d/PureJsImage'
+const source = `${repo}/blob/${trials.current}`
+const study = `${repo}/blob/main/benchmark/ordinary/codec-changes.md`
+const title = 'How we use math and research papers to speed up JavaScript image codecs'
+const description =
+  'See how algebra cut PNG encoding time, why a longer WebP match can cost more bits and how a Zstd decoder copies bytes it has yet to write.'
+const steps = [3, 6, 12, 24]
+const example = `import assert from 'node:assert/strict'
+import { copyMatch } from './src/compression/copy-match.ts'
+
+const bytes = new Uint8Array(48)
+bytes.set(new TextEncoder().encode('ABC'))
+copyMatch(bytes, 3, 3, 45)
+const result = new TextDecoder().decode(bytes)
+assert.equal(result, 'ABC'.repeat(16))
+console.log(result)`
+---
+
+<SiteLayout
+  title="Faster JavaScript image codecs with math and research | PureJsImage"
+  description={description}
+  canonical="https://purejsimage.com/blog/faster-javascript-image-codecs/"
+  current="blog/"
+>
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: title,
+    description,
+    datePublished: trials.date,
+    url: 'https://purejsimage.com/blog/faster-javascript-image-codecs/',
+    author: { '@type': 'Organization', name: 'PureJsImage', url: 'https://purejsimage.com/' },
+  })} />
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/blog/">PureJsImage blog</a> · December 13, 2026</p>
+      <h1>How we use math and research papers to speed up JavaScript image codecs</h1>
+      <p class="page-lede">We got a batch of PNGs to encode in a third of the time. Then we tried a screenshot and watched it get slower. What makes two PNG jobs so different?</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Image codec research"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#results">Before and after</a>
+        <a href="#png">Skipping colors</a>
+        <a href="#webp">Pricing a WebP match</a>
+        <a href="#zstd">Copying a pattern</a>
+        <a href="#repeat">Try the decoder</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>When you dither an image down to 256 colors, finding the nearest palette color can dominate the work. We used algebra to skip colors that could never win. Our seven PNG and APNG inputs encoded 3.1× as fast and produced identical files.</p>
+          <p>A full-color screenshot skips that search entirely. If you process screenshots, check the <a href="#screenshot">separate screenshot result</a> before planning around that speedup.</p>
+        </section>
+        <section id="results">
+          <h2>What we measured</h2>
+          <p>We maintain PureJsImage, an image library written in TypeScript. We read recent compression and applied math papers with a particular question in mind. Which ideas could we use in plain JavaScript, even if the authors were working on a GPU?</p>
+          <p>Our rule is to write down what must stay identical before changing the code. For a faster PNG palette search, we wanted the same file, byte for byte. For a smaller lossless WebP file, the bytes have to change. The decoded pixels have to match.</p>
+          <p>We compared <a href={`${repo}/commit/${trials.baseline}`}>{trials.baseline}</a>, which has the same library source as npm 0.22.0, with <a href={`${repo}/commit/${trials.current}`}>{trials.current}</a> on the main branch. Both ran in Node.js 24.16.0 on one Intel i7-10700 with the optional WASM accelerators off. The new code came after the 0.22.0 release.</p>
+          <TableWrap>
+            <table>
+              <thead><tr><th>Operation</th><th>Before</th><th>After</th></tr></thead>
+              <tbody>
+                {[...comparisons, { label: 'Write lossless WebP at effort 4', ...webp }].map(({ label, before, after }) => (
+                  <tr><td>{label}</td><td>{ms(before)}</td><td>{ms(after)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+          <p>We varied the order of the builds, discarded warmups and added the median times for each input. The two Zstd rows use the same three RGB buffers so you can see the cost of verifying a checksum.</p>
+        </section>
+        <section id="png">
+          <h2>PNG and the colors that can’t win</h2>
+          <p>Dithering carries a little color error from one pixel to its neighbors. If we pick the wrong palette entry just once, the next pixel gets a different error. Even a very good approximation can change much of an image.</p>
+          <p>Suppose two palette colors differ only in green. One has a green value of 88, the other 120. Which is closer to a pixel with green value <var>x</var>?</p>
+          <p class="formula" aria-label="x minus 120 squared, minus x minus 88 squared, equals 64 times 104 minus x">(x − 120)² − (x − 88)² = 64 × (104 − x)</p>
+          <p>The squared terms cancel. For every value from 80 through 96, the right side is positive. The color at 120 is always farther away. We can cross it off for the entire interval, even for fractional values like 90.7.</p>
+          <p>Our <a href={`${source}/src/codecs/png-palette-search.ts`}>palette search</a> does the same thing in boxes with four coordinates for red, green, blue and alpha. The first pixel in a box pays for building a shortlist. Later pixels compare only the surviving colors, in the original order so ties still go to the same entry. We leave a margin for rounding and fall back to a full scan if the list won’t fit.</p>
+          <p>The benefit depends on reuse. A 1024 × 1024 gradient went from 1,184 to 290 ms. One small crop took about 7.3 ms either way. The <a href={`${source}/benchmark/png/dither.md`}>derivation and memory calculation</a> show how we bounded the extra storage at 18 KiB.</p>
+          <h3 id="screenshot">The screenshot that got slower</h3>
+          <p>Our 3840 × 2880 transparent screenshot keeps full RGBA pixels. In a separate check against an earlier build, twelve warm runs per revision put its median at <strong>736 ms, up from 628 ms</strong>. The file hash stayed the same. We’ve <a href={`${repo}/blob/main/benchmark/ordinary/README.md#screenshot-regression`}>reproduced the slowdown</a> and haven’t isolated its cause.</p>
+        </section>
+        <section id="webp">
+          <h2>When is a longer WebP match worth it?</h2>
+          <p>A lossless WebP encoder can point back to pixels it has already written. Imagine finding a copy of six pixels nearby and a copy of seven pixels much farther back. The second option saves writing one pixel. How many extra bits should we spend to get it?</p>
+          <p>Yingquan Wu’s <a href="https://arxiv.org/abs/2610.06530v1">October 2026 preprint on LZ77 search windows</a> asks how far back a compressor should look for matches of different lengths. That led us to ask how expensive the seventh pixel was going to be.</p>
+          <p>We estimate the cost of a symbol from how often it occurs. A symbol seen once in four gets an estimate of two bits. One seen once in 256 gets eight. If the extra pixel is a cheap color cache hit, the nearby copy might win. If the pixel needs several rare symbols, it may pay to reach farther back.</p>
+          <p>Other encoders also weigh costs. For example, <a href="https://github.com/webmproject/libwebp/blob/v1.6.0/src/enc/backward_references_cost_enc.c#L59-L108">libwebp builds a cost model from an existing set of references</a>. Our <a href={`${source}/src/codecs/webp-lossless-encode.ts#L742-L833`}>JavaScript encoder</a> can estimate prices before deciding which copies to make. Copies and individually written pixels update the color cache in the same order. For short matches we charge the difference in reference cost and count only the extra pixels covered.</p>
+          <p>At effort 4, the new encoder wrote <strong>{(baseBytes - currentBytes).toLocaleString('en-US')} fewer bytes</strong> across {trials.webp.length} images. Sixteen files shrank and one stayed the same size. We checked the decoded pixels with both Sharp and PureJsImage. The timing also includes <a href={`${source}/benchmark/webp/lossless.md`}>other search improvements</a>, so we can’t assign the entire gain to the pricing rule.</p>
+        </section>
+        <section id="zstd">
+          <h2>How do you copy bytes that don’t exist yet?</h2>
+          <p>Now put yourself on the decoding side. You’ve written <code>ABC</code>. The next instruction says to go back three bytes and copy 45. A single ordinary copy would read beyond the three bytes you have.</p>
+          <p>Yakiv Shavidze’s <a href="https://arxiv.org/abs/2608.10188">study of GPU decoding</a> describes the repeating pattern inside these overlapping copies. His <a href="https://arxiv.org/abs/2609.16731">follow-up paper</a> also covers earlier CPU implementations. In JavaScript, we can double the amount of usable data with each call to <code>Uint8Array.copyWithin()</code>.</p>
+          <fieldset class="demo">
+            <legend>Follow the decoder through four copies</legend>
+            <div class="steps">
+              {steps.map((count, index) => (
+                <>
+                  <input type="radio" name="copy-step" id={`step-${index}`} checked={index === 0} />
+                  <label for={`step-${index}`}>Step {index + 1}</label>
+                  <div class="stage">
+                    <div class="buffer" aria-hidden="true">
+                      {Array.from({ length: 16 }, (_, i) => (
+                        <span class:list={{ previous: i * 3 < count, added: i * 3 >= count && i * 3 < count * 2 }}>
+                          {i * 3 < count * 2 ? 'ABC' : '···'}
+                        </span>
+                      ))}
+                    </div>
+                    <p>Copy <strong>{count} bytes</strong> from the start of the pattern. Now {count * 2} of 48 bytes are ready. {index === 3 ? 'The 45-byte match is complete.' : `The next copy can use all ${count * 2} bytes.`}</p>
+                  </div>
+                </>
+              ))}
+            </div>
+          </fieldset>
+          <p>That’s one change in our LZ4 and Zstd decoders. We also changed bit buffering, Huffman decoding and the checksum calculation. A <a href="https://doi.org/10.1109/DCC66757.2026.00029">Huffman decoder paper by Zavadskyi and Kovalchuk</a> prompted us to test the table layout and buffer separately. A more compact table alone actually cost us about 2% on seven frames. It helped when we changed how we refilled the buffer too.</p>
+          <p>With all the changes together, Zstd decompression with checksums ran <strong>6.5× as fast</strong>. We checked every output byte against the original RGB data. The timer excluded reading files and opening datasets. For a whole TIFF or Zarr workload, see the <a href={`${source}/benchmark/decompression/README.md`}>separate reader experiments</a>.</p>
+        </section>
+        <section id="repeat">
+          <h2>Try the 45-byte copy</h2>
+          <p>From the root of a <a href={`${repo}/tree/${trials.current}`}>PureJsImage checkout at {trials.current}</a>, save this as <code>repeat.mjs</code> and run <code>node repeat.mjs</code> with Node.js 24. It calls the same internal helper as the decoders. You should see <code>ABC</code> repeated 16 times.</p>
+          <RecipeCode id="repeat-code" label="repeat.mjs" code={example} />
+          <p>For the timings, start with the <a href={study}>reproduction commands and inputs</a> or inspect the <a href={`${repo}/blob/main/benchmark/results/public/codec-changes.json`}>individual warm runs</a>.</p>
+          <p>If you mostly resize uploaded photos, look at <a href="/performance/#web-codec-benchmarks">peak memory for a complete resize</a>. In our separate <a href={`${repo}/blob/main/benchmark/README.md#december-13-2026-measurements`}>December 6 to 13 comparison</a>, the progressive JPEG job went from 140 to 114 MiB in JavaScript and from 134 to 110 MiB with optional WASM.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+
+<style>
+  .formula, .demo { padding: 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); }
+  .formula { font-family: ui-monospace, monospace; text-align: center; color: var(--text); }
+  .demo { min-width: 0; margin: 2rem 0; }
+  .demo legend { font-weight: 700; color: var(--text); }
+  .steps { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .steps input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .steps label { padding: 0.5rem 0.15rem; flex: 1; text-align: center; border-radius: 0.5rem; cursor: pointer; font-size: 0.875rem; font-weight: 650; }
+  .steps input:focus-visible + label { outline: 2px solid var(--brand-strong); outline-offset: 2px; }
+  .steps input:checked + label { background: var(--brand-soft); color: var(--brand-strong); }
+  .stage { order: 1; flex-basis: 100%; display: none; }
+  .steps input:checked + label + .stage { display: block; }
+  .buffer { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; margin: 0.75rem 0; }
+  .buffer span { padding: 0.45rem 0; text-align: center; font: 600 1rem ui-monospace, monospace; letter-spacing: 0.08em; background: var(--surface-soft); color: var(--text-soft); border-radius: 0.35rem; }
+  .buffer .previous { background: #302563; color: #fff; }
+  .buffer .added { background: #b7ed55; color: #172019; }
+  .stage p { margin: 0; }
+</style>

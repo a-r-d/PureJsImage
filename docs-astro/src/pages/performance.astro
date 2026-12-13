@@ -2,6 +2,7 @@
 import thumbnails from '../../../benchmark/results/public/browser-thumbnail.json'
 import BenchmarkClusterNav from '../components/BenchmarkClusterNav.astro'
 import BenchmarkGallery from '../components/BenchmarkGallery.astro'
+import CodecChanges from '../components/CodecChanges.astro'
 import TableWrap from '../components/TableWrap.astro'
 import documentation from '../data/documentation-data.json'
 import packageMetrics from '../data/package-metrics.json'
@@ -191,6 +192,7 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
         </p>
         <div class="page-meta">
           <a href="#common-web-codecs">Photo resizing</a>
+          <a href="#codec-changes">PNG, Zstd and WebP</a>
           <a href="#image-jobs">Browser workers</a>
           <a href="#gif-benchmarks">Animated GIFs</a>
           <a href="#scientific-readers">Scientific data</a>
@@ -276,13 +278,15 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
       </div>
     </section>
 
+    <CodecChanges />
+
     <section class="section" id="image-jobs">
       <div class="container">
         <h2>Does resizing a JPEG in a Web Worker keep the page responsive?</h2>
         <p>
           If a file picker freezes while generating a preview, move the resize to a <a href="../api/#entry-worker">worker</a>. In Chrome, both PureJsImage methods
-          produced identical JPEGs in about the same time once loaded. The worker let the page
-          keep running. The timer gap shows the longest pause during a typical warm job.
+          produced identical JPEGs. The worker took a little longer but kept the page responsive.
+          The timer gap shows the longest pause during a typical warm job.
         </p>
         <TableWrap>
           <table>
@@ -540,23 +544,32 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
         <h2>How to reproduce the benchmarks</h2>
         <ul>
           <li>Use the same input files and verify their hashes before timing.</li>
-          <li>Run each Node.js test in a separate process. Exclude warmup runs from the timings.</li>
+          <li>Use fresh processes for library comparisons. For the paired codec tests, alternate the two revisions in one process. Exclude warmup runs from the timings.</li>
           <li>Check dimensions, pixels or sample hashes and measure output quality after stopping the timer.</li>
           <li>Keep each library’s default resize filter. Different filters can affect both speed and image quality.</li>
           <li>Compare scientific readers on the same operation, input selection and test system.</li>
         </ul>
         <p>Start in the <a href="https://github.com/a-r-d/PureJsImage">PureJsImage repository</a>.
-          Follow the <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/README.md">benchmark setup instructions</a> to install the extra libraries for each test.</p>
+          Follow the <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/README.md">benchmark setup instructions</a> to install the extra libraries for each test.
+          The <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/ordinary/README.md">browser and WebP tests</a> also need Chrome, Linux process statistics and the SSIMULACRA2 tool.</p>
         <pre><code>npm run fixtures:prepare
 npm run fixtures:verify
 npm run bench:web-codecs
 npm run bench:web-codecs:charts
+npm run bench:competitors
+npm run bench:competitors:charts
+node benchmark/run.ts --engines purejsimage,purejsimage-wasm,jimp,sharp,sharp-single-thread,imagescript --profile gif
+node benchmark/scripts/render-competitor-charts.ts --profile gif
+npm run bench:ordinary
+npm run bench:browser-thumbnail
+npm run bench:webp-quality
 npm run bench:scientific:baseline
-npm run bench:scientific:range
 npm run bench:scientific:scaling
-npm run bench:scientific:competitors:js
+npm run bench:scientific:range
+npm run bench:scientific:competitors:prepare
 npm run bench:scientific:competitors:baseline
 npm run bench:viewers:smoke
+npm run bench:results:index
 npm run documentation:write
 npm run documentation:check</code></pre>
         <p>

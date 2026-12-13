@@ -1,0 +1,62 @@
+---
+import { baseBytes, comparisons, currentBytes, ms, trials, webp } from '../data/codec-changes.ts'
+---
+
+<section class="section tint" id="codec-changes">
+  <div class="container">
+    <p class="section-label">Two PureJsImage revisions · {trials.date}</p>
+    <h2>What changed for PNG, Zstd and lossless WebP?</h2>
+    <p>
+      For indexed PNG, we timed seven inputs with dithering enabled, including a four-frame animation.
+      Both revisions wrote identical files. For Zstandard (Zstd), we compressed the RGB pixels of three
+      images and timed decompression alone. Every byte matched. Opening a TIFF or reading a Zarr dataset
+      involves other work too.
+    </p>
+    <div class="comparisons">
+      {comparisons.map(({ label, before, after }) => (
+        <div class="comparison">
+          <h3>{label}</h3>
+          <strong>{(before / after).toFixed(1)}× as fast</strong>
+          <div class="reading"><span>Before</span><span>{ms(before)}</span></div>
+          <div class="track" aria-hidden="true"><div style={{ width: (100 * before / Math.max(before, after)) + '%' }} /></div>
+          <div class="reading"><span>After</span><span>{ms(after)}</span></div>
+          <div class="track current" aria-hidden="true"><div style={{ width: (100 * after / Math.max(before, after)) + '%' }} /></div>
+        </div>
+      ))}
+    </div>
+    <p class="section-note">
+      Each chart has its own scale. We added the median times for each input, using six warm PNG runs
+      or nine warm Zstd runs. We varied the order of the two JavaScript builds on the same machine.
+      The earlier build was <code>{trials.baseline}</code> and the later one was <code>{trials.current}</code>.
+    </p>
+    <p>
+      <strong>Lossless WebP at effort 4 used {((1 - currentBytes / baseBytes) * 100).toFixed(1)}% fewer bytes.</strong> Across {trials.webp.length} images,
+      total output fell from {baseBytes.toLocaleString('en-US')} to {currentBytes.toLocaleString('en-US')} bytes.
+      Encoding took {ms(webp.before)} before and {ms(webp.after)} after, using the median of three
+      warm runs per image. All decoded pixels matched.
+    </p>
+    <p>
+      <a class="text-link" href="/blog/faster-javascript-image-codecs/">How the algorithms work →</a>
+      · <a class="text-link" href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/ordinary/codec-changes.md">Inputs, timings and reproduction steps →</a>
+    </p>
+  </div>
+</section>
+
+<style>
+  @media (max-width: 48rem) {
+    #codec-changes { scroll-margin-top: 9rem; }
+  }
+  .comparisons {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 1.75rem;
+    margin: 2rem 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .comparison h3 { margin: 0; font-size: 1rem; }
+  .comparison strong { font-size: 1.85rem; color: var(--brand-strong); }
+  .reading { display: flex; justify-content: space-between; margin: 0.75rem 0 0.25rem; font-size: 0.9rem; }
+  .track { background: var(--line); border-radius: 0.25rem; }
+  .track div { height: 0.65rem; border-radius: inherit; background: var(--text-soft); }
+  .current div { background: var(--brand); }
+</style>

@@ -58,6 +58,8 @@ test('presents full-width web codec and scientific galleries without page overfl
   await page.goto('/performance/')
 
   await expect(page.locator('#common-web-codecs')).toBeVisible()
+  await expect(page.locator('#codec-changes')).toContainText('Lossless WebP')
+  await expect(page.locator('#codec-changes .comparison')).toHaveCount(3)
   await expect(page.locator('#web-codec-benchmarks')).toBeVisible()
   await expect(page.locator('#common-web-codecs .section-label')).toHaveText('Web codec benchmarks')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
@@ -171,6 +173,31 @@ test('shows a chart scroll cue only when the viewport overflows', async ({ page 
 
   await page.setViewportSize({ width: 1440, height: 900 })
   await expect(cue).toBeHidden()
+})
+
+test('keeps chart values and input copy sizes inside each SVG', async ({ page }) => {
+  await page.goto('/performance/')
+  const charts = await page
+    .locator('[data-benchmark-gallery] img')
+    .evaluateAll((images) => images.map((image) => image.getAttribute('src')))
+  expect(charts.length).toBeGreaterThan(0)
+  for (const src of charts) {
+    if (!src) throw new Error('Missing benchmark chart URL')
+    await page.goto(src)
+    const clipped = await page.evaluate(async () => {
+      await document.fonts.ready
+      const svg = document.querySelector('svg')
+      if (!svg) throw new Error('Expected a benchmark SVG')
+      const { width, height } = svg.viewBox.baseVal
+      return Array.from(svg.querySelectorAll('text'))
+        .filter((label) => {
+          const box = label.getBBox()
+          return box.x < 0 || box.y < 0 || box.x + box.width > width || box.y + box.height > height
+        })
+        .map((label) => label.textContent)
+    })
+    expect(clipped, src).toEqual([])
+  }
 })
 
 for (const width of overflowViewports) {

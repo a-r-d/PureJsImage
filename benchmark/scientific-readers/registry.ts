@@ -1,3 +1,4 @@
+import packageJson from '../../package.json' with { type: 'json' }
 import type { ScientificReader } from '../../src/scientific/reader.ts'
 import {
   aperioSvsReader,
@@ -91,5 +92,5 @@ export const allScientificReaders: readonly ScientificReader[] = Object.freeze([
 
 export const scientificEngine = Object.freeze({
   id: 'purejsimage-scientific',
-  version: '0.10.0',
+  version: packageJson.version,
 })

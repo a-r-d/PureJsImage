@@ -52,7 +52,7 @@ const allEngines = [
   { id: 'purejsimage', label: 'PureJsImage · pure JS', color: '#2563eb' },
   {
     id: 'purejsimage-wasm',
-    label: 'PureJsImage · WASM opt-in (JPEG/PNG/WebP)',
+    label: 'PureJsImage · optional WASM',
     color: '#c026d3',
   },
   { id: 'jimp', label: 'Jimp · pure JS', color: '#7c3aed' },
@@ -82,7 +82,7 @@ const engines =
 const competitorWorkflowCandidates = [
   { id: 'metadata-jpeg-large', label: 'Large JPEG metadata' },
   { id: 'jpeg-resize-1200', label: 'JPEG resize → JPEG' },
-  { id: 'northstar-photo-pipeline', label: 'Northstar photo pipeline' },
+  { id: 'northstar-photo-pipeline', label: '24 MP JPEG crop → 1200×900' },
   { id: 'jpeg-crop-resize', label: 'JPEG crop + resize' },
   { id: 'png-resize-1000', label: 'Large PNG resize' },
   { id: 'png-alpha-resize', label: 'Transparent PNG resize' },
@@ -371,11 +371,11 @@ const chartSvg = (metric: Metric): string => {
   const environment = `${report.environment.platform} ${report.environment.architecture} · ${report.environment.node}`
   const footer =
     metric === 'speed'
-      ? 'Resize uses engine defaults: PureJsImage and Sharp use Lanczos 3; Jimp and ImageScript use bilinear. Timings include encoding and are not matched quality across kernels or lossy encoders.'
+      ? 'Each engine uses its default resize filter. PureJsImage and Sharp use Lanczos 3. Jimp and ImageScript use bilinear. Output quality varies by engine.'
       : metric === 'memory'
         ? profile === 'gif'
-          ? 'Absolute process RSS from isolated workers. PureJsImage WASM accelerates JPEG, PNG, and resize steps; GIF decoding, palettes, dithering, and GIF encoding run in TypeScript on both PureJsImage engines.'
-          : 'Absolute process RSS from isolated workers. PureJsImage WASM accelerates eligible JPEG, PNG, and WebP work and uses TypeScript fallback for TIFF and AVIF; jSquash AVIF is WebAssembly.'
+          ? 'Peak RSS includes the whole worker process. Both PureJsImage configurations use TypeScript for GIF. Optional WASM can accelerate JPEG, PNG and resizing.'
+          : 'Peak RSS includes the whole worker process. PureJsImage can use optional WASM for JPEG, PNG, WebP, AVIF and resizing. Other steps run in TypeScript.'
         : 'Premultiplied-RGBA PSNR against an independently decoded exact-area reference. Exact means every compared channel matched. Quality measurement is outside timing.'
 
   return `<?xml version="1.0" encoding="UTF-8"?>

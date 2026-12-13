@@ -9,8 +9,16 @@ import {
   scientificCompetitorEngines,
   scientificCompetitorWorkloads,
 } from '../benchmark/scientific-readers/competitors.ts'
+import { scientificEngine } from '../benchmark/scientific-readers/registry.ts'
+import packageJson from '../package.json' with { type: 'json' }
 
 describe('scientific competitor benchmark contract', () => {
+  it('identifies the local build in both scientific benchmark suites', () => {
+    const local = scientificCompetitorEngines.find((engine) => engine.id === 'purejsimage')
+    expect(local?.packageVersion).toBe(packageJson.version)
+    expect(scientificEngine.version).toBe(packageJson.version)
+  })
+
   it('keeps every package exact-pinned and outside the published dependency tree', async () => {
     const manifest = JSON.parse(
       await readFile('benchmark/competitors-js/package.json', 'utf8'),

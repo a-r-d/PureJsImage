@@ -5,15 +5,16 @@
 - Sharp was fastest on all three Node jobs. PureJsImage used the least
   peak memory on the six-file upload and the size-limited JPEG.
 - PureJsImage wrote the smallest lossless screenshot at 1,608,884 bytes.
-  Sharp finished in 113 ms and PureJsImage took 626 ms.
+  Sharp finished in 116 ms and PureJsImage took 736 ms.
 - Moving the thumbnail to a Web Worker reduced the median longest gap
-  in the page timer from 192.0 to 4.2 ms. The JPEG was identical.
+  in the page timer from 190.5 to 4.1 ms. The JPEG was identical.
 - WebP effort 6 saved about 7% on Tundra at the same visual score.
   Sharp and jSquash still wrote smaller files on Tundra and the logo.
 
 [Raw Node trials](../results/public/ordinary-jobs.json) ·
 [Browser trials](../results/public/browser-thumbnail.json) ·
-[WebP quality curves](../results/public/webp-quality.json)
+[WebP quality curves](../results/public/webp-quality.json) ·
+[Dithered PNG, Zstd and lossless WebP](codec-changes.md)
 
 The [December 2026 Node.js JPEG study](jpeg-2026/) runs five published
 libraries on two encodings of one 12 MP photo. It measures first and third
@@ -37,7 +38,8 @@ npm run bench:webp-quality
 ```
 
 These commands replace the three local reports linked above. They record
-versions, hashes and individual trials. PureJsImage ran from the local checkout. The December 12 measurements used
+versions, hashes and individual trials. PureJsImage ran from the local checkout at
+`24e715a3`. The December 13 measurements used
 Node 24.16.0 on Linux 7.0.0-44-generic with an Intel Core i7-10700.
 The machine ran the jobs one at a time. The results describe this host.
 Lambda concurrency, memory tiers and cost need a separate run.
@@ -58,22 +60,22 @@ Lambda concurrency, memory tiers and cost need a separate run.
 
 | Job | Library | Cold ms | Warm ms (range) | Jobs/s | Peak MiB | Output bytes |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Upload | PureJsImage | 778 | 673 (655 to 692) | 1.49 | 136 | 987,532 |
-| Upload | Sharp | 410 | 351 (351 to 353) | 2.85 | 190 | 952,857 |
-| Upload | ImageScript | 1317 | 1140 (1099 to 1267) | 0.88 | 289 | 845,703 |
-| Upload | jSquash | 2604 | 2173 (2167 to 2178) | 0.46 | 607 | 933,196 |
-| Attachment | PureJsImage | 925 | 872 (865 to 876) | 1.15 | 140 | 446,039 |
-| Attachment | Sharp | 350 | 290 (289 to 295) | 3.45 | 275 | 446,481 |
-| Attachment | Jimp | 5153 | 4914 (4910 to 4918) | 0.20 | 672 | 449,077 |
-| Attachment | image-js | 2573 | 2234 (2231 to 2290) | 0.45 | 639 | 446,935 |
-| Attachment | ImageScript | 1342 | 1145 (1136 to 1210) | 0.87 | 262 | 447,378 |
-| Attachment | jSquash | 5615 | 5172 (5156 to 5179) | 0.19 | 640 | 440,140 |
-| Screenshot | PureJsImage | 711 | 626 (621 to 628) | 1.60 | 150 | 1,608,884 |
-| Screenshot | Sharp | 160 | 113 (113 to 115) | 8.86 | 144 | 2,368,911 |
-| Screenshot | Jimp | 1220 | 1056 (1048 to 1105) | 0.95 | 419 | 5,860,708 |
-| Screenshot | image-js | 1153 | 894 (890 to 916) | 1.12 | 362 | 2,532,491 |
-| Screenshot | ImageScript | 627 | 521 (507 to 549) | 1.92 | 262 | 2,500,877 |
-| Screenshot | jSquash | 382 | 259 (257 to 276) | 3.86 | 228 | 9,041,423 |
+| Upload | PureJsImage | 767 | 647 (641 to 654) | 1.55 | 134 | 987,532 |
+| Upload | Sharp | 413 | 357 (351 to 358) | 2.80 | 192 | 952,857 |
+| Upload | ImageScript | 1260 | 1226 (1130 to 1281) | 0.82 | 312 | 845,703 |
+| Upload | jSquash | 2601 | 2178 (2163 to 2185) | 0.46 | 618 | 933,196 |
+| Attachment | PureJsImage | 921 | 859 (847 to 862) | 1.16 | 142 | 446,039 |
+| Attachment | Sharp | 347 | 292 (285 to 293) | 3.43 | 266 | 446,481 |
+| Attachment | Jimp | 5127 | 4819 (4779 to 4851) | 0.21 | 667 | 449,077 |
+| Attachment | image-js | 2568 | 2234 (2200 to 2235) | 0.45 | 639 | 446,935 |
+| Attachment | ImageScript | 1364 | 1164 (1150 to 1168) | 0.86 | 256 | 447,378 |
+| Attachment | jSquash | 5476 | 5049 (5034 to 5057) | 0.20 | 640 | 440,140 |
+| Screenshot | PureJsImage | 817 | 736 (729 to 749) | 1.36 | 152 | 1,608,884 |
+| Screenshot | Sharp | 158 | 116 (113 to 118) | 8.64 | 145 | 2,368,911 |
+| Screenshot | Jimp | 1193 | 1048 (1047 to 1053) | 0.95 | 419 | 5,860,708 |
+| Screenshot | image-js | 1168 | 872 (861 to 929) | 1.15 | 338 | 2,532,491 |
+| Screenshot | ImageScript | 613 | 508 (507 to 524) | 1.97 | 262 | 2,500,877 |
+| Screenshot | jSquash | 381 | 258 (256 to 259) | 3.88 | 229 | 9,041,423 |
 
 Each engine and job gets a fresh Node process with the input in memory.
 Cold time includes loading the library and running the first job.
@@ -89,6 +91,16 @@ Different resizers and quality scales can produce different-looking photos.
 For a matched-quality comparison, use the WebP table below. A failed run,
 wrong output or change of output hash between trials fails the command.
 
+### Screenshot regression
+
+The screenshot took 626 ms in the December 12 run and 736 ms on December 13.
+We repeated the screenshot worker with builds of `4baf57a0` and `24e715a3`,
+alternating their order across four pairs of fresh processes. Each process
+ran one cold and three warm jobs. The medians of the 12 warm jobs per build
+were 628 and 736 ms, respectively. Every PNG had the same SHA-256 hash.
+This job re-encodes RGBA pixels without the palette or dithering used in
+the [indexed PNG test](codec-changes.md).
+
 ## Browser thumbnail
 
 Resize the same JPEG to 800 × 600 with Lanczos3 and encode JPEG at quality
@@ -99,14 +111,14 @@ JPEG and resize WASM modules. Each method runs in a fresh browser.
 
 | Method | Cold ms | Warm ms (range) | Warm timer gap ms | Peak MiB | Bundle bytes | JPEG bytes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Page | 262.6 | 192.0 (191.3 to 219.2) | 192.0 | 1070 | 218,241 | 144,481 |
-| Worker | 268.3 | 195.4 (192.8 to 209.0) | 4.2 | 1082 | 225,779 | 144,481 |
-| Pica | 264.9 | 206.1 (193.3 to 223.7) | 35.1 | 1392 | 54,068 | 147,030 |
-| jSquash | 1181.1 | 584.0 (582.3 to 588.0) | 584.0 | 1702 | 501,461 | 129,540 |
+| Page | 257.2 | 190.5 (189.4 to 217.1) | 190.5 | 1073 | 218,566 | 144,481 |
+| Worker | 260.3 | 206.4 (194.8 to 209.8) | 4.1 | 1088 | 232,179 | 144,481 |
+| Pica | 275.9 | 196.0 (188.6 to 203.1) | 31.9 | 1404 | 54,068 | 147,030 |
+| jSquash | 1187.9 | 588.1 (579.3 to 590.9) | 588.1 | 1702 | 501,461 | 129,540 |
 
 Chrome 158.0.8127.107 reported the first worker progress message after
-27.4 ms on the first job and a median of 0.3 ms on reuse. The worker
-took 3.4 ms longer overall on the median warm run.
+27.7 ms on the first job and a median of 0.3 ms on reuse. The worker
+took 15.9 ms longer overall on the median warm run.
 
 The first job includes module loading and worker startup. Five more jobs
 reuse the page. A 4 ms page timer measures the longest gap between ticks,
@@ -151,12 +163,12 @@ same numeric setting. The visual scores at that setting can differ.
 
 | Input | Default | Default low | Effort 6 | Effort 6 low | Sharp | jSquash |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Tundra | 52.7 / 123 | 52.4 / 125 | 56.6 / 122 | 56.8 / 123 | 55.6 / 128 | 113.6 / 111 |
-| Old Faithful | 38.3 / 123 | 38.5 / 121 | 41.8 / 123 | 42.7 / 122 | 42.6 / 116 | 87.6 / 100 |
-| Portrait | 60.6 / 131 | 59.8 / 125 | 61.4 / 130 | 62.4 / 126 | 73.5 / 127 | 159.6 / 115 |
-| Transparent logo | 8.7 / 126 | 8.6 / 125 | 8.5 / 124 | 8.8 / 124 | 19.9 / 104 | 27.6 / 101 |
-| Workbench text | 18.4 / 121 | 18.8 / 123 | 18.7 / 123 | 18.7 / 122 | 23.1 / 101 | 46.2 / 98 |
-| Thin lines | 8.0 / 120 | 6.7 / 119 | 6.0 / 119 | 6.3 / 119 | 9.2 / 94 | 18.1 / 98 |
+| Tundra | 54.3 / 124 | 54.5 / 122 | 57.3 / 123 | 56.6 / 122 | 54.8 / 130 | 113.6 / 102 |
+| Old Faithful | 39.2 / 125 | 38.5 / 121 | 47.3 / 126 | 40.9 / 121 | 41.7 / 115 | 88.2 / 104 |
+| Portrait | 60.5 / 135 | 61.4 / 129 | 61.0 / 130 | 61.7 / 127 | 74.4 / 132 | 159.5 / 115 |
+| Transparent logo | 8.0 / 127 | 8.2 / 127 | 7.6 / 126 | 7.8 / 127 | 20.3 / 104 | 27.9 / 100 |
+| Workbench text | 18.9 / 124 | 19.1 / 121 | 18.7 / 122 | 18.7 / 124 | 23.3 / 102 | 46.3 / 101 |
+| Thin lines | 6.2 / 118 | 6.4 / 118 | 6.1 / 121 | 6.1 / 121 | 9.1 / 94 | 18.1 / 95 |
 
 The raw report records all timings, output hashes and the process RSS
 high-water mark through each setting. Each image and encoder starts in

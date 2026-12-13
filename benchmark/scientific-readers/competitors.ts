@@ -1,3 +1,4 @@
+import packageJson from '../../package.json' with { type: 'json' }
 import type {
   ScientificCompetitorEngine,
   ScientificCompetitorFamily,
@@ -296,7 +297,7 @@ export const scientificCompetitorEngines: readonly ScientificCompetitorEngine[] 
   makeEngine({
     id: 'purejsimage',
     packageName: 'purejsimage',
-    packageVersion: '0.10.0',
+    packageVersion: packageJson.version,
     implementationClass: 'pure-javascript',
     environment: 'both',
     inputModel: 'ImageSource',

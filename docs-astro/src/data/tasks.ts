@@ -206,6 +206,13 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
     keywords: 'quantize compression colors quality',
   },
   {
+    topic: 'Pixels',
+    title: 'See how PNG, WebP and Zstd got faster',
+    href: '/blog/faster-javascript-image-codecs/',
+    keywords:
+      'dithering lossless compression research papers math benchmarks LZ77 speed JavaScript',
+  },
+  {
     topic: 'Photos',
     title: 'Check format and animation support',
     href: '/codecs/',

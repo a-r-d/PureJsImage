@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="772" viewBox="0 0 1900 772">
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="682" viewBox="0 0 1900 682">
     <title>Scientific selected-operation time</title>
-    <rect width="1900" height="772" fill="#f8fafc" />
+    <rect width="1900" height="682" fill="#f8fafc" />
     <style>
       text { font-family: Inter, Arial, sans-serif; fill: #172033; }
       .title { font-size: 46px; font-weight: 750; }
@@ -13,29 +13,25 @@
     </style>
     <text x="40" y="64" class="title">Scientific selected-operation time</text>
     <text x="40" y="105" class="subtitle">Complete selected-operation wall time · lower is better · logarithmic scale</text>
-    <text x="40" y="143" class="source">Scientific JS/WASM competitor profile · 2026-08-16 · linux x64 · Node v24.16.0</text>
-    <text x="40" y="177" class="source">Engine class is recorded per engine; unsupported rows: 71. Only shared workloads with validated output are charted.</text>
+    <text x="40" y="143" class="source">Scientific JS/WASM competitor profile · 2026-12-13 · linux x64 · Node v24.16.0</text>
+    <text x="40" y="177" class="source">Only shared workloads with validated output appear here. The full report lists 71 unsupported cases.</text>
     <text x="40" y="230" class="group">Common raster and whole-slide · TIFF selected native window</text>
-<text x="660" y="275" text-anchor="end" class="engine">purejsimage 0.10.0 · pure-javascript</text>
-            <rect x="690" y="259" width="322.10036258377795" height="20" rx="4" fill="#2563eb" />
-            <text x="1024.100362583778" y="275" class="value">12.1 ms</text>
+<text x="660" y="275" text-anchor="end" class="engine">purejsimage 0.22.0 · pure-javascript</text>
+            <rect x="690" y="259" width="211.99286238002082" height="20" rx="4" fill="#2563eb" />
+            <text x="1860" y="275" text-anchor="end" class="value">12.2 ms</text>
 <text x="660" y="309" text-anchor="end" class="engine">geotiff 3.0.5 · pure-javascript</text>
-            <rect x="690" y="293" width="140.3116093655517" height="20" rx="4" fill="#c026d3" />
-            <text x="842.3116093655517" y="309" class="value">4.91 ms</text>
+            <rect x="690" y="293" width="93.48912013357449" height="20" rx="4" fill="#c026d3" />
+            <text x="1860" y="309" text-anchor="end" class="value">5.05 ms</text>
 <text x="40" y="378" class="group">Medical and volume interchange · NIfTI medium full native image (64 MiB)</text>
-<text x="660" y="423" text-anchor="end" class="engine">purejsimage 0.10.0 · pure-javascript</text>
-            <rect x="690" y="407" width="882.5573653929964" height="20" rx="4" fill="#2563eb" />
-            <text x="1584.5573653929964" y="423" class="value">192.1 ms</text>
-<text x="660" y="457" text-anchor="end" class="engine">itk-wasm-image-io 1.6.1 · webassembly</text>
-            <rect x="690" y="441" width="1003.0932191989486" height="20" rx="4" fill="#c026d3" />
-            <text x="1705.0932191989486" y="457" class="value">348.5 ms · input copy 64.0 MiB</text>
-<text x="40" y="526" class="group">Raw numeric interchange · NPY medium C-order full native array (64 MiB)</text>
-<text x="660" y="571" text-anchor="end" class="engine">purejsimage 0.10.0 · pure-javascript</text>
-            <rect x="690" y="555" width="885.4970102146324" height="20" rx="4" fill="#2563eb" />
-            <text x="1587.4970102146324" y="571" class="value">194.9 ms</text>
-<text x="660" y="605" text-anchor="end" class="engine">npyjs 1.2.0 · pure-javascript</text>
-            <rect x="690" y="589" width="855.1181530001816" height="20" rx="4" fill="#c026d3" />
-            <text x="1557.1181530001816" y="605" class="value">167.8 ms · input copy 64.0 MiB</text>
-    <text x="40" y="700" class="footer">Selected-operation wall time includes the public open/read path but excludes validation.</text>
-    <text x="40" y="734" class="source">Input-copy bytes are shown when material; measured rows at or above 10% coefficient of variation are labeled noisy.</text>
+<text x="660" y="423" text-anchor="end" class="engine">purejsimage 0.22.0 · pure-javascript</text>
+            <rect x="690" y="407" width="580.6915739433798" height="20" rx="4" fill="#2563eb" />
+            <text x="1860" y="423" text-anchor="end" class="value">187.1 ms</text>
+<text x="660" y="457" text-anchor="end" class="engine">nifti-reader-js 0.8.0 · pure-javascript</text>
+            <rect x="690" y="441" width="585.1436786812287" height="20" rx="4" fill="#c026d3" />
+            <text x="1860" y="457" text-anchor="end" class="value">193.4 ms · input copy 64.0 MiB</text>
+<text x="660" y="491" text-anchor="end" class="engine">itk-wasm-image-io 1.6.1 · webassembly</text>
+            <rect x="690" y="475" width="665.4091448337413" height="20" rx="4" fill="#ea580c" />
+            <text x="1860" y="491" text-anchor="end" class="value">350.7 ms · input copy 64.0 MiB</text>
+    <text x="40" y="610" class="footer">Selected-operation wall time includes the public open/read path but excludes validation.</text>
+    <text x="40" y="644" class="source">The chart excludes results with a coefficient of variation of 10% or more. Input copy shows how many bytes the reader had to duplicate.</text>
   </svg>

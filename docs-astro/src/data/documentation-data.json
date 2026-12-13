@@ -135,7 +135,7 @@
       "minifiedBytes": 141415
     },
     "installedPackage": {
-      "bytes": 11549334,
+      "bytes": 11549333,
       "productionPackageCount": 1
     },
     "packageVersion": "0.22.0",
@@ -149,31 +149,31 @@
     "charts": {
       "speed": {
         "height": 3598,
-        "src": "assets/web-codecs-speed-2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
+        "src": "assets/web-codecs-speed-2026-12-13T22-19-03-776Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
         "width": 2400
       },
       "quality": {
         "height": 1312,
-        "src": "assets/web-codecs-quality-2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
+        "src": "assets/web-codecs-quality-2026-12-13T22-19-03-776Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
         "width": 2400
       },
       "memory": {
         "height": 3598,
-        "src": "assets/web-codecs-memory-2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
+        "src": "assets/web-codecs-memory-2026-12-13T22-19-03-776Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
         "width": 2400
       }
     },
-    "createdAt": "2026-12-06T19:30:01.072Z",
+    "createdAt": "2026-12-13T22:19:03.776Z",
     "engineVersions": [
       {
         "id": "purejsimage",
         "kind": "pure-javascript",
-        "version": "0.19.0 (workspace)"
+        "version": "0.22.0 (workspace)"
       },
       {
         "id": "purejsimage-wasm",
         "kind": "webassembly",
-        "version": "0.19.0 (workspace WASM)"
+        "version": "0.22.0 (workspace WASM)"
       },
       {
         "id": "jimp",
@@ -217,13 +217,13 @@
     },
     "fixtureManifestHash": "1e21a6a62cfb7f58e70fed2c4197e6c69ed54648b6c51bb8d82b8cd4de0d3320",
     "headline": {
-      "jimpPeakRssBytes": 1266475008,
-      "memoryReductionPercent": 90.03486439110215,
-      "pureJsImagePeakRssBytes": 126205952,
+      "jimpPeakRssBytes": 1266466816,
+      "memoryReductionPercent": 90.07587420277106,
+      "pureJsImagePeakRssBytes": 125685760,
       "workflow": "24-megapixel northstar photo pipeline"
     },
-    "reportJson": "benchmark/results/public/web-codecs-2026-12-06T19-30-01-072Z.json",
-    "reportMarkdown": "benchmark/results/public/web-codecs-2026-12-06T19-30-01-072Z.md",
+    "reportJson": "benchmark/results/public/web-codecs-2026-12-13T22-19-03-776Z.json",
+    "reportMarkdown": "benchmark/results/public/web-codecs-2026-12-13T22-19-03-776Z.md",
     "statusCounts": {
       "pass": 143,
       "unsupported": 25
@@ -233,26 +233,26 @@
     "charts": {
       "speed": {
         "height": 1926,
-        "src": "assets/gif-speed-2026-12-06T18-06-00-420Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
+        "src": "assets/gif-speed-2026-12-13T22-29-31-171Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
         "width": 2400
       },
       "memory": {
         "height": 1926,
-        "src": "assets/gif-memory-2026-12-06T18-06-00-420Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
+        "src": "assets/gif-memory-2026-12-13T22-29-31-171Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
         "width": 2400
       }
     },
-    "createdAt": "2026-12-06T18:06:00.420Z",
+    "createdAt": "2026-12-13T22:29:31.171Z",
     "engineVersions": [
       {
         "id": "purejsimage",
         "kind": "pure-javascript",
-        "version": "0.19.0 (workspace)"
+        "version": "0.22.0 (workspace)"
       },
       {
         "id": "purejsimage-wasm",
         "kind": "webassembly",
-        "version": "0.19.0 (workspace WASM)"
+        "version": "0.22.0 (workspace WASM)"
       },
       {
         "id": "jimp",
@@ -284,8 +284,8 @@
       "runner": "local",
       "v8": "13.6.233.17-node.49"
     },
-    "reportJson": "benchmark/results/public/gif-2026-12-06T18-06-00-420Z.json",
-    "reportMarkdown": "benchmark/results/public/gif-2026-12-06T18-06-00-420Z.md",
+    "reportJson": "benchmark/results/public/gif-2026-12-13T22-29-31-171Z.json",
+    "reportMarkdown": "benchmark/results/public/gif-2026-12-13T22-29-31-171Z.md",
     "statusCounts": {
       "pass": 37,
       "unsupported": 5
@@ -293,27 +293,27 @@
   },
   "scientific": {
     "baseline": {
-      "createdAt": "2026-08-16T21:15:45.206Z",
+      "createdAt": "2026-12-13T22:32:58.999Z",
       "engine": {
         "id": "purejsimage-scientific",
-        "version": "0.10.0"
+        "version": "0.22.0"
       },
       "environment": {
         "architecture": "x64",
         "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
-        "fingerprint": "e60474dd69a8ee71039369635121d2cac3e6b36c5b37dce5a616531e9555bc24",
+        "fingerprint": "817c09f48b465cbd359f7b3b4288bd41de0bd27dd84594fcbedf077edca46a9b",
         "node": "v24.16.0",
-        "os": "Linux 6.17.0-41-generic",
+        "os": "Linux 7.0.0-44-generic",
         "v8": "13.6.233.17-node.49"
       },
-      "reportJson": "benchmark/results/public/scientific-readers-baseline-2026-08-16T21-15-45-206Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-readers-baseline-2026-08-16T21-15-45-206Z.md",
+      "reportJson": "benchmark/results/public/scientific-readers-baseline-2026-12-13T22-32-58-999Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-readers-baseline-2026-12-13T22-32-58-999Z.md",
       "statusCounts": {
-        "supported": 43
+        "supported": 48
       },
-      "contractWorkloadCount": 43,
+      "contractWorkloadCount": 48,
       "representativeWorkloadCount": 0,
-      "workloadCount": 43
+      "workloadCount": 48
     },
     "charts": {
       "Scientific first-block latency": "assets/scientific-first-block-latency.svg",
@@ -323,12 +323,12 @@
       "Scientific package and WASM footprint": "assets/scientific-package-wasm-footprint.svg"
     },
     "competitors": {
-      "createdAt": "2026-08-16T21:31:57.753Z",
+      "createdAt": "2026-12-13T22:37:26.963Z",
       "engineVersions": [
         {
           "id": "purejsimage",
           "implementationClass": "pure-javascript",
-          "packageVersion": "0.10.0"
+          "packageVersion": "0.22.0"
         },
         {
           "id": "geotiff",
@@ -383,38 +383,26 @@
       },
       "noisyRows": [
         {
-          "cvPercent": 27.25092071361777,
+          "cvPercent": 13.732011943590768,
           "engineId": "purejsimage",
           "metric": "first usable data",
           "workloadId": "nrrd-full"
         },
         {
-          "cvPercent": 10.151183240875621,
-          "engineId": "purejsimage",
-          "metric": "selected operation",
-          "workloadId": "nrrd-full"
-        },
-        {
-          "cvPercent": 13.37002296961612,
+          "cvPercent": 20.278065593904376,
           "engineId": "purejsimage",
           "metric": "first usable data",
           "workloadId": "mrc-full"
         },
         {
-          "cvPercent": 14.471781613995391,
-          "engineId": "nifti-reader-js",
+          "cvPercent": 17.560396970501653,
+          "engineId": "purejsimage",
           "metric": "first usable data",
-          "workloadId": "nifti-full"
-        },
-        {
-          "cvPercent": 10.860274709377205,
-          "engineId": "nifti-reader-js",
-          "metric": "selected operation",
-          "workloadId": "nifti-full"
+          "workloadId": "npy-c-full"
         }
       ],
-      "reportJson": "benchmark/results/public/scientific-competitors-baseline-2026-08-16T21-31-57-753Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-competitors-baseline-2026-08-16T21-31-57-753Z.md",
+      "reportJson": "benchmark/results/public/scientific-competitors-baseline-2026-12-13T22-37-26-963Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-competitors-baseline-2026-12-13T22-37-26-963Z.md",
       "statusCounts": {
         "supported": 19,
         "unsupported": 71
@@ -422,17 +410,17 @@
     },
     "crossEnvironmentDisclaimer": "Ordinary and scientific reports use separately fingerprinted harnesses. No cross-section speed or memory ratio is claimed.",
     "range": {
-      "reportJson": "benchmark/results/public/scientific-readers-range-2026-08-17T23-07-11-065Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-readers-range-2026-08-17T23-07-11-065Z.md",
+      "reportJson": "benchmark/results/public/scientific-readers-range-2026-12-13T23-00-20-431Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-readers-range-2026-12-13T23-00-20-431Z.md",
       "statusCounts": {
-        "supported": 104
+        "supported": 116
       }
     },
     "scaling": {
-      "chartEligibleWorkloadCount": 6,
-      "createdAt": "2026-08-17T23:14:03.564Z",
-      "reportJson": "benchmark/results/public/scientific-readers-scaling-2026-08-17T23-14-03-564Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-readers-scaling-2026-08-17T23-14-03-564Z.md",
+      "chartEligibleWorkloadCount": 8,
+      "createdAt": "2026-12-13T22:35:39.195Z",
+      "reportJson": "benchmark/results/public/scientific-readers-scaling-2026-12-13T22-35-39-195Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-readers-scaling-2026-12-13T22-35-39-195Z.md",
       "workloadCount": 13
     }
   },
@@ -573,9 +561,9 @@
     {
       "benchmarkCoverage": {
         "baselineFailed": 0,
-        "baselineSupported": 0,
+        "baselineSupported": 1,
         "rangeFailed": 0,
-        "rangeSupported": 0
+        "rangeSupported": 4
       },
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
@@ -583,8 +571,8 @@
       "family": "astronomy",
       "format": "ASDF",
       "id": "purejsimage/asdf",
-      "nativePrecision": "Native numeric samples",
-      "oracle": "",
+      "nativePrecision": "Native numeric samples (float32)",
+      "oracle": "The selected science/cube window contains 1.25, 1.5, 2.25 and 2.5.",
       "packageExport": "purejsimage/scientific/readers/asdf",
       "resourceModel": "companion-set",
       "supportBoundary": "Read numeric arrays with offsets and strides, supported raw, zlib, bzip2 or LZ4 blocks and explicit sibling resources. Write dense raw or zlib arrays. Compressed blocks inflate in bounded memory. YAML is limited. No GWCS execution or Roman product interpretation."
@@ -592,7 +580,7 @@
     {
       "benchmarkCoverage": {
         "baselineFailed": 0,
-        "baselineSupported": 0,
+        "baselineSupported": 1,
         "rangeFailed": 0,
         "rangeSupported": 0
       },
@@ -602,8 +590,8 @@
       "family": "astronomy",
       "format": "XISF",
       "id": "purejsimage/xisf",
-      "nativePrecision": "Native numeric samples",
-      "oracle": "",
+      "nativePrecision": "Native numeric samples (uint16)",
+      "oracle": "The 5x3 planar RGB window starts at red 75 and ends at blue 2143.",
       "packageExport": "purejsimage/scientific/readers/xisf",
       "resourceModel": "single",
       "supportBoundary": "Read real-valued images in monolithic XISF 1.0 files. Raw attachments support range reads. Compressed, inline and checksummed data require bounded blocks in memory. The separate writer saves planar monolithic images. No complex samples or external data."
@@ -611,9 +599,9 @@
     {
       "benchmarkCoverage": {
         "baselineFailed": 0,
-        "baselineSupported": 0,
+        "baselineSupported": 1,
         "rangeFailed": 0,
-        "rangeSupported": 0
+        "rangeSupported": 4
       },
       "datasetKinds": ["image", "volume", "spectrum-image"],
       "directRangeReads": true,
@@ -621,8 +609,8 @@
       "family": "astronomy",
       "format": "Astronomy Zarr",
       "id": "purejsimage/astro-zarr",
-      "nativePrecision": "Native numeric samples",
-      "oracle": "",
+      "nativePrecision": "Native numeric samples (float32)",
+      "oracle": "The selected 1.419 GHz LL plane contains rows [8, 9.5, 11] and [8.5, 10, 11.5].",
       "packageExport": "purejsimage/scientific/readers/astro-zarr",
       "resourceModel": "directory-like",
       "supportBoundary": "Select a named image array in a Zarr v2 or v3 store with labeled sky axes. Read planes, spectra and one-dimensional coordinates. Requires an explicit reader ID. The separate openXradioImage API supports XRADIO 1.4.0 schema 0.0.4 real sky images in Zarr v2, per-pixel flags and selected Gaussian beams. No complex arrays."
@@ -801,7 +789,7 @@
     {
       "benchmarkCoverage": {
         "baselineFailed": 0,
-        "baselineSupported": 0,
+        "baselineSupported": 1,
         "rangeFailed": 0,
         "rangeSupported": 8
       },
@@ -811,8 +799,8 @@
       "family": "common-raster-whole-slide",
       "format": "OME-Zarr",
       "id": "purejsimage/ome-zarr",
-      "nativePrecision": "Native numeric samples",
-      "oracle": "",
+      "nativePrecision": "Native numeric samples (uint8)",
+      "oracle": "The image dataset exposes calibrated x/y axes and a readable 2x2 plane.",
       "packageExport": "purejsimage/scientific/readers/ome-zarr",
       "resourceModel": "directory-like",
       "supportBoundary": "OME-NGFF 0.4 and 0.5 image multiscales, required 0.5 OMERO channel windows/colors and plate layout/version metadata, image-label colors/properties/source with 0.5 associated-pyramid parity, path-backed scale/translation, preserved pyramid-generation metadata, and rich plates/wells/acquisitions on Zarr v2 and v3 directory stores, range-first bounded public HTTP contexts with v2/v3 root discovery, or a ZIP archive with root-level or a single nested zarr.json/.zgroup (including *.zarr / *.ome.zarr names and ignored __MACOSX/ sidecars), plus explicit OME.series and consecutive bioformats2raw.layout fallback roots. Integer arrays include exact signed/unsigned 64-bit canonical bytes and BigInt access. Regular and sharding_indexed chunk grids; bytes, gzip, zlib, zstd, crc32c, transpose, shuffle, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle and LZ4/zlib/zstd or memcpy; missing chunks become fill values; selected planes fetch only intersecting chunks. BloscLZ, Snappy, malformed bitshuffle blocks, complex/boolean/structured dtypes, tables, storage_transformers, non-regular chunk grids, RFC-9 zip-comment/jsonFirst requirements, multi-root ZIPs, and writers are rejected."
@@ -1029,9 +1017,9 @@
     {
       "benchmarkCoverage": {
         "baselineFailed": 0,
-        "baselineSupported": 0,
+        "baselineSupported": 1,
         "rangeFailed": 0,
-        "rangeSupported": 0
+        "rangeSupported": 4
       },
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
@@ -1039,8 +1027,8 @@
       "family": "medical-volume-interchange",
       "format": "DICOM Part 10 Image",
       "id": "purejsimage/dicom",
-      "nativePrecision": "Native numeric samples",
-      "oracle": "",
+      "nativePrecision": "Native numeric samples (uint8)",
+      "oracle": "Stored samples and millimeter X/Y spacing are readable.",
       "packageExport": "purejsimage/scientific/readers/dicom",
       "resourceModel": "single",
       "supportBoundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, and JPEG 2000, with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, homogeneous multi-frame selection, Pixel Spacing, linear rescale slope/intercept metadata, and Window Center/Width presets. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. Color, LUT-based presentation, DICOMweb, series discovery, private-tag interpretation, JPEG Lossless Process 14 other selection values, JPEG-LS, HTJ2K, and other compressed transfer syntaxes remain unsupported. Not validated for diagnostic use."

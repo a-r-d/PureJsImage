@@ -9,9 +9,10 @@ Jimp 1.7.0 needs zod 4. If another root development dependency pulls zod 3 to th
 nests a zod 4 copy under each of 16 `@jimp/*` packages, and Jimp's measured import time, memory,
 and package size grow several times. `tests/project-contract.test.ts` fails when anything is
 nested under Jimp's packages, so Jimp stays installed the way a fresh `npm install jimp` installs it.
-The profile treats the default pure-JavaScript implementation and the explicitly registered
-first-party JPEG, PNG, and WebP WASM accelerators as separate PureJsImage engines. HEIF/HEIC measurements use
-another explicit `purejsimage-experimental-heic` engine; the default engine never registers it.
+The charts compare two PureJsImage configurations. The default runs in JavaScript. The optional
+WASM configuration registers the JPEG, PNG, WebP, AVIF and resize accelerators. Steps without
+an accelerator still run in JavaScript. HEIF/HEIC measurements use a separate
+`purejsimage-experimental-heic` engine. The default engine never registers it.
 
 See [ordinary image jobs](ordinary/README.md) for the six-file upload,
 byte-limited JPEG, transparent screenshot, Web Worker and WebP quality comparisons.
@@ -564,6 +565,8 @@ downloaded binaries remain ignored and are not redistributed in this MIT reposit
 requires exact native samples before reporting success and checks that selected regions issue only
 the required row reads.
 
+### Web codecs and other image workflows
+
 Quick harness validation:
 
 ```sh
@@ -658,11 +661,38 @@ includes the prior BMP and experimental HEIC rows and does not retroactively add
 AVIF. New common-web documentation and charts use `web-codecs`; older
 competitor artifacts remain historical evidence.
 
-The current checked-in artifacts are
-[`competitors-2026-08-09.md`](results/competitors-2026-08-09.md) and
-[`competitors-2026-08-09.json`](results/competitors-2026-08-09.json).
+The [public results index](results/public/index.md) links the latest reports for each profile.
 The August 8 artifacts are retained as historical measurements from before
 PureJsImage changed its default resize kernel from bilinear to Lanczos 3.
+
+### December 13, 2026 measurements
+
+The [web codec run][dec13-web] used the same host, fixtures and settings as
+[December 6][dec6-web].
+All 143 passing cases kept the same outputs. Median time for the JavaScript PNG resize fell
+from 273 to 222 ms. With optional WASM, AVIF to PNG fell from 296 to 220 ms. For a progressive
+JPEG resize, median peak RSS fell from 140 to 114 MiB in JavaScript and from 134 to 110 MiB
+with optional WASM.
+
+The speed check flagged four timings in the web run and five in the
+[broader comparison][dec13-broad].
+The charts keep all original measurements. We repeated the seven distinct flagged cases
+in isolation with five samples each and six for the 100 MP downscale. Only Jimp's transparent
+PNG resize remained more than 10% slower than its December 6 web result (76 versus 65 ms).
+
+The only PureJsImage warning was for resizing a BMP and writing a JPEG. In nine alternating
+pairs on the same machine, median time rose from 86.1 to 90.5 ms and peak RSS fell from
+157.6 to 152.0 MiB. To reproduce the comparison at commit `24e715a3`, run the following command.
+
+```sh
+npm run bench:hillclimb -- --suite web --profile competitors --engine purejsimage --workload bmp-large-resize-jpeg --base-ref e1fcdc7f --trials 9
+```
+
+[dec13-web]: results/2026-12-13T22-19-03-776Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.md
+[dec6-web]: results/2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.md
+[dec13-broad]: results/2026-12-13T22-26-21-828Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-competitors.md
+
+### Other benchmark commands
 
 Standard Jimp baseline:
 
