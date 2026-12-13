@@ -255,6 +255,8 @@ export const initializeSite = () => {
   })
 
   document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
+    const originalLabel = button.textContent
+    let resetTimer: number | undefined
     button.addEventListener('click', async () => {
       const targetId = button.getAttribute('data-copy')
       const target = targetId ? document.getElementById(targetId) : null
@@ -267,10 +269,10 @@ export const initializeSite = () => {
             ? 'install_copy'
             : 'example_copy',
         )
-        const previous = button.textContent
+        window.clearTimeout(resetTimer)
         button.textContent = 'Copied'
-        window.setTimeout(() => {
-          button.textContent = previous
+        resetTimer = window.setTimeout(() => {
+          button.textContent = originalLabel
         }, 1400)
       } catch {
         const selection = window.getSelection()
