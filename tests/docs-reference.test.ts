@@ -35,6 +35,15 @@ describe('documentation index', () => {
     }
   })
 
+  it('keeps new options on existing methods out of versioned examples and signatures', () => {
+    const open = pages.find((page) => page.data.id === 'open')
+    if (!open) throw new Error('Missing open method')
+    expect(pageMarkdown(open)).toContain('frameRange')
+    expect(pageMarkdown(open, true)).not.toContain('frameRange')
+    expect(reference()).toHaveProperty('unreleasedOptions.resize')
+    expect(reference(true)).not.toHaveProperty('unreleasedOptions')
+  })
+
   it('separates source-only methods from the published reference', () => {
     const index = reference()
     const published = reference(true)

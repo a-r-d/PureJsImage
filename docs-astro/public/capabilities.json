@@ -26,6 +26,8 @@
         "browser-tests/encode-to-size.pw.ts",
         "tests/jpeg-lossless-transform.test.ts",
         "tests/jpeg-credits.test.ts",
+        "tests/photo-metadata.test.ts",
+        "tests/jpeg-output-metadata.test.ts",
         "browser-tests/image-tools.pw.ts",
         "tests/pipeline.test.ts",
         "tests/transform-codecs.test.ts",
@@ -179,6 +181,14 @@
         {
           "status": "planned",
           "text": "Broader ICC transform coverage, including `lut8`, device-link, gray, and uncommon parametric or sampled profile forms"
+        },
+        {
+          "status": "supported",
+          "text": "`purejsimage/photo-metadata` reads a single standard JPEG XMP packet."
+        },
+        {
+          "status": "supported",
+          "text": "`purejsimage/jpeg-metadata` writes JFIF density, one standard XMP packet and a fresh EXIF directory with ASCII description, software, artist, copyright and orientation. It can also replace or remove these segments in a single JPEG without recompressing pixels. No arbitrary EXIF merging."
         },
         {
           "status": "planned",
@@ -445,8 +455,10 @@
       "recommendation": "Exact alpha, screenshots, graphics, and lossless round trips.",
       "evidence": [
         "tests/png.test.ts",
+        "tests/photo-metadata.test.ts",
         "tests/png-animation.test.ts",
         "tests/animation-limits.test.ts",
+        "tests/animation-editing.test.ts",
         "browser-tests/image-tools.pw.ts",
         "tests/gif-encode.test.ts",
         "tests/webp-animation.test.ts",
@@ -531,6 +543,18 @@
         {
           "status": "supported",
           "text": "Separate static previews, frame offsets, source and over blending, and all three disposal modes"
+        },
+        {
+          "status": "supported",
+          "text": "On encoded stills, `purejsimage/photo-metadata` reads standard XMP and replaces or removes XMP and selected EXIF fields without pixel recompression."
+        },
+        {
+          "status": "supported",
+          "text": "`animated: true` supports frame ranges, delay overrides and compatible 8-bit row filters, text and overlays on each selected composited frame."
+        },
+        {
+          "status": "supported",
+          "text": "With an explicit frame range or delay, a still PNG is one frame and counts toward maxAnimationPixels. Plain animated: true keeps the still path."
         },
         {
           "status": "supported",
@@ -913,8 +937,10 @@
         "browser-tests/encode-to-size.pw.ts",
         "tests/webp-encode.test.ts",
         "tests/animation-limits.test.ts",
+        "tests/animation-editing.test.ts",
         "tests/gif-encode.test.ts",
         "browser-tests/compatibility.pw.ts",
+        "tests/photo-metadata.test.ts",
         "tests/webp-animation.test.ts",
         "tests/metadata-preservation.test.ts",
         "tests/lossy-codec-quality.test.ts",
@@ -955,6 +981,14 @@
         {
           "status": "supported",
           "text": "Canvas dimensions and alpha-presence metadata"
+        },
+        {
+          "status": "supported",
+          "text": "On encoded stills, `purejsimage/photo-metadata` reads standard XMP and replaces or removes XMP and selected EXIF fields without pixel recompression."
+        },
+        {
+          "status": "supported",
+          "text": "`animated: true` supports frame ranges, delay overrides and compatible 8-bit row filters, text and overlays on each selected composited frame."
         },
         {
           "status": "supported",
@@ -2328,6 +2362,7 @@
         "tests/gif.test.ts",
         "tests/gif-lzw.test.ts",
         "tests/animation-limits.test.ts",
+        "tests/animation-editing.test.ts",
         "tests/gif-encode.test.ts",
         "browser-tests/compatibility.pw.ts",
         "tests/imazen-corpus-harness.test.ts"
@@ -2382,6 +2417,10 @@
         {
           "status": "supported",
           "text": "Safe skipping of comment, application, plain-text, and other extension sub-blocks during metadata and first-frame parsing"
+        },
+        {
+          "status": "supported",
+          "text": "`animated: true` supports frame ranges, delay overrides and compatible 8-bit row filters, text and overlays on each selected composited frame."
         },
         {
           "status": "supported",
@@ -5759,6 +5798,7 @@
         "benchmark/jpegxl/run-m9-integration.ts",
         "benchmark/jpegxl/run-m9-fuzz-resource.ts",
         "benchmark/jpegxl/run-m9-package.ts",
+        "tests/output-helpers.test.ts",
         "tests/jpegxl-m10-level10.test.ts",
         "tests/jpegxl-float-display.test.ts",
         "tests/jpegxl-icc16.test.ts",
@@ -7257,7 +7297,11 @@
       "description": "Decodes and encodes PBM P1/P4, PGM P2/P5, PPM P3/P6, PAM P7 grayscale and RGB tuples with optional alpha, and little- or big-endian float32 PFM.",
       "memory": "Header parsing is capped and integer decode and encode use bounded rows; PFM decode uses bounded rows while PFM encode retains one float frame to reverse top-down input into the required bottom-to-top raster",
       "recommendation": "Portable anymap interchange, simple test fixtures, and native float32 PFM data.",
-      "evidence": ["tests/netpbm.test.ts", "tests/small-codec-interoperability.test.ts"],
+      "evidence": [
+        "tests/netpbm.test.ts",
+        "tests/small-codec-interoperability.test.ts",
+        "tests/output-helpers.test.ts"
+      ],
       "lossyPixelValidation": {
         "status": "not-applicable",
         "rationale": "Supported Netpbm and PFM paths preserve their declared integer or float sample values, except explicit MAXVAL scaling to a canonical integer range"

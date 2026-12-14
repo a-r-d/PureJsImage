@@ -25,7 +25,8 @@ export type ImageWorkerJob = {
   ) & {
     readonly fit?: ResizeFit
     readonly kernel?: ResizeKernel
-    readonly withoutEnlargement?: boolean
+    readonly withoutEnlargement?: boolean | 'clamp'
+    readonly withoutReduction?: boolean
   }
 } & (
   | { readonly format: 'png'; readonly quality?: never; readonly sizeTarget?: never }
@@ -119,7 +120,7 @@ const readJob = (value: unknown): ImageWorkerJob => {
   const output = { ...job, ...(autoOrient && { autoOrient }), ...(region && { crop: region }) }
   if (resize === undefined) return output
   if (!record(resize)) throw invalidInput('Invalid resize')
-  const { width: w, height: h, fit, kernel, withoutEnlargement } = resize
+  const { width: w, height: h, fit, kernel, withoutEnlargement, withoutReduction } = resize
   const width = w === undefined ? undefined : positive(w, 'resize.width')
   const height = h === undefined ? undefined : positive(h, 'resize.height')
   if (
@@ -133,8 +134,15 @@ const readJob = (value: unknown): ImageWorkerJob => {
     (kernel !== undefined &&
       kernel !== 'bilinear' &&
       kernel !== 'nearest' &&
-      kernel !== 'lanczos3') ||
-    (withoutEnlargement !== undefined && typeof withoutEnlargement !== 'boolean')
+      kernel !== 'lanczos3' &&
+      kernel !== 'cubic' &&
+      kernel !== 'bicubic' &&
+      kernel !== 'mitchell' &&
+      kernel !== 'lanczos2') ||
+    (withoutEnlargement !== undefined &&
+      withoutEnlargement !== 'clamp' &&
+      typeof withoutEnlargement !== 'boolean') ||
+    (withoutReduction !== undefined && typeof withoutReduction !== 'boolean')
   )
     throw invalidInput('Invalid resize')
   const dimensions =
@@ -151,6 +159,7 @@ const readJob = (value: unknown): ImageWorkerJob => {
       ...(fit && { fit }),
       ...(kernel && { kernel }),
       ...(withoutEnlargement !== undefined && { withoutEnlargement }),
+      ...(withoutReduction !== undefined && { withoutReduction }),
     },
   }
 }

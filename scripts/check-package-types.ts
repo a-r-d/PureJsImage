@@ -167,6 +167,24 @@ try {
     'dist/placeholder.d.ts',
     'dist/similarity.js',
     'dist/similarity.d.ts',
+    'dist/node-streams.js',
+    'dist/node-streams.d.ts',
+    'dist/streams.js',
+    'dist/streams.d.ts',
+    'dist/drawing.js',
+    'dist/drawing.d.ts',
+    'dist/jpeg-metadata.js',
+    'dist/photo-metadata.js',
+    'dist/jpeg-metadata.d.ts',
+    'dist/photo-metadata.d.ts',
+    'dist/output.js',
+    'dist/output.d.ts',
+    'dist/statistics.js',
+    'dist/statistics.d.ts',
+    'dist/geometry.js',
+    'dist/geometry.d.ts',
+    'dist/filters.js',
+    'dist/filters.d.ts',
     'dist/rgba.js',
     'dist/rgba.d.ts',
     'dist/svg/index.js',
@@ -276,6 +294,15 @@ try {
     './apng',
     './placeholder',
     './similarity',
+    './output',
+    './jpeg-metadata',
+    './photo-metadata',
+    './drawing',
+    './streams',
+    './streams/node',
+    './statistics',
+    './geometry',
+    './filters',
     './rgba',
     './svg',
     './smart-crop',
@@ -368,10 +395,16 @@ import { encodeToSize } from 'purejsimage/encode-to-size'
 import { encodePngAnimation } from 'purejsimage/apng'
 import { createPlaceholder } from 'purejsimage/placeholder'
 import { hammingDistance, perceptualHash } from 'purejsimage/similarity'
-import { getPixelColor, intToRGBA, mask, roundCorners } from 'purejsimage/rgba'
+import { toBase64, toDataURL } from 'purejsimage/output'
+import {nodeSource,nodeSink} from 'purejsimage/streams/node'
+export const streamAdapters={nodeSource,nodeSink}
+import { border, extend, affine, skew, fisheye, displace } from 'purejsimage/geometry'
+import { stats, histogram, normalize, otsu, palette } from 'purejsimage/statistics'
+import { adjust, convolve, dilate, erode, median, type ImageFilter } from 'purejsimage/filters'
+import { getPixelColor, intToRGBA, mask, roundCorners, roundedMask } from 'purejsimage/rgba'
 import { rasterizeSvg } from 'purejsimage/svg'
 import { keepPhotoCredits } from 'purejsimage/codecs/jpeg'
-import { smartCrop, trimTransparent } from 'purejsimage/smart-crop'
+import { smartCrop, trim, trimTransparent } from 'purejsimage/smart-crop'
 import { allWebCodecs } from 'purejsimage/codecs/web'
 import { jpegxlCodec } from 'purejsimage/codecs/jpegxl'
 import { inspectJpegXl } from 'purejsimage/jpegxl'
@@ -491,6 +524,27 @@ export const jpegXlHdrRgbaDisplayPipeline = async (hdrRgbaJxl: Uint8Array) =>
 export const jpegXlPrecisionPlan = async (input: Uint8Array) =>
   explainImage((await nodeImages.open(input)).jpegxl())
 export const webImages = createImageLibrary(allWebCodecs)
+export const distort = async (input: Uint8Array) =>
+  (await webImages.open(input)).warp(affine([1,0,0,1],{dx:2})).warp(skew({x:5})).warp(fisheye())
+    .warp(displace({width:1,height:1,format:'gray8',data:Uint8Array.of(128)})).png().toUint8Array()
+export const makeCanvas = async () => {
+  const canvas = webImages.create({width:32,height:32,background:'#884422'})
+    .warp(extend({left:2})).warp(border(1)).ensureAlpha().composite(roundedMask({radius:3}))
+  const cropped = (await trim(canvas)).image
+  const result = await cropped.flatten().png().toBuffer({ resolveWithObject: true })
+  const bytes: Uint8Array = await cropped.removeAlpha().png().toBuffer({ resolveWithObject: false })
+  return [result.info.width, result.data, bytes, await toBase64(cropped.png()), await toDataURL(cropped.extractChannel('alpha').png())]
+}
+export const analyze = async (input: Uint8Array) => {
+  const image = (await webImages.open(input)).filter(adjust({ gamma: 2, contrast: 0.1 }))
+  const result = await stats(image, {colors:4})
+  const normalized = await normalize(image, {mode:'luma', lower:1, upper:99})
+  return [result.channels[0]?.mean, (await histogram(image)).luma, await palette(image),
+    await (await otsu(normalized)).png().toUint8Array()]
+}
+export const cleanup = async (input: Uint8Array, filter: ImageFilter = median()) =>
+  (await webImages.open(input)).filter(filter).filter(erode()).filter(dilate())
+    .filter(convolve({width:3,height:1,kernel:[1,2,1]})).png().toUint8Array()
 export const roundedAvatar = async (input: Uint8Array, stencil: Uint8Array) => {
   const photo = await webImages.open(input, { limits: { maxWebpHuffmanBytes: 2 * 1024 * 1024 } })
   const pixels = await photo.toRaw({ format: 'rgba8' })
@@ -949,12 +1003,23 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     environment,
   )
   await checkJpegXlPackageBoundary(join(consumerDirectory, 'node_modules/purejsimage/dist/codecs'))
-  run(
-    process.execPath,
-    [resolve(repositoryRoot, 'node_modules/typescript/bin/tsc'), '--project', 'tsconfig.json'],
-    consumerDirectory,
-    environment,
+  // A dedicated worker has OffscreenCanvas but no document or HTML elements.
+  await writeFile(
+    join(consumerDirectory, 'tsconfig.worker.json'),
+    JSON.stringify({
+      extends: './tsconfig.json',
+      compilerOptions: { lib: ['ES2024', 'WebWorker'] },
+      include: ['browser.ts', 'worker.ts'],
+    }),
   )
+  for (const project of ['tsconfig.json', 'tsconfig.worker.json']) {
+    run(
+      process.execPath,
+      [resolve(repositoryRoot, 'node_modules/typescript/bin/tsc'), '--project', project],
+      consumerDirectory,
+      environment,
+    )
+  }
 
   const browserBytes = await assertPortableBundle('browser.ts', consumerDirectory, {
     rejectHdrInputs: true,
@@ -962,6 +1027,14 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
       /node_modules\/purejsimage\/dist\/browser-apng\.js$/u,
       /node_modules\/purejsimage\/dist\/placeholder\.js$/u,
       /node_modules\/purejsimage\/dist\/similarity\.js$/u,
+      /node_modules\/purejsimage\/dist\/streams\.js$/u,
+      /node_modules\/purejsimage\/dist\/drawing\.js$/u,
+      /node_modules\/purejsimage\/dist\/jpeg-metadata\.js$/u,
+      /node_modules\/purejsimage\/dist\/photo-metadata\.js$/u,
+      /node_modules\/purejsimage\/dist\/output\.js$/u,
+      /node_modules\/purejsimage\/dist\/statistics\.js$/u,
+      /node_modules\/purejsimage\/dist\/geometry\.js$/u,
+      /node_modules\/purejsimage\/dist\/filters\.js$/u,
       /node_modules\/purejsimage\/dist\/rgba\.js$/u,
       /node_modules\/purejsimage\/dist\/svg\/index\.js$/u,
     ],

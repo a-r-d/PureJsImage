@@ -1,6 +1,7 @@
 import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
 import type { ImageResizeAccelerator } from './accelerator.ts'
+import type { AnimationSelection } from './animation-options.ts'
 import type {
   CodecRegistry,
   EncodeRequest,
@@ -10,14 +11,15 @@ import type {
   ImageEncoder,
 } from './codec.ts'
 import { grayscalePixelBlocks, modulatePixelBlocks } from './color-filters.ts'
-import { compositePixelBlocks } from './composite.ts'
+import { compositePixelBlocks, type OverlayCache } from './composite.ts'
 import { convertedPixelColorSemantics, convertPixelBlocks, rawFormats } from './convert.ts'
 import { cropPixelBlocks } from './crop.ts'
 import { plannedDecodeScale } from './decode-scale.ts'
+import { displayByteBlocks } from './display-bytes.ts'
 import { ImageError, invalidInput, unsupportedOperation } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
 import type { ImageLimits } from './limits.ts'
-import { validateImageDimensions } from './limits.ts'
+import { validateAnimationPixels, validateImageDimensions } from './limits.ts'
 import { applyLutPixelBlocks } from './lut.ts'
 import { normalizeExifOrientation } from './metadata.ts'
 import {
@@ -34,6 +36,8 @@ import {
   type PipelineOperation,
   planJpegCoefficients,
   type RowFilterOperation,
+  validateCrop,
+  warpSize,
 } from './pipeline.ts'
 import {
   filterPixelRows,
@@ -45,9 +49,10 @@ import {
   pixelStorage,
 } from './pixel.ts'
 import {
+  checkTransformPixelFormat,
   describePrecisionExecution,
+  hasFullRangeBytes,
   negotiateEncoderOptions,
-  transformAcceptsPixelFormat,
 } from './precision-plan.ts'
 import { RawOutput } from './raw-output.ts'
 import { createResizeTransform, resizedPixelColorSemantics } from './resize.ts'
@@ -60,6 +65,7 @@ import { drainSourceEvidenceDependencies, type ImageSource } from './source.ts'
 export { RawOutput }
 
 export interface ExecutionContext {
+  readonly animation?: AnimationSelection
   readonly resizeAccelerator?: ImageResizeAccelerator
   readonly threads?: number
   readonly source: ImageSource
@@ -120,9 +126,11 @@ export const selectDecodeScaleDenominator = (
   scaledDecode: boolean,
 ): DecodeScaleDenominator => {
   const firstStage = stages[0]
+  // A cover crop can have a small output box while still needing full-resolution pixels.
   if (
     !scaledDecode ||
     firstStage?.type !== 'resize' ||
+    firstStage.withoutReduction ||
     firstStage.kernel === 'nearest' ||
     firstStage.colorSpace === 'linear-light'
   )
@@ -161,6 +169,7 @@ export const planOutput = (
   inputFormat: string,
   operations: readonly PipelineOperation[],
   sourceOrientation: ExifOrientation,
+  fullRangeBytes = false,
 ): OutputPlan => {
   let decoderRegion: Region = { x: 0, y: 0, width, height }
   let format = inputFormat
@@ -170,13 +179,17 @@ export const planOutput = (
   const stages: PipelineOperation[] = []
 
   for (const operation of operations) {
-    if (operation.type === 'keepExif' || operation.type === 'keepIcc') continue
-    if (operation.type === 'encode') {
+    const { type } = operation
+    if (type === 'keepExif' || type === 'keepIcc') continue
+    if (type === 'encode') {
       format = operation.format
       options = operation.options
       continue
     }
-    if (operation.type === 'window') {
+    // A byte no-op must not defeat crop pushdown or scaled decoding after autoOrient.
+    if (type === 'to8Bit' && fullRangeBytes) continue
+    if (type === 'convertPixelFormat') fullRangeBytes = false
+    if (type === 'window') {
       if (window) throw unsupportedOperation('Multiple window stages are not supported')
       if (stages.length > 0) {
         throw unsupportedOperation(
@@ -184,12 +197,12 @@ export const planOutput = (
         )
       }
       window = operation
-    } else if (operation.type === 'autoOrient') {
+    } else if (type === 'autoOrient') {
       if (autoOrientSeen)
         throw unsupportedOperation('Multiple auto-orient stages are not supported')
       autoOrientSeen = true
       if (sourceOrientation !== 1) stages.push(operation)
-    } else if (operation.type === 'crop' && stages.length === 0) {
+    } else if (type === 'crop' && stages.every((stage) => stage.type === 'to8Bit')) {
       validateCrop(decoderRegion.width, decoderRegion.height, operation)
       decoderRegion = {
         x: decoderRegion.x + operation.x,
@@ -265,18 +278,6 @@ const moveResizesBeforeOrientation = (
       position -= 1
     }
     stages[position] = resize
-  }
-}
-
-const validateCrop = (
-  width: number,
-  height: number,
-  operation: Extract<PipelineOperation, { type: 'crop' }>,
-): void => {
-  if (operation.x + operation.width > width || operation.y + operation.height > height) {
-    throw invalidInput(
-      `Crop ${operation.x},${operation.y} ${operation.width}x${operation.height} exceeds ${width}x${height}`,
-    )
   }
 }
 
@@ -414,6 +415,7 @@ const applyRowFilter = (
   operation: RowFilterOperation,
   context: ExecutionContext,
   options: PipelineExecutionOptions,
+  overlays?: OverlayCache,
 ): AsyncIterable<PixelBlock> => {
   if ('render' in operation) {
     const mask = operation.render(width, height, context.limits, format)
@@ -423,7 +425,7 @@ const applyRowFilter = (
           width,
           height,
           format,
-          0,
+          mask.radius ?? 0,
           mask.filter,
           options.signal,
           mask.top,
@@ -433,18 +435,43 @@ const applyRowFilter = (
   }
   switch (operation.type) {
     case 'composite':
-      return compositePixelBlocks(blocks, width, height, format, operation, context, options)
+      return compositePixelBlocks(
+        blocks,
+        width,
+        height,
+        format,
+        operation,
+        context,
+        options,
+        overlays,
+      )
     case 'sharpen':
     case 'blur':
       return gaussianPixelBlocks(blocks, width, height, format, operation.options, options.signal)
+    case 'extractChannel':
     case 'grayscale':
-      return grayscalePixelBlocks(blocks, width, height, format, options.signal)
+      return grayscalePixelBlocks(
+        blocks,
+        width,
+        height,
+        format,
+        options.signal,
+        operation.type === 'extractChannel' ? operation.channel : undefined,
+      )
     case 'modulate':
       return modulatePixelBlocks(blocks, width, height, format, operation.options, options.signal)
   }
 }
 
-const notForAnimation = new Set(['keepExif', 'keepIcc', 'window', 'lut', 'convertPixelFormat'])
+const notForAnimation = new Set([
+  'warp',
+  'keepExif',
+  'keepIcc',
+  'to8Bit',
+  'window',
+  'lut',
+  'convertPixelFormat',
+])
 
 const unavailableCodecOperation = (format: string, operation: string) =>
   unsupportedOperation(`${format} ${operation} is not implemented`)
@@ -468,32 +495,60 @@ const executeAnimatedPipeline = async (
     if (!context.codec.createAnimationDecoder) {
       throw unavailableCodecOperation(context.codec.format, 'animation decoding')
     }
-    const decoder = await context.codec.createAnimationDecoder(context.source, context.limits, {
+    let decoder = await context.codec.createAnimationDecoder(context.source, context.limits, {
       ...abortOptions,
       tolerantDecoding: context.tolerantDecoding,
     })
+    if (context.animation) {
+      // Explicit frame controls opt a single still into the same timing and
+      // canvas budget as a single-frame GIF or WebP. Plain animated:true
+      // still uses the codec's ordinary still path when requested.
+      if (decoder.isStill)
+        validateAnimationPixels(decoder.width, decoder.height, decoder.frameCount, context.limits)
+      decoder = context.animation.apply(decoder)
+    }
     if (decoder.isStill) return false
     const output = planOutput(decoder.width, decoder.height, context.codec.format, operations, 1)
     const outputCodec = context.registry.get(output.format)
     if (!outputCodec?.createAnimationEncoder) {
-      if (decoder.frameCount === 1) return false
+      if (decoder.frameCount === 1 && !context.animation) return false
       throw unavailableCodecOperation(output.format, 'animation encoding')
     }
     for (const operation of operations) {
-      if (isRowFilter(operation) || notForAnimation.has(operation.type)) {
+      if (notForAnimation.has(operation.type)) {
         throw unsupportedOperation(`${operation.type} is not supported for animated images`)
       }
     }
     const encoderSink = abortableSink(sink, signal)
+    // Each stage sees the same canvas on every frame. Reuse small, clipped logos
+    // within this render only. Larger overlays retain the single-frame lifetime.
+    const overlays: OverlayCache = {
+      remaining: Math.min(8 * 1024 * 1024, context.limits.maxDecodedBytes),
+      plans: new Map(),
+    }
     for await (const frame of decoder.frames(signal)) {
+      throwIfAborted(signal)
       const region = output.decoderRegion
       let blocks = frame.decode({ ...region, ...abortOptions })
       let { width, height } = region
       let pixelFormat = decoder.pixelFormat
       for (const operation of output.stages) {
-        if (!transformAcceptsPixelFormat(operation, pixelFormat))
-          throw unsupportedOperation(`${operation.type} does not support ${pixelFormat} pixels`)
-        if (operation.type === 'crop') {
+        checkTransformPixelFormat(operation, pixelFormat)
+        if (isRowFilter(operation)) {
+          if ('checkFormat' in operation) operation.checkFormat?.(pixelFormat)
+          blocks = applyRowFilter(
+            blocks,
+            width,
+            height,
+            pixelFormat,
+            operation,
+            context,
+            options,
+            overlays,
+          )
+          if (operation.type === 'grayscale' || operation.type === 'extractChannel')
+            pixelFormat = 'gray8'
+        } else if (operation.type === 'crop') {
           validateCrop(width, height, operation)
           blocks = cropPixelBlocks(blocks, width, height, pixelFormat, operation)
           width = operation.width
@@ -622,7 +677,7 @@ export const executePipeline = async (
       preserveIcc: icc !== undefined,
       ...(context.codec.format === 'jpeg' && {
         [plannedDecodeScale]: (width: number, height: number, canCrop = false) => {
-          jpegPlan = planOutput(width, height, 'jpeg', operations, sourceOrientation)
+          jpegPlan = planOutput(width, height, 'jpeg', operations, sourceOrientation, true)
           const { decoderRegion, stages } = jpegPlan
           // A cropped progressive JPEG must keep its original full-size samples.
           if (decoderRegion.width !== width || decoderRegion.height !== height) {
@@ -643,7 +698,14 @@ export const executePipeline = async (
     evidence?.operation({ operationId: 'decoder-open', phase: 'complete' })
     const plannedOutput =
       jpegPlan ??
-      planOutput(decoder.width, decoder.height, context.codec.format, operations, sourceOrientation)
+      planOutput(
+        decoder.width,
+        decoder.height,
+        context.codec.format,
+        operations,
+        sourceOrientation,
+        hasFullRangeBytes(decoder.pixelFormat, decoder.execution?.sampleBitDepths),
+      )
     const requestedRegion = plannedOutput.decoderRegion
     const isFullFrame =
       requestedRegion.x === 0 &&
@@ -785,11 +847,10 @@ export const executePipeline = async (
     }
     // Keep the still-image stage loop inline. Sharing it with animation slowed TIFF-to-JPEG.
     for (const operation of output.stages) {
-      if (operation.type === 'encode' || operation.type === 'window') continue
-      if (!transformAcceptsPixelFormat(operation, pixelFormat)) {
-        throw unsupportedOperation(`${operation.type} does not support ${pixelFormat} pixels`)
-      }
-      if (operation.type === 'resize') {
+      const { type } = operation
+      if (type === 'encode' || type === 'window') continue
+      checkTransformPixelFormat(operation, pixelFormat)
+      if (type === 'resize') {
         const resize = createResizeTransform(
           width,
           height,
@@ -815,31 +876,53 @@ export const executePipeline = async (
         pixelFormat = resize.pixelFormat
         colorSemantics = resizedPixelColorSemantics(colorSemantics, pixelFormat)
         blocks = resize.apply(blocks)
-      } else if (operation.type === 'convertPixelFormat') {
-        blocks = convertPixelBlocks(
+      } else if (type === 'to8Bit') {
+        const target = normalizedPixelFormat(pixelFormat)
+        const converted = displayByteBlocks(
           blocks,
+          width,
+          height,
           pixelFormat,
-          operation.options,
-          options,
+          target,
           sampleBitDepths,
+          abortOptions,
         )
+        if (converted !== blocks)
+          colorSemantics = convertedPixelColorSemantics(colorSemantics, target)
+        blocks = converted
+        pixelFormat = target
+        sampleBitDepths = undefined
+      } else if (type === 'convertPixelFormat') {
+        if (!operation.byteAlpha || operation.options.format !== pixelFormat)
+          blocks = convertPixelBlocks(
+            blocks,
+            pixelFormat,
+            operation.options,
+            options,
+            sampleBitDepths,
+            operation.byteAlpha,
+          )
         pixelFormat = operation.options.format
         sampleBitDepths = undefined
         colorSemantics = convertedPixelColorSemantics(colorSemantics, pixelFormat)
+      } else if (type === 'warp') {
+        const { warp } = operation
+        blocks = warp.plan(width, height, pixelFormat).apply(blocks, context.runtime, signal)
+        ;({ width, height } = warpSize(warp, width, height))
       } else if (isRowFilter(operation)) {
         blocks = applyRowFilter(blocks, width, height, pixelFormat, operation, context, options)
-        if (operation.type === 'grayscale') {
+        if (type === 'grayscale' || type === 'extractChannel') {
           pixelFormat = 'gray8'
           sampleBitDepths = undefined
           colorSemantics = convertedPixelColorSemantics(colorSemantics, pixelFormat)
         }
-      } else if (operation.type === 'lut') {
+      } else if (type === 'lut') {
         blocks = applyLutPixelBlocks(blocks, pixelFormat, operation.options, options)
         if (operation.options.format !== pixelFormat)
           colorSemantics = convertedPixelColorSemantics(colorSemantics, operation.options.format)
         pixelFormat = operation.options.format
         sampleBitDepths = undefined
-      } else if (operation.type === 'crop') {
+      } else if (type === 'crop') {
         validateCrop(width, height, operation)
         blocks = cropPixelBlocks(blocks, width, height, pixelFormat, operation)
         width = operation.width
@@ -863,8 +946,7 @@ export const executePipeline = async (
         }
         blocks = transform.apply(blocks)
       }
-      if (evidence !== undefined)
-        blocks = instrumentOperationBlocks(blocks, evidence, operation.type)
+      if (evidence !== undefined) blocks = instrumentOperationBlocks(blocks, evidence, type)
       throwIfAborted(signal)
       validateImageDimensions(
         width,

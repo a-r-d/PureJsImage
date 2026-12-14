@@ -6,6 +6,7 @@ import { pngCodec } from '../src/codec-entries/png.ts'
 import { explainImage } from '../src/explain.ts'
 import { createImageLibrary, ImageError, type TextOptions } from '../src/index.ts'
 import { defaultImageLimits } from '../src/limits.ts'
+import { blendMode } from '../src/rgba.ts'
 import { prepareText } from '../src/pipeline.ts'
 import { loadFont, loadFontAsync, measureText, type TextFont } from '../src/text/index.ts'
 import {
@@ -749,4 +750,12 @@ describe('fractional horizontal glyph placement', () => {
     expect(alpha(long, 50, 5)).toBe(0)
     expect(alpha(long, 51, 5)).toBe(255)
   })
+})
+
+it('multiplies glyph colors against the background', async () => {
+  const black = base(32, 36, [0, 0, 0, 255])
+  expect((await image('A', {}, black)).data).not.toEqual(readPng(black).data)
+  expect((await image('A', { blend: blendMode('multiply') }, black)).data).toEqual(
+    readPng(black).data,
+  )
 })

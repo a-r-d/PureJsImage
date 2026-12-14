@@ -17,9 +17,11 @@ import {
   type Region,
   selectDecodeScaleDenominator,
 } from './executor.ts'
+import { validateImageDimensions } from './limits.ts'
 import { pixelBytesPerPixel } from './pixel.ts'
 import {
   describePrecisionExecution,
+  hasFullRangeBytes,
   negotiateEncoderOptions,
   type PrecisionExecutionPlanDescription,
 } from './precision-plan.ts'
@@ -123,6 +125,7 @@ const explainImageInSession = async (
     context.codec.format,
     operations,
     sourceOrientation,
+    hasFullRangeBytes(decoder.pixelFormat, decoder.execution?.sampleBitDepths),
   )
   const requestedRegion = planned.decoderRegion
   const isFullFrame =
@@ -174,6 +177,10 @@ const explainImageInSession = async (
       : { encoderAcceptsColorSemantics: outputCodec.acceptsColorSemantics }),
     sourceOrientation,
   })
+  for (const stage of precision.stages) {
+    if (stage.operation === 'warp')
+      validateImageDimensions(stage.outputWidth, stage.outputHeight, 1, context.limits)
+  }
   const encoderOptions = negotiateEncoderOptions(
     decoder,
     outputCodec,
@@ -231,6 +238,7 @@ const explainImageInSession = async (
           (operation) =>
             operation.type === 'keepExif' ||
             operation.type === 'keepIcc' ||
+            (operation.type === 'to8Bit' && !planned.stages.includes(operation)) ||
             (operation.type === 'autoOrient' && sourceOrientation === 1),
         )
         .map((operation) => operation.type),

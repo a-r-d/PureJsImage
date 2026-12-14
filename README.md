@@ -375,6 +375,274 @@ raw label. This copies the label pixels once and skips the intermediate PNG.
 See the [RGBA helpers](https://purejsimage.com/api/#rgba) for mask channels,
 border trimming and visual comparisons.
 
+### Create a canvas and add a border
+
+The editing examples marked **development branch** require a source checkout
+after 0.23.0. Run `npm ci` and `npm run build` there. Save a Node example as
+`example.mjs` at the project root and run `node example.mjs`. For the published
+API, see the [0.23.0 reference](https://purejsimage.com/docs/v/0.23.0/api.md).
+
+On the development branch after 0.23.0, `images.create()` starts a solid or transparent
+RGBA8 image. This Node example creates a blue badge with a white border and rounded
+corners. In a browser, import `createImageLibrary` from `purejsimage/browser`.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { border } from 'purejsimage/geometry'
+import { roundedMask } from 'purejsimage/rgba'
+
+const images = createImageLibrary([pngCodec])
+const badge = images.create({ width: 96, height: 48, background: '#2255cc' })
+  .warp(border(4, '#ffffff'))
+  .composite(roundedMask({ radius: 12 }))
+const { data, info } = await badge.png().toBuffer({ resolveWithObject: true })
+console.log(info.width, info.height, info.size === data.byteLength) // 104 56 true
+```
+
+The default canvas is transparent black. Backgrounds accept `'transparent'`,
+`#RRGGBB` or `#RRGGBBAA`. The canvas stores one pixel and generates bands up to
+64 KiB or one wide row. Pixel and decoded byte limits still apply to the canvas.
+
+- `border(4, '#ffffff')` adds four white pixels on every side. The default color is black.
+- Import `extend` from `purejsimage/geometry` and use
+  `.warp(extend({ left: 8, bottom: 4, background: '#ff0000' }))` for individual edges.
+  Omitted edges add zero pixels. `extend(8)` adds eight transparent pixels all around.
+  A background extension produces RGBA8 and preserves existing alpha.
+- To fill from the image itself, set `extendWith` to `'copy'` for the nearest edge,
+  `'mirror'` for reflection or `'repeat'` for tiling. These keep the input format.
+  Solid and copied borders stream. Large reflections and vertical repeats can use
+  [temporary storage](#memory-and-optional-temporary-storage) under the same limits
+  as other warps. Set `maxMemoryBytes` to limit in-memory tile storage.
+- `roundedMask` multiplies alpha on the current canvas. It accepts a radius in
+  pixels or an object with `topLeft`, `topRight`, `bottomLeft` and `bottomRight`.
+  Omitted corners stay square. For a photo, use `.ensureAlpha()` before the mask.
+
+### Trim a background and export a channel
+
+These development branch helpers work on full-range `gray8`, `rgb8` and straight
+`rgba8` still images. This Node example removes a white border, keeps two pixels
+of padding and exports the remaining opacity as a grayscale PNG.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { trim } from 'purejsimage/smart-crop'
+
+const images = createImageLibrary([pngCodec])
+const logo = (await images.open('logo.png')).autoOrient()
+const cropped = await trim(logo, { background: '#ffffff', threshold: 8, padding: 2 })
+if (!cropped.empty) {
+  await cropped.image.ensureAlpha().extractChannel('alpha').png().toFile('mask.png')
+}
+```
+
+`trim` measures the pipeline in its current coordinates. The default background is
+the top left pixel. A pixel counts as content when alpha or any premultiplied RGB
+component differs by more than `threshold` (0 to 255, default 0). This ignores hidden
+RGB at zero alpha. The result includes the crop `region` and a lazy `image`. If every
+pixel matches, `empty` is true and the image keeps its dimensions. Keep the input
+available and unchanged for measurement and rendering. Each pass reads the pipeline
+once. For alpha-only trimming on the original input, use `trimTransparent`.
+
+| Method | Result |
+| --- | --- |
+| `.to8Bit()` | Convert a still to gray8, rgb8 or rgba8 for editing. Keeps existing alpha. Full-range 8-bit inputs pass through. |
+| `.ensureAlpha(0.5)` | Add half coverage if alpha is missing. The default is 1. Existing alpha stays unchanged. |
+| `.removeAlpha()` | Return RGB8, including hidden colors at zero alpha. |
+| `.flatten({ background: '#ffffff' })` | Blend over white and return RGB8. The default is black. |
+| `.extractChannel('red')` | Return one gray8 channel. Choose red, green, blue or alpha, or use a zero-based index. A missing channel raises an error. |
+
+For mixed 8-bit and 16-bit photos, use `image.to8Bit().ensureAlpha()` before
+applying a mask. This explicitly reduces precision on that branch. Keep the
+original `image` for native-depth output. The conversion uses the decoder’s
+display ranges when available. Otherwise it maps integer samples across their
+range and floating-point samples from 0 to 1. Use `window()` for a custom
+grayscale range or `convertPixelFormat()` to specify a float range.
+
+### Get encoded output details or a data URL
+
+On the development branch, `toBuffer()` still returns the bytes by default.
+Pass `{ resolveWithObject: true }` to get `{ data, info }` in Node or a browser.
+The library reads the encoded header in memory to report width, height, format,
+MIME type, channel count and size in bytes. The input is encoded once.
+
+For a small inline image, use the optional `purejsimage/output` helpers.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { toDataURL } from 'purejsimage/output'
+
+const images = createImageLibrary([pngCodec])
+const swatch = images.create({ width: 16, height: 16, background: '#289654' })
+const url = await toDataURL(swatch.png())
+console.log(url.startsWith('data:image/png;base64,')) // true
+```
+
+Use `toBase64(image)` from the same import for the text alone. Both functions
+accept `{ signal }` as a second argument. They encode chunks directly into text.
+The returned string holds about four characters per three bytes. Use `toSink()`
+for large files when you can send binary data.
+
+### Resize without enlarging small uploads and write a stream
+
+The examples in this section use the development branch after 0.23.0. This Node
+example writes a thumbnail to a writable stream and checks its byte count.
+
+```ts
+import { createWriteStream } from 'node:fs'
+import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { nodeSink } from 'purejsimage/streams/node'
+
+const images = createImageLibrary([jpegCodec])
+const photo = (await images.open('photo.jpg')).autoOrient()
+const thumb = photo.resize({
+  width: 480, height: 320, fit: 'cover', withoutEnlargement: 'clamp',
+}).jpeg({ quality: 82 })
+const info = await thumb.toSink(nodeSink(createWriteStream('preview.jpg')), {
+  resolveWithObject: true,
+})
+console.log(info.width, info.height, info.size)
+```
+
+- In a browser worker, `job.resize` accepts the same kernels, `withoutReduction`
+  and `withoutEnlargement` settings as `resize()`.
+- With `'clamp'`, a 96 × 64 input stays 96 × 64. For `cover` and `fill` each
+  requested dimension is capped at the available size. The older boolean
+  `withoutEnlargement: true` still produces the requested box for those fits.
+  With `contain`, the image can keep its size inside a padded canvas.
+- `withoutReduction: true` prevents downscaling. A `cover` crop can still remove
+  edges. A `contain` canvas can grow to hold the original pixels.
+- `toFile(path, { inferFormat: true })` selects a registered encoder from the
+  extension. An explicit encoder takes precedence. By default the path has no
+  effect on the format. Use a fresh destination path. For Node file inputs,
+  `toFile` rejects the same file, including hard links and symbolic links.
+  An interrupted write can remove a partially written destination.
+- Both `toFile` and `toSink` return `undefined` by default. Pass
+  `{ resolveWithObject: true }` for planned width and height, format, MIME type
+  and bytes sent to the sink. A downstream sink that edits the file can change
+  its length. Use `toBuffer` for channel information from the encoded header.
+
+In Node, import `nodeSource` and `nodeSink` from `purejsimage/streams/node`.
+In a browser, import `streamSource`, `responseSource` and `webSink` from
+`purejsimage/streams`. Use `await images.open(await nodeSource(readable))` or
+`await images.open(await streamSource(readableStream))`. For a successful fetch
+response use `await responseSource(response, { maxInputBytes, signal })`.
+The helper also accepts a trusted URL and disables redirects when it fetches.
+Validate any user-supplied URL against your own allowlist before fetching.
+
+Readers finish ingesting the encoded file before decoding. They retain it in
+64 KiB pages for random access and reject inputs over `maxInputBytes` (32 MiB
+by default). Use a file path or an HTTP range source for larger inputs. Writers
+wait for each write before accepting another chunk and close or abort the
+destination. Pass `{ signal }` to `toSink` to cancel a blocked `nodeSink` or
+`webSink` write. For example, `await photo.png().toSink(webSink(writable), { signal })`.
+Use the adapter's own `{ signal }` option when writing to it directly. A split
+input stream can have another reader. Cancelling your branch leaves that reader
+in control of its copy.
+
+### Draw a badge and place several overlays
+
+On the development branch, use `purejsimage/drawing` for filled rectangles,
+ellipses, polygons, lines and shadows. Coordinates start in the upper left.
+This example writes a 160 × 80 PNG in Node.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { cssColor, dropShadow, ellipse, rectangle } from 'purejsimage/drawing'
+import { layers } from 'purejsimage/rgba'
+
+const images = createImageLibrary([pngCodec])
+const badge = images.create({ width: 160, height: 80 })
+  .composite(layers([
+    { input: rectangle({ x: 8, y: 8, width: 140, height: 60 }, 'navy') },
+    { input: ellipse({ x: 20, y: 18, width: 40, height: 40 }, 'gold') },
+  ]))
+  .composite(dropShadow({ dx: 3, dy: 4, radius: 3, color: cssColor('#0006') }))
+await badge.png().toFile('badge.png')
+```
+
+- For encoded images and prepared layers, `image.composite([{ input: logoBytes,
+  left: 8, top: 8 }, { input: rawOverlay(pixels) }])` applies up to 64 overlays
+  in order. It uses the same stages and southeast default as individual calls.
+- For one pass over the base rows, use `layers` with up to 256 raw images or
+  prepared layers. Raw images default to the upper left and are copied once at
+  preparation. Use `{ input: pixels, tile: true }` for a repeated watermark.
+  Each tile needs one extra output-width row. Budget for the overlay pixels.
+- `{ input: pixels, operation: 'dest-in' }` keeps the base through a raw mask.
+  Porter-Duff operations use straight RGBA8 across the canvas, treating pixels
+  outside the positioned source as transparent. Color blends use `blend` instead.
+- `joinChannel(image, grayPixels)` from `purejsimage/rgba` adds or replaces alpha.
+  Use `joinChannel(redImage, [green, blue, alpha])` for equally sized gray8
+  planes. Omit alpha for RGB. `replaceChannel('red', plane)` is a layer.
+- `cssColor` accepts named CSS colors, short or long hex, RGB and HSL.
+  `boxShadow` draws a rectangular shadow. Apply `dropShadow` separately to
+  the current RGBA8 silhouette. Both use a box blur, radius 0 to 128. Leave
+  room for the shadow with `extend`. The silhouette blur rejects a row window
+  over 16 MiB or a radius plus vertical offset over 512 pixels.
+
+On the development branch, `path(d, color)` accepts SVG path commands
+`M L H V C Q Z` and their lowercase forms. Use a third argument for a centered
+stroke with butt caps and miter joins. The same stroke width works on
+`rectangle`, `ellipse` and `polygon`. Use two layers for both fill and stroke.
+Paths use the nonzero winding rule and buffer one clipped color row.
+A path can have up to 65,536 vertices, with a limit of 16,777,216 edge
+checks across rows before the four coverage samples per row.
+
+Use `linearGradient(from, to, stops)` or `radialGradient(center, radius, stops)`
+as a shape color. The points use canvas coordinates. Give 2 to 64 stops in
+ascending order, each with an `offset` from 0 to 1 and a CSS `color`.
+Pass the same gradient to `.text()` with the `gradient` option. Leave out
+`color` when using a text gradient. Text shadows and outlines use solid colors.
+
+For an existing straight RGBA8 bitmap, `floodFill(pixels, x, y, color, options)`
+from `purejsimage/rgba` fills connected neighbors in four directions in place.
+Supply a packed `0xRRGGBBAA` color. The default `tolerance` is zero per
+channel. The default `maxWorkingBytes` is 16 MiB for a visited bit per pixel
+and a span stack. A scratch limit error leaves the bitmap untouched.
+`colorDiff(first, second)` compares packed colors with Jimp's squared distance.
+It can exceed 1 when the alpha bytes differ.
+
+### Write JPEG credits and density
+
+On the development branch, import `jpegMetadataSink` from
+`purejsimage/jpeg-metadata`. Use
+`await photo.jpeg().toSink(jpegMetadataSink(sink, { dpi: 300, exif: { artist: 'A. Lee' } }))`
+with an ordinary JPEG encoder. Leave out `keepExif()` when setting EXIF or DPI.
+The helper writes a fresh directory with printable ASCII artist, copyright,
+software and description fields and optional orientation 1 to 8. Use
+`xmp` for a complete UTF-8 packet. Each must fit one APP1 segment.
+
+For an existing single JPEG, use `await writeJpegMetadata(bytes, sink, options)`
+from the same import. This copies compressed scans without decoding pixels.
+Omitted segments stay intact. Set `exif` or `xmp` to `null` to remove it.
+Replacing EXIF discards old tags. Include orientation if the pixels still
+depend on it. When changing DPI on a tagged file, replace or remove EXIF too.
+Compound files, extended XMP replacement and arbitrary EXIF merging are
+unsupported. Other application markers may contain private data.
+
+### Copy XMP between file formats
+
+On the development branch, `readXmp` and `writePhotoMetadata` from
+`purejsimage/photo-metadata` work on encoded single JPEG, still PNG and still
+WebP files. For example, use `const xmp = await readXmp(jpegBytes)` and
+`if (xmp) await writePhotoMetadata(webpBytes, sink, { xmp })`. A packet may
+include location or personal data. Only copy it when appropriate for the recipient.
+
+Pass `exif` to write a fresh directory with the same selected fields as the JPEG
+helper above. Omitted tags in that directory are lost. Setting `xmp` or
+`exif` to `null` removes that segment. Omitting either option keeps that segment.
+The helper copies encoded pixels to the sink and closes it. Keep the encoded
+input available until the write finishes.
+
+The packet must fit a single standard JPEG APP1 segment. PNG output uses
+uncompressed iTXt. Reading compressed PNG text requires `DecompressionStream`
+and accepts up to 128 KiB of compressed input. The helper treats XMP as UTF-8
+text and does not parse or update the XML.
+
 ### Find near-duplicate photos
 
 Use `perceptualHash` to rank possible matches
@@ -422,6 +690,10 @@ The encoder gets fresh EXIF with only the selected tags. If none are present,
 it gets no EXIF. Calling `keepExif()` cannot restore other tags. Check the
 credit text itself before sharing it. ICC preservation is a separate choice.
 
+On the development branch, `decodeBlurHash(hash, width, height, punch)`
+from `purejsimage/placeholder` returns opaque RGBA8 pixels. The default
+`punch` is 1. Request up to 4,096 pixels per side and 1,048,576 pixels total.
+
 ### Pick a crop or trim transparent borders
 
 Use `resize({ width: 400, height: 400, fit: "cover", position: { x: 0.8, y: 0.2 } })`
@@ -447,6 +719,18 @@ Start with an open still image or one selected frame, before applying transforms
 Both helpers return a source-pixel `region` and an oriented `image` ready to encode.
 Pass a `signal` to cancel planning. Pass it again when writing to cancel that step.
 
+On the development branch, choose `position: 'entropy'` in `smartCrop` to
+favor a crop with a diverse range of brightness values. It slides a luma
+histogram over the oriented preview and breaks ties toward the center.
+For `trim`, specify `preserve: ['top', 'left']` to leave those edges intact.
+The other two edges still use the requested padding and threshold.
+
+Resize also accepts `kernel: 'cubic'` (Catmull-Rom, alias `'bicubic'`),
+`'mitchell'` and `'lanczos2'`. The default remains `'lanczos3'`. To clip a
+rotation to the original size, use `.warp(rotateFixed(30))` with
+`rotateFixed` from `purejsimage/geometry`. Angles are clockwise in degrees.
+The warp storage settings below apply.
+
 By default, `smartCrop` scores contrast and color on an oriented preview up to
 128 pixels per side. It can miss the subject. Pass an explicit `position` to
 skip the preview. JPEG can use reduced decoding for the preview. Other codecs
@@ -459,7 +743,8 @@ source pixel as a 1 × 1 crop. Check `empty` before writing.
 
 ### Make several sizes from one upload
 
-Use `variants` with a still image to write JPEG, WebP or PNG files. Each name
+Use `variants` with a still image to write JPEG, WebP or PNG files.
+The development branch also accepts `format: 'avif'` with the AVIF codec registered. Each name
 takes resize settings, a format and optional encoder options. Register each
 input and output codec with the library.
 
@@ -573,7 +858,211 @@ await (await images.open("input.jpg"))
   .toFile("output.jpg");
 ```
 
+Import `blendMode` from `purejsimage/rgba`. To darken a photo with a watermark,
+use `.composite(watermark, { blend: blendMode('multiply') })`.
+For a lighter result, use `screen`. Omit `blend` for ordinary source-over. Other choices are `overlay`,
+`darken`, `lighten`, `color-dodge`, `color-burn`, `hard-light`, `soft-light`, `difference`
+and `exclusion`. These modes work with encoded images, raw overlays and text.
+They blend overlapping colors in encoded byte space. Masks change alpha only.
+
+### Warp an image
+
+On the development branch, import transforms from `purejsimage/geometry` in Node or a browser.
+This Node example moves a mask one pixel right and leaves the new left edge black.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { affine } from 'purejsimage/geometry'
+
+const images = createImageLibrary([])
+const mask = images.fromRaw(Uint8Array.of(10, 20, 30), { width: 3, height: 1, format: 'gray8' })
+const shift = affine([1, 0, 0, 1], { dx: 1, interpolation: 'nearest' })
+console.log([...(await mask.warp(shift).toRaw()).data]) // [0, 10, 20]
+```
+
+Use `.warp()` on still images with full-range `gray8`, `rgb8` or straight `rgba8` pixels.
+Transforms keep the input format and canvas. Set `width` or `height` to change the canvas.
+Integer coordinates mark pixel centers, starting at the top left. Content outside the canvas
+is clipped. Bilinear sampling weights colors by alpha. Choose `nearest` for masks and labels.
+The default background is transparent black on RGBA and black on gray or RGB.
+Use `background: 'extend'` to repeat edge pixels, or give a `#rrggbb` or `#rrggbbaa` color.
+On gray or RGB, translucent backgrounds are composited over black.
+
+| Transform | Coordinates and options |
+| --- | --- |
+| `affine([a, b, c, d], { dx, dy })` | Map a source pixel to `(a*x + b*y + dx, c*x + d*y + dy)`. Translation defaults to zero. The matrix must be invertible. |
+| `skew({ x: 12, y: 0 })` | Shear about the top-left pixel by angles in degrees, strictly between -90 and 90. Use `dx` or `dy` to reposition the result. |
+| `fisheye({ strength: 0.6 })` | Magnify the center or pinch it with a negative strength. Range -0.5 to 1. Set `centerX`, `centerY` and `radius` in pixels. The default circle is centered and spans the shorter canvas dimension. Pixels outside it stay in place. |
+| `displace(map, { x: 10, y: 0 })` | Shift by up to `x` and `y` pixels. Red and green control the two axes. Gray controls both. A value of 128 means no shift, 0 means full negative shift and 255 means full positive shift. |
+
+Supply a displacement map with `width`, `height`, `format` and `data` (a `Uint8Array`).
+Optional `stride` counts bytes per row. The transform copies up to 8 MiB of map samples
+(one byte per gray pixel or two per RGB or RGBA pixel). A smaller map works too.
+Nearest-neighbor sampling stretches the map to the output canvas.
+
+Forward transforms that need at most 256 source rows and 8 MiB of row data stream directly.
+For reverse traversal and wider windows, the transform stores a copy of the source padded to
+32 × 32 tiles. It writes one band of 32 rows at a time and reads through a cache of at most
+256 KiB. The output block holds up to 64 KiB or one wide row. The `maxMemoryBytes` option
+limits the in-memory tile store per transform, separate from scratch space, maps and output.
+The default is 64 MiB. Set it to zero to require external storage for tiled transforms.
+Node uses memory unless you [enable temporary files](#memory-and-optional-temporary-storage).
+Browsers cap the memory store at 64 MiB and try IndexedDB above the limit. External storage
+can reduce process RSS and adds I/O. If neither backing store fits, the operation fails.
+Use a streaming output sink to avoid collecting the result in memory.
+
+### Clean up a scan or mask
+
+On the development branch, use `purejsimage/filters` in Node or a browser.
+Save a scan with dark text on white paper as `scan.png`. This Node example removes
+isolated specks, thickens dark strokes by one pixel and writes `clean.png`.
+For a 16-bit scan, `to8Bit()` converts this copy to 8-bit values before filtering.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { dilate, median, threshold } from 'purejsimage/filters'
+
+const images = createImageLibrary([pngCodec])
+const scan = await images.open('scan.png')
+await scan
+  .to8Bit()
+  .grayscale()
+  .filter(median(3))
+  .filter(threshold(128))
+  .filter(dilate({ foreground: 'dark' }))
+  .png()
+  .toFile('clean.png')
+```
+
+Filters work on still images and animation frames with full-range
+`gray8`, `rgb8` or straight `rgba8` pixels. They keep the input dimensions and format.
+Each filter buffers at most 31 input rows plus an output block and row scratch space.
+Larger windows cost more CPU time. Repeated edge pixels fill missing neighbors.
+
+| Filter | Behavior |
+| --- | --- |
+| `median(size)` | Take the middle value per color channel. Use an odd side length from 1 to 31. The default is 3. |
+| `dilate(options)`, `erode(options)` | Grow or shrink light foreground in a square radius of 1 to 15 pixels. The default radius is 1. Set `foreground: 'dark'` to reverse polarity or `channel: 'alpha'` to change only RGBA coverage. |
+| `convolve({ width, height, kernel, scale, offset })` | Supply odd dimensions from 1 to 31 and a flat row-major array. Weights stay in the order given. Divide the weighted sum by `scale` (default `max(1, sum of weights)`), add `offset` (default 0), then round and clamp. |
+| `threshold(128)` | Map rounded Rec. 709 luma at or above the cutoff to white and lower values to black. Pass `{ grayscale: false }` as the second argument to compare channels separately. |
+| `sepia()`, `recomb(matrix)` | Tint RGB or RGBA pixels or mix channels using one matrix row per output channel. A 3 × 3 matrix keeps alpha. A 4 × 4 matrix requires RGBA and mixes all four channels. |
+
+Color filters operate on encoded samples, including hidden RGB at zero alpha. They keep
+alpha unless you request an opacity change, select alpha or supply a 4 × 4 matrix.
+See [filter migration notes](docs/jimp-parity.md#filters-on-the-development-branch)
+for a custom kernel and opening and closing examples.
+
+### Measure an image and choose a threshold
+
+On the development branch, `purejsimage/statistics` measures a still image after the
+operations you have applied. The helpers work in Node and browsers. They are not in
+the 0.23.0 release. This Node example turns a scan into a black and white mask.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { threshold } from 'purejsimage/filters'
+import { stats } from 'purejsimage/statistics'
+
+const images = createImageLibrary([pngCodec])
+const scan = (await images.open('scan.png')).grayscale()
+const report = await stats(scan)
+console.log(report.luma.mean, report.luma.histogram[255], report.otsuThreshold)
+await scan.filter(threshold(report.otsuThreshold)).png().toFile('mask.png')
+```
+
+Use full-range `gray8`, `rgb8` or straight `rgba8` pixels. Measure before selecting
+an encoder or requesting metadata preservation. Each call accepts an optional
+`signal` for cancellation.
+
+- `stats(image, { colors: 8 })` returns the dimensions, format, pixel count, opacity
+  flag, channel statistics, luma statistics, entropy in bits, sharpness, Otsu cutoff,
+  palette and dominant color. Each channel includes 256 histogram counts, the minimum
+  and maximum with their first coordinates, sum, sum of squares, mean and sample
+  standard deviation. Sharpness uses a four-neighbor Laplacian on rounded Rec. 709 luma.
+- `histogram(image)` returns the dimensions, format, channel counts in storage order
+  and luma counts. These counts include hidden RGB and any alpha channel.
+- `palette(image, { colors: 4 })` returns up to four `{ r, g, b, count }` entries in
+  decreasing order of frequency. Request 1 to 256 entries. The default is 8.
+  Colors with the same high four bits in each channel share a bucket. Each entry
+  gives its rounded mean color. Fully transparent pixels are skipped. Other pixels
+  count equally. `dominantColor(image)` returns the first entry or `null` if none remain.
+- `otsuThreshold(image)` returns the lowest cutoff that maximizes separation between
+  dark and light pixels. A single luma value gives a fallback of 128.
+  `const mask = await otsu(image)` applies that cutoff when you render the mask.
+  Values at the cutoff become white.
+- `const photo = await normalize(image, { lower: 1, upper: 99 })` stretches each
+  color channel between the selected percentiles. Defaults are 0 and 100.
+  Flat channels and alpha stay unchanged. Set `mode: 'luma'` to scale RGB together
+  using the luma range. Values outside the byte range are clipped.
+
+Import the helpers you need from `purejsimage/statistics`. Each measurement reads
+the pipeline once. `stats` uses fixed tables and three rows of luma. The palette
+table takes 128 KiB for RGB or RGBA and 512 bytes for gray. `normalize` and `otsu`
+read once to measure, then run the source and earlier operations again on render.
+Keep the source available and unchanged for both passes. This saves a full output
+bitmap at the cost of repeating that work. Decoders and earlier operations still
+have their own memory requirements.
+
+### Adjust color and opacity
+
+Use `adjust` from `purejsimage/filters` on the development branch to combine several
+changes in one row pass. This Node example lightens midtones, increases contrast
+and reduces each color channel to eight levels.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { adjust } from 'purejsimage/filters'
+
+const images = createImageLibrary([pngCodec])
+const photo = await images.open('photo.png')
+const effect = adjust({ gamma: 1.3, contrast: 0.1, posterize: 8 })
+await photo.filter(effect).png().toFile('poster.png')
+```
+
+`adjust` builds byte lookup tables in the order below. For a different order,
+chain individual filters such as `.filter(invert()).filter(gamma(2))`.
+
+| Filter | Behavior |
+| --- | --- |
+| `linear(gain, offset)` | Multiply by gain, add the offset (default 0), round and clamp. Supply a number or three RGB values for each option. Three values require RGB or RGBA. |
+| `gamma(value)` | Raise each normalized color sample to the power of `1 / value`. The value must be positive and defaults to 2.2. Values above 1 lighten midtones. |
+| `contrast(value)` | Use a value from -1 to 1. Zero preserves the original values. Positive values increase contrast around 127. |
+| `invert()` | Replace each color byte with 255 minus its value. |
+| `posterize(levels)` | Round to the nearest of 2 to 256 evenly spaced levels per color channel. |
+| `opacity(factor)`, `fade(amount)`, `opaque()` | Multiply alpha by a factor from 0 to 1, multiply by one minus the fade amount, or set alpha to 255. These require RGBA. Use `opacity: 'opaque'` in `adjust` for full coverage. |
+
+These additional helpers are available from `purejsimage/filters` on the
+development branch. Supply each row filter to `.filter()`.
+
+| Helper | Behavior |
+| --- | --- |
+| `tint('navy')` | Tint RGB or RGBA in Lab using an opaque CSS color. Taper the tint near black and white. |
+| `vibrance(0.4)` | Adjust muted RGB colors from -1 to 1. Keep the alpha channel. |
+| `orderedDither(4)` | Apply a 4 × 4 Bayer matrix with 2 to 256 levels per color channel. |
+| `grain({ seed: 7, amount: 12 })`, `noise(options)` | Add uniform noise shared across colors for grain, or per channel for noise. The unsigned 32-bit seed defaults to 1 and the amplitude defaults to 16 byte levels. The sequence restarts on each frame. |
+| `boolean(pixels, 'xor')` | Combine corresponding bytes, including alpha, with `'and'`, `'or'` or `'xor'` (`'eor'`). The filter copies the matching raw operand once. |
+
+Two helpers take an image directly. `unflatten(photo)` makes pure white
+transparent and preserves other alpha values. `bandbool(photo, 'or')`
+combines channels into a single gray8 channel, including alpha in the calculation.
+
 ### Add text
+
+On the development branch, `letterSpacing` adjusts glyph advances in pixels.
+For an outline and offset shadow, add `stroke: { width: 1, color: '#ffffff' }`
+and `shadow: { dx: 2, dy: 2, color: '#00000080' }` to the text options. The
+stroke and shadow extend beyond the measured text box. Stroke widths are 1 to
+16 pixels. Large effects can exceed the text work limit.
+
+For BMFont assets, import `loadBitmapFont` from `purejsimage/text`. Pass the
+XML or ASCII descriptor string and an array of decoded gray8 or RGBA8 pages
+in page ID order. For example, `loadBitmapFont(descriptor, [page])` uses a
+single page. The loader retains up to 16 MiB of gray or alpha coverage.
+Choose the ink with `color`. Set `size` to the original font size for native
+spacing. Binary descriptors, packed channels and multicolor glyphs are unsupported.
 
 Load a TrueType (.ttf) or OpenType (.otf) font once and reuse it across images. Supply your own font as a
 `Uint8Array` or `ArrayBuffer`. In a browser, use `await file.arrayBuffer()` or
@@ -674,8 +1163,13 @@ Use solid fills, rectangles, circles, ellipses, polygons and paths with
 `M L H V C Q Z` commands or their lowercase forms. Groups can transform
 shapes. For a horizontal label, pass `{ font }` from
 [`loadFont()`](#add-text). Text accepts translation and uniform positive
-scaling. The helper rejects strokes, gradients, CSS, scripts and external
-resources. It allocates a full RGBA8 canvas. Input is limited to 1 MiB
+scaling. On the development branch shapes also support strokes, including
+`line` elements, with butt caps and miter joins under uniform scaling.
+Define local `linearGradient` or centered `radialGradient` paints in `defs`
+before using `fill="url(#name)"` or `stroke="url(#name)"`. Use an axis-aligned
+positive scale with bounding-box coordinates, or specify every coordinate
+numerically for `gradientUnits="userSpaceOnUse"`. Text needs a solid fill.
+The helper rejects stylesheets, scripts and external resources. It allocates a full RGBA8 canvas. Input is limited to 1 MiB
 and output to 16,777,216 pixels and 65,536 pixels per side.
 
 ### In a browser
@@ -876,6 +1370,45 @@ const favicon = await (await images.open(logo)).ico({ sizes: [16, 32, 48] }).toB
 - `ico()` writes one entry per size, up to 256. Sizes below 256 are 32-bit BMP entries for older
   readers, and 256 is a PNG entry.
 
+### Edit a range of animation frames
+
+On the development branch, apply row filters, overlays and text to each
+selected frame of an 8-bit APNG, GIF or animated WebP. This example takes
+frames 2 through 5, applies a gradient bar and sets the delay to 100 ms.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { gifCodec } from 'purejsimage/codecs/gif'
+import { webpCodec } from 'purejsimage/codecs/webp'
+import { linearGradient, rectangle } from 'purejsimage/drawing'
+import { vibrance } from 'purejsimage/filters'
+
+const images = createImageLibrary([gifCodec, webpCodec])
+const clip = await images.open('clip.gif', {
+  animated: true, frameRange: { start: 2, count: 4 }, delayMs: 100,
+})
+const paint = linearGradient({ x: 0, y: 0 }, { x: 320, y: 0 }, [
+  { offset: 0, color: 'navy' }, { offset: 1, color: 'cyan' },
+])
+await clip.resize({ width: 320, kernel: 'cubic' })
+  .filter(vibrance(0.25))
+  .composite(rectangle({ x: 0, y: 0, width: 320, height: 6 }, paint))
+  .webp({ lossless: true }).toFile('excerpt.webp')
+```
+
+Frame numbering starts at zero. An explicit range or delay treats a still PNG
+as one frame, subject to `maxAnimationPixels`. With only `animated: true`, a
+still PNG keeps its usual still output. Omit `count` to continue through the final
+frame. Omit `delayMs` to retain timing, or supply one integer from 0 to
+655,350 per selected frame. GIF rounds to 10 ms steps. Earlier frames may
+need decoding to reconstruct the selected canvas. Source limits still apply
+to the entire animation. Use `frame` alone for a still output.
+
+Filters run one frame at a time. A render reuses up to 8 MiB of clipped
+encoded overlays, also capped by `maxDecodedBytes`. Larger overlays are decoded
+again. The decoder and encoder still need their own frame storage. Warps, LUTs,
+pixel format conversions and metadata preservation require a still image.
+
 ### Assemble an APNG from pixels
 
 The APNG encoder accepts a sync or async iterable of full RGBA8 frames.
@@ -918,7 +1451,8 @@ The opt-in path stores about one padded decoded frame under `os.tmpdir()`. In th
 and increased median runtime from 654.72 ms to 820.48 ms. A `tmpfs` still consumes host memory even
 though its pages are outside process RSS. PureJsImage probes file creation, writing, reading, and
 truncation before consuming image rows. Failed setup or later file writes, including `ENOSPC`, move
-the spool to chunked memory and preserve output. An error that prevents recovery of bytes already
+the spool to chunked memory and preserve output. For `.warp()`, this fallback must fit
+`maxMemoryBytes`. An error that prevents recovery of bytes already
 written to the file is reported as a structured `ImageError`.
 
 ## Gain-map HDR images
@@ -1157,15 +1691,15 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Common web codecs | 823.4 KiB | 312.9 KiB | 256.4 KiB |
-| All stable codecs | 1618.9 KiB | 577.4 KiB | 461.7 KiB |
-| Scientific platform | 227.5 KiB | 70.5 KiB | 59.8 KiB |
+| Core API | 27.5 KiB | 10.4 KiB | 9.4 KiB |
+| Common web codecs | 825.6 KiB | 315.2 KiB | 258.3 KiB |
+| All stable codecs | 1620.9 KiB | 579.7 KiB | 464.5 KiB |
+| Scientific platform | 228.5 KiB | 72.5 KiB | 61.7 KiB |
 | All scientific readers | 1318.1 KiB | 390.5 KiB | 312.6 KiB |
 | Geo raster platform | 138.9 KiB | 37.8 KiB | 32.3 KiB |
-| All Geo readers | 654.4 KiB | 202.6 KiB | 165.5 KiB |
+| All Geo readers | 654.5 KiB | 202.6 KiB | 165.4 KiB |
 
-The extracted npm package is 11.0 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 11.3 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -1176,10 +1710,10 @@ Generated for purejsimage 0.23.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 823.4 KiB | 312.9 KiB | 256.4 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1618.9 KiB | 577.4 KiB | 461.7 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 227.5 KiB | 70.5 KiB | 59.8 KiB |
+| Core API initial chunk | `purejsimage` | 27.5 KiB | 10.4 KiB | 9.4 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 825.6 KiB | 315.2 KiB | 258.3 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1620.9 KiB | 579.7 KiB | 464.5 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 228.5 KiB | 72.5 KiB | 61.7 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1318.1 KiB | 390.5 KiB | 312.6 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.

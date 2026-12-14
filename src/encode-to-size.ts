@@ -6,7 +6,7 @@ import { abortableSink, executePipeline } from './executor.ts'
 import type { Image } from './image-core.ts'
 import { createResizeOperation, type PipelineOperation } from './pipeline.ts'
 import { type PixelBlock, pixelBytesPerPixel } from './pixel.ts'
-import type { ImageSink } from './sink.ts'
+import { type ImageSink, sinkSignal } from './sink.ts'
 import { bindImageSourceSignal, withSourceSession } from './source.ts'
 
 export interface SizeTargetOptions extends AbortOptions {
@@ -141,6 +141,7 @@ const deliver = async (file: TrialSink, sink?: ImageSink, signal?: AbortSignal) 
     return data
   }
   try {
+    if (signal) sink[sinkSignal]?.(signal)
     for (const chunk of file.chunks) {
       await sink.write(chunk)
       throwIfAborted(signal)

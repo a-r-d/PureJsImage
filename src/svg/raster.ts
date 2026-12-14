@@ -1,8 +1,10 @@
 import { invalidInput, limitExceeded } from '../errors.ts'
+import type { Gradient } from '../gradient.ts'
 import type { Outline, WorkBudget } from '../text/outlines.ts'
 import { type Rect, rasterize } from '../text/raster.ts'
 
 type Contour = readonly { readonly x: number; readonly y: number }[]
+
 type Color = readonly [number, number, number, number]
 
 // Keep even nearly horizontal edges at a finite slope. This grid is much
@@ -18,15 +20,29 @@ export function composite(
   width: number,
   clip: Rect,
   mask: Uint8Array,
-  [red, green, blue, alpha]: Color,
+  color: Color,
+  paint?: Gradient,
 ): void {
   // Straight-alpha source over. Keep coverage times opacity unrounded until
   // after compositing, including over a translucent destination.
+  let [red, green, blue, alpha] = color
+  const rgba = paint ? new Uint8Array(clip.width * 4) : undefined
   let source = 0
   for (let row = 0; row < clip.height; row++) {
+    if (paint && rgba) {
+      rgba.fill(color[3])
+      paint.paint(rgba, clip.left, clip.top + row)
+    }
     let dst = ((clip.top + row) * width + clip.left) * 4
     const end = source + clip.width
     for (; source < end; source++, dst += 4) {
+      if (rgba) {
+        const p = (source + clip.width - end) * 4
+        red = Number(rgba[p])
+        green = Number(rgba[p + 1])
+        blue = Number(rgba[p + 2])
+        alpha = Number(rgba[p + 3])
+      }
       const opacity = (mask[source] ?? 0) * alpha
       if (!opacity) continue
       const behind = (target[dst + 3] ?? 0) * (65025 - opacity)
@@ -77,7 +93,7 @@ export function createSvgRaster(
   if (width > 65536 || height > 65536 || width * height > 16 * 1024 * 1024)
     throw limitExceeded('SVG canvas limit exceeded')
 
-  return (contours: readonly Contour[], color: Color): void => {
+  return (contours: readonly Contour[], color: Color, paint?: Gradient): void => {
     budget.spend(contours.length + 1)
     let length = 0
     for (const contour of contours) {
@@ -129,6 +145,6 @@ export function createSvgRaster(
     const clip = { left, top, width: right - left, height: bottom - top }
     // Pay for blending separately. rasterize charges mask, edges, crossings and spans.
     budget.spend(clip.width * clip.height)
-    composite(target, width, clip, rasterize(outline, 1, clip, budget), color)
+    composite(target, width, clip, rasterize(outline, 1, clip, budget), color, paint)
   }
 }

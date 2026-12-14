@@ -8,7 +8,7 @@ import {
 import { invalidInput, unsupportedOperation } from './errors.ts'
 import { type ImageLimits, validateImageDimensions } from './limits.ts'
 import { orderedPixelBlocks, type PixelBlock, type PixelFormat, pixelStorage } from './pixel.ts'
-import { swapSampleBytes } from './raw-input.ts'
+import { swapSampleBytes } from './sample-bytes.ts'
 
 export type RawPixels = {
   readonly width: number
@@ -27,8 +27,9 @@ export class RawOutput {
   result?: RawPixels
   readonly format: 'rgba8' | undefined
 
-  constructor(format?: 'rgba8') {
+  constructor(format?: 'rgba8', consume?: RawOutput['collect']) {
     this.format = format
+    if (consume) this.collect = consume
   }
 
   async collect(

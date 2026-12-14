@@ -1,4 +1,5 @@
 ---
+import { docsVersion, methodById, versionPath } from '../data/docs/catalog.ts'
 import ApiMethod from '../components/ApiMethod.astro'
 import RecipeCode from '../components/RecipeCode.astro'
 import SiteLayout from '../layouts/SiteLayout.astro'
@@ -109,6 +110,7 @@ try {
           <p>Register the <a href="#codec-imports">codecs</a> for your input and output, then call <a href="#open"><code>open()</code></a>. For phone photos, call <a href="#auto-orient"><code>autoOrient()</code></a> before <a href="#resize"><code>resize()</code></a>. Finish with <a href="#jpeg"><code>jpeg()</code></a> and <a href="#to-uint8-array"><code>toUint8Array()</code></a> to get the bytes.</p>
           <nav aria-label="Common image tasks">
             <ul class="api-tasks">
+              <li><a href="#editing">Try unreleased editing and output methods</a></li>
               <li><a href="#metadata">Check dimensions and metadata</a></li>
               <li><a href="#smart-crop">Crop around a subject</a></li>
               <li><a href="#resize-options">Choose a resize mode</a></li>
@@ -198,6 +200,104 @@ try {
   codecs: [...allCodecs, experimentalHeicCodec],
 &#125;)</code></pre></div>
           <div class="callout warning"><strong>Experimental and opt-in.</strong> HEIC commonly contains HEVC/H.265 image data that may be subject to third-party patent rights. PureJsImage's MIT license covers this implementation's copyright and grants no third-party patent rights. Users and distributors are responsible for determining whether their use requires additional licenses, particularly for commercial products, services, or high-volume distribution. The codec is shipped in the package but is never loaded by the root entry, <code>allCodecs</code>, or the default browser demo. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/heif-codec-support.md" target="_blank" rel="noreferrer">experimental HEIF/HEIC contract</a>.</div>
+        </section>
+
+        <section id="editing" data-search-item>
+          <h2>Unreleased editing and output methods</h2>
+          <p>Use a source checkout containing these changes. For the published package, see the <a href={`${versionPath}api.md`}>{docsVersion} API reference</a>.</p>
+          <p>See the new options for <a href="/docs/api/open/#unreleased">animation frames</a>, <a href="/docs/api/resize/#unreleased">resize kernels and size bounds</a>, <a href="/docs/api/smart-crop/#unreleased">entropy cropping</a>, <a href="/docs/api/composite/#unreleased">overlays</a>, <a href="/docs/api/text/#unreleased">text</a>, <a href="/docs/api/rasterize-svg/#unreleased">SVG</a>, <a href="/docs/api/to-buffer/#unreleased">encoded buffers</a>, <a href="/docs/api/to-sink/#unreleased">stream output</a> and <a href="/docs/api/to-file/#unreleased">file output</a>.</p>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="create">create()</ApiMethod>
+            <p>{methodById('create').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="filter">filter()</ApiMethod>
+            <p>{methodById('filter').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="adjust">adjust()</ApiMethod>
+            <p>{methodById('adjust').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="warp">warp()</ApiMethod>
+            <p>{methodById('warp').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="trim">trim()</ApiMethod>
+            <p>{methodById('trim').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="stats">stats()</ApiMethod>
+            <p>{methodById('stats').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="normalize">normalize()</ApiMethod>
+            <p>{methodById('normalize').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="otsu">otsu()</ApiMethod>
+            <p>{methodById('otsu').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="to-8-bit">to8Bit()</ApiMethod>
+            <p>{methodById('to-8-bit').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="ensure-alpha">ensureAlpha()</ApiMethod>
+            <p>{methodById('ensure-alpha').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="remove-alpha">removeAlpha()</ApiMethod>
+            <p>{methodById('remove-alpha').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="flatten">flatten()</ApiMethod>
+            <p>{methodById('flatten').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="extract-channel">extractChannel()</ApiMethod>
+            <p>{methodById('extract-channel').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="layers">layers()</ApiMethod>
+            <p>{methodById('layers').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="linear-gradient">linearGradient()</ApiMethod>
+            <p>{methodById('linear-gradient').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="flood-fill">floodFill()</ApiMethod>
+            <p>{methodById('flood-fill').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="decode-blur-hash">decodeBlurHash()</ApiMethod>
+            <p>{methodById('decode-blur-hash').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="stream-source">streamSource()</ApiMethod>
+            <p>{methodById('stream-source').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="web-sink">webSink()</ApiMethod>
+            <p>{methodById('web-sink').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="node-sink">nodeSink()</ApiMethod>
+            <p>{methodById('node-sink').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="to-data-url">toDataURL()</ApiMethod>
+            <p>{methodById('to-data-url').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="write-photo-metadata">writePhotoMetadata()</ApiMethod>
+            <p>{methodById('write-photo-metadata').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="read-xmp">readXmp()</ApiMethod>
+            <p>{methodById('read-xmp').summary}</p>
+          </article>
         </section>
 
         <section id="raw-pixels" data-search-item>

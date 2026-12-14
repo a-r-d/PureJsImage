@@ -2,10 +2,10 @@ import type { ModulateOptions } from './pipeline.ts'
 import {
   filterPixelRows,
   orderedPixelBlocks,
-  pixelStorage,
   type PixelBlock,
   type PixelFormat,
   type PixelRowFilter,
+  pixelStorage,
 } from './pixel.ts'
 
 const redWeight = 0.2126
@@ -23,6 +23,7 @@ export const grayscalePixelBlocks = (
   height: number,
   format: PixelFormat,
   signal?: AbortSignal,
+  channel?: number,
 ): AsyncIterable<PixelBlock> => {
   if (format === 'gray8') return orderedPixelBlocks(blocks, width, height, format, signal)
   const channels = pixelStorage(format).channels
@@ -32,13 +33,18 @@ export const grayscalePixelBlocks = (
     height,
     format,
     0,
-    (_taps, { view }, { data }, offset) => {
-      for (let x = 0, i = 0; x < width; x++, i += channels) {
-        data[offset + x] = Math.round(
-          luma(view.getUint8(i), view.getUint8(i + 1), view.getUint8(i + 2)),
-        )
-      }
-    },
+    channel !== undefined
+      ? (_taps, { data: source }, { data }, offset) => {
+          for (let x = 0, i = channel; x < width; x++, i += channels)
+            data[offset + x] = Number(source[i])
+        }
+      : (_taps, { view }, { data }, offset) => {
+          for (let x = 0, i = 0; x < width; x++, i += channels) {
+            data[offset + x] = Math.round(
+              luma(view.getUint8(i), view.getUint8(i + 1), view.getUint8(i + 2)),
+            )
+          }
+        },
     signal,
     0,
     height,

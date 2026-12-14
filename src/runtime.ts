@@ -9,6 +9,8 @@ export interface TemporaryStore {
 export interface TemporaryStoreOptions {
   readonly expectedBytes: number
   readonly prefix: string
+  /** Hard cap on an in-memory fallback, including recovery after file failure. */
+  readonly maxMemoryBytes?: number
 }
 
 type DeflateWriteDone = (error?: Error | null) => void
