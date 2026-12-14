@@ -4,7 +4,7 @@ import { blogPosts } from '../docs-astro/src/data/blog.ts'
 const problems = [
   ['Why is my PNG background black?', '/blog/transparent-png-to-jpeg/'],
   ['Jimp out of memory', '/guides/migrate-from-jimp/'],
-  ['sharp linux-x64', '/blog/sharp-aws-lambda/'],
+  ['sharp lambda linux-x64', '/blog/sharp-aws-lambda/'],
   ['How do I reduce jpg size?', '/compress-image-before-upload/'],
   ['sideways iPhone photos', '/blog/sideways-phone-photos/'],
   ['Jimp Unsupported MIME type: image/webp', '/guides/jimp-webp/'],
@@ -42,7 +42,14 @@ test('searches the full task list and opens a migration guide on a phone', async
   await search.fill('JP2')
   await expect(results).toHaveAttribute('href', '/codecs/')
   await search.fill('Vercel')
-  await expect(results).toHaveAttribute('href', '/guides/image-endpoints/')
+  await expect(results).toHaveCount(3)
+  await expect(results.first()).toHaveAttribute('href', '/guides/sharp-vercel/')
+  await expect(finder.locator('#tasks a[href="/guides/serverless-image-libraries/"]')).toBeVisible()
+  await expect(finder.locator('#tasks a[href="/guides/image-endpoints/"]')).toBeVisible()
+  await search.fill('sharp linux-x64')
+  await expect(results).toHaveCount(2)
+  await expect(results.first()).toHaveAttribute('href', '/blog/sharp-aws-lambda/')
+  await expect(results.last()).toHaveAttribute('href', '/guides/sharp-vercel/')
   await search.fill('React')
   await expect(results).toHaveAttribute('href', '/guides/react-image-upload/')
   await search.fill('EXIF fixtures')
@@ -68,10 +75,12 @@ test('searches the full task list and opens a migration guide on a phone', async
   await expect(results).toContainText([
     'Switch from Jimp',
     'Switch from Sharp',
+    'Fix Sharp on Vercel',
+    'Jimp vs Sharp vs PureJsImage',
     'Read and write WebP in Jimp',
     'Upgrade a Worker',
   ])
-  await results.filter({ hasText: 'Sharp' }).click()
+  await results.filter({ hasText: 'Switch from Sharp' }).click()
   await expect(page).toHaveURL(/\/guides\/migrate-from-sharp\/$/u)
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Sharp')
 })
@@ -222,10 +231,18 @@ test('finds solutions from symptoms, method names and limit options on a guide',
   // The task finder lists guides. Site search also finds individual fixes.
   const fixes = new Map([
     ['Jimp out of memory', '/troubleshooting/jimp-out-of-memory/'],
-    ['sharp linux-x64', '/troubleshooting/sharp-lambda-linux/'],
+    ['sharp lambda linux-x64', '/troubleshooting/sharp-lambda-linux/'],
+    [
+      'Could not load the "sharp" module using the linux-x64 runtime',
+      '/troubleshooting/sharp-linux-x64/',
+    ],
   ])
   for (const [query, href] of [
     ...problems,
+    ['sharp linux-x64', '/troubleshooting/sharp-linux-x64/'],
+    ['Sharp Vercel', '/guides/sharp-vercel/'],
+    ['Vercel 413', '/troubleshooting/vercel-413/'],
+    ['serverless functions', '/guides/serverless-image-libraries/'],
     ['HTTP 413', '/troubleshooting/http-413/'],
     ['1102', '/troubleshooting/worker-memory-limit/'],
     ['maxPixels', '/api/#limits'],
