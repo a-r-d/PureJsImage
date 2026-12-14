@@ -104,14 +104,13 @@ export class FileSource implements ImageSource {
   }
 
   async #sharedHandle(): Promise<import('node:fs/promises').FileHandle> {
-    if (!this.#handle) {
-      const { open } = await import('node:fs/promises')
-      this.#handle = open(this.path, 'r')
-    }
+    // Publish the pending open before yielding so concurrent readers share one descriptor.
+    this.#handle ??= import('node:fs/promises').then(({ open }) => open(this.path, 'r'))
+    const handle = this.#handle
     try {
-      return await this.#handle
+      return await handle
     } catch (error) {
-      this.#handle = undefined
+      if (this.#handle === handle) this.#handle = undefined
       throw error
     }
   }
