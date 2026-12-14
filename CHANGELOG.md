@@ -4,6 +4,11 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Convert a still WebP logo to PNG for React PDF while preserving transparency
+  with the [Node.js recipe](examples/recipes/webp-to-png.ts) (#60).
+
 ## [0.23.0] - 2026-12-13
 
 **FITS users upgrading from 0.22.0** should recompute measurements from the original
