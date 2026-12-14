@@ -1151,10 +1151,10 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
 | Core API | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Common web codecs | 823.2 KiB | 312.8 KiB | 255.9 KiB |
-| All stable codecs | 1619.0 KiB | 577.4 KiB | 461.8 KiB |
+| Common web codecs | 823.2 KiB | 312.8 KiB | 255.8 KiB |
+| All stable codecs | 1619.0 KiB | 577.5 KiB | 461.8 KiB |
 | Scientific platform | 227.5 KiB | 69.8 KiB | 59.0 KiB |
-| All scientific readers | 1317.8 KiB | 390.5 KiB | 312.4 KiB |
+| All scientific readers | 1317.9 KiB | 390.6 KiB | 312.1 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
 | All Geo readers | 653.7 KiB | 202.3 KiB | 165.1 KiB |
 
@@ -1170,10 +1170,10 @@ Generated for purejsimage 0.22.0. Use these imports to select an entry point; th
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 823.2 KiB | 312.8 KiB | 255.9 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1619.0 KiB | 577.4 KiB | 461.8 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 823.2 KiB | 312.8 KiB | 255.8 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1619.0 KiB | 577.5 KiB | 461.8 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 227.5 KiB | 69.8 KiB | 59.0 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1317.8 KiB | 390.5 KiB | 312.4 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1317.9 KiB | 390.6 KiB | 312.1 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
@@ -1298,6 +1298,7 @@ Thank you to everyone who has contributed to PureJsImage!
   <a href="https://github.com/flaviomartil"><img src="https://avatars.githubusercontent.com/u/60192455?s=128&amp;v=4" width="64" height="64" alt="@flaviomartil" title="@flaviomartil"></a>
   <a href="https://github.com/Fepo-404"><img src="https://avatars.githubusercontent.com/u/258605098?s=128&amp;v=4" width="64" height="64" alt="@Fepo-404" title="@Fepo-404"></a>
   <a href="https://github.com/amirplop"><img src="https://avatars.githubusercontent.com/u/96925769?s=128&amp;v=4" width="64" height="64" alt="@amirplop" title="@amirplop"></a>
+  <a href="https://github.com/Beehtrix"><img src="https://avatars.githubusercontent.com/u/26940511?s=128&amp;v=4" width="64" height="64" alt="@Beehtrix" title="@Beehtrix"></a>
 </p>
 
 [See their contributions](https://github.com/a-r-d/PureJsImage/graphs/contributors) ·

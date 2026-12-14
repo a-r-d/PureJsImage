@@ -7,6 +7,13 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 13, BMP-001. Reusing released 24-bit BMP blocks reduced peak
+  RSS by 27 MiB on a 12 MP resize to JPEG.
+
+- December 13, PNG-434. Passing the shared table straight to the Paeth
+  predictor restored transparent screenshot encoding speed. All 15 warm
+  jobs were faster and produced identical files.
+
 - December 13, [optional WASM decoders](#optional-wasm-decoders-december-13-2026).
   Progressive JPEG thumbnails and wide PNG resizes use less memory. RGB Paeth
   reconstruction and AVIF decoding take less time on the measured photos.
@@ -17059,3 +17066,137 @@ together grew by 11,222 bytes. Registration stays explicit.
   `avif-symbols/{all,final}.jsonl`.
 - All 15 selected browser checks passed in Chromium, Firefox and WebKit,
   including simulated failures after output began.
+
+## Transparent screenshot, December 13, 2026
+
+PNG-431p at 23:40 UTC. On Node 24.16.0 the 3840 × 2880 screenshot in
+`benchmark/ordinary/node-worker.ts` reproduced the loss from `4baf57a0`
+to `0a12e0b9` (same source as `24e715a3`). In the CPU profiles
+`old.cpuprofile` and `base.cpuprofile`, `filterScanline` rose from
+2,133 to 3,722 samples at 350 µs. All 2,880 input rows use filter 0.
+Output rows use None, Sub, Up, Average and Paeth 9, 438, 1,620, 0 and
+813 times respectively. Focus on scoring in `src/codecs/png-encode.ts`,
+then writing the selected filter. Keep the shared Paeth table.
+
+All screenshot trials below use the same worker path, alternating fresh
+processes, one cold run then three warm runs each. The worker reads
+the ordinary input (SHA-256 `9fe8f0aebbf6e26ab659cb9d30befaec4f9dd269ebc23c435a786683b6b363c4`).
+Every file must match `de4c9de811582873c9fef2492f347cdbd57fb102ae5ea128fdb759ce7359b6bf`.
+Artifacts are under `.tmp/hillclimb/png-screen-0a12e0b9/`. Base is
+`0a12e0b9` unless specified. Warm times are median/MAD/IQR/CV% in ms,
+followed by paired time change, wins and paired peak RSS change.
+
+| ID | UTC | Log | Base | Candidate | Time | Wins | RSS | Change and verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PNG-431 | 23:41 | mul.log | 735.96/0.93/1.45/0.48 | 740.09/6.01/10.68/1.43 | 0.52% | 3/6 | -0.01% | Multiply by 512 in png-paeth.ts. Neutral, discarded. |
+| PNG-432 | 23:42 | local.log | 740.71/5.23/7.85/1.12 | 628.26/4.03/6.79/1.06 | -14.76% | 6/6 | 2.67% | Read the shared lookup directly in encodePaeth. Material screen, keep for confirmation. |
+| PNG-433 | 23:42 | direct.log | 741.19/4.50/8.20/1.17 | 632.87/15.81/26.61/2.48 | -15.20% | 6/6 | 3.94% | Call paethByte directly with the same table and index. Material screen, prefer this over PNG-432 to share the predictor. |
+| PNG-434 | 23:43 | direct-ts.log | 735.53/7.25/13.76/1.20 | 632.58/5.57/13.32/1.92 | -13.80% | 15/15 | 1.69% | PNG-433 in the real build, deleting the wrapper. Material, retained. Cold 803.24 → 705.97 ms, 5/5. No extra buffers. |
+
+PNG-435, 23:43 UTC, purejsimage-wasm stress-100mp-downscale (memory). e1fcdc7f → ed57fe7bc0.
+Time (ms) 654.10/4.59/11.32/1.31 → 567.51/4.13/9.01/2.07, paired -12.64%, 7/7.
+RSS (MiB) 142.43/1.74/2.22/2.27 → 151.80/0.62/1.44/1.70, paired 7.84%, 0/7.
+See 2026-12-13T23-43-18-050Z. December 6 control. Output and protected metrics matched. Time improved but peak RSS regressed. Investigate heap growth on the existing WASM path.
+
+PNG-436, 23:45 UTC. Same 100 MP WASM pipeline as PNG-435, built
+`e1fcdc7f` vs PNG-434, standalone fresh Node processes using the PNG
+and resize accelerators alone. Four pairs, major GC before each of
+three jobs. Cold 629.25/12.21/30.58/3.47 → 550.51/3.26/6.73/1.28 ms,
+paired −12.06% (4/4). Second warm 566.93/8.04/14.25/1.98 →
+503.66/6.90/11.82/1.66 ms, −10.57% (4/4). Process high water through
+warm jobs 147.95/1.83/3.70/1.29 → 135.08/0.65/10.68/11.62 MiB,
+−8.56% (3/4). Memory inconclusive. One 174 MiB peak, with a larger V8
+heap. Output 22,209 bytes and SHA-256 matched. See warm-old.jsonl.
+
+BMP-001p, 23:45 UTC. Ten full 4000 × 3000 BMP to 1000 px JPEG jobs on
+`e1fcdc7f` and `0a12e0b9` gave identical SHA-256. In bmpprof.log and
+bmp-{dec6,base}.cpuprofile the 24-bit conversion took 1,518 and 1,562
+samples, box accumulation 713 and 736 and GC 167 and 209. The worker
+creates 94 output arrays totalling 36 MB even when resize has released
+every block. Test reusing released blocks first, then BGR conversion in
+`src/codecs/bmp-pixels.ts`. Stock comparisons below use
+`.tmp/hillclimb/<timestamp>/comparison.json` for samples and commands.
+
+BMP-001, 23:46 UTC, purejsimage bmp-large-resize-jpeg (speed). 0a12e0b9 → 7a329d1046.
+Time (ms) 91.42/0.59/1.24/3.54 → 81.11/0.53/1.44/1.64, paired -10.79%, 7/7.
+RSS (MiB) 151.74/1.38/2.00/1.48 → 124.89/1.41/3.27/1.47, paired -16.98%, 7/7.
+See 2026-12-13T23-46-19-355Z. Reuse a same-size buffer only after the consumer released that exact block. The 12 MP resize now allocates 384,000 + 288,000 bytes of decoded storage. Hash and protected metrics matched. Material, retained.
+
+BMP-002, 23:47 UTC, purejsimage bmp-large-resize-jpeg (speed). 0a12e0b9 → 8c0c0b7d58.
+Time (ms) 90.66/0.77/1.21/3.34 → 82.30/0.84/1.33/1.27, paired -10.05%, 7/7.
+RSS (MiB) 150.95/1.09/2.02/1.05 → 125.14/1.25/1.80/1.35, paired -17.65%, 7/7.
+See 2026-12-13T23-47-20-969Z. Test DataView byte reads in the 24-bit BGR loop. Correct and still ahead of baseline, no gain over BMP-001. Neutral, reverted.
+
+PNG-437, 23:48 UTC, purejsimage-wasm stress-100mp-downscale (memory). 0a12e0b9 → 055e079421.
+Time (ms) 565.83/3.82/5.56/4.47 → 571.10/5.54/14.43/1.75, paired 2.12%, 2/5.
+RSS (MiB) 154.45/0.22/0.43/1.43 → 152.24/1.47/2.68/0.94, paired -1.11%, 5/5.
+See 2026-12-13T23-48-11-844Z. Cache the two single-row unfilter views in src/accelerators/wasm/png.ts. Same outputs and protected metrics. Neutral. Removed the change.
+
+PNG-438, 23:49 UTC, purejsimage-wasm stress-100mp-downscale (memory). 0a12e0b9 → 2921203f1b.
+Time (ms) 557.80/6.75/11.59/3.65 → 571.25/1.64/10.50/1.32, paired 3.37%, 1/5.
+RSS (MiB) 153.95/1.16/1.27/1.41 → 153.84/2.88/4.48/2.05, paired 0.00%, 2/5.
+See 2026-12-13T23-49-41-262Z. Skip the redundant subarray in src/resize.ts when one input row fills a whole block. Hash and protected metrics matched. Neutral, reverted. Neither view experiment explains or fixes the extra worker peak. Do not enlarge the decoded blocks.
+
+PNG-439, 23:50 UTC, purejsimage png-alpha-resize (speed). 0a12e0b9 → 43022e2101.
+Time (ms) 43.60/0.67/2.35/10.49 → 41.72/0.49/0.78/2.12, paired -4.42%, 8/9.
+RSS (MiB) 98.68/0.64/1.04/1.65 → 98.02/1.52/2.21/2.17, paired -0.66%, 5/9.
+See 2026-12-13T23-50-36-893Z. Transparent logo guard, PNG-434 and BMP-001. Correctness and protections matched, timing inconclusive due to variance. Check the larger resize.
+
+PNG-440, 23:51 UTC, purejsimage png-resize-1000 (speed). 0a12e0b9 → b11f869401.
+Time (ms) 211.82/6.46/11.74/4.06 → 196.47/3.03/4.87/2.81, paired -6.65%, 6/7.
+RSS (MiB) 126.40/3.48/8.23/6.33 → 125.46/1.83/6.83/5.31, paired -2.54%, 4/7.
+See 2026-12-13T23-51-07-204Z. 12 MP RGBA PNG to 1000 px. Material, kept PNG-434. Same output and protected metrics.
+
+PNG-441, 23:51 UTC, purejsimage png-alpha-resize (speed). 0a12e0b9 → f18d761a33.
+Time (ms) 43.47/0.46/0.80/4.18 → 42.34/0.64/1.68/4.49, paired -2.16%, 12/15.
+RSS (MiB) 98.06/0.81/2.06/1.69 → 99.84/1.75/2.92/1.77, paired 2.87%, 5/15.
+See 2026-12-13T23-51-45-189Z. Repeat PNG-439 with 15 pairs. Neutral guard, no material regression. Output and protected metrics matched.
+
+BMP-003, 23:52 UTC, purejsimage bmp-large-resize-jpeg (speed). e1fcdc7f → caf4527b10.
+Time (ms) 85.95/0.79/1.35/0.88 → 81.57/0.86/0.90/5.43, paired -5.19%, 7/9.
+RSS (MiB) 157.74/0.05/0.30/0.14 → 122.92/1.43/3.49/1.52, paired -21.94%, 9/9.
+See 2026-12-13T23-52-29-058Z. Repeat the December 6 comparison with the retained PNG-434 and BMP-001 fixes. Material. Hash and protected metrics matched.
+
+### Reproduce the screenshot and BMP checks
+
+Run the [ordinary benchmark](ordinary/README.md#reproduce-the-measurements)
+at each revision in the same checkout. `npm run bench:ordinary` rewrites
+the ordinary results. Save the reports separately. To isolate the screenshot,
+save the `png` buffer built in `benchmark/ordinary/node.ts` as `input` in
+a scratch directory and set `job` to its absolute path. With each revision
+built at the same path, alternate the order five times. The first line of
+each worker's output is cold. The next three are warm. Column three is
+milliseconds. Column four is peak RSS in bytes.
+
+```sh
+npm run build
+node --expose-gc benchmark/ordinary/node-worker.ts purejsimage screenshot "$job"
+sha256sum "$job"/{0,1,2,3}-0.bin
+npm run bench:hillclimb -- --suite web --profile competitors --workload bmp-large-resize-jpeg --base-ref 0a12e0b9 --trials 7
+npm run bench:hillclimb -- --suite web --workload png-resize-1000 --base-ref 0a12e0b9 --trials 7
+npm run bench:hillclimb -- --suite web --workload png-alpha-resize --base-ref 0a12e0b9 --trials 15
+npm run bench:hillclimb -- --suite web --engine purejsimage-wasm --workload stress-100mp-downscale --goal memory --base-ref e1fcdc7f --trials 7
+```
+
+All 176 PNG and 125 BMP Imazen records matched the reference reports.
+The scalar and SIMD PNG corpus runs each returned 129 matching results
+and 47 matching structured errors. All 27 focused browser checks passed in
+Chromium, Firefox and WebKit.
+
+PNG-442p, 23:55 UTC. Checked the generated x64 code in two fresh
+processes per build, reversing the order on the second pass. Use
+`node --print-opt-code --print-opt-code-filter=filterScanline --expose-gc benchmark/ordinary/node-worker.ts purejsimage screenshot "$job"`.
+See `{base,fix}{,-second}.v8`. Both final TurboFan loops inline the Paeth
+calculation. The old adaptive scoring loop includes an integer to double
+conversion, conversion back to an integer and equality checks at the top
+of the loop. Those operations were absent in both direct-call builds.
+This identifies a code generation difference on this Node version.
+Use PNG-434 for timing, as the diagnostic runs also printed machine code.
+All output hashes matched.
+
+PNG-443p and BMP-004, 23:56 UTC, output guard. The compiled public
+pipelines at `0a12e0b9` and with PNG-434 and BMP-001 wrote identical
+files in all 200 comparisons. In `parity.ts`, use widths 3, 17, 128, 513,
+2049 and heights 31, 32, 33, 64, 99. Re-encode seeded RGBA input at
+PNG compression levels 0, 1, 6 and 9. Write BMPs with and without alpha,
+then compare their PNG output at original size and after resizing.

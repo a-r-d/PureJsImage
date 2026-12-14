@@ -5,7 +5,8 @@
 - Sharp was fastest on all three Node jobs. PureJsImage used the least
   peak memory on the six-file upload and the size-limited JPEG.
 - PureJsImage wrote the smallest lossless screenshot at 1,608,884 bytes.
-  Sharp finished in 116 ms and PureJsImage took 736 ms.
+  Sharp finished in 116 ms and PureJsImage took 736 ms. A
+  [follow-up fix](#screenshot-regression) brought PureJsImage down to 633 ms.
 - Moving the thumbnail to a Web Worker reduced the median longest gap
   in the page timer from 190.5 to 4.1 ms. The JPEG was identical.
 - WebP effort 6 saved about 7% on Tundra at the same visual score.
@@ -100,6 +101,15 @@ ran one cold and three warm jobs. The medians of the 12 warm jobs per build
 were 628 and 736 ms, respectively. Every PNG had the same SHA-256 hash.
 This job re-encodes RGBA pixels without the palette or dithering used in
 the [indexed PNG test](codec-changes.md).
+
+The CPU profile pointed to adaptive row scoring. We removed the encoder's
+wrapper around the shared Paeth predictor and repeated the same test against
+`0a12e0b9`. In five alternating pairs of processes, cold job time fell
+from 803 to 706 ms. All 15 paired warm jobs ran faster. Median warm time
+fell from 736 to 633 ms and median warm peak RSS went from 151 to 153 MiB.
+The 1,608,884-byte output matched exactly. The table above keeps the
+original measurements. See [PNG-434](../optimization-log.md#transparent-screenshot-december-13-2026)
+for the follow-up across both builds.
 
 ## Browser thumbnail
 

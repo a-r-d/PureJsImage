@@ -719,20 +719,27 @@ const geoSize = target('geo')
 const allGeoReaderSize = target('geo-readers-all')
 const installedSize = target('purejsimage-all')
 
-const northstar = (engine: string): OrdinaryResult => {
+const northstar = (engine: string) => {
   const result = ordinary.results.find(
     (candidate) => candidate.engine === engine && candidate.workflow === 'northstar-photo-pipeline',
   )
-  if (result === undefined || result.status !== 'pass' || result.peakRssBytes === null) {
+  if (
+    result === undefined ||
+    result.status !== 'pass' ||
+    result.peakRssBytes === null ||
+    result.peakRssBytes <= 0 ||
+    result.wallMilliseconds === null ||
+    result.wallMilliseconds <= 0
+  ) {
     throw new Error(`Validated northstar result is missing for ${engine}`)
   }
-  return result
+  return { peakRssBytes: result.peakRssBytes, wallMilliseconds: result.wallMilliseconds }
 }
 const northstarPure = northstar('purejsimage')
+const northstarWasm = northstar('purejsimage-wasm')
 const northstarJimp = northstar('jimp')
-const memoryReduction =
-  ((northstarJimp.peakRssBytes ?? 0) - (northstarPure.peakRssBytes ?? 0)) /
-  (northstarJimp.peakRssBytes ?? 1)
+const northstarSharp = northstar('sharp')
+const memoryReduction = 1 - northstarPure.peakRssBytes / northstarJimp.peakRssBytes
 const ordinaryCounts = ordinary.results.reduce<Record<string, number>>((counts, result) => {
   counts[result.status] = (counts[result.status] ?? 0) + 1
   return counts
@@ -1080,6 +1087,10 @@ const documentation = {
       jimpPeakRssBytes: northstarJimp.peakRssBytes,
       memoryReductionPercent: memoryReduction * 100,
       pureJsImagePeakRssBytes: northstarPure.peakRssBytes,
+      pureJsImageWallMilliseconds: northstarPure.wallMilliseconds,
+      sharpWallMilliseconds: northstarSharp.wallMilliseconds,
+      wasmPeakRssBytes: northstarWasm.peakRssBytes,
+      wasmWallMilliseconds: northstarWasm.wallMilliseconds,
       workflow: '24-megapixel northstar photo pipeline',
     },
     reportJson: portablePath(ordinaryPath),
@@ -1113,7 +1124,10 @@ const documentation = {
       workloadCount: scientific.results.length,
     },
     charts: Object.fromEntries(
-      scientificCharts.map(({ filename, title }) => [title, `assets/${filename}`]),
+      scientificCharts.map(({ content, filename, title }) => [
+        title,
+        { src: `assets/${filename}`, ...svgDimensions(filename, content) },
+      ]),
     ),
     competitors: {
       createdAt: scientificCompetitors.createdAt,
@@ -1225,7 +1239,7 @@ const speedGuideBlock = [
 const benchmarkBlock = [
   '## Current benchmark snapshots',
   '',
-  `**Web codec benchmarks (${ordinary.createdAt.slice(0, 10)}):** ${ordinaryCounts.pass ?? 0} passing cases, ${ordinaryCounts.unsupported ?? 0} unsupported cases, and no invalid outputs or errors across JPEG, PNG, WebP, TIFF, and AVIF workflows. On the ${documentation.ordinary.headline.workflow.replace('northstar ', '')}, the TypeScript path used ${(memoryReduction * 100).toFixed(1)}% less absolute peak RSS than Jimp (${formatMebibytes(northstarPure.peakRssBytes ?? 0)} versus ${formatMebibytes(northstarJimp.peakRssBytes ?? 0)}).`,
+  `**Web codec benchmarks (${ordinary.createdAt.slice(0, 10)}):** ${ordinaryCounts.pass ?? 0} passing cases, ${ordinaryCounts.unsupported ?? 0} unsupported cases, and no invalid outputs or errors across JPEG, PNG, WebP, TIFF, and AVIF workflows. On the ${documentation.ordinary.headline.workflow.replace('northstar ', '')}, the TypeScript path used ${(memoryReduction * 100).toFixed(1)}% less absolute peak RSS than Jimp (${formatMebibytes(northstarPure.peakRssBytes)} versus ${formatMebibytes(northstarJimp.peakRssBytes)}).`,
   '',
   `**GIF benchmarks (${gif.createdAt.slice(0, 10)}):** ${gifCounts.pass ?? 0} passing cases and ${gifCounts.unsupported ?? 0} unsupported cases across ${new Set(gif.results.map(({ workflow }) => workflow)).size} animated and still GIF workflows, compared with Sharp, ImageScript, and Jimp. [GIF charts](https://purejsimage.com/performance/#gif-benchmarks).`,
   '',

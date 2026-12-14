@@ -110,19 +110,19 @@
       "minifiedBytes": 669434
     },
     "allReaders": {
-      "brotliBytes": 319941,
-      "gzipBytes": 399911,
-      "minifiedBytes": 1349423
+      "brotliBytes": 319627,
+      "gzipBytes": 399952,
+      "minifiedBytes": 1349494
     },
     "allStableCodecs": {
-      "brotliBytes": 472932,
-      "gzipBytes": 591256,
-      "minifiedBytes": 1657808
+      "brotliBytes": 472878,
+      "gzipBytes": 591312,
+      "minifiedBytes": 1657860
     },
     "commonWebCodecs": {
-      "brotliBytes": 262019,
-      "gzipBytes": 320317,
-      "minifiedBytes": 842960
+      "brotliBytes": 261896,
+      "gzipBytes": 320304,
+      "minifiedBytes": 842941
     },
     "core": {
       "brotliBytes": 7999,
@@ -135,7 +135,7 @@
       "minifiedBytes": 141415
     },
     "installedPackage": {
-      "bytes": 11549333,
+      "bytes": 11549849,
       "productionPackageCount": 1
     },
     "packageVersion": "0.22.0",
@@ -220,6 +220,10 @@
       "jimpPeakRssBytes": 1266466816,
       "memoryReductionPercent": 90.07587420277106,
       "pureJsImagePeakRssBytes": 125685760,
+      "pureJsImageWallMilliseconds": 617.6670619999999,
+      "sharpWallMilliseconds": 434.1280559999999,
+      "wasmPeakRssBytes": 117039104,
+      "wasmWallMilliseconds": 231.99386799999996,
       "workflow": "24-megapixel northstar photo pipeline"
     },
     "reportJson": "benchmark/results/public/web-codecs-2026-12-13T22-19-03-776Z.json",
@@ -316,11 +320,31 @@
       "workloadCount": 48
     },
     "charts": {
-      "Scientific first-block latency": "assets/scientific-first-block-latency.svg",
-      "Scientific selected-operation time": "assets/scientific-selected-operation.svg",
-      "Scientific absolute peak RSS": "assets/scientific-absolute-peak-rss.svg",
-      "Scientific source I/O": "assets/scientific-source-io.svg",
-      "Scientific package and WASM footprint": "assets/scientific-package-wasm-footprint.svg"
+      "Scientific first-block latency": {
+        "src": "assets/scientific-first-block-latency.svg",
+        "width": 1900,
+        "height": 682
+      },
+      "Scientific selected-operation time": {
+        "src": "assets/scientific-selected-operation.svg",
+        "width": 1900,
+        "height": 682
+      },
+      "Scientific absolute peak RSS": {
+        "src": "assets/scientific-absolute-peak-rss.svg",
+        "width": 1900,
+        "height": 682
+      },
+      "Scientific source I/O": {
+        "src": "assets/scientific-source-io.svg",
+        "width": 1900,
+        "height": 682
+      },
+      "Scientific package and WASM footprint": {
+        "src": "assets/scientific-package-wasm-footprint.svg",
+        "width": 1900,
+        "height": 870
+      }
     },
     "competitors": {
       "createdAt": "2026-12-13T22:37:26.963Z",

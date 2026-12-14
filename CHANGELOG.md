@@ -12,6 +12,13 @@ All notable changes to PureJsImage are documented in this file.
 - Read additional XISF and ASDF data and write selected numeric arrays. Try the new workflows
   in the [astronomy viewer](https://purejsimage.com/astronomy/).
 
+### Performance
+
+- Restore PNG encoding speed for full-color screenshots with transparency. The JavaScript
+  encoder writes the same bytes.
+- Reduce peak memory when resizing large BMP files by reusing decoded rows after the
+  resize step releases them.
+
 ### Testing, CI and docs
 
 - Test that the thumbnail endpoint returns HTTP 400 and `Upload interrupted` without

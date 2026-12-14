@@ -900,6 +900,26 @@ describe('PNG pixel pipeline', () => {
     expect(PNG.sync.read(output).data.equals(PNG.sync.read(input).data)).toBe(true)
   })
 
+  it('selects Sub, Paeth and Up across flat RGBA rows with transparent margins', async () => {
+    const width = 96
+    const stride = 1 + width * 4
+    const pixels = new Uint8Array(3 * stride)
+    for (let x = 8; x < width - 8; x++) {
+      const offset = 1 + x * 4
+      pixels.set([100, 150, 190, 255], offset)
+      pixels.set([101, 149, 192, 255], stride + offset)
+    }
+    pixels.copyWithin(2 * stride, stride, 2 * stride)
+    const input = specializedPng(width, 3, 8, 6, pixels)
+    const output = await (await Image.open(input)).png().toBuffer()
+    const rows = uncompressedPngScanlines(output)
+    expect([rows[0], rows[stride], rows[2 * stride]]).toEqual([1, 4, 2])
+    const residuals = Buffer.alloc(width * 4)
+    residuals.set([1, 255, 2, 0], 8 * 4)
+    expect(rows.subarray(stride + 1, 2 * stride)).toEqual(residuals)
+    expect(PNG.sync.read(output).data).toEqual(PNG.sync.read(input).data)
+  })
+
   it('preserves Paeth residuals for neighbor differences near 32', async () => {
     const previous = [96, 64, 95, 127, 94, 62, 93, 125, 92]
     const current = [127, 96, 96, 127, 94, 62, 93, 125, 92]

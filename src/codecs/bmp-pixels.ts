@@ -5,15 +5,16 @@ import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import {
-  bitmapFileHeaderBytes,
-  rgb,
-  rle8,
-  rle4,
-  bitfields,
   type BmpDescription,
-  describeBmp,
+  bitfields,
+  bitmapFileHeaderBytes,
   channel,
+  describeBmp,
+  rgb,
+  rle4,
+  rle8,
 } from './bmp.ts'
+
 const blockRows = 32
 
 interface Region {
@@ -256,6 +257,7 @@ class BmpDecoder implements ImageDecoder {
       return
     }
 
+    let reusable: Uint8Array | undefined
     for (let outputY = 0; outputY < region.height; outputY += blockRows) {
       const height = Math.min(blockRows, region.height - outputY)
       const firstImageY = region.y + outputY
@@ -267,7 +269,8 @@ class BmpDecoder implements ImageDecoder {
         this.#description.pixelOffset + firstStoredRow * this.#description.rowStride,
         height * this.#description.rowStride,
       )
-      const output = new Uint8Array(outputStride * height)
+      const length = outputStride * height
+      const output = reusable?.byteLength === length ? reusable : new Uint8Array(length)
       for (let localY = 0; localY < height; localY += 1) {
         const storedLocalY = this.#description.topDown ? localY : height - 1 - localY
         const row = rows.subarray(
@@ -276,6 +279,8 @@ class BmpDecoder implements ImageDecoder {
         )
         convertRow(row, this.#description, region.x, region.width, output, localY * outputStride)
       }
+      // A late release belongs to this block alone, even after the decoder advances.
+      let released = false
       yield {
         x: 0,
         y: outputY,
@@ -284,7 +289,11 @@ class BmpDecoder implements ImageDecoder {
         stride: outputStride,
         format: this.pixelFormat,
         data: output,
+        release: () => {
+          released = true
+        },
       }
+      reusable = released ? output : undefined
     }
   }
 }

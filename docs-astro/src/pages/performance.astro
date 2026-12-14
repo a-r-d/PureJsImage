@@ -6,8 +6,10 @@ import CodecChanges from '../components/CodecChanges.astro'
 import TableWrap from '../components/TableWrap.astro'
 import documentation from '../data/documentation-data.json'
 import packageMetrics from '../data/package-metrics.json'
+import { webCodecCharts } from '../data/web-codec-charts.ts'
 import SiteLayout from '../layouts/SiteLayout.astro'
 
+const { headline } = documentation.ordinary
 const mib = (bytes: number): string => `${(bytes / 1024 / 1024).toFixed(1)} MiB`
 const kib = (bytes: number): string => `${(bytes / 1024).toFixed(1)} KiB`
 const date = (value: string): string => value.slice(0, 10)
@@ -41,55 +43,8 @@ const browserRows = thumbnails.measurements.map(({ engine, samples, bundleBytes 
     output: kib(cold.bytes),
   }
 })
-const webCodecCharts = [
-  {
-    id: 'speed',
-    tab: 'Speed',
-    title: 'Web codec speed',
-    explanation: 'Median wall time · logarithmic scale · lower is better',
-    src: documentation.ordinary.charts.speed.src,
-    alt: 'Median time to read, resize and save images with each library',
-    caption: `Test system: ${ordinaryEnvironment}. Each library used its default resize filter.`,
-    width: documentation.ordinary.charts.speed.width,
-    height: documentation.ordinary.charts.speed.height,
-    eager: true,
-  },
-  {
-    id: 'quality',
-    tab: 'Quality',
-    title: 'Web codec quality',
-    explanation: 'Premultiplied-RGBA PSNR · higher is better',
-    src: documentation.ordinary.charts.quality.src,
-    alt: 'How closely each library’s output matches the reference image, measured in decibels',
-    caption: `Test system: ${ordinaryEnvironment}. We checked image quality after stopping the timer.`,
-    width: documentation.ordinary.charts.quality.width,
-    height: documentation.ordinary.charts.quality.height,
-  },
-  {
-    id: 'memory',
-    tab: 'Peak memory',
-    title: 'Web codec peak memory',
-    explanation: 'Absolute process peak RSS · lower is better',
-    src: documentation.ordinary.charts.memory.src,
-    alt: 'Peak memory used by each library and the Node.js process running it',
-    caption: `Environment: ${ordinaryEnvironment}. RSS includes the Node.js runtime and native allocations.`,
-    width: documentation.ordinary.charts.memory.width,
-    height: documentation.ordinary.charts.memory.height,
-  },
-] as const
 const gifEnvironment = `${documentation.gif.environment.os}, ${documentation.gif.environment.architecture}, Node ${documentation.gif.environment.node}, ${documentation.gif.environment.cpu}`
 const gifCharts = [
-  {
-    id: 'speed',
-    tab: 'Speed',
-    title: 'GIF speed',
-    explanation: 'Median wall time · logarithmic scale · lower is better',
-    src: documentation.gif.charts.speed.src,
-    alt: 'Median time to create a GIF, resize an animation or export a single frame',
-    caption: `Environment: ${gifEnvironment}. Timings include palette building, dithering, and GIF encoding.`,
-    width: documentation.gif.charts.speed.width,
-    height: documentation.gif.charts.speed.height,
-  },
   {
     id: 'memory',
     tab: 'Peak memory',
@@ -101,63 +56,64 @@ const gifCharts = [
     width: documentation.gif.charts.memory.width,
     height: documentation.gif.charts.memory.height,
   },
+  {
+    id: 'speed',
+    tab: 'Speed',
+    title: 'GIF speed',
+    explanation: 'Median wall time · logarithmic scale · lower is better',
+    src: documentation.gif.charts.speed.src,
+    alt: 'Median time to create a GIF, resize an animation or export a single frame',
+    caption: `Environment: ${gifEnvironment}. Timings include palette building, dithering, and GIF encoding.`,
+    width: documentation.gif.charts.speed.width,
+    height: documentation.gif.charts.speed.height,
+  },
 ] as const
 const scientificCaption = `Tested on ${date(documentation.scientific.competitors.createdAt)}. The chart shows the test system, unsupported operations and where libraries had to copy the input.`
 const scientificCharts = [
+  {
+    id: 'peak-rss',
+    tab: 'Peak memory',
+    title: 'Absolute peak RSS',
+    explanation: 'Whole isolated process, including runtime, native allocations, and WASM memory',
+    ...documentation.scientific.charts['Scientific absolute peak RSS'],
+    alt: 'Scientific absolute peak RSS for shared validated scientific JS and WASM workloads',
+    caption: scientificCaption,
+  },
   {
     id: 'first-block',
     tab: 'First usable block',
     title: 'First usable block',
     explanation: 'Time until you can use the first part of your selection · lower is better',
-    src: documentation.scientific.charts['Scientific first-block latency'],
+    ...documentation.scientific.charts['Scientific first-block latency'],
     alt: 'Scientific first usable block latency for shared validated scientific JS and WASM workloads',
     caption: scientificCaption,
-    width: 1900,
-    height: 896,
   },
   {
     id: 'selected-operation',
     tab: 'Selected operation',
     title: 'Selected operation',
     explanation: 'Time to read the full selection · lower is better',
-    src: documentation.scientific.charts['Scientific selected-operation time'],
+    ...documentation.scientific.charts['Scientific selected-operation time'],
     alt: 'Scientific selected-operation time for shared validated scientific JS and WASM workloads',
     caption: scientificCaption,
-    width: 1900,
-    height: 896,
-  },
-  {
-    id: 'peak-rss',
-    tab: 'Absolute peak RSS',
-    title: 'Absolute peak RSS',
-    explanation: 'Whole isolated process, including runtime, native allocations, and WASM memory',
-    src: documentation.scientific.charts['Scientific absolute peak RSS'],
-    alt: 'Scientific absolute peak RSS for shared validated scientific JS and WASM workloads',
-    caption: scientificCaption,
-    width: 1900,
-    height: 896,
   },
   {
     id: 'source-io',
     tab: 'Source I/O',
     title: 'Source I/O',
     explanation: 'Requests, bytes returned and extra data read outside the selection',
-    src: documentation.scientific.charts['Scientific source I/O'],
+    ...documentation.scientific.charts['Scientific source I/O'],
     alt: 'Scientific source I/O for shared validated scientific JS and WASM workloads',
     caption: scientificCaption,
-    width: 1900,
-    height: 896,
   },
   {
     id: 'footprint',
     tab: 'Package and WASM footprint',
     title: 'Package and WASM footprint',
     explanation: 'gzip/Brotli JavaScript, external or embedded WASM, and installed bytes',
-    src: documentation.scientific.charts['Scientific package and WASM footprint'],
+    ...documentation.scientific.charts['Scientific package and WASM footprint'],
     alt: 'Scientific package and WASM footprint for shared validated scientific JS and WASM workloads',
     caption: scientificCaption,
-    width: 1900,
-    height: 896,
   },
 ] as const
 const majorSizeIds = ['core', 'codecs-web', 'codecs-all', 'scientific', 'scientific-readers-all']
@@ -170,13 +126,13 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
 
 <SiteLayout
   title="Web codec and scientific reader benchmarks | PureJsImage"
-  description="Compare JavaScript image libraries on resize speed, output quality, peak memory and bundle size. See separate tests for browser workers and scientific data."
+  description="Compare JavaScript image libraries on peak memory, resize speed, output quality and bundle size. See separate tests for browser workers and scientific data."
   canonical="https://purejsimage.com/performance/"
   current="performance/"
   openGraph={{
     title: 'Web codec and scientific reader benchmarks | PureJsImage',
     description:
-      'Compare speed, output quality and peak memory for photo processing, browser workers and scientific image readers.',
+      'Compare peak memory, speed and output quality for photo processing, browser workers and scientific image readers.',
     url: 'https://purejsimage.com/performance/',
   }}
 >
@@ -187,7 +143,7 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
         <p class="eyebrow">JavaScript image processing</p>
         <h1>Web codec and scientific reader benchmarks.</h1>
         <p class="page-lede">
-          Resizing large uploads in Node.js? On our 24 MP JPEG, PureJsImage peaked at {mib(documentation.ordinary.headline.pureJsImagePeakRssBytes)} and Jimp at {mib(documentation.ordinary.headline.jimpPeakRssBytes)}.
+          Resizing large uploads in Node.js? On our 24 MP JPEG, PureJsImage peaked at {mib(headline.pureJsImagePeakRssBytes)} and Jimp at {mib(headline.jimpPeakRssBytes)}.
           In a separate <a href="/blog/javascript-image-processing-benchmarks-2026/">12 MP thumbnail test</a>, Sharp was fastest on both baseline and progressive JPEG.
         </p>
         <div class="page-meta">
@@ -207,7 +163,7 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
         <div class="proof-heading">
           <div>
             <p class="section-label">Web codec benchmarks</p>
-            <h2 id="web-codec-benchmarks">Speed, quality, and peak memory.</h2>
+            <h2 id="web-codec-benchmarks">Peak memory, speed and image quality</h2>
           </div>
           <p>
             We tested PureJsImage {codecVersion} on {date(documentation.ordinary.createdAt)} alongside other JavaScript libraries, jSquash WebAssembly and Sharp/libvips.
@@ -218,25 +174,28 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
         </div>
         <div class="benchmark-facts benchmark-facts-quad">
           <div>
-            <strong>{documentation.ordinary.headline.memoryReductionPercent.toFixed(1)}%</strong>
+            <strong>{headline.memoryReductionPercent.toFixed(1)}%</strong>
             <span>less peak memory than Jimp on the 24 MP photo</span>
           </div>
           <div>
-            <strong>{mib(documentation.ordinary.headline.pureJsImagePeakRssBytes)}</strong>
-            <span>PureJsImage peak RSS on the 24 MP photo</span>
+            <strong>{mib(headline.pureJsImagePeakRssBytes)}</strong>
+            <span>peak RSS in JavaScript on the 24 MP photo</span>
           </div>
           <div>
-            <strong>{documentation.ordinary.statusCounts.pass}</strong>
-            <span>outputs that passed validation</span>
+            <strong>{Math.round(headline.pureJsImageWallMilliseconds)} ms</strong>
+            <span>median time in JavaScript</span>
           </div>
           <div>
-            <strong>0</strong>
-            <span>invalid outputs or errors</span>
+            <strong>{Math.round(headline.wasmWallMilliseconds)} ms</strong>
+            <span>median time with optional WASM at {mib(headline.wasmPeakRssBytes)} peak RSS</span>
           </div>
         </div>
         <p class="section-note">
           For the 24 MP test, each library oriented and center-cropped a 6000 × 4000 JPEG,
           resized it to 1200 × 900 and saved a JPEG at quality 80.
+          Sharp took {Math.round(headline.sharpWallMilliseconds)} ms on the same photo. <a href={github(documentation.ordinary.reportJson)}>See the measurements for each library (JSON)</a>.
+        </p>
+        <p class="section-note">
           Peak RSS measures the most memory the process held in RAM.
           This includes Node.js and native allocations. The result is for one photo in an isolated
           process. Test concurrent uploads separately before choosing a server memory limit.
@@ -255,6 +214,7 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
           charts={webCodecCharts}
         />
         <h3>Library versions in the photo tests</h3>
+        <p class="section-note">We ran the tests on {ordinaryEnvironment}.</p>
         <TableWrap>
           <table>
             <thead><tr><th>Engine</th><th>Version</th><th>Class</th></tr></thead>
@@ -327,7 +287,7 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
         <div class="proof-heading">
           <div>
             <p class="section-label">GIF benchmarks</p>
-            <h2>Animated and still GIF speed and peak memory.</h2>
+            <h2>Peak memory and speed for animated and still GIFs</h2>
           </div>
           <p>
             On {date(documentation.gif.createdAt)} we tested PureJsImage {gifVersion} alongside Sharp/libvips, ImageScript and Jimp. Across the libraries, {
@@ -383,9 +343,8 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
         {
           documentation.scientific.competitors.noisyRows.length > 0 && (
             <div class="callout warning">
-              <strong>Some timings varied across runs.</strong> The charts mark rows with a
-              coefficient of variation of 10% or more. Small differences on those rows may
-              disappear when you repeat the test.
+              <strong>Some timings varied across runs.</strong> The charts exclude results with a
+              coefficient of variation of 10% or more. The <a href={github(documentation.scientific.competitors.reportJson)}>benchmark data (JSON)</a> includes those results.
             </div>
           )
         }
@@ -400,9 +359,9 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
           <table>
             <thead><tr><th>Metric</th><th>Interpretation</th></tr></thead>
             <tbody>
+              <tr><td>Absolute peak RSS</td><td>Whole isolated process, including runtime, native allocations, and WASM memory.</td></tr>
               <tr><td>Time to first usable block</td><td>How long you wait for the first block after opening the file and setting up the reader.</td></tr>
               <tr><td>Selected-operation wall time</td><td>Time to finish the requested read. We check the result after stopping the timer.</td></tr>
-              <tr><td>Absolute peak RSS</td><td>Whole isolated process, including runtime, native allocations, and WASM memory.</td></tr>
               <tr><td>Source requests and bytes</td><td>How many reads the library made and how much data it fetched, including repeated bytes and bytes outside the selection.</td></tr>
               <tr><td>Import and initialization</td><td>Time to load the code, register readers and start WASM. We measure this separately from repeat reads.</td></tr>
               <tr><td>Bundle and WASM footprint</td><td>gzip/Brotli JavaScript, external or embedded WASM, installed bytes, and package count.</td></tr>

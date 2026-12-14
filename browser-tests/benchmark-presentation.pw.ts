@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import documentation from '../docs-astro/src/data/documentation-data.json' with { type: 'json' }
 
 const overflowViewports = [390, 768, 1024, 1280, 1440] as const
 
@@ -32,6 +33,20 @@ const boxInside = async (inner: string, outer: string, page: Page) => {
   expect(boxes.card.x + boxes.card.width).toBeLessThanOrEqual(
     boxes.container.x + boxes.container.width + 1,
   )
+}
+
+const checkChartTabs = async (page: Page, galleryId: string, order: readonly string[]) => {
+  const gallery = page.locator(`[data-benchmark-gallery="${galleryId}"]`)
+  const tabs = gallery.locator('label')
+  await expect(tabs).toHaveCount(order.length)
+  for (const [index, id] of order.entries()) {
+    const tab = tabs.nth(index)
+    const input = tab.locator('input')
+    await expect(input).toHaveValue(id)
+    if (index > 0) await tab.click()
+    await expect(input).toBeChecked()
+    await expect(gallery.locator('figure:visible')).toHaveAttribute('data-chart', id)
+  }
 }
 
 const assertGalleryReadable = async (page: Page, gallery: string) => {
@@ -79,31 +94,15 @@ test('presents full-width web codec and scientific galleries without page overfl
 
   await expect(page.locator('#common-web-codecs .codec-grid')).toHaveCount(0)
   await expect(page.locator('#scientific-readers .codec-grid')).toHaveCount(0)
-  await expect(page.locator('[data-benchmark-gallery="web-codec"]')).toBeVisible()
-  await expect(page.locator('[data-benchmark-gallery="scientific-reader"]')).toBeVisible()
-
-  await expect(
-    page.locator('[data-benchmark-gallery="web-codec"] [data-chart="speed"]'),
-  ).toBeVisible()
-  await page
-    .locator('[data-benchmark-gallery="web-codec"] label', { hasText: 'Peak memory' })
-    .click()
-  await expect(
-    page.locator('[data-benchmark-gallery="web-codec"] [data-chart="memory"]'),
-  ).toBeVisible()
-  await expect(
-    page.locator('[data-benchmark-gallery="web-codec"] [data-chart="speed"]'),
-  ).toBeHidden()
-
-  await expect(
-    page.locator('[data-benchmark-gallery="scientific-reader"] [data-chart="first-block"]'),
-  ).toBeVisible()
-  await page
-    .locator('[data-benchmark-gallery="scientific-reader"] label', { hasText: 'Source I/O' })
-    .click()
-  await expect(
-    page.locator('[data-benchmark-gallery="scientific-reader"] [data-chart="source-io"]'),
-  ).toBeVisible()
+  await checkChartTabs(page, 'web-codec', ['memory', 'speed', 'quality'])
+  await checkChartTabs(page, 'gif', ['memory', 'speed'])
+  await checkChartTabs(page, 'scientific-reader', [
+    'peak-rss',
+    'first-block',
+    'selected-operation',
+    'source-io',
+    'footprint',
+  ])
 
   const webBackground = await page
     .locator('#common-web-codecs')
@@ -137,15 +136,24 @@ test('uses the shared gallery contract on the homepage', async ({ page }) => {
   await expect(page.locator('[data-benchmark-gallery="home-web-codec"]')).toBeVisible()
   await expect(page.locator('#benchmark .benchmark-scope')).toContainText('JPEG')
   await expect(page.locator('#benchmark .benchmark-scope')).toContainText('AVIF')
-  await expect(
-    page.locator('[data-benchmark-gallery="home-web-codec"] h3', { hasText: 'Web codec speed' }),
-  ).toBeVisible()
-  await page
-    .locator('[data-benchmark-gallery="home-web-codec"] label', { hasText: 'Quality' })
-    .click()
-  await expect(
-    page.locator('[data-benchmark-gallery="home-web-codec"] [data-chart="quality"]'),
-  ).toBeVisible()
+  const { headline } = documentation.ordinary
+  const hero = page.locator('.hero-comparison')
+  await expect(hero).toContainText(
+    `used ${headline.memoryReductionPercent.toFixed(1)}% less peak memory`,
+  )
+  await expect(hero).toContainText(
+    `in JavaScript, ${Math.round(headline.wasmWallMilliseconds)} ms with optional WASM and ${Math.round(headline.sharpWallMilliseconds)} ms with Sharp`,
+  )
+  const comparison = page.locator('#benchmark .proof-heading')
+  await expect(comparison).toContainText('24 MP JPEG')
+  await expect(comparison).toContainText(
+    `took ${Math.round(headline.pureJsImageWallMilliseconds)} ms and peaked at ${(headline.pureJsImagePeakRssBytes / 1048576).toFixed(1)} MiB. With optional WASM, the same job took ${Math.round(headline.wasmWallMilliseconds)} ms and peaked at ${(headline.wasmPeakRssBytes / 1048576).toFixed(1)} MiB. See how we measured it.`,
+  )
+  await expect(comparison.getByRole('link')).toHaveAttribute(
+    'href',
+    '/performance/#common-web-codecs',
+  )
+  await checkChartTabs(page, 'home-web-codec', ['memory', 'speed', 'quality'])
   await expect(page.getByRole('link', { name: 'Open full-size chart' }).first()).toBeVisible()
 })
 
@@ -153,7 +161,7 @@ test('shows a chart scroll cue only when the viewport overflows', async ({ page 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/performance/')
   const image = page.locator(
-    '[data-benchmark-gallery="web-codec"] [data-chart="speed"] [data-chart-viewport] img',
+    '[data-benchmark-gallery="web-codec"] [data-chart="memory"] [data-chart-viewport] img',
   )
   await expect(image).toBeVisible()
   await image.evaluate((node) => {
@@ -166,7 +174,7 @@ test('shows a chart scroll cue only when the viewport overflows', async ({ page 
   })
 
   const cue = page.locator(
-    '[data-benchmark-gallery="web-codec"] [data-chart="speed"] [data-chart-scroll-cue]',
+    '[data-benchmark-gallery="web-codec"] [data-chart="memory"] [data-chart-scroll-cue]',
   )
   await expect(cue).toBeVisible()
   await expect(cue).toHaveText('Scroll chart horizontally')
@@ -203,7 +211,14 @@ test('keeps chart values and input copy sizes inside each SVG', async ({ page })
 for (const width of overflowViewports) {
   test(`keeps the performance page inside ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1100 })
-    await page.goto('/performance/')
+    await page.goto('/performance/#common-web-codecs')
+    const heading = page.locator('#web-codec-benchmarks')
+    await expect(heading).toBeInViewport({ ratio: 1 })
+    const navigation = page.getByRole('navigation', { name: 'Benchmark evidence' })
+    const navBottom = await navigation.evaluate((node) => node.getBoundingClientRect().bottom)
+    expect(await heading.evaluate((node) => node.getBoundingClientRect().top)).toBeGreaterThan(
+      navBottom,
+    )
     await noHorizontalOverflow(page)
     await boxInside('[data-benchmark-gallery="web-codec"]', '#common-web-codecs .container', page)
     await boxInside(

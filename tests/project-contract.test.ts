@@ -13,6 +13,7 @@ import viewerLanePackageJson from '../benchmark/viewers/package.json' with { typ
 import { workflows, workflowsForProfile } from '../benchmark/workflows.ts'
 import capabilityManifestJson from '../capabilities/manifest.json' with { type: 'json' }
 import documentationData from '../docs-astro/src/data/documentation-data.json' with { type: 'json' }
+import { webCodecCharts } from '../docs-astro/src/data/web-codec-charts.ts'
 import packageJson from '../package.json' with { type: 'json' }
 import { browserFiles } from '../scripts/browser-files.ts'
 import { bundleSizeBudgets } from '../scripts/bundle-size-budgets.ts'
@@ -161,13 +162,12 @@ describe('package contract', () => {
     expect(docsHome).toContain('Image processing in <span>JavaScript.')
     expect(docsHome).toContain('scientific images in Node.js and browsers')
     expect(docsHome).not.toMatch(/first-party/i)
-    expect(docsHome).toContain('documentation.ordinary.headline.memoryReductionPercent')
+    expect(docsHome).toContain('headline.memoryReductionPercent')
     expect(docsHome).toContain('documentation.support.scientificReaderCount')
     expect(docsHome).not.toContain('86.7%')
     expect(docsHome).not.toContain('87.6%')
     expect(docsHome).toContain('<JpegMemoryDiagram />')
     expect(docsHome).toContain('Low-memory JPEG demo')
-    expect(docsHome).toContain('Measured performance across common image workflows')
     expect(readme).toContain('## Special thanks')
     expect(readme).toContain('[Imazen](https://github.com/imazen)')
     expect(specification).toContain('The top-level engineering constraints are:')
@@ -512,8 +512,11 @@ describe('package contract', () => {
     expect(readme).toContain('https://purejsimage.com/performance/#web-codec-benchmarks')
     expect(readme).not.toContain('competitors-speed-2026-08-10.png')
     expect(readme).not.toMatch(/web-codecs-memory-\d{4}-/u)
-    expect(docsHome).toContain('documentation.ordinary.charts')
-    expect(docsPerformance).toContain('documentation.ordinary.charts')
+    expect(docsHome).toContain('charts={webCodecCharts}')
+    expect(docsPerformance).toContain('charts={webCodecCharts}')
+    for (const chart of webCodecCharts) {
+      expect(chart).toMatchObject(documentationData.ordinary.charts[chart.id])
+    }
     for (const chart of Object.values(documentationData.ordinary.charts)) {
       expect(chart.src.endsWith('.svg'), chart.src).toBe(true)
       expect(chart.width).toBeGreaterThan(0)
@@ -542,7 +545,8 @@ describe('package contract', () => {
     )
     if (!measured) throw new Error('Missing PureJsImage scientific benchmark version')
     for (const chart of Object.values(documentationData.scientific.charts)) {
-      const svg = readFileSync(`docs-astro/public/${chart}`, 'utf8')
+      const svg = readFileSync(`docs-astro/public/${chart.src}`, 'utf8')
+      expect(svg).toContain(`viewBox="0 0 ${chart.width} ${chart.height}"`)
       expect(svg).toContain('<title>')
       expect(svg).toContain(`purejsimage ${measured.packageVersion}`)
       expect(svg).toContain('unsupported')

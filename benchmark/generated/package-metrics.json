@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.22.0",
-    "unpackedPackageBytes": 11549333,
+    "unpackedPackageBytes": 11549849,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1066,13 +1066,13 @@
         "packageExports": ["purejsimage/scientific/readers/bmp"],
         "sourceEntries": ["./src/scientific/readers/bmp.ts"]
       },
-      "gzipBytes": 15963,
+      "gzipBytes": 16026,
       "id": "scientific-reader-bmp",
       "implementation": "package-core",
-      "minifiedJsBytes": 47683,
+      "minifiedJsBytes": 47754,
       "name": "Scientific reader: BMP",
       "recordedBaselineMinifiedBytes": 44120,
-      "brotliBytes": 13985
+      "brotliBytes": 14037
     },
     {
       "category": "purejsimage-entry",
@@ -1381,13 +1381,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 399911,
+      "gzipBytes": 399952,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1349423,
+      "minifiedJsBytes": 1349494,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 319941
+      "brotliBytes": 319627
     },
     {
       "category": "purejsimage-entry",
@@ -1411,13 +1411,13 @@
         "packageExports": ["purejsimage/codecs/png"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/png.ts"]
       },
-      "gzipBytes": 70004,
+      "gzipBytes": 69995,
       "id": "codec-png",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 202713,
+      "minifiedJsBytes": 202694,
       "name": "Core + PNG",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 59306
+      "brotliBytes": 59309
     },
     {
       "category": "purejsimage-entry",
@@ -1441,13 +1441,13 @@
         "packageExports": ["purejsimage/codecs/bmp"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/bmp.ts"]
       },
-      "gzipBytes": 46371,
+      "gzipBytes": 46435,
       "id": "codec-bmp",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 135467,
+      "minifiedJsBytes": 135538,
       "name": "Core + BMP",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 39839
+      "brotliBytes": 39908
     },
     {
       "category": "purejsimage-entry",
@@ -1486,13 +1486,13 @@
         "packageExports": ["purejsimage/codecs/ico"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/ico.ts"]
       },
-      "gzipBytes": 74312,
+      "gzipBytes": 74309,
       "id": "codec-ico",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 215792,
+      "minifiedJsBytes": 215773,
       "name": "Core + ICO",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 62858
+      "brotliBytes": 62956
     },
     {
       "category": "purejsimage-entry",
@@ -1622,13 +1622,13 @@
         "packageExports": ["purejsimage/codecs/web"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/web.ts"]
       },
-      "gzipBytes": 320317,
+      "gzipBytes": 320304,
       "id": "codecs-web",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 842960,
+      "minifiedJsBytes": 842941,
       "name": "Core + common web codecs",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 262019
+      "brotliBytes": 261896
     },
     {
       "category": "purejsimage-entry",
@@ -1653,13 +1653,13 @@
         "packageExports": ["purejsimage/codecs/all"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/all.ts"]
       },
-      "gzipBytes": 591256,
+      "gzipBytes": 591312,
       "id": "codecs-all",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 1657808,
+      "minifiedJsBytes": 1657860,
       "name": "Core + all stable codecs",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 472932
+      "brotliBytes": 472878
     },
     {
       "category": "competitor",
@@ -1668,13 +1668,13 @@
       "entry": {
         "packageExports": ["purejsimage"]
       },
-      "gzipBytes": 101887,
+      "gzipBytes": 101878,
       "id": "purejsimage-matched",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 291371,
+      "minifiedJsBytes": 291352,
       "name": "PureJsImage (matched)",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 84747
+      "brotliBytes": 84531
     },
     {
       "category": "competitor",
@@ -1698,13 +1698,13 @@
       "entry": {
         "packageExports": ["purejsimage/codecs/all"]
       },
-      "gzipBytes": 591256,
+      "gzipBytes": 591312,
       "id": "purejsimage-all",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 1657808,
+      "minifiedJsBytes": 1657860,
       "name": "PureJsImage (all stable codecs)",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 472932
+      "brotliBytes": 472878
     },
     {
       "category": "competitor",

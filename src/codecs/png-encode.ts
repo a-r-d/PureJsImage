@@ -164,9 +164,6 @@ const chooseAdaptiveFilter = (
 
 const paethOffsets = getPaethOffsets()
 
-const encodePaeth = (left: number, above: number, corner: number): number =>
-  paethByte(paethOffsets, left, above, corner)
-
 const applyFilterScanline = (
   source: Uint8Array,
   previous: Uint8Array,
@@ -228,7 +225,7 @@ const filterScanline = (
     for (let i = 0; i < source.length; i++) {
       const left = i < bytesPerPixel ? 0 : (source[i - bytesPerPixel] ?? 0)
       const corner = i < bytesPerPixel ? 0 : (previous[i - bytesPerPixel] ?? 0)
-      output[i + 1] = (source[i] ?? 0) - encodePaeth(left, previous[i] ?? 0, corner)
+      output[i + 1] = (source[i] ?? 0) - paethByte(paethOffsets, left, previous[i] ?? 0, corner)
     }
     return 4
   }
@@ -274,7 +271,7 @@ const filterScanline = (
       up += filteredMagnitude((value - above) & 0xff)
       const averageResidual = (value - ((left + above) >>> 1)) & 0xff
       average += filteredMagnitude(averageResidual)
-      const residual = (value - encodePaeth(left, above, upperLeft)) & 0xff
+      const residual = (value - paethByte(paethOffsets, left, above, upperLeft)) & 0xff
       output[index + 1] = predictAverage ? averageResidual : residual
       paethScore += filteredMagnitude(residual)
     }
@@ -290,7 +287,8 @@ const filterScanline = (
         const left = index < bytesPerPixel ? 0 : sourceView.getUint8(index - bytesPerPixel)
         const corner = index < bytesPerPixel ? 0 : previousView.getUint8(index - bytesPerPixel)
         output[index + 1] =
-          sourceView.getUint8(index) - encodePaeth(left, previousView.getUint8(index), corner)
+          sourceView.getUint8(index) -
+          paethByte(paethOffsets, left, previousView.getUint8(index), corner)
       }
       return filter
     }

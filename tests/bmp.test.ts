@@ -1,6 +1,10 @@
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 
+import { createBmpDecoder } from '../src/codecs/bmp-pixels.ts'
+import { defaultImageLimits } from '../src/limits.ts'
+import type { PixelBlock } from '../src/pixel.ts'
+import { MemorySource } from '../src/source.ts'
 import { Image } from './image-library.ts'
 
 type Rgba = readonly [red: number, green: number, blue: number, alpha: number]
@@ -84,6 +88,26 @@ const pixel = (image: PNG, x: number, y: number): Rgba => {
 }
 
 describe('BMP codec', () => {
+  it('reuses released rows without overwriting a retained crop or padding the last block', async () => {
+    const height = 99
+    const data = new Uint8Array(height * 16)
+    for (let y = 0; y < height; y++) data.set([1, 2, y], y * 16 + 3)
+    const input = bmpFixture({ width: 5, height, topDown: true, bitDepth: 24, data })
+    const decoder = await createBmpDecoder(new MemorySource(input), defaultImageLimits)
+    const blocks: PixelBlock[] = []
+    for await (const block of decoder.decode({ x: 1, width: 1 })) {
+      blocks.push(block)
+      expect(block.data.byteLength).toBe(block.height * 3)
+      if (blocks.length === 1 || blocks.length === 3) block.release?.()
+      if (blocks.length === 2) blocks[0]?.release?.()
+    }
+    expect(blocks.map((block) => block.height)).toEqual([32, 32, 32, 3])
+    expect(blocks[0]?.data).toBe(blocks[1]?.data)
+    expect(blocks[1]?.data).not.toBe(blocks[2]?.data)
+    expect(blocks[1]?.data.subarray(0, 3)).toEqual(Uint8Array.of(32, 2, 1))
+    expect(blocks[3]?.data).toEqual(Uint8Array.of(96, 2, 1, 97, 2, 1, 98, 2, 1))
+  })
+
   it('decodes bottom-up 24-bit rows, padding, and regions', async () => {
     const input = bmpFixture({
       width: 3,

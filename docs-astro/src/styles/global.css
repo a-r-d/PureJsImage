@@ -319,6 +319,17 @@ pre {
   backdrop-filter: blur(18px) saturate(140%);
 }
 
+/* Wrapped links can cover the heading when following a benchmark link. */
+@media (max-width: 1040px) {
+  .benchmark-cluster-bar {
+    position: static;
+  }
+}
+
+#web-codec-benchmarks {
+  scroll-margin-top: 44px;
+}
+
 .benchmark-cluster-nav {
   display: flex;
   flex-wrap: wrap;
@@ -2300,6 +2311,7 @@ tr:last-child td {
   color: var(--text-soft);
 }
 
+.proof-section .section-note a,
 .home .proof-heading a,
 .home .headline-metrics small a {
   color: #c6beff;

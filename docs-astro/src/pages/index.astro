@@ -1,5 +1,4 @@
 ---
-import jpegStudy from '../../../benchmark/ordinary/jpeg-2026/results.json'
 import codeMeta from '../../../codemeta.json' with { type: 'json' }
 import BenchmarkGallery from '../components/BenchmarkGallery.astro'
 import FeatureFinder from '../components/FeatureFinder.astro'
@@ -7,18 +6,12 @@ import HubbleGallery from '../components/HubbleGallery.astro'
 import JpegMemoryDiagram from '../components/JpegMemoryDiagram.astro'
 import { blogPosts } from '../data/blog.ts'
 import documentation from '../data/documentation-data.json'
+import { webCodecCharts } from '../data/web-codec-charts.ts'
 import SiteLayout from '../layouts/SiteLayout.astro'
 
+const { headline } = documentation.ordinary
 const mib = (bytes: number): string => `${(bytes / 1024 / 1024).toFixed(1)} MiB`
 const benchmarkDate = documentation.ordinary.createdAt.slice(0, 10)
-function firstResize(engine: string) {
-  const result = jpegStudy.results.find((row) => row.engine === engine && row.input === 'baseline')
-  if (!result) throw new Error(`Missing baseline JPEG result for ${engine}`)
-  return result.cold
-}
-const pure = firstResize('purejsimage')
-const jimp = firstResize('jimp')
-const sharp = firstResize('sharp')
 const softwareSourceCode = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': codeMeta.type,
@@ -83,48 +76,6 @@ const faqPage = JSON.stringify({
     },
   })),
 })
-const webCodecCharts = [
-  {
-    id: 'speed',
-    tab: 'Speed',
-    title: 'Web codec speed',
-    explanation: 'Time to finish each task · logarithmic scale · lower is faster',
-    src: documentation.ordinary.charts.speed.src,
-    alt: 'Grouped horizontal bars comparing median wall time for seven benchmark engines across validated shared workflows.',
-    caption:
-      'We kept the default resize filters. PureJsImage and Sharp use Lanczos 3. Jimp uses bilinear. The same quality setting can produce different results across encoders.',
-    badge: 'Sharp = native libvips',
-    width: documentation.ordinary.charts.speed.width,
-    height: documentation.ordinary.charts.speed.height,
-    eager: true,
-  },
-  {
-    id: 'quality',
-    tab: 'Quality',
-    title: 'Web codec quality',
-    explanation: 'Premultiplied-RGBA PSNR · higher is better',
-    src: documentation.ordinary.charts.quality.src,
-    alt: 'Grouped horizontal bars comparing independently measured output PSNR for validated shared workflows.',
-    caption:
-      'PSNR measures how closely the output matches a reference image, including transparency. A higher score means smaller pixel differences. Exact means all compared channels matched.',
-    badge: 'Compared with a reference image',
-    width: documentation.ordinary.charts.quality.width,
-    height: documentation.ordinary.charts.quality.height,
-  },
-  {
-    id: 'memory',
-    tab: 'Peak memory',
-    title: 'Web codec peak memory',
-    explanation: 'Median peak RSS · lower is better',
-    src: documentation.ordinary.charts.memory.src,
-    alt: 'Grouped horizontal bars comparing median absolute peak RSS for seven isolated engines across validated shared workflows.',
-    caption:
-      'Peak RSS is the most memory the process used at once. It includes Node.js and native allocations.',
-    badge: 'Isolated worker processes',
-    width: documentation.ordinary.charts.memory.width,
-    height: documentation.ordinary.charts.memory.height,
-  },
-] as const
 ---
 
 <SiteLayout title="PureJsImage | JavaScript image processing for Node.js and browsers" description="Resize, crop and convert images in Node.js and browsers with no native dependencies. Try the demo or follow tested examples for Jimp, Sharp and AWS Lambda." canonical="https://purejsimage.com/" bodyClass="home" home openGraph={{"title":"PureJsImage | JavaScript image processing for Node.js and browsers","description":"Resize images, compress uploads and read scientific data in Node.js and browsers. Try the demo or start with a JavaScript example.","url":"https://purejsimage.com/"}}>
@@ -147,7 +98,10 @@ const webCodecCharts = [
             <button class="copy-inline" type="button" data-copy="install-command" aria-label="Copy install command">⧉</button>
           </div>
           <p class="switch-links"><a href="#features">Browse tasks</a> · <a href="#memory-model">JPEG memory use</a> · <a href="/docs/agents/">For AI agents</a></p>
-          <p class="hero-comparison">In our <a href="/blog/javascript-image-processing-benchmarks-2026/#measurements">12 MP baseline JPEG test</a>, PureJsImage used {Math.round(pure.medianPeakMiB)} MiB of peak memory on the first resize, compared with {Math.round(jimp.medianPeakMiB)} MiB for <a href="/guides/migrate-from-jimp/">Jimp</a>. With native binaries, <a href="/guides/migrate-from-sharp/">Sharp</a> was faster ({Math.round(sharp.medianMs)} vs. {Math.round(pure.medianMs)} ms) and used {Math.round(sharp.medianPeakMiB)} MiB.</p>
+          <p class="hero-comparison">
+            In our <a href="/performance/#common-web-codecs">24 MP JPEG test</a>, PureJsImage running in JavaScript used <strong>{headline.memoryReductionPercent.toFixed(1)}% less peak memory</strong> than <a href="/guides/migrate-from-jimp/">Jimp</a>.
+            The resize took {Math.round(headline.pureJsImageWallMilliseconds)} ms in JavaScript, {Math.round(headline.wasmWallMilliseconds)} ms with optional WASM and {Math.round(headline.sharpWallMilliseconds)} ms with <a href="/guides/migrate-from-sharp/">Sharp</a>.
+          </p>
         </div>
 
         <div class="hero-code code-window">
@@ -243,8 +197,11 @@ const webCodecCharts = [
     <section class="proof-section" id="benchmark" aria-labelledby="benchmark-title">
       <div class="container">
         <div class="proof-heading">
-          <div><p class="section-label">Web codec benchmarks</p><h2 id="benchmark-title">Measured performance across common image workflows.</h2></div>
-          <p>Choose the chart for your constraint. Check peak memory for a small server, speed for a batch job and quality for visible changes. <a href="/performance/">See how we tested the outputs</a>.</p>
+          <div><p class="section-label">Web codec benchmarks</p><h2 id="benchmark-title">How much memory does a 24 MP JPEG resize need?</h2></div>
+          <p>
+            Resizing a 6000 × 4000 JPEG to 1200 × 900 in JavaScript took <strong>{Math.round(headline.pureJsImageWallMilliseconds)} ms</strong> and peaked at <strong>{mib(headline.pureJsImagePeakRssBytes)}</strong>.
+            With optional WASM, the same job took <strong>{Math.round(headline.wasmWallMilliseconds)} ms</strong> and peaked at <strong>{mib(headline.wasmPeakRssBytes)}</strong>. <a href="/performance/#common-web-codecs">See how we measured it</a>.
+          </p>
         </div>
           <div class="headline-metrics">
             <div>
@@ -259,7 +216,7 @@ const webCodecCharts = [
             </div>
             <div>
               <button class="metric-info" type="button" aria-label="About the current Jimp memory comparison" aria-describedby="metric-jimp-tooltip">i</button>
-              <strong>{documentation.ordinary.headline.memoryReductionPercent.toFixed(1)}%</strong><span>less peak RSS than Jimp on a 24 MP JPEG</span><small>{mib(documentation.ordinary.headline.pureJsImagePeakRssBytes)} vs {mib(documentation.ordinary.headline.jimpPeakRssBytes)}</small>
+              <strong>{headline.memoryReductionPercent.toFixed(1)}%</strong><span>less peak RSS than Jimp on a 24 MP JPEG</span><small>{mib(headline.pureJsImagePeakRssBytes)} vs {mib(headline.jimpPeakRssBytes)}</small>
               <span class="metric-tooltip" id="metric-jimp-tooltip" role="tooltip">Measured on {benchmarkDate} for the same 24-megapixel JPEG resize in isolated processes. Results vary by image, operation and machine.</span>
             </div>
             <div>
@@ -278,7 +235,7 @@ const webCodecCharts = [
         />
         <div class="proof-meta">
           <span>{documentation.ordinary.environment.node} · {documentation.ordinary.environment.os} · {documentation.ordinary.environment.architecture} · {documentation.ordinary.environment.cpu} · {benchmarkDate}</span>
-          <span><a href="performance/">Methodology</a> · <a href={`https://github.com/a-r-d/PureJsImage/blob/main/${documentation.ordinary.reportMarkdown}`} target="_blank" rel="noreferrer">Readable report</a> · <a href={`https://github.com/a-r-d/PureJsImage/blob/main/${documentation.ordinary.reportJson}`} target="_blank" rel="noreferrer">JSON</a></span>
+          <span><a href="performance/">Methodology</a> · <a href={`https://github.com/a-r-d/PureJsImage/blob/main/${documentation.ordinary.reportMarkdown}`} target="_blank" rel="noreferrer">Run details</a> · <a href={`https://github.com/a-r-d/PureJsImage/blob/main/${documentation.ordinary.reportJson}`} target="_blank" rel="noreferrer">JSON</a></span>
         </div>
       </div>
     </section>

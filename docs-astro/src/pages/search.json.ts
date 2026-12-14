@@ -41,9 +41,9 @@ export function GET(): Response {
       keywords: 'fit fill cover contain inside outside padding',
     },
     {
-      title: 'Speed, quality and memory',
+      title: 'Peak memory, speed and image quality',
       href: '/performance/',
-      keywords: 'compare benchmark speed Jimp Sharp',
+      keywords: 'compare benchmark memory RSS speed quality Jimp Sharp WASM',
     },
     {
       title: 'Use a browser worker',
