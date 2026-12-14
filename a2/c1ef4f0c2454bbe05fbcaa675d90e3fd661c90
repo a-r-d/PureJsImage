@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_0155bec7ec55e0::t_fb050b903899ca 12-15
+docs-astro/src/data/docs/io.ts
+  s_0155bec7ec55e0::t_fb050b903899ca 398
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a2c1ef4f0c2454bbe05fbcaa675d90e3fd661c90",
+  "prompts": {},
+  "sessions": {
+    "s_0155bec7ec55e0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2753f-fd2b-7f21-a1f2-56766c4a9544",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
