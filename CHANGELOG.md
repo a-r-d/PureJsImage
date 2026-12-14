@@ -16,6 +16,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Testing, CI and docs
 
+- Find the [Sharp on Vercel guide](https://purejsimage.com/guides/sharp-vercel/) and related
+  serverless fixes by error message. Searches for Jimp or Sharp still lead to the migration guides.
 - Show how to match Jimp 1.7 `.posterize(4)` with a lookup table that preserves alpha (#62).
 - Check that mirrored phone photos in the React upload example keep the sun on the correct side (#61).
 - Ask contributors to discuss new dependencies with a maintainer before adding them.
