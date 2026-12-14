@@ -62,16 +62,18 @@ describe('OME-Zarr attribute conformance evidence', () => {
     ).toThrow(/counts/u)
   })
 
-  it('ignores generation time but detects stale semantic evidence', () => {
+  it('compares results across Node versions and generation times', () => {
     expect(() =>
       assertOmeZarrConformanceReportCurrent(report(), {
         ...report(),
         generatedAt: '2026-08-21T12:00:00.000Z',
+        nodeVersion: 'v26.15.0',
       }),
     ).not.toThrow()
     expect(() =>
       assertOmeZarrConformanceReportCurrent(report(), {
         ...report(),
+        nodeVersion: 'v26.15.0',
         normative: { passed: 69, total: 70 },
       }),
     ).toThrow(/stale/u)

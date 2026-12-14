@@ -5990,7 +5990,7 @@
         },
         {
           "status": "supported",
-          "text": "Packed public imports and browser-safe conditional exports are checked on Node 22 and 24; the public API runs in Chromium, Firefox and WebKit"
+          "text": "CI checks packed imports and browser-safe conditional exports on Node.js 22, 24 and 26. The public API runs in Chromium, Firefox and WebKit."
         },
         {
           "status": "supported",

@@ -92,7 +92,7 @@ try {
         </ul>
         <p>For code, see <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy.md">workflow examples and numerical limits</a>.</p>
         <h2 id="spectrum">Extract a spectrum and save one channel</h2>
-        <p><strong>Source build required.</strong> npm 0.22.0 includes basic FITS reading and writing. The processing module, XRADIO helper and new writers require the source build. With Node.js 24, run the following commands once from a terminal.</p>
+        <p><strong>Source build required.</strong> npm 0.22.0 includes basic FITS reading and writing. The processing module, XRADIO helper and new writers require the source build. With Node.js 26, run the following commands once from a terminal.</p>
         <Example id="setup" label="Terminal · Setup" lang="bash" code={`git clone https://github.com/a-r-d/PureJsImage.git
 cd PureJsImage
 npm ci
@@ -114,7 +114,7 @@ node examples/recipes/fits-channel.ts`} />
         <h2 id="cutout">Make a FITS cutout and a color PNG</h2>
         <a href="/astronomy/#galaxy"><img src="/assets/readme/hubble-galaxy.jpg" width="696" height="472" alt="The spiral arms of the Whirlpool Galaxy. Open the three filters in the viewer." /></a>
         <p>Hubble recorded this field through three filters. In the <a href="/astronomy/#galaxy">viewer</a>, switch from RGB to the green channel to see the F555W measurements. The <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md">sample</a> was cropped, averaged and converted to 16 bits for display. Credit NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
-        <p>Use Node.js 24 and the <a href="#spectrum">source build above</a>. The FITS sample is already in the checkout. Run this from the repository root.</p>
+        <p>Use Node.js 26 and the <a href="#spectrum">source build above</a>. The FITS sample is already in the checkout. Run this from the repository root.</p>
         <Example id="run-cutout" label="Terminal · M51 cutout" lang="bash" code="node benchmark/astronomy/example.ts" />
         <p>Look for three 696 × 472 planes in HDU 0. In the second filter, pixel (272, 240) has a value of 6223 at sky coordinates (202.46971°, 47.19507°). Coordinates in the code start at zero.</p>
         <p>The <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/astronomy/example.ts">example</a> writes a 448 × 384 cutout to <code>.tmp/astronomy-example/</code>. It reopens <code>m51-f555w.fits</code> and verifies all 172,032 unsigned samples. The PNG uses an asinh stretch to reveal faint structure. Its colors are for display. Use the FITS output for numeric operations on the sample.</p>

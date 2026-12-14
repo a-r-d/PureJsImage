@@ -11,7 +11,7 @@ functions produce a separate buffer.
 
 ## Open a Hubble image and save a preview
 
-Use Node.js 24 in a [checkout of PureJsImage](https://github.com/a-r-d/PureJsImage).
+Use Node.js 26 in a [checkout of PureJsImage](https://github.com/a-r-d/PureJsImage).
 The astronomy module requires a source build and is unavailable in npm 0.22.0.
 The example includes a small
 [Whirlpool Galaxy observation](../benchmark/astronomy/samples/SOURCES.md).
@@ -56,7 +56,7 @@ has the FITS reader but lacks the astronomy module.
 For [a PNG preview or a single pixel](https://purejsimage.com/scientific/fits/),
 you can use 0.22.0 directly.
 
-To try the new imports with Node.js 24, start in the checkout after `npm ci`.
+To try the new imports with Node.js 26, start in the checkout after `npm ci`.
 These shell commands create a new sibling directory called `fits-demo`.
 `npm pack` builds the local package and saves a tarball there.
 
@@ -103,7 +103,7 @@ from the repository root. In the browser, serve the files on the same origin as 
 application or use a server that allows CORS.
 
 ```ts
-// Node.js 24
+// Node.js 26
 import { readFile } from 'node:fs/promises'
 const load = (name: string) => readFile(name)
 ```

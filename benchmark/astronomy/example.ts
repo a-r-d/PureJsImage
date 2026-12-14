@@ -1,4 +1,4 @@
-// From the repository root with Node.js 24, run npm run build, then
+// From the repository root with Node.js 26, run npm run build, then
 // node benchmark/astronomy/example.ts
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'

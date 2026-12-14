@@ -16,7 +16,11 @@ built is especially helpful. Both are optional and have no effect on PR review.
 ## Your first change
 
 Try the [sideways photo recipe](https://purejsimage.com/blog/sideways-phone-photos/)
-with a generated image. Use Node.js 24 and npm. From the root of your clone, run
+with a generated image. The repository uses Node.js 26.15.0 and npm. If you use
+nvm, run `nvm install` in the repository root to install and select the version
+in [`.nvmrc`](.nvmrc). On later visits, run `nvm use`.
+
+From the root of your clone, run
 
 ```sh
 npm ci
@@ -110,9 +114,10 @@ the test file untouched. New examples and changes to shared helpers get full CI.
 A recipe can add a TypeScript alias for an existing public codec. Other compiler
 settings trigger full CI.
 
-Website changes run the Node 22 check and browser compatibility tests. Changes to
-a single codec keep both Node versions, benchmark lane types and browser compatibility
-tests. CI selects the affected corpus tests on pull requests. For example, a WebP
+Website changes run the Node.js 26 check and browser compatibility tests. For a
+codec change or full run, CI also builds and tests the package on Node.js 22 and 24
+and checks the benchmark lane types. Browser tests cover Chromium, Firefox and
+WebKit. CI selects the affected corpus tests on pull requests. For example, a WebP
 change also checks TIFF because TIFF can contain WebP images.
 
 JPEG and JPEG XL changes run the exhaustive JPEG XL searches. Shared code, changes

@@ -255,8 +255,12 @@ Recorded 2026-12-13 with PureJsImage 0.22.0 (workspace), Node v24.16.0, Linux 7.
 npm install purejsimage
 ```
 
-PureJsImage requires Node.js 22 or newer. Browser applications import the core API from
-`purejsimage/browser`. Public APIs are pre-1.0 and may still receive breaking refinements.
+PureJsImage supports Node.js 22 and newer. We recommend **Node.js 26 LTS** for new projects
+and test on Node.js 22, 24 and 26. This repository uses Node.js 26.15.0 by default.
+Run `nvm use` in a checkout to select it.
+
+In modern browsers, import the core API from `purejsimage/browser`. We test in Chromium,
+Firefox and WebKit. Public APIs are pre-1.0 and may still receive breaking refinements.
 
 ## Ordinary image pipeline
 
@@ -1016,7 +1020,7 @@ See the [validation and performance report](benchmark/astronomy/README.md).
 [plot a planet transit](https://purejsimage.com/astronomy/tess/) from a real TESS table.
 The [astronomy guide](https://purejsimage.com/scientific/astronomy/) covers compressed FITS,
 writing numeric FITS images, ASDF arrays, XISF and labeled Zarr sky cubes.
-For the repository example, use Node.js 24 with a source checkout. Run `npm ci`, `npm run build`, then
+For the repository example, use Node.js 26 with a source checkout. Run `npm ci`, `npm run build`, then
 `node benchmark/astronomy/example.ts` to export a [Whirlpool Galaxy cutout](benchmark/astronomy/example.ts)
 as both a numeric FITS image and a color PNG.
 

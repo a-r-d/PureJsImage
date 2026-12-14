@@ -10,6 +10,7 @@ import {
   linksFor,
   methods,
   methodUrl,
+  nodeSetup,
   pageFor,
   sample,
   sampleFor,
@@ -69,7 +70,7 @@ export function pageMarkdown(page: DocPage, pinned = false): string {
       lines.push(`## ${section.title}`, section.text)
       if (data.id === 'index' && section.code) {
         lines.push(
-          `Use Node.js 22 or newer. Run \`npm install purejsimage@${docsVersion}\`. Save the ${link(lake, 'sample JPEG')} as lake.jpg. Save the code as avatar.mjs and run \`node avatar.mjs\`.`,
+          `${nodeSetup} Run \`npm install purejsimage@${docsVersion}\`. Save the ${link(lake, 'sample JPEG')} as lake.jpg. Save the code as avatar.mjs and run \`node avatar.mjs\`.`,
         )
       }
       if (section.code && isWorkflow(data)) {

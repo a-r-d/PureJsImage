@@ -1,5 +1,12 @@
 ---
-import { docsVersion, isWorkflow, lake, sample, workflowSetup } from '../../data/docs/catalog.ts'
+import {
+  docsVersion,
+  isWorkflow,
+  lake,
+  nodeSetup,
+  sample,
+  workflowSetup,
+} from '../../data/docs/catalog.ts'
 import type { Chapter } from '../../data/docs/types.ts'
 import JpegMemoryDiagram from '../JpegMemoryDiagram.astro'
 import ResizeFitDiagram from '../ResizeFitDiagram.astro'
@@ -22,7 +29,7 @@ const intro = chapter.id === 'index'
         <svg width="40" height="20" viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 10h36m-8-8 8 8-8 8"/></svg>
         <div><img class="crop-result" src={lake} alt="The center square crops most of the sun and keeps the boat" width="160" height="160" /><span>Crop · 160 × 160</span></div>
       </figure>
-      <p>Use Node.js 22 or newer. <a href={lake} download="lake.jpg">Download lake.jpg</a> into an empty folder. Install PureJsImage there and save the code below as <code>avatar.mjs</code>.</p>
+      <p>{nodeSetup} <a href={lake} download="lake.jpg">Download lake.jpg</a> into an empty folder. Install PureJsImage there and save the code below as <code>avatar.mjs</code>.</p>
       <div class="doc-install"><code id="install-command">npm install purejsimage@{docsVersion}</code><button type="button" data-copy="install-command" aria-label="Copy install command">Copy</button></div>
     </>}
     {chapter.id==='resize-and-crop' && index===0 && <ResizeFitDiagram />}

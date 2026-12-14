@@ -71,6 +71,7 @@ describe('CI on pull requests and pushes', () => {
       'package-lock.json',
       'tsconfig.json',
       '.github/workflows/ci.yml',
+      '.nvmrc',
       'tests/helpers/jpegxl-parity.ts',
       'tests/fixtures/input.png',
       'browser-tests/demo-harness.ts',

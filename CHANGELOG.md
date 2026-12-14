@@ -43,6 +43,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Testing, CI and docs
 
+- Use Node.js 26.15.0 LTS for development and CI. The package still supports
+  Node.js 22 and newer, plus modern browsers.
 - Exercise damaged FITS, ASDF, XISF and SER files in the corruption tests.
 - Test that the thumbnail endpoint returns HTTP 400 and `Upload interrupted` without
   exposing the underlying error when an upload fails after the last byte.

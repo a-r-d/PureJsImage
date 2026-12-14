@@ -368,6 +368,16 @@ describe('package contract', () => {
     }
   })
 
+  it('uses the pinned LTS for primary checks and keeps older Node runtimes in CI', () => {
+    const version = readFileSync('.nvmrc', 'utf8').trim()
+    const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
+    expect(version).toMatch(/^26\.\d+\.\d+$/u)
+    expect(packageJson.engines.node).toBe('>=22')
+    expect(ci).toContain("&& '[26]' || '[26,22,24]'")
+    expect(ci).toContain('node-version-file: .nvmrc')
+    expect(ci).toContain('npm run build && npm run package:types && npm test')
+  })
+
   it('checks packed declarations without Node ambient types', () => {
     expect(packageJson.scripts.check).toContain('npm run package:types')
     expect(packageJson.scripts['package:types']).toBe('node scripts/check-package-types.ts')

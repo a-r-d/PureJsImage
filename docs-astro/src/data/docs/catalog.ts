@@ -13,6 +13,7 @@ import { workflows } from './workflows.ts'
 
 // The examples target a published package, even when main has newer exports.
 export const docsVersion = '0.22.0'
+export const nodeSetup = 'Use Node.js 26 LTS for new projects. Node.js 22 and 24 also work.'
 export const versionPath = `/docs/v/${docsVersion}/`
 export const sample = '/assets/readme/whole-slide-viewer.jpg'
 export const lake = '/fixtures/exif/orientation-1.jpg'

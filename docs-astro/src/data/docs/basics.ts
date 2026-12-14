@@ -15,7 +15,7 @@ export const basics: readonly Chapter[] = [
       {
         id: 'install',
         title: 'Install the package',
-        text: 'Use Node.js 22 or newer. In your project folder, run `npm install purejsimage@0.22.0` to use the version in these examples. The default JavaScript implementation needs no native addons.',
+        text: 'PureJsImage supports Node.js 22 and newer. We test on Node.js 22, 24 and 26 and recommend Node.js 26 LTS for new projects. Run `npm install purejsimage@0.22.0` in your project folder to use the version in these examples. The default JavaScript implementation needs no native addons.',
       },
       {
         id: 'register',

@@ -161,7 +161,7 @@ export const stableOmeZarrConformanceReport = (value: unknown): string => {
   if (!isRecord(value)) {
     throw new Error('OME-Zarr conformance report must be an object')
   }
-  const { generatedAt: _generatedAt, ...stable } = value
+  const { generatedAt: _generatedAt, nodeVersion: _nodeVersion, ...stable } = value
   return `${JSON.stringify(stable, null, 2)}\n`
 }
 

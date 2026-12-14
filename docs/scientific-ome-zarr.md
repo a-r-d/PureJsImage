@@ -279,15 +279,18 @@ generation time, Node version, and platform. The Dingus keeps directory input su
 hierarchy testing, but no hierarchy claim is made until those upstream suites actually run.
 
 `npm run compat:ome-zarr:conformance -- --write` refreshes
-`benchmark/generated/ome-zarr-conformance.json`; `--check` fails if its semantic evidence is stale.
+`benchmark/generated/ome-zarr-conformance.json`. Use `--check` to compare your results with the
+saved report. The report records the generation time and Node.js version. The comparison ignores
+both fields.
+
 The five exclusions are typed, date-reviewed contradictions where the pinned cases expect valid
 plates while omitting `plate.version`. That includes `plate/non_alphanumeric_row`: its row name
 `A1` is alphanumeric, so the omitted version, not the row, is the conflict. Exclusions record exact
 expected and PureJsImage results and are never counted as passes.
 
-The weekly/manual `.github/workflows/ome-zarr-compatibility.yml` job uses Node 22, writes all three
-reports to temporary storage, uploads them as artifacts, and prints a concise job summary. It never
-commits changing network results.
+The weekly/manual `.github/workflows/ome-zarr-compatibility.yml` job uses the Node.js version
+in [`.nvmrc`](../.nvmrc). It writes all three reports to temporary storage, uploads them as
+artifacts and prints a job summary. It never commits changing network results.
 
 ## Evidence
 
