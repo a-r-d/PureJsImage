@@ -5,7 +5,7 @@ import type { RasterBlock } from 'purejsimage/scientific'
 type AstronomyConsumer = Pick<typeof import('purejsimage/browser'), 'Uint8ArraySink'> &
   Pick<
     typeof import('purejsimage/scientific'),
-    'ScientificReaderRegistry' | 'rasterSampleBytes' | 'readRasterSample'
+    'ScientificReaderRegistry' | 'rasterSampleBytes' | 'readRasterSample' | 'renderScientificPlane'
   > &
   Pick<typeof import('purejsimage/scientific/browser'), 'createScientificFileContext'> &
   Pick<typeof import('purejsimage/scientific/readers/fits'), 'fitsReader' | 'openFits'> &
@@ -22,7 +22,7 @@ test('reads astronomy files and a Zarr directory and writes FITS through public 
       resolveDir: process.cwd(),
       contents: `
         export { Uint8ArraySink } from 'purejsimage/browser'
-        export { ScientificReaderRegistry, rasterSampleBytes, readRasterSample } from 'purejsimage/scientific'
+        export { ScientificReaderRegistry, rasterSampleBytes, readRasterSample, renderScientificPlane } from 'purejsimage/scientific'
         export { createScientificFileContext } from 'purejsimage/scientific/browser'
         export { fitsReader, openFits } from 'purejsimage/scientific/readers/fits'
         export { encodeFits, writeFits } from 'purejsimage/scientific/writers/fits'
@@ -103,6 +103,13 @@ test('reads astronomy files and a Zarr directory and writes FITS through public 
 
     const tiles = await app.openFits(file('astropy.fits.fz'))
     const rice = await tiles.openImage(1)
+    const dataset = await (await open('astropy.fits.fz')).openDataset('hdu-1')
+    const preview = await app.renderScientificPlane(dataset, {
+      plane: { displayAxes: ['x', 'y'], fixedIndices: [{ axisId: 'axis-3', index: 1 }] },
+      range: { mode: 'dataset' },
+    })
+    const rows: number[] = []
+    for await (const row of preview.pixels) rows.push(...row.data)
     const double = await tiles.openImage(4)
     const zipped = await (await open('astropy.fits.fz.gz')).openDataset('hdu-5')
     const quantized = await (await app.openFits(file('astropy-quantized.fits.fz'))).openImage(3)
@@ -153,6 +160,7 @@ test('reads astronomy files and a Zarr directory and writes FITS through public 
     try {
       const flux = await group.openDataset('flux')
       return {
+        rows,
         rice: await samples(rice.readPlane({ z: 1, t: 0, x: 2, y: 1, width: 4, height: 1 })),
         gzip2: await samples(double.readPlane({ z: 0, t: 0, y: 1, height: 1 })),
         zippedGzip1: await samples(
@@ -201,6 +209,9 @@ test('reads astronomy files and a Zarr directory and writes FITS through public 
     }
   }, '/astronomy.js')
 
+  expect(result.rows).toEqual(
+    Array.from({ length: 35 * 3 }, (_, i) => Math.round((Math.floor(i / 3) * 255) / 34)),
+  )
   expect(result.rice).toEqual([32, 43, 54, 65])
   expect(result.gzip2).toEqual([1.0000000000000002, 0.25, 3.125, -10, Math.PI])
   expect(result.zippedGzip1).toEqual([1, 0.25, 3.125, -10, Math.fround(Math.PI)])

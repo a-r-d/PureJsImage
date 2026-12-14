@@ -48,6 +48,34 @@ The script saves the middle channel as `channel.fits` in your working directory.
 It reopens the cutout and checks the value, coordinate, units, mask and checksums.
 To try a real cube, follow [Measure a spectrum](#measure-a-spectrum).
 
+## Use the astronomy module in a separate project
+
+If `purejsimage/scientific/astronomy` gives you `ERR_PACKAGE_PATH_NOT_EXPORTED`,
+check your installed version with `npm ls purejsimage`. Version 0.22.0 on npm
+has the FITS reader but lacks the astronomy module.
+For [a PNG preview or a single pixel](https://purejsimage.com/scientific/fits/),
+you can use 0.22.0 directly.
+
+To try the new imports with Node.js 24, start in the checkout after `npm ci`.
+These shell commands create a new sibling directory called `fits-demo`.
+`npm pack` builds the local package and saves a tarball there.
+
+```sh
+mkdir ../fits-demo
+npm pack --pack-destination ../fits-demo
+cp examples/recipes/fits-channel.ts ../fits-demo/
+cd ../fits-demo
+npm init -y
+npm pkg set type=module
+npm install ./purejsimage-*.tgz
+node fits-channel.ts
+```
+
+The same three measurements and a new `channel.fits` confirm the new project
+is reading the package you built. For an existing project, install the tarball
+by its path. Check the filename in your lockfile. The development build can
+carry the same version number as the npm package.
+
 ## Choose a workflow
 
 | Task | Runnable example | What to check |

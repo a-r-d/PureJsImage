@@ -103,6 +103,7 @@ node examples/recipes/fits-channel.ts`} />
           <summary>View the full example</summary>
           <Example id="fits-channel" label="fits-channel.ts" lang="ts" code={channelExample} />
         </details>
+        <p>If you see <code>ERR_PACKAGE_PATH_NOT_EXPORTED</code> for <code>purejsimage/scientific/astronomy</code>, check <code>npm ls purejsimage</code>. To use the new imports outside the checkout, <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy.md#use-the-astronomy-module-in-a-separate-project">install a local build in a separate project</a>. For a <a href="../fits/#hubble">PNG preview or a pixel value</a>, the published 0.22.0 package is enough.</p>
         <p>For your own cube, use <code>openImage</code> with a three-dimensional image and a linear spectral axis 3. Coordinates and channel indices start at zero. Check the returned mask before using a sample. A zero byte means the sample is invalid.</p>
         <p>Next, <a href="/astronomy/cube/">try the L1448 observation</a> or <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy.md#measure-a-spectrum">extract an aperture spectrum in code</a>. Run the remaining examples from the same checkout so their sample files are available.</p>
         <h2 id="stack">Stack seven real exposures</h2>

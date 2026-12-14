@@ -1,6 +1,6 @@
 import { combineAbortSignals } from '../abort.ts'
-import type { EvidenceContext } from '../evidence.ts'
 import { invalidInput } from '../errors.ts'
+import type { EvidenceContext } from '../evidence.ts'
 import type { PixelBlock } from '../pixel.ts'
 import type {
   NormalizedScientificPlaneReadRequest,
@@ -11,13 +11,8 @@ import type {
 import { normalizeScientificPlaneReadRequest } from './dataset.ts'
 import { isScientificDataset } from './dataset-adapters.ts'
 import type { MultidimensionalRasterDataset, RasterPlaneRequest } from './legacy-dataset.ts'
-import type { NumericArray, NumericTile, NumericTileSource } from './numeric-tile.ts'
-import {
-  rasterBlockToNumericTile,
-  resolveNumericTileSource,
-  validateNumericTile,
-} from './numeric-tile.ts'
 import { type ScientificPalette, scientificPaletteTable } from './palettes.ts'
+import { readLegacyScalarStrips, readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
 
 export type ScientificDisplayScale = 'linear' | 'log' | 'sqrt' | 'asinh'
 
@@ -166,7 +161,7 @@ export interface ScientificHistogram {
 
 interface ScalarRow {
   readonly y: number
-  readonly values: Exclude<NumericArray, BigUint64Array | BigInt64Array>
+  readonly values: ScalarStrip['data']
   readonly offset: number
   readonly width: number
 }
@@ -179,19 +174,8 @@ interface ResolvedScalarPlane {
   readonly noDataValue?: number
   readonly channel?: number
   readonly selection?: NormalizedScientificPlaneReadRequest
-  read(): AsyncIterable<NumericTile>
+  read(): AsyncIterable<ScalarStrip>
 }
-
-const numericSource = (
-  dataset: ScientificDataset,
-  evidence: EvidenceContext | undefined,
-): NumericTileSource =>
-  resolveNumericTileSource(dataset, {
-    ...(dataset.descriptor.sampleType === 'uint64' || dataset.descriptor.sampleType === 'int64'
-      ? { targetSampleType: 'float64' }
-      : {}),
-    ...(evidence === undefined ? {} : { evidence }),
-  })
 
 const isScientificPlaneOptions = (
   options:
@@ -248,15 +232,7 @@ const resolveLegacyPlane = (
     height,
     channel: options.plane.c,
     ...(dataset.noDataValue === undefined ? {} : { noDataValue: dataset.noDataValue }),
-    read: async function* () {
-      for await (const block of dataset.readPlane(request)) {
-        yield rasterBlockToNumericTile(block, {
-          ...(block.format.sampleType === 'uint64' || block.format.sampleType === 'int64'
-            ? { targetSampleType: 'float64' }
-            : {}),
-        })
-      }
-    },
+    read: () => readLegacyScalarStrips(dataset, request),
   }
 }
 
@@ -281,7 +257,6 @@ const resolveScientificPlane = (
     ...(options.height === undefined ? {} : { height: options.height }),
   }
   const normalized = normalizeScientificPlaneReadRequest(dataset.descriptor, request)
-  const source = numericSource(dataset, options.evidence)
   return {
     x: normalized.x,
     y: normalized.y,
@@ -291,52 +266,21 @@ const resolveScientificPlane = (
     ...(dataset.descriptor.noDataValue === undefined
       ? {}
       : { noDataValue: dataset.descriptor.noDataValue }),
-    read: () =>
-      source.readNumericTiles({
-        ...normalized,
-        ...(dataset.descriptor.sampleType === 'uint64' || dataset.descriptor.sampleType === 'int64'
-          ? { targetSampleType: 'float64' }
-          : {}),
-      }),
+    read: () => readScalarStrips(dataset, normalized, options.evidence),
   }
 }
 
 const scalarRows = async function* (plane: ResolvedScalarPlane): AsyncGenerator<ScalarRow> {
-  const expectedX = plane.x
-  const expectedWidth = plane.width
-  let expectedY = plane.y
-  for await (const tile of plane.read()) {
-    try {
-      if (
-        tile.x !== expectedX ||
-        tile.y !== expectedY ||
-        tile.width !== expectedWidth ||
-        tile.componentCount !== 1
-      ) {
-        throw invalidInput('Scientific dataset emitted non-contiguous plane blocks')
+  for await (const strip of plane.read()) {
+    for (let row = 0; row < strip.height; row += 1) {
+      yield {
+        y: strip.y + row,
+        values: strip.data,
+        offset: row * strip.rowStrideElements,
+        width: strip.width,
       }
-      validateNumericTile(tile)
-      if (tile.data instanceof BigUint64Array || tile.data instanceof BigInt64Array) {
-        throw invalidInput(
-          'Scientific 64-bit integer values must be exactly convertible to float64',
-        )
-      }
-      for (let row = 0; row < tile.height; row += 1) {
-        yield {
-          y: tile.y + row,
-          values: tile.data,
-          offset: row * tile.rowStrideElements,
-          width: tile.width,
-        }
-      }
-      expectedY += tile.height
-    } finally {
-      tile.release()
     }
   }
-  const requestedEnd = plane.y + plane.height
-  if (expectedY !== requestedEnd)
-    throw invalidInput('Scientific dataset emitted an incomplete plane')
 }
 
 const usableValue = (value: number, noDataValue: number | undefined): boolean =>
@@ -724,45 +668,49 @@ const renderRows = async function* (
     }
     return output
   }
-  const iterator = scalarRows(plane)[Symbol.asyncIterator]()
-  const currentResult = await iterator.next()
-  if (currentResult.done) return
-  let previous = materialize(currentResult.value)
-  let currentY = currentResult.value.y
-  let current = previous
-  let nextResult = await iterator.next()
-  while (true) {
-    const next = nextResult.done ? current : materialize(nextResult.value)
-    const output = new Uint8Array(current.length * 3)
-    for (let x = 0; x < current.length; x += 1) {
-      const value = current[x] ?? Number.NaN
-      const outputOffset = x * 3
-      if (!usableValue(value, plane.noDataValue)) {
-        output[outputOffset] = 0
-        output[outputOffset + 1] = 0
-        output[outputOffset + 2] = 0
-        continue
+  const iterator = scalarRows(plane)
+  try {
+    const currentResult = await iterator.next()
+    if (currentResult.done) return
+    let previous = materialize(currentResult.value)
+    let currentY = currentResult.value.y
+    let current = previous
+    let nextResult = await iterator.next()
+    while (true) {
+      const next = nextResult.done ? current : materialize(nextResult.value)
+      const output = new Uint8Array(current.length * 3)
+      for (let x = 0; x < current.length; x += 1) {
+        const value = current[x] ?? Number.NaN
+        const outputOffset = x * 3
+        if (!usableValue(value, plane.noDataValue)) {
+          output[outputOffset] = 0
+          output[outputOffset + 1] = 0
+          output[outputOffset + 2] = 0
+          continue
+        }
+        const paletteOffset = Math.round(scaledValue(value, range, scale) * 255) * 3
+        const factor = reliefFactor(previous, current, next, x, range, relief)
+        output[outputOffset] = Math.round((palette[paletteOffset] ?? 0) * factor)
+        output[outputOffset + 1] = Math.round((palette[paletteOffset + 1] ?? 0) * factor)
+        output[outputOffset + 2] = Math.round((palette[paletteOffset + 2] ?? 0) * factor)
       }
-      const paletteOffset = Math.round(scaledValue(value, range, scale) * 255) * 3
-      const factor = reliefFactor(previous, current, next, x, range, relief)
-      output[outputOffset] = Math.round((palette[paletteOffset] ?? 0) * factor)
-      output[outputOffset + 1] = Math.round((palette[paletteOffset + 1] ?? 0) * factor)
-      output[outputOffset + 2] = Math.round((palette[paletteOffset + 2] ?? 0) * factor)
+      yield {
+        x: plane.x,
+        y: currentY,
+        width: current.length,
+        height: 1,
+        stride: current.length * 3,
+        format: 'rgb8',
+        data: output,
+      }
+      if (nextResult.done) return
+      previous = current
+      currentY = nextResult.value.y
+      current = next
+      nextResult = await iterator.next()
     }
-    yield {
-      x: plane.x,
-      y: currentY,
-      width: current.length,
-      height: 1,
-      stride: current.length * 3,
-      format: 'rgb8',
-      data: output,
-    }
-    if (nextResult.done) return
-    previous = current
-    currentY = nextResult.value.y
-    current = next
-    nextResult = await iterator.next()
+  } finally {
+    await iterator.return(undefined)
   }
 }
 

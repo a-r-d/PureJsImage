@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { type RasterBlock, rasterSampleBytes } from '../src/raster.ts'
-import { ScientificReaderRegistry } from '../src/scientific/index.ts'
+import {
+  integrateSpectralRange,
+  projectScientificVolume,
+  renderScientificPlane,
+  ScientificReaderRegistry,
+} from '../src/scientific/index.ts'
 import { createFitsReader, fitsReader, openFits } from '../src/scientific/readers/fits.ts'
 import { readRasterBigIntSample, readRasterSample } from '../src/scientific/samples.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
@@ -78,6 +83,45 @@ const modify = (array: Uint8Array, key: string, value: string, header = blockSiz
 }
 
 describe('FITS tiled image HDUs', () => {
+  it('renders, projects and integrates a region crossing four Rice tiles split into strips', async () => {
+    const reader = new ScientificReaderRegistry([createFitsReader({ rowsPerBlock: 1 })])
+    const doc = await reader.open({
+      primary: { id: 'astro', name: 'star.fits.fz', source: new MemorySource(bytes) },
+    })
+    const image = await doc.openDataset('hdu-1')
+    const region = { x: 2, y: 1, width: 5, height: 4 }
+    const displayAxes = ['x', 'y'] as const
+    const plane = { displayAxes, fixedIndices: [{ axisId: 'axis-3', index: 1 }] }
+    const expected = Array.from({ length: 20 }, (_, i) =>
+      cube(2 + (i % 5), 1 + Math.floor(i / 5), 1),
+    )
+    const display = await renderScientificPlane(image, {
+      plane,
+      ...region,
+      range: { mode: 'dataset' },
+    })
+    expect(display.finiteSamples).toBe(20)
+    expect(display.range).toEqual({ min: 32, max: 307 })
+    const pixels: number[] = []
+    for await (const row of display.pixels) {
+      expect([row.x, row.y, row.width]).toEqual([2, 1 + pixels.length / 15, 5])
+      pixels.push(...row.data)
+    }
+    expect(pixels).toEqual(
+      expected.flatMap((value) => {
+        const gray = Math.round((255 * (value - 32)) / 275)
+        return [gray, gray, gray]
+      }),
+    )
+    const selection = { displayAxes, fixedIndices: [] }
+    const mean = projectScientificVolume(image, { ...selection, axis: 'axis-3', mode: 'mean' })
+    const area = integrateSpectralRange(image, { spectralAxis: 'axis-3', from: 200, to: 206 })
+    expect(await samples(mean.readPlane({ ...selection, ...region }), 5, 4, 2, 1)).toEqual(expected)
+    expect(await samples(area.readPlane({ ...selection, ...region }), 5, 4, 2, 1)).toEqual(
+      expected.map((value) => value * 6),
+    )
+  })
+
   it('opens only headers and reads just the intersecting tile, even for a slice inside a 3D tile', async () => {
     const source = new Ranges()
     const doc = await openFits(source, { rowsPerBlock: 1 })

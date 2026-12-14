@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { PixelBlock } from '../src/pixel.ts'
 import type { RasterBlock } from '../src/raster.ts'
 import type {
-  MultidimensionalRasterDataset,
-  RasterChannelInfo,
-  RasterPlaneRequest,
-} from '../src/scientific/legacy-dataset.ts'
-import type {
   NormalizedScientificDatasetDescriptor,
   ScientificAxisDescriptor,
   ScientificDataset,
@@ -16,6 +11,11 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
 } from '../src/scientific/dataset.ts'
+import type {
+  MultidimensionalRasterDataset,
+  RasterChannelInfo,
+  RasterPlaneRequest,
+} from '../src/scientific/legacy-dataset.ts'
 import { measureScientificPlane, renderScientificPlane } from '../src/scientific/render.ts'
 import {
   bandRatio,
@@ -336,6 +336,61 @@ describe('scientific display mapping', () => {
       expect(blocks).toHaveLength(2)
       expect(blocks.every((block) => block.width === 3 && block.height === 1)).toBe(true)
     }
+  })
+
+  it('rejects missing, overlapping, out-of-bounds and oversized tile bands and releases all blocks', async () => {
+    const plane = { z: 0, c: 0, t: 0 }
+    for (const [width, columns, code] of [
+      [3, [0], 'INVALID_INPUT'],
+      [3, [0, 2], 'INVALID_INPUT'],
+      [3, [0, 0], 'INVALID_INPUT'],
+      [3, [0, 1, 2, 3], 'INVALID_INPUT'],
+      [2_097_153, [0], 'LIMIT_EXCEEDED'],
+    ] as const) {
+      const dataset = scalarDataset(width, 1, [])
+      let released = 0
+      dataset.readPlane = async function* () {
+        for (const x of columns) {
+          yield {
+            x,
+            y: 0,
+            width: 1,
+            height: 1,
+            stride: 4,
+            data: new Uint8Array(4),
+            format: { channels: 1, sampleType: 'float32', planar: false },
+            release: () => {
+              released++
+            },
+          }
+        }
+      }
+      await expect(measureScientificPlane(dataset, { plane })).rejects.toMatchObject({ code })
+      expect(released).toBe(columns.length)
+    }
+  })
+
+  it('closes the source when a relief preview stops after its first row', async () => {
+    const dataset = scalarDataset(2, 3, [1, 2, 3, 4, 5, 6])
+    const read = dataset.readPlane.bind(dataset)
+    let closed = false
+    dataset.readPlane = async function* (request) {
+      try {
+        yield* read(request)
+      } finally {
+        closed = true
+      }
+    }
+    const display = await renderScientificPlane(dataset, {
+      plane: { z: 0, c: 0, t: 0 },
+      range: { mode: 'explicit', min: 1, max: 6 },
+      relief: { strength: 1 },
+    })
+    for await (const row of display.pixels) {
+      expect(row.y).toBe(0)
+      break
+    }
+    expect(closed).toBe(true)
   })
 
   it('maps native scalar values without mutating NaN/Infinity source samples', async () => {

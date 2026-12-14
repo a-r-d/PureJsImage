@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.22.0",
-    "unpackedPackageBytes": 11551600,
+    "unpackedPackageBytes": 11550798,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -691,13 +691,13 @@
         "packageExports": ["purejsimage/scientific"],
         "sourceEntries": ["./src/index.ts", "./src/scientific/index.ts"]
       },
-      "gzipBytes": 71470,
+      "gzipBytes": 71901,
       "id": "scientific",
       "implementation": "package-core",
-      "minifiedJsBytes": 232921,
+      "minifiedJsBytes": 232190,
       "name": "Core + scientific platform",
       "recordedBaselineMinifiedBytes": 143546,
-      "brotliBytes": 60396
+      "brotliBytes": 60673
     },
     {
       "category": "purejsimage-entry",
@@ -766,13 +766,13 @@
         "packageExports": ["purejsimage/analysis/results"],
         "sourceEntries": ["./src/analysis/results.ts"]
       },
-      "gzipBytes": 15779,
+      "gzipBytes": 16473,
       "id": "analysis-results",
       "implementation": "package-core",
-      "minifiedJsBytes": 57716,
+      "minifiedJsBytes": 59405,
       "name": "Analysis result schemas",
       "recordedBaselineMinifiedBytes": 55713,
-      "brotliBytes": 14137
+      "brotliBytes": 14796
     },
     {
       "category": "purejsimage-entry",

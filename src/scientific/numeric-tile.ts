@@ -517,7 +517,7 @@ const canViewCanonicalStorage = (block: RasterBlock, target: NumericSampleType):
   return !block.format.planar || (block.planeStride ?? 0) % bytes === 0
 }
 
-const nativeView = (data: Uint8Array, sampleType: NumericSampleType): NumericArray => {
+export const nativeView = (data: Uint8Array, sampleType: NumericSampleType): NumericArray => {
   if (sampleType === 'uint8') return data
   if (sampleType === 'int8') return new Int8Array(data.buffer, data.byteOffset, data.byteLength)
   const bytes = numericSampleBytes(sampleType)

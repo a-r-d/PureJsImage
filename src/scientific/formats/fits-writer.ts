@@ -4,6 +4,7 @@ import { defaultImageLimits } from '../../limits.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import type { ImageSink } from '../../sink.ts'
 import { validateRasterBlock } from '../samples.ts'
+import { TileBand } from '../tile-band.ts'
 import type { FitsHeaderValue } from './fits.ts'
 import { encodeFitsChecksum, fitsChecksum } from './fits-checksum.ts'
 import { type FitsTableWriteOptions, planFitsTable } from './fits-table-writer.ts'
@@ -507,64 +508,6 @@ export const copySamples = (
       output.setUint32(i, input.getUint32(i + 4, true) ^ mask)
       output.setUint32(i + 4, input.getUint32(i, true))
     }
-  }
-}
-
-// The tiled reader walks left to right, possibly yielding several strips
-// down one tile before advancing to the right. The first tile fixes the band
-// height. Every other tile in this band must cover exactly the same rows.
-class TileBand {
-  x = 0
-  width = 0
-  filled = 0
-  height = 0
-  data: Uint8Array
-
-  constructor(data: Uint8Array | undefined) {
-    this.data = data ?? new Uint8Array(0)
-  }
-
-  append(
-    block: RasterBlock,
-    x: number,
-    y: number,
-    rowBytes: number,
-    bytes: number,
-    maximum: number,
-  ): boolean {
-    if (this.width === 0) this.width = block.width
-    if (x === this.x + this.width && this.filled > 0) {
-      if (this.height && this.filled !== this.height) throw invalidInput('FITS tile leaves a gap')
-      this.height = this.filled
-      this.x = x
-      this.width = block.width
-      this.filled = 0
-    }
-    const bottom = y + block.height
-    if (
-      x !== this.x ||
-      y !== this.filled ||
-      block.width !== this.width ||
-      (this.height && bottom > this.height)
-    ) {
-      throw invalidInput('FITS tiles must be contiguous and in row-major tile order')
-    }
-    const required = bottom * rowBytes
-    if (required > maximum) throw limitExceeded('FITS tiles exceed maxTileBandBytes')
-    if (required > this.data.length) {
-      const next = allocate(Math.min(maximum, Math.max(required, this.data.length * 2)))
-      next.set(this.data)
-      this.data = next
-    }
-    for (let row = 0; row < block.height; row++) {
-      const start = row * block.stride
-      this.data.set(
-        block.data.subarray(start, start + block.width * bytes),
-        (row + y) * rowBytes + x * bytes,
-      )
-    }
-    this.filled = bottom
-    return (x + this.width) * bytes === rowBytes && bottom === this.height
   }
 }
 

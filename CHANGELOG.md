@@ -14,6 +14,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Render and measure compressed FITS images when a row spans several tiles.
+  The same fix applies to volume projections and spectral calculations.
+- Release the input when a caller stops reading a shaded preview early.
 - Apply BSCALE and BZERO to Float64 FITS images before reading spectra or exporting
   cutouts. If you used 0.22.0 to read scaled BITPIX −64 data, recompute measurements
   from the original files.

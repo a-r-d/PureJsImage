@@ -17,6 +17,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { PNG } from 'pngjs'
 import { docsVersion, lake, pages, sample } from '../docs-astro/src/data/docs/catalog.ts'
 import { problems, problemUrl } from '../docs-astro/src/data/troubleshooting/index.ts'
 import { textFontFixture } from '../tests/text-font-fixture.ts'
@@ -97,6 +98,7 @@ try {
       throw new Error(`${label} produced no output`)
     for (const name of outputs)
       if (!statSync(join(cwd, name)).size) throw new Error(`${label} wrote an empty ${name}`)
+    return cwd
   }
   for (const { data, path } of pages) {
     if (data.runtime !== 'Node.js') continue
@@ -116,6 +118,17 @@ try {
     readFileSync(join(root, 'examples/recipes/fits-channel.ts'), 'utf8'),
     true,
   )
+  const preview = readFileSync(join(root, 'examples/recipes/fits-preview.ts'), 'utf8')
+  for (const [file, width, height] of [
+    ['demo-data/scientific/synthetic-cube.fits', 128, 96],
+    ['fixtures/astronomy/m51-f555w.fits', 384, 320],
+  ] as const) {
+    inputs.set('observation.fits', readFileSync(join(root, 'docs-astro/public', file)))
+    const cwd = run(`FITS preview of ${file}`, preview)
+    const png = PNG.sync.read(readFileSync(join(cwd, 'preview.png')))
+    if (png.width !== width || png.height !== height)
+      throw new Error(`Wrong FITS preview dimensions for ${file}`)
+  }
   if (!count) throw new Error('Missing Node.js examples')
   const target = published ? `npm ${docsVersion}` : 'checkout'
   console.log(

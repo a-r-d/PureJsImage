@@ -18,30 +18,8 @@ import type {
   RasterChannelInfo,
   RasterPlaneRequest,
 } from './legacy-dataset.ts'
-import type { NumericArray, NumericTile, NumericTileSource } from './numeric-tile.ts'
-import {
-  rasterBlockToNumericTile,
-  resolveNumericTileSource,
-  validateNumericTile,
-} from './numeric-tile.ts'
 import { writeRasterSample } from './samples.ts'
-
-type NumberNumericArray = Exclude<NumericArray, BigUint64Array | BigInt64Array>
-
-const numericSource = (dataset: ScientificDataset): NumericTileSource =>
-  resolveNumericTileSource(dataset, {
-    ...(dataset.descriptor.sampleType === 'uint64' || dataset.descriptor.sampleType === 'int64'
-      ? { targetSampleType: 'float64' }
-      : {}),
-  })
-
-const numberTileData = (tile: NumericTile): NumberNumericArray => {
-  validateNumericTile(tile)
-  if (tile.data instanceof BigUint64Array || tile.data instanceof BigInt64Array) {
-    throw invalidInput('Scientific 64-bit integer values must be exactly convertible to float64')
-  }
-  return tile.data
-}
+import { readLegacyScalarStrips, readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
 
 export type ScientificSliceAxis = 'xy' | 'xz' | 'yz'
 export type ScientificProjectionMode = 'max' | 'min' | 'mean'
@@ -129,49 +107,33 @@ const validateDerivedRequest = (
   return { x, y, width: selectedWidth, height: selectedHeight }
 }
 
-const readScalarRegion = async (
-  dataset: MultidimensionalRasterDataset,
-  request: Readonly<RasterPlaneRequest>,
-): Promise<Float64Array> => {
-  const expectedX = request.x ?? 0
-  const expectedWidth = request.width ?? dataset.sizeX
-  const expectedHeight = request.height ?? dataset.sizeY
-  const values = new Float64Array(expectedWidth * expectedHeight)
-  let expectedY = request.y ?? 0
-  for await (const block of dataset.readPlane(request)) {
-    const tile = rasterBlockToNumericTile(block, {
-      ...(block.format.sampleType === 'uint64' || block.format.sampleType === 'int64'
-        ? { targetSampleType: 'float64' }
-        : {}),
-      ...(request.signal === undefined ? {} : { signal: request.signal }),
-    })
-    try {
-      if (
-        tile.x !== expectedX ||
-        tile.y !== expectedY ||
-        tile.width !== expectedWidth ||
-        tile.componentCount !== 1
-      ) {
-        throw invalidInput('Scientific dataset emitted non-contiguous plane blocks')
-      }
-      const input = numberTileData(tile)
-      for (let row = 0; row < tile.height; row += 1) {
-        const sourceRow = row * tile.rowStrideElements
-        for (let x = 0; x < tile.width; x += 1) {
-          const target = (tile.y - (request.y ?? 0) + row) * expectedWidth + x
-          values[target] = input[sourceRow + x] ?? Number.NaN
-        }
-      }
-      expectedY += tile.height
-    } finally {
-      tile.release()
+const collectStrips = async (strips: AsyncIterable<ScalarStrip>, length: number) => {
+  const values = new Float64Array(length)
+  let offset = 0
+  for await (const strip of strips) {
+    if (strip.width === strip.rowStrideElements) {
+      const count = strip.height * strip.width
+      values.set(strip.data.subarray(0, count), offset)
+      offset += count
+      continue
     }
-  }
-  if (expectedY !== (request.y ?? 0) + expectedHeight) {
-    throw invalidInput('Scientific dataset emitted an incomplete plane')
+    for (let row = 0; row < strip.height; row++) {
+      const start = row * strip.rowStrideElements
+      values.set(strip.data.subarray(start, start + strip.width), offset)
+      offset += strip.width
+    }
   }
   return values
 }
+
+const readScalarRegion = (
+  dataset: MultidimensionalRasterDataset,
+  request: Readonly<RasterPlaneRequest>,
+): Promise<Float64Array> =>
+  collectStrips(
+    readLegacyScalarStrips(dataset, request),
+    (request.width ?? dataset.sizeX) * (request.height ?? dataset.sizeY),
+  )
 
 const sliceGeometry = (
   dataset: MultidimensionalRasterDataset,
@@ -540,41 +502,7 @@ const readScientificScalarRegion = async (
   request: Readonly<ScientificPlaneReadRequest>,
 ): Promise<Float64Array> => {
   const normalized = normalizeScientificPlaneReadRequest(dataset.descriptor, request)
-  const source = numericSource(dataset)
-  const values = new Float64Array(normalized.width * normalized.height)
-  let expectedY = normalized.y
-  for await (const tile of source.readNumericTiles({
-    ...normalized,
-    ...(dataset.descriptor.sampleType === 'uint64' || dataset.descriptor.sampleType === 'int64'
-      ? { targetSampleType: 'float64' }
-      : {}),
-  })) {
-    try {
-      if (
-        tile.x !== normalized.x ||
-        tile.y !== expectedY ||
-        tile.width !== normalized.width ||
-        tile.componentCount !== 1
-      ) {
-        throw invalidInput('Scientific dataset emitted non-contiguous scalar plane blocks')
-      }
-      const input = numberTileData(tile)
-      for (let row = 0; row < tile.height; row += 1) {
-        const sourceRow = row * tile.rowStrideElements
-        for (let x = 0; x < tile.width; x += 1) {
-          const target = (tile.y - normalized.y + row) * normalized.width + x
-          values[target] = input[sourceRow + x] ?? Number.NaN
-        }
-      }
-      expectedY += tile.height
-    } finally {
-      tile.release()
-    }
-  }
-  if (expectedY !== normalized.y + normalized.height) {
-    throw invalidInput('Scientific dataset emitted an incomplete scalar plane')
-  }
-  return values
+  return collectStrips(readScalarStrips(dataset, normalized), normalized.width * normalized.height)
 }
 
 class ScientificProjectionDataset implements ScientificDataset {

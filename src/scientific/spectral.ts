@@ -17,12 +17,8 @@ import type {
   RasterChannelInfo,
   RasterPlaneRequest,
 } from './legacy-dataset.ts'
-import type { NumericArray, NumericTile, NumericTileSource } from './numeric-tile.ts'
-import {
-  rasterBlockToNumericTile,
-  resolveNumericTileSource,
-  validateNumericTile,
-} from './numeric-tile.ts'
+import type { NumericArray, NumericTile } from './numeric-tile.ts'
+import { rasterBlockToNumericTile, validateNumericTile } from './numeric-tile.ts'
 import {
   type LegacyScientificPlaneRenderOptions,
   type LegacyScientificRenderedPlane,
@@ -30,15 +26,9 @@ import {
   type ScientificPlaneRenderOptions,
   type ScientificRenderedPlane,
 } from './render.ts'
+import { readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
 
 type NumberNumericArray = Exclude<NumericArray, BigUint64Array | BigInt64Array>
-
-const numericSource = (dataset: ScientificDataset): NumericTileSource =>
-  resolveNumericTileSource(dataset, {
-    ...(dataset.descriptor.sampleType === 'uint64' || dataset.descriptor.sampleType === 'int64'
-      ? { targetSampleType: 'float64' }
-      : {}),
-  })
 
 const numberTileData = (tile: NumericTile): NumberNumericArray => {
   validateNumericTile(tile)
@@ -562,17 +552,18 @@ class DerivedSpectralDataset implements LegacySpectralDerivedDataset {
   }
 }
 
-const tileValues = (tile: NumericTile, noDataValue: number | undefined): Float64Array => {
-  if (tile.componentCount !== 1) {
-    throw invalidInput('Labeled spectral math requires scalar source blocks')
-  }
-  const input = numberTileData(tile)
-  const output = new Float64Array(tile.width * tile.height)
+const tileValues = (
+  tile: ScalarStrip,
+  noDataValue: number | undefined,
+  output = new Float64Array(tile.width * tile.height),
+  offset = 0,
+): Float64Array => {
+  const input = tile.data
   for (let y = 0; y < tile.height; y += 1) {
     const sourceRow = y * tile.rowStrideElements
     for (let x = 0; x < tile.width; x += 1) {
       const value = input[sourceRow + x] ?? Number.NaN
-      output[y * tile.width + x] =
+      output[offset + y * tile.width + x] =
         noDataValue !== undefined && value === noDataValue ? Number.NaN : value
     }
   }
@@ -584,30 +575,14 @@ const readScientificSpectralRegion = async (
   request: Readonly<ScientificPlaneReadRequest>,
 ): Promise<Float64Array> => {
   const normalized = normalizeScientificPlaneReadRequest(dataset.descriptor, request)
-  const source = numericSource(dataset)
   const output = new Float64Array(normalized.width * normalized.height)
-  let expectedY = normalized.y
-  for await (const tile of source.readNumericTiles({
-    ...normalized,
-    ...(dataset.descriptor.sampleType === 'uint64' || dataset.descriptor.sampleType === 'int64'
-      ? { targetSampleType: 'float64' }
-      : {}),
-  })) {
-    try {
-      if (tile.x !== normalized.x || tile.y !== expectedY || tile.width !== normalized.width) {
-        throw invalidInput('Labeled spectral source emitted incompatible blocks')
-      }
-      output.set(
-        tileValues(tile, dataset.descriptor.noDataValue),
-        (tile.y - normalized.y) * normalized.width,
-      )
-      expectedY += tile.height
-    } finally {
-      tile.release()
-    }
-  }
-  if (expectedY !== normalized.y + normalized.height) {
-    throw invalidInput('Labeled spectral source emitted an incomplete region')
+  for await (const tile of readScalarStrips(dataset, normalized)) {
+    tileValues(
+      tile,
+      dataset.descriptor.noDataValue,
+      output,
+      (tile.y - normalized.y) * normalized.width,
+    )
   }
   return output
 }
@@ -682,75 +657,46 @@ class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
     const normalized = normalizeScientificPlaneReadRequest(this.descriptor, request)
     const firstIndex = this.sourceIndices[0]
     if (firstIndex === undefined) throw invalidInput('Spectral derivation has no source indices')
-    const firstRequest: ScientificPlaneReadRequest = {
-      displayAxes: normalized.displayAxes,
+    const firstRequest = {
+      ...normalized,
       fixedIndices: [...normalized.fixedIndices, { axisId: this.spectralAxis, index: firstIndex }],
-      resolutionLevel: normalized.resolutionLevel,
-      x: normalized.x,
-      y: normalized.y,
-      width: normalized.width,
-      height: normalized.height,
-      ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
     }
-    const source = numericSource(this.#source)
-    let expectedY = normalized.y
-    for await (const tile of source.readNumericTiles({
-      ...firstRequest,
-      ...(this.#source.descriptor.sampleType === 'uint64' ||
-      this.#source.descriptor.sampleType === 'int64'
-        ? { targetSampleType: 'float64' }
-        : {}),
-    })) {
-      try {
-        if (tile.x !== normalized.x || tile.y !== expectedY || tile.width !== normalized.width) {
-          throw invalidInput('Labeled spectral source emitted incompatible blocks')
-        }
-        const sourceValues: Float64Array[] = [tileValues(tile, this.#source.descriptor.noDataValue)]
-        for (let index = 1; index < this.sourceIndices.length; index += 1) {
-          const sourceIndex = this.sourceIndices[index]
-          if (sourceIndex === undefined) continue
-          sourceValues.push(
-            await readScientificSpectralRegion(this.#source, {
-              displayAxes: normalized.displayAxes,
-              fixedIndices: [
-                ...normalized.fixedIndices,
-                { axisId: this.spectralAxis, index: sourceIndex },
-              ],
-              resolutionLevel: normalized.resolutionLevel,
-              x: tile.x,
-              y: tile.y,
-              width: tile.width,
-              height: tile.height,
-              ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
-            }),
-          )
-        }
-        const sampleCount = tile.width * tile.height
-        const output = new Uint8Array(sampleCount * 8)
-        const view = new DataView(output.buffer)
-        const values = new Float64Array(sourceValues.length)
-        for (let sample = 0; sample < sampleCount; sample += 1) {
-          for (let index = 0; index < sourceValues.length; index += 1) {
-            values[index] = sourceValues[index]?.[sample] ?? Number.NaN
-          }
-          view.setFloat64(sample * 8, derivedValue(this.#operation, values), false)
-        }
-        yield {
-          x: tile.x,
-          y: tile.y,
-          width: tile.width,
-          height: tile.height,
-          stride: tile.width * 8,
-          format: Object.freeze({ sampleType: 'float64', channels: 1, planar: false }),
-          data: output,
-        }
-        expectedY += tile.height
-      } finally {
-        tile.release()
+    for await (const tile of readScalarStrips(this.#source, firstRequest)) {
+      const sourceValues: Float64Array[] = [tileValues(tile, this.#source.descriptor.noDataValue)]
+      for (let index = 1; index < this.sourceIndices.length; index += 1) {
+        const sourceIndex = this.sourceIndices[index]
+        if (sourceIndex === undefined) continue
+        sourceValues.push(
+          await readScientificSpectralRegion(this.#source, {
+            ...normalized,
+            fixedIndices: [
+              ...normalized.fixedIndices,
+              { axisId: this.spectralAxis, index: sourceIndex },
+            ],
+            y: tile.y,
+            height: tile.height,
+          }),
+        )
       }
-    }
-    if (expectedY !== normalized.y + normalized.height) {
-      throw invalidInput('Labeled spectral source emitted an incomplete region')
+      const sampleCount = tile.width * tile.height
+      const output = new Uint8Array(sampleCount * 8)
+      const view = new DataView(output.buffer)
+      const values = new Float64Array(sourceValues.length)
+      for (let sample = 0; sample < sampleCount; sample += 1) {
+        for (let index = 0; index < sourceValues.length; index += 1) {
+          values[index] = sourceValues[index]?.[sample] ?? Number.NaN
+        }
+        view.setFloat64(sample * 8, derivedValue(this.#operation, values), false)
+      }
+      yield {
+        x: tile.x,
+        y: tile.y,
+        width: tile.width,
+        height: tile.height,
+        stride: tile.width * 8,
+        format: Object.freeze({ sampleType: 'float64', channels: 1, planar: false }),
+        data: output,
+      }
     }
   }
 }

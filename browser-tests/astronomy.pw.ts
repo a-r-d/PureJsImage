@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
+import { build } from 'esbuild'
 import sharp from 'sharp'
 import { createCelestialWcs } from '../src/scientific/astronomy/wcs.ts'
 import { openFits } from '../src/scientific/readers/fits.ts'
@@ -194,6 +195,22 @@ test('opens the chosen Hubble observation from the homepage and downloads no FIT
   await page.locator('#sky-galaxy').click()
   await expect(page).toHaveURL(/\/astronomy\/#galaxy$/)
   await expect(page.locator('#sky-info')).toContainText('696 × 472')
+})
+
+test('the FITS guide reads a numeric pixel from a cube and a 2D file', async ({ page }) => {
+  const bundle = await build({
+    entryPoints: ['examples/recipes/fits-pixel.ts'],
+    bundle: true,
+    write: false,
+  })
+  const code = bundle.outputFiles[0]?.text
+  if (!code) throw new Error('Missing FITS example bundle')
+  await page.addScriptTag({ content: code })
+  const picker = page.locator('input[type=file]')
+  await picker.setInputFiles('docs-astro/public/demo-data/scientific/synthetic-cube.fits')
+  await expect(page.locator('output')).toHaveText('Pixel (64, 48) = 148')
+  await picker.setInputFiles('docs-astro/public/fixtures/astronomy/m51-f555w.fits')
+  await expect(page.locator('output')).toHaveText('Pixel (192, 160) = 33.42880630493164')
 })
 
 test('keeps astronomy and FITS instructions in the reading column and code inside mobile screens', async ({

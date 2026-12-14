@@ -36,6 +36,20 @@ Import both functions from the same writer module. Set `checksum` and `maxHeader
 on the enclosing file. Checksums cover the compressed table as stored. Validating them
 reads the whole file.
 
+## Preview a tiled image
+
+Use the [PNG preview example](../examples/recipes/fits-preview.ts) with a
+[local build](astronomy.md#use-the-astronomy-module-in-a-separate-project).
+Version 0.22.0 can read individual tiles but reports `non-contiguous plane blocks`
+if you render a region that spans multiple tile columns.
+
+The renderer, range measurements, volume projections and spectral calculations
+combine neighboring tiles into rows. Each input can use up to 8 MiB of scratch
+space for one band of tiles. Full-width blocks need no assembly. If you reach
+this limit, select a smaller region with `x`, `y`, `width` and `height`.
+For individual tiles, use `readPlane` and position each block at its own
+`x` and `y` as shown in the [FITS guide](https://purejsimage.com/scientific/fits/#compression).
+
 ## Choose storage
 
 The first FITS dimension varies fastest. Supply native `values` or an asynchronous
