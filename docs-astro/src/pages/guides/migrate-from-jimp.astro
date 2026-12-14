@@ -109,11 +109,18 @@ export function turnLeft(image: JimpInstance) {
           <ul>
             <li><strong>Mirroring.</strong> Use <code>flop()</code> for a horizontal mirror and <code>flip()</code> for a vertical one.</li>
             <li><strong>Grayscale.</strong> Jimp’s <code>greyscale()</code> keeps alpha. PureJsImage’s <code>grayscale()</code> produces a single gray channel. For 8-bit RGBA, try <code>modulate(&#123; saturation: 0 &#125;)</code> to keep alpha and compare the tones.</li>
-            <li><strong>Watermarks.</strong> Pass encoded logo bytes to <code>composite(logoBytes, &#123; left, top, opacity &#125;)</code>. Jimp blend modes such as multiply have no matching option.</li>
-            <li><strong>Text.</strong> <a href="/guides/text-watermark/">Draw a watermark</a> with <code>text()</code> and a font loaded from TrueType or OpenType bytes through <code>purejsimage/text</code>. Jimp bitmap fonts for <code>print()</code> require a different font and a layout check.</li>
+            <li><strong>Watermarks.</strong> Pass encoded logo bytes to <code>composite(logoBytes, &#123; left, top, opacity &#125;)</code>. The 0.22.0 example uses the default blend.</li>
+            <li><strong>Text.</strong> <a href="/guides/text-watermark/">Draw a watermark</a> with <code>text()</code> and a font loaded from TrueType or OpenType bytes through <code>purejsimage/text</code>. The 0.22.0 example requires a different font for a Jimp <code>print()</code> layout.</li>
             <li><strong>Image matching.</strong> Keep Jimp’s <code>hash()</code> or <code>pHash()</code> for saved hashes.</li>
           </ul>
           <p>Review the <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/jimp-parity.md">full Jimp method comparison</a> and <a href="/codecs/">supported file formats</a> before removing Jimp. If you use Jimp 2, check its <a href="https://jimp-dev.github.io/jimp/guides/migrate-to-v2/">changes to transparency and resizing</a> when choosing test images.</p>
+          <h3>Editing tools in the source build</h3>
+          <p>These <a href="/api/#editing">unreleased helpers</a> require a checkout containing the changes. The npm install above runs the older example.</p>
+          <ul>
+            <li>For multiply, import <code>blendMode</code> from <code>purejsimage/rgba</code> and pass <code>blend: blendMode('multiply')</code> in the <a href="/docs/api/composite/#unreleased">overlay options</a>.</li>
+            <li>For a text or XML BMFont file, call <a href="/docs/api/text/#unreleased"><code>loadBitmapFont(descriptor, pages)</code></a> from <code>purejsimage/text</code> with decoded gray8 or RGBA8 pages. Check line breaks and glyph spacing against your existing labels.</li>
+            <li>Use <a href="/docs/api/adjust/"><code>adjust()</code></a> for contrast, opacity and posterization. Check color levels before replacing Jimp 1.7 posterization, which rounds down.</li>
+          </ul>
           <h3>Helpers added in 0.22.0</h3>
           <ul>
             <li><strong>Masks.</strong> The <a href="/api/#rgba">RGBA helpers</a> edit pixels in place. Get <code>pixels</code> with <code>await photo.toRaw(&#123; format: 'rgba8' &#125;)</code> and read the stencil into a separate RGBA buffer. Use <code>mask(pixels, stencil)</code> for Jimp 1.7. For Jimp 2.3, pass <code>&#123; channel: 'luminance' &#125;</code> as the third argument to account for stencil transparency.</li>

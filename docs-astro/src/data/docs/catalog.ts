@@ -1,4 +1,5 @@
 import { basics } from './basics.ts'
+import { editing } from './editing.ts'
 import { encoders } from './encoders.ts'
 import { formats } from './formats.ts'
 import { geometry } from './geometry.ts'
@@ -28,6 +29,7 @@ export const methodGroups = [
   { label: 'Encoding', items: [...encoders, ...formats] },
   { label: 'Output', items: io.filter((item) => item.id.startsWith('to-')) },
   { label: 'Image helpers', items: helpers },
+  { label: 'Unreleased editing and output', items: editing },
 ]
 export const methods = methodGroups.flatMap((group) => group.items)
 export function methodById(id: string): Method {
@@ -139,7 +141,7 @@ export type DocPage = ReturnType<typeof pageFor>
 
 export function exampleSetup(method: Method) {
   if (method.unreleased)
-    return 'Use a local checkout of the main branch. Run `npm ci` and `npm run build`, then save this module in the repository root as `example.mjs` and run `node example.mjs`.'
+    return 'Use a source checkout containing this method. Run `npm ci` and `npm run build`, then save this module in the repository root as `example.mjs` and run `node example.mjs`.'
   const install = `npm install purejsimage@${docsVersion}`
   return method.runtime === 'Browser'
     ? `Run \`${install}\` in a browser project with an ES module bundler.`
