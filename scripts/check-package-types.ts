@@ -1003,12 +1003,23 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     environment,
   )
   await checkJpegXlPackageBoundary(join(consumerDirectory, 'node_modules/purejsimage/dist/codecs'))
-  run(
-    process.execPath,
-    [resolve(repositoryRoot, 'node_modules/typescript/bin/tsc'), '--project', 'tsconfig.json'],
-    consumerDirectory,
-    environment,
+  // A dedicated worker has OffscreenCanvas but no document or HTML elements.
+  await writeFile(
+    join(consumerDirectory, 'tsconfig.worker.json'),
+    JSON.stringify({
+      extends: './tsconfig.json',
+      compilerOptions: { lib: ['ES2024', 'WebWorker'] },
+      include: ['browser.ts', 'worker.ts'],
+    }),
   )
+  for (const project of ['tsconfig.json', 'tsconfig.worker.json']) {
+    run(
+      process.execPath,
+      [resolve(repositoryRoot, 'node_modules/typescript/bin/tsc'), '--project', project],
+      consumerDirectory,
+      environment,
+    )
+  }
 
   const browserBytes = await assertPortableBundle('browser.ts', consumerDirectory, {
     rejectHdrInputs: true,

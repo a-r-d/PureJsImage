@@ -38,6 +38,9 @@ import { responseSource, streamSource, webSink } from 'purejsimage/streams'
 import { rasterizeSvg } from 'purejsimage/svg'
 import { createImageWorker, serveImageWorker } from 'purejsimage/worker'
 
+export const readCanvas = (canvas: OffscreenCanvas): Promise<ImageData> =>
+  createImageLibrary([]).fromCanvas(canvas).toImageData()
+
 export const browserSurface = {
   streamSource,
   webSink,

@@ -31,6 +31,8 @@ All notable changes to PureJsImage are documented in this file.
   the file after the last reader finishes.
 - Reject Node `toFile()` destinations that refer to the input file, including
   hard links and symbolic links, before truncating the file.
+- TypeScript projects using the `WebWorker` library can import `purejsimage/browser`
+  and pass an `OffscreenCanvas` to `fromCanvas()` without adding DOM types.
 - Switch between View image and Convert in the demo with the Left and Right arrow keys.
   Only the selected tab is in the Tab order (#65).
 

@@ -53,12 +53,12 @@ export { ImageError } from './errors.ts'
 export type { ImageExecutionOptions, ImageOpenOptions } from './image-core.ts'
 export type { ResizeBoxSession, ResizeFilterRequest, ResizeFilterSession } from './resize.ts'
 export type Image = RuntimeImage<ImageInput, Uint8Array>
+// CanvasImageSource includes HTMLCanvasElement only when the DOM library is available.
+type BrowserCanvas = Extract<CanvasImageSource, { getContext: unknown }>
+
 export interface ImageLibrary extends RuntimeImageLibrary<ImageInput, Uint8Array> {
   fromImageData(input: ImageData, options?: BrowserPixelOptions): Image
-  fromCanvas(
-    input: HTMLCanvasElement | OffscreenCanvas,
-    options?: Omit<BrowserPixelOptions, 'ownership'>,
-  ): Image
+  fromCanvas(input: BrowserCanvas, options?: Omit<BrowserPixelOptions, 'ownership'>): Image
 }
 export type { BrowserPixelOptions } from './browser-pixels.ts'
 export type { ImageLimitOptions, ImageLimits } from './limits.ts'
