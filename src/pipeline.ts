@@ -19,7 +19,9 @@ interface ResizeBase {
   fit?: ResizeFit
   position?: ResizePosition
   background?: Background
-  withoutEnlargement?: boolean
+  /** 'clamp' also limits cover and fill to the available dimensions. */
+  withoutEnlargement?: boolean | 'clamp'
+  withoutReduction?: boolean
   kernel?: ResizeKernel
   /** Opt-in transfer-aware resampling. The default keeps historical encoded-sample behavior. */
   colorSpace?: 'encoded' | 'linear-light'
@@ -156,6 +158,10 @@ export interface TextFont {
 }
 
 export interface TextOptions extends CompositeOptions {
+  /** Spacing between glyphs, in output pixels. */
+  readonly letterSpacing?: number
+  readonly stroke?: Readonly<{ width: number; color: Background }>
+  readonly shadow?: Readonly<{ dx: number; dy: number; color: Background }>
   readonly font: TextFont
   /** Em size in pixels. */
   readonly size: number
@@ -757,19 +763,13 @@ export const createResizeOperation = (
   options: ResizeOptions,
 ): Extract<PipelineOperation, { type: 'resize' }> => {
   const { width, height, kernel, colorSpace, position, background } = options
+  if (options.withoutEnlargement !== 'clamp')
+    optionalBoolean('withoutEnlargement', options.withoutEnlargement)
+  optionalBoolean('withoutReduction', options.withoutReduction)
   positiveDimension('Resize width', width)
   positiveDimension('Resize height', height)
-  if (
-    kernel !== undefined &&
-    kernel !== 'nearest' &&
-    kernel !== 'bilinear' &&
-    kernel !== 'lanczos3'
-  ) {
-    throw invalidInput('Resize kernel must be nearest, bilinear, or lanczos3')
-  }
-  if (colorSpace !== undefined && colorSpace !== 'encoded' && colorSpace !== 'linear-light') {
-    throw invalidInput('Resize colorSpace must be encoded or linear-light')
-  }
+  optionalChoice('Resize kernel', kernel, ['nearest', 'bilinear', 'lanczos3'])
+  optionalChoice('Resize colorSpace', colorSpace, ['encoded', 'linear-light'])
   if (width === undefined && height === undefined) {
     throw invalidInput('Resize requires a width or height')
   }
@@ -814,6 +814,15 @@ const encodeOperation = <
   options: Options,
 ) => Object.freeze({ type: 'encode' as const, format, options: Object.freeze({ ...options }) })
 
+const optionalChoice = (
+  name: string,
+  value: string | number | undefined,
+  choices: readonly (string | number)[],
+) => {
+  if (value !== undefined && !choices.includes(value))
+    throw invalidInput(`${name} must be one of ${choices.join(', ')}`)
+}
+
 const optionalInteger = (
   name: string,
   value: number | undefined,
@@ -824,7 +833,7 @@ const optionalInteger = (
     throw invalidInput(`${name} must be an integer from ${min} to ${max}`)
 }
 
-const optionalBoolean = (name: string, value: boolean | undefined): void => {
+export const optionalBoolean = (name: string, value: boolean | undefined): void => {
   if (value !== undefined && typeof value !== 'boolean')
     throw invalidInput(`${name} must be a boolean`)
 }
@@ -856,14 +865,7 @@ export const createJpegEncodeOperation = (
 ): Extract<PipelineOperation, { format: 'jpeg' }> => {
   optionalBoolean('JPEG optimize', options.optimize)
   optionalInteger('JPEG quality', options.quality, 1, 100)
-  if (
-    options.chromaSubsampling !== undefined &&
-    options.chromaSubsampling !== '420' &&
-    options.chromaSubsampling !== '422' &&
-    options.chromaSubsampling !== '444'
-  ) {
-    throw invalidInput('JPEG chromaSubsampling must be 420, 422, or 444')
-  }
+  optionalChoice('JPEG chromaSubsampling', options.chromaSubsampling, ['420', '422', '444'])
   optionalInteger('JPEG restartInterval', options.restartInterval, 0, 65_535)
   validBackground(options.background)
   return encodeOperation('jpeg', options)
@@ -882,34 +884,16 @@ export const createJpegXlEncodeOperation = (options: JpegXlEncodeOptions): Pipel
     (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > 134_217_728)
   )
     throw invalidInput('JPEG XL maxOutputBytes must be a positive integer at most 134217728')
-  if (mode !== undefined && mode !== 'lossless' && mode !== 'lossy') {
-    throw invalidInput('JPEG XL mode must be lossless or lossy')
-  }
+  optionalChoice('JPEG XL mode', mode, ['lossless', 'lossy'])
   if (progressive !== undefined && (typeof progressive !== 'boolean' || mode !== 'lossy'))
     throw invalidInput('JPEG XL progressive requires a boolean and mode: lossy')
   if (distance !== undefined && mode !== 'lossy')
     throw invalidInput('JPEG XL distance requires mode: lossy')
   if (distance !== undefined && (!Number.isFinite(distance) || distance < 0.25 || distance > 25))
     throw invalidInput('JPEG XL lossy distance must be between 0.25 and 25')
-  if (
-    effort !== undefined &&
-    effort !== 1 &&
-    effort !== 3 &&
-    effort !== 5 &&
-    effort !== 7 &&
-    effort !== 9
-  ) {
-    throw invalidInput('JPEG XL effort must be 1, 3, 5, 7, or 9')
-  }
+  optionalChoice('JPEG XL effort', effort, [1, 3, 5, 7, 9])
   optionalBoolean('JPEG XL container', options.container)
-  if (
-    codestreamLevel !== undefined &&
-    codestreamLevel !== 'auto' &&
-    codestreamLevel !== 5 &&
-    codestreamLevel !== 10
-  ) {
-    throw invalidInput('JPEG XL codestreamLevel must be auto, 5, or 10')
-  }
+  optionalChoice('JPEG XL codestreamLevel', codestreamLevel, ['auto', 5, 10])
   for (const [name, depth] of [
     ['sampleBitDepth', options.sampleBitDepth],
     ['alphaBitDepth', options.alphaBitDepth],
@@ -991,38 +975,17 @@ export const createHdrEncodeOperation = (options: HdrEncodeOptions): PipelineOpe
 }
 
 export const createQoiEncodeOperation = (options: QoiEncodeOptions): PipelineOperation => {
-  if (options.channels !== undefined && options.channels !== 3 && options.channels !== 4) {
-    throw invalidInput('QOI channels must be 3 or 4')
-  }
-  if (
-    options.colorspace !== undefined &&
-    options.colorspace !== 'srgb' &&
-    options.colorspace !== 'linear'
-  ) {
-    throw invalidInput('QOI colorspace must be srgb or linear')
-  }
+  optionalChoice('QOI channels', options.channels, [3, 4])
+  optionalChoice('QOI colorspace', options.colorspace, ['srgb', 'linear'])
   return encodeOperation('qoi', options)
 }
 
 export const createNetpbmEncodeOperation = (options: NetpbmEncodeOptions): PipelineOperation => {
   const { format, bitDepth, endian, scale } = options
-  if (
-    format !== undefined &&
-    format !== 'pbm' &&
-    format !== 'pgm' &&
-    format !== 'ppm' &&
-    format !== 'pam' &&
-    format !== 'pfm'
-  ) {
-    throw invalidInput('Netpbm format must be pbm, pgm, ppm, pam, or pfm')
-  }
+  optionalChoice('Netpbm format', format, ['pbm', 'pgm', 'ppm', 'pam', 'pfm'])
   optionalBoolean('Netpbm ascii', options.ascii)
-  if (bitDepth !== undefined && bitDepth !== 8 && bitDepth !== 16) {
-    throw invalidInput('Netpbm bitDepth must be 8 or 16')
-  }
-  if (endian !== undefined && endian !== 'little' && endian !== 'big') {
-    throw invalidInput('PFM endian must be little or big')
-  }
+  optionalChoice('Netpbm bitDepth', bitDepth, [8, 16])
+  optionalChoice('PFM endian', endian, ['little', 'big'])
   if (scale !== undefined && (!Number.isFinite(scale) || scale <= 0)) {
     throw invalidInput('PFM scale must be finite and greater than zero')
   }
@@ -1049,12 +1012,8 @@ export const createTiffEncodeOperation = (options: TiffEncodeOptions): PipelineO
   if (options.predictor !== undefined && options.predictor !== 'horizontal') {
     throw invalidInput('TIFF predictor must be horizontal')
   }
-  if (layout !== undefined && layout !== 'strips' && layout !== 'tiles') {
-    throw invalidInput('TIFF layout must be strips or tiles')
-  }
-  if (format !== undefined && format !== 'classic' && format !== 'bigtiff' && format !== 'auto') {
-    throw invalidInput('TIFF format must be classic, bigtiff, or auto')
-  }
+  optionalChoice('TIFF layout', layout, ['strips', 'tiles'])
+  optionalChoice('TIFF format', format, ['classic', 'bigtiff', 'auto'])
   for (const [label, value] of [
     ['rowsPerStrip', rowsPerStrip],
     ['tileWidth', tileWidth],
@@ -1083,34 +1042,31 @@ export const calculateResizeDimensions = (
   height: number,
   options: ResizeOptions,
 ): { width: number; height: number } => {
-  const { width: targetWidth, height: targetHeight, fit = 'cover', withoutEnlargement } = options
-  if (targetWidth !== undefined && targetHeight === undefined) {
-    const scale = targetWidth / width
-    if (withoutEnlargement && scale > 1) return { width, height }
-    return { width: targetWidth, height: Math.max(1, Math.round(height * scale)) }
-  }
-  if (targetHeight !== undefined && targetWidth === undefined) {
-    const scale = targetHeight / height
-    if (withoutEnlargement && scale > 1) return { width, height }
-    return { width: Math.max(1, Math.round(width * scale)), height: targetHeight }
-  }
-
-  if (targetWidth === undefined || targetHeight === undefined) {
+  const { width: w, height: h, fit = 'cover', withoutEnlargement, withoutReduction } = options
+  const limit = (factor: number) =>
+    (withoutEnlargement && factor > 1) || (withoutReduction && factor < 1) ? 1 : factor
+  if (w !== undefined && h !== undefined) {
+    if (fit === 'cover' || fit === 'fill' || fit === 'contain') {
+      const bound = (target: number, source: number) => {
+        if (fit !== 'contain' && withoutEnlargement === 'clamp' && target > source) return source
+        if (fit !== 'cover' && withoutReduction && target < source) return source
+        return target
+      }
+      return { width: bound(w, width), height: bound(h, height) }
+    }
+  } else if (w === undefined && h === undefined)
     throw invalidInput('Resize requires a width or height')
-  }
 
-  if (fit === 'contain' || fit === 'cover' || fit === 'fill') {
-    return { width: targetWidth, height: targetHeight }
-  }
-
-  const scale =
-    fit === 'inside'
-      ? Math.min(targetWidth / width, targetHeight / height)
-      : Math.max(targetWidth / width, targetHeight / height)
-  const boundedScale = withoutEnlargement ? Math.min(1, scale) : scale
+  const scale = limit(
+    w === undefined
+      ? Number(h) / height
+      : h === undefined
+        ? w / width
+        : (fit === 'inside' ? Math.min : Math.max)(w / width, h / height),
+  )
   return {
-    width: Math.max(1, Math.round(width * boundedScale)),
-    height: Math.max(1, Math.round(height * boundedScale)),
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
   }
 }
 

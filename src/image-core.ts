@@ -74,6 +74,7 @@ import {
   type ExifSelector,
   filterTypes,
   metadataSelection,
+  optionalBoolean,
   parseBackground,
   planJpegCoefficients,
   planMetadata,
@@ -100,6 +101,19 @@ export interface ImageExecutionOptions extends AbortOptions {
   readonly evidence?: EvidenceContext
 }
 
+const isStack = (value: unknown): value is readonly ImageOverlay[] => Array.isArray(value)
+type Overlay = Uint8Array | CompositeLayer
+export interface ImageOverlay extends CompositeOptions {
+  readonly input: Overlay
+}
+export type ImageWriteInfo = Omit<ImageOutputInfo, 'channels'>
+export interface ImageWriteOptions extends ImageExecutionOptions {
+  readonly resolveWithObject?: boolean
+}
+export interface ImageFileOptions extends ImageWriteOptions {
+  /** Use the extension when the pipeline has no explicit encoder. */
+  readonly inferFormat?: boolean
+}
 export interface ImageOutputInfo {
   readonly width: number
   readonly height: number
@@ -268,23 +282,15 @@ export class Image<Input, Output extends Uint8Array> {
     resizeAccelerator?: ImageResizeAccelerator,
   ): Promise<Image<Input, Output>> {
     const { frame, resolutionLevel, animated, tolerantDecoding } = options
-    if (frame !== undefined && (!Number.isSafeInteger(frame) || frame < 0)) {
-      throw invalidInput('frame must be a non-negative safe integer')
+    for (const name of ['frame', 'resolutionLevel'] as const) {
+      const value = options[name]
+      if (value !== undefined && (!Number.isSafeInteger(value) || value < 0))
+        throw invalidInput(`${name} must be a non-negative safe integer`)
     }
-    if (
-      resolutionLevel !== undefined &&
-      (!Number.isSafeInteger(resolutionLevel) || resolutionLevel < 0)
-    ) {
-      throw invalidInput('resolutionLevel must be a non-negative safe integer')
-    }
-    if (animated !== undefined && typeof animated !== 'boolean') {
-      throw invalidInput('animated must be a boolean')
-    }
+    optionalBoolean('animated', animated)
+    optionalBoolean('tolerantDecoding', tolerantDecoding)
     if (animated === true && frame !== undefined) {
       throw invalidInput('animated and frame cannot be combined')
-    }
-    if (tolerantDecoding !== undefined && typeof tolerantDecoding !== 'boolean') {
-      throw invalidInput('tolerantDecoding must be a boolean')
     }
     const threads = resolveThreads(options.threads, platform.runtime)
     const limits = resolveLimits(options.limits)
@@ -419,14 +425,23 @@ export class Image<Input, Output extends Uint8Array> {
     return this.#append(createLutOperation(options))
   }
 
+  composite(overlay: Overlay, options?: CompositeOptions): Image<Input, Output>
+  composite(overlays: readonly ImageOverlay[]): Image<Input, Output>
   composite(
-    overlay: Uint8Array | CompositeLayer,
+    overlay: Overlay | readonly ImageOverlay[],
     options: CompositeOptions = {},
   ): Image<Input, Output> {
     const { limits } = this.#context
-    if (!(overlay instanceof Uint8Array) && typeof overlay?.[prepareOverlay] === 'function')
-      return this.#append(overlay[prepareOverlay](options, limits))
-    return this.#append(createCompositeOperation(overlay, options, limits))
+    const prepare = (input: Overlay, position: CompositeOptions) =>
+      !(input instanceof Uint8Array) && typeof input?.[prepareOverlay] === 'function'
+        ? input[prepareOverlay](position, limits)
+        : createCompositeOperation(input, position, limits)
+    if (!isStack(overlay)) return this.#append(prepare(overlay, options))
+    if (!overlay.length || overlay.length > 64) throw invalidInput('Expected 1 to 64 overlays')
+    const operations = overlay.map(({ input, ...placement }: ImageOverlay) =>
+      prepare(input, placement),
+    )
+    return new Image(this.#context, Object.freeze([...this.#operations, ...operations]))
   }
 
   text(value: string, options: TextOptions): Image<Input, Output> {
@@ -507,20 +522,21 @@ export class Image<Input, Output extends Uint8Array> {
       | [format: 'tiff', options?: TiffEncodeOptions | undefined]
       | [format: 'webp', options?: WebpEncodeOptions | undefined]
   ): Image<Input, Output> {
-    if (args[0] === 'png') return this.png(args[1])
-    if (args[0] === 'avif') return this.avif(args[1])
-    if (args[0] === 'tga') return this.tga(args[1])
-    if (args[0] === 'hdr') return this.hdr(args[1])
-    if (args[0] === 'jpeg') return this.jpeg(args[1])
-    if (args[0] === 'gif') return this.gif(args[1])
-    if (args[0] === 'ico') return this.ico(args[1])
-    if (args[0] === 'bmp') return this.bmp(args[1])
-    if (args[0] === 'netpbm') return this.netpbm(args[1])
-    if (args[0] === 'qoi') return this.qoi(args[1])
-    if (args[0] === 'tiff') return this.tiff(args[1])
-    if (args[0] === 'webp') return this.webp(args[1])
-    if (args[0] === 'jpegxl') {
-      const { mode, effort, container } = args[1] ?? {}
+    const [format, options] = args
+    if (format === 'png') return this.png(options)
+    if (format === 'avif') return this.avif(options)
+    if (format === 'tga') return this.tga(options)
+    if (format === 'hdr') return this.hdr(options)
+    if (format === 'jpeg') return this.jpeg(options)
+    if (format === 'gif') return this.gif(options)
+    if (format === 'ico') return this.ico(options)
+    if (format === 'bmp') return this.bmp(options)
+    if (format === 'netpbm') return this.netpbm(options)
+    if (format === 'qoi') return this.qoi(options)
+    if (format === 'tiff') return this.tiff(options)
+    if (format === 'webp') return this.webp(options)
+    if (format === 'jpegxl') {
+      const { mode, effort, container } = options ?? {}
       return this.jpegxl({
         ...(mode !== undefined && { mode }),
         ...(effort === 1 && { effort }),
@@ -697,7 +713,7 @@ export class Image<Input, Output extends Uint8Array> {
 
   async #collect(options: Readonly<ImageExecutionOptions>): Promise<Output> {
     const output = this.#context.platform.createCollectedOutput()
-    await this.toSink(output.sink, options)
+    await this.#write(output.sink, options)
     throwIfAborted(options.signal)
     return output.result()
   }
@@ -711,7 +727,49 @@ export class Image<Input, Output extends Uint8Array> {
     return new Blob([Uint8Array.from(output)], { type: this.outputMimeType })
   }
 
-  async toSink(sink: ImageSink, options: Readonly<ImageExecutionOptions> = {}): Promise<void> {
+  toSink(
+    sink: ImageSink,
+    options: ImageWriteOptions & { resolveWithObject: true },
+  ): Promise<ImageWriteInfo>
+  toSink(
+    sink: ImageSink,
+    options?: ImageWriteOptions & { resolveWithObject?: false },
+  ): Promise<undefined>
+  toSink(sink: ImageSink, options: ImageWriteOptions): Promise<ImageWriteInfo | undefined>
+  async toSink(
+    sink: ImageSink,
+    options: ImageWriteOptions = {},
+  ): Promise<ImageWriteInfo | undefined> {
+    if (!options.resolveWithObject) {
+      await this.#write(sink, options)
+      return undefined
+    }
+    const { width, height } = await this.metadata(options).catch(async (error: unknown) => {
+      await sink.abort(error).catch(() => {})
+      throw error
+    })
+    let size = 0
+    await this.#write(
+      {
+        write(chunk) {
+          size += chunk.byteLength
+          return sink.write(chunk)
+        },
+        close: () => sink.close(),
+        abort: (reason) => sink.abort(reason),
+      },
+      options,
+    )
+    return {
+      width,
+      height,
+      size,
+      format: this.#outputCodec()?.format ?? this.#context.codec.format,
+      mimeType: this.outputMimeType,
+    }
+  }
+
+  async #write(sink: ImageSink, options: ImageExecutionOptions) {
     const source = bindImageSourceSignal(this.#context.source, options.signal)
     await withSourceSession(source, async () => {
       const { pipelineOutputs } = await import('./executor.ts')
@@ -724,12 +782,50 @@ export class Image<Input, Output extends Uint8Array> {
     })
   }
 
-  async toFile(path: string, options: Readonly<ImageExecutionOptions> = {}): Promise<void> {
+  toFile(
+    path: string,
+    options: ImageFileOptions & { resolveWithObject: true },
+  ): Promise<ImageWriteInfo>
+  toFile(
+    path: string,
+    options?: ImageFileOptions & { resolveWithObject?: false },
+  ): Promise<undefined>
+  toFile(path: string, options: ImageFileOptions): Promise<ImageWriteInfo | undefined>
+  async toFile(path: string, options: ImageFileOptions = {}): Promise<ImageWriteInfo | undefined> {
     const createFileSink = this.#context.platform.createFileSink
     if (!createFileSink) {
       throw unsupportedOperation('File path output is not available in this runtime')
     }
-    await this.toSink(createFileSink(path), options)
+    let image: Image<Input, Output> = this
+    if (options.inferFormat && !this.#operations.some((op) => op.type === 'encode')) {
+      const ext = /\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase()
+      const format = (
+        [
+          'jpeg',
+          'tiff',
+          'png',
+          'webp',
+          'avif',
+          'bmp',
+          'gif',
+          'ico',
+          'qoi',
+          'tga',
+          'hdr',
+          'ppm',
+          'pgm',
+          'pam',
+          'pfm',
+          'pbm',
+        ] as const
+      ).find((name) => name === ext)
+      if (format) image = this[format]()
+      else if (ext === 'jpg' || ext === 'jpe') image = this.jpeg()
+      else if (ext === 'tif') image = this.tiff()
+      else if (ext === 'jxl') image = this.jpegxl()
+      else throw invalidInput('Unknown output extension')
+    }
+    return image.toSink(createFileSink(path), options)
   }
 
   #jpegCoefficientOptions(options: JpegEncodeOptions): Image<Input, Output> {

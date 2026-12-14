@@ -12,8 +12,10 @@ export type {
 } from './color.ts'
 
 import type { ImageLibraryRegistration } from './accelerator.ts'
+
 export type { CompositeBlend } from './blend.ts'
-import { browserPixels, type BrowserPixelOptions } from './browser-pixels.ts'
+
+import { type BrowserPixelOptions, browserPixels } from './browser-pixels.ts'
 import { browserPlatform } from './browser-platform.ts'
 import {
   createImageLibraryForPlatform,
@@ -65,14 +67,11 @@ export type {
   AlphaRemoval,
   AvifEncodeOptions,
   Background,
-  BmpEncodeOptions,
-  ConvertiblePixelFormat,
-  CompositeGravity,
   BlurOptions,
+  BmpEncodeOptions,
+  CompositeGravity,
   CompositeOptions,
-  TextOptions,
-  TextFont,
-  ModulateOptions,
+  ConvertiblePixelFormat,
   ConvertPixelFormatOptions,
   CropOptions,
   GifEncodeOptions,
@@ -82,6 +81,7 @@ export type {
   JpegXlEncodeOptions,
   LutOptions,
   LutPixelFormat,
+  ModulateOptions,
   NetpbmEncodeOptions,
   PamEncodeOptions,
   PbmEncodeOptions,
@@ -97,6 +97,8 @@ export type {
   ResizePosition,
   RotateOptions,
   SharpenOptions,
+  TextFont,
+  TextOptions,
   TgaEncodeOptions,
   TiffEncodeOptions,
   WebpEncodeOptions,
@@ -119,11 +121,15 @@ export const createImageLibrary = (registration: ImageLibraryRegistration): Imag
   return Object.freeze({ ...library, ...browserPixels(library) })
 }
 
-export type { RawInputOptions, RawData } from './raw-input.ts'
 export type {
   CreateImageOptions,
   ImageChannel,
+  ImageFileOptions,
   ImageOutputInfo,
+  ImageOverlay,
+  ImageWriteInfo,
+  ImageWriteOptions,
   RawOutputOptions,
 } from './image-core.ts'
+export type { RawData, RawInputOptions } from './raw-input.ts'
 export type { RawPixels } from './raw-output.ts'

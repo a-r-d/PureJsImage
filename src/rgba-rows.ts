@@ -172,7 +172,7 @@ export const maskRow = (
   }
 }
 
-function snapshot(pixels: RawPixels, limits: ImageLimits, mask?: MaskChannel) {
+export function snapshot(pixels: RawPixels, limits: ImageLimits, mask?: MaskChannel) {
   const channels =
     pixels?.format === 'gray8' && pixels.alpha === 'none'
       ? 1

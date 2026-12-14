@@ -26,6 +26,7 @@
         "browser-tests/encode-to-size.pw.ts",
         "tests/jpeg-lossless-transform.test.ts",
         "tests/jpeg-credits.test.ts",
+        "tests/jpeg-output-metadata.test.ts",
         "browser-tests/image-tools.pw.ts",
         "tests/pipeline.test.ts",
         "tests/transform-codecs.test.ts",
@@ -179,6 +180,10 @@
         {
           "status": "planned",
           "text": "Broader ICC transform coverage, including `lut8`, device-link, gray, and uncommon parametric or sampled profile forms"
+        },
+        {
+          "status": "supported",
+          "text": "`purejsimage/jpeg-metadata` writes JFIF density, one standard XMP packet and a fresh EXIF directory with ASCII description, software, artist, copyright and orientation. It can also replace or remove these segments in a single JPEG without recompressing pixels. No arbitrary EXIF merging."
         },
         {
           "status": "planned",

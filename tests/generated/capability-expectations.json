@@ -15,6 +15,7 @@
         "browser-tests/encode-to-size.pw.ts",
         "tests/jpeg-lossless-transform.test.ts",
         "tests/jpeg-credits.test.ts",
+        "tests/jpeg-output-metadata.test.ts",
         "browser-tests/image-tools.pw.ts",
         "tests/pipeline.test.ts",
         "tests/transform-codecs.test.ts",

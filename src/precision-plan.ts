@@ -133,10 +133,11 @@ export const describePrecisionExecution = (options: {
   readonly requireExplicitConversion?: boolean
   readonly sourceOrientation?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 }): PrecisionExecutionPlanDescription => {
+  const { decoderExecution, encoderFormat, encoderPixelFormats } = options
   let width = options.width
   let height = options.height
   let format = options.pixelFormat
-  let sampleDepths = options.decoderExecution?.sampleBitDepths
+  let sampleDepths = decoderExecution?.sampleBitDepths
   let semantics = options.colorSemantics
   const stages: PrecisionPlanStageDescription[] = [
     stage(
@@ -146,13 +147,13 @@ export const describePrecisionExecution = (options: {
       height,
       width,
       height,
-      options.decoderExecution?.nativePixelFormat ?? format,
+      decoderExecution?.nativePixelFormat ?? format,
       format,
-      options.decoderExecution?.inputColorSemantics ?? semantics,
+      decoderExecution?.inputColorSemantics ?? semantics,
       semantics,
-      options.decoderExecution?.precisionLoss !== true,
-      options.decoderExecution?.fullFrameFallbackReasons.length ? 'full-frame' : 'streaming-rows',
-      options.decoderExecution?.precisionLoss
+      decoderExecution?.precisionLoss !== true,
+      decoderExecution?.fullFrameFallbackReasons.length ? 'full-frame' : 'streaming-rows',
+      decoderExecution?.precisionLoss
         ? 'Requested decoder output changes native numeric or color values'
         : undefined,
     ),
@@ -251,16 +252,16 @@ export const describePrecisionExecution = (options: {
     )
   }
 
-  if (!options.encoderPixelFormats?.includes(format)) {
+  if (!encoderPixelFormats?.includes(format)) {
     const converted = normalizedPixelFormat(format)
     if (options.requireExplicitConversion && pixelStorage(format).bytesPerSample > 1) {
       throw unsupportedOperation(
-        `${options.encoderFormat} requires an explicit convertPixelFormat from ${format}; precision is never reduced implicitly`,
+        `${encoderFormat} requires an explicit convertPixelFormat from ${format}; precision is never reduced implicitly`,
       )
     }
     stages.push(
       stage(
-        `encode:${options.encoderFormat}:conversion`,
+        `encode:${encoderFormat}:conversion`,
         'encoder-required',
         width,
         height,
@@ -272,7 +273,7 @@ export const describePrecisionExecution = (options: {
         undefined,
         false,
         'streaming-rows',
-        `${options.encoderFormat} encoder does not accept ${format} pixels directly`,
+        `${encoderFormat} encoder does not accept ${format} pixels directly`,
       ),
     )
     format = converted
@@ -280,7 +281,7 @@ export const describePrecisionExecution = (options: {
   }
   if (semantics !== undefined && options.encoderAcceptsColorSemantics?.(semantics) === false) {
     throw unsupportedOperation(
-      `${options.encoderFormat} encoder does not accept the current pixel color semantics`,
+      `${encoderFormat} encoder does not accept the current pixel color semantics`,
     )
   }
 

@@ -30,7 +30,7 @@ const mixedChannel = (
 ): number => Math.round((source * sourceWeight + base * baseWeight) / alpha)
 
 // Straight alpha in encoded byte space. Transparent source pixels preserve even hidden base RGB.
-const blendRow = (
+export const blendRow = (
   row: Uint8Array,
   target: number,
   overlay: Uint8Array,

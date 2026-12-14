@@ -167,6 +167,14 @@ try {
     'dist/placeholder.d.ts',
     'dist/similarity.js',
     'dist/similarity.d.ts',
+    'dist/node-streams.js',
+    'dist/node-streams.d.ts',
+    'dist/streams.js',
+    'dist/streams.d.ts',
+    'dist/drawing.js',
+    'dist/drawing.d.ts',
+    'dist/jpeg-metadata.js',
+    'dist/jpeg-metadata.d.ts',
     'dist/output.js',
     'dist/output.d.ts',
     'dist/statistics.js',
@@ -285,6 +293,10 @@ try {
     './placeholder',
     './similarity',
     './output',
+    './jpeg-metadata',
+    './drawing',
+    './streams',
+    './streams/node',
     './statistics',
     './geometry',
     './filters',
@@ -381,6 +393,8 @@ import { encodePngAnimation } from 'purejsimage/apng'
 import { createPlaceholder } from 'purejsimage/placeholder'
 import { hammingDistance, perceptualHash } from 'purejsimage/similarity'
 import { toBase64, toDataURL } from 'purejsimage/output'
+import {nodeSource,nodeSink} from 'purejsimage/streams/node'
+export const streamAdapters={nodeSource,nodeSink}
 import { border, extend, affine, skew, fisheye, displace } from 'purejsimage/geometry'
 import { stats, histogram, normalize, otsu, palette } from 'purejsimage/statistics'
 import { adjust, convolve, dilate, erode, median, type ImageFilter } from 'purejsimage/filters'
@@ -999,6 +1013,9 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
       /node_modules\/purejsimage\/dist\/browser-apng\.js$/u,
       /node_modules\/purejsimage\/dist\/placeholder\.js$/u,
       /node_modules\/purejsimage\/dist\/similarity\.js$/u,
+      /node_modules\/purejsimage\/dist\/streams\.js$/u,
+      /node_modules\/purejsimage\/dist\/drawing\.js$/u,
+      /node_modules\/purejsimage\/dist\/jpeg-metadata\.js$/u,
       /node_modules\/purejsimage\/dist\/output\.js$/u,
       /node_modules\/purejsimage\/dist\/statistics\.js$/u,
       /node_modules\/purejsimage\/dist\/geometry\.js$/u,

@@ -472,6 +472,115 @@ accept `{ signal }` as a second argument. They encode chunks directly into text.
 The returned string holds about four characters per three bytes. Use `toSink()`
 for large files when you can send binary data.
 
+### Resize without enlarging small uploads and write a stream
+
+The examples in this section use the development branch after 0.23.0. This Node
+example writes a thumbnail to a writable stream and checks its byte count.
+
+```ts
+import { createWriteStream } from 'node:fs'
+import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { nodeSink } from 'purejsimage/streams/node'
+
+const images = createImageLibrary([jpegCodec])
+const photo = (await images.open('photo.jpg')).autoOrient()
+const thumb = photo.resize({
+  width: 480, height: 320, fit: 'cover', withoutEnlargement: 'clamp',
+}).jpeg({ quality: 82 })
+const info = await thumb.toSink(nodeSink(createWriteStream('preview.jpg')), {
+  resolveWithObject: true,
+})
+console.log(info.width, info.height, info.size)
+```
+
+- With `'clamp'`, a 96 × 64 input stays 96 × 64. For `cover` and `fill` each
+  requested dimension is capped at the available size. The older boolean
+  `withoutEnlargement: true` still produces the requested box for those fits.
+  With `contain`, the image can keep its size inside a padded canvas.
+- `withoutReduction: true` prevents downscaling. A `cover` crop can still remove
+  edges. A `contain` canvas can grow to hold the original pixels.
+- `toFile(path, { inferFormat: true })` selects a registered encoder from the
+  extension. An explicit encoder takes precedence. By default the path has no
+  effect on the format. Use a fresh destination path.
+- Both `toFile` and `toSink` return `undefined` by default. Pass
+  `{ resolveWithObject: true }` for planned width and height, format, MIME type
+  and bytes sent to the sink. A downstream sink that edits the file can change
+  its length. Use `toBuffer` for channel information from the encoded header.
+
+In Node, import `nodeSource` and `nodeSink` from `purejsimage/streams/node`.
+In a browser, import `streamSource`, `responseSource` and `webSink` from
+`purejsimage/streams`. Use `await images.open(await nodeSource(readable))` or
+`await images.open(await streamSource(readableStream))`. For a successful fetch
+response use `await responseSource(response, { maxInputBytes, signal })`.
+The helper also accepts a trusted URL and disables redirects when it fetches.
+Validate any user-supplied URL against your own allowlist before fetching.
+
+Readers finish ingesting the encoded file before decoding. They retain it in
+64 KiB pages for random access and reject inputs over `maxInputBytes` (32 MiB
+by default). Use a file path or an HTTP range source for larger inputs. Writers
+wait for each write before accepting another chunk and close or abort the
+destination. Pass a cancellation signal to both the adapter and the pipeline.
+
+### Draw a badge and place several overlays
+
+On the development branch, use `purejsimage/drawing` for filled rectangles,
+ellipses, polygons, lines and shadows. Coordinates start in the upper left.
+This example writes a 160 × 80 PNG in Node.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { cssColor, dropShadow, ellipse, rectangle } from 'purejsimage/drawing'
+import { layers } from 'purejsimage/rgba'
+
+const images = createImageLibrary([pngCodec])
+const badge = images.create({ width: 160, height: 80 })
+  .composite(layers([
+    { input: rectangle({ x: 8, y: 8, width: 140, height: 60 }, 'navy') },
+    { input: ellipse({ x: 20, y: 18, width: 40, height: 40 }, 'gold') },
+  ]))
+  .composite(dropShadow({ dx: 3, dy: 4, radius: 3, color: cssColor('#0006') }))
+await badge.png().toFile('badge.png')
+```
+
+- For encoded images and prepared layers, `image.composite([{ input: logoBytes,
+  left: 8, top: 8 }, { input: rawOverlay(pixels) }])` applies up to 64 overlays
+  in order. It uses the same stages and southeast default as individual calls.
+- For one pass over the base rows, use `layers` with up to 256 raw images or
+  prepared layers. Raw images default to the upper left and are copied once at
+  preparation. Use `{ input: pixels, tile: true }` for a repeated watermark.
+  Each tile needs one extra output-width row. Budget for the overlay pixels.
+- `{ input: pixels, operation: 'dest-in' }` keeps the base through a raw mask.
+  Porter-Duff operations use straight RGBA8 across the canvas, treating pixels
+  outside the positioned source as transparent. Color blends use `blend` instead.
+- `joinChannel(image, grayPixels)` from `purejsimage/rgba` adds or replaces alpha.
+  Use `joinChannel(redImage, [green, blue, alpha])` for equally sized gray8
+  planes. Omit alpha for RGB. `replaceChannel('red', plane)` is a layer.
+- `cssColor` accepts named CSS colors, short or long hex, RGB and HSL.
+  `boxShadow` draws a rectangular shadow. Apply `dropShadow` separately to
+  the current RGBA8 silhouette. Both use a box blur, radius 0 to 128. Leave
+  room for the shadow with `extend`. The silhouette blur rejects a row window
+  over 16 MiB or a radius plus vertical offset over 512 pixels.
+
+### Write JPEG credits and density
+
+On the development branch, import `jpegMetadataSink` from
+`purejsimage/jpeg-metadata`. Use
+`await photo.jpeg().toSink(jpegMetadataSink(sink, { dpi: 300, exif: { artist: 'A. Lee' } }))`
+with an ordinary JPEG encoder. Leave out `keepExif()` when setting EXIF or DPI.
+The helper writes a fresh directory with printable ASCII artist, copyright,
+software and description fields and optional orientation 1 to 8. Use
+`xmp` for a complete UTF-8 packet. Each must fit one APP1 segment.
+
+For an existing single JPEG, use `await writeJpegMetadata(bytes, sink, options)`
+from the same import. This copies compressed scans without decoding pixels.
+Omitted segments stay intact. Set `exif` or `xmp` to `null` to remove it.
+Replacing EXIF discards old tags. Include orientation if the pixels still
+depend on it. When changing DPI on a tagged file, replace or remove EXIF too.
+Compound files, extended XMP replacement and arbitrary EXIF merging are
+unsupported. Other application markers may contain private data.
+
 ### Find near-duplicate photos
 
 Use `perceptualHash` to rank possible matches
@@ -556,7 +665,8 @@ source pixel as a 1 × 1 crop. Check `empty` before writing.
 
 ### Make several sizes from one upload
 
-Use `variants` with a still image to write JPEG, WebP or PNG files. Each name
+Use `variants` with a still image to write JPEG, WebP or PNG files.
+The development branch also accepts `format: 'avif'` with the AVIF codec registered. Each name
 takes resize settings, a format and optional encoder options. Register each
 input and output codec with the library.
 
@@ -841,6 +951,19 @@ chain individual filters such as `.filter(invert()).filter(gamma(2))`.
 | `opacity(factor)`, `fade(amount)`, `opaque()` | Multiply alpha by a factor from 0 to 1, multiply by one minus the fade amount, or set alpha to 255. These require RGBA. Use `opacity: 'opaque'` in `adjust` for full coverage. |
 
 ### Add text
+
+On the development branch, `letterSpacing` adjusts glyph advances in pixels.
+For an outline and offset shadow, add `stroke: { width: 1, color: '#ffffff' }`
+and `shadow: { dx: 2, dy: 2, color: '#00000080' }` to the text options. The
+stroke and shadow extend beyond the measured text box. Stroke widths are 1 to
+16 pixels. Large effects can exceed the text work limit.
+
+For BMFont assets, import `loadBitmapFont` from `purejsimage/text`. Pass the
+XML or ASCII descriptor string and an array of decoded gray8 or RGBA8 pages
+in page ID order. For example, `loadBitmapFont(descriptor, [page])` uses a
+single page. The loader retains up to 16 MiB of gray or alpha coverage.
+Choose the ink with `color`. Set `size` to the original font size for native
+spacing. Binary descriptors, packed channels and multicolor glyphs are unsupported.
 
 Load a TrueType (.ttf) or OpenType (.otf) font once and reuse it across images. Supply your own font as a
 `Uint8Array` or `ArrayBuffer`. In a browser, use `await file.arrayBuffer()` or
@@ -1425,15 +1548,15 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 26.6 KiB | 9.7 KiB | 8.8 KiB |
-| Common web codecs | 823.2 KiB | 313.4 KiB | 256.4 KiB |
-| All stable codecs | 1619.1 KiB | 578.2 KiB | 462.5 KiB |
-| Scientific platform | 226.8 KiB | 70.8 KiB | 59.9 KiB |
+| Core API | 27.4 KiB | 10.1 KiB | 9.1 KiB |
+| Common web codecs | 823.3 KiB | 313.8 KiB | 257.6 KiB |
+| All stable codecs | 1619.1 KiB | 578.4 KiB | 463.0 KiB |
+| Scientific platform | 226.8 KiB | 71.1 KiB | 60.3 KiB |
 | All scientific readers | 1317.9 KiB | 390.6 KiB | 312.5 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
 | All Geo readers | 653.7 KiB | 202.3 KiB | 165.1 KiB |
 
-The extracted npm package is 11.1 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 11.2 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -1444,10 +1567,10 @@ Generated for purejsimage 0.23.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 26.6 KiB | 9.7 KiB | 8.8 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 823.2 KiB | 313.4 KiB | 256.4 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1619.1 KiB | 578.2 KiB | 462.5 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 226.8 KiB | 70.8 KiB | 59.9 KiB |
+| Core API initial chunk | `purejsimage` | 27.4 KiB | 10.1 KiB | 9.1 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 823.3 KiB | 313.8 KiB | 257.6 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1619.1 KiB | 578.4 KiB | 463.0 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 226.8 KiB | 71.1 KiB | 60.3 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1317.9 KiB | 390.6 KiB | 312.5 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.

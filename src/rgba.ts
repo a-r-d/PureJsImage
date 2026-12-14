@@ -260,3 +260,4 @@ export const mask = <T extends RawPixels>(
   }
   return pixels
 }
+export { joinChannel, type Layer, layers, type PorterDuff, replaceChannel } from './layers.ts'

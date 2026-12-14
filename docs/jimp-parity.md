@@ -336,6 +336,17 @@ If two adjacent corners need more room than the side allows, all radii
 shrink by the same factor. The antialiased edge keeps transparent pixels
 transparent.
 
+## Layers, drawing and streams on the development branch
+
+After 0.23.0, use the [drawing example](../README.md#draw-a-badge-and-place-several-overlays)
+for a stack of shapes, repeated watermarks, Porter-Duff masks, shadows and
+joining channels. Use `cssColor` to convert named colors and RGB or HSL strings.
+The [text helper](../README.md#add-text) reads XML and ASCII BMFont descriptors
+with caller-supplied pages. Check application-specific spacing, line wrapping
+and fallback glyphs when replacing Jimp's `print`.
+The [stream adapters](../README.md#resize-without-enlarging-small-uploads-and-write-a-stream)
+can read upload streams within a byte limit.
+
 ## Canvases and output on the development branch
 
 These helpers are available on the development branch after 0.23.0.
@@ -444,8 +455,8 @@ release commitments.
    Validate any hash compatibility claim with versioned hashes from both
    Jimp versions before advising a migration of stored data.
 4. **Text and drawing.** Compare wrapping, kerning and missing glyphs
-   against the original application before adding more drawing options. Existing
-   bitmap font assets still need their own reader and layout checks.
+   against the original application before adding more drawing options. Check
+   bitmap font assets against the supported descriptor and page formats.
 5. **Specialized effects.** Check whether your kernels need other edge policies.
    Compare displacement output and working memory on large images. Check
    whether your application needs 3D color grading.

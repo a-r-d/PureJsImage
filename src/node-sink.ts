@@ -49,6 +49,7 @@ export class FileSink implements ImageSink {
   }
 
   async abort(): Promise<void> {
+    if (!this.#handle) return
     await this.close()
     const { rm } = await import('node:fs/promises')
     await rm(this.#path, { force: true })

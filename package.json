@@ -124,6 +124,26 @@
       "import": "./dist/output.js",
       "default": "./dist/output.js"
     },
+    "./jpeg-metadata": {
+      "types": "./dist/jpeg-metadata.d.ts",
+      "import": "./dist/jpeg-metadata.js",
+      "default": "./dist/jpeg-metadata.js"
+    },
+    "./drawing": {
+      "types": "./dist/drawing.d.ts",
+      "import": "./dist/drawing.js",
+      "default": "./dist/drawing.js"
+    },
+    "./streams": {
+      "types": "./dist/streams.d.ts",
+      "import": "./dist/streams.js",
+      "default": "./dist/streams.js"
+    },
+    "./streams/node": {
+      "types": "./dist/node-streams.d.ts",
+      "import": "./dist/node-streams.js",
+      "default": "./dist/node-streams.js"
+    },
     "./statistics": {
       "types": "./dist/statistics.d.ts",
       "import": "./dist/statistics.js",

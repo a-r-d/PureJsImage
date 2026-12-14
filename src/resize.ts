@@ -238,10 +238,15 @@ export const resizePlan = (width: number, height: number, options: ResizeOptions
   const kernel = options.kernel ?? 'lanczos3'
 
   if (fit === 'contain') {
-    const requestedWidth = options.width ?? output.width
-    const requestedHeight = options.height ?? output.height
+    const requestedWidth = output.width
+    const requestedHeight = output.height
     const scale = Math.min(requestedWidth / width, requestedHeight / height)
-    const boundedScale = options.withoutEnlargement ? Math.min(1, scale) : scale
+    const boundedScale =
+      options.withoutEnlargement ||
+      (options.withoutReduction &&
+        (Number(options.width) < width || Number(options.height) < height))
+        ? Math.min(1, scale)
+        : scale
     const scaledWidth = Math.max(1, Math.round(width * boundedScale))
     const scaledHeight = Math.max(1, Math.round(height * boundedScale))
     return {
@@ -261,9 +266,13 @@ export const resizePlan = (width: number, height: number, options: ResizeOptions
   }
 
   if (fit === 'cover') {
-    const requestedWidth = options.width ?? output.width
-    const requestedHeight = options.height ?? output.height
-    const scale = Math.max(requestedWidth / width, requestedHeight / height)
+    const requestedWidth = output.width
+    const requestedHeight = output.height
+    const scale = Math.max(
+      options.withoutReduction ? 1 : 0,
+      requestedWidth / width,
+      requestedHeight / height,
+    )
     const scaledWidth = Math.max(requestedWidth, Math.round(width * scale))
     const scaledHeight = Math.max(requestedHeight, Math.round(height * scale))
     return {
