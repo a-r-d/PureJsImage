@@ -580,6 +580,42 @@ For a lighter result, use `screen`. Omit `blend` for ordinary source-over. Other
 and `exclusion`. These modes work with encoded images, raw overlays and text.
 They blend overlapping colors in encoded byte space. Masks change alpha only.
 
+### Clean up a scan or mask
+
+On the development branch, import filters from `purejsimage/filters` in Node or a browser.
+For a scan with dark text on white paper, remove isolated specks with a median filter,
+then thicken dark strokes by one pixel.
+
+```ts
+import { dilate, median, threshold } from 'purejsimage/filters'
+
+await (await images.open('scan.png'))
+  .grayscale()
+  .filter(median(3))
+  .filter(threshold(128))
+  .filter(dilate({ foreground: 'dark' }))
+  .png()
+  .toFile('clean.png')
+```
+
+Register `pngCodec` on `images` for this example. Filters work on still images with full-range
+`gray8`, `rgb8` or straight `rgba8` pixels. They keep the input dimensions and format.
+Each filter buffers at most 31 input rows plus an output block and row scratch space.
+Larger windows cost more CPU time. Repeated edge pixels fill missing neighbors.
+
+| Filter | Behavior |
+| --- | --- |
+| `median(size)` | Take the middle value per color channel. Use an odd side length from 1 to 31. The default is 3. |
+| `dilate(options)`, `erode(options)` | Grow or shrink light foreground in a square radius of 1 to 15 pixels. The default radius is 1. Set `foreground: 'dark'` to reverse polarity or `channel: 'alpha'` to change only RGBA coverage. |
+| `convolve({ width, height, kernel, scale, offset })` | Supply odd dimensions from 1 to 31 and a flat row-major array. Weights stay in the order given. Divide the weighted sum by `scale` (default `max(1, sum of weights)`), add `offset` (default 0), then round and clamp. |
+| `threshold(128)` | Map rounded Rec. 709 luma at or above the cutoff to white and lower values to black. Pass `{ grayscale: false }` as the second argument to compare channels separately. |
+| `sepia()`, `recomb(matrix)` | Tint RGB or RGBA pixels or mix channels using one matrix row per output channel. A 3 × 3 matrix keeps alpha. A 4 × 4 matrix requires RGBA and mixes all four channels. |
+
+Color filters operate on encoded samples, including hidden RGB at zero alpha. They keep
+alpha unless you explicitly select the alpha channel or supply a 4 × 4 matrix.
+See [filter migration notes](docs/jimp-parity.md#filters-on-the-development-branch)
+for a custom kernel and opening and closing examples.
+
 ### Add text
 
 Load a TrueType (.ttf) or OpenType (.otf) font once and reuse it across images. Supply your own font as a
@@ -1164,10 +1200,10 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Common web codecs | 823.3 KiB | 312.8 KiB | 256.1 KiB |
-| All stable codecs | 1619.1 KiB | 577.5 KiB | 461.7 KiB |
-| Scientific platform | 226.9 KiB | 70.3 KiB | 59.3 KiB |
+| Core API | 24.9 KiB | 8.7 KiB | 7.8 KiB |
+| Common web codecs | 823.3 KiB | 312.9 KiB | 256.0 KiB |
+| All stable codecs | 1619.1 KiB | 577.6 KiB | 461.6 KiB |
+| Scientific platform | 226.8 KiB | 70.4 KiB | 59.4 KiB |
 | All scientific readers | 1317.9 KiB | 390.6 KiB | 312.5 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
 | All Geo readers | 653.7 KiB | 202.3 KiB | 165.1 KiB |
@@ -1183,10 +1219,10 @@ Generated for purejsimage 0.23.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 823.3 KiB | 312.8 KiB | 256.1 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1619.1 KiB | 577.5 KiB | 461.7 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 226.9 KiB | 70.3 KiB | 59.3 KiB |
+| Core API initial chunk | `purejsimage` | 24.9 KiB | 8.7 KiB | 7.8 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 823.3 KiB | 312.9 KiB | 256.0 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1619.1 KiB | 577.6 KiB | 461.6 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 226.8 KiB | 70.4 KiB | 59.4 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1317.9 KiB | 390.6 KiB | 312.5 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.

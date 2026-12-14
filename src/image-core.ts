@@ -22,6 +22,7 @@ import type {
   GifEncodeOptions,
   HdrEncodeOptions,
   IcoEncodeOptions,
+  ImageFilter,
   JpegEncodeOptions,
   JpegXlEncodeOptions,
   LutOptions,
@@ -69,6 +70,7 @@ import {
   createWebpEncodeOperation,
   createWindowOperation,
   type ExifSelector,
+  filterTypes,
   metadataSelection,
   planJpegCoefficients,
   planMetadata,
@@ -368,6 +370,14 @@ export class Image<Input, Output extends Uint8Array> {
     const prepare = options?.font?.[prepareText]
     if (typeof prepare !== 'function') throw invalidInput('Expected a loaded font')
     return this.#append(prepare(value, options))
+  }
+
+  /** Apply a reusable filter from purejsimage/filters. */
+  filter(filter: ImageFilter): Image<Input, Output> {
+    const operation = Object.freeze({ ...filter })
+    if (!filterTypes.includes(operation.type) || typeof operation.render !== 'function')
+      throw invalidInput('Expected an image filter')
+    return this.#append(operation)
   }
 
   blur(options?: BlurOptions): Image<Input, Output> {

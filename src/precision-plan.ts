@@ -48,40 +48,41 @@ export interface PrecisionExecutionPlanDescription {
   readonly outputColorSemantics?: PixelColorSemantics
 }
 
+const isOutputOption = (type: PipelineOperation['type']) =>
+  type === 'encode' || type === 'keepExif' || type === 'keepIcc'
+
 const bytePreservingOperation = (operation: PipelineOperation): boolean => {
-  if (
-    operation.type === 'crop' ||
-    operation.type === 'autoOrient' ||
-    operation.type === 'flip' ||
-    operation.type === 'flop'
-  ) {
+  const { type } = operation
+  if (type === 'crop' || type === 'autoOrient' || type === 'flip' || type === 'flop') {
     return true
   }
-  return operation.type === 'rotate' && normalizedRotation(operation.degrees) % 90 === 0
+  return type === 'rotate' && normalizedRotation(operation.degrees) % 90 === 0
 }
 
-export const transformAcceptsPixelFormat = (
+const transformAcceptsPixelFormat = (
   operation: PipelineOperation,
   format: PixelFormat,
 ): boolean => {
-  if (
-    operation.type === 'encode' ||
-    operation.type === 'keepExif' ||
-    operation.type === 'keepIcc'
-  ) {
+  const { type } = operation
+  if (isOutputOption(type)) {
     return true
   }
-  if (operation.type === 'window') return format.startsWith('gray')
-  if (operation.type === 'convertPixelFormat') return true
-  if (operation.type === 'lut') {
+  if (type === 'window') return format.startsWith('gray')
+  if (type === 'convertPixelFormat') return true
+  if (type === 'lut') {
     return format === 'gray8' || (format === 'rgba8' && operation.options.format === 'rgba8')
   }
-  if (operation.type === 'resize') return isConvertiblePixelFormat(format)
+  if (type === 'resize') return isConvertiblePixelFormat(format)
   if (bytePreservingOperation(operation)) return pixelStorage(format).layout === 'interleaved'
-  if (operation.type === 'rotate' || isRowFilter(operation)) {
+  if (type === 'rotate' || isRowFilter(operation)) {
     return isByteColorFormat(format)
   }
   return false
+}
+
+export function checkTransformPixelFormat(operation: PipelineOperation, format: PixelFormat): void {
+  if (!transformAcceptsPixelFormat(operation, format))
+    throw unsupportedOperation(`${operation.type} does not support ${format} pixels`)
 }
 
 const stage = (
@@ -155,75 +156,66 @@ export const describePrecisionExecution = (options: {
   ]
 
   for (const operation of options.operations) {
-    if (
-      operation.type === 'encode' ||
-      operation.type === 'keepExif' ||
-      operation.type === 'keepIcc'
-    ) {
+    const { type } = operation
+    if (isOutputOption(type)) {
       continue
     }
-    if (!transformAcceptsPixelFormat(operation, format)) {
-      throw unsupportedOperation(`${operation.type} does not support ${format} pixels`)
-    }
+    checkTransformPixelFormat(operation, format)
     if (isRowFilter(operation)) {
       if ('checkFormat' in operation) operation.checkFormat?.(format)
       if (semantics?.alpha === 'premultiplied') {
-        throw unsupportedOperation(`${operation.type} requires straight alpha`)
+        throw unsupportedOperation(`${type} requires straight alpha`)
       }
       if (sampleDepths?.some((depth) => depth !== 8)) {
-        throw unsupportedOperation(`${operation.type} requires full-range 8-bit channels`)
+        throw unsupportedOperation(`${type} requires full-range 8-bit channels`)
       }
     }
     const inputWidth = width
     const inputHeight = height
     const inputFormat = format
     const inputSemantics = semantics
-    if (operation.type === 'crop') {
+    if (type === 'crop') {
       width = operation.width
       height = operation.height
-    } else if (operation.type === 'resize') {
+    } else if (type === 'resize') {
       const dimensions = createResizeTransform(width, height, format, operation, semantics)
       width = dimensions.width
       height = dimensions.height
       format = dimensions.pixelFormat
       semantics = resizedPixelColorSemantics(semantics, format)
-    } else if (operation.type === 'rotate') {
+    } else if (type === 'rotate') {
       const dimensions = rotationDimensions(width, height, operation.degrees)
       width = dimensions.width
       height = dimensions.height
-    } else if (operation.type === 'autoOrient' && (options.sourceOrientation ?? 1) >= 5) {
+    } else if (type === 'autoOrient' && (options.sourceOrientation ?? 1) >= 5) {
       const originalWidth = width
       width = height
       height = originalWidth
     }
-    if (operation.type === 'window') {
+    if (type === 'window') {
       format = normalizedPixelFormat(format)
       sampleDepths = undefined
     }
-    if (operation.type === 'convertPixelFormat' || operation.type === 'grayscale') {
+    if (type === 'convertPixelFormat' || type === 'grayscale') {
       sampleDepths = undefined
-      format = operation.type === 'grayscale' ? 'gray8' : operation.options.format
+      format = type === 'grayscale' ? 'gray8' : operation.options.format
       semantics = convertedPixelColorSemantics(semantics, format)
     }
-    if (operation.type === 'lut') {
+    if (type === 'lut') {
       format = operation.options.format
       sampleDepths = undefined
     }
     const exactBytes = bytePreservingOperation(operation)
     const memoryClass: PrecisionPlanMemoryClass =
-      operation.type === 'autoOrient' ||
-      operation.type === 'flip' ||
-      operation.type === 'flop' ||
-      operation.type === 'rotate'
-        ? operation.type === 'flop' ||
-          (operation.type === 'rotate' && normalizedRotation(operation.degrees) === 0)
-          ? 'streaming-rows'
-          : 'temporary-storage'
+      type === 'autoOrient' ||
+      type === 'flip' ||
+      (type === 'rotate' && normalizedRotation(operation.degrees) !== 0)
+        ? 'temporary-storage'
         : 'streaming-rows'
     stages.push(
       stage(
-        operation.type,
-        operation.type === 'convertPixelFormat'
+        type,
+        type === 'convertPixelFormat'
           ? 'caller-conversion'
           : exactBytes
             ? 'byte-preserving-transform'
@@ -238,10 +230,9 @@ export const describePrecisionExecution = (options: {
         semantics,
         exactBytes,
         memoryClass,
-        operation.type === 'window' && inputFormat !== format
+        type === 'window' && inputFormat !== format
           ? 'Caller-requested window maps native samples to display bytes'
-          : (operation.type === 'convertPixelFormat' || operation.type === 'grayscale') &&
-              inputFormat !== format
+          : (type === 'convertPixelFormat' || type === 'grayscale') && inputFormat !== format
             ? `Caller requested ${inputFormat} to ${format} conversion`
             : undefined,
       ),

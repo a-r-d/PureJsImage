@@ -68,8 +68,9 @@ export interface CompositeOptions {
   readonly opacity?: number
 }
 
-/** A mask clipped to the current image, ready for the streaming row filter. */
-export interface TextMask {
+/** A clipped row operation. Only full-height filters may request neighboring rows. */
+export interface RowFilterPlan {
+  readonly radius?: number
   readonly top: number
   readonly bottom: number
   readonly filter: PixelRowFilter
@@ -80,7 +81,22 @@ export type RowRenderer = (
   height: number,
   limits: ImageLimits,
   format: PixelFormat,
-) => TextMask | undefined
+) => RowFilterPlan | undefined
+
+export const filterTypes = [
+  'convolve',
+  'median',
+  'dilate',
+  'erode',
+  'threshold',
+  'recomb',
+  'sepia',
+] as const
+export interface ImageFilter {
+  readonly type: (typeof filterTypes)[number]
+  readonly checkFormat?: (format: PixelFormat) => void
+  readonly render: RowRenderer
+}
 
 // The font and image entries can be bundled independently.
 export const prepareText = Symbol.for('purejsimage.text')
@@ -406,6 +422,7 @@ export type PipelineOperation =
       readonly overlay: Uint8Array
       readonly options: Readonly<CompositeOptions & { gravity: CompositeGravity; opacity: number }>
     }
+  | ImageFilter
   | PreparedLayer
   | { readonly type: 'text'; readonly render: RowRenderer }
   | { readonly type: 'grayscale' }
@@ -614,13 +631,14 @@ export const createModulateOperation = (options: ModulateOptions = {}): Pipeline
 const rowFilterTypes = ['blur', 'sharpen', 'modulate', 'grayscale', 'composite', 'text'] as const
 export type RowFilterOperation = Extract<
   PipelineOperation,
-  { type: (typeof rowFilterTypes)[number] }
+  { type: (typeof rowFilterTypes)[number] | ImageFilter['type'] }
 >
 
-export const isRowFilter = (operation: PipelineOperation): operation is RowFilterOperation => {
-  const filters: readonly string[] = rowFilterTypes
-  return filters.includes(operation.type)
-}
+// Separate lists let codec-only bundles omit both registries.
+const builtInFilters: readonly string[] = rowFilterTypes
+const optionalFilters: readonly string[] = filterTypes
+export const isRowFilter = (operation: PipelineOperation): operation is RowFilterOperation =>
+  builtInFilters.includes(operation.type) || optionalFilters.includes(operation.type)
 
 export const createSharpenOperation = (options: SharpenOptions = {}): PipelineOperation => {
   validateTransformOptions(options)

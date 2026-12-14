@@ -7,7 +7,7 @@ import {
   prepareText,
   compositePlacement,
   type TextBaseline,
-  type TextMask,
+  type RowFilterPlan,
   type TextFont,
   type TextMeasurement,
   type TextOptions,
@@ -199,7 +199,7 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
     limits: ImageLimits,
     format: PixelFormat,
     origin?: TextBaseline,
-  ): TextMask | undefined {
+  ): RowFilterPlan | undefined {
     const opacity = (style.opacity * (style.color & 255)) / 255
     if (!value || !opacity) return undefined
     const { lines, scale, lineHeight, boxHeight, boxWidth } = layout(value, face, map, kern, style)

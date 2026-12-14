@@ -119,6 +119,11 @@
       "import": "./dist/similarity.js",
       "default": "./dist/similarity.js"
     },
+    "./filters": {
+      "types": "./dist/filters.d.ts",
+      "import": "./dist/filters.js",
+      "default": "./dist/filters.js"
+    },
     "./rgba": {
       "types": "./dist/rgba.d.ts",
       "import": "./dist/rgba.js",

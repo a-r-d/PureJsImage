@@ -28,7 +28,7 @@ The baseline is [PureJsImage 0.21.0](https://github.com/a-r-d/PureJsImage/tree/v
 application code or a combination of operations. **Partial** means an option,
 algorithm or part of the workflow differs. **Gap** means there is no matching
 operation. None of these labels promises identical files or pixel values.
-[Helpers added in 0.22.0](#helpers-added-in-0220) are listed separately.
+[Helpers added in 0.22.0](#helpers-added-in-0220) are listed separately. See also [filters on the development branch](#filters-on-the-development-branch).
 
 Jump to [formats](#formats-frames-and-metadata), [pixels](#bitmap-and-pixel-access),
 [geometry](#geometry), [color and effects](#color-and-effects),
@@ -336,6 +336,40 @@ If two adjacent corners need more room than the side allows, all radii
 shrink by the same factor. The antialiased edge keeps transparent pixels
 transparent.
 
+## Filters on the development branch
+
+Use `.filter()` with a reusable filter from `purejsimage/filters`. This example sharpens
+RGB channels with a custom kernel and leaves alpha unchanged.
+
+```ts
+import { convolve, dilate, erode } from 'purejsimage/filters'
+
+const sharpen = convolve({
+  width: 3,
+  height: 3,
+  kernel: [0, -1, 0, -1, 5, -1, 0, -1, 0],
+})
+const sharpened = photo.filter(sharpen)
+const opened = maskImage.filter(erode()).filter(dilate())
+const closed = maskImage.filter(dilate()).filter(erode())
+```
+
+- Flatten Jimp's nested kernel in row order. Set `scale: 1` for unnormalized
+  weights. Check asymmetric kernels against the exact Jimp method you used.
+  PureJsImage repeats edge pixels and never transposes the weights.
+- Opening removes small bright spots. Closing fills small dark gaps. Choose
+  `foreground: 'dark'` for black objects on white. This matches Sharp's polarity on
+  binary masks. PureJsImage uses per-channel minima and maxima on grayscale
+  and color inputs. Use `channel: 'alpha'` on an RGBA image to edit coverage alone.
+- `median(3)` suppresses isolated noise. `threshold(128)` creates a binary image.
+  Jimp's threshold can retain samples below the cutoff. PureJsImage sets them to zero.
+- `sepia()` and `recomb(matrix)` mix encoded RGB values. Check channel rounding
+  against an existing application before replacing it.
+
+The [filter tests](../tests/filters.test.ts) compare selected convolution results
+with Jimp and Sharp, plus median and binary morphology results with Sharp.
+See the [filter options and limits](../README.md#clean-up-a-scan-or-mask).
+
 ## Which gaps to close first
 
 These priorities reflect how much application code and full-image storage
@@ -357,8 +391,8 @@ release commitments.
 4. **Text and drawing.** Compare wrapping, kerning and missing glyphs
    against the original application before adding more drawing options. Existing
    bitmap font assets still need their own reader and layout checks.
-5. **Specialized effects.** Prioritize custom convolution, morphology,
-   displacement and 3D color grading only with representative use cases.
+5. **Specialized effects.** Check whether your kernels need other edge policies.
+   Prioritize displacement and 3D color grading with representative use cases.
    Compare output and working memory on large images before adding them to
    the main pipeline.
 
@@ -370,7 +404,7 @@ dependency. The [mask tests](../tests/rgba-layers.test.ts) and
 with Jimp 2.3.0. The test suite does not install a second Jimp version.
 
 ```sh
-npm test -- tests/migrate-from-jimp.test.ts tests/jimp-parity.test.ts tests/rgba*.test.ts
+npm test -- tests/migrate-from-jimp.test.ts tests/jimp-parity.test.ts tests/rgba*.test.ts tests/filters.test.ts
 ```
 
 The tests check selected behaviors. Compare your own orientation, dimensions,

@@ -167,6 +167,8 @@ try {
     'dist/placeholder.d.ts',
     'dist/similarity.js',
     'dist/similarity.d.ts',
+    'dist/filters.js',
+    'dist/filters.d.ts',
     'dist/rgba.js',
     'dist/rgba.d.ts',
     'dist/svg/index.js',
@@ -276,6 +278,7 @@ try {
     './apng',
     './placeholder',
     './similarity',
+    './filters',
     './rgba',
     './svg',
     './smart-crop',
@@ -368,6 +371,7 @@ import { encodeToSize } from 'purejsimage/encode-to-size'
 import { encodePngAnimation } from 'purejsimage/apng'
 import { createPlaceholder } from 'purejsimage/placeholder'
 import { hammingDistance, perceptualHash } from 'purejsimage/similarity'
+import { convolve, dilate, erode, median, type ImageFilter } from 'purejsimage/filters'
 import { getPixelColor, intToRGBA, mask, roundCorners } from 'purejsimage/rgba'
 import { rasterizeSvg } from 'purejsimage/svg'
 import { keepPhotoCredits } from 'purejsimage/codecs/jpeg'
@@ -491,6 +495,9 @@ export const jpegXlHdrRgbaDisplayPipeline = async (hdrRgbaJxl: Uint8Array) =>
 export const jpegXlPrecisionPlan = async (input: Uint8Array) =>
   explainImage((await nodeImages.open(input)).jpegxl())
 export const webImages = createImageLibrary(allWebCodecs)
+export const cleanup = async (input: Uint8Array, filter: ImageFilter = median()) =>
+  (await webImages.open(input)).filter(filter).filter(erode()).filter(dilate())
+    .filter(convolve({width:3,height:1,kernel:[1,2,1]})).png().toUint8Array()
 export const roundedAvatar = async (input: Uint8Array, stencil: Uint8Array) => {
   const photo = await webImages.open(input, { limits: { maxWebpHuffmanBytes: 2 * 1024 * 1024 } })
   const pixels = await photo.toRaw({ format: 'rgba8' })
@@ -962,6 +969,7 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
       /node_modules\/purejsimage\/dist\/browser-apng\.js$/u,
       /node_modules\/purejsimage\/dist\/placeholder\.js$/u,
       /node_modules\/purejsimage\/dist\/similarity\.js$/u,
+      /node_modules\/purejsimage\/dist\/filters\.js$/u,
       /node_modules\/purejsimage\/dist\/rgba\.js$/u,
       /node_modules\/purejsimage\/dist\/svg\/index\.js$/u,
     ],

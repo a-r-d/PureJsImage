@@ -47,7 +47,7 @@ import {
 import {
   describePrecisionExecution,
   negotiateEncoderOptions,
-  transformAcceptsPixelFormat,
+  checkTransformPixelFormat,
 } from './precision-plan.ts'
 import { RawOutput } from './raw-output.ts'
 import { createResizeTransform, resizedPixelColorSemantics } from './resize.ts'
@@ -423,7 +423,7 @@ const applyRowFilter = (
           width,
           height,
           format,
-          0,
+          mask.radius ?? 0,
           mask.filter,
           options.signal,
           mask.top,
@@ -491,8 +491,7 @@ const executeAnimatedPipeline = async (
       let { width, height } = region
       let pixelFormat = decoder.pixelFormat
       for (const operation of output.stages) {
-        if (!transformAcceptsPixelFormat(operation, pixelFormat))
-          throw unsupportedOperation(`${operation.type} does not support ${pixelFormat} pixels`)
+        checkTransformPixelFormat(operation, pixelFormat)
         if (operation.type === 'crop') {
           validateCrop(width, height, operation)
           blocks = cropPixelBlocks(blocks, width, height, pixelFormat, operation)
@@ -781,9 +780,7 @@ export const executePipeline = async (
     // Keep the still-image stage loop inline. Sharing it with animation slowed TIFF-to-JPEG.
     for (const operation of output.stages) {
       if (operation.type === 'encode' || operation.type === 'window') continue
-      if (!transformAcceptsPixelFormat(operation, pixelFormat)) {
-        throw unsupportedOperation(`${operation.type} does not support ${pixelFormat} pixels`)
-      }
+      checkTransformPixelFormat(operation, pixelFormat)
       if (operation.type === 'resize') {
         const resize = createResizeTransform(
           width,

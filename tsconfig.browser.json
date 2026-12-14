@@ -21,6 +21,7 @@
     "src/browser-apng.ts",
     "src/placeholder.ts",
     "src/similarity.ts",
+    "src/filters.ts",
     "src/rgba.ts",
     "src/svg/index.ts",
     "src/smart-crop.ts",
