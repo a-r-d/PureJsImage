@@ -189,5 +189,23 @@ describe('core abstractions', () => {
     await aborted.write(Uint8Array.of(4))
     await aborted.abort()
     await expect(readFile(path)).rejects.toMatchObject({ code: 'ENOENT' })
+
+    const removed = new FileSink(path)
+    await removed.write(Uint8Array.of(5))
+    await rm(path)
+    await removed.abort()
+  })
+
+  it('leaves a replacement file in place when an older write is aborted', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'purejsimage-replacement-'))
+    temporaryDirectories.push(directory)
+    const path = join(directory, 'output.bin')
+    const replacement = join(directory, 'new.bin')
+    const sink = new FileSink(path)
+    await sink.write(Uint8Array.of(1))
+    await writeFile(replacement, 'new output')
+    await rename(replacement, path)
+    await sink.abort()
+    expect(await readFile(path, 'utf8')).toBe('new output')
   })
 })

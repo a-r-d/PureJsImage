@@ -1,5 +1,5 @@
 import { once } from 'node:events'
-import { link, mkdtemp, readFile, rm, symlink } from 'node:fs/promises'
+import { link, mkdtemp, readFile, rename, rm, symlink } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,6 +9,7 @@ import { expect, it } from 'vitest'
 import { avifCodec } from '../src/codec-entries/avif.ts'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
+import { encodeToSize } from '../src/encode-to-size.ts'
 import { createImageLibrary, FileSource, Uint8ArraySink } from '../src/index.ts'
 import { nodeSink, nodeSource } from '../src/node-streams.ts'
 import { responseSource, streamSource, webSink } from '../src/streams.ts'
@@ -266,6 +267,37 @@ it('protects the input from direct, hard-linked and symbolic output paths', asyn
   }
 })
 
+it('protects both the original and replacement input when a path changes after open', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pji-replaced-upload-'))
+  try {
+    const file = join(dir, 'upload.png')
+    const original = join(dir, 'original.png')
+    const next = join(dir, 'new.png')
+    const alias = join(dir, 'alias.png')
+    const other = join(dir, 'linked.png')
+    await photo.png().toFile(file)
+    await link(file, original)
+    const before = await readFile(original)
+    const jobs = [await lib.open(file), await lib.open(await FileSource.open(file))]
+    await lib.create({ width: 18, height: 12, background: '#ff0000' }).png().toFile(next)
+    const replacement = await readFile(next)
+    await rename(next, file)
+    await link(file, alias)
+    await symlink(file, other)
+    for (const job of jobs) {
+      for (const path of [file, alias, other, original]) {
+        await expect(job.resize({ width: 5 }).png().toFile(path)).rejects.toMatchObject({
+          code: 'INVALID_INPUT',
+        })
+      }
+    }
+    expect(await readFile(file)).toEqual(replacement)
+    expect(await readFile(original)).toEqual(before)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 it('preserves a queued chunk after the encoder recycles its Buffer', async () => {
   const pass = new PassThrough()
   const collected = new Uint8ArraySink()
@@ -368,26 +400,30 @@ it.each([false, true])(
   },
 )
 
-it.each(['node', 'web'] as const)(
-  'cancels a blocked %s variant writer via the batch signal',
-  async (kind) => {
-    const ac = new AbortController()
-    const node = new Writable({
-      write() {
-        ac.abort()
-      },
-    })
-    const web = new WritableStream<Uint8Array>({
-      write() {
-        ac.abort()
-        return new Promise<void>(() => {})
-      },
-    })
-    const sink = kind === 'node' ? nodeSink(node) : webSink(web)
-    await expect(
-      variants(photo, { preview: { width: 9, format: 'png', sink } }, { signal: ac.signal }),
-    ).rejects.toMatchObject({ name: 'AbortError' })
-    if (kind === 'node') expect(node.destroyed).toBe(true)
-    else expect(web.locked).toBe(false)
-  },
-)
+it.each([
+  ['variants', 'node'],
+  ['variants', 'web'],
+  ['encodeToSize', 'node'],
+  ['encodeToSize', 'web'],
+] as const)('cancels a blocked %s %s writer via the operation signal', async (operation, kind) => {
+  const ac = new AbortController()
+  const node = new Writable({
+    write() {
+      ac.abort()
+    },
+  })
+  const web = new WritableStream<Uint8Array>({
+    write() {
+      ac.abort()
+      return new Promise<void>(() => {})
+    },
+  })
+  const sink = kind === 'node' ? nodeSink(node) : webSink(web)
+  const writing =
+    operation === 'variants'
+      ? variants(photo, { preview: { width: 9, format: 'png', sink } }, { signal: ac.signal })
+      : encodeToSize(photo.jpeg(), { maxBytes: 4096, sink, signal: ac.signal })
+  await expect(writing).rejects.toMatchObject({ name: 'AbortError' })
+  if (kind === 'node') expect(node.destroyed).toBe(true)
+  else expect(web.locked).toBe(false)
+})

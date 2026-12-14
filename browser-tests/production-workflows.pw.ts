@@ -6,6 +6,7 @@ declare const draw: typeof import('../src/drawing.ts')
 declare const colors: typeof import('../src/rgba.ts')
 declare const io: typeof import('../src/streams.ts')
 declare const sizes: typeof import('../src/variants.ts')
+declare const targeting: typeof import('../src/encode-to-size.ts')
 declare const tags: typeof import('../src/jpeg-metadata.ts')
 declare const jpegEntry: typeof import('../src/codec-entries/jpeg.ts')
 declare const fonts: typeof import('../src/text/index.ts')
@@ -96,6 +97,7 @@ test('cancels a blocked destination and an oversized tee in a browser', async ({
   for (const [name, entry] of [
     ['library', 'browser'],
     ['io', 'streams'],
+    ['targeting', 'encode-to-size'],
     ['jpegEntry', 'codec-entries/jpeg'],
   ] as const) {
     const built = await build({
@@ -122,6 +124,20 @@ test('cancels a blocked destination and an oversized tee in a browser', async ({
       .jpeg()
       .toSink(io.webSink(target), { signal: ac.signal })
       .catch((error: unknown) => (error instanceof Error ? error.name : 'unknown'))
+    const controller = new AbortController()
+    const selected = new WritableStream<Uint8Array>({
+      close() {
+        controller.abort()
+        return new Promise<void>(() => {})
+      },
+    })
+    const closeReason = await targeting
+      .encodeToSize(lib.create({ width: 2, height: 2 }).jpeg(), {
+        maxBytes: 4096,
+        sink: io.webSink(selected),
+        signal: controller.signal,
+      })
+      .catch((error: unknown) => (error instanceof Error ? error.name : 'unknown'))
     const [input, other] = new ReadableStream<Uint8Array>({
       start(c) {
         c.enqueue(Uint8Array.of(1, 2))
@@ -132,9 +148,9 @@ test('cancels a blocked destination and an oversized tee in a browser', async ({
       () => true,
     )
     await other.cancel()
-    return [reason, failed, input.locked, target.locked]
+    return [reason, closeReason, failed, input.locked, target.locked, selected.locked]
   })
-  expect(result).toEqual(['AbortError', true, false, false])
+  expect(result).toEqual(['AbortError', 'AbortError', true, false, false, false])
 })
 
 test('preserves source detail in JPEG cover variants and cancels blocked variant streams', async ({
