@@ -904,6 +904,15 @@ const imageLevels = (meta: MetaDescription, primary: number): number[] => {
   return [primary, ...sorted.map(([id]) => id)]
 }
 
+const parseHeifMeta = async (reader: IsobmffReader, box: IsobmffBox): Promise<MetaDescription> => {
+  const meta = await parseIsobmffMeta(reader, box, parseProperty)
+  for (const location of meta.locations.values()) {
+    if (location.dataReferenceIndex !== 0)
+      throw unsupportedOperation('HEIF external item data references are unsupported')
+  }
+  return meta
+}
+
 const parseHeif = async (
   source: ImageSource,
   { resolutionLevel = 0, frame: requestedFrame, animated }: Readonly<DecoderOptions> = {},
@@ -1008,11 +1017,8 @@ const parseHeif = async (
 
   let meta: MetaDescription
   if (miniBox) meta = await parseHeifMini(reader, miniBox, minorBrand, parseProperty, colorProperty)
-  else if (metaBox) meta = await parseIsobmffMeta(reader, metaBox, parseProperty)
+  else if (metaBox) meta = await parseHeifMeta(reader, metaBox)
   else throw invalidInput('HEIF requires a meta box or a timed image track')
-  if ([...meta.locations.values()].some((location) => location.dataReferenceIndex !== 0)) {
-    throw unsupportedOperation('HEIF external item data references are unsupported')
-  }
   if (meta.primaryItemId === undefined || !meta.items.has(meta.primaryItemId)) {
     throw invalidInput('HEIF has no primary item')
   }
@@ -2486,7 +2492,7 @@ const burstAnchor = async (
           uint32BigEndian(data, 12) !== track.id
         )
           continue
-        const meta = await parseIsobmffMeta(reader, box, parseProperty)
+        const meta = await parseHeifMeta(reader, box)
         if (meta.primaryItemId === undefined || meta.items.size !== 1) break
         const picture = await decodeItemReference(parsed, meta, meta.primaryItemId, limits)
         return { index: -1, poc: 0, picture }

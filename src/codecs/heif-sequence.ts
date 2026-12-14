@@ -57,7 +57,11 @@ const pictureTrack = async (
   const media = await children(reader, required(boxes, 'mdia'))
   const handler = await reader.payload(required(media, 'hdlr'))
   if (handler.length < 12) throw invalidInput('Truncated HEIF track handler')
-  if (ascii(handler, 8, 4) !== 'pict') return undefined
+  const type = ascii(handler, 8, 4)
+  // Auxiliary video can carry the alpha plane. Skipping it would silently
+  // turn a transparent sequence into an opaque one.
+  if (type === 'auxv') throw unsupportedOperation('HEIF auxiliary sequence tracks are unsupported')
+  if (type !== 'pict') return undefined
   const header = await reader.payload(required(boxes, 'tkhd'), 4096)
   const { version, flags } = parseFullBox(header, 'tkhd', 'HEIF')
   if ((flags & 1) === 0) return undefined
@@ -256,6 +260,8 @@ export const parseHeifTrack = async (
     const track = await pictureTrack(reader, box)
     if (track) tracks.push(track)
   }
+  if (new Set(tracks.map((track) => track.id)).size !== tracks.length)
+    throw invalidInput('HEIF sequence has duplicate picture track IDs')
   const main = tracks.filter((track) => track.thumbnailOf === undefined)
   if (main.length > 1) throw unsupportedOperation('Multiple HEIF picture tracks are unsupported')
   const primary = main[0]

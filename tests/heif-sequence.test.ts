@@ -164,6 +164,32 @@ describe('HEIC picture sequences', () => {
     })
   })
 
+  it('never treats an external burst cover as a local prediction reference', async () => {
+    const sequence = heifSequence({ prediction: 'burst' })
+    sequence.writeUInt16BE(1, sequence.indexOf('iloc') + 14) // data_reference_index
+    const frame = await Image.open(sequence, { frame: 1 })
+    await expect(frame.toRaw()).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+    await expect(apngResult(sequence)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  })
+
+  it('rejects auxiliary video tracks without losing an independent cover', async () => {
+    const sequence = heifSequence({ withPoster: true, thumbnail: true })
+    sequence.write('auxv', sequence.lastIndexOf('hdlr') + 12)
+    sequence.write('auxl', sequence.indexOf('thmb'))
+    const cover = await Image.open(sequence)
+    expect((await cover.toRaw({ format: 'rgba8' })).data[0]).toBe(255)
+    const frame = await Image.open(sequence, { frame: 0 })
+    await expect(frame.metadata()).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+    await expect(apngResult(sequence)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  })
+
+  it('rejects duplicate picture track IDs before resolving thumbnails', async () => {
+    const sequence = heifSequence({ thumbnail: true })
+    sequence.writeUInt32BE(1, sequence.lastIndexOf('tkhd') + 16)
+    const image = await Image.open(sequence, { resolutionLevel: 1 })
+    await expect(image.metadata()).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
   it('allows sample extraction but rejects playback of a trimmed edit', async () => {
     const sequence = heifSequence({ plays: 3 })
     sequence.writeUInt32BE(100, sequence.indexOf('elst') + 12) // Trim each play to 100 ms.

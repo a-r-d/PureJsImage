@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { heifSequence } from '../tests/fixtures/heif-sequence.ts'
 
 const harness = async (page: Page): Promise<void> => {
   await page.goto('/')
@@ -745,6 +746,16 @@ test('selects a HEIC frame and transcodes the sequence to resized APNG', async (
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.heifSequence())
   expect(result.detail).toBe('16x16 2 frames')
   expect(result.outputBytes).toBeGreaterThan(100)
+})
+
+test('rejects an external HEIC burst reference in the browser', async ({ page }) => {
+  const body = heifSequence({ prediction: 'burst' })
+  body.writeUInt16BE(1, body.indexOf('iloc') + 14)
+  await page.route('**/fixtures/sequence.heic', (route) => route.fulfill({ body }))
+  await harness(page)
+  await expect(page.evaluate(() => window.pureJsImageBrowserTests.heifSequence())).rejects.toThrow(
+    /external item data references/,
+  )
 })
 
 test('decodes Main 10/PQ HEIF through explicit experimental registration', async ({ page }) => {

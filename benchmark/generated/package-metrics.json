@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.23.0",
-    "unpackedPackageBytes": 11890226,
+    "unpackedPackageBytes": 11890753,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1531,13 +1531,13 @@
         "packageExports": ["purejsimage/codecs/experimental/heic"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/experimental/heic.ts"]
       },
-      "gzipBytes": 96505,
+      "gzipBytes": 96550,
       "id": "codec-heif",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 282982,
+      "minifiedJsBytes": 283204,
       "name": "Core + HEIF / HEIC (experimental)",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 82565
+      "brotliBytes": 82489
     },
     {
       "category": "purejsimage-entry",
