@@ -77,11 +77,12 @@ import {
   planMetadata,
   prepareOverlay,
   prepareText,
+  readPixels,
   selectJpegCredits,
   validateJpegCoefficientOptions,
 } from './pipeline.ts'
 import { type RawData, type RawInputOptions, rawInput } from './raw-input.ts'
-import type { RawPixels } from './raw-output.ts'
+import type { RawOutput, RawPixels } from './raw-output.ts'
 import type { CollectedOutput, ImageRuntime } from './runtime.ts'
 import type { ImageSink } from './sink.ts'
 import { bindImageSourceSignal, type ImageSource, withSourceSession } from './source.ts'
@@ -233,25 +234,23 @@ export class Image<Input, Output extends Uint8Array> {
     options: ImageOpenOptions = {},
     resizeAccelerator?: ImageResizeAccelerator,
   ): Promise<Image<Input, Output>> {
-    if (
-      options.frame !== undefined &&
-      (!Number.isSafeInteger(options.frame) || options.frame < 0)
-    ) {
+    const { frame, resolutionLevel, animated, tolerantDecoding } = options
+    if (frame !== undefined && (!Number.isSafeInteger(frame) || frame < 0)) {
       throw invalidInput('frame must be a non-negative safe integer')
     }
     if (
-      options.resolutionLevel !== undefined &&
-      (!Number.isSafeInteger(options.resolutionLevel) || options.resolutionLevel < 0)
+      resolutionLevel !== undefined &&
+      (!Number.isSafeInteger(resolutionLevel) || resolutionLevel < 0)
     ) {
       throw invalidInput('resolutionLevel must be a non-negative safe integer')
     }
-    if (options.animated !== undefined && typeof options.animated !== 'boolean') {
+    if (animated !== undefined && typeof animated !== 'boolean') {
       throw invalidInput('animated must be a boolean')
     }
-    if (options.animated === true && options.frame !== undefined) {
+    if (animated === true && frame !== undefined) {
       throw invalidInput('animated and frame cannot be combined')
     }
-    if (options.tolerantDecoding !== undefined && typeof options.tolerantDecoding !== 'boolean') {
+    if (tolerantDecoding !== undefined && typeof tolerantDecoding !== 'boolean') {
       throw invalidInput('tolerantDecoding must be a boolean')
     }
     const threads = resolveThreads(options.threads, platform.runtime)
@@ -259,14 +258,14 @@ export class Image<Input, Output extends Uint8Array> {
     throwIfAborted(options.signal)
     const source = await platform.createImageSource(input, limits, options)
     const codec = await withSourceSession(source, () => registry.detect(source, options))
-    if (options.frame !== undefined && options.frame !== 0 && codec.selection?.frames !== true) {
+    if (frame !== undefined && frame !== 0 && codec.selection?.frames !== true) {
       throw unsupportedOperation(
         'Only frame 0 can be selected; later frame selection is unsupported',
       )
     }
     if (
-      options.resolutionLevel !== undefined &&
-      options.resolutionLevel !== 0 &&
+      resolutionLevel !== undefined &&
+      resolutionLevel !== 0 &&
       codec.selection?.resolutionLevels !== true
     ) {
       throw unsupportedOperation(`${codec.format} does not support reduced-resolution selection`)
@@ -276,13 +275,11 @@ export class Image<Input, Output extends Uint8Array> {
       source,
       codec,
       ...(threads > 1 ? { threads } : {}),
-      frame: options.frame,
+      frame,
       outputMode:
-        options.animated === true && codec.createAnimationDecoder !== undefined
-          ? 'animation'
-          : 'pixels',
-      resolutionLevel: options.resolutionLevel,
-      tolerantDecoding: options.tolerantDecoding ?? true,
+        animated === true && codec.createAnimationDecoder !== undefined ? 'animation' : 'pixels',
+      resolutionLevel,
+      tolerantDecoding: tolerantDecoding ?? true,
       alphaChannel: options.alphaChannel,
       alphaOutput: options.alphaOutput,
       hdrOutput: options.hdrOutput,
@@ -675,6 +672,15 @@ export class Image<Input, Output extends Uint8Array> {
   }
 
   async toRaw(options: Readonly<RawOutputOptions> = {}): Promise<RawPixels> {
+    const { result } = await this[readPixels](options)
+    if (!result) throw invalidInput('Missing raw output')
+    return result
+  }
+
+  async [readPixels](
+    options: Readonly<RawOutputOptions>,
+    consume?: RawOutput['collect'],
+  ): Promise<RawOutput> {
     throwIfAborted(options.signal)
     if (options.format !== undefined && options.format !== 'rgba8')
       throw invalidInput('Use convertPixelFormat for other raw formats')
@@ -691,15 +697,14 @@ export class Image<Input, Output extends Uint8Array> {
     const source = bindImageSourceSignal(this.#context.source, signal)
     return withSourceSession(source, async () => {
       const { executePipeline, RawOutput } = await import('./executor.ts')
-      const output = new RawOutput(format)
+      const output = new RawOutput(format, consume)
       await executePipeline(
         { ...this.#context, source },
         this.#operations,
         output,
         signal ? { signal } : {},
       )
-      if (!output.result) throw invalidInput('Missing raw output')
-      return output.result
+      return output
     })
   }
 

@@ -27,8 +27,9 @@ export class RawOutput {
   result?: RawPixels
   readonly format: 'rgba8' | undefined
 
-  constructor(format?: 'rgba8') {
+  constructor(format?: 'rgba8', consume?: RawOutput['collect']) {
     this.format = format
+    if (consume) this.collect = consume
   }
 
   async collect(

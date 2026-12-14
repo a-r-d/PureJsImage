@@ -1,4 +1,5 @@
 import { invalidInput, unsupportedOperation } from './errors.ts'
+import { byte, type Channels, channelCurves, luma, requireAlpha, rows } from './filter-rows.ts'
 import type { ImageFilter } from './pipeline.ts'
 import type { PixelRowFilter } from './pixel.ts'
 
@@ -16,30 +17,8 @@ export interface ConvolveOptions {
   readonly offset?: number
 }
 
-type Channels = 1 | 3 | 4
-type CreateFilter = (width: number, channels: Channels) => PixelRowFilter
-
-// Each pipeline execution gets its own scratch space, even when a filter is reused.
-function rows(
-  type: ImageFilter['type'],
-  radius: number,
-  create: CreateFilter,
-  checkFormat?: ImageFilter['checkFormat'],
-): ImageFilter {
-  return Object.freeze<ImageFilter>({
-    type,
-    ...(checkFormat && { checkFormat }),
-    render(width, height, _limits, format) {
-      const channels = format === 'gray8' ? 1 : format === 'rgb8' ? 3 : 4
-      return { top: 0, bottom: height, radius, filter: create(width, channels) }
-    },
-  })
-}
-
 const oddSize = (size: number): boolean =>
   Number.isInteger(size) && size >= 1 && size <= 31 && size % 2 === 1
-
-const byte = (value: number) => Math.min(255, Math.max(0, Math.round(value)))
 
 // Add a shifted row in three contiguous runs. Clamp only the two ends, even
 // when the kernel is wider than the image. The middle loop has no edge tests.
@@ -312,10 +291,6 @@ function morphology(type: 'dilate' | 'erode', options: MorphologyOptions): Image
   )
 }
 
-const requireAlpha: NonNullable<ImageFilter['checkFormat']> = (format) => {
-  if (format !== 'rgba8') throw unsupportedOperation('This filter requires rgba8 pixels')
-}
-
 /** Expand foreground features with a square structuring element. */
 export const dilate = (options: MorphologyOptions = {}): ImageFilter =>
   morphology('dilate', options)
@@ -349,11 +324,7 @@ export function threshold(cutoff = 128, options: ThresholdOptions = {}): ImageFi
     }
     return (_rowAt, { data: source }, { data }, start) => {
       for (let i = 0; i < stride; i += channels) {
-        const gray = Math.round(
-          0.2126 * Number(source[i]) +
-            0.7152 * Number(source[i + 1]) +
-            0.0722 * Number(source[i + 2]),
-        )
+        const gray = luma(Number(source[i]), Number(source[i + 1]), Number(source[i + 2]))
         const value = gray >= cutoff ? 255 : 0
         data[start + i] = value
         data[start + i + 1] = value
@@ -430,3 +401,102 @@ function colorMatrix(type: 'recomb' | 'sepia', matrix: Matrix): ImageFilter {
         },
   )
 }
+
+/** Use one value for all colors or separate red, green and blue values. */
+export type ColorFactors = number | readonly [number, number, number]
+
+export interface AdjustmentOptions {
+  /** Linear color gain and offset, in byte space. */
+  readonly gain?: ColorFactors
+  readonly offset?: ColorFactors
+  /** Positive exponent denominator. Values above one lighten midtones. */
+  readonly gamma?: number
+  /** -1 through 1. Zero is neutral. */
+  readonly contrast?: number
+  readonly invert?: boolean
+  /** Number of levels per color channel, 2 through 256. */
+  readonly posterize?: number
+  /** Scale alpha by 0 through 1 or set it to full coverage. Requires RGBA. */
+  readonly opacity?: number | 'opaque'
+}
+
+/** Combine linear adjustment, gamma, contrast, inversion, posterization and
+ * opacity in that order. Only the prepared byte tables run per pixel. */
+export function adjust(options: Readonly<AdjustmentOptions>): ImageFilter {
+  if (!options || typeof options !== 'object' || Array.isArray(options))
+    throw invalidInput('Expected color adjustments')
+  const {
+    gain = 1,
+    offset = 0,
+    gamma = 1,
+    contrast = 0,
+    invert = false,
+    posterize,
+    opacity,
+  } = options
+  for (const factors of [gain, offset]) {
+    if (typeof factors !== 'number' && !(Array.isArray(factors) && factors.length === 3))
+      throw invalidInput('Expected a number or three RGB values')
+  }
+  if (!Number.isFinite(gamma) || gamma <= 0) throw invalidInput('Gamma must be positive and finite')
+  if (!Number.isFinite(contrast) || contrast < -1 || contrast > 1)
+    throw invalidInput('Contrast must be from -1 to 1')
+  if (typeof invert !== 'boolean') throw invalidInput('Expected a boolean invert option')
+  if (posterize !== undefined && (!Number.isInteger(posterize) || posterize < 2 || posterize > 256))
+    throw invalidInput('Posterization requires 2 to 256 levels')
+  if (
+    opacity !== undefined &&
+    opacity !== 'opaque' &&
+    (!Number.isFinite(opacity) || opacity < 0 || opacity > 1)
+  )
+    throw invalidInput('Opacity must be from 0 to 1 or opaque')
+  const slope = contrast === 1 ? 0 : (1 + contrast) / (1 - contrast)
+  function curve(channel: number): Uint8Array {
+    const a = typeof gain === 'number' ? gain : gain[channel]
+    const b = typeof offset === 'number' ? offset : offset[channel]
+    if (
+      typeof a !== 'number' ||
+      typeof b !== 'number' ||
+      !Number.isFinite(Math.abs(a) * 255 + Math.abs(b))
+    )
+      throw invalidInput('Expected finite linear adjustment')
+    const color = new Uint8Array(256)
+    for (let i = 0; i < 256; i++) {
+      let v = byte(a * i + b)
+      if (gamma !== 1) v = byte(255 * (v / 255) ** (1 / gamma))
+      // Jimp 1.7 uses a pivot of 127 and truncates the adjusted sample.
+      if (contrast === 1) v = v > 127 ? 255 : 0
+      else if (contrast !== 0) v = Math.max(0, Math.min(255, Math.floor((v - 127) * slope + 127)))
+      if (invert) v = 255 - v
+      if (posterize !== undefined) {
+        const intervals = posterize - 1
+        v = Math.round((Math.round((v * intervals) / 255) * 255) / intervals)
+      }
+      color[i] = v
+    }
+    return color
+  }
+  const red = curve(0)
+  const single = typeof gain === 'number' && typeof offset === 'number'
+  const alpha =
+    opacity === undefined
+      ? undefined
+      : Uint8Array.from({ length: 256 }, (_, i) =>
+          opacity === 'opaque' ? 255 : Math.floor(i * opacity),
+        )
+  return channelCurves('adjust', red, single ? red : curve(1), single ? red : curve(2), alpha)
+}
+
+export const linear = (gain: ColorFactors, offset: ColorFactors = 0): ImageFilter =>
+  adjust({ gain, offset })
+export const gamma = (value = 2.2): ImageFilter => adjust({ gamma: value })
+export const contrast = (value: number): ImageFilter => adjust({ contrast: value })
+export const invert = (): ImageFilter => adjust({ invert: true })
+export const posterize = (levels: number): ImageFilter => adjust({ posterize: levels })
+export const opacity = (factor: number): ImageFilter => adjust({ opacity: factor })
+export const fade = (amount: number): ImageFilter => {
+  if (!Number.isFinite(amount) || amount < 0 || amount > 1)
+    throw invalidInput('Fade must be from 0 to 1')
+  return opacity(1 - amount)
+}
+export const opaque = (): ImageFilter => adjust({ opacity: 'opaque' })

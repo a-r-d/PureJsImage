@@ -3,7 +3,7 @@ import { createTileRuntime } from 'purejsimage/analysis/runtime'
 import { encodePngAnimation } from 'purejsimage/apng'
 import { createImageLibrary } from 'purejsimage/browser'
 import { createExtensionHost } from 'purejsimage/extensions'
-import { convolve, dilate, erode, median } from 'purejsimage/filters'
+import { adjust, convolve, dilate, erode, median } from 'purejsimage/filters'
 import { HttpRangeSource as GeoHttpRangeSource } from 'purejsimage/geo/browser'
 import { parseGeoZarrConventionMetadata } from 'purejsimage/geo/conventions/geozarr'
 import { geoEnviReader } from 'purejsimage/geo/readers/envi'
@@ -27,10 +27,17 @@ import {
 import { createScientificFileContext } from 'purejsimage/scientific/browser'
 import { hammingDistance, perceptualHash } from 'purejsimage/similarity'
 import { HttpRangeSource } from 'purejsimage/sources/http-range'
+import { histogram, normalize, otsu, palette, stats } from 'purejsimage/statistics'
 import { rasterizeSvg } from 'purejsimage/svg'
 import { createImageWorker, serveImageWorker } from 'purejsimage/worker'
 
 export const browserSurface = {
+  adjust,
+  stats,
+  histogram,
+  normalize,
+  otsu,
+  palette,
   convolve,
   affine,
   skew,

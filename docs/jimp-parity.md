@@ -28,7 +28,7 @@ The baseline is [PureJsImage 0.21.0](https://github.com/a-r-d/PureJsImage/tree/v
 application code or a combination of operations. **Partial** means an option,
 algorithm or part of the workflow differs. **Gap** means there is no matching
 operation. None of these labels promises identical files or pixel values.
-[Helpers added in 0.22.0](#helpers-added-in-0220) are listed separately. See also [filters](#filters-on-the-development-branch) and [warps](#warps-on-the-development-branch) on the development branch.
+[Helpers added in 0.22.0](#helpers-added-in-0220) are listed separately. See also [statistics and color](#statistics-and-color-on-the-development-branch), [filters](#filters-on-the-development-branch) and [warps](#warps-on-the-development-branch) on the development branch.
 
 Jump to [formats](#formats-frames-and-metadata), [pixels](#bitmap-and-pixel-access),
 [geometry](#geometry), [color and effects](#color-and-effects),
@@ -389,6 +389,28 @@ The [filter tests](../tests/filters.test.ts) compare selected convolution result
 with Jimp and Sharp, plus median and binary morphology results with Sharp.
 See the [filter options and limits](../README.md#clean-up-a-scan-or-mask).
 
+## Statistics and color on the development branch
+
+The examples below use the development branch after 0.23.0. Use
+[`purejsimage/statistics`](../README.md#measure-an-image-and-choose-a-threshold)
+to measure the current pipeline, including any crop, resize or filter.
+
+| Jimp operation | PureJsImage equivalent | Check during migration |
+| --- | --- | --- |
+| `normalize` | `await normalize(photo)` | Stretches each color channel and preserves constant channels, like Jimp 2.3. Jimp 1.7 sets constant channels to zero. Test rounding. |
+| **2.3** `otsuThreshold` | `await otsu(photo)` | Use `await otsuThreshold(photo)` for the number alone. The first white value is the cutoff. Alpha stays unchanged. |
+| **2.3** `palette`, `dominantColor` | `await palette(photo, { colors: 6 })`, `await dominantColor(photo)` | Frequency estimates use four bits per channel and skip zero alpha. Colors and counts can differ from another quantizer. |
+| `brightness`, `color` | `photo.filter(linear([1.1, 1, 1], 0))` | This raises the red channel by 10%. Use `.modulate()` for hue, lightness and saturation. Check the order of color actions. |
+| `contrast`, `invert`, `posterize` | `photo.filter(adjust({ contrast: 0.2, invert: true, posterize: 4 }))` | Contrast uses Jimp 1.7's pivot and truncation. Posterization rounds to the nearest level. Jimp 1.7 rounds down. |
+| `opacity`, `fade`, `opaque` | `photo.filter(opacity(0.5))`, `photo.filter(fade(0.5))`, `photo.filter(opaque())` | Use RGBA. Opacity and fade truncate fractional alpha bytes. Setting full opacity reveals any hidden RGB. |
+
+Import [color helpers](../README.md#adjust-color-and-opacity) from `purejsimage/filters`.
+The [adjustment tests](../tests/adjustments.test.ts) compare contrast, inversion
+and opacity with Jimp 1.7. The [statistics tests](../tests/statistics.test.ts)
+compare channel measurements and grayscale entropy and sharpness with Sharp.
+PureJsImage measures rounded Rec. 709 luma on color images. Test these values
+and dominant colors before migrating a threshold tuned for Sharp.
+
 ## Which gaps to close first
 
 These priorities reflect how much application code and full-image storage
@@ -400,8 +422,8 @@ release commitments.
    The development branch adds `blend` to encoded overlays, raw overlays and text.
    Import `blendMode` from `purejsimage/rgba` and use `{ left: 0, top: 0, blend: blendMode('multiply') }`. Compare translucent
    edges before switching. Destination opacity still needs a separate step.
-2. **Color and border recipes.** Provide tested lookup tables for common
-   effects. Check whether applications using border trim need to preserve
+2. **Color and border recipes.** Check application color actions against the
+   new adjustment helpers. Check whether applications using border trim need to preserve
    selected edges. Keep channel rounding and alpha policy explicit.
 3. **Image comparison.** Treat visual diffs and duplicate detection as
    separate tools. Check existing screenshot thresholds against the new diff.
@@ -422,7 +444,7 @@ dependency. The [mask tests](../tests/rgba-layers.test.ts) and
 with Jimp 2.3.0. The test suite does not install a second Jimp version.
 
 ```sh
-npm test -- tests/migrate-from-jimp.test.ts tests/jimp-parity.test.ts tests/rgba*.test.ts tests/filters.test.ts tests/geometry.test.ts
+npm test -- tests/migrate-from-jimp.test.ts tests/jimp-parity.test.ts tests/rgba*.test.ts tests/filters.test.ts tests/geometry.test.ts tests/statistics.test.ts tests/adjustments.test.ts
 ```
 
 The tests check selected behaviors. Compare your own orientation, dimensions,

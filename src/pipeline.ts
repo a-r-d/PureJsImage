@@ -1,4 +1,3 @@
-import type { ImageRuntime } from './runtime.ts'
 import type { CompositeBlend } from './blend.ts'
 import type { ImageCodec, ImageMetadata } from './codec.ts'
 import type { ConvertPixelFormatOptions } from './convert.ts'
@@ -8,6 +7,7 @@ import type { ImageLimits } from './limits.ts'
 import { validateImageDimensions, validateInputSize } from './limits.ts'
 import type { LutOptions, LutPixelFormat } from './lut.ts'
 import type { PixelBlock, PixelFormat, PixelRowFilter } from './pixel.ts'
+import type { ImageRuntime } from './runtime.ts'
 import type { WorkBudget } from './text/outlines.ts'
 
 export type ResizeFit = 'contain' | 'cover' | 'fill' | 'inside' | 'outside'
@@ -92,12 +92,17 @@ export const filterTypes = [
   'threshold',
   'recomb',
   'sepia',
+  'normalize',
+  'adjust',
 ] as const
 export interface ImageFilter {
   readonly type: (typeof filterTypes)[number]
   readonly checkFormat?: (format: PixelFormat) => void
   readonly render: RowRenderer
 }
+
+// The statistics entry may be bundled separately from the image pipeline.
+export const readPixels = Symbol.for('purejsimage.readPixels')
 
 // The font and image entries can be bundled independently.
 export const prepareText = Symbol.for('purejsimage.text')

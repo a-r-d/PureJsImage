@@ -119,6 +119,11 @@
       "import": "./dist/similarity.js",
       "default": "./dist/similarity.js"
     },
+    "./statistics": {
+      "types": "./dist/statistics.d.ts",
+      "import": "./dist/statistics.js",
+      "default": "./dist/statistics.js"
+    },
     "./geometry": {
       "types": "./dist/geometry.d.ts",
       "import": "./dist/geometry.js",

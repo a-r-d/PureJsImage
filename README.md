@@ -658,9 +658,90 @@ Larger windows cost more CPU time. Repeated edge pixels fill missing neighbors.
 | `sepia()`, `recomb(matrix)` | Tint RGB or RGBA pixels or mix channels using one matrix row per output channel. A 3 × 3 matrix keeps alpha. A 4 × 4 matrix requires RGBA and mixes all four channels. |
 
 Color filters operate on encoded samples, including hidden RGB at zero alpha. They keep
-alpha unless you explicitly select the alpha channel or supply a 4 × 4 matrix.
+alpha unless you request an opacity change, select alpha or supply a 4 × 4 matrix.
 See [filter migration notes](docs/jimp-parity.md#filters-on-the-development-branch)
 for a custom kernel and opening and closing examples.
+
+### Measure an image and choose a threshold
+
+On the development branch, `purejsimage/statistics` measures a still image after the
+operations you have applied. The helpers work in Node and browsers. They are not in
+the 0.23.0 release. This Node example turns a scan into a black and white mask.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { threshold } from 'purejsimage/filters'
+import { stats } from 'purejsimage/statistics'
+
+const images = createImageLibrary([pngCodec])
+const scan = (await images.open('scan.png')).grayscale()
+const report = await stats(scan)
+console.log(report.luma.mean, report.luma.histogram[255], report.otsuThreshold)
+await scan.filter(threshold(report.otsuThreshold)).png().toFile('mask.png')
+```
+
+Use full-range `gray8`, `rgb8` or straight `rgba8` pixels. Measure before selecting
+an encoder or requesting metadata preservation. Each call accepts an optional
+`signal` for cancellation.
+
+- `stats(image, { colors: 8 })` returns the dimensions, format, pixel count, opacity
+  flag, channel statistics, luma statistics, entropy in bits, sharpness, Otsu cutoff,
+  palette and dominant color. Each channel includes 256 histogram counts, the minimum
+  and maximum with their first coordinates, sum, sum of squares, mean and sample
+  standard deviation. Sharpness uses a four-neighbor Laplacian on rounded Rec. 709 luma.
+- `histogram(image)` returns the dimensions, format, channel counts in storage order
+  and luma counts. These counts include hidden RGB and any alpha channel.
+- `palette(image, { colors: 4 })` returns up to four `{ r, g, b, count }` entries in
+  decreasing order of frequency. Request 1 to 256 entries. The default is 8.
+  Colors with the same high four bits in each channel share a bucket. Each entry
+  gives its rounded mean color. Fully transparent pixels are skipped. Other pixels
+  count equally. `dominantColor(image)` returns the first entry or `null` if none remain.
+- `otsuThreshold(image)` returns the lowest cutoff that maximizes separation between
+  dark and light pixels. A single luma value gives a fallback of 128.
+  `const mask = await otsu(image)` applies that cutoff when you render the mask.
+  Values at the cutoff become white.
+- `const photo = await normalize(image, { lower: 1, upper: 99 })` stretches each
+  color channel between the selected percentiles. Defaults are 0 and 100.
+  Flat channels and alpha stay unchanged. Set `mode: 'luma'` to scale RGB together
+  using the luma range. Values outside the byte range are clipped.
+
+Import the helpers you need from `purejsimage/statistics`. Each measurement reads
+the pipeline once. `stats` uses fixed tables and three rows of luma. The palette
+table takes 128 KiB for RGB or RGBA and 512 bytes for gray. `normalize` and `otsu`
+read once to measure, then run the source and earlier operations again on render.
+Keep the source available and unchanged for both passes. This saves a full output
+bitmap at the cost of repeating that work. Decoders and earlier operations still
+have their own memory requirements.
+
+### Adjust color and opacity
+
+Use `adjust` from `purejsimage/filters` on the development branch to combine several
+changes in one row pass. This Node example lightens midtones, increases contrast
+and reduces each color channel to eight levels.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { adjust } from 'purejsimage/filters'
+
+const images = createImageLibrary([pngCodec])
+const photo = await images.open('photo.png')
+const effect = adjust({ gamma: 1.3, contrast: 0.1, posterize: 8 })
+await photo.filter(effect).png().toFile('poster.png')
+```
+
+`adjust` builds byte lookup tables in the order below. For a different order,
+chain individual filters such as `.filter(invert()).filter(gamma(2))`.
+
+| Filter | Behavior |
+| --- | --- |
+| `linear(gain, offset)` | Multiply by gain, add the offset (default 0), round and clamp. Supply a number or three RGB values for each option. Three values require RGB or RGBA. |
+| `gamma(value)` | Raise each normalized color sample to the power of `1 / value`. The value must be positive and defaults to 2.2. Values above 1 lighten midtones. |
+| `contrast(value)` | Use a value from -1 to 1. Zero preserves the original values. Positive values increase contrast around 127. |
+| `invert()` | Replace each color byte with 255 minus its value. |
+| `posterize(levels)` | Round to the nearest of 2 to 256 evenly spaced levels per color channel. |
+| `opacity(factor)`, `fade(amount)`, `opaque()` | Multiply alpha by a factor from 0 to 1, multiply by one minus the fade amount, or set alpha to 255. These require RGBA. Use `opacity: 'opaque'` in `adjust` for full coverage. |
 
 ### Add text
 
@@ -1247,10 +1328,10 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 25.1 KiB | 8.8 KiB | 7.9 KiB |
-| Common web codecs | 823.3 KiB | 313.0 KiB | 256.3 KiB |
-| All stable codecs | 1619.1 KiB | 577.7 KiB | 461.9 KiB |
-| Scientific platform | 226.8 KiB | 70.4 KiB | 59.7 KiB |
+| Core API | 25.0 KiB | 8.8 KiB | 8.0 KiB |
+| Common web codecs | 823.2 KiB | 313.0 KiB | 256.2 KiB |
+| All stable codecs | 1619.0 KiB | 577.8 KiB | 461.9 KiB |
+| Scientific platform | 226.8 KiB | 70.5 KiB | 59.6 KiB |
 | All scientific readers | 1317.9 KiB | 390.6 KiB | 312.5 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
 | All Geo readers | 653.7 KiB | 202.3 KiB | 165.1 KiB |
@@ -1266,10 +1347,10 @@ Generated for purejsimage 0.23.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 25.1 KiB | 8.8 KiB | 7.9 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 823.3 KiB | 313.0 KiB | 256.3 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1619.1 KiB | 577.7 KiB | 461.9 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 226.8 KiB | 70.4 KiB | 59.7 KiB |
+| Core API initial chunk | `purejsimage` | 25.0 KiB | 8.8 KiB | 8.0 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 823.2 KiB | 313.0 KiB | 256.2 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1619.0 KiB | 577.8 KiB | 461.9 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 226.8 KiB | 70.5 KiB | 59.6 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1317.9 KiB | 390.6 KiB | 312.5 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
