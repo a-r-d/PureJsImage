@@ -229,7 +229,7 @@ console.log(tags.exif?.byteLength ?? 0)`,
     pitfall:
       'EXIF can include GPS coordinates. Omit this method on public copies if you need to remove location data. Applying `autoOrient()` resets a retained orientation tag to 1.',
     memory:
-      'In 0.22.0, preserving JPEG metadata can read the entire compressed input. Budget for that read as well as the output bytes.',
+      'In 0.23.0, preserving JPEG metadata can read the entire compressed input. Budget for that read as well as the output bytes.',
     related: ['auto-orient', 'keep-icc', 'jpeg'],
     source: 'src/image-core.ts',
     runtime: 'Node.js',
@@ -258,7 +258,7 @@ console.log(tags.icc?.byteLength ?? 0)`,
     pitfall:
       'The profile must match the output channels. An RGB profile cannot describe grayscale pixels. Use `keepExif()` separately for camera tags.',
     memory:
-      'The encoder needs the profile bytes. In 0.22.0, reading JPEG metadata for preservation can also load the whole compressed input.',
+      'The encoder needs the profile bytes. In 0.23.0, reading JPEG metadata for preservation can also load the whole compressed input.',
     related: ['keep-exif', 'jpeg', 'png'],
     source: 'src/image-core.ts',
     runtime: 'Node.js',

@@ -113,11 +113,7 @@ try {
   for (const problem of problems) {
     if (problem.runtime === 'Node.js') run(problemUrl(problem.id), problem.code)
   }
-  run(
-    'FITS channel cutout',
-    readFileSync(join(root, 'examples/recipes/fits-channel.ts'), 'utf8'),
-    true,
-  )
+  run('FITS channel cutout', readFileSync(join(root, 'examples/recipes/fits-channel.ts'), 'utf8'))
   const preview = readFileSync(join(root, 'examples/recipes/fits-preview.ts'), 'utf8')
   for (const [file, width, height] of [
     ['demo-data/scientific/synthetic-cube.fits', 128, 96],

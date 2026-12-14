@@ -12,7 +12,7 @@ import type { Chapter, Method } from './types.ts'
 import { workflows } from './workflows.ts'
 
 // The examples target a published package, even when main has newer exports.
-export const docsVersion = '0.22.0'
+export const docsVersion = '0.23.0'
 export const nodeSetup = 'Use Node.js 26 LTS for new projects. Node.js 22 and 24 also work.'
 export const versionPath = `/docs/v/${docsVersion}/`
 export const sample = '/assets/readme/whole-slide-viewer.jpg'
@@ -87,8 +87,8 @@ const agents: Chapter = {
           label: `PureJsImage ${docsVersion} method reference (Markdown)`,
         },
         {
-          href: '/docs/v/0.21.0/index.json',
-          label: 'Previous reference for PureJsImage 0.21.0 (JSON)',
+          href: '/docs/v/0.22.0/index.json',
+          label: 'Previous reference for PureJsImage 0.22.0 (JSON)',
         },
         { href: '/capabilities.json', label: 'Format support (JSON)' },
       ],

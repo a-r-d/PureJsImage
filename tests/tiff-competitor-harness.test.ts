@@ -54,8 +54,8 @@ describe('TIFF competitor conformance harness', () => {
     expect(report).toMatchObject({
       schemaVersion: 3,
       purejsimage: {
-        packageVersion: '0.22.0',
-        gitCommit: '5331995db2e72d8acbd88aca24f90932ff7918a5',
+        packageVersion: '0.23.0',
+        gitCommit: 'e98f5e89e1c39a07f089894b628f6644164f6705',
         // Release metadata changed before the run. The codec sources match the commit above.
         dirty: true,
       },

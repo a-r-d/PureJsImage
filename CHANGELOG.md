@@ -4,6 +4,12 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-13
+
+**FITS users upgrading from 0.22.0** should recompute measurements from the original
+files if they used 64-bit floating-point images with non-default `BSCALE` or `BZERO`.
+Version 0.22.0 returned the stored values without applying the scale or offset.
+
 ### Added
 
 - Write FITS tables and compressed tiles, check HDU integrity and export coordinate-aware cutouts.
@@ -17,9 +23,7 @@ All notable changes to PureJsImage are documented in this file.
 - Render and measure compressed FITS images when a row spans several tiles.
   The same fix applies to volume projections and spectral calculations.
 - Release the input when a caller stops reading a shaded preview early.
-- Apply BSCALE and BZERO to Float64 FITS images before reading spectra or exporting
-  cutouts. If you used 0.22.0 to read scaled BITPIX −64 data, recompute measurements
-  from the original files.
+- Apply `BSCALE` and `BZERO` to Float64 FITS images before reading spectra or exporting cutouts.
 - Reject custom scaling and BLANK for 64-bit integer images in the plain FITS
   writer, matching the tiled writer and reader. Standard unsigned offsets still work.
 - Read the equatorial reference frame from HEALPix headers and report unsupported
@@ -2468,4 +2472,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.20.0]: https://github.com/a-r-d/PureJsImage/compare/v0.19.0...v0.20.0
 [0.21.0]: https://github.com/a-r-d/PureJsImage/compare/v0.20.0...v0.21.0
 [0.22.0]: https://github.com/a-r-d/PureJsImage/compare/v0.21.0...v0.22.0
-[Unreleased]: https://github.com/a-r-d/PureJsImage/compare/v0.22.0...HEAD
+[0.23.0]: https://github.com/a-r-d/PureJsImage/compare/v0.22.0...v0.23.0
+[Unreleased]: https://github.com/a-r-d/PureJsImage/compare/v0.23.0...HEAD

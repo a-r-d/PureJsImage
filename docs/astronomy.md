@@ -5,14 +5,13 @@
 Open [a Hubble image](https://purejsimage.com/astronomy/hubble/),
 [stack your exposures](https://purejsimage.com/astronomy/stack/) or
 [measure a spectrum](https://purejsimage.com/astronomy/cube/) in your browser.
-For code, use `purejsimage/scientific/astronomy` in a source build. It works in
+Install `purejsimage@0.23.0` and import `purejsimage/scientific/astronomy`. It works in
 Node.js and browser bundlers. Measurements use the original samples. Display
 functions produce a separate buffer.
 
 ## Open a Hubble image and save a preview
 
 Use Node.js 26 in a [checkout of PureJsImage](https://github.com/a-r-d/PureJsImage).
-The astronomy module requires a source build and is unavailable in npm 0.22.0.
 The example includes a small
 [Whirlpool Galaxy observation](../benchmark/astronomy/samples/SOURCES.md).
 
@@ -50,31 +49,19 @@ To try a real cube, follow [Measure a spectrum](#measure-a-spectrum).
 
 ## Use the astronomy module in a separate project
 
-If `purejsimage/scientific/astronomy` gives you `ERR_PACKAGE_PATH_NOT_EXPORTED`,
-check your installed version with `npm ls purejsimage`. Version 0.22.0 on npm
-has the FITS reader but lacks the astronomy module.
-For [a PNG preview or a single pixel](https://purejsimage.com/scientific/fits/),
-you can use 0.22.0 directly.
-
-To try the new imports with Node.js 26, start in the checkout after `npm ci`.
-These shell commands create a new sibling directory called `fits-demo`.
-`npm pack` builds the local package and saves a tarball there.
+With Node.js 26, save [fits-channel.ts](../examples/recipes/fits-channel.ts)
+in an empty folder and run these commands there.
 
 ```sh
-mkdir ../fits-demo
-npm pack --pack-destination ../fits-demo
-cp examples/recipes/fits-channel.ts ../fits-demo/
-cd ../fits-demo
 npm init -y
 npm pkg set type=module
-npm install ./purejsimage-*.tgz
+npm install purejsimage@0.23.0
 node fits-channel.ts
 ```
 
-The same three measurements and a new `channel.fits` confirm the new project
-is reading the package you built. For an existing project, install the tarball
-by its path. Check the filename in your lockfile. The development build can
-carry the same version number as the npm package.
+Look for 2, 6 and 10 K and a new `channel.fits`. If you see
+`ERR_PACKAGE_PATH_NOT_EXPORTED`, run `npm ls purejsimage`. The astronomy module
+requires 0.23.0 or newer.
 
 ## Choose a workflow
 

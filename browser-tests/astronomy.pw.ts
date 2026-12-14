@@ -231,8 +231,9 @@ test('keeps astronomy and FITS instructions in the reading column and code insid
       await expect(article.locator('details pre code')).toContainText('encodeFitsCutout')
     }
     const examples = article.locator('pre')
-    await expect(examples).toHaveCount(6)
-    await expect(article.getByRole('button', { name: /^Copy / })).toHaveCount(6)
+    const exampleCount = guide === 'astronomy' ? 7 : 6
+    await expect(examples).toHaveCount(exampleCount)
+    await expect(article.getByRole('button', { name: /^Copy / })).toHaveCount(exampleCount)
     for (const example of await examples.all()) {
       const colors = await example
         .locator('code span')

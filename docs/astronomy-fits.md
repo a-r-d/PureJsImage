@@ -3,9 +3,8 @@
 ## Quick answer
 
 Use `purejsimage/scientific/writers/fits` to make a standalone cutout or put images
-and tables in the same file. The table and cutout writers require a
-[source build](astronomy.md#open-a-hubble-image-and-save-a-preview). Run these examples as ES modules
-on Node.js 24 or in a browser project with a bundler.
+and tables in the same file. Install `purejsimage@0.23.0` and run these examples as ES modules
+on Node.js 26 or in a browser project with a bundler.
 
 ## Save a remote region
 

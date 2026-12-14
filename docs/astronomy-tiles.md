@@ -38,8 +38,7 @@ reads the whole file.
 
 ## Preview a tiled image
 
-Use the [PNG preview example](../examples/recipes/fits-preview.ts) with a
-[local build](astronomy.md#use-the-astronomy-module-in-a-separate-project).
+Use the [PNG preview example](../examples/recipes/fits-preview.ts) with `purejsimage@0.23.0`.
 Version 0.22.0 can read individual tiles but reports `non-contiguous plane blocks`
 if you render a region that spans multiple tile columns.
 

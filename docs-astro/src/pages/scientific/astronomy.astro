@@ -92,20 +92,24 @@ try {
         </ul>
         <p>For code, see <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy.md">workflow examples and numerical limits</a>.</p>
         <h2 id="spectrum">Extract a spectrum and save one channel</h2>
-        <p><strong>Source build required.</strong> npm 0.22.0 includes basic FITS reading and writing. The processing module, XRADIO helper and new writers require the source build. With Node.js 26, run the following commands once from a terminal.</p>
-        <Example id="setup" label="Terminal · Setup" lang="bash" code={`git clone https://github.com/a-r-d/PureJsImage.git
-cd PureJsImage
-npm ci
-npm run build
-node examples/recipes/fits-channel.ts`} />
+        <p>Save <a href="https://raw.githubusercontent.com/a-r-d/PureJsImage/v0.23.0/examples/recipes/fits-channel.ts" download="fits-channel.ts">fits-channel.ts</a> in an empty folder. With Node.js 26, run these commands in that folder.</p>
+        <Example id="setup" label="Terminal · Setup" lang="bash" code={`npm init -y
+npm pkg set type=module
+npm install purejsimage@0.23.0
+node fits-channel.ts`} />
         <p>The example creates a small test cube with three frequencies. Pixel (1, 0) has values of 2, 6 and 10 K. The script writes <code>channel.fits</code> in the current directory, then verifies the middle sample (6 K at 1420.5 MHz) and both FITS checksums.</p>
         <details>
           <summary>View the full example</summary>
           <Example id="fits-channel" label="fits-channel.ts" lang="ts" code={channelExample} />
         </details>
-        <p>If you see <code>ERR_PACKAGE_PATH_NOT_EXPORTED</code> for <code>purejsimage/scientific/astronomy</code>, check <code>npm ls purejsimage</code>. To use the new imports outside the checkout, <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy.md#use-the-astronomy-module-in-a-separate-project">install a local build in a separate project</a>. For a <a href="../fits/#hubble">PNG preview or a pixel value</a>, the published 0.22.0 package is enough.</p>
+        <p>If you see <code>ERR_PACKAGE_PATH_NOT_EXPORTED</code> for <code>purejsimage/scientific/astronomy</code>, check <code>npm ls purejsimage</code>. The astronomy module requires 0.23.0 or newer. See the <a href="../fits/#hubble">FITS guide</a> to read one pixel or save a PNG preview.</p>
         <p>For your own cube, use <code>openImage</code> with a three-dimensional image and a linear spectral axis 3. Coordinates and channel indices start at zero. Check the returned mask before using a sample. A zero byte means the sample is invalid.</p>
-        <p>Next, <a href="/astronomy/cube/">try the L1448 observation</a> or <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy.md#measure-a-spectrum">extract an aperture spectrum in code</a>. Run the remaining examples from the same checkout so their sample files are available.</p>
+        <p>Next, <a href="/astronomy/cube/">try the L1448 observation</a> or <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy.md#measure-a-spectrum">extract an aperture spectrum in code</a>.</p>
+        <p>The remaining examples use sample files from the repository. In a separate folder, run these commands once.</p>
+        <Example id="samples" label="Terminal · Download examples" lang="bash" code={`git clone --depth 1 --branch v0.23.0 https://github.com/a-r-d/PureJsImage.git
+cd PureJsImage
+npm ci
+npm run build`} />
         <h2 id="stack">Stack seven real exposures</h2>
         <p><a href="/astronomy/stack/#tess">Open the TESS stacker</a> and select frame 2. The FITS coordinates predict where each star lands on the first image. Look for 114 matches out of 116 stars and about 0.06 pixel RMS separation. Turn on rejected pixels to see where the clipped mean discarded a sample.</p>
         <p>After building the checkout above, use a new directory for the seven cutouts and the finished stack. Add <code>--offline</code> to use the copies in the repository.</p>

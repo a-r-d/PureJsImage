@@ -26,9 +26,9 @@ Both coordinates start at zero.
    samples at each pixel. They should add up to seven everywhere. All seven
    exposures contributed at 88.5% of pixels. Check coverage near the edges.
 
-### Reproduce the result with Node.js 24
+### Reproduce the result with Node.js 26
 
-Use a source checkout. npm 0.22.0 lacks the astronomy processing module.
+Use a source checkout for the sample exposures and stacking script.
 Run these commands from the repository root, choosing a new output directory.
 
 ```sh
