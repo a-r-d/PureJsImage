@@ -12,7 +12,14 @@ import type { WorkBudget } from './text/outlines.ts'
 
 export type ResizeFit = 'contain' | 'cover' | 'fill' | 'inside' | 'outside'
 export type ResizePosition = CompositeGravity | Readonly<{ x: number; y: number }>
-export type ResizeKernel = 'nearest' | 'bilinear' | 'lanczos3'
+export type ResizeKernel =
+  | 'nearest'
+  | 'bilinear'
+  | 'lanczos3'
+  | 'cubic'
+  | 'bicubic'
+  | 'mitchell'
+  | 'lanczos2'
 export type Background = 'transparent' | `#${string}`
 
 interface ResizeBase {
@@ -158,6 +165,8 @@ export interface TextFont {
 }
 
 export interface TextOptions extends CompositeOptions {
+  /** Color the glyph mask in canvas coordinates. */
+  readonly gradient?: import('./gradient.ts').Gradient
   /** Spacing between glyphs, in output pixels. */
   readonly letterSpacing?: number
   readonly stroke?: Readonly<{ width: number; color: Background }>
@@ -768,7 +777,15 @@ export const createResizeOperation = (
   optionalBoolean('withoutReduction', options.withoutReduction)
   positiveDimension('Resize width', width)
   positiveDimension('Resize height', height)
-  optionalChoice('Resize kernel', kernel, ['nearest', 'bilinear', 'lanczos3'])
+  optionalChoice('Resize kernel', kernel, [
+    'nearest',
+    'bilinear',
+    'lanczos3',
+    'cubic',
+    'bicubic',
+    'mitchell',
+    'lanczos2',
+  ])
   optionalChoice('Resize colorSpace', colorSpace, ['encoded', 'linear-light'])
   if (width === undefined && height === undefined) {
     throw invalidInput('Resize requires a width or height')
@@ -1143,21 +1160,15 @@ export const planMetadata = (
       }
       continue
     }
-    if (type === 'autoOrient') {
-      if (
-        metadata.orientation !== undefined &&
-        metadata.orientation >= 5 &&
-        metadata.orientation <= 8
-      ) {
-        metadata = { ...metadata, width: metadata.height, height: metadata.width, orientation: 1 }
-      } else if (metadata.orientation !== undefined) {
-        metadata = { ...metadata, orientation: 1 }
+    if (type === 'autoOrient' || type === 'flip' || type === 'flop') {
+      const { orientation, width, height } = metadata
+      if (orientation !== undefined) {
+        if (type === 'autoOrient' && orientation >= 5 && orientation <= 8) {
+          metadata.width = height
+          metadata.height = width
+        }
+        metadata.orientation = 1
       }
-      continue
-    }
-
-    if (type === 'flip' || type === 'flop') {
-      if (metadata.orientation !== undefined) metadata = { ...metadata, orientation: 1 }
       continue
     }
 
@@ -1210,74 +1221,36 @@ export const planMetadata = (
 
     if (type !== 'encode') continue
     const { format } = operation
-    if (format === 'gif' || format === 'tiff') {
-      metadata = { ...metadata, format, mimeType: `image/${format}`, bitDepth: 8 }
-      continue
-    }
-
+    // Metadata is already a private copy. Apply common output fields once.
+    const depth = metadata.bitDepth ?? 8
+    metadata.format = format
+    metadata.mimeType = `image/${format}`
+    metadata.bitDepth = 8
     if (format === 'ico') {
       const largest = Math.max(...(operation.options.sizes ?? [16, 32, 48]))
-      metadata = {
-        ...metadata,
-        format,
-        mimeType: 'image/x-icon',
-        width: largest,
-        height: largest,
-        hasAlpha: true,
-        bitDepth: 32,
-        frames: 1,
+      metadata.width = largest
+      metadata.height = largest
+      metadata.frames = 1
+      metadata.hasAlpha = true
+      metadata.mimeType = 'image/x-icon'
+      metadata.bitDepth = 32
+    } else if (format === 'bmp') {
+      metadata.hasAlpha = operation.options.alpha ?? metadata.hasAlpha
+      metadata.bitDepth = metadata.hasAlpha ? 32 : 24
+    } else if (format === 'avif') {
+      metadata.hasAlpha = operation.options.background === undefined && metadata.hasAlpha
+      metadata.chromaSubsampling = '420'
+      metadata.codecProfile = 0
+    } else if (format === 'jpegxl' || format === 'png') {
+      if (format === 'jpegxl') {
+        metadata.lossless = true
+        metadata.mimeType = 'image/jxl'
       }
-      continue
-    }
-
-    if (format === 'bmp') {
-      const hasAlpha = operation.options.alpha ?? metadata.hasAlpha
-      metadata = {
-        ...metadata,
-        format,
-        mimeType: 'image/bmp',
-        hasAlpha,
-        bitDepth: hasAlpha ? 32 : 24,
-      }
-      continue
-    }
-
-    if (format === 'avif') {
-      metadata = {
-        ...metadata,
-        format,
-        mimeType: 'image/avif',
-        hasAlpha: operation.options.background === undefined && metadata.hasAlpha,
-        bitDepth: 8,
-        chromaSubsampling: '420',
-        codecProfile: 0,
-      }
-      continue
-    }
-
-    if (format === 'jpegxl') {
-      metadata = {
-        ...metadata,
-        format,
-        mimeType: 'image/jxl',
-        bitDepth: (metadata.bitDepth ?? 8) > 8 ? 16 : 8,
-        lossless: true,
-      }
-      continue
-    }
-
-    metadata =
-      format === 'jpeg'
-        ? { ...metadata, format, mimeType: 'image/jpeg', hasAlpha: false, bitDepth: 8 }
-        : format === 'png'
-          ? {
-              ...metadata,
-              format,
-              mimeType: 'image/png',
-              bitDepth: (metadata.bitDepth ?? 8) > 8 ? 16 : 8,
-            }
-          : { ...metadata, format: 'webp', mimeType: 'image/webp', bitDepth: 8 }
+      metadata.bitDepth = depth > 8 ? 16 : 8
+    } else if (format === 'jpeg') metadata.hasAlpha = false
+    else if (format === 'hdr') metadata.mimeType = 'image/vnd.radiance'
+    else if (format === 'netpbm') metadata.mimeType = 'image/x-portable-anymap'
+    else if (format === 'tga') metadata.mimeType = 'image/x-tga'
   }
-
   return metadata
 }

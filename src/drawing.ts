@@ -1,14 +1,20 @@
 import { overlayRowFilter } from './composite.ts'
 import { cssColor } from './css-color.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
+import type { Gradient } from './gradient.ts'
 import {
   type CompositeLayer,
   compositePlacement,
   parseBackground,
   prepareOverlay,
 } from './pipeline.ts'
+import { parsePath } from './svg/path.ts'
+import { strokeContours } from './svg/stroke.ts'
 
+export { type Gradient, type GradientStop, linearGradient, radialGradient } from './gradient.ts'
 export { cssColor }
+
+type Ink = string | Gradient
 
 export interface Point {
   readonly x: number
@@ -38,8 +44,10 @@ function checkBox({ x, y, width, height }: Box) {
 type Paint = (y: number, first: number, width: number, row: Uint8Array, alpha: number) => void
 
 // Clip before allocating. The only raster retained by each primitive is one source row.
-function shape(bounds: Box, color: string, paint: Paint): CompositeLayer {
-  const [r, g, b, a] = parseBackground(cssColor(color))
+function shape(bounds: Box, color: Ink, paint: Paint, edges = 0): CompositeLayer {
+  if (typeof color !== 'string' && (!color || typeof color.paint !== 'function'))
+    throw invalidInput('Expected solid or gradient paint')
+  const [r, g, b, a] = parseBackground(typeof color === 'string' ? cssColor(color) : '#000000')
   return {
     [prepareOverlay](options) {
       const { left = 0, top = 0, opacity, blend } = compositePlacement(options)
@@ -52,6 +60,7 @@ function shape(bounds: Box, color: string, paint: Paint): CompositeLayer {
           const y0 = Math.max(0, Math.floor(bounds.y) + top)
           const y1 = Math.min(height, Math.ceil(bounds.y + bounds.height) + top)
           if (x1 <= x0 || y1 <= y0 || !a || !opacity) return undefined
+          if (edges * (y1 - y0) > 16_777_216) throw limitExceeded('Path scan limit exceeded')
           const row = new Uint8Array(4 * (x1 - x0))
           for (let i = 0; i < row.length; i += 4) {
             row[i] = r
@@ -71,6 +80,7 @@ function shape(bounds: Box, color: string, paint: Paint): CompositeLayer {
               4,
               (y) => {
                 paint(y + y0 - top, x0 - left, x1 - x0, row, a)
+                if (typeof color !== 'string') color.paint(row, x0, y + y0)
                 return row
               },
               blend,
@@ -84,8 +94,21 @@ function shape(bounds: Box, color: string, paint: Paint): CompositeLayer {
 const overlap = (start: number, end: number, low: number, high: number) =>
   Math.max(0, Math.min(end, high) - Math.max(start, low))
 
-export function rectangle(box: Box, color: string): CompositeLayer {
-  return boxShadow(box, { color, dx: 0, dy: 0, radius: 0 })
+export function rectangle(box: Box, color: Ink, strokeWidth?: number): CompositeLayer {
+  checkBox(box)
+  const { x, y, width, height } = box
+  if (strokeWidth !== undefined)
+    return polygon(
+      [
+        { x, y },
+        { x: x + width, y },
+        { x: x + width, y: y + height },
+        { x, y: y + height },
+      ],
+      color,
+      strokeWidth,
+    )
+  return shadowBox(box, color, 0, 0, 0)
 }
 function shadowValues({ dx = 2, dy = 2, radius = 3, color = '#00000080' }: ShadowOptions) {
   if (
@@ -102,6 +125,9 @@ function shadowValues({ dx = 2, dy = 2, radius = 3, color = '#00000080' }: Shado
 export function boxShadow(box: Box, options: ShadowOptions = {}): CompositeLayer {
   checkBox(box)
   const { dx, dy, radius: r, color } = shadowValues(options)
+  return shadowBox(box, color, dx, dy, r)
+}
+function shadowBox(box: Box, color: Ink, dx: number, dy: number, r: number) {
   const x = box.x + dx,
     y = box.y + dy
   const right = x + box.width,
@@ -119,12 +145,24 @@ export function boxShadow(box: Box, options: ShadowOptions = {}): CompositeLayer
 }
 
 /** Filled ellipse inscribed in the box. Sample four horizontal chords per row. */
-export function ellipse(box: Box, color: string): CompositeLayer {
+export function ellipse(box: Box, color: Ink, strokeWidth?: number): CompositeLayer {
   checkBox(box)
   const rx = box.width / 2,
     ry = box.height / 2,
     cx = box.x + rx,
     cy = box.y + ry
+  if (strokeWidth !== undefined) {
+    const count = Math.max(16, Math.ceil(Math.PI * Math.sqrt(4 * Math.max(rx, ry))))
+    if (count > 4096) throw limitExceeded('Ellipse outline vertex limit exceeded')
+    return polygon(
+      Array.from({ length: count }, (_, i) => ({
+        x: cx + rx * Math.cos((i * 2 * Math.PI) / count),
+        y: cy + ry * Math.sin((i * 2 * Math.PI) / count),
+      })),
+      color,
+      strokeWidth,
+    )
+  }
   return shape({ ...box }, color, (y, first, n, row, a) => {
     for (let i = 0; i < n; i++) row[i * 4 + 3] = 0
     for (let j = 0; j < 4; j++) {
@@ -143,7 +181,7 @@ export function ellipse(box: Box, color: string): CompositeLayer {
 }
 
 /** Stroke with round caps. Integer endpoints refer to pixel centers. */
-export function line(from: Point, to: Point, color: string, thickness = 1): CompositeLayer {
+export function line(from: Point, to: Point, color: Ink, thickness = 1): CompositeLayer {
   const x = coordinate(from.x),
     y = coordinate(from.y),
     dx = coordinate(to.x) - x,
@@ -172,11 +210,16 @@ export function line(from: Point, to: Point, color: string, thickness = 1): Comp
 }
 
 /** Even-odd fill at pixel centers, including concave polygons. */
-export function polygon(points: readonly Point[], color: string): CompositeLayer {
+export function polygon(
+  points: readonly Point[],
+  color: Ink,
+  strokeWidth?: number,
+): CompositeLayer {
   if (!Array.isArray(points) || points.length < 3 || points.length > 4096)
     throw invalidInput('Expected 3 to 4096 vertices')
   const xs = points.map((p: Point) => coordinate(p.x)),
     ys = points.map((p: Point) => coordinate(p.y))
+  if (strokeWidth !== undefined) return pathLayer(strokeContours([[...points]], strokeWidth), color)
   const x = Math.min(...xs),
     y = Math.min(...ys)
   const hits: number[] = []
@@ -261,4 +304,87 @@ export function dropShadow(options: ShadowOptions = {}): CompositeLayer {
       }
     },
   }
+}
+
+/** Nonzero fill, or a centered miter stroke with butt caps. */
+export function path(d: string, color: Ink, strokeWidth?: number): CompositeLayer {
+  if (typeof d !== 'string' || !d.length || d.length > 1048576)
+    throw invalidInput('Expected a path up to 1 MiB')
+  const closed = new Set<number>()
+  const contours = parsePath(d, { remaining: 65536, closed })
+  return pathLayer(
+    strokeWidth === undefined ? contours : strokeContours(contours, strokeWidth, closed),
+    color,
+  )
+}
+
+function pathLayer(contours: Point[][], color: Ink): CompositeLayer {
+  let left = Infinity,
+    top = Infinity,
+    right = -Infinity,
+    bottom = -Infinity
+  let count = 0
+  for (const contour of contours) count += contour.length
+  const edges = new Float64Array(count * 4)
+  let size = 0
+  for (const contour of contours) {
+    let previous = contour.at(-1)
+    if (!previous) continue
+    for (const point of contour) {
+      const x = coordinate(point.x),
+        y = coordinate(point.y)
+      left = Math.min(left, x)
+      top = Math.min(top, y)
+      right = Math.max(right, x)
+      bottom = Math.max(bottom, y)
+      if (y !== previous.y) {
+        edges[size++] = x
+        edges[size++] = y
+        edges[size++] = previous.x
+        edges[size++] = previous.y
+      }
+      previous = point
+    }
+  }
+  if (!size) return shape({ x: 0, y: 0, width: 0, height: 0 }, color, () => {})
+  // Store a signed winding increment in the low bit of a fixed-point crossing.
+  const hits = new Float64Array(size / 4)
+  return shape(
+    { x: left, y: top, width: right - left, height: bottom - top },
+    color,
+    (py, first, w, row, a) => {
+      for (let p = 3; p < row.length; p += 4) row[p] = 0
+      for (let s = 0; s < 4; s++) {
+        const y = py + (s + 0.5) / 4
+        let n = 0
+        for (let k = 0; k < size; k += 4) {
+          const y0 = Number(edges[k + 1]),
+            y1 = Number(edges[k + 3])
+          if (y0 > y === y1 > y) continue
+          const x0 = Number(edges[k])
+          const x = x0 + (Number(edges[k + 2]) - x0) * ((y - y0) / (y1 - y0))
+          hits[n++] = Math.round((x - first) * 65536) * 2 + Number(y0 < y1)
+        }
+        hits.subarray(0, n).sort()
+        let winding = 0,
+          start = 0
+        for (let i = 0; i < n; i++) {
+          const hit = Number(hits[i]),
+            end = Math.floor(hit / 2) / 65536
+          if (!winding) start = end
+          winding += hit & 1 ? 1 : -1
+          if (!winding) {
+            for (let j = Math.max(0, Math.floor(start)); j < Math.min(w, end); j++) {
+              const p = 4 * j + 3
+              row[p] = Math.min(
+                a,
+                Number(row[p]) + Math.round((a * overlap(j, j + 1, start, end)) / 4),
+              )
+            }
+          }
+        }
+      }
+    },
+    size / 4,
+  )
 }

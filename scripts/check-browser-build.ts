@@ -66,7 +66,7 @@ if (Object.keys(result.metafile.inputs).some((input) => input.includes('/hdr/'))
 
 for (const input of Object.keys(result.metafile.inputs)) {
   if (
-    /^src\/(text\/|svg\/|placeholder\.ts|similarity\.ts|streams\.ts|drawing\.ts|jpeg-metadata\.ts|output\.ts|statistics\.ts|geometry\.ts|filters\.ts|rgba\.ts|codecs\/png-frames\.ts)/.test(
+    /^src\/(text\/|svg\/|placeholder\.ts|similarity\.ts|streams\.ts|drawing\.ts|jpeg-metadata\.ts|photo-metadata\.ts|output\.ts|statistics\.ts|geometry\.ts|filters\.ts|rgba\.ts|codecs\/png-frames\.ts)/.test(
       input,
     )
   )
@@ -81,6 +81,7 @@ await build({
     'src/similarity.ts',
     'src/output.ts',
     'src/jpeg-metadata.ts',
+    'src/photo-metadata.ts',
     'src/drawing.ts',
     'src/streams.ts',
     'src/statistics.ts',

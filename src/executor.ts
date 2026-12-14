@@ -1,6 +1,7 @@
 import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
 import type { ImageResizeAccelerator } from './accelerator.ts'
+import type { AnimationSelection } from './animation-options.ts'
 import type {
   CodecRegistry,
   EncodeRequest,
@@ -10,7 +11,7 @@ import type {
   ImageEncoder,
 } from './codec.ts'
 import { grayscalePixelBlocks, modulatePixelBlocks } from './color-filters.ts'
-import { compositePixelBlocks } from './composite.ts'
+import { compositePixelBlocks, type OverlayCache } from './composite.ts'
 import { convertedPixelColorSemantics, convertPixelBlocks, rawFormats } from './convert.ts'
 import { cropPixelBlocks } from './crop.ts'
 import { plannedDecodeScale } from './decode-scale.ts'
@@ -61,6 +62,7 @@ import { drainSourceEvidenceDependencies, type ImageSource } from './source.ts'
 export { RawOutput }
 
 export interface ExecutionContext {
+  readonly animation?: AnimationSelection
   readonly resizeAccelerator?: ImageResizeAccelerator
   readonly threads?: number
   readonly source: ImageSource
@@ -416,6 +418,7 @@ const applyRowFilter = (
   operation: RowFilterOperation,
   context: ExecutionContext,
   options: PipelineExecutionOptions,
+  overlays?: OverlayCache,
 ): AsyncIterable<PixelBlock> => {
   if ('render' in operation) {
     const mask = operation.render(width, height, context.limits, format)
@@ -435,7 +438,16 @@ const applyRowFilter = (
   }
   switch (operation.type) {
     case 'composite':
-      return compositePixelBlocks(blocks, width, height, format, operation, context, options)
+      return compositePixelBlocks(
+        blocks,
+        width,
+        height,
+        format,
+        operation,
+        context,
+        options,
+        overlays,
+      )
     case 'sharpen':
     case 'blur':
       return gaussianPixelBlocks(blocks, width, height, format, operation.options, options.signal)
@@ -485,31 +497,53 @@ const executeAnimatedPipeline = async (
     if (!context.codec.createAnimationDecoder) {
       throw unavailableCodecOperation(context.codec.format, 'animation decoding')
     }
-    const decoder = await context.codec.createAnimationDecoder(context.source, context.limits, {
+    let decoder = await context.codec.createAnimationDecoder(context.source, context.limits, {
       ...abortOptions,
       tolerantDecoding: context.tolerantDecoding,
     })
+    if (context.animation) decoder = context.animation.apply(decoder)
     if (decoder.isStill) return false
     const output = planOutput(decoder.width, decoder.height, context.codec.format, operations, 1)
     const outputCodec = context.registry.get(output.format)
     if (!outputCodec?.createAnimationEncoder) {
-      if (decoder.frameCount === 1) return false
+      if (decoder.frameCount === 1 && !context.animation) return false
       throw unavailableCodecOperation(output.format, 'animation encoding')
     }
     for (const operation of operations) {
-      if (isRowFilter(operation) || notForAnimation.has(operation.type)) {
+      if (notForAnimation.has(operation.type)) {
         throw unsupportedOperation(`${operation.type} is not supported for animated images`)
       }
     }
     const encoderSink = abortableSink(sink, signal)
+    // Each stage sees the same canvas on every frame. Reuse small, clipped logos
+    // within this render only. Larger overlays retain the single-frame lifetime.
+    const overlays: OverlayCache = {
+      remaining: Math.min(8 * 1024 * 1024, context.limits.maxDecodedBytes),
+      plans: new Map(),
+    }
     for await (const frame of decoder.frames(signal)) {
+      throwIfAborted(signal)
       const region = output.decoderRegion
       let blocks = frame.decode({ ...region, ...abortOptions })
       let { width, height } = region
       let pixelFormat = decoder.pixelFormat
       for (const operation of output.stages) {
         checkTransformPixelFormat(operation, pixelFormat)
-        if (operation.type === 'crop') {
+        if (isRowFilter(operation)) {
+          if ('checkFormat' in operation) operation.checkFormat?.(pixelFormat)
+          blocks = applyRowFilter(
+            blocks,
+            width,
+            height,
+            pixelFormat,
+            operation,
+            context,
+            options,
+            overlays,
+          )
+          if (operation.type === 'grayscale' || operation.type === 'extractChannel')
+            pixelFormat = 'gray8'
+        } else if (operation.type === 'crop') {
           validateCrop(width, height, operation)
           blocks = cropPixelBlocks(blocks, width, height, pixelFormat, operation)
           width = operation.width

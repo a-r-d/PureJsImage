@@ -25,6 +25,7 @@
       "purejsimage/similarity": ["./src/similarity.ts"],
       "purejsimage/output": ["./src/output.ts"],
       "purejsimage/jpeg-metadata": ["./src/jpeg-metadata.ts"],
+      "purejsimage/photo-metadata": ["./src/photo-metadata.ts"],
       "purejsimage/drawing": ["./src/drawing.ts"],
       "purejsimage/streams": ["./src/streams.ts"],
       "purejsimage/streams/node": ["./src/node-streams.ts"],

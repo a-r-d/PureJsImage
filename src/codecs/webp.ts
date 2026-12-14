@@ -1,3 +1,4 @@
+import { animationOptions } from '../animation-options.ts'
 import type {
   DecoderOptions,
   EncodeRequest,
@@ -100,6 +101,7 @@ export const createWebpEncoder = async (
 }
 
 export const webpCodec: ImageCodec = {
+  animationOptions,
   ...webpRasterInput,
   async preservedMetadata(source: ImageSource, limits: ImageLimits): Promise<PreservedMetadata> {
     const data = await input(source)

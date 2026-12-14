@@ -26,6 +26,7 @@
         "browser-tests/encode-to-size.pw.ts",
         "tests/jpeg-lossless-transform.test.ts",
         "tests/jpeg-credits.test.ts",
+        "tests/photo-metadata.test.ts",
         "tests/jpeg-output-metadata.test.ts",
         "browser-tests/image-tools.pw.ts",
         "tests/pipeline.test.ts",
@@ -180,6 +181,10 @@
         {
           "status": "planned",
           "text": "Broader ICC transform coverage, including `lut8`, device-link, gray, and uncommon parametric or sampled profile forms"
+        },
+        {
+          "status": "supported",
+          "text": "`purejsimage/photo-metadata` reads a single standard JPEG XMP packet."
         },
         {
           "status": "supported",
@@ -450,8 +455,10 @@
       "recommendation": "Exact alpha, screenshots, graphics, and lossless round trips.",
       "evidence": [
         "tests/png.test.ts",
+        "tests/photo-metadata.test.ts",
         "tests/png-animation.test.ts",
         "tests/animation-limits.test.ts",
+        "tests/animation-editing.test.ts",
         "browser-tests/image-tools.pw.ts",
         "tests/gif-encode.test.ts",
         "tests/webp-animation.test.ts",
@@ -536,6 +543,14 @@
         {
           "status": "supported",
           "text": "Separate static previews, frame offsets, source and over blending, and all three disposal modes"
+        },
+        {
+          "status": "supported",
+          "text": "On encoded stills, `purejsimage/photo-metadata` reads standard XMP and replaces or removes XMP and selected EXIF fields without pixel recompression."
+        },
+        {
+          "status": "supported",
+          "text": "`animated: true` supports frame ranges, delay overrides and compatible 8-bit row filters, text and overlays on each selected composited frame."
         },
         {
           "status": "supported",
@@ -918,8 +933,10 @@
         "browser-tests/encode-to-size.pw.ts",
         "tests/webp-encode.test.ts",
         "tests/animation-limits.test.ts",
+        "tests/animation-editing.test.ts",
         "tests/gif-encode.test.ts",
         "browser-tests/compatibility.pw.ts",
+        "tests/photo-metadata.test.ts",
         "tests/webp-animation.test.ts",
         "tests/metadata-preservation.test.ts",
         "tests/lossy-codec-quality.test.ts",
@@ -960,6 +977,14 @@
         {
           "status": "supported",
           "text": "Canvas dimensions and alpha-presence metadata"
+        },
+        {
+          "status": "supported",
+          "text": "On encoded stills, `purejsimage/photo-metadata` reads standard XMP and replaces or removes XMP and selected EXIF fields without pixel recompression."
+        },
+        {
+          "status": "supported",
+          "text": "`animated: true` supports frame ranges, delay overrides and compatible 8-bit row filters, text and overlays on each selected composited frame."
         },
         {
           "status": "supported",
@@ -2333,6 +2358,7 @@
         "tests/gif.test.ts",
         "tests/gif-lzw.test.ts",
         "tests/animation-limits.test.ts",
+        "tests/animation-editing.test.ts",
         "tests/gif-encode.test.ts",
         "browser-tests/compatibility.pw.ts",
         "tests/imazen-corpus-harness.test.ts"
@@ -2387,6 +2413,10 @@
         {
           "status": "supported",
           "text": "Safe skipping of comment, application, plain-text, and other extension sub-blocks during metadata and first-frame parsing"
+        },
+        {
+          "status": "supported",
+          "text": "`animated: true` supports frame ranges, delay overrides and compatible 8-bit row filters, text and overlays on each selected composited frame."
         },
         {
           "status": "supported",

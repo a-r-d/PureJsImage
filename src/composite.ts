@@ -106,6 +106,16 @@ export function compositeBounds(
   }
 }
 
+interface OverlayPlan {
+  filter: PixelRowFilter
+  top: number
+  bottom: number
+}
+export interface OverlayCache {
+  remaining: number
+  plans: Map<CompositeOperation, OverlayPlan>
+}
+
 export async function* compositePixelBlocks(
   blocks: AsyncIterable<PixelBlock>,
   width: number,
@@ -114,8 +124,24 @@ export async function* compositePixelBlocks(
   operation: CompositeOperation,
   context: { registry: CodecRegistry; limits: ImageLimits; tolerantDecoding: boolean },
   abort: AbortOptions,
+  cache?: OverlayCache,
 ): AsyncGenerator<PixelBlock> {
   throwIfAborted(abort.signal)
+  const saved = cache?.plans.get(operation)
+  if (saved) {
+    yield* filterPixelRows(
+      blocks,
+      width,
+      height,
+      format,
+      0,
+      saved.filter,
+      abort.signal,
+      saved.top,
+      saved.bottom,
+    )
+    return
+  }
   const { opacity } = operation.options
   const source = new MemorySource(operation.overlay)
   const codec = await context.registry.detect(source, abort)
@@ -187,27 +213,22 @@ export async function* compositePixelBlocks(
       block.release?.()
     }
   }
-  yield* filterPixelRows(
-    blocks,
+  const filter = overlayRowFilter(
     width,
-    height,
     format,
-    0,
-    overlayRowFilter(
-      width,
-      format,
-      x0,
-      y0,
-      y1,
-      opacity,
-      sourceChannels,
-      (y) => overlay.subarray(y * overlayStride, (y + 1) * overlayStride),
-      operation.options.blend,
-    ),
-    abort.signal,
+    x0,
     y0,
     y1,
+    opacity,
+    sourceChannels,
+    (y) => overlay.subarray(y * overlayStride, (y + 1) * overlayStride),
+    operation.options.blend,
   )
+  if (cache && overlay.length <= cache.remaining) {
+    cache.remaining -= overlay.length
+    cache.plans.set(operation, { filter, top: y0, bottom: y1 })
+  }
+  yield* filterPixelRows(blocks, width, height, format, 0, filter, abort.signal, y0, y1)
 }
 
 /** Blend one clipped source row into the existing filter's output row. */

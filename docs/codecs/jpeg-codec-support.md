@@ -59,6 +59,7 @@ supported until its output is independently validated.
   `lut16` `A2B0` profiles
 - [ ] Broader ICC transform coverage, including `lut8`, device-link, gray, and
   uncommon parametric or sampled profile forms
+- [x] `purejsimage/photo-metadata` reads a single standard JPEG XMP packet.
 - [x] `purejsimage/jpeg-metadata` writes JFIF density, one standard XMP packet
   and a fresh EXIF directory with ASCII description, software, artist,
   copyright and orientation. It can also replace or remove these segments

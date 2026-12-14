@@ -563,6 +563,28 @@ await badge.png().toFile('badge.png')
   room for the shadow with `extend`. The silhouette blur rejects a row window
   over 16 MiB or a radius plus vertical offset over 512 pixels.
 
+On the development branch, `path(d, color)` accepts SVG path commands
+`M L H V C Q Z` and their lowercase forms. Use a third argument for a centered
+stroke with butt caps and miter joins. The same stroke width works on
+`rectangle`, `ellipse` and `polygon`. Use two layers for both fill and stroke.
+Paths use the nonzero winding rule and buffer one clipped color row.
+A path can have up to 65,536 vertices, with a limit of 16,777,216 edge
+checks across rows before the four coverage samples per row.
+
+Use `linearGradient(from, to, stops)` or `radialGradient(center, radius, stops)`
+as a shape color. The points use canvas coordinates. Give 2 to 64 stops in
+ascending order, each with an `offset` from 0 to 1 and a CSS `color`.
+Pass the same gradient to `.text()` with the `gradient` option. Leave out
+`color` when using a text gradient. Text shadows and outlines use solid colors.
+
+For an existing straight RGBA8 bitmap, `floodFill(pixels, x, y, color, options)`
+from `purejsimage/rgba` fills connected neighbors in four directions in place.
+Supply a packed `0xRRGGBBAA` color. The default `tolerance` is zero per
+channel. The default `maxWorkingBytes` is 16 MiB for a visited bit per pixel
+and a span stack. A scratch limit error leaves the bitmap untouched.
+`colorDiff(first, second)` compares packed colors with Jimp's squared distance.
+It can exceed 1 when the alpha bytes differ.
+
 ### Write JPEG credits and density
 
 On the development branch, import `jpegMetadataSink` from
@@ -580,6 +602,25 @@ Replacing EXIF discards old tags. Include orientation if the pixels still
 depend on it. When changing DPI on a tagged file, replace or remove EXIF too.
 Compound files, extended XMP replacement and arbitrary EXIF merging are
 unsupported. Other application markers may contain private data.
+
+### Copy XMP between file formats
+
+On the development branch, `readXmp` and `writePhotoMetadata` from
+`purejsimage/photo-metadata` work on encoded single JPEG, still PNG and still
+WebP files. For example, use `const xmp = await readXmp(jpegBytes)` and
+`if (xmp) await writePhotoMetadata(webpBytes, sink, { xmp })`. A packet may
+include location or personal data. Only copy it when appropriate for the recipient.
+
+Pass `exif` to write a fresh directory with the same selected fields as the JPEG
+helper above. Omitted tags in that directory are lost. Setting `xmp` or
+`exif` to `null` removes that segment. Omitting either option keeps that segment.
+The helper copies encoded pixels to the sink and closes it. Keep the encoded
+input available until the write finishes.
+
+The packet must fit a single standard JPEG APP1 segment. PNG output uses
+uncompressed iTXt. Reading compressed PNG text requires `DecompressionStream`
+and accepts up to 128 KiB of compressed input. The helper treats XMP as UTF-8
+text and does not parse or update the XML.
 
 ### Find near-duplicate photos
 
@@ -628,6 +669,10 @@ The encoder gets fresh EXIF with only the selected tags. If none are present,
 it gets no EXIF. Calling `keepExif()` cannot restore other tags. Check the
 credit text itself before sharing it. ICC preservation is a separate choice.
 
+On the development branch, `decodeBlurHash(hash, width, height, punch)`
+from `purejsimage/placeholder` returns opaque RGBA8 pixels. The default
+`punch` is 1. Request up to 4,096 pixels per side and 1,048,576 pixels total.
+
 ### Pick a crop or trim transparent borders
 
 Use `resize({ width: 400, height: 400, fit: "cover", position: { x: 0.8, y: 0.2 } })`
@@ -652,6 +697,18 @@ if (!logo.empty) await logo.image.png().toFile("trimmed.png");
 Start with an open still image or one selected frame, before applying transforms.
 Both helpers return a source-pixel `region` and an oriented `image` ready to encode.
 Pass a `signal` to cancel planning. Pass it again when writing to cancel that step.
+
+On the development branch, choose `position: 'entropy'` in `smartCrop` to
+favor a crop with a diverse range of brightness values. It slides a luma
+histogram over the oriented preview and breaks ties toward the center.
+For `trim`, specify `preserve: ['top', 'left']` to leave those edges intact.
+The other two edges still use the requested padding and threshold.
+
+Resize also accepts `kernel: 'cubic'` (Catmull-Rom, alias `'bicubic'`),
+`'mitchell'` and `'lanczos2'`. The default remains `'lanczos3'`. To clip a
+rotation to the original size, use `.warp(rotateFixed(30))` with
+`rotateFixed` from `purejsimage/geometry`. Angles are clockwise in degrees.
+The warp storage settings below apply.
 
 By default, `smartCrop` scores contrast and color on an oriented preview up to
 128 pixels per side. It can miss the subject. Pass an explicit `position` to
@@ -851,7 +908,7 @@ await (await images.open('scan.png'))
   .toFile('clean.png')
 ```
 
-Register `pngCodec` on `images` for this example. Filters work on still images with full-range
+Register `pngCodec` on `images` for this example. Filters work on still images and animation frames with full-range
 `gray8`, `rgb8` or straight `rgba8` pixels. They keep the input dimensions and format.
 Each filter buffers at most 31 input rows plus an output block and row scratch space.
 Larger windows cost more CPU time. Repeated edge pixels fill missing neighbors.
@@ -949,6 +1006,21 @@ chain individual filters such as `.filter(invert()).filter(gamma(2))`.
 | `invert()` | Replace each color byte with 255 minus its value. |
 | `posterize(levels)` | Round to the nearest of 2 to 256 evenly spaced levels per color channel. |
 | `opacity(factor)`, `fade(amount)`, `opaque()` | Multiply alpha by a factor from 0 to 1, multiply by one minus the fade amount, or set alpha to 255. These require RGBA. Use `opacity: 'opaque'` in `adjust` for full coverage. |
+
+These additional helpers are available from `purejsimage/filters` on the
+development branch. Supply each row filter to `.filter()`.
+
+| Helper | Behavior |
+| --- | --- |
+| `tint('navy')` | Tint RGB or RGBA in Lab using an opaque CSS color. Taper the tint near black and white. |
+| `vibrance(0.4)` | Adjust muted RGB colors from -1 to 1. Keep the alpha channel. |
+| `orderedDither(4)` | Apply a 4 × 4 Bayer matrix with 2 to 256 levels per color channel. |
+| `grain({ seed: 7, amount: 12 })`, `noise(options)` | Add uniform noise shared across colors for grain, or per channel for noise. The unsigned 32-bit seed defaults to 1 and the amplitude defaults to 16 byte levels. The sequence restarts on each frame. |
+| `boolean(pixels, 'xor')` | Combine corresponding bytes, including alpha, with `'and'`, `'or'` or `'xor'` (`'eor'`). The filter copies the matching raw operand once. |
+
+Two helpers take an image directly. `unflatten(photo)` makes pure white
+transparent and preserves other alpha values. `bandbool(photo, 'or')`
+combines channels into a single gray8 channel, including alpha in the calculation.
 
 ### Add text
 
@@ -1064,8 +1136,13 @@ Use solid fills, rectangles, circles, ellipses, polygons and paths with
 `M L H V C Q Z` commands or their lowercase forms. Groups can transform
 shapes. For a horizontal label, pass `{ font }` from
 [`loadFont()`](#add-text). Text accepts translation and uniform positive
-scaling. The helper rejects strokes, gradients, CSS, scripts and external
-resources. It allocates a full RGBA8 canvas. Input is limited to 1 MiB
+scaling. On the development branch shapes also support strokes, including
+`line` elements, with butt caps and miter joins under uniform scaling.
+Define local `linearGradient` or centered `radialGradient` paints in `defs`
+before using `fill="url(#name)"` or `stroke="url(#name)"`. Use an axis-aligned
+positive scale with bounding-box coordinates, or specify every coordinate
+numerically for `gradientUnits="userSpaceOnUse"`. Text needs a solid fill.
+The helper rejects stylesheets, scripts and external resources. It allocates a full RGBA8 canvas. Input is limited to 1 MiB
 and output to 16,777,216 pixels and 65,536 pixels per side.
 
 ### In a browser
@@ -1265,6 +1342,43 @@ const favicon = await (await images.open(logo)).ico({ sizes: [16, 32, 48] }).toB
   WebP output is held in memory until the last frame, because the file starts with its size.
 - `ico()` writes one entry per size, up to 256. Sizes below 256 are 32-bit BMP entries for older
   readers, and 256 is a PNG entry.
+
+### Edit a range of animation frames
+
+On the development branch, apply row filters, overlays and text to each
+selected frame of an 8-bit APNG, GIF or animated WebP. This example takes
+frames 2 through 5, applies a gradient bar and sets the delay to 100 ms.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { gifCodec } from 'purejsimage/codecs/gif'
+import { webpCodec } from 'purejsimage/codecs/webp'
+import { linearGradient, rectangle } from 'purejsimage/drawing'
+import { vibrance } from 'purejsimage/filters'
+
+const images = createImageLibrary([gifCodec, webpCodec])
+const clip = await images.open('clip.gif', {
+  animated: true, frameRange: { start: 2, count: 4 }, delayMs: 100,
+})
+const paint = linearGradient({ x: 0, y: 0 }, { x: 320, y: 0 }, [
+  { offset: 0, color: 'navy' }, { offset: 1, color: 'cyan' },
+])
+await clip.resize({ width: 320, kernel: 'cubic' })
+  .filter(vibrance(0.25))
+  .composite(rectangle({ x: 0, y: 0, width: 320, height: 6 }, paint))
+  .webp({ lossless: true }).toFile('excerpt.webp')
+```
+
+Frame numbering starts at zero. Omit `count` to continue through the final
+frame. Omit `delayMs` to retain timing, or supply one integer from 0 to
+655,350 per selected frame. GIF rounds to 10 ms steps. Earlier frames may
+need decoding to reconstruct the selected canvas. Source limits still apply
+to the entire animation. Use `frame` alone for a still output.
+
+Filters run one frame at a time. A render reuses up to 8 MiB of clipped
+encoded overlays, also capped by `maxDecodedBytes`. Larger overlays are decoded
+again. The decoder and encoder still need their own frame storage. Warps, LUTs,
+pixel format conversions and metadata preservation require a still image.
 
 ### Assemble an APNG from pixels
 
@@ -1548,11 +1662,11 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 27.4 KiB | 10.1 KiB | 9.1 KiB |
-| Common web codecs | 823.3 KiB | 313.8 KiB | 257.6 KiB |
-| All stable codecs | 1619.1 KiB | 578.4 KiB | 463.0 KiB |
-| Scientific platform | 226.8 KiB | 71.1 KiB | 60.3 KiB |
-| All scientific readers | 1317.9 KiB | 390.6 KiB | 312.5 KiB |
+| Core API | 26.7 KiB | 10.0 KiB | 9.0 KiB |
+| Common web codecs | 824.6 KiB | 314.4 KiB | 257.9 KiB |
+| All stable codecs | 1620.5 KiB | 579.1 KiB | 463.5 KiB |
+| Scientific platform | 226.7 KiB | 71.3 KiB | 60.4 KiB |
+| All scientific readers | 1317.9 KiB | 390.6 KiB | 312.3 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
 | All Geo readers | 653.7 KiB | 202.3 KiB | 165.1 KiB |
 
@@ -1567,11 +1681,11 @@ Generated for purejsimage 0.23.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 27.4 KiB | 10.1 KiB | 9.1 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 823.3 KiB | 313.8 KiB | 257.6 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1619.1 KiB | 578.4 KiB | 463.0 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 226.8 KiB | 71.1 KiB | 60.3 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1317.9 KiB | 390.6 KiB | 312.5 KiB |
+| Core API initial chunk | `purejsimage` | 26.7 KiB | 10.0 KiB | 9.0 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 824.6 KiB | 314.4 KiB | 257.9 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1620.5 KiB | 579.1 KiB | 463.5 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 226.7 KiB | 71.3 KiB | 60.4 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1317.9 KiB | 390.6 KiB | 312.3 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

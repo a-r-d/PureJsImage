@@ -151,6 +151,36 @@ export function affine(matrix: readonly number[], options: AffineOptions = {}): 
   })
 }
 
+/** Clockwise rotation about the center, clipping to the original canvas. */
+export function rotateFixed(
+  degrees: number,
+  options: Omit<WarpOptions, 'width' | 'height'> = {},
+): ImageWarp {
+  validateOptions(options)
+  const angle = ((finite(degrees) % 360) * Math.PI) / 180
+  const cos = Math.abs(Math.cos(angle)) < 1e-14 ? 0 : Math.cos(angle)
+  const sin = Math.abs(Math.sin(angle)) < 1e-14 ? 0 : Math.sin(angle)
+  const { interpolation, background, maxMemoryBytes } = options
+  const config = {
+    ...(interpolation !== undefined && { interpolation }),
+    ...(background !== undefined && { background }),
+    ...(maxMemoryBytes !== undefined && { maxMemoryBytes }),
+  }
+  const matrix = [cos, -sin, sin, cos]
+  affine(matrix, config)
+  return Object.freeze<ImageWarp>({
+    plan(w, h, format) {
+      const x = (w - 1) / 2,
+        y = (h - 1) / 2
+      return affine(matrix, {
+        ...config,
+        dx: x - cos * x + sin * y,
+        dy: y - sin * x - cos * y,
+      }).plan(w, h, format)
+    },
+  })
+}
+
 /** Horizontal and vertical shear angles in degrees, about the top-left pixel. */
 export function skew(
   options: AffineOptions & { readonly x?: number; readonly y?: number },

@@ -133,7 +133,11 @@ const readJob = (value: unknown): ImageWorkerJob => {
     (kernel !== undefined &&
       kernel !== 'bilinear' &&
       kernel !== 'nearest' &&
-      kernel !== 'lanczos3') ||
+      kernel !== 'lanczos3' &&
+      kernel !== 'cubic' &&
+      kernel !== 'bicubic' &&
+      kernel !== 'mitchell' &&
+      kernel !== 'lanczos2') ||
     (withoutEnlargement !== undefined && typeof withoutEnlargement !== 'boolean')
   )
     throw invalidInput('Invalid resize')

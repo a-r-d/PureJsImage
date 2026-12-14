@@ -1032,6 +1032,7 @@ describe('package contract', () => {
       './similarity',
       './output',
       './jpeg-metadata',
+      './photo-metadata',
       './drawing',
       './streams',
       './streams/node',

@@ -129,6 +129,11 @@
       "import": "./dist/jpeg-metadata.js",
       "default": "./dist/jpeg-metadata.js"
     },
+    "./photo-metadata": {
+      "types": "./dist/photo-metadata.d.ts",
+      "import": "./dist/photo-metadata.js",
+      "default": "./dist/photo-metadata.js"
+    },
     "./drawing": {
       "types": "./dist/drawing.d.ts",
       "import": "./dist/drawing.js",

@@ -23,6 +23,7 @@
     "src/similarity.ts",
     "src/output.ts",
     "src/jpeg-metadata.ts",
+    "src/photo-metadata.ts",
     "src/drawing.ts",
     "src/streams.ts",
     "src/statistics.ts",

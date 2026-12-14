@@ -226,7 +226,7 @@ it('keeps a tall filter chain streaming and observes crop order, cancellation an
   expect([...(await line.crop(crop).filter(median()).toRaw()).data]).toEqual([100])
 })
 
-it('rejects incompatible formats and animations without implicit precision loss', async () => {
+it('rejects incompatible formats but accepts byte animations', async () => {
   const error = { code: 'UNSUPPORTED_OPERATION' }
   await expect(
     images
@@ -243,7 +243,7 @@ it('rejects incompatible formats and animations without implicit precision loss'
     ),
   ).rejects.toMatchObject(error)
   const animation = await images.open(syntheticAnimatedGif(), { animated: true })
-  await expect(animation.filter(median()).gif().toBuffer()).rejects.toMatchObject(error)
+  expect((await animation.filter(median()).gif().toBuffer()).length).toBeGreaterThan(0)
 })
 
 it('validates filter settings before reading pixels or allocating a row window', () => {

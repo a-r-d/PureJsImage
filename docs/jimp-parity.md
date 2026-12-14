@@ -109,7 +109,9 @@ The equivalent depends on the file.
   and a sink. A list of Jimp objects needs conversion.
 - For geometry changes across an existing GIF, APNG or animated WebP, use
   `{ animated: true }` and a compatible encoder. Crop, resize, rotate, flip
-  and flop can run on each frame. For other edits, handle individual frames.
+  and flop can run on each frame. The development branch also supports
+  [row filters, text, overlays and ranges](../README.md#edit-a-range-of-animation-frames)
+  for compatible 8-bit frames.
   See [animation tests](../tests/gif-encode.test.ts).
 
 Jimp normally applies EXIF orientation when reading. Omit `autoOrient()`
@@ -157,9 +159,9 @@ your drawing code relies on clipping. See [raw buffer tests](../tests/raw-pixels
 | `rotate` | Partial | Negate the angle. Jimp rotates counterclockwise and PureJsImage clockwise. Check canvas size and interpolation at arbitrary angles. There is no `mode: false` switch for a fixed canvas. |
 | `fisheye`, `displace`, **2.3** `affine`, `skew` | Gap | See [warps on the development branch](#warps-on-the-development-branch) for these effects. |
 
-For `ResizeStrategy`, try `nearest`, `bilinear` or `lanczos3`. Jimp's bicubic,
-Hermite, Bézier and 2.3 Lanczos2 and Mitchell filters have no matching
-selectors. A kernel name alone cannot guarantee equal pixels. In 2.3,
+For `ResizeStrategy`, try `nearest`, `bilinear` or `lanczos3`. After 0.23.0,
+`bicubic`, `lanczos2` and `mitchell` are available on the development branch.
+Hermite and Bézier have no matching selectors. A kernel name alone cannot guarantee equal pixels. In 2.3,
 fractional alignment positions the scaled rectangle. PureJsImage accepts a
 fractional focal point for cover and named positions for contain. Compare
 off-center crops and transparent edges. See [resize](../tests/resize.test.ts),
@@ -436,6 +438,23 @@ compare channel measurements and grayscale entropy and sharpness with Sharp.
 PureJsImage measures rounded Rec. 709 luma on color images. Test these values
 and dominant colors before migrating a threshold tuned for Sharp.
 
+## Editing and animation after 0.23.0
+
+The tables above retain the 0.21.0 baseline. For the development branch use
+these additional migration paths.
+
+| Jimp workflow | PureJsImage |
+| --- | --- |
+| Rotate inside a fixed canvas | `.warp(rotateFixed(-angle))` from `purejsimage/geometry`. Check the rotation direction and background. |
+| Keep selected edges | `await trim(image, { preserve: ['left', 'bottom'] })` from `purejsimage/smart-crop`. |
+| Apply vibrance, grain or dithering | Use `.filter(vibrance(0.25))`, `.filter(grain({ seed: 5 }))` or `.filter(orderedDither(4))` from `purejsimage/filters`. Check the appearance with representative images. |
+| Draw paths, gradients and outlines | [Drawing helpers](../README.md#draw-a-badge-and-place-several-overlays) share gradient coordinates with text. Check joins, caps and winding rules. |
+| Flood fill or compare colors | `floodFill` and `colorDiff` from `purejsimage/rgba` use packed colors. Flood fill mutates a straight RGBA8 buffer. |
+| Decode a BlurHash | `decodeBlurHash(hash, width, height)` from `purejsimage/placeholder` returns RGBA8 pixels. |
+
+See [editing tests](../tests/parity-editing.test.ts), [drawing tests](../tests/drawing-editing.test.ts)
+and [animation tests](../tests/animation-editing.test.ts).
+
 ## Which gaps to close first
 
 These priorities reflect how much application code and full-image storage
@@ -448,8 +467,7 @@ release commitments.
    Import `blendMode` from `purejsimage/rgba` and use `{ left: 0, top: 0, blend: blendMode('multiply') }`. Compare translucent
    edges before switching. Destination opacity still needs a separate step.
 2. **Color and border recipes.** Check application color actions against the
-   new adjustment helpers. Check whether applications using border trim need to preserve
-   selected edges. Keep channel rounding and alpha policy explicit.
+   new adjustment helpers. Try the `preserve` option for selected edges. Keep channel rounding and alpha policy explicit.
 3. **Image comparison.** Treat visual diffs and duplicate detection as
    separate tools. Check existing screenshot thresholds against the new diff.
    Validate any hash compatibility claim with versioned hashes from both

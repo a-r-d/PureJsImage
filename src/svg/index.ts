@@ -7,10 +7,11 @@ import {
 } from '../limits.ts'
 import type { TextFont } from '../pipeline.ts'
 import { contours, length, type Matrix, scalar, transform, viewBox } from './geometry.ts'
+import { type Definitions, readDefinitions } from './gradients.ts'
 import { paintSvgLabel } from './label.ts'
 import { SvgReader, type Tag } from './markup.ts'
 import { createSvgRaster, createSvgWorkBudget } from './raster.ts'
-
+import { strokeContours } from './stroke.ts'
 export interface SvgOptions {
   /** A single caller-supplied font for simple horizontal text. */
   readonly font?: TextFont
@@ -24,6 +25,7 @@ const supported = new Map([
   ['circle', ['cx', 'cy', 'r']],
   ['ellipse', ['cx', 'cy', 'rx', 'ry']],
   ['path', ['d']],
+  ['line', ['x1', 'y1', 'x2', 'y2']],
   ['polygon', ['points']],
   ['text', ['x', 'y']],
 ])
@@ -50,7 +52,10 @@ function fillColor(value: string): number {
 
 interface Style {
   matrix: Matrix
-  fill: number
+  fill: number | string
+  stroke: number | string
+  strokeWidth: number
+  strokeOpacity: number
   fillOpacity: number
   fontSize: number
 }
@@ -60,22 +65,45 @@ function opacity(value: string): number {
   return Math.min(1, Math.max(0, scalar(value)))
 }
 
+function ink(value: string) {
+  const id = /^url\(#([\w.-]+)\)$/.exec(value)?.[1]
+  return id ?? fillColor(value)
+}
+
 function style({ name, attrs }: Tag, parent: Style): Style {
   const specific = supported.get(name)
   if (!specific) throw unsupportedOperation(`Unsupported SVG element: ${name}`)
   for (const key of attrs.keys()) {
-    if (specific.includes(key) || ['id', 'fill', 'fill-opacity', 'font-size'].includes(key))
+    if (
+      specific.includes(key) ||
+      [
+        'id',
+        'fill',
+        'fill-opacity',
+        'font-size',
+        'stroke',
+        'stroke-width',
+        'stroke-opacity',
+      ].includes(key)
+    )
       continue
     if (name !== 'svg' && name !== 'g' && (key === 'opacity' || key === 'transform')) continue
     throw unsupportedOperation(`Unsupported SVG attribute: ${key}`)
   }
+  const stroke = attrs.get('stroke'),
+    strokeAlpha = attrs.get('stroke-opacity')
+  const strokeWidth = length(attrs.get('stroke-width'), parent.strokeWidth)
+  if (strokeWidth < 0) throw invalidInput('Negative stroke width')
   const color = attrs.get('fill'),
     alpha = attrs.get('fill-opacity')
   const fontSize = length(attrs.get('font-size'), parent.fontSize)
   if (fontSize < 0) throw invalidInput('Negative SVG font size')
   return {
     matrix: transform(parent.matrix, attrs.get('transform')),
-    fill: color === undefined ? parent.fill : fillColor(color),
+    fill: color === undefined ? parent.fill : ink(color),
+    stroke: stroke === undefined ? parent.stroke : ink(stroke),
+    strokeOpacity: strokeAlpha === undefined ? parent.strokeOpacity : opacity(strokeAlpha),
+    strokeWidth,
     fillOpacity: alpha === undefined ? parent.fillOpacity : opacity(alpha),
     fontSize,
   }
@@ -127,11 +155,20 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
     ]
     if (!matrix.every(Number.isFinite) || !scale) throw invalidInput('Invalid SVG viewport scale')
   }
-  const base = style(root, { matrix, fill: 0, fillOpacity: 1, fontSize: 16 })
+  const base = style(root, {
+    matrix,
+    fill: 0,
+    fillOpacity: 1,
+    fontSize: 16,
+    stroke: -1,
+    strokeWidth: 1,
+    strokeOpacity: 1,
+  })
   const data = new Uint8Array(width * height * 4)
   const budget = createSvgWorkBudget()
   const paint = createSvgRaster(data, width, height, budget)
-  const vertices = { remaining: 65536 }
+  const definitions: Definitions = new Map()
+  const vertices = { remaining: 65536, closed: new Set<number>() }
   let labelCount = 0
   let glyphs = 0
   let labelArea = 0
@@ -142,6 +179,10 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
       const tag = reader.open()
       const { name, attrs } = tag
       if (name === 'svg') throw unsupportedOperation('Nested SVG is unsupported')
+      if (name === 'defs') {
+        readDefinitions(reader, tag, definitions)
+        continue
+      }
       const current = style(tag, parent)
       if (name === 'g') {
         children(tag, current, depth + 1)
@@ -152,12 +193,54 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
         throw unsupportedOperation('Nested drawing elements are unsupported')
       const { fill, fillOpacity, matrix } = current
       const elementOpacity = opacity(attrs.get('opacity') ?? '1')
-      const alpha = fill < 0 ? 0 : Math.round(255 * fillOpacity * elementOpacity)
-      const color = [(fill >>> 16) & 255, (fill >>> 8) & 255, fill & 255, alpha] as const
+      const { stroke, strokeWidth, strokeOpacity } = current
       if (name !== 'text') {
-        paint(contours(tag, matrix, vertices), color)
+        vertices.closed.clear()
+        const paths = contours(tag, matrix, vertices)
+        function render(value: number | string, alpha: number, outline: boolean) {
+          const gradient = typeof value === 'string' ? definitions.get(value) : undefined
+          if (typeof value === 'string' && !gradient)
+            throw unsupportedOperation('Unknown SVG gradient')
+          const color = typeof value === 'number' ? value : 0
+          const brush = gradient?.(paths, matrix)
+          if (gradient && !brush) return
+          let geometry = paths
+          if (outline) {
+            const [a, b, c, d] = matrix
+            const scale = Math.hypot(a, b)
+            if (!scale) return
+            if (
+              Math.abs(Math.hypot(c, d) - scale) > scale * 1e-8 ||
+              Math.abs(a * c + b * d) > scale * scale * 1e-8
+            )
+              throw unsupportedOperation('Stroke needs uniform scale')
+            geometry = strokeContours(
+              paths,
+              strokeWidth * scale,
+              name === 'path' || name === 'line' ? vertices.closed : undefined,
+            )
+          }
+          paint(
+            geometry,
+            [
+              (color >>> 16) & 255,
+              (color >>> 8) & 255,
+              color & 255,
+              color < 0 ? 0 : Math.round(255 * alpha * elementOpacity),
+            ],
+            brush,
+          )
+        }
+        if (elementOpacity < 1 && stroke !== -1 && strokeWidth && fill !== -1 && name !== 'line')
+          throw unsupportedOperation('Use separate fill and stroke opacity')
+        render(fill, fillOpacity, false)
+        if (stroke !== -1 && strokeWidth) render(stroke, strokeOpacity, true)
         continue
       }
+      if (typeof fill !== 'number' || stroke !== -1)
+        throw unsupportedOperation('SVG text requires a solid fill without a stroke')
+      const alpha = fill < 0 ? 0 : Math.round(255 * fillOpacity * elementOpacity)
+      const color = [(fill >>> 16) & 255, (fill >>> 8) & 255, fill & 255, alpha] as const
       if (!options.font) throw unsupportedOperation('SVG text requires a supplied font')
       const [a, b, c, d, e, f] = matrix
       if (a <= 0 || a !== d || b !== 0 || c !== 0)

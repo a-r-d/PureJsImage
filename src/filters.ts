@@ -500,3 +500,16 @@ export const fade = (amount: number): ImageFilter => {
   return opacity(1 - amount)
 }
 export const opaque = (): ImageFilter => adjust({ opacity: 'opaque' })
+
+export {
+  type BooleanOperator,
+  bandbool,
+  boolean,
+  grain,
+  type NoiseOptions,
+  noise,
+  orderedDither,
+  tint,
+  unflatten,
+  vibrance,
+} from './effects.ts'

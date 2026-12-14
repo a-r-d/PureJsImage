@@ -8,6 +8,7 @@ export interface PathPoint {
 /** Shared across all elements. Each vertex pays for one edge, including the implicit closure. */
 export interface PathBudget {
   remaining: number
+  readonly closed?: Set<number>
 }
 
 const curvature = (a: PathPoint, b: PathPoint, c: PathPoint) =>
@@ -100,6 +101,7 @@ export function parsePath(d: string, budget: PathBudget, scale = 1): PathPoint[]
     if (kind === 'Z') {
       // After a close, a drawing command begins a fresh contour at the start.
       if (contour[0]) {
+        budget.closed?.add(contours.length - 1)
         current = contour[0]
         contour = []
       }

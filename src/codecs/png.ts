@@ -1,3 +1,4 @@
+import { animationOptions } from '../animation-options.ts'
 import type {
   DecoderOptions,
   EncodeRequest,
@@ -112,6 +113,7 @@ const pngRuntimeBinding = {
 }
 
 export const pngCodec: ImageCodec = {
+  animationOptions,
   ...pngRasterInput,
   ...pngRuntimeBinding,
   selection: { frames: true, resolutionLevels: false },

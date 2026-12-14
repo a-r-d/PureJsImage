@@ -123,7 +123,7 @@ interface PlacedGlyph {
   clipped: Rect
 }
 
-interface Style extends Pick<TextOptions, 'blend' | 'stroke' | 'shadow'> {
+interface Style extends Pick<TextOptions, 'blend' | 'stroke' | 'shadow' | 'gradient'> {
   readonly letterSpacing: number
   readonly size: number
   readonly maxWidth?: number
@@ -170,6 +170,13 @@ function validatedStyle(options: TextOptions): Style {
   ) {
     throw invalidInput('Text color must be #RRGGBB, #RRGGBBAA or transparent')
   }
+  if (
+    options.gradient !== undefined &&
+    (!options.gradient ||
+      typeof options.gradient.paint !== 'function' ||
+      options.color !== undefined)
+  )
+    throw invalidInput('Specify a gradient or a solid text color')
   const rgba =
     color === 'transparent'
       ? 0
@@ -182,6 +189,7 @@ function validatedStyle(options: TextOptions): Style {
     size,
     align,
     color: rgba,
+    ...(options.gradient && { gradient: options.gradient }),
     ...(maxWidth !== undefined && { maxWidth }),
     ...(lineHeight !== undefined && { lineHeight }),
   }
@@ -363,6 +371,7 @@ function renderFont(
     }
     const row = (y: number) => {
       for (let i = 0; i < stride; i++) rgba[i * 4 + 3] = mask[y * stride + i] ?? 0
+      style.gradient?.paint(rgba, x0, y + y0)
       return rgba
     }
     return {

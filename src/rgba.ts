@@ -1,4 +1,4 @@
-import { invalidInput } from './errors.ts'
+import { invalidInput, limitExceeded } from './errors.ts'
 import type { RawPixels } from './raw-output.ts'
 import {
   type CornerRadii,
@@ -261,3 +261,104 @@ export const mask = <T extends RawPixels>(
   return pixels
 }
 export { joinChannel, type Layer, layers, type PorterDuff, replaceChannel } from './layers.ts'
+
+/** Jimp-style squared color difference on packed 0xRRGGBBAA. May exceed one for differing alpha. */
+export function colorDiff(first: number, second: number) {
+  const a = intToRGBA(first),
+    b = intToRGBA(second)
+  const channel = (v: number) => Math.max(v * v, (v + a.a - b.a) ** 2)
+  return (channel(b.r - a.r) + channel(b.g - a.g) + channel(b.b - a.b)) / (3 * 255 * 255)
+}
+
+/** Fill the four-connected component on an existing bitmap. Mark before mutating so
+ * a scratch limit failure leaves every input byte intact. */
+export function floodFill<T extends RawPixels>(
+  pixels: T,
+  x: number,
+  y: number,
+  color: number,
+  options: { readonly tolerance?: number; readonly maxWorkingBytes?: number } = {},
+): T {
+  const data = rgbaData(pixels)
+  const { width, height, stride } = pixels
+  const { tolerance = 0, maxWorkingBytes = 16 * 1024 * 1024 } = options
+  if (
+    !Number.isInteger(x) ||
+    x < 0 ||
+    x >= width ||
+    !Number.isInteger(y) ||
+    y < 0 ||
+    y >= height ||
+    !isByte(tolerance) ||
+    !Number.isSafeInteger(maxWorkingBytes) ||
+    maxWorkingBytes < 0
+  )
+    throw invalidInput('Invalid flood fill seed, tolerance or memory limit')
+  const value = intToRGBA(color)
+  const start = y * stride + 4 * x
+  const r = Number(data[start]),
+    g = Number(data[start + 1]),
+    b = Number(data[start + 2]),
+    a = Number(data[start + 3])
+  if (!tolerance && pack(r, g, b, a) === color) return pixels
+  const area = width * height
+  const bytes = Math.ceil(area / 8)
+  const capacity = Math.min(area, Math.floor((maxWorkingBytes - bytes) / 4))
+  if (capacity < 1 || area > 0xffffffff) throw limitExceeded('Flood fill scratch limit exceeded')
+  const visited = new Uint8Array(bytes)
+  let stack = new Uint32Array(Math.min(capacity, 1024))
+  let count = 0
+  function matches(i: number) {
+    if (Number(visited[i >>> 3]) & (1 << (i & 7))) return false
+    const p = Math.floor(i / width) * stride + 4 * (i % width)
+    return (
+      Math.abs(Number(data[p]) - r) <= tolerance &&
+      Math.abs(Number(data[p + 1]) - g) <= tolerance &&
+      Math.abs(Number(data[p + 2]) - b) <= tolerance &&
+      Math.abs(Number(data[p + 3]) - a) <= tolerance
+    )
+  }
+  function push(i: number) {
+    if (count === stack.length) {
+      const next = Math.min(stack.length * 2, capacity - stack.length)
+      if (next <= count) throw limitExceeded('Flood fill span limit exceeded')
+      const larger = new Uint32Array(next)
+      larger.set(stack)
+      stack = larger
+    }
+    stack[count++] = i
+  }
+  push(y * width + x)
+  while (count) {
+    const i = Number(stack[--count])
+    if (!matches(i)) continue
+    const first = i - (i % width),
+      end = first + width
+    let j = i,
+      up = false,
+      down = false
+    while (j > first && matches(j - 1)) j--
+    for (; j < end && matches(j); j++) {
+      visited[j >>> 3] = Number(visited[j >>> 3]) | (1 << (j & 7))
+      const above = j >= width && matches(j - width),
+        below = j + width < area && matches(j + width)
+      if (above && !up) push(j - width)
+      if (below && !down) push(j + width)
+      up = above
+      down = below
+    }
+  }
+  for (let k = 0; k < bytes; k++) {
+    let bits = Number(visited[k])
+    while (bits) {
+      const i = k * 8 + 31 - Math.clz32(bits & -bits)
+      const p = Math.floor(i / width) * stride + 4 * (i % width)
+      data[p] = value.r
+      data[p + 1] = value.g
+      data[p + 2] = value.b
+      data[p + 3] = value.a
+      bits &= bits - 1
+    }
+  }
+  return pixels
+}

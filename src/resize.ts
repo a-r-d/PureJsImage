@@ -100,6 +100,25 @@ const lanczos = (distance: number, scale: number): number => {
   return Math.abs(value) < 3 ? sinc(value) * sinc(value / 3) * scale : 0
 }
 
+// Mitchell-Netravali B=C=1/3 and the interpolating Catmull-Rom B=0, C=1/2.
+const cubic = (distance: number, scale: number) => {
+  const x = Math.abs(distance * scale)
+  return (
+    scale * (x < 1 ? (1.5 * x - 2.5) * x * x + 1 : x < 2 ? -0.5 * (x - 1) * (x - 2) * (x - 2) : 0)
+  )
+}
+const mitchell = (distance: number, scale: number) => {
+  const x = Math.abs(distance * scale)
+  return (
+    (scale / 18) *
+    (x < 1 ? (21 * x - 36) * x * x + 16 : x < 2 ? ((-7 * x + 36) * x - 60) * x + 32 : 0)
+  )
+}
+const lanczos2 = (distance: number, scale: number) => {
+  const x = distance * scale
+  return Math.abs(x) < 2 ? scale * sinc(x) * sinc(x / 2) : 0
+}
+
 const appendSample = (
   sampleIndices: number[],
   sampleWeights: number[],
@@ -123,6 +142,14 @@ const calculateAxis = (
   outputSize: number,
   kernel: ResizeKernel,
 ): AxisCoefficients => {
+  const evaluate =
+    kernel === 'lanczos3'
+      ? lanczos
+      : kernel === 'lanczos2'
+        ? lanczos2
+        : kernel === 'mitchell'
+          ? mitchell
+          : cubic
   const offsets = new Uint32Array(outputSize + 1)
   const sampleIndices: number[] = []
   const sampleWeights: number[] = []
@@ -160,13 +187,13 @@ const calculateAxis = (
     }
 
     const filterScale = Math.min(1, scaledSize / sourceSize)
-    const support = 3 / filterScale
+    const support = (kernel === 'lanczos3' ? 3 : 2) / filterScale
     const first = Math.ceil(center - support)
     const last = Math.floor(center + support)
     const weightStart = sampleWeights.length
     let total = 0
     for (let source = first; source <= last; source += 1) {
-      const weight = lanczos(center - source, filterScale)
+      const weight = evaluate(center - source, filterScale)
       if (Math.abs(weight) < 1e-12) continue
       appendSample(
         sampleIndices,
@@ -1087,8 +1114,10 @@ export const boxShrinkFactor = (
   scaledSize: number,
   kernel: ResizeKernel,
 ): number => {
-  if (kernel !== 'lanczos3' || scaledSize >= sourceSize) return 1
-  const ratio = sourceSize / scaledSize
+  if (kernel === 'nearest' || kernel === 'bilinear' || scaledSize >= sourceSize) return 1
+  // Leave at least a 2x reduction for the lighter kernels so a box pass
+  // cannot replace the selected filter at powers of two.
+  const ratio = sourceSize / scaledSize / (kernel === 'lanczos3' ? 1 : 2)
   let factor = 1
   while (factor * 2 <= ratio && sourceSize % (factor * 2) === 0) factor *= 2
   return factor

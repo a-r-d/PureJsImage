@@ -18,6 +18,10 @@ coverage.
 - [x] Extended lossy WebP with a separate `ALPH` chunk
 - [x] RIFF odd-length chunk padding
 - [x] Canvas dimensions and alpha-presence metadata
+- [x] On encoded stills, `purejsimage/photo-metadata` reads standard XMP and
+  replaces or removes XMP and selected EXIF fields without pixel recompression.
+- [x] `animated: true` supports frame ranges, delay overrides and compatible
+  8-bit row filters, text and overlays on each selected composited frame.
 - [x] Animated-image detection and `ANMF` frame counting
 - [x] Animated WebP pixel decode only with `{ animated: true }` or an explicit `frame`
 - [x] Optional `limits.maxAnimationPixels` for all-frame decode and `openWebpAnimation`, counting each full canvas once

@@ -1,5 +1,3 @@
-import { grayscalePixelBlocks, modulatePixelBlocks } from '../src/color-filters.ts'
-import { createImageLibrary as nodeLibrary } from '../src/index.ts'
 import { GifWriter } from 'omggif'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
@@ -8,8 +6,10 @@ import { CodecRegistry } from '../src/codec.ts'
 import { gifCodec } from '../src/codec-entries/gif.ts'
 import { netpbmCodec } from '../src/codec-entries/netpbm.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
+import { grayscalePixelBlocks, modulatePixelBlocks } from '../src/color-filters.ts'
 import { compositePixelBlocks } from '../src/composite.ts'
 import { explainImage } from '../src/explain.ts'
+import { createImageLibrary as nodeLibrary } from '../src/index.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { builtInOperationDefinitions } from '../src/operations/index.ts'
 import {
@@ -694,7 +694,7 @@ describe('streaming composite', () => {
     expect([...PNG.sync.read(Buffer.from(converted)).data]).toEqual([128, 128, 128, 255])
   })
 
-  it('follows the LUT animation policy and supports selecting a still frame', async () => {
+  it('applies row operations to animations and selected still frames', async () => {
     const bytes = new Uint8Array(200)
     const writer = new GifWriter(bytes, 2, 1, { palette: [0xffffff, 0] })
     writer.addFrame(0, 0, 2, 1, [0, 1])
@@ -708,9 +708,8 @@ describe('streaming composite', () => {
       animated.grayscale(),
       animated.modulate(),
     ]) {
-      await expect(pipeline.gif().toUint8Array()).rejects.toMatchObject({
-        code: 'UNSUPPORTED_OPERATION',
-      })
+      const encoded = await pipeline.gif().toUint8Array()
+      expect((await (await images.open(encoded)).metadata()).frames).toBe(2)
     }
     const frame = await images.open(gif, { frame: 1 })
     const output = PNG.sync.read(

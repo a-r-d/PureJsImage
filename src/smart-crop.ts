@@ -29,7 +29,7 @@ export interface SmartCropOptions extends AbortOptions {
   readonly width: number
   readonly height: number
   /** Attention scores the oriented preview. Explicit positions skip the preview. */
-  readonly position?: ResizePosition | 'attention'
+  readonly position?: ResizePosition | 'attention' | 'entropy'
 }
 
 export interface TrimOptions extends AbortOptions {
@@ -115,6 +115,53 @@ const attentionOffset = (
   return Math.round((offset * (size - extent)) / steps)
 }
 
+// Slide a fixed-width luma histogram along the long axis of the bounded preview.
+function entropyOffset(
+  preview: Float32Array,
+  w: number,
+  h: number,
+  horizontal: boolean,
+  extent: number,
+  size: number,
+) {
+  const length = horizontal ? w : h
+  const span = Math.max(1, Math.round((length * extent) / size))
+  const steps = length - span
+  if (!steps) return Math.round((size - extent) / 2)
+  const bins = new Uint16Array(256)
+  const update = (axis: number, delta: number) => {
+    const stride = horizontal ? w : 1
+    for (let i = horizontal ? axis : axis * w, j = 0; j < (horizontal ? h : w); j++, i += stride) {
+      const p = i * 3
+      const v = Math.round(
+        0.2126 * Number(preview[p]) +
+          0.7152 * Number(preview[p + 1]) +
+          0.0722 * Number(preview[p + 2]),
+      )
+      bins[v] = Number(bins[v]) + delta
+    }
+  }
+  for (let i = 0; i < span; i++) update(i, 1)
+  let best = Infinity,
+    offset = 0
+  for (let i = 0; i <= steps; i++) {
+    if (i) {
+      update(i - 1, -1)
+      update(i + span - 1, 1)
+    }
+    let cost = 0
+    for (const count of bins) if (count) cost += count * Math.log2(count)
+    if (
+      cost < best - 1e-8 ||
+      (Math.abs(cost - best) < 1e-8 && Math.abs(2 * i - steps) < Math.abs(2 * offset - steps))
+    ) {
+      best = cost
+      offset = i
+    }
+  }
+  return Math.round((offset * (size - extent)) / steps)
+}
+
 const inspect = async <Input, Output extends Uint8Array>(
   image: Image<Input, Output>,
   options: SmartCropOptions | TrimOptions,
@@ -145,10 +192,13 @@ const inspect = async <Input, Output extends Uint8Array>(
       region.width = Math.min(width, Math.max(1, Math.round(height * aspect)))
       region.height = Math.min(height, Math.max(1, Math.round(width / aspect)))
       if (
-        (options.position && options.position !== 'attention') ||
+        (options.position && options.position !== 'attention' && options.position !== 'entropy') ||
         (width === region.width && height === region.height)
       ) {
-        const position = options.position === 'attention' ? 'center' : options.position
+        const position =
+          options.position === 'attention' || options.position === 'entropy'
+            ? 'center'
+            : options.position
         region.x = positionOffset(width, region.width, position, true)
         region.y = positionOffset(height, region.height, position, false)
         return { region: sourceRect(region, width, height, orientation), empty: false }
@@ -252,8 +302,9 @@ const inspect = async <Input, Output extends Uint8Array>(
           oriented[(y * dw + x) * 3 + c] = (preview[index + c] ?? 0) / (preview[index + 3] || 1)
       }
     const horizontal = region.width < width
-    if (horizontal) region.x = attentionOffset(oriented, dw, dh, true, region.width, width)
-    else region.y = attentionOffset(oriented, dw, dh, false, region.height, height)
+    const score = options.position === 'entropy' ? entropyOffset : attentionOffset
+    if (horizontal) region.x = score(oriented, dw, dh, true, region.width, width)
+    else region.y = score(oriented, dw, dh, false, region.height, height)
     return { region: sourceRect(region, width, height, orientation), empty: false }
   })
 }
@@ -268,12 +319,12 @@ export async function smartCrop<Input, Output extends Uint8Array>(
   const validated = createResizeOperation({
     width,
     height,
-    ...(position !== 'attention' && { position }),
+    ...(position !== 'attention' && position !== 'entropy' && { position }),
   })
   const { region } = await inspect(image, {
     width,
     height,
-    position: validated.position ?? 'attention',
+    position: validated.position ?? position,
     ...(options.signal && { signal: options.signal }),
   })
   return { region, image: image.crop(region).autoOrient().resize({ width, height, fit: 'fill' }) }
@@ -300,6 +351,7 @@ export interface BackgroundTrimOptions extends AbortOptions {
   readonly threshold?: number
   /** Keep this many extra pixels on each edge, clipped to the canvas. */
   readonly padding?: number
+  readonly preserve?: readonly ('top' | 'bottom' | 'left' | 'right')[]
 }
 
 /** Measure the current still pipeline and return a lazy crop in those coordinates.
@@ -311,6 +363,14 @@ export async function trim<Input, Output extends Uint8Array>(
   if (!options || typeof options !== 'object' || Array.isArray(options))
     throw invalidInput('Expected trim options')
   const { background, threshold = 0, padding = 0, signal } = options
+  const preserve = options.preserve ?? []
+  if (
+    !Array.isArray(preserve) ||
+    preserve.length > 4 ||
+    preserve.some((s) => !['top', 'bottom', 'left', 'right'].includes(s))
+  )
+    throw invalidInput('Invalid preserved edges')
+  const sides = new Set(preserve)
   validBackground(background)
   if (!Number.isInteger(threshold) || threshold < 0 || threshold > 255)
     throw invalidInput('Trim threshold must be an integer from 0 to 255')
@@ -341,6 +401,17 @@ export async function trim<Input, Output extends Uint8Array>(
         }
       }
       measured = scan.result()
+      const r = measured.region
+      if (sides.has('left')) {
+        r.width += r.x
+        r.x = 0
+      }
+      if (sides.has('top')) {
+        r.height += r.y
+        r.y = 0
+      }
+      if (sides.has('right')) r.width = width - r.x
+      if (sides.has('bottom')) r.height = height - r.y
     },
   )
   if (!measured) throw invalidInput('Missing trim measurements')

@@ -1,7 +1,8 @@
+import { animationOptions } from '../animation-options.ts'
 import type { ImageCodec, ImageMetadata } from '../codec.ts'
 import { invalidInput, truncatedInput } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
-import { type ImageSource, SourceReader, readExactly } from '../source.ts'
+import { type ImageSource, readExactly, SourceReader } from '../source.ts'
 import { ascii, uint16LittleEndian } from './helpers.ts'
 
 export const isGif = (header: Uint8Array): boolean => {
@@ -21,6 +22,7 @@ const skipSubBlocks = async (reader: SourceReader): Promise<void> => {
 }
 
 export const gifCodec: ImageCodec = {
+  animationOptions,
   format: 'gif',
   mimeTypes: ['image/gif'],
   minimumBytes: 6,

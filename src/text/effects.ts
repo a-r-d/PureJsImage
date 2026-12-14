@@ -14,7 +14,10 @@ export function textEffects(
   width: number,
   height: number,
   format: PixelFormat,
-  style: Pick<TextOptions, 'stroke' | 'shadow' | 'blend'> & { opacity: number; color: number },
+  style: Pick<TextOptions, 'stroke' | 'shadow' | 'blend' | 'gradient'> & {
+    opacity: number
+    color: number
+  },
   budget: WorkBudget,
   limits: ImageLimits,
 ): RowFilterPlan | undefined {
@@ -68,6 +71,7 @@ export function textEffects(
           rgba[i * 4 + 2] = color[2]
           rgba[i * 4 + 3] = alpha
         }
+        if (kind === 'fill') style.gradient?.paint(rgba, x0, y)
         blend(data, offset + x0 * channels, rgba, (opacity * color[3]) / 255, channels, 4)
       }
       paint(shade, 'shadow')

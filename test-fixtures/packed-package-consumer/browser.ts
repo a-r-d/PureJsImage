@@ -17,6 +17,7 @@ import { affine, border, displace, extend, fisheye, skew } from 'purejsimage/geo
 import { jpegMetadataSink, writeJpegMetadata } from 'purejsimage/jpeg-metadata'
 import { createOperationRegistry, createValueTypeRegistry } from 'purejsimage/operations'
 import { toBase64, toDataURL } from 'purejsimage/output'
+import { readXmp, writePhotoMetadata } from 'purejsimage/photo-metadata'
 import { createPlaceholder } from 'purejsimage/placeholder'
 import {
   circle,
@@ -44,6 +45,8 @@ export const browserSurface = {
   rectangle,
   cssColor,
   dropShadow,
+  readXmp,
+  writePhotoMetadata,
   jpegMetadataSink,
   writeJpegMetadata,
   layers,

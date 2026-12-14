@@ -5,6 +5,7 @@ import {
   type ImageResizeAccelerator,
   resolveLibraryRegistration,
 } from './accelerator.ts'
+import type { AnimationSelection } from './animation-options.ts'
 import { CodecRegistry, type ImageCodec, type ImageMetadata } from './codec.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
@@ -134,9 +135,13 @@ export interface ImageOpenOptions extends AbortOptions {
   readonly frame?: number
   /**
    * Process every frame of an APNG, GIF or WebP and write an APNG, GIF or WebP. Crop, resize, rotate,
-   * flip and flop apply to each frame. Formats without animation support decode as usual.
+   * flip, flop and compatible row operations apply to each frame. Formats without animation support decode as usual.
    */
   readonly animated?: boolean
+  /** Zero-based starting frame and optional number of output frames. Requires animated: true. */
+  readonly frameRange?: { readonly start: number; readonly count?: number }
+  /** Override all delays or supply one delay per selected frame in milliseconds. */
+  readonly delayMs?: number | readonly number[]
   readonly resolutionLevel?: number
   readonly tolerantDecoding?: boolean
   readonly alphaChannel?: number
@@ -188,6 +193,7 @@ interface ImageContext<Input, Output extends Uint8Array> {
   readonly registry: CodecRegistry
   readonly limits: Readonly<ImageLimits>
   readonly frame: number | undefined
+  readonly animation?: AnimationSelection
   readonly outputMode: 'pixels' | 'animation' | 'coefficients'
   readonly resolutionLevel: number | undefined
   readonly tolerantDecoding: boolean
@@ -297,6 +303,12 @@ export class Image<Input, Output extends Uint8Array> {
     throwIfAborted(options.signal)
     const source = await platform.createImageSource(input, limits, options)
     const codec = await withSourceSession(source, () => registry.detect(source, options))
+    let animation: AnimationSelection | undefined
+    if (options.frameRange !== undefined || options.delayMs !== undefined) {
+      if (!codec.animationOptions)
+        throw unsupportedOperation('Frame controls require GIF, PNG or WebP')
+      animation = codec.animationOptions(options, limits.maxFrames)
+    }
     if (frame !== undefined && frame !== 0 && codec.selection?.frames !== true) {
       throw unsupportedOperation(
         'Only frame 0 can be selected; later frame selection is unsupported',
@@ -315,6 +327,7 @@ export class Image<Input, Output extends Uint8Array> {
       codec,
       ...(threads > 1 ? { threads } : {}),
       frame,
+      ...(animation && { animation }),
       outputMode:
         animated === true && codec.createAnimationDecoder !== undefined ? 'animation' : 'pixels',
       resolutionLevel,
@@ -348,7 +361,9 @@ export class Image<Input, Output extends Uint8Array> {
     const sourceMetadata = await metadataPromise
     throwIfAborted(signal)
     return metadataPlanners[context.outputMode](
-      sourceMetadata,
+      context.animation
+        ? { ...sourceMetadata, frames: context.animation.frames(sourceMetadata.frames ?? 1) }
+        : sourceMetadata,
       this.#operations,
       context.limits,
       context,
