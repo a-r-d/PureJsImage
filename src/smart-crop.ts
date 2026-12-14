@@ -6,7 +6,14 @@ import { orientationValue } from './executor.ts'
 import type { Image } from './image-core.ts'
 import { validateImageDimensions } from './limits.ts'
 import type { CropOptions, ResizePosition } from './pipeline.ts'
-import { createResizeOperation, metadataSelection } from './pipeline.ts'
+import {
+  type Background,
+  createResizeOperation,
+  metadataSelection,
+  parseBackground,
+  readPixels,
+  validBackground,
+} from './pipeline.ts'
 import {
   isByteColorFormat,
   normalizedPixelFormat,
@@ -16,6 +23,7 @@ import {
 } from './pixel.ts'
 import { positionOffset } from './resize.ts'
 import { bindImageSourceSignal, withSourceSession } from './source.ts'
+import { trimScanner } from './trim-bounds.ts'
 
 export interface SmartCropOptions extends AbortOptions {
   readonly width: number
@@ -283,4 +291,59 @@ export async function trimTransparent<Input, Output extends Uint8Array>(
     ...(options.signal && { signal: options.signal }),
   })
   return { region, empty, image: image.crop(region).autoOrient() }
+}
+
+export interface BackgroundTrimOptions extends AbortOptions {
+  /** Omit to sample the top left pixel of the current image. */
+  readonly background?: Background
+  /** Inclusive tolerance in alpha and premultiplied color bytes. Default zero. */
+  readonly threshold?: number
+  /** Keep this many extra pixels on each edge, clipped to the canvas. */
+  readonly padding?: number
+}
+
+/** Measure the current still pipeline and return a lazy crop in those coordinates.
+ * An entirely matching image keeps its dimensions and sets empty to true. */
+export async function trim<Input, Output extends Uint8Array>(
+  image: Image<Input, Output>,
+  options: Readonly<BackgroundTrimOptions> = {},
+) {
+  if (!options || typeof options !== 'object' || Array.isArray(options))
+    throw invalidInput('Expected trim options')
+  const { background, threshold = 0, padding = 0, signal } = options
+  validBackground(background)
+  if (!Number.isInteger(threshold) || threshold < 0 || threshold > 255)
+    throw invalidInput('Trim threshold must be an integer from 0 to 255')
+  if (!Number.isSafeInteger(padding) || padding < 0)
+    throw invalidInput('Expected a nonnegative integer padding')
+  const color = background === undefined ? undefined : Uint8Array.from(parseBackground(background))
+  let measured: { region: CropOptions; empty: boolean } | undefined
+  await image[readPixels](
+    signal ? { signal } : {},
+    async (blocks, width, height, format, limits, _options, semantics, depths) => {
+      if (
+        !isByteColorFormat(format) ||
+        depths?.some((d) => d !== 8) ||
+        semantics?.alpha === 'premultiplied'
+      )
+        throw unsupportedOperation('Trim requires full-range gray8, rgb8 or straight rgba8 pixels')
+      const step = format === 'gray8' ? 1 : format === 'rgb8' ? 3 : 4
+      validateImageDimensions(width, height, 1, limits, step)
+      const scan = trimScanner(width, height, step, threshold, padding, color)
+      for await (const block of orderedPixelBlocks(blocks, width, height, format, signal)) {
+        try {
+          for (let y = 0; y < block.height; y++) {
+            throwIfAborted(signal)
+            scan.row(block.data, y * block.stride, y + block.y)
+          }
+        } finally {
+          block.release?.()
+        }
+      }
+      measured = scan.result()
+    },
+  )
+  if (!measured) throw invalidInput('Missing trim measurements')
+  const { region, empty } = measured
+  return { image: empty ? image : image.crop(region), region, empty }
 }

@@ -413,6 +413,9 @@ export interface TiffEncodeOptions {
 }
 
 export interface ImageWarp {
+  readonly ensureAlpha?: boolean
+  readonly extraWidth?: number
+  readonly extraHeight?: number
   readonly width?: number
   readonly height?: number
   plan(
@@ -429,6 +432,13 @@ export interface ImageWarp {
   }
 }
 
+export function warpSize(warp: ImageWarp, width: number, height: number) {
+  return {
+    width: warp.width ?? width + (warp.extraWidth ?? 0),
+    height: warp.height ?? height + (warp.extraHeight ?? 0),
+  }
+}
+
 export type PipelineOperation =
   | { readonly type: 'warp'; readonly warp: ImageWarp }
   | { readonly type: 'autoOrient' }
@@ -440,7 +450,11 @@ export type PipelineOperation =
   | ({ readonly type: 'crop' } & Readonly<CropOptions>)
   | ({ readonly type: 'resize' } & Readonly<ResizeOptions>)
   | { readonly type: 'window'; readonly options: Readonly<WindowOptions> }
-  | { readonly type: 'convertPixelFormat'; readonly options: Readonly<ConvertPixelFormatOptions> }
+  | {
+      readonly type: 'convertPixelFormat'
+      readonly byteAlpha?: boolean
+      readonly options: Readonly<ConvertPixelFormatOptions>
+    }
   | {
       readonly type: 'composite'
       readonly overlay: Uint8Array
@@ -450,6 +464,7 @@ export type PipelineOperation =
   | PreparedLayer
   | { readonly type: 'text'; readonly render: RowRenderer }
   | { readonly type: 'grayscale' }
+  | { readonly type: 'extractChannel'; readonly channel: number }
   | { readonly type: 'blur'; readonly options: Readonly<Required<BlurOptions>> }
   | { readonly type: 'modulate'; readonly options: Readonly<Required<ModulateOptions>> }
   | { readonly type: 'sharpen'; readonly options: Readonly<Required<SharpenOptions>> }
@@ -526,9 +541,20 @@ const positiveDimension = (name: string, value: number | undefined): void => {
   }
 }
 
-const validBackground = (background: Background | undefined): void => {
+export const parseBackground = (
+  background: ResizeOptions['background'],
+): readonly [number, number, number, number] => {
+  if (background === undefined || background === 'transparent') return [0, 0, 0, 0]
+  const red = Number.parseInt(background.slice(1, 3), 16)
+  const green = Number.parseInt(background.slice(3, 5), 16)
+  const blue = Number.parseInt(background.slice(5, 7), 16)
+  const alpha = background.length === 9 ? Number.parseInt(background.slice(7, 9), 16) : 255
+  return [red, green, blue, alpha]
+}
+
+export const validBackground = (background: Background | undefined): void => {
   if (background === undefined || background === 'transparent') return
-  if (!/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(background)) {
+  if (typeof background !== 'string' || !/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(background)) {
     throw invalidInput('Background must be transparent, #RRGGBB, or #RRGGBBAA')
   }
 }
@@ -565,10 +591,12 @@ export const createWindowOperation = (options: WindowOptions): PipelineOperation
 }
 export const createConvertPixelFormatOperation = (
   options: ConvertPixelFormatOptions,
+  byteAlpha = false,
 ): PipelineOperation => {
   validateConvertPixelFormatOptions(options)
   return Object.freeze({
     type: 'convertPixelFormat',
+    ...(byteAlpha && { byteAlpha }),
     options: Object.freeze({
       ...options,
       ...(options.range === undefined ? {} : { range: Object.freeze({ ...options.range }) }),
@@ -652,7 +680,15 @@ export const createModulateOperation = (options: ModulateOptions = {}): Pipeline
   })
 }
 
-const rowFilterTypes = ['blur', 'sharpen', 'modulate', 'grayscale', 'composite', 'text'] as const
+const rowFilterTypes = [
+  'blur',
+  'sharpen',
+  'modulate',
+  'grayscale',
+  'extractChannel',
+  'composite',
+  'text',
+] as const
 export type RowFilterOperation = Extract<
   PipelineOperation,
   { type: (typeof rowFilterTypes)[number] | ImageFilter['type'] }
@@ -720,37 +756,30 @@ export const rotationDimensions = (
 export const createResizeOperation = (
   options: ResizeOptions,
 ): Extract<PipelineOperation, { type: 'resize' }> => {
-  positiveDimension('Resize width', options.width)
-  positiveDimension('Resize height', options.height)
+  const { width, height, kernel, colorSpace, position, background } = options
+  positiveDimension('Resize width', width)
+  positiveDimension('Resize height', height)
   if (
-    options.kernel !== undefined &&
-    options.kernel !== 'nearest' &&
-    options.kernel !== 'bilinear' &&
-    options.kernel !== 'lanczos3'
+    kernel !== undefined &&
+    kernel !== 'nearest' &&
+    kernel !== 'bilinear' &&
+    kernel !== 'lanczos3'
   ) {
     throw invalidInput('Resize kernel must be nearest, bilinear, or lanczos3')
   }
-  if (
-    options.colorSpace !== undefined &&
-    options.colorSpace !== 'encoded' &&
-    options.colorSpace !== 'linear-light'
-  ) {
+  if (colorSpace !== undefined && colorSpace !== 'encoded' && colorSpace !== 'linear-light') {
     throw invalidInput('Resize colorSpace must be encoded or linear-light')
   }
-  if (options.width === undefined && options.height === undefined) {
+  if (width === undefined && height === undefined) {
     throw invalidInput('Resize requires a width or height')
   }
-  if (
-    (options.fit || options.position || options.background) &&
-    (!options.width || !options.height)
-  ) {
+  if ((options.fit || position || background) && (!width || !height)) {
     throw invalidInput('Resize fit, position, and background require both width and height')
   }
-  const { position, fit = 'cover' } = options
-  if (options.background && fit !== 'contain')
-    throw invalidInput('Resize background requires contain')
+  const { fit = 'cover' } = options
+  if (background && fit !== 'contain') throw invalidInput('Resize background requires contain')
   if (position !== undefined) {
-    if (!options.width || !options.height || (fit !== 'cover' && fit !== 'contain'))
+    if (!width || !height || (fit !== 'cover' && fit !== 'contain'))
       throw invalidInput('Position requires cover or contain')
     if (typeof position === 'string') {
       if (!compositeGravities.includes(position)) throw invalidInput('Invalid resize gravity')
@@ -773,7 +802,7 @@ export const createResizeOperation = (
       })
     }
   }
-  validBackground(options.background)
+  validBackground(background)
   return Object.freeze({ type: 'resize', ...options })
 }
 
@@ -841,49 +870,43 @@ export const createJpegEncodeOperation = (
 }
 
 export const createJpegXlEncodeOperation = (options: JpegXlEncodeOptions): PipelineOperation => {
+  const { maxWorkingBytes, maxOutputBytes, mode, effort, progressive, distance, codestreamLevel } =
+    options
   if (
-    options.maxWorkingBytes !== undefined &&
-    (!Number.isSafeInteger(options.maxWorkingBytes) || options.maxWorkingBytes < 1)
+    maxWorkingBytes !== undefined &&
+    (!Number.isSafeInteger(maxWorkingBytes) || maxWorkingBytes < 1)
   )
     throw invalidInput('JPEG XL maxWorkingBytes must be a positive safe integer')
   if (
-    options.maxOutputBytes !== undefined &&
-    (!Number.isSafeInteger(options.maxOutputBytes) ||
-      options.maxOutputBytes < 1 ||
-      options.maxOutputBytes > 134_217_728)
+    maxOutputBytes !== undefined &&
+    (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > 134_217_728)
   )
     throw invalidInput('JPEG XL maxOutputBytes must be a positive integer at most 134217728')
-  if (options.mode !== undefined && options.mode !== 'lossless' && options.mode !== 'lossy') {
+  if (mode !== undefined && mode !== 'lossless' && mode !== 'lossy') {
     throw invalidInput('JPEG XL mode must be lossless or lossy')
   }
-  if (
-    options.progressive !== undefined &&
-    (typeof options.progressive !== 'boolean' || options.mode !== 'lossy')
-  )
+  if (progressive !== undefined && (typeof progressive !== 'boolean' || mode !== 'lossy'))
     throw invalidInput('JPEG XL progressive requires a boolean and mode: lossy')
-  if (options.distance !== undefined && options.mode !== 'lossy')
+  if (distance !== undefined && mode !== 'lossy')
     throw invalidInput('JPEG XL distance requires mode: lossy')
-  if (
-    options.distance !== undefined &&
-    (!Number.isFinite(options.distance) || options.distance < 0.25 || options.distance > 25)
-  )
+  if (distance !== undefined && (!Number.isFinite(distance) || distance < 0.25 || distance > 25))
     throw invalidInput('JPEG XL lossy distance must be between 0.25 and 25')
   if (
-    options.effort !== undefined &&
-    options.effort !== 1 &&
-    options.effort !== 3 &&
-    options.effort !== 5 &&
-    options.effort !== 7 &&
-    options.effort !== 9
+    effort !== undefined &&
+    effort !== 1 &&
+    effort !== 3 &&
+    effort !== 5 &&
+    effort !== 7 &&
+    effort !== 9
   ) {
     throw invalidInput('JPEG XL effort must be 1, 3, 5, 7, or 9')
   }
   optionalBoolean('JPEG XL container', options.container)
   if (
-    options.codestreamLevel !== undefined &&
-    options.codestreamLevel !== 'auto' &&
-    options.codestreamLevel !== 5 &&
-    options.codestreamLevel !== 10
+    codestreamLevel !== undefined &&
+    codestreamLevel !== 'auto' &&
+    codestreamLevel !== 5 &&
+    codestreamLevel !== 10
   ) {
     throw invalidInput('JPEG XL codestreamLevel must be auto, 5, or 10')
   }
@@ -982,30 +1005,31 @@ export const createQoiEncodeOperation = (options: QoiEncodeOptions): PipelineOpe
 }
 
 export const createNetpbmEncodeOperation = (options: NetpbmEncodeOptions): PipelineOperation => {
+  const { format, bitDepth, endian, scale } = options
   if (
-    options.format !== undefined &&
-    options.format !== 'pbm' &&
-    options.format !== 'pgm' &&
-    options.format !== 'ppm' &&
-    options.format !== 'pam' &&
-    options.format !== 'pfm'
+    format !== undefined &&
+    format !== 'pbm' &&
+    format !== 'pgm' &&
+    format !== 'ppm' &&
+    format !== 'pam' &&
+    format !== 'pfm'
   ) {
     throw invalidInput('Netpbm format must be pbm, pgm, ppm, pam, or pfm')
   }
   optionalBoolean('Netpbm ascii', options.ascii)
-  if (options.bitDepth !== undefined && options.bitDepth !== 8 && options.bitDepth !== 16) {
+  if (bitDepth !== undefined && bitDepth !== 8 && bitDepth !== 16) {
     throw invalidInput('Netpbm bitDepth must be 8 or 16')
   }
-  if (options.endian !== undefined && options.endian !== 'little' && options.endian !== 'big') {
+  if (endian !== undefined && endian !== 'little' && endian !== 'big') {
     throw invalidInput('PFM endian must be little or big')
   }
-  if (options.scale !== undefined && (!Number.isFinite(options.scale) || options.scale <= 0)) {
+  if (scale !== undefined && (!Number.isFinite(scale) || scale <= 0)) {
     throw invalidInput('PFM scale must be finite and greater than zero')
   }
-  if (options.format === 'pam' && options.ascii === true) {
+  if (format === 'pam' && options.ascii === true) {
     throw invalidInput('PAM does not have an ASCII encoding')
   }
-  if (options.format === 'pfm' && (options.ascii !== undefined || options.bitDepth !== undefined)) {
+  if (format === 'pfm' && (options.ascii !== undefined || bitDepth !== undefined)) {
     throw invalidInput('PFM does not use ascii or bitDepth options')
   }
   return encodeOperation('netpbm', options)
@@ -1018,39 +1042,35 @@ export const createTgaEncodeOperation = (options: TgaEncodeOptions): PipelineOpe
 }
 
 export const createTiffEncodeOperation = (options: TiffEncodeOptions): PipelineOperation => {
+  const { layout, format, rowsPerStrip, tileWidth, tileHeight } = options
   if (options.compression !== undefined && options.compression !== 'deflate') {
     throw invalidInput('TIFF compression must be deflate')
   }
   if (options.predictor !== undefined && options.predictor !== 'horizontal') {
     throw invalidInput('TIFF predictor must be horizontal')
   }
-  if (options.layout !== undefined && options.layout !== 'strips' && options.layout !== 'tiles') {
+  if (layout !== undefined && layout !== 'strips' && layout !== 'tiles') {
     throw invalidInput('TIFF layout must be strips or tiles')
   }
-  if (
-    options.format !== undefined &&
-    options.format !== 'classic' &&
-    options.format !== 'bigtiff' &&
-    options.format !== 'auto'
-  ) {
+  if (format !== undefined && format !== 'classic' && format !== 'bigtiff' && format !== 'auto') {
     throw invalidInput('TIFF format must be classic, bigtiff, or auto')
   }
   for (const [label, value] of [
-    ['rowsPerStrip', options.rowsPerStrip],
-    ['tileWidth', options.tileWidth],
-    ['tileHeight', options.tileHeight],
+    ['rowsPerStrip', rowsPerStrip],
+    ['tileWidth', tileWidth],
+    ['tileHeight', tileHeight],
   ] as const) {
     if (value !== undefined && (!Number.isSafeInteger(value) || value < 1)) {
       throw invalidInput(`TIFF ${label} must be a positive safe integer`)
     }
   }
-  if (options.layout === 'tiles' && options.rowsPerStrip !== undefined) {
+  if (layout === 'tiles' && rowsPerStrip !== undefined) {
     throw invalidInput('TIFF rowsPerStrip requires layout: strips')
   }
   if (
-    options.layout === 'tiles' &&
-    ((options.tileWidth !== undefined && options.tileWidth % 16 !== 0) ||
-      (options.tileHeight !== undefined && options.tileHeight % 16 !== 0))
+    layout === 'tiles' &&
+    ((tileWidth !== undefined && tileWidth % 16 !== 0) ||
+      (tileHeight !== undefined && tileHeight % 16 !== 0))
   ) {
     throw invalidInput('TIFF tile dimensions must be multiples of 16')
   }
@@ -1063,23 +1083,22 @@ export const calculateResizeDimensions = (
   height: number,
   options: ResizeOptions,
 ): { width: number; height: number } => {
-  if (options.width !== undefined && options.height === undefined) {
-    const scale = options.width / width
-    if (options.withoutEnlargement && scale > 1) return { width, height }
-    return { width: options.width, height: Math.max(1, Math.round(height * scale)) }
+  const { width: targetWidth, height: targetHeight, fit = 'cover', withoutEnlargement } = options
+  if (targetWidth !== undefined && targetHeight === undefined) {
+    const scale = targetWidth / width
+    if (withoutEnlargement && scale > 1) return { width, height }
+    return { width: targetWidth, height: Math.max(1, Math.round(height * scale)) }
   }
-  if (options.height !== undefined && options.width === undefined) {
-    const scale = options.height / height
-    if (options.withoutEnlargement && scale > 1) return { width, height }
-    return { width: Math.max(1, Math.round(width * scale)), height: options.height }
+  if (targetHeight !== undefined && targetWidth === undefined) {
+    const scale = targetHeight / height
+    if (withoutEnlargement && scale > 1) return { width, height }
+    return { width: Math.max(1, Math.round(width * scale)), height: targetHeight }
   }
 
-  const targetWidth = options.width
-  const targetHeight = options.height
   if (targetWidth === undefined || targetHeight === undefined) {
     throw invalidInput('Resize requires a width or height')
   }
-  const fit = options.fit ?? 'cover'
+
   if (fit === 'contain' || fit === 'cover' || fit === 'fill') {
     return { width: targetWidth, height: targetHeight }
   }
@@ -1088,7 +1107,7 @@ export const calculateResizeDimensions = (
     fit === 'inside'
       ? Math.min(targetWidth / width, targetHeight / height)
       : Math.max(targetWidth / width, targetHeight / height)
-  const boundedScale = options.withoutEnlargement ? Math.min(1, scale) : scale
+  const boundedScale = withoutEnlargement ? Math.min(1, scale) : scale
   return {
     width: Math.max(1, Math.round(width * boundedScale)),
     height: Math.max(1, Math.round(height * boundedScale)),
@@ -1147,8 +1166,14 @@ export const planMetadata = (
       }
       continue
     }
-    if (type === 'convertPixelFormat' || type === 'grayscale' || type === 'lut') {
-      const format = type === 'grayscale' ? 'gray8' : operation.options.format
+    if (
+      type === 'convertPixelFormat' ||
+      type === 'grayscale' ||
+      type === 'extractChannel' ||
+      type === 'lut'
+    ) {
+      const format =
+        type === 'grayscale' || type === 'extractChannel' ? 'gray8' : operation.options.format
       const gray = format.startsWith('gray')
       const hasAlpha = format.startsWith('rgba')
       const floating = format.endsWith('f32')
@@ -1181,7 +1206,7 @@ export const planMetadata = (
     }
 
     if (type === 'warp') {
-      const { width = metadata.width, height = metadata.height } = operation.warp
+      const { width, height } = warpSize(operation.warp, metadata.width, metadata.height)
       validateImageDimensions(width, height, metadata.frames ?? 1, limits)
       const { intrinsicWidth: _width, intrinsicHeight: _height, ...canvas } = metadata
       metadata = { ...canvas, width, height }
@@ -1229,8 +1254,8 @@ export const planMetadata = (
 
     if (type !== 'encode') continue
     const { format } = operation
-    if (format === 'gif') {
-      metadata = { ...metadata, format, mimeType: 'image/gif', bitDepth: 8 }
+    if (format === 'gif' || format === 'tiff') {
+      metadata = { ...metadata, format, mimeType: `image/${format}`, bitDepth: 8 }
       continue
     }
 
@@ -1257,16 +1282,6 @@ export const planMetadata = (
         mimeType: 'image/bmp',
         hasAlpha,
         bitDepth: hasAlpha ? 32 : 24,
-      }
-      continue
-    }
-
-    if (format === 'tiff') {
-      metadata = {
-        ...metadata,
-        format,
-        mimeType: 'image/tiff',
-        bitDepth: 8,
       }
       continue
     }

@@ -8,7 +8,7 @@ import {
 import { invalidInput, unsupportedOperation } from './errors.ts'
 import { type ImageLimits, validateImageDimensions } from './limits.ts'
 import { orderedPixelBlocks, type PixelBlock, type PixelFormat, pixelStorage } from './pixel.ts'
-import { swapSampleBytes } from './raw-input.ts'
+import { swapSampleBytes } from './sample-bytes.ts'
 
 export type RawPixels = {
   readonly width: number

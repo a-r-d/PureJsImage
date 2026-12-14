@@ -7,6 +7,7 @@ import {
   normalizedRotation,
   type PipelineOperation,
   rotationDimensions,
+  warpSize,
 } from './pipeline.ts'
 import {
   isByteColorFormat,
@@ -68,7 +69,9 @@ const transformAcceptsPixelFormat = (
     return true
   }
   if (type === 'window') return format.startsWith('gray')
-  if (type === 'convertPixelFormat') return true
+  if (type === 'convertPixelFormat') return !operation.byteAlpha || isByteColorFormat(format)
+  if (type === 'extractChannel')
+    return isByteColorFormat(format) && operation.channel < pixelStorage(format).channels
   if (type === 'lut') {
     return format === 'gray8' || (format === 'rgba8' && operation.options.format === 'rgba8')
   }
@@ -161,7 +164,11 @@ export const describePrecisionExecution = (options: {
       continue
     }
     checkTransformPixelFormat(operation, format)
-    if (type === 'warp' || isRowFilter(operation)) {
+    if (
+      type === 'warp' ||
+      isRowFilter(operation) ||
+      (type === 'convertPixelFormat' && operation.byteAlpha)
+    ) {
       if ('checkFormat' in operation) operation.checkFormat?.(format)
       if (semantics?.alpha === 'premultiplied') {
         throw unsupportedOperation(`${type} requires straight alpha`)
@@ -175,8 +182,7 @@ export const describePrecisionExecution = (options: {
     const inputFormat = format
     const inputSemantics = semantics
     if (type === 'warp') {
-      width = operation.warp.width ?? width
-      height = operation.warp.height ?? height
+      ;({ width, height } = warpSize(operation.warp, width, height))
     } else if (type === 'crop') {
       width = operation.width
       height = operation.height
@@ -199,9 +205,9 @@ export const describePrecisionExecution = (options: {
       format = normalizedPixelFormat(format)
       sampleDepths = undefined
     }
-    if (type === 'convertPixelFormat' || type === 'grayscale') {
+    if (type === 'convertPixelFormat' || type === 'grayscale' || type === 'extractChannel') {
       sampleDepths = undefined
-      format = type === 'grayscale' ? 'gray8' : operation.options.format
+      format = type === 'convertPixelFormat' ? operation.options.format : 'gray8'
       semantics = convertedPixelColorSemantics(semantics, format)
     }
     if (type === 'lut') {
@@ -237,7 +243,8 @@ export const describePrecisionExecution = (options: {
         memoryClass,
         type === 'window' && inputFormat !== format
           ? 'Caller-requested window maps native samples to display bytes'
-          : (type === 'convertPixelFormat' || type === 'grayscale') && inputFormat !== format
+          : (type === 'convertPixelFormat' || type === 'grayscale' || type === 'extractChannel') &&
+              inputFormat !== format
             ? `Caller requested ${inputFormat} to ${format} conversion`
             : undefined,
       ),
@@ -300,6 +307,7 @@ export const negotiateEncoderOptions = (
     (op) =>
       op.type === 'convertPixelFormat' ||
       op.type === 'grayscale' ||
+      op.type === 'extractChannel' ||
       op.type === 'window' ||
       op.type === 'lut',
   )

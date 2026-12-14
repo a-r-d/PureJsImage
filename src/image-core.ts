@@ -13,6 +13,7 @@ import type { ImageLimitOptions, ImageLimits } from './limits.ts'
 import { resolveLimits } from './limits.ts'
 import type {
   AvifEncodeOptions,
+  Background,
   BlurOptions,
   BmpEncodeOptions,
   CompositeLayer,
@@ -73,6 +74,7 @@ import {
   type ExifSelector,
   filterTypes,
   metadataSelection,
+  parseBackground,
   planJpegCoefficients,
   planMetadata,
   prepareOverlay,
@@ -80,17 +82,35 @@ import {
   readPixels,
   selectJpegCredits,
   validateJpegCoefficientOptions,
+  validBackground,
 } from './pipeline.ts'
 import { type RawData, type RawInputOptions, rawInput } from './raw-input.ts'
 import type { RawOutput, RawPixels } from './raw-output.ts'
 import type { CollectedOutput, ImageRuntime } from './runtime.ts'
 import type { ImageSink } from './sink.ts'
-import { bindImageSourceSignal, type ImageSource, withSourceSession } from './source.ts'
+import {
+  bindImageSourceSignal,
+  type ImageSource,
+  MemorySource,
+  withSourceSession,
+} from './source.ts'
 
 export interface ImageExecutionOptions extends AbortOptions {
   /** Explicit caller-owned evidence context. Omit for the allocation-free default path. */
   readonly evidence?: EvidenceContext
 }
+
+export interface ImageOutputInfo {
+  readonly width: number
+  readonly height: number
+  readonly format: string
+  readonly mimeType: string
+  readonly channels: number
+  /** Encoded length in bytes. */
+  readonly size: number
+}
+
+type OutputResult<Output> = { data: Output; info: ImageOutputInfo }
 
 export interface ImageOpenOptions extends AbortOptions {
   /** Maximum parallel jobs. Defaults to 1. Node PNG compression uses up to four jobs,
@@ -128,7 +148,19 @@ export interface ImagePlatform<Input, Output extends Uint8Array> {
   createFileSink?(path: string): ImageSink
 }
 
+export type ImageChannel = 0 | 1 | 2 | 3 | 'red' | 'green' | 'blue' | 'alpha'
+
+export interface CreateImageOptions extends AbortOptions {
+  readonly width: number
+  readonly height: number
+  /** Straight RGBA8. Defaults to transparent black. */
+  readonly background?: Background
+  readonly limits?: ImageLimitOptions
+  readonly threads?: number
+}
+
 export interface ImageLibrary<Input, Output extends Uint8Array> {
+  create(options: CreateImageOptions): Image<Input, Output>
   fromRaw(data: RawData, options: RawInputOptions): Image<Input, Output>
   formats(): readonly string[]
   open(input: Input, options?: ImageOpenOptions): Promise<Image<Input, Output>>
@@ -202,13 +234,14 @@ export class Image<Input, Output extends Uint8Array> {
     registry: CodecRegistry,
     platform: ImagePlatform<Input, Output>,
     resizeAccelerator?: ImageResizeAccelerator,
+    solid = false,
   ): Image<Input, Output> {
     if (!options) throw invalidInput('Raw input requires dimensions and format')
     throwIfAborted(options.signal)
     const limits = resolveLimits(options.limits)
     const threads = resolveThreads(options.threads, platform.runtime)
     return new Image({
-      ...rawInput(data, options, limits),
+      ...rawInput(data, options, limits, solid),
       ...(resizeAccelerator && { resizeAccelerator }),
       ...(threads > 1 && { threads }),
       registry,
@@ -350,6 +383,38 @@ export class Image<Input, Output extends Uint8Array> {
     return this.#append(createConvertPixelFormatOperation(options))
   }
 
+  /** Add straight alpha only when missing. Existing RGBA coverage is preserved. */
+  ensureAlpha(alpha = 1): Image<Input, Output> {
+    return this.#append(createConvertPixelFormatOperation({ format: 'rgba8', alpha }, true))
+  }
+
+  /** Discard alpha, retaining the original RGB bytes. */
+  removeAlpha(): Image<Input, Output> {
+    return this.#append(
+      createConvertPixelFormatOperation(
+        { format: 'rgb8', alphaRemoval: { mode: 'discard' } },
+        true,
+      ),
+    )
+  }
+
+  /** Composite against an opaque background and return RGB8. */
+  flatten({ background = '#000000' }: { background?: `#${string}` } = {}): Image<Input, Output> {
+    return this.#append(
+      createConvertPixelFormatOperation(
+        { format: 'rgb8', alphaRemoval: { mode: 'background', background } },
+        true,
+      ),
+    )
+  }
+
+  extractChannel(channel: ImageChannel): Image<Input, Output> {
+    const index =
+      typeof channel === 'string' ? ['red', 'green', 'blue', 'alpha'].indexOf(channel) : channel
+    if (!Number.isInteger(index) || index < 0 || index > 3) throw invalidInput('Invalid channel')
+    return this.#append(Object.freeze({ type: 'extractChannel', channel: index }))
+  }
+
   lut(options: LutOptions): Image<Input, Output> {
     return this.#append(createLutOperation(options))
   }
@@ -373,7 +438,8 @@ export class Image<Input, Output extends Uint8Array> {
   /** Apply a geometric transform from purejsimage/geometry. */
   warp(warp: ImageWarp): Image<Input, Output> {
     if (typeof warp?.plan !== 'function') throw invalidInput('Expected a geometric transform')
-    return this.#append(Object.freeze({ type: 'warp', warp }))
+    const base = warp.ensureAlpha ? this.ensureAlpha() : this
+    return base.#append(Object.freeze({ type: 'warp', warp }))
   }
 
   /** Apply a reusable filter from purejsimage/filters. */
@@ -443,150 +509,24 @@ export class Image<Input, Output extends Uint8Array> {
   ): Image<Input, Output> {
     if (args[0] === 'png') return this.png(args[1])
     if (args[0] === 'avif') return this.avif(args[1])
-    if (args[0] === 'tga') {
-      const { alpha, rle } = args[1] ?? {}
-      return this.tga({
-        ...(alpha === undefined ? {} : { alpha }),
-        ...(rle === undefined ? {} : { rle }),
+    if (args[0] === 'tga') return this.tga(args[1])
+    if (args[0] === 'hdr') return this.hdr(args[1])
+    if (args[0] === 'jpeg') return this.jpeg(args[1])
+    if (args[0] === 'gif') return this.gif(args[1])
+    if (args[0] === 'ico') return this.ico(args[1])
+    if (args[0] === 'bmp') return this.bmp(args[1])
+    if (args[0] === 'netpbm') return this.netpbm(args[1])
+    if (args[0] === 'qoi') return this.qoi(args[1])
+    if (args[0] === 'tiff') return this.tiff(args[1])
+    if (args[0] === 'webp') return this.webp(args[1])
+    if (args[0] === 'jpegxl') {
+      const { mode, effort, container } = args[1] ?? {}
+      return this.jpegxl({
+        ...(mode !== undefined && { mode }),
+        ...(effort === 1 && { effort }),
+        ...(container !== undefined && { container }),
       })
     }
-    const [format, options = {}] = args
-    if (format === 'hdr') {
-      return this.#append(
-        createHdrEncodeOperation({
-          ...('exposure' in options && options.exposure !== undefined
-            ? { exposure: options.exposure }
-            : {}),
-          ...('gamma' in options && options.gamma !== undefined ? { gamma: options.gamma } : {}),
-        }),
-      )
-    }
-    if (format === 'jpeg') {
-      if ('preserveCoefficients' in options || 'trimEdges' in options)
-        return this.#jpegCoefficientOptions(options)
-      return this.#append(
-        createJpegEncodeOperation({
-          ...('quality' in options &&
-            options.quality !== undefined && { quality: options.quality }),
-          ...('optimize' in options &&
-            options.optimize !== undefined && { optimize: options.optimize }),
-          ...('progressive' in options &&
-            options.progressive !== undefined && { progressive: options.progressive }),
-          ...('background' in options &&
-            options.background !== undefined && { background: options.background }),
-          ...('chromaSubsampling' in options &&
-            options.chromaSubsampling !== undefined && {
-              chromaSubsampling: options.chromaSubsampling,
-            }),
-          ...('restartInterval' in options &&
-            options.restartInterval !== undefined && { restartInterval: options.restartInterval }),
-        }),
-      )
-    }
-    if (format === 'jpegxl') {
-      return this.#append(
-        createJpegXlEncodeOperation({
-          ...('mode' in options && options.mode !== undefined ? { mode: options.mode } : {}),
-          ...('effort' in options && options.effort === 1 ? { effort: options.effort } : {}),
-          ...('container' in options && options.container !== undefined
-            ? { container: options.container }
-            : {}),
-        }),
-      )
-    }
-    if (format === 'gif') {
-      return this.#append(
-        createGifEncodeOperation({
-          ...('dither' in options && options.dither !== undefined
-            ? { dither: options.dither }
-            : {}),
-          ...('loop' in options && options.loop !== undefined ? { loop: options.loop } : {}),
-        }),
-      )
-    }
-    if (format === 'ico') {
-      return this.#append(
-        createIcoEncodeOperation(
-          'sizes' in options && options.sizes !== undefined ? { sizes: options.sizes } : {},
-        ),
-      )
-    }
-    if (format === 'bmp') {
-      return this.#append(
-        createBmpEncodeOperation({
-          ...('alpha' in options && options.alpha !== undefined ? { alpha: options.alpha } : {}),
-        }),
-      )
-    }
-    if (format === 'netpbm') {
-      return this.#append(
-        createNetpbmEncodeOperation({
-          ...('format' in options &&
-          (options.format === 'pbm' ||
-            options.format === 'pgm' ||
-            options.format === 'ppm' ||
-            options.format === 'pam' ||
-            options.format === 'pfm')
-            ? { format: options.format }
-            : {}),
-          ...('ascii' in options && options.ascii !== undefined ? { ascii: options.ascii } : {}),
-          ...('bitDepth' in options && options.bitDepth !== undefined
-            ? { bitDepth: options.bitDepth }
-            : {}),
-          ...('endian' in options && options.endian !== undefined
-            ? { endian: options.endian }
-            : {}),
-          ...('scale' in options && options.scale !== undefined ? { scale: options.scale } : {}),
-        }),
-      )
-    }
-    if (format === 'qoi') {
-      return this.#append(
-        createQoiEncodeOperation({
-          ...('channels' in options && options.channels !== undefined
-            ? { channels: options.channels }
-            : {}),
-          ...('colorspace' in options && options.colorspace !== undefined
-            ? { colorspace: options.colorspace }
-            : {}),
-        }),
-      )
-    }
-
-    if (format === 'tiff') {
-      return this.#append(
-        createTiffEncodeOperation({
-          ...('compression' in options && options.compression !== undefined
-            ? { compression: options.compression }
-            : {}),
-          ...('predictor' in options && options.predictor !== undefined
-            ? { predictor: options.predictor }
-            : {}),
-          ...('layout' in options && options.layout !== undefined
-            ? { layout: options.layout }
-            : {}),
-          ...('compressionLevel' in options && options.compressionLevel !== undefined
-            ? { compressionLevel: options.compressionLevel }
-            : {}),
-          ...('rowsPerStrip' in options && options.rowsPerStrip !== undefined
-            ? { rowsPerStrip: options.rowsPerStrip }
-            : {}),
-          ...('tileWidth' in options && options.tileWidth !== undefined
-            ? { tileWidth: options.tileWidth }
-            : {}),
-          ...('tileHeight' in options && options.tileHeight !== undefined
-            ? { tileHeight: options.tileHeight }
-            : {}),
-          ...('format' in options &&
-          (options.format === 'auto' ||
-            options.format === 'classic' ||
-            options.format === 'bigtiff')
-            ? { format: options.format }
-            : {}),
-        }),
-      )
-    }
-    if (args[0] === 'webp') return this.webp(args[1])
     throw unsupportedOperation('Unknown output format')
   }
 
@@ -714,7 +654,48 @@ export class Image<Input, Output extends Uint8Array> {
     return create(await this.toRaw({ ...options, format: 'rgba8' }))
   }
 
-  async toBuffer(options: Readonly<ImageExecutionOptions> = {}): Promise<Output> {
+  #outputCodec() {
+    const { codec, registry } = this.#context
+    const format = this.#operations.findLast((op) => op.type === 'encode')?.format ?? codec.format
+    return registry.get(format)
+  }
+
+  /** MIME type of the selected encoder, or the input codec if unchanged. */
+  get outputMimeType(): string {
+    return this.#outputCodec()?.mimeTypes[0] ?? 'application/octet-stream'
+  }
+
+  toBuffer(
+    options: Readonly<ImageExecutionOptions & { resolveWithObject: true }>,
+  ): Promise<OutputResult<Output>>
+  toBuffer(options: Readonly<ImageExecutionOptions & { resolveWithObject: false }>): Promise<Output>
+  toBuffer(
+    options: Readonly<ImageExecutionOptions & { resolveWithObject: boolean }>,
+  ): Promise<Output | OutputResult<Output>>
+  toBuffer(
+    options?: Readonly<ImageExecutionOptions & { resolveWithObject?: false }>,
+  ): Promise<Output>
+  async toBuffer(
+    options: Readonly<ImageExecutionOptions & { resolveWithObject?: boolean }> = {},
+  ): Promise<Output | OutputResult<Output>> {
+    const data = await this.#collect(options)
+    if (!options.resolveWithObject) return data
+    // Read the encoded header in memory. Encoders can change channel count
+    // (for example, a palette PNG) or canvas dimensions (ICO).
+    const output = this.#outputCodec()
+    if (!output) throw unsupportedOperation('Missing output codec')
+    const meta = await output.metadata(new MemorySource(data), this.#context.limits, options)
+    throwIfAborted(options.signal)
+    const { width, height, mimeType, colorSpace, hasAlpha } = meta
+    const channels =
+      meta.channels ?? meta.components ?? (colorSpace === 'gray' ? 1 : 3) + Number(hasAlpha)
+    return {
+      data,
+      info: { width, height, format: output.format, mimeType, channels, size: data.byteLength },
+    }
+  }
+
+  async #collect(options: Readonly<ImageExecutionOptions>): Promise<Output> {
     const output = this.#context.platform.createCollectedOutput()
     await this.toSink(output.sink, options)
     throwIfAborted(options.signal)
@@ -722,17 +703,12 @@ export class Image<Input, Output extends Uint8Array> {
   }
 
   async toUint8Array(options: Readonly<ImageExecutionOptions> = {}): Promise<Uint8Array> {
-    return this.toBuffer(options)
+    return this.#collect(options)
   }
 
   async toBlob(options: Readonly<ImageExecutionOptions> = {}): Promise<Blob> {
-    const metadata = await this.metadata(options)
-    const mimeType = this.#context.registry.get(metadata.format)?.mimeTypes[0]
-    const output = await this.toBuffer(options)
-    throwIfAborted(options.signal)
-    return new Blob([Uint8Array.from(output)], {
-      type: mimeType ?? 'application/octet-stream',
-    })
+    const output = await this.#collect(options)
+    return new Blob([Uint8Array.from(output)], { type: this.outputMimeType })
   }
 
   async toSink(sink: ImageSink, options: Readonly<ImageExecutionOptions> = {}): Promise<void> {
@@ -789,6 +765,18 @@ export const createImageLibraryForPlatform = <Input, Output extends Uint8Array>(
   const { codecs, resize } = resolveLibraryRegistration(registration)
   const registry = new CodecRegistry(codecs)
   return Object.freeze({
+    create({ width, height, background, ...options }: CreateImageOptions) {
+      validBackground(background)
+      const color = Uint8Array.from(parseBackground(background))
+      return Image.fromRaw(
+        color,
+        { ...options, width, height, format: 'rgba8' },
+        registry,
+        platform,
+        resize,
+        true,
+      )
+    },
     fromRaw: (data: RawData, options: RawInputOptions) =>
       Image.fromRaw(data, options, registry, platform, resize),
     formats: (): readonly string[] => registry.formats(),

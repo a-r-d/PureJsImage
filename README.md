@@ -375,6 +375,103 @@ raw label. This copies the label pixels once and skips the intermediate PNG.
 See the [RGBA helpers](https://purejsimage.com/api/#rgba) for mask channels,
 border trimming and visual comparisons.
 
+### Create a canvas and add a border
+
+On the development branch after 0.23.0, `images.create()` starts a solid or transparent
+RGBA8 image. This Node example creates a blue badge with a white border and rounded
+corners. In a browser, import `createImageLibrary` from `purejsimage/browser`.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { border } from 'purejsimage/geometry'
+import { roundedMask } from 'purejsimage/rgba'
+
+const images = createImageLibrary([pngCodec])
+const badge = images.create({ width: 96, height: 48, background: '#2255cc' })
+  .warp(border(4, '#ffffff'))
+  .composite(roundedMask({ radius: 12 }))
+const { data, info } = await badge.png().toBuffer({ resolveWithObject: true })
+console.log(info.width, info.height, info.size === data.byteLength) // 104 56 true
+```
+
+The default canvas is transparent black. Backgrounds accept `'transparent'`,
+`#RRGGBB` or `#RRGGBBAA`. The canvas stores one pixel and generates bands up to
+64 KiB or one wide row. Pixel and decoded byte limits still apply to the canvas.
+
+- `border(4, '#ffffff')` adds four white pixels on every side. The default color is black.
+- Import `extend` from `purejsimage/geometry` and use
+  `.warp(extend({ left: 8, bottom: 4, background: '#ff0000' }))` for individual edges.
+  Omitted edges add zero pixels. `extend(8)` adds eight transparent pixels all around.
+  A background extension produces RGBA8 and preserves existing alpha.
+- To fill from the image itself, set `extendWith` to `'copy'` for the nearest edge,
+  `'mirror'` for reflection or `'repeat'` for tiling. These keep the input format.
+  Solid and copied borders stream. Large reflections and vertical repeats can use
+  [temporary storage](#memory-and-optional-temporary-storage) under the same limits
+  as other warps. Set `maxMemoryBytes` to limit in-memory tile storage.
+- `roundedMask` multiplies alpha on the current canvas. It accepts a radius in
+  pixels or an object with `topLeft`, `topRight`, `bottomLeft` and `bottomRight`.
+  Omitted corners stay square. For a photo, use `.ensureAlpha()` before the mask.
+
+### Trim a background and export a channel
+
+These development branch helpers work on full-range `gray8`, `rgb8` and straight
+`rgba8` still images. This Node example removes a white border, keeps two pixels
+of padding and exports the remaining opacity as a grayscale PNG.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { trim } from 'purejsimage/smart-crop'
+
+const images = createImageLibrary([pngCodec])
+const logo = (await images.open('logo.png')).autoOrient()
+const cropped = await trim(logo, { background: '#ffffff', threshold: 8, padding: 2 })
+if (!cropped.empty) {
+  await cropped.image.ensureAlpha().extractChannel('alpha').png().toFile('mask.png')
+}
+```
+
+`trim` measures the pipeline in its current coordinates. The default background is
+the top left pixel. A pixel counts as content when alpha or any premultiplied RGB
+component differs by more than `threshold` (0 to 255, default 0). This ignores hidden
+RGB at zero alpha. The result includes the crop `region` and a lazy `image`. If every
+pixel matches, `empty` is true and the image keeps its dimensions. Keep the input
+available and unchanged for measurement and rendering. Each pass reads the pipeline
+once. For alpha-only trimming on the original input, use `trimTransparent`.
+
+| Method | Result |
+| --- | --- |
+| `.ensureAlpha(0.5)` | Add half coverage if alpha is missing. The default is 1. Existing alpha stays unchanged. |
+| `.removeAlpha()` | Return RGB8, including hidden colors at zero alpha. |
+| `.flatten({ background: '#ffffff' })` | Blend over white and return RGB8. The default is black. |
+| `.extractChannel('red')` | Return one gray8 channel. Choose red, green, blue or alpha, or use a zero-based index. A missing channel raises an error. |
+
+### Get encoded output details or a data URL
+
+On the development branch, `toBuffer()` still returns the bytes by default.
+Pass `{ resolveWithObject: true }` to get `{ data, info }` in Node or a browser.
+The library reads the encoded header in memory to report width, height, format,
+MIME type, channel count and size in bytes. The input is encoded once.
+
+For a small inline image, use the optional `purejsimage/output` helpers.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { toDataURL } from 'purejsimage/output'
+
+const images = createImageLibrary([pngCodec])
+const swatch = images.create({ width: 16, height: 16, background: '#289654' })
+const url = await toDataURL(swatch.png())
+console.log(url.startsWith('data:image/png;base64,')) // true
+```
+
+Use `toBase64(image)` from the same import for the text alone. Both functions
+accept `{ signal }` as a second argument. They encode chunks directly into text.
+The returned string holds about four characters per three bytes. Use `toSink()`
+for large files when you can send binary data.
+
 ### Find near-duplicate photos
 
 Use `perceptualHash` to rank possible matches
@@ -1328,10 +1425,10 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 25.0 KiB | 8.8 KiB | 8.0 KiB |
-| Common web codecs | 823.2 KiB | 313.0 KiB | 256.2 KiB |
-| All stable codecs | 1619.0 KiB | 577.8 KiB | 461.9 KiB |
-| Scientific platform | 226.8 KiB | 70.5 KiB | 59.6 KiB |
+| Core API | 26.6 KiB | 9.7 KiB | 8.8 KiB |
+| Common web codecs | 823.2 KiB | 313.4 KiB | 256.4 KiB |
+| All stable codecs | 1619.1 KiB | 578.2 KiB | 462.5 KiB |
+| Scientific platform | 226.8 KiB | 70.8 KiB | 59.9 KiB |
 | All scientific readers | 1317.9 KiB | 390.6 KiB | 312.5 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
 | All Geo readers | 653.7 KiB | 202.3 KiB | 165.1 KiB |
@@ -1347,10 +1444,10 @@ Generated for purejsimage 0.23.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 25.0 KiB | 8.8 KiB | 8.0 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 823.2 KiB | 313.0 KiB | 256.2 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1619.0 KiB | 577.8 KiB | 461.9 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 226.8 KiB | 70.5 KiB | 59.6 KiB |
+| Core API initial chunk | `purejsimage` | 26.6 KiB | 9.7 KiB | 8.8 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 823.2 KiB | 313.4 KiB | 256.4 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1619.1 KiB | 578.2 KiB | 462.5 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 226.8 KiB | 70.8 KiB | 59.9 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1317.9 KiB | 390.6 KiB | 312.5 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.

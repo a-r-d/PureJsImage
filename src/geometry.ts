@@ -6,7 +6,7 @@ import {
   tileSize,
   transfer,
 } from './geometry-storage.ts'
-import type { Background, ImageWarp } from './pipeline.ts'
+import { type Background, type ImageWarp, parseBackground, validBackground } from './pipeline.ts'
 import type { PixelBlock, PixelFormat } from './pixel.ts'
 import type { ImageRuntime, TemporaryStore } from './runtime.ts'
 
@@ -259,6 +259,167 @@ export function displace(
   )
 }
 
+export interface ExtendOptions {
+  readonly top?: number
+  readonly bottom?: number
+  readonly left?: number
+  readonly right?: number
+  /** Fill the new space, copy the closest edge, reflect, or tile the original. */
+  readonly extendWith?: 'background' | 'copy' | 'mirror' | 'repeat'
+  /** Background extension uses straight RGBA. Default transparent. */
+  readonly background?: Background
+  readonly maxMemoryBytes?: number
+}
+
+function repeatedIndex(index: number, size: number, mirror: boolean): number {
+  const period = mirror ? size * 2 : size
+  const position = ((index % period) + period) % period
+  return position < size ? position : period - 1 - position
+}
+
+/** Add space around an image without scaling its contents. A number sets all four sides. */
+export function extend(options: number | ExtendOptions): ImageWarp {
+  if (typeof options === 'number')
+    options = { top: options, bottom: options, left: options, right: options }
+  if (!options || typeof options !== 'object' || Array.isArray(options))
+    throw invalidInput('Expected canvas extension options')
+  const {
+    left = 0,
+    top = 0,
+    right = 0,
+    bottom = 0,
+    extendWith = 'background',
+    background = 'transparent',
+    maxMemoryBytes = 64 * 1024 * 1024,
+  } = options
+  for (const edge of [left, top, right, bottom]) {
+    if (!Number.isSafeInteger(edge) || edge < 0)
+      throw invalidInput('Extension requires nonnegative integer edges')
+  }
+  if (!['background', 'copy', 'mirror', 'repeat'].includes(extendWith))
+    throw invalidInput('Unknown extension mode')
+  validBackground(background)
+  if (!Number.isSafeInteger(maxMemoryBytes) || maxMemoryBytes < 0)
+    throw invalidInput('Invalid extension memory limit')
+  const extraWidth = left + right,
+    extraHeight = top + bottom
+  const solid = extendWith === 'background'
+  const mirror = extendWith === 'mirror'
+  return Object.freeze<ImageWarp>({
+    extraWidth,
+    extraHeight,
+    ensureAlpha: solid && (extraWidth > 0 || extraHeight > 0),
+    plan(w, h, format) {
+      const channels = format === 'gray8' ? 1 : format === 'rgb8' ? 3 : 4
+      const outWidth = w + extraWidth,
+        outHeight = h + extraHeight
+      if (!extraWidth && !extraHeight)
+        return { memoryClass: 'streaming-rows', apply: (blocks) => blocks }
+      if (solid || extendWith === 'copy') {
+        return {
+          memoryClass: 'streaming-rows',
+          apply(blocks, _runtime, signal) {
+            return extendRows(
+              { w, h, format, channels, outWidth, outHeight },
+              blocks,
+              top,
+              left,
+              solid ? background : undefined,
+              signal,
+            )
+          },
+        }
+      }
+      // Vertical repetition may need the last row before the first. A mirror
+      // only needs the deeper of its two reflected bands.
+      const rows = Math.min(h, mirror ? Math.max(top, bottom, 1) : extraHeight ? h : 1)
+      const streaming = rows <= 256 && rows * w * channels <= 8 * 1024 * 1024
+      const map: Mapping = {
+        rows,
+        last: (y) => repeatedIndex(y - top, h, mirror),
+        span(x, y, count, points) {
+          const row = repeatedIndex(y - top, h, mirror)
+          for (let i = 0; i < count; i++) {
+            points[i * 2] = repeatedIndex(x + i - left, w, mirror)
+            points[i * 2 + 1] = row
+          }
+        },
+      }
+      const job: Job = {
+        w,
+        h,
+        outWidth,
+        outHeight,
+        channels,
+        format,
+        map,
+        background: 'transparent',
+        nearest: true,
+      }
+      return {
+        memoryClass: streaming ? 'streaming-rows' : 'temporary-storage',
+        apply(blocks, runtime, signal) {
+          return streaming
+            ? stream(job, blocks, rows, signal)
+            : tiles(job, blocks, runtime, maxMemoryBytes, signal)
+        },
+      }
+    },
+  })
+}
+
+/** Uniform solid border. */
+export function border(size: number, background: Background = '#000000'): ImageWarp {
+  return extend({ top: size, right: size, bottom: size, left: size, background })
+}
+
+type CanvasLayout = Pick<Job, 'w' | 'h' | 'outWidth' | 'outHeight' | 'format' | 'channels'>
+
+async function* extendRows(
+  layout: CanvasLayout,
+  blocks: AsyncIterable<PixelBlock>,
+  top: number,
+  left: number,
+  background: Background | undefined,
+  signal?: AbortSignal,
+): AsyncGenerator<PixelBlock> {
+  const { w, h, channels, format, outWidth, outHeight } = layout
+  const length = w * channels,
+    offset = left * channels
+  const makeBlock = outputBlocks(layout)
+  const row = new Uint8Array(outWidth * channels)
+  if (background !== undefined && background !== 'transparent') {
+    row.set(parseBackground(background))
+    const pixels = new Uint32Array(row.buffer)
+    pixels.fill(pixels[0] ?? 0)
+  }
+  const blank = background === undefined ? undefined : row.slice()
+  let target = makeBlock(0)
+  let y = 0
+  for await (const block of orderedBlocks('Extend', blocks, w, h, format, length)) {
+    for (let r = 0; r < block.height; r++) {
+      const start = r * block.stride
+      const sourceY = block.y + r
+      row.set(block.data.subarray(start, start + length), offset)
+      if (!blank) {
+        for (let i = 0; i < offset; i += channels) row.copyWithin(i, offset, offset + channels)
+        for (let i = offset + length; i < row.length; i += channels)
+          row.copyWithin(i, i - channels, i)
+      }
+      const end = sourceY === h - 1 ? outHeight : top + sourceY + 1
+      while (y < end) {
+        signal?.throwIfAborted()
+        target.data.set(blank && y !== top + sourceY ? blank : row, (y - target.y) * target.stride)
+        y++
+        if (y === target.y + target.height) {
+          yield target
+          if (y < outHeight) target = makeBlock(y)
+        }
+      }
+    }
+  }
+}
+
 interface Job {
   readonly w: number
   readonly h: number
@@ -273,10 +434,7 @@ interface Job {
 
 function setBackground(source: Uint8Array, { background, channels }: Job): void {
   if (background === 'transparent' || background === 'extend') return
-  const red = Number.parseInt(background.slice(1, 3), 16)
-  const green = Number.parseInt(background.slice(3, 5), 16)
-  const blue = Number.parseInt(background.slice(5, 7), 16)
-  const alpha = background.length === 9 ? Number.parseInt(background.slice(7), 16) : 255
+  const [red, green, blue, alpha] = parseBackground(background)
   const start = source.length - channels
   if (channels === 4) source.set([red, green, blue, alpha], start)
   else if (channels === 3)
@@ -416,7 +574,7 @@ function renderer(
 }
 
 // Only reuse a block after its consumer explicitly returns it.
-function outputBlocks({ outWidth: width, outHeight, format, channels }: Job) {
+function outputBlocks({ outWidth: width, outHeight, format, channels }: CanvasLayout) {
   const stride = width * channels
   const capacity = Math.min(16, Math.max(1, Math.floor(65536 / stride)), outHeight)
   let spare: Uint8Array | undefined

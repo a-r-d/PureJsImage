@@ -12,8 +12,9 @@ import { geoZarrReader, openGeoZarrHttp } from 'purejsimage/geo/readers/geozarr'
 import { geoNetCdfReader } from 'purejsimage/geo/readers/netcdf'
 import { srtmHgtReader } from 'purejsimage/geo/readers/srtm-hgt'
 import { openWorldFileHttp, worldFileReader } from 'purejsimage/geo/readers/world-file'
-import { affine, displace, fisheye, skew } from 'purejsimage/geometry'
+import { affine, border, displace, extend, fisheye, skew } from 'purejsimage/geometry'
 import { createOperationRegistry, createValueTypeRegistry } from 'purejsimage/operations'
+import { toBase64, toDataURL } from 'purejsimage/output'
 import { createPlaceholder } from 'purejsimage/placeholder'
 import {
   circle,
@@ -32,6 +33,10 @@ import { rasterizeSvg } from 'purejsimage/svg'
 import { createImageWorker, serveImageWorker } from 'purejsimage/worker'
 
 export const browserSurface = {
+  toBase64,
+  toDataURL,
+  border,
+  extend,
   adjust,
   stats,
   histogram,

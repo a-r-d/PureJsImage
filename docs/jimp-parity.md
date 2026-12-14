@@ -28,7 +28,7 @@ The baseline is [PureJsImage 0.21.0](https://github.com/a-r-d/PureJsImage/tree/v
 application code or a combination of operations. **Partial** means an option,
 algorithm or part of the workflow differs. **Gap** means there is no matching
 operation. None of these labels promises identical files or pixel values.
-[Helpers added in 0.22.0](#helpers-added-in-0220) are listed separately. See also [statistics and color](#statistics-and-color-on-the-development-branch), [filters](#filters-on-the-development-branch) and [warps](#warps-on-the-development-branch) on the development branch.
+[Helpers added in 0.22.0](#helpers-added-in-0220) are listed separately. See also [canvases and output](#canvases-and-output-on-the-development-branch), [statistics and color](#statistics-and-color-on-the-development-branch), [filters](#filters-on-the-development-branch) and [warps](#warps-on-the-development-branch) on the development branch.
 
 Jump to [formats](#formats-frames-and-metadata), [pixels](#bitmap-and-pixel-access),
 [geometry](#geometry), [color and effects](#color-and-effects),
@@ -336,6 +336,20 @@ If two adjacent corners need more room than the side allows, all radii
 shrink by the same factor. The antialiased edge keeps transparent pixels
 transparent.
 
+## Canvases and output on the development branch
+
+These helpers are available on the development branch after 0.23.0.
+See the [canvas example](../README.md#create-a-canvas-and-add-a-border) and
+[trim and channel example](../README.md#trim-a-background-and-export-a-channel).
+
+| Jimp workflow | PureJsImage |
+| --- | --- |
+| Create a solid image | `images.create({ width: 128, height: 128, background: '#ff000080' })` generates rows on demand. Omit the color for transparent black. |
+| Add a border | Use `.warp(border(4, '#ffffff'))` with `border` from `purejsimage/geometry`. Use `extend` for different widths on each side. |
+| Round corners | Use `.ensureAlpha().composite(roundedMask({ radius: 12 }))` with `roundedMask` from `purejsimage/rgba`. This uses the same coverage as the in-place helper. |
+| Autocrop and get the rectangle | `await trim(image, { threshold: 3, padding: 1 })` from `purejsimage/smart-crop` returns `image`, `region` and `empty`. Check tolerance against your own borders. Jimp's side selection and color distance differ. |
+| Get a data URL | `await toDataURL(image.png())` from `purejsimage/output` includes the MIME prefix. Use `toBase64` to omit it. |
+
 ## Warps on the development branch
 
 Use `.warp()` with `affine`, `skew`, `fisheye` or `displace` from `purejsimage/geometry`.
@@ -418,7 +432,7 @@ a migration would otherwise require. They are recommendations, with no
 release commitments.
 
 1. **Masks and overlays.** Check partly transparent edges and offsets
-   on application assets. Rounded corners still require a collected bitmap.
+   on application assets. The development branch supports rounded masks on streamed rows.
    The development branch adds `blend` to encoded overlays, raw overlays and text.
    Import `blendMode` from `purejsimage/rgba` and use `{ left: 0, top: 0, blend: blendMode('multiply') }`. Compare translucent
    edges before switching. Destination opacity still needs a separate step.
@@ -444,7 +458,7 @@ dependency. The [mask tests](../tests/rgba-layers.test.ts) and
 with Jimp 2.3.0. The test suite does not install a second Jimp version.
 
 ```sh
-npm test -- tests/migrate-from-jimp.test.ts tests/jimp-parity.test.ts tests/rgba*.test.ts tests/filters.test.ts tests/geometry.test.ts tests/statistics.test.ts tests/adjustments.test.ts
+npm test -- tests/migrate-from-jimp.test.ts tests/jimp-parity.test.ts tests/rgba*.test.ts tests/filters.test.ts tests/geometry.test.ts tests/statistics.test.ts tests/adjustments.test.ts tests/canvas.test.ts tests/output-helpers.test.ts
 ```
 
 The tests check selected behaviors. Compare your own orientation, dimensions,

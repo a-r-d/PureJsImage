@@ -34,6 +34,7 @@ import {
   type PipelineOperation,
   planJpegCoefficients,
   type RowFilterOperation,
+  warpSize,
 } from './pipeline.ts'
 import {
   filterPixelRows,
@@ -45,9 +46,9 @@ import {
   pixelStorage,
 } from './pixel.ts'
 import {
+  checkTransformPixelFormat,
   describePrecisionExecution,
   negotiateEncoderOptions,
-  checkTransformPixelFormat,
 } from './precision-plan.ts'
 import { RawOutput } from './raw-output.ts'
 import { createResizeTransform, resizedPixelColorSemantics } from './resize.ts'
@@ -438,8 +439,16 @@ const applyRowFilter = (
     case 'sharpen':
     case 'blur':
       return gaussianPixelBlocks(blocks, width, height, format, operation.options, options.signal)
+    case 'extractChannel':
     case 'grayscale':
-      return grayscalePixelBlocks(blocks, width, height, format, options.signal)
+      return grayscalePixelBlocks(
+        blocks,
+        width,
+        height,
+        format,
+        options.signal,
+        operation.type === 'extractChannel' ? operation.channel : undefined,
+      )
     case 'modulate':
       return modulatePixelBlocks(blocks, width, height, format, operation.options, options.signal)
   }
@@ -817,24 +826,25 @@ export const executePipeline = async (
         colorSemantics = resizedPixelColorSemantics(colorSemantics, pixelFormat)
         blocks = resize.apply(blocks)
       } else if (type === 'convertPixelFormat') {
-        blocks = convertPixelBlocks(
-          blocks,
-          pixelFormat,
-          operation.options,
-          options,
-          sampleBitDepths,
-        )
+        if (!operation.byteAlpha || operation.options.format !== pixelFormat)
+          blocks = convertPixelBlocks(
+            blocks,
+            pixelFormat,
+            operation.options,
+            options,
+            sampleBitDepths,
+            operation.byteAlpha,
+          )
         pixelFormat = operation.options.format
         sampleBitDepths = undefined
         colorSemantics = convertedPixelColorSemantics(colorSemantics, pixelFormat)
       } else if (type === 'warp') {
         const { warp } = operation
         blocks = warp.plan(width, height, pixelFormat).apply(blocks, context.runtime, signal)
-        width = warp.width ?? width
-        height = warp.height ?? height
+        ;({ width, height } = warpSize(warp, width, height))
       } else if (isRowFilter(operation)) {
         blocks = applyRowFilter(blocks, width, height, pixelFormat, operation, context, options)
-        if (type === 'grayscale') {
+        if (type === 'grayscale' || type === 'extractChannel') {
           pixelFormat = 'gray8'
           sampleBitDepths = undefined
           colorSemantics = convertedPixelColorSemantics(colorSemantics, pixelFormat)

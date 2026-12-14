@@ -2,7 +2,7 @@ import type { ImageResizeAccelerator } from './accelerator.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from './errors.ts'
 import type { ResizeKernel, ResizeOptions } from './pipeline.ts'
-import { calculateResizeDimensions } from './pipeline.ts'
+import { calculateResizeDimensions, parseBackground } from './pipeline.ts'
 import { type PixelBlock, type PixelFormat, pixelBytesPerPixel, pixelStorage } from './pixel.ts'
 
 /** Samples for output x occupy [offsets[x], offsets[x + 1]) in both tables. */
@@ -211,17 +211,6 @@ const coefficients = (
     if (oldest !== undefined) coefficientCache.delete(oldest)
   }
   return created
-}
-
-const parseBackground = (
-  background: ResizeOptions['background'],
-): readonly [number, number, number, number] => {
-  if (background === undefined || background === 'transparent') return [0, 0, 0, 0]
-  const red = Number.parseInt(background.slice(1, 3), 16)
-  const green = Number.parseInt(background.slice(3, 5), 16)
-  const blue = Number.parseInt(background.slice(5, 7), 16)
-  const alpha = background.length === 9 ? Number.parseInt(background.slice(7, 9), 16) : 255
-  return [red, green, blue, alpha]
 }
 
 export const positionOffset = (

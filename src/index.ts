@@ -105,5 +105,10 @@ export type { ImageSource, ImageSourceReadOptions } from './source.ts'
 export { BlobSource, MemorySource } from './source.ts'
 
 export type { RawInputOptions, RawData } from './raw-input.ts'
-export type { RawOutputOptions } from './image-core.ts'
+export type {
+  CreateImageOptions,
+  ImageChannel,
+  ImageOutputInfo,
+  RawOutputOptions,
+} from './image-core.ts'
 export type { RawPixels } from './raw-output.ts'

@@ -167,6 +167,8 @@ try {
     'dist/placeholder.d.ts',
     'dist/similarity.js',
     'dist/similarity.d.ts',
+    'dist/output.js',
+    'dist/output.d.ts',
     'dist/statistics.js',
     'dist/statistics.d.ts',
     'dist/geometry.js',
@@ -282,6 +284,7 @@ try {
     './apng',
     './placeholder',
     './similarity',
+    './output',
     './statistics',
     './geometry',
     './filters',
@@ -377,13 +380,14 @@ import { encodeToSize } from 'purejsimage/encode-to-size'
 import { encodePngAnimation } from 'purejsimage/apng'
 import { createPlaceholder } from 'purejsimage/placeholder'
 import { hammingDistance, perceptualHash } from 'purejsimage/similarity'
-import { affine, skew, fisheye, displace } from 'purejsimage/geometry'
+import { toBase64, toDataURL } from 'purejsimage/output'
+import { border, extend, affine, skew, fisheye, displace } from 'purejsimage/geometry'
 import { stats, histogram, normalize, otsu, palette } from 'purejsimage/statistics'
 import { adjust, convolve, dilate, erode, median, type ImageFilter } from 'purejsimage/filters'
-import { getPixelColor, intToRGBA, mask, roundCorners } from 'purejsimage/rgba'
+import { getPixelColor, intToRGBA, mask, roundCorners, roundedMask } from 'purejsimage/rgba'
 import { rasterizeSvg } from 'purejsimage/svg'
 import { keepPhotoCredits } from 'purejsimage/codecs/jpeg'
-import { smartCrop, trimTransparent } from 'purejsimage/smart-crop'
+import { smartCrop, trim, trimTransparent } from 'purejsimage/smart-crop'
 import { allWebCodecs } from 'purejsimage/codecs/web'
 import { jpegxlCodec } from 'purejsimage/codecs/jpegxl'
 import { inspectJpegXl } from 'purejsimage/jpegxl'
@@ -506,6 +510,14 @@ export const webImages = createImageLibrary(allWebCodecs)
 export const distort = async (input: Uint8Array) =>
   (await webImages.open(input)).warp(affine([1,0,0,1],{dx:2})).warp(skew({x:5})).warp(fisheye())
     .warp(displace({width:1,height:1,format:'gray8',data:Uint8Array.of(128)})).png().toUint8Array()
+export const makeCanvas = async () => {
+  const canvas = webImages.create({width:32,height:32,background:'#884422'})
+    .warp(extend({left:2})).warp(border(1)).ensureAlpha().composite(roundedMask({radius:3}))
+  const cropped = (await trim(canvas)).image
+  const result = await cropped.flatten().png().toBuffer({ resolveWithObject: true })
+  const bytes: Uint8Array = await cropped.removeAlpha().png().toBuffer({ resolveWithObject: false })
+  return [result.info.width, result.data, bytes, await toBase64(cropped.png()), await toDataURL(cropped.extractChannel('alpha').png())]
+}
 export const analyze = async (input: Uint8Array) => {
   const image = (await webImages.open(input)).filter(adjust({ gamma: 2, contrast: 0.1 }))
   const result = await stats(image, {colors:4})
@@ -987,6 +999,7 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
       /node_modules\/purejsimage\/dist\/browser-apng\.js$/u,
       /node_modules\/purejsimage\/dist\/placeholder\.js$/u,
       /node_modules\/purejsimage\/dist\/similarity\.js$/u,
+      /node_modules\/purejsimage\/dist\/output\.js$/u,
       /node_modules\/purejsimage\/dist\/statistics\.js$/u,
       /node_modules\/purejsimage\/dist\/geometry\.js$/u,
       /node_modules\/purejsimage\/dist\/filters\.js$/u,
