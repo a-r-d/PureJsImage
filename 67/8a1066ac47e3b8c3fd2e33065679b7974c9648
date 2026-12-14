@@ -1,0 +1,19 @@
+tests/image-endpoints.test.ts
+  s_0155bec7ec55e0::t_49ff42a1b28ffc 89-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "678a1066ac47e3b8c3fd2e33065679b7974c9648",
+  "prompts": {},
+  "sessions": {
+    "s_0155bec7ec55e0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2753f-fd2b-7f21-a1f2-56766c4a9544",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
