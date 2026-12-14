@@ -23,6 +23,7 @@ import type {
   HdrEncodeOptions,
   IcoEncodeOptions,
   ImageFilter,
+  ImageWarp,
   JpegEncodeOptions,
   JpegXlEncodeOptions,
   LutOptions,
@@ -370,6 +371,12 @@ export class Image<Input, Output extends Uint8Array> {
     const prepare = options?.font?.[prepareText]
     if (typeof prepare !== 'function') throw invalidInput('Expected a loaded font')
     return this.#append(prepare(value, options))
+  }
+
+  /** Apply a geometric transform from purejsimage/geometry. */
+  warp(warp: ImageWarp): Image<Input, Output> {
+    if (typeof warp?.plan !== 'function') throw invalidInput('Expected a geometric transform')
+    return this.#append(Object.freeze({ type: 'warp', warp }))
   }
 
   /** Apply a reusable filter from purejsimage/filters. */

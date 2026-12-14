@@ -17,6 +17,7 @@ import {
   type Region,
   selectDecodeScaleDenominator,
 } from './executor.ts'
+import { validateImageDimensions } from './limits.ts'
 import { pixelBytesPerPixel } from './pixel.ts'
 import {
   describePrecisionExecution,
@@ -174,6 +175,10 @@ const explainImageInSession = async (
       : { encoderAcceptsColorSemantics: outputCodec.acceptsColorSemantics }),
     sourceOrientation,
   })
+  for (const stage of precision.stages) {
+    if (stage.operation === 'warp')
+      validateImageDimensions(stage.outputWidth, stage.outputHeight, 1, context.limits)
+  }
   const encoderOptions = negotiateEncoderOptions(
     decoder,
     outputCodec,

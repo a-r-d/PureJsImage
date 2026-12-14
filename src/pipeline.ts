@@ -1,3 +1,4 @@
+import type { ImageRuntime } from './runtime.ts'
 import type { CompositeBlend } from './blend.ts'
 import type { ImageCodec, ImageMetadata } from './codec.ts'
 import type { ConvertPixelFormatOptions } from './convert.ts'
@@ -6,7 +7,7 @@ import { invalidInput, unsupportedOperation } from './errors.ts'
 import type { ImageLimits } from './limits.ts'
 import { validateImageDimensions, validateInputSize } from './limits.ts'
 import type { LutOptions, LutPixelFormat } from './lut.ts'
-import type { PixelFormat, PixelRowFilter } from './pixel.ts'
+import type { PixelBlock, PixelFormat, PixelRowFilter } from './pixel.ts'
 import type { WorkBudget } from './text/outlines.ts'
 
 export type ResizeFit = 'contain' | 'cover' | 'fill' | 'inside' | 'outside'
@@ -406,7 +407,25 @@ export interface TiffEncodeOptions {
   format?: 'classic' | 'bigtiff' | 'auto'
 }
 
+export interface ImageWarp {
+  readonly width?: number
+  readonly height?: number
+  plan(
+    width: number,
+    height: number,
+    format: PixelFormat,
+  ): {
+    readonly memoryClass: 'streaming-rows' | 'temporary-storage'
+    apply(
+      blocks: AsyncIterable<PixelBlock>,
+      runtime: ImageRuntime,
+      signal?: AbortSignal,
+    ): AsyncIterable<PixelBlock>
+  }
+}
+
 export type PipelineOperation =
+  | { readonly type: 'warp'; readonly warp: ImageWarp }
   | { readonly type: 'autoOrient' }
   | { readonly type: 'keepExif'; readonly select?: ExifSelector }
   | { readonly type: 'keepIcc' }
@@ -1100,6 +1119,11 @@ export const planJpegCoefficients = (
   return codec.jpegCoefficients(source, operations, limits)
 }
 
+const translucent = (background?: Background) =>
+  background === undefined ||
+  background === 'transparent' ||
+  (background.length === 9 && background.slice(7).toLowerCase() !== 'ff')
+
 export const planMetadata = (
   source: ImageMetadata,
   operations: readonly PipelineOperation[],
@@ -1108,8 +1132,9 @@ export const planMetadata = (
   let metadata = { ...source }
 
   for (const operation of operations) {
-    if (operation.type === 'keepExif' || operation.type === 'keepIcc') continue
-    if (operation.type === 'window') {
+    const { type } = operation
+    if (type === 'keepExif' || type === 'keepIcc') continue
+    if (type === 'window') {
       metadata = {
         ...metadata,
         bitDepth: 8,
@@ -1117,12 +1142,8 @@ export const planMetadata = (
       }
       continue
     }
-    if (
-      operation.type === 'convertPixelFormat' ||
-      operation.type === 'grayscale' ||
-      operation.type === 'lut'
-    ) {
-      const format = operation.type === 'grayscale' ? 'gray8' : operation.options.format
+    if (type === 'convertPixelFormat' || type === 'grayscale' || type === 'lut') {
+      const format = type === 'grayscale' ? 'gray8' : operation.options.format
       const gray = format.startsWith('gray')
       const hasAlpha = format.startsWith('rgba')
       const floating = format.endsWith('f32')
@@ -1132,11 +1153,11 @@ export const planMetadata = (
         sampleFormat: floating ? 'floating-point' : 'unsigned-integer',
         channels: gray ? 1 : hasAlpha ? 4 : 3,
         hasAlpha,
-        colorSpace: gray ? 'gray' : operation.type === 'lut' ? 'sRGB' : 'rgb',
+        colorSpace: gray ? 'gray' : type === 'lut' ? 'sRGB' : 'rgb',
       }
       continue
     }
-    if (operation.type === 'autoOrient') {
+    if (type === 'autoOrient') {
       if (
         metadata.orientation !== undefined &&
         metadata.orientation >= 5 &&
@@ -1149,19 +1170,24 @@ export const planMetadata = (
       continue
     }
 
-    if (operation.type === 'flip' || operation.type === 'flop') {
+    if (type === 'flip' || type === 'flop') {
       if (metadata.orientation !== undefined) metadata = { ...metadata, orientation: 1 }
       continue
     }
 
-    if (operation.type === 'rotate') {
+    if (type === 'warp') {
+      const { width = metadata.width, height = metadata.height } = operation.warp
+      validateImageDimensions(width, height, metadata.frames ?? 1, limits)
+      const { intrinsicWidth: _width, intrinsicHeight: _height, ...canvas } = metadata
+      metadata = { ...canvas, width, height }
+      continue
+    }
+
+    if (type === 'rotate') {
       const dimensions = rotationDimensions(metadata.width, metadata.height, operation.degrees)
       const transparentCanvas =
         normalizedRotation(operation.degrees) % 90 !== 0 &&
-        (operation.options.background === undefined ||
-          operation.options.background === 'transparent' ||
-          (operation.options.background.length === 9 &&
-            operation.options.background.slice(7, 9).toLowerCase() !== 'ff'))
+        translucent(operation.options.background)
       metadata = {
         ...metadata,
         ...dimensions,
@@ -1172,7 +1198,7 @@ export const planMetadata = (
       continue
     }
 
-    if (operation.type === 'crop') {
+    if (type === 'crop') {
       if (
         operation.x + operation.width > metadata.width ||
         operation.y + operation.height > metadata.height
@@ -1185,13 +1211,8 @@ export const planMetadata = (
       continue
     }
 
-    if (operation.type === 'resize') {
-      const transparentCanvas =
-        operation.fit === 'contain' &&
-        (operation.background === undefined ||
-          operation.background === 'transparent' ||
-          (operation.background.length === 9 &&
-            operation.background.slice(7, 9).toLowerCase() !== 'ff'))
+    if (type === 'resize') {
+      const transparentCanvas = operation.fit === 'contain' && translucent(operation.background)
       metadata = {
         ...metadata,
         ...calculateResizeDimensions(metadata.width, metadata.height, operation),
@@ -1201,17 +1222,18 @@ export const planMetadata = (
       continue
     }
 
-    if (operation.type !== 'encode') continue
-    if (operation.format === 'gif') {
-      metadata = { ...metadata, format: 'gif', mimeType: 'image/gif', bitDepth: 8 }
+    if (type !== 'encode') continue
+    const { format } = operation
+    if (format === 'gif') {
+      metadata = { ...metadata, format, mimeType: 'image/gif', bitDepth: 8 }
       continue
     }
 
-    if (operation.format === 'ico') {
+    if (format === 'ico') {
       const largest = Math.max(...(operation.options.sizes ?? [16, 32, 48]))
       metadata = {
         ...metadata,
-        format: 'ico',
+        format,
         mimeType: 'image/x-icon',
         width: largest,
         height: largest,
@@ -1222,11 +1244,11 @@ export const planMetadata = (
       continue
     }
 
-    if (operation.format === 'bmp') {
+    if (format === 'bmp') {
       const hasAlpha = operation.options.alpha ?? metadata.hasAlpha
       metadata = {
         ...metadata,
-        format: 'bmp',
+        format,
         mimeType: 'image/bmp',
         hasAlpha,
         bitDepth: hasAlpha ? 32 : 24,
@@ -1234,20 +1256,20 @@ export const planMetadata = (
       continue
     }
 
-    if (operation.format === 'tiff') {
+    if (format === 'tiff') {
       metadata = {
         ...metadata,
-        format: 'tiff',
+        format,
         mimeType: 'image/tiff',
         bitDepth: 8,
       }
       continue
     }
 
-    if (operation.format === 'avif') {
+    if (format === 'avif') {
       metadata = {
         ...metadata,
-        format: 'avif',
+        format,
         mimeType: 'image/avif',
         hasAlpha: operation.options.background === undefined && metadata.hasAlpha,
         bitDepth: 8,
@@ -1257,10 +1279,10 @@ export const planMetadata = (
       continue
     }
 
-    if (operation.format === 'jpegxl') {
+    if (format === 'jpegxl') {
       metadata = {
         ...metadata,
-        format: 'jpegxl',
+        format,
         mimeType: 'image/jxl',
         bitDepth: (metadata.bitDepth ?? 8) > 8 ? 16 : 8,
         lossless: true,
@@ -1269,12 +1291,12 @@ export const planMetadata = (
     }
 
     metadata =
-      operation.format === 'jpeg'
-        ? { ...metadata, format: 'jpeg', mimeType: 'image/jpeg', hasAlpha: false, bitDepth: 8 }
-        : operation.format === 'png'
+      format === 'jpeg'
+        ? { ...metadata, format, mimeType: 'image/jpeg', hasAlpha: false, bitDepth: 8 }
+        : format === 'png'
           ? {
               ...metadata,
-              format: 'png',
+              format,
               mimeType: 'image/png',
               bitDepth: (metadata.bitDepth ?? 8) > 8 ? 16 : 8,
             }

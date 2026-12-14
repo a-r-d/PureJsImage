@@ -28,7 +28,7 @@ The baseline is [PureJsImage 0.21.0](https://github.com/a-r-d/PureJsImage/tree/v
 application code or a combination of operations. **Partial** means an option,
 algorithm or part of the workflow differs. **Gap** means there is no matching
 operation. None of these labels promises identical files or pixel values.
-[Helpers added in 0.22.0](#helpers-added-in-0220) are listed separately. See also [filters on the development branch](#filters-on-the-development-branch).
+[Helpers added in 0.22.0](#helpers-added-in-0220) are listed separately. See also [filters](#filters-on-the-development-branch) and [warps](#warps-on-the-development-branch) on the development branch.
 
 Jump to [formats](#formats-frames-and-metadata), [pixels](#bitmap-and-pixel-access),
 [geometry](#geometry), [color and effects](#color-and-effects),
@@ -155,7 +155,7 @@ your drawing code relies on clipping. See [raw buffer tests](../tests/raw-pixels
 | **2.3** `coverRect` | Partial | `smartCrop` with an explicit position returns a source `region` and an oriented, resized `image`. Call it on the untransformed still. The default uses image content to choose a crop. |
 | `flip` | Built in | `horizontal: true` maps to `.flop()` and `vertical: true` to `.flip()`. Chain both for both axes. |
 | `rotate` | Partial | Negate the angle. Jimp rotates counterclockwise and PureJsImage clockwise. Check canvas size and interpolation at arbitrary angles. There is no `mode: false` switch for a fixed canvas. |
-| `fisheye`, `displace`, **2.3** `affine`, `skew` | Gap | Keep the existing transform if it needs a displacement map, lens effect, shear or general matrix. |
+| `fisheye`, `displace`, **2.3** `affine`, `skew` | Gap | See [warps on the development branch](#warps-on-the-development-branch) for these effects. |
 
 For `ResizeStrategy`, try `nearest`, `bilinear` or `lanczos3`. Jimp's bicubic,
 Hermite, Bézier and 2.3 Lanczos2 and Mitchell filters have no matching
@@ -336,6 +336,25 @@ If two adjacent corners need more room than the side allows, all radii
 shrink by the same factor. The antialiased edge keeps transparent pixels
 transparent.
 
+## Warps on the development branch
+
+Use `.warp()` with `affine`, `skew`, `fisheye` or `displace` from `purejsimage/geometry`.
+For example, this 2 × 1 map moves the left half of a photo right and the right half left.
+The outside edges repeat.
+
+```ts
+import { displace } from 'purejsimage/geometry'
+
+const map = { width: 2, height: 1, format: 'gray8', data: Uint8Array.of(255, 0) } as const
+const result = photo.warp(displace(map, { x: 4, background: 'extend' }))
+```
+
+Check your canvas, translation and sampling on a small fixture before switching.
+The displacement map describes where to read each output pixel. A positive horizontal
+shift reads to the left, and a positive vertical shift reads above. Jimp uses a different
+map convention. Lens strength also needs tuning. See [warp options and memory limits](../README.md#warp-an-image)
+and the [pixel and storage tests](../tests/geometry.test.ts).
+
 ## Filters on the development branch
 
 Use `.filter()` with a reusable filter from `purejsimage/filters`. This example sharpens
@@ -392,9 +411,8 @@ release commitments.
    against the original application before adding more drawing options. Existing
    bitmap font assets still need their own reader and layout checks.
 5. **Specialized effects.** Check whether your kernels need other edge policies.
-   Prioritize displacement and 3D color grading with representative use cases.
-   Compare output and working memory on large images before adding them to
-   the main pipeline.
+   Compare displacement output and working memory on large images. Check
+   whether your application needs 3D color grading.
 
 ## Reproduce the comparisons
 
@@ -404,7 +422,7 @@ dependency. The [mask tests](../tests/rgba-layers.test.ts) and
 with Jimp 2.3.0. The test suite does not install a second Jimp version.
 
 ```sh
-npm test -- tests/migrate-from-jimp.test.ts tests/jimp-parity.test.ts tests/rgba*.test.ts tests/filters.test.ts
+npm test -- tests/migrate-from-jimp.test.ts tests/jimp-parity.test.ts tests/rgba*.test.ts tests/filters.test.ts tests/geometry.test.ts
 ```
 
 The tests check selected behaviors. Compare your own orientation, dimensions,

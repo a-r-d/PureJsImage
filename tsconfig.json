@@ -23,6 +23,7 @@
       "purejsimage/apng": ["./src/browser-apng.ts"],
       "purejsimage/placeholder": ["./src/placeholder.ts"],
       "purejsimage/similarity": ["./src/similarity.ts"],
+      "purejsimage/geometry": ["./src/geometry.ts"],
       "purejsimage/filters": ["./src/filters.ts"],
       "purejsimage/rgba": ["./src/rgba.ts"],
       "purejsimage/svg": ["./src/svg/index.ts"],

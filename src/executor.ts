@@ -170,13 +170,14 @@ export const planOutput = (
   const stages: PipelineOperation[] = []
 
   for (const operation of operations) {
-    if (operation.type === 'keepExif' || operation.type === 'keepIcc') continue
-    if (operation.type === 'encode') {
+    const { type } = operation
+    if (type === 'keepExif' || type === 'keepIcc') continue
+    if (type === 'encode') {
       format = operation.format
       options = operation.options
       continue
     }
-    if (operation.type === 'window') {
+    if (type === 'window') {
       if (window) throw unsupportedOperation('Multiple window stages are not supported')
       if (stages.length > 0) {
         throw unsupportedOperation(
@@ -184,12 +185,12 @@ export const planOutput = (
         )
       }
       window = operation
-    } else if (operation.type === 'autoOrient') {
+    } else if (type === 'autoOrient') {
       if (autoOrientSeen)
         throw unsupportedOperation('Multiple auto-orient stages are not supported')
       autoOrientSeen = true
       if (sourceOrientation !== 1) stages.push(operation)
-    } else if (operation.type === 'crop' && stages.length === 0) {
+    } else if (type === 'crop' && stages.length === 0) {
       validateCrop(decoderRegion.width, decoderRegion.height, operation)
       decoderRegion = {
         x: decoderRegion.x + operation.x,
@@ -444,7 +445,14 @@ const applyRowFilter = (
   }
 }
 
-const notForAnimation = new Set(['keepExif', 'keepIcc', 'window', 'lut', 'convertPixelFormat'])
+const notForAnimation = new Set([
+  'warp',
+  'keepExif',
+  'keepIcc',
+  'window',
+  'lut',
+  'convertPixelFormat',
+])
 
 const unavailableCodecOperation = (format: string, operation: string) =>
   unsupportedOperation(`${format} ${operation} is not implemented`)
@@ -779,9 +787,10 @@ export const executePipeline = async (
     }
     // Keep the still-image stage loop inline. Sharing it with animation slowed TIFF-to-JPEG.
     for (const operation of output.stages) {
-      if (operation.type === 'encode' || operation.type === 'window') continue
+      const { type } = operation
+      if (type === 'encode' || type === 'window') continue
       checkTransformPixelFormat(operation, pixelFormat)
-      if (operation.type === 'resize') {
+      if (type === 'resize') {
         const resize = createResizeTransform(
           width,
           height,
@@ -807,7 +816,7 @@ export const executePipeline = async (
         pixelFormat = resize.pixelFormat
         colorSemantics = resizedPixelColorSemantics(colorSemantics, pixelFormat)
         blocks = resize.apply(blocks)
-      } else if (operation.type === 'convertPixelFormat') {
+      } else if (type === 'convertPixelFormat') {
         blocks = convertPixelBlocks(
           blocks,
           pixelFormat,
@@ -818,20 +827,25 @@ export const executePipeline = async (
         pixelFormat = operation.options.format
         sampleBitDepths = undefined
         colorSemantics = convertedPixelColorSemantics(colorSemantics, pixelFormat)
+      } else if (type === 'warp') {
+        const { warp } = operation
+        blocks = warp.plan(width, height, pixelFormat).apply(blocks, context.runtime, signal)
+        width = warp.width ?? width
+        height = warp.height ?? height
       } else if (isRowFilter(operation)) {
         blocks = applyRowFilter(blocks, width, height, pixelFormat, operation, context, options)
-        if (operation.type === 'grayscale') {
+        if (type === 'grayscale') {
           pixelFormat = 'gray8'
           sampleBitDepths = undefined
           colorSemantics = convertedPixelColorSemantics(colorSemantics, pixelFormat)
         }
-      } else if (operation.type === 'lut') {
+      } else if (type === 'lut') {
         blocks = applyLutPixelBlocks(blocks, pixelFormat, operation.options, options)
         if (operation.options.format !== pixelFormat)
           colorSemantics = convertedPixelColorSemantics(colorSemantics, operation.options.format)
         pixelFormat = operation.options.format
         sampleBitDepths = undefined
-      } else if (operation.type === 'crop') {
+      } else if (type === 'crop') {
         validateCrop(width, height, operation)
         blocks = cropPixelBlocks(blocks, width, height, pixelFormat, operation)
         width = operation.width
@@ -855,8 +869,7 @@ export const executePipeline = async (
         }
         blocks = transform.apply(blocks)
       }
-      if (evidence !== undefined)
-        blocks = instrumentOperationBlocks(blocks, evidence, operation.type)
+      if (evidence !== undefined) blocks = instrumentOperationBlocks(blocks, evidence, type)
       throwIfAborted(signal)
       validateImageDimensions(
         width,

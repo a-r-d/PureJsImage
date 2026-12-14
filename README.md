@@ -580,6 +580,52 @@ For a lighter result, use `screen`. Omit `blend` for ordinary source-over. Other
 and `exclusion`. These modes work with encoded images, raw overlays and text.
 They blend overlapping colors in encoded byte space. Masks change alpha only.
 
+### Warp an image
+
+On the development branch, import transforms from `purejsimage/geometry` in Node or a browser.
+This Node example moves a mask one pixel right and leaves the new left edge black.
+
+```ts
+import { createImageLibrary } from 'purejsimage'
+import { affine } from 'purejsimage/geometry'
+
+const images = createImageLibrary([])
+const mask = images.fromRaw(Uint8Array.of(10, 20, 30), { width: 3, height: 1, format: 'gray8' })
+const shift = affine([1, 0, 0, 1], { dx: 1, interpolation: 'nearest' })
+console.log([...(await mask.warp(shift).toRaw()).data]) // [0, 10, 20]
+```
+
+Use `.warp()` on still images with full-range `gray8`, `rgb8` or straight `rgba8` pixels.
+Transforms keep the input format and canvas. Set `width` or `height` to change the canvas.
+Integer coordinates mark pixel centers, starting at the top left. Content outside the canvas
+is clipped. Bilinear sampling weights colors by alpha. Choose `nearest` for masks and labels.
+The default background is transparent black on RGBA and black on gray or RGB.
+Use `background: 'extend'` to repeat edge pixels, or give a `#rrggbb` or `#rrggbbaa` color.
+On gray or RGB, translucent backgrounds are composited over black.
+
+| Transform | Coordinates and options |
+| --- | --- |
+| `affine([a, b, c, d], { dx, dy })` | Map a source pixel to `(a*x + b*y + dx, c*x + d*y + dy)`. Translation defaults to zero. The matrix must be invertible. |
+| `skew({ x: 12, y: 0 })` | Shear about the top-left pixel by angles in degrees, strictly between -90 and 90. Use `dx` or `dy` to reposition the result. |
+| `fisheye({ strength: 0.6 })` | Magnify the center or pinch it with a negative strength. Range -0.5 to 1. Set `centerX`, `centerY` and `radius` in pixels. The default circle is centered and spans the shorter canvas dimension. Pixels outside it stay in place. |
+| `displace(map, { x: 10, y: 0 })` | Shift by up to `x` and `y` pixels. Red and green control the two axes. Gray controls both. A value of 128 means no shift, 0 means full negative shift and 255 means full positive shift. |
+
+Supply a displacement map with `width`, `height`, `format` and `data` (a `Uint8Array`).
+Optional `stride` counts bytes per row. The transform copies up to 8 MiB of map samples
+(one byte per gray pixel or two per RGB or RGBA pixel). A smaller map works too.
+Nearest-neighbor sampling stretches the map to the output canvas.
+
+Forward transforms that need at most 256 source rows and 8 MiB of row data stream directly.
+For reverse traversal and wider windows, the transform stores a copy of the source padded to
+32 × 32 tiles. It writes one band of 32 rows at a time and reads through a cache of at most
+256 KiB. The output block holds up to 64 KiB or one wide row. The `maxMemoryBytes` option
+limits the in-memory tile store per transform, separate from scratch space, maps and output.
+The default is 64 MiB. Set it to zero to require external storage for tiled transforms.
+Node uses memory unless you [enable temporary files](#memory-and-optional-temporary-storage).
+Browsers cap the memory store at 64 MiB and try IndexedDB above the limit. External storage
+can reduce process RSS and adds I/O. If neither backing store fits, the operation fails.
+Use a streaming output sink to avoid collecting the result in memory.
+
 ### Clean up a scan or mask
 
 On the development branch, import filters from `purejsimage/filters` in Node or a browser.
@@ -961,7 +1007,8 @@ The opt-in path stores about one padded decoded frame under `os.tmpdir()`. In th
 and increased median runtime from 654.72 ms to 820.48 ms. A `tmpfs` still consumes host memory even
 though its pages are outside process RSS. PureJsImage probes file creation, writing, reading, and
 truncation before consuming image rows. Failed setup or later file writes, including `ENOSPC`, move
-the spool to chunked memory and preserve output. An error that prevents recovery of bytes already
+the spool to chunked memory and preserve output. For `.warp()`, this fallback must fit
+`maxMemoryBytes`. An error that prevents recovery of bytes already
 written to the file is reported as a structured `ImageError`.
 
 ## Gain-map HDR images
@@ -1200,15 +1247,15 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 24.9 KiB | 8.7 KiB | 7.8 KiB |
-| Common web codecs | 823.3 KiB | 312.9 KiB | 256.0 KiB |
-| All stable codecs | 1619.1 KiB | 577.6 KiB | 461.6 KiB |
-| Scientific platform | 226.8 KiB | 70.4 KiB | 59.4 KiB |
+| Core API | 25.1 KiB | 8.8 KiB | 7.9 KiB |
+| Common web codecs | 823.3 KiB | 313.0 KiB | 256.3 KiB |
+| All stable codecs | 1619.1 KiB | 577.7 KiB | 461.9 KiB |
+| Scientific platform | 226.8 KiB | 70.4 KiB | 59.7 KiB |
 | All scientific readers | 1317.9 KiB | 390.6 KiB | 312.5 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
 | All Geo readers | 653.7 KiB | 202.3 KiB | 165.1 KiB |
 
-The extracted npm package is 11.0 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 11.1 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -1219,10 +1266,10 @@ Generated for purejsimage 0.23.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 24.9 KiB | 8.7 KiB | 7.8 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 823.3 KiB | 312.9 KiB | 256.0 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1619.1 KiB | 577.6 KiB | 461.6 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 226.8 KiB | 70.4 KiB | 59.4 KiB |
+| Core API initial chunk | `purejsimage` | 25.1 KiB | 8.8 KiB | 7.9 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 823.3 KiB | 313.0 KiB | 256.3 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1619.1 KiB | 577.7 KiB | 461.9 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 226.8 KiB | 70.4 KiB | 59.7 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1317.9 KiB | 390.6 KiB | 312.5 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.

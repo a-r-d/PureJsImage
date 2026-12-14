@@ -1030,6 +1030,7 @@ describe('package contract', () => {
       './svg',
       './placeholder',
       './similarity',
+      './geometry',
       './filters',
       './rgba',
       './smart-crop',

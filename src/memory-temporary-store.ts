@@ -1,3 +1,4 @@
+import { limitExceeded } from './errors.ts'
 import type { TemporaryStore } from './runtime.ts'
 
 export const memoryTemporaryStoreLimit = 64 * 1024 * 1024
@@ -9,7 +10,11 @@ export class MemoryTemporaryStore implements TemporaryStore {
   readonly #chunks = new Map<number, Uint8Array>()
   #closed = false
 
-  constructor(expectedBytes: number) {
+  constructor(expectedBytes: number, maxMemoryBytes = Infinity) {
+    if (expectedBytes > maxMemoryBytes)
+      throw limitExceeded(
+        `Temporary store needs ${expectedBytes} bytes, memory limit is ${maxMemoryBytes}`,
+      )
     this.#expectedBytes = expectedBytes
   }
 

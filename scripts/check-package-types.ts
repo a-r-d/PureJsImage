@@ -167,6 +167,8 @@ try {
     'dist/placeholder.d.ts',
     'dist/similarity.js',
     'dist/similarity.d.ts',
+    'dist/geometry.js',
+    'dist/geometry.d.ts',
     'dist/filters.js',
     'dist/filters.d.ts',
     'dist/rgba.js',
@@ -278,6 +280,7 @@ try {
     './apng',
     './placeholder',
     './similarity',
+    './geometry',
     './filters',
     './rgba',
     './svg',
@@ -371,6 +374,7 @@ import { encodeToSize } from 'purejsimage/encode-to-size'
 import { encodePngAnimation } from 'purejsimage/apng'
 import { createPlaceholder } from 'purejsimage/placeholder'
 import { hammingDistance, perceptualHash } from 'purejsimage/similarity'
+import { affine, skew, fisheye, displace } from 'purejsimage/geometry'
 import { convolve, dilate, erode, median, type ImageFilter } from 'purejsimage/filters'
 import { getPixelColor, intToRGBA, mask, roundCorners } from 'purejsimage/rgba'
 import { rasterizeSvg } from 'purejsimage/svg'
@@ -495,6 +499,9 @@ export const jpegXlHdrRgbaDisplayPipeline = async (hdrRgbaJxl: Uint8Array) =>
 export const jpegXlPrecisionPlan = async (input: Uint8Array) =>
   explainImage((await nodeImages.open(input)).jpegxl())
 export const webImages = createImageLibrary(allWebCodecs)
+export const distort = async (input: Uint8Array) =>
+  (await webImages.open(input)).warp(affine([1,0,0,1],{dx:2})).warp(skew({x:5})).warp(fisheye())
+    .warp(displace({width:1,height:1,format:'gray8',data:Uint8Array.of(128)})).png().toUint8Array()
 export const cleanup = async (input: Uint8Array, filter: ImageFilter = median()) =>
   (await webImages.open(input)).filter(filter).filter(erode()).filter(dilate())
     .filter(convolve({width:3,height:1,kernel:[1,2,1]})).png().toUint8Array()
@@ -969,6 +976,7 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
       /node_modules\/purejsimage\/dist\/browser-apng\.js$/u,
       /node_modules\/purejsimage\/dist\/placeholder\.js$/u,
       /node_modules\/purejsimage\/dist\/similarity\.js$/u,
+      /node_modules\/purejsimage\/dist\/geometry\.js$/u,
       /node_modules\/purejsimage\/dist\/filters\.js$/u,
       /node_modules\/purejsimage\/dist\/rgba\.js$/u,
       /node_modules\/purejsimage\/dist\/svg\/index\.js$/u,

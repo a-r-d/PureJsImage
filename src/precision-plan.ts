@@ -74,7 +74,7 @@ const transformAcceptsPixelFormat = (
   }
   if (type === 'resize') return isConvertiblePixelFormat(format)
   if (bytePreservingOperation(operation)) return pixelStorage(format).layout === 'interleaved'
-  if (type === 'rotate' || isRowFilter(operation)) {
+  if (type === 'rotate' || type === 'warp' || isRowFilter(operation)) {
     return isByteColorFormat(format)
   }
   return false
@@ -161,7 +161,7 @@ export const describePrecisionExecution = (options: {
       continue
     }
     checkTransformPixelFormat(operation, format)
-    if (isRowFilter(operation)) {
+    if (type === 'warp' || isRowFilter(operation)) {
       if ('checkFormat' in operation) operation.checkFormat?.(format)
       if (semantics?.alpha === 'premultiplied') {
         throw unsupportedOperation(`${type} requires straight alpha`)
@@ -174,7 +174,10 @@ export const describePrecisionExecution = (options: {
     const inputHeight = height
     const inputFormat = format
     const inputSemantics = semantics
-    if (type === 'crop') {
+    if (type === 'warp') {
+      width = operation.warp.width ?? width
+      height = operation.warp.height ?? height
+    } else if (type === 'crop') {
       width = operation.width
       height = operation.height
     } else if (type === 'resize') {
@@ -207,11 +210,13 @@ export const describePrecisionExecution = (options: {
     }
     const exactBytes = bytePreservingOperation(operation)
     const memoryClass: PrecisionPlanMemoryClass =
-      type === 'autoOrient' ||
-      type === 'flip' ||
-      (type === 'rotate' && normalizedRotation(operation.degrees) !== 0)
-        ? 'temporary-storage'
-        : 'streaming-rows'
+      type === 'warp'
+        ? operation.warp.plan(inputWidth, inputHeight, format).memoryClass
+        : type === 'autoOrient' ||
+            type === 'flip' ||
+            (type === 'rotate' && normalizedRotation(operation.degrees) !== 0)
+          ? 'temporary-storage'
+          : 'streaming-rows'
     stages.push(
       stage(
         type,
@@ -336,11 +341,12 @@ export const negotiateEncoderOptions = (
   const { intrinsicSize, sampleBitDepth, alphaBitDepth, toneMapping, ...defaults } =
     execution.encodingDefaults.options
   const geometryChanged = operations.some(
-    (op) =>
-      op.type === 'crop' ||
-      op.type === 'resize' ||
-      op.type === 'autoOrient' ||
-      op.type === 'rotate',
+    ({ type }) =>
+      type === 'crop' ||
+      type === 'resize' ||
+      type === 'autoOrient' ||
+      type === 'rotate' ||
+      type === 'warp',
   )
   const oriented = operations.some((op) => op.type === 'autoOrient')
   return {

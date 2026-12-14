@@ -3,7 +3,7 @@ import { createTileRuntime } from 'purejsimage/analysis/runtime'
 import { encodePngAnimation } from 'purejsimage/apng'
 import { createImageLibrary } from 'purejsimage/browser'
 import { createExtensionHost } from 'purejsimage/extensions'
-import { convolve, median, dilate, erode } from 'purejsimage/filters'
+import { convolve, dilate, erode, median } from 'purejsimage/filters'
 import { HttpRangeSource as GeoHttpRangeSource } from 'purejsimage/geo/browser'
 import { parseGeoZarrConventionMetadata } from 'purejsimage/geo/conventions/geozarr'
 import { geoEnviReader } from 'purejsimage/geo/readers/envi'
@@ -12,6 +12,7 @@ import { geoZarrReader, openGeoZarrHttp } from 'purejsimage/geo/readers/geozarr'
 import { geoNetCdfReader } from 'purejsimage/geo/readers/netcdf'
 import { srtmHgtReader } from 'purejsimage/geo/readers/srtm-hgt'
 import { openWorldFileHttp, worldFileReader } from 'purejsimage/geo/readers/world-file'
+import { affine, displace, fisheye, skew } from 'purejsimage/geometry'
 import { createOperationRegistry, createValueTypeRegistry } from 'purejsimage/operations'
 import { createPlaceholder } from 'purejsimage/placeholder'
 import {
@@ -31,6 +32,10 @@ import { createImageWorker, serveImageWorker } from 'purejsimage/worker'
 
 export const browserSurface = {
   convolve,
+  affine,
+  skew,
+  fisheye,
+  displace,
   median,
   dilate,
   erode,
