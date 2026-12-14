@@ -913,14 +913,20 @@ Use a streaming output sink to avoid collecting the result in memory.
 
 ### Clean up a scan or mask
 
-On the development branch, import filters from `purejsimage/filters` in Node or a browser.
-For a scan with dark text on white paper, remove isolated specks with a median filter,
-then thicken dark strokes by one pixel.
+On the development branch, use `purejsimage/filters` in Node or a browser.
+Save a scan with dark text on white paper as `scan.png`. This Node example removes
+isolated specks, thickens dark strokes by one pixel and writes `clean.png`.
+For a 16-bit scan, `to8Bit()` converts this copy to 8-bit values before filtering.
 
 ```ts
+import { createImageLibrary } from 'purejsimage'
+import { pngCodec } from 'purejsimage/codecs/png'
 import { dilate, median, threshold } from 'purejsimage/filters'
 
-await (await images.open('scan.png'))
+const images = createImageLibrary([pngCodec])
+const scan = await images.open('scan.png')
+await scan
+  .to8Bit()
   .grayscale()
   .filter(median(3))
   .filter(threshold(128))
@@ -929,7 +935,7 @@ await (await images.open('scan.png'))
   .toFile('clean.png')
 ```
 
-Register `pngCodec` on `images` for this example. Filters work on still images and animation frames with full-range
+Filters work on still images and animation frames with full-range
 `gray8`, `rgb8` or straight `rgba8` pixels. They keep the input dimensions and format.
 Each filter buffers at most 31 input rows plus an output block and row scratch space.
 Larger windows cost more CPU time. Repeated edge pixels fill missing neighbors.

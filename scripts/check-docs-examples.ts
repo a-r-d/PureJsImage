@@ -20,6 +20,7 @@ import { join, resolve } from 'node:path'
 import { PNG } from 'pngjs'
 import { docsVersion, lake, pages, sample } from '../docs-astro/src/data/docs/catalog.ts'
 import { problems, problemUrl } from '../docs-astro/src/data/troubleshooting/index.ts'
+import { syntheticAnimatedGif, syntheticPhotoPng } from '../tests/helpers/animated-fixtures.ts'
 import { textFontFixture } from '../tests/text-font-fixture.ts'
 
 const root = resolve(import.meta.dirname, '..')
@@ -63,7 +64,7 @@ for (const file of globSync('examples/**/{package,deno}.json', {
     console.warn(`Check ${file} against PureJsImage ${docsVersion} and refresh its lockfile.`)
 }
 
-const inputs = new Map([
+const inputs = new Map<string, Uint8Array>([
   ['photo.jpg', readFileSync(join(root, 'docs-astro/public', sample))],
   ['lake.jpg', readFileSync(join(root, 'docs-astro/public', lake))],
   ['caption.ttf', textFontFixture()],
@@ -134,6 +135,31 @@ try {
       throw new Error(`Wrong FITS preview dimensions for ${file}`)
   }
   if (!count) throw new Error('Missing Node.js examples')
+
+  // Run each standalone editing recipe exactly as copied from the README.
+  const readme = readFileSync(join(root, 'README.md'), 'utf8')
+    .replaceAll('\r\n', '\n')
+    .split(/^### /mu)
+  const png = syntheticPhotoPng(96, 64)
+  for (const name of ['logo.png', 'scan.png', 'photo.png']) inputs.set(name, png)
+  inputs.set('clip.gif', syntheticAnimatedGif())
+  for (const title of [
+    'Create a canvas and add a border',
+    'Trim a background and export a channel',
+    'Get encoded output details or a data URL',
+    'Resize without enlarging small uploads and write a stream',
+    'Draw a badge and place several overlays',
+    'Warp an image',
+    'Clean up a scan or mask',
+    'Measure an image and choose a threshold',
+    'Adjust color and opacity',
+    'Edit a range of animation frames',
+  ]) {
+    const section = readme.find((part) => part.startsWith(`${title}\n`))
+    const code = section?.match(/^```ts\n([\s\S]+?)\n```$/mu)?.[1]
+    if (!code) throw new Error(`Missing README example for ${title}`)
+    run(`README: ${title}`, code, true)
+  }
   const target = published ? `npm ${docsVersion}` : 'checkout'
   console.log(
     `Passed ${count} Node.js docs examples (${count - development} on ${target}, ${development} unreleased on checkout).`,
