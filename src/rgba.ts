@@ -9,6 +9,7 @@ import {
   maskSamples,
 } from './rgba-rows.ts'
 
+export { blendMode, type BlendMode } from './blend.ts'
 export type { CompositeLayer } from './pipeline.ts'
 export { circleMask, pixelMask, rawOverlay } from './rgba-rows.ts'
 

@@ -81,6 +81,7 @@ export const circleMask = (options: Readonly<{ radius?: number }> = {}): Composi
   return Object.freeze<CompositeLayer>({
     [prepareOverlay](placement) {
       const position = compositePlacement(placement, 'center')
+      checkMaskBlend(position.blend)
       return Object.freeze<PreparedLayer>({
         type: 'composite',
         checkFormat: requireAlpha,
@@ -221,10 +222,20 @@ function preparedPixels(
         return {
           top: y0,
           bottom: y1,
-          filter: overlayRowFilter(width, format, x0, y0, y1, position.opacity, channels, (y) => {
-            const first = start + y * pitch
-            return bytes.subarray(first, first + count * channels)
-          }),
+          filter: overlayRowFilter(
+            width,
+            format,
+            x0,
+            y0,
+            y1,
+            position.opacity,
+            channels,
+            (y) => {
+              const first = start + y * pitch
+              return bytes.subarray(first, first + count * channels)
+            },
+            position.blend,
+          ),
         }
       }
       const channel = maskSamples(mask, channels === 1)
@@ -249,10 +260,15 @@ function preparedPixels(
   })
 }
 
+function checkMaskBlend(blend: ReturnType<typeof compositePlacement>['blend']) {
+  if (blend) throw invalidInput('Color blending requires an overlay, not a mask')
+}
+
 function rawLayer(pixels: RawPixels, mask?: MaskChannel): CompositeLayer {
   return Object.freeze<CompositeLayer>({
     [prepareOverlay](placement, limits) {
       const position = compositePlacement(placement, mask ? 'northwest' : 'southeast')
+      if (mask) checkMaskBlend(position.blend)
       return preparedPixels(position, snapshot(pixels, limits, mask), mask)
     },
   })

@@ -344,7 +344,9 @@ release commitments.
 
 1. **Masks and overlays.** Check partly transparent edges and offsets
    on application assets. Rounded corners still require a collected bitmap.
-   Keep a separate path for blend modes beyond source-over.
+   The development branch adds `blend` to encoded overlays, raw overlays and text.
+   Import `blendMode` from `purejsimage/rgba` and use `{ left: 0, top: 0, blend: blendMode('multiply') }`. Compare translucent
+   edges before switching. Destination opacity still needs a separate step.
 2. **Color and border recipes.** Provide tested lookup tables for common
    effects. Check whether applications using border trim need to preserve
    selected edges. Keep channel rounding and alpha policy explicit.

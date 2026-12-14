@@ -12,6 +12,7 @@ export type {
 } from './color.ts'
 
 import type { ImageLibraryRegistration } from './accelerator.ts'
+export type { CompositeBlend } from './blend.ts'
 import { browserPixels, type BrowserPixelOptions } from './browser-pixels.ts'
 import { browserPlatform } from './browser-platform.ts'
 import {

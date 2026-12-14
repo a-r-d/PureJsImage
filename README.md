@@ -573,6 +573,13 @@ await (await images.open("input.jpg"))
   .toFile("output.jpg");
 ```
 
+Import `blendMode` from `purejsimage/rgba`. To darken a photo with a watermark,
+use `.composite(watermark, { blend: blendMode('multiply') })`.
+For a lighter result, use `screen`. Omit `blend` for ordinary source-over. Other choices are `overlay`,
+`darken`, `lighten`, `color-dodge`, `color-burn`, `hard-light`, `soft-light`, `difference`
+and `exclusion`. These modes work with encoded images, raw overlays and text.
+They blend overlapping colors in encoded byte space. Masks change alpha only.
+
 ### Add text
 
 Load a TrueType (.ttf) or OpenType (.otf) font once and reuse it across images. Supply your own font as a
@@ -1158,9 +1165,9 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
 | Core API | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Common web codecs | 823.2 KiB | 312.8 KiB | 255.8 KiB |
-| All stable codecs | 1619.0 KiB | 577.5 KiB | 461.8 KiB |
-| Scientific platform | 226.7 KiB | 70.2 KiB | 59.3 KiB |
+| Common web codecs | 823.3 KiB | 312.8 KiB | 256.1 KiB |
+| All stable codecs | 1619.1 KiB | 577.5 KiB | 461.7 KiB |
+| Scientific platform | 226.9 KiB | 70.3 KiB | 59.3 KiB |
 | All scientific readers | 1317.9 KiB | 390.6 KiB | 312.5 KiB |
 | Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
 | All Geo readers | 653.7 KiB | 202.3 KiB | 165.1 KiB |
@@ -1177,9 +1184,9 @@ Generated for purejsimage 0.23.0. Use these imports to select an entry point; th
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 823.2 KiB | 312.8 KiB | 255.8 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1619.0 KiB | 577.5 KiB | 461.8 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 226.7 KiB | 70.2 KiB | 59.3 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 823.3 KiB | 312.8 KiB | 256.1 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1619.1 KiB | 577.5 KiB | 461.7 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 226.9 KiB | 70.3 KiB | 59.3 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1317.9 KiB | 390.6 KiB | 312.5 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.

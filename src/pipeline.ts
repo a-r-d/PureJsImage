@@ -1,3 +1,4 @@
+import type { CompositeBlend } from './blend.ts'
 import type { ImageCodec, ImageMetadata } from './codec.ts'
 import type { ConvertPixelFormatOptions } from './convert.ts'
 import { validateConvertPixelFormatOptions } from './convert.ts'
@@ -59,6 +60,8 @@ export const compositeGravities = [
 export type CompositeGravity = (typeof compositeGravities)[number]
 
 export interface CompositeOptions {
+  /** Straight-alpha source-over by default. Color modes apply only where both layers overlap. */
+  readonly blend?: CompositeBlend
   readonly left?: number
   readonly top?: number
   readonly gravity?: CompositeGravity
@@ -569,13 +572,16 @@ export const compositePlacement = (
   defaultGravity: CompositeGravity = 'southeast',
 ) => {
   validateTransformOptions(options)
-  const { left, top, gravity = defaultGravity, opacity = 1 } = options
+  const { left, top, gravity = defaultGravity, opacity = 1, blend } = options
+  if (blend !== undefined && typeof blend !== 'function')
+    throw invalidInput('Invalid composite blend')
   if ([left, top].some((offset) => offset !== undefined && !Number.isSafeInteger(offset))) {
     throw invalidInput('Invalid composite offset')
   }
   if (!compositeGravities.includes(gravity)) throw invalidInput('Invalid composite gravity')
   return Object.freeze({
     gravity,
+    ...(blend && { blend }),
     opacity: finiteInRange('opacity', opacity, 0, 1),
     ...(left !== undefined && { left }),
     ...(top !== undefined && { top }),

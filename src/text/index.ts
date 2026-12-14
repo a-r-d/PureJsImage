@@ -114,7 +114,7 @@ interface PlacedGlyph {
   clipped: Rect
 }
 
-interface Style {
+interface Style extends Pick<TextOptions, 'blend'> {
   readonly size: number
   readonly maxWidth?: number
   readonly lineHeight?: number
@@ -323,7 +323,7 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
     return {
       top: y0,
       bottom: y1,
-      filter: overlayRowFilter(width, format, x0, y0, y1, opacity, 4, row),
+      filter: overlayRowFilter(width, format, x0, y0, y1, opacity, 4, row, style.blend),
     }
   }
 

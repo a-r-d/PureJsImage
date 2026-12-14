@@ -1,4 +1,5 @@
 import { type AbortOptions, throwIfAborted } from './abort.ts'
+import type { CompositeBlend } from './blend.ts'
 import type { CodecRegistry } from './codec.ts'
 import { unsupportedOperation } from './errors.ts'
 import { type ImageLimits, validateImageDimensions } from './limits.ts'
@@ -192,8 +193,16 @@ export async function* compositePixelBlocks(
     height,
     format,
     0,
-    overlayRowFilter(width, format, x0, y0, y1, opacity, sourceChannels, (y) =>
-      overlay.subarray(y * overlayStride, (y + 1) * overlayStride),
+    overlayRowFilter(
+      width,
+      format,
+      x0,
+      y0,
+      y1,
+      opacity,
+      sourceChannels,
+      (y) => overlay.subarray(y * overlayStride, (y + 1) * overlayStride),
+      operation.options.blend,
     ),
     abort.signal,
     y0,
@@ -211,13 +220,14 @@ export function overlayRowFilter(
   opacity: number,
   sourceChannels: 1 | 3 | 4,
   row: (y: number) => Uint8Array,
+  blend: CompositeBlend = blendRow,
 ): PixelRowFilter {
   const channels = pixelStorage(format).channels
   const stride = width * channels
   return (_taps, center, { data }, offset, y) => {
     data.set(center.data.subarray(0, stride), offset)
     if (y >= top && y < bottom) {
-      blendRow(data, offset + left * channels, row(y - top), opacity, channels, sourceChannels)
+      blend(data, offset + left * channels, row(y - top), opacity, channels, sourceChannels)
     }
   }
 }

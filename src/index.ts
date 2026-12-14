@@ -6,6 +6,7 @@ export type {
   ImageLibraryRegistration,
   ImageResizeAccelerator,
 } from './accelerator.ts'
+export type { CompositeBlend } from './blend.ts'
 export type {
   BuiltInFormat,
   ChromaSubsampling,
