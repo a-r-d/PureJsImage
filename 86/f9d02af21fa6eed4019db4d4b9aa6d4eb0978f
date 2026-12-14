@@ -1,0 +1,82 @@
+browser-tests/astronomy.pw.ts
+  s_440356c7ed1415::t_25c25364b42b82 3,200-213
+  s_440356c7ed1415::t_233daaaa35bd81 214-215
+docs-astro/src/data/documentation-data.json
+  s_440356c7ed1415::t_bdacbe27148d1c 138,143-145
+examples/recipes/fits-preview.ts
+  s_440356c7ed1415::t_a4031acd34eef4 1-12,17-34
+  s_440356c7ed1415::t_9583078f4dacc8 13-16
+src/scientific/scalar-strips.ts
+  s_440356c7ed1415::t_7c1e67ef7cda67 1-8,10-41,43-47,53,56-64,66-77,91-107,112-138
+  s_440356c7ed1415::t_b103ea6db13d7a 9,48-52,54-55,108-111
+  s_440356c7ed1415::t_2f0d9be745a384 83-87
+  s_440356c7ed1415::t_f4cddb261f4c53 42,65,78-82,88-90
+CHANGELOG.md
+  s_440356c7ed1415::t_62b33469e23845 17-19
+src/scientific/numeric-tile.ts
+  s_440356c7ed1415::t_7c1e67ef7cda67 520
+scripts/check-docs-examples.ts
+  s_440356c7ed1415::t_25c25364b42b82 20,101,121-131
+src/scientific/spectral.ts
+  s_440356c7ed1415::t_2f0d9be745a384 555-560,580-585
+  s_440356c7ed1415::t_b103ea6db13d7a 20-21,29,561,579,660,664-670,672-687,689-698
+  s_440356c7ed1415::t_26a04dcb11c852 566,661,671
+src/scientific/tile-band.ts
+  s_440356c7ed1415::t_f6fd8d460293f2 1-65
+examples/recipes/fits-pixel.ts
+  s_440356c7ed1415::t_14ec482041680b 15
+  s_440356c7ed1415::t_a4031acd34eef4 1-14,16-31
+src/scientific/formats/fits-writer.ts
+  s_440356c7ed1415::t_b103ea6db13d7a 7
+src/scientific/render.ts
+  s_440356c7ed1415::t_b103ea6db13d7a 3,15,164,177,235,269,274-280
+  s_440356c7ed1415::t_2f0d9be745a384 673-695,697-710
+  s_440356c7ed1415::t_26a04dcb11c852 671-672,712-713
+browser-tests/astronomy-formats.pw.ts
+  s_440356c7ed1415::t_52e1068eb5a480 8,25,106-112,163,212-214
+tests/scientific-render.test.ts
+  s_440356c7ed1415::t_8b3c5e60fbe7af 341-354,361,365-395
+  s_440356c7ed1415::t_2f0d9be745a384 14-18,355-360,362-364
+src/scientific/volume.ts
+  s_440356c7ed1415::t_26a04dcb11c852 114-119
+  s_440356c7ed1415::t_b103ea6db13d7a 22,110-113,120-123,129-137,505
+docs-astro/src/pages/scientific/astronomy.astro
+  s_440356c7ed1415::t_d871649fe90c39 106
+docs-astro/src/pages/scientific/fits.astro
+  s_440356c7ed1415::t_d49455fa8ec133 2-3,80-81,84-85
+  s_440356c7ed1415::t_62b33469e23845 92
+  s_440356c7ed1415::t_025ba643109966 11,27,60,83,90,97,108
+  s_440356c7ed1415::t_bd6f7dff467154 75
+tests/fits-tiles.test.ts
+  s_440356c7ed1415::t_f4cddb261f4c53 111-114
+  s_440356c7ed1415::t_aff919c87e8ae2 5-10,86-94,103-109,116-118,123-124
+  s_440356c7ed1415::t_b103ea6db13d7a 95-102,110,115,119-122
+docs/astronomy-tiles.md
+  s_440356c7ed1415::t_62b33469e23845 39-52
+README.md
+  s_440356c7ed1415::t_bdacbe27148d1c 1156
+  s_440356c7ed1415::t_d0295d7018ef9c 1175
+docs/astronomy.md
+  s_440356c7ed1415::t_d871649fe90c39 51-53,56-78
+  s_440356c7ed1415::t_564d27b6e7249e 54-55
+benchmark/generated/package-metrics.json
+  s_440356c7ed1415::t_0b98120836e942 179,694,697,700,769,772,775
+docs-astro/src/data/package-metrics.json
+  s_440356c7ed1415::t_464f85d6bdd17e 179,694,697,700,769,772,775
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "86f9d02af21fa6eed4019db4d4b9aa6d4eb0978f",
+  "prompts": {},
+  "sessions": {
+    "s_440356c7ed1415": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a270dc-528c-7a82-b238-856de0734295",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
