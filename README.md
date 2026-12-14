@@ -1685,10 +1685,10 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 27.5 KiB | 10.3 KiB | 9.2 KiB |
-| Common web codecs | 825.5 KiB | 315.1 KiB | 258.5 KiB |
-| All stable codecs | 1620.8 KiB | 579.6 KiB | 464.8 KiB |
-| Scientific platform | 228.4 KiB | 72.4 KiB | 61.6 KiB |
+| Core API | 27.5 KiB | 10.3 KiB | 9.3 KiB |
+| Common web codecs | 825.5 KiB | 315.2 KiB | 258.2 KiB |
+| All stable codecs | 1620.8 KiB | 579.6 KiB | 464.4 KiB |
+| Scientific platform | 228.5 KiB | 72.4 KiB | 61.6 KiB |
 | All scientific readers | 1318.1 KiB | 390.5 KiB | 312.6 KiB |
 | Geo raster platform | 138.9 KiB | 37.8 KiB | 32.3 KiB |
 | All Geo readers | 654.5 KiB | 202.6 KiB | 165.4 KiB |
@@ -1704,10 +1704,10 @@ Generated for purejsimage 0.23.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 27.5 KiB | 10.3 KiB | 9.2 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 825.5 KiB | 315.1 KiB | 258.5 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1620.8 KiB | 579.6 KiB | 464.8 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 228.4 KiB | 72.4 KiB | 61.6 KiB |
+| Core API initial chunk | `purejsimage` | 27.5 KiB | 10.3 KiB | 9.3 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 825.5 KiB | 315.2 KiB | 258.2 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1620.8 KiB | 579.6 KiB | 464.4 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 228.5 KiB | 72.4 KiB | 61.6 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1318.1 KiB | 390.5 KiB | 312.6 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.

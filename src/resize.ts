@@ -153,13 +153,15 @@ const calculateAxis = (
   const offsets = new Uint32Array(outputSize + 1)
   const sampleIndices: number[] = []
   const sampleWeights: number[] = []
+  // An unchanged axis is a copy, even for Mitchell, which otherwise blends adjacent samples.
+  const copySamples = kernel === 'nearest' || scaledSize === sourceSize
 
   for (let output = 0; output < outputSize; output += 1) {
     const scaledCoordinate = outputStart + output
     const center = ((scaledCoordinate + 0.5) * sourceSize) / scaledSize - 0.5
     offsets[output] = sampleIndices.length
 
-    if (kernel === 'nearest') {
+    if (copySamples) {
       sampleIndices.push(clamp(Math.floor(center + 0.5), 0, sourceSize - 1))
       sampleWeights.push(1)
       continue

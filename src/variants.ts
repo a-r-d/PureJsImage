@@ -40,7 +40,7 @@ import { normalizePixelBlocks, type PixelBlock, pixelBytesPerPixel } from './pix
 import { describePrecisionExecution, negotiateEncoderOptions } from './precision-plan.ts'
 import { createResizeTransform } from './resize.ts'
 import type { CollectedOutput } from './runtime.ts'
-import type { ImageSink } from './sink.ts'
+import { type ImageSink, sinkSignal } from './sink.ts'
 import { bindImageSourceSignal, withSourceSession } from './source.ts'
 import {
   measurePass,
@@ -516,6 +516,7 @@ const writeBatch = async <Output extends Uint8Array>(
         ? { sink: item.sink, result: () => undefined }
         : context.platform.createCollectedOutput()
       pending.set(item.name, output)
+      if (signal) output.sink[sinkSignal]?.(signal)
       const reservation = batch.workingMemory?.buffers.find(
         (b) => b.kind === 'collection' && b.outputs[0] === item.name,
       )

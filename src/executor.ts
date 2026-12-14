@@ -126,9 +126,11 @@ export const selectDecodeScaleDenominator = (
   scaledDecode: boolean,
 ): DecodeScaleDenominator => {
   const firstStage = stages[0]
+  // A cover crop can have a small output box while still needing full-resolution pixels.
   if (
     !scaledDecode ||
     firstStage?.type !== 'resize' ||
+    firstStage.withoutReduction ||
     firstStage.kernel === 'nearest' ||
     firstStage.colorSpace === 'linear-light'
   )

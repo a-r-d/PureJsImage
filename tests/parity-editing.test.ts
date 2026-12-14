@@ -201,3 +201,23 @@ it('reports the selected output format without mutating the shared input metadat
   }
   expect(await photo.metadata()).toEqual(before)
 })
+
+it('keeps unscaled Mitchell samples when a resize is clamped or only crops', async () => {
+  const input = lib.fromRaw(Uint8Array.of(0, 255, 0, 255, 0, 255, 0, 255), {
+    width: 4,
+    height: 2,
+    format: 'gray8',
+  })
+  const kernel = 'mitchell'
+  expect(await result(input.resize({ width: 10, withoutEnlargement: true, kernel }))).toEqual(
+    await result(input),
+  )
+  expect(
+    await result(
+      input.resize({ width: 2, height: 2, fit: 'cover', withoutReduction: true, kernel }),
+    ),
+  ).toEqual([255, 0, 255, 0])
+  expect(await result(input.resize({ width: 4, height: 1, fit: 'fill', kernel }))).toEqual([
+    0, 255, 0, 255,
+  ])
+})

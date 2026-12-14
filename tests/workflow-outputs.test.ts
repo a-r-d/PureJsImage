@@ -342,3 +342,52 @@ it('keeps operation tags private and rejects missing layer inputs before renderi
   ).toThrow(/resize fit/i)
   expect(() => photo.composite(new Array(2))).toThrow(/overlay input/i)
 })
+
+it.each([false, true])(
+  'keeps full JPEG detail for cover without reduction, progressive=%s',
+  async (progressive) => {
+    const input = await sharp({
+      create: { width: 128, height: 128, channels: 3, background: 'black' },
+    })
+      .composite([
+        { input: { create: { width: 32, height: 32, channels: 3, background: 'white' } } },
+      ])
+      .jpeg({ quality: 100, progressive })
+      .toBuffer()
+    const image = await lib.open(input)
+    const options = { width: 16, height: 16, fit: 'cover', withoutReduction: true } as const
+    const expected = await image.crop({ x: 56, y: 56, width: 16, height: 16 }).png().toBuffer()
+    const files = await variants(image, {
+      crop: { ...options, format: 'png' },
+      thumb: { width: 16, format: 'png' },
+    })
+    expect(files.thumb).toEqual(await image.resize({ width: 16 }).png().toBuffer())
+    expect(files.thumb).not.toEqual(expected)
+    expect(await image.resize(options).png().toBuffer()).toEqual(expected)
+    expect(files.crop).toEqual(expected)
+  },
+)
+
+it.each(['node', 'web'] as const)(
+  'cancels a blocked %s variant writer via the batch signal',
+  async (kind) => {
+    const ac = new AbortController()
+    const node = new Writable({
+      write() {
+        ac.abort()
+      },
+    })
+    const web = new WritableStream<Uint8Array>({
+      write() {
+        ac.abort()
+        return new Promise<void>(() => {})
+      },
+    })
+    const sink = kind === 'node' ? nodeSink(node) : webSink(web)
+    await expect(
+      variants(photo, { preview: { width: 9, format: 'png', sink } }, { signal: ac.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    if (kind === 'node') expect(node.destroyed).toBe(true)
+    else expect(web.locked).toBe(false)
+  },
+)

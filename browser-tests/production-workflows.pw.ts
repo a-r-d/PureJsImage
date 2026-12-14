@@ -5,6 +5,7 @@ declare const library: typeof import('../src/browser.ts')
 declare const draw: typeof import('../src/drawing.ts')
 declare const colors: typeof import('../src/rgba.ts')
 declare const io: typeof import('../src/streams.ts')
+declare const sizes: typeof import('../src/variants.ts')
 declare const tags: typeof import('../src/jpeg-metadata.ts')
 declare const jpegEntry: typeof import('../src/codec-entries/jpeg.ts')
 declare const fonts: typeof import('../src/text/index.ts')
@@ -134,4 +135,70 @@ test('cancels a blocked destination and an oversized tee in a browser', async ({
     return [reason, failed, input.locked, target.locked]
   })
   expect(result).toEqual(['AbortError', true, false, false])
+})
+
+test('preserves source detail in JPEG cover variants and cancels blocked variant streams', async ({
+  page,
+}) => {
+  for (const [name, entry] of [
+    ['library', 'browser'],
+    ['jpegEntry', 'codec-entries/jpeg'],
+    ['sizes', 'variants'],
+    ['io', 'streams'],
+  ] as const) {
+    const built = await build({
+      bundle: true,
+      write: false,
+      platform: 'browser',
+      entryPoints: [`src/${entry}.ts`],
+      globalName: name,
+      format: 'iife',
+    })
+    await page.addScriptTag({ content: built.outputFiles[0]?.text ?? '' })
+  }
+  const result = await page.evaluate(async () => {
+    const lib = library.createImageLibrary([jpegEntry.jpegCodec])
+    const pixels = new Uint8Array(128 * 128 * 3)
+    for (let y = 48; y < 80; y++) pixels.fill(255, (128 * y + 48) * 3, (128 * y + 80) * 3)
+    const input = await lib
+      .fromRaw(pixels, { width: 128, height: 128, format: 'rgb8' })
+      .jpeg()
+      .toBuffer()
+    const image = await lib.open(input)
+    const request = {
+      width: 16,
+      height: 16,
+      fit: 'cover',
+      withoutReduction: true,
+      format: 'jpeg',
+    } as const
+    const { crop } = await sizes.variants(image, { crop: request })
+    const raw = await (await lib.open(crop)).toRaw()
+    const clamped = await lib
+      .fromRaw(Uint8Array.of(0, 255, 0), { width: 3, height: 1, format: 'gray8' })
+      .resize({ width: 8, kernel: 'mitchell', withoutEnlargement: true })
+      .toRaw()
+    const ac = new AbortController()
+    const stream = new WritableStream<Uint8Array>({
+      write() {
+        ac.abort()
+        return new Promise<void>(() => {})
+      },
+    })
+    const reason = await sizes
+      .variants(image, { crop: { ...request, sink: io.webSink(stream) } }, { signal: ac.signal })
+      .catch((error: unknown) => (error instanceof Error ? error.name : 'unknown'))
+    return {
+      crop: [raw.width, raw.height, raw.data.every((value) => value > 250)],
+      clamped: [...clamped.data],
+      reason,
+      locked: stream.locked,
+    }
+  })
+  expect(result).toEqual({
+    crop: [16, 16, true],
+    clamped: [0, 255, 0],
+    reason: 'AbortError',
+    locked: false,
+  })
 })
