@@ -197,6 +197,8 @@ try {
 <span class="tok-key">const</span> images = createImageLibrary(&#123;
   codecs: [...allCodecs, experimentalHeicCodec],
 &#125;)</code></pre></div>
+          <p>In the development build, <code>const photo = await images.open(input)</code> selects the primary photo. If <code>(await photo.metadata()).resolutionLevels</code> is greater than 1, use <code>images.open(input, &#123; resolutionLevel: 1 &#125;)</code> for the largest embedded thumbnail. Call <code>autoOrient()</code> on the selected image before resizing it.</p>
+          <p>For a timed HEIC picture track, select a visible frame in presentation order with <code>frame</code> (zero-based), or use <code>animated: true</code> to export the sequence with its delays. A cover photo can differ from frame 0. The decoder handles intra pictures and selected single-reference P pictures. Hidden references do not appear in the output. B pictures and complex edits remain unsupported.</p>
           <div class="callout warning"><strong>Experimental and opt-in.</strong> HEIC commonly contains HEVC/H.265 image data that may be subject to third-party patent rights. PureJsImage's MIT license covers this implementation's copyright and grants no third-party patent rights. Users and distributors are responsible for determining whether their use requires additional licenses, particularly for commercial products, services, or high-volume distribution. The codec is shipped in the package but is never loaded by the root entry, <code>allCodecs</code>, or the default browser demo. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/heif-codec-support.md" target="_blank" rel="noreferrer">experimental HEIF/HEIC contract</a>.</div>
         </section>
 

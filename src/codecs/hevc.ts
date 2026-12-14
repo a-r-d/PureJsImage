@@ -98,7 +98,8 @@ export const hevcRbspFromNalUnit = (nalUnit: Uint8Array, expectedType: number): 
   }
   if ((second & 0x07) === 0) throw invalidInput('HEVC NAL temporal ID is zero')
 
-  const output: number[] = []
+  const output = new Uint8Array(nalUnit.byteLength - 2)
+  let length = 0
   let zeroCount = 0
   for (let index = 2; index < nalUnit.byteLength; index += 1) {
     const value = nalUnit[index]
@@ -113,11 +114,11 @@ export const hevcRbspFromNalUnit = (nalUnit: Uint8Array, expectedType: number): 
       }
       if (value <= 2) throw invalidInput('HEVC NAL unit is missing emulation prevention')
     }
-    output.push(value)
+    output[length++] = value
     zeroCount = value === 0 ? zeroCount + 1 : 0
   }
-  if (output.length === 0) throw invalidInput('HEVC RBSP is empty')
-  return Uint8Array.from(output)
+  if (length === 0) throw invalidInput('HEVC RBSP is empty')
+  return output.subarray(0, length)
 }
 
 const rbspByteOffsetToEbspBoundary = (nalUnit: Uint8Array, target: number): number => {
@@ -136,26 +137,6 @@ const rbspByteOffsetToEbspBoundary = (nalUnit: Uint8Array, target: number): numb
     zeroCount = value === 0 ? zeroCount + 1 : 0
   }
   throw invalidInput('HEVC slice header has no matching EBSP boundary')
-}
-
-const rbspBytesBeforeEbspBoundary = (nalUnit: Uint8Array, boundary: number): number => {
-  const payloadBytes = nalUnit.byteLength - 2
-  if (!Number.isSafeInteger(boundary) || boundary < 0 || boundary > payloadBytes) {
-    throw invalidInput('HEVC slice entry point exceeds its EBSP payload')
-  }
-  let rbspBytes = 0
-  let zeroCount = 0
-  for (let offset = 0; offset < boundary; offset += 1) {
-    const value = nalUnit[offset + 2]
-    if (value === undefined) throw invalidInput('HEVC slice EBSP payload is truncated')
-    if (zeroCount >= 2 && value === 3) {
-      zeroCount = 0
-      continue
-    }
-    rbspBytes += 1
-    zeroCount = value === 0 ? zeroCount + 1 : 0
-  }
-  return rbspBytes
 }
 
 interface ProfileTierLevel {
@@ -278,43 +259,60 @@ const parseScalingListData = (reader: HevcBitReader): HevcScalingLists => {
   return lists
 }
 
+interface ShortTermReference {
+  readonly delta: number
+  readonly used: boolean
+}
+
+type ShortTermReferenceSet = readonly ShortTermReference[]
+
 const parseShortTermReferencePictureSet = (
   reader: HevcBitReader,
-  index: number,
-  deltaPictureCounts: number[],
-): void => {
-  const predicted = index !== 0 && reader.readBit() === 1
-  let count = 0
+  sets: readonly ShortTermReferenceSet[],
+  inSlice: boolean,
+): ShortTermReferenceSet => {
+  const references: ShortTermReference[] = []
+  const predicted = sets.length !== 0 && reader.readBit() === 1
   if (predicted) {
-    reader.readBit()
-    reader.readUnsignedExpGolomb()
-    const referenceCount = deltaPictureCounts[index - 1]
-    if (referenceCount === undefined) throw invalidInput('HEVC short-term reference set is invalid')
-    for (let picture = 0; picture <= referenceCount; picture += 1) {
+    const deltaIndex = inSlice ? reader.readUnsignedExpGolomb() + 1 : 1
+    const previous = sets[sets.length - deltaIndex]
+    if (!previous) throw invalidInput('HEVC short-term reference set is invalid')
+    const sign = reader.readBit() === 1 ? -1 : 1
+    const shift = sign * (reader.readUnsignedExpGolomb() + 1)
+    // The final candidate represents the origin, shifted by deltaRps.
+    for (let i = 0; i <= previous.length; i++) {
       const used = reader.readBit() === 1
-      const useDelta = used || reader.readBit() === 1
-      if (useDelta) count += 1
+      const included = used || reader.readBit() === 1
+      const delta = (previous[i]?.delta ?? 0) + shift
+      if (included && delta !== 0) references.push({ delta, used })
     }
+    // HEVC enumerates earlier pictures first, nearest to farthest, then
+    // later pictures nearest to farthest. Subsequent sets use this order.
+    references.sort((a, b) => {
+      if (a.delta < 0 && b.delta < 0) return b.delta - a.delta
+      return a.delta - b.delta
+    })
   } else {
     const negative = reader.readUnsignedExpGolomb()
     const positive = reader.readUnsignedExpGolomb()
-    count = negative + positive
-    if (count > MAX_REFERENCE_PICTURES) {
+    if (negative + positive > MAX_REFERENCE_PICTURES) {
       throw invalidInput('HEVC short-term reference set is unreasonably large')
     }
+    let delta = 0
     for (let picture = 0; picture < negative; picture += 1) {
-      reader.readUnsignedExpGolomb()
-      reader.readBit()
+      delta -= reader.readUnsignedExpGolomb() + 1
+      references.push({ delta, used: reader.readBit() === 1 })
     }
+    delta = 0
     for (let picture = 0; picture < positive; picture += 1) {
-      reader.readUnsignedExpGolomb()
-      reader.readBit()
+      delta += reader.readUnsignedExpGolomb() + 1
+      references.push({ delta, used: reader.readBit() === 1 })
     }
   }
-  if (count > MAX_REFERENCE_PICTURES) {
+  if (references.length > MAX_REFERENCE_PICTURES) {
     throw invalidInput('HEVC short-term reference set is unreasonably large')
   }
-  deltaPictureCounts.push(count)
+  return references
 }
 
 const parseSubLayerHrdParameters = (
@@ -465,6 +463,7 @@ export interface HevcSpsInspection extends ProfileTierLevel {
   readonly log2MaxTransformBlockSize: number
   readonly log2MinCodingBlockSize: number
   readonly log2MinTransformBlockSize: number
+  readonly longTermPictureCount: number | undefined
   readonly maxSubLayers: number
   readonly maxTransformHierarchyDepthIntra: number
   readonly maxTransformHierarchyDepthInter: number
@@ -477,6 +476,7 @@ export interface HevcSpsInspection extends ProfileTierLevel {
   readonly scalingListsEnabled: boolean
   readonly scalingListsPresent: boolean
   readonly separateColorPlane: boolean
+  readonly shortTermReferenceSets: readonly ShortTermReferenceSet[]
   readonly strongIntraSmoothing: boolean
   readonly temporalMotionVectorPrediction: boolean
   readonly vpsId: number
@@ -583,16 +583,18 @@ export const inspectHevcSps = (nalUnit: Uint8Array): HevcSpsInspection => {
   if (shortTermSetCount > MAX_SHORT_TERM_REFERENCE_PICTURE_SETS) {
     throw invalidInput('HEVC SPS has too many short-term reference sets')
   }
-  const deltaPictureCounts: number[] = []
+  const shortTermReferenceSets: ShortTermReferenceSet[] = []
   for (let index = 0; index < shortTermSetCount; index += 1) {
-    parseShortTermReferencePictureSet(reader, index, deltaPictureCounts)
+    shortTermReferenceSets.push(
+      parseShortTermReferencePictureSet(reader, shortTermReferenceSets, false),
+    )
   }
-  if (reader.readBit() === 1) {
-    const longTermCount = reader.readUnsignedExpGolomb()
-    if (longTermCount > MAX_REFERENCE_PICTURES) {
+  const longTermPictureCount = reader.readBit() === 1 ? reader.readUnsignedExpGolomb() : undefined
+  if (longTermPictureCount !== undefined) {
+    if (longTermPictureCount > MAX_REFERENCE_PICTURES) {
       throw invalidInput('HEVC SPS has too many long-term reference pictures')
     }
-    for (let index = 0; index < longTermCount; index += 1) {
+    for (let index = 0; index < longTermPictureCount; index += 1) {
       reader.skipBits(log2MaxPictureOrderCount)
       reader.readBit()
     }
@@ -649,6 +651,8 @@ export const inspectHevcSps = (nalUnit: Uint8Array): HevcSpsInspection => {
     height,
     bitDepth: bitDepthLuma,
     log2MaxPictureOrderCount,
+    shortTermReferenceSets,
+    longTermPictureCount,
     log2CtbSize,
     log2MinCodingBlockSize,
     log2MinTransformBlockSize,
@@ -685,6 +689,10 @@ export interface HevcPpsInspection {
   readonly dependentSliceSegments: boolean
   readonly entropyCodingSynchronization: boolean
   readonly id: number
+  readonly defaultL0References: number
+  readonly listsModificationPresent: boolean
+  readonly parallelMergeLevel: number
+  readonly weightedPrediction: boolean
   readonly initialQp: number
   readonly loopFilterAcrossSlices: boolean
   readonly numExtraSliceHeaderBits: number
@@ -737,7 +745,7 @@ export const inspectHevcPps = (nalUnit: Uint8Array): HevcPpsInspection => {
     throw invalidInput('HEVC PPS chroma QP offset is invalid')
   }
   const sliceChromaQpOffsetsPresent = reader.readBit() === 1
-  reader.readBit()
+  const weightedPrediction = reader.readBit() === 1
   reader.readBit()
   const transquantBypassEnabled = reader.readBit() === 1
   const tilesEnabled = reader.readBit() === 1
@@ -783,7 +791,7 @@ export const inspectHevcPps = (nalUnit: Uint8Array): HevcPpsInspection => {
   }
   const scalingListsPresent = reader.readBit() === 1
   const scalingLists = scalingListsPresent ? parseScalingListData(reader) : undefined
-  reader.readBit()
+  const listsModificationPresent = reader.readBit() === 1
   const parallelMergeLevel = reader.readUnsignedExpGolomb() + 2
   if (parallelMergeLevel > 6) throw invalidInput('HEVC PPS parallel merge level is invalid')
   const sliceHeaderExtensionPresent = reader.readBit() === 1
@@ -808,6 +816,10 @@ export const inspectHevcPps = (nalUnit: Uint8Array): HevcPpsInspection => {
     id,
     spsId,
     initialQp,
+    defaultL0References,
+    listsModificationPresent,
+    parallelMergeLevel,
+    weightedPrediction,
     dependentSliceSegments,
     outputFlagPresent,
     numExtraSliceHeaderBits,
@@ -858,7 +870,12 @@ export interface HevcSliceInspection {
   readonly betaOffset: number
   readonly tcOffset: number
   readonly sliceQp: number | undefined
-  readonly sliceType: 2 | undefined
+  readonly sliceType: 1 | 2 | undefined
+  readonly pocLsb: number
+  readonly referenceDelta: number | undefined
+  readonly temporalMotionVectorPrediction: boolean
+  readonly maxMergeCandidates: number
+  readonly cabacInitFlag: boolean
   readonly spsId: number
 }
 
@@ -866,6 +883,70 @@ export interface HevcSliceData extends HevcSliceInspection {
   readonly cabacBitOffset: number
   readonly rbsp: Uint8Array
   readonly substreamByteOffsets: readonly number[]
+}
+
+const readReferenceSet = (
+  reader: HevcBitReader,
+  sps: HevcSpsInspection,
+  predicted: boolean,
+): ShortTermReferenceSet => {
+  const sets = sps.shortTermReferenceSets
+  const references =
+    reader.readBit() === 0
+      ? parseShortTermReferencePictureSet(reader, sets, true)
+      : sets[reader.readBits(ceilLog2(sets.length))]
+  if (!references) throw invalidInput('HEVC slice references a missing short-term reference set')
+  const longTermCount = sps.longTermPictureCount
+  if (longTermCount !== undefined) {
+    const fromSps = longTermCount > 0 ? reader.readUnsignedExpGolomb() : 0
+    const total = fromSps + reader.readUnsignedExpGolomb()
+    if (fromSps > longTermCount || total > MAX_REFERENCE_PICTURES) {
+      throw invalidInput('HEVC long-term reference count is invalid')
+    }
+    if (predicted && total > 0)
+      throw unsupportedOperation('HEVC long-term prediction is unsupported')
+    for (let index = 0; index < total; index += 1) {
+      if (index >= fromSps) reader.skipBits(sps.log2MaxPictureOrderCount + 1)
+      else if (reader.readBits(ceilLog2(longTermCount)) >= longTermCount) {
+        throw invalidInput('HEVC slice references a missing long-term picture')
+      }
+      if (reader.readBit() === 1) reader.readUnsignedExpGolomb()
+    }
+  }
+  return references
+}
+
+const readPredictionControls = (
+  reader: HevcBitReader,
+  sps: HevcSpsInspection,
+  pps: HevcPpsInspection,
+  references: ShortTermReferenceSet,
+): Pick<HevcSliceInspection, 'referenceDelta' | 'maxMergeCandidates' | 'cabacInitFlag'> => {
+  const active =
+    reader.readBit() === 1 ? reader.readUnsignedExpGolomb() + 1 : pps.defaultL0References
+  if (active > 15) throw invalidInput('HEVC L0 reference count is invalid')
+  if (active !== 1) throw unsupportedOperation('HEVC multiple active references are unsupported')
+  const used = references.filter((reference) => reference.used)
+  const modified = pps.listsModificationPresent && used.length > 1 && reader.readBit() === 1
+  const reference = used[modified ? reader.readBits(ceilLog2(used.length)) : 0]
+  if (!reference) throw invalidInput('HEVC P slice has no valid L0 reference')
+  if (reference.delta > 0) throw unsupportedOperation('HEVC future references are unsupported')
+  const cabacInitFlag = pps.cabacInitializationPresent && reader.readBit() === 1
+  // With a single active reference, collocated_ref_idx is inferred as zero.
+  // Encoders may enable weighted prediction in the PPS while signaling
+  // identity weights in the slice.
+  if (pps.weightedPrediction) {
+    const luma = reader.readUnsignedExpGolomb()
+    const chroma = sps.chromaFormat !== 0 && !sps.separateColorPlane
+    const chromaDenominator = chroma ? luma + reader.readSignedExpGolomb() : 0
+    if (luma > 7 || chromaDenominator < 0 || chromaDenominator > 7)
+      throw invalidInput('HEVC prediction weight denominator is invalid')
+    if (reader.readBit() === 1 || (chroma && reader.readBit() === 1))
+      throw unsupportedOperation('HEVC non-default prediction weights are unsupported')
+  }
+  const maxMergeCandidates = 5 - reader.readUnsignedExpGolomb()
+  if (maxMergeCandidates < 1) throw invalidInput('HEVC merge candidate count is invalid')
+  return { referenceDelta: reference.delta, maxMergeCandidates, cabacInitFlag }
 }
 
 export const readHevcSliceData = (
@@ -876,13 +957,14 @@ export const readHevcSliceData = (
     readonly sps: readonly HevcSpsInspection[]
   },
 ): HevcSliceData => {
-  if (nalUnitType !== 19 && nalUnitType !== 20) {
-    throw unsupportedOperation(`Unsupported HEVC random-access NAL type: ${nalUnitType}`)
+  const irap = nalUnitType >= 16 && nalUnitType <= 21
+  if (!irap && nalUnitType !== 0 && nalUnitType !== 1) {
+    throw unsupportedOperation(`Unsupported HEVC picture NAL type: ${nalUnitType}`)
   }
   const rbsp = hevcRbspFromNalUnit(nalUnit, nalUnitType)
   const reader = new HevcBitReader(rbsp)
   const firstInPicture = reader.readBit() === 1
-  const noOutputOfPriorPictures = reader.readBit() === 1
+  const noOutputOfPriorPictures = irap && reader.readBit() === 1
   const ppsId = reader.readUnsignedExpGolomb()
   const pps = parameterSets.pps.find((candidate) => candidate.id === ppsId)
   if (!pps) throw invalidInput(`HEVC slice references missing PPS ${ppsId}`)
@@ -898,7 +980,12 @@ export const readHevcSliceData = (
       throw invalidInput('HEVC slice-segment address is outside the coded picture')
     }
   }
-  let sliceType: 2 | undefined
+  let sliceType: 1 | 2 | undefined
+  let pocLsb = 0
+  let referenceDelta: number | undefined
+  let temporalMotionVectorPrediction = false
+  let maxMergeCandidates = 0
+  let cabacInitFlag = false
   let saoLuma = false
   let saoChroma = false
   let sliceQp: number | undefined
@@ -910,15 +997,30 @@ export const readHevcSliceData = (
   if (!dependent) {
     reader.skipBits(pps.numExtraSliceHeaderBits)
     const parsedSliceType = reader.readUnsignedExpGolomb()
-    if (parsedSliceType !== 2) {
-      throw unsupportedOperation('Inter-predicted HEVC slices are unsupported')
+    if (parsedSliceType === 0) throw unsupportedOperation('HEVC B slices are unsupported')
+    if (parsedSliceType !== 1 && parsedSliceType !== 2)
+      throw invalidInput('Invalid HEVC slice type')
+    if (irap && parsedSliceType !== 2) throw invalidInput('HEVC IRAP picture must use I slices')
+    sliceType = parsedSliceType
+    if (pps.outputFlagPresent && reader.readBit() === 0) {
+      throw unsupportedOperation('HEVC non-output pictures are unsupported')
     }
-    sliceType = 2
-    if (pps.outputFlagPresent) reader.readBit()
     if (sps.separateColorPlane) reader.skipBits(2)
+    let references: ShortTermReferenceSet | undefined
+    if (nalUnitType !== 19 && nalUnitType !== 20) {
+      pocLsb = reader.readBits(sps.log2MaxPictureOrderCount)
+      references = readReferenceSet(reader, sps, sliceType === 1)
+      temporalMotionVectorPrediction = sps.temporalMotionVectorPrediction && reader.readBit() === 1
+    }
     if (sps.sampleAdaptiveOffset) {
       saoLuma = reader.readBit() === 1
       if (sps.chromaFormat !== 0) saoChroma = reader.readBit() === 1
+    }
+    if (sliceType === 1 && references) {
+      const controls = readPredictionControls(reader, sps, pps, references)
+      referenceDelta = controls.referenceDelta
+      maxMergeCandidates = controls.maxMergeCandidates
+      cabacInitFlag = controls.cabacInitFlag
     }
     sliceQp = pps.initialQp + reader.readSignedExpGolomb()
     if (sliceQp < -sps.bitDepth * 6 + 48 || sliceQp > 51) {
@@ -974,17 +1076,23 @@ export const readHevcSliceData = (
   const cabacByteOffset = reader.position / 8
   const cabacEbspOffset = rbspByteOffsetToEbspBoundary(nalUnit, cabacByteOffset)
   const substreamByteOffsets = [cabacByteOffset]
-  let cumulativeEbspBytes = 0
+  let ebspOffset = 0
+  let rbspOffset = 0
+  let zeroCount = 0
+  let boundary = cabacEbspOffset
   for (const size of entryPointSizes) {
-    cumulativeEbspBytes += size
-    if (!Number.isSafeInteger(cumulativeEbspBytes)) {
-      throw invalidInput('HEVC slice entry-point offsets overflow')
-    }
-    const ebspOffset = cabacEbspOffset + cumulativeEbspBytes
-    if (ebspOffset > nalUnit.byteLength - 2) {
+    boundary += size
+    if (boundary > nalUnit.byteLength - 2) {
       throw invalidInput('HEVC slice entry-point offset exceeds its payload')
     }
-    substreamByteOffsets.push(rbspBytesBeforeEbspBoundary(nalUnit, ebspOffset))
+    // Entry-point sizes include emulation-prevention bytes. Carry zeroCount
+    // across boundaries so each byte is visited only once.
+    while (ebspOffset < boundary) {
+      const value = nalUnit[2 + ebspOffset++]
+      if (zeroCount < 2 || value !== 3) rbspOffset += 1
+      zeroCount = value === 0 ? zeroCount + 1 : 0
+    }
+    substreamByteOffsets.push(rbspOffset)
   }
   return {
     firstInPicture,
@@ -994,6 +1102,11 @@ export const readHevcSliceData = (
     ppsId,
     spsId: sps.id,
     sliceType,
+    pocLsb,
+    referenceDelta,
+    temporalMotionVectorPrediction,
+    maxMergeCandidates,
+    cabacInitFlag,
     sliceQp,
     sampleAdaptiveOffsetLuma: saoLuma,
     sampleAdaptiveOffsetChroma: saoChroma,

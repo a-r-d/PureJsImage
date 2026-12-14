@@ -376,7 +376,9 @@ const createDeflateEncoder = (
     ...writer,
     ownedInput: {
       inputBuffer(length) {
-        lookaheadBytes = 256 * 1024
+        // Recyclable input can overlap one RGBA8 band up to 4096 pixels
+        // wide, including the filter byte on each of its 32 scanlines.
+        lookaheadBytes = (4096 * 4 + 1) * 32
         const previous = spare
         spare = undefined
         return previous?.length === length ? previous : undefined
@@ -385,8 +387,9 @@ const createDeflateEncoder = (
         await pending
         if (deflater.destroyed && !finished) return completion
         const write = writer.write(data)
-        if (data.length < deflater.writableHighWaterMark || data.length > lookaheadBytes)
-          return write
+        // Several short writes can fill the queue together. Only recycle
+        // the last input if its write really waits for a native drain.
+        if (!deflater.writableNeedDrain || data.length > lookaheadBytes) return write
         pending = write
         write.then(
           () => {

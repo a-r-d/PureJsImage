@@ -6,6 +6,15 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Select an embedded HEIC thumbnail with `resolutionLevel` and decode 8-bit monochrome
+  HEVC stills through the [experimental import](docs/codecs/heif-codec-support.md).
+  Select a visible frame with `frame` or export a timed sequence with
+  `animated: true`. The decoder now handles composition offsets, hidden reference
+  pictures, single-reference HEVC P pictures, predicted stills, simple HEVC Mini
+  images and 10-bit 4:2:0 Range Extensions stills.
+- Grid crops skip tiles outside the region. Large photo
+  conversions reuse HEVC scratch buffers and overlap PNG compression on Node.js.
+
 - Convert a still WebP logo to PNG for React PDF while preserving transparency
   with the [Node.js recipe](examples/recipes/webp-to-png.ts) (#60).
 

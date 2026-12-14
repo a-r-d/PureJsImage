@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { inspectHevcPps, inspectHevcSps } from '../src/codecs/hevc.ts'
+import { inspectHevcPps, inspectHevcSps, readHevcSliceData } from '../src/codecs/hevc.ts'
 import {
   decodeHevcIntraPicture,
   decodeHevcIntraSlices,
+  decodeHevcSliceData,
   hevcTileScanOrder,
 } from '../src/codecs/hevc-picture.ts'
 
@@ -150,5 +151,50 @@ describe('HEVC in-picture tile scan order', () => {
       },
     )
     expect([...layout.raster]).toEqual([0, 1, 2, 3, 4, 5])
+  })
+})
+
+describe('HEVC single-reference prediction', () => {
+  // Both fixtures were encoded with x265, bframes=0, ref=1, weightp=0.
+  // The hashes cover FFmpeg's reconstructed planar YUV, including filtering.
+  it('preserves the QP of skipped units preceding a delta in the same group', () => {
+    // 64x64 gradient with small blocks added in frame 2, aq-mode=2, crf=28.
+    const sps = inspectHevcSps(bytes('QgEBAWAAAAMAkAAAAwAAAwAeoCCBBZbqSTK5oCAAAAMAIAAAAwMh'))
+    const pps = inspectHevcPps(bytes('RAHBcrAiQA=='))
+    const sets = { sps: [sps], pps: [pps] }
+    const idr = decodeHevcIntraPicture(
+      bytes('KAGvHYD3CZNtBqYOOo7idO05ObQNMUWBKJK07nkWfpCykQG4RpxlJKHP7iPA'),
+      20,
+      sets,
+    )
+    expect(pps.cuQpDeltaEnabled).toBe(true)
+    expect(pictureHash(idr)).toBe(
+      '57ebfd52a49558b8b1df418c1ce270465c0c9845e4caff4b6b0e97ff0c0cb76c',
+    )
+    const p = readHevcSliceData(bytes('AgHQCX5jsP6zjAK7OjAPVCvj/jHvSI5R/E0kKENm'), 1, sets)
+    expect(pictureHash(decodeHevcSliceData([p], sets, idr))).toBe(
+      'dc3dc5b07ae1aacd2d6288b5203655c164ac6ea22e7b260690b8fa42ae78bb92',
+    )
+  })
+
+  it('restores predictive CABAC contexts at wavefront row boundaries', () => {
+    // A green rectangle appears on a red 256x192 background, WPP enabled.
+    const sps = inspectHevcSps(bytes('QgEBAWAAAAMAkAAAAwAAAwA8oAgIDBZbqSTK8BaAgAAAAwCAAAAFBA=='))
+    const pps = inspectHevcPps(bytes('RAHBcYMS'))
+    const sets = { sps: [sps], pps: [pps] }
+    const idr = decodeHevcIntraPicture(
+      bytes('KAGvE2W6IOWf//N1H/tJnh3GjoAQRYwfKVt57ADlgKWMdlACvApx1ZMCDiWACwg='),
+      20,
+      sets,
+    )
+    const p = readHevcSliceData(
+      bytes('AgHQCX5uy0RA/fjeML/yP2Cxru65Knbw//zGEjg+6SmbfcI6W0Oe/DdlyWDML+ObUAHu'),
+      1,
+      sets,
+    )
+    expect(p.entryPointOffsets).toBe(2)
+    expect(pictureHash(decodeHevcSliceData([p], sets, idr))).toBe(
+      '48b81fe9268ba2ec0e73e94634e588a4cbab5259c286ec78b2b1977af321e31e',
+    )
   })
 })

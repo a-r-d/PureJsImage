@@ -45,7 +45,8 @@ if (
 if (
   Object.keys(result.metafile.inputs).some(
     (input) =>
-      input.endsWith('/codecs/heif.ts') || input.endsWith('/codec-entries/experimental/heic.ts'),
+      /\/codecs\/he(?:if|vc)(?:-[\w-]+)?\.ts$/.test(input) ||
+      input.endsWith('/codec-entries/experimental/heic.ts'),
   )
 ) {
   throw new Error('Default browser bundle contains experimental HEIF/HEIC')

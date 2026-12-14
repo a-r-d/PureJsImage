@@ -469,7 +469,7 @@ const executeAnimatedPipeline = async (
       throw unavailableCodecOperation(context.codec.format, 'animation decoding')
     }
     const decoder = await context.codec.createAnimationDecoder(context.source, context.limits, {
-      ...abortOptions,
+      ...metadataSelection(context, signal),
       tolerantDecoding: context.tolerantDecoding,
     })
     if (decoder.isStill) return false

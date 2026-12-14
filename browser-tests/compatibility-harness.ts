@@ -5760,6 +5760,35 @@ const avifYuv444 = async (): Promise<BrowserWorkflowResult> => {
   }
 }
 
+const heifSequence = async (): Promise<BrowserWorkflowResult> => {
+  const input = await fetchBytes('/fixtures/sequence.heic')
+  const selected = await images.open(input, { frame: 1 })
+  const pixels = await selected.toRaw({ format: 'rgba8' })
+  if (pixels.format !== 'rgba8' || !pixels.data.every((value) => value === 255)) {
+    throw new Error('Expected a white second HEIC frame')
+  }
+  const animated = await images.open(input, { animated: true })
+  const output = await animated.resize({ width: 16 }).png().toUint8Array()
+  const result = await outputMetadata(output)
+  return {
+    detail: `${result.width}x${result.height} ${result.frames} frames`,
+    outputBytes: output.length,
+  }
+}
+
+const heifPreview = async (): Promise<BrowserWorkflowResult> => {
+  const bytes = await fetchBytes('/fixtures/phone.heic')
+  const input = new File([bytes], 'photo.heic', { type: 'image/heic' })
+  const preview = await images.open(input, { resolutionLevel: 1 })
+  const metadata = await preview.metadata()
+  if (metadata.resolutionLevels !== 2 || metadata.width !== 320 || metadata.height !== 240) {
+    throw new Error('The HEIC preview was not selected')
+  }
+  const output = await preview.autoOrient().resize({ width: 120 }).png().toUint8Array()
+  const result = await outputMetadata(output)
+  return { detail: `${result.width}x${result.height} ${result.format}`, outputBytes: output.length }
+}
+
 const heifPqDisplay = async (): Promise<BrowserWorkflowResult> => {
   const input = await fetchBytes('/fixtures/main10-pq.heic')
   const image = await images.open(input)
@@ -6205,7 +6234,9 @@ const harness: BrowserCompatibilityHarness = Object.freeze({
   avifYuv422,
   avifYuv444,
   failureCleanup,
+  heifPreview,
   heifPqDisplay,
+  heifSequence,
   hdf5DatasetBlocks,
   hdf5Filters,
   dicomEncapsulatedFileSmoke,

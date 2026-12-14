@@ -28,6 +28,73 @@ A checked implementation item is present and tested in the repository. An
 unchecked item is unsupported and must continue to produce explicit errors
 rather than partial or incorrect output. HEIF and HEIC encoding are not planned.
 
+## Open a phone photo or its embedded preview
+
+In this checkout, register the experimental codec alongside your usual codecs.
+For Node.js, save this as an ES module and run it with a HEIC file as the first
+argument. The result is an upright JPEG 240 pixels wide.
+
+```js
+import { createImageLibrary } from 'purejsimage'
+import { allCodecs } from 'purejsimage/codecs/all'
+import { experimentalHeicCodec } from 'purejsimage/codecs/experimental/heic'
+
+const images = createImageLibrary([...allCodecs, experimentalHeicCodec])
+const input = process.argv[2]
+const primary = await images.open(input)
+const { resolutionLevels = 1 } = await primary.metadata()
+const photo = resolutionLevels > 1 ? await images.open(input, { resolutionLevel: 1 }) : primary
+await photo.autoOrient().resize({ width: 240 }).jpeg().toFile('preview.jpg')
+```
+
+In a browser, import `createImageLibrary` from `purejsimage/browser`, pass a
+`File` or `Blob` and finish with `toBlob()`. Registration is local to that library.
+
+Level 0 always selects the primary. When thumbnails are linked to it by `thmb`,
+`resolutionLevels` counts the primary and those previews. Level 1 selects the
+largest preview by stored pixel count. Later levels select smaller previews.
+Selection uses the preview's own transforms, color profile and linked metadata.
+An absent level raises `INVALID_INPUT`. A listed preview can still use unsupported
+coding tools. Use the primary for full-quality conversions.
+
+## Select a sequence frame or export an animation
+
+Use the same registration as above with a timed HEIC file. The default image
+is the cover item if present, otherwise the first visible frame. The `frame` option
+selects a zero-based frame in presentation order, before playback edits.
+
+```js
+const frame = await images.open(input, { frame: 1 })
+console.log((await frame.metadata()).frames)
+await frame.png().toFile('second.png')
+
+const sequence = await images.open(input, { animated: true })
+await sequence.resize({ width: 320 }).png().toFile('preview.apng')
+```
+
+Use either `frame` or `animated`. A linked thumbnail track can be selected
+with `resolutionLevel: 1`. The decoder reads one enabled `pict` track with
+an `hvc1` sample description. `metadata().frames` counts visible frames.
+Hidden reference pictures count toward decode limits. You can open a cover
+photo in a multi-track file even when playback is unavailable.
+
+The decoder accepts intra pictures and single-slice 4:2:0 P pictures with
+one active short-term reference, default weights and no tiles. It uses the
+preceding picture or the sync picture, including a hidden sync picture.
+For a burst that starts with a P picture it can use the sole IDR cover
+item when the burst group identifies that track. A predicted still may
+reference one IDR item through a required `pred` link.
+
+Playback applies signed or unsigned composition offsets, skips non-output
+samples and converts delays to milliseconds. Whole-track repeats can end
+on a sample boundary during the final play. Other edits, track transforms,
+auxiliary tracks, fragmented movies, B pictures and multiple active
+references remain unsupported.
+
+Simple HEVC Mini files use the same color and orientation pipeline as
+ordinary stills. Mini alpha, HDR metadata, ICC, EXIF and XMP chunks are
+unsupported. See the [Imazen and FFmpeg checks](../../benchmark/results/heif-sequences-and-large-photos-2026-12-14.md).
+
 ## Measured compatibility snapshot (2026-08-08)
 
 The reproducible compatibility corpus contains 25 HEIC/HEIF files. It covers
@@ -43,7 +110,7 @@ displayed pixels. The 200 MP case uses libheif's thumbnailer plus a streaming
 PNG downscale because ImageMagick's system pixel-cache policy cannot
 materialize that 199.8 MP frame.
 
-The current results are:
+The August 2026 run recorded these results. It predates the alpha and preview changes.
 
 - 18 compatible
 - 6 explicitly unsupported
@@ -66,8 +133,8 @@ explicitly unsupported instead of silently assuming BT.601 or BT.709.
 
 The `hvcC` array-completeness bit is parsed correctly. The clean-aperture
 libheif file now matches at 0.001507 RMSE after applying its SPS conformance
-window; the alpha fixture fails explicitly until auxiliary alpha reconstruction
-is implemented. The Main 10/PQ displayed path matches ImageMagick/libheif at
+window. That run rejected the alpha fixture. The Main 10/PQ path matched
+ImageMagick/libheif at
 0.001007 RMSE under the documented hard-clipped 8-bit compatibility policy.
 
 See `benchmark/results/heif-compatibility-2026-08-08.md` for the complete
@@ -169,7 +236,7 @@ not every auxiliary asset stored beside it.
   syntax through exact RBSP trailing bits, including coding-tree geometry,
   scaling lists, reference-picture sets, VUI/HRD, PCM, tile layout, deblocking,
   and slice-header control flags
-- [x] Inspect IDR slice-segment headers, resolve their PPS and SPS, bound CTB
+- [x] Inspect IDR, non-IDR intra and supported P slice headers, resolve their PPS and SPS, bound CTB
   addresses and entry-point offsets, and validate ordering across multiple
   slices without reading the CABAC payload
 - [x] CABAC context initialization, binary arithmetic decoding, bypass bins,
@@ -190,10 +257,9 @@ not every auxiliary asset stored beside it.
   entry-point layouts
 - [ ] Complete chroma-location, limited/full-range, and odd-dimension handling
   without off-by-one reads or color-plane shifts
-- [x] Reject inter-predicted pictures and multilayer NAL units explicitly in the
-  still-image inspection path
-- [x] Reject profiles outside Main, Main 10, Main Still Picture, and 8-bit
-  Range Extension 4:4:4, non-IDR random-access pictures, and SPS/PPS
+- [x] Reject unsupported prediction structures and multilayer NAL units
+- [x] Reject profiles outside Main, Main 10, Main Still Picture and selected
+  Range Extensions combinations. Reject unsupported SPS/PPS
   multilayer, 3D, screen-content, or unspecified extensions explicitly in the
   inspection path
 
@@ -205,7 +271,7 @@ not every auxiliary asset stored beside it.
   pipeline's declared output color space
 - [x] Resolve matching explicit nclx/VUI matrices, and resolve absent or
   unspecified matrices only for the pinned SDR/ICC Main, Main Still Picture,
-  or 8-bit Range Extension 4:2:0/4:4:4 HEVC-family evidence policy; reject
+  or compatible Range Extensions 4:2:0/4:4:4 HEVC-family evidence policy. Reject
   conflicts and ambiguity explicitly
 - [x] Convert 8-bit YUV to pipeline pixel blocks without a duplicate full-frame
   RGB or RGBA allocation
@@ -243,7 +309,7 @@ ship before all of them are complete.
   including monochrome HEVC alpha items
 - [x] Independent-dimension auxiliary alpha and matching grid auxiliary alpha;
   a grid alpha item on a direct primary stays unsupported
-- [ ] Thumbnail (`thmb`) relationships and an explicit thumbnail-selection API
+- [x] Explicit `resolutionLevel` selection for thumbnails linked to the primary by `thmb`
 - [x] Identity-derived images (`iden`) without recursive-reference loops
 - [x] Uncompressed `unci` stills for 8-bit and packed sub-byte RGB with
   component, pixel, mixed, row, and packed interleave
@@ -257,7 +323,8 @@ ship before all of them are complete.
   BT.2020-to-sRGB Reinhard path remains unit-tested but is not corpus-promoted
 - [ ] Optional higher-precision output when the core pixel model supports more
   than 8 bits per channel
-- [ ] Monochrome HEVC still images
+- [x] Full and limited range 8-bit monochrome HEVC intra stills
+- [ ] Higher bit depth monochrome primary images
 - [ ] Additional MIAF-conformant brands and constraints
 - [ ] Multiple top-level still images with explicit index selection while
   retaining primary-image decode as the default
@@ -276,22 +343,27 @@ required for the normal upload-to-resize workflow.
 - [ ] Auxiliary depth and disparity image discovery and opt-in extraction
 - [ ] Portrait-effects, semantic-segmentation, and other auxiliary matte access
 - [ ] Overlay-derived images (`iovl`)
-- [x] HEVC Range Extension 8-bit 4:4:4 intra stills
+- [x] HEVC Range Extensions 8-bit 4:4:4 and 10-bit 4:2:0 intra stills
 - [ ] HEVC Range Extension 4:2:2 chroma formats
-- [ ] HEIF Mini (`mini`) compact still bitstream expansion
+- [x] Simple HEVC Mini (`mini`) stills with compact or extended dimensions
 - [ ] Twelve-bit and higher-precision HEVC still images
 - [ ] Lossless HEVC still-image modes
 - [ ] Region-of-interest APIs for independently addressable tiles
+
+### Timed sequences
+
+- [x] Select visible frames and linked thumbnail tracks
+- [x] Export animation with composition offsets, variable delays and simple loops
+- [x] Decode single-reference P pictures with motion compensation and deblocking
+- [ ] General edit lists, B pictures and multiple active references
 
 ## Group 4: explicitly skip for the initial codec
 
 These unchecked items are deliberate non-goals for v1 and v1 compatibility
 work. Their absence should be documented and detected cleanly.
 
-- [ ] Timed HEIF/HEIC image sequences, animation, frame timing, looping, and
-  inter-picture HEVC prediction
 - [ ] Live Photo paired video/audio assets
-- [ ] Burst, stereo, multilayer, and multi-view presentation semantics
+- [ ] General burst, stereo, multilayer and multi-view presentation semantics
 - [ ] AVC-, JPEG-, VVC-, EVC-, or other non-HEVC image payloads exposed through
   `heifCodec`
 - [ ] Encrypted or otherwise protected image items
@@ -314,6 +386,8 @@ work. Their absence should be documented and detected cleanly.
   neighboring samples and filter state required by HEVC
 - [ ] Retain compact coefficient or syntax state only where the bitstream
   requires it; do not make a full RGBA source bitmap the decoder boundary
+- [x] Read and reconstruct only grid tiles intersecting the requested region,
+  including the corresponding tiles of a matching alpha grid
 - [ ] Decode grids tile-by-tile and release a tile as soon as it cannot
   contribute to the requested output
 - [ ] Push crop and downscale requirements into grid selection and HEVC sample

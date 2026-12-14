@@ -1,6 +1,6 @@
 import { invalidInput } from '../errors.ts'
 import type { HevcCabacContext } from './hevc-cabac.ts'
-import type { HevcIntraCabacContexts } from './hevc-contexts.ts'
+import type { HevcCabacContexts } from './hevc-contexts.ts'
 
 interface CabacSource {
   decodeBypass(): 0 | 1
@@ -49,6 +49,23 @@ export const hevcScanOrder = (
   }
   return output
 }
+
+// Every transform uses the same three scan patterns. The inverse table maps
+// a raster index to its position without searching the entire transform.
+const makeScan = (log2Size: number, type: HevcScanType) => {
+  const positions = hevcScanOrder(log2Size, type)
+  const inverse = new Uint8Array(positions.length)
+  for (let i = 0; i < positions.length; i++) {
+    const position = positions[i]
+    if (position) inverse[(position.y << log2Size) + position.x] = i
+  }
+  return { positions, inverse }
+}
+const SCANS = [0, 1, 2, 3].map((log2Size) => [
+  makeScan(log2Size, 0),
+  makeScan(log2Size, 1),
+  makeScan(log2Size, 2),
+])
 
 const scanTypeFor = (log2Size: number, component: number, intraMode: number): HevcScanType => {
   if (log2Size === 2 || (log2Size === 3 && component === 0)) {
@@ -164,17 +181,25 @@ export interface HevcResidualBlock {
   readonly transformSkipped: boolean
 }
 
+export interface HevcResidualScratch {
+  readonly coefficients: Int32Array
+  readonly codedSubBlocks: Uint8Array
+  readonly significantPositions: Uint8Array
+}
+
 export const decodeHevcResidual = (
   decoder: CabacSource,
-  contexts: HevcIntraCabacContexts,
+  contexts: HevcCabacContexts,
   options: HevcResidualOptions,
+  scratch?: HevcResidualScratch,
 ): HevcResidualBlock => {
   const { component, intraMode, log2Size, signDataHiding, transquantBypass } = options
   if (log2Size < 2 || log2Size > 5) throw invalidInput('HEVC transform size is invalid')
   if (intraMode < 0 || intraMode > 34) throw invalidInput('HEVC intra prediction mode is invalid')
   const size = 1 << log2Size
   const coefficientCount = size * size
-  const coefficients = new Int32Array(coefficientCount)
+  const coefficients = scratch?.coefficients ?? new Int32Array(coefficientCount)
+  if (scratch) coefficients.fill(0)
   const transformSkipped =
     options.transformSkipEnabled &&
     !transquantBypass &&
@@ -201,31 +226,24 @@ export const decodeHevcResidual = (
     throw invalidInput('HEVC last significant coefficient is outside its block')
 
   const subBlockSize = 1 << (log2Size - 2)
-  const subBlockScan = hevcScanOrder(log2Size - 2, scanType)
-  const coefficientScan = hevcScanOrder(2, scanType)
-  let lastSubBlock = -1
-  let lastScanPosition = -1
-  for (let subIndex = 0; subIndex < subBlockScan.length; subIndex += 1) {
-    const sub = subBlockScan[subIndex]
-    if (!sub) continue
-    for (let position = 0; position < coefficientScan.length; position += 1) {
-      const local = coefficientScan[position]
-      if (local && sub.x * 4 + local.x === lastX && sub.y * 4 + local.y === lastY) {
-        lastSubBlock = subIndex
-        lastScanPosition = position
-      }
-    }
-  }
-  if (lastSubBlock < 0 || lastScanPosition < 0) {
+  const subBlocks = SCANS[log2Size - 2]?.[scanType]
+  const localScan = SCANS[2]?.[scanType]
+  if (!subBlocks || !localScan) throw invalidInput('HEVC transform scan is invalid')
+  const subBlockScan = subBlocks.positions
+  const coefficientScan = localScan.positions
+  const lastSubBlock = subBlocks.inverse[(lastY >>> 2) * subBlockSize + (lastX >>> 2)]
+  const lastScanPosition = localScan.inverse[(lastY & 3) * 4 + (lastX & 3)]
+  if (lastSubBlock === undefined || lastScanPosition === undefined) {
     throw invalidInput('HEVC last significant coefficient scan position is invalid')
   }
 
-  const codedSubBlocks = new Uint8Array(subBlockSize * subBlockSize)
+  const codedSubBlocks = scratch?.codedSubBlocks ?? new Uint8Array(subBlockSize * subBlockSize)
+  if (scratch) codedSubBlocks.fill(0)
+  const significantPositions = scratch?.significantPositions ?? new Uint8Array(16)
   const lastSub = subBlockScan[lastSubBlock]
   if (!lastSub) throw invalidInput('HEVC last coefficient sub-block is missing')
   codedSubBlocks[lastSub.y * subBlockSize + lastSub.x] = 1
   codedSubBlocks[0] = 1
-  coefficients[lastY * size + lastX] = 1
   let previousGreaterContext = 1
   let previousGreaterFlag = 0
 
@@ -243,9 +261,9 @@ export const decodeHevcResidual = (
       )
       inferDc = true
     }
-    const significantPositions: number[] = []
+    let significantCount = 0
     const start = subIndex === lastSubBlock ? lastScanPosition - 1 : 15
-    if (subIndex === lastSubBlock) significantPositions.push(lastScanPosition)
+    if (subIndex === lastSubBlock) significantPositions[significantCount++] = lastScanPosition
     if (codedSubBlocks[subOffset] === 1) {
       for (let position = start; position >= 0; position -= 1) {
         const local = coefficientScan[position]
@@ -274,14 +292,14 @@ export const decodeHevcResidual = (
           if (significant) inferDc = false
         }
         if (significant) {
-          significantPositions.push(position)
-          coefficients[y * size + x] = 1
+          significantPositions[significantCount++] = position
         }
       }
     }
-    if (significantPositions.length === 0) continue
-    significantPositions.sort((left, right) => right - left)
-    const greaterOne = new Map<number, number>()
+    if (significantCount === 0) continue
+    // Positions were already visited in descending scan order. Each flag
+    // fits in a single bit indexed by its 4x4 scan position.
+    let greaterOne = 0
     let greaterContextSet = subIndex === 0 || component > 0 ? 0 : 2
     let greaterContext = 1
     if (subIndex !== lastSubBlock) {
@@ -290,9 +308,12 @@ export const decodeHevcResidual = (
       if (lastContext === 0) greaterContextSet += 1
     }
     let lastGreaterPosition = -1
-    let decodedGreaterCount = 0
-    for (const position of significantPositions) {
-      if (decodedGreaterCount >= 8) break
+    for (
+      let decodedGreaterCount = 0;
+      decodedGreaterCount < Math.min(8, significantCount);
+      decodedGreaterCount++
+    ) {
+      const position = significantPositions[decodedGreaterCount] ?? 0
       if (decodedGreaterCount > 0 && greaterContext > 0) {
         greaterContext = previousGreaterFlag === 1 ? 0 : greaterContext + 1
       }
@@ -301,10 +322,9 @@ export const decodeHevcResidual = (
       const flag = decoder.decodeDecision(
         contexts.context(contexts.coefficientGreaterOne, contextIndex, 'coefficient greater-one'),
       )
-      greaterOne.set(position, flag)
+      greaterOne |= flag << position
       previousGreaterFlag = flag
       if (flag === 1 && lastGreaterPosition < 0) lastGreaterPosition = position
-      decodedGreaterCount += 1
     }
     previousGreaterContext = greaterContext
     const greaterTwo =
@@ -317,24 +337,23 @@ export const decodeHevcResidual = (
               'coefficient greater-two',
             ),
           )
-    const firstPosition = significantPositions[significantPositions.length - 1]
+    const firstPosition = significantPositions[significantCount - 1]
     const lastPosition = significantPositions[0]
     if (firstPosition === undefined || lastPosition === undefined) {
       throw invalidInput('HEVC significant coefficient positions are invalid')
     }
     const hideSign = !transquantBypass && lastPosition - firstPosition > 3
-    const signs = new Map<number, number>()
-    for (const position of significantPositions) {
-      if (!signDataHiding || !hideSign || position !== firstPosition) {
-        signs.set(position, decoder.decodeBypass())
-      }
+    let signs = 0
+    const signCount = signDataHiding && hideSign ? significantCount - 1 : significantCount
+    for (let i = 0; i < signCount; i++) {
+      signs |= decoder.decodeBypass() << (significantPositions[i] ?? 0)
     }
     let previousAbsoluteLevel = 0
     let riceParameter = 0
-    let significantIndex = 0
     let sumAbsoluteLevels = 0
-    for (const position of significantPositions) {
-      const greaterOneFlag = greaterOne.get(position) ?? 0
+    for (let significantIndex = 0; significantIndex < significantCount; significantIndex++) {
+      const position = significantPositions[significantIndex] ?? 0
+      const greaterOneFlag = (greaterOne >>> position) & 1
       const greaterTwoFlag = position === lastGreaterPosition ? greaterTwo : 0
       const baseLevel = 1 + greaterOneFlag + greaterTwoFlag
       const expectedBase = significantIndex < 8 ? (position === lastGreaterPosition ? 3 : 2) : 1
@@ -356,7 +375,7 @@ export const decodeHevcResidual = (
       if (!local) throw invalidInput('HEVC coefficient scan position is missing')
       const x = sub.x * 4 + local.x
       const y = sub.y * 4 + local.y
-      let sign = signs.get(position) ?? 0
+      let sign = (signs >>> position) & 1
       if (
         signDataHiding &&
         hideSign &&
@@ -367,7 +386,6 @@ export const decodeHevcResidual = (
       }
       coefficients[y * size + x] = sign === 1 ? -absoluteLevel : absoluteLevel
       if (decodedRemaining) previousAbsoluteLevel = absoluteLevel
-      significantIndex += 1
     }
   }
   return { coefficients, size, transformSkipped }

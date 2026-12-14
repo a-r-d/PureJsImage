@@ -731,6 +731,22 @@ test('decodes an 8-bit YUV 4:4:4 AVIF', async ({ page }) => {
   expect(result.detail).toContain('matched Chromium at')
 })
 
+test('selects an embedded HEIC preview from a File before orientation and resize', async ({
+  page,
+}) => {
+  await harness(page)
+  const result = await page.evaluate(() => window.pureJsImageBrowserTests.heifPreview())
+  expect(result.detail).toBe('120x160 png')
+  expect(result.outputBytes).toBeGreaterThan(100)
+})
+
+test('selects a HEIC frame and transcodes the sequence to resized APNG', async ({ page }) => {
+  await harness(page)
+  const result = await page.evaluate(() => window.pureJsImageBrowserTests.heifSequence())
+  expect(result.detail).toBe('16x16 2 frames')
+  expect(result.outputBytes).toBeGreaterThan(100)
+})
+
 test('decodes Main 10/PQ HEIF through explicit experimental registration', async ({ page }) => {
   await harness(page)
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.heifPqDisplay())
