@@ -1,16 +1,21 @@
-import { invalidInput } from './errors.ts'
+import { invalidInput, limitExceeded } from './errors.ts'
 import type { RawPixels } from './raw-output.ts'
 import {
+  type CornerRadii,
   checkedRows,
   checkMaskChannel,
   circleRow,
+  cornerRadii,
   type MaskChannel,
   maskRow,
   maskSamples,
+  prepareCorners,
 } from './rgba-rows.ts'
+import { differs, trimScanner } from './trim-bounds.ts'
 
+export { type BlendMode, blendMode } from './blend.ts'
 export type { CompositeLayer } from './pipeline.ts'
-export { circleMask, pixelMask, rawOverlay } from './rgba-rows.ts'
+export { type CornerRadii, circleMask, pixelMask, rawOverlay, roundedMask } from './rgba-rows.ts'
 
 const isByte = (value: number) => Number.isInteger(value) && value >= 0 && value <= 255
 
@@ -97,19 +102,6 @@ const comparisonTolerance = (options: Readonly<{ tolerance?: number }>) => {
   return tolerance
 }
 
-// Compare channel × alpha products before division by 255 to keep sub-byte differences.
-const differs = (a: Uint8Array, i: number, b: Uint8Array, j: number, tolerance: number) => {
-  const alphaA = a[i + 3] ?? 0
-  const alphaB = b[j + 3] ?? 0
-  const limit = tolerance * 255
-  return (
-    Math.abs(alphaA - alphaB) > tolerance ||
-    Math.abs((a[i] ?? 0) * alphaA - (b[j] ?? 0) * alphaB) > limit ||
-    Math.abs((a[i + 1] ?? 0) * alphaA - (b[j + 1] ?? 0) * alphaB) > limit ||
-    Math.abs((a[i + 2] ?? 0) * alphaA - (b[j + 2] ?? 0) * alphaB) > limit
-  )
-}
-
 /**
  * Find the smallest crop around pixels that differ from the top-left pixel or an
  * explicit 0xRRGGBBAA border color. Padding is in whole pixels, clipped to the frame.
@@ -131,34 +123,9 @@ export const trimBounds = (
     border = Uint8Array.of(color >>> 24, color >>> 16, color >>> 8, color)
   }
   const { width, height, stride } = pixels
-  let left = width
-  let right = 0
-  let top = height
-  let bottom = 0
-  for (let y = 0; y < height; y++) {
-    const start = y * stride
-    let first = 0
-    while (first < width && !differs(data, start + first * 4, border, 0, tolerance)) first++
-    if (first === width) continue
-    let last = width - 1
-    while (last > first && !differs(data, start + last * 4, border, 0, tolerance)) last--
-    left = Math.min(left, first)
-    right = Math.max(right, last + 1)
-    top = Math.min(top, y)
-    bottom = y + 1
-  }
-  if (right === 0) return { region: { x: 0, y: 0, width, height }, empty: true }
-  const x = Math.max(0, left - padding)
-  const y = Math.max(0, top - padding)
-  return {
-    region: {
-      x,
-      y,
-      width: Math.min(width, right + padding) - x,
-      height: Math.min(height, bottom + padding) - y,
-    },
-    empty: false,
-  }
+  const scan = trimScanner(width, height, 4, tolerance, padding, border)
+  for (let y = 0; y < height; y++) scan.row(data, y * stride, y)
+  return scan.result()
 }
 
 /**
@@ -240,19 +207,6 @@ export const circle = <T extends RawPixels>(
   return pixels
 }
 
-type CornerRadii = Readonly<{
-  topLeft?: number
-  topRight?: number
-  bottomLeft?: number
-  bottomRight?: number
-}>
-
-const cornerCoverage = (radius: number, x: number, dySquared: number) => {
-  if (x >= radius) return 1
-  const dx = radius - x
-  return Math.max(0, Math.min(1, radius + 0.5 - Math.sqrt(dx * dx + dySquared)))
-}
-
 /**
  * Round the corners of a straight rgba8 image in place. One radius in pixels applies
  * to all corners. Omitted corners stay square. If adjacent radii exceed an edge,
@@ -263,58 +217,9 @@ export const roundCorners = <T extends RawPixels>(
   options: Readonly<{ radius: number | CornerRadii }>,
 ): T => {
   const data = rgbaData(pixels)
-  if (!options || typeof options !== 'object' || Array.isArray(options))
-    throw invalidInput('Expected rounded corner options')
-  const { radius } = options
-  if (
-    typeof radius !== 'number' &&
-    (!radius || typeof radius !== 'object' || Array.isArray(radius))
-  )
-    throw invalidInput('Expected a corner radius or individual corner radii')
-  const {
-    topLeft = 0,
-    topRight = 0,
-    bottomLeft = 0,
-    bottomRight = 0,
-  } = typeof radius === 'number'
-    ? { topLeft: radius, topRight: radius, bottomLeft: radius, bottomRight: radius }
-    : radius
-  for (const r of [topLeft, topRight, bottomLeft, bottomRight])
-    if (!Number.isFinite(r) || r < 0 || r > Number.MAX_SAFE_INTEGER)
-      throw invalidInput('Corner radii must be between 0 and Number.MAX_SAFE_INTEGER')
-  if (!topLeft && !topRight && !bottomLeft && !bottomRight) return pixels
   const { width, height, stride } = pixels
-  const scale = Math.min(
-    1,
-    width / Math.max(topLeft + topRight, bottomLeft + bottomRight),
-    height / Math.max(topLeft + bottomLeft, topRight + bottomRight),
-  )
-  const tl = topLeft * scale
-  const tr = topRight * scale
-  const bl = bottomLeft * scale
-  const br = bottomRight * scale
-  for (let y = 0; y < height; y++) {
-    const top = y + 0.5
-    const bottom = height - top
-    const left = top < tl ? tl : bottom < bl ? bl : 0
-    const right = top < tr ? tr : bottom < br ? br : 0
-    if (!left && !right) continue
-    const leftDySquared = (left - (top < tl ? top : bottom)) ** 2
-    const rightDySquared = (right - (top < tr ? top : bottom)) ** 2
-    // Skip the straight span. Opposite corners can overlap, so apply coverage just once.
-    const leftWidth = Math.ceil(left)
-    const skip = Math.max(0, width - leftWidth - Math.ceil(right))
-    for (let i = 0; i < width - skip; i++) {
-      const x = i < leftWidth ? i : i + skip
-      const coverage = Math.min(
-        cornerCoverage(left, x + 0.5, leftDySquared),
-        cornerCoverage(right, width - x - 0.5, rightDySquared),
-      )
-      if (coverage === 1) continue
-      const offset = y * stride + x * 4 + 3
-      data[offset] = Math.round((data[offset] ?? 0) * coverage)
-    }
-  }
+  const round = prepareCorners(width, height, cornerRadii(options))
+  if (round) for (let y = 0; y < height; y++) round(data, y * stride, y)
   return pixels
 }
 
@@ -352,6 +257,108 @@ export const mask = <T extends RawPixels>(
     const src = (row - top) * source.stride + start
     const dst = row * pixels.stride + x0 * 4 + 3
     maskRow(data, dst, x1 - x0, input, src, samples, 1)
+  }
+  return pixels
+}
+export { joinChannel, type Layer, layers, type PorterDuff, replaceChannel } from './layers.ts'
+
+/** Jimp-style squared color difference on packed 0xRRGGBBAA. May exceed one for differing alpha. */
+export function colorDiff(first: number, second: number) {
+  const a = intToRGBA(first),
+    b = intToRGBA(second)
+  const channel = (v: number) => Math.max(v * v, (v + a.a - b.a) ** 2)
+  return (channel(b.r - a.r) + channel(b.g - a.g) + channel(b.b - a.b)) / (3 * 255 * 255)
+}
+
+/** Fill the four-connected component on an existing bitmap. Mark before mutating so
+ * a scratch limit failure leaves every input byte intact. */
+export function floodFill<T extends RawPixels>(
+  pixels: T,
+  x: number,
+  y: number,
+  color: number,
+  options: { readonly tolerance?: number; readonly maxWorkingBytes?: number } = {},
+): T {
+  const data = rgbaData(pixels)
+  const { width, height, stride } = pixels
+  const { tolerance = 0, maxWorkingBytes = 16 * 1024 * 1024 } = options
+  if (
+    !Number.isInteger(x) ||
+    x < 0 ||
+    x >= width ||
+    !Number.isInteger(y) ||
+    y < 0 ||
+    y >= height ||
+    !isByte(tolerance) ||
+    !Number.isSafeInteger(maxWorkingBytes) ||
+    maxWorkingBytes < 0
+  )
+    throw invalidInput('Invalid flood fill seed, tolerance or memory limit')
+  const value = intToRGBA(color)
+  const start = y * stride + 4 * x
+  const r = Number(data[start]),
+    g = Number(data[start + 1]),
+    b = Number(data[start + 2]),
+    a = Number(data[start + 3])
+  if (!tolerance && pack(r, g, b, a) === color) return pixels
+  const area = width * height
+  const bytes = Math.ceil(area / 8)
+  const capacity = Math.min(area, Math.floor((maxWorkingBytes - bytes) / 4))
+  if (capacity < 1 || area > 0xffffffff) throw limitExceeded('Flood fill scratch limit exceeded')
+  const visited = new Uint8Array(bytes)
+  let stack = new Uint32Array(Math.min(capacity, 1024))
+  let count = 0
+  function matches(i: number) {
+    if (Number(visited[i >>> 3]) & (1 << (i & 7))) return false
+    const p = Math.floor(i / width) * stride + 4 * (i % width)
+    return (
+      Math.abs(Number(data[p]) - r) <= tolerance &&
+      Math.abs(Number(data[p + 1]) - g) <= tolerance &&
+      Math.abs(Number(data[p + 2]) - b) <= tolerance &&
+      Math.abs(Number(data[p + 3]) - a) <= tolerance
+    )
+  }
+  function push(i: number) {
+    if (count === stack.length) {
+      const next = Math.min(stack.length * 2, capacity - stack.length)
+      if (next <= count) throw limitExceeded('Flood fill span limit exceeded')
+      const larger = new Uint32Array(next)
+      larger.set(stack)
+      stack = larger
+    }
+    stack[count++] = i
+  }
+  push(y * width + x)
+  while (count) {
+    const i = Number(stack[--count])
+    if (!matches(i)) continue
+    const first = i - (i % width),
+      end = first + width
+    let j = i,
+      up = false,
+      down = false
+    while (j > first && matches(j - 1)) j--
+    for (; j < end && matches(j); j++) {
+      visited[j >>> 3] = Number(visited[j >>> 3]) | (1 << (j & 7))
+      const above = j >= width && matches(j - width),
+        below = j + width < area && matches(j + width)
+      if (above && !up) push(j - width)
+      if (below && !down) push(j + width)
+      up = above
+      down = below
+    }
+  }
+  for (let k = 0; k < bytes; k++) {
+    let bits = Number(visited[k])
+    while (bits) {
+      const i = k * 8 + 31 - Math.clz32(bits & -bits)
+      const p = Math.floor(i / width) * stride + 4 * (i % width)
+      data[p] = value.r
+      data[p + 1] = value.g
+      data[p + 2] = value.b
+      data[p + 3] = value.a
+      bits &= bits - 1
+    }
   }
   return pixels
 }

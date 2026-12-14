@@ -23,6 +23,8 @@ or every composited frame when opened with `{ animated: true }`.
 - [x] Metadata transparency detection from graphics control extensions
 - [x] Safe skipping of comment, application, plain-text, and other extension
   sub-blocks during metadata and first-frame parsing
+- [x] `animated: true` supports frame ranges, delay overrides and compatible
+  8-bit row filters, text and overlays on each selected composited frame.
 - [x] Decode and composite every animation frame
 - [x] Optional `limits.maxAnimationPixels` for all-frame decode and `openGifAnimation`, counting each full canvas once
 - [x] Frame delays from graphics control extensions

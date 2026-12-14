@@ -1,4 +1,5 @@
-import { ImageError, invalidInput, truncatedInput } from './errors.ts'
+import { type ImageError, invalidInput, truncatedInput } from './errors.ts'
+import { tileSize, spoolTiles, temporaryStorageError, transfer } from './geometry-storage.ts'
 import type { Background } from './pipeline.ts'
 import { normalizedRotation, rotationDimensions } from './pipeline.ts'
 import type { PixelBlock, PixelFormat } from './pixel.ts'
@@ -11,7 +12,6 @@ export interface RotationTransform {
   apply(blocks: AsyncIterable<PixelBlock>): AsyncIterable<PixelBlock>
 }
 
-const tileSize = 32
 const outputBlockRows = 32
 
 const channels = (format: PixelFormat): number => {
@@ -19,119 +19,6 @@ const channels = (format: PixelFormat): number => {
   if (format === 'rgb8') return 3
   if (format === 'rgba8') return 4
   throw invalidInput(`Rotate does not support ${format} pixels`)
-}
-
-const temporaryStorageError = (operation: string, error: unknown): ImageError => {
-  if (error instanceof ImageError) return error
-  const code =
-    error instanceof Error && 'code' in error && typeof error.code === 'string'
-      ? error.code
-      : undefined
-  return new ImageError(
-    code === 'ENOSPC' || code === 'EDQUOT' || code === 'EFBIG'
-      ? 'LIMIT_EXCEEDED'
-      : 'UNSUPPORTED_OPERATION',
-    `Rotate temporary storage ${operation} failed${code ? ` (${code})` : ''}`,
-    { cause: error },
-  )
-}
-
-const writeAll = async (
-  store: TemporaryStore,
-  data: Uint8Array,
-  position: number,
-): Promise<void> => {
-  try {
-    await store.write(position, data)
-  } catch (error) {
-    throw temporaryStorageError('write', error)
-  }
-}
-
-const readAll = async (
-  store: TemporaryStore,
-  data: Uint8Array,
-  position: number,
-): Promise<void> => {
-  try {
-    await store.read(position, data)
-  } catch (error) {
-    throw temporaryStorageError('read', error)
-  }
-}
-
-const spoolTiles = async (
-  store: TemporaryStore,
-  blocks: AsyncIterable<PixelBlock>,
-  width: number,
-  height: number,
-  format: PixelFormat,
-  channelCount: number,
-  trimTransparent: boolean,
-): Promise<{ left: number; right: number; top: number; bottom: number }> => {
-  let left = trimTransparent ? width : 0
-  let right = trimTransparent ? -1 : width - 1
-  let top = trimTransparent ? height : 0
-  let bottom = trimTransparent ? -1 : height - 1
-  const sourceStride = width * channelCount
-  const tileStride = tileSize * channelCount
-  const tileBytes = tileStride * tileSize
-  const tilesAcross = Math.ceil(width / tileSize)
-  const tileRow = new Uint8Array(tilesAcross * tileBytes)
-  let receivedRows = 0
-  let tileY = 0
-  for await (const block of blocks) {
-    if (
-      block.x !== 0 ||
-      block.y !== receivedRows ||
-      block.width !== width ||
-      block.height < 1 ||
-      block.y + block.height > height ||
-      block.format !== format ||
-      block.stride < sourceStride ||
-      block.data.byteLength < block.stride * (block.height - 1) + sourceStride
-    ) {
-      throw invalidInput('Rotate requires ordered, full-width pixel blocks')
-    }
-    for (let row = 0; row < block.height; row += 1) {
-      // The caller enables trimming only when source and canvas transparency agree.
-      if (trimTransparent) {
-        const rowStart = row * block.stride + 3
-        let first = 0
-        while (first < width && block.data[rowStart + first * 4] === 0) first += 1
-        if (first < width) {
-          let last = width - 1
-          while (last > right && block.data[rowStart + last * 4] === 0) last -= 1
-          left = Math.min(left, first)
-          right = Math.max(right, last)
-          top = Math.min(top, receivedRows)
-          bottom = receivedRows
-        }
-      }
-      const tileRowY = receivedRows % tileSize
-      for (let tileX = 0; tileX < tilesAcross; tileX += 1) {
-        const sourceX = tileX * tileSize
-        const pixels = Math.min(tileSize, width - sourceX)
-        tileRow.set(
-          block.data.subarray(
-            row * block.stride + sourceX * channelCount,
-            row * block.stride + (sourceX + pixels) * channelCount,
-          ),
-          tileX * tileBytes + tileRowY * tileStride,
-        )
-      }
-      receivedRows += 1
-      if (receivedRows % tileSize === 0) {
-        await writeAll(store, tileRow, tileY * tileRow.byteLength)
-        tileRow.fill(0)
-        tileY += 1
-      }
-    }
-  }
-  if (receivedRows !== height)
-    throw truncatedInput(`Rotate received ${receivedRows} of ${height} rows`)
-  if (receivedRows % tileSize !== 0) await writeAll(store, tileRow, tileY * tileRow.byteLength)
-  return { left, right, top, bottom }
 }
 
 const backgroundRgba = (
@@ -180,9 +67,10 @@ const rotatedBlocks = async function* (
         prefix: 'purejsimage-rotate-',
       })
     } catch (error) {
-      throw temporaryStorageError('setup', error)
+      throw temporaryStorageError('Rotate', 'setup', error)
     }
     const visible = await spoolTiles(
+      'Rotate',
       store,
       blocks,
       sourceWidth,
@@ -315,7 +203,13 @@ const rotatedBlocks = async function* (
           const readBytes = (lastTileX - firstTileX + 1) * tileBytes
           const input = tileRowInput.subarray(0, readBytes)
           for (let tileY = firstTileY; tileY <= lastTileY; tileY += 1) {
-            await readAll(store, input, (tileY * tilesAcross + firstTileX) * tileBytes)
+            await transfer(
+              'Rotate',
+              store,
+              'read',
+              input,
+              (tileY * tilesAcross + firstTileX) * tileBytes,
+            )
             if (sourceChannels !== 4) {
               const greenOffset = sourceChannels === 3 ? 1 : 0
               const blueOffset = sourceChannels === 3 ? 2 : 0
@@ -371,7 +265,7 @@ const rotatedBlocks = async function* (
       try {
         await store.close()
       } catch (error) {
-        cleanupError = temporaryStorageError('close', error)
+        cleanupError = temporaryStorageError('Rotate', 'close', error)
       }
     }
   }

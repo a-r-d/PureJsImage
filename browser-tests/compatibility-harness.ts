@@ -5767,7 +5767,11 @@ const heifSequence = async (): Promise<BrowserWorkflowResult> => {
   if (pixels.format !== 'rgba8' || !pixels.data.every((value) => value === 255)) {
     throw new Error('Expected a white second HEIC frame')
   }
-  const animated = await images.open(input, { animated: true })
+  const animated = await images.open(input, {
+    animated: true,
+    frameRange: { start: 0, count: 2 },
+    delayMs: [80, 120],
+  })
   const output = await animated.resize({ width: 16 }).png().toUint8Array()
   const result = await outputMetadata(output)
   return {

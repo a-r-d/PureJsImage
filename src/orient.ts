@@ -1,5 +1,6 @@
 import type { PixelColorSemantics } from './color.ts'
-import { ImageError, invalidInput, truncatedInput } from './errors.ts'
+import type { ImageError } from './errors.ts'
+import { orderedBlocks, temporaryStorageError, transfer } from './geometry-storage.ts'
 import { type PixelBlock, type PixelFormat, pixelBytesPerPixel } from './pixel.ts'
 import type { ImageRuntime, TemporaryStore } from './runtime.ts'
 
@@ -13,66 +14,6 @@ export interface OrientationTransform {
 
 const outputBandRows = 32
 const maximumStripBytes = 512 * 1024
-
-const temporaryStorageError = (operation: string, error: unknown): ImageError => {
-  if (error instanceof ImageError) return error
-  const code =
-    error instanceof Error && 'code' in error && typeof error.code === 'string'
-      ? error.code
-      : undefined
-  const capacityError = code === 'ENOSPC' || code === 'EDQUOT' || code === 'EFBIG'
-  return new ImageError(
-    capacityError ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION',
-    `Auto-orient temporary storage ${operation} failed${code ? ` (${code})` : ''}`,
-    { cause: error },
-  )
-}
-
-const transfer = async (
-  store: TemporaryStore,
-  operation: 'read' | 'write',
-  data: Uint8Array,
-  position: number,
-): Promise<void> => {
-  try {
-    await store[operation](position, data)
-  } catch (error) {
-    throw temporaryStorageError(operation, error)
-  }
-}
-
-const orderedBlocks = async function* (
-  blocks: AsyncIterable<PixelBlock>,
-  width: number,
-  height: number,
-  format: PixelFormat,
-  stride: number,
-): AsyncGenerator<PixelBlock> {
-  let receivedRows = 0
-  for await (const block of blocks) {
-    try {
-      if (
-        block.x !== 0 ||
-        block.y !== receivedRows ||
-        block.width !== width ||
-        block.height < 1 ||
-        block.y + block.height > height ||
-        block.format !== format ||
-        block.stride < stride ||
-        block.data.byteLength < block.stride * (block.height - 1) + stride
-      ) {
-        throw invalidInput('Orientation requires ordered, full-width pixel blocks')
-      }
-      yield block
-      receivedRows += block.height
-    } finally {
-      block.release?.()
-    }
-  }
-  if (receivedRows !== height) {
-    throw truncatedInput(`Orientation received ${receivedRows} of ${height} rows`)
-  }
-}
 
 const blockMetadata = (
   displayRanges: PixelBlock['displayRanges'],
@@ -90,7 +31,7 @@ const flipHorizontal = async function* (
 ): AsyncGenerator<PixelBlock> {
   const bytesPerPixel = pixelBytesPerPixel(format)
   const stride = width * bytesPerPixel
-  for await (const block of orderedBlocks(blocks, width, height, format, stride)) {
+  for await (const block of orderedBlocks('Orientation', blocks, width, height, format, stride)) {
     const data = new Uint8Array(stride * block.height)
     copyPixels(
       block.data,
@@ -208,14 +149,14 @@ const orientedBlocks = async function* (
       prefix: 'purejsimage-orient-',
     })
   } catch (error) {
-    throw temporaryStorageError('setup', error)
+    throw temporaryStorageError('Auto-orient', 'setup', error)
   }
   let cleanupError: ImageError | undefined
   try {
     const strip = new Uint8Array(stripRows * stride)
     let displayRanges: PixelBlock['displayRanges']
     let colorSemantics: PixelColorSemantics | undefined
-    for await (const block of orderedBlocks(blocks, width, height, format, stride)) {
+    for await (const block of orderedBlocks('Orientation', blocks, width, height, format, stride)) {
       displayRanges ??= block.displayRanges
       colorSemantics ??= block.colorSemantics
       const stepX = (transpose ? block.stride : bytes) * (reverseX ? -1 : 1)
@@ -243,7 +184,13 @@ const orientedBlocks = async function* (
         row += rows
         if (local + rows === size) {
           const offset = !transpose && reverseY ? height - start - size : start
-          await transfer(store, 'write', strip.subarray(0, size * stride), offset * stride)
+          await transfer(
+            'Auto-orient',
+            store,
+            'write',
+            strip.subarray(0, size * stride),
+            offset * stride,
+          )
         }
       }
     }
@@ -259,13 +206,13 @@ const orientedBlocks = async function* (
       const data: Uint8Array = spare?.length === length ? spare : new Uint8Array(length)
       spare = undefined
       if (!transpose) {
-        await transfer(store, 'read', data, outputY * outputStride)
+        await transfer('Auto-orient', store, 'read', data, outputY * outputStride)
       } else {
         for (let start = 0; start < height; start += stripRows) {
           const rows = Math.min(stripRows, height - start)
           const spanBytes = rows * bytes
           const tile = strip.subarray(0, blockHeight * spanBytes)
-          await transfer(store, 'read', tile, start * stride + outputY * spanBytes)
+          await transfer('Auto-orient', store, 'read', tile, start * stride + outputY * spanBytes)
           const x = reverseX ? height - start - rows : start
           for (let row = 0; row < blockHeight; row += 1) {
             data.set(
@@ -296,7 +243,7 @@ const orientedBlocks = async function* (
     try {
       await store.close()
     } catch (error) {
-      cleanupError = temporaryStorageError('close', error)
+      cleanupError = temporaryStorageError('Auto-orient', 'close', error)
     }
   }
   if (cleanupError) throw cleanupError

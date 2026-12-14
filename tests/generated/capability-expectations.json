@@ -15,6 +15,8 @@
         "browser-tests/encode-to-size.pw.ts",
         "tests/jpeg-lossless-transform.test.ts",
         "tests/jpeg-credits.test.ts",
+        "tests/photo-metadata.test.ts",
+        "tests/jpeg-output-metadata.test.ts",
         "browser-tests/image-tools.pw.ts",
         "tests/pipeline.test.ts",
         "tests/transform-codecs.test.ts",
@@ -49,8 +51,10 @@
       "encoder": true,
       "evidence": [
         "tests/png.test.ts",
+        "tests/photo-metadata.test.ts",
         "tests/png-animation.test.ts",
         "tests/animation-limits.test.ts",
+        "tests/animation-editing.test.ts",
         "browser-tests/image-tools.pw.ts",
         "tests/gif-encode.test.ts",
         "tests/webp-animation.test.ts",
@@ -88,8 +92,10 @@
         "browser-tests/encode-to-size.pw.ts",
         "tests/webp-encode.test.ts",
         "tests/animation-limits.test.ts",
+        "tests/animation-editing.test.ts",
         "tests/gif-encode.test.ts",
         "browser-tests/compatibility.pw.ts",
+        "tests/photo-metadata.test.ts",
         "tests/webp-animation.test.ts",
         "tests/metadata-preservation.test.ts",
         "tests/lossy-codec-quality.test.ts",
@@ -164,6 +170,7 @@
         "tests/gif.test.ts",
         "tests/gif-lzw.test.ts",
         "tests/animation-limits.test.ts",
+        "tests/animation-editing.test.ts",
         "tests/gif-encode.test.ts",
         "browser-tests/compatibility.pw.ts",
         "tests/imazen-corpus-harness.test.ts"
@@ -341,6 +348,7 @@
         "benchmark/jpegxl/run-m9-integration.ts",
         "benchmark/jpegxl/run-m9-fuzz-resource.ts",
         "benchmark/jpegxl/run-m9-package.ts",
+        "tests/output-helpers.test.ts",
         "tests/jpegxl-m10-level10.test.ts",
         "tests/jpegxl-float-display.test.ts",
         "tests/jpegxl-icc16.test.ts",
@@ -496,7 +504,11 @@
       "experimental": false,
       "decoder": true,
       "encoder": true,
-      "evidence": ["tests/netpbm.test.ts", "tests/small-codec-interoperability.test.ts"],
+      "evidence": [
+        "tests/netpbm.test.ts",
+        "tests/small-codec-interoperability.test.ts",
+        "tests/output-helpers.test.ts"
+      ],
       "lossyPixelValidation": {
         "status": "not-applicable",
         "rationale": "Supported Netpbm and PFM paths preserve their declared integer or float sample values, except explicit MAXVAL scaling to a canonical integer range"

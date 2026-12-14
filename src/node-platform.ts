@@ -31,8 +31,8 @@ const createPlatform = (
         },
       }
     },
-    createFileSink(path: string): FileSink {
-      return new FileSink(path)
+    createFileSink(path: string, source: ImageSource): FileSink {
+      return new FileSink(path, source)
     },
   })
 

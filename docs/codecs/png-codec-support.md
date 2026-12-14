@@ -31,6 +31,12 @@ have focused fixture or benchmark coverage.
 - [x] APNG frame selection with `{ frame: n }` and all-frame decode with `{ animated: true }`
 - [x] Optional `limits.maxAnimationPixels` for all-frame decode and `encodePngAnimation`, counting full canvases and excluding a separate preview
 - [x] Separate static previews, frame offsets, source and over blending, and all three disposal modes
+- [x] On encoded stills, `purejsimage/photo-metadata` reads standard XMP and
+  replaces or removes XMP and selected EXIF fields without pixel recompression.
+- [x] `animated: true` supports frame ranges, delay overrides and compatible
+  8-bit row filters, text and overlays on each selected composited frame.
+- [x] With an explicit frame range or delay, a still PNG is one frame
+  and counts toward maxAnimationPixels. Plain animated: true keeps the still path.
 - [x] APNG frame delays and play counts when converting to animated GIF or WebP within the output format limits
 - [x] Validate sequence numbers, frame counts, rectangles, checksums and canvas memory limits
 - [x] CRC validation for every chunk during full decode, including `IHDR`,

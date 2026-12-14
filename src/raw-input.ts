@@ -9,6 +9,7 @@ import {
   validateInputSize,
 } from './limits.ts'
 import { pixelStorage } from './pixel.ts'
+import { littleEndian, swapSampleBytes } from './sample-bytes.ts'
 import { MemorySource } from './source.ts'
 
 export type RawData = Uint8Array | Uint8ClampedArray | Uint16Array | Float32Array
@@ -26,19 +27,6 @@ export interface RawInputOptions extends AbortOptions {
   readonly threads?: number
 }
 
-const littleEndian = new Uint8Array(Uint16Array.of(1).buffer)[0] === 1
-
-// The pipeline uses big-endian bytes. Swap bytes, not values, to preserve float bits.
-export const swapSampleBytes = (bytes: Uint8Array, size: number): void => {
-  if (!littleEndian || size === 1) return
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  if (size === 2) {
-    for (let i = 0; i < bytes.length; i += 2) view.setUint16(i, view.getUint16(i, true))
-  } else {
-    for (let i = 0; i < bytes.length; i += 4) view.setUint32(i, view.getUint32(i, true))
-  }
-}
-
 const straighten = (data: Uint8Array): void => {
   for (let i = 0; i < data.length; i += 4) {
     const a = data[i + 3] ?? 0
@@ -49,7 +37,12 @@ const straighten = (data: Uint8Array): void => {
   }
 }
 
-export const rawInput = (input: RawData, options: RawInputOptions, limits: ImageLimits) => {
+export const rawInput = (
+  input: RawData,
+  options: RawInputOptions,
+  limits: ImageLimits,
+  solid = false,
+) => {
   const { width, height, format, ownership = 'copy', alpha } = options
   if (ownership !== 'copy' && ownership !== 'borrow')
     throw invalidInput('Invalid raw pixel ownership')
@@ -80,13 +73,13 @@ export const rawInput = (input: RawData, options: RawInputOptions, limits: Image
   const { stride = rowBytes } = options
   if (!Number.isSafeInteger(stride) || stride < rowBytes || stride % bytesPerSample !== 0)
     throw invalidInput('Raw stride must fit one row and align to whole samples')
-  const span = (height - 1) * stride + rowBytes
+  const span = solid ? bpp : (height - 1) * stride + rowBytes
   validateInputSize(span, limits)
   if (input.byteLength < span) throw invalidInput('Raw input does not contain all pixel rows')
   const view = new Uint8Array(input.buffer, input.byteOffset, span)
   const pitch = ownership === 'copy' ? rowBytes : stride
   let bytes = view
-  if (ownership === 'copy') {
+  if (!solid && ownership === 'copy') {
     bytes = new Uint8Array(rowBytes * height)
     if (stride === rowBytes) bytes.set(view)
     else
@@ -125,6 +118,29 @@ export const rawInput = (input: RawData, options: RawInputOptions, limits: Image
         },
         async *decode({ x = 0, y = 0, width: w = width, height: h = height, signal } = {}) {
           const length = w * bpp
+          // A generated canvas owns a single pixel. Repeat a bounded band of
+          // that pixel for the selected rectangle, independent of canvas height.
+          if (solid) {
+            const rows = Math.min(h, Math.max(1, Math.floor(65536 / length)))
+            const data = new Uint8Array(rows * length)
+            data.set(bytes)
+            const pixels = new Uint32Array(data.buffer)
+            pixels.fill(pixels[0] ?? 0)
+            for (let row = 0; row < h; row += rows) {
+              throwIfAborted(signal)
+              const count = Math.min(rows, h - row)
+              yield {
+                x: 0,
+                y: row,
+                width: w,
+                height: count,
+                stride: length,
+                format,
+                data: count === rows ? data : data.subarray(0, count * length),
+              }
+            }
+            return
+          }
           const convert = (littleEndian && bytesPerSample > 1) || alpha === 'premultiplied'
           for (let row = 0; row < h; row += 16) {
             throwIfAborted(signal)

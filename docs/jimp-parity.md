@@ -28,7 +28,7 @@ The baseline is [PureJsImage 0.21.0](https://github.com/a-r-d/PureJsImage/tree/v
 application code or a combination of operations. **Partial** means an option,
 algorithm or part of the workflow differs. **Gap** means there is no matching
 operation. None of these labels promises identical files or pixel values.
-[Helpers added in 0.22.0](#helpers-added-in-0220) are listed separately.
+[Helpers added in 0.22.0](#helpers-added-in-0220) are listed separately. See also [canvases and output](#canvases-and-output-on-the-development-branch), [statistics and color](#statistics-and-color-on-the-development-branch), [filters](#filters-on-the-development-branch) and [warps](#warps-on-the-development-branch) on the development branch.
 
 Jump to [formats](#formats-frames-and-metadata), [pixels](#bitmap-and-pixel-access),
 [geometry](#geometry), [color and effects](#color-and-effects),
@@ -109,7 +109,9 @@ The equivalent depends on the file.
   and a sink. A list of Jimp objects needs conversion.
 - For geometry changes across an existing GIF, APNG or animated WebP, use
   `{ animated: true }` and a compatible encoder. Crop, resize, rotate, flip
-  and flop can run on each frame. For other edits, handle individual frames.
+  and flop can run on each frame. The development branch also supports
+  [row filters, text, overlays and ranges](../README.md#edit-a-range-of-animation-frames)
+  for compatible 8-bit frames.
   See [animation tests](../tests/gif-encode.test.ts).
 
 Jimp normally applies EXIF orientation when reading. Omit `autoOrient()`
@@ -155,11 +157,11 @@ your drawing code relies on clipping. See [raw buffer tests](../tests/raw-pixels
 | **2.3** `coverRect` | Partial | `smartCrop` with an explicit position returns a source `region` and an oriented, resized `image`. Call it on the untransformed still. The default uses image content to choose a crop. |
 | `flip` | Built in | `horizontal: true` maps to `.flop()` and `vertical: true` to `.flip()`. Chain both for both axes. |
 | `rotate` | Partial | Negate the angle. Jimp rotates counterclockwise and PureJsImage clockwise. Check canvas size and interpolation at arbitrary angles. There is no `mode: false` switch for a fixed canvas. |
-| `fisheye`, `displace`, **2.3** `affine`, `skew` | Gap | Keep the existing transform if it needs a displacement map, lens effect, shear or general matrix. |
+| `fisheye`, `displace`, **2.3** `affine`, `skew` | Gap | See [warps on the development branch](#warps-on-the-development-branch) for these effects. |
 
-For `ResizeStrategy`, try `nearest`, `bilinear` or `lanczos3`. Jimp's bicubic,
-Hermite, Bézier and 2.3 Lanczos2 and Mitchell filters have no matching
-selectors. A kernel name alone cannot guarantee equal pixels. In 2.3,
+For `ResizeStrategy`, try `nearest`, `bilinear` or `lanczos3`. After 0.23.0,
+`bicubic`, `lanczos2` and `mitchell` are available on the development branch.
+Hermite and Bézier have no matching selectors. A kernel name alone cannot guarantee equal pixels. In 2.3,
 fractional alignment positions the scaled rectangle. PureJsImage accepts a
 fractional focal point for cover and named positions for contain. Compare
 off-center crops and transparent edges. See [resize](../tests/resize.test.ts),
@@ -352,6 +354,123 @@ If two adjacent corners need more room than the side allows, all radii
 shrink by the same factor. The antialiased edge keeps transparent pixels
 transparent.
 
+## Layers, drawing and streams on the development branch
+
+After 0.23.0, use the [drawing example](../README.md#draw-a-badge-and-place-several-overlays)
+for a stack of shapes, repeated watermarks, Porter-Duff masks, shadows and
+joining channels. Use `cssColor` to convert named colors and RGB or HSL strings.
+The [text helper](../README.md#add-text) reads XML and ASCII BMFont descriptors
+with caller-supplied pages. Check application-specific spacing, line wrapping
+and fallback glyphs when replacing Jimp's `print`.
+The [stream adapters](../README.md#resize-without-enlarging-small-uploads-and-write-a-stream)
+can read upload streams within a byte limit.
+
+## Canvases and output on the development branch
+
+These helpers are available on the development branch after 0.23.0.
+See the [canvas example](../README.md#create-a-canvas-and-add-a-border) and
+[trim and channel example](../README.md#trim-a-background-and-export-a-channel).
+
+| Jimp workflow | PureJsImage |
+| --- | --- |
+| Create a solid image | `images.create({ width: 128, height: 128, background: '#ff000080' })` generates rows on demand. Omit the color for transparent black. |
+| Add a border | Use `.warp(border(4, '#ffffff'))` with `border` from `purejsimage/geometry`. Use `extend` for different widths on each side. |
+| Round corners | Use `.ensureAlpha().composite(roundedMask({ radius: 12 }))` with `roundedMask` from `purejsimage/rgba`. This uses the same coverage as the in-place helper. |
+| Autocrop and get the rectangle | `await trim(image, { threshold: 3, padding: 1 })` from `purejsimage/smart-crop` returns `image`, `region` and `empty`. Check tolerance against your own borders. Jimp's side selection and color distance differ. |
+| Get a data URL | `await toDataURL(image.png())` from `purejsimage/output` includes the MIME prefix. Use `toBase64` to omit it. |
+
+## Warps on the development branch
+
+Use `.warp()` with `affine`, `skew`, `fisheye` or `displace` from `purejsimage/geometry`.
+For example, this 2 × 1 map moves the left half of a photo right and the right half left.
+The outside edges repeat.
+
+```ts
+import { displace } from 'purejsimage/geometry'
+
+const map = { width: 2, height: 1, format: 'gray8', data: Uint8Array.of(255, 0) } as const
+const result = photo.warp(displace(map, { x: 4, background: 'extend' }))
+```
+
+Check your canvas, translation and sampling on a small fixture before switching.
+The displacement map describes where to read each output pixel. A positive horizontal
+shift reads to the left, and a positive vertical shift reads above. Jimp uses a different
+map convention. Lens strength also needs tuning. See [warp options and memory limits](../README.md#warp-an-image)
+and the [pixel and storage tests](../tests/geometry.test.ts).
+
+## Filters on the development branch
+
+Use `.filter()` with a reusable filter from `purejsimage/filters`. This example sharpens
+RGB channels with a custom kernel and leaves alpha unchanged.
+
+```ts
+import { convolve, dilate, erode } from 'purejsimage/filters'
+
+const sharpen = convolve({
+  width: 3,
+  height: 3,
+  kernel: [0, -1, 0, -1, 5, -1, 0, -1, 0],
+})
+const sharpened = photo.filter(sharpen)
+const opened = maskImage.filter(erode()).filter(dilate())
+const closed = maskImage.filter(dilate()).filter(erode())
+```
+
+- Flatten Jimp's nested kernel in row order. Set `scale: 1` for unnormalized
+  weights. Check asymmetric kernels against the exact Jimp method you used.
+  PureJsImage repeats edge pixels and never transposes the weights.
+- Opening removes small bright spots. Closing fills small dark gaps. Choose
+  `foreground: 'dark'` for black objects on white. This matches Sharp's polarity on
+  binary masks. PureJsImage uses per-channel minima and maxima on grayscale
+  and color inputs. Use `channel: 'alpha'` on an RGBA image to edit coverage alone.
+- `median(3)` suppresses isolated noise. `threshold(128)` creates a binary image.
+  Jimp's threshold can retain samples below the cutoff. PureJsImage sets them to zero.
+- `sepia()` and `recomb(matrix)` mix encoded RGB values. Check channel rounding
+  against an existing application before replacing it.
+
+The [filter tests](../tests/filters.test.ts) compare selected convolution results
+with Jimp and Sharp, plus median and binary morphology results with Sharp.
+See the [filter options and limits](../README.md#clean-up-a-scan-or-mask).
+
+## Statistics and color on the development branch
+
+The examples below use the development branch after 0.23.0. Use
+[`purejsimage/statistics`](../README.md#measure-an-image-and-choose-a-threshold)
+to measure the current pipeline, including any crop, resize or filter.
+
+| Jimp operation | PureJsImage equivalent | Check during migration |
+| --- | --- | --- |
+| `normalize` | `await normalize(photo)` | Stretches each color channel and preserves constant channels, like Jimp 2.3. Jimp 1.7 sets constant channels to zero. Test rounding. |
+| **2.3** `otsuThreshold` | `await otsu(photo)` | Use `await otsuThreshold(photo)` for the number alone. The first white value is the cutoff. Alpha stays unchanged. |
+| **2.3** `palette`, `dominantColor` | `await palette(photo, { colors: 6 })`, `await dominantColor(photo)` | Frequency estimates use four bits per channel and skip zero alpha. Colors and counts can differ from another quantizer. |
+| `brightness`, `color` | `photo.filter(linear([1.1, 1, 1], 0))` | This raises the red channel by 10%. Use `.modulate()` for hue, lightness and saturation. Check the order of color actions. |
+| `contrast`, `invert`, `posterize` | `photo.filter(adjust({ contrast: 0.2, invert: true, posterize: 4 }))` | Contrast uses Jimp 1.7's pivot and truncation. Posterization rounds to the nearest level. Jimp 1.7 rounds down. |
+| `opacity`, `fade`, `opaque` | `photo.filter(opacity(0.5))`, `photo.filter(fade(0.5))`, `photo.filter(opaque())` | Use RGBA. Opacity and fade truncate fractional alpha bytes. Setting full opacity reveals any hidden RGB. |
+
+Import [color helpers](../README.md#adjust-color-and-opacity) from `purejsimage/filters`.
+The [adjustment tests](../tests/adjustments.test.ts) compare contrast, inversion
+and opacity with Jimp 1.7. The [statistics tests](../tests/statistics.test.ts)
+compare channel measurements and grayscale entropy and sharpness with Sharp.
+PureJsImage measures rounded Rec. 709 luma on color images. Test these values
+and dominant colors before migrating a threshold tuned for Sharp.
+
+## Editing and animation after 0.23.0
+
+The tables above retain the 0.21.0 baseline. For the development branch use
+these additional migration paths.
+
+| Jimp workflow | PureJsImage |
+| --- | --- |
+| Rotate inside a fixed canvas | `.warp(rotateFixed(-angle))` from `purejsimage/geometry`. Check the rotation direction and background. |
+| Keep selected edges | `await trim(image, { preserve: ['left', 'bottom'] })` from `purejsimage/smart-crop`. |
+| Apply vibrance, grain or dithering | Use `.filter(vibrance(0.25))`, `.filter(grain({ seed: 5 }))` or `.filter(orderedDither(4))` from `purejsimage/filters`. Check the appearance with representative images. |
+| Draw paths, gradients and outlines | [Drawing helpers](../README.md#draw-a-badge-and-place-several-overlays) share gradient coordinates with text. Check joins, caps and winding rules. |
+| Flood fill or compare colors | `floodFill` and `colorDiff` from `purejsimage/rgba` use packed colors. Flood fill mutates a straight RGBA8 buffer. |
+| Decode a BlurHash | `decodeBlurHash(hash, width, height)` from `purejsimage/placeholder` returns RGBA8 pixels. |
+
+See [editing tests](../tests/parity-editing.test.ts), [drawing tests](../tests/drawing-editing.test.ts)
+and [animation tests](../tests/animation-editing.test.ts).
+
 ## Which gaps to close first
 
 These priorities reflect how much application code and full-image storage
@@ -359,22 +478,22 @@ a migration would otherwise require. They are recommendations, with no
 release commitments.
 
 1. **Masks and overlays.** Check partly transparent edges and offsets
-   on application assets. Rounded corners still require a collected bitmap.
-   Keep a separate path for blend modes beyond source-over.
-2. **Color and border recipes.** Provide tested lookup tables for common
-   effects. Check whether applications using border trim need to preserve
-   selected edges. Keep channel rounding and alpha policy explicit.
+   on application assets. The development branch supports rounded masks on streamed rows.
+   The development branch adds `blend` to encoded overlays, raw overlays and text.
+   Import `blendMode` from `purejsimage/rgba` and use `{ left: 0, top: 0, blend: blendMode('multiply') }`. Compare translucent
+   edges before switching. Destination opacity still needs a separate step.
+2. **Color and border recipes.** Check application color actions against the
+   new adjustment helpers. Try the `preserve` option for selected edges. Keep channel rounding and alpha policy explicit.
 3. **Image comparison.** Treat visual diffs and duplicate detection as
    separate tools. Check existing screenshot thresholds against the new diff.
    Validate any hash compatibility claim with versioned hashes from both
    Jimp versions before advising a migration of stored data.
 4. **Text and drawing.** Compare wrapping, kerning and missing glyphs
-   against the original application before adding more drawing options. Existing
-   bitmap font assets still need their own reader and layout checks.
-5. **Specialized effects.** Prioritize custom convolution, morphology,
-   displacement and 3D color grading only with representative use cases.
-   Compare output and working memory on large images before adding them to
-   the main pipeline.
+   against the original application before adding more drawing options. Check
+   bitmap font assets against the supported descriptor and page formats.
+5. **Specialized effects.** Check whether your kernels need other edge policies.
+   Compare displacement output and working memory on large images. Check
+   whether your application needs 3D color grading.
 
 ## Reproduce the comparisons
 
@@ -384,7 +503,7 @@ dependency. The [mask tests](../tests/rgba-layers.test.ts) and
 with Jimp 2.3.0. The test suite does not install a second Jimp version.
 
 ```sh
-npm test -- tests/migrate-from-jimp.test.ts tests/jimp-parity.test.ts tests/rgba*.test.ts
+npm test -- tests/migrate-from-jimp.test.ts tests/jimp-parity.test.ts tests/rgba*.test.ts tests/filters.test.ts tests/geometry.test.ts tests/statistics.test.ts tests/adjustments.test.ts tests/canvas.test.ts tests/output-helpers.test.ts
 ```
 
 The tests check selected behaviors. Compare your own orientation, dimensions,

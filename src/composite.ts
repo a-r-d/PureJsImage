@@ -1,4 +1,5 @@
 import { type AbortOptions, throwIfAborted } from './abort.ts'
+import type { CompositeBlend } from './blend.ts'
 import type { CodecRegistry } from './codec.ts'
 import { unsupportedOperation } from './errors.ts'
 import { type ImageLimits, validateImageDimensions } from './limits.ts'
@@ -29,7 +30,7 @@ const mixedChannel = (
 ): number => Math.round((source * sourceWeight + base * baseWeight) / alpha)
 
 // Straight alpha in encoded byte space. Transparent source pixels preserve even hidden base RGB.
-const blendRow = (
+export const blendRow = (
   row: Uint8Array,
   target: number,
   overlay: Uint8Array,
@@ -105,6 +106,16 @@ export function compositeBounds(
   }
 }
 
+interface OverlayPlan {
+  filter: PixelRowFilter
+  top: number
+  bottom: number
+}
+export interface OverlayCache {
+  remaining: number
+  plans: Map<CompositeOperation, OverlayPlan>
+}
+
 export async function* compositePixelBlocks(
   blocks: AsyncIterable<PixelBlock>,
   width: number,
@@ -113,8 +124,24 @@ export async function* compositePixelBlocks(
   operation: CompositeOperation,
   context: { registry: CodecRegistry; limits: ImageLimits; tolerantDecoding: boolean },
   abort: AbortOptions,
+  cache?: OverlayCache,
 ): AsyncGenerator<PixelBlock> {
   throwIfAborted(abort.signal)
+  const saved = cache?.plans.get(operation)
+  if (saved) {
+    yield* filterPixelRows(
+      blocks,
+      width,
+      height,
+      format,
+      0,
+      saved.filter,
+      abort.signal,
+      saved.top,
+      saved.bottom,
+    )
+    return
+  }
   const { opacity } = operation.options
   const source = new MemorySource(operation.overlay)
   const codec = await context.registry.detect(source, abort)
@@ -186,19 +213,22 @@ export async function* compositePixelBlocks(
       block.release?.()
     }
   }
-  yield* filterPixelRows(
-    blocks,
+  const filter = overlayRowFilter(
     width,
-    height,
     format,
-    0,
-    overlayRowFilter(width, format, x0, y0, y1, opacity, sourceChannels, (y) =>
-      overlay.subarray(y * overlayStride, (y + 1) * overlayStride),
-    ),
-    abort.signal,
+    x0,
     y0,
     y1,
+    opacity,
+    sourceChannels,
+    (y) => overlay.subarray(y * overlayStride, (y + 1) * overlayStride),
+    operation.options.blend,
   )
+  if (cache && overlay.length <= cache.remaining) {
+    cache.remaining -= overlay.length
+    cache.plans.set(operation, { filter, top: y0, bottom: y1 })
+  }
+  yield* filterPixelRows(blocks, width, height, format, 0, filter, abort.signal, y0, y1)
 }
 
 /** Blend one clipped source row into the existing filter's output row. */
@@ -211,13 +241,14 @@ export function overlayRowFilter(
   opacity: number,
   sourceChannels: 1 | 3 | 4,
   row: (y: number) => Uint8Array,
+  blend: CompositeBlend = blendRow,
 ): PixelRowFilter {
   const channels = pixelStorage(format).channels
   const stride = width * channels
   return (_taps, center, { data }, offset, y) => {
     data.set(center.data.subarray(0, stride), offset)
     if (y >= top && y < bottom) {
-      blendRow(data, offset + left * channels, row(y - top), opacity, channels, sourceChannels)
+      blend(data, offset + left * channels, row(y - top), opacity, channels, sourceChannels)
     }
   }
 }

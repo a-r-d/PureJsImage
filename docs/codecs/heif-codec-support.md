@@ -72,7 +72,9 @@ const sequence = await images.open(input, { animated: true })
 await sequence.resize({ width: 320 }).png().toFile('preview.apng')
 ```
 
-Use either `frame` or `animated`. A linked thumbnail track can be selected
+Use either `frame` or `animated`. With `animated: true`, select a clip with
+`frameRange: { start: 1, count: 2 }` and set `delayMs` to a single delay
+or one delay per selected frame. You can select a linked thumbnail track
 with `resolutionLevel: 1`. The decoder reads one enabled `pict` track with
 an `hvc1` sample description. `metadata().frames` counts visible frames.
 Hidden reference pictures count toward decode limits. You can open a cover

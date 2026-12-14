@@ -133,3 +133,90 @@ export async function createPlaceholder<Input, Output extends Uint8Array>(
   if (pixels.format !== 'rgba8') throw invalidInput('Expected RGBA8 placeholder pixels')
   return sample(pixels.data, componentsX, componentsY, Number.parseInt(background.slice(1), 16))
 }
+
+/** Decode a BlurHash to a small opaque RGBA preview, using separable cosine synthesis. */
+export function decodeBlurHash(hash: string, width: number, height: number, punch = 1) {
+  if (
+    typeof hash !== 'string' ||
+    hash.length < 6 ||
+    hash.length > 166 ||
+    !Number.isFinite(punch) ||
+    punch < 0 ||
+    punch > 100
+  )
+    throw invalidInput('Invalid BlurHash or punch')
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width < 1 ||
+    height < 1 ||
+    width > 4096 ||
+    height > 4096 ||
+    width * height > 1048576
+  )
+    throw invalidInput('Expected a preview up to 4096 per side and 1048576 pixels')
+  function read(start: number, length: number) {
+    let n = 0
+    for (let i = start; i < start + length; i++) {
+      const digit = alphabet.indexOf(hash.charAt(i))
+      if (digit < 0) throw invalidInput('Invalid BlurHash digit')
+      n = 83 * n + digit
+    }
+    return n
+  }
+  const flag = read(0, 1),
+    nx = (flag % 9) + 1,
+    ny = Math.floor(flag / 9) + 1
+  if (ny > 9 || hash.length !== 4 + 2 * nx * ny) throw invalidInput('Invalid BlurHash length')
+  const scale = ((read(1, 1) + 1) * punch) / 166
+  const factors = new Float64Array(3 * nx * ny)
+  const dc = read(2, 4)
+  if (dc > 0xffffff) throw invalidInput('Invalid BlurHash DC')
+  for (let c = 0; c < 3; c++) factors[c] = Number(linear[(dc >> (16 - 8 * c)) & 255])
+  for (let i = 1; i < nx * ny; i++) {
+    let ac = read(4 + 2 * i, 2)
+    if (ac >= 19 ** 3) throw invalidInput('Invalid BlurHash AC')
+    for (let c = 2; c >= 0; c--) {
+      const v = ((ac % 19) - 9) / 9
+      factors[3 * i + c] = v * Math.abs(v) * scale
+      ac = Math.floor(ac / 19)
+    }
+  }
+  const cosines = new Float64Array(width * nx)
+  for (let x = 0; x < width; x++)
+    for (let i = 0; i < nx; i++) cosines[x * nx + i] = Math.cos((Math.PI * x * i) / width)
+  const row = new Float64Array(nx * 3)
+  const data = new Uint8Array(width * height * 4)
+  const sampleByte = (v: number) => Math.round(255 * encodeSrgbSample(Math.max(0, Math.min(1, v))))
+  for (let y = 0, p = 0; y < height; y++) {
+    row.fill(0)
+    for (let j = 0; j < ny; j++) {
+      const weight = Math.cos((Math.PI * y * j) / height)
+      for (let k = 0; k < row.length; k++)
+        row[k] = Number(row[k]) + weight * Number(factors[j * row.length + k])
+    }
+    for (let x = 0; x < width; x++) {
+      let r = 0,
+        g = 0,
+        b = 0
+      for (let i = 0; i < nx; i++) {
+        const weight = Number(cosines[x * nx + i])
+        r += weight * Number(row[3 * i])
+        g += weight * Number(row[3 * i + 1])
+        b += weight * Number(row[3 * i + 2])
+      }
+      data[p++] = sampleByte(r)
+      data[p++] = sampleByte(g)
+      data[p++] = sampleByte(b)
+      data[p++] = 255
+    }
+  }
+  return {
+    data,
+    width,
+    height,
+    stride: width * 4,
+    format: 'rgba8' as const,
+    alpha: 'straight' as const,
+  }
+}

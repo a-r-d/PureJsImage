@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { main10PqFixture } from '../benchmark/heif/compatibility/generated-fixtures.ts'
 import { experimentalHeicCodec } from '../src/codec-entries/experimental/heic.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
+import type { ImageOpenOptions } from '../src/index.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { heifSequence } from './fixtures/heif-sequence.ts'
 import { HostileSource } from './hostile-source.ts'
@@ -16,8 +17,8 @@ const whiteDigest = 'f47a8ec3e9aff2318d896942282ad4fe37d6391c82914f54a5da8a37de1
 const shiftedDigest = '1696278480a1a82561d8e63b537cbadedea2531682341336e4e07dfa80683200'
 const movingDigest = '0b2759182042950bf74b0d700f138691865f53dcd97cf8b56df66eb72da51bed'
 
-const apngResult = async (sequence: Uint8Array) => {
-  const image = await Image.open(sequence, { animated: true })
+const apngResult = async (sequence: Uint8Array, options: ImageOpenOptions = {}) => {
+  const image = await Image.open(sequence, { ...options, animated: true })
   const png = await image.png().toBuffer()
   const decoder = await pngCodec.createAnimationDecoder?.(
     new HostileSource(png),
@@ -99,6 +100,17 @@ describe('HEIC picture sequences', () => {
     const animated = await Image.open(sequence, { animated: true, resolutionLevel: 1 })
     const result = await Image.open(await animated.png().toBuffer(), { frame: 1 })
     expect((await result.toRaw({ format: 'rgba8' })).data[0]).toBe(0)
+  })
+
+  it('retimes a frame range on the selected HEIC thumbnail track', async () => {
+    const result = await apngResult(heifSequence({ thumbnail: true }), {
+      resolutionLevel: 1,
+      frameRange: { start: 1, count: 1 },
+      delayMs: 80,
+    })
+    // The thumbnail track reverses the two frames. Its second frame is opaque black.
+    expect(result.times).toEqual([80])
+    expect(result.digest).toBe('df894663e850afa3619ed3d3825d9d1c6520f15fcd76aac25c4407c405fa8cfe')
   })
 
   it('rejects external sequence data and invalid media timescales', async () => {

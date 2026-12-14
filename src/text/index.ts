@@ -1,19 +1,23 @@
 import { overlayRowFilter } from '../composite.ts'
-import { gposKerning } from './kerning.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import type { PixelFormat } from '../pixel.ts'
 import type { ImageLimits } from '../limits.ts'
 import {
-  prepareText,
   compositePlacement,
+  prepareText,
+  type RowFilterPlan,
   type TextBaseline,
-  type TextMask,
   type TextFont,
   type TextMeasurement,
   type TextOptions,
+  validBackground,
 } from '../pipeline.ts'
-import { readFace, type Face, WorkBudget } from './outlines.ts'
-import { rasterize, type Rect } from './raster.ts'
+import type { PixelFormat } from '../pixel.ts'
+import type { RawPixels } from '../raw-output.ts'
+import { bitmapFace } from './bitmap.ts'
+import { textEffects } from './effects.ts'
+import { gposKerning } from './kerning.ts'
+import { type Face, readFace, WorkBudget } from './outlines.ts'
+import { type Rect, rasterize } from './raster.ts'
 import {
   characterMap,
   fontRoot,
@@ -41,9 +45,13 @@ interface Line {
 
 type PairAdjustment = (left: number, right: number) => number
 
+type FontMetrics = Pick<Face, 'advance' | 'ascent' | 'descent' | 'units' | 'gap'> & {
+  bounds(id: number): ReturnType<Face['bounds']> | undefined
+}
+
 function layout(
   text: string,
-  face: Face,
+  face: FontMetrics,
   map: (cp: number) => number,
   kern: PairAdjustment,
   style: Style,
@@ -73,7 +81,8 @@ function layout(
           widthBeforeSpace = width
         }
         const advance =
-          (face.advance(glyph.id) + (previous < 0 ? 0 : kern(previous, glyph.id))) * scale
+          (face.advance(glyph.id) + (previous < 0 ? 0 : kern(previous, glyph.id))) * scale +
+          (previous < 0 ? 0 : style.letterSpacing)
         if (end > start && width + advance > maxWidth) {
           if (space > start) {
             end = space
@@ -114,7 +123,8 @@ interface PlacedGlyph {
   clipped: Rect
 }
 
-interface Style {
+interface Style extends Pick<TextOptions, 'blend' | 'stroke' | 'shadow' | 'gradient'> {
+  readonly letterSpacing: number
   readonly size: number
   readonly maxWidth?: number
   readonly lineHeight?: number
@@ -127,6 +137,22 @@ interface Style {
 }
 
 function validatedStyle(options: TextOptions): Style {
+  const { letterSpacing = 0, stroke, shadow } = options
+  if (!Number.isFinite(letterSpacing) || Math.abs(letterSpacing) > 4096)
+    throw invalidInput('Invalid letter spacing')
+  if (stroke !== undefined) {
+    if (!stroke?.color || !Number.isInteger(stroke.width) || stroke.width < 1 || stroke.width > 16)
+      throw invalidInput('Text stroke width must be 1 to 16')
+    validBackground(stroke.color)
+  }
+  if (shadow !== undefined) {
+    if (
+      !shadow?.color ||
+      ![shadow.dx, shadow.dy].every((v) => Number.isInteger(v) && Math.abs(v) <= 4096)
+    )
+      throw invalidInput('Invalid text shadow')
+    validBackground(shadow.color)
+  }
   const { size, maxWidth, lineHeight, align = 'left', color = '#000000' } = options
   if (
     !Number.isFinite(size) ||
@@ -144,15 +170,26 @@ function validatedStyle(options: TextOptions): Style {
   ) {
     throw invalidInput('Text color must be #RRGGBB, #RRGGBBAA or transparent')
   }
+  if (
+    options.gradient !== undefined &&
+    (!options.gradient ||
+      typeof options.gradient.paint !== 'function' ||
+      options.color !== undefined)
+  )
+    throw invalidInput('Specify a gradient or a solid text color')
   const rgba =
     color === 'transparent'
       ? 0
       : Number.parseInt(color.slice(1) + (color.length === 7 ? 'ff' : ''), 16)
   return {
     ...compositePlacement(options),
+    letterSpacing,
+    ...(shadow && { shadow: { ...shadow } }),
+    ...(stroke && { stroke: { ...stroke } }),
     size,
     align,
     color: rgba,
+    ...(options.gradient && { gradient: options.gradient }),
     ...(maxWidth !== undefined && { maxWidth }),
     ...(lineHeight !== undefined && { lineHeight }),
   }
@@ -188,6 +225,23 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
   const map = characterMap(required(tables, 'cmap'), face.glyphs)
   const kern =
     gposKerning(tables.get('GPOS'), face.glyphs) ?? legacyKerning(tables.get('kern'), face.glyphs)
+  return renderFont(face, map, kern, (id, scale, rect, budget) =>
+    rasterize(face.outline(id, budget), scale, rect, budget),
+  )
+}
+
+/** Load ASCII or XML BMFont data. Supply pages by ID, with glyph coverage in gray or alpha. */
+export function loadBitmapFont(descriptor: string, pages: readonly RawPixels[]): TextFont {
+  const { face, map, kern, paint } = bitmapFace(descriptor, pages)
+  return renderFont(face, map, kern, paint)
+}
+
+function renderFont(
+  face: FontMetrics,
+  map: (cp: number) => number,
+  kern: PairAdjustment,
+  paint: (id: number, scale: number, rect: Rect, budget: WorkBudget) => Uint8Array,
+): TextFont {
   const cache = new Map<string, Uint8Array>()
   let retained = 0
 
@@ -199,16 +253,18 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
     limits: ImageLimits,
     format: PixelFormat,
     origin?: TextBaseline,
-  ): TextMask | undefined {
+  ): RowFilterPlan | undefined {
     const opacity = (style.opacity * (style.color & 255)) / 255
-    if (!value || !opacity) return undefined
+    if (!value || !style.opacity || (!opacity && !style.stroke && !style.shadow)) return undefined
+    const marginX = Math.max(style.stroke?.width ?? 0, Math.abs(style.shadow?.dx ?? 0))
+    const marginY = Math.max(style.stroke?.width ?? 0, Math.abs(style.shadow?.dy ?? 0))
     const { lines, scale, lineHeight, boxHeight, boxWidth } = layout(value, face, map, kern, style)
     const left = origin?.x ?? style.left ?? anchor(width - boxWidth, style.gravity, 'west', 'east')
     const top = style.top ?? anchor(height - boxHeight, style.gravity, 'north', 'south')
-    let x0 = width,
-      x1 = 0,
-      y0 = height,
-      y1 = 0
+    let x0 = width + marginX,
+      x1 = -marginX,
+      y0 = height + marginY,
+      y1 = -marginY
     const placements: PlacedGlyph[] = []
     for (let l = 0; l < lines.length; l++) {
       const line = lines[l]
@@ -223,7 +279,7 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
         const glyph = line.glyphs[i]
         if (!glyph) continue
         const id = glyph.id
-        if (previous >= 0) pen += kern(previous, id) * scale
+        if (previous >= 0) pen += kern(previous, id) * scale + style.letterSpacing
         const b = face.bounds(id)
         if (b) {
           const quarter = Math.round(4 * (pen + (b.bearing - b.xMin) * scale))
@@ -233,10 +289,10 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
             gy = Math.floor(-b.yMax * scale)
           const gw = Math.ceil(b.xMax * scale + phase) - gx,
             gh = Math.ceil(-b.yMin * scale) - gy
-          const x = Math.max(0, originX + gx),
-            y = Math.max(0, baseline + gy)
-          const endX = Math.min(width, originX + gx + gw),
-            endY = Math.min(height, baseline + gy + gh)
+          const x = Math.max(0 - marginX, originX + gx),
+            y = Math.max(0 - marginY, baseline + gy)
+          const endX = Math.min(width + marginX, originX + gx + gw),
+            endY = Math.min(height + marginY, baseline + gy + gh)
           if (endX > x && endY > y) {
             x0 = Math.min(x0, x)
             x1 = Math.max(x1, endX)
@@ -274,12 +330,7 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
       let rect = bounds
       if (!pixels) {
         rect = clipped
-        pixels = rasterize(
-          face.outline(id, budget),
-          scale,
-          { ...rect, left: rect.left - phase },
-          budget,
-        )
+        pixels = paint(id, scale, { ...rect, left: rect.left - phase }, budget)
         // Cache only whole glyphs. The byte and entry caps apply across all sizes.
         if (
           clipped.width === bounds.width &&
@@ -310,6 +361,8 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
       origin.paint(x0, y0, stride, y1 - y0, mask)
       return undefined
     }
+    if (style.stroke || style.shadow)
+      return textEffects(mask, x0, y0, stride, width, height, format, style, budget, limits)
     const rgba = new Uint8Array(stride * 4)
     for (let i = 0; i < rgba.length; i += 4) {
       rgba[i] = style.color >>> 24
@@ -318,12 +371,13 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
     }
     const row = (y: number) => {
       for (let i = 0; i < stride; i++) rgba[i * 4 + 3] = mask[y * stride + i] ?? 0
+      style.gradient?.paint(rgba, x0, y + y0)
       return rgba
     }
     return {
       top: y0,
       bottom: y1,
-      filter: overlayRowFilter(width, format, x0, y0, y1, opacity, 4, row),
+      filter: overlayRowFilter(width, format, x0, y0, y1, opacity, 4, row, style.blend),
     }
   }
 

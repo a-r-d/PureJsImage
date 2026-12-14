@@ -23,6 +23,8 @@ import { validateImageDimensions } from './limits.ts'
 import { MemoryTemporaryStore } from './memory-temporary-store.ts'
 import { createOrientationTransform, type ExifOrientation } from './orient.ts'
 import {
+  type AvifEncodeOptions,
+  createAvifEncodeOperation,
   createJpegEncodeOperation,
   createPngEncodeOperation,
   createResizeOperation,
@@ -38,7 +40,7 @@ import { normalizePixelBlocks, type PixelBlock, pixelBytesPerPixel } from './pix
 import { describePrecisionExecution, negotiateEncoderOptions } from './precision-plan.ts'
 import { createResizeTransform } from './resize.ts'
 import type { CollectedOutput } from './runtime.ts'
-import type { ImageSink } from './sink.ts'
+import { type ImageSink, sinkSignal } from './sink.ts'
 import { bindImageSourceSignal, withSourceSession } from './source.ts'
 import {
   measurePass,
@@ -55,6 +57,7 @@ export type ImageVariant = ResizeOptions & { readonly sink?: ImageSink } & (
         readonly format: 'jpeg'
         readonly options?: Omit<JpegEncodeOptions, 'preserveCoefficients' | 'trimEdges'>
       }
+    | { readonly format: 'avif'; readonly options?: AvifEncodeOptions }
     | { readonly format: 'webp'; readonly options?: WebpEncodeOptions }
     | { readonly format: 'png'; readonly options?: PngEncodeOptions }
   )
@@ -91,12 +94,14 @@ const encoderOperation = (request: ImageVariant) => {
       if (options && ('preserveCoefficients' in options || 'trimEdges' in options))
         throw unsupportedOperation('JPEG coefficient transforms cannot resize variants')
       return createJpegEncodeOperation(request.options ?? {})
+    case 'avif':
+      return createAvifEncodeOperation(request.options ?? {})
     case 'webp':
       return createWebpEncodeOperation(request.options ?? {})
     case 'png':
       return createPngEncodeOperation(request.options ?? {})
     default:
-      throw invalidInput('Variant format must be jpeg, webp or png')
+      throw invalidInput('Variant format must be jpeg, webp, avif or png')
   }
 }
 
@@ -144,6 +149,7 @@ const prepare = (
       position,
       background,
       withoutEnlargement,
+      operation.withoutReduction,
       kernel,
       colorSpace,
     ])
@@ -510,6 +516,7 @@ const writeBatch = async <Output extends Uint8Array>(
         ? { sink: item.sink, result: () => undefined }
         : context.platform.createCollectedOutput()
       pending.set(item.name, output)
+      if (signal) output.sink[sinkSignal]?.(signal)
       const reservation = batch.workingMemory?.buffers.find(
         (b) => b.kind === 'collection' && b.outputs[0] === item.name,
       )

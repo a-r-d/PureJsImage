@@ -5,7 +5,8 @@ import type { PipelineOperation } from './pipeline.ts'
 import type { ImageRuntime } from './runtime.ts'
 import type { ImageSource } from './source.ts'
 
-export const imageExecutionPlanInput = Symbol('purejsimage.imageExecutionPlanInput')
+// smart-crop and variants may be loaded separately from the core browser bundle.
+export const imageExecutionPlanInput = Symbol.for('purejsimage.imageExecutionPlanInput')
 export const directImageExecutionPlan = Symbol('purejsimage.directImageExecutionPlan')
 
 /** Sessions expose the same request planner that their execution path calls. */

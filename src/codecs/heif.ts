@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
+import { animationOptions } from '../animation-options.ts'
 import type {
   ChromaSubsampling,
   DecodeRequest,
@@ -2745,6 +2746,7 @@ export const heifCodec: ImageCodec = {
   metadata: inspectHeifMetadata,
   preservedMetadata: preservedHeifMetadata,
   createDecoder: createHeifDecoder,
+  animationOptions,
   createAnimationDecoder: createHeifAnimationDecoder,
 }
 

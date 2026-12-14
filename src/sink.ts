@@ -1,4 +1,9 @@
+// Stream adapters can interrupt a blocked write when the caller cancels toSink().
+export const sinkSignal = Symbol.for('purejsimage.sinkSignal')
+
 export interface ImageSink {
+  /** @internal */
+  [sinkSignal]?(signal: AbortSignal): void
   write(chunk: Uint8Array): Promise<void>
   close(): Promise<void>
   abort(reason: unknown): Promise<void>
@@ -13,7 +18,8 @@ export class Uint8ArraySink implements ImageSink {
 
   async write(chunk: Uint8Array): Promise<void> {
     if (this.#closed) throw new Error('Cannot write to a closed sink')
-    this.#chunks.push(chunk.slice())
+    // Node Buffer.slice() is a view. The writer may immediately reuse it.
+    this.#chunks.push(Uint8Array.from(chunk))
   }
 
   async close(): Promise<void> {

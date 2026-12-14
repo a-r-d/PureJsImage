@@ -1,6 +1,7 @@
 import type { ImageCodec, ImageMetadata } from '../codec.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
+import { netpbmMime } from '../netpbm-mime.ts'
 import type { PixelFormat } from '../pixel.ts'
 import type { ImageSource } from '../source.ts'
 import { SourceCursor } from './source-cursor.ts'
@@ -23,7 +24,7 @@ const isNetpbm = (header: Uint8Array): boolean => {
 const maximumHeaderBytes = 65_536
 const maximumTokenBytes = 64
 
-export type NetpbmKind = 'pam' | 'pbm' | 'pfm' | 'pgm' | 'ppm'
+export type NetpbmKind = keyof typeof netpbmMime
 
 type NetpbmMagic = 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'P6' | 'P7' | 'PF' | 'Pf'
 
@@ -321,19 +322,11 @@ export const describeNetpbm = async (
 export const bytesPerSample = (format: PixelFormat): 1 | 2 | 4 =>
   format.endsWith('16') ? 2 : format.endsWith('f32') ? 4 : 1
 
-const mimeType = (kind: NetpbmKind): string => {
-  if (kind === 'pbm') return 'image/x-portable-bitmap'
-  if (kind === 'pgm') return 'image/x-portable-graymap'
-  if (kind === 'ppm') return 'image/x-portable-pixmap'
-  if (kind === 'pam') return 'image/x-portable-arbitrarymap'
-  return 'image/x-portable-floatmap'
-}
-
 const metadata = (description: NetpbmDescription): ImageMetadata => ({
   width: description.width,
   height: description.height,
   format: 'netpbm',
-  mimeType: mimeType(description.kind),
+  mimeType: netpbmMime[description.kind],
   hasAlpha: description.outputChannels === 4,
   bitDepth:
     description.kind === 'pfm'
@@ -355,14 +348,7 @@ const metadata = (description: NetpbmDescription): ImageMetadata => ({
 
 export const netpbmCodec: ImageCodec = {
   format: 'netpbm',
-  mimeTypes: [
-    'image/x-portable-anymap',
-    'image/x-portable-bitmap',
-    'image/x-portable-graymap',
-    'image/x-portable-pixmap',
-    'image/x-portable-arbitrarymap',
-    'image/x-portable-floatmap',
-  ],
+  mimeTypes: ['image/x-portable-anymap', ...Object.values(netpbmMime)],
   minimumBytes: 2,
   encoderPixelFormats: ['gray8', 'gray16', 'grayf32', 'rgb8', 'rgb16', 'rgbf32', 'rgba8', 'rgba16'],
   detect: isNetpbm,

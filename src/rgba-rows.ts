@@ -81,6 +81,7 @@ export const circleMask = (options: Readonly<{ radius?: number }> = {}): Composi
   return Object.freeze<CompositeLayer>({
     [prepareOverlay](placement) {
       const position = compositePlacement(placement, 'center')
+      checkMaskBlend(position.blend)
       return Object.freeze<PreparedLayer>({
         type: 'composite',
         checkFormat: requireAlpha,
@@ -171,7 +172,7 @@ export const maskRow = (
   }
 }
 
-function snapshot(pixels: RawPixels, limits: ImageLimits, mask?: MaskChannel) {
+export function snapshot(pixels: RawPixels, limits: ImageLimits, mask?: MaskChannel) {
   const channels =
     pixels?.format === 'gray8' && pixels.alpha === 'none'
       ? 1
@@ -221,10 +222,20 @@ function preparedPixels(
         return {
           top: y0,
           bottom: y1,
-          filter: overlayRowFilter(width, format, x0, y0, y1, position.opacity, channels, (y) => {
-            const first = start + y * pitch
-            return bytes.subarray(first, first + count * channels)
-          }),
+          filter: overlayRowFilter(
+            width,
+            format,
+            x0,
+            y0,
+            y1,
+            position.opacity,
+            channels,
+            (y) => {
+              const first = start + y * pitch
+              return bytes.subarray(first, first + count * channels)
+            },
+            position.blend,
+          ),
         }
       }
       const channel = maskSamples(mask, channels === 1)
@@ -249,10 +260,15 @@ function preparedPixels(
   })
 }
 
+function checkMaskBlend(blend: ReturnType<typeof compositePlacement>['blend']) {
+  if (blend) throw invalidInput('Color blending requires an overlay, not a mask')
+}
+
 function rawLayer(pixels: RawPixels, mask?: MaskChannel): CompositeLayer {
   return Object.freeze<CompositeLayer>({
     [prepareOverlay](placement, limits) {
       const position = compositePlacement(placement, mask ? 'northwest' : 'southeast')
+      if (mask) checkMaskBlend(position.blend)
       return preparedPixels(position, snapshot(pixels, limits, mask), mask)
     },
   })
@@ -276,4 +292,112 @@ export const pixelMask = (
   const { channel = 'alpha' } = options
   checkMaskChannel(channel)
   return rawLayer(pixels, channel)
+}
+
+export type CornerRadii = Readonly<{
+  topLeft?: number
+  topRight?: number
+  bottomLeft?: number
+  bottomRight?: number
+}>
+
+const cornerCoverage = (radius: number, x: number, dySquared: number) => {
+  if (x >= radius) return 1
+  const dx = radius - x
+  return Math.max(0, Math.min(1, radius + 0.5 - Math.sqrt(dx * dx + dySquared)))
+}
+
+export function cornerRadii(options: Readonly<{ radius: number | CornerRadii }>) {
+  if (!options || typeof options !== 'object' || Array.isArray(options))
+    throw invalidInput('Expected rounded corner options')
+  const { radius } = options
+  if (
+    typeof radius !== 'number' &&
+    (!radius || typeof radius !== 'object' || Array.isArray(radius))
+  )
+    throw invalidInput('Expected a corner radius or individual corner radii')
+  const {
+    topLeft = 0,
+    topRight = 0,
+    bottomLeft = 0,
+    bottomRight = 0,
+  } = typeof radius === 'number'
+    ? { topLeft: radius, topRight: radius, bottomLeft: radius, bottomRight: radius }
+    : radius
+  for (const r of [topLeft, topRight, bottomLeft, bottomRight])
+    if (!Number.isFinite(r) || r < 0 || r > Number.MAX_SAFE_INTEGER)
+      throw invalidInput('Corner radii must be between 0 and Number.MAX_SAFE_INTEGER')
+  return { topLeft, topRight, bottomLeft, bottomRight }
+}
+
+export function prepareCorners(
+  width: number,
+  height: number,
+  radii: Required<CornerRadii>,
+  opacity = 1,
+) {
+  const { topLeft, topRight, bottomLeft, bottomRight } = radii
+  if (!topLeft && !topRight && !bottomLeft && !bottomRight) return undefined
+  const scale = Math.min(
+    1,
+    width / Math.max(topLeft + topRight, bottomLeft + bottomRight),
+    height / Math.max(topLeft + bottomLeft, topRight + bottomRight),
+  )
+  const tl = topLeft * scale
+  const tr = topRight * scale
+  const bl = bottomLeft * scale
+  const br = bottomRight * scale
+  return (data: Uint8Array, start: number, y: number) => {
+    const top = y + 0.5
+    const bottom = height - top
+    const left = top < tl ? tl : bottom < bl ? bl : 0
+    const right = top < tr ? tr : bottom < br ? br : 0
+    if (!left && !right) return
+    const leftDySquared = (left - (top < tl ? top : bottom)) ** 2
+    const rightDySquared = (right - (top < tr ? top : bottom)) ** 2
+    // Skip the straight span. Opposite corners can overlap, so apply coverage just once.
+    const leftWidth = Math.ceil(left)
+    const skip = Math.max(0, width - leftWidth - Math.ceil(right))
+    for (let i = 0; i < width - skip; i++) {
+      const x = i < leftWidth ? i : i + skip
+      const coverage = Math.min(
+        cornerCoverage(left, x + 0.5, leftDySquared),
+        cornerCoverage(right, width - x - 0.5, rightDySquared),
+      )
+      if (coverage === 1) continue
+      const offset = start + x * 4 + 3
+      data[offset] = Math.round(
+        (data[offset] ?? 0) * (opacity === 1 ? coverage : 1 - opacity + coverage * opacity),
+      )
+    }
+  }
+}
+
+/** Multiply straight RGBA8 coverage at the corners of the current canvas. */
+export function roundedMask(options: Readonly<{ radius: number | CornerRadii }>): CompositeLayer {
+  const radii = cornerRadii(options)
+  return Object.freeze<CompositeLayer>({
+    [prepareOverlay](placement) {
+      const { opacity, blend, left, top } = compositePlacement(placement, 'center')
+      checkMaskBlend(blend)
+      if (left || top) throw invalidInput('Rounded corners cover the entire canvas')
+      return Object.freeze<PreparedLayer>({
+        type: 'composite',
+        checkFormat: requireAlpha,
+        render(width, height) {
+          if (opacity === 0) return undefined
+          const round = prepareCorners(width, height, radii, opacity)
+          if (!round) return undefined
+          return {
+            top: 0,
+            bottom: height,
+            filter(_rows, center, { data }, offset, y) {
+              data.set(center.data, offset)
+              round(data, offset, y)
+            },
+          }
+        },
+      })
+    },
+  })
 }

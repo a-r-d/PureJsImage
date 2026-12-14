@@ -1,4 +1,4 @@
-import { unsupportedOperation } from './errors.ts'
+import { limitExceeded, unsupportedOperation } from './errors.ts'
 import { MemoryTemporaryStore, memoryTemporaryStoreLimit } from './memory-temporary-store.ts'
 import type {
   DeflateEncoder,
@@ -234,13 +234,20 @@ const createIndexedDbTemporaryStore = async (
 }
 
 const createTemporaryStore = async (options: TemporaryStoreOptions): Promise<TemporaryStore> => {
-  const opfs = await createOpfsTemporaryStore(options)
-  if (opfs) return opfs
-  if (options.expectedBytes <= memoryTemporaryStoreLimit) {
+  // Capped warp stores use memory first, then IndexedDB without opening a file.
+  if (options.maxMemoryBytes === undefined) {
+    const opfs = await createOpfsTemporaryStore(options)
+    if (opfs) return opfs
+  }
+  if (
+    options.expectedBytes <= Math.min(memoryTemporaryStoreLimit, options.maxMemoryBytes ?? Infinity)
+  ) {
     return new MemoryTemporaryStore(options.expectedBytes)
   }
   const indexedDb = await createIndexedDbTemporaryStore(options)
   if (indexedDb) return indexedDb
+  if (options.maxMemoryBytes !== undefined)
+    throw limitExceeded('Warp exceeds the browser memory fallback and IndexedDB is unavailable')
   throw unsupportedOperation(
     `Browser temporary storage is unavailable and ${options.expectedBytes} bytes exceeds the 64 MiB memory fallback`,
   )

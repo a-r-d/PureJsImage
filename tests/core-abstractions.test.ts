@@ -1,18 +1,24 @@
+import * as fs from 'node:fs/promises'
 import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   BufferPool,
   BufferSink,
   defaultImageLimits,
   FileSink,
-  MemorySource,
   type ImageSource,
+  MemorySource,
 } from '../src/index.ts'
 import { createImageSource, FileSource } from '../src/node-source.ts'
 import { BufferedSource, SourceReader, withSourceSession } from '../src/source.ts'
+
+vi.mock(import('node:fs/promises'), async (original) => {
+  const module = await original()
+  return { ...module, open: vi.fn(module.open) }
+})
 
 const temporaryDirectories: string[] = []
 
@@ -132,6 +138,24 @@ describe('core abstractions', () => {
     await expect(source.read(2, 2)).resolves.toEqual(Uint8Array.of(3, 4))
   })
 
+  it('shares a single pending open across concurrent file sessions', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'purejsimage-concurrent-'))
+    temporaryDirectories.push(directory)
+    const path = join(directory, 'input.bin')
+    await writeFile(path, Uint8Array.of(1, 2, 3))
+    const source = await FileSource.open(path)
+    const open = vi.mocked(fs.open).mockClear()
+    const read = (offset: number) => withSourceSession(source, () => source.read(offset, 1))
+    expect(await Promise.all([read(0), read(1), read(2)])).toEqual([
+      Uint8Array.of(1),
+      Uint8Array.of(2),
+      Uint8Array.of(3),
+    ])
+    expect(open).toHaveBeenCalledTimes(1)
+    await read(0)
+    expect(open).toHaveBeenCalledTimes(2)
+  })
+
   it('reuses only configured buffer size classes', () => {
     const pool = new BufferPool({ sizeClasses: [16], maxPerClass: 1 })
     const first = pool.acquire(10)
@@ -165,5 +189,23 @@ describe('core abstractions', () => {
     await aborted.write(Uint8Array.of(4))
     await aborted.abort()
     await expect(readFile(path)).rejects.toMatchObject({ code: 'ENOENT' })
+
+    const removed = new FileSink(path)
+    await removed.write(Uint8Array.of(5))
+    await rm(path)
+    await removed.abort()
+  })
+
+  it('leaves a replacement file in place when an older write is aborted', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'purejsimage-replacement-'))
+    temporaryDirectories.push(directory)
+    const path = join(directory, 'output.bin')
+    const replacement = join(directory, 'new.bin')
+    const sink = new FileSink(path)
+    await sink.write(Uint8Array.of(1))
+    await writeFile(replacement, 'new output')
+    await rename(replacement, path)
+    await sink.abort()
+    expect(await readFile(path, 'utf8')).toBe('new output')
   })
 })

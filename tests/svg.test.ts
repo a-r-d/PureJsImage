@@ -127,7 +127,7 @@ describe('static SVG', () => {
       '<path fill-rule="evenodd"/>',
       '<text>&custom;</text>',
       '<text><tspan>nested</tspan></text>',
-      '<path stroke="red"/>',
+      '<path stroke="red" stroke-dasharray="2 3"/>',
       '<g opacity=".5"/>',
       '<style/>',
       '<svg/>',

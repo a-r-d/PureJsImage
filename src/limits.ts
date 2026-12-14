@@ -6,7 +6,7 @@ export interface ImageLimits {
   maxPixels: number
   maxInputBytes: number
   maxFrames: number
-  /** Optional limit on total canvas pixels for whole GIF, APNG and WebP animations. */
+  /** Optional limit on total canvas pixels when decoding a whole animation. */
   maxAnimationPixels?: number
   /** WebP lossless and compressed alpha Huffman tables per frame. Defaults to 8 MiB. */
   maxWebpHuffmanBytes?: number

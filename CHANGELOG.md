@@ -14,12 +14,33 @@ All notable changes to PureJsImage are documented in this file.
   images and 10-bit 4:2:0 Range Extensions stills.
 - Grid crops skip tiles outside the region. Large photo
   conversions reuse HEVC scratch buffers and overlap PNG compression on Node.js.
-
+- Use `image.to8Bit()` to prepare higher-depth still images for byte-based edits
+  while keeping grayscale, RGB and existing alpha channels.
+- Create canvases, trim borders, edit alpha and channels, and combine overlays,
+  shapes, gradients and bitmap text. See the [drawing examples](README.md#draw-a-badge-and-place-several-overlays).
+- Apply [warps](README.md#warp-an-image), row filters and color adjustments.
+  Use [statistics](README.md#measure-an-image-and-choose-a-threshold) to extract
+  palettes, normalize contrast or choose an Otsu threshold.
+- Select and retime [animation frames](README.md#edit-a-range-of-animation-frames)
+  and apply compatible edits to each frame.
+- Read and write [photo metadata](README.md#copy-xmp-between-file-formats).
+  Use Node or Web streams for input and output, or request encoded details with
+  [`resolveWithObject: true`](README.md#get-encoded-output-details-or-a-data-url).
+  Existing calls to `toBuffer()` still return bytes.
+- Add resize kernels and [size constraints](README.md#resize-without-enlarging-small-uploads-and-write-a-stream).
+  For small inputs, use `withoutEnlargement: 'clamp'` to cap the output box
+  with cover or fill. The boolean option keeps its previous behavior.
 - Convert a still WebP logo to PNG for React PDF while preserving transparency
   with the [Node.js recipe](examples/recipes/webp-to-png.ts) (#60).
 
 ### Fixed
 
+- Concurrent renders from one local file now share the pending open and close
+  the file after the last reader finishes.
+- Reject Node `toFile()` destinations that refer to the input file, including
+  hard links and symbolic links, before truncating the file.
+- TypeScript projects using the `WebWorker` library can import `purejsimage/browser`
+  and pass an `OffscreenCanvas` to `fromCanvas()` without adding DOM types.
 - Switch between View image and Convert in the demo with the Left and Right arrow keys.
   Only the selected tab is in the Tab order (#65).
 

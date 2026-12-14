@@ -3,6 +3,7 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { affine } from '../src/geometry.ts'
 import { createNodeRuntime } from '../src/node-runtime.ts'
 import { createOrientationTransform } from '../src/orient.ts'
 import type { PixelBlock } from '../src/pixel.ts'
@@ -183,4 +184,32 @@ describe('tiled EXIF orientation', () => {
       }
     },
   )
+})
+
+it('keeps warp recovery within its memory cap if file writes fail after a band', async () => {
+  await withIsolatedTmp(async (root) => {
+    storageFailure.code = 'ENOSPC'
+    storageFailure.successfulWritesBeforeFailure = 2
+    const runtime = createNodeRuntime({ temporaryFiles: true })
+    const blocks = async function* () {
+      yield block(0, 32)
+      yield block(32, 32)
+    }
+    for (const maxMemoryBytes of [0, 8192]) {
+      const plan = affine([1, 0, 0, -1], { dy: 63, maxMemoryBytes }).plan(2, 64, 'rgba8')
+      const result = plan.apply(blocks(), runtime)
+      if (maxMemoryBytes === 0)
+        await expect(drain(result)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+      else {
+        let rows = 0
+        for await (const output of result) {
+          expect(output.data.every((v) => v === 127)).toBe(true)
+          rows += output.height
+          output.release?.()
+        }
+        expect(rows).toBe(64)
+      }
+      expect(await readdir(root)).toEqual([])
+    }
+  })
 })

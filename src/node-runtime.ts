@@ -37,12 +37,19 @@ interface NodeTemporaryFile {
 export class NodeTemporaryStore implements TemporaryStore {
   readonly #directory: string
   readonly #expectedBytes: number
+  readonly #maxMemoryBytes: number | undefined
   #file: NodeTemporaryFile | undefined
   #memory: MemoryTemporaryStore | undefined
   #maximumWrittenEnd = 0
   #closed = false
 
-  constructor(directory: string, file: NodeTemporaryFile, expectedBytes: number) {
+  constructor(
+    directory: string,
+    file: NodeTemporaryFile,
+    expectedBytes: number,
+    maxMemoryBytes?: number,
+  ) {
+    this.#maxMemoryBytes = maxMemoryBytes
     this.#directory = directory
     this.#file = file
     this.#expectedBytes = expectedBytes
@@ -100,7 +107,7 @@ export class NodeTemporaryStore implements TemporaryStore {
 
   async #switchToMemory(): Promise<MemoryTemporaryStore> {
     if (this.#memory) return this.#memory
-    const memory = new MemoryTemporaryStore(this.#expectedBytes)
+    const memory = new MemoryTemporaryStore(this.#expectedBytes, this.#maxMemoryBytes)
     const scratch = new Uint8Array(Math.min(1024 * 1024, this.#maximumWrittenEnd))
     for (let position = 0; position < this.#maximumWrittenEnd; position += scratch.byteLength) {
       const amount = Math.min(scratch.byteLength, this.#maximumWrittenEnd - position)
@@ -193,7 +200,7 @@ const createFileTemporaryStore = async (
       throw new Error('Temporary file probe read did not match its write')
     }
     await file.truncate(0)
-    return new NodeTemporaryStore(directory, file, options.expectedBytes)
+    return new NodeTemporaryStore(directory, file, options.expectedBytes, options.maxMemoryBytes)
   } catch (error) {
     try {
       await file?.close()
@@ -223,7 +230,7 @@ const createTemporaryStoreFactory = (
         // File storage is an optional optimization. Preserve portable memory behavior.
       }
     }
-    return new MemoryTemporaryStore(options.expectedBytes)
+    return new MemoryTemporaryStore(options.expectedBytes, options.maxMemoryBytes)
   }
 }
 

@@ -2,7 +2,7 @@ import type { ImageResizeAccelerator } from './accelerator.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from './errors.ts'
 import type { ResizeKernel, ResizeOptions } from './pipeline.ts'
-import { calculateResizeDimensions } from './pipeline.ts'
+import { calculateResizeDimensions, parseBackground } from './pipeline.ts'
 import { type PixelBlock, type PixelFormat, pixelBytesPerPixel, pixelStorage } from './pixel.ts'
 
 /** Samples for output x occupy [offsets[x], offsets[x + 1]) in both tables. */
@@ -100,6 +100,25 @@ const lanczos = (distance: number, scale: number): number => {
   return Math.abs(value) < 3 ? sinc(value) * sinc(value / 3) * scale : 0
 }
 
+// Mitchell-Netravali B=C=1/3 and the interpolating Catmull-Rom B=0, C=1/2.
+const cubic = (distance: number, scale: number) => {
+  const x = Math.abs(distance * scale)
+  return (
+    scale * (x < 1 ? (1.5 * x - 2.5) * x * x + 1 : x < 2 ? -0.5 * (x - 1) * (x - 2) * (x - 2) : 0)
+  )
+}
+const mitchell = (distance: number, scale: number) => {
+  const x = Math.abs(distance * scale)
+  return (
+    (scale / 18) *
+    (x < 1 ? (21 * x - 36) * x * x + 16 : x < 2 ? ((-7 * x + 36) * x - 60) * x + 32 : 0)
+  )
+}
+const lanczos2 = (distance: number, scale: number) => {
+  const x = distance * scale
+  return Math.abs(x) < 2 ? scale * sinc(x) * sinc(x / 2) : 0
+}
+
 const appendSample = (
   sampleIndices: number[],
   sampleWeights: number[],
@@ -123,16 +142,26 @@ const calculateAxis = (
   outputSize: number,
   kernel: ResizeKernel,
 ): AxisCoefficients => {
+  const evaluate =
+    kernel === 'lanczos3'
+      ? lanczos
+      : kernel === 'lanczos2'
+        ? lanczos2
+        : kernel === 'mitchell'
+          ? mitchell
+          : cubic
   const offsets = new Uint32Array(outputSize + 1)
   const sampleIndices: number[] = []
   const sampleWeights: number[] = []
+  // An unchanged axis is a copy, even for Mitchell, which otherwise blends adjacent samples.
+  const copySamples = kernel === 'nearest' || scaledSize === sourceSize
 
   for (let output = 0; output < outputSize; output += 1) {
     const scaledCoordinate = outputStart + output
     const center = ((scaledCoordinate + 0.5) * sourceSize) / scaledSize - 0.5
     offsets[output] = sampleIndices.length
 
-    if (kernel === 'nearest') {
+    if (copySamples) {
       sampleIndices.push(clamp(Math.floor(center + 0.5), 0, sourceSize - 1))
       sampleWeights.push(1)
       continue
@@ -160,13 +189,13 @@ const calculateAxis = (
     }
 
     const filterScale = Math.min(1, scaledSize / sourceSize)
-    const support = 3 / filterScale
+    const support = (kernel === 'lanczos3' ? 3 : 2) / filterScale
     const first = Math.ceil(center - support)
     const last = Math.floor(center + support)
     const weightStart = sampleWeights.length
     let total = 0
     for (let source = first; source <= last; source += 1) {
-      const weight = lanczos(center - source, filterScale)
+      const weight = evaluate(center - source, filterScale)
       if (Math.abs(weight) < 1e-12) continue
       appendSample(
         sampleIndices,
@@ -213,17 +242,6 @@ const coefficients = (
   return created
 }
 
-const parseBackground = (
-  background: ResizeOptions['background'],
-): readonly [number, number, number, number] => {
-  if (background === undefined || background === 'transparent') return [0, 0, 0, 0]
-  const red = Number.parseInt(background.slice(1, 3), 16)
-  const green = Number.parseInt(background.slice(3, 5), 16)
-  const blue = Number.parseInt(background.slice(5, 7), 16)
-  const alpha = background.length === 9 ? Number.parseInt(background.slice(7, 9), 16) : 255
-  return [red, green, blue, alpha]
-}
-
 export const positionOffset = (
   size: number,
   extent: number,
@@ -249,10 +267,15 @@ export const resizePlan = (width: number, height: number, options: ResizeOptions
   const kernel = options.kernel ?? 'lanczos3'
 
   if (fit === 'contain') {
-    const requestedWidth = options.width ?? output.width
-    const requestedHeight = options.height ?? output.height
+    const requestedWidth = output.width
+    const requestedHeight = output.height
     const scale = Math.min(requestedWidth / width, requestedHeight / height)
-    const boundedScale = options.withoutEnlargement ? Math.min(1, scale) : scale
+    const boundedScale =
+      options.withoutEnlargement ||
+      (options.withoutReduction &&
+        (Number(options.width) < width || Number(options.height) < height))
+        ? Math.min(1, scale)
+        : scale
     const scaledWidth = Math.max(1, Math.round(width * boundedScale))
     const scaledHeight = Math.max(1, Math.round(height * boundedScale))
     return {
@@ -272,9 +295,13 @@ export const resizePlan = (width: number, height: number, options: ResizeOptions
   }
 
   if (fit === 'cover') {
-    const requestedWidth = options.width ?? output.width
-    const requestedHeight = options.height ?? output.height
-    const scale = Math.max(requestedWidth / width, requestedHeight / height)
+    const requestedWidth = output.width
+    const requestedHeight = output.height
+    const scale = Math.max(
+      options.withoutReduction ? 1 : 0,
+      requestedWidth / width,
+      requestedHeight / height,
+    )
     const scaledWidth = Math.max(requestedWidth, Math.round(width * scale))
     const scaledHeight = Math.max(requestedHeight, Math.round(height * scale))
     return {
@@ -1089,8 +1116,10 @@ export const boxShrinkFactor = (
   scaledSize: number,
   kernel: ResizeKernel,
 ): number => {
-  if (kernel !== 'lanczos3' || scaledSize >= sourceSize) return 1
-  const ratio = sourceSize / scaledSize
+  if (kernel === 'nearest' || kernel === 'bilinear' || scaledSize >= sourceSize) return 1
+  // Leave at least a 2x reduction for the lighter kernels so a box pass
+  // cannot replace the selected filter at powers of two.
+  const ratio = sourceSize / scaledSize / (kernel === 'lanczos3' ? 1 : 2)
   let factor = 1
   while (factor * 2 <= ratio && sourceSize % (factor * 2) === 0) factor *= 2
   return factor

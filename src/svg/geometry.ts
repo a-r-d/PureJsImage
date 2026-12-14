@@ -77,6 +77,15 @@ export function transform(parent: Matrix, value?: string): Matrix {
 
 function points(tag: Tag, scale: number, budget: PathBudget): PathPoint[][] {
   const attrs = tag.attrs
+  if (tag.name === 'line') {
+    budget.remaining -= 2
+    return [
+      [
+        { x: length(attrs.get('x1')), y: length(attrs.get('y1')) },
+        { x: length(attrs.get('x2')), y: length(attrs.get('y2')) },
+      ],
+    ]
+  }
   if (tag.name === 'path') return parsePath(attrs.get('d') ?? '', budget, scale)
   if (tag.name === 'rect') {
     budget.remaining -= 4
