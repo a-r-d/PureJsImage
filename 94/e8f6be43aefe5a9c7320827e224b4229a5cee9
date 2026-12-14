@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_0155bec7ec55e0::t_9e870cf5b00b7c 7-11
+examples/recipes/webp-to-png.ts
+  s_0155bec7ec55e0::t_7ecdef877261eb 1,3,7-10,12,14
+  s_0155bec7ec55e0::t_61ff4c4b8e4a4f 2,4-6,11,13,15
+tests/pdf-logo.test.ts
+  s_0155bec7ec55e0::t_61ff4c4b8e4a4f 1-2,9-10,22
+  s_0155bec7ec55e0::t_7ecdef877261eb 3-8,11-13,20-21
+  s_0155bec7ec55e0::t_17d82f9a5dd562 14-19
+  s_0155bec7ec55e0::t_9e870cf5b00b7c 23-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "94e8f6be43aefe5a9c7320827e224b4229a5cee9",
+  "prompts": {},
+  "sessions": {
+    "s_0155bec7ec55e0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2753f-fd2b-7f21-a1f2-56766c4a9544",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
