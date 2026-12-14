@@ -1,13 +1,13 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { link, mkdtemp, readFile, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Readable, Writable } from 'node:stream'
+import { PassThrough, Readable, Writable } from 'node:stream'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { avifCodec } from '../src/codec-entries/avif.ts'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
-import { createImageLibrary, Uint8ArraySink } from '../src/index.ts'
+import { createImageLibrary, FileSource, Uint8ArraySink } from '../src/index.ts'
 import { nodeSink, nodeSource } from '../src/node-streams.ts'
 import { responseSource, streamSource, webSink } from '../src/streams.ts'
 import { explainVariants, variants } from '../src/variants.ts'
@@ -203,4 +203,108 @@ it('crops original detail instead of downscaling with withoutReduction on cover'
   const image = lib.fromRaw(data, { width: raw.width, height: raw.height, format: 'rgb8' })
   const expected = await sharp(data, { raw }).resize(target).raw().toBuffer()
   expect(Buffer.from((await image.resize(target).toRaw()).data)).toEqual(expected)
+})
+
+it('protects the input from direct, hard-linked and symbolic output paths', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pji-same-file-'))
+  try {
+    const file = join(dir, 'upload.png')
+    const alias = join(dir, 'alias.png')
+    const other = join(dir, 'linked.png')
+    await photo.png().toFile(file)
+    await link(file, alias)
+    await symlink(file, other)
+    const bytes = await readFile(file)
+    for (const source of [file, await FileSource.open(file)]) {
+      const job = (await lib.open(source)).resize({ width: 5 })
+      for (const path of [file, alias, other]) {
+        await expect(job.toFile(path, { inferFormat: true })).rejects.toMatchObject({
+          code: 'INVALID_INPUT',
+        })
+        expect(await readFile(path)).toEqual(bytes)
+      }
+      const copy = join(dir, 'copy.png')
+      await job.toFile(copy, { inferFormat: true })
+      expect(await readFile(copy)).toEqual(await job.png().toBuffer())
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+it('preserves a queued chunk after the encoder recycles its Buffer', async () => {
+  const pass = new PassThrough()
+  const collected = new Uint8ArraySink()
+  const chunks: Uint8Array[] = []
+  const web = new WritableStream<Uint8Array>({
+    write(chunk) {
+      chunks.push(chunk)
+    },
+  })
+  for (const target of [nodeSink(pass), collected, webSink(web)]) {
+    const bytes = Buffer.from([7])
+    await target.write(bytes)
+    bytes[0] = 42
+    await target.close()
+  }
+  expect(pass.read()).toEqual(Buffer.from([7]))
+  expect(collected.toUint8Array()).toEqual(Uint8Array.of(7))
+  expect(chunks).toEqual([Uint8Array.of(7)])
+})
+
+it('rejects a split stream immediately and leaves its other reader usable', async () => {
+  const stream = new ReadableStream<Uint8Array>({
+    start(c) {
+      c.enqueue(Uint8Array.of(1, 2, 3))
+    },
+  })
+  const [first, second] = stream.tee()
+  try {
+    await expect(streamSource(first, { maxInputBytes: 2 })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+    expect(first.locked).toBe(false)
+    const reader = second.getReader()
+    expect((await reader.read()).value).toEqual(Uint8Array.of(1, 2, 3))
+    reader.releaseLock()
+  } finally {
+    await second.cancel()
+  }
+})
+
+it('cancels stalled writes through the pipeline signal and releases the stream', async () => {
+  for (const phase of ['write', 'close'] as const) {
+    const ac = new AbortController()
+    const web = new WritableStream<Uint8Array>({
+      [phase]() {
+        ac.abort(new Error('upload cancelled'))
+        return new Promise<void>(() => {})
+      },
+    })
+    await expect(
+      photo.png().toSink(webSink(web), { signal: ac.signal, resolveWithObject: true }),
+    ).rejects.toThrow('upload cancelled')
+    expect(web.locked).toBe(false)
+  }
+  const ac = new AbortController()
+  const node = new Writable({
+    write() {
+      ac.abort()
+    },
+  })
+  await expect(photo.png().toSink(nodeSink(node), { signal: ac.signal })).rejects.toMatchObject({
+    name: 'AbortError',
+  })
+  expect(node.destroyed).toBe(true)
+})
+
+it('keeps operation tags private and rejects missing layer inputs before rendering', async () => {
+  const request = { type: 'thumbnail', width: 7 }
+  expect((await photo.resize(request).toRaw()).width).toBe(7)
+  expect((await photo.crop({ ...request, x: 0, y: 0, height: 3 }).toRaw()).width).toBe(7)
+  expect(() => Reflect.apply(photo.crop, photo, [{ x: 0, width: 1, height: 2 }])).toThrow(/crop y/i)
+  expect(() =>
+    Reflect.apply(photo.resize, photo, [{ width: 1, height: 2, fit: 'invalid' }]),
+  ).toThrow(/resize fit/i)
+  expect(() => photo.composite(new Array(2))).toThrow(/overlay input/i)
 })

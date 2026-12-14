@@ -12,6 +12,7 @@ import type { EvidenceContext } from './evidence.ts'
 import { imageExecutionPlanInput } from './execution-plan-contract.ts'
 import type { ImageLimitOptions, ImageLimits } from './limits.ts'
 import { resolveLimits } from './limits.ts'
+import { netpbmMime } from './netpbm-mime.ts'
 import type {
   AvifEncodeOptions,
   Background,
@@ -89,7 +90,7 @@ import {
 import { type RawData, type RawInputOptions, rawInput } from './raw-input.ts'
 import type { RawOutput, RawPixels } from './raw-output.ts'
 import type { CollectedOutput, ImageRuntime } from './runtime.ts'
-import type { ImageSink } from './sink.ts'
+import { type ImageSink, sinkSignal } from './sink.ts'
 import {
   bindImageSourceSignal,
   type ImageSource,
@@ -164,7 +165,7 @@ export interface ImagePlatform<Input, Output extends Uint8Array> {
   ): Promise<ImageSource>
   createImageData?(pixels: RawPixels): CanvasImageData
   createCollectedOutput(): CollectedOutput<Output>
-  createFileSink?(path: string): ImageSink
+  createFileSink?(path: string, source: ImageSource): ImageSink
 }
 
 export type ImageChannel = 0 | 1 | 2 | 3 | 'red' | 'green' | 'blue' | 'alpha'
@@ -440,8 +441,8 @@ export class Image<Input, Output extends Uint8Array> {
     return this.#append(createLutOperation(options))
   }
 
-  composite(overlay: Overlay, options?: CompositeOptions): Image<Input, Output>
   composite(overlays: readonly ImageOverlay[]): Image<Input, Output>
+  composite(overlay: Overlay, options?: CompositeOptions): Image<Input, Output>
   composite(
     overlay: Overlay | readonly ImageOverlay[],
     options: CompositeOptions = {},
@@ -453,9 +454,11 @@ export class Image<Input, Output extends Uint8Array> {
         : createCompositeOperation(input, position, limits)
     if (!isStack(overlay)) return this.#append(prepare(overlay, options))
     if (!overlay.length || overlay.length > 64) throw invalidInput('Expected 1 to 64 overlays')
-    const operations = overlay.map(({ input, ...placement }: ImageOverlay) =>
-      prepare(input, placement),
-    )
+    const operations = Array.from(overlay, (entry) => {
+      if (!entry?.input) throw invalidInput('Expected an overlay input')
+      const { input, ...placement } = entry
+      return prepare(input, placement)
+    })
     return new Image(this.#context, Object.freeze([...this.#operations, ...operations]))
   }
 
@@ -550,14 +553,7 @@ export class Image<Input, Output extends Uint8Array> {
     if (format === 'qoi') return this.qoi(options)
     if (format === 'tiff') return this.tiff(options)
     if (format === 'webp') return this.webp(options)
-    if (format === 'jpegxl') {
-      const { mode, effort, container } = options ?? {}
-      return this.jpegxl({
-        ...(mode !== undefined && { mode }),
-        ...(effort === 1 && { effort }),
-        ...(container !== undefined && { container }),
-      })
-    }
+    if (format === 'jpegxl') return this.jpegxl(options)
     throw unsupportedOperation('Unknown output format')
   }
 
@@ -693,6 +689,9 @@ export class Image<Input, Output extends Uint8Array> {
 
   /** MIME type of the selected encoder, or the input codec if unchanged. */
   get outputMimeType(): string {
+    const output = this.#operations.findLast((op) => op.type === 'encode')
+    if (output?.format === 'netpbm' && output.options.format)
+      return netpbmMime[output.options.format]
     return this.#outputCodec()?.mimeTypes[0] ?? 'application/octet-stream'
   }
 
@@ -751,10 +750,12 @@ export class Image<Input, Output extends Uint8Array> {
     options?: ImageWriteOptions & { resolveWithObject?: false },
   ): Promise<undefined>
   toSink(sink: ImageSink, options: ImageWriteOptions): Promise<ImageWriteInfo | undefined>
+  toSink(sink: ImageSink, options?: ImageExecutionOptions): Promise<undefined>
   async toSink(
     sink: ImageSink,
     options: ImageWriteOptions = {},
   ): Promise<ImageWriteInfo | undefined> {
+    if (options.signal) sink[sinkSignal]?.(options.signal)
     if (!options.resolveWithObject) {
       await this.#write(sink, options)
       return undefined
@@ -806,6 +807,7 @@ export class Image<Input, Output extends Uint8Array> {
     options?: ImageFileOptions & { resolveWithObject?: false },
   ): Promise<undefined>
   toFile(path: string, options: ImageFileOptions): Promise<ImageWriteInfo | undefined>
+  toFile(path: string, options?: ImageExecutionOptions): Promise<undefined>
   async toFile(path: string, options: ImageFileOptions = {}): Promise<ImageWriteInfo | undefined> {
     const createFileSink = this.#context.platform.createFileSink
     if (!createFileSink) {
@@ -840,7 +842,7 @@ export class Image<Input, Output extends Uint8Array> {
       else if (ext === 'jxl') image = this.jpegxl()
       else throw invalidInput('Unknown output extension')
     }
-    return image.toSink(createFileSink(path), options)
+    return image.toSink(createFileSink(path, this.#context.source), options)
   }
 
   #jpegCoefficientOptions(options: JpegEncodeOptions): Image<Input, Output> {

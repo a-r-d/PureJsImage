@@ -7,7 +7,7 @@ import { parseWebp } from './codecs/webp-input.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
 import { writeJpegMetadata } from './jpeg-metadata.ts'
 import { directory, type JpegTags } from './photo-tags.ts'
-import type { ImageSink } from './sink.ts'
+import { type ImageSink, sinkSignal } from './sink.ts'
 
 export interface PhotoMetadataOptions extends AbortOptions {
   /** Replace the EXIF directory, or remove it with null. */
@@ -152,7 +152,11 @@ export async function readXmp(
     return decode(bytes.subarray(0, position))
   }
   let packet: string | undefined
+  let scan = false
   for (const marker of walkJpegMarkers(data, { ...options, maximumMarkerCount: 4096 })) {
+    if (marker.marker === 218) scan = true
+    if (marker.marker === 217 && marker.end !== data.length)
+      throw unsupportedOperation('Expected a single JPEG without appended data')
     if (marker.marker !== 225) continue
     const body = data.subarray(marker.payloadOffset, marker.end)
     if (starts(body, extended)) throw unsupportedOperation('Extended XMP is unsupported')
@@ -161,6 +165,7 @@ export async function readXmp(
       packet = decode(body.subarray(jpegId.length))
     }
   }
+  if (!scan) throw invalidInput('Missing JPEG scan')
   return packet
 }
 function chunk(png: boolean, name: string, body: Uint8Array) {
@@ -183,6 +188,7 @@ export async function writePhotoMetadata(
   if (jpeg(data)) return writeJpegMetadata(data, sink, options)
   try {
     const { signal, exif, xmp } = options
+    if (signal) sink[sinkSignal]?.(signal)
     signal?.throwIfAborted()
     const old = index(data, signal)
     const { png } = old

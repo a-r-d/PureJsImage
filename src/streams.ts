@@ -1,6 +1,6 @@
-import { type AbortOptions, waitForPromise } from './abort.ts'
+import { type AbortOptions, combineAbortSignals, waitForPromise } from './abort.ts'
 import { invalidInput, limitExceeded } from './errors.ts'
-import type { ImageSink } from './sink.ts'
+import { type ImageSink, sinkSignal } from './sink.ts'
 import type { ImageSource } from './source.ts'
 
 /** The sink owns the writable until close or abort. Acquire the lock on first use. */
@@ -20,14 +20,18 @@ export function webSink(
     writer?.releaseLock()
   }
   return {
+    [sinkSignal](execution) {
+      signal = combineAbortSignals(execution, signal)
+    },
     async write(chunk) {
       signal?.throwIfAborted()
-      // Encoders can recycle a chunk immediately after this promise settles.
-      await waitForPromise(acquire().write(chunk), signal)
+      // A TransformStream can queue the chunk for a reader after write resolves.
+      await waitForPromise(acquire().write(Uint8Array.from(chunk)), signal)
     },
     async close() {
+      signal?.throwIfAborted()
       try {
-        await acquire().close()
+        await waitForPromise(acquire().close(), signal)
       } finally {
         release()
       }
@@ -35,7 +39,11 @@ export function webSink(
     async abort(error) {
       if (closed) return
       try {
-        await acquire().abort(error)
+        // Web Streams may defer abort until an outstanding write completes.
+        // Cancellation must still release our lock if that write never settles.
+        const cleanup = acquire().abort(error)
+        if (signal?.aborted) void cleanup.catch(() => {})
+        else await cleanup.catch(() => {})
       } finally {
         release()
       }
@@ -50,6 +58,11 @@ export interface StreamSourceOptions extends AbortOptions {
 
 const pageSize = 65536
 
+function checkLimit(maxInputBytes: number) {
+  if (!Number.isSafeInteger(maxInputBytes) || maxInputBytes < 1)
+    throw invalidInput('Invalid stream byte limit')
+}
+
 /** Make a replayable random-access source, keeping the compressed input in bounded pages. */
 export async function streamSource(
   stream: {
@@ -61,8 +74,7 @@ export async function streamSource(
   },
   { signal, maxInputBytes = 32 * 1024 * 1024 }: StreamSourceOptions = {},
 ): Promise<ImageSource> {
-  if (!Number.isSafeInteger(maxInputBytes) || maxInputBytes < 1)
-    throw invalidInput('Invalid stream byte limit')
+  checkLimit(maxInputBytes)
   signal?.throwIfAborted()
   const reader = stream.getReader()
   const pages: Uint8Array[] = []
@@ -88,7 +100,9 @@ export async function streamSource(
       }
     }
   } catch (error) {
-    await reader.cancel(error).catch(() => {})
+    // Cancelling a tee (including a cloned Response) waits for its sibling.
+    // Start cancellation and release our lock independently of that reader.
+    void reader.cancel(error).catch(() => {})
     throw error
   } finally {
     reader.releaseLock()
@@ -125,13 +139,14 @@ export async function responseSource(
   input: Response | URL | string,
   options: StreamSourceOptions = {},
 ) {
+  if (options.maxInputBytes !== undefined) checkLimit(options.maxInputBytes)
   options.signal?.throwIfAborted()
   const response =
     typeof input === 'string' || input instanceof URL
       ? await fetch(input, { redirect: 'error', ...(options.signal && { signal: options.signal }) })
       : input
   if (!response.ok || !response.body) {
-    await response.body?.cancel().catch(() => {})
+    void response.body?.cancel().catch(() => {})
     throw invalidInput(`Cannot read image response (HTTP ${response.status})`)
   }
   return streamSource(response.body, options)

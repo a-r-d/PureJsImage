@@ -18,7 +18,7 @@ import { plannedDecodeScale } from './decode-scale.ts'
 import { ImageError, invalidInput, unsupportedOperation } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
 import type { ImageLimits } from './limits.ts'
-import { validateImageDimensions } from './limits.ts'
+import { validateAnimationPixels, validateImageDimensions } from './limits.ts'
 import { applyLutPixelBlocks } from './lut.ts'
 import { normalizeExifOrientation } from './metadata.ts'
 import {
@@ -501,7 +501,14 @@ const executeAnimatedPipeline = async (
       ...abortOptions,
       tolerantDecoding: context.tolerantDecoding,
     })
-    if (context.animation) decoder = context.animation.apply(decoder)
+    if (context.animation) {
+      // Explicit frame controls opt a single still into the same timing and
+      // canvas budget as a single-frame GIF or WebP. Plain animated:true
+      // still uses the codec's ordinary still path when requested.
+      if (decoder.isStill)
+        validateAnimationPixels(decoder.width, decoder.height, decoder.frameCount, context.limits)
+      decoder = context.animation.apply(decoder)
+    }
     if (decoder.isStill) return false
     const output = planOutput(decoder.width, decoder.height, context.codec.format, operations, 1)
     const outputCodec = context.registry.get(output.format)

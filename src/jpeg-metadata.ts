@@ -2,7 +2,7 @@ import type { AbortOptions } from './abort.ts'
 import { walkJpegMarkers } from './codecs/jpeg-marker-walk.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
 import { directory, type JpegTags } from './photo-tags.ts'
-import type { ImageSink } from './sink.ts'
+import { type ImageSink, sinkSignal } from './sink.ts'
 
 export type { JpegTags }
 export interface JpegMetadataOptions {
@@ -36,7 +36,11 @@ function prepare({ dpi, xmp, exif }: JpegMetadataOptions) {
     throw invalidInput('JPEG density must be 1 to 65535 DPI')
   if (
     xmp != null &&
-    (typeof xmp !== 'string' || !xmp.length || xmp.length > 65533 || xmp.includes('\0'))
+    (typeof xmp !== 'string' ||
+      !xmp.length ||
+      xmp.length > 65533 ||
+      xmp.includes('\0') ||
+      /[\ud800-\udfff]/u.test(xmp))
   )
     throw invalidInput('Expected one UTF-8 XMP packet')
   return {
@@ -76,6 +80,9 @@ export function jpegMetadataSink(sink: ImageSink, options: JpegMetadataOptions):
   const prefix = new Uint8Array(30)
   let used = 0
   return {
+    [sinkSignal](signal) {
+      sink[sinkSignal]?.(signal)
+    },
     async write(chunk) {
       if (used === prefix.length) return sink.write(chunk)
       const n = Math.min(chunk.length, prefix.length - used)
@@ -112,6 +119,7 @@ export async function writeJpegMetadata(
   options: JpegMetadataOptions & AbortOptions,
 ) {
   try {
+    if (options.signal) sink[sinkSignal]?.(options.signal)
     const { dpi, exif, xmp } = prepare(options)
     const drop: { start: number; end: number }[] = []
     let insert = 2,

@@ -149,3 +149,19 @@ it('decodes a clipped logo once per render and never shares it across executions
   for (let i = 0; i < 4; i++)
     expect(Array.from((await pixels(one, i)).slice(-4))).toEqual([0, 255, 0, 255])
 })
+
+it('treats explicit timing on a static PNG as a single frame with a source pixel budget', async () => {
+  const bytes = await images.create({ width: 3, height: 2, background: '#ff0000' }).png().toBuffer()
+  const options = { animated: true, frameRange: { start: 0, count: 1 }, delayMs: 240 }
+  const clip = await images.open(bytes, options)
+  expect((await clip.metadata()).frames).toBe(1)
+  const output = await clip.filter(invert()).png().toBuffer()
+  expect([...(await pixels(output, 0)).slice(0, 4)]).toEqual([0, 255, 255, 255])
+  const frame = Buffer.from(output)
+  const first = frame.indexOf('fcTL')
+  expect(first).toBeGreaterThan(0)
+  expect(frame.readUInt16BE(first + 24)).toBe(240)
+  expect(frame.readUInt16BE(first + 26)).toBe(1000)
+  const blocked = await images.open(bytes, { ...options, limits: { maxAnimationPixels: 5 } })
+  await expect(blocked.png().toBuffer()).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+})

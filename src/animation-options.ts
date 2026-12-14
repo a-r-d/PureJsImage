@@ -48,7 +48,6 @@ export function animationOptions(
   return {
     frames,
     apply(source) {
-      if (source.isStill) throw invalidInput('Expected an animated source')
       const frameCount = frames(source.frameCount)
       return {
         width: source.width,

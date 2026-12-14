@@ -59,3 +59,14 @@ it('rejects corrupt headers, bad packets and canceled writes', async () => {
   png[31] = Number(png[31]) ^ 1
   await expect(readXmp(png)).rejects.toThrow(/checksum/)
 })
+
+it('rejects ambiguous JPEG input and invalid text before copying metadata', async () => {
+  const jpg = await source().jpeg().toBuffer()
+  await expect(readXmp(Buffer.concat([jpg, jpg]))).rejects.toMatchObject({
+    code: 'UNSUPPORTED_OPERATION',
+  })
+  await expect(readXmp(Uint8Array.of(255, 216, 255, 217))).rejects.toThrow()
+  for (const data of [jpg, await source().png().toBuffer(), await source().webp().toBuffer()]) {
+    await expect(write(data, { xmp: 'bad\ud800' })).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  }
+})

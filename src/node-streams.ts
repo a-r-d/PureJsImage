@@ -1,8 +1,8 @@
-import { addAbortSignal, Readable, Writable } from 'node:stream'
+import { addAbortSignal, Duplex, Readable, Writable } from 'node:stream'
 import { finished } from 'node:stream/promises'
 import type { AbortOptions } from './abort.ts'
 import { invalidInput } from './errors.ts'
-import type { ImageSink } from './sink.ts'
+import { type ImageSink, sinkSignal } from './sink.ts'
 import { type StreamSourceOptions, streamSource } from './streams.ts'
 
 // The packed declarations must remain usable without installing Node's type definitions.
@@ -26,14 +26,22 @@ export function nodeSink(stream: NodeWritable, { signal }: AbortOptions = {}): I
     (error) => rejectWrite?.(error),
   )
   if (signal) addAbortSignal(signal, stream)
+  // Duplex streams such as PassThrough can retain the original bytes in
+  // their readable queue after the write callback fires.
+  const queued = stream instanceof Duplex
   return {
+    [sinkSignal](execution) {
+      if (execution !== signal) addAbortSignal(execution, stream)
+    },
     async write(chunk) {
       if (rejectWrite) throw invalidInput('Concurrent sink writes')
       if (!stream.writable) throw stream.errored ?? invalidInput('Writable is closed')
       try {
         await new Promise<void>((resolve, reject) => {
           rejectWrite = reject
-          stream.write(chunk, (error) => (error ? reject(error) : resolve()))
+          stream.write(queued ? Buffer.from(chunk) : chunk, (error) =>
+            error ? reject(error) : resolve(),
+          )
         })
       } finally {
         rejectWrite = undefined
@@ -53,5 +61,10 @@ export function nodeSink(stream: NodeWritable, { signal }: AbortOptions = {}): I
 /** Read a Node binary stream into the portable paged source. */
 export function nodeSource(stream: NodeReadable, options?: StreamSourceOptions) {
   if (!(stream instanceof Readable)) throw invalidInput('Expected a Node readable stream')
-  return streamSource(Readable.toWeb(stream, { strategy: { highWaterMark: 1 } }), options)
+  return streamSource(
+    {
+      getReader: () => Readable.toWeb(stream, { strategy: { highWaterMark: 1 } }).getReader(),
+    },
+    options,
+  )
 }

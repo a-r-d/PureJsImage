@@ -1,11 +1,14 @@
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
+import { jpegxlCodec } from '../src/codec-entries/jpegxl.ts'
+import { netpbmCodec } from '../src/codec-entries/netpbm.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { qoiCodec } from '../src/codec-entries/qoi.ts'
 import { explainImage } from '../src/explain.ts'
 import { createImageLibrary, type ImageCodec, type ImageOutputInfo } from '../src/index.ts'
 import { toBase64, toDataURL } from '../src/output.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
 
 const images = createImageLibrary([pngCodec, jpegCodec, qoiCodec])
 const rgba = images.fromRaw(Uint8Array.of(255, 13, 99, 0, 0, 170, 255, 128, 10, 20, 30, 255), {
@@ -273,4 +276,55 @@ it('caps alpha conversion blocks even when the decoder yields one full padded fr
     Buffer.from((await flattened.toRaw()).data).equals(Buffer.from((await original.toRaw()).data)),
   ).toBe(true)
   expect(released).toBe(3)
+})
+
+it('respects JPEG XL encoder limits and mode through the generic API', async () => {
+  const image = createImageLibrary([jpegxlCodec]).create({
+    width: 8,
+    height: 8,
+    background: '#445566',
+  })
+  expect(() => image.encode('jpegxl', { maxWorkingBytes: 0 })).toThrow(/maxWorkingBytes/)
+  expect(() => image.encode('jpegxl', { mode: 'lossy', distance: 30 })).toThrow(/distance/)
+  await expect(image.encode('jpegxl', { maxOutputBytes: 1 }).toBuffer()).rejects.toMatchObject({
+    code: 'LIMIT_EXCEEDED',
+  })
+  const settings = { mode: 'lossy', distance: 1.1, effort: 3 } as const
+  const job = image.encode('jpegxl', settings)
+  expect((await job.metadata()).lossless).toBe(false)
+  expect(await job.toBuffer()).toEqual(await image.jpegxl(settings).toBuffer())
+})
+
+it('reports the selected Netpbm subtype consistently in every output adapter', async () => {
+  const image = createImageLibrary([netpbmCodec]).create({ width: 2, height: 2 })
+  for (const [job, subtype, bitDepth] of [
+    [image.grayscale().pbm(), 'bitmap', 1],
+    [image.grayscale().pgm({ bitDepth: 16 }), 'graymap', 16],
+    [image.removeAlpha().ppm(), 'pixmap', 8],
+    [image.pam(), 'arbitrarymap', 8],
+    [
+      createImageLibrary([netpbmCodec])
+        .fromRaw(new Float32Array(12), { width: 2, height: 2, format: 'rgbf32' })
+        .pfm(),
+      'floatmap',
+      32,
+    ],
+  ] as const) {
+    const mimeType = `image/x-portable-${subtype}`
+    expect(await job.metadata()).toMatchObject({ mimeType, bitDepth })
+    expect((await job.toBuffer({ resolveWithObject: true })).info.mimeType).toBe(mimeType)
+    expect((await job.toSink(new Uint8ArraySink(), { resolveWithObject: true })).mimeType).toBe(
+      mimeType,
+    )
+    expect((await job.toBlob()).type).toBe(mimeType)
+    expect((await toDataURL(job)).startsWith(`data:${mimeType};base64,`)).toBe(true)
+  }
+})
+
+it('snapshots Buffer-backed lookup tables and reports RGB after dropping alpha for JPEG', async () => {
+  const lut = Buffer.alloc(256, 77)
+  const job = rgba.grayscale().lut({ format: 'gray8', table: lut })
+  lut.fill(0)
+  expect([...(await job.toRaw()).data]).toEqual([77, 77, 77])
+  expect(await rgba.jpeg().metadata()).toMatchObject({ hasAlpha: false, channels: 3 })
 })

@@ -1001,6 +1001,8 @@
         "  replaces or removes XMP and selected EXIF fields without pixel recompression.",
         "- [x] `animated: true` supports frame ranges, delay overrides and compatible",
         "  8-bit row filters, text and overlays on each selected composited frame.",
+        "- [x] With an explicit frame range or delay, a still PNG is one frame",
+        "  and counts toward maxAnimationPixels. Plain animated: true keeps the still path.",
         "- [x] APNG frame delays and play counts when converting to animated GIF or WebP within the output format limits",
         "- [x] Validate sequence numbers, frame counts, rectangles, checksums and canvas memory limits",
         "- [x] CRC validation for every chunk during full decode, including `IHDR`,",
@@ -3989,6 +3991,7 @@
         "benchmark/jpegxl/run-m9-integration.ts",
         "benchmark/jpegxl/run-m9-fuzz-resource.ts",
         "benchmark/jpegxl/run-m9-package.ts",
+        "tests/output-helpers.test.ts",
         "tests/jpegxl-m10-level10.test.ts",
         "tests/jpegxl-float-display.test.ts",
         "tests/jpegxl-icc16.test.ts",
@@ -4842,7 +4845,11 @@
         "status": "not-applicable",
         "rationale": "Supported Netpbm and PFM paths preserve their declared integer or float sample values, except explicit MAXVAL scaling to a canonical integer range"
       },
-      "evidence": ["tests/netpbm.test.ts", "tests/small-codec-interoperability.test.ts"],
+      "evidence": [
+        "tests/netpbm.test.ts",
+        "tests/small-codec-interoperability.test.ts",
+        "tests/output-helpers.test.ts"
+      ],
       "document": [
         "# Netpbm and PFM codec support",
         "",

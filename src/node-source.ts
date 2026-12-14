@@ -3,18 +3,18 @@ import { throwIfAborted } from './abort.ts'
 import { invalidInput } from './errors.ts'
 import type { ImageLimits } from './limits.ts'
 import { validateInputSize } from './limits.ts'
-import type { LocalFileSourceIdentity } from './source-identity-contract.ts'
-import { imageSourceIdentity } from './source-identity-contract.ts'
 import {
   BufferedSource,
   createImageSource as createPortableImageSource,
-  type ImageInput as PortableImageInput,
   type ImageSource,
   type ImageSourceReadOptions,
+  type ImageInput as PortableImageInput,
   sourceSessionEnd,
   sourceSessionStart,
   stableSourceBuffers,
 } from './source.ts'
+import type { LocalFileSourceIdentity } from './source-identity-contract.ts'
+import { imageSourceIdentity } from './source-identity-contract.ts'
 
 export type ImageInput = PortableImageInput | string
 
@@ -25,6 +25,10 @@ const availableLength = (size: number, offset: number, length: number): number =
     throw invalidInput('Read length must be non-negative')
   return offset >= size ? 0 : Math.min(length, size - offset)
 }
+
+// Track only actual Node file handles. Custom source identities can be supplied
+// by callers and are not proof that a source is backed by a local file.
+export const localFiles = new WeakMap<ImageSource, { dev: bigint; ino: bigint }>()
 
 export class FileSource implements ImageSource {
   readonly path: string
@@ -50,10 +54,12 @@ export class FileSource implements ImageSource {
   static async open(path: string, options: Readonly<AbortOptions> = {}): Promise<FileSource> {
     throwIfAborted(options.signal)
     const { stat } = await import('node:fs/promises')
-    const file = await stat(path)
+    const file = await stat(path, { bigint: true })
     throwIfAborted(options.signal)
     if (!file.isFile()) throw invalidInput(`Image path is not a file: ${path}`)
-    return new FileSource(path, file.size, file.mtimeMs)
+    const source = new FileSource(path, Number(file.size), Number(file.mtimeNs) / 1e6)
+    localFiles.set(source, { dev: file.dev, ino: file.ino })
+    return source
   }
 
   [imageSourceIdentity](): LocalFileSourceIdentity {
@@ -127,9 +133,16 @@ export const createImageSource = async (
   options: Readonly<AbortOptions> = {},
 ): Promise<ImageSource> => {
   throwIfAborted(options.signal)
-  if (typeof input !== 'string') return createPortableImageSource(input, limits, options)
-  const source = await FileSource.open(input, options)
+  if (typeof input !== 'string' && !(input instanceof FileSource))
+    return createPortableImageSource(input, limits, options)
+  const source = typeof input === 'string' ? await FileSource.open(input, options) : input
   validateInputSize(source.size, limits)
   throwIfAborted(options.signal)
-  return new BufferedSource(source)
+  const result =
+    typeof input === 'string'
+      ? new BufferedSource(source)
+      : await createPortableImageSource(source, limits, options)
+  const file = localFiles.get(source)
+  if (file) localFiles.set(result, file)
+  return result
 }

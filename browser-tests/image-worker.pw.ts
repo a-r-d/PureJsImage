@@ -41,6 +41,7 @@ test('image worker ownership, parity, limits, cancellation, recovery and shutdow
     full: 'LIMIT_EXCEEDED',
     unchanged: true,
     parity: true,
+    bounds: true,
     reused: 1,
     partial: 'INVALID_INPUT',
     oversize: 'LIMIT_EXCEEDED',

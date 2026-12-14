@@ -90,3 +90,48 @@ test('renders layers, bitmap text and shadows and round trips an annotated JPEG 
     orientation: 6,
   })
 })
+
+test('cancels a blocked destination and an oversized tee in a browser', async ({ page }) => {
+  for (const [name, entry] of [
+    ['library', 'browser'],
+    ['io', 'streams'],
+    ['jpegEntry', 'codec-entries/jpeg'],
+  ] as const) {
+    const built = await build({
+      bundle: true,
+      write: false,
+      platform: 'browser',
+      entryPoints: [`src/${entry}.ts`],
+      globalName: name,
+      format: 'iife',
+    })
+    await page.addScriptTag({ content: built.outputFiles[0]?.text ?? '' })
+  }
+  const result = await page.evaluate(async () => {
+    const ac = new AbortController()
+    const target = new WritableStream<Uint8Array>({
+      write() {
+        ac.abort()
+        return new Promise<void>(() => {})
+      },
+    })
+    const lib = library.createImageLibrary([jpegEntry.jpegCodec])
+    const reason = await lib
+      .create({ width: 2, height: 2 })
+      .jpeg()
+      .toSink(io.webSink(target), { signal: ac.signal })
+      .catch((error: unknown) => (error instanceof Error ? error.name : 'unknown'))
+    const [input, other] = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(Uint8Array.of(1, 2))
+      },
+    }).tee()
+    const failed = await io.streamSource(input, { maxInputBytes: 1 }).then(
+      () => false,
+      () => true,
+    )
+    await other.cancel()
+    return [reason, failed, input.locked, target.locked]
+  })
+  expect(result).toEqual(['AbortError', true, false, false])
+})

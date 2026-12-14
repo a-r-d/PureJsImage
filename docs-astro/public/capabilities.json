@@ -554,6 +554,10 @@
         },
         {
           "status": "supported",
+          "text": "With an explicit frame range or delay, a still PNG is one frame and counts toward maxAnimationPixels. Plain animated: true keeps the still path."
+        },
+        {
+          "status": "supported",
           "text": "APNG frame delays and play counts when converting to animated GIF or WebP within the output format limits"
         },
         {
@@ -5794,6 +5798,7 @@
         "benchmark/jpegxl/run-m9-integration.ts",
         "benchmark/jpegxl/run-m9-fuzz-resource.ts",
         "benchmark/jpegxl/run-m9-package.ts",
+        "tests/output-helpers.test.ts",
         "tests/jpegxl-m10-level10.test.ts",
         "tests/jpegxl-float-display.test.ts",
         "tests/jpegxl-icc16.test.ts",
@@ -7292,7 +7297,11 @@
       "description": "Decodes and encodes PBM P1/P4, PGM P2/P5, PPM P3/P6, PAM P7 grayscale and RGB tuples with optional alpha, and little- or big-endian float32 PFM.",
       "memory": "Header parsing is capped and integer decode and encode use bounded rows; PFM decode uses bounded rows while PFM encode retains one float frame to reverse top-down input into the required bottom-to-top raster",
       "recommendation": "Portable anymap interchange, simple test fixtures, and native float32 PFM data.",
-      "evidence": ["tests/netpbm.test.ts", "tests/small-codec-interoperability.test.ts"],
+      "evidence": [
+        "tests/netpbm.test.ts",
+        "tests/small-codec-interoperability.test.ts",
+        "tests/output-helpers.test.ts"
+      ],
       "lossyPixelValidation": {
         "status": "not-applicable",
         "rationale": "Supported Netpbm and PFM paths preserve their declared integer or float sample values, except explicit MAXVAL scaling to a canonical integer range"

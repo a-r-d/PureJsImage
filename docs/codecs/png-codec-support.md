@@ -35,6 +35,8 @@ have focused fixture or benchmark coverage.
   replaces or removes XMP and selected EXIF fields without pixel recompression.
 - [x] `animated: true` supports frame ranges, delay overrides and compatible
   8-bit row filters, text and overlays on each selected composited frame.
+- [x] With an explicit frame range or delay, a still PNG is one frame
+  and counts toward maxAnimationPixels. Plain animated: true keeps the still path.
 - [x] APNG frame delays and play counts when converting to animated GIF or WebP within the output format limits
 - [x] Validate sequence numbers, frame counts, rectangles, checksums and canvas memory limits
 - [x] CRC validation for every chunk during full decode, including `IHDR`,

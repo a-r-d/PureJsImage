@@ -6,6 +6,7 @@ import { invalidInput, unsupportedOperation } from './errors.ts'
 import type { ImageLimits } from './limits.ts'
 import { validateImageDimensions, validateInputSize } from './limits.ts'
 import type { LutOptions, LutPixelFormat } from './lut.ts'
+import { netpbmMime } from './netpbm-mime.ts'
 import type { PixelBlock, PixelFormat, PixelRowFilter } from './pixel.ts'
 import type { ImageRuntime } from './runtime.ts'
 import type { WorkBudget } from './text/outlines.ts'
@@ -575,12 +576,13 @@ export const validBackground = (background: Background | undefined): void => {
 }
 
 export const createCropOperation = (options: CropOptions): PipelineOperation => {
-  for (const [name, value] of Object.entries(options)) {
+  const { x, y, width, height } = options
+  for (const [name, value] of Object.entries({ x, y, width, height })) {
     if (!Number.isSafeInteger(value) || (name === 'x' || name === 'y' ? value < 0 : value < 1)) {
       throw invalidInput(`Crop ${name} is invalid`)
     }
   }
-  return Object.freeze({ type: 'crop', ...options })
+  return Object.freeze({ type: 'crop', x, y, width, height })
 }
 
 export const createRotateOperation = (
@@ -743,7 +745,7 @@ export const createLutOperation = (options: LutOptions): PipelineOperation => {
   }
   return Object.freeze({
     type: 'lut',
-    options: Object.freeze({ format: options.format, table: options.table.slice() }),
+    options: Object.freeze({ format: options.format, table: Uint8Array.from(options.table) }),
   })
 }
 
@@ -786,6 +788,7 @@ export const createResizeOperation = (
     'mitchell',
     'lanczos2',
   ])
+  optionalChoice('Resize fit', options.fit, ['cover', 'contain', 'fill', 'inside', 'outside'])
   optionalChoice('Resize colorSpace', colorSpace, ['encoded', 'linear-light'])
   if (width === undefined && height === undefined) {
     throw invalidInput('Resize requires a width or height')
@@ -794,7 +797,9 @@ export const createResizeOperation = (
     throw invalidInput('Resize fit, position, and background require both width and height')
   }
   const { fit = 'cover' } = options
-  if (background && fit !== 'contain') throw invalidInput('Resize background requires contain')
+  validBackground(background)
+  if (background !== undefined && fit !== 'contain')
+    throw invalidInput('Resize background requires contain')
   if (position !== undefined) {
     if (!width || !height || (fit !== 'cover' && fit !== 'contain'))
       throw invalidInput('Position requires cover or contain')
@@ -813,14 +818,13 @@ export const createResizeOperation = (
       )
         throw invalidInput('Cover focal coordinates must be between 0 and 1')
       return Object.freeze({
-        type: 'resize',
         ...options,
+        type: 'resize' as const,
         position: Object.freeze({ x: position.x, y: position.y }),
       })
     }
   }
-  validBackground(background)
-  return Object.freeze({ type: 'resize', ...options })
+  return Object.freeze({ ...options, type: 'resize' as const })
 }
 
 const encodeOperation = <
@@ -921,7 +925,11 @@ export const createJpegXlEncodeOperation = (options: JpegXlEncodeOptions): Pipel
       )
     }
   }
-  return encodeOperation('jpegxl', options)
+  return encodeOperation('jpegxl', {
+    ...options,
+    ...(options.intrinsicSize && { intrinsicSize: Object.freeze({ ...options.intrinsicSize }) }),
+    ...(options.toneMapping && { toneMapping: Object.freeze({ ...options.toneMapping }) }),
+  })
 }
 
 export const createPngEncodeOperation = (options: PngEncodeOptions): PipelineOperation => {
@@ -1243,14 +1251,24 @@ export const planMetadata = (
       metadata.codecProfile = 0
     } else if (format === 'jpegxl' || format === 'png') {
       if (format === 'jpegxl') {
-        metadata.lossless = true
+        metadata.lossless = operation.options.mode !== 'lossy'
         metadata.mimeType = 'image/jxl'
       }
       metadata.bitDepth = depth > 8 ? 16 : 8
-    } else if (format === 'jpeg') metadata.hasAlpha = false
-    else if (format === 'hdr') metadata.mimeType = 'image/vnd.radiance'
-    else if (format === 'netpbm') metadata.mimeType = 'image/x-portable-anymap'
-    else if (format === 'tga') metadata.mimeType = 'image/x-tga'
+    } else if (format === 'jpeg') {
+      metadata.hasAlpha = false
+      if (metadata.channels === 4) metadata.channels = 3
+    } else if (format === 'hdr') metadata.mimeType = 'image/vnd.radiance'
+    else if (format === 'netpbm') {
+      const kind = operation.options.format
+      metadata.mimeType = kind ? netpbmMime[kind] : 'image/x-portable-anymap'
+      metadata.bitDepth =
+        kind === 'pbm'
+          ? 1
+          : kind === 'pfm'
+            ? 32
+            : (operation.options.bitDepth ?? (depth === 16 ? 16 : 8))
+    } else if (format === 'tga') metadata.mimeType = 'image/x-tga'
   }
   return metadata
 }

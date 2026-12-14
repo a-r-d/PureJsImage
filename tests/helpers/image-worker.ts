@@ -56,6 +56,22 @@ export const run = async (code: string) => {
   const extra = input.slice()
   const full = await rejected(client.run(extra, job, { transfer: true }))
   const parity = same(await first) && same(await queued) && same(await client.run(blob, job))
+  const clamped = {
+    width: 20,
+    height: 16,
+    withoutEnlargement: 'clamp',
+    kernel: 'mitchell',
+  } as const
+  const minimum = { width: 8, withoutReduction: true, kernel: 'lanczos2' } as const
+  const bounds =
+    same(
+      await client.run(input, { format: 'png', resize: clamped }),
+      await source.resize(clamped).png().toBuffer(),
+    ) &&
+    same(
+      await client.run(input, { format: 'png', resize: minimum }),
+      await source.resize(minimum).png().toBuffer(),
+    )
   const reused = workers
   const partial = await rejected(client.run(view, job, { transfer: true }))
   const oversize = await rejected(client.run(new Uint8Array(4097), job))
@@ -164,6 +180,7 @@ export const run = async (code: string) => {
     full,
     unchanged: same(extra, input),
     parity,
+    bounds,
     reused,
     partial,
     oversize,
