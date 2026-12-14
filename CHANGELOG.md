@@ -11,6 +11,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Testing, CI and docs
 
+- Show how to match Jimp 1.7 `.posterize(4)` with a lookup table that preserves alpha (#62).
 - Check that mirrored phone photos in the React upload example keep the sun on the correct side (#61).
 - Ask contributors to discuss new dependencies with a maintainer before adding them.
 - Explain why `toFile()` can write JPEG bytes to a file named `thumb.png` and how to save a PNG (#63).
