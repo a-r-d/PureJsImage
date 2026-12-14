@@ -10,7 +10,7 @@ import { contours, length, type Matrix, scalar, transform, viewBox } from './geo
 import { type Definitions, readDefinitions } from './gradients.ts'
 import { paintSvgLabel } from './label.ts'
 import { SvgReader, type Tag } from './markup.ts'
-import { createSvgRaster, createSvgWorkBudget } from './raster.ts'
+import { type SvgClip, coverage, createSvgRaster, createSvgWorkBudget } from './raster.ts'
 import { strokeContours } from './stroke.ts'
 export interface SvgOptions {
   /** A single caller-supplied font for simple horizontal text. */
@@ -19,7 +19,7 @@ export interface SvgOptions {
 }
 
 const supported = new Map([
-  ['svg', ['xmlns', 'width', 'height', 'viewBox']],
+  ['svg', ['xmlns', 'xmlns:xlink', 'width', 'height', 'viewBox']],
   ['g', ['transform']],
   ['rect', ['x', 'y', 'width', 'height']],
   ['circle', ['cx', 'cy', 'r']],
@@ -87,6 +87,7 @@ function style({ name, attrs }: Tag, parent: Style): Style {
       ].includes(key)
     )
       continue
+    if (name !== 'svg' && key === 'clip-path') continue
     if (name !== 'svg' && name !== 'g' && (key === 'opacity' || key === 'transform')) continue
     throw unsupportedOperation(`Unsupported SVG attribute: ${key}`)
   }
@@ -131,6 +132,8 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
   const xmlns = attrs.get('xmlns')
   if (xmlns !== undefined && xmlns !== 'http://www.w3.org/2000/svg')
     throw unsupportedOperation('Unsupported SVG namespace')
+  if (attrs.has('xmlns:xlink') && attrs.get('xmlns:xlink') !== 'http://www.w3.org/1999/xlink')
+    throw unsupportedOperation('Unsupported XLink namespace')
   const box = attrs.get('viewBox')
   const bounds = box === undefined ? undefined : viewBox(box)
   let width = length(attrs.get('width'), bounds?.width)
@@ -168,11 +171,34 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
   const budget = createSvgWorkBudget()
   const paint = createSvgRaster(data, width, height, budget)
   const definitions: Definitions = new Map()
+  const clips = new Map<string, Tag>()
   const vertices = { remaining: 65536, closed: new Set<number>() }
   let labelCount = 0
   let glyphs = 0
   let labelArea = 0
-  function children(container: Tag, parent: Style, depth: number) {
+  function clipPath(reference: string, matrix: Matrix): SvgClip {
+    const id = /^url\(#([\w.-]+)\)$/.exec(reference)?.[1]
+    const shape = id && clips.get(id)
+    if (!shape) throw unsupportedOperation('Expected a local SVG clip path defined before use')
+    const allowed = supported.get(shape.name)
+    if (!allowed || !['rect', 'circle', 'ellipse', 'polygon', 'path'].includes(shape.name))
+      throw unsupportedOperation('Unsupported SVG clip shape')
+    for (const key of shape.attrs.keys())
+      if (!allowed.includes(key) && key !== 'transform' && key !== 'id')
+        throw unsupportedOperation('Unsupported SVG clip attribute')
+    vertices.closed.clear()
+    const paths = contours(shape, transform(matrix, shape.attrs.get('transform')), vertices)
+    return (
+      coverage(paths, width, height, budget) ?? {
+        left: 0,
+        top: 0,
+        width: 0,
+        height: 0,
+        mask: new Uint8Array(0),
+      }
+    )
+  }
+  function children(container: Tag, parent: Style, depth: number, inherited?: SvgClip) {
     if (depth > 32) throw limitExceeded('SVG group depth exceeded')
     if (container.empty) return
     while (!reader.close(container.name)) {
@@ -180,12 +206,16 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
       const { name, attrs } = tag
       if (name === 'svg') throw unsupportedOperation('Nested SVG is unsupported')
       if (name === 'defs') {
-        readDefinitions(reader, tag, definitions)
+        readDefinitions(reader, tag, definitions, clips)
         continue
       }
       const current = style(tag, parent)
+      const reference = attrs.get('clip-path')
+      if (reference !== undefined && inherited)
+        throw unsupportedOperation('Nested SVG clips are unsupported')
+      const clip = reference === undefined ? inherited : clipPath(reference, current.matrix)
       if (name === 'g') {
-        children(tag, current, depth + 1)
+        children(tag, current, depth + 1, clip)
         continue
       }
       const value = name === 'text' && !tag.empty ? reader.text() : ''
@@ -229,6 +259,7 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
               color < 0 ? 0 : Math.round(255 * alpha * elementOpacity),
             ],
             brush,
+            clip,
           )
         }
         if (elementOpacity < 1 && stroke !== -1 && strokeWidth && fill !== -1 && name !== 'line')
@@ -267,6 +298,7 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
           limits,
           { font: options.font, x, y, size, value, color },
           budget,
+          clip,
         )
     }
   }

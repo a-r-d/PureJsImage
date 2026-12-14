@@ -32,6 +32,9 @@ import { woffTables } from './woff.ts'
 export type { TextFont, TextMeasurement, TextOptions } from '../pipeline.ts'
 
 interface Glyph {
+  source: FontSource
+  slot: number
+  scale: number
   id: number
   space: boolean
 }
@@ -49,13 +52,18 @@ type FontMetrics = Pick<Face, 'advance' | 'ascent' | 'descent' | 'units' | 'gap'
   bounds(id: number): ReturnType<Face['bounds']> | undefined
 }
 
-function layout(
-  text: string,
-  face: FontMetrics,
-  map: (cp: number) => number,
-  kern: PairAdjustment,
-  style: Style,
-) {
+interface FontSource {
+  face: FontMetrics
+  map: (cp: number) => number
+  missing: number
+  kern: PairAdjustment
+  paint: (id: number, scale: number, rect: Rect, budget: WorkBudget) => Uint8Array
+}
+
+const sources = new WeakMap<TextFont, FontSource>()
+
+function layout(text: string, primary: FontSource, fonts: readonly FontSource[], style: Style) {
+  const { face } = primary
   const scale = style.size / face.units
   const maxWidth = style.maxWidth ?? Infinity
   const lines: Line[] = []
@@ -63,7 +71,21 @@ function layout(
   for (const paragraph of text ? text.split(/\r\n|[\r\n]/u) : []) {
     const glyphs: Glyph[] = []
     for (const char of paragraph) {
-      glyphs.push({ id: map(char.codePointAt(0) ?? 0), space: char === ' ' })
+      const cp = char.codePointAt(0) ?? 0
+      let source = primary,
+        slot = 0,
+        id = primary.missing
+      for (let i = 0; i < fonts.length; i++) {
+        const candidate = fonts[i]
+        if (!candidate) continue
+        const mapped = candidate.map(cp)
+        if (mapped < 0) continue
+        source = candidate
+        slot = i
+        id = mapped
+        break
+      }
+      glyphs.push({ source, slot, scale: style.size / source.face.units, id, space: char === ' ' })
     }
     let start = 0
     do {
@@ -71,8 +93,8 @@ function layout(
         end = start,
         next = start
       let space = -1,
-        widthBeforeSpace = 0,
-        previous = -1
+        widthBeforeSpace = 0
+      let previous: Glyph | undefined
       for (; end < glyphs.length; end++) {
         const glyph = glyphs[end]
         if (!glyph) break
@@ -81,8 +103,7 @@ function layout(
           widthBeforeSpace = width
         }
         const advance =
-          (face.advance(glyph.id) + (previous < 0 ? 0 : kern(previous, glyph.id))) * scale +
-          (previous < 0 ? 0 : style.letterSpacing)
+          glyph.source.face.advance(glyph.id) * glyph.scale + spacing(previous, glyph, style)
         if (end > start && width + advance > maxWidth) {
           if (space > start) {
             end = space
@@ -92,7 +113,7 @@ function layout(
           while (glyphs[next]?.space) next++
           break
         }
-        previous = glyph.id
+        previous = glyph
         width += advance
         next = end + 1
       }
@@ -108,6 +129,14 @@ function layout(
   return { lines, scale, lineHeight, boxHeight, boxWidth, widest }
 }
 
+function spacing(previous: Glyph | undefined, glyph: Glyph, style: Style): number {
+  if (!previous) return 0
+  return (
+    style.letterSpacing +
+    (previous.source === glyph.source ? glyph.source.kern(previous.id, glyph.id) * glyph.scale : 0)
+  )
+}
+
 const anchor = (space: number, gravity: string, start: string, end: string) =>
   gravity.includes(start) ? 0 : gravity.includes(end) ? space : Math.floor(space / 2)
 
@@ -115,7 +144,7 @@ const maxMask = 16 * 1024 * 1024
 const cacheBytes = 2 * 1024 * 1024
 
 interface PlacedGlyph {
-  id: number
+  glyph: Glyph
   originX: number
   phase: number
   baseline: number
@@ -225,23 +254,37 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
   const map = characterMap(required(tables, 'cmap'), face.glyphs)
   const kern =
     gposKerning(tables.get('GPOS'), face.glyphs) ?? legacyKerning(tables.get('kern'), face.glyphs)
-  return renderFont(face, map, kern, (id, scale, rect, budget) =>
-    rasterize(face.outline(id, budget), scale, rect, budget),
-  )
+  return renderFont({
+    face,
+    kern,
+    missing: 0,
+    map: (cp) => map(cp) || -1,
+    paint: (id, scale, rect, budget) => rasterize(face.outline(id, budget), scale, rect, budget),
+  })
 }
 
 /** Load ASCII or XML BMFont data. Supply pages by ID, with glyph coverage in gray or alpha. */
 export function loadBitmapFont(descriptor: string, pages: readonly RawPixels[]): TextFont {
-  const { face, map, kern, paint } = bitmapFace(descriptor, pages)
-  return renderFont(face, map, kern, paint)
+  return renderFont(bitmapFace(descriptor, pages))
 }
 
-function renderFont(
-  face: FontMetrics,
-  map: (cp: number) => number,
-  kern: PairAdjustment,
-  paint: (id: number, scale: number, rect: Rect, budget: WorkBudget) => Uint8Array,
-): TextFont {
+/** Pick the first supplied font with a glyph for each code point. The first font sets line metrics. */
+export function fontStack(fonts: readonly TextFont[]): TextFont {
+  if (!Array.isArray(fonts) || !fonts.length || fonts.length > 16)
+    throw invalidInput('Expected 1 to 16 loaded fonts')
+  const entries: FontSource[] = []
+  for (const font of fonts) {
+    const entry = sources.get(font)
+    if (!entry) throw invalidInput('Expected individual fonts loaded by this text module')
+    entries.push(entry)
+  }
+  const primary = entries[0]
+  if (!primary) throw invalidInput('Missing primary font')
+  return renderFont(primary, entries)
+}
+
+function renderFont(primary: FontSource, fonts: readonly FontSource[] = [primary]): TextFont {
+  const { face } = primary
   const cache = new Map<string, Uint8Array>()
   let retained = 0
 
@@ -258,7 +301,7 @@ function renderFont(
     if (!value || !style.opacity || (!opacity && !style.stroke && !style.shadow)) return undefined
     const marginX = Math.max(style.stroke?.width ?? 0, Math.abs(style.shadow?.dx ?? 0))
     const marginY = Math.max(style.stroke?.width ?? 0, Math.abs(style.shadow?.dy ?? 0))
-    const { lines, scale, lineHeight, boxHeight, boxWidth } = layout(value, face, map, kern, style)
+    const { lines, scale, lineHeight, boxHeight, boxWidth } = layout(value, primary, fonts, style)
     const left = origin?.x ?? style.left ?? anchor(width - boxWidth, style.gravity, 'west', 'east')
     const top = style.top ?? anchor(height - boxHeight, style.gravity, 'north', 'south')
     let x0 = width + marginX,
@@ -274,13 +317,13 @@ function renderFont(
         : top + Math.round(face.ascent * scale + l * lineHeight)
       const spare = boxWidth - line.width
       let pen = left + (style.align === 'right' ? spare : style.align === 'center' ? spare / 2 : 0)
-      let previous = -1
+      let previous: Glyph | undefined
       for (let i = line.start; i < line.end; i++) {
         const glyph = line.glyphs[i]
         if (!glyph) continue
-        const id = glyph.id
-        if (previous >= 0) pen += kern(previous, id) * scale + style.letterSpacing
-        const b = face.bounds(id)
+        const { id, source, scale } = glyph
+        pen += spacing(previous, glyph, style)
+        const b = source.face.bounds(id)
         if (b) {
           const quarter = Math.round(4 * (pen + (b.bearing - b.xMin) * scale))
           const originX = Math.floor(quarter / 4)
@@ -299,7 +342,7 @@ function renderFont(
             y0 = Math.min(y0, y)
             y1 = Math.max(y1, endY)
             placements.push({
-              id,
+              glyph,
               originX,
               phase,
               baseline,
@@ -308,8 +351,8 @@ function renderFont(
             })
           }
         }
-        previous = id
-        pen += face.advance(id) * scale
+        previous = glyph
+        pen += source.face.advance(id) * scale
       }
     }
     if (!placements.length) return undefined
@@ -324,13 +367,14 @@ function renderFont(
     origin?.budget?.spend(area)
     const budget = origin?.budget ?? new WorkBudget()
     const mask = new Uint8Array(area)
-    for (const { id, originX, phase, baseline, bounds, clipped } of placements) {
-      const key = `${style.size}:${id}:${phase}`
+    for (const { glyph, originX, phase, baseline, bounds, clipped } of placements) {
+      const { id, source, scale, slot } = glyph
+      const key = `${slot}:${style.size}:${id}:${phase}`
       let pixels = cache.get(key)
       let rect = bounds
       if (!pixels) {
         rect = clipped
-        pixels = paint(id, scale, { ...rect, left: rect.left - phase }, budget)
+        pixels = source.paint(id, scale, { ...rect, left: rect.left - phase }, budget)
         // Cache only whole glyphs. The byte and entry caps apply across all sizes.
         if (
           clipped.width === bounds.width &&
@@ -381,7 +425,7 @@ function renderFont(
     }
   }
 
-  return Object.freeze<TextFont>({
+  const font = Object.freeze<TextFont>({
     [prepareText](value, options, origin) {
       if (typeof value !== 'string') throw invalidInput('Expected a text string')
       if (value.length > 16384) throw limitExceeded('Text exceeds 16,384 UTF-16 code units')
@@ -389,7 +433,7 @@ function renderFont(
       return Object.freeze({
         type: 'text',
         measure() {
-          const { widest, boxHeight, lines, boxWidth } = layout(value, face, map, kern, style)
+          const { widest, boxHeight, lines, boxWidth } = layout(value, primary, fonts, style)
           return { width: Math.ceil(widest), height: boxHeight, lineCount: lines.length, boxWidth }
         },
         render: (width: number, height: number, limits: ImageLimits, format: PixelFormat) =>
@@ -397,4 +441,6 @@ function renderFont(
       })
     },
   })
+  if (fonts.length === 1) sources.set(font, primary)
+  return font
 }

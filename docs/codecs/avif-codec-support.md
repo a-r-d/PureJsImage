@@ -157,6 +157,8 @@ coverage.
 - [x] Monochrome replication, direct YUV 4:4:4 sampling, horizontal YUV 4:2:2
   interpolation, bilinear YUV 4:2:0 sampling, and container-signaled NCLX
   conversion to RGBA, including the full-range identity color transform
+- [x] Decode full-range 8-bit 4:4:4 SDR YCgCo (matrix 8). Other YCgCo
+  color layouts return `UNSUPPORTED_OPERATION`.
 - [x] Linear and extended-sRGB plus linear BT.2020 NCLX conversion to sRGB,
   and compatible RGB matrix/TRC ICC conversion to sRGB
 - [x] Compatible same-size, single-channel ISO gain-map composition in linear
@@ -302,7 +304,7 @@ byte. The full-size tolerance remains zero.
   An explicit solid background flattens RGBA to opaque color.
 - [x] BT.709 RGB-to-YUV conversion and deterministic 4:2:0 subsampling
 - [x] Quality from 1 to 100 controls luma and chroma quantization
-- [x] The lossless option preserves the original 4x4 DC prediction and
+- [x] `lossless: true` preserves the original 4x4 DC prediction and
   lossless 4x4 transforms
 - [x] Reject widths above 4,096 pixels, heights above 65,536 pixels, and
   padded single-tile areas above 4,096 by 2,304 pixels
@@ -318,8 +320,10 @@ byte. The full-size tolerance remains zero.
 
 - [x] Lossless 8-bit monochrome alpha auxiliary with an `auxl` reference and alpha URN
 - [x] Independent lossy alpha quality from 1 to 100 with bounded 64-row encoding
-- [x] Lossless AV1 coding of the converted 4:2:0 planes with the lossless option
-- [ ] Pixel-lossless RGB encoding
+- [x] Lossless AV1 coding of the converted 4:2:0 planes with `lossless: true`
+- [x] Use `avif({ lossless: 'rgb' })` for exact 8-bit RGB and alpha, including
+  colors under transparent pixels. This mode stores full-range 4:4:4 with
+  the identity matrix. Omit background, quality, effort and alpha options.
 - [ ] YUV 4:4:4 and 4:2:2 output
 - [ ] 10-bit and 12-bit output
 - [ ] Wide-gamut and HDR color signaling

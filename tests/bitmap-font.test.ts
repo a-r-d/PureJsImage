@@ -3,7 +3,7 @@ import { Jimp, loadFont as jimpFont, measureText as jimpWidth } from 'jimp'
 import { expect, it } from 'vitest'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createImageLibrary } from '../src/index.ts'
-import { loadBitmapFont, loadFont, measureText } from '../src/text/index.ts'
+import { fontStack, loadBitmapFont, loadFont, measureText } from '../src/text/index.ts'
 import { textFontFixture } from './text-font-fixture.ts'
 
 const lib = createImageLibrary([pngCodec])
@@ -41,6 +41,29 @@ it('scales text BMFont masks and rejects out-of-bounds glyphs and packed pages',
   expect([out.data[3], out.data[7], out.data[11], out.data[15]]).toEqual([255, 255, 0, 255])
   expect(() => loadBitmapFont(descriptor.replace('width=1', 'width=3'), [page])).toThrow()
   expect(() => loadBitmapFont(descriptor.replace('packed=0', 'packed=1'), [page])).toThrow()
+})
+
+it('uses the first available glyph for measuring, wrapping and painting across fonts', async () => {
+  const page = await lib
+    .fromRaw(Uint8Array.of(255, 128), { width: 2, height: 1, format: 'gray8' })
+    .toRaw()
+  const header = 'info size=1\ncommon lineHeight=1 base=1 pages=1 packed=0\n'
+  const glyph = (id: number, x: number, advance: number) =>
+    `char id=${id} x=${x} y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=${advance} page=0\n`
+  const primary = loadBitmapFont(header + glyph(65, 0, 1) + glyph(63, 1, 4), [page])
+  const fallback = loadBitmapFont(header + glyph(65, 1, 3) + glyph(937, 1, 2), [page])
+  const list = [primary, fallback]
+  const font = fontStack(list)
+  list.reverse()
+  const style = { font, size: 1, left: 0, top: 0, letterSpacing: 1 }
+  expect(measureText('AΩA', style).width).toBe(6)
+  expect(measureText('AΩA', { ...style, maxWidth: 4 }).lineCount).toBe(2)
+  expect(measureText('!', style).width).toBe(4)
+  const pixels = await canvas.text('AΩA', style).toRaw()
+  expect([pixels.data[3], pixels.data[11], pixels.data[23]]).toEqual([255, 128, 255])
+  expect(() => fontStack([])).toThrow()
+  expect(() => fontStack(Array.from({ length: 17 }, () => primary))).toThrow()
+  expect(() => fontStack([font, primary])).toThrow()
 })
 
 it('shares letter spacing across wrapping and rendering, and clips colored strokes and shadows', async () => {

@@ -50,6 +50,31 @@ size and reader blocks. `npm run size:check` measures the current targets withou
 `npm run package-metrics:check` checks the committed JSON and README surfaces without running the
 performance benchmark suite.
 
+## Compare ImageScript edits and lossless AVIF
+
+Run `npm run build` and then `node benchmark/imagescript.ts`. The command prints
+JSON after both engines pass the pixel checks. It uses the pinned ImageScript
+development dependency and the local PureJsImage build. The
+[December 14 sample](results/imagescript-editing-2026-12-14.json) used this
+development branch with Node 24.22.3 on Linux x64. Its package version field
+identifies the checkout version. Timings depend on the host and other work
+running on it.
+
+- The 1024 × 768 matrix case preserves the input and produces one RGBA8 output.
+  ImageScript copies the source into its bitmap. PureJsImage borrows the
+  source and writes a new output. Neither engine encodes an intermediate file.
+- The 256 × 160 PNG case decodes identical bytes and writes pixel-lossless AVIF
+  on one thread. Sharp checks the dimensions and all four channels, including
+  RGB under transparency. The report includes the input hash and output size.
+
+Each engine, workflow and phase runs in its own Node process. Cold time covers
+the first operation after imports. Warm time is the median of three calls
+after one warmup and two garbage collections. The absolute peak RSS includes
+startup, input creation and warmup. The external and ArrayBuffer counts are
+snapshots after the timed calls. The check runs after memory sampling.
+These synthetic inputs exercise exact output. Use the competitor profile
+for photographs and a wider range of image sizes.
+
 ## Six outputs from one JPEG
 
 After `npm run build` and `npm run fixtures:prepare`, run each trial in a new

@@ -1,3 +1,4 @@
+import { Image as ImageScript } from 'imagescript'
 import { Jimp } from 'jimp'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
@@ -201,6 +202,24 @@ it('snapshots RGB coefficients, preserves or explicitly mixes alpha, and clamps 
   expect([...(await rgb(255, 255, 255, 255, 0, 0).filter(sepia()).toRaw()).data]).toEqual([
     255, 255, 239, 100, 89, 69,
   ])
+})
+
+it('applies normalized RGBA biases like ImageScript and rejects ragged or overflowing rows', async () => {
+  const matrix = [
+    [-1, 0, 0, 0, 1],
+    [0, 1, 0, 0, -0.2],
+    [1, 0, 1, 0, 0.1],
+    [0, 0, 0, 0.5, 0.25],
+  ]
+  const input = rgba(25, 50, 255, 160, 12, 90, 5, 0)
+  const reference = new ImageScript(2, 1)
+  reference.bitmap = new Uint8Array((await input.toRaw()).data)
+  const expected = reference.colorMatrix(matrix.flat()).bitmap
+  const filter = recomb(matrix)
+  matrix[0]?.fill(0)
+  expect([...(await input.filter(filter).toRaw()).data]).toEqual([...expected])
+  expect(() => recomb([...matrix.slice(0, 3), [0, 1, 2, 3]])).toThrow()
+  expect(() => recomb([...matrix.slice(0, 3), [0, 1, 2, 3, Number.MAX_VALUE]])).toThrow()
 })
 
 it('keeps a tall filter chain streaming and observes crop order, cancellation and PNG output', async () => {

@@ -5048,6 +5048,44 @@ export const av1ToRgbaRegion = (
     }
     return output
   }
+  if (color.matrixCoefficients === 8) {
+    if (
+      !color.fullRange ||
+      sequence.chromaSubsampling !== '444' ||
+      sequence.bitDepth !== 8 ||
+      toneMap
+    ) {
+      throw unsupportedOperation('AV1 YCgCo requires full-range 8-bit 4:4:4 SDR samples')
+    }
+    const sample = (plane: Av1SampleArray, stride: number, origin: number, x: number, y: number) =>
+      scaleDenominator === 1
+        ? (plane[(y - origin) * stride + x] ?? 0)
+        : averagePlaneSample(
+            plane,
+            stride,
+            frame.width,
+            frame.height,
+            origin,
+            x,
+            y,
+            scaleDenominator,
+          )
+    let target = 0
+    for (let localY = 0; localY < region.height; localY++) {
+      const y = region.y + localY * scaleDenominator
+      for (let localX = 0; localX < region.width; localX++) {
+        const x = region.x + localX * scaleDenominator
+        const luma = sample(frame.y, frame.yStride, yOrigin, x, y)
+        const cg = sample(frame.u, frame.chromaStride, chromaYOrigin, x, y) - 128
+        const co = sample(frame.v, frame.chromaStride, chromaYOrigin, x, y) - 128
+        output[target++] = clampByte(luma - cg + co)
+        output[target++] = clampByte(luma + cg)
+        output[target++] = clampByte(luma - cg - co)
+        output[target++] = 255
+      }
+    }
+    return output
+  }
   const derivedWeights =
     color.matrixCoefficients === 12
       ? nclxLumaCoefficients(color.primaries ?? color.colorPrimaries ?? 2)

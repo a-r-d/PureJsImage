@@ -31,14 +31,15 @@ export const createAvifGainMapDecoderComponents = async (
   return implementation.createAvifGainMapDecoderComponents(source, limits)
 }
 
+export const detectAvif = (header: Uint8Array): boolean =>
+  detectIsobmffBrands(header).some((brand) => brand === 'avif' || brand === 'avis')
+
 export const avifCodec: ImageCodec = {
   format: 'avif',
   mimeTypes: ['image/avif'],
   minimumBytes: 32,
   selection: { frames: true, resolutionLevels: false },
-  detect(header) {
-    return detectIsobmffBrands(header).some((brand) => brand === 'avif' || brand === 'avis')
-  },
+  detect: detectAvif,
   async metadata(source, limits, options) {
     const { inspectAvif } = await import('./avif-metadata.ts')
     return inspectAvif(source, limits, options)

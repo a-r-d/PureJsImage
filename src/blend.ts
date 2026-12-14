@@ -13,6 +13,7 @@ const softLight: Channel = (b, s) => {
 }
 
 const blendChannels = {
+  add: (b, s) => Math.min(255, b + s),
   multiply,
   screen,
   overlay,

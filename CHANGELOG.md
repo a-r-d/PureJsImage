@@ -6,6 +6,10 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Preserve 8-bit pixels and alpha with `avif({ lossless: 'rgb' })`.
+- Apply a 4 × 5 RGBA matrix, add overlapping colors, clip SVG shapes and
+  labels, and select fallback fonts. See the [ImageScript migration guide](docs/migrate-from-imagescript.md).
+
 - Use `image.to8Bit()` to prepare higher-depth still images for byte-based edits
   while keeping grayscale, RGB and existing alpha channels.
 - Create canvases, trim borders, edit alpha and channels, and combine overlays,
@@ -26,6 +30,9 @@ All notable changes to PureJsImage are documented in this file.
   with the [Node.js recipe](examples/recipes/webp-to-png.ts) (#60).
 
 ### Fixed
+
+- Decode full-range 8-bit 4:4:4 YCgCo AVIF colors and preserve partial
+  32-bit BGRA icon alpha when a legacy mask conflicts with it.
 
 - Concurrent renders from one local file now share the pending open and close
   the file after the last reader finishes.

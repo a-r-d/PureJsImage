@@ -237,7 +237,7 @@ describe('ICO codec', () => {
     expect(pixel(rgb555Decoded, 1, 0)).toEqual([0, 255, 0, 0])
   })
 
-  it('preserves 32-bit partial alpha and falls back for all-zero legacy alpha', async () => {
+  it('prefers 32-bit partial alpha over the AND mask and falls back for all-zero legacy alpha', async () => {
     const partial = iconFixture([
       {
         width: 2,
@@ -248,7 +248,7 @@ describe('ICO codec', () => {
           height: 1,
           bitDepth: 32,
           xor: Uint8Array.from([30, 20, 10, 40, 90, 80, 70, 200]),
-          and: Uint8Array.from([0, 0, 0, 0]),
+          and: Uint8Array.from([0x80, 0, 0, 0]),
         }),
       },
     ])

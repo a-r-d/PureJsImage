@@ -207,8 +207,8 @@ export interface AvifEncodeOptions {
   quality?: number
   /** 1 uses fast quantization (default). 2 refines chroma prediction angles and trades coefficient error against coded size. */
   effort?: number
-  /** Use the original lossless AV1 coding of the 4:2:0 planes and exact alpha. */
-  lossless?: boolean
+  /** Use true for exact 4:2:0 planes or 'rgb' for exact 8-bit pixels and alpha in 4:4:4. */
+  lossless?: boolean | 'rgb'
   /** Optional lossy alpha quality from 1 to 100. Alpha is exact by default and in lossless mode. */
   alpha?: number
   background?: Background
@@ -850,8 +850,8 @@ const encodeOperation = <
 
 const optionalChoice = (
   name: string,
-  value: string | number | undefined,
-  choices: readonly (string | number)[],
+  value: string | number | boolean | undefined,
+  choices: readonly (string | number | boolean)[],
 ) => {
   if (value !== undefined && !choices.includes(value))
     throw invalidInput(`${name} must be one of ${choices.join(', ')}`)
@@ -877,7 +877,7 @@ export const createAvifEncodeOperation = (options: AvifEncodeOptions): PipelineO
   optionalInteger('AVIF quality', options.quality, 1, 100)
   optionalInteger('AVIF alpha quality', options.alpha, 1, 100)
   optionalInteger('AVIF effort', options.effort, 1, 2)
-  optionalBoolean('AVIF lossless', options.lossless)
+  optionalChoice('AVIF lossless', options.lossless, [false, true, 'rgb'])
   return encodeOperation('avif', options)
 }
 

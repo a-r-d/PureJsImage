@@ -188,7 +188,11 @@
       "experimental": false,
       "decoder": true,
       "encoder": true,
-      "evidence": ["tests/ico.test.ts", "tests/ico-encode.test.ts"],
+      "evidence": [
+        "tests/ico.test.ts",
+        "tests/ico-encode.test.ts",
+        "browser-tests/imagescript.pw.ts"
+      ],
       "lossyPixelValidation": {
         "status": "not-applicable",
         "rationale": "ICO entries store lossless PNG or DIB pixels; resizing to each size is a pipeline transform"
@@ -220,6 +224,9 @@
       "encoder": true,
       "evidence": [
         "tests/avif.test.ts",
+        "tests/avif-rgb.test.ts",
+        "tests/avif-ycgco-fixtures.ts",
+        "browser-tests/imagescript.pw.ts",
         "tests/avif-lossy-encode.test.ts",
         "tests/hdr-avif-output.test.ts",
         "tests/hdr-open.test.ts",

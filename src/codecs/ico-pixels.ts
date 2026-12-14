@@ -138,7 +138,8 @@ class DibDecoder implements ImageDecoder {
             blue = xor[source] ?? 0
             green = xor[source + 1] ?? 0
             red = xor[source + 2] ?? 0
-            if (meaningfulAlpha && !masked) alpha = xor[source + 3] ?? 0
+            // Legacy AND masks quantize soft edges to a single bit.
+            if (meaningfulAlpha) alpha = xor[source + 3] ?? 0
           } else {
             const bytes = this.#description.bitDepth >>> 3
             const source = x * bytes

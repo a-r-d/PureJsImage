@@ -90,6 +90,8 @@ In the browser, [open a File or Blob](https://purejsimage.com/compress-image-bef
 | Automation | [Import a Node-RED flow to fit a JPEG under 100 KB](https://purejsimage.com/guides/node-red/) |
 | Older PureJsImage versions | [Upgrade a Cloudflare Worker from 0.17.0 to 0.22.0](https://purejsimage.com/guides/upgrade-from-0-17/) |
 
+For ImageScript, see the [migration guide](docs/migrate-from-imagescript.md) and [watermark example](examples/migrations/imagescript.ts).
+
 See the [Jimp feature comparison](docs/jimp-parity.md) for version differences and missing operations.
 The [troubleshooting blog](https://purejsimage.com/blog/) includes a
 [Lambda ZIP example](https://purejsimage.com/blog/sharp-aws-lambda/) you can test locally.
@@ -143,7 +145,7 @@ All formats below have a TypeScript implementation. WASM is optional and covers 
 | [GIF](docs/codecs/gif-codec-support.md) | Yes | Yes | No | Any frame or every animated frame; static and animated output with 256-color palettes. |
 | [ICO](docs/codecs/ico-codec-support.md) | Yes | Yes | No | One selected PNG or DIB icon on read; multi-size icon output. No CUR. |
 | [JPEG 2000 / JP2](docs/codecs/jpeg2000-codec-support.md) | Yes | No | No | Static Part 1 JP2, 1–16-bit samples. No HTJ2K, JPX or encoding. |
-| [AVIF](docs/codecs/avif-codec-support.md) | Yes | Limited | [Eligible 8-bit monochrome, 4:2:0 and 4:4:4 stills decode in superblock rows across one or more tiles. Separate 8-bit and 10-bit alpha items decode alongside eligible color items and merge in straight or premultiplied form. Ordinary image grids stream eligible color and alpha cells. Filtered 10-bit 4:2:0 stills support deblocking, CDEF and Wiener restoration up to 2048 pixels wide. Filtered 10-bit 4:4:4 stills of that width support self-guided restoration. High-depth acceleration requires screen content tools to be disabled.](https://purejsimage.com/api/#wasm-acceleration) | Common 8/10/12-bit stills and alpha. Writes quality-controlled 8-bit monochrome and YUV 4:2:0 stills. Alpha is lossless by default. |
+| [AVIF](docs/codecs/avif-codec-support.md) | Yes | Limited | [Eligible 8-bit monochrome, 4:2:0 and 4:4:4 stills decode in superblock rows across one or more tiles. Separate 8-bit and 10-bit alpha items decode alongside eligible color items and merge in straight or premultiplied form. Ordinary image grids stream eligible color and alpha cells. Filtered 10-bit 4:2:0 stills support deblocking, CDEF and Wiener restoration up to 2048 pixels wide. Filtered 10-bit 4:4:4 stills of that width support self-guided restoration. High-depth acceleration requires screen content tools to be disabled.](https://purejsimage.com/api/#wasm-acceleration) | Common 8/10/12-bit stills and alpha. Writes 8-bit monochrome, YUV 4:2:0 or pixel-lossless RGB 4:4:4 stills. Alpha is lossless by default. |
 | [JPEG XL](docs/codecs/jpegxl-codec-support.md) | Stable common static | Stable lossless, static lossy and exact transcode | No | Lossless/static lossy, exact JPEG recovery, high-depth samples and separate animation APIs. Lossy animation is Experimental. |
 | [Radiance HDR / RGBE](docs/codecs/hdr-codec-support.md) | Yes | Yes | No | RGBE decode to float32 RGB and RGBE output. No XYZE. |
 | [QOI](docs/codecs/qoi-codec-support.md) | Yes | Yes | No | QOI v1 RGB/RGBA still images. |
@@ -862,7 +864,7 @@ Import `blendMode` from `purejsimage/rgba`. To darken a photo with a watermark,
 use `.composite(watermark, { blend: blendMode('multiply') })`.
 For a lighter result, use `screen`. Omit `blend` for ordinary source-over. Other choices are `overlay`,
 `darken`, `lighten`, `color-dodge`, `color-burn`, `hard-light`, `soft-light`, `difference`
-and `exclusion`. These modes work with encoded images, raw overlays and text.
+and `exclusion`. Use `add` for a sum capped at 255 per channel. These modes work with encoded images, raw overlays and text.
 They blend overlapping colors in encoded byte space. Masks change alpha only.
 
 ### Warp an image
@@ -946,7 +948,7 @@ Larger windows cost more CPU time. Repeated edge pixels fill missing neighbors.
 | `dilate(options)`, `erode(options)` | Grow or shrink light foreground in a square radius of 1 to 15 pixels. The default radius is 1. Set `foreground: 'dark'` to reverse polarity or `channel: 'alpha'` to change only RGBA coverage. |
 | `convolve({ width, height, kernel, scale, offset })` | Supply odd dimensions from 1 to 31 and a flat row-major array. Weights stay in the order given. Divide the weighted sum by `scale` (default `max(1, sum of weights)`), add `offset` (default 0), then round and clamp. |
 | `threshold(128)` | Map rounded Rec. 709 luma at or above the cutoff to white and lower values to black. Pass `{ grayscale: false }` as the second argument to compare channels separately. |
-| `sepia()`, `recomb(matrix)` | Tint RGB or RGBA pixels or mix channels using one matrix row per output channel. A 3 × 3 matrix keeps alpha. A 4 × 4 matrix requires RGBA and mixes all four channels. |
+| `sepia()`, `recomb(matrix)` | Tint RGB or RGBA pixels or mix channels using one matrix row per output channel. A 3 × 3 matrix keeps alpha. A 4 × 4 matrix requires RGBA and mixes all four channels. A 4 × 5 matrix adds an offset per channel, with 1 equal to 255. |
 
 Color filters operate on encoded samples, including hidden RGB at zero alpha. They keep
 alpha unless you request an opacity change, select alpha or supply a 4 × 4 matrix.
@@ -1102,6 +1104,10 @@ alignment. A glyph can extend outside its line box.
 
 Text runs in pipeline order on still images with 8-bit gray, RGB or straight-alpha RGBA rows. The renderer
 clips the coverage mask to visible text. It places glyphs at quarter-pixel horizontal positions.
+Use `fontStack([primary, fallback])` from `purejsimage/text` to try up to 16 loaded
+fonts in order for each code point. The first font sets line heights and the
+baseline. Kerning applies within one font. The stack has its own glyph cache.
+
 All sizes and positions share a cache of up to 1,024 glyph masks and 2 MiB of pixels per font.
 The input file and the expanded WOFF font must each fit within 32 MiB. A clipped mask can
 use up to 16 MiB. A string can contain up to 16,384 UTF-16 code units.
@@ -1169,6 +1175,9 @@ Define local `linearGradient` or centered `radialGradient` paints in `defs`
 before using `fill="url(#name)"` or `stroke="url(#name)"`. Use an axis-aligned
 positive scale with bounding-box coordinates, or specify every coordinate
 numerically for `gradientUnits="userSpaceOnUse"`. Text needs a solid fill.
+To clip a shape, label or group, define a local `clipPath` with one rectangle,
+circle, ellipse, polygon or path before using `clip-path="url(#name)"`.
+Use user coordinates. Nested clips and object bounding box clips are unsupported.
 The helper rejects stylesheets, scripts and external resources. It allocates a full RGBA8 canvas. Input is limited to 1 MiB
 and output to 16,777,216 pixels and 65,536 pixels per side.
 
@@ -1691,9 +1700,9 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 27.5 KiB | 10.4 KiB | 9.4 KiB |
-| Common web codecs | 825.6 KiB | 315.2 KiB | 258.3 KiB |
-| All stable codecs | 1620.9 KiB | 579.7 KiB | 464.5 KiB |
+| Core API | 27.5 KiB | 10.4 KiB | 9.3 KiB |
+| Common web codecs | 828.1 KiB | 315.9 KiB | 259.0 KiB |
+| All stable codecs | 1623.4 KiB | 580.4 KiB | 465.0 KiB |
 | Scientific platform | 228.5 KiB | 72.5 KiB | 61.7 KiB |
 | All scientific readers | 1318.1 KiB | 390.5 KiB | 312.6 KiB |
 | Geo raster platform | 138.9 KiB | 37.8 KiB | 32.3 KiB |
@@ -1710,9 +1719,9 @@ Generated for purejsimage 0.23.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 27.5 KiB | 10.4 KiB | 9.4 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 825.6 KiB | 315.2 KiB | 258.3 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1620.9 KiB | 579.7 KiB | 464.5 KiB |
+| Core API initial chunk | `purejsimage` | 27.5 KiB | 10.4 KiB | 9.3 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 828.1 KiB | 315.9 KiB | 259.0 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1623.4 KiB | 580.4 KiB | 465.0 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 228.5 KiB | 72.5 KiB | 61.7 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1318.1 KiB | 390.5 KiB | 312.6 KiB |
 

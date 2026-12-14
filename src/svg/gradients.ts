@@ -8,15 +8,14 @@ import type { PathPoint } from './path.ts'
 
 function attributes(tag: Tag, allowed: string[]) {
   for (const key of tag.attrs.keys())
-    if (!allowed.includes(key)) throw unsupportedOperation('Unsupported SVG gradient attribute')
+    if (!allowed.includes(key)) throw unsupportedOperation('Unsupported SVG definition attribute')
 }
 const unit = (value: string) =>
   value.endsWith('%') ? scalar(value.slice(0, -1)) / 100 : scalar(value)
 function definition(reader: SvgReader, tag: Tag) {
   const { name, attrs } = tag
   const radial = name === 'radialGradient'
-  if (!radial && name !== 'linearGradient')
-    throw unsupportedOperation('Only gradients are supported in SVG defs')
+  if (!radial && name !== 'linearGradient') throw unsupportedOperation('Unsupported SVG definition')
   attributes(tag, [
     'id',
     'gradientUnits',
@@ -81,14 +80,29 @@ function definition(reader: SvgReader, tag: Tag) {
   }
 }
 export type Definitions = Map<string, ReturnType<typeof definition>>
-export function readDefinitions(reader: SvgReader, container: Tag, definitions: Definitions) {
+export function readDefinitions(
+  reader: SvgReader,
+  container: Tag,
+  definitions: Definitions,
+  clips: Map<string, Tag>,
+) {
   attributes(container, ['id'])
   while (!container.empty && !reader.close(container.name)) {
     const tag = reader.open()
     const id = tag.attrs.get('id')
-    if (!id || !/^[\w.-]+$/.test(id) || definitions.has(id))
-      throw unsupportedOperation('Expected a unique local gradient id')
-    if (definitions.size >= 128) throw limitExceeded('Too many SVG gradients')
+    if (!id || !/^[\w.-]+$/.test(id) || definitions.has(id) || clips.has(id))
+      throw unsupportedOperation('Expected a unique local SVG definition id')
+    if (definitions.size + clips.size >= 128) throw limitExceeded('Too many SVG definitions')
+    if (tag.name === 'clipPath') {
+      attributes(tag, ['id', 'clipPathUnits'])
+      if (tag.empty || (tag.attrs.get('clipPathUnits') ?? 'userSpaceOnUse') !== 'userSpaceOnUse')
+        throw unsupportedOperation('Expected a user-space SVG clip path with one shape')
+      const shape = reader.open()
+      if ((!shape.empty && !reader.close(shape.name)) || !reader.close('clipPath'))
+        throw unsupportedOperation('Expected one SVG clip shape')
+      clips.set(id, shape)
+      continue
+    }
     definitions.set(id, definition(reader, tag))
   }
 }

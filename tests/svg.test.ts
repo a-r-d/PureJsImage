@@ -114,6 +114,36 @@ describe('static SVG', () => {
     )
   })
 
+  it('clips transformed groups, gradients and strokes in local user space', async () => {
+    const xml = `<svg width="24" height="16" xmlns:xlink="http://www.w3.org/1999/xlink">
+      <defs><clipPath id="frame"><path transform="translate(1,2)" d="M0 0H8V8H0Z"/></clipPath>
+      <linearGradient id="paint"><stop stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient></defs>
+      <g transform="translate(4,1)" clip-path="url(#frame)">
+      <rect width="14" height="12" fill="url(#paint)"/>
+      <path d="M0 6H12" stroke="white" stroke-width="2"/></g></svg>`
+    const reference = await sharp(Buffer.from(xml)).ensureAlpha().raw().toBuffer()
+    const { data } = rasterizeSvg(xml)
+    for (const [i, v] of data.entries())
+      expect(Math.abs(reference.readUInt8(i) - v)).toBeLessThanOrEqual(1)
+  })
+
+  it('clips to empty coverage and rejects external, recursive or unsupported clip paths', () => {
+    const wrap = (clip: string, content: string) =>
+      `<svg width="8" height="8"><defs><clipPath id="c">${clip}</clipPath></defs>${content}</svg>`
+    const rect = '<rect width="8" height="8" clip-path="url(#c)"/>'
+    expect(rasterizeSvg(wrap('<circle r="0"/>', rect)).data.some(Boolean)).toBe(false)
+    for (const xml of [
+      wrap(rect, rect),
+      wrap('<rect/><rect/>', rect),
+      wrap('<circle r="2"/>', `<g clip-path="url(#c)">${rect}</g>`),
+      wrap('<path/>', '<rect clip-path="url(https://example.org/c.svg#c)"/>'),
+      wrap('<use href="#c"/>', rect),
+    ])
+      expect(() => rasterizeSvg(xml)).toThrowError(
+        expect.objectContaining({ code: 'UNSUPPORTED_OPERATION' }),
+      )
+  })
+
   it('rejects active content and unsupported painting instead of silently ignoring it', () => {
     for (const item of [
       '<image href="https://example.org/pic.png"/>',
