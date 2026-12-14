@@ -6,6 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Explain in the `toFile` docs that the encoder, not the file extension, decides the bytes (#63).
 - Write FITS tables and compressed tiles, check HDU integrity and export coordinate-aware cutouts.
 - Align and stack astronomical exposures, reproject sky measurements, measure stellar flux,
   extract spectra and explore HEALPix, HiPS, XRADIO and planetary SER data through explicit imports.
