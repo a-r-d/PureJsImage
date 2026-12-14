@@ -5,6 +5,59 @@ const moduleSetup =
 
 export const browser: readonly Problem[] = [
   {
+    id: 'vercel-413',
+    title: 'How do I fix 413 FUNCTION_PAYLOAD_TOO_LARGE on Vercel?',
+    keywords:
+      'Vercel upload Next.js Sharp request body limit 4.5 MB 20 MiB HTTP 413 payload too large server action JPEG',
+    answer:
+      'If Vercel rejects the request before your function runs, resize the photo in the browser or upload the original directly to storage. Sharp inside the function never sees those bytes.',
+    cause:
+      'Vercel Functions accept 4.5 MB by default. A multipart body includes every field and file. Your framework, Server Action or handler can also impose a smaller limit.',
+    steps: [
+      'In the browser Network panel, check the failing URL, status, response code and request size. Compare a small JPEG with the failing upload. Look for a matching invocation in the function logs. If your own handler returned 413, check its byte and pixel limits.',
+      'If you only need a preview, send the smaller JPEG below. For a form, replace the original field with `form.set("photo", file)`. Check that the form does not also send the original.',
+      'If you need the original, have the server authorize a direct upload to storage. Send the resulting object key to the function. Verify access to that object before processing it.',
+      'For eligible Node.js projects, Vercel also documents a 20 MiB public beta. It requires Fluid compute, Performance memory and `VERCEL_SUPPORT_LARGE_REQUEST_BODY=1` followed by a redeploy. Check the current plan requirements and middleware restrictions. Edge retains the 4.5 MB limit.',
+    ],
+    runtime: 'Browser',
+    setup: `${moduleSetup} Serve the sample JPEG at \`/photo.jpg\`. This example prepares a request locally and sends nothing to Vercel.`,
+    code: `import { createImageLibrary } from 'purejsimage/browser'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { encodeToSize } from 'purejsimage/encode-to-size'
+
+const images = createImageLibrary([jpegCodec])
+const source = await fetch('/photo.jpg')
+if (!source.ok) throw new Error('Missing photo.jpg')
+const original = await source.blob() // Use the selected File in your app
+const photo = await images.open(original, {
+  limits: { maxInputBytes: 12_000_000, maxPixels: 24_000_000 },
+})
+const preview = photo.autoOrient().resize({
+  width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true,
+})
+const result = await encodeToSize(preview.jpeg({ quality: 90 }), {
+  maxBytes: 500_000, minQuality: 50, fallbackWidth: 640,
+})
+const file = new File([result.data], 'preview.jpg', { type: 'image/jpeg' })
+const request = new Request('/api/thumbnail', { method: 'POST', body: file })
+console.log(request.headers.get('content-type'), file.size <= 500_000)
+// With the linked route installed, send it with await fetch(request)`,
+    check:
+      'Expect `image/jpeg true`. With the thumbnail route installed, send the request and check for 200. If encoding throws `LIMIT_EXCEEDED`, inspect the input limits and try a smaller output. Keep server checks in place.',
+    links: [
+      { href: '/guides/sharp-vercel/#jpeg', label: 'Add the Next.js thumbnail route' },
+      { href: '/troubleshooting/http-413/', label: 'Measure multipart overhead' },
+      {
+        href: 'https://vercel.com/docs/functions/limitations#request-body-size',
+        label: 'Check the current Vercel limits and beta conditions',
+      },
+      {
+        href: 'https://vercel.com/docs/vercel-blob/client-upload',
+        label: 'Upload directly to Vercel Blob',
+      },
+    ],
+  },
+  {
     id: 'sideways-phone-photo',
     title: 'Why does my phone photo turn sideways after resizing?',
     keywords: 'iPhone Android EXIF orientation rotated JPEG thumbnail upload portrait 90 degrees',

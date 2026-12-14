@@ -3,7 +3,7 @@ import { docsUrl } from '../../data/docs/catalog.ts'
 import { groups, home, problems, problemUrl } from '../../data/troubleshooting/index.ts'
 import SiteLayout from '../../layouts/SiteLayout.astro'
 
-const examples = ['HTTP 413', 'LIMIT_EXCEEDED', 'WebP', 'Canvas', 'Lambda']
+const examples = ['HTTP 413', 'Vercel', 'LIMIT_EXCEEDED', 'WebP', 'Canvas', 'Lambda']
 const catalog = {
   '@context': 'https://schema.org',
   '@type': 'ItemList',
@@ -47,6 +47,8 @@ const catalog = {
         <strong>Browse by topic</strong>
         {groups.map(group=><a href={'#'+group.id}>{group.title}</a>)}
         <strong>Resources</strong>
+        <a href="/guides/sharp-vercel/">Fix Sharp on Vercel</a>
+        <a href="/guides/serverless-image-libraries/">Compare serverless libraries</a>
         <a href="/docs/errors/">Handle image errors</a>
         <a href="/codecs/">Check format support</a>
         <a href="/playground/">Try a resize</a>

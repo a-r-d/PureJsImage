@@ -60,6 +60,19 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
   },
   {
     topic: 'Migration',
+    title: 'Fix Sharp on Vercel',
+    href: '/guides/sharp-vercel/',
+    keywords:
+      'not working Next.js linux-x64 libvips cannot find module file tracing native dependencies upload',
+  },
+  {
+    topic: 'Migration',
+    title: 'Jimp vs Sharp vs PureJsImage for serverless functions',
+    href: '/guides/serverless-image-libraries/',
+    keywords: 'compare Node.js memory thumbnail JPEG resize Lambda Vercel performance',
+  },
+  {
+    topic: 'Migration',
     title: 'Switch from Jimp',
     href: '/guides/migrate-from-jimp/',
     keywords:

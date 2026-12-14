@@ -111,7 +111,15 @@ try {
     }
   }
   for (const problem of problems) {
-    if (problem.runtime === 'Node.js') run(problemUrl(problem.id), problem.code)
+    if (problem.runtime !== 'Node.js') continue
+    if (problem.id === 'heic-to-jpeg') {
+      inputs.set(
+        'phone.heic',
+        readFileSync(join(root, 'benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic')),
+      )
+    }
+    run(problemUrl(problem.id), problem.code)
+    if (problem.id === 'heic-to-jpeg') inputs.delete('phone.heic')
   }
   run('FITS channel cutout', readFileSync(join(root, 'examples/recipes/fits-channel.ts'), 'utf8'))
   const preview = readFileSync(join(root, 'examples/recipes/fits-preview.ts'), 'utf8')

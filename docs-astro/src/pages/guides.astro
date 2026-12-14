@@ -90,6 +90,8 @@ export async function encode(pipeline: Image) {
           </div>
           <div>
             <h2>Migration and deployment</h2>
+            <a href="/guides/sharp-vercel/">Fix Sharp on Vercel</a>
+            <a href="/guides/serverless-image-libraries/">Jimp vs Sharp vs PureJsImage for serverless functions</a>
             <a href="/guides/migrate-from-jimp/">Migrate from Jimp</a>
             <a href="/guides/jimp-webp/">Keep Jimp and add WebP</a>
             <a href="/guides/migrate-from-sharp/">Migrate from Sharp</a>
@@ -331,7 +333,16 @@ console.<span class="tok-method">log</span>(&#123;
           <p>Check <code>error.code</code> when opening or writing images. For example, <code>LIMIT_EXCEEDED</code> can mean an upload is too large, while <code>UNSUPPORTED_FORMAT</code> can mean a codec is missing.</p>
           <RecipeCode id="error-code" label="errors.ts" code={handleError} />
           <p>For HTTP uploads, <a href="/guides/image-endpoints/#errors">choose a response status</a> and follow the example for <a href="/guides/image-endpoints/#express">Express</a>, <a href="/guides/image-endpoints/#nextjs">Next.js on Vercel</a> or <a href="/guides/image-endpoints/#workers">Cloudflare Workers</a>.</p>
-          <p>Look up an <a href="../api/#errors">error code</a> or <a href="/blog/">troubleshoot common image problems</a>.</p>
+          <h3>Common deployment problems</h3>
+          <ul>
+            <li><a href="/guides/sharp-vercel/">Sharp works locally but fails on Vercel</a></li>
+            <li><a href="/troubleshooting/vercel-413/">Vercel returns 413 FUNCTION_PAYLOAD_TOO_LARGE</a></li>
+            <li><a href="/troubleshooting/sharp-linux-x64/">Sharp fails to load on Linux x64</a></li>
+            <li><a href="/troubleshooting/sharp-docker-alpine/">Sharp fails in an Alpine Docker image</a></li>
+            <li><a href="/troubleshooting/sharp-cloudflare-workers/">A Cloudflare Worker needs a Sharp alternative</a></li>
+            <li><a href="/troubleshooting/heic-to-jpeg/">An iPhone HEIC needs an HEVC decoder</a></li>
+          </ul>
+          <p>Look up an <a href="../api/#errors">error code</a> or <a href="/troubleshooting/">troubleshoot common image problems</a>.</p>
         </section>
 
         <section id="scientific-browser">

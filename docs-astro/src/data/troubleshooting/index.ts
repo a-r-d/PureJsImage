@@ -1,5 +1,6 @@
-import { docsUrl, docsVersion, sample } from '../docs/catalog.ts'
+import { docsUrl, sample } from '../docs/catalog.ts'
 import { browser } from './browser.ts'
+import { deployment } from './deployment.ts'
 import { server } from './server.ts'
 import type { Problem } from './types.ts'
 import { uploads } from './uploads.ts'
@@ -7,7 +8,7 @@ import { uploads } from './uploads.ts'
 export const groups = [
   { id: 'uploads', title: 'File size and uploads', items: uploads },
   { id: 'browser', title: 'Browser and Canvas', items: browser },
-  { id: 'server', title: 'Node.js and deployment', items: server },
+  { id: 'server', title: 'Node.js and deployment', items: [...deployment, ...server] },
 ]
 
 export const problems = groups.flatMap((group) => group.items)
@@ -27,7 +28,9 @@ export const problemIndex = groups.flatMap((group) =>
 )
 
 export function samplesFor(problem: Problem) {
-  const links = problem.links.filter((link) => link.href.startsWith('/fixtures/'))
+  const links = problem.links.filter(
+    (link) => link.href.startsWith('/fixtures/') || link.href.endsWith('.heic'),
+  )
   if (problem.code.includes('photo.jpg') && !problem.links.some((link) => link.href === sample)) {
     links.unshift({ href: sample, label: 'Sample JPEG (photo.jpg)' })
   }
@@ -37,6 +40,7 @@ export function samplesFor(problem: Problem) {
 const link = ({ href, label }: { href: string; label: string }) => `- [${label}](${docsUrl(href)})`
 
 export function problemMarkdown(p: Problem) {
+  const assets = samplesFor(p)
   return `${[
     `# ${p.title}`,
     p.answer,
@@ -44,15 +48,15 @@ export function problemMarkdown(p: Problem) {
     p.cause,
     '## How to fix it',
     p.steps.map((step, i) => `${i + 1}. ${step}`).join('\n'),
-    `## Try it in ${p.runtime === 'Browser' ? 'the browser' : 'Node.js'}`,
+    `## Try it in ${p.runtime === 'Browser' ? 'the browser' : p.runtime === 'Terminal' ? 'a terminal' : 'Node.js'}`,
     p.setup,
-    samplesFor(p).map(link).join('\n'),
-    ['```js', p.code.trim(), '```'].join('\n'),
+    assets.map(link).join('\n'),
+    [p.runtime === 'Terminal' ? '```bash' : '```js', p.code.trim(), '```'].join('\n'),
     '## Check the result',
     p.check,
     '## Related guides',
     p.links
-      .filter((item) => !item.href.startsWith('/fixtures/'))
+      .filter((item) => !assets.includes(item))
       .map(link)
       .join('\n'),
     `[Read on the website](${docsUrl(problemUrl(p.id))}) · [All fixes](${docsUrl(markdownUrl('index'))})`,
@@ -64,7 +68,7 @@ export function problemMarkdown(p: Problem) {
 export function indexMarkdown() {
   return `${[
     '# Troubleshoot image processing in JavaScript',
-    `The examples use browser APIs or PureJsImage ${docsVersion}. Pick the symptom that matches your input.`,
+    'Pick the symptom that matches your input. Each example lists the tools and versions you need.',
     ...groups.flatMap((group) => [
       `## ${group.title}`,
       group.items.map((p) => link({ href: markdownUrl(p.id), label: p.title })).join('\n'),

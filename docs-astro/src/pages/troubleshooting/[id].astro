@@ -30,7 +30,7 @@ const { problem: p, category } = Astro.props
 const canonical = docsUrl(problemUrl(p.id))
 const markdown = markdownUrl(p.id)
 const assets = samplesFor(p)
-const related = p.links.filter((item) => !item.href.startsWith('/fixtures/'))
+const related = p.links.filter((item) => !assets.includes(item))
 const answer = p.answer.replaceAll('`', '')
 const description =
   answer.length <= 160 ? answer : `${answer.slice(0, 156).replace(/\s+\S*$/u, '')}…`
@@ -89,7 +89,7 @@ const contents = [
         <h2>Try it yourself</h2>
         <p><Inline text={p.setup}/></p>
         {assets.map(({href,label})=><p><a href={href} download={href.startsWith('/assets/')?'photo.jpg':true}>{label}</a></p>)}
-        <Example id="reproduction" code={p.code} label={p.runtime+' · JavaScript'} />
+        <Example id="reproduction" code={p.code} lang={p.runtime==='Terminal'?'bash':'js'} label={p.runtime==='Terminal'?'Terminal':p.runtime+' · JavaScript'} />
       </section>
       <section id="check"><h2>Check the result</h2><p><Inline text={p.check}/></p></section>
       <section id="related"><h2>Related guides</h2>

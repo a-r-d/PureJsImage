@@ -41,6 +41,7 @@ export async function preview(input: string | Uint8Array) {
           <p>For a <a href="#preview">JPEG preview</a>, register <code>jpegCodec</code> once and replace <code>sharp(input)</code> with <code>await images.open(input)</code>. Use <code>fit: 'inside'</code> with <code>withoutEnlargement: true</code> to keep small photos at their original size. <a href="#verify">Compare the results for <code>cover</code></a> before copying that setting from Sharp.</p>
           <ul>
             <li>If Sharp fails to load on Lambda, <a href="/blog/sharp-aws-lambda/#sharp">check the binaries in your ZIP</a> first. You may only need a packaging fix.</li>
+            <li>On Vercel, <a href="/guides/sharp-vercel/">test Sharp in the failing Next.js route</a> before changing libraries.</li>
             <li><a href="#keep-sharp">Keep Sharp</a> if you pipe Node streams through it or rely on its automatic crop strategies.</li>
             <li>If resize speed matters most, <a href="/blog/javascript-image-processing-benchmarks-2026/#measurements">compare the JPEG timings</a>. Sharp was fastest on both test inputs.</li>
           </ul>

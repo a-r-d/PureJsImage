@@ -1,6 +1,23 @@
 import { expect, test } from '@playwright/test'
 import { problemIndex, problems } from '../docs-astro/src/data/troubleshooting/index.ts'
 
+test('follow the Vercel guide to the Linux shell checks on a phone', async ({ page, request }) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  await page.goto('/guides/')
+  await page.locator('main a[href="/guides/sharp-vercel/"]').first().click()
+  await expect(page.locator('#vercel-probe')).toContainText("runtime = 'nodejs'")
+  await page.locator('#jpeg summary').click()
+  await expect(page.locator('#vercel-handler')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  await page.locator('#symptoms a[href="/troubleshooting/sharp-linux-x64/"]').click()
+  await expect(page.locator('#example pre')).toContainText('npm ls sharp')
+  const markdown = await (await request.get('/troubleshooting/sharp-linux-x64.md')).text()
+  expect(markdown).toContain('```bash\nnode -p')
+  const search = await (await request.get('/search.json')).text()
+  expect(search).toContain('/guides/sharp-vercel/')
+  expect(search).toContain('/guides/serverless-image-libraries/')
+})
+
 test('find a fix by symptom or error and copy the reproduction on a phone', async ({
   page,
   request,
