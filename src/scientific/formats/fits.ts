@@ -615,7 +615,8 @@ class FitsRasterDataset implements FitsDataset {
     inputBytes: number,
     outputBytes: number,
   ): void {
-    if (this.sampleType === this.storedSampleType) {
+    // Scaled Float64 data has the same stored and output type.
+    if (this.bscale === 1 && this.bzero === 0 && this.blank === undefined) {
       output.set(input, targetOffset)
       return
     }

@@ -9,15 +9,37 @@ For code, use `purejsimage/scientific/astronomy` in a source build. It works in
 Node.js and browser bundlers. Measurements use the original samples. Display
 functions produce a separate buffer.
 
-## Try a FITS cube
+## Open a Hubble image and save a preview
 
-The astronomy processing module is unavailable in npm 0.22.0. From the root of
-this checkout, use Node.js 24 to run [the example](../examples/recipes/fits-channel.ts).
-It creates a tiny cube in memory, so you need no observation files.
+Use Node.js 24 in a [checkout of PureJsImage](https://github.com/a-r-d/PureJsImage).
+The astronomy module requires a source build and is unavailable in npm 0.22.0.
+The example includes a small
+[Whirlpool Galaxy observation](../benchmark/astronomy/samples/SOURCES.md).
 
 ```sh
 npm ci
 npm run build
+node benchmark/astronomy/example.ts
+```
+
+The [script](../benchmark/astronomy/example.ts) lists the FITS data units (HDUs).
+HDU 0 holds three 696 × 472 planes. It opens the second filter with
+`openImageSlice(0, [1])` and reads pixel (272, 240) with `astroPlane`.
+Look for a sample of 6223 near sky coordinates (202.46971°, 47.19507°).
+This fixture was binned and converted to 16 bits for display.
+Use the original observation for scientific measurements.
+
+Open `.tmp/astronomy-example/m51-f555w.png` to see the spiral arms in false
+color. The matching `.fits` cutout keeps the numbers and sky grid. The script
+reopens it and checks all 172,032 samples before it renders the PNG.
+
+## Try a FITS cube
+
+After the [source build](#open-a-hubble-image-and-save-a-preview), run
+[the example](../examples/recipes/fits-channel.ts) from the same directory.
+It creates a tiny cube in memory, so you need no observation files.
+
+```sh
 node examples/recipes/fits-channel.ts
 ```
 
@@ -197,10 +219,12 @@ was created and checked with the reference implementation.
 
 Use `renderScientificPlane` for linear, log, asinh and percentile scales, histograms
 and scientific palettes. Use `zScale(frame)` for a display interval estimated from up
-to 1,000 regularly spaced valid samples. It fits a straight line to sorted values,
-clips outlying residuals at 2.5σ for up to five passes and falls back to the sampled
-range on small or degenerate fits. It is an IRAF-style estimate with no neighboring
-pixel rejection. It can differ from Astropy ZScale. Equal endpoints mean a flat range.
+to 1,000 valid pixels by default. It divides the valid pixels into equal-sized
+groups and varies the position it samples within each group. If every sample
+has the same value, it uses the full range of valid pixels. Otherwise it fits
+a line to the sorted samples and clips outlying residuals at 2.5σ for up to
+five passes. This IRAF-style estimate can differ from Astropy ZScale because
+it does not reject neighboring pixels.
 
 `luptonRgb(r, g, b, { stretch, q, gains, minimum })` applies an intensity-based asinh
 stretch with common saturation scaling. `narrowbandRgb({ palette: 'SHO', sii, ha, oiii })`

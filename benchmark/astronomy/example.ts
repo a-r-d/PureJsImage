@@ -6,7 +6,11 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { createImageLibrary } from 'purejsimage'
 import { pngCodec } from 'purejsimage/codecs/png'
 import { createScientificLibrary, renderScientificPlane } from 'purejsimage/scientific'
-import { celestialFitsHeader, createCelestialWcs } from 'purejsimage/scientific/astronomy'
+import {
+  astroPlane,
+  celestialFitsHeader,
+  createCelestialWcs,
+} from 'purejsimage/scientific/astronomy'
 import { createScientificPathContext } from 'purejsimage/scientific/node'
 import { fitsReader, openFits } from 'purejsimage/scientific/readers/fits'
 import { encodeFits } from 'purejsimage/scientific/writers/fits'
@@ -22,9 +26,17 @@ const expected = createHash('sha256')
 const context = await createScientificPathContext(
   'docs-astro/public/fixtures/astronomy/galaxy.fits',
 )
+const file = await openFits(context.primary.source)
+console.table(file.hdus.map(({ index, dimensions }) => ({ index, dimensions })))
+const green = await file.openImageSlice(0, [1])
+const wcs = createCelestialWcs(green.hdu)
 const input = await science.open(context)
-const original = (await (await openFits(context.primary.source)).openImage(0)).hdu
 try {
+  const point = { x: 272, y: 240, width: 1, height: 1 }
+  const pixel = await astroPlane(green).read(point)
+  assert.equal(pixel.mask?.[0], 1)
+  assert.equal(pixel.data[0], 6223)
+  console.log('F555W sample', pixel.data[0], wcs.pixelToSky(point.x, point.y))
   const primary = input.datasets[0]
   assert(primary)
   const cube = await input.openDataset(primary.id)
@@ -50,7 +62,7 @@ try {
     blocks: checkedStrips(),
     // Move the reference pixel with the crop and omit the filter axis.
     header: {
-      ...celestialFitsHeader(original, region),
+      ...celestialFitsHeader(green.hdu, region),
       OBJECT: 'Whirlpool Galaxy (M51)',
       FILTER: 'F555W',
     },
@@ -74,7 +86,7 @@ try {
   const cutout = await (await openFits(savedContext.primary.source)).openImage(0)
   assert.deepEqual(
     createCelestialWcs(cutout.hdu).pixelToSky(0, 0),
-    createCelestialWcs(original).pixelToSky(region.x, region.y),
+    wcs.pixelToSky(region.x, region.y),
   )
   const primary = saved.datasets[0]
   assert(primary)

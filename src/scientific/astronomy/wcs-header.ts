@@ -57,3 +57,20 @@ export const readWcsHeader = (header: WcsHeader, selects: (axis: number) => bool
 }
 
 export type WcsCards = ReturnType<typeof readWcsHeader>
+
+export const equatorialFrame = ({ string, number, values }: WcsCards) => {
+  if (values.has('EPOCH'))
+    throw unsupportedOperation('Legacy FITS EPOCH requires an explicit modern WCS')
+  const equinox = values.has('EQUINOX') ? number('EQUINOX') : undefined
+  const fallback = equinox === undefined ? 'ICRS' : equinox < 1984 ? 'FK4' : 'FK5'
+  const frame = string('RADESYS', string('RADECSYS', fallback))
+  if (values.has('RADECSYS') && string('RADECSYS') !== frame)
+    throw invalidInput('Conflicting FITS reference frames')
+  if (
+    frame === 'ICRS' ||
+    (frame === 'FK5' && (equinox ?? 2000) === 2000) ||
+    (frame === 'FK4' && (equinox ?? 1950) === 1950)
+  )
+    return frame
+  throw unsupportedOperation(`Unsupported FITS frame or equinox ${frame}`)
+}

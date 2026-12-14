@@ -3,8 +3,9 @@
 ## Quick answer
 
 Use `purejsimage/scientific/writers/fits` to make a standalone cutout or put images
-and tables in the same file. These examples use this branch after `npm run build`.
-Run them as ES modules on Node.js 24 or in a browser project with a bundler.
+and tables in the same file. The table and cutout writers require a
+[source build](astronomy.md#open-a-hubble-image-and-save-a-preview). Run these examples as ES modules
+on Node.js 24 or in a browser project with a bundler.
 
 ## Save a remote region
 
@@ -47,10 +48,17 @@ requires an explicit `unmarkedSip` policy. Use `'ignore'` for confirmed stale
 coefficients on a rectified grid. Use `'apply'` to retain them and mark TAN-SIP.
 The operation does not validate an instrument's original calibration.
 
-The source reader applies BSCALE, BZERO and BLANK once. This can turn stored
-integers into physical float64 values with NaN for missing pixels. Exact native
-integers remain integers where the reader supports them. The output is an
-uncompressed primary HDU. Whole-file gzip requires a bounded full inflate.
+The source reader applies BSCALE and BZERO once, including for Float64 images.
+For example, a stored value of 3 with BSCALE 2 and BZERO 10 becomes 16 in the
+cutout. An integer BLANK becomes NaN. When you write these physical values,
+leave out the original scaling cards to avoid applying the scale twice.
+
+For 64-bit integer images, supply `BigInt64Array` or `BigUint64Array` without
+`blank` or custom scaling. The writer adds the unsigned offset automatically.
+Both the plain and tiled writers reject combinations the reader cannot reopen.
+
+`encodeFitsCutout` writes an uncompressed primary HDU. Whole-file gzip requires
+a bounded full inflate.
 Other inputs read headers and selected rows or tiles, subject to the reader's
 plane limits and any source cache. The output must fit `maxOutputBytes` (128 MiB
 by default). Pass `maxInputBytes` explicitly for larger observations.

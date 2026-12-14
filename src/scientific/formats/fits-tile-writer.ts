@@ -299,8 +299,6 @@ export const createFitsCompressedExtension = async (
   const hcompress = compression === 'HCOMPRESS_1'
   if (plio && (offset !== undefined || (bitpix === 16 && bzero === 32768)))
     throw unsupportedOperation('Use uint8, int16 or int32 for PLIO masks')
-  if (bitpix === 64 && (blank !== undefined || (bscale ?? 1) !== 1 || (bzero ?? 0) !== 0))
-    throw unsupportedOperation('FITS 64-bit integer tiles require unscaled values without BLANK')
   if (tile !== undefined && (!Array.isArray(tile) || tile.length !== 2))
     throw invalidInput('FITS tile requires width and height')
   const tw = Math.min(

@@ -133,8 +133,33 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
       { method: 'nearest' },
     )
     const point = app.aperturePhotometry(sky, { x: 4, y: 5, radius: 1, wcs })
+    const healpix = await app.encodeFits({
+      extensions: [
+        {
+          kind: 'binary',
+          header: {
+            PIXTYPE: 'HEALPIX',
+            ORDERING: 'NESTED',
+            NSIDE: 1,
+            COORDSYS: 'C',
+            RADESYS: 'FK4',
+            EQUINOX: 1950,
+          },
+          columns: [{ format: 'E' }],
+          rows: Array.from({ length: 12 }, (_, i) => [i]),
+        },
+      ],
+    })
+    const map = await app.openHealpixMap(await (await app.openFits(healpix)).openTable(1))
+    const ramp = { width: 16, height: 1000, data: new Uint16Array(16_000) }
+    for (let i = 0; i < ramp.data.length; i++) ramp.data[i] = i % ramp.width
+    const horizontal = app.zScale(ramp)
+    for (let i = 0; i < ramp.data.length; i++) ramp.data[i] = Math.floor(i / ramp.width)
     return {
       formats,
+      frame: map.frame,
+      horizontal,
+      vertical: app.zScale(ramp),
       flux: point.flux,
       sky: point.sky,
       coverage: stacked.coverage[0],
@@ -151,6 +176,9 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
     'obs.asdf',
     'ser',
   ])
+  expect(outcome.frame).toBe('FK4')
+  expect(outcome.horizontal).toEqual([0, 15])
+  expect(outcome.vertical).toEqual([0, 999])
   expect(outcome.first).toBe(-9)
   expect(outcome.coverage).toBe(3)
   expect(outcome.flux).toBeCloseTo(40 * Math.PI, 9)
@@ -217,7 +245,9 @@ test('opens local HDUs, selects polarization and rescales a descending frequency
     extensions: [
       {
         dimensions: [3, 2, 2, 3],
-        values: Float32Array.from({ length: 36 }, (_, i) => i),
+        values: Float64Array.from({ length: 36 }, (_, i) => 2 * (i - 10)),
+        bscale: 0.5,
+        bzero: 10,
         header: {
           ...sky,
           EXTNAME: 'SCI',

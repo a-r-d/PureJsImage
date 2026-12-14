@@ -111,6 +111,13 @@ test('reads astronomy files and a Zarr directory and writes FITS through public 
     const binary = await tables.openTable(2)
     const image = { dimensions: [2, 2], values: Uint16Array.of(0, 32767, 32768, 65535) }
     const encoded = await app.encodeFits(image)
+    let scaledInt64Error: unknown
+    try {
+      await app.encodeFits({ dimensions: [1], values: BigInt64Array.of(1n), bscale: 0.5 })
+    } catch (error) {
+      if (!(error instanceof Error) || !('code' in error)) throw error
+      scaledInt64Error = error.code
+    }
     const sink = new app.Uint8ArraySink()
     await app.writeFits(image, sink)
     const streamed = sink.toUint8Array()
@@ -160,6 +167,7 @@ test('reads astronomy files and a Zarr directory and writes FITS through public 
         ascii: await ascii.readRows({ start: 1, count: 1, columns: ['Epoch', 'Flux'] }),
         binary: await binary.readRows({ count: 1, columns: ['Name', 'Pixels', 'Waves'] }),
         sameBytes: encoded.length === streamed.length && encoded.every((b, i) => b === streamed[i]),
+        scaledInt64Error,
         written: await samples(reopened.readPlane({ z: 0, t: 0 })),
         zippedWritten: await samples(zippedOutput.readPlane({ z: 0, t: 0 })),
         cube: await samples(
@@ -200,6 +208,7 @@ test('reads astronomy files and a Zarr directory and writes FITS through public 
   expect(result.ascii).toEqual([[51544.5, 101.25]])
   expect(result.binary).toEqual([['Vega', [255, 3, 1], [-5]]])
   expect(result.sameBytes).toBe(true)
+  expect(result.scaledInt64Error).toBe('UNSUPPORTED_OPERATION')
   expect(result.written).toEqual([0, 32767, 32768, 65535])
   expect(result.zippedWritten).toEqual(result.written)
   expect(result.cube).toEqual([1.25, 1.5, 2.25, 2.5])

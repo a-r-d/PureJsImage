@@ -80,7 +80,7 @@ export function narrowbandRgb(
   throw invalidInput('Expected SHO or HOO')
 }
 
-/** IRAF-style display estimate. Sample uniformly by rank among valid pixels.
+/** IRAF-style display estimate. Sample once per equal-sized span of valid pixels.
  * Fit a line to sorted samples and clip 2.5 sigma residuals up to five times.
  */
 export function zScale(
@@ -98,20 +98,50 @@ export function zScale(
     samples > 65536
   )
     throw invalidInput('Expected positive contrast and 2 to 65536 ZScale samples')
-  let count = 0
-  const valid = (i: number) => frame.mask?.[i] !== 0 && Number.isFinite(frame.data[i])
-  for (let i = 0; i < frame.data.length; i++) if (valid(i)) count++
+  const { data: pixels, mask } = frame
+  let count = 0,
+    minimum = Infinity,
+    maximum = -Infinity
+  for (let i = 0; i < pixels.length; i++) {
+    const value = pixels[i] ?? NaN
+    if (mask?.[i] === 0 || !Number.isFinite(value)) continue
+    count++
+    if (value < minimum) minimum = value
+    if (value > maximum) maximum = value
+  }
   if (!count) throw invalidInput('No valid samples for ZScale')
+  if (minimum === maximum) return [minimum, maximum]
   const n = Math.min(count, samples)
   const data = new Float64Array(n)
-  let seen = 0,
-    k = 0
-  for (let i = 0; i < frame.data.length && k < n; i++) {
-    if (valid(i) && seen++ === Math.floor((k * count) / n)) data[k++] = frame.data[i] ?? NaN
+  let seed = 1,
+    start = 0,
+    seen = 0,
+    cursor = 0
+  for (let k = 0; k < n; k++) {
+    // A fixed seed keeps the stretch reproducible. Vary the offset within
+    // each span to avoid locking onto a column or one phase of a Bayer filter.
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const end = Math.floor(((k + 1) * count) / n)
+    const rank = start + Math.floor((seed / 0x100000000) * (end - start))
+    start = end
+    if (count === pixels.length) {
+      data[k] = pixels[rank] ?? NaN
+      continue
+    }
+    while (cursor < pixels.length) {
+      const i = cursor++
+      const value = pixels[i] ?? NaN
+      if (mask?.[i] === 0 || !Number.isFinite(value)) continue
+      if (seen++ === rank) {
+        data[k] = value
+        break
+      }
+    }
   }
   data.sort()
   const low = data[0] ?? 0,
     high = data[n - 1] ?? 0
+  if (low === high) return [minimum, maximum]
   const median = (data[Math.floor((n - 1) / 2)] ?? 0) / 2 + (data[Math.floor(n / 2)] ?? 0) / 2
   const skip = new Uint8Array(n)
   const mid = (n - 1) / 2

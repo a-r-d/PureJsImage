@@ -104,13 +104,16 @@ describe('HEALPix', () => {
   })
 })
 
-const header = { PIXTYPE: 'HEALPIX', NSIDE: 1, ORDERING: 'NESTED', COORDSYS: 'C' }
-const sparse = async (ids: readonly number[]) => {
+const header = { PIXTYPE: 'HEALPIX', NSIDE: 1, ORDERING: 'NESTED' }
+const sparse = async (
+  ids: readonly number[],
+  coordinates: Readonly<Record<string, string | number>> = { COORDSYS: 'C' },
+) => {
   const bytes = await encodeFits({
     extensions: [
       {
         kind: 'binary',
-        header: { ...header, INDXSCHM: 'EXPLICIT' },
+        header: { ...header, ...coordinates, INDXSCHM: 'EXPLICIT' },
         columns: [
           { name: 'PIXEL', format: '1K' },
           { name: 'FLUX', format: '1D', unit: 'Jy' },
@@ -122,12 +125,47 @@ const sparse = async (ids: readonly number[]) => {
   return (await openFits(bytes)).openTable(1)
 }
 describe('HEALPix FITS maps', () => {
+  it('reads equatorial frames and equinoxes using the image WCS conventions', async () => {
+    for (const [cards, expected] of [
+      [{ RADESYS: 'FK4', EQUINOX: 1950 }, 'FK4'],
+      [{ RADECSYS: 'FK5' }, 'FK5'],
+      [{ EQUINOX: 1950 }, 'FK4'],
+      [{ EQUINOX: 2000 }, 'FK5'],
+      [{ RADESYS: 'ICRS', EQUINOX: 2000 }, 'ICRS'],
+    ] as const) {
+      const table = await sparse([4], { COORDSYS: 'C', ...cards })
+      expect((await openHealpixMap(table)).frame).toBe(expected)
+    }
+  })
+  it('rejects ambiguous or unsupported equatorial metadata instead of assuming ICRS', async () => {
+    const table = await sparse([4], { COORDSYS: 'C', RADESYS: 'FK4', RADECSYS: 'FK5' })
+    await expect(openHealpixMap(table)).rejects.toThrow('Conflicting FITS reference frames')
+    expect((await openHealpixMap(table, { frame: 'FK5' })).frame).toBe('FK5')
+    for (const cards of [
+      { RADESYS: 'FK5', EQUINOX: 1950 },
+      { EQUINOX: 1989 },
+      { RADESYS: 'GAPPT' },
+    ] as const) {
+      const unsupported = await sparse([4], { COORDSYS: 'C', ...cards })
+      await expect(openHealpixMap(unsupported)).rejects.toMatchObject({
+        code: 'UNSUPPORTED_OPERATION',
+      })
+    }
+  })
+  it('requires an explicit frame when COORDSYS is missing and respects Galactic maps', async () => {
+    const missing = await sparse([4], {})
+    await expect(openHealpixMap(missing)).rejects.toThrow('COORDSYS')
+    expect((await openHealpixMap(missing, { frame: 'FK4' })).frame).toBe('FK4')
+    const galactic = await sparse([4], { COORDSYS: 'G', EQUINOX: 2000 })
+    expect((await openHealpixMap(galactic)).frame).toBe('Galactic')
+    await expect(openHealpixMap(galactic, { frame: 'ICRS' })).rejects.toThrow('COORDSYS')
+  })
   it('reads packed implicit vectors, bad values and out-of-order duplicates', async () => {
     const file = await encodeFits({
       extensions: [
         {
           kind: 'binary',
-          header: { ...header, ORDERING: 'RING', INDXSCHM: 'IMPLICIT' },
+          header: { ...header, COORDSYS: 'C', ORDERING: 'RING', INDXSCHM: 'IMPLICIT' },
           columns: [{ format: '4E' }],
           rows: [[[0, 1, 2, 3]], [[4, 5, NaN, 7]], [[8, 9, -1.6375e30, 11]]],
         },
@@ -136,6 +174,7 @@ describe('HEALPix FITS maps', () => {
     const table = await (await openFits(file)).openTable(1)
     const map = await openHealpixMap(table)
     expect(map.ordering).toBe('RING')
+    expect(map.frame).toBe('ICRS')
     const values = await map.read([11, 6, 4, 10, 4, 0])
     expect([...values.data]).toEqual([11, NaN, 4, NaN, 4, 0])
     expect([...values.mask]).toEqual([1, 0, 1, 0, 1, 1])

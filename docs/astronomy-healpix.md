@@ -80,8 +80,14 @@ console.log(await map.read([1842422])) // about 0.00013523643 per cell
 ```
 
 - Read binary tables marked PIXTYPE=HEALPIX with NSIDE and ORDERING.
-  COORDSYS G denotes Galactic. C defaults to ICRS. Set `frame` explicitly
-  for another equatorial frame or if COORDSYS is missing.
+  COORDSYS G denotes Galactic. For C, the reader checks RADESYS (or RADECSYS)
+  and EQUINOX. It recognizes ICRS, FK4 at B1950 and FK5 at J2000. With only an
+  equinox, 1950 selects FK4 and 2000 selects FK5. Without either hint, C defaults
+  to ICRS. Conflicting frame names and unsupported equinoxes raise an error.
+  If you know the frame independently, set `frame` to override the equatorial
+  metadata or supply a missing COORDSYS. This labels the coordinates in the file
+  without transforming them. For an FK4 map, use an FK4 target grid.
+  [Frame conversion](astronomy-wcs.md) supports ICRS, FK5 and Galactic coordinates.
 - IMPLICIT covers the full sky in contiguous fixed-length scalar or vector
   columns (up to 65,536 elements per row). It reads requested rows in
   bounded batches. Whole-file gzip first inflates the complete FITS file

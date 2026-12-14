@@ -105,7 +105,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "boundary": "Read images, cubes and ASCII or binary tables. Write mixed HDUs, checksums and cutouts. Read Rice and gzip tiles directly. Supply fitsTileDecoders from scientific/astronomy for lossless HCOMPRESS and PLIO masks. Float quantization requires opt-in. Whole-file gzip inflates in bounded memory. Celestial projection and processing use the separate astronomy module.",
+      "boundary": "Read images, cubes and ASCII or binary tables. Write mixed HDUs, checksums and cutouts. For 64-bit integer images, use unscaled signed or standard unsigned values without BLANK. Read Rice and gzip tiles directly. Supply fitsTileDecoders from scientific/astronomy for lossless HCOMPRESS and PLIO masks. Float quantization requires opt-in. Whole-file gzip inflates in bounded memory. Celestial projection and processing use the separate astronomy module.",
       "evidence": [
         "tests/fits.test.ts",
         "tests/fits-compression.test.ts",
@@ -117,6 +117,7 @@
         "tests/fits-plio.test.ts",
         "tests/fits-hcompress.test.ts",
         "tests/astronomy-wcs.test.ts",
+        "tests/astronomy-healpix.test.ts",
         "tests/astronomy-reproject.test.ts",
         "tests/astronomy-frame.test.ts",
         "tests/astronomy-stack.test.ts",

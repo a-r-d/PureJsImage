@@ -93,3 +93,11 @@ it(
   },
   release ? 3_300_000 : 60_000,
 )
+
+it(
+  'checks astronomy file damage through headers and lazy data reads',
+  async () => {
+    await run('./astronomy-error-worker.ts')
+  },
+  release ? 3_300_000 : 60_000,
+)

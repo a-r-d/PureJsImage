@@ -12,15 +12,35 @@ All notable changes to PureJsImage are documented in this file.
 - Read additional XISF and ASDF data and write selected numeric arrays. Try the new workflows
   in the [astronomy viewer](https://purejsimage.com/astronomy/).
 
+### Fixed
+
+- Apply BSCALE and BZERO to Float64 FITS images before reading spectra or exporting
+  cutouts. If you used 0.22.0 to read scaled BITPIX −64 data, recompute measurements
+  from the original files.
+- Reject custom scaling and BLANK for 64-bit integer images in the plain FITS
+  writer, matching the tiled writer and reader. Standard unsigned offsets still work.
+- Read the equatorial reference frame from HEALPix headers and report unsupported
+  equinoxes or conflicting frame names.
+- Sample different columns when estimating ZScale display limits so gradients
+  and repeating patterns remain visible.
+
 ### Performance
 
 - Restore PNG encoding speed for full-color screenshots with transparency. The JavaScript
   encoder writes the same bytes.
 - Reduce peak memory when resizing large BMP files by reusing decoded rows after the
   resize step releases them.
+- Speed up JPEG color conversion and PNG row decoding in JavaScript. The optional
+  WASM decoders also reduce JPEG and PNG memory use and speed up AVIF decoding.
+- Reuse transform buffers when choosing JPEG XL tiles and narrow palette searches
+  when dithering indexed PNG and APNG images.
+- Estimate lossless WebP match costs from the transformed pixels at higher efforts.
+- Process larger blocks of scientific data at a time in the Zstd, LZ4 and Blosc
+  decoders and optimize xxHash64 checksums.
 
 ### Testing, CI and docs
 
+- Exercise damaged FITS, ASDF, XISF and SER files in the corruption tests.
 - Test that the thumbnail endpoint returns HTTP 400 and `Upload interrupted` without
   exposing the underlying error when an upload fails after the last byte.
 

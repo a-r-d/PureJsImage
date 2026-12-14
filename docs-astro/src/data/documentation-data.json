@@ -110,9 +110,9 @@
       "minifiedBytes": 669434
     },
     "allReaders": {
-      "brotliBytes": 319627,
-      "gzipBytes": 399952,
-      "minifiedBytes": 1349494
+      "brotliBytes": 319989,
+      "gzipBytes": 399960,
+      "minifiedBytes": 1349507
     },
     "allStableCodecs": {
       "brotliBytes": 472878,
@@ -135,7 +135,7 @@
       "minifiedBytes": 141415
     },
     "installedPackage": {
-      "bytes": 11549849,
+      "bytes": 11551600,
       "productionPackageCount": 1
     },
     "packageVersion": "0.22.0",
@@ -580,7 +580,7 @@
       "oracle": "Primary image dataset exposes x/y axes and a readable plane.",
       "packageExport": "purejsimage/scientific/readers/fits",
       "resourceModel": "single",
-      "supportBoundary": "Read images, cubes and ASCII or binary tables. Write mixed HDUs, checksums and cutouts. Read Rice and gzip tiles directly. Supply fitsTileDecoders from scientific/astronomy for lossless HCOMPRESS and PLIO masks. Float quantization requires opt-in. Whole-file gzip inflates in bounded memory. Celestial projection and processing use the separate astronomy module."
+      "supportBoundary": "Read images, cubes and ASCII or binary tables. Write mixed HDUs, checksums and cutouts. For 64-bit integer images, use unscaled signed or standard unsigned values without BLANK. Read Rice and gzip tiles directly. Supply fitsTileDecoders from scientific/astronomy for lossless HCOMPRESS and PLIO masks. Float quantization requires opt-in. Whole-file gzip inflates in bounded memory. Celestial projection and processing use the separate astronomy module."
     },
     {
       "benchmarkCoverage": {

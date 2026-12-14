@@ -1,7 +1,13 @@
 import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { createFitsTanProjection } from '../formats/fits-tan.ts'
 import { distort, readSip, readTpv, undistort } from './wcs-distortion.ts'
-import { finite, readWcsHeader, type WcsCards, type WcsHeader } from './wcs-header.ts'
+import {
+  equatorialFrame,
+  finite,
+  readWcsHeader,
+  type WcsCards,
+  type WcsHeader,
+} from './wcs-header.ts'
 import {
   type CelestialFrame,
   type CelestialProjection,
@@ -59,23 +65,6 @@ const angleScale = (unit: string) => {
     default:
       throw unsupportedOperation(`Unsupported FITS WCS angular unit ${unit}`)
   }
-}
-
-const equatorialFrame = ({ string, number, values }: WcsCards): CelestialFrame => {
-  if (values.has('EPOCH'))
-    throw unsupportedOperation('Legacy FITS EPOCH requires an explicit modern WCS')
-  const equinox = values.has('EQUINOX') ? number('EQUINOX') : undefined
-  const fallback = equinox === undefined ? 'ICRS' : equinox < 1984 ? 'FK4' : 'FK5'
-  const frame = string('RADESYS', string('RADECSYS', fallback))
-  if (values.has('RADECSYS') && string('RADECSYS') !== frame)
-    throw invalidInput('Conflicting FITS reference frames')
-  if (
-    frame === 'ICRS' ||
-    (frame === 'FK5' && (equinox ?? 2000) === 2000) ||
-    (frame === 'FK4' && (equinox ?? 1950) === 1950)
-  )
-    return frame
-  throw unsupportedOperation(`Unsupported FITS frame or equinox ${frame}`)
 }
 
 export interface CelestialWcsOptions {

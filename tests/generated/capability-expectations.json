@@ -609,6 +609,7 @@
         "tests/fits-plio.test.ts",
         "tests/fits-hcompress.test.ts",
         "tests/astronomy-wcs.test.ts",
+        "tests/astronomy-healpix.test.ts",
         "tests/astronomy-reproject.test.ts",
         "tests/astronomy-frame.test.ts",
         "tests/astronomy-stack.test.ts",

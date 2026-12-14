@@ -142,7 +142,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "volume"
     ],
     "directRangeReads": true,
-    "boundary": "Read images, cubes and ASCII or binary tables. Write mixed HDUs, checksums and cutouts. Read Rice and gzip tiles directly. Supply fitsTileDecoders from scientific/astronomy for lossless HCOMPRESS and PLIO masks. Float quantization requires opt-in. Whole-file gzip inflates in bounded memory. Celestial projection and processing use the separate astronomy module."
+    "boundary": "Read images, cubes and ASCII or binary tables. Write mixed HDUs, checksums and cutouts. For 64-bit integer images, use unscaled signed or standard unsigned values without BLANK. Read Rice and gzip tiles directly. Supply fitsTileDecoders from scientific/astronomy for lossless HCOMPRESS and PLIO masks. Float quantization requires opt-in. Whole-file gzip inflates in bounded memory. Celestial projection and processing use the separate astronomy module."
   },
   {
     "id": "purejsimage/asdf",

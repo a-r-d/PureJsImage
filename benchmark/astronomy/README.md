@@ -44,6 +44,26 @@ including rejection of substituted data. The linked guides include the input URL
 hashes, licensing notes and download commands for optional large files. Also see the
 existing [TESS dataset](TESS.md). A public download alone does not grant redistribution rights.
 
+## Verify FITS measurements and ASDF arrays
+
+The [physical values check](physical-values.ts) reads spectra and exports the
+second plane of nine small FITS cubes. It covers Int16, Float32 and Float64 in
+plain, GZIP_1 and GZIP_2 storage. Astropy reads the source and cutout independently
+and verifies the output checksums. A stored row of 3 and 4 must reopen as 16 and
+18 with BSCALE 2 and BZERO 10. Python ASDF also reads both raw and zlib files
+and checks the type and values of ten arrays, including both 64-bit integer limits.
+
+Run from the checkout with Node.js 24 and an active Python virtual environment.
+
+```sh
+npm run build
+python3 -m pip install 'astropy==8.0.3' 'asdf==6.0.0' 'numpy==2.5.5'
+node benchmark/astronomy/physical-values.ts
+```
+
+For damaged inputs, `npm run fuzz:release` exercises FITS images, tiles and tables,
+compressed ASDF and XISF arrays, and SER frames. It runs without Python.
+
 ## How well does registration transfer across filters?
 
 [Run the six fits](registration.ts) on M51 after building the package. The

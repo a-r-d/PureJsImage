@@ -119,6 +119,26 @@ describe('tiled FITS output', () => {
     }
   })
 
+  it('keeps plain and tiled 64-bit integer images readable without losing precision', async () => {
+    const values = BigInt64Array.of(-(1n << 63n), (1n << 63n) - 1n)
+    const image = { dimensions: [2, 1], values }
+    const identity = { ...image, bscale: 1, bzero: 0 }
+    expect(await plane(await encodeFits(identity), 0)).toEqual([...values])
+    const compressed = await encodeFitsCompressed({ ...identity, compression: 'GZIP_2' })
+    expect(await plane(compressed)).toEqual([...values])
+
+    for (const input of [
+      { ...image, bscale: 0.5 },
+      { ...image, bzero: 123 },
+      { ...image, blank: -(1n << 63n) },
+      { ...image, values: BigUint64Array.of(0n, 1n << 63n), blank: 0 },
+    ]) {
+      await expect(encodeFits(input)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+      const tiled = encodeFitsCompressed({ ...input, compression: 'GZIP_2' })
+      await expect(tiled).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+    }
+  })
+
   it('writes mask word counts and reversible H-transform tiles', async () => {
     const masks = Int32Array.from(values, (v, i) =>
       i % 23 === 1 ? 0xff_ffff : i % 13 === 0 ? Math.abs(v) : 0,

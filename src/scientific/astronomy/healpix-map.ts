@@ -4,6 +4,7 @@ import type { FitsTable, FitsTableCell } from '../formats/fits-tables.ts'
 import { type HealpixOrdering, healpixCount, healpixIndex } from './healpix-geometry.ts'
 import type { SkyGrid } from './reproject.ts'
 import { type CelestialFrame, convertCelestial, WcsDomainError } from './wcs.ts'
+import { equatorialFrame, readWcsHeader, type WcsHeader } from './wcs-header.ts'
 
 export interface HealpixValues {
   readonly data: Float64Array
@@ -24,7 +25,7 @@ export interface HealpixMapOptions extends AbortOptions {
   readonly column?: string | number
   /** Defaults to the first column on an EXPLICIT map. */
   readonly indexColumn?: string | number
-  /** Provide the sky frame for a map with no COORDSYS. */
+  /** Override the equatorial frame for COORDSYS C, or supply a missing COORDSYS. */
   readonly frame?: CelestialFrame
   /** Maximum rows to index on opening an EXPLICIT map. Defaults to 1,000,000. */
   readonly maxIndexRows?: number
@@ -58,11 +59,22 @@ function limit(value: number) {
   return value
 }
 
-function mapFrame(system: unknown, frame: CelestialFrame | undefined): CelestialFrame {
+function mapFrame(
+  system: unknown,
+  frame: CelestialFrame | undefined,
+  hdu: WcsHeader,
+): CelestialFrame {
   if (frame !== undefined && !['ICRS', 'FK5', 'FK4', 'Galactic'].includes(frame))
     throw invalidInput('Unknown HEALPix frame')
   if (system === 'G' && (!frame || frame === 'Galactic')) return 'Galactic'
-  if (system === 'C' && frame !== 'Galactic') return frame ?? 'ICRS'
+  if (system === 'C' && frame !== 'Galactic') {
+    if (frame) return frame
+    // Other table coordinates and matrices do not describe the HEALPix grid.
+    const cards = hdu.cards.filter(({ keyword }) =>
+      /^(RADESYS|RADECSYS|EQUINOX|EPOCH)$/u.test(keyword),
+    )
+    return equatorialFrame(readWcsHeader({ cards }, () => false))
+  }
   if (system === undefined && frame) return frame
   throw unsupportedOperation(
     'Expected compatible HEALPix COORDSYS C or G, or an explicit frame for a missing COORDSYS',
@@ -94,7 +106,7 @@ export async function openHealpixMap(
   const nside = card('NSIDE')
   if (typeof nside !== 'number') throw invalidInput('Missing HEALPix NSIDE')
   const count = healpixCount(nside)
-  const frame = mapFrame(card('COORDSYS'), options.frame)
+  const frame = mapFrame(card('COORDSYS'), options.frame, table.hdu)
   const scheme = card('INDXSCHM') ?? (card('OBJECT') === 'PARTIAL' ? undefined : 'IMPLICIT')
   if (scheme !== 'IMPLICIT' && scheme !== 'EXPLICIT')
     throw unsupportedOperation('Unsupported HEALPix indexing scheme')

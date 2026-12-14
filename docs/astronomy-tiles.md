@@ -41,7 +41,9 @@ reads the whole file.
 The first FITS dimension varies fastest. Supply native `values` or an asynchronous
 `blocks` stream with `sampleType`, as in the ordinary FITS writer. A block contains one scalar
 component in big-endian order. Preserve the source sample type when recoding a plane.
-Apply fresh WCS metadata when cropping. Use `blank` for an integer sentinel **in stored units**.
+Apply fresh WCS metadata when cropping. For 8-, 16- and 32-bit integers, use
+`blank` for a missing value **in stored units**. For 64-bit integers, omit
+`blank` and custom scaling in both plain and tiled images.
 For signed bytes and unsigned 16-, 32- or 64-bit integers, the writer selects the standard
 offset. For other types, `bscale` and `bzero` describe the supplied stored samples.
 

@@ -9,6 +9,7 @@ import { aperturePhotometry } from '../src/scientific/astronomy/photometry.ts'
 import { createSpectralAxis } from '../src/scientific/astronomy/wcs-spectral.ts'
 import { openFits } from '../src/scientific/formats/fits.ts'
 import { encodeFitsCutout } from '../src/scientific/formats/fits-cutout.ts'
+import { encodeFitsCompressed } from '../src/scientific/formats/fits-tile-writer.ts'
 import { encodeFits } from '../src/scientific/formats/fits-writer.ts'
 
 it('matches Photutils 3.1.1 exact circular and annular photometry including masks and variance', () => {
@@ -102,6 +103,39 @@ it('retains negative values and accounts for descending channels, widths, masks 
     extractSpectrum(cube, { x: 0, y: 0 }, { signal: AbortSignal.abort() }),
   ).rejects.toThrow()
 })
+
+it.each(['raw', 'GZIP_2'] as const)(
+  'applies Float64 scaling once in %s FITS spectra and exported cutouts',
+  async (compression) => {
+    const source = {
+      dimensions: [2, 1, 2],
+      values: Float64Array.of(1, 2, 3, 4 + 2 ** -40),
+      bscale: 2,
+      bzero: 10,
+      header: { CTYPE3: 'FREQ', CUNIT3: 'Hz', CRVAL3: 4, CRPIX3: 1, CDELT3: 2 },
+    }
+    const input =
+      compression === 'raw'
+        ? await encodeFits(source)
+        : await encodeFitsCompressed({ ...source, compression })
+    const hdu = compression === 'raw' ? 0 : 1
+    const image = await (await openFits(input)).openImage(hdu)
+    const spectrum = await extractSpectrum(fitsSpectralCube(image), { x: 0, y: 0 })
+    expect(spectrum.values).toEqual(Float64Array.of(12, 16))
+
+    const region = { x: 0, y: 0, width: 2, height: 1 }
+    const cutout = await encodeFitsCutout(input, { ...region, hdu, higherAxisIndices: [1] })
+    const exported = await (await openFits(cutout)).openImage(0)
+    expect(exported.bscale).toBe(1)
+    expect(exported.bzero).toBe(0)
+    const reopened = await extractSpectrum(fitsSpectralCube(exported), { x: 1, y: 0 })
+    expect(reopened.values[0]).toBe(18 + 2 ** -39)
+    // Inspect the output bytes independently of the reader's sample conversion.
+    const data = new DataView(cutout.buffer, cutout.byteOffset + exported.hdu.dataByteOffset)
+    expect(data.getFloat64(0)).toBe(16)
+    expect(data.getFloat64(8)).toBe(18 + 2 ** -39)
+  },
+)
 
 it('keeps the selected channel, rest frequency and units in a single-channel FITS cutout', async () => {
   const input = await encodeFits({

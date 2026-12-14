@@ -74,6 +74,7 @@ try {
           <h2 id="quick-answer-title">Quick Answer</h2>
           <p>To see a file right away, <a href="/astronomy/">open the astronomy viewer</a>. It runs locally in your browser. For code, start with the task below. Each reader is a separate import. You can use the same scientific raster API in Node.js and browsers.</p>
           <ul>
+            <li><a href="#cutout">Inspect a Hubble image</a>, read a pixel and save a FITS cutout with a PNG preview.</li>
             <li><a href="#stack">Align seven TESS exposures</a> and check the result against the sky coordinates.</li>
             <li><a href="#spectrum">Extract a spectrum and save a single FITS channel</a> with a small, self-contained example.</li>
             <li><a href="../fits/">Read or write FITS</a>, including how to open <code>.fits.gz</code> and tiled <code>.fits.fz</code> images.</li>
@@ -112,7 +113,9 @@ node examples/recipes/fits-channel.ts`} />
         <h2 id="cutout">Make a FITS cutout and a color PNG</h2>
         <a href="/astronomy/#galaxy"><img src="/assets/readme/hubble-galaxy.jpg" width="696" height="472" alt="The spiral arms of the Whirlpool Galaxy. Open the three filters in the viewer." /></a>
         <p>Hubble recorded this field through three filters. In the <a href="/astronomy/#galaxy">viewer</a>, switch from RGB to the green channel to see the F555W measurements. The <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md">sample</a> was cropped, averaged and converted to 16 bits for display. Credit NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+        <p>Use Node.js 24 and the <a href="#spectrum">source build above</a>. The FITS sample is already in the checkout. Run this from the repository root.</p>
         <Example id="run-cutout" label="Terminal · M51 cutout" lang="bash" code="node benchmark/astronomy/example.ts" />
+        <p>Look for three 696 × 472 planes in HDU 0. In the second filter, pixel (272, 240) has a value of 6223 at sky coordinates (202.46971°, 47.19507°). Coordinates in the code start at zero.</p>
         <p>The <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/astronomy/example.ts">example</a> writes a 448 × 384 cutout to <code>.tmp/astronomy-example/</code>. It reopens <code>m51-f555w.fits</code> and verifies all 172,032 unsigned samples. The PNG uses an asinh stretch to reveal faint structure. Its colors are for display. Use the FITS output for numeric operations on the sample.</p>
         <p>The example uses <code>celestialFitsHeader</code> to shift the reference pixel with the crop. It checks that the first output pixel still points to the same sky position as pixel (48, 48) in the original.</p>
         <h2 id="arrays">Open ASDF and XISF files</h2>

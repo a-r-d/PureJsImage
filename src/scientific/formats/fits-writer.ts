@@ -270,6 +270,8 @@ const addScaling = (
     }
     cards.push(valueCard('BLANK', blank))
   }
+  if (bitpix === 64 && (blank !== undefined || (bscale ?? 1) !== 1 || (bzero ?? 0) !== 0))
+    throw unsupportedOperation('FITS 64-bit integer images require unscaled values without BLANK')
 }
 
 export interface ImagePlan {
