@@ -55,7 +55,9 @@ export interface BrowserCompatibilityHarness {
   hdf5DatasetBlocks(): Promise<BrowserWorkflowResult>
   hdf5Filters(): Promise<BrowserWorkflowResult>
   dicomParserFileSmoke(): Promise<BrowserWorkflowResult>
-  dicomReaderFileSmoke(): Promise<BrowserWorkflowResult>
+  dicomReaderFileSmoke(
+    transferSyntax?: 'explicit-vr-le' | 'implicit-vr-le',
+  ): Promise<BrowserWorkflowResult>
   dicomEncapsulatedFileSmoke(): Promise<BrowserWorkflowResult>
   dicomJpegBaselineFileSmoke(): Promise<BrowserWorkflowResult>
   dicomJpegLosslessFileSmoke(): Promise<BrowserWorkflowResult>

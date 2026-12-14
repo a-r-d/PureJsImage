@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
+import { halfFloat } from '../float16.ts'
 import { invalidJpegXlInput } from './jpegxl-errors.ts'
 import type { JpegXlNativeLayer } from './jpegxl-sequence.ts'
 import { upsampleJpegXlNativePlane } from './jpegxl-vardct-render.ts'
@@ -8,15 +9,6 @@ export const integerPlane = (layer: Readonly<JpegXlNativeLayer>, index: number):
   const plane = layer.planes[index]
   if (!(plane instanceof Int32Array)) throw unsupportedOperation('Integer plane unavailable')
   return plane
-}
-
-const binary16 = (bits: number): number => {
-  const sign = (bits & 0x8000) === 0 ? 1 : -1
-  const exponent = (bits >>> 10) & 0x1f
-  const fraction = bits & 0x03ff
-  if (exponent === 0) return sign * 2 ** -14 * (fraction / 1024)
-  if (exponent === 0x1f) return fraction === 0 ? sign * Number.POSITIVE_INFINITY : Number.NaN
-  return sign * 2 ** (exponent - 15) * (1 + fraction / 1024)
 }
 
 const binary32 = new Float32Array(1)
@@ -42,7 +34,7 @@ export const floatSample = (
         ? (sign * 2 ** (1 - bias) * fraction) / mantissaScale
         : sign * 2 ** (exponent - bias) * (1 + fraction / mantissaScale)
     }
-  } else return binary16(bits)
+  } else return halfFloat(bits)
   binary32Bits[0] = bits >>> 0
   return binary32[0] ?? 0
 }

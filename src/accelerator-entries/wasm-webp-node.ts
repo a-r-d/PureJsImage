@@ -5,14 +5,12 @@ import {
   createWasmWebpAcceleratorWithLoaders,
   type WasmWebpAcceleratorOptions,
 } from '../accelerators/wasm/webp.ts'
+import { cachedWasmInstances } from './wasm-loader.ts'
 
 const wasmUrl = new URL('./webp-codec.wasm', import.meta.url)
 const simdWasmUrl = new URL('./webp-codec-simd.wasm', import.meta.url)
 
-const loadInstance = async (url: URL): Promise<WebAssembly.Instance> => {
-  const result = await WebAssembly.instantiate(await readFile(url))
-  return result.instance
-}
+const loadInstance = cachedWasmInstances((url) => readFile(url))
 
 export type { WasmWebpAcceleratorOptions } from '../accelerators/wasm/webp.ts'
 

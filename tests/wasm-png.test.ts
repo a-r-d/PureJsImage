@@ -437,6 +437,12 @@ it('preserves every IDAT boundary for tiny images, short rows and wide output pa
     ['rgba8', 400, 83, 1],
     ['rgba8', 400, 84, 1],
     ['rgba8', 400, 99, 1],
+    // RGB filtered rows immediately below and above the 2 KiB short-row limit.
+    ['rgb8', 682, 97, 1],
+    ['rgb8', 683, 97, 1],
+    // 32-row filtered bands immediately below and exactly at the 128 KiB page threshold.
+    ['rgb8', 1364, 96, 32],
+    ['rgb8', 1365, 96, 32],
     ['rgba8', 1204, 97, 32],
     ['rgb8', 2400, 65, 16],
   ] as const) {

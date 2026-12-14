@@ -6,6 +6,7 @@ import {
   unsupportedFormat,
   unsupportedOperation,
 } from '../../errors.ts'
+import { halfFloat } from '../../float16.ts'
 import type { ScientificAxisCoordinates } from '../dataset.ts'
 import {
   hdf5FloatAttributeValue,
@@ -158,15 +159,6 @@ const dimensionIndex = (name: string): number | undefined => {
   if (match === null) return undefined
   const value = Number(match[1])
   return Number.isSafeInteger(value) ? value : undefined
-}
-
-const halfFloat = (bits: number): number => {
-  const sign = (bits & 0x8000) === 0 ? 1 : -1
-  const exponent = (bits >>> 10) & 0x1f
-  const fraction = bits & 0x03ff
-  if (exponent === 0) return sign * 2 ** -14 * (fraction / 1024)
-  if (exponent === 0x1f) return fraction === 0 ? sign * Number.POSITIVE_INFINITY : Number.NaN
-  return sign * 2 ** (exponent - 15) * (1 + fraction / 1024)
 }
 
 const unsignedInteger = (

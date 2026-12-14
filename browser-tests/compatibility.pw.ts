@@ -36,6 +36,10 @@ test('opens a DICOM Part 10 File in Chromium and returns stored samples', async 
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.dicomReaderFileSmoke())
   expect(result.outputBytes).toBe(16)
   expect(result.detail).toContain('in-memory File')
+  const implicit = await page.evaluate(() =>
+    window.pureJsImageBrowserTests.dicomReaderFileSmoke('implicit-vr-le'),
+  )
+  expect(implicit).toEqual(result)
 })
 
 test('decodes JPEG Lossless SV1 DICOM fragments in Chromium', async ({ page }) => {
@@ -690,12 +694,21 @@ test('decodes and composes a cropped-edge AVIF image grid', async ({ page }) => 
   expect(result.detail).toContain('pinned portable RGBA output')
 })
 
-test('decodes a Sharp/libaom quantization-matrix AVIF', async ({ page }) => {
-  await harness(page)
-  const result = await page.evaluate(() => window.pureJsImageBrowserTests.avifQuantizationMatrix())
-  expect(result.outputBytes).toBeGreaterThan(100)
-  expect(result.detail).toContain('matched Chromium')
-})
+for (const variant of ['default', 'without Uint8Array.fromBase64']) {
+  test(`decodes a Sharp/libaom quantization-matrix AVIF (${variant})`, async ({ page }) => {
+    if (variant === 'without Uint8Array.fromBase64') {
+      await page.addInitScript(() => {
+        Object.defineProperty(Uint8Array, 'fromBase64', { value: undefined })
+      })
+    }
+    await harness(page)
+    const result = await page.evaluate(() =>
+      window.pureJsImageBrowserTests.avifQuantizationMatrix(),
+    )
+    expect(result.outputBytes).toBeGreaterThan(100)
+    expect(result.detail).toContain('matched Chromium')
+  })
+}
 
 test('decodes an 8-bit monochrome AVIF', async ({ page }) => {
   await harness(page)

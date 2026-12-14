@@ -533,6 +533,48 @@ describe('Rust/WASM WebP accelerator', { timeout: 30_000 }, () => {
     },
   )
 
+  it.each(artifacts)(
+    'refreshes $kind inverse row views across growth, VP8 writes and changing image widths',
+    async ({ kind, url }) => {
+      const instance = await instantiateArtifact(url)
+      const memory = instance.exports.memory
+      if (!(memory instanceof WebAssembly.Memory)) throw new Error('Missing WebP WASM memory')
+      const load = async () => instance
+      let fusedRows = 0
+      let lossyRows = 0
+      const accelerated = createWasmWebpAcceleratorWithLoaders(
+        kind === 'simd' ? { simdDecoder: load } : { decoder: load },
+        { minimumPixels: 1 },
+        {
+          kernelOperation(operation, succeeded) {
+            if (succeeded && operation === 'vp8l-inverse-row') fusedRows++
+            if (succeeded && operation === 'vp8-row') lossyRows++
+          },
+        },
+      ).accelerate(webpCodec)
+      const tux = await readFile(losslessFixtureUrl)
+      const wider = await sharp(tux)
+        .resize(400, 301, { fit: 'fill' })
+        .webp({ lossless: true })
+        .toBuffer()
+      const lossy = await readFile(simpleFilterFixtureUrl)
+      const expected = Buffer.from(await decode(webpCodec, tux))
+      expect(expected.equals(await decode(accelerated, tux))).toBe(true)
+      memory.grow(1)
+      expect(expected.equals(await decode(accelerated, tux))).toBe(true)
+      expect(
+        Buffer.from(await decode(webpCodec, lossy)).equals(await decode(accelerated, lossy)),
+      ).toBe(true)
+      expect(expected.equals(await decode(accelerated, tux))).toBe(true)
+      expect(
+        Buffer.from(await decode(webpCodec, wider)).equals(await decode(accelerated, wider)),
+      ).toBe(true)
+      expect(expected.equals(await decode(accelerated, tux))).toBe(true)
+      expect(fusedRows).toBe(4 * 395 + 301)
+      expect(lossyRows).toBeGreaterThan(0)
+    },
+  )
+
   for (const operation of [
     'webp_vp8_coefficients',
     'webp_predict_tile',

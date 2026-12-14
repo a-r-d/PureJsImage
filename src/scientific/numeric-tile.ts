@@ -2,6 +2,7 @@ import type { AbortOptions } from '../abort.ts'
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import type { EvidenceContext, EvidenceManagedLease } from '../evidence.ts'
+import { halfFloat } from '../float16.ts'
 import type { RasterBlock, RasterSampleType } from '../raster.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
@@ -121,14 +122,10 @@ const allocateArray = (sampleType: NumericSampleType, length: number): NumericAr
   return new Float64Array(length)
 }
 
-const halfFloat = (bits: number): number => {
-  const sign = (bits & 0x8000) === 0 ? 1 : -1
-  const exponent = (bits >>> 10) & 0x1f
-  const fraction = bits & 0x03ff
-  if (exponent === 0) return sign * 2 ** -14 * (fraction / 1024)
-  if (exponent === 0x1f) return fraction === 0 ? sign * Number.POSITIVE_INFINITY : Number.NaN
-  return sign * 2 ** (exponent - 15) * (1 + fraction / 1024)
-}
+type HalfView = DataView & { getFloat16(offset: number, littleEndian: boolean): number }
+
+const hasFloat16 = (view: DataView): view is HalfView =>
+  'getFloat16' in view && typeof view.getFloat16 === 'function'
 
 const preservedSampleType = (sampleType: RasterSampleType): NumericSampleType =>
   sampleType === 'float16' ? 'float32' : sampleType
@@ -376,6 +373,31 @@ const conversionStrides = (
         targetPixel: block.format.channels,
       }
 
+// Keep the contiguous 16-bit loops small enough to optimize on short tile reads.
+const expandHalfRow = (
+  view: HalfView,
+  source: number,
+  destination: Float32Array,
+  target: number,
+  samples: number,
+): void => {
+  for (let i = 0; i < samples; i++) {
+    const value = view.getFloat16(source + i * 2, false)
+    // Native reads can propagate NaN signs and payloads. Match the portable conversion.
+    destination[target + i] = Number.isNaN(value) ? Number.NaN : value
+  }
+}
+
+const copyUint16Row = (
+  view: DataView,
+  source: number,
+  destination: Uint16Array,
+  target: number,
+  samples: number,
+): void => {
+  for (let i = 0; i < samples; i++) destination[target + i] = view.getUint16(source + i * 2, false)
+}
+
 const convertPreservedSamples = (
   block: RasterBlock,
   planeStride: number,
@@ -389,6 +411,23 @@ const convertPreservedSamples = (
     sampleType === 'float16' ? 2 : numericSampleBytes(preservedSampleType(sampleType))
   const strides = conversionStrides(block, planeStride, bytesPerSample, planeStrideElements)
   const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+  if (!block.format.planar && destination.buffer !== view.buffer) {
+    const samples = block.width * block.format.channels
+    if (sampleType === 'float16' && destination instanceof Float32Array && hasFloat16(view)) {
+      for (let y = 0; y < block.height; y++) {
+        throwIfAborted(signal)
+        expandHalfRow(view, y * block.stride, destination, y * rowStrideElements, samples)
+      }
+      return
+    }
+    if (sampleType === 'uint16' && destination instanceof Uint16Array) {
+      for (let y = 0; y < block.height; y++) {
+        throwIfAborted(signal)
+        copyUint16Row(view, y * block.stride, destination, y * rowStrideElements, samples)
+      }
+      return
+    }
+  }
   for (let component = 0; component < block.format.channels; component += 1) {
     const sourceComponent = component * strides.sourceComponent
     const targetComponent = component * strides.targetComponent
@@ -773,13 +812,44 @@ class DatasetNumericTileSource implements NumericTileSource {
   async *readNumericTiles(request: Readonly<NumericTileReadRequest>): AsyncGenerator<NumericTile> {
     const { targetSampleType, ...planeRequest } = request
     throwIfAborted(request.signal)
+    // Reuse one released, tightly packed conversion buffer within this read.
+    // Leave caller allocation, evidence accounting and zero-copy views alone.
+    let reusable: NumericArray | undefined
     for await (const block of this.#dataset.readPlane(planeRequest)) {
-      yield rasterBlockToNumericTile(block, {
+      let released = false
+      let allocator = this.#allocator
+      if (
+        !allocator &&
+        !this.#evidence &&
+        targetSampleType === undefined &&
+        (block.format.sampleType === 'float16' ||
+          (nativeLittleEndian && block.format.sampleType === 'uint16')) &&
+        !block.format.planar &&
+        block.stride === block.width * block.format.channels * 2
+      ) {
+        allocator = {
+          allocate({ sampleType, minimumElements }) {
+            const data =
+              reusable?.length === minimumElements && arraySampleType(reusable) === sampleType
+                ? reusable
+                : allocateArray(sampleType, minimumElements)
+            return {
+              data,
+              release: () => {
+                released = true
+              },
+            }
+          },
+        }
+      }
+      const tile = rasterBlockToNumericTile(block, {
         ...(targetSampleType === undefined ? {} : { targetSampleType }),
-        ...(this.#allocator === undefined ? {} : { allocator: this.#allocator }),
+        ...(allocator === undefined ? {} : { allocator }),
         ...(request.signal === undefined ? {} : { signal: request.signal }),
         ...(this.#evidence === undefined ? {} : { evidence: this.#evidence }),
       })
+      yield tile
+      reusable = released ? tile.data : undefined
     }
   }
 }

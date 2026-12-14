@@ -231,31 +231,6 @@ const exactResponseBytes = async (
 const resolveOpenSignal = (options: Readonly<HttpRangeSourceOptions>): AbortSignal | undefined =>
   options.openSignal ?? options.signal
 
-const addCoverage = (
-  ranges: readonly CoverageRange[],
-  start: number,
-  end: number,
-): CoverageRange[] => {
-  if (end <= start) return [...ranges]
-  const next = [...ranges, { start, end }].sort((left, right) => left.start - right.start)
-  const merged: CoverageRange[] = []
-  for (const range of next) {
-    const last = merged.at(-1)
-    if (last === undefined || range.start > last.end) {
-      merged.push({ start: range.start, end: range.end })
-      continue
-    }
-    if (range.end > last.end) last.end = range.end
-  }
-  return merged
-}
-
-const coverageBytes = (ranges: readonly CoverageRange[]): number => {
-  let total = 0
-  for (const range of ranges) total += range.end - range.start
-  return total
-}
-
 export class HttpRangeSource implements ImageSource {
   readonly size: number
   readonly [stableSourceBuffers] = true
@@ -277,7 +252,8 @@ export class HttpRangeSource implements ImageSource {
   #adaptiveBlockBytes: number
   #previousReadEnd = -1
   #sequentialReads = 0
-  #covered: CoverageRange[] = []
+  readonly #covered: CoverageRange[] = []
+  #uniqueBytes = 0
   #cacheBytes = 0
   #requests = 0
   #transferBytes = 0
@@ -507,12 +483,11 @@ export class HttpRangeSource implements ImageSource {
   }
 
   get stats(): HttpRangeSourceStats {
-    const uniqueBytes = Math.min(this.size, coverageBytes(this.#covered))
     return Object.freeze({
       requests: this.#requests,
       bytesFetched: this.#transferBytes,
       transferBytes: this.#transferBytes,
-      uniqueBytes,
+      uniqueBytes: this.#uniqueBytes,
       cacheHits: this.#cacheHits,
       cacheBytes: this.#cacheBytes,
       coalescedConsumers: this.#coalescedConsumers,
@@ -557,10 +532,33 @@ export class HttpRangeSource implements ImageSource {
     return this.#identity
   }
 
-  #cover(start: number, end: number): void {
-    const clampedStart = Math.max(0, start)
-    const clampedEnd = Math.min(this.size, end)
-    this.#covered = addCoverage(this.#covered, clampedStart, clampedEnd)
+  // Sorted, disjoint half-open intervals. These survive LRU eviction so fetching
+  // a block again counts toward transfer bytes, but only new coverage adds to the union.
+  #cover(offset: number, limit: number): void {
+    let start = Math.max(0, offset)
+    let end = Math.min(this.size, limit)
+    if (end <= start) return
+    const ranges = this.#covered
+    let first = 0
+    let high = ranges.length
+    while (first < high) {
+      const mid = Math.floor((first + high) / 2)
+      const range = ranges[mid]
+      if (range && range.end < start) first = mid + 1
+      else high = mid
+    }
+    let after = first
+    while (after < ranges.length) {
+      const range = ranges[after]
+      if (!range || range.start > end) break
+      start = Math.min(start, range.start)
+      end = Math.max(end, range.end)
+      this.#uniqueBytes -= range.end - range.start
+      after++
+    }
+    this.#uniqueBytes += end - start
+    if (first === ranges.length) ranges.push({ start, end })
+    else ranges.splice(first, after - first, { start, end })
   }
 
   #recordAbortedConsumer(signal: AbortSignal | undefined): void {

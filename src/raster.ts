@@ -1,6 +1,7 @@
 import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
 import { invalidInput } from './errors.ts'
+import { halfFloat } from './float16.ts'
 import type { PixelBlock } from './pixel.ts'
 
 export type RasterSampleType =
@@ -69,15 +70,6 @@ export const rasterSampleBytes = (sampleType: RasterSampleType): 1 | 2 | 4 | 8 =
     return 4
   }
   return 8
-}
-
-const halfFloat = (bits: number): number => {
-  const sign = (bits & 0x8000) === 0 ? 1 : -1
-  const exponent = (bits >>> 10) & 0x1f
-  const fraction = bits & 0x03ff
-  if (exponent === 0) return sign * 2 ** -14 * (fraction / 1024)
-  if (exponent === 0x1f) return fraction === 0 ? sign * Number.POSITIVE_INFINITY : Number.NaN
-  return sign * 2 ** (exponent - 15) * (1 + fraction / 1024)
 }
 
 const readSample = (

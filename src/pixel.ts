@@ -2,6 +2,7 @@ import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { invalidInput } from './errors.ts'
+import { halfFloat } from './float16.ts'
 
 export type PixelFormat =
   | 'gray8'
@@ -187,15 +188,6 @@ interface NumericFormat {
   readonly channels: 1 | 3 | 4
   readonly bytesPerSample: 1 | 2 | 4 | 8
   readonly read: (data: Uint8Array, view: DataView, offset: number) => number
-}
-
-const halfFloat = (bits: number): number => {
-  const sign = (bits & 0x8000) === 0 ? 1 : -1
-  const exponent = (bits >>> 10) & 0x1f
-  const fraction = bits & 0x03ff
-  if (exponent === 0) return sign * 2 ** -14 * (fraction / 1024)
-  if (exponent === 0x1f) return fraction === 0 ? sign * Number.POSITIVE_INFINITY : Number.NaN
-  return sign * 2 ** (exponent - 15) * (1 + fraction / 1024)
 }
 
 const numericFormat = (format: PixelFormat): NumericFormat | undefined => {

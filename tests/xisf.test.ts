@@ -7,6 +7,7 @@ import { getScientificDatasetIdentity, ScientificReaderRegistry } from '../src/s
 import { createXisfReader, xisfReader } from '../src/scientific/readers/xisf.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
+import { checkReleasedBlocks } from './helpers/released-blocks.ts'
 
 const fixture = (name: string) => Uint8Array.from(readFileSync(`tests/fixtures/xisf/${name}.xisf`))
 const resource = (source: ImageSource) => ({ primary: { id: 'image', name: 'sky.xisf', source } })
@@ -37,6 +38,15 @@ const read = async (
 }
 
 describe('XISF scientific reader', () => {
+  it('keeps held blocks intact during reuse and a short final block', async () => {
+    const file = makeFile(
+      '<Image geometry="1:129:1" sampleFormat="UInt8" location="attachment:1024:129"/>',
+      Uint8Array.from({ length: 129 }, (_, i) => i),
+    )
+    const dataset = await (await open(file)).openDataset('image-0')
+    await checkReleasedBlocks(dataset.readPlane(request))
+  })
+
   // Written and read back using Python xisf 1.0.1 XISF.write(..., codec=..., shuffle=True).
   // Each 32x8 RGB channel contains its sample index plus 1000 times the channel index.
   // Floating point samples were divided by 32 then shifted by -10 (including outside bounds).

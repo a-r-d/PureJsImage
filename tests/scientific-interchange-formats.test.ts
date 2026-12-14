@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { rasterSampleBytes } from '../src/raster.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
+import { scientificDatasetToNumericTileSource } from '../src/scientific/numeric-tile.ts'
 import { blockfileReader, createBlockfileReader } from '../src/scientific/readers/blockfile.ts'
 import { createEbsdTextReader, ebsdTextReader } from '../src/scientific/readers/ebsd-text.ts'
 import { emsaReader } from '../src/scientific/readers/emsa.ts'
@@ -19,6 +20,7 @@ import type {
   ScientificResource,
 } from '../src/scientific/reader.ts'
 import { MemorySource, type ImageSource, type ImageSourceReadOptions } from '../src/source.ts'
+import { checkReleasedBlocks } from './helpers/released-blocks.ts'
 
 class TrackingSource implements ImageSource {
   readonly size: number
@@ -131,8 +133,9 @@ const npy = (
   shape: readonly number[],
   values: readonly number[],
   fortranOrder = false,
+  dtype: 'u2' | 'f2' = 'u2',
 ): Uint8Array<ArrayBuffer> => {
-  const dictionary = `{'descr': '<u2', 'fortran_order': ${fortranOrder ? 'True' : 'False'}, 'shape': (${shape.join(', ')},), }`
+  const dictionary = `{'descr': '<${dtype}', 'fortran_order': ${fortranOrder ? 'True' : 'False'}, 'shape': (${shape.join(', ')},), }`
   const padding = (64 - ((10 + dictionary.length + 1) % 64)) % 64
   const header = text(`${dictionary}${' '.repeat(padding)}\n`)
   const output = new Uint8Array(10 + header.byteLength + values.length * 2)
@@ -258,6 +261,21 @@ const mib = (): Uint8Array<ArrayBuffer> => {
 }
 
 describe('Milestone H interchange and detector readers', () => {
+  it.each(['u2', 'f2'] as const)('reuses only released NPY %s blocks and tiles', async (dtype) => {
+    const values = Array.from({ length: 18 }, (_, i) => 0x3c00 + i)
+    const reader = createNpyReader({ limits: { rowsPerBlock: 2 } })
+    const dataset = await openDataset(
+      reader,
+      context('array.npy', npy([9, 2], values, false, dtype)),
+    )
+    const selection = { displayAxes: ['axis1', 'axis0'], fixedIndices: [] } as const
+    await checkReleasedBlocks(dataset.readPlane(selection))
+    const source = scientificDatasetToNumericTileSource(dataset)
+    await checkReleasedBlocks(source.readNumericTiles(selection))
+    const expected = dtype === 'u2' ? values : values.map((_, i) => 1 + i / 1024)
+    await expect(planeValues(dataset)).resolves.toEqual(expected)
+  })
+
   it('reads C-order and Fortran-order NPY arrays without inventing axis semantics', async () => {
     const c = await openDataset(npyReader, context('array.npy', npy([2, 3], [1, 2, 3, 4, 5, 6])))
     expect(c.descriptor.axes.map(({ id, length, kind }) => ({ id, length, kind }))).toEqual([

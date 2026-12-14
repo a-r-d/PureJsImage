@@ -7,6 +7,14 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 14, [Node 26 follow-up](#node-26-follow-up-december-14-2026).
+  Keep progressive JPEG crop planning, qualified PNG buffering, compiled PNG
+  and WebP module reuse, WebP row views, incremental HTTP coverage, lazy DICOM
+  entries, single-pass dataset statistics and the XISF memory cutoff.
+  Revert JPEG module sharing after a repeated slowdown following a burst.
+
+- December 14, [Node 26 experiments](#node-26-experiments-december-14-2026). Faster half-float and uint16 rows, reuse of released blocks and tiles, native inline XISF decoding and lazy AV1 matrix decoding. No WASM binary or flag change.
+
 - December 13, BMP-001. Reusing released 24-bit BMP blocks reduced peak
   RSS by 27 MiB on a 12 MP resize to JPEG.
 
@@ -17200,3 +17208,783 @@ files in all 200 comparisons. In `parity.ts`, use widths 3, 17, 128, 513,
 2049 and heights 31, 32, 33, 64, 99. Re-encode seeded RGBA input at
 PNG compression levels 0, 1, 6 and 9. Write BMPs with and without alpha,
 then compare their PNG output at original size and after resizing.
+
+## Node 26 experiments, December 14, 2026
+
+Base `46c9de72`, Linux x64 i7-10700, Node 26.15.0 unless specified. All
+times UTC. Paths below are relative to `.tmp/hillclimb/node26/` and are
+local artifacts. See the [runbook](../docs/node-26-improvements.md) for
+the workloads, build commands and exact compatibility rules. Times are
+median ms with MAD in parentheses. Negative paired deltas mean faster.
+No hosted or managed Lambda timings.
+
+### N26-01 to N26-08, sample reads, speed
+
+05:21–05:29. In `src/scientific/numeric-tile.ts`, the old half expansion
+accounted for 457 CPU samples on NPY, compared with 141 in the enclosing
+conversion loop (`compiled/profile/base.cpuprofile`). The existing scaling
+suite has neither an inline XISF workload nor this NPY-to-tile workflow.
+Use `benchmark/scientific/run-sample-decode.ts` with the shared trial path
+and `compareHillclimbTrials` defaults. Each directory contains paired
+`v<node>-<workload>[-cold]-<pairs>.json` reports. Speed candidates combined
+with the preceding changes unless identified as alternatives. All input,
+output, shape, read, byte and block gates matched, including controls.
+
+- **N26-01, 05:21–05:24, sample.** Native half reads with normalized NaNs,
+  shared shift arithmetic and native XISF bytes. Seven pairs using the TS
+  loader. Half 46.51 (2.07) to 25.20 (4.98), paired −40.05%, inconclusive.
+  Hex 52.93 (1.23) to 7.52 (0.28), −85.82%. Base64 peak rose 6.35%.
+  Reject the combination and measure compiled JS to remove loader overhead.
+- **N26-02, 05:24–05:25, compiled.** Fifteen pairs. Half 42.16 (0.80)
+  to 25.97 (1.40), −39.38%. Node 22 without native support 66.28 (0.21)
+  to 12.58 (0.09), −81.02%. Node 24 peak grew 102.83 to 127.86 MiB.
+  Hex 49.70 (0.31) to 7.21 (0.13), −85.47%. Base64 5.68 (0.07) to
+  2.80 (0.07), −51.69%, but peak grew 80.82 to 87.82 MiB. Uint16
+  17.32 (0.36) to 18.77 (0.62), +10.89%. Reject unchanged. Observe
+  retained arrays with five back-to-back warmups and separate the first read.
+- **N26-03, 05:25, compiled/alternate.** Seven pairs. Shift arithmetic alone
+  still increased Node 24 peak by 22.73%. Filling a preallocated base64
+  destination took 2.71 (0.05) vs 6.21 (0.34), −53.76%, with the same
+  87.82 MiB peak. Drop both alternatives. The arithmetic remains useful
+  for portable readers. No 256 KiB table. Repeated reads in
+  `compiled/batches/` showed that collection timing changed peak residency.
+- **N26-04, 05:26, reuse.** Reuse explicitly released canonical blocks in
+  `readers/interchange-shared.ts`. Seven pairs. Node 24 half 35.33 (0.40)
+  to 19.98 (0.88), −44.09%, but peak still 117.91 vs 103.36 MiB.
+  Node 26 half 42.78 (0.62) to 25.80 (0.88), −39.53%. Insufficient alone.
+- **N26-05, 05:26–05:27, tiles.** Also recycle tightly packed released
+  numeric tiles without a caller allocator or evidence collector. Reuse
+  released XISF blocks in `readers/xisf.ts`. Seven pairs. Node 24 half peak
+  fell from 102.89 to 98.46 MiB. Node 26 base64 peak now 82.92 vs 80.62 MiB.
+  Uint16 still slower at 17.44 (0.39) to 18.57 (0.23), +7.84%. Keep
+  investigating conversion before accepting the stack.
+- **N26-06, 05:27, row.** Split contiguous half and uint16 row loops
+  from the large dispatcher. Seven pairs. Half 42.93 (0.62) to 6.09 (0.31),
+  −85.95%, peak 117.59 to 91.27 MiB. Uint16 17.22 (0.23) to 3.66 (0.18),
+  −79.06%, noisy base. Confirm with more pairs.
+- **N26-07, 05:28, stride.** Replace contiguous loops with helpers using
+  generic strides. Half 41.64 (0.58) to 24.65 (0.59), −40.80%. Uint16
+  17.26 (0.10) to 7.69 (0.11), −55.04%. Slower than N26-06. Drop.
+- **N26-08, 05:28–05:29, retained.** Guard aliasing and retain N26-06.
+  Final compiled SHA-256 prefixes for numeric-tile, interchange-shared,
+  xisf, xisf-block and float16 are 97966b0a, 175cdf21, b9d50887, 455776a1
+  and 4995643f. Fifteen pairs each. Node 26 uint16 initially had 12.49%
+  candidate CV, then passed a 21-pair repeat. Each reported candidate won
+  every timing pair. Material overall. Keep the 2.10 MiB repeated base64
+  peak increase visible. The first read used 1.07 MiB less.
+
+| Node, workload | Base (MAD) | Candidate (MAD) | IQR base / candidate | CV % base / candidate | Paired delta | Candidate Msamples/s | Peak MiB base / candidate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 22 half | 66.17 (0.15) | 12.04 (0.79) | 0.58 / 1.30 | 0.65 / 6.16 | −81.79% | 87 | 94.38 / 82.01 |
+| 24 half | 35.37 (0.28) | 6.07 (0.08) | 0.87 / 0.20 | 3.90 / 5.89 | −82.76% | 173 | 102.68 / 96.58 |
+| 26 half | 41.56 (0.79) | 6.14 (0.34) | 2.09 / 0.88 | 2.82 / 8.81 | −85.71% | 171 | 118.21 / 91.54 |
+| 22 uint16 | 7.30 (0.04) | 3.91 (0.02) | 0.17 / 0.03 | 4.50 / 1.04 | −46.38% | 268 | 87.89 / 72.68 |
+| 24 uint16 | 14.05 (0.20) | 3.74 (0.05) | 1.07 / 0.09 | 7.56 / 4.63 | −73.29% | 281 | 103.43 / 84.47 |
+| 26 uint16 | 17.30 (0.31) | 3.68 (0.06) | 0.68 / 0.11 | 3.75 / 2.56 | −78.65% | 285 | 91.61 / 79.24 |
+| 26 base64 | 5.63 (0.05) | 2.65 (0.04) | 0.10 / 0.06 | 1.69 / 1.89 | −52.33% | 395 | 80.80 / 82.90 |
+| 26 hex | 50.20 (0.41) | 8.82 (0.12) | 0.76 / 0.22 | 6.23 / 3.07 | −82.48% | 119 | 90.80 / 88.36 |
+| 26 half cold | 40.25 (0.29) | 12.17 (0.15) | 0.52 / 0.40 | 1.98 / 7.64 | −69.87% | 86 | 73.10 / 70.16 |
+| 26 base64 cold | 10.70 (0.16) | 7.57 (0.06) | 0.29 / 0.11 | 1.78 / 1.02 | −29.04% | 138 | 67.16 / 66.09 |
+| 26 hex cold | 56.17 (0.52) | 12.42 (0.15) | 1.06 / 0.24 | 1.96 / 1.65 | −77.98% | 84 | 71.01 / 67.99 |
+
+### N26-09, 05:21–05:23, cold table decoding
+
+21 alternating pairs per round. `tables/notes.md` and `tables/{run,confirm,repeat,pinned,final}.log`.
+Native base64 in `src/codecs/vp8-tables.ts` was neutral on WebP Fire,
+51.52 (0.74) to 51.53 (0.82) including import. Dropped. AVIF q50 62.78
+(0.73) to 60.38 (0.80), paired −3.65%. Three confirmation runs were
+noisy. In the last repeat on CPUs 4–7 and 12–15, `src/codecs/av1-qmatrix.ts`
+(ca91298e) took 66.07 (2.88) vs 67.45 (3.19) for q50 and 63.14 (2.53)
+vs 64.62 (1.22) for q80. Only 12/21 timing wins for each. Peak RSS fell
+76.81 to 75.00 MiB on q50 (21/21) and 76.68 to 75.08 MiB on q80 (20/21).
+Exact SHA-256 for the Sharp 256 × 192 decoded pixels and all matrices.
+Keep the lazy guard for promising memory savings only.
+
+### N26-10, 05:21–05:23, WASM memory and SIMD controls
+
+No production changes. See `memory/{profile,sequence,copies,timing,repeat}.jsonl`
+and `simd/reproduce.md`. The WebP and AVIF modules lack a memory maximum,
+so converting to resizable buffers throws. Capped test copies with a 224-page
+ceiling saved zero view constructions (6,918 WebP, 86 AVIF) and zero measured
+set/slice copies. Seven alternating pairs for stock vs resizable. AVIF fox
+55.01 (1.43) to 53.60 (1.07), −2.58%, 6/7. Baby 17.54 (0.66) to 18.09
+(0.76), +3.55%, 2/7. WebP portrait 62.18 (1.59) to 61.66 (0.75), −1.25%,
+4/7. Noisy Rose repeated at 7.71 (0.15) to 7.72 (0.15), +0.18%, 10/21.
+Paired RSS within 1%. AVIF pre-growth raised the high-water mark from 1,536
+to 2,432 KiB. Reject. Pixel hashes matched even when growth was denied.
+
+On the RGB and RGBA resize controls, none of the 20 indirect call sites
+ran. Disabling speculative inlining changed warm paired time by +0.50%
+and +0.51% (3/7 and 2/7 wins). Revectorizing AVIF emitted 740 lines with
+YMM registers for function 56, including 246 with stack references. Fox
+and baby paired times changed +3.15% and +9.85% initially. A longer warmup
+gave 54.33 (2.86) to 52.67 (0.84), −0.81%, 4/7 and 17.29 (0.68) to 18.16
+(0.59), +3.46%, 3/7. Repeat CV reached 18.6%. All 96 process hashes matched
+JS. Inconclusive. Keep default V8 settings and exact arithmetic.
+
+### N26-11, 05:21–05:23, default JPEG thumbnail controls
+
+`jsprofile/experiments.md`, `stock.jsonl`, `group1.jsonl` and `unroll1.jsonl`.
+Tundra 4000 × 3000 to 1200 × 900 Q80, seven isolated trials on each runtime.
+Second job after collection on Node 22/24/26 took 401.68 (22.59), 360.11
+(19.26), 359.54 (20.28). Shared host. JPEG input and decode consumed 50.6%
+of CPU samples on Node 26 and resize 25%. In `src/resize.ts`, grouping four
+vertical RGB taps (e2f052ced8f7) took 358.64 (10.35) to 374.66 (15.06),
+paired −0.95%, 4/7, first job +10.74%, noisy. Horizontal unrolling
+(5aa7875fcf64) took 345.55 (10.66) to 350.95 (5.12), paired +2.92%, 2/7.
+Output hashes and size matched (347,633 bytes). Drop both.
+
+### N26-12, 05:34, half writer correctness
+
+`src/scientific/samples.ts` rounds to float32 before half conversion.
+For each positive half pattern from 0 through 0x7bff, compare the midpoint
+to the next value and the midpoint scaled by 1 ± 2⁻³². On Node 26 direct
+`DataView.setFloat16` differed in 31,743 of 95,232 probes. For example,
+1 + 2⁻¹¹ + 2⁻³⁰ produced 0x3c01 instead of 0x3c00. Rounding through
+`Math.fround` first matched these probes. Reject direct writes. No timing or
+production change. NaN payload handling remains a separate gate.
+
+## Node 26 follow-up, December 14, 2026
+
+Base `46c9de72`, with the first Node 26 changes retained for incremental
+trials. Linux x64 i7-10700, Node 26.15.0 unless specified. All times UTC.
+Artifacts starting with `r2` are below `.tmp/hillclimb/node26/`. Comparison
+directories with a timestamp are below `.tmp/hillclimb/`. Parallel screens
+on this machine are provisional. Use the confirmation runs for decisions.
+No cloud measurements.
+
+### Native compression and explicit threads
+
+- N26-Z1, 05:57. D4, `src/compression/zstd/decode.ts`, feasibility only.
+  Use the multi-block entropy fixture and `npm run bench:zstd -- --runs 15
+  --warmups 5 --output .tmp/hillclimb/node26/r2/portable-zstd.json`. The
+  portable median was 4.73 ms for 350,726 verified bytes. In the separate
+  diagnostic `node --expose-gc .tmp/hillclimb/node26/r2/zstd.ts`, portable
+  and native synchronous decode took 4.60/0.65, 4.56/0.55 and 5.23/0.55 ms
+  on Node 22.21.1, 24.22.1 and 26.15.0. These same-process medians do not
+  measure an image workflow. Reject direct substitution on correctness.
+  Node 22 returned all the bytes even after removing the last checksum
+  byte. Two concatenated three-byte frames returned just three bytes.
+  `rejectGarbageAfterEnd` did not fix either on this build. Newer versions
+  passed those controls and needed the option to reject trailing junk.
+  An output cap alone also cannot enforce the exact requested length or
+  preserve structured errors. Keep portable validation. See `r2/zstd.log`.
+- N26-T1, 05:58–05:59. D7, no source change. `bash .tmp/hillclimb/node26/r2/threads.sh`
+  runs the compiled retained stack with and without `threads: 4` on the Fox
+  AVIF to level-6 PNG workload. One warmup, last-resort collection, then a
+  measured full read and write in each fresh process. Reopen with pngjs
+  after timing and compare SHA-256 of all RGBA bytes. The busy control
+  keeps four other libuv jobs deflating the first MiB of the noise fixture.
+  Seven alternating pairs on CPUs 0–3 with four pool slots. Default to
+  threaded warm wall 612.09 (59.56 MAD) to 522.82 (37.03) ms, paired
+  −10.10%, 7/7 wins. Peak 117.87 to 120.69 MiB. With competing work,
+  1061.19 (67.55) to 626.21 (39.87) ms, paired −40.67%, 7/7, peak
+  151.50 to 143.69 MiB. Both timing comparisons inconclusive under
+  load (CV 20.72/10.74% and 10.58/6.38%). Identical pixels, encoded
+  bytes 1,295,436 vs 1,294,619 as expected between existing engines.
+  With CPU affinity restricted to one CPU or UV_THREADPOOL_SIZE=1,
+  two pairs each, no parallel encoder was selected. The 257×193 PNG
+  first job also stayed sequential in seven pairs, 54.62 (3.62) vs
+  56.69 (5.61) ms, paired +1.40%, 3/7, peak 80.55 vs 81.17 MiB.
+  Every fallback matched exact sequential bytes. Keep the opt-in and
+  existing caps. See `r2/parallel.jsonl` and `r2/summary.ts`.
+- N26-Q1, 05:58. First cumulative JPEG to PNG screen, 15 pairs with
+  active contention. 245.07 (21.40) to 213.12 (15.16) ms, paired
+  −8.37%, 11/15, peak +0.96%. Identical bytes. Inconclusive at 15.22%
+  base CV. Rerun on an isolated CPU pair. `2026-12-14T05-58-22-903Z`.
+
+### JPEG on Node 26, December 14, 2026
+
+Base `46c9de72` plus the retained first Node 26 edits. Source and fixture
+hashes in `.tmp/hillclimb/node26/r2-jpeg/sha.txt`. Local i7-10700, Node
+26.15.0, CPU 2,10, one child at a time. Target speed for Tundra JPEG
+4000×3000 → 1200×900 quality 80 and progressive Tundra crop at 787,617,
+2400×1600 → 600×400 quality 80. The crop is a separate diagnostic. Each
+pair alternates fresh processes from one path. Measure the second job after
+a last-resort GC, including decode and encode, then hash all bytes. Peak
+RSS includes warmup. Reproduce within the artifact directory with
+`bash prepare.sh J1 && bash pair.sh J1 crop 7 J1/repeat`. Report median ms
+(MAD), paired median, wins, absolute peak MiB and exact SHA-256 parity.
+
+- N26-J1, 05:56 UTC. Five jobs under `node --expose-gc --cpu-prof --cpu-prof-interval=250 run.ts crop control 5` gave 1,904/9,951 samples in
+  inverseDct and 1,811 in decodeProgressiveAcRefinement. In src/executor.ts
+  pass the full resolution crop directly to the coefficient renderer. Trial
+  30a7f3e93f62, 638.85 (13.61) → 438.03 (4.76), −31.51%, 7/7. Peak
+  142.19 → 130.79, −7.82%. First job 723.77 → 538.73. Identical output
+  e45325c2c96267ff, 82,447 B. Material screen, superseded to preserve the
+  full-frame WASM render path. Artifact `J1/crop.jsonl`.
+- N26-J2, 05:58 UTC. Pass an optional internal crop hint only from the
+  TypeScript parser in src/codecs/jpeg-baseline.ts via src/decode-scale.ts
+  to src/executor.ts. The accelerator retains its existing whole-frame
+  reconstruction and the fallback parser can use the region. Against the
+  same base, 731.58 (30.43) → 515.37 (26.31), −30.87%, 7/7. Peak
+  140.63 → 131.09, −6.62%. First job 816.10 → 624.37. Same hash and size.
+  Material, pending compatibility gates. Artifact `J2/crop.jsonl`.
+- N26-J3, 05:58 UTC. Baseline profile `base.cpuprofile` found 302
+  readAcPrefix, 278 refill and 208 readBits self samples of 6155.
+  In src/codecs/jpeg-source.ts skip the bit-copy loop on fully buffered
+  reads. Candidate 319bc1b8db26. 398.83 (12.60) → 409.40 (5.02), +2.65%,
+  2/7. Peak 106.44 → 108.91, +2.59%. Exact 87c14ea2f5f980bd, 347,633 B.
+  Neutral, discarded. Artifact `J3/base.jsonl`.
+- N26-J4, 05:59 UTC. After a failed Huffman prefix lookup, reuse eight
+  buffered bits to start at code length nine in src/codecs/jpeg-baseline.ts.
+  Candidate cec3beb1cac6. 647.48 (131.59) → 709.11 (170.81), +5.92%, 3/7.
+  Peak 106.66 → 107.52, paired −1.40%. Exact N26-J3 output. Inconclusive
+  due to 28.32/30.75% CV. Discarded. Artifact `J4/base.jsonl`.
+
+Retain N26-J2 with a local named region guard. No change to progressive
+coefficient allocation, scan validation or public decoder capabilities.
+Tests verify full-resolution chroma, odd crops, restart intervals, a
+single corner pixel, quarter-turn resize, truncated entropy and the whole
+WASM frame. Five passed on each of Node 22, 24 and 26, plus 170 JPEG,
+WASM and evidence checks on Node 26. Recheck the final guard from
+`.tmp/hillclimb/node26/r2-jpeg` with
+`bash pair.sh final crop 15 final/confirm` on an idle machine. For the
+original baseline attempts replace J1 and crop with J3 or J4 and base.
+
+### N26-C1, 05:55–05:59 UTC, WebP row views (C8)
+
+Speed screen against `46c9de72` on Node 26.15.0, Linux x64, CPU siblings
+7/15. Files below live in `.tmp/hillclimb/node26/r2-simd/`. The 4000 × 3000
+lossless gradient used 3,000 `webp_vp8l_inverse_row` calls, 17,999 WASM
+views and 192,176,000 bytes of typed-array copies. Reusing four views in
+`src/accelerators/wasm/webp.ts` reduced view creation to four. Calls,
+copies and linear memory (256 KiB) stayed fixed. See `profiles.jsonl`
+and `views.patch`. JS, scalar and SIMD pixel hashes matched Tux, Rose
+and the gradient.
+
+Seven alternating process pairs. Median warm ms (MAD), paired time delta,
+candidate wins and paired peak RSS change. The process peak includes warmup.
+
+| Input | Stock | Views | Delta | Wins | RSS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tux | 11.23 (0.33) | 10.42 (1.09) | +0.37% | 3/7 | −1.41% |
+| Rose | 6.84 (0.10) | 6.68 (0.11) | −2.04% | 5/7 | +0.77% |
+| Gradient | 115.39 (3.07) | 110.58 (2.12) | −7.29% | 7/7 | +2.47% |
+
+The gradient control had 27% CV. In a second screen, 21 alternating warm
+pairs within a process gave 241.94 (6.91) to 240.51 (9.66), −0.39%, 11/21.
+Tux and Rose changed −6.89% and −8.47% with stock CV above 20%.
+See `view-pairs.jsonl`, `views-interleave.jsonl` and `warm.txt`.
+
+### N26-C2, 05:57–05:58 UTC, predictor ownership (C8)
+
+Also skip the previous-row upload when the same predictor still owns
+scratch. `owner-profiles.jsonl` records 47,984,000 fewer incoming bytes per
+gradient and matching SIMD hashes. A shorter seven-pair screen under
+increased host load gave 244.84 (10.73) to 253.63 (15.58), paired −5.04%,
+4/7, RSS +3.67%. Tux changed −3.50%, 4/7 and Rose +5.68%, 2/7.
+In 21 warm pairs the gradient gave 266.64 (4.25) to 263.91 (8.39),
+−1.41%, 14/21. Inconclusive. Drop the ownership check. It extends the
+lifetime of predictor data and depends on all scratch writers invalidating
+the owner. See `owner-pairs.jsonl` and `owner-interleave.jsonl`.
+
+### N26-C3, 05:58 UTC, AVIF CDEF and ABI checks (C5, C6, C10)
+
+Profile only. Five CDEF band calls took a median 10.81 ms in a 41.96 ms
+instrumented baby CRF30 decode including SHA-256 (nine warm jobs).
+All hashes matched the fixture. The four bit selects in function 37
+follow signed shifts by 15. All 65,536 differences and eight bounded
+magnitudes matched whole-lane selection in `mask.ts`. This proves mask
+equivalence only. The exact SIMD128 path already processes adjacent
+pixels and handles edges. Leave relaxed instructions and further unrolling
+for a separate forced-artifact experiment on x64 and arm64. The profiled
+AVIF and WebP memories reached only 1,245,184 and 327,680 bytes. The
+modules each use one wasm32 memory and import no asynchronous services.
+No measured reason for memory64, multiple memories, Promise Integration
+or branch hints. No flag, ABI or binary changes. See `cdef.jsonl`,
+`cdef37.wat`, `cdef37.txt` and `c10.txt`.
+
+### N26-C4, 05:59–06:03 UTC, confirmation of N26-C1
+
+Fifteen alternating process pairs per small lossless fixture, ten warmups,
+major collection and fifteen timed jobs. Tux 13.15 (0.82) to 11.77 (0.59)
+ms, −12.34%, 14/15, CV up to 22.95%. Rose 12.67 (0.43) to 11.40 (0.48),
+−11.55%, 13/15, CV up to 7.11%. Paired peaks +0.72% and +1.25%.
+`confirm-pairs.jsonl` covers the isolated prototype. `reproduce.md`
+runs the same comparison against the selected bridge using `long.ts`.
+`parity.ts` interleaves lossy and lossless inputs plus changes in width
+and simulates a failure on inverse row 197. Forced scalar and SIMD
+each processed 4,091 fused rows in the successful sequence. Hashes
+matched including the simulated failure. No ABI, module or flag changes.
+
+With the adopted source and descriptive names, `final-pairs.jsonl` gave
+Tux 7.03 (0.20) to 6.26 (0.20) ms, −11.79%, 12/15 and Rose 11.90 (0.64)
+to 10.53 (0.41), −13.02%, 15/15. Peak RSS +0.28% and +1.23%. Warm
+CV reached 26.75% and 19.11% on the shared host. Retain the view-only
+patch as promising given the repeatable reduction in view creation and
+consistent direction on small lossless files. No general timing or memory
+claim. Keep the full copies on every call to protect interleaved operations.
+
+### Sparse HTTP range reads
+
+Node 26.15.0, Linux x64, CPU affinity 0,8. Baseline `46c9de72`, compared with
+isolated source snapshots under `.tmp/hillclimb/node26/r2-io/`. The scaling
+suite does not exercise sparse HTTP reads. From that directory run
+`taskset -c 0,8 node paired.ts <name> sparse 7` or replace sparse with
+sequential for the contiguous coverage control. Alternating isolated
+processes use one common trial path, a first run and a separate warm run
+after major GC. Peak RSS is the whole-process high-water mark. Each reads
+a 512 × 2,048 NPY window over an in-memory HTTP 206 responder. The physical
+block size is 4 KiB and the row stride is 8 KiB or 4 KiB respectively.
+These measure local source and decoder costs without network latency.
+Each run requires matching output SHA-256, 64 blocks of 16 KiB, 2,049
+requests, 8,388,609 transferred bytes, 8,388,608 unique bytes, a 16 KiB
+cache and identical ancillary stats. JSON and text reports use the attempt
+name in the same directory.
+
+- N26-I1, 2026-12-14 05:56 UTC. `src/sources/http-range.ts` rebuilt and sorted
+  all previous coverage intervals per fetch. `profile.cpuprofile` attributed
+  323 of 2,351 samples to addCoverage, the top self-time across the whole
+  process. `saved/ordered.ts` appended or extended the last interval when
+  possible. `ordered` sparse, 7 pairs. First operation 239.03 to 173.82 ms,
+  warm median 199.89 to 125.78 ms, MAD 4.92/3.96, paired −38.81%, 7/7 wins.
+  Peak RSS 146,280 to 138,576 KiB, paired −5.27%. All checks matched.
+  Material. Test unordered coverage as well before choosing final implementation.
+- N26-I2, 2026-12-14 05:57 UTC. Replace the sorted clone for all orders using
+  binary search and merge only overlapping or adjacent intervals. Maintain
+  the exact union length as intervals change. `saved/union.ts`, `union`
+  sparse, 7 pairs. First 226.48 to 167.69 ms, warm 189.44 to 121.85 ms,
+  MAD 3.65/1.29, paired −34.99%, 7/7 wins. Peak RSS 146,488 to 138,956 KiB,
+  paired −4.65%. All checks matched, including 560 randomized concurrent
+  batches of fixed and adaptive requests in `node verify.ts`. Inconclusive
+  at 10.22% base variation. Repeat with 15 pairs.
+- N26-I3, 2026-12-14 05:58 UTC. Same algorithm with distinct local bounds
+  (`saved/final.ts`), `final` sparse, 15 pairs. First 474.89 to 285.68 ms,
+  warm 361.38 to 231.69 ms, MAD 38.69/14.41, paired −34.92%, 15/15 wins.
+  Peak RSS 143,400 to 135,668 KiB, paired −5.59%. All byte and request checks
+  matched, including `node verify.ts`. Inconclusive under concurrent load
+  (warm variation 22.58/19.00%). Keep provisionally for an isolated repeat
+  and contiguous control. No change to request scheduling or response reads.
+- D5/D6 profile review. Only 30/2,351 self samples fell in exactResponseBytes,
+  versus 323 in coverage merging. BYOB would need support for default
+  non-byte streams, partial fills, an extra terminal read for overlong bodies,
+  abort handling and detached buffers. Avoid it here. Keep request coalescing,
+  single-reader backpressure and abort listeners. The existing block fetches
+  already transfer only the touched blocks and the one-byte size probe.
+
+### Cold imports, DICOM and binary text output
+
+- N26-B1 (2026-12-14 05:56 UTC, B5/B6 profile). Retained Node 26 stack on 46c9de72. No production base64 output path. Hex output sites cover 16–64 byte digests, native fill metadata, and bounded TIFF private tag payloads. Rechecked START-001–029, especially the miss at START-010. `d=.tmp/hillclimb/node26/r2-startup`. Static `taskset -c 1,9 node "$d/graph.ts" index browser codec-entries/{jpeg,png,all,web} scientific/readers/all` put 2.58 MB in the scientific readers import graph, including 232 KB in DICOM's generated dictionary. A first dictionary lookup alone consumed 13.49 ms and grew RSS 9 MiB as all 5,211 exact rows were parsed and frozen.
+- N26-B2 (05:57 UTC, map.log). B6 first native grayscale DICOM open and 512 × 512 16-bit plane, explicit and implicit VR. `taskset -c 1,9 node "$d/compare.js" map 7 explicit-vr-le.dcm implicit-vr-le.dcm`, alternating fresh processes and shared trial path, isolated typed candidate `scientific/formats/dicom/dictionary.ts` in dicom.patch. Keep exact rows as packed lines in the map until needed. Cold import plus read 52.22→43.59 ms (MAD 1.21/.52, 17% lower, 7/7) and 50.54→43.28 ms (MAD .79/1.43, 14% lower, 6/7, candidate CV 17.8%). RSS 70.05→68.37 and 70.06→68.32 MiB. Warm after four repetitions 1.59→1.74 and 1.65→1.79 ms, paired +9.25% and +6.42%. Pixel, descriptor and I/O signatures matched. Inconclusive. Retest with settled GC and more trials.
+- N26-B3 (05:57 UTC, map-repeat.log). Repeat N26-B2 after 24 opens, reclaimed GC and 21 warm opens per process. 15 pairs. Explicit first read excluding import 25.05→15.79 ms (MAD 1.26/.66, 35.35% lower, 15/15). Implicit 23.84→16.45 ms (MAD 1.12/1.38, 31.46% lower, 14/15, candidate CV 16.9%). RSS 70.30→68.82 and 70.25→68.75 MiB, 30/30 lower. Warm 1.84→1.78 and 1.80→1.75 ms, paired −1.39% and +2.58% with CV up to 24%. Matched I/O and all bytes. Keep the map provisionally. Dictionary SHA-256 28675498→d3686ff7. Node 22, 24 and 26 matched the original for 5,211 exact tags, 88 pattern examples and 8,192 additional probes, including repeated lookups.
+- N26-B4 (05:58 UTC, bin.log). Replace N26-B3 exact map index with binary search over sorted packed lines, caching known entries. `node "$d/compare.js" bin 7 explicit-vr-le.dcm implicit-vr-le.dcm` on CPUs 1,9. First read 26.58→15.24 and 28.17→14.57 ms (MAD .92/.18 and 3.20/.39, paired 42% and 47% lower, both 7/7). RSS 70.34→67.53 and 70.38→67.42 MiB, 14/14 lower. Hashes match, CV >20% and misses now reparse up to 13 tag strings each time. Drop additional complexity and keep the constant-time map candidate for confirmation.
+- N26-B5 (05:58 UTC, B5, exploratory TIFF). Private hex guard in scientific/readers/tiff.ts, 4 KiB type 7 private tag on generated 512 × 512 grayscale TIFF. One base and one candidate, first plane read 203.93→157.14 ms and warm 86.45→76.33 ms, peak 72.09→71.74 MiB. Exact descriptor, I/O and pixel hashes. Inconclusive with one pair. Profile metadata-only work.
+- N26-B6 (05:59 UTC, hex.log). TIFF metadata-only opens with a shared source. A setup attempt aborted on expected per-source session IDs. Shared one read-only source across opens so the entire descriptor, including identity, remains comparable. `taskset -c 1,9 node "$d/metadata.js" hex 7 tag-4096.tiff tag-64.tiff tag-0.tiff`. The 4 KiB private tag improved warm 0.712→0.350 ms (MAD .052/.009, paired 47% lower, 7/7, CV 10–11%). Peak RSS 65.22→59.64 MiB (MAD .18/.16, paired 8.72% lower, 7/7). At 64 bytes 0.350→0.347 ms, zero bytes 0.360→0.294 ms, both noisy. Hashes and source counts matched. The 178 TIFF paths in the repo benchmark corpus and sibling codec corpus produced zero calls to hexBytes, 117 opened, 61 skipped. The positive synthetic control called it once. Defer tiff-hex.patch pending representative files.
+
+### Node 26 transparent WebP and AVIF profiles
+
+Base `46c9de72` plus the first-round changes. Linux x64, shared host,
+CPU 15. All scripts and reports here are local to
+`.tmp/hillclimb/node26/r2-webprofile/`. Run `bash "$D/profile.sh"` and
+`bash "$D/rounds.sh" > "$D/rounds.jsonl"` from the root with D set to this
+directory. The same isolated copy of the compiled library ran on all
+three versions. Times are exploratory. No runtime or package recommendation
+rests on these comparisons.
+
+- N26-W1, 05:57 UTC. Five warmups, then 60 Rose, 20 lossy alpha and
+  six Fox full raw RGBA reads per engine. Sampling every 250 μs.
+  On Node 26, VP8L row decoding, Huffman lookup, lookahead and bit
+  consumption took 631 of 1,338 library self samples on Rose. On lossy
+  alpha VP8L row decoding still led at 281/2,309. On Fox the AV1 plane
+  decoder led at 286/3,558. Self-guided restoration and its 3×3 projection
+  together took 265/3,558 compared with 739/5,785 on Node 24 and 397/3,358
+  on Node 22. Keep AVIF-254/257/258. No evidence to revisit the rejected
+  rolling 5×5 coefficients or RGBA normalization. Profile details in
+  `profiles.log`, `*.cpuprofile` and `profiles.jsonl`.
+- N26-W2, 05:57–05:58 UTC. Repeated the three benchmark PNG level 6
+  operations from `benchmark/workflows.ts` with in-memory input, one warmup,
+  major GC and one timed open and encode per isolated process. Seven rounds
+  with rotating Node order. Every file reopened to the exact original RGBA.
+  Both the RGBA and encoded PNG hashes matched across all 63 runs. Output
+  sizes were 126,012, 282,252 and 1,295,436 bytes. Shared-host wall CV was
+  9.3–22.9%, so the runtime comparison is inconclusive. See `summary.log`
+  for MAD, IQR, CV, absolute peak and SHA-256. Timings are ms (MAD).
+
+  | Workflow | 22.21.1 | 24.22.1 | 26.15.0 | Peak MiB, 22 / 24 / 26 |
+  | --- | ---: | ---: | ---: | ---: |
+  | webp-lossless-alpha-png | 94.10 (7.48) | 97.84 (8.62) | 94.25 (10.36) | 72.51 / 83.57 / 76.66 |
+  | webp-lossy-alpha-png | 261.42 (32.11) | 226.28 (53.72) | 209.53 (31.73) | 73.11 / 85.95 / 77.65 |
+  | avif-fox-full-png | 1124.77 (176.47) | 1092.63 (52.05) | 986.54 (123.45) | 92.02 / 117.98 / 103.20 |
+
+- N26-W3, 05:59 UTC. Test a private `src/codecs/webp-lossless.ts`
+  prototype on Node 26. VP8L root hits need at most 8 bits with at
+  most 7 pending bits. Read a bounded 16-bit word and advance directly,
+  falling back to the existing walk for long symbols and the tail. No
+  combined table as in rejected WEBP-123. All 47 focused WebP tests passed.
+  `prototype.sh`, `prototype.patch`, `paired.log`, `base.jsonl` and
+  `fast.jsonl`. SHA-256 prefixes of the original and candidate compiled
+  module are 46ed99af and d776cfbe. All hashes and sizes matched. No extra
+  source reads. Fresh processes, second operation after collection.
+  Rose raw 42.47 (6.06) → 43.12 (10.93), paired −5.41%, 9/15 faster,
+  peak 74.16 → 73.58 MiB. PNG 68.12 (3.57) → 70.71 (2.18), +5.16%,
+  7/15, 76.78 → 76.31 MiB. Raw lossy alpha 117.74 (5.25) → 118.33
+  (4.65), +0.50%, 3/7, 76.56 → 76.38 MiB. Rose raw and PNG timing
+  inconclusive at up to 26% CV. Recheck PNG before ruling it out.
+- N26-W4, 06:00 UTC. Repeat W3 with 21 alternating PNG pairs, same
+  setup. 72.97 (5.20) → 73.49 (4.71), IQR 9.11/8.65, CV 12.54/14.80%,
+  paired +1.02%, 9/21 faster. Peak 76.42 → 76.10 MiB. All 42 hashes,
+  dimensions, output lengths and RGBA checks matched. Inconclusive on
+  speed, with no repeatable workflow benefit. Drop the private prototype.
+  See `repeat.sh` and `repeat/paired.log`.
+
+### N26-X1 to X12, 05:56–06:04 UTC, repeated XISF opens
+
+See `r2-xisf/detail.md`, `x*.log` and `x*.json`. Private copies of
+`benchmark/scientific/run-sample-decode.ts`, 1024 pixels wide, vary height
+and warmup count. Run `taskset -c 5,13 node pair.ts x12 legacy final 15 base64-1024-5 base64-2816-5 base64-2816-32`.
+All hashes, shape, block and source gates matched. Seven alternating pairs
+per screen, 15 on X12. Changed `scientific/formats/xisf-block.ts` and
+`scientific/readers/xisf.ts`.
+
+- X1, X5. N26-08 repeated base64 peaks vs 46c9de72 rose 2.88%, 4.25%,
+  5.73% and 7.08% at 1, 1.5, 2 and 2.75 MiB after five warmups. Largest
+  14.65 (0.37) → 7.66 (0.29) ms, −48.59%, 7/7, peak 114.36 → 122.46 MiB.
+  External and ArrayBuffer bytes returned to baseline after release and GC.
+- X2. Drop setFromHex. At 1 MiB 9.28 (0.40) → 9.03 (0.09), −1.85%,
+  4/7, peak 88.95 → 88.78. At 1.875 MiB +2.39%, 2/7.
+- X3, X9. Canonical inline:base64 location text released the XML otherwise
+  held by a sliced string. Eight open documents with 2.75 MiB images used
+  27.68 vs 57.01 MiB external after GC. Held-document peak RSS did not fall.
+- X4, X6–8, X10–11. Keep the older atob path above 1 MiB. Its 2.75 MiB
+  peak fell 114.18 → 112.01, 7/7. Drop repeated decoding with regex or
+  native preflight. Both require retained XML and extra work per crop.
+  Eager 48 KiB pages raised peak 7.44%. Retaining raw binary strings
+  raised peak 17.37% after 32 warmups. Unrolling lost 8.61% at 1.5 MiB.
+- X12. Allow native base64 at all sizes when atob is missing. Compiled
+  SHA-256 prefixes 726e4d42 and 225fff9d. 1 MiB 8.14 (0.31) → 3.54 (0.16),
+  −57.29%, 15/15, peak 81.04 → 83.31. 2.75 MiB 18.96 (0.76) → 18.16
+  (0.54), −0.22%, 8/15, peak 114.24 → 112.02 (13/15). After 32 warmups
+  peak 176.14 → 175.40. Timing CV over 10%. Repeat serially.
+
+### First confirmation runs
+
+Same retained variants and measurements as the individual screens.
+Use `r2/confirm.sh` for the first three commands, pinned on cores 1 and 9.
+All comparisons alternate the first process and check output hashes.
+
+- N26-B7, 06:02 UTC. DICOM first read excluding import, 15 pairs.
+  Explicit VR 26.03 (0.89) to 17.35 (1.24) ms, paired −33.37%, 14/15,
+  peak 70.35 to 68.68 MiB. Implicit VR 25.74 (0.65) to 16.90 (0.59) ms,
+  paired −34.14%, 15/15, peak 70.26 to 68.73 MiB. Both peaks improved
+  15/15. Candidate first-read CV 15.44% and 11.03%. Repeated opens
+  took about 1.9 ms per plane. Retain lazy entry allocation, no precise
+  timing claim for first use or imports. `r2-startup/idle.log`.
+- N26-I4 and I5, 06:02–06:03 UTC. Sparse NPY HTTP read with an in-memory
+  mock, 15 pairs. Warm 242.15 (13.60) to 154.08 (5.40) ms, IQR 24.92/14.57,
+  CV 7.28/6.81%, paired −37.55%, 15/15, peak 145,948 to 138,060 KiB.
+  Contiguous control 152.84 (7.28) to 149.79 (6.83) ms, paired −1.46%,
+  9/15, peak 130,532 to 129,864 KiB, candidate CV 10.14%. Material
+  improvement for sparse coverage, contiguous timing inconclusive. No
+  reduction in network traffic. `r2-io/{isolated,neighbor}.json`.
+- N26-J5, 06:03 UTC. Repeat the progressive crop with the final source
+  in 15 pairs. Cold 894.74 (29.65) to 657.91 (31.02) ms, paired −27.01%.
+  Warm 779.76 (27.11) to 540.50 (21.42) ms, IQR 49.54/38.73 ms,
+  CV 8.83/9.38%, paired −30.31%. Peak RSS 139.51 to 130.64 MiB
+  (paired −5.82%). All 15 pairs improved for time and peak on both
+  runs. One exact 82,447-byte file. Material. `r2-jpeg/final/confirm.jsonl`.
+- N26-X13, 06:04 UTC. From `r2-xisf`, run `taskset -c 5,13 node pair.ts
+  x13 legacy final 15 base64-1024-5 base64-2816-5 base64-2816-32`.
+  The 1 MiB case took 7.75 (0.25) to 3.38 (0.10) ms, paired −56.98%,
+  15/15, CV 9.72/8.40%, peak 81.14 to 83.24 MiB. Five warmups at
+  2.75 MiB took 17.69 (0.32) to 17.83 (0.97) ms, paired +0.53%, 6/15,
+  peak 114.32 to 112.22 MiB, 15/15 lower. With 32 warmups, 15.16
+  (0.59) to 14.80 (0.71) ms, paired −2.44%, 9/15, peak 176.51 to
+  175.40 MiB, 11/15 lower. Both large timings inconclusive at candidate
+  CV 17.30/14.13%. Retain the 1 MiB cutoff and the metadata fix.
+  Output and protected metrics matched. See `r2-xisf/x13-*.json`.
+
+### N26-P, PNG on Node 26
+
+Local shared x64, Node 26.15.0 bundled zlib 1.4-02826db, private copies of the retained working build at 46c9de72 under `.tmp/hillclimb/node26/r2-png/`. No changes to fixtures, level 6 or pipeline. Profile with `taskset -c 3,11 node --expose-gc --cpu-prof run.ts jpeg 2` (repeat rose, gradient and fox). Timing screens use `taskset -c 3,11 node pair.ts p1 base q 7 rose jpeg fox` or the indicated tag, variants, pair count and jobs. Each process runs one warmup, forces GC and times a complete memory-input open through collected output. Same absolute path. Compare file length and SHA-256, time in ms (MAD), paired delta and wins, peak process RSS in MiB. These are preliminary screens. Source I/O counters and full suite checks are separate.
+
+- **N26-P1, 05:55–05:56 UTC.** Node's bundled zlib changed, leaving both PNG-394/395 and PNG-402/403 disabled. In 3 executions each the JS profile saw 51 idle samples on rose, 91 on JPEG and 381 on fox. Test requalifying the short-input and large-output policies in src/node-runtime.ts. Exact complete output. `p1-*.json`. webp-lossless-alpha-png 49.18 (0.59) to 45.08 (0.49), −9.15%, 7/7, RSS 89.34 to 88.68. jpeg-to-png 199.49 (2.23) to 187.99 (1.56), −5.57%, 7/7, RSS 97.68 to 98.78. avif-fox-full-png 544.85 (2.18) to 532.58 (6.20), −2.27%, 6/7, RSS 125.86 to 124.88. Promising, requires schedule controls.
+- **N26-P2, 05:56 UTC.** 855 generated RGB/RGBA encodes with varying bands, mixed data, caller buffer overwrite and intermittent yields. Five complete files differed by a single 12-byte IDAT wrapper. Replaying those cases 48 times per arm found only two final layouts with identical zlib payload in each, including a case where neither policy is active. See `stress.ts`, `stress.log`, `replay.ts`, `replay.log`. The PNG-403 delayed-producer timing issue warrants separate fixed-schedule controls. No timing or RSS claim.
+- **N26-P3, 05:57 UTC.** `taskset -c 3,11 node fixed.ts`, six repetitions of each of the five cases on both encoders under four schedules, varying the delay before the final band and before finish. Each schedule produced the same set of complete files on each arm. Without a delay one RGB case had both known terminal layouts on both arms. The other cases had one layout per arm and schedule. Replaying the cases preserved the compressed payload. Keep the existing x64 guard on statically linked zlib, add only the measured 1.4-02826db build. No API, type or browser change.
+- **N26-P4, 05:58 UTC.** Gradient profile showed 15 hits in sliced CRC-32 on 3 executions. `node variant.ts` creates a scratch Node adapter supplying optional native CRC32 on IDAT payloads. `p4 q crc 7 gradient`: png-resize-1000 464.90 (57.97) to 648.80 (175.59), +1.22%, 3/7, RSS 122.59 to 122.72. Same complete files. Shared host CV 37.63% and 35.16% makes this inconclusive. Do not retain. Repeat at lower host load.
+- **N26-P5, 05:59 UTC.** In the 12 MP gradient, unfilter and its Paeth lookup consumed 129 and 99 samples, respectively. Replay `taskset -c 3,11 node isolated.ts crc split` over the actual IDAT and inflated rows (7 Sub, 1,376 Up, 1,617 Paeth). Fifteen alternating warm kernel pairs. Whole IDAT native CRC 10.26 (0.43) to 2.91 (0.22), −72.59%, 15/15. Candidate for end-to-end retest at actual read sizes. Moving RGBA Paeth unfilter to its own function 108.90 (10.47) to 104.93 (14.56), paired +4.46%, 7/15, inconclusive, discarded. Full scanline and CRC outputs matched. RSS unmeasured on kernel replays. Artifacts `{crc,split}-isolated.json`.
+- **N26-P6, 06:00 UTC.** `node isolated.ts assoc short tableview`, measured as in P5. Reorganizing the Paeth lookup to put the dependent left neighbor last took 83.02 (2.07) to 85.76 (3.37), +3.10%, 6/15. Folding the bias term took 91.06 (3.81) to 95.49 (7.11), +2.53%, 6/15. Discard both. A direct DataView lookup with left last took 97.19 (3.53) to 92.32 (2.79), −5.96%, 10/15, noisy. All outputs match. RSS unmeasured. See `{assoc,short,tableview}-isolated.json`. Consider only with a reusable view and a stronger repeat.
+- **N26-P7, 06:01 UTC.** `node isolated.ts shared sharedindex inline functionview`, 15 pairs. Cache a DataView, use the same index with a reusable helper or inline typed loads. Shared reassociated 100.12 (4.06) to 97.77 (2.10), −5.21%, 10/15. Shared original index 95.71 (6.31) to 90.95 (4.40), −4.84%, 12/15. Inline ordinary table 89.50 (3.36) to 89.63 (3.44), +1.20%, 6/15. Helper with shared DataView 83.01 (1.20) to 80.12 (1.28), −3.92%, 14/15. Exact full scanline digests. RSS unmeasured. See variant `*-isolated.json` files. Retest only the helper against the public pipeline.
+- **N26-P8, 06:02 UTC.** `p8 q crc 15 gradient` repeats P4 at full workflow scope. 331.22 (19.05) to 312.74 (8.85), −5.41%, 10/15, RSS 120.39 to 122.71. Complete output matched but CV 11.84% and 4.99%, still inconclusive.
+- **N26-P9, 06:02 UTC.** `p9 q functionview 7 gradient`, 340.43 (5.34) to 346.33 (17.58), +0.16%, 3/7, RSS 122.14 to 122.06. Exact complete output. The Paeth DataView helper failed to show a consistent pipeline gain (CV 4.80% and 17.55%). Inconclusive, discard.
+- **N26-P10, 06:03 UTC.** `taskset -c 3,11 node crc-probe.ts` over 144 real IDAT payload slices up to 64 KiB including a final tail. The checksum matched the file on all 21/21 native wins per runtime. Node 22.21.1 18.21 (0.37) to 4.76 (0.17), −73.98%. Node 24.22.1 15.98 (0.35) to 4.67 (0.09), −71.08%. Node 26.15.0 16.22 (0.21) to 5.02 (0.10), −69.09%. `crc-probe.jsonl`. RSS unmeasured, diagnostic only.
+- **N26-P11, 06:03 UTC.** `p11 q crc 21 gradient` confirms exact output. 340.92 (14.21) to 332.96 (8.88), paired −2.95%, 15/21, medians −2.34%, RSS 120.80 to 122.52. CV 5.96% and 7.63%. Neutral against the material target. A new CRC injection point and runtime coupling do not justify a sub-3% result on a large input after two noisy runs. Keep the portable CRC.
+- **N26-P12, 06:04 UTC.** The 12 MP gradient logged 89 idle CPU samples with zlib 1.4. Test larger bounded inflate slabs in src/node-runtime.ts. `p12 q inflate128 7 gradient` compares 64 and 128 KiB. 318.42 (7.21) to 302.50 (3.28), paired −3.71%, 5/7, RSS 120.16 to 123.29. CV 4.59% and 8.44%. Exact complete files. Promising, check stability and memory on repetition.
+- **N26-P13, 06:04 UTC.** `p13 q inflate128 15 logo gradient`, exact output. png-alpha-resize 83.71 (2.88) to 81.07 (4.18), −0.57%, 8/15, RSS 98.54 to 98.58. Medians looked better than paired measurements. png-resize-1000 319.59 (7.34) to 317.31 (4.06), −0.47%, 8/15, RSS 120.46 to 124.45. CV 2.64% and 3.84%. Neutral, discard the wider inflate slab.
+- **N26-P14, 06:04 UTC.** `node slab.ts` confirmed the 128 KiB trial reduced internal chunk deliveries 876 to 510 on the gradient and 36 to 18 on the logo, doubling maximum internal chunk size to 131,072 bytes. Both inflated SHA-256 values matched. No further timing claim. Keep 64 KiB.
+
+`tests/wasm-png.test.ts` exercises the ordinary TypeScript codec and accelerator around both thresholds. The IDAT-boundary and external-sink rejection tests passed on Node 22.21.1, 24.16.0, 24.22.1 and 26.15.0. On Node 26, `node trace.ts` confirmed the TypeScript encoder batched 64 queued RGB rows into 16 submissions at width 682, with no batching at 683. At width 1365 it received five wide callbacks up to 131,104 bytes, with none at 1364.
+
+### Scientific range and statistics on Node 26
+
+- N26-A1 (2026-12-14 05:56 UTC, plan A4, rejected). With the Node 26 tile work on
+  `46c9de72`, compared Float16Array bulk expansion with the retained DataView row loop.
+  In `.tmp/hillclimb/node26/r2-numeric`, run `taskset -c 6,14 node bulk.ts`.
+  Both Node 24 and 26 on x64 misread 65,288 of 65,536 canonical big-endian words.
+  Aligned native-endian input still produced 2,045 different NaNs. Odd byte offsets
+  failed. Correcting byte order and NaNs passed, but added 2 MiB of scratch for
+  1,048,576 samples. Kernel medians and MAD over 15 warm iterations were
+  1.89 ± 0.03 to 4.09 ± 0.04 ms on 24 (+116% paired) and 1.88 ± 0.04 to
+  3.87 ± 0.13 ms on 26 (+104%, 0/15 wins). Even aligned native-endian input
+  with NaN normalization took 2.57 ms on 26. No production change. See
+  `bulk-v*.json`. These are kernel screens only.
+- N26-A2 (2026-12-14 05:57 UTC, plan A6, rejected). `interchange-shared.ts`
+  already applies scale and offset during conversion. `render.ts` applies validity,
+  scale and palette per output pixel. Preserve the numeric tile adapter, direct
+  reader and tile evidence semantics. The extra work was in dataset range plus
+  statistics, which read and converted the whole selection twice. Tested collecting
+  extrema in the statistics pass unless histogram bounds depend on the range.
+  Seven paired Node 26 warm 1024 × 1024 NPY reads with exact output digests and
+  protected I/O passed in `taskset -c 6,14 node compare.ts 7 mean fixed roi explicit auto range uint`.
+  See `fused/` in the same directory. Millisecond medians and MAD, paired delta,
+  and wins follow. Mean 54.61 ± 0.92 to 37.57 ± 0.66 (-31.49%, 7),
+  fixed histogram 74.74 ± 0.68 to 61.24 ± 1.25 (-17.66%, 7),
+  crop 52.01 ± 0.36 to 34.34 ± 0.13 (-33.98%, 7). Explicit range
+  31.13 ± 0.56 to 33.25 ± 0.41 (+7.32%, 2) and automatic histogram
+  86.38 ± 0.87 to 91.00 ± 4.20 (+6.41%, 0) regressed. Range alone
+  36.08 ± 2.12 to 36.07 ± 1.00 (+4.91%, 2), uint16 mean 51.34 ± 1.96 to
+  35.66 ± 0.54 (-30.13%, 7, noisy). No peak RSS regression. Kept out of source.
+- N26-A3 (05:58 UTC, A6, inconclusive, discarded). Moved the statistics loop
+  into a synchronous per-row closure. See `closure/`. Same 7 pairs and inputs.
+  Mean 111.15 ± 16.61 to 85.62 ± 11.00 (-16.20%, 6), explicit 41.09 ± 3.44 to
+  51.29 ± 5.46 (+43.44%, 2), automatic histogram 157.73 ± 17.61 to 168.80 ±
+  13.37 (-0.36%, 4), fixed histogram 120.00 ± 25.22 to 136.75 ± 6.26 (-22.25%, 5).
+  Exact digests, I/O and RSS passed. All CVs exceeded 17% under load.
+- N26-A4 (05:59 UTC, A6, inconclusive, discarded). Iterated strips directly.
+  Same tests, IO and RSS checks, artifacts under `strips/`. Mean 123.71 ± 6.25
+  to 72.69 ± 14.19 (-47.75%, 7), explicit 55.06 ± 5.00 to 77.06 ± 10.02
+  (+27.25%, 1), automatic histogram 161.64 ± 7.59 to 161.16 ± 22.67
+  (+12.54%, 3), fixed histogram 171.50 ± 9.52 to 135.96 ± 7.42 (-19.56%, 7).
+  At least one CV above 10% in each pair group. Explicit path remained a risk.
+- N26-A5 (06:01 UTC, A6, inconclusive). Specialized dataset range plus basic
+  statistics using the same scalar rows and Welford order, leaving histogram,
+  percentile and explicit scans on their existing paths. Compiled
+  `benchmark/scientific/run-sample-decode.ts`, `cd built`, then
+  `taskset -c 6,14 node compare.ts 7 statistics`. Node 26 warm 171.31 ± 16.27 to
+  58.03 ± 0.83 ms (-68.85% paired, 7/7), peak 74.48 to 70.42 MiB, 66 to 34 reads.
+  Exact measurement and I/O checks passed, CV 9.99% and 11.21% under load. See
+  `built/v26.15.0-statistics-7.json`. Recheck in isolation.
+- N26-A6 (06:02 UTC, A6, material cold, warm inconclusive). Same compiled
+  trial, `taskset -c 7,15 node compare.ts 15 statistics statistics-cold`.
+  First operation 58.28 ± 0.77 to 38.00 ± 0.69 ms (-35.35% paired,
+  15/15 wins), process peak 70.99 to 70.71 MiB. Warm 109.44 ± 3.73 to
+  36.29 ± 2.18 (-66.46%, 15/15 wins), 74.55 to 71.59 MiB, CV 15.07%
+  and 25.73%. Exact signatures passed, 66 to 34 reads. Retain for cold gain.
+  Artifacts `built/v26.15.0-statistics*-15.json`.
+- N26-A7 (06:03 UTC, A6, warm inconclusive). Same warm test on 7,15 with
+  `node compare.ts 21 statistics` yielded 115.76 ± 10.27 to 40.87 ± 4.66 ms
+  (-65.39% paired, 21/21), 74.20 to 71.29 MiB. CVs above 32% under load.
+  Exact digests passed. No warm performance claim. See `built/v26.15.0-statistics-21.json`.
+- N26-A8 (06:05 UTC, A6, material, retained). N26-A6 exceeded the scientific
+  bundle ceiling at 233,388 bytes. Shared constant-range and Welford summaries,
+  including no valid samples with explicit bounds. This removed the duplicate
+  empty histogram and percentile result code. The scientific bundle measured
+  232,982 of 233,000 bytes. In `dedup/`, `taskset -c 7,15 node compare.ts 7 statistics-cold explicit-cold fixed-cold auto-cold range-cold statistics`
+  compared the compiled change with the same tree using `46c9de72` render code.
+  On Node 26 the cold statistics result improved from 57.92 ± 0.65 to
+  37.64 ± 0.12 ms (-35.31% paired, 7/7), peak 71.04 to 70.90 MiB.
+  Warm improved from 102.57 ± 2.35 to 34.20 ± 0.68 (-66.15%, 7/7),
+  74.74 to 71.67 MiB. Earlier warm trials were noisy. Reads fell from
+  66 to 34 and requested bytes from 4,194,434 to 2,097,282. Exact output
+  hashes and protected metrics passed. Neighboring cold controls were neutral.
+  Explicit range 34.36 ± 0.67 to 35.19 ± 0.11 (+1.99%, 2), fixed histogram
+  69.10 ± 1.05 to 68.03 ± 1.23 (-1.73%, 5), automatic histogram 62.95 ±
+  1.67 to 65.60 ± 1.90 (+2.14%, 2), range alone 31.72 ± 0.74 to 31.51 ±
+  0.96 (-0.75%, 4). See `dedup/v26.15.0-*-7.json`. All 49 focused tests
+  passed on each of Node 22, 24 and 26.
+
+### N26-L1 to N26-L7, explicit WASM loader costs
+
+Node 26.15.0 Linux x64, CPUs 4 and 12, 2026-12-14 UTC. Base 46c9de72.
+All experiments use first-party checked-in SIMD binaries. Keep existing
+instance pools private to the registration and direction. Measure
+`libultrahdr-minnie-rgb.jpg` (320 × 240, JPEG quality 80),
+`transparent-logo-1200x480.png` (PNG level 6) and
+`webp-lossless-tux-386x395.webp` (lossy WebP effort 0, quality 60).
+Fixtures live in benchmark/corpus/files. Each trial uses a fresh process,
+one cold transcode after import, major GC, an existing registration, a fresh
+registration and three concurrent fresh registrations. Check SHA-256 and
+length of every encoded output outside timing. Metrics below are milliseconds
+with MAD in parentheses. This isolates loading patterns absent from the stock
+runner, which normally reuses one accelerator. Local data in
+`.tmp/hillclimb/node26/r2-load/`.
+
+- **N26-L1, 05:56–05:57, stages.jsonl and profile.jsonl.** Existing AVIF
+  caches immutable compiled modules. JPEG, PNG and WebP only reused instances
+  inside each registration and direction. Median first read/compile/instantiate
+  time across 15 processes for JPEG decoder 0.386/0.315/0.050, JPEG encoder
+  0.128/0.194/0.035, PNG 0.047/0.118/0.029, WebP 0.045/0.263/0.037. Measured
+  in this order per process. Warm compile requests still cost 0.249, 0.155,
+  0.078 and 0.233 respectively. Reusing a module to instantiate another
+  memory cost 0.028, 0.023, 0.017 and 0.023. These timings include V8's
+  internal caching and exclude codec execution.
+- **N26-L2, 05:56–05:57, timings.jsonl and summary.jsonl.** Compare custom
+  loaders matching stock behavior with a prototype sharing the compilation
+  promise by asset, 21 alternating pairs per format. JPEG fresh 4.03 (0.18)
+  to 3.14 (0.05), paired −22.58%, 20/21. Concurrent 10.06 (0.22) to 7.88
+  (0.16), −21.23%, 20/21. PNG fresh 14.71 (0.24) to 14.17 (0.35), −4.10%,
+  16/21. WebP fresh 54.59 (3.19) to 52.69 (2.64), −3.76%, 12/21. Peak
+  paired RSS changes −0.06%, −0.13% and +0.63%. No consistent cold
+  improvement. JPEG immediately after the burst took 2.42 (0.05) to 2.74
+  (0.04), +13.15% in 21/21. Investigate before retaining.
+- **N26-L3, 05:57, repeat.jsonl and first.jsonl.** Repeat with ten additional
+  warm JPEG operations, then try retaining the module from the first combined
+  instantiate call. The first post-burst request remained slower (+13.9% and
+  +11.1%). Following nine warm-operation paired medians stayed within 1.6%
+  of stock on the first repeat. Concurrent medians 10.06 (0.18) to 7.92
+  (0.13), −21.66%, 21/21, and 10.38 (0.42) to 8.08 (0.18), −23.40%,
+  20/21. Drop the more complicated combined-instantiation variant.
+- **N26-L4, 05:59–06:02, public.jsonl and final.jsonl.** Swapped public
+  entry points on a shared absolute path. Two jobs briefly overlapped on that
+  path while checking the retry update. Discard both comparisons. Repeat
+  serially. The final loader evicts the matching failed promise on read,
+  compile or instantiation failure, so later callers can retry.
+- **N26-L5, 06:02 UTC, measured-reads.jsonl.** Instrumented the actual
+  public Node entry points in isolated child processes. Seven transcodes
+  used five separate registrations. Reads and compile requests dropped
+  from 10 to 2 for JPEG (534,220 to 106,844 bytes), 10 to 1 for PNG (83,500
+  to 8,350 bytes) and 10 to 1 for WebP (558,930 to 55,893 bytes). First PNG
+  and WebP transcodes each read their single asset once instead of twice.
+  JPEG continues to have distinct encode and decode binaries. Existing
+  registrations already incurred zero reads on reuse. Ten separate mutable
+  memories per format in both arms. Aggregate linear memory for all recorded
+  instances was 2,949,120, 3,932,160 and 2,621,440 bytes. Counts of typed
+  array set/slice copies between JS and WASM and inbound/outbound bytes were
+  identical. JPEG 2,016 (1,759,541/1,716,456), PNG 1,981
+  (32,259,360/32,259,360), WebP 30,541 (90,991,124/17,076,640).
+  Output sizes remained 14,808, 4,310 and 10,774 bytes with identical
+  SHA-256. No binary changes. The combined six emitted JS entry points and
+  helper grew 739 bytes, 268 bytes summed over individually gzipped JS
+  files at level 9. This is a loader-only delta, not a package tarball
+  measurement. Focused `tests/wasm-loader.test.ts` passed on Node 22.21.1,
+  24.22.1 and 26.15.0, including failed read, compile and instantiation.
+- **N26-L6, 06:02–06:03 UTC, serial.jsonl.** Final public entry points
+  from `src/accelerator-entries/wasm-{jpeg,png,webp}-{node,browser}.ts`
+  and `wasm-loader.ts`, against the same JS and WASM codecs. The public Node
+  trials add seven jobs reusing the original registration after the burst.
+  Steady is their within-process median. Total covers all thirteen jobs.
+  JPEG fresh and concurrent were faster in all 15 pairs. The first
+  post-burst call remains slower (4.99 to 5.65 ms, paired +13.23%). Treat
+  the timing as inconclusive given high variation. Repeat the slower
+  WebP cold observation separately. RSS is in MiB. Local commands and full
+  samples in `reproduce.md` and `serial-summary.jsonl`.
+
+| Transcode | Base (MAD) | Cache (MAD) | CV % | Paired time or RSS % | Wins |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| jpeg cold | 70.112 (5.502) | 67.264 (6.92) | 13.4/18.9 | 2.01 | 6/15 |
+| jpeg fresh | 8.817 (0.303) | 6.832 (1.165) | 14.5/21.2 | -20.39 | 15/15 |
+| jpeg concurrent | 20.749 (0.926) | 16.144 (1.612) | 11/14.4 | -21.79 | 15/15 |
+| jpeg peak | 87.582 (0.223) | 87.344 (0.336) | 0.6/0.5 | -0.11 | 9/15 |
+| jpeg steady | 4.62 (0.281) | 4.621 (0.238) | 11.5/10.5 | 2.92 | 4/15 |
+| jpeg total | 137.667 (7.071) | 132.812 (8.342) | 9.9/14.6 | -1.58 | 9/15 |
+| png cold | 105.59 (5.817) | 108.209 (12.729) | 16/15.5 | 1.61 | 7/15 |
+| png fresh | 33.46 (1.423) | 31.447 (5.443) | 13.7/21.8 | -5.8 | 8/15 |
+| png concurrent | 91.575 (11.749) | 84.201 (7.492) | 16.1/14 | -0.59 | 8/15 |
+| png peak | 99.035 (0.867) | 98.898 (0.586) | 1.2/1.1 | -0.53 | 9/15 |
+| png steady | 26.465 (1.433) | 26.542 (1.694) | 9.1/8.1 | 1.37 | 5/15 |
+| png total | 449.328 (23.872) | 448.315 (33.537) | 9/9.7 | 1.38 | 7/15 |
+| webp cold | 257.477 (26.386) | 295.94 (20.515) | 11.5/15.9 | 17.13 | 5/15 |
+| webp fresh | 94.104 (12.899) | 93.233 (15.041) | 16.6/18.2 | -7.06 | 11/15 |
+| webp concurrent | 209.042 (12.101) | 204.083 (13.909) | 11.5/14 | -5.93 | 9/15 |
+| webp peak | 102.98 (1.668) | 103.371 (1.277) | 2.6/1.6 | 1.79 | 6/15 |
+| webp steady | 48.031 (3.112) | 46.352 (2.619) | 9.4/9.4 | -0.68 | 8/15 |
+| webp total | 1098.368 (29.326) | 1118.327 (34.818) | 6/8.4 | 1.25 | 5/15 |
+
+- **N26-L7, 06:04 UTC, cold.jsonl.** Isolate a single WebP transcode, 21
+  fresh-process pairs. 233.75 (32.39) to 227.23 (31.99), −3.31%, 11/21.
+  CV 18.1/18.8%. Inconclusive. All public timings coincided with other
+  activity on the assigned CPUs. Keep provisionally for the deterministic
+  reduction in reads and independent memories. Recheck before reporting
+  a speed win.
+
+The immediate JPEG slowdown follows three fresh concurrent registrations.
+The next request uses the original registration, so it calls neither the
+loader nor the compiler. The burst and that request together were faster in
+15/15 final pairs, 25.58 to 21.62 ms, paired −15.14%. The next six jobs
+changed +2.61% paired. All seven post-burst jobs summed changed +5.31%
+(34.35 to 34.47 ms) under load. The earlier prototype repeat gave +1.45%
+summed and −0.07% for the last six. This could reflect JIT scheduling or
+GC timing. The available timings alone do not identify the cause.
+
+### Final WASM loader decisions
+
+The following tests use `r2-load/public-run.ts` with CPU affinity 1,9.
+Give the run a name followed by the pair count and codec. Summarize
+with `summary-warm.ts NAME` and `summarize.ts NAME-extended` in that directory.
+All outputs matched. These comparisons isolate the loader from the separate
+WASM WebP row change. Each registration and direction owns its own instance.
+
+- N26-L8, 06:04 UTC. `quiet 21 jpeg`. Fresh registration 4.80 (0.14) to
+  3.77 (0.09) ms, paired −18.25%, 21/21. Three together 11.72 (0.18) to
+  9.37 (0.33) ms, −20.52%, 21/21. First operation on the original
+  registration just after those requests 2.87 (0.09) to 3.30 (0.11) ms,
+  +14.71%, 0/21, CV 5.2/7.6%. Steady +3.52%, total −0.07%. Cold
+  +8.18%, noisy. Reject on the repeatable regression. Restored both JPEG
+  entry points. JPEG uses separate assets for each direction. See
+  `r2/loading.log`. Independent WebP cold repeat with `cold-run.ts webp-quiet
+  21 webp` 172.47 (4.29) to 170.83 (5.40) ms, −1.63%, 14/21.
+- N26-L9, 06:06 UTC. `confirm-png 15 png`, `confirm-webp 15 webp`. PNG
+  cold 51.83 (1.02) to 51.99 (0.88) ms, paired +0.25%, 7/15. First
+  post-burst −0.60%, 9/15. Total 213.50 (3.12) to 214.57 (5.63) ms,
+  −0.13%, 8/15, CV 2.9/2.7%. Peak 99.65 to 99.75 MiB. WebP cold
+  154.33 (6.44) to 152.61 (5.40) ms, +0.16%, 7/15. First post-burst
+  +0.54%, 7/15, noisy. Total 596.14 (8.13) to 589.91 (9.01) ms,
+  −1.23%, 11/15, CV 2.0/2.2%. Peak 106.50 to 108.01 MiB. Retain
+  for the exact reduction in duplicate asset reads only. See
+  `r2/check-pw.log`. The new loader unit and browser tests exercise
+  concurrent demand, separate memories, retry and lazy loading.
+
+### Cumulative web workload checks
+
+N26-Q2 to Q7, in run order. Alternate the candidate with `46c9de72`
+using `taskset -c 2,10 npm run bench:hillclimb -- --suite web --profile
+PROFILE --engine ENGINE --workload ID --goal speed --base-ref 46c9de72
+--trials N`. Use profile `webp` for the Rose cases, `web-codecs` otherwise.
+Use `purejsimage` unless marked WASM (`purejsimage-wasm`). Take N from the
+denominator of the wins column. Each run builds both sides and loads them
+from a shared trial path. Snapshot IDs identify the working tree at the
+start of each experiment. The runner uses the ratio of medians for its
+thresholds. The paired column is the median of individual percentage
+changes. All correctness, shape, fixture, environment and size gates matched.
+
+| Workload | Wall ms | MAD ms | IQR ms | CV % | Paired | Wins | Peak MiB | Runner | Snapshot | Local artifact |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| jpeg-to-png | 261.14/246.51 | 20.06/6.96 | 34.20/14.59 | 8.97/6.79 | -3.72% | 13/15 | 106.34/106.95 | accepted | 2534fe61 | 2026-12-14T06-01-02-558Z |
+| webp-lossless-alpha-png | 67.58/59.85 | 1.68/2.50 | 4.13/6.11 | 10.85/22.24 | -10.21% | 13/15 | 93.47/93.53 | incomparable | 42adc929 | 2026-12-14T06-02-49-078Z |
+| jpeg-progressive-resize-1200 | 631.37/603.88 | 15.94/24.47 | 31.28/43.02 | 3.35/5.00 | -2.55% | 5/7 | 120.75/120.84 | accepted | f5f041ea | 2026-12-14T06-03-56-875Z |
+| jpeg-resize-1200 | 412.46/409.98 | 4.73/7.84 | 8.98/41.77 | 3.89/6.36 | 0.28% | 3/7 | 112.39/112.09 | neutral | 0e3304da | 2026-12-14T06-05-15-108Z |
+| webp-lossless-alpha-png WASM | 31.90/25.79 | 0.60/0.32 | 1.23/0.62 | 3.22/1.97 | -20.90% | 15/15 | 91.68/91.75 | accepted | 34c30de9 | 2026-12-14T06-06-18-312Z |
+| webp-lossless-alpha-png | 52.00/46.51 | 0.91/0.53 | 1.81/1.37 | 3.17/3.08 | -10.83% | 21/21 | 93.61/93.59 | accepted | 51f53b2f | 2026-12-14T06-18-25-985Z |
+
+Keep the zlib qualification on the material JPEG-to-PNG improvement.
+Repeat the noisy plain JS Rose run after the test suites finish. The
+candidate won all 21 pairs with comparable variance. Full-frame progressive and baseline
+JPEG resize are adjacent controls, with no consistent baseline gain.
+The WASM Rose result measures the combined PNG, loader and WebP changes.
+No single part can claim that speedup.
+
+### Local corpus checks
+
+Run `corpus:imazen` with the checked-in baseline for JPEG, PNG and WebP.
+Run `corpus:imazen:wasm` with explicit scalar and SIMD selection, separately
+for each codec. Use two children, a 30-second timeout and 512 MiB per
+child. See the [documented commands](../docs/node-26-improvements.md#recheck-a-candidate-before-merging).
+Reports in `benchmark/.tmp/node26r2/` show zero reference differences across
+254 JPEG, 176 PNG and 225 WebP cases. In each forced lane, JPEG had 87
+passes and 167 matched errors, PNG 129 and 47, WebP 223 and 2. No unexpected
+failures. Corpus workers supply their own loaders. The separate entry-point
+tests prove registration behavior. No binary, flag or dependency changes.
+
+### Restricted local process check
+
+Use one CPU, a 64 MiB old-space limit, `--jitless` and `--permission`.
+Allow reads of the compiled package and its metadata. Remove fetch, WASM,
+native half reads and native byte decoders. Run the progressive JPEG crop
+to PNG three times with four threads requested. Compare each complete file
+with the sequential job and with `46c9de72`. Node 22.21.1, 24.22.1 and
+26.15.0 all produced 457,396 bytes with SHA-256
+`90805bc61b2e7937c87c8c834aa8ba748fa62dad8eac8144be655d43574a2319`.
+The first control used a full raw bitmap before cropping. That changed
+the IDAT boundaries on both revisions. The concatenated payload and reopened
+RGBA matched. See `r2/restricted-check.ts`, `restricted-base.log` and
+`restricted-dist.log`. This check covers fallback behavior only.

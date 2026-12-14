@@ -37,6 +37,7 @@ with the npm package. Each of these includes the input, code, expected output an
 See [speed, quality and memory measurements](https://purejsimage.com/performance/).
 The [benchmark guide](../benchmark/README.md) explains how to reproduce them.
 The [archive](benchmarks.md) covers earlier versions.
+Follow the [Node 26 performance plan](node-26-improvements.md) to compare changes across runtimes.
 
 ## Work on the library
 

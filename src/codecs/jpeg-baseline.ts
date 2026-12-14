@@ -3402,7 +3402,7 @@ export const parseCoefficientJpegSource = async (
   applyIcc = true,
   maximumCoefficientBytes = Number.MAX_SAFE_INTEGER,
   tolerantDecoding = false,
-  plannedScale?: (width: number, height: number) => JpegScaleDenominator,
+  plannedScale?: (width: number, height: number, canCrop: boolean) => JpegScaleDenominator,
   budget?: JpegFrameCheck,
 ): Promise<ProgressiveJpeg | undefined> => {
   let reader = new SourceReader(source)
@@ -3511,7 +3511,7 @@ export const parseCoefficientJpegSource = async (
         mcusPerLine,
         mcusPerColumn,
         maximumCoefficientBytes,
-        progressive && plannedScale ? plannedScale(frame.width, frame.height) : 1,
+        progressive && plannedScale ? plannedScale(frame.width, frame.height, true) : 1,
       )
     } else if (marker >= 0xc3 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8) {
       return undefined
