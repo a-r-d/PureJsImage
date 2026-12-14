@@ -1,6 +1,7 @@
 import { invalidInput, limitExceeded } from '../errors.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import { ascii, uint16BigEndian, uint32BigEndian } from './helpers.ts'
+
 const MAX_BOXES = 100_000
 const MAX_METADATA_BOX_BYTES = 16 * 1024 * 1024
 const MAX_ITEM_EXTENTS = 4096
@@ -226,17 +227,18 @@ export const parseIsobmffSampleTable = async (
   maximumSamples = MAX_TRACK_SAMPLES,
 ): Promise<IsobmffSampleTable> => {
   const boxes = await reader.boxes(sampleTable.contentStart, sampleTable.end)
+  const trackContext = `${reader.context} ${reader.context === 'HEIF' ? 'HEVC' : 'AV1'}`
   const sizeData = await tablePayload(reader, boxes, 'stsz')
   if (sizeData.byteLength < 12) throw invalidInput(`${reader.context} stsz box is truncated`)
   const constantSize = uint32BigEndian(sizeData, 4)
   const sampleCount = uint32BigEndian(sizeData, 8)
-  if (sampleCount === 0) throw invalidInput(`${reader.context} AV1 track has no samples`)
+  if (sampleCount === 0) throw invalidInput(`${trackContext} track has no samples`)
   if (sampleCount > MAX_TRACK_SAMPLES) {
-    throw invalidInput(`${reader.context} AV1 track has too many samples`)
+    throw invalidInput(`${trackContext} track has too many samples`)
   }
   if (sampleCount > maximumSamples) {
     throw limitExceeded(
-      `${reader.context} AV1 track has ${sampleCount} samples; maxFrames is ${maximumSamples}`,
+      `${trackContext} track has ${sampleCount} samples; maxFrames is ${maximumSamples}`,
     )
   }
   const documentedSizeBytes = checkedMultiply(
@@ -252,7 +254,7 @@ export const parseIsobmffSampleTable = async (
   else {
     for (let index = 0; index < sampleCount; index += 1) {
       const size = uint32BigEndian(sizeData, 12 + index * 4)
-      if (size === 0) throw invalidInput(`${reader.context} AV1 sample has zero size`)
+      if (size === 0) throw invalidInput(`${trackContext} sample has zero size`)
       sizes[index] = size
     }
   }
@@ -312,6 +314,16 @@ export const parseIsobmffSampleTable = async (
     throw invalidInput(`${reader.context} ${chunkType} offsets are malformed`)
   }
 
+  // Decode offsets before the next read can invalidate the borrowed chunk table.
+  const chunkOffsets = new Float64Array(chunkCount)
+  for (let index = 0; index < chunkCount; index++) {
+    chunkOffsets[index] = readSizedInteger(
+      chunkData,
+      8 + index * chunkIntegerSize,
+      chunkIntegerSize,
+      `${reader.context} ${chunkType}`,
+    )
+  }
   const chunkMapData = await tablePayload(reader, boxes, 'stsc')
   if (chunkMapData.byteLength < 8) throw invalidInput(`${reader.context} stsc box is truncated`)
   const chunkMapCount = uint32BigEndian(chunkMapData, 4)
@@ -365,21 +377,12 @@ export const parseIsobmffSampleTable = async (
     if (count > sampleCount - sampleIndex) {
       throw invalidInput(`${reader.context} stsc describes too many samples`)
     }
-    let sampleOffset = readSizedInteger(
-      chunkData,
-      8 + chunkIndex * chunkIntegerSize,
-      chunkIntegerSize,
-      `${reader.context} ${chunkType}`,
-    )
+    let sampleOffset = chunkOffsets[chunkIndex] ?? 0
     for (let indexInChunk = 0; indexInChunk < count; indexInChunk += 1) {
       const size = sizes[sampleIndex] ?? 0
-      const sampleEnd = checkedAdd(
-        sampleOffset,
-        size,
-        `${reader.context} AV1 sample extent overflows`,
-      )
+      const sampleEnd = checkedAdd(sampleOffset, size, `${trackContext} sample extent overflows`)
       if (sampleOffset < 0 || sampleEnd > reader.source.size) {
-        throw invalidInput(`${reader.context} AV1 sample extends beyond the source`)
+        throw invalidInput(`${trackContext} sample extends beyond the source`)
       }
       offsets[sampleIndex] = sampleOffset
       sampleDescriptionIndices[sampleIndex] = descriptionIndices[chunkMapIndex] ?? 0

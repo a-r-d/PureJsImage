@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-28T16:41:45.264Z",
-  "pureJsImageVersion": "0.17.0",
-  "pureJsImageGitCommit": "3a1b9936037b308181840a8db65cf4476e70e737-dirty",
+  "generatedAt": "2026-12-14T20:13:39.848Z",
+  "pureJsImageVersion": "0.23.0",
+  "pureJsImageGitCommit": "6190f1751787bc8f96f4a06a06d28dcbaf9ff980-dirty",
   "codecCorpusGitCommit": "28205bbc5cf40364d012c462240ba28143373d67",
-  "nodeVersion": "v24.16.0",
+  "nodeVersion": "v26.15.0",
   "platform": "linux-x64",
   "format": "heic",
   "commandSettings": {
@@ -70,8 +70,8 @@
       "category": "valid/libheif-examples",
       "total": 2,
       "outcomes": {
-        "pass": 1,
-        "unsupported": 1,
+        "pass": 2,
+        "unsupported": 0,
         "decode-failure": 0,
         "invalid-output": 0,
         "rejected-safely": 0,
@@ -118,8 +118,8 @@
       "category": "valid/nokia-miaf",
       "total": 7,
       "outcomes": {
-        "pass": 4,
-        "unsupported": 3,
+        "pass": 7,
+        "unsupported": 0,
         "decode-failure": 0,
         "invalid-output": 0,
         "rejected-safely": 0,
@@ -150,8 +150,8 @@
       "category": "valid/nokia-sequence",
       "total": 10,
       "outcomes": {
-        "pass": 0,
-        "unsupported": 10,
+        "pass": 10,
+        "unsupported": 0,
         "decode-failure": 0,
         "invalid-output": 0,
         "rejected-safely": 0,
@@ -166,8 +166,8 @@
       "category": "valid/nokia-still",
       "total": 34,
       "outcomes": {
-        "pass": 29,
-        "unsupported": 5,
+        "pass": 34,
+        "unsupported": 0,
         "decode-failure": 0,
         "invalid-output": 0,
         "rejected-safely": 0,
@@ -196,8 +196,8 @@
     }
   ],
   "totalsByOutcome": {
-    "pass": 129,
-    "unsupported": 25,
+    "pass": 148,
+    "unsupported": 6,
     "decode-failure": 0,
     "invalid-output": 0,
     "rejected-safely": 12,
@@ -222,7 +222,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "AVIF input was recognized, but its codec is not registered",
-      "elapsedMs": 251,
+      "elapsedMs": 636,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -239,8 +239,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "HEIF requires ftyp and meta boxes",
-      "elapsedMs": 245,
+      "sanitizedErrorMessage": "HEIF requires a meta box or a timed image track",
+      "elapsedMs": 1081,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -258,7 +258,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "HEIF/HEIC input was recognized, but the registered codec rejected its header",
-      "elapsedMs": 259,
+      "elapsedMs": 395,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -275,8 +275,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
-      "sanitizedErrorMessage": "HEIF requires ftyp and meta boxes",
-      "elapsedMs": 271,
+      "sanitizedErrorMessage": "HEIF requires a meta box or a timed image track",
+      "elapsedMs": 291,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -294,7 +294,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "HEIF/HEIC input was recognized, but the registered codec rejected its header",
-      "elapsedMs": 250,
+      "elapsedMs": 385,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -312,7 +312,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 247,
+      "elapsedMs": 467,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -330,7 +330,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "HEVC slice segmentation does not match the coded picture at CTB 231",
-      "elapsedMs": 860,
+      "elapsedMs": 812,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -348,7 +348,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "HEIF m\u001dt box extends beyond its parent",
-      "elapsedMs": 250,
+      "elapsedMs": 380,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -366,7 +366,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "HEIF ftyp box extends beyond its parent",
-      "elapsedMs": 241,
+      "elapsedMs": 463,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -384,7 +384,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "HEIF meta box extends beyond its parent",
-      "elapsedMs": 289,
+      "elapsedMs": 466,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -402,7 +402,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "HEIF moov box extends beyond its parent",
-      "elapsedMs": 299,
+      "elapsedMs": 434,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -420,7 +420,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": "Expected heif input metadata, received jpeg",
-      "elapsedMs": 302,
+      "elapsedMs": 576,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -438,7 +438,7 @@
       "lastCompletedStage": "start",
       "structuredErrorCode": "UNSUPPORTED_FORMAT",
       "sanitizedErrorMessage": "Input format is not recognized",
-      "elapsedMs": 287,
+      "elapsedMs": 435,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -456,7 +456,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 15281,
+      "elapsedMs": 17077,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -474,7 +474,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 9622,
+      "elapsedMs": 10267,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -492,7 +492,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 14234,
+      "elapsedMs": 29692,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -510,7 +510,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 628,
+      "elapsedMs": 872,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -528,7 +528,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1504,
+      "elapsedMs": 2180,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -542,11 +542,11 @@
         "libheif-examples"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "HEIF Mini bitstream is unsupported",
-      "elapsedMs": 228,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 504,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -564,7 +564,7 @@
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "HEIF brotli generic compression is unsupported",
-      "elapsedMs": 241,
+      "elapsedMs": 335,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -582,7 +582,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 272,
+      "elapsedMs": 462,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -600,7 +600,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 266,
+      "elapsedMs": 728,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -618,7 +618,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "Unsupported HEIF compressed unit type 3",
-      "elapsedMs": 235,
+      "elapsedMs": 719,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -636,7 +636,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 264,
+      "elapsedMs": 1420,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -654,7 +654,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 263,
+      "elapsedMs": 944,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -672,7 +672,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 272,
+      "elapsedMs": 1017,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -690,7 +690,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 246,
+      "elapsedMs": 1156,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -708,7 +708,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 251,
+      "elapsedMs": 1877,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -726,7 +726,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 246,
+      "elapsedMs": 1574,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -744,7 +744,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 246,
+      "elapsedMs": 1602,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -762,7 +762,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 245,
+      "elapsedMs": 2683,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -780,7 +780,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 267,
+      "elapsedMs": 1419,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -798,7 +798,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 277,
+      "elapsedMs": 693,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -816,7 +816,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 264,
+      "elapsedMs": 1715,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -834,7 +834,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 244,
+      "elapsedMs": 1150,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -852,7 +852,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 251,
+      "elapsedMs": 1564,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -870,7 +870,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 287,
+      "elapsedMs": 1532,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -888,7 +888,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 275,
+      "elapsedMs": 1426,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -906,7 +906,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 261,
+      "elapsedMs": 1651,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -924,7 +924,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 249,
+      "elapsedMs": 1422,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -942,7 +942,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 250,
+      "elapsedMs": 1622,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -960,7 +960,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 261,
+      "elapsedMs": 1868,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -978,7 +978,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 240,
+      "elapsedMs": 1570,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -996,7 +996,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 251,
+      "elapsedMs": 1060,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1014,7 +1014,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 259,
+      "elapsedMs": 1498,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1032,7 +1032,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 258,
+      "elapsedMs": 1749,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1050,7 +1050,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 272,
+      "elapsedMs": 1086,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1068,7 +1068,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 263,
+      "elapsedMs": 768,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1086,7 +1086,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 265,
+      "elapsedMs": 777,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1104,7 +1104,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 254,
+      "elapsedMs": 853,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1122,7 +1122,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 275,
+      "elapsedMs": 590,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1140,7 +1140,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 264,
+      "elapsedMs": 586,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1158,7 +1158,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 259,
+      "elapsedMs": 928,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1176,7 +1176,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 261,
+      "elapsedMs": 601,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1194,7 +1194,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 252,
+      "elapsedMs": 989,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1212,7 +1212,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 263,
+      "elapsedMs": 646,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1230,7 +1230,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 253,
+      "elapsedMs": 762,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1248,7 +1248,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 264,
+      "elapsedMs": 697,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1266,7 +1266,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 262,
+      "elapsedMs": 725,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1284,7 +1284,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 278,
+      "elapsedMs": 478,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1302,7 +1302,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 249,
+      "elapsedMs": 790,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1320,7 +1320,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 269,
+      "elapsedMs": 746,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1338,7 +1338,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 254,
+      "elapsedMs": 717,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1356,7 +1356,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 254,
+      "elapsedMs": 708,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1374,7 +1374,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 270,
+      "elapsedMs": 666,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1392,7 +1392,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 266,
+      "elapsedMs": 620,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1410,7 +1410,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 256,
+      "elapsedMs": 615,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1428,7 +1428,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 251,
+      "elapsedMs": 686,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1446,7 +1446,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 256,
+      "elapsedMs": 816,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1464,7 +1464,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 277,
+      "elapsedMs": 736,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1482,7 +1482,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 264,
+      "elapsedMs": 531,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1500,7 +1500,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 272,
+      "elapsedMs": 751,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1518,7 +1518,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 272,
+      "elapsedMs": 551,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1536,7 +1536,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 256,
+      "elapsedMs": 660,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1554,7 +1554,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 264,
+      "elapsedMs": 616,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1572,7 +1572,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 250,
+      "elapsedMs": 734,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1590,7 +1590,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 268,
+      "elapsedMs": 702,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1608,7 +1608,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 258,
+      "elapsedMs": 817,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1626,7 +1626,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 250,
+      "elapsedMs": 643,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1644,7 +1644,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 263,
+      "elapsedMs": 746,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1662,7 +1662,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 264,
+      "elapsedMs": 661,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1680,7 +1680,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 260,
+      "elapsedMs": 549,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1698,7 +1698,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 259,
+      "elapsedMs": 942,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1716,7 +1716,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 264,
+      "elapsedMs": 646,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1734,7 +1734,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 251,
+      "elapsedMs": 789,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1752,7 +1752,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 254,
+      "elapsedMs": 765,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1770,7 +1770,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 247,
+      "elapsedMs": 707,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1788,7 +1788,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 266,
+      "elapsedMs": 573,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1806,7 +1806,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 247,
+      "elapsedMs": 725,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1824,7 +1824,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 249,
+      "elapsedMs": 639,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1842,7 +1842,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 247,
+      "elapsedMs": 807,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1860,7 +1860,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 262,
+      "elapsedMs": 865,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1878,7 +1878,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 257,
+      "elapsedMs": 692,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1896,7 +1896,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 254,
+      "elapsedMs": 550,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1914,7 +1914,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 254,
+      "elapsedMs": 553,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1932,7 +1932,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 250,
+      "elapsedMs": 690,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1950,7 +1950,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 250,
+      "elapsedMs": 651,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1968,7 +1968,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 253,
+      "elapsedMs": 637,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1986,7 +1986,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 252,
+      "elapsedMs": 524,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2004,7 +2004,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 278,
+      "elapsedMs": 749,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2022,7 +2022,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 249,
+      "elapsedMs": 554,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2040,7 +2040,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 266,
+      "elapsedMs": 692,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2058,7 +2058,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 250,
+      "elapsedMs": 694,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2076,7 +2076,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 258,
+      "elapsedMs": 633,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2090,11 +2090,11 @@
         "nokia-still"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 233,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 2428,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2112,7 +2112,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1419,
+      "elapsedMs": 2468,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2130,7 +2130,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1498,
+      "elapsedMs": 2597,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2148,7 +2148,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1203,
+      "elapsedMs": 2307,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2166,7 +2166,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 307,
+      "elapsedMs": 703,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2184,7 +2184,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1579,
+      "elapsedMs": 1878,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2202,7 +2202,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 3844,
+      "elapsedMs": 5545,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2220,7 +2220,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1205,
+      "elapsedMs": 2041,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2238,7 +2238,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1383,
+      "elapsedMs": 1488,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2256,7 +2256,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1390,
+      "elapsedMs": 1761,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2274,7 +2274,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1463,
+      "elapsedMs": 1776,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2292,7 +2292,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1234,
+      "elapsedMs": 1978,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2310,7 +2310,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1049,
+      "elapsedMs": 1375,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2328,7 +2328,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 859,
+      "elapsedMs": 1201,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2346,7 +2346,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1462,
+      "elapsedMs": 1999,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2364,7 +2364,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1407,
+      "elapsedMs": 1927,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2382,7 +2382,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 616,
+      "elapsedMs": 969,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2400,7 +2400,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 632,
+      "elapsedMs": 1397,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2418,7 +2418,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 585,
+      "elapsedMs": 1615,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2436,7 +2436,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 557,
+      "elapsedMs": 1708,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2454,7 +2454,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1465,
+      "elapsedMs": 3260,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2472,7 +2472,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 2774,
+      "elapsedMs": 6372,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2490,7 +2490,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1206,
+      "elapsedMs": 3881,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2508,7 +2508,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1454,
+      "elapsedMs": 4462,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2526,7 +2526,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 303,
+      "elapsedMs": 1529,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2540,11 +2540,11 @@
         "nokia-sequence"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 261,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 3328,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2558,11 +2558,11 @@
         "nokia-sequence"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 244,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 2812,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2576,11 +2576,11 @@
         "nokia-sequence"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 250,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 2461,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2594,11 +2594,11 @@
         "nokia-sequence"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 234,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 2208,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2612,11 +2612,11 @@
         "nokia-sequence"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 237,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 2568,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2630,11 +2630,11 @@
         "nokia-sequence"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 247,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 2311,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2648,11 +2648,11 @@
         "nokia-sequence"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 240,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 2329,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2670,7 +2670,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1453,
+      "elapsedMs": 2236,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2684,11 +2684,11 @@
         "nokia-sequence"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 244,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 2047,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2702,11 +2702,11 @@
         "nokia-sequence"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 245,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 1561,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2720,11 +2720,11 @@
         "nokia-sequence"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 245,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 2325,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2742,7 +2742,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1039,
+      "elapsedMs": 1437,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2760,7 +2760,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 956,
+      "elapsedMs": 2197,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2774,11 +2774,11 @@
         "nokia-still"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 252,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 4919,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2796,7 +2796,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1422,
+      "elapsedMs": 2795,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2814,7 +2814,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1341,
+      "elapsedMs": 2123,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2828,11 +2828,11 @@
         "nokia-still"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "metadata",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Inter-predicted HEIF item 1004 is unsupported",
-      "elapsedMs": 243,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 2436,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2850,7 +2850,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1105,
+      "elapsedMs": 1761,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2864,11 +2864,11 @@
         "nokia-still"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 244,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 2271,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2886,7 +2886,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1395,
+      "elapsedMs": 1877,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2900,11 +2900,11 @@
         "nokia-still"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 241,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 1736,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2922,7 +2922,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 2480,
+      "elapsedMs": 3894,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2940,7 +2940,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1682,
+      "elapsedMs": 1920,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2958,7 +2958,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1422,
+      "elapsedMs": 2805,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2976,7 +2976,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1588,
+      "elapsedMs": 3323,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2994,7 +2994,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 896,
+      "elapsedMs": 2052,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3012,7 +3012,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1425,
+      "elapsedMs": 4873,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3026,11 +3026,11 @@
         "nokia-miaf"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "metadata",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "HEIF item 1002 uses an unsupported HEVC profile, chroma format, or bit depth",
-      "elapsedMs": 244,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 6397,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3048,7 +3048,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 4908,
+      "elapsedMs": 3928,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3066,7 +3066,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1412,
+      "elapsedMs": 1637,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3080,11 +3080,11 @@
         "nokia-miaf"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 249,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 3829,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3098,11 +3098,11 @@
         "nokia-miaf"
       ],
       "upstreamExpectation": "Must decode successfully",
-      "actualOutcome": "unsupported",
-      "lastCompletedStage": "open",
-      "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 248,
+      "actualOutcome": "pass",
+      "lastCompletedStage": "verify-output",
+      "structuredErrorCode": null,
+      "sanitizedErrorMessage": null,
+      "elapsedMs": 7129,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3120,7 +3120,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1078,
+      "elapsedMs": 2188,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3137,8 +3137,8 @@
       "actualOutcome": "unsupported",
       "lastCompletedStage": "open",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 262,
+      "sanitizedErrorMessage": "Multilayer HEIF still images are unsupported",
+      "elapsedMs": 412,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3155,8 +3155,8 @@
       "actualOutcome": "unsupported",
       "lastCompletedStage": "open",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 247,
+      "sanitizedErrorMessage": "Multilayer HEIF still images are unsupported",
+      "elapsedMs": 451,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3174,7 +3174,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 916,
+      "elapsedMs": 1644,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3191,8 +3191,8 @@
       "actualOutcome": "unsupported",
       "lastCompletedStage": "open",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 252,
+      "sanitizedErrorMessage": "Multilayer HEIF still images are unsupported",
+      "elapsedMs": 420,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3209,8 +3209,8 @@
       "actualOutcome": "unsupported",
       "lastCompletedStage": "open",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
-      "sanitizedErrorMessage": "Timed HEIF image sequences are unsupported",
-      "elapsedMs": 227,
+      "sanitizedErrorMessage": "Multilayer HEIF still images are unsupported",
+      "elapsedMs": 522,
       "childExitCode": 0,
       "childSignal": null
     }

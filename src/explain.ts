@@ -18,6 +18,7 @@ import {
   selectDecodeScaleDenominator,
 } from './executor.ts'
 import { validateImageDimensions } from './limits.ts'
+import { frameSelection, metadataSelection } from './pipeline.ts'
 import { pixelBytesPerPixel } from './pixel.ts'
 import {
   describePrecisionExecution,
@@ -94,27 +95,21 @@ const explainImageInSession = async (
       ? await context.codec.preservedMetadata(context.source, context.limits, {
           icc: true,
           exif: false,
-          ...(options.signal === undefined ? {} : { signal: options.signal }),
-          ...(context.frame === undefined ? {} : { frame: context.frame }),
-          ...(context.resolutionLevel === undefined
-            ? {}
-            : { resolutionLevel: context.resolutionLevel }),
+          ...frameSelection(context, options.signal),
         })
       : undefined
   const preserveIcc = preserved?.icc !== undefined
+  const selection = metadataSelection(context, options.signal)
   const sourceOrientation = needsOrientation
     ? orientationValue(
-        (await context.codec.metadata(context.source, context.limits, options)).orientation,
+        (await context.codec.metadata(context.source, context.limits, selection)).orientation,
       )
     : 1
   const decoder = await context.codec.createDecoder(context.source, context.limits, {
     ...(layout && { [jpegWorkingFrame]: layout }),
     tolerantDecoding: context.tolerantDecoding,
     preserveIcc,
-    ...(options.signal === undefined ? {} : { signal: options.signal }),
-    ...(context.frame === undefined ? {} : { frame: context.frame }),
-    ...(context.resolutionLevel === undefined ? {} : { resolutionLevel: context.resolutionLevel }),
-    ...(context.alphaChannel === undefined ? {} : { alphaChannel: context.alphaChannel }),
+    ...selection,
     ...(context.alphaOutput === undefined ? {} : { alphaOutput: context.alphaOutput }),
     ...(context.hdrOutput === undefined ? {} : { hdrOutput: context.hdrOutput }),
     ...(context.colorOutput === undefined ? {} : { colorOutput: context.colorOutput }),

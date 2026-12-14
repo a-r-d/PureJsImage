@@ -4962,20 +4962,35 @@
         "status": "unsupported",
         "label": "No"
       },
-      "boundary": "Experimental opt-in common intra-only HEVC still subsets plus common uncompressed stills; excluded from the default allCodecs set; auxiliary alpha including mismatched sizes and matching grids; no encoding",
-      "description": "Optional experimental decoder available only through the direct purejsimage/codecs/experimental/heic entry. Decodes common opaque, same-dimension, and mismatched-size alpha Main, Main Still Picture, selected Main 10 YUV 4:2:0, and 8-bit Range Extension YUV 4:4:4 intra stills, direct images, identity-derived primaries, grid primaries including matching grid alpha, and common uncompressed unci stills including packed RGB and zlib or deflate generic compression. Native HEIF transforms take precedence over EXIF orientation. Bounded XMP MIME items can be parsed without pixel decode. It is not registered by the default allCodecs set.",
-      "memory": "Explicitly registered grid workflows decode requested tile rows; uncompressed stills materialize a full RGBA buffer; large compatible inputs remain explicitly measured",
+      "boundary": "Opt-in stills, thumbnails, grids, auxiliary alpha and timed I or single-reference P pictures. No B pictures or HEIC encoding. Excluded from allCodecs.",
+      "description": "Import purejsimage/codecs/experimental/heic to decode the primary still or select a linked thumbnail with resolutionLevel. Use frame to select a visible picture or animated to export a timed track. Supports intra pictures and selected single-reference HEVC P pictures, including predicted still items. Handles Main, Main Still Picture, selected Main 10 and Range Extensions YUV 4:2:0, 8-bit Range Extensions YUV 4:4:4, 8-bit monochrome and simple HEVC Mini stills. Handles direct, identity-derived and grid images, auxiliary alpha, and common uncompressed unci stills including packed RGB and zlib or deflate compression. Native transforms take precedence over EXIF orientation.",
+      "memory": "Grid crops read only intersecting tile payloads and hold one row of selected tiles, including matching alpha tiles. Direct HEVC pictures and direct alpha retain full coded sample planes. Animation uses a bounded sample table and retains up to two reference pictures alongside the current picture. Uncompressed stills use a full RGBA buffer.",
       "recommendation": "Evaluate compatibility and applicable HEVC patent licensing obligations before opting in, especially for commercial distribution or services.",
       "evidence": [
         "tests/heif.test.ts",
+        "tests/heif-sequence.test.ts",
+        "tests/hevc-sequence.test.ts",
+        "tests/heif-prediction.test.ts",
+        "tests/heif-mini.test.ts",
+        "tests/hevc-motion.test.ts",
+        "tests/hevc-deblock.test.ts",
         "tests/hevc-picture.test.ts",
-        "tests/hevc-residual.test.ts"
+        "tests/hevc-residual.test.ts",
+        "tests/hevc-transform.test.ts",
+        "browser-tests/compatibility.pw.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
-        "oracle": "ImageMagick 7.1.2 with libheif 1.20.2",
-        "tolerance": "Normalized displayed sRGB RMSE at most 0.035 for compatible corpus entries",
-        "evidence": ["tests/heif.test.ts", "benchmark/heif/compatibility/run.ts"]
+        "oracle": "ImageMagick 7.1.2 with libheif 1.20.2 and FFmpeg 7.1.5 for monochrome, sequence, prediction, Mini and 10-bit Range Extensions fixtures",
+        "tolerance": "Normalized displayed sRGB RMSE at most 0.035 for compatible corpus entries. Exact full-range monochrome luma bytes, exact predicted RGBA and non-IDR YUV hashes. The Mini corpus sample differs by at most 5 levels per RGB channel from FFmpeg.",
+        "evidence": [
+          "tests/heif.test.ts",
+          "tests/heif-sequence.test.ts",
+          "tests/heif-prediction.test.ts",
+          "tests/heif-mini.test.ts",
+          "tests/hevc-sequence.test.ts",
+          "benchmark/heif/compatibility/run.ts"
+        ]
       },
       "claims": [
         {
@@ -4988,7 +5003,7 @@
         },
         {
           "status": "supported",
-          "text": "Scope the first release to HEVC-coded still images in HEIF containers"
+          "text": "Decode primary stills, linked previews and supported HEVC picture sequences"
         },
         {
           "status": "supported",
@@ -5132,7 +5147,7 @@
         },
         {
           "status": "supported",
-          "text": "Inspect IDR slice-segment headers, resolve their PPS and SPS, bound CTB addresses and entry-point offsets, and validate ordering across multiple slices without reading the CABAC payload"
+          "text": "Inspect IDR, non-IDR intra and supported P slice headers, resolve their PPS and SPS, bound CTB addresses and entry-point offsets, and validate ordering across multiple slices without reading the CABAC payload"
         },
         {
           "status": "supported",
@@ -5180,11 +5195,11 @@
         },
         {
           "status": "supported",
-          "text": "Reject inter-predicted pictures and multilayer NAL units explicitly in the still-image inspection path"
+          "text": "Reject unsupported prediction structures and multilayer NAL units"
         },
         {
           "status": "supported",
-          "text": "Reject profiles outside Main, Main 10, Main Still Picture, and 8-bit Range Extension 4:4:4, non-IDR random-access pictures, and SPS/PPS multilayer, 3D, screen-content, or unspecified extensions explicitly in the inspection path"
+          "text": "Reject profiles outside Main, Main 10, Main Still Picture and selected Range Extensions combinations. Reject unsupported SPS/PPS multilayer, 3D, screen-content, or unspecified extensions explicitly in the inspection path"
         },
         {
           "status": "supported",
@@ -5196,7 +5211,7 @@
         },
         {
           "status": "supported",
-          "text": "Resolve matching explicit nclx/VUI matrices, and resolve absent or unspecified matrices only for the pinned SDR/ICC Main, Main Still Picture, or 8-bit Range Extension 4:2:0/4:4:4 HEVC-family evidence policy; reject conflicts and ambiguity explicitly"
+          "text": "Resolve matching explicit nclx/VUI matrices, and resolve absent or unspecified matrices only for the pinned SDR/ICC Main, Main Still Picture, or compatible Range Extensions 4:2:0/4:4:4 HEVC-family evidence policy. Reject conflicts and ambiguity explicitly"
         },
         {
           "status": "supported",
@@ -5251,8 +5266,8 @@
           "text": "Independent-dimension auxiliary alpha and matching grid auxiliary alpha; a grid alpha item on a direct primary stays unsupported"
         },
         {
-          "status": "planned",
-          "text": "Thumbnail (`thmb`) relationships and an explicit thumbnail-selection API"
+          "status": "supported",
+          "text": "Explicit `resolutionLevel` selection for thumbnails linked to the primary by `thmb`"
         },
         {
           "status": "supported",
@@ -5283,8 +5298,12 @@
           "text": "Optional higher-precision output when the core pixel model supports more than 8 bits per channel"
         },
         {
+          "status": "supported",
+          "text": "Full and limited range 8-bit monochrome HEVC intra stills"
+        },
+        {
           "status": "planned",
-          "text": "Monochrome HEVC still images"
+          "text": "Higher bit depth monochrome primary images"
         },
         {
           "status": "planned",
@@ -5324,15 +5343,15 @@
         },
         {
           "status": "supported",
-          "text": "HEVC Range Extension 8-bit 4:4:4 intra stills"
+          "text": "HEVC Range Extensions 8-bit 4:4:4 and 10-bit 4:2:0 intra stills"
         },
         {
           "status": "planned",
           "text": "HEVC Range Extension 4:2:2 chroma formats"
         },
         {
-          "status": "planned",
-          "text": "HEIF Mini (`mini`) compact still bitstream expansion"
+          "status": "supported",
+          "text": "Simple HEVC Mini (`mini`) stills with compact or extended dimensions"
         },
         {
           "status": "planned",
@@ -5347,8 +5366,20 @@
           "text": "Region-of-interest APIs for independently addressable tiles"
         },
         {
+          "status": "supported",
+          "text": "Select visible frames and linked thumbnail tracks"
+        },
+        {
+          "status": "supported",
+          "text": "Export animation with composition offsets, variable delays and simple loops"
+        },
+        {
+          "status": "supported",
+          "text": "Decode single-reference P pictures with motion compensation and deblocking"
+        },
+        {
           "status": "planned",
-          "text": "Timed HEIF/HEIC image sequences, animation, frame timing, looping, and inter-picture HEVC prediction"
+          "text": "General edit lists, B pictures and multiple active references"
         },
         {
           "status": "planned",
@@ -5356,7 +5387,7 @@
         },
         {
           "status": "planned",
-          "text": "Burst, stereo, multilayer, and multi-view presentation semantics"
+          "text": "General burst, stereo, multilayer and multi-view presentation semantics"
         },
         {
           "status": "planned",
@@ -5401,6 +5432,10 @@
         {
           "status": "planned",
           "text": "Retain compact coefficient or syntax state only where the bitstream requires it; do not make a full RGBA source bitmap the decoder boundary"
+        },
+        {
+          "status": "supported",
+          "text": "Read and reconstruct only grid tiles intersecting the requested region, including the corresponding tiles of a matching alpha grid"
         },
         {
           "status": "planned",

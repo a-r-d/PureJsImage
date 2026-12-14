@@ -16,6 +16,7 @@ import {
 } from '../src/codecs/hevc.ts'
 import { decodeHevcIntraPicture } from '../src/codecs/hevc-picture.ts'
 
+import { explainImage } from '../src/evidence.ts'
 import { defaultImageLimits, MemorySource } from '../src/index.ts'
 import { channelSwappingRgbProfile } from './icc-fixtures.ts'
 import { createTestImageLibrary } from './image-library.ts'
@@ -439,6 +440,7 @@ const heifFixture = ({
   height = 3024,
   itemExtentLength,
   itemNalType = 19,
+  matrixCoefficients = 6,
   multipleExtents = false,
   mirrorAxis,
   parameterTypes,
@@ -463,6 +465,7 @@ const heifFixture = ({
   height?: number
   itemExtentLength?: number
   itemNalType?: number
+  matrixCoefficients?: number
   multipleExtents?: boolean
   mirrorAxis?: 0 | 1
   parameterTypes?: readonly number[]
@@ -492,7 +495,7 @@ const heifFixture = ({
         configurationArrayHeaderFlags,
       ),
     ),
-    box('colr', [...ascii('nclx'), 0, 1, 0, 13, 0, 6, 0x80]),
+    box('colr', [...ascii('nclx'), 0, 1, 0, 13, 0, matrixCoefficients, 0x80]),
     ...(cleanAperture === undefined
       ? []
       : [
@@ -866,6 +869,17 @@ const decodedMain10HeifFixture = (transfer: 16 | 18 = 16): Uint8Array => {
   const slice = base64Bytes(
     'KAGtwCNGBl0lp1HvS4/wcZzXmuUtHUA/o3vHJ+gpBpIZd4Z+CHeJCRjbOdvpwooNEzM/IT7lyQbvAsDVdVNBshoohnOIjwrH6czmINr7Z7D6aXz//8/gLZglLCknsJowtSw57pL0kg5bOZjl3cbBdXeeBPZpqggAF+UJCTXRNWm1bDnsxe1ByKixfwxXhYTLELSfhtHiaW5SJje21FEBxSoPcnbcxEHNJ4QD0neBRcfW8AlfJRv75+ebNlQ3WZa/vTe+xgRvhJgL90Zkhgo9gImQi5KsH4IitkcwLe4c3RU9Z/WYbAN79wmDWBBjzGiqcJdickqZowHCkSS4ZoKHtxATDbEt28jORaIOhsbMBsJb8pVHrTB5LX28H/olM/kFpNrcjvBnyLd5mGU+LSmLY3i2kMqyXGUkkX9OuU09sej1MdGddXnr/946SB6+23jCV3uwKexwYZNXDsFC8U1ZBjcR2YNmDP5vOTiZv0xVZiYbBQO+C3WbI0R0utTuIRAMsj6GxJyeJEIA+GykmipVv8slhigPo7Bg',
   )
+  return tenBitHeifFixture(vps, sps, pps, slice, 2, [9, transfer, 9])
+}
+
+const tenBitHeifFixture = (
+  vps: Uint8Array,
+  sps: Uint8Array,
+  pps: Uint8Array,
+  slice: Uint8Array,
+  profile: 2 | 4,
+  [primaries, transfer, matrix]: readonly [number, number, number],
+): Uint8Array => {
   const parameterArrayFromNal = (type: number, nal: Uint8Array): readonly number[] => [
     0x40 | type,
     0,
@@ -876,7 +890,7 @@ const decodedMain10HeifFixture = (transfer: 16 | 18 = 16): Uint8Array => {
   ]
   const configuration = [
     1,
-    2,
+    profile,
     ...new Array<number>(10).fill(0),
     30,
     0xf0,
@@ -893,17 +907,13 @@ const decodedMain10HeifFixture = (transfer: 16 | 18 = 16): Uint8Array => {
     ...parameterArrayFromNal(33, sps),
     ...parameterArrayFromNal(34, pps),
   ]
-  const fileType = box('ftyp', [
-    ...ascii('heic'),
-    ...bytes32(0),
-    ...ascii('heic'),
-    ...ascii('mif1'),
-  ])
+  const brand = profile === 4 ? 'heix' : 'heic'
+  const fileType = box('ftyp', [...ascii(brand), ...bytes32(0), ...ascii(brand), ...ascii('mif1')])
   const properties = [
     fullBox('ispe', [...bytes32(32), ...bytes32(32)]),
     fullBox('pixi', [3, 10, 10, 10]),
     box('hvcC', configuration),
-    box('colr', [...ascii('nclx'), 0, 9, 0, transfer, 0, 9, 0]),
+    box('colr', [...ascii('nclx'), 0, primaries, 0, transfer, 0, matrix, 0]),
   ]
   const itemInfo = fullBox('iinf', [0, 1, ...fullBox('infe', [0, 1, 0, 0, ...ascii('hvc1'), 0], 2)])
   const itemPayload = lengthPrefixedNal(slice)
@@ -1263,6 +1273,83 @@ const heifStillContainer = ({
   ])
 }
 
+// FFmpeg/libx265 4.1: nullsrc=size=27x29,format=gray,geq=lum='X*6+Y*2'
+// One full-range IDR, no SAO. Keep the NALs separate from the HEIF range flag.
+const monochromeFixture = (limited: boolean): Uint8Array => {
+  const parameters = [
+    'QAEMAf//BAgAAAMAn8gAAAMAAB6VmAk=',
+    'QgEBBAgAAAMAn8gAAAMAAB7BCCHNJllZqvC8BbAgAAADACAAAAMDIQ==',
+    'RAHBc9CJ',
+  ]
+  const configuration = [
+    1,
+    4,
+    ...new Array<number>(10).fill(0),
+    30,
+    0xf0,
+    0,
+    0xfc,
+    0xfc,
+    0xf8,
+    0xf8,
+    0,
+    0,
+    7,
+    3,
+    ...parameters.flatMap((value, index) => {
+      const nal = base64Bytes(value)
+      return [0x80 | (32 + index), 0, 1, 0, nal.length, ...nal]
+    }),
+  ]
+  const payload = lengthPrefixedNal(base64Bytes('KAGsdgpPJvezoF8TSC35tutc4JBcamoy6A=='))
+  const properties = [
+    fullBox('ispe', [...bytes32(27), ...bytes32(29)]),
+    fullBox('pixi', [1, 8]),
+    box('hvcC', configuration),
+    ...(limited ? [box('colr', [...ascii('nclx'), 0, 1, 0, 13, 0, 2, 0])] : []),
+  ]
+  const fileType = box('ftyp', [
+    ...ascii('heix'),
+    ...bytes32(0),
+    ...ascii('heix'),
+    ...ascii('mif1'),
+  ])
+  const metadata = (offset: number) =>
+    fullBox('meta', [
+      ...fullBox('pitm', [0, 1]),
+      ...fullBox('iinf', [0, 1, ...fullBox('infe', [0, 1, 0, 0, ...ascii('hvc1'), 0], 2)]),
+      ...fullBox('iloc', [
+        0x44,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        ...bytes32(offset),
+        ...bytes32(payload.length),
+      ]),
+      ...box('iprp', [
+        ...box('ipco', properties.flat()),
+        ...fullBox('ipma', [
+          ...bytes32(1),
+          0,
+          1,
+          properties.length,
+          ...properties.map((_, i) => i + 1),
+        ]),
+      ]),
+    ])
+  return Uint8Array.from([
+    ...fileType,
+    ...metadata(fileType.length + metadata(0).length + 8),
+    ...box('mdat', payload),
+  ])
+}
+
 describe('HEIF metadata and registration', () => {
   it('detects HEIC as the shared HEIF codec and reports HEVC metadata', async () => {
     const image = await Image.open(heifFixture({ rotation: 3 }))
@@ -1298,6 +1385,116 @@ describe('HEIF metadata and registration', () => {
     await expect((await Image.open(heifFixture())).metadata()).resolves.toMatchObject({
       format: 'heif',
     })
+  })
+
+  it('opens only the explicitly selected iPhone preview and keeps metadata local to it', async () => {
+    const bytes = await readFile('benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic')
+    const primary = await Image.open(bytes)
+    expect(await primary.metadata()).toMatchObject({
+      width: 4032,
+      height: 3024,
+      resolutionLevels: 2,
+    })
+    const preview = await Image.open(bytes, { resolutionLevel: 1, limits: { maxWidth: 400 } })
+    expect(await preview.metadata()).toMatchObject({
+      width: 320,
+      height: 240,
+      resolutionLevels: 2,
+      orientation: 8,
+      hasAlpha: false,
+    })
+    const metadata = await heifCodec.preservedMetadata?.(
+      new MemorySource(bytes),
+      defaultImageLimits,
+      {
+        resolutionLevel: 1,
+        exif: true,
+        xmp: true,
+        icc: true,
+      },
+    )
+    expect(metadata?.exif).toBeUndefined()
+    expect(metadata?.xmp).toBeUndefined()
+    expect(metadata?.icc?.length).toBe(536)
+    const pixels = await preview.toRaw({ format: 'rgba8' })
+    // The thumbnail uses adaptive quantization. Its reconstructed YUV was
+    // verified against FFmpeg before applying the embedded ICC profile.
+    expect(createHash('sha256').update(pixels.data).digest('hex')).toBe(
+      'a4c468ad27f870d8308659f0c5322828aeaeb7c74a275fc53ba2b03cff79376b',
+    )
+    const pipeline = preview.autoOrient().resize({ width: 120 }).jpeg()
+    // The master exceeds maxWidth, so plan inspection must use the selected level too.
+    expect(await explainImage(pipeline)).toMatchObject({
+      orientation: 8,
+      source: { width: 320, height: 240 },
+      output: { width: 120, height: 160 },
+    })
+    const jpeg = await pipeline.toBuffer()
+    expect(await (await Image.open(jpeg)).metadata()).toMatchObject({
+      format: 'jpeg',
+      width: 120,
+      height: 160,
+    })
+  })
+
+  it('does not follow reversed thumbnail references or read the master for a preview', async () => {
+    const input = await readFile('benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic')
+    let bytesRead = 0
+    const decoder = await heifCodec.createDecoder?.(
+      {
+        size: input.length,
+        async read(offset, length) {
+          bytesRead += length
+          return input.subarray(offset, offset + length)
+        },
+      },
+      defaultImageLimits,
+      { resolutionLevel: 1 },
+    )
+    expect(decoder?.width).toBe(320)
+    expect(bytesRead).toBeLessThan(32 * 1024)
+    const from = input.indexOf('thmb') + 4
+    expect(input.readUInt16BE(from + 2)).toBe(1)
+    const thumbnail = input.readUInt16BE(from)
+    input.writeUInt16BE(input.readUInt16BE(from + 4), from)
+    input.writeUInt16BE(thumbnail, from + 4)
+    const image = await Image.open(input, { resolutionLevel: 1 })
+    await expect(image.metadata()).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
+  it('rejects a missing preview without falling back to the primary', async () => {
+    const image = await Image.open(decodedHeifFixture(), { resolutionLevel: 1 })
+    await expect(image.metadata()).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    await expect(image.toRaw()).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
+  it('renders full and limited range monochrome IDRs with no chroma matrix', async () => {
+    const image = await Image.open(monochromeFixture(false))
+    expect(await image.metadata()).toMatchObject({
+      width: 27,
+      height: 29,
+      chromaSubsampling: '400',
+      bitDepth: 8,
+    })
+    const full = await image.toRaw({ format: 'rgba8' })
+    const limited = await (await Image.open(monochromeFixture(true))).toRaw({ format: 'rgba8' })
+    const luma = new Uint8Array(27 * 29)
+    const expected = new Uint8Array(luma.length * 4)
+    for (let i = 0; i < luma.length; i++) {
+      const gray = full.data[i * 4] ?? 0
+      luma[i] = gray
+      expected.set([gray, gray, gray, 255], i * 4)
+    }
+    // SHA-256 of FFmpeg's independently decoded -pix_fmt gray -f rawvideo.
+    expect(createHash('sha256').update(luma).digest('hex')).toBe(
+      'e590182a1f9527cba18dd360718b2f0f406726c99f3185a485dd30e0b0e811e7',
+    )
+    expect(full.data).toEqual(expected)
+    expect(limited.data).toEqual(
+      expected.map((value, i) =>
+        i % 4 === 3 ? 255 : Math.max(0, Math.min(255, Math.round(((value - 16) * 255) / 219))),
+      ),
+    )
   })
 
   it('accepts a generic HEIF brand when the primary item is HEVC-coded', async () => {
@@ -1604,6 +1801,7 @@ describe('HEIF HEVC bitstream inspection', () => {
       },
     ])
     expect(inspection.codedImages[0]?.nalUnits.map((nal) => nal.type)).toEqual([19])
+    expect(inspection.codedImages[0]?.slices[0]).not.toHaveProperty('rbsp')
     expect(inspection.codedImages[0]?.slices).toMatchObject([
       {
         firstInPicture: true,
@@ -1665,9 +1863,9 @@ describe('HEIF HEVC bitstream inspection', () => {
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
 
-  it('rejects non-IDR random-access pictures until their reference syntax is supported', async () => {
+  it('rejects reserved random-access picture types', async () => {
     await expect(
-      inspectHeifBitstream(new MemorySource(heifFixture({ itemNalType: 21 }))),
+      inspectHeifBitstream(new MemorySource(heifFixture({ itemNalType: 22 }))),
     ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
   })
 
@@ -1726,6 +1924,12 @@ describe('HEIF HEVC bitstream inspection', () => {
     ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
   })
 
+  it('reports inter-prediction before unsupported color conversion on direct items', async () => {
+    const bytes = heifFixture({ itemNalType: 1, matrixCoefficients: 10 })
+    const image = await Image.open(bytes)
+    await expect(image.png().toBuffer()).rejects.toThrow('Inter-predicted HEIF item 1')
+  })
+
   it('exactly decodes a real independently encoded Main-profile HEIF picture', async () => {
     // x265 4.1 encoded this 64x64 testsrc2 picture. The decoded YUV planes are
     // checked byte-for-byte against FFmpeg in the HEVC picture tests; this hash
@@ -1774,6 +1978,44 @@ describe('HEIF HEVC bitstream inspection', () => {
     const reference = await (await Image.open(decodedHeifFixture())).png().toBuffer()
     const output = await (await Image.open(input)).png().toBuffer()
     expect(output).toEqual(reference)
+  })
+
+  it('decodes a 10-bit 4:2:0 Main 10 Intra still signaled as Range Extensions', async () => {
+    // x265 4.1 main10-intra, keyint=1:info=0:pools=none, 32x32 yuv420p10le
+    // geq=lum='96+X*16+Y*10':cb='390+X*16':cr='632-Y*16'
+    const vps = base64Bytes('QAEMAf//BAgAAAMAnagAAAMAAB66AkA=')
+    const sps = base64Bytes('QgEBBAgAAAMAnagAAAMAAB6gQghNlurkyvAWoEBAwIAAAAMAgAAADIQ=')
+    const pps = base64Bytes('RAHBc8CJ')
+    const slice = base64Bytes('KAGvePdhEBRCq/9os+fsFsZzG7QzPT1AWGN5CaVUpAEa')
+    const input = tenBitHeifFixture(vps, sps, pps, slice, 4, [1, 13, 6])
+    const image = await Image.open(input)
+    expect(await image.metadata()).toMatchObject({
+      width: 32,
+      height: 32,
+      bitDepth: 10,
+      codecProfile: 4,
+      chromaSubsampling: '420',
+    })
+
+    // FFmpeg's decoded raw yuv420p10le samples before display conversion.
+    const picture = decodeHevcIntraPicture(slice, 20, {
+      sps: [inspectHevcSps(sps)],
+      pps: [inspectHevcPps(pps)],
+    })
+    const yuv = Buffer.alloc(32 * 32 * 3)
+    let offset = 0
+    for (const plane of [picture.y, picture.u, picture.v]) {
+      for (const sample of plane) offset = yuv.writeUInt16LE(sample, offset)
+    }
+    expect(createHash('sha256').update(yuv).digest('hex')).toBe(
+      '5205e3136d8581f1a3e52cfe878f0b1a15f8684294cca4e80dfe5944ad87efd3',
+    )
+
+    // Independently convert the same planes with nearest chroma and limited-range BT.601.
+    const rgba = await image.toRaw({ format: 'rgba8' })
+    expect(createHash('sha256').update(rgba.data).digest('hex')).toBe(
+      '789f45c5c97e8d7c1e0ff95e68e19d6b0457239f47d2abcb2c3066fc80bfd417',
+    )
   })
 
   it('renders independently encoded Main 10 BT.2020 pictures through explicit display paths', async () => {
@@ -1967,6 +2209,41 @@ describe('HEIF HEVC bitstream inspection', () => {
         // Exhaust the generator so validation runs.
       }
     }).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
+  it('reads only the cropped grid tile and its matching alpha payload', async () => {
+    const input = decodedHeifFixture(false, true, undefined, undefined, false, [], false, true)
+    const reads: number[] = []
+    const decoder = await heifCodec.createDecoder?.(
+      {
+        size: input.length,
+        async read(offset, length) {
+          if (length > 1024) reads.push(offset)
+          return input.subarray(offset, offset + length)
+        },
+      },
+      defaultImageLimits,
+    )
+    if (!decoder) throw new Error('HEIF decoder is unavailable')
+    expect(reads).toEqual([])
+    const crop = { x: 65, y: 65, width: 10, height: 10 }
+    const actual = []
+    for await (const block of decoder.decode(crop)) actual.push(block.data)
+    expect(reads).toHaveLength(2)
+    const grid = await (await Image.open(input)).toRaw({ format: 'rgba8' })
+    const expected = new Uint8Array(400)
+    for (let y = 0; y < 10; y++) {
+      const start = ((65 + y) * grid.width + 65) * 4
+      expected.set(grid.data.subarray(start, start + 40), y * 40)
+    }
+    expect(actual).toEqual([expected])
+  })
+
+  it('checks the 32x32 coded allocation behind a 27x29 conformance window', async () => {
+    const input = monochromeFixture(false)
+    await expect(
+      heifCodec.createDecoder?.(new MemorySource(input), { ...defaultImageLimits, maxWidth: 27 }),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
   })
 
   it('reconstructs grid edge crops and decodes only the requested tile row', async () => {

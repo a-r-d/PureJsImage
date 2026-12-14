@@ -81,13 +81,13 @@ console.log(images.formats().join(', '))`,
         type: 'boolean',
         default: 'false',
         description:
-          'Process every frame of a GIF, WebP or APNG. Omit `frame` when this is true. For a single frame from an animation, set `frame` instead.',
+          'Process a supported animation. Version 0.23.0 accepts GIF, WebP and APNG. Omit `frame` when this is true.',
       },
       {
         name: 'options.resolutionLevel',
         type: 'number',
         description:
-          'Select a stored resolution. On TIFF, 0 is full size and higher levels select smaller images.',
+          'Select a stored resolution. Use 0 for the main image. Higher levels select smaller images in TIFF files.',
       },
       {
         name: 'options.tolerantDecoding',

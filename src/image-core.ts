@@ -133,9 +133,10 @@ export interface ImageOpenOptions extends AbortOptions {
    * at roughly 1.5 MiB per job including input, dictionary, zlib state and compressed output. */
   readonly threads?: number
   readonly limits?: ImageLimitOptions
+  /** Zero-based displayed frame or page. For HEIC, omit to prefer the cover photo. */
   readonly frame?: number
   /**
-   * Process every frame of an APNG, GIF or WebP and write an APNG, GIF or WebP. Crop, resize, rotate,
+   * Process a supported animation and write APNG, GIF or WebP. Crop, resize, rotate,
    * flip, flop and compatible row operations apply to each frame. Formats without animation support decode as usual.
    */
   readonly animated?: boolean
@@ -143,6 +144,7 @@ export interface ImageOpenOptions extends AbortOptions {
   readonly frameRange?: { readonly start: number; readonly count?: number }
   /** Override all delays or supply one delay per selected frame in milliseconds. */
   readonly delayMs?: number | readonly number[]
+  /** Stored resolution, starting at zero. HEIC uses linked thumbnails for higher levels. */
   readonly resolutionLevel?: number
   readonly tolerantDecoding?: boolean
   readonly alphaChannel?: number
@@ -307,7 +309,7 @@ export class Image<Input, Output extends Uint8Array> {
     let animation: AnimationSelection | undefined
     if (options.frameRange !== undefined || options.delayMs !== undefined) {
       if (!codec.animationOptions)
-        throw unsupportedOperation('Frame controls require GIF, PNG or WebP')
+        throw unsupportedOperation(`${codec.format} does not support frame controls`)
       animation = codec.animationOptions(options, limits.maxFrames)
     }
     if (frame !== undefined && frame !== 0 && codec.selection?.frames !== true) {

@@ -276,14 +276,29 @@
       "encoder": false,
       "evidence": [
         "tests/heif.test.ts",
+        "tests/heif-sequence.test.ts",
+        "tests/hevc-sequence.test.ts",
+        "tests/heif-prediction.test.ts",
+        "tests/heif-mini.test.ts",
+        "tests/hevc-motion.test.ts",
+        "tests/hevc-deblock.test.ts",
         "tests/hevc-picture.test.ts",
-        "tests/hevc-residual.test.ts"
+        "tests/hevc-residual.test.ts",
+        "tests/hevc-transform.test.ts",
+        "browser-tests/compatibility.pw.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
-        "oracle": "ImageMagick 7.1.2 with libheif 1.20.2",
-        "tolerance": "Normalized displayed sRGB RMSE at most 0.035 for compatible corpus entries",
-        "evidence": ["tests/heif.test.ts", "benchmark/heif/compatibility/run.ts"]
+        "oracle": "ImageMagick 7.1.2 with libheif 1.20.2 and FFmpeg 7.1.5 for monochrome, sequence, prediction, Mini and 10-bit Range Extensions fixtures",
+        "tolerance": "Normalized displayed sRGB RMSE at most 0.035 for compatible corpus entries. Exact full-range monochrome luma bytes, exact predicted RGBA and non-IDR YUV hashes. The Mini corpus sample differs by at most 5 levels per RGB channel from FFmpeg.",
+        "evidence": [
+          "tests/heif.test.ts",
+          "tests/heif-sequence.test.ts",
+          "tests/heif-prediction.test.ts",
+          "tests/heif-mini.test.ts",
+          "tests/hevc-sequence.test.ts",
+          "benchmark/heif/compatibility/run.ts"
+        ]
       }
     },
     {

@@ -1100,22 +1100,30 @@ export const calculateResizeDimensions = (
   }
 }
 
-export const metadataSelection = (
-  {
-    frame,
-    resolutionLevel,
-    alphaChannel,
-  }: {
-    readonly frame: number | undefined
-    readonly resolutionLevel: number | undefined
-    readonly alphaChannel: number | undefined
-  },
+interface FrameSelection {
+  readonly frame: number | undefined
+  readonly resolutionLevel: number | undefined
+}
+
+export const frameSelection = (
+  { frame, resolutionLevel }: FrameSelection,
   signal?: AbortSignal,
 ) => ({
   ...(signal && { signal }),
   ...(frame !== undefined && { frame }),
   ...(resolutionLevel !== undefined && { resolutionLevel }),
-  ...(alphaChannel !== undefined && { alphaChannel }),
+})
+
+export const metadataSelection = (
+  context: FrameSelection & {
+    readonly outputMode?: 'pixels' | 'animation' | 'coefficients'
+    readonly alphaChannel: number | undefined
+  },
+  signal?: AbortSignal,
+) => ({
+  ...frameSelection(context, signal),
+  ...(context.outputMode === 'animation' && { animated: true }),
+  ...(context.alphaChannel !== undefined && { alphaChannel: context.alphaChannel }),
 })
 
 export const planJpegCoefficients = (

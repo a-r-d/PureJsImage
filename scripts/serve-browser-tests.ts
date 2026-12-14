@@ -11,6 +11,7 @@ import { generatedScientificFixtures } from '../benchmark/scientific-readers/gen
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createImageLibrary } from '../src/index.ts'
+import { heifSequence } from '../tests/fixtures/heif-sequence.ts'
 import { geoShowcaseSourceAliases } from './geo-showcase-build.ts'
 import { geoShowcaseZarrResources } from './geo-showcase-fixtures.ts'
 import { buildJpegXlShowcase, writeJpegXlShowcaseAssets } from './jpegxl-showcase-assets.ts'
@@ -477,7 +478,12 @@ await writeFile(resolve(fixtureDirectory, 'oriented-6.jpg'), withOrientation(jpe
 await writeFile(resolve(fixtureDirectory, 'alpha.png'), alphaFixture())
 await writeFile(resolve(fixtureDirectory, 'webp-graphic.png'), webpGraphicFixture())
 await writeFile(resolve(fixtureDirectory, 'animated.gif'), animatedGifFixture())
+await copyFile(
+  'benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic',
+  resolve(fixtureDirectory, 'phone.heic'),
+)
 await writeFile(resolve(fixtureDirectory, 'main10-pq.heic'), main10PqFixture())
+await writeFile(resolve(fixtureDirectory, 'sequence.heic'), heifSequence({ prediction: 'flat' }))
 await mkdir(resolve(outputDirectory, 'demo-data'), { recursive: true })
 for (const name of hdrSampleNames) {
   await copyFile(

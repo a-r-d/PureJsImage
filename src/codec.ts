@@ -182,6 +182,8 @@ export interface PreservedMetadata {
 }
 
 export interface DecoderOptions extends AbortOptions {
+  /** Report the playback timeline when metadata is requested for an animation. */
+  readonly animated?: boolean
   readonly threads?: number
   readonly frame?: number
   readonly resolutionLevel?: number
