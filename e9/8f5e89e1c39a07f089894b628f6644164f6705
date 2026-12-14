@@ -1,0 +1,77 @@
+.github/workflows/pages.yml
+  s_440356c7ed1415::t_bc34663ff9b7e7 19,35,80
+docs-astro/src/data/package-metrics.json
+  s_440356c7ed1415::t_f923ca75e6e785 179
+.github/workflows/jpegxl-corpus.yml
+  s_440356c7ed1415::t_bc34663ff9b7e7 29
+CONTRIBUTING.md
+  s_440356c7ed1415::t_4593996fd6bb41 19-23,117-120
+docs/astronomy.md
+  s_440356c7ed1415::t_61359eac2946a9 14,59,106
+.nvmrc
+  s_440356c7ed1415::t_9854858fb4d1ff 1
+.github/workflows/ci.yml
+  s_440356c7ed1415::t_9854858fb4d1ff 168,176-184,195,203-204,215,221,247
+  s_440356c7ed1415::t_bc34663ff9b7e7 53,111,261,291,333
+README.md
+  s_440356c7ed1415::t_4593996fd6bb41 258-263,1023
+docs-astro/src/data/docs/markdown.ts
+  s_440356c7ed1415::t_4593996fd6bb41 13,73
+tests/ome-zarr-conformance-report.test.ts
+  s_440356c7ed1415::t_2b49d5775bba26 65,70,76
+CHANGELOG.md
+  s_440356c7ed1415::t_4593996fd6bb41 46-47
+scripts/ome-zarr-conformance-data.ts
+  s_440356c7ed1415::t_2b49d5775bba26 164
+.github/workflows/ome-zarr-compatibility.yml
+  s_440356c7ed1415::t_bc34663ff9b7e7 30
+tests/project-contract.test.ts
+  s_440356c7ed1415::t_774598c99ceaf9 371-380
+docs-astro/src/data/docs/catalog.ts
+  s_440356c7ed1415::t_4593996fd6bb41 16
+docs-astro/src/components/docs/Chapter.astro
+  s_440356c7ed1415::t_17f7c012d7f66c 2-9
+  s_440356c7ed1415::t_4593996fd6bb41 32
+benchmark/astronomy/example.ts
+  s_440356c7ed1415::t_61359eac2946a9 1
+tests/ci-scope.test.ts
+  s_440356c7ed1415::t_4593996fd6bb41 74
+docs-astro/src/data/docs/basics.ts
+  s_440356c7ed1415::t_4593996fd6bb41 18
+docs/scientific-ome-zarr.md
+  s_440356c7ed1415::t_a0e8ca3a461663 283-285,292-293
+  s_440356c7ed1415::t_2b49d5775bba26 282
+  s_440356c7ed1415::t_4593996fd6bb41 291
+capabilities/manifest.json
+  s_440356c7ed1415::t_4593996fd6bb41 4081
+.github/workflows/imazen-corpus.yml
+  s_440356c7ed1415::t_bc34663ff9b7e7 46,103
+benchmark/generated/package-metrics.json
+  s_440356c7ed1415::t_f923ca75e6e785 179
+docs-astro/src/pages/index.astro
+  s_440356c7ed1415::t_4593996fd6bb41 44
+docs-astro/src/pages/scientific/astronomy.astro
+  s_440356c7ed1415::t_61359eac2946a9 95,117
+docs-astro/public/capabilities.json
+  s_440356c7ed1415::t_478051652fb870 5993
+docs-astro/src/data/documentation-data.json
+  s_440356c7ed1415::t_e7d5368b242f6f 138
+docs/codecs/jpegxl-codec-support.md
+  s_440356c7ed1415::t_86e169e95a8dcf 55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e98f5e89e1c39a07f089894b628f6644164f6705",
+  "prompts": {},
+  "sessions": {
+    "s_440356c7ed1415": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a270dc-528c-7a82-b238-856de0734295",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
