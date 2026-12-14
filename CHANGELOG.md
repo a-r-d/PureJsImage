@@ -9,6 +9,11 @@ All notable changes to PureJsImage are documented in this file.
 - Convert a still WebP logo to PNG for React PDF while preserving transparency
   with the [Node.js recipe](examples/recipes/webp-to-png.ts) (#60).
 
+### Fixed
+
+- Switch between View image and Convert in the demo with the Left and Right arrow keys.
+  Only the selected tab is in the Tab order (#65).
+
 ### Testing, CI and docs
 
 - Show how to match Jimp 1.7 `.posterize(4)` with a lookup table that preserves alpha (#62).
