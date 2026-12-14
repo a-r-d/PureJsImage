@@ -1,4 +1,5 @@
-import { MemorySource } from 'purejsimage'
+import { createImageLibrary, MemorySource } from 'purejsimage'
+import type { AnalysisGraph } from 'purejsimage/analysis'
 import {
   analysisStatisticsOperationId,
   createAnalysisController,
@@ -6,20 +7,46 @@ import {
   scientificDatasetCharacteristics,
   scientificDatasetValueTypeId,
 } from 'purejsimage/analysis'
-import type { AnalysisGraph } from 'purejsimage/analysis'
-import { createTileRuntime } from 'purejsimage/analysis/runtime'
 import { summarizeResult, validateAnalysisResult } from 'purejsimage/analysis/results'
 import { normalizeRoi, roiValueTypeId } from 'purejsimage/analysis/roi'
+import { createTileRuntime } from 'purejsimage/analysis/runtime'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { rectangle } from 'purejsimage/drawing'
+import { adjust } from 'purejsimage/filters'
+import { border } from 'purejsimage/geometry'
 import {
   createScientificLibrary,
   getImageSourceIdentity,
   resolveNumericTileSource,
 } from 'purejsimage/scientific'
 import { encodeGsf, gsfReader } from 'purejsimage/scientific/readers/gsf'
+import { stats } from 'purejsimage/statistics'
 
 const assert: (condition: unknown, message: string) => asserts condition = (condition, message) => {
   if (!condition) throw new Error(message)
 }
+
+// Exercise the installed subpaths as a pipeline, including the legacy byte-only overload.
+const images = createImageLibrary([pngCodec])
+const logo: Uint8Array = await images
+  .create({ width: 2, height: 2, background: '#ff0000' })
+  .png()
+  .toBuffer()
+const panel = images
+  .create({ width: 16, height: 8, background: '#ffffff' })
+  .filter(adjust({ invert: true }))
+  .warp(border(1, '#ffffff'))
+  .composite([{ input: logo, left: 1, top: 1 }])
+  .composite(rectangle({ x: 3, y: 1, width: 2, height: 2 }, 'blue'))
+const { data, info } = await panel.png().toBuffer({ resolveWithObject: true })
+assert(
+  info.width === 18 && info.height === 10 && info.size === data.length,
+  'Unexpected PNG output details',
+)
+const report = await stats(await images.open(data))
+assert(report.channels[0]?.histogram[255] === 56, 'Expected the white border and red logo')
+assert(report.channels[1]?.histogram[0] === 128, 'Expected a black panel under the overlays')
+assert(report.channels[2]?.histogram[255] === 56, 'Expected the white border and blue rectangle')
 
 const source = new MemorySource(
   encodeGsf({

@@ -1,4 +1,6 @@
+import { once } from 'node:events'
 import { link, mkdtemp, readFile, rm, symlink } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough, Readable, Writable } from 'node:stream'
@@ -100,6 +102,38 @@ it('writes a Node stream and opens fragmented bytes including page boundaries', 
   expect(await input.read(65000, 100000)).toEqual(many.slice(65000))
   expect((await input.read(many.length, 1000)).length).toBe(0)
 })
+it('processes an HTTP upload and streams the thumbnail into the server response', async () => {
+  const server = createServer(async (request, response) => {
+    try {
+      const upload = await lib.open(await nodeSource(request))
+      response.setHeader('Content-Type', 'image/png')
+      await upload.resize({ width: 9 }).png().toSink(nodeSink(response))
+    } catch (error) {
+      if (response.headersSent) response.destroy()
+      else response.writeHead(500).end(String(error))
+    }
+  })
+  try {
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const address = server.address()
+    if (!address || typeof address === 'string') throw new Error('No HTTP port')
+    const result = await fetch(`http://127.0.0.1:${address.port}/thumbnail`, {
+      method: 'POST',
+      body: Uint8Array.from(await photo.png().toBuffer()),
+      signal: AbortSignal.timeout(5000),
+    })
+    const bytes = Buffer.from(await result.arrayBuffer())
+    expect(result.status, result.ok ? undefined : bytes.toString()).toBe(200)
+    expect(result.headers.get('content-type')).toBe('image/png')
+    expect(await sharp(bytes).metadata()).toMatchObject({ format: 'png', width: 9, height: 6 })
+    expect(bytes).toEqual(await photo.resize({ width: 9 }).png().toBuffer())
+  } finally {
+    server.close()
+    server.closeAllConnections()
+  }
+})
+
 it('propagates write failures and cancels an oversized or stalled stream', async () => {
   const error = new Error('broken target')
   const stream = new WritableStream<Uint8Array>({

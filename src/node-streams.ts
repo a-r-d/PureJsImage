@@ -1,3 +1,4 @@
+import { ServerResponse } from 'node:http'
 import { addAbortSignal, Duplex, Readable, Writable } from 'node:stream'
 import { finished } from 'node:stream/promises'
 import type { AbortOptions } from './abort.ts'
@@ -17,7 +18,9 @@ interface NodeReadable extends AsyncIterable<unknown> {
 
 /** Take ownership of a writable and await each write callback before releasing the encoder's bytes. */
 export function nodeSink(stream: NodeWritable, { signal }: AbortOptions = {}): ImageSink {
-  if (!(stream instanceof Writable)) throw invalidInput('Expected a Node writable stream')
+  // HTTP/1 responses implement Writable but inherit directly from Stream at runtime.
+  if (!(stream instanceof Writable || stream instanceof ServerResponse))
+    throw invalidInput('Expected a Node writable stream')
   let rejectWrite: ((error: unknown) => void) | undefined
   const completion = finished(stream, { readable: false, cleanup: true })
   // Some writables can close while a write is pending without calling its callback.
