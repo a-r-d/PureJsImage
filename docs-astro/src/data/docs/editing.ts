@@ -305,6 +305,29 @@ console.log([...(await mask.toRaw()).data])`,
   },
   {
     ...imageMethod,
+    id: 'to-8-bit',
+    name: 'to8Bit',
+    signature: 'image.to8Bit(): Image',
+    summary:
+      'Map a still image to 8-bit display values for filters, masks and alpha edits. Keep the original image for native-depth output.',
+    parameters: [],
+    returns:
+      'An Image with gray8, rgb8 or straight rgba8 pixels. Full-range byte samples pass through unchanged.',
+    example: `${canvas}
+const original = images.fromRaw(Uint16Array.of(0, 32896, 65535), {
+  width: 3, height: 1, format: 'gray16',
+})
+const preview = original.to8Bit()
+console.log([...(await preview.toRaw()).data], (await original.toRaw()).format)`,
+    expected: 'The console shows [0, 128, 255] and gray16.',
+    pitfall:
+      'This step can lose precision. It uses decoder display ranges when available, otherwise the integer sample range or 0 to 1 for floats. CIE Y and XYZ use their display mapping. Use window for a custom grayscale range or convertPixelFormat for a custom float range. Planar samples and premultiplied conversion are unsupported.',
+    memory:
+      'Conversion works in bands of up to 64 KiB of output or one row if wider. Decoding and collecting the result have their own memory costs.',
+    related: ['ensure-alpha', 'convert-pixel-format', 'filter'],
+  },
+  {
+    ...imageMethod,
     id: 'ensure-alpha',
     name: 'ensureAlpha',
     signature: 'image.ensureAlpha(alpha?: number): Image',
@@ -324,7 +347,7 @@ const gray = images.fromRaw(Uint8Array.of(70), { width: 1, height: 1, format: 'g
 console.log([...(await gray.ensureAlpha(0.5).toRaw()).data])`,
     expected: 'The console shows [70, 70, 70, 128].',
     pitfall:
-      'To change existing coverage use the opacity filter. Use convertPixelFormat explicitly for high-depth inputs.',
+      'To change existing coverage use the opacity filter. For higher-depth input call to8Bit first to opt into display values.',
     memory: 'The conversion uses rows and skips already compatible RGBA8 input.',
     related: ['remove-alpha', 'flatten', 'extract-channel'],
   },

@@ -88,6 +88,7 @@ describe('JPEG XL M5 pipeline', () => {
         .rotate(90)
         .resize({ width: 3, height: 2, fit: 'fill', kernel: 'nearest' })
       const output = await image.convertPixelFormat({ format: 'rgb8' }).png().toBuffer()
+      expect(await image.to8Bit().png().toBuffer()).toEqual(output)
       const actual = await sharp(output).raw().toBuffer()
       const raw = fixture(`srgb-${depth}.bin`)
       const source = new DataView(raw.buffer, raw.byteOffset, raw.byteLength)

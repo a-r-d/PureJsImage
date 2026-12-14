@@ -98,3 +98,35 @@ test('renders edited APNG frames, gradients, color filters and XMP in separate b
     decoded: 135,
   })
 })
+
+test('opts into 8-bit edits on a 16-bit PNG without changing the original', async ({ page }) => {
+  for (const [entry, globalName] of [
+    ['browser', 'library'],
+    ['codec-entries/png', 'png'],
+  ] as const) {
+    const built = await build({
+      bundle: true,
+      write: false,
+      platform: 'browser',
+      entryPoints: [`src/${entry}.ts`],
+      globalName,
+      format: 'iife',
+    })
+    await page.addScriptTag({ content: built.outputFiles[0]?.text ?? '' })
+  }
+  const result = await page.evaluate(async () => {
+    const images = library.createImageLibrary([png.pngCodec])
+    const source = images.fromRaw(Uint16Array.of(65535, 32896, 257, 16448), {
+      width: 1,
+      height: 1,
+      format: 'rgba16',
+    })
+    const photo = await images.open(await source.png().toUint8Array())
+    const [edited, original] = await Promise.all([
+      photo.to8Bit().ensureAlpha().extractChannel('alpha').toRaw(),
+      photo.toRaw(),
+    ])
+    return [edited.format, ...edited.data, original.format, ...original.data]
+  })
+  expect(result).toEqual(['gray8', 64, 'rgba16', 65535, 32896, 257, 16448])
+})

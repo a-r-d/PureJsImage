@@ -401,6 +401,11 @@ export class Image<Input, Output extends Uint8Array> {
     return this.#append(createWindowOperation(options))
   }
 
+  /** Explicitly map native samples to display bytes, preserving grayscale, RGB and alpha. */
+  to8Bit(): Image<Input, Output> {
+    return this.#append(Object.freeze({ type: 'to8Bit' }))
+  }
+
   convertPixelFormat(options: ConvertPixelFormatOptions): Image<Input, Output> {
     return this.#append(createConvertPixelFormatOperation(options))
   }

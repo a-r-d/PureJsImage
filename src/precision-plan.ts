@@ -49,6 +49,9 @@ export interface PrecisionExecutionPlanDescription {
   readonly outputColorSemantics?: PixelColorSemantics
 }
 
+export const hasFullRangeBytes = (format: PixelFormat, depths?: readonly number[]): boolean =>
+  isByteColorFormat(format) && !depths?.some((depth) => depth !== 8)
+
 const isOutputOption = (type: PipelineOperation['type']) =>
   type === 'encode' || type === 'keepExif' || type === 'keepIcc'
 
@@ -68,6 +71,7 @@ const transformAcceptsPixelFormat = (
   if (isOutputOption(type)) {
     return true
   }
+  if (type === 'to8Bit') return pixelStorage(format).layout === 'interleaved'
   if (type === 'window') return format.startsWith('gray')
   if (type === 'convertPixelFormat') return !operation.byteAlpha || isByteColorFormat(format)
   if (type === 'extractChannel')
@@ -84,8 +88,15 @@ const transformAcceptsPixelFormat = (
 }
 
 export function checkTransformPixelFormat(operation: PipelineOperation, format: PixelFormat): void {
-  if (!transformAcceptsPixelFormat(operation, format))
-    throw unsupportedOperation(`${operation.type} does not support ${format} pixels`)
+  if (transformAcceptsPixelFormat(operation, format)) return
+  const alpha = operation.type === 'convertPixelFormat' && operation.byteAlpha
+  const hint =
+    (alpha || isRowFilter(operation) || operation.type === 'warp') &&
+    !isByteColorFormat(format) &&
+    pixelStorage(format).layout === 'interleaved'
+  throw unsupportedOperation(
+    `${alpha ? 'Alpha editing' : operation.type} does not support ${format} pixels${hint ? '. Call to8Bit() first to opt in to display bytes' : ''}`,
+  )
 }
 
 const stage = (
@@ -202,6 +213,12 @@ export const describePrecisionExecution = (options: {
       width = height
       height = originalWidth
     }
+    const scaledBytes = type === 'to8Bit' && !hasFullRangeBytes(format, sampleDepths)
+    if (scaledBytes) {
+      format = normalizedPixelFormat(format)
+      semantics = convertedPixelColorSemantics(semantics, format)
+      sampleDepths = undefined
+    }
     if (type === 'window') {
       format = normalizedPixelFormat(format)
       sampleDepths = undefined
@@ -215,7 +232,7 @@ export const describePrecisionExecution = (options: {
       format = operation.options.format
       sampleDepths = undefined
     }
-    const exactBytes = bytePreservingOperation(operation)
+    const exactBytes = bytePreservingOperation(operation) || (type === 'to8Bit' && !scaledBytes)
     const memoryClass: PrecisionPlanMemoryClass =
       type === 'warp'
         ? operation.warp.plan(inputWidth, inputHeight, format).memoryClass
@@ -227,7 +244,7 @@ export const describePrecisionExecution = (options: {
     stages.push(
       stage(
         type,
-        type === 'convertPixelFormat'
+        type === 'convertPixelFormat' || type === 'to8Bit'
           ? 'caller-conversion'
           : exactBytes
             ? 'byte-preserving-transform'
@@ -242,12 +259,16 @@ export const describePrecisionExecution = (options: {
         semantics,
         exactBytes,
         memoryClass,
-        type === 'window' && inputFormat !== format
-          ? 'Caller-requested window maps native samples to display bytes'
-          : (type === 'convertPixelFormat' || type === 'grayscale' || type === 'extractChannel') &&
-              inputFormat !== format
-            ? `Caller requested ${inputFormat} to ${format} conversion`
-            : undefined,
+        scaledBytes
+          ? 'Caller requested display bytes with to8Bit()'
+          : type === 'window' && inputFormat !== format
+            ? 'Caller-requested window maps native samples to display bytes'
+            : (type === 'convertPixelFormat' ||
+                  type === 'grayscale' ||
+                  type === 'extractChannel') &&
+                inputFormat !== format
+              ? `Caller requested ${inputFormat} to ${format} conversion`
+              : undefined,
       ),
     )
   }
@@ -306,6 +327,8 @@ export const negotiateEncoderOptions = (
   if (!execution) return requested
   const storageChanged = operations.some(
     (op) =>
+      (op.type === 'to8Bit' &&
+        !hasFullRangeBytes(decoder.pixelFormat, execution.sampleBitDepths)) ||
       op.type === 'convertPixelFormat' ||
       op.type === 'grayscale' ||
       op.type === 'extractChannel' ||

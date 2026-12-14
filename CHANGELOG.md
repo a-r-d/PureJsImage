@@ -6,6 +6,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Use `image.to8Bit()` to prepare higher-depth still images for byte-based edits
+  while keeping grayscale, RGB and existing alpha channels.
 - Create canvases, trim borders, edit alpha and channels, and combine overlays,
   shapes, gradients and bitmap text. See the [drawing examples](README.md#draw-a-badge-and-place-several-overlays).
 - Apply [warps](README.md#warp-an-image), row filters and color adjustments.
@@ -25,6 +27,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Concurrent renders from one local file now share the pending open and close
+  the file after the last reader finishes.
 - Reject Node `toFile()` destinations that refer to the input file, including
   hard links and symbolic links, before truncating the file.
 - Switch between View image and Convert in the demo with the Left and Right arrow keys.

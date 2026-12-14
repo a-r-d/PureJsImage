@@ -465,6 +465,7 @@ export type PipelineOperation =
   | { readonly type: 'rotate'; readonly degrees: number; readonly options: Readonly<RotateOptions> }
   | ({ readonly type: 'crop' } & Readonly<CropOptions>)
   | ({ readonly type: 'resize' } & Readonly<ResizeOptions>)
+  | { readonly type: 'to8Bit' }
   | { readonly type: 'window'; readonly options: Readonly<WindowOptions> }
   | {
       readonly type: 'convertPixelFormat'
@@ -1143,7 +1144,7 @@ export const planMetadata = (
   for (const operation of operations) {
     const { type } = operation
     if (type === 'keepExif' || type === 'keepIcc') continue
-    if (type === 'window') {
+    if (type === 'window' || type === 'to8Bit') {
       metadata.bitDepth = 8
       metadata.sampleFormat = 'unsigned-integer'
       continue

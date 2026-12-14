@@ -15,6 +15,7 @@ import { compositePixelBlocks, type OverlayCache } from './composite.ts'
 import { convertedPixelColorSemantics, convertPixelBlocks, rawFormats } from './convert.ts'
 import { cropPixelBlocks } from './crop.ts'
 import { plannedDecodeScale } from './decode-scale.ts'
+import { displayByteBlocks } from './display-bytes.ts'
 import { ImageError, invalidInput, unsupportedOperation } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
 import type { ImageLimits } from './limits.ts'
@@ -50,6 +51,7 @@ import {
 import {
   checkTransformPixelFormat,
   describePrecisionExecution,
+  hasFullRangeBytes,
   negotiateEncoderOptions,
 } from './precision-plan.ts'
 import { RawOutput } from './raw-output.ts'
@@ -165,6 +167,7 @@ export const planOutput = (
   inputFormat: string,
   operations: readonly PipelineOperation[],
   sourceOrientation: ExifOrientation,
+  fullRangeBytes = false,
 ): OutputPlan => {
   let decoderRegion: Region = { x: 0, y: 0, width, height }
   let format = inputFormat
@@ -181,6 +184,9 @@ export const planOutput = (
       options = operation.options
       continue
     }
+    // A byte no-op must not defeat crop pushdown or scaled decoding after autoOrient.
+    if (type === 'to8Bit' && fullRangeBytes) continue
+    if (type === 'convertPixelFormat') fullRangeBytes = false
     if (type === 'window') {
       if (window) throw unsupportedOperation('Multiple window stages are not supported')
       if (stages.length > 0) {
@@ -194,7 +200,7 @@ export const planOutput = (
         throw unsupportedOperation('Multiple auto-orient stages are not supported')
       autoOrientSeen = true
       if (sourceOrientation !== 1) stages.push(operation)
-    } else if (type === 'crop' && stages.length === 0) {
+    } else if (type === 'crop' && stages.every((stage) => stage.type === 'to8Bit')) {
       validateCrop(decoderRegion.width, decoderRegion.height, operation)
       decoderRegion = {
         x: decoderRegion.x + operation.x,
@@ -459,6 +465,7 @@ const notForAnimation = new Set([
   'warp',
   'keepExif',
   'keepIcc',
+  'to8Bit',
   'window',
   'lut',
   'convertPixelFormat',
@@ -668,7 +675,7 @@ export const executePipeline = async (
       preserveIcc: icc !== undefined,
       ...(context.codec.format === 'jpeg' && {
         [plannedDecodeScale]: (width: number, height: number, canCrop = false) => {
-          jpegPlan = planOutput(width, height, 'jpeg', operations, sourceOrientation)
+          jpegPlan = planOutput(width, height, 'jpeg', operations, sourceOrientation, true)
           const { decoderRegion, stages } = jpegPlan
           // A cropped progressive JPEG must keep its original full-size samples.
           if (decoderRegion.width !== width || decoderRegion.height !== height) {
@@ -689,7 +696,14 @@ export const executePipeline = async (
     evidence?.operation({ operationId: 'decoder-open', phase: 'complete' })
     const plannedOutput =
       jpegPlan ??
-      planOutput(decoder.width, decoder.height, context.codec.format, operations, sourceOrientation)
+      planOutput(
+        decoder.width,
+        decoder.height,
+        context.codec.format,
+        operations,
+        sourceOrientation,
+        hasFullRangeBytes(decoder.pixelFormat, decoder.execution?.sampleBitDepths),
+      )
     const requestedRegion = plannedOutput.decoderRegion
     const isFullFrame =
       requestedRegion.x === 0 &&
@@ -860,6 +874,22 @@ export const executePipeline = async (
         pixelFormat = resize.pixelFormat
         colorSemantics = resizedPixelColorSemantics(colorSemantics, pixelFormat)
         blocks = resize.apply(blocks)
+      } else if (type === 'to8Bit') {
+        const target = normalizedPixelFormat(pixelFormat)
+        const converted = displayByteBlocks(
+          blocks,
+          width,
+          height,
+          pixelFormat,
+          target,
+          sampleBitDepths,
+          abortOptions,
+        )
+        if (converted !== blocks)
+          colorSemantics = convertedPixelColorSemantics(colorSemantics, target)
+        blocks = converted
+        pixelFormat = target
+        sampleBitDepths = undefined
       } else if (type === 'convertPixelFormat') {
         if (!operation.byteAlpha || operation.options.format !== pixelFormat)
           blocks = convertPixelBlocks(

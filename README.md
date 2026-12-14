@@ -447,10 +447,18 @@ once. For alpha-only trimming on the original input, use `trimTransparent`.
 
 | Method | Result |
 | --- | --- |
+| `.to8Bit()` | Convert a still to gray8, rgb8 or rgba8 for editing. Keeps existing alpha. Full-range 8-bit inputs pass through. |
 | `.ensureAlpha(0.5)` | Add half coverage if alpha is missing. The default is 1. Existing alpha stays unchanged. |
 | `.removeAlpha()` | Return RGB8, including hidden colors at zero alpha. |
 | `.flatten({ background: '#ffffff' })` | Blend over white and return RGB8. The default is black. |
 | `.extractChannel('red')` | Return one gray8 channel. Choose red, green, blue or alpha, or use a zero-based index. A missing channel raises an error. |
+
+For mixed 8-bit and 16-bit photos, use `image.to8Bit().ensureAlpha()` before
+applying a mask. This explicitly reduces precision on that branch. Keep the
+original `image` for native-depth output. The conversion uses the decoder’s
+display ranges when available. Otherwise it maps integer samples across their
+range and floating-point samples from 0 to 1. Use `window()` for a custom
+grayscale range or `convertPixelFormat()` to specify a float range.
 
 ### Get encoded output details or a data URL
 
@@ -1677,10 +1685,10 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 27.4 KiB | 10.3 KiB | 9.2 KiB |
-| Common web codecs | 824.2 KiB | 314.7 KiB | 258.3 KiB |
-| All stable codecs | 1619.5 KiB | 579.2 KiB | 463.9 KiB |
-| Scientific platform | 227.1 KiB | 71.9 KiB | 61.3 KiB |
+| Core API | 27.5 KiB | 10.3 KiB | 9.2 KiB |
+| Common web codecs | 825.5 KiB | 315.1 KiB | 258.5 KiB |
+| All stable codecs | 1620.8 KiB | 579.6 KiB | 464.8 KiB |
+| Scientific platform | 228.4 KiB | 72.4 KiB | 61.6 KiB |
 | All scientific readers | 1318.1 KiB | 390.5 KiB | 312.6 KiB |
 | Geo raster platform | 138.9 KiB | 37.8 KiB | 32.3 KiB |
 | All Geo readers | 654.5 KiB | 202.6 KiB | 165.4 KiB |
@@ -1696,10 +1704,10 @@ Generated for purejsimage 0.23.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 27.4 KiB | 10.3 KiB | 9.2 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 824.2 KiB | 314.7 KiB | 258.3 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1619.5 KiB | 579.2 KiB | 463.9 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 227.1 KiB | 71.9 KiB | 61.3 KiB |
+| Core API initial chunk | `purejsimage` | 27.5 KiB | 10.3 KiB | 9.2 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 825.5 KiB | 315.1 KiB | 258.5 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1620.8 KiB | 579.6 KiB | 464.8 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 228.4 KiB | 72.4 KiB | 61.6 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1318.1 KiB | 390.5 KiB | 312.6 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
