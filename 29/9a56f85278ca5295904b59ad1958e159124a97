@@ -1,0 +1,24 @@
+CHANGELOG.md
+  s_0155bec7ec55e0::t_7a5a42e47161f1 14
+tests/jimp-parity.test.ts
+  s_0155bec7ec55e0::t_7a5a42e47161f1 23,31-35,50-52,61,64
+  s_0155bec7ec55e0::t_1e79eafe5bf2f3 53-60,62-63,65-66
+docs/jimp-parity.md
+  s_0155bec7ec55e0::t_7a5a42e47161f1 208-223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "299a56f85278ca5295904b59ad1958e159124a97",
+  "prompts": {},
+  "sessions": {
+    "s_0155bec7ec55e0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2753f-fd2b-7f21-a1f2-56766c4a9544",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
