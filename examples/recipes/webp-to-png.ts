@@ -11,5 +11,6 @@ export async function webpToPng(input: Uint8Array): Promise<Buffer> {
   const logo = await images.open(input, {
     limits: { maxInputBytes: 1_000_000, maxPixels: 100_000, maxFrames: 1 },
   })
-  return logo.png().toBuffer()
+  const png = await logo.png().toBuffer()
+  return Buffer.isBuffer(png) ? png : Buffer.from(png.buffer, png.byteOffset, png.byteLength)
 }
