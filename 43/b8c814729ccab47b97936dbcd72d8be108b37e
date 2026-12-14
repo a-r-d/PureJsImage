@@ -1,0 +1,56 @@
+docs-astro/src/pages/guides/serverless-image-libraries.astro
+  s_aaa61c45c9051d::t_f3204711ce816b 1-94
+docs-astro/src/pages/guides.astro
+  s_aaa61c45c9051d::t_b280abe6b6b080 93-94,336-345
+docs-astro/src/pages/troubleshooting/[id].astro
+  s_aaa61c45c9051d::t_e0d4d97d8ccf5c 92
+  s_aaa61c45c9051d::t_b280abe6b6b080 33
+docs-astro/src/pages/troubleshooting/index.astro
+  s_aaa61c45c9051d::t_b280abe6b6b080 6,50-51
+browser-tests/troubleshooting.pw.ts
+  s_aaa61c45c9051d::t_f955ded49f9102 4-20
+docs-astro/src/data/tasks.ts
+  s_aaa61c45c9051d::t_b280abe6b6b080 61-64,67-73
+  s_aaa61c45c9051d::t_e7dbb42deb7a2c 65-66
+docs-astro/src/data/troubleshooting/index.ts
+  s_aaa61c45c9051d::t_e7dbb42deb7a2c 31-33
+  s_aaa61c45c9051d::t_b280abe6b6b080 43,53,59,71
+  s_aaa61c45c9051d::t_f955ded49f9102 1
+  s_aaa61c45c9051d::t_e0d4d97d8ccf5c 3,11,51,54
+docs-astro/src/pages/guides/sharp-vercel.astro
+  s_aaa61c45c9051d::t_58a7b550752d8b 1-120
+docs-astro/src/pages/guides/image-endpoints.astro
+  s_aaa61c45c9051d::t_b280abe6b6b080 90,98
+browser-tests/troubleshooting-examples.pw.ts
+  s_aaa61c45c9051d::t_e0d4d97d8ccf5c 45-47
+docs-astro/src/data/troubleshooting/deployment.ts
+  s_aaa61c45c9051d::t_539a4e4d065af4 1-7,10-20,23-35,40-44,47-57,60-74,83-88,91-120,129-133,136-166,179-181
+  s_aaa61c45c9051d::t_e7dbb42deb7a2c 8-9,21-22,36-39,45-46,58-59,75-82,89-90,121-128,134-135,167-178
+docs-astro/src/data/troubleshooting/browser.ts
+  s_aaa61c45c9051d::t_e0d4d97d8ccf5c 8-9,12-49,58-59
+  s_aaa61c45c9051d::t_e7dbb42deb7a2c 10-11,50-57
+  s_aaa61c45c9051d::t_c5e5815dcda75d 7
+docs-astro/src/data/troubleshooting/types.ts
+  s_aaa61c45c9051d::t_e0d4d97d8ccf5c 12
+scripts/check-docs-examples.ts
+  s_aaa61c45c9051d::t_f955ded49f9102 114-115,120-122
+  s_aaa61c45c9051d::t_e7dbb42deb7a2c 116-119
+docs-astro/src/pages/guides/migrate-from-sharp.astro
+  s_aaa61c45c9051d::t_b280abe6b6b080 44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "43b8c814729ccab47b97936dbcd72d8be108b37e",
+  "prompts": {},
+  "sessions": {
+    "s_aaa61c45c9051d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2759c-f1e3-7383-b246-523870c56ce2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
