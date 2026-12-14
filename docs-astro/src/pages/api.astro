@@ -164,6 +164,7 @@ try {
               <h4>Choose a frame</h4>
               <ul>
                 <li>For a single composited frame of an APNG, GIF or WebP, pass <code>&#123; frame: 0 &#125;</code> for the first frame, <code>&#123; frame: 1 &#125;</code> for the second and so on.</li>
+                <li>On the development branch, <a href="#experimental-heic">timed HEIC sequences</a> also support <code>frame</code> and <code>animated</code>. For APNG, GIF, WebP and timed HEIC, combine <code>animated: true</code> with <code>frameRange</code> to select a clip or <code>delayMs</code> to change timing.</li>
                 <li>To process the whole animation, pass <code>&#123; animated: true &#125;</code> and omit <code>frame</code>. You can crop, resize, rotate, flip or flop each frame and write APNG, GIF or WebP. Formats without animation support ignore <code>animated</code>.</li>
                 <li>Without either option, PNG returns its default image, which can be a separate preview. Static GIFs open directly. Animated GIF and WebP require a selection.</li>
               </ul>
@@ -199,8 +200,17 @@ try {
 <span class="tok-key">const</span> images = createImageLibrary(&#123;
   codecs: [...allCodecs, experimentalHeicCodec],
 &#125;)</code></pre></div>
-          <p>In the development build, <code>const photo = await images.open(input)</code> selects the primary photo. If <code>(await photo.metadata()).resolutionLevels</code> is greater than 1, use <code>images.open(input, &#123; resolutionLevel: 1 &#125;)</code> for the largest embedded thumbnail. Call <code>autoOrient()</code> on the selected image before resizing it.</p>
-          <p>For a timed HEIC picture track, select a visible frame in presentation order with <code>frame</code> (zero-based), or use <code>animated: true</code> to export the sequence with its delays. A cover photo can differ from frame 0. The decoder handles intra pictures and selected single-reference P pictures. Hidden references do not appear in the output. B pictures and complex edits remain unsupported.</p>
+          <p><strong>Development branch after 0.23.0.</strong> For a still photo, <code>const photo = await images.open(input)</code> selects the primary image. If <code>(await photo.metadata()).resolutionLevels</code> is greater than 1, use <code>images.open(input, &#123; resolutionLevel: 1 &#125;)</code> for the largest linked thumbnail. Call <code>autoOrient()</code> before resizing the photo.</p>
+          <p>A timed HEIC file opens on its cover photo if present, otherwise on its first visible frame. Use <code>frame</code> to select a visible frame in presentation order, starting at zero. Use <code>animated: true</code> to export the sequence. With either option, <code>resolutionLevel: 1</code> selects a linked thumbnail track when available.</p>
+          <p>In Node.js, use the library above with a supported sequence of at least two frames. This writes a two-frame APNG with delays of 100 ms and 250 ms.</p>
+          <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">const</span> clip = <span class="tok-key">await</span> images.open(<span class="tok-string">'burst.heic'</span>, &#123;
+  animated: true,
+  frameRange: &#123; start: 0, count: 2 &#125;,
+  delayMs: [100, 250],
+&#125;)
+<span class="tok-key">await</span> clip.resize(&#123; width: 320 &#125;).png().toFile(<span class="tok-string">'clip.apng'</span>)</code></pre></div>
+          <p>Both controls require <code>animated: true</code>. In animation mode, <code>metadata().frames</code> counts frames after playback edits and range selection. Set <code>frameRange.start</code> to 0 for the first frame. Set <code>count</code> to a positive number of frames or omit it to continue through the last frame. Omit <code>delayMs</code> to keep the source timing, or supply one integer from 0 to 655,350 for all selected frames or an array with one value per selected frame. GIF rounds to 10 ms steps.</p>
+          <p>The decoder handles intra pictures and some single-reference P pictures. Hidden references count toward <a href="#limits">decode limits</a> and stay out of the output. B pictures and complex edits remain unsupported.</p>
           <div class="callout warning"><strong>Experimental and opt-in.</strong> HEIC commonly contains HEVC/H.265 image data that may be subject to third-party patent rights. PureJsImage's MIT license covers this implementation's copyright and grants no third-party patent rights. Users and distributors are responsible for determining whether their use requires additional licenses, particularly for commercial products, services, or high-volume distribution. The codec is shipped in the package but is never loaded by the root entry, <code>allCodecs</code>, or the default browser demo. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/heif-codec-support.md" target="_blank" rel="noreferrer">experimental HEIF/HEIC contract</a>.</div>
         </section>
 
@@ -775,7 +785,7 @@ try {
               <p><a href="/raw-pixels/#rgba-to-png">Save RGBA bytes as a PNG</a> · <a href="/raw-pixels/#canvas-to-png">Export a canvas</a> · <a href="/guides/#contain">Pad a logo</a></p>
               <p><strong>Lossless compression.</strong> On a still image, <code>optimize: true</code> compares three filters with up to 16 MiB of additional storage per candidate.</p>
               <p><strong>Smaller palette.</strong> For lossy 8-bit PNG or APNG, set <code>quantize: &#123; colors: 256, dither: 0 &#125;</code>. Choose 2 to 256 colors and a dithering strength from 0 to 1. Alpha may change. Omit <code>optimize</code> and <code>palette: false</code> when quantizing. The shared palette needs all frames. By default <code>quantize.maxWorkingBytes</code> allows 64 MiB for samples and quantizer buffers, excluding codec and output storage.</p>
-              <p><strong>Animation.</strong> Open APNG, GIF or WebP with <a href="#open"><code>animated: true</code></a> to write APNG. The first frame becomes the default image. The encoder keeps one canvas to find changes and preserves alpha, play counts and fractional delays.</p>
+              <p><strong>Animation.</strong> Open a supported animation with <a href="#open"><code>animated: true</code></a> to write APNG. Inputs include APNG, GIF, WebP and, on the development branch, <a href="#experimental-heic">timed HEIC</a>. The first frame becomes the default image. The encoder keeps one canvas to find changes and preserves alpha, play counts and fractional delays.</p>
               <span class="returns">returns Image</span>
             </article>
             <article class="api-item" data-search-item>
@@ -1021,7 +1031,8 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <tr><td><code>maxWebpHuffmanBytes</code></td><td>8,388,608 (8 MiB)</td><td>Huffman groups and lookup tables per frame for lossless WebP or compressed alpha</td></tr>
           </tbody></table></div>
           <h3>Animation and WebP limits</h3>
-          <p>Use <code>maxAnimationPixels</code> with <code>animated: true</code>. GIF and WebP count at least one canvas. PNG counts only APNG frames and excludes a separate preview. The same limit applies to <code>openGifAnimation</code>, <code>openWebpAnimation</code> and <code>encodePngAnimation</code>. Metadata and individual frame selection skip the total. Selecting a late frame can still require earlier frames.</p>
+          <p>Use <code>maxAnimationPixels</code> with <code>animated: true</code>. GIF and WebP count at least one canvas. APNG excludes a separate preview. On the development branch, an explicit range or delay counts a still PNG or HEIC as one frame. The same limit applies to <code>openGifAnimation</code>, <code>openWebpAnimation</code> and <code>encodePngAnimation</code>. Metadata skips the pixel total. Selecting a late frame can still require earlier frames.</p>
+          <p>For timed HEIC on the development branch, <code>maxFrames</code> limits both the encoded sample count, including hidden references, and the playback frame count. A partial final repeat can expand playback beyond the sample count. A stored loop count adds no frames. <code>maxAnimationPixels</code> uses the larger count before range selection, cropping or resizing. Reconstructing references also counts toward the pixel limit during out-of-order playback or a seek to a dependent frame.</p>
           <p><code>maxWebpHuffmanBytes</code> charges 2 KiB per group plus the lookup storage built during decoding, including temporary tables. The decoder checks the budget before allocating each group set or table. <a href="/guides/upgrade-from-0-17/#checkout">Test the limit in a local Worker</a>.</p>
           <div class="callout"><strong>Check your memory budget.</strong> A small compressed file can expand to many pixels. Set separate limits for input bytes, decoded bytes and frame count.</div>
         </section>

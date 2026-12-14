@@ -246,8 +246,7 @@ export const parseHeifTrack = async (
   top: readonly IsobmffBox[],
   level: number,
   maximumFrames: number,
-  poster: boolean,
-): Promise<HeifTrack | undefined> => {
+): Promise<HeifTrack> => {
   const movie = await children(reader, required(top, 'moov'))
   if (movie.some((box) => box.type === 'mvex') || top.some((box) => box.type === 'moof'))
     throw unsupportedOperation('Fragmented HEIF sequences are unsupported')
@@ -258,7 +257,6 @@ export const parseHeifTrack = async (
     if (track) tracks.push(track)
   }
   const main = tracks.filter((track) => track.thumbnailOf === undefined)
-  if (main.length !== 1 && poster) return undefined
   if (main.length > 1) throw unsupportedOperation('Multiple HEIF picture tracks are unsupported')
   const primary = main[0]
   if (!primary) throw unsupportedOperation('HEIF sequence has no enabled picture track')

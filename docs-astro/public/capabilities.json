@@ -5003,7 +5003,7 @@
         },
         {
           "status": "supported",
-          "text": "Scope the first release to HEVC-coded still images in HEIF containers"
+          "text": "Decode primary stills, linked previews and supported HEVC picture sequences"
         },
         {
           "status": "supported",

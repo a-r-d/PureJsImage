@@ -24,9 +24,9 @@ any other automatic codec set. See the [FFmpeg legal page](https://ffmpeg.org/le
 and [Access Advance licensing scope](https://accessadvance.com/topic-what-do-we-license/)
 for external context; these links are informational and are not legal advice.
 
-A checked implementation item is present and tested in the repository. An
-unchecked item is unsupported and must continue to produce explicit errors
-rather than partial or incorrect output. HEIF and HEIC encoding are not planned.
+The development branch after 0.23.0 adds linked previews and timed HEIC
+sequences. The checklists below distinguish tested features from open work
+and deliberate exclusions. HEIF and HEIC encoding are outside the scope.
 
 ## Open a phone photo or its embedded preview
 
@@ -74,11 +74,22 @@ await sequence.resize({ width: 320 }).png().toFile('preview.apng')
 
 Use either `frame` or `animated`. With `animated: true`, select a clip with
 `frameRange: { start: 1, count: 2 }` and set `delayMs` to a single delay
-or one delay per selected frame. You can select a linked thumbnail track
-with `resolutionLevel: 1`. The decoder reads one enabled `pict` track with
-an `hvc1` sample description. `metadata().frames` counts visible frames.
-Hidden reference pictures count toward decode limits. You can open a cover
-photo in a multi-track file even when playback is unavailable.
+or one delay per selected frame. With either `frame` or `animated: true`,
+`resolutionLevel: 1` selects a linked thumbnail track. Without either option,
+a file with a cover uses the cover's own preview. A supported cover can
+still open when the movie uses unsupported playback features.
+
+The decoder reads one enabled `pict` track with an `hvc1` sample description.
+For a selected frame, `metadata().frames` counts visible frames. In animation
+mode it counts the frames after playback edits and range selection. A partial
+final repeat can add frames. A stored loop count does not.
+
+`maxFrames` limits both encoded samples (including hidden pictures) and
+playback frames. Before range selection, `maxAnimationPixels` checks the
+larger count at the track dimensions. Reconstructing references also counts
+against the pixel limit, including when seeking a single dependent frame.
+The decoder rejects presentation orders that require reconstructing more
+than twice the larger count with `UNSUPPORTED_OPERATION`.
 
 The decoder accepts intra pictures and single-slice 4:2:0 P pictures with
 one active short-term reference, default weights and no tiles. It uses the
@@ -97,50 +108,19 @@ Simple HEVC Mini files use the same color and orientation pipeline as
 ordinary stills. Mini alpha, HDR metadata, ICC, EXIF and XMP chunks are
 unsupported. See the [Imazen and FFmpeg checks](../../benchmark/results/heif-sequences-and-large-photos-2026-12-14.md).
 
-## Measured compatibility snapshot (2026-08-08)
+## Compatibility checks (2026-12-14)
 
-The reproducible compatibility corpus contains 25 HEIC/HEIF files. It covers
-iPhone 7, 12 Pro, and 13/13 Pro camera output across iOS 11.0.3 and several iOS
-16 releases; Xiaomi, Samsung, Nokia, libheif, and x265 encoders; direct and grid
-primaries; Main, Main Still Picture, Main 10, and Range Extensions; both color
-ranges; sRGB and Display P3; `irot`, `imir`, and `clap`; and valid SDR primaries
-beside gain-map, depth, spatial, thumbnail, or alpha items.
+The [Imazen run](../../benchmark/results/imazen-heic-conformance.md) passed
+148 of 154 valid files. Four multilayer files, one Brotli file and one
+row-compressed file returned unsupported errors. This check opens the default
+image, which can be a cover or the first visible frame.
 
-Each PureJsImage decode runs in a fresh process with a 512 MiB RSS limit.
-ImageMagick 7.1.2 with libheif 1.20.2 independently validates metadata and
-displayed pixels. The 200 MP case uses libheif's thumbnailer plus a streaming
-PNG downscale because ImageMagick's system pixel-cache policy cannot
-materialize that 199.8 MP frame.
-
-The August 2026 run recorded these results. It predates the alpha and preview changes.
-
-- 18 compatible
-- 6 explicitly unsupported
-- 1 incorrect-pixels result
-- 0 unexpected exceptions
-- 0 invalid inputs, timeouts, or excessive-memory results
-
-The compatible set includes iPhone 7/12/13 grids, Apple depth and HDR gain-map
-companions beside valid SDR primaries, Xiaomi and Samsung grids, a Vision Pro
-spatial primary, clean-aperture and mirrored libheif/iPhone cases, and the 200 MP
-Samsung file. The 200 MP full decode peaks at 401.8 MiB RSS and matches the
-independent downscaled pixels at 0.030091 normalized sRGB RMSE.
-
-Deterministic color-matrix resolution advances all nine formerly blocked cases.
-Six now match the displayed oracle within the unchanged 0.035 RMSE limit. The
-libheif example reaches a later 0.035339 displayed-pixel discrepancy, and two
-Nokia files reach explicit slice-segmentation failures. Inputs outside the
-narrow ICC/SDR Main or Main Still Picture 4:2:0 evidence policy remain
-explicitly unsupported instead of silently assuming BT.601 or BT.709.
-
-The `hvcC` array-completeness bit is parsed correctly. The clean-aperture
-libheif file now matches at 0.001507 RMSE after applying its SPS conformance
-window. That run rejected the alpha fixture. The Main 10/PQ path matched
-ImageMagick/libheif at
-0.001007 RMSE under the documented hard-clipped 8-bit compatibility policy.
-
-See `benchmark/results/heif-compatibility-2026-08-08.md` for the complete
-per-file matrix. No new HEVC syntax was added while producing this baseline.
+Separate [sequence and large photo checks](../../benchmark/results/heif-sequences-and-large-photos-2026-12-14.md)
+include 51 pictures that matched FFmpeg byte for byte in YUV and 15 resized
+APNG frames that matched direct frame selection. The
+[August device matrix](../../benchmark/results/heif-compatibility-2026-08-08.md)
+covers 25 files including a 200 MP Samsung grid. It predates the alpha,
+preview and sequence changes.
 
 ## Scope decisions
 
@@ -148,7 +128,7 @@ per-file matrix. No new HEVC syntax was added while producing this baseline.
   from iPhones, photo libraries, and messaging services
 - [x] Implement one shared internal codec for `.heif` and `.heic`; the public
   `experimentalHeicCodec` and `experimentalHeifCodec` names alias that decoder
-- [x] Scope the first release to HEVC-coded still images in HEIF containers
+- [x] Decode primary stills, linked previews and supported HEVC picture sequences
 - [x] Keep AV1-coded AVIF in the existing `avifCodec` rather than routing it
   through the HEIF public surface
 - [x] Do not implement HEIF or HEIC encoding, container writing, or public
@@ -164,15 +144,13 @@ per-file matrix. No new HEVC syntax was added while producing this baseline.
 
 ## Encoding is not planned
 
-HEIF/HEIC encoding is a non-goal, not a later phase of this plan. PureJsImage
-will not expose HEIF/HEIC output, container writing, transcoding-to-HEIC, or an
-HEVC encoder. Decoded HEIF/HEIC uploads can instead be written with an existing
-JPEG, PNG, WebP, TIFF, or eventual AVIF encoder.
+Use an output codec such as JPEG, PNG, WebP or TIFF for a decoded still.
+For sequences, use PNG for APNG, GIF or animated WebP.
 
 ## Group 0: shared container foundation
 
-These tasks should happen before HEVC pixel work. They prevent the HEIF and
-AVIF codecs from growing separate parsers for the same hostile container.
+HEIF and AVIF share bounded box traversal and item parsing. Each codec
+interprets its own image properties and coded data.
 
 - [x] Bounded ISO Base Media File Format box parsing exists in the AVIF codec
 - [x] Existing AVIF parsing covers item information, primary-item selection,

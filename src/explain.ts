@@ -18,7 +18,7 @@ import {
   selectDecodeScaleDenominator,
 } from './executor.ts'
 import { validateImageDimensions } from './limits.ts'
-import { metadataSelection } from './pipeline.ts'
+import { frameSelection, metadataSelection } from './pipeline.ts'
 import { pixelBytesPerPixel } from './pixel.ts'
 import {
   describePrecisionExecution,
@@ -95,11 +95,7 @@ const explainImageInSession = async (
       ? await context.codec.preservedMetadata(context.source, context.limits, {
           icc: true,
           exif: false,
-          ...(options.signal === undefined ? {} : { signal: options.signal }),
-          ...(context.frame === undefined ? {} : { frame: context.frame }),
-          ...(context.resolutionLevel === undefined
-            ? {}
-            : { resolutionLevel: context.resolutionLevel }),
+          ...frameSelection(context, options.signal),
         })
       : undefined
   const preserveIcc = preserved?.icc !== undefined

@@ -11,9 +11,13 @@ All notable changes to PureJsImage are documented in this file.
   Select a visible frame with `frame` or export a timed sequence with
   `animated: true`. The decoder now handles composition offsets, hidden reference
   pictures, single-reference HEVC P pictures, predicted stills, simple HEVC Mini
-  images and 10-bit 4:2:0 Range Extensions stills.
+  images and 10-bit 4:2:0 Range Extensions stills. Use `frameRange` and
+  `delayMs` to trim or retime playback. Hidden pictures and repeated reference
+  decoding count toward the animation pixel limit.
 - Grid crops skip tiles outside the region. Large photo
-  conversions reuse HEVC scratch buffers and overlap PNG compression on Node.js.
+  conversions reuse HEVC scratch buffers. On Node.js, streaming PNG compression
+  can overlap with filtering one more band of up to about 512 KiB per encoder.
+  A failing sink may be reported after that band has been prepared.
 - Use `image.to8Bit()` to prepare higher-depth still images for byte-based edits
   while keeping grayscale, RGB and existing alpha channels.
 - Create canvases, trim borders, edit alpha and channels, and combine overlays,

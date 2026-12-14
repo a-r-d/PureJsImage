@@ -84,11 +84,49 @@ describe('HEIC picture sequences', () => {
     expect((await output.toRaw({ format: 'rgba8' })).data[0]).toBe(0)
   })
 
+  it('opens an independent cover even when the track has an unsupported transform', async () => {
+    const input = heifSequence({ withPoster: true })
+    const matrix = [0, 65536, 0, -65536, 0, 0, 32 << 16, 0, 1073741824]
+    const position = input.indexOf('tkhd') + 44
+    for (const [i, value] of matrix.entries()) input.writeInt32BE(value, position + 4 * i)
+    const cover = await Image.open(input)
+    expect((await cover.toRaw({ format: 'rgba8' })).data[0]).toBe(255)
+    for (const options of [{ frame: 0 }, { animated: true }]) {
+      const track = await Image.open(input, options)
+      await expect(track.png().toBuffer()).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+    }
+  })
+
+  it('keeps cover selection separate from the animation and its thumbnail track', async () => {
+    const input = heifSequence({ withPoster: true, thumbnail: true })
+    const cover = await Image.open(input)
+    expect((await cover.metadata()).mimeType).toBe('image/heif')
+    const missing = await Image.open(input, { resolutionLevel: 1 })
+    await expect(missing.metadata()).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    const animated = await Image.open(input, { animated: true })
+    expect(await animated.metadata()).toMatchObject({
+      mimeType: 'image/heif-sequence',
+      resolutionLevels: 2,
+      frames: 2,
+    })
+    const preview = await Image.open(input, { animated: true, resolutionLevel: 1 })
+    expect((await preview.metadata()).mimeType).toBe('image/heif-sequence')
+    const output = await Image.open(await preview.png().toBuffer(), { frame: 0 })
+    expect((await output.toRaw({ format: 'rgba8' })).data[0]).toBe(255)
+  })
+
   it('expands a partial last loop only up to its exact sample boundary', async () => {
     const sequence = heifSequence({ plays: 2 })
     sequence.writeUInt32BE(450, sequence.indexOf('tkhd') + 24)
     expect(await apngResult(sequence)).toMatchObject({ loop: 1, times: [100, 250, 100] })
+    expect((await (await Image.open(sequence)).metadata()).frames).toBe(2)
+    expect((await (await Image.open(sequence, { animated: true })).metadata()).frames).toBe(3)
+    const last = await Image.open(sequence, { animated: true, frameRange: { start: 2 } })
+    expect((await last.metadata()).frames).toBe(1)
+    const output = await Image.open(await last.png().toBuffer(), { frame: 0 })
+    expect((await output.toRaw({ format: 'rgba8' })).data[0]).toBe(0)
     const limited = await Image.open(sequence, { animated: true, limits: { maxFrames: 2 } })
+    await expect(limited.metadata()).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
     await expect(limited.png().toBuffer()).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
   })
 
@@ -306,6 +344,79 @@ describe('HEIC picture sequences', () => {
     const sequence = heifSequence({ prediction: 'missing-reference' })
     const image = await Image.open(sequence, { frame: 0 })
     await expect(image.toRaw()).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+    await expect(apngResult(sequence)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  })
+
+  it.each([
+    {
+      pocStep: 1,
+      chainLength: 258,
+      digest: 'b648460e97e5e80214226d66d7912157ad775ea32f65a30ce0e2796bbb0edf7e',
+    },
+    {
+      pocStep: 64,
+      chainLength: 6,
+      digest: 'ffc3ac7e77d7ba4075239119843dee7e531d4848fe2a74bccfeaa00f849e866f',
+    },
+  ] as const)(
+    'resolves a wrapped POC with step $pocStep on a seek and during playback',
+    async ({ pocStep, chainLength, digest }) => {
+      // The final picture requires POC 256, whose low bits match the IDR.
+      const sequence = heifSequence({ prediction: 'chain', chainLength, pocStep })
+      const image = await Image.open(sequence, { frame: chainLength - 1 })
+      const pixels = await image.toRaw({ format: 'rgba8' })
+      expect(createHash('sha256').update(pixels.data).digest('hex')).toBe(
+        'df894663e850afa3619ed3d3825d9d1c6520f15fcd76aac25c4407c405fa8cfe',
+      )
+      const decoder = await experimentalHeicCodec.createAnimationDecoder?.(
+        new HostileSource(sequence),
+        defaultImageLimits,
+      )
+      if (!decoder) throw new Error('Missing HEIC animation decoder')
+      const playback = createHash('sha256')
+      for await (const frame of decoder.frames()) {
+        for await (const block of frame.decode()) playback.update(block.data)
+      }
+      expect(playback.digest('hex')).toBe(digest)
+    },
+  )
+
+  it('stops reconstructing a chain when a frame read is cancelled', async () => {
+    const input = heifSequence({ prediction: 'chain', chainLength: 32 })
+    const start = Buffer.from(input).indexOf('mdat') + 4
+    const end = Buffer.from(input).indexOf('moov') - 4
+    const controller = new AbortController()
+    const reason = new Error('cancel seek')
+    let reads = 0
+    const source = {
+      size: input.length,
+      async read(offset: number, length: number) {
+        if (offset >= start && offset < end && ++reads === 3) controller.abort(reason)
+        return input.subarray(offset, offset + length)
+      },
+    }
+    await expect(
+      experimentalHeicCodec.createDecoder?.(source, defaultImageLimits, {
+        frame: 31,
+        signal: controller.signal,
+      }),
+    ).rejects.toBe(reason)
+    expect(reads).toBeLessThan(6)
+  })
+
+  it('bounds repeated reconstruction of a P chain presented in reverse', async () => {
+    const chainLength = 32
+    // Add twice the remaining decode time to present the last sample first.
+    const offsets = Array.from({ length: chainLength }, (_, i) => (chainLength - 1 - i) * 18000)
+    const sequence = heifSequence({
+      prediction: 'chain',
+      chainLength,
+      composition: { version: 0, offsets },
+    })
+    const limits = { maxAnimationPixels: chainLength * 32 * 32 }
+    await expect(apngResult(sequence, { limits })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
     await expect(apngResult(sequence)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
   })
 })

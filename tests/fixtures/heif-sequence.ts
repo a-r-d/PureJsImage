@@ -25,6 +25,22 @@ const chainConfiguration = Buffer.from(
 const anchor = Buffer.from('000000182801af1180f9907ffaa477ccfbef4a9b068166cb858803da', 'hex')
 const third = Buffer.from('0000000b0201d011ff84318840fa0a', 'hex')
 
+// Same motion as shifted, with delta_poc_s0_minus1 changed from 0 to 63
+// and the slice header byte-aligned again before the original CABAC data.
+const sparseShift = Buffer.from('0000000f0201d2014081e10c6230fbf2e31a28', 'hex')
+
+// The eight-bit POC starts five bits into the slice header after the
+// length and two-byte NAL header.
+const predictionChain = (length: number, pocStep: 1 | 64) => {
+  const predicted = Array.from({ length: length - 1 }, (_, index) => {
+    const sample = Buffer.from(pocStep === 1 ? shifted : sparseShift)
+    const poc = ((index + 1) * pocStep) & 255
+    sample.writeUInt16BE((sample.readUInt16BE(6) & 0xf807) | (poc << 3), 6)
+    return sample
+  })
+  return [anchor, ...predicted] as const
+}
+
 export const pictures = {
   chain: [anchor, shifted, third],
   burst: [shifted, third],
@@ -76,6 +92,8 @@ const matrix = [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000]
 
 export const heifSequence = ({
   prediction,
+  chainLength,
+  pocStep = 1,
   composition,
   chunkOffset,
   plays = 1,
@@ -83,7 +101,9 @@ export const heifSequence = ({
   thumbnail = false,
 }: {
   prediction?: Exclude<keyof typeof pictures, 'independent'>
-  composition?: { version: 0 | 1; offsets: readonly [number, number] }
+  chainLength?: number
+  pocStep?: 1 | 64
+  composition?: { version: 0 | 1; offsets: readonly number[] }
   chunkOffset?: number
   plays?: number
   withPoster?: boolean
@@ -91,7 +111,10 @@ export const heifSequence = ({
 } = {}): Buffer => {
   const burst = prediction === 'burst'
   const chained = prediction === 'chain' || burst
-  const samples = pictures[prediction ?? 'independent']
+  const samples =
+    prediction === 'chain' && chainLength
+      ? predictionChain(chainLength, pocStep)
+      : pictures[prediction ?? 'independent']
   const ftyp = box('ftyp', 'msf1', 0, 'msf1hevciso8', withPoster || burst ? 'heicmif1' : '')
   const mediaOffset = ftyp.length + 8
   const firstSample = mediaOffset + (burst ? anchor.length : 0)
@@ -129,11 +152,8 @@ export const heifSequence = ({
           box(
             'ctts',
             composition.version << 24,
-            2,
-            1,
-            composition.offsets[0] >>> 0,
-            1,
-            composition.offsets[1] >>> 0,
+            composition.offsets.length,
+            ...composition.offsets.flatMap((offset) => [1, offset >>> 0]),
           ),
         ]
       : []),

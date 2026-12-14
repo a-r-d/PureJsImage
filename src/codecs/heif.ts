@@ -906,7 +906,7 @@ const imageLevels = (meta: MetaDescription, primary: number): number[] => {
 
 const parseHeif = async (
   source: ImageSource,
-  { resolutionLevel = 0, frame: requestedFrame }: Readonly<DecoderOptions> = {},
+  { resolutionLevel = 0, frame: requestedFrame, animated }: Readonly<DecoderOptions> = {},
   limits: ImageLimits = defaultImageLimits,
 ): Promise<ParsedHeif> => {
   const reader = createIsobmffReader(source, 'HEIF')
@@ -952,11 +952,21 @@ const parseHeif = async (
     timed &&
     metaBox &&
     requestedFrame === undefined &&
-    resolutionLevel === 0 &&
+    !animated &&
     (await reader.boxes(metaBox.contentStart + 4, metaBox.end)).some((box) => box.type === 'pitm')
-  const track = timed
-    ? await parseHeifTrack(reader, topLevel, resolutionLevel, limits.maxFrames, Boolean(poster))
-    : undefined
+  let track: HeifTrack | undefined
+  if (timed) {
+    try {
+      // Probe the main track for the cover's frame count. Cover thumbnails
+      // belong to the item, independently of any thumbnail movie tracks.
+      track = await parseHeifTrack(reader, topLevel, poster ? 0 : resolutionLevel, limits.maxFrames)
+    } catch (error) {
+      // Unsupported playback must not block a usable still. Propagate
+      // malformed tables, resource limits, cancellation and I/O failures.
+      if (!poster || !(error instanceof ImageError) || error.code !== 'UNSUPPORTED_OPERATION')
+        throw error
+    }
+  }
   const frames = track?.presentation.length ?? 1
   if (track && !poster) {
     const selected = track.presentation[frame]
@@ -1486,7 +1496,10 @@ const inspectHeifMetadata = async (
   options?: Readonly<DecoderOptions>,
 ): Promise<ImageMetadata> => {
   const parsed = await parseHeif(source, options, limits)
-  validateImageDimensions(parsed.dimensions.width, parsed.dimensions.height, parsed.frames, limits)
+  const frames = options?.animated
+    ? (parsed.track?.playback?.frameCount ?? parsed.frames)
+    : parsed.frames
+  validateImageDimensions(parsed.dimensions.width, parsed.dimensions.height, frames, limits)
   for (const codedImage of parsed.codedImages) {
     validateImageDimensions(codedImage.dimensions.width, codedImage.dimensions.height, 1, limits)
   }
@@ -1523,7 +1536,7 @@ const inspectHeifMetadata = async (
     hasAlpha:
       findHeifAlphaItemId(parsed) !== undefined ||
       (uncompressed?.config.components.some((component) => component.type === 7) ?? false),
-    frames: parsed.frames,
+    frames,
     ...(parsed.resolutionLevels > 1 ? { resolutionLevels: parsed.resolutionLevels } : {}),
     bitDepth: bitDepth === 10 ? 10 : 8,
     chromaSubsampling,
@@ -2388,7 +2401,35 @@ interface ReferencePicture {
 interface ReferenceCache {
   anchor?: ReferencePicture
   previous?: ReferencePicture
+  decoded: number
+  readonly signal: AbortSignal | undefined
 }
+
+// Composition offsets may request a chain backwards. Count actual work
+// across a complete playback, including every reconstruction of a reference.
+const chargePictures = (
+  cache: ReferenceCache,
+  track: HeifTrack,
+  count: number,
+  limits: ImageLimits,
+) => {
+  cache.decoded += count
+  if (cache.decoded > 1) validateAnimationPixels(track.width, track.height, cache.decoded, limits)
+  const pictures = Math.max(track.samples.sizes.length, track.playback?.frameCount ?? 0)
+  // Allow a second pass for reordered samples, but never quadratic replay.
+  if (cache.decoded > 2 * pictures)
+    throw unsupportedOperation('HEIF presentation order requires excessive reference decoding')
+}
+
+// In a forward I/P chain, the picture-order distance is at least the
+// number of intervening decode steps. An older sync picture can have the
+// same low bits as a recent reference after the counter wraps.
+const refersToAnchor = (
+  anchor: ReferencePicture,
+  index: number,
+  poc: number,
+  slice: HevcSliceData,
+) => poc === anchor.poc && index - anchor.index <= -(slice.referenceDelta ?? 0)
 
 const referencePoc = (image: HeifCodedPicture): number => {
   const slice = image.slices[0]
@@ -2462,10 +2503,12 @@ const decodeDirectPicture = async (
   limits: ImageLimits,
   cache: ReferenceCache,
 ): Promise<DecodedHevcPicture> => {
+  throwIfAborted(cache.signal)
   const { track, frame, meta } = parsed
   const slice = image.slices[0]
   if (!slice) throw invalidInput('Missing HEIF picture slice')
   if (slice.sliceType !== 1) {
+    if (track) chargePictures(cache, track, 1, limits)
     const picture = decodeHevcSliceData(image.slices, coded.configuration)
     if (track && frame !== undefined) {
       cache.previous = { index: frame, poc: slice.pocLsb, picture }
@@ -2491,9 +2534,11 @@ const decodeDirectPicture = async (
   if (start === undefined) throw invalidInput('Missing HEIF sample')
   let anchor = cache.anchor
   if (!anchor || (anchor.index !== start && !(start === 0 && anchor.index === -1))) {
+    chargePictures(cache, track, 1, limits)
     if (start < 0) anchor = await burstAnchor(parsed, track, limits)
     else {
       const key = await readCodedImage({ ...parsed, frame: start }, coded, 'color')
+      throwIfAborted(cache.signal)
       const first = key.slices[0]
       if (!first) throw invalidInput('Missing HEIF sync picture')
       if (first.sliceType === 1) {
@@ -2513,18 +2558,32 @@ const decodeDirectPicture = async (
   if (!previous || previous.index < anchor.index || previous.index >= frame) previous = anchor
   // An anchor-only prediction can skip all intervening samples. For chained
   // prediction walk forward once, retaining only the last decoded picture.
-  const begin = wanted === anchor.poc ? frame : previous.index + 1
-  if (frame > begin) validateAnimationPixels(track.width, track.height, frame - begin + 2, limits)
+  let begin = previous.index + 1
+  let preceding: HeifCodedPicture | undefined
+  if (begin < frame && refersToAnchor(anchor, frame, wanted, slice)) {
+    // Sparse counters can wrap even in short sequences. Check the immediate
+    // predecessor before treating matching low bits as a direct sync reference.
+    preceding = await readCodedImage({ ...parsed, frame: frame - 1 }, coded, 'color')
+    throwIfAborted(cache.signal)
+    if (preceding.slices[0]?.pocLsb !== wanted) begin = frame
+  }
+  chargePictures(cache, track, frame - begin + 1, limits)
   for (let index = begin; index <= frame; index++) {
+    throwIfAborted(cache.signal)
     const current =
-      index === frame ? image : await readCodedImage({ ...parsed, frame: index }, coded, 'color')
+      index === frame
+        ? image
+        : index === frame - 1 && preceding
+          ? preceding
+          : await readCodedImage({ ...parsed, frame: index }, coded, 'color')
+    throwIfAborted(cache.signal)
     const header = current.slices[0]
     if (!header) throw invalidInput('Missing HEIF picture')
     let reference: DecodedHevcPicture | undefined
     if (header.sliceType === 1) {
       const poc = referencePoc(current)
       if (previous.index === index - 1 && previous.poc === poc) reference = previous.picture
-      else if (anchor.poc === poc) reference = anchor.picture
+      else if (refersToAnchor(anchor, index, poc, header)) reference = anchor.picture
       else
         throw unsupportedOperation(
           'HEIF prediction requires a preceding picture or the sync picture',
@@ -2550,7 +2609,7 @@ const decodeParsedHeif = async (
   parsed: ParsedHeif,
   limits: ImageLimits,
   options: Readonly<DecoderOptions>,
-  references: ReferenceCache = {},
+  references: ReferenceCache = { decoded: 0, signal: options.signal },
 ): Promise<ImageDecoder> => {
   validateImageDimensions(parsed.dimensions.width, parsed.dimensions.height, parsed.frames, limits)
   if (parsed.uncompressed && parsed.meta) {
@@ -2700,7 +2759,12 @@ const createHeifAnimationDecoder = async (
   const frameCount = track?.playback?.frameCount ?? parsed.frames
   validateImageDimensions(width, height, frameCount, limits)
   if (track) {
-    validateAnimationPixels(width, height, Math.max(frameCount, track.samples.sizes.length), limits)
+    validateAnimationPixels(
+      track.width,
+      track.height,
+      Math.max(frameCount, track.samples.sizes.length),
+      limits,
+    )
     if (!track.playback) throw unsupportedOperation('HEIF sequence has an unsupported edit list')
   }
   return {
@@ -2711,8 +2775,8 @@ const createHeifAnimationDecoder = async (
     pixelFormat: 'rgba8',
     loop: track?.playback?.plays ?? 1,
     loopIncludesFirstPlay: true,
-    async *frames(signal) {
-      const references: ReferenceCache = {}
+    async *frames(signal = options.signal) {
+      const references: ReferenceCache = { decoded: 0, signal }
       let ticks = 0
       let elapsedMs = 0
       for (let index = 0; index < frameCount; index++) {

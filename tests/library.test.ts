@@ -1,5 +1,5 @@
-import { PNG } from 'pngjs'
 import { readFileSync } from 'node:fs'
+import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 
 import { allCodecs } from '../src/codec-entries/all.ts'
@@ -16,8 +16,8 @@ import {
   type ImageSource,
   MemorySource,
 } from '../src/index.ts'
-import { jpegFixture } from './fixtures.ts'
 import { defaultImageLimits } from '../src/limits.ts'
+import { jpegFixture } from './fixtures.ts'
 
 const pngFixture = (): Uint8Array => {
   const encoded = PNG.sync.write(new PNG({ width: 4, height: 3 }))
@@ -252,10 +252,12 @@ describe('configured image library', () => {
   it('does not activate recognizable HEIC input through the default codec set', async () => {
     const images = createImageLibrary(allCodecs)
 
-    await expect(images.open(ftyp('heic', ['mif1']))).rejects.toMatchObject({
-      code: 'UNSUPPORTED_FORMAT',
-      message: 'HEIF/HEIC input was recognized, but its codec is not registered',
-    })
+    for (const input of [ftyp('heic', ['mif1']), ftyp('mif3', [], ascii('heic'))]) {
+      await expect(images.open(input)).rejects.toMatchObject({
+        code: 'UNSUPPORTED_FORMAT',
+        message: 'HEIF/HEIC input was recognized, but its codec is not registered',
+      })
+    }
   })
 
   it('uses a stable base probe independent of the registered codec minimums', async () => {

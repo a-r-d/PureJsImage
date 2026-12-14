@@ -30,6 +30,7 @@ import {
 import {
   calculateResizeDimensions,
   type ExifSelector,
+  frameSelection,
   isRowFilter,
   metadataSelection,
   normalizedRotation,
@@ -1086,9 +1087,7 @@ export const readPreserved = async (
   const preserved = await context.codec.preservedMetadata(context.source, context.limits, {
     exif: keepExif,
     icc: keepIcc,
-    ...(signal && { signal }),
-    ...(context.frame !== undefined && { frame: context.frame }),
-    ...(context.resolutionLevel !== undefined && { resolutionLevel: context.resolutionLevel }),
+    ...frameSelection(context, signal),
   })
   const exif = keepExif ? preserved.exif : undefined
   const icc = keepIcc ? preserved.icc : undefined
