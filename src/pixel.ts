@@ -2,33 +2,36 @@ import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { invalidInput } from './errors.ts'
+import { halfFloat } from './float16.ts'
 
-export type PixelFormat =
-  | 'gray8'
-  | 'gray16'
-  | 'gray32'
-  | 'gray64'
-  | 'grayi8'
-  | 'grayi16'
-  | 'grayf16'
-  | 'grayf32'
-  | 'grayf64'
-  | 'yf32'
-  | 'xyzf32'
-  | 'rgb8'
-  | 'rgba8'
-  | 'rgb16'
-  | 'rgba16'
-  | 'rgb32'
-  | 'rgb64'
-  | 'rgbi8'
-  | 'rgbi16'
-  | 'rgbf16'
-  | 'rgbf32'
-  | 'rgbaf32'
-  | 'rgbf64'
-  | 'yuv420p8'
-  | 'yuv420p10'
+const formats = [
+  'gray8',
+  'gray16',
+  'gray32',
+  'gray64',
+  'grayi8',
+  'grayi16',
+  'grayf16',
+  'grayf32',
+  'grayf64',
+  'yf32',
+  'xyzf32',
+  'rgb8',
+  'rgba8',
+  'rgb16',
+  'rgba16',
+  'rgb32',
+  'rgb64',
+  'rgbi8',
+  'rgbi16',
+  'rgbf16',
+  'rgbf32',
+  'rgbaf32',
+  'rgbf64',
+  'yuv420p8',
+  'yuv420p10',
+] as const
+export type PixelFormat = (typeof formats)[number]
 
 export interface PixelSampleDisplayRange {
   readonly black: number
@@ -100,50 +103,41 @@ export interface PixelStorageDescriptor {
   readonly endianness: 'not-applicable' | 'big-endian'
 }
 
-const storage = (
-  format: PixelFormat,
-  layout: PixelStorageDescriptor['layout'],
-  sampleType: PixelStorageDescriptor['sampleType'],
-  channels: PixelStorageDescriptor['channels'],
-  bytesPerSample: PixelStorageDescriptor['bytesPerSample'],
-): PixelStorageDescriptor =>
-  Object.freeze({
+// One immutable descriptor per format. The numeric suffix is sample depth,
+// with 10-bit planar samples stored in two bytes.
+function describeStorage(format: PixelFormat): PixelStorageDescriptor {
+  const planar = format.startsWith('yuv')
+  const channels =
+    format.startsWith('gray') || format === 'yf32' ? 1 : format.startsWith('rgba') ? 4 : 3
+  const bytesPerSample = format.endsWith('8')
+    ? 1
+    : format.endsWith('32')
+      ? 4
+      : format.endsWith('64')
+        ? 8
+        : 2
+  return Object.freeze<PixelStorageDescriptor>({
     format,
-    layout,
-    sampleType,
+    layout: planar ? 'planar' : 'interleaved',
+    sampleType: format.includes('f')
+      ? 'floating-point'
+      : format.includes('i')
+        ? 'signed-integer'
+        : 'unsigned-integer',
     channels,
     bytesPerSample,
     endianness: bytesPerSample === 1 ? 'not-applicable' : 'big-endian',
   })
+}
 
-export const pixelStorage = (format: PixelFormat): PixelStorageDescriptor => {
-  if (format === 'gray8') return storage(format, 'interleaved', 'unsigned-integer', 1, 1)
-  if (format === 'rgb8') return storage(format, 'interleaved', 'unsigned-integer', 3, 1)
-  if (format === 'rgba8') return storage(format, 'interleaved', 'unsigned-integer', 4, 1)
-  if (format === 'gray16') return storage(format, 'interleaved', 'unsigned-integer', 1, 2)
-  if (format === 'rgb16') return storage(format, 'interleaved', 'unsigned-integer', 3, 2)
-  if (format === 'rgba16') return storage(format, 'interleaved', 'unsigned-integer', 4, 2)
-  if (format === 'gray32') return storage(format, 'interleaved', 'unsigned-integer', 1, 4)
-  if (format === 'rgb32') return storage(format, 'interleaved', 'unsigned-integer', 3, 4)
-  if (format === 'gray64') return storage(format, 'interleaved', 'unsigned-integer', 1, 8)
-  if (format === 'rgb64') return storage(format, 'interleaved', 'unsigned-integer', 3, 8)
-  if (format === 'grayi8') return storage(format, 'interleaved', 'signed-integer', 1, 1)
-  if (format === 'rgbi8') return storage(format, 'interleaved', 'signed-integer', 3, 1)
-  if (format === 'grayi16') return storage(format, 'interleaved', 'signed-integer', 1, 2)
-  if (format === 'rgbi16') return storage(format, 'interleaved', 'signed-integer', 3, 2)
-  if (format === 'grayf16') return storage(format, 'interleaved', 'floating-point', 1, 2)
-  if (format === 'rgbf16') return storage(format, 'interleaved', 'floating-point', 3, 2)
-  if (format === 'grayf32' || format === 'yf32') {
-    return storage(format, 'interleaved', 'floating-point', 1, 4)
-  }
-  if (format === 'rgbaf32') return storage(format, 'interleaved', 'floating-point', 4, 4)
-  if (format === 'rgbf32' || format === 'xyzf32') {
-    return storage(format, 'interleaved', 'floating-point', 3, 4)
-  }
-  if (format === 'grayf64') return storage(format, 'interleaved', 'floating-point', 1, 8)
-  if (format === 'rgbf64') return storage(format, 'interleaved', 'floating-point', 3, 8)
-  if (format === 'yuv420p8') return storage(format, 'planar', 'unsigned-integer', 3, 1)
-  return storage(format, 'planar', 'unsigned-integer', 3, 2)
+const descriptors = new Map<PixelFormat, PixelStorageDescriptor>()
+export function pixelStorage(format: PixelFormat): PixelStorageDescriptor {
+  const cached = descriptors.get(format)
+  if (cached) return cached
+  if (!formats.includes(format)) throw invalidInput('Unknown pixel format')
+  const descriptor = describeStorage(format)
+  descriptors.set(format, descriptor)
+  return descriptor
 }
 
 export const pixelBytesPerPixel = (format: PixelFormat): number => {
@@ -183,121 +177,34 @@ export const normalizedPixelFormat = (format: PixelFormat): PixelFormat => {
   return descriptor.channels === 1 ? 'gray8' : descriptor.channels === 4 ? 'rgba8' : 'rgb8'
 }
 
-interface NumericFormat {
-  readonly channels: 1 | 3 | 4
-  readonly bytesPerSample: 1 | 2 | 4 | 8
-  readonly read: (data: Uint8Array, view: DataView, offset: number) => number
+// Select the reader once per pipeline, outside the sample loop. DataView
+// defaults to big endian, including for unaligned rows and subarray inputs.
+type SampleReader = (view: DataView, offset: number) => number
+function sampleReader({ sampleType, bytesPerSample }: PixelStorageDescriptor): SampleReader {
+  if (sampleType === 'floating-point') {
+    if (bytesPerSample === 2) return (view, pos) => halfFloat(view.getUint16(pos))
+    if (bytesPerSample === 4) return (view, pos) => view.getFloat32(pos)
+    return (view, pos) => view.getFloat64(pos)
+  }
+  if (sampleType === 'signed-integer')
+    return bytesPerSample === 1
+      ? (view, pos) => view.getInt8(pos)
+      : (view, pos) => view.getInt16(pos)
+  if (bytesPerSample === 1) return (view, pos) => view.getUint8(pos)
+  if (bytesPerSample === 2) return (view, pos) => view.getUint16(pos)
+  if (bytesPerSample === 4) return (view, pos) => view.getUint32(pos)
+  return (view, pos) => view.getUint32(pos) * 4_294_967_296 + view.getUint32(pos + 4)
 }
 
-const halfFloat = (bits: number): number => {
-  const sign = (bits & 0x8000) === 0 ? 1 : -1
-  const exponent = (bits >>> 10) & 0x1f
-  const fraction = bits & 0x03ff
-  if (exponent === 0) return sign * 2 ** -14 * (fraction / 1024)
-  if (exponent === 0x1f) return fraction === 0 ? sign * Number.POSITIVE_INFINITY : Number.NaN
-  return sign * 2 ** (exponent - 15) * (1 + fraction / 1024)
-}
-
-const numericFormat = (format: PixelFormat): NumericFormat | undefined => {
-  if (format === 'gray8') {
-    return {
-      channels: 1,
-      bytesPerSample: 1,
-      read: (data, _view, offset) => data[offset] ?? 0,
-    }
-  }
-  if (format === 'gray16' || format === 'rgb16' || format === 'rgba16') {
-    return {
-      channels: format === 'gray16' ? 1 : format === 'rgb16' ? 3 : 4,
-      bytesPerSample: 2,
-      read: (data, _view, offset) => ((data[offset] ?? 0) << 8) | (data[offset + 1] ?? 0),
-    }
-  }
-  if (format === 'gray32' || format === 'rgb32') {
-    return {
-      channels: format === 'gray32' ? 1 : 3,
-      bytesPerSample: 4,
-      read: (_data, view, offset) => view.getUint32(offset, false),
-    }
-  }
-  if (format === 'gray64' || format === 'rgb64') {
-    return {
-      channels: format === 'gray64' ? 1 : 3,
-      bytesPerSample: 8,
-      read: (_data, view, offset) =>
-        view.getUint32(offset, false) * 4_294_967_296 + view.getUint32(offset + 4, false),
-    }
-  }
-  const channels = format.startsWith('gray')
-    ? 1
-    : format === 'rgbaf32'
-      ? 4
-      : format.startsWith('rgb')
-        ? 3
-        : undefined
-  if (channels === undefined) return undefined
-  if (format === 'grayi8' || format === 'rgbi8') {
-    return {
-      channels,
-      bytesPerSample: 1,
-      read: (data, _view, offset) => ((data[offset] ?? 0) << 24) >> 24,
-    }
-  }
-  if (format === 'grayi16' || format === 'rgbi16') {
-    return {
-      channels,
-      bytesPerSample: 2,
-      read: (data, _view, offset) =>
-        ((((data[offset] ?? 0) << 8) | (data[offset + 1] ?? 0)) << 16) >> 16,
-    }
-  }
-  if (format === 'grayf16' || format === 'rgbf16') {
-    return {
-      channels,
-      bytesPerSample: 2,
-      read: (data, _view, offset) =>
-        halfFloat(((data[offset] ?? 0) << 8) | (data[offset + 1] ?? 0)),
-    }
-  }
-  if (format === 'grayf32' || format === 'rgbf32' || format === 'rgbaf32') {
-    return {
-      channels,
-      bytesPerSample: 4,
-      read: (_data, view, offset) => view.getFloat32(offset, false),
-    }
-  }
-  if (format === 'grayf64' || format === 'rgbf64') {
-    return {
-      channels,
-      bytesPerSample: 8,
-      read: (_data, view, offset) => view.getFloat64(offset, false),
-    }
-  }
-  return undefined
-}
-
-const defaultDisplayRange = (format: PixelFormat): PixelSampleDisplayRange => {
-  if (format === 'gray8') return { black: 0, white: 255 }
-  if (format === 'gray32' || format === 'rgb32') {
-    return { black: 0, white: 4_294_967_295 }
-  }
-  if (format === 'gray64' || format === 'rgb64') {
-    return { black: 0, white: 2 ** 64 }
-  }
-  if (format === 'grayi8' || format === 'rgbi8') return { black: -128, white: 127 }
-  if (format === 'grayi16' || format === 'rgbi16') return { black: -32_768, white: 32_767 }
-  if (
-    format === 'grayf16' ||
-    format === 'rgbf16' ||
-    format === 'grayf32' ||
-    format === 'rgbf32' ||
-    format === 'rgbaf32' ||
-    format === 'grayf64' ||
-    format === 'rgbf64'
-  ) {
-    return { black: 0, white: 1 }
-  }
-  return { black: 0, white: 65_535 }
+function defaultDisplayRange({
+  sampleType,
+  bytesPerSample,
+}: PixelStorageDescriptor): PixelSampleDisplayRange {
+  if (sampleType === 'floating-point') return { black: 0, white: 1 }
+  const levels = 2 ** (8 * bytesPerSample)
+  return sampleType === 'signed-integer'
+    ? { black: -levels / 2, white: levels / 2 - 1 }
+    : { black: 0, white: levels - 1 }
 }
 
 type DisplayRounding = 'nearest' | 'quantum' | 'floor'
@@ -437,20 +344,22 @@ export const normalizePixelBlocks = async function* (
     yield* normalizeXyzF32Blocks(blocks, options)
     return
   }
-  const numeric = numericFormat(format)
-  if (!numeric) throw invalidInput(`Normalization does not support ${format} pixels`)
+  const numeric = pixelStorage(format)
+  if (numeric.layout === 'planar' || format === 'rgb8' || format === 'rgba8')
+    throw invalidInput(`Normalization does not support ${format} pixels`)
   if (invalidDisplayRanges(options.displayRanges, numeric.channels)) {
     throw invalidInput('Numeric normalization display ranges are invalid')
   }
   const sourceRowBytes = (width: number): number =>
     width * numeric.channels * numeric.bytesPerSample
-  const fallbackRange = defaultDisplayRange(format)
+  const read = sampleReader(numeric)
+  const fallbackRange = defaultDisplayRange(numeric)
   const rounding: DisplayRounding =
-    format === 'gray16' || format === 'rgb16' || format === 'rgba16'
-      ? 'nearest'
-      : format === 'gray32' || format === 'gray64' || format === 'rgb32' || format === 'rgb64'
-        ? 'floor'
-        : 'quantum'
+    numeric.sampleType !== 'unsigned-integer' || numeric.bytesPerSample === 1
+      ? 'quantum'
+      : numeric.bytesPerSample === 2
+        ? 'nearest'
+        : 'floor'
   for await (const block of blocks) {
     throwIfAborted(options.signal)
     const rowBytes = sourceRowBytes(block.width)
@@ -473,7 +382,7 @@ export const normalizePixelBlocks = async function* (
       while (source < end) {
         const range =
           options.displayRanges?.[channel] ?? block.displayRanges?.[channel] ?? fallbackRange
-        output[target] = displayByte(numeric.read(block.data, sourceView, source), range, rounding)
+        output[target] = displayByte(read(sourceView, source), range, rounding)
         source += numeric.bytesPerSample
         target += 1
         channel = (channel + 1) % numeric.channels

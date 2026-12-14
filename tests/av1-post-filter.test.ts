@@ -646,6 +646,26 @@ describe('AV1 quantization matrices', () => {
     )
   })
 
+  it('preserves every luma and chroma weight across base64 decoders', () => {
+    const digest = createHash('sha256')
+    const sizes = [4, 8, 16, 32] as const
+    for (let level = 0; level < 15; level++) {
+      for (const plane of [0, 1] as const) {
+        for (const width of sizes) {
+          for (const height of sizes) {
+            if (width > 4 * height || height > 4 * width) continue
+            const weights = av1InverseQuantizationMatrix(level, plane, width, height)
+            if (!weights) throw new Error('Missing inverse quantization matrix')
+            digest.update(weights)
+          }
+        }
+      }
+    }
+    expect(digest.digest('hex')).toBe(
+      '97f34275697204051b70461849586c208fb9061abb4c412f3ea258399b87e4dd',
+    )
+  })
+
   it.each(avifQmatrixFixtures)(
     'matches independently decoded Sharp q$quality YUV pixels',
     async (fixture) => {

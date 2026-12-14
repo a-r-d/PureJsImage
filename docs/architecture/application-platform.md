@@ -974,6 +974,25 @@ migration path is chosen.
     1,033 passing tests and only the same three unrelated 12-bit AVIF Sharp-oracle hash failures, so
     `npm run check` stops before its repository-wide hostile-source phase.
 
+- [x] December 14, 2026. [Node 26 sample conversion](../node-26-improvements.md).
+  - Retain float32 storage for half samples. Native and portable reads agree on all 65,536
+    binary16 inputs. Reuse eligible buffers only after release within one read. Held and late
+    blocks, caller allocation and evidence accounting keep their existing contracts.
+  - Keep XISF registration explicit. Test hex and base64 independently with and without native
+    methods. Focused checks passed on Node 22, 24 and 26, in restricted local processes, and
+    in Chromium, Firefox and WebKit including workers. The full repository check passed.
+    Managed Lambda and arm64 measurements remain open. No release or public API change.
+
+- [x] December 14, 2026. [Second Node 26 pass](../node-26-improvements.md#second-round-december-14-2026).
+  - Compute dataset range and basic statistics in one bounded scan. The 1 MP NPY case
+    needed 34 reads, down from 66. Histogram and percentile behavior stayed the same.
+  - Expand DICOM entries on first use and merge overlapping HTTP byte ranges as reads
+    finish. Keep the XISF reader opt-in and limit native base64 decoding to 1 MiB when
+    the existing fallback is available.
+  - Focused checks passed on Node 22, 24 and 26, in restricted local processes and in
+    Chromium, Firefox and WebKit. Both benchmark lanes typechecked and the full repository
+    check passed. Managed Lambda benchmarks are deferred. No release or public API change.
+
 ### PR 4: operation descriptors, providers, and trusted extension bundles
 
 The supplied PR 4 runbook pulls the provider contract forward from the original PR 5 boundary and

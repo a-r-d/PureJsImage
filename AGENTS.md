@@ -11,8 +11,10 @@
   lane-only packages. When changing those harnesses or the `src` modules they import, install
   both lanes and run `npm run typecheck:lanes` (see `benchmark/README.md`). CI runs it on
   codec and full runs, including changes to the harnesses or library.
-- Keep every implementation and test dependency in `devDependencies`. The published package must have
-  no runtime dependency tree.
+- Use existing tools. Before adding a dependency, including for tests, examples, benchmarks or
+  tooling, explain in an issue why existing tools cannot meet the need and get maintainer agreement.
+  Keep approved packages in `devDependencies` and omit unrelated lockfile changes.
+  The published package must have no runtime dependencies.
 - Production codecs and processing code must be implemented in this repository. Do not bundle,
   vendor, copy, or runtime-import a third-party implementation to disguise a dependency as local
   package contents. Dev dependencies may be used only as test or benchmark oracles.

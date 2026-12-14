@@ -35,6 +35,7 @@ import {
   type PipelineOperation,
   planJpegCoefficients,
   type RowFilterOperation,
+  validateCrop,
   warpSize,
 } from './pipeline.ts'
 import {
@@ -269,18 +270,6 @@ const moveResizesBeforeOrientation = (
       position -= 1
     }
     stages[position] = resize
-  }
-}
-
-const validateCrop = (
-  width: number,
-  height: number,
-  operation: Extract<PipelineOperation, { type: 'crop' }>,
-): void => {
-  if (operation.x + operation.width > width || operation.y + operation.height > height) {
-    throw invalidInput(
-      `Crop ${operation.x},${operation.y} ${operation.width}x${operation.height} exceeds ${width}x${height}`,
-    )
   }
 }
 
@@ -674,14 +663,18 @@ export const executePipeline = async (
       : 1
     evidence?.operation({ operationId: 'decoder-open', phase: 'start' })
     let jpegPlan: OutputPlan | undefined
+    let fullSizeCrop = false
     const decoder = await context.codec.createDecoder(context.source, context.limits, {
       preserveIcc: icc !== undefined,
       ...(context.codec.format === 'jpeg' && {
-        [plannedDecodeScale]: (width: number, height: number) => {
+        [plannedDecodeScale]: (width: number, height: number, canCrop = false) => {
           jpegPlan = planOutput(width, height, 'jpeg', operations, sourceOrientation)
           const { decoderRegion, stages } = jpegPlan
-          // Progressive JPEG applies a leading crop after full-size reconstruction.
-          if (decoderRegion.width !== width || decoderRegion.height !== height) return 1
+          // A cropped progressive JPEG must keep its original full-size samples.
+          if (decoderRegion.width !== width || decoderRegion.height !== height) {
+            fullSizeCrop = canCrop
+            return 1
+          }
           return selectDecodeScaleDenominator(width, height, decoderRegion, stages, true)
         },
       }),
@@ -703,8 +696,9 @@ export const executePipeline = async (
       requestedRegion.y === 0 &&
       requestedRegion.width === decoder.width &&
       requestedRegion.height === decoder.height
+    const regionDecode = decoder.capabilities.regionDecode || fullSizeCrop
     const output: OutputPlan =
-      decoder.capabilities.regionDecode || isFullFrame
+      regionDecode || isFullFrame
         ? plannedOutput
         : {
             ...plannedOutput,
@@ -735,7 +729,7 @@ export const executePipeline = async (
       decoder.height,
       output.decoderRegion,
       output.stages,
-      decoder.capabilities.scaledDecode,
+      decoder.capabilities.scaledDecode && !fullSizeCrop,
     )
     const decoderRegion =
       containingAlignedRegion(
@@ -749,7 +743,7 @@ export const executePipeline = async (
       phase: 'planned',
       detail: `${context.codec.format}->${raw ? 'raw' : output.format}`,
     })
-    if (!decoder.capabilities.regionDecode && !isFullFrame) {
+    if (!regionDecode && !isFullFrame) {
       evidence?.operation({
         operationId: 'decode',
         phase: 'fallback',

@@ -42,7 +42,9 @@ for (const { id, code } of browser) {
 
     // Use the same file URL in the page and the preview worker.
     await run(code, '/preview.js')
-    if (id === 'sideways-phone-photo' || id === 'mirrored-canvas-crop') {
+    if (id === 'vercel-413') {
+      expect(await Promise.all(logs)).toEqual([['image/jpeg', true]])
+    } else if (id === 'sideways-phone-photo' || id === 'mirrored-canvas-crop') {
       const size = await page.evaluate(() => {
         const source = document.querySelector('img, canvas')
         if (!(source instanceof HTMLCanvasElement || source instanceof HTMLImageElement))

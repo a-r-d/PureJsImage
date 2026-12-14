@@ -204,6 +204,8 @@ const imageDataset = (
     metadata: {
       'purejsimage:xisf': {
         ...attrs,
+        // A sliced inline:base64 location can keep the entire XML header alive.
+        ...(attrs.location === 'inline:base64' ? { location: 'inline:base64' } : {}),
         colorSpace,
         pixelStorage: storage,
         byteOrder: block.littleEndian ? 'little' : 'big',
@@ -234,11 +236,13 @@ const imageDataset = (
       if (rows < 1) throw limitExceeded('XISF requested row exceeds 8 MiB')
       const options = signal === undefined ? {} : { signal }
       const full = await loadXisfBlock(source, block, signal)
+      let reusable: Uint8Array | undefined
       for (let row = 0; row < selection.height; row += rows) {
         throwIfAborted(signal)
         const count = Math.min(rows, selection.height - row)
         const planeStride = count * stride
-        const output = new Uint8Array(planes * planeStride)
+        const length = planes * planeStride
+        const output = reusable?.byteLength === length ? reusable : new Uint8Array(length)
         const grouped = selection.width === width ? count : 1
         const span = grouped * stride
         for (let channel = 0; channel < planes; channel += 1) {
@@ -254,6 +258,8 @@ const imageDataset = (
             }
           }
         }
+        // A late release must not authorize reuse of a newer block.
+        let released = false
         yield {
           x,
           y: y + row,
@@ -263,7 +269,11 @@ const imageDataset = (
           ...(planar ? { planeStride } : {}),
           format,
           data: output,
+          release: () => {
+            released = true
+          },
         }
+        reusable = released ? output : undefined
       }
     },
   })

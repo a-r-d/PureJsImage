@@ -107,6 +107,12 @@ const parseCompression = (
   return { codec, shuffled, subblocks }
 }
 
+// The ES2024 target also runs on engines with only one or neither byte decoder.
+const byteDecoders: Uint8ArrayConstructor & {
+  fromHex?(data: string): Uint8Array<ArrayBuffer>
+  fromBase64?(data: string): Uint8Array<ArrayBuffer>
+} = Uint8Array
+
 // Inline and embedded payloads are already bounded by the XML header limit.
 const parseInline = (
   text: string,
@@ -119,6 +125,7 @@ const parseInline = (
     if (data.length % 2 !== 0 || /[^a-f0-9]/iu.test(data))
       throw invalidInput('Invalid XISF hex data')
     if (data.length / 2 > maxBytes) throw limitExceeded('XISF image exceeds maxBlockBytes')
+    if (typeof byteDecoders.fromHex === 'function') return byteDecoders.fromHex(data)
     const output = new Uint8Array(data.length / 2)
     for (let i = 0; i < output.length; i += 1)
       output[i] = Number.parseInt(data.slice(2 * i, 2 * i + 2), 16)
@@ -126,9 +133,15 @@ const parseInline = (
   }
   if (encoding !== 'base64') throw unsupportedOperation('Unsupported XISF data encoding')
   const digits = data.length - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0)
-  if (Math.floor((digits * 3) / 4) > maxBytes)
-    throw limitExceeded('XISF image exceeds maxBlockBytes')
+  const decoded = Math.floor((digits * 3) / 4)
+  if (decoded > maxBytes) throw limitExceeded('XISF image exceeds maxBlockBytes')
   try {
+    // Repeated large XISF reads peaked higher with fromBase64 on Node 26.
+    if (
+      typeof byteDecoders.fromBase64 === 'function' &&
+      (decoded <= 1_048_576 || typeof atob !== 'function')
+    )
+      return byteDecoders.fromBase64(data)
     const binary = atob(data)
     const output = new Uint8Array(binary.length)
     for (let i = 0; i < binary.length; i += 1) output[i] = binary.charCodeAt(i)

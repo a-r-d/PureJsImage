@@ -575,6 +575,18 @@ export const validBackground = (background: Background | undefined): void => {
   }
 }
 
+export const validateCrop = (
+  width: number,
+  height: number,
+  operation: Extract<PipelineOperation, { type: 'crop' }>,
+): void => {
+  if (operation.x + operation.width > width || operation.y + operation.height > height) {
+    throw invalidInput(
+      `Crop ${operation.x},${operation.y} ${operation.width}x${operation.height} exceeds ${width}x${height}`,
+    )
+  }
+}
+
 export const createCropOperation = (options: CropOptions): PipelineOperation => {
   const { x, y, width, height } = options
   for (const [name, value] of Object.entries({ x, y, width, height })) {
@@ -895,16 +907,8 @@ export const createJpegEncodeOperation = (
 export const createJpegXlEncodeOperation = (options: JpegXlEncodeOptions): PipelineOperation => {
   const { maxWorkingBytes, maxOutputBytes, mode, effort, progressive, distance, codestreamLevel } =
     options
-  if (
-    maxWorkingBytes !== undefined &&
-    (!Number.isSafeInteger(maxWorkingBytes) || maxWorkingBytes < 1)
-  )
-    throw invalidInput('JPEG XL maxWorkingBytes must be a positive safe integer')
-  if (
-    maxOutputBytes !== undefined &&
-    (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > 134_217_728)
-  )
-    throw invalidInput('JPEG XL maxOutputBytes must be a positive integer at most 134217728')
+  positiveDimension('JPEG XL maxWorkingBytes', maxWorkingBytes)
+  optionalInteger('JPEG XL maxOutputBytes', maxOutputBytes, 1, 134_217_728)
   optionalChoice('JPEG XL mode', mode, ['lossless', 'lossy'])
   if (progressive !== undefined && (typeof progressive !== 'boolean' || mode !== 'lossy'))
     throw invalidInput('JPEG XL progressive requires a boolean and mode: lossy')
@@ -1140,11 +1144,8 @@ export const planMetadata = (
     const { type } = operation
     if (type === 'keepExif' || type === 'keepIcc') continue
     if (type === 'window') {
-      metadata = {
-        ...metadata,
-        bitDepth: 8,
-        sampleFormat: 'unsigned-integer',
-      }
+      metadata.bitDepth = 8
+      metadata.sampleFormat = 'unsigned-integer'
       continue
     }
     if (
@@ -1180,48 +1181,30 @@ export const planMetadata = (
       continue
     }
 
-    if (type === 'warp') {
-      const { width, height } = warpSize(operation.warp, metadata.width, metadata.height)
-      validateImageDimensions(width, height, metadata.frames ?? 1, limits)
-      const { intrinsicWidth: _width, intrinsicHeight: _height, ...canvas } = metadata
-      metadata = { ...canvas, width, height }
-      continue
-    }
-
-    if (type === 'rotate') {
-      const dimensions = rotationDimensions(metadata.width, metadata.height, operation.degrees)
-      const transparentCanvas =
-        normalizedRotation(operation.degrees) % 90 !== 0 &&
-        translucent(operation.options.background)
-      metadata = {
-        ...metadata,
-        ...dimensions,
-        hasAlpha: metadata.hasAlpha || transparentCanvas,
-        ...(metadata.orientation === undefined ? {} : { orientation: 1 }),
-      }
-      validateImageDimensions(metadata.width, metadata.height, metadata.frames ?? 1, limits)
-      continue
-    }
-
     if (type === 'crop') {
-      if (
-        operation.x + operation.width > metadata.width ||
-        operation.y + operation.height > metadata.height
-      ) {
-        throw invalidInput(
-          `Crop ${operation.x},${operation.y} ${operation.width}x${operation.height} exceeds ${metadata.width}x${metadata.height}`,
-        )
-      }
-      metadata = { ...metadata, width: operation.width, height: operation.height }
+      validateCrop(metadata.width, metadata.height, operation)
+      metadata.width = operation.width
+      metadata.height = operation.height
       continue
     }
 
-    if (type === 'resize') {
-      const transparentCanvas = operation.fit === 'contain' && translucent(operation.background)
-      metadata = {
-        ...metadata,
-        ...calculateResizeDimensions(metadata.width, metadata.height, operation),
-        hasAlpha: metadata.hasAlpha || transparentCanvas,
+    if (type === 'warp' || type === 'rotate' || type === 'resize') {
+      const { width, height } = metadata
+      if (type === 'warp') {
+        const { intrinsicWidth: _width, intrinsicHeight: _height, ...canvas } = metadata
+        metadata = { ...canvas, ...warpSize(operation.warp, width, height) }
+      } else if (type === 'rotate') {
+        Object.assign(metadata, rotationDimensions(width, height, operation.degrees))
+        if (metadata.orientation !== undefined) metadata.orientation = 1
+        if (
+          normalizedRotation(operation.degrees) % 90 !== 0 &&
+          translucent(operation.options.background)
+        )
+          metadata.hasAlpha = true
+      } else {
+        Object.assign(metadata, calculateResizeDimensions(width, height, operation))
+        if (operation.fit === 'contain' && translucent(operation.background))
+          metadata.hasAlpha = true
       }
       validateImageDimensions(metadata.width, metadata.height, metadata.frames ?? 1, limits)
       continue

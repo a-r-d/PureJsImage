@@ -306,6 +306,63 @@ interface StatisticsScan {
 const percentileIndex = (length: number, percentile: number): number =>
   Math.max(0, Math.min(length - 1, Math.round((percentile / 100) * (length - 1))))
 
+const displayRange = (min: number, max: number): ScientificRenderRange => {
+  if (min === Number.POSITIVE_INFINITY)
+    throw invalidInput('Scientific plane contains no finite display samples')
+  if (min !== max) return { min, max }
+  const delta = min === 0 ? 1 : Math.abs(min) * 0.5
+  return { min: min - delta, max: max + delta }
+}
+
+const moments = (
+  finiteSamples: number,
+  invalidSamples: number,
+  mean: number,
+  sumSquaredDifferences: number,
+): StatisticsScan => ({
+  finiteSamples,
+  invalidSamples,
+  mean: finiteSamples === 0 ? Number.NaN : mean,
+  // With an explicit range and no usable values the variance is 0 / 0 (NaN).
+  standardDeviation: Math.sqrt(sumSquaredDifferences / finiteSamples),
+})
+
+// Dataset range and Welford moments can share the same bounded tile stream.
+const scanRangeAndMoments = async (
+  plane: ResolvedScalarPlane,
+  signal: AbortSignal | undefined,
+): Promise<RangeScan & StatisticsScan> => {
+  let minimum = Number.POSITIVE_INFINITY
+  let maximum = Number.NEGATIVE_INFINITY
+  let finiteSamples = 0
+  let invalidSamples = 0
+  let mean = 0
+  let sumSquaredDifferences = 0
+  for await (const row of scalarRows(plane)) {
+    const end = row.offset + row.width
+    for (let index = row.offset; index < end; index++) {
+      const value = row.values[index] ?? Number.NaN
+      if (!usableValue(value, plane.noDataValue)) {
+        invalidSamples++
+        continue
+      }
+      minimum = Math.min(minimum, value)
+      maximum = Math.max(maximum, value)
+      finiteSamples++
+      const delta = value - mean
+      mean += delta / finiteSamples
+      sumSquaredDifferences += delta * (value - mean)
+    }
+  }
+  const range = displayRange(minimum, maximum)
+  signal?.throwIfAborted()
+  return {
+    range,
+    sampledValues: 0,
+    ...moments(finiteSamples, invalidSamples, mean, sumSquaredDifferences),
+  }
+}
+
 const scanRange = async (
   plane: ResolvedScalarPlane,
   range: ScientificRange,
@@ -354,21 +411,15 @@ const scanRange = async (
       ordinal += 1
     }
   }
-  if (finiteSamples === 0) throw invalidInput('Scientific plane contains no finite display samples')
-  if (range.mode === 'percentile') {
+  if (range.mode === 'percentile' && finiteSamples > 0) {
     if (sampledValues === 0) throw invalidInput('Scientific percentile sample is empty')
     const sorted = samples.subarray(0, sampledValues)
     sorted.sort()
     minimum = sorted[percentileIndex(sampledValues, low)] ?? minimum
     maximum = sorted[percentileIndex(sampledValues, high)] ?? maximum
   }
-  if (minimum === maximum) {
-    const delta = minimum === 0 ? 1 : Math.abs(minimum) * 0.5
-    minimum -= delta
-    maximum += delta
-  }
   return {
-    range: { min: minimum, max: maximum },
+    range: displayRange(minimum, maximum),
     finiteSamples,
     sampledValues,
   }
@@ -487,34 +538,6 @@ const scanStatistics = async (
       ordinal += 1
     }
   }
-  if (finiteSamples === 0) {
-    return {
-      finiteSamples: 0,
-      invalidSamples,
-      mean: Number.NaN,
-      standardDeviation: Number.NaN,
-      ...(validated.percentiles.length === 0
-        ? {}
-        : {
-            percentiles: Object.freeze(
-              validated.percentiles.map((percentile) =>
-                Object.freeze({ percentile, value: Number.NaN }),
-              ),
-            ),
-          }),
-      ...(histogramCounts === undefined || histogramEdges === undefined
-        ? {}
-        : {
-            histogram: Object.freeze({
-              range: Object.freeze({ ...histogramRange }),
-              binEdges: histogramEdges,
-              counts: histogramCounts,
-              underflow: histogramUnderflow,
-              overflow: histogramOverflow,
-            }),
-          }),
-    }
-  }
   let percentiles: readonly ScientificPercentile[] | undefined
   if (samples !== undefined) {
     const sorted = samples.subarray(0, sampledValues)
@@ -529,10 +552,7 @@ const scanStatistics = async (
     )
   }
   return {
-    finiteSamples,
-    invalidSamples,
-    mean,
-    standardDeviation: Math.sqrt(sumSquaredDifferences / finiteSamples),
+    ...moments(finiteSamples, invalidSamples, mean, sumSquaredDifferences),
     ...(percentiles === undefined ? {} : { percentiles }),
     ...(histogramCounts === undefined || histogramEdges === undefined
       ? {}
@@ -725,12 +745,21 @@ const measureResolvedPlane = async (
   options: Readonly<LegacyScientificPlaneMeasureOptions | ScientificPlaneMeasureOptions>,
 ): Promise<LegacyScientificPlaneMeasurement | ScientificPlaneMeasurement> => {
   const rangeMode = options.range ?? { mode: 'percentile', low: 1, high: 99 }
-  const scan = await scanRange(plane, rangeMode)
   const requestedStatistics = options.statistics
+  const combined =
+    rangeMode.mode === 'dataset' &&
+    requestedStatistics &&
+    requestedStatistics.histogram === undefined &&
+    requestedStatistics.percentiles === undefined &&
+    requestedStatistics.percentileMaxSamples === undefined
+      ? await scanRangeAndMoments(plane, plane.selection?.signal ?? options.signal)
+      : undefined
+  const scan = combined ?? (await scanRange(plane, rangeMode))
   const statistics =
-    requestedStatistics === undefined
+    combined ??
+    (requestedStatistics === undefined
       ? undefined
-      : await scanStatistics(plane, requestedStatistics, scan.range)
+      : await scanStatistics(plane, requestedStatistics, scan.range))
   const histogram = statistics?.histogram
   return Object.freeze({
     range: Object.freeze(scan.range),

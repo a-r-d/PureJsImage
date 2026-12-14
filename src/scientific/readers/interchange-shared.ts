@@ -390,10 +390,12 @@ class ContiguousArrayDataset implements ScientificDataset {
       channels: this.#definition.transform === undefined ? this.descriptor.components.length : 1,
       planar: false,
     })
+    let reusable: Uint8Array | undefined
     for (let localY = 0; localY < selected.height; localY += blockRows) {
       throwIfAborted(selected.signal)
       const height = Math.min(blockRows, selected.height - localY)
-      const output = new Uint8Array(outputRowBytes * height)
+      const length = outputRowBytes * height
+      const output = reusable?.byteLength === length ? reusable : new Uint8Array(length)
       if (packedRows) {
         countRead()
         const pixel = fixedOffset + (selected.y + localY) * verticalStride + selected.x
@@ -444,6 +446,8 @@ class ContiguousArrayDataset implements ScientificDataset {
           )
         }
       }
+      // A late release must not authorize reuse of a newer block.
+      let released = false
       yield {
         x: selected.x,
         y: selected.y + localY,
@@ -452,7 +456,11 @@ class ContiguousArrayDataset implements ScientificDataset {
         stride: outputRowBytes,
         format,
         data: output,
+        release: () => {
+          released = true
+        },
       }
+      reusable = released ? output : undefined
     }
   }
 

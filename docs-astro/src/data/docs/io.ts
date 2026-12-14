@@ -395,7 +395,7 @@ const { format, width, height } = await saved.metadata()
 console.log(format, width, height)`,
     expected: 'Creates `thumb.jpg`, reopens it and prints `jpeg 350 216`.',
     pitfall:
-      'Use a different path from your input. An existing file can be overwritten or removed on failure. Browsers should use `toBlob()`.',
+      'The encoder sets the format, so `photo.jpeg().toFile("thumb.png")` still writes JPEG bytes. To save a PNG, register `pngCodec` alongside `jpegCodec` and use `photo.png().toFile("thumb.png")`. Use a different path from your input. An existing file can be overwritten or removed on failure. Browsers should use `toBlob()`.',
     memory:
       'Writes chunks to disk without collecting the full encoded file in a return buffer. The codec and transforms still need working memory.',
     related: ['open', 'jpeg', 'to-sink', 'to-blob'],

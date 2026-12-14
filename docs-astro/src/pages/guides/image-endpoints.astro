@@ -87,6 +87,7 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
 
         <section id="nextjs">
           <h2>Next.js App Router on Vercel</h2>
+          <p>If an existing route fails, <a href="/guides/sharp-vercel/">test the Sharp install</a> or <a href="/troubleshooting/vercel-413/">find which upload limit returned 413</a>.</p>
           <p>Add a <a href="https://nextjs.org/docs/app/api-reference/file-conventions/route">POST route handler</a> under <code>app/api/thumbnail/</code>. Place <code>thumbnail.ts</code> beside the <code>app</code> directory. This route runs in Node.js and returns a standard <code>Response</code>.</p>
           <RecipeCode id="endpoint-nextjs" label="app/api/thumbnail/route.ts" code={route} />
           <p>On Vercel, the <a href="https://vercel.com/docs/functions/limitations#request-body-size">function request limit</a> also applies. Our 2 MB cap is below the default 4.5 MB. Larger uploads can fail before your handler runs. For large originals, upload directly to storage or <a href="/compress-image-before-upload/">resize before upload</a>.</p>
@@ -94,6 +95,7 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
 
         <section id="workers">
           <h2>Cloudflare Workers</h2>
+          <p>Moving a Sharp resize into a Worker? <a href="/troubleshooting/sharp-cloudflare-workers/">Try the local Worker with a sample JPEG</a>.</p>
           <p>Already using PureJsImage 0.17.0? <a href="/guides/upgrade-from-0-17/">Compare the same Worker on 0.17.0 and 0.21.0</a> before changing the JPEG size limit.</p>
           <p>Use <code>worker.ts</code> as the <code>main</code> file in <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/image-endpoints/wrangler.jsonc">wrangler.jsonc</a>. The <a href="https://developers.cloudflare.com/workers/runtime-apis/handlers/fetch/">fetch handler</a> checks the path and HTTP method before it reads the body.</p>
           <RecipeCode id="endpoint-worker" label="worker.ts" code={worker} />

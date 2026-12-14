@@ -377,6 +377,11 @@ border trimming and visual comparisons.
 
 ### Create a canvas and add a border
 
+The editing examples marked **development branch** require a source checkout
+after 0.23.0. Run `npm ci` and `npm run build` there. Save a Node example as
+`example.mjs` at the project root and run `node example.mjs`. For the published
+API, see the [0.23.0 reference](https://purejsimage.com/docs/v/0.23.0/api.md).
+
 On the development branch after 0.23.0, `images.create()` starts a solid or transparent
 RGBA8 image. This Node example creates a blue badge with a white border and rounded
 corners. In a browser, import `createImageLibrary` from `purejsimage/browser`.
@@ -494,6 +499,8 @@ const info = await thumb.toSink(nodeSink(createWriteStream('preview.jpg')), {
 console.log(info.width, info.height, info.size)
 ```
 
+- In a browser worker, `job.resize` accepts the same kernels, `withoutReduction`
+  and `withoutEnlargement` settings as `resize()`.
 - With `'clamp'`, a 96 × 64 input stays 96 × 64. For `cover` and `fill` each
   requested dimension is capped at the available size. The older boolean
   `withoutEnlargement: true` still produces the requested box for those fits.
@@ -502,7 +509,9 @@ console.log(info.width, info.height, info.size)
   edges. A `contain` canvas can grow to hold the original pixels.
 - `toFile(path, { inferFormat: true })` selects a registered encoder from the
   extension. An explicit encoder takes precedence. By default the path has no
-  effect on the format. Use a fresh destination path.
+  effect on the format. Use a fresh destination path. For Node file inputs,
+  `toFile` rejects the same file, including hard links and symbolic links.
+  An interrupted write can remove a partially written destination.
 - Both `toFile` and `toSink` return `undefined` by default. Pass
   `{ resolveWithObject: true }` for planned width and height, format, MIME type
   and bytes sent to the sink. A downstream sink that edits the file can change
@@ -520,7 +529,11 @@ Readers finish ingesting the encoded file before decoding. They retain it in
 64 KiB pages for random access and reject inputs over `maxInputBytes` (32 MiB
 by default). Use a file path or an HTTP range source for larger inputs. Writers
 wait for each write before accepting another chunk and close or abort the
-destination. Pass a cancellation signal to both the adapter and the pipeline.
+destination. Pass `{ signal }` to `toSink` to cancel a blocked `nodeSink` or
+`webSink` write. For example, `await photo.png().toSink(webSink(writable), { signal })`.
+Use the adapter's own `{ signal }` option when writing to it directly. A split
+input stream can have another reader. Cancelling your branch leaves that reader
+in control of its copy.
 
 ### Draw a badge and place several overlays
 
@@ -1369,7 +1382,9 @@ await clip.resize({ width: 320, kernel: 'cubic' })
   .webp({ lossless: true }).toFile('excerpt.webp')
 ```
 
-Frame numbering starts at zero. Omit `count` to continue through the final
+Frame numbering starts at zero. An explicit range or delay treats a still PNG
+as one frame, subject to `maxAnimationPixels`. With only `animated: true`, a
+still PNG keeps its usual still output. Omit `count` to continue through the final
 frame. Omit `delayMs` to retain timing, or supply one integer from 0 to
 655,350 per selected frame. GIF rounds to 10 ms steps. Earlier frames may
 need decoding to reconstruct the selected canvas. Source limits still apply
@@ -1662,15 +1677,15 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 26.7 KiB | 10.0 KiB | 9.0 KiB |
-| Common web codecs | 824.6 KiB | 314.4 KiB | 257.9 KiB |
-| All stable codecs | 1620.5 KiB | 579.1 KiB | 463.5 KiB |
-| Scientific platform | 226.7 KiB | 71.3 KiB | 60.4 KiB |
-| All scientific readers | 1317.9 KiB | 390.6 KiB | 312.3 KiB |
-| Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
-| All Geo readers | 653.7 KiB | 202.3 KiB | 165.1 KiB |
+| Core API | 27.4 KiB | 10.3 KiB | 9.2 KiB |
+| Common web codecs | 824.2 KiB | 314.7 KiB | 258.3 KiB |
+| All stable codecs | 1619.5 KiB | 579.2 KiB | 463.9 KiB |
+| Scientific platform | 227.1 KiB | 71.9 KiB | 61.3 KiB |
+| All scientific readers | 1318.1 KiB | 390.5 KiB | 312.6 KiB |
+| Geo raster platform | 138.9 KiB | 37.8 KiB | 32.3 KiB |
+| All Geo readers | 654.5 KiB | 202.6 KiB | 165.4 KiB |
 
-The extracted npm package is 11.2 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 11.3 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -1681,11 +1696,11 @@ Generated for purejsimage 0.23.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 26.7 KiB | 10.0 KiB | 9.0 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 824.6 KiB | 314.4 KiB | 257.9 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1620.5 KiB | 579.1 KiB | 463.5 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 226.7 KiB | 71.3 KiB | 60.4 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1317.9 KiB | 390.6 KiB | 312.3 KiB |
+| Core API initial chunk | `purejsimage` | 27.4 KiB | 10.3 KiB | 9.2 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 824.2 KiB | 314.7 KiB | 258.3 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1619.5 KiB | 579.2 KiB | 463.9 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 227.1 KiB | 71.9 KiB | 61.3 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1318.1 KiB | 390.5 KiB | 312.6 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

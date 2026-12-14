@@ -164,10 +164,12 @@ const fetchBytes = async (path: string): Promise<Uint8Array<ArrayBuffer>> => {
   return new Uint8Array(await response.arrayBuffer())
 }
 
-const dicomReaderFileSmoke = async (): Promise<BrowserWorkflowResult> => {
+const dicomReaderFileSmoke = async (
+  transferSyntax: 'explicit-vr-le' | 'implicit-vr-le' = 'explicit-vr-le',
+): Promise<BrowserWorkflowResult> => {
   const pixels = Uint8Array.of(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
   const bytes = writeDicomPart10({
-    transferSyntax: 'explicit-vr-le',
+    transferSyntax,
     dataset: [
       ...dicomIdentityElements(),
       ...dicomMonochromePixelElements({ rows: 4, columns: 4, bitsAllocated: 8 }),
@@ -1568,6 +1570,8 @@ const wasmResize = async (): Promise<BrowserWorkflowResult> => {
 
 const wasmWebp = async (): Promise<BrowserWorkflowResult> => {
   const bytes = await fetchBytes('/fixtures/benchmark-input.png')
+  const lossless = await fetchBytes('/fixtures/benchmark-input.webp')
+  let fusedRows = 0
   let scalarLoads = 0
   let simdLoads = 0
   let selectedScalarLoads = 0
@@ -1616,6 +1620,11 @@ const wasmWebp = async (): Promise<BrowserWorkflowResult> => {
           },
         },
         { minimumEncodePixels: 1, minimumPixels: 1 },
+        {
+          kernelOperation(operation, succeeded) {
+            if (succeeded && operation === 'vp8l-inverse-row') fusedRows++
+          },
+        },
       ),
     ],
   })
@@ -1629,6 +1638,16 @@ const wasmWebp = async (): Promise<BrowserWorkflowResult> => {
       }
     }
   }
+  const expected = await (await images.open(lossless)).toRaw()
+  const checkRows = async () => {
+    const before = fusedRows
+    const actual = await (await simdImages.open(lossless)).toRaw()
+    if (!(expected.data instanceof Uint8Array) || !(actual.data instanceof Uint8Array))
+      throw new Error('Lossless WebP must return byte samples')
+    assertExact('SIMD lossless rows', expected.data, actual.data)
+    if (fusedRows - before !== expected.height) throw new Error('WebP inverse row fallback')
+  }
+  await checkRows()
   for (const options of [
     { lossless: true },
     { quality: 80 },
@@ -1667,6 +1686,7 @@ const wasmWebp = async (): Promise<BrowserWorkflowResult> => {
       }
     }
   }
+  await checkRows()
   if (scalarLoads !== 1 || simdLoads !== 2 || selectedScalarLoads !== 0) {
     throw new Error(
       `WebP selection loaded scalar=${scalarLoads}, SIMD=${simdLoads}, selected scalar=${selectedScalarLoads}`,
@@ -5791,6 +5811,16 @@ const httpRangeCancellation = async (): Promise<BrowserWorkflowResult> => {
         },
       })
     }
+    if (range !== 'bytes=0-63') {
+      const start = Number(range?.match(/^bytes=(\d+)-/u)?.[1])
+      return new Response(new Uint8Array(64), {
+        status: 206,
+        headers: {
+          'content-range': `bytes ${start}-${start + 63}/1024`,
+          etag: '"browser-cancellation"',
+        },
+      })
+    }
     return new Promise<Response>((_resolve, reject) => {
       const signal = init?.signal
       if (!signal) {
@@ -5820,6 +5850,10 @@ const httpRangeCancellation = async (): Promise<BrowserWorkflowResult> => {
     aborted = error instanceof DOMException && error.name === 'AbortError'
   }
   if (!aborted) throw new Error('In-flight browser range read did not abort')
+  const afterAbort = source.stats
+  if (afterAbort.uniqueBytes !== 1) throw new Error('Aborted range counted toward coverage')
+  for (const start of [192, 64, 128, 64]) await source.read(start, 1)
+  if (source.stats.uniqueBytes !== 193) throw new Error('Incorrect sparse range coverage')
   return {
     detail: 'AbortSignal cancelled an in-flight browser HTTP range read',
     outputBytes: 0,

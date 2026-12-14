@@ -9,6 +9,10 @@ You can send a small fix directly. If you pick an issue, check the
 [open pull requests](https://github.com/a-r-d/PureJsImage/pulls) first so you
 can build on work someone has already started.
 
+**Discuss new dependencies with a maintainer before adding them.** This includes
+packages used only for tests, examples, benchmarks or tooling. See the
+[dependency policy](#dependencies).
+
 If PureJsImage has helped you, please [star the repository](https://github.com/a-r-d/PureJsImage)
 and share it with someone who works with images. A short example of what you
 built is especially helpful. Both are optional and have no effect on PR review.
@@ -60,6 +64,17 @@ Bug fixes and performance improvements are welcome when they:
 
 Keep fixes as small and direct as practical. Performance changes should reduce work, memory traffic,
 or allocation pressure before adding complexity to a hot path.
+
+## Dependencies
+
+Use the tools already in the repository whenever possible. If a new package
+is essential, open an issue first. Explain what it solves, why the existing
+tools fall short and what the package adds to installation and maintenance.
+Wait for a maintainer to agree before adding it.
+
+Keep approved packages in `devDependencies`. PureJsImage ships with zero
+runtime dependencies. Leave unrelated manifest and lockfile changes out of
+your pull request.
 
 ## New functionality
 
@@ -214,8 +229,7 @@ a versioned section. The release manager, Aaron Decker (`a-r-d`), will prepare r
   remain responsible for reviewing its code, tests, documentation, and benchmark claims.
 - Do not change formatter or linter settings without discussing the proposal with the maintainer
   first.
-- Keep implementation and test packages in `devDependencies`; the published package must retain no
-  runtime dependency tree.
+- Follow the [dependency policy](#dependencies) even for development tools.
 - Do not vendor, copy, or disguise third-party production codec implementations as local code.
 
 ## Pull requests
@@ -229,6 +243,7 @@ Open pull requests directly against the `main` branch. Before requesting review:
 4. Confirm the documentation and `[Unreleased]` changelog entry are included.
 5. Describe the problem, the chosen approach, the validation performed, and any compatibility,
    bundle-size, or memory tradeoffs.
+6. Check the manifest and lockfile diff. Link the maintainer discussion for any new dependency.
 
 Keep the pull request focused on one change. If a check fails and you’re
 stuck, include the command and error in the PR so we can help.

@@ -28,7 +28,7 @@ interface PackedPattern {
   readonly retired: boolean
 }
 
-const exactEntries = new Map<number, DicomDictionaryEntry>()
+const exactEntries = new Map<number, string | DicomDictionaryEntry>()
 const patternEntries: PackedPattern[] = []
 let initialized = false
 
@@ -73,30 +73,34 @@ const parsePattern = (value: string): { readonly value: number; readonly mask: n
   return { value: tag >>> 0, mask: mask >>> 0 }
 }
 
+// Keep the generated lines packed until a document needs their VR and keyword.
+const exactEntry = (tag: number): DicomDictionaryEntry | undefined => {
+  const stored = exactEntries.get(tag)
+  if (typeof stored !== 'string') return stored
+  const [tagText, vrText, keyword, retiredText] = stored.split('\t')
+  if (
+    tagText === undefined ||
+    vrText === undefined ||
+    keyword === undefined ||
+    retiredText === undefined
+  ) {
+    throw invalidInput('Generated DICOM dictionary exact table is malformed')
+  }
+  const entry = Object.freeze({
+    tag,
+    vr: parseVrField(vrText, tagText),
+    keyword,
+    retired: retiredText === '1',
+    pattern: false,
+  })
+  exactEntries.set(tag, entry)
+  return entry
+}
+
 const loadPacked = (): void => {
   if (initialized) return
-  const exactLines = dicomDictionaryExactPacked.split('\n')
-  for (const line of exactLines) {
-    const [tagText, vrText, keyword, retiredText] = line.split('\t')
-    if (
-      tagText === undefined ||
-      vrText === undefined ||
-      keyword === undefined ||
-      retiredText === undefined
-    ) {
-      throw invalidInput('Generated DICOM dictionary exact table is malformed')
-    }
-    const tag = parseExactTag(tagText)
-    exactEntries.set(
-      tag,
-      Object.freeze({
-        tag,
-        vr: parseVrField(vrText, tagText),
-        keyword,
-        retired: retiredText === '1',
-        pattern: false,
-      }),
-    )
+  for (const line of dicomDictionaryExactPacked.split('\n')) {
+    exactEntries.set(parseExactTag(line), line)
   }
   const patternLines =
     dicomDictionaryPatternPacked.length === 0 ? [] : dicomDictionaryPatternPacked.split('\n')
@@ -135,7 +139,7 @@ export const lookupDicomDictionary = (tag: number): DicomDictionaryLookup => {
   const normalized = tag >>> 0
   const privateTag = isDicomPrivateTag(normalized)
   if (privateTag) return Object.freeze({ known: false, private: true })
-  const exact = exactEntries.get(normalized)
+  const exact = exactEntry(normalized)
   if (exact !== undefined) return Object.freeze({ known: true, private: false, entry: exact })
   for (const pattern of patternEntries) {
     if ((normalized & pattern.mask) >>> 0 === pattern.value) {

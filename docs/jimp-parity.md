@@ -207,6 +207,22 @@ for (let i = 0; i < 256; i++) {
 const edited = image.lut({ format: 'rgba8', table })
 ```
 
+### Posterize RGB with four levels in Jimp 1.7
+
+To match Jimp 1.7 `.posterize(4)` on straight RGBA8 input, round each RGB
+byte down to 0, 85, 170 or 255. Keep the alpha byte unchanged. Other Jimp
+versions can round differently.
+
+```ts
+const table = new Uint8Array(256 * 4)
+for (let i = 0; i < 256; i++) {
+  const level = Math.floor(i / 85) * 85
+  table[4 * i] = table[4 * i + 1] = table[4 * i + 2] = level
+  table[4 * i + 3] = i
+}
+const edited = image.lut({ format: 'rgba8', table })
+```
+
 The [Jimp comparison tests](../tests/jimp-parity.test.ts) cover all 256
 byte values and show the difference between dropping alpha and removing
 saturation. See also [row filters](../tests/sharpen-composite.test.ts)

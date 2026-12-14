@@ -35,6 +35,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
         <section id="features">
           <h2>Adding functionality</h2>
+          <p><strong>Discuss new dependencies first.</strong> This includes tests, examples, benchmarks and tooling. If a package is essential, open an issue explaining why existing tools fall short and wait for a maintainer to agree. Keep approved packages in <code>devDependencies</code>. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/CONTRIBUTING.md#dependencies">dependency policy</a>.</p>
           <p>Explain why the feature belongs in PureJsImage and compare its technical value with its bundle-size, memory, maintenance, and API cost.</p>
           <p>For a substantial addition to the core or a default entry point, you may open an issue or discussion first. This is encouraged when the design or bundle impact is uncertain, but it is not required.</p>
           <div class="callout"><strong>Module boundaries.</strong> A transform, codec, provider, or other feature that can use a separate explicit import should remain outside the default bundle. A focused pull request does not require a prior issue.</div>
@@ -73,6 +74,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
             <li>Update your branch from the latest <code>main</code> and resolve every conflict locally.</li>
             <li>Run <code>npm run check</code> and the relevant fixtures or benchmarks.</li>
             <li>Include the documentation and <code>[Unreleased]</code> changelog updates.</li>
+            <li>Remove unrelated lockfile changes and link the maintainer discussion for any new dependency.</li>
             <li>Describe the problem, approach, evidence, and any bundle-size, compatibility, or memory tradeoffs.</li>
           </ol>
           <p>If a check fails and you’re stuck, include the command and error in the PR so we can help. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/CONTRIBUTING.md">full contributor guidelines</a>.</p>

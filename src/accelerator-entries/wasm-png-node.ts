@@ -5,14 +5,12 @@ import {
   createWasmPngAcceleratorWithLoaders,
   type WasmPngAcceleratorOptions,
 } from '../accelerators/wasm/png.ts'
+import { cachedWasmInstances } from './wasm-loader.ts'
 
 const wasmUrl = new URL('./png-codec.wasm', import.meta.url)
 const simdWasmUrl = new URL('./png-codec-simd.wasm', import.meta.url)
 
-const loadInstance = async (url: URL): Promise<WebAssembly.Instance> => {
-  const result = await WebAssembly.instantiate(await readFile(url))
-  return result.instance
-}
+const loadInstance = cachedWasmInstances((url) => readFile(url))
 
 export type { WasmPngAcceleratorOptions } from '../accelerators/wasm/png.ts'
 

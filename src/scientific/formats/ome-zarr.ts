@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../../abort.ts'
 import type { ZipLimits } from '../../archive/zip.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { halfFloat } from '../../float16.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import type {
@@ -125,15 +126,6 @@ const identityTransform = (rank: number): LinearTransform => ({
 interface ResolvedTransform {
   readonly transform: LinearTransform
   readonly parameterPath?: string
-}
-
-const halfFloat = (bits: number): number => {
-  const sign = (bits & 0x8000) === 0 ? 1 : -1
-  const exponent = (bits >>> 10) & 0x1f
-  const fraction = bits & 0x03ff
-  if (exponent === 0) return sign * 2 ** -14 * (fraction / 1024)
-  if (exponent === 0x1f) return fraction === 0 ? sign * Number.POSITIVE_INFINITY : Number.NaN
-  return sign * 2 ** (exponent - 15) * (1 + fraction / 1024)
 }
 
 const transformSample = (bytes: Uint8Array, offset: number, type: string): number => {

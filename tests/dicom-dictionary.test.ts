@@ -7,6 +7,7 @@ import {
   formatDicomTag,
   parseDicomTagText,
 } from '../src/scientific/formats/dicom/constants.ts'
+import { dicomDictionaryExactPacked } from '../src/scientific/formats/dicom/dictionary.generated.ts'
 import {
   getDicomDictionarySource,
   lookupDicomDictionary,
@@ -14,6 +15,18 @@ import {
 } from '../src/scientific/formats/dicom/dictionary.ts'
 
 describe('DICOM PS3.6 dictionary', () => {
+  it('returns every exact entry unchanged on first and repeated lookup', () => {
+    for (const line of dicomDictionaryExactPacked.split('\n')) {
+      const tag = parseDicomTagText(line.slice(0, 9))
+      const entry = lookupDicomDictionary(tag).entry
+      if (!entry || entry.pattern) throw new Error(`Missing exact entry for ${formatDicomTag(tag)}`)
+      const vr = typeof entry.vr === 'string' ? entry.vr : entry.vr.join('/')
+      const tagText = formatDicomTag(entry.tag).slice(1, -1)
+      expect([tagText, vr, entry.keyword, Number(entry.retired)].join('\t')).toBe(line)
+      expect(lookupDicomDictionary(tag).entry).toBe(entry)
+    }
+  })
+
   it('records the pinned 2026c edition, source, and hash', () => {
     const source = getDicomDictionarySource()
     expect(source.edition).toBe('2026c')

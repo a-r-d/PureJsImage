@@ -667,6 +667,8 @@ const transformOffsets = new Map<string, number>([
 ])
 
 const decodeBase64 = (encoded: string): Uint8Array => {
+  const bytes: Uint8ArrayConstructor & { fromBase64?(data: string): Uint8Array } = Uint8Array
+  if (typeof bytes.fromBase64 === 'function') return bytes.fromBase64(encoded)
   const output = new Uint8Array(Math.floor((encoded.length * 3) / 4))
   let accumulator = 0
   let bits = 0

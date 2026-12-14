@@ -1,0 +1,94 @@
+---
+import RecipeCode from '../../components/RecipeCode.astro'
+import documentation from '../../data/documentation-data.json'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const { headline } = documentation.ordinary
+const mib = (bytes: number) => (bytes / 1048576).toFixed(1)
+const setup = `npm init -y
+npm install jimp@1.7.0 sharp@0.35.5 purejsimage@0.23.0
+curl -fsS https://purejsimage.com/assets/readme/whole-slide-viewer.jpg -o photo.jpg`
+const compare = `import { Jimp } from 'jimp'
+import sharp from 'sharp'
+import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+
+const bitmap = await Jimp.read('photo.jpg')
+await bitmap.resize({ w: 320 }).write('jimp.jpg', { quality: 80 })
+
+await sharp('photo.jpg').resize(320).jpeg({ quality: 80 }).toFile('sharp.jpg')
+
+const images = createImageLibrary([jpegCodec])
+const photo = await images.open('photo.jpg')
+await photo.resize({ width: 320 }).jpeg({ quality: 80 }).toFile('pure.jpg')
+
+for (const file of ['jimp.jpg', 'sharp.jpg', 'pure.jpg']) {
+  const result = await Jimp.read(file)
+  console.log(file, result.width, result.height)
+}`
+---
+<SiteLayout
+  title="Jimp vs Sharp vs PureJsImage for serverless image resizing"
+  description="Make the same JPEG thumbnail with three Node.js libraries. Compare memory use, native dependencies and the cost of moving an existing image function."
+  canonical="https://purejsimage.com/guides/serverless-image-libraries/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Node.js</p>
+      <h1>Jimp vs Sharp vs PureJsImage for serverless functions</h1>
+      <p class="page-lede">A thumbnail can be 320 pixels wide and still cost you hundreds of megabytes to make. The difference often comes down to how much of the original photo the function keeps in memory.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Serverless image libraries"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#choose">Pick a library</a>
+        <a href="#compare">Try one photo</a>
+        <a href="#memory">Compare memory</a>
+        <a href="#deploy">Test your function</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Keep Sharp if it deploys cleanly and speed matters. Keep Jimp for small images where you edit pixels directly. Try PureJsImage for large JPEG thumbnails when Jimp runs out of memory or your runtime cannot load Sharp’s native library.</p>
+        </section>
+        <section id="choose">
+          <h2>What is going wrong in your function?</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Problem</th><th>First thing to try</th></tr></thead>
+            <tbody>
+              <tr><td>Sharp works locally but fails on Vercel or Lambda</td><td>Test <a href="/guides/sharp-vercel/#test">a tiny generated image</a> or <a href="/blog/sharp-aws-lambda/#sharp">inspect the Lambda ZIP</a>. A missing file may be the only issue.</td></tr>
+              <tr><td>Jimp runs out of memory on phone photos</td><td><a href="/guides/migrate-from-jimp/">Move just the resize</a> to PureJsImage. Keep the rest of your Jimp code working on the smaller bitmap.</td></tr>
+              <tr><td>You need a Node stream or a crop based on the subject</td><td><a href="/guides/migrate-from-sharp/#keep-sharp">Keep Sharp</a> for these operations. A center crop can cut a face out of the picture.</td></tr>
+              <tr><td>You need to resize in a Cloudflare Worker</td><td><a href="/troubleshooting/sharp-cloudflare-workers/">Test a JavaScript handler</a> against the CPU budget or use a managed image service.</td></tr>
+              <tr><td>Vercel returns 413 before the function runs</td><td><a href="/troubleshooting/vercel-413/">Change the upload path</a>. All three libraries need the bytes to reach the function.</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+        <section id="compare">
+          <h2>Make the same thumbnail three ways</h2>
+          <p>Use an empty directory on a machine with Node.js 24, npm and curl. This local comparison needs a working Sharp install. Download the <a href="/assets/readme/whole-slide-viewer.jpg">sample JPEG</a> and install the three packages.</p>
+          <RecipeCode id="compare-setup" label="Terminal" code={setup} />
+          <p>Save this file as <code>compare.mts</code>. Each library reads the same file, resizes it to 320 pixels wide and writes a JPEG at quality 80.</p>
+          <RecipeCode id="compare-libraries" label="compare.mts" code={compare} />
+          <p>Run <code>node compare.mts</code>. All three files should decode at 320 × 197. Compare the text and thin lines at actual size. A quality setting of 80 can give different file sizes and visible artifacts across encoders.</p>
+        </section>
+        <section id="memory">
+          <h2>Why a small thumbnail can use so much memory</h2>
+          <p>A 6000 × 4000 photo takes about 92 MiB for one RGBA bitmap. Jimp gives you that whole bitmap for pixel edits. On a baseline JPEG downscale, PureJsImage can use rows of pixels and release them as it goes. Progressive JPEGs need extra storage for earlier scans.</p>
+          <p>In our <a href="/performance/#common-web-codecs">24 MP JPEG benchmark</a>, we oriented and center-cropped the image, resized it to 1200 × 900 and saved a JPEG at quality 80. Peak process memory was {mib(headline.jimpPeakRssBytes)} MiB for Jimp and {mib(headline.pureJsImagePeakRssBytes)} MiB for pure JavaScript PureJsImage. Sharp finished in {Math.round(headline.sharpWallMilliseconds)} ms and PureJsImage in {Math.round(headline.pureJsImageWallMilliseconds)} ms.</p>
+          <p>Those measurements come from one local workload. The short script above loads all three libraries into one process, so its memory use cannot tell you which one to deploy.</p>
+        </section>
+        <section id="deploy">
+          <h2>Test the function you actually ship</h2>
+          <ol>
+            <li>Pick a small image, your largest supported phone photo and one that failed. Check orientation, crop, file size and whether your app can decode the result.</li>
+            <li>Deploy each candidate separately with the same memory, CPU and input limits. Include only the library and codecs that function uses. Try the <a href="/guides/image-endpoints/#handler">bounded JPEG upload handler</a> for a starting point.</li>
+            <li>Record peak memory and duration for a cold request, repeated warm requests and the concurrency you expect. Compare failed requests as well as successful ones.</li>
+          </ol>
+          <p>If the current library fits the budget and produces the image you want, keep it. If only one operation causes failures, replace that step first.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

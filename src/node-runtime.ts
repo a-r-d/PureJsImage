@@ -289,10 +289,10 @@ export async function* inflatePng(
 
 const deflateFinished = (): Error => new Error('Deflate encoder is already finished')
 
-// This bundled software zlib was qualified for the short input and wide output policies.
+// Only these bundled zlib builds have been checked for identical IDAT boundaries.
 const supportsPngBuffering =
   process.arch === 'x64' &&
-  process.versions.zlib === '1.3.1-e00f703' &&
+  (process.versions.zlib === '1.3.1-e00f703' || process.versions.zlib === '1.4-02826db') &&
   process.config.variables.node_shared_zlib === false
 
 const createDeflateEncoder = (

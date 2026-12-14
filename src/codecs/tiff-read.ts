@@ -16,6 +16,7 @@ import {
   truncatedInput,
   unsupportedOperation,
 } from '../errors.ts'
+import { halfFloat } from '../float16.ts'
 import {
   type ImageLimits,
   resolveLimits,
@@ -3977,15 +3978,6 @@ const sampleAt = (
   return packedSample(plane, bitOffset, bitDepth, description.littleEndian)
 }
 
-const halfFloatValue = (bits: number): number => {
-  const sign = (bits & 0x8000) === 0 ? 1 : -1
-  const exponent = (bits >>> 10) & 0x1f
-  const fraction = bits & 0x03ff
-  if (exponent === 0) return sign * 2 ** -14 * (fraction / 1024)
-  if (exponent === 0x1f) return fraction === 0 ? sign * Number.POSITIVE_INFINITY : Number.NaN
-  return sign * 2 ** (exponent - 15) * (1 + fraction / 1024)
-}
-
 const numericSampleAt = (
   views: readonly DataView[],
   description: TiffDescription,
@@ -4023,7 +4015,7 @@ const numericSampleAt = (
     if (bitDepth === 16) return view.getInt16(source, description.littleEndian)
   } else if (sampleFormat === sampleFormatFloat) {
     if (bitDepth === 16) {
-      return halfFloatValue(view.getUint16(source, description.littleEndian))
+      return halfFloat(view.getUint16(source, description.littleEndian))
     }
     if (bitDepth === 32) return view.getFloat32(source, description.littleEndian)
     if (bitDepth === 64) return view.getFloat64(source, description.littleEndian)

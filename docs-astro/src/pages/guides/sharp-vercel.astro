@@ -1,0 +1,120 @@
+---
+import route from '../../../../examples/image-endpoints/app/api/thumbnail/route.ts?raw'
+import handler from '../../../../examples/image-endpoints/thumbnail.ts?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const probe = `import sharp from 'sharp'
+
+export const runtime = 'nodejs'
+
+export async function GET() {
+  const { info } = await sharp({
+    create: { width: 8, height: 6, channels: 3, background: 'red' },
+  }).resize(4).jpeg().toBuffer({ resolveWithObject: true })
+  return Response.json({ width: info.width, height: info.height })
+}`
+const inspect = `node -e "const trace = require('./.next/server/app/api/sharp-check/route.js.nft.json')
+console.log(trace.files.filter(path => path.endsWith('.node') || path.includes('libvips-cpp')))"`
+const includes = `import type { NextConfig } from 'next'
+
+export default {
+  outputFileTracingIncludes: {
+    '/api/thumbnail': [
+      './node_modules/@img/sharp-linux-x64/**/*',
+      './node_modules/@img/sharp-libvips-linux-x64/**/*',
+    ],
+  },
+} satisfies NextConfig`
+const post = `curl -fsS https://purejsimage.com/assets/readme/whole-slide-viewer.jpg -o photo.jpg
+curl -sS -D - -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
+  http://127.0.0.1:3000/api/thumbnail -o thumb.jpg`
+---
+<SiteLayout
+  title="Sharp not working on Vercel? Fix a Next.js image route"
+  description="Diagnose Sharp import errors on Vercel, check the Next.js file trace for libvips, and test a JPEG upload route without native dependencies."
+  canonical="https://purejsimage.com/guides/sharp-vercel/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Next.js App Router</p>
+      <h1>Why does Sharp work locally but fail on Vercel?</h1>
+      <p class="page-lede">Start with an 8 × 6 red rectangle. If your function can resize it, you can rule out a missing Sharp binary in that function before debugging a single upload.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Sharp on Vercel"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#symptoms">Find your error</a>
+        <a href="#test">Test Sharp</a>
+        <a href="#install">Check the install</a>
+        <a href="#trace">Inspect the route</a>
+        <a href="#jpeg">Skip native code</a>
+        <a href="#verify">Verify the upload</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Run the route in Node.js and check that its deployment includes Sharp and the matching Linux libvips library. If the request returns <a href="/troubleshooting/vercel-413/">413 FUNCTION_PAYLOAD_TOO_LARGE</a>, check the upload size first. For a JPEG thumbnail, you can also <a href="#jpeg">replace just that resize with PureJsImage</a>.</p>
+        </section>
+        <section id="symptoms">
+          <h2>Find the first error in the logs</h2>
+          <p>Open the failed deployment. Look at the build log if the build stopped, or the function log for the failing path if the build succeeded. This guide covers routes where your code imports Sharp. For a request to <code>/_next/image</code>, check the <a href="https://vercel.com/docs/image-optimization">Vercel image optimizer</a> and the source image URL first.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Message or symptom</th><th>First check</th></tr></thead>
+            <tbody>
+              <tr><td><code>Cannot find module 'sharp'</code></td><td>Can Node resolve <a href="#install">the package</a> from the app that owns the route?</td></tr>
+              <tr><td><code>Could not load the "sharp" module using the linux-x64 runtime</code></td><td>Check <a href="/troubleshooting/sharp-linux-x64/">the platform and optional packages</a> in the build environment.</td></tr>
+              <tr><td><code>ERR_DLOPEN_FAILED</code> mentioning <code>libvips-cpp.so</code></td><td>Look for the shared library in <a href="#trace">the failing route’s file trace</a>.</td></tr>
+              <tr><td>Only large uploads fail</td><td>Compare the <a href="/troubleshooting/vercel-413/">request size</a> with your host and application limits.</td></tr>
+              <tr><td>JPEG works but iPhone HEIC fails</td><td>Test <a href="/troubleshooting/heic-to-jpeg/">HEVC decoding</a> with the original photo.</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+        <section id="test">
+          <h2>Try a request that needs no photo</h2>
+          <p>In a test branch of your Next.js app, add this temporary route under <code>app</code> or <code>src/app</code>. It uses the <a href="https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config#runtime">Node.js runtime</a>. Sharp’s native addon cannot run in an Edge route.</p>
+          <RecipeCode id="vercel-probe" label="app/api/sharp-check/route.ts" code={probe} />
+          <p>Run <code>npm run build</code> and <code>npm run start</code> in the app. Open <code>/api/sharp-check</code> locally, then on a protected Preview deployment. Expect <code>&#123;"width":4,"height":3&#125;</code>. Remove the test route when you finish.</p>
+          <p>If only Preview fails, compare the installs and the files shipped with that function. If both pass, try the same rectangle inside the failing route in your test branch. Next.js can include different files for different routes. If that passes too, check the original bytes, format and dimensions.</p>
+        </section>
+        <section id="install">
+          <h2>Check the install in the app directory</h2>
+          <p>In a monorepo, start in the workspace with the Next.js app. Check the project’s Root Directory in Vercel. An install elsewhere in the repository can hide a missing dependency during development.</p>
+          <RecipeCode id="vercel-install" label="Check the package and load the native library" code={`npm ls sharp
+node -p "require.resolve('sharp')"
+node -p "require('sharp').versions.vips"`} />
+          <p>If your route imports Sharp directly, declare it in that app’s dependencies. With npm, use <code>npm install --include=optional sharp</code> if it is missing. Commit the reviewed manifest and lockfile. Check for <code>--omit=optional</code> in your install command or npm config. Rebuild Preview without the old build cache.</p>
+          <p>Run the two Node checks in the build environment too. A resolved path followed by a load error points to the native installation. A printed libvips version during the build followed by a missing library at runtime points to packaging.</p>
+        </section>
+        <section id="trace">
+          <h2>See what Next.js included</h2>
+          <p>After a production build, run this in the app directory. Change <code>sharp-check</code> to the failing route’s directory to compare the two traces.</p>
+          <RecipeCode id="vercel-trace" label="Inspect the production file list" code={inspect} />
+          <p>Our local Linux x64 build with Next.js 16.5.1 and Sharp 0.35.5 listed a <code>.node</code> binding and <code>libvips-cpp.so.8.18.7</code>. The suffix varies by version. A trace lists files Next.js found. The request to Preview checks whether the deployed function can use them.</p>
+          <p>Only add an include if the files exist on the build machine and the trace misses them. For an npm install with both packages under the app’s <code>node_modules/@img</code>, merge this rule into your config. Change the path to your route and use the package names for its target platform.</p>
+          <RecipeCode id="vercel-include" label="next.config.ts · Linux x64 with glibc" code={includes} />
+          <p>For pnpm or hoisted dependencies, check the real paths first. <a href="https://nextjs.org/docs/app/api-reference/config/next-config-js/output#caveats">Next.js matches route globs</a> and resolves file patterns from the app directory. Files outside it may require <code>outputFileTracingRoot</code>. Rebuild and inspect the trace again. Next.js already lists <a href="https://nextjs.org/docs/app/api-reference/config/next-config-js/serverExternalPackages">Sharp as external</a>. External packages still need their files at runtime.</p>
+        </section>
+        <section id="jpeg">
+          <h2>Make a JPEG thumbnail without Sharp</h2>
+          <p>If all you need is a smaller JPEG, try this separate route. Install <code>npm install purejsimage@0.22.0</code> to match the <a href="/guides/image-endpoints/#run">tested endpoint project</a>. Put <code>thumbnail.ts</code> next to the <code>app</code> folder. Use an unused route in your test branch.</p>
+          <details>
+            <summary>Copy the shared handler into thumbnail.ts</summary>
+            <RecipeCode id="vercel-handler" label="thumbnail.ts" code={handler} />
+          </details>
+          <RecipeCode id="vercel-route" label="app/api/thumbnail/route.ts" code={route} />
+          <p>The example uses <code>allowImportingTsExtensions</code> in its <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/image-endpoints/tsconfig.example.json">TypeScript settings</a>. With extensionless imports, remove the final <code>.ts</code> from the route’s import. Keep your authentication and rate limits around the handler. This change only replaces your thumbnail code. Other routes and Next.js itself may still use Sharp.</p>
+        </section>
+        <section id="verify">
+          <h2>Send the same JPEG locally and on Preview</h2>
+          <p>Restart your server with the new route. Use a fresh folder for this test. The endpoint expects raw JPEG bytes.</p>
+          <RecipeCode id="vercel-post" label="Terminal · local request" code={post} />
+          <p>Expect HTTP 200, <code>image/jpeg</code> and a 320 × 197 image. For Preview, use the same request with your Preview origin and authorized access. Check the status before opening the file. A login page saved as <code>thumb.jpg</code> will fail to decode.</p>
+          <p>The handler returns 415 for a multipart form, 413 above 2,000,000 bytes or 4 million pixels, and 422 for unreadable JPEG data. Our local production build returned a 16,784-byte thumbnail. We tested locally only.</p>
+          <p>Need streams or automatic subject cropping? Check <a href="/guides/migrate-from-sharp/#keep-sharp">when to keep Sharp</a> or <a href="/guides/serverless-image-libraries/">compare the three libraries</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

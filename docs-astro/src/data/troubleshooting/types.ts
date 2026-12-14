@@ -9,5 +9,5 @@ export interface Problem {
   links: readonly { href: string; label: string }[]
   code: string
   setup: string
-  runtime: 'Node.js' | 'Browser'
+  runtime: 'Node.js' | 'Browser' | 'Terminal'
 }

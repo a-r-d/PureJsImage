@@ -4,7 +4,12 @@ export const plannedDecodeScale = Symbol.for('purejsimage.plannedDecodeScale')
 
 export interface DecodeScalePlan {
   readonly [jpegWorkingFrame]?: JpegFrameCheck
-  readonly [plannedDecodeScale]?: (width: number, height: number) => 1 | 2 | 4 | 8
+  // Only the TypeScript coefficient renderer can reconstruct a full-resolution crop.
+  readonly [plannedDecodeScale]?: (
+    width: number,
+    height: number,
+    canCrop?: boolean,
+  ) => 1 | 2 | 4 | 8
 }
 
 // Internal full-frame path. Each scale emits ordered bands of its own width.

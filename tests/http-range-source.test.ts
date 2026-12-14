@@ -416,6 +416,7 @@ describe('HttpRangeSource cancellation scopes', () => {
     controller.abort()
     await expect(reading).rejects.toMatchObject({ name: 'AbortError' })
     await vi.waitFor(() => expect(bodyCancelled).toBe(true))
+    expect(source.stats.uniqueBytes).toBe(1) // Only the successful probe.
   })
   it('rejects later reads when the source lifetime signal aborts', async () => {
     const lifetime = new AbortController()
@@ -467,6 +468,29 @@ describe('HttpRangeSource cancellation scopes', () => {
     expect(source.stats.uniqueBytes).toBe(33)
     expect(source.stats.uniqueBytes).toBeLessThanOrEqual(source.size)
     expect(source.stats.cacheHits).toBe(0)
+  })
+
+  it('counts each byte once as unordered, adjacent and adaptive ranges overlap', async () => {
+    const received = new Set<number>()
+    const source = await HttpRangeSource.open('https://example.test/sparse.npy', {
+      blockBytes: 8,
+      maxCacheBytes: 32,
+      rangePolicy: { kind: 'adaptive', maxBlockBytes: 32, sequentialReadsBeforeGrowth: 1 },
+      fetch: async (input, init) => {
+        const range = parseRange(init)
+        if (!range) throw new Error('Expected a range request')
+        for (let i = range.start; i <= range.end; ++i) received.add(i)
+        return immediateFetch(input, init)
+      },
+    })
+    // Two islands in the first 32 bytes, a clipped tail, then adjacent reads
+    // that grow the block size. A larger block spans both original islands.
+    for (const offset of [24, 96, 8, 48, 49, 50, 0, 64, 32, 0]) {
+      expect(await source.read(offset, 1)).toEqual(Uint8Array.of(offset))
+      expect(source.stats.uniqueBytes).toBe(received.size)
+    }
+    expect(source.stats.uniqueBytes).toBe(bytes.length)
+    expect(source.stats.transferBytes).toBeGreaterThan(bytes.length)
   })
 
   it('rejects a validator or size change on a later range read', async () => {

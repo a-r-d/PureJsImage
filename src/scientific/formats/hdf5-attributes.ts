@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { halfFloat } from '../../float16.ts'
 import type { ImageSourceReadOptions } from '../../source.ts'
 import {
   parseHdf5DataspaceMessage,
@@ -518,15 +519,6 @@ export const hdf5IntegerAttributeValue = (attribute: Readonly<Hdf5Attribute>): b
   if (!datatype.signed) return unsigned
   const signBit = 1n << BigInt(datatype.bitPrecision - 1)
   return (unsigned & signBit) === 0n ? unsigned : unsigned - (1n << BigInt(datatype.bitPrecision))
-}
-
-const halfFloat = (bits: number): number => {
-  const sign = (bits & 0x8000) === 0 ? 1 : -1
-  const exponent = (bits >>> 10) & 0x1f
-  const fraction = bits & 0x03ff
-  if (exponent === 0) return sign * 2 ** -14 * (fraction / 1024)
-  if (exponent === 0x1f) return fraction === 0 ? sign * Number.POSITIVE_INFINITY : Number.NaN
-  return sign * 2 ** (exponent - 15) * (1 + fraction / 1024)
 }
 
 export const hdf5FloatAttributeValue = (attribute: Readonly<Hdf5Attribute>): number => {

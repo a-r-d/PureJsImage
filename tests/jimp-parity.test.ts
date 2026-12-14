@@ -20,7 +20,7 @@ it('keeps alpha with zero saturation and exposes the Jimp 1.7 gray rounding diff
   expect(reference.bitmap.data).toEqual(Buffer.from([0, 0, 0, 64, 54, 54, 54, 0, 18, 18, 18, 255]))
 })
 
-it('combines invert and half opacity in one RGBA lookup table', async () => {
+function rgbaRamp() {
   const data = new Uint8Array(256 * 4)
   for (let i = 0; i < 256; i++) {
     data[4 * i] = i
@@ -28,12 +28,34 @@ it('combines invert and half opacity in one RGBA lookup table', async () => {
     data[4 * i + 2] = i ^ 0x80
     data[4 * i + 3] = (i + 1) % 256
   }
+  return data
+}
+
+it('combines invert and half opacity in one RGBA lookup table', async () => {
+  const data = rgbaRamp()
   const reference = new Jimp({ width: 256, height: 1, data: Buffer.from(data) })
   reference.invert().opacity(0.5)
   const table = new Uint8Array(256 * 4)
   for (let i = 0; i < 256; i++) {
     table[4 * i] = table[4 * i + 1] = table[4 * i + 2] = 255 - i
     table[4 * i + 3] = Math.floor(i / 2)
+  }
+  const result = await images
+    .fromRaw(data, { width: 256, height: 1, format: 'rgba8' })
+    .lut({ format: 'rgba8', table })
+    .toRaw()
+  expect(result.data).toEqual(new Uint8Array(reference.bitmap.data))
+})
+
+it('matches Jimp 1.7 posterize(4) for every RGB and alpha byte', async () => {
+  const data = rgbaRamp()
+  const reference = new Jimp({ width: 256, height: 1, data: Buffer.from(data) })
+  reference.posterize(4)
+  const table = new Uint8Array(256 * 4)
+  for (let i = 0; i < 256; i++) {
+    const level = Math.floor(i / 85) * 85
+    table[4 * i] = table[4 * i + 1] = table[4 * i + 2] = level
+    table[4 * i + 3] = i
   }
   const result = await images
     .fromRaw(data, { width: 256, height: 1, format: 'rgba8' })

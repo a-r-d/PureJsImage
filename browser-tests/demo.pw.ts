@@ -94,6 +94,48 @@ test('aligns the performance section heading with its methodology copy', async (
   expect(alignment).toBeLessThan(80)
 })
 
+test('switches demo mode tabs with arrow keys, wrapping and moving focus', async ({ page }) => {
+  await page.goto('/demo/')
+  await page.waitForFunction(() => window.pureJsImageDemoReady === true)
+  const view = page.locator('#demo-mode-view')
+  const convert = page.locator('#demo-mode-convert')
+  const viewPanel = page.locator('#demo-view-panel')
+  const convertPanel = page.locator('#demo-convert-panel')
+
+  await expect(view).toHaveAttribute('aria-selected', 'true')
+  await expect(view).toHaveAttribute('tabindex', '0')
+  await expect(convert).toHaveAttribute('aria-selected', 'false')
+  await expect(convert).toHaveAttribute('tabindex', '-1')
+
+  await view.focus()
+  await page.keyboard.press('Shift+ArrowRight')
+  await expect(view).toBeFocused()
+  for (const key of ['ArrowRight', 'ArrowLeft']) {
+    await page.keyboard.press(key)
+    await expect(convert).toBeFocused()
+    await expect(convert).toHaveAttribute('aria-selected', 'true')
+    await expect(view).toHaveAttribute('aria-selected', 'false')
+    await expect(convertPanel).toBeVisible()
+    await expect(viewPanel).toBeHidden()
+    await expect(convert).toHaveAttribute('tabindex', '0')
+    await expect(view).toHaveAttribute('tabindex', '-1')
+
+    await page.keyboard.press(key)
+    await expect(view).toBeFocused()
+    await expect(view).toHaveAttribute('aria-selected', 'true')
+    await expect(convert).toHaveAttribute('aria-selected', 'false')
+    await expect(viewPanel).toBeVisible()
+    await expect(convertPanel).toBeHidden()
+    await expect(view).toHaveAttribute('tabindex', '0')
+    await expect(convert).toHaveAttribute('tabindex', '-1')
+  }
+
+  await convert.click()
+  await expect(convertPanel).toBeVisible()
+  await expect(convert).toHaveAttribute('tabindex', '0')
+  await expect(view).toHaveAttribute('tabindex', '-1')
+})
+
 test('detects, transforms, converts, measures, and downloads from the docs demo', async ({
   page,
 }) => {

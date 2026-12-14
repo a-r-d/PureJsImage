@@ -222,6 +222,14 @@ const createKernel = (
   const base = aligned(memory.buffer.byteLength)
   let failed = false
   let coefficientOwner: object | undefined
+  let inverseRowViews:
+    | {
+        row: Uint32Array
+        previous: Uint32Array
+        modes: Uint32Array
+        elements: Uint32Array
+      }
+    | undefined
 
   const layout = (sizes: readonly number[]): readonly ScratchRegion[] => {
     coefficientOwner = undefined
@@ -886,27 +894,47 @@ const createKernel = (
         ) {
           return false
         }
-        const [rowRegion, previousRegion, modesRegion, elementsRegion] = layout([
-          row.byteLength,
-          row.byteLength,
-          modeWidth * 4,
-          elementWidth * 4,
-        ])
-        if (!rowRegion || !previousRegion || !modesRegion || !elementsRegion) return false
-        copyU32(rowRegion, row)
-        if (previous) copyU32(previousRegion, previous.subarray(0, row.length))
-        copyU32(modesRegion, modes.subarray(modeOffset, modeOffset + modeWidth))
-        copyU32(elementsRegion, elements.subarray(elementOffset, elementOffset + elementWidth))
+        // A different decoder can use the same scratch space between rows.
+        // Only the views are reusable. Refresh the contents on every call.
+        coefficientOwner = undefined
+        if (
+          inverseRowViews?.row.buffer !== memory.buffer ||
+          inverseRowViews.row.length !== row.length ||
+          inverseRowViews.modes.length !== modeWidth ||
+          inverseRowViews.elements.length !== elementWidth
+        ) {
+          const [rowRegion, previousRegion, modesRegion, elementsRegion] = layout([
+            row.byteLength,
+            row.byteLength,
+            modeWidth * 4,
+            elementWidth * 4,
+          ])
+          if (!rowRegion || !previousRegion || !modesRegion || !elementsRegion) return false
+          inverseRowViews = {
+            row: new Uint32Array(memory.buffer, rowRegion.pointer, row.length),
+            previous: new Uint32Array(memory.buffer, previousRegion.pointer, row.length),
+            modes: new Uint32Array(memory.buffer, modesRegion.pointer, modeWidth),
+            elements: new Uint32Array(memory.buffer, elementsRegion.pointer, elementWidth),
+          }
+        }
+        const views = inverseRowViews
+        views.row.set(row)
+        if (previous)
+          views.previous.set(
+            previous.length === row.length ? previous : previous.subarray(0, row.length),
+          )
+        views.modes.set(modes.subarray(modeOffset, modeOffset + modeWidth))
+        views.elements.set(elements.subarray(elementOffset, elementOffset + elementWidth))
         if (
           inverseRow(
-            rowRegion.pointer,
+            views.row.byteOffset,
             row.length,
-            previousRegion.pointer,
+            views.previous.byteOffset,
             previous ? row.length : 0,
-            modesRegion.pointer,
+            views.modes.byteOffset,
             modeWidth,
             predictorSizeBits,
-            elementsRegion.pointer,
+            views.elements.byteOffset,
             elementWidth,
             colorSizeBits,
             y,
@@ -914,8 +942,8 @@ const createKernel = (
         ) {
           return false
         }
-        predictorOutput.set(new Uint32Array(memory.buffer, previousRegion.pointer, row.length), 0)
-        row.set(new Uint32Array(memory.buffer, rowRegion.pointer, row.length))
+        predictorOutput.set(views.previous)
+        row.set(views.row)
         return true
       })
     },
