@@ -85,15 +85,9 @@ describe('JPEG thumbnail endpoints', () => {
       yield jpeg
       throw new Error('private upload ID')
     }
-    async function* interruptedWithLength() {
-      yield jpeg
-      throw new Error('private upload ID')
-    }
 
-    for (const response of [
-      await thumbnail('image/jpeg', null, interruptedBytes()),
-      await thumbnail('image/jpeg', String(jpeg.length), interruptedWithLength()),
-    ]) {
+    for (const length of [null, String(jpeg.length)]) {
+      const response = await thumbnail('image/jpeg', length, interruptedBytes())
       expect(response.status).toBe(400)
       expect(await response.text()).toBe('Upload interrupted')
     }
