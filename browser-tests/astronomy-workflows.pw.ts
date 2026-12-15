@@ -151,6 +151,7 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
       ],
     })
     const map = await app.openHealpixMap(await (await app.openFits(healpix)).openTable(1))
+    const center = app.healpixCenter(2, 0, 'RING')
     const ramp = { width: 16, height: 1000, data: new Uint16Array(16_000) }
     for (let i = 0; i < ramp.data.length; i++) ramp.data[i] = i % ramp.width
     const horizontal = app.zScale(ramp)
@@ -158,6 +159,7 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
     return {
       formats,
       frame: map.frame,
+      skyCells: app.healpixCone(2, center.lon, center.lat, 180, { ordering: 'RING' }).length,
       horizontal,
       vertical: app.zScale(ramp),
       flux: point.flux,
@@ -177,6 +179,7 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
     'ser',
   ])
   expect(outcome.frame).toBe('FK4')
+  expect(outcome.skyCells).toBe(48)
   expect(outcome.horizontal).toEqual([0, 15])
   expect(outcome.vertical).toEqual([0, 999])
   expect(outcome.first).toBe(-9)

@@ -1,7 +1,8 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock } from '../../raster.ts'
+import { readWcsHeader } from '../astronomy/wcs-header.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificAxisDescriptor,
@@ -109,6 +110,29 @@ const fitsAxisKind = (name: string | undefined, index: number) => {
   return index < 2 ? ('space' as const) : ('other' as const)
 }
 
+const linearAxis = (hdu: FitsHdu, axis: number, name: string) => {
+  const reference = cardNumber(hdu, `CRVAL${axis}`)
+  const referencePixel = cardNumber(hdu, `CRPIX${axis}`)
+  // A projected or algorithmic CTYPE needs more than a linear transform.
+  if (reference === undefined || referencePixel === undefined || /^....-/u.test(name)) return
+  try {
+    const { matrix, values, axes, cd } = readWcsHeader(hdu, (index) => index === axis)
+    if (axis > axes || values.has(`CROTA${axis}`)) return
+    const keys = (cd ? [`CD${axis}_${axis}`] : [`CDELT${axis}`, `PC${axis}_${axis}`]).filter(
+      (key) => values.has(key),
+    )
+    if (keys.length === 0) return
+    const step = matrix(axis, axis)
+    const origin = reference + (1 - referencePixel) * step
+    if (!Number.isFinite(origin) || !Number.isFinite(step) || step === 0) return
+    return { coordinates: Object.freeze({ type: 'linear' as const, origin, step }), keys }
+  } catch (error) {
+    // Coupled or unsupported WCS still permits uncalibrated pixel reads.
+    if (!(error instanceof ImageError)) throw error
+    return
+  }
+}
+
 const fitsAxis = (
   hdu: FitsHdu,
   index: number,
@@ -120,30 +144,20 @@ const fitsAxis = (
   const fallbackName = index === 0 ? 'X' : index === 1 ? 'Y' : `Axis ${sourceAxis}`
   const name = cardString(hdu, `CTYPE${sourceAxis}`) ?? fallbackName
   const unit = cardString(hdu, `CUNIT${sourceAxis}`)
-  const reference = cardNumber(hdu, `CRVAL${sourceAxis}`)
-  const referencePixel = cardNumber(hdu, `CRPIX${sourceAxis}`)
-  const step = cardNumber(hdu, `CDELT${sourceAxis}`)
-  const coordinates =
-    reference !== undefined && referencePixel !== undefined && step !== undefined && step !== 0
-      ? Object.freeze({
-          type: 'linear' as const,
-          origin: reference + (1 - referencePixel) * step,
-          step,
-        })
-      : Object.freeze({ type: 'index' as const })
+  const linear = linearAxis(hdu, sourceAxis, name)
   return Object.freeze({
     id,
     name,
     kind: fitsAxisKind(name, index),
     length,
-    coordinates,
+    coordinates: linear?.coordinates ?? Object.freeze({ type: 'index' as const }),
     ...(unit === undefined ? {} : { unit }),
-    ...(coordinates.type === 'linear'
+    ...(linear
       ? {
           calibration: {
             kind: 'derived',
             resourceId,
-            locator: `fits:hdu:${hdu.index}/header:CRVAL${sourceAxis},CRPIX${sourceAxis},CDELT${sourceAxis},CUNIT${sourceAxis}`,
+            locator: `fits:hdu:${hdu.index}/header:CRVAL${sourceAxis},CRPIX${sourceAxis},${linear.keys.join(',')},CUNIT${sourceAxis}`,
             formula: 'fits-linear-wcs-v1',
           } as const,
         }

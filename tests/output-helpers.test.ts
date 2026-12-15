@@ -36,6 +36,23 @@ it('adds missing coverage without replacing existing alpha, then discards or fla
   expect([...(await gray.extractChannel(0).toRaw()).data]).toEqual([71])
 })
 
+it('plans channels introduced by arbitrary rotation before channel extraction', async () => {
+  const rotated = rgb.rotate(45)
+  const raw = await rotated.toRaw()
+  expect(raw.format).toBe('rgba8')
+  expect((await explainImage(rotated.png())).precision.outputFormat).toBe('rgba8')
+  expect(await rotated.metadata()).toMatchObject({ channels: 4, hasAlpha: true })
+  expect((await rotated.extractChannel('alpha').toRaw()).data).toEqual(
+    raw.data.filter((_, i) => i % 4 === 3),
+  )
+  const gray = images.fromRaw(Uint8Array.of(71), { width: 1, height: 1, format: 'gray8' })
+  const opaque = gray.rotate(45, { background: '#ffffff' })
+  expect(await opaque.metadata()).toMatchObject({ channels: 3, hasAlpha: false, colorSpace: 'rgb' })
+  expect((await opaque.extractChannel('blue').toRaw()).format).toBe('gray8')
+  await expect(opaque.extractChannel('alpha').toRaw()).rejects.toThrow()
+  expect(await gray.rotate(90).metadata()).toMatchObject({ channels: 1, hasAlpha: false })
+})
+
 it.each(['red', 'green', 'blue', 'alpha'] as const)(
   'extracts %s by index or name from padded RGBA rows like Sharp',
   async (channel) => {

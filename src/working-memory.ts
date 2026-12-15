@@ -76,7 +76,7 @@ export interface MemoryOutput {
   readonly width: number
   readonly height: number
   readonly scaleDenominator: number
-  readonly resize: ResizeOptions
+  readonly stages: readonly PipelineOperation[]
   readonly options: JpegEncodeOptions
   readonly collect: boolean
 }
@@ -176,28 +176,37 @@ export const measurePass = (
     const outputs = group.map((x) => x.name)
     let w = frame.width / item.scaleDenominator
     let h = frame.height / item.scaleDenominator
-    if (orientation === 2) add('orientation', w * 32 * 3, outputs)
-    if (orientation > 2) {
-      const retained = w * h * 3
-      if (orientation >= 5) [w, h] = [h, w]
-      add('orientation', retained + 512 * 1024 + 2 * w * 32 * 3, outputs)
+    // Use the executed order. A resize may move ahead of the turn, swapping
+    // its requested axes and changing the frame retained for orientation.
+    for (const stage of item.stages) {
+      if (stage.type === 'autoOrient') {
+        if (orientation === 2) add('orientation', w * 32 * 3, outputs)
+        if (orientation > 2) {
+          const retained = w * h * 3
+          if (orientation >= 5) [w, h] = [h, w]
+          add('orientation', retained + 512 * 1024 + 2 * w * 32 * 3, outputs)
+        }
+        continue
+      }
+      if (stage.type !== 'resize') throw unsupportedOperation('Unexpected JPEG thumbnail stage')
+      const plan = resizePlan(w, h, stage)
+      const linear = stage.colorSpace === 'linear-light'
+      const sw = linear ? w : w / boxShrinkFactor(w, plan.scaledWidth, plan.kernel)
+      const sh = linear ? h : h / boxShrinkFactor(h, plan.scaledHeight, plan.kernel)
+      const x = filterAxis(sw, plan.scaledWidth, plan.contentWidth, plan.kernel)
+      const y = filterAxis(sh, plan.scaledHeight, plan.contentHeight, plan.kernel)
+      const box = sw !== w || sh !== h
+      add('filters', x.bytes + y.bytes, outputs)
+      const ring = (y.taps + 1) * plan.contentWidth * 3 * (linear ? 8 : 4) + sh + 4 * y.taps
+      const paired = plan.kernel === 'lanczos3' && !linear ? 512 * 1024 : 0
+      w = plan.canvasWidth
+      h = plan.canvasHeight
+      add(
+        'queued-rows',
+        ring + paired + 2 * w * 32 * 4 + (box ? sw * 3 * (8 + 2 * 32) : 0),
+        outputs,
+      )
     }
-    const plan = resizePlan(w, h, item.resize)
-    const linear = item.resize.colorSpace === 'linear-light'
-    const sw = linear ? w : w / boxShrinkFactor(w, plan.scaledWidth, plan.kernel)
-    const sh = linear ? h : h / boxShrinkFactor(h, plan.scaledHeight, plan.kernel)
-    const x = filterAxis(sw, plan.scaledWidth, plan.contentWidth, plan.kernel)
-    const y = filterAxis(sh, plan.scaledHeight, plan.contentHeight, plan.kernel)
-    const box = sw !== w || sh !== h
-    const axisBytes = x.bytes + y.bytes
-    add('filters', axisBytes, outputs)
-    const ring = (y.taps + 1) * plan.contentWidth * 3 * (linear ? 8 : 4) + sh + 4 * y.taps
-    const paired = plan.kernel === 'lanczos3' && !linear ? 512 * 1024 : 0
-    add(
-      'queued-rows',
-      ring + paired + 2 * item.width * 32 * 4 + (box ? sw * 3 * (8 + 2 * 32) : 0),
-      outputs,
-    )
   }
   for (const item of items) {
     const { scratch, file } = encoderStorage(item)

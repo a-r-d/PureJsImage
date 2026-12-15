@@ -266,6 +266,7 @@ const planVariant = (
     apply,
     key: request.key + pixelFormat,
     operations,
+    stages,
     bytes: width * height * Math.max(4, pixelBytesPerPixel(pixelFormat)),
     create: request.create,
     sink: request.sink,

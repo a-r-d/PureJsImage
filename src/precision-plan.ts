@@ -7,6 +7,7 @@ import {
   normalizedRotation,
   type PipelineOperation,
   rotationDimensions,
+  rotationPixelFormat,
   warpSize,
 } from './pipeline.ts'
 import {
@@ -208,6 +209,13 @@ export const describePrecisionExecution = (options: {
       const dimensions = rotationDimensions(width, height, operation.degrees)
       width = dimensions.width
       height = dimensions.height
+      if (normalizedRotation(operation.degrees) % 90 !== 0) {
+        format = rotationPixelFormat(format, operation.options.background)
+        if (format !== inputFormat) {
+          semantics = convertedPixelColorSemantics(semantics, format)
+          sampleDepths = undefined
+        }
+      }
     } else if (type === 'autoOrient' && (options.sourceOrientation ?? 1) >= 5) {
       const originalWidth = width
       width = height

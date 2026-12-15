@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { RasterSampleType } from '../src/raster.ts'
 import { openFits } from '../src/scientific/formats/fits.ts'
-import { ScientificReaderRegistry } from '../src/scientific/index.ts'
+import { nearestSpectralChannel, ScientificReaderRegistry } from '../src/scientific/index.ts'
 import { fitsReader } from '../src/scientific/readers/fits.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
+import { encodeFitsCompressed } from '../src/scientific/writers/fits.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
 
 type FixtureValue = string | boolean | number
@@ -443,6 +444,52 @@ describe('FITS scientific image arrays', () => {
 
     const direct = await openFits(bytes)
     await expect(direct.openImage(0)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  })
+
+  const wavelengthCube = async (matrix: Record<string, number>) => {
+    const bytes = await encodeFitsCompressed({
+      compression: 'RICE_1',
+      dimensions: [1, 1, 3],
+      values: Uint8Array.of(5, 50, 100),
+      header: { CTYPE3: 'WAVE', CUNIT3: 'nm', CRPIX3: 2, CRVAL3: 540, CDELT3: 10, ...matrix },
+    })
+    const document = await fitsReader.open({
+      primary: { id: 'cube', source: new MemorySource(bytes) },
+    })
+    return document.openDataset('hdu-1')
+  }
+
+  it('selects the correct wavelength on separable descending PC and CD axes', async () => {
+    for (const matrix of [
+      { PC3_3: -1, PC3_1: 0 },
+      { CD3_3: -10, CD1_1: 1, CD2_2: 1 },
+    ] as const) {
+      const dataset = await wavelengthCube(matrix)
+      expect(dataset.descriptor.axes[2]?.coordinates).toEqual({
+        type: 'linear',
+        origin: 550,
+        step: -10,
+      })
+      expect(dataset.descriptor.axes[2]?.calibration).toMatchObject({
+        locator: expect.stringContaining('PC3_3' in matrix ? 'PC3_3' : 'CD3_3'),
+      })
+      expect(nearestSpectralChannel(dataset, 530, 'axis-3')).toMatchObject({
+        channel: 2,
+        selected: 530,
+      })
+    }
+  })
+
+  it('omits linear calibration for coupled axes without rejecting the cube', async () => {
+    for (const key of ['PC3_1', 'PC1_3', 'CD3_1', 'CD1_3']) {
+      const dataset = await wavelengthCube({
+        [key.startsWith('CD') ? 'CD3_3' : 'PC3_3']: -1,
+        [key]: 0.25,
+      })
+      expect(dataset.descriptor.axes[2]?.coordinates).toEqual({ type: 'index' })
+      expect(dataset.descriptor.axes[2]?.calibration).toBeUndefined()
+      expect(() => nearestSpectralChannel(dataset, 530, 'axis-3')).toThrow(/calibration/)
+    }
   })
 
   it('rejects malformed headers, unsafe arrays, unsupported HDUs, and truncated data', async () => {

@@ -270,6 +270,16 @@ const spectralDataset = (): SyntheticDataset => {
 }
 
 describe('scientific display mapping', () => {
+  it('includes in-range samples that round up to the upper histogram edge', async () => {
+    const result = await measureScientificPlane(scalarDataset(4, 1, [-100000, -1e-13, -10, 0]), {
+      plane: { z: 0, c: 0, t: 0 },
+      range: { mode: 'dataset' },
+      statistics: { histogram: { bins: 2 } },
+    })
+    expect(result.finiteSamples).toBe(4)
+    expect(result.histogram?.counts).toEqual(Float64Array.of(1, 3))
+  })
+
   it('uses the same measurement and rendering path for labeled XY, energy, and 4D-STEM planes', async () => {
     const cases = [
       {
@@ -592,6 +602,53 @@ describe('hyperspectral helpers', () => {
     expect(pixels).toHaveLength(18)
     expect(pixels.slice(0, 3)).toEqual([0, 0, 0])
     expect(pixels.slice(-3)).toEqual([255, 255, 255])
+  })
+
+  it.each(['break', 'error'])('closes all spectral readers after a composite %s', async (stop) => {
+    let closed = 0
+    let released = 0
+    const source: MultidimensionalRasterDataset = {
+      ...spectralDataset(),
+      sizeX: 1,
+      sampleType: 'uint8',
+      async *readPlane({ c }) {
+        try {
+          for (let y = 0; y < 2; y++) {
+            if (stop === 'error' && c === 1 && y === 1) throw new Error('green channel failed')
+            yield {
+              x: 0,
+              y,
+              width: 1,
+              height: 1,
+              stride: 1,
+              format: { sampleType: 'uint8', channels: 1, planar: false },
+              data: Uint8Array.of(1),
+              release() {
+                released++
+              },
+            }
+          }
+        } finally {
+          closed++
+        }
+      },
+    }
+    const composite = await renderSpectralComposite(source, {
+      red: 650,
+      green: 550,
+      blue: 450,
+      range: { mode: 'explicit', min: 0, max: 255 },
+    })
+    if (stop === 'error')
+      await expect(collectPixels(composite.pixels)).rejects.toThrow('green channel failed')
+    else {
+      for await (const block of composite.pixels) {
+        expect(block.y).toBe(0)
+        break
+      }
+    }
+    expect(released).toBe(stop === 'error' ? 4 : 3)
+    expect(closed).toBe(3)
   })
 
   it('serializes composite reads for single-reader raster sources', async () => {

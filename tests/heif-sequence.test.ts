@@ -35,6 +35,18 @@ const apngResult = async (sequence: Uint8Array, options: ImageOpenOptions = {}) 
 }
 
 describe('HEIC picture sequences', () => {
+  it('orients a timed thumbnail before applying crop coordinates', async () => {
+    const file = 'benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic'
+    const options = { resolutionLevel: 1, limits: { maxWidth: 400 } }
+    const still = await Image.open(file, options)
+    const timed = await Image.open(file, { ...options, animated: true, delayMs: 100 })
+    const crop = { x: 10, y: 280, width: 48, height: 32 }
+    const expected = await still.autoOrient().crop(crop).toRaw({ format: 'rgba8' })
+    const encoded = await timed.autoOrient().crop(crop).png().toBuffer()
+    const actual = await (await Image.open(encoded, { frame: 0 })).toRaw({ format: 'rgba8' })
+    expect(actual.data).toEqual(expected.data)
+  })
+
   it('reports the track length and decodes each independent sample exactly', async () => {
     const sequence = heifSequence()
     const pixels = createHash('sha256')

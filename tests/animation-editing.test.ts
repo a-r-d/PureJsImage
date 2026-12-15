@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
-import { gifCodec } from '../src/codec-entries/gif.ts'
+import { gifCodec, openGifAnimation } from '../src/codec-entries/gif.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { webpCodec } from '../src/codec-entries/webp.ts'
 import { linearGradient, rectangle } from '../src/drawing.ts'
@@ -148,6 +148,18 @@ it('decodes a clipped logo once per render and never shares it across executions
   expect(one).toEqual(two)
   for (let i = 0; i < 4; i++)
     expect(Array.from((await pixels(one, i)).slice(-4))).toEqual([0, 255, 0, 255])
+})
+
+it('retains the delay of a single opaque frame when exporting to GIF', async () => {
+  const selected = await images.open(await input(), {
+    animated: true,
+    frameRange: { start: 2, count: 1 },
+    delayMs: 450,
+  })
+  const gif = openGifAnimation(await selected.gif().toBuffer())
+  const delays = []
+  for await (const frame of gif.frames()) delays.push(frame.durationMs)
+  expect(delays).toEqual([450])
 })
 
 it('treats explicit timing on a static PNG as a single frame with a source pixel budget', async () => {

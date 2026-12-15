@@ -77,14 +77,22 @@ test('renders edited APNG frames, gradients, color filters and XMP in separate b
     const tagged = new library.Uint8ArraySink()
     await tags.writePhotoMetadata(still, tagged, { xmp: '<xmp/>' })
     const icon = svg.rasterizeSvg(
-      '<svg width="8" height="8"><rect x="1" y="1" width="6" height="6" fill="none" stroke="red" stroke-width="2"/></svg>',
+      '<svg width="8" height="8"><path d="M1 1H7V7H1V1Z" fill="none" stroke="red" stroke-width="2"/></svg>',
     )
     rgba.floodFill(icon, 3, 3, 0x00ff00ff)
+    const faint = await lib
+      .create({ width: 8, height: 8 })
+      .composite(drawing.ellipse({ x: 0, y: 0, width: 8, height: 8 }, '#ff000001'))
+      .toRaw()
+    const alpha = await selected.removeAlpha().rotate(45).extractChannel('alpha').toRaw()
     return {
       paint,
       last,
       frames: (await (await lib.open(output)).metadata()).frames,
       center: rgba.getPixelColor(icon, 3, 3),
+      corner: rgba.getPixelColor(icon, 0, 0),
+      fill: rgba.getPixelColor(faint, 3, 3),
+      rotatedCorner: alpha.data[0],
       xmp: await tags.readXmp(tagged.toUint8Array()),
       decoded: placeholder.decodeBlurHash('LEHV6nWB2yk8pyo0adR*.7kCMdnj', 8, 8).data[0],
     }
@@ -94,6 +102,9 @@ test('renders edited APNG frames, gradients, color filters and XMP in separate b
     last: 0xe0e0e0ff,
     frames: 2,
     center: 0x00ff00ff,
+    corner: 0xff0000ff,
+    fill: 0xff000001,
+    rotatedCorner: 0,
     xmp: '<xmp/>',
     decoded: 135,
   })

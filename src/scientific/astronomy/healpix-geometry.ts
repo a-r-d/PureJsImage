@@ -208,7 +208,9 @@ export function healpixCone(
     const remaining = bound - Math.sin((ring.lat - center) / 2) ** 2
     if (remaining < 0) continue
     const cos = Math.abs(lat) === 90 ? 0 : Math.cos(center) * Math.cos(ring.lat)
-    const fraction = cos <= remaining ? 0.5 : Math.asin(Math.sqrt(remaining / cos)) / Math.PI
+    // At the antipode rounding can put remaining just below cos for a full-sky cap.
+    const fraction =
+      radius === 180 || cos <= remaining ? 0.5 : Math.asin(Math.sqrt(remaining / cos)) / Math.PI
     const middle = phase * ring.count - ring.shift
     const left = Math.ceil(middle - ring.count * fraction - eps * ring.count)
     const right = Math.min(

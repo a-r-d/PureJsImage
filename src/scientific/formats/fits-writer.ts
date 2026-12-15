@@ -2,7 +2,7 @@ import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { defaultImageLimits } from '../../limits.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
-import type { ImageSink } from '../../sink.ts'
+import { type ImageSink, sinkSignal } from '../../sink.ts'
 import { validateRasterBlock } from '../samples.ts'
 import { TileBand } from '../tile-band.ts'
 import type { FitsHeaderValue } from './fits.ts'
@@ -722,6 +722,7 @@ export const writeFits = async (options: FitsWriteOptions, sink: ImageSink): Pro
       throw limitExceeded('FITS HDU exceeds maxChecksumBufferBytes')
   }
   try {
+    if (options.signal) sink[sinkSignal]?.(options.signal)
     if (!checksum) await emitFile(hdus, sink, maxTileBandBytes, options.signal)
     else {
       // A forward-only sink cannot backpatch headers after reading a one-shot source.

@@ -207,8 +207,9 @@ export async function spectralMoments(
     b = moment1.data,
     c = moment2.data,
     m = mean.data
-  // Shift coordinates to the first channel before forming powers. A common
-  // offset (e.g. 100 GHz) otherwise destroys narrow-line variances.
+  // Keep a running centroid relative to the first channel and a weighted
+  // central sum of squares. Each pixel can start on a different channel.
+  const cancellation = Math.sqrt(Number.EPSILON)
   let origin = 0
   for (let i = start; i < end; i++) {
     const { center, width: delta, frame } = await readChannel(cube, i, region, options.signal)
@@ -218,26 +219,58 @@ export async function spectralMoments(
       const value = frame.data[j] ?? NaN
       if (frame.mask?.[j] === 0 || !Number.isFinite(value)) continue
       const amount = value * delta
-      a[j] = (a[j] ?? 0) + amount
-      b[j] = (b[j] ?? 0) + amount * d
-      c[j] = (c[j] ?? 0) + amount * d * d
       m[j] = (m[j] ?? 0) + value
       coverage[j] = (coverage[j] ?? 0) + 1
+      if (amount === 0) continue
+      const previous = a[j] ?? 0
+      const total = previous + amount
+      const location = b[j] ?? 0
+      a[j] = total
+      // Signed weights can leave the centroid undefined or badly conditioned.
+      // Borrow the output mask to flag raw moments about the origin until
+      // the sum recovers, without allocating another per-pixel array.
+      const raw = moment2.mask[j]
+      const cancelled = Math.abs(total) <= cancellation * Math.abs(amount)
+      if (raw || cancelled) {
+        // First moment relative to d, and second moment less previous * d².
+        const first = raw ? location - previous * d : previous * (location - d)
+        const second = (c[j] ?? 0) + (raw ? -previous * d * d : first * (location + d))
+        if (cancelled) {
+          b[j] = first + total * d
+          c[j] = second + total * d * d
+        } else {
+          const centroid = d + first / total
+          b[j] = centroid
+          c[j] = second - first * (centroid + d)
+        }
+        moment2.mask[j] = cancelled ? 1 : 0
+      } else if (previous === 0) {
+        b[j] = d
+      } else {
+        const distance = d - location
+        b[j] = location + (amount / total) * distance
+        c[j] = (c[j] ?? 0) + (previous / total) * amount * distance * distance
+      }
     }
   }
   for (let j = 0; j < n; j++) {
     const sum = a[j] ?? 0,
       count = coverage[j] ?? 0
-    const shift = sum !== 0 ? (b[j] ?? 0) / sum : NaN
-    c[j] = (c[j] ?? 0) / sum - shift * shift
-    b[j] = origin + shift
+    if (sum === 0) b[j] = c[j] = NaN
+    else {
+      const raw = moment2.mask[j]
+      const shift = (b[j] ?? 0) / (raw ? sum : 1)
+      b[j] = origin + shift
+      c[j] = (c[j] ?? 0) / sum - (raw ? shift * shift : 0)
+    }
     m[j] = (m[j] ?? 0) / count
     if (!count || !Number.isFinite(sum)) a[j] = b[j] = c[j] = NaN
   }
   for (const result of [moment0, moment1, moment2, mean]) {
     for (let i = 0; i < n; i++) {
-      if (Number.isFinite(result.data[i])) result.mask[i] = 1
-      else result.data[i] = NaN
+      const valid = Number.isFinite(result.data[i])
+      result.mask[i] = valid ? 1 : 0
+      if (!valid) result.data[i] = NaN
     }
   }
   return {

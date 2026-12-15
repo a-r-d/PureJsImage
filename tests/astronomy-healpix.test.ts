@@ -80,6 +80,13 @@ describe('HEALPix', () => {
     expect(() => healpixIndex(3, 0, 0)).toThrow()
     expect(() => healpixCenter(1, 12)).toThrow()
   })
+  it.each(['RING', 'NESTED'] as const)('retains the antipode of a full-sky %s cone', (ordering) => {
+    const { lon, lat } = healpixCenter(2, 0, 'RING')
+    const cells = healpixCone(2, lon, lat, 180, { ordering, maxPixels: 48 })
+    expect(cells.sort((a, b) => a - b)).toEqual(Array.from({ length: 48 }, (_, i) => i))
+    expect(() => healpixCone(2, lon, lat, 180, { ordering, maxPixels: 47 })).toThrow('maxPixels')
+  })
+
   it('selects all centers in wrapped and polar caps and bounds output', () => {
     const d = Math.PI / 180
     for (const [lon, lat, radius] of [

@@ -3,13 +3,17 @@ import { build } from 'esbuild'
 import type { RasterBlock } from 'purejsimage/scientific'
 
 type AstronomyConsumer = Pick<typeof import('purejsimage/browser'), 'Uint8ArraySink'> &
+  Pick<typeof import('purejsimage/streams'), 'webSink'> &
   Pick<
     typeof import('purejsimage/scientific'),
     'ScientificReaderRegistry' | 'rasterSampleBytes' | 'readRasterSample' | 'renderScientificPlane'
   > &
   Pick<typeof import('purejsimage/scientific/browser'), 'createScientificFileContext'> &
   Pick<typeof import('purejsimage/scientific/readers/fits'), 'fitsReader' | 'openFits'> &
-  Pick<typeof import('purejsimage/scientific/writers/fits'), 'encodeFits' | 'writeFits'> &
+  Pick<
+    typeof import('purejsimage/scientific/writers/fits'),
+    'encodeFits' | 'writeFits' | 'writeFitsGzip'
+  > &
   Pick<typeof import('purejsimage/scientific/readers/asdf'), 'asdfReader'> &
   Pick<typeof import('purejsimage/scientific/readers/xisf'), 'xisfReader'> &
   Pick<typeof import('purejsimage/scientific/readers/astro-zarr'), 'createAstroZarrReader'>
@@ -22,10 +26,11 @@ test('reads astronomy files and a Zarr directory and writes FITS through public 
       resolveDir: process.cwd(),
       contents: `
         export { Uint8ArraySink } from 'purejsimage/browser'
+        export { webSink } from 'purejsimage/streams'
         export { ScientificReaderRegistry, rasterSampleBytes, readRasterSample, renderScientificPlane } from 'purejsimage/scientific'
         export { createScientificFileContext } from 'purejsimage/scientific/browser'
         export { fitsReader, openFits } from 'purejsimage/scientific/readers/fits'
-        export { encodeFits, writeFits } from 'purejsimage/scientific/writers/fits'
+        export { encodeFits, writeFits, writeFitsGzip } from 'purejsimage/scientific/writers/fits'
         export { asdfReader } from 'purejsimage/scientific/readers/asdf'
         export { xisfReader } from 'purejsimage/scientific/readers/xisf'
         export { createAstroZarrReader } from 'purejsimage/scientific/readers/astro-zarr'
@@ -127,6 +132,25 @@ test('reads astronomy files and a Zarr directory and writes FITS through public 
     }
     const sink = new app.Uint8ArraySink()
     await app.writeFits(image, sink)
+    for (const write of [app.writeFits, app.writeFitsGzip]) {
+      const controller = new AbortController()
+      const blocked = Promise.withResolvers<void>()
+      const stream = new WritableStream<Uint8Array>({
+        write() {
+          queueMicrotask(() => controller.abort())
+          return blocked.promise
+        },
+      })
+      try {
+        await write({ ...image, signal: controller.signal }, app.webSink(stream))
+        throw new Error('Cancelled FITS write succeeded')
+      } catch (error) {
+        if (!(error instanceof Error) || error.name !== 'AbortError') throw error
+        if (stream.locked) throw new Error('Cancelled FITS write retained the stream lock')
+      } finally {
+        blocked.resolve()
+      }
+    }
     const streamed = sink.toUint8Array()
     const reopened = await (await app.openFits(streamed)).openImage(0)
     const compressed = new Blob([encoded]).stream().pipeThrough(new CompressionStream('gzip'))

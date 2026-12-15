@@ -157,6 +157,11 @@ export function astroPlane(
     throw invalidInput('Select a valid scalar component for this image')
   const maxBytes = options.maxRegionBytes ?? 128 * 1024 * 1024
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) throw invalidInput('Invalid maxRegionBytes')
+  // Decimal header values round to the stored precision before reaching a numeric tile.
+  const missing =
+    descriptor.sampleType === 'float32' && descriptor.noDataValue !== undefined
+      ? Math.fround(descriptor.noDataValue)
+      : descriptor.noDataValue
   const source = resolveNumericTileSource(dataset)
   return {
     width,
@@ -201,7 +206,7 @@ export function astroPlane(
               const sample = tile.data[offset]
               if (typeof sample !== 'number') throw invalidInput('Expected a numeric sample')
               data[index] = sample
-              mask[index] = Number.isFinite(sample) && sample !== descriptor.noDataValue ? 1 : 2
+              mask[index] = Number.isFinite(sample) && sample !== missing ? 1 : 2
             }
           }
           count += tile.width * tile.height

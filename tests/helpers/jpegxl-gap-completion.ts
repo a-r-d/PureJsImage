@@ -6,8 +6,8 @@ import {
   convertJpegXlFloatLayerToRgba16,
   encodeJpegXlAnimation,
   encodeJpegXlNative,
-  openJpegXlSequence,
   inspectJpegXl,
+  openJpegXlSequence,
 } from '../../src/jpegxl.ts'
 import { defaultImageLimits } from '../../src/limits.ts'
 import { MemorySource } from '../../src/source.ts'
@@ -85,7 +85,17 @@ export const verifyJpegXlSampleGaps = async (probe?: JpegXlGapProbe): Promise<nu
             output.getUint32(pixel * (gray ? 4 : 12), false) === data[pixel],
             'Wide integer sample changed',
           )
-        const again = await (await Image.open(encoded)).jpegxl().toUint8Array()
+        const image = await Image.open(encoded)
+        const preview = await image.to8Bit().toRaw()
+        assert(preview.format === (gray ? 'gray8' : 'rgb8'), 'Wide integer preview format changed')
+        const channels = gray ? 1 : 3
+        const expected = [0, 0, 254, 255]
+        for (let i = 0; i < 4 * channels; i++)
+          assert(
+            preview.data[i] === expected[Math.floor(i / channels)],
+            'Wide integer preview used the wrong sample range',
+          )
+        const again = await image.jpegxl().toUint8Array()
         assert(
           (await gapDecoder(again)).execution?.sourceSampleBitDepths[0] === bits,
           'Wide integer depth changed',

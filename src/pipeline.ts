@@ -1142,6 +1142,10 @@ const translucent = (background?: Background) =>
   background === 'transparent' ||
   (background.length === 9 && background.slice(7).toLowerCase() !== 'ff')
 
+// Arbitrary angles expand grayscale so the background may have its own color.
+export const rotationPixelFormat = (format: PixelFormat, background?: Background) =>
+  format === 'rgba8' || translucent(background) ? 'rgba8' : 'rgb8'
+
 export const planMetadata = (
   source: ImageMetadata,
   operations: readonly PipelineOperation[],
@@ -1179,9 +1183,11 @@ export const planMetadata = (
       continue
     }
     if (type === 'autoOrient' || type === 'flip' || type === 'flop') {
-      const { orientation, width, height } = metadata
+      // A previous turn can reset the output tag. Auto-orient still uses the input tag.
+      const { orientation } = source
       if (orientation !== undefined) {
         if (type === 'autoOrient' && orientation >= 5 && orientation <= 8) {
+          const { width, height } = metadata
           metadata.width = height
           metadata.height = width
         }
@@ -1205,11 +1211,15 @@ export const planMetadata = (
       } else if (type === 'rotate') {
         Object.assign(metadata, rotationDimensions(width, height, operation.degrees))
         if (metadata.orientation !== undefined) metadata.orientation = 1
-        if (
-          normalizedRotation(operation.degrees) % 90 !== 0 &&
-          translucent(operation.options.background)
-        )
-          metadata.hasAlpha = true
+        if (normalizedRotation(operation.degrees) % 90 !== 0) {
+          const format = rotationPixelFormat(
+            metadata.hasAlpha ? 'rgba8' : 'rgb8',
+            operation.options.background,
+          )
+          metadata.hasAlpha = format === 'rgba8'
+          metadata.channels = metadata.hasAlpha ? 4 : 3
+          metadata.colorSpace = 'rgb'
+        }
       } else {
         Object.assign(metadata, calculateResizeDimensions(width, height, operation))
         if (operation.fit === 'contain' && translucent(operation.background))

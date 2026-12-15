@@ -141,6 +141,42 @@ describe('JPEG working memory', () => {
     expect(await encodeWithBudget(request, budget)).toEqual(await request.toBuffer())
   })
 
+  it('reserves the enlarged orientation store before opening a JPEG sink', async () => {
+    const bytes = await images.create({ width: 16, height: 16 }).jpeg().toBuffer()
+    const image = (await images.open(jpegWithExifOrientation(bytes, 6))).autoOrient()
+    const resize = { width: 1920, height: 1920, fit: 'fill', kernel: 'bilinear' } as const
+    const request = image.resize(resize).jpeg()
+    const tight = { maxWorkingBytes: 6 * 1024 * 1024 }
+    const sink = new Uint8ArraySink()
+    const write = vi.spyOn(sink, 'write')
+    const plan = await explainImage(request, { ...tight, destination: 'sink' })
+    const memory = plan.workingMemory
+    expect(memory?.fits).toBe(false)
+    expect(memory?.buffers.find((b) => b.kind === 'orientation')?.bytes).toBeGreaterThanOrEqual(
+      resize.width * resize.height * 3,
+    )
+    const requests = { large: { ...resize, format: 'jpeg', sink } } as const
+    const passes = await explainVariants(image, requests, tight)
+    expect(passes[0]?.workingMemory?.requiredBytes).toBe(memory?.requiredBytes)
+    await expect(encodeWithBudget(request, { ...tight, sink })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+    await expect(variants(image, requests, tight)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    expect(write).not.toHaveBeenCalled()
+  })
+
+  it('budgets a transposed resize before orientation using the resized axes', async () => {
+    const image = (await images.open(jpegWithExifOrientation(await fixture(), 6))).autoOrient()
+    const request = image.resize({ width: 40, height: 300, fit: 'fill', kernel: 'bilinear' }).jpeg()
+    const plan = await explainImage(request, budget)
+    expect(plan.remainingStages).toEqual(['resize', 'autoOrient'])
+    const memory = plan.workingMemory
+    expect(memory?.buffers.find((b) => b.kind === 'orientation')?.bytes).toBe(
+      40 * 300 * 3 + 512 * 1024 + 2 * 40 * 32 * 3,
+    )
+    expect(await encodeWithBudget(request, budget)).toEqual(await request.toBuffer())
+  })
+
   it('fails closed for unknown allocations and invalid limits', async () => {
     const bytes = await fixture()
     const image = await images.open(bytes)
