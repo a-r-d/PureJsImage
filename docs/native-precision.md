@@ -95,6 +95,15 @@ encoders receive a terminal conversion when their declared input formats
 require one. The internal execution plan records that conversion as imposed by
 the encoder. Missing transform support never triggers an automatic conversion.
 
+For JPEG, WebP, AVIF and GIF thumbnails, the PNG decoder converts supported
+gamma, linear sRGB and Display P3 samples to sRGB before resizing. PNG output
+can keep the original 16-bit samples and their color signal. When a batch
+needs both, `explainVariants()` reports a separate pass with reason `color`.
+
+If a PNG has both a supported `cICP` signal and a fallback ICC profile,
+`keepIcc().png()` writes both. To make a JPEG or WebP thumbnail from that
+file, omit `keepIcc()` so the decoder uses the primary color signal.
+
 Native 16-bit PNG pixels with source-profile color semantics require
 `.keepIcc()` before PNG output. Container color signaling that cannot be
 preserved is rejected. The encoder does not write untagged pixels while still

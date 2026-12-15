@@ -16,6 +16,12 @@ All notable changes to PureJsImage are documented in this file.
   still AVIF images. AVIF rotation and mirror properties take priority over EXIF.
 - Resizing or re-encoding a PNG with only a `cHRM` color chunk now preserves
   the color coordinates without requiring an ICC profile.
+- PNG thumbnails in JPEG, WebP, AVIF and GIF now use the same sRGB colors
+  for equivalent 8-bit and 16-bit gamma, linear sRGB and Display P3 inputs.
+- `keepIcc().png()` keeps the primary `cICP` color signal alongside the fallback
+  ICC profile. Other formats reject requests to keep both.
+- Saving an APNG or extracting a frame now keeps its PNG color signal.
+- `rotate(0)` and full turns no longer clear a pending EXIF orientation.
 
 ## [0.24.0] - 2026-12-15
 

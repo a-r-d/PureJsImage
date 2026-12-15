@@ -53,6 +53,7 @@ export function animationOptions(
         width: source.width,
         height: source.height,
         pixelFormat: source.pixelFormat,
+        ...(source.colorSemantics && { colorSemantics: source.colorSemantics }),
         loop: source.loop,
         ...(source.loopIncludesFirstPlay && { loopIncludesFirstPlay: true }),
         frameCount,

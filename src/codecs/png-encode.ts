@@ -77,7 +77,7 @@ const pngRenderingIntentCode = (intent: PixelColorSemantics['renderingIntent']):
   return 3
 }
 
-const nativePngColorSignal = (
+export const nativePngColorSignal = (
   semantics: PixelColorSemantics | undefined,
 ): PngColorSignal | undefined => {
   if (semantics === undefined) return undefined
@@ -904,10 +904,16 @@ export const createPngEncoder = async (
       'PNG ICC pixel semantics require an explicitly preserved ICC profile',
     )
   }
-  const nativeColorSignal =
-    request.metadata?.icc === undefined ? nativePngColorSignal(semantics) : undefined
   const ancillary: PngChunk[] = []
   const icc = request.metadata?.icc
+  // When cICP takes precedence, a kept ICC profile is only the fallback.
+  if (!icc || semantics?.provenance === 'container-signaled') {
+    const native = nativePngColorSignal(semantics)
+    if (native)
+      ancillary.push(
+        icc && native.type === 'sRGB' ? { type: 'cICP', data: Uint8Array.of(1, 13, 0, 1) } : native,
+      )
+  }
   if (icc) {
     const colorSpace = iccColorSpace(icc)
     if (
@@ -941,8 +947,6 @@ export const createPngEncoder = async (
     payload.set(name)
     payload.set(compressed, name.byteLength)
     ancillary.push({ type: 'iCCP', data: payload })
-  } else if (nativeColorSignal !== undefined) {
-    ancillary.push(nativeColorSignal)
   }
   if (request.metadata?.exif) ancillary.push({ type: 'eXIf', data: request.metadata.exif })
 

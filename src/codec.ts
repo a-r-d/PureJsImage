@@ -150,6 +150,8 @@ export interface ImageAnimationDecoder {
   readonly width: number
   readonly height: number
   readonly pixelFormat: PixelFormat
+  /** Color of the composited canvas, shared by every frame. */
+  readonly colorSemantics?: PixelColorSemantics
   readonly frameCount: number
   /** Use the still pipeline when the input has no animation, even for animation-capable outputs. */
   readonly isStill?: boolean
@@ -182,6 +184,8 @@ export interface PreservedMetadata {
 }
 
 export interface DecoderOptions extends AbortOptions {
+  /** Final encoder, when the pipeline must render native color for a particular destination. */
+  readonly outputFormat?: string
   /** Report the playback timeline when metadata is requested for an animation. */
   readonly animated?: boolean
   readonly threads?: number

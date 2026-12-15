@@ -5,7 +5,7 @@ import type {
   ImageDecoder,
 } from '../codec.ts'
 import type { PixelColorSemantics } from '../color.ts'
-import { invalidInput, limitExceeded, truncatedInput } from '../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
 import { type ImageLimits, validateAnimationPixels } from '../limits.ts'
 import { type PixelBlock, type PixelFormat, resumePixelBlocks } from '../pixel.ts'
 import { type ImageSource, readExactly, stableSourceBuffers } from '../source.ts'
@@ -13,7 +13,9 @@ import { updateCrc32 } from './crc32.ts'
 import {
   ColorManagedDecoder,
   ColorManagedDecoder16,
+  createNclxSrgbTransform,
   createPngColorTransform,
+  createPngGrayTransform,
   createPngGrayTransform16,
   type DeepColorTransform,
   GrayColorManagedDecoder,
@@ -151,26 +153,14 @@ const pngColorSemantics = (description: PngDescription): PixelColorSemantics => 
       provenance: 'unspecified',
     })
   }
-  const standardizedSrgbCicp =
-    signal.value[1] === 13 &&
-    signal.value[2] === 0 &&
-    signal.value[3] === 1 &&
-    (signal.value[0] === 1 || signal.value[0] === 12)
-  const standardizedLinearSrgbCicp =
-    signal.value[0] === 1 && signal.value[1] === 8 && signal.value[2] === 0 && signal.value[3] === 1
+  // parsePng has already validated the supported full-range cICP combinations.
   return Object.freeze({
     ...common,
-    primaries:
-      standardizedSrgbCicp || standardizedLinearSrgbCicp
-        ? signal.value[0] === 1
-          ? 'srgb'
-          : 'display-p3'
-        : 'source-profile',
-    transfer: standardizedSrgbCicp
-      ? Object.freeze({ kind: 'srgb' as const })
-      : standardizedLinearSrgbCicp
+    primaries: signal.value[0] === 1 ? 'srgb' : 'display-p3',
+    transfer:
+      signal.value[1] === 8
         ? Object.freeze({ kind: 'linear' as const })
-        : Object.freeze({ kind: 'source-profile' as const }),
+        : Object.freeze({ kind: 'srgb' as const }),
     provenance: 'container-signaled',
   })
 }
@@ -1067,9 +1057,12 @@ class PngDecoder implements ImageDecoder {
 
 /**
  * 16-bit ICC profiles and cHRM plus gAMA convert to sRGB like 8-bit samples. 16-bit gAMA-only,
- * sRGB and cICP samples keep their native values and color signal.
+ * sRGB and cICP samples stay native unless the destination needs sRGB pixels.
  */
-const deepPngColorTransform = (description: PngDescription): DeepColorTransform | undefined => {
+const deepPngColorTransform = (
+  description: PngDescription,
+  srgb: boolean,
+): DeepColorTransform | undefined => {
   const gray = description.colorType === 0 && !description.hasAlpha
   const signal = description.colorSignal
   if (signal.kind === 'icc' && description.iccProfile)
@@ -1083,41 +1076,71 @@ const deepPngColorTransform = (description: PngDescription): DeepColorTransform 
               ? parseGrayIccAsRgbTransform(description.iccProfile, 65_536)
               : parseRgbIccTransform16(description.iccProfile),
         }
-  if (signal.kind !== 'chromaticities' || description.gamma === undefined) return undefined
-  return gray
-    ? { kind: 'gray', table: createPngGrayTransform16(description.gamma) }
-    : {
-        kind: 'rgb',
-        transform: createPngColorTransform(description.gamma, signal.value, 65_536),
-      }
+  if (srgb && signal.kind === 'cicp' && signal.value[0] === 12)
+    return { kind: 'rgb', transform: createNclxSrgbTransform(12, 13, 65_536) }
+  if (signal.kind === 'chromaticities' && description.gamma !== undefined && !gray)
+    return {
+      kind: 'rgb',
+      transform: createPngColorTransform(description.gamma, signal.value, 65_536),
+    }
+  // A single curve suffices when no change of RGB primaries is required.
+  let gamma: number | undefined
+  if (signal.kind === 'chromaticities' || (srgb && signal.kind === 'gamma'))
+    gamma = description.gamma
+  if (srgb && signal.kind === 'cicp' && signal.value[1] === 8) gamma = 1
+  return gamma === undefined
+    ? undefined
+    : { kind: gray ? 'gray' : 'rgb', table: createPngGrayTransform16(gamma) }
 }
 
-const rasterDecoder = (
+// APNG frames share the same color chunks. Build any conversion tables once per image.
+const rasterReader = (
   source: ImageSource,
   description: PngDescription,
   limits: ImageLimits,
   options: Readonly<DecoderOptions>,
   decoding: PngDecoding,
   inflate?: PngInflater,
-): ImageDecoder => {
-  const decoder = new PngDecoder(
-    source,
-    description,
-    limits,
-    decoding.accelerations,
-    inflate,
-    options.tolerantDecoding === false ? 0 : decoding.maxExtraInflatedBytes,
-  )
-  if (options.preserveIcc === true && description.iccProfile) return decoder
-  if (description.bitDepth === 16) {
-    const deep = deepPngColorTransform(description)
-    return deep ? new ColorManagedDecoder16(decoder, deep) : decoder
+) => {
+  const { outputFormat } = options
+  const signal = description.colorSignal
+  const keep = options.preserveIcc && description.iccProfile
+  if (keep && signal.kind === 'cicp' && outputFormat && outputFormat !== 'png')
+    throw unsupportedOperation(
+      'Only PNG output can keep both PNG cICP and its fallback ICC profile',
+    )
+  const srgb =
+    outputFormat === 'jpeg' ||
+    outputFormat === 'webp' ||
+    outputFormat === 'avif' ||
+    outputFormat === 'gif'
+  const deep = !keep && description.bitDepth === 16 && deepPngColorTransform(description, srgb)
+  let rgb = description.colorTransform
+  let gray = description.grayTransform
+  if (
+    !keep &&
+    description.bitDepth !== 16 &&
+    srgb &&
+    signal.kind === 'cicp' &&
+    signal.value[1] === 8
+  ) {
+    if (description.colorType === 0 && !description.hasAlpha) gray = createPngGrayTransform(1)
+    else rgb = createPngColorTransform(1)
   }
-  if (description.colorTransform)
-    return new ColorManagedDecoder(decoder, description.colorTransform)
-  return description.grayTransform
-    ? new GrayColorManagedDecoder(decoder, description.grayTransform)
-    : decoder
+  return (raster: PngDescription): ImageDecoder => {
+    const decoder = new PngDecoder(
+      source,
+      raster,
+      limits,
+      decoding.accelerations,
+      inflate,
+      options.tolerantDecoding === false ? 0 : decoding.maxExtraInflatedBytes,
+    )
+    if (keep) return decoder
+    if (raster.bitDepth === 16) return deep ? new ColorManagedDecoder16(decoder, deep) : decoder
+    if (rgb) return new ColorManagedDecoder(decoder, rgb)
+    return gray ? new GrayColorManagedDecoder(decoder, gray) : decoder
+  }
 }
 
 const animationDecoder = async (
@@ -1130,12 +1153,16 @@ const animationDecoder = async (
   lastIndex?: number,
 ): Promise<ImageAnimationDecoder> => {
   const { animation, width, height } = description
+  if (animation && lastIndex === undefined)
+    validateAnimationPixels(width, height, animation.frames.length, limits)
+  const read = rasterReader(source, description, limits, options, decoding, inflate)
   if (!animation) {
-    const still = rasterDecoder(source, description, limits, options, decoding, inflate)
+    const still = read(description)
     return {
       width,
       height,
       pixelFormat: still.pixelFormat,
+      ...(still.colorSemantics && { colorSemantics: still.colorSemantics }),
       frameCount: 1,
       isStill: true,
       loop: 1,
@@ -1144,8 +1171,6 @@ const animationDecoder = async (
       },
     }
   }
-  if (lastIndex === undefined)
-    validateAnimationPixels(width, height, animation.frames.length, limits)
   const { composePngAnimation } = await import('./png-animation.ts')
   return composePngAnimation(
     width,
@@ -1154,21 +1179,14 @@ const animationDecoder = async (
     animation,
     limits,
     (frame) =>
-      rasterDecoder(
-        source,
-        {
-          ...description,
-          width: frame.width,
-          height: frame.height,
-          idat: frame.data,
-          frames: 1,
-          animation: undefined,
-        },
-        limits,
-        options,
-        decoding,
-        inflate,
-      ),
+      read({
+        ...description,
+        width: frame.width,
+        height: frame.height,
+        idat: frame.data,
+        frames: 1,
+        animation: undefined,
+      }),
     lastIndex,
   )
 }
@@ -1220,5 +1238,5 @@ export const createPngDecoder = async (
     }
   }
   // Without a selection, retain the default image even when it is a separate poster.
-  return rasterDecoder(source, description, limits, options, decoding, inflate)
+  return rasterReader(source, description, limits, options, decoding, inflate)(description)
 }

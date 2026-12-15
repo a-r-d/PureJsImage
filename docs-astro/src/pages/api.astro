@@ -954,7 +954,8 @@ try {
             <tr><td><strong>TIFF</strong></td><td>Compatible ICC only</td><td>Compatible ICC only</td></tr>
             <tr><td><strong>Other formats</strong></td><td>Not implemented</td><td>Not implemented</td></tr>
           </tbody></table></div>
-          <p>With <code>keepIcc()</code>, tagged samples remain in their source color space and the original profile is embedded in the output, avoiding a double conversion. The profile must match the output pixel model. With <code>keepExif()</code>, <code>autoOrient()</code>, <code>rotate()</code>, <code>flip()</code>, and <code>flop()</code> normalize a retained EXIF orientation to 1 because the pixels have already moved.</p>
+          <p><code>keepIcc()</code> keeps the original samples and profile together. The profile must match the output pixel model. For a PNG with both a supported <code>cICP</code> signal and a fallback ICC profile, use <code>keepIcc().png()</code> to keep both. Omit <code>keepIcc()</code> when converting that PNG to JPEG, WebP, AVIF or GIF.</p>
+          <p>With <code>keepExif()</code>, <code>autoOrient()</code>, <code>flip()</code>, <code>flop()</code> and rotations that move the pixels reset the orientation tag to 1. A rotation of zero degrees or a whole number of turns keeps the original orientation.</p>
           <div class="callout warning"><strong>Check both formats.</strong> If either the input or output format cannot preserve the requested metadata, the operation throws an <a href="#errors"><code>ImageError</code></a>.</div>
         </section>
 

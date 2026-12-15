@@ -1086,12 +1086,13 @@ const cachedNclxTransforms = new Map<string, RgbIccTransform>()
 export const createNclxSrgbTransform = (
   primaries: number,
   transferCharacteristics: number,
+  entries: 256 | 65536 = 256,
 ): RgbIccTransform => {
   const key = `${primaries}:${transferCharacteristics}`
-  const cached = cachedNclxTransforms.get(key)
+  const cached = entries === 256 && cachedNclxTransforms.get(key)
   if (cached) return cached
-  const curve = Float32Array.from({ length: 256 }, (_, value) =>
-    nclxToLinear(transferCharacteristics, value / 255),
+  const curve = Float32Array.from({ length: entries }, (_, value) =>
+    nclxToLinear(transferCharacteristics, value / (entries - 1)),
   )
   const transform = transformFromMatrixAndCurves(
     chromaticityMatrix(nclxChromaticities(primaries)),
@@ -1099,7 +1100,7 @@ export const createNclxSrgbTransform = (
     curve,
     curve,
   )
-  cachedNclxTransforms.set(key, transform)
+  if (entries === 256) cachedNclxTransforms.set(key, transform)
   return transform
 }
 
@@ -1778,7 +1779,7 @@ export class ColorManagedDecoder implements ImageDecoder {
 
 export type DeepColorTransform =
   | { readonly kind: 'rgb'; readonly transform: RgbIccTransform }
-  | { readonly kind: 'gray'; readonly table: Uint16Array }
+  | { readonly kind: 'gray' | 'rgb'; readonly table: Uint16Array }
 
 /** Converts big-endian 16-bit gray, RGB or straight-alpha RGBA rows to 16-bit sRGB in place. */
 export class ColorManagedDecoder16 implements ImageDecoder {
@@ -1830,6 +1831,15 @@ export class ColorManagedDecoder16 implements ImageDecoder {
         if (color.kind === 'gray') {
           for (let offset = row * block.stride; offset < end; offset += 2)
             view.setUint16(offset, color.table[view.getUint16(offset, false)] ?? 0, false)
+          continue
+        }
+        if ('table' in color) {
+          const table = color.table
+          for (let offset = row * block.stride; offset < end; offset += pixelBytes) {
+            view.setUint16(offset, table[view.getUint16(offset)] ?? 0)
+            view.setUint16(offset + 2, table[view.getUint16(offset + 2)] ?? 0)
+            view.setUint16(offset + 4, table[view.getUint16(offset + 4)] ?? 0)
+          }
           continue
         }
         for (let offset = row * block.stride; offset < end; offset += pixelBytes) {

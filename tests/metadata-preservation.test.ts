@@ -296,6 +296,25 @@ describe('metadata preservation', () => {
     expect([decoded.data[3], decoded.data[7]]).toEqual([0, 73])
   })
 
+  it('keeps pending EXIF orientation through zero and full rotations', async () => {
+    const jpeg = taggedJpeg().data
+    const source = (await Image.open(jpeg)).keepExif()
+    for (const input of [
+      jpeg,
+      await source.png().toBuffer(),
+      await source.webp({ lossless: true }).toBuffer(),
+      await source.avif({ lossless: 'rgb' }).toBuffer(),
+    ]) {
+      const image = await Image.open(input)
+      const original = await image.keepExif().png().toBuffer()
+      for (const degrees of [0, 360, -720]) {
+        const rotated = image.rotate(degrees).keepExif().png()
+        expect((await rotated.metadata()).orientation).toBe(6)
+        expect(await rotated.toBuffer()).toEqual(original)
+      }
+    }
+  })
+
   it('normalizes retained EXIF orientation after a pixel reorientation', async () => {
     const input = taggedJpeg()
     const retained = await (await Image.open(input.data)).keepExif().png().toBuffer()

@@ -655,6 +655,14 @@
         },
         {
           "status": "supported",
+          "text": "Convert 8-bit and 16-bit PNGs with `gAMA`, linear sRGB or Display P3 to sRGB for JPEG, WebP, AVIF and GIF output."
+        },
+        {
+          "status": "supported",
+          "text": "Keep both a supported `cICP` signal and its fallback ICC profile with `keepIcc().png()`. Other outputs reject this combination."
+        },
+        {
+          "status": "supported",
           "text": "Convert 16-bit `iCCP` and `cHRM` plus `gAMA` samples to 16-bit sRGB like 8-bit samples; `keepIcc()` keeps the unconverted profile samples"
         },
         {
@@ -800,6 +808,10 @@
         {
           "status": "supported",
           "text": "APNG output from APNG, GIF and WebP with `{ animated: true }` and `.png()`"
+        },
+        {
+          "status": "supported",
+          "text": "Preserve standalone `cHRM` and linear sRGB `cICP` when saving a selected APNG frame as PNG or writing the animation as APNG."
         },
         {
           "status": "supported",

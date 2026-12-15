@@ -71,7 +71,7 @@ export interface VariantOptions extends AbortOptions {
 }
 
 export interface VariantPass {
-  readonly reason: 'initial' | 'batch-limit' | 'decode-scale' | 'working-memory'
+  readonly reason: 'initial' | 'batch-limit' | 'decode-scale' | 'working-memory' | 'color'
   readonly workingMemory?: WorkingMemoryPlan
   readonly outputs: readonly {
     readonly name: string
@@ -605,9 +605,12 @@ const run = async <Input, Output extends Uint8Array>(
     const { exif, icc } = await readPreserved(selected, operations, signal)
     const orientation = await readOrientation(selected, operations, signal)
     const createDecoder = codec.createDecoder.bind(codec)
-    const open = (): Promise<VariantDecoder> =>
+    const nativePng = codec.format === 'png' && entries.some((entry) => entry.format === 'png')
+    const webFormat = entries.find((entry) => entry.format !== 'png')?.format
+    const open = (outputFormat = nativePng ? 'png' : webFormat): Promise<VariantDecoder> =>
       createDecoder(source, limits, {
         ...metadataSelection(context, signal),
+        ...(codec.format === 'png' && outputFormat && { outputFormat }),
         ...(layout && { [jpegWorkingFrame]: layout }),
         ...(threads !== undefined && { threads }),
         ...(context.alphaOutput && { alphaOutput: context.alphaOutput }),
@@ -634,12 +637,37 @@ const run = async <Input, Output extends Uint8Array>(
         }),
       })
     let decoder = await open()
-    const items = entries.map((entry) => planVariant(context, decoder, orientation, entry, !!icc))
+    // A native PNG and an sRGB thumbnail can require different samples before resizing.
+    const color = decoder.colorSemantics
+    const separateColor =
+      nativePng &&
+      webFormat &&
+      color &&
+      (color.transfer.kind === 'gamma' ||
+        color.transfer.kind === 'linear' ||
+        color.primaries === 'display-p3' ||
+        (icc && color.provenance === 'container-signaled'))
+    const limit = Math.min(maxBatchBytes, limits.maxDecodedBytes)
     const groups = batches(
-      items,
+      entries
+        .filter((entry) => !separateColor || entry.format === 'png')
+        .map((entry) => planVariant(context, decoder, orientation, entry, !!icc)),
       !!decoder[decodeScales] || (codec.format === 'jpeg' && decoder.capabilities.progressive),
-      Math.min(maxBatchBytes, limits.maxDecodedBytes),
+      limit,
     )
+    const nativePasses = groups.length
+    const web = separateColor ? await open(webFormat) : undefined
+    if (web) {
+      const converted = batches(
+        entries
+          .filter((entry) => entry.format !== 'png')
+          .map((entry) => planVariant(context, web, orientation, entry, !!icc)),
+        false,
+        limit,
+      )
+      if (converted[0]) converted[0].reason = 'color'
+      groups.push(...converted)
+    }
     const passes =
       layout && maxWorkingBytes !== undefined
         ? budgetPasses(groups, layout, orientation, maxWorkingBytes)
@@ -662,7 +690,9 @@ const run = async <Input, Output extends Uint8Array>(
     const metadata = exif || icc ? { ...(exif && { exif }), ...(icc && { icc }) } : undefined
     for (const [index, pass] of passes.entries()) {
       throwIfAborted(signal)
-      if (index > 0 && !layout) decoder = await open()
+      if (web && index === nativePasses) decoder = web
+      else if (index > 0 && !layout)
+        decoder = await open(index > nativePasses ? webFormat : undefined)
       await writeBatch(context, decoder, pass, results, metadata, signal)
     }
     throwIfAborted(signal)

@@ -507,7 +507,8 @@ export class Image<Input, Output extends Uint8Array> {
   }
 
   rotate(degrees: number, options: RotateOptions = {}): Image<Input, Output> {
-    return this.#append(createRotateOperation(degrees, options))
+    const operation = createRotateOperation(degrees, options)
+    return degrees % 360 === 0 ? this : this.#append(operation)
   }
 
   flip(): Image<Input, Output> {

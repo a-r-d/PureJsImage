@@ -1,6 +1,9 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
+import { pngWithChunk, pngWithIcc } from '../tests/helpers/jpegxl-untagged-input.ts'
+import { displayP3RgbProfile } from '../tests/icc-fixtures.ts'
 import { Image } from '../tests/image-library.ts'
 import { loadBundles } from './load-bundles.ts'
 
@@ -43,17 +46,19 @@ test('uses upright dimensions to limit thumbnail width for PNG, WebP and AVIF', 
   for (const input of inputs) {
     const result = await page.evaluate(async (bytes) => {
       const images = library.createImageLibrary([png.pngCodec, webp.webpCodec, avif.avifCodec])
-      const photo = (
-        await images.open(Uint8Array.from(bytes), { tolerantDecoding: false })
-      ).autoOrient()
+      const source = await images.open(Uint8Array.from(bytes), { tolerantDecoding: false })
+      const unchanged = await source.rotate(360).keepExif().png().toUint8Array()
+      const { orientation } = await (await images.open(unchanged)).metadata()
+      const photo = source.autoOrient()
       const { width, height } = await photo.metadata()
       const output = await photo
         .resize({ width: 100, withoutEnlargement: true })
         .png()
         .toUint8Array()
-      return { width, height, output: Array.from(output) }
+      return { width, height, orientation, output: Array.from(output) }
     }, Array.from(input))
     expect([result.width, result.height]).toEqual([80, 120])
+    expect(result.orientation).toBe(6)
     const output = Buffer.from(result.output)
     expect(output.includes(chromaticities)).toBe(input === withChromaticities)
     expect(output.includes('eXIf')).toBe(false)
@@ -61,4 +66,36 @@ test('uses upright dimensions to limit thumbnail width for PNG, WebP and AVIF', 
     expect([decoded.width, decoded.height]).toEqual([80, 120])
     expect(decoded.data).toEqual(expected)
   }
+})
+
+test('renders linear thumbnails and keeps native PNG and APNG color signals', async ({ page }) => {
+  await loadBundles(page, {
+    library: 'src/browser.ts',
+    png: 'src/codec-entries/png.ts',
+    webp: 'src/codec-entries/webp.ts',
+  })
+  const linear = (bytes: Uint8Array) =>
+    Array.from(pngWithChunk(bytes, 'cICP', Uint8Array.of(1, 8, 0, 1)))
+  const plain = await sharp(Buffer.alloc(6, 128), { raw: { width: 2, height: 1, channels: 3 } })
+    .png()
+    .toBuffer()
+  const animation = await readFile('tests/fixtures/apng/valid/2frame_simple.png')
+  const result = await page.evaluate(
+    async ({ input, timeline }) => {
+      const images = library.createImageLibrary([png.pngCodec, webp.webpCodec])
+      const image = await images.open(Uint8Array.from(input))
+      const thumb = await image.resize({ width: 1 }).webp({ lossless: true }).toUint8Array()
+      const kept = await image.keepIcc().png().toUint8Array()
+      const frames = await images.open(Uint8Array.from(timeline), { animated: true })
+      const animated = await frames.png().toUint8Array()
+      const selected = await (await images.open(animated, { frame: 1 })).png().toUint8Array()
+      return { thumb: Array.from(thumb), kept: Array.from(kept), selected: Array.from(selected) }
+    },
+    { input: linear(pngWithIcc(plain, displayP3RgbProfile())), timeline: linear(animation) },
+  )
+  const pixels = await sharp(Buffer.from(result.thumb)).raw().toBuffer()
+  expect(Array.from(pixels)).toEqual([188, 188, 188])
+  expect(Buffer.from(result.kept).includes('iCCP')).toBe(true)
+  for (const bytes of [result.kept, result.selected])
+    expect(Buffer.from(bytes).includes(Buffer.from([99, 73, 67, 80, 1, 8, 0, 1]))).toBe(true)
 })

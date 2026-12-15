@@ -4,7 +4,13 @@ import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { defaultImageLimits, validateImageDimensions } from '../limits.ts'
 import type { ImageSink } from '../sink.ts'
 import { bytesPerPixel, scanlineBlockRows } from './png-common.ts'
-import { PngEncoder, writeChunk, writeHeader, writePalette } from './png-encode.ts'
+import {
+  nativePngColorSignal,
+  PngEncoder,
+  writeChunk,
+  writeHeader,
+  writePalette,
+} from './png-encode.ts'
 import { encoderOptions } from './png-options.ts'
 import { collectIndexed, type Palette } from './png-quantize.ts'
 import { animationPlayCount } from './rgba-frame.ts'
@@ -70,7 +76,15 @@ export const createPngAnimationEncoder = async (
     )
   const stride = width * bpp
   const canvas = new Uint8Array(stride * height)
-  await writeHeader(sink, width, height, depth, indexed ? 3 : color, [])
+  const colorSignal = nativePngColorSignal(request.colorSemantics)
+  await writeHeader(
+    sink,
+    width,
+    height,
+    depth,
+    indexed ? 3 : color,
+    colorSignal ? [colorSignal] : [],
+  )
   if (indexed) await writePalette(sink, indexed)
   const control = new Uint8Array(8)
   const view = new DataView(control.buffer)
