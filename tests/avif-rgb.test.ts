@@ -6,7 +6,7 @@ import { createAvifEncoder } from '../src/codecs/avif-encode.ts'
 import { resolveLimits } from '../src/limits.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
-import { ycgco, subsampled } from './avif-ycgco-fixtures.ts'
+import { monochromeYcgco, subsampled, ycgco } from './avif-ycgco-fixtures.ts'
 import { Image } from './image-library.ts'
 
 it('converts full-range YCgCo and rejects unverified subsampled color', async () => {
@@ -18,6 +18,11 @@ it('converts full-range YCgCo and rejects unverified subsampled color', async ()
   await expect((await Image.open(subsampled)).toRaw()).rejects.toMatchObject({
     code: 'UNSUPPORTED_OPERATION',
   })
+})
+
+it('rejects a monochrome AVIF marked as YCgCo before returning pixels', async () => {
+  const image = await Image.open(monochromeYcgco)
+  await expect(image.toRaw()).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
 })
 
 it.each([

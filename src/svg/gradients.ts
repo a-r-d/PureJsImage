@@ -42,7 +42,7 @@ export function readGradient(tag: SvgElement) {
   for (const stop of tag.children) {
     if (stop.name !== 'stop' || stop.children.length)
       throw unsupportedOperation('Expected an SVG stop')
-    attributes(stop, ['offset', 'stop-color', 'stop-opacity'])
+    attributes(stop, ['id', 'offset', 'stop-color', 'stop-opacity'])
     if (stops.length >= 64) throw limitExceeded('Too many SVG gradient stops')
     const offset = Math.max(
       stops.at(-1)?.offset ?? 0,

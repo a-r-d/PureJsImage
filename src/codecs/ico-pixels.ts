@@ -160,7 +160,10 @@ class DibDecoder implements ImageDecoder {
             red = channel(value, this.#description.red)
             green = channel(value, this.#description.green)
             blue = channel(value, this.#description.blue)
-            if (this.#description.alpha && !masked) alpha = channel(value, this.#description.alpha)
+            // Explicit 32-bit alpha takes precedence over the legacy AND mask.
+            if (this.#description.alpha && (bytes === 4 || !masked)) {
+              alpha = channel(value, this.#description.alpha)
+            }
           }
           output[target] = red
           output[target + 1] = green

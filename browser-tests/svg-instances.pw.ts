@@ -27,7 +27,25 @@ test('composes a local symbol with group opacity, clipping and a luminance mask'
       <clipPath id="clip"><rect width="3" height="1"/></clipPath>
       <mask id="shade"><rect width="4" height="1" fill="#888"/></mask>
     </svg>`
-    return [...svgInstances.rasterizeSvg(svg, { width: 4 }).data]
+    const symbols = `<svg width="6" height="2">
+      <defs fill="white"><mask id="m"><rect width="6" height="2"/></mask></defs>
+      <symbol id="s"><rect width="6" height="2"/></symbol>
+      <use href="#s" width="2" x="2" mask="url(#m)"/>
+    </svg>`
+    const outline = `<svg width="24" height="24" stroke="black" fill="none" stroke-width="2">
+      <rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="5 3"/>
+      <path d="M12 12Z" stroke-linecap="round" stroke-width="4"/>
+    </svg>`
+    const drawn = svgInstances.rasterizeSvg(outline).data
+    return {
+      colors: [...svgInstances.rasterizeSvg(svg, { width: 4 }).data],
+      mask: [...svgInstances.rasterizeSvg(symbols).data.filter((_, i) => i % 4 === 3)],
+      dash: drawn[(2 * 24 + 6) * 4 + 3],
+      dot: drawn[(11 * 24 + 11) * 4 + 3],
+    }
   })
-  expect(result).toEqual([0, 0, 255, 68, 255, 0, 0, 68, 255, 0, 0, 68, 0, 0, 0, 0])
+  expect(result.mask).toEqual([0,0,255,255,0,0,0,0,255,255,0,0])
+  expect(result.dash).toBeGreaterThan(245)
+  expect(result.dot).toBe(255)
+  expect(result.colors).toEqual([0, 0, 255, 68, 255, 0, 0, 68, 255, 0, 0, 68, 0, 0, 0, 0])
 })

@@ -76,7 +76,7 @@ export class SvgReader {
       const key = match?.[1]
       if (!match || !key || attrs.has(key)) throw invalidInput('Invalid or duplicate SVG attribute')
       if (attrs.size >= 32) throw limitExceeded('Too many SVG attributes')
-      attrs.set(key, (match[2] ?? match[3] ?? '').trim())
+      attrs.set(key, (match[2] ?? match[3] ?? '').replace(/[\r\n\t]/g, ' ').trim())
       this.#offset = attribute.lastIndex
     }
   }

@@ -37,8 +37,16 @@ export interface SvgOptions {
 }
 
 type Color = readonly [number, number, number, number]
+interface Surface {
+  data: Uint8Array
+  width: number
+  height: number
+}
+
 interface Style {
   matrix: Matrix
+  viewportWidth: number
+  viewportHeight: number
   color: Color
   fill: string
   evenOdd: boolean
@@ -69,6 +77,8 @@ function style({ attrs }: SvgElement, parent: Style): Style {
   const color = attrs.get('color')
   return {
     matrix: transform(parent.matrix, attrs.get('transform')),
+    viewportWidth: parent.viewportWidth,
+    viewportHeight: parent.viewportHeight,
     color: color === undefined ? parent.color : ink(color, parent.color),
     fill: attrs.get('fill') ?? parent.fill,
     stroke: attrs.get('stroke') ?? parent.stroke,
@@ -152,6 +162,8 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
   if (!matrix.every(Number.isFinite)) throw invalidInput('Invalid SVG viewport')
   const base: Style = {
     matrix,
+    viewportWidth: bounds?.width ?? natural.width,
+    viewportHeight: bounds?.height ?? natural.height,
     color: [0, 0, 0, 255],
     fill: 'black',
     evenOdd: false,
@@ -182,7 +194,7 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
   function label(
     node: SvgElement,
     current: Style,
-    target: Uint8Array,
+    { data: target, width, height }: Surface,
     alpha: number,
     clip?: SvgClip,
   ) {
@@ -225,7 +237,7 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
   function shape(
     node: SvgElement,
     current: Style,
-    target: Uint8Array,
+    { data: target, width, height }: Surface,
     alpha: number,
     clip?: SvgClip,
   ) {
@@ -272,27 +284,24 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
     if (stroke !== 'none' && strokeWidth) render(stroke, current.strokeOpacity, true)
   }
 
-  function drawInstance(node: SvgElement, current: Style, target: Uint8Array) {
+  function drawInstance(node: SvgElement, current: Style, target: Surface) {
     const template = ids.get(instanceId(node))
     if (!template || !canInstantiate(template.name))
       throw unsupportedOperation('Expected a local SVG shape, group or symbol')
-    const x = length(node.attrs.get('x')),
-      y = length(node.attrs.get('y'))
-    const translated = product(current.matrix, [1, 0, 0, 1, x, y])
-    const box = template.name === 'symbol' ? template.attrs.get('viewBox') : undefined
-    if (!box) {
-      draw(template, { ...current, matrix: translated }, target)
+    if (template.name !== 'symbol') {
+      draw(template, current, target)
       return
     }
-    const bounds = viewBox(box)
-    const w = length(node.attrs.get('width'), bounds.width),
-      h = length(node.attrs.get('height'), bounds.height)
+    const box = template.attrs.get('viewBox')
+    const bounds = box === undefined ? undefined : viewBox(box)
+    const w = length(node.attrs.get('width'), current.viewportWidth),
+      h = length(node.attrs.get('height'), current.viewportHeight)
     if (w < 0 || h < 0) throw invalidInput('Negative SVG symbol dimensions')
     if (!w || !h) return
-    const local = product(
-      translated,
-      viewportMatrix(bounds, w, h, template.attrs.get('preserveAspectRatio')),
-    )
+    const translated = current.matrix
+    const local = bounds
+      ? product(translated, viewportMatrix(bounds, w, h, template.attrs.get('preserveAspectRatio')))
+      : translated
     const viewport = contours(
       {
         name: 'rect',
@@ -305,11 +314,20 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
       translated,
       vertices,
     )
-    const clip = coverage(viewport, width, height, budget)
-    if (clip) draw(template, { ...current, matrix: local }, target, clip)
+    const clip = coverage(viewport, target.width, target.height, budget)
+    if (!clip) return
+    // A symbol only needs a layer the size of its visible viewport. Keep nested
+    // coordinates in local pixels and translate back once when compositing.
+    const matrix = product([1, 0, 0, 1, -clip.left, -clip.top], local)
+    draw(
+      template,
+      { ...current, matrix, viewportWidth: bounds?.width ?? w, viewportHeight: bounds?.height ?? h },
+      target,
+      clip,
+    )
   }
 
-  function draw(node: SvgElement, parent: Style, target: Uint8Array, viewport?: SvgClip) {
+  function draw(node: SvgElement, parent: Style, target: Surface, viewport?: SvgClip) {
     if (++instances > 16384 || active.size >= 32) throw limitExceeded('SVG instance limit exceeded')
     if (active.has(node)) throw unsupportedOperation('Circular SVG reference')
     active.add(node)
@@ -317,6 +335,11 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
     // Charge repeated parsing of attributes when local references share a large template.
     for (const value of attrs.values()) budget.spend(value.length)
     const current = style(node, parent)
+    if (name === 'use') {
+      const x = length(attrs.get('x')),
+        y = length(attrs.get('y'))
+      current.matrix = product(current.matrix, [1, 0, 0, 1, x, y])
+    }
     const group = name === 'svg' || name === 'g' || name === 'symbol' || name === 'mask'
     const alpha = opacity(attrs.get('opacity'))
     const filter = server(attrs.get('filter'), 'filter')
@@ -326,25 +349,29 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
       group || name === 'use' || (current.stroke !== 'none' && current.fill !== 'none')
     // Render shared effects after the children have been combined.
     const isolate = filter || mask || viewport || (multiple && (alpha !== 1 || clipping))
-    if (isolate) layers.reserve()
-    const pixels = isolate ? new Uint8Array(data.length) : target
+    const { width, height } = viewport ?? target
+    const bytes = width * height * 4
+    if (isolate) layers.reserve(bytes)
+    const surface = isolate ? { data: new Uint8Array(bytes), width, height } : target
+    const pixels = surface.data
     const clip =
       clipping && !isolate
         ? clipPath(clipping, current.matrix, width, height, budget, vertices)
         : undefined
     if (group) {
       for (const child of node.children)
-        if (!nonPainting.has(child.name)) draw(child, current, pixels)
-    } else if (name === 'use') drawInstance(node, current, pixels)
-    else if (name === 'text') label(node, current, pixels, isolate ? 1 : alpha, clip)
-    else shape(node, current, pixels, isolate ? 1 : alpha, clip)
+        if (!nonPainting.has(child.name)) draw(child, current, surface)
+    } else if (name === 'use') drawInstance(node, current, surface)
+    else if (name === 'text') label(node, current, surface, isolate ? 1 : alpha, clip)
+    else shape(node, current, surface, isolate ? 1 : alpha, clip)
     if (isolate) {
       if (filter) {
-        layers.reserve()
+        const scratch = filter.children.some((child) => child.name !== 'feOffset')
+        if (scratch) layers.reserve(bytes)
         applySvgFilter(filter, pixels, width, height, current.matrix, budget)
-        layers.release()
+        if (scratch) layers.release(bytes)
       }
-      if (viewport) clipLayer(pixels, width, viewport, budget)
+      if (viewport) clipLayer(pixels, width, { ...viewport, left: 0, top: 0 }, budget)
       if (clipping)
         clipLayer(
           pixels,
@@ -353,19 +380,25 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
           budget,
         )
       if (mask) {
-        layers.reserve()
-        const coverage = new Uint8Array(data.length)
-        draw(mask, { ...base, matrix: current.matrix }, coverage)
-        applyMask(pixels, coverage, mask, width, height, current.matrix, budget, vertices)
-        layers.release()
+        layers.reserve(bytes)
+        const coverage = new Uint8Array(bytes)
+        const { matrix, viewportWidth, viewportHeight } = current
+        draw(mask, { ...base, matrix, viewportWidth, viewportHeight }, { data: coverage, width, height })
+        applyMask(pixels, coverage, mask, width, height, current, budget, vertices)
+        layers.release(bytes)
       }
       budget.spend(width * height)
-      blendRow(target, 0, pixels, alpha, 4, 4)
-      layers.release()
+      if (viewport) {
+        for (let y = 0; y < height; y++) {
+          const offset = ((viewport.top + y) * target.width + viewport.left) * 4
+          blendRow(target.data, offset, pixels.subarray(y * width * 4, (y + 1) * width * 4), alpha, 4, 4)
+        }
+      } else blendRow(target.data, 0, pixels, alpha, 4, 4)
+      layers.release(bytes)
     }
     active.delete(node)
   }
-  draw(root, base, data)
+  draw(root, base, { data, width, height })
   return {
     width,
     height,

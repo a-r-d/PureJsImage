@@ -2,7 +2,7 @@ import { limitExceeded, unsupportedOperation } from '../errors.ts'
 import { scalar } from './geometry.ts'
 import type { Tag } from './markup.ts'
 
-const inherited = new Set([
+export const inherited = new Set([
   'color',
   'fill',
   'fill-opacity',
@@ -96,7 +96,11 @@ function valueFor(property: string, value: string): string | undefined {
     throw unsupportedOperation('Unsupported SVG CSS declaration')
   if (value.length > 256) throw limitExceeded('SVG CSS property value is too long')
   const keyword = value.toLowerCase()
-  if (keyword === 'inherit' && inherited.has(property)) return
+  if (
+    (keyword === 'inherit' && inherited.has(property)) ||
+    (keyword === 'currentcolor' && property === 'color')
+  )
+    return
   if (keyword === 'currentcolor') return 'currentColor'
   const reference = property === 'clip-path' || property === 'mask' || property === 'filter'
   if (keyword === 'none' && reference) return
@@ -175,9 +179,13 @@ export class SvgStyles {
     const attrs = new Map(tag.attrs)
     // Reject external paints even if an inline style would override them.
     for (const [property, raw] of attrs) {
-      if (properties.has(property) && /^url\s*\(/i.test(raw)) {
+      if (
+        properties.has(property) &&
+        (/^url\s*\(/i.test(raw) || /^(inherit|currentColor)$/i.test(raw))
+      ) {
         const value = valueFor(property, raw)
-        if (value !== undefined) attrs.set(property, value)
+        if (value === undefined) attrs.delete(property)
+        else attrs.set(property, value)
       }
     }
     const inline = attrs.get('style')

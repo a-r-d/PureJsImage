@@ -4943,6 +4943,13 @@ export const av1ToRgbaRegion = (
   ) {
     throw invalidInput('AV1 RGBA output region is invalid')
   }
+  const ycgco = color.matrixCoefficients === 8
+  if (
+    ycgco &&
+    (!color.fullRange || sequence.chromaSubsampling !== '444' || sequence.bitDepth !== 8 || toneMap)
+  ) {
+    throw unsupportedOperation('AV1 YCgCo requires full-range 8-bit 4:4:4 SDR samples')
+  }
   const output = new Uint8Array(region.width * region.height * 4)
   const sampleMaximum = 2 ** sequence.bitDepth - 1
   const sampleMidpoint = 1 << (sequence.bitDepth - 1)
@@ -5048,15 +5055,7 @@ export const av1ToRgbaRegion = (
     }
     return output
   }
-  if (color.matrixCoefficients === 8) {
-    if (
-      !color.fullRange ||
-      sequence.chromaSubsampling !== '444' ||
-      sequence.bitDepth !== 8 ||
-      toneMap
-    ) {
-      throw unsupportedOperation('AV1 YCgCo requires full-range 8-bit 4:4:4 SDR samples')
-    }
+  if (ycgco) {
     const sample = (plane: Av1SampleArray, stride: number, origin: number, x: number, y: number) =>
       scaleDenominator === 1
         ? (plane[(y - origin) * stride + x] ?? 0)

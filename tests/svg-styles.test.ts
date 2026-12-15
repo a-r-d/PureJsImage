@@ -91,3 +91,14 @@ it('bounds styles across blocks, selector lists and individual declarations', ()
   ])
     expect(() => image(source)).toThrowError(expect.objectContaining({ code: 'LIMIT_EXCEEDED' }))
 })
+
+it('resolves inherited presentation attributes, root selectors and currentColor on stops', () => {
+  const data=image(`<style>svg:first-child {color:red} * {stroke:none}</style>
+    <linearGradient id="g"><stop id="origin" stop-color="currentColor"/></linearGradient>
+    <rect width="1" height="1" fill="url(#g)"/>
+    <g fill="blue"><rect x="1" width="1" height="1" fill="inherit"/></g>
+    <rect x="2" width="1" height="1" style="fill:rgb(0,
+    255, 0)"/>
+    <rect x="3" width="1" height="1" color="currentColor" fill="currentColor"/>`)
+  expect([...data]).toEqual([255,0,0,255,0,0,255,255,0,255,0,255,255,0,0,255])
+})

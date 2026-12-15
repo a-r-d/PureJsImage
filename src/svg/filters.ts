@@ -228,6 +228,10 @@ export function applySvgFilter(
   const pixels = width * height
   budget.spend(pixels)
   const bounds = region(filter, data, width, height, matrix)
+  // Isolate the source too, or a shift or blur can bring pixels from outside
+  // the requested filter region back into the result.
+  if (bounds.x0 || bounds.y0 || bounds.x1 !== width || bounds.y1 !== height)
+    clip(data, width, bounds)
   const [a, b, c, d] = matrix
   let scratch: Uint8Array | undefined
   let previous = 'SourceGraphic'

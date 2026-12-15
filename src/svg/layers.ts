@@ -1,6 +1,6 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { WorkBudget } from '../text/outlines.ts'
-import { contours, length, type Matrix, transform } from './geometry.ts'
+import { contours, length, type Matrix, scalar, transform } from './geometry.ts'
 import type { SvgElement } from './markup.ts'
 import type { PathBudget } from './path.ts'
 import { coverage, type SvgClip } from './raster.ts'
@@ -73,7 +73,7 @@ export function applyMask(
   node: SvgElement,
   width: number,
   height: number,
-  matrix: Matrix,
+  { matrix, viewportWidth, viewportHeight }: { matrix: Matrix; viewportWidth: number; viewportHeight: number },
   budget: WorkBudget,
   vertices: PathBudget,
 ) {
@@ -86,12 +86,21 @@ export function applyMask(
   const units = attrs.get('maskUnits') ?? 'objectBoundingBox'
   if (units !== 'objectBoundingBox' && units !== 'userSpaceOnUse')
     throw unsupportedOperation('Unsupported SVG mask units')
-  if (['x', 'y', 'width', 'height'].some((key) => attrs.has(key))) {
-    if (units !== 'userSpaceOnUse' || !attrs.has('width') || !attrs.has('height'))
-      throw unsupportedOperation('Specify mask width and height in user space')
-    if (length(attrs.get('width')) < 0 || length(attrs.get('height')) < 0)
-      throw invalidInput('Invalid SVG mask region')
-    const paths = contours({ ...node, name: 'rect' }, matrix, vertices)
+  if (units === 'objectBoundingBox' && ['x', 'y', 'width', 'height'].some((key) => attrs.has(key)))
+    throw unsupportedOperation('Specify mask regions in user space')
+  if (units === 'userSpaceOnUse') {
+    const region = new Map<string, string>()
+    for (const key of ['x', 'y', 'width', 'height']) {
+      const value = attrs.get(key)
+      const size = key === 'width' || key === 'height'
+      const extent = key === 'x' || key === 'width' ? viewportWidth : viewportHeight
+      const n = value?.endsWith('%')
+        ? (scalar(value.slice(0, -1)) * extent) / 100
+        : length(value, extent * (size ? 1.2 : -0.1))
+      if (size && n < 0) throw invalidInput('Invalid SVG mask region')
+      region.set(key, String(n))
+    }
+    const paths = contours({ ...node, name: 'rect', attrs: region }, matrix, vertices)
     const clip = coverage(paths, width, height, budget)
     if (!clip) {
       layer.fill(0)
@@ -117,12 +126,12 @@ export function layerBudget(bytes: number, maxDecodedBytes: number, budget: Work
   const maximum = Math.min(64 * 1024 * 1024, maxDecodedBytes - bytes)
   let live = 0
   return {
-    reserve() {
+    reserve(bytes: number) {
       live += bytes
       if (live > maximum) throw limitExceeded('SVG layer allocation limit exceeded')
       budget.spend(bytes / 4)
     },
-    release() {
+    release(bytes: number) {
       live -= bytes
     },
   }

@@ -51,7 +51,10 @@ it('uses the first available glyph for measuring, wrapping and painting across f
   const glyph = (id: number, x: number, advance: number) =>
     `char id=${id} x=${x} y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=${advance} page=0\n`
   const primary = loadBitmapFont(header + glyph(65, 0, 1) + glyph(63, 1, 4), [page])
-  const fallback = loadBitmapFont(header + glyph(65, 1, 3) + glyph(937, 1, 2), [page])
+  const fallback = loadBitmapFont(
+    header + glyph(65, 1, 3) + glyph(937, 1, 2) + 'kerning first=65 second=937 amount=-1',
+    [page],
+  )
   const list = [primary, fallback]
   const font = fontStack(list)
   list.reverse()
@@ -64,6 +67,38 @@ it('uses the first available glyph for measuring, wrapping and painting across f
   expect(() => fontStack([])).toThrow()
   expect(() => fontStack(Array.from({ length: 17 }, () => primary))).toThrow()
   expect(() => fontStack([font, primary])).toThrow()
+})
+
+const singlePixel = {
+  format: 'gray8',
+  width: 1,
+  height: 1,
+  stride: 1,
+  alpha: 'none',
+  data: Uint8Array.of(255),
+} as const
+
+it('adds no letter spacing after an unavailable bitmap glyph', async () => {
+  const font = loadBitmapFont(
+    'info size=1\ncommon lineHeight=1 base=1 pages=1\n' +
+      'char id=65 x=0 y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=1 page=0',
+    [singlePixel],
+  )
+  const style = { font, size: 1, left: 0, top: 0, letterSpacing: 1, maxWidth: 1 }
+  expect(measureText('ΩA', style)).toEqual(measureText('A', style))
+  expect((await canvas.text('ΩA', style).toRaw()).data[3]).toBe(255)
+})
+
+it('keeps a kerned pair that fits exactly on one line at fractional scale', () => {
+  const font = loadBitmapFont(
+    'info size=11\ncommon lineHeight=11 base=11 pages=1\n' +
+      'char id=65 x=0 y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=6 page=0\n' +
+      'kerning first=65 second=65 amount=-1',
+    [singlePixel],
+  )
+  const style = { font, size: 13 }
+  expect(measureText('AA', style).width).toBe(13)
+  expect(measureText('AA', { ...style, maxWidth: 13 }).lineCount).toBe(1)
 })
 
 it('shares letter spacing across wrapping and rendering, and clips colored strokes and shadows', async () => {

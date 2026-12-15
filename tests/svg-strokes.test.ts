@@ -96,3 +96,21 @@ it('bounds dash subdivision and rejects malformed or unsupported stroke attribut
       rasterizeSvg(svg(`<path d="M4 4H44" stroke-dasharray="${pattern}"/>`)),
     ).toThrowError(expect.objectContaining({ code: 'LIMIT_EXCEEDED' }))
 })
+
+it.each([
+  '<rect x="3" y="3" width="18" height="18" rx="3"/>',
+  '<rect x="3" y="3" width="18" height="18" rx="9" ry="3"/>',
+  '<rect x="3" y="3" width="18" height="18" rx="3" ry="9"/>',
+  '<rect x="3" y="3" width="18" height="18" rx="9"/>',
+  '<circle cx="12" cy="12" r="9"/>',
+  '<ellipse cx="12" cy="12" rx="9" ry="7"/>',
+  '<path d="M6 12Z M12 12Z M18 12Z M21 16" stroke-linecap="round" stroke-dasharray="none"/>',
+])('starts dashes and zero-length subpaths at the SVG start point for %s', async (shape) => {
+  const input = `<svg width="24" height="24" fill="none" stroke="black" stroke-width="2" stroke-dasharray="5 3">${shape}</svg>`
+  const expected = await sharp(Buffer.from(input)).ensureAlpha().raw().toBuffer()
+  const { data } = rasterizeSvg(input)
+  let maximum = 0
+  for (let i = 3; i < data.length; i += 4)
+    maximum = Math.max(maximum, Math.abs(Number(data[i]) - expected.readUInt8(i)))
+  expect(maximum).toBeLessThanOrEqual(32)
+})

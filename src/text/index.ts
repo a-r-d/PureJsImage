@@ -102,8 +102,7 @@ function layout(text: string, primary: FontSource, fonts: readonly FontSource[],
           space = end
           widthBeforeSpace = width
         }
-        const advance =
-          glyph.source.face.advance(glyph.id) * glyph.scale + spacing(previous, glyph, style)
+        const advance = spacing(previous, glyph, style, glyph.source.face.advance(glyph.id))
         if (end > start && width + advance > maxWidth) {
           if (space > start) {
             end = space
@@ -129,12 +128,11 @@ function layout(text: string, primary: FontSource, fonts: readonly FontSource[],
   return { lines, scale, lineHeight, boxHeight, boxWidth, widest }
 }
 
-function spacing(previous: Glyph | undefined, glyph: Glyph, style: Style): number {
-  if (!previous) return 0
-  return (
-    style.letterSpacing +
-    (previous.source === glyph.source ? glyph.source.kern(previous.id, glyph.id) * glyph.scale : 0)
-  )
+function spacing(previous: Glyph | undefined, glyph: Glyph, style: Style, advance = 0): number {
+  if (!previous || previous.id < 0) return advance * glyph.scale
+  const kern = previous.source === glyph.source ? glyph.source.kern(previous.id, glyph.id) : 0
+  // Scale the combined font units once so rounding cannot push an exact fit onto a new line.
+  return (advance + kern) * glyph.scale + style.letterSpacing
 }
 
 const anchor = (space: number, gravity: string, start: string, end: string) =>

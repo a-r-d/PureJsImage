@@ -93,9 +93,11 @@ export function transform(parent: Matrix, value?: string): Matrix {
       const slope = Math.tan((angle * Math.PI) / 180)
       next = match[1] === 'skewX' ? [1, 0, slope, 1, 0, 0] : [1, slope, 0, 1, 0, 0]
     } else if (match[1] === 'rotate' && (parts.length === 1 || parts.length === 3)) {
-      const angle = ((x % 360) * Math.PI) / 180,
-        c = Math.cos(angle),
-        s = Math.sin(angle)
+      const degrees = x % 360
+      const angle = (degrees * Math.PI) / 180
+      // Keep whole-pixel displacements exact through quarter-turn transforms.
+      const c = degrees % 90 === 0 ? Math.round(Math.cos(angle)) : Math.cos(angle)
+      const s = degrees % 90 === 0 ? Math.round(Math.sin(angle)) : Math.sin(angle)
       next = [c, s, -s, c, y - c * y + s * z, z - s * y - c * z]
     } else throw unsupportedOperation('Unsupported SVG transform')
     result = product(result, next)
@@ -130,7 +132,8 @@ function points(tag: Tag, scale: number, budget: PathBudget): PathPoint[][] {
     if (w < 0 || h < 0) throw invalidInput('Negative SVG rectangle size')
     if (rx < 0 || ry < 0) throw invalidInput('Negative SVG corner radius')
     if (!w || !h) return []
-    if (rx && ry) return corners(x + rx, y + ry, x + (w - rx), y + (h - ry), rx, ry, scale, budget)
+    if (rx && ry)
+      return corners('top', x + rx, y + ry, x + (w - rx), y + (h - ry), rx, ry, scale, budget)
     budget.remaining -= 4
     return [
       [
@@ -156,12 +159,13 @@ function points(tag: Tag, scale: number, budget: PathBudget): PathPoint[][] {
   const ry = length(attrs.get('ry'), rx)
   if (rx < 0 || ry < 0) throw invalidInput('Negative SVG radius')
   if (!rx || !ry) return []
-  return corners(cx, cy, cx, cy, rx, ry, scale, budget)
+  return corners('right', cx, cy, cx, cy, rx, ry, scale, budget)
 }
 
 // Four quarter ellipses with straight edges between their tangent points.
 // Coincident centers give a complete ellipse, with no repeated vertices.
 function corners(
+  start: 'top' | 'right',
   left: number,
   top: number,
   right: number,
@@ -175,13 +179,16 @@ function corners(
   const count = steps * 4 + (left === right ? 0 : 2) + (top === bottom ? 0 : 2)
   if (count > budget.remaining) throw limitExceeded('SVG vertex limit exceeded')
   budget.remaining -= count
-  const contour: PathPoint[] = []
-  for (let quarter = 0; quarter < 4; quarter++) {
+  // Dashes start at the top-left tangent of a rect, even when both radii
+  // are maximal. Circles and ellipses start at their rightmost point.
+  const contour = [start === 'top' ? { x: left, y: top - ry } : { x: right + rx, y: bottom }]
+  for (let corner = 0; corner < 4; corner++) {
+    const quarter = start === 'top' ? (corner + 3) % 4 : corner
     const cx = quarter === 0 || quarter === 3 ? right : left
     const cy = quarter < 2 ? bottom : top
-    const straight = quarter % 2 === 0 ? left !== right : top !== bottom
-    const end = steps + (straight ? 1 : 0)
-    for (let i = 0; i < end; i++) {
+    const straight = quarter % 2 === 0 ? top !== bottom : left !== right
+    const end = corner === 3 ? steps - 1 : steps
+    for (let i = straight ? 0 : 1; i <= end; i++) {
       const angle = ((quarter * steps + i) * Math.PI) / (2 * steps)
       contour.push({ x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle) })
     }

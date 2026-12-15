@@ -50,6 +50,8 @@ can read the input again. Keep borrowed bytes unchanged until both renders finis
 
 For grayscale with the same channel weights and intact alpha, use three
 identical rows of `[0.299, 0.587, 0.114]`. A 3 × 3 matrix preserves alpha.
+PureJsImage rounds half values up in a 3 × 3 matrix. ImageScript rounds
+them to the nearest even integer. The difference can be one channel level.
 A 4 × 5 matrix uses straight RGBA8 values and adds 255 times the last
 column to each output channel. For example, this filter inverts red and
 halves opacity.
@@ -115,7 +117,9 @@ const image = images.fromRaw(badge.data, { ...badge, ownership: 'borrow' })
   align, crop or stretch its viewBox.
 - Reference local shapes, groups or symbols with `href` or `xlink:href`.
   A symbol with a `viewBox` scales uniformly to fit its viewport and stays
-  centered by default. Definitions may follow the shapes that use them.
+  centered by default. Omitted dimensions use the enclosing viewport.
+  Without a viewBox, the symbol keeps its own coordinates. Its viewport
+  still clips the drawing. Definitions may follow the shapes that use them.
 - Set presentation attributes, inline styles or local CSS rules. Match a tag,
   class, ID or a combination, with an optional direct parent and `:first-child`.
   Styles are limited to 65,536 characters and 256 selectors. Scripts, remote
@@ -127,16 +131,19 @@ const image = images.fromRaw(badge.data, { ...badge, ownership: 'borrow' })
   Put a second clip on a nested group to keep only the overlap. Mask contents
   also use user coordinates. Masks use luminance times alpha by default.
   Set `mask-type="alpha"` for alpha alone. For an explicit region, use
-  `maskUnits="userSpaceOnUse"` with numeric width and height.
+  `maskUnits="userSpaceOnUse"` with numbers or percentages of the viewport.
+  Set `x="0" y="0"` to start at the origin. The defaults are both -10%.
 - Chain up to 16 `feGaussianBlur`, `feOffset` or `feDropShadow` operations.
   Each reads the preceding result. Blur requires axis-aligned coordinates and
   a standard deviation of at most 32 output pixels. Offsets must land on whole
-  pixels. The default region uses visible alpha bounds with 10% padding.
+  pixels. The region clips both the input and each result. The default
+  region uses visible alpha bounds with 10% padding.
   For a precise region, use `filterUnits="userSpaceOnUse"` with numeric
   `x`, `y`, `width` and `height` under positive axis-aligned scaling.
 - Keep the input under 1 MiB. The renderer allocates a full RGBA8 canvas and
   coverage masks. Temporary RGBA layers for group effects, masks and filters
   can use up to 64 MiB combined. They also count toward `maxDecodedBytes`.
+  Each symbol needs a layer only as large as its visible viewport.
   Complex scenes can hit the work limit before the size limit.
 
 ## Choose fonts for text

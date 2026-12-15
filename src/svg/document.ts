@@ -1,7 +1,7 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { readGradient } from './gradients.ts'
 import { type SvgElement, SvgReader } from './markup.ts'
-import { SvgStyles } from './styles.ts'
+import { inherited, SvgStyles } from './styles.ts'
 
 const shapes = new Map([
   ['rect', ['x', 'y', 'width', 'height', 'rx', 'ry']],
@@ -32,6 +32,7 @@ const common = new Set([
   'fill-opacity',
   'fill-rule',
   'font-size',
+  'color-interpolation-filters',
   'stroke',
   'stroke-width',
   'stroke-opacity',
@@ -94,11 +95,36 @@ export function readSvg(source: string) {
     for (const child of node.children) styles(child)
   }
   styles(tree)
+  // Paint servers inherit from their definition, independently of the
+  // element referencing them. A use instance inherits from its caller.
+  const ancestors: ReadonlyMap<string, string>[] = []
+  function inheritedValue(key: string) {
+    for (let i = ancestors.length - 1; i >= 0; i--) {
+      const value = ancestors[i]?.get(key)
+      if (value !== undefined) return value
+    }
+  }
   function resolve(raw: SvgElement, parent?: SvgElement, first?: boolean): SvgElement {
     const { name } = raw
     if (parent && name === 'svg') throw unsupportedOperation('Nested SVG is unsupported')
     const tag = css.apply(raw, parent, first)
     const { attrs } = tag
+    if (name === 'mask') {
+      for (const key of inherited) {
+        if (attrs.has(key) || !common.has(key)) continue
+        const value = inheritedValue(key)
+        if (value !== undefined) attrs.set(key, value)
+      }
+    }
+    if (name === 'stop' || name === 'feDropShadow') {
+      const key = name === 'stop' ? 'stop-color' : 'flood-color'
+      if (attrs.get(key) === 'currentColor')
+        attrs.set(key, attrs.get('color') ?? inheritedValue('color') ?? 'black')
+    }
+    if (name === 'filter' && !attrs.has('color-interpolation-filters')) {
+      const space = inheritedValue('color-interpolation-filters')
+      if (space) attrs.set('color-interpolation-filters', space)
+    }
     const allowed = elements.get(name)
     const id = attrs.get('id')
     if (servers.has(name) && !id) throw unsupportedOperation('Expected a local SVG definition id')
@@ -137,7 +163,16 @@ export function readSvg(source: string) {
     ) {
       throw unsupportedOperation(`Unsupported SVG element: ${name}`)
     }
+    ancestors.push(attrs)
     const children = raw.children.map((child, index) => resolve(child, raw, index === 0))
+    ancestors.pop()
+    // Universal selectors can match gradient and filter definitions, where
+    // shape paint properties do not participate in rendering.
+    if (!allowed) {
+      for (const key of inherited)
+        if (key !== 'color-interpolation-filters' || !(name === 'filter' || name.startsWith('fe')))
+          attrs.delete(key)
+    }
     const node = { ...tag, text: raw.text, children }
     if (id !== undefined) {
       if (!/^[\w.-]+$/.test(id) || ids.has(id))
@@ -149,6 +184,6 @@ export function readSvg(source: string) {
     }
     return node
   }
-  const root = resolve(tree)
+  const root = resolve(tree, undefined, true)
   return { root, ids, gradients }
 }

@@ -154,7 +154,8 @@ export function strokeContours(
   for (let k = 0; k < paths.length; k++) {
     const points = paths[k]
     const origin = points?.[0]
-    if (!points || !origin || points.length < 2) continue
+    // A moveto alone has no stroke, but a following close creates a zero-length segment.
+    if (!points || !origin || (points.length === 1 && !closed?.has(k))) continue
     const loop = !closed || closed.has(k)
     let index = startIndex,
       remaining = initial
