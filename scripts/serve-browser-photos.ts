@@ -6,7 +6,7 @@ import { buildBrowserBundles } from './browser-bundles.ts'
 // Both photo specs use an empty document and one bundle. No site or downloaded fixtures.
 const outdir = resolve('benchmark/.tmp/browser-photos')
 await mkdir(outdir, { recursive: true })
-await buildBrowserBundles(outdir, { 'jpegxl-pipeline': 'browser-tests/jpegxl-pipeline-harness.ts' })
+await buildBrowserBundles(outdir, { 'jpegxl-pipeline': 'tests/helpers/jpegxl-cone-selection.ts' })
 const bundle = await readFile(resolve(outdir, 'jpegxl-pipeline.js'))
 createServer((request, response) => {
   response.setHeader('cache-control', 'no-store')
