@@ -99,6 +99,7 @@ export const heifSequence = ({
   plays = 1,
   withPoster = false,
   thumbnail = false,
+  icc,
 }: {
   prediction?: Exclude<keyof typeof pictures, 'independent'>
   chainLength?: number
@@ -108,6 +109,7 @@ export const heifSequence = ({
   plays?: number
   withPoster?: boolean
   thumbnail?: boolean
+  icc?: Uint8Array
 } = {}): Buffer => {
   const burst = prediction === 'burst'
   const chained = prediction === 'chain' || burst
@@ -137,6 +139,7 @@ export const heifSequence = ({
   const entry = box(
     'hvc1',
     visual,
+    ...(icc ? [box('colr', 'prof', Buffer.from(icc))] : []),
     box('hvcC', chained ? chainConfiguration : configuration),
     box('ccst', 0, prediction ? 0x04000000 : 0),
   )
@@ -203,4 +206,40 @@ export const heifSequence = ({
       ? [poster(mediaOffset + samples[0].length, false)]
       : []
   return Buffer.concat([ftyp, mdat, ...meta, moov])
+}
+
+// Two RGB8 pixels in the master and one red pixel in its preview.
+export const heifUncompressedPreview = (): Buffer => {
+  const ftyp = box('ftyp', 'mif1', 0, 'mif1')
+  const offset = ftyp.length + 8
+  const mdat = box('mdat', Buffer.from([0, 0, 0, 0, 0, 0, 255, 0, 0]))
+  const item = (id: number) => box('infe', 2 << 24, id << 16, 'unci', 'RGB\0')
+  const locations = [1, 2].flatMap((id) => [
+    id << 16,
+    Buffer.from([0, 1]),
+    id === 1 ? offset : offset + 6,
+    id === 1 ? 6 : 3,
+  ])
+  const components = Buffer.from([0, 0, 7, 0, 0, 0, 1, 7, 0, 0, 0, 2, 7, 0, 0])
+  const meta = box(
+    'meta',
+    0,
+    box('hdlr', 0, 0, 'pict', 0, 0, 0, 'Images\0'),
+    box('pitm', 0, Buffer.from([0, 1])),
+    box('iinf', 0, Buffer.from([0, 2]), item(1), item(2)),
+    box('iloc', 0, 0x44000002, ...locations),
+    box('iref', 0, box('thmb', Buffer.from([0, 2, 0, 1, 0, 1]))),
+    box(
+      'iprp',
+      box(
+        'ipco',
+        box('ispe', 0, 2, 1),
+        box('ispe', 0, 1, 1),
+        box('cmpd', 3, Buffer.from([0, 4, 0, 5, 0, 6])),
+        box('uncC', 0, 0, 3, components, 0x10000, 0, 0, 0, 0, 0),
+      ),
+      box('ipma', 0, 2, Buffer.from([0, 1, 3, 1, 3, 4, 0, 2, 3, 2, 3, 4])),
+    ),
+  )
+  return Buffer.concat([ftyp, mdat, meta])
 }

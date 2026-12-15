@@ -1,4 +1,6 @@
+import { Writable } from 'node:stream'
 import { describe, expect, it } from 'vitest'
+import { nodeSink } from '../src/node-streams.ts'
 import {
   encodeSer,
   formatSerTimestamp,
@@ -10,6 +12,7 @@ import {
   writeSer,
 } from '../src/scientific/astronomy/ser.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
+import { webSink } from '../src/streams.ts'
 
 const epoch = 621355968000000000n
 const sequence: SerWriteOptions = {
@@ -148,6 +151,60 @@ describe('astronomical SER', () => {
     await expect(encodeSer({ ...sequence, timestamps: [] })).rejects.toThrow(/timestamps/)
     await expect(encodeSer({ ...sequence, observer: 'é' })).rejects.toThrow(/ASCII/)
     await expect(encodeSer({ ...sequence, maxOutputBytes: 217 })).rejects.toThrow(/maxOutputBytes/)
+  })
+
+  it('aborts the sink if a frame iterator cancels while finishing', async () => {
+    const controller = new AbortController()
+    const frames = async function* () {
+      yield* sequence.frames
+      controller.abort()
+    }
+    const sink = new Uint8ArraySink()
+    const { width, height, frameCount, pixelDepth, layout } = sequence
+    await expect(
+      writeSer(
+        {
+          width,
+          height,
+          frameCount,
+          pixelDepth,
+          layout,
+          frames: frames(),
+          signal: controller.signal,
+        },
+        sink,
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(sink.toUint8Array()).toHaveLength(0)
+  })
+
+  it('cancels a blocked SER header write and releases the stream', async () => {
+    const web = new AbortController()
+    const stream = new WritableStream<Uint8Array>({
+      write() {
+        web.abort()
+        return new Promise<void>(() => {})
+      },
+    })
+    await expect(
+      writeSer({ ...sequence, signal: web.signal }, webSink(stream)),
+    ).rejects.toMatchObject({
+      name: 'AbortError',
+    })
+    expect(stream.locked).toBe(false)
+
+    const node = new AbortController()
+    const writable = new Writable({
+      write() {
+        node.abort()
+      },
+    })
+    await expect(
+      writeSer({ ...sequence, signal: node.signal }, nodeSink(writable)),
+    ).rejects.toMatchObject({
+      name: 'AbortError',
+    })
+    expect(writable.destroyed).toBe(true)
   })
 
   it('ranks sharpness, estimates integer translations and masks uncovered edges', async () => {

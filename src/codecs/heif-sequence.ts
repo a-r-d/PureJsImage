@@ -23,10 +23,16 @@ export interface HeifTrack {
   readonly playback: Playback | undefined
 }
 
-const required = (boxes: readonly IsobmffBox[], type: string): IsobmffBox => {
+const optional = (boxes: readonly IsobmffBox[], type: string): IsobmffBox | undefined => {
   const matches = boxes.filter((box) => box.type === type)
-  if (matches.length !== 1 || !matches[0]) throw invalidInput(`HEIF track requires one ${type} box`)
+  if (matches.length > 1) throw invalidInput(`HEIF track has duplicate ${type} boxes`)
   return matches[0]
+}
+
+const required = (boxes: readonly IsobmffBox[], type: string): IsobmffBox => {
+  const box = optional(boxes, type)
+  if (!box) throw invalidInput(`HEIF track requires one ${type} box`)
+  return box
 }
 
 const children = (reader: IsobmffReader, box: IsobmffBox) => reader.boxes(box.contentStart, box.end)
@@ -82,13 +88,13 @@ const pictureTrack = async (
   const duration = unknownDuration
     ? Infinity
     : readSizedInteger(header, durationOffset, durationSize, 'HEIF tkhd')
-  const reference = boxes.find((box) => box.type === 'tref')
+  const reference = optional(boxes, 'tref')
   let thumbnailOf: number | undefined
   if (reference) {
     const refs = await children(reader, reference)
     if (refs.some((box) => box.type === 'auxl'))
       throw unsupportedOperation('HEIF auxiliary sequence tracks are unsupported')
-    const thumbnail = refs.find((box) => box.type === 'thmb')
+    const thumbnail = optional(refs, 'thmb')
     if (thumbnail) {
       const payload = await reader.payload(thumbnail, 4)
       if (payload.length !== 4) throw invalidInput('Invalid HEIF thumbnail track reference')
@@ -111,9 +117,8 @@ const presentationOrder = async (
   boxes: readonly IsobmffBox[],
   { durations }: IsobmffSampleTable,
 ): Promise<PresentationSample[]> => {
-  const offsets = boxes.some((box) => box.type === 'ctts')
-    ? await reader.payload(required(boxes, 'ctts'), 8 + 8 * durations.length)
-    : undefined
+  const ctts = optional(boxes, 'ctts')
+  const offsets = ctts ? await reader.payload(ctts, 8 + 8 * durations.length) : undefined
   let signed = false
   if (offsets) {
     const { version, flags } = parseFullBox(offsets, 'ctts', 'HEIF')
@@ -177,7 +182,7 @@ const playbackPlan = async (
   scale: number,
 ): Promise<Playback | undefined> => {
   const frameCount = presentation.length
-  const edits = track.boxes.find((box) => box.type === 'edts')
+  const edits = optional(track.boxes, 'edts')
   if (!edits) return { plays: 1, frameCount }
   const data = await reader.payload(required(await children(reader, edits), 'elst'))
   const { version, flags } = parseFullBox(data, 'elst', 'HEIF')

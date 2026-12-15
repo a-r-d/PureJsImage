@@ -846,6 +846,19 @@ const firstProperty = <Type extends Property['type']>(
   )
 }
 
+// ICC describes the RGB profile. A separate NCLX property still supplies the
+// matrix and range for converting coded samples, regardless of association order.
+const itemColor = (properties: readonly Property[]) => {
+  let profile: Extract<Property, { type: 'colr' }> | undefined
+  let color: Extract<Property, { type: 'colr' }> | undefined
+  for (const property of properties) {
+    if (property.type !== 'colr') continue
+    if (property.nclx) color ??= property
+    else profile ??= property
+  }
+  return profile && color?.nclx ? { ...profile, nclx: color.nclx } : (profile ?? color)
+}
+
 const oneProperty = <Type extends Property['type']>(
   properties: readonly Property[],
   type: Type,
@@ -1264,11 +1277,10 @@ const inspectGainMap = async (
     const alternateColors = propertiesFor(meta, toneMapItemId).flatMap((property) =>
       property.type === 'colr' && property.nclx ? [property.nclx] : [],
     )
-    if (alternateColors.length !== 1) {
+    const alternateColor = alternateColors[0]
+    if (!alternateColor || alternateColors.length !== 1) {
       throw unsupportedOperation('AVIF gain-map alternate NCLX color signaling is required')
     }
-    const alternateColor = alternateColors[0]
-    if (!alternateColor) throw invalidInput('AVIF gain-map alternate color is missing')
     let grid: AvifGainMapGridInspection | undefined
     if (gainMapItemType === 'grid') {
       const gridProperties = propertiesFor(meta, gainMapItemId)
@@ -1287,7 +1299,7 @@ const inspectGainMap = async (
       ) {
         throw invalidInput('AVIF gain-map grid tile layout is invalid')
       }
-      const gridNclx = firstProperty(gridProperties, 'colr')?.nclx
+      const gridNclx = itemColor(gridProperties)?.nclx
       grid = {
         description,
         itemIds,
@@ -1401,7 +1413,7 @@ export const inspectAvifBitstreams = async (
     primaryDimensions,
     oneProperty(primaryProperties, 'clap')?.aperture,
   )
-  const colorProperty = firstProperty(primaryProperties, 'colr')
+  const colorProperty = itemColor(primaryProperties)
   const nclx = colorProperty?.nclx
   const colorTransform = colorProperty?.colorTransform ?? nclxSrgbTransform(nclx)
 
@@ -1533,7 +1545,7 @@ export const inspectAvifBitstreams = async (
     const data = await readItemPayload(source, meta, itemId, { retainedBytes })
     retainedBytes += data.byteLength
     const stream = inspectAv1Bitstream(data)
-    const itemNclx = firstProperty(itemProperties, 'colr')?.nclx
+    const itemNclx = itemColor(itemProperties)?.nclx
     if (
       operatingPointIndex !== undefined &&
       operatingPointIndex >= stream.sequence.operatingPoints.length
@@ -1744,7 +1756,7 @@ export const inspectAvif = async (
   if (pixelInformation && configuration && pixelInformation.bitDepth !== configuration.bitDepth) {
     throw invalidInput('AVIF pixi and av1C bit depths do not match')
   }
-  const color = firstProperty(primaryProperties, 'colr')
+  const color = itemColor(primaryProperties)
   const orientation = orientationFor(primaryProperties)
   const alphaTargets = new Set([primaryItemId, ...relatedItemIds])
   const hasAlpha = meta.references.some(
@@ -1857,7 +1869,7 @@ export const preservedAvifMetadata = async (
   if (primaryItemId === undefined) throw invalidInput('AVIF has no primary item')
   const exif =
     options?.exif === false ? undefined : await preservedAvifExif(source, meta, primaryItemId)
-  const color = tracks?.color.color ?? firstProperty(propertiesFor(meta, primaryItemId), 'colr')
+  const color = tracks?.color.color ?? itemColor(propertiesFor(meta, primaryItemId))
   const icc =
     options?.icc === false || !color?.iccBox
       ? undefined

@@ -73,6 +73,17 @@ it('checks standalone GIF and WebP animation readers at the same boundary', asyn
   await expect(openWebpAnimation(webp, { limits: short })).rejects.toMatchObject(tooLarge)
 })
 
+it('checks the standalone GIF input size before reading frame descriptors', () => {
+  const open = (maxInputBytes: number) => openGifAnimation(gif, { limits: { maxInputBytes } })
+  expect(open(gif.byteLength).frameCount).toBe(12)
+  expect(() => open(gif.byteLength - 1)).toThrow(
+    expect.objectContaining({
+      code: 'LIMIT_EXCEEDED',
+      message: expect.stringContaining('maxInputBytes'),
+    }),
+  )
+})
+
 it('rejects a declared APNG pixel total before pulling any input frames', async () => {
   const frames = vi.fn(function* () {
     yield { data: new Uint8Array(48 * 40 * 4), durationMs: 100 }

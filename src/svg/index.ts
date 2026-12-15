@@ -21,7 +21,7 @@ import {
   viewportMatrix,
 } from './geometry.ts'
 import { paintSvgLabel } from './label.ts'
-import { applyMask, clipLayer, clipPath, evenOdd, layerBudget, MaskBounds } from './layers.ts'
+import { applyMask, clipLayer, clipPath, evenOdd, layerBudget, ObjectBounds } from './layers.ts'
 import type { SvgElement } from './markup.ts'
 import { coverage, createSvgRaster, createSvgWorkBudget, type SvgClip } from './raster.ts'
 import { readStrokeStyle, type StrokeStyle, strokeContours } from './stroke.ts'
@@ -43,7 +43,7 @@ interface Surface {
   height: number
   left: number
   top: number
-  boxes: readonly MaskBounds[]
+  boxes: readonly ObjectBounds[]
 }
 
 interface Style {
@@ -389,13 +389,14 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
       current.matrix = product([1, 0, 0, 1, -frame.left, -frame.top], current.matrix)
     const bytes = width * height * 4
     let surface = target
-    let box: MaskBounds | undefined
+    let box: ObjectBounds | undefined
     if (isolate) {
       layers.reserve(bytes)
       const left = target.left + dx,
         top = target.top + dy
-      if (mask && (mask.attrs.get('maskUnits') ?? 'objectBoundingBox') === 'objectBoundingBox')
-        box = new MaskBounds(current.matrix, left, top)
+      const masked =
+        !!mask && (mask.attrs.get('maskUnits') ?? 'objectBoundingBox') === 'objectBoundingBox'
+      if (masked || (filter && !frame)) box = new ObjectBounds(current.matrix, left, top, masked)
       surface = {
         data: new Uint8Array(bytes),
         width,
@@ -415,15 +416,18 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
         if (!nonPainting.has(child.name)) draw(child, current, surface)
     } else if (name === 'use') drawInstance(node, current, surface)
     else if (name === 'text') {
-      if (surface.boxes.length)
-        throw unsupportedOperation('Specify a user-space SVG mask region for text')
+      for (const bounds of surface.boxes) {
+        if (bounds.masked)
+          throw unsupportedOperation('Specify a user-space SVG mask region for text')
+        bounds.hasText = true
+      }
       label(node, current, surface, isolate ? 1 : alpha, clip)
     } else shape(node, current, surface, isolate ? 1 : alpha, clip)
     if (isolate) {
       if (filter) {
         const scratch = filter.children.some((child) => child.name !== 'feOffset')
         if (scratch) layers.reserve(bytes)
-        applySvgFilter(filter, pixels, width, height, current.matrix, budget)
+        applySvgFilter(filter, pixels, width, height, current.matrix, budget, box)
         if (scratch) layers.release(bytes)
       }
       if (viewport)
@@ -449,7 +453,17 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
           { ...base, matrix, viewportWidth, viewportHeight },
           { ...surface, data: coverage, boxes: [] },
         )
-        applyMask(pixels, coverage, mask, width, height, current, budget, vertices, box)
+        applyMask(
+          pixels,
+          coverage,
+          mask,
+          width,
+          height,
+          current,
+          budget,
+          vertices,
+          box?.masked ? box : undefined,
+        )
         layers.release(bytes)
       }
       budget.spend(width * height)

@@ -137,6 +137,27 @@ it('preserves default and explicit histogram edges and percentile validation', a
   ).rejects.toThrow('percentileMaxSamples')
 })
 
+it.each([2, Number.MAX_SAFE_INTEGER])(
+  'uses valid pixels in a sparse plane with a percentile sample limit of %i',
+  async (maxSamples) => {
+    const { dataset } = fixture([NaN, 2, -1, 8])
+    const result = await measureScientificPlane(dataset, {
+      plane,
+      range: { mode: 'percentile', maxSamples },
+      statistics: { percentiles: [0, 100], percentileMaxSamples: maxSamples },
+    })
+    expect(result).toMatchObject({
+      finiteSamples: 2,
+      sampledValues: 2,
+      range: { min: 2, max: 8 },
+      percentiles: [
+        { percentile: 0, value: 2 },
+        { percentile: 100, value: 8 },
+      ],
+    })
+  },
+)
+
 it('keeps empty statistics for explicit bounds and rejects a range with no valid samples', async () => {
   const { dataset } = fixture([NaN, -1, Infinity, -Infinity])
   const request = { ...statistics, percentiles: [0, 100], histogram: { bins: 2 } }

@@ -95,7 +95,7 @@ export function autoAlignExposure(
         const sky = from.pixelToSky(star.x, star.y)
         const { lon, lat } = convertCelestial(sky.lon, sky.lat, from.frame, to.frame)
         const p = to.skyToPixel(lon, lat)
-        if (p.x >= 0 && p.y >= 0 && p.x < width && p.y < height) predicted.push(p)
+        if (p.x >= -0.5 && p.y >= -0.5 && p.x < width - 0.5 && p.y < height - 0.5) predicted.push(p)
       } catch (error) {
         if (!(error instanceof WcsDomainError)) throw error
       }

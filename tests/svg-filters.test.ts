@@ -1,6 +1,8 @@
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { rasterizeSvg } from '../src/svg/index.ts'
+import { loadFont } from '../src/text/index.ts'
+import { textFontFixture } from './text-font-fixture.ts'
 
 const region = 'filterUnits="userSpaceOnUse" x="0" y="0" width="48" height="32"'
 const red = '<rect x="8" y="8" width="20" height="12" fill="red"/>'
@@ -68,6 +70,67 @@ it('scales displacements, clips output to the filter region and leaves other lay
   const alpha = rasterizeSvg(scene('<feOffset dx="-2" dy="1" in="SourceAlpha"/>')).data
   expect(pixel(alpha, 6, 9)).toEqual([0, 0, 0, 255])
   expect(pixel(alpha, 6, 8)).toEqual([0, 0, 0, 0])
+})
+
+it.each([
+  '<rect x="8" y="8" width="20" height="12" stroke="blue" stroke-width="6" fill="red"/>',
+  '<rect x="-8" y="8" width="20" height="12" fill="red"/>',
+  '<rect x="8" y="8" width="4" height="12" fill="red"/><rect x="18" y="8" width="2" height="12" fill="none"/>',
+  '<line x1="4" y1="6" x2="14" y2="6" stroke="blue" stroke-width="6"/>',
+])('clips object-relative filters to the original geometry of %s', async (body) => {
+  const input = scene('<feOffset/>', body, 'x="0%" y="0%" width="50%" height="100%"')
+  const expected = await sharp(Buffer.from(input)).ensureAlpha().raw().toBuffer()
+  expect(Buffer.from(rasterizeSvg(input).data)).toEqual(expected)
+})
+
+it('transforms object-relative filter regions from the filtered group’s coordinate space', async () => {
+  const input = scene(
+    '<feOffset/>',
+    '<rect x="1" y="2" width="10" height="4" fill="red" stroke="blue" stroke-width="4"/>',
+    'x="0" y="0" width=".5" height="1"',
+  ).replace('<g ', '<g transform="translate(20 5) rotate(90)" ')
+  const expected = await sharp(Buffer.from(input)).ensureAlpha().raw().toBuffer()
+  expect(Buffer.from(rasterizeSvg(input).data)).toEqual(expected)
+})
+
+it('clips rotated filter corners before and between offsets', () => {
+  const render = (nodes: string) =>
+    rasterizeSvg(
+      scene(
+        nodes,
+        '<rect x="-4" y="-4" width="8" height="8" stroke="blue" stroke-width="8"/>',
+        'x="0" y="0" width="1" height="1"',
+      ).replace('<g ', '<g transform="matrix(1 1 -1 1 12 12)" '),
+    ).data
+  const identity = render('<feOffset/>')
+  expect(pixel(identity, 5, 5)[3]).toBe(0)
+  expect(pixel(identity, 15, 15)[3]).toBe(255)
+  expect(render('<feOffset/><feOffset/>')).toEqual(identity)
+  const shifted = render('<feOffset dx="2"/><feOffset dx="-2"/>')
+  expect(pixel(shifted, 15, 15)[3]).toBe(0)
+  expect(pixel(shifted, 12, 12)[3]).toBe(255)
+})
+
+it('discards object-relative filter regions beyond each canvas edge', () => {
+  for (const position of ['x="-3"', 'x="3"', 'y="-3"', 'y="3"']) {
+    const input = scene('<feOffset dx="1"/>', red, position)
+    expect(rasterizeSvg(input).data.some(Boolean)).toBe(false)
+  }
+})
+
+it('keeps a user-space mask independent of a text filter’s painted bounds', () => {
+  const input = `<svg width="48" height="32">
+    <filter id="f"><feOffset/></filter>
+    <mask id="m" maskUnits="userSpaceOnUse" x="8" y="0" width="3" height="32">
+      <rect width="48" height="32" fill="white"/>
+    </mask>
+    <g mask="url(#m)" filter="url(#f)"><text x="8" y="20" font-size="12">A</text></g>
+  </svg>`
+  const options = { font: loadFont(textFontFixture()) }
+  const result = rasterizeSvg(input, options)
+  expect(pixel(result.data, 10, 18)[3]).toBe(255)
+  expect(pixel(result.data, 11, 18)[3]).toBe(0)
+  expect(result).toEqual(rasterizeSvg(input.replace(' filter="url(#f)"', ''), options))
 })
 
 it('rejects unsupported filter graphs, unsafe work sizes, and invalid input', () => {

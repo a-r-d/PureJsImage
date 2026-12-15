@@ -109,6 +109,15 @@ describe('HEALPix', () => {
     expect(() => healpixCone(2 ** 24, 0, 0, 180, { maxPixels: 1 })).toThrow('maxPixels')
     expect(() => healpixCone(1, 0, 0, 180, { signal: AbortSignal.abort() })).toThrow()
   })
+  it('includes the antipodal cell only when the cone reaches it', () => {
+    for (const cell of [0, 3]) {
+      const { lon, lat } = healpixCenter(2, cell)
+      const antipode = healpixIndex(2, lon + 180, -lat)
+      const all = healpixCone(2, lon, lat, 180)
+      expect(new Set(all).size).toBe(healpixCount(2))
+      expect(healpixCone(2, lon, lat, 179.999999)).toEqual(all.filter((id) => id !== antipode))
+    }
+  })
 })
 
 const header = { PIXTYPE: 'HEALPIX', NSIDE: 1, ORDERING: 'NESTED' }

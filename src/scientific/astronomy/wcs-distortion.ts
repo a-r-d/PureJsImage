@@ -42,7 +42,9 @@ const sipPolynomial = (cards: WcsCards, prefix: string): Polynomial => {
       throw invalidInput(`Invalid SIP term ${key}`)
     if (coefficient !== 0) terms.push({ x, y, r: 0, coefficient })
   }
-  return terms
+  // FITS card order does not affect the polynomial. Use the same order for
+  // evaluation and for comparing resolved reprojection grids.
+  return terms.sort((a, b) => a.x - b.x || a.y - b.y)
 }
 
 export const readSip = (cards: WcsCards) => {

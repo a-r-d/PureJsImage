@@ -7,7 +7,7 @@ import {
   validateImageDimensions,
   validateInputSize,
 } from '../../limits.ts'
-import type { ImageSink } from '../../sink.ts'
+import { type ImageSink, sinkSignal } from '../../sink.ts'
 import { BlobSource, type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import { type AstroRegion, validateAstroRegion } from './frame.ts'
 
@@ -339,10 +339,12 @@ async function* chunks(options: SerWriteOptions, plan: ReturnType<typeof writePl
 export const writeSer = async (options: SerWriteOptions, sink: ImageSink): Promise<void> => {
   const plan = writePlan(options)
   try {
+    if (options.signal) sink[sinkSignal]?.(options.signal)
     for await (const bytes of chunks(options, plan)) {
       await sink.write(bytes)
       throwIfAborted(options.signal)
     }
+    throwIfAborted(options.signal)
     await sink.close()
   } catch (error) {
     try {

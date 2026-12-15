@@ -65,17 +65,20 @@ export function clipLayer(data: Uint8Array, width: number, clip: SvgClip, budget
 }
 
 // Object bounding boxes exclude stroke, filters, and clipping. Accumulate the
-// existing contours in the masked element's user space, even for descendants
+// existing contours in the element's user space, even for descendants
 // painted into a translated symbol or filter surface.
-export class MaskBounds {
+export class ObjectBounds {
   readonly matrix: Matrix
+  readonly masked: boolean
+  hasText = false
   left = Infinity
   top = Infinity
   right = -Infinity
   bottom = -Infinity
 
-  constructor([a, b, c, d, e, f]: Matrix, left: number, top: number) {
+  constructor([a, b, c, d, e, f]: Matrix, left: number, top: number, masked: boolean) {
     this.matrix = [a, b, c, d, e + left, f + top]
+    this.masked = masked
   }
 
   include(paths: ReturnType<typeof contours>, left: number, top: number, budget: WorkBudget) {
@@ -111,7 +114,7 @@ export function applyMask(
   }: { matrix: Matrix; viewportWidth: number; viewportHeight: number },
   budget: WorkBudget,
   vertices: PathBudget,
-  box: MaskBounds | undefined,
+  box: ObjectBounds | undefined,
 ) {
   const attrs = node.attrs
   if ((attrs.get('maskContentUnits') ?? 'userSpaceOnUse') !== 'userSpaceOnUse')

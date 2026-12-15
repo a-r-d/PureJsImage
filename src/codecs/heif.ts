@@ -231,7 +231,7 @@ const parseHevcConfiguration = (data: Uint8Array): HevcConfiguration => {
       if (length < 2 || offset + length > data.byteLength) {
         throw invalidInput('HEIF hvcC NAL unit extent is invalid')
       }
-      const nal = parseNalUnit(data.slice(offset, offset + length), 'HEIF hvcC')
+      const nal = parseNalUnit(Uint8Array.from(data.subarray(offset, offset + length)), 'HEIF hvcC')
       const declaredType = arrayHeader & 0x3f
       if (nal.type !== declaredType)
         throw invalidInput('HEIF hvcC NAL type does not match its array')
@@ -413,7 +413,7 @@ const parseProperty = async (reader: IsobmffReader, box: IsobmffBox): Promise<Pr
       return colorProperty(primaries, transferCharacteristics, matrixCoefficients, fullRange)
     }
     if (method === 'prof' || method === 'rICC') {
-      const icc = data.slice(4)
+      const icc = Uint8Array.from(data.subarray(4))
       const description = inspectIccProfile(icc).description
       return {
         type: 'colr',
@@ -485,7 +485,7 @@ const parseProperty = async (reader: IsobmffReader, box: IsobmffBox): Promise<Pr
     return { type: 'cmpd', componentTypes: parseCmpd(await reader.payload(box, 256)) }
   }
   if (box.type === 'uncC') {
-    return { type: 'uncC', data: await reader.payload(box, 4096) }
+    return { type: 'uncC', data: Uint8Array.from(await reader.payload(box, 4096)) }
   }
   if (box.type === 'cmpC') {
     const parsed = parseCmpC(await reader.payload(box, 64))

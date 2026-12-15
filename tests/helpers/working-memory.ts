@@ -41,5 +41,22 @@ export const run = async (data: number[]) => {
     maxWorkingBytes: 6 * 1024 * 1024,
   })
   if (largePlan.workingMemory?.fits !== false) throw new Error('Missing enlarged orientation store')
+  const destination = new Uint8ArraySink()
+  const options = { quality: 80 }
+  Reflect.set(options, 'progressive', 'yes')
+  try {
+    await variants(
+      image,
+      {
+        first: { width: 16, format: 'jpeg', sink: destination },
+        second: { width: 32, format: 'jpeg', options },
+      },
+      { maxBatchBytes: 1 },
+    )
+    throw new Error('Expected invalid JPEG options to be rejected')
+  } catch (error) {
+    if (!(error instanceof ImageError && error.code === 'INVALID_INPUT')) throw error
+  }
+  if (destination.toUint8Array().length) throw new Error('Published an invalid batch')
   return { plan, memory, bytes: Array.from(bytes), enlarged: largePlan.workingMemory }
 }

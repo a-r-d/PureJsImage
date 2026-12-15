@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import {
   avifAnimationAlphaFixture,
@@ -12,6 +13,30 @@ import {
 } from '../src/codecs/avif.ts'
 import { createImageLibrary, defaultImageLimits, MemorySource } from '../src/index.ts'
 import { HostileSource } from './hostile-source.ts'
+
+it('uses the AVIF ICC profile and NCLX matrix in either association order', async () => {
+  const file = await readFile('benchmark/corpus/files/avif/libavif-paris-icc-exif-xmp.avif')
+  const expected = (await sharp(file).metadata()).icc
+  expect(expected?.length).toBeGreaterThan(0)
+  const images = createImageLibrary([avifCodec])
+  const offset = file.indexOf('ipma') + 18
+  expect([...file.subarray(offset, offset + 2)]).toEqual([4, 5])
+  for (const order of [
+    [5, 4],
+    [4, 5],
+  ]) {
+    file.set(order, offset)
+    const source = new HostileSource(file)
+    const image = await images.open(source)
+    expect((await image.metadata()).colorProfile?.kind).toBe('icc')
+    expect((await inspectAvifBitstreams(source)).nclx).toMatchObject({
+      matrixCoefficients: 6,
+      fullRange: true,
+    })
+    const output = await image.crop({ x: 0, y: 0, width: 2, height: 2 }).keepIcc().avif().toBuffer()
+    expect((await sharp(output).metadata()).icc).toEqual(expected)
+  }
+})
 
 it('retains AVIF color across the alpha read when the color item exceeds the read cache', async () => {
   const images = createImageLibrary([avifCodec])

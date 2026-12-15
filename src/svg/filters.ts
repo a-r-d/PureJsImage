@@ -4,7 +4,9 @@ import { parseBackground } from '../pipeline.ts'
 import { decodeSrgbSample, encodeSrgbSample } from '../resize.ts'
 import type { WorkBudget } from '../text/outlines.ts'
 import { type Matrix, scalar } from './geometry.ts'
+import { clipLayer, type ObjectBounds } from './layers.ts'
 import type { SvgElement } from './markup.ts'
+import { coverage, type SvgClip } from './raster.ts'
 
 function attributes(element: SvgElement, names: string[]) {
   for (const [key, value] of element.attrs) {
@@ -59,10 +61,8 @@ export function filterFrame(filter: SvgElement, [a, b, c, d, e, f]: Matrix) {
   return { left, top, width, height }
 }
 
-function region(filter: SvgElement, data: Uint8Array, width: number, height: number) {
-  const { attrs } = filter
-  if (attrs.get('filterUnits') === 'userSpaceOnUse') return { x0: 0, y0: 0, x1: width, y1: height }
-  // The isolated layer supplies the visible bounds before filtering.
+// Text is painted directly into the isolated layer, without shape contours.
+function paintedBounds(data: Uint8Array, width: number, height: number) {
   let x0 = width,
     y0 = height,
     x1 = 0,
@@ -76,23 +76,73 @@ function region(filter: SvgElement, data: Uint8Array, width: number, height: num
       y1 = Math.max(y + 1, y1)
     }
   }
-  const dx = Math.max(0, x1 - x0),
-    dy = Math.max(0, y1 - y0)
-  const left = x0 + dx * fraction(attrs.get('x') ?? '-10%')
-  const top = y0 + dy * fraction(attrs.get('y') ?? '-10%')
+  return { left: x0, top: y0, right: x1, bottom: y1 }
+}
+
+interface FilterRegion {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  clip?: SvgClip
+}
+
+function region(
+  filter: SvgElement,
+  data: Uint8Array,
+  width: number,
+  height: number,
+  matrix: Matrix,
+  box: ObjectBounds | undefined,
+  budget: WorkBudget,
+): FilterRegion {
+  const { attrs } = filter
+  if (attrs.get('filterUnits') === 'userSpaceOnUse') return { x0: 0, y0: 0, x1: width, y1: height }
+  const geometry = box && !box.hasText ? box : undefined
+  const bounds = geometry ?? paintedBounds(data, width, height)
+  const dx = Math.max(0, bounds.right - bounds.left),
+    dy = Math.max(0, bounds.bottom - bounds.top)
+  const left = (dx ? bounds.left : 0) + dx * fraction(attrs.get('x') ?? '-10%')
+  const top = (dy ? bounds.top : 0) + dy * fraction(attrs.get('y') ?? '-10%')
   const w = dx * fraction(attrs.get('width') ?? '120%')
   const h = dy * fraction(attrs.get('height') ?? '120%')
   if (w < 0 || h < 0 || !Number.isFinite(left + w) || !Number.isFinite(top + h))
     throw invalidInput('Invalid SVG filter region')
+  if (!w || !h) return { x0: 0, y0: 0, x1: 0, y1: 0 }
+  // Resolve fractions in user space first, then map the rectangle to the
+  // filter surface. Either axis may be reversed or rotated into the other.
+  const [a, b, c, d, e, f]: Matrix = geometry ? matrix : [1, 0, 0, 1, 0, 0]
+  const x = a * left + c * top + e,
+    y = b * left + d * top + f
+  if ((a && c) || (b && d)) {
+    const corners = [
+      { x, y },
+      { x: x + a * w, y: y + b * w },
+      { x: x + a * w + c * h, y: y + b * w + d * h },
+      { x: x + c * h, y: y + d * h },
+    ]
+    const clip = coverage([corners], width, height, budget)
+    if (!clip) return { x0: 0, y0: 0, x1: 0, y1: 0 }
+    // Use a hard pixel clip for every primitive. Reapplying partial alpha
+    // would fade the same edge repeatedly, even for identity offsets.
+    budget.spend(clip.mask.length)
+    for (let i = 0; i < clip.mask.length; i++) clip.mask[i] = Number(clip.mask[i]) >= 128 ? 255 : 0
+    return { x0: 0, y0: 0, x1: width, y1: height, clip }
+  }
+  const x0 = x + Math.min(0, a * w) + Math.min(0, c * h)
+  const y0 = y + Math.min(0, b * w) + Math.min(0, d * h)
+  const x1 = x + Math.max(0, a * w) + Math.max(0, c * h)
+  const y1 = y + Math.max(0, b * w) + Math.max(0, d * h)
+  if (![x0, y0, x1, y1].every(Number.isFinite)) throw invalidInput('Invalid SVG filter region')
   return {
-    x0: Math.max(0, Math.floor(left)),
-    y0: Math.max(0, Math.floor(top)),
-    x1: w ? Math.min(width, Math.ceil(left + w)) : 0,
-    y1: h ? Math.min(height, Math.ceil(top + h)) : 0,
+    x0: Math.max(0, Math.floor(snapPixel(x0))),
+    y0: Math.max(0, Math.floor(snapPixel(y0))),
+    x1: Math.min(width, Math.ceil(snapPixel(x1))),
+    y1: Math.min(height, Math.ceil(snapPixel(y1))),
   }
 }
 
-function clip(data: Uint8Array, width: number, { x0, y0, x1, y1 }: ReturnType<typeof region>) {
+function clip(data: Uint8Array, width: number, { x0, y0, x1, y1 }: FilterRegion) {
   if (x0 >= x1 || y0 >= y1) {
     data.fill(0)
     return
@@ -234,6 +284,7 @@ export function applySvgFilter(
   height: number,
   matrix: Matrix,
   budget: WorkBudget,
+  box: ObjectBounds | undefined,
 ) {
   attributes(filter, ['filterUnits', 'primitiveUnits', 'x', 'y', 'width', 'height'])
   if ((filter.attrs.get('primitiveUnits') ?? 'userSpaceOnUse') !== 'userSpaceOnUse')
@@ -242,10 +293,11 @@ export function applySvgFilter(
   if (filter.children.length > 16) throw limitExceeded('Too many SVG filter primitives')
   const pixels = width * height
   budget.spend(pixels)
-  const bounds = region(filter, data, width, height)
+  const bounds = region(filter, data, width, height, matrix, box, budget)
   // Isolate the source too, or a shift or blur can bring pixels from outside
   // the requested filter region back into the result.
-  if (bounds.x0 || bounds.y0 || bounds.x1 !== width || bounds.y1 !== height)
+  if (bounds.clip) clipLayer(data, width, bounds.clip, budget)
+  else if (bounds.x0 || bounds.y0 || bounds.x1 !== width || bounds.y1 !== height)
     clip(data, width, bounds)
   const [a, b, c, d] = matrix
   let scratch: Uint8Array | undefined
@@ -302,6 +354,7 @@ export function applySvgFilter(
           y0: Math.max(dy, bounds.y0),
           y1: Math.min(height + dy, bounds.y1),
         })
+        if (bounds.clip) clipLayer(data, width, bounds.clip, budget)
       }
       continue
     }

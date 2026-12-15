@@ -480,6 +480,29 @@ describe('FITS scientific image arrays', () => {
     }
   })
 
+  it.each(['VRAD', 'VOPT'])('selects %s channels at the default linear FITS step', async (type) => {
+    const bytes = hduBytes({
+      primary: true,
+      bitpix: 8,
+      dimensions: [1, 1, 3],
+      values: [5, 50, 100],
+      extraCards: [
+        card('CTYPE3', type),
+        card('CUNIT3', 'km/s'),
+        card('CRPIX3', 2),
+        card('CRVAL3', 10),
+      ],
+    })
+    const doc = await fitsReader.open({ primary: { id: 'cube', source: new MemorySource(bytes) } })
+    const dataset = await doc.openDataset('hdu-0')
+    expect(dataset.descriptor.axes[2]?.kind).toBe('spectral')
+    expect(nearestSpectralChannel(dataset, 11, 'axis-3')).toMatchObject({
+      channel: 2,
+      selected: 11,
+      unit: 'km/s',
+    })
+  })
+
   it('omits linear calibration for coupled axes without rejecting the cube', async () => {
     for (const key of ['PC3_1', 'PC1_3', 'CD3_1', 'CD1_3']) {
       const dataset = await wavelengthCube({

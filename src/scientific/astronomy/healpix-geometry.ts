@@ -165,6 +165,9 @@ export interface HealpixConeOptions extends AbortOptions {
   readonly maxPixels?: number
 }
 
+// sin²(a/2) - sin²(b/2), retaining small differences near the antipode.
+const haversineDifference = (a: number, b: number) => Math.sin((a + b) / 2) * Math.sin((a - b) / 2)
+
 /** Enumerate centers inside a spherical cap. Radius is in degrees. */
 export function healpixCone(
   nside: number,
@@ -188,29 +191,34 @@ export function healpixCone(
     throw invalidInput('Invalid HEALPix cone radius or result limit')
   const center = lat * deg
   const phase = (((lon % 360) + 360) % 360) / 360
-  const angle = radius * deg
   const eps = 32 * Number.EPSILON
-  const bound = Math.sin(Math.min(Math.PI, angle + eps) / 2) ** 2
+  const angle = Math.min(Math.PI, radius * deg + eps)
   // Binary search the northern cap edge. On each intersecting ring,
   // invert the haversine formula to obtain one wrapped longitude interval.
   let low = 1
   let high = 4 * nside
   while (low < high) {
     const middle = Math.floor((low + high) / 2)
-    if (ringInfo(nside, middle).lat > center + angle + eps) low = middle + 1
+    if (ringInfo(nside, middle).lat > center + angle) low = middle + 1
     else high = middle
   }
   const result: number[] = []
   for (let i = low; i < 4 * nside; i++) {
     throwIfAborted(signal)
     const ring = ringInfo(nside, i)
-    if (ring.lat < center - angle - eps) break
-    const remaining = bound - Math.sin((ring.lat - center) / 2) ** 2
-    if (remaining < 0) continue
-    const cos = Math.abs(lat) === 90 ? 0 : Math.cos(center) * Math.cos(ring.lat)
-    // At the antipode rounding can put remaining just below cos for a full-sky cap.
+    if (ring.lat < center - angle) break
+    const near = Math.abs(ring.lat - center)
+    if (angle < near) continue
+    const far = Math.PI - Math.abs(ring.lat + center)
+    // Compare the farthest point directly. Rounding a haversine near one
+    // can otherwise add or drop the opposite cell on a nearly full sphere.
     const fraction =
-      radius === 180 || cos <= remaining ? 0.5 : Math.asin(Math.sqrt(remaining / cos)) / Math.PI
+      angle >= far
+        ? 0.5
+        : Math.atan2(
+            Math.sqrt(haversineDifference(angle, near)),
+            Math.sqrt(haversineDifference(far, angle)),
+          ) / Math.PI
     const middle = phase * ring.count - ring.shift
     const left = Math.ceil(middle - ring.count * fraction - eps * ring.count)
     const right = Math.min(

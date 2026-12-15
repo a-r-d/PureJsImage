@@ -6,7 +6,11 @@ type AstronomyConsumer = Pick<typeof import('purejsimage/browser'), 'Uint8ArrayS
   Pick<typeof import('purejsimage/streams'), 'webSink'> &
   Pick<
     typeof import('purejsimage/scientific'),
-    'ScientificReaderRegistry' | 'rasterSampleBytes' | 'readRasterSample' | 'renderScientificPlane'
+    | 'ScientificReaderRegistry'
+    | 'rasterSampleBytes'
+    | 'readRasterSample'
+    | 'renderScientificPlane'
+    | 'renderSpectralComposite'
   > &
   Pick<typeof import('purejsimage/scientific/browser'), 'createScientificFileContext'> &
   Pick<typeof import('purejsimage/scientific/readers/fits'), 'fitsReader' | 'openFits'> &
@@ -27,7 +31,7 @@ test('reads astronomy files and a Zarr directory and writes FITS through public 
       contents: `
         export { Uint8ArraySink } from 'purejsimage/browser'
         export { webSink } from 'purejsimage/streams'
-        export { ScientificReaderRegistry, rasterSampleBytes, readRasterSample, renderScientificPlane } from 'purejsimage/scientific'
+        export { ScientificReaderRegistry, rasterSampleBytes, readRasterSample, renderScientificPlane, renderSpectralComposite } from 'purejsimage/scientific'
         export { createScientificFileContext } from 'purejsimage/scientific/browser'
         export { fitsReader, openFits } from 'purejsimage/scientific/readers/fits'
         export { encodeFits, writeFits, writeFitsGzip } from 'purejsimage/scientific/writers/fits'
@@ -122,6 +126,42 @@ test('reads astronomy files and a Zarr directory and writes FITS through public 
     const ascii = await tables.openTable(1)
     const binary = await tables.openTable(2)
     const image = { dimensions: [2, 2], values: Uint16Array.of(0, 32767, 32768, 65535) }
+    const sparse = await app.encodeFits({
+      dimensions: [2, 2, 1],
+      header: { CTYPE3: 'FREQ', CRPIX3: 1, CRVAL3: 500, CDELT3: 1 },
+      values: Float32Array.of(NaN, 2, NaN, 8),
+    })
+    const sparseDocument = await registry.open(
+      app.createScientificFileContext(new File([sparse], 'sparse.fits')),
+    )
+    const source = await sparseDocument.openDataset('hdu-0')
+    let active = 0
+    const composite = await app.renderSpectralComposite(
+      {
+        descriptor: source.descriptor,
+        async *readPlane(request) {
+          active++
+          try {
+            yield* source.readPlane(request)
+          } finally {
+            active--
+          }
+        },
+      },
+      {
+        red: 500,
+        green: 500,
+        blue: 500,
+        spectralAxis: 'axis-3',
+        plane: { displayAxes: ['x', 'y'], fixedIndices: [] },
+        range: { mode: 'percentile', maxSamples: 2 },
+      },
+    )
+    for await (const row of composite.pixels) {
+      row.release?.()
+      break
+    }
+    await sparseDocument.close?.()
     const encoded = await app.encodeFits(image)
     let scaledInt64Error: unknown
     try {
@@ -184,6 +224,8 @@ test('reads astronomy files and a Zarr directory and writes FITS through public 
     try {
       const flux = await group.openDataset('flux')
       return {
+        active,
+        sparseRange: composite.ranges[0],
         rows,
         rice: await samples(rice.readPlane({ z: 1, t: 0, x: 2, y: 1, width: 4, height: 1 })),
         gzip2: await samples(double.readPlane({ z: 0, t: 0, y: 1, height: 1 })),
@@ -233,6 +275,8 @@ test('reads astronomy files and a Zarr directory and writes FITS through public 
     }
   }, '/astronomy.js')
 
+  expect(result.active).toBe(0)
+  expect(result.sparseRange).toEqual({ min: 2, max: 8 })
   expect(result.rows).toEqual(
     Array.from({ length: 35 * 3 }, (_, i) => Math.round((Math.floor(i / 3) * 255) / 34)),
   )

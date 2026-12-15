@@ -1,8 +1,9 @@
 import { Image as ImageScript } from 'imagescript'
 import { expect, it } from 'vitest'
+import { avifCodec } from '../src/codec-entries/avif.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { explainImage } from '../src/explain.ts'
-import { colorToAlpha, invertLightness, invertValue, recolor } from '../src/filters.ts'
+import { boolean, colorToAlpha, invertLightness, invertValue, recolor } from '../src/filters.ts'
 import { createImageLibrary } from '../src/index.ts'
 
 const images = createImageLibrary([pngCodec])
@@ -79,6 +80,27 @@ it('samples the first pixel of each render at the filter stage and keeps antiali
   expect(plan.precision.stages.find((stage) => stage.operation === 'adjust')?.memoryClass).toBe(
     'streaming-rows',
   )
+})
+
+it('plans transparency that bitwise filters introduce on an opaque RGBA decoder canvas', async () => {
+  const lib = createImageLibrary([avifCodec])
+  const source = lib.fromRaw(Uint8Array.of(40, 80, 120), { width: 1, height: 1, format: 'rgb8' })
+  const opaque = await lib.open(await source.avif({ lossless: 'rgb' }).toUint8Array())
+  const operand = await source.ensureAlpha(0.5).toRaw()
+  for (const [op, alpha] of [
+    ['and', 128],
+    ['xor', 127],
+    ['eor', 127],
+    ['or', 255],
+  ] as const) {
+    const output = opaque.filter(boolean(operand, op)).avif({ lossless: 'rgb' })
+    const decoded = await lib.open(await output.toUint8Array())
+    expect((await decoded.toRaw()).data[3]).toBe(alpha)
+    expect(await output.metadata()).toMatchObject({
+      hasAlpha: alpha !== 255,
+      channels: alpha === 255 ? 3 : 4,
+    })
+  }
 })
 
 it('ignores the supplied color alpha and snapshots only the unpadded rows for recoloring', async () => {

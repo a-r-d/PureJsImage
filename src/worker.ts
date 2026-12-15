@@ -334,6 +334,7 @@ export const createImageWorker = (
             // Older cached workers silently ignore unfamiliar job fields.
             if (
               (item.job.autoOrient && data.autoOrient !== true) ||
+              (item.job.resize?.withoutReduction && data.withoutReduction !== true) ||
               (item.job.sizeTarget && data.sizeTarget !== true)
             ) {
               item.reject(unsupportedOperation('Update the worker to support these upload options'))
@@ -454,7 +455,13 @@ export const serveImageWorker = (
       globalThis.postMessage({ id, stage: 'processing' })
       const sendOutput = (output: ArrayBufferLike) =>
         globalThis.postMessage(
-          { id, output, autoOrient: job.autoOrient, sizeTarget: !!job.sizeTarget },
+          {
+            id,
+            output,
+            autoOrient: job.autoOrient,
+            withoutReduction: job.resize?.withoutReduction,
+            sizeTarget: !!job.sizeTarget,
+          },
           { transfer: [output] },
         )
       if (job.sizeTarget) {
