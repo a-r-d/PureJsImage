@@ -405,8 +405,8 @@ jobs:
         if: matrix.suite != 'changed'
         env:
           PUREJSIMAGE_BROWSER_SUITE: ${{ matrix.suite }}
-          # The first 45 of 122 pipeline cases took about half of both long runs.
-          PWTEST_SHARD_WEIGHTS: ${{ matrix.suite == 'pipeline' && matrix.total == 2 && '3:5' || '' }}
+          # The first 46 of 122 cases took 60% of test time on both browsers in run 49675406419.
+          PWTEST_SHARD_WEIGHTS: ${{ matrix.suite == 'pipeline' && matrix.total == 2 && '1:2' || '' }}
         run: npm run browser:test -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.total }}
 
       - name: Run changed specs across their configured browsers
