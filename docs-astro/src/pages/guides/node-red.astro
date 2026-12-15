@@ -35,6 +35,7 @@ const settings = `functionGlobalContext: {
           <h2 id="quick-answer-title">Quick Answer</h2>
           <p>Pass a JPEG Buffer in <code>msg.payload</code> to the <strong>Fit JPEG</strong> Function node. <a href="#outputs">Connect its first output</a> to your upload node to send a JPEG of at most 100,000 bytes. If the encoder cannot meet the limit, the second output carries <code>LIMIT_EXCEEDED</code>.</p>
           <p><a href={flowUrl} download="flow.json">Download flow.json</a> and <a href={helperUrl} download="fit-jpeg.mts">fit-jpeg.mts</a>. The flow uses built-in Node-RED nodes. The helper runs locally with PureJsImage.</p>
+          <p>To avoid editing <code>settings.js</code>, see the <a href="/integrations/node-red/">Node-RED image nodes</a>.</p>
         </section>
 
         <section id="setup">

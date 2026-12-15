@@ -110,6 +110,61 @@ describe('CI on pull requests and pushes', () => {
     expect(ciPlan(['examples/recipes/unknown.ts']).scope).toBe('full')
   })
 
+  it('checks integration consumers without scheduling unrelated core suites', () => {
+    for (const path of [
+      'packages/express/src/index.ts',
+      'packages/jimp-webp/test/consumer.ts',
+      'packages/node-red/editor.ts',
+      'packages/uppy/package.json',
+      'scripts/integrations.ts',
+      'tsconfig.integration.json',
+    ]) {
+      expect(ciPlan([path]), path).toMatchObject({
+        scope: 'focused',
+        integrations: true,
+        docsOnly: false,
+        tests: '',
+        matrix: [],
+        formats: [],
+        slow: false,
+      })
+    }
+    expect(ciPlan(['packages/express/README.md'])).toMatchObject({
+      scope: 'site',
+      integrations: true,
+    })
+    expect(ciPlan(['packages/uppy/src/index.ts', 'tests/ci-scope.test.ts'])).toMatchObject({
+      integrations: true,
+      tests: 'tests/ci-scope.test.ts',
+    })
+  })
+
+  it('runs integration consumers for full CI and the codecs the packages use', () => {
+    expect(ciPlan([]).integrations).toBe(true)
+    for (const path of [
+      'src/index.ts',
+      'src/codecs/jpeg.ts',
+      'src/codecs/png.ts',
+      'src/codecs/vp8.ts',
+      'src/codec-entries/webp.ts',
+      'docs-astro/public/assets/readme/whole-slide-viewer.jpg',
+      'docs-astro/public/research/hdr-gain-maps/paired.jpg',
+      'docs-astro/public/fixtures/exif/orientation-6.jpg',
+      'package-lock.json',
+    ]) {
+      expect(ciPlan([path]).integrations, path).toBe(true)
+    }
+    for (const path of [
+      'README.md',
+      'docs-astro/src/pages/index.astro',
+      'src/codecs/jpegxl.ts',
+      'src/codecs/tiff.ts',
+      'tests/webp.test.ts',
+    ]) {
+      expect(ciPlan([path]).integrations, path).toBe(false)
+    }
+  })
+
   it('selects dependent corpus formats and keeps all three compatibility browsers', () => {
     const plan = ciPlan(['src/codecs/vp8.ts', 'tests/webp.test.ts', 'CHANGELOG.md'])
     expect(plan).toMatchObject({

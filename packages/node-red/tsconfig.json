@@ -1,0 +1,4 @@
+{
+  "extends": "../../tsconfig.integration.json",
+  "include": ["src", "editor.ts", "build-editor.ts", "test"]
+}

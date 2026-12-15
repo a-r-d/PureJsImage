@@ -33,6 +33,31 @@ exact URL in the experiment log. Keep private analytics exports outside git.
   lockfile-only mentions and our own projects. Record a link, task and date for
   each independent example. Never add telemetry to the package.
 
+## Find developers through the tools they use
+
+The [integration packages](integrations.md) let people keep Jimp, Express,
+Uppy or Node-RED and change one step in an existing application. Each package
+has a local example, a README and a page under
+[/integrations/](../docs-astro/src/pages/integrations/).
+Keep the core examples available for people who want to assemble their own pipeline.
+After each release, test the npm instructions and add the registry link. Check
+the host project's listing rules before asking for a listing.
+
+Start a separate 28-day baseline for each release. Repeat at 56 and 84 days.
+Save the date range, package version, evidence link and any missing data.
+
+| Question | Measurement |
+| --- | --- |
+| Which packages get installed? | Query npm downloads separately for each scoped name and for `purejsimage`. A single installation can fetch both. Never add these counts together or subtract them to estimate direct users. |
+| Who uses them in an application? | Verify a public import and a real call site. Count each independent application once and record which packages it uses. Exclude our own workspaces, demos, tests, forks, mirrors and lockfile mentions. |
+| Who distributes them? | Inspect the published manifests of third-party npm dependents for direct runtime dependencies. Exclude all first-party packages, including every `@purejsimage/*` dependent of core. Keep this count separate from applications. |
+| Do people keep using them? | Recheck each project after 28 and 84 days for an active integration, a repeat release or a version upgrade. Record removals and unknowns separately. |
+| Where do visitors come from? | Compare directory referrals, npm referrals and organic search by package page. Track directory acceptance separately. A missing referrer leaves the source unknown. |
+| Can readers finish the task? | Compare engaged visits and available example and source clicks with the number of landing sessions. Repeat each example from an empty project. Count reproducible bug reports, fixes and voluntary confirmations of successful use separately. |
+
+Keep all measurement outside the runtime. Use recurring setup problems and
+verified usage to revisit the [next package ranking](integration-roadmap.md).
+
 ## Search topics and experiments
 
 Treat every query as a hypothesis. A developer's question can establish a use
@@ -127,7 +152,7 @@ A copy or a click cannot tell us if the package ran successfully.
 | [Migration playground](../examples/migrations/playground/), [React upload](../examples/react-upload/) and [server examples](../examples/image-endpoints/) | Merged in [#43](https://github.com/a-r-d/PureJsImage/pull/43). Both StackBlitz links resolve. | Test the first interaction inside StackBlitz after a clean install. A successful link check only verifies the URL. |
 | [EXIF test kit](../docs-astro/src/pages/exif-orientation-test.astro) and [browser experiment](../docs-astro/src/pages/blog/browser-exif-orientation.astro) | Merged in [#43](https://github.com/a-r-d/PureJsImage/pull/43) | Compare the ZIP and CSV with the repository files and try the CSS toggle in the target browser before citing results. |
 | [Method links](../docs-astro/src/pages/api.astro) | Checked six common methods on phones and desktops, with and without scripts | Use a method link in a relevant answer. Check that the reader can reach a runnable example even with the reference filtered. |
-| [WebP in Jimp](../examples/jimp-webp/) | Read, resized and wrote images with Jimp 1.7.0 and 2.3.0 | Look for reports from existing Jimp projects. Consider a separate package if two independent projects ask for one. |
+| [WebP in Jimp](../examples/jimp-webp/) | Read, resized and wrote images with Jimp 1.7.0 and 2.3.0 | Try the [package](../packages/jimp-webp/) in an existing Jimp project and record any setup or compatibility issues. |
 | [Worker upgrade](../examples/worker-upgrade/) | Compared 0.17.0 and 0.21.0 in Miniflare. Measured peak memory separately in Node.js. | Ask for one independent run with the same input and settings before extending the comparison. Keep deployed Worker measurements separate. |
 | [JPEG byte limits in webpack](../examples/webpack-jpeg-budget/) | The same 1400 × 864 input passed a 150,000-byte cap and failed a 100,000-byte cap with a warm cache. | Check whether an existing build can adopt the rule alongside its other minimizers. Record the webpack version and any setup errors. |
 | [Nifra backend](../examples/nifra/) | Tested orientation, transparency, size limits and cache validation in the 5.19.0 router | Recheck format negotiation before offering the example upstream. This release chooses WebP even for `image/webp;q=0`. |

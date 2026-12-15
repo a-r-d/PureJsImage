@@ -72,9 +72,22 @@ is essential, open an issue first. Explain what it solves, why the existing
 tools fall short and what the package adds to installation and maintenance.
 Wait for a maintainer to agree before adding it.
 
-Keep approved packages in `devDependencies`. PureJsImage ships with zero
-runtime dependencies. Leave unrelated manifest and lockfile changes out of
-your pull request.
+Keep approved tools in `devDependencies`. The core `purejsimage` package
+ships with zero runtime dependencies. Leave unrelated manifest and lockfile
+changes out of your pull request.
+
+## Integration packages
+
+The [integration workspaces](docs/integrations.md) depend on the published
+`purejsimage` package. Use public imports and declare the host as a peer.
+Pin the host in the workspace's development dependencies to run real tests.
+Keep core independent of these packages.
+
+After `npm ci`, run `npm run integrations:check` with Chrome installed.
+This builds the packages, tests each host and installs tarballs in temporary
+projects outside the checkout. Each package README also appears on the website.
+CI checks integrations on workspace, integration tooling, JPEG, PNG, WebP
+and full runs. Other jobs can use `npm ci --workspaces=false` to skip the hosts.
 
 ## New functionality
 

@@ -1,0 +1,50 @@
+---
+import { integrations } from '../../data/integrations.ts'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+---
+<SiteLayout
+  title="Image processing integrations for Jimp, Express, Uppy and Node-RED | PureJsImage"
+  description="Install PureJsImage for Jimp, Express, Uppy or Node-RED. Read and write WebP, resize uploads or fit a photo under a byte limit."
+  canonical="https://purejsimage.com/integrations/"
+>
+  <main class="container" id="main">
+    <header>
+      <p class="eyebrow">PureJsImage</p>
+      <h1>Image processing integrations</h1>
+    </header>
+    <section class="quick-answer" aria-labelledby="quick-answer-title">
+      <h2 id="quick-answer-title">Quick Answer</h2>
+      <p>Pick the tool you already use. Each package installs PureJsImage automatically. For a standalone script, use the <a href="/guides/#install">core library</a>.</p>
+    </section>
+    <nav aria-label="Image processing integrations">
+      {integrations.map(({ slug, runtime, title, description, guide, alternative }) => (
+        <article>
+          <a href={`/integrations/${slug}/`}>
+            <div><code>@purejsimage/{slug}</code><span>{runtime}</span></div>
+            <h2>{title}</h2>
+            <p>{description}</p>
+            <strong>Installation and usage <span aria-hidden="true">→</span></strong>
+          </a>
+          <footer>Core example · <a href={guide}>{alternative}</a></footer>
+        </article>
+      ))}
+    </nav>
+  </main>
+</SiteLayout>
+<style>
+  main {padding-block:clamp(32px,5vw,64px) 88px}
+  h1 {letter-spacing:-.045em}
+  section {max-width:74ch;margin:28px 0 32px}
+  h2 {font-size:clamp(1.25rem,2vw,1.5rem)}
+  p {margin:10px 0 0;color:var(--text-soft)}
+  nav {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+  article {display:flex;flex-direction:column;box-shadow:var(--shadow-sm);background:var(--surface);border-radius:var(--radius);border:1px solid var(--line);--pad:clamp(18px,3vw,32px)}
+  article > a {padding:var(--pad);flex:1;display:flex;flex-direction:column;text-decoration:none;color:var(--text);border-radius:inherit}
+  article:has(> a:is(:hover,:focus-visible)) {border-color:var(--brand);box-shadow:var(--shadow-lg)}
+  article > a:is(:hover,:focus-visible) strong {text-decoration:underline}
+  article div {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:18px;color:var(--text-soft);font-size:.85rem;font-weight:600}
+  code {color:var(--brand-strong);background:var(--brand-soft);padding:4px 8px;border-radius:6px;font:600 .875rem var(--font-mono);overflow-wrap:anywhere}
+  strong {margin-top:auto;padding-top:18px;color:var(--brand-strong)}
+  footer {border-top:1px solid var(--line);padding:15px var(--pad);font-size:.9rem;color:var(--text-soft)}
+  @media(max-width:760px){nav{grid-template-columns:minmax(0,1fr)}}
+</style>

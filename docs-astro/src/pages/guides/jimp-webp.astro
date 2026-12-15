@@ -38,6 +38,7 @@ node dist/thumbnail.js photo.jpg preview.webp`
           <h2 id="quick-answer-title">Quick Answer</h2>
           <p>Register <a href="#format">the WebP format</a> with <code>createJimp()</code> and import the resulting <code>JimpWithWebp</code> class wherever you use <code>Jimp</code>. Read WebP bytes with <code>const image = await JimpWithWebp.read(bytes)</code> and encode them with <code>await image.getBuffer('image/webp')</code>.</p>
           <p>If <a href="https://jimp-dev.github.io/jimp/guides/webp/"><code>@jimp/wasm-webp</code></a> already works in your app, keep it.</p>
+          <p>To skip the adapter code below, see the <a href="/integrations/jimp-webp/">Jimp WebP package</a>.</p>
         </section>
 
         <section id="install">

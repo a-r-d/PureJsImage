@@ -19,6 +19,7 @@ const full = {
   docs: false,
   docsOnly: false,
   example: false,
+  integrations: true,
   formats,
   wasmFormats,
   slow: true,
@@ -69,13 +70,23 @@ export const ciPlan = (paths: readonly string[]) => {
   let docs = false
   let site = false
   let example = false
+  let integrations = false
   for (const path of paths) {
     if (!/^[a-zA-Z0-9_./-]+$/u.test(path) || path.length > 250) return full
     if (path === 'CHANGELOG.md') continue
     const codec = codecFamily(path)
     const related = exampleTests[path]
-    if (codec) codecs.add(codec)
-    else if (path.startsWith('examples/') && related) {
+    if (codec) {
+      codecs.add(codec)
+      if (['jpeg', 'png', 'webp'].includes(codec)) integrations = true
+    } else if (
+      path.startsWith('packages/') ||
+      /^(scripts\/integrations[\w-]*\.ts|tsconfig\.integration[\w.-]*\.json)$/u.test(path)
+    ) {
+      integrations = true
+      // Astro builds the integration pages from the workspace READMEs.
+      if (/^packages\/[^/]+\/README\.md$/u.test(path)) site = true
+    } else if (path.startsWith('examples/') && related) {
       example = true
       for (const name of related) tests.add(`tests/${name}.test.ts`)
     } else if (/^tests\/[\w-]+\.test\.ts$/u.test(path)) tests.add(path)
@@ -84,6 +95,12 @@ export const ciPlan = (paths: readonly string[]) => {
       specs.push(path.slice('browser-tests/'.length))
     } else if (path.startsWith('docs-astro/src/') || path.startsWith('docs-astro/public/')) {
       site = true
+      if (
+        path === 'docs-astro/public/assets/readme/whole-slide-viewer.jpg' ||
+        path === 'docs-astro/public/research/hdr-gain-maps/paired.jpg' ||
+        path === 'docs-astro/public/fixtures/exif/orientation-6.jpg'
+      )
+        integrations = true
     } else if (/^(README|CONTRIBUTING|docs\/.+|examples\/.+\/README)\.md$/u.test(path)) {
       docs = true
     } else return full
@@ -92,7 +109,7 @@ export const ciPlan = (paths: readonly string[]) => {
   const smoke = paths.some((path) =>
     /^(tests\/jpegxl|docs\/(jpeg-xl|architecture\/jpegxl|codecs\/jpegxl))/u.test(path),
   )
-  const selected = { ...full, formats: [], wasmFormats: [], slow: false, smoke }
+  const selected = { ...full, formats: [], wasmFormats: [], slow: false, smoke, integrations }
   if (site || codecs.size) {
     if (site && tests.size) return full
     const slow =
@@ -121,7 +138,7 @@ export const ciPlan = (paths: readonly string[]) => {
     }
   }
 
-  const docsOnly = !tests.size && !specs.length
+  const docsOnly = !tests.size && !specs.length && !integrations
   if (docs || docsOnly) {
     tests.add('tests/project-contract.test.ts')
     tests.add('tests/docs-reference.test.ts')

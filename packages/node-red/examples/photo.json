@@ -1,0 +1,90 @@
+[
+  {
+    "id": "70f9a429bd501330",
+    "type": "tab",
+    "label": "Photo for upload",
+    "info": "Pick a local photo in Read photo, deploy, then click Send photo. Try setting Output bytes to 1 to test Catch."
+  },
+  {
+    "id": "70f9a429bd501331",
+    "z": "70f9a429bd501330",
+    "type": "inject",
+    "name": "Send photo",
+    "props": [{ "p": "payload", "vt": "date" }],
+    "once": false,
+    "onceDelay": 0.1,
+    "x": 130,
+    "y": 100,
+    "wires": [["70f9a429bd501332"]]
+  },
+  {
+    "id": "70f9a429bd501332",
+    "z": "70f9a429bd501330",
+    "type": "file in",
+    "name": "Read photo",
+    "filename": "photo.jpg",
+    "filenameType": "str",
+    "format": "",
+    "chunk": false,
+    "sendError": false,
+    "encoding": "none",
+    "allProps": false,
+    "x": 310,
+    "y": 100,
+    "wires": [["70f9a429bd501333"]]
+  },
+  {
+    "id": "70f9a429bd501333",
+    "z": "70f9a429bd501330",
+    "type": "purejsimage-compress",
+    "name": "Prepare JPEG",
+    "maxInputBytes": 10000000,
+    "maxPixels": 20000000,
+    "format": "jpeg",
+    "maxWidth": 1600,
+    "maxHeight": 1600,
+    "maxBytes": 100000,
+    "minQuality": 45,
+    "fallbackWidth": 640,
+    "x": 500,
+    "y": 100,
+    "wires": [["70f9a429bd501334"]]
+  },
+  {
+    "id": "70f9a429bd501334",
+    "z": "70f9a429bd501330",
+    "type": "debug",
+    "name": "Upload details",
+    "active": true,
+    "tosidebar": true,
+    "complete": "image",
+    "targetType": "msg",
+    "x": 700,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "70f9a429bd501335",
+    "z": "70f9a429bd501330",
+    "type": "catch",
+    "name": "Read or encode error",
+    "scope": ["70f9a429bd501332", "70f9a429bd501333"],
+    "uncaught": false,
+    "x": 480,
+    "y": 180,
+    "wires": [["70f9a429bd501336"]]
+  },
+  {
+    "id": "70f9a429bd501336",
+    "z": "70f9a429bd501330",
+    "type": "debug",
+    "name": "Reason",
+    "active": true,
+    "tosidebar": true,
+    "complete": "error.message",
+    "targetType": "msg",
+    "x": 680,
+    "y": 180,
+    "wires": []
+  }
+]

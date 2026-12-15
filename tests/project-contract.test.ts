@@ -341,7 +341,7 @@ describe('package contract', () => {
     expect(ci).toContain('uses: ./.github/workflows/imazen-corpus.yml')
     expect(ci).toContain('  schedule:')
     expect(ci).toContain('  workflow_dispatch:')
-    expect(ci).toContain("    tags: ['v*']")
+    expect(ci).toContain("    tags: ['v*', '@purejsimage/*@*']")
     expect(workflow).toContain('  workflow_call:')
     expect(workflow).toContain('fromJSON(inputs.formats)')
     expect(workflow).toContain('fromJSON(inputs.wasm-formats)')

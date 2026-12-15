@@ -8,7 +8,7 @@ on:
     branches:
       - main
       - master
-    tags: ['v*']
+    tags: ['v*', '@purejsimage/*@*']
   pull_request:
   workflow_dispatch:
   schedule:
@@ -38,6 +38,7 @@ jobs:
       tests: ${{ steps.plan.outputs.tests }}
       docsOnly: ${{ steps.plan.outputs.docsOnly }}
       example: ${{ steps.plan.outputs.example }}
+      integrations: ${{ steps.plan.outputs.integrations }}
       formats: ${{ steps.plan.outputs.formats }}
       wasmFormats: ${{ steps.plan.outputs.wasmFormats }}
       smoke: ${{ steps.plan.outputs.smoke }}
@@ -71,7 +72,7 @@ jobs:
       # Documentation-only changes need just this runner.
       - name: Install dependencies for documentation checks
         if: steps.plan.outputs.reused != 'true' && (steps.plan.outputs.docs == 'true' || steps.plan.outputs.docsOnly == 'true')
-        run: npm ci
+        run: npm ci --workspaces=false
       - name: Verify generated documentation
         if: steps.plan.outputs.reused != 'true' && steps.plan.outputs.docs == 'true'
         env:
@@ -110,7 +111,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci --workspaces=false
       - name: Check types and style
         run: |
           # Root type checking includes benchmark scripts that import dist.
@@ -125,6 +126,26 @@ jobs:
         run: |
           read -ra files <<< "$TEST_FILES"
           npm run test:all -- "${files[@]}"
+
+  # Keep the host frameworks out of the core and corpus jobs.
+  integrations:
+    name: Integration packages and clean consumers
+    needs: changes
+    if: needs.changes.outputs.integrations == 'true' && needs.changes.outputs.reused != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install Chrome for Uppy and the Node-RED editor
+        run: npx --no-install playwright install --with-deps chrome
+      - run: npm run integrations:check
 
   codeql:
     needs: changes
@@ -188,7 +209,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --workspaces=false
 
       # Run the generated file, documentation, size, type and style checks once.
       - name: Run clean-checkout validation
@@ -225,10 +246,11 @@ jobs:
           path: benchmark/.tmp/docs-site
 
   pages:
-    needs: [check, focused]
+    needs: [check, focused, integrations]
     if: >-
       !cancelled() && needs.check.result == 'success' &&
       (needs.focused.result == 'success' || needs.focused.result == 'skipped') &&
+      (needs.integrations.result == 'success' || needs.integrations.result == 'skipped') &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'a-r-d/PureJsImage'
     permissions:
       contents: read
@@ -262,7 +284,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --workspaces=false
 
       - name: Run slow test tier
         run: npm run test:slow
@@ -296,7 +318,7 @@ jobs:
             benchmark/viewers/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --workspaces=false
 
       - name: Install pinned benchmark lanes
         run: |
@@ -334,7 +356,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --workspaces=false
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
       - name: Install the selected browsers

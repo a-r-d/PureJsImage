@@ -8,6 +8,18 @@ export const integrations: readonly Chapter[] = [
       'Resize in the browser to send fewer bytes. Resize on the server when you need the original or want every client to get the same thumbnail. For photos that ship with your site, generate the sizes at build time when possible.',
     sections: [
       {
+        id: 'packages',
+        title: 'Try a package in an existing app',
+        text: 'Choose the tool your app already uses. Each guide shows the installation command, a working example and the default settings. Installing the core library alone leaves out the integrations and their frameworks.',
+        links: [
+          { href: '/integrations/', label: 'Compare integrations and core examples' },
+          { href: '/integrations/jimp-webp/', label: 'Read and write WebP in Jimp' },
+          { href: '/integrations/express/', label: 'Validate a Multer upload in Express' },
+          { href: '/integrations/uppy/', label: 'Enforce an upload byte limit in Uppy' },
+          { href: '/integrations/node-red/', label: 'Process images in Node-RED' },
+        ],
+      },
+      {
         id: 'react',
         title: 'Preview the upload in React',
         text: 'Read the selected File and let a Web Worker resize it. Show a preview of the returned JPEG and submit that same File. The file input still holds the original. If your form has a 500 KB limit, leave room for multipart headers or send the JPEG directly if your server accepts it.',

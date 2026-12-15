@@ -1,0 +1,61 @@
+{
+  "name": "@purejsimage/jimp-webp",
+  "version": "0.1.0",
+  "description": "Read and write still WebP images with Jimp in pure JavaScript",
+  "license": "MIT",
+  "keywords": [
+    "jimp",
+    "webp",
+    "jimp-format",
+    "jimp-plugin",
+    "lossless",
+    "image-conversion"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/a-r-d/PureJsImage.git",
+    "directory": "packages/jimp-webp"
+  },
+  "homepage": "https://purejsimage.com/integrations/jimp-webp/",
+  "bugs": {
+    "url": "https://github.com/a-r-d/PureJsImage/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./format": {
+      "types": "./dist/format.d.ts",
+      "default": "./dist/format.js"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test test/*.ts"
+  },
+  "dependencies": {
+    "purejsimage": "^0.24.0"
+  },
+  "peerDependencies": {
+    "jimp": "^1.7.0 || ^2.3.0",
+    "@jimp/core": "^1.7.0 || ^2.3.0"
+  },
+  "devDependencies": {
+    "jimp": "1.7.0",
+    "@jimp/core": "1.7.0"
+  }
+}

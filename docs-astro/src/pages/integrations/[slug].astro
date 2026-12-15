@@ -1,0 +1,61 @@
+---
+import type { MarkdownInstance } from 'astro'
+import { integrations } from '../../data/integrations.ts'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+export function getStaticPaths() {
+  return integrations.map((props) => ({ params: { slug: props.slug }, props }))
+}
+
+type Props = (typeof integrations)[number]
+const { slug, title, description, guide, alternative, published } = Astro.props
+const readmes = import.meta.glob<MarkdownInstance<Record<string, unknown>>>(
+  '../../../../packages/*/README.md',
+  { eager: true },
+)
+const readme = readmes[`../../../../packages/${slug}/README.md`]
+if (!readme) throw new Error(`Missing README for @purejsimage/${slug}`)
+const sections = readme.getHeadings().filter(({ depth }) => depth === 2)
+// Use the README's opening sentence for the website answer. npm readers go
+// straight from the introduction to Installation.
+const html = (await readme.compiledContent()).replace(
+  '</h1>',
+  '</h1><h2 id="quick-answer">Quick Answer</h2>',
+)
+const markdown = `/integrations/${slug}.md`
+---
+<SiteLayout
+  title={`${title} | @purejsimage/${slug}`}
+  description={description}
+  canonical={`https://purejsimage.com/integrations/${slug}/`}
+  markdownPath={markdown}
+>
+  <main id="main" class="container docs-layout">
+    <nav class="side-nav" aria-label="Package guide">
+      <div class="nav-group">
+        <strong>On this page</strong>
+        {sections.map(({ slug, text }) => <a href={`#${slug}`}>{text}</a>)}
+      </div>
+      <div class="nav-group">
+        <strong>Resources</strong>
+        <a href={markdown}>README in Markdown</a>
+        <a href={`https://github.com/a-r-d/PureJsImage/tree/main/packages/${slug}`}>Package source</a>
+        <a href={guide}>{alternative}</a>
+      </div>
+    </nav>
+    <article class="content">
+      <div class="crumb">
+        <a href="/integrations/">Integrations</a> /
+        {published ? <a href={`https://www.npmjs.com/package/@purejsimage/${slug}`}>View on npm</a> : `@purejsimage/${slug}`}
+      </div>
+      <Fragment set:html={html} />
+    </article>
+  </main>
+</SiteLayout>
+<style>
+  .crumb {font-size:.9rem;margin-bottom:18px;color:var(--text-soft)}
+  article {overflow-wrap:anywhere}
+  article :global(h2) {margin-top:42px;font-size:clamp(1.35rem,2.3vw,1.75rem)}
+  article :global(pre) {padding:20px;border-radius:var(--radius-sm);font-size:.9rem}
+  article :global(table) {display:block;overflow-x:auto;overflow-wrap:normal;border:1px solid var(--line);border-radius:var(--radius-sm)}
+</style>

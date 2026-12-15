@@ -111,6 +111,7 @@ export function makeUploader(maxBytes: number) {
           <h2>Set a JPEG byte limit in Uppy</h2>
           <p>In an Uppy project, use <code>addPreProcessor</code> to replace the local file before the uploader runs. This example uses <code>@uppy/core</code> 6.3.2 and the <code>browser.ts</code> function above. Call <code>makeUploader(100_000)</code> for a 100 KB cap, then attach your upload plugin.</p>
           <RecipeCode id="compress-uppy" label="uppy.ts" code={uppy} />
+          <p>The <a href="/integrations/uppy/">Uppy plugin</a> also handles cancellation and retries.</p>
           <p>The 12 MB restriction applies to the incoming file. The preprocessor enforces the smaller output limit. If compression fails, handle the rejection from <code>uppy.upload()</code> and let the user replace the file. See the <a href="https://uppy.io/docs/guides/compress-resize-before-upload/">Uppy guide to resizing before upload</a>.</p>
         </section>
         <section id="worker">

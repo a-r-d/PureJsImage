@@ -1,5 +1,42 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { blogPosts } from '../docs-astro/src/data/blog.ts'
+import { integrations } from '../docs-astro/src/data/integrations.ts'
+
+test('integration guides share the package README and link to published core examples', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/homepage.html')
+  await page.locator('main a[href="/integrations/"]').click()
+  const index = page.getByRole('navigation', { name: 'Image processing integrations' })
+  await expect(index.getByRole('article')).toHaveCount(integrations.length)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  const search = await (await request.get('/search.json')).text()
+  const llms = await (await request.get('/llms.txt')).text()
+  for (const { slug, guide, published } of integrations) {
+    const href = `/integrations/${slug}/`
+    const markdown = `/integrations/${slug}.md`
+    await expect(index.locator(`a[href="${guide}"]`)).toBeVisible()
+    await index.locator(`a[href="${href}"]`).click()
+    await expect(page.locator('main')).toContainText(
+      published ? 'View on npm' : `@purejsimage/${slug}`,
+    )
+    await expect(page.locator('h1')).toHaveCount(1)
+    await expect(page.locator('article h2').first()).toHaveText('Quick Answer')
+    await expect(page.locator('article h2').nth(1)).toHaveText('Installation')
+    await expect(page.locator('article h2').nth(2)).toHaveText('Usage')
+    await expect(page.locator('article pre').first()).toContainText(`@purejsimage/${slug}`)
+    await expect(page.locator('link[type="text/markdown"]')).toHaveAttribute('href', markdown)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    expect(search).toContain(`"href":"${href}"`)
+    expect(llms).toContain(`https://purejsimage.com${markdown}`)
+    const source = await (await request.get(markdown)).text()
+    expect(source).toBe(await readFile(`packages/${slug}/README.md`, 'utf8'))
+    await page.locator('article a[href="/integrations/"]').first().click()
+  }
+})
 
 const problems = [
   ['Why is my PNG background black?', '/blog/transparent-png-to-jpeg/'],

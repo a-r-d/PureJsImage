@@ -916,7 +916,12 @@
     "bench:lambda:deploy": "npm run bench:lambda:assets && node benchmark/aws-lambda/stage-assets.ts && cdk deploy --app \"node benchmark/aws-lambda/stack.ts\" PureJsImageLambdaBenchmark --require-approval never --method direct",
     "bench:lambda:run": "node benchmark/aws-lambda/run.ts",
     "bench:lambda:run:arm-wasm": "node benchmark/aws-lambda/run-arm-wasm.ts",
-    "bench:lambda:destroy": "cdk destroy --app \"node benchmark/aws-lambda/stack.ts\" PureJsImageLambdaBenchmark --force && node benchmark/aws-lambda/stage-assets.ts --cleanup"
+    "bench:lambda:destroy": "cdk destroy --app \"node benchmark/aws-lambda/stack.ts\" PureJsImageLambdaBenchmark --force && node benchmark/aws-lambda/stage-assets.ts --cleanup",
+    "integrations:build": "npm run build --workspaces",
+    "integrations:typecheck": "npm run typecheck --workspaces",
+    "integrations:test": "npm test --workspaces",
+    "integrations:pack": "npm run integrations:build && node scripts/integrations.ts pack",
+    "integrations:check": "npm run build && npm run integrations:pack && npm run integrations:typecheck && npm run integrations:test && node scripts/integrations.ts verify"
   },
   "overrides": {
     "archiver": {
@@ -974,5 +979,8 @@
     "utif2": "4.1.0",
     "vitest": "4.1.12",
     "wasm-vips": "0.0.19"
-  }
+  },
+  "workspaces": [
+    "packages/*"
+  ]
 }

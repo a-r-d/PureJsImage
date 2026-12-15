@@ -14,10 +14,23 @@
 - Use existing tools. Before adding a dependency, including for tests, examples, benchmarks or
   tooling, explain in an issue why existing tools cannot meet the need and get maintainer agreement.
   Keep approved packages in `devDependencies` and omit unrelated lockfile changes.
-  The published package must have no runtime dependencies.
+  The core `purejsimage` package must have no runtime dependencies.
 - Production codecs and processing code must be implemented in this repository. Do not bundle,
   vendor, copy, or runtime-import a third-party implementation to disguise a dependency as local
   package contents. Dev dependencies may be used only as test or benchmark oracles.
+
+## Integration packages
+
+- Keep integrations in `packages/*` as independently versioned npm workspaces.
+  They depend on `purejsimage` at runtime. Import only its public exports. Never
+  import an integration from core or load an accelerator automatically.
+- Declare host frameworks as peers and pin the tested versions in each workspace's
+  development dependencies. The dependency approval rule still applies to new
+  external packages. Keep framework code, tests and examples out of the core tarball.
+- Run `npm run integrations:check` for integration changes. Check the packed files
+  and consumer installs against both published and local core. Read
+  [the runbook](docs/integrations.md) before changing compatibility or release metadata.
+  The release manager and separate authorization rules below apply to each package.
 
 ## Application platform program
 

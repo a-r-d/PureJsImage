@@ -34,7 +34,7 @@ jobs:
         run: mkdir -p "$RUNNER_TEMP/ome-zarr-evidence"
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --workspaces=false
 
       - name: Run pinned OME-Zarr 0.5 attribute cases
         run: >-

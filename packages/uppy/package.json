@@ -1,0 +1,60 @@
+{
+  "name": "@purejsimage/uppy",
+  "version": "0.1.0",
+  "description": "Resize and compress local JPEGs to a byte limit before upload with Uppy",
+  "license": "MIT",
+  "keywords": [
+    "uppy",
+    "uppy-plugin",
+    "image-compression",
+    "upload",
+    "browser",
+    "jpeg"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/a-r-d/PureJsImage.git",
+    "directory": "packages/uppy"
+  },
+  "homepage": "https://purejsimage.com/integrations/uppy/",
+  "bugs": {
+    "url": "https://github.com/a-r-d/PureJsImage/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./worker": {
+      "types": "./dist/worker.d.ts",
+      "default": "./dist/worker.js"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test test/*.ts",
+    "example": "node example/serve.ts"
+  },
+  "dependencies": {
+    "purejsimage": "^0.24.0"
+  },
+  "peerDependencies": {
+    "@uppy/core": "^6.4.0"
+  },
+  "devDependencies": {
+    "@uppy/core": "6.4.0"
+  }
+}

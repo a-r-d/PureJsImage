@@ -28,13 +28,20 @@ const competitorTargets = createCompetitorBundleTargets(manifest)
 const targetIds = new Set(metrics.targets.map(({ id }) => id))
 
 describe('generated package metrics contract', () => {
-  it('shows codec scope and exported WASM options before the README quick start', () => {
+  it('opens with installation, usage and integrations before the codec and WASM table', () => {
     const readme = readFileSync('README.md', 'utf8')
     const start = readme.indexOf('<!-- capabilities:readme:start -->')
     const end = readme.indexOf('<!-- capabilities:readme:end -->')
     expect(start).toBeGreaterThan(0)
     expect(end).toBeGreaterThan(start)
-    expect(end).toBeLessThan(readme.indexOf('## Install'))
+    const quickStart = readme.slice(0, start)
+    expect(quickStart.match(/^## .+$/gm)?.slice(0, 3)).toEqual([
+      '## Installation',
+      '## Usage',
+      '## Integrations',
+    ])
+    expect(quickStart).toContain('## Installation\n\n```sh\nnpm install purejsimage\n```')
+    expect(readme.match(/^npm install purejsimage$/gm)).toHaveLength(1)
     const table = readme.slice(start, end)
     expect(table).toContain('| Format | Read | Write | Optional WASM | What’s supported |')
     for (const codec of manifest.codecs.filter(

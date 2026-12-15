@@ -44,6 +44,7 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
           <h2 id="quick-answer-title">Quick Answer</h2>
           <p>POST the JPEG bytes to <code>/api/thumbnail</code> with <code>Content-Type: image/jpeg</code>. The <a href="#handler">shared handler</a> accepts up to 2,000,000 bytes and 4,000,000 pixels, turns the photo upright and fits it inside 320 × 320 pixels. It returns a JPEG at quality 80 and leaves smaller photos at their original display size.</p>
           <p>If the original is too large to send, <a href="/compress-image-before-upload/#browser">resize it in the browser first</a>. Keep the server limits in place for other clients.</p>
+          <p>Already using Multer? The <a href="/integrations/express/">Express middleware</a> can validate and resize a file from memory storage.</p>
         </section>
 
         <section id="run">

@@ -4,6 +4,12 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Add [Jimp WebP, Express, Uppy and Node-RED integrations](docs/integrations.md).
+  Each integration installs separately. The core `purejsimage` package still
+  has zero runtime dependencies.
+
 ## [0.24.0] - 2026-12-15
 
 ### Added

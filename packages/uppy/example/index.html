@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test a JPEG upload limit</title>
+<style>
+body { max-width: 36rem; margin: 12vh auto; padding: 1rem; font: 1rem/1.55 system-ui; color: #142641; background: #f3f8fb }
+h1 { line-height: 1.2; }
+form { display: grid; gap: 1.25rem; padding: 1.5rem; background: white; border-radius: .75rem }
+input, button { display: block; font: inherit; max-width: 100%; margin-top: .3rem }
+input[type=checkbox] { display: inline }
+button { background: #165856; color: white; border: none; padding: .65rem 1rem; border-radius: .25rem; cursor: pointer }
+button:disabled { opacity: .6 }
+output { display: block; margin-top: 1rem }
+</style>
+<h1>Test a JPEG upload limit</h1>
+<p>The local server counts the bytes it receives and discards the image. If the photo cannot fit, Uppy stops before sending it.</p>
+<form>
+  <label>JPEG up to 12 MB and 24 megapixels <input type="file" accept="image/jpeg" required></label>
+  <label>Maximum output bytes <input type="number" value="500000" min="1" max="33554432" required></label>
+  <label><input type="checkbox" checked> Compress in a worker to keep the page responsive</label>
+  <button type="submit">Compress and upload locally</button>
+</form>
+<output aria-live="polite"></output>
+<script type="module" src="/browser.js"></script>
+</html>

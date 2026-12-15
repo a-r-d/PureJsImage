@@ -29,6 +29,15 @@ Find a symptom or error in the [troubleshooting index](https://purejsimage.com/t
 - [Switch from Jimp](https://purejsimage.com/recipes/jimp.md)
 - [Switch from Sharp](https://purejsimage.com/recipes/sharp.md)
 
+## Integration packages
+
+Choose the [integration](https://purejsimage.com/integrations/) for your app. Each package installs PureJsImage automatically.
+
+- [@purejsimage/jimp-webp](https://purejsimage.com/integrations/jimp-webp.md) reads and writes still WebP in Jimp.
+- [@purejsimage/express](https://purejsimage.com/integrations/express.md) validates and resizes raw requests and Multer uploads.
+- [@purejsimage/uppy](https://purejsimage.com/integrations/uppy.md) enforces an output byte limit before uploading a local JPEG.
+- [@purejsimage/node-red](https://purejsimage.com/integrations/node-red.md) processes images from msg.payload.
+
 ## Make a JPEG thumbnail in Node.js
 
 Run `npm install purejsimage@0.24.0`. Save [this sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg) as `photo.jpg`. Save this code as `thumb.mjs` in the same directory and run `node thumb.mjs`.

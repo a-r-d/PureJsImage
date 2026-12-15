@@ -490,6 +490,9 @@ const measureBundle = async (
   const split = target.splitOutput !== undefined
   const result = await build({
     bundle: true,
+    // Jimp's debug dependency optionally probes supports-color. Only the Node-RED
+    // test host installs it, so measure the same Jimp graph with or without workspaces.
+    external: target.id === 'jimp' ? ['supports-color'] : [],
     charset: 'utf8',
     format: 'esm',
     legalComments: 'none',

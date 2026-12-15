@@ -1,0 +1,67 @@
+{
+  "name": "@purejsimage/node-red",
+  "version": "0.1.0",
+  "description": "Resize, convert, validate and compress images in Node-RED flows",
+  "license": "MIT",
+  "keywords": [
+    "node-red",
+    "image-processing",
+    "resize",
+    "jpeg",
+    "webp"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/a-r-d/PureJsImage.git",
+    "directory": "packages/node-red"
+  },
+  "homepage": "https://purejsimage.com/integrations/node-red/",
+  "bugs": {
+    "url": "https://github.com/a-r-d/PureJsImage/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "examples/photo.json",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node build-editor.ts",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test test/*.ts"
+  },
+  "dependencies": {
+    "purejsimage": "^0.24.0"
+  },
+  "node-red": {
+    "version": "^5.0.10",
+    "nodes": {
+      "purejsimage": "dist/index.js"
+    }
+  },
+  "peerDependencies": {
+    "node-red": "^5.0.10"
+  },
+  "devDependencies": {
+    "node-red": "5.0.10",
+    "@types/node-red": "1.3.5"
+  },
+  "peerDependenciesMeta": {
+    "node-red": {
+      "optional": true
+    }
+  }
+}

@@ -29,6 +29,66 @@
 
 </div>
 
+## Installation
+
+```sh
+npm install purejsimage
+```
+
+Use Node.js 22 or newer, or [run in the browser](https://purejsimage.com/compress-image-before-upload/).
+The core package has no runtime dependencies. [Using Jimp, Express, Uppy or Node-RED?](#integrations)
+
+## Usage
+
+Save a [sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg)
+as `photo.jpg` next to `resize.mjs`, then run `node resize.mjs`. You should get a 480 × 296 pixel `thumb.jpg`.
+
+```js
+import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+
+const images = createImageLibrary([jpegCodec])
+const photo = await images.open('photo.jpg')
+await photo.autoOrient()
+  .resize({ width: 480, withoutEnlargement: true })
+  .jpeg({ quality: 82 })
+  .toFile('thumb.jpg')
+```
+
+Handling uploads? [Set byte and pixel limits](https://purejsimage.com/resize-image-nodejs/) before decoding.
+In the browser, [open a File or Blob](https://purejsimage.com/compress-image-before-upload/) with `purejsimage/browser`.
+
+## Integrations
+
+Pick the [integration](https://purejsimage.com/integrations/) for your app. Each one installs PureJsImage automatically.
+
+**[Read and write WebP in Jimp](https://purejsimage.com/integrations/jimp-webp/)**
+
+```sh
+npm install jimp @purejsimage/jimp-webp
+```
+
+**[Validate and resize uploads in Express](https://purejsimage.com/integrations/express/)**
+
+```sh
+npm install express @purejsimage/express
+```
+
+**[Compress JPEGs before upload with Uppy](https://purejsimage.com/integrations/uppy/)**
+
+```sh
+npm install @uppy/core @purejsimage/uppy
+```
+
+**[Process images in Node-RED](https://purejsimage.com/integrations/node-red/)**
+
+```sh
+cd ~/.node-red
+npm install @purejsimage/node-red
+```
+
+## Explore PureJsImage
+
 PureJsImage resizes, crops and converts images in Node.js and browsers. Use it when
 you need to shrink a photo before upload, ship a Lambda function without native
 binaries, or resize a large JPEG without keeping every decoded pixel in memory.
@@ -47,26 +107,6 @@ or [extract a spectrum from a FITS cube](docs/astronomy.md#try-a-fits-cube).
 Hubble images by NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA),
 and by Jeff Hester, Paul Scowen (ASU) and NASA/ESA. Cropped and color mapped.
 [Sources and changes](benchmark/astronomy/samples/SOURCES.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-
-## Start with an image
-
-Run `npm install purejsimage` with Node.js 22 or newer. Save a [sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg)
-as `photo.jpg` next to `resize.mjs`, then run `node resize.mjs`. You should get a 480 × 296 pixel `thumb.jpg`.
-
-```js
-import { createImageLibrary } from 'purejsimage'
-import { jpegCodec } from 'purejsimage/codecs/jpeg'
-
-const images = createImageLibrary([jpegCodec])
-const photo = await images.open('photo.jpg')
-await photo.autoOrient()
-  .resize({ width: 480, withoutEnlargement: true })
-  .jpeg({ quality: 82 })
-  .toFile('thumb.jpg')
-```
-
-Handling uploads? [Set byte and pixel limits](https://purejsimage.com/resize-image-nodejs/) before decoding.
-In the browser, [open a File or Blob](https://purejsimage.com/compress-image-before-upload/) with `purejsimage/browser`.
 
 ### When to use another library
 
@@ -124,7 +164,7 @@ and the API you use. These areas overlap; their format counts are not additive. 
 native-channel API does not register it as a scientific reader, and recognizing a container does
 not imply support for every schema it can hold.
 
-[Install](#install) · [JPEG XL tools](#jpeg-xl) · [Format tables](#supported-formats) ·
+[Install](#installation) · [JPEG XL tools](#jpeg-xl) · [Format tables](#supported-formats) ·
 [Package size](#package-sizes) · [Benchmarks](#current-benchmark-snapshots) ·
 [Development](#development)
 
@@ -263,11 +303,7 @@ Recorded 2026-12-13 with PureJsImage 0.22.0 (workspace), Node v24.16.0, Linux 7.
 [Full report, settings and results for other libraries](benchmark/results/public/web-codecs-2026-12-13T22-19-03-776Z.json). Other formats have different costs; see the [benchmark charts](#current-benchmark-snapshots) for more operations.
 <!-- documentation:speed-guide:end -->
 
-## Install
-
-```sh
-npm install purejsimage
-```
+## Node.js and browser support
 
 PureJsImage supports Node.js 22 and newer. We recommend **Node.js 26 LTS** for new projects
 and test on Node.js 22, 24 and 26. This repository uses Node.js 26.15.0 by default.

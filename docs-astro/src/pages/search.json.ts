@@ -2,6 +2,7 @@
 import { blogPosts } from '../data/blog.ts'
 import { pages } from '../data/docs/catalog.ts'
 import documentation from '../data/documentation-data.json' with { type: 'json' }
+import { integrations } from '../data/integrations.ts'
 import { recipePath } from '../data/recipes.ts'
 import { imageTasks } from '../data/tasks.ts'
 import { tools } from '../data/tools.ts'
@@ -83,6 +84,17 @@ export function GET(): Response {
       keywords: 'contributors issues pull request test',
     },
     ...imageTasks(documentation.support.stableCodecNames),
+    {
+      title: 'Image processing integrations',
+      href: '/integrations/',
+      keywords: 'npm packages plugins middleware',
+    },
+    ...integrations.map(({ slug, title, description, keywords }) => ({
+      title,
+      href: `/integrations/${slug}/`,
+      keywords: `@purejsimage/${slug} ${keywords} ${description}`,
+      markdown: `/integrations/${slug}.md`,
+    })),
     {
       title: 'Read scientific files',
       href: '/scientific-formats/',
