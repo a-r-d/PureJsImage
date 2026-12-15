@@ -99,3 +99,48 @@ test('renders linear thumbnails and keeps native PNG and APNG color signals', as
   for (const bytes of [result.kept, result.selected])
     expect(Buffer.from(bytes).includes(Buffer.from([99, 73, 67, 80, 1, 8, 0, 1]))).toBe(true)
 })
+
+test('uses native gray windows and renders PNG overlays and composited APNG frames in sRGB', async ({
+  page,
+}) => {
+  await loadBundles(page, {
+    library: 'src/browser.ts',
+    png: 'src/codec-entries/png.ts',
+    webp: 'src/codec-entries/webp.ts',
+  })
+  const linear = (bytes: Uint8Array) =>
+    Array.from(pngWithChunk(bytes, 'cICP', Uint8Array.of(1, 8, 0, 1)))
+  const gray = await sharp(Buffer.of(128), { raw: { width: 1, height: 1, channels: 1 } })
+    .toColourspace('b-w')
+    .png()
+    .toBuffer()
+  const black = await sharp({ create: { width: 1, height: 1, channels: 3, background: 'black' } })
+    .png()
+    .toBuffer()
+  const animation = await readFile('tests/fixtures/apng/valid/blend_over.png')
+  const result = await page.evaluate(
+    async ({ gray, black, animation }) => {
+      const images = library.createImageLibrary([png.pngCodec, webp.webpCodec])
+      const overlay = Uint8Array.from(gray)
+      const windowed = (await images.open(overlay)).window({ center: 128, width: 32 })
+      const composite = (await images.open(Uint8Array.from(black))).composite(overlay)
+      const frame = await images.open(Uint8Array.from(animation), { frame: 1 })
+      return Promise.all(
+        [windowed, composite, frame].map(async (image) =>
+          Array.from(await image.webp({ lossless: true }).toUint8Array()),
+        ),
+      )
+    },
+    { gray: linear(gray), black: Array.from(black), animation: linear(animation) },
+  )
+  const pixels = await Promise.all(
+    result.map(async (bytes) =>
+      Array.from((await sharp(Buffer.from(bytes)).removeAlpha().raw().toBuffer()).subarray(0, 3)),
+    ),
+  )
+  expect(pixels).toEqual([
+    [127, 127, 127],
+    [188, 188, 188],
+    [187, 188, 0],
+  ])
+})

@@ -10,6 +10,7 @@ import { pngCodec } from '../src/codecs/png.ts'
 import { paeth } from '../src/codecs/png-common.ts'
 import { createPngDecoder } from '../src/codecs/png-decode.ts'
 import { getPaethOffsets, paethByte } from '../src/codecs/png-paeth.ts'
+import { explainImage } from '../src/explain.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { inflatePng, nodeRuntime } from '../src/node-runtime.ts'
 import type { PixelBlock } from '../src/pixel.ts'
@@ -123,6 +124,65 @@ const displayP3IccChunk = (): Buffer =>
   ])
 
 describe('PNG pixel pipeline', () => {
+  it('rejects a display window on RGB in both planning and rendering', async () => {
+    const input = specializedPng(1, 1, 8, 2, Uint8Array.of(0, 128, 128, 128))
+    const result = (await Image.open(input)).window({ center: 128, width: 32 }).webp()
+    await expect(explainImage(result)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+    await expect(result.toBuffer()).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  })
+
+  it.each([8, 16])('windows %i-bit gray samples before output color conversion', async (depth) => {
+    const row = new Uint8Array(1 + depth / 8).fill(128, 1)
+    const window = depth === 8 ? { center: 128, width: 32 } : { center: 32896, width: 8192 }
+    for (const signal of [
+      pngChunk('cICP', Uint8Array.of(1, 8, 0, 1)),
+      pngChunk('gAMA', pngGamma(100_000)),
+      pngChunk(
+        'iCCP',
+        Buffer.concat([Buffer.from('Gray\0\0'), deflateSync(grayGammaProfile('XYZ ', 1))]),
+      ),
+      pngChunk('sRGB', Uint8Array.of(0)),
+    ]) {
+      const image = await Image.open(specializedPng(1, 1, depth, 0, row, undefined, [signal]))
+      const result = image.window(window)
+      const plan = await explainImage(result.webp())
+      expect(plan.precision.outputColorSemantics).toBeUndefined()
+      const { data } = await result.toRaw({ format: 'rgba8' })
+      expect([127, 128]).toContain(data[0])
+      for (const bytes of [
+        await result.png().toBuffer(),
+        await result.webp({ lossless: true }).toBuffer(),
+        await result.jpeg({ quality: 100 }).toBuffer(),
+        await result.avif({ lossless: 'rgb' }).toBuffer(),
+        await result.gif().toBuffer(),
+      ]) {
+        const decoded = await (await Image.open(bytes)).toRaw({ format: 'rgba8' })
+        expect([...decoded.data]).toEqual([...data])
+      }
+    }
+  })
+
+  it.each([8, 16])('matches %i-bit PNG overlay colors to the canvas', async (depth) => {
+    const black = await Image.open(specializedPng(1, 1, 8, 2, Uint8Array.of(0, 0, 0, 0)))
+    const linear = pngChunk('cICP', Uint8Array.of(1, 8, 0, 1))
+    const row = new Uint8Array(1 + (3 * depth) / 8).fill(128, 1)
+    const overlay = specializedPng(1, 1, depth, 2, row, undefined, [linear])
+    const result = black.composite(overlay)
+    const webp = await result.webp({ lossless: true }).toBuffer()
+    expect([...(await (await Image.open(webp)).toRaw({ format: 'rgba8' })).data]).toEqual([
+      188, 188, 188, 255,
+    ])
+    expect([...PNG.sync.read(await result.png().toBuffer()).data]).toEqual([188, 188, 188, 255])
+
+    const native = await Image.open(
+      specializedPng(1, 1, 8, 2, Uint8Array.of(0, 0, 0, 0), undefined, [linear]),
+    )
+    const kept = await native.composite(overlay).png().toBuffer()
+    expect(kept.includes(linear)).toBe(true)
+    expect([...PNG.sync.read(kept).data]).toEqual([128, 128, 128, 255])
+    expect(await native.composite(overlay).webp({ lossless: true }).toBuffer()).toEqual(webp)
+  })
+
   it.each([
     ['gamma', pngChunk('gAMA', pngGamma(100_000)), [128, 128, 128], [188, 188, 188]],
     ['linear', pngChunk('cICP', Uint8Array.of(1, 8, 0, 1)), [128, 128, 128], [188, 188, 188]],
@@ -149,6 +209,14 @@ describe('PNG pixel pipeline', () => {
         if (depth === 16) expect(outputs.still.includes(signal)).toBe(true)
         const webp = await resized.webp({ lossless: true }).toBuffer()
         expect(outputs.thumbnail).toEqual(webp)
+        const background = await Image.open(
+          specializedPng(2, 1, 8, 2, new Uint8Array(7), undefined, [
+            pngChunk('sRGB', Uint8Array.of(0)),
+          ]),
+        )
+        const overlay = await background.composite(input).toRaw({ format: 'rgba8' })
+        for (const [i, value] of expected.entries())
+          expect(Math.abs(Number(overlay.data[i]) - value)).toBeLessThanOrEqual(1)
         for (const bytes of [
           webp,
           await resized.jpeg({ quality: 100 }).toBuffer(),

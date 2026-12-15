@@ -1,6 +1,7 @@
 import { type AbortOptions, throwIfAborted } from './abort.ts'
 import type { CompositeBlend } from './blend.ts'
 import type { CodecRegistry } from './codec.ts'
+import type { PixelColorSemantics } from './color.ts'
 import { unsupportedOperation } from './errors.ts'
 import { type ImageLimits, validateImageDimensions } from './limits.ts'
 import type { PipelineOperation } from './pipeline.ts'
@@ -124,6 +125,7 @@ export async function* compositePixelBlocks(
   operation: CompositeOperation,
   context: { registry: CodecRegistry; limits: ImageLimits; tolerantDecoding: boolean },
   abort: AbortOptions,
+  canvasColor?: PixelColorSemantics,
   cache?: OverlayCache,
 ): AsyncGenerator<PixelBlock> {
   throwIfAborted(abort.signal)
@@ -146,8 +148,14 @@ export async function* compositePixelBlocks(
   const source = new MemorySource(operation.overlay)
   const codec = await context.registry.detect(source, abort)
   if (!codec.createDecoder) throw unsupportedOperation(`Cannot decode ${codec.format} overlay`)
+  const transfer = canvasColor?.transfer.kind
+  const srgb =
+    !transfer ||
+    transfer === 'unspecified' ||
+    (transfer === 'srgb' && canvasColor?.primaries === 'srgb')
   const decoder = await codec.createDecoder(source, context.limits, {
     ...abort,
+    ...(codec.format === 'png' && srgb && { colorOutput: 'srgb' }),
     tolerantDecoding: context.tolerantDecoding,
     alphaOutput: 'straight',
   })

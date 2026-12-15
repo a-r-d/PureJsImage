@@ -10,6 +10,7 @@ import type {
   ImageDecoder,
   ImageEncoder,
 } from './codec.ts'
+import type { PixelColorSemantics } from './color.ts'
 import { grayscalePixelBlocks, modulatePixelBlocks } from './color-filters.ts'
 import { compositePixelBlocks, type OverlayCache } from './composite.ts'
 import { convertedPixelColorSemantics, convertPixelBlocks, rawFormats } from './convert.ts'
@@ -215,6 +216,7 @@ export const planOutput = (
 
 const pngDestination = (operations: readonly PipelineOperation[]) => ({
   outputFormat: operations.findLast((op) => op.type === 'encode')?.format ?? 'png',
+  displayWindow: operations.some((op) => op.type === 'window'),
 })
 
 // Progressive JPEG chooses its coefficient storage while opening the decoder.
@@ -349,6 +351,27 @@ const moveResizesBeforeOrientation = (
 const executionFailureCode = (error: unknown): string =>
   error instanceof ImageError ? error.code : 'UNKNOWN'
 
+const reportBlock = (
+  evidence: EvidenceContext,
+  stage: 'decoded' | 'encoded',
+  index: number,
+  block: PixelBlock,
+  inputIds: readonly string[],
+): string => {
+  const operation = `${stage}-block`
+  const blockId = `${operation}:${index}`
+  const { width, height, format } = block
+  evidence.dependency({ outputId: blockId, inputIds, granularity: 'block' })
+  evidence.block({ stage, blockId, width, height })
+  evidence.operation({
+    operationId:
+      index > 0 ? operation : stage === 'decoded' ? 'first-decoded-block' : 'first-output-block',
+    phase: 'complete',
+    detail: `${width}x${height} ${format}`,
+  })
+  return blockId
+}
+
 const instrumentDecodedBlocks = async function* (
   blocks: AsyncIterable<PixelBlock>,
   source: ImageSource,
@@ -359,25 +382,9 @@ const instrumentDecodedBlocks = async function* (
   let blockIndex = 0
   try {
     for await (const block of blocks) {
-      const decodedBlockId = `decoded-block:${blockIndex}`
       const sourceDependencies = source[drainSourceEvidenceDependencies]?.() ?? []
-      evidence.dependency({
-        outputId: decodedBlockId,
-        inputIds: sourceDependencies,
-        granularity: 'block',
-      })
-      evidence.block({
-        stage: 'decoded',
-        blockId: decodedBlockId,
-        width: block.width,
-        height: block.height,
-      })
+      const decodedBlockId = reportBlock(evidence, 'decoded', blockIndex, block, sourceDependencies)
       if (decodedIds.length < 255) decodedIds.push(decodedBlockId)
-      evidence.operation({
-        operationId: blockIndex === 0 ? 'first-decoded-block' : 'decoded-block',
-        phase: 'complete',
-        detail: `${block.width}x${block.height} ${block.format}`,
-      })
       blockIndex += 1
       yield block
     }
@@ -480,6 +487,7 @@ const applyRowFilter = (
   operation: RowFilterOperation,
   context: ExecutionContext,
   options: PipelineExecutionOptions,
+  colorSemantics: PixelColorSemantics | undefined,
   overlays?: OverlayCache,
 ): AsyncIterable<PixelBlock> => {
   if ('render' in operation) {
@@ -508,6 +516,7 @@ const applyRowFilter = (
         operation,
         context,
         options,
+        colorSemantics,
         overlays,
       )
     case 'sharpen':
@@ -563,7 +572,7 @@ const executeAnimatedPipeline = async (
   sink: ImageSink,
   options: Readonly<PipelineExecutionOptions>,
 ): Promise<boolean> => {
-  const { codec, limits, runtime } = context
+  const { codec, limits, runtime, animation, colorOutput } = context
   const { signal } = options
   const abortOptions = signal && { signal }
   let encoder: ImageAnimationEncoder | undefined
@@ -574,16 +583,17 @@ const executeAnimatedPipeline = async (
     }
     let decoder = await codec.createAnimationDecoder(context.source, limits, {
       ...(codec.format === 'png' && pngDestination(operations)),
+      ...(codec.format === 'png' && colorOutput && { colorOutput }),
       ...metadataSelection(context, signal),
       tolerantDecoding: context.tolerantDecoding,
     })
-    if (context.animation) {
+    if (animation) {
       // Explicit frame controls opt a single still into the same timing and
       // canvas budget as a single-frame GIF or WebP. Plain animated:true
       // still uses the codec's ordinary still path when requested.
       if (decoder.isStill)
         validateAnimationPixels(decoder.width, decoder.height, decoder.frameCount, limits)
-      decoder = context.animation.apply(decoder)
+      decoder = animation.apply(decoder)
     }
     if (decoder.isStill) return false
     const sourceOrientation = await readOrientation(context, operations, signal)
@@ -596,7 +606,7 @@ const executeAnimatedPipeline = async (
     )
     const outputCodec = context.registry.get(output.format)
     if (!outputCodec?.createAnimationEncoder) {
-      if (decoder.frameCount === 1 && !context.animation) return false
+      if (decoder.frameCount === 1 && !animation) return false
       throw unavailableCodecOperation(output.format, 'animation encoding')
     }
     for (const operation of operations) {
@@ -629,6 +639,7 @@ const executeAnimatedPipeline = async (
             operation,
             context,
             options,
+            decoder.colorSemantics,
             overlays,
           )
           if (operation.type === 'grayscale' || operation.type === 'extractChannel')
@@ -788,9 +799,6 @@ export const executePipeline = async (
     let width = decoderRegion.width / scaleDenominator
     let height = decoderRegion.height / scaleDenominator
     const sourcePixelFormat = decoder.pixelFormat
-    if (output.window && !sourcePixelFormat.startsWith('gray')) {
-      throw unsupportedOperation(`Window input must be grayscale, received ${sourcePixelFormat}`)
-    }
     let pixelFormat = sourcePixelFormat
     let colorSemantics = decoder.colorSemantics
     let sampleBitDepths = decoder.execution?.sampleBitDepths
@@ -923,7 +931,16 @@ export const executePipeline = async (
         blocks = warp.plan(width, height, pixelFormat).apply(blocks, runtime, signal)
         ;({ width, height } = warpSize(warp, width, height))
       } else if (isRowFilter(operation)) {
-        blocks = applyRowFilter(blocks, width, height, pixelFormat, operation, context, options)
+        blocks = applyRowFilter(
+          blocks,
+          width,
+          height,
+          pixelFormat,
+          operation,
+          context,
+          options,
+          colorSemantics,
+        )
         if (type === 'grayscale' || type === 'extractChannel') {
           pixelFormat = 'gray8'
           sampleBitDepths = undefined
@@ -1020,22 +1037,14 @@ export const executePipeline = async (
       try {
         throwIfAborted(signal)
         await encoder.write(block)
-        evidence?.dependency({
-          outputId: `encoded-block:${blockIndex}`,
-          inputIds: Object.freeze([...(decodedIds ?? []), 'operation:pipeline']),
-          granularity: 'block',
-        })
-        evidence?.block({
-          stage: 'encoded',
-          blockId: `encoded-block:${blockIndex}`,
-          width: block.width,
-          height: block.height,
-        })
-        evidence?.operation({
-          operationId: blockIndex === 0 ? 'first-output-block' : 'encoded-block',
-          phase: 'complete',
-          detail: `${block.width}x${block.height} ${block.format}`,
-        })
+        if (evidence && decodedIds)
+          reportBlock(
+            evidence,
+            'encoded',
+            blockIndex,
+            block,
+            Object.freeze([...decodedIds, 'operation:pipeline']),
+          )
         throwIfAborted(signal)
       } finally {
         lease?.release()

@@ -94,13 +94,15 @@ export const composePngAnimation = (
   animation: PngAnimationIndex,
   limits: ImageLimits,
   decodeFrame: (frame: PngFrame) => ImageDecoder,
+  renderCanvas?: (decoder: ImageDecoder) => ImageDecoder,
   lastIndex = animation.frames.length - 1,
 ): ImageAnimationDecoder => {
   const first = animation.frames[0]
   if (!first) throw invalidInput('APNG has no frames')
   const firstDecoder = decodeFrame(first)
   const pixelFormat = deep ? 'rgba16' : 'rgba8'
-  const colorSemantics = convertedPixelColorSemantics(firstDecoder.colorSemantics, pixelFormat)
+  const display = renderCanvas ? renderCanvas(firstDecoder) : firstDecoder
+  const colorSemantics = convertedPixelColorSemantics(display.colorSemantics, pixelFormat)
   return {
     width,
     height,
@@ -127,6 +129,21 @@ export const composePngAnimation = (
       const canvas = new ArrayType(canvasSize)
       const saved = new ArrayType(savedSize)
       const deepRow = deep ? new Uint16Array(width * 4) : undefined
+      const rows = (request?: DecodeRequest) =>
+        canvasBlocks(
+          canvas,
+          width,
+          canvasRegion(width, height, request, 'APNG'),
+          request?.signal ?? signal,
+        )
+      const rendered = renderCanvas?.({
+        width,
+        height,
+        pixelFormat,
+        capabilities: firstDecoder.capabilities,
+        decode: rows,
+      })
+      const decode = rendered ? (request?: DecodeRequest) => rendered.decode(request) : rows
       for (const [index, frame] of animation.frames.entries()) {
         throwIfAborted(signal)
         const last = index === lastIndex
@@ -147,17 +164,7 @@ export const composePngAnimation = (
             block.release?.()
           }
         }
-        yield {
-          index,
-          durationMs: frame.durationMs,
-          decode: (request?: DecodeRequest) =>
-            canvasBlocks(
-              canvas,
-              width,
-              canvasRegion(width, height, request, 'APNG'),
-              request?.signal ?? signal,
-            ),
-        }
+        yield { index, durationMs: frame.durationMs, decode }
         if (last) return
         if (frame.disposal === 0) continue
         for (let y = 0; y < frame.height; y++) {

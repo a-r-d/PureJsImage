@@ -229,7 +229,7 @@ export const describePrecisionExecution = (options: {
       type === 'convertPixelFormat' || type === 'grayscale' || type === 'extractChannel'
     if (scaledBytes || type === 'window') {
       format = normalizedPixelFormat(format)
-      if (scaledBytes) semantics = convertedPixelColorSemantics(semantics, format)
+      semantics = scaledBytes ? convertedPixelColorSemantics(semantics, format) : undefined
       sampleDepths = undefined
     } else if (channelConversion) {
       sampleDepths = undefined

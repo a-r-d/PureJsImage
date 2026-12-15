@@ -21,6 +21,9 @@ All notable changes to PureJsImage are documented in this file.
 - `keepIcc().png()` keeps the primary `cICP` color signal alongside the fallback
   ICC profile. Other formats reject requests to keep both.
 - Saving an APNG or extracting a frame now keeps its PNG color signal.
+- `window()` now uses the original grayscale PNG samples for every output format.
+- PNG overlays on sRGB images now match the colors of the same image on its own.
+  APNG frames blend in their original color space before conversion to sRGB.
 - `rotate(0)` and full turns no longer clear a pending EXIF orientation.
 
 ## [0.24.0] - 2026-12-15

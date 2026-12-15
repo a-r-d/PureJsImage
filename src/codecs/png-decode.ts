@@ -1094,14 +1094,10 @@ const deepPngColorTransform = (
 }
 
 // APNG frames share the same color chunks. Build any conversion tables once per image.
-const rasterReader = (
-  source: ImageSource,
+const pngColorRenderer = (
   description: PngDescription,
-  limits: ImageLimits,
   options: Readonly<DecoderOptions>,
-  decoding: PngDecoding,
-  inflate?: PngInflater,
-) => {
+): ((decoder: ImageDecoder) => ImageDecoder) | undefined => {
   const { outputFormat } = options
   const signal = description.colorSignal
   const keep = options.preserveIcc && description.iccProfile
@@ -1109,25 +1105,37 @@ const rasterReader = (
     throw unsupportedOperation(
       'Only PNG output can keep both PNG cICP and its fallback ICC profile',
     )
+  if (keep || (options.displayWindow && description.colorType === 0 && !description.hasAlpha))
+    return
   const srgb =
+    options.colorOutput === 'srgb' ||
     outputFormat === 'jpeg' ||
     outputFormat === 'webp' ||
     outputFormat === 'avif' ||
     outputFormat === 'gif'
-  const deep = !keep && description.bitDepth === 16 && deepPngColorTransform(description, srgb)
+  if (description.bitDepth === 16) {
+    const deep = deepPngColorTransform(description, srgb)
+    return deep && ((decoder) => new ColorManagedDecoder16(decoder, deep))
+  }
   let rgb = description.colorTransform
   let gray = description.grayTransform
-  if (
-    !keep &&
-    description.bitDepth !== 16 &&
-    srgb &&
-    signal.kind === 'cicp' &&
-    signal.value[1] === 8
-  ) {
+  if (srgb && signal.kind === 'cicp' && signal.value[1] === 8) {
     if (description.colorType === 0 && !description.hasAlpha) gray = createPngGrayTransform(1)
     else rgb = createPngColorTransform(1)
   }
-  return (raster: PngDescription): ImageDecoder => {
+  if (rgb) return (decoder) => new ColorManagedDecoder(decoder, rgb)
+  if (gray) return (decoder) => new GrayColorManagedDecoder(decoder, gray)
+}
+
+const rasterReader =
+  (
+    source: ImageSource,
+    limits: ImageLimits,
+    options: Readonly<DecoderOptions>,
+    decoding: PngDecoding,
+    inflate?: PngInflater,
+  ) =>
+  (raster: PngDescription, render?: (decoder: ImageDecoder) => ImageDecoder): ImageDecoder => {
     const decoder = new PngDecoder(
       source,
       raster,
@@ -1136,12 +1144,8 @@ const rasterReader = (
       inflate,
       options.tolerantDecoding === false ? 0 : decoding.maxExtraInflatedBytes,
     )
-    if (keep) return decoder
-    if (raster.bitDepth === 16) return deep ? new ColorManagedDecoder16(decoder, deep) : decoder
-    if (rgb) return new ColorManagedDecoder(decoder, rgb)
-    return gray ? new GrayColorManagedDecoder(decoder, gray) : decoder
+    return render ? render(decoder) : decoder
   }
-}
 
 const animationDecoder = async (
   source: ImageSource,
@@ -1155,9 +1159,10 @@ const animationDecoder = async (
   const { animation, width, height } = description
   if (animation && lastIndex === undefined)
     validateAnimationPixels(width, height, animation.frames.length, limits)
-  const read = rasterReader(source, description, limits, options, decoding, inflate)
+  const read = rasterReader(source, limits, options, decoding, inflate)
+  const render = pngColorRenderer(description, options)
   if (!animation) {
-    const still = read(description)
+    const still = read(description, render)
     return {
       width,
       height,
@@ -1172,6 +1177,12 @@ const animationDecoder = async (
     }
   }
   const { composePngAnimation } = await import('./png-animation.ts')
+  // OVER needs the previous pixel in the source color space. For replacement-only
+  // frames we can still convert just the changed rectangles as they arrive.
+  const renderCanvas =
+    render && description.hasAlpha && animation.frames.some((frame) => frame.over)
+      ? render
+      : undefined
   return composePngAnimation(
     width,
     height,
@@ -1179,14 +1190,18 @@ const animationDecoder = async (
     animation,
     limits,
     (frame) =>
-      read({
-        ...description,
-        width: frame.width,
-        height: frame.height,
-        idat: frame.data,
-        frames: 1,
-        animation: undefined,
-      }),
+      read(
+        {
+          ...description,
+          width: frame.width,
+          height: frame.height,
+          idat: frame.data,
+          frames: 1,
+          animation: undefined,
+        },
+        renderCanvas ? undefined : render,
+      ),
+    renderCanvas,
     lastIndex,
   )
 }
@@ -1238,5 +1253,6 @@ export const createPngDecoder = async (
     }
   }
   // Without a selection, retain the default image even when it is a separate poster.
-  return rasterReader(source, description, limits, options, decoding, inflate)(description)
+  const read = rasterReader(source, limits, options, decoding, inflate)
+  return read(description, pngColorRenderer(description, options))
 }

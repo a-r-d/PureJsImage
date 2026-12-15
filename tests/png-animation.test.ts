@@ -341,6 +341,42 @@ const start = (count: number, depth = 8) => [
 const end = chunk('IEND', Buffer.alloc(0))
 const rgba = (...bytes: number[]) => deflateSync(Buffer.from([0, ...bytes]))
 
+it.each([8, 16])('blends %i-bit linear APNG frames before rendering to sRGB', async (depth) => {
+  const pixel = (v: number, alpha: number) =>
+    rgba(...[v, v, v, alpha].flatMap((n) => (depth === 8 ? [n] : [n, n])))
+  const linear = chunk('cICP', Uint8Array.of(1, 8, 0, 1))
+  const input = Buffer.concat([
+    ...start(3, depth),
+    linear,
+    control(0),
+    chunk('IDAT', pixel(0, 255)),
+    control(1, 0, 1),
+    fd(2, pixel(255, 128)),
+    control(3, 0, 1),
+    fd(4, pixel(0, 128)),
+    end,
+  ])
+  const selected = await Image.open(input, { frame: 1 })
+  const native = await selected.png().toBuffer()
+  expect(native.includes(linear)).toBe(true)
+  expect([...PNG.sync.read(native).data]).toEqual([128, 128, 128, 255])
+  const direct = await selected.webp({ lossless: true }).toBuffer()
+  expect([...(await (await Image.open(direct)).toRaw()).data]).toEqual([188, 188, 188, 255])
+  const frames = await Image.open(input, { animated: true })
+  const animated = await frames.webp({ lossless: true }).toBuffer()
+  const converted = await (await Image.open(input, { animated: true, colorOutput: 'srgb' }))
+    .png()
+    .toBuffer()
+  expect(converted.includes(linear)).toBe(false)
+  // Rendering frame 1 must leave the linear samples in the canvas for frame 2.
+  for (const [frame, value] of [0, 188, 137].entries()) {
+    for (const bytes of [animated, converted]) {
+      const image = await Image.open(bytes, { frame })
+      expect([...(await image.toRaw({ format: 'rgba8' })).data]).toEqual([value, value, value, 255])
+    }
+  }
+})
+
 it('applies the inflated padding allowance separately to each APNG frame', async () => {
   const input = Buffer.concat([
     ...start(2),

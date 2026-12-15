@@ -186,6 +186,8 @@ export interface PreservedMetadata {
 export interface DecoderOptions extends AbortOptions {
   /** Final encoder, when the pipeline must render native color for a particular destination. */
   readonly outputFormat?: string
+  /** A display window maps the original gray samples to display bytes itself. */
+  readonly displayWindow?: boolean
   /** Report the playback timeline when metadata is requested for an animation. */
   readonly animated?: boolean
   readonly threads?: number
