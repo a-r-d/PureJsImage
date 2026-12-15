@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { matchesGlob } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { slowShardCount } from './test-schedule.ts'
 import { browserFiles } from './browser-files.ts'
 import { canReuseChecks, record } from './ci-reuse.ts'
+import { slowShardCount } from './test-schedule.ts'
 
 const browsers = ['chromium', 'firefox', 'webkit']
 const matrix = (suites: string[]) =>
@@ -243,27 +243,40 @@ export const changedFiles = (
     for (const revision of [base, 'HEAD']) {
       if (!/^import .+ from ['"]vitest['"]$/mu.test(git('show', `${revision}:${helper}`))) return []
     }
+    // A computed helper name or a glob can hide a dependency on this file.
+    // Include such references in the scan even when they don't name the helper.
+    const computedHelper = /helpers[/][^,]*([$][{]|[+]|[*])/u
     const matches = git(
       'grep',
       '-l',
       '-z',
-      '-F',
+      '-E',
       '-e',
       stem,
+      '-e',
+      computedHelper.source,
       'HEAD',
       '--',
       '*.ts',
       '*.tsx',
       '*.mts',
+      '*.cts',
       '*.js',
+      '*.mjs',
+      '*.cjs',
       '*.astro',
     )
     const consumers = matches
       .split('\0')
       .filter(Boolean)
       .map((path) => path.slice('HEAD:'.length))
-    if (!consumers.length || consumers.some((path) => !/^tests\/[\w-]+\.test\.ts$/u.test(path)))
-      return []
+    if (!consumers.length) return []
+    const literal = ['./helpers', `${stem}.ts`].join('/')
+    for (const path of consumers) {
+      if (!/^tests\/[\w-]+\.test\.ts$/u.test(path)) return []
+      const source = git('show', `HEAD:${path}`)
+      if (!source.includes(literal) || computedHelper.test(source)) return []
+    }
     return consumers
   }
   if (

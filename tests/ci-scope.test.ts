@@ -309,8 +309,13 @@ describe('CI on pull requests and pushes', () => {
         scope: 'focused',
         tests: 'tests/a.test.ts tests/b.test.ts',
       })
-      for (const file of ['tests/helpers/index.ts', 'browser-tests/harness.ts']) {
-        write(file, "export * from '../tests/helpers/row-check.ts'")
+      for (const [file, code] of [
+        ['tests/helpers/index.ts', "export * from '../tests/helpers/row-check.ts'"],
+        ['browser-tests/harness.ts', "export * from '../tests/helpers/row-check.ts'"],
+        ['tests/other.test.ts', ["await import('./helpers", "' + name)"].join('/')],
+        ['tests/glob.test.ts', ["import.meta.glob('./helpers", "*.ts')"].join('/')],
+      ] as const) {
+        write(file, code)
         const shared = commit()
         write(helper, `${source}// ${file}`)
         commit()
