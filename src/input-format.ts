@@ -185,7 +185,20 @@ const isobmffFormat = (data: Uint8Array): RecognizedInputFormat | undefined => {
   if (brands.some((brand) => brand === 'avif' || brand === 'avis')) {
     return { name: 'AVIF', registeredFormat: 'avif' }
   }
-  const heifBrands = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1'])
+  const heifBrands = new Set([
+    'heic',
+    'heix',
+    'hevc',
+    'hevx',
+    'heim',
+    'heis',
+    'hevm',
+    'hevs',
+    'mif1',
+    'mif3',
+    'miaf',
+    'msf1',
+  ])
   return brands.some((brand) => heifBrands.has(brand))
     ? { name: 'HEIF/HEIC', registeredFormat: 'heif' }
     : undefined

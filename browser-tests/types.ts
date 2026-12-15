@@ -51,7 +51,9 @@ export interface BrowserCompatibilityHarness {
   geoZarrRaster(): Promise<BrowserWorkflowResult>
   geoNetCdfRaster(): Promise<BrowserWorkflowResult>
   worldFileRaster(): Promise<BrowserWorkflowResult>
+  heifPreview(): Promise<BrowserWorkflowResult>
   heifPqDisplay(): Promise<BrowserWorkflowResult>
+  heifSequence(): Promise<BrowserWorkflowResult>
   hdf5DatasetBlocks(): Promise<BrowserWorkflowResult>
   hdf5Filters(): Promise<BrowserWorkflowResult>
   dicomParserFileSmoke(): Promise<BrowserWorkflowResult>

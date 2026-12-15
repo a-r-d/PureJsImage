@@ -45,11 +45,6 @@ const DST_4 = [29, 55, 74, 84, 74, 74, 0, -74, 84, -29, -74, 55, 55, -84, 74, -2
 const clip = (value: number, minimum: number, maximum: number): number =>
   Math.max(minimum, Math.min(maximum, value))
 
-const roundedShift = (value: number, shift: number): number => {
-  if (shift < 1 || shift > 30) throw invalidInput('HEVC transform shift is invalid')
-  return Math.floor((value + 2 ** (shift - 1)) / 2 ** shift)
-}
-
 const transformCoefficient = (size: number, row: number, column: number): number => {
   const sourceRow = TRANSFORM_FIRST_HALF[column << (5 - Math.log2(size))]
   if (!sourceRow) throw invalidInput('HEVC transform row is invalid')
@@ -63,19 +58,20 @@ const transformCoefficient = (size: number, row: number, column: number): number
   return (column & 1) === 0 ? value : -value
 }
 
-const transformOneDimensional = (input: Int32Array, size: number, useDst: boolean): Int32Array => {
-  const output = new Int32Array(size)
+const transformMatrix = (size: number, dst = false): Int8Array => {
+  const matrix = new Int8Array(size * size)
   for (let row = 0; row < size; row += 1) {
-    let sum = 0
     for (let column = 0; column < size; column += 1) {
-      const matrix = useDst ? DST_4[column * 4 + row] : transformCoefficient(size, row, column)
-      if (matrix === undefined) throw invalidInput('HEVC transform coefficient is missing')
-      sum += matrix * (input[column] ?? 0)
+      matrix[row * size + column] = dst
+        ? (DST_4[column * 4 + row] ?? 0)
+        : transformCoefficient(size, row, column)
     }
-    output[row] = sum
   }
-  return output
+  return matrix
 }
+
+const DCT = [transformMatrix(4), transformMatrix(8), transformMatrix(16), transformMatrix(32)]
+const DST = transformMatrix(4, true)
 
 export interface HevcInverseTransformOptions {
   readonly bitDepth: number
@@ -91,6 +87,9 @@ export const inverseHevcTransform = (
   coefficients: Int32Array,
   size: number,
   options: HevcInverseTransformOptions,
+  // In the decoder, coefficients belong to a single scratch block and can
+  // be overwritten as soon as entropy decoding finishes.
+  workspace?: Int32Array,
 ): Int32Array => {
   if (![4, 8, 16, 32].includes(size) || coefficients.length !== size * size) {
     throw invalidInput('HEVC inverse-transform dimensions are invalid')
@@ -105,19 +104,26 @@ export const inverseHevcTransform = (
   if (options.scalingFactors && options.scalingFactors.length !== coefficients.length) {
     throw invalidInput('HEVC scaling-list dimensions are invalid')
   }
-  if (options.transquantBypass) return coefficients.slice()
+  if (workspace && workspace.length !== coefficients.length)
+    throw invalidInput('HEVC transform workspace dimensions are invalid')
+  if (options.transquantBypass) return workspace ? coefficients : coefficients.slice()
 
   const log2Size = Math.log2(size)
-  const scaled = new Int32Array(coefficients.length)
+  const scaled = workspace ? coefficients : new Int32Array(coefficients.length)
   const scaleShift = options.bitDepth + log2Size + 10 - 15
   const levelScale = LEVEL_SCALE[options.qp % 6]
   if (levelScale === undefined) throw invalidInput('HEVC quantizer scale is invalid')
-  const qpScale = 2 ** Math.floor(options.qp / 6)
+  const scale = levelScale * (1 << Math.floor(options.qp / 6))
+  const divisor = 1 << scaleShift
+  const roundingOffset = divisor >> 1
   for (let index = 0; index < coefficients.length; index += 1) {
     const factor = options.scalingFactors?.[index] ?? 16
     if (factor < 1 || factor > 255) throw invalidInput('HEVC scaling-list factor is invalid')
+    const coefficient = coefficients[index] ?? 0
+    if (!coefficient) continue
+    // The dequantized product can exceed 32 bits before clipping.
     scaled[index] = clip(
-      roundedShift((coefficients[index] ?? 0) * factor * levelScale * qpScale, scaleShift),
+      Math.floor((coefficient * factor * scale + roundingOffset) / divisor),
       -32768,
       32767,
     )
@@ -129,29 +135,41 @@ export const inverseHevcTransform = (
   if (options.transformSkipped) {
     const transformSkipShift = 5 + log2Size
     for (let index = 0; index < scaled.length; index += 1) {
-      scaled[index] = roundedShift((scaled[index] ?? 0) * 2 ** transformSkipShift, finalShift)
+      scaled[index] =
+        (((scaled[index] ?? 0) << transformSkipShift) + (1 << (finalShift - 1))) >> finalShift
     }
     return scaled
   }
 
-  const useDst = options.intra && options.component === 0 && size === 4
-  const intermediate = new Int32Array(coefficients.length)
-  const column = new Int32Array(size)
+  const matrix = options.intra && options.component === 0 && size === 4 ? DST : DCT[log2Size - 2]
+  if (!matrix) throw invalidInput('HEVC transform matrix is missing')
+  const intermediate = workspace ?? new Int32Array(coefficients.length)
+  if (workspace) intermediate.fill(0)
+  // Both passes sum at most 32 products of a signed 16-bit sample and a
+  // matrix entry of magnitude <= 90, so rounded shifts fit in signed 32 bits.
   for (let x = 0; x < size; x += 1) {
-    for (let y = 0; y < size; y += 1) column[y] = scaled[y * size + x] ?? 0
-    const transformed = transformOneDimensional(column, size, useDst)
+    let count = size
+    while (count && scaled[(count - 1) * size + x] === 0) count -= 1
+    if (!count) continue
     for (let y = 0; y < size; y += 1) {
-      intermediate[y * size + x] = clip(roundedShift(transformed[y] ?? 0, 7), -32768, 32767)
+      let sum = 64
+      for (let k = 0; k < count; k += 1) {
+        sum += (matrix[y * size + k] ?? 0) * (scaled[k * size + x] ?? 0)
+      }
+      intermediate[y * size + x] = clip(sum >> 7, -32768, 32767)
     }
   }
-  const output = new Int32Array(coefficients.length)
-  const row = new Int32Array(size)
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) row[x] = intermediate[y * size + x] ?? 0
-    const transformed = transformOneDimensional(row, size, useDst)
+  const rounding = 1 << (finalShift - 1)
+  for (let row = 0; row < intermediate.length; row += size) {
+    let count = size
+    while (count && intermediate[row + count - 1] === 0) count -= 1
     for (let x = 0; x < size; x += 1) {
-      output[y * size + x] = roundedShift(transformed[x] ?? 0, finalShift)
+      let sum = rounding
+      for (let k = 0; k < count; k += 1) {
+        sum += (matrix[x * size + k] ?? 0) * (intermediate[row + k] ?? 0)
+      }
+      scaled[row + x] = sum >> finalShift
     }
   }
-  return output
+  return scaled
 }

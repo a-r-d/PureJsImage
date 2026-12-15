@@ -6,15 +6,17 @@ import {
   readHevcSliceData,
 } from './hevc.ts'
 import { HevcCabacDecoder } from './hevc-cabac.ts'
-import { HevcIntraCabacContexts } from './hevc-contexts.ts'
+import { HevcCabacContexts } from './hevc-contexts.ts'
 import { applyHevcDeblocking, type HevcDeblockEdges } from './hevc-deblock.ts'
+import { decodeHevcInterUnit, type HevcInterMode } from './hevc-inter.ts'
 import {
   deriveHevcChromaMode,
   deriveHevcLumaCandidates,
   deriveHevcLumaMode,
   predictHevcIntra,
-  prepareHevcIntraReferences,
+  substituteHevcIntraReferences,
 } from './hevc-intra.ts'
+import { type HevcMotionField, HevcMotionPredictor } from './hevc-motion.ts'
 import { decodeHevcResidual } from './hevc-residual.ts'
 import { applyHevcSao, type HevcSaoComponent, type HevcSaoCtb } from './hevc-sao.ts'
 import { inverseHevcTransform } from './hevc-transform.ts'
@@ -27,6 +29,7 @@ type SamplePlane = {
 }
 
 export interface DecodedHevcPicture {
+  readonly motion?: HevcMotionField
   readonly bitDepth: 8 | 10
   readonly chromaFormat: 0 | 1 | 3
   readonly height: number
@@ -155,9 +158,31 @@ export const hevcTileScanOrder = (
   return { lastInTile, raster, tileIndex }
 }
 
+// Reconstruction is serial and each block is copied into its destination
+// plane immediately. Reuse its working storage for every block of that size.
+const blockScratch = (size: number) => ({
+  references: { top: new Int32Array(size * 2 + 1), left: new Int32Array(size * 2 + 1) },
+  prediction: {
+    filtered: { top: new Int32Array(size * 2 + 1), left: new Int32Array(size * 2 + 1) },
+    output: new Int32Array(size * size),
+    angular: new Int32Array(size * 2 + 1),
+  },
+  residual: {
+    coefficients: new Int32Array(size * size),
+    codedSubBlocks: new Uint8Array((size * size) / 16),
+    significantPositions: new Uint8Array(16),
+  },
+  transform: new Int32Array(size * size),
+})
+
 class RestrictedHevcPictureDecoder {
+  readonly #initType: 0 | 1 | 2
+  readonly #motion: HevcMotionPredictor | undefined
+  readonly #skip: Uint8Array | undefined
+  #interMode: HevcInterMode = 'intra'
+  readonly #blocks = [4, 8, 16, 32].map(blockScratch)
   #cabac: HevcCabacDecoder
-  #contexts: HevcIntraCabacContexts
+  #contexts: HevcCabacContexts
   readonly #ctDepth: Int8Array
   #cbQpOffset: number
   #crQpOffset: number
@@ -169,8 +194,7 @@ class RestrictedHevcPictureDecoder {
   readonly #lumaModes: Int8Array
   readonly #modeWidth: number
   readonly #pps: HevcPpsInspection
-  readonly #qpMap: Int16Array
-  readonly #qpWidth: number
+  readonly #qpMap: Int8Array | undefined
   #saoChroma: boolean
   #saoLuma: boolean
   readonly #saoParameters: HevcSaoCtb[]
@@ -186,18 +210,19 @@ class RestrictedHevcPictureDecoder {
   #currentQp: number
   #previousQp: number
   #qpDeltaCoded = false
-  #wppSyncContexts: HevcIntraCabacContexts | undefined
+  #wppSyncContexts: HevcCabacContexts | undefined
   readonly #lastInTile: Uint8Array
   #sliceFirstTileScan = 0
   readonly #tileIndex: Int32Array
   readonly #tileRaster: Int32Array
 
   constructor(
-    nals: readonly { readonly data: Uint8Array; readonly type: number }[],
+    slices: readonly HevcSliceData[],
     sps: HevcSpsInspection,
     pps: HevcPpsInspection,
+    reference?: DecodedHevcPicture,
   ) {
-    if (nals.length === 0) throw invalidInput('HEVC picture has no coded slices')
+    if (slices.length === 0) throw invalidInput('HEVC picture has no coded slices')
     if (
       (sps.chromaFormat !== 0 && sps.chromaFormat !== 1 && sps.chromaFormat !== 3) ||
       sps.separateColorPlane
@@ -214,9 +239,6 @@ class RestrictedHevcPictureDecoder {
         'HEVC tiles combined with wavefront parallel processing are not decoded yet',
       )
     }
-    const slices = nals.map((nal) =>
-      readHevcSliceData(nal.data, nal.type, { pps: [pps], sps: [sps] }),
-    )
     const first = slices[0]
     if (!first?.firstInPicture || first.address !== 0 || first.dependent) {
       throw unsupportedOperation(
@@ -236,6 +258,29 @@ class RestrictedHevcPictureDecoder {
       }
       if (slice.address <= previous.address || slice.ppsId !== first.ppsId) {
         throw invalidInput('HEVC slice-segment addresses or PPS IDs are inconsistent')
+      }
+    }
+    if (slices.some((slice) => slice.sliceType === 1)) {
+      if (!reference)
+        throw unsupportedOperation('Inter-predicted HEVC picture requires a reference')
+      if (
+        slices.length !== 1 ||
+        pps.tilesEnabled ||
+        sps.chromaFormat !== 1 ||
+        pps.transquantBypassEnabled ||
+        sps.pcmEnabled
+      ) {
+        throw unsupportedOperation(
+          'HEVC prediction requires a single untiled 4:2:0 slice without PCM or transquant bypass',
+        )
+      }
+      if (
+        reference.width !== sps.codedWidth ||
+        reference.height !== sps.codedHeight ||
+        reference.bitDepth !== sps.bitDepth ||
+        reference.chromaFormat !== sps.chromaFormat
+      ) {
+        throw invalidInput('HEVC prediction reference does not match the picture format')
       }
     }
     this.#sps = sps
@@ -259,7 +304,8 @@ class RestrictedHevcPictureDecoder {
     this.#sliceRbsp = first.rbsp
     this.#substreamByteOffsets = first.substreamByteOffsets
     this.#cabac = new HevcCabacDecoder(first.rbsp, first.cabacBitOffset)
-    this.#contexts = new HevcIntraCabacContexts(this.#sliceQp)
+    this.#initType = first.sliceType === 1 ? (first.cabacInitFlag ? 2 : 1) : 0
+    this.#contexts = new HevcCabacContexts(this.#sliceQp, this.#initType)
     this.#bindSlice(first, true)
     const noSao: HevcSaoComponent = {
       bandPosition: 0,
@@ -275,30 +321,65 @@ class RestrictedHevcPictureDecoder {
       this.#depthWidth * Math.ceil(sps.codedHeight / 2 ** sps.log2MinCodingBlockSize),
     )
     this.#ctDepth.fill(-1)
-    const minQpSize = 1 << this.#log2MinQpSize()
-    this.#qpWidth = Math.ceil(sps.codedWidth / minQpSize)
-    this.#qpMap = new Int16Array(this.#qpWidth * Math.ceil(sps.codedHeight / minQpSize))
-    this.#qpMap.fill(-128)
+    if (pps.cuQpDeltaEnabled) this.#qpMap = new Int8Array(this.#ctDepth.length)
     this.#modeWidth = Math.ceil(sps.codedWidth / 4)
-    const edgeWidth = Math.ceil(sps.codedWidth / 4)
+    const edgeWidth = this.#modeWidth
     const edgeHeight = Math.ceil(sps.codedHeight / 4)
-    this.#deblockEdges = {
-      widthIn4x4: edgeWidth,
-      heightIn4x4: edgeHeight,
-      vertical: new Uint8Array(edgeWidth * edgeHeight),
-      horizontal: new Uint8Array(edgeWidth * edgeHeight),
-    }
-    this.#lumaModes = new Int8Array(this.#modeWidth * Math.ceil(sps.codedHeight / 4))
-    this.#lumaModes.fill(-1)
     this.#y = createPlane(sps.codedWidth, sps.codedHeight)
     const chromaWidth = sps.chromaFormat === 3 ? sps.codedWidth : Math.ceil(sps.codedWidth / 2)
     const chromaHeight = sps.chromaFormat === 3 ? sps.codedHeight : Math.ceil(sps.codedHeight / 2)
-    this.#u = createPlane(chromaWidth, chromaHeight)
-    this.#v = createPlane(chromaWidth, chromaHeight)
+    this.#u = sps.chromaFormat === 0 ? createPlane(0, 0) : createPlane(chromaWidth, chromaHeight)
+    this.#v = sps.chromaFormat === 0 ? createPlane(0, 0) : createPlane(chromaWidth, chromaHeight)
+    const units = edgeWidth * edgeHeight
+    if (first.sliceType === 1 && reference) {
+      this.#motion = new HevcMotionPredictor(
+        reference,
+        {
+          width: sps.codedWidth,
+          height: sps.codedHeight,
+          y: this.#y.data,
+          u: this.#u.data,
+          v: this.#v.data,
+          chromaFormat: 1,
+          bitDepth: sps.bitDepth,
+        },
+        first,
+        pps,
+        sps,
+      )
+      this.#skip = new Uint8Array(units)
+    }
+    this.#deblockEdges = {
+      ...(this.#qpMap
+        ? {
+            qpMap: {
+              data: this.#qpMap,
+              width: this.#depthWidth,
+              log2Size: sps.log2MinCodingBlockSize,
+            },
+          }
+        : {}),
+      ...(this.#motion
+        ? {
+            inter: {
+              ...this.#motion.field,
+              lumaCbf: new Uint8Array(units),
+              predictionVertical: new Uint8Array(units),
+              predictionHorizontal: new Uint8Array(units),
+            },
+          }
+        : {}),
+      widthIn4x4: edgeWidth,
+      heightIn4x4: edgeHeight,
+      vertical: new Uint8Array(units),
+      horizontal: new Uint8Array(units),
+    }
+    this.#lumaModes = new Int8Array(units)
+    this.#lumaModes.fill(-1)
   }
 
   #bindSlice(slice: HevcSliceData, firstSlice: boolean): void {
-    if (slice.sliceQp === undefined) throw invalidInput('HEVC intra slice has no quantizer')
+    if (slice.sliceQp === undefined) throw invalidInput('HEVC slice has no quantizer')
     if (
       this.#pps.entropyCodingSynchronization &&
       (this.#sps.ctbWidth < 2 || slice.entryPointOffsets !== this.#sps.ctbHeight - 1)
@@ -334,8 +415,10 @@ class RestrictedHevcPictureDecoder {
     this.#saoChroma = slice.sampleAdaptiveOffsetChroma
     this.#sliceRbsp = slice.rbsp
     this.#substreamByteOffsets = slice.substreamByteOffsets
-    this.#cabac = new HevcCabacDecoder(slice.rbsp, slice.cabacBitOffset)
-    this.#contexts = new HevcIntraCabacContexts(slice.sliceQp)
+    if (!firstSlice) {
+      this.#cabac = new HevcCabacDecoder(slice.rbsp, slice.cabacBitOffset)
+      this.#contexts = new HevcCabacContexts(slice.sliceQp, this.#initType)
+    }
     this.#qpDeltaCoded = false
     this.#wppSyncContexts = undefined
   }
@@ -352,7 +435,6 @@ class RestrictedHevcPictureDecoder {
           throw invalidInput('HEVC WPP row initialization is missing')
         }
         this.#cabac = new HevcCabacDecoder(this.#sliceRbsp, byteOffset * 8)
-        this.#contexts = new HevcIntraCabacContexts(this.#sliceQp)
         this.#contexts.copyFrom(this.#wppSyncContexts)
       }
       const x = ctbX * ctbSize
@@ -369,9 +451,8 @@ class RestrictedHevcPictureDecoder {
         throw error
       }
       if (this.#pps.entropyCodingSynchronization && ctbX === 1) {
-        const snapshot = new HevcIntraCabacContexts(this.#sliceQp)
-        snapshot.copyFrom(this.#contexts)
-        this.#wppSyncContexts = snapshot
+        this.#wppSyncContexts ??= new HevcCabacContexts(this.#sliceQp, this.#initType)
+        this.#wppSyncContexts.copyFrom(this.#contexts)
       }
       const ended = this.#cabac.decodeTerminate() === 1
       const nextScan = tileScan + 1
@@ -403,7 +484,7 @@ class RestrictedHevcPictureDecoder {
           throw invalidInput(`HEVC tile ${nextTile} is missing an entry-point offset`)
         }
         this.#cabac = new HevcCabacDecoder(this.#sliceRbsp, byteOffset * 8)
-        this.#contexts = new HevcIntraCabacContexts(this.#sliceQp)
+        this.#contexts = new HevcCabacContexts(this.#sliceQp)
       }
       if (
         this.#pps.entropyCodingSynchronization &&
@@ -484,6 +565,7 @@ class RestrictedHevcPictureDecoder {
       bitDepth,
       chromaFormat: this.#sps.chromaFormat === 0 ? 0 : this.#sps.chromaFormat === 3 ? 3 : 1,
       height: this.#sps.codedHeight,
+      ...(this.#motion ? { motion: this.#motion.field } : {}),
       u,
       v,
       width: this.#sps.codedWidth,
@@ -603,19 +685,24 @@ class RestrictedHevcPictureDecoder {
       if (x + half < this.#sps.codedWidth && y + half < this.#sps.codedHeight) {
         this.#codingQuadtree(x + half, y + half, childLog2, depth + 1)
       }
-      if (managesQpGroup) this.#finishQpGroup(x, y, size)
+      if (managesQpGroup) this.#previousQp = this.#currentQp
       return
     }
+    this.#codingUnit(x, y, log2Size)
+    // QP delta first appears at the first nonzero residual of a group.
+    // Earlier coding units keep their predicted QP for neighbouring groups
+    // and deblocking, even when a later unit signals a different value.
     const minShift = this.#sps.log2MinCodingBlockSize
     const right = Math.min(this.#sps.codedWidth, x + size)
     const bottom = Math.min(this.#sps.codedHeight, y + size)
     for (let unitY = y >> minShift; unitY < Math.ceil(bottom / 2 ** minShift); unitY += 1) {
       for (let unitX = x >> minShift; unitX < Math.ceil(right / 2 ** minShift); unitX += 1) {
-        this.#ctDepth[unitY * this.#depthWidth + unitX] = depth
+        const index = unitY * this.#depthWidth + unitX
+        this.#ctDepth[index] = depth
+        if (this.#qpMap) this.#qpMap[index] = this.#currentQp
       }
     }
-    this.#codingUnit(x, y, log2Size)
-    if (managesQpGroup) this.#finishQpGroup(x, y, size)
+    if (managesQpGroup) this.#previousQp = this.#currentQp
   }
 
   #log2MinQpSize(): number {
@@ -623,42 +710,17 @@ class RestrictedHevcPictureDecoder {
   }
 
   #beginQpGroup(x: number, y: number): void {
-    const log2Size = this.#log2MinQpSize()
-    const size = 1 << log2Size
-    const ctbSize = 1 << this.#sps.log2CtbSize
-    if (x === 0 && (y === 0 || (this.#pps.entropyCodingSynchronization && y % ctbSize === 0))) {
+    const shift = this.#sps.log2MinCodingBlockSize
+    const mask = (1 << this.#sps.log2CtbSize) - 1
+    if (x === 0 && (y === 0 || (this.#pps.entropyCodingSynchronization && (y & mask) === 0))) {
       this.#previousQp = this.#sliceQp
     }
-    const sameCtbQp = (sampleX: number, sampleY: number): number | undefined => {
-      if (
-        sampleX < 0 ||
-        sampleY < 0 ||
-        Math.floor(sampleX / ctbSize) !== Math.floor(x / ctbSize) ||
-        Math.floor(sampleY / ctbSize) !== Math.floor(y / ctbSize)
-      ) {
-        return undefined
-      }
-      const value =
-        this.#qpMap[Math.floor(sampleY / size) * this.#qpWidth + Math.floor(sampleX / size)]
-      return value === undefined || value === -128 ? undefined : value
-    }
-    const left = sameCtbQp(x - 1, y) ?? this.#previousQp
-    const top = sameCtbQp(x, y - 1) ?? this.#previousQp
+    const index = (y >> shift) * this.#depthWidth + (x >> shift)
+    const left = ((x & mask) === 0 ? undefined : this.#qpMap?.[index - 1]) ?? this.#previousQp
+    const top =
+      ((y & mask) === 0 ? undefined : this.#qpMap?.[index - this.#depthWidth]) ?? this.#previousQp
     this.#currentQp = (left + top + 1) >> 1
     this.#qpDeltaCoded = false
-  }
-
-  #finishQpGroup(x: number, y: number, size: number): void {
-    const minSize = 1 << this.#log2MinQpSize()
-    const right = Math.min(this.#sps.codedWidth, x + size)
-    const bottom = Math.min(this.#sps.codedHeight, y + size)
-    for (let groupY = y; groupY < bottom; groupY += minSize) {
-      for (let groupX = x; groupX < right; groupX += minSize) {
-        this.#qpMap[Math.floor(groupY / minSize) * this.#qpWidth + Math.floor(groupX / minSize)] =
-          this.#currentQp
-      }
-    }
-    this.#previousQp = this.#currentQp
   }
 
   #decodeQpDelta(): void {
@@ -712,6 +774,30 @@ class RestrictedHevcPictureDecoder {
         this.#contexts.context(this.#contexts.transquantBypass, 0, 'transquant bypass'),
       ) === 1
     const size = 1 << log2Size
+    if (this.#motion && this.#skip && this.#deblockEdges.inter) {
+      this.#interMode = decodeHevcInterUnit(
+        this.#cabac,
+        this.#contexts,
+        this.#motion,
+        this.#deblockEdges.inter,
+        this.#skip,
+        this.#sps,
+        this.#slices[0]?.maxMergeCandidates ?? 1,
+        x,
+        y,
+        size,
+      )
+      if (this.#interMode !== 'intra') {
+        if (this.#interMode === 'prediction') this.#markTransformEdges(x, y, size)
+        else this.#transformTree(x, y, x, y, log2Size, 0, 0, false, transquantBypass, true, true, 0)
+        if (!this.#pps.constrainedIntraPrediction) {
+          markReconstructed(this.#y, x, y, size)
+          markReconstructed(this.#u, x >> 1, y >> 1, size >> 1)
+          markReconstructed(this.#v, x >> 1, y >> 1, size >> 1)
+        }
+        return
+      }
+    }
     let intraSplit = false
     if (log2Size === this.#sps.log2MinCodingBlockSize) {
       intraSplit =
@@ -801,12 +887,15 @@ class RestrictedHevcPictureDecoder {
     parentCbfCr: boolean,
     chromaMode: number,
   ): void {
+    const intra = this.#interMode === 'intra'
+    const maxDepth = intra
+      ? this.#sps.maxTransformHierarchyDepthIntra
+      : this.#sps.maxTransformHierarchyDepthInter
+    const implicitSplit = intraSplit || (maxDepth === 0 && this.#interMode === 'split-residual')
     let split: boolean
-    if (log2Size > this.#sps.log2MaxTransformBlockSize || (intraSplit && depth === 0)) split = true
-    else if (
-      log2Size <= this.#sps.log2MinTransformBlockSize ||
-      depth >= this.#sps.maxTransformHierarchyDepthIntra
-    ) {
+    if (log2Size > this.#sps.log2MaxTransformBlockSize || (implicitSplit && depth === 0))
+      split = true
+    else if (log2Size <= this.#sps.log2MinTransformBlockSize || depth >= maxDepth) {
       split = false
     } else {
       split =
@@ -891,13 +980,24 @@ class RestrictedHevcPictureDecoder {
       )
       return
     }
+    // At the root of an inter transform with no chroma residual the
+    // signalled root CBF already implies a nonzero luma block.
     const cbfLuma =
+      (!intra && depth === 0 && !cbfCb && !cbfCr) ||
       this.#cabac.decodeDecision(
         this.#contexts.context(this.#contexts.lumaCbf, depth === 0 ? 1 : 0, 'luma coded block'),
       ) === 1
     if (cbfLuma || cbfCb || cbfCr) this.#decodeQpDelta()
     this.#markTransformEdges(x, y, 1 << log2Size)
-    const lumaMode = this.#modeAt(x, y)
+    const edges = this.#deblockEdges.inter
+    if (edges && cbfLuma) {
+      const extent = 1 << (log2Size - 2)
+      for (let i = 0; i < extent; i++) {
+        const offset = ((y >> 2) + i) * this.#modeWidth + (x >> 2)
+        edges.lumaCbf.fill(1, offset, offset + extent)
+      }
+    }
+    const lumaMode = intra ? this.#modeAt(x, y) : 0
     this.#reconstructBlock(
       this.#y,
       x,
@@ -996,40 +1096,62 @@ class RestrictedHevcPictureDecoder {
     qp: number,
   ): void {
     const size = 1 << log2Size
-    const top: (number | undefined)[] = [sampleAt(plane, x - 1, y - 1)]
-    const left: (number | undefined)[] = [top[0]]
-    for (let index = 0; index < size * 2; index += 1) {
-      top.push(sampleAt(plane, x + index, y - 1))
-      left.push(sampleAt(plane, x - 1, y + index))
-    }
+    const scratch = this.#blocks[log2Size - 2]
+    if (!scratch) throw invalidInput('HEVC transform size is invalid')
+    const intra = this.#interMode === 'intra'
+    if (!intra && !coded) return
+    let prediction: Int32Array | undefined
     const bitDepth = this.#sps.bitDepth === 10 ? 10 : 8
-    const prediction = predictHevcIntra(prepareHevcIntraReferences(top, left, size, bitDepth), {
-      bitDepth,
-      component,
-      mode,
-      size: size === 4 ? 4 : size === 8 ? 8 : size === 16 ? 16 : 32,
-      strongIntraSmoothing: this.#sps.strongIntraSmoothing,
-    })
+    if (intra) {
+      const { top, left } = scratch.references
+      left[0] = sampleAt(plane, x - 1, y - 1) ?? -1
+      for (let i = 0; i < size * 2; i++) {
+        top[i + 1] = sampleAt(plane, x + i, y - 1) ?? -1
+        left[i + 1] = sampleAt(plane, x - 1, y + i) ?? -1
+      }
+      substituteHevcIntraReferences(scratch.references, bitDepth)
+      prediction = predictHevcIntra(
+        scratch.references,
+        {
+          bitDepth,
+          component,
+          mode,
+          size: size === 4 ? 4 : size === 8 ? 8 : size === 16 ? 16 : 32,
+          strongIntraSmoothing: this.#sps.strongIntraSmoothing,
+        },
+        scratch.prediction,
+      )
+    }
     let residual: Int32Array | undefined
     if (coded) {
-      const block = decodeHevcResidual(this.#cabac, this.#contexts, {
-        component,
-        intraMode: mode,
-        log2Size,
-        signDataHiding: this.#pps.signDataHiding,
-        transformSkipEnabled: this.#pps.transformSkipEnabled,
-        transquantBypass,
-      })
+      const block = decodeHevcResidual(
+        this.#cabac,
+        this.#contexts,
+        {
+          component,
+          intraMode: mode,
+          log2Size,
+          signDataHiding: this.#pps.signDataHiding,
+          transformSkipEnabled: this.#pps.transformSkipEnabled,
+          transquantBypass,
+        },
+        scratch.residual,
+      )
       const scalingFactors = this.#scalingFactors(log2Size, component)
-      residual = inverseHevcTransform(block.coefficients, size, {
-        bitDepth,
-        component,
-        intra: true,
-        qp,
-        ...(scalingFactors ? { scalingFactors } : {}),
-        transformSkipped: block.transformSkipped,
-        transquantBypass,
-      })
+      residual = inverseHevcTransform(
+        block.coefficients,
+        size,
+        {
+          bitDepth,
+          component,
+          intra,
+          qp,
+          ...(scalingFactors ? { scalingFactors } : {}),
+          transformSkipped: block.transformSkipped,
+          transquantBypass,
+        },
+        scratch.transform,
+      )
     }
     const maximum = (1 << bitDepth) - 1
     const right = Math.min(plane.width, x + size)
@@ -1037,18 +1159,20 @@ class RestrictedHevcPictureDecoder {
     for (let sampleY = y; sampleY < bottom; sampleY += 1) {
       for (let sampleX = x; sampleX < right; sampleX += 1) {
         const index = (sampleY - y) * size + sampleX - x
-        const value = (prediction[index] ?? 0) + (residual?.[index] ?? 0)
-        plane.data[sampleY * plane.width + sampleX] = Math.max(0, Math.min(maximum, value))
+        const target = sampleY * plane.width + sampleX
+        const predicted = prediction ? prediction[index] : plane.data[target]
+        const value = (predicted ?? 0) + (residual?.[index] ?? 0)
+        plane.data[target] = Math.max(0, Math.min(maximum, value))
       }
     }
-    markReconstructed(plane, x, y, size)
+    if (intra) markReconstructed(plane, x, y, size)
   }
 
   #scalingFactors(log2Size: number, component: 0 | 1 | 2): Int16Array | undefined {
     const lists = this.#pps.scalingLists ?? this.#sps.scalingLists
     if (!lists) return undefined
     const sizeId = log2Size - 2
-    const list = lists.get(sizeId * 6 + component)
+    const list = lists.get(sizeId * 6 + component + (this.#interMode === 'intra' ? 0 : 3))
     if (!list) throw invalidInput('HEVC scaling list is missing for a transform block')
     const size = 1 << log2Size
     const sourceSize = sizeId === 0 ? 4 : 8
@@ -1072,13 +1196,24 @@ export const decodeHevcIntraSlices = (
     readonly sps: readonly HevcSpsInspection[]
   },
 ): DecodedHevcPicture => {
-  const first = nals[0]
-  if (!first) throw invalidInput('HEVC picture has no coded slices')
-  const slice = readHevcSliceData(first.data, first.type, parameterSets)
+  const slices = nals.map((nal) => readHevcSliceData(nal.data, nal.type, parameterSets))
+  return decodeHevcSliceData(slices, parameterSets)
+}
+
+export const decodeHevcSliceData = (
+  slices: readonly HevcSliceData[],
+  parameterSets: {
+    readonly pps: readonly HevcPpsInspection[]
+    readonly sps: readonly HevcSpsInspection[]
+  },
+  reference?: DecodedHevcPicture,
+): DecodedHevcPicture => {
+  const slice = slices[0]
+  if (!slice) throw invalidInput('HEVC picture has no coded slices')
   const pps = parameterSets.pps.find((candidate) => candidate.id === slice.ppsId)
   const sps = parameterSets.sps.find((candidate) => candidate.id === slice.spsId)
   if (!pps || !sps) throw invalidInput('HEVC picture parameter sets are missing')
-  return new RestrictedHevcPictureDecoder(nals, sps, pps).decode()
+  return new RestrictedHevcPictureDecoder(slices, sps, pps, reference).decode()
 }
 
 export const decodeHevcIntraPicture = (

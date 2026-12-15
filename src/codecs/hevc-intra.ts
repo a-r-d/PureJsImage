@@ -70,32 +70,53 @@ export const prepareHevcIntraReferences = (
     throw invalidInput('HEVC top-left intra references conflict')
   }
 
-  // This order is the substitution order in H.265 8.4.4.2.2: bottom-up on
-  // the left edge, through the corner, then left-to-right on the top edge.
-  const perimeter: (number | undefined)[] = []
-  for (let index = size * 2; index >= 1; index -= 1) perimeter.push(leftInput[index])
-  perimeter.push(leftInput[0] ?? topInput[0])
-  for (let index = 1; index <= size * 2; index += 1) perimeter.push(topInput[index])
-  const firstAvailable = perimeter.find((sample) => sample !== undefined)
-  let previous = firstAvailable ?? 1 << (bitDepth - 1)
-  for (let index = 0; index < perimeter.length; index += 1) {
-    const sample = perimeter[index]
-    if (sample === undefined) perimeter[index] = previous
-    else previous = sample
-  }
-
   const top = new Int32Array(size * 2 + 1)
   const left = new Int32Array(size * 2 + 1)
-  for (let index = 0; index <= size * 2; index += 1) {
-    const leftValue = perimeter[size * 2 - index]
-    const topValue = perimeter[size * 2 + index]
-    if (leftValue === undefined || topValue === undefined) {
-      throw invalidInput('HEVC intra-reference substitution failed')
-    }
-    left[index] = leftValue
-    top[index] = topValue
+  left[0] = leftInput[0] ?? topInput[0] ?? -1
+  for (let i = 1; i <= size * 2; i++) {
+    left[i] = leftInput[i] ?? -1
+    top[i] = topInput[i] ?? -1
   }
-  return { top, left }
+  const references = { top, left }
+  substituteHevcIntraReferences(references, bitDepth)
+  return references
+}
+
+// Unavailable samples are marked -1. Substitute in H.265 8.4.4.2.2 order:
+// bottom-up on the left, through the corner, then left-to-right on top.
+export const substituteHevcIntraReferences = (
+  { top, left }: HevcIntraReferences,
+  bitDepth: number,
+): void => {
+  let previous = -1
+  for (let i = left.length - 1; i >= 0; i--) {
+    previous = left[i] ?? -1
+    if (previous >= 0) break
+  }
+  if (previous < 0) {
+    for (let i = 1; i < top.length; i++) {
+      previous = top[i] ?? -1
+      if (previous >= 0) break
+    }
+    if (previous < 0) previous = 1 << (bitDepth - 1)
+  }
+  for (let i = left.length - 1; i >= 0; i--) {
+    const sample = left[i] ?? -1
+    if (sample < 0) left[i] = previous
+    else previous = sample
+  }
+  top[0] = previous
+  for (let i = 1; i < top.length; i++) {
+    const sample = top[i] ?? -1
+    if (sample < 0) top[i] = previous
+    else previous = sample
+  }
+}
+
+export interface HevcPredictionScratch {
+  readonly filtered: HevcIntraReferences
+  readonly output: Int32Array
+  readonly angular: Int32Array
 }
 
 const filterReferences = (
@@ -105,14 +126,15 @@ const filterReferences = (
   component: 0 | 1 | 2,
   bitDepth: number,
   strongIntraSmoothing: boolean,
+  filtered?: HevcIntraReferences,
 ): HevcIntraReferences => {
   // The supported picture subset is 4:2:0. Neighbour filtering applies to
   // luma (and to 4:4:4 chroma), but not to subsampled chroma components.
   if (component !== 0 || mode === 1 || size === 4) return references
   const threshold = size === 8 ? 7 : size === 16 ? 1 : 0
   if (Math.min(Math.abs(mode - 26), Math.abs(mode - 10)) <= threshold) return references
-  const top = new Int32Array(references.top.length)
-  const left = new Int32Array(references.left.length)
+  const top = filtered?.top ?? new Int32Array(references.top.length)
+  const left = filtered?.left ?? new Int32Array(references.left.length)
   const end = size * 2
   const bilinear =
     strongIntraSmoothing &&
@@ -147,7 +169,7 @@ const filterReferences = (
     }
     top[end] = arraySample(references.top, end)
     left[end] = arraySample(references.left, end)
-    return { top, left }
+    return filtered ?? { top, left }
   }
   const corner =
     (arraySample(references.left, 1) +
@@ -173,7 +195,7 @@ const filterReferences = (
   }
   top[end] = arraySample(references.top, end)
   left[end] = arraySample(references.left, end)
-  return { top, left }
+  return filtered ?? { top, left }
 }
 
 export interface HevcIntraPredictionOptions {
@@ -188,6 +210,7 @@ export interface HevcIntraPredictionOptions {
 export const predictHevcIntra = (
   inputReferences: HevcIntraReferences,
   options: HevcIntraPredictionOptions,
+  scratch?: HevcPredictionScratch,
 ): Int32Array => {
   const { bitDepth, component, mode, size } = options
   if (!Number.isInteger(mode) || mode < 0 || mode > 34) {
@@ -203,9 +226,10 @@ export const predictHevcIntra = (
     component,
     bitDepth,
     options.strongIntraSmoothing ?? false,
+    scratch?.filtered,
   )
   const { top, left } = references
-  const output = new Int32Array(size * size)
+  const output = scratch?.output ?? new Int32Array(size * size)
   if (mode === 0) {
     const shift = Math.log2(size) + 1
     for (let y = 0; y < size; y += 1) {
@@ -245,36 +269,33 @@ export const predictHevcIntra = (
   const vertical = mode >= 18
   const main = vertical ? top : left
   const side = vertical ? left : top
-  const reference = new Map<number, number>()
-  for (let index = 0; index <= size; index += 1) {
-    reference.set(index, arraySample(main, index))
-  }
+  // Positive angles use the main edge directly. For negative angles extend
+  // its left side with projected samples from the perpendicular edge.
+  let reference = main
+  let offset = 0
   if (angle < 0 && (size * angle) >> 5 < -1) {
     const inverseAngle = INVERSE_ANGLES.get(mode)
     if (inverseAngle === undefined) throw invalidInput('HEVC inverse intra angle is missing')
-    for (let index = -1; index >= (size * angle) >> 5; index -= 1) {
-      reference.set(index, arraySample(side, (index * inverseAngle + 128) >> 8))
-    }
-  } else {
-    for (let index = size + 1; index <= size * 2; index += 1) {
-      reference.set(index, arraySample(main, index))
+    reference = scratch?.angular ?? new Int32Array(size * 2 + 1)
+    offset = size
+    for (let i = 0; i <= size; i++) reference[offset + i] = arraySample(main, i)
+    for (let i = -1; i > (size * angle) >> 5; i--) {
+      reference[offset + i] = arraySample(side, (i * inverseAngle + 128) >> 8)
     }
   }
-  const sample = (index: number): number => {
-    const value = reference.get(index)
-    if (value === undefined) throw invalidInput('HEVC angular intra reference is unavailable')
-    return value
-  }
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      const displacement = (vertical ? y + 1 : x + 1) * angle
-      const base = displacement >> 5
-      const fraction = displacement & 31
-      const position = (vertical ? x : y) + base + 1
-      output[y * size + x] =
+  const step = vertical ? 1 : size
+  for (let row = 0; row < size; row++) {
+    const displacement = (row + 1) * angle
+    const base = offset + (displacement >> 5) + 1
+    const fraction = displacement & 31
+    let target = vertical ? row * size : row
+    for (let i = 0; i < size; i++) {
+      const sample = arraySample(reference, base + i)
+      output[target] =
         fraction === 0
-          ? sample(position)
-          : ((32 - fraction) * sample(position) + fraction * sample(position + 1) + 16) >> 5
+          ? sample
+          : ((32 - fraction) * sample + fraction * arraySample(reference, base + i + 1) + 16) >> 5
+      target += step
     }
   }
   if (component === 0 && size < 32 && !options.disableBoundaryFilter) {
