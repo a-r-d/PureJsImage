@@ -35,8 +35,8 @@ exact URL in the experiment log. Keep private analytics exports outside git.
 
 ## Find developers through the tools they use
 
-The [integration packages](integrations.md) let people keep Jimp, Express,
-Uppy or Node-RED and change one step in an existing application. Each package
+The [integration packages](integrations.md) let people add image processing to
+Jimp, Express, Uppy, Node-RED, webpack, Vite or Astro. Each package
 has a local example, a README and a page under
 [/integrations/](../docs-astro/src/pages/integrations/).
 Keep the core examples available for people who want to assemble their own pipeline.
@@ -52,6 +52,14 @@ All four installed with PureJsImage 0.24.0 in fresh projects. The tarballs
 matched the [tested commit](https://github.com/a-r-d/PureJsImage/commit/5bed788d503a2bc59df96514acbed251aa1c4455)
 and all 32 consumer tests passed. Exclude these verification installs from
 counts of independent projects.
+
+Later that day, we released version 0.1.0 of
+[webpack](https://www.npmjs.com/package/@purejsimage/webpack),
+[Vite](https://www.npmjs.com/package/@purejsimage/vite) and
+[Astro](https://www.npmjs.com/package/@purejsimage/astro).
+The [same commit](https://github.com/a-r-d/PureJsImage/commit/697eb7a23577f9e4fedade718cd426113bfcbac3)
+updated the READMEs and npm search keywords for Jimp WebP, Express, Uppy and
+Node-RED in version 0.1.1. Core stayed at 0.24.0.
 
 Start a separate 28-day baseline for each release. Repeat at 56 and 84 days.
 Save the date range, package version, evidence link and any missing data.

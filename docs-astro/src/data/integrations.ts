@@ -45,7 +45,7 @@ export const integrations = [
   },
   {
     slug: 'webpack',
-    published: false,
+    published: true,
     title: 'Limit JPEG size in webpack builds',
     description:
       'Keep each emitted JPEG under a byte limit without resizing it. Report the file that failed when compression cannot meet the limit.',
@@ -56,7 +56,7 @@ export const integrations = [
   },
   {
     slug: 'vite',
-    published: false,
+    published: true,
     title: 'Compress JPEGs during a Vite build',
     description:
       'Add jpegBudget() to your Vite config to cap JPEGs at 150,000 bytes each. Keep your existing HTML, CSS and JavaScript imports.',
@@ -67,7 +67,7 @@ export const integrations = [
   },
   {
     slug: 'astro',
-    published: false,
+    published: true,
     title: 'Serve JPEG thumbnails on demand in Astro',
     description:
       'Choose local photos and widths for your Node.js server. Keep Sharp for static pages and serve thumbnails without native addons at runtime.',

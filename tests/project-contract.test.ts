@@ -485,6 +485,13 @@ describe('package contract', () => {
     const localImages = sources.filter(
       (source) => source.length > 0 && !/^https?:\/\//u.test(source),
     )
+    for (const image of ['galaxy', 'nebula']) {
+      const path = `assets/readme/hubble-${image}.jpg`
+      const url = `https://purejsimage.com/${path}`
+      expect(sources).toContain(url)
+      expect(readme.indexOf(url)).toBeLessThan(readme.indexOf('## Installation'))
+      localImages.push(`docs-astro/public/${path}`)
+    }
     expect(localImages.length).toBeGreaterThanOrEqual(4)
     for (const source of localImages) {
       expect(existsSync(source), source).toBe(true)

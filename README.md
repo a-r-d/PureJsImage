@@ -27,6 +27,13 @@
   <a href="#contributors">Contributors</a>
 </p>
 
+<p align="center">
+  <a href="https://purejsimage.com/astronomy/#galaxy"><img width="49%" src="https://purejsimage.com/assets/readme/hubble-galaxy.jpg" alt="Open the Whirlpool Galaxy in the FITS viewer"></a>
+  <a href="https://purejsimage.com/astronomy/#nebula"><img width="49%" src="https://purejsimage.com/assets/readme/hubble-nebula.jpg" alt="Open the Pillars of Creation in the FITS viewer"></a>
+</p>
+
+<p>Open either image in the <a href="https://purejsimage.com/astronomy/">FITS viewer</a> · <a href="#hubble-images">Image credits</a></p>
+
 </div>
 
 ## Installation
@@ -60,50 +67,17 @@ In the browser, [open a File or Blob](https://purejsimage.com/compress-image-bef
 
 ## Integrations
 
-Pick the [integration](https://purejsimage.com/integrations/) for your app. Each one installs PureJsImage automatically.
+Each [integration](https://purejsimage.com/integrations/) installs PureJsImage automatically.
 
-**[Read and write WebP in Jimp](https://purejsimage.com/integrations/jimp-webp/)**
-
-```sh
-npm install jimp @purejsimage/jimp-webp
-```
-
-**[Validate and resize uploads in Express](https://purejsimage.com/integrations/express/)**
-
-```sh
-npm install express @purejsimage/express
-```
-
-**[Compress JPEGs before upload with Uppy](https://purejsimage.com/integrations/uppy/)**
-
-```sh
-npm install @uppy/core @purejsimage/uppy
-```
-
-**[Process images in Node-RED](https://purejsimage.com/integrations/node-red/)**
-
-```sh
-cd ~/.node-red
-npm install @purejsimage/node-red
-```
-
-**[Limit JPEG size in webpack builds](https://purejsimage.com/integrations/webpack/)**
-
-```sh
-npm install -D webpack @purejsimage/webpack
-```
-
-**[Limit JPEG size in Vite builds](https://purejsimage.com/integrations/vite/)**
-
-```sh
-npm install -D vite @purejsimage/vite
-```
-
-**[Serve JPEG thumbnails on demand in Astro](https://purejsimage.com/integrations/astro/)**
-
-```sh
-npm install astro @astrojs/node @purejsimage/astro
-```
+| Guide | Install |
+| --- | --- |
+| [Jimp · Read and write WebP](https://purejsimage.com/integrations/jimp-webp/) | `npm install jimp @purejsimage/jimp-webp` |
+| [Express · Resize uploads](https://purejsimage.com/integrations/express/) | `npm install express @purejsimage/express` |
+| [Uppy · Compress before upload](https://purejsimage.com/integrations/uppy/) | `npm install @uppy/core @purejsimage/uppy` |
+| [Node-RED · Process images in a flow](https://purejsimage.com/integrations/node-red/) | `cd ~/.node-red && npm install @purejsimage/node-red` |
+| [webpack · Limit JPEG size](https://purejsimage.com/integrations/webpack/) | `npm install -D webpack @purejsimage/webpack` |
+| [Vite · Limit JPEG size](https://purejsimage.com/integrations/vite/) | `npm install -D vite @purejsimage/vite` |
+| [Astro · Serve thumbnails](https://purejsimage.com/integrations/astro/) | `npm install astro @astrojs/node @purejsimage/astro` |
 
 ## Explore PureJsImage
 
@@ -112,12 +86,9 @@ you need to shrink a photo before upload, ship a Lambda function without native
 binaries, or resize a large JPEG without keeping every decoded pixel in memory.
 [See how JPEG memory use depends on the file](https://purejsimage.com/#memory-model).
 
-<p align="center">
-  <a href="https://purejsimage.com/astronomy/#galaxy"><img width="49%" src="docs-astro/public/assets/readme/hubble-galaxy.jpg" alt="Open the Whirlpool Galaxy in the FITS viewer"></a>
-  <a href="https://purejsimage.com/astronomy/#nebula"><img width="49%" src="docs-astro/public/assets/readme/hubble-nebula.jpg" alt="Open the Pillars of Creation in the FITS viewer"></a>
-</p>
+### Hubble images
 
-**Try it with Hubble data.** Switch filters on the [Whirlpool Galaxy](https://purejsimage.com/astronomy/#galaxy)
+Switch filters on the [Whirlpool Galaxy](https://purejsimage.com/astronomy/#galaxy)
 or change the colors of the [Pillars of Creation](https://purejsimage.com/astronomy/#nebula).
 You can also [align three Hubble exposures](https://purejsimage.com/astronomy/hubble/)
 or [extract a spectrum from a FITS cube](docs/astronomy.md#try-a-fits-cube).
