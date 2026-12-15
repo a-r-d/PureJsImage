@@ -51,6 +51,8 @@
       "encoder": true,
       "evidence": [
         "tests/png.test.ts",
+        "tests/color-pipeline.test.ts",
+        "browser-tests/color-pipeline.pw.ts",
         "browser-tests/exif-orientation.pw.ts",
         "tests/photo-metadata.test.ts",
         "tests/png-animation.test.ts",
@@ -364,6 +366,8 @@
         "tests/jpegxl-m10-level10.test.ts",
         "tests/jpegxl-float-display.test.ts",
         "tests/jpegxl-icc16.test.ts",
+        "tests/color-pipeline.test.ts",
+        "browser-tests/color-pipeline.pw.ts",
         "browser-tests/jpegxl-color.pw.ts",
         "tests/jpegxl-practical-progressive.test.ts",
         "tests/jpegxl-grayscale-exact.test.ts",

@@ -90,6 +90,16 @@ profiles are rejected.
 
 ## Encoder conversion
 
+`window()` takes its center and width in the original grayscale sample range.
+For example, `window({ center: 32768, width: 8192 })` maps 28672 to black,
+32768 to middle gray and 36864 to white in a 16-bit image. A color profile
+on a PNG or JPEG XL input does not move these thresholds.
+
+An extracted alpha channel describes coverage. A half-opaque pixel gives a
+mask value of 128 even when its color channels use linear light. Omit
+`keepIcc()` for masks and display windows. If the input has an ICC profile,
+trying to keep it with either operation raises `UNSUPPORTED_OPERATION`.
+
 PNG accepts `gray16`, `rgb16`, and `rgba16` directly. JPEG and other 8-bit-only
 encoders receive a terminal conversion when their declared input formats
 require one. The internal execution plan records that conversion as imposed by

@@ -36,6 +36,7 @@ import {
   type ResizeOptions,
   type WebpEncodeOptions,
 } from './pipeline.ts'
+import { canvasTransfer, decodeColorOptions } from './pipeline-color.ts'
 import { normalizePixelBlocks, type PixelBlock, pixelBytesPerPixel } from './pixel.ts'
 import { describePrecisionExecution, negotiateEncoderOptions } from './precision-plan.ts'
 import { createResizeTransform } from './resize.ts'
@@ -610,12 +611,11 @@ const run = async <Input, Output extends Uint8Array>(
     const open = (outputFormat = nativePng ? 'png' : webFormat): Promise<VariantDecoder> =>
       createDecoder(source, limits, {
         ...metadataSelection(context, signal),
-        ...(codec.format === 'png' && outputFormat && { outputFormat }),
+        ...decodeColorOptions(codec.format, operations, context.colorOutput, outputFormat),
         ...(layout && { [jpegWorkingFrame]: layout }),
         ...(threads !== undefined && { threads }),
         ...(context.alphaOutput && { alphaOutput: context.alphaOutput }),
         ...(context.hdrOutput && { hdrOutput: context.hdrOutput }),
-        ...(context.colorOutput && { colorOutput: context.colorOutput }),
         preserveIcc: !!icc,
         tolerantDecoding: context.tolerantDecoding,
         ...(codec.format === 'jpeg' && {
@@ -642,11 +642,8 @@ const run = async <Input, Output extends Uint8Array>(
     const separateColor =
       nativePng &&
       webFormat &&
-      color &&
-      (color.transfer.kind === 'gamma' ||
-        color.transfer.kind === 'linear' ||
-        color.primaries === 'display-p3' ||
-        (icc && color.provenance === 'container-signaled'))
+      color?.provenance === 'container-signaled' &&
+      (icc || canvasTransfer(color) !== 'srgb')
     const limit = Math.min(maxBatchBytes, limits.maxDecodedBytes)
     const groups = batches(
       entries

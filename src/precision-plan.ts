@@ -10,6 +10,7 @@ import {
   rotationPixelFormat,
   warpSize,
 } from './pipeline.ts'
+import { replacesSourceColor } from './pipeline-color.ts'
 import {
   isByteColorFormat,
   normalizedPixelFormat,
@@ -227,17 +228,17 @@ export const describePrecisionExecution = (options: {
     const scaledBytes = type === 'to8Bit' && !hasFullRangeBytes(format, sampleDepths)
     const channelConversion =
       type === 'convertPixelFormat' || type === 'grayscale' || type === 'extractChannel'
-    if (scaledBytes || type === 'window') {
-      format = normalizedPixelFormat(format)
-      semantics = scaledBytes ? convertedPixelColorSemantics(semantics, format) : undefined
+    if (scaledBytes || type === 'window' || channelConversion || type === 'lut') {
       sampleDepths = undefined
-    } else if (channelConversion) {
-      sampleDepths = undefined
-      format = type === 'convertPixelFormat' ? operation.options.format : 'gray8'
-      semantics = convertedPixelColorSemantics(semantics, format)
-    } else if (type === 'lut') {
-      format = operation.options.format
-      sampleDepths = undefined
+      format =
+        type === 'convertPixelFormat' || type === 'lut'
+          ? operation.options.format
+          : channelConversion
+            ? 'gray8'
+            : normalizedPixelFormat(format)
+      semantics = replacesSourceColor(operation)
+        ? undefined
+        : convertedPixelColorSemantics(semantics, format)
     }
     const exactBytes = bytePreservingOperation(operation) || (type === 'to8Bit' && !scaledBytes)
     const memoryClass: PrecisionPlanMemoryClass =
@@ -326,6 +327,12 @@ export const negotiateEncoderOptions = (
   outputFormat = decoder.pixelFormat,
 ): unknown => {
   const execution = decoder.execution
+  if (!execution && !preserveIcc) return requested
+  const replaced = operations.some(replacesSourceColor)
+  if (preserveIcc && replaced)
+    throw unsupportedOperation(
+      'Cannot preserve a source ICC profile after windowing or extracting alpha',
+    )
   if (!execution) return requested
   const storageChanged = operations.some(
     (op) =>
@@ -349,7 +356,7 @@ export const negotiateEncoderOptions = (
       `${codec.format} cannot preserve the source sample ranges; use explicit convertPixelFormat`,
     )
   }
-  const semantics = decoder.colorSemantics
+  const semantics = replaced ? undefined : decoder.colorSemantics
   if (
     !codec.acceptsColorSemantics &&
     semantics &&
@@ -372,6 +379,8 @@ export const negotiateEncoderOptions = (
       `${codec.format} cannot inherit source color semantics after a display window or LUT`,
     )
   }
+  // An extracted alpha mask can be encoded on its own, without the source color defaults.
+  if (replaced) return requested
   const { intrinsicSize, sampleBitDepth, alphaBitDepth, toneMapping, ...defaults } =
     execution.encodingDefaults.options
   const geometryChanged = operations.some(

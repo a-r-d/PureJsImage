@@ -17,6 +17,7 @@ import {
 } from './executor.ts'
 import { validateImageDimensions } from './limits.ts'
 import { frameSelection, metadataSelection } from './pipeline.ts'
+import { decodeColorOptions } from './pipeline-color.ts'
 import { pixelBytesPerPixel } from './pixel.ts'
 import {
   describePrecisionExecution,
@@ -106,7 +107,7 @@ const explainImageInSession = async (
     ...selection,
     ...(context.alphaOutput === undefined ? {} : { alphaOutput: context.alphaOutput }),
     ...(context.hdrOutput === undefined ? {} : { hdrOutput: context.hdrOutput }),
-    ...(context.colorOutput === undefined ? {} : { colorOutput: context.colorOutput }),
+    ...decodeColorOptions(context.codec.format, operations, context.colorOutput),
   })
   const { output, decoderRegion, scaleDenominator, regionDecode, fallback, cropped } =
     planning.resolve(decoder)

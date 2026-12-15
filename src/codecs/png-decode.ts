@@ -7,6 +7,7 @@ import type {
 import type { PixelColorSemantics } from '../color.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
 import { type ImageLimits, validateAnimationPixels } from '../limits.ts'
+import { renderSrgb } from '../pipeline-color.ts'
 import { type PixelBlock, type PixelFormat, resumePixelBlocks } from '../pixel.ts'
 import { type ImageSource, readExactly, stableSourceBuffers } from '../source.ts'
 import { updateCrc32 } from './crc32.ts'
@@ -1107,12 +1108,7 @@ const pngColorRenderer = (
     )
   if (keep || (options.displayWindow && description.colorType === 0 && !description.hasAlpha))
     return
-  const srgb =
-    options.colorOutput === 'srgb' ||
-    outputFormat === 'jpeg' ||
-    outputFormat === 'webp' ||
-    outputFormat === 'avif' ||
-    outputFormat === 'gif'
+  const srgb = renderSrgb(options)
   if (description.bitDepth === 16) {
     const deep = deepPngColorTransform(description, srgb)
     return deep && ((decoder) => new ColorManagedDecoder16(decoder, deep))

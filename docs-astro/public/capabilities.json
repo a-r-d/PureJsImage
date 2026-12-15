@@ -455,6 +455,8 @@
       "recommendation": "Exact alpha, screenshots, graphics, and lossless round trips.",
       "evidence": [
         "tests/png.test.ts",
+        "tests/color-pipeline.test.ts",
+        "browser-tests/color-pipeline.pw.ts",
         "browser-tests/exif-orientation.pw.ts",
         "tests/photo-metadata.test.ts",
         "tests/png-animation.test.ts",
@@ -656,6 +658,10 @@
         {
           "status": "supported",
           "text": "Convert 8-bit and 16-bit PNGs with `gAMA`, linear sRGB or Display P3 to sRGB for JPEG, WebP, AVIF and GIF output."
+        },
+        {
+          "status": "supported",
+          "text": "Apply `window()` to original grayscale samples. Reject `keepIcc()` with a source profile after a display window or alpha extraction."
         },
         {
           "status": "supported",
@@ -5873,6 +5879,8 @@
         "tests/jpegxl-m10-level10.test.ts",
         "tests/jpegxl-float-display.test.ts",
         "tests/jpegxl-icc16.test.ts",
+        "tests/color-pipeline.test.ts",
+        "browser-tests/color-pipeline.pw.ts",
         "browser-tests/jpegxl-color.pw.ts",
         "tests/jpegxl-practical-progressive.test.ts",
         "tests/jpegxl-grayscale-exact.test.ts",
@@ -6016,6 +6024,10 @@
         {
           "status": "supported",
           "text": "Preserve integer RGB ICC and integer GRAY ICC plus alpha through ordinary keepIcc JPEG XL output"
+        },
+        {
+          "status": "supported",
+          "text": "Apply `window()` to original grayscale ICC samples before display conversion. A window or extracted alpha channel cannot keep the source ICC profile."
         },
         {
           "status": "supported",

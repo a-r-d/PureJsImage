@@ -5,6 +5,7 @@ import type { PixelColorSemantics } from './color.ts'
 import { unsupportedOperation } from './errors.ts'
 import { type ImageLimits, validateImageDimensions } from './limits.ts'
 import type { PipelineOperation } from './pipeline.ts'
+import { canvasTransfer } from './pipeline-color.ts'
 import {
   filterPixelRows,
   isByteColorFormat,
@@ -16,6 +17,7 @@ import {
   type PixelRowFilter,
   pixelStorage,
 } from './pixel.ts'
+import { decodeSrgbSample } from './resize.ts'
 import { MemorySource } from './source.ts'
 
 type CompositeOperation = Extract<PipelineOperation, { overlay: Uint8Array }>
@@ -117,6 +119,26 @@ export interface OverlayCache {
   plans: Map<CompositeOperation, OverlayPlan>
 }
 
+let linearBytes: Uint8Array | undefined
+
+// Only touch the clipped overlay. Convert color channels once when preparing
+// the overlay, before blending or caching, leaving straight alpha untouched.
+const linearizeOverlay = (bytes: Uint8Array, channels: number) => {
+  linearBytes ??= Uint8Array.from({ length: 256 }, (_, i) =>
+    Math.round(decodeSrgbSample(i / 255) * 255),
+  )
+  const table = linearBytes
+  if (channels === 4) {
+    for (let i = 0; i < bytes.length; i += 4) {
+      bytes[i] = table[bytes[i] ?? 0] ?? 0
+      bytes[i + 1] = table[bytes[i + 1] ?? 0] ?? 0
+      bytes[i + 2] = table[bytes[i + 2] ?? 0] ?? 0
+    }
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = table[bytes[i] ?? 0] ?? 0
+  }
+}
+
 export async function* compositePixelBlocks(
   blocks: AsyncIterable<PixelBlock>,
   width: number,
@@ -148,16 +170,16 @@ export async function* compositePixelBlocks(
   const source = new MemorySource(operation.overlay)
   const codec = await context.registry.detect(source, abort)
   if (!codec.createDecoder) throw unsupportedOperation(`Cannot decode ${codec.format} overlay`)
-  const transfer = canvasColor?.transfer.kind
-  const srgb =
-    !transfer ||
-    transfer === 'unspecified' ||
-    (transfer === 'srgb' && canvasColor?.primaries === 'srgb')
-  const decoder = await codec.createDecoder(source, context.limits, {
+  const transfer = canvasTransfer(canvasColor)
+  const managed = codec.format === 'png' || codec.format === 'jpegxl'
+  const options = {
     ...abort,
-    ...(codec.format === 'png' && srgb && { colorOutput: 'srgb' }),
     tolerantDecoding: context.tolerantDecoding,
-    alphaOutput: 'straight',
+    alphaOutput: 'straight' as const,
+  }
+  let decoder = await codec.createDecoder(source, context.limits, {
+    ...options,
+    ...(managed && transfer === 'srgb' && { colorOutput: 'srgb' }),
   })
   validateImageDimensions(decoder.width, decoder.height, 1, context.limits)
   const { left, top, x0, y0, x1, y1 } = compositeBounds(
@@ -170,6 +192,13 @@ export async function* compositePixelBlocks(
   if (opacity === 0 || x0 >= x1 || y0 >= y1) {
     yield* blocks
     return
+  }
+  // Keep matching linear samples exact. For other tagged primaries or gamma,
+  // request the codec's sRGB conversion before reading the first overlay row.
+  const overlayTransfer = canvasTransfer(decoder.colorSemantics)
+  const linearize = transfer === 'linear' && overlayTransfer !== 'linear'
+  if (linearize && managed && overlayTransfer !== 'srgb') {
+    decoder = await codec.createDecoder(source, context.limits, { ...options, colorOutput: 'srgb' })
   }
   const overlayFormat = normalizedPixelFormat(decoder.pixelFormat)
   if (!isByteColorFormat(overlayFormat)) {
@@ -221,6 +250,7 @@ export async function* compositePixelBlocks(
       block.release?.()
     }
   }
+  if (linearize) linearizeOverlay(overlay, sourceChannels)
   const filter = overlayRowFilter(
     width,
     format,
