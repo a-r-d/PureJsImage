@@ -1,0 +1,21 @@
+docs-astro/src/data/integrations.ts
+  s_2226dda042ce5b::t_e9dcb956d6fb48 4,15,26,37
+docs/developer-adoption.md
+  s_2226dda042ce5b::t_e9dcb956d6fb48 46-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "630831dbcd9e7b5d6b3074e79b9b4853b81ca235",
+  "prompts": {},
+  "sessions": {
+    "s_2226dda042ce5b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a53-e5d0-7770-840d-9a5d9789012b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
