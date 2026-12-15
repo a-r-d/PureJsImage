@@ -51,6 +51,51 @@ describe('static SVG', () => {
     }
   })
 
+  it('keeps a fractional inferred dimension until rounding the output canvas', () => {
+    const landscape =
+      '<svg width="5" viewBox="0 0 3 2"><rect width="3" height="2" fill="white"/></svg>'
+    const portrait =
+      '<svg height="5" viewBox="0 0 2 3"><rect width="2" height="3" fill="white"/></svg>'
+    const wide = rasterizeSvg(landscape, { width: 300 })
+    const tall = rasterizeSvg(portrait, { height: 300 })
+    expect([wide.width, wide.height]).toEqual([300, 200])
+    expect([tall.width, tall.height]).toEqual([200, 300])
+    for (const { data } of [wide, tall]) expect(data.every((byte) => byte === 255)).toBe(true)
+    expect(rasterizeSvg('<svg width="1" viewBox="0 0 10 1"/>', { scale: 20 })).toMatchObject({
+      width: 20,
+      height: 2,
+    })
+    expect(rasterizeSvg('<svg width="7" viewBox="0 0 2 1"/>', { width: 61 }).height).toBe(31)
+  })
+
+  it('applies the root transform outside the viewBox and child transforms inside it', async () => {
+    const svg = `<svg width="8" height="4" viewBox="0 0 4 2" transform="translate(1 0)">
+      <rect width="1" height="1"/>
+      <g transform="translate(1 1)"><rect width="1" height="1"/></g>
+    </svg>`
+    const { data } = rasterizeSvg(svg)
+    expect(Buffer.from(data)).toEqual(await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer())
+    const scaled = rasterizeSvg(svg, { scale: 2 })
+    const row = (y: number) =>
+      Array.from({ length: 12 }, (_, x) => scaled.data[y * scaled.stride + x * 4 + 3])
+    expect(row(0)).toEqual([0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0])
+    expect(row(4)).toEqual([0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0])
+  })
+
+  it('renders translucent lines and zero-width strokes without an extra layer', () => {
+    const lines = Array.from({ length: 32 }, (_, i) => {
+      const y = 1 + i * 32
+      return `<line x2="1024" y1="${y}" y2="${y}" stroke="red" opacity=".5"/>`
+    })
+    const svg = `<svg width="1024" height="1024">${lines.join('')}
+      <rect y="2" width="1" height="1" stroke="red" stroke-width="0" opacity=".5"/>
+    </svg>`
+    const { data, stride } = rasterizeSvg(svg, { limits: { maxDecodedBytes: 1024 * 1024 * 4 } })
+    expect([...data.subarray(0, 4)]).toEqual([255, 0, 0, 64])
+    expect(data[2 * stride + 3]).toBe(128)
+    expect(data[993 * stride + 1023 * 4 + 3]).toBe(64)
+  })
+
   it('uses the supplied radius for both axes of an ellipse unless the other is explicit', async () => {
     for (const radii of ['rx="6"', 'ry="6"', 'rx="6" ry="0"']) {
       const input = `<svg width="16" height="16"><ellipse cx="8" cy="8" ${radii}/></svg>`
@@ -114,6 +159,35 @@ describe('static SVG', () => {
     )
   })
 
+  it('clips transformed groups, gradients and strokes in local user space', async () => {
+    const xml = `<svg width="24" height="16" xmlns:xlink="http://www.w3.org/1999/xlink">
+      <defs><clipPath id="frame"><path transform="translate(1,2)" d="M0 0H8V8H0Z"/></clipPath>
+      <linearGradient id="paint"><stop stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient></defs>
+      <g transform="translate(4,1)" clip-path="url(#frame)">
+      <rect width="14" height="12" fill="url(#paint)"/>
+      <path d="M0 6H12" stroke="white" stroke-width="2"/></g></svg>`
+    const reference = await sharp(Buffer.from(xml)).ensureAlpha().raw().toBuffer()
+    const { data } = rasterizeSvg(xml)
+    for (const [i, v] of data.entries())
+      expect(Math.abs(reference.readUInt8(i) - v)).toBeLessThanOrEqual(1)
+  })
+
+  it('clips to empty coverage and rejects external, recursive or unsupported clip paths', () => {
+    const wrap = (clip: string, content: string) =>
+      `<svg width="8" height="8"><defs><clipPath id="c">${clip}</clipPath></defs>${content}</svg>`
+    const rect = '<rect width="8" height="8" clip-path="url(#c)"/>'
+    expect(rasterizeSvg(wrap('<circle r="0"/>', rect)).data.some(Boolean)).toBe(false)
+    for (const xml of [
+      wrap(rect, rect),
+      wrap('<g><rect/></g>', rect),
+      wrap('<path/>', '<rect clip-path="url(https://example.org/c.svg#c)"/>'),
+      wrap('<use href="#c"/>', rect),
+    ])
+      expect(() => rasterizeSvg(xml)).toThrowError(
+        expect.objectContaining({ code: 'UNSUPPORTED_OPERATION' }),
+      )
+  })
+
   it('rejects active content and unsupported painting instead of silently ignoring it', () => {
     for (const item of [
       '<image href="https://example.org/pic.png"/>',
@@ -121,15 +195,12 @@ describe('static SVG', () => {
       '<g onclick="x()"/>',
       '<rect fill="url(#g)"/>',
       '<rect fill="url(https://example.org/paint.svg#paint)" opacity="0"/>',
-      '<rect fill="none" opacity="50%"/>',
-      '<rect style="fill:red"/>',
+      '<rect style="fill:url(https://example.org/paint.svg#paint)"/>',
       '<rect clip-path="url(#clip)"/>',
-      '<path fill-rule="evenodd"/>',
+      '<path fill-rule="invalid"/>',
       '<text>&custom;</text>',
       '<text><tspan>nested</tspan></text>',
-      '<path stroke="red" stroke-dasharray="2 3"/>',
-      '<g opacity=".5"/>',
-      '<style/>',
+      '<style>@import "https://example.org/styles.css"</style>',
       '<svg/>',
       '<use/>',
       '<foreignObject/>',

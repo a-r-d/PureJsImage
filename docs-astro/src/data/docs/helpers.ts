@@ -316,9 +316,9 @@ const images = createImageLibrary([pngCodec])
 await images.fromRaw(icon.data, icon).png().toFile('icon.png')`,
     expected: 'Writes a 24 × 24 `icon.png` with a blue circle and transparent corners.',
     pitfall:
-      'Pass the SVG markup directly. Strokes, gradients, scripts and external references are unsupported.',
+      'Pass the SVG markup directly. Version 0.23.0 does not support strokes, gradients, scripts or external references.',
     memory:
-      'The whole canvas uses four bytes per pixel, up to 64 MiB. Parsing the SVG and drawing the shapes also use memory.',
+      'The canvas uses four bytes per pixel, up to 64 MiB. Parsing the SVG and drawing the shapes also use memory.',
     related: ['from-raw', 'measure-text', 'png'],
     source: 'src/svg/index.ts',
   },

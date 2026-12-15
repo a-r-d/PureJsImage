@@ -36,12 +36,24 @@ describe('documentation index', () => {
   })
 
   it('keeps new options on existing methods out of versioned examples and signatures', () => {
-    const open = pages.find((page) => page.data.id === 'open')
-    if (!open) throw new Error('Missing open method')
-    expect(pageMarkdown(open)).toContain('frameRange')
-    expect(pageMarkdown(open, true)).not.toContain('frameRange')
+    const published = reference(true)
     expect(reference()).toHaveProperty('unreleasedOptions.resize')
-    expect(reference(true)).not.toHaveProperty('unreleasedOptions')
+    expect(published).not.toHaveProperty('unreleasedOptions')
+    for (const [id, feature] of [
+      ['open', 'frameRange'],
+      ['rasterize-svg', 'fontStack'],
+      ['avif', "lossless: 'rgb'"],
+    ] as const) {
+      const page = pages.find((item) => item.data.id === id)
+      if (!page) throw new Error(`Missing ${id} method`)
+      expect(pageMarkdown(page)).toContain(feature)
+      expect(pageMarkdown(page, true)).not.toContain(feature)
+    }
+    const svg = published.methods.find((entry) => entry.name === 'rasterizeSvg')
+    if (!svg) throw new Error('Missing published SVG reference')
+    expect(svg.parameters.map((p) => p.description).join(' ')).not.toMatch(
+      /font stack|local references/i,
+    )
   })
 
   it('separates source-only methods from the published reference', () => {

@@ -1,3 +1,4 @@
+import { Image as ImageScript } from 'imagescript'
 import { Jimp, BlendMode as JimpBlend } from 'jimp'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
@@ -22,6 +23,22 @@ const modes: BlendMode[] = [
   'difference',
   'exclusion',
 ]
+
+it.each([...modes, 'add'] as const)(
+  'matches ImageScript %s with partial alpha and saturation',
+  async (mode) => {
+    const base = rgba(190, 28, 80, 134, 223, 46, 18, 255)
+    const stamp = await rgba(155, 23, 0, 178, 62, 210, 60, 255).toRaw()
+    const backdrop = new ImageScript(2, 1)
+    backdrop.bitmap = new Uint8Array((await base.toRaw()).data)
+    const overlay = new ImageScript(2, 1)
+    overlay.bitmap = new Uint8Array(stamp.data)
+    const expected = backdrop.composite(overlay, { mode }).bitmap
+    const result = await base.composite(rawOverlay(stamp), { blend: blendMode(mode) }).toRaw()
+    for (const [i, v] of result.data.entries())
+      expect(Math.abs(v - Number(expected[i]))).toBeLessThanOrEqual(1)
+  },
+)
 
 it.each(modes)('checks opaque %s against Sharp within one byte', async (blend) => {
   const base = rgba(20, 77, 210, 255, 230, 64, 12, 255)

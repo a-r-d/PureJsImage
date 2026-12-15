@@ -40,13 +40,18 @@ test('composite uses raw and alpha layers from an independent browser bundle', a
       .fromRaw(Uint8Array.of(255, 0, 255), { width: 1, height: 1, format: 'rgb8' })
       .composite(rowLayers.rawOverlay(stamp), { blend: rowLayers.blendMode('multiply') })
       .toRaw()
+    const sum = await images
+      .fromRaw(stamp.data, { width: 1, height: 1, format: 'rgba8' })
+      .composite(rowLayers.rawOverlay(stamp), { blend: rowLayers.blendMode('add') })
+      .toRaw()
     const center = (8 * 17 + 8) * 4
     return [
+      Array.from(sum.data),
       Array.from(blended.data),
       Array.from(output.data.subarray(center, center + 4)),
       output.data[3],
       output.data.at(-1),
     ]
   })
-  expect(actual).toEqual([[7, 0, 74], [7, 21, 74, 128], 0, 0])
+  expect(actual).toEqual([[14, 42, 148, 255], [7, 0, 74], [7, 21, 74, 128], 0, 0])
 })

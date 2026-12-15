@@ -36,6 +36,7 @@ import {
   filterJpegXlModularPlanes,
   type JpegXlVarDctReference,
   jpegXlLinearToSrgb,
+  jpegXlSrgbIntensity,
   upsampleJpegXlNativePlane,
 } from './jpegxl-vardct-render.ts'
 
@@ -314,6 +315,7 @@ export const openJpegXlSequence = async (
         )
       }
       const linearComposition = header.colorTransform === 'xyb' && jpegXlXybOutputIsLinear(header)
+      const intensity = jpegXlSrgbIntensity(header)
       const convertXyb = linearComposition
         ? convertJpegXlNativeXybPlanesToLinear
         : convertJpegXlNativeXybPlanes
@@ -405,7 +407,7 @@ export const openJpegXlSequence = async (
               nativeReferences.delete(header.saveAsReference)
               references[header.saveAsReference] = undefined
               if (header.frameType === 'reference') continue
-              const rgb = convertXyb(decoded.dcPlanes, header.opsinInverse, active)
+              const rgb = convertXyb(decoded.dcPlanes, header.opsinInverse, active, intensity)
               layer = [...rgb.slice(0, header.colorChannels), ...(alpha ? [alpha] : [])]
             } else {
               const channels = header.alphaBitDepth === undefined ? 3 : 4
@@ -610,7 +612,7 @@ export const openJpegXlSequence = async (
             references[header.saveAsReference] = undefined
             if (header.frameType === 'reference') continue
           }
-          const rgb = convertXyb(planes, header.opsinInverse, active)
+          const rgb = convertXyb(planes, header.opsinInverse, active, intensity)
           layer = [...rgb.slice(0, header.colorChannels), ...working.slice(3)]
         } else layer = header.colorTransform === 'ycbcr' ? jpegXlYcbcrToRgb(working) : working
       }

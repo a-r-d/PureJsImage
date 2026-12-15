@@ -4,6 +4,7 @@ import { gainMapHeadroomWeight } from '../gain-map-math.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
 import type { ImageSource } from '../source.ts'
+import { type Av1Obu, type Av1SequenceHeader, av1ObuType } from './av1.ts'
 import { type Av1Frame, inspectAv1FrameHeader, parseAv1FrameObus } from './av1-frame.ts'
 import {
   type Av1DecodedFrame,
@@ -18,39 +19,38 @@ import {
   supportsRestrictedAv1IntraRows,
 } from './av1-intra.ts'
 import { type Av1FilterPlane, createAv1RestorationBandFilter } from './av1-post-filter.ts'
-import { type Av1Obu, type Av1SequenceHeader, av1ObuType } from './av1.ts'
 import {
-  isHdrTransfer,
-  type NclxColor,
-  type AvifGainMapMetadata,
-  type PixelRegion,
-  childBoxes,
-  payload,
-  parseMeta,
-  inspectAvifTracks,
-  readItemPayload,
-  type AvifGridDescription,
-  rationalValue,
-  type AvifGainMapInspection,
-  nclxSrgbTransform,
-  type AvifCodedImageInspection,
   type AvifAlphaAssociation,
   type AvifBitstreamInspection,
+  type AvifCodedImageInspection,
+  type AvifGainMapInspection,
+  type AvifGainMapMetadata,
+  type AvifGridDescription,
+  childBoxes,
+  inspectAvif,
   inspectAvifBitstreams,
   inspectAvifTrackFrame,
-  inspectAvif,
+  inspectAvifTracks,
+  isHdrTransfer,
+  type NclxColor,
+  nclxSrgbTransform,
+  type PixelRegion,
+  parseMeta,
+  payload,
+  rationalValue,
+  readItemPayload,
 } from './avif-metadata.ts'
 import {
   MAX_BOUNDED_AVIF_WORKING_BYTES,
-  validateAvifWorkingBytes,
   validateAvifFrameDimensions,
+  validateAvifWorkingBytes,
 } from './avif-validation.ts'
 import {
   ColorManagedDecoder,
   createNclxHdrToneMap,
   linearToSrgb,
-  nclxToLinear,
   type NclxHdrToneMap,
+  nclxToLinear,
 } from './icc.ts'
 import { checkedAdd, parseBrands } from './isobmff.ts'
 
@@ -1866,7 +1866,7 @@ export const createAvifGainMapDecoderComponents = async (
   validateAvifWorkingBytes(base.workingBytes + gain.workingBytes)
   const baseItem =
     inspection.primaryItemType === 'av01'
-      ? await readItemPayload(source, meta, inspection.primaryItemId)
+      ? Uint8Array.from(await readItemPayload(source, meta, inspection.primaryItemId))
       : undefined
   const gainMapItem =
     gainMap.gainMapItemType === 'av01'
@@ -1876,7 +1876,7 @@ export const createAvifGainMapDecoderComponents = async (
     inspection,
     baseDecoder: base.decoder,
     gainMapDecoder: gain.decoder,
-    ...(baseItem ? { baseItem: Uint8Array.from(baseItem) } : {}),
+    ...(baseItem ? { baseItem } : {}),
     ...(gainMapItem ? { gainMapItem: Uint8Array.from(gainMapItem) } : {}),
   })
 }

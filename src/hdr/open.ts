@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import type { ImageDecoder, ImageMetadata } from '../codec.ts'
 import {
-  avifCodec,
+  detectAvif,
   createAvifGainMapDecoderComponents,
   type AvifBitstreamInspection,
   type NclxColor,
@@ -917,7 +917,7 @@ export const openGainMapImage = async (
   const limits = resolveLimits(options.imageLimits)
   const source = await createImageSource(input, limits, options)
   const header = await source.read(0, Math.min(source.size, 64), options)
-  if (avifCodec.detect(header)) {
+  if (detectAvif(header)) {
     const components = await createAvifGainMapDecoderComponents(
       sourceWithSignal(source, options.signal),
       limits,

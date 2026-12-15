@@ -337,7 +337,7 @@ export function threshold(cutoff = 128, options: ThresholdOptions = {}): ImageFi
 
 type Matrix = readonly (readonly number[])[]
 
-/** One row per output channel. A 3 × 3 matrix preserves alpha. A 4 × 4 matrix mixes RGBA. */
+/** One row per output channel. A 3 × 3 matrix preserves alpha. A 4 × 4 matrix mixes RGBA. A fifth column adds offsets in units of 255. */
 export function recomb(matrix: Matrix): ImageFilter {
   return colorMatrix('recomb', matrix)
 }
@@ -353,20 +353,21 @@ export function sepia(): ImageFilter {
 
 function colorMatrix(type: 'recomb' | 'sepia', matrix: Matrix): ImageFilter {
   if (!Array.isArray(matrix) || (matrix.length !== 3 && matrix.length !== 4))
-    throw invalidInput('Expected a 3 × 3 or 4 × 4 color matrix')
+    throw invalidInput('Expected a 3 × 3, 4 × 4 or 4 × 5 color matrix')
   const n = matrix.length
-  const weights = new Float64Array(n * n)
+  const columns = n === 4 && Array.isArray(matrix[0]) && matrix[0].length === 5 ? 5 : n
+  const weights = new Float64Array(n * columns)
   for (let i = 0; i < n; i++) {
     const row: unknown = matrix[i]
-    if (!Array.isArray(row) || row.length !== n)
-      throw invalidInput('Expected a square color matrix')
+    if (!Array.isArray(row) || row.length !== columns)
+      throw invalidInput('Expected equally sized color matrix rows')
     let magnitude = 0
-    for (let j = 0; j < n; j++) {
+    for (let j = 0; j < columns; j++) {
       const value: unknown = row[j]
       if (typeof value !== 'number' || !Number.isFinite(value))
         throw invalidInput('Expected finite matrix weights')
       magnitude += Math.abs(value)
-      weights[i * n + j] = value
+      weights[i * columns + j] = j === 4 ? value * 255 : value
     }
     if (!Number.isFinite(255 * magnitude)) throw invalidInput('Color matrix range is too large')
   }
@@ -375,6 +376,27 @@ function colorMatrix(type: 'recomb' | 'sepia', matrix: Matrix): ImageFilter {
     0,
     (width, channels) => {
       const stride = width * channels
+      if (columns === 5) {
+        // Match ImageScript's Uint8ClampedArray rounding, including ties to even.
+        let output: Uint8ClampedArray | undefined
+        return (_rowAt, { data: source }, { data }, start) => {
+          if (!output || output.buffer !== data.buffer) output = new Uint8ClampedArray(data.buffer)
+          let dest = data.byteOffset + start
+          for (let i = 0; i < stride; i += 4) {
+            const r = Number(source[i]),
+              g = Number(source[i + 1]),
+              b = Number(source[i + 2]),
+              a = Number(source[i + 3])
+            for (let k = 0; k < 20; k += 5)
+              output[dest++] =
+                r * Number(weights[k]) +
+                g * Number(weights[k + 1]) +
+                b * Number(weights[k + 2]) +
+                a * Number(weights[k + 3]) +
+                Number(weights[k + 4])
+          }
+        }
+      }
       return (_rowAt, { data: source }, { data }, start) => {
         for (let i = 0; i < stride; i += channels) {
           const red = Number(source[i])
@@ -513,3 +535,10 @@ export {
   unflatten,
   vibrance,
 } from './effects.ts'
+export {
+  type ColorToAlphaOptions,
+  colorToAlpha,
+  invertLightness,
+  invertValue,
+  recolor,
+} from './filter-colors.ts'

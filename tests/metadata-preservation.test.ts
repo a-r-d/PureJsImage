@@ -10,6 +10,7 @@ import { webpCodec } from '../src/codecs/webp.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
+import { HostileSource } from './hostile-source.ts'
 import { channelSwappingRgbProfile } from './icc-fixtures.ts'
 import { Image } from './image-library.ts'
 
@@ -135,6 +136,32 @@ describe('metadata preservation', () => {
     expect(managedAfterReopen.data).toEqual(directlyManaged.data)
   })
 
+  it('only reports an AVIF color profile when the header and preservation options establish it', async () => {
+    const jpeg = await Image.open(taggedJpeg().data)
+    const encoded = jpeg.keepIcc().avif({ lossless: 'rgb' })
+    // The JPEG header does not expose the ICC profile to the metadata planner.
+    expect((await encoded.metadata()).colorSpace).toBeUndefined()
+    const tagged = await Image.open(await encoded.toUint8Array())
+    const preserved = tagged.keepIcc().avif({ lossless: 'rgb' })
+    const expected = { colorSpace: 'icc', colorProfile: { kind: 'icc' } }
+    expect(await tagged.metadata()).toMatchObject(expected)
+    expect(await preserved.metadata()).toMatchObject(expected)
+    const late = tagged.avif({ lossless: 'rgb' }).keepIcc()
+    expect(await late.metadata()).toMatchObject(expected)
+    expect(await late.toUint8Array()).toEqual(await preserved.toUint8Array())
+    const reopened = await Image.open(await preserved.toUint8Array())
+    expect(await reopened.metadata()).toMatchObject(expected)
+
+    const converted = tagged.avif({ lossless: 'rgb' })
+    const metadata = await converted.metadata()
+    expect(metadata.colorProfile).toBeUndefined()
+    expect(metadata.colorSpace).toBe('srgb')
+    expect(await (await Image.open(await converted.toUint8Array())).metadata()).toMatchObject({
+      colorSpace: 'srgb',
+      colorProfile: { kind: 'nclx', matrixCoefficients: 0 },
+    })
+  })
+
   it('strips AVIF metadata by default and preserves EXIF and compatible RGB ICC on request', async () => {
     const input = taggedJpeg()
     const stripped = await (await Image.open(input.data)).avif().toBuffer()
@@ -151,6 +178,9 @@ describe('metadata preservation', () => {
     )
     expect(preservedMetadata?.exif).toEqual(input.exif)
     expect(preservedMetadata?.icc).toEqual(input.icc)
+    expect(
+      await avifCodec.preservedMetadata?.(new HostileSource(output), defaultImageLimits),
+    ).toEqual(preservedMetadata)
     await expect((await Image.open(output)).metadata()).resolves.toMatchObject({
       format: 'avif',
       colorProfile: { kind: 'icc' },

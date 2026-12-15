@@ -385,7 +385,7 @@ try {
           <ApiMethod id="keep-photo-credits">keepPhotoCredits(image, fields?)</ApiMethod>
           <p>Import from <code>purejsimage/codecs/jpeg</code>. For JPEG input, copy printable ASCII <code>artist</code> and <code>copyright</code> strings to fresh EXIF. Supply an array such as <code>['copyright']</code> to keep only one. Other EXIF tags are discarded even with <code>keepExif()</code>. ICC is independent.</p>
           <ApiMethod id="rasterize-svg">rasterizeSvg(source, options?)</ApiMethod>
-          <p>Import from <code>purejsimage/svg</code>. Convert simple static SVG text into straight RGBA8 pixels. Pass the result to <code>images.fromRaw(icon.data, icon)</code>. Solid shapes and basic paths work. Labels require a supplied font. Strokes, gradients, scripts and external references are unsupported. The helper allocates a full canvas of up to 16,777,216 pixels and accepts up to 1 MiB of SVG.</p>
+          <p>Import from <code>purejsimage/svg</code>. Convert simple static SVG text into straight RGBA8 pixels. Pass the result to <code>images.fromRaw(icon.data, icon)</code>. Labels require a supplied font. On the development branch you can use local styles, strokes, gradients, symbols, masks, clips and simple filters. Scripts and external references are unsupported. The helper allocates a full canvas of up to 16,777,216 pixels and accepts up to 1 MiB of SVG.</p>
           <ApiMethod id="encode-png-animation">encodePngAnimation(frames, options)</ApiMethod>
           <p>Import from <code>purejsimage/apng</code>. Supply <code>width</code>, <code>height</code> and an exact <code>frameCount</code>. Each frame contains tightly packed RGBA8 <code>data</code> and <code>durationMs</code>. Read the output chunks with <code>for await</code>. The encoder keeps one canvas and queues the current frame's compressed chunks. Discard partial output on failure.</p>
         </section>
@@ -764,7 +764,12 @@ try {
               <p><a href="/compress-image-before-upload/#node">Fit a JPEG into 500 KB</a> · <a href="/compress-image-before-upload/#webp">Limit a WebP upload</a></p>
               <span class="returns">returns Promise&lt;SizeTargetResult&gt;</span>
             </article>
-            <article class="api-item" data-search-item><ApiMethod id="avif">avif(options?)</ApiMethod><p>Writes an 8-bit YUV 4:2:0 still image. Nonopaque RGBA input adds a lossless alpha item. Set <code>background</code> to a solid color such as <code>#ffffff</code> to flatten transparency. Before encoding, <code>metadata().hasAlpha</code> reports whether the input can carry alpha. Reopen the encoded file to check whether a nonopaque pixel required an alpha item.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item>
+              <ApiMethod id="avif">avif(options?)</ApiMethod>
+              <p>Writes an 8-bit still image. Color input uses YUV 4:2:0 by default. Nonopaque RGBA input adds a separate alpha item, lossless by default. Set <code>background</code> to a solid color such as <code>#ffffff</code> to flatten transparency. Reopen the encoded file to check whether it contains an alpha item.</p>
+              <p>On the development branch, use <code>avif(&#123; lossless: 'rgb' &#125;)</code> to keep exact 8-bit RGB and alpha, including colors under fully transparent pixels. This mode uses 4:4:4 color. Omit <code>quality</code>, <code>effort</code>, <code>alpha</code> and <code>background</code>. The older <code>lossless: true</code> preserves the converted 4:2:0 planes, so RGB can change.</p>
+              <span class="returns">returns Image</span>
+            </article>
             <article class="api-item" data-search-item>
               <ApiMethod id="jpegxl">jpegxl(options?)</ApiMethod>
               <p>Choose JPEG XL output. See <a href="/codecs/#jpegxl">JPEG XL format support</a> and <a href="/jpeg-xl/convert/">try the converter</a>.</p>

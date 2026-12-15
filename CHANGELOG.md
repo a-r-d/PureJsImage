@@ -6,6 +6,14 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Preserve 8-bit pixels and alpha with `avif({ lossless: 'rgb' })`.
+- Apply a 4 × 5 RGBA matrix, add overlapping colors, invert lightness or value,
+  recolor an image and remove a background color. Measure the alpha-weighted
+  average color or skip near-black and near-white backgrounds when finding the
+  dominant color. See the [ImageScript migration guide](docs/migrate-from-imagescript.md).
+- Render static SVGs with local styles, reusable symbols, masks, nested clips,
+  group opacity, dashed strokes, rounded corners, arcs and simple filters.
+  Draw paths with smooth curves and arcs. Supply fallback fonts for labels.
 - Select an embedded HEIC thumbnail with `resolutionLevel` and decode 8-bit monochrome
   HEVC stills through the [experimental import](docs/codecs/heif-codec-support.md).
   Select a visible frame with `frame` or export a timed sequence with
@@ -39,6 +47,12 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Decode full-range 8-bit 4:4:4 YCgCo AVIF colors and preserve partial
+  32-bit BGRA icon alpha when a legacy mask conflicts with it.
+- Decode AVIF color and alpha correctly when a custom image source reuses its read buffer.
+- Respect the JPEG XL intensity target in sRGB XYB images and in grayscale
+  XYB images with the sRGB transfer curve and D65 white point.
+  This fixes brightness when decoding or encoding with a target other than 255 nits.
 - Node PNG encoding now reports cancellation and failed writes to the caller.
   Aborting a completed write leaves queued duplex output readable. Reopening a
   changed input file fails before cached bytes can mix with the new file.

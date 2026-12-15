@@ -5,7 +5,7 @@ import { threshold } from './filters.ts'
 import type { Image } from './image-core.ts'
 import { validateImageDimensions } from './limits.ts'
 import { type ImageFilter, readPixels } from './pipeline.ts'
-import { isByteColorFormat, orderedPixelBlocks } from './pixel.ts'
+import { isByteColorFormat, orderedPixelBlocks, type PixelBlock } from './pixel.ts'
 
 type ByteFormat = 'gray8' | 'rgb8' | 'rgba8'
 
@@ -37,12 +37,26 @@ export interface ChannelStatistics {
   readonly stdev: number
 }
 
-export interface PaletteColor {
+export interface AverageColor {
   readonly r: number
   readonly g: number
   readonly b: number
+}
+
+export interface PaletteColor extends AverageColor {
   /** Number of nontransparent pixels in this bucket. */
   readonly count: number
+}
+
+export interface DominantColorOptions extends AbortOptions {
+  /** Skip pixels with all three channels below threshold. Defaults to false. */
+  readonly ignoreBlack?: boolean
+  /** Skip pixels with all three channels above 255 minus threshold. Defaults to false. */
+  readonly ignoreWhite?: boolean
+  /** Distance from black and white in channel levels, 0 through 256. Defaults to 60. */
+  readonly threshold?: number
+  /** Smallest alpha byte to count, 1 through 255. Defaults to 1. */
+  readonly minAlpha?: number
 }
 
 export interface PaletteOptions extends AbortOptions {
@@ -203,17 +217,17 @@ interface Measurement extends Dimensions {
   readonly squares: number
 }
 
-async function measure<Input, Output extends Uint8Array>(
+async function readStatistics<Input, Output extends Uint8Array>(
   image: Image<Input, Output>,
-  options: Readonly<PaletteOptions>,
-  mode: 'stats' | 'histogram' | 'palette' | 'luma' | 'channels',
-): Promise<Measurement> {
-  if (!options || typeof options !== 'object' || Array.isArray(options))
-    throw invalidInput('Expected statistics options')
-  const { signal, colors = 8 } = options
-  if (!Number.isInteger(colors) || colors < 1 || colors > 256)
-    throw invalidInput('Expected 1 to 256 palette colors')
-  let result: Measurement | undefined
+  signal: AbortSignal | undefined,
+  consume: (
+    blocks: AsyncIterable<PixelBlock>,
+    width: number,
+    height: number,
+    format: ByteFormat,
+    step: 1 | 3 | 4,
+  ) => Promise<void>,
+): Promise<void> {
   await image[readPixels](
     signal ? { signal } : {},
     async (blocks, width, height, format, limits, _options, semantics, depths) => {
@@ -227,6 +241,32 @@ async function measure<Input, Output extends Uint8Array>(
         )
       const step = format === 'gray8' ? 1 : format === 'rgb8' ? 3 : 4
       validateImageDimensions(width, height, 1, limits, step)
+      await consume(
+        orderedPixelBlocks(blocks, width, height, format, signal),
+        width,
+        height,
+        format,
+        step,
+      )
+    },
+  )
+}
+
+async function measure<Input, Output extends Uint8Array>(
+  image: Image<Input, Output>,
+  options: Readonly<PaletteOptions>,
+  mode: 'stats' | 'histogram' | 'palette' | 'luma' | 'channels',
+): Promise<Measurement> {
+  if (!options || typeof options !== 'object' || Array.isArray(options))
+    throw invalidInput('Expected statistics options')
+  const { signal, colors = 8 } = options
+  if (!Number.isInteger(colors) || colors < 1 || colors > 256)
+    throw invalidInput('Expected 1 to 256 palette colors')
+  let result: Measurement | undefined
+  await readStatistics(
+    image,
+    signal,
+    async function collectMeasurements(blocks, width, height, format, step) {
       const collectChannels = mode !== 'palette' && mode !== 'luma' && step !== 1
       const collectLuma = mode !== 'palette' && (mode !== 'channels' || step === 1)
       const gray = bins()
@@ -245,7 +285,7 @@ async function measure<Input, Output extends Uint8Array>(
       let current = mode === 'stats' ? new Uint8Array(width) : undefined
       let next = mode === 'stats' ? new Uint8Array(width) : undefined
       let squares = 0
-      for await (const block of orderedPixelBlocks(blocks, width, height, format, signal)) {
+      for await (const block of blocks) {
         try {
           const { data, stride } = block
           for (let row = 0; row < block.height; row++) {
@@ -354,11 +394,109 @@ export async function palette<Input, Output extends Uint8Array>(
   return (await measure(image, options, 'palette')).colors
 }
 
-export async function dominantColor<Input, Output extends Uint8Array>(
+/** Opacity-weighted RGB mean. Fully transparent images return black. */
+export async function averageColor<Input, Output extends Uint8Array>(
   image: Image<Input, Output>,
   options: Readonly<AbortOptions> = {},
+): Promise<AverageColor> {
+  if (!options || typeof options !== 'object' || Array.isArray(options))
+    throw invalidInput('Expected statistics options')
+  const { signal } = options
+  let r = 0,
+    g = 0,
+    b = 0,
+    weight = 0
+  await readStatistics(image, signal, async (blocks, width, height, _format, step) => {
+    if (step !== 4) weight = width * height
+    for await (const block of blocks) {
+      try {
+        const { data, stride } = block
+        for (let row = 0; row < block.height; row++) {
+          signal?.throwIfAborted()
+          const start = row * stride
+          const end = start + width * step
+          if (step === 1) {
+            for (let p = start; p < end; p++) r += Number(data[p])
+          } else if (step === 3) {
+            for (let p = start; p < end; p += 3) {
+              r += Number(data[p])
+              g += Number(data[p + 1])
+              b += Number(data[p + 2])
+            }
+          } else {
+            for (let p = start; p < end; p += 4) {
+              const a = Number(data[p + 3])
+              r += Number(data[p]) * a
+              g += Number(data[p + 1]) * a
+              b += Number(data[p + 2]) * a
+              weight += a
+            }
+          }
+        }
+      } finally {
+        block.release?.()
+      }
+    }
+    if (step === 1) g = b = r
+  })
+  if (!weight) return { r: 0, g: 0, b: 0 }
+  return { r: Math.round(r / weight), g: Math.round(g / weight), b: Math.round(b / weight) }
+}
+
+/** Ignore near-black or near-white pixels unless doing so removes every eligible pixel. */
+export async function dominantColor<Input, Output extends Uint8Array>(
+  image: Image<Input, Output>,
+  options: Readonly<DominantColorOptions> = {},
 ): Promise<PaletteColor | null> {
-  return (await palette(image, { ...options, colors: 1 }))[0] ?? null
+  if (!options || typeof options !== 'object' || Array.isArray(options))
+    throw invalidInput('Expected dominant color options')
+  const { signal, ignoreBlack = false, ignoreWhite = false, threshold = 60, minAlpha = 1 } = options
+  if (typeof ignoreBlack !== 'boolean' || typeof ignoreWhite !== 'boolean')
+    throw invalidInput('Expected boolean ignoreBlack and ignoreWhite')
+  if (!Number.isFinite(threshold) || threshold < 0 || threshold > 256)
+    throw invalidInput('Expected a black and white threshold from 0 to 256')
+  if (!Number.isInteger(minAlpha) || minAlpha < 1 || minAlpha > 255)
+    throw invalidInput('Expected a minimum alpha byte from 1 to 255')
+  const low = ignoreBlack ? threshold : 0
+  const high = ignoreWhite ? 255 - threshold : 255
+  if (low === 0 && high === 255 && minAlpha === 1)
+    return (await palette(image, { ...options, colors: 1 }))[0] ?? null
+  let result: PaletteColor | null = null
+  await readStatistics(image, signal, async (blocks, width, _height, _format, step) => {
+    const table = new Float64Array((step === 1 ? 16 : 4096) * 4)
+    const delta = step === 1 ? 0 : 1
+    let fallback = true
+    for await (const block of blocks) {
+      try {
+        const { data, stride } = block
+        for (let row = 0; row < block.height; row++) {
+          signal?.throwIfAborted()
+          const start = row * stride
+          const end = start + width * step
+          for (let p = start; p < end; p += step) {
+            if (step === 4 && Number(data[p + 3]) < minAlpha) continue
+            const r = Number(data[p]),
+              g = Number(data[p + delta]),
+              b = Number(data[p + 2 * delta])
+            // Count rejected colors only until the first accepted pixel. This
+            // handles an all-black or all-white background without a second pass.
+            if ((r < low && g < low && b < low) || (r > high && g > high && b > high)) {
+              if (!fallback) continue
+            } else if (fallback) {
+              table.fill(0)
+              fallback = false
+            }
+            const bucket = step === 1 ? r >> 4 : ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4)
+            addColor(table, bucket, r, g, b)
+          }
+        }
+      } finally {
+        block.release?.()
+      }
+    }
+    result = topColors(table, 1)[0] ?? null
+  })
+  return result
 }
 
 export async function otsuThreshold<Input, Output extends Uint8Array>(

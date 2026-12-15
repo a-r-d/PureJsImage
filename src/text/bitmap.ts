@@ -115,7 +115,7 @@ export function bitmapFace(source: string, pages: readonly RawPixels[]) {
       return { xMin: g.left, xMax: g.left + g.w, bearing: g.left, yMax: -g.top, yMin: -g.top - g.h }
     },
   }
-  const map = (cp: number) => (glyphs.has(cp) ? cp : glyphs.has(63) ? 63 : -1)
+  const map = (cp: number) => (glyphs.has(cp) ? cp : -1)
   const kern = (a: number, b: number) => pairs.get(a * 0x110000 + b) ?? 0
   function paint(id: number, scale: number, rect: Rect, budget: WorkBudget) {
     const g = glyphs.get(id)
@@ -133,5 +133,5 @@ export function bitmapFace(source: string, pages: readonly RawPixels[]) {
     }
     return data
   }
-  return { face, map, kern, paint }
+  return { face, map, kern, paint, missing: glyphs.has(63) ? 63 : -1 }
 }

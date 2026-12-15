@@ -48,14 +48,26 @@ test('runs neighborhood and color filters from a separate browser bundle', async
         ]),
       )
       .toImageData()
+    const biased = await photo
+      .filter(
+        filters.recomb([
+          [-1, 0, 0, 0, 1],
+          [0, 1, 0, 0, 0.1],
+          [0, 0, 1, 0, 0],
+          [0, 0, 0, 1, 0],
+        ]),
+      )
+      .toRaw()
     const tinted = await photo.filter(filters.sepia()).toImageData()
     return {
+      biased: Array.from(biased.data),
       mask: [closed.data[0], closed.data[17 * 5 + 2], closed.data.at(-1)],
       shifted: Array.from(shifted.data),
       tinted: Array.from(tinted.data),
     }
   })
   expect(result).toEqual({
+    biased: [255, 26, 255, 50, 0, 26, 0, 90],
     mask: [0, 255, 0],
     shifted: [0, 0, 255, 50, 0, 0, 255, 90],
     tinted: [48, 43, 33, 50, 100, 89, 69, 90],

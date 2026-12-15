@@ -1,26 +1,25 @@
 import { cssColor } from '../css-color.ts'
 import { limitExceeded, unsupportedOperation } from '../errors.ts'
-import { type GradientStop, gradient, gradientTable } from '../gradient.ts'
+import { type Gradient, type GradientStop, gradient, gradientTable } from '../gradient.ts'
 import { parseBackground } from '../pipeline.ts'
 import { type Matrix, scalar } from './geometry.ts'
-import type { SvgReader, Tag } from './markup.ts'
+import type { SvgElement, Tag } from './markup.ts'
 import type { PathPoint } from './path.ts'
 
 function attributes(tag: Tag, allowed: string[]) {
   for (const key of tag.attrs.keys())
-    if (!allowed.includes(key)) throw unsupportedOperation('Unsupported SVG gradient attribute')
+    if (!allowed.includes(key)) throw unsupportedOperation('Unsupported SVG definition attribute')
 }
 const unit = (value: string) =>
   value.endsWith('%') ? scalar(value.slice(0, -1)) / 100 : scalar(value)
-function definition(reader: SvgReader, tag: Tag) {
+export function readGradient(tag: SvgElement) {
   const { name, attrs } = tag
   const radial = name === 'radialGradient'
-  if (!radial && name !== 'linearGradient')
-    throw unsupportedOperation('Only gradients are supported in SVG defs')
+  if (!radial && name !== 'linearGradient') throw unsupportedOperation('Unsupported SVG definition')
   attributes(tag, [
     'id',
     'gradientUnits',
-    ...(radial ? ['cx', 'cy', 'r'] : ['x1', 'x2', 'y1', 'y2']),
+    ...(radial ? ['cx', 'cy', 'r', 'fx', 'fy'] : ['x1', 'x2', 'y1', 'y2']),
   ])
   const units = attrs.get('gradientUnits') ?? 'objectBoundingBox'
   if (units !== 'objectBoundingBox' && units !== 'userSpaceOnUse')
@@ -37,12 +36,13 @@ function definition(reader: SvgReader, tag: Tag) {
     y = radial ? coord('cy', 0.5) : coord('y1', 0)
   const dx = radial ? coord('r', 0.5) : coord('x2', 1) - x,
     dy = radial ? 0 : coord('y2', 0) - y
+  const fx = radial && attrs.has('fx') ? coord('fx', x) : x
+  const fy = radial && attrs.has('fy') ? coord('fy', y) : y
   const stops: GradientStop[] = []
-  while (!tag.empty && !reader.close(name)) {
-    const stop = reader.open()
-    if (stop.name !== 'stop' || (!stop.empty && !reader.close('stop')))
+  for (const stop of tag.children) {
+    if (stop.name !== 'stop' || stop.children.length)
       throw unsupportedOperation('Expected an SVG stop')
-    attributes(stop, ['offset', 'stop-color', 'stop-opacity'])
+    attributes(stop, ['id', 'offset', 'stop-color', 'stop-opacity'])
     if (stops.length >= 64) throw limitExceeded('Too many SVG gradient stops')
     const offset = Math.max(
       stops.at(-1)?.offset ?? 0,
@@ -59,10 +59,36 @@ function definition(reader: SvgReader, tag: Tag) {
   }
   if (stops.length === 1) stops.push({ offset: 1, color: stops[0]?.color ?? 'black' })
   const table = gradientTable(stops)
+  function brush(left: number, top: number, w: number, h: number) {
+    if (x === fx && y === fy)
+      return gradient(table, radial, left + x * w, top + y * h, dx, dy, w, h)
+    // Solve for the radius at which the circle moving from focus to center
+    // first passes through the sample. Work in the gradient's local coordinates.
+    const ox = fx - x,
+      oy = fy - y
+    const divisor = dx * dx - ox * ox - oy * oy
+    if (dx <= 0 || !(divisor > 0) || !Number.isFinite(divisor))
+      throw unsupportedOperation('SVG radial focus must lie inside the gradient circle')
+    return {
+      paint(row, start, y) {
+        const v = (y + 0.5 - top) / h - fy
+        for (let i = 0; i < row.length; i += 4) {
+          const u = (start + i / 4 + 0.5 - left) / w - fx
+          const dot = u * ox + v * oy
+          const t = (dot + Math.sqrt(dot * dot + divisor * (u * u + v * v))) / divisor
+          const offset = Math.round(Math.min(1, Math.max(0, t)) * 1024) * 4
+          row[i] = Number(table[offset])
+          row[i + 1] = Number(table[offset + 1])
+          row[i + 2] = Number(table[offset + 2])
+          row[i + 3] = Math.round((Number(row[i + 3]) * Number(table[offset + 3])) / 255)
+        }
+      },
+    } satisfies Gradient
+  }
   return (paths: PathPoint[][], [a, b, c, d, e, f]: Matrix) => {
     if (b || c || a <= 0 || d <= 0)
       throw unsupportedOperation('SVG gradient requires positive axis-aligned scaling')
-    if (!local) return gradient(table, radial, a * x + e, d * y + f, dx, dy, a, d)
+    if (!local) return brush(e, f, a, d)
     let left = Infinity,
       top = Infinity,
       right = -Infinity,
@@ -77,18 +103,6 @@ function definition(reader: SvgReader, tag: Tag) {
     const w = right - left,
       h = bottom - top
     if (w <= 0 || h <= 0) return undefined
-    return gradient(table, radial, left + x * w, top + y * h, dx, dy, w, h)
-  }
-}
-export type Definitions = Map<string, ReturnType<typeof definition>>
-export function readDefinitions(reader: SvgReader, container: Tag, definitions: Definitions) {
-  attributes(container, ['id'])
-  while (!container.empty && !reader.close(container.name)) {
-    const tag = reader.open()
-    const id = tag.attrs.get('id')
-    if (!id || !/^[\w.-]+$/.test(id) || definitions.has(id))
-      throw unsupportedOperation('Expected a unique local gradient id')
-    if (definitions.size >= 128) throw limitExceeded('Too many SVG gradients')
-    definitions.set(id, definition(reader, tag))
+    return brush(left, top, w, h)
   }
 }

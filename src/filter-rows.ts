@@ -14,6 +14,7 @@ export function rows(
 ): ImageFilter {
   return Object.freeze<ImageFilter>({
     type,
+    ...(checkFormat === requireAlpha && { requiresAlpha: true }),
     ...(checkFormat && { checkFormat }),
     render(width, height, _limits, format) {
       const channels = format === 'gray8' ? 1 : format === 'rgb8' ? 3 : 4

@@ -491,6 +491,8 @@ decoder can ship before all of them are complete.
 - [ ] Arbitrary ICC conversion families and profile-defined HDR without supported transfer metadata
 - [x] Tone-mapping metadata, intensity target, luminance range, and a documented
   SDR conversion policy
+- [x] Apply the intensity target when decoding and encoding sRGB XYB VarDCT
+  images and grayscale XYB VarDCT images with the sRGB transfer curve and D65 white point
 - [ ] Wide-gamut Rec. 2020, Adobe RGB, ProPhoto RGB, and uncommon ICC profiles
 - [x] Ordinary static full-canvas Modular CMYK integer input through 16 bits with supported mft2 A2B0 profiles; straight sRGB rows, mixed integer/IEEE and associated alpha, constant 2x black/alpha grids, crops, resize and PNG/JPEG XL output checked against LittleCMS 2.17 in Node and three browsers
 - [x] Floating CMYK black in ordinary native Modular row conversion

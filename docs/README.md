@@ -13,7 +13,7 @@ deploy it on a server without installing native libraries. For a phone photo,
 | Compress a browser upload | [Set a file size limit](https://purejsimage.com/compress-image-before-upload/) · [Run a Web Worker](browser-support.md) |
 | Work with pixels | [Canvas and raw buffers](https://purejsimage.com/raw-pixels/) · [Sample precision](native-precision.md) |
 | Check a file format | [Read and write support](https://purejsimage.com/codecs/) · [Detailed checklists](codecs/) |
-| Switch libraries | [From Jimp](https://purejsimage.com/guides/migrate-from-jimp/) · [From Sharp](https://purejsimage.com/guides/migrate-from-sharp/) |
+| Switch libraries | [From ImageScript](migrate-from-imagescript.md) · [From Jimp](https://purejsimage.com/guides/migrate-from-jimp/) · [From Sharp](https://purejsimage.com/guides/migrate-from-sharp/) |
 | Read scientific images and maps | [Scientific formats](https://purejsimage.com/scientific-formats/) · [Geographic rasters](geo-architecture.md) · [OME-Zarr](scientific-ome-zarr.md) |
 
 Browse [all guides](https://purejsimage.com/guides/) for framework integrations and

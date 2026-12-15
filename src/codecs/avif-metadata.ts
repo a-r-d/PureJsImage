@@ -8,7 +8,7 @@ import type {
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { GainMapExactIsoMetadata } from '../hdr/model.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
-import { type ImageSource, readExactly } from '../source.ts'
+import { type ImageSource, MemorySource, readExactly, stableSourceBuffers } from '../source.ts'
 import {
   type Av1Obu,
   type Av1SequenceHeader,
@@ -26,11 +26,11 @@ import {
 } from './icc.ts'
 import {
   type IsobmffBox as Box,
+  checkedAdd,
+  createIsobmffReader,
   type IsobmffMeta,
   type IsobmffReader,
   type IsobmffSampleTable,
-  checkedAdd,
-  createIsobmffReader,
   parseBrands,
   parseFullBox,
   parseIsobmffMeta,
@@ -103,7 +103,7 @@ type Property =
       readonly colorSpace: string
       readonly colorTransform?: RgbIccTransform
       readonly iccDescription?: string
-      readonly icc?: Uint8Array
+      readonly iccBox?: Box
       readonly nclx?: NclxColor
     }
   | { readonly type: 'imir'; readonly axis: 0 | 1 }
@@ -340,7 +340,7 @@ const parseProperty = async (source: ImageSource, box: Box): Promise<Property> =
       return {
         type: 'colr',
         colorSpace: 'icc',
-        icc,
+        iccBox: box,
         ...(description === undefined ? {} : { iccDescription: description }),
         colorTransform: parseRgbIccTransform(icc),
       }
@@ -708,6 +708,7 @@ const parseAvifTrack = async (
   if (!configurationBox) throw invalidInput(`AVIF track ${trackId} has no AV1 configuration`)
   const configurationData = await reader.payload(configurationBox, 4096)
   const configuration = parseAv1Configuration(configurationData)
+  const configurationObus = Uint8Array.from(configurationData.subarray(4))
   const colorBox = singleAvifBox(entryBoxes, 'colr', `AVIF track ${trackId} sample entry`, false)
   const parsedColor = colorBox ? await parseProperty(reader.source, colorBox) : undefined
   const color = parsedColor?.type === 'colr' ? parsedColor : undefined
@@ -729,7 +730,7 @@ const parseAvifTrack = async (
     height,
     timescale,
     configuration,
-    configurationObus: configurationData.slice(4),
+    configurationObus,
     color,
     auxiliaryType,
     auxiliaryForTrackIds,
@@ -994,11 +995,25 @@ const validateTransformProperties = (properties: readonly Property[]): void => {
 }
 const MAX_ITEM_PAYLOAD_BYTES = 128 * 1024 * 1024
 
+// AV1 OBUs reference their payload until decoding finishes, including across
+// reads of other tiles, auxiliary images and animation tracks.
+const retainPayload = (source: ImageSource, data: Uint8Array): Uint8Array =>
+  source instanceof MemorySource ||
+  (stableSourceBuffers in source && source[stableSourceBuffers] === true)
+    ? data
+    : Uint8Array.from(data)
+
 export const readItemPayload = async (
   source: ImageSource,
   meta: MetaDescription,
   itemId: number,
-  maximumBytes = MAX_ITEM_PAYLOAD_BYTES,
+  {
+    maximumBytes = MAX_ITEM_PAYLOAD_BYTES,
+    retainedBytes,
+  }: {
+    readonly maximumBytes?: number
+    readonly retainedBytes?: number
+  } = {},
 ): Promise<Uint8Array> => {
   const location = meta.locations.get(itemId)
   if (!location || location.extents.length === 0) {
@@ -1027,10 +1042,12 @@ export const readItemPayload = async (
     }
     return { start, length: extent.length }
   })
+  if (retainedBytes !== undefined) validateAvifWorkingBytes(retainedBytes + total)
   if (ranges.length === 1) {
     const range = ranges[0]
     if (!range) throw invalidInput(`AVIF item ${itemId} has no extent`)
-    return readExactly(source, range.start, range.length)
+    const data = await readExactly(source, range.start, range.length)
+    return retainedBytes === undefined ? data : retainPayload(source, data)
   }
   const output = new Uint8Array(total)
   let outputOffset = 0
@@ -1502,6 +1519,7 @@ export const inspectAvifBitstreams = async (
     roles.set(itemId, 'gain-map')
   }
   const codedImages: AvifCodedImageInspection[] = []
+  let retainedBytes = 0
   for (const [itemId, role] of roles) {
     const itemProperties = propertiesFor(meta, itemId)
     validateTransformProperties(itemProperties)
@@ -1512,7 +1530,8 @@ export const inspectAvifBitstreams = async (
     if (!configuration) throw invalidInput(`AVIF item ${itemId} has no av1C property`)
     const dimensions = firstProperty(itemProperties, 'ispe')
     if (!dimensions) throw invalidInput(`AVIF item ${itemId} has no spatial extents`)
-    const data = await readItemPayload(source, meta, itemId)
+    const data = await readItemPayload(source, meta, itemId, { retainedBytes })
+    retainedBytes += data.byteLength
     const stream = inspectAv1Bitstream(data)
     const itemNclx = firstProperty(itemProperties, 'colr')?.nclx
     if (
@@ -1595,6 +1614,8 @@ const inspectTrackSample = async (
     data = new Uint8Array(combinedBytes)
     data.set(track.configurationObus)
     data.set(sample, track.configurationObus.byteLength)
+  } else {
+    data = retainPayload(source, sample)
   }
   const stream = inspectAv1Bitstream(data)
   if (!av1ConfigurationMatches(track.configuration, stream.sequence)) {
@@ -1795,7 +1816,9 @@ const preservedAvifExif = async (
 ): Promise<Uint8Array | undefined> => {
   const itemId = metadataItem(meta, primaryItemId, 'Exif')
   if (itemId === undefined) return undefined
-  const data = await readItemPayload(source, meta, itemId, MAX_PRESERVED_METADATA_BYTES)
+  const data = await readItemPayload(source, meta, itemId, {
+    maximumBytes: MAX_PRESERVED_METADATA_BYTES,
+  })
   if (data.byteLength < 12) throw invalidInput('AVIF EXIF item is truncated')
   const tiffOffset = checkedAdd(4, uint32BigEndian(data, 0), 'AVIF EXIF offset overflows')
   const littleEndian = data[tiffOffset] === 0x49 && data[tiffOffset + 1] === 0x49
@@ -1835,7 +1858,10 @@ export const preservedAvifMetadata = async (
   const exif =
     options?.exif === false ? undefined : await preservedAvifExif(source, meta, primaryItemId)
   const color = tracks?.color.color ?? firstProperty(propertiesFor(meta, primaryItemId), 'colr')
-  const icc = options?.icc === false ? undefined : color?.icc
+  const icc =
+    options?.icc === false || !color?.iccBox
+      ? undefined
+      : (await payload(source, color.iccBox)).subarray(4)
   return {
     ...(exif === undefined ? {} : { exif }),
     ...(icc === undefined ? {} : { icc: Uint8Array.from(icc) }),

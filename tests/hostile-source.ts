@@ -1,5 +1,4 @@
-import type { ImageSource } from '../src/index.ts'
-import { MemorySource } from '../src/index.ts'
+import { type ImageSource, MemorySource } from '../src/source.ts'
 
 /**
  * Enforces the weakest supported ImageSource buffer lifetime: each read gets a

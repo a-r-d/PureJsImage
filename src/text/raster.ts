@@ -1,12 +1,18 @@
 import { limitExceeded } from '../errors.ts'
 import type { Outline, WorkBudget } from './outlines.ts'
 
+export interface RasterShape {
+  readonly outline: Outline
+  readonly evenOdd: boolean
+}
+
 interface Edge {
   readonly top: number
   readonly bottom: number
   readonly x: number
   readonly slope: number
   readonly winding: number
+  readonly shape: { evenOdd: boolean; winding: number }
 }
 
 export interface Rect {
@@ -16,8 +22,14 @@ export interface Rect {
   height: number
 }
 
-function edgesFor(outline: Outline, scale: number, clip: Rect, budget: WorkBudget): Edge[] {
-  const edges: Edge[] = []
+function appendEdges(
+  edges: Edge[],
+  { outline, evenOdd }: RasterShape,
+  scale: number,
+  clip: Rect,
+  budget: WorkBudget,
+): void {
+  const shape = { evenOdd, winding: 0 }
   const line = (ax: number, ay: number, bx: number, by: number) => {
     budget.spend(1)
     // Coordinates are relative to the clipped mask, with y increasing down the image.
@@ -29,6 +41,7 @@ function edgesFor(outline: Outline, scale: number, clip: Rect, budget: WorkBudge
       x: ay < by ? ax : bx,
       slope: (bx - ax) / (by - ay),
       winding: ay < by ? 1 : -1,
+      shape,
     })
   }
   const curve = (
@@ -144,7 +157,6 @@ function edgesFor(outline: Outline, scale: number, clip: Rect, budget: WorkBudge
     line(x, y, startX, startY)
     first = last + 1
   }
-  return edges.sort((a, b) => a.top - b.top)
 }
 
 const xAt = (e: Edge, y: number) => e.x + (y - e.top) * e.slope
@@ -183,10 +195,10 @@ function addSpan(
   }
 }
 
-/** Exact nonzero-winding coverage of the flattened outline. Split at vertices and
- * crossings so each filled span is a trapezoid throughout the vertical interval. */
+/** Union of filled outlines. Split at vertices and crossings so each filled
+ * span is a trapezoid throughout the vertical interval. */
 export function rasterize(
-  outline: Outline,
+  shapes: readonly RasterShape[],
   scale: number,
   clip: Rect,
   budget: WorkBudget,
@@ -194,7 +206,9 @@ export function rasterize(
   const area = clip.width * clip.height
   budget.spend(area)
   const pixels = new Uint8Array(area)
-  const edges = edgesFor(outline, scale, clip, budget)
+  const edges: Edge[] = []
+  for (const shape of shapes) appendEdges(edges, shape, scale, clip, budget)
+  edges.sort((a, b) => a.top - b.top)
   const row = new Float64Array(clip.width)
   const active: Edge[] = []
   const ends: number[] = []
@@ -243,12 +257,17 @@ export function rasterize(
       band.length = 0
       for (const edge of active) if (edge.top <= mid && edge.bottom > mid) band.push(edge)
       band.sort((a, b) => xAt(a, mid) - xAt(b, mid))
-      let winding = 0
+      // Each closed outline returns to zero winding at the end of the band.
+      // Integrate only the spans inside at least one shape, before rounding.
+      let inside = 0
       let left: Edge | undefined
       for (const edge of band) {
-        if (!winding) left = edge
-        winding += edge.winding
-        if (!winding && left) addSpan(row, left, edge, top, bottom, budget)
+        const shape = edge.shape
+        if (!inside) left = edge
+        if (!shape.winding) inside++
+        shape.winding = shape.evenOdd ? shape.winding ^ 1 : shape.winding + edge.winding
+        if (!shape.winding) inside--
+        if (!inside && left) addSpan(row, left, edge, top, bottom, budget)
       }
     }
     for (let x = 0; x < clip.width; x++) {

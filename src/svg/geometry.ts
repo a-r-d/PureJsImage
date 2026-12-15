@@ -1,6 +1,6 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { Tag } from './markup.ts'
-import { type PathBudget, type PathPoint, parsePath } from './path.ts'
+import { arcSegments, type PathBudget, type PathPoint, parsePath } from './path.ts'
 
 export type Matrix = readonly [number, number, number, number, number, number]
 
@@ -31,7 +31,34 @@ export function viewBox(value: string) {
   return { width: w, height: h, x, y }
 }
 
-function product([a, b, c, d, e, f]: Matrix, [g, h, i, j, k, l]: Matrix): Matrix {
+/** Map viewBox coordinates into a viewport. The caller clips overflowing content. */
+export function viewportMatrix(
+  box: ReturnType<typeof viewBox>,
+  width: number,
+  height: number,
+  aspect = 'xMidYMid meet',
+): Matrix {
+  const x = width / box.width,
+    y = height / box.height
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !x || !y)
+    throw invalidInput('Invalid SVG viewport scale')
+  if (aspect === 'none') return [x, 0, 0, y, -box.x * x, -box.y * y]
+  const align = /^x(Min|Mid|Max)Y(Min|Mid|Max)(?:\s+(meet|slice))?$/.exec(aspect)
+  if (!align) throw unsupportedOperation('Unsupported SVG preserveAspectRatio')
+  const scale = align[3] === 'slice' ? Math.max(x, y) : Math.min(x, y)
+  const dx = width - box.width * scale
+  const dy = height - box.height * scale
+  return [
+    scale,
+    0,
+    0,
+    scale,
+    (align[1] === 'Min' ? 0 : align[1] === 'Mid' ? dx / 2 : dx) - box.x * scale,
+    (align[2] === 'Min' ? 0 : align[2] === 'Mid' ? dy / 2 : dy) - box.y * scale,
+  ]
+}
+
+export function product([a, b, c, d, e, f]: Matrix, [g, h, i, j, k, l]: Matrix): Matrix {
   const m: Matrix = [
     a * g + c * h,
     b * g + d * h,
@@ -60,10 +87,17 @@ export function transform(parent: Matrix, value?: string): Matrix {
     if (match[1] === 'translate' && parts.length <= 2) next = [1, 0, 0, 1, x, y]
     else if (match[1] === 'scale' && parts.length <= 2) next = [x, 0, 0, parts[1] ?? x, 0, 0]
     else if (match[1] === 'matrix' && parts.length === 6) next = [x, y, z, u, v, w]
-    else if (match[1] === 'rotate' && (parts.length === 1 || parts.length === 3)) {
-      const angle = ((x % 360) * Math.PI) / 180,
-        c = Math.cos(angle),
-        s = Math.sin(angle)
+    else if (match[1] === 'skewX' || match[1] === 'skewY') {
+      const angle = x % 180
+      if (parts.length !== 1 || Math.abs(angle) === 90) throw invalidInput('Invalid SVG skew')
+      const slope = Math.tan((angle * Math.PI) / 180)
+      next = match[1] === 'skewX' ? [1, 0, slope, 1, 0, 0] : [1, slope, 0, 1, 0, 0]
+    } else if (match[1] === 'rotate' && (parts.length === 1 || parts.length === 3)) {
+      const degrees = x % 360
+      const angle = (degrees * Math.PI) / 180
+      // Keep whole-pixel displacements exact through quarter-turn transforms.
+      const c = degrees % 90 === 0 ? Math.round(Math.cos(angle)) : Math.cos(angle)
+      const s = degrees % 90 === 0 ? Math.round(Math.sin(angle)) : Math.sin(angle)
       next = [c, s, -s, c, y - c * y + s * z, z - s * y - c * z]
     } else throw unsupportedOperation('Unsupported SVG transform')
     result = product(result, next)
@@ -88,13 +122,19 @@ function points(tag: Tag, scale: number, budget: PathBudget): PathPoint[][] {
   }
   if (tag.name === 'path') return parsePath(attrs.get('d') ?? '', budget, scale)
   if (tag.name === 'rect') {
-    budget.remaining -= 4
     const x = length(attrs.get('x')),
       y = length(attrs.get('y'))
     const w = length(attrs.get('width')),
       h = length(attrs.get('height'))
+    const radius = length(attrs.get('rx') ?? attrs.get('ry'))
+    const rx = Math.min(radius, w / 2),
+      ry = Math.min(length(attrs.get('ry'), radius), h / 2)
     if (w < 0 || h < 0) throw invalidInput('Negative SVG rectangle size')
+    if (rx < 0 || ry < 0) throw invalidInput('Negative SVG corner radius')
     if (!w || !h) return []
+    if (rx && ry)
+      return corners('top', x + rx, y + ry, x + (w - rx), y + (h - ry), rx, ry, scale, budget)
+    budget.remaining -= 4
     return [
       [
         { x, y },
@@ -104,9 +144,10 @@ function points(tag: Tag, scale: number, budget: PathBudget): PathPoint[][] {
       ],
     ]
   }
-  if (tag.name === 'polygon') {
+  if (tag.name === 'polygon' || tag.name === 'polyline') {
     const list = numbers(attrs.get('points') ?? '', budget.remaining * 2)
-    if (list.length < 6 || list.length % 2) throw invalidInput('Invalid SVG polygon')
+    if (list.length < (tag.name === 'polygon' ? 6 : 4) || list.length % 2)
+      throw invalidInput('Invalid SVG point list')
     const contour: PathPoint[] = []
     for (let i = 0; i < list.length; i += 2) contour.push({ x: list[i] ?? 0, y: list[i + 1] ?? 0 })
     budget.remaining -= contour.length
@@ -118,14 +159,39 @@ function points(tag: Tag, scale: number, budget: PathBudget): PathPoint[][] {
   const ry = length(attrs.get('ry'), rx)
   if (rx < 0 || ry < 0) throw invalidInput('Negative SVG radius')
   if (!rx || !ry) return []
-  // The sagitta of each chord is at most 1/8 of an output pixel.
-  const count = Math.max(12, 4 * Math.ceil((Math.PI * Math.sqrt(Math.max(rx, ry) * scale)) / 2))
+  return corners('right', cx, cy, cx, cy, rx, ry, scale, budget)
+}
+
+// Four quarter ellipses with straight edges between their tangent points.
+// Coincident centers give a complete ellipse, with no repeated vertices.
+function corners(
+  start: 'top' | 'right',
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+  rx: number,
+  ry: number,
+  scale: number,
+  budget: PathBudget,
+): PathPoint[][] {
+  const steps = Math.max(3, arcSegments(rx, ry, Math.PI / 2, scale))
+  const count = steps * 4 + (left === right ? 0 : 2) + (top === bottom ? 0 : 2)
   if (count > budget.remaining) throw limitExceeded('SVG vertex limit exceeded')
   budget.remaining -= count
-  const contour: PathPoint[] = []
-  for (let i = 0; i < count; i++) {
-    const angle = (2 * Math.PI * i) / count
-    contour.push({ x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle) })
+  // Dashes start at the top-left tangent of a rect, even when both radii
+  // are maximal. Circles and ellipses start at their rightmost point.
+  const contour = [start === 'top' ? { x: left, y: top - ry } : { x: right + rx, y: bottom }]
+  for (let corner = 0; corner < 4; corner++) {
+    const quarter = start === 'top' ? (corner + 3) % 4 : corner
+    const cx = quarter === 0 || quarter === 3 ? right : left
+    const cy = quarter < 2 ? bottom : top
+    const straight = quarter % 2 === 0 ? top !== bottom : left !== right
+    const end = corner === 3 ? steps - 1 : steps
+    for (let i = straight ? 0 : 1; i <= end; i++) {
+      const angle = ((quarter * steps + i) * Math.PI) / (2 * steps)
+      contour.push({ x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle) })
+    }
   }
   return [contour]
 }
