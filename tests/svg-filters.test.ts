@@ -101,19 +101,23 @@ it('rejects unsupported filter graphs, unsafe work sizes, and invalid input', ()
 })
 
 it('clips the input before offsetting and avoids unused blur scratch space', async () => {
-  const xml=scene('<feOffset dx="4"/>','<rect width="6" height="8" fill="red"/>', 'filterUnits="userSpaceOnUse" x="4" y="0" width="8" height="8"')
-  const expected=await sharp(Buffer.from(xml)).ensureAlpha().raw().toBuffer()
-  const {data}=rasterizeSvg(xml,{limits:{maxDecodedBytes:2*48*32*4}})
+  const xml = scene(
+    '<feOffset dx="4"/>',
+    '<rect width="6" height="8" fill="red"/>',
+    'filterUnits="userSpaceOnUse" x="4" y="0" width="8" height="8"',
+  )
+  const expected = await sharp(Buffer.from(xml)).ensureAlpha().raw().toBuffer()
+  const { data } = rasterizeSvg(xml, { limits: { maxDecodedBytes: 2 * 48 * 32 * 4 } })
   expect(Buffer.from(data)).toEqual(expected)
-  expect(pixel(data,4,0)).toEqual([0,0,0,0])
-  expect(pixel(data,8,0)).toEqual([255,0,0,255])
+  expect(pixel(data, 4, 0)).toEqual([0, 0, 0, 0])
+  expect(pixel(data, 8, 0)).toEqual([255, 0, 0, 255])
 })
 
 it('keeps whole-pixel offsets exact after a quarter turn', () => {
-  const xml=`<svg width="8" height="8"><filter id="f" x="-100%" y="-100%" width="300%" height="300%">
+  const xml = `<svg width="8" height="8"><filter id="f" x="-100%" y="-100%" width="300%" height="300%">
     <feOffset dy="1"/></filter>
     <rect transform="rotate(90 4 4)" width="2" height="2" filter="url(#f)"/></svg>`
-  const {data}=rasterizeSvg(xml)
-  expect(data[5*4+3]).toBe(255)
-  expect(data[7*4+3]).toBe(0)
+  const { data } = rasterizeSvg(xml)
+  expect(data[5 * 4 + 3]).toBe(255)
+  expect(data[7 * 4 + 3]).toBe(0)
 })

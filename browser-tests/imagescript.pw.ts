@@ -27,44 +27,47 @@ test('preserves RGB, YCgCo and partial icon alpha in browser codecs', async ({ p
     if (!content) throw new Error('Missing browser bundle')
     await page.addScriptTag({ content })
   }
-  const result = await page.evaluate(async ({ file, mono }) => {
-    const images = portable.createImageLibrary([avif.avifCodec, ico.icoCodec])
-    const data = Uint8Array.from({ length: 67 * 3 * 4 }, (_, i) => (i * 47) & 255)
-    const encoded = await images
-      .fromRaw(data, { width: 3, height: 67, format: 'rgba8' })
-      .avif({ lossless: 'rgb' })
-      .toUint8Array()
-    const decoded = await (await images.open(encoded)).toRaw()
-    const color = await (await images.open(Uint8Array.from(file))).toRaw()
-    // A 1x1 32-bit DIB with alpha 40 and an AND mask that marks it transparent.
-    const icon = new Uint8Array(70)
-    icon.set([0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 32, 0, 48, 0, 0, 0, 22])
-    icon.set([40, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 32], 22)
-    icon.set([30, 20, 10, 40, 128], 62)
-    const pixel = await (await images.open(icon)).toRaw()
-    const fields = new Uint8Array(86)
-    fields.set(icon.subarray(0, 62))
-    fields[14] = 64
-    fields[22] = 56
-    fields[38] = 3
-    fields.set([0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0, 0, 0, 0, 0, 255], 62)
-    fields.set(icon.subarray(62), 78)
-    const explicit = await (await images.open(fields)).toRaw()
-    let rejected = false
-    try {
-      await (await images.open(Uint8Array.from(mono))).toRaw()
-    } catch (error) {
-      rejected =
-        error instanceof Error && 'code' in error && error.code === 'UNSUPPORTED_OPERATION'
-    }
-    return [
-      decoded.data.length === data.length && decoded.data.every((v, i) => v === data[i]),
-      [...color.data.slice(0, 4)],
-      [...pixel.data],
-      [...explicit.data],
-      rejected,
-    ]
-  }, { file: Array.from(ycgco), mono: Array.from(monochromeYcgco) })
+  const result = await page.evaluate(
+    async ({ file, mono }) => {
+      const images = portable.createImageLibrary([avif.avifCodec, ico.icoCodec])
+      const data = Uint8Array.from({ length: 67 * 3 * 4 }, (_, i) => (i * 47) & 255)
+      const encoded = await images
+        .fromRaw(data, { width: 3, height: 67, format: 'rgba8' })
+        .avif({ lossless: 'rgb' })
+        .toUint8Array()
+      const decoded = await (await images.open(encoded)).toRaw()
+      const color = await (await images.open(Uint8Array.from(file))).toRaw()
+      // A 1x1 32-bit DIB with alpha 40 and an AND mask that marks it transparent.
+      const icon = new Uint8Array(70)
+      icon.set([0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 32, 0, 48, 0, 0, 0, 22])
+      icon.set([40, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 32], 22)
+      icon.set([30, 20, 10, 40, 128], 62)
+      const pixel = await (await images.open(icon)).toRaw()
+      const fields = new Uint8Array(86)
+      fields.set(icon.subarray(0, 62))
+      fields[14] = 64
+      fields[22] = 56
+      fields[38] = 3
+      fields.set([0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0, 0, 0, 0, 0, 255], 62)
+      fields.set(icon.subarray(62), 78)
+      const explicit = await (await images.open(fields)).toRaw()
+      let rejected = false
+      try {
+        await (await images.open(Uint8Array.from(mono))).toRaw()
+      } catch (error) {
+        rejected =
+          error instanceof Error && 'code' in error && error.code === 'UNSUPPORTED_OPERATION'
+      }
+      return [
+        decoded.data.length === data.length && decoded.data.every((v, i) => v === data[i]),
+        [...color.data.slice(0, 4)],
+        [...pixel.data],
+        [...explicit.data],
+        rejected,
+      ]
+    },
+    { file: Array.from(ycgco), mono: Array.from(monochromeYcgco) },
+  )
   expect(result).toEqual([true, [112, 16, 112, 255], [10, 20, 30, 40], [10, 20, 30, 40], true])
 })
 
@@ -105,7 +108,12 @@ test('renders a fallback glyph inside an SVG clip', async ({ page }) => {
       '<svg width="8" height="8"><defs><clipPath id="left"><rect width="4" height="8"/></clipPath></defs><text y="8" font-size="8" clip-path="url(#left)">Ω</text></svg>',
       { font },
     )
-    const metrics = fonts.measureText('XΩ', { font: secondary, size: 1, letterSpacing: 1, maxWidth: 1 })
+    const metrics = fonts.measureText('XΩ', {
+      font: secondary,
+      size: 1,
+      letterSpacing: 1,
+      maxWidth: 1,
+    })
     return [data.filter((v, i) => i % 4 === 3 && v === 255).length, metrics.lineCount]
   }, Array.from(textFontFixture()))
   expect(result).toEqual([32, 1])

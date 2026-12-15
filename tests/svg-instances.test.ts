@@ -53,17 +53,23 @@ describe('local SVG references and layers', () => {
 
   it('clips symbols without a viewBox, including empty and partially visible viewports', () => {
     const tile = '<symbol id="s"><rect x="-1" width="20" height="8"/></symbol>'
-    expect(row(doc(`${tile}<use href="#s" x="4" width="3" height="2"/>`), 1)).toEqual([0,0,0,0,255,255,255,0,0,0,0,0])
-    expect(row(doc(`${tile}<use href="#s" width="0"/>`),0).some(Boolean)).toBe(false)
-    expect(row(doc(`${tile}<use href="#s" x="-2" width="4" height="3"/>`), 1)).toEqual([255,255,0,0,0,0,0,0,0,0,0,0])
-    expect(() => rasterizeSvg(doc(`${tile}<use href="#s" width="-1"/>`))).toThrowError(expect.objectContaining({code:'INVALID_INPUT'}))
+    expect(row(doc(`${tile}<use href="#s" x="4" width="3" height="2"/>`), 1)).toEqual([
+      0, 0, 0, 0, 255, 255, 255, 0, 0, 0, 0, 0,
+    ])
+    expect(row(doc(`${tile}<use href="#s" width="0"/>`), 0).some(Boolean)).toBe(false)
+    expect(row(doc(`${tile}<use href="#s" x="-2" width="4" height="3"/>`), 1)).toEqual([
+      255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ])
+    expect(() => rasterizeSvg(doc(`${tile}<use href="#s" width="-1"/>`))).toThrowError(
+      expect.objectContaining({ code: 'INVALID_INPUT' }),
+    )
   })
 
   it('sizes symbols from the closest viewport in user coordinates', () => {
     const xml = doc(`<symbol id="tile" viewBox="0 0 3 2"><rect width="3" height="2"/></symbol>
       <symbol id="board" viewBox="0 0 6 4"><use href="#tile"/></symbol>
       <use href="#board"/>`)
-    expect(row(xml,7)).toEqual(Array(12).fill(255))
+    expect(row(xml, 7)).toEqual(Array(12).fill(255))
   })
 
   it('scopes effects on a use element to its translated position', async () => {
@@ -73,28 +79,33 @@ describe('local SVG references and layers', () => {
       </defs><use href="#tile" x="4" y="2" clip-path="url(#clip)"/>`)
     const expected = await sharp(Buffer.from(xml)).ensureAlpha().raw().toBuffer()
     expect(Buffer.from(rasterizeSvg(xml).data)).toEqual(expected)
-    expect(row(xml,3)).toEqual([0,0,0,0,255,255,255,0,0,0,0,0])
+    expect(row(xml, 3)).toEqual([0, 0, 0, 0, 255, 255, 255, 0, 0, 0, 0, 0])
   })
 
   it('keeps small repeated symbols within their own layer budget', () => {
-    const uses = Array.from({length:64},(_,i)=>`<use href="#s" x="${i*16}" width="8" height="8"/>`).join('')
+    const uses = Array.from(
+      { length: 64 },
+      (_, i) => `<use href="#s" x="${i * 16}" width="8" height="8"/>`,
+    ).join('')
     const xml = `<svg width="1024" height="1024">
       <symbol id="s" viewBox="0 0 8 8"><rect width="8" height="8"/></symbol>${uses}</svg>`
-    const maxDecodedBytes = 1024*1024*4+8*8*4
-    const {data}=rasterizeSvg(xml,{limits:{maxDecodedBytes}})
-    for(let x=0;x<1024;x++)expect(data[x*4+3]).toBe(x%16<8?255:0)
-    expect(()=>rasterizeSvg(xml,{limits:{maxDecodedBytes:maxDecodedBytes-1}})).toThrowError(expect.objectContaining({code:'LIMIT_EXCEEDED'}))
+    const maxDecodedBytes = 1024 * 1024 * 4 + 8 * 8 * 4
+    const { data } = rasterizeSvg(xml, { limits: { maxDecodedBytes } })
+    for (let x = 0; x < 1024; x++) expect(data[x * 4 + 3]).toBe(x % 16 < 8 ? 255 : 0)
+    expect(() =>
+      rasterizeSvg(xml, { limits: { maxDecodedBytes: maxDecodedBytes - 1 } }),
+    ).toThrowError(expect.objectContaining({ code: 'LIMIT_EXCEEDED' }))
   })
 
   it('inherits mask paint at the definition and resolves user-space percentages against the viewport', () => {
     const xml = doc(`<defs style="fill:white"><mask id="m" maskUnits="userSpaceOnUse"
       x="25%" y="0" width="50%" height="100%"><rect width="12" height="8"/></mask></defs>
       <g fill="black" mask="url(#m)">${canvas}</g>`)
-    expect(row(xml, 3)).toEqual([0,0,0,255,255,255,255,255,255,0,0,0])
-    const defaults = xml.replace('x="25%" y="0" width="50%" height="100%"','width="4" height="4"')
-    expect(row(defaults,0)[0]).toBe(255)
-    expect(row(defaults,0)[3]).toBe(0)
-    expect(row(defaults,4)[0]).toBe(0)
+    expect(row(xml, 3)).toEqual([0, 0, 0, 255, 255, 255, 255, 255, 255, 0, 0, 0])
+    const defaults = xml.replace('x="25%" y="0" width="50%" height="100%"', 'width="4" height="4"')
+    expect(row(defaults, 0)[0]).toBe(255)
+    expect(row(defaults, 0)[3]).toBe(0)
+    expect(row(defaults, 4)[0]).toBe(0)
   })
 
   it('resolves forward links and inherits paint independently on each instance', () => {

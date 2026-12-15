@@ -2865,7 +2865,7 @@
         },
         {
           "status": "supported",
-          "text": "Use nonzero 32-bit BGRA alpha in preference to a conflicting AND mask"
+          "text": "Prefer explicit 32-bit alpha bitfields or nonzero BGRA alpha over a conflicting AND mask"
         },
         {
           "status": "supported",

@@ -44,7 +44,7 @@ test('composes a local symbol with group opacity, clipping and a luminance mask'
       dot: drawn[(11 * 24 + 11) * 4 + 3],
     }
   })
-  expect(result.mask).toEqual([0,0,255,255,0,0,0,0,255,255,0,0])
+  expect(result.mask).toEqual([0, 0, 255, 255, 0, 0, 0, 0, 255, 255, 0, 0])
   expect(result.dash).toBeGreaterThan(245)
   expect(result.dot).toBe(255)
   expect(result.colors).toEqual([0, 0, 255, 68, 255, 0, 0, 68, 255, 0, 0, 68, 0, 0, 0, 0])

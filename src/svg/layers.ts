@@ -73,7 +73,11 @@ export function applyMask(
   node: SvgElement,
   width: number,
   height: number,
-  { matrix, viewportWidth, viewportHeight }: { matrix: Matrix; viewportWidth: number; viewportHeight: number },
+  {
+    matrix,
+    viewportWidth,
+    viewportHeight,
+  }: { matrix: Matrix; viewportWidth: number; viewportHeight: number },
   budget: WorkBudget,
   vertices: PathBudget,
 ) {

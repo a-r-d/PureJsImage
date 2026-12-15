@@ -1,3 +1,4 @@
+import { Image as ImageScript } from 'imagescript'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { rasterizeSvg } from '../src/svg/index.ts'
@@ -32,6 +33,10 @@ it.each([
     '<path d="M5 14H85 M8 36h0" stroke-linecap="round" stroke-dasharray="0 8"/>',
   ],
   [
+    'closed single-point subpaths and an open moveto',
+    '<path d="M6 12Z M12 12Z M18 12Z M24 12" stroke-width="4" stroke-linecap="round"/>',
+  ],
+  [
     'a scaled, odd dash list with negative offset',
     '<path transform="scale(2)" stroke-width="2" d="M3 3H39V23H3Z" stroke-dasharray="4, 3, 5" stroke-dashoffset="-99"/>',
   ],
@@ -49,6 +54,33 @@ it.each([
   // Different edge subdivision and antialiasing can move fractional coverage.
   expect(maximum).toBeLessThanOrEqual(20)
   expect(sum / 255).toBeLessThan(3)
+})
+
+it.each([
+  ['rect x="3" y="3" width="18" height="18" rx="3"', 6, 3],
+  ['rect x="3" y="3" width="18" height="18" rx="9" ry="3"', 12, 3],
+  ['rect x="3" y="3" width="18" height="18" rx="3" ry="9"', 6, 3],
+  ['rect x="3" y="3" width="18" height="18" rx="9"', 12, 3],
+  ['circle cx="12" cy="12" r="9"', 21, 12],
+  ['ellipse cx="12" cy="12" rx="9" ry="7"', 21, 12],
+])('places the first dash at the SVG start point of %s', async (shape, x, y) => {
+  const { data } = rasterizeSvg(
+    svg(`<${shape} stroke-width="2" stroke-dasharray="4 100" stroke-linecap="round"/>`),
+  )
+  expect(data[(y * 96 + x) * 4 + 3]).toBeGreaterThan(200)
+
+  // Compare the full dash pattern too. Curve subdivision shifts fractional
+  // coverage at dash ends, even between the two reference renderers.
+  const input = `<svg width="24" height="24" fill="none" stroke="black" stroke-width="2" stroke-dasharray="5 3"><${shape}/></svg>`
+  const reference = await sharp(Buffer.from(input)).ensureAlpha().raw().toBuffer()
+  const peer = await ImageScript.renderSVG(input)
+  const output = rasterizeSvg(input).data
+  for (const expected of [reference, peer.bitmap]) {
+    let total = 0
+    for (let i = 3; i < output.length; i += 4)
+      total += Math.abs(Number(output[i]) - Number(expected[i]))
+    expect(total / 255).toBeLessThan(4)
+  }
 })
 
 it('inherits stroke settings, resets the phase on each subpath and accepts explicit solid strokes', () => {
@@ -95,22 +127,4 @@ it('bounds dash subdivision and rejects malformed or unsupported stroke attribut
     expect(() =>
       rasterizeSvg(svg(`<path d="M4 4H44" stroke-dasharray="${pattern}"/>`)),
     ).toThrowError(expect.objectContaining({ code: 'LIMIT_EXCEEDED' }))
-})
-
-it.each([
-  '<rect x="3" y="3" width="18" height="18" rx="3"/>',
-  '<rect x="3" y="3" width="18" height="18" rx="9" ry="3"/>',
-  '<rect x="3" y="3" width="18" height="18" rx="3" ry="9"/>',
-  '<rect x="3" y="3" width="18" height="18" rx="9"/>',
-  '<circle cx="12" cy="12" r="9"/>',
-  '<ellipse cx="12" cy="12" rx="9" ry="7"/>',
-  '<path d="M6 12Z M12 12Z M18 12Z M21 16" stroke-linecap="round" stroke-dasharray="none"/>',
-])('starts dashes and zero-length subpaths at the SVG start point for %s', async (shape) => {
-  const input = `<svg width="24" height="24" fill="none" stroke="black" stroke-width="2" stroke-dasharray="5 3">${shape}</svg>`
-  const expected = await sharp(Buffer.from(input)).ensureAlpha().raw().toBuffer()
-  const { data } = rasterizeSvg(input)
-  let maximum = 0
-  for (let i = 3; i < data.length; i += 4)
-    maximum = Math.max(maximum, Math.abs(Number(data[i]) - expected.readUInt8(i)))
-  expect(maximum).toBeLessThanOrEqual(32)
 })

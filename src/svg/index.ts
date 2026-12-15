@@ -321,7 +321,12 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
     const matrix = product([1, 0, 0, 1, -clip.left, -clip.top], local)
     draw(
       template,
-      { ...current, matrix, viewportWidth: bounds?.width ?? w, viewportHeight: bounds?.height ?? h },
+      {
+        ...current,
+        matrix,
+        viewportWidth: bounds?.width ?? w,
+        viewportHeight: bounds?.height ?? h,
+      },
       target,
       clip,
     )
@@ -383,7 +388,11 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
         layers.reserve(bytes)
         const coverage = new Uint8Array(bytes)
         const { matrix, viewportWidth, viewportHeight } = current
-        draw(mask, { ...base, matrix, viewportWidth, viewportHeight }, { data: coverage, width, height })
+        draw(
+          mask,
+          { ...base, matrix, viewportWidth, viewportHeight },
+          { data: coverage, width, height },
+        )
         applyMask(pixels, coverage, mask, width, height, current, budget, vertices)
         layers.release(bytes)
       }
@@ -391,7 +400,14 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
       if (viewport) {
         for (let y = 0; y < height; y++) {
           const offset = ((viewport.top + y) * target.width + viewport.left) * 4
-          blendRow(target.data, offset, pixels.subarray(y * width * 4, (y + 1) * width * 4), alpha, 4, 4)
+          blendRow(
+            target.data,
+            offset,
+            pixels.subarray(y * width * 4, (y + 1) * width * 4),
+            alpha,
+            4,
+            4,
+          )
         }
       } else blendRow(target.data, 0, pixels, alpha, 4, 4)
       layers.release(bytes)

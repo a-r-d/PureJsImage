@@ -8,6 +8,15 @@ import { textFontFixture } from './text-font-fixture.ts'
 
 const lib = createImageLibrary([pngCodec])
 const canvas = lib.create({ width: 100, height: 34 })
+const singlePixel = {
+  width: 1,
+  height: 1,
+  stride: 1,
+  format: 'gray8',
+  alpha: 'none',
+  data: Uint8Array.of(255),
+} as const
+
 it('loads the Jimp XML atlas, matches native size advances and puts glyphs on the same pixels', async () => {
   const path =
     'node_modules/@jimp/plugin-print/fonts/open-sans/open-sans-16-black/open-sans-16-black'
@@ -29,18 +38,15 @@ it('loads the Jimp XML atlas, matches native size advances and puts glyphs on th
 })
 
 it('scales text BMFont masks and rejects out-of-bounds glyphs and packed pages', async () => {
-  const page = await lib
-    .fromRaw(Uint8Array.of(255), { width: 1, height: 1, format: 'gray8' })
-    .toRaw()
   const descriptor =
     'info size=1\ncommon lineHeight=1 base=1 pages=1 packed=0\nchar id=65 x=0 y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=1 page=0'
-  const font = loadBitmapFont(descriptor, [page])
+  const font = loadBitmapFont(descriptor, [singlePixel])
   const out = await canvas
     .text('AA', { font, size: 2, left: 0, top: 0, letterSpacing: 1, color: '#ffffff' })
     .toRaw()
   expect([out.data[3], out.data[7], out.data[11], out.data[15]]).toEqual([255, 255, 0, 255])
-  expect(() => loadBitmapFont(descriptor.replace('width=1', 'width=3'), [page])).toThrow()
-  expect(() => loadBitmapFont(descriptor.replace('packed=0', 'packed=1'), [page])).toThrow()
+  expect(() => loadBitmapFont(descriptor.replace('width=1', 'width=3'), [singlePixel])).toThrow()
+  expect(() => loadBitmapFont(descriptor.replace('packed=0', 'packed=1'), [singlePixel])).toThrow()
 })
 
 it('uses the first available glyph for measuring, wrapping and painting across fonts', async () => {
@@ -52,7 +58,7 @@ it('uses the first available glyph for measuring, wrapping and painting across f
     `char id=${id} x=${x} y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=${advance} page=0\n`
   const primary = loadBitmapFont(header + glyph(65, 0, 1) + glyph(63, 1, 4), [page])
   const fallback = loadBitmapFont(
-    header + glyph(65, 1, 3) + glyph(937, 1, 2) + 'kerning first=65 second=937 amount=-1',
+    `${header}${glyph(65, 1, 3)}${glyph(937, 1, 2)}kerning first=65 second=937 amount=-1`,
     [page],
   )
   const list = [primary, fallback]
@@ -68,15 +74,6 @@ it('uses the first available glyph for measuring, wrapping and painting across f
   expect(() => fontStack(Array.from({ length: 17 }, () => primary))).toThrow()
   expect(() => fontStack([font, primary])).toThrow()
 })
-
-const singlePixel = {
-  format: 'gray8',
-  width: 1,
-  height: 1,
-  stride: 1,
-  alpha: 'none',
-  data: Uint8Array.of(255),
-} as const
 
 it('adds no letter spacing after an unavailable bitmap glyph', async () => {
   const font = loadBitmapFont(
