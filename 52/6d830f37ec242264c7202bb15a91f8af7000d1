@@ -1,0 +1,90 @@
+docs-astro/src/components/ProjectStory.astro
+  s_aaa61c45c9051d::t_a3850513bd83e4 1-9,13-68
+  s_aaa61c45c9051d::t_ef4c6dc928ae25 10-12
+docs-astro/src/pages/index.astro
+  s_aaa61c45c9051d::t_a3850513bd83e4 8,187
+browser-tests/exif-orientation.pw.ts
+  s_aaa61c45c9051d::t_a9f2a702bee477 12-14,34-36,38-41
+  s_aaa61c45c9051d::t_b114bb1fecaaab 1-11,15-33,37,42-51
+docs-astro/src/components/SiteFooter.astro
+  s_aaa61c45c9051d::t_a3850513bd83e4 2-3,54
+src/codecs/webp.ts
+  s_aaa61c45c9051d::t_a9f2a702bee477 16-23
+  s_aaa61c45c9051d::t_675d06cdf0fd52 118
+src/codecs/avif-metadata.ts
+  s_aaa61c45c9051d::t_a9f2a702bee477 1885-1886
+  s_aaa61c45c9051d::t_a91460d305b37b 1822-1835
+  s_aaa61c45c9051d::t_f8814bfc9a0e9c 8,11,1707,1762-1772,1838,1858,1880,1887
+CHANGELOG.md
+  s_aaa61c45c9051d::t_7c2871ccfa7fde 13-17
+docs/codecs/webp-codec-support.md
+  s_aaa61c45c9051d::t_21f8bda06dc3d5 89-91
+tests/generated/capability-expectations.json
+  s_aaa61c45c9051d::t_21f8bda06dc3d5 54,92,229
+docs/codecs/png-codec-support.md
+  s_aaa61c45c9051d::t_21f8bda06dc3d5 82-83
+README.md
+  s_aaa61c45c9051d::t_bc8685a5b99197 1776-1777,1779,1781
+  s_aaa61c45c9051d::t_e230323f36d9d9 27,1897-1898
+  s_c25728e7e5b5db::t_da403ab45fd387 1795-1796,1798
+docs-astro/src/data/documentation-data.json
+  s_aaa61c45c9051d::t_bc8685a5b99197 108-110,113-115,118-120,123-125,128
+  s_aaa61c45c9051d::t_41f01052fe7649 138
+docs-astro/public/capabilities.json
+  s_aaa61c45c9051d::t_21f8bda06dc3d5 458,666,937,1157,3720,3965-3967
+  s_aaa61c45c9051d::t_62fe05eb4f9758 3968
+src/metadata.ts
+  s_aaa61c45c9051d::t_685970c8972431 17-20,29-33,37,42,45-48,50
+capabilities/manifest.json
+  s_aaa61c45c9051d::t_7c2871ccfa7fde 945,1049-1050,1191,1294-1296,2662,2766-2767
+docs-astro/src/components/YouTubePlaylist.astro
+  s_aaa61c45c9051d::t_a3850513bd83e4 1-13
+src/codecs/webp-input.ts
+  s_aaa61c45c9051d::t_675d06cdf0fd52 10,14,563-568,576-577,579,589
+src/codecs/png-metadata.ts
+  s_aaa61c45c9051d::t_e85ec9eb8b2536 10,544,554
+tests/png.test.ts
+  s_aaa61c45c9051d::t_627fe33178b4c0 124-135
+tests/metadata-preservation.test.ts
+  s_aaa61c45c9051d::t_9a6d72de46f4d9 103-115
+  s_aaa61c45c9051d::t_ac1356613167d1 159-174
+  s_aaa61c45c9051d::t_a9f2a702bee477 116-144,148-150
+  s_aaa61c45c9051d::t_b4a1c93eb76811 3,145-147,151-158,333
+src/codecs/jpeg-metadata.ts
+  s_aaa61c45c9051d::t_685970c8972431 2,182-184
+browser-tests/discovery.pw.ts
+  s_aaa61c45c9051d::t_0f7e49d6096ab2 6-17,22-27,31-33
+  s_aaa61c45c9051d::t_c10303b9e544df 18-21,28-30
+docs/codecs/avif-codec-support.md
+  s_aaa61c45c9051d::t_21f8bda06dc3d5 89-90
+src/codecs/avif-decode.ts
+  s_aaa61c45c9051d::t_f8814bfc9a0e9c 1907
+benchmark/generated/package-metrics.json
+  s_aaa61c45c9051d::t_cd8ddb1b3fab3a 179,565,580,595,664,667,670,679,682,685,724,727,730,1024,1027,1030,1039,1042,1045,1054,1057,1060,1084,1090,1114,1120,1309,1312,1315,1384,1387,1390,1399,1402,1405,1414,1417,1420,1429,1432,1435,1489,1492,1495,1519,1522,1525,1534,1537,1540,1549,1552,1555,1594,1600,1615,1625,1628,1631,1656,1659,1662,1671,1674,1677,1701,1704,1707
+docs-astro/src/data/package-metrics.json
+  s_aaa61c45c9051d::t_363d06913ae7e3 179,565,580,595,664,667,670,679,682,685,724,727,730,1024,1027,1030,1039,1042,1045,1054,1057,1060,1084,1090,1114,1120,1309,1312,1315,1384,1387,1390,1399,1402,1405,1414,1417,1420,1429,1432,1435,1489,1492,1495,1519,1522,1525,1534,1537,1540,1549,1552,1555,1594,1600,1615,1625,1628,1631,1656,1659,1662,1671,1674,1677,1701,1704,1707
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "526d830f37ec242264c7202bb15a91f8af7000d1",
+  "prompts": {},
+  "sessions": {
+    "s_aaa61c45c9051d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2759c-f1e3-7383-b246-523870c56ce2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_c25728e7e5b5db": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a23-966f-7562-8220-6d3ab5bd4c7f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
