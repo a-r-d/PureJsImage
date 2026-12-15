@@ -52,7 +52,6 @@ export interface PngDescription {
   readonly colorSignal: PngEffectiveColorSignal
   readonly iccProfile: Uint8Array | undefined
   readonly gamma: number | undefined
-  readonly chromaticities: RgbChromaticities | undefined
   readonly exif: Uint8Array | undefined
 }
 
@@ -211,7 +210,7 @@ type PngEffectiveColorSignal =
   | { readonly kind: 'cicp'; readonly value: PngCicp }
   | { readonly kind: 'icc' }
   | { readonly kind: 'srgb'; readonly intent: number }
-  | { readonly kind: 'chromaticities' }
+  | { readonly kind: 'chromaticities'; readonly value: RgbChromaticities }
   | { readonly kind: 'gamma'; readonly encoded: number }
   | { readonly kind: 'unspecified' }
 
@@ -238,7 +237,7 @@ const effectivePngColorSignal = (
   if (cicp !== undefined) return { kind: 'cicp', value: cicp }
   if (iccProfile !== undefined) return { kind: 'icc' }
   if (srgbIntent !== undefined) return { kind: 'srgb', intent: srgbIntent }
-  if (chromaticities !== undefined) return { kind: 'chromaticities' }
+  if (chromaticities !== undefined) return { kind: 'chromaticities', value: chromaticities }
   if (encodedGamma !== undefined) return { kind: 'gamma', encoded: encodedGamma }
   return { kind: 'unspecified' }
 }
@@ -525,7 +524,6 @@ export const parsePng = async (
     colorSignal,
     iccProfile,
     gamma,
-    chromaticities,
     exif,
   }
 }

@@ -122,10 +122,24 @@ const pngColorSemantics = (description: PngDescription): PixelColorSemantics => 
     })
   }
   if (signal.kind === 'chromaticities') {
+    // cHRM specifies coordinates only. Without gAMA the transfer curve is unknown.
+    const c = signal.value
+    const point = (x: number, y: number) => Object.freeze({ x, y })
     return Object.freeze({
       ...common,
-      primaries: 'source-profile',
-      transfer: Object.freeze({ kind: 'source-profile' as const }),
+      primaries: 'unspecified',
+      chromaticities: Object.freeze({
+        whitePoint: point(c.whiteX, c.whiteY),
+        primaries: Object.freeze([
+          point(c.redX, c.redY),
+          point(c.greenX, c.greenY),
+          point(c.blueX, c.blueY),
+        ] as const),
+      }),
+      transfer:
+        description.gamma === undefined
+          ? Object.freeze({ kind: 'unspecified' as const })
+          : Object.freeze({ kind: 'gamma' as const, exponent: 1 / description.gamma }),
       provenance: 'container-signaled',
     })
   }
@@ -1057,8 +1071,8 @@ class PngDecoder implements ImageDecoder {
  */
 const deepPngColorTransform = (description: PngDescription): DeepColorTransform | undefined => {
   const gray = description.colorType === 0 && !description.hasAlpha
-  const signal = description.colorSignal.kind
-  if (signal === 'icc' && description.iccProfile)
+  const signal = description.colorSignal
+  if (signal.kind === 'icc' && description.iccProfile)
     return gray
       ? { kind: 'gray', table: parseGrayIccTransform16(description.iccProfile) }
       : {
@@ -1069,12 +1083,12 @@ const deepPngColorTransform = (description: PngDescription): DeepColorTransform 
               ? parseGrayIccAsRgbTransform(description.iccProfile, 65_536)
               : parseRgbIccTransform16(description.iccProfile),
         }
-  if (signal !== 'chromaticities' || description.gamma === undefined) return undefined
+  if (signal.kind !== 'chromaticities' || description.gamma === undefined) return undefined
   return gray
     ? { kind: 'gray', table: createPngGrayTransform16(description.gamma) }
     : {
         kind: 'rgb',
-        transform: createPngColorTransform(description.gamma, description.chromaticities, 65_536),
+        transform: createPngColorTransform(description.gamma, signal.value, 65_536),
       }
 }
 

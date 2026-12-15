@@ -48,7 +48,7 @@ interface PngChunk {
 }
 
 interface PngColorSignal extends PngChunk {
-  readonly type: 'gAMA' | 'sRGB' | 'cICP'
+  readonly type: 'gAMA' | 'sRGB' | 'cICP' | 'cHRM'
 }
 
 export const writeHeader = async (
@@ -81,6 +81,31 @@ const nativePngColorSignal = (
   semantics: PixelColorSemantics | undefined,
 ): PngColorSignal | undefined => {
   if (semantics === undefined) return undefined
+  if (semantics.chromaticities !== undefined && semantics.primaries === 'unspecified') {
+    const { whitePoint, primaries } = semantics.chromaticities
+    if (
+      !primaries ||
+      semantics.transfer.kind !== 'unspecified' ||
+      semantics.renderingIntent !== undefined ||
+      (semantics.family !== 'rgb' && semantics.family !== 'gray') ||
+      semantics.matrix !== 'identity' ||
+      semantics.range !== 'full'
+    )
+      throw unsupportedOperation('PNG cannot represent these pixel chromaticities exactly')
+    const data = new Uint8Array(32)
+    const view = new DataView(data.buffer)
+    let offset = 0
+    for (const point of [whitePoint, ...primaries]) {
+      const x = Math.round(point.x * 100_000)
+      const y = Math.round(point.y * 100_000)
+      if (x < 0 || y <= 0 || x + y > 100_000 || x / 100_000 !== point.x || y / 100_000 !== point.y)
+        throw unsupportedOperation('PNG cannot represent the exact pixel chromaticity')
+      view.setUint32(offset, x)
+      view.setUint32(offset + 4, y)
+      offset += 8
+    }
+    return { type: 'cHRM', data }
+  }
   if (semantics.primaries === 'srgb' && semantics.transfer.kind === 'srgb') {
     return {
       type: 'sRGB',

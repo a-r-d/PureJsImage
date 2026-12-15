@@ -11,8 +11,9 @@ import { paeth } from '../src/codecs/png-common.ts'
 import { createPngDecoder } from '../src/codecs/png-decode.ts'
 import { getPaethOffsets, paethByte } from '../src/codecs/png-paeth.ts'
 import { defaultImageLimits } from '../src/limits.ts'
-import { inflatePng } from '../src/node-runtime.ts'
+import { inflatePng, nodeRuntime } from '../src/node-runtime.ts'
 import type { PixelBlock } from '../src/pixel.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
 import { paletteRows } from './helpers/indexed-png.ts'
 import { HostileSource } from './hostile-source.ts'
@@ -382,6 +383,90 @@ describe('PNG pixel pipeline', () => {
         preservedGamma.subarray(gammaOffset + 4, gammaOffset + 8),
       ),
     ).toBe(preservedGamma.readUInt32BE(gammaOffset + 8))
+  })
+
+  it('keeps standalone cHRM coordinates without assuming a transfer curve or an ICC profile', async () => {
+    const coordinates = srgbChromaticities()
+    coordinates.writeUInt32BE(63_512, 8)
+    const chunk = pngChunk('cHRM', coordinates)
+    const samples = Uint8Array.of(0, 180, 100, 40, 123, 180, 100, 40, 123)
+    const input = specializedPng(2, 1, 8, 6, samples, undefined, [chunk])
+    const image = await Image.open(input)
+    const raw = await image.toRaw({ format: 'rgba8' })
+    expect(raw.colorSemantics).toMatchObject({
+      provenance: 'container-signaled',
+      transfer: { kind: 'unspecified' },
+      chromaticities: {
+        whitePoint: { x: 0.3127, y: 0.329 },
+        primaries: [
+          { x: 0.63512, y: 0.33 },
+          { x: 0.3, y: 0.6 },
+          { x: 0.15, y: 0.06 },
+        ],
+      },
+    })
+    const output = await image.resize({ width: 1 }).png().toBuffer()
+    expect(output.includes(chunk)).toBe(true)
+    for (const type of ['iCCP', 'sRGB', 'gAMA', 'cICP']) expect(output.includes(type)).toBe(false)
+    expect(Array.from(PNG.sync.read(output).data)).toEqual([180, 100, 40, 123])
+  })
+
+  it('retains standalone cHRM and exact 16-bit samples for gray and RGB', async () => {
+    const chunk = pngChunk('cHRM', srgbChromaticities())
+    for (const colorType of [0, 2]) {
+      const samples = Uint8Array.of(0, 0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc).subarray(
+        0,
+        colorType === 0 ? 3 : 7,
+      )
+      const input = specializedPng(1, 1, 16, colorType, samples, undefined, [chunk])
+      const output = await (await Image.open(input)).png().toBuffer()
+      expect(output.includes(chunk)).toBe(true)
+      expect(unfilteredSinglePngRow(output, samples.length - 1)).toEqual(samples.subarray(1))
+    }
+  })
+
+  it('rejects incomplete or inexact cHRM and missing ICC profiles', async () => {
+    const common = {
+      family: 'rgb',
+      matrix: 'identity',
+      range: 'full',
+      alpha: 'none',
+      provenance: 'container-signaled',
+      primaries: 'unspecified',
+      transfer: { kind: 'unspecified' },
+    } as const
+    const whitePoint = { x: 0.3127, y: 0.329 }
+    for (const colorSemantics of [
+      { ...common, chromaticities: { whitePoint } },
+      {
+        ...common,
+        chromaticities: {
+          whitePoint,
+          primaries: [
+            { x: 0.640001, y: 0.33 },
+            { x: 0.3, y: 0.6 },
+            { x: 0.15, y: 0.06 },
+          ] as const,
+        },
+      },
+      {
+        ...common,
+        provenance: 'icc',
+        primaries: 'source-profile',
+        transfer: { kind: 'source-profile' },
+      },
+    ] as const) {
+      await expect(
+        pngCodec.createEncoder?.(new Uint8ArraySink(), {
+          width: 1,
+          height: 1,
+          pixelFormat: 'rgb8',
+          options: {},
+          runtime: nodeRuntime,
+          colorSemantics,
+        }),
+      ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+    }
   })
 
   it('applies PNG gAMA and cHRM only when no higher-precedence sRGB chunk exists', async () => {

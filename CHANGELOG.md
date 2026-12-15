@@ -14,6 +14,8 @@ All notable changes to PureJsImage are documented in this file.
 
 - `metadata()` and `autoOrient()` now read EXIF orientation in PNG, WebP and
   still AVIF images. AVIF rotation and mirror properties take priority over EXIF.
+- Resizing or re-encoding a PNG with only a `cHRM` color chunk now preserves
+  the color coordinates without requiring an ICC profile.
 
 ## [0.24.0] - 2026-12-15
 

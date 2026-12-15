@@ -152,7 +152,9 @@ have focused fixture or benchmark coverage.
 - [x] Compatible ICC and EXIF metadata writing when explicitly preserved
 - [x] Exact representable `gAMA`, `sRGB`, and supported full-range RGB `cICP`
   signaling for native 16-bit output
-- [ ] Chromaticity, physical-dimension, and text metadata writing
+- [x] Preserve the white point and RGB primaries in `cHRM` when it is the
+  only color signal. The output leaves the transfer curve unspecified.
+- [ ] Physical-dimension and text metadata writing
 - [x] Explicit control over ICC and EXIF stripping versus preservation
 
 ## Correctness and safety contract

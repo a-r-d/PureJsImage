@@ -22,8 +22,20 @@ test('uses upright dimensions to limit thumbnail width for PNG, WebP and AVIF', 
     .extend({ right: 60, background: 'blue' })
     .withMetadata({ orientation: 6 })
   const tagged = await source.clone().png().toBuffer()
+  // Standalone cHRM chunk from the ImageMagick PNG that failed during thumbnail creation.
+  const chromaticities = Buffer.from(
+    '000000206348524d00007a26000080840000fa00000080e8000075300000ea6000003a98000017709cba513c',
+    'hex',
+  )
+  const exifOnly = await sharp(tagged).keepExif().png().toBuffer()
+  const withChromaticities = Buffer.concat([
+    exifOnly.subarray(0, 33),
+    chromaticities,
+    exifOnly.subarray(33),
+  ])
   const inputs = [
     tagged,
+    withChromaticities,
     await source.clone().webp({ lossless: true }).toBuffer(),
     await (await Image.open(tagged)).keepExif().avif({ lossless: 'rgb' }).toBuffer(),
   ]
@@ -43,6 +55,7 @@ test('uses upright dimensions to limit thumbnail width for PNG, WebP and AVIF', 
     }, Array.from(input))
     expect([result.width, result.height]).toEqual([80, 120])
     const output = Buffer.from(result.output)
+    expect(output.includes(chromaticities)).toBe(input === withChromaticities)
     expect(output.includes('eXIf')).toBe(false)
     const decoded = PNG.sync.read(output)
     expect([decoded.width, decoded.height]).toEqual([80, 120])

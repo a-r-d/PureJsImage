@@ -838,8 +838,12 @@
           "text": "Exact representable `gAMA`, `sRGB`, and supported full-range RGB `cICP` signaling for native 16-bit output"
         },
         {
+          "status": "supported",
+          "text": "Preserve the white point and RGB primaries in `cHRM` when it is the only color signal. The output leaves the transfer curve unspecified."
+        },
+        {
           "status": "planned",
-          "text": "Chromaticity, physical-dimension, and text metadata writing"
+          "text": "Physical-dimension and text metadata writing"
         },
         {
           "status": "supported",
