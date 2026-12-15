@@ -43,6 +43,16 @@ Keep the core examples available for people who want to assemble their own pipel
 After each release, test the npm instructions and add the registry link. Check
 the host project's listing rules before asking for a listing.
 
+On December 15, 2026, we published version 0.1.0 of
+[Jimp WebP](https://www.npmjs.com/package/@purejsimage/jimp-webp),
+[Express](https://www.npmjs.com/package/@purejsimage/express),
+[Uppy](https://www.npmjs.com/package/@purejsimage/uppy) and
+[Node-RED](https://www.npmjs.com/package/@purejsimage/node-red).
+All four installed with PureJsImage 0.24.0 in fresh projects. The tarballs
+matched the [tested commit](https://github.com/a-r-d/PureJsImage/commit/5bed788d503a2bc59df96514acbed251aa1c4455)
+and all 32 consumer tests passed. Exclude these verification installs from
+counts of independent projects.
+
 Start a separate 28-day baseline for each release. Repeat at 56 and 84 days.
 Save the date range, package version, evidence link and any missing data.
 
