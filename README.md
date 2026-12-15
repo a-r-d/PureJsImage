@@ -596,7 +596,7 @@ await badge.png().toFile('badge.png')
   over 16 MiB or a radius plus vertical offset over 512 pixels.
 
 On the development branch, `path(d, color)` accepts SVG path commands
-`M L H V C Q Z` and their lowercase forms. Use a third argument for a centered
+`M L H V C S Q T A Z` and their lowercase forms. Use a third argument for a centered
 stroke with butt caps and miter joins. The same stroke width works on
 `rectangle`, `ellipse` and `polygon`. Use two layers for both fill and stroke.
 Paths use the nonzero winding rule and buffer one clipped color row.
@@ -999,6 +999,12 @@ an encoder or requesting metadata preservation. Each call accepts an optional
   Colors with the same high four bits in each channel share a bucket. Each entry
   gives its rounded mean color. Fully transparent pixels are skipped. Other pixels
   count equally. `dominantColor(image)` returns the first entry or `null` if none remain.
+  Use `minAlpha` to skip pixels below a byte value from 1 to 255. Set `ignoreBlack`
+  or `ignoreWhite` to skip dark or light backgrounds when other colors are present.
+  The default `threshold` of 60 excludes colors with all three channels below 60
+  or above 195, respectively.
+- `averageColor(image)` returns `{ r, g, b }` weighted by alpha. A fully transparent
+  image gives black.
 - `otsuThreshold(image)` returns the lowest cutoff that maximizes separation between
   dark and light pixels. A single luma value gives a fallback of 128.
   `const mask = await otsu(image)` applies that cutoff when you render the mask.
@@ -1050,6 +1056,9 @@ development branch. Supply each row filter to `.filter()`.
 
 | Helper | Behavior |
 | --- | --- |
+| `invertLightness()`, `invertValue()` | Invert HSL lightness or HSV value and keep alpha. |
+| `recolor('navy')` | Replace RGB and keep input alpha. Supply a CSS color, a packed 0xRRGGBBAA number or matching raw pixels. The filter copies a raw color image once. |
+| `colorToAlpha({ color: 'white' })` | Remove a color and its contribution to partially transparent edges in RGBA8. Omit the color to use the top-left pixel. |
 | `tint('navy')` | Tint RGB or RGBA in Lab using an opaque CSS color. Taper the tint near black and white. |
 | `vibrance(0.4)` | Adjust muted RGB colors from -1 to 1. Keep the alpha channel. |
 | `orderedDither(4)` | Apply a 4 × 4 Bayer matrix with 2 to 256 levels per color channel. |
@@ -1174,21 +1183,28 @@ const icon = rasterizeSvg(
 const png = await images.fromRaw(icon.data, { ...icon, ownership: 'borrow' }).png().toBuffer()
 ```
 
-Use solid fills, rectangles, circles, ellipses, polygons and paths with
-`M L H V C Q Z` commands or their lowercase forms. Groups can transform
-shapes. For a horizontal label, pass `{ font }` from
-[`loadFont()`](#add-text). Text accepts translation and uniform positive
-scaling. On the development branch shapes also support strokes, including
-`line` elements, with butt caps and miter joins under uniform scaling.
-Define local `linearGradient` or centered `radialGradient` paints in `defs`
-before using `fill="url(#name)"` or `stroke="url(#name)"`. Use an axis-aligned
-positive scale with bounding-box coordinates, or specify every coordinate
-numerically for `gradientUnits="userSpaceOnUse"`. Text needs a solid fill.
-To clip a shape, label or group, define a local `clipPath` with one rectangle,
-circle, ellipse, polygon or path before using `clip-path="url(#name)"`.
-Use user coordinates. Nested clips and object bounding box clips are unsupported.
-The helper rejects stylesheets, scripts and external resources. It allocates a full RGBA8 canvas. Input is limited to 1 MiB
-and output to 16,777,216 pixels and 65,536 pixels per side.
+On the development branch, set one of `width`, `height` or `scale` to render
+directly at the size you need. For example, `rasterizeSvg(source, { width: 128 })`
+allocates a 128-pixel-wide canvas and calculates the height from the aspect ratio.
+
+Draw rectangles with optional rounded corners,
+circles, ellipses, lines, polylines, polygons and paths. Paths accept
+`M L H V C S Q T A Z` or their lowercase forms. Set `fill-rule="evenodd"`
+to cut holes regardless of contour direction. Under uniform scaling, strokes
+support dashes, offsets, butt, round or square caps and miter, round or bevel joins.
+
+Use local `linearGradient` and `radialGradient` paints under positive axis-aligned
+scaling. A radial focus must lie inside its circle. For horizontal text, supply
+a solid fill and a `font` from [`loadFont()`](#add-text) or `fontStack()`.
+Text accepts translation and uniform positive scaling.
+
+Use inline styles or a local stylesheet, `use` with local shapes or symbols,
+nested group clips, alpha or luminance masks and simple blur, offset or shadow
+filters. See the [SVG example and limits](docs/migrate-from-imagescript.md#render-a-static-svg)
+for supported selectors and coordinates. Scripts and external resources are
+unsupported. Input is limited to 1 MiB and output to 16,777,216 pixels and
+65,536 pixels per side. The helper allocates a full RGBA8 canvas. Group effects,
+masks and filters can need extra full-size layers, limited to 64 MiB in total.
 
 ### In a browser
 
@@ -1718,14 +1734,14 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
 | Core API | 27.5 KiB | 10.4 KiB | 9.3 KiB |
-| Common web codecs | 828.1 KiB | 315.9 KiB | 259.0 KiB |
-| All stable codecs | 1623.4 KiB | 580.4 KiB | 465.0 KiB |
-| Scientific platform | 228.5 KiB | 72.5 KiB | 61.7 KiB |
+| Common web codecs | 828.1 KiB | 315.9 KiB | 259.3 KiB |
+| All stable codecs | 1623.4 KiB | 580.5 KiB | 465.3 KiB |
+| Scientific platform | 228.5 KiB | 72.5 KiB | 61.6 KiB |
 | All scientific readers | 1318.1 KiB | 390.5 KiB | 312.6 KiB |
 | Geo raster platform | 138.9 KiB | 37.8 KiB | 32.3 KiB |
 | All Geo readers | 654.5 KiB | 202.6 KiB | 165.4 KiB |
 
-The extracted npm package is 11.3 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 11.4 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -1737,9 +1753,9 @@ Generated for purejsimage 0.23.0. Use these imports to select an entry point; th
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 27.5 KiB | 10.4 KiB | 9.3 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 828.1 KiB | 315.9 KiB | 259.0 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1623.4 KiB | 580.4 KiB | 465.0 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 228.5 KiB | 72.5 KiB | 61.7 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 828.1 KiB | 315.9 KiB | 259.3 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1623.4 KiB | 580.5 KiB | 465.3 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 228.5 KiB | 72.5 KiB | 61.6 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1318.1 KiB | 390.5 KiB | 312.6 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.

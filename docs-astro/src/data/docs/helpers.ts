@@ -286,14 +286,14 @@ await credited.autoOrient().resize({ width: 350 }).jpeg().toFile('preview.jpg')`
         name: 'source',
         type: 'string',
         description:
-          'SVG markup with dimensions or a `viewBox`. Use solid fills on basic shapes and paths.',
+          'SVG markup with dimensions or a `viewBox`. Pass a static document with local references.',
       },
       {
         name: 'options.font',
         type: 'TextFont',
         default: 'undefined',
         description:
-          'Supply one loaded font for simple horizontal text labels. The default font size is 16 pixels.',
+          'Supply a loaded font or font stack for simple horizontal text labels. The default font size is 16 pixels.',
       },
       {
         name: 'options.limits',
@@ -315,10 +315,9 @@ const icon = rasterizeSvg(
 const images = createImageLibrary([pngCodec])
 await images.fromRaw(icon.data, icon).png().toFile('icon.png')`,
     expected: 'Writes a 24 × 24 `icon.png` with a blue circle and transparent corners.',
-    pitfall:
-      'Pass the SVG markup directly. Strokes, gradients, scripts and external references are unsupported.',
+    pitfall: 'Pass the SVG markup directly. Scripts and external references are unsupported.',
     memory:
-      'The whole canvas uses four bytes per pixel, up to 64 MiB. Parsing the SVG and drawing the shapes also use memory.',
+      'The canvas uses four bytes per pixel, up to 64 MiB. Group effects, masks and filters can use up to 64 MiB of extra RGBA layers. Coverage masks and parsing also use memory.',
     related: ['from-raw', 'measure-text', 'png'],
     source: 'src/svg/index.ts',
   },

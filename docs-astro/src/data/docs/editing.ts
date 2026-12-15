@@ -234,7 +234,7 @@ const report = await stats(photo.resize({ width: 128 }), { colors: 4 })
 console.log(report.width, report.luma.histogram.length, report.palette.length)`,
     expected: 'The console shows 128, 256 histogram bins and up to four colors.',
     pitfall:
-      'The histogram includes hidden RGB values. Palette entries average colors in four-bit RGB buckets. Use histogram, palette, dominantColor or otsuThreshold directly when you only need one result.',
+      'The histogram includes hidden RGB values. Palette entries average colors in four-bit RGB buckets. Use histogram, palette, dominantColor or otsuThreshold directly when you only need one result. For an alpha-weighted RGB mean, use averageColor. Pass ignoreBlack or ignoreWhite to dominantColor to skip dark or light backgrounds when other colors are present.',
     memory:
       'The statistics pass keeps fixed tables and three luma rows. The RGB palette table takes 128 KiB.',
     related: ['normalize', 'otsu', 'filter'],
@@ -800,7 +800,7 @@ export const developmentNotes: Readonly<Record<string, string>> = {
     'Pass an array of 1 to 64 overlays in paint order, for example `image.composite([{ input: logo, left: 0, top: 0 }])`. Use `blend: blendMode("multiply")` from purejsimage/rgba for a color blend. For raw images and drawing layers, `layers` can combine several operations in one pass. Animation renders can cache up to 8 MiB of small clipped encoded overlays, capped by maxDecodedBytes.',
   text: 'Use `loadBitmapFont` from purejsimage/text for a text BMFont descriptor and decoded pages. Set letterSpacing in pixels. For gradient text, omit color and pass a gradient from purejsimage/drawing. Stroke uses width and color. Shadow uses dx, dy and color.',
   'rasterize-svg':
-    'Shapes can use solid strokes with butt caps and miter joins under uniform scaling. Define local linearGradient or centered radialGradient paints in defs before referring to them with `fill="url(#id)"` or `stroke="url(#id)"`. External resources and stylesheets remain unsupported.',
+    'Pass width, height or scale to render at a chosen size. Use local styles, symbols, gradients, dashed strokes, clips, masks and group opacity. Filters support blur, offset and drop shadow. Scripts and external resources remain unsupported.',
   'to-buffer':
     'Use `const { data, info } = await image.toBuffer({ resolveWithObject: true })` for encoded bytes, width, height, channels, format, MIME type and size in bytes. This reads the encoded header. Calling toBuffer without options still returns only the bytes.',
   'to-file':

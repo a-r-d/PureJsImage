@@ -38,6 +38,11 @@ can read the input again. Keep borrowed bytes unchanged until both renders finis
 | Assign a bitmap | `images.fromRaw(bytes, { width, height, format: 'rgba8' })`. For a clamped array use a `Uint8Array` view with the same byte offset and length. |
 | `image.composite(stamp, { x, y, mode })` | `.composite(bytes, { left: x, top: y, blend: blendMode(mode) })`. Omit `blend` for normal source-over. Wrap raw pixels with `rawOverlay` from `purejsimage/rgba`. |
 | `image.colorMatrix(values)` | Split nine values into three rows or twenty into four rows. Pass them to `.filter(recomb(rows))` from `purejsimage/filters`. |
+| `image.invertLightness()`, `image.invertValue()` | Use `.filter(invertLightness())` for HSL or `.filter(invertValue())` for HSV. Both preserve alpha. |
+| `image.recolor(color)` | Use `.filter(recolor(color))` on RGB8 or RGBA8. Supply a CSS color, a packed 0xRRGGBBAA number or raw pixels of the same size. |
+| `image.colorToAlpha(options)` | Use `.ensureAlpha().filter(colorToAlpha(options))` on an 8-bit image. |
+| `image.averageColor()` | `await averageColor(image)` returns alpha-weighted RGB. A transparent image gives black. |
+| `image.dominantColor()` | `await dominantColor(image, { ignoreBlack: true, ignoreWhite: true, minAlpha: 128 })` returns RGB and the bucket count, or `null` if no pixel meets the alpha cutoff. |
 | `image.encodeAVIF({ quality: 100 })` | `.avif({ lossless: 'rgb' }).toUint8Array()` for exact 8-bit color and alpha |
 | `image.encodeWebP()` | Register the WebP codec and request `.webp({ lossless: true })` explicitly. |
 
@@ -60,6 +65,18 @@ const edited = photo.to8Bit().ensureAlpha().filter(recomb([
 ]))
 ```
 
+Import the color filters from `purejsimage/filters` and the measurements from
+`purejsimage/statistics`. The measurements each read the image once.
+`dominantColor` groups pixels by the top four bits of each channel.
+If every eligible pixel is near black or white, it includes those colors again.
+
+`recolor` keeps the input alpha and ignores the paint alpha. It copies a raw
+paint image once. Use gray8, rgb8 or straight rgba8 paint. For a solid background,
+`colorToAlpha()` uses the top-left pixel by default. It removes that color across
+the entire image, including mixed edge pixels. To narrow the transition, try
+`colorToAlpha({ color: 'white', transparencyThreshold: 0.1, opacityThreshold: 0.9 })`.
+Use thresholds between 0 and 1 with the transparency threshold first and lower.
+
 Blend modes operate on the overlapping area. `add` caps each color sum at
 255. The source and backdrop retain their own colors outside the overlap.
 Test translucent edges and expect occasional one-level rounding differences.
@@ -70,14 +87,59 @@ Omit `quality`, `effort`, `alpha` and `background`. The existing
 `lossless: true` setting preserves the converted 4:2:0 planes, so RGB can change.
 See the [AVIF limits](codecs/avif-codec-support.md) for supported inputs and output sizes.
 
-## Move SVG and text separately
+## Render a static SVG
 
-`rasterizeSvg` from `purejsimage/svg` accepts static SVG strings. Define
-gradients and clip paths in `defs` before use. A local clip accepts a single
-shape in user coordinates. For several contours, use a single `path`.
-A group applies the clip to its children. Nested clips, CSS, external assets,
-masks and filters are unsupported. The renderer allocates the output canvas
-and coverage masks for visible bounds.
+Pass SVG text to `rasterizeSvg` from `purejsimage/svg`. It returns straight
+RGBA8 pixels. For example, this draws two copies of a rounded badge and applies
+opacity once to the combined group.
+
+```ts
+import { rasterizeSvg } from 'purejsimage/svg'
+
+const badge = rasterizeSvg(`<svg width="36" height="20">
+  <style>.badge { fill: currentColor; stroke: navy; }</style>
+  <symbol id="tile" viewBox="0 0 20 20">
+    <rect class="badge" x="1" y="1" width="18" height="18" rx="4"/>
+  </symbol>
+  <g opacity=".8">
+    <use href="#tile" width="20" height="20" color="gold"/>
+    <use href="#tile" x="16" width="20" height="20" color="skyblue"/>
+  </g>
+</svg>`)
+const image = images.fromRaw(badge.data, { ...badge, ownership: 'borrow' })
+```
+
+- To render a thumbnail directly, pass one of `width`, `height` or `scale`,
+  as in `rasterizeSvg(source, { width: 128 })`. Limits apply to the rounded
+  output dimensions. Use `preserveAspectRatio` on the root or a symbol to
+  align, crop or stretch its viewBox.
+- Reference local shapes, groups or symbols with `href` or `xlink:href`.
+  A symbol with a `viewBox` scales uniformly to fit its viewport and stays
+  centered by default. Definitions may follow the shapes that use them.
+- Set presentation attributes, inline styles or local CSS rules. Match a tag,
+  class, ID or a combination, with an optional direct parent and `:first-child`.
+  Styles are limited to 65,536 characters and 256 selectors. Scripts, remote
+  assets and imported stylesheets are unsupported.
+- For a gradient, use bounding-box coordinates or give every coordinate
+  numerically for `gradientUnits="userSpaceOnUse"`. Set `fx` and `fy` to move
+  the focus inside a radial gradient.
+- Use `clipPath` shapes in user coordinates. Sibling shapes form a union.
+  Put a second clip on a nested group to keep only the overlap. Mask contents
+  also use user coordinates. Masks use luminance times alpha by default.
+  Set `mask-type="alpha"` for alpha alone. For an explicit region, use
+  `maskUnits="userSpaceOnUse"` with numeric width and height.
+- Chain up to 16 `feGaussianBlur`, `feOffset` or `feDropShadow` operations.
+  Each reads the preceding result. Blur requires axis-aligned coordinates and
+  a standard deviation of at most 32 output pixels. Offsets must land on whole
+  pixels. The default region uses visible alpha bounds with 10% padding.
+  For a precise region, use `filterUnits="userSpaceOnUse"` with numeric
+  `x`, `y`, `width` and `height` under positive axis-aligned scaling.
+- Keep the input under 1 MiB. The renderer allocates a full RGBA8 canvas and
+  coverage masks. Temporary RGBA layers for group effects, masks and filters
+  can use up to 64 MiB combined. They also count toward `maxDecodedBytes`.
+  Complex scenes can hit the work limit before the size limit.
+
+## Choose fonts for text
 
 Use `fontStack([primary, fallback])` from `purejsimage/text` with fonts
 loaded by the same text module. Pass the stack as `font` to `measureText`,
