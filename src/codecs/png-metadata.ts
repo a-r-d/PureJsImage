@@ -7,6 +7,7 @@ import {
   unsupportedOperation,
 } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
+import { exifOrientation } from '../metadata.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import { crc32, updateCrc32 } from './crc32.ts'
 import { ascii, uint32BigEndian } from './helpers.ts'
@@ -540,6 +541,7 @@ export const readPngMetadata = async (
   const description = await parsePng(source, limits, false)
   if (frame !== undefined && frame >= description.frames)
     throw invalidInput('PNG frame does not exist')
+  const orientation = description.exif && exifOrientation(description.exif)
   return {
     width: description.width,
     height: description.height,
@@ -549,6 +551,7 @@ export const readPngMetadata = async (
     colorSpace: colorSpace(description.colorType),
     bitDepth: description.bitDepth,
     frames: description.frames,
+    ...(orientation !== undefined ? { orientation } : {}),
   }
 }
 

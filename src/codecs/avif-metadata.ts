@@ -5,9 +5,10 @@ import type {
   MetadataPreservationOptions,
   PreservedMetadata,
 } from '../codec.ts'
-import { invalidInput, unsupportedOperation } from '../errors.ts'
+import { ImageError, invalidInput, unsupportedOperation } from '../errors.ts'
 import type { GainMapExactIsoMetadata } from '../hdr/model.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
+import { exifOrientation } from '../metadata.ts'
 import { type ImageSource, MemorySource, readExactly, stableSourceBuffers } from '../source.ts'
 import {
   type Av1Obu,
@@ -1703,6 +1704,7 @@ export const inspectAvif = async (
   options: Readonly<DecoderOptions> = {},
   knownTracks?: AvifTrackInspection,
   knownTopLevel?: readonly Box[],
+  readExifOrientation = true,
 ): Promise<ImageMetadata> => {
   if (options.frame !== undefined && (!Number.isSafeInteger(options.frame) || options.frame < 0)) {
     throw invalidInput('AVIF frame must be a non-negative safe integer')
@@ -1757,7 +1759,17 @@ export const inspectAvif = async (
     throw invalidInput('AVIF pixi and av1C bit depths do not match')
   }
   const color = itemColor(primaryProperties)
-  const orientation = orientationFor(primaryProperties)
+  let orientation = orientationFor(primaryProperties)
+  // Native transforms take precedence, even when they compose to the identity.
+  if (readExifOrientation && !tracks && orientation === undefined) {
+    try {
+      const exif = await readAvifExif(source, meta, primaryItemId)
+      if (exif) orientation = exifOrientation(exif)
+    } catch (error) {
+      // An invalid optional directory should only fail explicit preservation.
+      if (!(error instanceof ImageError) || error.code !== 'INVALID_INPUT') throw error
+    }
+  }
   const alphaTargets = new Set([primaryItemId, ...relatedItemIds])
   const hasAlpha = meta.references.some(
     (reference) =>
@@ -1807,21 +1819,23 @@ const metadataItem = (
   primaryItemId: number,
   type: string,
 ): number | undefined => {
-  const candidates = [...meta.items.values()].filter((item) => item.type === type)
-  const linked = candidates.filter((item) =>
-    meta.references.some(
-      (reference) =>
-        reference.type === 'cdsc' &&
-        reference.fromItemId === item.id &&
-        reference.toItemIds.includes(primaryItemId),
-    ),
-  )
-  const usable = linked.length > 0 ? linked : candidates
-  if (usable.length > 1) throw invalidInput(`AVIF contains multiple ${type} metadata items`)
-  return usable[0]?.id
+  const unlinked = new Set<number>()
+  for (const item of meta.items.values()) {
+    if (item.type === type) unlinked.add(item.id)
+  }
+  if (!unlinked.size) return undefined
+  const linked = new Set<number>()
+  for (const reference of meta.references) {
+    if (reference.type !== 'cdsc' || meta.items.get(reference.fromItemId)?.type !== type) continue
+    unlinked.delete(reference.fromItemId)
+    if (reference.toItemIds.includes(primaryItemId)) linked.add(reference.fromItemId)
+  }
+  const usable = linked.size ? linked : unlinked
+  if (usable.size > 1) throw invalidInput(`AVIF contains multiple ${type} metadata items`)
+  return usable.values().next().value
 }
 
-const preservedAvifExif = async (
+const readAvifExif = async (
   source: ImageSource,
   meta: MetaDescription,
   primaryItemId: number,
@@ -1841,7 +1855,7 @@ const preservedAvifExif = async (
   if (tiffOffset + 8 > data.byteLength || (!littleEndian && !bigEndian) || magic !== 42) {
     throw invalidInput('AVIF EXIF item has an invalid TIFF header')
   }
-  return Uint8Array.from(data.subarray(tiffOffset))
+  return data.subarray(tiffOffset)
 }
 
 export const preservedAvifMetadata = async (
@@ -1863,12 +1877,14 @@ export const preservedAvifMetadata = async (
     options?.frame === undefined ? {} : { frame: options.frame },
     tracks,
     topLevel,
+    false,
   )
   const meta = await parseMeta(source, metaBox)
   const primaryItemId = meta.primaryItemId
   if (primaryItemId === undefined) throw invalidInput('AVIF has no primary item')
-  const exif =
-    options?.exif === false ? undefined : await preservedAvifExif(source, meta, primaryItemId)
+  const directory =
+    options?.exif === false ? undefined : await readAvifExif(source, meta, primaryItemId)
+  const exif = directory && Uint8Array.from(directory)
   const color = tracks?.color.color ?? itemColor(propertiesFor(meta, primaryItemId))
   const icc =
     options?.icc === false || !color?.iccBox

@@ -1904,7 +1904,7 @@ export const createAvifDecoder = async (
   const tracks = sequenceBrand
     ? await inspectAvifTracks(source, limits.maxFrames, topLevel)
     : undefined
-  const metadata = await inspectAvif(source, limits, options, tracks, topLevel)
+  const metadata = await inspectAvif(source, limits, options, tracks, topLevel, false)
   let inspection: AvifBitstreamInspection
   if (tracks) {
     if (options.frame === undefined) {

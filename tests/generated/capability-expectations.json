@@ -51,6 +51,7 @@
       "encoder": true,
       "evidence": [
         "tests/png.test.ts",
+        "browser-tests/exif-orientation.pw.ts",
         "tests/photo-metadata.test.ts",
         "tests/png-animation.test.ts",
         "tests/animation-limits.test.ts",
@@ -88,6 +89,7 @@
       "encoder": true,
       "evidence": [
         "tests/webp.test.ts",
+        "browser-tests/exif-orientation.pw.ts",
         "tests/encode-to-size.test.ts",
         "browser-tests/encode-to-size.pw.ts",
         "tests/webp-encode.test.ts",
@@ -224,6 +226,7 @@
       "encoder": true,
       "evidence": [
         "tests/avif.test.ts",
+        "browser-tests/exif-orientation.pw.ts",
         "tests/avif-rgb.test.ts",
         "tests/avif-source.test.ts",
         "browser-tests/imagescript.pw.ts",

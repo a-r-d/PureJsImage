@@ -86,8 +86,9 @@ coverage.
 - [x] Static image width, height, alpha, bit-depth, and frame-count reporting
 - [x] Opaque, binary-alpha, and partial-alpha output through `rgba8`
 - [x] Embedded ICC profile (`ICCP`) parsing and color-managed conversion
-- [x] EXIF metadata parsing for opt-in preservation and orientation handling
-  through the public pipeline
+- [x] Read EXIF orientation 1–8 with or without the JPEG EXIF prefix.
+  `autoOrient()` corrects dimensions and pixels. `keepExif()` saves
+  orientation 1 after correction.
 - [ ] XMP metadata parsing
 - [x] Opt-in compatible ICC and EXIF preservation, with metadata stripped by
   default

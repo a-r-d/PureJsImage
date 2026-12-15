@@ -1,5 +1,6 @@
 import jpeg from 'jpeg-js'
 import { PNG } from 'pngjs'
+import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
 import { avifCodec } from '../src/codecs/avif.ts'
@@ -99,6 +100,78 @@ const taggedJpeg = (): {
 const orientation = (exif: Uint8Array | undefined): number | undefined => exif?.[18]
 
 describe('metadata preservation', () => {
+  it('ignores JPEG orientation in an incomplete directory or with a malformed duplicate', async () => {
+    const { data, exif } = taggedJpeg()
+    const plain = await (await Image.open(data)).jpeg().toBuffer()
+    const duplicate = Buffer.concat([exif.subarray(0, 22), exif.subarray(10)])
+    duplicate.writeUInt16LE(2, 8)
+    duplicate.writeUInt16LE(9, 30)
+    for (const directory of [exif.subarray(0, 22), duplicate]) {
+      const segment = Buffer.concat([Buffer.from('Exif\0\0'), directory])
+      const image = await Image.open(addSegment(plain, 0xe1, segment))
+      expect((await image.metadata()).orientation).toBeUndefined()
+    }
+  })
+
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+    'applies EXIF orientation %i once across formats',
+    async (orientation) => {
+      const pixels = Buffer.from([
+        255, 0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30, 40, 50, 60, 70, 80, 90,
+      ])
+      const source = sharp(pixels, { raw: { width: 3, height: 2, channels: 3 } }).withMetadata({
+        orientation,
+      })
+      const png = await source.clone().png().toBuffer()
+      const webp = await source.clone().webp({ lossless: true }).toBuffer()
+      const avif = await (await Image.open(png)).keepExif().avif({ lossless: 'rgb' }).toBuffer()
+      const { data, info } = await sharp(png)
+        .autoOrient()
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true })
+      const expected = { width: info.width, height: info.height, orientation: 1 }
+      for (const input of [png, webp, avif]) {
+        const image = await Image.open(input)
+        expect(await image.metadata()).toMatchObject({ width: 3, height: 2, orientation })
+        const upright = image.autoOrient()
+        expect(await upright.metadata()).toMatchObject(expected)
+        const output = await upright.keepExif().png().toBuffer()
+        expect(await sharp(output).metadata()).toMatchObject(expected)
+        expect(PNG.sync.read(output).data).toEqual(data)
+      }
+    },
+  )
+
+  it('prefers an explicit AVIF identity transform over a conflicting EXIF rotation', async () => {
+    const file = await sharp({ create: { width: 16, height: 8, channels: 3, background: 'red' } })
+      .withMetadata({ orientation: 6 })
+      .avif()
+      .toBuffer()
+    const rotation = file.indexOf('irot')
+    expect(rotation).toBeGreaterThan(0)
+    file[rotation + 4] = 0
+    const image = await Image.open(file)
+    expect(await image.metadata()).toMatchObject({ orientation: 1 })
+    expect(await image.autoOrient().metadata()).toMatchObject({ width: 16, height: 8 })
+  })
+
+  it('ignores AVIF EXIF for another item and still validates explicit preservation', async () => {
+    const { data, exif } = taggedJpeg()
+    const file = await (await Image.open(data)).keepExif().avif().toBuffer()
+    const link = file.indexOf('cdsc')
+    const directory = file.indexOf(exif)
+    expect(link).toBeGreaterThan(0)
+    expect(directory).toBeGreaterThan(0)
+    const unrelated = Buffer.from(file)
+    unrelated.writeUInt16BE(2, link + 8)
+    expect((await (await Image.open(unrelated)).metadata()).orientation).toBeUndefined()
+    file[directory] = 0
+    const image = await Image.open(file)
+    expect((await image.metadata()).orientation).toBeUndefined()
+    await expect(image.keepExif().png().toBuffer()).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
   it('strips EXIF and ICC by default and preserves each only when requested', async () => {
     const input = taggedJpeg()
     const stripped = await (await Image.open(input.data)).jpeg({ quality: 100 }).toBuffer()
@@ -257,6 +330,7 @@ describe('metadata preservation', () => {
       format: 'webp',
       width: 3,
       height: 2,
+      orientation: 6,
     })
   })
 

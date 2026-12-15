@@ -13,7 +13,14 @@ import type { ImageSink } from '../sink.ts'
 import type { ImageSource } from '../source.ts'
 import type { WebpAcceleration } from './webp-acceleration.ts'
 
-import { decodeWebp, input, parseWebp, prepareWebpKernel, webpRasterInput } from './webp-input.ts'
+import {
+  decodeWebp,
+  input,
+  parseWebp,
+  prepareWebpKernel,
+  webpExif,
+  webpRasterInput,
+} from './webp-input.ts'
 
 export type {
   WebpAcceleration,
@@ -108,13 +115,7 @@ export const webpCodec: ImageCodec = {
     const parsed = await parseWebp(data)
     validateImageDimensions(parsed.width, parsed.height, parsed.frames, limits)
     return {
-      ...(parsed.exif
-        ? {
-            exif: Uint8Array.from(
-              data.subarray(parsed.exif.offset, parsed.exif.offset + parsed.exif.length),
-            ),
-          }
-        : {}),
+      ...(parsed.exif ? { exif: Uint8Array.from(webpExif(data, parsed.exif)) } : {}),
       ...(parsed.icc
         ? {
             icc: Uint8Array.from(

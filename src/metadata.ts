@@ -14,7 +14,10 @@ const read32 = (data: Uint8Array, offset: number, littleEndian: boolean): number
   return littleEndian ? first + second * 65_536 : first * 65_536 + second
 }
 
-export const exifOrientation = (exif: Uint8Array): number | undefined => {
+export const exifOrientation = (
+  exif: Uint8Array,
+  requireCompleteDirectory = false,
+): number | undefined => {
   const littleEndian = exif[0] === 0x49 && exif[1] === 0x49
   const bigEndian = exif[0] === 0x4d && exif[1] === 0x4d
   if (!littleEndian && !bigEndian) return undefined
@@ -23,22 +26,28 @@ export const exifOrientation = (exif: Uint8Array): number | undefined => {
   if (relativeIfd === undefined || relativeIfd + 2 > exif.byteLength) return undefined
   const entries = read16(exif, relativeIfd, littleEndian)
   if (entries === undefined || entries > 4_096) return undefined
+  // JPEG probes require the entire directory, including its next-IFD pointer,
+  // and reject malformed duplicate orientation fields.
+  if (requireCompleteDirectory && relativeIfd + 2 + entries * 12 + 4 > exif.byteLength)
+    return undefined
+  let orientation: number | undefined
   for (let index = 0; index < entries; index += 1) {
     const entry = relativeIfd + 2 + index * 12
     if (entry + 12 > exif.byteLength) return undefined
+    if (read16(exif, entry, littleEndian) !== 0x0112) continue
     if (
-      read16(exif, entry, littleEndian) !== 0x0112 ||
       read16(exif, entry + 2, littleEndian) !== 3 ||
       read32(exif, entry + 4, littleEndian) !== 1
     ) {
+      if (requireCompleteDirectory) return undefined
       continue
     }
-    const orientation = read16(exif, entry + 8, littleEndian)
-    return orientation !== undefined && orientation >= 1 && orientation <= 8
-      ? orientation
-      : undefined
+    const value = read16(exif, entry + 8, littleEndian)
+    if (value === undefined || value < 1 || value > 8) return undefined
+    if (!requireCompleteDirectory) return value
+    orientation ??= value
   }
-  return undefined
+  return orientation
 }
 
 export const normalizeExifOrientation = (

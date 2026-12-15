@@ -7,9 +7,11 @@ import type {
 } from '../codec.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
 import { type ImageLimits, resolveImageLimit, validateImageDimensions } from '../limits.ts'
+import { exifOrientation } from '../metadata.ts'
 import type { PixelBlock } from '../pixel.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import type { RgbIccTransform } from './icc.ts'
+import { isJpegExif } from './jpeg-metadata.ts'
 import type { WebpAcceleration, WebpAccelerationRequest, WebpKernel } from './webp-acceleration.ts'
 
 export type {
@@ -558,6 +560,12 @@ export const decodeWebp = async (
   return decoder
 }
 
+export const webpExif = (data: Uint8Array, chunk: WebpChunk): Uint8Array => {
+  const payload = data.subarray(chunk.offset, chunk.offset + chunk.length)
+  // Some writers include the JPEG Exif prefix before the TIFF directory.
+  return isJpegExif(payload) ? payload.subarray(6) : payload
+}
+
 export const webpRasterInput: ImageCodec = {
   format: 'webp',
   mimeTypes: ['image/webp'],
@@ -565,8 +573,10 @@ export const webpRasterInput: ImageCodec = {
   detect: isWebp,
   selection: { frames: true, resolutionLevels: false },
   async metadata(source: ImageSource, limits: ImageLimits): Promise<ImageMetadata> {
-    const parsed = await parseWebp(await input(source))
+    const data = await input(source)
+    const parsed = await parseWebp(data)
     validateImageDimensions(parsed.width, parsed.height, parsed.frames, limits)
+    const orientation = parsed.exif && exifOrientation(webpExif(data, parsed.exif))
     return {
       width: parsed.width,
       height: parsed.height,
@@ -576,6 +586,7 @@ export const webpRasterInput: ImageCodec = {
       colorSpace: 'srgb',
       bitDepth: 8,
       frames: parsed.frames,
+      ...(orientation !== undefined ? { orientation } : {}),
     }
   },
   createDecoder: decodeWebp,

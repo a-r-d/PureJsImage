@@ -79,8 +79,8 @@ have focused fixture or benchmark coverage.
 - [x] Common full-range RGB `cICP` signaling for sRGB and Display P3
 - [x] Convert 16-bit `iCCP` and `cHRM` plus `gAMA` samples to 16-bit sRGB like 8-bit samples; `keepIcc()` keeps the unconverted profile samples
 - [x] Treat a full-range `cICP` chunk with unspecified (2) primaries and transfer as absent, so the other color chunks apply
-- [x] EXIF (`eXIf`) metadata parsing for opt-in preservation and orientation
-  handling through the public pipeline
+- [x] Read EXIF orientation 1–8 from `eXIf`. `autoOrient()` applies it to
+  dimensions and pixels. `keepExif()` saves orientation 1 after correction.
 - [ ] Physical pixel dimensions (`pHYs`)
 - [ ] Text chunks (`tEXt`, `zTXt`, and `iTXt`) with decompression limits
 - [ ] Significant bits (`sBIT`), suggested palettes, background color, and

@@ -121,6 +121,18 @@ const displayP3IccChunk = (): Buffer =>
   ])
 
 describe('PNG pixel pipeline', () => {
+  it('ignores truncated and out-of-range PNG EXIF orientation tags', async () => {
+    const invalid = Buffer.from('4d4d002a00000008000101120003000000010009000000000000', 'hex')
+    for (const exif of [invalid, invalid.subarray(0, 18)]) {
+      const input = specializedPng(2, 1, 8, 0, Uint8Array.of(0, 10, 20), undefined, [
+        pngChunk('eXIf', exif),
+      ])
+      const image = await Image.open(input)
+      expect((await image.metadata()).orientation).toBeUndefined()
+      expect([...(await image.autoOrient().toRaw()).data]).toEqual([10, 20])
+    }
+  })
+
   it('converts an opaque GRAY iCCP profile with independently checked samples', async () => {
     const profile = await readFile(new URL('./fixtures/jpegxl/m8-native/gray.icc', import.meta.url))
     const reference = gunzipSync(

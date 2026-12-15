@@ -10,6 +10,11 @@ All notable changes to PureJsImage are documented in this file.
   Each integration installs separately. The core `purejsimage` package still
   has zero runtime dependencies.
 
+### Fixed
+
+- `metadata()` and `autoOrient()` now read EXIF orientation in PNG, WebP and
+  still AVIF images. AVIF rotation and mirror properties take priority over EXIF.
+
 ## [0.24.0] - 2026-12-15
 
 ### Added

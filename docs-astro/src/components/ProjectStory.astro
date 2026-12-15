@@ -1,0 +1,68 @@
+---
+import YouTubePlaylist from './YouTubePlaylist.astro'
+
+const video = 'zQfWFeMSOOI'
+const watch = `https://www.youtube.com/watch?v=${video}`
+---
+
+<section class="container story" id="story" aria-labelledby="story-title">
+  <div>
+    <p class="section-label">The PureJsImage story · Aaron Decker</p>
+    <h2 id="story-title">I needed a thumbnail.<br />I ended up with a galaxy.</h2>
+    <p class="summary">I built PureJsImage because my Lambda function ran out of memory making an icon. Then I used it to line up three Hubble images of the Whirlpool Galaxy.</p>
+    <YouTubePlaylist />
+  </div>
+  <div class="video">
+    <a class="poster" href={watch} aria-label="Play the PureJsImage story, 13 minutes 27 seconds">
+      <img src="/assets/readme/hubble-galaxy.jpg" alt="" width="696" height="472" loading="lazy" decoding="async" />
+      <svg aria-hidden="true" viewBox="0 0 68 48" width="68" height="48">
+        <rect width="68" height="48" rx="12" fill="#f03" />
+        <path d="M28 14v20l17-10z" fill="white" />
+      </svg>
+      <span>13:27</span>
+    </a>
+    <template>
+      <iframe
+        src={`https://www.youtube-nocookie.com/embed/${video}?autoplay=1&playsinline=1`}
+        title="PureJsImage | I Needed a Thumbnail. I Ended Up With a Galaxy."
+        allow="autoplay; encrypted-media; picture-in-picture"
+        referrerpolicy="strict-origin-when-cross-origin"
+        allowfullscreen
+      ></iframe>
+    </template>
+  </div>
+</section>
+
+<script>
+  const poster = document.querySelector('#story .poster')
+  const template = document.querySelector<HTMLTemplateElement>('#story template')
+  if (poster instanceof HTMLAnchorElement && template) {
+    poster.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      poster.replaceWith(template.content)
+      document.querySelector<HTMLIFrameElement>('#story iframe')?.focus({ preventScroll: true })
+    })
+  }
+</script>
+
+<style>
+  .story { display:grid; grid-template-columns:minmax(0, .85fr) minmax(0, 1.15fr); gap:6%; align-items:center; padding-block:clamp(2.4rem,5vw,4rem); border-bottom:1px solid var(--line) }
+  h2 { font-size:clamp(1.8rem,3vw,2.6rem); line-height:1.1; margin:0; letter-spacing:-.04em; text-wrap:balance }
+  .summary { margin:1rem 0 1.25rem; color:var(--text-soft); max-width:50ch }
+  .video { aspect-ratio:16/9; border-radius:var(--radius); background:#090e17; overflow:hidden }
+  .video:focus-within { outline:3px solid var(--brand); outline-offset:4px }
+  .poster, iframe { display:grid; width:100%; height:100%; border:0 }
+  .poster { position:relative; place-items:center; color:white }
+  img { position:absolute; width:100%; height:100%; object-fit:cover; opacity:.86 }
+  svg { position:relative; filter:drop-shadow(0 2px 12px #0005) }
+  span { position:absolute; bottom:12px; right:12px; padding:1px 6px; border-radius:5px; color:white; background:#000c; font:600 .85rem/1.6 var(--font-mono) }
+  @media (prefers-reduced-motion:no-preference) {
+    svg { transition:transform .2s ease }
+    .poster:is(:hover,:focus-visible) svg { transform:scale(1.1) }
+  }
+  @media (max-width:800px) {
+    .story { grid-template-columns:minmax(0,1fr); gap:1.5rem }
+    .summary { max-width:none }
+  }
+</style>

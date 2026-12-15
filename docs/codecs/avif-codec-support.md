@@ -86,6 +86,8 @@ coverage.
 - [ ] Depth maps, thumbnails, overlays, derived images other than grids and
   compatible gain maps, and other auxiliary-image semantics
 - [x] EXIF item discovery and opt-in preservation through `keepExif()`
+- [x] For still images without `irot` or `imir`, `autoOrient()` uses EXIF
+  orientation 1–8 from the primary image. Native transforms take priority.
 - [ ] XMP item discovery and metadata exposure
 - [x] Compatible RGB matrix/TRC ICC profile parsing, color-managed conversion,
   and opt-in preservation through `keepIcc()`

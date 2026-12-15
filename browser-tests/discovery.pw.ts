@@ -3,6 +3,34 @@ import { expect, test } from '@playwright/test'
 import { blogPosts } from '../docs-astro/src/data/blog.ts'
 import { integrations } from '../docs-astro/src/data/integrations.ts'
 
+test('the homepage loads the YouTube story only on request', async ({ page }) => {
+  const playlist = 'https://www.youtube.com/playlist?list=PLBcQMC3bJffc'
+  const requests: string[] = []
+  await page.route(/https:\/\/(?:www\.youtube(?:-nocookie)?\.com|i\.ytimg\.com)\//, (route) => {
+    requests.push(route.request().url())
+    return route.fulfill({ contentType: 'text/html', body: '' })
+  })
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/homepage.html')
+  const story = page.locator('#story')
+  await story.scrollIntoViewIfNeeded()
+  for (const area of [story, page.locator('footer')]) {
+    await expect(area.getByRole('link', { name: 'YouTube explainers' })).toHaveAttribute(
+      'href',
+      playlist,
+    )
+  }
+  const poster = story.getByRole('link', { name: /Play the PureJsImage story/ })
+  await expect(poster).toHaveAttribute('href', 'https://www.youtube.com/watch?v=zQfWFeMSOOI')
+  expect(requests).toEqual([])
+  await poster.press('Enter')
+  await expect(story.locator('iframe')).toBeVisible()
+  await expect
+    .poll(() => requests)
+    .toEqual(['https://www.youtube-nocookie.com/embed/zQfWFeMSOOI?autoplay=1&playsinline=1'])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+})
+
 test('integration guides share the package README and link to published core examples', async ({
   page,
   request,

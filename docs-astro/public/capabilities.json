@@ -455,6 +455,7 @@
       "recommendation": "Exact alpha, screenshots, graphics, and lossless round trips.",
       "evidence": [
         "tests/png.test.ts",
+        "browser-tests/exif-orientation.pw.ts",
         "tests/photo-metadata.test.ts",
         "tests/png-animation.test.ts",
         "tests/animation-limits.test.ts",
@@ -662,7 +663,7 @@
         },
         {
           "status": "supported",
-          "text": "EXIF (`eXIf`) metadata parsing for opt-in preservation and orientation handling through the public pipeline"
+          "text": "Read EXIF orientation 1–8 from `eXIf`. `autoOrient()` applies it to dimensions and pixels. `keepExif()` saves orientation 1 after correction."
         },
         {
           "status": "planned",
@@ -933,6 +934,7 @@
       "recommendation": "Use lossless WebP for graphics, interface captures, screenshots, and other repeated structure; use lossy WebP for photographs, or PNG when exact lossless photographic preservation is required. Compare sizes for the actual source because lossless WebP can be larger than PNG on photographic content. Use effort 0 for faster lossless encoding or effort 6 for the smallest output.",
       "evidence": [
         "tests/webp.test.ts",
+        "browser-tests/exif-orientation.pw.ts",
         "tests/encode-to-size.test.ts",
         "browser-tests/encode-to-size.pw.ts",
         "tests/webp-encode.test.ts",
@@ -1152,7 +1154,7 @@
         },
         {
           "status": "supported",
-          "text": "EXIF metadata parsing for opt-in preservation and orientation handling through the public pipeline"
+          "text": "Read EXIF orientation 1–8 with or without the JPEG EXIF prefix. `autoOrient()` corrects dimensions and pixels. `keepExif()` saves orientation 1 after correction."
         },
         {
           "status": "planned",
@@ -3715,6 +3717,7 @@
       "recommendation": "Decode common AVIF still images in Node.js and modern browsers; use the exact capability boundary for animation and uncommon AV1 syntax, and treat AVIF encoding as constrained.",
       "evidence": [
         "tests/avif.test.ts",
+        "browser-tests/exif-orientation.pw.ts",
         "tests/avif-rgb.test.ts",
         "tests/avif-source.test.ts",
         "browser-tests/imagescript.pw.ts",
@@ -3958,6 +3961,10 @@
         {
           "status": "supported",
           "text": "EXIF item discovery and opt-in preservation through `keepExif()`"
+        },
+        {
+          "status": "supported",
+          "text": "For still images without `irot` or `imir`, `autoOrient()` uses EXIF orientation 1–8 from the primary image. Native transforms take priority."
         },
         {
           "status": "planned",
