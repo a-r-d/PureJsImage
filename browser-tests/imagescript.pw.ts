@@ -1,20 +1,18 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
 import { monochromeYcgco, ycgco } from '../tests/avif-ycgco-fixtures.ts'
+import { jpegxlIntensity200 } from '../tests/jpegxl-intensity-fixture.ts'
 import { textFontFixture } from '../tests/text-font-fixture.ts'
 
 declare const portable: typeof import('../src/browser.ts')
 declare const avif: typeof import('../src/codec-entries/avif.ts')
 declare const ico: typeof import('../src/codec-entries/ico.ts')
+declare const jpegxl: typeof import('../src/codec-entries/jpegxl.ts')
 declare const svg: typeof import('../src/svg/index.ts')
 declare const fonts: typeof import('../src/text/index.ts')
 
-test('preserves RGB, YCgCo and partial icon alpha in browser codecs', async ({ page }) => {
-  for (const [entry, globalName] of [
-    ['src/browser.ts', 'portable'],
-    ['src/codec-entries/avif.ts', 'avif'],
-    ['src/codec-entries/ico.ts', 'ico'],
-  ] as const) {
+async function loadBundles(page: Page, entries: [string, string][]) {
+  for (const [entry, globalName] of entries) {
     const result = await build({
       entryPoints: [entry],
       globalName,
@@ -27,6 +25,14 @@ test('preserves RGB, YCgCo and partial icon alpha in browser codecs', async ({ p
     if (!content) throw new Error('Missing browser bundle')
     await page.addScriptTag({ content })
   }
+}
+
+test('preserves RGB, YCgCo and partial icon alpha in browser codecs', async ({ page }) => {
+  await loadBundles(page, [
+    ['src/browser.ts', 'portable'],
+    ['src/codec-entries/avif.ts', 'avif'],
+    ['src/codec-entries/ico.ts', 'ico'],
+  ])
   const result = await page.evaluate(
     async ({ file, mono }) => {
       const images = portable.createImageLibrary([avif.avifCodec, ico.icoCodec])
@@ -71,23 +77,31 @@ test('preserves RGB, YCgCo and partial icon alpha in browser codecs', async ({ p
   expect(result).toEqual([true, [112, 16, 112, 255], [10, 20, 30, 40], [10, 20, 30, 40], true])
 })
 
+test('respects the intensity target when decoding sRGB XYB JPEG XL', async ({ page }) => {
+  await loadBundles(page, [
+    ['src/browser.ts', 'portable'],
+    ['src/codec-entries/jpegxl.ts', 'jpegxl'],
+  ])
+  const decoded = await page.evaluate(async (bytes) => {
+    const images = portable.createImageLibrary([jpegxl.jpegxlCodec])
+    const { width, height, format, data } = await (
+      await images.open(Uint8Array.from(bytes))
+    ).toRaw()
+    return { width, height, format, data: Array.from(data) }
+  }, Array.from(jpegxlIntensity200))
+  expect(decoded).toMatchObject({ width: 8, height: 8, format: 'rgba8' })
+  expect(decoded.data).toHaveLength(8 * 8 * 4)
+  // libjxl rounds individual color samples within one level of this solid color.
+  const expected = [72, 143, 213, 173]
+  for (const [i, sample] of decoded.data.entries())
+    expect(Math.abs(sample - Number(expected[i % 4]))).toBeLessThanOrEqual(i % 4 === 3 ? 0 : 1)
+})
+
 test('renders a fallback glyph inside an SVG clip', async ({ page }) => {
-  for (const [entry, globalName] of [
+  await loadBundles(page, [
     ['src/svg/index.ts', 'svg'],
     ['src/text/index.ts', 'fonts'],
-  ] as const) {
-    const result = await build({
-      entryPoints: [entry],
-      globalName,
-      platform: 'browser',
-      bundle: true,
-      write: false,
-      format: 'iife',
-    })
-    const content = result.outputFiles[0]?.text
-    if (!content) throw new Error('Missing browser bundle')
-    await page.addScriptTag({ content })
-  }
+  ])
   const result = await page.evaluate((file) => {
     const primary = fonts.loadFont(Uint8Array.from(file))
     const secondary = fonts.loadBitmapFont(

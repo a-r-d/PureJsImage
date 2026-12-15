@@ -108,14 +108,28 @@ const defaultOpsin: ResolvedOpsin = {
   biases: [-opsinBias, -opsinBias, -opsinBias],
   roots: [opsinBiasCubeRoot, opsinBiasCubeRoot, opsinBiasCubeRoot],
 }
-const resolveOpsin = (custom: JpegXlFrameStructure['opsinInverse']): ResolvedOpsin =>
-  custom
+// XYB stores light relative to 255 nits. Scale linear sRGB before applying
+// its transfer curve. PQ and HLG have their own reference-white conversion.
+export const jpegXlSrgbIntensity = (frame: Readonly<JpegXlFrameStructure>): number =>
+  frame.metadataColorSpace === 'srgb' || frame.metadataColorSpace === 'gray'
+    ? frame.toneMapping.intensityTarget
+    : 255
+
+const resolveOpsin = (
+  custom: JpegXlFrameStructure['opsinInverse'],
+  intensity = 255,
+): ResolvedOpsin => {
+  const opsin = custom
     ? {
         matrix: custom.matrix,
         biases: custom.biases,
         roots: custom.biases.map((bias) => Math.cbrt(-bias)),
       }
     : defaultOpsin
+  if (intensity === 255) return opsin
+  const scale = 255 / intensity
+  return { ...opsin, matrix: opsin.matrix.map((value) => value * scale) }
+}
 
 const dct2Weights = Object.freeze([
   Object.freeze([3840, 2560, 1280, 640, 480, 300]),
@@ -679,6 +693,32 @@ const correlationRatio = (
 ): number =>
   (channel === 0 ? correlation.baseCorrelationX : correlation.baseCorrelationB) +
   local / correlation.colorFactor
+
+// Both render paths reconstruct X and B from the same luma coefficients.
+const restoreColorCorrelation = (
+  coefficients: readonly [Float64Array, Float64Array, Float64Array],
+  count: number,
+  correlation: Readonly<JpegXlJpegColorCorrelation>,
+  group: Readonly<JpegXlJpegDcGroup>,
+  blockWidth: number,
+  blockX: number,
+  blockY: number,
+): void => {
+  const tile = Math.floor(blockY / 8) * Math.ceil(blockWidth / 8) + Math.floor(blockX / 8)
+  const localX = group.colorCorrelationX[tile]
+  const localB = group.colorCorrelationB[tile]
+  if (localX === undefined || localB === undefined)
+    throw invalidJpegXlInput('VarDCT color-correlation tile is missing')
+  const ratioX = correlationRatio(correlation, 0, localX)
+  const ratioB = correlationRatio(correlation, 2, localB)
+  const [x, y, b] = coefficients
+  for (let i = 0; i < count; i++) {
+    const value = y[i] ?? 0
+    if (value === 0) continue
+    x[i] = (x[i] ?? 0) + value * ratioX
+    b[i] = (b[i] ?? 0) + value * ratioB
+  }
+}
 
 const dcCorrelationRatio = (
   correlation: Readonly<JpegXlJpegColorCorrelation>,
@@ -3131,7 +3171,7 @@ const renderJpegXlVarDctLowFrequencySteps = function* (
   request: Readonly<JpegXlProgressiveRequest> = {},
 ): Generator<void, JpegXlVarDctPixels | undefined> {
   const { frame, memory, lfGlobal } = state
-  const opsin = resolveOpsin(frame.opsinInverse)
+  const opsin = resolveOpsin(frame.opsinInverse, jpegXlSrgbIntensity(frame))
   if (state.released) throw invalidJpegXlInput('LF state has been released')
   if (
     frame.upsampling !== 1 ||
@@ -3523,7 +3563,7 @@ const decodeJpegXlDct8Striped = function* (
   preparedLowFrequency: JpegXlVarDctLowFrequencyState | undefined,
   selectedGroups: ReadonlySet<number> | undefined,
 ): Generator<void, JpegXlVarDctPixels | undefined> {
-  const opsin = resolveOpsin(frame.opsinInverse)
+  const opsin = resolveOpsin(frame.opsinInverse, jpegXlSrgbIntensity(frame))
   const codedWidth = frame.codedWidth
   const codedHeight = frame.codedHeight
   const blockWidth = Math.ceil(codedWidth / 8)
@@ -3699,24 +3739,15 @@ const decodeJpegXlDct8Striped = function* (
                 }
               }
             }
-            const colorTileWidth = Math.ceil(blockWidth / 8)
-            const colorTileIndex = Math.floor(blockY / 8) * colorTileWidth + Math.floor(blockX / 8)
-            const yValues = blockCoefficients[1]
-            for (const channel of [0, 2] as const) {
-              const values = blockCoefficients[channel]
-              const localMap =
-                channel === 0
-                  ? dcGroup.colorCorrelationX[colorTileIndex]
-                  : dcGroup.colorCorrelationB[colorTileIndex]
-              if (localMap === undefined) {
-                throw invalidJpegXlInput('VarDCT color-correlation tile is missing')
-              }
-              const ratio = correlationRatio(lfGlobal.colorCorrelation, channel, localMap)
-              for (let position = 0; position < coefficientCount; position += 1) {
-                const yValue = yValues[position] ?? 0
-                if (yValue !== 0) values[position] = (values[position] ?? 0) + yValue * ratio
-              }
-            }
+            restoreColorCorrelation(
+              blockCoefficients,
+              coefficientCount,
+              lfGlobal.colorCorrelation,
+              dcGroup,
+              blockWidth,
+              blockX,
+              blockY,
+            )
             for (let channel = 0; channel < 3; channel += 1) {
               const values = blockCoefficients[channel]
               const channelDc = dcSamples[channel]
@@ -3974,7 +4005,7 @@ const decodeJpegXlDct8Steps = function* (
 ): Generator<void, JpegXlVarDctPixels | undefined> {
   const kernels = frameUpsamplingKernels(frame)
   let colorUpsampling = frame.upsampling
-  const opsin = resolveOpsin(frame.opsinInverse)
+  const opsin = resolveOpsin(frame.opsinInverse, jpegXlSrgbIntensity(frame))
   if (!Number.isSafeInteger(maximumPasses) || maximumPasses < 1 || maximumPasses > frame.passCount)
     throw invalidJpegXlInput('requested pass count is invalid')
   if (
@@ -4336,24 +4367,15 @@ const decodeJpegXlDct8Steps = function* (
           }
         }
 
-        const colorTileWidth = Math.ceil(blockWidth / 8)
-        const colorTileIndex = Math.floor(blockY / 8) * colorTileWidth + Math.floor(blockX / 8)
-        const yValues = blockCoefficients[1]
-        for (const channel of [0, 2] as const) {
-          const values = blockCoefficients[channel]
-          const localMap =
-            channel === 0
-              ? dcGroup.colorCorrelationX[colorTileIndex]
-              : dcGroup.colorCorrelationB[colorTileIndex]
-          if (localMap === undefined) {
-            throw invalidJpegXlInput('VarDCT color-correlation tile is missing')
-          }
-          const ratio = correlationRatio(lfGlobal.colorCorrelation, channel, localMap)
-          for (let position = 0; position < coefficientCount; position += 1) {
-            const yValue = yValues[position] ?? 0
-            if (yValue !== 0) values[position] = (values[position] ?? 0) + yValue * ratio
-          }
-        }
+        restoreColorCorrelation(
+          blockCoefficients,
+          coefficientCount,
+          lfGlobal.colorCorrelation,
+          dcGroup,
+          blockWidth,
+          blockX,
+          blockY,
+        )
         for (let channel = 0; channel < 3; channel += 1) {
           const values = blockCoefficients[channel]
           const channelDc = dcSamples[channel]
@@ -5121,8 +5143,9 @@ export const convertJpegXlNativeXybPlanesToLinear = (
     | readonly [Float32Array, Float32Array, Float32Array],
   custom: JpegXlFrameStructure['opsinInverse'],
   signal?: AbortSignal,
+  intensity = 255,
 ): readonly [Float64Array, Float64Array, Float64Array] => {
-  const opsin = resolveOpsin(custom)
+  const opsin = resolveOpsin(custom, intensity)
   const output = [
     new Float64Array(planes[0].length),
     new Float64Array(planes[0].length),
@@ -5153,8 +5176,9 @@ export const convertJpegXlNativeXybPlanes = (
   planes: readonly [Float64Array, Float64Array, Float64Array],
   custom: JpegXlFrameStructure['opsinInverse'],
   signal?: AbortSignal,
+  intensity = 255,
 ): readonly [Float64Array, Float64Array, Float64Array] => {
-  const opsin = resolveOpsin(custom)
+  const opsin = resolveOpsin(custom, intensity)
   const output = [
     new Float64Array(planes[0].length),
     new Float64Array(planes[0].length),

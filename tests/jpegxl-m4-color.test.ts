@@ -7,7 +7,8 @@ import { jpegxlCodec } from '../src/codecs/jpegxl.ts'
 import { summarizeJpegXlExif } from '../src/codecs/jpegxl-exif.ts'
 import { decodeJpegXlIccCommands } from '../src/codecs/jpegxl-icc.ts'
 import { convertPixelBlocks } from '../src/convert.ts'
-import { inspectJpegXl } from '../src/jpegxl.ts'
+import { createImageLibrary } from '../src/index.ts'
+import { inspectJpegXl, openJpegXlSequence } from '../src/jpegxl.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { normalizePixelBlocks, pixelStorage } from '../src/pixel.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
@@ -18,12 +19,88 @@ import vardctAlphaManifest from './fixtures/jpegxl/m4-color/vardct-alpha-manifes
   type: 'json',
 }
 import vardctManifest from './fixtures/jpegxl/m4-color/vardct-manifest.json' with { type: 'json' }
+import { jpegxlIntensity200 } from './jpegxl-intensity-fixture.ts'
 
 const hash = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
 const fixture = (name: string): Uint8Array =>
   new Uint8Array(readFileSync(`tests/fixtures/jpegxl/m4-color/${name}`))
 
 describe('JPEG XL M4 independently validated color', () => {
+  const Image = createImageLibrary([jpegxlCodec])
+  async function expectSolidRgba(
+    input: Uint8Array,
+    expected: readonly [number, number, number, number],
+  ) {
+    const image = await Image.open(input)
+    const pixels = await image.toRaw({ format: 'rgba8' })
+    expect(pixels).toMatchObject({ width: 8, height: 8, format: 'rgba8' })
+    for (let i = 0; i < pixels.data.length; i++) {
+      const channel = i % 4
+      expect(Math.abs(Number(pixels.data[i]) - Number(expected[channel]))).toBeLessThanOrEqual(
+        channel === 3 ? 0 : 1,
+      )
+    }
+  }
+
+  it('matches libjxl for sRGB XYB at a 200-nit intensity target', async () => {
+    await expectSolidRgba(jpegxlIntensity200, [72, 143, 213, 173])
+  })
+
+  it('uses the same intensity for a displayed frame in the sequence API', async () => {
+    const sequence = await openJpegXlSequence(jpegxlIntensity200)
+    try {
+      let count = 0
+      for await (const frame of sequence.frames()) {
+        const expected = [72, 143, 213, 173]
+        expect(frame.planes).toHaveLength(4)
+        for (const [channel, plane] of frame.planes.entries()) {
+          for (const value of plane) {
+            const error = Math.abs(Math.round(value * 255) - Number(expected[channel]))
+            expect(error).toBeLessThanOrEqual(channel === 3 ? 0 : 1)
+          }
+        }
+        count++
+      }
+      expect(count).toBe(1)
+    } finally {
+      await sequence.close()
+    }
+  })
+
+  const translucent = [64, 128, 192, 173] as const
+  for (const [intensityTarget, effort, format, rgba] of [
+    [200, 1, 'rgba8', translucent],
+    [200, 7, 'rgba8', translucent],
+    // Bright opaque samples exceed the 255-nit cube-root table's range here.
+    [400, 1, 'rgba8', [238, 238, 238, 255]],
+    [400, 7, 'rgba8', translucent],
+    [400, 1, 'gray8', [175, 175, 175, 255]],
+  ] as const) {
+    it(`round trips ${format} sRGB XYB at ${intensityTarget} nits and effort ${effort}`, async () => {
+      const sample = format === 'gray8' ? [rgba[0]] : rgba
+      const data = new Uint8Array(8 * 8 * sample.length)
+      for (let i = 0; i < data.length; i += sample.length) data.set(sample, i)
+      const toneMapping = {
+        intensityTarget,
+        minNits: 0,
+        relativeToMaxDisplay: false,
+        linearBelow: 0,
+      }
+      const encoded = await Image.fromRaw(data, { width: 8, height: 8, format })
+        .jpegxl({
+          mode: 'lossy',
+          distance: 1,
+          effort,
+          // Without progressive output, effort 7 selects Modular for this solid image.
+          progressive: effort === 7,
+          toneMapping,
+        })
+        .toUint8Array()
+      expect(await inspectJpegXl(encoded)).toMatchObject({ encoding: 'vardct', toneMapping })
+      await expectSolidRgba(encoded, rgba)
+    })
+  }
+
   for (const renderingIntent of ['perceptual', 'relative', 'saturation', 'absolute'] as const) {
     it(`preserves ${renderingIntent} intent, intrinsic size, and tone mapping`, async () => {
       const sink = new Uint8ArraySink()

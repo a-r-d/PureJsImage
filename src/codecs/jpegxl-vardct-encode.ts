@@ -938,8 +938,14 @@ function* prepare8(
   const colorTransfer = color?.transfer ?? { kind: 'srgb' }
   const primaryCode =
     color?.primaries === 'rec2020' ? 9 : color?.primaries === 'display-p3' ? 12 : 1
+  // Fold the sRGB intensity target into the per-code table before XYB
+  // mixing. Keep the shared table unchanged for the default 255 nits.
+  const intensityScale =
+    color?.primaries === 'srgb' && colorTransfer.kind === 'srgb' && !color.chromaticities
+      ? (color.intensityTarget ?? 255) / 255
+      : 1
   const transfer =
-    sampleDepth === 8 && colorTransfer.kind === 'srgb'
+    sampleDepth === 8 && colorTransfer.kind === 'srgb' && intensityScale === 1
       ? linearSrgb
       : allocateJpegXlArray(memory, Float32Array, 2 ** sampleDepth)
   if (transfer !== linearSrgb) {
@@ -959,7 +965,8 @@ function* prepare8(
       transfer[value] =
         colorTransfer.kind === 'gamma'
           ? encoded ** colorTransfer.exponent
-          : nclxToLinear(transferCode, encoded) * (colorTransfer.kind === 'pq' ? 203 / 255 : 1)
+          : nclxToLinear(transferCode, encoded) *
+            (colorTransfer.kind === 'pq' ? 203 / 255 : intensityScale)
     }
   }
   const matrix =
@@ -981,6 +988,7 @@ function* prepare8(
     }
   }
   const cubeRootTable =
+    intensityScale === 1 &&
     effort === 1 &&
     (channels === 3 || opaqueSdrInput) &&
     sampleBytes === 1 &&

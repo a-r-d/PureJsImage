@@ -49,7 +49,8 @@ All notable changes to PureJsImage are documented in this file.
 
 - Decode full-range 8-bit 4:4:4 YCgCo AVIF colors and preserve partial
   32-bit BGRA icon alpha when a legacy mask conflicts with it.
-
+- Respect the JPEG XL intensity target in sRGB and grayscale XYB images.
+  This fixes brightness when decoding or encoding with a target other than 255 nits.
 - Concurrent renders from one local file now share the pending open and close
   the file after the last reader finishes.
 - Reject Node `toFile()` destinations that refer to the input file, including
