@@ -183,13 +183,14 @@ function addSpan(
   }
 }
 
-/** Exact nonzero-winding coverage of the flattened outline. Split at vertices and
+/** Exact nonzero-winding or even-odd coverage of the flattened outline. Split at vertices and
  * crossings so each filled span is a trapezoid throughout the vertical interval. */
 export function rasterize(
   outline: Outline,
   scale: number,
   clip: Rect,
   budget: WorkBudget,
+  evenOdd = false,
 ): Uint8Array {
   const area = clip.width * clip.height
   budget.spend(area)
@@ -247,7 +248,7 @@ export function rasterize(
       let left: Edge | undefined
       for (const edge of band) {
         if (!winding) left = edge
-        winding += edge.winding
+        winding = evenOdd ? winding ^ 1 : winding + edge.winding
         if (!winding && left) addSpan(row, left, edge, top, bottom, budget)
       }
     }

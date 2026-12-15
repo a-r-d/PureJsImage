@@ -6,6 +6,11 @@ export interface Tag {
   empty: boolean
 }
 
+export interface SvgElement extends Tag {
+  readonly children: readonly SvgElement[]
+  readonly text: string
+}
+
 // Deliberately small XML grammar. No DOM, entity declarations, stylesheet
 // processing, namespace aliases or resolution of resource references.
 export class SvgReader {
@@ -102,6 +107,23 @@ export class SvgReader {
     if (close.exec(this.#source)?.[1] !== expected) throw invalidInput('Mismatched SVG closing tag')
     this.#offset = close.lastIndex
     return true
+  }
+
+  element(depth = 0): SvgElement {
+    if (depth > 32) throw limitExceeded('SVG group depth exceeded')
+    const tag = this.open()
+    const children: SvgElement[] = []
+    let text = ''
+    if (!tag.empty) {
+      if (['style', 'text', 'title', 'desc'].includes(tag.name)) {
+        text = this.text()
+        if (!this.close(tag.name))
+          throw unsupportedOperation('Nested SVG text elements are unsupported')
+      } else {
+        while (!this.close(tag.name)) children.push(this.element(depth + 1))
+      }
+    }
+    return { ...tag, children, text }
   }
 
   finish() {

@@ -117,8 +117,14 @@ export function createSvgRaster(
   if (width > 65536 || height > 65536 || width * height > 16 * 1024 * 1024)
     throw limitExceeded('SVG canvas limit exceeded')
 
-  return (contours: readonly Contour[], color: Color, paint?: Gradient, path?: SvgClip): void => {
-    const area = coverage(contours, width, height, budget, color[3] !== 0)
+  return (
+    contours: readonly Contour[],
+    color: Color,
+    paint?: Gradient,
+    path?: SvgClip,
+    evenOdd = false,
+  ): void => {
+    const area = coverage(contours, width, height, budget, color[3] !== 0, evenOdd)
     if (area) composite(target, width, area, area.mask, color, paint, path)
   }
 }
@@ -129,6 +135,7 @@ export function coverage(
   height: number,
   budget: WorkBudget,
   visible = true,
+  evenOdd = false,
 ): SvgClip | undefined {
   budget.spend(contours.length + 1)
   let length = 0
@@ -181,5 +188,5 @@ export function coverage(
   const clip = { left, top, width: right - left, height: bottom - top }
   // Pay for blending separately. rasterize charges mask, edges, crossings and spans.
   budget.spend(clip.width * clip.height)
-  return { ...clip, mask: rasterize(outline, 1, clip, budget) }
+  return { ...clip, mask: rasterize(outline, 1, clip, budget, evenOdd) }
 }

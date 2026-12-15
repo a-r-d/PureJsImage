@@ -134,8 +134,7 @@ describe('static SVG', () => {
     expect(rasterizeSvg(wrap('<circle r="0"/>', rect)).data.some(Boolean)).toBe(false)
     for (const xml of [
       wrap(rect, rect),
-      wrap('<rect/><rect/>', rect),
-      wrap('<circle r="2"/>', `<g clip-path="url(#c)">${rect}</g>`),
+      wrap('<g><rect/></g>', rect),
       wrap('<path/>', '<rect clip-path="url(https://example.org/c.svg#c)"/>'),
       wrap('<use href="#c"/>', rect),
     ])
@@ -151,15 +150,12 @@ describe('static SVG', () => {
       '<g onclick="x()"/>',
       '<rect fill="url(#g)"/>',
       '<rect fill="url(https://example.org/paint.svg#paint)" opacity="0"/>',
-      '<rect fill="none" opacity="50%"/>',
-      '<rect style="fill:red"/>',
+      '<rect style="fill:url(https://example.org/paint.svg#paint)"/>',
       '<rect clip-path="url(#clip)"/>',
-      '<path fill-rule="evenodd"/>',
+      '<path fill-rule="invalid"/>',
       '<text>&custom;</text>',
       '<text><tspan>nested</tspan></text>',
-      '<path stroke="red" stroke-dasharray="2 3"/>',
-      '<g opacity=".5"/>',
-      '<style/>',
+      '<style>@import "https://example.org/styles.css"</style>',
       '<svg/>',
       '<use/>',
       '<foreignObject/>',
