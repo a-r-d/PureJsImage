@@ -177,6 +177,20 @@ describe('JPEG working memory', () => {
     expect(await encodeWithBudget(request, budget)).toEqual(await request.toBuffer())
   })
 
+  it('budgets paired RGB filters for each wide resize kernel', async () => {
+    const image = await images.open(await fixture())
+    const requests = {
+      lanczos: { width: 640, format: 'jpeg' },
+      cubic: { width: 640, format: 'jpeg', kernel: 'cubic' },
+      mitchell: { width: 640, format: 'jpeg', kernel: 'mitchell' },
+      lanczos2: { width: 640, format: 'jpeg', kernel: 'lanczos2' },
+    } as const
+    const [pass] = await explainVariants(image, requests, budget)
+    const rows = pass?.workingMemory?.buffers.filter((b) => b.kind === 'queued-rows')
+    expect(rows).toHaveLength(4)
+    expect(new Set(rows?.map((b) => b.bytes)).size).toBe(1)
+  })
+
   it('fails closed for unknown allocations and invalid limits', async () => {
     const bytes = await fixture()
     const image = await images.open(bytes)

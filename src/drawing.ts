@@ -301,8 +301,14 @@ export function dropShadow(options: ShadowOptions = {}): CompositeLayer {
                   sums[x] = Number(sums[x]) + sign * Number(input[4 * x + 3])
               }
               const sy = y - dy
-              if (!y) for (let k = sy - r; k < sy + r; k++) update(k, 1)
-              update(sy + r, 1)
+              if (radius) {
+                if (!y) for (let k = sy - r; k < sy + r; k++) update(k, 1)
+                update(sy + r, 1)
+              } else {
+                // Horizontal shadows can run in place after earlier layers.
+                // Snapshot their current alpha before compositing the shadow.
+                for (let x = 0; x < width; x++) sums[x] = Number(center.data[4 * x + 3])
+              }
               let sum = 0
               for (let k = Math.max(0, -dx - r); k < Math.min(width, -dx + r); k++)
                 sum += Number(sums[k])
@@ -321,7 +327,7 @@ export function dropShadow(options: ShadowOptions = {}): CompositeLayer {
                 }
                 sum -= sums[x - dx - r] ?? 0
               }
-              update(sy - r, -1)
+              if (radius) update(sy - r, -1)
             },
           }
         },

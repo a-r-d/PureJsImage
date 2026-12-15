@@ -198,7 +198,7 @@ export const measurePass = (
       const box = sw !== w || sh !== h
       add('filters', x.bytes + y.bytes, outputs)
       const ring = (y.taps + 1) * plan.contentWidth * 3 * (linear ? 8 : 4) + sh + 4 * y.taps
-      const paired = plan.kernel === 'lanczos3' && !linear ? 512 * 1024 : 0
+      const paired = !linear && x.taps > 2 && sw !== plan.scaledWidth ? 512 * 1024 : 0
       w = plan.canvasWidth
       h = plan.canvasHeight
       add(

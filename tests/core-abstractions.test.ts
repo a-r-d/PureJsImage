@@ -156,6 +156,20 @@ describe('core abstractions', () => {
     expect(open).toHaveBeenCalledTimes(2)
   })
 
+  it('rejects short reads if a file shrinks after opening', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'purejsimage-short-read-'))
+    temporaryDirectories.push(directory)
+    const path = join(directory, 'input.bin')
+    await writeFile(path, Uint8Array.of(1, 2, 3, 4))
+    const source = await FileSource.open(path)
+    await withSourceSession(source, async () => {
+      await expect(source.read(2, 8)).resolves.toEqual(Uint8Array.of(3, 4))
+      await writeFile(path, Uint8Array.of(1, 2))
+      await expect(source.read(1, 3)).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
+      await expect(source.read(2, 1)).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
+    })
+  })
+
   it('reuses only configured buffer size classes', () => {
     const pool = new BufferPool({ sizeClasses: [16], maxPerClass: 1 })
     const first = pool.acquire(10)

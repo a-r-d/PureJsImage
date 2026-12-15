@@ -427,24 +427,21 @@ describe('automatic alignment', () => {
     )
   })
 
+  const wcs = (x: number, y: number) =>
+    createCelestialWcs({
+      cards: Object.entries({
+        CTYPE1: 'RA---TAN',
+        CTYPE2: 'DEC--TAN',
+        CRVAL1: 170,
+        CRVAL2: 50,
+        CRPIX1: x,
+        CRPIX2: y,
+        CDELT1: -0.01,
+        CDELT2: 0.01,
+      }).map(([keyword, value]) => ({ keyword, value })),
+    })
+
   it('checks the WCS against measured stars and rejects inconsistent solutions', async () => {
-    const header = {
-      CTYPE1: 'RA---TAN',
-      CTYPE2: 'DEC--TAN',
-      CRVAL1: 170,
-      CRVAL2: 50,
-      CRPIX1: 60,
-      CRPIX2: 60,
-      CDELT1: -0.01,
-      CDELT2: 0.01,
-    }
-    const wcs = (x: number, y: number) =>
-      createCelestialWcs({
-        cards: Object.entries({ ...header, CRPIX1: x, CRPIX2: y }).map(([keyword, value]) => ({
-          keyword,
-          value,
-        })),
-      })
     const target = { source, stars: shifted, wcs: wcs(65, 58) }
     const data = source.data.slice()
     data[22 * 128 + 13] = 15
@@ -459,6 +456,21 @@ describe('automatic alignment', () => {
     expect(() => autoAlignExposure({ ...moving, wcs: wcs(65, 58) }, target)).toThrow(
       /sky coordinates/,
     )
+  })
+
+  it('checks projected stars against the same half-pixel field as the resampler', () => {
+    const catalog = [
+      { x: 0, y: 2 },
+      { x: 2, y: 3 },
+      { x: 6, y: 4 },
+      { x: 127, y: 8 },
+    ]
+    const input = { source, stars: catalog, wcs: wcs(60, 60) }
+    const left = autoAlignExposure(input, { ...input, wcs: wcs(59.75, 60) })
+    expect(left).toMatchObject({ method: 'wcs', checked: 4, matches: 4 })
+    expect(left.rms).toBeCloseTo(0.25, 8)
+    const right = autoAlignExposure(input, { ...input, wcs: wcs(60.75, 60) })
+    expect(right).toMatchObject({ method: 'wcs', checked: 3, matches: 3 })
   })
 
   it('keeps a cropped primary grid separate from instrument calibration and other axes', () => {

@@ -76,11 +76,13 @@ test('renders layers, bitmap text and shadows and round trips an annotated JPEG 
     const source = await io.responseSource(new Response(new Blob(chunks)))
     const reopened = await images.open(source)
     const upright = await reopened.autoOrient().metadata()
+    const padded = await reopened.resize({ width: 16, height: 16, fit: 'contain' }).metadata()
     return {
       pixel: [...pixels.data.slice(0, 4)],
       width: info.width,
       height: info.height,
       rotated: upright.width,
+      paddedChannels: padded.channels,
       orientation: (await reopened.metadata()).orientation,
     }
   })
@@ -89,6 +91,7 @@ test('renders layers, bitmap text and shadows and round trips an annotated JPEG 
     width: 16,
     height: 8,
     rotated: 8,
+    paddedChannels: 4,
     orientation: 6,
   })
 })

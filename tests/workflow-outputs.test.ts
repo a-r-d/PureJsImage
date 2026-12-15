@@ -362,6 +362,29 @@ it('still interrupts a blocked duplex writer before writable completion', async 
   expect(pass.destroyed).toBe(true)
 })
 
+it('releases a directly used Web sink on cancellation during and between writes', async () => {
+  for (const blocked of [false, true]) {
+    const ac = new AbortController()
+    const stream = new WritableStream<Uint8Array>({
+      write() {
+        if (blocked) {
+          ac.abort()
+          return new Promise<void>(() => {})
+        }
+      },
+    })
+    const sink = webSink(stream, { signal: ac.signal })
+    const write = sink.write(Uint8Array.of(1))
+    if (blocked) await expect(write).rejects.toMatchObject({ name: 'AbortError' })
+    else {
+      await write
+      ac.abort()
+      await expect(sink.close()).rejects.toMatchObject({ name: 'AbortError' })
+    }
+    expect(stream.locked).toBe(false)
+  }
+})
+
 it('rejects a split stream immediately and leaves its other reader usable', async () => {
   const stream = new ReadableStream<Uint8Array>({
     start(c) {

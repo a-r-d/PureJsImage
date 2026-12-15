@@ -385,7 +385,8 @@ const scanRange = async (
   const totalPixels = plane.width * plane.height
   const sampleStride =
     range.mode === 'percentile' ? Math.max(1, Math.ceil(totalPixels / maxSamples)) : 1
-  const samples = new Float64Array(maxSamples)
+  const samples = new Float64Array(Math.min(totalPixels, maxSamples))
+  let nextSample = 0
   let sampledValues = 0
   let minimum = Number.POSITIVE_INFINITY
   let maximum = Number.NEGATIVE_INFINITY
@@ -399,20 +400,16 @@ const scanRange = async (
         finiteSamples += 1
         minimum = Math.min(minimum, value)
         maximum = Math.max(maximum, value)
-        if (
-          range.mode === 'percentile' &&
-          ordinal % sampleStride === 0 &&
-          sampledValues < samples.length
-        ) {
-          samples[sampledValues] = value
-          sampledValues += 1
+        // Take the first usable value in each stride, even if it starts on missing data.
+        if (range.mode === 'percentile' && ordinal >= nextSample) {
+          samples[sampledValues++] = value
+          nextSample = (Math.floor(ordinal / sampleStride) + 1) * sampleStride
         }
       }
       ordinal += 1
     }
   }
-  if (range.mode === 'percentile' && finiteSamples > 0) {
-    if (sampledValues === 0) throw invalidInput('Scientific percentile sample is empty')
+  if (sampledValues > 0) {
     const sorted = samples.subarray(0, sampledValues)
     sorted.sort()
     minimum = sorted[percentileIndex(sampledValues, low)] ?? minimum
@@ -500,7 +497,8 @@ const scanStatistics = async (
   const samples =
     validated.percentiles.length === 0
       ? undefined
-      : new Float64Array(validated.percentileMaxSamples)
+      : new Float64Array(Math.min(totalPixels, validated.percentileMaxSamples))
+  let nextSample = 0
   let sampledValues = 0
   let finiteSamples = 0
   let invalidSamples = 0
@@ -532,9 +530,9 @@ const scanStatistics = async (
       const delta = value - mean
       mean += delta / finiteSamples
       sumSquaredDifferences += delta * (value - mean)
-      if (samples !== undefined && ordinal % sampleStride === 0 && sampledValues < samples.length) {
-        samples[sampledValues] = value
-        sampledValues += 1
+      if (samples !== undefined && ordinal >= nextSample) {
+        samples[sampledValues++] = value
+        nextSample = (Math.floor(ordinal / sampleStride) + 1) * sampleStride
       }
       ordinal += 1
     }

@@ -1,7 +1,7 @@
 import { type FileHandle, open, stat } from 'node:fs/promises'
 import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
-import { invalidInput } from './errors.ts'
+import { invalidInput, truncatedInput } from './errors.ts'
 import type { ImageLimits } from './limits.ts'
 import { validateInputSize } from './limits.ts'
 import {
@@ -74,9 +74,14 @@ export class FileSource implements ImageSource {
     const file = await (shared ? this.#sharedHandle() : this.#openHandle())
     try {
       const output = new Uint8Array(available)
-      const { bytesRead } = await file.read(output, 0, available, offset)
-      throwIfAborted(options.signal)
-      return output.subarray(0, bytesRead)
+      for (let read = 0; read < available; ) {
+        const { bytesRead } = await file.read(output, read, available - read, offset + read)
+        throwIfAborted(options.signal)
+        if (bytesRead === 0)
+          throw truncatedInput(`Expected ${available} bytes at offset ${offset}, received ${read}`)
+        read += bytesRead
+      }
+      return output
     } finally {
       if (!shared) await file.close()
     }

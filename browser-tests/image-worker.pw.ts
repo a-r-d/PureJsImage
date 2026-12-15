@@ -91,6 +91,7 @@ test('image worker orients before crop and fits JPEG and WebP uploads within byt
     serverLimit: 'LIMIT_EXCEEDED',
     staleWorker: 'LIMIT_EXCEEDED',
     staleOrientation: 'UNSUPPORTED_OPERATION',
+    staleResize: 'UNSUPPORTED_OPERATION',
     staleTarget: 'UNSUPPORTED_OPERATION',
   })
 })

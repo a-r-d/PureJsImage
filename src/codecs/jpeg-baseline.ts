@@ -351,6 +351,10 @@ const parseQuantizationTables = (
   }
 }
 
+// The source may reuse its buffer on the next read, and slice() can return a view.
+const copySegment = (data: Uint8Array, start: number, end: number) =>
+  Uint8Array.from(data.subarray(start, end))
+
 const parseHuffmanTables = (
   data: Uint8Array,
   start: number,
@@ -363,7 +367,7 @@ const parseHuffmanTables = (
     const specification = byte(data, offset)
     offset += 1
     if (offset + 16 > end) throw truncatedInput('JPEG Huffman table counts are truncated')
-    const counts = data.slice(offset, offset + 16)
+    const counts = copySegment(data, offset, offset + 16)
     offset += 16
     let symbolCount = 0
     for (const count of counts) symbolCount += count
@@ -371,7 +375,7 @@ const parseHuffmanTables = (
       throw truncatedInput('JPEG Huffman table symbols are truncated')
     const table = huffmanTable(
       counts,
-      data.slice(offset, offset + symbolCount),
+      copySegment(data, offset, offset + symbolCount),
       specification >>> 4 === 1,
     )
     offset += symbolCount
@@ -486,7 +490,7 @@ export const parseJpegIccChunk = (
   if (sequence < 1 || count < 1 || sequence > count) {
     throw invalidInput('JPEG ICC chunk numbering is invalid')
   }
-  return { sequence, count, data: data.slice(start + 14, end) }
+  return { sequence, count, data: copySegment(data, start + 14, end) }
 }
 
 export const assembleJpegIccProfile = (

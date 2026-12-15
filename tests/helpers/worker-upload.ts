@@ -211,6 +211,9 @@ export const run = async (code: string, samples: number[][]) => {
         stale.run(file, { format: 'jpeg', sizeTarget: { maxBytes: 1 } }),
       )
       const staleOrientation = await rejected(stale.run(file, { ...defaultJob, autoOrient: true }))
+      const staleResize = await rejected(
+        stale.run(file, { ...defaultJob, resize: { width: 12, withoutReduction: true } }),
+      )
       const staleTarget = await rejected(
         stale.run(file, { format: 'jpeg', sizeTarget: { maxBytes: 2048 } }),
       )
@@ -226,6 +229,7 @@ export const run = async (code: string, samples: number[][]) => {
         serverLimit,
         staleWorker,
         staleOrientation,
+        staleResize,
         staleTarget,
       }
     } finally {

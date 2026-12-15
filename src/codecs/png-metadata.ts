@@ -111,18 +111,18 @@ const validateChunkCrc = async (
   return expected
 }
 
-const inflateIccProfile = async (compressed: Uint8Array): Promise<Uint8Array> => {
-  if (compressed.byteLength === 0) throw invalidInput('PNG iCCP profile data is empty')
-  if (compressed.byteLength > MAX_ICC_PROFILE_BYTES) {
+const checkProfileSize = (bytes: number) => {
+  if (bytes > MAX_ICC_PROFILE_BYTES)
     throw limitExceeded('PNG compressed ICC profile exceeds 16 MiB')
-  }
+}
+
+const inflateIccProfile = async (compressed: Uint8Array<ArrayBuffer>): Promise<Uint8Array> => {
+  if (compressed.byteLength === 0) throw invalidInput('PNG iCCP profile data is empty')
   const chunks: Uint8Array[] = []
   let bytes = 0
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
   try {
-    const stream = new Blob([compressed.slice()])
-      .stream()
-      .pipeThrough(new DecompressionStream('deflate'))
+    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate'))
     reader = stream.getReader()
     while (true) {
       const result = await reader.read()
@@ -149,7 +149,7 @@ const inflateIccProfile = async (compressed: Uint8Array): Promise<Uint8Array> =>
   return profile
 }
 
-const parseIccChunk = (data: Uint8Array): Uint8Array => {
+const parseIccChunk = (data: Uint8Array): Uint8Array<ArrayBuffer> => {
   let separator = -1
   for (let index = 0; index < Math.min(data.byteLength, 80); index += 1) {
     if (data[index] === 0) {
@@ -175,7 +175,8 @@ const parseIccChunk = (data: Uint8Array): Uint8Array => {
   if (data[separator + 1] !== 0) {
     throw unsupportedOperation('PNG iCCP compression method is unsupported')
   }
-  return data.slice(separator + 2)
+  checkProfileSize(data.length - separator - 2)
+  return Uint8Array.from(data.subarray(separator + 2))
 }
 
 const parseChromaticities = (data: Uint8Array): RgbChromaticities => {
@@ -310,7 +311,7 @@ export const parsePng = async (
   let foundChromaticities = false
   let foundSrgb = false
   let foundCicp = false
-  let compressedIcc: Uint8Array | undefined
+  let compressedIcc: Uint8Array<ArrayBuffer> | undefined
   let exif: Uint8Array | undefined
   let gamma: number | undefined
   let encodedGamma: number | undefined
@@ -328,7 +329,15 @@ export const parsePng = async (
     if (!validChunkType(typeBytes)) throw invalidInput(`PNG chunk type ${type} is invalid`)
     const end = checkedChunkEnd(offset, length, source.size, type)
     const dataOffset = offset + 8
-    // Check the original palette before even reading the payload for its CRC.
+    // The iCCP overhead is at most 79 name bytes, a separator and a method byte.
+    if (type === 'iCCP') checkProfileSize(length - 81)
+    // Reject invalid lengths before reading or copying transparency data.
+    if (type === 'tRNS' && requireImageData) {
+      if (rawColorType === 0 && length !== 2)
+        throw invalidInput('Grayscale PNG transparency is invalid')
+      if (rawColorType === 2 && length !== 6)
+        throw invalidInput('Truecolor PNG transparency is invalid')
+    }
     if (type === 'tRNS' && rawColorType === 3) {
       if (!palette) throw invalidInput('PNG indexed transparency requires a preceding palette')
       if (requireImageData && length === 0) throw invalidInput('Indexed PNG transparency is empty')
@@ -401,7 +410,7 @@ export const parsePng = async (
         throw invalidInput('PNG palette is invalid')
       if (rawColorType === 3 && length / 3 > 1 << bitDepth)
         throw invalidInput('PNG palette exceeds its indexed bit depth')
-      palette = (await readExactly(source, dataOffset, length)).slice()
+      palette = Uint8Array.from(await readExactly(source, dataOffset, length))
       foundPalette = true
     } else if (type === 'tRNS') {
       if (foundTransparency) throw invalidInput('PNG contains multiple tRNS chunks')
@@ -409,7 +418,8 @@ export const parsePng = async (
       if (rawColorType === 4 || rawColorType === 6)
         throw invalidInput('PNG tRNS is invalid for an alpha color type')
       // Header inspection needs only the presence of tRNS. Its CRC was streamed above.
-      if (requireImageData) transparency = (await readExactly(source, dataOffset, length)).slice()
+      if (requireImageData)
+        transparency = Uint8Array.from(await readExactly(source, dataOffset, length))
       hasAlpha = true
       foundTransparency = true
     } else if (type === 'acTL') {
@@ -456,12 +466,6 @@ export const parsePng = async (
     if (!foundEnd) throw truncatedInput('PNG is missing its IEND chunk')
     if (rawColorType === 3 && palette === undefined)
       throw invalidInput('Indexed PNG is missing its palette')
-    if (rawColorType === 0 && transparency !== undefined && transparency.byteLength !== 2) {
-      throw invalidInput('Grayscale PNG transparency is invalid')
-    }
-    if (rawColorType === 2 && transparency !== undefined && transparency.byteLength !== 6) {
-      throw invalidInput('Truecolor PNG transparency is invalid')
-    }
     // PNG 3 §13.1. Only pad after validating PLTE and tRNS against the original entry
     // count. Unspecified alpha already defaults to 255 in both scanline paths.
     if (recoverPalette && rawColorType === 3 && palette && palette.length < 3 * (1 << bitDepth)) {

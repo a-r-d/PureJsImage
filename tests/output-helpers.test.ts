@@ -57,7 +57,7 @@ it('plans channels introduced by arbitrary rotation before channel extraction', 
 })
 
 it.each(['gif', 'webp', 'avif'] as const)(
-  'accounts for the opaque RGBA canvas of a decoded %s during rotation',
+  'accounts for the opaque RGBA canvas of a decoded %s during rotation and padding',
   async (format) => {
     const lib = createImageLibrary([gifCodec, webpCodec, avifCodec, pngCodec])
     const input = lib.fromRaw(new Uint8Array(48), { width: 4, height: 4, format: 'rgb8' })
@@ -70,6 +70,14 @@ it.each(['gif', 'webp', 'avif'] as const)(
     const stripped = image.removeAlpha().rotate(45, options)
     expect(await stripped.metadata()).toMatchObject({ channels: 3, hasAlpha: false })
     expect((await stripped.toRaw()).format).toBe('rgb8')
+    const padding = { ...options, width: 4, height: 6, fit: 'contain' } as const
+    const padded = image.resize(padding)
+    expect(await padded.metadata()).toMatchObject({ channels: 4, hasAlpha: true })
+    expect((await padded.toRaw()).format).toBe('rgba8')
+    expect(await image.removeAlpha().resize(padding).metadata()).toMatchObject({
+      channels: 3,
+      hasAlpha: false,
+    })
   },
 )
 

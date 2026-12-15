@@ -6,6 +6,7 @@ import { openFits } from '../src/scientific/formats/fits.ts'
 import { encodeFits, verifyFitsChecksums } from '../src/scientific/writers/fits.ts'
 
 type Astronomy = typeof import('purejsimage/scientific/astronomy') &
+  Pick<typeof import('purejsimage/streams'), 'webSink'> &
   typeof import('purejsimage/scientific/writers/fits') &
   typeof import('purejsimage/scientific/readers/fits') &
   typeof import('purejsimage/scientific/writers/asdf') &
@@ -22,6 +23,7 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
       resolveDir: process.cwd(),
       contents: `
  export * from 'purejsimage/scientific/astronomy'
+ export { webSink } from 'purejsimage/streams'
  export * from 'purejsimage/scientific/writers/xisf'
  export * from 'purejsimage/scientific/writers/asdf'
  export { createScientificFileContext } from 'purejsimage/scientific/browser'
@@ -107,18 +109,27 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
       if (values.every((v, i) => frame.data[i] === v)) formats.push(file.name)
       await doc.close?.()
     }
-    const ser = await app.openSer(
-      await app.encodeSer({
-        width,
-        height,
-        layout: 'MONO',
-        pixelDepth: 16,
-        frameCount: 1,
-        frames: [Uint16Array.from(values)],
-      }),
-    )
+    const recording = {
+      width,
+      height,
+      layout: 'MONO',
+      pixelDepth: 16,
+      frameCount: 1,
+      frames: [Uint16Array.from(values)],
+    } as const
+    const ser = await app.openSer(await app.encodeSer(recording))
     const mono = await ser.readFrame(0)
     if (values.every((v, i) => mono.data[i] === v)) formats.push('ser')
+    const controller = new AbortController()
+    const stream = new WritableStream<Uint8Array>({
+      write() {
+        controller.abort()
+        return new Promise<void>(() => {})
+      },
+    })
+    const error = await app
+      .writeSer({ ...recording, signal: controller.signal }, app.webSink(stream))
+      .catch((reason: unknown) => reason)
     const source = { width, height, data: values }
     const corrected = app.calibrateFrame(source, {
       bias: { ...source, data: new Int16Array(99).fill(10) },
@@ -160,6 +171,8 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
       formats,
       frame: map.frame,
       skyCells: app.healpixCone(2, center.lon, center.lat, 180, { ordering: 'RING' }).length,
+      nearFullSky: app.healpixCone(2, center.lon, center.lat, 179.999999).length,
+      cancelled: controller.signal.aborted && error === controller.signal.reason && !stream.locked,
       horizontal,
       vertical: app.zScale(ramp),
       flux: point.flux,
@@ -180,6 +193,8 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
   ])
   expect(outcome.frame).toBe('FK4')
   expect(outcome.skyCells).toBe(48)
+  expect(outcome.nearFullSky).toBe(47)
+  expect(outcome.cancelled).toBe(true)
   expect(outcome.horizontal).toEqual([0, 15])
   expect(outcome.vertical).toEqual([0, 999])
   expect(outcome.first).toBe(-9)

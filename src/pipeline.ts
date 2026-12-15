@@ -911,6 +911,7 @@ export const createJpegEncodeOperation = (
   options: JpegEncodeOptions,
 ): Extract<PipelineOperation, { format: 'jpeg' }> => {
   optionalBoolean('JPEG optimize', options.optimize)
+  optionalBoolean('JPEG progressive', options.progressive)
   optionalInteger('JPEG quality', options.quality, 1, 100)
   optionalChoice('JPEG chromaSubsampling', options.chromaSubsampling, ['420', '422', '444'])
   optionalInteger('JPEG restartInterval', options.restartInterval, 0, 65_535)
@@ -1136,6 +1137,15 @@ const translucent = (background?: Background) =>
 export const rotationPixelFormat = (format: PixelFormat, background?: Background) =>
   format === 'rgba8' || translucent(background) ? 'rgba8' : 'rgb8'
 
+const planCanvasChannels = (metadata: ImageMetadata, background?: Background) => {
+  // These decoders emit RGBA even for opaque inputs. An explicit channel
+  // conversion takes precedence over the decoder's layout.
+  metadata.hasAlpha ||=
+    translucent(background) ||
+    (metadata.channels === undefined && ['gif', 'webp', 'avif', 'heif'].includes(metadata.format))
+  metadata.channels = metadata.hasAlpha ? 4 : 3
+}
+
 export const planMetadata = (
   source: ImageMetadata,
   operations: readonly PipelineOperation[],
@@ -1210,25 +1220,14 @@ export const planMetadata = (
         Object.assign(metadata, rotationDimensions(width, height, operation.degrees))
         if (metadata.orientation !== undefined) metadata.orientation = 1
         if (normalizedRotation(operation.degrees) % 90 !== 0) {
-          // These decoders emit RGBA even for opaque inputs. An explicit channel
-          // conversion above takes precedence over the decoder's layout.
-          const rgba =
-            metadata.hasAlpha ||
-            (metadata.channels === undefined &&
-              ['gif', 'webp', 'avif', 'heif'].includes(source.format))
-          const format = rotationPixelFormat(rgba ? 'rgba8' : 'rgb8', operation.options.background)
-          metadata.hasAlpha = format === 'rgba8'
-          metadata.channels = metadata.hasAlpha ? 4 : 3
+          planCanvasChannels(metadata, operation.options.background)
           metadata.colorSpace = 'rgb'
         }
       } else {
         Object.assign(metadata, calculateResizeDimensions(width, height, operation))
         if (operation.fit === 'contain') {
-          if (translucent(operation.background)) metadata.hasAlpha = true
-          if (metadata.channels === 1 || metadata.colorSpace === 'gray') {
-            metadata.channels = metadata.hasAlpha ? 4 : 3
-            metadata.colorSpace = 'rgb'
-          }
+          planCanvasChannels(metadata, operation.background)
+          if (metadata.colorSpace === 'gray') metadata.colorSpace = 'rgb'
         }
       }
       validateImageDimensions(metadata.width, metadata.height, metadata.frames ?? 1, limits)

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createPngCodec, pngCodec } from '../src/codec-entries/png.ts'
 import { crc32 } from '../src/codecs/crc32.ts'
 import { createImageLibrary } from '../src/index.ts'
+import { defaultImageLimits } from '../src/limits.ts'
 import { Image } from './image-library.ts'
 
 type PngColorType = 0 | 2 | 3 | 4 | 6
@@ -345,6 +346,30 @@ describe('PNG compatibility matrix', () => {
       expect(actual.data.subarray(offset, offset + crop.width * 4)).toEqual(
         reference.data.subarray(start, start + crop.width * 4),
       )
+    }
+  })
+
+  it('rejects invalid transparency and oversized profiles before reading their payloads', async () => {
+    if (!pngCodec.createDecoder) throw new Error('Missing PNG decoder')
+    for (const [colorType, type, length, code] of [
+      [0, 'tRNS', 3, 'INVALID_INPUT'],
+      [2, 'tRNS', 7, 'INVALID_INPUT'],
+      [2, 'iCCP', 16 * 1024 * 1024 + 82, 'LIMIT_EXCEEDED'],
+    ] as const) {
+      const bytes = pngFixture({ label: type, colorType, bitDepth: 8 })
+      const header = bytes.subarray(0, 41) // Signature, IHDR, then the next chunk header.
+      header.writeUInt32BE(length, 33)
+      header.write(type, 37)
+      const source = {
+        size: header.length + length + 4,
+        async read(offset: number, count: number) {
+          if (offset + count > header.length) throw new Error('Read past the chunk header')
+          return header.subarray(offset, offset + count)
+        },
+      }
+      await expect(pngCodec.createDecoder(source, defaultImageLimits)).rejects.toMatchObject({
+        code,
+      })
     }
   })
 

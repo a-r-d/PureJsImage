@@ -10,14 +10,25 @@ export function webSink(
 ): ImageSink {
   let writer: WritableStreamDefaultWriter<Uint8Array> | undefined
   let closed = false
+  const ownSignal = signal
+  // Direct callers have no pipeline to call abort() between writes.
+  function cancel() {
+    void writer?.abort(ownSignal?.reason).catch(() => {})
+    release()
+  }
   function acquire() {
     if (closed) throw invalidInput('Stream sink is closed')
-    writer ??= stream.getWriter()
+    if (!writer) {
+      writer = stream.getWriter()
+      ownSignal?.addEventListener('abort', cancel, { once: true })
+    }
     return writer
   }
   function release() {
     closed = true
+    ownSignal?.removeEventListener('abort', cancel)
     writer?.releaseLock()
+    writer = undefined
   }
   return {
     [sinkSignal](execution) {
