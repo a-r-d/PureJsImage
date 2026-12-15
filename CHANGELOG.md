@@ -49,7 +49,9 @@ All notable changes to PureJsImage are documented in this file.
 
 - Decode full-range 8-bit 4:4:4 YCgCo AVIF colors and preserve partial
   32-bit BGRA icon alpha when a legacy mask conflicts with it.
-- Respect the JPEG XL intensity target in sRGB and grayscale XYB images.
+- Decode AVIF color and alpha correctly when a custom image source reuses its read buffer.
+- Respect the JPEG XL intensity target in sRGB XYB images and in grayscale
+  XYB images with the sRGB transfer curve and D65 white point.
   This fixes brightness when decoding or encoding with a target other than 255 nits.
 - Node PNG encoding now reports cancellation and failed writes to the caller.
   Aborting a completed write leaves queued duplex output readable. Reopening a

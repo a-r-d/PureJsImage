@@ -3,7 +3,12 @@ import type { EncodeRequest, ImageEncoder, PreservedMetadata } from '../codec.ts
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { validateImageDimensions } from '../limits.ts'
 import { iccColorSpace } from '../metadata.ts'
-import type { AvifEncodeOptions, Background } from '../pipeline.ts'
+import {
+  type AvifEncodeOptions,
+  parseBackground,
+  validateAvifLossless,
+  validBackground,
+} from '../pipeline.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
 import { parseAv1SequenceHeader } from './av1.ts'
@@ -605,19 +610,6 @@ class ConstrainedAv1Encoder {
   }
 }
 
-const parseBackground = (background: Background): readonly [number, number, number] => {
-  if (background === 'transparent') {
-    throw invalidInput('AVIF opaque output requires a solid #RRGGBB or #RRGGBBAA background')
-  }
-  const match = /^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/.exec(background)
-  if (!match?.[1]) throw invalidInput('AVIF background must be #RRGGBB or #RRGGBBAA')
-  const value = Number.parseInt(match[1], 16)
-  return [(value >>> 16) & 255, (value >>> 8) & 255, value & 255]
-}
-
-const isBackground = (value: string): value is Background =>
-  value === 'transparent' || /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value)
-
 const readQuality = (value: unknown, name: string): number | undefined => {
   if (value === undefined) return undefined
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 100)
@@ -634,11 +626,7 @@ const resolveOptions = (value: unknown): Readonly<AvifEncodeOptions> => {
     throw invalidInput('AVIF encoder options must be an object')
   }
   const background = 'background' in value ? value.background : undefined
-  if (background !== undefined && typeof background !== 'string') {
-    throw invalidInput('AVIF background must be a string')
-  }
-  if (background !== undefined && !isBackground(background))
-    throw invalidInput('AVIF background must be transparent, #RRGGBB, or #RRGGBBAA')
+  validBackground(background)
   const quality = readQuality('quality' in value ? value.quality : undefined, 'quality')
   const alpha = readQuality('alpha' in value ? value.alpha : undefined, 'alpha quality')
   const effort = 'effort' in value ? value.effort : undefined
@@ -647,21 +635,15 @@ const resolveOptions = (value: unknown): Readonly<AvifEncodeOptions> => {
   const lossless = 'lossless' in value ? value.lossless : undefined
   if (lossless !== undefined && lossless !== 'rgb' && typeof lossless !== 'boolean')
     throw invalidInput('AVIF lossless must be a boolean or rgb')
-  if (
-    lossless === 'rgb' &&
-    (quality !== undefined ||
-      alpha !== undefined ||
-      effort !== undefined ||
-      background !== undefined)
-  )
-    throw invalidInput('Pixel-lossless AVIF does not accept background, quality, effort or alpha')
-  return {
+  const options: AvifEncodeOptions = {
     ...(alpha === undefined ? {} : { alpha }),
     ...(effort === undefined ? {} : { effort }),
     ...(background === undefined ? {} : { background }),
     ...(quality === undefined ? {} : { quality }),
     ...(lossless === undefined ? {} : { lossless }),
   }
+  validateAvifLossless(options)
+  return options
 }
 
 const channelsFor = (format: PixelFormat): 1 | 3 | 4 => {
@@ -820,7 +802,7 @@ class AvifEncoder implements ImageEncoder {
   readonly #height: number
   readonly #format: PixelFormat
   readonly #channels: 1 | 3 | 4
-  readonly #background: readonly [number, number, number] | undefined
+  readonly #background: readonly [number, number, number, number] | undefined
   readonly #maxDecodedBytes: number
   #alpha: Uint8Array | undefined
   readonly #alphaQuantizer: number
@@ -859,6 +841,9 @@ class AvifEncoder implements ImageEncoder {
     this.#height = request.height
     this.#format = request.pixelFormat
     this.#channels = channelsFor(request.pixelFormat)
+    if (options.background === 'transparent') {
+      throw invalidInput('AVIF opaque output requires a solid #RRGGBB or #RRGGBBAA background')
+    }
     this.#background =
       options.background === undefined ? undefined : parseBackground(options.background)
     this.#maxDecodedBytes = request.limits?.maxDecodedBytes ?? Infinity

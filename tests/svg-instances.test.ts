@@ -172,6 +172,41 @@ describe('local SVG references and layers', () => {
     expect(row(xml(region), 6).some(Boolean)).toBe(false)
   })
 
+  it('clips default mask regions to the geometry before stroke expansion', async () => {
+    const xml = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="4">
+      <mask id="m"><rect width="8" height="4" fill="white"/></mask>
+      <rect x="3" y="1" width="2" height="2" mask="url(#m)" stroke="blue" stroke-width="6"/>
+    </svg>`
+    expect(row(xml, 1)).toEqual([0, 0, 51, 255, 255, 51, 0, 0])
+    const expected = await sharp(Buffer.from(xml)).ensureAlpha().raw().toBuffer()
+    const { data } = rasterizeSvg(xml)
+    for (let i = 3; i < data.length; i += 4)
+      expect(Math.abs(Number(data[i]) - expected.readUInt8(i))).toBeLessThanOrEqual(1)
+  })
+
+  it('tracks unpainted bounds through groups, symbols and nested mask layers', () => {
+    const xml = doc(`<mask id="m"><rect width="12" height="8" fill="white"/></mask>
+      <symbol id="s"><rect x="2" y="3" width="2" height="2" stroke="blue" stroke-width="6"/></symbol>
+      <g transform="translate(2 0)" mask="url(#m)">
+        <use href="#s" x="1" width="8" height="8"/>
+      </g>`)
+    expect(row(xml, 3)).toEqual([0, 0, 0, 0, 51, 255, 255, 51, 0, 0, 0, 0])
+    const both = xml.replace('<use ', '<use mask="url(#m)" ')
+    expect(row(both, 3)).toEqual([0, 0, 0, 0, 10, 255, 255, 10, 0, 0, 0, 0])
+    const line = xml.replace(
+      '<use href="#s" x="1" width="8" height="8"/>',
+      '<line x1="1" x2="7" y1="3" y2="3" stroke="blue" stroke-width="2"/>',
+    )
+    expect(rasterizeSvg(line).data.some(Boolean)).toBe(false)
+  })
+
+  it('requires a user-space region when text prevents determining the object bounds', () => {
+    const xml = doc(
+      '<mask id="m"><rect width="12" height="8" fill="white"/></mask><text mask="url(#m)">A</text>',
+    )
+    expect(() => rasterizeSvg(xml)).toThrow(/user-space SVG mask region for text/)
+  })
+
   it('matches an independent render of a masked, styled gradient with an off-center focus', async () => {
     const xml = doc(`<defs>
       <radialGradient id="glow" fx="30%" fy="25%">

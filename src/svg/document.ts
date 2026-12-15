@@ -83,6 +83,7 @@ export function readSvg(source: string) {
   const css = new SvgStyles()
   const ids = new Map<string, SvgElement>()
   const gradients = new Map<string, ReturnType<typeof readGradient>>()
+  let definitions = 0
 
   // Resolve styles before drawing, even when a stylesheet follows the shape.
   function styles(node: SvgElement) {
@@ -127,7 +128,11 @@ export function readSvg(source: string) {
     }
     const allowed = elements.get(name)
     const id = attrs.get('id')
-    if (servers.has(name) && !id) throw unsupportedOperation('Expected a local SVG definition id')
+    // Ordinary IDs are already bounded by the document's element limit.
+    if (servers.has(name)) {
+      if (!id) throw unsupportedOperation('Expected a local SVG definition id')
+      if (++definitions > 128) throw limitExceeded('Too many SVG definitions')
+    }
     if (
       parent?.name === 'clipPath' &&
       (!shapes.has(name) || attrs.has('clip-path') || attrs.has('mask') || attrs.has('filter'))
@@ -177,7 +182,6 @@ export function readSvg(source: string) {
     if (id !== undefined) {
       if (!/^[\w.-]+$/.test(id) || ids.has(id))
         throw unsupportedOperation('Expected a unique local SVG id')
-      if (ids.size >= 128) throw limitExceeded('Too many SVG definitions')
       ids.set(id, node)
       if (name === 'linearGradient' || name === 'radialGradient')
         gradients.set(id, readGradient(node))

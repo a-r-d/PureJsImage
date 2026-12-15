@@ -9,7 +9,7 @@ import {
 } from '../limits.ts'
 import { parseBackground, type TextFont } from '../pipeline.ts'
 import { canInstantiate, instanceId, localId, readSvg } from './document.ts'
-import { applySvgFilter } from './filters.ts'
+import { applySvgFilter, filterFrame } from './filters.ts'
 import {
   contours,
   length,
@@ -21,7 +21,7 @@ import {
   viewportMatrix,
 } from './geometry.ts'
 import { paintSvgLabel } from './label.ts'
-import { applyMask, clipLayer, clipPath, evenOdd, layerBudget } from './layers.ts'
+import { applyMask, clipLayer, clipPath, evenOdd, layerBudget, MaskBounds } from './layers.ts'
 import type { SvgElement } from './markup.ts'
 import { coverage, createSvgRaster, createSvgWorkBudget, type SvgClip } from './raster.ts'
 import { readStrokeStyle, type StrokeStyle, strokeContours } from './stroke.ts'
@@ -41,6 +41,9 @@ interface Surface {
   data: Uint8Array
   width: number
   height: number
+  left: number
+  top: number
+  boxes: readonly MaskBounds[]
 }
 
 interface Style {
@@ -62,6 +65,11 @@ function opacity(value: string | undefined, fallback = 1): number {
   if (value === undefined) return fallback
   const n = value.endsWith('%') ? scalar(value.slice(0, -1)) / 100 : scalar(value)
   return Math.min(1, Math.max(0, n))
+}
+
+function canvasSize(size: number) {
+  // Ratios such as (61 / 7) * 3.5 can land just below a half-pixel tie.
+  return Math.max(1, Math.round(size + 4 * Number.EPSILON * size))
 }
 
 function ink(value: string, color: Color): Color {
@@ -128,13 +136,18 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
     throw unsupportedOperation('Unsupported XLink namespace')
   const box = attrs.get('viewBox')
   const bounds = box === undefined ? undefined : viewBox(box)
-  let width = length(attrs.get('width'), bounds?.width)
-  let height = length(attrs.get('height'), bounds?.height)
+  let naturalWidth = length(attrs.get('width'), bounds?.width)
+  let naturalHeight = length(attrs.get('height'), bounds?.height)
   if (bounds && !attrs.has('height') && attrs.has('width'))
-    height = Math.round(width * (bounds.height / bounds.width))
+    naturalHeight = naturalWidth * (bounds.height / bounds.width)
   if (bounds && !attrs.has('width') && attrs.has('height'))
-    width = Math.round(height * (bounds.width / bounds.height))
-  if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height)))
+    naturalWidth = naturalHeight * (bounds.width / bounds.height)
+  if (
+    naturalWidth <= 0 ||
+    naturalHeight <= 0 ||
+    !Number.isFinite(naturalWidth) ||
+    !Number.isFinite(naturalHeight)
+  )
     throw invalidInput('Invalid SVG size')
   const sizes = [options.width, options.height, options.scale].filter((v) => v !== undefined)
   if (
@@ -144,26 +157,28 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
     (options.height !== undefined && options.height < 1)
   )
     throw invalidInput('Specify one positive SVG width, height or scale')
-  const natural = { x: 0, y: 0, width, height }
-  if (sizes.length) {
-    const factor =
-      options.width !== undefined
-        ? options.width / width
-        : options.height !== undefined
-          ? options.height / height
-          : (options.scale ?? 1)
-    width = Math.max(1, Math.round(options.width ?? width * factor))
-    height = Math.max(1, Math.round(options.height ?? height * factor))
-  }
+  // Round only the final canvas. A missing dimension can be fractional in user space.
+  const factor =
+    options.width !== undefined
+      ? options.width / naturalWidth
+      : options.height !== undefined
+        ? options.height / naturalHeight
+        : (options.scale ?? 1)
+  const width = canvasSize(options.width ?? naturalWidth * factor)
+  const height = canvasSize(options.height ?? naturalHeight * factor)
   validateImageDimensions(width, height, 1, limits)
   if (width > 65536 || height > 65536 || width * height > 16 * 1024 * 1024)
     throw limitExceeded('SVG canvas limit exceeded')
-  const matrix = viewportMatrix(bounds ?? natural, width, height, attrs.get('preserveAspectRatio'))
-  if (!matrix.every(Number.isFinite)) throw invalidInput('Invalid SVG viewport')
+  const view = viewportMatrix(
+    bounds ?? { x: 0, y: 0, width: naturalWidth, height: naturalHeight },
+    naturalWidth,
+    naturalHeight,
+    attrs.get('preserveAspectRatio'),
+  )
   const base: Style = {
-    matrix,
-    viewportWidth: bounds?.width ?? natural.width,
-    viewportHeight: bounds?.height ?? natural.height,
+    matrix: [factor, 0, 0, factor, 0, 0],
+    viewportWidth: bounds?.width ?? naturalWidth,
+    viewportHeight: bounds?.height ?? naturalHeight,
     color: [0, 0, 0, 255],
     fill: 'black',
     evenOdd: false,
@@ -237,7 +252,7 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
   function shape(
     node: SvgElement,
     current: Style,
-    { data: target, width, height }: Surface,
+    { data: target, width, height, left, top, boxes }: Surface,
     alpha: number,
     clip?: SvgClip,
   ) {
@@ -245,6 +260,7 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
     const paint = createSvgRaster(target, width, height, budget)
     vertices.closed.clear()
     const paths = contours(node, matrix, vertices)
+    for (const box of boxes) box.include(paths, left, top, budget)
     function render(value: string, amount: number, outline: boolean) {
       const isPaint = value.startsWith('url(')
       const gradient = isPaint ? gradients.get(localId(value)) : undefined
@@ -340,6 +356,8 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
     // Charge repeated parsing of attributes when local references share a large template.
     for (const value of attrs.values()) budget.spend(value.length)
     const current = style(node, parent)
+    // The root transform sits outside its viewBox but inside the requested output scale.
+    if (name === 'svg') current.matrix = product(current.matrix, view)
     if (name === 'use') {
       const x = length(attrs.get('x')),
         y = length(attrs.get('y'))
@@ -351,13 +369,42 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
     const mask = server(attrs.get('mask'), 'mask')
     const clipping = server(attrs.get('clip-path'), 'clipPath')
     const multiple =
-      group || name === 'use' || (current.stroke !== 'none' && current.fill !== 'none')
+      group ||
+      name === 'use' ||
+      (name !== 'line' &&
+        current.strokeWidth > 0 &&
+        current.stroke !== 'none' &&
+        current.fill !== 'none')
     // Render shared effects after the children have been combined.
     const isolate = filter || mask || viewport || (multiple && (alpha !== 1 || clipping))
-    const { width, height } = viewport ?? target
+    const frame = filter && filterFrame(filter, current.matrix)
+    const { width, height } = frame ?? viewport ?? target
+    if (!width || !height) {
+      active.delete(node)
+      return
+    }
+    const dx = (viewport?.left ?? 0) + (frame?.left ?? 0)
+    const dy = (viewport?.top ?? 0) + (frame?.top ?? 0)
+    if (frame && (frame.left || frame.top))
+      current.matrix = product([1, 0, 0, 1, -frame.left, -frame.top], current.matrix)
     const bytes = width * height * 4
-    if (isolate) layers.reserve(bytes)
-    const surface = isolate ? { data: new Uint8Array(bytes), width, height } : target
+    let surface = target
+    let box: MaskBounds | undefined
+    if (isolate) {
+      layers.reserve(bytes)
+      const left = target.left + dx,
+        top = target.top + dy
+      if (mask && (mask.attrs.get('maskUnits') ?? 'objectBoundingBox') === 'objectBoundingBox')
+        box = new MaskBounds(current.matrix, left, top)
+      surface = {
+        data: new Uint8Array(bytes),
+        width,
+        height,
+        left,
+        top,
+        boxes: box ? [...target.boxes, box] : target.boxes,
+      }
+    }
     const pixels = surface.data
     const clip =
       clipping && !isolate
@@ -367,8 +414,11 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
       for (const child of node.children)
         if (!nonPainting.has(child.name)) draw(child, current, surface)
     } else if (name === 'use') drawInstance(node, current, surface)
-    else if (name === 'text') label(node, current, surface, isolate ? 1 : alpha, clip)
-    else shape(node, current, surface, isolate ? 1 : alpha, clip)
+    else if (name === 'text') {
+      if (surface.boxes.length)
+        throw unsupportedOperation('Specify a user-space SVG mask region for text')
+      label(node, current, surface, isolate ? 1 : alpha, clip)
+    } else shape(node, current, surface, isolate ? 1 : alpha, clip)
     if (isolate) {
       if (filter) {
         const scratch = filter.children.some((child) => child.name !== 'feOffset')
@@ -376,7 +426,13 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
         applySvgFilter(filter, pixels, width, height, current.matrix, budget)
         if (scratch) layers.release(bytes)
       }
-      if (viewport) clipLayer(pixels, width, { ...viewport, left: 0, top: 0 }, budget)
+      if (viewport)
+        clipLayer(
+          pixels,
+          width,
+          { ...viewport, left: viewport.left - dx, top: viewport.top - dy },
+          budget,
+        )
       if (clipping)
         clipLayer(
           pixels,
@@ -391,19 +447,22 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
         draw(
           mask,
           { ...base, matrix, viewportWidth, viewportHeight },
-          { data: coverage, width, height },
+          { ...surface, data: coverage, boxes: [] },
         )
-        applyMask(pixels, coverage, mask, width, height, current, budget, vertices)
+        applyMask(pixels, coverage, mask, width, height, current, budget, vertices, box)
         layers.release(bytes)
       }
       budget.spend(width * height)
-      if (viewport) {
-        for (let y = 0; y < height; y++) {
-          const offset = ((viewport.top + y) * target.width + viewport.left) * 4
+      if (dx || dy || width !== target.width || height !== target.height) {
+        const start = Math.max(0, -dx),
+          end = Math.min(width, target.width - dx)
+        const bottom = Math.min(height, target.height - dy)
+        for (let y = Math.max(0, -dy); start < end && y < bottom; y++) {
+          const offset = ((dy + y) * target.width + dx + start) * 4
           blendRow(
             target.data,
             offset,
-            pixels.subarray(y * width * 4, (y + 1) * width * 4),
+            pixels.subarray((y * width + start) * 4, (y * width + end) * 4),
             alpha,
             4,
             4,
@@ -414,7 +473,7 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
     }
     active.delete(node)
   }
-  draw(root, base, { data, width, height })
+  draw(root, base, { data, width, height, left: 0, top: 0, boxes: [] })
   return {
     width,
     height,

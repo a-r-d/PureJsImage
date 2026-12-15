@@ -1,7 +1,7 @@
 import { invalidInput, limitExceeded } from '../errors.ts'
 import type { Gradient } from '../gradient.ts'
 import type { Outline, WorkBudget } from '../text/outlines.ts'
-import { type Rect, rasterize } from '../text/raster.ts'
+import { type RasterShape, type Rect, rasterize } from '../text/raster.ts'
 
 type Contour = readonly { readonly x: number; readonly y: number }[]
 
@@ -137,48 +137,72 @@ export function coverage(
   visible = true,
   evenOdd = false,
 ): SvgClip | undefined {
-  budget.spend(contours.length + 1)
-  let length = 0
-  for (const contour of contours) {
-    if (visible && contour.length >= 3) length += contour.length
-    else {
-      // Invisible geometry must meet the same coordinate limits.
-      for (const point of contour) {
-        coordinate(point.x)
-        coordinate(point.y)
-      }
-    }
-  }
-  if (length > 65536) throw limitExceeded('SVG shape point limit exceeded')
-  if (!length) return
-  budget.spend(length)
-  const outline: Outline = {
-    x: new Float64Array(length),
-    y: new Float64Array(length),
-    flags: new Uint8Array(length),
-    length,
-  }
+  return unionCoverage([{ contours, evenOdd }], width, height, budget, visible)
+}
+
+export function unionCoverage(
+  shapes: readonly { contours: readonly Contour[]; evenOdd: boolean }[],
+  width: number,
+  height: number,
+  budget: WorkBudget,
+  visible = true,
+): SvgClip | undefined {
+  const outlines: RasterShape[] = []
   let left = width
   let top = height
   let right = 0
   let bottom = 0
-  let i = 0
-  // The shared nonzero outline rasterizer uses upward Y, on-curve bit 0
-  // and contour-end bit 1. Open paths are implicitly closed during filling.
-  for (const contour of contours) {
-    if (contour.length < 3) continue
-    for (const point of contour) {
-      const x = coordinate(point.x)
-      const y = coordinate(point.y)
-      left = Math.min(left, x)
-      top = Math.min(top, y)
-      right = Math.max(right, x)
-      bottom = Math.max(bottom, y)
-      outline.x[i] = x
-      outline.y[i] = -y
-      outline.flags[i++] = 1
+  for (const { contours, evenOdd } of shapes) {
+    budget.spend(contours.length + 1)
+    let length = 0
+    for (const contour of contours) {
+      if (visible && contour.length >= 3) length += contour.length
+      else {
+        // Invisible geometry must meet the same coordinate limits.
+        for (const point of contour) {
+          coordinate(point.x)
+          coordinate(point.y)
+        }
+      }
     }
-    outline.flags[i - 1] = 3
+    if (length > 65536) throw limitExceeded('SVG shape point limit exceeded')
+    if (!length) continue
+    budget.spend(length)
+    const outline: Outline = {
+      x: new Float64Array(length),
+      y: new Float64Array(length),
+      flags: new Uint8Array(length),
+      length,
+    }
+    let x0 = width,
+      x1 = 0,
+      y0 = height,
+      y1 = 0
+    let i = 0
+    // The shared outline rasterizer uses upward Y, on-curve bit 0
+    // and contour-end bit 1. Open paths are implicitly closed during filling.
+    for (const contour of contours) {
+      if (contour.length < 3) continue
+      for (const point of contour) {
+        const x = coordinate(point.x)
+        const y = coordinate(point.y)
+        x0 = Math.min(x0, x)
+        y0 = Math.min(y0, y)
+        x1 = Math.max(x1, x)
+        y1 = Math.max(y1, y)
+        outline.x[i] = x
+        outline.y[i] = -y
+        outline.flags[i++] = 1
+      }
+      outline.flags[i - 1] = 3
+    }
+    // Off-canvas siblings must not expand a small clip to the entire canvas.
+    if (x0 >= width || x1 <= 0 || y0 >= height || y1 <= 0) continue
+    left = Math.min(left, x0)
+    top = Math.min(top, y0)
+    right = Math.max(right, x1)
+    bottom = Math.max(bottom, y1)
+    outlines.push({ outline, evenOdd })
   }
   left = Math.max(0, Math.floor(left))
   top = Math.max(0, Math.floor(top))
@@ -188,5 +212,5 @@ export function coverage(
   const clip = { left, top, width: right - left, height: bottom - top }
   // Pay for blending separately. rasterize charges mask, edges, crossings and spans.
   budget.spend(clip.width * clip.height)
-  return { ...clip, mask: rasterize(outline, 1, clip, budget, evenOdd) }
+  return { ...clip, mask: rasterize(outlines, 1, clip, budget) }
 }

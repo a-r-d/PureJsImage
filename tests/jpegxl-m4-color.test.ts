@@ -46,6 +46,30 @@ describe('JPEG XL M4 independently validated color', () => {
     await expectSolidRgba(jpegxlIntensity200, [72, 143, 213, 173])
   })
 
+  it('applies the intensity target to grayscale converted from Display P3', async () => {
+    const gray = (await Image.open(fixture('p3-8.jxl'))).grayscale()
+    const toneMapping = {
+      intensityTarget: 1000,
+      minNits: 0,
+      relativeToMaxDisplay: false,
+      linearBelow: 0,
+    }
+    const encoded = await gray
+      .jpegxl({ mode: 'lossy', distance: 0.25, effort: 1, toneMapping })
+      .toUint8Array()
+    expect(await inspectJpegXl(encoded)).toMatchObject({ encoding: 'vardct', toneMapping })
+    // FFmpeg 7.1.5 with libjxl 0.11.2, -c:v libjxl -i output.jxl -f rawvideo -pix_fmt gray -
+    const reference = [
+      99, 169, 73, 107, 176, 80, 114, 183, 87, 122, 191, 95, 110, 199, 102, 117, 205, 108, 124, 213,
+      117, 133, 220, 124, 139, 43, 131, 147, 51, 139, 154, 58, 145, 161, 64,
+    ]
+    const decoded = await (await Image.open(encoded)).toRaw()
+    expect(decoded.format).toBe('gray8')
+    expect(decoded.data).toHaveLength(reference.length)
+    for (const [i, sample] of reference.entries())
+      expect(Math.abs(Number(decoded.data[i]) - sample)).toBeLessThanOrEqual(1)
+  })
+
   it('uses the same intensity for a displayed frame in the sequence API', async () => {
     const sequence = await openJpegXlSequence(jpegxlIntensity200)
     try {

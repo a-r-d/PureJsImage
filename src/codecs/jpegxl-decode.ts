@@ -10,7 +10,12 @@ import type {
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
 import { validateImageDimensions } from '../limits.ts'
-import type { PixelBlock, PixelFormat, PixelSampleDisplayRange } from '../pixel.ts'
+import {
+  type PixelBlock,
+  type PixelFormat,
+  type PixelSampleDisplayRange,
+  pixelBytesPerPixel,
+} from '../pixel.ts'
 import type { ImageSource } from '../source.ts'
 import { readExactly } from '../source.ts'
 import {
@@ -3559,6 +3564,46 @@ export const decodeJpegXlMultiGroupModularDcFrameSections = (
 ): readonly [Float64Array, Float64Array, Float64Array] =>
   decodeProgressiveModularDc(sections, frame, signal)
 
+const integerPixelFormat = (
+  frame: Readonly<JpegXlFrameStructure>,
+): 'gray8' | 'gray16' | 'rgb8' | 'rgb16' | 'rgba8' | 'rgba16' => {
+  const highDepth = Math.max(frame.bitDepth, frame.alphaBitDepth ?? 0) > 8
+  if (frame.alphaBitDepth !== undefined) return highDepth ? 'rgba16' : 'rgba8'
+  if (frame.colorChannels === 1) return highDepth ? 'gray16' : 'gray8'
+  return highDepth ? 'rgb16' : 'rgb8'
+}
+
+const modularDecodeRequest = (
+  header: Readonly<JpegXlHeader>,
+  request: Readonly<DecodeRequest>,
+  decoderSignal?: AbortSignal,
+) => {
+  const signal = combineAbortSignals(decoderSignal, request.signal)
+  throwIfAborted(signal)
+  if ((request.scaleDenominator ?? 1) !== 1) {
+    throw unsupportedOperation('JPEG XL subset decoder does not support scaled decode')
+  }
+  const regionX = request.x ?? 0
+  const regionY = request.y ?? 0
+  const regionWidth = request.width ?? header.width - regionX
+  const regionHeight = request.height ?? header.height - regionY
+  if (
+    !Number.isSafeInteger(regionX) ||
+    !Number.isSafeInteger(regionY) ||
+    !Number.isSafeInteger(regionWidth) ||
+    !Number.isSafeInteger(regionHeight) ||
+    regionX < 0 ||
+    regionY < 0 ||
+    regionWidth < 1 ||
+    regionHeight < 1 ||
+    regionX + regionWidth > header.width ||
+    regionY + regionHeight > header.height
+  ) {
+    throw invalidJpegXlInput('decode region is invalid')
+  }
+  return { signal, regionX, regionY, regionWidth, regionHeight }
+}
+
 class JpegXlModularDecoder implements ImageDecoder {
   readonly width: number
   readonly height: number
@@ -3585,20 +3630,7 @@ class JpegXlModularDecoder implements ImageDecoder {
     this.#signal = signal
     this.width = header.width
     this.height = header.height
-    const highDepth =
-      header.bitDepth > 8 || (header.alphaBitDepth !== undefined && header.alphaBitDepth > 8)
-    this.pixelFormat =
-      header.colorChannels === 1 && header.alphaBitDepth === undefined
-        ? highDepth
-          ? 'gray16'
-          : 'gray8'
-        : header.alphaBitDepth === undefined
-          ? highDepth
-            ? 'rgb16'
-            : 'rgb8'
-          : highDepth
-            ? 'rgba16'
-            : 'rgba8'
+    this.pixelFormat = integerPixelFormat(header)
     this.colorSemantics = jpegXlPixelColorSemantics(header)
     this.#header = header
     this.#program = program
@@ -3623,34 +3655,15 @@ class JpegXlModularDecoder implements ImageDecoder {
   }
 
   async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
-    const signal = combineAbortSignals(this.#signal, request.signal)
-    if (signal) request = { ...request, signal }
-    throwIfAborted(request.signal)
-    if ((request.scaleDenominator ?? 1) !== 1) {
-      throw unsupportedOperation('JPEG XL subset decoder does not support scaled decode')
-    }
-    const regionX = request.x ?? 0
-    const regionY = request.y ?? 0
-    const regionWidth = request.width ?? this.width - regionX
-    const regionHeight = request.height ?? this.height - regionY
-    if (
-      !Number.isSafeInteger(regionX) ||
-      !Number.isSafeInteger(regionY) ||
-      !Number.isSafeInteger(regionWidth) ||
-      !Number.isSafeInteger(regionHeight) ||
-      regionX < 0 ||
-      regionY < 0 ||
-      regionWidth < 1 ||
-      regionHeight < 1 ||
-      regionX + regionWidth > this.width ||
-      regionY + regionHeight > this.height
-    ) {
-      throw invalidJpegXlInput('decode region is invalid')
-    }
+    const { signal, regionX, regionY, regionWidth, regionHeight } = modularDecodeRequest(
+      this.#header,
+      request,
+      this.#signal,
+    )
     const planes = this.#loadPlanes
-      ? await this.#loadPlanes(request.signal)
+      ? await this.#loadPlanes(signal)
       : inverseModularTransforms(
-          decodeModularPlanes(this.#program, this.#program.prefixPlanes.length, request.signal),
+          decodeModularPlanes(this.#program, this.#program.prefixPlanes.length, signal),
           this.#program,
           this.#header.bitDepth,
         )
@@ -3689,7 +3702,7 @@ class JpegXlModularDecoder implements ImageDecoder {
     if (this.#header.colorChannels === 1 && this.#header.alphaBitDepth === undefined) {
       const highDepth = this.pixelFormat === 'gray16'
       for (let y = regionY; y < regionY + regionHeight; y += 1) {
-        throwIfAborted(request.signal)
+        throwIfAborted(signal)
         const output = new Uint8Array(regionWidth * (highDepth ? 2 : 1))
         for (let localX = 0; localX < regionWidth; localX += 1) {
           const sample = firstPlane[y * this.width + regionX + localX] ?? 0
@@ -3727,7 +3740,7 @@ class JpegXlModularDecoder implements ImageDecoder {
     const alphaMaximum =
       this.#header.alphaBitDepth === undefined ? 65_535 : 2 ** this.#header.alphaBitDepth - 1
     for (let y = regionY; y < regionY + regionHeight; y += 1) {
-      throwIfAborted(request.signal)
+      throwIfAborted(signal)
       if (this.pixelFormat === 'rgb16' || this.pixelFormat === 'rgba16') {
         const hasAlpha = this.pixelFormat === 'rgba16'
         const bytesPerPixel = hasAlpha ? 8 : 6
@@ -3831,20 +3844,7 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
     this.#signal = signal
     this.width = header.width
     this.height = header.height
-    const highDepth =
-      header.bitDepth > 8 || (header.alphaBitDepth !== undefined && header.alphaBitDepth > 8)
-    this.pixelFormat =
-      header.colorChannels === 1 && header.alphaBitDepth === undefined
-        ? highDepth
-          ? 'gray16'
-          : 'gray8'
-        : header.alphaBitDepth === undefined
-          ? highDepth
-            ? 'rgb16'
-            : 'rgb8'
-          : highDepth
-            ? 'rgba16'
-            : 'rgba8'
+    this.pixelFormat = integerPixelFormat(header)
     this.colorSemantics = jpegXlPixelColorSemantics(header)
     this.#header = header
     this.#loadGroup = loadGroup
@@ -3970,30 +3970,11 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
   }
 
   async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
-    const signal = combineAbortSignals(this.#signal, request.signal)
-    if (signal) request = { ...request, signal }
-    throwIfAborted(request.signal)
-    if ((request.scaleDenominator ?? 1) !== 1) {
-      throw unsupportedOperation('JPEG XL subset decoder does not support scaled decode')
-    }
-    const regionX = request.x ?? 0
-    const regionY = request.y ?? 0
-    const regionWidth = request.width ?? this.width - regionX
-    const regionHeight = request.height ?? this.height - regionY
-    if (
-      !Number.isSafeInteger(regionX) ||
-      !Number.isSafeInteger(regionY) ||
-      !Number.isSafeInteger(regionWidth) ||
-      !Number.isSafeInteger(regionHeight) ||
-      regionX < 0 ||
-      regionY < 0 ||
-      regionWidth < 1 ||
-      regionHeight < 1 ||
-      regionX + regionWidth > this.width ||
-      regionY + regionHeight > this.height
-    ) {
-      throw invalidJpegXlInput('decode region is invalid')
-    }
+    const { signal, regionX, regionY, regionWidth, regionHeight } = modularDecodeRequest(
+      this.#header,
+      request,
+      this.#signal,
+    )
     const regionRight = regionX + regionWidth
     const regionBottom = regionY + regionHeight
     if (this.#globalImplicitPalette) {
@@ -4007,18 +3988,7 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
       )
       return
     }
-    const bytesPerPixel =
-      this.pixelFormat === 'gray8'
-        ? 1
-        : this.pixelFormat === 'gray16'
-          ? 2
-          : this.pixelFormat === 'rgb8'
-            ? 3
-            : this.pixelFormat === 'rgb16'
-              ? 6
-              : this.pixelFormat === 'rgba8'
-                ? 4
-                : 8
+    const bytesPerPixel = pixelBytesPerPixel(this.pixelFormat)
 
     for (let bandY = 0; bandY < this.height; bandY += this.#header.groupDimension) {
       const bandBottom = Math.min(this.height, bandY + this.#header.groupDimension)
@@ -4031,12 +4001,7 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
       const activeGroups: ModularGroup[] = []
       for (let groupX = firstGroupX; groupX <= lastGroupX; groupX += 1) {
         const groupId = groupY * this.#header.groupsAcross + groupX
-        activeGroups.push(
-          await this.#loadGroup(
-            groupId,
-            request.signal === undefined ? {} : { signal: request.signal },
-          ),
-        )
+        activeGroups.push(await this.#loadGroup(groupId, signal === undefined ? {} : { signal }))
       }
       const prefixPlanes =
         activeGroups[0]?.program.globalInverse?.prefixPlanes ??
@@ -4074,14 +4039,14 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
               y: rowStart - group.y,
               width: intersectionRight - intersectionX,
               height: rowEnd - rowStart,
-              ...(request.signal === undefined ? {} : { signal: request.signal }),
+              ...(signal === undefined ? {} : { signal }),
             })
             [Symbol.asyncIterator](),
         }
       })
       try {
         for (let y = rowStart; y < rowEnd; y += 1) {
-          throwIfAborted(request.signal)
+          throwIfAborted(signal)
           const output = new Uint8Array(regionWidth * bytesPerPixel)
           let displayRanges: readonly PixelSampleDisplayRange[] | undefined
           for (const source of active) {
@@ -4589,12 +4554,9 @@ export const jpegXlSourceColorSemantics = (header: JpegXlFrameStructure): PixelC
 export const jpegXlDecodedPixelFormat = (
   frame: Readonly<JpegXlFrameStructure>,
 ): 'gray8' | 'gray16' | 'rgb8' | 'rgb16' | 'rgba8' | 'rgba16' | 'rgbf32' | 'rgbaf32' => {
-  const linear = jpegXlXybOutputIsLinear(frame)
-  const highDepth = Math.max(frame.bitDepth, frame.alphaBitDepth ?? 0) > 8
-  if (frame.alphaBitDepth !== undefined) return linear ? 'rgbaf32' : highDepth ? 'rgba16' : 'rgba8'
-  if (linear) return 'rgbf32'
-  if (frame.colorChannels === 1) return highDepth ? 'gray16' : 'gray8'
-  return highDepth ? 'rgb16' : 'rgb8'
+  if (jpegXlXybOutputIsLinear(frame))
+    return frame.alphaBitDepth === undefined ? 'rgbf32' : 'rgbaf32'
+  return integerPixelFormat(frame)
 }
 
 export const jpegXlPixelColorSemantics = (header: JpegXlFrameStructure): PixelColorSemantics => {

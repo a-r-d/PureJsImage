@@ -19,54 +19,69 @@ function fraction(value: string) {
   return value.endsWith('%') ? scalar(value.slice(0, -1)) / 100 : scalar(value)
 }
 
-function region(
-  filter: SvgElement,
-  data: Uint8Array,
-  width: number,
-  height: number,
-  matrix: Matrix,
-) {
+// Scaling can put an integral edge or displacement a few ulps past a pixel.
+function snapPixel(value: number) {
+  const rounded = Math.round(value)
+  const tolerance = Math.min(1e-8, 8 * Number.EPSILON * Math.max(1, Math.abs(value)))
+  return Math.abs(value - rounded) <= tolerance ? rounded : value
+}
+
+// The output viewport clips only the last result. Intermediate pixels can move
+// outside it and back, so use the explicit region as the isolated surface.
+export function filterFrame(filter: SvgElement, [a, b, c, d, e, f]: Matrix) {
   const { attrs } = filter
-  const [a, b, c, d, e, f] = matrix
   const units = attrs.get('filterUnits') ?? 'objectBoundingBox'
-  let left: number, top: number, w: number, h: number
-  if (units === 'objectBoundingBox') {
-    // The isolated layer supplies the visible bounds before filtering.
-    let x0 = width,
-      y0 = height,
-      x1 = 0,
-      y1 = 0
-    for (let y = 0, i = 3; y < height; y++) {
-      for (let x = 0; x < width; x++, i += 4) {
-        if (!data[i]) continue
-        x0 = Math.min(x, x0)
-        x1 = Math.max(x + 1, x1)
-        y0 = Math.min(y, y0)
-        y1 = Math.max(y + 1, y1)
-      }
+  if (units === 'objectBoundingBox') return
+  if (units !== 'userSpaceOnUse') throw unsupportedOperation('Unsupported SVG filter units')
+  if (b || c || a <= 0 || d <= 0)
+    throw unsupportedOperation(
+      'SVG user-space filter regions require positive axis-aligned scaling',
+    )
+  function number(key: string) {
+    const value = attrs.get(key)
+    if (!value || value.endsWith('%'))
+      throw unsupportedOperation('Specify a numeric SVG filter region')
+    if (value.length > 256) throw limitExceeded('SVG filter attribute too long')
+    return scalar(value)
+  }
+  const x = a * number('x') + e
+  const y = d * number('y') + f
+  const w = a * number('width')
+  const h = d * number('height')
+  if (w < 0 || h < 0 || !Number.isFinite(x + w) || !Number.isFinite(y + h))
+    throw invalidInput('Invalid SVG filter region')
+  const left = Math.floor(snapPixel(x)),
+    top = Math.floor(snapPixel(y))
+  const width = w ? Math.ceil(snapPixel(x + w)) - left : 0
+  const height = h ? Math.ceil(snapPixel(y + h)) - top : 0
+  if (!Number.isSafeInteger(left) || !Number.isSafeInteger(top) || width > 65536 || height > 65536)
+    throw limitExceeded('SVG filter region exceeds layer dimensions')
+  return { left, top, width, height }
+}
+
+function region(filter: SvgElement, data: Uint8Array, width: number, height: number) {
+  const { attrs } = filter
+  if (attrs.get('filterUnits') === 'userSpaceOnUse') return { x0: 0, y0: 0, x1: width, y1: height }
+  // The isolated layer supplies the visible bounds before filtering.
+  let x0 = width,
+    y0 = height,
+    x1 = 0,
+    y1 = 0
+  for (let y = 0, i = 3; y < height; y++) {
+    for (let x = 0; x < width; x++, i += 4) {
+      if (!data[i]) continue
+      x0 = Math.min(x, x0)
+      x1 = Math.max(x + 1, x1)
+      y0 = Math.min(y, y0)
+      y1 = Math.max(y + 1, y1)
     }
-    const dx = Math.max(0, x1 - x0),
-      dy = Math.max(0, y1 - y0)
-    left = x0 + dx * fraction(attrs.get('x') ?? '-10%')
-    top = y0 + dy * fraction(attrs.get('y') ?? '-10%')
-    w = dx * fraction(attrs.get('width') ?? '120%')
-    h = dy * fraction(attrs.get('height') ?? '120%')
-  } else if (units === 'userSpaceOnUse') {
-    if (b || c || a <= 0 || d <= 0)
-      throw unsupportedOperation(
-        'SVG user-space filter regions require positive axis-aligned scaling',
-      )
-    function number(key: string) {
-      const value = attrs.get(key)
-      if (!value || value.endsWith('%'))
-        throw unsupportedOperation('Specify a numeric SVG filter region')
-      return scalar(value)
-    }
-    left = a * number('x') + e
-    top = d * number('y') + f
-    w = a * number('width')
-    h = d * number('height')
-  } else throw unsupportedOperation('Unsupported SVG filter units')
+  }
+  const dx = Math.max(0, x1 - x0),
+    dy = Math.max(0, y1 - y0)
+  const left = x0 + dx * fraction(attrs.get('x') ?? '-10%')
+  const top = y0 + dy * fraction(attrs.get('y') ?? '-10%')
+  const w = dx * fraction(attrs.get('width') ?? '120%')
+  const h = dy * fraction(attrs.get('height') ?? '120%')
   if (w < 0 || h < 0 || !Number.isFinite(left + w) || !Number.isFinite(top + h))
     throw invalidInput('Invalid SVG filter region')
   return {
@@ -227,7 +242,7 @@ export function applySvgFilter(
   if (filter.children.length > 16) throw limitExceeded('Too many SVG filter primitives')
   const pixels = width * height
   budget.spend(pixels)
-  const bounds = region(filter, data, width, height, matrix)
+  const bounds = region(filter, data, width, height)
   // Isolate the source too, or a shift or blur can bring pixels from outside
   // the requested filter region back into the result.
   if (bounds.x0 || bounds.y0 || bounds.x1 !== width || bounds.y1 !== height)
@@ -265,8 +280,8 @@ export function applySvgFilter(
     )
     const x = scalar(attrs.get('dx') ?? (drop ? '2' : '0')),
       y = scalar(attrs.get('dy') ?? (drop ? '2' : '0'))
-    const dx = a * x + c * y,
-      dy = b * x + d * y
+    const dx = snapPixel(a * x + c * y),
+      dy = snapPixel(b * x + d * y)
     if (!Number.isSafeInteger(dx) || !Number.isSafeInteger(dy))
       throw unsupportedOperation('SVG filter offsets require whole device pixels')
     budget.spend(pixels * 2)

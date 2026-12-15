@@ -377,9 +377,12 @@ byte. The full-size tolerance remains zero.
   post-filter metadata; padded full-frame YUV remains an explicit fallback
 - [x] Constrained encode checks dimensions, pixel count, estimated padded YUV
   working state, AV1 single-tile width, and padded superblock area before allocation
-- [x] Lossy color and optional lossy alpha use 64-row bands and block scratch.
-  Default exact alpha adds one padded byte per pixel. Lossless color retains
-  padded full-frame YUV planes. Both compressed tiles are kept for container writing.
+- [x] With `lossless: 'rgb'`, color and optional alpha each use a 64-row band
+  plus four preceding rows. With `lossless: true`, color uses padded full-frame
+  YUV planes. Lossy color uses a 64-row band and block scratch.
+  Outside RGB mode, exact alpha adds one padded byte per pixel. Lossy alpha
+  uses a 64-row band plus a boundary row and block scratch. All modes check
+  padded dimensions and retain compressed payloads for container writing.
 - [x] Measure the checksum-pinned 3840x2160 8x2-tile deblock-plus-CDEF fixture
   in three isolated cold processes: median absolute peak RSS 165,031,936 bytes,
   RSS growth 61,734,912 bytes, external growth 33,290,386 bytes, and

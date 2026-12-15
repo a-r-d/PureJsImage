@@ -181,7 +181,7 @@ export class SvgStyles {
     for (const [property, raw] of attrs) {
       if (
         properties.has(property) &&
-        (/^url\s*\(/i.test(raw) || /^(inherit|currentColor)$/i.test(raw))
+        (/^url\s*\(/i.test(raw) || /^(inherit|currentColor|none)$/i.test(raw))
       ) {
         const value = valueFor(property, raw)
         if (value === undefined) attrs.delete(property)

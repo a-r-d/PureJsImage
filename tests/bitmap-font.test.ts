@@ -98,6 +98,33 @@ it('keeps a kerned pair that fits exactly on one line at fractional scale', () =
   expect(measureText('AA', { ...style, maxWidth: 13 }).lineCount).toBe(1)
 })
 
+it('fits fractional advances from different fonts without rounding up the line width', async () => {
+  const page = await lib.create({ width: 24, height: 24, background: '#ffffff' }).toRaw()
+  const fontFor = (id: number, size: number, advance: number) =>
+    loadBitmapFont(
+      `info size=${size}\ncommon lineHeight=${size} base=${size} pages=1\n` +
+        `char id=${id} x=0 y=0 width=${advance} height=${size} xoffset=0 yoffset=0 xadvance=${advance} page=0`,
+      [page],
+    )
+  const font = fontStack([fontFor(65, 12, 7), fontFor(66, 24, 22)])
+  const style = { font, size: 10, left: 0, top: 0 }
+  // 7 × 10 / 12 + 22 × 10 / 24 is exactly 15.
+  const metrics = { width: 15, height: 10, boxWidth: 15, lineCount: 1 }
+  expect(measureText('AB', style)).toEqual(metrics)
+  expect(measureText('AB', { ...style, maxWidth: 15 })).toEqual(metrics)
+  expect(measureText('AB', { ...style, size: 5, maxWidth: 7.5 }).lineCount).toBe(1)
+  expect(measureText('AB', { ...style, maxWidth: 14.99999 }).lineCount).toBe(2)
+  expect(measureText('AB', { ...style, letterSpacing: 0.00001 }).width).toBe(16)
+  const longLine = 'A'.repeat(108) + 'B'.repeat(108)
+  expect(measureText(longLine, { ...style, maxWidth: 1620 })).toMatchObject({
+    width: 1620,
+    lineCount: 1,
+  })
+  const image = lib.create({ width: 15, height: 10 })
+  const pixels = await image.text('AB', { ...style, maxWidth: 15 }).toRaw()
+  expect(pixels.data.at(-1)).toBe(255)
+})
+
 it('shares letter spacing across wrapping and rendering, and clips colored strokes and shadows', async () => {
   const font = loadFont(textFontFixture())
   const style = { font, size: 16, left: 3, top: 2, color: '#ff0000' } as const

@@ -51,6 +51,51 @@ describe('static SVG', () => {
     }
   })
 
+  it('keeps a fractional inferred dimension until rounding the output canvas', () => {
+    const landscape =
+      '<svg width="5" viewBox="0 0 3 2"><rect width="3" height="2" fill="white"/></svg>'
+    const portrait =
+      '<svg height="5" viewBox="0 0 2 3"><rect width="2" height="3" fill="white"/></svg>'
+    const wide = rasterizeSvg(landscape, { width: 300 })
+    const tall = rasterizeSvg(portrait, { height: 300 })
+    expect([wide.width, wide.height]).toEqual([300, 200])
+    expect([tall.width, tall.height]).toEqual([200, 300])
+    for (const { data } of [wide, tall]) expect(data.every((byte) => byte === 255)).toBe(true)
+    expect(rasterizeSvg('<svg width="1" viewBox="0 0 10 1"/>', { scale: 20 })).toMatchObject({
+      width: 20,
+      height: 2,
+    })
+    expect(rasterizeSvg('<svg width="7" viewBox="0 0 2 1"/>', { width: 61 }).height).toBe(31)
+  })
+
+  it('applies the root transform outside the viewBox and child transforms inside it', async () => {
+    const svg = `<svg width="8" height="4" viewBox="0 0 4 2" transform="translate(1 0)">
+      <rect width="1" height="1"/>
+      <g transform="translate(1 1)"><rect width="1" height="1"/></g>
+    </svg>`
+    const { data } = rasterizeSvg(svg)
+    expect(Buffer.from(data)).toEqual(await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer())
+    const scaled = rasterizeSvg(svg, { scale: 2 })
+    const row = (y: number) =>
+      Array.from({ length: 12 }, (_, x) => scaled.data[y * scaled.stride + x * 4 + 3])
+    expect(row(0)).toEqual([0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0])
+    expect(row(4)).toEqual([0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0])
+  })
+
+  it('renders translucent lines and zero-width strokes without an extra layer', () => {
+    const lines = Array.from({ length: 32 }, (_, i) => {
+      const y = 1 + i * 32
+      return `<line x2="1024" y1="${y}" y2="${y}" stroke="red" opacity=".5"/>`
+    })
+    const svg = `<svg width="1024" height="1024">${lines.join('')}
+      <rect y="2" width="1" height="1" stroke="red" stroke-width="0" opacity=".5"/>
+    </svg>`
+    const { data, stride } = rasterizeSvg(svg, { limits: { maxDecodedBytes: 1024 * 1024 * 4 } })
+    expect([...data.subarray(0, 4)]).toEqual([255, 0, 0, 64])
+    expect(data[2 * stride + 3]).toBe(128)
+    expect(data[993 * stride + 1023 * 4 + 3]).toBe(64)
+  })
+
   it('uses the supplied radius for both axes of an ellipse unless the other is explicit', async () => {
     for (const radii of ['rx="6"', 'ry="6"', 'rx="6" ry="0"']) {
       const input = `<svg width="16" height="16"><ellipse cx="8" cy="8" ${radii}/></svg>`

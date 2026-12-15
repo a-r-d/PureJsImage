@@ -62,6 +62,11 @@ interface FontSource {
 
 const sources = new WeakMap<TextFont, FontSource>()
 
+// Different em sizes can put an exact fit a few floating-point steps over the boundary.
+function snapWidth(value: number, boundary: number) {
+  return Math.abs(value - boundary) <= 4 * Number.EPSILON * Math.abs(value) ? boundary : value
+}
+
 function layout(text: string, primary: FontSource, fonts: readonly FontSource[], style: Style) {
   const { face } = primary
   const scale = style.size / face.units
@@ -90,6 +95,7 @@ function layout(text: string, primary: FontSource, fonts: readonly FontSource[],
     let start = 0
     do {
       let width = 0,
+        error = 0,
         end = start,
         next = start
       let space = -1,
@@ -102,8 +108,10 @@ function layout(text: string, primary: FontSource, fonts: readonly FontSource[],
           space = end
           widthBeforeSpace = width
         }
-        const advance = spacing(previous, glyph, style, glyph.source.face.advance(glyph.id))
-        if (end > start && width + advance > maxWidth) {
+        // Carry the rounding error forward so fractional advances stay accurate on long lines.
+        const advance = spacing(previous, glyph, style, glyph.source.face.advance(glyph.id)) - error
+        const candidate = width + advance
+        if (end > start && snapWidth(candidate, maxWidth) > maxWidth) {
           if (space > start) {
             end = space
             width = widthBeforeSpace
@@ -113,9 +121,11 @@ function layout(text: string, primary: FontSource, fonts: readonly FontSource[],
           break
         }
         previous = glyph
-        width += advance
+        error = candidate - width - advance
+        width = candidate
         next = end + 1
       }
+      width = snapWidth(width, Math.round(width))
       widest = Math.max(widest, width)
       lines.push({ glyphs, start, end, width })
       start = next
@@ -131,7 +141,6 @@ function layout(text: string, primary: FontSource, fonts: readonly FontSource[],
 function spacing(previous: Glyph | undefined, glyph: Glyph, style: Style, advance = 0): number {
   if (!previous || previous.id < 0) return advance * glyph.scale
   const kern = previous.source === glyph.source ? glyph.source.kern(previous.id, glyph.id) : 0
-  // Scale the combined font units once so rounding cannot push an exact fit onto a new line.
   return (advance + kern) * glyph.scale + style.letterSpacing
 }
 
@@ -257,7 +266,8 @@ function createFont(tables: ReadonlyMap<string, Table>): TextFont {
     kern,
     missing: 0,
     map: (cp) => map(cp) || -1,
-    paint: (id, scale, rect, budget) => rasterize(face.outline(id, budget), scale, rect, budget),
+    paint: (id, scale, rect, budget) =>
+      rasterize([{ outline: face.outline(id, budget), evenOdd: false }], scale, rect, budget),
   })
 }
 

@@ -107,6 +107,8 @@ export const filterTypes = [
 ] as const
 export interface ImageFilter {
   readonly type: (typeof filterTypes)[number]
+  /** The filter uses an RGBA canvas and may write nonopaque pixels. */
+  readonly requiresAlpha?: boolean
   readonly checkFormat?: (format: PixelFormat) => void
   readonly render: RowRenderer
 }
@@ -569,7 +571,7 @@ export const parseBackground = (
   return [red, green, blue, alpha]
 }
 
-export const validBackground = (background: Background | undefined): void => {
+export function validBackground(background: unknown): asserts background is Background | undefined {
   if (background === undefined || background === 'transparent') return
   if (typeof background !== 'string' || !/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(background)) {
     throw invalidInput('Background must be transparent, #RRGGBB, or #RRGGBBAA')
@@ -872,12 +874,24 @@ export const optionalBoolean = (name: string, value: boolean | undefined): void 
     throw invalidInput(`${name} must be a boolean`)
 }
 
+export const validateAvifLossless = ({
+  lossless,
+  quality,
+  alpha,
+  effort,
+  background,
+}: AvifEncodeOptions): void => {
+  if (lossless === 'rgb' && (quality ?? alpha ?? effort ?? background) !== undefined)
+    throw invalidInput('Pixel-lossless AVIF does not accept background, quality, effort or alpha')
+}
+
 export const createAvifEncodeOperation = (options: AvifEncodeOptions): PipelineOperation => {
   validBackground(options.background)
   optionalInteger('AVIF quality', options.quality, 1, 100)
   optionalInteger('AVIF alpha quality', options.alpha, 1, 100)
   optionalInteger('AVIF effort', options.effort, 1, 2)
   optionalChoice('AVIF lossless', options.lossless, [false, true, 'rgb'])
+  validateAvifLossless(options)
   return encodeOperation('avif', options)
 }
 
@@ -1129,10 +1143,17 @@ export const planMetadata = (
 ): ImageMetadata => {
   let metadata = { ...source }
   let keepIcc = false
+  let output: Extract<PipelineOperation, { type: 'encode' }> | undefined
 
   for (const operation of operations) {
     const { type } = operation
+    // Like planOutput, run all transforms before applying the last encoder.
+    if (type === 'encode') output = operation
     if (type === 'keepIcc') keepIcc = true
+    if ('requiresAlpha' in operation && operation.requiresAlpha) {
+      metadata.hasAlpha = true
+      metadata.channels = 4
+    }
     if (type === 'window' || type === 'to8Bit') {
       metadata.bitDepth = 8
       metadata.sampleFormat = 'unsigned-integer'
@@ -1211,67 +1232,71 @@ export const planMetadata = (
         }
       }
       validateImageDimensions(metadata.width, metadata.height, metadata.frames ?? 1, limits)
-      continue
     }
-
-    if (type !== 'encode') continue
-    const { format } = operation
-    // Metadata is already a private copy. Apply common output fields once.
-    const depth = metadata.bitDepth ?? 8
-    metadata.format = format
-    metadata.mimeType = `image/${format}`
-    metadata.bitDepth = 8
-    if (format === 'ico') {
-      const largest = Math.max(...(operation.options.sizes ?? [16, 32, 48]))
-      metadata.width = largest
-      metadata.height = largest
-      metadata.frames = 1
-      metadata.hasAlpha = true
-      metadata.mimeType = 'image/x-icon'
-      metadata.bitDepth = 32
-    } else if (format === 'bmp') {
-      metadata.hasAlpha = operation.options.alpha ?? metadata.hasAlpha
-      metadata.bitDepth = metadata.hasAlpha ? 32 : 24
-    } else if (format === 'avif') {
-      const { lossless, background } = operation.options
-      const rgb = lossless === 'rgb'
-      // Grayscale PNG decodes to one channel, while grayscale JPEG expands to RGB.
-      const gray =
-        !lossless &&
-        !metadata.hasAlpha &&
-        (metadata.channels === 1 || (source.format === 'png' && metadata.colorSpace === 'gray'))
-      metadata.hasAlpha = background === undefined && metadata.hasAlpha
-      metadata.chromaSubsampling = rgb ? '444' : gray ? '400' : '420'
-      metadata.codecProfile = rgb ? 1 : 0
-      metadata.channels = gray ? 1 : metadata.hasAlpha ? 4 : 3
-      // Some decoders only inspect ICC bytes at encode time. Leave the profile
-      // unspecified if preservation was requested and the header is inconclusive.
-      if (keepIcc && source.colorProfile?.kind === 'icc') metadata.colorSpace = 'icc'
-      else {
-        const { colorProfile: _profile, colorSpace: _space, ...output } = metadata
-        metadata = output
-        if (!keepIcc) metadata.colorSpace = 'srgb'
-      }
-    } else if (format === 'jpegxl' || format === 'png') {
-      if (format === 'jpegxl') {
-        metadata.lossless = operation.options.mode !== 'lossy'
-        metadata.mimeType = 'image/jxl'
-      }
-      metadata.bitDepth = depth > 8 ? 16 : 8
-    } else if (format === 'jpeg') {
-      metadata.hasAlpha = false
-      if (metadata.channels === 4) metadata.channels = 3
-    } else if (format === 'hdr') metadata.mimeType = 'image/vnd.radiance'
-    else if (format === 'netpbm') {
-      const kind = operation.options.format
-      metadata.mimeType = kind ? netpbmMime[kind] : 'image/x-portable-anymap'
-      metadata.bitDepth =
-        kind === 'pbm'
-          ? 1
-          : kind === 'pfm'
-            ? 32
-            : (operation.options.bitDepth ?? (depth === 16 ? 16 : 8))
-    } else if (format === 'tga') metadata.mimeType = 'image/x-tga'
   }
+
+  if (!output) return metadata
+  const { format, options } = output
+  // Metadata is already a private copy. Apply common output fields once.
+  const depth = metadata.bitDepth ?? 8
+  metadata.format = format
+  metadata.mimeType = `image/${format}`
+  metadata.bitDepth = 8
+  if (format === 'ico') {
+    const largest = Math.max(...(options.sizes ?? [16, 32, 48]))
+    metadata.width = largest
+    metadata.height = largest
+    metadata.frames = 1
+    metadata.hasAlpha = true
+    metadata.mimeType = 'image/x-icon'
+    metadata.bitDepth = 32
+  } else if (format === 'bmp') {
+    metadata.hasAlpha = options.alpha ?? metadata.hasAlpha
+    metadata.bitDepth = metadata.hasAlpha ? 32 : 24
+  } else if (format === 'avif') {
+    const { lossless, background } = options
+    const rgb = lossless === 'rgb'
+    // Grayscale PNG decodes to one channel, while grayscale JPEG expands to RGB.
+    const gray =
+      !lossless &&
+      !metadata.hasAlpha &&
+      (metadata.channels === 1 || (source.format === 'png' && metadata.colorSpace === 'gray'))
+    const hasAlpha = background === undefined && metadata.hasAlpha
+    // Source compression, sample ranges and profile fields describe the input only.
+    metadata = {
+      format,
+      mimeType: metadata.mimeType,
+      width: metadata.width,
+      height: metadata.height,
+      frames: 1,
+      bitDepth: 8,
+      hasAlpha,
+      channels: gray ? 1 : hasAlpha ? 4 : 3,
+      chromaSubsampling: rgb ? '444' : gray ? '400' : '420',
+      codecProfile: rgb ? 1 : 0,
+    }
+    // Some decoders only inspect ICC bytes at encode time. Leave the profile
+    // unspecified if preservation was requested and the header is inconclusive.
+    if (!keepIcc) metadata.colorSpace = 'srgb'
+    else if (source.colorProfile?.kind === 'icc') {
+      metadata.colorSpace = 'icc'
+      metadata.colorProfile = source.colorProfile
+    }
+  } else if (format === 'jpegxl' || format === 'png') {
+    if (format === 'jpegxl') {
+      metadata.lossless = options.mode !== 'lossy'
+      metadata.mimeType = 'image/jxl'
+    }
+    metadata.bitDepth = depth > 8 ? 16 : 8
+  } else if (format === 'jpeg') {
+    metadata.hasAlpha = false
+    if (metadata.channels === 4) metadata.channels = 3
+  } else if (format === 'hdr') metadata.mimeType = 'image/vnd.radiance'
+  else if (format === 'netpbm') {
+    const kind = options.format
+    metadata.mimeType = kind ? netpbmMime[kind] : 'image/x-portable-anymap'
+    metadata.bitDepth =
+      kind === 'pbm' ? 1 : kind === 'pfm' ? 32 : (options.bitDepth ?? (depth === 16 ? 16 : 8))
+  } else if (format === 'tga') metadata.mimeType = 'image/x-tga'
   return metadata
 }

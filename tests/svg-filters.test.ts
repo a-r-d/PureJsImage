@@ -91,7 +91,7 @@ it('rejects unsupported filter graphs, unsafe work sizes, and invalid input', ()
     expect(() => rasterizeSvg(scene(node))).toThrowError(
       expect.objectContaining({ code: 'LIMIT_EXCEEDED' }),
     )
-  const excessive = scene('<feGaussianBlur stdDeviation="32"/>').replace(
+  const excessive = scene('<feGaussianBlur stdDeviation="32"/>').replaceAll(
     'width="48" height="32"',
     'width="512" height="512"',
   )
@@ -120,4 +120,57 @@ it('keeps whole-pixel offsets exact after a quarter turn', () => {
   const { data } = rasterizeSvg(xml)
   expect(data[5 * 4 + 3]).toBe(255)
   expect(data[7 * 4 + 3]).toBe(0)
+})
+
+it('retains offscreen source and intermediate pixels inside a bounded filter region', () => {
+  const xml = `<svg width="8" height="4">
+    <filter id="f" filterUnits="userSpaceOnUse" x="-4" y="0" width="12" height="4">
+      <feOffset dx="-4"/><feOffset dx="4"/>
+    </filter><rect width="4" height="4" filter="url(#f)"/></svg>`
+  const expected = rasterizeSvg('<svg width="8" height="4"><rect width="4" height="4"/></svg>')
+  const maxDecodedBytes = (8 * 4 + 12 * 4) * 4
+  expect(rasterizeSvg(xml, { limits: { maxDecodedBytes } })).toEqual(expected)
+  const source = xml.replace('<feOffset dx="-4"/>', '').replace('<rect ', '<rect x="-4" ')
+  expect(rasterizeSvg(source)).toEqual(expected)
+  expect(() =>
+    rasterizeSvg(xml, { limits: { maxDecodedBytes: maxDecodedBytes - 1 } }),
+  ).toThrowError(expect.objectContaining({ code: 'LIMIT_EXCEEDED' }))
+  for (const width of [65537, 1e20])
+    expect(() => rasterizeSvg(xml.replace('width="12"', `width="${width}"`))).toThrowError(
+      expect.objectContaining({ code: 'LIMIT_EXCEEDED' }),
+    )
+})
+
+it('maps a translated filter back through the symbol viewport and clip', () => {
+  const xml = `<svg width="12" height="8">
+    <filter id="f" filterUnits="userSpaceOnUse" x="1" y="-3" width="7" height="9">
+      <feOffset dy="-3"/><feOffset dy="3"/>
+    </filter>
+    <clipPath id="c"><rect x="2" width="5" height="5"/></clipPath>
+    <symbol id="tile" filter="url(#f)" clip-path="url(#c)">
+      <rect width="8" height="6"/>
+    </symbol>
+    <use href="#tile" x="3" y="2" width="6" height="4"/>
+    </svg>`
+  expect(rasterizeSvg(xml)).toEqual(
+    rasterizeSvg('<svg width="12" height="8"><rect x="5" y="2" width="4" height="4"/></svg>'),
+  )
+})
+
+it('allows rounding error in device-pixel offsets after resizing', () => {
+  const xml = `<svg viewBox="0 0 100 100">
+    <filter id="f" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+      <feOffset dx="25" dy="-25"/>
+    </filter><rect y="25" width="25" height="25" filter="url(#f)"/></svg>`
+  for (const width of [112, 116]) {
+    const { data } = rasterizeSvg(xml, {
+      width,
+      limits: { maxDecodedBytes: 2 * width * width * 4 },
+    })
+    expect(data.findIndex(Boolean)).toBe(width + 3)
+    expect(data.filter(Boolean)).toHaveLength((width / 4) ** 2)
+  }
+  expect(() => rasterizeSvg(xml, { width: 113 })).toThrowError(
+    expect.objectContaining({ code: 'UNSUPPORTED_OPERATION' }),
+  )
 })

@@ -3,9 +3,7 @@ import { build } from 'esbuild'
 
 declare const svgInstances: typeof import('../src/svg/index.ts')
 
-test('composes a local symbol with group opacity, clipping and a luminance mask', async ({
-  page,
-}) => {
+test.beforeEach(async ({ page }) => {
   const bundle = await build({
     entryPoints: ['src/svg/index.ts'],
     globalName: 'svgInstances',
@@ -17,6 +15,33 @@ test('composes a local symbol with group opacity, clipping and a luminance mask'
   const content = bundle.outputFiles[0]?.text
   if (!content) throw new Error('Missing SVG browser bundle')
   await page.addScriptTag({ content })
+})
+
+test('scales root translations and translucent lines without allocating a layer', async ({
+  page,
+}) => {
+  const result = await page.evaluate(() => {
+    const svg = `<svg width="5" viewBox="0 0 3 2" transform="translate(1 0)">
+      <rect width="3" height="2" fill="NONE"/>
+      <line x2="1" y1="1" y2="1" stroke="red" stroke-width=".4" opacity=".5"/>
+    </svg>`
+    const { data, width, height, stride } = svgInstances.rasterizeSvg(svg, {
+      width: 15,
+      limits: { maxDecodedBytes: 15 * 10 * 4 },
+    })
+    const row = data.subarray(5 * stride, 6 * stride)
+    return { width, height, alpha: [...row.filter((_, i) => i % 4 === 3)] }
+  })
+  expect(result).toEqual({
+    width: 15,
+    height: 10,
+    alpha: [0, 0, 0, 128, 128, 128, 128, 128, 0, 0, 0, 0, 0, 0, 0],
+  })
+})
+
+test('composes a local symbol with group opacity, clipping and a luminance mask', async ({
+  page,
+}) => {
   const result = await page.evaluate(() => {
     const svg = `<svg width="8" height="2" viewBox="0 0 4 1">
       <g opacity=".5" clip-path="url(#clip)" mask="url(#shade)">

@@ -315,6 +315,7 @@ export const bindImageSourceSignal = (
 
 export class BufferedSource implements ImageSource {
   readonly size: number
+  readonly [stableSourceBuffers]: boolean
   readonly #source: ImageSource
   readonly #bufferBytes: number
   readonly #buffers: BufferedRegion[] = []
@@ -326,6 +327,8 @@ export class BufferedSource implements ImageSource {
     }
     this.#source = source
     this.#bufferBytes = bufferBytes
+    // Large reads bypass the cache and keep the underlying buffer lifetime.
+    this[stableSourceBuffers] = hasStableSourceBuffers(source)
     this.size = source.size
   }
 

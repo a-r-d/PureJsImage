@@ -938,10 +938,13 @@ function* prepare8(
   const colorTransfer = color?.transfer ?? { kind: 'srgb' }
   const primaryCode =
     color?.primaries === 'rec2020' ? 9 : color?.primaries === 'display-p3' ? 12 : 1
-  // Fold the sRGB intensity target into the per-code table before XYB
-  // mixing. Keep the shared table unchanged for the default 255 nits.
+  // Gray has no primaries in the codestream, even if a grayscale transform
+  // retained the original RGB primaries. Match the signaled transfer and white.
   const intensityScale =
-    color?.primaries === 'srgb' && colorTransfer.kind === 'srgb' && !color.chromaticities
+    color &&
+    (channels === 1 || color.primaries === 'srgb') &&
+    colorTransfer.kind === 'srgb' &&
+    !color.chromaticities
       ? (color.intensityTarget ?? 255) / 255
       : 1
   const transfer =

@@ -957,10 +957,11 @@ Larger windows cost more CPU time. Repeated edge pixels fill missing neighbors.
 | `dilate(options)`, `erode(options)` | Grow or shrink light foreground in a square radius of 1 to 15 pixels. The default radius is 1. Set `foreground: 'dark'` to reverse polarity or `channel: 'alpha'` to change only RGBA coverage. |
 | `convolve({ width, height, kernel, scale, offset })` | Supply odd dimensions from 1 to 31 and a flat row-major array. Weights stay in the order given. Divide the weighted sum by `scale` (default `max(1, sum of weights)`), add `offset` (default 0), then round and clamp. |
 | `threshold(128)` | Map rounded Rec. 709 luma at or above the cutoff to white and lower values to black. Pass `{ grayscale: false }` as the second argument to compare channels separately. |
-| `sepia()`, `recomb(matrix)` | Tint RGB or RGBA pixels or mix channels using one matrix row per output channel. A 3 × 3 matrix keeps alpha. A 4 × 4 matrix requires RGBA and mixes all four channels. A 4 × 5 matrix adds an offset per channel, with 1 equal to 255. |
+| `sepia()`, `recomb(matrix)` | Tint RGB or RGBA pixels or mix channels using one matrix row per output channel. A 3 × 3 matrix keeps alpha. Both 4 × 4 and 4 × 5 matrices require RGBA and can change alpha. A fifth column adds an offset per channel, with 1 equal to 255. |
 
-Color filters operate on encoded samples, including hidden RGB at zero alpha. They keep
-alpha unless you request an opacity change, select alpha or supply a 4 × 4 matrix.
+Color filters operate on encoded samples, including hidden RGB at zero alpha.
+To mix alpha into a color or change it with a matrix, use
+[`ensureAlpha()` and a four-row matrix](docs/migrate-from-imagescript.md#check-colors-and-edges).
 See [filter migration notes](docs/jimp-parity.md#filters-on-the-development-branch)
 for a custom kernel and opening and closing examples.
 
@@ -998,8 +999,9 @@ an encoder or requesting metadata preservation. Each call accepts an optional
   decreasing order of frequency. Request 1 to 256 entries. The default is 8.
   Colors with the same high four bits in each channel share a bucket. Each entry
   gives its rounded mean color. Fully transparent pixels are skipped. Other pixels
-  count equally. `dominantColor(image)` returns the first entry or `null` if none remain.
-  Use `minAlpha` to skip pixels below a byte value from 1 to 255. Set `ignoreBlack`
+  count equally.
+- `dominantColor(image)` returns the first palette entry or `null` if none remain.
+  Pass `minAlpha` to skip pixels below a byte value from 1 to 255. Set `ignoreBlack`
   or `ignoreWhite` to skip dark or light backgrounds when other colors are present.
   The default `threshold` of 60 excludes colors with all three channels below 60
   or above 195, respectively.
@@ -1122,9 +1124,10 @@ alignment. A glyph can extend outside its line box.
 
 Text runs in pipeline order on still images with 8-bit gray, RGB or straight-alpha RGBA rows. The renderer
 clips the coverage mask to visible text. It places glyphs at quarter-pixel horizontal positions.
-Use `fontStack([primary, fallback])` from `purejsimage/text` to try up to 16 loaded
-fonts in order for each code point. The first font sets line heights and the
-baseline. Kerning applies within one font. The stack has its own glyph cache.
+
+On the development branch, use `fontStack([primary, fallback])` from `purejsimage/text`
+to try up to 16 loaded fonts in order for each code point. The first font sets line
+heights and the baseline. Kerning applies within one font. The stack has its own glyph cache.
 
 All sizes and positions share a cache of up to 1,024 glyph masks and 2 MiB of pixels per font.
 The input file and the expanded WOFF font must each fit within 32 MiB. A clipped mask can
@@ -1282,6 +1285,16 @@ sets a 2 MiB allowance for Huffman groups and tables per frame. The default
 is 8 MiB. This applies to lossless WebP and compressed alpha. Exceeding it
 raises `LIMIT_EXCEEDED`. Set pixel and input limits separately. See the
 [local Worker tests](examples/worker-upgrade/) for both formats.
+
+### Preserve exact RGB pixels in AVIF
+
+On the development branch after 0.23.0, register `avifCodec` from
+`purejsimage/codecs/avif` and use `image.avif({ lossless: 'rgb' })` for
+8-bit logos, text or graphics. It stores 4:4:4 color and keeps alpha and
+RGB under transparent pixels. Omit `quality`, `effort`, `alpha` and `background`.
+The older `lossless: true` preserves the converted 4:2:0 planes, so RGB can
+change. See the [AVIF limits](docs/codecs/avif-codec-support.md#encode)
+and the [watermark example](examples/migrations/imagescript.ts).
 
 ### Indexed PNG output
 
@@ -1734,12 +1747,12 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
 | Core API | 27.6 KiB | 10.4 KiB | 9.4 KiB |
-| Common web codecs | 828.1 KiB | 316.1 KiB | 259.5 KiB |
-| All stable codecs | 1623.6 KiB | 580.7 KiB | 465.4 KiB |
-| Scientific platform | 228.2 KiB | 72.6 KiB | 61.9 KiB |
-| All scientific readers | 1318.2 KiB | 390.7 KiB | 312.6 KiB |
-| Geo raster platform | 138.9 KiB | 37.8 KiB | 32.3 KiB |
-| All Geo readers | 654.5 KiB | 202.6 KiB | 165.4 KiB |
+| Common web codecs | 828.2 KiB | 316.2 KiB | 259.7 KiB |
+| All stable codecs | 1622.9 KiB | 580.8 KiB | 466.0 KiB |
+| Scientific platform | 228.4 KiB | 72.7 KiB | 62.0 KiB |
+| All scientific readers | 1318.2 KiB | 390.7 KiB | 312.8 KiB |
+| Geo raster platform | 139.0 KiB | 37.8 KiB | 32.2 KiB |
+| All Geo readers | 654.5 KiB | 202.7 KiB | 165.5 KiB |
 
 The extracted npm package is 11.4 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
@@ -1753,10 +1766,10 @@ Generated for purejsimage 0.23.0. Use these imports to select an entry point; th
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 27.6 KiB | 10.4 KiB | 9.4 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 828.1 KiB | 316.1 KiB | 259.5 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1623.6 KiB | 580.7 KiB | 465.4 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 228.2 KiB | 72.6 KiB | 61.9 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1318.2 KiB | 390.7 KiB | 312.6 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 828.2 KiB | 316.2 KiB | 259.7 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1622.9 KiB | 580.8 KiB | 466.0 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 228.4 KiB | 72.7 KiB | 62.0 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1318.2 KiB | 390.7 KiB | 312.8 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

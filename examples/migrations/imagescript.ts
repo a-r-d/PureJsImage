@@ -6,8 +6,8 @@ import { blendMode } from 'purejsimage/rgba'
 
 const images = createImageLibrary([pngCodec, avifCodec])
 
-// Match ImageScript's grayscale weights and keep straight alpha.
-const gray = [0.299, 0.587, 0.114]
+// ImageScript 4.0.0 grayscale() uses these exact fractions and rounds halves up.
+const gray = [19595 / 65536, 38470 / 65536, 7471 / 65536]
 const grayscale = recomb([gray, gray, gray])
 
 export async function watermark(input: Uint8Array, overlay: Uint8Array) {

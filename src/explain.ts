@@ -211,7 +211,12 @@ const explainImageInSession = async (
       options: encoderOptions,
       alphaConversion:
         precision.outputFormat.startsWith('rgba') &&
-        (output.format === 'jpeg' || output.format === 'avif')
+        (output.format === 'jpeg' ||
+          (output.format === 'avif' &&
+            typeof encoderOptions === 'object' &&
+            encoderOptions !== null &&
+            'background' in encoderOptions &&
+            encoderOptions.background !== undefined))
           ? ('composite-over-background' as const)
           : ('none' as const),
     }),

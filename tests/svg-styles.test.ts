@@ -6,6 +6,22 @@ function image(children: string) {
   return rasterizeSvg(`<svg width="4" height="1">${children}</svg>`).data
 }
 
+it('normalizes none in paint attributes just as in CSS declarations', () => {
+  const attributes = image(`<g fill="NONE" stroke="NoNe"><rect width="4" height="1"/></g>`)
+  expect(attributes).toEqual(image('<rect width="4" height="1" style="fill:NONE;stroke:NoNe"/>'))
+  expect(attributes.some(Boolean)).toBe(false)
+})
+
+it('keeps ordinary element IDs available independently of the definition limit', () => {
+  const rects = Array.from({ length: 129 }, (_, i) => `<rect id="r${i}" width="1" height="1"/>`)
+  const symbols = Array.from({ length: 128 }, (_, i) => `<symbol id="s${i}"/>`).join('')
+  const pixels = image(`${symbols}${rects.join('')}<use x="3" href="#r128"/>`)
+  expect(pixels[15]).toBe(255)
+  expect(() => image(`${symbols}<linearGradient id="extra"><stop/></linearGradient>`)).toThrowError(
+    expect.objectContaining({ code: 'LIMIT_EXCEEDED' }),
+  )
+})
+
 it('applies child selectors, first-child and source order over presentation attributes', async () => {
   const xml = `<svg width="4" height="1" xmlns="http://www.w3.org/2000/svg">
     <style>

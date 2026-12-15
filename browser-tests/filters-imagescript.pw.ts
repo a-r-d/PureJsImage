@@ -3,6 +3,7 @@ import { build } from 'esbuild'
 
 declare const browserImages: typeof import('../src/browser.ts')
 declare const filters: typeof import('../src/filters.ts')
+declare const avif: typeof import('../src/codec-entries/avif.ts')
 
 test('removes a matte, recolors a cutout and inverts HSL lightness and HSV value', async ({
   page,
@@ -10,6 +11,7 @@ test('removes a matte, recolors a cutout and inverts HSL lightness and HSV value
   for (const [entry, globalName] of [
     ['src/browser.ts', 'browserImages'],
     ['src/filters.ts', 'filters'],
+    ['src/codec-entries/avif.ts', 'avif'],
   ] as const) {
     const result = await build({
       entryPoints: [entry],
@@ -23,8 +25,8 @@ test('removes a matte, recolors a cutout and inverts HSL lightness and HSV value
     if (!content) throw new Error('Missing browser bundle')
     await page.addScriptTag({ content })
   }
-  const pixels = await page.evaluate(async () => {
-    const images = browserImages.createImageLibrary([])
+  const result = await page.evaluate(async () => {
+    const images = browserImages.createImageLibrary([avif.avifCodec])
     const size = { width: 1, height: 2, format: 'rgba8' } as const
     const photo = images.fromRaw(Uint8Array.of(255, 255, 255, 255, 255, 128, 128, 128), size)
     const cutout = photo.filter(filters.colorToAlpha())
@@ -39,10 +41,21 @@ test('removes a matte, recolors a cutout and inverts HSL lightness and HSV value
       .filter(filters.recolor('#0a1e28'))
       .filter(filters.invertValue())
       .toRaw()
-    return [[...light.data], [...value.data]]
+    const file = await photo.removeAlpha().avif({ lossless: 'rgb' }).toUint8Array()
+    const opaque = await images.open(file)
+    const output = opaque.avif({ lossless: 'rgb' }).filter(filters.colorToAlpha())
+    const reopened = await images.open(await output.toUint8Array())
+    return {
+      light: [...light.data],
+      value: [...value.data],
+      planned: await output.metadata(),
+      decoded: [...(await reopened.toRaw()).data],
+    }
   })
-  expect(pixels).toEqual([
-    [0, 0, 0, 0, 215, 235, 245, 64],
-    [54, 161, 215, 0, 54, 161, 215, 64],
-  ])
+  expect(result).toMatchObject({
+    light: [0, 0, 0, 0, 215, 235, 245, 64],
+    value: [54, 161, 215, 0, 54, 161, 215, 64],
+    planned: { hasAlpha: true, channels: 4, chromaSubsampling: '444' },
+    decoded: [255, 255, 255, 0, 255, 0, 0, 127],
+  })
 })

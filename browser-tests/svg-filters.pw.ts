@@ -27,15 +27,30 @@ test('filters an isolated SVG in the browser without canvas or a DOM parser', as
     const clipped = filteredSvg.rasterizeSvg(`<svg width="12" height="1">
       <filter id="f" filterUnits="userSpaceOnUse" x="4" y="0" width="8" height="1"><feOffset dx="4"/></filter>
       <rect width="6" height="1" filter="url(#f)"/></svg>`)
+    const restored = filteredSvg.rasterizeSvg(
+      `<svg viewBox="0 0 100 100">
+      <filter id="f" filterUnits="userSpaceOnUse" x="-25" y="0" width="125" height="100">
+        <feOffset dx="-25"/><feOffset dx="25"/>
+      </filter><rect width="25" height="25" filter="url(#f)"/></svg>`,
+      { width: 112 },
+    )
+    const masked = filteredSvg.rasterizeSvg(`<svg width="8" height="4">
+      <mask id="m"><rect width="8" height="4" fill="white"/></mask>
+      <rect x="3" y="1" width="2" height="2" mask="url(#m)" stroke="blue" stroke-width="6"/>
+      </svg>`)
     return [
       [...data.slice(i, i + 4)],
       [...data.slice(i + 32, i + 36)],
       [...clipped.data.filter((_, j) => j % 4 === 3)],
+      restored.data.filter(Boolean).length,
+      [...masked.data.slice(32, 64).filter((_, j) => j % 4 === 3)],
     ]
   })
   expect(result).toEqual([
     [255, 0, 0, 41],
     [0, 0, 255, 41],
     [0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0],
+    28 * 28,
+    [0, 0, 51, 255, 255, 51, 0, 0],
   ])
 })

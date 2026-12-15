@@ -3,10 +3,12 @@ import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { inspectAvifBitstreams } from '../src/codecs/avif.ts'
 import { createAvifEncoder } from '../src/codecs/avif-encode.ts'
-import { colorToAlpha, invertLightness } from '../src/filters.ts'
+import { explainImage } from '../src/explain.ts'
+import { colorToAlpha, invertLightness, recomb } from '../src/filters.ts'
 import { resolveLimits } from '../src/limits.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
+import { explainVariants, variants } from '../src/variants.ts'
 import { monochromeYcgco, subsampled, ycgco } from './avif-ycgco-fixtures.ts'
 import { Image } from './image-library.ts'
 
@@ -101,6 +103,67 @@ it('plans grayscale AVIF output according to the selected encoding mode', async 
   }
 })
 
+it('applies the final AVIF encoder after every transform and drops input-only fields', async () => {
+  const raw = Image.fromRaw(Uint8Array.of(20, 40, 60, 80), { width: 2, height: 2, format: 'gray8' })
+  const gray = await Image.open(await raw.pgm().toUint8Array())
+  expect(await gray.metadata()).toMatchObject({ lossless: true, variant: 'P5' })
+  const padded = gray.avif().resize({ width: 3, height: 4, fit: 'contain', background: '#112233' })
+  for (const [output, channels, chromaSubsampling] of [
+    [padded, 3, '420'],
+    [gray.avif({ lossless: 'rgb' }).avif(), 1, '400'],
+    [padded.grayscale(), 1, '400'],
+  ] as const) {
+    const planned = await output.metadata()
+    expect(planned).toMatchObject({ channels, chromaSubsampling, colorSpace: 'srgb' })
+    expect(planned.lossless).toBeUndefined()
+    expect(planned.variant).toBeUndefined()
+    expect(planned.components).toBeUndefined()
+    const reopened = await Image.open(await output.toUint8Array())
+    expect((await reopened.metadata()).chromaSubsampling).toBe(chromaSubsampling)
+  }
+})
+
+it('plans alpha written by filters on an opaque AVIF and only flattens with a background', async () => {
+  const raw = Image.fromRaw(Uint8Array.of(40, 80, 120), { width: 1, height: 1, format: 'rgb8' })
+  const opaque = await Image.open(await raw.avif({ lossless: 'rgb' }).toUint8Array())
+  expect((await opaque.metadata()).hasAlpha).toBe(false)
+  const fade = recomb([
+    [1, 0, 0, 0, 0],
+    [0, 1, 0, 0, 0],
+    [0, 0, 1, 0, 0],
+    [0, 0, 0, 0.5, 0],
+  ])
+  for (const filter of [colorToAlpha(), fade]) {
+    const edited = opaque.filter(filter)
+    const output = edited.avif({ lossless: 'rgb' })
+    expect(await output.metadata()).toMatchObject({ hasAlpha: true, channels: 4 })
+    expect((await explainImage(output)).encoderNegotiation.alphaConversion).toBe('none')
+    const reopened = await Image.open(await output.toUint8Array())
+    expect((await reopened.metadata()).hasAlpha).toBe(true)
+    expect((await reopened.toRaw()).data).toEqual((await edited.toRaw()).data)
+    const flat = edited.avif({ background: '#ffffff' })
+    expect(await flat.metadata()).toMatchObject({ hasAlpha: false, channels: 3 })
+    expect((await explainImage(flat)).encoderNegotiation.alphaConversion).toBe(
+      'composite-over-background',
+    )
+  }
+})
+
+it('rejects incompatible RGB options before publishing an earlier variant', async () => {
+  const input = Image.create({ width: 1, height: 1 })
+  const sink = new Uint8ArraySink()
+  const requests = {
+    first: { width: 1, format: 'avif', sink },
+    second: { width: 1, format: 'avif', options: { lossless: 'rgb', quality: 90 } },
+  } as const
+  const limits = { maxBatchBytes: 1 }
+  await expect(explainVariants(input, requests, limits)).rejects.toMatchObject({
+    code: 'INVALID_INPUT',
+  })
+  await expect(variants(input, requests, limits)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  expect(sink.toUint8Array()).toHaveLength(0)
+})
+
 it.each([
   [1, 1],
   [7, 5],
@@ -193,9 +256,17 @@ it('encodes RGB and grayscale, and rejects lossy or flattening options in RGB mo
       { alpha: 80 },
       { effort: 1 },
       { background: '#ffffff' },
-    ] as const)
-      await expect(image.avif({ lossless: 'rgb', ...option }).toUint8Array()).rejects.toThrow(
-        /Pixel-lossless/,
-      )
+    ] as const) {
+      const options = { lossless: 'rgb', ...option } as const
+      expect(() => image.avif(options)).toThrow(/Pixel-lossless/)
+      await expect(
+        createAvifEncoder(new Uint8ArraySink(), {
+          width: 1,
+          height: 1,
+          pixelFormat: format,
+          options,
+        }),
+      ).rejects.toThrow(/Pixel-lossless/)
+    }
   }
 })

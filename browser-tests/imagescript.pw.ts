@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
 import { monochromeYcgco, ycgco } from '../tests/avif-ycgco-fixtures.ts'
@@ -10,6 +11,7 @@ declare const ico: typeof import('../src/codec-entries/ico.ts')
 declare const jpegxl: typeof import('../src/codec-entries/jpegxl.ts')
 declare const svg: typeof import('../src/svg/index.ts')
 declare const fonts: typeof import('../src/text/index.ts')
+declare const sources: typeof import('../tests/hostile-source.ts')
 
 async function loadBundles(page: Page, entries: [string, string][]) {
   for (const [entry, globalName] of entries) {
@@ -26,6 +28,29 @@ async function loadBundles(page: Page, entries: [string, string][]) {
     await page.addScriptTag({ content })
   }
 }
+
+test('retains AVIF pixels while reading alpha from borrowed browser buffers', async ({ page }) => {
+  await loadBundles(page, [
+    ['src/browser.ts', 'portable'],
+    ['src/codec-entries/avif.ts', 'avif'],
+    ['tests/hostile-source.ts', 'sources'],
+  ])
+  const result = await page.evaluate(async () => {
+    const images = portable.createImageLibrary([avif.avifCodec])
+    const encoded = await images
+      .fromRaw(Uint8Array.of(10, 20, 30, 40), { width: 1, height: 1, format: 'rgba8' })
+      .avif({ lossless: 'rgb' })
+      .toUint8Array()
+    if (!avif.avifCodec.createDecoder) throw new Error('AVIF decoder unavailable')
+    const decoder = await avif.avifCodec.createDecoder(
+      new sources.HostileSource(encoded),
+      portable.defaultImageLimits,
+    )
+    for await (const block of decoder.decode()) return [...block.data.subarray(0, 4)]
+    return []
+  })
+  expect(result).toEqual([10, 20, 30, 40])
+})
 
 test('preserves RGB, YCgCo and partial icon alpha in browser codecs', async ({ page }) => {
   await loadBundles(page, [
@@ -104,6 +129,44 @@ test('respects the intensity target when decoding sRGB XYB JPEG XL', async ({ pa
   const expected = [72, 143, 213, 173]
   for (const [i, sample] of decoded.data.entries())
     expect(Math.abs(sample - Number(expected[i % 4]))).toBeLessThanOrEqual(i % 4 === 3 ? 0 : 1)
+})
+
+test('keeps gray levels when encoding Display P3 as 1000-nit JPEG XL grayscale', async ({
+  page,
+}) => {
+  await loadBundles(page, [
+    ['src/browser.ts', 'portable'],
+    ['src/codec-entries/jpegxl.ts', 'jpegxl'],
+  ])
+  const input = await readFile('tests/fixtures/jpegxl/m4-color/p3-8.jxl')
+  const result = await page.evaluate(async (bytes) => {
+    const images = portable.createImageLibrary([jpegxl.jpegxlCodec])
+    const gray = (await images.open(Uint8Array.from(bytes))).grayscale()
+    const expected = await gray.toRaw()
+    const output = await gray
+      .jpegxl({
+        mode: 'lossy',
+        effort: 1,
+        distance: 0.25,
+        toneMapping: {
+          intensityTarget: 1000,
+          minNits: 0,
+          relativeToMaxDisplay: false,
+          linearBelow: 0,
+        },
+      })
+      .toUint8Array()
+    const decoded = await (await images.open(output)).toRaw()
+    return {
+      format: decoded.format,
+      actual: Array.from(decoded.data),
+      expected: Array.from(expected.data),
+    }
+  }, Array.from(input))
+  expect(result.format).toBe('gray8')
+  expect(result.actual).toHaveLength(result.expected.length)
+  for (const [i, sample] of result.expected.entries())
+    expect(Math.abs(Number(result.actual[i]) - sample)).toBeLessThanOrEqual(1)
 })
 
 test('renders a fallback glyph inside an SVG clip', async ({ page }) => {

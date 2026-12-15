@@ -66,7 +66,7 @@ await badge.png().toFile('badge.png')`,
         name: 'filter',
         type: 'ImageFilter',
         description:
-          'Use adjust, tint, vibrance, threshold, recomb, sepia, median, convolve, dilate, erode, orderedDither, grain or noise. Pass the result of calling the helper.',
+          'Use adjust, tint, vibrance, threshold, recomb, sepia, invertLightness, invertValue, recolor, colorToAlpha, median, convolve, dilate, erode, orderedDither, grain or noise. Pass the result of calling the helper.',
       },
     ],
     returns: 'A new Image. Each render gets its own working buffers.',
@@ -80,9 +80,9 @@ await photo.autoOrient()
     expected:
       'clean.jpg is at most 320 pixels wide. A 3 × 3 median filter removes isolated specks before the contrast adjustment.',
     pitfall:
-      'Use full-range 8-bit gray, RGB or straight RGBA. Tint and vibrance require color. Call ensureAlpha before an opacity adjustment on an RGB still.',
+      'Use full-range 8-bit gray, RGB or straight RGBA. Tint, vibrance and recolor require color. On an RGB still, call ensureAlpha before changing opacity or using colorToAlpha. A 3 × 3 recomb matrix preserves alpha. Both 4 × 4 and 4 × 5 matrices require RGBA and can change alpha. A fifth column adds offsets in units of 255.',
     memory:
-      'Point filters need only rows and small lookup tables. Neighborhood filters keep a window of rows. Resize first when the radius should be in output pixels.',
+      'Point filters need only rows and small lookup tables. Passing raw pixels to recolor also copies the paint image once. Neighborhood filters keep a window of rows. Resize first when the radius should be in output pixels.',
     related: ['adjust', 'stats', 'ensure-alpha', 'resize'],
   },
   {
@@ -798,9 +798,10 @@ export const developmentNotes: Readonly<Record<string, string>> = {
     'Use `position: "entropy"` to choose a region with varied brightness. The search runs on an upright preview up to 128 pixels per side. Ties favor the center.',
   composite:
     'Pass an array of 1 to 64 overlays in paint order, for example `image.composite([{ input: logo, left: 0, top: 0 }])`. Use `blend: blendMode("multiply")` from purejsimage/rgba for a color blend. For raw images and drawing layers, `layers` can combine several operations in one pass. Animation renders can cache up to 8 MiB of small clipped encoded overlays, capped by maxDecodedBytes.',
-  text: 'Use `loadBitmapFont` from purejsimage/text for a text BMFont descriptor and decoded pages. Set letterSpacing in pixels. For gradient text, omit color and pass a gradient from purejsimage/drawing. Stroke uses width and color. Shadow uses dx, dy and color.',
+  text: 'Use `loadBitmapFont` from purejsimage/text for a text BMFont descriptor and decoded pages. Use `fontStack([primary, fallback])` to try up to 16 loaded fonts per code point. The first font sets the baseline and line spacing. Set letterSpacing in pixels. For gradient text, omit color and pass a gradient from purejsimage/drawing. Stroke uses width and color. Shadow uses dx, dy and color.',
   'rasterize-svg':
-    'Pass width, height or scale to render at a chosen size. Use local styles, symbols, gradients, dashed strokes, clips, masks and group opacity. Filters support blur, offset and drop shadow. Scripts and external resources remain unsupported.',
+    'Pass one of `width`, `height` or `scale` to choose the output size. Supply `fontStack([primary, fallback])` from purejsimage/text as `font` for labels. Use local styles and references, symbols, gradients, dashed strokes, clips, masks and group opacity. Filters support blur, offset and drop shadow. Scripts and external resources remain unsupported. Group effects, masks and filters can use up to 64 MiB of extra RGBA layers combined. They also count toward `maxDecodedBytes`.',
+  avif: "Use `image.avif({ lossless: 'rgb' })` to preserve exact 8-bit RGB and alpha, including colors under transparent pixels. This mode stores 4:4:4 color. Omit `quality`, `effort`, `alpha` and `background`. Color and alpha use 64-row bands with four preceding rows. The encoder checks the padded image size and keeps the compressed data until it writes the file.",
   'to-buffer':
     'Use `const { data, info } = await image.toBuffer({ resolveWithObject: true })` for encoded bytes, width, height, channels, format, MIME type and size in bytes. This reads the encoded header. Calling toBuffer without options still returns only the bytes.',
   'to-file':

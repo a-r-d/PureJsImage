@@ -3,7 +3,7 @@ import type { WorkBudget } from '../text/outlines.ts'
 import { contours, length, type Matrix, scalar, transform } from './geometry.ts'
 import type { SvgElement } from './markup.ts'
 import type { PathBudget } from './path.ts'
-import { coverage, type SvgClip } from './raster.ts'
+import { coverage, type SvgClip, unionCoverage } from './raster.ts'
 
 export function evenOdd(value: string | undefined, fallback = false): boolean {
   if (value === undefined) return fallback
@@ -22,48 +22,79 @@ export function clipPath(
   vertices: PathBudget,
 ): SvgClip {
   const parent = transform(matrix, node.attrs.get('transform'))
-  const empty = { left: 0, top: 0, width: 0, height: 0, mask: new Uint8Array(0) }
-  let union: SvgClip | undefined
-  for (const shape of node.children) {
+  const shapes = node.children.map((shape) => {
     vertices.closed?.clear()
-    const paths = contours(shape, transform(parent, shape.attrs.get('transform')), vertices)
-    const area = coverage(
-      paths,
-      width,
-      height,
-      budget,
-      true,
-      evenOdd(shape.attrs.get('clip-rule') ?? node.attrs.get('clip-rule')),
-    )
-    if (!area) continue
-    if (node.children.length === 1) return area
-    if (!union) {
-      budget.spend(width * height)
-      union = { left: 0, top: 0, width, height, mask: new Uint8Array(width * height) }
+    return {
+      contours: contours(shape, transform(parent, shape.attrs.get('transform')), vertices),
+      evenOdd: evenOdd(shape.attrs.get('clip-rule') ?? node.attrs.get('clip-rule')),
     }
-    for (let y = 0; y < area.height; y++) {
-      let dst = (area.top + y) * width + area.left
-      let src = y * area.width
-      for (let x = 0; x < area.width; x++, dst++, src++) {
-        const a = Number(area.mask[src])
-        union.mask[dst] = a + Math.round(((255 - a) * Number(union.mask[dst])) / 255)
-      }
+  })
+  return (
+    unionCoverage(shapes, width, height, budget) ?? {
+      left: 0,
+      top: 0,
+      width: 0,
+      height: 0,
+      mask: new Uint8Array(0),
     }
-  }
-  return union ?? empty
+  )
 }
 
 export function clipLayer(data: Uint8Array, width: number, clip: SvgClip, budget: WorkBudget) {
   budget.spend(data.length / 4)
-  data.fill(0, 0, 4 * width * clip.top)
-  data.fill(0, 4 * width * (clip.top + clip.height))
-  for (let y = 0; y < clip.height; y++) {
-    const row = 4 * width * (clip.top + y)
-    const start = row + 4 * clip.left
+  // A filter surface can start inside or outside a symbol's viewport.
+  const left = Math.max(0, clip.left)
+  const top = Math.max(0, clip.top)
+  const right = Math.min(width, clip.left + clip.width)
+  const bottom = Math.min(data.length / (4 * width), clip.top + clip.height)
+  if (left >= right || top >= bottom) {
+    data.fill(0)
+    return
+  }
+  data.fill(0, 0, 4 * width * top)
+  data.fill(0, 4 * width * bottom)
+  for (let y = top; y < bottom; y++) {
+    const row = 4 * width * y
+    const start = row + 4 * left
     data.fill(0, row, start)
-    data.fill(0, start + clip.width * 4, row + width * 4)
-    for (let x = 0, j = start + 3; x < clip.width; x++, j += 4)
-      data[j] = Math.round((Number(data[j]) * Number(clip.mask[y * clip.width + x])) / 255)
+    data.fill(0, row + right * 4, row + width * 4)
+    const src = (y - clip.top) * clip.width - clip.left
+    for (let x = left, j = start + 3; x < right; x++, j += 4)
+      data[j] = Math.round((Number(data[j]) * Number(clip.mask[src + x])) / 255)
+  }
+}
+
+// Object bounding boxes exclude stroke, filters, and clipping. Accumulate the
+// existing contours in the masked element's user space, even for descendants
+// painted into a translated symbol or filter surface.
+export class MaskBounds {
+  readonly matrix: Matrix
+  left = Infinity
+  top = Infinity
+  right = -Infinity
+  bottom = -Infinity
+
+  constructor([a, b, c, d, e, f]: Matrix, left: number, top: number) {
+    this.matrix = [a, b, c, d, e + left, f + top]
+  }
+
+  include(paths: ReturnType<typeof contours>, left: number, top: number, budget: WorkBudget) {
+    const [a, b, c, d, e, f] = this.matrix
+    const det = a * d - b * c
+    if (!det) return
+    for (const path of paths) {
+      budget.spend(path.length)
+      for (const point of path) {
+        const x = point.x + (left - e),
+          y = point.y + (top - f)
+        const u = (d * x - c * y) / det,
+          v = (a * y - b * x) / det
+        this.left = Math.min(this.left, u)
+        this.top = Math.min(this.top, v)
+        this.right = Math.max(this.right, u)
+        this.bottom = Math.max(this.bottom, v)
+      }
+    }
   }
 }
 
@@ -80,6 +111,7 @@ export function applyMask(
   }: { matrix: Matrix; viewportWidth: number; viewportHeight: number },
   budget: WorkBudget,
   vertices: PathBudget,
+  box: MaskBounds | undefined,
 ) {
   const attrs = node.attrs
   if ((attrs.get('maskContentUnits') ?? 'userSpaceOnUse') !== 'userSpaceOnUse')
@@ -92,8 +124,19 @@ export function applyMask(
     throw unsupportedOperation('Unsupported SVG mask units')
   if (units === 'objectBoundingBox' && ['x', 'y', 'width', 'height'].some((key) => attrs.has(key)))
     throw unsupportedOperation('Specify mask regions in user space')
-  if (units === 'userSpaceOnUse') {
-    const region = new Map<string, string>()
+  const region = new Map<string, string>()
+  if (box) {
+    const w = box.right - box.left,
+      h = box.bottom - box.top
+    if (w <= 0 || h <= 0) {
+      layer.fill(0)
+      return
+    }
+    region.set('x', String(box.left - 0.1 * w))
+    region.set('y', String(box.top - 0.1 * h))
+    region.set('width', String(1.2 * w))
+    region.set('height', String(1.2 * h))
+  } else {
     for (const key of ['x', 'y', 'width', 'height']) {
       const value = attrs.get(key)
       const size = key === 'width' || key === 'height'
@@ -104,14 +147,14 @@ export function applyMask(
       if (size && n < 0) throw invalidInput('Invalid SVG mask region')
       region.set(key, String(n))
     }
-    const paths = contours({ ...node, name: 'rect', attrs: region }, matrix, vertices)
-    const clip = coverage(paths, width, height, budget)
-    if (!clip) {
-      layer.fill(0)
-      return
-    }
-    clipLayer(mask, width, clip, budget)
   }
+  const paths = contours({ ...node, name: 'rect', attrs: region }, matrix, vertices)
+  const clip = coverage(paths, width, height, budget)
+  if (!clip) {
+    layer.fill(0)
+    return
+  }
+  clipLayer(mask, width, clip, budget)
   budget.spend(width * height)
   if (mode === 'alpha') {
     for (let i = 3; i < layer.length; i += 4)

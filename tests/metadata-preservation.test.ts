@@ -10,6 +10,7 @@ import { webpCodec } from '../src/codecs/webp.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
+import { HostileSource } from './hostile-source.ts'
 import { channelSwappingRgbProfile } from './icc-fixtures.ts'
 import { Image } from './image-library.ts'
 
@@ -145,6 +146,9 @@ describe('metadata preservation', () => {
     const expected = { colorSpace: 'icc', colorProfile: { kind: 'icc' } }
     expect(await tagged.metadata()).toMatchObject(expected)
     expect(await preserved.metadata()).toMatchObject(expected)
+    const late = tagged.avif({ lossless: 'rgb' }).keepIcc()
+    expect(await late.metadata()).toMatchObject(expected)
+    expect(await late.toUint8Array()).toEqual(await preserved.toUint8Array())
     const reopened = await Image.open(await preserved.toUint8Array())
     expect(await reopened.metadata()).toMatchObject(expected)
 
@@ -174,6 +178,9 @@ describe('metadata preservation', () => {
     )
     expect(preservedMetadata?.exif).toEqual(input.exif)
     expect(preservedMetadata?.icc).toEqual(input.icc)
+    expect(
+      await avifCodec.preservedMetadata?.(new HostileSource(output), defaultImageLimits),
+    ).toEqual(preservedMetadata)
     await expect((await Image.open(output)).metadata()).resolves.toMatchObject({
       format: 'avif',
       colorProfile: { kind: 'icc' },
