@@ -1,23 +1,26 @@
 <div align="center">
 
-<img src="docs-astro/public/assets/readme/brand-mark.svg" width="72" height="72" alt="PureJsImage height field">
+<h1>
+  <a href="https://purejsimage.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs-astro/public/assets/brand/purejsimage-accent-for-dark-1024.png">
+      <img src="docs-astro/public/assets/brand/purejsimage-accent-for-light-1024.png" width="510" alt="PureJsImage">
+    </picture>
+  </a>
+</h1>
 
-<h1>PureJsImage</h1>
-
-<p><strong>Image processing for Node.js and browsers</strong></p>
-
-<p>Written in TypeScript · No runtime dependencies</p>
+<p><strong>Image processing for Node.js and browsers</strong> · Written in TypeScript</p>
 
 <p>
-  <a href="https://www.npmjs.com/package/purejsimage"><img alt="npm version" src="https://img.shields.io/npm/v/purejsimage?style=for-the-badge&amp;logo=npm&amp;logoColor=white&amp;color=cb3837"></a>
-  <a href="https://github.com/a-r-d/PureJsImage/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/a-r-d/PureJsImage/ci.yml?branch=main&amp;style=for-the-badge&amp;logo=githubactions&amp;logoColor=white&amp;label=CI"></a>
-  <a href="https://github.com/a-r-d/PureJsImage/blob/main/package.json"><img alt="Zero runtime dependencies" src="https://img.shields.io/badge/runtime_dependencies-0-2ea44f?style=for-the-badge"></a>
-  <a href="https://github.com/a-r-d/PureJsImage/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/purejsimage?style=for-the-badge&amp;color=blue"></a>
+  <a href="https://www.npmjs.com/package/purejsimage"><img alt="npm version" src="https://img.shields.io/npm/v/purejsimage?logo=npm&amp;logoColor=white&amp;color=d52677&amp;labelColor=262a3e"></a>
+  <a href="https://github.com/a-r-d/PureJsImage/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/a-r-d/PureJsImage/ci.yml?branch=main&amp;logo=githubactions&amp;logoColor=white&amp;label=CI&amp;labelColor=262a3e"></a>
+  <a href="https://github.com/a-r-d/PureJsImage/blob/main/package.json"><img alt="Zero runtime dependencies" src="https://img.shields.io/badge/runtime_dependencies-0-0866cd?labelColor=262a3e"></a>
+  <a href="https://github.com/a-r-d/PureJsImage/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/purejsimage?color=6b57e8&amp;labelColor=262a3e"></a>
 </p>
 
 <p>
   <a href="https://purejsimage.com/docs/"><strong>Get started</strong></a> ·
-  <a href="https://purejsimage.com/demo/">Try the demo</a> ·
+  <a href="https://purejsimage.com/demo/"><strong>Try the demo</strong></a> ·
   <a href="https://purejsimage.com/docs/api/">API</a> ·
   <a href="https://purejsimage.com/codecs/">Formats</a> ·
   <a href="docs/README.md">Documentation</a> ·

@@ -1,6 +1,7 @@
 ---
 import codeMeta from '../../../codemeta.json' with { type: 'json' }
 import BenchmarkGallery from '../components/BenchmarkGallery.astro'
+import BrandIllustration from '../components/BrandIllustration.astro'
 import FeatureFinder from '../components/FeatureFinder.astro'
 import HubbleGallery from '../components/HubbleGallery.astro'
 import JpegMemoryDiagram from '../components/JpegMemoryDiagram.astro'
@@ -88,24 +89,25 @@ const faqPage = JSON.stringify({
         <div class="home-hero-copy">
           <p class="eyebrow">Free and open source · zero runtime dependencies</p>
           <h1>Image processing in <span>JavaScript.</span></h1>
-          <p class="hero-lede">PureJsImage lets you resize photos, compress uploads and read scientific images in Node.js and browsers. Share your resize code between a web app and a Lambda function without packaging native binaries.</p>
+          <p class="hero-lede">Resize photos, compress uploads and read scientific images in Node.js and browsers. Use the same code in a web app and a Lambda function without shipping native binaries.</p>
           <div class="hero-actions">
             <a class="button" href="demo/">Try the demo <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></a>
             <a class="button secondary" href="/docs/">Get started</a>
           </div>
           <div class="install-pill">
             <span aria-hidden="true">$</span><code id="install-command">npm install purejsimage</code>
-            <button class="copy-inline" type="button" data-copy="install-command" aria-label="Copy install command">⧉</button>
+            <button class="copy-inline" type="button" data-copy="install-command" aria-label="Copy install command">Copy</button>
           </div>
           <p class="switch-links"><a href="#features">Browse tasks</a> · <a href="#memory-model">JPEG memory use</a> · <a href="/docs/agents/">For AI agents</a></p>
-          <p class="hero-comparison">
-            In our <a href="/performance/#common-web-codecs">24 MP JPEG test</a>, PureJsImage running in JavaScript used <strong>{headline.memoryReductionPercent.toFixed(1)}% less peak memory</strong> than <a href="/guides/migrate-from-jimp/">Jimp</a>.
-            The resize took {Math.round(headline.pureJsImageWallMilliseconds)} ms in JavaScript, {Math.round(headline.wasmWallMilliseconds)} ms with optional WASM and {Math.round(headline.sharpWallMilliseconds)} ms with <a href="/guides/migrate-from-sharp/">Sharp</a>.
-          </p>
         </div>
+        <BrandIllustration />
+      </div>
+    </section>
 
+    <section class="container home-examples" aria-label="Image processing examples">
+        <HubbleGallery />
         <div class="hero-code code-window">
-          <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Resize a JPEG</span></div>
+          <div class="window-bar"><img src="/assets/readme/brand-mark.svg" alt="" width="26" height="26" /><span class="window-title">Resize a JPEG</span></div>
           <fieldset class="code-tabset">
             <legend>Choose a runtime</legend>
             <input id="hero-browser" name="hero-runtime" type="radio" checked>
@@ -174,10 +176,11 @@ const faqPage = JSON.stringify({
             </div>
           </fieldset>
         </div>
-      </div>
+        <p class="hero-comparison">
+          In our <a href="/performance/#common-web-codecs">24 MP JPEG test</a>, PureJsImage running in JavaScript used <strong>{headline.memoryReductionPercent.toFixed(1)}% less peak memory</strong> than <a href="/guides/migrate-from-jimp/">Jimp</a>.
+          The resize took {Math.round(headline.pureJsImageWallMilliseconds)} ms in JavaScript, {Math.round(headline.wasmWallMilliseconds)} ms with optional WASM and {Math.round(headline.sharpWallMilliseconds)} ms with <a href="/guides/migrate-from-sharp/">Sharp</a>.
+        </p>
     </section>
-
-    <HubbleGallery />
 
     <FeatureFinder />
 
@@ -321,9 +324,13 @@ const faqPage = JSON.stringify({
 </SiteLayout>
 
 <style is:global>
-  .switch-links { margin:1.2rem 0 0; font-size:.95rem; color:var(--text-soft) }
-  .switch-links a { font-weight:650; white-space:nowrap }
-  .hero-comparison { margin:1.2rem 0 0; padding-top:1rem; border-top:1px solid var(--line); color:var(--text-soft); font-size:.94rem; line-height:1.55 }
+  .switch-links { margin:1.1rem 0 0; font-size:.87rem; color:var(--text-faint) }
+  .switch-links a { font-weight:600; white-space:nowrap; text-decoration:none; margin-inline:.3em }
+  .switch-links a:first-child { margin-left:0 }
+  .switch-links a:hover { text-decoration:underline }
+  .home-examples { display:grid; grid-template-columns:minmax(0,1fr) minmax(480px,1.06fr); align-items:start; gap:2rem 4%; padding-block:2.5rem 3.5rem; border-top:1px solid var(--line) }
+  .hero-comparison { grid-column:1/-1; margin:0; padding-left:1.2rem; border-left:3px solid var(--brand); color:var(--text-soft); font-size:.96rem; line-height:1.65 }
+  .hero-comparison strong { color:var(--text) }
   .hero-comparison a { color:inherit; text-decoration:underline; text-underline-offset:.15em }
   .reading { display:grid; gap:2rem; grid-template-columns:1fr 2fr; padding-block:clamp(2.4rem,5vw,4rem) }
   .reading h2 { max-width:14ch; font-size:clamp(1.8rem,3vw,2.4rem); letter-spacing:-.04em; margin-bottom:1rem }
@@ -333,13 +340,17 @@ const faqPage = JSON.stringify({
   .posts span { display:block; font: .8rem var(--font-mono); color:var(--brand-strong); margin-bottom:.55rem }
   .posts strong { font-size:1.1rem; line-height:1.4; font-weight:650; letter-spacing:-.02em }
   @media (max-width:980px) {
+    .home-examples { grid-template-columns:minmax(0,1fr); max-width:700px }
     .reading { grid-template-columns:1fr }
     .reading h2 { max-width:none }
   }
   @media (max-width:620px) {
     .posts { grid-template-columns:1fr; gap:1rem }
     .posts strong { font-size:1rem }
-    .home-hero .eyebrow { font-size:.66rem; text-wrap:balance }
+    .home-hero .eyebrow { display:block; font-size:.68rem; letter-spacing:.04em; text-wrap:balance }
+    .home-hero .eyebrow::before { display:none }
     .home-hero .hero-lede { font-size:1rem }
+    .home-hero .install-pill { font-size:clamp(.75rem,3.5vw,.875rem); gap:6px }
+    .switch-links { font-size:clamp(.72rem,3.45vw,.87rem) }
   }
 </style>

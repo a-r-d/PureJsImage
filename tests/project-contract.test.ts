@@ -481,7 +481,7 @@ describe('package contract', () => {
 
   it('keeps README images on committed relative paths', () => {
     const readme = readFileSync('README.md', 'utf8')
-    const sources = [...readme.matchAll(/\bsrc="([^"]+)"/gu)].map((match) => match[1] ?? '')
+    const sources = [...readme.matchAll(/\bsrc(?:set)?="([^"]+)"/gu)].map((match) => match[1] ?? '')
     const localImages = sources.filter(
       (source) => source.length > 0 && !/^https?:\/\//u.test(source),
     )
@@ -498,7 +498,11 @@ describe('package contract', () => {
     expect(readme).not.toContain('docs-astro/public/assets/readme/scientific-explorer.jpg')
     expect(readme).toContain('docs-astro/public/assets/readme/web-codec-speed.svg')
     expect(readme).toContain('docs-astro/public/assets/readme/web-codec-memory.svg')
-    expect(readme).toContain('docs-astro/public/assets/readme/brand-mark.svg')
+    for (const theme of ['light', 'dark']) {
+      expect(localImages).toContain(
+        `docs-astro/public/assets/brand/purejsimage-accent-for-${theme}-1024.png`,
+      )
+    }
     const rasterBytes = localImages
       .filter((source) => /\.(?:jpg|jpeg|png|webp|gif)$/iu.test(source))
       .reduce((sum, path) => sum + readFileSync(path).byteLength, 0)

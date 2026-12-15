@@ -72,7 +72,7 @@ const card = twitterCard ?? (og ? 'summary_large_image' : undefined)
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {description && <meta name="description" content={description} />}
     {noindex && <meta name="robots" content="noindex" />}
-    <meta name="theme-color" content="#f6f7f2" />
+    <meta name="theme-color" content="#f8f9fd" />
     {
       og && (
         <>
@@ -97,6 +97,7 @@ const card = twitterCard ?? (og ? 'summary_large_image' : undefined)
     {markdown && <link rel="alternate" type="text/markdown" title={Astro.props.markdownPath ? "Page in Markdown" : "Example in Markdown"} href={markdown} />}
     <link rel="alternate" type="application/rss+xml" title="PureJsImage blog" href={`${assetBase}blog/rss.xml`} />
     <link rel="icon" href={`${assetBase}favicon.svg`} type="image/svg+xml" />
+    <link rel="apple-touch-icon" sizes="180x180" href={`${assetBase}assets/brand/purejsimage-brand-mark-180.png`} />
     <title>{title}</title>
     <script is:inline>
       document.documentElement.dataset.theme =

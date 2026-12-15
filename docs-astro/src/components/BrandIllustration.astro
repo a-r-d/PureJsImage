@@ -1,0 +1,62 @@
+<svg viewBox="-20 0 168 128" aria-hidden="true" class="illustration">
+  <defs>
+    <pattern id="pixel-grid" x="8" y="15" width="28" height="16" patternUnits="userSpaceOnUse">
+      <path d="M0 0 28 16M28 0 0 16" fill="none" stroke="currentColor" stroke-width=".24"/>
+    </pattern>
+    <radialGradient id="fade">
+      <stop offset=".4" stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="plane">
+      <ellipse cx="64" cy="77" rx="115" ry="61" fill="url(#fade)"/>
+    </mask>
+    <path id="tile" d="M0 0 14 8 0 16-14 8Z"/>
+    <path id="spark" d="M0 -2.6V2.6M-2.6 0H2.6" stroke-width=".7" stroke-linecap="round"/>
+    <g id="cube">
+      <path fill="currentColor" d="M0 -4 7 0V8L0 12-7 8V0Z"/>
+      <path fill="#fff" opacity=".38" d="M0 -4 7 0 0 4-7 0Z"/>
+      <path fill="#131150" opacity=".32" d="M0 4 7 0V8L0 12Z"/>
+    </g>
+  </defs>
+  <g mask="url(#plane)">
+    <path d="M-55 12H184V145H-55Z" fill="url(#pixel-grid)" opacity=".45"/>
+    <g opacity=".2">
+      <use href="#tile" x="-6" y="71" fill="#6b57e8"/>
+      <use href="#tile" x="22" y="39" fill="#20e3ef"/>
+      <use href="#tile" x="50" y="103" fill="#6b57e8"/>
+      <use href="#tile" x="106" y="87" fill="#257cff"/>
+      <use href="#tile" x="134" y="55" fill="#ff4a5c"/>
+    </g>
+  </g>
+  <g class="satellites">
+    <use href="#cube" x="6" y="25" color="#16c7cf"/>
+    <use href="#cube" x="126" y="42" color="#7353ff"/>
+    <use href="#cube" x="11" y="97" color="#ff8c32" transform="translate(4 30) scale(.69)"/>
+    <use href="#cube" x="143" y="120" color="#ff4a5c" transform="scale(.8)"/>
+    <use href="#spark" x="40" y="12" stroke="#765fff"/>
+    <use href="#spark" x="109" y="19" stroke="#ff8456"/>
+    <use href="#spark" x="-10" y="59" stroke="#477cff"/>
+    <use href="#spark" x="89" y="113" stroke="#14bba8"/>
+    <circle cx="136" cy="77" r="1.25" fill="#257cff"/>
+    <circle cx="27" cy="110" r="1.4" fill="#9c8dff"/>
+  </g>
+  <use class="field" href="/assets/readme/brand-mark.svg#height-field"/>
+</svg>
+
+<style>
+  .illustration {
+    display:block;
+    width:100%;
+    color:var(--brand);
+    overflow:visible;
+    background:radial-gradient(ellipse closest-side, #6b57e824, transparent);
+  }
+  .field { filter:drop-shadow(0 6px 5px #3521c934) }
+  @media (prefers-reduced-motion:no-preference) {
+    .satellites { transition:transform .45s ease-out }
+    .illustration:hover .satellites { transform:translateY(-3px) }
+  }
+  @media (max-width:720px) {
+    .illustration { width:min(84%, 330px); margin-inline:auto }
+  }
+</style>

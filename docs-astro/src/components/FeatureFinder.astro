@@ -112,7 +112,11 @@ const initialCount = 6
   button[aria-pressed=true] { background:var(--brand-soft); color:var(--brand-strong) }
   .tasks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 2.5rem }
   .tasks a { color:var(--text); font-size:.98rem; line-height:1.4; font-weight:600; min-height:4.5rem; padding-block:1rem; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:.8rem; text-decoration:none }
-  .tasks svg:first-child { color:var(--brand-strong) }
+  [data-topic="Photos"] { --topic:var(--ocean) }
+  [data-topic="Uploads"] { --topic:var(--mint) }
+  [data-topic="Pixels"] { --topic:var(--coral) }
+  [data-topic="Migration"] { --topic:var(--orange) }
+  .tasks svg:first-child { color:var(--topic,var(--brand-strong)); width:2.2rem; height:2.2rem; padding:.48rem; border-radius:10px; background:color-mix(in srgb,currentColor 10%,transparent) }
   .tasks svg:last-child { margin-left:auto; color:var(--text-faint); width:1rem }
   .tasks a:hover,.tasks a:hover svg { color:var(--brand-strong); border-color:currentColor }
   .finder-footer { margin-top:1.5rem; gap:.6rem 1.5rem; font-size:.9rem; font-weight:600 }

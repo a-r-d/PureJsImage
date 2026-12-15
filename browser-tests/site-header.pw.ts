@@ -27,6 +27,38 @@ const boxInsideViewport = async (page: Page, selector: string, width: number) =>
   expect(box.x + box.width, selector).toBeLessThanOrEqual(width + 1)
 }
 
+test('links the homepage to downloadable brand assets in both themes', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/homepage.html')
+  await expect(page.locator('.home-hero .field')).toBeVisible()
+  await noHorizontalOverflow(page)
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Brand assets' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Brand assets')
+  await noHorizontalOverflow(page)
+  const downloads = page.locator('main a[download]')
+  await expect(downloads).toHaveCount(36)
+  for (const href of await downloads.evaluateAll((links) =>
+    links.map((link) => link.getAttribute('href')),
+  )) {
+    if (!href) throw new Error('Missing brand asset URL')
+    const response = await page.request.get(href)
+    expect(response.ok(), href).toBe(true)
+    if (href.endsWith('.zip')) {
+      expect((await response.body()).subarray(0, 4)).toEqual(Buffer.from([80, 75, 3, 4]))
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.locator('[data-theme-toggle]').click()
+  await noHorizontalOverflow(page)
+  for (const background of ['light', 'dark']) {
+    const logo = page.getByRole('img', {
+      name: `PureJsImage accent logo for ${background} backgrounds`,
+    })
+    await logo.scrollIntoViewIfNeeded()
+    await expect(logo).toHaveJSProperty('naturalWidth', 1024)
+  }
+})
+
 test('keeps a one-line desktop header with the grouped navigation', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/guides/')

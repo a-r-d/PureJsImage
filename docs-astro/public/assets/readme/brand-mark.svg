@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img">
   <title>PureJsImage height field</title>
   <rect width="128" height="128" rx="28" fill="#171f25"/>
-  <g stroke-width=".6" stroke-linejoin="round">
+  <g id="height-field" stroke-width=".6" stroke-linejoin="round">
     <path fill="#4932c2" stroke="#4932c2" d="M50 44l14 8v11l-14-8Z"/>
     <path fill="#291c83" stroke="#291c83" d="M78 44l-14 8v11l14-8Z"/>
     <path fill="#8270ff" stroke="#8270ff" d="M64 36l14 8-14 8-14-8Z"/>

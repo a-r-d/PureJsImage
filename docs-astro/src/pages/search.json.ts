@@ -14,6 +14,11 @@ export const prerender = true
 export function GET(): Response {
   const entries: { title: string; href: string; keywords: string; markdown?: string }[] = [
     {
+      title: 'Brand assets',
+      href: '/brand/',
+      keywords: 'PureJsImage logo logos icon wordmark PNG SVG download',
+    },
+    {
       title: 'Make your first thumbnail',
       href: '/guides/#install',
       keywords: 'getting started install npm Node.js',

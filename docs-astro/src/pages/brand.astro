@@ -1,0 +1,86 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro'
+
+const sizes = [32, 48, 64, 128, 180, 192, 256, 512, 1024, 2048]
+const layouts = ['Accent', 'Horizontal', 'Compact', 'Stacked']
+const logo = (layout: string, background: string, width: number) =>
+  `/assets/brand/purejsimage-${layout.toLowerCase()}-for-${background}-${width}.png`
+---
+
+<SiteLayout
+  title="PureJsImage logos and brand assets"
+  description="Download the PureJsImage icon as SVG or PNG and four logo layouts for light and dark backgrounds."
+  canonical="https://purejsimage.com/brand/"
+>
+  <main id="main" class="container">
+    <div class="intro">
+      <div>
+        <h1>Brand assets</h1>
+        <p>Download the PureJsImage icon and logos with transparent backgrounds.</p>
+      </div>
+      <a class="button" href="/purejsimage-logos.zip" download>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
+        Download all (ZIP)
+      </a>
+    </div>
+    <section class="icon" aria-labelledby="icon-title">
+      <img src="/assets/readme/brand-mark.svg" width="132" height="132" alt="PureJsImage icon" />
+      <div>
+        <h2 id="icon-title">App icon</h2>
+        <p>Choose the original SVG or a square PNG by width in pixels.</p>
+        <div class="downloads">
+          <a href="/assets/readme/brand-mark.svg" download="purejsimage.svg">SVG</a>
+          {sizes.map(size => <a href={`/assets/brand/purejsimage-brand-mark-${size}.png`} download aria-label={`Icon, ${size} pixel PNG`}>{size}</a>)}
+        </div>
+      </div>
+    </section>
+    {layouts.map(layout => (
+      <section aria-label={layout}>
+        <h2>{layout}</h2>
+        <div class="pair">
+          {['light', 'dark'].map(background => (
+            <div>
+              <div class:list={['sample', background]}>
+                <img loading="lazy" src={logo(layout, background, 1024)} alt={`PureJsImage ${layout.toLowerCase()} logo for ${background} backgrounds`} />
+              </div>
+              <div class="caption">
+                <strong>For {background} backgrounds</strong>
+                <div class="downloads">
+                  {[512, 1024, 2048].map(width => (
+                    <a href={logo(layout, background, width)} download aria-label={`${layout} for ${background} backgrounds, ${width} pixel PNG`}>{width} px</a>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    ))}
+  </main>
+</SiteLayout>
+
+<style>
+  main { padding-block:clamp(2rem,5vw,4rem); }
+  .intro,.caption,.downloads,.icon { display:flex; flex-wrap:wrap; gap:1rem; align-items:center }
+  .intro,.caption { justify-content:space-between }
+  p { margin:.65rem 0 0; color:var(--text-soft) }
+  .button { background:#5942d9 }
+  .icon { background:var(--surface); padding:clamp(1.25rem,4vw,2.5rem); border:1px solid var(--line); border-radius:var(--radius); gap:2rem }
+  .icon > div { flex:1 1 24rem }
+  .icon .downloads { margin-top:1rem }
+  section { margin-top:2.5rem }
+  .pair { margin-top:1rem; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.5rem }
+  .sample { display:grid; place-items:center; height:clamp(200px,21vw,270px); border-radius:var(--radius); border:1px solid var(--line) }
+  .light { background:white }
+  .dark { background:#0e1120 }
+  .sample img { width:80%; height:74%; object-fit:contain; min-width:0; min-height:0 }
+  .caption { margin-top:.8rem; font-size:.9rem; gap:.5rem }
+  .downloads { gap:.45rem }
+  .downloads a { padding:.4rem .7rem; background:var(--brand-soft); border-radius:.5rem; font-size:.84rem; font-weight:650; text-decoration:none }
+  .downloads a:is(:hover,:focus-visible) { text-decoration:underline }
+  @media(max-width:800px) {
+    .pair { grid-template-columns:1fr }
+    .icon { gap:1rem }
+    .icon img { width:88px; height:auto }
+  }
+</style>
