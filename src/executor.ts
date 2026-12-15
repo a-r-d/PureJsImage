@@ -152,20 +152,9 @@ export const selectDecodeScaleDenominator = (
   return 1
 }
 
-export const orientationValue = (value: number | undefined): ExifOrientation => {
-  if (
-    value === 2 ||
-    value === 3 ||
-    value === 4 ||
-    value === 5 ||
-    value === 6 ||
-    value === 7 ||
-    value === 8
-  ) {
-    return value
-  }
-  return 1
-}
+const orientations = [1, 2, 3, 4, 5, 6, 7, 8] as const
+export const orientationValue = (value: number | undefined): ExifOrientation =>
+  orientations.find((orientation) => orientation === value) ?? 1
 
 export const planOutput = (
   width: number,
@@ -220,7 +209,7 @@ export const planOutput = (
   }
 
   moveResizesBeforeOrientation(stages, sourceOrientation)
-  return { format, options, decoderRegion, stages, ...(window === undefined ? {} : { window }) }
+  return { format, options, decoderRegion, stages, ...(window && { window }) }
 }
 
 // Progressive JPEG chooses its coefficient storage while opening the decoder.
@@ -278,14 +267,7 @@ export const prepareDecode = (
       const decoderRegion =
         containingAlignedRegion(output.decoderRegion, width, height, scaleDenominator) ??
         output.decoderRegion
-      return {
-        output,
-        decoderRegion,
-        scaleDenominator,
-        regionDecode,
-        fallback,
-        pushedCrop: cropped && regionDecode,
-      }
+      return { output, decoderRegion, scaleDenominator, regionDecode, fallback, cropped }
     },
   }
 }
@@ -547,7 +529,12 @@ const notForAnimation = new Set([
 const unavailableCodecOperation = (format: string, operation: string) =>
   unsupportedOperation(`${format} ${operation} is not implemented`)
 
-const readOrientation = async (context: ExecutionContext, signal?: AbortSignal) => {
+export const readOrientation = async (
+  context: ExecutionContext,
+  operations: readonly PipelineOperation[],
+  signal?: AbortSignal,
+): Promise<ExifOrientation> => {
+  if (!operations.some((operation) => operation.type === 'autoOrient')) return 1
   const selection = metadataSelection(context, signal)
   const metadata = await context.codec.metadata(context.source, context.limits, selection)
   return orientationValue(metadata.orientation)
@@ -585,9 +572,7 @@ const executeAnimatedPipeline = async (
       decoder = context.animation.apply(decoder)
     }
     if (decoder.isStill) return false
-    const sourceOrientation = operations.some((operation) => operation.type === 'autoOrient')
-      ? await readOrientation(context, signal)
-      : 1
+    const sourceOrientation = await readOrientation(context, operations, signal)
     const output = planOutput(
       decoder.width,
       decoder.height,
@@ -750,9 +735,8 @@ export const executePipeline = async (
     if (!context.codec.createDecoder) {
       throw unavailableCodecOperation(context.codec.format, 'decoding')
     }
-    const needsOrientation = operations.some((operation) => operation.type === 'autoOrient')
     const { exif, icc } = await readPreserved(context, operations, signal)
-    const sourceOrientation = needsOrientation ? await readOrientation(context, signal) : 1
+    const sourceOrientation = await readOrientation(context, operations, signal)
     evidence?.operation({ operationId: 'decoder-open', phase: 'start' })
     const planning = prepareDecode(context.codec.format, operations, sourceOrientation)
     const decoder = await context.codec.createDecoder(context.source, context.limits, {
@@ -798,19 +782,13 @@ export const executePipeline = async (
       width,
       height,
       pixelFormat,
-      ...(colorSemantics === undefined ? {} : { colorSemantics }),
-      operations: [...(output.window === undefined ? [] : [output.window]), ...output.stages],
+      colorSemantics,
+      operations: output.window ? [output.window, ...output.stages] : output.stages,
       requireExplicitConversion: context.codec.format === 'jpegxl',
-      ...(decoder.execution ? { decoderExecution: decoder.execution } : {}),
+      decoderExecution: decoder.execution,
       encoderFormat: raw ? 'raw' : output.format,
-      ...(raw
-        ? { encoderPixelFormats: rawFormats }
-        : outputCodec?.encoderPixelFormats === undefined
-          ? {}
-          : { encoderPixelFormats: outputCodec.encoderPixelFormats }),
-      ...(outputCodec?.acceptsColorSemantics === undefined
-        ? {}
-        : { encoderAcceptsColorSemantics: outputCodec.acceptsColorSemantics }),
+      encoderPixelFormats: raw ? rawFormats : outputCodec?.encoderPixelFormats,
+      encoderAcceptsColorSemantics: outputCodec?.acceptsColorSemantics,
       sourceOrientation,
     })
     const encoderOptions =

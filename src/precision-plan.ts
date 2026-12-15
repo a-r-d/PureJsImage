@@ -136,11 +136,11 @@ export const describePrecisionExecution = (options: {
   readonly width: number
   readonly height: number
   readonly pixelFormat: PixelFormat
-  readonly colorSemantics?: PixelColorSemantics
+  readonly colorSemantics?: PixelColorSemantics | undefined
   readonly operations: readonly PipelineOperation[]
   readonly encoderFormat: string
-  readonly encoderPixelFormats?: readonly PixelFormat[]
-  readonly encoderAcceptsColorSemantics?: (semantics: PixelColorSemantics) => boolean
+  readonly encoderPixelFormats?: ImageCodec['encoderPixelFormats']
+  readonly encoderAcceptsColorSemantics?: ImageCodec['acceptsColorSemantics']
   readonly decoderExecution?: ImageDecoder['execution']
   readonly requireExplicitConversion?: boolean
   readonly sourceOrientation?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8

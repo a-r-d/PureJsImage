@@ -431,8 +431,8 @@ describe('FITS scientific image arrays', () => {
     for await (const block of dataset.readPlane({
       displayAxes: ['x', 'y'],
       fixedIndices: [
-        { axisId: 'axis-3', index: 1 },
         { axisId: 'axis-4', index: 1 },
+        { axisId: 'axis-3', index: 0 },
       ],
     })) {
       blocks.push(block)
@@ -440,13 +440,13 @@ describe('FITS scientific image arrays', () => {
     const block = blocks[0]
     if (block === undefined) throw new Error('FITS scientific block is missing')
     const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
-    expect([0, 2, 4, 6].map((offset) => view.getInt16(offset, false))).toEqual([12, 13, 14, 15])
+    expect([0, 2, 4, 6].map((offset) => view.getInt16(offset, false))).toEqual([8, 9, 10, 11])
 
     const direct = await openFits(bytes)
     await expect(direct.openImage(0)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
   })
 
-  const wavelengthCube = async (matrix: Record<string, number>) => {
+  const wavelengthCube = async (matrix: Record<string, number | string>) => {
     const bytes = await encodeFitsCompressed({
       compression: 'RICE_1',
       dimensions: [1, 1, 3],
@@ -489,6 +489,24 @@ describe('FITS scientific image arrays', () => {
       expect(dataset.descriptor.axes[2]?.coordinates).toEqual({ type: 'index' })
       expect(dataset.descriptor.axes[2]?.calibration).toBeUndefined()
       expect(() => nearestSpectralChannel(dataset, 530, 'axis-3')).toThrow(/calibration/)
+    }
+  })
+
+  it('does not fall back to CDELT for invalid or unsupported WCS', async () => {
+    for (const cards of [
+      { PC003003: -1 },
+      { PC03_3: -1 },
+      { PC3_3: 0 },
+      { PC3_3: 'unknown' },
+      { PC3_3: -1, CD3_3: 10 },
+      { CD1_1: 1, CD2_2: 1 },
+      { WCSAXES: 2 },
+      { CTYPE3: 'WAVE-LOG' },
+      { CROTA3: 10 },
+    ] as const) {
+      const dataset = await wavelengthCube(cards)
+      expect(dataset.descriptor.axes[2]?.coordinates).toEqual({ type: 'index' })
+      expect(dataset.descriptor.axes[2]?.calibration).toBeUndefined()
     }
   })
 

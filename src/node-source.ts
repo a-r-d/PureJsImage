@@ -10,6 +10,7 @@ import {
   type ImageSource,
   type ImageSourceReadOptions,
   type ImageInput as PortableImageInput,
+  readLength,
   sourceSessionEnd,
   sourceSessionStart,
   stableSourceBuffers,
@@ -18,14 +19,6 @@ import type { LocalFileSourceIdentity } from './source-identity-contract.ts'
 import { imageSourceIdentity } from './source-identity-contract.ts'
 
 export type ImageInput = PortableImageInput | string
-
-const availableLength = (size: number, offset: number, length: number): number => {
-  if (!Number.isSafeInteger(offset) || offset < 0)
-    throw invalidInput('Read offset must be non-negative')
-  if (!Number.isSafeInteger(length) || length < 0)
-    throw invalidInput('Read length must be non-negative')
-  return offset >= size ? 0 : Math.min(length, size - offset)
-}
 
 // Track only actual Node file handles. Custom source identities can be supplied
 // by callers and are not proof that a source is backed by a local file.
@@ -75,7 +68,7 @@ export class FileSource implements ImageSource {
     options: Readonly<ImageSourceReadOptions> = {},
   ): Promise<Uint8Array<ArrayBuffer>> {
     throwIfAborted(options.signal)
-    const available = availableLength(this.size, offset, length)
+    const available = readLength(this.size, offset, length)
     if (available === 0) return new Uint8Array()
     const shared = this.#sessions > 0
     const file = await (shared ? this.#sharedHandle() : this.#openHandle())

@@ -95,7 +95,7 @@ interface BufferedRegion {
   readonly start: number
 }
 
-const readLength = (size: number, offset: number, length: number): number => {
+export const readLength = (size: number, offset: number, length: number): number => {
   if (!Number.isSafeInteger(offset) || offset < 0)
     throw invalidInput('Read offset must be non-negative')
   if (!Number.isSafeInteger(length) || length < 0)

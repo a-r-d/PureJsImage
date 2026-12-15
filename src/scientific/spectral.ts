@@ -345,60 +345,41 @@ export async function renderSpectralComposite(
   dataset: MultidimensionalRasterDataset | ScientificDataset,
   options: Readonly<LegacySpectralCompositeRenderOptions | SpectralCompositeRenderOptions>,
 ): Promise<SpectralCompositeRenderResult> {
+  let select: (wavelength: number) => SpectralChannelSelection
+  let renderBand: (
+    channel: number,
+  ) => Promise<ScientificRenderedPlane | LegacyScientificRenderedPlane>
   if (isScientificDataset(dataset)) {
     if (!('spectralAxis' in options)) {
       throw invalidInput('Labeled spectral composite requires an explicit spectralAxis')
     }
-    const red = nearestSpectralChannel(dataset, options.red, options.spectralAxis)
-    const green = nearestSpectralChannel(dataset, options.green, options.spectralAxis)
-    const blue = nearestSpectralChannel(dataset, options.blue, options.spectralAxis)
     const { red: _red, green: _green, blue: _blue, spectralAxis, plane, ...renderOptions } = options
-    const renderBand = (channel: number) =>
+    select = (wavelength) => nearestSpectralChannel(dataset, wavelength, spectralAxis)
+    renderBand = (channel) =>
       renderScientificPlane(dataset, {
         ...renderOptions,
         palette: 'grayscale',
         plane: withScientificAxisIndex(plane, spectralAxis, channel),
       })
-    const redImage = await renderBand(red.channel)
-    const greenImage = await renderBand(green.channel)
-    const blueImage = await renderBand(blue.channel)
-    return Object.freeze({
-      red,
-      green,
-      blue,
-      width: redImage.width,
-      height: redImage.height,
-      x: redImage.x,
-      y: redImage.y,
-      ranges: Object.freeze([redImage.range, greenImage.range, blueImage.range] as const),
-      pixels: {
-        [Symbol.asyncIterator]: () =>
-          compositePixels(redImage.pixels, greenImage.pixels, blueImage.pixels),
-      },
-    })
+  } else {
+    if ('spectralAxis' in options) {
+      throw invalidInput('Fixed-axis spectral composite does not accept spectralAxis')
+    }
+    const { red: _red, green: _green, blue: _blue, z = 0, t = 0, ...renderOptions } = options
+    select = (wavelength) => nearestSpectralChannel(dataset, wavelength)
+    renderBand = (channel) =>
+      renderScientificPlane(dataset, {
+        ...renderOptions,
+        palette: 'grayscale',
+        plane: { z, c: channel, t },
+      })
   }
-  if ('spectralAxis' in options) {
-    throw invalidInput('Fixed-axis spectral composite does not accept spectralAxis')
-  }
-  const red = nearestSpectralChannel(dataset, options.red)
-  const green = nearestSpectralChannel(dataset, options.green)
-  const blue = nearestSpectralChannel(dataset, options.blue)
-  const { red: _red, green: _green, blue: _blue, z = 0, t = 0, ...renderOptions } = options
-  const redImage = await renderScientificPlane(dataset, {
-    ...renderOptions,
-    palette: 'grayscale',
-    plane: { z, c: red.channel, t },
-  })
-  const greenImage = await renderScientificPlane(dataset, {
-    ...renderOptions,
-    palette: 'grayscale',
-    plane: { z, c: green.channel, t },
-  })
-  const blueImage = await renderScientificPlane(dataset, {
-    ...renderOptions,
-    palette: 'grayscale',
-    plane: { z, c: blue.channel, t },
-  })
+  const red = select(options.red)
+  const green = select(options.green)
+  const blue = select(options.blue)
+  const redImage = await renderBand(red.channel)
+  const greenImage = await renderBand(green.channel)
+  const blueImage = await renderBand(blue.channel)
   return Object.freeze({
     red,
     green,
