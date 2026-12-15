@@ -1,3 +1,19 @@
+<p align="center">
+  <a href="https://purejsimage.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://purejsimage.com/assets/brand/purejsimage-accent-for-dark-512.png">
+      <img src="https://purejsimage.com/assets/brand/purejsimage-accent-for-light-512.png" width="280" alt="PureJsImage">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://purejsimage.com/">Website</a> ·
+  <a href="https://purejsimage.com/integrations/jimp-webp/"><strong>Package guide</strong></a> ·
+  <a href="https://purejsimage.com/docs/">Docs</a> ·
+  <a href="https://github.com/a-r-d/PureJsImage/tree/main/packages/jimp-webp">Source</a>
+</p>
+
 # Read and write WebP in Jimp
 
 Import `Jimp` from `@purejsimage/jimp-webp` to add still WebP with transparency to Jimp's built-in formats and editing methods.
@@ -100,7 +116,3 @@ Catch errors from `read`, `write` and `getBuffer`. Reject malformed files and an
 The plugin is an ES module for Jimp `^1.7.0` or `^2.3.0`. It installs PureJsImage `^0.24.0` automatically. npm installs the `@jimp/core` peer. For Jimp 1.7, install `@jimp/core@1.7.0` alongside `jimp@1.7.0` to avoid a second version. If your package manager skips peers, install `@jimp/core` at the same version as `jimp`.
 
 For TypeScript, install `@types/node` as a development dependency. Jimp 1.7 also needs `@types/pngjs`.
-
-[Package source and tests](https://github.com/a-r-d/PureJsImage/tree/main/packages/jimp-webp)
-· [Documentation](https://purejsimage.com/integrations/jimp-webp/)
-· MIT license

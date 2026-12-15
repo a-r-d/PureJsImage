@@ -1,6 +1,22 @@
+<p align="center">
+  <a href="https://purejsimage.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://purejsimage.com/assets/brand/purejsimage-accent-for-dark-512.png">
+      <img src="https://purejsimage.com/assets/brand/purejsimage-accent-for-light-512.png" width="280" alt="PureJsImage">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://purejsimage.com/">Website</a> ·
+  <a href="https://purejsimage.com/integrations/express/"><strong>Package guide</strong></a> ·
+  <a href="https://purejsimage.com/docs/">Docs</a> ·
+  <a href="https://github.com/a-r-d/PureJsImage/tree/main/packages/express">Source</a>
+</p>
+
 # Validate, resize and compress image uploads in Express
 
-Use `@purejsimage/express` to validate JPEG, PNG and WebP uploads, send a resized image back to the caller or pass it to your storage handler.
+Use `@purejsimage/express` to check a JPEG, PNG or WebP upload and return a WebP that fits inside 1600 × 1600 pixels. Smaller images keep their size. You can also pass the result to your storage handler.
 
 ## Installation
 
@@ -152,4 +168,4 @@ Use Node.js 22 or newer, Express 5.3.x or a compatible later 5.x, and PureJsImag
 
 Keep [Multer](https://expressjs.com/en/resources/middleware/multer/) for multipart parsing. This middleware can follow `upload.single()` without replacing your storage logic. If you need a Sharp storage engine, see [sharp-multer](https://www.npmjs.com/package/sharp-multer). For signed transformations of stored images, see [express-sharp](https://www.npmjs.com/package/express-sharp). For a framework-independent endpoint, see the [JPEG example](https://github.com/a-r-d/PureJsImage/tree/main/examples/image-endpoints).
 
-[Source and tests](https://github.com/a-r-d/PureJsImage/tree/main/packages/express) · [Express middleware guide](https://expressjs.com/en/guide/writing-middleware/) · [MIT license](https://github.com/a-r-d/PureJsImage/blob/main/LICENSE)
+[Express middleware guide](https://expressjs.com/en/guide/writing-middleware/) · [MIT license](https://github.com/a-r-d/PureJsImage/blob/main/LICENSE)

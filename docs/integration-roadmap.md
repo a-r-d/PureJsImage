@@ -1,16 +1,14 @@
 # Which PureJsImage integration should come next?
 
-**Build `@purejsimage/webpack` next.** A team can set a maximum JPEG size,
-keep the layout dimensions and fail a build if the photo cannot fit at the
-minimum quality. The [webpack example](../examples/webpack-jpeg-budget/)
-fits a 231,879-byte sample under 150,000 bytes and fails at 100,000.
-Its [cache test](../examples/webpack-jpeg-budget/check.ts) also checks
-that an earlier build cannot hide a stricter limit.
+The [webpack](../packages/webpack/) and [Vite](../packages/vite/) plugins
+and the [Astro image service](../packages/astro/) make up the second group of packages.
+[Try them](https://purejsimage.com/integrations/) with your own photos.
+Both build plugins limit each emitted JPEG to 150,000 bytes by default.
+The Astro service generates thumbnails for a list of local photos on demand.
 
-Try the same task in Vite next. Then test an Astro image service for teams
-that can run native tools at build time but cannot load them in production.
-These are proposals. None of the 13 names below returned a public package
-when checked with `npm view` on December 15, 2026. Recheck before release.
+The other ten entries are proposals. None of the 13 names below returned a
+public package when checked with `npm view` on December 15, 2026.
+Recheck before release.
 
 ## What people can use today
 
@@ -50,20 +48,20 @@ developers and a small test matrix. The gaps below are hypotheses. Revisit
 them with [independent usage and feedback](developer-adoption.md) before
 starting a second package for the same task.
 
-### Build tools
+### Build tools and image services
 
-1. **webpack · low effort.** Make the [JPEG rule](../examples/webpack-jpeg-budget/)
-   installable without copying a minimizer. Report the offending asset, limit
-   and quality floor. Test alongside other minimizers and invalidate the cache
-   on option or codec changes. Leave inline assets out of the first version.
-2. **Vite · medium effort.** Apply a cap to emitted photos without requiring
-   import directives. Check actual output bytes after the build. Reuse the
-   webpack test cases and core size search. Track asset hashing, plugin order
-   and Vite’s bundler changes. Verify that changed settings update asset URLs.
-3. **Astro · medium effort.** Extend the [Node service](../examples/astro-image-service/)
-   from one asset to an allowlist of imported photos. Keep Sharp at build time.
-   Compare generated HTML dimensions with oriented output and test cache
-   invalidation across Astro updates. Vite alone would miss on-demand requests.
+1. **webpack.** The plugin checks emitted assets after size minimizers.
+   [Build tests](../packages/webpack/test/consumer.ts) cover filesystem cache
+   hits, stricter limits, display orientation and JavaScript references to
+   hashed filenames.
+2. **Vite.** The plugin shares webpack’s JPEG size search. Its
+   [build tests](../packages/vite/test/consumer.ts) check final output bytes
+   and references in HTML, JavaScript, CSS and the manifest. Inline assets
+   and public directory copies stay outside this check.
+3. **Astro.** The Node.js service handles a list of imported photos. Its
+   [server tests](../packages/astro/test/consumer.ts) compare HTML dimensions
+   with decoded thumbnails and check that changed options change the URL.
+   Static pages keep using Astro’s build service.
 
 ### Formats and uploads
 

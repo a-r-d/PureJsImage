@@ -1,15 +1,22 @@
 {
   "name": "@purejsimage/express",
-  "version": "0.1.0",
-  "description": "Validate image uploads, resize and compress JPEG, PNG and WebP in Express middleware",
+  "version": "0.1.1",
+  "description": "Validate, resize and compress JPEG, PNG and WebP uploads in Express with raw bodies or Multer",
   "license": "MIT",
   "keywords": [
+    "purejsimage",
     "express",
+    "express-middleware",
     "middleware",
     "multer",
+    "file-upload",
     "image-upload",
-    "image-resize",
     "image-validation",
+    "image-resize",
+    "image-compression",
+    "thumbnail",
+    "jpeg",
+    "png",
     "webp"
   ],
   "repository": {

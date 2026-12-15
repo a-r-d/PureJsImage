@@ -37,6 +37,9 @@ Choose the [integration](https://purejsimage.com/integrations/) for your app. Ea
 - [@purejsimage/express](https://purejsimage.com/integrations/express.md) validates and resizes raw requests and Multer uploads.
 - [@purejsimage/uppy](https://purejsimage.com/integrations/uppy.md) enforces an output byte limit before uploading a local JPEG.
 - [@purejsimage/node-red](https://purejsimage.com/integrations/node-red.md) processes images from msg.payload.
+- [@purejsimage/webpack](https://purejsimage.com/integrations/webpack.md) sets a JPEG byte limit in webpack builds.
+- [@purejsimage/vite](https://purejsimage.com/integrations/vite.md) compresses JPEGs in Vite production builds.
+- [@purejsimage/astro](https://purejsimage.com/integrations/astro.md) serves on-demand JPEG thumbnails on Node.js.
 
 ## Make a JPEG thumbnail in Node.js
 

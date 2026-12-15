@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-15
+
+- Add the PureJsImage logo and links to the package guide and API. Update npm search keywords.
+
 ## 0.1.0 - 2026-12-15
 
 - Validate JPEG, PNG and WebP upload headers or decode every row.

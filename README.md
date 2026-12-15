@@ -3,8 +3,8 @@
 <h1>
   <a href="https://purejsimage.com/">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs-astro/public/assets/brand/purejsimage-accent-for-dark-1024.png">
-      <img src="docs-astro/public/assets/brand/purejsimage-accent-for-light-1024.png" width="510" alt="PureJsImage">
+      <source media="(prefers-color-scheme: dark)" srcset="https://purejsimage.com/assets/brand/purejsimage-accent-for-dark-1024.png">
+      <img src="https://purejsimage.com/assets/brand/purejsimage-accent-for-light-1024.png" width="510" alt="PureJsImage">
     </picture>
   </a>
 </h1>
@@ -23,7 +23,7 @@
   <a href="https://purejsimage.com/demo/"><strong>Try the demo</strong></a> ·
   <a href="https://purejsimage.com/docs/api/">API</a> ·
   <a href="https://purejsimage.com/codecs/">Formats</a> ·
-  <a href="docs/README.md">Documentation</a> ·
+  <a href="https://purejsimage.com/">Website</a> ·
   <a href="#contributors">Contributors</a>
 </p>
 
@@ -36,7 +36,7 @@ npm install purejsimage
 ```
 
 Use Node.js 22 or newer, or [run in the browser](https://purejsimage.com/compress-image-before-upload/).
-The core package has no runtime dependencies. [Using Jimp, Express, Uppy or Node-RED?](#integrations)
+The core package has no runtime dependencies. [Find a package for your framework or build tool](#integrations).
 
 ## Usage
 
@@ -85,6 +85,24 @@ npm install @uppy/core @purejsimage/uppy
 ```sh
 cd ~/.node-red
 npm install @purejsimage/node-red
+```
+
+**[Limit JPEG size in webpack builds](https://purejsimage.com/integrations/webpack/)**
+
+```sh
+npm install -D webpack @purejsimage/webpack
+```
+
+**[Limit JPEG size in Vite builds](https://purejsimage.com/integrations/vite/)**
+
+```sh
+npm install -D vite @purejsimage/vite
+```
+
+**[Serve JPEG thumbnails on demand in Astro](https://purejsimage.com/integrations/astro/)**
+
+```sh
+npm install astro @astrojs/node @purejsimage/astro
 ```
 
 ## Explore PureJsImage

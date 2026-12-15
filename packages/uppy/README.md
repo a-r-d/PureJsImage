@@ -1,3 +1,19 @@
+<p align="center">
+  <a href="https://purejsimage.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://purejsimage.com/assets/brand/purejsimage-accent-for-dark-512.png">
+      <img src="https://purejsimage.com/assets/brand/purejsimage-accent-for-light-512.png" width="280" alt="PureJsImage">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://purejsimage.com/">Website</a> ·
+  <a href="https://purejsimage.com/integrations/uppy/"><strong>Package guide</strong></a> ·
+  <a href="https://purejsimage.com/docs/">Docs</a> ·
+  <a href="https://github.com/a-r-d/PureJsImage/tree/main/packages/uppy">Source</a>
+</p>
+
 # Compress a JPEG before upload with Uppy
 
 `@purejsimage/uppy` compresses each local JPEG to at most 500,000 bytes by default and stops the upload if the photo cannot fit.

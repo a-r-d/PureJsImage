@@ -18,10 +18,11 @@ if (!readme) throw new Error(`Missing README for @purejsimage/${slug}`)
 const sections = readme.getHeadings().filter(({ depth }) => depth === 2)
 // Use the README's opening sentence for the website answer. npm readers go
 // straight from the introduction to Installation.
-const html = (await readme.compiledContent()).replace(
-  '</h1>',
-  '</h1><h2 id="quick-answer">Quick Answer</h2>',
-)
+// The site already has its own logo and navigation above the guide.
+const content = await readme.compiledContent()
+const html = content
+  .slice(content.indexOf('<h1'))
+  .replace('</h1>', '</h1><h2 id="quick-answer">Quick Answer</h2>')
 const markdown = `/integrations/${slug}.md`
 ---
 <SiteLayout
@@ -48,6 +49,7 @@ const markdown = `/integrations/${slug}.md`
         <a href="/integrations/">Integrations</a> /
         {published ? <a href={`https://www.npmjs.com/package/@purejsimage/${slug}`}>View on npm</a> : `@purejsimage/${slug}`}
       </div>
+      {!published && <p>In development. To try the example, <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/integrations.md#test-a-local-package">install a local tarball</a> in place of the scoped package.</p>}
       <Fragment set:html={html} />
     </article>
   </main>

@@ -17,6 +17,9 @@ export const integrations: readonly Chapter[] = [
           { href: '/integrations/express/', label: 'Validate a Multer upload in Express' },
           { href: '/integrations/uppy/', label: 'Enforce an upload byte limit in Uppy' },
           { href: '/integrations/node-red/', label: 'Process images in Node-RED' },
+          { href: '/integrations/webpack/', label: 'Set a JPEG size limit in webpack' },
+          { href: '/integrations/vite/', label: 'Compress JPEGs during a Vite build' },
+          { href: '/integrations/astro/', label: 'Serve JPEG thumbnails on demand in Astro' },
         ],
       },
       {

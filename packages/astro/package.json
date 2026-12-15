@@ -1,0 +1,64 @@
+{
+  "name": "@purejsimage/astro",
+  "version": "0.1.0",
+  "description": "Serve on-demand JPEG thumbnails from local images with Astro on Node.js",
+  "license": "MIT",
+  "keywords": [
+    "purejsimage",
+    "astro",
+    "image",
+    "astro-image-service",
+    "astro-assets",
+    "astrojs",
+    "image-service",
+    "image-resize",
+    "jpeg",
+    "jpg",
+    "thumbnails",
+    "responsive-images",
+    "ssr",
+    "nodejs"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/a-r-d/PureJsImage.git",
+    "directory": "packages/astro"
+  },
+  "homepage": "https://purejsimage.com/integrations/astro/",
+  "bugs": {
+    "url": "https://github.com/a-r-d/PureJsImage/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24.16.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test test/*.ts"
+  },
+  "dependencies": {
+    "purejsimage": "^0.24.0"
+  },
+  "peerDependencies": {
+    "astro": "^7.5.1"
+  },
+  "devDependencies": {
+    "astro": "7.5.1",
+    "@astrojs/node": "11.2.0"
+  }
+}

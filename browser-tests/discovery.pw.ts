@@ -24,6 +24,8 @@ test('integration guides share the package README and link to published core exa
       published ? 'View on npm' : `@purejsimage/${slug}`,
     )
     await expect(page.locator('h1')).toHaveCount(1)
+    // The site already has its own logo and navigation.
+    await expect(page.locator('article img[alt="PureJsImage"]')).toHaveCount(0)
     await expect(page.locator('article h2').first()).toHaveText('Quick Answer')
     await expect(page.locator('article h2').nth(1)).toHaveText('Installation')
     await expect(page.locator('article h2').nth(2)).toHaveText('Usage')
@@ -34,6 +36,11 @@ test('integration guides share the package README and link to published core exa
     expect(llms).toContain(`https://purejsimage.com${markdown}`)
     const source = await (await request.get(markdown)).text()
     expect(source).toBe(await readFile(`packages/${slug}/README.md`, 'utf8'))
+    for (const theme of ['light', 'dark']) {
+      const logo = `/assets/brand/purejsimage-accent-for-${theme}-512.png`
+      expect(source).toContain(`https://purejsimage.com${logo}`)
+      expect((await request.get(logo)).headers()['content-type']).toContain('image/png')
+    }
     await page.locator('article a[href="/integrations/"]').first().click()
   }
 })

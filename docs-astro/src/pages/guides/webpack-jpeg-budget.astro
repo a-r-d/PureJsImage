@@ -46,6 +46,7 @@ export default {
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
           <p>Add <a href="#config"><code>jpegBudget(150_000)</code></a> to webpack’s production minimizers. It checks emitted JPEG files, leaves those up to 150,000 bytes unchanged and uses PureJsImage to compress larger files. If no attempt fits, the build names the file and fails so you can <a href="#limits">choose a smaller source or raise the limit</a>.</p>
+          <p>To use a plugin instead of copying the minimizer, see <a href="/integrations/webpack/">webpack</a> or <a href="/integrations/vite/">Vite</a>.</p>
         </section>
 
         <section id="run">

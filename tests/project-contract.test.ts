@@ -479,7 +479,7 @@ describe('package contract', () => {
     expect(packageJson.scripts['browser:bench']).toContain('--project=chromium')
   })
 
-  it('keeps README images on committed relative paths', () => {
+  it('checks committed README images and uses absolute logo URLs for npm', () => {
     const readme = readFileSync('README.md', 'utf8')
     const sources = [...readme.matchAll(/\bsrc(?:set)?="([^"]+)"/gu)].map((match) => match[1] ?? '')
     const localImages = sources.filter(
@@ -499,9 +499,9 @@ describe('package contract', () => {
     expect(readme).toContain('docs-astro/public/assets/readme/web-codec-speed.svg')
     expect(readme).toContain('docs-astro/public/assets/readme/web-codec-memory.svg')
     for (const theme of ['light', 'dark']) {
-      expect(localImages).toContain(
-        `docs-astro/public/assets/brand/purejsimage-accent-for-${theme}-1024.png`,
-      )
+      const logo = `assets/brand/purejsimage-accent-for-${theme}-1024.png`
+      expect(sources).toContain(`https://purejsimage.com/${logo}`)
+      localImages.push(`docs-astro/public/${logo}`)
     }
     const rasterBytes = localImages
       .filter((source) => /\.(?:jpg|jpeg|png|webp|gif)$/iu.test(source))

@@ -1,6 +1,22 @@
+<p align="center">
+  <a href="https://purejsimage.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://purejsimage.com/assets/brand/purejsimage-accent-for-dark-512.png">
+      <img src="https://purejsimage.com/assets/brand/purejsimage-accent-for-light-512.png" width="280" alt="PureJsImage">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://purejsimage.com/">Website</a> ·
+  <a href="https://purejsimage.com/integrations/node-red/"><strong>Package guide</strong></a> ·
+  <a href="https://purejsimage.com/docs/">Docs</a> ·
+  <a href="https://github.com/a-r-d/PureJsImage/tree/main/packages/node-red">Source</a>
+</p>
+
 # Process images in a Node-RED flow
 
-Send a JPEG, PNG or WebP Buffer to **compress image** to get a JPEG of at most 100,000 bytes in `msg.payload`.
+Use `@purejsimage/node-red` to resize, convert or check images in a flow. Send a JPEG, PNG or WebP Buffer to **compress image** to get a JPEG of at most 100,000 bytes in `msg.payload`.
 
 ## Installation
 
@@ -100,5 +116,3 @@ of `msg.photo`. Replace the second wire with **Catch**. Set the byte
 limit in the editor. The new node ignores `msg.maxBytes`. Keep a Function
 node with the core package if each message needs a different limit,
 custom crop coordinates or a watermark.
-
-[Package source](https://github.com/a-r-d/PureJsImage/tree/main/packages/node-red) · [Documentation](https://purejsimage.com/integrations/node-red/) · MIT

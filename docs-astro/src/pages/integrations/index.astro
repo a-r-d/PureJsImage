@@ -3,8 +3,8 @@ import { integrations } from '../../data/integrations.ts'
 import SiteLayout from '../../layouts/SiteLayout.astro'
 ---
 <SiteLayout
-  title="Image processing integrations for Jimp, Express, Uppy and Node-RED | PureJsImage"
-  description="Install PureJsImage for Jimp, Express, Uppy or Node-RED. Read and write WebP, resize uploads or fit a photo under a byte limit."
+  title="Image processing integrations and build plugins | PureJsImage"
+  description="Install PureJsImage for Jimp, Express, Uppy or Node-RED. Explore plugins for webpack, Vite and Astro."
   canonical="https://purejsimage.com/integrations/"
 >
   <main class="container" id="main">
@@ -17,13 +17,13 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
       <p>Pick the tool you already use. Each package installs PureJsImage automatically. For a standalone script, use the <a href="/guides/#install">core library</a>.</p>
     </section>
     <nav aria-label="Image processing integrations">
-      {integrations.map(({ slug, runtime, title, description, guide, alternative }) => (
+      {integrations.map(({ slug, runtime, title, description, guide, alternative, published }) => (
         <article>
           <a href={`/integrations/${slug}/`}>
             <div><code>@purejsimage/{slug}</code><span>{runtime}</span></div>
             <h2>{title}</h2>
             <p>{description}</p>
-            <strong>Installation and usage <span aria-hidden="true">→</span></strong>
+            <strong>{published ? 'Installation and usage' : 'Try the development version'} <span aria-hidden="true">→</span></strong>
           </a>
           <footer>Core example · <a href={guide}>{alternative}</a></footer>
         </article>

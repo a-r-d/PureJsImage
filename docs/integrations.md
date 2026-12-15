@@ -5,19 +5,49 @@ application. The root package keeps its own source, version, build and exports.
 
 ## Implementation checklist
 
-- [x] Check the four names on npm, keep core at 0.24.0 and create npm workspaces.
+- [x] Check the package names on npm, keep core at 0.24.0 and create npm workspaces.
 - [x] Build and typecheck each package against public PureJsImage imports.
 - [x] Exercise WebP reads and writes with Jimp 1 and 2.
 - [x] Exercise raw HTTP requests and in-memory Multer uploads in Express.
 - [x] Check the bytes received by Uppy and run a browser worker.
 - [x] Run Node-RED flows, including the Catch path, and check the editor.
+- [x] Check webpack cache hits and asset hashes after changing JPEG settings.
+- [x] Check Vite's output bytes, imports, HTML, CSS and manifest URLs.
+- [x] Build an Astro app and serve two local JPEGs with native addons disabled.
 - [x] Pack and install each workspace outside the checkout with registry and local core.
 - [x] Check the website, adoption plan, release procedure and [ranked roadmap](integration-roadmap.md).
 - [x] Verify affected CI selection, package metrics, browser checks and the fast suite locally.
 
 Publication, tags, registry listings and deployments require separate approval.
 
-## Local verification
+## Build plugins and Astro
+
+The [webpack](../packages/webpack/) and [Vite](../packages/vite/) plugins both
+compile [the JPEG size check](../packages/shared/jpeg-budget.ts) into their
+own tarballs. It uses the public core API. Keep the limits and metadata
+rules in that file so the two hosts agree. When the encoder changes, check
+the Vite filename revision and the Astro service’s cache version.
+
+The [Astro service](../packages/astro/) uses local imports. Its consumer test
+prerenders a static page, then starts the built server with native addons
+disabled. Keep the Node adapter in development dependencies for this test.
+
+On December 15, 2026, 55 workspace tests passed on Node.js 26.15.0.
+All 16 clean installs passed with npm and local core 0.24.0. These include
+both Jimp majors and the three new hosts below. The sizes are for the
+verified `0.1.0` tarballs, before installing dependencies.
+
+| Package | Tested host | Workspace tests | Tarball bytes | Installed bytes |
+| --- | --- | ---: | ---: | ---: |
+| [webpack](../packages/webpack/) | webpack 5.113.0 | 6 | 5,464 | 13,422 |
+| [Vite](../packages/vite/) | Vite 8.3.8 and 8.4.4 | 5 | 5,415 | 13,532 |
+| [Astro](../packages/astro/) | Astro 7.5.1 and @astrojs/node 11.2.0 | 3 | 5,476 | 13,952 |
+
+The README examples used the same 231,879-byte sample JPEG. Both build
+plugins produced a 146,786-byte JPEG at 1400 × 864. Chrome decoded the
+Astro thumbnails at 160 × 99 and 320 × 197.
+
+## First release verification
 
 On December 15, 2026, all ten clean projects passed strict declaration
 checks and host tests on Node.js 26.15.0. Each host version below ran once
@@ -56,7 +86,7 @@ selection tests. The site passed 30 discovery checks in three browsers.
 The package size check passed with both a full install and a core-only
 install. All 239 slow tests passed. Release fuzzing used seed 1592598566
 and 512 mutations for each of 14 pixel decoders. It produced no crash files.
-Verify hosted CI for the release commit.
+Verify hosted CI for each release commit.
 
 ## Test a local package
 
@@ -73,11 +103,17 @@ For a quick edit, run `npm run build -w @purejsimage/express` followed by
 `npm test -w @purejsimage/express`. Change the workspace name for another
 package. Tests import the built package. Build again after changing its source.
 
-To try the current code in another app, run `npm run integrations:pack`
-from the repository root. In the app, use the README installation command
+To try the current code in another app, run `npm run build` and then
+`npm run integrations:pack` from the repository root. In the app, use the README installation command
 and replace the scoped package name with the absolute path to its tarball
 in `.tmp/integrations/`. For Node-RED, install the tarball in the Node-RED
 user directory and restart the host.
+
+For example, in a Vite app, replace `/path/to/PureJsImage` with the checkout path.
+
+```sh
+npm install -D vite /path/to/PureJsImage/.tmp/integrations/purejsimage-vite-0.1.0.tgz
+```
 
 | Command | What it checks |
 | --- | --- |

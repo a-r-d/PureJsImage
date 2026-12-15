@@ -1,0 +1,60 @@
+{
+  "name": "@purejsimage/webpack",
+  "version": "0.1.0",
+  "description": "Compress emitted JPEG assets to a byte limit in webpack 5 builds",
+  "license": "MIT",
+  "keywords": [
+    "purejsimage",
+    "webpack",
+    "webpack-plugin",
+    "webpack5",
+    "image-optimization",
+    "image-compression",
+    "jpeg",
+    "jpg",
+    "jpeg-compression",
+    "asset-optimization",
+    "performance-budget"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/a-r-d/PureJsImage.git",
+    "directory": "packages/webpack"
+  },
+  "homepage": "https://purejsimage.com/integrations/webpack/",
+  "bugs": {
+    "url": "https://github.com/a-r-d/PureJsImage/issues"
+  },
+  "type": "module",
+  "main": "./dist/webpack/index.js",
+  "types": "./dist/webpack/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/webpack/index.d.ts",
+      "default": "./dist/webpack/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test test/*.ts"
+  },
+  "dependencies": {
+    "purejsimage": "^0.24.0"
+  },
+  "peerDependencies": {
+    "webpack": "^5.113.0"
+  },
+  "devDependencies": {
+    "webpack": "5.113.0"
+  }
+}

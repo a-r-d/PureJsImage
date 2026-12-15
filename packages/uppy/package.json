@@ -1,15 +1,21 @@
 {
   "name": "@purejsimage/uppy",
-  "version": "0.1.0",
-  "description": "Resize and compress local JPEGs to a byte limit before upload with Uppy",
+  "version": "0.1.1",
+  "description": "Resize and compress JPEGs to a byte limit in the browser before Uppy uploads them",
   "license": "MIT",
   "keywords": [
+    "purejsimage",
     "uppy",
     "uppy-plugin",
-    "image-compression",
     "upload",
+    "file-upload",
+    "image-upload",
+    "image-compression",
+    "jpeg-compression",
+    "image-resize",
+    "jpeg",
     "browser",
-    "jpeg"
+    "web-worker"
   ],
   "repository": {
     "type": "git",

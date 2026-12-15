@@ -8,12 +8,15 @@ import { join, resolve, sep } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { build } from 'esbuild'
 import root from '../package.json' with { type: 'json' }
+import astro from '../packages/astro/package.json' with { type: 'json' }
 import express from '../packages/express/package.json' with { type: 'json' }
 import jimp from '../packages/jimp-webp/package.json' with { type: 'json' }
 import red from '../packages/node-red/package.json' with { type: 'json' }
 import uppy from '../packages/uppy/package.json' with { type: 'json' }
+import vite from '../packages/vite/package.json' with { type: 'json' }
+import webpack from '../packages/webpack/package.json' with { type: 'json' }
 
-const workspaces = [express, jimp, red, uppy]
+const workspaces = [astro, vite, webpack, express, jimp, red, uppy]
 type Workspace = (typeof workspaces)[number]
 const destination = resolve('.tmp/integrations')
 const compiler = resolve('node_modules/typescript/bin/tsc')
@@ -63,7 +66,9 @@ async function pack(pkg: Workspace | typeof root) {
       ),
     )
     const expected = ['package.json', 'LICENSE', 'README.md', 'CHANGELOG.md']
-    const modules = ['index']
+    const slug = pkg.name.slice('@purejsimage/'.length)
+    const modules =
+      pkg === vite || pkg === webpack ? ['shared/jpeg-budget', `${slug}/index`] : ['index']
     if (pkg === jimp) modules.push('format')
     if (pkg === uppy) modules.push('jpeg', 'worker')
     if (pkg === red) {
@@ -74,6 +79,13 @@ async function pack(pkg: Workspace | typeof root) {
     for (const module of modules) expected.push(`dist/${module}.js`, `dist/${module}.d.ts`)
     assert.deepEqual(files.sort(), expected.sort(), pkg.name)
     const readme = await readFile(join(pkg.repository.directory, 'README.md'), 'utf8')
+    const header = readme.split('## Installation')[0] ?? ''
+    assert.match(header, /<img src="https:\/\/purejsimage\.com\/assets\/brand\/.+?\.png"/)
+    for (const href of ['https://purejsimage.com/', pkg.homepage, 'https://purejsimage.com/docs/'])
+      assert(header.includes(`href="${href}"`), `Missing ${href} in ${pkg.name}`)
+    assert(
+      pkg.keywords.includes('purejsimage') && pkg.keywords.includes(pkg === jimp ? 'jimp' : slug),
+    )
     assert.deepEqual(readme.match(/^## .+$/gm)?.slice(0, 2), ['## Installation', '## Usage'])
     const install = readme.split('## Usage')[0]?.match(/^npm install .+$/m)?.[0]
     assert(install, `Missing install command for ${pkg.name}`)

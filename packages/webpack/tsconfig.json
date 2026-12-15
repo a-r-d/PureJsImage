@@ -1,0 +1,4 @@
+{
+  "extends": "../../tsconfig.integration.json",
+  "include": ["index.ts", "../shared/jpeg-budget.ts", "test"]
+}
