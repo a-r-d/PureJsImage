@@ -53,6 +53,9 @@ export interface PrecisionExecutionPlanDescription {
 export const hasFullRangeBytes = (format: PixelFormat, depths?: readonly number[]): boolean =>
   isByteColorFormat(format) && !depths?.some((depth) => depth !== 8)
 
+export const unsupportedEncoderColor = (format: string) =>
+  unsupportedOperation(`${format} encoder does not accept the current pixel color semantics`)
+
 const isOutputOption = (type: PipelineOperation['type']) =>
   type === 'encode' || type === 'keepExif' || type === 'keepIcc'
 
@@ -222,21 +225,17 @@ export const describePrecisionExecution = (options: {
       height = originalWidth
     }
     const scaledBytes = type === 'to8Bit' && !hasFullRangeBytes(format, sampleDepths)
-    if (scaledBytes) {
+    const channelConversion =
+      type === 'convertPixelFormat' || type === 'grayscale' || type === 'extractChannel'
+    if (scaledBytes || type === 'window') {
       format = normalizedPixelFormat(format)
-      semantics = convertedPixelColorSemantics(semantics, format)
+      if (scaledBytes) semantics = convertedPixelColorSemantics(semantics, format)
       sampleDepths = undefined
-    }
-    if (type === 'window') {
-      format = normalizedPixelFormat(format)
-      sampleDepths = undefined
-    }
-    if (type === 'convertPixelFormat' || type === 'grayscale' || type === 'extractChannel') {
+    } else if (channelConversion) {
       sampleDepths = undefined
       format = type === 'convertPixelFormat' ? operation.options.format : 'gray8'
       semantics = convertedPixelColorSemantics(semantics, format)
-    }
-    if (type === 'lut') {
+    } else if (type === 'lut') {
       format = operation.options.format
       sampleDepths = undefined
     }
@@ -271,10 +270,7 @@ export const describePrecisionExecution = (options: {
           ? 'Caller requested display bytes with to8Bit()'
           : type === 'window' && inputFormat !== format
             ? 'Caller-requested window maps native samples to display bytes'
-            : (type === 'convertPixelFormat' ||
-                  type === 'grayscale' ||
-                  type === 'extractChannel') &&
-                inputFormat !== format
+            : channelConversion && inputFormat !== format
               ? `Caller requested ${inputFormat} to ${format} conversion`
               : undefined,
       ),
@@ -309,9 +305,7 @@ export const describePrecisionExecution = (options: {
     semantics = undefined
   }
   if (semantics !== undefined && options.encoderAcceptsColorSemantics?.(semantics) === false) {
-    throw unsupportedOperation(
-      `${encoderFormat} encoder does not accept the current pixel color semantics`,
-    )
+    throw unsupportedEncoderColor(encoderFormat)
   }
 
   return Object.freeze({

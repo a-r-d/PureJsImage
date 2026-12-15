@@ -1212,10 +1212,13 @@ export const planMetadata = (
         Object.assign(metadata, rotationDimensions(width, height, operation.degrees))
         if (metadata.orientation !== undefined) metadata.orientation = 1
         if (normalizedRotation(operation.degrees) % 90 !== 0) {
-          const format = rotationPixelFormat(
-            metadata.hasAlpha ? 'rgba8' : 'rgb8',
-            operation.options.background,
-          )
+          // These decoders emit RGBA even for opaque inputs. An explicit channel
+          // conversion above takes precedence over the decoder's layout.
+          const rgba =
+            metadata.hasAlpha ||
+            (metadata.channels === undefined &&
+              ['gif', 'webp', 'avif', 'heif'].includes(source.format))
+          const format = rotationPixelFormat(rgba ? 'rgba8' : 'rgb8', operation.options.background)
           metadata.hasAlpha = format === 'rgba8'
           metadata.channels = metadata.hasAlpha ? 4 : 3
           metadata.colorSpace = 'rgb'

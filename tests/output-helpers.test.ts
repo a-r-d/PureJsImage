@@ -1,10 +1,13 @@
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
+import { avifCodec } from '../src/codec-entries/avif.ts'
+import { gifCodec } from '../src/codec-entries/gif.ts'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { jpegxlCodec } from '../src/codec-entries/jpegxl.ts'
 import { netpbmCodec } from '../src/codec-entries/netpbm.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { qoiCodec } from '../src/codec-entries/qoi.ts'
+import { webpCodec } from '../src/codec-entries/webp.ts'
 import { explainImage } from '../src/explain.ts'
 import { createImageLibrary, type ImageCodec, type ImageOutputInfo } from '../src/index.ts'
 import { toBase64, toDataURL } from '../src/output.ts'
@@ -52,6 +55,23 @@ it('plans channels introduced by arbitrary rotation before channel extraction', 
   await expect(opaque.extractChannel('alpha').toRaw()).rejects.toThrow()
   expect(await gray.rotate(90).metadata()).toMatchObject({ channels: 1, hasAlpha: false })
 })
+
+it.each(['gif', 'webp', 'avif'] as const)(
+  'accounts for the opaque RGBA canvas of a decoded %s during rotation',
+  async (format) => {
+    const lib = createImageLibrary([gifCodec, webpCodec, avifCodec, pngCodec])
+    const input = lib.fromRaw(new Uint8Array(48), { width: 4, height: 4, format: 'rgb8' })
+    const image = await lib.open(await input[format]().toBuffer())
+    expect((await image.metadata()).hasAlpha).toBe(false)
+    const options = { background: '#ffffff' } as const
+    const job = image.rotate(45, options).png({ palette: false })
+    expect(await job.metadata()).toMatchObject({ channels: 4, hasAlpha: true })
+    expect((await (await lib.open(await job.toBuffer())).metadata()).hasAlpha).toBe(true)
+    const stripped = image.removeAlpha().rotate(45, options)
+    expect(await stripped.metadata()).toMatchObject({ channels: 3, hasAlpha: false })
+    expect((await stripped.toRaw()).format).toBe('rgb8')
+  },
+)
 
 it.each(['red', 'green', 'blue', 'alpha'] as const)(
   'extracts %s by index or name from padded RGBA rows like Sharp',

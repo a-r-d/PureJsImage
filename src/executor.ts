@@ -54,6 +54,7 @@ import {
   describePrecisionExecution,
   hasFullRangeBytes,
   negotiateEncoderOptions,
+  unsupportedEncoderColor,
 } from './precision-plan.ts'
 import { RawOutput } from './raw-output.ts'
 import { createResizeTransform, resizedPixelColorSemantics } from './resize.ts'
@@ -983,9 +984,7 @@ export const executePipeline = async (
       colorSemantics !== undefined &&
       outputCodec.acceptsColorSemantics?.(colorSemantics) === false
     ) {
-      throw unsupportedOperation(
-        `${output.format} encoder does not accept the current pixel color semantics`,
-      )
+      throw unsupportedEncoderColor(output.format)
     }
 
     evidence?.operation({ operationId: 'encoder-open', phase: 'start' })
