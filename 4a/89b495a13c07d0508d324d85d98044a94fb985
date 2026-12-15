@@ -1,0 +1,64 @@
+docs-astro/src/pages/brand.astro
+  s_60c460706cd5f3::t_e559ec13cb3ab4 1-86
+docs-astro/public/assets/readme/brand-mark.svg
+  s_60c460706cd5f3::t_025ca045469d0f 4
+docs-astro/src/components/SiteHeader.astro
+  s_60c460706cd5f3::t_025ca045469d0f 58
+README.md
+  s_60c460706cd5f3::t_e559ec13cb3ab4 6-7
+  s_60c460706cd5f3::t_025ca045469d0f 3-5,8-10,12,15-18,23
+docs-astro/src/components/SiteFooter.astro
+  s_60c460706cd5f3::t_025ca045469d0f 12,40
+docs-astro/src/components/BrandIllustration.astro
+  s_60c460706cd5f3::t_54a6fba7133086 1-62
+tests/project-contract.test.ts
+  s_60c460706cd5f3::t_025ca045469d0f 484,501,505
+  s_60c460706cd5f3::t_e559ec13cb3ab4 502-504
+docs-astro/src/components/FeatureFinder.astro
+  s_60c460706cd5f3::t_b1f0227e9b6ad6 115-119
+docs-astro/src/styles/global.css
+  s_60c460706cd5f3::t_9477644113e1bc 3-4,6-18,37-50,74-75,175,203-205,210-213,2129,2136-2144,2150-2151,2155-2158,2163-2176,2180,2182,2317-2321,2326-2328,2331-2347,2351,2353,2357-2359,2364-2365,2370,2441,2445-2449,3508-3521,3523
+  s_60c460706cd5f3::t_b1f0227e9b6ad6 2348-2350,2434-2440
+  s_60c460706cd5f3::t_e559ec13cb3ab4 1197-1200
+  s_60c460706cd5f3::t_295a0d07fcdf7e 214
+  s_60c460706cd5f3::t_418314b854c230 2352
+  s_60c460706cd5f3::t_b91ea3469449e4 2442
+browser-tests/site-header.pw.ts
+  s_60c460706cd5f3::t_9406def0bac7c0 30-57,59
+  s_60c460706cd5f3::t_a6e8f1cf277c6a 58,60-61
+docs-astro/src/pages/index.astro
+  s_60c460706cd5f3::t_b354962362ac45 4,99,103-105,107-108,110,179-182,327-333,343
+  s_60c460706cd5f3::t_b1f0227e9b6ad6 92,350-351,353-354
+docs-astro/src/pages/search.json.ts
+  s_60c460706cd5f3::t_b1f0227e9b6ad6 17-20
+  s_60c460706cd5f3::t_84d1aff79b68c7 16
+docs-astro/src/components/HubbleGallery.astro
+  s_60c460706cd5f3::t_b1f0227e9b6ad6 22-23,33,38-39,43,51
+  s_60c460706cd5f3::t_0feaa9023a4cf0 21,34,40,44,52
+docs-astro/src/pages/purejsimage-logos.zip.ts
+  s_60c460706cd5f3::t_e559ec13cb3ab4 1-21
+docs-astro/src/layouts/SiteLayout.astro
+  s_60c460706cd5f3::t_025ca045469d0f 75,100
+benchmark/generated/package-metrics.json
+  s_60c460706cd5f3::t_e61b7617926306 179
+docs-astro/src/data/documentation-data.json
+  s_60c460706cd5f3::t_de2aceda6d1680 138
+docs-astro/src/data/package-metrics.json
+  s_60c460706cd5f3::t_931982a21cbed5 179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4a89b495a13c07d0508d324d85d98044a94fb985",
+  "prompts": {},
+  "sessions": {
+    "s_60c460706cd5f3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a279f9-40ac-7a33-a20d-7614a898c46f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
