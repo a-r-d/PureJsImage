@@ -17,11 +17,14 @@ export function balanceFiles(
     throw new Error(`Cannot distribute ${files.length} files across ${count} shards`)
   if (!Number.isInteger(workers) || workers < 1) throw new Error('Invalid worker count')
   if (new Set(files).size !== files.length) throw new Error('Duplicate test file')
-  const shards = Array.from({ length: count }, () => ({
-    files: new Array<string>(),
-    loads: new Array<number>(workers).fill(0),
-    total: 0,
-  }))
+  const shards = Array.from(
+    { length: count },
+    (): { files: string[]; loads: number[]; total: number } => ({
+      files: [],
+      loads: new Array<number>(workers).fill(0),
+      total: 0,
+    }),
+  )
   // Break ties by total work so the longest searches land on separate runners.
   // Use the same worker count on every machine, independent of host CPU detection.
   const sorted = [...files].sort().sort((a, b) => estimate(b) - estimate(a))

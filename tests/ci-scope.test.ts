@@ -303,7 +303,7 @@ describe('CI on pull requests and pushes', () => {
       write('tests/a.test.ts', "import './helpers/row-check.ts'")
       write('tests/b.test.ts', "await import('./helpers/row-check.ts')")
       const base = commit()
-      write(helper, source + '// changed')
+      write(helper, `${source}// changed`)
       commit()
       expect(ciPlan(changedFiles(base, cwd))).toMatchObject({
         scope: 'focused',
@@ -312,7 +312,7 @@ describe('CI on pull requests and pushes', () => {
       for (const file of ['tests/helpers/index.ts', 'browser-tests/harness.ts']) {
         write(file, "export * from '../tests/helpers/row-check.ts'")
         const shared = commit()
-        write(helper, source + '// ' + file)
+        write(helper, `${source}// ${file}`)
         commit()
         expect(ciPlan(changedFiles(shared, cwd)).scope).toBe('full')
         write(file, '')
