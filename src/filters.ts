@@ -535,3 +535,10 @@ export {
   unflatten,
   vibrance,
 } from './effects.ts'
+export {
+  type ColorToAlphaOptions,
+  colorToAlpha,
+  invertLightness,
+  invertValue,
+  recolor,
+} from './filter-colors.ts'
