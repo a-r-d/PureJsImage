@@ -3,17 +3,12 @@ import { defaultImageLimits } from '../../src/limits.ts'
 import { Uint8ArraySink } from '../../src/sink.ts'
 import { MemorySource } from '../../src/source.ts'
 
-export const encodeJpegXlCoefficientOrderFixture = async (
-  depth: 8 | 16,
-  progressive: boolean,
-  opaque: boolean,
-  maxWorkingBytes = 16_777_216,
-) => {
+export const createCoefficientOrderPixels = (depth: 8 | 16, opaque: boolean) => {
   const width = 513,
     height = 129,
     sampleBytes = depth / 8,
     maximum = 2 ** depth - 1,
-    format = depth === 8 ? 'rgba8' : 'rgba16'
+    format: 'rgba8' | 'rgba16' = depth === 8 ? 'rgba8' : 'rgba16'
   const pixels = new Uint8Array(width * height * 4 * sampleBytes)
   const input = new DataView(pixels.buffer)
   for (let y = 0; y < height; y++)
@@ -38,6 +33,16 @@ export const encodeJpegXlCoefficientOrderFixture = async (
         else input.setUint16(offset, value)
       }
     }
+  return { width, height, sampleBytes, format, pixels }
+}
+
+export const encodeJpegXlCoefficientOrderFixture = async (
+  depth: 8 | 16,
+  progressive: boolean,
+  opaque: boolean,
+  maxWorkingBytes = 16_777_216,
+) => {
+  const { width, height, sampleBytes, format, pixels } = createCoefficientOrderPixels(depth, opaque)
   const sink = new Uint8ArraySink()
   const encoder = await jpegxlCodec.createEncoder?.(sink, {
     width,

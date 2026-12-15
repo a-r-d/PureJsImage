@@ -30,15 +30,13 @@ export const createConePhoto = (): Uint8Array => {
     }
   }
   const pixels = new Uint8Array(conePhotoWidth * conePhotoHeight * 4)
-  for (let y = 0; y < conePhotoHeight; y++) {
-    for (let x = 0; x < conePhotoWidth; x++) {
-      const source = ((y & 127) * 128 + (x & 127)) * 4
-      const target = (y * conePhotoWidth + x) * 4
-      for (let channel = 0; channel < 4; channel++) {
-        pixels[target + channel] = tile[source + channel] ?? 0
-      }
-    }
+  const stride = conePhotoWidth * 4
+  for (let y = 0; y < 128; y++) {
+    const row = tile.subarray(y * 512, (y + 1) * 512)
+    for (let x = 0; x < stride; x += row.length)
+      pixels.set(row.subarray(0, stride - x), y * stride + x)
   }
+  for (let y = 128; y < conePhotoHeight; y += 128) pixels.copyWithin(y * stride, 0, 128 * stride)
   return pixels
 }
 

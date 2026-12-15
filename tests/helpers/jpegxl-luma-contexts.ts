@@ -80,14 +80,15 @@ export const verifyJpegXlLumaContexts = async (
     blocks = across * down
   const width = across * 8 - 3,
     height = down * 8 - 1
-  const dc = Array.from({ length: 3 }, (_, channel) => ({
+  const dc = Array.from({ length: 3 }, () => ({
     blocksPerLineForMcu: across,
     blocksPerColumnForMcu: down,
     coefficientStride: 1 as const,
-    coefficients: Int32Array.from({ length: blocks }, (_, block) =>
-      channel === 0 ? 400 + (block % 97) : 0,
-    ),
+    coefficients: new Int32Array(blocks),
   }))
+  const luma = dc[0]
+  if (!luma) throw new Error('Missing luma plane')
+  for (let block = 0; block < blocks; block++) luma.coefficients[block] = 400 + (block % 97)
   const before = dc.map((plane) => checksum(plane.coefficients))
   const scratch = Array.from({ length: 3 }, () => new Int32Array(32 * 32 * 64))
   const alpha = new Int32Array(256 * 256)
@@ -131,9 +132,16 @@ export const verifyJpegXlLumaContexts = async (
         const y = Math.floor(group / Math.ceil(across / 32)) * 256
         const groupWidth = Math.min(256, width - x),
           groupHeight = Math.min(256, height - y)
-        for (let row = 0; row < groupHeight; row++)
-          for (let col = 0; col < groupWidth; col++)
-            alpha[row * groupWidth + col] = alphaAt(x + col, y + row)
+        // Each group starts on a 16-pixel palette boundary.
+        for (let row = 0; row < groupHeight; row++) {
+          const start = row * groupWidth
+          for (let col = 0; col < groupWidth; col += 16)
+            alpha.fill(
+              alphaAt(x + col, y + row),
+              start + col,
+              start + Math.min(col + 16, groupWidth),
+            )
+        }
         return {
           width: groupWidth,
           height: groupHeight,
