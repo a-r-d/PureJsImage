@@ -40,6 +40,14 @@ it('colors clipped shapes with a canvas gradient including stop alpha', async ()
   expect(() => linearGradient(box, box, stops)).toThrow()
   expect(() => linearGradient(box, { x: 2, y: 3 }, [...stops].reverse())).toThrow()
 })
+it.each([1, 65])('rounds fill coverage only once for alpha %i', async (alpha) => {
+  const color = `#ff0000${alpha.toString(16).padStart(2, '0')}`
+  const circle = await canvas.composite(ellipse(box, color)).toRaw()
+  const area = await canvas.composite(path('M2.5 2H8V8H2.5Z', color)).toRaw()
+  expect(getPixelColor(circle, 5, 5) & 255).toBe(alpha)
+  expect(getPixelColor(area, 5, 5) & 255).toBe(alpha)
+  expect(getPixelColor(area, 2, 5) & 255).toBe(Math.round(alpha / 2))
+})
 it('fills a compound quadratic path, respecting holes and canvas offsets', async () => {
   const shape = path('M0 0 H8 V8 H0 Z M2 2 V6 H6 Q6 2 6 2 Z', gradient)
   const result = await canvas.composite(shape, { left: 1, top: 1 }).toRaw()
@@ -109,6 +117,17 @@ it('fills a four-connected region on a padded view, with tolerance and atomic me
 })
 const svg = (body: string) =>
   `<svg width="10" height="10" xmlns="http://www.w3.org/2000/svg">${body}</svg>`
+it('joins the first stroke corner even when a closed path repeats its start', async () => {
+  const render = (d: string) =>
+    rasterizeSvg(svg(`<path d="${d}" stroke="red" stroke-width="2" fill="none"/>`))
+  const expected = render('M2 2H8V8H2Z')
+  expect(getPixelColor(expected, 1, 1)).toBe(0xff0000ff)
+  for (const d of ['M2 2H8V8H2V2Z', 'M2 2H8V8H2V2L2 2Z']) {
+    expect(render(d).data).toEqual(expected.data)
+    expect((await canvas.composite(path(d, 'red', 2)).toRaw()).data).toEqual(expected.data)
+  }
+  expect(getPixelColor(render('M2 2H8V8H2V2'), 1, 1)).toBe(0)
+})
 it.each([
   '<rect x="2" y="2" width="6" height="6" stroke="red" stroke-width="2" fill="none"/>',
   '<path d="M2 2H8V8" stroke="blue" stroke-width="2" fill="none"/>',

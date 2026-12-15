@@ -2118,6 +2118,17 @@ const gifAndIcoOutput = async (): Promise<BrowserWorkflowResult> => {
     throw new Error('Animated GIF resize did not keep every frame')
   }
 
+  const opaque = await library
+    .create({ width: 2, height: 2, background: '#123456' })
+    .png()
+    .toUint8Array()
+  const timed = await library.open(opaque, { animated: true, delayMs: 450 })
+  const single = openGifAnimation(await timed.gif().toUint8Array())
+  if (single.frameCount !== 1) throw new Error('Expected one timed GIF frame')
+  for await (const frame of single.frames()) {
+    if (frame.durationMs !== 450) throw new Error('Opaque GIF lost its frame delay')
+  }
+
   const icon = await (await library.open(input)).ico({ sizes: [16, 32] }).toUint8Array()
   const iconMetadata = await (await library.open(icon)).metadata()
   if (iconMetadata.format !== 'ico' || iconMetadata.width !== 32) {
@@ -5790,6 +5801,13 @@ const heifPreview = async (): Promise<BrowserWorkflowResult> => {
   }
   const output = await preview.autoOrient().resize({ width: 120 }).png().toUint8Array()
   const result = await outputMetadata(output)
+  const timed = await images.open(input, { resolutionLevel: 1, animated: true, delayMs: 100 })
+  const frame = await outputMetadata(
+    await timed.autoOrient().resize({ width: 120 }).png().toUint8Array(),
+  )
+  if (frame.width !== result.width || frame.height !== result.height) {
+    throw new Error('Timed HEIC preview lost the selected thumbnail orientation')
+  }
   return { detail: `${result.width}x${result.height} ${result.format}`, outputBytes: output.length }
 }
 
@@ -5824,6 +5842,16 @@ const orientation = async (): Promise<BrowserWorkflowResult> => {
   const result = await (await images.open(output)).metadata()
   if (result.width !== 480 || result.height !== 640 || (result.orientation ?? 1) !== 1) {
     throw new Error('autoOrient() did not normalize orientation 6 to 480x640')
+  }
+  const sink = new Uint8ArraySink()
+  const info = await source
+    .flip()
+    .autoOrient()
+    .crop({ x: 0, y: 480, width: 8, height: 8 })
+    .png()
+    .toSink(sink, { resolveWithObject: true })
+  if (info.width !== 8 || info.height !== 8 || info.size !== sink.toUint8Array().length) {
+    throw new Error('Sink details did not reflect the crop after flip and autoOrient()')
   }
   return { detail: 'EXIF orientation 6 normalized to 480x640 PNG', outputBytes: output.size }
 }

@@ -337,6 +337,13 @@ const createDeflateEncoder = (
     deflater.once('error', reject)
     deflater.once('end', () => resolve(writes))
   })
+  // A sink can fail while the producer is awaiting its next input block.
+  // Observe rejection now. The original promise still reports it to the writer.
+  let spare: Uint8Array | undefined
+  const release = () => {
+    spare = undefined
+  }
+  void completion.then(release, release)
 
   if (supportsPngBuffering && buffering) {
     const vector: NonNullable<typeof deflater._writev> = (entries, done) =>
@@ -351,12 +358,13 @@ const createDeflateEncoder = (
   const writer: DeflateEncoder = {
     async write(data) {
       if (finished) throw deflateFinished()
+      if (deflater.destroyed) return completion
       if (!deflater.write(data)) await once(deflater, 'drain')
     },
     async finish() {
       if (finished) throw deflateFinished()
       finished = true
-      deflater.end()
+      if (!deflater.destroyed) deflater.end()
       await completion
     },
     async abort(reason) {
@@ -373,12 +381,7 @@ const createDeflateEncoder = (
 
   // The native queue is too small for a full PNG batch. Give the producer one block of lookahead.
   let pending: Promise<void> | undefined
-  let spare: Uint8Array | undefined
   let lookaheadBytes = 128 * 1024
-  const release = () => {
-    spare = undefined
-  }
-  completion.then(release, release)
   return {
     ...writer,
     ownedInput: {
@@ -392,7 +395,6 @@ const createDeflateEncoder = (
       },
       async write(data) {
         await pending
-        if (deflater.destroyed && !finished) return completion
         const write = writer.write(data)
         // Several short writes can fill the queue together. Only recycle
         // the last input if its write really waits for a native drain.

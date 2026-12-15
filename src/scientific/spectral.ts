@@ -271,47 +271,60 @@ const compositePixels = async function* (
   blue: AsyncIterable<PixelBlock>,
 ): AsyncGenerator<PixelBlock> {
   const iterators = [red, green, blue].map((blocks) => blocks[Symbol.asyncIterator]())
-  while (true) {
-    const results: IteratorResult<PixelBlock>[] = []
-    for (const iterator of iterators) results.push(await iterator.next())
-    if (results.every((result) => result.done)) return
-    if (results.some((result) => result.done))
-      throw invalidInput('Spectral composite channels emitted inconsistent blocks')
-    const blocks = results.map((result) => result.value)
-    const first = blocks[0]
-    if (!first) throw invalidInput('Spectral composite is missing its red block')
-    if (
-      blocks.some(
-        (block) =>
-          block.x !== first.x ||
-          block.y !== first.y ||
-          block.width !== first.width ||
-          block.height !== first.height ||
-          block.format !== 'rgb8',
-      )
-    ) {
-      for (const block of blocks) block.release?.()
-      throw invalidInput('Spectral composite channel blocks are incompatible')
-    }
-    const output = new Uint8Array(first.width * first.height * 3)
-    for (let row = 0; row < first.height; row += 1) {
-      for (let x = 0; x < first.width; x += 1) {
-        const target = (row * first.width + x) * 3
-        for (let channel = 0; channel < 3; channel += 1) {
-          const block = blocks[channel]
-          if (block) output[target + channel] = block.data[row * block.stride + x * 3] ?? 0
+  const blocks: PixelBlock[] = []
+  try {
+    while (true) {
+      for (const iterator of iterators) {
+        const result = await iterator.next()
+        if (!result.done) blocks.push(result.value)
+      }
+      if (blocks.length === 0) return
+      if (blocks.length !== iterators.length)
+        throw invalidInput('Spectral composite channels emitted inconsistent blocks')
+      const first = blocks[0]
+      if (!first) throw invalidInput('Spectral composite is missing its red block')
+      if (
+        blocks.some(
+          (block) =>
+            block.x !== first.x ||
+            block.y !== first.y ||
+            block.width !== first.width ||
+            block.height !== first.height ||
+            block.format !== 'rgb8',
+        )
+      ) {
+        throw invalidInput('Spectral composite channel blocks are incompatible')
+      }
+      const output = new Uint8Array(first.width * first.height * 3)
+      for (let row = 0; row < first.height; row += 1) {
+        for (let x = 0; x < first.width; x += 1) {
+          const target = (row * first.width + x) * 3
+          for (let channel = 0; channel < 3; channel += 1) {
+            const block = blocks[channel]
+            if (block) output[target + channel] = block.data[row * block.stride + x * 3] ?? 0
+          }
         }
       }
+      for (const block of blocks) block.release?.()
+      blocks.length = 0
+      yield {
+        x: first.x,
+        y: first.y,
+        width: first.width,
+        height: first.height,
+        stride: first.width * 3,
+        format: 'rgb8',
+        data: output,
+      }
     }
+  } finally {
     for (const block of blocks) block.release?.()
-    yield {
-      x: first.x,
-      y: first.y,
-      width: first.width,
-      height: first.height,
-      stride: first.width * 3,
-      format: 'rgb8',
-      data: output,
+    for (const iterator of iterators) {
+      try {
+        await iterator.return?.()
+      } catch {
+        // Close every sibling without masking the original read error.
+      }
     }
   }
 }
@@ -332,60 +345,41 @@ export async function renderSpectralComposite(
   dataset: MultidimensionalRasterDataset | ScientificDataset,
   options: Readonly<LegacySpectralCompositeRenderOptions | SpectralCompositeRenderOptions>,
 ): Promise<SpectralCompositeRenderResult> {
+  let select: (wavelength: number) => SpectralChannelSelection
+  let renderBand: (
+    channel: number,
+  ) => Promise<ScientificRenderedPlane | LegacyScientificRenderedPlane>
   if (isScientificDataset(dataset)) {
     if (!('spectralAxis' in options)) {
       throw invalidInput('Labeled spectral composite requires an explicit spectralAxis')
     }
-    const red = nearestSpectralChannel(dataset, options.red, options.spectralAxis)
-    const green = nearestSpectralChannel(dataset, options.green, options.spectralAxis)
-    const blue = nearestSpectralChannel(dataset, options.blue, options.spectralAxis)
     const { red: _red, green: _green, blue: _blue, spectralAxis, plane, ...renderOptions } = options
-    const renderBand = (channel: number) =>
+    select = (wavelength) => nearestSpectralChannel(dataset, wavelength, spectralAxis)
+    renderBand = (channel) =>
       renderScientificPlane(dataset, {
         ...renderOptions,
         palette: 'grayscale',
         plane: withScientificAxisIndex(plane, spectralAxis, channel),
       })
-    const redImage = await renderBand(red.channel)
-    const greenImage = await renderBand(green.channel)
-    const blueImage = await renderBand(blue.channel)
-    return Object.freeze({
-      red,
-      green,
-      blue,
-      width: redImage.width,
-      height: redImage.height,
-      x: redImage.x,
-      y: redImage.y,
-      ranges: Object.freeze([redImage.range, greenImage.range, blueImage.range] as const),
-      pixels: {
-        [Symbol.asyncIterator]: () =>
-          compositePixels(redImage.pixels, greenImage.pixels, blueImage.pixels),
-      },
-    })
+  } else {
+    if ('spectralAxis' in options) {
+      throw invalidInput('Fixed-axis spectral composite does not accept spectralAxis')
+    }
+    const { red: _red, green: _green, blue: _blue, z = 0, t = 0, ...renderOptions } = options
+    select = (wavelength) => nearestSpectralChannel(dataset, wavelength)
+    renderBand = (channel) =>
+      renderScientificPlane(dataset, {
+        ...renderOptions,
+        palette: 'grayscale',
+        plane: { z, c: channel, t },
+      })
   }
-  if ('spectralAxis' in options) {
-    throw invalidInput('Fixed-axis spectral composite does not accept spectralAxis')
-  }
-  const red = nearestSpectralChannel(dataset, options.red)
-  const green = nearestSpectralChannel(dataset, options.green)
-  const blue = nearestSpectralChannel(dataset, options.blue)
-  const { red: _red, green: _green, blue: _blue, z = 0, t = 0, ...renderOptions } = options
-  const redImage = await renderScientificPlane(dataset, {
-    ...renderOptions,
-    palette: 'grayscale',
-    plane: { z, c: red.channel, t },
-  })
-  const greenImage = await renderScientificPlane(dataset, {
-    ...renderOptions,
-    palette: 'grayscale',
-    plane: { z, c: green.channel, t },
-  })
-  const blueImage = await renderScientificPlane(dataset, {
-    ...renderOptions,
-    palette: 'grayscale',
-    plane: { z, c: blue.channel, t },
-  })
+  const red = select(options.red)
+  const green = select(options.green)
+  const blue = select(options.blue)
+  const redImage = await renderBand(red.channel)
+  const greenImage = await renderBand(green.channel)
+  const blueImage = await renderBand(blue.channel)
   return Object.freeze({
     red,
     green,

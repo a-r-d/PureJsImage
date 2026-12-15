@@ -135,6 +135,29 @@ describe('metadata preservation', () => {
     expect(managedAfterReopen.data).toEqual(directlyManaged.data)
   })
 
+  it('only reports an AVIF color profile when the header and preservation options establish it', async () => {
+    const jpeg = await Image.open(taggedJpeg().data)
+    const encoded = jpeg.keepIcc().avif({ lossless: 'rgb' })
+    // The JPEG header does not expose the ICC profile to the metadata planner.
+    expect((await encoded.metadata()).colorSpace).toBeUndefined()
+    const tagged = await Image.open(await encoded.toUint8Array())
+    const preserved = tagged.keepIcc().avif({ lossless: 'rgb' })
+    const expected = { colorSpace: 'icc', colorProfile: { kind: 'icc' } }
+    expect(await tagged.metadata()).toMatchObject(expected)
+    expect(await preserved.metadata()).toMatchObject(expected)
+    const reopened = await Image.open(await preserved.toUint8Array())
+    expect(await reopened.metadata()).toMatchObject(expected)
+
+    const converted = tagged.avif({ lossless: 'rgb' })
+    const metadata = await converted.metadata()
+    expect(metadata.colorProfile).toBeUndefined()
+    expect(metadata.colorSpace).toBe('srgb')
+    expect(await (await Image.open(await converted.toUint8Array())).metadata()).toMatchObject({
+      colorSpace: 'srgb',
+      colorProfile: { kind: 'nclx', matrixCoefficients: 0 },
+    })
+  })
+
   it('strips AVIF metadata by default and preserves EXIF and compatible RGB ICC on request', async () => {
     const input = taggedJpeg()
     const stripped = await (await Image.open(input.data)).avif().toBuffer()

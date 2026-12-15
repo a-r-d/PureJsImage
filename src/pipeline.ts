@@ -883,8 +883,7 @@ export const createAvifEncodeOperation = (options: AvifEncodeOptions): PipelineO
 
 export const validateJpegCoefficientOptions = (options: JpegEncodeOptions): void => {
   const { preserveCoefficients, trimEdges } = options
-  if (preserveCoefficients !== undefined && typeof preserveCoefficients !== 'boolean')
-    throw invalidInput('preserveCoefficients must be boolean')
+  optionalBoolean('preserveCoefficients', preserveCoefficients)
   if (trimEdges !== undefined && (typeof trimEdges !== 'boolean' || !preserveCoefficients))
     throw invalidInput('trimEdges requires preserveCoefficients and a boolean')
   if (
@@ -915,21 +914,12 @@ export const createJpegXlEncodeOperation = (options: JpegXlEncodeOptions): Pipel
     throw invalidInput('JPEG XL progressive requires a boolean and mode: lossy')
   if (distance !== undefined && mode !== 'lossy')
     throw invalidInput('JPEG XL distance requires mode: lossy')
-  if (distance !== undefined && (!Number.isFinite(distance) || distance < 0.25 || distance > 25))
-    throw invalidInput('JPEG XL lossy distance must be between 0.25 and 25')
+  if (distance !== undefined) finiteInRange('JPEG XL lossy distance', distance, 0.25, 25)
   optionalChoice('JPEG XL effort', effort, [1, 3, 5, 7, 9])
   optionalBoolean('JPEG XL container', options.container)
   optionalChoice('JPEG XL codestreamLevel', codestreamLevel, ['auto', 5, 10])
-  for (const [name, depth] of [
-    ['sampleBitDepth', options.sampleBitDepth],
-    ['alphaBitDepth', options.alphaBitDepth],
-  ] as const) {
-    if (depth !== undefined && (!Number.isInteger(depth) || depth < 8 || depth > 32)) {
-      throw invalidInput(
-        `JPEG XL ${name} must be an integer from 8 to 32; integer samples stop at 31`,
-      )
-    }
-  }
+  optionalInteger('JPEG XL sampleBitDepth', options.sampleBitDepth, 8, 32)
+  optionalInteger('JPEG XL alphaBitDepth', options.alphaBitDepth, 8, 32)
   return encodeOperation('jpegxl', {
     ...options,
     ...(options.intrinsicSize && { intrinsicSize: Object.freeze({ ...options.intrinsicSize }) }),
@@ -982,25 +972,19 @@ export const createIcoEncodeOperation = (options: IcoEncodeOptions): PipelineOpe
 }
 
 export const createGifEncodeOperation = (options: GifEncodeOptions): PipelineOperation => {
-  if (
-    options.dither !== undefined &&
-    (!Number.isFinite(options.dither) || options.dither < 0 || options.dither > 1)
-  ) {
-    throw invalidInput('GIF dither must be a number from 0 to 1')
-  }
+  if (options.dither !== undefined) finiteInRange('GIF dither', options.dither, 0, 1)
   optionalInteger('GIF loop', options.loop, 0, 65_535)
   return encodeOperation('gif', options)
 }
 
+const optionalPositive = (name: string, value: number | undefined): void => {
+  if (value !== undefined && (!Number.isFinite(value) || value <= 0))
+    throw invalidInput(`${name} must be finite and greater than zero`)
+}
+
 export const createHdrEncodeOperation = (options: HdrEncodeOptions): PipelineOperation => {
-  for (const [label, value] of [
-    ['exposure', options.exposure],
-    ['gamma', options.gamma],
-  ] as const) {
-    if (value !== undefined && (!Number.isFinite(value) || value <= 0)) {
-      throw invalidInput(`Radiance HDR ${label} must be finite and greater than zero`)
-    }
-  }
+  optionalPositive('Radiance HDR exposure', options.exposure)
+  optionalPositive('Radiance HDR gamma', options.gamma)
   return encodeOperation('hdr', options)
 }
 
@@ -1016,9 +1000,7 @@ export const createNetpbmEncodeOperation = (options: NetpbmEncodeOptions): Pipel
   optionalBoolean('Netpbm ascii', options.ascii)
   optionalChoice('Netpbm bitDepth', bitDepth, [8, 16])
   optionalChoice('PFM endian', endian, ['little', 'big'])
-  if (scale !== undefined && (!Number.isFinite(scale) || scale <= 0)) {
-    throw invalidInput('PFM scale must be finite and greater than zero')
-  }
+  optionalPositive('PFM scale', scale)
   if (format === 'pam' && options.ascii === true) {
     throw invalidInput('PAM does not have an ASCII encoding')
   }
@@ -1044,15 +1026,9 @@ export const createTiffEncodeOperation = (options: TiffEncodeOptions): PipelineO
   }
   optionalChoice('TIFF layout', layout, ['strips', 'tiles'])
   optionalChoice('TIFF format', format, ['classic', 'bigtiff', 'auto'])
-  for (const [label, value] of [
-    ['rowsPerStrip', rowsPerStrip],
-    ['tileWidth', tileWidth],
-    ['tileHeight', tileHeight],
-  ] as const) {
-    if (value !== undefined && (!Number.isSafeInteger(value) || value < 1)) {
-      throw invalidInput(`TIFF ${label} must be a positive safe integer`)
-    }
-  }
+  positiveDimension('TIFF rowsPerStrip', rowsPerStrip)
+  positiveDimension('TIFF tileWidth', tileWidth)
+  positiveDimension('TIFF tileHeight', tileHeight)
   if (layout === 'tiles' && rowsPerStrip !== undefined) {
     throw invalidInput('TIFF rowsPerStrip requires layout: strips')
   }
@@ -1142,16 +1118,21 @@ const translucent = (background?: Background) =>
   background === 'transparent' ||
   (background.length === 9 && background.slice(7).toLowerCase() !== 'ff')
 
+// Arbitrary angles expand grayscale so the background may have its own color.
+export const rotationPixelFormat = (format: PixelFormat, background?: Background) =>
+  format === 'rgba8' || translucent(background) ? 'rgba8' : 'rgb8'
+
 export const planMetadata = (
   source: ImageMetadata,
   operations: readonly PipelineOperation[],
   limits: ImageLimits,
 ): ImageMetadata => {
   let metadata = { ...source }
+  let keepIcc = false
 
   for (const operation of operations) {
     const { type } = operation
-    if (type === 'keepExif' || type === 'keepIcc') continue
+    if (type === 'keepIcc') keepIcc = true
     if (type === 'window' || type === 'to8Bit') {
       metadata.bitDepth = 8
       metadata.sampleFormat = 'unsigned-integer'
@@ -1179,9 +1160,11 @@ export const planMetadata = (
       continue
     }
     if (type === 'autoOrient' || type === 'flip' || type === 'flop') {
-      const { orientation, width, height } = metadata
+      // A previous turn can reset the output tag. Auto-orient still uses the input tag.
+      const { orientation } = source
       if (orientation !== undefined) {
         if (type === 'autoOrient' && orientation >= 5 && orientation <= 8) {
+          const { width, height } = metadata
           metadata.width = height
           metadata.height = width
         }
@@ -1205,15 +1188,27 @@ export const planMetadata = (
       } else if (type === 'rotate') {
         Object.assign(metadata, rotationDimensions(width, height, operation.degrees))
         if (metadata.orientation !== undefined) metadata.orientation = 1
-        if (
-          normalizedRotation(operation.degrees) % 90 !== 0 &&
-          translucent(operation.options.background)
-        )
-          metadata.hasAlpha = true
+        if (normalizedRotation(operation.degrees) % 90 !== 0) {
+          // These decoders emit RGBA even for opaque inputs. An explicit channel
+          // conversion above takes precedence over the decoder's layout.
+          const rgba =
+            metadata.hasAlpha ||
+            (metadata.channels === undefined &&
+              ['gif', 'webp', 'avif', 'heif'].includes(source.format))
+          const format = rotationPixelFormat(rgba ? 'rgba8' : 'rgb8', operation.options.background)
+          metadata.hasAlpha = format === 'rgba8'
+          metadata.channels = metadata.hasAlpha ? 4 : 3
+          metadata.colorSpace = 'rgb'
+        }
       } else {
         Object.assign(metadata, calculateResizeDimensions(width, height, operation))
-        if (operation.fit === 'contain' && translucent(operation.background))
-          metadata.hasAlpha = true
+        if (operation.fit === 'contain') {
+          if (translucent(operation.background)) metadata.hasAlpha = true
+          if (metadata.channels === 1 || metadata.colorSpace === 'gray') {
+            metadata.channels = metadata.hasAlpha ? 4 : 3
+            metadata.colorSpace = 'rgb'
+          }
+        }
       }
       validateImageDimensions(metadata.width, metadata.height, metadata.frames ?? 1, limits)
       continue
@@ -1238,9 +1233,25 @@ export const planMetadata = (
       metadata.hasAlpha = operation.options.alpha ?? metadata.hasAlpha
       metadata.bitDepth = metadata.hasAlpha ? 32 : 24
     } else if (format === 'avif') {
-      metadata.hasAlpha = operation.options.background === undefined && metadata.hasAlpha
-      metadata.chromaSubsampling = '420'
-      metadata.codecProfile = 0
+      const { lossless, background } = operation.options
+      const rgb = lossless === 'rgb'
+      // Grayscale PNG decodes to one channel, while grayscale JPEG expands to RGB.
+      const gray =
+        !lossless &&
+        !metadata.hasAlpha &&
+        (metadata.channels === 1 || (source.format === 'png' && metadata.colorSpace === 'gray'))
+      metadata.hasAlpha = background === undefined && metadata.hasAlpha
+      metadata.chromaSubsampling = rgb ? '444' : gray ? '400' : '420'
+      metadata.codecProfile = rgb ? 1 : 0
+      metadata.channels = gray ? 1 : metadata.hasAlpha ? 4 : 3
+      // Some decoders only inspect ICC bytes at encode time. Leave the profile
+      // unspecified if preservation was requested and the header is inconclusive.
+      if (keepIcc && source.colorProfile?.kind === 'icc') metadata.colorSpace = 'icc'
+      else {
+        const { colorProfile: _profile, colorSpace: _space, ...output } = metadata
+        metadata = output
+        if (!keepIcc) metadata.colorSpace = 'srgb'
+      }
     } else if (format === 'jpegxl' || format === 'png') {
       if (format === 'jpegxl') {
         metadata.lossless = operation.options.mode !== 'lossy'

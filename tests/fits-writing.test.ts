@@ -10,8 +10,10 @@ import {
   type FitsWriteOptions,
   verifyFitsChecksums,
   writeFits,
+  writeFitsGzip,
 } from '../src/scientific/writers/fits.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
+import { webSink } from '../src/streams.ts'
 
 const source = readFileSync(new URL('./fixtures/fits/tables.fits', import.meta.url))
 const table: FitsTableWriteOptions = {
@@ -30,6 +32,32 @@ const table: FitsTableWriteOptions = {
 }
 
 describe('FITS extension writing', () => {
+  it('cancels a blocked web sink from the plain or gzip writer signal', async () => {
+    for (const write of [writeFits, writeFitsGzip]) {
+      const controller = new AbortController()
+      const started = Promise.withResolvers<void>()
+      const blocked = Promise.withResolvers<void>()
+      const stream = new WritableStream<Uint8Array>({
+        write() {
+          started.resolve()
+          return blocked.promise
+        },
+      })
+      const pending = write(
+        { dimensions: [2], values: Uint8Array.of(1, 2), signal: controller.signal },
+        webSink(stream),
+      )
+      try {
+        await started.promise
+        controller.abort()
+        await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+        expect(stream.locked).toBe(false)
+      } finally {
+        blocked.resolve()
+      }
+    }
+  })
+
   it('retains source redshift in a compressed HDU without allowing layout overrides', async () => {
     const image = await createFitsCompressedExtension({
       dimensions: [2, 2],
@@ -236,6 +264,30 @@ describe('FITS checksums', () => {
 })
 
 describe('FITS cutout', () => {
+  it('rejects legacy matrices instead of silently dropping a sky reflection', async () => {
+    for (const prefix of ['PC', 'CD']) {
+      const input = await encodeFits({
+        dimensions: [4, 1],
+        values: Uint8Array.of(1, 2, 3, 4),
+        header: {
+          CTYPE1: 'RA---TAN',
+          CTYPE2: 'DEC--TAN',
+          CRPIX1: 1,
+          CRPIX2: 1,
+          CRVAL1: 40,
+          CRVAL2: 20,
+          CDELT1: 1,
+          CDELT2: 1,
+          [`${prefix}001001`]: -1,
+          [`${prefix}002002`]: 1,
+        },
+      })
+      await expect(
+        encodeFitsCutout(input, { x: 1, y: 0, width: 1, height: 1 }),
+      ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+    }
+  })
+
   it('reads only selected Hubble rows and preserves all sky and filter axes on a singleton slice', async () => {
     const bytes = readFileSync(
       new URL('../docs-astro/public/fixtures/astronomy/galaxy.fits', import.meta.url),

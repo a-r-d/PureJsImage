@@ -3,6 +3,7 @@ import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { inspectAvifBitstreams } from '../src/codecs/avif.ts'
 import { createAvifEncoder } from '../src/codecs/avif-encode.ts'
+import { colorToAlpha, invertLightness } from '../src/filters.ts'
 import { resolveLimits } from '../src/limits.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
@@ -23,6 +24,81 @@ it('converts full-range YCgCo and rejects unverified subsampled color', async ()
 it('rejects a monochrome AVIF marked as YCgCo before returning pixels', async () => {
   const image = await Image.open(monochromeYcgco)
   await expect(image.toRaw()).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+})
+
+it.each([
+  ['rgb', '444', 1],
+  [true, '420', 0],
+  [false, '420', 0],
+] as const)(
+  'plans the encoded AVIF profile after rotation and filtering with lossless=%s',
+  async (lossless, chromaSubsampling, codecProfile) => {
+    const data = Uint8Array.from({ length: 11 * 19 * 3 }, (_, i) => (i * 197 + 107) & 255)
+    const edited = Image.fromRaw(data, { width: 11, height: 19, format: 'rgb8' })
+      .rotate(31)
+      .filter(colorToAlpha())
+      .filter(invertLightness())
+    const output = edited.avif({ lossless })
+    const pixels = await edited.toRaw()
+    const expected = {
+      width: pixels.width,
+      height: pixels.height,
+      hasAlpha: true,
+      chromaSubsampling,
+      codecProfile,
+    }
+    expect(await output.metadata()).toMatchObject(expected)
+    const reopened = await Image.open(await output.toUint8Array())
+    expect(await reopened.metadata()).toMatchObject(expected)
+    if (lossless === 'rgb') expect((await reopened.toRaw()).data).toEqual(pixels.data)
+  },
+)
+
+it('plans AVIF subsampling from the decoded grayscale pixels and any padding', async () => {
+  const gray = Image.fromRaw(Uint8Array.of(23, 45, 67, 12), {
+    width: 2,
+    height: 2,
+    format: 'gray8',
+  })
+  const png = await Image.open(await gray.png().toUint8Array())
+  const jpeg = await Image.open(await gray.jpeg().toUint8Array())
+  const padded = png.resize({ width: 4, height: 5, fit: 'contain', background: '#112233' })
+  const transparent = gray.resize({ width: 4, height: 5, fit: 'contain' })
+  expect(await padded.metadata()).toMatchObject({ colorSpace: 'rgb', channels: 3 })
+  expect(await transparent.metadata()).toMatchObject({ colorSpace: 'rgb', channels: 4 })
+  for (const [source, chromaSubsampling, hasAlpha] of [
+    [png, '400', false],
+    [jpeg, '420', false],
+    [padded, '420', false],
+    [transparent, '420', true],
+  ] as const) {
+    const output = source.avif()
+    const expected = { chromaSubsampling, hasAlpha, codecProfile: 0 }
+    expect(await output.metadata()).toMatchObject(expected)
+    const reopened = await Image.open(await output.toUint8Array())
+    expect(await reopened.metadata()).toMatchObject(expected)
+  }
+})
+
+it('plans grayscale AVIF output according to the selected encoding mode', async () => {
+  const gray = Image.fromRaw(Uint8Array.of(40, 20, 90, 180, 10, 75), {
+    width: 2,
+    height: 1,
+    format: 'rgb8',
+  }).grayscale()
+  for (const [output, chromaSubsampling, codecProfile] of [
+    [gray.avif(), '400', 0],
+    [gray.avif({ lossless: true }), '420', 0],
+    [gray.avif({ lossless: 'rgb' }), '444', 1],
+  ] as const) {
+    const expected = { chromaSubsampling, codecProfile, hasAlpha: false, colorSpace: 'srgb' }
+    expect(await output.metadata()).toMatchObject({
+      ...expected,
+      channels: chromaSubsampling === '400' ? 1 : 3,
+    })
+    const reopened = await Image.open(await output.toUint8Array())
+    expect(await reopened.metadata()).toMatchObject(expected)
+  }
 })
 
 it.each([
@@ -103,7 +179,11 @@ it('encodes RGB and grayscale, and rejects lossy or flattening options in RGB mo
   for (const format of ['gray8', 'rgb8'] as const) {
     const data = Uint8Array.of(19, 85, 252)
     const image = Image.fromRaw(data, { width: format === 'rgb8' ? 1 : 3, height: 1, format })
-    const bytes = await image.encode('avif', { lossless: 'rgb' }).toUint8Array()
+    const output = image.encode('avif', { lossless: 'rgb' })
+    const bytes = await output.toUint8Array()
+    const profile = { chromaSubsampling: '444', codecProfile: 1, hasAlpha: false }
+    expect(await output.metadata()).toMatchObject(profile)
+    expect(await (await Image.open(bytes)).metadata()).toMatchObject(profile)
     const pixels = await sharp(bytes).removeAlpha().raw().toBuffer()
     expect([...pixels]).toEqual(
       format === 'rgb8' ? [19, 85, 252] : [19, 19, 19, 85, 85, 85, 252, 252, 252],

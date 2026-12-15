@@ -83,6 +83,29 @@ it.each([
   }
 })
 
+// The perimeter is 188, so the seam falls 12 units into the last 22-unit dash cycle.
+it.each([
+  ['none', 255],
+  ['16 6', 255],
+  ['9 13', 0],
+])(
+  'preserves the closing join or cap after repeated returns to the start with stroke-dasharray="%s"',
+  (dash, corner) => {
+    const render = (end: string) =>
+      rasterizeSvg(
+        svg(
+          `<path d="M8 10H72V40H8${end}Z" stroke-width="8" stroke-dasharray="${dash}" stroke-linecap="round"/>`,
+        ),
+      ).data
+    const implicit = render('')
+    // A miter fills the outer corner. A round start cap after a gap only covers its inner edge.
+    expect(implicit[(6 * 96 + 4) * 4 + 3]).toBe(corner)
+    expect(implicit[(9 * 96 + 6) * 4 + 3]).toBe(255)
+    expect(render('L8 10')).toEqual(implicit)
+    expect(render('L8 10L8 10')).toEqual(implicit)
+  },
+)
+
 it('inherits stroke settings, resets the phase on each subpath and accepts explicit solid strokes', () => {
   const xml =
     svg(`<g stroke-width="2" stroke-linecap="square" stroke-dasharray="3px 5px" stroke-dashoffset="1px">

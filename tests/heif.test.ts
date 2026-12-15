@@ -567,7 +567,7 @@ const heifFixture = ({
 }
 
 const decodedHeifFixture = (
-  withCleanAperture = false,
+  withCleanAperture: boolean | 'alphaOnly' = false,
   asGrid = false,
   rotation?: 0 | 1 | 2 | 3,
   iccProfile?: Uint8Array,
@@ -822,20 +822,26 @@ const decodedHeifFixture = (
     })
     return fullBox('iloc', [0x44, 0, 0, payloads.length, ...entries])
   }
+  // Property 5 is the centered 48x32 clean aperture when present.
+  const primaryIds = primaryProperties
+    .map((_property, index) => index + 1)
+    .filter((id) => withCleanAperture !== 'alphaOnly' || id !== 5)
+  const alphaAperture = withCleanAperture ? [5] : []
   const associations = fullBox('ipma', [
     ...bytes32(auxiliaryTypes.length + 1),
     0,
     1,
-    primaryProperties.length,
-    ...primaryProperties.map((_property, index) => index + 1),
+    primaryIds.length,
+    ...primaryIds,
     ...auxiliaryTypes.flatMap((_type, index) => [
       0,
       index + 2,
-      4,
+      4 + alphaAperture.length,
       1,
       2,
       3,
       primaryProperties.length + index + 1,
+      ...alphaAperture,
     ]),
   ])
   const references =
@@ -2075,6 +2081,25 @@ describe('HEIF HEVC bitstream inspection', () => {
     expect(pixels.some((value, index) => index % 4 === 3 && value !== 255)).toBe(true)
     const png = await alphaImage.png().toBuffer()
     expect(png.subarray(0, 8)).toEqual(opaquePixels.subarray(0, 8))
+  })
+
+  it('crops auxiliary alpha to its own clean aperture before mapping it to the primary', async () => {
+    const open = (aperture: boolean | 'alphaOnly') =>
+      Image.open(
+        decodedHeifFixture(aperture, false, undefined, undefined, false, [
+          'urn:mpeg:hevc:2015:auxid:1',
+        ]),
+      )
+    const crop = { x: 8, y: 16, width: 48, height: 32 }
+    const expected = await (await open(false)).crop(crop).toRaw({ format: 'rgba8' })
+    const shared = await (await open(true)).toRaw({ format: 'rgba8' })
+    expect(shared.data).toEqual(expected.data)
+
+    // The alpha window now fills all 64x64 pixels of the uncropped primary.
+    const scaled = await (await open('alphaOnly')).toRaw({ format: 'rgba8' })
+    expect(scaled).toMatchObject({ width: 64, height: 64 })
+    expect(scaled.data[3]).toBe(expected.data[3])
+    expect(scaled.data.at(-1)).toBe(expected.data.at(-1))
   })
 
   it('reconstructs auxiliary alpha when the alpha item is a different size', async () => {

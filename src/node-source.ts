@@ -10,6 +10,7 @@ import {
   type ImageSource,
   type ImageSourceReadOptions,
   type ImageInput as PortableImageInput,
+  readLength,
   sourceSessionEnd,
   sourceSessionStart,
   stableSourceBuffers,
@@ -19,17 +20,12 @@ import { imageSourceIdentity } from './source-identity-contract.ts'
 
 export type ImageInput = PortableImageInput | string
 
-const availableLength = (size: number, offset: number, length: number): number => {
-  if (!Number.isSafeInteger(offset) || offset < 0)
-    throw invalidInput('Read offset must be non-negative')
-  if (!Number.isSafeInteger(length) || length < 0)
-    throw invalidInput('Read length must be non-negative')
-  return offset >= size ? 0 : Math.min(length, size - offset)
-}
-
 // Track only actual Node file handles. Custom source identities can be supplied
 // by callers and are not proof that a source is backed by a local file.
-export const localFiles = new WeakMap<ImageSource, { path: string; dev: bigint; ino: bigint }>()
+export const localFiles = new WeakMap<
+  ImageSource,
+  { path: string; dev: bigint; ino: bigint; mtimeNs: bigint }
+>()
 
 export class FileSource implements ImageSource {
   readonly path: string
@@ -58,7 +54,7 @@ export class FileSource implements ImageSource {
     throwIfAborted(options.signal)
     if (!file.isFile()) throw invalidInput(`Image path is not a file: ${path}`)
     const source = new FileSource(path, Number(file.size), Number(file.mtimeNs) / 1e6)
-    localFiles.set(source, { path, dev: file.dev, ino: file.ino })
+    localFiles.set(source, { path, dev: file.dev, ino: file.ino, mtimeNs: file.mtimeNs })
     return source
   }
 
@@ -72,10 +68,10 @@ export class FileSource implements ImageSource {
     options: Readonly<ImageSourceReadOptions> = {},
   ): Promise<Uint8Array<ArrayBuffer>> {
     throwIfAborted(options.signal)
-    const available = availableLength(this.size, offset, length)
+    const available = readLength(this.size, offset, length)
     if (available === 0) return new Uint8Array()
     const shared = this.#sessions > 0
-    const file = await (shared ? this.#sharedHandle() : open(this.path, 'r'))
+    const file = await (shared ? this.#sharedHandle() : this.#openHandle())
     try {
       const output = new Uint8Array(available)
       const { bytesRead } = await file.read(output, 0, available, offset)
@@ -99,9 +95,31 @@ export class FileSource implements ImageSource {
     await (await handle).close()
   }
 
+  async #openHandle(): Promise<FileHandle> {
+    const handle = await open(this.path, 'r')
+    try {
+      // BufferedSource can still hold pages from an earlier session. Check
+      // the opened file itself so a rename cannot mix two uploads.
+      const original = localFiles.get(this)
+      const current = await handle.stat({ bigint: true })
+      if (
+        !original ||
+        original.dev !== current.dev ||
+        original.ino !== current.ino ||
+        original.mtimeNs !== current.mtimeNs ||
+        this.size !== Number(current.size)
+      )
+        throw invalidInput('Image file changed after opening')
+      return handle
+    } catch (error) {
+      await handle.close()
+      throw error
+    }
+  }
+
   async #sharedHandle(): Promise<FileHandle> {
     // Publish the pending open before yielding so concurrent readers share one descriptor.
-    this.#handle ??= open(this.path, 'r')
+    this.#handle ??= this.#openHandle()
     const handle = this.#handle
     try {
       return await handle

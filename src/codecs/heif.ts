@@ -1171,8 +1171,15 @@ const heifAlphaIsPremultiplied = (parsed: ParsedHeif, alphaItemId: number): bool
           reference.toItemIds.includes(parsed.primaryItemId))),
   ) ?? false
 
+interface DirectHeifAlphaSource {
+  readonly kind: 'direct'
+  readonly itemId: number
+  readonly coded: CodedImageDescription
+  readonly aperture: PixelRegion
+}
+
 type HeifAlphaSource =
-  | { readonly coded: CodedImageDescription; readonly itemId: number; readonly kind: 'direct' }
+  | DirectHeifAlphaSource
   | {
       readonly codedImages: readonly CodedImageDescription[]
       readonly grid: GridLayout
@@ -1193,10 +1200,14 @@ const resolveHeifAlphaSource = async (parsed: ParsedHeif): Promise<HeifAlphaSour
       grid: derived.grid,
     }
   }
+  const image = codedImageDescription(parsed.meta, coded.itemId)
+  const properties =
+    coded.itemId === alphaItemId ? image.properties : propertiesFor(parsed.meta, alphaItemId)
   return {
     kind: 'direct',
     itemId: alphaItemId,
-    coded: codedImageDescription(parsed.meta, coded.itemId),
+    coded: image,
+    aperture: cleanApertureRegion(image.dimensions, oneProperty(properties, 'clap')?.aperture),
   }
 }
 
@@ -2312,14 +2323,11 @@ class HeifGridPixelDecoder implements ImageDecoder {
 const heifAlphaIsFullRange = (coded: CodedImageDescription, sequence: HevcSpsInspection): boolean =>
   oneProperty(coded.properties, 'colr')?.nclx?.fullRange ?? sequence.vui?.fullRange ?? false
 
-const decodeHeifAlphaPlane = (
+const decodeHeifAlphaPlane = async (
   parsed: ParsedHeif,
-  coded: CodedImageDescription,
-  inspection: HeifCodedPicture,
-  originX: number,
-  originY: number,
-  alphaItemId: number,
-): HeifAlphaPlane => {
+  { coded, aperture, itemId }: DirectHeifAlphaSource,
+): Promise<HeifAlphaPlane> => {
+  const inspection = await readCodedImage(parsed, coded, 'alpha')
   const picture = decodeHevcSliceData(inspection.slices, inspection.configuration)
   const sequence = coded.configuration.sps[0]
   if (!sequence) throw invalidInput('HEIF alpha image has no sequence parameter set')
@@ -2328,12 +2336,12 @@ const decodeHeifAlphaPlane = (
   }
   return {
     picture,
-    originX: originX + sequence.conformanceX,
-    originY: originY + sequence.conformanceY,
-    sampleWidth: coded.dimensions.width,
-    sampleHeight: coded.dimensions.height,
+    originX: aperture.x + sequence.conformanceX,
+    originY: aperture.y + sequence.conformanceY,
+    sampleWidth: aperture.width,
+    sampleHeight: aperture.height,
     fullRange: heifAlphaIsFullRange(coded, sequence),
-    premultiplied: heifAlphaIsPremultiplied(parsed, alphaItemId),
+    premultiplied: heifAlphaIsPremultiplied(parsed, itemId),
   }
 }
 
@@ -2692,17 +2700,7 @@ const decodeParsedHeif = async (
         premultiplied: heifAlphaIsPremultiplied(parsed, alphaSource.itemId),
       }
     } else if (alphaSource?.kind === 'direct') {
-      const alphaCodedImage = await readCodedImage(parsed, alphaSource.coded, 'alpha')
-      gridAlpha = {
-        picture: decodeHeifAlphaPlane(
-          parsed,
-          alphaSource.coded,
-          alphaCodedImage,
-          0,
-          0,
-          alphaSource.itemId,
-        ),
-      }
+      gridAlpha = { picture: await decodeHeifAlphaPlane(parsed, alphaSource) }
     }
     decoder = new HeifGridPixelDecoder(parsed, parsed.grid, aperture, color, gridAlpha)
   } else {
@@ -2719,21 +2717,7 @@ const decodeParsedHeif = async (
     if (picture.width !== sequence.codedWidth || picture.height !== sequence.codedHeight) {
       throw invalidInput('HEIF decoded picture dimensions do not match its spatial extents')
     }
-    let alpha: HeifAlphaPlane | undefined
-    if (alphaSource?.kind === 'direct') {
-      const alphaCodedImage = await readCodedImage(parsed, alphaSource.coded, 'alpha')
-      const sameDisplay =
-        alphaSource.coded.dimensions.width === aperture.width &&
-        alphaSource.coded.dimensions.height === aperture.height
-      alpha = decodeHeifAlphaPlane(
-        parsed,
-        alphaSource.coded,
-        alphaCodedImage,
-        sameDisplay ? aperture.x : 0,
-        sameDisplay ? aperture.y : 0,
-        alphaSource.itemId,
-      )
-    }
+    const alpha = alphaSource && (await decodeHeifAlphaPlane(parsed, alphaSource))
     decoder = new HeifPixelDecoder(
       picture,
       {

@@ -7,6 +7,7 @@ import {
   normalizedRotation,
   type PipelineOperation,
   rotationDimensions,
+  rotationPixelFormat,
   warpSize,
 } from './pipeline.ts'
 import {
@@ -51,6 +52,9 @@ export interface PrecisionExecutionPlanDescription {
 
 export const hasFullRangeBytes = (format: PixelFormat, depths?: readonly number[]): boolean =>
   isByteColorFormat(format) && !depths?.some((depth) => depth !== 8)
+
+export const unsupportedEncoderColor = (format: string) =>
+  unsupportedOperation(`${format} encoder does not accept the current pixel color semantics`)
 
 const isOutputOption = (type: PipelineOperation['type']) =>
   type === 'encode' || type === 'keepExif' || type === 'keepIcc'
@@ -135,11 +139,11 @@ export const describePrecisionExecution = (options: {
   readonly width: number
   readonly height: number
   readonly pixelFormat: PixelFormat
-  readonly colorSemantics?: PixelColorSemantics
+  readonly colorSemantics?: PixelColorSemantics | undefined
   readonly operations: readonly PipelineOperation[]
   readonly encoderFormat: string
-  readonly encoderPixelFormats?: readonly PixelFormat[]
-  readonly encoderAcceptsColorSemantics?: (semantics: PixelColorSemantics) => boolean
+  readonly encoderPixelFormats?: ImageCodec['encoderPixelFormats']
+  readonly encoderAcceptsColorSemantics?: ImageCodec['acceptsColorSemantics']
   readonly decoderExecution?: ImageDecoder['execution']
   readonly requireExplicitConversion?: boolean
   readonly sourceOrientation?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
@@ -208,27 +212,30 @@ export const describePrecisionExecution = (options: {
       const dimensions = rotationDimensions(width, height, operation.degrees)
       width = dimensions.width
       height = dimensions.height
+      if (normalizedRotation(operation.degrees) % 90 !== 0) {
+        format = rotationPixelFormat(format, operation.options.background)
+        if (format !== inputFormat) {
+          semantics = convertedPixelColorSemantics(semantics, format)
+          sampleDepths = undefined
+        }
+      }
     } else if (type === 'autoOrient' && (options.sourceOrientation ?? 1) >= 5) {
       const originalWidth = width
       width = height
       height = originalWidth
     }
     const scaledBytes = type === 'to8Bit' && !hasFullRangeBytes(format, sampleDepths)
-    if (scaledBytes) {
+    const channelConversion =
+      type === 'convertPixelFormat' || type === 'grayscale' || type === 'extractChannel'
+    if (scaledBytes || type === 'window') {
       format = normalizedPixelFormat(format)
-      semantics = convertedPixelColorSemantics(semantics, format)
+      if (scaledBytes) semantics = convertedPixelColorSemantics(semantics, format)
       sampleDepths = undefined
-    }
-    if (type === 'window') {
-      format = normalizedPixelFormat(format)
-      sampleDepths = undefined
-    }
-    if (type === 'convertPixelFormat' || type === 'grayscale' || type === 'extractChannel') {
+    } else if (channelConversion) {
       sampleDepths = undefined
       format = type === 'convertPixelFormat' ? operation.options.format : 'gray8'
       semantics = convertedPixelColorSemantics(semantics, format)
-    }
-    if (type === 'lut') {
+    } else if (type === 'lut') {
       format = operation.options.format
       sampleDepths = undefined
     }
@@ -263,10 +270,7 @@ export const describePrecisionExecution = (options: {
           ? 'Caller requested display bytes with to8Bit()'
           : type === 'window' && inputFormat !== format
             ? 'Caller-requested window maps native samples to display bytes'
-            : (type === 'convertPixelFormat' ||
-                  type === 'grayscale' ||
-                  type === 'extractChannel') &&
-                inputFormat !== format
+            : channelConversion && inputFormat !== format
               ? `Caller requested ${inputFormat} to ${format} conversion`
               : undefined,
       ),
@@ -301,9 +305,7 @@ export const describePrecisionExecution = (options: {
     semantics = undefined
   }
   if (semantics !== undefined && options.encoderAcceptsColorSemantics?.(semantics) === false) {
-    throw unsupportedOperation(
-      `${encoderFormat} encoder does not accept the current pixel color semantics`,
-    )
+    throw unsupportedEncoderColor(encoderFormat)
   }
 
   return Object.freeze({

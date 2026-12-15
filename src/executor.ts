@@ -54,6 +54,7 @@ import {
   describePrecisionExecution,
   hasFullRangeBytes,
   negotiateEncoderOptions,
+  unsupportedEncoderColor,
 } from './precision-plan.ts'
 import { RawOutput } from './raw-output.ts'
 import { createResizeTransform, resizedPixelColorSemantics } from './resize.ts'
@@ -137,6 +138,9 @@ export const selectDecodeScaleDenominator = (
   )
     return 1
   const target = calculateResizeDimensions(decoderRegion.width, decoderRegion.height, firstStage)
+  // Aligning a narrow crop can make it appear large enough to shrink even
+  // when an axis must be copied at full resolution.
+  if (target.width >= decoderRegion.width || target.height >= decoderRegion.height) return 1
   for (const denominator of [8, 4, 2] as const) {
     const region = containingAlignedRegion(decoderRegion, sourceWidth, sourceHeight, denominator)
     if (!region) continue
@@ -149,20 +153,9 @@ export const selectDecodeScaleDenominator = (
   return 1
 }
 
-export const orientationValue = (value: number | undefined): ExifOrientation => {
-  if (
-    value === 2 ||
-    value === 3 ||
-    value === 4 ||
-    value === 5 ||
-    value === 6 ||
-    value === 7 ||
-    value === 8
-  ) {
-    return value
-  }
-  return 1
-}
+const orientations = [1, 2, 3, 4, 5, 6, 7, 8] as const
+export const orientationValue = (value: number | undefined): ExifOrientation =>
+  orientations.find((orientation) => orientation === value) ?? 1
 
 export const planOutput = (
   width: number,
@@ -217,7 +210,67 @@ export const planOutput = (
   }
 
   moveResizesBeforeOrientation(stages, sourceOrientation)
-  return { format, options, decoderRegion, stages, ...(window === undefined ? {} : { window }) }
+  return { format, options, decoderRegion, stages, ...(window && { window }) }
+}
+
+// Progressive JPEG chooses its coefficient storage while opening the decoder.
+// Keep that choice and any region fallback identical for planning and execution.
+export const prepareDecode = (
+  format: string,
+  operations: readonly PipelineOperation[],
+  sourceOrientation: ExifOrientation,
+) => {
+  let jpegPlan: OutputPlan | undefined
+  let fullSizeCrop = false
+  return {
+    options: format === 'jpeg' && {
+      [plannedDecodeScale](width: number, height: number, canCrop = false): DecodeScaleDenominator {
+        jpegPlan = planOutput(width, height, format, operations, sourceOrientation, true)
+        const { decoderRegion, stages } = jpegPlan
+        // A cropped progressive JPEG must keep its original full-size samples.
+        if (decoderRegion.width !== width || decoderRegion.height !== height) {
+          fullSizeCrop = canCrop
+          return 1
+        }
+        return selectDecodeScaleDenominator(width, height, decoderRegion, stages, true)
+      },
+    },
+    resolve(decoder: ImageDecoder) {
+      const { width, height, capabilities } = decoder
+      const planned =
+        jpegPlan ??
+        planOutput(
+          width,
+          height,
+          format,
+          operations,
+          sourceOrientation,
+          hasFullRangeBytes(decoder.pixelFormat, decoder.execution?.sampleBitDepths),
+        )
+      const requested = planned.decoderRegion
+      const cropped = requested.width !== width || requested.height !== height
+      const regionDecode = capabilities.regionDecode || fullSizeCrop
+      const fallback = cropped && !regionDecode
+      const output: OutputPlan = fallback
+        ? {
+            ...planned,
+            decoderRegion: { x: 0, y: 0, width, height },
+            stages: [{ type: 'crop', ...requested }, ...planned.stages],
+          }
+        : planned
+      const scaleDenominator = selectDecodeScaleDenominator(
+        width,
+        height,
+        output.decoderRegion,
+        output.stages,
+        capabilities.scaledDecode && !fullSizeCrop,
+      )
+      const decoderRegion =
+        containingAlignedRegion(output.decoderRegion, width, height, scaleDenominator) ??
+        output.decoderRegion
+      return { output, decoderRegion, scaleDenominator, regionDecode, fallback, cropped }
+    },
+  }
 }
 
 type ResizeStage = Extract<PipelineOperation, { type: 'resize' }>
@@ -477,6 +530,17 @@ const notForAnimation = new Set([
 const unavailableCodecOperation = (format: string, operation: string) =>
   unsupportedOperation(`${format} ${operation} is not implemented`)
 
+export const readOrientation = async (
+  context: ExecutionContext,
+  operations: readonly PipelineOperation[],
+  signal?: AbortSignal,
+): Promise<ExifOrientation> => {
+  if (!operations.some((operation) => operation.type === 'autoOrient')) return 1
+  const selection = metadataSelection(context, signal)
+  const metadata = await context.codec.metadata(context.source, context.limits, selection)
+  return orientationValue(metadata.orientation)
+}
+
 /**
  * Runs the transforms on every composited frame and writes them to an animation encoder. Returns
  * false before writing anything when the decoder requests still processing or a one-frame
@@ -509,7 +573,14 @@ const executeAnimatedPipeline = async (
       decoder = context.animation.apply(decoder)
     }
     if (decoder.isStill) return false
-    const output = planOutput(decoder.width, decoder.height, context.codec.format, operations, 1)
+    const sourceOrientation = await readOrientation(context, operations, signal)
+    const output = planOutput(
+      decoder.width,
+      decoder.height,
+      context.codec.format,
+      operations,
+      sourceOrientation,
+    )
     const outputCodec = context.registry.get(output.format)
     if (!outputCodec?.createAnimationEncoder) {
       if (decoder.frameCount === 1 && !context.animation) return false
@@ -567,7 +638,14 @@ const executeAnimatedPipeline = async (
                   false,
                   context.resizeAccelerator,
                 )
-              : createTurnTransform(operation, width, height, pixelFormat, 1, context.runtime)
+              : createTurnTransform(
+                  operation,
+                  width,
+                  height,
+                  pixelFormat,
+                  sourceOrientation,
+                  context.runtime,
+                )
           if (!transform) continue
           width = transform.width
           height = transform.height
@@ -658,36 +736,13 @@ export const executePipeline = async (
     if (!context.codec.createDecoder) {
       throw unavailableCodecOperation(context.codec.format, 'decoding')
     }
-    const needsOrientation = operations.some((operation) => operation.type === 'autoOrient')
     const { exif, icc } = await readPreserved(context, operations, signal)
-    const sourceOrientation = needsOrientation
-      ? orientationValue(
-          (
-            await context.codec.metadata(
-              context.source,
-              context.limits,
-              metadataSelection(context, signal),
-            )
-          ).orientation,
-        )
-      : 1
+    const sourceOrientation = await readOrientation(context, operations, signal)
     evidence?.operation({ operationId: 'decoder-open', phase: 'start' })
-    let jpegPlan: OutputPlan | undefined
-    let fullSizeCrop = false
+    const planning = prepareDecode(context.codec.format, operations, sourceOrientation)
     const decoder = await context.codec.createDecoder(context.source, context.limits, {
       preserveIcc: icc !== undefined,
-      ...(context.codec.format === 'jpeg' && {
-        [plannedDecodeScale]: (width: number, height: number, canCrop = false) => {
-          jpegPlan = planOutput(width, height, 'jpeg', operations, sourceOrientation, true)
-          const { decoderRegion, stages } = jpegPlan
-          // A cropped progressive JPEG must keep its original full-size samples.
-          if (decoderRegion.width !== width || decoderRegion.height !== height) {
-            fullSizeCrop = canCrop
-            return 1
-          }
-          return selectDecodeScaleDenominator(width, height, decoderRegion, stages, true)
-        },
-      }),
+      ...planning.options,
       ...(threads !== undefined && { threads }),
       tolerantDecoding: context.tolerantDecoding,
       ...metadataSelection(context, signal),
@@ -697,70 +752,18 @@ export const executePipeline = async (
       ...(evidence && { evidence }),
     })
     evidence?.operation({ operationId: 'decoder-open', phase: 'complete' })
-    const plannedOutput =
-      jpegPlan ??
-      planOutput(
-        decoder.width,
-        decoder.height,
-        context.codec.format,
-        operations,
-        sourceOrientation,
-        hasFullRangeBytes(decoder.pixelFormat, decoder.execution?.sampleBitDepths),
-      )
-    const requestedRegion = plannedOutput.decoderRegion
-    const isFullFrame =
-      requestedRegion.x === 0 &&
-      requestedRegion.y === 0 &&
-      requestedRegion.width === decoder.width &&
-      requestedRegion.height === decoder.height
-    const regionDecode = decoder.capabilities.regionDecode || fullSizeCrop
-    const output: OutputPlan =
-      regionDecode || isFullFrame
-        ? plannedOutput
-        : {
-            ...plannedOutput,
-            decoderRegion: {
-              x: 0,
-              y: 0,
-              width: decoder.width,
-              height: decoder.height,
-            },
-            stages: [
-              {
-                type: 'crop',
-                x: requestedRegion.x,
-                y: requestedRegion.y,
-                width: requestedRegion.width,
-                height: requestedRegion.height,
-              },
-              ...plannedOutput.stages,
-            ],
-          }
+    const { output, decoderRegion, scaleDenominator, fallback } = planning.resolve(decoder)
     const raw = sink instanceof RawOutput
     const outputBinding = raw ? undefined : context.registry.getPixelOutput(output.format)
     const outputCodec = outputBinding?.codec
     if (!raw && !outputCodec?.createEncoder)
       throw unavailableCodecOperation(output.format, 'encoding')
-    const scaleDenominator = selectDecodeScaleDenominator(
-      decoder.width,
-      decoder.height,
-      output.decoderRegion,
-      output.stages,
-      decoder.capabilities.scaledDecode && !fullSizeCrop,
-    )
-    const decoderRegion =
-      containingAlignedRegion(
-        output.decoderRegion,
-        decoder.width,
-        decoder.height,
-        scaleDenominator,
-      ) ?? output.decoderRegion
     evidence?.operation({
       operationId: 'pipeline',
       phase: 'planned',
       detail: `${context.codec.format}->${raw ? 'raw' : output.format}`,
     })
-    if (!regionDecode && !isFullFrame) {
+    if (fallback) {
       evidence?.operation({
         operationId: 'decode',
         phase: 'fallback',
@@ -780,19 +783,13 @@ export const executePipeline = async (
       width,
       height,
       pixelFormat,
-      ...(colorSemantics === undefined ? {} : { colorSemantics }),
-      operations: [...(output.window === undefined ? [] : [output.window]), ...output.stages],
+      colorSemantics,
+      operations: output.window ? [output.window, ...output.stages] : output.stages,
       requireExplicitConversion: context.codec.format === 'jpegxl',
-      ...(decoder.execution ? { decoderExecution: decoder.execution } : {}),
+      decoderExecution: decoder.execution,
       encoderFormat: raw ? 'raw' : output.format,
-      ...(raw
-        ? { encoderPixelFormats: rawFormats }
-        : outputCodec?.encoderPixelFormats === undefined
-          ? {}
-          : { encoderPixelFormats: outputCodec.encoderPixelFormats }),
-      ...(outputCodec?.acceptsColorSemantics === undefined
-        ? {}
-        : { encoderAcceptsColorSemantics: outputCodec.acceptsColorSemantics }),
+      encoderPixelFormats: raw ? rawFormats : outputCodec?.encoderPixelFormats,
+      encoderAcceptsColorSemantics: outputCodec?.acceptsColorSemantics,
       sourceOrientation,
     })
     const encoderOptions =
@@ -987,9 +984,7 @@ export const executePipeline = async (
       colorSemantics !== undefined &&
       outputCodec.acceptsColorSemantics?.(colorSemantics) === false
     ) {
-      throw unsupportedOperation(
-        `${output.format} encoder does not accept the current pixel color semantics`,
-      )
+      throw unsupportedEncoderColor(output.format)
     }
 
     evidence?.operation({ operationId: 'encoder-open', phase: 'start' })

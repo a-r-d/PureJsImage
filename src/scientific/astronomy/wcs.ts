@@ -13,6 +13,7 @@ import {
   type CelestialProjection,
   createSphere,
   type SkyPosition,
+  skyGridKeys,
   WcsDomainError,
 } from './wcs-sphere.ts'
 
@@ -226,7 +227,7 @@ export const createCelestialWcs = (
   // Bound the TPV residual after inverse CD transformation to 1e-8 pixels.
   const tpvTolerance =
     (1e-8 * Math.abs(det)) / Math.max(Math.abs(xx) + Math.abs(yx), Math.abs(xy) + Math.abs(yy))
-  return Object.freeze({
+  const wcs = Object.freeze({
     frame,
     projection,
     distortion,
@@ -252,6 +253,31 @@ export const createCelestialWcs = (
       }
     },
   })
+  // Use the resolved forward transform, including distortion coefficients,
+  // so equivalent CD and PC/CDELT headers preserve exact pixel centers.
+  skyGridKeys.set(
+    wcs,
+    JSON.stringify([
+      frame,
+      projection,
+      distortion,
+      lon,
+      lat,
+      lonPole,
+      latPole,
+      xi,
+      eta,
+      crpixX,
+      crpixY,
+      xx,
+      xy,
+      yx,
+      yy,
+      sip?.main,
+      tpv?.main,
+    ]),
+  )
+  return wcs
 }
 
 /** Primary sky coordinates for a 2D product on this grid. The optional origin

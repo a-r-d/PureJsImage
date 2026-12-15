@@ -15,6 +15,7 @@ import {
 import { SkyOverlap } from './reproject-area.ts'
 import { interpolate } from './reproject-interpolate.ts'
 import { type CelestialWcs, convertCelestial, WcsDomainError } from './wcs.ts'
+import { skyGridKeys } from './wcs-sphere.ts'
 
 export interface SkyObservation {
   readonly source: AstroFrame | AstroSource
@@ -266,6 +267,8 @@ const mapGrid = (
   grid: AstroSource,
 ): AstroRegion | undefined => {
   const affine = tangentMap(source, target)
+  const key = skyGridKeys.get(source)
+  const sameGrid = source === target || (key !== undefined && key === skyGridKeys.get(target))
   const area = method === 'area'
   const extra = area ? 1 : 0
   let minX = Infinity
@@ -284,14 +287,17 @@ const mapGrid = (
         x = dx
       } else {
         try {
+          // Even identical SIN and all-sky grids can contain projection gaps.
           const sky = target.pixelToSky(x, y)
-          const native =
-            source.frame === target.frame
-              ? sky
-              : convertCelestial(sky.lon, sky.lat, target.frame, source.frame)
-          const pixel = source.skyToPixel(native.lon, native.lat)
-          x = pixel.x
-          y = pixel.y
+          if (!sameGrid) {
+            const native =
+              source.frame === target.frame
+                ? sky
+                : convertCelestial(sky.lon, sky.lat, target.frame, source.frame)
+            const pixel = source.skyToPixel(native.lon, native.lat)
+            x = pixel.x
+            y = pixel.y
+          }
         } catch (error) {
           if (!(error instanceof WcsDomainError)) throw error
           outside = true

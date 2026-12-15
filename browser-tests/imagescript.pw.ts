@@ -37,10 +37,11 @@ test('preserves RGB, YCgCo and partial icon alpha in browser codecs', async ({ p
     async ({ file, mono }) => {
       const images = portable.createImageLibrary([avif.avifCodec, ico.icoCodec])
       const data = Uint8Array.from({ length: 67 * 3 * 4 }, (_, i) => (i * 47) & 255)
-      const encoded = await images
+      const output = images
         .fromRaw(data, { width: 3, height: 67, format: 'rgba8' })
         .avif({ lossless: 'rgb' })
-        .toUint8Array()
+      const { chromaSubsampling, codecProfile } = await output.metadata()
+      const encoded = await output.toUint8Array()
       const decoded = await (await images.open(encoded)).toRaw()
       const color = await (await images.open(Uint8Array.from(file))).toRaw()
       // A 1x1 32-bit DIB with alpha 40 and an AND mask that marks it transparent.
@@ -65,6 +66,7 @@ test('preserves RGB, YCgCo and partial icon alpha in browser codecs', async ({ p
           error instanceof Error && 'code' in error && error.code === 'UNSUPPORTED_OPERATION'
       }
       return [
+        [chromaSubsampling, codecProfile],
         decoded.data.length === data.length && decoded.data.every((v, i) => v === data[i]),
         [...color.data.slice(0, 4)],
         [...pixel.data],
@@ -74,7 +76,14 @@ test('preserves RGB, YCgCo and partial icon alpha in browser codecs', async ({ p
     },
     { file: Array.from(ycgco), mono: Array.from(monochromeYcgco) },
   )
-  expect(result).toEqual([true, [112, 16, 112, 255], [10, 20, 30, 40], [10, 20, 30, 40], true])
+  expect(result).toEqual([
+    ['444', 1],
+    true,
+    [112, 16, 112, 255],
+    [10, 20, 30, 40],
+    [10, 20, 30, 40],
+    true,
+  ])
 })
 
 test('respects the intensity target when decoding sRGB XYB JPEG XL', async ({ page }) => {

@@ -39,6 +39,29 @@ it('writes EXIF, XMP and density across one-byte writes without changing JPEG pi
   await jpeg.toSink(jpegMetadataSink(collected, tags))
   expect(collected.toUint8Array()).toEqual(bytes)
 })
+it('uses the source EXIF orientation after a mirror or turn when planning sink output', async () => {
+  const input = new Uint8ArraySink()
+  await jpeg.toSink(jpegMetadataSink(input, tags))
+  const image = await images.open(input.toUint8Array())
+  for (const turned of [image.flip(), image.flop(), image.rotate(180)]) {
+    const oriented = turned.autoOrient()
+    const sink = new Uint8ArraySink()
+    const info = await oriented.jpeg().toSink(sink, { resolveWithObject: true })
+    expect(info).toMatchObject({ width: 12, height: 18 })
+    expect(await (await images.open(sink.toUint8Array())).metadata()).toMatchObject({
+      width: info.width,
+      height: info.height,
+    })
+    const crop = oriented.crop({ x: 0, y: 12, width: 12, height: 6 }).jpeg()
+    const cropped = new Uint8ArraySink()
+    await expect(crop.toSink(cropped, { resolveWithObject: true })).resolves.toMatchObject({
+      width: 12,
+      height: 6,
+    })
+    expect(Buffer.from(cropped.toUint8Array())).toEqual(await crop.toBuffer())
+  }
+})
+
 it('replaces EXIF, preserves omitted XMP and removes selected metadata on request', async () => {
   const a = new Uint8ArraySink(),
     b = new Uint8ArraySink(),

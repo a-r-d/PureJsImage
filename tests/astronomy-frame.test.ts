@@ -1,7 +1,10 @@
 import { expect, it, vi } from 'vitest'
 import { asAstroSource, astroPlane } from '../src/scientific/astronomy/frame.ts'
+import { aperturePhotometry } from '../src/scientific/astronomy/photometry.ts'
 import { openFits } from '../src/scientific/formats/fits.ts'
 import { encodeFits } from '../src/scientific/formats/fits-writer.ts'
+import { enviReader } from '../src/scientific/readers/envi.ts'
+import { MemorySource } from '../src/source.ts'
 
 const region = { x: 1, y: 1, width: 2, height: 1 }
 
@@ -26,6 +29,36 @@ it('keeps just the selected FITS plane and region with an explicit finite mask',
       region,
     ),
   ).rejects.toThrow(/maxRegionBytes/)
+})
+
+it('masks a decimal ENVI no-data value at float32 precision before photometry', async () => {
+  const header = new TextEncoder().encode(`ENVI
+samples = 2
+lines = 1
+bands = 1
+file type = ENVI Standard
+data type = 4
+interleave = bsq
+byte order = 0
+data ignore value = -9999.9
+`)
+  const data = new DataView(new ArrayBuffer(8))
+  data.setFloat32(0, 1, true)
+  data.setFloat32(4, -9999.9, true)
+  const doc = await enviReader.open({
+    primary: { id: 'header', name: 'scene.hdr', source: new MemorySource(header) },
+    companions: {
+      resolve: async () => ({ id: 'data', name: 'scene', source: new MemorySource(data.buffer) }),
+    },
+  })
+  const frame = await astroPlane(await doc.openDataset('raster')).read({
+    x: 0,
+    y: 0,
+    width: 2,
+    height: 1,
+  })
+  expect(frame.mask).toEqual(Uint8Array.of(1, 0))
+  expect(aperturePhotometry(frame, { x: 0.5, y: 0, radius: 2 }).flux).toBe(1)
 })
 
 it('does not silently round 64-bit integers', async () => {

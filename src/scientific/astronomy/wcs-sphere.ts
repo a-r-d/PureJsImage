@@ -1,6 +1,11 @@
 import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
+import type { CelestialWcs } from './wcs.ts'
 import { WcsConvergenceError } from './wcs-distortion.ts'
 import { finite } from './wcs-header.ts'
+
+// Only parsed grids have known projection parameters. Keep these private to
+// reprojection so user-defined WCS objects cannot inherit a stale identity.
+export const skyGridKeys = new WeakMap<CelestialWcs, string>()
 
 export interface SkyPosition {
   /** Longitude in degrees, in [0,360). Right ascension on equatorial grids. */

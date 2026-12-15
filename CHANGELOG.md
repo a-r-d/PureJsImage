@@ -51,6 +51,26 @@ All notable changes to PureJsImage are documented in this file.
   32-bit BGRA icon alpha when a legacy mask conflicts with it.
 - Respect the JPEG XL intensity target in sRGB and grayscale XYB images.
   This fixes brightness when decoding or encoding with a target other than 255 nits.
+- Node PNG encoding now reports cancellation and failed writes to the caller.
+  Aborting a completed write leaves queued duplex output readable. Reopening a
+  changed input file fails before cached bytes can mix with the new file.
+- JPEG thumbnails account for orientation storage after resizing. Crops retain
+  full resolution when a resize keeps either axis unchanged. Progressive JPEG
+  crop plans report the region the decoder reads.
+- Timed HEIC thumbnails follow the selected orientation, and HEIC alpha uses
+  its own clean aperture. Single-frame GIFs keep their requested delay.
+- Output details follow the original EXIF orientation after flips and turns.
+  Edits can use alpha added by rotation, and `to8Bit()` handles wide integer
+  JPEG XL samples. Closed SVG strokes retain the first join, and faint paths
+  and ellipses preserve their opacity.
+- FITS wavelength selection respects separable PC and CD matrices. Cutouts
+  reject unsupported legacy matrices. Cancelling a FITS write interrupts
+  blocked Web stream writes, including gzip output.
+- Reprojecting onto the same sky grid preserves missing pixels. Photometry
+  excludes float32 ENVI ignore values, spectral variance handles missing
+  channels, and full-sky HEALPix queries include the antipode.
+- Histograms count values that round to the upper edge. Ending a spectral
+  composite early closes all three channel readers.
 - Concurrent renders from one local file now share the pending open and close
   the file after the last reader finishes.
 - Reject Node `toFile()` destinations that refer to the input file, including
