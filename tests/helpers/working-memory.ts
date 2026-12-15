@@ -32,5 +32,14 @@ export const run = async (data: number[]) => {
   } catch (error) {
     if (!(error instanceof ImageError && error.code === 'LIMIT_EXCEEDED')) throw error
   }
-  return { plan, memory, bytes: Array.from(bytes) }
+  const enlarged = image
+    .autoOrient()
+    .resize({ width: 1920, height: 1920, fit: 'fill', kernel: 'bilinear' })
+    .jpeg()
+  const largePlan = await explainImage(enlarged, {
+    destination: 'sink',
+    maxWorkingBytes: 6 * 1024 * 1024,
+  })
+  if (largePlan.workingMemory?.fits !== false) throw new Error('Missing enlarged orientation store')
+  return { plan, memory, bytes: Array.from(bytes), enlarged: largePlan.workingMemory }
 }

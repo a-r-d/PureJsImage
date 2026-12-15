@@ -13,8 +13,8 @@ import {
   abortableSink,
   type DecodeScaleDenominator,
   type ExecutionContext,
-  orientationValue,
   planOutput,
+  readOrientation,
   readPreserved,
   selectDecodeScaleDenominator,
 } from './executor.ts'
@@ -195,16 +195,14 @@ const planVariant = (
     width: inputWidth,
     height: inputHeight,
     pixelFormat: decoder.pixelFormat,
-    ...(decoder.colorSemantics && { colorSemantics: decoder.colorSemantics }),
+    colorSemantics: decoder.colorSemantics,
     operations: stages,
     sourceOrientation: orientation,
     requireExplicitConversion: context.codec.format === 'jpegxl',
     decoderExecution: decoder.execution,
     encoderFormat: format,
-    ...(codec.encoderPixelFormats && { encoderPixelFormats: codec.encoderPixelFormats }),
-    ...(codec.acceptsColorSemantics && {
-      encoderAcceptsColorSemantics: codec.acceptsColorSemantics,
-    }),
+    encoderPixelFormats: codec.encoderPixelFormats,
+    encoderAcceptsColorSemantics: codec.acceptsColorSemantics,
   })
   const last = precision.stages.at(-1)
   if (!last) throw invalidInput('Missing variant resize')
@@ -266,6 +264,7 @@ const planVariant = (
     apply,
     key: request.key + pixelFormat,
     operations,
+    stages,
     bytes: width * height * Math.max(4, pixelBytesPerPixel(pixelFormat)),
     create: request.create,
     sink: request.sink,
@@ -602,12 +601,9 @@ const run = async <Input, Output extends Uint8Array>(
     const { codec, limits, threads } = context
     if (!codec.createDecoder)
       throw unsupportedOperation(`${codec.format} decoding is not implemented`)
-    const { exif, icc } = await readPreserved({ ...context, source }, operations, signal)
-    const orientation = operations.some((op) => op.type === 'autoOrient')
-      ? orientationValue(
-          (await codec.metadata(source, limits, metadataSelection(context, signal))).orientation,
-        )
-      : 1
+    const selected = { ...context, source }
+    const { exif, icc } = await readPreserved(selected, operations, signal)
+    const orientation = await readOrientation(selected, operations, signal)
     const createDecoder = codec.createDecoder.bind(codec)
     const open = (): Promise<VariantDecoder> =>
       createDecoder(source, limits, {

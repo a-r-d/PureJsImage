@@ -1,13 +1,15 @@
 import { once } from 'node:events'
-import { link, mkdtemp, readFile, rename, rm, symlink } from 'node:fs/promises'
+import { link, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough, Readable, Writable } from 'node:stream'
+import { buffer } from 'node:stream/consumers'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { avifCodec } from '../src/codec-entries/avif.ts'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
+import { netpbmCodec } from '../src/codec-entries/netpbm.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { encodeToSize } from '../src/encode-to-size.ts'
 import { createImageLibrary, FileSource, Uint8ArraySink } from '../src/index.ts'
@@ -316,6 +318,48 @@ it('preserves a queued chunk after the encoder recycles its Buffer', async () =>
   expect(pass.read()).toEqual(Buffer.from([7]))
   expect(collected.toUint8Array()).toEqual(Uint8Array.of(7))
   expect(chunks).toEqual([Uint8Array.of(7)])
+})
+
+it('rejects a replacement upload when a render needs more than the cached header', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pji-replaced-source-'))
+  try {
+    const path = join(dir, 'upload.ppm')
+    const next = join(dir, 'replacement.ppm')
+    const header = Buffer.from('P6\n512 512\n255\n')
+    const ppm = (value: number) => Buffer.concat([header, Buffer.alloc(512 * 512 * 3, value)])
+    await writeFile(path, ppm(0))
+    await writeFile(next, ppm(255))
+    const source = await FileSource.open(path)
+    const images = createImageLibrary([netpbmCodec])
+    const jobs = [await images.open(path), await images.open(source)]
+    await rename(next, path)
+    for (const job of jobs) {
+      await expect(job.toRaw()).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    }
+    await expect(source.read(0, 1)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+it('keeps queued duplex output readable after either signal is cancelled following success', async () => {
+  const pass = new PassThrough()
+  const adapter = new AbortController()
+  const job = new AbortController()
+  await photo.png().toSink(nodeSink(pass, { signal: adapter.signal }), { signal: job.signal })
+  job.abort()
+  adapter.abort()
+  expect(await buffer(pass)).toEqual(await photo.png().toBuffer())
+})
+
+it('still interrupts a blocked duplex writer before writable completion', async () => {
+  const pass = new PassThrough({ highWaterMark: 1 })
+  const ac = new AbortController()
+  pass.once('readable', () => ac.abort())
+  await expect(photo.png().toSink(nodeSink(pass), { signal: ac.signal })).rejects.toMatchObject({
+    name: 'AbortError',
+  })
+  expect(pass.destroyed).toBe(true)
 })
 
 it('rejects a split stream immediately and leaves its other reader usable', async () => {

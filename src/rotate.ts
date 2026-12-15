@@ -1,7 +1,12 @@
 import { type ImageError, invalidInput, truncatedInput } from './errors.ts'
-import { tileSize, spoolTiles, temporaryStorageError, transfer } from './geometry-storage.ts'
-import type { Background } from './pipeline.ts'
-import { normalizedRotation, rotationDimensions } from './pipeline.ts'
+import { spoolTiles, temporaryStorageError, tileSize, transfer } from './geometry-storage.ts'
+import {
+  type Background,
+  normalizedRotation,
+  parseBackground,
+  rotationDimensions,
+  rotationPixelFormat,
+} from './pipeline.ts'
 import type { PixelBlock, PixelFormat } from './pixel.ts'
 import type { ImageRuntime, TemporaryStore } from './runtime.ts'
 
@@ -19,18 +24,6 @@ const channels = (format: PixelFormat): number => {
   if (format === 'rgb8') return 3
   if (format === 'rgba8') return 4
   throw invalidInput(`Rotate does not support ${format} pixels`)
-}
-
-const backgroundRgba = (
-  background: Background | undefined,
-): readonly [number, number, number, number] => {
-  if (background === undefined || background === 'transparent') return [0, 0, 0, 0]
-  return [
-    Number.parseInt(background.slice(1, 3), 16),
-    Number.parseInt(background.slice(3, 5), 16),
-    Number.parseInt(background.slice(5, 7), 16),
-    background.length === 9 ? Number.parseInt(background.slice(7, 9), 16) : 255,
-  ]
 }
 
 const byte = (value: number): number => Math.max(0, Math.min(255, Math.round(value)))
@@ -283,9 +276,8 @@ export const createRotationTransform = (
 ): RotationTransform => {
   channels(format)
   const dimensions = rotationDimensions(width, height, degrees)
-  const background = backgroundRgba(backgroundOption)
-  const pixelFormat: PixelFormat =
-    format === 'rgba8' || background[3] < 255 ? 'rgba8' : format === 'gray8' ? 'rgb8' : format
+  const background = parseBackground(backgroundOption)
+  const pixelFormat = rotationPixelFormat(format, backgroundOption)
   return {
     ...dimensions,
     pixelFormat,

@@ -104,6 +104,64 @@ it('retains negative values and accounts for descending channels, widths, masks 
   ).rejects.toThrow()
 })
 
+it('preserves narrow variances after a large gap with missing or zero intensities', async () => {
+  const cube: SpectralCube = {
+    width: 3,
+    height: 1,
+    channels: 3,
+    unit: 'Hz',
+    channel(i) {
+      return {
+        center: i === 0 ? 1e9 : 1.1e9 + (i - 1),
+        width: 1,
+        source: {
+          width: 3,
+          height: 1,
+          data: i === 0 ? Float64Array.of(NaN, 0, 5) : new Float64Array(3).fill(i === 1 ? 1 : 8),
+          mask: Uint8Array.of(1, 1, i === 0 ? 0 : 1),
+        },
+      }
+    },
+  }
+  const result = await spectralMoments(cube, { maxWorkingBytes: 120 })
+  expect(result.coverage).toEqual(Uint32Array.of(2, 3, 2))
+  expect(result.moment2.data).toEqual((await spectralMoments(cube, { start: 1 })).moment2.data)
+  for (const value of result.moment2.data) expect(value).toBeCloseTo(8 / 81, 14)
+})
+
+it.each([0, Number.EPSILON])(
+  'handles signed moments at and after a residual of %s',
+  async (residual) => {
+    const cube: SpectralCube = {
+      width: 1,
+      height: 1,
+      channels: 3,
+      unit: 'Hz',
+      channel(i) {
+        return {
+          center: 1e12 + i,
+          width: 1,
+          source: { width: 1, height: 1, data: Float64Array.of(i === 0 ? -1 + residual : 1) },
+        }
+      },
+    }
+    const pair = await spectralMoments(cube, { end: 2 })
+    expect(pair.moment0.data[0]).toBe(residual)
+    expect(pair.moment0.mask[0]).toBe(1)
+    const shift = residual ? 1 / residual : NaN
+    expect(pair.moment1.data[0]).toBe(1e12 + shift)
+    expect(pair.moment2.data[0]).toBe(shift - shift * shift)
+    expect(pair.moment1.mask[0]).toBe(residual ? 1 : 0)
+    expect(pair.moment2.mask[0]).toBe(residual ? 1 : 0)
+
+    const result = await spectralMoments(cube)
+    expect(result.moment0.data[0]).toBe(1 + residual)
+    expect(result.moment1.data[0]).toBe(1e12 + 3)
+    expect(result.moment2.data[0]).toBeCloseTo(-4, 13)
+    expect(result.moment2.mask[0]).toBe(1)
+  },
+)
+
 it.each(['raw', 'GZIP_2'] as const)(
   'applies Float64 scaling once in %s FITS spectra and exported cutouts',
   async (compression) => {

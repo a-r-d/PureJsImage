@@ -1,13 +1,15 @@
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
+import { jpegWithExifOrientation } from '../tests/helpers/jpegxl-untagged-input.ts'
 import { run } from '../tests/helpers/working-memory.ts'
 
 test('JPEG memory plans and bounded output match Node', async ({ page }) => {
   const pixels = Uint8Array.from({ length: 128 * 96 * 3 }, (_, i) => (i * 19 + (i % 41)) % 256)
-  const input = await sharp(pixels, { raw: { width: 128, height: 96, channels: 3 } })
+  const jpeg = await sharp(pixels, { raw: { width: 128, height: 96, channels: 3 } })
     .jpeg({ progressive: true })
     .toBuffer()
+  const input = jpegWithExifOrientation(jpeg, 6)
   const bundle = await build({
     entryPoints: ['tests/helpers/working-memory.ts'],
     bundle: true,

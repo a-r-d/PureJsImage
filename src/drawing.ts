@@ -41,13 +41,43 @@ function checkBox({ x, y, width, height }: Box) {
   coordinate(y)
 }
 
-type Paint = (y: number, first: number, width: number, row: Uint8Array, alpha: number) => void
+type Paint =
+  | ((y: number, first: number, width: number, row: Uint8Array, alpha: number) => void)
+  | { sample(y: number, first: number, coverage: Float32Array): void }
+
+function preparePaint(
+  row: Uint8Array,
+  paint: Paint,
+  [r, g, b, a]: readonly [number, number, number, number],
+) {
+  if (typeof paint === 'function') {
+    for (let i = 0; i < row.length; i += 4) {
+      row[i] = r
+      row[i + 1] = g
+      row[i + 2] = b
+    }
+    return (y: number, first: number) => paint(y, first, row.length / 4, row, a)
+  }
+  // Accumulate four subrows before rounding alpha. Each float reuses its own RGBA pixel.
+  const coverage = new Float32Array(row.buffer)
+  return (y: number, first: number) => {
+    coverage.fill(0)
+    paint.sample(y, first, coverage)
+    for (let i = 0, p = 0; i < coverage.length; i++, p += 4) {
+      const alpha = Math.round((a * Number(coverage[i])) / 4)
+      row[p] = r
+      row[p + 1] = g
+      row[p + 2] = b
+      row[p + 3] = alpha
+    }
+  }
+}
 
 // Clip before allocating. The only raster retained by each primitive is one source row.
 function shape(bounds: Box, color: Ink, paint: Paint, edges = 0): CompositeLayer {
   if (typeof color !== 'string' && (!color || typeof color.paint !== 'function'))
     throw invalidInput('Expected solid or gradient paint')
-  const [r, g, b, a] = parseBackground(typeof color === 'string' ? cssColor(color) : '#000000')
+  const rgba = parseBackground(typeof color === 'string' ? cssColor(color) : '#000000')
   return {
     [prepareOverlay](options) {
       const { left = 0, top = 0, opacity, blend } = compositePlacement(options)
@@ -59,14 +89,10 @@ function shape(bounds: Box, color: Ink, paint: Paint, edges = 0): CompositeLayer
           const x1 = Math.min(width, Math.ceil(bounds.x + bounds.width) + left)
           const y0 = Math.max(0, Math.floor(bounds.y) + top)
           const y1 = Math.min(height, Math.ceil(bounds.y + bounds.height) + top)
-          if (x1 <= x0 || y1 <= y0 || !a || !opacity) return undefined
+          if (x1 <= x0 || y1 <= y0 || !rgba[3] || !opacity) return undefined
           if (edges * (y1 - y0) > 16_777_216) throw limitExceeded('Path scan limit exceeded')
           const row = new Uint8Array(4 * (x1 - x0))
-          for (let i = 0; i < row.length; i += 4) {
-            row[i] = r
-            row[i + 1] = g
-            row[i + 2] = b
-          }
+          const paintRow = preparePaint(row, paint, rgba)
           return {
             top: y0,
             bottom: y1,
@@ -79,7 +105,7 @@ function shape(bounds: Box, color: Ink, paint: Paint, edges = 0): CompositeLayer
               opacity,
               4,
               (y) => {
-                paint(y + y0 - top, x0 - left, x1 - x0, row, a)
+                paintRow(y + y0 - top, x0 - left)
                 if (typeof color !== 'string') color.paint(row, x0, y + y0)
                 return row
               },
@@ -93,6 +119,11 @@ function shape(bounds: Box, color: Ink, paint: Paint, edges = 0): CompositeLayer
 }
 const overlap = (start: number, end: number, low: number, high: number) =>
   Math.max(0, Math.min(end, high) - Math.max(start, low))
+
+function addSpan(coverage: Float32Array, left: number, right: number) {
+  for (let i = Math.max(0, Math.floor(left)); i < Math.min(coverage.length, right); i++)
+    coverage[i] = Number(coverage[i]) + overlap(i, i + 1, left, right)
+}
 
 export function rectangle(box: Box, color: Ink, strokeWidth?: number): CompositeLayer {
   checkBox(box)
@@ -163,20 +194,13 @@ export function ellipse(box: Box, color: Ink, strokeWidth?: number): CompositeLa
       strokeWidth,
     )
   }
-  return shape({ ...box }, color, (y, first, n, row, a) => {
-    for (let i = 0; i < n; i++) row[i * 4 + 3] = 0
-    for (let j = 0; j < 4; j++) {
-      const half = rx * Math.sqrt(Math.max(0, 1 - ((y + (j + 0.5) / 4 - cy) / ry) ** 2))
-      const left = cx - half - first,
-        right = cx + half - first
-      for (let i = Math.max(0, Math.floor(left)); i < Math.min(n, right); i++) {
-        const dest = 4 * i + 3
-        row[dest] = Math.min(
-          a,
-          Number(row[dest]) + Math.round((a * overlap(i, i + 1, left, right)) / 4),
-        )
+  return shape({ ...box }, color, {
+    sample(y, first, coverage) {
+      for (let j = 0; j < 4; j++) {
+        const half = rx * Math.sqrt(Math.max(0, 1 - ((y + (j + 0.5) / 4 - cy) / ry) ** 2))
+        addSpan(coverage, cx - half - first, cx + half - first)
       }
-    }
+    },
   })
 }
 
@@ -352,38 +376,31 @@ function pathLayer(contours: Point[][], color: Ink): CompositeLayer {
   return shape(
     { x: left, y: top, width: right - left, height: bottom - top },
     color,
-    (py, first, w, row, a) => {
-      for (let p = 3; p < row.length; p += 4) row[p] = 0
-      for (let s = 0; s < 4; s++) {
-        const y = py + (s + 0.5) / 4
-        let n = 0
-        for (let k = 0; k < size; k += 4) {
-          const y0 = Number(edges[k + 1]),
-            y1 = Number(edges[k + 3])
-          if (y0 > y === y1 > y) continue
-          const x0 = Number(edges[k])
-          const x = x0 + (Number(edges[k + 2]) - x0) * ((y - y0) / (y1 - y0))
-          hits[n++] = Math.round((x - first) * 65536) * 2 + Number(y0 < y1)
-        }
-        hits.subarray(0, n).sort()
-        let winding = 0,
-          start = 0
-        for (let i = 0; i < n; i++) {
-          const hit = Number(hits[i]),
-            end = Math.floor(hit / 2) / 65536
-          if (!winding) start = end
-          winding += hit & 1 ? 1 : -1
-          if (!winding) {
-            for (let j = Math.max(0, Math.floor(start)); j < Math.min(w, end); j++) {
-              const p = 4 * j + 3
-              row[p] = Math.min(
-                a,
-                Number(row[p]) + Math.round((a * overlap(j, j + 1, start, end)) / 4),
-              )
-            }
+    {
+      sample(py, first, coverage) {
+        for (let s = 0; s < 4; s++) {
+          const y = py + (s + 0.5) / 4
+          let n = 0
+          for (let k = 0; k < size; k += 4) {
+            const y0 = Number(edges[k + 1]),
+              y1 = Number(edges[k + 3])
+            if (y0 > y === y1 > y) continue
+            const x0 = Number(edges[k])
+            const x = x0 + (Number(edges[k + 2]) - x0) * ((y - y0) / (y1 - y0))
+            hits[n++] = Math.round((x - first) * 65536) * 2 + Number(y0 < y1)
+          }
+          hits.subarray(0, n).sort()
+          let winding = 0,
+            start = 0
+          for (let i = 0; i < n; i++) {
+            const hit = Number(hits[i]),
+              end = Math.floor(hit / 2) / 65536
+            if (!winding) start = end
+            winding += hit & 1 ? 1 : -1
+            if (!winding) addSpan(coverage, start, end)
           }
         }
-      }
+      },
     },
     size / 4,
   )

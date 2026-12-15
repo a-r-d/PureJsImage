@@ -10,11 +10,10 @@ import type {
 } from '../dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
-  normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../dataset.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
-import type { FitsDocument, FitsHdu, FitsHeaderValue, FitsOpenOptions } from '../formats/fits.ts'
+import type { FitsDocument, FitsHdu, FitsOpenOptions } from '../formats/fits.ts'
 import { openFits } from '../formats/fits.ts'
 import { probeFitsGzip } from '../formats/fits-compression.ts'
 import type {
@@ -66,21 +65,10 @@ const hasFitsSignature = (bytes: Uint8Array): boolean => {
   return text.startsWith('SIMPLE  =')
 }
 
-const cardValue = (hdu: FitsHdu, keyword: string): FitsHeaderValue | undefined =>
-  hdu.cards.find((card) => card.kind === 'value' && card.keyword === keyword)?.value
-
-const cardNumber = (hdu: FitsHdu, keyword: string): number | undefined => {
-  const value = cardValue(hdu, keyword)
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
-}
-
 const cardString = (hdu: FitsHdu, keyword: string): string | undefined => {
-  const value = cardValue(hdu, keyword)
+  const value = hdu.cards.find((card) => card.kind === 'value' && card.keyword === keyword)?.value
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
-
-const fitsValueMetadata = (value: FitsHeaderValue): unknown =>
-  typeof value === 'bigint' ? Object.freeze({ kind: 'integer', decimal: value.toString() }) : value
 
 const hduMetadata = (hdu: FitsHdu) => ({
   index: hdu.index,
@@ -92,14 +80,11 @@ const hduMetadata = (hdu: FitsHdu) => ({
   ...(hdu.extensionType === undefined ? {} : { extensionType: hdu.extensionType }),
   ...(hdu.compression === undefined ? {} : { compression: hdu.compression }),
   ...(hdu.tileDimensions === undefined ? {} : { tileDimensions: hdu.tileDimensions }),
-  cards: hdu.cards.map((card) => ({
-    keyword: card.keyword,
-    kind: card.kind,
-    ...(card.value === undefined ? {} : { value: fitsValueMetadata(card.value) }),
-    ...(card.comment === undefined ? {} : { comment: card.comment }),
-    ...(card.text === undefined ? {} : { text: card.text }),
-    raw: card.raw,
-  })),
+  cards: hdu.cards.map((card) =>
+    typeof card.value === 'bigint'
+      ? { ...card, value: { kind: 'integer', decimal: card.value.toString() } }
+      : card,
+  ),
 })
 
 const fitsAxisKind = (name: string | undefined, index: number) => {
@@ -109,53 +94,87 @@ const fitsAxisKind = (name: string | undefined, index: number) => {
   return index < 2 ? ('space' as const) : ('other' as const)
 }
 
+// Only independent linear axes can be represented in the ranked descriptor.
+// Parse their scale factors once, leaving full sky projections to astronomy.
+const linearAxes = (hdu: FitsHdu) => {
+  const values = new Map<string, number>()
+  const coupled = new Set<number>()
+  let matrix: string | undefined
+  for (const { keyword, value } of hdu.cards) {
+    const match = /^(CD|PC)([1-9]\d{0,2})_([1-9]\d{0,2})$/u.exec(keyword)
+    if (match) {
+      const [, kind, row, column] = match
+      if (matrix && matrix !== kind) return
+      matrix = kind
+      if (row !== column && value !== 0) {
+        coupled.add(Number(row))
+        coupled.add(Number(column))
+      }
+    } else {
+      // Never fall back to CDELT for a legacy or malformed matrix.
+      if (/^(?:CD|PC)(?:\d+_\d+|\d{6})$/u.test(keyword)) return
+      if (!/^(?:(?:CRVAL|CRPIX|CDELT|CROTA)\d+|WCSAXES)$/u.test(keyword)) continue
+    }
+    if (values.has(keyword)) return
+    values.set(keyword, typeof value === 'number' ? value : Number.NaN)
+  }
+  const axes = values.get('WCSAXES') ?? 999
+  if (!Number.isInteger(axes) || axes > 999) return
+  return (axis: number, name: string) => {
+    if (axis > axes || coupled.has(axis) || values.has(`CROTA${axis}`) || /^....-/u.test(name))
+      return
+    const reference = values.get(`CRVAL${axis}`)
+    const referencePixel = values.get(`CRPIX${axis}`)
+    if (reference === undefined || referencePixel === undefined) return
+    // CD replaces CDELT. PC scales CDELT, with both defaulting to one.
+    const keys = (
+      matrix === 'CD' ? [`CD${axis}_${axis}`] : [`CDELT${axis}`, `PC${axis}_${axis}`]
+    ).filter((key) => values.has(key))
+    if (keys.length === 0) return
+    const step = keys.reduce((scale, key) => scale * (values.get(key) ?? 1), 1)
+    const origin = reference + (1 - referencePixel) * step
+    if (!Number.isFinite(origin) || !Number.isFinite(step) || step === 0) return
+    return { coordinates: { type: 'linear' as const, origin, step }, keys }
+  }
+}
+
 const fitsAxis = (
   hdu: FitsHdu,
   index: number,
   length: number,
   resourceId: string,
+  calibrate: ReturnType<typeof linearAxes>,
 ): ScientificAxisDescriptor => {
   const sourceAxis = index + 1
   const id = index === 0 ? 'x' : index === 1 ? 'y' : `axis-${sourceAxis}`
   const fallbackName = index === 0 ? 'X' : index === 1 ? 'Y' : `Axis ${sourceAxis}`
   const name = cardString(hdu, `CTYPE${sourceAxis}`) ?? fallbackName
   const unit = cardString(hdu, `CUNIT${sourceAxis}`)
-  const reference = cardNumber(hdu, `CRVAL${sourceAxis}`)
-  const referencePixel = cardNumber(hdu, `CRPIX${sourceAxis}`)
-  const step = cardNumber(hdu, `CDELT${sourceAxis}`)
-  const coordinates =
-    reference !== undefined && referencePixel !== undefined && step !== undefined && step !== 0
-      ? Object.freeze({
-          type: 'linear' as const,
-          origin: reference + (1 - referencePixel) * step,
-          step,
-        })
-      : Object.freeze({ type: 'index' as const })
-  return Object.freeze({
+  const linear = calibrate?.(sourceAxis, name)
+  return {
     id,
     name,
     kind: fitsAxisKind(name, index),
     length,
-    coordinates,
+    coordinates: linear?.coordinates ?? { type: 'index' },
     ...(unit === undefined ? {} : { unit }),
-    ...(coordinates.type === 'linear'
+    ...(linear
       ? {
           calibration: {
             kind: 'derived',
             resourceId,
-            locator: `fits:hdu:${hdu.index}/header:CRVAL${sourceAxis},CRPIX${sourceAxis},CDELT${sourceAxis},CUNIT${sourceAxis}`,
+            locator: `fits:hdu:${hdu.index}/header:CRVAL${sourceAxis},CRPIX${sourceAxis},${linear.keys.join(',')},CUNIT${sourceAxis}`,
             formula: 'fits-linear-wcs-v1',
           } as const,
         }
       : {}),
-  })
+  }
 }
 
 class FitsRankedDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly #document: FitsDocument
   readonly #hdu: FitsHdu
-  readonly #higherAxisIds: readonly string[]
 
   private constructor(
     document: FitsDocument,
@@ -165,9 +184,6 @@ class FitsRankedDataset implements ScientificDataset {
     this.#document = document
     this.#hdu = hdu
     this.descriptor = descriptor
-    this.#higherAxisIds = Object.freeze(
-      hdu.dimensions.slice(2).map((_, index) => `axis-${index + 3}`),
-    )
   }
 
   static async create(
@@ -175,14 +191,13 @@ class FitsRankedDataset implements ScientificDataset {
     hdu: FitsHdu,
     resourceId: string,
   ): Promise<FitsRankedDataset> {
-    const zeros = Object.freeze(hdu.dimensions.slice(2).map(() => 0))
+    const zeros = hdu.dimensions.slice(2).map(() => 0)
     const slice = toScientificDataset(await document.openImageSlice(hdu.index, zeros))
-    const axes = hdu.dimensions.map((length, index) => fitsAxis(hdu, index, length, resourceId))
-    if (axes.length === 1) axes.push(fitsAxis(hdu, 1, 1, resourceId))
-    const metadata = normalizeScientificMetadataObject({
-      ...(slice.descriptor.metadata ?? {}),
-      'purejsimage:fits': hduMetadata(hdu),
-    })
+    const calibrate = linearAxes(hdu)
+    const axes = hdu.dimensions.map((length, index) =>
+      fitsAxis(hdu, index, length, resourceId, calibrate),
+    )
+    if (axes.length === 1) axes.push(fitsAxis(hdu, 1, 1, resourceId, calibrate))
     const descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes,
@@ -191,7 +206,7 @@ class FitsRankedDataset implements ScientificDataset {
       ...(slice.descriptor.noDataValue === undefined
         ? {}
         : { noDataValue: slice.descriptor.noDataValue }),
-      metadata,
+      metadata: { ...slice.descriptor.metadata, 'purejsimage:fits': hduMetadata(hdu) },
       capabilities: {
         regionReads: true,
         resolutionLevels: false,
@@ -203,27 +218,12 @@ class FitsRankedDataset implements ScientificDataset {
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
     const normalized = normalizeScientificPlaneReadRequest(this.descriptor, request)
-    if (normalized.displayAxes[0] !== 'x' || normalized.displayAxes[1] !== 'y') {
-      throw unsupportedOperation('FITS scientific datasets currently display the first two axes')
-    }
-    const higherIndices = this.#higherAxisIds.map(
-      (axisId) => normalized.fixedIndices.find((entry) => entry.axisId === axisId)?.index ?? 0,
-    )
+    // Normalization enforces XY and orders the remaining indices by descriptor axis.
+    const higherIndices = normalized.fixedIndices.map(({ index }) => index)
     const slice = toScientificDataset(
       await this.#document.openImageSlice(this.#hdu.index, higherIndices),
     )
-    for await (const block of slice.readPlane({
-      displayAxes: ['x', 'y'],
-      fixedIndices: [],
-      resolutionLevel: 0,
-      x: normalized.x,
-      y: normalized.y,
-      width: normalized.width,
-      height: normalized.height,
-      ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
-    })) {
-      yield block
-    }
+    yield* slice.readPlane({ ...normalized, fixedIndices: [] })
   }
 }
 

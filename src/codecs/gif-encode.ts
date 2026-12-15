@@ -356,7 +356,7 @@ export class GifAnimationWriter {
       this.#headerWritten = true
     }
     const disposal = clear ? 2 : 1
-    if (next || transparentIndex >= 0 || this.#frames > 0) {
+    if (next || transparentIndex >= 0 || this.#frames > 0 || this.#pendingDelay > 0) {
       writer.bytes(Uint8Array.of(0x21, 0xf9, 4))
       writer.byte((disposal << 2) | (transparentIndex >= 0 ? 1 : 0))
       writer.uint16(this.#pendingDelay)

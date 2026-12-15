@@ -1,5 +1,5 @@
 import type { AbortOptions } from './abort.ts'
-import { convertPixelBlocks } from './convert.ts'
+import { convertPixelBlocks, isConvertiblePixelFormat } from './convert.ts'
 import {
   isByteColorFormat,
   normalizePixelBlocks,
@@ -48,9 +48,11 @@ export function displayByteBlocks(
 ): AsyncIterable<PixelBlock> {
   const storage = pixelStorage(format)
   // Native JPEG XL can store e.g. 10-bit color and 12-bit alpha in 16-bit slots.
+  // Wider integer samples carry their display ranges on the blocks for normalization.
   if (
     storage.sampleType === 'unsigned-integer' &&
     depths?.some((bits) => bits !== storage.bytesPerSample * 8) &&
+    isConvertiblePixelFormat(format) &&
     isByteColorFormat(output)
   ) {
     return convertPixelBlocks(

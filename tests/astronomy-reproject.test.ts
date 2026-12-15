@@ -223,6 +223,55 @@ describe('celestial reprojection', () => {
     }
   })
 
+  it.each(['SIN', 'CAR', 'AIT', 'ZEA', 'MOL', 'SFL', 'TAN-SIP', 'TPV'])(
+    'preserves exact centers on independently parsed %s grids',
+    async (projection) => {
+      const make = () =>
+        grid({
+          CTYPE1: `RA---${projection}`,
+          CTYPE2: `DEC--${projection}`,
+          CRVAL1: 15,
+          CRVAL2: 25,
+          CRPIX1: 2,
+          CRPIX2: 2,
+          CD1_1: -0.001,
+          CD2_2: 0.001,
+          ...(projection === 'TAN-SIP' ? { A_ORDER: 2, B_ORDER: 2, A_2_0: 0.001 } : {}),
+          ...(projection === 'TPV' ? { PV1_4: 0.001 } : {}),
+        })
+      const source = {
+        width: 3,
+        height: 3,
+        data: Float64Array.of(10, 20, 30, 40, NaN, 60, 70, 80, 90),
+      }
+      for (const method of ['bilinear', 'bicubic'] as const) {
+        const result = await reprojectSky(
+          { source, wcs: make() },
+          { width: 3, height: 3, wcs: make() },
+          { method },
+        )
+        expect(result.data).toEqual(source.data)
+        expect(result.mask).toEqual(Uint8Array.of(1, 1, 1, 1, 0, 1, 1, 1, 1))
+        expect(result.footprint).toEqual(Float64Array.from(result.mask))
+      }
+    },
+  )
+
+  it('keeps SIN domain gaps and genuine small translations on similar sky grids', async () => {
+    const source = { width: 2, height: 1, data: Float64Array.of(0, 1) }
+    const sin = { CTYPE1: 'RA---SIN', CTYPE2: 'DEC--SIN', CD1_1: 60 }
+    const result = await reprojectSky(
+      { source, wcs: grid(sin) },
+      { width: 2, height: 1, wcs: grid(sin) },
+    )
+    expect(result.mask).toEqual(Uint8Array.of(1, 0))
+    const shifted = await reprojectSky(
+      { source, wcs: grid(sin) },
+      { width: 1, height: 1, wcs: grid({ ...sin, CRPIX1: 1 - 1e-10 }) },
+    )
+    expect(shifted.data[0]).toBeCloseTo(1e-10, 14)
+  })
+
   it('keeps valid bilinear weights and requires complete cubic support', async () => {
     const wcs = grid()
     const source = {

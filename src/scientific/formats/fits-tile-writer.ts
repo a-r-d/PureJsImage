@@ -1,7 +1,7 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { defaultImageLimits } from '../../limits.ts'
-import type { ImageSink } from '../../sink.ts'
+import { type ImageSink, sinkSignal } from '../../sink.ts'
 import type { FitsHeaderValue } from './fits.ts'
 import { encodeFitsRice, fitsDither } from './fits-compression.ts'
 import { checkFitsHcompressTile, encodeFitsHcompress } from './fits-hcompress.ts'
@@ -133,6 +133,7 @@ export const writeFitsGzip = async (
   throwIfAborted(options.signal)
   const limit = positive(options.maxGzipBytes ?? defaultImageLimits.maxInputBytes, 'maxGzipBytes')
   const stream = gzipStream()
+  if (options.signal) sink[sinkSignal]?.(options.signal)
   const writer = stream.writable.getWriter()
   let size = 0
   const drain = stream.readable.pipeTo(

@@ -1,3 +1,4 @@
+import { addAbortListener } from 'node:events'
 import { ServerResponse } from 'node:http'
 import { addAbortSignal, Duplex, Readable, Writable } from 'node:stream'
 import { finished } from 'node:stream/promises'
@@ -28,13 +29,26 @@ export function nodeSink(stream: NodeWritable, { signal }: AbortOptions = {}): I
     () => rejectWrite?.(invalidInput('Writable ended during a write')),
     (error) => rejectWrite?.(error),
   )
-  if (signal) addAbortSignal(signal, stream)
   // Duplex streams such as PassThrough can retain the original bytes in
   // their readable queue after the write callback fires.
   const queued = stream instanceof Duplex
+  const bindAbort = (trigger: AbortSignal) => {
+    if (!queued || trigger.aborted) {
+      addAbortSignal(trigger, stream)
+      return
+    }
+    // addAbortSignal alone stays bound until both sides finish. Only let
+    // cancellation destroy a duplex while we still own the writable.
+    const listener = addAbortListener(trigger, () => {
+      if (!stream.writableFinished) addAbortSignal(trigger, stream)
+    })
+    const detach = () => listener[Symbol.dispose]()
+    void completion.then(detach, detach)
+  }
+  if (signal) bindAbort(signal)
   return {
     [sinkSignal](execution) {
-      if (execution !== signal) addAbortSignal(execution, stream)
+      if (execution !== signal) bindAbort(execution)
     },
     async write(chunk) {
       if (rejectWrite) throw invalidInput('Concurrent sink writes')

@@ -1,10 +1,13 @@
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
+import { avifCodec } from '../src/codec-entries/avif.ts'
+import { gifCodec } from '../src/codec-entries/gif.ts'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { jpegxlCodec } from '../src/codec-entries/jpegxl.ts'
 import { netpbmCodec } from '../src/codec-entries/netpbm.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { qoiCodec } from '../src/codec-entries/qoi.ts'
+import { webpCodec } from '../src/codec-entries/webp.ts'
 import { explainImage } from '../src/explain.ts'
 import { createImageLibrary, type ImageCodec, type ImageOutputInfo } from '../src/index.ts'
 import { toBase64, toDataURL } from '../src/output.ts'
@@ -35,6 +38,40 @@ it('adds missing coverage without replacing existing alpha, then discards or fla
   expect([...(await gray.ensureAlpha().toRaw()).data]).toEqual([71, 71, 71, 255])
   expect([...(await gray.extractChannel(0).toRaw()).data]).toEqual([71])
 })
+
+it('plans channels introduced by arbitrary rotation before channel extraction', async () => {
+  const rotated = rgb.rotate(45)
+  const raw = await rotated.toRaw()
+  expect(raw.format).toBe('rgba8')
+  expect((await explainImage(rotated.png())).precision.outputFormat).toBe('rgba8')
+  expect(await rotated.metadata()).toMatchObject({ channels: 4, hasAlpha: true })
+  expect((await rotated.extractChannel('alpha').toRaw()).data).toEqual(
+    raw.data.filter((_, i) => i % 4 === 3),
+  )
+  const gray = images.fromRaw(Uint8Array.of(71), { width: 1, height: 1, format: 'gray8' })
+  const opaque = gray.rotate(45, { background: '#ffffff' })
+  expect(await opaque.metadata()).toMatchObject({ channels: 3, hasAlpha: false, colorSpace: 'rgb' })
+  expect((await opaque.extractChannel('blue').toRaw()).format).toBe('gray8')
+  await expect(opaque.extractChannel('alpha').toRaw()).rejects.toThrow()
+  expect(await gray.rotate(90).metadata()).toMatchObject({ channels: 1, hasAlpha: false })
+})
+
+it.each(['gif', 'webp', 'avif'] as const)(
+  'accounts for the opaque RGBA canvas of a decoded %s during rotation',
+  async (format) => {
+    const lib = createImageLibrary([gifCodec, webpCodec, avifCodec, pngCodec])
+    const input = lib.fromRaw(new Uint8Array(48), { width: 4, height: 4, format: 'rgb8' })
+    const image = await lib.open(await input[format]().toBuffer())
+    expect((await image.metadata()).hasAlpha).toBe(false)
+    const options = { background: '#ffffff' } as const
+    const job = image.rotate(45, options).png({ palette: false })
+    expect(await job.metadata()).toMatchObject({ channels: 4, hasAlpha: true })
+    expect((await (await lib.open(await job.toBuffer())).metadata()).hasAlpha).toBe(true)
+    const stripped = image.removeAlpha().rotate(45, options)
+    expect(await stripped.metadata()).toMatchObject({ channels: 3, hasAlpha: false })
+    expect((await stripped.toRaw()).format).toBe('rgb8')
+  },
+)
 
 it.each(['red', 'green', 'blue', 'alpha'] as const)(
   'extracts %s by index or name from padded RGBA rows like Sharp',

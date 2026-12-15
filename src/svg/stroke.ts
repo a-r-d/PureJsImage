@@ -16,14 +16,21 @@ export function strokeContours(paths: PathPoint[][], width: number, closed?: Rea
   }
   for (let k = 0; k < paths.length; k++) {
     const points = paths[k]
-    if (!points?.length) continue
+    const first = points?.[0]
+    if (!points || !first) continue
     const loop = !closed || closed.has(k)
+    let count = points.length
+    // Seed the first join with the last nonzero edge, even after an explicit line back to start.
+    if (loop) {
+      while (count > 1 && points[count - 1]?.x === first.x && points[count - 1]?.y === first.y)
+        count--
+    }
     let prevX = 0,
       prevY = 0,
       hasPrev = false
-    for (let i = loop ? -1 : 0; i < (loop ? points.length : points.length - 1); i++) {
-      const a = points[i < 0 ? points.length - 1 : i],
-        b = points[(i + 1) % points.length]
+    for (let i = loop ? -1 : 0; i < (loop ? count : count - 1); i++) {
+      const a = points[i < 0 ? count - 1 : i],
+        b = points[(i + 1) % count]
       if (!a || !b) continue
       const dx = b.x - a.x,
         dy = b.y - a.y,

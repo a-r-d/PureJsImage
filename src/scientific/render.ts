@@ -521,10 +521,11 @@ const scanStatistics = async (
         if (value < histogramRange.min) histogramUnderflow += 1
         else if (value > histogramRange.max) histogramOverflow += 1
         else {
-          const histogramIndex =
-            value === histogramRange.max
-              ? histogramCounts.length - 1
-              : Math.floor(((value - histogramRange.min) / histogramSpan) * histogramCounts.length)
+          // Normalizing an in-range sample just below the maximum can also round to 1.
+          const histogramIndex = Math.min(
+            histogramCounts.length - 1,
+            Math.floor(((value - histogramRange.min) / histogramSpan) * histogramCounts.length),
+          )
           histogramCounts[histogramIndex] = (histogramCounts[histogramIndex] ?? 0) + 1
         }
       }

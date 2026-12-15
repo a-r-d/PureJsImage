@@ -1,10 +1,12 @@
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as delay, setImmediate } from 'node:timers/promises'
 
 import { PNG } from 'pngjs'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { netpbmCodec } from '../src/codec-entries/netpbm.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createNodeImageLibrary } from '../src/node-image.ts'
 import { createNodeRuntime, NodeTemporaryStore } from '../src/node-runtime.ts'
@@ -22,6 +24,46 @@ afterEach(async () => {
   if (originalTemporaryDirectory === undefined) delete process.env.TMPDIR
   else process.env.TMPDIR = originalTemporaryDirectory
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
+})
+
+describe('Node PNG output', () => {
+  it('handles cancellation while deflate is producing output during a later input read', async () => {
+    const images = createNodeImageLibrary([pngCodec, netpbmCodec])
+    const bytes = Buffer.concat([Buffer.from('P6\n549 500\n255\n'), Buffer.alloc(549 * 500 * 3)])
+    const controller = new AbortController()
+    const image = await images.open({
+      size: bytes.length,
+      async read(offset, length) {
+        if (offset > 0) {
+          controller.abort()
+          // Let zlib deliver its pending output before this read settles.
+          await delay(50)
+        }
+        return bytes.subarray(offset, offset + length)
+      },
+    })
+    await expect(
+      image.png({ palette: false, compressionLevel: 0 }).toBuffer({ signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
+  it('reports an asynchronous sink failure on the next write without waiting for drain', async () => {
+    const failure = new Error('Destination disconnected')
+    const failed = Promise.withResolvers<void>()
+    const encoder = createNodeRuntime().createDeflateEncoder(
+      { level: 0, strategy: 'default' },
+      async () => {
+        failed.resolve()
+        throw failure
+      },
+      64 * 1024,
+    )
+    await encoder.write(new Uint8Array(32 * 1024))
+    await failed.promise
+    await setImmediate()
+    await expect(encoder.write(Uint8Array.of(1))).rejects.toBe(failure)
+    await encoder.abort(failure)
+  })
 })
 
 describe.sequential('Node temporary storage', () => {

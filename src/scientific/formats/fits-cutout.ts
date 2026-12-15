@@ -53,6 +53,7 @@ const cutoutHeader = (
     if (/^WCSAXES[A-Z]?$/u.test(keyword) && value !== undefined) header[keyword] = value
   }
   for (const { keyword, value } of hdu.cards) {
+    if (/^(?:CD|PC)\d{6}$/u.test(keyword)) throw unsupportedOperation('Legacy FITS WCS matrix')
     // HST drizzled mosaics can repeat the TAN convention in legacy IRAF
     // metadata. Preserve the FITS sky grid and omit detector coordinates.
     if (
