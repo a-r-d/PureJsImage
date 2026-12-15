@@ -405,14 +405,15 @@ export class PngEncoder implements ImageEncoder {
         const length = (rowBytes + 1) * rows
         let scanlines: Uint8Array
         if (this.#acceleratedFilter) {
+          const transfer = this.#acceleratedFilter.transfersOutput
           scanlines = this.#acceleratedFilter.filter(
             block.data.subarray(firstRow * block.stride),
             block.stride,
             rows,
-            this.#acceleratedFilter.transfersOutput
-              ? this.#deflater.inputBuffer?.(length)
-              : undefined,
+            transfer ? this.#deflater.inputBuffer?.(length) : undefined,
           )
+          // A short write may return while zlib still holds the filter's scratch.
+          if (!transfer) scanlines = Uint8Array.from(scanlines)
         } else {
           scanlines = this.#deflater.inputBuffer?.(length) ?? new Uint8Array(length)
           let previous = this.#previousRow

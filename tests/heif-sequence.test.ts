@@ -5,8 +5,10 @@ import { experimentalHeicCodec } from '../src/codec-entries/experimental/heic.ts
 import { pngCodec } from '../src/codec-entries/png.ts'
 import type { ImageOpenOptions } from '../src/index.ts'
 import { defaultImageLimits } from '../src/limits.ts'
-import { heifSequence } from './fixtures/heif-sequence.ts'
+import { box, heifSequence, heifUncompressedPreview } from './fixtures/heif-sequence.ts'
+import { sequenceMetadata, thumbnailPixel } from './helpers/heif-sequence-metadata.ts'
 import { HostileSource } from './hostile-source.ts'
+import { sampledSrgbProfile } from './icc-fixtures.ts'
 import { createTestImageLibrary } from './image-library.ts'
 
 const Image = createTestImageLibrary([experimentalHeicCodec, pngCodec])
@@ -35,6 +37,18 @@ const apngResult = async (sequence: Uint8Array, options: ImageOpenOptions = {}) 
 }
 
 describe('HEIC picture sequences', () => {
+  it('retains the uncompressed thumbnail configuration between source reads', async () => {
+    expect(await thumbnailPixel(heifUncompressedPreview())).toEqual([255, 0, 0, 255])
+  })
+
+  it('retains ICC and parameter sets when reads reuse a Node Buffer', async () => {
+    const icc = sampledSrgbProfile()
+    const bytes = heifSequence({ icc })
+    const actual = await sequenceMetadata(bytes, Buffer.alloc(bytes.length))
+    expect(actual.nalTypes).toEqual([32, 33, 34])
+    expect(actual.icc).toEqual([...icc])
+  })
+
   it('orients a timed thumbnail before applying crop coordinates', async () => {
     const file = 'benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic'
     const options = { resolutionLevel: 1, limits: { maxWidth: 400 } }
@@ -200,6 +214,25 @@ describe('HEIC picture sequences', () => {
     sequence.writeUInt32BE(1, sequence.lastIndexOf('tkhd') + 16)
     const image = await Image.open(sequence, { resolutionLevel: 1 })
     await expect(image.metadata()).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
+  it.each([
+    ['tref', box('tref', box('auxl', 1))],
+    ['thmb', box('thmb', 999)],
+    ['edts', box('edts', box('elst', 0, 1, 100, 0, 65536))],
+  ] as const)('rejects conflicting %s boxes on a thumbnail track', async (type, extra) => {
+    const input = heifSequence({ thumbnail: true, plays: 2 })
+    const start = input.lastIndexOf(type) - 4
+    const end = start + input.readUInt32BE(start)
+    const parents = type === 'thmb' ? ['moov', 'trak', 'tref'] : ['moov', 'trak']
+    for (const parent of parents) {
+      const offset = input.lastIndexOf(parent) - 4
+      input.writeUInt32BE(input.readUInt32BE(offset) + extra.length, offset)
+    }
+    const sequence = Buffer.concat([input.subarray(0, end), extra, input.subarray(end)])
+    await expect(apngResult(sequence, { resolutionLevel: 1 })).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
   })
 
   it('allows sample extraction but rejects playback of a trimmed edit', async () => {

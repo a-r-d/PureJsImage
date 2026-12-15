@@ -1,26 +1,16 @@
 import { expect, test } from '@playwright/test'
-import { build } from 'esbuild'
+import { loadBundles } from './load-bundles.ts'
 
 declare const library: typeof import('../src/browser.ts')
 declare const drawing: typeof import('../src/drawing.ts')
 declare const rgba: typeof import('../src/rgba.ts')
 
 test('preserves translucent paint and casts shadows from earlier layers', async ({ page }) => {
-  for (const [entry, globalName] of [
-    ['browser', 'library'],
-    ['drawing', 'drawing'],
-    ['rgba', 'rgba'],
-  ] as const) {
-    const built = await build({
-      bundle: true,
-      write: false,
-      platform: 'browser',
-      entryPoints: [`src/${entry}.ts`],
-      globalName,
-      format: 'iife',
-    })
-    await page.addScriptTag({ content: built.outputFiles[0]?.text ?? '' })
-  }
+  await loadBundles(page, {
+    library: 'src/browser.ts',
+    drawing: 'src/drawing.ts',
+    rgba: 'src/rgba.ts',
+  })
   const pixels = await page.evaluate(async () => {
     const canvas = library.createImageLibrary([]).create({ width: 6, height: 3 })
     const overlay = rgba.layers([

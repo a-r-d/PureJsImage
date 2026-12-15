@@ -1,44 +1,53 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { build } from 'esbuild'
 import sharp from 'sharp'
+import { MemorySource } from '../src/source.ts'
 import { syntheticAnimatedGif, syntheticPhotoPng } from '../tests/helpers/animated-fixtures.ts'
 import { decode } from '../tests/helpers/codec-reuse.ts'
 import { paletteRows } from '../tests/helpers/indexed-png.ts'
+import { loadBundles } from './load-bundles.ts'
 
 declare const codecs: typeof import('../tests/helpers/codec-reuse.ts')
+declare const avif: typeof import('../src/codecs/avif.ts')
+declare const limits: typeof import('../src/limits.ts')
+declare const sources: typeof import('../tests/hostile-source.ts')
+
+test('retains AVIF ICC bytes when NCLX is associated first', async ({ page }) => {
+  await loadBundles(page, {
+    avif: 'src/codecs/avif.ts',
+    limits: 'src/limits.ts',
+    sources: 'tests/hostile-source.ts',
+  })
+  const bytes = await readFile('benchmark/corpus/files/avif/libavif-paris-icc-exif-xmp.avif')
+  const expected = (await sharp(bytes).metadata()).icc
+  if (!expected) throw new Error('Missing fixture ICC profile')
+  bytes.set([5, 4], bytes.indexOf('ipma') + 18)
+  const result = await page.evaluate(
+    async (data) => {
+      const source = new sources.HostileSource(Uint8Array.from(data))
+      const metadata = await avif.avifCodec.preservedMetadata?.(source, limits.defaultImageLimits)
+      const { nclx } = await avif.inspectAvifBitstreams(source)
+      return { matrix: nclx?.matrixCoefficients, profile: [...(metadata?.icc ?? [])] }
+    },
+    [...bytes],
+  )
+  expect(result).toEqual({ matrix: 6, profile: [...expected] })
+})
 
 test('decodes from reusable source views and honors the GIF input limit', async ({ page }) => {
-  const bundle = await build({
-    entryPoints: ['tests/helpers/codec-reuse.ts'],
-    bundle: true,
-    platform: 'browser',
-    format: 'iife',
-    globalName: 'codecs',
-    write: false,
-  })
-  const content = bundle.outputFiles[0]?.text
-  if (!content) throw new Error('Missing codec bundle')
-  await page.addScriptTag({ content })
+  await loadBundles(page, { codecs: 'tests/helpers/codec-reuse.ts' })
   const png = paletteRows(13, 3, 3, true)
   const jpeg = await sharp(syntheticPhotoPng(64, 32)).jpeg({ quality: 95 }).toBuffer()
   for (const [format, input] of [
+    ['ico', await readFile('benchmark/corpus/files/ico-dib24-mask-96.ico')],
     ['png', png],
     ['jpeg', jpeg],
   ] as const) {
     const actual = await page.evaluate(
-      async ({ format, bytes }) => {
-        // Some typed array subclasses return views from slice().
-        class SharedBytes extends Uint8Array<ArrayBuffer> {
-          override slice(start?: number, end?: number) {
-            return this.subarray(start, end)
-          }
-        }
-        const scratch = new SharedBytes(new ArrayBuffer(bytes.length))
-        return codecs.decode(format, Uint8Array.from(bytes), scratch)
-      },
+      ({ format, bytes }) => codecs.decode(format, codecs.reusedSource(Uint8Array.from(bytes))),
       { format, bytes: [...input] },
     )
-    expect(actual).toEqual(await decode(format, input))
+    expect(actual).toEqual(await decode(format, new MemorySource(input)))
   }
   const limit = await page.evaluate(
     (bytes) => {

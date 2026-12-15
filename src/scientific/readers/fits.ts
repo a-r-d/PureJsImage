@@ -90,7 +90,7 @@ const hduMetadata = (hdu: FitsHdu) => ({
 const fitsAxisKind = (name: string | undefined, index: number) => {
   const normalized = name?.toUpperCase() ?? ''
   if (/TIME|UTC|MJD/u.test(normalized)) return 'time' as const
-  if (/FREQ|WAVE|ENER|VELO/u.test(normalized)) return 'spectral' as const
+  if (/FREQ|WAVE|ENER|VELO|VRAD|VOPT/u.test(normalized)) return 'spectral' as const
   return index < 2 ? ('space' as const) : ('other' as const)
 }
 
@@ -130,7 +130,7 @@ const linearAxes = (hdu: FitsHdu) => {
     const keys = (
       matrix === 'CD' ? [`CD${axis}_${axis}`] : [`CDELT${axis}`, `PC${axis}_${axis}`]
     ).filter((key) => values.has(key))
-    if (keys.length === 0) return
+    if (matrix === 'CD' && keys.length === 0) return
     const step = keys.reduce((scale, key) => scale * (values.get(key) ?? 1), 1)
     const origin = reference + (1 - referencePixel) * step
     if (!Number.isFinite(origin) || !Number.isFinite(step) || step === 0) return
@@ -163,7 +163,7 @@ const fitsAxis = (
           calibration: {
             kind: 'derived',
             resourceId,
-            locator: `fits:hdu:${hdu.index}/header:CRVAL${sourceAxis},CRPIX${sourceAxis},${linear.keys.join(',')},CUNIT${sourceAxis}`,
+            locator: `fits:hdu:${hdu.index}/header:CRVAL${sourceAxis},CRPIX${sourceAxis},${[...linear.keys, `CUNIT${sourceAxis}`].join(',')}`,
             formula: 'fits-linear-wcs-v1',
           } as const,
         }

@@ -1226,8 +1226,8 @@ export const planMetadata = (
       } else {
         Object.assign(metadata, calculateResizeDimensions(width, height, operation))
         if (operation.fit === 'contain') {
+          if (metadata.channels === 1 || metadata.colorSpace === 'gray') metadata.colorSpace = 'rgb'
           planCanvasChannels(metadata, operation.background)
-          if (metadata.colorSpace === 'gray') metadata.colorSpace = 'rgb'
         }
       }
       validateImageDimensions(metadata.width, metadata.height, metadata.frames ?? 1, limits)

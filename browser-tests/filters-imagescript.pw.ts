@@ -44,11 +44,13 @@ test('removes a matte, recolors a cutout and inverts HSL lightness and HSV value
     const file = await photo.removeAlpha().avif({ lossless: 'rgb' }).toUint8Array()
     const opaque = await images.open(file)
     const output = opaque.avif({ lossless: 'rgb' }).filter(filters.colorToAlpha())
+    const masked = opaque.avif({ lossless: 'rgb' }).filter(filters.boolean(paint, 'and'))
     const reopened = await images.open(await output.toUint8Array())
     return {
       light: [...light.data],
       value: [...value.data],
       planned: await output.metadata(),
+      masked: await masked.metadata(),
       decoded: [...(await reopened.toRaw()).data],
     }
   })
@@ -56,6 +58,7 @@ test('removes a matte, recolors a cutout and inverts HSL lightness and HSV value
     light: [0, 0, 0, 0, 215, 235, 245, 64],
     value: [54, 161, 215, 0, 54, 161, 215, 64],
     planned: { hasAlpha: true, channels: 4, chromaSubsampling: '444' },
+    masked: { hasAlpha: true, channels: 4 },
     decoded: [255, 255, 255, 0, 255, 0, 0, 127],
   })
 })

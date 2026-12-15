@@ -211,39 +211,53 @@ export async function spectralMoments(
   // central sum of squares. Each pixel can start on a different channel.
   const cancellation = Math.sqrt(Number.EPSILON)
   let origin = 0
+  let previousCenter = 0
   for (let i = start; i < end; i++) {
     const { center, width: delta, frame } = await readChannel(cube, i, region, options.signal)
     if (i === start) origin = center
     const d = center - origin
+    const offset = previousCenter - center
     for (let j = 0; j < n; j++) {
       const value = frame.data[j] ?? NaN
-      if (frame.mask?.[j] === 0 || !Number.isFinite(value)) continue
-      const amount = value * delta
-      m[j] = (m[j] ?? 0) + value
-      coverage[j] = (coverage[j] ?? 0) + 1
-      if (amount === 0) continue
+      let amount = 0
+      if (frame.mask?.[j] !== 0 && Number.isFinite(value)) {
+        amount = value * delta
+        m[j] = (m[j] ?? 0) + value
+        coverage[j] = (coverage[j] ?? 0) + 1
+      }
+      const raw = moment2.mask[j]
+      if (amount === 0 && !raw) continue
       const previous = a[j] ?? 0
       const total = previous + amount
       const location = b[j] ?? 0
       a[j] = total
       // Signed weights can leave the centroid undefined or badly conditioned.
-      // Borrow the output mask to flag raw moments about the origin until
-      // the sum recovers, without allocating another per-pixel array.
-      const raw = moment2.mask[j]
+      // Flag raw moments about the latest channel until the sum recovers.
+      // Translating these even across gaps avoids squaring a large frequency
+      // offset relative to a distant, possibly empty, first channel.
       const cancelled = Math.abs(total) <= cancellation * Math.abs(amount)
       if (raw || cancelled) {
-        // First moment relative to d, and second moment less previous * d².
-        const first = raw ? location - previous * d : previous * (location - d)
-        const second = (c[j] ?? 0) + (raw ? -previous * d * d : first * (location + d))
-        if (cancelled) {
-          b[j] = first + total * d
-          c[j] = second + total * d * d
-        } else {
-          const centroid = d + first / total
-          b[j] = centroid
-          c[j] = second - first * (centroid + d)
+        // When an empty channel is farther away than the signed centroid,
+        // centering directly avoids subtracting two large squared offsets.
+        if (amount === 0 && Math.abs(previous * offset) > Math.abs(location)) {
+          const shift = location / previous
+          b[j] = previousCenter - origin + shift
+          c[j] = (c[j] ?? 0) - location * shift
+          moment2.mask[j] = 0
+          continue
         }
-        moment2.mask[j] = cancelled ? 1 : 0
+        const first = raw ? location + previous * offset : previous * (location - d)
+        const second = (c[j] ?? 0) + (raw ? (location + first) * offset : first * (location - d))
+        if (cancelled || amount === 0) {
+          b[j] = first
+          c[j] = second
+          moment2.mask[j] = 1
+        } else {
+          const shift = first / total
+          b[j] = d + shift
+          c[j] = second - first * shift
+          moment2.mask[j] = 0
+        }
       } else if (previous === 0) {
         b[j] = d
       } else {
@@ -252,6 +266,7 @@ export async function spectralMoments(
         c[j] = (c[j] ?? 0) + (previous / total) * amount * distance * distance
       }
     }
+    previousCenter = center
   }
   for (let j = 0; j < n; j++) {
     const sum = a[j] ?? 0,
@@ -260,7 +275,7 @@ export async function spectralMoments(
     else {
       const raw = moment2.mask[j]
       const shift = (b[j] ?? 0) / (raw ? sum : 1)
-      b[j] = origin + shift
+      b[j] = (raw ? previousCenter : origin) + shift
       c[j] = (c[j] ?? 0) / sum - (raw ? shift * shift : 0)
     }
     m[j] = (m[j] ?? 0) / count

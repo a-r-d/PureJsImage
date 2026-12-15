@@ -4,14 +4,15 @@ import type { ImageLimits } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import {
+  channel,
   type DibDescription,
   EntrySource,
-  parseDirectory,
   parseDib,
-  channel,
+  parseDirectory,
   selectedMetadata,
 } from './ico.ts'
 import { pngCodec } from './png.ts'
+
 const dibBlockRows = 32
 
 interface Region {
@@ -86,15 +87,18 @@ class DibDecoder implements ImageDecoder {
       const height = Math.min(dibBlockRows, region.height - outputY)
       const firstImageY = region.y + outputY
       const firstStoredRow = this.height - (firstImageY + height)
+      // Only the most recent source view is valid. Retain the smaller mask band.
+      const andRows = Uint8Array.from(
+        await readExactly(
+          this.#source,
+          this.#description.andOffset + firstStoredRow * this.#description.andStride,
+          height * this.#description.andStride,
+        ),
+      )
       const xorRows = await readExactly(
         this.#source,
         this.#description.pixelOffset + firstStoredRow * this.#description.xorStride,
         height * this.#description.xorStride,
-      )
-      const andRows = await readExactly(
-        this.#source,
-        this.#description.andOffset + firstStoredRow * this.#description.andStride,
-        height * this.#description.andStride,
       )
       const output = new Uint8Array(outputStride * height)
       for (let localY = 0; localY < height; localY += 1) {

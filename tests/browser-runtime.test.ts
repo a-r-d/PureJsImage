@@ -2,9 +2,10 @@ import { PNG } from 'pngjs'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createImageLibrary } from '../src/browser.ts'
+import { browserRuntime } from '../src/browser-runtime.ts'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
-import { browserRuntime } from '../src/browser-runtime.ts'
+import { failPngOutput } from './helpers/browser-png-output.ts'
 
 const inputPng = (): Uint8Array => {
   const image = new PNG({ width: 3, height: 2 })
@@ -38,6 +39,10 @@ describe('browser image library', () => {
     expect(decoded.width).toBe(3)
     expect(decoded.height).toBe(2)
     expect([...decoded.data.subarray(0, 4)]).toEqual([255, 0, 0, 255])
+  })
+
+  it('stops compression and reports a sink failure while sending PNG data', async () => {
+    expect(await failPngOutput()).toEqual({ reported: true, aborted: true })
   })
 
   it('uses the same PNG stream on multi-core browsers when threads are requested', async () => {

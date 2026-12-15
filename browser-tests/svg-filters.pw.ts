@@ -38,12 +38,17 @@ test('filters an isolated SVG in the browser without canvas or a DOM parser', as
       <mask id="m"><rect width="8" height="4" fill="white"/></mask>
       <rect x="3" y="1" width="2" height="2" mask="url(#m)" stroke="blue" stroke-width="6"/>
       </svg>`)
+    const filtered = filteredSvg.rasterizeSvg(`<svg width="8" height="4">
+      <filter id="f" x="0" y="0" width="1" height="1"><feOffset/></filter>
+      <rect x="3" y="1" width="2" height="2" filter="url(#f)" stroke="blue" stroke-width="6"/>
+      </svg>`)
     return [
       [...data.slice(i, i + 4)],
       [...data.slice(i + 32, i + 36)],
       [...clipped.data.filter((_, j) => j % 4 === 3)],
       restored.data.filter(Boolean).length,
       [...masked.data.slice(32, 64).filter((_, j) => j % 4 === 3)],
+      [...filtered.data.slice(32, 64).filter((_, j) => j % 4 === 3)],
     ]
   })
   expect(result).toEqual([
@@ -52,5 +57,6 @@ test('filters an isolated SVG in the browser without canvas or a DOM parser', as
     [0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0],
     28 * 28,
     [0, 0, 51, 255, 255, 51, 0, 0],
+    [0, 0, 0, 255, 255, 0, 0, 0],
   ])
 })

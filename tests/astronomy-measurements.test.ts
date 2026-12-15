@@ -129,6 +129,50 @@ it('preserves narrow variances after a large gap with missing or zero intensitie
   for (const value of result.moment2.data) expect(value).toBeCloseTo(8 / 81, 14)
 })
 
+it('preserves signed line moments after a gap and through empty channels', async () => {
+  const values = [0, -1 + 1e-8, 1, NaN, 0, 1]
+  const cube: SpectralCube = {
+    width: 1,
+    height: 1,
+    channels: values.length,
+    unit: 'Hz',
+    channel(i) {
+      return {
+        center: i === 0 ? 0 : 1e12 + i - 1,
+        width: 1,
+        source: { width: 1, height: 1, data: Float64Array.of(values[i] ?? NaN) },
+      }
+    },
+  }
+  const result = await spectralMoments(cube, { maxWorkingBytes: 40 })
+  const sum = 1 + 1e-8
+  // About 1 THz, the nonzero channels have offsets 0, 1 and 4 Hz.
+  expect(result.coverage[0]).toBe(5)
+  expect(result.moment1.data[0]).toBe(1e12 + 5 / sum)
+  expect(result.moment2.data[0]).toBeCloseTo(17 / sum - (5 / sum) ** 2, 12)
+})
+
+it('does not translate a signed line into a distant empty channel', async () => {
+  const cube: SpectralCube = {
+    width: 1,
+    height: 1,
+    channels: 3,
+    unit: 'Hz',
+    channel(i) {
+      const value = i === 0 ? -1 + 1e-8 : i === 1 ? 1 : NaN
+      return {
+        center: i === 2 ? 1e16 : i,
+        width: 1,
+        source: { width: 1, height: 1, data: Float64Array.of(value) },
+      }
+    },
+  }
+  const pair = await spectralMoments(cube, { end: 2 })
+  const all = await spectralMoments(cube)
+  expect(all.moment1.data).toEqual(pair.moment1.data)
+  expect((all.moment2.data[0] ?? NaN) / (pair.moment2.data[0] ?? NaN)).toBeCloseTo(1, 14)
+})
+
 it.each([0, Number.EPSILON])(
   'handles signed moments at and after a residual of %s',
   async (residual) => {

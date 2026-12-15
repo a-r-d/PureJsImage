@@ -1,24 +1,16 @@
+import { icoCodec } from '../../src/codec-entries/ico.ts'
 import { jpegCodec } from '../../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../../src/codec-entries/png.ts'
 import { defaultImageLimits } from '../../src/limits.ts'
-import { MemorySource } from '../../src/source.ts'
+import type { ImageSource } from '../../src/source.ts'
 
 export { openGifAnimation } from '../../src/codec-entries/gif.ts'
+export { reusedSource } from '../hostile-source.ts'
 
 // ImageSource promises each view only until the next read. Bypass library read-ahead
 // so every codec read invalidates the previous one.
-export async function decode(format: 'jpeg' | 'png', bytes: Uint8Array, scratch?: Uint8Array) {
-  const codec = format === 'jpeg' ? jpegCodec : pngCodec
-  const source = scratch
-    ? {
-        size: bytes.length,
-        async read(offset: number, length: number) {
-          scratch.fill(0)
-          scratch.set(bytes.subarray(offset, offset + length))
-          return scratch.subarray(0, length)
-        },
-      }
-    : new MemorySource(bytes)
+export async function decode(format: 'jpeg' | 'png' | 'ico', source: ImageSource) {
+  const codec = { jpeg: jpegCodec, png: pngCodec, ico: icoCodec }[format]
   const decoder = await codec.createDecoder?.(source, defaultImageLimits)
   if (!decoder) throw new Error('Missing decoder')
   const pixels: number[] = []

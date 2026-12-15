@@ -257,6 +257,27 @@ describe('celestial reprojection', () => {
     },
   )
 
+  it('preserves masked samples when equivalent SIP cards appear in different orders', async () => {
+    const cards = {
+      CTYPE1: 'RA---TAN-SIP',
+      CTYPE2: 'DEC--TAN-SIP',
+      A_ORDER: 2,
+      B_ORDER: 2,
+      CRVAL1: 15,
+      CRVAL2: 25,
+      CRPIX1: 2,
+      CRPIX2: 2,
+      CD1_1: -0.001,
+      CD2_2: 0.001,
+    }
+    const source = { width: 3, height: 3, data: Float64Array.of(0, 1, 2, 3, NaN, 5, 6, 7, 8) }
+    const wcs = grid({ ...cards, A_1_1: 0.01, A_2_0: 0.002 })
+    const target = grid({ ...cards, A_2_0: 0.002, A_1_1: 0.01 })
+    const result = await reprojectSky({ source, wcs }, { width: 3, height: 3, wcs: target })
+    expect(result.data).toEqual(source.data)
+    expect(result.mask[4]).toBe(0)
+  })
+
   it('keeps SIN domain gaps and genuine small translations on similar sky grids', async () => {
     const source = { width: 2, height: 1, data: Float64Array.of(0, 1) }
     const sin = { CTYPE1: 'RA---SIN', CTYPE2: 'DEC--SIN', CD1_1: 60 }

@@ -516,8 +516,7 @@ const expectedRgba = (format: SupportedFormat['format'], width: number, height: 
   return output
 }
 
-it('preserves borrowed PNG filter output across consecutive large writes', async () => {
-  const width = 769
+it.each([7, 769])('preserves borrowed PNG filter output at width %i', async (width) => {
   const height = 96
   const rowBytes = width * 4
   const filtered = new Uint8Array((rowBytes + 1) * 32)

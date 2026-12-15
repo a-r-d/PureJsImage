@@ -50,11 +50,8 @@ export function webSink(
     async abort(error) {
       if (closed) return
       try {
-        // Web Streams may defer abort until an outstanding write completes.
-        // Cancellation must still release our lock if that write never settles.
-        const cleanup = acquire().abort(error)
-        if (signal?.aborted) void cleanup.catch(() => {})
-        else await cleanup.catch(() => {})
+        // Cancellation can arrive while the destination is still handling abort.
+        await waitForPromise(acquire().abort(error), signal).catch(() => {})
       } finally {
         release()
       }

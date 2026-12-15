@@ -3,6 +3,7 @@ import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } fro
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import { pngCodec } from './png.ts'
+
 const iconDirectoryBytes = 6
 
 const isIco = (header: Uint8Array): boolean =>
@@ -141,7 +142,9 @@ export const parseDirectory = async (
   if (!Number.isSafeInteger(directoryBytes) || directoryBytes > source.size) {
     throw truncatedInput('ICO image directory is truncated')
   }
-  const encoded = await readExactly(source, iconDirectoryBytes, count * iconEntryBytes)
+  const directory = await readExactly(source, iconDirectoryBytes, count * iconEntryBytes)
+  // Reading the first payload signature can invalidate later directory entries.
+  const encoded = count > 1 ? Uint8Array.from(directory) : directory
   const entries: IcoEntry[] = []
   for (let index = 0; index < count; index += 1) {
     const base = index * iconEntryBytes

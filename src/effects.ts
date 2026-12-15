@@ -117,6 +117,8 @@ export function boolean(operand: RawPixels, op: BooleanOperator): ImageFilter {
   const { bytes, w, h, pitch, channels } = snapshot(operand, defaultImageLimits)
   return {
     type: 'adjust',
+    // AND and XOR can clear alpha bits on an opaque RGBA canvas.
+    requiresAlpha: channels === 4 && op !== 'or',
     render(width, height, limits, format) {
       if (
         w !== width ||

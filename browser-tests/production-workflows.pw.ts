@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { build } from 'esbuild'
+import { loadBundles } from './load-bundles.ts'
 
 declare const library: typeof import('../src/browser.ts')
 declare const draw: typeof import('../src/drawing.ts')
@@ -13,31 +13,20 @@ declare const fonts: typeof import('../src/text/index.ts')
 test('renders layers, bitmap text and shadows and round trips an annotated JPEG through Web Streams', async ({
   page,
 }) => {
-  for (const [entry, globalName] of [
-    ['browser', 'library'],
-    ['drawing', 'draw'],
-    ['rgba', 'colors'],
-    ['streams', 'io'],
-    ['jpeg-metadata', 'tags'],
-    ['codec-entries/jpeg', 'jpegEntry'],
-    ['text/index', 'fonts'],
-  ] as const) {
-    const built = await build({
-      bundle: true,
-      write: false,
-      platform: 'browser',
-      entryPoints: [`src/${entry}.ts`],
-      globalName,
-      format: 'iife',
-    })
-    await page.addScriptTag({ content: built.outputFiles[0]?.text ?? '' })
-  }
+  await loadBundles(page, {
+    library: 'src/browser.ts',
+    draw: 'src/drawing.ts',
+    colors: 'src/rgba.ts',
+    io: 'src/streams.ts',
+    tags: 'src/jpeg-metadata.ts',
+    jpegEntry: 'src/codec-entries/jpeg.ts',
+    fonts: 'src/text/index.ts',
+  })
   const result = await page.evaluate(async () => {
     const images = library.createImageLibrary([jpegEntry.jpegCodec])
     const canvas = images.create({ width: 16, height: 8 })
-    const page = await images
-      .fromRaw(Uint8Array.of(255), { width: 1, height: 1, format: 'gray8' })
-      .toRaw()
+    const gray = images.fromRaw(Uint8Array.of(255), { width: 1, height: 1, format: 'gray8' })
+    const page = await gray.toRaw()
     const font = fonts.loadBitmapFont(
       'info size=1\ncommon lineHeight=1 base=1 pages=1\nchar id=65 x=0 y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=1 page=0',
       [page],
@@ -77,12 +66,14 @@ test('renders layers, bitmap text and shadows and round trips an annotated JPEG 
     const reopened = await images.open(source)
     const upright = await reopened.autoOrient().metadata()
     const padded = await reopened.resize({ width: 16, height: 16, fit: 'contain' }).metadata()
+    const grayPadded = await gray.resize({ width: 1, height: 3, fit: 'contain' }).metadata()
     return {
       pixel: [...pixels.data.slice(0, 4)],
       width: info.width,
       height: info.height,
       rotated: upright.width,
       paddedChannels: padded.channels,
+      paddedGray: [grayPadded.channels, grayPadded.colorSpace],
       orientation: (await reopened.metadata()).orientation,
     }
   })
@@ -92,27 +83,18 @@ test('renders layers, bitmap text and shadows and round trips an annotated JPEG 
     height: 8,
     rotated: 8,
     paddedChannels: 4,
+    paddedGray: [4, 'rgb'],
     orientation: 6,
   })
 })
 
 test('cancels a blocked destination and an oversized tee in a browser', async ({ page }) => {
-  for (const [name, entry] of [
-    ['library', 'browser'],
-    ['io', 'streams'],
-    ['targeting', 'encode-to-size'],
-    ['jpegEntry', 'codec-entries/jpeg'],
-  ] as const) {
-    const built = await build({
-      bundle: true,
-      write: false,
-      platform: 'browser',
-      entryPoints: [`src/${entry}.ts`],
-      globalName: name,
-      format: 'iife',
-    })
-    await page.addScriptTag({ content: built.outputFiles[0]?.text ?? '' })
-  }
+  await loadBundles(page, {
+    library: 'src/browser.ts',
+    io: 'src/streams.ts',
+    targeting: 'src/encode-to-size.ts',
+    jpegEntry: 'src/codec-entries/jpeg.ts',
+  })
   const result = await page.evaluate(async () => {
     const ac = new AbortController()
     const target = new WritableStream<Uint8Array>({
@@ -159,22 +141,12 @@ test('cancels a blocked destination and an oversized tee in a browser', async ({
 test('preserves source detail in JPEG cover variants and cancels blocked variant streams', async ({
   page,
 }) => {
-  for (const [name, entry] of [
-    ['library', 'browser'],
-    ['jpegEntry', 'codec-entries/jpeg'],
-    ['sizes', 'variants'],
-    ['io', 'streams'],
-  ] as const) {
-    const built = await build({
-      bundle: true,
-      write: false,
-      platform: 'browser',
-      entryPoints: [`src/${entry}.ts`],
-      globalName: name,
-      format: 'iife',
-    })
-    await page.addScriptTag({ content: built.outputFiles[0]?.text ?? '' })
-  }
+  await loadBundles(page, {
+    library: 'src/browser.ts',
+    jpegEntry: 'src/codec-entries/jpeg.ts',
+    sizes: 'src/variants.ts',
+    io: 'src/streams.ts',
+  })
   const result = await page.evaluate(async () => {
     const lib = library.createImageLibrary([jpegEntry.jpegCodec])
     const pixels = new Uint8Array(128 * 128 * 3)

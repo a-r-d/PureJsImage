@@ -274,6 +274,9 @@ class BrowserDeflateEncoder implements DeflateEncoder {
         await onData(result.value)
       }
     })()
+    // A failed sink stops draining the readable. Cancel it to unblock the
+    // producer even if the failure happens before finish() is called.
+    void this.#completion.catch((error: unknown) => reader.cancel(error).catch(() => {}))
   }
 
   async write(data: Uint8Array): Promise<void> {
@@ -284,8 +287,8 @@ class BrowserDeflateEncoder implements DeflateEncoder {
   async finish(): Promise<void> {
     if (this.#finished) throw new Error('Deflate encoder is already finished')
     this.#finished = true
-    await this.#writer.close()
-    await this.#completion
+    // A cancelled stream may reject close() with a generic TypeError.
+    await Promise.all([this.#completion, this.#writer.close()])
     this.#reader.releaseLock()
   }
 

@@ -144,6 +144,40 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
       { method: 'nearest' },
     )
     const point = app.aperturePhotometry(sky, { x: 4, y: 5, radius: 1, wcs })
+    const sip = (terms: Record<string, number>) =>
+      app.createCelestialWcs({
+        cards: Object.entries({
+          ...header,
+          CTYPE1: 'RA---TAN-SIP',
+          CTYPE2: 'DEC--TAN-SIP',
+          A_ORDER: 2,
+          B_ORDER: 2,
+          ...terms,
+        }).map(([keyword, value]) => ({ keyword, value })),
+      })
+    const masked = await app.reprojectSky(
+      {
+        source: { width: 3, height: 1, data: Float64Array.of(1, NaN, 3) },
+        wcs: sip({ A_1_1: 0.01, A_2_0: 0.002 }),
+      },
+      { width: 3, height: 1, wcs: sip({ A_2_0: 0.002, A_1_1: 0.01 }) },
+    )
+    const cube = await app.encodeFits({
+      dimensions: [1, 1, 4],
+      values: Float64Array.of(0, -1 + 1e-8, 1, 1),
+      header: { CTYPE3: 'VRAD', CUNIT3: 'm/s', CRPIX3: 1, CRVAL3: 0 },
+    })
+    const doc = await app.fitsReader.open(
+      app.createScientificFileContext(new File([cube], 'velocity.fits')),
+    )
+    const axis = (await doc.openDataset('hdu-0')).descriptor.axes[2]
+    const spectrum = app.fitsSpectralCube(await (await app.openFits(cube)).openImage(0))
+    const moments = await app.spectralMoments({
+      ...spectrum,
+      channel(i) {
+        return { ...spectrum.channel(i), center: i === 0 ? 0 : 1e12 + i - 1 }
+      },
+    })
     const healpix = await app.encodeFits({
       extensions: [
         {
@@ -170,6 +204,9 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
     return {
       formats,
       frame: map.frame,
+      mask: [...masked.mask],
+      axis,
+      variance: moments.moment2.data[0],
       skyCells: app.healpixCone(2, center.lon, center.lat, 180, { ordering: 'RING' }).length,
       nearFullSky: app.healpixCone(2, center.lon, center.lat, 179.999999).length,
       cancelled: controller.signal.aborted && error === controller.signal.reason && !stream.locked,
@@ -192,6 +229,9 @@ test('public browser modules preserve samples through tiled FITS and calibrated 
     'ser',
   ])
   expect(outcome.frame).toBe('FK4')
+  expect(outcome.mask).toEqual([1, 0, 1])
+  expect(outcome.axis).toMatchObject({ kind: 'spectral', coordinates: { type: 'linear', step: 1 } })
+  expect(outcome.variance).toBeCloseTo(-4, 5)
   expect(outcome.skyCells).toBe(48)
   expect(outcome.nearFullSky).toBe(47)
   expect(outcome.cancelled).toBe(true)

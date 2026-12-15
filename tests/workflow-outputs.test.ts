@@ -385,6 +385,26 @@ it('releases a directly used Web sink on cancellation during and between writes'
   }
 })
 
+it('releases a Web sink if cancellation interrupts cleanup after a pipeline failure', async () => {
+  const ac = new AbortController()
+  const started = Promise.withResolvers<unknown>()
+  const stream = new WritableStream<Uint8Array>({
+    abort(reason) {
+      started.resolve(reason)
+      return new Promise<void>(() => {})
+    },
+  })
+  const output = photo
+    .crop({ x: 18, y: 0, width: 1, height: 1 })
+    .png()
+    .toSink(webSink(stream), { signal: ac.signal })
+  const failure = await started.promise
+  expect(failure).toMatchObject({ code: 'INVALID_INPUT' })
+  ac.abort()
+  await expect(output).rejects.toBe(failure)
+  expect(stream.locked).toBe(false)
+})
+
 it('rejects a split stream immediately and leaves its other reader usable', async () => {
   const stream = new ReadableStream<Uint8Array>({
     start(c) {
