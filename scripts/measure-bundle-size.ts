@@ -48,62 +48,6 @@ const assertGeneratedMetrics = async (document: PackageMetricsDocument): Promise
     }
   }
   if (stalePaths.length > 0) {
-    // Temporary PR #88 diagnostic. Regenerate a patch on the disposable runner
-    // after detection of stale metrics, preserving the original check failure.
-    if (process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_REF === 'refs/pull/88/merge') {
-      const { execFileSync } = await import('node:child_process')
-      const { writeFile } = await import('node:fs/promises')
-      const files = [
-  "src/svg/index.ts",
-  "src/svg/layers.ts",
-  "src/svg/geometry.ts",
-  "src/svg/document.ts",
-  "src/svg/filters.ts",
-  "src/svg/styles.ts",
-  "src/svg/gradients.ts",
-  "src/svg/markup.ts",
-  "src/svg/stroke.ts",
-  "src/text/index.ts",
-  "src/codecs/ico-pixels.ts",
-  "tests/svg-instances.test.ts",
-  "tests/svg-filters.test.ts",
-  "tests/svg-styles.test.ts",
-  "tests/svg-strokes.test.ts",
-  "tests/ico.test.ts",
-  "tests/bitmap-font.test.ts",
-  "browser-tests/imagescript.pw.ts",
-  "browser-tests/svg-instances.pw.ts",
-  "browser-tests/svg-filters.pw.ts",
-  "tests/avif-rgb.test.ts",
-  "tests/avif-ycgco-fixtures.ts",
-  "src/codecs/av1-intra.ts"
-]
-      const run = (program: string, args: string[]) =>
-        execFileSync(program, args, { stdio: 'inherit' })
-      const manifest = 'capabilities/manifest.json'
-      const updated = (await readFile(manifest, 'utf8')).replace(
-        'Use nonzero 32-bit BGRA alpha in preference to a conflicting AND mask',
-        'Prefer explicit 32-bit alpha bitfields or nonzero BGRA alpha over a conflicting AND mask',
-      )
-      await writeFile(manifest, updated)
-      run('node_modules/.bin/biome', ['format', '--write', ...files])
-      run('npm', ['run', 'capabilities:generate'])
-      run('npm', ['run', 'size'])
-      run('node', ['scripts/render-documentation.ts', '--write'])
-      run('node_modules/.bin/biome', ['format', '--write', 'docs-astro/src/data/documentation-data.json'])
-      const patch = execFileSync('git', [
-        'diff', '--no-ext-diff', '--no-color', '--unified=0', '--',
-        ...files, manifest, 'README.md', 'docs/codecs/ico-codec-support.md',
-        'benchmark/generated/package-metrics.json', 'docs-astro/src/data/package-metrics.json',
-        'docs-astro/src/data/documentation-data.json', 'docs-astro/public/capabilities.json',
-        'docs-astro/public/llms.txt', 'docs-astro/src/pages/codecs.astro',
-        'tests/generated/capability-expectations.json',
-      ], {encoding: 'utf8', maxBuffer: 8*1024*1024})
-      for (let at=0; at<patch.length; at+=1400)
-        console.log('PR88-PATCH', at, JSON.stringify(patch.slice(at, at+1400)))
-      console.log('PR88-END',patch.length)
-      run('npm', ['run','typecheck'])
-    }
     throw new Error(
       `Generated package metrics are stale: ${stalePaths.join(', ')}. Run npm run size to refresh them.`,
     )
