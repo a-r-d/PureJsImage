@@ -175,8 +175,8 @@
   ],
   "package": {
     "name": "purejsimage",
-    "version": "0.23.0",
-    "unpackedPackageBytes": 11996245,
+    "version": "0.24.0",
+    "unpackedPackageBytes": 11995411,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,

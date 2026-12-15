@@ -158,7 +158,7 @@ try {
     const section = readme.find((part) => part.startsWith(`${title}\n`))
     const code = section?.match(/^```ts\n([\s\S]+?)\n```$/mu)?.[1]
     if (!code) throw new Error(`Missing README example for ${title}`)
-    run(`README: ${title}`, code, true)
+    run(`README: ${title}`, code)
   }
   const target = published ? `npm ${docsVersion}` : 'checkout'
   console.log(

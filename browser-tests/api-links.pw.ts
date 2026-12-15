@@ -69,20 +69,18 @@ test('API links clear a filter only when it hides the destination', async ({ pag
   await expectDestination(page, 'resize')
 })
 
-test('editing methods link to runnable examples and distinguish source-only options', async ({
-  page,
-}) => {
+test('editing methods link to runnable examples and published options', async ({ page }) => {
   await page.goto('/api/#editing')
   await page.getByRole('searchbox', { name: 'Filter API reference' }).fill('nodeSink')
   await expect(page.locator('#node-sink')).toBeVisible()
   await page.locator('#node-sink + a').click()
   await expect(page.locator('h1')).toHaveText('nodeSink()')
-  await expect(page.locator('#example')).toContainText('npm run build')
+  await expect(page.locator('#example')).toContainText('npm install purejsimage@')
   await page.goto('/guides/migrate-from-sharp/')
-  await page.locator('#keep-sharp a[href="/docs/api/to-buffer/#unreleased"]').click()
-  await expect(page.locator('#unreleased')).toContainText('resolveWithObject')
+  await page.locator('#keep-sharp a[href="/docs/api/to-buffer/#options"]').click()
+  await expect(page.locator('#options')).toContainText('resolveWithObject')
   await expect(page.locator('#example')).toContainText('npm install purejsimage@')
   await page.goto('/guides/migrate-from-jimp/')
-  await page.locator('#gaps a[href="/docs/api/text/#unreleased"]').click()
-  await expect(page.locator('#unreleased')).toContainText('loadBitmapFont')
+  await page.locator('#gaps a[href="/docs/api/text/#options"]').click()
+  await expect(page.locator('#options')).toContainText('loadBitmapFont')
 })

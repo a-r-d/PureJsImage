@@ -81,13 +81,13 @@ console.log(images.formats().join(', '))`,
         type: 'boolean',
         default: 'false',
         description:
-          'Process a supported animation. Version 0.23.0 accepts GIF, WebP and APNG. Omit `frame` when this is true.',
+          'Process a supported animation. Use GIF, WebP, APNG or a supported HEIC sequence with the experimental codec. Omit `frame` when this is true.',
       },
       {
         name: 'options.resolutionLevel',
         type: 'number',
         description:
-          'Select a stored resolution. Use 0 for the main image. Higher levels select smaller images in TIFF files.',
+          'Select a stored resolution. Use 0 for the main image. Higher levels select smaller TIFF images or linked HEIC previews.',
       },
       {
         name: 'options.tolerantDecoding',
@@ -229,7 +229,7 @@ console.log(tags.exif?.byteLength ?? 0)`,
     pitfall:
       'EXIF can include GPS coordinates. Omit this method on public copies if you need to remove location data. Applying `autoOrient()` resets a retained orientation tag to 1.',
     memory:
-      'In 0.23.0, preserving JPEG metadata can read the entire compressed input. Budget for that read as well as the output bytes.',
+      'In 0.24.0, preserving JPEG metadata can read the entire compressed input. Budget for that read as well as the output bytes.',
     related: ['auto-orient', 'keep-icc', 'jpeg'],
     source: 'src/image-core.ts',
     runtime: 'Node.js',
@@ -258,7 +258,7 @@ console.log(tags.icc?.byteLength ?? 0)`,
     pitfall:
       'The profile must match the output channels. An RGB profile cannot describe grayscale pixels. Use `keepExif()` separately for camera tags.',
     memory:
-      'The encoder needs the profile bytes. In 0.23.0, reading JPEG metadata for preservation can also load the whole compressed input.',
+      'The encoder needs the profile bytes. In 0.24.0, reading JPEG metadata for preservation can also load the whole compressed input.',
     related: ['keep-exif', 'jpeg', 'png'],
     source: 'src/image-core.ts',
     runtime: 'Node.js',
@@ -267,11 +267,20 @@ console.log(tags.icc?.byteLength ?? 0)`,
   {
     id: 'to-buffer',
     name: 'toBuffer',
-    signature: 'toBuffer(options?: Readonly<ImageExecutionOptions>): Promise<Uint8Array>',
-    summary: 'Get the complete encoded file in memory. In Node.js the result is a Buffer.',
-    parameters: executionOptions,
+    signature:
+      'toBuffer(options?: ImageExecutionOptions): Promise<Uint8Array>\ntoBuffer(options: ImageExecutionOptions & { resolveWithObject: true }): Promise<{ data: Uint8Array, info: ImageOutputInfo }>',
+    summary: 'Get the complete encoded file in memory. In Node.js the bytes are a Buffer.',
+    parameters: [
+      ...executionOptions,
+      {
+        name: 'options.resolveWithObject',
+        type: 'boolean',
+        default: 'false',
+        description: 'Return the encoded bytes in data and the output details in info.',
+      },
+    ],
     returns:
-      'A promise for a Uint8Array. The Node.js Buffer returned at runtime also supports Buffer methods.',
+      'A promise for the encoded bytes by default, or for `{ data, info }` with `resolveWithObject: true`.',
     example: `${jpegLibrary}
 const photo = await images.open('photo.jpg')
 const thumbnail = await photo.autoOrient()
@@ -339,7 +348,8 @@ console.log(preview.type, preview.size, form.has('photo'))`,
   {
     id: 'to-sink',
     name: 'toSink',
-    signature: 'toSink(sink: ImageSink, options?: Readonly<ImageExecutionOptions>): Promise<void>',
+    signature:
+      'toSink(sink: ImageSink, options?: ImageWriteOptions): Promise<ImageWriteInfo | undefined>',
     summary:
       'Consume encoded chunks as the encoder writes them. For example, calculate a file hash without keeping the whole output.',
     parameters: [
@@ -351,7 +361,8 @@ console.log(preview.type, preview.size, form.has('photo'))`,
       },
       ...executionOptions,
     ],
-    returns: 'A promise that resolves after the final write and successful close.',
+    returns:
+      'After the final write and successful close, the promise resolves to the output details with `resolveWithObject: true`, or to undefined by default.',
     example: `import { createHash } from 'node:crypto'
 ${jpegLibrary}
 const photo = await images.open('photo.jpg')
@@ -374,7 +385,8 @@ await photo.resize({ width: 350 }).jpeg({ quality: 80 }).toSink({
   {
     id: 'to-file',
     name: 'toFile',
-    signature: 'toFile(path: string, options?: Readonly<ImageExecutionOptions>): Promise<void>',
+    signature:
+      'toFile(path: string, options?: ImageFileOptions): Promise<ImageWriteInfo | undefined>',
     summary: 'Write an encoded image to a local path in Node.js.',
     parameters: [
       {
@@ -385,7 +397,8 @@ await photo.resize({ width: 350 }).jpeg({ quality: 80 }).toSink({
       },
       ...executionOptions,
     ],
-    returns: 'A promise that resolves after the output file closes.',
+    returns:
+      'After the file closes, the promise resolves to the output details with `resolveWithObject: true`, or to undefined by default.',
     example: `${jpegLibrary}
 const photo = await images.open('photo.jpg')
 await photo.autoOrient().resize({ width: 350 }).jpeg().toFile('thumb.jpg')

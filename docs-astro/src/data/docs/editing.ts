@@ -1,8 +1,8 @@
 import type { Method } from './types.ts'
 
-const development = { runtime: 'Node.js', unreleased: true } as const
-const imageMethod = { ...development, source: 'src/image-core.ts' }
-const statsMethod = { ...development, source: 'src/statistics.ts' }
+const nodeExample = { runtime: 'Node.js' } as const
+const imageMethod = { ...nodeExample, source: 'src/image-core.ts' }
+const statsMethod = { ...nodeExample, source: 'src/statistics.ts' }
 const beforeEncoding = {
   name: 'image',
   type: 'Image',
@@ -86,7 +86,7 @@ await photo.autoOrient()
     related: ['adjust', 'stats', 'ensure-alpha', 'resize'],
   },
   {
-    ...development,
+    ...nodeExample,
     source: 'src/filters.ts',
     id: 'adjust',
     name: 'adjust',
@@ -164,7 +164,7 @@ console.log([...(await mask.warp(move).toRaw()).data])`,
     related: ['rotate', 'ensure-alpha', 'trim'],
   },
   {
-    ...development,
+    ...nodeExample,
     source: 'src/smart-crop.ts',
     id: 'trim',
     name: 'trim',
@@ -416,7 +416,7 @@ console.log([...(await icon.extractChannel('alpha').toRaw()).data])`,
     related: ['ensure-alpha', 'to-raw', 'layers'],
   },
   {
-    ...development,
+    ...nodeExample,
     source: 'src/layers.ts',
     id: 'layers',
     name: 'layers',
@@ -449,7 +449,7 @@ console.log([...icon.data.slice(0, 4)])`,
     related: ['create', 'composite', 'linear-gradient'],
   },
   {
-    ...development,
+    ...nodeExample,
     source: 'src/gradient.ts',
     id: 'linear-gradient',
     name: 'linearGradient',
@@ -489,7 +489,7 @@ await images.create({ width: 80, height: 40 })
     related: ['create', 'layers', 'text'],
   },
   {
-    ...development,
+    ...nodeExample,
     source: 'src/rgba.ts',
     id: 'flood-fill',
     name: 'floodFill',
@@ -534,7 +534,7 @@ console.log([...pixels.data])`,
     related: ['to-raw', 'from-raw', 'create'],
   },
   {
-    ...development,
+    ...nodeExample,
     source: 'src/placeholder.ts',
     id: 'decode-blur-hash',
     name: 'decodeBlurHash',
@@ -567,7 +567,7 @@ console.log(preview.width, preview.height, preview.data.length)`,
     related: ['create-placeholder', 'from-raw'],
   },
   {
-    ...development,
+    ...nodeExample,
     source: 'src/streams.ts',
     id: 'stream-source',
     name: 'streamSource',
@@ -608,7 +608,7 @@ console.log(input.size, [...await input.read(1, 2)])`,
     related: ['web-sink', 'open', 'node-sink'],
   },
   {
-    ...development,
+    ...nodeExample,
     source: 'src/streams.ts',
     id: 'web-sink',
     name: 'webSink',
@@ -644,7 +644,7 @@ console.log(bytes > 0, bytes === info.size, output.locked)`,
     related: ['stream-source', 'node-sink', 'to-sink'],
   },
   {
-    ...development,
+    ...nodeExample,
     source: 'src/node-streams.ts',
     id: 'node-sink',
     name: 'nodeSink',
@@ -684,7 +684,7 @@ console.log(info.width, info.size)`,
     related: ['stream-source', 'web-sink', 'to-file'],
   },
   {
-    ...development,
+    ...nodeExample,
     source: 'src/output.ts',
     id: 'to-data-url',
     name: 'toDataURL',
@@ -712,7 +712,7 @@ console.log(url.startsWith('data:image/jpeg;base64,'))`,
     related: ['web-sink', 'to-blob', 'to-buffer'],
   },
   {
-    ...development,
+    ...nodeExample,
     source: 'src/photo-metadata.ts',
     id: 'write-photo-metadata',
     name: 'writePhotoMetadata',
@@ -758,7 +758,7 @@ console.log(await readXmp(sink.toUint8Array()))`,
     related: ['read-xmp', 'keep-exif', 'node-sink'],
   },
   {
-    ...development,
+    ...nodeExample,
     source: 'src/photo-metadata.ts',
     id: 'read-xmp',
     name: 'readXmp',
@@ -789,8 +789,7 @@ console.log(packet === undefined ? 'No XMP' : 'XMP present')`,
   },
 ]
 
-// Keep additions to published methods out of the pinned npm reference.
-export const developmentNotes: Readonly<Record<string, string>> = {
+export const optionNotes: Readonly<Record<string, string>> = {
   open: 'For GIF, APNG, WebP and supported HEIC sequences, use `{ animated: true, frameRange: { start: 2, count: 4 }, delayMs: 100 }` to edit frames 2 through 5. Indices start at zero. Omit `count` to continue to the end. Omit `delayMs` to preserve timing, or pass an integer from 0 to 655350 or an array with one integer per selected frame. GIF rounds to 10 ms. An explicit range or delay counts a still PNG or HEIC as one frame. Source limits include skipped frames. For HEIC, register `experimentalHeicCodec` from `purejsimage/codecs/experimental/heic`. Use `frame: 0` for the first visible frame, which may differ from the cover photo. Use `resolutionLevel: 1` for a linked thumbnail of a photo or a linked thumbnail track with `frame` or `animated: true`. Hidden references and expanded playback count toward `maxFrames` and `maxAnimationPixels`. A dependent frame can also hit the pixel limit during a seek. Compatible 8-bit filters, text and overlays run per frame. Use a still for warps, LUTs, pixel format conversion and metadata preservation.',
   resize:
     'Additional kernels are `cubic` (also `bicubic`), `mitchell` and `lanczos2`. Lanczos3 remains the default. For cover or fill, `withoutEnlargement: true` keeps the requested output box. Use `withoutEnlargement: "clamp"` to cap each dimension at the source size. Contain can still pad the image. Use `withoutReduction: true` to avoid shrinking content. Cover can crop it. The browser worker accepts these settings.',

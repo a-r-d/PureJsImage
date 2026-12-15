@@ -4,6 +4,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-15
+
 ### Added
 
 - Preserve 8-bit pixels and alpha with `avif({ lossless: 'rgb' })`.
@@ -2560,4 +2562,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.21.0]: https://github.com/a-r-d/PureJsImage/compare/v0.20.0...v0.21.0
 [0.22.0]: https://github.com/a-r-d/PureJsImage/compare/v0.21.0...v0.22.0
 [0.23.0]: https://github.com/a-r-d/PureJsImage/compare/v0.22.0...v0.23.0
-[Unreleased]: https://github.com/a-r-d/PureJsImage/compare/v0.23.0...HEAD
+[0.24.0]: https://github.com/a-r-d/PureJsImage/compare/v0.23.0...v0.24.0
+[Unreleased]: https://github.com/a-r-d/PureJsImage/compare/v0.24.0...HEAD

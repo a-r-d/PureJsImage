@@ -1,8 +1,8 @@
 # Move an ImageScript workflow to PureJsImage
 
-This guide covers ImageScript 4.0.0 and the PureJsImage development branch.
-The new filters and pixel-lossless AVIF require a source build after 0.23.0.
-Run `npm ci` and `npm run build` from the repository root.
+This guide covers ImageScript 4.0.0 and PureJsImage 0.24.0.
+Install `purejsimage@0.24.0` to use the new filters and pixel-lossless AVIF.
+For the repository examples, run `npm ci` and `npm run build` from the repository root.
 For a watermark, start with the [tested TypeScript example](../examples/migrations/imagescript.ts).
 It converts the base image to grayscale, adds a colored overlay and writes a pixel-lossless AVIF.
 

@@ -24,13 +24,13 @@ any other automatic codec set. See the [FFmpeg legal page](https://ffmpeg.org/le
 and [Access Advance licensing scope](https://accessadvance.com/topic-what-do-we-license/)
 for external context; these links are informational and are not legal advice.
 
-The development branch after 0.23.0 adds linked previews and timed HEIC
+PureJsImage 0.24.0 adds linked previews and timed HEIC
 sequences. The checklists below distinguish tested features from open work
 and deliberate exclusions. HEIF and HEIC encoding are outside the scope.
 
 ## Open a phone photo or its embedded preview
 
-In this checkout, register the experimental codec alongside your usual codecs.
+Register the experimental codec alongside your usual codecs.
 For Node.js, save this as an ES module and run it with a HEIC file as the first
 argument. The result is an upright JPEG 240 pixels wide.
 

@@ -135,10 +135,10 @@
       "minifiedBytes": 142299
     },
     "installedPackage": {
-      "bytes": 11996245,
+      "bytes": 11995411,
       "productionPackageCount": 1
     },
-    "packageVersion": "0.23.0",
+    "packageVersion": "0.24.0",
     "scientificPlatform": {
       "brotliBytes": 63476,
       "gzipBytes": 74484,

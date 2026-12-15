@@ -75,7 +75,7 @@ In the browser, [open a File or Blob](https://purejsimage.com/compress-image-bef
 
 ### Find a working example
 
-[Guide for AI agents](https://purejsimage.com/llms.txt) · [0.23.0 API in JSON](https://purejsimage.com/docs/v/0.23.0/index.json) · [Thumbnail example in Markdown](https://purejsimage.com/recipes/thumbnail.md) · [Format support in JSON](https://purejsimage.com/capabilities.json)
+[Guide for AI agents](https://purejsimage.com/llms.txt) · [0.24.0 API in JSON](https://purejsimage.com/docs/v/0.24.0/index.json) · [Thumbnail example in Markdown](https://purejsimage.com/recipes/thumbnail.md) · [Format support in JSON](https://purejsimage.com/capabilities.json)
 
 | Your input | Working example |
 | --- | --- |
@@ -192,7 +192,7 @@ third-party patent rights. The project’s MIT license grants no third-party pat
 distributors, including commercial products and services, must evaluate their own licensing obligations.
 
 To add HEIC to an existing library, pass `[...allCodecs, experimentalHeicCodec]` to
-`createImageLibrary`. The development branch after 0.23.0 adds embedded previews
+`createImageLibrary`. Version 0.24.0 adds embedded previews
 and timed HEIC sequences. Use [`resolutionLevel: 1`](docs/codecs/heif-codec-support.md#open-a-phone-photo-or-its-embedded-preview)
 for the largest linked preview of a photo. A sequence opens on its cover photo
 if present, otherwise on its first visible frame. Use
@@ -388,12 +388,11 @@ border trimming and visual comparisons.
 
 ### Create a canvas and add a border
 
-The editing examples marked **development branch** require a source checkout
-after 0.23.0. Run `npm ci` and `npm run build` there. Save a Node example as
-`example.mjs` at the project root and run `node example.mjs`. For the published
-API, see the [0.23.0 reference](https://purejsimage.com/docs/v/0.23.0/api.md).
+Install `purejsimage@0.24.0` to run the editing examples. Save each Node example as
+`example.mjs` and run `node example.mjs`. See the
+[0.24.0 API reference](https://purejsimage.com/docs/v/0.24.0/api.md).
 
-On the development branch after 0.23.0, `images.create()` starts a solid or transparent
+`images.create()` starts a solid or transparent
 RGBA8 image. This Node example creates a blue badge with a white border and rounded
 corners. In a browser, import `createImageLibrary` from `purejsimage/browser`.
 
@@ -431,7 +430,7 @@ The default canvas is transparent black. Backgrounds accept `'transparent'`,
 
 ### Trim a background and export a channel
 
-These development branch helpers work on full-range `gray8`, `rgb8` and straight
+These helpers work on full-range `gray8`, `rgb8` and straight
 `rgba8` still images. This Node example removes a white border, keeps two pixels
 of padding and exports the remaining opacity as a grayscale PNG.
 
@@ -473,7 +472,7 @@ grayscale range or `convertPixelFormat()` to specify a float range.
 
 ### Get encoded output details or a data URL
 
-On the development branch, `toBuffer()` still returns the bytes by default.
+`toBuffer()` still returns the bytes by default.
 Pass `{ resolveWithObject: true }` to get `{ data, info }` in Node or a browser.
 The library reads the encoded header in memory to report width, height, format,
 MIME type, channel count and size in bytes. The input is encoded once.
@@ -498,8 +497,7 @@ for large files when you can send binary data.
 
 ### Resize without enlarging small uploads and write a stream
 
-The examples in this section use the development branch after 0.23.0. This Node
-example writes a thumbnail to a writable stream and checks its byte count.
+This Node example writes a thumbnail to a writable stream and checks its byte count.
 
 ```ts
 import { createWriteStream } from 'node:fs'
@@ -556,7 +554,7 @@ in control of its copy.
 
 ### Draw a badge and place several overlays
 
-On the development branch, use `purejsimage/drawing` for filled rectangles,
+Use `purejsimage/drawing` for filled rectangles,
 ellipses, polygons, lines and shadows. Coordinates start in the upper left.
 This example writes a 160 × 80 PNG in Node.
 
@@ -595,7 +593,7 @@ await badge.png().toFile('badge.png')
   room for the shadow with `extend`. The silhouette blur rejects a row window
   over 16 MiB or a radius plus vertical offset over 512 pixels.
 
-On the development branch, `path(d, color)` accepts SVG path commands
+`path(d, color)` accepts SVG path commands
 `M L H V C S Q T A Z` and their lowercase forms. Use a third argument for a centered
 stroke with butt caps and miter joins. The same stroke width works on
 `rectangle`, `ellipse` and `polygon`. Use two layers for both fill and stroke.
@@ -619,7 +617,7 @@ It can exceed 1 when the alpha bytes differ.
 
 ### Write JPEG credits and density
 
-On the development branch, import `jpegMetadataSink` from
+Import `jpegMetadataSink` from
 `purejsimage/jpeg-metadata`. Use
 `await photo.jpeg().toSink(jpegMetadataSink(sink, { dpi: 300, exif: { artist: 'A. Lee' } }))`
 with an ordinary JPEG encoder. Leave out `keepExif()` when setting EXIF or DPI.
@@ -637,7 +635,7 @@ unsupported. Other application markers may contain private data.
 
 ### Copy XMP between file formats
 
-On the development branch, `readXmp` and `writePhotoMetadata` from
+`readXmp` and `writePhotoMetadata` from
 `purejsimage/photo-metadata` work on encoded single JPEG, still PNG and still
 WebP files. For example, use `const xmp = await readXmp(jpegBytes)` and
 `if (xmp) await writePhotoMetadata(webpBytes, sink, { xmp })`. A packet may
@@ -701,7 +699,7 @@ The encoder gets fresh EXIF with only the selected tags. If none are present,
 it gets no EXIF. Calling `keepExif()` cannot restore other tags. Check the
 credit text itself before sharing it. ICC preservation is a separate choice.
 
-On the development branch, `decodeBlurHash(hash, width, height, punch)`
+`decodeBlurHash(hash, width, height, punch)`
 from `purejsimage/placeholder` returns opaque RGBA8 pixels. The default
 `punch` is 1. Request up to 4,096 pixels per side and 1,048,576 pixels total.
 
@@ -730,7 +728,7 @@ Start with an open still image or one selected frame, before applying transforms
 Both helpers return a source-pixel `region` and an oriented `image` ready to encode.
 Pass a `signal` to cancel planning. Pass it again when writing to cancel that step.
 
-On the development branch, choose `position: 'entropy'` in `smartCrop` to
+Choose `position: 'entropy'` in `smartCrop` to
 favor a crop with a diverse range of brightness values. It slides a luma
 histogram over the oriented preview and breaks ties toward the center.
 For `trim`, specify `preserve: ['top', 'left']` to leave those edges intact.
@@ -755,7 +753,7 @@ source pixel as a 1 × 1 crop. Check `empty` before writing.
 ### Make several sizes from one upload
 
 Use `variants` with a still image to write JPEG, WebP or PNG files.
-The development branch also accepts `format: 'avif'` with the AVIF codec registered. Each name
+Version 0.24.0 also accepts `format: 'avif'` with the AVIF codec registered. Each name
 takes resize settings, a format and optional encoder options. Register each
 input and output codec with the library.
 
@@ -878,7 +876,7 @@ They blend overlapping colors in encoded byte space. Masks change alpha only.
 
 ### Warp an image
 
-On the development branch, import transforms from `purejsimage/geometry` in Node or a browser.
+Import transforms from `purejsimage/geometry` in Node or a browser.
 This Node example moves a mask one pixel right and leaves the new left edge black.
 
 ```ts
@@ -924,7 +922,7 @@ Use a streaming output sink to avoid collecting the result in memory.
 
 ### Clean up a scan or mask
 
-On the development branch, use `purejsimage/filters` in Node or a browser.
+Use `purejsimage/filters` in Node or a browser.
 Save a scan with dark text on white paper as `scan.png`. This Node example removes
 isolated specks, thickens dark strokes by one pixel and writes `clean.png`.
 For a 16-bit scan, `to8Bit()` converts this copy to 8-bit values before filtering.
@@ -962,14 +960,14 @@ Larger windows cost more CPU time. Repeated edge pixels fill missing neighbors.
 Color filters operate on encoded samples, including hidden RGB at zero alpha.
 To mix alpha into a color or change it with a matrix, use
 [`ensureAlpha()` and a four-row matrix](docs/migrate-from-imagescript.md#check-colors-and-edges).
-See [filter migration notes](docs/jimp-parity.md#filters-on-the-development-branch)
+See [filter migration notes](docs/jimp-parity.md#filters-in-0240)
 for a custom kernel and opening and closing examples.
 
 ### Measure an image and choose a threshold
 
-On the development branch, `purejsimage/statistics` measures a still image after the
-operations you have applied. The helpers work in Node and browsers. They are not in
-the 0.23.0 release. This Node example turns a scan into a black and white mask.
+`purejsimage/statistics` measures a still image after the
+operations you have applied. The helpers work in Node and browsers. This Node
+example turns a scan into a black and white mask.
 
 ```ts
 import { createImageLibrary } from 'purejsimage'
@@ -1026,7 +1024,7 @@ have their own memory requirements.
 
 ### Adjust color and opacity
 
-Use `adjust` from `purejsimage/filters` on the development branch to combine several
+Use `adjust` from `purejsimage/filters` to combine several
 changes in one row pass. This Node example lightens midtones, increases contrast
 and reduces each color channel to eight levels.
 
@@ -1053,8 +1051,7 @@ chain individual filters such as `.filter(invert()).filter(gamma(2))`.
 | `posterize(levels)` | Round to the nearest of 2 to 256 evenly spaced levels per color channel. |
 | `opacity(factor)`, `fade(amount)`, `opaque()` | Multiply alpha by a factor from 0 to 1, multiply by one minus the fade amount, or set alpha to 255. These require RGBA. Use `opacity: 'opaque'` in `adjust` for full coverage. |
 
-These additional helpers are available from `purejsimage/filters` on the
-development branch. Supply each row filter to `.filter()`.
+Import these helpers from `purejsimage/filters` and pass each row filter to `.filter()`.
 
 | Helper | Behavior |
 | --- | --- |
@@ -1073,7 +1070,7 @@ combines channels into a single gray8 channel, including alpha in the calculatio
 
 ### Add text
 
-On the development branch, `letterSpacing` adjusts glyph advances in pixels.
+`letterSpacing` adjusts glyph advances in pixels.
 For an outline and offset shadow, add `stroke: { width: 1, color: '#ffffff' }`
 and `shadow: { dx: 2, dy: 2, color: '#00000080' }` to the text options. The
 stroke and shadow extend beyond the measured text box. Stroke widths are 1 to
@@ -1125,7 +1122,7 @@ alignment. A glyph can extend outside its line box.
 Text runs in pipeline order on still images with 8-bit gray, RGB or straight-alpha RGBA rows. The renderer
 clips the coverage mask to visible text. It places glyphs at quarter-pixel horizontal positions.
 
-On the development branch, use `fontStack([primary, fallback])` from `purejsimage/text`
+Use `fontStack([primary, fallback])` from `purejsimage/text`
 to try up to 16 loaded fonts in order for each code point. The first font sets line
 heights and the baseline. Kerning applies within one font. The stack has its own glyph cache.
 
@@ -1186,7 +1183,7 @@ const icon = rasterizeSvg(
 const png = await images.fromRaw(icon.data, { ...icon, ownership: 'borrow' }).png().toBuffer()
 ```
 
-On the development branch, set one of `width`, `height` or `scale` to render
+Set one of `width`, `height` or `scale` to render
 directly at the size you need. For example, `rasterizeSvg(source, { width: 128 })`
 allocates a 128-pixel-wide canvas and calculates the height from the aspect ratio.
 
@@ -1288,7 +1285,7 @@ raises `LIMIT_EXCEEDED`. Set pixel and input limits separately. See the
 
 ### Preserve exact RGB pixels in AVIF
 
-On the development branch after 0.23.0, register `avifCodec` from
+Register `avifCodec` from
 `purejsimage/codecs/avif` and use `image.avif({ lossless: 'rgb' })` for
 8-bit logos, text or graphics. It stores 4:4:4 color and keeps alpha and
 RGB under transparent pixels. Omit `quality`, `effort`, `alpha` and `background`.
@@ -1376,7 +1373,7 @@ count as full frames, even if you resize the output. A stored loop count adds
 no frames. Keep `maxPixels`, `maxFrames` and `maxDecodedBytes` for separate
 limits on frame size, count and memory.
 
-For timed HEIC on the development branch, `maxFrames` limits both the encoded
+For timed HEIC, `maxFrames` limits both the encoded
 samples, including hidden references, and the playback frames. A partial final
 repeat can expand playback beyond the sample count. `maxAnimationPixels` uses
 the larger count before you select a range. Reconstructing references can
@@ -1425,7 +1422,7 @@ const favicon = await (await images.open(logo)).ico({ sizes: [16, 32, 48] }).toB
 
 ### Edit a range of animation frames
 
-On the development branch, apply row filters, overlays and text to each
+Apply row filters, overlays and text to each
 selected frame of an 8-bit APNG, GIF, animated WebP or supported HEIC sequence.
 This example takes frames 2 through 5, applies a gradient bar and sets the
 delay to 100 ms.
@@ -1738,7 +1735,7 @@ artifacts.
 
 ## Package sizes
 
-Generated from the repository manifests and recorded package metrics (package version 0.23.0). A repository checkout can include APIs newer than the published package.
+Generated from the repository manifests and recorded package metrics (package version 0.24.0). A repository checkout can include APIs newer than the published package.
 
 **14 stable ordinary codecs** and **1 experimental codec** are listed in the [format tables](#supported-formats). Read/write subsets remain separate.
 
@@ -1761,7 +1758,7 @@ The extracted npm package is 11.4 MiB with 1 production package, including PureJ
 <!-- Generated by scripts/render-package-metrics.ts. Do not edit this block. -->
 ### Bundle size and npm package size
 
-Generated for purejsimage 0.23.0. Use these imports to select an entry point; the table above also includes the geographic API and readers. Per-codec, per-reader, competitor, installed-package and WASM measurements are linked below.
+Generated for purejsimage 0.24.0. Use these imports to select an entry point; the table above also includes the geographic API and readers. Per-codec, per-reader, competitor, installed-package and WASM measurements are linked below.
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
@@ -1791,7 +1788,7 @@ The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.
 <!-- Generated by scripts/render-library-comparison.ts. Do not edit this block. -->
 ### Historical TIFF conformance comparison
 
-The checked 2026-12-14 snapshot compared documented TIFF capabilities separately from independent RGBA output. PureJsImage decoded 104/106 comparable display cases; 58 were exact and 46 had pixel differences. “Oracle unavailable” means the independent Sharp/ImageMagick path could not produce ground truth, not that an engine failed. Current performance headlines come from the newer generated benchmark index above.
+The checked 2026-12-15 snapshot compared documented TIFF capabilities separately from independent RGBA output. PureJsImage decoded 104/106 comparable display cases; 58 were exact and 46 had pixel differences. “Oracle unavailable” means the independent Sharp/ImageMagick path could not produce ground truth, not that an engine failed. Current performance headlines come from the newer generated benchmark index above.
 
 [Full grouped capability matrix, methods, sources, and per-library results](https://purejsimage.com/tiff-comparison/)
 <!-- library-comparison:readme:end -->

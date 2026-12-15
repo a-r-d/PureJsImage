@@ -10,11 +10,11 @@ const converter = `<!doctype html>
 <output aria-live="polite">Loading PureJsImage…</output>
 <script type="module">
   import { createImageLibrary } from
-    'https://cdn.jsdelivr.net/npm/purejsimage@0.23.0/dist/browser.js'
+    'https://cdn.jsdelivr.net/npm/purejsimage@0.24.0/dist/browser.js'
   import { jpegCodec } from
-    'https://cdn.jsdelivr.net/npm/purejsimage@0.23.0/dist/codec-entries/jpeg.js'
+    'https://cdn.jsdelivr.net/npm/purejsimage@0.24.0/dist/codec-entries/jpeg.js'
   import { webpCodec } from
-    'https://cdn.jsdelivr.net/npm/purejsimage@0.23.0/dist/codec-entries/webp.js'
+    'https://cdn.jsdelivr.net/npm/purejsimage@0.24.0/dist/codec-entries/webp.js'
 
   const images = createImageLibrary([jpegCodec, webpCodec])
   const input = document.querySelector('input')
@@ -470,7 +470,7 @@ const converter = `<!doctype html>
         <div>
           <p class="eyebrow">Use it in a site</p>
           <h2 id="loading-title">Convert a JPEG to WebP with JavaScript</h2>
-          <p>Save the example as <code>index.html</code> and open it in a browser with an internet connection. It loads PureJsImage 0.23.0 from jsDelivr. The image stays on your device.</p>
+          <p>Save the example as <code>index.html</code> and open it in a browser with an internet connection. It loads PureJsImage 0.24.0 from jsDelivr. The image stays on your device.</p>
           <p>Choose a JPEG up to 12 MB and 24 megapixels or <a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">download the sample</a>. Select <strong>Save WebP</strong> for an upright image up to 800 pixels wide. The example uses JavaScript and loads only the JPEG and WebP codecs.</p>
           <p>For an npm project, start with the <a href="/guides/#browser">browser preview function</a>. If the server limits file size, <a href="/compress-image-before-upload/">set a byte limit</a>. A quality setting alone cannot guarantee the file will fit.</p>
         </div>

@@ -1,6 +1,6 @@
 ---
 import { exampleSetup, sample, sampleFor } from '../../data/docs/catalog.ts'
-import { developmentNotes } from '../../data/docs/editing.ts'
+import { optionNotes } from '../../data/docs/editing.ts'
 import type { Method } from '../../data/docs/types.ts'
 import ResizeFitDiagram from '../ResizeFitDiagram.astro'
 import Example from './Example.astro'
@@ -11,13 +11,12 @@ interface Props {
 }
 const { method } = Astro.props
 const photo = sampleFor(method)
-const note = developmentNotes[method.id]
+const note = optionNotes[method.id]
 ---
 <div class="doc-signature"><code>{method.signature}</code></div>
 {note && (
-  <section id="unreleased">
-    <h2>Unreleased options</h2>
-    <p class="doc-alert">These options require a build from source. The example below works with the published package.</p>
+  <section id="options">
+    <h2>Additional options</h2>
     <p><Inline text={note} /></p>
   </section>
 )}

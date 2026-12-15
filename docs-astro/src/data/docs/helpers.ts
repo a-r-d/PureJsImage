@@ -293,7 +293,7 @@ await credited.autoOrient().resize({ width: 350 }).jpeg().toFile('preview.jpg')`
         type: 'TextFont',
         default: 'undefined',
         description:
-          'Supply one loaded font for simple horizontal text labels. The default font size is 16 pixels.',
+          'Supply a loaded font or a font stack for horizontal text labels. The default font size is 16 pixels.',
       },
       {
         name: 'options.limits',
@@ -315,8 +315,7 @@ const icon = rasterizeSvg(
 const images = createImageLibrary([pngCodec])
 await images.fromRaw(icon.data, icon).png().toFile('icon.png')`,
     expected: 'Writes a 24 × 24 `icon.png` with a blue circle and transparent corners.',
-    pitfall:
-      'Pass the SVG markup directly. Version 0.23.0 does not support strokes, gradients, scripts or external references.',
+    pitfall: 'Pass the SVG markup directly. Scripts and external references are unsupported.',
     memory:
       'The canvas uses four bytes per pixel, up to 64 MiB. Parsing the SVG and drawing the shapes also use memory.',
     related: ['from-raw', 'measure-text', 'png'],

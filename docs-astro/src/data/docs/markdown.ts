@@ -18,7 +18,7 @@ import {
   versionPath,
   workflowSetup,
 } from './catalog.ts'
-import { developmentNotes } from './editing.ts'
+import { optionNotes } from './editing.ts'
 import type { Method } from './types.ts'
 
 const fence = (code: string, language = 'js') =>
@@ -33,9 +33,7 @@ function methodBody(method: Method, pinned: boolean) {
   const sampleText = sampleFor(method)
   const lines = [
     fence(method.signature, 'ts'),
-    !pinned &&
-      developmentNotes[method.id] &&
-      `## Unreleased options\n\nThese options require a build from source. The example below works with the published package.\n\n${developmentNotes[method.id]}`,
+    optionNotes[method.id] && `## Additional options\n\n${optionNotes[method.id]}`,
     '## Example',
     exampleSetup(method),
     sampleText && `${link(sample, 'Download the sample JPEG')}. ${sampleText}`,
@@ -110,9 +108,13 @@ export function pageMarkdown(page: DocPage, pinned = false): string {
 export function reference(pinned = false) {
   return {
     version: docsVersion,
-    scope: pinned ? 'published' : 'published and unreleased',
+    scope:
+      !pinned && methods.some((method) => method.unreleased)
+        ? 'published and unreleased'
+        : 'published',
+    optionNotes,
     ...(!pinned && {
-      unreleasedOptions: developmentNotes,
+      unreleasedOptions: {},
       versions: [
         {
           version: docsVersion,

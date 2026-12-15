@@ -582,7 +582,7 @@ describe('package contract', () => {
       docsHome.indexOf('<!-- library-comparison:index:end -->'),
     )
     expect(summary).toContain('href="tiff-comparison/"')
-    expect(summary).toContain('2026-12-14')
+    expect(summary).toContain('2026-12-15')
     expect(summary).toContain('PureJsImage decoded 104 of 106 TIFF display images')
     expect(summary).toContain(
       '58 matched the reference pixels exactly and 46 had pixel differences',
@@ -616,7 +616,7 @@ describe('package contract', () => {
     expect(comparison).toContain('Jimp uses utif2 for TIFF internally')
     expect(tiffGuide).toContain('Decoded / comparable')
     expect(comparison).toContain(
-      'benchmark snapshot at commit e98f5e89e1c39a07f089894b628f6644164f6705',
+      'benchmark snapshot at commit fe79ba78979b028444b2380b24afc46a4a938a78',
     )
     expect(comparison).toContain('Decode coverage, exact pixels, and reported outcomes')
     expect(comparison).toContain('Oracle unavailable')

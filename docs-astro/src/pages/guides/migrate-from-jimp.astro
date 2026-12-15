@@ -114,11 +114,11 @@ export function turnLeft(image: JimpInstance) {
             <li><strong>Image matching.</strong> Keep Jimp’s <code>hash()</code> or <code>pHash()</code> for saved hashes.</li>
           </ul>
           <p>Review the <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/jimp-parity.md">full Jimp method comparison</a> and <a href="/codecs/">supported file formats</a> before removing Jimp. If you use Jimp 2, check its <a href="https://jimp-dev.github.io/jimp/guides/migrate-to-v2/">changes to transparency and resizing</a> when choosing test images.</p>
-          <h3>Editing tools in the source build</h3>
-          <p>These <a href="/api/#editing">unreleased helpers</a> require a checkout containing the changes. The npm install above runs the older example.</p>
+          <h3>Editing tools in 0.24.0</h3>
+          <p>Install <code>purejsimage@0.24.0</code> to use these <a href="/api/#editing">editing helpers</a>.</p>
           <ul>
-            <li>For multiply, import <code>blendMode</code> from <code>purejsimage/rgba</code> and pass <code>blend: blendMode('multiply')</code> in the <a href="/docs/api/composite/#unreleased">overlay options</a>.</li>
-            <li>For a text or XML BMFont file, call <a href="/docs/api/text/#unreleased"><code>loadBitmapFont(descriptor, pages)</code></a> from <code>purejsimage/text</code> with decoded gray8 or RGBA8 pages. Check line breaks and glyph spacing against your existing labels.</li>
+            <li>For multiply, import <code>blendMode</code> from <code>purejsimage/rgba</code> and pass <code>blend: blendMode('multiply')</code> in the <a href="/docs/api/composite/#options">overlay options</a>.</li>
+            <li>For a text or XML BMFont file, call <a href="/docs/api/text/#options"><code>loadBitmapFont(descriptor, pages)</code></a> from <code>purejsimage/text</code> with decoded gray8 or RGBA8 pages. Check line breaks and glyph spacing against your existing labels.</li>
             <li>Use <a href="/docs/api/adjust/"><code>adjust()</code></a> for contrast, opacity and posterization. Check color levels before replacing Jimp 1.7 posterization, which rounds down.</li>
           </ul>
           <h3>Helpers added in 0.22.0</h3>

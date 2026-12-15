@@ -110,7 +110,7 @@ try {
           <p>Register the <a href="#codec-imports">codecs</a> for your input and output, then call <a href="#open"><code>open()</code></a>. For phone photos, call <a href="#auto-orient"><code>autoOrient()</code></a> before <a href="#resize"><code>resize()</code></a>. Finish with <a href="#jpeg"><code>jpeg()</code></a> and <a href="#to-uint8-array"><code>toUint8Array()</code></a> to get the bytes.</p>
           <nav aria-label="Common image tasks">
             <ul class="api-tasks">
-              <li><a href="#editing">Try unreleased editing and output methods</a></li>
+              <li><a href="#editing">Try editing and output methods</a></li>
               <li><a href="#metadata">Check dimensions and metadata</a></li>
               <li><a href="#smart-crop">Crop around a subject</a></li>
               <li><a href="#resize-options">Choose a resize mode</a></li>
@@ -164,7 +164,7 @@ try {
               <h4>Choose a frame</h4>
               <ul>
                 <li>For a single composited frame of an APNG, GIF or WebP, pass <code>&#123; frame: 0 &#125;</code> for the first frame, <code>&#123; frame: 1 &#125;</code> for the second and so on.</li>
-                <li>On the development branch, <a href="#experimental-heic">timed HEIC sequences</a> also support <code>frame</code> and <code>animated</code>. For APNG, GIF, WebP and timed HEIC, combine <code>animated: true</code> with <code>frameRange</code> to select a clip or <code>delayMs</code> to change timing.</li>
+                <li>In 0.24.0, <a href="#experimental-heic">timed HEIC sequences</a> also support <code>frame</code> and <code>animated</code>. For APNG, GIF, WebP and timed HEIC, combine <code>animated: true</code> with <code>frameRange</code> to select a clip or <code>delayMs</code> to change timing.</li>
                 <li>To process the whole animation, pass <code>&#123; animated: true &#125;</code> and omit <code>frame</code>. You can crop, resize, rotate, flip or flop each frame and write APNG, GIF or WebP. Formats without animation support ignore <code>animated</code>.</li>
                 <li>Without either option, PNG returns its default image, which can be a separate preview. Static GIFs open directly. Animated GIF and WebP require a selection.</li>
               </ul>
@@ -200,7 +200,7 @@ try {
 <span class="tok-key">const</span> images = createImageLibrary(&#123;
   codecs: [...allCodecs, experimentalHeicCodec],
 &#125;)</code></pre></div>
-          <p><strong>Development branch after 0.23.0.</strong> For a still photo, <code>const photo = await images.open(input)</code> selects the primary image. If <code>(await photo.metadata()).resolutionLevels</code> is greater than 1, use <code>images.open(input, &#123; resolutionLevel: 1 &#125;)</code> for the largest linked thumbnail. Call <code>autoOrient()</code> before resizing the photo.</p>
+          <p><strong>PureJsImage 0.24.0.</strong> For a still photo, <code>const photo = await images.open(input)</code> selects the primary image. If <code>(await photo.metadata()).resolutionLevels</code> is greater than 1, use <code>images.open(input, &#123; resolutionLevel: 1 &#125;)</code> for the largest linked thumbnail. Call <code>autoOrient()</code> before resizing the photo.</p>
           <p>A timed HEIC file opens on its cover photo if present, otherwise on its first visible frame. Use <code>frame</code> to select a visible frame in presentation order, starting at zero. Use <code>animated: true</code> to export the sequence. With either option, <code>resolutionLevel: 1</code> selects a linked thumbnail track when available.</p>
           <p>In Node.js, use the library above with a supported sequence of at least two frames. This writes a two-frame APNG with delays of 100 ms and 250 ms.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">const</span> clip = <span class="tok-key">await</span> images.open(<span class="tok-string">'burst.heic'</span>, &#123;
@@ -215,9 +215,9 @@ try {
         </section>
 
         <section id="editing" data-search-item>
-          <h2>Unreleased editing and output methods</h2>
-          <p>Use a source checkout containing these changes. For the published package, see the <a href={`${versionPath}api.md`}>{docsVersion} API reference</a>.</p>
-          <p>See the new options for <a href="/docs/api/open/#unreleased">animation frames</a>, <a href="/docs/api/resize/#unreleased">resize kernels and size bounds</a>, <a href="/docs/api/smart-crop/#unreleased">entropy cropping</a>, <a href="/docs/api/composite/#unreleased">overlays</a>, <a href="/docs/api/text/#unreleased">text</a>, <a href="/docs/api/rasterize-svg/#unreleased">SVG</a>, <a href="/docs/api/to-buffer/#unreleased">encoded buffers</a>, <a href="/docs/api/to-sink/#unreleased">stream output</a> and <a href="/docs/api/to-file/#unreleased">file output</a>.</p>
+          <h2>Editing and output methods</h2>
+          <p>See the <a href={`${versionPath}api.md`}>{docsVersion} API reference</a>.</p>
+          <p>See the new options for <a href="/docs/api/open/#options">animation frames</a>, <a href="/docs/api/resize/#options">resize kernels and size bounds</a>, <a href="/docs/api/smart-crop/#options">entropy cropping</a>, <a href="/docs/api/composite/#options">overlays</a>, <a href="/docs/api/text/#options">text</a>, <a href="/docs/api/rasterize-svg/#options">SVG</a>, <a href="/docs/api/to-buffer/#options">encoded buffers</a>, <a href="/docs/api/to-sink/#options">stream output</a> and <a href="/docs/api/to-file/#options">file output</a>.</p>
           <article class="api-item" data-search-item>
             <ApiMethod id="create">create()</ApiMethod>
             <p>{methodById('create').summary}</p>
@@ -385,7 +385,7 @@ try {
           <ApiMethod id="keep-photo-credits">keepPhotoCredits(image, fields?)</ApiMethod>
           <p>Import from <code>purejsimage/codecs/jpeg</code>. For JPEG input, copy printable ASCII <code>artist</code> and <code>copyright</code> strings to fresh EXIF. Supply an array such as <code>['copyright']</code> to keep only one. Other EXIF tags are discarded even with <code>keepExif()</code>. ICC is independent.</p>
           <ApiMethod id="rasterize-svg">rasterizeSvg(source, options?)</ApiMethod>
-          <p>Import from <code>purejsimage/svg</code>. Convert simple static SVG text into straight RGBA8 pixels. Pass the result to <code>images.fromRaw(icon.data, icon)</code>. Labels require a supplied font. On the development branch you can use local styles, strokes, gradients, symbols, masks, clips and simple filters. Scripts and external references are unsupported. The helper allocates a full canvas of up to 16,777,216 pixels and accepts up to 1 MiB of SVG.</p>
+          <p>Import from <code>purejsimage/svg</code>. Convert simple static SVG text into straight RGBA8 pixels. Pass the result to <code>images.fromRaw(icon.data, icon)</code>. Labels require a supplied font. Use local styles, strokes, gradients, symbols, masks, clips and simple filters. Scripts and external references are unsupported. The helper allocates a full canvas of up to 16,777,216 pixels and accepts up to 1 MiB of SVG.</p>
           <ApiMethod id="encode-png-animation">encodePngAnimation(frames, options)</ApiMethod>
           <p>Import from <code>purejsimage/apng</code>. Supply <code>width</code>, <code>height</code> and an exact <code>frameCount</code>. Each frame contains tightly packed RGBA8 <code>data</code> and <code>durationMs</code>. Read the output chunks with <code>for await</code>. The encoder keeps one canvas and queues the current frame's compressed chunks. Discard partial output on failure.</p>
         </section>
@@ -767,7 +767,7 @@ try {
             <article class="api-item" data-search-item>
               <ApiMethod id="avif">avif(options?)</ApiMethod>
               <p>Writes an 8-bit still image. Color input uses YUV 4:2:0 by default. Nonopaque RGBA input adds a separate alpha item, lossless by default. Set <code>background</code> to a solid color such as <code>#ffffff</code> to flatten transparency. Reopen the encoded file to check whether it contains an alpha item.</p>
-              <p>On the development branch, use <code>avif(&#123; lossless: 'rgb' &#125;)</code> to keep exact 8-bit RGB and alpha, including colors under fully transparent pixels. This mode uses 4:4:4 color. Omit <code>quality</code>, <code>effort</code>, <code>alpha</code> and <code>background</code>. The older <code>lossless: true</code> preserves the converted 4:2:0 planes, so RGB can change.</p>
+              <p>In 0.24.0, use <code>avif(&#123; lossless: 'rgb' &#125;)</code> to keep exact 8-bit RGB and alpha, including colors under fully transparent pixels. This mode uses 4:4:4 color. Omit <code>quality</code>, <code>effort</code>, <code>alpha</code> and <code>background</code>. The older <code>lossless: true</code> preserves the converted 4:2:0 planes, so RGB can change.</p>
               <span class="returns">returns Image</span>
             </article>
             <article class="api-item" data-search-item>
@@ -790,7 +790,7 @@ try {
               <p><a href="/raw-pixels/#rgba-to-png">Save RGBA bytes as a PNG</a> · <a href="/raw-pixels/#canvas-to-png">Export a canvas</a> · <a href="/guides/#contain">Pad a logo</a></p>
               <p><strong>Lossless compression.</strong> On a still image, <code>optimize: true</code> compares three filters with up to 16 MiB of additional storage per candidate.</p>
               <p><strong>Smaller palette.</strong> For lossy 8-bit PNG or APNG, set <code>quantize: &#123; colors: 256, dither: 0 &#125;</code>. Choose 2 to 256 colors and a dithering strength from 0 to 1. Alpha may change. Omit <code>optimize</code> and <code>palette: false</code> when quantizing. The shared palette needs all frames. By default <code>quantize.maxWorkingBytes</code> allows 64 MiB for samples and quantizer buffers, excluding codec and output storage.</p>
-              <p><strong>Animation.</strong> Open a supported animation with <a href="#open"><code>animated: true</code></a> to write APNG. Inputs include APNG, GIF, WebP and, on the development branch, <a href="#experimental-heic">timed HEIC</a>. The first frame becomes the default image. The encoder keeps one canvas to find changes and preserves alpha, play counts and fractional delays.</p>
+              <p><strong>Animation.</strong> Open a supported animation with <a href="#open"><code>animated: true</code></a> to write APNG. Inputs include APNG, GIF, WebP and <a href="#experimental-heic">timed HEIC</a>. The first frame becomes the default image. The encoder keeps one canvas to find changes and preserves alpha, play counts and fractional delays.</p>
               <span class="returns">returns Image</span>
             </article>
             <article class="api-item" data-search-item>
@@ -1036,8 +1036,8 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <tr><td><code>maxWebpHuffmanBytes</code></td><td>8,388,608 (8 MiB)</td><td>Huffman groups and lookup tables per frame for lossless WebP or compressed alpha</td></tr>
           </tbody></table></div>
           <h3>Animation and WebP limits</h3>
-          <p>Use <code>maxAnimationPixels</code> with <code>animated: true</code>. GIF and WebP count at least one canvas. APNG excludes a separate preview. On the development branch, an explicit range or delay counts a still PNG or HEIC as one frame. The same limit applies to <code>openGifAnimation</code>, <code>openWebpAnimation</code> and <code>encodePngAnimation</code>. Metadata skips the pixel total. Selecting a late frame can still require earlier frames.</p>
-          <p>For timed HEIC on the development branch, <code>maxFrames</code> limits both the encoded sample count, including hidden references, and the playback frame count. A partial final repeat can expand playback beyond the sample count. A stored loop count adds no frames. <code>maxAnimationPixels</code> uses the larger count before range selection, cropping or resizing. Reconstructing references also counts toward the pixel limit during out-of-order playback or a seek to a dependent frame.</p>
+          <p>Use <code>maxAnimationPixels</code> with <code>animated: true</code>. GIF and WebP count at least one canvas. APNG excludes a separate preview. In 0.24.0, an explicit range or delay counts a still PNG or HEIC as one frame. The same limit applies to <code>openGifAnimation</code>, <code>openWebpAnimation</code> and <code>encodePngAnimation</code>. Metadata skips the pixel total. Selecting a late frame can still require earlier frames.</p>
+          <p>For timed HEIC, <code>maxFrames</code> limits both the encoded sample count, including hidden references, and the playback frame count. A partial final repeat can expand playback beyond the sample count. A stored loop count adds no frames. <code>maxAnimationPixels</code> uses the larger count before range selection, cropping or resizing. Reconstructing references also counts toward the pixel limit during out-of-order playback or a seek to a dependent frame.</p>
           <p><code>maxWebpHuffmanBytes</code> charges 2 KiB per group plus the lookup storage built during decoding, including temporary tables. The decoder checks the budget before allocating each group set or table. <a href="/guides/upgrade-from-0-17/#checkout">Test the limit in a local Worker</a>.</p>
           <div class="callout"><strong>Check your memory budget.</strong> A small compressed file can expand to many pixels. Set separate limits for input bytes, decoded bytes and frame count.</div>
         </section>

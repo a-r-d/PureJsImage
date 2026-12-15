@@ -283,7 +283,7 @@ await photo.resize({ width: 175 })
     name: 'avif',
     signature: 'avif(options?: AvifEncodeOptions): Image',
     summary:
-      'Encode an 8-bit AVIF still image. Color photos use YUV 4:2:0. Transparent pixels get a separate alpha image unless you specify a solid background.',
+      'Encode an 8-bit AVIF still image. By default, color photos use YUV 4:2:0. Transparent pixels get a separate alpha image unless you specify a solid background.',
     parameters: [
       {
         name: 'options.quality',
@@ -301,10 +301,10 @@ await photo.resize({ width: 175 })
       },
       {
         name: 'options.lossless',
-        type: 'boolean',
+        type: "boolean | 'rgb'",
         default: 'false',
         description:
-          'Encode the converted 4:2:0 planes and alpha exactly. The color and alpha quality settings have no effect in this mode.',
+          'Use `true` to preserve the converted 4:2:0 planes and alpha. Use `rgb` to preserve the original 8-bit RGB and alpha samples.',
       },
       {
         name: 'options.alpha',
@@ -334,9 +334,9 @@ await photo.resize({ width: 96, height: 64, fit: 'cover' })
   .toFile('preview.avif')`,
     expected: 'The example crops the photo to fill a 96 × 64 AVIF named `preview.avif`.',
     pitfall:
-      'Converting RGB to 4:2:0 reduces color resolution before compression. Even `lossless: true` can change RGB values. For exact RGB pixels, use PNG or lossless WebP.',
+      'Converting RGB to 4:2:0 reduces color resolution before compression. Even `lossless: true` can change RGB values. For exact 8-bit RGB pixels, use the `rgb` mode.',
     memory:
-      'The encoder accepts one tile up to 4,096 pixels wide and 9,437,184 pixels after rounding each dimension up to a multiple of 64. Resize larger inputs first. Lossy encoding reuses a 64-row band. Lossless encoding stores full YUV planes. Exact alpha adds a full plane for nonopaque pixels. The encoder retains compressed data until it writes the container.',
+      'The encoder accepts one tile up to 4,096 pixels wide and 9,437,184 pixels after rounding each dimension up to a multiple of 64. Resize larger inputs first. Lossy encoding reuses a 64-row band. The `lossless: true` mode stores full YUV planes. Exact alpha adds a full plane for nonopaque pixels. The encoder retains compressed data until it writes the container.',
     related: ['resize', 'metadata', 'png', 'webp'],
     source: 'src/image-core.ts',
     runtime: 'Node.js',
@@ -537,7 +537,7 @@ const upload = await encodeToSize(photo.jpeg({ quality: 90 }), {
 await writeFile('upload.jpg', upload.data)
 console.log(upload.width, upload.height, upload.quality, upload.bytes)`,
     expected:
-      'With the sample in 0.23.0, the first size exceeds the limit. The console prints `640 395 90 89868`. That means `upload.jpg` is 640 × 395 at quality 90 and uses 89,868 bytes.',
+      'With the sample in 0.24.0, the first size exceeds the limit. The console prints `640 395 90 89868`. That means `upload.jpg` is 640 × 395 at quality 90 and uses 89,868 bytes.',
     pitfall:
       'File size can rise or fall between adjacent quality settings. A limited search can miss a better fit. Allow enough attempts for the smaller width, or lower the minimum quality.',
     memory:

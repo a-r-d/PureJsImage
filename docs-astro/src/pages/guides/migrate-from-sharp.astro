@@ -109,10 +109,10 @@ export async function preview(input: string | Uint8Array) {
 
         <section id="keep-sharp">
           <h2>When to keep Sharp</h2>
-          <p>The example above targets 0.22.0. A source build with the <a href="/api/#editing">unreleased editing tools</a> offers three more ways to port it.</p>
+          <p>The example above targets 0.22.0. The <a href="/api/#editing">editing tools in 0.24.0</a> offer three more ways to port it.</p>
           <ul>
-            <li>Get the encoded bytes and their dimensions with <a href="/docs/api/to-buffer/#unreleased"><code>await image.jpeg().toBuffer(&#123; resolveWithObject: true &#125;)</code></a>. Read <code>data</code> and <code>info</code> from the result.</li>
-            <li>For small uploads with <code>cover</code> or <code>fill</code>, use <a href="/docs/api/resize/#unreleased"><code>withoutEnlargement: 'clamp'</code></a>. The older boolean setting keeps the requested box.</li>
+            <li>Get the encoded bytes and their dimensions with <a href="/docs/api/to-buffer/#options"><code>await image.jpeg().toBuffer(&#123; resolveWithObject: true &#125;)</code></a>. Read <code>data</code> and <code>info</code> from the result.</li>
+            <li>For small uploads with <code>cover</code> or <code>fill</code>, use <a href="/docs/api/resize/#options"><code>withoutEnlargement: 'clamp'</code></a>. The older boolean setting keeps the requested box.</li>
             <li>For a Node HTTP endpoint, open the request with <a href="/docs/api/node-sink/"><code>await images.open(await nodeSource(request))</code></a>, set the response content type and write with <code>toSink(nodeSink(response))</code>. The source retains the encoded upload up to 32 MiB by default. The sink ends the response.</li>
           </ul>
           <h3>Check these requirements before switching</h3>
