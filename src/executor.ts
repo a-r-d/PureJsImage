@@ -650,7 +650,7 @@ const executeAnimatedPipeline = async (
           pixelFormat = transform.pixelFormat ?? pixelFormat
           blocks = transform.apply(blocks)
         }
-        if (options.evidence !== undefined)
+        if (options.evidence)
           blocks = instrumentOperationBlocks(blocks, options.evidence, operation.type)
         throwIfAborted(signal)
         validateImageDimensions(width, height, 1, limits)
@@ -800,7 +800,7 @@ export const executePipeline = async (
     if (evidence)
       for (const stage of precisionPlan.stages)
         reportOperation(evidence, stage.operation, 'planned', stage.precisionLossReason)
-    const decodedIds: string[] | undefined = evidence === undefined ? undefined : []
+    const decodedIds: string[] | undefined = evidence && []
     let blocks: AsyncIterable<PixelBlock> = decoder.decode(
       scaleDenominator === 1
         ? {
@@ -816,7 +816,7 @@ export const executePipeline = async (
             ...abortOptions,
           },
     )
-    if (evidence !== undefined && decodedIds !== undefined) {
+    if (evidence && decodedIds) {
       blocks = instrumentOperationBlocks(blocks, evidence, 'decode', source, decodedIds)
     }
     // The plan starts with decode, then one entry per transform. Use its
@@ -828,9 +828,12 @@ export const executePipeline = async (
       if (step?.operation !== type) throw invalidInput('Unexpected transform order')
       if (type === 'window') {
         const { center, width: range } = operation.options
+        const scale = decoder.windowScale ?? 1
         blocks = normalizePixelBlocks(blocks, pixelFormat, {
           ...abortOptions,
-          displayRanges: [{ black: center - range / 2, white: center + range / 2 }],
+          displayRanges: [
+            { black: (center - range / 2) * scale, white: (center + range / 2) * scale },
+          ],
         })
         sampleBitDepths = undefined
       } else if (type === 'resize') {
@@ -915,11 +918,11 @@ export const executePipeline = async (
       height = step.outputHeight
       pixelFormat = step.outputFormat
       colorSemantics = step.outputColorSemantics
-      if (evidence !== undefined) blocks = instrumentOperationBlocks(blocks, evidence, type)
+      if (evidence) blocks = instrumentOperationBlocks(blocks, evidence, type)
       throwIfAborted(signal)
       validateImageDimensions(width, height, 1, limits, raw ? pixelBytesPerPixel(pixelFormat) : 4)
     }
-    if (sink instanceof RawOutput) {
+    if (raw) {
       await sink.collect(
         blocks,
         width,
@@ -934,20 +937,17 @@ export const executePipeline = async (
       return
     }
     validateImageDimensions(width, height, 1, limits)
-    if (!outputBinding?.codec.createEncoder || !outputCodec)
+    if (!outputBinding || !outputCodec?.createEncoder)
       throw unavailableCodecOperation(output.format, 'encoding')
     if (!outputCodec.encoderPixelFormats?.includes(pixelFormat)) {
-      const inputFormat = pixelFormat
-      blocks = normalizePixelBlocks(blocks, inputFormat, abortOptions)
-      pixelFormat = normalizedPixelFormat(inputFormat)
+      blocks = normalizePixelBlocks(blocks, pixelFormat, abortOptions)
+      pixelFormat = normalizedPixelFormat(pixelFormat)
       colorSemantics = undefined
-      sampleBitDepths = undefined
-      if (evidence !== undefined)
-        blocks = instrumentOperationBlocks(blocks, evidence, 'encoder-input-conversion')
+      if (evidence) blocks = instrumentOperationBlocks(blocks, evidence, 'encoder-input-conversion')
     }
     reportOperation(evidence, 'encoder-open', 'start')
     const encoderSink = abortableSink(sink, signal)
-    const createEncoder = outputBinding.encoder(outputBinding.codec.createEncoder)
+    const createEncoder = outputBinding.encoder(outputCodec.createEncoder)
     const request: EncodeRequest = {
       width,
       height,

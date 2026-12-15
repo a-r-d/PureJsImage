@@ -51,6 +51,19 @@ await save(
   }),
 )
 
+// Pack 0..3 in two bits each, and 4,8 in four bits each. The one-bit image
+// puts its white sample at the midpoint of a two-unit window.
+for (const [depth, packed] of [
+  [1, 0x55],
+  [2, 0x1b],
+  [4, 0x48],
+] as const) {
+  await save(
+    `gray${depth}.png`,
+    png(8 / depth, 1, depth, 0, chunk('IDAT', deflateSync(Buffer.of(0, packed)))),
+  )
+}
+
 // Opposite rows make a wrong rotation or crop visible. Include the toe of the sRGB curve.
 const linear = chunk('cICP', Buffer.of(1, 8, 0, 1))
 const exif = chunk(
@@ -69,10 +82,13 @@ for (const depth of [8, 16]) {
     ...pixels.flatMap((rgb) => (depth === 8 ? rgb : rgb.flatMap((x) => [x, x]))),
   ]
   const rows = Buffer.from([...row(colors), ...row(colors.toReversed())])
-  await save(
-    `linear${depth}.png`,
-    png(4, 2, depth, 2, linear, exif, chunk('IDAT', deflateSync(rows))),
-  )
+  const data = chunk('IDAT', deflateSync(rows))
+  await save(`linear${depth}.png`, png(4, 2, depth, 2, linear, exif, data))
+  if (depth === 16) {
+    // A power of two is distinct from both linear light and the sRGB curve.
+    await save('gamma16.png', png(4, 2, depth, 2, chunk('gAMA', u32(50_000)), data))
+    await save('p3-16.png', png(4, 2, depth, 2, chunk('cICP', Buffer.of(12, 13, 0, 1)), data))
+  }
 }
 await save(
   'overlay.webp',

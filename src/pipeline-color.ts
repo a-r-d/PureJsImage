@@ -15,18 +15,16 @@ export function decodeColorOptions(
   colorOutput: DecoderOptions['colorOutput'],
   destination?: string,
 ): Pick<DecoderOptions, 'colorOutput' | 'outputFormat' | 'displayWindow'> {
+  const displayWindow =
+    (source === 'png' || source === 'jpegxl') && operations.some((op) => op.type === 'window')
   if (source === 'png')
     return {
       outputFormat:
         destination ?? operations.findLast((op) => op.type === 'encode')?.format ?? 'png',
-      displayWindow: operations.some((op) => op.type === 'window'),
+      displayWindow,
       ...(colorOutput && { colorOutput }),
     }
-  if (
-    source === 'jpegxl' &&
-    (colorOutput === undefined || colorOutput === 'srgb') &&
-    operations.some((op) => op.type === 'window')
-  )
+  if (displayWindow && (colorOutput === undefined || colorOutput === 'srgb'))
     return { colorOutput: 'preserve' }
   return colorOutput === undefined ? {} : { colorOutput }
 }
@@ -38,8 +36,15 @@ export const renderSrgb = ({ colorOutput, outputFormat }: Readonly<DecoderOption
   outputFormat === 'avif' ||
   outputFormat === 'gif'
 
-// Untagged byte canvases use the ordinary sRGB overlay path.
-export const canvasTransfer = (color?: PixelColorSemantics) => {
-  if (!color || color.transfer.kind === 'unspecified') return 'srgb'
-  if (color.primaries === 'srgb') return color.transfer.kind
+// Untagged bytes use sRGB. A numeric value is the exponent for decoding
+// a single power curve, including linear light (1).
+export const canvasColorSpace = (color?: PixelColorSemantics) => {
+  if (!color) return 'srgb'
+  const { primaries, transfer } = color
+  if (transfer.kind === 'unspecified') return 'srgb'
+  if (transfer.kind === 'srgb') return primaries
+  if (primaries === 'srgb' || primaries === 'unspecified') {
+    if (transfer.kind === 'linear') return 1
+    if (transfer.kind === 'gamma') return transfer.exponent
+  }
 }

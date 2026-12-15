@@ -128,11 +128,11 @@ const stage = (
     outputHeight,
     inputFormat,
     outputFormat,
-    ...(inputSemantics === undefined ? {} : { inputColorSemantics: inputSemantics }),
-    ...(outputSemantics === undefined ? {} : { outputColorSemantics: outputSemantics }),
+    ...(inputSemantics && { inputColorSemantics: inputSemantics }),
+    ...(outputSemantics && { outputColorSemantics: outputSemantics }),
     exactBytes,
     precisionLoss: precisionLossReason !== undefined,
-    ...(precisionLossReason === undefined ? {} : { precisionLossReason }),
+    ...(precisionLossReason && { precisionLossReason }),
     memoryClass,
   })
 
@@ -334,17 +334,16 @@ export const negotiateEncoderOptions = (
       'Cannot preserve a source ICC profile after windowing or extracting alpha',
     )
   if (!execution) return requested
-  const storageChanged = operations.some(
-    (op) =>
-      (op.type === 'to8Bit' &&
-        !hasFullRangeBytes(decoder.pixelFormat, execution.sampleBitDepths)) ||
-      op.type === 'convertPixelFormat' ||
-      op.type === 'grayscale' ||
-      op.type === 'extractChannel' ||
-      op.type === 'window' ||
-      op.type === 'lut',
-  )
-  const luminanceChanged = operations.some((op) => op.type === 'window' || op.type === 'lut')
+  const luminanceChanged = operations.some(({ type }) => type === 'window' || type === 'lut')
+  const storageChanged =
+    luminanceChanged ||
+    operations.some(
+      ({ type }) =>
+        (type === 'to8Bit' && !hasFullRangeBytes(decoder.pixelFormat, execution.sampleBitDepths)) ||
+        type === 'convertPixelFormat' ||
+        type === 'grayscale' ||
+        type === 'extractChannel',
+    )
   if (
     !storageChanged &&
     codec.format !== execution.encodingDefaults?.format &&
@@ -379,23 +378,19 @@ export const negotiateEncoderOptions = (
       `${codec.format} cannot inherit source color semantics after a display window or LUT`,
     )
   }
-  // An extracted alpha mask can be encoded on its own, without the source color defaults.
-  if (replaced) return requested
+  // An alpha mask drops the source tone curve but still has the same geometry.
   const { intrinsicSize, sampleBitDepth, alphaBitDepth, toneMapping, ...defaults } =
     execution.encodingDefaults.options
-  const geometryChanged = operations.some(
-    ({ type }) =>
-      type === 'crop' ||
-      type === 'resize' ||
-      type === 'autoOrient' ||
-      type === 'rotate' ||
-      type === 'warp',
-  )
   const oriented = operations.some((op) => op.type === 'autoOrient')
+  const geometryChanged =
+    oriented ||
+    operations.some(
+      ({ type }) => type === 'crop' || type === 'resize' || type === 'rotate' || type === 'warp',
+    )
   return {
     ...defaults,
     ...(!storageChanged ? { sampleBitDepth, alphaBitDepth } : {}),
-    ...(!luminanceChanged && toneMapping !== undefined ? { toneMapping } : {}),
+    ...(!replaced && toneMapping !== undefined ? { toneMapping } : {}),
     ...(!geometryChanged && intrinsicSize !== undefined ? { intrinsicSize } : {}),
     ...(oriented ? { orientation: 1 } : {}),
     ...(!storageChanged &&

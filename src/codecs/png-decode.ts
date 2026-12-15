@@ -68,17 +68,14 @@ const channelsForColorType = (colorType: PngColorType): number => {
   return 4
 }
 
-const outputFormat = (description: PngDescription): PixelFormat => {
-  if (description.bitDepth === 16) {
-    if (description.colorType === 0 && !description.hasAlpha) return 'gray16'
-    if (description.colorType === 2 && !description.hasAlpha) return 'rgb16'
-    return 'rgba16'
-  }
-  if (description.colorType === 0 && !description.hasAlpha) return 'gray8'
-  if ((description.colorType === 2 || description.colorType === 3) && !description.hasAlpha) {
-    return 'rgb8'
-  }
-  return 'rgba8'
+const grayOnly = (description: PngDescription) =>
+  description.colorType === 0 && !description.hasAlpha
+
+const outputFormat = ({ bitDepth, colorType, hasAlpha }: PngDescription): PixelFormat => {
+  const deep = bitDepth === 16
+  if (hasAlpha) return deep ? 'rgba16' : 'rgba8'
+  if (colorType === 0) return deep ? 'gray16' : 'gray8'
+  return deep ? 'rgb16' : 'rgb8'
 }
 
 const pngRenderingIntents = ['perceptual', 'relative', 'saturation', 'absolute'] as const
@@ -92,7 +89,7 @@ const pngRenderingIntent = (value: number): (typeof pngRenderingIntents)[number]
 const pngColorSemantics = (description: PngDescription): PixelColorSemantics => {
   const signal = description.colorSignal
   const common = {
-    family: outputFormat(description).startsWith('gray') ? ('gray' as const) : ('rgb' as const),
+    family: grayOnly(description) ? ('gray' as const) : ('rgb' as const),
     matrix: 'identity' as const,
     range: 'full' as const,
     alpha: description.hasAlpha ? ('straight' as const) : ('none' as const),
@@ -702,6 +699,7 @@ const cropRegion = (width: number, height: number, request: DecodeRequest = {}):
 }
 
 class PngDecoder implements ImageDecoder {
+  readonly windowScale?: number
   readonly width: number
   readonly height: number
   readonly pixelFormat: PixelFormat
@@ -736,6 +734,9 @@ class PngDecoder implements ImageDecoder {
     this.width = description.width
     this.height = description.height
     this.pixelFormat = outputFormat(description)
+    // Packed gray expands to full-range bytes in both JS and accelerated decoders.
+    if (this.pixelFormat === 'gray8' && description.bitDepth < 8)
+      this.windowScale = 255 / (2 ** description.bitDepth - 1)
     this.colorSemantics = pngColorSemantics(description)
   }
 
@@ -1064,7 +1065,7 @@ const deepPngColorTransform = (
   description: PngDescription,
   srgb: boolean,
 ): DeepColorTransform | undefined => {
-  const gray = description.colorType === 0 && !description.hasAlpha
+  const gray = grayOnly(description)
   const signal = description.colorSignal
   if (signal.kind === 'icc' && description.iccProfile)
     return gray
@@ -1106,8 +1107,7 @@ const pngColorRenderer = (
     throw unsupportedOperation(
       'Only PNG output can keep both PNG cICP and its fallback ICC profile',
     )
-  if (keep || (options.displayWindow && description.colorType === 0 && !description.hasAlpha))
-    return
+  if (keep || (options.displayWindow && grayOnly(description))) return
   const srgb = renderSrgb(options)
   if (description.bitDepth === 16) {
     const deep = deepPngColorTransform(description, srgb)
@@ -1116,7 +1116,7 @@ const pngColorRenderer = (
   let rgb = description.colorTransform
   let gray = description.grayTransform
   if (srgb && signal.kind === 'cicp' && signal.value[1] === 8) {
-    if (description.colorType === 0 && !description.hasAlpha) gray = createPngGrayTransform(1)
+    if (grayOnly(description)) gray = createPngGrayTransform(1)
     else rgb = createPngColorTransform(1)
   }
   if (rgb) return (decoder) => new ColorManagedDecoder(decoder, rgb)

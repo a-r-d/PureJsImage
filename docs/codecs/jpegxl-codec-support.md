@@ -16,6 +16,8 @@ with exact JPEG reconstruction. Only the checked items below are implemented.
 - [x] Preserve integer RGB ICC and integer GRAY ICC plus alpha through ordinary keepIcc JPEG XL output
 - [x] Apply `window()` to original grayscale ICC samples before display conversion.
   A window or extracted alpha channel cannot keep the source ICC profile.
+- [x] Keep orientation and intrinsic size when saving an extracted alpha mask
+  as JPEG XL without changing its geometry.
 - [x] Read independent native float group crops under a budget below source-wide staging; verify isolated cold/warm resources against identical full native extraction
 
 Ordinary native Modular decoding accepts legal JPEG XL floating-point fields, including the independently checked 24-bit/8-exponent and 16-bit/4-exponent layouts, as finite Float32 rows. Integer gray/RGB with floating alpha emits normalized rgbaf32. Alpha may use unsigned depths through 31 bits. Opaque unsigned color through 31 bits retains exact gray32/rgb32 samples and depth on re-encode. Integer color with wide or floating alpha uses normalized Float32 and reports precision loss. Wider integer VarDCT display remains unsupported.

@@ -661,7 +661,15 @@
         },
         {
           "status": "supported",
-          "text": "Apply `window()` to original grayscale samples. Reject `keepIcc()` with a source profile after a display window or alpha extraction."
+          "text": "Apply `window()` in original grayscale units at 1, 2, 4, 8 and 16 bits."
+        },
+        {
+          "status": "supported",
+          "text": "Match encoded overlays to linear sRGB, gamma and Display P3 PNG canvases after `to8Bit()`, leaving uncovered pixels unchanged."
+        },
+        {
+          "status": "supported",
+          "text": "Reject `keepIcc()` with a source profile after a display window or alpha extraction."
         },
         {
           "status": "supported",
@@ -6028,6 +6036,10 @@
         {
           "status": "supported",
           "text": "Apply `window()` to original grayscale ICC samples before display conversion. A window or extracted alpha channel cannot keep the source ICC profile."
+        },
+        {
+          "status": "supported",
+          "text": "Keep orientation and intrinsic size when saving an extracted alpha mask as JPEG XL without changing its geometry."
         },
         {
           "status": "supported",

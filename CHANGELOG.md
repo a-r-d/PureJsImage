@@ -21,10 +21,14 @@ All notable changes to PureJsImage are documented in this file.
 - `keepIcc().png()` keeps the primary `cICP` color signal alongside the fallback
   ICC profile. Other formats reject requests to keep both.
 - Saving an APNG or extracting a frame now keeps its PNG color signal.
-- `window()` uses the original grayscale samples in PNG and JPEG XL images.
+- `window()` uses the original grayscale samples in PNG and JPEG XL images,
+  including 1-, 2- and 4-bit PNGs.
   Extracted alpha masks no longer inherit a color curve. Keeping an embedded
   ICC profile after either operation raises `UNSUPPORTED_OPERATION`.
-- PNG and JPEG XL overlays now use the canvas's sRGB or linear sRGB values.
+  JPEG XL masks keep their orientation and intrinsic dimensions when the
+  geometry stays the same.
+- Encoded overlays now match the canvas in sRGB, linear sRGB, gamma-tagged
+  PNGs and Display P3. Converting the overlay leaves uncovered pixels alone.
   APNG frames blend in their original color space before conversion to sRGB.
 - `rotate(0)` and full turns no longer clear a pending EXIF orientation.
 

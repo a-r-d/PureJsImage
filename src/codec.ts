@@ -122,6 +122,8 @@ export interface DecoderExecutionDescription {
 }
 
 export interface ImageDecoder {
+  /** Number of decoded levels per source unit for expanded grayscale samples. */
+  readonly windowScale?: number
   /** All emitted RGBA8 samples have alpha 255, including cropped requests. */
   readonly opaqueRgba8?: boolean
   readonly execution?: DecoderExecutionDescription

@@ -5,7 +5,7 @@ import type { PixelColorSemantics } from './color.ts'
 import { unsupportedOperation } from './errors.ts'
 import { type ImageLimits, validateImageDimensions } from './limits.ts'
 import type { PipelineOperation } from './pipeline.ts'
-import { canvasTransfer } from './pipeline-color.ts'
+import { canvasColorSpace } from './pipeline-color.ts'
 import {
   filterPixelRows,
   isByteColorFormat,
@@ -17,7 +17,7 @@ import {
   type PixelRowFilter,
   pixelStorage,
 } from './pixel.ts'
-import { decodeSrgbSample } from './resize.ts'
+import { encodeSrgbSample, srgb8ToLinear } from './resize.ts'
 import { MemorySource } from './source.ts'
 
 type CompositeOperation = Extract<PipelineOperation, { overlay: Uint8Array }>
@@ -119,23 +119,29 @@ export interface OverlayCache {
   plans: Map<CompositeOperation, OverlayPlan>
 }
 
-let linearBytes: Uint8Array | undefined
+const encodeByte = (value: number) => Math.round(255 * encodeSrgbSample(value))
 
-// Only touch the clipped overlay. Convert color channels once when preparing
-// the overlay, before blending or caching, leaving straight alpha untouched.
-const linearizeOverlay = (bytes: Uint8Array, channels: number) => {
-  linearBytes ??= Uint8Array.from({ length: 256 }, (_, i) =>
-    Math.round(decodeSrgbSample(i / 255) * 255),
-  )
-  const table = linearBytes
-  if (channels === 4) {
-    for (let i = 0; i < bytes.length; i += 4) {
-      bytes[i] = table[bytes[i] ?? 0] ?? 0
-      bytes[i + 1] = table[bytes[i + 1] ?? 0] ?? 0
-      bytes[i + 2] = table[bytes[i + 2] ?? 0] ?? 0
+// Convert only the clipped overlay. Alpha is coverage, independent of color.
+const convertOverlay = (
+  bytes: Uint8Array,
+  channels: number,
+  target: ReturnType<typeof canvasColorSpace>,
+) => {
+  if (typeof target === 'number') {
+    const table = Uint8Array.from(srgb8ToLinear, (v) => Math.round(255 * v ** (1 / target)))
+    const colors = Math.min(channels, 3)
+    for (let i = 0; i < bytes.length; i += channels)
+      for (let j = i; j < i + colors; j++) bytes[j] = table[sample(bytes, j)] ?? 0
+  } else if (target === 'display-p3' && channels !== 1) {
+    // Linear sRGB to Display P3 (D65). Both use the sRGB encoding curve.
+    for (let i = 0; i < bytes.length; i += channels) {
+      const r = srgb8ToLinear[sample(bytes, i)] ?? 0
+      const g = srgb8ToLinear[sample(bytes, i + 1)] ?? 0
+      const b = srgb8ToLinear[sample(bytes, i + 2)] ?? 0
+      bytes[i] = encodeByte(0.822462 * r + 0.177538 * g)
+      bytes[i + 1] = encodeByte(0.033194 * r + 0.966806 * g)
+      bytes[i + 2] = encodeByte(0.017083 * r + 0.072397 * g + 0.91052 * b)
     }
-  } else {
-    for (let i = 0; i < bytes.length; i++) bytes[i] = table[bytes[i] ?? 0] ?? 0
   }
 }
 
@@ -170,7 +176,7 @@ export async function* compositePixelBlocks(
   const source = new MemorySource(operation.overlay)
   const codec = await context.registry.detect(source, abort)
   if (!codec.createDecoder) throw unsupportedOperation(`Cannot decode ${codec.format} overlay`)
-  const transfer = canvasTransfer(canvasColor)
+  const target = canvasColorSpace(canvasColor)
   const managed = codec.format === 'png' || codec.format === 'jpegxl'
   const options = {
     ...abort,
@@ -179,7 +185,7 @@ export async function* compositePixelBlocks(
   }
   let decoder = await codec.createDecoder(source, context.limits, {
     ...options,
-    ...(managed && transfer === 'srgb' && { colorOutput: 'srgb' }),
+    ...(managed && target === 'srgb' && { colorOutput: 'srgb' }),
   })
   validateImageDimensions(decoder.width, decoder.height, 1, context.limits)
   const { left, top, x0, y0, x1, y1 } = compositeBounds(
@@ -193,11 +199,11 @@ export async function* compositePixelBlocks(
     yield* blocks
     return
   }
-  // Keep matching linear samples exact. For other tagged primaries or gamma,
+  // Keep matching samples exact. For other tagged primaries or gamma,
   // request the codec's sRGB conversion before reading the first overlay row.
-  const overlayTransfer = canvasTransfer(decoder.colorSemantics)
-  const linearize = transfer === 'linear' && overlayTransfer !== 'linear'
-  if (linearize && managed && overlayTransfer !== 'srgb') {
+  const overlaySpace = canvasColorSpace(decoder.colorSemantics)
+  const convert = (typeof target === 'number' || target === 'display-p3') && target !== overlaySpace
+  if (convert && managed && overlaySpace !== 'srgb') {
     decoder = await codec.createDecoder(source, context.limits, { ...options, colorOutput: 'srgb' })
   }
   const overlayFormat = normalizedPixelFormat(decoder.pixelFormat)
@@ -250,7 +256,7 @@ export async function* compositePixelBlocks(
       block.release?.()
     }
   }
-  if (linearize) linearizeOverlay(overlay, sourceChannels)
+  if (convert) convertOverlay(overlay, sourceChannels, target)
   const filter = overlayRowFilter(
     width,
     format,

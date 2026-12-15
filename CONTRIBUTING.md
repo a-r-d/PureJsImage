@@ -120,6 +120,11 @@ listed in `vitest.config.ts`. Run it with `npm run test:slow`, or run `npm run c
 when you change JPEG XL encoder, ICC, or color code. `npm run browser:test` runs the heavy JPEG XL
 browser parity files in Chromium only, and `npm run browser:test:full` runs them in every browser.
 
+For a quick pixel check, run `npm test -- tests/color-pipeline.test.ts`. It compares
+standalone and batched thumbnails, equivalent bit depths, overlays, saved masks and
+animation frames. The small inputs live in `tests/fixtures/color/`. Run
+`node scripts/generate-color-fixtures.ts` only when changing those inputs.
+
 ### Which checks will my change run?
 
 CI checks the files in your pull request or the whole push to main. A README edit
@@ -181,6 +186,13 @@ New files run in `compatibility`. The `pipeline` suite covers the long JPEG XL p
 tests. The `photos` suite runs the two original photo cases on one worker. Keep the exact results
 in `tests/helpers/jpegxl-parity.ts` in sync with the Node slow tests and all three browser engines.
 Review changed pixels, compressed bytes and memory use before updating those results.
+
+Before a release, run `npm run compare:release` from a checkout with local release
+tags and `tar`. It compares the same tiny images on both versions, using a temporary
+copy of the last tagged source. To choose a tag, run `npm run compare:release -- v0.24.0`.
+The script reports changes in decoded pixels, dimensions and selected metadata.
+For an intentional change, verify the new result independently and record the exact
+old and new values for that tag in `scripts/compare-release.ts`.
 
 For releases, run `npm run check:full` once for a given checkout. This includes `npm run check`.
 Follow the other validation steps in the release skill, including fuzzing and the full browser

@@ -79,8 +79,11 @@ have focused fixture or benchmark coverage.
 - [x] Common full-range RGB `cICP` signaling for sRGB and Display P3
 - [x] Convert 8-bit and 16-bit PNGs with `gAMA`, linear sRGB or Display P3 to
   sRGB for JPEG, WebP, AVIF and GIF output.
-- [x] Apply `window()` to original grayscale samples. Reject `keepIcc()` with
-  a source profile after a display window or alpha extraction.
+- [x] Apply `window()` in original grayscale units at 1, 2, 4, 8 and 16 bits.
+- [x] Match encoded overlays to linear sRGB, gamma and Display P3 PNG canvases
+  after `to8Bit()`, leaving uncovered pixels unchanged.
+- [x] Reject `keepIcc()` with a source profile after a display window or
+  alpha extraction.
 - [x] Keep both a supported `cICP` signal and its fallback ICC profile with
   `keepIcc().png()`. Other outputs reject this combination.
 - [x] Convert 16-bit `iCCP` and `cHRM` plus `gAMA` samples to 16-bit sRGB like 8-bit samples; `keepIcc()` keeps the unconverted profile samples

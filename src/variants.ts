@@ -36,7 +36,7 @@ import {
   type ResizeOptions,
   type WebpEncodeOptions,
 } from './pipeline.ts'
-import { canvasTransfer, decodeColorOptions } from './pipeline-color.ts'
+import { canvasColorSpace, decodeColorOptions } from './pipeline-color.ts'
 import { normalizePixelBlocks, type PixelBlock, pixelBytesPerPixel } from './pixel.ts'
 import { describePrecisionExecution, negotiateEncoderOptions } from './precision-plan.ts'
 import { createResizeTransform } from './resize.ts'
@@ -643,7 +643,7 @@ const run = async <Input, Output extends Uint8Array>(
       nativePng &&
       webFormat &&
       color?.provenance === 'container-signaled' &&
-      (icc || canvasTransfer(color) !== 'srgb')
+      (icc || canvasColorSpace(color) !== 'srgb')
     const limit = Math.min(maxBatchBytes, limits.maxDecodedBytes)
     const groups = batches(
       entries

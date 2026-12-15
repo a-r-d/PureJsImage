@@ -94,11 +94,18 @@ profiles are rejected.
 For example, `window({ center: 32768, width: 8192 })` maps 28672 to black,
 32768 to middle gray and 36864 to white in a 16-bit image. A color profile
 on a PNG or JPEG XL input does not move these thresholds.
+For packed 1-, 2- and 4-bit grayscale PNGs, use the values stored in the file.
+For example, `window({ center: 8, width: 16 })` maps a 4-bit sample of 8
+to middle gray. Without a window, the
+PNG decoder expands packed grayscale values to the full 0 to 255 range.
 
 An extracted alpha channel describes coverage. A half-opaque pixel gives a
 mask value of 128 even when its color channels use linear light. Omit
 `keepIcc()` for masks and display windows. If the input has an ICC profile,
 trying to keep it with either operation raises `UNSUPPORTED_OPERATION`.
+Saving an extracted JPEG XL mask as JPEG XL keeps its orientation and
+intrinsic size when the geometry stays the same. Use `autoOrient()` to
+apply the orientation to the mask pixels before saving.
 
 PNG accepts `gray16`, `rgb16`, and `rgba16` directly. JPEG and other 8-bit-only
 encoders receive a terminal conversion when their declared input formats
@@ -109,6 +116,10 @@ For JPEG, WebP, AVIF and GIF thumbnails, the PNG decoder converts supported
 gamma, linear sRGB and Display P3 samples to sRGB before resizing. PNG output
 can keep the original 16-bit samples and their color signal. When a batch
 needs both, `explainVariants()` reports a separate pass with reason `color`.
+
+After `to8Bit()` on a 16-bit gamma or Display P3 PNG, `composite()` converts
+the visible portion of an encoded sRGB overlay to the canvas color space.
+This leaves the overlay’s alpha values and the uncovered canvas pixels alone.
 
 If a PNG has both a supported `cICP` signal and a fallback ICC profile,
 `keepIcc().png()` writes both. To make a JPEG or WebP thumbnail from that

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { explainImage } from '../src/explain.ts'
+import { inspectJpegXl } from '../src/jpegxl.ts'
 import { variants } from '../src/variants.ts'
 import { Image } from './image-library.ts'
 
@@ -10,6 +11,36 @@ import { Image } from './image-library.ts'
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/color/${name}`, import.meta.url))
 const rgb = async (bytes: Uint8Array) => [...(await sharp(bytes).removeAlpha().raw().toBuffer())]
 const window = { center: 32768, width: 8192 }
+
+// Allow one level for rounding when converting between pixel formats.
+const expectSimilar = (actual: number[], expected: number[]) => {
+  expect(actual).toHaveLength(expected.length)
+  for (const [i, value] of expected.entries()) {
+    expect(actual[i]).toBeGreaterThanOrEqual(value - 1)
+    expect(actual[i]).toBeLessThanOrEqual(value + 1)
+  }
+}
+
+it('windows packed grayscale samples in the same units as unpacked samples', async () => {
+  for (const [depth, samples] of [
+    [1, [0, 1, 0, 1, 0, 1, 0, 1]],
+    [2, [0, 1, 2, 3]],
+    [4, [4, 8]],
+  ] as const) {
+    const packed = await Image.open(fixture(`gray${depth}.png`))
+    const unpacked = Image.fromRaw(Uint8Array.from(samples), {
+      format: 'gray8',
+      width: samples.length,
+      height: 1,
+    })
+    const range = { center: 2 ** (depth - 1), width: 2 ** depth }
+    const expected = await unpacked.window(range).toRaw()
+    expect((await packed.window(range).toRaw()).data).toEqual(expected.data)
+    expect([...(await packed.toRaw()).data]).toEqual(
+      samples.map((v) => (v * 255) / (2 ** depth - 1)),
+    )
+  }
+})
 
 it.each(['gray.png', 'gray.jxl'])(
   'maps the native ICC ramp in %s before rendering',
@@ -68,9 +99,48 @@ it.each([8, 16])(
     const display = [219, 168, 110, 99, 188, 255, 0, 13, 137, 255, 0, 188]
     expect(await rgb(outputs.web)).toEqual(display)
     expect(await rgb(outputs.avif)).toEqual(display)
+    const single = image.resize(size)
+    expect(outputs.web).toEqual(await single.webp({ lossless: true }).toBuffer())
+    expect(outputs.native).toEqual(await single.png().toBuffer())
+    expect(outputs.avif).toEqual(await single.avif({ lossless: 'rgb' }).toBuffer())
     const kept = await (await Image.open(outputs.native)).toRaw()
     expect(kept.colorSemantics?.transfer.kind).toBe('linear')
     expect([...kept.data]).toEqual(depth === 8 ? native : native.map((v) => v * 257))
+  },
+)
+
+it('matches 8-bit and 16-bit display colors after orientation and resizing', async () => {
+  // Use the same resampling math at both depths. Lanczos may pre-shrink byte rows.
+  const thumbnail = async (name: string) =>
+    (await Image.open(fixture(name)))
+      .autoOrient()
+      .resize({ width: 1, height: 2, fit: 'fill', kernel: 'bilinear' })
+      .webp({ lossless: true })
+      .toBuffer()
+  const a = await rgb(await thumbnail('linear8.png'))
+  const b = await rgb(await thumbnail('linear16.png'))
+  expect(a).toHaveLength(6)
+  expectSimilar(b, a)
+})
+
+it.each(['gamma16.png', 'p3-16.png', 'linear16.png'])(
+  'preserves the color of an opaque overlay and untouched canvas pixels on %s',
+  async (name) => {
+    const base = (await Image.open(fixture(name))).to8Bit()
+    const overlay = fixture('overlay.webp')
+    const combined = base.composite(overlay, { left: 0, top: 0 })
+    const encoded = await combined.png().toBuffer()
+    const before = await base.toRaw()
+    const after = await combined.toRaw()
+    expect(after.data.slice(6)).toEqual(before.data.slice(6))
+    expect(after.colorSemantics).toEqual(before.colorSemantics)
+    const display = await Image.open(encoded, { colorOutput: 'srgb' })
+    const result = (await display.toRaw()).data
+    const expected = await rgb(overlay)
+    expectSimilar([...result.slice(0, 3)], expected.slice(0, 3))
+    expect((await rgb(await combined.webp({ lossless: true }).toBuffer())).slice(0, 3)).toEqual(
+      expected.slice(0, 3),
+    )
   },
 )
 
@@ -107,10 +177,14 @@ it('uses the previous linear canvas for OVER and PREVIOUS across partial frames'
   const pixels = await sharp(web, { animated: true }).ensureAlpha().raw().toBuffer()
   const expected = [99, 137, 188, 137, 99, 188].flatMap((v) => [v, v, v, 255])
   expect([...pixels]).toEqual(expected)
-  const last = await Image.open(input, { frame: 2 })
-  expect(await rgb(await last.webp({ lossless: true }).toBuffer())).toEqual([
-    99, 99, 99, 188, 188, 188,
-  ])
+  const saved = await timeline.png().toBuffer()
+  for (const frame of [0, 1, 2]) {
+    const selected = await Image.open(saved, { frame })
+    const bytes = await selected.webp({ lossless: true }).toBuffer()
+    expect(await sharp(bytes).ensureAlpha().raw().toBuffer()).toEqual(
+      pixels.subarray(frame * 8, frame * 8 + 8),
+    )
+  }
 })
 
 it('does not apply the source transfer curve to an extracted mask', async () => {
@@ -122,8 +196,41 @@ it('does not apply the source transfer curve to an extracted mask', async () => 
   const animation = await Image.open(fixture('over.png'), { animated: true })
   const frames = await animation.extractChannel(3).png().toBuffer()
   expect(frames.includes('cICP')).toBe(false)
+})
+
+it('keeps JPEG XL channel geometry but drops tone mapping on alpha masks', async () => {
   const rgba = await Image.open(fixture('overlay.webp'))
-  const jxl = await Image.open(await rgba.jpegxl().toBuffer())
-  const alpha = await jxl.extractChannel(3).jpegxl().toBuffer()
-  expect([...(await (await Image.open(alpha)).toRaw()).data]).toEqual([255, 128])
+  const bytes = await rgba
+    .jpegxl({
+      orientation: 6,
+      intrinsicSize: { width: 20, height: 10 },
+      toneMapping: {
+        intensityTarget: 1000,
+        minNits: 0,
+        relativeToMaxDisplay: false,
+        linearBelow: 0,
+      },
+    })
+    .toBuffer()
+  const jxl = await Image.open(bytes)
+  for (const channel of [0, 3] as const) {
+    const extract = jxl.extractChannel(channel)
+    const encoded = await extract.jpegxl().toBuffer()
+    const saved = await Image.open(encoded)
+    expect((await inspectJpegXl(encoded)).toneMapping.intensityTarget).toBe(
+      channel === 3 ? 255 : 1000,
+    )
+    expect(await saved.metadata()).toMatchObject({
+      orientation: 6,
+      intrinsicWidth: 20,
+      intrinsicHeight: 10,
+    })
+    const upright = await saved.autoOrient().toRaw()
+    expect(upright).toMatchObject({ width: 1, height: 2 })
+    expect(upright.data).toEqual((await jxl.autoOrient().extractChannel(channel).toRaw()).data)
+    if (channel === 3) expect([...upright.data]).toEqual([255, 128])
+  }
+  const rotated = await Image.open(await jxl.autoOrient().extractChannel(3).jpegxl().toBuffer())
+  expect(await rotated.metadata()).toMatchObject({ orientation: 1, width: 1, height: 2 })
+  expect((await rotated.metadata()).intrinsicWidth).toBeUndefined()
 })
