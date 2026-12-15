@@ -1,0 +1,32 @@
+docs-astro/src/data/package-metrics.json
+  s_2226dda042ce5b::t_1e131a33b7a8bc 179
+docs-astro/src/data/documentation-data.json
+  s_2226dda042ce5b::t_2f0f856e222321 138
+docs/developer-adoption.md
+  s_2226dda042ce5b::t_8bb15d161f5426 38-39,56-62
+  s_2226dda042ce5b::t_b12700be549ea4 63
+benchmark/generated/package-metrics.json
+  s_2226dda042ce5b::t_1e131a33b7a8bc 179
+README.md
+  s_2226dda042ce5b::t_b34e6f7538db99 30-36,70,72-80,89,91
+docs-astro/src/data/integrations.ts
+  s_2226dda042ce5b::t_d2f1a3f2d4a728 48,59,70
+tests/project-contract.test.ts
+  s_2226dda042ce5b::t_d0806f1712ed5d 488-494
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f66faca93c8fe1a9d838ca42808ce3730775c279",
+  "prompts": {},
+  "sessions": {
+    "s_2226dda042ce5b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a53-e5d0-7770-840d-9a5d9789012b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
