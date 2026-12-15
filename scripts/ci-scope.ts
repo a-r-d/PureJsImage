@@ -308,10 +308,7 @@ export const changedFiles = (
 
 export function browserShards(matrix: readonly { browser: string; suite: string }[]) {
   return matrix.flatMap(({ browser, suite }) => {
-    const split =
-      (browser === 'firefox' || browser === 'webkit') &&
-      (suite === 'compatibility' || suite === 'pipeline')
-    const total = split ? 2 : 1
+    const total = suite === 'compatibility' || suite === 'pipeline' ? 2 : 1
     return Array.from({ length: total }, (_, index) => ({
       browser,
       suite,

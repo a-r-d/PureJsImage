@@ -32,12 +32,12 @@ describe('test scheduling', () => {
     expect(() => balanceFiles(files, 2, 0)).toThrow(/worker/)
   })
 
-  it('keeps all projects, splits only the four expensive combinations and leaves changed specs together', () => {
+  it('splits compatibility and pipeline for each project and leaves photos and changed specs together', () => {
     const { matrix } = ciPlan([])
     const jobs = browserShards(matrix)
-    expect(jobs).toHaveLength(13)
+    expect(jobs).toHaveLength(15)
     for (const { browser, suite } of matrix) {
-      const total = browser !== 'chromium' && suite !== 'photos' ? 2 : 1
+      const total = suite === 'photos' ? 1 : 2
       expect(jobs.filter((j) => j.browser === browser && j.suite === suite)).toEqual(
         Array.from({ length: total }, (_, i) => ({ browser, suite, shard: i + 1, total })),
       )
