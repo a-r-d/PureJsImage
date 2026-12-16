@@ -308,9 +308,10 @@ RGBA remains within 2 channel values of both native decoders.
 `tiger-3layer-3res.avif` is Chromium's checksum-pinned 1216x832 static
 progressive AVIF fixture. Its three spatial layers are a shown key frame
 followed by two dependent shown inter frames. PureJsImage validates its
-`a1lx` layer boundaries and classifies the dependency before explicitly
-rejecting the still-unsupported inter-frame reconstruction path. The source
-URL and revision are pinned in `benchmark/avif/dependent-layer-fixture.ts`.
+`a1lx` layer boundaries, scales the 304x208 and 608x416 references and
+decodes the 1216x832 output by default. The native YUV samples for all
+three layers match dav1d and libaom. The source URL and revision are
+pinned in `benchmark/avif/dependent-layer-fixture.ts`.
 
 `tiger-3layer-3res-lsel0.avif` derives from that pinned source by adding an
 essential `lsel=0` property and matching 304x208 `ispe` dimensions. Its shown

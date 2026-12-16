@@ -1,3 +1,4 @@
+import { throwIfAborted } from '../abort.ts'
 import type {
   ChromaSubsampling,
   DecoderOptions,
@@ -17,6 +18,7 @@ import {
   av1ObuType,
   inspectAv1Bitstream,
   parseAv1Obus,
+  parseAv1SequenceHeader,
 } from './av1.ts'
 import { validateAvifWorkingBytes } from './avif-validation.ts'
 import { ascii, uint16BigEndian, uint32BigEndian } from './helpers.ts'
@@ -122,8 +124,11 @@ interface AvifTrackTiming {
   readonly timescale: number
 }
 
-interface AvifTrackDescription {
+export interface AvifTrackDescription {
+  /** Total plays, zero for indefinite playback, undefined for partial repeats. */
+  readonly plays: number | undefined
   readonly auxiliaryForTrackIds: readonly number[]
+  readonly premultipliedBy: number | undefined
   readonly auxiliaryType: string | undefined
   readonly color: Extract<Property, { type: 'colr' }> | undefined
   readonly configuration: Av1Configuration
@@ -136,7 +141,7 @@ interface AvifTrackDescription {
   readonly width: number
 }
 
-interface AvifTrackInspection {
+export interface AvifTrackInspection {
   readonly alpha: AvifTrackDescription | undefined
   readonly color: AvifTrackDescription
   readonly frames: number
@@ -418,18 +423,25 @@ const singleAvifBox = (
   return matches[0]
 }
 
-const parseTrackId = async (reader: IsobmffReader, trackBoxes: readonly Box[]): Promise<number> => {
+const parseTrackHeader = async (reader: IsobmffReader, trackBoxes: readonly Box[]) => {
   const box = singleAvifBox(trackBoxes, 'tkhd', 'AVIF track')
   if (!box) throw invalidInput('AVIF track has no header')
   const data = await reader.payload(box, 128)
   const { version } = parseFullBox(data, 'tkhd', 'AVIF')
   const offset = version === 0 ? 12 : version === 1 ? 20 : -1
-  if (offset < 0 || data.byteLength < offset + 4) {
+  if (offset < 0 || data.byteLength < offset + (version === 0 ? 12 : 16)) {
     throw invalidInput('AVIF track header is truncated or has an unsupported version')
   }
   const trackId = uint32BigEndian(data, offset)
   if (trackId === 0) throw invalidInput('AVIF track ID must not be zero')
-  return trackId
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
+  const duration = version === 0 ? BigInt(view.getUint32(20)) : view.getBigUint64(28)
+  // libavif uses all ones. FFmpeg writes INT64_MAX for infinite playback.
+  const indefinite =
+    version === 0
+      ? duration === 0xffff_ffffn
+      : duration === 0xffff_ffff_ffff_ffffn || duration === 0x7fff_ffff_ffff_ffffn
+  return { trackId, duration: indefinite ? undefined : duration }
 }
 
 const greatestCommonDivisor = (left: number, right: number): number => {
@@ -522,9 +534,10 @@ const validateTrackEdits = async (
   trackBoxes: readonly Box[],
   timing: AvifTrackTiming,
   movieTimescale: number,
-): Promise<void> => {
+  trackDuration: bigint | undefined,
+): Promise<number | undefined> => {
   const editBox = singleAvifBox(trackBoxes, 'edts', 'AVIF track', false)
-  if (!editBox) return
+  if (!editBox) return 1
   const editBoxes = await reader.boxes(editBox.contentStart, editBox.end)
   const listBox = singleAvifBox(editBoxes, 'elst', 'AVIF edit list')
   if (!listBox) throw invalidInput('AVIF edit list is missing')
@@ -564,6 +577,12 @@ const validateTrackEdits = async (
   ) {
     throw unsupportedOperation('Animated AVIF track edit lists are not supported')
   }
+  if (!(flags & 1)) return 1
+  if (trackDuration === undefined) return 0
+  const segment = BigInt(segmentDuration)
+  if (trackDuration === 0n || trackDuration % segment !== 0n) return undefined
+  const plays = Number(trackDuration / segment)
+  return Number.isSafeInteger(plays) ? plays : undefined
 }
 
 const validateCompositionOffsets = async (
@@ -603,23 +622,30 @@ const validateCompositionOffsets = async (
 const parseTrackReferences = async (
   reader: IsobmffReader,
   trackBoxes: readonly Box[],
-): Promise<readonly number[]> => {
+): Promise<Pick<AvifTrackDescription, 'auxiliaryForTrackIds' | 'premultipliedBy'>> => {
   const referenceBox = singleAvifBox(trackBoxes, 'tref', 'AVIF track', false)
-  if (!referenceBox) return []
-  const references = await reader.boxes(referenceBox.contentStart, referenceBox.end)
-  const auxiliary = singleAvifBox(references, 'auxl', 'AVIF track references', false)
-  if (!auxiliary) return []
-  const data = await reader.payload(auxiliary, 4096)
-  if (data.byteLength === 0 || data.byteLength % 4 !== 0) {
-    throw invalidInput('AVIF auxiliary track references are malformed')
+  const references = referenceBox
+    ? await reader.boxes(referenceBox.contentStart, referenceBox.end)
+    : []
+  const readIds = async (type: 'auxl' | 'prem'): Promise<number[]> => {
+    const box = singleAvifBox(references, type, 'AVIF track references', false)
+    if (!box) return []
+    const data = await reader.payload(box, 4096)
+    if (data.byteLength === 0 || data.byteLength % 4 !== 0) {
+      throw invalidInput(`AVIF ${type} track references are malformed`)
+    }
+    const ids: number[] = []
+    for (let offset = 0; offset < data.byteLength; offset += 4) {
+      const trackId = uint32BigEndian(data, offset)
+      if (trackId === 0) throw invalidInput(`AVIF ${type} references track ID zero`)
+      ids.push(trackId)
+    }
+    return ids
   }
-  const trackIds: number[] = []
-  for (let offset = 0; offset < data.byteLength; offset += 4) {
-    const trackId = uint32BigEndian(data, offset)
-    if (trackId === 0) throw invalidInput('AVIF auxiliary track references track ID zero')
-    trackIds.push(trackId)
-  }
-  return trackIds
+  const prem = await readIds('prem')
+  if (prem.length > 1)
+    throw invalidInput('AVIF track references multiple premultiplied alpha tracks')
+  return { auxiliaryForTrackIds: await readIds('auxl'), premultipliedBy: prem[0] }
 }
 
 const parseAuxiliaryTrackType = async (
@@ -645,12 +671,12 @@ const parseAvifTrack = async (
   movieTimescale: number,
 ): Promise<AvifTrackDescription | undefined> => {
   const trackBoxes = await reader.boxes(track.contentStart, track.end)
-  const trackId = await parseTrackId(reader, trackBoxes)
+  const { trackId, duration } = await parseTrackHeader(reader, trackBoxes)
   const media = singleAvifBox(trackBoxes, 'mdia', `AVIF track ${trackId}`)
   if (!media) throw invalidInput(`AVIF track ${trackId} has no media box`)
   const mediaBoxes = await reader.boxes(media.contentStart, media.end)
   const timing = await parseTrackTiming(reader, mediaBoxes)
-  await validateTrackEdits(reader, trackBoxes, timing, movieTimescale)
+  const plays = await validateTrackEdits(reader, trackBoxes, timing, movieTimescale, duration)
   const handler = singleAvifBox(mediaBoxes, 'hdlr', `AVIF track ${trackId}`)
   if (!handler) throw invalidInput(`AVIF track ${trackId} has no handler`)
   const handlerData = await reader.payload(handler, 4096)
@@ -715,7 +741,7 @@ const parseAvifTrack = async (
   const parsedColor = colorBox ? await parseProperty(reader.source, colorBox) : undefined
   const color = parsedColor?.type === 'colr' ? parsedColor : undefined
   const auxiliaryType = await parseAuxiliaryTrackType(reader, entryBoxes)
-  const auxiliaryForTrackIds = await parseTrackReferences(reader, trackBoxes)
+  const references = await parseTrackReferences(reader, trackBoxes)
 
   const samples = await parseIsobmffSampleTable(reader, sampleTableBox, maximumFrames)
   if (samples.sampleDescriptionIndices.some((index) => index !== av1Descriptions[0]?.index)) {
@@ -727,6 +753,7 @@ const parseAvifTrack = async (
 
   return {
     trackId,
+    plays,
     handlerType,
     width,
     height,
@@ -735,7 +762,7 @@ const parseAvifTrack = async (
     configurationObus,
     color,
     auxiliaryType,
-    auxiliaryForTrackIds,
+    ...references,
     samples,
   }
 }
@@ -776,14 +803,13 @@ const validateAlignedTrackTiming = (
   }
 }
 
-export const inspectAvifTracks = async (
+const inspectAvifTracks = async (
   source: ImageSource,
   maximumFrames: number,
-  topLevel?: readonly Box[],
+  topLevel: readonly Box[],
 ): Promise<AvifTrackInspection> => {
   const reader = createIsobmffReader(source, 'AVIF')
-  const boxes = topLevel ?? (await reader.boxes(0, source.size))
-  const movie = singleAvifBox(boxes, 'moov', 'Animated AVIF')
+  const movie = singleAvifBox(topLevel, 'moov', 'Animated AVIF')
   if (!movie) throw invalidInput('Animated AVIF has no movie box')
   const movieBoxes = await reader.boxes(movie.contentStart, movie.end)
   const movieTimescale = await parseMovieTimescale(reader, movieBoxes)
@@ -817,6 +843,12 @@ export const inspectAvifTracks = async (
     throw invalidInput('Animated AVIF color track has multiple alpha tracks')
   }
   const alpha = alphaTracks[0]
+  if (
+    (color.premultipliedBy !== undefined && color.premultipliedBy !== alpha?.trackId) ||
+    alpha?.premultipliedBy !== undefined
+  ) {
+    throw invalidInput('Animated AVIF prem reference does not match the alpha track')
+  }
   const frames = color.samples.sizes.length
   if (alpha) {
     if (
@@ -1018,18 +1050,12 @@ const retainPayload = (source: ImageSource, data: Uint8Array): Uint8Array =>
     ? data
     : Uint8Array.from(data)
 
-export const readItemPayload = async (
+const itemRanges = (
   source: ImageSource,
   meta: MetaDescription,
   itemId: number,
-  {
-    maximumBytes = MAX_ITEM_PAYLOAD_BYTES,
-    retainedBytes,
-  }: {
-    readonly maximumBytes?: number
-    readonly retainedBytes?: number
-  } = {},
-): Promise<Uint8Array> => {
+  maximumBytes = MAX_ITEM_PAYLOAD_BYTES,
+) => {
   const location = meta.locations.get(itemId)
   if (!location || location.extents.length === 0) {
     throw invalidInput(`AVIF item ${itemId} has no payload location`)
@@ -1057,6 +1083,22 @@ export const readItemPayload = async (
     }
     return { start, length: extent.length }
   })
+  return { total, ranges }
+}
+
+export const readItemPayload = async (
+  source: ImageSource,
+  meta: MetaDescription,
+  itemId: number,
+  {
+    maximumBytes = MAX_ITEM_PAYLOAD_BYTES,
+    retainedBytes,
+  }: {
+    readonly maximumBytes?: number
+    readonly retainedBytes?: number
+  } = {},
+): Promise<Uint8Array> => {
+  const { total, ranges } = itemRanges(source, meta, itemId, maximumBytes)
   if (retainedBytes !== undefined) validateAvifWorkingBytes(retainedBytes + total)
   if (ranges.length === 1) {
     const range = ranges[0]
@@ -1400,7 +1442,27 @@ export const inspectAvifBitstreams = async (
   const topLevel = await childBoxes(source, 0, source.size)
   const metaBox = topLevel.find((box) => box.type === 'meta')
   if (!metaBox) throw invalidInput('AVIF requires a meta box')
-  const meta = await parseMeta(source, metaBox)
+  return inspectAvifItems(source, await parseMeta(source, metaBox))
+}
+
+type AvifCodedItem = Omit<
+  AvifCodedImageInspection,
+  'configurationMatchesSequence' | 'obus' | 'sequence'
+> & {
+  readonly configuration: Av1Configuration
+}
+
+export interface AvifItemLayout {
+  readonly info: Omit<AvifBitstreamInspection, 'codedImages'>
+  readonly items: ReadonlyMap<number, AvifCodedItem>
+}
+
+// Check every association and extent up front. Grid decoding can then request
+// just the coded items that intersect a region, one tile row at a time.
+export const describeAvifItems = async (
+  source: ImageSource,
+  meta: MetaDescription,
+): Promise<AvifItemLayout> => {
   const primaryItemId = meta.primaryItemId
   if (primaryItemId === undefined) throw invalidInput('AVIF has no primary item')
   const primaryType = meta.items.get(primaryItemId)?.type
@@ -1445,13 +1507,20 @@ export const inspectAvifBitstreams = async (
       (property) => property.type === 'auxC' && ALPHA_AUXILIARY_TYPES.has(property.auxiliaryType),
     )
   const alphaAssociations: AvifAlphaAssociation[] = []
+  const colorIds = new Set(colorItemIds)
   const associatedAlphaItemIds: number[] = []
+  // A prem reference reverses an auxl link. For paired grids these links
+  // name the two grid items, while reconstruction uses their coded cells.
+  const unmatchedAlphaLinks = new Map<number, number>()
   for (const reference of meta.references) {
     if (reference.type !== 'auxl' || !isAlphaAuxiliaryItem(reference.fromItemId)) continue
     const alphaItemId = reference.fromItemId
     const alphaType = meta.items.get(alphaItemId)?.type
     for (const targetItemId of reference.toItemIds) {
-      if (colorItemIds.includes(targetItemId)) {
+      const codedTarget = colorIds.has(targetItemId)
+      if (!codedTarget && targetItemId !== primaryItemId) continue
+      unmatchedAlphaLinks.set(targetItemId, alphaItemId)
+      if (codedTarget) {
         if (alphaType !== 'av01') {
           throw invalidInput('AVIF alpha auxiliary item for a coded image is not AV1-coded')
         }
@@ -1459,7 +1528,6 @@ export const inspectAvifBitstreams = async (
         associatedAlphaItemIds.push(alphaItemId)
         continue
       }
-      if (targetItemId !== primaryItemId || primaryType !== 'grid') continue
       if (alphaType !== 'grid' || !grid) {
         throw invalidInput('AVIF grid alpha auxiliary item is not an image grid')
       }
@@ -1506,21 +1574,25 @@ export const inspectAvifBitstreams = async (
   if (alphaAssociations.length !== 0 && alphaAssociations.length !== colorItemIds.length) {
     throw invalidInput('AVIF grid has incomplete alpha auxiliary coverage')
   }
-  if (associatedAlphaItemIds.some((itemId) => colorItemIds.includes(itemId))) {
+  if (associatedAlphaItemIds.some((itemId) => colorIds.has(itemId))) {
     throw invalidInput('AVIF alpha auxiliary item is also referenced as color')
   }
 
   const alphaItemId = associatedAlphaItemIds[0]
-  const premultipliedAlpha =
-    alphaItemId !== undefined &&
-    meta.references.some(
-      (reference) =>
-        reference.type === 'prem' &&
-        (reference.fromItemId === primaryItemId || colorItemIds.includes(reference.fromItemId)) &&
-        reference.toItemIds.some(
-          (itemId) => itemId === alphaItemId || associatedAlphaItemIds.includes(itemId),
-        ),
+  let premultipliedAlpha = false
+  for (const { type, fromItemId, toItemIds } of meta.references) {
+    if (type !== 'prem' || (fromItemId !== primaryItemId && !colorIds.has(fromItemId))) continue
+    if (toItemIds.length !== 1 || toItemIds[0] !== unmatchedAlphaLinks.get(fromItemId)) {
+      throw invalidInput('AVIF prem reference does not match its alpha auxiliary item')
+    }
+    unmatchedAlphaLinks.delete(fromItemId)
+    premultipliedAlpha = true
+  }
+  if (premultipliedAlpha && unmatchedAlphaLinks.size !== 0) {
+    throw unsupportedOperation(
+      'AVIF grids mixing straight and premultiplied alpha are not supported',
     )
+  }
   const roles = new Map<number, 'alpha' | 'color' | 'gain-map'>()
   for (const itemId of colorItemIds) roles.set(itemId, 'color')
   for (const itemId of associatedAlphaItemIds) roles.set(itemId, 'alpha')
@@ -1532,8 +1604,7 @@ export const inspectAvifBitstreams = async (
     }
     roles.set(itemId, 'gain-map')
   }
-  const codedImages: AvifCodedImageInspection[] = []
-  let retainedBytes = 0
+  const items = new Map<number, AvifCodedItem>()
   for (const [itemId, role] of roles) {
     const itemProperties = propertiesFor(meta, itemId)
     validateTransformProperties(itemProperties)
@@ -1544,16 +1615,8 @@ export const inspectAvifBitstreams = async (
     if (!configuration) throw invalidInput(`AVIF item ${itemId} has no av1C property`)
     const dimensions = firstProperty(itemProperties, 'ispe')
     if (!dimensions) throw invalidInput(`AVIF item ${itemId} has no spatial extents`)
-    const data = await readItemPayload(source, meta, itemId, { retainedBytes })
-    retainedBytes += data.byteLength
-    const stream = inspectAv1Bitstream(data)
+    const { total: payloadBytes } = itemRanges(source, meta, itemId)
     const itemNclx = itemColor(itemProperties)?.nclx
-    if (
-      operatingPointIndex !== undefined &&
-      operatingPointIndex >= stream.sequence.operatingPoints.length
-    ) {
-      throw invalidInput(`AVIF item ${itemId} selects a missing AV1 operating point`)
-    }
     if (layerSizes) {
       let documentedBytes = 0
       for (const size of layerSizes) {
@@ -1563,21 +1626,19 @@ export const inspectAvifBitstreams = async (
           `AVIF item ${itemId} a1lx layer sizes overflow`,
         )
       }
-      if (documentedBytes >= data.byteLength) {
+      if (documentedBytes >= payloadBytes) {
         throw invalidInput(`AVIF item ${itemId} a1lx layer sizes exceed its payload`)
       }
     }
-    codedImages.push({
+    items.set(itemId, {
       itemId,
       role,
       width: dimensions.width,
       height: dimensions.height,
       mirroring: oneProperty(itemProperties, 'imir')?.axis ?? -1,
       rotation: oneProperty(itemProperties, 'irot')?.angle ?? 0,
-      configurationMatchesSequence: av1ConfigurationMatches(configuration, stream.sequence),
-      payloadBytes: data.byteLength,
-      obus: stream.obus,
-      sequence: stream.sequence,
+      configuration,
+      payloadBytes,
       ...(operatingPointIndex === undefined ? {} : { operatingPointIndex }),
       ...(layerSelector === undefined ? {} : { layerSelector }),
       ...(layerSizes === undefined ? {} : { layerSizes }),
@@ -1586,53 +1647,96 @@ export const inspectAvifBitstreams = async (
   }
 
   return {
-    primaryItemId,
-    alphaAssociations,
-    primaryItemType: primaryType,
-    colorItemIds,
-    mirroring: oneProperty(primaryProperties, 'imir')?.axis ?? -1,
-    premultipliedAlpha,
-    displayRegion,
-    rotation: oneProperty(primaryProperties, 'irot')?.angle ?? 0,
-    ...(colorTransform ? { colorTransform } : {}),
-    ...(grid ? { grid } : {}),
-    ...(alphaItemId !== undefined ? { alphaItemId } : {}),
-    ...(nclx ? { nclx } : {}),
-    ...(gainMap ? { gainMap } : {}),
-    codedImages,
+    items,
+    info: {
+      primaryItemId,
+      alphaAssociations,
+      primaryItemType: primaryType,
+      colorItemIds,
+      mirroring: oneProperty(primaryProperties, 'imir')?.axis ?? -1,
+      premultipliedAlpha,
+      displayRegion,
+      rotation: oneProperty(primaryProperties, 'irot')?.angle ?? 0,
+      ...(colorTransform ? { colorTransform } : {}),
+      ...(grid ? { grid } : {}),
+      ...(alphaItemId !== undefined ? { alphaItemId } : {}),
+      ...(nclx ? { nclx } : {}),
+      ...(gainMap ? { gainMap } : {}),
+    },
   }
 }
 
-const inspectTrackSample = async (
+export const readAvifItems = async (
+  source: ImageSource,
+  meta: MetaDescription,
+  layout: AvifItemLayout,
+  ids: Iterable<number> = layout.items.keys(),
+  signal?: AbortSignal,
+): Promise<AvifBitstreamInspection> => {
+  const codedImages: AvifCodedImageInspection[] = []
+  let retainedBytes = 0
+  for (const itemId of ids) {
+    throwIfAborted(signal)
+    const item = layout.items.get(itemId)
+    if (!item) throw invalidInput(`AVIF item ${itemId} has no description`)
+    const { configuration, ...properties } = item
+    const data = await readItemPayload(source, meta, itemId, { retainedBytes })
+    retainedBytes += data.byteLength
+    const stream = inspectAv1Bitstream(data)
+    if (
+      item.operatingPointIndex !== undefined &&
+      item.operatingPointIndex >= stream.sequence.operatingPoints.length
+    ) {
+      throw invalidInput(`AVIF item ${itemId} selects a missing AV1 operating point`)
+    }
+    codedImages.push({
+      ...properties,
+      configurationMatchesSequence: av1ConfigurationMatches(configuration, stream.sequence),
+      obus: stream.obus,
+      sequence: stream.sequence,
+    })
+  }
+  return { ...layout.info, codedImages }
+}
+
+export const inspectAvifItems = async (
+  source: ImageSource,
+  meta: MetaDescription,
+): Promise<AvifBitstreamInspection> =>
+  readAvifItems(source, meta, await describeAvifItems(source, meta))
+
+export const inspectTrackSample = async (
   source: ImageSource,
   track: AvifTrackDescription,
   frame: number,
   role: 'alpha' | 'color',
+  inherited?: Av1SequenceHeader,
 ): Promise<AvifCodedImageInspection> => {
   const size = track.samples.sizes[frame]
   const offset = track.samples.offsets[frame]
   if (size === undefined || offset === undefined || size === 0) {
     throw invalidInput(`Animated AVIF ${role} sample ${frame} is missing`)
   }
-  const sample = await readExactly(source, offset, size)
-  const sampleObus = parseAv1Obus(sample)
-  const sequenceCount = sampleObus.filter((obu) => obu.type === av1ObuType.sequenceHeader).length
-  let data = sample
-  if (sequenceCount === 0 && track.configurationObus.byteLength !== 0) {
-    const combinedBytes = checkedAdd(
-      track.configurationObus.byteLength,
-      sample.byteLength,
-      'Animated AVIF sample bytes overflow',
+  const data = retainPayload(source, await readExactly(source, offset, size))
+  const obus = parseAv1Obus(data)
+  const headers = obus.filter((obu) => obu.type === av1ObuType.sequenceHeader)
+  if (headers.length > 1) throw invalidInput('Animated AVIF sample has multiple sequence headers')
+  let header = headers[0]
+  if (!header && !inherited && track.configurationObus.byteLength !== 0) {
+    const configured = parseAv1Obus(track.configurationObus).filter(
+      (obu) => obu.type === av1ObuType.sequenceHeader,
     )
-    validateAvifWorkingBytes(combinedBytes)
-    data = new Uint8Array(combinedBytes)
-    data.set(track.configurationObus)
-    data.set(sample, track.configurationObus.byteLength)
-  } else {
-    data = retainPayload(source, sample)
+    if (configured.length !== 1) throw invalidInput('Invalid AVIF track sequence header count')
+    header = configured[0]
   }
-  const stream = inspectAv1Bitstream(data)
-  if (!av1ConfigurationMatches(track.configuration, stream.sequence)) {
+  if (header && inherited) {
+    throw unsupportedOperation(
+      'Animated AVIF sequence changes between sync samples are not supported',
+    )
+  }
+  const sequence = header ? parseAv1SequenceHeader(header.payload) : inherited
+  if (!sequence) throw invalidInput('Animated AVIF sync sample has no sequence header')
+  if (!av1ConfigurationMatches(track.configuration, sequence)) {
     throw invalidInput(`Animated AVIF ${role} track configuration does not match its sequence`)
   }
   return {
@@ -1644,8 +1748,8 @@ const inspectTrackSample = async (
     rotation: 0,
     configurationMatchesSequence: true,
     payloadBytes: data.byteLength,
-    obus: stream.obus,
-    sequence: stream.sequence,
+    obus,
+    sequence,
     ...(track.color?.nclx ? { nclx: track.color.nclx } : {}),
   }
 }
@@ -1657,16 +1761,6 @@ export const inspectAvifTrackFrame = async (
 ): Promise<AvifBitstreamInspection> => {
   if (!Number.isSafeInteger(frame) || frame < 0 || frame >= tracks.frames) {
     throw invalidInput(`AVIF frame ${frame} is out of range for ${tracks.frames} frames`)
-  }
-  if (tracks.color.samples.syncSamples[frame] !== 1) {
-    throw unsupportedOperation(
-      `Animated AVIF frame ${frame} is dependent; AV1 inter-frame reconstruction is not supported`,
-    )
-  }
-  if (tracks.alpha && tracks.alpha.samples.syncSamples[frame] !== 1) {
-    throw unsupportedOperation(
-      `Animated AVIF alpha frame ${frame} is dependent; AV1 inter-frame reconstruction is not supported`,
-    )
   }
   let selectedPayloadBytes = tracks.color.samples.sizes[frame] ?? 0
   if (tracks.alpha) {
@@ -1681,6 +1775,14 @@ export const inspectAvifTrackFrame = async (
   const alpha = tracks.alpha
     ? await inspectTrackSample(source, tracks.alpha, frame, 'alpha')
     : undefined
+  return describeAvifTrackFrame(tracks, color, alpha)
+}
+
+export const describeAvifTrackFrame = (
+  tracks: AvifTrackInspection,
+  color: AvifCodedImageInspection,
+  alpha: AvifCodedImageInspection | undefined,
+): AvifBitstreamInspection => {
   const nclx = tracks.color.color?.nclx
   const colorTransform = tracks.color.color?.colorTransform ?? nclxSrgbTransform(nclx)
   return {
@@ -1691,7 +1793,7 @@ export const inspectAvifTrackFrame = async (
     codedImages: alpha ? [color, alpha] : [color],
     displayRegion: { x: 0, y: 0, width: color.width, height: color.height },
     mirroring: -1,
-    premultipliedAlpha: false,
+    premultipliedAlpha: tracks.color.premultipliedBy !== undefined,
     rotation: 0,
     ...(alpha ? { alphaItemId: alpha.itemId } : {}),
     ...(nclx ? { nclx } : {}),
@@ -1699,18 +1801,16 @@ export const inspectAvifTrackFrame = async (
   }
 }
 
-export const inspectAvif = async (
+export const inspectAvifInput = async (
   source: ImageSource,
   limits: ImageLimits,
   options: Readonly<DecoderOptions> = {},
-  knownTracks?: AvifTrackInspection,
-  knownTopLevel?: readonly Box[],
-  readMetadataOrientation = true,
-): Promise<ImageMetadata> => {
+  readMetadataOrientation = false,
+) => {
   if (options.frame !== undefined && (!Number.isSafeInteger(options.frame) || options.frame < 0)) {
     throw invalidInput('AVIF frame must be a non-negative safe integer')
   }
-  const topLevel = knownTopLevel ?? (await childBoxes(source, 0, source.size))
+  const topLevel = await childBoxes(source, 0, source.size)
   const fileType = topLevel.find((box) => box.type === 'ftyp')
   const metaBox = topLevel.find((box) => box.type === 'meta')
   if (!fileType || !metaBox) throw invalidInput('AVIF requires ftyp and meta boxes')
@@ -1720,7 +1820,7 @@ export const inspectAvif = async (
   const sequenceBrand = brands.includes('avis')
   if (!avifBrand) throw invalidInput('File does not declare an AVIF brand')
   const tracks = sequenceBrand
-    ? (knownTracks ?? (await inspectAvifTracks(source, limits.maxFrames, topLevel)))
+    ? await inspectAvifTracks(source, limits.maxFrames, topLevel)
     : undefined
   if (tracks && options.frame !== undefined && options.frame >= tracks.frames) {
     throw invalidInput(`AVIF frame ${options.frame} is out of range for ${tracks.frames} frames`)
@@ -1789,7 +1889,7 @@ export const inspectAvif = async (
   const metadataHasAlpha = tracks ? tracks.alpha !== undefined : hasAlpha
   const metadataBitDepth = tracks?.color.configuration.bitDepth ?? bitDepth
 
-  return {
+  const metadata: ImageMetadata = {
     format: 'avif',
     mimeType: 'image/avif',
     width: metadataWidth,
@@ -1813,31 +1913,54 @@ export const inspectAvif = async (
           : {}),
     ...(orientation !== undefined ? { orientation } : {}),
   }
+  return { metadata, meta, primaryItemId, tracks, color: metadataColor }
 }
+
+export const inspectAvif = async (
+  source: ImageSource,
+  limits: ImageLimits,
+  options?: Readonly<DecoderOptions>,
+): Promise<ImageMetadata> => (await inspectAvifInput(source, limits, options, true)).metadata
+
 const MAX_PRESERVED_METADATA_BYTES = 16 * 1024 * 1024
+
+const readAvifXmp = async (
+  source: ImageSource,
+  meta: MetaDescription,
+  primaryItemId: number,
+  maximumBytes: number,
+): Promise<Uint8Array | undefined> => {
+  let itemId: number | undefined
+  for (const reference of meta.references) {
+    if (reference.type !== 'cdsc' || !reference.toItemIds.includes(primaryItemId)) continue
+    const item = meta.items.get(reference.fromItemId)
+    if (item?.type !== 'mime' || item.contentType !== 'application/rdf+xml') continue
+    if (item.contentEncoding) throw unsupportedOperation('Compressed AVIF XMP is unsupported')
+    if (itemId !== undefined && itemId !== item.id)
+      throw unsupportedOperation('Multiple AVIF XMP packets describe the primary image')
+    itemId = item.id
+  }
+  if (itemId === undefined) return
+  const packet = await readItemPayload(source, meta, itemId, { maximumBytes })
+  if (!packet.byteLength) throw invalidInput('AVIF XMP item is empty')
+  return packet
+}
 
 const readAvifXmpOrientation = async (
   source: ImageSource,
   meta: MetaDescription,
   primaryItemId: number,
 ): Promise<number | undefined> => {
-  let itemId: number | undefined
-  for (const reference of meta.references) {
-    if (reference.type !== 'cdsc' || !reference.toItemIds.includes(primaryItemId)) continue
-    const item = meta.items.get(reference.fromItemId)
-    if (item?.type !== 'mime' || item.contentType !== 'application/rdf+xml') continue
-    if (item.contentEncoding || (itemId !== undefined && itemId !== item.id)) return
-    itemId = item.id
-  }
-  if (itemId === undefined) return
   try {
-    const packet = await readItemPayload(source, meta, itemId, {
-      maximumBytes: maxOrientationPacketBytes,
-    })
-    return xmpOrientation(packet)
+    const packet = await readAvifXmp(source, meta, primaryItemId, maxOrientationPacketBytes)
+    return packet && xmpOrientation(packet)
   } catch (error) {
-    // Invalid extents and oversized optional packets do not affect the image.
-    if (!(error instanceof ImageError) || error.code !== 'INVALID_INPUT') throw error
+    // Unsupported or invalid optional packets only fail explicit preservation.
+    if (
+      !(error instanceof ImageError) ||
+      (error.code !== 'INVALID_INPUT' && error.code !== 'UNSUPPORTED_OPERATION')
+    )
+      throw error
   }
 }
 
@@ -1889,36 +2012,25 @@ export const preservedAvifMetadata = async (
   source: ImageSource,
   limits: ImageLimits,
   options?: Readonly<MetadataPreservationOptions>,
+  maximumXmpBytes = MAX_PRESERVED_METADATA_BYTES,
 ): Promise<PreservedMetadata> => {
-  const topLevel = await childBoxes(source, 0, source.size)
-  const fileType = topLevel.find((box) => box.type === 'ftyp')
-  const metaBox = topLevel.find((box) => box.type === 'meta')
-  if (!fileType || !metaBox) throw invalidInput('AVIF requires ftyp and meta boxes')
-  const brands = parseBrands(await payload(source, fileType, 4096), 'AVIF')
-  const tracks = brands.includes('avis')
-    ? await inspectAvifTracks(source, limits.maxFrames, topLevel)
-    : undefined
-  await inspectAvif(
-    source,
-    limits,
-    options?.frame === undefined ? {} : { frame: options.frame },
-    tracks,
-    topLevel,
-    false,
-  )
-  const meta = await parseMeta(source, metaBox)
-  const primaryItemId = meta.primaryItemId
-  if (primaryItemId === undefined) throw invalidInput('AVIF has no primary item')
+  const { meta, primaryItemId, tracks, color } = await inspectAvifInput(source, limits, options)
+  const keepXmp = options?.xmp === true
+  if (keepXmp && tracks) throw unsupportedOperation('AVIF XMP preservation requires a still image')
   const directory =
     options?.exif === false ? undefined : await readAvifExif(source, meta, primaryItemId)
   const exif = directory && Uint8Array.from(directory)
-  const color = tracks?.color.color ?? itemColor(propertiesFor(meta, primaryItemId))
+  const packet = keepXmp
+    ? await readAvifXmp(source, meta, primaryItemId, maximumXmpBytes)
+    : undefined
+  const xmp = packet && Uint8Array.from(packet)
   const icc =
     options?.icc === false || !color?.iccBox
       ? undefined
       : (await payload(source, color.iccBox)).subarray(4)
   return {
     ...(exif === undefined ? {} : { exif }),
+    ...(xmp === undefined ? {} : { xmp }),
     ...(icc === undefined ? {} : { icc: Uint8Array.from(icc) }),
   }
 }

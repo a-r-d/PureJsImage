@@ -2,8 +2,8 @@ import { throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { EvidenceContext } from '../evidence.ts'
 import type { ImageSink } from '../sink.ts'
-import { MemorySource, type ImageSource, type ImageSourceReadOptions } from '../source.ts'
-import { encodeIsoGainMapMetadata } from './iso.ts'
+import { type ImageSource, type ImageSourceReadOptions, MemorySource } from '../source.ts'
+import { encodeIsoGainMapMetadata, exactIso } from './iso.ts'
 import { findJpegEnd, inspectHdrJpeg, inspectHdrJpegHeader } from './jpeg.ts'
 import {
   hdrMaterializationBudget,
@@ -11,12 +11,7 @@ import {
   type InternalMaterializationOptions,
   type MaterializationReservation,
 } from './materialization.ts'
-import type {
-  GainMapExactIsoMetadata,
-  GainMapMetadata,
-  GainMapRational,
-  GainMapTriplet,
-} from './model.ts'
+import type { GainMapMetadata, GainMapTriplet } from './model.ts'
 
 const XMP_HEADER = 'http://ns.adobe.com/xap/1.0/\0'
 const EXTENDED_XMP_HEADER = 'http://ns.adobe.com/xmp/extension/\0'
@@ -221,42 +216,6 @@ const primaryXmp = (gainMapLength: number): string =>
   '<rdf:li rdf:parseType="Resource"><c:Item i:Semantic="GainMap" i:Mime="image/jpeg" ' +
   `i:Length="${gainMapLength}"/></rdf:li>` +
   '</rdf:Seq></c:Directory></rdf:Description></rdf:RDF></x:xmpmeta>'
-
-const gcd = (left: number, right: number): number => {
-  let a = Math.abs(left)
-  let b = Math.abs(right)
-  while (b !== 0) {
-    const next = a % b
-    a = b
-    b = next
-  }
-  return a || 1
-}
-
-const rational = (value: number): GainMapRational => {
-  if (!Number.isFinite(value)) throw invalidInput('Gain-map metadata must be finite')
-  const denominator = 1_000_000
-  const numerator = Math.round(value * denominator)
-  const divisor = gcd(numerator, denominator)
-  return Object.freeze({ numerator: numerator / divisor, denominator: denominator / divisor })
-}
-
-const rationals = (
-  values: GainMapTriplet,
-): readonly [GainMapRational, GainMapRational, GainMapRational] =>
-  Object.freeze([rational(values[0]), rational(values[1]), rational(values[2])])
-
-const exactIso = (metadata: GainMapMetadata): GainMapExactIsoMetadata =>
-  metadata.exactIso ??
-  Object.freeze({
-    minimum: rationals(metadata.minimum),
-    maximum: rationals(metadata.maximum),
-    gamma: rationals(metadata.gamma),
-    offsetSdr: rationals(metadata.offsetSdr),
-    offsetHdr: rationals(metadata.offsetHdr),
-    capacityMinimum: rational(metadata.capacityMinimum),
-    capacityMaximum: rational(metadata.capacityMaximum),
-  })
 
 const mpfSegment = (
   primaryLength: number,

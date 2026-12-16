@@ -28,10 +28,17 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-01: raised from 94,000 to 95,000 bytes, owner approved, for `blur()`, `grayscale()`,
   // `modulate()`, the `preserveCoefficients` JPEG output check and the AVIF accelerator hook.
   // 2026-12-11: owner approved the direct raw pixel input and output methods.
-  'core-execution': { maxMinifiedBytes: 99_000 },
+  // 2026-12-16: owner approved 1,000 more bytes for AVIF sample depth and animation handling.
+  // 2026-12-16: owner approved another 1,000 bytes for the AVIF grid worker adapter.
+  // 2026-12-16: owner approved the shared AVIF grid decode and alpha worker adapters.
+  'core-execution': { maxMinifiedBytes: 102_000 },
   // 2026-12-02: raised from 680,000 to 682,000 bytes, owner approved. HDR Surgery bundles the AVIF
   // codec, whose encoder now writes lossy AVIF (about 44 KB), and the `text()` hook in core.
-  hdr: { baselineMinifiedBytes: 580_322, maxMinifiedBytes: 682_000 },
+  // 2026-12-16: owner approved 2,000 more bytes for the shared AV1 prediction and filtering code.
+  // 2026-12-16: owner approved 7,000 more bytes for AV1 motion, hidden frames and grid reads.
+  // 2026-12-16: owner approved the Rec. 2020 PQ and HLG writer, compound prediction
+  // and dependent AVIF layers in this entry.
+  hdr: { baselineMinifiedBytes: 580_322, maxMinifiedBytes: 720_000 },
   // Owner approved campaign ceiling increases on 2026-10-10. Report sizes; they are not promotion gates.
   // 2026-11-20: raised to fit the libjxl-derived effort-7 encoder (about 25.5 KB), owner approved.
   // 2026-11-22: raised by 3,000 bytes for untagged, kept-ICC, float and oriented encoder input
@@ -61,7 +68,10 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-11: owner approved the direct raw pixel input and output methods.
   // 2026-12-14: owner approved 1,000 more bytes for bounded to8Bit() in the shared pipeline.
   // 2026-12-16: owner approved 200 more bytes for the shared resize loops and source reader.
-  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 686_200 },
+  // 2026-12-16: owner approved 1,000 more bytes for AVIF options and animation planning in core.
+  // 2026-12-16: owner approved 2,000 more bytes for shared AVIF and JPEG XL XMP preservation.
+  // 2026-12-16: owner approved the shared AVIF grid decode and alpha worker adapters.
+  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 690_000 },
   // The specialized entry includes the same effort-9 searches and the same encoder input handling.
   // 2026-11-23: raised by 1,000 bytes for the GRAY ICC profile on grayscale JPEG input in
   // lossless keepIcc() output and the effort-7 search conditions, owner approved.
@@ -86,7 +96,11 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // `quality`, `lossless` and `alpha` option checks in the core execution code this entry bundles.
   // 2026-12-11: owner approved the direct raw pixel input and output methods.
   // 2026-12-14: the same shared pipeline conversion, owner approved.
-  scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 235_000 },
+  // 2026-12-16: owner approved 1,000 more bytes for AVIF validation in the shared pipeline.
+  // 2026-12-16: owner approved 1,000 more bytes for the shared XMP pipeline operation.
+  // 2026-12-16: allow 100 more bytes for the shared reader after merging main with AVIF.
+  // 2026-12-16: owner approved the shared AVIF grid decode and alpha worker adapters.
+  scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 238_500 },
   geo: { baselineMinifiedBytes: 138_715, maxMinifiedBytes: 181_000 },
   'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 816_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },

@@ -18,6 +18,8 @@ import {
   applyAv1Cdef,
   applyAv1LoopFilter,
   applyAv1LoopRestoration,
+  av1HasLoopFilter,
+  createAv1RestorationBandFilter,
 } from '../src/codecs/av1-post-filter.ts'
 import { av1InverseQuantizationMatrix } from '../src/codecs/av1-qmatrix.ts'
 import { inverseTransform } from '../src/codecs/av1-transform.ts'
@@ -249,41 +251,55 @@ describe('AV1 post-reconstruction filters', () => {
   ])(
     'applies CDEF strengths $primary/$secondary at borders and inside blocks',
     ({ primary, secondary, expected }) => {
-      const size = 16
-      const plane = (): Av1FilterPlane => ({
-        width: size,
-        height: size,
-        stride: size,
-        data: Uint8Array.from({ length: size * size }, (_, i) => {
-          const x = i % size
-          const y = Math.floor(i / size)
-          return 100 + ((((x + 2) * 7) ^ (y * 11)) % 9)
-        }),
-      })
-      const planes: [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane] = [plane(), plane(), plane()]
-      applyAv1Cdef(
-        planes,
-        {
-          frameHeight: size,
-          cdefDamping: 4,
-          cdefYPrimaryStrengths: [primary],
-          cdefYSecondaryStrengths: [secondary],
-          cdefUvPrimaryStrengths: [primary],
-          cdefUvSecondaryStrengths: [secondary],
-        },
-        {
-          ...createPostFilterState(size, size, 64, 0),
-          bitDepth: 8,
-          chromaShiftX: 0,
-          chromaShiftY: 0,
-          miRows: 4,
-          miColumns: 4,
-          cdefColumns: 1,
-          cdefIndices: Uint16Array.of(1),
-        },
-      )
+      const filter = (size: number) => {
+        const plane = (): Av1FilterPlane => ({
+          width: size,
+          height: size,
+          stride: size,
+          data: Uint8Array.from({ length: size * size }, (_, i) => {
+            const x = (i % size) % 16
+            const y = Math.floor(i / size) % 16
+            return 100 + ((((x + 2) * 7) ^ (y * 11)) % 9)
+          }),
+        })
+        const planes: [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane] = [plane(), plane(), plane()]
+        applyAv1Cdef(
+          planes,
+          {
+            frameHeight: size,
+            cdefDamping: 4,
+            cdefYPrimaryStrengths: [primary],
+            cdefYSecondaryStrengths: [secondary],
+            cdefUvPrimaryStrengths: [primary],
+            cdefUvSecondaryStrengths: [secondary],
+          },
+          {
+            ...createPostFilterState(size, size, 64, 0),
+            bitDepth: 8,
+            chromaShiftX: 0,
+            chromaShiftY: 0,
+            miRows: size / 4,
+            miColumns: size / 4,
+            cdefColumns: 1,
+            cdefIndices: Uint16Array.of(1),
+          },
+        )
+        return planes
+      }
+      const planes = filter(16)
       const positions = [0, 15, 17, 119, 240, 255]
       expect(positions.map((i) => planes[1].data[i])).toEqual(expected)
+      // A repeated pattern gives the same two-sample halo to edge and interior
+      // blocks, except at the outermost two rows and columns of the smaller image.
+      const repeated = filter(48)
+      for (const channel of [0, 1, 2] as const) {
+        for (let y = 2; y < 14; y += 1) {
+          const start = (16 + y) * 48 + 18
+          expect(repeated[channel].data.subarray(start, start + 12)).toEqual(
+            planes[channel].data.subarray(y * 16 + 2, y * 16 + 14),
+          )
+        }
+      }
     },
   )
 
@@ -352,7 +368,79 @@ describe('AV1 post-reconstruction filters', () => {
 
     expect(baseFiltered[0].data).not.toEqual(source)
     expect(segmentFiltered[0].data).toEqual(source)
+
+    // Frame-level bypass wins even with a positive segment or reference delta.
+    const zeroBase = { ...header, loopFilterLevels: [0, 0, 0, 0] }
+    expect(av1HasLoopFilter(zeroBase)).toBe(false)
+    segmentOneData[1] = 20
+    expect(av1HasLoopFilter(zeroBase)).toBe(false)
+    const bypass = planes()
+    applyAv1LoopFilter(
+      bypass,
+      {
+        ...zeroBase,
+        loopFilterDeltaEnabled: true,
+        loopFilterRefDeltas: [1, 0, 0, 0, -1, 0, -1, -1],
+      },
+      state,
+    )
+    expect(bypass[0].data).toEqual(source)
+    // A nonzero horizontal level permits the segment delta to activate
+    // filtering at the vertical edge even though its base level is zero.
+    const deltaOnly = planes()
+    applyAv1LoopFilter(deltaOnly, { ...header, loopFilterLevels: [0, 1, 0, 0] }, state)
+    expect(deltaOnly[0].data).toEqual(baseFiltered[0].data)
   })
+
+  it.each([8, 16])(
+    'matches the scalar flat luma filter across %i-pixel transforms',
+    async (size) => {
+      const { header } = await decodeFixture('post-filter-deblock-96x74.avif')
+      const extents = new Uint8Array(64).fill(size)
+      const empty = new Uint8Array(0)
+      const radius = size === 8 ? 3 : 6
+      const sample = (x: number) => (x < 16 ? 200 : 216) + ((x * 7 + 3) % 5)
+      // The outer taps repeat the last available sample on each side.
+      const box = (x: number, halfWidth: number) => {
+        let sum = 0
+        for (let i = x - halfWidth; i <= x + halfWidth; i++) {
+          sum += sample(Math.max(15 - radius, Math.min(16 + radius, i)))
+        }
+        return sum
+      }
+      const expected = Array.from({ length: radius * 2 }, (_, index) => {
+        const x = 16 - radius + index
+        return Math.round((box(x, radius) + box(x, size === 8 ? 0 : 1)) / size)
+      })
+      for (const vertical of [false, true]) {
+        const planes = createFilterPlanes(32, 32)
+        const { data } = planes[0]
+        for (let i = 0; i < data.length; i++) data[i] = sample(vertical ? i % 32 : i >> 5)
+        applyAv1LoopFilter(
+          planes,
+          {
+            ...header,
+            frameWidth: 32,
+            frameHeight: 32,
+            loopFilterLevels: [20, 20, 0, 0],
+            loopFilterDeltaEnabled: false,
+            loopFilterSharpness: 0,
+          },
+          {
+            ...createPostFilterState(32, 32, 64, 0),
+            contextMiColumns: 8,
+            contextMiRows: 8,
+            miColumns: 8,
+            miRows: 8,
+            transformHeights: [extents, empty, empty],
+            transformWidths: [extents, empty, empty],
+          },
+        )
+        const step = vertical ? 1 : 32
+        expect(expected.map((_, i) => data[(16 - radius + i) * step])).toEqual(expected)
+      }
+    },
+  )
 
   it('filters all four chroma outputs across horizontal and vertical edges', async () => {
     const { header } = await decodeFixture('post-filter-deblock-96x74.avif')
@@ -379,7 +467,7 @@ describe('AV1 post-reconstruction filters', () => {
         ...header,
         frameWidth: size,
         frameHeight: size,
-        loopFilterLevels: [0, 0, 20, 20],
+        loopFilterLevels: [1, 0, 20, 20],
         loopFilterSharpness: 0,
         loopFilterDeltaEnabled: false,
       },
@@ -558,6 +646,30 @@ describe('AV1 post-reconstruction filters', () => {
       [50 * 50, 50, 50],
     ])
     expect(output.every((plane) => plane.data.every((sample) => sample <= 1_023))).toBe(true)
+  })
+
+  it('restores bright 12-bit pixels identically in narrow bands and a tall stripe', async () => {
+    const { header: source } = await decodeFixture('post-filter-wiener-sgr-66x70.avif')
+    const width = 67
+    const height = 32
+    const header = restorationHeader(source, width, height, 256, 2)
+    const state: Av1PostFilterState = {
+      ...createPostFilterState(width, height, 256, 2),
+      bitDepth: 12,
+    }
+    const original = createFilterPlanes(width, height)
+    for (const plane of original) {
+      // These bright samples wrap the 32-bit sum of squares several times.
+      for (let i = 0; i < plane.data.length; i++) plane.data[i] = 4095 - ((i * 13 + (i % 3)) % 500)
+    }
+    for (const unit of state.restoration) unit.sgrXqd.set([-96, -32])
+    const tall = createFilterPlanes(width, height)
+    const restore = createAv1RestorationBandFilter(original, original, header, state, height)
+    restore(0, tall, 0, width)
+    const narrow = structuredClone(original)
+    applyAv1LoopRestoration(narrow, narrow, header, state)
+    expect(tall[0].data).not.toEqual(original[0].data)
+    expect(tall).toEqual(narrow)
   })
 
   it('matches the general self-guided filter with extreme weights and partial stripes', async () => {

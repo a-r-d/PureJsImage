@@ -105,6 +105,8 @@ impl Restoration {
 }
 
 pub trait Reconstruction {
+    fn begin_cfl_edge(&mut self, h: &Header, x: usize, y: usize, end: [usize; 2]) -> Decode<()>;
+    fn end_cfl_edge(&mut self);
     fn palette(
         &mut self,
         p: usize,
@@ -731,6 +733,17 @@ impl Tile {
                 .store(x, y, visible_w / 4, visible_h / 4, [colors[0], colors[1]]);
         }
         let (tw, th) = self.shape(data, x, y, w, h)?;
+        // CfL uses samples out to the end of the final luma transform,
+        // even if the frame ends partway through it.
+        let mut luma_end = [x * 4 + visible_w, y * 4 + visible_h];
+        let clipped = um == 13 && (visible_w % tw != 0 || visible_h % th != 0);
+        if clipped {
+            luma_end = [
+                x * 4 + visible_w.div_ceil(tw) * tw,
+                y * 4 + visible_h.div_ceil(th) * th,
+            ];
+            sink.begin_cfl_edge(&f, x * 4, y * 4, luma_end)?;
+        }
         for oy in (0..visible_h).step_by(64) {
             for ox in (0..visible_w).step_by(64) {
                 let chunk_w = (visible_w - ox).min(64);
@@ -781,7 +794,7 @@ impl Tile {
                                 palette: colors[p].count != 0,
                                 filter: if p == 0 { filter } else { None },
                                 alpha: if p == 0 { 0 } else { alpha[p - 1] },
-                                luma_end: [x * 4 + visible_w, y * 4 + visible_h],
+                                luma_end,
                             };
                             let work = Transform {
                                 x: (x >> shift) * 4 + px + tx,
@@ -799,6 +812,9 @@ impl Tile {
                     }
                 }
             }
+        }
+        if clipped {
+            sink.end_cfl_edge();
         }
         let base = BlockEdge {
             size: w as u8,

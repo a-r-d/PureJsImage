@@ -1,3 +1,9 @@
+import type { EncodeRequest } from './codec.ts'
+import type { Av1SequenceHeader } from './codecs/av1.ts'
+import type { SamplePlane } from './codecs/av1-encode-lossless.ts'
+import type { Av1Frame } from './codecs/av1-frame.ts'
+import type { Av1DecodedFrame } from './codecs/av1-intra.ts'
+import type { AvifLosslessTile, EncodedAvifFrame } from './codecs/avif-encode.ts'
 import type { ImageSink } from './sink.ts'
 
 export interface TemporaryStore {
@@ -41,8 +47,49 @@ export interface DeflateEncoder {
   abort(reason: unknown): Promise<void>
 }
 
+export type AvifGridWorkerOptions = Pick<
+  EncodeRequest,
+  'width' | 'height' | 'pixelFormat' | 'limits' | 'options'
+>
+
+export interface AvifGridWorker {
+  /** A failed worker leaves the original packed cell available for local encoding. */
+  encode(pixels: Uint8Array): Promise<EncodedAvifFrame | undefined>
+  close(): Promise<void>
+}
+
+export interface AvifDecodeCell {
+  readonly sequence: Av1SequenceHeader
+  readonly frame: Av1Frame
+}
+
+export interface AvifDecodeWorker {
+  decode(cells: readonly AvifDecodeCell[]): Promise<readonly Av1DecodedFrame[] | undefined>
+  close(): Promise<void>
+}
+
+export interface AvifAlphaWorkerOptions {
+  readonly yStride: number
+  readonly paddedHeight: number
+  readonly midpoint: number
+  readonly predict: boolean
+}
+
+export interface AvifAlphaWorker {
+  encodeBand(top: number, rows: number): void
+  finish(signal?: AbortSignal): Promise<Uint8Array>
+  close(): Promise<void>
+}
+
 export interface ImageRuntime {
   availableParallelism?(): number
+  createAvifGridWorker?(options: AvifGridWorkerOptions): Promise<AvifGridWorker | undefined>
+  createAvifDecodeWorker?(): Promise<AvifDecodeWorker | undefined>
+  createAvifAlphaWorker?(
+    options: AvifAlphaWorkerOptions,
+    band: SamplePlane,
+    fallback: AvifLosslessTile,
+  ): Promise<AvifAlphaWorker | undefined>
   createTemporaryStore(options: TemporaryStoreOptions): Promise<TemporaryStore>
   createDeflateEncoder(
     options: DeflateOptions,

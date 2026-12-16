@@ -1,13 +1,16 @@
 import type { AbortOptions } from './abort.ts'
 import { crc32 } from './codecs/crc32.ts'
+import { detectIsobmffBrands } from './codecs/isobmff-brands.ts'
 import { walkJpegMarkers } from './codecs/jpeg-marker-walk.ts'
 import { isPng } from './codecs/png-common.ts'
 import { inflateWebPng } from './codecs/png-inflate.ts'
 import { parseWebp } from './codecs/webp-input.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
 import { writeJpegMetadata } from './jpeg-metadata.ts'
+import { defaultImageLimits } from './limits.ts'
 import { directory, type JpegTags } from './photo-tags.ts'
 import { type ImageSink, sinkSignal } from './sink.ts'
+import { MemorySource } from './source.ts'
 
 export interface PhotoMetadataOptions extends AbortOptions {
   /** Replace the EXIF directory, or remove it with null. */
@@ -130,6 +133,20 @@ export async function readXmp(
 ): Promise<string | undefined> {
   options.signal?.throwIfAborted()
   if (!jpeg(data)) {
+    // The AVIF parser accepts a 16-byte extended ftyp header and up to 4096 payload bytes.
+    const brands = detectIsobmffBrands(data.subarray(0, 16 + 4096))
+    if (brands.includes('avif') || brands.includes('avis')) {
+      const { preservedAvifMetadata } = await import('./codecs/avif-metadata.ts')
+      options.signal?.throwIfAborted()
+      const { xmp } = await preservedAvifMetadata(
+        new MemorySource(data),
+        defaultImageLimits,
+        { exif: false, icc: false, xmp: true },
+        maxPacket,
+      )
+      options.signal?.throwIfAborted()
+      return xmp && decode(xmp)
+    }
     const part = index(data, options.signal).xmp
     if (!part?.compressed) return part && decode(part.body)
     if (typeof DecompressionStream !== 'function')

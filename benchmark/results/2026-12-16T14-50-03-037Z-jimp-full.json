@@ -1,0 +1,5898 @@
+{
+  "schemaVersion": 2,
+  "createdAt": "2026-12-16T14:50:03.037Z",
+  "profile": "full",
+  "configuration": {
+    "engines": [
+      "jimp"
+    ],
+    "defaultRuns": 3,
+    "defaultWarmups": 1,
+    "isolatedProcessPerSample": true,
+    "isolatedStartupProcessPerEngine": true,
+    "inputFileReadTimed": false,
+    "outputValidationTimed": false,
+    "qualityMeasurementTimed": false,
+    "qualityMetric": "premultiplied-rgba-psnr-vs-independent-exact-area-reference",
+    "resizeKernelPolicy": {
+      "mode": "engine-defaults",
+      "purejsimage": "lanczos3",
+      "sharp": "lanczos3",
+      "jimp": "bilinear"
+    }
+  },
+  "environment": {
+    "platform": "linux",
+    "osName": "Linux",
+    "osRelease": "6.18.64",
+    "architecture": "x64",
+    "node": "v26.15.0",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "logicalCpus": 5,
+    "totalMemoryBytes": 18882637824,
+    "processIsolation": true,
+    "runner": "local",
+    "fixtureCachePolicy": "Fixture bytes are read before the timed operation; isolated workers do not share decoded state.",
+    "virtualization": null,
+    "runCount": 3,
+    "warmupCount": 1,
+    "v8Version": "14.6.202.34-node.58",
+    "gitRevision": "cb079dea6340bd3a6719eb26d3ab1c93a48a8af8",
+    "dirty": false,
+    "environmentFingerprint": "ff1dfe7e42c1dc3f56e612ffcc436b5c05b6529996a57a36aa307235d4d19a20",
+    "fixtureManifestHash": "1e21a6a62cfb7f58e70fed2c4197e6c69ed54648b6c51bb8d82b8cd4de0d3320"
+  },
+  "fixtures": [
+    "old-faithful-6000x4000",
+    "tundra-4000x3000",
+    "rgba-gradient-4000x3000",
+    "transparent-logo-1200x480",
+    "earthrise-2400x2400",
+    "exif-orientation-6",
+    "animated-gif-cc0",
+    "pngsuite-palette-8",
+    "pngsuite-gray-16",
+    "static-transparent-640x360",
+    "portrait-2400x3000",
+    "odd-rgba-257x193",
+    "tiny-transparent-1x1",
+    "noise-2048x2048",
+    "stress-gradient-10000x10000"
+  ],
+  "results": [
+    {
+      "engine": "jimp",
+      "workflow": "metadata-jpeg-large",
+      "title": "Read metadata from a 6000x4000 JPEG",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 1133.160532,
+          "p95": 1289.609409,
+          "minimum": 1087.4342430000002,
+          "maximum": 1289.609409
+        },
+        "cpuMilliseconds": {
+          "median": 1225.561
+        },
+        "peakRssBytes": {
+          "median": 296808448,
+          "maximum": 299167744
+        },
+        "peakRssDeltaBytes": {
+          "median": 170749952,
+          "maximum": 172548096
+        },
+        "outputBytes": {
+          "median": 0
+        },
+        "finalExternalBytes": {
+          "median": 193347586
+        },
+        "finalArrayBuffersBytes": {
+          "median": 185626502
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 6000,
+          "height": 4000
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 6000,
+            "height": 4000
+          },
+          "outputBytes": 0,
+          "wallMilliseconds": 1289.609409,
+          "cpuMilliseconds": 1356.72,
+          "finalMemory": {
+            "rss": 296411136,
+            "heapTotal": 20459520,
+            "heapUsed": 17277360,
+            "external": 193347586,
+            "arrayBuffers": 185626502
+          },
+          "resourceMaxRssBytes": 312442880,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 296808448,
+          "peakRssDeltaBytes": 170397696,
+          "baselineMemory": {
+            "rss": 126410752,
+            "heapTotal": 19148800,
+            "heapUsed": 18095424,
+            "external": 24945788,
+            "arrayBuffers": 17454440
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 6000,
+            "height": 4000
+          },
+          "outputBytes": 0,
+          "wallMilliseconds": 1087.4342430000002,
+          "cpuMilliseconds": 1166.349,
+          "finalMemory": {
+            "rss": 295751680,
+            "heapTotal": 21245952,
+            "heapUsed": 17265088,
+            "external": 193347586,
+            "arrayBuffers": 185921734
+          },
+          "resourceMaxRssBytes": 311934976,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 296239104,
+          "peakRssDeltaBytes": 170749952,
+          "baselineMemory": {
+            "rss": 125489152,
+            "heapTotal": 19935232,
+            "heapUsed": 18093008,
+            "external": 24945788,
+            "arrayBuffers": 17454440
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 6000,
+            "height": 4000
+          },
+          "outputBytes": 0,
+          "wallMilliseconds": 1133.160532,
+          "cpuMilliseconds": 1225.561,
+          "finalMemory": {
+            "rss": 298848256,
+            "heapTotal": 24391680,
+            "heapUsed": 17244536,
+            "external": 193347586,
+            "arrayBuffers": 185626502
+          },
+          "resourceMaxRssBytes": 312557568,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 299167744,
+          "peakRssDeltaBytes": 172548096,
+          "baselineMemory": {
+            "rss": 126619648,
+            "heapTotal": 19935232,
+            "heapUsed": 18092000,
+            "external": 24945788,
+            "arrayBuffers": 17454440
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "jpeg-resize-1200",
+      "title": "4000x3000 JPEG to 1200px JPEG quality 80",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 788.6602310000001,
+          "p95": 841.5019089999998,
+          "minimum": 704.0356670000001,
+          "maximum": 841.5019089999998
+        },
+        "cpuMilliseconds": {
+          "median": 1005.568
+        },
+        "peakRssBytes": {
+          "median": 253800448,
+          "maximum": 257024000
+        },
+        "peakRssDeltaBytes": {
+          "median": 130293760,
+          "maximum": 131383296
+        },
+        "outputBytes": {
+          "median": 333362
+        },
+        "finalExternalBytes": {
+          "median": 24751115
+        },
+        "finalArrayBuffersBytes": {
+          "median": 17325263
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 1200,
+          "height": 900,
+          "bytes": 333362,
+          "sha256": "1b45ea63973ff5a32465172650b8b53745f2bb859cf56cd432652d41711b2e35",
+          "corner": {
+            "red": 164,
+            "green": 216,
+            "blue": 251,
+            "alpha": 255
+          }
+        },
+        "qualityPsnrDb": 31.543373474016438,
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 333362,
+            "sha256": "1b45ea63973ff5a32465172650b8b53745f2bb859cf56cd432652d41711b2e35",
+            "corner": {
+              "red": 164,
+              "green": 216,
+              "blue": 251,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 333362,
+          "wallMilliseconds": 704.0356670000001,
+          "cpuMilliseconds": 892.142,
+          "finalMemory": {
+            "rss": 151404544,
+            "heapTotal": 23605248,
+            "heapUsed": 18205088,
+            "external": 24751627,
+            "arrayBuffers": 17325775
+          },
+          "resourceMaxRssBytes": 261496832,
+          "qualityPsnrDb": 31.543373474016438,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 257024000,
+          "peakRssDeltaBytes": 131383296,
+          "baselineMemory": {
+            "rss": 125640704,
+            "heapTotal": 20459520,
+            "heapUsed": 18310096,
+            "external": 12964669,
+            "arrayBuffers": 5473321
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 333362,
+            "sha256": "1b45ea63973ff5a32465172650b8b53745f2bb859cf56cd432652d41711b2e35",
+            "corner": {
+              "red": 164,
+              "green": 216,
+              "blue": 251,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 333362,
+          "wallMilliseconds": 788.6602310000001,
+          "cpuMilliseconds": 1005.568,
+          "finalMemory": {
+            "rss": 148078592,
+            "heapTotal": 23080960,
+            "heapUsed": 18192352,
+            "external": 24751115,
+            "arrayBuffers": 17325263
+          },
+          "resourceMaxRssBytes": 267550720,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 253800448,
+          "peakRssDeltaBytes": 130293760,
+          "baselineMemory": {
+            "rss": 123506688,
+            "heapTotal": 19673088,
+            "heapUsed": 18315816,
+            "external": 12964669,
+            "arrayBuffers": 5473321
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 333362,
+            "sha256": "1b45ea63973ff5a32465172650b8b53745f2bb859cf56cd432652d41711b2e35",
+            "corner": {
+              "red": 164,
+              "green": 216,
+              "blue": 251,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 333362,
+          "wallMilliseconds": 841.5019089999998,
+          "cpuMilliseconds": 1050.491,
+          "finalMemory": {
+            "rss": 147566592,
+            "heapTotal": 22294528,
+            "heapUsed": 17578856,
+            "external": 23895467,
+            "arrayBuffers": 16469615
+          },
+          "resourceMaxRssBytes": 265740288,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 253607936,
+          "peakRssDeltaBytes": 128622592,
+          "baselineMemory": {
+            "rss": 124985344,
+            "heapTotal": 20197376,
+            "heapUsed": 18322112,
+            "external": 12964669,
+            "arrayBuffers": 5473321
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "jpeg-resize-grayscale-blur",
+      "title": "4000x3000 JPEG resized to 1200px, grayscale, Gaussian blur at sigma 1, JPEG quality 80",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 4419.161357000001,
+          "p95": 4619.882329,
+          "minimum": 4397.895983,
+          "maximum": 4619.882329
+        },
+        "cpuMilliseconds": {
+          "median": 4657.889
+        },
+        "peakRssBytes": {
+          "median": 254193664,
+          "maximum": 254943232
+        },
+        "peakRssDeltaBytes": {
+          "median": 126799872,
+          "maximum": 127602688
+        },
+        "outputBytes": {
+          "median": 158315
+        },
+        "finalExternalBytes": {
+          "median": 22957092
+        },
+        "finalArrayBuffersBytes": {
+          "median": 15531240
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 1200,
+          "height": 900,
+          "bytes": 158315,
+          "sha256": "d50cef874b9622b255b7bbc9c57185d8bbe3301ae15133395f7ad96a01e38747",
+          "corner": {
+            "red": 208,
+            "green": 208,
+            "blue": 208,
+            "alpha": 255
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 158315,
+            "sha256": "d50cef874b9622b255b7bbc9c57185d8bbe3301ae15133395f7ad96a01e38747",
+            "corner": {
+              "red": 208,
+              "green": 208,
+              "blue": 208,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 158315,
+          "wallMilliseconds": 4419.161357000001,
+          "cpuMilliseconds": 4657.889,
+          "finalMemory": {
+            "rss": 149102592,
+            "heapTotal": 22818816,
+            "heapUsed": 18936112,
+            "external": 22957092,
+            "arrayBuffers": 15531240
+          },
+          "resourceMaxRssBytes": 276643840,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 254943232,
+          "peakRssDeltaBytes": 126799872,
+          "baselineMemory": {
+            "rss": 128143360,
+            "heapTotal": 20459520,
+            "heapUsed": 18357432,
+            "external": 12789622,
+            "arrayBuffers": 5298274
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 158315,
+            "sha256": "d50cef874b9622b255b7bbc9c57185d8bbe3301ae15133395f7ad96a01e38747",
+            "corner": {
+              "red": 208,
+              "green": 208,
+              "blue": 208,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 158315,
+          "wallMilliseconds": 4619.882329,
+          "cpuMilliseconds": 4858.744,
+          "finalMemory": {
+            "rss": 139837440,
+            "heapTotal": 24653824,
+            "heapUsed": 18865816,
+            "external": 22955556,
+            "arrayBuffers": 15529704
+          },
+          "resourceMaxRssBytes": 279777280,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 241635328,
+          "peakRssDeltaBytes": 121466880,
+          "baselineMemory": {
+            "rss": 120168448,
+            "heapTotal": 19935232,
+            "heapUsed": 18357968,
+            "external": 12789622,
+            "arrayBuffers": 5298274
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 158315,
+            "sha256": "d50cef874b9622b255b7bbc9c57185d8bbe3301ae15133395f7ad96a01e38747",
+            "corner": {
+              "red": 208,
+              "green": 208,
+              "blue": 208,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 158315,
+          "wallMilliseconds": 4397.895983,
+          "cpuMilliseconds": 4633.554,
+          "finalMemory": {
+            "rss": 148303872,
+            "heapTotal": 24915968,
+            "heapUsed": 20082672,
+            "external": 22957092,
+            "arrayBuffers": 15531240
+          },
+          "resourceMaxRssBytes": 275419136,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 254193664,
+          "peakRssDeltaBytes": 127602688,
+          "baselineMemory": {
+            "rss": 126590976,
+            "heapTotal": 20197376,
+            "heapUsed": 18360816,
+            "external": 12789622,
+            "arrayBuffers": 5298274
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "jpeg-resize-grayscale-blur-sigma5",
+      "title": "4000x3000 JPEG resized to 1200px, grayscale, Gaussian blur at sigma 5, JPEG quality 80",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 69733.190566,
+          "p95": 72761.59536799998,
+          "minimum": 68645.188634,
+          "maximum": 72761.59536799998
+        },
+        "cpuMilliseconds": {
+          "median": 70184.103
+        },
+        "peakRssBytes": {
+          "median": 257171456,
+          "maximum": 257687552
+        },
+        "peakRssDeltaBytes": {
+          "median": 129687552,
+          "maximum": 130187264
+        },
+        "outputBytes": {
+          "median": 50136
+        },
+        "finalExternalBytes": {
+          "median": 22038913
+        },
+        "finalArrayBuffersBytes": {
+          "median": 14613061
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 1200,
+          "height": 900,
+          "bytes": 50136,
+          "sha256": "ccfd805976fb339140d3e415423384e72157042519488ea17716770dd26cfe9c",
+          "corner": {
+            "red": 210,
+            "green": 210,
+            "blue": 210,
+            "alpha": 255
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 50136,
+            "sha256": "ccfd805976fb339140d3e415423384e72157042519488ea17716770dd26cfe9c",
+            "corner": {
+              "red": 210,
+              "green": 210,
+              "blue": 210,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 50136,
+          "wallMilliseconds": 72761.59536799998,
+          "cpuMilliseconds": 73325.213,
+          "finalMemory": {
+            "rss": 150913024,
+            "heapTotal": 24653824,
+            "heapUsed": 20186688,
+            "external": 22038913,
+            "arrayBuffers": 14613061
+          },
+          "resourceMaxRssBytes": 275247104,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 256790528,
+          "peakRssDeltaBytes": 129568768,
+          "baselineMemory": {
+            "rss": 127221760,
+            "heapTotal": 19935232,
+            "heapUsed": 18535480,
+            "external": 12681443,
+            "arrayBuffers": 5190095
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 50136,
+            "sha256": "ccfd805976fb339140d3e415423384e72157042519488ea17716770dd26cfe9c",
+            "corner": {
+              "red": 210,
+              "green": 210,
+              "blue": 210,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 50136,
+          "wallMilliseconds": 69733.190566,
+          "cpuMilliseconds": 70184.103,
+          "finalMemory": {
+            "rss": 151740416,
+            "heapTotal": 24915968,
+            "heapUsed": 18648792,
+            "external": 22038913,
+            "arrayBuffers": 14613061
+          },
+          "resourceMaxRssBytes": 275566592,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 257687552,
+          "peakRssDeltaBytes": 130187264,
+          "baselineMemory": {
+            "rss": 127500288,
+            "heapTotal": 20459520,
+            "heapUsed": 18537712,
+            "external": 12681443,
+            "arrayBuffers": 5190095
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 50136,
+            "sha256": "ccfd805976fb339140d3e415423384e72157042519488ea17716770dd26cfe9c",
+            "corner": {
+              "red": 210,
+              "green": 210,
+              "blue": 210,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 50136,
+          "wallMilliseconds": 68645.188634,
+          "cpuMilliseconds": 69085.13,
+          "finalMemory": {
+            "rss": 151273472,
+            "heapTotal": 25178112,
+            "heapUsed": 19432536,
+            "external": 22038913,
+            "arrayBuffers": 14613061
+          },
+          "resourceMaxRssBytes": 274665472,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 257171456,
+          "peakRssDeltaBytes": 129687552,
+          "baselineMemory": {
+            "rss": 127483904,
+            "heapTotal": 20459520,
+            "heapUsed": 18552664,
+            "external": 12681443,
+            "arrayBuffers": 5190095
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "jpeg-resize-sharpen",
+      "title": "4000x3000 JPEG resized to 1200px, sharpened at sigma 1, JPEG quality 80",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 4328.125116,
+          "p95": 4335.719166999999,
+          "minimum": 4276.089837999999,
+          "maximum": 4335.719166999999
+        },
+        "cpuMilliseconds": {
+          "median": 4554.224
+        },
+        "peakRssBytes": {
+          "median": 257875968,
+          "maximum": 258928640
+        },
+        "peakRssDeltaBytes": {
+          "median": 128401408,
+          "maximum": 135639040
+        },
+        "outputBytes": {
+          "median": 425224
+        },
+        "finalExternalBytes": {
+          "median": 27004001
+        },
+        "finalArrayBuffersBytes": {
+          "median": 19162397
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 1200,
+          "height": 900,
+          "bytes": 425224,
+          "sha256": "8879ff0726eb9c0a3fa58a79286aedde852dd6d94e4c540571d6dc1e49538eba",
+          "corner": {
+            "red": 164,
+            "green": 216,
+            "blue": 251,
+            "alpha": 255
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 425224,
+            "sha256": "8879ff0726eb9c0a3fa58a79286aedde852dd6d94e4c540571d6dc1e49538eba",
+            "corner": {
+              "red": 164,
+              "green": 216,
+              "blue": 251,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 425224,
+          "wallMilliseconds": 4276.089837999999,
+          "cpuMilliseconds": 4508.116,
+          "finalMemory": {
+            "rss": 152768512,
+            "heapTotal": 24915968,
+            "heapUsed": 18609168,
+            "external": 26588249,
+            "arrayBuffers": 19162397
+          },
+          "resourceMaxRssBytes": 278224896,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 258928640,
+          "peakRssDeltaBytes": 128401408,
+          "baselineMemory": {
+            "rss": 130527232,
+            "heapTotal": 20459520,
+            "heapUsed": 18354840,
+            "external": 13056531,
+            "arrayBuffers": 5565183
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 425224,
+            "sha256": "8879ff0726eb9c0a3fa58a79286aedde852dd6d94e4c540571d6dc1e49538eba",
+            "corner": {
+              "red": 164,
+              "green": 216,
+              "blue": 251,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 425224,
+          "wallMilliseconds": 4328.125116,
+          "cpuMilliseconds": 4554.224,
+          "finalMemory": {
+            "rss": 150896640,
+            "heapTotal": 24915968,
+            "heapUsed": 18141464,
+            "external": 27004001,
+            "arrayBuffers": 17274629
+          },
+          "resourceMaxRssBytes": 279592960,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 256790528,
+          "peakRssDeltaBytes": 125030400,
+          "baselineMemory": {
+            "rss": 131760128,
+            "heapTotal": 20459520,
+            "heapUsed": 18351656,
+            "external": 13056531,
+            "arrayBuffers": 5565183
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 425224,
+            "sha256": "8879ff0726eb9c0a3fa58a79286aedde852dd6d94e4c540571d6dc1e49538eba",
+            "corner": {
+              "red": 164,
+              "green": 216,
+              "blue": 251,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 425224,
+          "wallMilliseconds": 4335.719166999999,
+          "cpuMilliseconds": 4568.016,
+          "finalMemory": {
+            "rss": 152109056,
+            "heapTotal": 25440256,
+            "heapUsed": 20158432,
+            "external": 27004001,
+            "arrayBuffers": 19578149
+          },
+          "resourceMaxRssBytes": 279261184,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 257875968,
+          "peakRssDeltaBytes": 135639040,
+          "baselineMemory": {
+            "rss": 122236928,
+            "heapTotal": 19935232,
+            "heapUsed": 18352552,
+            "external": 13056531,
+            "arrayBuffers": 5565183
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "jpeg-watermark",
+      "title": "4000x3000 JPEG resized to 1200px, 200x80 PNG watermark, JPEG quality 80",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 753.621153,
+          "p95": 759.3825390000002,
+          "minimum": 709.880034,
+          "maximum": 759.3825390000002
+        },
+        "cpuMilliseconds": {
+          "median": 953.939
+        },
+        "peakRssBytes": {
+          "median": 258416640,
+          "maximum": 260169728
+        },
+        "peakRssDeltaBytes": {
+          "median": 133906432,
+          "maximum": 134819840
+        },
+        "outputBytes": {
+          "median": 331751
+        },
+        "finalExternalBytes": {
+          "median": 24815391
+        },
+        "finalArrayBuffersBytes": {
+          "median": 17389539
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 1200,
+          "height": 900,
+          "bytes": 331751,
+          "sha256": "e855a763435a8dd1728d16fc1271cca048a4155e397952295edc16375ddba59b",
+          "corner": {
+            "red": 164,
+            "green": 216,
+            "blue": 251,
+            "alpha": 255
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 331751,
+            "sha256": "e855a763435a8dd1728d16fc1271cca048a4155e397952295edc16375ddba59b",
+            "corner": {
+              "red": 164,
+              "green": 216,
+              "blue": 251,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 331751,
+          "wallMilliseconds": 709.880034,
+          "cpuMilliseconds": 906.528,
+          "finalMemory": {
+            "rss": 154542080,
+            "heapTotal": 22556672,
+            "heapUsed": 18057616,
+            "external": 24808735,
+            "arrayBuffers": 17382883
+          },
+          "resourceMaxRssBytes": 266792960,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 260169728,
+          "peakRssDeltaBytes": 134819840,
+          "baselineMemory": {
+            "rss": 125349888,
+            "heapTotal": 20197376,
+            "heapUsed": 18396616,
+            "external": 12965969,
+            "arrayBuffers": 5474621
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 331751,
+            "sha256": "e855a763435a8dd1728d16fc1271cca048a4155e397952295edc16375ddba59b",
+            "corner": {
+              "red": 164,
+              "green": 216,
+              "blue": 251,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 331751,
+          "wallMilliseconds": 759.3825390000002,
+          "cpuMilliseconds": 962.475,
+          "finalMemory": {
+            "rss": 152485888,
+            "heapTotal": 22556672,
+            "heapUsed": 18654264,
+            "external": 24817439,
+            "arrayBuffers": 17391587
+          },
+          "resourceMaxRssBytes": 268419072,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 258416640,
+          "peakRssDeltaBytes": 133906432,
+          "baselineMemory": {
+            "rss": 124510208,
+            "heapTotal": 20459520,
+            "heapUsed": 18399920,
+            "external": 12965969,
+            "arrayBuffers": 5474621
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 331751,
+            "sha256": "e855a763435a8dd1728d16fc1271cca048a4155e397952295edc16375ddba59b",
+            "corner": {
+              "red": 164,
+              "green": 216,
+              "blue": 251,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 331751,
+          "wallMilliseconds": 753.621153,
+          "cpuMilliseconds": 953.939,
+          "finalMemory": {
+            "rss": 152719360,
+            "heapTotal": 22294528,
+            "heapUsed": 18229288,
+            "external": 24815391,
+            "arrayBuffers": 17389539
+          },
+          "resourceMaxRssBytes": 268038144,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 258154496,
+          "peakRssDeltaBytes": 132640768,
+          "baselineMemory": {
+            "rss": 125513728,
+            "heapTotal": 20197376,
+            "heapUsed": 18397328,
+            "external": 12965969,
+            "arrayBuffers": 5474621
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "northstar-photo-pipeline",
+      "title": "6000x4000 JPEG, center crop 4:3, resize 1200x900, JPEG 80",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 1577.9111389999998,
+          "p95": 1683.7053090000004,
+          "minimum": 1555.093222,
+          "maximum": 1683.7053090000004
+        },
+        "cpuMilliseconds": {
+          "median": 1754.444
+        },
+        "peakRssBytes": {
+          "median": 398430208,
+          "maximum": 404008960
+        },
+        "peakRssDeltaBytes": {
+          "median": 261877760,
+          "maximum": 267898880
+        },
+        "outputBytes": {
+          "median": 186238
+        },
+        "finalExternalBytes": {
+          "median": 36627148
+        },
+        "finalArrayBuffersBytes": {
+          "median": 29201296
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 1200,
+          "height": 900,
+          "bytes": 186238,
+          "sha256": "8c097b34cf7bc36d968b30466eeabb3411aea29d67e6ee04231e32f167723388",
+          "corner": {
+            "red": 146,
+            "green": 172,
+            "blue": 201,
+            "alpha": 255
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 186238,
+            "sha256": "8c097b34cf7bc36d968b30466eeabb3411aea29d67e6ee04231e32f167723388",
+            "corner": {
+              "red": 146,
+              "green": 172,
+              "blue": 201,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 186238,
+          "wallMilliseconds": 1555.093222,
+          "cpuMilliseconds": 1741.059,
+          "finalMemory": {
+            "rss": 143577088,
+            "heapTotal": 22556672,
+            "heapUsed": 18577048,
+            "external": 36627148,
+            "arrayBuffers": 29201296
+          },
+          "resourceMaxRssBytes": 430301184,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 397787136,
+          "peakRssDeltaBytes": 260825088,
+          "baselineMemory": {
+            "rss": 136962048,
+            "heapTotal": 19935232,
+            "heapUsed": 18402392,
+            "external": 25132026,
+            "arrayBuffers": 17640678
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 186238,
+            "sha256": "8c097b34cf7bc36d968b30466eeabb3411aea29d67e6ee04231e32f167723388",
+            "corner": {
+              "red": 146,
+              "green": 172,
+              "blue": 201,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 186238,
+          "wallMilliseconds": 1683.7053090000004,
+          "cpuMilliseconds": 1876.395,
+          "finalMemory": {
+            "rss": 144261120,
+            "heapTotal": 23080960,
+            "heapUsed": 18635472,
+            "external": 36627660,
+            "arrayBuffers": 29201808
+          },
+          "resourceMaxRssBytes": 430030848,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 398430208,
+          "peakRssDeltaBytes": 261877760,
+          "baselineMemory": {
+            "rss": 136552448,
+            "heapTotal": 20721664,
+            "heapUsed": 18402088,
+            "external": 25132026,
+            "arrayBuffers": 17640678
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 900,
+            "bytes": 186238,
+            "sha256": "8c097b34cf7bc36d968b30466eeabb3411aea29d67e6ee04231e32f167723388",
+            "corner": {
+              "red": 146,
+              "green": 172,
+              "blue": 201,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 186238,
+          "wallMilliseconds": 1577.9111389999998,
+          "cpuMilliseconds": 1754.444,
+          "finalMemory": {
+            "rss": 145707008,
+            "heapTotal": 21770240,
+            "heapUsed": 18197656,
+            "external": 36626636,
+            "arrayBuffers": 29200784
+          },
+          "resourceMaxRssBytes": 415719424,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 404008960,
+          "peakRssDeltaBytes": 267898880,
+          "baselineMemory": {
+            "rss": 136110080,
+            "heapTotal": 18886656,
+            "heapUsed": 17180376,
+            "external": 25132026,
+            "arrayBuffers": 17640678
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "jpeg-crop-resize",
+      "title": "6000x4000 JPEG, center crop 3000x2000, resize 800x533",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 1376.5273260000001,
+          "p95": 1397.954419,
+          "minimum": 1237.532487,
+          "maximum": 1397.954419
+        },
+        "cpuMilliseconds": {
+          "median": 1533.307
+        },
+        "peakRssBytes": {
+          "median": 350068736,
+          "maximum": 350842880
+        },
+        "peakRssDeltaBytes": {
+          "median": 218140672,
+          "maximum": 219074560
+        },
+        "outputBytes": {
+          "median": 55764
+        },
+        "finalExternalBytes": {
+          "median": 176404712
+        },
+        "finalArrayBuffersBytes": {
+          "median": 168978860
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 800,
+          "height": 533,
+          "bytes": 55764,
+          "sha256": "420141441d849ce60385368251c991ac9391daf3e85a7334a42752692ad85191",
+          "corner": {
+            "red": 181,
+            "green": 183,
+            "blue": 192,
+            "alpha": 255
+          }
+        },
+        "qualityPsnrDb": 37.16354656563912,
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 800,
+            "height": 533,
+            "bytes": 55764,
+            "sha256": "420141441d849ce60385368251c991ac9391daf3e85a7334a42752692ad85191",
+            "corner": {
+              "red": 181,
+              "green": 183,
+              "blue": 192,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 55764,
+          "wallMilliseconds": 1397.954419,
+          "cpuMilliseconds": 1551.983,
+          "finalMemory": {
+            "rss": 350527488,
+            "heapTotal": 22818816,
+            "heapUsed": 18444400,
+            "external": 176404712,
+            "arrayBuffers": 168978860
+          },
+          "resourceMaxRssBytes": 350527488,
+          "qualityPsnrDb": 37.16354656563912,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 350842880,
+          "peakRssDeltaBytes": 219074560,
+          "baselineMemory": {
+            "rss": 131768320,
+            "heapTotal": 20197376,
+            "heapUsed": 18396752,
+            "external": 25001552,
+            "arrayBuffers": 17510204
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 800,
+            "height": 533,
+            "bytes": 55764,
+            "sha256": "420141441d849ce60385368251c991ac9391daf3e85a7334a42752692ad85191",
+            "corner": {
+              "red": 181,
+              "green": 183,
+              "blue": 192,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 55764,
+          "wallMilliseconds": 1376.5273260000001,
+          "cpuMilliseconds": 1533.307,
+          "finalMemory": {
+            "rss": 349831168,
+            "heapTotal": 23080960,
+            "heapUsed": 18076232,
+            "external": 176271960,
+            "arrayBuffers": 168846108
+          },
+          "resourceMaxRssBytes": 349831168,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 350068736,
+          "peakRssDeltaBytes": 217292800,
+          "baselineMemory": {
+            "rss": 132775936,
+            "heapTotal": 20197376,
+            "heapUsed": 18394792,
+            "external": 25001552,
+            "arrayBuffers": 17510204
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 800,
+            "height": 533,
+            "bytes": 55764,
+            "sha256": "420141441d849ce60385368251c991ac9391daf3e85a7334a42752692ad85191",
+            "corner": {
+              "red": 181,
+              "green": 183,
+              "blue": 192,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 55764,
+          "wallMilliseconds": 1237.532487,
+          "cpuMilliseconds": 1380.181,
+          "finalMemory": {
+            "rss": 349573120,
+            "heapTotal": 23343104,
+            "heapUsed": 18916680,
+            "external": 176406248,
+            "arrayBuffers": 168980396
+          },
+          "resourceMaxRssBytes": 349573120,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 349872128,
+          "peakRssDeltaBytes": 218140672,
+          "baselineMemory": {
+            "rss": 131731456,
+            "heapTotal": 20721664,
+            "heapUsed": 18395536,
+            "external": 25001552,
+            "arrayBuffers": 17510204
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "png-resize-1000",
+      "title": "4000x3000 RGBA PNG to 1000px PNG",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 569.0212490000001,
+          "p95": 579.4799380000002,
+          "minimum": 554.2867620000001,
+          "maximum": 579.4799380000002
+        },
+        "cpuMilliseconds": {
+          "median": 651.102
+        },
+        "peakRssBytes": {
+          "median": 424521728,
+          "maximum": 424710144
+        },
+        "peakRssDeltaBytes": {
+          "median": 293453824,
+          "maximum": 294031360
+        },
+        "outputBytes": {
+          "median": 1177687
+        },
+        "finalExternalBytes": {
+          "median": 318990085
+        },
+        "finalArrayBuffersBytes": {
+          "median": 311564233
+        },
+        "output": {
+          "format": "png",
+          "width": 1000,
+          "height": 750,
+          "bytes": 1177687,
+          "sha256": "f5889ab8e60abf3f48b95c52b6be7a80dcce651b20cf9e670a14de00ba7c6959",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 4,
+            "alpha": 64
+          }
+        },
+        "qualityPsnrDb": 57.57144062469233,
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 1000,
+            "height": 750,
+            "bytes": 1177687,
+            "sha256": "f5889ab8e60abf3f48b95c52b6be7a80dcce651b20cf9e670a14de00ba7c6959",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 4,
+              "alpha": 64
+            }
+          },
+          "outputBytes": 1177687,
+          "wallMilliseconds": 569.0212490000001,
+          "cpuMilliseconds": 651.102,
+          "finalMemory": {
+            "rss": 424218624,
+            "heapTotal": 22556672,
+            "heapUsed": 17531984,
+            "external": 318990085,
+            "arrayBuffers": 311564233
+          },
+          "resourceMaxRssBytes": 444252160,
+          "qualityPsnrDb": 57.57144062469233,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 424710144,
+          "peakRssDeltaBytes": 294031360,
+          "baselineMemory": {
+            "rss": 130678784,
+            "heapTotal": 19935232,
+            "heapUsed": 18057256,
+            "external": 18433140,
+            "arrayBuffers": 10941792
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 1000,
+            "height": 750,
+            "bytes": 1177687,
+            "sha256": "f5889ab8e60abf3f48b95c52b6be7a80dcce651b20cf9e670a14de00ba7c6959",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 4,
+              "alpha": 64
+            }
+          },
+          "outputBytes": 1177687,
+          "wallMilliseconds": 554.2867620000001,
+          "cpuMilliseconds": 637.4,
+          "finalMemory": {
+            "rss": 422805504,
+            "heapTotal": 22556672,
+            "heapUsed": 18261200,
+            "external": 318990085,
+            "arrayBuffers": 311564233
+          },
+          "resourceMaxRssBytes": 446959616,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 423198720,
+          "peakRssDeltaBytes": 291364864,
+          "baselineMemory": {
+            "rss": 131833856,
+            "heapTotal": 19935232,
+            "heapUsed": 18052224,
+            "external": 18433140,
+            "arrayBuffers": 10941792
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 1000,
+            "height": 750,
+            "bytes": 1177687,
+            "sha256": "f5889ab8e60abf3f48b95c52b6be7a80dcce651b20cf9e670a14de00ba7c6959",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 4,
+              "alpha": 64
+            }
+          },
+          "outputBytes": 1177687,
+          "wallMilliseconds": 579.4799380000002,
+          "cpuMilliseconds": 681.835,
+          "finalMemory": {
+            "rss": 424194048,
+            "heapTotal": 22294528,
+            "heapUsed": 17697552,
+            "external": 318990085,
+            "arrayBuffers": 311564233
+          },
+          "resourceMaxRssBytes": 445038592,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 424521728,
+          "peakRssDeltaBytes": 293453824,
+          "baselineMemory": {
+            "rss": 131067904,
+            "heapTotal": 19673088,
+            "heapUsed": 18051776,
+            "external": 18433140,
+            "arrayBuffers": 10941792
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "png-alpha-resize",
+      "title": "Transparent PNG resize with alpha preservation",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 73.57233299999996,
+          "p95": 78.56184900000005,
+          "minimum": 71.41610500000002,
+          "maximum": 78.56184900000005
+        },
+        "cpuMilliseconds": {
+          "median": 142.546
+        },
+        "peakRssBytes": {
+          "median": 132321280,
+          "maximum": 132632576
+        },
+        "peakRssDeltaBytes": {
+          "median": 17686528,
+          "maximum": 17969152
+        },
+        "outputBytes": {
+          "median": 30574
+        },
+        "finalExternalBytes": {
+          "median": 28258035
+        },
+        "finalArrayBuffersBytes": {
+          "median": 20805389
+        },
+        "output": {
+          "format": "png",
+          "width": 800,
+          "height": 320,
+          "bytes": 30574,
+          "sha256": "6e9838a63623ac150d8263b53b5a27cbf3e62fc40cdd2b53dc2f1542ef19ae76",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 0
+          }
+        },
+        "qualityPsnrDb": 66.17531554733117,
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 800,
+            "height": 320,
+            "bytes": 30574,
+            "sha256": "6e9838a63623ac150d8263b53b5a27cbf3e62fc40cdd2b53dc2f1542ef19ae76",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 30574,
+          "wallMilliseconds": 78.56184900000005,
+          "cpuMilliseconds": 144.462,
+          "finalMemory": {
+            "rss": 132116480,
+            "heapTotal": 22032384,
+            "heapUsed": 18689280,
+            "external": 28258035,
+            "arrayBuffers": 20805389
+          },
+          "resourceMaxRssBytes": 156569600,
+          "qualityPsnrDb": 66.17531554733117,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 132632576,
+          "peakRssDeltaBytes": 17686528,
+          "baselineMemory": {
+            "rss": 114946048,
+            "heapTotal": 19673088,
+            "heapUsed": 18033392,
+            "external": 7920459,
+            "arrayBuffers": 402317
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 800,
+            "height": 320,
+            "bytes": 30574,
+            "sha256": "6e9838a63623ac150d8263b53b5a27cbf3e62fc40cdd2b53dc2f1542ef19ae76",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 30574,
+          "wallMilliseconds": 73.57233299999996,
+          "cpuMilliseconds": 142.546,
+          "finalMemory": {
+            "rss": 131915776,
+            "heapTotal": 22294528,
+            "heapUsed": 18901272,
+            "external": 28258035,
+            "arrayBuffers": 20805389
+          },
+          "resourceMaxRssBytes": 152457216,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 132321280,
+          "peakRssDeltaBytes": 17969152,
+          "baselineMemory": {
+            "rss": 114352128,
+            "heapTotal": 19673088,
+            "heapUsed": 18025760,
+            "external": 7920459,
+            "arrayBuffers": 402317
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 800,
+            "height": 320,
+            "bytes": 30574,
+            "sha256": "6e9838a63623ac150d8263b53b5a27cbf3e62fc40cdd2b53dc2f1542ef19ae76",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 30574,
+          "wallMilliseconds": 71.41610500000002,
+          "cpuMilliseconds": 136.03,
+          "finalMemory": {
+            "rss": 130490368,
+            "heapTotal": 22556672,
+            "heapUsed": 19291240,
+            "external": 28258035,
+            "arrayBuffers": 20805389
+          },
+          "resourceMaxRssBytes": 153948160,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 130732032,
+          "peakRssDeltaBytes": 16494592,
+          "baselineMemory": {
+            "rss": 114237440,
+            "heapTotal": 20459520,
+            "heapUsed": 18034352,
+            "external": 7920459,
+            "arrayBuffers": 402317
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "jpeg-to-png",
+      "title": "2400x2400 JPEG to PNG",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 434.2787579999999,
+          "p95": 439.664348,
+          "minimum": 425.17464700000005,
+          "maximum": 439.664348
+        },
+        "cpuMilliseconds": {
+          "median": 535.565
+        },
+        "peakRssBytes": {
+          "median": 187043840,
+          "maximum": 188653568
+        },
+        "peakRssDeltaBytes": {
+          "median": 67633152,
+          "maximum": 68681728
+        },
+        "outputBytes": {
+          "median": 1703936
+        },
+        "finalExternalBytes": {
+          "median": 81371103
+        },
+        "finalArrayBuffersBytes": {
+          "median": 73633988
+        },
+        "output": {
+          "format": "png",
+          "width": 2400,
+          "height": 2400,
+          "bytes": 1703936,
+          "sha256": "2b8d153f007852bd5f18b35e363e7c6e4072462390f4bfe0842c2f0be9089049",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 255
+          }
+        },
+        "qualityPsnrDb": 55.0482941742397,
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 2400,
+            "height": 2400,
+            "bytes": 1703936,
+            "sha256": "2b8d153f007852bd5f18b35e363e7c6e4072462390f4bfe0842c2f0be9089049",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 1703936,
+          "wallMilliseconds": 434.2787579999999,
+          "cpuMilliseconds": 543.069,
+          "finalMemory": {
+            "rss": 185610240,
+            "heapTotal": 20983808,
+            "heapUsed": 18541280,
+            "external": 72594183,
+            "arrayBuffers": 64857068
+          },
+          "resourceMaxRssBytes": 204853248,
+          "qualityPsnrDb": 55.0482941742397,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 185823232,
+          "peakRssDeltaBytes": 64946176,
+          "baselineMemory": {
+            "rss": 120877056,
+            "heapTotal": 19935232,
+            "heapUsed": 18094712,
+            "external": 9878290,
+            "arrayBuffers": 2075679
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 2400,
+            "height": 2400,
+            "bytes": 1703936,
+            "sha256": "2b8d153f007852bd5f18b35e363e7c6e4072462390f4bfe0842c2f0be9089049",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 1703936,
+          "wallMilliseconds": 425.17464700000005,
+          "cpuMilliseconds": 510.818,
+          "finalMemory": {
+            "rss": 187043840,
+            "heapTotal": 20983808,
+            "heapUsed": 18790928,
+            "external": 81371103,
+            "arrayBuffers": 73633988
+          },
+          "resourceMaxRssBytes": 195817472,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 187043840,
+          "peakRssDeltaBytes": 68681728,
+          "baselineMemory": {
+            "rss": 118362112,
+            "heapTotal": 19673088,
+            "heapUsed": 18097328,
+            "external": 9878290,
+            "arrayBuffers": 2075679
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 2400,
+            "height": 2400,
+            "bytes": 1703936,
+            "sha256": "2b8d153f007852bd5f18b35e363e7c6e4072462390f4bfe0842c2f0be9089049",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 1703936,
+          "wallMilliseconds": 439.664348,
+          "cpuMilliseconds": 535.565,
+          "finalMemory": {
+            "rss": 188653568,
+            "heapTotal": 20721664,
+            "heapUsed": 18802136,
+            "external": 81371103,
+            "arrayBuffers": 73633988
+          },
+          "resourceMaxRssBytes": 206254080,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 188653568,
+          "peakRssDeltaBytes": 67633152,
+          "baselineMemory": {
+            "rss": 121020416,
+            "heapTotal": 19935232,
+            "heapUsed": 18094904,
+            "external": 9878290,
+            "arrayBuffers": 2075679
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "png-to-jpeg",
+      "title": "Transparent PNG to JPEG quality 80 on white",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 171.86454399999997,
+          "p95": 176.20616100000007,
+          "minimum": 159.81998499999997,
+          "maximum": 176.20616100000007
+        },
+        "cpuMilliseconds": {
+          "median": 239.214
+        },
+        "peakRssBytes": {
+          "median": 119193600,
+          "maximum": 119709696
+        },
+        "peakRssDeltaBytes": {
+          "median": 3186688,
+          "maximum": 11845632
+        },
+        "outputBytes": {
+          "median": 15390
+        },
+        "finalExternalBytes": {
+          "median": 15120825
+        },
+        "finalArrayBuffersBytes": {
+          "median": 7668179
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 1200,
+          "height": 480,
+          "bytes": 15390,
+          "sha256": "51e2adf187ea89c82a8aadfc5274c9c5cf46c09257c8c74a1db25da36ba2daf7",
+          "corner": {
+            "red": 255,
+            "green": 255,
+            "blue": 255,
+            "alpha": 255
+          }
+        },
+        "qualityPsnrDb": 40.383860868222584,
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 480,
+            "bytes": 15390,
+            "sha256": "51e2adf187ea89c82a8aadfc5274c9c5cf46c09257c8c74a1db25da36ba2daf7",
+            "corner": {
+              "red": 255,
+              "green": 255,
+              "blue": 255,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 15390,
+          "wallMilliseconds": 171.86454399999997,
+          "cpuMilliseconds": 239.214,
+          "finalMemory": {
+            "rss": 118112256,
+            "heapTotal": 21770240,
+            "heapUsed": 18800280,
+            "external": 15120825,
+            "arrayBuffers": 7668179
+          },
+          "resourceMaxRssBytes": 154750976,
+          "qualityPsnrDb": 40.383860868222584,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 118939648,
+          "peakRssDeltaBytes": 3186688,
+          "baselineMemory": {
+            "rss": 115752960,
+            "heapTotal": 19148800,
+            "heapUsed": 18159200,
+            "external": 7905275,
+            "arrayBuffers": 387133
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 480,
+            "bytes": 15390,
+            "sha256": "51e2adf187ea89c82a8aadfc5274c9c5cf46c09257c8c74a1db25da36ba2daf7",
+            "corner": {
+              "red": 255,
+              "green": 255,
+              "blue": 255,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 15390,
+          "wallMilliseconds": 176.20616100000007,
+          "cpuMilliseconds": 251.232,
+          "finalMemory": {
+            "rss": 119398400,
+            "heapTotal": 22294528,
+            "heapUsed": 18992896,
+            "external": 15121337,
+            "arrayBuffers": 7668691
+          },
+          "resourceMaxRssBytes": 156860416,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 119709696,
+          "peakRssDeltaBytes": 11845632,
+          "baselineMemory": {
+            "rss": 107864064,
+            "heapTotal": 19935232,
+            "heapUsed": 18163920,
+            "external": 7905275,
+            "arrayBuffers": 387133
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 480,
+            "bytes": 15390,
+            "sha256": "51e2adf187ea89c82a8aadfc5274c9c5cf46c09257c8c74a1db25da36ba2daf7",
+            "corner": {
+              "red": 255,
+              "green": 255,
+              "blue": 255,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 15390,
+          "wallMilliseconds": 159.81998499999997,
+          "cpuMilliseconds": 228.667,
+          "finalMemory": {
+            "rss": 118755328,
+            "heapTotal": 22294528,
+            "heapUsed": 18631408,
+            "external": 15094141,
+            "arrayBuffers": 7641495
+          },
+          "resourceMaxRssBytes": 154669056,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 119193600,
+          "peakRssDeltaBytes": 2797568,
+          "baselineMemory": {
+            "rss": 116396032,
+            "heapTotal": 19935232,
+            "heapUsed": 18153872,
+            "external": 7905275,
+            "arrayBuffers": 387133
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "auto-orient-6-lossless",
+      "title": "EXIF orientation 6 JPEG coefficient rotation with an eight-row edge trim",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "unsupported",
+        "errors": [
+          "Jimp does not expose coefficient-domain JPEG orientation"
+        ]
+      },
+      "samples": [
+        {
+          "status": "unsupported",
+          "errors": [
+            "Jimp does not expose coefficient-domain JPEG orientation"
+          ]
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "rotate-earthrise-lossless",
+      "title": "Rotate the 2400x2400 Earthrise JPEG clockwise with exact coefficients",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "unsupported",
+        "errors": [
+          "Jimp does not expose coefficient-domain JPEG orientation"
+        ]
+      },
+      "samples": [
+        {
+          "status": "unsupported",
+          "errors": [
+            "Jimp does not expose coefficient-domain JPEG orientation"
+          ]
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "auto-orient-6",
+      "title": "EXIF orientation 6 JPEG auto-orient and encode",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 414.21602899999993,
+          "p95": 416.02281600000015,
+          "minimum": 408.83323199999995,
+          "maximum": 416.02281600000015
+        },
+        "cpuMilliseconds": {
+          "median": 532.119
+        },
+        "peakRssBytes": {
+          "median": 151719936,
+          "maximum": 155275264
+        },
+        "peakRssDeltaBytes": {
+          "median": 34873344,
+          "maximum": 39780352
+        },
+        "outputBytes": {
+          "median": 388787
+        },
+        "finalExternalBytes": {
+          "median": 30987692
+        },
+        "finalArrayBuffersBytes": {
+          "median": 23209113
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 1800,
+          "height": 1200,
+          "bytes": 388787,
+          "sha256": "bf541b196e800cf5fc3a90684fdd04c818d3d7cee4b5739de08bb8370a52c84b",
+          "corner": {
+            "red": 111,
+            "green": 157,
+            "blue": 218,
+            "alpha": 255
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1800,
+            "height": 1200,
+            "bytes": 388787,
+            "sha256": "bf541b196e800cf5fc3a90684fdd04c818d3d7cee4b5739de08bb8370a52c84b",
+            "corner": {
+              "red": 111,
+              "green": 157,
+              "blue": 218,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 388787,
+          "wallMilliseconds": 416.02281600000015,
+          "cpuMilliseconds": 538.422,
+          "finalMemory": {
+            "rss": 154947584,
+            "heapTotal": 25702400,
+            "heapUsed": 21509272,
+            "external": 42882180,
+            "arrayBuffers": 35103601
+          },
+          "resourceMaxRssBytes": 179912704,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 155275264,
+          "peakRssDeltaBytes": 39780352,
+          "baselineMemory": {
+            "rss": 115494912,
+            "heapTotal": 19935232,
+            "heapUsed": 18268800,
+            "external": 8604605,
+            "arrayBuffers": 760530
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1800,
+            "height": 1200,
+            "bytes": 388787,
+            "sha256": "bf541b196e800cf5fc3a90684fdd04c818d3d7cee4b5739de08bb8370a52c84b",
+            "corner": {
+              "red": 111,
+              "green": 157,
+              "blue": 218,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 388787,
+          "wallMilliseconds": 408.83323199999995,
+          "cpuMilliseconds": 532.119,
+          "finalMemory": {
+            "rss": 149172224,
+            "heapTotal": 23867392,
+            "heapUsed": 19419872,
+            "external": 30987692,
+            "arrayBuffers": 23209113
+          },
+          "resourceMaxRssBytes": 180994048,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 149585920,
+          "peakRssDeltaBytes": 32526336,
+          "baselineMemory": {
+            "rss": 117059584,
+            "heapTotal": 20459520,
+            "heapUsed": 18275776,
+            "external": 8604605,
+            "arrayBuffers": 760530
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1800,
+            "height": 1200,
+            "bytes": 388787,
+            "sha256": "bf541b196e800cf5fc3a90684fdd04c818d3d7cee4b5739de08bb8370a52c84b",
+            "corner": {
+              "red": 111,
+              "green": 157,
+              "blue": 218,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 388787,
+          "wallMilliseconds": 414.21602899999993,
+          "cpuMilliseconds": 532.073,
+          "finalMemory": {
+            "rss": 151449600,
+            "heapTotal": 22556672,
+            "heapUsed": 19596688,
+            "external": 30987692,
+            "arrayBuffers": 23209113
+          },
+          "resourceMaxRssBytes": 181649408,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 151719936,
+          "peakRssDeltaBytes": 34873344,
+          "baselineMemory": {
+            "rss": 116846592,
+            "heapTotal": 20197376,
+            "heapUsed": 18283448,
+            "external": 8604605,
+            "arrayBuffers": 760530
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "gif-first-frame-png",
+      "title": "Decode first composited frame of a 70-frame GIF to PNG",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 6.220364999999958,
+          "p95": 6.5192650000000185,
+          "minimum": 5.960183000000029,
+          "maximum": 6.5192650000000185
+        },
+        "cpuMilliseconds": {
+          "median": 12.141
+        },
+        "peakRssBytes": {
+          "median": 108904448,
+          "maximum": 109883392
+        },
+        "peakRssDeltaBytes": {
+          "median": 1572864,
+          "maximum": 1998848
+        },
+        "outputBytes": {
+          "median": 438
+        },
+        "finalExternalBytes": {
+          "median": 8240873
+        },
+        "finalArrayBuffersBytes": {
+          "median": 719855
+        },
+        "output": {
+          "format": "png",
+          "width": 200,
+          "height": 200,
+          "bytes": 438,
+          "sha256": "ceb1d50233f25da23b118241409d19da8c6d13641fa0197e3f2d3e88a99e435e"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 200,
+            "height": 200,
+            "bytes": 438,
+            "sha256": "ceb1d50233f25da23b118241409d19da8c6d13641fa0197e3f2d3e88a99e435e"
+          },
+          "outputBytes": 438,
+          "wallMilliseconds": 6.220364999999958,
+          "cpuMilliseconds": 11.928,
+          "finalMemory": {
+            "rss": 109588480,
+            "heapTotal": 20983808,
+            "heapUsed": 18648528,
+            "external": 8240873,
+            "arrayBuffers": 719855
+          },
+          "resourceMaxRssBytes": 126881792,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 109883392,
+          "peakRssDeltaBytes": 1998848,
+          "baselineMemory": {
+            "rss": 107884544,
+            "heapTotal": 19410944,
+            "heapUsed": 17952112,
+            "external": 7958695,
+            "arrayBuffers": 372181
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 200,
+            "height": 200,
+            "bytes": 438,
+            "sha256": "ceb1d50233f25da23b118241409d19da8c6d13641fa0197e3f2d3e88a99e435e"
+          },
+          "outputBytes": 438,
+          "wallMilliseconds": 6.5192650000000185,
+          "cpuMilliseconds": 12.141,
+          "finalMemory": {
+            "rss": 108904448,
+            "heapTotal": 20721664,
+            "heapUsed": 18667656,
+            "external": 8240873,
+            "arrayBuffers": 719855
+          },
+          "resourceMaxRssBytes": 126676992,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 108904448,
+          "peakRssDeltaBytes": 1572864,
+          "baselineMemory": {
+            "rss": 107331584,
+            "heapTotal": 19148800,
+            "heapUsed": 17950936,
+            "external": 7958695,
+            "arrayBuffers": 372181
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 200,
+            "height": 200,
+            "bytes": 438,
+            "sha256": "ceb1d50233f25da23b118241409d19da8c6d13641fa0197e3f2d3e88a99e435e"
+          },
+          "outputBytes": 438,
+          "wallMilliseconds": 5.960183000000029,
+          "cpuMilliseconds": 12.534,
+          "finalMemory": {
+            "rss": 108101632,
+            "heapTotal": 20721664,
+            "heapUsed": 18399432,
+            "external": 8240873,
+            "arrayBuffers": 719855
+          },
+          "resourceMaxRssBytes": 125628416,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 108101632,
+          "peakRssDeltaBytes": 1310720,
+          "baselineMemory": {
+            "rss": 106790912,
+            "heapTotal": 19410944,
+            "heapUsed": 17952808,
+            "external": 7958695,
+            "arrayBuffers": 372181
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "png-palette-roundtrip",
+      "title": "Palette PNG decode and encode",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 1.6950119999999629,
+          "p95": 1.7249869999999987,
+          "minimum": 1.5166530000000193,
+          "maximum": 1.7249869999999987
+        },
+        "cpuMilliseconds": {
+          "median": 2.43
+        },
+        "peakRssBytes": {
+          "median": 107241472,
+          "maximum": 109002752
+        },
+        "peakRssDeltaBytes": {
+          "median": 651264,
+          "maximum": 847872
+        },
+        "outputBytes": {
+          "median": 1270
+        },
+        "finalExternalBytes": {
+          "median": 7881397
+        },
+        "finalArrayBuffersBytes": {
+          "median": 454259
+        },
+        "output": {
+          "format": "png",
+          "width": 32,
+          "height": 32,
+          "bytes": 1270,
+          "sha256": "e8f39ebcbe3e229f199791d3df50c1d1076539f878028763dc1beb6ea268aff4"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 32,
+            "height": 32,
+            "bytes": 1270,
+            "sha256": "e8f39ebcbe3e229f199791d3df50c1d1076539f878028763dc1beb6ea268aff4"
+          },
+          "outputBytes": 1270,
+          "wallMilliseconds": 1.5166530000000193,
+          "cpuMilliseconds": 2.253,
+          "finalMemory": {
+            "rss": 107024384,
+            "heapTotal": 19673088,
+            "heapUsed": 18388912,
+            "external": 7881397,
+            "arrayBuffers": 454259
+          },
+          "resourceMaxRssBytes": 128925696,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 107208704,
+          "peakRssDeltaBytes": 446464,
+          "baselineMemory": {
+            "rss": 106762240,
+            "heapTotal": 19410944,
+            "heapUsed": 17996120,
+            "external": 7865647,
+            "arrayBuffers": 373013
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 32,
+            "height": 32,
+            "bytes": 1270,
+            "sha256": "e8f39ebcbe3e229f199791d3df50c1d1076539f878028763dc1beb6ea268aff4"
+          },
+          "outputBytes": 1270,
+          "wallMilliseconds": 1.6950119999999629,
+          "cpuMilliseconds": 2.43,
+          "finalMemory": {
+            "rss": 106852352,
+            "heapTotal": 19935232,
+            "heapUsed": 18388488,
+            "external": 7881397,
+            "arrayBuffers": 454259
+          },
+          "resourceMaxRssBytes": 128815104,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 107241472,
+          "peakRssDeltaBytes": 651264,
+          "baselineMemory": {
+            "rss": 106590208,
+            "heapTotal": 19148800,
+            "heapUsed": 17995760,
+            "external": 7865647,
+            "arrayBuffers": 373013
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 32,
+            "height": 32,
+            "bytes": 1270,
+            "sha256": "e8f39ebcbe3e229f199791d3df50c1d1076539f878028763dc1beb6ea268aff4"
+          },
+          "outputBytes": 1270,
+          "wallMilliseconds": 1.7249869999999987,
+          "cpuMilliseconds": 2.578,
+          "finalMemory": {
+            "rss": 108417024,
+            "heapTotal": 20197376,
+            "heapUsed": 18394064,
+            "external": 7881397,
+            "arrayBuffers": 454259
+          },
+          "resourceMaxRssBytes": 125972480,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 109002752,
+          "peakRssDeltaBytes": 847872,
+          "baselineMemory": {
+            "rss": 108154880,
+            "heapTotal": 19935232,
+            "heapUsed": 17994360,
+            "external": 7865647,
+            "arrayBuffers": 373013
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "png-crop-roundtrip",
+      "title": "Transparent 1200x480 PNG crop to 1000x400 PNG",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 23.297656000000018,
+          "p95": 27.002364,
+          "minimum": 22.536329000000023,
+          "maximum": 27.002364
+        },
+        "cpuMilliseconds": {
+          "median": 51.546
+        },
+        "peakRssBytes": {
+          "median": 113573888,
+          "maximum": 114233344
+        },
+        "peakRssDeltaBytes": {
+          "median": 7471104,
+          "maximum": 7479296
+        },
+        "outputBytes": {
+          "median": 41292
+        },
+        "finalExternalBytes": {
+          "median": 17438646
+        },
+        "finalArrayBuffersBytes": {
+          "median": 9986000
+        },
+        "output": {
+          "format": "png",
+          "width": 1000,
+          "height": 400,
+          "bytes": 41292,
+          "sha256": "9825de0feae2d0a0fae845758a1b000c4e0597faaced97b753f4bd1a0c9e0d4e",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 0
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 1000,
+            "height": 400,
+            "bytes": 41292,
+            "sha256": "9825de0feae2d0a0fae845758a1b000c4e0597faaced97b753f4bd1a0c9e0d4e",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 41292,
+          "wallMilliseconds": 27.002364,
+          "cpuMilliseconds": 59.503,
+          "finalMemory": {
+            "rss": 113573888,
+            "heapTotal": 19935232,
+            "heapUsed": 18461504,
+            "external": 17438646,
+            "arrayBuffers": 9986000
+          },
+          "resourceMaxRssBytes": 134520832,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 113573888,
+          "peakRssDeltaBytes": 7471104,
+          "baselineMemory": {
+            "rss": 106102784,
+            "heapTotal": 19673088,
+            "heapUsed": 18011112,
+            "external": 7931177,
+            "arrayBuffers": 413035
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 1000,
+            "height": 400,
+            "bytes": 41292,
+            "sha256": "9825de0feae2d0a0fae845758a1b000c4e0597faaced97b753f4bd1a0c9e0d4e",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 41292,
+          "wallMilliseconds": 22.536329000000023,
+          "cpuMilliseconds": 51.546,
+          "finalMemory": {
+            "rss": 113217536,
+            "heapTotal": 19935232,
+            "heapUsed": 18459784,
+            "external": 17438646,
+            "arrayBuffers": 9986000
+          },
+          "resourceMaxRssBytes": 131424256,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 113225728,
+          "peakRssDeltaBytes": 7479296,
+          "baselineMemory": {
+            "rss": 105746432,
+            "heapTotal": 18886656,
+            "heapUsed": 18009392,
+            "external": 7931177,
+            "arrayBuffers": 413035
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 1000,
+            "height": 400,
+            "bytes": 41292,
+            "sha256": "9825de0feae2d0a0fae845758a1b000c4e0597faaced97b753f4bd1a0c9e0d4e",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 41292,
+          "wallMilliseconds": 23.297656000000018,
+          "cpuMilliseconds": 50.335,
+          "finalMemory": {
+            "rss": 114233344,
+            "heapTotal": 19935232,
+            "heapUsed": 18457424,
+            "external": 17438646,
+            "arrayBuffers": 9986000
+          },
+          "resourceMaxRssBytes": 132227072,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 114233344,
+          "peakRssDeltaBytes": 7208960,
+          "baselineMemory": {
+            "rss": 107024384,
+            "heapTotal": 19410944,
+            "heapUsed": 18007864,
+            "external": 7931177,
+            "arrayBuffers": 413035
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "png-crop-resize-roundtrip",
+      "title": "4000x3000 PNG crop to 2000x1500 and resize to 500x375 PNG",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 368.5967969999999,
+          "p95": 381.48168999999996,
+          "minimum": 361.46053299999994,
+          "maximum": 381.48168999999996
+        },
+        "cpuMilliseconds": {
+          "median": 456.142
+        },
+        "peakRssBytes": {
+          "median": 229752832,
+          "maximum": 230371328
+        },
+        "peakRssDeltaBytes": {
+          "median": 109498368,
+          "maximum": 110227456
+        },
+        "outputBytes": {
+          "median": 247275
+        },
+        "finalExternalBytes": {
+          "median": 92520074
+        },
+        "finalArrayBuffersBytes": {
+          "median": 85094222
+        },
+        "output": {
+          "format": "png",
+          "width": 500,
+          "height": 375,
+          "bytes": 247275,
+          "sha256": "bf4952843f486420750cf8b8ff240b94856c41ea18b462d09cdca89e5417b987"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 500,
+            "height": 375,
+            "bytes": 247275,
+            "sha256": "bf4952843f486420750cf8b8ff240b94856c41ea18b462d09cdca89e5417b987"
+          },
+          "outputBytes": 247275,
+          "wallMilliseconds": 361.46053299999994,
+          "cpuMilliseconds": 441.421,
+          "finalMemory": {
+            "rss": 196091904,
+            "heapTotal": 21508096,
+            "heapUsed": 18272280,
+            "external": 92520074,
+            "arrayBuffers": 85094222
+          },
+          "resourceMaxRssBytes": 242675712,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 230371328,
+          "peakRssDeltaBytes": 109498368,
+          "baselineMemory": {
+            "rss": 120872960,
+            "heapTotal": 19148800,
+            "heapUsed": 18080960,
+            "external": 17502728,
+            "arrayBuffers": 10011380
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 500,
+            "height": 375,
+            "bytes": 247275,
+            "sha256": "bf4952843f486420750cf8b8ff240b94856c41ea18b462d09cdca89e5417b987"
+          },
+          "outputBytes": 247275,
+          "wallMilliseconds": 368.5967969999999,
+          "cpuMilliseconds": 456.142,
+          "finalMemory": {
+            "rss": 197099520,
+            "heapTotal": 22032384,
+            "heapUsed": 18245296,
+            "external": 92520074,
+            "arrayBuffers": 85094222
+          },
+          "resourceMaxRssBytes": 242814976,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 229715968,
+          "peakRssDeltaBytes": 108011520,
+          "baselineMemory": {
+            "rss": 121704448,
+            "heapTotal": 19673088,
+            "heapUsed": 18077312,
+            "external": 17502728,
+            "arrayBuffers": 10011380
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 500,
+            "height": 375,
+            "bytes": 247275,
+            "sha256": "bf4952843f486420750cf8b8ff240b94856c41ea18b462d09cdca89e5417b987"
+          },
+          "outputBytes": 247275,
+          "wallMilliseconds": 381.48168999999996,
+          "cpuMilliseconds": 475.976,
+          "finalMemory": {
+            "rss": 196907008,
+            "heapTotal": 22032384,
+            "heapUsed": 17375960,
+            "external": 92520074,
+            "arrayBuffers": 85094222
+          },
+          "resourceMaxRssBytes": 242892800,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 229752832,
+          "peakRssDeltaBytes": 110227456,
+          "baselineMemory": {
+            "rss": 119525376,
+            "heapTotal": 19410944,
+            "heapUsed": 18082504,
+            "external": 17502728,
+            "arrayBuffers": 10011380
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "png-gray16-to-jpeg",
+      "title": "16-bit grayscale PNG to JPEG",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 2.4898370000000227,
+          "p95": 3.0269670000000133,
+          "minimum": 2.472442000000001,
+          "maximum": 3.0269670000000133
+        },
+        "cpuMilliseconds": {
+          "median": 2.854
+        },
+        "peakRssBytes": {
+          "median": 108953600,
+          "maximum": 109654016
+        },
+        "peakRssDeltaBytes": {
+          "median": 1441792,
+          "maximum": 1867776
+        },
+        "outputBytes": {
+          "median": 388
+        },
+        "finalExternalBytes": {
+          "median": 7910952
+        },
+        "finalArrayBuffersBytes": {
+          "median": 484933
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 32,
+          "height": 32,
+          "bytes": 388,
+          "sha256": "da6bcfd0e9efef58e0af7464b92e4f7ce81b40ed507b734e3f6907e8e31a8fa0"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 32,
+            "height": 32,
+            "bytes": 388,
+            "sha256": "da6bcfd0e9efef58e0af7464b92e4f7ce81b40ed507b734e3f6907e8e31a8fa0"
+          },
+          "outputBytes": 388,
+          "wallMilliseconds": 2.472442000000001,
+          "cpuMilliseconds": 2.802,
+          "finalMemory": {
+            "rss": 108638208,
+            "heapTotal": 20983808,
+            "heapUsed": 18531736,
+            "external": 7910952,
+            "arrayBuffers": 484933
+          },
+          "resourceMaxRssBytes": 130256896,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 108638208,
+          "peakRssDeltaBytes": 1310720,
+          "baselineMemory": {
+            "rss": 107327488,
+            "heapTotal": 19673088,
+            "heapUsed": 18069656,
+            "external": 7863646,
+            "arrayBuffers": 372131
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 32,
+            "height": 32,
+            "bytes": 388,
+            "sha256": "da6bcfd0e9efef58e0af7464b92e4f7ce81b40ed507b734e3f6907e8e31a8fa0"
+          },
+          "outputBytes": 388,
+          "wallMilliseconds": 2.4898370000000227,
+          "cpuMilliseconds": 2.854,
+          "finalMemory": {
+            "rss": 108953600,
+            "heapTotal": 20983808,
+            "heapUsed": 18521072,
+            "external": 7910952,
+            "arrayBuffers": 484933
+          },
+          "resourceMaxRssBytes": 130678784,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 108953600,
+          "peakRssDeltaBytes": 1441792,
+          "baselineMemory": {
+            "rss": 107511808,
+            "heapTotal": 19673088,
+            "heapUsed": 18068720,
+            "external": 7863646,
+            "arrayBuffers": 372131
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 32,
+            "height": 32,
+            "bytes": 388,
+            "sha256": "da6bcfd0e9efef58e0af7464b92e4f7ce81b40ed507b734e3f6907e8e31a8fa0"
+          },
+          "outputBytes": 388,
+          "wallMilliseconds": 3.0269670000000133,
+          "cpuMilliseconds": 3.447,
+          "finalMemory": {
+            "rss": 109096960,
+            "heapTotal": 20983808,
+            "heapUsed": 18520816,
+            "external": 7910952,
+            "arrayBuffers": 484933
+          },
+          "resourceMaxRssBytes": 126328832,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 109654016,
+          "peakRssDeltaBytes": 1867776,
+          "baselineMemory": {
+            "rss": 107786240,
+            "heapTotal": 19673088,
+            "heapUsed": 18069472,
+            "external": 7863646,
+            "arrayBuffers": 372131
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "lambda-twilio-mms-jpeg-1024",
+      "title": "Lambda Twilio MMS upload: JPEG downscale to 1024 and encode JPEG 80",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 811.3018999999999,
+          "p95": 828.1841019999999,
+          "minimum": 797.6054140000001,
+          "maximum": 828.1841019999999
+        },
+        "cpuMilliseconds": {
+          "median": 990.002
+        },
+        "peakRssBytes": {
+          "median": 248025088,
+          "maximum": 248033280
+        },
+        "peakRssDeltaBytes": {
+          "median": 119459840,
+          "maximum": 120295424
+        },
+        "outputBytes": {
+          "median": 239663
+        },
+        "finalExternalBytes": {
+          "median": 24617592
+        },
+        "finalArrayBuffersBytes": {
+          "median": 17191740
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 1024,
+          "height": 768,
+          "bytes": 239663,
+          "sha256": "9d2eba281637a8092cf089557f0dd5170d9aca22683b96c097443b3cc9b6e6aa"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1024,
+            "height": 768,
+            "bytes": 239663,
+            "sha256": "9d2eba281637a8092cf089557f0dd5170d9aca22683b96c097443b3cc9b6e6aa"
+          },
+          "outputBytes": 239663,
+          "wallMilliseconds": 797.6054140000001,
+          "cpuMilliseconds": 990.002,
+          "finalMemory": {
+            "rss": 150466560,
+            "heapTotal": 23080960,
+            "heapUsed": 18328408,
+            "external": 24617592,
+            "arrayBuffers": 17191740
+          },
+          "resourceMaxRssBytes": 262258688,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 248025088,
+          "peakRssDeltaBytes": 120295424,
+          "baselineMemory": {
+            "rss": 127729664,
+            "heapTotal": 20197376,
+            "heapUsed": 18363936,
+            "external": 12870970,
+            "arrayBuffers": 5379622
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1024,
+            "height": 768,
+            "bytes": 239663,
+            "sha256": "9d2eba281637a8092cf089557f0dd5170d9aca22683b96c097443b3cc9b6e6aa"
+          },
+          "outputBytes": 239663,
+          "wallMilliseconds": 811.3018999999999,
+          "cpuMilliseconds": 988.627,
+          "finalMemory": {
+            "rss": 153038848,
+            "heapTotal": 22818816,
+            "heapUsed": 18226544,
+            "external": 24419960,
+            "arrayBuffers": 16994108
+          },
+          "resourceMaxRssBytes": 263987200,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 248033280,
+          "peakRssDeltaBytes": 119459840,
+          "baselineMemory": {
+            "rss": 128573440,
+            "heapTotal": 19935232,
+            "heapUsed": 18361568,
+            "external": 12870970,
+            "arrayBuffers": 5379622
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1024,
+            "height": 768,
+            "bytes": 239663,
+            "sha256": "9d2eba281637a8092cf089557f0dd5170d9aca22683b96c097443b3cc9b6e6aa"
+          },
+          "outputBytes": 239663,
+          "wallMilliseconds": 828.1841019999999,
+          "cpuMilliseconds": 1012.493,
+          "finalMemory": {
+            "rss": 149069824,
+            "heapTotal": 23605248,
+            "heapUsed": 18509272,
+            "external": 24619128,
+            "arrayBuffers": 17193276
+          },
+          "resourceMaxRssBytes": 263094272,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 246566912,
+          "peakRssDeltaBytes": 117891072,
+          "baselineMemory": {
+            "rss": 128675840,
+            "heapTotal": 20459520,
+            "heapUsed": 18361616,
+            "external": 12870970,
+            "arrayBuffers": 5379622
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "lambda-user-upload-png-2048",
+      "title": "Lambda user image upload: PNG downscale to 2048 and JPEG 80",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 1831.2273690000002,
+          "p95": 2030.857833,
+          "minimum": 1677.189011,
+          "maximum": 2030.857833
+        },
+        "cpuMilliseconds": {
+          "median": 2019.485
+        },
+        "peakRssBytes": {
+          "median": 484290560,
+          "maximum": 484880384
+        },
+        "peakRssDeltaBytes": {
+          "median": 362233856,
+          "maximum": 362835968
+        },
+        "outputBytes": {
+          "median": 483620
+        },
+        "finalExternalBytes": {
+          "median": 59696835
+        },
+        "finalArrayBuffersBytes": {
+          "median": 52270983
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 2048,
+          "height": 1536,
+          "bytes": 483620,
+          "sha256": "b10c0f40ede91a5f827105452695e8aca2158cce863048f6f58542684f2625dc"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 2048,
+            "height": 1536,
+            "bytes": 483620,
+            "sha256": "b10c0f40ede91a5f827105452695e8aca2158cce863048f6f58542684f2625dc"
+          },
+          "outputBytes": 483620,
+          "wallMilliseconds": 1677.189011,
+          "cpuMilliseconds": 1835.404,
+          "finalMemory": {
+            "rss": 162099200,
+            "heapTotal": 22294528,
+            "heapUsed": 18407096,
+            "external": 59696835,
+            "arrayBuffers": 52270983
+          },
+          "resourceMaxRssBytes": 517660672,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 484290560,
+          "peakRssDeltaBytes": 351510528,
+          "baselineMemory": {
+            "rss": 132780032,
+            "heapTotal": 19673088,
+            "heapUsed": 17166912,
+            "external": 17739073,
+            "arrayBuffers": 10247725
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 2048,
+            "height": 1536,
+            "bytes": 483620,
+            "sha256": "b10c0f40ede91a5f827105452695e8aca2158cce863048f6f58542684f2625dc"
+          },
+          "outputBytes": 483620,
+          "wallMilliseconds": 1831.2273690000002,
+          "cpuMilliseconds": 2019.485,
+          "finalMemory": {
+            "rss": 164417536,
+            "heapTotal": 22556672,
+            "heapUsed": 18171072,
+            "external": 59696323,
+            "arrayBuffers": 52270471
+          },
+          "resourceMaxRssBytes": 549425152,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 484880384,
+          "peakRssDeltaBytes": 362233856,
+          "baselineMemory": {
+            "rss": 122646528,
+            "heapTotal": 20197376,
+            "heapUsed": 18262048,
+            "external": 17739073,
+            "arrayBuffers": 10247725
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 2048,
+            "height": 1536,
+            "bytes": 483620,
+            "sha256": "b10c0f40ede91a5f827105452695e8aca2158cce863048f6f58542684f2625dc"
+          },
+          "outputBytes": 483620,
+          "wallMilliseconds": 2030.857833,
+          "cpuMilliseconds": 2209.282,
+          "finalMemory": {
+            "rss": 161693696,
+            "heapTotal": 22556672,
+            "heapUsed": 17972568,
+            "external": 59696835,
+            "arrayBuffers": 52270983
+          },
+          "resourceMaxRssBytes": 547782656,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 483667968,
+          "peakRssDeltaBytes": 362835968,
+          "baselineMemory": {
+            "rss": 120832000,
+            "heapTotal": 20197376,
+            "heapUsed": 18255592,
+            "external": 17739073,
+            "arrayBuffers": 10247725
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "lambda-twilio-mms-gif-no-enlarge",
+      "title": "Lambda Twilio MMS upload: small GIF first frame without enlargement",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 73.67209000000003,
+          "p95": 85.45560800000004,
+          "minimum": 73.29574299999996,
+          "maximum": 85.45560800000004
+        },
+        "cpuMilliseconds": {
+          "median": 107.883
+        },
+        "peakRssBytes": {
+          "median": 113389568,
+          "maximum": 113569792
+        },
+        "peakRssDeltaBytes": {
+          "median": 3223552,
+          "maximum": 3514368
+        },
+        "outputBytes": {
+          "median": 4269
+        },
+        "finalExternalBytes": {
+          "median": 11035930
+        },
+        "finalArrayBuffersBytes": {
+          "median": 3605391
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 640,
+          "height": 360,
+          "bytes": 4269,
+          "sha256": "b6f12776c0911d77320e5811047f4b0ee5cab809f4ecb9aac4ec19c2d84769bb",
+          "corner": {
+            "red": 255,
+            "green": 255,
+            "blue": 255,
+            "alpha": 255
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 640,
+            "height": 360,
+            "bytes": 4269,
+            "sha256": "b6f12776c0911d77320e5811047f4b0ee5cab809f4ecb9aac4ec19c2d84769bb",
+            "corner": {
+              "red": 255,
+              "green": 255,
+              "blue": 255,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 4269,
+          "wallMilliseconds": 85.45560800000004,
+          "cpuMilliseconds": 130.124,
+          "finalMemory": {
+            "rss": 113020928,
+            "heapTotal": 22556672,
+            "heapUsed": 18856224,
+            "external": 11036442,
+            "arrayBuffers": 3605903
+          },
+          "resourceMaxRssBytes": 149254144,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 113389568,
+          "peakRssDeltaBytes": 3514368,
+          "baselineMemory": {
+            "rss": 109875200,
+            "heapTotal": 19673088,
+            "heapUsed": 18130536,
+            "external": 7872047,
+            "arrayBuffers": 376012
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 640,
+            "height": 360,
+            "bytes": 4269,
+            "sha256": "b6f12776c0911d77320e5811047f4b0ee5cab809f4ecb9aac4ec19c2d84769bb",
+            "corner": {
+              "red": 255,
+              "green": 255,
+              "blue": 255,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 4269,
+          "wallMilliseconds": 73.67209000000003,
+          "cpuMilliseconds": 107.883,
+          "finalMemory": {
+            "rss": 112824320,
+            "heapTotal": 22032384,
+            "heapUsed": 19785392,
+            "external": 11035930,
+            "arrayBuffers": 3605391
+          },
+          "resourceMaxRssBytes": 148664320,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 113164288,
+          "peakRssDeltaBytes": 3223552,
+          "baselineMemory": {
+            "rss": 109940736,
+            "heapTotal": 19410944,
+            "heapUsed": 18120040,
+            "external": 7872047,
+            "arrayBuffers": 376012
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 640,
+            "height": 360,
+            "bytes": 4269,
+            "sha256": "b6f12776c0911d77320e5811047f4b0ee5cab809f4ecb9aac4ec19c2d84769bb",
+            "corner": {
+              "red": 255,
+              "green": 255,
+              "blue": 255,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 4269,
+          "wallMilliseconds": 73.29574299999996,
+          "cpuMilliseconds": 107.157,
+          "finalMemory": {
+            "rss": 113188864,
+            "heapTotal": 23343104,
+            "heapUsed": 19952392,
+            "external": 11035930,
+            "arrayBuffers": 3605391
+          },
+          "resourceMaxRssBytes": 153579520,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 113569792,
+          "peakRssDeltaBytes": 2871296,
+          "baselineMemory": {
+            "rss": 110698496,
+            "heapTotal": 19935232,
+            "heapUsed": 18125696,
+            "external": 7872047,
+            "arrayBuffers": 376012
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "lambda-logo-jpeg",
+      "title": "Lambda logo normalization: portrait JPEG in centered transparent 256 canvas",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 430.367937,
+          "p95": 476.011111,
+          "minimum": 421.29608700000006,
+          "maximum": 476.011111
+        },
+        "cpuMilliseconds": {
+          "median": 582.065
+        },
+        "peakRssBytes": {
+          "median": 183541760,
+          "maximum": 186167296
+        },
+        "peakRssDeltaBytes": {
+          "median": 67608576,
+          "maximum": 68554752
+        },
+        "outputBytes": {
+          "median": 108102
+        },
+        "finalExternalBytes": {
+          "median": 13943399
+        },
+        "finalArrayBuffersBytes": {
+          "median": 6517547
+        },
+        "output": {
+          "format": "png",
+          "width": 256,
+          "height": 256,
+          "bytes": 108102,
+          "sha256": "4736c518da0610030aebc6a90248153b99273b39d42582b1cd40c5b4b814e754",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 0
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 256,
+            "height": 256,
+            "bytes": 108102,
+            "sha256": "4736c518da0610030aebc6a90248153b99273b39d42582b1cd40c5b4b814e754",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 108102,
+          "wallMilliseconds": 430.367937,
+          "cpuMilliseconds": 582.065,
+          "finalMemory": {
+            "rss": 183099392,
+            "heapTotal": 22556672,
+            "heapUsed": 18392552,
+            "external": 52797419,
+            "arrayBuffers": 45371567
+          },
+          "resourceMaxRssBytes": 204103680,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 183468032,
+          "peakRssDeltaBytes": 67608576,
+          "baselineMemory": {
+            "rss": 115859456,
+            "heapTotal": 20197376,
+            "heapUsed": 18338248,
+            "external": 12517510,
+            "arrayBuffers": 5026162
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 256,
+            "height": 256,
+            "bytes": 108102,
+            "sha256": "4736c518da0610030aebc6a90248153b99273b39d42582b1cd40c5b4b814e754",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 108102,
+          "wallMilliseconds": 421.29608700000006,
+          "cpuMilliseconds": 561.017,
+          "finalMemory": {
+            "rss": 125521920,
+            "heapTotal": 24915968,
+            "heapUsed": 18979560,
+            "external": 13943399,
+            "arrayBuffers": 6517547
+          },
+          "resourceMaxRssBytes": 205312000,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 186167296,
+          "peakRssDeltaBytes": 68554752,
+          "baselineMemory": {
+            "rss": 117612544,
+            "heapTotal": 20459520,
+            "heapUsed": 18335312,
+            "external": 12517510,
+            "arrayBuffers": 5026162
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 256,
+            "height": 256,
+            "bytes": 108102,
+            "sha256": "4736c518da0610030aebc6a90248153b99273b39d42582b1cd40c5b4b814e754",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 108102,
+          "wallMilliseconds": 476.011111,
+          "cpuMilliseconds": 630.705,
+          "finalMemory": {
+            "rss": 122609664,
+            "heapTotal": 24653824,
+            "heapUsed": 18302080,
+            "external": 13943399,
+            "arrayBuffers": 6517547
+          },
+          "resourceMaxRssBytes": 203665408,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 183541760,
+          "peakRssDeltaBytes": 67334144,
+          "baselineMemory": {
+            "rss": 116207616,
+            "heapTotal": 19935232,
+            "heapUsed": 18335512,
+            "external": 12517510,
+            "arrayBuffers": 5026162
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "lambda-logo-png",
+      "title": "Lambda logo normalization: transparent PNG in centered transparent 256 canvas",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 53.240594999999985,
+          "p95": 56.29136799999998,
+          "minimum": 48.78859299999999,
+          "maximum": 56.29136799999998
+        },
+        "cpuMilliseconds": {
+          "median": 103.009
+        },
+        "peakRssBytes": {
+          "median": 140267520,
+          "maximum": 141705216
+        },
+        "peakRssDeltaBytes": {
+          "median": 30539776,
+          "maximum": 31006720
+        },
+        "outputBytes": {
+          "median": 6863
+        },
+        "finalExternalBytes": {
+          "median": 26748788
+        },
+        "finalArrayBuffersBytes": {
+          "median": 19296142
+        },
+        "output": {
+          "format": "png",
+          "width": 256,
+          "height": 256,
+          "bytes": 6863,
+          "sha256": "d40fb13b2861500152edb8ce2fa3be363faf172b12dc7d4cc586660257baa28e",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 0
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 256,
+            "height": 256,
+            "bytes": 6863,
+            "sha256": "d40fb13b2861500152edb8ce2fa3be363faf172b12dc7d4cc586660257baa28e",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 6863,
+          "wallMilliseconds": 56.29136799999998,
+          "cpuMilliseconds": 110.15,
+          "finalMemory": {
+            "rss": 125890560,
+            "heapTotal": 21508096,
+            "heapUsed": 18964608,
+            "external": 22128329,
+            "arrayBuffers": 14675683
+          },
+          "resourceMaxRssBytes": 156909568,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 126173184,
+          "peakRssDeltaBytes": 18763776,
+          "baselineMemory": {
+            "rss": 107409408,
+            "heapTotal": 19148800,
+            "heapUsed": 18130000,
+            "external": 7896748,
+            "arrayBuffers": 378606
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 256,
+            "height": 256,
+            "bytes": 6863,
+            "sha256": "d40fb13b2861500152edb8ce2fa3be363faf172b12dc7d4cc586660257baa28e",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 6863,
+          "wallMilliseconds": 48.78859299999999,
+          "cpuMilliseconds": 99.132,
+          "finalMemory": {
+            "rss": 141369344,
+            "heapTotal": 36188160,
+            "heapUsed": 34819216,
+            "external": 26748788,
+            "arrayBuffers": 19296142
+          },
+          "resourceMaxRssBytes": 152272896,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 141705216,
+          "peakRssDeltaBytes": 31006720,
+          "baselineMemory": {
+            "rss": 110698496,
+            "heapTotal": 19935232,
+            "heapUsed": 18124648,
+            "external": 7896748,
+            "arrayBuffers": 378606
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 256,
+            "height": 256,
+            "bytes": 6863,
+            "sha256": "d40fb13b2861500152edb8ce2fa3be363faf172b12dc7d4cc586660257baa28e",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 0
+            }
+          },
+          "outputBytes": 6863,
+          "wallMilliseconds": 53.240594999999985,
+          "cpuMilliseconds": 103.009,
+          "finalMemory": {
+            "rss": 140267520,
+            "heapTotal": 36188160,
+            "heapUsed": 34510904,
+            "external": 26748788,
+            "arrayBuffers": 19296142
+          },
+          "resourceMaxRssBytes": 145620992,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 140267520,
+          "peakRssDeltaBytes": 30539776,
+          "baselineMemory": {
+            "rss": 109727744,
+            "heapTotal": 20197376,
+            "heapUsed": 18125568,
+            "external": 7896748,
+            "arrayBuffers": 378606
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "lambda-logo-gif",
+      "title": "Lambda logo normalization: GIF first frame in centered transparent 256 canvas",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 29.206015000000036,
+          "p95": 37.188311,
+          "minimum": 29.12454200000002,
+          "maximum": 37.188311
+        },
+        "cpuMilliseconds": {
+          "median": 56.631
+        },
+        "peakRssBytes": {
+          "median": 112164864,
+          "maximum": 112304128
+        },
+        "peakRssDeltaBytes": {
+          "median": 2727936,
+          "maximum": 3698688
+        },
+        "outputBytes": {
+          "median": 2466
+        },
+        "finalExternalBytes": {
+          "median": 9084517
+        },
+        "finalArrayBuffersBytes": {
+          "median": 1563499
+        },
+        "output": {
+          "format": "png",
+          "width": 256,
+          "height": 256,
+          "bytes": 2466,
+          "sha256": "68f8279d6ec45418d6aa09bcf9473a807bc6eb6b55c69aa76fcfeec85170ed99"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 256,
+            "height": 256,
+            "bytes": 2466,
+            "sha256": "68f8279d6ec45418d6aa09bcf9473a807bc6eb6b55c69aa76fcfeec85170ed99"
+          },
+          "outputBytes": 2466,
+          "wallMilliseconds": 37.188311,
+          "cpuMilliseconds": 71.425,
+          "finalMemory": {
+            "rss": 111874048,
+            "heapTotal": 22032384,
+            "heapUsed": 18979592,
+            "external": 9084517,
+            "arrayBuffers": 1563499
+          },
+          "resourceMaxRssBytes": 139423744,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 112164864,
+          "peakRssDeltaBytes": 3698688,
+          "baselineMemory": {
+            "rss": 108466176,
+            "heapTotal": 19935232,
+            "heapUsed": 18122720,
+            "external": 7960723,
+            "arrayBuffers": 374209
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 256,
+            "height": 256,
+            "bytes": 2466,
+            "sha256": "68f8279d6ec45418d6aa09bcf9473a807bc6eb6b55c69aa76fcfeec85170ed99"
+          },
+          "outputBytes": 2466,
+          "wallMilliseconds": 29.206015000000036,
+          "cpuMilliseconds": 56.631,
+          "finalMemory": {
+            "rss": 111554560,
+            "heapTotal": 21508096,
+            "heapUsed": 18859456,
+            "external": 9084517,
+            "arrayBuffers": 1563499
+          },
+          "resourceMaxRssBytes": 145436672,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 112111616,
+          "peakRssDeltaBytes": 2654208,
+          "baselineMemory": {
+            "rss": 109457408,
+            "heapTotal": 19410944,
+            "heapUsed": 18125136,
+            "external": 7960723,
+            "arrayBuffers": 374209
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 256,
+            "height": 256,
+            "bytes": 2466,
+            "sha256": "68f8279d6ec45418d6aa09bcf9473a807bc6eb6b55c69aa76fcfeec85170ed99"
+          },
+          "outputBytes": 2466,
+          "wallMilliseconds": 29.12454200000002,
+          "cpuMilliseconds": 55.429,
+          "finalMemory": {
+            "rss": 112066560,
+            "heapTotal": 22818816,
+            "heapUsed": 18713024,
+            "external": 9084517,
+            "arrayBuffers": 1563499
+          },
+          "resourceMaxRssBytes": 131645440,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 112304128,
+          "peakRssDeltaBytes": 2727936,
+          "baselineMemory": {
+            "rss": 109576192,
+            "heapTotal": 20197376,
+            "heapUsed": 18115400,
+            "external": 7960723,
+            "arrayBuffers": 374209
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "odd-dimensions-resize",
+      "title": "Odd-sized 257x193 RGBA PNG to width 100",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 15.278659000000005,
+          "p95": 16.04449199999999,
+          "minimum": 14.896934999999985,
+          "maximum": 16.04449199999999
+        },
+        "cpuMilliseconds": {
+          "median": 33.852
+        },
+        "peakRssBytes": {
+          "median": 113553408,
+          "maximum": 114135040
+        },
+        "peakRssDeltaBytes": {
+          "median": 4931584,
+          "maximum": 5074944
+        },
+        "outputBytes": {
+          "median": 18308
+        },
+        "finalExternalBytes": {
+          "median": 9620008
+        },
+        "finalArrayBuffersBytes": {
+          "median": 2149853
+        },
+        "output": {
+          "format": "png",
+          "width": 100,
+          "height": 75,
+          "bytes": 18308,
+          "sha256": "b8228dcf736c311c5292f6f5c911af0deb0cdd2cc6dace7688edfde16fe067b5"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 100,
+            "height": 75,
+            "bytes": 18308,
+            "sha256": "b8228dcf736c311c5292f6f5c911af0deb0cdd2cc6dace7688edfde16fe067b5"
+          },
+          "outputBytes": 18308,
+          "wallMilliseconds": 15.278659000000005,
+          "cpuMilliseconds": 34.438,
+          "finalMemory": {
+            "rss": 113659904,
+            "heapTotal": 23867392,
+            "heapUsed": 19393736,
+            "external": 9620008,
+            "arrayBuffers": 2149853
+          },
+          "resourceMaxRssBytes": 142073856,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 114135040,
+          "peakRssDeltaBytes": 4931584,
+          "baselineMemory": {
+            "rss": 109203456,
+            "heapTotal": 19410944,
+            "heapUsed": 18018176,
+            "external": 7925702,
+            "arrayBuffers": 390051
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 100,
+            "height": 75,
+            "bytes": 18308,
+            "sha256": "b8228dcf736c311c5292f6f5c911af0deb0cdd2cc6dace7688edfde16fe067b5"
+          },
+          "outputBytes": 18308,
+          "wallMilliseconds": 14.896934999999985,
+          "cpuMilliseconds": 31.816,
+          "finalMemory": {
+            "rss": 113328128,
+            "heapTotal": 23867392,
+            "heapUsed": 19681448,
+            "external": 9620008,
+            "arrayBuffers": 2149853
+          },
+          "resourceMaxRssBytes": 141688832,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 113553408,
+          "peakRssDeltaBytes": 4681728,
+          "baselineMemory": {
+            "rss": 108871680,
+            "heapTotal": 19148800,
+            "heapUsed": 18021672,
+            "external": 7925702,
+            "arrayBuffers": 390051
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 100,
+            "height": 75,
+            "bytes": 18308,
+            "sha256": "b8228dcf736c311c5292f6f5c911af0deb0cdd2cc6dace7688edfde16fe067b5"
+          },
+          "outputBytes": 18308,
+          "wallMilliseconds": 16.04449199999999,
+          "cpuMilliseconds": 33.852,
+          "finalMemory": {
+            "rss": 113123328,
+            "heapTotal": 24129536,
+            "heapUsed": 19131392,
+            "external": 9620008,
+            "arrayBuffers": 2149853
+          },
+          "resourceMaxRssBytes": 145190912,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 113479680,
+          "peakRssDeltaBytes": 5074944,
+          "baselineMemory": {
+            "rss": 108404736,
+            "heapTotal": 19673088,
+            "heapUsed": 18021504,
+            "external": 7925702,
+            "arrayBuffers": 390051
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "tiny-transparent-convert",
+      "title": "1x1 transparent PNG to JPEG on white",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 1.3915349999999762,
+          "p95": 7.674722999999972,
+          "minimum": 1.3615800000000036,
+          "maximum": 7.674722999999972
+        },
+        "cpuMilliseconds": {
+          "median": 1.653
+        },
+        "peakRssBytes": {
+          "median": 107581440,
+          "maximum": 108494848
+        },
+        "peakRssDeltaBytes": {
+          "median": 700416,
+          "maximum": 770048
+        },
+        "outputBytes": {
+          "median": 269
+        },
+        "finalExternalBytes": {
+          "median": 7905518
+        },
+        "finalArrayBuffersBytes": {
+          "median": 479599
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 1,
+          "height": 1,
+          "bytes": 269,
+          "sha256": "407d46df93783c2e7632ee123013ef18cb12f11f27d76b9b3730cef8f0bdf299",
+          "corner": {
+            "red": 255,
+            "green": 255,
+            "blue": 255,
+            "alpha": 255
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1,
+            "height": 1,
+            "bytes": 269,
+            "sha256": "407d46df93783c2e7632ee123013ef18cb12f11f27d76b9b3730cef8f0bdf299",
+            "corner": {
+              "red": 255,
+              "green": 255,
+              "blue": 255,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 269,
+          "wallMilliseconds": 7.674722999999972,
+          "cpuMilliseconds": 9.001,
+          "finalMemory": {
+            "rss": 108118016,
+            "heapTotal": 20197376,
+            "heapUsed": 18556080,
+            "external": 7905518,
+            "arrayBuffers": 479599
+          },
+          "resourceMaxRssBytes": 125333504,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 108494848,
+          "peakRssDeltaBytes": 770048,
+          "baselineMemory": {
+            "rss": 107724800,
+            "heapTotal": 19935232,
+            "heapUsed": 18073784,
+            "external": 7863427,
+            "arrayBuffers": 372012
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1,
+            "height": 1,
+            "bytes": 269,
+            "sha256": "407d46df93783c2e7632ee123013ef18cb12f11f27d76b9b3730cef8f0bdf299",
+            "corner": {
+              "red": 255,
+              "green": 255,
+              "blue": 255,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 269,
+          "wallMilliseconds": 1.3615800000000036,
+          "cpuMilliseconds": 1.653,
+          "finalMemory": {
+            "rss": 106442752,
+            "heapTotal": 19935232,
+            "heapUsed": 18552328,
+            "external": 7905518,
+            "arrayBuffers": 479599
+          },
+          "resourceMaxRssBytes": 128290816,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 106749952,
+          "peakRssDeltaBytes": 700416,
+          "baselineMemory": {
+            "rss": 106049536,
+            "heapTotal": 19673088,
+            "heapUsed": 18070032,
+            "external": 7863427,
+            "arrayBuffers": 372012
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1,
+            "height": 1,
+            "bytes": 269,
+            "sha256": "407d46df93783c2e7632ee123013ef18cb12f11f27d76b9b3730cef8f0bdf299",
+            "corner": {
+              "red": 255,
+              "green": 255,
+              "blue": 255,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 269,
+          "wallMilliseconds": 1.3915349999999762,
+          "cpuMilliseconds": 1.604,
+          "finalMemory": {
+            "rss": 107581440,
+            "heapTotal": 19410944,
+            "heapUsed": 18558848,
+            "external": 7905518,
+            "arrayBuffers": 479599
+          },
+          "resourceMaxRssBytes": 129036288,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 107581440,
+          "peakRssDeltaBytes": 393216,
+          "baselineMemory": {
+            "rss": 107188224,
+            "heapTotal": 19148800,
+            "heapUsed": 18069720,
+            "external": 7863427,
+            "arrayBuffers": 372012
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "high-entropy-png-to-jpeg",
+      "title": "2048x2048 high-entropy PNG to JPEG quality 80",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 777.1495249999999,
+          "p95": 805.8578499999999,
+          "minimum": 742.484074,
+          "maximum": 805.8578499999999
+        },
+        "cpuMilliseconds": {
+          "median": 871.265
+        },
+        "peakRssBytes": {
+          "median": 198369280,
+          "maximum": 203112448
+        },
+        "peakRssDeltaBytes": {
+          "median": 42012672,
+          "maximum": 48451584
+        },
+        "outputBytes": {
+          "median": 2659475
+        },
+        "finalExternalBytes": {
+          "median": 99611896
+        },
+        "finalArrayBuffersBytes": {
+          "median": 92186044
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 2659475,
+          "sha256": "7a8c250352a4cdced74aaff50e787b61b6243b9a2d761cbddefe0f534e8267c2"
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 2048,
+            "height": 2048,
+            "bytes": 2659475,
+            "sha256": "7a8c250352a4cdced74aaff50e787b61b6243b9a2d761cbddefe0f534e8267c2"
+          },
+          "outputBytes": 2659475,
+          "wallMilliseconds": 777.1495249999999,
+          "cpuMilliseconds": 871.265,
+          "finalMemory": {
+            "rss": 202633216,
+            "heapTotal": 22032384,
+            "heapUsed": 18800312,
+            "external": 99611896,
+            "arrayBuffers": 92186044
+          },
+          "resourceMaxRssBytes": 216141824,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 203112448,
+          "peakRssDeltaBytes": 48451584,
+          "baselineMemory": {
+            "rss": 154660864,
+            "heapTotal": 19148800,
+            "heapUsed": 18117336,
+            "external": 24869306,
+            "arrayBuffers": 17377958
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 2048,
+            "height": 2048,
+            "bytes": 2659475,
+            "sha256": "7a8c250352a4cdced74aaff50e787b61b6243b9a2d761cbddefe0f534e8267c2"
+          },
+          "outputBytes": 2659475,
+          "wallMilliseconds": 805.8578499999999,
+          "cpuMilliseconds": 911.408,
+          "finalMemory": {
+            "rss": 198017024,
+            "heapTotal": 23605248,
+            "heapUsed": 18031184,
+            "external": 99610360,
+            "arrayBuffers": 92184508
+          },
+          "resourceMaxRssBytes": 212537344,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 198369280,
+          "peakRssDeltaBytes": 41902080,
+          "baselineMemory": {
+            "rss": 156467200,
+            "heapTotal": 19935232,
+            "heapUsed": 18130696,
+            "external": 24869306,
+            "arrayBuffers": 17377958
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 2048,
+            "height": 2048,
+            "bytes": 2659475,
+            "sha256": "7a8c250352a4cdced74aaff50e787b61b6243b9a2d761cbddefe0f534e8267c2"
+          },
+          "outputBytes": 2659475,
+          "wallMilliseconds": 742.484074,
+          "cpuMilliseconds": 850.47,
+          "finalMemory": {
+            "rss": 197111808,
+            "heapTotal": 22294528,
+            "heapUsed": 18712352,
+            "external": 99611896,
+            "arrayBuffers": 92186044
+          },
+          "resourceMaxRssBytes": 213594112,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 197443584,
+          "peakRssDeltaBytes": 42012672,
+          "baselineMemory": {
+            "rss": 155430912,
+            "heapTotal": 19148800,
+            "heapUsed": 18114648,
+            "external": 24869306,
+            "arrayBuffers": 17377958
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "transform-quarter-turn-jpeg",
+      "title": "4000x3000 JPEG rotate 90 clockwise, resize to 1200px, and encode JPEG 80",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 1236.1077890000001,
+          "p95": 1273.081407,
+          "minimum": 1171.057766,
+          "maximum": 1273.081407
+        },
+        "cpuMilliseconds": {
+          "median": 1445.646
+        },
+        "peakRssBytes": {
+          "median": 263458816,
+          "maximum": 263671808
+        },
+        "peakRssDeltaBytes": {
+          "median": 121065472,
+          "maximum": 126349312
+        },
+        "outputBytes": {
+          "median": 587527
+        },
+        "finalExternalBytes": {
+          "median": 34055248
+        },
+        "finalArrayBuffersBytes": {
+          "median": 26629396
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 1200,
+          "height": 1600,
+          "bytes": 587527,
+          "sha256": "5b245b31df1c192b6f1c334e6b0eae55cae64e5626b8288b1ffbefd93f98b0df",
+          "corner": {
+            "red": 73,
+            "green": 108,
+            "blue": 36,
+            "alpha": 255
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 1600,
+            "bytes": 587527,
+            "sha256": "5b245b31df1c192b6f1c334e6b0eae55cae64e5626b8288b1ffbefd93f98b0df",
+            "corner": {
+              "red": 73,
+              "green": 108,
+              "blue": 36,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 587527,
+          "wallMilliseconds": 1236.1077890000001,
+          "cpuMilliseconds": 1445.646,
+          "finalMemory": {
+            "rss": 145956864,
+            "heapTotal": 25440256,
+            "heapUsed": 19777336,
+            "external": 34055248,
+            "arrayBuffers": 26629396
+          },
+          "resourceMaxRssBytes": 308219904,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 263458816,
+          "peakRssDeltaBytes": 119836672,
+          "baselineMemory": {
+            "rss": 143622144,
+            "heapTotal": 20459520,
+            "heapUsed": 17235800,
+            "external": 13218834,
+            "arrayBuffers": 5727486
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 1600,
+            "bytes": 587527,
+            "sha256": "5b245b31df1c192b6f1c334e6b0eae55cae64e5626b8288b1ffbefd93f98b0df",
+            "corner": {
+              "red": 73,
+              "green": 108,
+              "blue": 36,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 587527,
+          "wallMilliseconds": 1273.081407,
+          "cpuMilliseconds": 1474.429,
+          "finalMemory": {
+            "rss": 143642624,
+            "heapTotal": 22294528,
+            "heapUsed": 18344568,
+            "external": 34051152,
+            "arrayBuffers": 26625300
+          },
+          "resourceMaxRssBytes": 305516544,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 260812800,
+          "peakRssDeltaBytes": 126349312,
+          "baselineMemory": {
+            "rss": 134463488,
+            "heapTotal": 19935232,
+            "heapUsed": 18333368,
+            "external": 13218834,
+            "arrayBuffers": 5727486
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1200,
+            "height": 1600,
+            "bytes": 587527,
+            "sha256": "5b245b31df1c192b6f1c334e6b0eae55cae64e5626b8288b1ffbefd93f98b0df",
+            "corner": {
+              "red": 73,
+              "green": 108,
+              "blue": 36,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 587527,
+          "wallMilliseconds": 1171.057766,
+          "cpuMilliseconds": 1387.033,
+          "finalMemory": {
+            "rss": 146165760,
+            "heapTotal": 25702400,
+            "heapUsed": 19712280,
+            "external": 34055248,
+            "arrayBuffers": 26629396
+          },
+          "resourceMaxRssBytes": 306528256,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 263671808,
+          "peakRssDeltaBytes": 121065472,
+          "baselineMemory": {
+            "rss": 142606336,
+            "heapTotal": 20197376,
+            "heapUsed": 17233384,
+            "external": 13218834,
+            "arrayBuffers": 5727486
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "transform-arbitrary-angle-jpeg",
+      "title": "1200x480 transparent PNG rotate 17 degrees and flatten to JPEG 80",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 336.47409000000005,
+          "p95": 349.218575,
+          "minimum": 336.334659,
+          "maximum": 349.218575
+        },
+        "cpuMilliseconds": {
+          "median": 430.729
+        },
+        "peakRssBytes": {
+          "median": 126988288,
+          "maximum": 140353536
+        },
+        "peakRssDeltaBytes": {
+          "median": 20340736,
+          "maximum": 32391168
+        },
+        "outputBytes": {
+          "median": 22162
+        },
+        "finalExternalBytes": {
+          "median": 20872769
+        },
+        "finalArrayBuffersBytes": {
+          "median": 13420123
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 1288,
+          "height": 810,
+          "bytes": 22162,
+          "sha256": "6841566c46d4abc70091e1260e635bc7ecaf1416a793be9891a5c98cb1250f0c",
+          "corner": {
+            "red": 255,
+            "green": 255,
+            "blue": 255,
+            "alpha": 255
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1288,
+            "height": 810,
+            "bytes": 22162,
+            "sha256": "6841566c46d4abc70091e1260e635bc7ecaf1416a793be9891a5c98cb1250f0c",
+            "corner": {
+              "red": 255,
+              "green": 255,
+              "blue": 255,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 22162,
+          "wallMilliseconds": 336.47409000000005,
+          "cpuMilliseconds": 435.544,
+          "finalMemory": {
+            "rss": 126566400,
+            "heapTotal": 22294528,
+            "heapUsed": 19386432,
+            "external": 20872769,
+            "arrayBuffers": 13420123
+          },
+          "resourceMaxRssBytes": 165416960,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 126988288,
+          "peakRssDeltaBytes": 19951616,
+          "baselineMemory": {
+            "rss": 107036672,
+            "heapTotal": 20197376,
+            "heapUsed": 18197688,
+            "external": 7912047,
+            "arrayBuffers": 393905
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1288,
+            "height": 810,
+            "bytes": 22162,
+            "sha256": "6841566c46d4abc70091e1260e635bc7ecaf1416a793be9891a5c98cb1250f0c",
+            "corner": {
+              "red": 255,
+              "green": 255,
+              "blue": 255,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 22162,
+          "wallMilliseconds": 349.218575,
+          "cpuMilliseconds": 427.574,
+          "finalMemory": {
+            "rss": 139943936,
+            "heapTotal": 21770240,
+            "heapUsed": 18949632,
+            "external": 25480257,
+            "arrayBuffers": 18027611
+          },
+          "resourceMaxRssBytes": 165240832,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 140353536,
+          "peakRssDeltaBytes": 32391168,
+          "baselineMemory": {
+            "rss": 107962368,
+            "heapTotal": 19935232,
+            "heapUsed": 18190888,
+            "external": 7912047,
+            "arrayBuffers": 393905
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 1288,
+            "height": 810,
+            "bytes": 22162,
+            "sha256": "6841566c46d4abc70091e1260e635bc7ecaf1416a793be9891a5c98cb1250f0c",
+            "corner": {
+              "red": 255,
+              "green": 255,
+              "blue": 255,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 22162,
+          "wallMilliseconds": 336.334659,
+          "cpuMilliseconds": 430.729,
+          "finalMemory": {
+            "rss": 126504960,
+            "heapTotal": 21508096,
+            "heapUsed": 19652272,
+            "external": 20872769,
+            "arrayBuffers": 13420123
+          },
+          "resourceMaxRssBytes": 166268928,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 126791680,
+          "peakRssDeltaBytes": 20340736,
+          "baselineMemory": {
+            "rss": 106450944,
+            "heapTotal": 19410944,
+            "heapUsed": 18200728,
+            "external": 7912047,
+            "arrayBuffers": 393905
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "transform-crop-after-resize-jpeg",
+      "title": "4000x3000 JPEG resize, crop in resized coordinates, resize again, and encode JPEG 80",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 678.5249179999998,
+          "p95": 691.3147819999999,
+          "minimum": 671.6215070000001,
+          "maximum": 691.3147819999999
+        },
+        "cpuMilliseconds": {
+          "median": 833.831
+        },
+        "peakRssBytes": {
+          "median": 280813568,
+          "maximum": 295792640
+        },
+        "peakRssDeltaBytes": {
+          "median": 166567936,
+          "maximum": 182636544
+        },
+        "outputBytes": {
+          "median": 87265
+        },
+        "finalExternalBytes": {
+          "median": 19836682
+        },
+        "finalArrayBuffersBytes": {
+          "median": 12410830
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 600,
+          "height": 450,
+          "bytes": 87265,
+          "sha256": "14b9495a11f5497c116e4b6b60626b225089195a272c67fe5bd52a41373f6b90",
+          "corner": {
+            "red": 76,
+            "green": 88,
+            "blue": 90,
+            "alpha": 255
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 600,
+            "height": 450,
+            "bytes": 87265,
+            "sha256": "14b9495a11f5497c116e4b6b60626b225089195a272c67fe5bd52a41373f6b90",
+            "corner": {
+              "red": 76,
+              "green": 88,
+              "blue": 90,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 87265,
+          "wallMilliseconds": 671.6215070000001,
+          "cpuMilliseconds": 833.831,
+          "finalMemory": {
+            "rss": 155725824,
+            "heapTotal": 24129536,
+            "heapUsed": 18116360,
+            "external": 29568170,
+            "arrayBuffers": 22142318
+          },
+          "resourceMaxRssBytes": 306556928,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 280813568,
+          "peakRssDeltaBytes": 165367808,
+          "baselineMemory": {
+            "rss": 115445760,
+            "heapTotal": 20459520,
+            "heapUsed": 18386928,
+            "external": 12718572,
+            "arrayBuffers": 5227224
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 600,
+            "height": 450,
+            "bytes": 87265,
+            "sha256": "14b9495a11f5497c116e4b6b60626b225089195a272c67fe5bd52a41373f6b90",
+            "corner": {
+              "red": 76,
+              "green": 88,
+              "blue": 90,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 87265,
+          "wallMilliseconds": 691.3147819999999,
+          "cpuMilliseconds": 830.533,
+          "finalMemory": {
+            "rss": 171794432,
+            "heapTotal": 22032384,
+            "heapUsed": 18177024,
+            "external": 19836682,
+            "arrayBuffers": 12410830
+          },
+          "resourceMaxRssBytes": 302510080,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 295792640,
+          "peakRssDeltaBytes": 182636544,
+          "baselineMemory": {
+            "rss": 113156096,
+            "heapTotal": 19673088,
+            "heapUsed": 18348272,
+            "external": 12718572,
+            "arrayBuffers": 5227224
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 600,
+            "height": 450,
+            "bytes": 87265,
+            "sha256": "14b9495a11f5497c116e4b6b60626b225089195a272c67fe5bd52a41373f6b90",
+            "corner": {
+              "red": 76,
+              "green": 88,
+              "blue": 90,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 87265,
+          "wallMilliseconds": 678.5249179999998,
+          "cpuMilliseconds": 860,
+          "finalMemory": {
+            "rss": 155488256,
+            "heapTotal": 23605248,
+            "heapUsed": 18304792,
+            "external": 19836682,
+            "arrayBuffers": 12410830
+          },
+          "resourceMaxRssBytes": 296480768,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 280559616,
+          "peakRssDeltaBytes": 166567936,
+          "baselineMemory": {
+            "rss": 113991680,
+            "heapTotal": 20459520,
+            "heapUsed": 18381480,
+            "external": 12718572,
+            "arrayBuffers": 5227224
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "transform-flip-flop-jpeg",
+      "title": "257x193 RGBA PNG vertical flip, horizontal flop, and flatten to JPEG 90",
+      "runs": 3,
+      "warmups": 1,
+      "summary": {
+        "status": "pass",
+        "samples": 3,
+        "successfulSamples": 3,
+        "wallMilliseconds": {
+          "median": 54.985645999999974,
+          "p95": 57.06794099999996,
+          "minimum": 54.89086299999997,
+          "maximum": 57.06794099999996
+        },
+        "cpuMilliseconds": {
+          "median": 84.353
+        },
+        "peakRssBytes": {
+          "median": 110837760,
+          "maximum": 110989312
+        },
+        "peakRssDeltaBytes": {
+          "median": 3162112,
+          "maximum": 3338240
+        },
+        "outputBytes": {
+          "median": 28119
+        },
+        "finalExternalBytes": {
+          "median": 9434807
+        },
+        "finalArrayBuffersBytes": {
+          "median": 1964652
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 257,
+          "height": 193,
+          "bytes": 28119,
+          "sha256": "5216f501f1ced206fe1987d04071d237e3bee4a43811c1910d05eadbc60afc6c",
+          "corner": {
+            "red": 73,
+            "green": 209,
+            "blue": 113,
+            "alpha": 255
+          }
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 257,
+            "height": 193,
+            "bytes": 28119,
+            "sha256": "5216f501f1ced206fe1987d04071d237e3bee4a43811c1910d05eadbc60afc6c",
+            "corner": {
+              "red": 73,
+              "green": 209,
+              "blue": 113,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 28119,
+          "wallMilliseconds": 54.985645999999974,
+          "cpuMilliseconds": 84.308,
+          "finalMemory": {
+            "rss": 110043136,
+            "heapTotal": 21770240,
+            "heapUsed": 18909392,
+            "external": 9434807,
+            "arrayBuffers": 1964652
+          },
+          "resourceMaxRssBytes": 137789440,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 110477312,
+          "peakRssDeltaBytes": 3055616,
+          "baselineMemory": {
+            "rss": 107421696,
+            "heapTotal": 19673088,
+            "heapUsed": 18221184,
+            "external": 7935513,
+            "arrayBuffers": 399862
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 257,
+            "height": 193,
+            "bytes": 28119,
+            "sha256": "5216f501f1ced206fe1987d04071d237e3bee4a43811c1910d05eadbc60afc6c",
+            "corner": {
+              "red": 73,
+              "green": 209,
+              "blue": 113,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 28119,
+          "wallMilliseconds": 57.06794099999996,
+          "cpuMilliseconds": 86.888,
+          "finalMemory": {
+            "rss": 110297088,
+            "heapTotal": 22294528,
+            "heapUsed": 18827792,
+            "external": 9495783,
+            "arrayBuffers": 2025628
+          },
+          "resourceMaxRssBytes": 139689984,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 110837760,
+          "peakRssDeltaBytes": 3162112,
+          "baselineMemory": {
+            "rss": 107675648,
+            "heapTotal": 19935232,
+            "heapUsed": 18217040,
+            "external": 7935513,
+            "arrayBuffers": 399862
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 257,
+            "height": 193,
+            "bytes": 28119,
+            "sha256": "5216f501f1ced206fe1987d04071d237e3bee4a43811c1910d05eadbc60afc6c",
+            "corner": {
+              "red": 73,
+              "green": 209,
+              "blue": 113,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 28119,
+          "wallMilliseconds": 54.89086299999997,
+          "cpuMilliseconds": 84.353,
+          "finalMemory": {
+            "rss": 110403584,
+            "heapTotal": 21770240,
+            "heapUsed": 18703512,
+            "external": 9433783,
+            "arrayBuffers": 1963628
+          },
+          "resourceMaxRssBytes": 140365824,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 110989312,
+          "peakRssDeltaBytes": 3338240,
+          "baselineMemory": {
+            "rss": 107651072,
+            "heapTotal": 19673088,
+            "heapUsed": 18220928,
+            "external": 7935513,
+            "arrayBuffers": 399862
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "batch-100-thumbnails",
+      "title": "Batch 100 mixed JPEG images to 320px JPEG thumbnails",
+      "runs": 2,
+      "warmups": 0,
+      "summary": {
+        "status": "pass",
+        "samples": 2,
+        "successfulSamples": 2,
+        "wallMilliseconds": {
+          "median": 35194.210052999995,
+          "p95": 37101.741211,
+          "minimum": 35194.210052999995,
+          "maximum": 37101.741211
+        },
+        "cpuMilliseconds": {
+          "median": 39766.186
+        },
+        "peakRssBytes": {
+          "median": 326291456,
+          "maximum": 337555456
+        },
+        "peakRssDeltaBytes": {
+          "median": 211460096,
+          "maximum": 222035968
+        },
+        "outputBytes": {
+          "median": 1429776
+        },
+        "finalExternalBytes": {
+          "median": 106540637
+        },
+        "finalArrayBuffersBytes": {
+          "median": 98803522
+        },
+        "output": {
+          "format": "jpeg",
+          "width": 320,
+          "height": 240,
+          "bytes": 1429776,
+          "sha256": "741b4ef99e20c24a6de23dfae51532e35f991035174939ace951645b19c3504d",
+          "count": 100
+        },
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 320,
+            "height": 240,
+            "bytes": 1429776,
+            "sha256": "741b4ef99e20c24a6de23dfae51532e35f991035174939ace951645b19c3504d",
+            "count": 100
+          },
+          "outputBytes": 1429776,
+          "wallMilliseconds": 35194.210052999995,
+          "cpuMilliseconds": 39766.186,
+          "finalMemory": {
+            "rss": 257097728,
+            "heapTotal": 38285312,
+            "heapUsed": 22771496,
+            "external": 106675869,
+            "arrayBuffers": 98938754
+          },
+          "resourceMaxRssBytes": 337309696,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 337555456,
+          "peakRssDeltaBytes": 222035968,
+          "baselineMemory": {
+            "rss": 115519488,
+            "heapTotal": 18624512,
+            "heapUsed": 17035944,
+            "external": 17410516,
+            "arrayBuffers": 9620672
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "jpeg",
+            "width": 320,
+            "height": 240,
+            "bytes": 1429776,
+            "sha256": "741b4ef99e20c24a6de23dfae51532e35f991035174939ace951645b19c3504d",
+            "count": 100
+          },
+          "outputBytes": 1429776,
+          "wallMilliseconds": 37101.741211,
+          "cpuMilliseconds": 41862.638,
+          "finalMemory": {
+            "rss": 259620864,
+            "heapTotal": 55062528,
+            "heapUsed": 21263952,
+            "external": 106540637,
+            "arrayBuffers": 98803522
+          },
+          "resourceMaxRssBytes": 326254592,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 326291456,
+          "peakRssDeltaBytes": 211460096,
+          "baselineMemory": {
+            "rss": 114831360,
+            "heapTotal": 18624512,
+            "heapUsed": 17034928,
+            "external": 17410516,
+            "arrayBuffers": 9620672
+          }
+        }
+      ]
+    },
+    {
+      "engine": "jimp",
+      "workflow": "stress-100mp-downscale",
+      "title": "10000x10000 RGBA PNG to 1000x1000 PNG",
+      "runs": 2,
+      "warmups": 0,
+      "summary": {
+        "status": "pass",
+        "samples": 2,
+        "successfulSamples": 2,
+        "wallMilliseconds": {
+          "median": 1690.462849,
+          "p95": 3422.373433,
+          "minimum": 1690.462849,
+          "maximum": 3422.373433
+        },
+        "cpuMilliseconds": {
+          "median": 1884.899
+        },
+        "peakRssBytes": {
+          "median": 928428032,
+          "maximum": 1087459328
+        },
+        "peakRssDeltaBytes": {
+          "median": 804216832,
+          "maximum": 963784704
+        },
+        "outputBytes": {
+          "median": 288965
+        },
+        "finalExternalBytes": {
+          "median": 601656808
+        },
+        "finalArrayBuffersBytes": {
+          "median": 594230956
+        },
+        "output": {
+          "format": "png",
+          "width": 1000,
+          "height": 1000,
+          "bytes": 288965,
+          "sha256": "6ebb67262e92526b89cc4ce6922666d62c74d293f5aac86aed5f8476e1e84f78",
+          "corner": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "alpha": 255
+          }
+        },
+        "qualityPsnrDb": "exact",
+        "errors": []
+      },
+      "samples": [
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 1000,
+            "height": 1000,
+            "bytes": 288965,
+            "sha256": "6ebb67262e92526b89cc4ce6922666d62c74d293f5aac86aed5f8476e1e84f78",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 288965,
+          "wallMilliseconds": 3422.373433,
+          "cpuMilliseconds": 3588.026,
+          "finalMemory": {
+            "rss": 706318336,
+            "heapTotal": 22294528,
+            "heapUsed": 18239640,
+            "external": 601656808,
+            "arrayBuffers": 594230956
+          },
+          "resourceMaxRssBytes": 1087139840,
+          "qualityPsnrDb": "exact",
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 1087459328,
+          "peakRssDeltaBytes": 963784704,
+          "baselineMemory": {
+            "rss": 123674624,
+            "heapTotal": 18624512,
+            "heapUsed": 17035536,
+            "external": 26362521,
+            "arrayBuffers": 18883940
+          }
+        },
+        {
+          "status": "pass",
+          "errors": [],
+          "output": {
+            "format": "png",
+            "width": 1000,
+            "height": 1000,
+            "bytes": 288965,
+            "sha256": "6ebb67262e92526b89cc4ce6922666d62c74d293f5aac86aed5f8476e1e84f78",
+            "corner": {
+              "red": 0,
+              "green": 0,
+              "blue": 0,
+              "alpha": 255
+            }
+          },
+          "outputBytes": 288965,
+          "wallMilliseconds": 1690.462849,
+          "cpuMilliseconds": 1884.899,
+          "finalMemory": {
+            "rss": 706072576,
+            "heapTotal": 25178112,
+            "heapUsed": 19702400,
+            "external": 601656808,
+            "arrayBuffers": 594230956
+          },
+          "resourceMaxRssBytes": 928284672,
+          "engine": {
+            "id": "jimp",
+            "version": "2.3.1",
+            "kind": "pure-javascript",
+            "packageName": "jimp"
+          },
+          "peakRssBytes": 928428032,
+          "peakRssDeltaBytes": 804216832,
+          "baselineMemory": {
+            "rss": 124211200,
+            "heapTotal": 18624512,
+            "heapUsed": 17032392,
+            "external": 26362521,
+            "arrayBuffers": 18883940
+          }
+        }
+      ]
+    }
+  ],
+  "startup": [
+    {
+      "engine": {
+        "id": "jimp",
+        "version": "2.3.1",
+        "kind": "pure-javascript",
+        "packageName": "jimp"
+      },
+      "importMilliseconds": 115.20494899999998,
+      "rssAfterImportBytes": 119095296,
+      "firstMetadata": {
+        "status": "pass",
+        "wallMilliseconds": 1211.013259,
+        "errors": []
+      },
+      "firstResize": {
+        "status": "pass",
+        "wallMilliseconds": 682.5427889999999,
+        "errors": []
+      },
+      "footprint": {
+        "bytes": 17922518,
+        "packages": [
+          "@borewit/text-codec@0.2.3",
+          "@jimp/core@2.3.1",
+          "@jimp/diff@2.3.1",
+          "@jimp/file-ops@2.3.1",
+          "@jimp/image-q@2.3.1",
+          "@jimp/jpeg-js@2.3.1",
+          "@jimp/js-bmp@2.3.1",
+          "@jimp/js-gif@2.3.1",
+          "@jimp/js-ico@2.3.1",
+          "@jimp/js-jpeg@2.3.1",
+          "@jimp/js-png@2.3.1",
+          "@jimp/js-tiff@2.3.1",
+          "@jimp/plugin-blit@2.3.1",
+          "@jimp/plugin-blur@2.3.1",
+          "@jimp/plugin-border@2.3.1",
+          "@jimp/plugin-circle@2.3.1",
+          "@jimp/plugin-color@2.3.1",
+          "@jimp/plugin-contain@2.3.1",
+          "@jimp/plugin-cover@2.3.1",
+          "@jimp/plugin-crop@2.3.1",
+          "@jimp/plugin-displace@2.3.1",
+          "@jimp/plugin-dither@2.3.1",
+          "@jimp/plugin-draw@2.3.1",
+          "@jimp/plugin-fisheye@2.3.1",
+          "@jimp/plugin-flip@2.3.1",
+          "@jimp/plugin-hash@2.3.1",
+          "@jimp/plugin-lut@2.3.1",
+          "@jimp/plugin-mask@2.3.1",
+          "@jimp/plugin-morphology@2.3.1",
+          "@jimp/plugin-print@2.3.1",
+          "@jimp/plugin-quantize@2.3.1",
+          "@jimp/plugin-resize@2.3.1",
+          "@jimp/plugin-rotate@2.3.1",
+          "@jimp/plugin-threshold@2.3.1",
+          "@jimp/pngjs@2.3.1",
+          "@jimp/types@2.3.1",
+          "@jimp/utils@2.3.1",
+          "@tokenizer/inflate@0.6.1",
+          "@tokenizer/token@0.3.0",
+          "any-base@1.1.0",
+          "base64-js@1.5.1",
+          "bmp-ts@1.2.0",
+          "buffer@6.0.3",
+          "debug@4.4.3",
+          "exif-parser@0.1.12",
+          "file-type@22.3.0",
+          "ieee754@1.2.1",
+          "jimp@2.3.1",
+          "mime@3.0.0",
+          "ms@2.1.3",
+          "opentype.js@2.0.2",
+          "pako@1.0.11",
+          "parse-bmfont-ascii@1.0.6",
+          "parse-bmfont-binary@1.0.6",
+          "strtok3@10.10.0",
+          "tinycolor2@1.6.0",
+          "token-types@6.2.0",
+          "uint8array-extras@1.6.0",
+          "utif2@4.1.0",
+          "zod@4.6.7"
+        ],
+        "productionPackageCount": 60
+      }
+    }
+  ]
+}

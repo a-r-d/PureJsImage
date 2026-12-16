@@ -15,6 +15,7 @@
     "types": ["node"],
     "paths": {
       "purejsimage/browser": ["./src/browser.ts"],
+      "purejsimage/codecs/avif": ["./src/codec-entries/avif.ts"],
       "purejsimage/codecs/jpeg": ["./src/codec-entries/jpeg.ts"],
       "purejsimage/codecs/png": ["./src/codec-entries/png.ts"],
       "purejsimage/codecs/webp": ["./src/codec-entries/webp.ts"],

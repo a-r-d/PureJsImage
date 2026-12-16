@@ -77,6 +77,33 @@ snapshots after the timed calls. The check runs after memory sampling.
 These synthetic inputs exercise exact output. Use the competitor profile
 for photographs and a wider range of image sizes.
 
+## Compare AVIF decoding and lossy encoding with ImageScript
+
+Run these commands from the root after installing the development dependencies.
+
+```sh
+npm run build
+node benchmark/avif/compare-imagescript.ts decode 5
+node benchmark/avif/compare-imagescript.ts encode 60
+node benchmark/avif/compare-imagescript.ts encode 72
+```
+
+The decode run alternates engine order across repetitions. Each engine reads
+the same Fox or Plum bytes in its own process. The cold result includes the
+first call in `ms` and adds public module imports in `totalMs`. Both exclude file
+I/O and pixel hashing. The warm result is the median of seven calls after four
+warmups and four garbage collections. The absolute peak RSS covers the whole
+process. Every decode must match the pinned RGBA8 hash.
+
+The encode run measures one ImageScript quality at both effort settings.
+Sharp prepares seven RGB photos at up to 512 pixels wide. Each encoder uses
+one thread and 8-bit 4:2:0. The runner brackets the ImageScript file size with
+two PureJsImage quality settings at the same effort. It reports each measured
+point and estimates quality at equal size by interpolation in log bytes.
+Unbracketed cases have no estimate. Sharp decodes both outputs for RGB PSNR
+and BT.709 luma SSIM on nonoverlapping 8×8 windows. The two metrics can favor
+different encoders. See the [AVIF comparison](results/avif-imagescript-2026-12-16.md).
+
 ## Six outputs from one JPEG
 
 After `npm run build` and `npm run fixtures:prepare`, run each trial in a new
@@ -181,7 +208,7 @@ with `npm run fixtures:prepare`. Use the [pinned libjxl revision](jpegxl/oracles
 two native metric tools. From a libjxl v0.12.0 checkout with its build dependencies, run:
 
 ```sh
-cmake -S . -B build-m7-metrics -DCMAKE_BUILD_TYPE=Release -DJPEGXL_ENABLE_TOOLS=ON
+cmake -S . -B build-m7-metrics -DCMAKE_BUILD_TYPE=Release -DJPEGXL_ENABLE_TOOLS=ON -DJPEGXL_ENABLE_DEVTOOLS=ON
 cmake --build build-m7-metrics --target ssimulacra2 butteraugli_main
 ```
 
@@ -692,6 +719,23 @@ competitor artifacts remain historical evidence.
 The [public results index](results/public/index.md) links the latest reports for each profile.
 The August 8 artifacts are retained as historical measurements from before
 PureJsImage changed its default resize kernel from bilinear to Lanczos 3.
+
+### December 16, 2026 measurements
+
+The [image workflow report](results/image-workflows-2026-12-16.md) covers all
+21 web workflows, 14 broader comparisons, seven GIF jobs and 35 Jimp jobs
+with Jimp 2.3.1 and ImageScript 4.4.1. Across the four profiles, 305 cases
+passed, 52 were unsupported and none produced invalid output. All 24 inputs
+passed verification. The [AVIF study](results/avif-imagescript-2026-12-16.md)
+separately measures import time, first decode and compression at matched sizes.
+
+The [scientific snapshots](results/public/index.md) cover 48 baseline checks,
+13 scaling workloads and 116 range cases. All passed. No scaling workload met
+the 10% timing variation limit. The first direct comparison had no stable
+shared workload for the charts. Repeating all 90 cases with
+`taskset -c 2 npm run bench:scientific:competitors:baseline` produced a stable
+TIFF window comparison. Both runs are listed in the
+[result index](results/result-index-2026-12-16T07-33-00-307Z.md).
 
 ### December 13, 2026 measurements
 

@@ -100,8 +100,9 @@ const repacked = await assembleGainMapJpeg({
 })
 ```
 
-The constrained AVIF writer accepts an opaque sRGB SDR base and one semantic gain channel. It
-rejects alpha, RGB maps, Display P3, HDR-base output, and unsupported dimensions:
+Use `avif()` to keep an adjustable gain map. It preserves one or three gain channels and
+accepts an 8-bit SDR or HDR base with optional straight alpha. Both renditions must use
+the same sRGB or Display P3 primaries.
 
 ```ts
 const avif = await image.autoOrient().resize({ width: 640, height: 360 }).avif()
@@ -225,18 +226,67 @@ Gain-map ICC and EXIF orientation metadata do not alter encoded map samples.
 
 ## AVIF output
 
-`avif()` writes a narrow ISO gain-map subset:
+### Write a PQ or HLG still
 
-- an opaque 8-bit sRGB SDR base;
-- one semantic gain channel encoded as an achromatic YUV AV1 image;
-- one ISO tone-map metadata item;
-- compatible base and map aspect ratios;
-- `dimg`, `altr`, NCLX, `ispe`, and exact ISO rational metadata.
+Use `hdrAvif()` to render the gain map for one display boost and encode the result
+as a Rec. 2020 AVIF still. This bakes the boost into the pixels. The output has
+no separate gain map. To keep an adjustable gain map, use `avif()` below.
 
-Alpha, RGB gain maps, Display P3 output, HDR-base output, grids, animation, external item data, and
-unknown auxiliary items are rejected. This boundary keeps the first writer small and testable.
-The map AV1 sequence header and item NCLX signal unspecified primaries and transfer values 2 and 2.
-The base AV1 item remains sRGB.
+```ts
+const bytes = await image.hdrAvif({
+  displayBoost: 4,
+  transfer: 'pq',
+  bitDepth: 10,
+  quality: 90,
+})
+```
+
+If you already have linear RGB pixels, pass a packed `Float32Array`. Use
+`rgbaf32` for straight alpha in the range 0 to 1. The supported input
+primaries are `srgb`, `display-p3` and `rec2020`. A value of 1 represents
+203 cd/m² by default. Keep values above 1 to preserve highlights.
+
+```ts
+import { encodeHdrAvif } from 'purejsimage/hdr'
+
+const bytes = await encodeHdrAvif(
+  { width, height, data, pixelFormat: 'rgbf32', primaries: 'display-p3' },
+  { transfer: 'hlg', bitDepth: 12, referenceWhiteNits: 203 },
+)
+```
+
+PQ uses the ST 2084 curve up to 10,000 cd/m². HLG assumes a 1,000 cd/m²
+reference display with system gamma 1.2. The encoder converts the primaries
+to Rec. 2020 and clips values outside the transfer range. It writes full-range
+YUV with 4:4:4 chroma by default. Choose `chromaSubsampling: '420'` for
+smaller files. The defaults are PQ, 10 bits and quality 72. The encoder
+preserves alpha at the chosen bit depth. If you have measured light levels,
+pass `contentLightLevel` with integer `maxCLL` and `maxFALL` in cd/m².
+These values appear in the AV1 metadata and the container.
+
+For streaming input, pass `{ width, height, blocks }`. Blocks follow the
+`render()` contract. Supply full-width rows in order with a stride in float
+samples. The writer converts up to 16 rows at a time and releases each
+block after use. Use `writeHdrAvif(sink, input, options)` to avoid collecting
+the output bytes. The encoder still holds the compressed picture to write
+the container. The output limit defaults to 128 MiB. Use `maxOutputBytes`
+to change it. The 4,096-pixel single-tile width limit applies.
+
+### Keep an ISO gain map
+
+`avif()` writes the base and gain map as separate AV1 images. The base is 8-bit RGB
+with an optional straight alpha image. A one-channel map uses neutral YUV chroma.
+A three-channel map stores RGB gain values at full resolution. The writer keeps
+the ISO tone-map metadata, including the direction and exact rational values.
+
+The base and alternate renditions must use the same sRGB or Display P3 primaries.
+Supported transfer functions include sRGB, linear, PQ and HLG. A gain map carries
+numeric adjustments, so its AV1 sequence and NCLX leave the primaries and transfer
+unspecified. Call `autoOrient()` before encoding if the input has a pending orientation.
+
+Paired transforms materialize the base and gain map within `maxMaterializedBytes`.
+The default is 256 MiB. The writer checks `maxOutputBytes` separately. Mixed
+primaries, premultiplied input rasters, grids and animation are outside this writer.
 
 ## Limits and lifecycle
 

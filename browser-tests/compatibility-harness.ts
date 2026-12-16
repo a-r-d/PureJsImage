@@ -1377,6 +1377,24 @@ const wasmJpegEncode = async (): Promise<BrowserWorkflowResult> => {
       throw new Error(`Scalar WASM JPEG output differs at byte ${offset}`)
     }
   }
+  const layout = { width: 160, height: 75, format: 'rgba8' } as const
+  const graphic = new Uint8Array(layout.width * layout.height * 4)
+  for (let y = 48; y < layout.height; y++) {
+    for (let x = 32; x < 128; x++) graphic[(y * layout.width + x) * 4 + 3] = 255
+  }
+  const [plain, ...variants] = await Promise.all(
+    [images, scalarImages, selectedImages].map((library) =>
+      library.fromRaw(graphic, layout).jpeg(options).toUint8Array(),
+    ),
+  )
+  if (
+    !plain ||
+    variants.some(
+      (bytes) => bytes.length !== plain.length || bytes.some((value, i) => value !== plain[i]),
+    )
+  ) {
+    throw new Error('WASM JPEG graphics with a blank margin differ from TypeScript')
+  }
   const sizeDifference = Math.abs(selected.byteLength - reference.byteLength) / reference.byteLength
   if (sizeDifference > 0.01) {
     throw new Error(`SIMD WASM JPEG output size differs by ${(sizeDifference * 100).toFixed(2)}%`)
@@ -4722,13 +4740,13 @@ const avifEncode = async (): Promise<BrowserWorkflowResult> => {
     )
   }
   const encodedHash = await sha256(encoded)
-  if (encodedHash !== '5e81045f4d8806506a65991a413169fd0488a0ab8e8b1e15c4f5b0081cba742e') {
+  if (encodedHash !== 'dcd2026c350708ce93d5784d502d19150583abbe329848555d466236a5575d19') {
     throw new Error(`Browser AVIF encoded hash was ${encodedHash}`)
   }
   const portablePng = await (await images.open(encoded)).png().toUint8Array()
   const portablePixels = await portablePngPixels(portablePng)
   const portableHash = await sha256(portablePixels)
-  if (portableHash !== '1dfeb910ff1550707761d89117b07207aff069940c60665c61667b5aaac2f9c5') {
+  if (portableHash !== '83c49cf5a56f6abcce69cc7269707b1e3af82ab714cba8e2696bf84f68ce084d') {
     throw new Error(`Browser AVIF portable RGBA hash was ${portableHash}`)
   }
   const nativePixels = await browserPixels(encoded, 'image/avif')
@@ -5076,7 +5094,7 @@ const avifHdrGainMap = (): Promise<BrowserWorkflowResult> =>
     'libavif-seine-hdr-gainmap-srgb.avif',
     400,
     300,
-    '352475a2b3f3c60de9b6feee3f756a00cfcaa3b4ad19594ea72260064f84bc57',
+    '9140f809fb718a30f17642571d0ac66b608d3da631774efc2768fe32ab0a1355',
     'ISO gain-map HDR-to-SDR AVIF',
   )
 
@@ -5133,7 +5151,7 @@ const avifCleanAperture = async (): Promise<BrowserWorkflowResult> => {
       'linku-kimono-crop.avif',
       385,
       330,
-      'cec4a971ed62d803ff8e4bb3635e2064b95e6f93868e8aab11aa0b7b15a525bf',
+      '38223530d79827e4918fab930982fc8cc3e193532899dd263b5a468e7dfe8d29',
       'Half-integer-origin clean-aperture AVIF',
     ),
   ])
@@ -5444,7 +5462,7 @@ const avifHdrToneMap = async (): Promise<BrowserWorkflowResult> => {
       file: 'libavif-colors-hdr-p3.avif',
       width: 200,
       height: 200,
-      rgbaSha256: 'ef957216a73d4aac1ddf6a0ccfe2159a1d3f361bea95d93bb2fbe009c06a9848',
+      rgbaSha256: '04bbda8e12d9dd67979a50e8d2a3ec74a229f93572874eddd08510834562eb35',
       detail: 'Display-P3 PQ AVIF tone map',
     },
     {
@@ -5512,6 +5530,20 @@ const avifAnimationKeySamples = async (): Promise<BrowserWorkflowResult> => {
     },
     {
       file: 'colors-animated-12bpc-keyframes-0-2-3.avif',
+      frame: 1,
+      width: 64,
+      height: 64,
+      rgbaSha256: '47773eaf665c1ad8eda4db48a4a62e2d232b5da265e8a15fd8cf1efb1426407e',
+    },
+    {
+      file: 'colors-animated-12bpc-keyframes-0-2-3.avif',
+      frame: 4,
+      width: 64,
+      height: 64,
+      rgbaSha256: '0504a348cc9abd02bfa92aa9f69d507e2685f2b167c938a42eee0eea913efbdd',
+    },
+    {
+      file: 'colors-animated-12bpc-keyframes-0-2-3.avif',
       frame: 3,
       width: 64,
       height: 64,
@@ -5551,17 +5583,8 @@ const avifAnimationKeySamples = async (): Promise<BrowserWorkflowResult> => {
     outputBytes += output.byteLength
   }
 
-  const dependentInput = inputs.get('colors-animated-12bpc-keyframes-0-2-3.avif')
-  if (dependentInput === undefined) throw new Error('Animated AVIF fixture was not loaded')
-  try {
-    await (await images.open(dependentInput, { frame: 1 })).png().toUint8Array()
-    throw new Error('Dependent animated AVIF frame unexpectedly decoded')
-  } catch (error: unknown) {
-    if (!(error instanceof ImageError) || error.code !== 'UNSUPPORTED_OPERATION') throw error
-  }
   return {
-    detail:
-      'Four independently decodable AVIF color/alpha key samples matched pinned portable RGBA output; a dependent frame remained unsupported',
+    detail: 'AVIF key frames and dependent color and alpha frames matched pinned RGBA output',
     outputBytes,
   }
 }
@@ -5622,7 +5645,7 @@ const avifGainMapGrid = async (): Promise<BrowserWorkflowResult> => {
       'libavif_seine_hdr_gainmap_small_srgb.avif',
       400,
       300,
-      'a3a2ea2482c9d96b7b98b47dc1d874229a079d0860ccac0ed8ee77e19b3580b1',
+      '6fc65efbdd1cae37141cbd83c06c1f4d11871fe903fa715eb70dfb7e4c15d435',
       'Resampled single-item AVIF gain map',
     ),
   ])
@@ -5731,7 +5754,7 @@ const avifGrid = (): Promise<BrowserWorkflowResult> =>
     'sofa_grid1x5_420.avif',
     1024,
     770,
-    '7d3fb76660d21f8ffc24a440dc62f3e0ff90dcd933d5b3ee045b93b013dfd962',
+    'af5b8f9192b5a06a4c603352a85edf2cd5abb8cc910b2ff9465c4f9042d7d081',
     'Cropped-edge 1x5 AVIF grid',
   )
 

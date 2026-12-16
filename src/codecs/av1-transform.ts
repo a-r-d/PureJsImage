@@ -3,8 +3,11 @@ import type { Av1FrameHeader } from './av1-frame.ts'
 import { av1InverseQuantizationMatrix } from './av1-qmatrix.ts'
 import { av1AcQuantizers, av1DcQuantizers } from './av1-quant.ts'
 
-const roundedShift = (value: number, bits: number): number =>
-  bits === 0 ? value : Math.floor((value + 2 ** (bits - 1)) / 2 ** bits)
+// Rotation numerators may exceed signed 32-bit range on 12-bit inputs.
+const roundedShift = (value: number, bits: number): number => {
+  const divisor = 1 << bits
+  return Math.floor((value + (divisor >> 1)) / divisor)
+}
 
 const cosineTable = Int16Array.from({ length: 256 }, (_, angle) =>
   Math.round(4096 * Math.cos((angle * Math.PI) / 128)),
@@ -516,7 +519,15 @@ const inverseIdentity = (input: Int32Array, offset: number, length: number): Int
   }
   return output
 }
-const inverseWht4 = (input: Int32Array, offset: number, shift: number): Int32Array => {
+const losslessResidual = residualScratch.subarray(0, 16)
+// Transpose as we write so both Walsh-Hadamard passes read contiguous rows.
+const inverseWht4 = (
+  input: Int32Array,
+  offset: number,
+  shift: number,
+  output: Int32Array,
+  column: number,
+): void => {
   let a = (input[offset] ?? 0) >> shift
   let c = (input[offset + 1] ?? 0) >> shift
   let d = (input[offset + 2] ?? 0) >> shift
@@ -528,11 +539,10 @@ const inverseWht4 = (input: Int32Array, offset: number, shift: number): Int32Arr
   c = e - c
   a -= b
   d += c
-  transformOutput[0] = a
-  transformOutput[1] = b
-  transformOutput[2] = c
-  transformOutput[3] = d
-  return transformOutput
+  output[column] = a
+  output[column + 4] = b
+  output[column + 8] = c
+  output[column + 12] = d
 }
 
 const rowDctMask = (1 << 0) | (1 << 1) | (1 << 4) | (1 << 11)
@@ -543,6 +553,11 @@ const columnAdstMask =
   (1 << 1) | (1 << 3) | (1 << 4) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 12) | (1 << 14)
 const flippedRowMask = (1 << 4) | (1 << 6) | (1 << 8) | (1 << 14)
 const flippedColumnMask = (1 << 5) | (1 << 6) | (1 << 7) | (1 << 15)
+
+// Transform sides are powers of two. Round log2(area) up to the next
+// even exponent, then index the square sizes starting at 4x4.
+export const transformSizeContext = (width: number, height: number): number =>
+  ((32 - Math.clz32(width * height)) >> 1) - 2
 
 const dequantizeAv1Coefficients = (
   quantized: Int32Array,
@@ -572,9 +587,9 @@ const dequantizeAv1Coefficients = (
   const matrixWidth = Math.min(width, 32)
   const matrixHeight = Math.min(height, 32)
   const rectangularScale = width * 2 === height || height * 2 === width
-  const sizeContext = (Math.log2(width >> 2) + Math.log2(height >> 2) + 1) >> 1
-  const dequantizerDivisor = 2 ** Math.max(0, sizeContext - 2)
-  const coefficientLimit = 2 ** (bitDepth + 7)
+  const sizeContext = transformSizeContext(width, height)
+  const dequantizerDivisor = 1 << Math.max(0, sizeContext - 2)
+  const coefficientLimit = 1 << (bitDepth + 7)
   if (!matrix && !rectangularScale && dequantizerDivisor === 1) {
     const minimum = -coefficientLimit
     const maximum = coefficientLimit - 1
@@ -673,25 +688,13 @@ export function inverseTransform(
         `Lossless AV1 transform dimensions must be 4x4, received ${width}x${height}`,
       )
     }
-    const intermediate = intermediateScratch
-    for (let row = 0; row < 4; row += 1) {
-      const transformed = inverseWht4(dequantized, row * 4, 2)
-      for (let column = 0; column < 4; column += 1) {
-        intermediate[row * 4 + column] = transformed[column] ?? 0
-      }
+    for (let row = 0; row < 4; row++) {
+      inverseWht4(dequantized, row * 4, 2, intermediateScratch, row)
     }
-    const residual = residualScratch.subarray(0, 16)
-    const columnInput = columnInputScratch
-    for (let column = 0; column < 4; column += 1) {
-      for (let row = 0; row < 4; row += 1) {
-        columnInput[row] = intermediate[row * 4 + column] ?? 0
-      }
-      const transformed = inverseWht4(columnInput, 0, 0)
-      for (let row = 0; row < 4; row += 1) {
-        residual[row * 4 + column] = transformed[row] ?? 0
-      }
+    for (let column = 0; column < 4; column++) {
+      inverseWht4(intermediateScratch, column * 4, 0, losslessResidual, column)
     }
-    return residual
+    return losslessResidual
   }
   const intermediate = intermediateScratch
   const rowUsesDct = ((rowDctMask >>> transformType) & 1) !== 0
@@ -714,20 +717,20 @@ export function inverseTransform(
           : 0
   // Row outputs fit in a signed word at all supported bit depths. A zero shift needs no bias.
   const rowRounding = (1 << rowShift) >> 1
-  const rowClampMinimum = bitDepth === 8 ? -32768 : -(2 ** (bitDepth + 7))
+  const rowClampMinimum = bitDepth === 8 ? -32768 : -(1 << (bitDepth + 7))
   const rowClampMaximum = -rowClampMinimum - 1
-  const columnClampMinimum = bitDepth === 8 ? -32768 : -(2 ** (bitDepth + 5))
+  const columnClampMinimum = bitDepth === 8 ? -32768 : -(1 << (bitDepth + 5))
   const columnClampMaximum = -columnClampMinimum - 1
   transformClampMinimum = rowClampMinimum
   transformClampMaximum = rowClampMaximum
   const batchColumns =
     (columnUsesDct && activeRows > 1) || (columnUsesAdst && (height === 8 || height === 16))
-  const columnBits = Math.log2(height)
+  const columnBits = 31 - Math.clz32(height)
   // Write rows directly in the input order of the vertical stages. Rows outside
   // the coded extent have no coefficients and may still contain the previous block.
   if (batchColumns && activeRows < height) intermediate.fill(0, 0, width * height)
   if (activeRows >= 2 && (rowUsesDct || (rowUsesAdst && (width === 8 || width === 16)))) {
-    const bits = Math.log2(width)
+    const bits = 31 - Math.clz32(width)
     const values = residualScratch
     for (let lane = 0; lane < width; lane += 1) {
       const source = rowUsesDct
@@ -829,17 +832,16 @@ export function inverseTransform(
         let index = offset + row * stride + (flipX ? width - 1 : 0)
         const step = flipX ? -1 : 1
         for (let x = 0; x < width; x += 1) {
-          target8[index] = (target8[index] ?? 0) + roundedShift(sign * (values[origin + x] ?? 0), 4)
+          target8[index] =
+            (target8[index] ?? 0) + ((Math.imul(sign, values[origin + x] ?? 0) + 8) >> 4)
           index += step
         }
         continue
       }
       const target = row * width
       for (let x = 0; x < width; x += 1) {
-        residual[target + (flipX ? width - 1 - x : x)] = roundedShift(
-          sign * (values[origin + x] ?? 0),
-          4,
-        )
+        residual[target + (flipX ? width - 1 - x : x)] =
+          (Math.imul(sign, values[origin + x] ?? 0) + 8) >> 4
       }
     }
     return target8 ? undefined : residual.subarray(0, width * height)
@@ -886,7 +888,7 @@ export function inverseTransform(
     }
     for (let row = 0; row < height; row += 1) {
       const targetRow = flipY ? height - row - 1 : row
-      residual[targetRow * width + targetColumn] = roundedShift(transformed[row] ?? 0, 4)
+      residual[targetRow * width + targetColumn] = ((transformed[row] ?? 0) + 8) >> 4
     }
   }
   return target8 ? undefined : residual.subarray(0, width * height)

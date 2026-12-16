@@ -1,5 +1,22 @@
 import type { BenchmarkSample, BenchmarkSummary, TimedSample } from '../types.ts'
 
+// A validated scientific report can be published even if every timing is noisy.
+// Use the older documentation flag only when no performance decision was recorded.
+export const performanceHeadlineEligible = (
+  report: Readonly<Record<string, unknown>>,
+  profile: string,
+  passed: boolean,
+): boolean => {
+  if (typeof report.eligibleForPerformanceHeadline === 'boolean') {
+    return report.eligibleForPerformanceHeadline
+  }
+  return (
+    (report.eligibleForDocumentationHeadlines === true &&
+      profile !== 'scientific-readers-baseline') ||
+    (passed && (profile === 'competitors' || profile === 'web-codecs'))
+  )
+}
+
 const percentile = (values: readonly number[], fraction: number): number => {
   if (values.length === 0) throw new Error('Cannot calculate a percentile without values')
   const sorted = [...values].sort((left, right) => left - right)

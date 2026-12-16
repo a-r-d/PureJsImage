@@ -76,7 +76,8 @@ const getRss = async (root: number) => {
 }
 
 const measure = async (engine: (typeof engines)[number], origin: string) => {
-  const instance = await chromium.launchServer({ channel: 'chrome', chromiumSandbox: true })
+  const channel = process.argv.includes('--chrome-for-testing') ? 'chromium' : 'chrome'
+  const instance = await chromium.launchServer({ channel, chromiumSandbox: true })
   try {
     const pid = instance.process().pid
     if (!pid) throw new Error('Missing browser PID')

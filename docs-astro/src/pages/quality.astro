@@ -31,9 +31,6 @@ const screenshotEstimate = (encoder: string) => {
   return bytes == null ? undefined : kib(bytes)
 }
 const example = ['jSquash', 'PureJsImage TS', 'Jimp'].map(screenshotEstimate)
-const fixedAvif = report.charts
-  .filter((c) => c.format === 'avif')
-  .every((c) => c.series.find((s) => s.encoder === 'PureJsImage TS')?.points.length === 1)
 const tundraAvif = report.charts
   .find((c) => c.format === 'avif' && c.image === 'tundra-4000x3000')
   ?.series.find((s) => s.encoder === 'PureJsImage TS')
@@ -86,8 +83,8 @@ const sourceRoot = `https://github.com/a-r-d/PureJsImage/tree/${report.purejsima
       <div class="container">
         <h2 id={format}>{title}</h2>
         {format === 'jpeg' && <p>To try the “PureJsImage TS optimized” setting, use <code>jpeg({'{'} quality: 80, optimize: true {'}'})</code>. It changes how the encoder rounds image detail, so the same quality setting gives a different file size and score. Encoding in this mode takes longer.</p>}
-        {format === 'jpeg' && <p>Jimp and image-js matched jpeg-js at every explicit quality setting on these five images. In this test Jimp defaulted to quality 100. The image-js and jpeg-js defaults matched quality 50.</p>}
-        {format === 'avif' && fixedAvif && <p>PureJsImage {report.purejsimageVersion} used fixed quantization and 4:2:0 chroma for AVIF. Each image has one point because the highest and lowest quality settings produced identical bytes. {tundraAvif && <>On Tundra, the default scored {tundraAvif.ssimulacra2.toFixed(1)} at {kib(tundraAvif.bytes)} KiB.</>}</p>}
+        {format === 'jpeg' && <p>On all five images, image-js and jpeg-js produced identical files at every tested quality setting. Both defaults matched quality 50. Jimp {report.packages.jimp} produced different files and its default matched quality 100.</p>}
+        {format === 'avif' && tundraAvif && <p>On Tundra, the PureJsImage default scored {tundraAvif.ssimulacra2.toFixed(1)} at {kib(tundraAvif.bytes)} KiB. The table below estimates the file size each encoder needs to reach a score of 70 on the same pixels.</p>}
         {format === 'jxl' && <p>PureJsImage and ImageScript default to lossless JPEG XL. For lossy PureJsImage output, a lower distance asks the encoder to preserve more detail. We tested distances from 25 to 0.25. The default in lossy mode is 1. {sharpJxl ? '' : 'The Sharp build we tested had no JPEG XL encoder.'} <a href="/jpeg-xl/convert/">Compare a preview with your original</a>.</p>}
         {format === 'webp' && <p>ImageScript defaults to lossless WebP. Its score of 100 is in the measured-points table below each chart.</p>}
         <h3 class="quality-table-title">Estimated size at matched quality</h3>

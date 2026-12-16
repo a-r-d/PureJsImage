@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url'
 import { experimentalHeifCodec } from '../src/codec-entries/experimental/heic.ts'
+import { avifCodec } from '../src/codecs/avif.ts'
 import { bmpCodec } from '../src/codecs/bmp.ts'
 import { gifCodec } from '../src/codecs/gif.ts'
 import { jpegCodec } from '../src/codecs/jpeg.ts'
@@ -42,6 +43,7 @@ interface WorkerOptions {
 
 const tiffCodec = createTiffCodec({ embeddedCodecs: [webpCodec] })
 
+const avifLibrary = createNodeImageLibrary([avifCodec, pngCodec])
 const imageLibrary = createNodeImageLibrary([
   jpegCodec,
   pngCodec,
@@ -111,9 +113,10 @@ const failureMessage = (
 export const validateImage = async (options: WorkerOptions): Promise<ImazenWorkerMessage> => {
   let lastCompletedStage: ImazenWorkerStage = 'start'
   try {
-    const image = await imageLibrary.open(
+    const library = options.format === 'avif' ? avifLibrary : imageLibrary
+    const image = await library.open(
       options.file,
-      options.format === 'gif' ? { frame: 0 } : {},
+      options.format === 'gif' || options.format === 'avif' ? { frame: 0 } : {},
     )
     lastCompletedStage = 'open'
     process.stderr.write(`${stagePrefix}${lastCompletedStage}\n`)
@@ -135,7 +138,7 @@ export const validateImage = async (options: WorkerOptions): Promise<ImazenWorke
     lastCompletedStage = 'decode-and-encode-png'
     process.stderr.write(`${stagePrefix}${lastCompletedStage}\n`)
 
-    const reopened = await imageLibrary.open(encoded)
+    const reopened = await library.open(encoded)
     lastCompletedStage = 'reopen-png'
     process.stderr.write(`${stagePrefix}${lastCompletedStage}\n`)
     const outputMetadata = await reopened.metadata()

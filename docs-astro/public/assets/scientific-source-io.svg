@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="682" viewBox="0 0 1900 682">
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="524" viewBox="0 0 1900 524">
     <title>Scientific source I/O</title>
-    <rect width="1900" height="682" fill="#f8fafc" />
+    <rect width="1900" height="524" fill="#f8fafc" />
     <style>
       text { font-family: Inter, Arial, sans-serif; fill: #172033; }
       .title { font-size: 46px; font-weight: 750; }
@@ -13,25 +13,15 @@
     </style>
     <text x="40" y="64" class="title">Scientific source I/O</text>
     <text x="40" y="105" class="subtitle">Source bytes and request count · lower is better for equivalent selections · logarithmic scale</text>
-    <text x="40" y="143" class="source">Scientific JS/WASM competitor profile · 2026-12-13 · linux x64 · Node v24.16.0</text>
+    <text x="40" y="143" class="source">Scientific JS/WASM competitor profile · 2026-12-16 · linux x64 · Node v26.15.0</text>
     <text x="40" y="177" class="source">Only shared workloads with validated output appear here. The full report lists 71 unsupported cases.</text>
     <text x="40" y="230" class="group">Common raster and whole-slide · TIFF selected native window</text>
-<text x="660" y="275" text-anchor="end" class="engine">purejsimage 0.22.0 · pure-javascript</text>
-            <rect x="690" y="259" width="64.14921614570653" height="20" rx="4" fill="#2563eb" />
+<text x="660" y="275" text-anchor="end" class="engine">purejsimage 0.24.0 · pure-javascript</text>
+            <rect x="690" y="259" width="551.0324482881767" height="20" rx="4" fill="#2563eb" />
             <text x="1860" y="275" text-anchor="end" class="value">68.0 KiB · 3 requests</text>
 <text x="660" y="309" text-anchor="end" class="engine">geotiff 3.0.5 · pure-javascript</text>
-            <rect x="690" y="293" width="61.505652079714764" height="20" rx="4" fill="#c026d3" />
+            <rect x="690" y="293" width="528.3246169690638" height="20" rx="4" fill="#c026d3" />
             <text x="1860" y="309" text-anchor="end" class="value">66.0 KiB · 5 requests</text>
-<text x="40" y="378" class="group">Medical and volume interchange · NIfTI medium full native image (64 MiB)</text>
-<text x="660" y="423" text-anchor="end" class="engine">purejsimage 0.22.0 · pure-javascript</text>
-            <rect x="690" y="407" width="673.8218973497919" height="20" rx="4" fill="#2563eb" />
-            <text x="1860" y="423" text-anchor="end" class="value">64.0 MiB · 130 requests</text>
-<text x="660" y="457" text-anchor="end" class="engine">nifti-reader-js 0.8.0 · pure-javascript</text>
-            <rect x="690" y="441" width="673.8216461262195" height="20" rx="4" fill="#c026d3" />
-            <text x="1860" y="457" text-anchor="end" class="value">64.0 MiB · 1 request · input copy 64.0 MiB</text>
-<text x="660" y="491" text-anchor="end" class="engine">itk-wasm-image-io 1.6.1 · webassembly</text>
-            <rect x="690" y="475" width="673.8216461262195" height="20" rx="4" fill="#ea580c" />
-            <text x="1860" y="491" text-anchor="end" class="value">64.0 MiB · 1 request · input copy 64.0 MiB</text>
-    <text x="40" y="610" class="footer">Bars show returned source bytes; labels include source request count and required input copies.</text>
-    <text x="40" y="644" class="source">The chart excludes results with a coefficient of variation of 10% or more. Input copy shows how many bytes the reader had to duplicate.</text>
+    <text x="40" y="452" class="footer">Bars show returned source bytes; labels include source request count and required input copies.</text>
+    <text x="40" y="486" class="source">The chart excludes results with a coefficient of variation of 10% or more. Input copy shows how many bytes the reader had to duplicate.</text>
   </svg>

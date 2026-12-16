@@ -75,6 +75,7 @@ import {
   createWindowOperation,
   type ExifSelector,
   filterTypes,
+  isMetadataOperation,
   metadataSelection,
   optionalBoolean,
   parseBackground,
@@ -130,7 +131,12 @@ type OutputResult<Output> = { data: Output; info: ImageOutputInfo }
 
 export interface ImageOpenOptions extends AbortOptions {
   /** Maximum parallel jobs. Defaults to 1. Node PNG compression uses up to four jobs,
-   * at roughly 1.5 MiB per job including input, dictionary, zlib state and compressed output. */
+   * at roughly 1.5 MiB per job including input, dictionary, zlib state and compressed output.
+   * Node AVIF grids of at least 8 MP can use up to four jobs. Encoding with tiles
+   * of 256 pixels or larger stages up to 32 MiB of input. Decoding allows up to
+   * 64 MiB of concurrent codec work. Exact alpha on RGBA stills of at least 2 MP
+   * can use one extra worker and up to 16 MiB of shared samples. Worker runtimes,
+   * output and compressed cells require additional memory. */
   readonly threads?: number
   readonly limits?: ImageLimitOptions
   /** Zero-based displayed frame or page. For HEIC, omit to prefer the cover photo. */
@@ -238,6 +244,24 @@ export interface RawOutputOptions extends AbortOptions {
   /** Omit to retain the pipeline pixel format. */
   readonly format?: 'rgba8'
 }
+
+type EncodeOperation = Extract<PipelineOperation, { type: 'encode' }>
+type EncodeOptions = { [O in EncodeOperation as O['format']]: O['options'] }
+const encodeFormats: readonly (keyof EncodeOptions)[] = [
+  'avif',
+  'bmp',
+  'gif',
+  'hdr',
+  'ico',
+  'jpeg',
+  'jpegxl',
+  'netpbm',
+  'png',
+  'qoi',
+  'tga',
+  'tiff',
+  'webp',
+]
 
 export class Image<Input, Output extends Uint8Array> {
   readonly #context: ImageContext<Input, Output>
@@ -392,6 +416,11 @@ export class Image<Input, Output extends Uint8Array> {
     return this.#append(Object.freeze({ type: 'keepIcc' }))
   }
 
+  /** Copy a still image's UTF-8 XMP packet unchanged, including private metadata. */
+  keepXmp(): Image<Input, Output> {
+    return this.#append(Object.freeze({ type: 'keepXmp' }))
+  }
+
   crop(options: CropOptions): Image<Input, Output> {
     return this.#append(createCropOperation(options))
   }
@@ -532,37 +561,14 @@ export class Image<Input, Output extends Uint8Array> {
   encode(format: 'tga', options?: TgaEncodeOptions): Image<Input, Output>
   encode(format: 'tiff', options?: TiffEncodeOptions): Image<Input, Output>
   encode(format: 'webp', options?: WebpEncodeOptions): Image<Input, Output>
-  encode(
-    ...args:
-      | [format: 'avif', options?: AvifEncodeOptions | undefined]
-      | [format: 'bmp', options?: BmpEncodeOptions | undefined]
-      | [format: 'gif', options?: GifEncodeOptions | undefined]
-      | [format: 'hdr', options?: HdrEncodeOptions | undefined]
-      | [format: 'ico', options?: IcoEncodeOptions | undefined]
-      | [format: 'jpeg', options?: JpegEncodeOptions | undefined]
-      | [format: 'jpegxl', options?: JpegXlEncodeOptions | undefined]
-      | [format: 'netpbm', options?: NetpbmEncodeOptions | undefined]
-      | [format: 'png', options?: PngEncodeOptions | undefined]
-      | [format: 'qoi', options?: QoiEncodeOptions | undefined]
-      | [format: 'tga', options?: TgaEncodeOptions | undefined]
-      | [format: 'tiff', options?: TiffEncodeOptions | undefined]
-      | [format: 'webp', options?: WebpEncodeOptions | undefined]
+  encode<F extends keyof EncodeOptions>(
+    this: { [K in keyof EncodeOptions]: (options?: EncodeOptions[K]) => Image<Input, Output> },
+    format: F,
+    options?: EncodeOptions[F],
   ): Image<Input, Output> {
-    const [format, options] = args
-    if (format === 'png') return this.png(options)
-    if (format === 'avif') return this.avif(options)
-    if (format === 'tga') return this.tga(options)
-    if (format === 'hdr') return this.hdr(options)
-    if (format === 'jpeg') return this.jpeg(options)
-    if (format === 'gif') return this.gif(options)
-    if (format === 'ico') return this.ico(options)
-    if (format === 'bmp') return this.bmp(options)
-    if (format === 'netpbm') return this.netpbm(options)
-    if (format === 'qoi') return this.qoi(options)
-    if (format === 'tiff') return this.tiff(options)
-    if (format === 'webp') return this.webp(options)
-    if (format === 'jpegxl') return this.jpegxl(options)
-    throw unsupportedOperation('Unknown output format')
+    // Only dispatch to encoder methods, including when called from plain JavaScript.
+    if (!encodeFormats.includes(format)) throw unsupportedOperation('Unknown output format')
+    return this[format](options)
   }
 
   avif(options: AvifEncodeOptions = {}): Image<Input, Output> {
@@ -661,9 +667,7 @@ export class Image<Input, Output extends Uint8Array> {
       throw invalidInput('Use convertPixelFormat for other raw formats')
     if (
       this.#context.outputMode !== 'pixels' ||
-      this.#operations.some(
-        (op) => op.type === 'encode' || op.type === 'keepExif' || op.type === 'keepIcc',
-      )
+      this.#operations.some((op) => op.type === 'encode' || isMetadataOperation(op.type))
     )
       throw unsupportedOperation(
         'Raw output requires a single frame before encoding or metadata preservation',

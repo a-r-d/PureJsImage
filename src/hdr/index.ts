@@ -91,3 +91,5 @@ export {
   renderTransformedGainMapRasters,
   transformGainMapRasters,
 } from './transform.ts'
+export type { HdrAvifInput, HdrAvifEncodeOptions } from './linear-avif.ts'
+export { encodeHdrAvif, writeHdrAvif } from './linear-avif.ts'

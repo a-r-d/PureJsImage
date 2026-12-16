@@ -110,17 +110,18 @@ export const createIsobmffReader = (source: ImageSource, context: string): Isobm
     if (parentEnd - start < 8) {
       throw invalidInput(`${context} box header is truncated at offset ${start}`)
     }
-    const header = await readExactly(source, start, Math.min(32, parentEnd - start))
+    // A grid can store each cell in its own mdat. Avoid reading payloads while walking boxes.
+    const header = await readExactly(source, start, 8)
     const size32 = uint32BigEndian(header, 0)
     const type = ascii(header, 4, 4)
     let headerSize = 8
     let size = size32
 
     if (size32 === 1) {
-      if (header.byteLength < 16) {
+      if (parentEnd - start < 16) {
         throw invalidInput(`Extended ${context} box is truncated at offset ${start}`)
       }
-      size = uint64BigEndian(header, 8, context)
+      size = uint64BigEndian(await readExactly(source, start + 8, 8), 0, context)
       headerSize = 16
     } else if (size32 === 0) {
       size = parentEnd - start

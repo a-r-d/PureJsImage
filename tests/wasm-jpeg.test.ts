@@ -1297,6 +1297,63 @@ describe('Rust/WASM JPEG accelerator', () => {
     expect(loads).toBe(1)
   })
 
+  it.each([
+    ['scalar', scalarEncoderArtifactUrl] as const,
+    ['simd', simdEncoderArtifactUrl] as const,
+  ])(
+    'preserves graphic tables, blank margins and restart markers in %s JPEG',
+    async (kind, url) => {
+      let loads = 0
+      const loader = () => {
+        loads++
+        return instantiateArtifact(url)
+      }
+      const accelerated = createWasmJpegAcceleratorWithLoaders(
+        kind === 'simd' ? { simdEncoder: loader } : { encoder: loader },
+        { minimumEncodePixels: 1 },
+      ).accelerate(jpegCodec)
+      const width = 161
+      const height = 139
+      const pixels = new Uint8Array(width * height * 4)
+      const stride = width * 4
+      const encode = async (codec: ImageCodec, rows: number) => {
+        const sink = new Uint8ArraySink()
+        const writer = await codec.createEncoder?.(sink, {
+          width,
+          height,
+          pixelFormat: 'rgba8',
+          options: { quality: 80, restartInterval: 7, chromaSubsampling: '420' },
+        })
+        if (!writer) throw new Error('Missing JPEG encoder')
+        for (let y = 0; y < height; y += rows) {
+          await writer.write({
+            x: 0,
+            y,
+            width,
+            height: Math.min(rows, height - y),
+            format: 'rgba8',
+            stride,
+            data: pixels.subarray(y * stride, (y + rows) * stride),
+          })
+        }
+        await writer.finish()
+        return sink.toUint8Array()
+      }
+      // Aligned black and white blocks have the same DC values with both DCTs.
+      // Include the two sides of the 128-row lookahead and a wholly blank image.
+      for (const top of [0, 48, 112, 128, height]) {
+        pixels.fill(0)
+        for (let y = top; y < height; y++) {
+          for (let x = 32; x < 128; x++) pixels[y * stride + 4 * x + 3] = 255
+        }
+        const reference = await encode(jpegCodec, height)
+        expect(await encode(accelerated, 13)).toEqual(reference)
+        expect(await encode(accelerated, height)).toEqual(reference)
+      }
+      expect(loads).toBe(1)
+    },
+  )
+
   it('declines optimized JPEG before loading either encoder', async () => {
     let loads = 0
     const loader = async () => {

@@ -8,13 +8,39 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { createWasmAvifAcceleratorWithLoader } from '../../src/accelerators/wasm/avif.ts'
 import { avifCodec } from '../../src/codec-entries/avif.ts'
-import { ImageError } from '../../src/errors.ts'
 import { defaultImageLimits } from '../../src/limits.ts'
 import { MemorySource } from '../../src/source.ts'
 
 // Pinned complete superblock-row counts for eligible committed inputs. The
 // remaining fixtures exercise reference dispatch and previous filter coverage.
 const bands: Readonly<Record<string, number>> = {
+  // For sequences, this check selects the first displayed key frame only.
+  'compound-distance.avif': 1,
+  'compound-motion.avif': 1,
+  'compound-pan.avif': 1,
+  'compound-skip.avif': 1,
+  'compound-wedge.avif': 1,
+  'half-pixel-motion.avif': 1,
+  'hidden-alpha.avif': 2,
+  'hidden-resilient.avif': 1,
+  'hidden.avif': 1,
+  'independent.avif': 1,
+  'inter-intra-motion.avif': 1,
+  'motion-deblock.avif': 2,
+  'motion-field.avif': 2,
+  'new-motion.avif': 1,
+  'overlap-motion-420.avif': 1,
+  'overlap-motion.avif': 1,
+  'rotation-motion.avif': 1,
+  'show-existing.avif': 1,
+  'small-motion-420.avif': 1,
+  'small-motion.avif': 1,
+  'switchable-motion.avif': 1,
+  'timing-equal-frame-id.avif': 1,
+  'timing-frame-id.avif': 1,
+  'timing-operating-points.avif': 1,
+  'zero-motion.avif': 2,
+  'cfl-edge-8.avif': 1,
   'alpha-full-10bpc-64x48.avif': 2,
   'linku-plum-10bpc-alpha-full.avif': 32,
   'self-guided-10bpc-yuv444-320x192.avif': 2,
@@ -139,29 +165,18 @@ const child = async (file: string, engine: Engine, tolerant: boolean) => {
         ).accelerate(avifCodec)
   const source = new MemorySource(await readFile(file))
   const options = { frame: 0, tolerantDecoding: tolerant }
-  let result: string
-  try {
-    const metadata = await codec.metadata?.(source, defaultImageLimits, options)
-    const decoder = await codec.createDecoder?.(source, defaultImageLimits, options)
-    if (!metadata || !decoder) throw new Error('Missing AVIF decoder or metadata')
-    const pixels = createHash('sha256'),
-      rows = createHash('sha256')
-    for await (const block of decoder.decode()) {
-      rows.update(
-        JSON.stringify([block.x, block.y, block.width, block.height, block.stride, block.format]),
-      )
-      pixels.update(block.data)
-    }
-    result = JSON.stringify([metadata, rows.digest('hex'), pixels.digest('hex')])
-  } catch (error) {
-    if (
-      !(error instanceof ImageError) ||
-      basename(file) !== 'tiger-3layer-3res.avif' ||
-      error.code !== 'UNSUPPORTED_OPERATION'
+  const metadata = await codec.metadata?.(source, defaultImageLimits, options)
+  const decoder = await codec.createDecoder?.(source, defaultImageLimits, options)
+  if (!metadata || !decoder) throw new Error('Missing AVIF decoder or metadata')
+  const pixels = createHash('sha256'),
+    rows = createHash('sha256')
+  for await (const block of decoder.decode()) {
+    rows.update(
+      JSON.stringify([block.x, block.y, block.width, block.height, block.stride, block.format]),
     )
-      throw error
-    result = JSON.stringify([error.code, error.message])
+    pixels.update(block.data)
   }
+  const result = JSON.stringify([metadata, rows.digest('hex'), pixels.digest('hex')])
   const expected = engine === 'ts' ? 0 : (bands[basename(file)] ?? 0)
   if (failed || completed !== expected || (streamed && outputBlocks === 0))
     throw new Error(
