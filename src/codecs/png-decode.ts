@@ -231,6 +231,36 @@ const scanlineChunks = async function* (
 const addBytes = (a: number, b: number): number =>
   ((a & 0x7f7f7f7f) + (b & 0x7f7f7f7f)) ^ ((a ^ b) & 0x80808080)
 
+const unfilterSub4 = (pixels: DataView): void => {
+  let left = pixels.getUint32(0, true)
+  for (let offset = 4; offset < pixels.byteLength; offset += 4) {
+    const delta = pixels.getUint32(offset, true)
+    left = addBytes(left, delta)
+    pixels.setUint32(offset, left, true)
+  }
+}
+
+const unfilterUp = (
+  scanline: Uint8Array,
+  previous: Uint8Array,
+  currentWords?: DataView,
+  previousWords?: DataView,
+): void => {
+  let index = 0
+  if (currentWords && previousWords) {
+    for (; index + 4 <= previous.length; index += 4) {
+      const sum = addBytes(
+        currentWords.getUint32(index, true),
+        previousWords.getUint32(index, true),
+      )
+      currentWords.setUint32(index, sum, true)
+    }
+  }
+  for (; index < previous.byteLength; index += 1) {
+    scanline[index + 1] = ((scanline[index + 1] ?? 0) + (previous[index] ?? 0)) & 0xff
+  }
+}
+
 const unfilter = (
   scanline: Uint8Array,
   previous: Uint8Array,
@@ -245,12 +275,7 @@ const unfilter = (
   if (filterType === 1 && filterBytesPerPixel === 4) {
     const pixels =
       currentWords ?? new DataView(scanline.buffer, scanline.byteOffset + 1, previous.byteLength)
-    let left = pixels.getUint32(0, true)
-    for (let offset = 4; offset < pixels.byteLength; offset += 4) {
-      const delta = pixels.getUint32(offset, true)
-      left = addBytes(left, delta)
-      pixels.setUint32(offset, left, true)
-    }
+    unfilterSub4(pixels)
     return
   }
   if (filterType === 1) {
@@ -261,19 +286,7 @@ const unfilter = (
     return
   }
   if (filterType === 2) {
-    let index = 0
-    if (currentWords && previousWords) {
-      for (; index + 4 <= previous.length; index += 4) {
-        const sum = addBytes(
-          currentWords.getUint32(index, true),
-          previousWords.getUint32(index, true),
-        )
-        currentWords.setUint32(index, sum, true)
-      }
-    }
-    for (; index < previous.byteLength; index += 1) {
-      scanline[index + 1] = ((scanline[index + 1] ?? 0) + (previous[index] ?? 0)) & 0xff
-    }
+    unfilterUp(scanline, previous, currentWords, previousWords)
     return
   }
   for (let index = 0; index < filterBytesPerPixel; index += 1) {

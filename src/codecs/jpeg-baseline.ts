@@ -272,7 +272,13 @@ const packedAcPrefixes = (lengths: Uint8Array, symbols: Uint8Array): Int32Array 
     const bits = lengths[prefix] ?? 0
     const symbol = symbols[prefix] ?? 0
     const size = symbol & 15
-    if (bits === 0 || bits + size > 8) continue
+    if (bits === 0) continue
+    // A nonempty JPEG amplitude is never zero. Use zero to signal that
+    // only the Huffman code fits and leave the magnitude bits for the caller.
+    if (bits + size > 8) {
+      packed[prefix] = (symbol << 4) | bits
+      continue
+    }
     const raw = (prefix >> (8 - bits - size)) & ((1 << size) - 1)
     const value = size === 0 || raw >= 1 << (size - 1) ? raw : raw + 1 - (1 << size)
     // Low four bits count consumed bits, followed by the symbol and signed amplitude.
@@ -1066,8 +1072,9 @@ const decodeBlock = (
     }
     index += zeroes
     if (index >= 64) throw invalidInput('JPEG AC coefficient exceeds its block')
+    const amplitude = packed >> 12
     coefficients[byte(zigZag, index)] =
-      packed === 0 ? reader.receiveAndExtend(length) : packed >> 12
+      amplitude === 0 ? reader.receiveAndExtend(length) : amplitude
     index += 1
   }
   return index
@@ -1179,10 +1186,11 @@ const decodeBlockLimited = (
     }
     index += zeroes
     if (index >= 64) throw invalidInput('JPEG AC coefficient exceeds its block')
+    const amplitude = packed >> 12
     if (index <= lastZigZag) {
       coefficients[byte(zigZag, index)] =
-        packed === 0 ? reader.receiveAndExtend(length) : packed >> 12
-    } else if (packed === 0) {
+        amplitude === 0 ? reader.receiveAndExtend(length) : amplitude
+    } else if (amplitude === 0) {
       reader.skipBits(length)
     }
     index += 1
@@ -3049,8 +3057,9 @@ const decodeProgressiveAcFirst = (
     spectral += zeroes
     if (spectral > scan.spectralEnd)
       throw invalidInput('Progressive JPEG AC coefficient exceeds its spectral band')
+    const amplitude = packed >> 12
     const value =
-      (packed === 0 ? reader.receiveAndExtend(length) : packed >> 12) * (1 << scan.successiveLow)
+      (amplitude === 0 ? reader.receiveAndExtend(length) : amplitude) * (1 << scan.successiveLow)
     const compact = selected.component.compact
     if (compact) storeCompactAc(selected.component, compact, blockOffset, spectral, value)
     else
@@ -3124,7 +3133,8 @@ const decodeProgressiveAcRefinement = (
       continue
     }
     if (length !== 1) throw invalidInput('Progressive JPEG AC refinement coefficient is invalid')
-    const newCoefficient = (packed === 0 ? reader.receiveAndExtend(1) : packed >> 12) * bit
+    const amplitude = packed >> 12
+    const newCoefficient = (amplitude === 0 ? reader.receiveAndExtend(1) : amplitude) * bit
 
     while (spectral <= scan.spectralEnd) {
       const target = blockOffset + (zigZag[spectral] ?? 0)

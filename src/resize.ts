@@ -1453,7 +1453,7 @@ const boxShrinkBlocks = async function* (
 
 interface FilteredRow {
   readonly data: Float32Array
-  // Channel offsets [start, end). Values outside this interval are implicitly zero.
+  // Channel offsets [start, end). Values outside this interval are zero.
   start: number
   end: number
 }
@@ -1725,24 +1725,12 @@ const writeRgbaPairs = (
   return x
 }
 
-const horizontalRgba8: HorizontalKernel = (source, outputWidth, axis, row, cache): void => {
-  const output = row.data
-  const previous = cache?.filtered
-  if (cache) cache.filtered = undefined
-  let opaque = true
-  for (let offset = 3; offset < source.length; offset += 4) {
-    if (source[offset] !== 255) {
-      opaque = false
-      break
-    }
-  }
-  if (opaque) {
-    row.start = 0
-    row.end = output.length
-    horizontalIndexedRgb(source, outputWidth, axis, output, 4)
-    for (let alpha = 3; alpha < output.length; alpha += 4) output[alpha] = 255
-    return
-  }
+const setRgbaFilterRange = (
+  source: Uint8Array,
+  outputWidth: number,
+  axis: AxisCoefficients,
+  row: FilteredRow,
+): void => {
   // A transparent source sample contributes zero to every premultiplied channel.
   let left = 0
   while (left < source.length && source[left + 3] === 0) left += 4
@@ -1761,10 +1749,70 @@ const horizontalRgba8: HorizontalKernel = (source, outputWidth, axis, row, cache
   while (end > start && (axis.indices[axis.offsets[end - 1] ?? 0] ?? 0) * 4 > right) {
     end -= 1
   }
-  if (cache && cache.pairs === undefined) cache.pairs = pairedFilters(axis, outputWidth)
-  const pixels = new DataView(source.buffer, source.byteOffset, source.byteLength)
   row.start = start * 4
   row.end = end * 4
+}
+
+const writeRgbaSingles = (
+  axis: AxisCoefficients,
+  x: number,
+  stop: number,
+  pixels: DataView,
+  output: Float32Array,
+): void => {
+  for (; x < stop; x += 1) {
+    const first = axis.offsets[x] ?? 0
+    const last = axis.offsets[x + 1] ?? first
+    let red = 0
+    let green = 0
+    let blue = 0
+    let alpha = 0
+    for (let sampleIndex = first; sampleIndex < last; sampleIndex += 1) {
+      const sourceOffset = (axis.indices[sampleIndex] ?? 0) * 4
+      const weight = axis.weights[sampleIndex] ?? 0
+      const pixel = pixels.getUint32(sourceOffset, true)
+      const sourceAlpha = pixel >>> 24
+      const alphaScale = alphaScales[sourceAlpha] ?? 0
+      red += (pixel & 255) * alphaScale * weight
+      green += ((pixel >>> 8) & 255) * alphaScale * weight
+      blue += ((pixel >>> 16) & 255) * alphaScale * weight
+      alpha += sourceAlpha * weight
+    }
+    const outputOffset = x * 4
+    output[outputOffset] = red
+    output[outputOffset + 1] = green
+    output[outputOffset + 2] = blue
+    output[outputOffset + 3] = alpha
+  }
+}
+
+const horizontalRgba8: HorizontalKernel = (source, outputWidth, axis, row, cache): void => {
+  const output = row.data
+  const previous = cache?.filtered
+  if (cache) cache.filtered = undefined
+  let opaque = true
+  for (let offset = 3; offset < source.length; offset += 4) {
+    if (source[offset] !== 255) {
+      opaque = false
+      break
+    }
+  }
+  if (opaque) {
+    row.start = 0
+    row.end = output.length
+    horizontalIndexedRgb(source, outputWidth, axis, output, 4)
+    for (let alpha = 3; alpha < output.length; alpha += 4) output[alpha] = 255
+    return
+  }
+  // A vertical group reads the union of its rows. Clear stale pixels in
+  // this ring slot before skipping transparent edges or an empty row.
+  output.fill(0)
+  setRgbaFilterRange(source, outputWidth, axis, row)
+  if (row.start === row.end) return
+  const start = row.start / 4
+  const end = row.end / 4
+  if (cache && cache.pairs === undefined) cache.pairs = pairedFilters(axis, outputWidth)
+  const pixels = new DataView(source.buffer, source.byteOffset, source.byteLength)
   for (let x = start; x < end; ) {
     const group = Math.floor(x / rgbaGroupWidth)
     const stop = Math.min(end, (group + 1) * rgbaGroupWidth)
@@ -1786,30 +1834,8 @@ const horizontalRgba8: HorizontalKernel = (source, outputWidth, axis, row, cache
     if (cache?.pairs && x % 2 === 0) {
       x = writeRgbaPairs(cache.pairs, x, stop, pixels, output)
     }
-    for (; x < stop; x += 1) {
-      const first = axis.offsets[x] ?? 0
-      const last = axis.offsets[x + 1] ?? first
-      let red = 0
-      let green = 0
-      let blue = 0
-      let alpha = 0
-      for (let sampleIndex = first; sampleIndex < last; sampleIndex += 1) {
-        const sourceOffset = (axis.indices[sampleIndex] ?? 0) * 4
-        const weight = axis.weights[sampleIndex] ?? 0
-        const pixel = pixels.getUint32(sourceOffset, true)
-        const sourceAlpha = pixel >>> 24
-        const alphaScale = alphaScales[sourceAlpha] ?? 0
-        red += (pixel & 255) * alphaScale * weight
-        green += ((pixel >>> 8) & 255) * alphaScale * weight
-        blue += ((pixel >>> 16) & 255) * alphaScale * weight
-        alpha += sourceAlpha * weight
-      }
-      const outputOffset = x * 4
-      output[outputOffset] = red
-      output[outputOffset + 1] = green
-      output[outputOffset + 2] = blue
-      output[outputOffset + 3] = alpha
-    }
+    if (x < stop) writeRgbaSingles(axis, x, stop, pixels, output)
+    x = stop
   }
   if (cache) {
     cache.source = source
@@ -1848,8 +1874,28 @@ const fillBackground = (
   }
 }
 
-// Keep the per-channel tap loop outside the async generator so it can
-// optimize independently, even on short images.
+// Keep each intermediate sum at the same Float32 precision as a single
+// tap store. Grouping the taps reduces reads and writes of the accumulator.
+const accumulateVerticalGroup = (
+  accumulated: Float32Array,
+  start: number,
+  end: number,
+  a: Float32Array,
+  b: Float32Array,
+  c: Float32Array,
+  weights: Float64Array,
+  index: number,
+): void => {
+  const wa = weights[index] ?? 0
+  const wb = weights[index + 1] ?? 0
+  const wc = weights[index + 2] ?? 0
+  for (let i = start; i < end; i++) {
+    let sum = Math.fround((accumulated[i] ?? 0) + (a[i] ?? 0) * wa)
+    sum = Math.fround(sum + (b[i] ?? 0) * wb)
+    accumulated[i] = sum + (c[i] ?? 0) * wc
+  }
+}
+
 const accumulateVerticalTap = (
   accumulated: Float32Array,
   row: FilteredRow,
@@ -2016,14 +2062,13 @@ const resizedBlocks = async function* (
   const blockCapacity = Math.min(outputBlockRows, plan.canvasHeight)
   let block = new Uint8Array(outputStride * blockCapacity)
   const accumulated = new Float32Array(plan.contentWidth * sourceChannels)
-  const fullRow = (tap: number): Float32Array | undefined => {
+  const filteredRow = (tap: number): FilteredRow => {
     const y = vertical.indices[tap]
-    if (y === undefined) return undefined
+    if (y === undefined) throw missingRow()
     const slot = y % ringCapacity
     const row = retainedRows[slot]
-    return retainedSourceRows[slot] === y && row?.start === 0 && row.end === accumulated.length
-      ? row.data
-      : undefined
+    if (!row || retainedSourceRows[slot] !== y) throw missingRow()
+    return row
   }
   let loadedRows = 0
   let blockHeight = 0
@@ -2078,35 +2123,29 @@ const resizedBlocks = async function* (
           let contentEnd = 0
           accumulated.fill(0)
           let sampleIndex = first
-          if (sourceFormat === 'rgba8' && !contiguousOpaque) {
-            for (; sampleIndex + 3 < last; sampleIndex += 4) {
-              const a = fullRow(sampleIndex)
-              const b = fullRow(sampleIndex + 1)
-              const c = fullRow(sampleIndex + 2)
-              const d = fullRow(sampleIndex + 3)
-              if (!a || !b || !c || !d) break
-              const wa = vertical.weights[sampleIndex] ?? 0
-              const wb = vertical.weights[sampleIndex + 1] ?? 0
-              const wc = vertical.weights[sampleIndex + 2] ?? 0
-              const wd = vertical.weights[sampleIndex + 3] ?? 0
-              // Match the Float32 store after each tap while keeping the sum in a register.
-              for (let i = 0; i < accumulated.length; i += 1) {
-                let sum = Math.fround((accumulated[i] ?? 0) + (a[i] ?? 0) * wa)
-                sum = Math.fround(sum + (b[i] ?? 0) * wb)
-                sum = Math.fround(sum + (c[i] ?? 0) * wc)
-                accumulated[i] = sum + (d[i] ?? 0) * wd
-              }
-              contentStart = 0
-              contentEnd = accumulated.length
-            }
+          for (; sampleIndex + 2 < last; sampleIndex += 3) {
+            const a = filteredRow(sampleIndex)
+            const b = filteredRow(sampleIndex + 1)
+            const c = filteredRow(sampleIndex + 2)
+            const start = Math.min(a.start, b.start, c.start)
+            const end = Math.max(a.end, b.end, c.end)
+            contentStart = Math.min(contentStart, start)
+            contentEnd = Math.max(contentEnd, end)
+            accumulateVerticalGroup(
+              accumulated,
+              start,
+              end,
+              a.data,
+              b.data,
+              c.data,
+              vertical.weights,
+              sampleIndex,
+            )
           }
           for (; sampleIndex < last; sampleIndex += 1) {
-            const sourceY = vertical.indices[sampleIndex]
+            const row = filteredRow(sampleIndex)
             const weight = vertical.weights[sampleIndex]
-            const slot = sourceY === undefined ? -1 : sourceY % ringCapacity
-            const row =
-              slot >= 0 && retainedSourceRows[slot] === sourceY ? retainedRows[slot] : undefined
-            if (!row || weight === undefined) throw missingRow()
+            if (weight === undefined) throw missingRow()
             if (row.start < row.end) {
               contentStart = Math.min(contentStart, row.start)
               contentEnd = Math.max(contentEnd, row.end)

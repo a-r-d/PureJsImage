@@ -28,6 +28,49 @@ const parseFixture = async (name: string) =>
   )
 
 describe('format-neutral JPEG coefficient model', () => {
+  it.each([-1, 1])(
+    'reads amplitude %i after an eight-bit AC code in every scan type',
+    async (amplitude) => {
+      // A single gray block. DC zero and AC end-of-block both use the code 0.
+      // AC size one uses 10000000, so the sign bit follows the entire prefix.
+      const scan = (start: number, end: number, approximation: number) =>
+        Uint8Array.of(0xff, 0xda, 0, 8, 1, 1, 0, start, end, approximation)
+      const ac = amplitude === 1 ? Uint8Array.of(0x80, 0xff, 0) : Uint8Array.of(0x80, 0x7f)
+      for (const scans of [
+        [scan(0, 63, 0), Uint8Array.of(0x40, amplitude === 1 ? 0x5f : 0x1f)],
+        [scan(0, 0, 0), Uint8Array.of(0x7f), scan(1, 1, 0), ac],
+        [
+          scan(0, 0, 0),
+          Uint8Array.of(0x7f),
+          scan(1, 1, 1),
+          Uint8Array.of(0x7f),
+          scan(1, 1, 0x10),
+          ac,
+        ],
+      ]) {
+        const frame = scans.length === 2 ? 0xc0 : 0xc2
+        const input = Buffer.concat([
+          Uint8Array.of(0xff, 0xd8, 0xff, 0xdb, 0, 67, 0),
+          new Uint8Array(64).fill(1),
+          Uint8Array.of(0xff, frame, 0, 11, 8, 0, 8, 0, 8, 1, 1, 0x11, 0),
+          Uint8Array.of(0xff, 0xc4, 0, 39),
+          Uint8Array.of(0, 1, ...new Uint8Array(15), 0),
+          Uint8Array.of(0x10, 1, ...new Uint8Array(6), 1, ...new Uint8Array(8), 0, 1),
+          ...scans,
+          Uint8Array.of(0xff, 0xd9),
+        ])
+        const parsed = await parseJpegCoefficientImage(
+          new MemorySource(input),
+          defaultImageLimits,
+          1024,
+        )
+        const expected = new Int16Array(64)
+        expected[1] = amplitude
+        expect(parsed?.components[0]?.coefficients).toEqual(expected)
+      }
+    },
+  )
+
   it('retains sequential coefficients, sampling, quantization, and scan selectors', async () => {
     const jpeg = await parseFixture('generated-sof1-8bit')
     expect(jpeg).toMatchObject({

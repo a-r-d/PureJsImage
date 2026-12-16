@@ -3,7 +3,7 @@ import { loadBundles } from './load-bundles.ts'
 
 declare const library: typeof import('../src/browser.ts')
 
-test('keeps alpha identical to a resized mask across paired pixels and an odd edge', async ({
+test('matches a resized mask across changing transparent margins and empty rows', async ({
   page,
 }) => {
   await loadBundles(page, { library: 'src/browser.ts' })
@@ -14,7 +14,8 @@ test('keeps alpha identical to a resized mask across paired pixels and an odd ed
       const x = (i >> 2) % width
       const y = Math.floor(i / (width * 4))
       if (i % 4 !== 3) return (i * 53) & 255
-      return x < 7 || x > 90 ? 0 : (x * 7 + (y >> 1) * 11) & 255
+      const band = y >> 1
+      return band % 5 === 0 || x < 7 + band || x > 90 - band ? 0 : (x * 7 + band * 11) & 255
     })
     const image = library.createImageLibrary([]).fromRaw(pixels, { width, height, format: 'rgba8' })
     const target = { width: 65, height: 31, fit: 'fill' } as const

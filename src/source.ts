@@ -511,6 +511,23 @@ export class SourceReader {
     this.position = offset
   }
 
+  // Consume complete fields without allocating a view or promise. A cache
+  // miss leaves the position unchanged for the normal async read.
+  readBufferedByte(): number | undefined {
+    const value = this.#buffer[this.position - this.#bufferStart]
+    if (value !== undefined) this.position++
+    return value
+  }
+
+  readBufferedUint16BE(): number | undefined {
+    const offset = this.position - this.#bufferStart
+    const first = this.#buffer[offset]
+    const second = this.#buffer[offset + 1]
+    if (first === undefined || second === undefined) return
+    this.position += 2
+    return first * 256 + second
+  }
+
   async readByte(): Promise<number> {
     const bytes = await this.read(1)
     const value = bytes[0]

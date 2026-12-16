@@ -1390,6 +1390,31 @@ describe('Node PNG inflate', () => {
 })
 
 describe('PNG scanline arithmetic', () => {
+  it('preserves a moving alpha mask through Sub and Up decoding and odd-width resize', async () => {
+    const width = 101
+    const height = 39
+    const mask = Uint8Array.from({ length: width * height }, (_, i) => {
+      const x = i % width
+      const y = Math.floor(i / width)
+      if (y % 9 === 0 || x < y || x >= width - y) return 0
+      return (x * 71 + y * 127) & 255
+    })
+    const rgba = new PNG({ width, height })
+    for (let i = 0; i < rgba.data.length; i++) {
+      rgba.data[i] = i % 4 === 3 ? (mask[i >> 2] ?? 0) : (i * 61) & 255
+    }
+    const target = { width: 67, height: 25, fit: 'fill' } as const
+    const expected = await Image.fromRaw(mask, { width, height, format: 'gray8' })
+      .resize(target)
+      .toRaw()
+    for (const filterType of [1, 2] as const) {
+      const bytes = PNG.sync.write(rgba, { filterType })
+      const image = await Image.open(bytes)
+      const alpha = await image.resize(target).extractChannel('alpha').toRaw()
+      expect(alpha.data).toEqual(expected.data)
+    }
+  })
+
   it('matches the Paeth tie rules modulo 256 for every byte triple', () => {
     const table = getPaethOffsets()
     for (let a = 0; a < 256; a++)

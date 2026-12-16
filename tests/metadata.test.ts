@@ -3,8 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createImageLibrary, type ImageCodec } from '../src/index.ts'
+import { jpegCodec } from '../src/codecs/jpeg.ts'
+import { createImageLibrary, defaultImageLimits, type ImageCodec } from '../src/index.ts'
 import { gifFixture, jpegFixture, pngFixture } from './fixtures.ts'
+import { HostileSource } from './hostile-source.ts'
 import { Image } from './image-library.ts'
 
 const temporaryDirectories: string[] = []
@@ -41,6 +43,36 @@ describe('image metadata', () => {
       hasAlpha: false,
       orientation: 6,
     })
+  })
+
+  it('keeps JPEG sampling and late Adobe metadata across split marker reads', async () => {
+    const components = [1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]
+    const frame = Uint8Array.of(0xff, 0xc0, 0, 17, 8, 0, 45, 0, 76, 3, ...components)
+    const adobe = Uint8Array.of(0xff, 0xee, 0, 14, ...Buffer.from('Adobe'), 0, 100, 0, 0, 0, 0, 0)
+    const tail = Uint8Array.of(...frame, ...adobe, 0xff, 0xda, 0, 2)
+    const metadata = (bytes: Uint8Array) =>
+      jpegCodec.metadata(new HostileSource(bytes), defaultImageLimits)
+    const expected = await metadata(Uint8Array.of(0xff, 0xd8, ...tail))
+    expect(expected).toMatchObject({
+      width: 76,
+      height: 45,
+      chromaSubsampling: '420',
+      colorSpace: 'rgb',
+    })
+
+    // Split the marker, its length or its payload at the end of the first
+    // 64 KiB read, both before and after the component IDs have been read.
+    for (const split of [1, 2, 3, 4, 18, 20, 21, 22, 23]) {
+      const markerOffset = 2 + 65_536 - split
+      const padded = new Uint8Array(markerOffset + tail.length)
+      const length = markerOffset - 4
+      padded.set([0xff, 0xd8, 0xff, 0xed, length >>> 8, length & 255])
+      padded.set(tail, markerOffset)
+      expect(await metadata(padded)).toEqual(expected)
+      await expect(metadata(padded.subarray(0, 2 + 65_536))).rejects.toMatchObject({
+        code: 'TRUNCATED_INPUT',
+      })
+    }
   })
 
   it('counts GIF frames and transparency from a Blob', async () => {
