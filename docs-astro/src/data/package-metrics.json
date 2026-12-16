@@ -1713,11 +1713,11 @@
       "entry": {
         "packageExports": ["jimp"]
       },
-      "gzipBytes": 270396,
+      "gzipBytes": 279616,
       "id": "jimp",
       "implementation": "pure-javascript",
-      "unpackedPackageBytes": 32692351,
-      "minifiedJsBytes": 959926,
+      "unpackedPackageBytes": 17922518,
+      "minifiedJsBytes": 927319,
       "name": "Jimp",
       "packageVersions": [
         {
@@ -1726,139 +1726,171 @@
         },
         {
           "name": "@jimp/core",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/diff",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/file-ops",
-          "version": "1.7.0"
+          "version": "2.3.1"
+        },
+        {
+          "name": "@jimp/image-q",
+          "version": "2.3.1"
+        },
+        {
+          "name": "@jimp/jpeg-js",
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/js-bmp",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/js-gif",
-          "version": "1.7.0"
+          "version": "2.3.1"
+        },
+        {
+          "name": "@jimp/js-ico",
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/js-jpeg",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/js-png",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/js-tiff",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-blit",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-blur",
-          "version": "1.7.0"
+          "version": "2.3.1"
+        },
+        {
+          "name": "@jimp/plugin-border",
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-circle",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-color",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-contain",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-cover",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-crop",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-displace",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-dither",
-          "version": "1.7.0"
+          "version": "2.3.1"
+        },
+        {
+          "name": "@jimp/plugin-draw",
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-fisheye",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-flip",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-hash",
-          "version": "1.7.0"
+          "version": "2.3.1"
+        },
+        {
+          "name": "@jimp/plugin-lut",
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-mask",
-          "version": "1.7.0"
+          "version": "2.3.1"
+        },
+        {
+          "name": "@jimp/plugin-morphology",
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-print",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-quantize",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-resize",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-rotate",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/plugin-threshold",
-          "version": "1.7.0"
+          "version": "2.3.1"
+        },
+        {
+          "name": "@jimp/pngjs",
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/types",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@jimp/utils",
-          "version": "1.7.0"
+          "version": "2.3.1"
         },
         {
           "name": "@tokenizer/inflate",
-          "version": "0.4.1"
+          "version": "0.6.1"
         },
         {
           "name": "@tokenizer/token",
           "version": "0.3.0"
         },
         {
-          "name": "@types/node",
-          "version": "16.9.1"
-        },
-        {
           "name": "any-base",
           "version": "1.1.0"
         },
         {
-          "name": "await-to-js",
-          "version": "3.0.0"
+          "name": "base64-js",
+          "version": "1.5.1"
         },
         {
           "name": "bmp-ts",
-          "version": "1.0.9"
+          "version": "1.2.0"
+        },
+        {
+          "name": "buffer",
+          "version": "6.0.3"
         },
         {
           "name": "debug",
@@ -1870,27 +1902,15 @@
         },
         {
           "name": "file-type",
-          "version": "21.3.4"
-        },
-        {
-          "name": "gifwrap",
-          "version": "0.10.1"
+          "version": "22.3.0"
         },
         {
           "name": "ieee754",
           "version": "1.2.1"
         },
         {
-          "name": "image-q",
-          "version": "4.0.0"
-        },
-        {
           "name": "jimp",
-          "version": "1.7.0"
-        },
-        {
-          "name": "jpeg-js",
-          "version": "0.4.4"
+          "version": "2.3.1"
         },
         {
           "name": "mime",
@@ -1901,8 +1921,8 @@
           "version": "2.1.3"
         },
         {
-          "name": "omggif",
-          "version": "1.0.10"
+          "name": "opentype.js",
+          "version": "2.0.2"
         },
         {
           "name": "pako",
@@ -1917,32 +1937,8 @@
           "version": "1.0.6"
         },
         {
-          "name": "parse-bmfont-xml",
-          "version": "1.1.6"
-        },
-        {
-          "name": "pixelmatch",
-          "version": "5.3.0"
-        },
-        {
-          "name": "pngjs",
-          "version": "6.0.0"
-        },
-        {
-          "name": "pngjs",
-          "version": "7.0.0"
-        },
-        {
-          "name": "sax",
-          "version": "1.6.1"
-        },
-        {
-          "name": "simple-xml-to-json",
-          "version": "1.2.7"
-        },
-        {
           "name": "strtok3",
-          "version": "10.8.0"
+          "version": "10.10.0"
         },
         {
           "name": "tinycolor2",
@@ -1961,25 +1957,13 @@
           "version": "4.1.0"
         },
         {
-          "name": "xml-parse-from-string",
-          "version": "1.0.1"
-        },
-        {
-          "name": "xml2js",
-          "version": "0.5.0"
-        },
-        {
-          "name": "xmlbuilder",
-          "version": "11.0.1"
-        },
-        {
           "name": "zod",
           "version": "4.6.7"
         }
       ],
-      "productionPackageCount": 64,
+      "productionPackageCount": 60,
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 216006
+      "brotliBytes": 232535
     },
     {
       "category": "competitor",
@@ -2191,21 +2175,21 @@
       "entry": {
         "packageExports": ["imagescript"]
       },
-      "gzipBytes": 445658,
+      "gzipBytes": 460580,
       "id": "imagescript",
       "implementation": "pure-javascript",
-      "unpackedPackageBytes": 2570430,
-      "minifiedJsBytes": 1069530,
+      "unpackedPackageBytes": 2706505,
+      "minifiedJsBytes": 1113538,
       "name": "ImageScript",
       "packageVersions": [
         {
           "name": "imagescript",
-          "version": "4.0.0"
+          "version": "4.4.1"
         }
       ],
       "productionPackageCount": 1,
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 371393
+      "brotliBytes": 383337
     },
     {
       "category": "competitor",

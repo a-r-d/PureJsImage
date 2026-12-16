@@ -39,7 +39,15 @@ function webp() {
   }
 }
 
+// Jimp 2.3's PNG decodeFrames can return loop: undefined under strict optional
+// types. Keep the factories intact and infer the class from the still image API.
+type StillFormat<T> = T extends () => infer Format ? () => Omit<Format, 'decodeFrames'> : never
+const formats: (StillFormat<(typeof defaultFormats)[number]> | typeof webp)[] = [
+  ...defaultFormats,
+  webp,
+]
+
 export const JimpWithWebp = createJimp({
-  formats: [...defaultFormats, webp],
+  formats,
   plugins: defaultPlugins,
 })

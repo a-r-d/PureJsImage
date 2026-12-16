@@ -13,6 +13,7 @@ import viewerLanePackageJson from '../benchmark/viewers/package.json' with { typ
 import { workflows, workflowsForProfile } from '../benchmark/workflows.ts'
 import capabilityManifestJson from '../capabilities/manifest.json' with { type: 'json' }
 import documentationData from '../docs-astro/src/data/documentation-data.json' with { type: 'json' }
+import packageMetrics from '../docs-astro/src/data/package-metrics.json' with { type: 'json' }
 import { webCodecCharts } from '../docs-astro/src/data/web-codec-charts.ts'
 import packageJson from '../package.json' with { type: 'json' }
 import { browserFiles } from '../scripts/browser-files.ts'
@@ -396,10 +397,11 @@ describe('package contract', () => {
   })
 
   it('pins benchmark competitors without adding a Canvas library', () => {
-    expect(packageJson.devDependencies.jimp).toBe('1.7.0')
+    expect(packageJson.devDependencies.jimp).toBe('2.3.1')
+    expect(packageJson.devDependencies['@jimp/core']).toBe(packageJson.devDependencies.jimp)
     expect(packageJson.devDependencies.sharp).toBe('0.35.5')
     expect(packageJson.devDependencies['image-js']).toBe('1.7.0')
-    expect(packageJson.devDependencies.imagescript).toBe('4.0.0')
+    expect(packageJson.devDependencies.imagescript).toBe('4.4.1')
     expect(packageJson.devDependencies['@jsquash/resize']).toBe('2.1.1')
     expect('skia-canvas' in packageJson.devDependencies).toBe(false)
   })
@@ -418,8 +420,8 @@ describe('package contract', () => {
   })
 
   it('installs Jimp without nested dependency copies, as a fresh npm install does', () => {
-    // If another root package pulls zod 3 to the root, npm nests a zod 4 copy under each of
-    // 16 @jimp packages, which inflates Jimp's measured import time, RSS, and package size.
+    // Older workspace pins can put duplicate copies of @jimp/types and @jimp/utils
+    // under many plugins, inflating measured import time, RSS and package size.
     const lock: unknown = JSON.parse(readFileSync('package-lock.json', 'utf8'))
     if (typeof lock !== 'object' || lock === null || !('packages' in lock)) {
       throw new Error('package-lock.json has no packages map')
@@ -459,13 +461,22 @@ describe('package contract', () => {
     expect(performancePage).toContain('packageMetrics.targets')
     expect(performancePage).toContain('packageMetrics.wasmAssets')
     expect(performancePage).toContain('Native and WASM payloads are')
-    const recordedEngines = JSON.stringify(documentationData.ordinary.engineVersions)
-    // The published snapshot must come from a run with the pinned comparator versions.
+    // Bundle sizes use the installed pins. Historical timings retain the versions
+    // from the complete run that produced the charts.
     for (const name of ['jimp', 'sharp', 'image-js', 'imagescript', '@jsquash/jpeg'] as const) {
-      expect(recordedEngines).toContain(packageJson.devDependencies[name])
+      const id = name === '@jsquash/jpeg' ? 'jsquash' : name
+      const target = packageMetrics.targets.find((entry) => entry.id === id)
+      expect(target?.packageVersions).toContainEqual({
+        name,
+        version: packageJson.devDependencies[name],
+      })
     }
-    expect(recordedEngines).toContain('native')
-    expect(recordedEngines).toContain('webassembly')
+    const { engineVersions, reportJson } = documentationData.ordinary
+    const snapshot: unknown = JSON.parse(readFileSync(reportJson, 'utf8'))
+    expect(snapshot).toMatchObject({ data: { engines: engineVersions } })
+    expect(engineVersions.map(({ kind }) => kind)).toEqual(
+      expect.arrayContaining(['native', 'webassembly']),
+    )
   })
 
   it('keeps real-browser validation tools development-only and version-pinned', () => {
@@ -593,7 +604,7 @@ describe('package contract', () => {
       docsHome.indexOf('<!-- library-comparison:index:end -->'),
     )
     expect(summary).toContain('href="tiff-comparison/"')
-    expect(summary).toContain('2026-12-15')
+    expect(summary).toContain('2026-12-16')
     expect(summary).toContain('PureJsImage decoded 104 of 106 TIFF display images')
     expect(summary).toContain(
       '58 matched the reference pixels exactly and 46 had pixel differences',
@@ -627,7 +638,7 @@ describe('package contract', () => {
     expect(comparison).toContain('Jimp uses utif2 for TIFF internally')
     expect(tiffGuide).toContain('Decoded / comparable')
     expect(comparison).toContain(
-      'benchmark snapshot at commit fe79ba78979b028444b2380b24afc46a4a938a78',
+      'benchmark snapshot at commit 8c19d386f57ece459b7047c088259aed44d9c390',
     )
     expect(comparison).toContain('Decode coverage, exact pixels, and reported outcomes')
     expect(comparison).toContain('Oracle unavailable')

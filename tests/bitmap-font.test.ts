@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { Jimp, loadFont as jimpFont, measureText as jimpWidth } from 'jimp'
+import { SANS_16_BLACK } from 'jimp/fonts'
 import { expect, it } from 'vitest'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createImageLibrary } from '../src/index.ts'
@@ -18,12 +19,10 @@ const singlePixel = {
 } as const
 
 it('loads the Jimp XML atlas, matches native size advances and puts glyphs on the same pixels', async () => {
-  const path =
-    'node_modules/@jimp/plugin-print/fonts/open-sans/open-sans-16-black/open-sans-16-black'
   const [xml, reference, atlas] = await Promise.all([
-    readFile(`${path}.fnt`, 'utf8'),
-    jimpFont(`${path}.fnt`),
-    lib.open(`${path}.png`),
+    readFile(SANS_16_BLACK, 'utf8'),
+    jimpFont(SANS_16_BLACK),
+    lib.open(SANS_16_BLACK.replace(/\.fnt$/u, '.png')),
   ])
   const pixels = await atlas.toRaw({ format: 'rgba8' })
   const font = loadBitmapFont(xml, [pixels])

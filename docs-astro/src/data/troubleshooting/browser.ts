@@ -315,7 +315,7 @@ if (typeof document === 'undefined') {
   }
 }`,
     check:
-      'Two requests use the same sample at different widths to show which one wins. The console prints only `Preview 350 20480`. In your picker, update the preview where the example logs that result.',
+      'Only the 350-pixel request should print a result. The sample prints `Preview 350 20480` with the pinned package and `Preview 350 20537` with the current source. The last number is the JPEG size in bytes. In your picker, update the preview where the example logs that result.',
     links: [
       { href: '/docs/workers/', label: 'Run a resize off the main thread' },
       {

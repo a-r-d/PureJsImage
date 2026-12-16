@@ -1,4 +1,4 @@
-import { Jimp } from 'jimp'
+import { createHash } from 'node:crypto'
 import { expect, it } from 'vitest'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { explainImage } from '../src/explain.ts'
@@ -19,17 +19,24 @@ const images = createImageLibrary([pngCodec])
 const gray = (...values: number[]) =>
   images.fromRaw(Uint8Array.from(values), { width: values.length, height: 1, format: 'gray8' })
 
-it.each([-1, -0.1, 0, 0.5, 1])(
+// SHA-256 of this RGBA ramp after Jimp 1.7.0 contrast(value).invert().opacity(0.5).
+// Jimp 2.3 rounds the midpoint differently. Keep the 1.7 migration contract.
+it.each([
+  [-1, '9106a580a055dda5eb5b2e75d3cf155bd413ce75aa929d4e395e327fddc7cf06'],
+  [-0.1, '7e5708a03f018d112ebc9a5b73238ea5fca1796ef52a142c8f946fd890f5bc10'],
+  [0, 'e596270c70b6ef8f2bb77b7488cc2a6ad2e87e3479e5cd8cb2bae310d90c90a3'],
+  [0.5, '9d3e4eb399762a11f0d41f95140f3f9df38d6f77dc9c4e62cf18fe38bdae9992'],
+  [1, 'd80ac6a230a31e595808e6d2d677ba3dc899cce4db7928d35850b6333ddca1d4'],
+] as const)(
   'matches Jimp 1.7 contrast %f, inversion and opacity for every byte',
-  async (value) => {
+  async (value, expected) => {
     const data = Uint8Array.from({ length: 256 * 4 }, (_, i) => ((i >> 2) + 31 * (i % 4)) % 256)
     const raw = { width: 256, height: 1 }
-    const jimp = new Jimp({ ...raw, data: Buffer.from(data) }).contrast(value).invert().opacity(0.5)
     const image = images.fromRaw(data, { ...raw, format: 'rgba8' })
     const actual = await image
       .filter(adjust({ contrast: value, invert: true, opacity: 0.5 }))
       .toRaw()
-    expect(actual.data).toEqual(new Uint8Array(jimp.bitmap.data))
+    expect(createHash('sha256').update(actual.data).digest('hex')).toBe(expected)
   },
 )
 

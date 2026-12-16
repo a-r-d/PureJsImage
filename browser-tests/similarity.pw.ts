@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { sampleRanking } from './docs-preview.ts'
 
 test('ranks recompressed JPEGs and compares local photos after EXIF orientation', async ({
   page,
@@ -20,9 +21,8 @@ test('ranks recompressed JPEGs and compares local photos after EXIF orientation'
   const picker = page.getByLabel('Or choose two JPEGs')
   const events = page.locator('meta[name="recorded-event"]')
   await run.click()
-  await expect(output).toHaveText('Recompressed copy · 1 bit Second JPEG · 32 bits', {
-    timeout: 20_000,
-  })
+  const expected = sampleRanking.map(({ name, bits }) => `${name} · ${bits} bits`).join(' ')
+  await expect(output).toHaveText(expected, { timeout: 20_000 })
   await expect(events).toHaveAttribute(
     'content',
     JSON.stringify(['event', 'demo_success', { page_path: '/guides/find-duplicate-images/' }]),

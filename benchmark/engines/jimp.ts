@@ -1,5 +1,3 @@
-import { needsJpegCoefficients } from '../workflows.ts'
-import { preparedWatermark, prepareWatermark } from './watermark.ts'
 import { createHash } from 'node:crypto'
 import { Jimp, JimpMime } from 'jimp'
 import type {
@@ -10,6 +8,8 @@ import type {
   Operation,
   PipelineWorkflow,
 } from '../types.ts'
+import { needsJpegCoefficients } from '../workflows.ts'
+import { preparedWatermark, prepareWatermark } from './watermark.ts'
 
 type ContainOperation = Extract<Operation, { type: 'contain' }>
 type EncodeOperation = Extract<Operation, { type: 'encode' }>
@@ -113,7 +113,7 @@ const encode = async (image: JimpImage, operation: EncodeOperation): Promise<Buf
   throw new Error(`Unsupported output format: ${operation.format}`)
 }
 
-// Jimp 1.7 exposes convolution. Identity plus (identity minus Gaussian) is an amount-1 unsharp mask.
+// Identity plus (identity minus Gaussian) is an amount-1 unsharp mask.
 const gaussianKernel = (sigma: number, sharpen: boolean): number[][] => {
   const radius = Math.ceil(sigma * 3)
   const side = radius * 2 + 1
@@ -248,7 +248,7 @@ const executeBatch = async (
 
 export const engine: Engine = {
   id: 'jimp',
-  version: '1.7.0',
+  version: '2.3.1',
   kind: 'pure-javascript',
   packageName: 'jimp',
   prepareInputs: prepareWatermark,
@@ -256,21 +256,20 @@ export const engine: Engine = {
     if (needsJpegCoefficients(workflow))
       return 'Jimp does not expose coefficient-domain JPEG orientation'
     const input = workflow.batch ? workflow.inputs.join(',') : workflow.input
-    if (input.includes('avif')) return 'Jimp 1.7.0 has no AVIF decoder'
-    if (input.includes('webp')) return 'Jimp 1.7.0 has no WebP decoder'
+    if (input.includes('avif')) return 'The default Jimp build has no AVIF decoder'
+    if (input.includes('webp')) return 'The default Jimp build has no WebP decoder'
     if (input.includes('iphone12-') || input.includes('heic')) {
-      return 'Jimp 1.7.0 has no HEIC decoder'
+      return 'The default Jimp build has no HEIC decoder'
     }
-    if (input.includes('ico')) return 'Jimp 1.7.0 has no ICO decoder'
     if (!workflow.batch && (workflow.animated || (workflow.frame ?? 0) > 0)) {
-      return 'Jimp 1.7.0 decodes only the first GIF frame'
+      return 'The Jimp benchmark adapter reads only the first frame'
     }
     if (
       workflow.operations?.some(
         (operation) => operation.type === 'encode' && operation.format === 'ico',
       )
     ) {
-      return 'Jimp 1.7.0 has no ICO encoder'
+      return 'The Jimp benchmark adapter does not encode ICO'
     }
     if (workflow.operations?.some((operation) => operation.type === 'raw')) {
       return 'Jimp has no streaming raw-decode benchmark path'
@@ -280,14 +279,14 @@ export const engine: Engine = {
         (operation) => operation.type === 'encode' && operation.format === 'webp',
       )
     ) {
-      return 'Jimp 1.7.0 has no WebP encoder'
+      return 'The default Jimp build has no WebP encoder'
     }
     if (
       workflow.operations?.some(
         (operation) => operation.type === 'encode' && operation.format === 'avif',
       )
     ) {
-      return 'Jimp 1.7.0 has no AVIF encoder'
+      return 'The default Jimp build has no AVIF encoder'
     }
     return undefined
   },
