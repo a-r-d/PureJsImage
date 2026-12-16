@@ -453,6 +453,12 @@ await copyFile(
 const png = PNG.sync.write(benchmarkPixels())
 const image = createImageLibrary([pngCodec, jpegCodec])
 const jpeg = await (await image.open(png)).jpeg({ quality: 85 }).toUint8Array()
+// Keep the even width for box pre-shrink and a partial final JPEG MCU row.
+// The resize parity test computes each target five times on every browser.
+const resizePng = PNG.sync.write(benchmarkPixels(160, 120))
+const resizeJpeg = await (await image.open(resizePng)).jpeg({ quality: 85 }).toUint8Array()
+await writeFile(resolve(fixtureDirectory, 'resize-input.png'), resizePng)
+await writeFile(resolve(fixtureDirectory, 'resize-input.jpg'), resizeJpeg)
 const wasmJpeg = await (await image.open(PNG.sync.write(benchmarkPixels(1_024, 1_024))))
   .jpeg({ quality: 85 })
   .toUint8Array()

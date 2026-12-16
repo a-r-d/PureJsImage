@@ -1565,9 +1565,9 @@ const wasmPng = async (): Promise<BrowserWorkflowResult> => {
 
 const wasmResize = async (): Promise<BrowserWorkflowResult> => {
   const inputs = await Promise.all([
-    fetchBytes('/fixtures/benchmark-input.jpg'),
+    fetchBytes('/fixtures/resize-input.jpg'),
     fetchBytes('/fixtures/alpha.png'),
-    fetchBytes('/fixtures/benchmark-input.png'),
+    fetchBytes('/fixtures/resize-input.png'),
   ])
   const loads = { scalar: 0, simd: 0, unavailable: 0 }
   const compileWasm = async (path: string): Promise<WebAssembly.Module> => {
@@ -1575,6 +1575,10 @@ const wasmResize = async (): Promise<BrowserWorkflowResult> => {
     if (!response.ok) throw new Error(`WASM request failed: ${response.status} ${path}`)
     return WebAssembly.compile(await response.arrayBuffer())
   }
+  const [scalar, simd] = await Promise.all([
+    compileWasm('/resize.wasm'),
+    compileWasm('/resize-simd.wasm'),
+  ])
   const library = (accelerator: ReturnType<typeof createWasmResizeAccelerator>) =>
     createImageLibrary({ codecs: [jpegCodec, pngCodec], accelerators: [accelerator] })
   const forced = (variant: 'scalar' | 'simd') =>
@@ -1582,7 +1586,7 @@ const wasmResize = async (): Promise<BrowserWorkflowResult> => {
       createWasmResizeAcceleratorWithLoader(
         async (selected) => {
           loads[selected] += 1
-          return compileWasm(selected === 'simd' ? '/resize-simd.wasm' : '/resize.wasm')
+          return selected === 'simd' ? simd : scalar
         },
         { variant },
       ),
@@ -1611,24 +1615,21 @@ const wasmResize = async (): Promise<BrowserWorkflowResult> => {
       Math.floor(width / 2) + 1,
       width + 7,
     ]) {
-      const reference = await (await images.open(input))
-        .resize({ width: target })
-        .png()
-        .toUint8Array()
+      const reference = await (await images.open(input)).resize({ width: target }).toRaw()
       for (const [label, accelerated] of libraries) {
-        const actual = await (await accelerated.open(input))
-          .resize({ width: target })
-          .png()
-          .toUint8Array()
+        const actual = await (await accelerated.open(input)).resize({ width: target }).toRaw()
         if (
-          actual.byteLength !== reference.byteLength ||
-          actual.some((value, offset) => value !== reference[offset])
+          actual.width !== reference.width ||
+          actual.height !== reference.height ||
+          actual.format !== reference.format ||
+          actual.data.byteLength !== reference.data.byteLength ||
+          actual.data.some((value, offset) => value !== reference.data[offset])
         ) {
           throw new Error(`${label} resize WASM output differs from TypeScript at width ${target}`)
         }
         checks += 1
       }
-      outputBytes += reference.byteLength
+      outputBytes += reference.data.byteLength
     }
   }
   if (loads.scalar !== 1 || loads.simd !== 1 || loads.unavailable < 1) {
