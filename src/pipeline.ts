@@ -1,3 +1,4 @@
+import type { AnimationSelection } from './animation-options.ts'
 import type { CompositeBlend } from './blend.ts'
 import type { ImageCodec, ImageMetadata } from './codec.ts'
 import type { PixelColorSemantics } from './color.ts'
@@ -207,6 +208,10 @@ export interface RotateOptions {
 }
 
 export interface AvifEncodeOptions {
+  /** Encode a still as a grid of square tiles. Use a multiple of 64 from 64 to 2048. */
+  tileSize?: number
+  /** Total animation plays, from 0 (forever) to 65535. Defaults to the source play count. */
+  loop?: number
   /** Defaults to 8. At 10 or 12 bits, choose a lossless mode. The encoder scales 8-bit or 16-bit samples to the requested depth. */
   bitDepth?: 8 | 10 | 12
   /** Lossy color defaults to 4:2:0. Use 4:4:4 to keep full chroma resolution. Grayscale stays monochrome. */
@@ -895,8 +900,16 @@ export const validateAvifLossless = ({
     throw invalidInput('Pixel-lossless AVIF excludes RGB backgrounds, quality, effort and alpha')
 }
 
+export const validateAvifTileSize = (size: unknown): number => {
+  if (typeof size !== 'number' || !(size >= 64 && size <= 2048 && size % 64 === 0))
+    throw invalidInput('AVIF tileSize must be a multiple of 64 from 64 to 2048')
+  return size
+}
+
 export const createAvifEncodeOperation = (options: AvifEncodeOptions): PipelineOperation => {
   validBackground(options.background)
+  optionalInteger('AVIF loop', options.loop, 0, 65_535)
+  if (options.tileSize !== undefined) validateAvifTileSize(options.tileSize)
   optionalInteger('AVIF quality', options.quality, 1, 100)
   optionalInteger('AVIF alpha quality', options.alpha, 1, 100)
   optionalInteger('AVIF effort', options.effort, 1, 2)
@@ -1154,12 +1167,13 @@ const translucent = (background?: Background) =>
 export const rotationPixelFormat = (format: PixelFormat, background?: Background) =>
   format === 'rgba8' || translucent(background) ? 'rgba8' : 'rgb8'
 
+// These decoders emit RGBA even for opaque inputs. An explicit channel
+// conversion takes precedence over the decoder's layout.
+const decodesRgba = (format: string, channels?: number) =>
+  channels === undefined && ['gif', 'webp', 'avif', 'heif'].includes(format)
+
 const planCanvasChannels = (metadata: ImageMetadata, background?: Background) => {
-  // These decoders emit RGBA even for opaque inputs. An explicit channel
-  // conversion takes precedence over the decoder's layout.
-  metadata.hasAlpha ||=
-    translucent(background) ||
-    (metadata.channels === undefined && ['gif', 'webp', 'avif', 'heif'].includes(metadata.format))
+  metadata.hasAlpha ||= translucent(background) || decodesRgba(metadata.format, metadata.channels)
   metadata.channels = metadata.hasAlpha ? 4 : 3
 }
 
@@ -1167,6 +1181,11 @@ export const planMetadata = (
   source: ImageMetadata,
   operations: readonly PipelineOperation[],
   limits: ImageLimits,
+  context?: {
+    readonly outputMode: 'animation' | 'pixels' | 'coefficients'
+    readonly animation?: AnimationSelection
+    readonly colorOutput?: 'preserve' | 'srgb' | undefined
+  },
 ): ImageMetadata => {
   let metadata = { ...source }
   let keepIcc = false
@@ -1254,7 +1273,15 @@ export const planMetadata = (
   if (!output) return metadata
   const { format, options } = output
   // Metadata is already a private copy. Apply common output fields once.
-  const depth = metadata.bitDepth ?? 8
+  let depth = metadata.bitDepth ?? 8
+  // AVIF reports coded depth on the input. Explicit pixel conversions already
+  // replaced it with their storage depth, so leave those requests alone.
+  if (source.format === 'avif' && (depth === 10 || depth === 12)) {
+    const profile = source.colorProfile
+    const hdr = profile?.kind === 'nclx' && [16, 18].includes(profile.transferCharacteristics)
+    const still = !context?.animation && (source.frames ?? 1) === 1
+    depth = context?.colorOutput === 'preserve' && still && !hdr ? 16 : 8
+  }
   metadata.format = format
   metadata.mimeType = `image/${format}`
   metadata.bitDepth = 8
@@ -1271,20 +1298,32 @@ export const planMetadata = (
     metadata.bitDepth = metadata.hasAlpha ? 32 : 24
   } else if (format === 'avif') {
     const { lossless, background, bitDepth = 8 } = options
-    const fullChroma = lossless === 'rgb' || options.chromaSubsampling === '444'
+    const animated = context?.outputMode === 'animation'
+    const fullChroma =
+      lossless === 'rgb' ||
+      options.chromaSubsampling === '444' ||
+      (options.tileSize !== undefined &&
+        !options.chromaSubsampling &&
+        !lossless &&
+        (metadata.width % 2 !== 0 || metadata.height % 2 !== 0))
     // Grayscale PNG decodes to one channel, while grayscale JPEG expands to RGB.
     const gray =
       !lossless &&
       !metadata.hasAlpha &&
       (metadata.channels === 1 || (source.format === 'png' && metadata.colorSpace === 'gray'))
-    const hasAlpha = background === undefined && metadata.hasAlpha
+    // Grids and sequences keep a consistent alpha layout even for opaque RGBA cells.
+    const hasAlpha =
+      background === undefined &&
+      (metadata.hasAlpha ||
+        (options.tileSize !== undefined && decodesRgba(source.format, metadata.channels)) ||
+        (animated && (!!context.animation || (source.frames ?? 1) > 1) && metadata.channels !== 1))
     // Source compression, sample ranges and profile fields describe the input only.
     metadata = {
       format,
       mimeType: metadata.mimeType,
       width: metadata.width,
       height: metadata.height,
-      frames: 1,
+      frames: animated ? (metadata.frames ?? 1) : 1,
       bitDepth,
       hasAlpha,
       channels: gray ? 1 : hasAlpha ? 4 : 3,
@@ -1302,7 +1341,7 @@ export const planMetadata = (
     if (format === 'jpegxl') {
       metadata.lossless = options.mode !== 'lossy'
       metadata.mimeType = 'image/jxl'
-    }
+    } else if (source.format === 'avif' && metadata.channels === undefined) metadata.hasAlpha = true
     metadata.bitDepth = depth > 8 ? 16 : 8
   } else if (format === 'jpeg') {
     metadata.hasAlpha = false

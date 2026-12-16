@@ -209,16 +209,64 @@ it('retains four different 64x64 blocks across three zero-motion frames', async 
 // FFmpeg 7.1.5 -f lavfi -i 'nullsrc=size=64x64:rate=4,format=gray,geq=lum=mod(2*X+2*Y+16*N\,256)'
 // -frames:v 2 -c:v libaom-av1 -pix_fmt gray -g 20 -lag-in-frames 0 -cpu-used 5
 // -crf 0 -color_range pc -loop 1. The second frame shifts the diagonal ramp.
-it('decodes the key frame and rejects a dependent frame requiring new motion vectors', async () => {
+it('decodes horizontal and vertical NEWMV, nearest candidates and local warp', async () => {
   const input = readFileSync('test-fixtures/avif/new-motion.avif')
   const key = await (await Image.open(input, { frame: 0 })).toRaw()
   expect(createHash('sha256').update(key.data).digest('hex')).toBe(
     '8ed31840c27831b284c9f2ef729e837a800b00c9f421b2d8858e534ffaf62c04',
   )
+  const dependent = await (await Image.open(input, { frame: 1 })).toRaw()
+  // FFmpeg 7.1.5 -c:v libaom-av1 / libdav1d -map 0:1 -pix_fmt rgba -f framehash -
+  expect(createHash('sha256').update(dependent.data).digest('hex')).toBe(
+    '14dbeeab07730eff1e5d49c15f1476489f5116353ab70351d5c76a4367e2d0d3',
+  )
+  for (let i = 0; i < key.data.length; i += 4) {
+    expect(dependent.data[i]).toBe(((key.data[i] ?? 0) + 16) & 255)
+  }
+})
+
+// As above, with 5 frames and source
+// 'nullsrc=size=128x96:rate=4,format=gray,geq=lum=mod(8*floor((X+N*4)/8)+8*floor(Y/8)\,256)'.
+it('projects motion across prior screen-content frames and seeks to the same pixels', async () => {
+  const input = readFileSync('test-fixtures/avif/motion-field.avif')
+  expect(await animationHash(input)).toBe(
+    '7bf104d522567e53ed4ba3998c27c79dbe7014731174dfdb6c2afb167153c321',
+  )
+  const first = await (await Image.open(input, { frame: 0 })).toRaw()
+  const last = await (await Image.open(input, { frame: 4 })).toRaw()
+  // Each successive frame shifts the source by four luma samples.
+  for (let y = 0; y < 96; y++) {
+    const start = y * 128 * 4
+    expect(last.data.subarray(start, start + 112 * 4)).toEqual(
+      first.data.subarray(start + 16 * 4, start + 128 * 4),
+    )
+  }
+})
+
+// FFmpeg 7.1.5 gray 64x64, 4 fps, libaom-av1 -g 20 -cpu-used 1 -lag-in-frames 0
+// -crf 0 -enable-global-motion 0 -enable-dual-filter 1 -enable-obmc 0 -color_range pc -loop 1.
+// Frame 0 is round(127+35*cos(x/1.6)+20*sin(y/1.1)+36*cos((x+y)/1.2)+30*sin((y-x)/3)).
+// Frame 1 samples at (+0.5,-0.5) with smooth horizontal filtering on the right half,
+// smooth vertical filtering on the bottom half, and regular filtering elsewhere.
+it('switches horizontal and vertical interpolation filters independently', async () => {
+  const path = 'test-fixtures/avif/switchable-motion.avif'
+  const { sequence, key, first } = await samples(path)
+  expect(sequence.enableDualFilter).toBe(true)
+  expect(parseAv1AnimationFrame(sequence, [first], [key])).toMatchObject({
+    header: { inter: { interpolationFilter: 4 } },
+  })
+  expect(await animationHash(readFileSync(path))).toBe(
+    'fe90d27cbf5727a26963d66534e458e5e59bb53bcd6f1c592452de61ffbac80f',
+  )
+})
+
+// Same diagonal ramp as new-motion.avif with size=128x96, 5 frames, -crf 8.
+it('rejects predicted blocks requiring reference-dependent deblocking', async () => {
+  const input = readFileSync('test-fixtures/avif/motion-deblock.avif')
   const dependent = await Image.open(input, { frame: 1 })
   await expect(dependent.toRaw()).rejects.toMatchObject({
     code: 'UNSUPPORTED_OPERATION',
-    message: expect.stringContaining('New AV1 motion vectors'),
+    message: expect.stringContaining('deblocking'),
   })
 })
 

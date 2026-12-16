@@ -239,6 +239,24 @@ export interface RawOutputOptions extends AbortOptions {
   readonly format?: 'rgba8'
 }
 
+type EncodeOperation = Extract<PipelineOperation, { type: 'encode' }>
+type EncodeOptions = { [O in EncodeOperation as O['format']]: O['options'] }
+const encodeFormats: readonly (keyof EncodeOptions)[] = [
+  'avif',
+  'bmp',
+  'gif',
+  'hdr',
+  'ico',
+  'jpeg',
+  'jpegxl',
+  'netpbm',
+  'png',
+  'qoi',
+  'tga',
+  'tiff',
+  'webp',
+]
+
 export class Image<Input, Output extends Uint8Array> {
   readonly #context: ImageContext<Input, Output>
   readonly #operations: readonly PipelineOperation[]
@@ -532,37 +550,14 @@ export class Image<Input, Output extends Uint8Array> {
   encode(format: 'tga', options?: TgaEncodeOptions): Image<Input, Output>
   encode(format: 'tiff', options?: TiffEncodeOptions): Image<Input, Output>
   encode(format: 'webp', options?: WebpEncodeOptions): Image<Input, Output>
-  encode(
-    ...args:
-      | [format: 'avif', options?: AvifEncodeOptions | undefined]
-      | [format: 'bmp', options?: BmpEncodeOptions | undefined]
-      | [format: 'gif', options?: GifEncodeOptions | undefined]
-      | [format: 'hdr', options?: HdrEncodeOptions | undefined]
-      | [format: 'ico', options?: IcoEncodeOptions | undefined]
-      | [format: 'jpeg', options?: JpegEncodeOptions | undefined]
-      | [format: 'jpegxl', options?: JpegXlEncodeOptions | undefined]
-      | [format: 'netpbm', options?: NetpbmEncodeOptions | undefined]
-      | [format: 'png', options?: PngEncodeOptions | undefined]
-      | [format: 'qoi', options?: QoiEncodeOptions | undefined]
-      | [format: 'tga', options?: TgaEncodeOptions | undefined]
-      | [format: 'tiff', options?: TiffEncodeOptions | undefined]
-      | [format: 'webp', options?: WebpEncodeOptions | undefined]
+  encode<F extends keyof EncodeOptions>(
+    this: { [K in keyof EncodeOptions]: (options?: EncodeOptions[K]) => Image<Input, Output> },
+    format: F,
+    options?: EncodeOptions[F],
   ): Image<Input, Output> {
-    const [format, options] = args
-    if (format === 'png') return this.png(options)
-    if (format === 'avif') return this.avif(options)
-    if (format === 'tga') return this.tga(options)
-    if (format === 'hdr') return this.hdr(options)
-    if (format === 'jpeg') return this.jpeg(options)
-    if (format === 'gif') return this.gif(options)
-    if (format === 'ico') return this.ico(options)
-    if (format === 'bmp') return this.bmp(options)
-    if (format === 'netpbm') return this.netpbm(options)
-    if (format === 'qoi') return this.qoi(options)
-    if (format === 'tiff') return this.tiff(options)
-    if (format === 'webp') return this.webp(options)
-    if (format === 'jpegxl') return this.jpegxl(options)
-    throw unsupportedOperation('Unknown output format')
+    // Only dispatch to encoder methods, including when called from plain JavaScript.
+    if (!encodeFormats.includes(format)) throw unsupportedOperation('Unknown output format')
+    return this[format](options)
   }
 
   avif(options: AvifEncodeOptions = {}): Image<Input, Output> {

@@ -1482,6 +1482,7 @@ export const inspectAvifItems = async (
       (property) => property.type === 'auxC' && ALPHA_AUXILIARY_TYPES.has(property.auxiliaryType),
     )
   const alphaAssociations: AvifAlphaAssociation[] = []
+  const colorIds = new Set(colorItemIds)
   const associatedAlphaItemIds: number[] = []
   // A prem reference reverses an auxl link. For paired grids these links
   // name the two grid items, while reconstruction uses their coded cells.
@@ -1491,7 +1492,7 @@ export const inspectAvifItems = async (
     const alphaItemId = reference.fromItemId
     const alphaType = meta.items.get(alphaItemId)?.type
     for (const targetItemId of reference.toItemIds) {
-      const codedTarget = colorItemIds.includes(targetItemId)
+      const codedTarget = colorIds.has(targetItemId)
       if (!codedTarget && targetItemId !== primaryItemId) continue
       unmatchedAlphaLinks.set(targetItemId, alphaItemId)
       if (codedTarget) {
@@ -1548,15 +1549,14 @@ export const inspectAvifItems = async (
   if (alphaAssociations.length !== 0 && alphaAssociations.length !== colorItemIds.length) {
     throw invalidInput('AVIF grid has incomplete alpha auxiliary coverage')
   }
-  if (associatedAlphaItemIds.some((itemId) => colorItemIds.includes(itemId))) {
+  if (associatedAlphaItemIds.some((itemId) => colorIds.has(itemId))) {
     throw invalidInput('AVIF alpha auxiliary item is also referenced as color')
   }
 
   const alphaItemId = associatedAlphaItemIds[0]
   let premultipliedAlpha = false
   for (const { type, fromItemId, toItemIds } of meta.references) {
-    if (type !== 'prem' || (fromItemId !== primaryItemId && !colorItemIds.includes(fromItemId)))
-      continue
+    if (type !== 'prem' || (fromItemId !== primaryItemId && !colorIds.has(fromItemId))) continue
     if (toItemIds.length !== 1 || toItemIds[0] !== unmatchedAlphaLinks.get(fromItemId)) {
       throw invalidInput('AVIF prem reference does not match its alpha auxiliary item')
     }

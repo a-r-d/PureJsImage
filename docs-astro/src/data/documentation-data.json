@@ -105,29 +105,29 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 162287,
-      "gzipBytes": 198775,
-      "minifiedBytes": 648171
+      "brotliBytes": 162608,
+      "gzipBytes": 198842,
+      "minifiedBytes": 648423
     },
     "allReaders": {
-      "brotliBytes": 313528,
-      "gzipBytes": 392660,
-      "minifiedBytes": 1327858
+      "brotliBytes": 313475,
+      "gzipBytes": 392758,
+      "minifiedBytes": 1328110
     },
     "allStableCodecs": {
-      "brotliBytes": 487108,
-      "gzipBytes": 605845,
-      "minifiedBytes": 1690674
+      "brotliBytes": 497519,
+      "gzipBytes": 618761,
+      "minifiedBytes": 1727434
     },
     "commonWebCodecs": {
-      "brotliBytes": 275216,
-      "gzipBytes": 333602,
-      "minifiedBytes": 874892
+      "brotliBytes": 285385,
+      "gzipBytes": 346745,
+      "minifiedBytes": 911457
     },
     "core": {
-      "brotliBytes": 9680,
-      "gzipBytes": 10716,
-      "minifiedBytes": 28416
+      "brotliBytes": 9562,
+      "gzipBytes": 10628,
+      "minifiedBytes": 28098
     },
     "geoPlatform": {
       "brotliBytes": 33017,
@@ -135,14 +135,14 @@
       "minifiedBytes": 142299
     },
     "installedPackage": {
-      "bytes": 12095705,
+      "bytes": 12197911,
       "productionPackageCount": 1
     },
     "packageVersion": "0.24.0",
     "scientificPlatform": {
-      "brotliBytes": 64407,
-      "gzipBytes": 75479,
-      "minifiedBytes": 234703
+      "brotliBytes": 64576,
+      "gzipBytes": 75867,
+      "minifiedBytes": 235415
     }
   },
   "ordinary": {

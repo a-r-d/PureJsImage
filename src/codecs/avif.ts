@@ -1,5 +1,6 @@
 import { animationOptions } from '../animation-options.ts'
 import type { ImageCodec } from '../codec.ts'
+import { unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
 import type { ImageSource } from '../source.ts'
 import type { AvifGainMapDecoderComponents } from './avif-decode.ts'
@@ -35,6 +36,12 @@ export const createAvifGainMapDecoderComponents = async (
 export const detectAvif = (header: Uint8Array): boolean =>
   detectIsobmffBrands(header).some((brand) => brand === 'avif' || brand === 'avis')
 
+const gridRequested = (options: unknown) =>
+  typeof options === 'object' &&
+  options !== null &&
+  'tileSize' in options &&
+  options.tileSize !== undefined
+
 export const avifCodec: ImageCodec = {
   format: 'avif',
   mimeTypes: ['image/avif'],
@@ -47,6 +54,12 @@ export const avifCodec: ImageCodec = {
     const { createAvifAnimationDecoder } = await import('./avif-decode.ts')
     return createAvifAnimationDecoder(source, limits, options)
   },
+  async createAnimationEncoder(sink, request) {
+    if (gridRequested(request.options))
+      throw unsupportedOperation('AVIF tileSize is only supported for still images')
+    const { createAvifAnimationEncoder } = await import('./avif-animation-encode.ts')
+    return createAvifAnimationEncoder(sink, request)
+  },
   async metadata(source, limits, options) {
     const { inspectAvif } = await import('./avif-metadata.ts')
     return inspectAvif(source, limits, options)
@@ -57,6 +70,10 @@ export const avifCodec: ImageCodec = {
   },
   // The AV1 encoder loads on first encode, so registering this codec does not load it.
   async createEncoder(sink, request) {
+    if (gridRequested(request.options)) {
+      const { createAvifGridEncoder } = await import('./avif-grid-encode.ts')
+      return createAvifGridEncoder(sink, request)
+    }
     const { createAvifEncoder } = await import('./avif-encode.ts')
     return createAvifEncoder(sink, request)
   },

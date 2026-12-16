@@ -69,8 +69,19 @@ export class Av1CoefficientEncoder {
   constructor(
     symbols: Pick<Av1SymbolEncoder, 'writeSymbol' | 'writeBoolean'>,
     defaults: EncoderCdfs,
+    losslessOnly = false,
   ) {
     this.#symbols = symbols
+    // Lossless AV1 exclusively uses 4x4 transforms. Avoid cloning the other
+    // three sets of adaptive probabilities for every active color or alpha cell.
+    if (losslessOnly) {
+      this.#points = [copyPlanes(defaults.eob4)]
+      this.#extra = [copyPlanes(defaults.extra4)]
+      this.#baseEob = [copyPlanes(defaults.baseEob4)]
+      this.#base = [copyPlanes(defaults.base4)]
+      this.#range = [copyPlanes(defaults.range4)]
+      return
+    }
     this.#points = [defaults.eob4, defaults.eob8, defaults.eob16]
       .map(copyPlanes)
       .concat([defaults.eob32.map((plane) => [makeCdf(plane)])])

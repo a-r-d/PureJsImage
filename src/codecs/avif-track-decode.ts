@@ -4,6 +4,7 @@ import { type ImageLimits, validateAnimationPixels } from '../limits.ts'
 import type { ImageSource } from '../source.ts'
 import type { Av1SequenceHeader } from './av1.ts'
 import { parseAv1AnimationFrame } from './av1-frame.ts'
+import { av1MotionBytesPerCell } from './av1-inter.ts'
 import {
   type Av1AnimationReference,
   av1AnimationContextBytes,
@@ -49,7 +50,7 @@ const referenceBytes = (slots: Slots, output?: Av1AnimationReference): number =>
       u.byteLength +
       v.byteLength +
       av1AnimationContextBytes +
-      (entry.motion?.cells.byteLength ?? 0)
+      (entry.motion?.cells.length ?? 0) * av1MotionBytesPerCell
   }
   return bytes
 }
@@ -103,7 +104,7 @@ const decodeTrack = async (
     } else {
       validateAvifFrameDimensions(coded, frame)
       const motionBytes = frame.header.inter
-        ? Math.ceil(track.width / 8) * Math.ceil(track.height / 8)
+        ? Math.ceil(track.width / 8) * Math.ceil(track.height / 8) * av1MotionBytesPerCell
         : 0
       validateAvifWorkingBytes(
         occupied + motionBytes + estimateRestrictedAv1WorkingBytes(sequence, frame),

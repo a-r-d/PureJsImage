@@ -11,6 +11,12 @@ declare const png: typeof import('../src/codec-entries/png.ts')
 declare const photo: typeof import('../src/photo-metadata.ts')
 
 test.beforeEach(async ({ page }) => {
+  // WebCodecs needs a secure context. Serve the page locally without a network request.
+  const url = 'http://localhost/avif-test'
+  await page.route(url, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
+  )
+  await page.goto(url)
   await loadBundles(page, {
     library: 'src/browser.ts',
     avif: 'src/codec-entries/avif.ts',
@@ -140,4 +146,113 @@ test('reads still AVIF XMP and encodes lossy 4:4:4 with exact alpha', async ({ p
   expect(oracle.filter((_, i) => i % 4 === 3)).toEqual(
     Buffer.from(data.filter((_, i) => i % 4 === 3)),
   )
+})
+
+test('retains the chosen sample depth through browser AVIF and PNG', async ({ page }) => {
+  const samples = Uint16Array.from({ length: 13 * 9 * 4 }, (_, i) => i * 997 + 613)
+  const result = await page.evaluate(
+    async (pixels) => {
+      const images = library.createImageLibrary([avif.avifCodec, png.pngCodec])
+      const source = images.fromRaw(Uint16Array.from(pixels), {
+        width: 13,
+        height: 9,
+        format: 'rgba16',
+      })
+      const encoded = await source.avif({ bitDepth: 12, lossless: 'rgb' }).toUint8Array()
+      const preserved = await images.open(encoded, { colorOutput: 'preserve' })
+      const output = await (await images.open(await preserved.png().toUint8Array())).toRaw()
+      return { format: output.format, samples: [...output.data] }
+    },
+    [...samples],
+  )
+  expect(result.format).toBe('rgba16')
+  expect(result.samples).toEqual([
+    ...samples.map((value) => Math.round((Math.round((value * 4095) / 65535) * 65535) / 4095)),
+  ])
+})
+
+test('re-encodes an AVIF range that the browser plays with the requested delays', async ({
+  page,
+  browserName,
+}) => {
+  const bytes = await readFile('test-fixtures/avif/independent.avif')
+  const result = await page.evaluate(
+    async (input) => {
+      const images = library.createImageLibrary([avif.avifCodec])
+      const file = Uint8Array.from(input)
+      const source = await images.open(file, {
+        animated: true,
+        frameRange: { start: 1, count: 3 },
+        delayMs: [60, 80, 90],
+      })
+      const encoded = await source.encode('avif', { lossless: 'rgb', loop: 3 }).toUint8Array()
+      const expected = []
+      const actual = []
+      for (let frame = 0; frame < 3; frame++) {
+        expected.push([...(await (await images.open(file, { frame: frame + 1 })).toRaw()).data])
+        actual.push([...(await (await images.open(encoded, { frame })).toRaw()).data])
+      }
+      if (!globalThis.ImageDecoder || !(await ImageDecoder.isTypeSupported('image/avif')))
+        return { expected, actual }
+      const decoder = new ImageDecoder({
+        type: 'image/avif',
+        data: Uint8Array.from(encoded),
+        preferAnimation: true,
+      })
+      try {
+        await decoder.tracks.ready
+        const track = decoder.tracks.selectedTrack
+        const canvas = new OffscreenCanvas(48, 32).getContext('2d')
+        if (!track || !canvas) throw new Error('Missing AVIF track or canvas')
+        const pixels = []
+        const durations = []
+        for (let frameIndex = 0; frameIndex < track.frameCount; frameIndex++) {
+          const { image } = await decoder.decode({ frameIndex })
+          try {
+            canvas.drawImage(image, 0, 0)
+            pixels.push([...canvas.getImageData(0, 0, 48, 32).data])
+            durations.push(image.duration)
+          } finally {
+            image.close()
+          }
+        }
+        return { expected, actual, native: { pixels, durations, repeats: track.repetitionCount } }
+      } finally {
+        decoder.close()
+      }
+    },
+    [...bytes],
+  )
+  expect(result.actual).toEqual(result.expected)
+  if (browserName === 'chromium' || result.native) {
+    expect(result.native?.durations).toEqual([60000, 80000, 90000])
+    expect(result.native?.repeats).toBe(2)
+    expect(result.native?.pixels).toEqual(result.expected)
+  }
+})
+
+test('seeks a warped AVIF frame and writes a grid across the image edges', async ({ page }) => {
+  const bytes = await readFile('test-fixtures/avif/rotation-motion.avif')
+  const { pixels, encoded } = await page.evaluate(
+    async (input) => {
+      const images = library.createImageLibrary([avif.avifCodec])
+      const frame = await images.open(Uint8Array.from(input), { frame: 1 })
+      const pixels = (await frame.toRaw()).data
+      const encoded = await frame
+        .resize({ width: 73 })
+        .avif({ tileSize: 64, lossless: 'rgb' })
+        .toUint8Array()
+      const crop = { x: 62, y: 62, width: 8, height: 8 }
+      const actual = await (await images.open(encoded)).crop(crop).toRaw()
+      const expected = await frame.resize({ width: 73 }).crop(crop).toRaw()
+      if (!actual.data.every((sample, i) => sample === expected.data[i]))
+        throw new Error('Grid seam differs')
+      return { pixels: [...pixels], encoded: [...encoded] }
+    },
+    [...bytes],
+  )
+  expect(createHash('sha256').update(Uint8Array.from(pixels)).digest('hex')).toBe(
+    'e7b3c7060d930d8907e382c04831b64a589dbe3cdbddadadf41f270ede2ce766',
+  )
+  expect(await sharp(Uint8Array.from(encoded)).metadata()).toMatchObject({ width: 73, height: 73 })
 })

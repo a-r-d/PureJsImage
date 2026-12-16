@@ -2,7 +2,9 @@ import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { Av1SequenceHeader } from './av1.ts'
 import type { Av1FrameHeader } from './av1-frame.ts'
 import type { Av1AnimationReference, Av1DecodedFrame } from './av1-intra.ts'
+import { Av1MotionSearch } from './av1-motion.ts'
 import type { Av1SymbolDecoder } from './av1-symbol.ts'
+import { Av1WarpEstimator } from './av1-warp.ts'
 
 // AV1 section 10 default probabilities. Inter frames use size groups instead
 // of the neighbor-mode contexts used by key frames.
@@ -14,11 +16,13 @@ const modeDefaults = [
 ]
 const binary = (p: number) => Uint16Array.of(p, 32768, 0)
 
-// Section 7.9. Without scaling or non-zero motion, projecting an 8x8
-// cell never changes its position. We only need its reference index to
-// distinguish a valid zero vector from an absent temporal candidate.
+// Each 8x8 cell stores an eighth-pixel translation, plus a packed
+// reference index, NEWMV flag, block dimensions and two filter indices.
+export const av1MotionBytesPerCell = 6
 export interface Av1MotionField {
-  readonly cells: Uint8Array
+  readonly cells: Uint16Array
+  readonly x: Int16Array
+  readonly y: Int16Array
   readonly hints: readonly number[]
   readonly stride: number
 }
@@ -36,72 +40,31 @@ export const createAv1MotionField = (
       throw unsupportedOperation('Scaled AV1 motion references are not supported')
     return source.header.orderHint
   })
-  return { hints, stride, cells: new Uint8Array(stride * Math.ceil(header.frameHeight / 8)) }
-}
-
-const relativeDist = (a: number, b: number, bits: number) => {
-  const sign = 1 << (bits - 1)
-  return ((a - b) & (sign - 1)) - ((a - b) & sign)
-}
-
-const zeroMvContext = (
-  header: Av1FrameHeader,
-  bits: number,
-  references: readonly (Av1AnimationReference | undefined)[],
-  motion: Av1MotionField,
-  cell: number,
-) => {
-  const inter = header.inter
-  if (!inter?.useRefFrameMvs) return 0
-  // A projected zero vector overrides the default context of 1. LAST
-  // is excluded for overlays, and at most two future sources are used
-  // before LAST2 drops out of the projection list.
-  let remaining = 2
-  for (const ref of [0, 4, 5, 6, 1]) {
-    const slot = inter.refFrameIdx[ref]
-    const source = slot === undefined ? undefined : references[slot]
-    const prior = source?.motion
-    if (!source || !prior) continue
-    if (ref === 0 && prior.hints[6] === motion.hints[3]) continue
-    const dist = relativeDist(source.header.orderHint, header.orderHint, bits)
-    if (ref >= 4) {
-      if (dist <= 0) continue
-      remaining--
-    }
-    const saved = prior.cells[cell] ?? 0
-    const hint = prior.hints[saved - 1]
-    if (hint !== undefined && Math.abs(dist) <= 31) {
-      const offset = relativeDist(source.header.orderHint, hint, bits)
-      if (offset > 0 && offset <= 31) return 0
-    }
-    if (!remaining) break
+  const count = stride * Math.ceil(header.frameHeight / 8)
+  return {
+    hints,
+    stride,
+    cells: new Uint16Array(count),
+    x: new Int16Array(count),
+    y: new Int16Array(count),
   }
-  return 1
 }
 
-// Sections 7.10 and 8.3. All supported candidate vectors are (0, 0).
-// They collapse to a single stack entry, so only the presence of a
-// matching reference in each search direction matters for mode selection.
-const refAt = (motion: Av1MotionField, x: number, y: number) => {
+const infoAt = (motion: Av1MotionField, x: number, y: number) => {
   if (x < 0 || x >= motion.stride || y < 0) return 0
   return motion.cells[y * motion.stride + x] ?? 0
 }
-const matches = (
-  motion: Av1MotionField,
-  x: number,
-  y: number,
-  across: boolean,
-  length: number,
-  ref: number,
-) => {
-  // Search at most 64 pixels. At widths >=64 AV1 samples every
-  // 16 pixels. Otherwise each supported inter block spans >=8 pixels.
-  const step = length >= 8 ? 2 : 1
-  for (let i = 0; i < Math.min(length, 8); i += step) {
-    if (refAt(motion, across ? x + i : x, across ? y : y + i) === ref) return true
-  }
-  return false
-}
+
+const interpolationDefaults = [
+  [31935, 32720],
+  [5568, 32719],
+  [422, 2938],
+  [28244, 32608],
+  [31910, 32724],
+  [4120, 32712],
+  [305, 2247],
+  [27403, 32636],
+]
 
 const symbol = (symbols: Av1SymbolDecoder, table: Uint16Array | undefined) => {
   if (!table) throw invalidInput('AV1 motion prediction CDF is missing')
@@ -149,6 +112,12 @@ export class Av1InterModes {
     this.#motion = motion
   }
 
+  readonly search = new Av1MotionSearch()
+  readonly #warp = new Av1WarpEstimator()
+  warp: Av1WarpEstimator | undefined
+  filterX = 0
+  filterY = 0
+  readonly #interpolation = interpolationDefaults.map((row) => Uint16Array.of(...row, 32768, 0))
   readonly #isInter = [806, 16662, 20186, 26538].map(binary)
   readonly #yMode = modeDefaults.map((row) => new Uint16Array(row))
   readonly #singleRef = singleRefDefaults.map((row) => row.map(binary))
@@ -164,6 +133,8 @@ export class Av1InterModes {
 
   tables() {
     return [
+      ...this.search.tables(),
+      ...this.#interpolation,
       ...this.#isInter,
       ...this.#yMode,
       ...this.#singleRef.flat(),
@@ -199,6 +170,14 @@ export class Av1InterModes {
     return 1 + this.#referenceBit(symbols, above, left, 3, 1, 1, 2)
   }
 
+  #readFilter(symbols: Av1SymbolDecoder, ref: number, above: number, left: number, dir: number) {
+    const shift = 10 + dir * 2
+    const a = (above & 7) === ref ? (above >> shift) & 3 : 3
+    const b = (left & 7) === ref ? (left >> shift) & 3 : 3
+    const context = a === b || b === 3 ? a : a === 3 ? b : 3
+    return symbol(symbols, this.#interpolation[4 * dir + context])
+  }
+
   predict(
     symbols: Av1SymbolDecoder,
     sequence: Av1SequenceHeader,
@@ -208,59 +187,34 @@ export class Av1InterModes {
     column: number,
     width: number,
     height: number,
+    aboveWidth: number,
+    leftHeight: number,
   ): Av1DecodedFrame {
     const inter = header.inter
     const motion = this.#motion
     const min = Math.min(width, height)
     const max = Math.max(width, height)
-    if (
-      !inter ||
-      !motion ||
-      min < 8 ||
-      row & 1 ||
-      column & 1 ||
-      header.loopFilterLevels.some(Boolean)
-    )
+    if (!inter || !motion || min < 8 || row & 1 || column & 1)
       throw unsupportedOperation('Unsupported AV1 motion prediction context')
+    if (header.loopFilterLevels.some(Boolean))
+      throw unsupportedOperation('AV1 inter prediction with deblocking is not supported')
     const x = column >> 1,
       y = row >> 1,
       w = width >> 3,
       h = height >> 3
-    const ref = this.#readReference(symbols, refAt(motion, x, y - 1), refAt(motion, x - 1, y))
+    const above = infoAt(motion, x, y - 1)
+    const left = infoAt(motion, x - 1, y)
+    const ref = this.#readReference(symbols, above & 7, left & 7)
     const slot = inter.refFrameIdx[ref - 1]
     const reference = slot === undefined ? undefined : references[slot]
     if (!reference) throw invalidInput('Missing AV1 motion reference')
 
-    const above =
-      matches(motion, x, y - 1, true, w, ref) || (max <= 64 && refAt(motion, x + w, y - 1) === ref)
-    const left = matches(motion, x - 1, y, false, h, ref)
-    const close = Number(above) + Number(left)
-    const total =
-      Number(
-        above ||
-          refAt(motion, x - 1, y - 1) === ref ||
-          matches(motion, x, y - 2, true, w, ref) ||
-          matches(motion, x, y - 3, true, w, ref),
-      ) +
-      Number(
-        left ||
-          matches(motion, x - 2, y, false, h, ref) ||
-          matches(motion, x - 3, y, false, h, ref),
-      )
-    const newContext = close === 0 ? Math.min(total, 1) : close === 1 ? 3 : 5
-    if (!symbol(symbols, this.#newMv[newContext]))
-      throw unsupportedOperation('New AV1 motion vectors are not supported')
-    const ctx = zeroMvContext(
-      header,
-      sequence.orderHintBits,
-      references,
-      motion,
-      y * motion.stride + x,
-    )
-    const global = symbol(symbols, this.#zeroMv[ctx]) === 0
-    // NEARESTMV and NEARMV select the same zero vector, including the
-    // identity global-motion fallback for an empty stack.
-    if (!global) symbol(symbols, this.#refMv[close === 0 ? total : close === 1 ? 2 + total : 5])
+    const search = this.search
+    search.find(header, inter, sequence.orderHintBits, motion, references, x, y, w, h, ref)
+    const isNew = symbol(symbols, this.#newMv[search.newContext]) === 0
+    const global = !isNew && symbol(symbols, this.#zeroMv[search.zeroContext]) === 0
+    const near = !isNew && !global && symbol(symbols, this.#refMv[search.refContext]) === 1
+    search.read(symbols, inter, isNew, global, near)
     const group = Math.log2(min) - 2
     if (
       sequence.enableInterintraCompound &&
@@ -269,30 +223,55 @@ export class Av1InterModes {
       symbol(symbols, this.#interIntra[group - 1])
     )
       throw unsupportedOperation('AV1 inter-intra blending is not supported')
+    this.warp = undefined
+    let localWarp = false
     if (inter.isMotionModeSwitchable) {
-      let overlap = false,
-        same = false
+      let overlap = false
       for (let i = 0; i < w + h; i++) {
-        const neighbor = i < w ? refAt(motion, x + i, y - 1) : refAt(motion, x - 1, y + i - w)
-        if (neighbor !== 0) overlap = true
-        if (neighbor === ref) same = true
+        const neighbor =
+          (i < w ? infoAt(motion, x + i, y - 1) : infoAt(motion, x - 1, y + i - w)) & 7
+        if (neighbor !== 0) {
+          overlap = true
+          break
+        }
       }
       if (overlap) {
         const index =
           max === min * 4
             ? 16 + group * 2 + Number(width > height)
             : group * 3 + (width === height ? 0 : width < height ? 1 : 2)
-        const warp = inter.allowWarpedMotion && !inter.forceIntegerMv
-        if (warp && !same) throw unsupportedOperation('Unsupported AV1 warp sample context')
-        if (symbol(symbols, warp ? this.#motionMode[index] : this.#obmc[index]))
-          throw unsupportedOperation('AV1 overlapped and warped motion are not supported')
+        const warp =
+          inter.allowWarpedMotion &&
+          !inter.forceIntegerMv &&
+          this.#warp.collect(motion, x, y, w, h, ref, search.x, search.y, aboveWidth, leftHeight)
+        const mode = symbol(symbols, warp ? this.#motionMode[index] : this.#obmc[index])
+        if (mode === 1) throw unsupportedOperation('AV1 overlapped motion is not supported')
+        localWarp = mode === 2
+        if (localWarp && this.#warp.estimate()) this.warp = this.#warp
       }
     }
-    if (!global && inter.interpolationFilter === 4)
-      throw unsupportedOperation('AV1 switchable interpolation is not supported')
+    if (inter.interpolationFilter === 4) {
+      this.filterY = global || localWarp ? 0 : this.#readFilter(symbols, ref, above, left, 0)
+      this.filterX =
+        !global && !localWarp && sequence.enableDualFilter
+          ? this.#readFilter(symbols, ref, above, left, 1)
+          : this.filterY
+    } else {
+      this.filterX = this.filterY = inter.interpolationFilter
+    }
+    const info =
+      ref |
+      (Number(isNew) << 3) |
+      (Math.log2(w) << 4) |
+      (Math.log2(h) << 7) |
+      (this.filterY << 10) |
+      (this.filterX << 12)
     for (let r = y; r < y + h; r++) {
-      const start = r * motion.stride
-      motion.cells.fill(ref, start + x, start + Math.min(motion.stride, x + w))
+      const start = r * motion.stride + x
+      const end = start + Math.min(motion.stride - x, w)
+      motion.cells.fill(info, start, end)
+      motion.x.fill(search.x, start, end)
+      motion.y.fill(search.y, start, end)
     }
     return reference.decoded
   }

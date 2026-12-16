@@ -21,7 +21,6 @@ const defaultScan8x4 = [
 ] as const
 // Fixed pitch leaves four zero neighbors beyond every coded rectangle.
 const levelPitch = 64
-const makeCdf = (values: readonly number[]): Uint16Array => new Uint16Array(values)
 const dcSignDefaults = [
   [16000, 13056, 18816],
   [15232, 12928, 17280],
@@ -136,7 +135,9 @@ export class Av1CoefficientDecoder {
   readonly #eobExtra16x16: readonly (readonly Uint16Array[])[]
   readonly #eobExtra32x32: readonly (readonly Uint16Array[])[]
   readonly #eobExtra64x64: readonly (readonly Uint16Array[])[]
-  readonly #dcSign = dcSignDefaults.map((plane) => plane.map((value) => makeCdf([value, 32768, 0])))
+  readonly #dcSign = dcSignDefaults.map((plane) =>
+    plane.map((value) => new Uint16Array([value, 32768, 0])),
+  )
   readonly #baseEob4x4: readonly (readonly Uint16Array[])[]
   readonly #baseEob8x8: readonly (readonly Uint16Array[])[]
   readonly #baseEob16x16: readonly (readonly Uint16Array[])[]
@@ -162,6 +163,16 @@ export class Av1CoefficientDecoder {
           : quantizerContext === 2
             ? coefficientQ2Defaults
             : coefficientQ3Defaults
+    // The AV1 coefficient tables contain 3786 entries per quantizer.
+    // Use one backing store per tile instead of hundreds of small allocations.
+    const storage = new Uint16Array(3786)
+    let at = 0
+    const makeCdf = (values: readonly number[]): Uint16Array => {
+      const cdf = storage.subarray(at, at + values.length)
+      cdf.set(values)
+      at += values.length
+      return cdf
+    }
     this.#eobPoint4x4 = defaults.eob4.map((plane) => plane.map(makeCdf))
     this.#eobPoint4x8 = defaults.eob4x8.map((plane) => plane.map(makeCdf))
     this.#eobPoint8x8 = defaults.eob8.map((plane) => plane.map(makeCdf))

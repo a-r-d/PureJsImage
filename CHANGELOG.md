@@ -12,11 +12,17 @@ All notable changes to PureJsImage are documented in this file.
   keep RGB and alpha at that precision. With `lossless: true` the encoder
   preserves the converted 4:2:0 planes. High-depth input can stay at 16 bits
   through a crop or resize until encoding.
-- Open AVIF with `animated: true` to convert supported sequences to APNG,
-  GIF or WebP. Frame selection and ranges can replay earlier samples for
-  color and alpha. The decoder handles repeated frames and a subset of
-  single-tile inter frames with zero motion. New motion vectors, compound
-  prediction and hidden pictures remain unsupported.
+- Use `colorOutput: 'preserve'` to decode 10-bit and 12-bit SDR AVIF stills
+  and grids as 16-bit RGBA. The default display output remains 8-bit.
+- Open a sequence with `animated: true` and use `avif()` to write a key-frame
+  animation with optional alpha. Use `frameRange` and `delayMs` to select
+  frames and set their timing. The `loop` option sets the total number of plays.
+- Decode supported dependent AVIF frames for playback, ranges and seeks.
+  Single-reference motion includes fractional translation and local warp.
+  Compound prediction, hidden pictures and deblocked motion blocks remain
+  unsupported.
+- Use `avif({ tileSize: 512 })` to write a large still as a grid. Odd-sized
+  color grids use 4:4:4 and reject explicit 4:2:0.
 - Decode AVIF key frames with AV1 timing and frame IDs, including independent
   spatial layers selected by `a1op`.
 - Read a still AVIF's XMP packet with `readXmp()` from
@@ -35,6 +41,10 @@ All notable changes to PureJsImage are documented in this file.
   translucent backgrounds that previously became opaque.
 - AVIF grids now honor premultiplied alpha links between paired grids.
   Mixed straight and premultiplied cells remain unsupported.
+- Wide AVIF grids now count temporary decode memory once per active cell.
+  The previous estimate could reject grids that fit the 64 MiB limit.
+- PNG output planning now accounts for the decoded AVIF sample depth and
+  alpha channel.
 - Brightness changes no longer tint neutral grays. Grayscale, threshold,
   histogram, overlays on gray images, warp backgrounds and SVG masks round
   exact Rec. 709 half steps consistently.
@@ -82,9 +92,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Performance
 
-- Filtered AVIF decoding bounds prediction and coefficient contexts to
-  two superblock rows, reuses released output bands and skips unused filter
-  buffers. It still retains native YUV planes for filtered frames.
+- Eligible 8-bit AVIF stills now apply deblocking, CDEF and restoration in
+  rows, including matching alpha. The decoder reuses released output bands.
+  Filtered 10-bit and 12-bit frames still retain native YUV planes.
 - Lossless AVIF 4:2:0 encoding now works in bands of up to 72 luma rows.
 - AVIF grid crops skip reconstruction of cells outside the crop. The decoder
   reuses prediction and coefficient buffers and copies fewer rows during CDEF.

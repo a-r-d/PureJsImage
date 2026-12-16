@@ -368,6 +368,38 @@ const reportBlock = (
   return blockId
 }
 
+// The writer borrows each decoded band until its write settles, even on abort.
+const writeEncoderBlocks = async (
+  encoder: ImageEncoder,
+  blocks: AsyncIterable<PixelBlock>,
+  signal: AbortSignal | undefined,
+  evidence?: EvidenceContext,
+  decodedIds?: readonly string[],
+): Promise<void> => {
+  let blockIndex = 0
+  for await (const block of blocks) {
+    const lease = evidence?.allocate('decoded-pixel-block', block.data.byteLength)
+    try {
+      throwIfAborted(signal)
+      await encoder.write(block)
+      if (evidence && decodedIds)
+        reportBlock(
+          evidence,
+          'encoded',
+          blockIndex,
+          block,
+          Object.freeze([...decodedIds, 'operation:pipeline']),
+        )
+      throwIfAborted(signal)
+    } finally {
+      lease?.release()
+      block.release?.()
+    }
+    blockIndex += 1
+  }
+  await encoder.finish()
+}
+
 const instrumentOperationBlocks = async function* (
   blocks: AsyncIterable<PixelBlock>,
   evidence: EvidenceContext,
@@ -585,6 +617,7 @@ const executeAnimatedPipeline = async (
       if (decoder.frameCount === 1 && !animation) return false
       throw unavailableCodecOperation(output.format, 'animation encoding')
     }
+    const encoderPixelFormats = encoderPixelFormatsFor(outputCodec, output.options)
     for (const operation of operations) {
       if (notForAnimation.has(operation.type)) {
         throw unsupportedOperation(`${operation.type} is not supported for animated images`)
@@ -661,7 +694,7 @@ const executeAnimatedPipeline = async (
         validateImageDimensions(width, height, 1, limits)
       }
       validateImageDimensions(width, height, 1, limits)
-      if (!outputCodec.encoderPixelFormats?.includes(pixelFormat)) {
+      if (!encoderPixelFormats?.includes(pixelFormat)) {
         blocks = normalizePixelBlocks(blocks, pixelFormat, abortOptions)
         pixelFormat = normalizedPixelFormat(pixelFormat)
       }
@@ -682,15 +715,7 @@ const executeAnimatedPipeline = async (
         })
       }
       const frameEncoder = await encoder.frame({ durationMs: frame.durationMs })
-      for await (const block of blocks) {
-        try {
-          throwIfAborted(signal)
-          await frameEncoder.write(block)
-        } finally {
-          block.release?.()
-        }
-      }
-      await frameEncoder.finish()
+      await writeEncoderBlocks(frameEncoder, blocks, signal)
     }
     if (!encoder) throw invalidInput('Animation contains no frames')
     await encoder.finish()
@@ -973,28 +998,7 @@ export const executePipeline = async (
     encoder = await createEncoder.call(outputCodec, encoderSink, request)
     if (wrapEncoder) encoder = wrapEncoder(encoder, request, decoder)
     reportOperation(evidence, 'encoder-open', 'complete')
-    let blockIndex = 0
-    for await (const block of blocks) {
-      const lease = evidence?.allocate('decoded-pixel-block', block.data.byteLength)
-      try {
-        throwIfAborted(signal)
-        await encoder.write(block)
-        if (evidence && decodedIds)
-          reportBlock(
-            evidence,
-            'encoded',
-            blockIndex,
-            block,
-            Object.freeze([...decodedIds, 'operation:pipeline']),
-          )
-        throwIfAborted(signal)
-      } finally {
-        lease?.release()
-        block.release?.()
-      }
-      blockIndex += 1
-    }
-    await encoder.finish()
+    await writeEncoderBlocks(encoder, blocks, signal, evidence, decodedIds)
     throwIfAborted(signal)
     await sink.close()
     reportOperation(evidence, 'pipeline', 'complete')

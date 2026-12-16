@@ -303,6 +303,7 @@ export const applyAv1LoopFilter = (
   planes: readonly [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane],
   header: Av1FrameHeader,
   state: Av1PostFilterState,
+  firstMiRow = 0,
 ): void => {
   if (!av1HasLoopFilter(header)) return
   const depthShift = state.bitDepth - 8
@@ -324,7 +325,7 @@ export const applyAv1LoopFilter = (
       if (!extents || !otherExtents) continue
       const step = pass === 0 ? 1 : plane.stride
       const alongEdge = pass === 0 ? plane.stride : 1
-      for (let inputRow = 0; inputRow < state.miRows; inputRow += stepY) {
+      for (let inputRow = firstMiRow; inputRow < state.miRows; inputRow += stepY) {
         const lumaY = inputRow * 4
         if (lumaY >= header.frameHeight || (pass === 1 && lumaY === 0)) continue
         const row = inputRow | shiftY
@@ -695,68 +696,24 @@ const filterCdefBlock = (
   }
 }
 
-export const applyAv1Cdef = (
-  planes: readonly [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane],
+// The full-frame reader commits a delayed band in place. The streaming
+// reader writes directly into an independent sliding window.
+export const createAv1CdefRowFilter = (
   header: CdefHeader,
-  state: Av1PostFilterState,
-): [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane] => {
-  interface MutableBand extends Av1FilterPlane {
-    storageHeight: number
-    yOrigin: number
-  }
-  const createBand = (plane: Av1FilterPlane, rows: number): MutableBand => ({
-    data: sampleBuffer(plane.data, plane.stride * rows),
-    height: plane.height,
-    storageHeight: 0,
-    stride: plane.stride,
-    width: plane.width,
-    yOrigin: 0,
-  })
+  bitDepth: Av1PostFilterState['bitDepth'],
+) => {
   const luma = hasLumaCdef(header)
   const chroma = hasChromaCdef(header)
-  const chromaRows = chroma ? 8 >> state.chromaShiftY : 0
-  const createBands = (): [MutableBand, MutableBand, MutableBand] => [
-    createBand(planes[0], luma ? Math.min(planes[0].height, 8) : 0),
-    createBand(planes[1], Math.min(planes[1].height, chromaRows)),
-    createBand(planes[2], Math.min(planes[2].height, chromaRows)),
-  ]
-  let pending = createBands()
-  let current = createBands()
-  let hasPending = false
-  const copyRows = (
-    target: MutableBand,
-    source: Av1FilterPlane,
-    startY: number,
-    rows: number,
-  ): void => {
-    const length = rows * source.stride
-    target.data.set(source.data.subarray(startY * source.stride, startY * source.stride + length))
-    target.yOrigin = startY
-    target.storageHeight = rows
-  }
-  const commitBands = (bands: readonly [MutableBand, MutableBand, MutableBand]): void => {
-    for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
-      const plane = planes[planeIndex]
-      const band = bands[planeIndex]
-      if (!plane || !band || band.storageHeight === 0) continue
-      const length = band.storageHeight * plane.stride
-      plane.data.set(band.data.subarray(0, length), band.yOrigin * plane.stride)
-    }
-  }
-  const taps = createCdefTaps(header.cdefDamping, state.bitDepth, luma, chroma)
+  const taps = createCdefTaps(header.cdefDamping, bitDepth, luma, chroma)
   const partial = new Int32Array(120)
   const costs = new Float64Array(8)
-  const depthShift = state.bitDepth - 8
-  for (let lumaY = 0; lumaY < header.frameHeight; lumaY += 8) {
-    for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
-      const plane = planes[planeIndex]
-      const band = current[planeIndex]
-      if (!plane || !band?.data.length) continue
-      const shiftY = planeIndex === 0 ? 0 : state.chromaShiftY
-      const startY = lumaY >> shiftY
-      const rows = Math.min(plane.height - startY, 8 >> shiftY)
-      copyRows(band, plane, startY, rows)
-    }
+  const depthShift = bitDepth - 8
+  return (
+    planes: readonly [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane],
+    current: readonly [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane],
+    state: Av1PostFilterState,
+    lumaY: number,
+  ): void => {
     const row = lumaY >> 2
     for (let column = 0; column < state.miColumns; column += 2) {
       const baseRow = row & ~15
@@ -835,6 +792,69 @@ export const applyAv1Cdef = (
         )
       }
     }
+  }
+}
+
+export const applyAv1Cdef = (
+  planes: readonly [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane],
+  header: CdefHeader,
+  state: Av1PostFilterState,
+): [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane] => {
+  interface MutableBand extends Av1FilterPlane {
+    storageHeight: number
+    yOrigin: number
+  }
+  const createBand = (plane: Av1FilterPlane, rows: number): MutableBand => ({
+    data: sampleBuffer(plane.data, plane.stride * rows),
+    height: plane.height,
+    storageHeight: 0,
+    stride: plane.stride,
+    width: plane.width,
+    yOrigin: 0,
+  })
+  const luma = hasLumaCdef(header)
+  const chroma = hasChromaCdef(header)
+  const chromaRows = chroma ? 8 >> state.chromaShiftY : 0
+  const createBands = (): [MutableBand, MutableBand, MutableBand] => [
+    createBand(planes[0], luma ? Math.min(planes[0].height, 8) : 0),
+    createBand(planes[1], Math.min(planes[1].height, chromaRows)),
+    createBand(planes[2], Math.min(planes[2].height, chromaRows)),
+  ]
+  let pending = createBands()
+  let current = createBands()
+  let hasPending = false
+  const copyRows = (
+    target: MutableBand,
+    source: Av1FilterPlane,
+    startY: number,
+    rows: number,
+  ): void => {
+    const length = rows * source.stride
+    target.data.set(source.data.subarray(startY * source.stride, startY * source.stride + length))
+    target.yOrigin = startY
+    target.storageHeight = rows
+  }
+  const commitBands = (bands: readonly [MutableBand, MutableBand, MutableBand]): void => {
+    for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
+      const plane = planes[planeIndex]
+      const band = bands[planeIndex]
+      if (!plane || !band || band.storageHeight === 0) continue
+      const length = band.storageHeight * plane.stride
+      plane.data.set(band.data.subarray(0, length), band.yOrigin * plane.stride)
+    }
+  }
+  const filter = createAv1CdefRowFilter(header, state.bitDepth)
+  for (let lumaY = 0; lumaY < header.frameHeight; lumaY += 8) {
+    for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
+      const plane = planes[planeIndex]
+      const band = current[planeIndex]
+      if (!plane || !band?.data.length) continue
+      const shiftY = planeIndex === 0 ? 0 : state.chromaShiftY
+      const startY = lumaY >> shiftY
+      const rows = Math.min(plane.height - startY, 8 >> shiftY)
+      copyRows(band, plane, startY, rows)
+    }
+    filter(planes, current, state, lumaY)
     // CDEF reads a two-row halo. Keep the previous band untouched until
     // this band has consumed its last two unfiltered rows.
     if (hasPending) commitBands(pending)
@@ -1961,6 +1981,7 @@ export const createAv1RestorationBandFilter = (
     left: number,
     right: number,
     bandHeight = maxBandHeight,
+    origin = replayOrigin,
   ): void => {
     for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
       const plane = cdef[planeIndex]
@@ -1993,11 +2014,11 @@ export const createAv1RestorationBandFilter = (
       for (let x = firstX; x < endX; ) {
         const unitRow = Math.min(
           unit.rows - 1,
-          Math.floor((((replayOrigin ?? 0) + lumaY + 8) >> shiftY) / unit.unitSize),
+          Math.floor((((origin ?? 0) + lumaY + 8) >> shiftY) / unit.unitSize),
         )
         const unitColumn = Math.min(unit.columns - 1, Math.floor(x / unit.unitSize))
         let unitIndex = unitRow * unit.columns + unitColumn
-        if (replayOrigin !== undefined) unitIndex %= unit.types.length
+        if (origin !== undefined) unitIndex %= unit.types.length
         const type = unit.types[unitIndex] ?? 0
         const nextUnitX =
           unitColumn + 1 < unit.columns ? (unitColumn + 1) * unit.unitSize : planeEndX + 1

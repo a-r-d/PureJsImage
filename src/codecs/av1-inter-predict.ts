@@ -1,0 +1,321 @@
+import { invalidInput } from '../errors.ts'
+import type { Av1FilterPlane } from './av1-post-filter.ts'
+
+// AV1 "Block inter prediction process", Subpel_Filters[6][16][8].
+// Every tap is even, so store half the coefficient and subtract one
+// rounding bit per pass. Each phase sums to 64.
+const filters = Int8Array.from([
+  // Regular
+  0, 0, 0, 64, 0, 0, 0, 0, 0, 1, -3, 63, 4, -1, 0, 0, 0, 1, -5, 61, 9, -2, 0, 0, 0, 1, -6, 58, 14,
+  -4, 1, 0, 0, 1, -7, 55, 19, -5, 1, 0, 0, 1, -7, 51, 24, -6, 1, 0, 0, 1, -8, 47, 29, -6, 1, 0, 0,
+  1, -7, 42, 33, -6, 1, 0, 0, 1, -7, 38, 38, -7, 1, 0, 0, 1, -6, 33, 42, -7, 1, 0, 0, 1, -6, 29, 47,
+  -8, 1, 0, 0, 1, -6, 24, 51, -7, 1, 0, 0, 1, -5, 19, 55, -7, 1, 0, 0, 1, -4, 14, 58, -6, 1, 0, 0,
+  0, -2, 9, 61, -5, 1, 0, 0, 0, -1, 4, 63, -3, 1, 0,
+  // Smooth
+  0, 0, 0, 64, 0, 0, 0, 0, 0, 1, 14, 31, 17, 1, 0, 0, 0, 0, 13, 31, 18, 2, 0, 0, 0, 0, 11, 31, 20,
+  2, 0, 0, 0, 0, 10, 30, 21, 3, 0, 0, 0, 0, 9, 29, 22, 4, 0, 0, 0, 0, 8, 28, 23, 5, 0, 0, 0, -1, 8,
+  27, 24, 6, 0, 0, 0, -1, 7, 26, 26, 7, -1, 0, 0, 0, 6, 24, 27, 8, -1, 0, 0, 0, 5, 23, 28, 8, 0, 0,
+  0, 0, 4, 22, 29, 9, 0, 0, 0, 0, 3, 21, 30, 10, 0, 0, 0, 0, 2, 20, 31, 11, 0, 0, 0, 0, 2, 18, 31,
+  13, 0, 0, 0, 0, 1, 17, 31, 14, 1, 0,
+  // Sharp
+  0, 0, 0, 64, 0, 0, 0, 0, -1, 1, -3, 63, 4, -1, 1, 0, -1, 3, -6, 62, 8, -3, 2, -1, -1, 4, -9, 60,
+  13, -5, 3, -1, -2, 5, -11, 58, 19, -7, 3, -1, -2, 5, -11, 54, 24, -9, 4, -1, -2, 5, -12, 50, 30,
+  -10, 4, -1, -2, 5, -12, 45, 35, -11, 5, -1, -2, 6, -12, 40, 40, -12, 6, -2, -1, 5, -11, 35, 45,
+  -12, 5, -2, -1, 4, -10, 30, 50, -12, 5, -2, -1, 4, -9, 24, 54, -11, 5, -2, -1, 3, -7, 19, 58, -11,
+  5, -2, -1, 3, -5, 13, 60, -9, 4, -1, -1, 2, -3, 8, 62, -6, 3, -1, 0, 1, -1, 4, 63, -3, 1, -1,
+  // Bilinear
+  0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0, 60, 4, 0, 0, 0, 0, 0, 0, 56, 8, 0, 0, 0, 0, 0, 0, 52, 12, 0, 0,
+  0, 0, 0, 0, 48, 16, 0, 0, 0, 0, 0, 0, 44, 20, 0, 0, 0, 0, 0, 0, 40, 24, 0, 0, 0, 0, 0, 0, 36, 28,
+  0, 0, 0, 0, 0, 0, 32, 32, 0, 0, 0, 0, 0, 0, 28, 36, 0, 0, 0, 0, 0, 0, 24, 40, 0, 0, 0, 0, 0, 0,
+  20, 44, 0, 0, 0, 0, 0, 0, 16, 48, 0, 0, 0, 0, 0, 0, 12, 52, 0, 0, 0, 0, 0, 0, 8, 56, 0, 0, 0, 0,
+  0, 0, 4, 60, 0, 0, 0,
+  // Small regular and sharp
+  0, 0, 0, 64, 0, 0, 0, 0, 0, 0, -2, 63, 4, -1, 0, 0, 0, 0, -4, 61, 9, -2, 0, 0, 0, 0, -5, 58, 14,
+  -3, 0, 0, 0, 0, -6, 55, 19, -4, 0, 0, 0, 0, -6, 51, 24, -5, 0, 0, 0, 0, -7, 47, 29, -5, 0, 0, 0,
+  0, -6, 42, 33, -5, 0, 0, 0, 0, -6, 38, 38, -6, 0, 0, 0, 0, -5, 33, 42, -6, 0, 0, 0, 0, -5, 29, 47,
+  -7, 0, 0, 0, 0, -5, 24, 51, -6, 0, 0, 0, 0, -4, 19, 55, -6, 0, 0, 0, 0, -3, 14, 58, -5, 0, 0, 0,
+  0, -2, 9, 61, -4, 0, 0, 0, 0, -1, 4, 63, -2, 0, 0,
+  // Small smooth
+  0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 15, 31, 17, 1, 0, 0, 0, 0, 13, 31, 18, 2, 0, 0, 0, 0, 11, 31, 20,
+  2, 0, 0, 0, 0, 10, 30, 21, 3, 0, 0, 0, 0, 9, 29, 22, 4, 0, 0, 0, 0, 8, 28, 23, 5, 0, 0, 0, 0, 7,
+  27, 24, 6, 0, 0, 0, 0, 6, 26, 26, 6, 0, 0, 0, 0, 6, 24, 27, 7, 0, 0, 0, 0, 5, 23, 28, 8, 0, 0, 0,
+  0, 4, 22, 29, 9, 0, 0, 0, 0, 3, 21, 30, 10, 0, 0, 0, 0, 2, 20, 31, 11, 0, 0, 0, 0, 2, 18, 31, 13,
+  0, 0, 0, 0, 1, 17, 31, 15, 0, 0,
+])
+
+const filterOffset = (family: number, phase: number, size: number): number => {
+  if (!phase) return 0
+  if (!Number.isInteger(family) || family < 0 || family > 3)
+    throw invalidInput('AV1 interpolation filter is invalid')
+  const index = size <= 4 && family !== 3 ? (family === 1 ? 5 : 4) : family
+  return (index * 16 + phase) * 8
+}
+
+// Translation needs eight rows of up to 128 samples, warping needs 15
+// rows of eight. Both kernels consume this scratch synchronously.
+const horizontal = new Int16Array(128 * 8)
+
+const validateBlock = (
+  dest: Av1FilterPlane,
+  reference: Uint8Array | Uint16Array,
+  stride: number,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): void => {
+  if (
+    w < 1 ||
+    h < 1 ||
+    w > 128 ||
+    h > 128 ||
+    x < 0 ||
+    y < 0 ||
+    width < 1 ||
+    height < 1 ||
+    stride < width ||
+    dest.stride < dest.width ||
+    (dest.height - 1) * dest.stride + dest.width > dest.data.length ||
+    (height - 1) * stride + width > reference.length
+  )
+    throw invalidInput('Invalid AV1 inter prediction plane or block dimensions')
+}
+
+export const predictAv1InterPlane = (
+  dest: Av1FilterPlane,
+  reference: Uint8Array | Uint16Array,
+  stride: number,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  motionX: number,
+  motionY: number,
+  shiftX: number,
+  shiftY: number,
+  filterX: number,
+  filterY: number,
+  bitDepth: number,
+): void => {
+  validateBlock(dest, reference, stride, width, height, x, y, w, h)
+  // Motion is measured in eighths of a luma sample. The low four
+  // bits give the plane phase, including for negative displacements.
+  const dx = motionX << (1 - shiftX)
+  const dy = motionY << (1 - shiftY)
+  const left = x + (dx >> 4)
+  const top = y + (dy >> 4)
+  const phaseX = dx & 15
+  const phaseY = dy & 15
+  const columns = Math.min(w, dest.width - x)
+  const rows = Math.min(h, dest.height - y)
+  const lastX = width - 1
+  const lastY = height - 1
+  if (!phaseX && !phaseY) {
+    for (let row = 0; row < rows; row++) {
+      const src = Math.max(0, Math.min(lastY, top + row)) * stride
+      const out = (y + row) * dest.stride + x
+      for (let col = 0; col < columns; col++) {
+        dest.data[out + col] = reference[src + Math.max(0, Math.min(lastX, left + col))] ?? 0
+      }
+    }
+    return
+  }
+  const fx = filterOffset(filterX, phaseX, w)
+  const fy = filterOffset(filterY, phaseY, h)
+  const roundX = bitDepth === 12 ? 4 : 2
+  const roundY = 12 - roundX
+  const biasX = 1 << (roundX - 1)
+  const biasY = 1 << (roundY - 1)
+  const maxSample = (1 << bitDepth) - 1
+  // An integer axis has a single nonzero tap at index 3. Keep its
+  // rounding step, since each pass rounds independently.
+  const xFirst = phaseX ? 0 : 3
+  const xEnd = phaseX ? 8 : 4
+  const yFirst = phaseY ? 0 : 3
+  const yEnd = phaseY ? 8 : 4
+  for (let line = yFirst; line < rows + yEnd - 1; line++) {
+    const src = Math.max(0, Math.min(lastY, top + line - 3)) * stride
+    const slot = (line & 7) * 128
+    for (let col = 0; col < columns; col++) {
+      const origin = left + col - 3
+      let sum = biasX
+      for (let tap = xFirst; tap < xEnd; tap++) {
+        const sample = reference[src + Math.max(0, Math.min(lastX, origin + tap))] ?? 0
+        sum += sample * (filters[fx + tap] ?? 0)
+      }
+      horizontal[slot + col] = sum >> roundX
+    }
+    const row = line - (yEnd - 1)
+    if (row < 0) continue
+    const out = (y + row) * dest.stride + x
+    for (let col = 0; col < columns; col++) {
+      let sum = biasY
+      for (let tap = yFirst; tap < yEnd; tap++) {
+        const sample = horizontal[((row + tap) & 7) * 128 + col] ?? 0
+        sum += sample * (filters[fy + tap] ?? 0)
+      }
+      dest.data[out + col] = Math.max(0, Math.min(maxSample, sum >> roundY))
+    }
+  }
+}
+
+// AV1 section 7.11.3.5, Warped_Filters. The outer phases cover the
+// extra sample either side of an 8x8 section introduced by shear.
+const warpedFilters = Int8Array.from([
+  // Phases 0 through 63
+  0, 0, 127, 1, 0, 0, 0, 0, 0, -1, 127, 2, 0, 0, 0, 0, 1, -3, 127, 4, -1, 0, 0, 0, 1, -4, 126, 6,
+  -2, 1, 0, 0, 1, -5, 126, 8, -3, 1, 0, 0, 1, -6, 125, 11, -4, 1, 0, 0, 1, -7, 124, 13, -4, 1, 0, 0,
+  2, -8, 123, 15, -5, 1, 0, 0, 2, -9, 122, 18, -6, 1, 0, 0, 2, -10, 121, 20, -6, 1, 0, 0, 2, -11,
+  120, 22, -7, 2, 0, 0, 2, -12, 119, 25, -8, 2, 0, 0, 3, -13, 117, 27, -8, 2, 0, 0, 3, -13, 116, 29,
+  -9, 2, 0, 0, 3, -14, 114, 32, -10, 3, 0, 0, 3, -15, 113, 35, -10, 2, 0, 0, 3, -15, 111, 37, -11,
+  3, 0, 0, 3, -16, 109, 40, -11, 3, 0, 0, 3, -16, 108, 42, -12, 3, 0, 0, 4, -17, 106, 45, -13, 3, 0,
+  0, 4, -17, 104, 47, -13, 3, 0, 0, 4, -17, 102, 50, -14, 3, 0, 0, 4, -17, 100, 52, -14, 3, 0, 0, 4,
+  -18, 98, 55, -15, 4, 0, 0, 4, -18, 96, 58, -15, 3, 0, 0, 4, -18, 94, 60, -16, 4, 0, 0, 4, -18, 91,
+  63, -16, 4, 0, 0, 4, -18, 89, 65, -16, 4, 0, 0, 4, -18, 87, 68, -17, 4, 0, 0, 4, -18, 85, 70, -17,
+  4, 0, 0, 4, -18, 82, 73, -17, 4, 0, 0, 4, -18, 80, 75, -17, 4, 0, 0, 4, -18, 78, 78, -18, 4, 0, 0,
+  4, -17, 75, 80, -18, 4, 0, 0, 4, -17, 73, 82, -18, 4, 0, 0, 4, -17, 70, 85, -18, 4, 0, 0, 4, -17,
+  68, 87, -18, 4, 0, 0, 4, -16, 65, 89, -18, 4, 0, 0, 4, -16, 63, 91, -18, 4, 0, 0, 4, -16, 60, 94,
+  -18, 4, 0, 0, 3, -15, 58, 96, -18, 4, 0, 0, 4, -15, 55, 98, -18, 4, 0, 0, 3, -14, 52, 100, -17, 4,
+  0, 0, 3, -14, 50, 102, -17, 4, 0, 0, 3, -13, 47, 104, -17, 4, 0, 0, 3, -13, 45, 106, -17, 4, 0, 0,
+  3, -12, 42, 108, -16, 3, 0, 0, 3, -11, 40, 109, -16, 3, 0, 0, 3, -11, 37, 111, -15, 3, 0, 0, 2,
+  -10, 35, 113, -15, 3, 0, 0, 3, -10, 32, 114, -14, 3, 0, 0, 2, -9, 29, 116, -13, 3, 0, 0, 2, -8,
+  27, 117, -13, 3, 0, 0, 2, -8, 25, 119, -12, 2, 0, 0, 2, -7, 22, 120, -11, 2, 0, 0, 1, -6, 20, 121,
+  -10, 2, 0, 0, 1, -6, 18, 122, -9, 2, 0, 0, 1, -5, 15, 123, -8, 2, 0, 0, 1, -4, 13, 124, -7, 1, 0,
+  0, 1, -4, 11, 125, -6, 1, 0, 0, 1, -3, 8, 126, -5, 1, 0, 0, 1, -2, 6, 126, -4, 1, 0, 0, 0, -1, 4,
+  127, -3, 1, 0, 0, 0, 0, 2, 127, -1, 0, 0, 0,
+  // Phases 64 through 127
+  0, 0, 0, 127, 1, 0, 0, 0, 0, 0, -1, 127, 2, 0, 0, 0, 0, 1, -3, 127, 4, -2, 1, 0, 0, 1, -5, 127, 6,
+  -2, 1, 0, 0, 2, -6, 126, 8, -3, 1, 0, -1, 2, -7, 126, 11, -4, 2, -1, -1, 3, -8, 125, 13, -5, 2,
+  -1, -1, 3, -10, 124, 16, -6, 3, -1, -1, 4, -11, 123, 18, -7, 3, -1, -1, 4, -12, 122, 20, -7, 3,
+  -1, -1, 4, -13, 121, 23, -8, 3, -1, -2, 5, -14, 120, 25, -9, 4, -1, -1, 5, -15, 119, 27, -10, 4,
+  -1, -1, 5, -16, 118, 30, -11, 4, -1, -2, 6, -17, 116, 33, -12, 5, -1, -2, 6, -17, 114, 35, -12, 5,
+  -1, -2, 6, -18, 113, 38, -13, 5, -1, -2, 7, -19, 111, 41, -14, 6, -2, -2, 7, -19, 110, 43, -15, 6,
+  -2, -2, 7, -20, 108, 46, -15, 6, -2, -2, 7, -20, 106, 49, -16, 6, -2, -2, 7, -21, 104, 51, -16, 7,
+  -2, -2, 7, -21, 102, 54, -17, 7, -2, -2, 8, -21, 100, 56, -18, 7, -2, -2, 8, -22, 98, 59, -18, 7,
+  -2, -2, 8, -22, 96, 62, -19, 7, -2, -2, 8, -22, 94, 64, -19, 7, -2, -2, 8, -22, 91, 67, -20, 8,
+  -2, -2, 8, -22, 89, 69, -20, 8, -2, -2, 8, -22, 87, 72, -21, 8, -2, -2, 8, -21, 84, 74, -21, 8,
+  -2, -2, 8, -22, 82, 77, -21, 8, -2, -2, 8, -21, 79, 79, -21, 8, -2, -2, 8, -21, 77, 82, -22, 8,
+  -2, -2, 8, -21, 74, 84, -21, 8, -2, -2, 8, -21, 72, 87, -22, 8, -2, -2, 8, -20, 69, 89, -22, 8,
+  -2, -2, 8, -20, 67, 91, -22, 8, -2, -2, 7, -19, 64, 94, -22, 8, -2, -2, 7, -19, 62, 96, -22, 8,
+  -2, -2, 7, -18, 59, 98, -22, 8, -2, -2, 7, -18, 56, 100, -21, 8, -2, -2, 7, -17, 54, 102, -21, 7,
+  -2, -2, 7, -16, 51, 104, -21, 7, -2, -2, 6, -16, 49, 106, -20, 7, -2, -2, 6, -15, 46, 108, -20, 7,
+  -2, -2, 6, -15, 43, 110, -19, 7, -2, -2, 6, -14, 41, 111, -19, 7, -2, -1, 5, -13, 38, 113, -18, 6,
+  -2, -1, 5, -12, 35, 114, -17, 6, -2, -1, 5, -12, 33, 116, -17, 6, -2, -1, 4, -11, 30, 118, -16, 5,
+  -1, -1, 4, -10, 27, 119, -15, 5, -1, -1, 4, -9, 25, 120, -14, 5, -2, -1, 3, -8, 23, 121, -13, 4,
+  -1, -1, 3, -7, 20, 122, -12, 4, -1, -1, 3, -7, 18, 123, -11, 4, -1, -1, 3, -6, 16, 124, -10, 3,
+  -1, -1, 2, -5, 13, 125, -8, 3, -1, -1, 2, -4, 11, 126, -7, 2, -1, 0, 1, -3, 8, 126, -6, 2, 0, 0,
+  1, -2, 6, 127, -5, 1, 0, 0, 1, -2, 4, 127, -3, 1, 0, 0, 0, 0, 2, 127, -1, 0, 0,
+  // Phases 128 through 192
+  0, 0, 0, 1, 127, 0, 0, 0, 0, 0, 0, -1, 127, 2, 0, 0, 0, 0, 1, -3, 127, 4, -1, 0, 0, 0, 1, -4, 126,
+  6, -2, 1, 0, 0, 1, -5, 126, 8, -3, 1, 0, 0, 1, -6, 125, 11, -4, 1, 0, 0, 1, -7, 124, 13, -4, 1, 0,
+  0, 2, -8, 123, 15, -5, 1, 0, 0, 2, -9, 122, 18, -6, 1, 0, 0, 2, -10, 121, 20, -6, 1, 0, 0, 2, -11,
+  120, 22, -7, 2, 0, 0, 2, -12, 119, 25, -8, 2, 0, 0, 3, -13, 117, 27, -8, 2, 0, 0, 3, -13, 116, 29,
+  -9, 2, 0, 0, 3, -14, 114, 32, -10, 3, 0, 0, 3, -15, 113, 35, -10, 2, 0, 0, 3, -15, 111, 37, -11,
+  3, 0, 0, 3, -16, 109, 40, -11, 3, 0, 0, 3, -16, 108, 42, -12, 3, 0, 0, 4, -17, 106, 45, -13, 3, 0,
+  0, 4, -17, 104, 47, -13, 3, 0, 0, 4, -17, 102, 50, -14, 3, 0, 0, 4, -17, 100, 52, -14, 3, 0, 0, 4,
+  -18, 98, 55, -15, 4, 0, 0, 4, -18, 96, 58, -15, 3, 0, 0, 4, -18, 94, 60, -16, 4, 0, 0, 4, -18, 91,
+  63, -16, 4, 0, 0, 4, -18, 89, 65, -16, 4, 0, 0, 4, -18, 87, 68, -17, 4, 0, 0, 4, -18, 85, 70, -17,
+  4, 0, 0, 4, -18, 82, 73, -17, 4, 0, 0, 4, -18, 80, 75, -17, 4, 0, 0, 4, -18, 78, 78, -18, 4, 0, 0,
+  4, -17, 75, 80, -18, 4, 0, 0, 4, -17, 73, 82, -18, 4, 0, 0, 4, -17, 70, 85, -18, 4, 0, 0, 4, -17,
+  68, 87, -18, 4, 0, 0, 4, -16, 65, 89, -18, 4, 0, 0, 4, -16, 63, 91, -18, 4, 0, 0, 4, -16, 60, 94,
+  -18, 4, 0, 0, 3, -15, 58, 96, -18, 4, 0, 0, 4, -15, 55, 98, -18, 4, 0, 0, 3, -14, 52, 100, -17, 4,
+  0, 0, 3, -14, 50, 102, -17, 4, 0, 0, 3, -13, 47, 104, -17, 4, 0, 0, 3, -13, 45, 106, -17, 4, 0, 0,
+  3, -12, 42, 108, -16, 3, 0, 0, 3, -11, 40, 109, -16, 3, 0, 0, 3, -11, 37, 111, -15, 3, 0, 0, 2,
+  -10, 35, 113, -15, 3, 0, 0, 3, -10, 32, 114, -14, 3, 0, 0, 2, -9, 29, 116, -13, 3, 0, 0, 2, -8,
+  27, 117, -13, 3, 0, 0, 2, -8, 25, 119, -12, 2, 0, 0, 2, -7, 22, 120, -11, 2, 0, 0, 1, -6, 20, 121,
+  -10, 2, 0, 0, 1, -6, 18, 122, -9, 2, 0, 0, 1, -5, 15, 123, -8, 2, 0, 0, 1, -4, 13, 124, -7, 1, 0,
+  0, 1, -4, 11, 125, -6, 1, 0, 0, 1, -3, 8, 126, -5, 1, 0, 0, 1, -2, 6, 126, -4, 1, 0, 0, 0, -1, 4,
+  127, -3, 1, 0, 0, 0, 0, 2, 127, -1, 0, 0, 0, 0, 0, 2, 127, -1, 0,
+])
+
+export interface Av1Warp {
+  readonly params: Int32Array
+  readonly alpha: number
+  readonly beta: number
+  readonly gamma: number
+  readonly delta: number
+}
+
+export const predictAv1WarpPlane = (
+  dest: Av1FilterPlane,
+  reference: Uint8Array | Uint16Array,
+  stride: number,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  shiftX: number,
+  shiftY: number,
+  bitDepth: number,
+  warp: Av1Warp,
+): void => {
+  validateBlock(dest, reference, stride, width, height, x, y, w, h)
+  const { params, alpha, beta, gamma, delta } = warp
+  if (
+    params.length < 6 ||
+    4 * Math.abs(alpha) + 7 * Math.abs(beta) >= 65536 ||
+    4 * Math.abs(gamma) + 4 * Math.abs(delta) >= 65536
+  )
+    throw invalidInput('AV1 affine shear is out of range')
+  const roundX = bitDepth === 12 ? 5 : 3
+  const roundY = 14 - roundX
+  const biasX = 1 << (roundX - 1)
+  const biasY = 1 << (roundY - 1)
+  const maximum = (1 << bitDepth) - 1
+  const right = Math.min(dest.width, x + w)
+  const bottom = Math.min(dest.height, y + h)
+  for (let by = y; by < bottom; by += 8) {
+    for (let bx = x; bx < right; bx += 8) {
+      // Project each section's center into the reference in Q16 luma
+      // coordinates. A legal frame position can exceed a signed 32-bit shift.
+      const cx = (bx + 4) << shiftX
+      const cy = (by + 4) << shiftY
+      const dx = Math.floor(
+        ((params[2] ?? 0) * cx + (params[3] ?? 0) * cy + (params[0] ?? 0)) / (1 << shiftX),
+      )
+      const dy = Math.floor(
+        ((params[4] ?? 0) * cx + (params[5] ?? 0) * cy + (params[1] ?? 0)) / (1 << shiftY),
+      )
+      const centerX = Math.floor(dx / 65536)
+      const centerY = Math.floor(dy / 65536)
+      const phaseX = dx & 65535
+      const phaseY = dy & 65535
+      const columns = Math.min(8, right - bx)
+      const rows = Math.min(8, bottom - by)
+      // The horizontal scratch holds at most fifteen rows of eight samples.
+      for (let row = 0; row < rows + 7; row++) {
+        const src = Math.max(0, Math.min(height - 1, centerY + row - 7)) * stride
+        const rowPhase = phaseX + beta * (row - 7)
+        for (let col = 0; col < columns; col++) {
+          const phase = 64 + ((rowPhase + alpha * (col - 4) + 512) >> 10)
+          const origin = centerX + col - 7
+          let sum = biasX
+          for (let tap = 0; tap < 8; tap++) {
+            const sample = reference[src + Math.max(0, Math.min(width - 1, origin + tap))] ?? 0
+            sum += sample * (warpedFilters[phase * 8 + tap] ?? 0)
+          }
+          horizontal[row * 8 + col] = sum >> roundX
+        }
+      }
+      for (let row = 0; row < rows; row++) {
+        const out = (by + row) * dest.stride + bx
+        const rowPhase = phaseY + delta * (row - 4)
+        for (let col = 0; col < columns; col++) {
+          const phase = 64 + ((rowPhase + gamma * (col - 4) + 512) >> 10)
+          let sum = biasY
+          for (let tap = 0; tap < 8; tap++) {
+            const sample = horizontal[(row + tap) * 8 + col] ?? 0
+            sum += sample * (warpedFilters[phase * 8 + tap] ?? 0)
+          }
+          dest.data[out + col] = Math.max(0, Math.min(maximum, sum >> roundY))
+        }
+      }
+    }
+  }
+}
