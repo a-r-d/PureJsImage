@@ -346,9 +346,10 @@ jobs:
       cancel-in-progress: true
     name: Browser ${{ matrix.browser }} / ${{ matrix.suite }} / ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    # The Playwright image includes Firefox, WebKit and their Linux libraries.
+    # Use the Ubuntu 26.04 image. WebKit on 24.04 produced inconsistent canvas
+    # pixels when reloading the OME-Zarr feature tour.
     # Keep sandboxed Google Chrome on the host. Update the digest with @playwright/test.
-    container: ${{ matrix.browser != 'chromium' && 'mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f' || '' }}
+    container: ${{ matrix.browser != 'chromium' && 'mcr.microsoft.com/playwright:v1.64.1-resolute@sha256:f76885029244e5a384243a930ff283cef67d90653978ee27a77dd4cff8882fb4' || '' }}
     # Keep the long original-photo searches isolated from other browser workers.
     timeout-minutes: 50
     strategy:
