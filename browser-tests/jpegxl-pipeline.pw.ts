@@ -360,12 +360,18 @@ for (const extraChannels of [0, 1] as const)
 test('JPEG XL artwork ignores hidden RGB and preserves every visible color across runtimes', async ({
   page,
 }) => {
-  const expected = await verifyJpegXlArtwork({ ...artworkSize, alpha: 'varying' })
-  expect(expected.visibleError).toBe(0)
-  expect(expected.alphaError).toBe(0)
-  expect(expected.hiddenError).toBe(0)
-  expect(expected.ownedLive).toBe(0)
-  expect(expected.ownedAllocations).toBe(0)
+  const varying = await verifyJpegXlArtwork({ ...artworkSize, alpha: 'varying' })
+  const hidden = await verifyJpegXlArtwork({ ...artworkSize, alpha: 'hidden' })
+  expect(varying.visibleError).toBe(0)
+  expect(varying.alphaError).toBe(0)
+  expect(varying.hiddenError).toBe(0)
+  expect(varying.ownedLive).toBe(0)
+  expect(varying.ownedAllocations).toBe(0)
+  // Only nonzero RGB under transparent pixels needs a normalized RGBA copy.
+  expect(hidden.ownedPeak).toBeLessThanOrEqual(
+    varying.ownedPeak + varying.width * varying.height * 4,
+  )
+  expect(hidden).toEqual({ ...varying, ownedPeak: hidden.ownedPeak })
   await page.goto('/codec-validation.html')
   for (const alpha of ['varying', 'hidden'] as const) {
     const actual: unknown = await page.evaluate(
@@ -375,7 +381,7 @@ test('JPEG XL artwork ignores hidden RGB and preserves every visible color acros
       },
       { ...artworkSize, alpha },
     )
-    expect(actual).toEqual(expected)
+    expect(actual).toEqual(alpha === 'hidden' ? hidden : varying)
   }
 })
 
