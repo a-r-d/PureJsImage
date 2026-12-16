@@ -3,8 +3,10 @@
 <h1>
   <a href="https://purejsimage.com/">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://purejsimage.com/assets/brand/purejsimage-accent-for-dark-1024.png">
-      <img src="https://purejsimage.com/assets/brand/purejsimage-accent-for-light-1024.png" width="510" alt="PureJsImage">
+      <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://purejsimage.com/assets/brand/purejsimage-accent-for-dark-1024.png">
+      <source media="(prefers-reduced-motion: reduce)" srcset="https://purejsimage.com/assets/brand/purejsimage-accent-for-light-1024.png">
+      <source media="(prefers-color-scheme: dark)" srcset="https://purejsimage.com/assets/readme/purejsimage-accent-for-dark-1024.gif">
+      <img src="https://purejsimage.com/assets/readme/purejsimage-accent-for-light-1024.gif" width="510" alt="PureJsImage">
     </picture>
   </a>
 </h1>

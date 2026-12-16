@@ -54,7 +54,13 @@ const siteBase = configuredBase.endsWith('/') ? configuredBase : `${configuredBa
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href={siteBase} aria-label="PureJsImage home">
-      <img class="brand-mark" src={`${siteBase}assets/readme/brand-mark.svg`} width="36" height="36" alt="" />
+      <picture>
+        <source
+          media="(prefers-reduced-motion: no-preference)"
+          srcset={`${siteBase}assets/brand/animated/purejsimage-brand-mark-128.gif`}
+        />
+        <img class="brand-mark" src={`${siteBase}assets/readme/brand-mark.svg`} width="36" height="36" alt="" />
+      </picture>
       <span>Pure<b>Js</b>Image</span>
     </a>
     <nav class="site-nav" id="site-nav" data-nav aria-label="Primary navigation">

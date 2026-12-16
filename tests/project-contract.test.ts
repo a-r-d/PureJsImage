@@ -37,6 +37,7 @@ import {
   experimentalHeicCodec,
   experimentalHeifCodec,
 } from '../src/codec-entries/experimental/heic.ts'
+import { openGifAnimation } from '../src/codec-entries/gif.ts'
 import { allWebCodecs } from '../src/codec-entries/web.ts'
 import * as publicApi from '../src/index.ts'
 import * as pathologyApi from '../src/pathology/index.ts'
@@ -519,8 +520,10 @@ describe('package contract', () => {
     expect(readme).toContain('docs-astro/public/assets/readme/web-codec-memory.svg')
     for (const theme of ['light', 'dark']) {
       const logo = `assets/brand/purejsimage-accent-for-${theme}-1024.png`
+      const animated = `assets/readme/purejsimage-accent-for-${theme}-1024.gif`
       expect(sources).toContain(`https://purejsimage.com/${logo}`)
-      localImages.push(`docs-astro/public/${logo}`)
+      expect(sources).toContain(`https://purejsimage.com/${animated}`)
+      localImages.push(`docs-astro/public/${logo}`, `docs-astro/public/${animated}`)
     }
     const rasterBytes = localImages
       .filter((source) => /\.(?:jpg|jpeg|png|webp|gif)$/iu.test(source))
@@ -532,6 +535,29 @@ describe('package contract', () => {
     expect(readFileSync('docs-astro/public/assets/readme/web-codec-memory.svg', 'utf8')).toContain(
       '<svg',
     )
+  })
+
+  it.each(['light', 'dark'])('animates only the icon in the %s README logo', async (theme) => {
+    const logo = openGifAnimation(
+      readFileSync(`docs-astro/public/assets/readme/purejsimage-accent-for-${theme}-1024.gif`),
+    )
+    const { width, height } = logo
+    expect(width).toBeGreaterThan(height)
+    let poster: Buffer | undefined
+    let changed = false
+    for await (const { data } of logo.frames()) {
+      poster ??= Buffer.from(data)
+      for (let y = 0; y < height; y++) {
+        const start = y * width * 4
+        const end = start + width * 4
+        const text = start + height * 4
+        if (!poster.subarray(text, end).equals(data.subarray(text, end))) {
+          throw new Error(`README lettering changed on row ${y}`)
+        }
+        changed ||= !poster.subarray(start, text).equals(data.subarray(start, text))
+      }
+    }
+    expect(changed).toBe(true)
   })
 
   it('publishes indexed competitor charts through generated documentation data', () => {

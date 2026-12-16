@@ -2,6 +2,17 @@
 import SiteLayout from '../layouts/SiteLayout.astro'
 
 const sizes = [32, 48, 64, 128, 180, 192, 256, 512, 1024, 2048]
+const animations = [
+  { name: 'brand-mark', title: 'App icon' },
+  { name: 'height-field', title: 'Transparent columns' },
+]
+const formats = [
+  { label: 'GIF', ext: 'gif' },
+  { label: 'WebP', ext: 'webp' },
+  { label: 'APNG', ext: 'png' },
+]
+const animation = (name: string, size: number, ext: string) =>
+  `/assets/brand/animated/purejsimage-${name}-${size}.${ext}`
 const layouts = ['Accent', 'Horizontal', 'Compact', 'Stacked']
 const logo = (layout: string, background: string, width: number) =>
   `/assets/brand/purejsimage-${layout.toLowerCase()}-for-${background}-${width}.png`
@@ -9,14 +20,14 @@ const logo = (layout: string, background: string, width: number) =>
 
 <SiteLayout
   title="PureJsImage logos and brand assets"
-  description="Download the PureJsImage icon as SVG or PNG and four logo layouts for light and dark backgrounds."
+  description="Download PureJsImage icons, animated GIF, WebP and APNG files, and four logo layouts for light and dark backgrounds."
   canonical="https://purejsimage.com/brand/"
 >
   <main id="main" class="container">
     <div class="intro">
       <div>
         <h1>Brand assets</h1>
-        <p>Download the PureJsImage icon and logos with transparent backgrounds.</p>
+        <p>Download PureJsImage icons, animations and logos.</p>
       </div>
       <a class="button" href="/purejsimage-logos.zip" download>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
@@ -32,6 +43,38 @@ const logo = (layout: string, background: string, width: number) =>
           <a href="/assets/readme/brand-mark.svg" download="purejsimage.svg">SVG</a>
           {sizes.map(size => <a href={`/assets/brand/purejsimage-brand-mark-${size}.png`} download aria-label={`Icon, ${size} pixel PNG`}>{size}</a>)}
         </div>
+      </div>
+    </section>
+    <section class="animations" id="animations" aria-labelledby="animations-title">
+      <div class="intro">
+        <h2 id="animations-title">Animated icons</h2>
+        <label><input type="checkbox" /> Pause previews</label>
+      </div>
+      <p>Each animation loops every 3.2 seconds. Animated PNG files (APNG) use the .png extension.</p>
+      <div class="pair">
+        {animations.map(({ name, title }) => (
+          <div class="icon">
+            <svg class="preview" viewBox="0 0 128 128" width="128" height="128" aria-hidden="true"
+              style={`--preview: url(${animation(name, 128, 'gif')})`}>
+              {name === 'brand-mark'
+                ? <image href="/assets/readme/brand-mark.svg" width="128" height="128" />
+                : <use href="/assets/readme/brand-mark.svg#height-field" />}
+            </svg>
+            <div>
+              <h3>{title}</h3>
+              {[128, 512].map(size => (
+                <div class="downloads">
+                  <strong>{size} px</strong>
+                  {formats.map(({ label, ext }) => (
+                    <a href={animation(name, size, ext)}
+                      download={`purejsimage-animated-${name}-${size}.${ext}`}
+                      aria-label={`Animated ${title.toLowerCase()}, ${size} pixel ${label}`}>{label}</a>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     </section>
     {layouts.map(layout => (
@@ -68,6 +111,17 @@ const logo = (layout: string, background: string, width: number) =>
   .icon { background:var(--surface); padding:clamp(1.25rem,4vw,2.5rem); border:1px solid var(--line); border-radius:var(--radius); gap:2rem }
   .icon > div { flex:1 1 24rem }
   .icon .downloads { margin-top:1rem }
+  .animations .icon { padding:clamp(1rem,2vw,2rem); gap:1.25rem }
+  .animations .icon > div { flex-basis:17rem }
+  .animations .downloads { margin-top:.65rem; font-size:.9rem }
+  .animations strong { margin-right:.25rem; font-variant-numeric:tabular-nums }
+  .animations label { display:none; font-size:.9rem; cursor:pointer }
+  .animations input { accent-color:var(--brand) }
+  @media (prefers-reduced-motion:no-preference) {
+    .animations label { display:flex; align-items:center; gap:.35rem }
+    .animations:not(:has(:checked)) .preview { background:var(--preview) center/contain no-repeat }
+    .animations:not(:has(:checked)) .preview > * { display:none }
+  }
   section { margin-top:2.5rem }
   .pair { margin-top:1rem; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.5rem }
   .sample { display:grid; place-items:center; height:clamp(200px,21vw,270px); border-radius:var(--radius); border:1px solid var(--line) }

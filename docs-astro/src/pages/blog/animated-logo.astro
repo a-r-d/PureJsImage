@@ -1,0 +1,219 @@
+---
+import { publicDir } from 'astro:config/server'
+import { readFile, stat } from 'node:fs/promises'
+import { brandFrame } from '../../../../scripts/brand-motion.ts'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const title = 'I used PureJsImage to animate its own logo'
+const description =
+  'I asked Codex to animate the PureJsImage logo in 3 formats. Here are the GIF, WebP and animated PNG, the code and how I wound up using 127 MiB to make an icon.'
+const repo = 'https://github.com/a-r-d/PureJsImage'
+const mark = '/assets/readme/brand-mark.svg'
+const svg = await readFile(new URL(mark.slice(1), publicDir), 'utf8')
+const mosaic = `data:image/svg+xml,${encodeURIComponent(brandFrame(svg, 1120))}`
+const files = await Promise.all(
+  ['GIF', 'WebP', 'APNG'].map(async (format) => {
+    const ext = format === 'APNG' ? 'png' : format.toLowerCase()
+    const href = `/assets/brand/animated/purejsimage-brand-mark-128.${ext}`
+    const { size } = await stat(new URL(href.slice(1), publicDir))
+    return { format, href, size: (size / 1024).toFixed(1) }
+  }),
+)
+const example = `import { readFile, writeFile } from 'node:fs/promises'
+import { rasterizeSvg } from 'purejsimage/svg'
+import { encodeGifAnimation } from 'purejsimage/codecs/gif'
+import { encodeWebpAnimation } from 'purejsimage/codecs/webp'
+import { encodePngAnimation } from 'purejsimage/apng'
+import { brandFrame } from './scripts/brand-motion.ts'
+
+const path = 'docs-astro/public/assets/readme/brand-mark.svg'
+const svg = (await readFile(path, 'utf8')).replace(' role="img"', '')
+const options = { width: 128, height: 128, loop: 0 }
+
+function* frames() {
+  for (let i = 0; i < 64; i++) {
+    const frame = brandFrame(svg, i * 40)
+    const { data } = rasterizeSvg(frame, { width: 128 })
+    yield { data, durationMs: i === 0 ? 680 : 40 }
+  }
+}
+
+await writeFile('icon.gif', encodeGifAnimation(frames(), {
+  ...options, dither: 0
+}))
+await writeFile('icon.webp', encodeWebpAnimation(frames(), {
+  ...options, lossless: true, effort: 4
+}))
+await writeFile('icon.png', encodePngAnimation(frames(), {
+  ...options, frameCount: 64
+}))`
+---
+
+<SiteLayout title="Animating an SVG logo as GIF, WebP and APNG | PureJsImage"
+  description={description} canonical="https://purejsimage.com/blog/animated-logo/" current="blog/">
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org', '@type': 'BlogPosting', headline: title, description,
+    url: 'https://purejsimage.com/blog/animated-logo/', datePublished: '2026-12-16',
+    author: { '@type': 'Person', name: 'Aaron Decker', url: 'https://ard.ninja/' },
+  })} />
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/blog/">PureJsImage blog</a> · Aaron Decker · December 16, 2026</p>
+      <h1>I used PureJsImage to animate its own logo</h1>
+      <p class="page-lede">Last night I was looking at the new PureJsImage icon and thinking it would be pretty cool if all those little blocks went up and down.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Logo animation"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#formats">GIF vs. WebP vs. PNG</a>
+        <a href="#motion">Step through the frames</a>
+        <a href="#memory">127 MiB for an icon?</a>
+        <a href="#code">Run the code</a>
+        <a href="#wordmark">The README logo</a>
+      </div></nav>
+      <article class="content">
+        <section id="formats">
+          <p>So this was pretty much my entire prompt to Codex.</p>
+          <blockquote>Let’s do something fun. You know the new icon we made for PureJsImage? I want to make an animated version of it. And better yet, let’s make an animated GIF, animated WebP and animated PNG?</blockquote>
+          <p>And here you go. You can click on any of these to download the actual file.</p>
+          <div class="formats">
+            {files.map(({ format, href, size }) => (
+              <a href={href} download>
+                <img class="moving" src={href} alt="" width="128" height="128" />
+                <img class="still" src={mark} alt="" width="128" height="128" />
+                <strong>{format} ↓</strong><span>{size} KiB</span>
+              </a>
+            ))}
+          </div>
+          <label class="pause"><input type="checkbox" id="pause-logos" /> Pause article animations</label>
+          <p>Now the part I think is particularly fun about this is <strong>PureJsImage generated all 3 of these files.</strong> Even the part where you take the SVG and rasterize it into a bunch of pixels, we have <a href={`${repo}/blob/main/src/svg/index.ts`}>our own implementation of that</a>!</p>
+          <p>Btw, did you expect the GIF to be the smallest one?</p>
+          <p>On this particular image the lossless WebP is actually 71% bigger than the GIF. Same 128 × 128 pixels, same 64 frames, same 3.2 seconds. Now, before anybody goes out and converts all their WebPs to GIFs, look at how few colors there are in my logo. And the GIF gets to approximate some of them. We decoded the WebP and the animated PNG and compared every single pixel of every frame. Those two are identical.</p>
+          <p>So the little one at the top left of this page is the GIF. For the <a href="/">big one on the homepage</a> I wanted to get rid of the dark square so you could see the grid behind the blocks. With GIF a pixel is either transparent or it isn’t. I used the animated PNG there so I could have partially transparent pixels along those diagonal edges.</p>
+        </section>
+        <section id="motion">
+          <h2>How do you make the blocks go up and down?</h2>
+          <p>Well, if you look at <a href={mark}>the SVG</a>, there are 16 blocks and each one is just 3 paths. You have the left side, the right side and the little diamond on top.</p>
+          <p>Try dragging this back to the first frame and watch the red one.</p>
+          <figure class="scrubber">
+            <img id="frame-preview" src={mosaic} data-source={svg} width="196" height="196" alt="The columns of the PureJsImage logo pressed into a square of colored tiles" />
+            <figcaption>
+              <strong id="frame-number">Frame 29 of 64</strong>
+              <p id="frame-detail">All 16 columns are ten units tall. The tops make a flat mosaic.</p>
+              <div id="frame-controls" hidden>
+                <label for="frame">Drag to change the frame</label>
+                <input type="range" id="frame" min="1" max="64" value="29" />
+              </div>
+            </figcaption>
+          </figure>
+          <p>Say I want to make that block 10 units tall. Right now it’s 53. So I move the orange diamond down 43 and shorten both sides by 43. If I just scaled the whole thing vertically I’d squash the diamond too.</p>
+          <p>Do that to all 16 of them, but wait another 90 ms each time you move one diagonal to the right. Then pop them back up starting with the corners. <a href={`${repo}/blob/main/scripts/brand-motion.ts`}>Here’s the entire calculation.</a></p>
+          <p>On the first go around, when you got to frame 29 the whole thing looked like it had sunk down to the bottom of the icon. So now we actually move all 16 blocks <em>up</em> 9 units while we’re pushing them down.</p>
+        </section>
+        <section id="memory">
+          <h2>How much memory do you need to make a little icon?</h2>
+          <p>I <a href="https://ard.ninja/blog/2026-08-20-why-i-started-building-purejsimage/">started working on this library</a> because I was getting out of memory errors on an AWS Lambda resizing images people uploaded for icons.</p>
+          <p>So of course the first version of the script to make my own icon built up an array of all the frames in memory.</p>
+          <p>How big of a deal is that? Well, for the 128 pixel one, 128 × 128 × 4 bytes per pixel × 64 frames is 4 MiB. Who cares.</p>
+          <p>But then we made a 512 pixel version and doubled the frame rate on that one. Now every frame is exactly 1 MiB and I have 127 of them. <strong>127 MiB just for the array of images!</strong> That’s before the encoder does anything.</p>
+          <p>Anyway, all 3 encoders will take a JavaScript generator. So we can just draw a frame, hand it to the encoder and move on to the next one. The tradeoff here is I’m drawing the same animation 3 times. For the purposes of generating my logo once I’m perfectly happy with that.</p>
+        </section>
+        <section id="code">
+          <h2>Here’s how to try it</h2>
+          <p>If you want to mess around with this, grab a copy of <a href={repo}>the repo</a>. I used Node.js 26.15.0.</p>
+          <RecipeCode id="setup" label="Terminal" code={`git clone ${repo}.git
+cd PureJsImage
+npm ci
+npm run build`} />
+          <p>Save this as <code>animate.mts</code> in the root of the repo. The part that’s specific to my drawing is <code>brandFrame()</code>. If you have your own SVG you’ll have to figure out which parts you want to move.</p>
+          <RecipeCode id="animate" label="animate.mts" code={example} />
+          <RecipeCode id="run" label="Terminal" code="node animate.mts" />
+          <p>Open <code>icon.gif</code>, <code>icon.webp</code> and <code>icon.png</code> in a browser. The first frame sits there for 680 ms so you get a chance to see the actual logo. Then you get 63 frames at 40 ms apiece.</p>
+          <p>Want the wave to go the other way? In <code>scripts/brand-motion.ts</code> change <code>3 - row + col</code> to <code>3 + row - col</code> on the line that sets <code>fall</code>. Run it again and it’ll overwrite the 3 files.</p>
+        </section>
+        <section id="wordmark">
+          <h2>Wait, can I put this in my GitHub README too?</h2>
+          <p>Apparently yes. So then I had Codex do both the light and dark versions and asked it to leave the lettering alone.</p>
+          <div class="logos">
+            {['light', 'dark'].map(theme => (
+              <div class={theme}>
+                <img class="moving" loading="lazy" src={`/assets/readme/purejsimage-accent-for-${theme}-1024.gif`} width="510" height="93" alt={`PureJsImage logo on a ${theme} background`} />
+                <img class="still" loading="lazy" src={`/assets/brand/purejsimage-accent-for-${theme}-1024.png`} width="510" height="93" alt={`PureJsImage logo on a ${theme} background`} />
+              </div>
+            ))}
+          </div>
+          <p>Both PNGs are 1024 × 186. So you just decode the PNG once, replace the 186 × 186 square on the left 64 times and you have your GIF.</p>
+          <p>How do I know it left the lettering alone? Well, we <a href={`${repo}/blob/main/tests/project-contract.test.ts`}>decode both GIFs in the test suite</a> and compare every single pixel to the right of that square to the first frame.</p>
+          <p>So now if the J moves over one pixel my CI fails.</p>
+          <p>Anyway, <a href="/brand/#animations">here are all the files</a> and <a href={`${repo}/blob/main/scripts/animate-brand-mark.ts`}>here’s the script that generated them</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+
+<script>
+  import { brandFrame } from '../../../../scripts/brand-motion.ts'
+
+  const controls = document.getElementById('frame-controls')
+  const frame = document.getElementById('frame')
+  const preview = document.getElementById('frame-preview')
+  const number = document.getElementById('frame-number')
+  const detail = document.getElementById('frame-detail')
+  if (controls && frame instanceof HTMLInputElement && preview instanceof HTMLImageElement && number && detail) {
+    const svg = preview.dataset.source
+    if (svg) {
+      controls.hidden = false
+      frame.addEventListener('input', () => {
+        const n = frame.valueAsNumber
+        const ms = (n - 1) * 40
+        preview.src = `data:image/svg+xml,${encodeURIComponent(brandFrame(svg, ms))}`
+        number.textContent = `Frame ${n} of 64`
+        const caption = ms === 0 || ms === 2520 ? 'The columns are at their original heights.'
+          : ms < 1120 ? 'A wave travels from left to right, leaving flat tiles behind it.'
+          : ms <= 1180 ? 'All 16 columns are ten units tall. The tops make a flat mosaic.'
+          : ms < 1720 ? 'The outer blocks start to rise around the center.'
+          : ms < 2080 ? 'The center columns spring up above the others.'
+          : 'The blocks settle back into place.'
+        detail.textContent = caption
+        preview.alt = caption
+      })
+    }
+  }
+</script>
+
+<style>
+  blockquote { margin:1.25rem 0; border-left:3px solid var(--brand); padding:.25rem 1rem; font-style:italic }
+  .formats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(6px,2vw,18px); margin:1.5rem 0 1rem }
+  .formats a { display:grid; justify-items:center; gap:.25rem; text-decoration:none; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:clamp(8px,2vw,24px) 6px }
+  .formats a:hover strong { text-decoration:underline }
+  .formats img { width:min(100%,128px); height:auto; margin-bottom:.6rem }
+  .formats span { font-size:clamp(.75rem,2vw,.9rem); color:var(--text-soft); font-variant-numeric:tabular-nums }
+  .pause { display:flex; align-items:center; gap:.5rem; font-size:.93rem; cursor:pointer }
+  input { accent-color:var(--brand) }
+  .still, article:has(#pause-logos:checked) .moving { display:none }
+  article:has(#pause-logos:checked) .still { display:block }
+  @media (prefers-reduced-motion:reduce) {
+    .moving,.pause { display:none }
+    .still { display:block }
+  }
+  .scrubber { display:flex; gap:2rem; align-items:center; padding:clamp(1rem,3vw,2rem); margin:1.5rem 0; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius) }
+  .scrubber img { width:min(42%,196px); height:auto }
+  .scrubber figcaption { flex:1; min-width:0; color:var(--text); font-size:1rem }
+  .scrubber strong { font-size:1.25rem; font-variant-numeric:tabular-nums }
+  .scrubber p { min-height:3.2em; margin:.4rem 0 1rem }
+  .scrubber label { font-size:.9rem; color:var(--text-soft) }
+  .scrubber input { display:block; margin:.5rem 0 0; width:100%; cursor:ew-resize }
+  .logos { border:1px solid var(--line); border-radius:var(--radius); overflow:hidden }
+  .logos div { display:grid; place-items:center; padding:clamp(1rem,4vw,2rem) }
+  .logos img { width:min(100%,510px); height:auto }
+  .light { background:#fff }
+  .dark { background:#0d1117 }
+  @media(max-width:560px) {
+    .scrubber { flex-direction:column; gap:1rem }
+    .scrubber img { width:128px }
+    .scrubber figcaption { width:100% }
+    .scrubber p { min-height:4.8em }
+  }
+</style>
