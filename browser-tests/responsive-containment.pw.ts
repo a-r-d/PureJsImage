@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import sharp from 'sharp'
+import tiffReport from '../benchmark/results/tiff-competitor-conformance.json' with { type: 'json' }
 
 const overflowViewports = [390, 768, 1024, 1280, 1440] as const
 const permittedScrollRegions = ['chart', 'table', 'code', 'tabs', 'chips'] as const
@@ -148,7 +149,7 @@ test('links the homepage TIFF results to the complete library comparison', async
 
   const results = page.locator('#tiff-library-comparison')
   await expect(results).toBeVisible()
-  await expect(results).toContainText('2026-12-15')
+  await expect(results).toContainText(tiffReport.generatedAt.slice(0, 10))
   await expect(results).toContainText('104 of 106 TIFF display images')
   await expect(results.locator('table')).toHaveCount(0)
   await results.getByRole('link', { name: 'Compare TIFF libraries' }).click()
