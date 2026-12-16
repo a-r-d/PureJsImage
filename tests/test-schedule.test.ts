@@ -1,7 +1,13 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { browserShards, ciPlan } from '../scripts/ci-scope.ts'
-import { balanceFiles, duration, shardWorkers, slowShardCount } from '../scripts/test-schedule.ts'
+import {
+  balanceFiles,
+  duration,
+  durationKey,
+  shardWorkers,
+  slowShardCount,
+} from '../scripts/test-schedule.ts'
 import { slowTests } from '../vitest.config.ts'
 
 describe('test scheduling', () => {
@@ -19,6 +25,13 @@ describe('test scheduling', () => {
     },
   )
 
+  it('keeps compact and exhaustive timing hints independent for JPEG XL only', () => {
+    const photo = 'tests/jpegxl-cone-selection.test.ts'
+    expect(durationKey(photo, false)).toBe(photo)
+    expect(durationKey(photo, true)).toBe(`exhaustive:${photo}`)
+    expect(durationKey('tests/jpeg.test.ts', true)).toBe('tests/jpeg.test.ts')
+  })
+
   it('accounts for concurrent workers, ties and newly discovered files', () => {
     const files = ['a', 'b', 'd', 'c', 'new']
     const estimate = (name: string) => (name === 'new' ? 0 : 100_000)
@@ -32,9 +45,25 @@ describe('test scheduling', () => {
     expect(() => balanceFiles(files, 2, 0)).toThrow(/worker/)
   })
 
+  it('shares compact photo jobs with the pipeline only when both are selected', () => {
+    const jobs = browserShards(ciPlan([]).matrix, false)
+    expect(jobs).toHaveLength(12)
+    for (const browser of ['chromium', 'firefox', 'webkit']) {
+      expect(jobs.filter((job) => job.browser === browser && job.suite === 'jpegxl')).toEqual([
+        { browser, suite: 'jpegxl', shard: 1, total: 2 },
+        { browser, suite: 'jpegxl', shard: 2, total: 2 },
+      ])
+    }
+    const separate = [
+      { browser: 'webkit', suite: 'photos' },
+      { browser: 'chromium', suite: 'pipeline' },
+    ]
+    expect(browserShards(separate, false)).toEqual(browserShards(separate, true))
+  })
+
   it('splits compatibility and pipeline for each project and leaves photos and changed specs together', () => {
     const { matrix } = ciPlan([])
-    const jobs = browserShards(matrix)
+    const jobs = browserShards(matrix, true)
     expect(jobs).toHaveLength(15)
     for (const { browser, suite } of matrix) {
       const total = suite === 'photos' ? 1 : 2
@@ -42,7 +71,7 @@ describe('test scheduling', () => {
         Array.from({ length: total }, (_, i) => ({ browser, suite, shard: i + 1, total })),
       )
     }
-    expect(browserShards(ciPlan(['browser-tests/jpegxl-pipeline.pw.ts']).matrix)).toEqual([
+    expect(browserShards(ciPlan(['browser-tests/jpegxl-pipeline.pw.ts']).matrix, false)).toEqual([
       { browser: 'all', suite: 'changed', shard: 1, total: 1 },
     ])
   })

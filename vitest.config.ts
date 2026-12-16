@@ -4,11 +4,8 @@ import { TestSequencer } from './scripts/test-sequencer.ts'
 // Keep saved experiment sources and agent worktrees out of repository test discovery.
 const exclude = [...configDefaults.exclude, '.tmp/**', 'benchmark/.tmp/**', '.claude/**']
 
-/**
- * Exhaustive JPEG XL encoder searches that take a minute or more each. `npm test` and
- * `npm run check` leave them out; `npm run test:slow`, `npm run check:full` and CI run them.
- * Measured on 22 November 2026, they took 55 of the suite's 76 summed minutes.
- */
+// JPEG XL encoder searches run separately from the fast suite. The same files use
+// full-size stress inputs when PUREJSIMAGE_JPEGXL_EXHAUSTIVE=1.
 export const slowTests = [
   'tests/jpegxl-artwork.test.ts',
   'tests/jpegxl-cone-selection.test.ts',

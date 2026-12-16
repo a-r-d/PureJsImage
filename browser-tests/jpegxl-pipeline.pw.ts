@@ -1,7 +1,15 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { object } from '../benchmark/jpegxl/comparison/model.ts'
-import { dcResults, learnedResults, patchResults } from '../tests/helpers/jpegxl-parity.ts'
+import {
+  artworkSize,
+  dcResults,
+  exhaustiveJpegXl,
+  groupedHeight,
+  learnedHeight,
+  learnedResults,
+  patchResults,
+} from '../tests/helpers/jpegxl-parity.ts'
 import {
   establishedJpegXlCodec,
   runJpegXlPipelines,
@@ -15,6 +23,7 @@ import {
   verifyJpegXlArtwork,
   verifyJpegXlCoefficientOrders,
   verifyJpegXlDcAllocationRecovery,
+  verifyJpegXlDcModel,
   verifyJpegXlFamilyContexts,
   verifyJpegXlLargeDocumentSelection,
   verifyJpegXlLocalContrast,
@@ -22,6 +31,7 @@ import {
   verifyJpegXlRateDistortionSelection,
   verifyJpegXlScreenshotPatch,
   verifyJpegXlTreeEntropy,
+  verifyLargeJpegXlDcAllocationRecovery,
   verifyLazyJpegXl,
   verifyLearnedPalette,
   verifyLevelTenJpegXl,
@@ -47,19 +57,20 @@ for (const width of [512, 513] as const)
     }) => {
       // This deadline includes both Node and browser effort-7 encodes.
       if (width === 513 && effort === 7) test.setTimeout(180_000)
-      const expected = await verifyGroupedLosslessSearch(width, effort)
+      const height = groupedHeight(effort)
+      const expected = await verifyGroupedLosslessSearch(width, effort, height)
       expect(expected).toMatchObject({
-        samples: width * 512 * 4,
+        samples: width * height * 4,
         ownedLive: 0,
         ownedAllocations: 0,
       })
       await page.goto('/compatibility.html')
       const actual: unknown = await page.evaluate(
-        async ({ width, effort }) => {
+        async ({ width, effort, height }) => {
           const path = '/jpegxl-pipeline.js'
-          return (await import(path)).verifyGroupedLosslessSearch(width, effort)
+          return (await import(path)).verifyGroupedLosslessSearch(width, effort, height)
         },
-        { width, effort },
+        { width, effort, height },
       )
       expect(actual).toEqual(expected)
     })
@@ -102,50 +113,47 @@ test('JPEG XL weighted DC compression preserves textured gradients across runtim
   expect(object(result)).toEqual(dcResults.small)
 })
 
-test('JPEG XL opaque DC precision above four megapixels matches Node in a real browser', async ({
-  page,
-}) => {
-  test.setTimeout(1_200_000)
-  // The public encoder uses the libjxl policy here; keep the established DC precision under test.
-  await page.goto('/codec-validation.html')
-  const result: unknown = await page.evaluate(async () => {
-    const path = '/jpegxl-pipeline.js'
-    const harness = await import(path)
-    return harness.verifyJpegXlDcModel(67_108_864, 2049, 2048, 4, harness.establishedJpegXlCodec)
-  })
-  expect(object(result)).toEqual(dcResults.large)
-})
-
-test('JPEG XL large opaque allocation recovery matches Node in a real browser', async ({
-  page,
-}) => {
-  test.setTimeout(240_000)
-  await page.goto('/codec-validation.html')
-  const result: unknown = await page.evaluate(async () => {
-    const path = '/jpegxl-pipeline.js'
-    return (await import(path)).verifyLargeJpegXlDcAllocationRecovery()
-  })
-  expect(object(result)).toEqual(dcResults.recovery)
-})
-
-for (const recovery of [false, true])
-  test(`JPEG XL fine opaque texture matches Node in a real browser, recovery=${recovery}`, async ({
+// Compare the compact gradients directly with Node. For the full 4 MP inputs,
+// reuse the same pinned results as the Node tests to avoid a second large encode.
+const dcInput = exhaustiveJpegXl
+  ? { width: 2049, height: 2048, budget: 67_108_864 }
+  : { width: 257, height: 129, budget: 16_777_216 }
+for (const [distance, recovery, reference] of [
+  [4, false, dcResults.large],
+  [4, true, dcResults.recovery],
+  [0.54, false, dcResults.fine],
+  [0.54, true, dcResults.fineRecovery],
+] as const) {
+  test(`JPEG XL opaque DC gradients match Node, distance=${distance}, recovery=${recovery}`, async ({
     page,
   }) => {
-    test.setTimeout(recovery ? 240_000 : 600_000)
-    // Expanded color DC saves 4,644 bytes each; exact pixels and the 1.6/64 MiB bounds remain.
-    // The public encoder uses the libjxl policy for the fine stream, so that case keeps the
-    // established fine policy under test. Recovery falls back to the established encoder.
+    if (exhaustiveJpegXl) test.setTimeout(recovery ? 240_000 : distance === 4 ? 1_200_000 : 600_000)
+    const { width, height, budget } = dcInput
+    const expected = exhaustiveJpegXl
+      ? reference
+      : recovery
+        ? await verifyLargeJpegXlDcAllocationRecovery(distance, width, height)
+        : await verifyJpegXlDcModel(budget, width, height, distance, establishedJpegXlCodec)
     await page.goto('/codec-validation.html')
-    const result: unknown = await page.evaluate(async (recovery) => {
-      const path = '/jpegxl-pipeline.js'
-      const harness = await import(path)
-      return recovery
-        ? harness.verifyLargeJpegXlDcAllocationRecovery(0.54)
-        : harness.verifyJpegXlDcModel(67_108_864, 2049, 2048, 0.54, harness.establishedJpegXlCodec)
-    }, recovery)
-    expect(object(result)).toEqual(recovery ? dcResults.fineRecovery : dcResults.fine)
+    const result: unknown = await page.evaluate(
+      async ({ width, height, budget, distance, recovery }) => {
+        const path = '/jpegxl-pipeline.js'
+        const harness = await import(path)
+        return recovery
+          ? harness.verifyLargeJpegXlDcAllocationRecovery(distance, width, height)
+          : harness.verifyJpegXlDcModel(
+              budget,
+              width,
+              height,
+              distance,
+              harness.establishedJpegXlCodec,
+            )
+      },
+      { ...dcInput, distance, recovery },
+    )
+    expect(object(result)).toEqual(expected)
   })
+}
 
 for (const asynchronous of [false, true]) {
   test(`JPEG XL AC compression floor and recovery agree across runtimes, async=${asynchronous}`, async ({
@@ -329,25 +337,6 @@ for (const options of [
     expect(actual).toEqual(expected)
   })
 
-test('JPEG XL alternate palette learning keeps exact visible artwork in Node and Chromium', async ({
-  page,
-}) => {
-  const expected = await verifyJpegXlArtwork({ alpha: 'varying' })
-  expect(expected.bytes).toBe(13_807)
-  expect(expected.encodedChecksum).toBe(1_526_632_822)
-  expect(expected.decodedChecksum).toBe(2_516_035_649)
-  expect(expected.visibleError).toBe(0)
-  expect(expected.alphaError).toBe(0)
-  expect(expected.ownedLive).toBe(0)
-  expect(expected.ownedAllocations).toBe(0)
-  await page.goto('/compatibility.html')
-  const actual: unknown = await page.evaluate(async () => {
-    const path = '/jpegxl-pipeline.js'
-    return (await import(path)).verifyJpegXlArtwork({ alpha: 'varying' })
-  })
-  expect(actual).toEqual(expected)
-})
-
 for (const extraChannels of [0, 1] as const)
   for (const bounded of [false, true])
     test(`JPEG XL patch metadata agrees in Node and Chromium, extraChannels=${extraChannels}, bounded=${bounded}`, async ({
@@ -368,25 +357,27 @@ for (const extraChannels of [0, 1] as const)
       expect(actual).toEqual(expected)
     })
 
-for (const alpha of ['varying', 'hidden'] as const)
-  test(`JPEG XL alpha search retains exact ${alpha}-alpha artwork across runtimes`, async ({
-    page,
-  }) => {
-    const expected = await verifyJpegXlArtwork({ alpha })
-    expect(expected.bytes).toBe(13807)
-    expect(expected.encodedChecksum).toBe(1526632822)
-    expect(expected.decodedChecksum).toBe(2516035649)
-    expect(expected.visibleError).toBe(0)
-    expect(expected.alphaError).toBe(0)
-    expect(expected.ownedLive).toBe(0)
-    expect(expected.ownedAllocations).toBe(0)
-    await page.goto('/codec-validation.html')
-    const actual: unknown = await page.evaluate(async (alpha) => {
-      const path = '/jpegxl-pipeline.js'
-      return (await import(path)).verifyJpegXlArtwork({ alpha })
-    }, alpha)
+test('JPEG XL artwork ignores hidden RGB and preserves every visible color across runtimes', async ({
+  page,
+}) => {
+  const expected = await verifyJpegXlArtwork({ ...artworkSize, alpha: 'varying' })
+  expect(expected.visibleError).toBe(0)
+  expect(expected.alphaError).toBe(0)
+  expect(expected.hiddenError).toBe(0)
+  expect(expected.ownedLive).toBe(0)
+  expect(expected.ownedAllocations).toBe(0)
+  await page.goto('/codec-validation.html')
+  for (const alpha of ['varying', 'hidden'] as const) {
+    const actual: unknown = await page.evaluate(
+      async (options) => {
+        const path = '/jpegxl-pipeline.js'
+        return (await import(path)).verifyJpegXlArtwork(options)
+      },
+      { ...artworkSize, alpha },
+    )
     expect(actual).toEqual(expected)
-  })
+  }
+})
 
 for (const maxWorkingBytes of [8_388_608, 16_777_216])
   test(`JPEG XL artwork candidate and storage fallback agree in Node and Chromium, budget=${maxWorkingBytes}`, async ({
@@ -533,7 +524,9 @@ for (const depth of [8, 16] as const)
     test(`JPEG XL triangle alpha palettes preserve complete pixels across runtimes, depth=${depth}, budget=${maxWorkingBytes}`, async ({
       page,
     }) => {
-      const dimensions = maxWorkingBytes === 67_108_864 ? { width: 512, height: 512 } : undefined
+      // Preserve all four AC groups without serializing a million samples over Playwright.
+      const side = exhaustiveJpegXl ? 512 : 257
+      const dimensions = maxWorkingBytes === 67_108_864 ? { width: side, height: side } : undefined
       const expected = await verifyJpegXlAlphaEntropy(
         depth,
         true,
@@ -635,6 +628,7 @@ for (const depth of [8, 16] as const) {
 
 for (const format of ['rgb8', 'rgba8'] as const) {
   for (const background of ['pale', 'flat'] as const) {
+    if (!exhaustiveJpegXl && (format === 'rgb8') !== (background === 'pale')) continue
     test(`JPEG XL exact lossless ${background} patches agree in Node and Chromium for ${format}`, async ({
       page,
     }) => {
@@ -662,11 +656,11 @@ for (const depth of [8, 16] as const) {
       const expected = learnedResults[depth][width]
       await page.goto('/compatibility.html')
       const actual = await page.evaluate(
-        async ({ depth, width }) => {
+        async ({ depth, width, height }) => {
           const path = '/jpegxl-pipeline.js'
-          return (await import(path)).verifyLearnedLosslessFixture(depth, width)
+          return (await import(path)).verifyLearnedLosslessFixture(depth, width, height)
         },
-        { depth, width },
+        { depth, width, height: learnedHeight },
       )
       expect(actual).toEqual(expected)
     })

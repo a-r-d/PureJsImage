@@ -1,8 +1,4 @@
-import {
-  createFineAllocationPhoto,
-  fineAllocationWidth,
-  fineAllocationHeight,
-} from './helpers/jpegxl-fine-photo.ts'
+import { deepStrictEqual } from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { expect, it, vi } from 'vitest'
 import * as memory from '../src/codecs/jpegxl-encoder-memory.ts'
@@ -10,18 +6,24 @@ import { limitExceeded } from '../src/errors.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { establishedJpegXlCodec } from './helpers/jpegxl-established-encoder.ts'
+import {
+  createFineAllocationPhoto,
+  fineAllocationHeight,
+  fineAllocationWidth,
+} from './helpers/jpegxl-fine-photo.ts'
+import { exhaustiveJpegXl } from './helpers/jpegxl-parity.ts'
 
 // The complete original stream was independently reproduced in JXLENC-2231.
 // Inject only the optional nine-Q allocation; keep the original 32-MiB cap.
 // The established encoder owns this fallback; the public libjxl policy fits the cap.
 it('retains original JPEG XL bytes when optional fine quantizer scratch is unavailable', async () => {
-  const width = fineAllocationWidth,
-    height = fineAllocationHeight,
-    maxWorkingBytes = 33_554_432
-  const pixels = createFineAllocationPhoto()
+  const width = exhaustiveJpegXl ? fineAllocationWidth : 257,
+    height = exhaustiveJpegXl ? fineAllocationHeight : 65
+  const pixels = createFineAllocationPhoto(width, height)
   const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
   const inputHash = digest(pixels)
-  expect(inputHash).toBe('6b878fb9d6c885283a4f7a29cd576b66327a0cd653112736455cbd1842a22bbc')
+  if (exhaustiveJpegXl)
+    expect(inputHash).toBe('6b878fb9d6c885283a4f7a29cd576b66327a0cd653112736455cbd1842a22bbc')
   const originalAllocate = memory.allocateJpegXlArray
   let rejectedMenus = 0
   const rejectMenu: typeof originalAllocate = (owner, arrayType, length) => {
@@ -35,7 +37,8 @@ it('retains original JPEG XL bytes when optional fine quantizer scratch is unava
     return originalAllocate(owner, arrayType, length)
   }
   const allocation = vi.spyOn(memory, 'allocateJpegXlArray').mockImplementation(rejectMenu)
-  try {
+  const encode = async (maxWorkingBytes: number) => {
+    const before = rejectedMenus
     const sink = new Uint8ArraySink()
     const encoder = await establishedJpegXlCodec.createEncoder?.(sink, {
       width,
@@ -65,12 +68,8 @@ it('retains original JPEG XL bytes when optional fine quantizer scratch is unava
       data: pixels,
     })
     await encoder.finish()
-    expect(rejectedMenus).toBe(1)
+    expect(rejectedMenus - before).toBe(1)
     expect(digest(pixels)).toBe(inputHash)
-    const encoded = sink.toUint8Array()
-    // Expanded color DC saves 36,305 bytes; both grids match after the same scratch refusal.
-    expect(encoded.length).toBe(378055)
-    expect(digest(encoded)).toBe('597243d461eb35f541c04d6988ef744e785ad8d8196299e8d892c0549a98182f')
     if (
       !('managedLiveBytes' in encoder) ||
       !('managedLiveAllocations' in encoder) ||
@@ -80,6 +79,21 @@ it('retains original JPEG XL bytes when optional fine quantizer scratch is unava
     expect(encoder.managedLiveBytes).toBe(0)
     expect(encoder.managedLiveAllocations).toBe(0)
     expect(encoder.managedPeakBytes).toBeLessThanOrEqual(maxWorkingBytes)
+    return sink.toUint8Array()
+  }
+  try {
+    const encoded = await encode(33_554_432)
+    if (exhaustiveJpegXl) {
+      // Both independent grids match after the same scratch refusal.
+      expect(encoded.length).toBe(378055)
+      expect(digest(encoded)).toBe(
+        '597243d461eb35f541c04d6988ef744e785ad8d8196299e8d892c0549a98182f',
+      )
+    } else {
+      // Reducing the working limit should leave the fallback stream unchanged.
+      expect(encoded.length).toBeGreaterThan(0)
+      deepStrictEqual(await encode(2_097_152), encoded)
+    }
   } finally {
     allocation.mockRestore()
   }

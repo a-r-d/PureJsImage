@@ -3,7 +3,6 @@ import { createServer } from 'node:http'
 import { dirname, extname, relative, resolve } from 'node:path'
 import { build as buildAstro } from 'astro'
 import { build } from 'esbuild'
-import { buildBrowserBundles } from './browser-bundles.ts'
 import { GifWriter } from 'omggif'
 import { PNG } from 'pngjs'
 import { main10PqFixture } from '../benchmark/heif/compatibility/generated-fixtures.ts'
@@ -13,6 +12,7 @@ import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createImageLibrary } from '../src/index.ts'
 import { heifSequence } from '../tests/fixtures/heif-sequence.ts'
+import { buildBrowserBundles } from './browser-bundles.ts'
 import { geoShowcaseSourceAliases } from './geo-showcase-build.ts'
 import { geoShowcaseZarrResources } from './geo-showcase-fixtures.ts'
 import { buildJpegXlShowcase, writeJpegXlShowcaseAssets } from './jpegxl-showcase-assets.ts'
@@ -315,7 +315,8 @@ await copyFile(
   'benchmark/corpus/files/libtiff-rgb-3c-8b.tiff',
   resolve(scientificFixtureDirectory, 'ordinary.tiff'),
 )
-if (process.env.PUREJSIMAGE_BROWSER_SUITE === 'pipeline') {
+const suite = process.env.PUREJSIMAGE_BROWSER_SUITE
+if (suite === 'pipeline' || suite === 'jpegxl') {
   await buildBrowserBundles(outputDirectory, {
     'jpegxl-pipeline': benchmarkEntries['jpegxl-pipeline'],
   })

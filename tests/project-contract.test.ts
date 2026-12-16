@@ -124,12 +124,14 @@ describe('package contract', () => {
 
   it('keeps each browser test file in exactly one CI suite', () => {
     const suites = ['compatibility', 'pipeline', 'photos'].map(browserFiles)
+    const compact = ['compatibility', 'jpegxl'].map(browserFiles)
     const full = browserFiles()
     for (const file of globSync('browser-tests/**/*.pw.ts')) {
       const selected = ({ testMatch, testIgnore }: typeof full) =>
         testMatch.some((pattern) => matchesGlob(file, pattern)) &&
         !testIgnore.some((pattern) => matchesGlob(file, pattern))
       expect(suites.filter(selected), file).toHaveLength(selected(full) ? 1 : 0)
+      expect(compact.filter(selected), file).toHaveLength(selected(full) ? 1 : 0)
     }
     expect(() => browserFiles('missing')).toThrow('Unknown browser suite')
   })

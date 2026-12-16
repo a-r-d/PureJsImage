@@ -5,7 +5,7 @@ import {
   verifyLargeJpegXlDcAllocationRecovery,
 } from './helpers/jpegxl-dc-model.ts'
 import { establishedJpegXlCodec } from './helpers/jpegxl-established-encoder.ts'
-import { dcResults } from './helpers/jpegxl-parity.ts'
+import { dcResults, exhaustiveJpegXl } from './helpers/jpegxl-parity.ts'
 
 it('keeps the shared opaque path usable when every optional sharpness-map allocation fails', async () => {
   const result = await verifyLargeJpegXlDcAllocationRecovery(4, 33, 65)
@@ -18,38 +18,68 @@ it('keeps the shared opaque path usable when every optional sharpness-map alloca
   expect(result.ownedAllocations).toBe(0)
 })
 
-it('recovers large opaque images after optional filter-map allocation failure', async () => {
-  const result = await verifyLargeJpegXlDcAllocationRecovery()
-  expect(result).toEqual(dcResults.recovery)
-  expect(result.meanColorError).toBeLessThan(2.43)
-  expect(result.ownedPeak).toBeLessThanOrEqual(67_108_864)
-}, 120_000)
+// Cross a partial 256-pixel group edge even on the short run. The full matrix
+// checks the independent references and working limits above four megapixels.
+if (exhaustiveJpegXl) {
+  it('recovers large opaque images after optional filter-map allocation failure', async () => {
+    const result = await verifyLargeJpegXlDcAllocationRecovery()
+    expect(result).toEqual(dcResults.recovery)
+    expect(result.meanColorError).toBeLessThan(2.43)
+    expect(result.ownedPeak).toBeLessThanOrEqual(67_108_864)
+  }, 120_000)
 
-it('preserves opaque gradient precision above four megapixels within its working budget', async () => {
-  // The public encoder uses the libjxl policy here; keep the established DC precision under test.
-  const result = await verifyJpegXlDcModel(67_108_864, 2049, 2048, 4, establishedJpegXlCodec)
-  expect(result).toEqual(dcResults.large)
-  expect(result.meanColorError).toBeLessThan(2.35)
-  expect(result.ownedPeak).toBeLessThanOrEqual(67_108_864)
-  // The public libjxl-policy stream stays within the working budget. Its distance follows
-  // libjxl, so distance 4 encodes at internal distance 4.76 with slightly more error.
-  expect((await verifyJpegXlDcModel(67_108_864, 2049, 2048)).meanColorError).toBeLessThan(2.4)
-}, 420_000)
+  it('preserves opaque gradient precision above four megapixels within its working budget', async () => {
+    // The public encoder uses the libjxl policy here; keep the established DC precision under test.
+    const result = await verifyJpegXlDcModel(67_108_864, 2049, 2048, 4, establishedJpegXlCodec)
+    expect(result).toEqual(dcResults.large)
+    expect(result.meanColorError).toBeLessThan(2.35)
+    expect(result.ownedPeak).toBeLessThanOrEqual(67_108_864)
+    // The public libjxl-policy stream stays within the working budget. Its distance follows
+    // libjxl, so distance 4 encodes at internal distance 4.76 with slightly more error.
+    expect((await verifyJpegXlDcModel(67_108_864, 2049, 2048)).meanColorError).toBeLessThan(2.4)
+  }, 420_000)
 
-it('preserves fine-quality opaque gradients within the original working budget', async () => {
-  // The public encoder uses the libjxl policy here; keep the established fine policy under test.
-  const result = await verifyJpegXlDcModel(67_108_864, 2049, 2048, 0.54, establishedJpegXlCodec)
-  expect(result).toEqual(dcResults.fine)
-  expect(result.meanColorError).toBeLessThan(1.6)
-  expect(result.ownedPeak).toBeLessThanOrEqual(67_108_864)
-}, 420_000)
+  it('preserves fine-quality opaque gradients within the original working budget', async () => {
+    // The public encoder uses the libjxl policy here; keep the established fine policy under test.
+    const result = await verifyJpegXlDcModel(67_108_864, 2049, 2048, 0.54, establishedJpegXlCodec)
+    expect(result).toEqual(dcResults.fine)
+    expect(result.meanColorError).toBeLessThan(1.6)
+    expect(result.ownedPeak).toBeLessThanOrEqual(67_108_864)
+  }, 420_000)
 
-it('returns the preceding fine-quality stream after optional rate-map allocation failure', async () => {
-  const result = await verifyLargeJpegXlDcAllocationRecovery(0.54)
-  expect(result).toEqual(dcResults.fineRecovery)
-  expect(result.meanColorError).toBeLessThan(1.6)
-  expect(result.ownedPeak).toBeLessThanOrEqual(67_108_864)
-}, 120_000)
+  it('returns the preceding fine-quality stream after optional rate-map allocation failure', async () => {
+    const result = await verifyLargeJpegXlDcAllocationRecovery(0.54)
+    expect(result).toEqual(dcResults.fineRecovery)
+    expect(result.meanColorError).toBeLessThan(1.6)
+    expect(result.ownedPeak).toBeLessThanOrEqual(67_108_864)
+  }, 120_000)
+} else {
+  it('preserves opaque gradient precision across groups with and without the filter map', async () => {
+    const filtered = await verifyJpegXlDcModel(16_777_216, 257, 129, 4, establishedJpegXlCodec)
+    expect(filtered.meanColorError).toBeLessThan(2.35)
+    expect(filtered.alphaError).toBe(0)
+    const recovery = await verifyLargeJpegXlDcAllocationRecovery(4, 257, 129)
+    expect(recovery.rejectedAllocations).toBeGreaterThan(0)
+    expect(recovery.alphaError).toBe(0)
+    expect(recovery.meanColorError).toBeLessThan(2.43)
+    expect(recovery.ownedLive).toBe(0)
+    expect(recovery.ownedAllocations).toBe(0)
+    const ordinary = await verifyJpegXlDcModel(16_777_216, 257, 129)
+    expect(ordinary.alphaError).toBe(0)
+    expect(ordinary.meanColorError).toBeLessThan(2.4)
+  })
+
+  it('keeps fine-quality gradient pixels identical after rate-map allocation failure', async () => {
+    const original = await verifyJpegXlDcModel(16_777_216, 257, 129, 0.54, establishedJpegXlCodec)
+    const recovery = await verifyLargeJpegXlDcAllocationRecovery(0.54, 257, 129)
+    expect(recovery.rejectedAllocations).toBeGreaterThan(0)
+    expect(recovery.decodedChecksum).toBe(original.decodedChecksum)
+    expect(recovery.alphaError).toBe(0)
+    expect(recovery.meanColorError).toBeLessThan(1.6)
+    expect(recovery.ownedLive).toBe(0)
+    expect(recovery.ownedAllocations).toBe(0)
+  })
+}
 
 it('encodes textured gradients with learned DC models and the photo filter', async () => {
   // The public encoder uses the libjxl policy here; keep the established photo filter under test.

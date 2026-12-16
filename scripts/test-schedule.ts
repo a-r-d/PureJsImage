@@ -2,7 +2,13 @@ import durations from './test-durations.json' with { type: 'json' }
 
 // Timing hints only. Vitest discovery determines membership, even for untimed files.
 const history: Readonly<Record<string, number>> = durations
-export const duration = (path: string) => history[path] ?? 0
+// Keep the long photo and memory searches at the front of the full-size shards.
+export const durationKey = (
+  path: string,
+  exhaustive = process.env.PUREJSIMAGE_JPEGXL_EXHAUSTIVE === '1',
+) => (exhaustive && path.startsWith('tests/jpegxl') ? `exhaustive:${path}` : path)
+
+export const duration = (path: string) => history[durationKey(path)] ?? history[path] ?? 0
 
 export const slowShardCount = 2
 export const shardWorkers = 3
