@@ -12,7 +12,7 @@ import { engine as pureJsImageWasmEngine } from '../benchmark/engines/purejsimag
 import { engine as sharpEngine } from '../benchmark/engines/sharp.ts'
 import { engine as sharpSingleThreadEngine } from '../benchmark/engines/sharp-single-thread.ts'
 import { createQualityReference, measureQualityPsnr } from '../benchmark/lib/quality.ts'
-import { summarizeSamples } from '../benchmark/lib/results.ts'
+import { performanceHeadlineEligible, summarizeSamples } from '../benchmark/lib/results.ts'
 import { validateExecution } from '../benchmark/lib/validate-output.ts'
 import type { PipelineWorkflow } from '../benchmark/types.ts'
 import { workflowsForProfile } from '../benchmark/workflows.ts'
@@ -32,6 +32,17 @@ const webCodecWorkflow = (id: string): PipelineWorkflow => {
 }
 
 describe('competitor benchmark classification', () => {
+  it('keeps publishable but noisy timings out of performance headlines', () => {
+    const report = {
+      eligibleForDocumentationHeadlines: true,
+      eligibleForPerformanceHeadline: false,
+    }
+    expect(performanceHeadlineEligible(report, 'scientific-readers-scaling', true)).toBe(false)
+    expect(performanceHeadlineEligible(report, 'web-codecs', true)).toBe(false)
+    expect(performanceHeadlineEligible({}, 'web-codecs', true)).toBe(true)
+    expect(performanceHeadlineEligible({}, 'web-codecs', false)).toBe(false)
+  })
+
   it('marks Sharp HEIC unsupported exactly when the installed build cannot decode the pixels', async () => {
     const heic = competitorWorkflow('heif-iphone-resize-jpeg')
     const input = readFileSync('benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic')
