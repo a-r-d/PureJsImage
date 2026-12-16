@@ -191,7 +191,7 @@ All formats below have a TypeScript implementation. WASM is optional and covers 
 
 | Format | Read | Write | Optional WASM | What’s supported |
 | --- | --- | --- | --- | --- |
-| [HEIF / HEIC (experimental)](docs/codecs/heif-codec-support.md) | Experimental | No | No | Opt-in stills, thumbnails and selected HEVC sequences. Patent notice below. |
+| [HEIF / HEIC (experimental)](docs/codecs/heif-codec-support.md) | Yes | No | No | Opt-in stills, thumbnails and selected HEVC sequences. Patent notice below. |
 
 Read and write support covers the cases listed for each format. Experimental codecs need a separate import and are excluded from `allCodecs`.
 

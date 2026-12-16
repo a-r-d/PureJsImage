@@ -2657,7 +2657,7 @@
       "name": "AVIF",
       "supportFile": "docs/codecs/avif-codec-support.md",
       "packageFormat": "avif",
-      "readmeAvailabilityOnly": true,
+      "readmeAvailabilityLabel": "YES",
       "wasmSummary": "Eligible 8-bit monochrome, 4:2:0 and 4:4:4 stills decode in superblock rows across one or more tiles. Separate 8-bit and 10-bit alpha items decode alongside eligible color items and merge in straight or premultiplied form. Ordinary image grids stream eligible color and alpha cells. Filtered 10-bit 4:2:0 stills support deblocking, CDEF and Wiener restoration up to 2048 pixels wide. Filtered 10-bit 4:4:4 stills of that width support self-guided restoration. High-depth acceleration requires screen content tools to be disabled.",
       "readmeSummary": "Reads 8/10/12-bit stills, spatial layers and supported animations. Writes stills, grids and animations. Use purejsimage/hdr for PQ and HLG output.",
       "read": {
@@ -3582,6 +3582,7 @@
       "name": "HEIF / HEIC (experimental)",
       "supportFile": "docs/codecs/heif-codec-support.md",
       "packageFormat": "heif",
+      "readmeAvailabilityLabel": "Yes",
       "readmeSummary": "Opt-in stills, thumbnails and selected HEVC sequences. Patent notice below.",
       "experimental": true,
       "read": {
@@ -4233,7 +4234,7 @@
       "name": "JPEG XL",
       "supportFile": "docs/codecs/jpegxl-codec-support.md",
       "packageFormat": "jpegxl",
-      "readmeAvailabilityOnly": true,
+      "readmeAvailabilityLabel": "YES",
       "readmeSummary": "Lossless and lossy stills, exact JPEG recovery, native precision and HDR gain maps. Separate animation APIs with experimental lossy writing.",
       "read": {
         "status": "supported",

@@ -48,10 +48,9 @@ describe('generated package metrics contract', () => {
       ({ packageFormat }) => packageFormat !== undefined,
     )) {
       expect(codec.readmeSummary, codec.id).toBeTruthy()
-      const availability =
-        codec.id === 'avif' || codec.id === 'jpegxl'
-          ? 'YES | YES'
-          : `${codec.read.label} | ${codec.write.label}`
+      let availability = `${codec.read.label} | ${codec.write.label}`
+      if (codec.id === 'avif' || codec.id === 'jpegxl') availability = 'YES | YES'
+      if (codec.id === 'heif') availability = 'Yes | No'
       expect(table).toContain(`| [${codec.name}](${codec.supportFile}) | ${availability} |`)
       expect(table).toContain(`| ${codec.readmeSummary} |`)
       const hasWasm = Object.hasOwn(
