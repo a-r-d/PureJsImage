@@ -1,5 +1,6 @@
 import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
+import { canvasBackground } from './canvas-color.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
 import { type PixelBlock, type PixelFormat, pixelStorage } from './pixel.ts'
@@ -93,15 +94,6 @@ const writeSample = (data: Uint8Array, offset: number, value: number, maximum: n
   }
 }
 
-const background = (value: `#${string}`, maximum: number): readonly [number, number, number] => {
-  const scale = maximum / 255
-  return [
-    Number.parseInt(value.slice(1, 3), 16) * scale,
-    Number.parseInt(value.slice(3, 5), 16) * scale,
-    Number.parseInt(value.slice(5, 7), 16) * scale,
-  ]
-}
-
 export const convertedPixelColorSemantics = (
   semantics: PixelColorSemantics | undefined,
   outputFormat: PixelFormat,
@@ -126,6 +118,7 @@ export const convertPixelBlocks = async function* (
   abort: Readonly<AbortOptions> = {},
   sampleBitDepths?: readonly number[],
   byteAlpha = false,
+  canvasColor?: PixelColorSemantics,
 ): AsyncGenerator<PixelBlock> {
   validateConvertPixelFormatOptions(options)
   if (!isConvertiblePixelFormat(inputFormat)) {
@@ -166,7 +159,9 @@ export const convertPixelBlocks = async function* (
   const range = options.range
   const backgroundValues =
     options.alphaRemoval?.mode === 'background'
-      ? background(options.alphaRemoval.background, outputMaximum)
+      ? canvasBackground(options.alphaRemoval.background, canvasColor, outputMaximum !== 255).map(
+          (v) => v * (outputMaximum / 255),
+        )
       : undefined
 
   for await (const block of blocks) {

@@ -11,7 +11,7 @@ import {
 } from './pipeline.ts'
 import { type PixelFormat, pixelStorage } from './pixel.ts'
 import type { RawPixels } from './raw-output.ts'
-import { snapshot } from './rgba-rows.ts'
+import { overlayReader, snapshot } from './rgba-rows.ts'
 
 export type PorterDuff =
   | 'clear'
@@ -133,7 +133,7 @@ function rawPlan(
       ].includes(operation))
   )
     throw invalidInput('Invalid layer operation or conflicting blend')
-  const { bytes, w, h, channels, pitch } = pixels
+  const { w, h, channels, pitch } = pixels
   const mix = blend ?? blendRow
   return {
     type: 'composite',
@@ -141,11 +141,12 @@ function rawPlan(
       if (operation && format !== 'rgba8')
         throw unsupportedOperation('Porter-Duff operations require straight rgba8')
     },
-    render(width, height, _limits, format) {
+    render(width, height, _limits, format, color) {
       const { left, top, x0, x1, y0, y1 } = compositeBounds(placement, width, height, w, h)
       if (!tile && !operation && (x1 <= x0 || y1 <= y0 || !opacity)) return undefined
       const count = pixelStorage(format).channels
       const stride = width * count
+      const read = overlayReader(pixels, color)
       const repeat = tile ? new Uint8Array(width * channels) : undefined
       const first = ((-left % w) + w) % w
       const full = !!operation || tile
@@ -155,18 +156,13 @@ function rawPlan(
         filter(_rows, center, { data }, offset, y) {
           data.set(center.data.subarray(0, stride), offset)
           const dy = tile ? (((y - (top % h)) % h) + h) % h : y - top
+          const bytes = dy >= 0 && dy < h ? read(dy * pitch) : pixels.bytes
           if (repeat) {
-            const start = dy * pitch + first * channels
+            const start = first * channels
             const n = Math.min(repeat.length, pitch - first * channels)
             repeat.set(bytes.subarray(start, start + n))
             if (n < repeat.length)
-              repeat.set(
-                bytes.subarray(
-                  dy * pitch,
-                  dy * pitch + Math.min(first * channels, repeat.length - n),
-                ),
-                n,
-              )
+              repeat.set(bytes.subarray(0, Math.min(first * channels, repeat.length - n)), n)
             for (let i = pitch; i < repeat.length; i *= 2)
               repeat.copyWithin(i, 0, Math.min(i, repeat.length - i))
           }
@@ -176,12 +172,12 @@ function rawPlan(
                 ? x * channels
                 : y < y0 || y >= y1 || x < x0 || x >= x1
                   ? -1
-                  : dy * pitch + (x - left) * channels
+                  : (x - left) * channels
               compositePixel(data, offset + x * 4, repeat ?? bytes, s, channels, opacity, operation)
             }
           } else if (repeat) mix(data, offset, repeat, opacity, count, channels)
           else if (y >= y0 && y < y1) {
-            const start = dy * pitch + (x0 - left) * channels
+            const start = (x0 - left) * channels
             mix(
               data,
               offset + x0 * count,
@@ -225,12 +221,12 @@ export function layers(items: readonly Layer[]): CompositeLayer {
         checkFormat(format) {
           for (const layer of prepared) layer.checkFormat?.(format)
         },
-        render(width, height, limits, format) {
+        render(width, height, limits, format, color) {
           const plans: RowFilterPlan[] = []
           let top = height,
             bottom = 0
           for (const layer of prepared) {
-            const plan = layer.render(width, height, limits, format)
+            const plan = layer.render(width, height, limits, format, color)
             if (!plan) continue
             if (plan.radius)
               throw unsupportedOperation('Apply neighborhood effects separately from a layer stack')

@@ -45,6 +45,7 @@ import {
   readExactly,
   sourceSessionEnd,
   sourceSessionStart,
+  stableSourceBuffers,
 } from '../source.ts'
 import { tiffCompressionCapability, tiffCompressionName } from '../tiff/compressions.ts'
 import type {
@@ -3056,6 +3057,8 @@ const isSessionManagedSource = (source: ImageSource): source is SessionManagedSo
 class TiffEncodedCacheSource implements ImageSource {
   readonly size: number
   readonly #source: ImageSource
+  readonly #memory: boolean
+  readonly #stable: boolean
   readonly #entries: { offset: number; data: Uint8Array; lastUsed: number }[] = []
   #access = 0
   #residentBytes = 0
@@ -3065,6 +3068,8 @@ class TiffEncodedCacheSource implements ImageSource {
   constructor(source: ImageSource) {
     this.#source = source
     this.size = source.size
+    this.#memory = source instanceof MemorySource && source.read === MemorySource.prototype.read
+    this.#stable = stableSourceBuffers in source && source[stableSourceBuffers] === true
   }
 
   [imageSourceIdentity](): ReturnType<typeof inheritImageSourceIdentity> {
@@ -3098,6 +3103,21 @@ class TiffEncodedCacheSource implements ImageSource {
       entries: this.#entries.length,
       residentBytes: this.#residentBytes,
     })
+  }
+
+  get needsStripCopy(): boolean {
+    return !this.#memory && !this.#stable
+  }
+
+  async copyStrip(
+    offset: number,
+    target: Uint8Array,
+    options: Readonly<ImageSourceReadOptions>,
+  ): Promise<void> {
+    const bytes =
+      this.#cached(offset, target.length) ??
+      (await readExactly(this.#source, offset, target.length, options))
+    target.set(bytes)
   }
 
   #store(offset: number, data: Uint8Array): void {
@@ -3157,13 +3177,19 @@ class TiffEncodedCacheSource implements ImageSource {
         spanEnd = nextEnd
         last += 1
       }
-      // Copy only the requested segments before the next read invalidates the span.
       const span = await readExactly(this.#source, spanStart, spanEnd - spanStart, options)
       for (let spanIndex = index; spanIndex <= last; spanIndex += 1) {
         const item = pending[spanIndex]
-        if (item === undefined) continue
+        if (item === undefined || item.length > tiffEncodedCacheMaxBytes) continue
         const start = item.offset - spanStart
-        this.#store(item.offset, Uint8Array.from(span.subarray(start, start + item.length)))
+        // MemorySource already holds the entire input. For other stable reads, only
+        // keep exact buffers so a small tile cannot pin a large read-ahead page.
+        const borrow = this.#memory || (this.#stable && span.buffer.byteLength === item.length)
+        const segment =
+          borrow && span.buffer instanceof ArrayBuffer
+            ? new Uint8Array(span.buffer, span.byteOffset + start, item.length)
+            : Uint8Array.from(span.subarray(start, start + item.length))
+        this.#store(item.offset, segment)
       }
       index = last + 1
     }
@@ -3307,7 +3333,7 @@ const decodeSegment = async (
     }
     // Copy only when a later in-place step (fill-order reversal or predictor)
     // would mutate the cached encoded bytes. Conversion reads planes without
-    // writing to them, so the cache-owned buffer can be used directly.
+    // writing to them, so the cached view can be used directly.
     decoded =
       description.fillOrder === 2 || description.predictor === 2 || description.predictor === 3
         ? Uint8Array.from(encoded)
@@ -4499,6 +4525,14 @@ class TiffDecoder implements ImageDecoder {
         ? 4
         : 12
       : 0
+    const directRgb16 =
+      !rawNumeric &&
+      this.pixelFormat === 'rgb16' &&
+      this.#description.planarConfiguration === 1 &&
+      this.#description.photometric === photometricRgb &&
+      this.#description.bitsPerSample.length === 3 &&
+      this.#description.bitsPerSample.every((bits) => bits === 16)
+    const directBytes = directRgb16 ? 6 : directLogLuvBytesPerPixel || directChunkyChannels
     const directPackedRgb16Bits =
       this.pixelFormat === 'rgb16' &&
       this.#description.planarConfiguration === 1 &&
@@ -4531,6 +4565,22 @@ class TiffDecoder implements ImageDecoder {
     // below writes every output byte. A new 384 KB block per 32 rows made a 4000x3000 RGB
     // resize touch 36 MB of fresh pages whenever malloc had returned earlier blocks to the system.
     let recycledOutput: Uint8Array | undefined
+    // Early strips of a long sequential scan would be evicted before the end.
+    // Copy them into one private buffer and keep normal caching for the tail.
+    const stripBytes =
+      this.#source.needsStripCopy &&
+      !this.#description.tiled &&
+      this.#description.planarConfiguration === 1 &&
+      this.#description.compression === compressionNone &&
+      this.#description.fillOrder === 1 &&
+      this.#description.predictor === 1
+        ? chunkySegmentBytes(
+            this.#description,
+            this.#description.rowBytes[0] ?? 0,
+            this.#description.segmentHeight,
+          )
+        : 0
+    let strip: Uint8Array | undefined
 
     for (let segmentRow = firstSegmentRow; segmentRow <= lastSegmentRow; segmentRow += 1) {
       throwIfAborted(request.signal)
@@ -4566,14 +4616,21 @@ class TiffDecoder implements ImageDecoder {
         BigInt(region.width) * BigInt(largestRows) * BigInt(outputBytesPerPixel),
         'TIFF display decode',
       )
-      await prefetchEncodedRow(
-        this.#source,
-        this.#description,
-        segmentRow,
-        firstSegmentColumn,
-        lastSegmentColumn,
-        readOptions,
-      )
+      const copyStrip =
+        (lastSegmentRow - segmentRow) * stripBytes > tiffEncodedCacheMaxBytes &&
+        stripBytes <= this.#limits.maxEncodedSegmentBytes &&
+        stripBytes === this.#description.segments.byteCount(segmentRow)
+      if (!copyStrip) {
+        strip = undefined
+        await prefetchEncodedRow(
+          this.#source,
+          this.#description,
+          segmentRow,
+          firstSegmentColumn,
+          lastSegmentColumn,
+          readOptions,
+        )
+      }
       const decodedSegments: Uint8Array[][] = []
       for (
         let segmentColumn = firstSegmentColumn;
@@ -4582,7 +4639,15 @@ class TiffDecoder implements ImageDecoder {
       ) {
         const logicalSegment = segmentRow * this.#description.segmentsAcross + segmentColumn
         const planes: Uint8Array[] = []
-        if (this.#description.compression === compressionWebp) {
+        if (copyStrip) {
+          strip ??= new Uint8Array(stripBytes)
+          await this.#source.copyStrip(
+            this.#description.segments.offset(segmentRow),
+            strip,
+            readOptions,
+          )
+          planes.push(strip)
+        } else if (this.#description.compression === compressionWebp) {
           planes.push(
             await decodeWebpSegment(
               this.#source,
@@ -4682,33 +4747,22 @@ class TiffDecoder implements ImageDecoder {
           const copyWidth = copyEnd - copyStart
           const localStartX = copyStart - segmentX
           const outputStartX = copyStart - region.x
-          if (directLogLuvBytesPerPixel > 0) {
-            const plane = planes[0]
-            if (!plane) throw truncatedInput('TIFF LogLuv segment is missing')
-            const sourceRowBytes = this.#description.segmentWidth * directLogLuvBytesPerPixel
-            const copyBytes = copyWidth * directLogLuvBytesPerPixel
-            for (let localY = 0; localY < rows; localY += 1) {
-              const rowWithinSegment = imageY + localY - segmentY
-              const sourceStart =
-                rowWithinSegment * sourceRowBytes + localStartX * directLogLuvBytesPerPixel
-              const targetStart =
-                localY * region.width * outputBytesPerPixel + outputStartX * outputBytesPerPixel
-              output.set(plane.subarray(sourceStart, sourceStart + copyBytes), targetStart)
-            }
-            continue
-          }
-          if (directChunkyChannels > 0) {
+          if (directBytes > 0) {
             const plane = planes[0]
             if (!plane) throw truncatedInput('TIFF chunky segment is missing')
-            const sourceRowBytes = this.#description.segmentWidth * directChunkyChannels
-            const copyBytes = copyWidth * directChunkyChannels
+            const sourceRowBytes = this.#description.segmentWidth * directBytes
+            const copyBytes = copyWidth * directBytes
             for (let localY = 0; localY < rows; localY += 1) {
               const rowWithinSegment = imageY + localY - segmentY
-              const sourceStart =
-                rowWithinSegment * sourceRowBytes + localStartX * directChunkyChannels
+              const sourceStart = rowWithinSegment * sourceRowBytes + localStartX * directBytes
               const targetStart =
                 localY * region.width * outputBytesPerPixel + outputStartX * outputBytesPerPixel
-              output.set(plane.subarray(sourceStart, sourceStart + copyBytes), targetStart)
+              if (directRgb16 && this.#description.littleEndian) {
+                for (let i = 0; i < copyBytes; i += 2) {
+                  output[targetStart + i] = plane[sourceStart + i + 1] ?? 0
+                  output[targetStart + i + 1] = plane[sourceStart + i] ?? 0
+                }
+              } else output.set(plane.subarray(sourceStart, sourceStart + copyBytes), targetStart)
             }
             continue
           }

@@ -1,5 +1,6 @@
 import type { CompositeBlend } from './blend.ts'
 import type { ImageCodec, ImageMetadata } from './codec.ts'
+import type { PixelColorSemantics } from './color.ts'
 import type { ConvertPixelFormatOptions } from './convert.ts'
 import { validateConvertPixelFormatOptions } from './convert.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
@@ -92,6 +93,7 @@ export type RowRenderer = (
   height: number,
   limits: ImageLimits,
   format: PixelFormat,
+  color?: PixelColorSemantics,
 ) => RowFilterPlan | undefined
 
 export const filterTypes = [
@@ -440,6 +442,7 @@ export interface ImageWarp {
     width: number,
     height: number,
     format: PixelFormat,
+    color?: PixelColorSemantics,
   ): {
     readonly memoryClass: 'streaming-rows' | 'temporary-storage'
     apply(
@@ -560,16 +563,7 @@ const positiveDimension = (name: string, value: number | undefined): void => {
   }
 }
 
-export const parseBackground = (
-  background: ResizeOptions['background'],
-): readonly [number, number, number, number] => {
-  if (background === undefined || background === 'transparent') return [0, 0, 0, 0]
-  const red = Number.parseInt(background.slice(1, 3), 16)
-  const green = Number.parseInt(background.slice(3, 5), 16)
-  const blue = Number.parseInt(background.slice(5, 7), 16)
-  const alpha = background.length === 9 ? Number.parseInt(background.slice(7, 9), 16) : 255
-  return [red, green, blue, alpha]
-}
+export { parseBackground } from './canvas-color.ts'
 
 export function validBackground(background: unknown): asserts background is Background | undefined {
   if (background === undefined || background === 'transparent') return

@@ -9,7 +9,7 @@ import {
 } from '../../codecs/jpeg.ts'
 import type { JpegCoefficientRenderImage, JpegIccChunk } from '../../codecs/jpeg-baseline.ts'
 import { readUint16 } from '../../codecs/jpeg-codestream.ts'
-import { type DecodeScalePlan, plannedDecodeScale } from '../../decode-scale.ts'
+import { type DecodeScalePlan, plannedDecodeScale, subsampling } from '../../decode-scale.ts'
 import { invalidInput } from '../../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../../limits.ts'
 import type { PixelBlock, PixelFormat } from '../../pixel.ts'
@@ -570,7 +570,13 @@ const readProgressiveCoefficients = async (
         if (!layout) return undefined
         session = await acquire()
         if (!session) return undefined
-        const scale = options[plannedDecodeScale]?.(layout.width, layout.height) ?? 1
+        const scale =
+          options[plannedDecodeScale]?.(
+            layout.width,
+            layout.height,
+            false,
+            subsampling(layout.specs),
+          ) ?? 1
         frame = allocateProgressiveFrame(layout, 8 / scale)
       } else if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4) {
         return undefined
@@ -961,11 +967,11 @@ const createDecoderPool = (
         }
 
         const window = new Uint8Array(memoryExport.buffer, inputOffset, capacity)
-        // The established full-resolution path issues one source read. Keep its
-        // compressed view in JS and transfer only the current window to WASM.
+        // Only a whole, full-resolution image uses a single source read. Crops
+        // can stop early and use the reference decoder's bounded input windows.
         const sourceStart = readOffset
         const sourceBytes =
-          !entropy?.data && scaleDenominator === 1 && entropy?.source
+          !cropped && !entropy?.data && scaleDenominator === 1 && entropy?.source
             ? await readExactly(entropy.source, sourceStart, inputLength - sourceStart)
             : undefined
         let valid = 0
@@ -1081,20 +1087,19 @@ const shouldAccelerate = (
 ): boolean => {
   const { jpeg, region, scaleDenominator } = request
   const inputBytes = jpeg.data?.byteLength ?? jpeg.source?.size
+  const cropped =
+    region.width !== Math.ceil(jpeg.width / scaleDenominator) ||
+    region.height !== Math.ceil(jpeg.height / scaleDenominator)
   if (
     scaleDenominator === 8 ||
-    ((region.width !== Math.ceil(jpeg.width / scaleDenominator) ||
-      region.height !== Math.ceil(jpeg.height / scaleDenominator)) &&
-      (scaleDenominator === 1 ||
-        jpeg.maximumHorizontalSampling !== 1 ||
-        jpeg.maximumVerticalSampling !== 1)) ||
+    (cropped && (jpeg.maximumHorizontalSampling !== 1 || jpeg.maximumVerticalSampling !== 1)) ||
     jpeg.width * jpeg.height < minimumPixels ||
     inputBytes === undefined ||
     inputBytes > maximumInputBytes ||
     jpeg.colorTransform !== 'ycbcr' ||
     jpeg.components.length !== components ||
     (jpeg.iccTransform !== undefined &&
-      (scaleDenominator === 1 || jpeg.iccTransform.kind !== 'rgb'))
+      ((!cropped && scaleDenominator === 1) || jpeg.iccTransform.kind !== 'rgb'))
   ) {
     return false
   }

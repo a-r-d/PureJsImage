@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { sortJpegXlModularTrainingKeys } from '../src/codecs/jpegxl-modular-sort.ts'
+import { learnJpegXlModularTree } from '../src/codecs/jpegxl-modular-tree.ts'
 
 describe('JPEG XL exact training-key order', () => {
+  it('rejects a 33/31 split even with no penalty for growing the tree', () => {
+    // At 64 samples only a 32/32 split is legal. This block would prefer
+    // putting 33 on the left if the search included one extra boundary.
+    const pixels = Int32Array.from({ length: 64 }, (_, i) => (133 * i + 13 * i * i) % 251)
+    const residuals = Uint32Array.from(pixels, (value) => 2 * value)
+    const trained = learnJpegXlModularTree([pixels], [8], [0], residuals, undefined, 64, 0)
+    expect(trained?.leaves).toBe(1)
+  })
+
   for (const count of [7, 257, 4096, 65536])
     it(`matches numeric order with signed features, ties and ${count} samples`, () => {
       const keys = new Float64Array(count)

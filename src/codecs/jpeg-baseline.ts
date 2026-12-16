@@ -1,4 +1,9 @@
-import type { JpegFrameCheck } from '../decode-scale.ts'
+import {
+  type DecodeScalePlan,
+  type JpegFrameCheck,
+  type plannedDecodeScale,
+  subsampling,
+} from '../decode-scale.ts'
 import {
   ImageError,
   invalidInput,
@@ -1042,7 +1047,7 @@ const decodeBlock = (
   component: FrameComponent,
   predictor: number,
   coefficients: Int32Array,
-): boolean => {
+): number => {
   coefficients.fill(0)
   const dcLength = decodeHuffman(reader, component.dcTable)
   if (dcLength > 16) throw invalidInput('JPEG DC coefficient is invalid')
@@ -1065,7 +1070,7 @@ const decodeBlock = (
       packed === 0 ? reader.receiveAndExtend(length) : packed >> 12
     index += 1
   }
-  return index === 1
+  return index
 }
 
 const lastZigZagForScale = (scaleDenominator: JpegScaleDenominator): number => {
@@ -1137,14 +1142,15 @@ const skipRemainingAc = (reader: JpegBitReader, table: HuffmanTable, startIndex:
   }
 }
 
-// Only a full-resolution block ending immediately after DC can use the constant 8×8 fill.
+// Return the end of the zigzag scan for the full-size IDCT. Reduced transforms
+// already have their own kernels and must not dispatch to the 8x8 shortcuts.
 const decodeBlockLimited = (
   reader: JpegBitReader,
   component: FrameComponent,
   predictor: number,
   coefficients: Int32Array,
   lastZigZag: number,
-): boolean => {
+): number => {
   if (lastZigZag >= 63) return decodeBlock(reader, component, predictor, coefficients)
   clearReducedCoefficients(coefficients, lastZigZag)
   const dcLength = decodeHuffman(reader, component.dcTable)
@@ -1153,7 +1159,7 @@ const decodeBlockLimited = (
   coefficients[0] = nextPredictor
   if (lastZigZag === 0) {
     skipRemainingAc(reader, component.acTable, 1)
-    return false
+    return 64
   }
   const acTable = component.acTable
   let index = 1
@@ -1185,7 +1191,7 @@ const decodeBlockLimited = (
       break
     }
   }
-  return false
+  return 64
 }
 
 // Clip before conversion so even unusually large coefficients stay in byte range.
@@ -1215,6 +1221,47 @@ const fillDcBlock = (
     output[offset + 5] = sample
     output[offset + 6] = sample
     output[offset + 7] = sample
+  }
+}
+
+// The first ten zigzag positions occupy 4, 3, 2 and 1 entries in the first
+// four rows. Keep the full eight output samples per axis and the same order
+// of additions as inverseDct, skipping only coefficients known to be zero.
+const inverseDctLowFrequencies = (
+  c: Int32Array,
+  q: Int32Array,
+  output: Uint8Array,
+  stride: number,
+  blockX: number,
+  blockY: number,
+): void => {
+  const start = blockY * 8 * stride + blockX * 8
+  const dc = idctBasis[0] ?? 0
+  const c00 = (c[0] ?? 0) * (q[0] ?? 0) * dc
+  const c01 = (c[1] ?? 0) * (q[1] ?? 0)
+  const c02 = (c[2] ?? 0) * (q[2] ?? 0)
+  const c03 = (c[3] ?? 0) * (q[3] ?? 0)
+  const c10 = (c[8] ?? 0) * (q[8] ?? 0) * dc
+  const c11 = (c[9] ?? 0) * (q[9] ?? 0)
+  const c12 = (c[10] ?? 0) * (q[10] ?? 0)
+  const c20 = (c[16] ?? 0) * (q[16] ?? 0) * dc
+  const c21 = (c[17] ?? 0) * (q[17] ?? 0)
+  const c30 = (c[24] ?? 0) * (q[24] ?? 0) * dc
+  for (let x = 0; x < 8; x++) {
+    const b1 = idctBasis[8 + x] ?? 0
+    const b2 = idctBasis[16 + x] ?? 0
+    const b3 = idctBasis[24 + x] ?? 0
+    const t0 = (c00 + c01 * b1 + c02 * b2 + c03 * b3) * dc
+    const t1 = c10 + c11 * b1 + c12 * b2
+    const t2 = c20 + c21 * b1
+    for (let y = 0, offset = start + x; y < 8; y++, offset += stride) {
+      output[offset] = idctSample(
+        t0 +
+          t1 * (idctBasis[8 + y] ?? 0) +
+          t2 * (idctBasis[16 + y] ?? 0) +
+          c30 * (idctBasis[24 + y] ?? 0),
+      )
+    }
   }
 }
 
@@ -1904,13 +1951,15 @@ const renderYcbcrRows = (
     redChroma.horizontalSampling === jpeg.maximumHorizontalSampling &&
     redChroma.verticalSampling === jpeg.maximumVerticalSampling
   ) {
+    // At 4:4:4 the three planes share the same stride and integer coordinates.
+    let target = 0
     for (let row = 0; row < height; row += 1) {
-      const sourceY = plan.haloRows + first + row - rowStart
-      for (let x = 0; x < region.width; x += 1) {
-        const y = byte(luminancePlane, sourceY * luminanceWidth + (luminanceX[x] ?? 0))
-        const cb = byte(blueChromaPlane, sourceY * blueChromaWidth + (blueChromaX[x] ?? 0)) - 128
-        const cr = byte(redChromaPlane, sourceY * redChromaWidth + (redChromaX[x] ?? 0)) - 128
-        const target = (row * region.width + x) * 3
+      let source = (plan.haloRows + first + row - rowStart) * luminanceWidth + region.x
+      const end = source + region.width
+      for (; source < end; source++, target += 3) {
+        const y = luminancePlane[source] ?? 0
+        const cb = (blueChromaPlane[source] ?? 0) - 128
+        const cr = (redChromaPlane[source] ?? 0) - 128
         writeYcbcrPixel(data, target, y, cb, cr)
       }
     }
@@ -2409,7 +2458,7 @@ export const decodeBaselineJpeg = async function* (
           const planeWidth = jpeg.mcusPerLine * component.horizontalSampling * blockSize
           for (let blockY = 0; blockY < component.verticalSampling; blockY += 1) {
             for (let blockX = 0; blockX < component.horizontalSampling; blockX += 1) {
-              const dcOnly = decodeBlockLimited(
+              const zigZagEnd = decodeBlockLimited(
                 reader,
                 component,
                 byte(predictors, componentIndex),
@@ -2437,10 +2486,21 @@ export const decodeBaselineJpeg = async function* (
                     )
                   }
                 }
-                if (dcOnly) {
+                if (zigZagEnd === 1) {
                   fillDcBlock(
                     dc,
                     component.quantization[0] ?? 0,
+                    plane,
+                    planeWidth,
+                    mcuColumn * component.horizontalSampling + blockX,
+                    blockY + 1,
+                  )
+                  continue
+                }
+                if (zigZagEnd <= 10) {
+                  inverseDctLowFrequencies(
+                    coefficients,
+                    component.quantization,
                     plane,
                     planeWidth,
                     mcuColumn * component.horizontalSampling + blockX,
@@ -3406,7 +3466,7 @@ export const parseCoefficientJpegSource = async (
   applyIcc = true,
   maximumCoefficientBytes = Number.MAX_SAFE_INTEGER,
   tolerantDecoding = false,
-  plannedScale?: (width: number, height: number, canCrop: boolean) => JpegScaleDenominator,
+  plannedScale?: DecodeScalePlan[typeof plannedDecodeScale],
   budget?: JpegFrameCheck,
 ): Promise<ProgressiveJpeg | undefined> => {
   let reader = new SourceReader(source)
@@ -3515,7 +3575,9 @@ export const parseCoefficientJpegSource = async (
         mcusPerLine,
         mcusPerColumn,
         maximumCoefficientBytes,
-        progressive && plannedScale ? plannedScale(frame.width, frame.height, true) : 1,
+        progressive && plannedScale
+          ? plannedScale(frame.width, frame.height, true, subsampling(frame.components))
+          : 1,
       )
     } else if (marker >= 0xc3 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8) {
       return undefined

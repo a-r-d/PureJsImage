@@ -64,9 +64,9 @@ export const qoiCodec: ImageCodec = {
   encoderPixelFormats: ['gray8', 'rgb8', 'rgba8'],
   detect: isQoi,
   metadata: async (source, limits) => metadata(await describeQoi(source, limits)),
-  async createDecoder(source, limits) {
+  async createDecoder(source, limits, options) {
     const { createQoiDecoder } = await import('./qoi-pixels.ts')
-    return createQoiDecoder(source, limits)
+    return createQoiDecoder(source, limits, options)
   },
   async createEncoder(sink, request) {
     const { createQoiEncoder } = await import('./qoi-pixels.ts')

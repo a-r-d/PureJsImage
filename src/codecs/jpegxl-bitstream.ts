@@ -34,8 +34,8 @@ export class JpegXlBitReader {
       if (byte === undefined) throw truncatedInput('JPEG XL codestream is truncated')
       const bitOffset = position & 7
       const chunkBits = Math.min(remaining, 8 - bitOffset)
-      const mask = 2 ** chunkBits - 1
-      value += ((byte >>> bitOffset) & mask) * 2 ** outputShift
+      const mask = (1 << chunkBits) - 1
+      value |= ((byte >>> bitOffset) & mask) << outputShift
       position += chunkBits
       outputShift += chunkBits
       remaining -= chunkBits
@@ -127,20 +127,21 @@ export const readJpegXlHybridUint = (
   if (token < config.splitToken) return token
   const tokenPayload = token - config.splitToken
   const tokenBits = config.msbInToken + config.lsbInToken
-  const extraBits = config.splitExponent - tokenBits + Math.floor(tokenPayload / 2 ** tokenBits)
+  // The split exponent and both token widths fit in four bits.
+  const extraBits = config.splitExponent - tokenBits + (tokenPayload >>> tokenBits)
   if (extraBits < 0 || extraBits > 32) {
     throw invalidJpegXlInput('hybrid integer is out of range')
   }
-  const lowMask = 2 ** config.lsbInToken - 1
-  const low = token & lowMask
-  const shiftedToken = Math.floor(token / 2 ** config.lsbInToken)
-  const tokenMask = 2 ** config.msbInToken - 1
-  const high = 2 ** config.msbInToken + (shiftedToken & tokenMask)
-  const value = (high * 2 ** extraBits + reader.readBits(extraBits)) * 2 ** config.lsbInToken + low
-  if (!Number.isSafeInteger(value) || value > 0xffff_ffff) {
+  const extra = reader.readBits(extraBits)
+  // The implicit high bit is at extraBits + tokenBits. Check before shifting
+  // so a 32-bit shift cannot wrap around to zero.
+  if (extraBits + tokenBits >= 32) {
     throw invalidJpegXlInput('hybrid integer exceeds the supported range')
   }
-  return value
+  const low = token & ((1 << config.lsbInToken) - 1)
+  const leading = 1 << config.msbInToken
+  const high = leading | ((token >>> config.lsbInToken) & (leading - 1))
+  return ((((high << extraBits) | extra) << config.lsbInToken) | low) >>> 0
 }
 
 interface HuffmanEntry {

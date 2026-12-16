@@ -7,6 +7,10 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 16, [Image output performance](#image-output-performance-december-16-2026).
+  Keep exact crop sampling, accelerate baseline 4:4:4 JPEG crops, reuse TIFF
+  strip storage, skip unnecessary XMP parsing and speed up JPEG XL transforms.
+
 - December 14, [Node 26 follow-up](#node-26-follow-up-december-14-2026).
   Keep progressive JPEG crop planning, qualified PNG buffering, compiled PNG
   and WebP module reuse, WebP row views, incremental HTTP coverage, lazy DICOM
@@ -17988,3 +17992,147 @@ The first control used a full raw bitmap before cropping. That changed
 the IDAT boundaries on both revisions. The concatenated payload and reopened
 RGBA matched. See `r2/restricted-check.ts`, `restricted-base.log` and
 `restricted-dist.log`. This check covers fallback behavior only.
+
+## Image output performance, December 16, 2026
+
+Base `719429c8`, Node 26.15.0, local artifacts in
+`benchmark/.tmp/fix-719429c8/`. Keep the requested rectangle, full-resolution
+samples at partial JPEG blocks, and copies for sources that recycle buffers.
+
+- **JPEG-492a**, 02:23 UTC. Three 1200 × 900 Old Faithful crops in
+  `base.cpuprofile` spent 1,397 samples in the inverse DCT and 361 in
+  `accumulateBoxRow`. Of 50,000 nonconstant blocks sampled, 30,436 had no
+  nonzero coefficient beyond the first ten zigzag positions. An unrolled
+  dense transform was neutral. Reordering floating-point sums would have
+  needed an ambiguity check, so we dropped that approach.
+- **JPEG-492b**, 02:24 UTC. Inconclusive. Specializing RGB pairs in
+  `src/resize.ts` alone preserved both output hashes. On a busy host the
+  1200 px medians were 4,808 and 4,952 ms, paired −0.7% (MAD 3.7 percentage
+  points). The 800 px medians were 1,483 and 1,675 ms, paired −12.6%
+  (MAD 0.5 points). Each won two of three pairs. See `box-only.jsonl`.
+  The initial version exceeded the scientific bundle budget. Replace the
+  repeated channel stores with a single pass over the row sums and retest.
+- **JPEG-492c**, 02:28 UTC. `src/codecs/jpeg-baseline.ts` skips known
+  zeros in the first ten positions' 8 × 8 transform and reads equal sampling
+  planes with a common index. The same order of additions as the general
+  transform matched 100,000 randomized sparse blocks. The test compares
+  cropped baseline output with independently decoded progressive output.
+- **JPEG-WASM-163**, 02:25 UTC. Enable the existing 4:4:4 crop renderer for
+  full-resolution baseline scans in `wasm/jpeg-decoder` and the JPEG
+  bridge. In `wasm-crop-parity.log` both forced kernels matched the reference
+  hashes and all 299 and 196 source reads. The largest read was 65,536
+  bytes. Both modules grew by four bytes, with gzip changes of −6 and −5
+  bytes. Decoder memory peaked at 786,432 bytes for both sizes.
+- **TIFF-019**, 02:26 UTC. `src/codecs/tiff-read.ts` borrows encoded
+  segments from built-in memory inputs and exact stable buffers, preserving
+  copies for recycled storage and views into larger read-ahead pages.
+- **XMP-001**, 02:24 UTC. `src/xmp-orientation.ts` checks for the literal
+  property name before parsing a bounded UTF-8 packet. All 1,080 differential
+  cases matched in `xmp-check.ts`.
+- **COLOR-001**, 02:26 UTC. Keep the exact Rec. 709 numerator in
+  `src/color-filters.ts`. Use the known luma range and truncate signed half
+  steps for bounded hue adjustments. Avoid reciprocal approximation and
+  branch-dependent clamps. Grayscale and hue at 90 degrees matched all
+  16,777,216 RGB8 triples. See `color/parity.log`.
+
+### Results against 719429c8
+
+**JPEG-492d**, **JPEG-WASM-163**, **TIFF-019**, **XMP-001** and **COLOR-001**,
+02:38 to 02:42 UTC. Retain. The final box filter uses one sum per channel
+and a single pass to write the output row. The seven alternating pairs in
+`screen.jsonl` use the same Node process path, fixtures and timed worker
+on both sides. The two JPEG outputs still match all 186,059 and 55,513
+encoded bytes. Both engines have zero raw sample differences from a full
+decode followed by the requested crop and resize. The previous reduced
+decode is still faster on these jobs, but changes the crop pixels.
+
+**TIFF-020**, 02:48 UTC. Retain. TIFF-019 lowered peak RSS for the 12 MP
+resize from 144.6 to 125.1 MiB in JS and 151.8 to 125.0 MiB with WASM.
+The raw benchmark supplies a custom source, so its 143.6 to 143.7 MiB
+result prompted a second pass. In `src/codecs/tiff-read.ts`, reuse one
+private strip for a long scan of uncompressed chunky data. Keep the normal
+cache for the tail. Copy RGB16 rows directly, swapping bytes when needed.
+The final TIFF rows below use `more-tiff.jsonl`. Input bytes and largest
+blocks matched at 36,000,938 / 384,000, 9,216,378 / 96,000 and 4,719,216 /
+196,608 bytes for full, region and BigTIFF respectively.
+
+The table gives median time and peak RSS. Time change and median absolute
+deviation (MAD) use the seven paired percentages. Wins count faster runs.
+
+| Job | ms before → after | Time change | MAD in points | Wins | Peak MiB before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1200 px crop, JS | 1718.84 → 1517.75 | −11.9% | 2.7 | 7 | 123.1 → 121.6 |
+| 1200 px crop, WASM | 1562.81 → 932.48 | −43.0% | 2.7 | 7 | 119.8 → 112.9 |
+| 800 px crop, JS | 618.92 → 572.35 | −7.4% | 1.7 | 7 | 123.7 → 121.1 |
+| 800 px crop, WASM | 567.20 → 313.74 | −44.7% | 2.3 | 7 | 117.0 → 110.8 |
+| JPEG metadata, JS | 2.85 → 0.22 | −92.3% | 0.5 | 7 | 103.8 → 102.1 |
+| JPEG metadata, WASM | 3.23 → 0.23 | −93.1% | 0.5 | 7 | 103.7 → 101.7 |
+| TIFF resize, JS | 75.47 → 71.45 | −3.9% | 10.9 | 4 | 142.5 → 125.3 |
+| TIFF resize, WASM | 43.48 → 32.47 | −23.6% | 6.3 | 7 | 152.0 → 125.5 |
+| TIFF full raw | 82.08 → 73.06 | −8.9% | 2.0 | 6 | 143.9 → 124.6 |
+| TIFF region raw | 9.27 → 6.63 | −28.5% | 2.5 | 7 | 129.3 → 122.0 |
+| BigTIFF RGB16 | 276.45 → 123.74 | −55.8% | 7.9 | 7 | 113.8 → 99.5 |
+
+TIFF resize RSS fell in all seven pairs in both engines. The paired
+reductions were 12.2% and 17.4% (MAD 0.6 and 0.2 points). JS resize time
+was inconclusive. The Buffer and Uint8Array controls also showed no clear
+speedup over 13 pairs. The cold three-pair screen in `cold.jsonl` showed
+the same direction for TIFF resize memory and JPEG crop time.
+
+In `micro.jsonl` grayscale fell from 13.52 to 10.42 ms and hue rotation
+from 46.58 to 37.83 ms (−19.6% and −18.7%, MAD 5.3 and 1.3 points).
+Both won seven of seven pairs with exact hashes. The entropy crop control
+remained noisy.
+
+The seven whole-image JPEG jobs in `neighbors.jsonl` took 77% to 209%
+longer than 719429c8. For progressive resize, peak RSS grew from 116.5 to
+144.1 MiB in JS and 110.2 to 136.0 MiB with WASM. Keep the finer decode
+scale for subsampled images. The coarser scale blended alternating red
+and blue stripes into purple on both baseline and progressive thumbnails
+in `tests/jpeg-progressive-crop.test.ts`. Holding the sampling policy fixed
+in `controlled-neighbors.jsonl` restored matching output across all seven
+jobs. Their median paired time changes ranged from −3.8% to +4.0%.
+The PNG resize repeat reached +3.7% (MAD 4.6 points, four wins in nine).
+No PNG change was retained for this campaign.
+
+### JPEG XL test and codec performance
+
+**JXLMOD-143**, 02:43 to 02:48 UTC. Reject the first split bound. In the
+five affected jobs, `jxl/719429c8.cpuprofile` showed 2,926 samples in split
+evaluation, 1,346 in sorting, 813 in byte conversion and 498 in predictor
+error weights.
+In `jpegxl-modular-tree.ts`, skip constant features, use stable counting
+sort when the value range fits existing counters, and stop at the last
+eligible split. The first version went one sample too far. In
+`jpegxl-bitstream.ts` and `jpegxl-decode.ts`, use
+integer shifts for bounded fields and weights, and clamp 8-bit integer
+samples directly. All 179,520 hybrid-integer cases preserved the value or
+error and the reader position. Three pairs in `jxl/initial.jsonl` preserved
+every digest. Permuted grayscale fell from 6,561 to 5,472 ms (−14.9%,
+MAD 2.1 points) and the palette encode from 11,489 to 10,225 ms (−9.8%,
+MAD 6.7). Both won all three pairs. Progressive decode was flat (+0.7%).
+
+**JXLMOD-144**, 02:49 UTC. Retain. The rectangular inverse transform
+and DCT2 had 870 and 405 samples. In `jpegxl-vardct-render.ts`, share
+vertical basis loads across four columns and expand DCT2 backwards in
+existing scratch. In `jxl/more-render.jsonl`, progressive layers fell from
+7,234 to 6,551 ms (−5.7%, MAD 3.4 points) and the pixel matrix from 2,633
+to 1,957 ms (−27.1%, MAD 6.2). Both won three of three pairs with unchanged
+digests. These small local samples give directional estimates.
+
+**JXLMOD-145**, 02:59 UTC. The slow tier found a change from 17,033 to
+17,015 bytes in the dense gradient stream. Advancing the prefix by one
+sample before measuring the split meant the last candidate left only 31
+on the right. Stop at `i < samples.length - 32`. The original checksum
+1,356,082,369 and size passed again. All 120 small trees in
+`jxl/compare-tree.ts` matched the original encoder. The new fast test
+in `tests/jpegxl-modular-sort.test.ts` reproduces the 33/31 mistake on
+an 8 × 8 block.
+
+Retain the corrected bound. At 03:19 UTC, all 239 slow tests passed.
+The corrected palette encoder won three of three pairs in
+`jxl/verify-palette.jsonl`, from 11,130 to 9,995 ms (−9.9%, MAD 1.8 points)
+with identical bytes. The five tests took 28.39 s before and 22.49 s after
+on one worker, including the change to strict byte-array comparisons and
+skipping the count-only pixel loop. Fixtures, expected hashes, precision
+and timeouts are unchanged.

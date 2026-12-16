@@ -1,4 +1,10 @@
-import { type JpegWorkingFrame, referenceJpegCodecs } from './decode-scale.ts'
+import {
+  type JpegSamplingInfo,
+  type JpegWorkingFrame,
+  jpegSubsampling,
+  referenceJpegCodecs,
+  subsampling,
+} from './decode-scale.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
 import type { ExecutionContext } from './executor.ts'
 import type { JpegEncodeOptions, PipelineOperation, ResizeOptions } from './pipeline.ts'
@@ -226,10 +232,11 @@ export const measurePass = (
 export class WorkingFrame {
   #frame?: JpegWorkingFrame
   inspectOnly = true
-  get header(): import('./codec.ts').ImageDecoder | undefined {
+  get header(): (import('./codec.ts').ImageDecoder & JpegSamplingInfo) | undefined {
     if (!this.inspectOnly || !this.#frame) return undefined
     const { width, height, storage } = this.#frame
     return {
+      [jpegSubsampling]: subsampling(this.#frame.components),
       width,
       height,
       pixelFormat: 'rgb8',

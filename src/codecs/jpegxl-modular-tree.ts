@@ -330,13 +330,40 @@ const learnPlane = (
         let bestFeature = -1,
           bestSplit = 0
         for (let feature = 0; feature < properties.length; feature++) {
+          let minimum = Infinity
+          let maximum = -Infinity
           for (let i = 0; i < samples.length; i++) {
             const sample = samples[i] ?? 0
-            sorted[i] = (features[sample * properties.length + feature] ?? 0) * count + sample
+            const value = features[sample * properties.length + feature] ?? 0
+            minimum = Math.min(minimum, value)
+            maximum = Math.max(maximum, value)
+            sorted[i] = value * count + sample
           }
-          // The prefix scan uses the same numeric key order, including ties.
-          // Optional scratch is allocated after required storage; LIMIT keeps native sorting.
-          if (sortScratch) sortJpegXlModularTrainingKeys(sorted, sortScratch, leftCounts)
+          if (minimum === maximum) continue
+          // Child partitions retain ascending sample order. A stable counting
+          // sort on the feature alone therefore preserves the exact tie order.
+          const range = maximum - minimum + 1
+          if (range <= leftCounts.length && range <= samples.length) {
+            leftCounts.fill(0, 0, range)
+            for (let i = 0; i < samples.length; i++) {
+              const index =
+                (features[(samples[i] ?? 0) * properties.length + feature] ?? 0) - minimum
+              leftCounts[index] = (leftCounts[index] ?? 0) + 1
+            }
+            let start = 0
+            for (let i = 0; i < range; i++) {
+              const size = leftCounts[i] ?? 0
+              leftCounts[i] = start
+              start += size
+            }
+            for (let i = 0; i < samples.length; i++) {
+              const sample = samples[i] ?? 0
+              const value = features[sample * properties.length + feature] ?? 0
+              const position = leftCounts[value - minimum] ?? 0
+              sorted[position] = value * count + sample
+              leftCounts[value - minimum] = position + 1
+            }
+          } else if (sortScratch) sortJpegXlModularTrainingKeys(sorted, sortScratch, leftCounts)
           else sorted.sort()
           leftCounts.fill(0)
           rightCounts.set(counts)
@@ -352,7 +379,8 @@ const learnPlane = (
             leftExtra1 = 0,
             leftExtra2 = 0,
             nextValue = Math.floor((sorted[0] ?? 0) / count)
-          for (let i = 0; i + 1 < samples.length; i++) {
+          // Moving sample i to the left must leave at least 32 on the right.
+          for (let i = 0; i < samples.length - 32; i++) {
             const key = sorted[i] ?? 0
             const value = nextValue,
               sample = key - value * count,
@@ -390,7 +418,7 @@ const learnPlane = (
             nextValue = Math.floor((sorted[i + 1] ?? 0) / count)
             const leftCount = i + 1,
               rightCount = samples.length - leftCount
-            if (leftCount < 32 || rightCount < 32 || value === nextValue) continue
+            if (leftCount < 32 || value === nextValue) continue
             const leftCountLog = countLog[leftCount] ?? 0,
               rightCountLog = countLog[rightCount] ?? 0,
               leftBits = Math.min(

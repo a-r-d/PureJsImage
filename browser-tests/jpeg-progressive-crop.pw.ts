@@ -67,6 +67,7 @@ test('renders the requested progressive JPEG crop from a Blob before resizing', 
       await images.fromRaw(stripes, size).jpeg({ quality: 100, chromaSubsampling: '420' }).toBlob(),
     )
     const red = await colors.crop({ x: 0, y: 0, width: 8, height: 16 }).resize(tiny).toRaw()
+    const pair = await colors.resize({ width: 2 }).toRaw()
     const clamped = await pixel
       .resize({ width: 32, height: 32, withoutEnlargement: 'clamp' })
       .toRaw()
@@ -77,6 +78,7 @@ test('renders the requested progressive JPEG crop from a Blob before resizing', 
       samePixel: original.data.every((byte, i) => byte === clamped.data[i]),
       sameThumbnail: thumbnail.data.every((byte, i) => byte === expected.data[i]),
       red: Number(red.data[0]) > 240 && Number(red.data[2]) < 16,
+      separateColors: Number(pair.data[0]) > 180 && Number(pair.data[5]) > 180,
     }
   }, '/crop.js')
   expect(result).toEqual({
@@ -86,5 +88,6 @@ test('renders the requested progressive JPEG crop from a Blob before resizing', 
     samePixel: true,
     sameThumbnail: true,
     red: true,
+    separateColors: true,
   })
 })

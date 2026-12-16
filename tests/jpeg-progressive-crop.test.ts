@@ -13,6 +13,62 @@ const source = images.fromRaw(
 )
 const crop = { x: 33, y: 37, width: 48, height: 32 }
 
+it.each(['420', '422'] as const)(
+  'preserves alternating colors in %s JPEG thumbnails at the native reduction boundaries',
+  async (chromaSubsampling) => {
+    // Same luminance. Averaging the two stripes into one chroma sample makes both purple.
+    const size = { width: 64, height: 32, format: 'rgb8' } as const
+    for (const stripe of [2, 4, 8]) {
+      const pixels = new Uint8Array(size.width * size.height * 3)
+      for (let i = 0; i < pixels.length; i += 3) {
+        if (Math.floor(i / 3 / stripe) % 2) pixels[i] = 255
+        else {
+          pixels[i + 1] = 80
+          pixels[i + 2] = 255
+        }
+      }
+      for (const progressive of [false, true]) {
+        const bytes = await images
+          .fromRaw(pixels, size)
+          .jpeg({ quality: 100, chromaSubsampling, progressive })
+          .toBuffer()
+        const image = await images.open(bytes)
+        const job = image.resize({ width: size.width / stripe })
+        const result = await job.toRaw()
+        for (let i = 0; i < result.data.length; i += 6) {
+          expect(Number(result.data[i + 2]) - Number(result.data[i])).toBeGreaterThan(64)
+          expect(Number(result.data[i + 3]) - Number(result.data[i + 5])).toBeGreaterThan(64)
+        }
+        if (stripe === 8)
+          expect((await explainImage(job.jpeg())).scaleDenominator).toBeGreaterThan(1)
+      }
+    }
+  },
+)
+
+it('uses the subsampled axis and the pre-crop width to plan a progressive thumbnail', async () => {
+  const size = { width: 128, height: 64, format: 'rgb8' } as const
+  const pixels = Uint8Array.from({ length: size.width * size.height * 3 }, (_, i) => i * 37)
+  const bytes = await images
+    .fromRaw(pixels, size)
+    .jpeg({ progressive: true, chromaSubsampling: '422' })
+    .toBuffer()
+  const image = await images.open(bytes)
+  const accelerated = createImageLibrary({
+    codecs: [jpegCodec],
+    accelerators: [createWasmJpegAccelerator({ minimumPixels: 1 })],
+  })
+  const wasm = await accelerated.open(bytes)
+  for (const fit of ['fill', 'cover'] as const) {
+    // Fill uses 8x8 color samples. Cover needs 16x8 before cropping.
+    const resize = { width: 8, height: 8, fit }
+    const request = image.resize(resize)
+    const plan = await explainImage(request.jpeg())
+    expect(plan.scaleDenominator).toBe(fit === 'fill' ? 8 : 4)
+    expect(await wasm.resize(resize).toRaw()).toEqual(await request.toRaw())
+  }
+})
+
 it('keeps neighboring black columns out of a white JPEG crop when both axes shrink', async () => {
   const size = { width: 16, height: 16, format: 'rgb8' } as const
   const target = { width: 1, height: 1, fit: 'fill' } as const

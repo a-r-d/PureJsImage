@@ -6,6 +6,7 @@ import {
   JpegXlHuffmanCode,
   jpegXlMaxHfEntropyContexts,
   readJpegXlEntropyCode,
+  readJpegXlHybridUint,
 } from '../src/codecs/jpegxl-bitstream.ts'
 import { JpegXlEncoderMemory } from '../src/codecs/jpegxl-encoder-memory.ts'
 import {
@@ -41,6 +42,21 @@ const literalThenRunCode = (): JpegXlEntropyCode => ({
 })
 
 describe('JPEG XL entropy decoding', () => {
+  it('preserves the unsigned high bit and rejects overflowing hybrid integers', () => {
+    const config = { splitExponent: 4, splitToken: 16, msbInToken: 2, lsbInToken: 2 }
+    const input = new Uint8Array(4).fill(255)
+    const token = 16 + 27 * 16 + 15
+    const reader = new JpegXlBitReader(input, 5)
+    expect(readJpegXlHybridUint(reader, config, token)).toBe(0xffff_ffff)
+    expect(reader.remainingBits).toBe(0)
+    expect(() => readJpegXlHybridUint(new JpegXlBitReader(input), config, token + 16)).toThrow(
+      /exceeds the supported range/,
+    )
+    expect(() => readJpegXlHybridUint(new JpegXlBitReader(input, 6), config, token)).toThrow(
+      /truncated/,
+    )
+  })
+
   it('appends exact entropy bits at every section alignment without padding', () => {
     const bytes = Uint8Array.from([253, 65, 207, 9, 21])
     for (let offset = 0; offset < 8; offset++)

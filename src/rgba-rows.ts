@@ -1,3 +1,5 @@
+import { fromSrgb, srgb8ToLinear, toSrgb } from './canvas-color.ts'
+import type { PixelColorSemantics } from './color.ts'
 import { compositeBounds, compositeOffset, overlayRowFilter } from './composite.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
 import { type ImageLimits, validateImageDimensions, validateInputSize } from './limits.ts'
@@ -7,6 +9,7 @@ import {
   type PreparedLayer,
   prepareOverlay,
 } from './pipeline.ts'
+import { canvasColorSpace } from './pipeline-color.ts'
 import type { PixelFormat } from './pixel.ts'
 import type { RawPixels } from './raw-output.ts'
 import { decodeSrgbSample, encodeSrgbSample } from './resize.ts'
@@ -198,7 +201,46 @@ export function snapshot(pixels: RawPixels, limits: ImageLimits, mask?: MaskChan
   else
     for (let row = 0; row < h; row++)
       bytes.set(input.subarray(row * stride, row * stride + pitch), row * pitch)
-  return { bytes, channels, w, h, pitch } as const
+  return { bytes, channels, w, h, pitch, space: canvasColorSpace(pixels.colorSemantics) } as const
+}
+
+const displayByte = (v: number) => Math.round(255 * encodeSrgbSample(Math.min(1, Math.max(0, v))))
+
+function p3ToSrgb(bytes: Uint8Array, channels: number) {
+  for (let i = 0; i < bytes.length; i += channels) {
+    const r = srgb8ToLinear[Number(bytes[i])] ?? 0
+    const g = srgb8ToLinear[Number(bytes[i + 1])] ?? 0
+    const b = srgb8ToLinear[Number(bytes[i + 2])] ?? 0
+    bytes[i] = displayByte(1.22494 * r - 0.22494 * g)
+    bytes[i + 1] = displayByte(-0.042057 * r + 1.042057 * g)
+    bytes[i + 2] = displayByte(-0.019638 * r - 0.078636 * g + 1.098274 * b)
+  }
+}
+
+// A snapshot can be reused on different canvases. Convert at most one clipped
+// row at a time, leaving the original data and matching samples untouched.
+export function overlayReader(
+  { bytes, channels, w, space }: ReturnType<typeof snapshot>,
+  color?: PixelColorSemantics,
+  width = w,
+) {
+  const target = canvasColorSpace(color)
+  const length = width * channels
+  if (space === target) return (start: number) => bytes.subarray(start, start + length)
+  const read =
+    typeof space === 'number'
+      ? toSrgb(channels, space)
+      : space === 'display-p3' && channels !== 1
+        ? (row: Uint8Array) => p3ToSrgb(row, channels)
+        : undefined
+  const write = fromSrgb(channels, target)
+  const row = new Uint8Array(length)
+  return (start: number) => {
+    row.set(bytes.subarray(start, start + length))
+    read?.(row)
+    write?.(row)
+    return row
+  }
 }
 
 // Only the packed snapshot can reach the lazy renderer. Original input views
@@ -212,12 +254,13 @@ function preparedPixels(
   return Object.freeze<PreparedLayer>({
     type: 'composite',
     ...(mask && { checkFormat: requireAlpha }),
-    render(width, height, _limits, format) {
+    render(width, height, _limits, format, color) {
       const { left, top, x0, x1, y0, y1 } = compositeBounds(position, width, height, w, h)
       if (position.opacity === 0 || x0 >= x1 || y0 >= y1) return undefined
       const count = x1 - x0
       const start = (y0 - top) * pitch + (x0 - left) * channels
       if (!mask) {
+        const read = overlayReader(snapshotData, color, count)
         return {
           top: y0,
           bottom: y1,
@@ -229,10 +272,7 @@ function preparedPixels(
             y1,
             position.opacity,
             channels,
-            (y) => {
-              const first = start + y * pitch
-              return bytes.subarray(first, first + count * channels)
-            },
+            (y) => read(start + y * pitch),
             position.blend,
           ),
         }

@@ -680,6 +680,7 @@
       },
       "evidence": [
         "tests/jpeg.test.ts",
+        "tests/jpeg-low-frequencies.test.ts",
         "tests/working-memory.test.ts",
         "browser-tests/working-memory.pw.ts",
         "tests/encode-to-size.test.ts",
@@ -951,6 +952,8 @@
       },
       "evidence": [
         "tests/png.test.ts",
+        "tests/canvas-color.test.ts",
+        "browser-tests/canvas-color.pw.ts",
         "tests/color-pipeline.test.ts",
         "browser-tests/color-pipeline.pw.ts",
         "browser-tests/exif-orientation.pw.ts",
@@ -1058,10 +1061,11 @@
         "- [x] `sRGB`, `gAMA`, and `cHRM` parsing with defined color-conversion behavior",
         "- [x] Common full-range RGB `cICP` signaling for sRGB and Display P3",
         "- [x] Convert 8-bit and 16-bit PNGs with `gAMA`, linear sRGB or Display P3 to",
-        "  sRGB for JPEG, WebP, AVIF and GIF output.",
+        "  sRGB for JPEG, WebP, AVIF, GIF, BMP, TIFF, TGA, Netpbm and default QOI output.",
         "- [x] Apply `window()` in original grayscale units at 1, 2, 4, 8 and 16 bits.",
-        "- [x] Match encoded overlays to linear sRGB, gamma and Display P3 PNG canvases",
+        "- [x] Match raw and encoded overlays to linear sRGB, gamma and Display P3 PNG canvases",
         "  after `to8Bit()`, leaving uncovered pixels unchanged.",
+        "- [x] Interpret hex backgrounds as sRGB when flattening, padding, rotating or extending these canvases.",
         "- [x] Reject `keepIcc()` with a source profile after a display window or",
         "  alpha extraction.",
         "- [x] Keep both a supported `cICP` signal and its fallback ICC profile with",
@@ -4096,6 +4100,8 @@
       "evidence": [
         "tests/jpegxl.test.ts",
         "tests/jpegxl-bitstream.test.ts",
+        "tests/jpegxl-modular-sort.test.ts",
+        "tests/jpegxl-score-dct.test.ts",
         "tests/jpegxl-corpus.test.ts",
         "tests/jpegxl-jpeg-reconstruction.test.ts",
         "tests/jpegxl-production-program.test.ts",
@@ -4951,6 +4957,8 @@
       },
       "evidence": [
         "tests/qoi.test.ts",
+        "tests/canvas-color.test.ts",
+        "browser-tests/canvas-color.pw.ts",
         "tests/small-codec-interoperability.test.ts",
         "tests/lossless-output.test.ts",
         "browser-tests/lossless-output.pw.ts"
@@ -4965,6 +4973,7 @@
         "- [x] QOI Specification v1 header and end marker",
         "- [x] Three-channel RGB and four-channel RGBA files",
         "- [x] sRGB with linear alpha and all-channels-linear colorspace fields",
+        "- [x] Keep linear samples on a default QOI round trip and convert them for sRGB output.",
         "- [x] `QOI_OP_INDEX`",
         "- [x] `QOI_OP_DIFF`",
         "- [x] `QOI_OP_LUMA`",

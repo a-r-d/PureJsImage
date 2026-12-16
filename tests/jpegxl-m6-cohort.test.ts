@@ -58,14 +58,13 @@ describe('M6 frozen functional cohort', () => {
           expect(event.block.format).toBe(decoder.pixelFormat)
           expect(event.block.colorSemantics).toEqual(decoder.colorSemantics)
           actual.update(event.block.data)
-          for (const value of event.block.data) {
-            if (raster) {
-              const error = Math.abs(value - (raster[offset] ?? 0))
+          if (raster) {
+            for (const value of event.block.data) {
+              const error = Math.abs(value - (raster[offset++] ?? 0))
               maximum = Math.max(maximum, error)
               squared += error * error
             }
-            offset++
-          }
+          } else offset += event.block.data.length
           event.block.release?.()
         } else if (event.type === 'final') completed++
       }

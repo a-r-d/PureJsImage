@@ -915,7 +915,30 @@ const inverseDctRectangle = (
     if (active) activeVertical[activeVerticalCount++] = vertical
   }
   for (let y = 0; y < outputHeight; y += 1) {
-    for (let x = 0; x < outputWidth; x += 1) {
+    let x = 0
+    // Adjacent columns use the same active frequencies and vertical basis.
+    // Accumulate each column in the original order, with one lookup per four.
+    for (; x + 3 < outputWidth; x += 4) {
+      let a = 0,
+        b = 0,
+        c = 0,
+        d = 0
+      for (let i = 0; i < activeVerticalCount; i++) {
+        const vertical = activeVertical[i] ?? 0
+        const index = vertical * outputWidth + x
+        const basis = verticalBasis[vertical * outputHeight + y] ?? 0
+        a += (intermediate[index] ?? 0) * basis
+        b += (intermediate[index + 1] ?? 0) * basis
+        c += (intermediate[index + 2] ?? 0) * basis
+        d += (intermediate[index + 3] ?? 0) * basis
+      }
+      const target = (destinationY + y) * destinationWidth + destinationX + x
+      destination[target] = a * scale
+      destination[target + 1] = b * scale
+      destination[target + 2] = c * scale
+      destination[target + 3] = d * scale
+    }
+    for (; x < outputWidth; x += 1) {
       let sample = 0
       for (let activeIndex = 0; activeIndex < activeVerticalCount; activeIndex += 1) {
         const vertical = activeVertical[activeIndex] ?? 0
@@ -1004,34 +1027,32 @@ const populateLowestFrequencies = (
 
 const inverseDct2TopBlock = (
   coefficients: Float64Array,
+  output: Float64Array,
   destination: Float32Array,
   destinationWidth: number,
   destinationX: number,
   destinationY: number,
 ): void => {
-  const values = coefficients.slice()
-  for (const size of [2, 4, 8]) {
-    const half = size / 2
-    const output = values.slice()
-    for (let y = 0; y < half; y += 1) {
-      for (let x = 0; x < half; x += 1) {
-        const c00 = values[y * 8 + x] ?? 0
-        const c01 = values[y * 8 + half + x] ?? 0
-        const c10 = values[(y + half) * 8 + x] ?? 0
-        const c11 = values[(y + half) * 8 + half + x] ?? 0
+  // Only the top-left quadrant comes from the previous stage. Expand
+  // backwards so the writes never overwrite a value we still need.
+  output[0] = coefficients[0] ?? 0
+  for (let half = 1; half <= 4; half *= 2) {
+    for (let y = half - 1; y >= 0; y--) {
+      for (let x = half - 1; x >= 0; x--) {
+        const c00 = output[y * 8 + x] ?? 0
+        const c01 = coefficients[y * 8 + half + x] ?? 0
+        const c10 = coefficients[(y + half) * 8 + x] ?? 0
+        const c11 = coefficients[(y + half) * 8 + half + x] ?? 0
         output[y * 2 * 8 + x * 2] = c00 + c01 + c10 + c11
         output[y * 2 * 8 + x * 2 + 1] = c00 + c01 - c10 - c11
         output[(y * 2 + 1) * 8 + x * 2] = c00 - c01 + c10 - c11
         output[(y * 2 + 1) * 8 + x * 2 + 1] = c00 - c01 - c10 + c11
       }
     }
-    for (let y = 0; y < size; y += 1) {
-      for (let x = 0; x < size; x += 1) values[y * 8 + x] = output[y * 8 + x] ?? 0
-    }
   }
   for (let y = 0; y < 8; y += 1) {
     for (let x = 0; x < 8; x += 1) {
-      destination[(destinationY + y) * destinationWidth + destinationX + x] = values[y * 8 + x] ?? 0
+      destination[(destinationY + y) * destinationWidth + destinationX + x] = output[y * 8 + x] ?? 0
     }
   }
 }
@@ -1288,7 +1309,7 @@ export const inverseJpegXlTransform = (
     throw invalidJpegXlInput('inverse transform extent differs')
   if (strategy === 0) inverseDct8Native(coefficients, intermediate, output, width, 0, 0, active)
   else if (strategy === 1) inverseHornuss(coefficients, intermediate, output, width, 0, 0)
-  else if (strategy === 2) inverseDct2TopBlock(coefficients, output, width, 0, 0)
+  else if (strategy === 2) inverseDct2TopBlock(coefficients, intermediate, output, width, 0, 0)
   else if (strategy === 3)
     inverseDct4x4(
       coefficients,
@@ -3782,7 +3803,14 @@ const decodeJpegXlDct8Striped = function* (
                   destinationY,
                 )
               } else if (strategy === 2) {
-                inverseDct2TopBlock(values, plane, paddedWidth, blockX * 8, destinationY)
+                inverseDct2TopBlock(
+                  values,
+                  transformIntermediate,
+                  plane,
+                  paddedWidth,
+                  blockX * 8,
+                  destinationY,
+                )
               } else if (strategy === 3) {
                 inverseDct4x4(
                   values,
@@ -4410,7 +4438,14 @@ const decodeJpegXlDct8Steps = function* (
               blockY * 8,
             )
           } else if (strategy === 2) {
-            inverseDct2TopBlock(values, plane, paddedWidth, blockX * 8, blockY * 8)
+            inverseDct2TopBlock(
+              values,
+              transformIntermediate,
+              plane,
+              paddedWidth,
+              blockX * 8,
+              blockY * 8,
+            )
           } else if (strategy === 3) {
             inverseDct4x4(
               values,

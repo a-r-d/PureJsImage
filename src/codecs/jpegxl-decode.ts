@@ -2356,7 +2356,8 @@ export class JpegXlWeightedPredictor {
     const shift = Math.max(0, error === 0xffffffff ? 27 : 26 - Math.clz32(error + 1))
     const divisor = weightedDivision[error >>> shift]
     if (divisor === undefined) throw invalidJpegXlInput('weighted predictor state is invalid')
-    return 4 + Math.floor((maximumWeight * divisor) / 2 ** shift)
+    // A four-bit weight times a 24-bit scale fits in 28 bits. The largest shift is 27.
+    return 4 + ((maximumWeight * divisor) >>> shift)
   }
 
   predict(
@@ -2810,6 +2811,7 @@ const inverseRct = (
 }
 
 const toByte = (sample: number, bitDepth: number): number => {
+  if (bitDepth === 8) return Math.max(0, Math.min(255, sample))
   const maximum = 2 ** bitDepth - 1
   return Math.round((Math.max(0, Math.min(maximum, sample)) * 255) / maximum)
 }

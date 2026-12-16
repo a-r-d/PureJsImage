@@ -36,6 +36,24 @@ it('keeps a gray ramp neutral under brightness, hue and saturation changes', asy
   }
 })
 
+it('rounds tiny offsets on both sides of the first half step and clips extreme chroma', async () => {
+  const image = images.fromRaw(Uint8Array.of(0, 0, 0, 37, 0, 0, 255, 71), {
+    width: 2,
+    height: 1,
+    format: 'rgba8',
+  })
+  // Adding 0.5 directly to the preceding float rounds it to 1.
+  for (const lightness of [0.49999999999999994, 0.5, 0.5000000000000001]) {
+    const gray = Math.round(lightness)
+    const linear = await image.modulate({ lightness }).toRaw()
+    expect([...linear.data]).toEqual([gray, gray, gray, 37, gray, gray, 255, 71])
+    const rotated = await image
+      .modulate({ brightness: 10, saturation: 10, hue: 90, lightness })
+      .toRaw()
+    expect([...rotated.data]).toEqual([gray, gray, gray, 37, 255, 0, 255, 71])
+  }
+})
+
 it('rounds Rec. 709 luma consistently just below, on and above the 127.5 threshold', async () => {
   // Exact luma values are 127.4998, 127.5 and 127.5002.
   const data = Uint8Array.of(12, 153, 215, 30, 153, 162, 0, 160, 181)

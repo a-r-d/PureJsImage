@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from './abort.ts'
 import type { CompositeBlend } from './blend.ts'
+import { fromSrgb } from './canvas-color.ts'
 import type { CodecRegistry } from './codec.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { unsupportedOperation } from './errors.ts'
@@ -18,7 +19,6 @@ import {
   type PixelRowFilter,
   pixelStorage,
 } from './pixel.ts'
-import { encodeSrgbSample, srgb8ToLinear } from './resize.ts'
 import { MemorySource } from './source.ts'
 
 type CompositeOperation = Extract<PipelineOperation, { overlay: Uint8Array }>
@@ -121,32 +121,6 @@ export interface OverlayCache {
   plans: Map<CompositeOperation, OverlayPlan>
 }
 
-const encodeByte = (value: number) => Math.round(255 * encodeSrgbSample(value))
-
-// Convert only the clipped overlay. Alpha is coverage, independent of color.
-const convertOverlay = (
-  bytes: Uint8Array,
-  channels: number,
-  target: ReturnType<typeof canvasColorSpace>,
-) => {
-  if (typeof target === 'number') {
-    const table = Uint8Array.from(srgb8ToLinear, (v) => Math.round(255 * v ** (1 / target)))
-    const colors = Math.min(channels, 3)
-    for (let i = 0; i < bytes.length; i += channels)
-      for (let j = i; j < i + colors; j++) bytes[j] = table[sample(bytes, j)] ?? 0
-  } else if (target === 'display-p3' && channels !== 1) {
-    // Linear sRGB to Display P3 (D65). Both use the sRGB encoding curve.
-    for (let i = 0; i < bytes.length; i += channels) {
-      const r = srgb8ToLinear[sample(bytes, i)] ?? 0
-      const g = srgb8ToLinear[sample(bytes, i + 1)] ?? 0
-      const b = srgb8ToLinear[sample(bytes, i + 2)] ?? 0
-      bytes[i] = encodeByte(0.822462 * r + 0.177538 * g)
-      bytes[i + 1] = encodeByte(0.033194 * r + 0.966806 * g)
-      bytes[i + 2] = encodeByte(0.017083 * r + 0.072397 * g + 0.91052 * b)
-    }
-  }
-}
-
 export async function* compositePixelBlocks(
   blocks: AsyncIterable<PixelBlock>,
   width: number,
@@ -179,7 +153,7 @@ export async function* compositePixelBlocks(
   const codec = await context.registry.detect(source, abort)
   if (!codec.createDecoder) throw unsupportedOperation(`Cannot decode ${codec.format} overlay`)
   const target = canvasColorSpace(canvasColor)
-  const managed = codec.format === 'png' || codec.format === 'jpegxl'
+  const managed = codec.format === 'png' || codec.format === 'jpegxl' || codec.format === 'qoi'
   const options = {
     ...abort,
     tolerantDecoding: context.tolerantDecoding,
@@ -258,7 +232,7 @@ export async function* compositePixelBlocks(
       block.release?.()
     }
   }
-  if (convert) convertOverlay(overlay, sourceChannels, target)
+  if (convert) fromSrgb(sourceChannels, target)?.(overlay)
   const filter = overlayRowFilter(
     width,
     format,

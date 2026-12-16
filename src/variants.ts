@@ -4,6 +4,9 @@ import { encoderOptions as pngOptions, quantizeLayout } from './codecs/png-optio
 import {
   type DecodeScales,
   decodeScales,
+  type JpegSamplingInfo,
+  type JpegSubsampling,
+  jpegSubsampling,
   jpegWorkingFrame,
   plannedDecodeScale,
 } from './decode-scale.ts'
@@ -84,7 +87,7 @@ export interface VariantPass {
   }[]
 }
 
-type VariantDecoder = ImageDecoder & { readonly [decodeScales]?: DecodeScales }
+type VariantDecoder = ImageDecoder & JpegSamplingInfo & { readonly [decodeScales]?: DecodeScales }
 
 const encoderOperation = (request: ImageVariant) => {
   const options = request.options
@@ -187,6 +190,7 @@ const planVariant = (
     decoderRegion,
     stages,
     decoder.capabilities.scaledDecode,
+    decoder[jpegSubsampling],
   )
   const inputWidth = decoder.width / scaleDenominator
   const inputHeight = decoder.height / scaleDenominator
@@ -604,7 +608,9 @@ const run = async <Input, Output extends Uint8Array>(
     const { exif, icc } = await readPreserved(selected, operations, signal)
     const orientation = await readOrientation(selected, operations, signal)
     const createDecoder = codec.createDecoder.bind(codec)
-    const nativePng = codec.format === 'png' && entries.some((entry) => entry.format === 'png')
+    const nativePng =
+      (codec.format === 'png' || codec.format === 'qoi') &&
+      entries.some((entry) => entry.format === 'png')
     const webFormat = entries.find((entry) => entry.format !== 'png')?.format
     const open = (outputFormat = nativePng ? 'png' : webFormat): Promise<VariantDecoder> =>
       createDecoder(source, limits, {
@@ -617,7 +623,12 @@ const run = async <Input, Output extends Uint8Array>(
         preserveIcc: !!icc,
         tolerantDecoding: context.tolerantDecoding,
         ...(codec.format === 'jpeg' && {
-          [plannedDecodeScale](width: number, height: number) {
+          [plannedDecodeScale](
+            width: number,
+            height: number,
+            _canCrop?: boolean,
+            sampling?: JpegSubsampling,
+          ) {
             let largest: DecodeScaleDenominator = 8
             for (const entry of entries) {
               const { decoderRegion, stages } = planOutput(
@@ -627,7 +638,7 @@ const run = async <Input, Output extends Uint8Array>(
                 entry.operations,
                 orientation,
               )
-              const scale = selectDecodeScaleDenominator(decoderRegion, stages, true)
+              const scale = selectDecodeScaleDenominator(decoderRegion, stages, true, sampling)
               if (scale < largest) largest = scale
             }
             return largest

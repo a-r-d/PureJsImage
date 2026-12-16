@@ -18,11 +18,13 @@ test('rounds neutral colors and exact luma half steps consistently', async ({ pa
     return {
       half: [...(await image.modulate({ brightness: 0.5 }).toRaw()).data],
       gray: [...(await image.grayscale().toRaw()).data],
+      neutral: [...(await image.modulate({ saturation: 0, hue: 90 }).toRaw()).data],
       binary: [...(await image.filter(filters.threshold()).toRaw()).data],
     }
   })
   expect(result.half).toEqual([3, 3, 3, 171, 15, 77, 81, 128])
   expect(result.gray).toEqual([5, 128])
+  expect(result.neutral).toEqual([5, 5, 5, 171, 128, 128, 128, 128])
   expect(result.binary).toEqual([0, 0, 0, 171, 255, 255, 255, 128])
 })
 

@@ -4,11 +4,25 @@ export const maxOrientationPacketBytes = 65536
 
 const rdf = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'
 const tiff = 'http://ns.adobe.com/tiff/1.0/'
+const orientationName = 'Orientation'
+
+// The XML reader accepts UTF-8 and expands entities only in values and text.
+// Both attribute and element names must contain these literal ASCII bytes.
+function mayHaveOrientation(packet: Uint8Array): boolean {
+  const first = orientationName.charCodeAt(0)
+  for (let at = packet.indexOf(first); at >= 0; at = packet.indexOf(first, at + 1)) {
+    let i = 1
+    while (i < orientationName.length && packet[at + i] === orientationName.charCodeAt(i)) i++
+    if (i === orientationName.length) return true
+  }
+  return false
+}
 
 /** Read only simple TIFF orientation properties of the image itself. */
 export function xmpOrientation(packet: Uint8Array): number | undefined {
   let root: BoundedXmlElement
   try {
+    if (packet.byteLength > maxOrientationPacketBytes || !mayHaveOrientation(packet)) return
     root = parseBoundedXml(packet, { maxBytes: maxOrientationPacketBytes, maxElements: 2048 })
   } catch {
     // Optional metadata must not make an otherwise readable image fail.
@@ -42,9 +56,9 @@ export function xmpOrientation(packet: Uint8Array): number | undefined {
       continue
     if (description.text.trim()) return
     for (const { namespace, localName, value } of description.attributes)
-      if (namespace === tiff && localName === 'Orientation' && !accept(value)) return
+      if (namespace === tiff && localName === orientationName && !accept(value)) return
     for (const child of description.children) {
-      if (child.namespace !== tiff || child.localName !== 'Orientation') continue
+      if (child.namespace !== tiff || child.localName !== orientationName) continue
       if (child.children.length || !accept(child.text)) return
     }
   }

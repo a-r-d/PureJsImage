@@ -3,9 +3,11 @@ import {
   type DecodeScalePlan,
   type DecodeScales,
   decodeScales,
-  jpegSubsampled,
+  type JpegSubsampling,
+  jpegSubsampling,
   jpegWorkingFrame,
   plannedDecodeScale,
+  subsampling,
 } from '../decode-scale.ts'
 import { invalidInput } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
@@ -92,7 +94,7 @@ class JpegDecoder implements ImageDecoder {
     progressive: false,
   })
   readonly [decodeScales]?: DecodeScales
-  readonly [jpegSubsampled]: boolean
+  readonly [jpegSubsampling]: JpegSubsampling | undefined
   readonly #jpeg: BaselineJpeg
   readonly #accelerations: readonly JpegAcceleration[]
   readonly #tolerantDecoding: boolean
@@ -104,11 +106,7 @@ class JpegDecoder implements ImageDecoder {
   ) {
     this.width = jpeg.width
     this.height = jpeg.height
-    this[jpegSubsampled] = jpeg.components.some(
-      (component) =>
-        component.horizontalSampling !== jpeg.maximumHorizontalSampling ||
-        component.verticalSampling !== jpeg.maximumVerticalSampling,
-    )
+    this[jpegSubsampling] = subsampling(jpeg.components)
     this.#jpeg = jpeg
     this.#accelerations = accelerations
     this.#tolerantDecoding = tolerantDecoding
@@ -155,6 +153,7 @@ class JpegDecoder implements ImageDecoder {
 }
 
 class ProgressiveJpegDecoder implements ImageDecoder {
+  readonly [jpegSubsampling]: JpegSubsampling | undefined
   readonly width: number
   readonly height: number
   readonly pixelFormat = 'rgb8' as const
@@ -172,6 +171,7 @@ class ProgressiveJpegDecoder implements ImageDecoder {
     this.height = jpeg.height
     this.#jpeg = jpeg
     this.#acceleration = acceleration
+    this[jpegSubsampling] = subsampling(jpeg.components)
     this.capabilities = Object.freeze({
       sequential: true,
       regionDecode: false,

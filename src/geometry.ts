@@ -1,3 +1,5 @@
+import { canvasBackground } from './canvas-color.ts'
+import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, limitExceeded } from './errors.ts'
 import {
   orderedBlocks,
@@ -7,7 +9,7 @@ import {
   transfer,
 } from './geometry-storage.ts'
 import { rec709Luma } from './luma.ts'
-import { type Background, type ImageWarp, parseBackground, validBackground } from './pipeline.ts'
+import { type Background, type ImageWarp, validBackground } from './pipeline.ts'
 import type { PixelBlock, PixelFormat } from './pixel.ts'
 import type { ImageRuntime, TemporaryStore } from './runtime.ts'
 
@@ -75,7 +77,7 @@ function warp(options: WarpOptions, create: MapFactory): ImageWarp {
   return Object.freeze<ImageWarp>({
     ...(width !== undefined && { width }),
     ...(height !== undefined && { height }),
-    plan(w, h, format) {
+    plan(w, h, format, color) {
       if (format !== 'gray8' && format !== 'rgb8' && format !== 'rgba8')
         throw invalidInput('Expected 8-bit warp pixels')
       const channels = format === 'gray8' ? 1 : format === 'rgb8' ? 3 : 4
@@ -96,6 +98,7 @@ function warp(options: WarpOptions, create: MapFactory): ImageWarp {
             format,
             map,
             background,
+            color,
             nearest: interpolation === 'nearest',
           }
           return streaming
@@ -170,14 +173,14 @@ export function rotateFixed(
   const matrix = [cos, -sin, sin, cos]
   affine(matrix, config)
   return Object.freeze<ImageWarp>({
-    plan(w, h, format) {
+    plan(w, h, format, color) {
       const x = (w - 1) / 2,
         y = (h - 1) / 2
       return affine(matrix, {
         ...config,
         dx: x - cos * x + sin * y,
         dy: y - sin * x - cos * y,
-      }).plan(w, h, format)
+      }).plan(w, h, format, color)
     },
   })
 }
@@ -340,7 +343,7 @@ export function extend(options: number | ExtendOptions): ImageWarp {
     extraWidth,
     extraHeight,
     ensureAlpha: solid && (extraWidth > 0 || extraHeight > 0),
-    plan(w, h, format) {
+    plan(w, h, format, color) {
       const channels = format === 'gray8' ? 1 : format === 'rgb8' ? 3 : 4
       const outWidth = w + extraWidth,
         outHeight = h + extraHeight
@@ -357,6 +360,7 @@ export function extend(options: number | ExtendOptions): ImageWarp {
               left,
               solid ? background : undefined,
               signal,
+              color,
             )
           },
         }
@@ -413,6 +417,7 @@ async function* extendRows(
   left: number,
   background: Background | undefined,
   signal?: AbortSignal,
+  color?: PixelColorSemantics,
 ): AsyncGenerator<PixelBlock> {
   const { w, h, channels, format, outWidth, outHeight } = layout
   const length = w * channels,
@@ -420,7 +425,7 @@ async function* extendRows(
   const makeBlock = outputBlocks(layout)
   const row = new Uint8Array(outWidth * channels)
   if (background !== undefined && background !== 'transparent') {
-    row.set(parseBackground(background))
+    row.set(canvasBackground(background, color))
     const pixels = new Uint32Array(row.buffer)
     pixels.fill(pixels[0] ?? 0)
   }
@@ -459,13 +464,14 @@ interface Job {
   readonly channels: number
   readonly format: PixelFormat
   readonly map: Mapping
+  readonly color?: PixelColorSemantics | undefined
   readonly background: Background | 'extend'
   readonly nearest: boolean
 }
 
-function setBackground(source: Uint8Array, { background, channels }: Job): void {
+function setBackground(source: Uint8Array, { background, channels, color }: Job): void {
   if (background === 'transparent' || background === 'extend') return
-  const [red, green, blue, alpha] = parseBackground(background)
+  const [red, green, blue, alpha] = canvasBackground(background, color)
   const start = source.length - channels
   if (channels === 4) source.set([red, green, blue, alpha], start)
   else if (channels === 3)

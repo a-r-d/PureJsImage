@@ -20,6 +20,7 @@
       "recommendation": "Photographs and broadly compatible lossy output.",
       "evidence": [
         "tests/jpeg.test.ts",
+        "tests/jpeg-low-frequencies.test.ts",
         "tests/working-memory.test.ts",
         "browser-tests/working-memory.pw.ts",
         "tests/encode-to-size.test.ts",
@@ -467,6 +468,8 @@
       "recommendation": "Exact alpha, screenshots, graphics, and lossless round trips.",
       "evidence": [
         "tests/png.test.ts",
+        "tests/canvas-color.test.ts",
+        "browser-tests/canvas-color.pw.ts",
         "tests/color-pipeline.test.ts",
         "browser-tests/color-pipeline.pw.ts",
         "browser-tests/exif-orientation.pw.ts",
@@ -671,7 +674,7 @@
         },
         {
           "status": "supported",
-          "text": "Convert 8-bit and 16-bit PNGs with `gAMA`, linear sRGB or Display P3 to sRGB for JPEG, WebP, AVIF and GIF output."
+          "text": "Convert 8-bit and 16-bit PNGs with `gAMA`, linear sRGB or Display P3 to sRGB for JPEG, WebP, AVIF, GIF, BMP, TIFF, TGA, Netpbm and default QOI output."
         },
         {
           "status": "supported",
@@ -679,7 +682,11 @@
         },
         {
           "status": "supported",
-          "text": "Match encoded overlays to linear sRGB, gamma and Display P3 PNG canvases after `to8Bit()`, leaving uncovered pixels unchanged."
+          "text": "Match raw and encoded overlays to linear sRGB, gamma and Display P3 PNG canvases after `to8Bit()`, leaving uncovered pixels unchanged."
+        },
+        {
+          "status": "supported",
+          "text": "Interpret hex backgrounds as sRGB when flattening, padding, rotating or extending these canvases."
         },
         {
           "status": "supported",
@@ -5890,6 +5897,8 @@
       "evidence": [
         "tests/jpegxl.test.ts",
         "tests/jpegxl-bitstream.test.ts",
+        "tests/jpegxl-modular-sort.test.ts",
+        "tests/jpegxl-score-dct.test.ts",
         "tests/jpegxl-corpus.test.ts",
         "tests/jpegxl-jpeg-reconstruction.test.ts",
         "tests/jpegxl-production-program.test.ts",
@@ -7356,6 +7365,8 @@
       "recommendation": "Simple lossless RGB or RGBA interchange.",
       "evidence": [
         "tests/qoi.test.ts",
+        "tests/canvas-color.test.ts",
+        "browser-tests/canvas-color.pw.ts",
         "tests/small-codec-interoperability.test.ts",
         "tests/lossless-output.test.ts",
         "browser-tests/lossless-output.pw.ts"
@@ -7376,6 +7387,10 @@
         {
           "status": "supported",
           "text": "sRGB with linear alpha and all-channels-linear colorspace fields"
+        },
+        {
+          "status": "supported",
+          "text": "Keep linear samples on a default QOI round trip and convert them for sRGB output."
         },
         {
           "status": "supported",

@@ -35,6 +35,18 @@ it('reads orientation alongside localized titles using the implicit XML namespac
   expect(read(body.replace('xml:lang', `xmlns:xml="${tiff}" xml:lang`))).toBeUndefined()
 })
 
+it('finds a late orientation after UTF-8 text and similar names at the packet limit', () => {
+  const prefix = '\uFEFF<!-- Café, Original, Orientatio -->'
+  const body = graph(
+    '<r:Description xmlns:q="http://ns.adobe.com/ti&#102;f/1.0/" q:Orientation="&#x36;"/>',
+  )
+  const packet = encode(
+    prefix + ' '.repeat(maxOrientationPacketBytes - encode(prefix + body).length) + body,
+  )
+  expect(xmpOrientation(packet)).toBe(6)
+  expect(xmpOrientation(encode(prefix + body.replace('Orientation', 'Original')))).toBeUndefined()
+})
+
 it('ignores other resources, namespace lookalikes and markup inside comments', () => {
   const unrelated = `<!-- <r:Description p:Orientation="3"/> -->
     <r:Description xmlns:p="urn:other" p:Orientation="4"/>

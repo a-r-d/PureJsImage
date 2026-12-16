@@ -13,6 +13,7 @@ import {
   openTiffDocument,
   tiffCodec,
 } from '../src/codecs/tiff.ts'
+import { TiffEncodedCacheSource } from '../src/codecs/tiff-read.ts'
 import { webpCodec } from '../src/codecs/webp.ts'
 import { geoTiffProfile } from '../src/geotiff.ts'
 import { defaultImageLimits } from '../src/limits.ts'
@@ -26,7 +27,7 @@ import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { omeTiffReader } from '../src/scientific/readers/ome-tiff.ts'
 import { renderScientificPlane } from '../src/scientific/render.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
-import { type ImageSource, MemorySource } from '../src/source.ts'
+import { type ImageSource, MemorySource, stableSourceBuffers } from '../src/source.ts'
 import { createTiffProfileRegistry } from '../src/tiff/profiles.ts'
 import aperioFixture from './fixtures/aperio-33003-first-tile.json' with { type: 'json' }
 import { reusedSource } from './hostile-source.ts'
@@ -1659,6 +1660,46 @@ describe('TIFF codec', () => {
     expect(pixel(bigTiff, 0, 0)).toEqual([10, 20, 30, 255])
     expect(pixel(bigTiff, 1, 0)).toEqual([200, 150, 100, 255])
   })
+  it('preserves both bytes of cropped RGB16 strips when the source recycles its buffer', async () => {
+    const width = 2048
+    const rowsPerStrip = 32
+    const height = 5 * rowsPerStrip + 1
+    const expected = Uint8Array.of(0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc)
+    for (const littleEndian of [true, false]) {
+      const strips = Array.from({ length: 6 }, (_, index) => {
+        const rows = index === 5 ? 1 : rowsPerStrip
+        const bytes = new Uint8Array(rows * width * 6)
+        for (let row = 0; row < rows; row++) {
+          const offset = ((row + 1) * width - 1) * 6
+          for (let i = 0; i < 6; i++) {
+            bytes[offset + (littleEndian ? i ^ 1 : i)] = (expected[i] ?? 0) + index
+          }
+        }
+        return bytes
+      })
+      const input = tiffFixture({
+        width,
+        height,
+        rowsPerStrip,
+        littleEndian,
+        bitsPerSample: [16, 16, 16],
+        compression: 1,
+        photometric: 2,
+        strips,
+      })
+      const decoder = await tiffCodec.createDecoder?.(reusedSource(input), defaultImageLimits)
+      if (!decoder) throw new Error('TIFF decoder is unavailable')
+      const blocks = []
+      for await (const block of decoder.decode({ x: width - 1, width: 1 })) blocks.push(block)
+      expect(blocks).toHaveLength(6)
+      for (const [index, block] of blocks.entries()) {
+        expect(block.format).toBe('rgb16')
+        expect(block.height).toBe(index === 5 ? 1 : rowsPerStrip)
+        expect(block.data.subarray(0, 6)).toEqual(expected.map((byte) => byte + index))
+      }
+    }
+  })
+
   it('preserves packed 10/12/14-bit grayscale and RGB samples in bounded 16-bit blocks', async () => {
     const grayscale = [4_095, 0, 2_048] as const
     for (const littleEndian of [true, false]) {
@@ -1830,10 +1871,12 @@ describe('TIFF codec', () => {
         sharedInput.subarray(offset, offset + length),
     }
     if (!tiffCodec.createDecoder) throw new Error('TIFF decoder is unavailable')
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const decoder = await tiffCodec.createDecoder(sharedSource, defaultImageLimits)
-      for await (const block of decoder.decode()) {
-        expect(block.data).toEqual(Uint8Array.of(0, 129, 255))
+    for (const source of [sharedSource, new MemorySource(sharedInput)]) {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const decoder = await tiffCodec.createDecoder(source, defaultImageLimits)
+        for await (const block of decoder.decode()) {
+          expect(block.data).toEqual(Uint8Array.of(0, 129, 255))
+        }
       }
     }
     expect(sharedInput).toEqual(originalInput)
@@ -1851,6 +1894,38 @@ describe('TIFF codec', () => {
       code: 'INVALID_INPUT',
       message: 'TIFF uncompressed strip has 3, expected 4 bytes',
     })
+  })
+
+  it('borrows prefetched strips from the original memory range without retaining extra pages', async () => {
+    const input = Buffer.alloc(7).subarray(1)
+    input.set([1, 2, 3, 4, 5, 6])
+    const cache = new TiffEncodedCacheSource(new MemorySource(input))
+    await cache.prefetch([
+      { offset: 1, length: 2 },
+      { offset: 4, length: 2 },
+    ])
+    const strip = await cache.read(4, 2)
+    expect([...strip]).toEqual([5, 6])
+    expect(strip.buffer).toBe(input.buffer)
+    expect(strip.byteOffset).toBe(input.byteOffset + 4)
+
+    // A small stable view into a separate read-ahead page must not pin the entire page.
+    const page = new Uint8Array(65_536)
+    page.set(input)
+    const source = {
+      size: page.length,
+      [stableSourceBuffers]: true,
+      read: async (offset: number, length: number) => page.subarray(offset, offset + length),
+    }
+    const paged = new TiffEncodedCacheSource(source)
+    await paged.prefetch([{ offset: 4, length: 2 }])
+    const retained = await paged.read(4, 2)
+    expect([...retained]).toEqual([5, 6])
+    expect(retained.buffer.byteLength).toBe(2)
+
+    const exact = new TiffEncodedCacheSource(source)
+    await exact.prefetch([{ offset: 0, length: page.length }])
+    expect((await exact.read(4, 2)).buffer === page.buffer).toBe(true)
   })
 
   it('preserves inline tags and prefetched tiles when reads reuse a Node Buffer', async () => {

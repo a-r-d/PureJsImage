@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
@@ -114,9 +115,10 @@ describe('JPEG XL exact grayscale JPEG reconstruction', () => {
       const result = await transcodeJpegToJpegXl(source, { reconstruction: 'required' })
       expect(result.mode).toBe('exact-jpeg')
       expect(result.exactReconstruction).toBe(true)
-      expect(await reconstructJpegFromJpegXl(result.data)).toEqual(source)
-      expect(await reconstructJpegFromJpegXl(independent)).toEqual(source)
-      expect(await decodedGray(result.data, entry.width, entry.height)).toEqual(
+      deepStrictEqual(await reconstructJpegFromJpegXl(result.data), source)
+      deepStrictEqual(await reconstructJpegFromJpegXl(independent), source)
+      deepStrictEqual(
+        await decodedGray(result.data, entry.width, entry.height),
         await decodedGray(independent, entry.width, entry.height),
       )
       await expect(verifyJpegReconstructionFromJpegXl(independent, source)).resolves.toBeUndefined()

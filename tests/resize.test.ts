@@ -445,6 +445,22 @@ describe('streaming resize', () => {
     expect({ width: output.width, height: output.height }).toEqual({ width: 4, height: 2 })
   })
 
+  it('averages RGB pairs across four padded rows with a cropped final stride', async () => {
+    // The crop leaves the final row without padding. The red and green sums
+    // deliberately land on opposite sides of the rounding boundary.
+    const data = new Uint8Array(3 * 11 + 9).fill(255)
+    for (let y = 0; y < 4; y++) {
+      data.set([0, 0, 255, 1, y === 3 ? 0 : 1, 255], y * 11 + 3)
+    }
+    const source = async function* (): AsyncGenerator<PixelBlock> {
+      yield { x: 0, y: 0, width: 2, height: 4, stride: 11, format: 'rgb8', data: data.subarray(3) }
+    }
+    const transform = createResizeTransform(2, 4, 'rgb8', { width: 1, height: 1, fit: 'fill' })
+    const pixels: number[] = []
+    for await (const block of transform.apply(source())) pixels.push(...block.data)
+    expect(pixels).toEqual([1, 0, 255])
+  })
+
   it('produces exact box averages for an integral rgb8 downscale', async () => {
     const width = 16
     const height = 8

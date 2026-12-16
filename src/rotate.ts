@@ -1,9 +1,10 @@
+import { canvasBackground } from './canvas-color.ts'
+import type { PixelColorSemantics } from './color.ts'
 import { type ImageError, invalidInput, truncatedInput } from './errors.ts'
 import { spoolTiles, temporaryStorageError, tileSize, transfer } from './geometry-storage.ts'
 import {
   type Background,
   normalizedRotation,
-  parseBackground,
   rotationDimensions,
   rotationPixelFormat,
 } from './pipeline.ts'
@@ -273,10 +274,11 @@ export const createRotationTransform = (
   degrees: number,
   backgroundOption: Background | undefined,
   runtime: ImageRuntime,
+  color?: PixelColorSemantics,
 ): RotationTransform => {
   channels(format)
   const dimensions = rotationDimensions(width, height, degrees)
-  const background = parseBackground(backgroundOption)
+  const background = canvasBackground(backgroundOption, color)
   const pixelFormat = rotationPixelFormat(format, backgroundOption)
   return {
     ...dimensions,

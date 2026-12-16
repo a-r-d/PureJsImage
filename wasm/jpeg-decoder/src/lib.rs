@@ -2302,7 +2302,7 @@ pub extern "C" fn jpeg_decoder_crop_444(
     if !state.initialized
         || state.next_row != 0
         || state.decoded_mcus != 0
-        || state.block_size == BLOCK
+        || state.coefficient_stride != 0
         || width == 0
         || height == 0
         || end_x as usize > state.width

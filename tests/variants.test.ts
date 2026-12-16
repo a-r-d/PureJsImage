@@ -23,7 +23,9 @@ const responsive = {
 
 describe('variants', () => {
   it.each([false, true])('shares all four JPEG scales with progressive=%s', async (progressive) => {
-    const input = await fixture().jpeg({ progressive }).toBuffer()
+    const input = await fixture(256, 192)
+      .jpeg({ progressive, chromaSubsampling: '4:2:0' })
+      .toBuffer()
     const createDecoder = vi.fn(jpegCodec.createDecoder)
     const library = createImageLibrary([{ ...jpegCodec, createDecoder }, webpCodec, pngCodec])
     const image = await library.open(input)

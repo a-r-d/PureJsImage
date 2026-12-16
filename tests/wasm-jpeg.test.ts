@@ -1037,29 +1037,32 @@ describe('Rust/WASM JPEG accelerator', () => {
     },
   )
 
-  it('keeps predictors across discarded 4:4:4 crop blocks in both WASM decoders', async () => {
-    // No restart markers: the selected blocks depend on the earlier DC differences.
-    const { output } = await encodePixels(jpegCodec, 'rgb8', '444', 0, 191, 125)
-    const request = { x: 37, y: 23, width: 35, height: 17, scaleDenominator: 2 } as const
-    const expected = await decodeInput(jpegCodec, output, request)
-    for (const [key, url] of [
-      ['decoder', artifactUrl],
-      ['simdDecoder', simdDecoderArtifactUrl],
-    ] as const) {
-      const instance = await instantiateArtifact(url)
-      const codec = createWasmJpegAcceleratorWithLoaders(
-        { [key]: async () => instance },
-        { minimumPixels: 1 },
-      ).accelerate(jpegCodec)
-      expect(await decodeInput(codec, output, request)).toEqual(expected)
-      expect(
-        numberExport(instance, 'jpeg_decoder_output_y')() +
-          numberExport(instance, 'jpeg_decoder_output_height')(),
-      ).toBe(request.height)
-    }
-  })
+  it.each([1, 2] as const)(
+    'keeps predictors across discarded 4:4:4 crop blocks at 1/%i scale',
+    async (scaleDenominator) => {
+      // No restart markers: the selected blocks depend on the earlier DC differences.
+      const { output } = await encodePixels(jpegCodec, 'rgb8', '444', 0, 191, 125)
+      const request = { x: 37, y: 23, width: 35, height: 17, scaleDenominator }
+      const expected = await decodeInput(jpegCodec, output, request)
+      for (const [key, url] of [
+        ['decoder', artifactUrl],
+        ['simdDecoder', simdDecoderArtifactUrl],
+      ] as const) {
+        const instance = await instantiateArtifact(url)
+        const codec = createWasmJpegAcceleratorWithLoaders(
+          { [key]: async () => instance },
+          { minimumPixels: 1 },
+        ).accelerate(jpegCodec)
+        expect(await decodeInput(codec, output, request)).toEqual(expected)
+        expect(
+          numberExport(instance, 'jpeg_decoder_output_y')() +
+            numberExport(instance, 'jpeg_decoder_output_height')(),
+        ).toBe(request.height)
+      }
+    },
+  )
 
-  it('matches reduced RGB ICC crops across restart rows and partial MCU edges', async () => {
+  it('matches RGB ICC crop pixels and reads across restart rows and partial MCU edges', async () => {
     const width = 1537
     const { output: input } = await encodePixels(
       jpegCodec,
@@ -1076,6 +1079,8 @@ describe('Rust/WASM JPEG accelerator', () => {
       { minimumPixels: 1 },
     ).accelerate(jpegCodec)
     for (const request of [
+      { x: 333, y: 301, width: 121, height: 67, scaleDenominator: 1 },
+      { x: 1514, y: 787, width: 23, height: 12, scaleDenominator: 1 },
       { x: 333, y: 301, width: 121, height: 19, scaleDenominator: 2 },
       { x: 365, y: 185, width: 20, height: 15, scaleDenominator: 4 },
       { x: 0, y: 0, width: 1, height: 1, scaleDenominator: 4 },

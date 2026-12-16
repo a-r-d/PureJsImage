@@ -7,8 +7,8 @@ import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
 import { applyRgbIcc, parseRgbIccTransform } from '../src/codecs/icc.ts'
-import { parseJpegCoefficientImage } from '../src/codecs/jpeg-coefficients.ts'
 import { jpegCodec } from '../src/codecs/jpeg.ts'
+import { parseJpegCoefficientImage } from '../src/codecs/jpeg-coefficients.ts'
 import { ImageError } from '../src/index.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import type { PixelBlock } from '../src/pixel.ts'
@@ -418,13 +418,23 @@ const decodeRgb = async (
   return { width, height, data }
 }
 
-const expectProgressiveThumbnails = async (input: Uint8Array): Promise<void> => {
+const expectProgressiveThumbnails = async (
+  input: Uint8Array,
+  subsampled: boolean,
+): Promise<void> => {
   const image = await Image.open(input)
   for (const scale of [2, 4, 8] as const) {
-    const { width, data } = await decodeRgb(input, scale)
-    const thumbnail = await image.resize({ width }).png().toBuffer()
+    const { width, height, data } = await decodeRgb(input, scale)
+    // Request one pixel per decoded chroma sample. Compare compact storage
+    // against a dense coefficient decode at the same native IDCT scale.
+    const target = { width: subsampled ? Math.floor(width / 2) : width }
+    const expected = subsampled
+      ? (await Image.fromRaw(data, { width, height, format: 'rgb8' }).resize(target).toRaw()).data
+      : data
+    if (!(expected instanceof Uint8Array)) throw new Error('Expected an 8-bit JPEG thumbnail')
+    const thumbnail = await image.resize(target).png().toBuffer()
     const actual = await sharp(thumbnail).removeAlpha().raw().toBuffer()
-    expect(actual.equals(data)).toBe(true)
+    expect(actual.equals(expected)).toBe(true)
   }
 }
 
@@ -501,7 +511,7 @@ describe('JPEG pixel pipeline', () => {
     const input = await readFile(
       'benchmark/corpus/files/jpeg-reference/generated-progressive-zrl.jpg',
     )
-    await expectProgressiveThumbnails(input)
+    await expectProgressiveThumbnails(input, true)
   })
 
   it.each(['420', '422', '444'] as const)(
@@ -513,7 +523,7 @@ describe('JPEG pixel pipeline', () => {
       const input = await source
         .jpeg({ progressive: true, quality: 96, chromaSubsampling, restartInterval: 3 })
         .toBuffer()
-      await expectProgressiveThumbnails(input)
+      await expectProgressiveThumbnails(input, chromaSubsampling !== '444')
     },
   )
 

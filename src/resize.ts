@@ -1,8 +1,14 @@
 import type { ImageResizeAccelerator } from './accelerator.ts'
+import {
+  canvasBackground,
+  decodeSrgbSample,
+  encodeSrgbSample,
+  srgb8ToLinear,
+} from './canvas-color.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from './errors.ts'
 import type { ResizeKernel, ResizeOptions } from './pipeline.ts'
-import { calculateResizeDimensions, parseBackground, scaledDimension } from './pipeline.ts'
+import { calculateResizeDimensions, scaledDimension } from './pipeline.ts'
 import { type PixelBlock, type PixelFormat, pixelBytesPerPixel, pixelStorage } from './pixel.ts'
 
 /** Samples for output x occupy [offsets[x], offsets[x + 1]) in both tables. */
@@ -258,7 +264,13 @@ export const positionOffset = (
   return clamp(Math.floor(size * (horizontal ? position.x : position.y) - extent / 2), 0, space)
 }
 
-export const resizePlan = (width: number, height: number, options: ResizeOptions): ResizePlan => {
+export const resizePlan = (
+  width: number,
+  height: number,
+  options: ResizeOptions,
+  color?: PixelColorSemantics,
+  deep = false,
+): ResizePlan => {
   const output = calculateResizeDimensions(width, height, options)
   const fit =
     options.width !== undefined && options.height !== undefined
@@ -289,7 +301,7 @@ export const resizePlan = (width: number, height: number, options: ResizeOptions
       contentHeight: scaledHeight,
       padX: positionOffset(requestedWidth, scaledWidth, options.position, true),
       padY: positionOffset(requestedHeight, scaledHeight, options.position, false),
-      background: parseBackground(options.background),
+      background: canvasBackground(options.background, color, deep),
       kernel,
     }
   }
@@ -360,15 +372,7 @@ const nativeResizeFormat = (format: PixelFormat): boolean =>
   format === 'rgbf32' ||
   format === 'rgbaf32'
 
-export const decodeSrgbSample = (encoded: number): number =>
-  encoded <= 0.04045 ? encoded / 12.92 : ((encoded + 0.055) / 1.055) ** 2.4
-
-export const encodeSrgbSample = (linear: number): number =>
-  linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055
-
-export const srgb8ToLinear = Float64Array.from({ length: 256 }, (_value, index) =>
-  decodeSrgbSample(index / 255),
-)
+export { decodeSrgbSample, encodeSrgbSample, srgb8ToLinear } from './canvas-color.ts'
 
 const linearLightFormat = (format: PixelFormat): boolean =>
   format === 'rgb8' || format === 'rgba8' || format === 'rgb16' || format === 'rgba16'
@@ -1127,11 +1131,16 @@ export const boxShrinkFactor = (
   return factor
 }
 
-// Specialized monomorphic kernel for the common rgb8 factor-4 box shrink.
-// The box factor always divides the source width, so every output pixel
-// reads exactly twelve bytes. Integer sums are exact and match the generic
-// Float64 accumulation byte for byte; the caller guards factorY so
-// 255 * 4 * factorY stays inside Uint32 range.
+// The box factor always divides the source width. Cropped JPEGs often
+// shrink in pairs even when the final reduction is larger than 2x.
+const accumulateBoxRowRgb8x2 = (source: Uint8Array, sums: Uint32Array): void => {
+  for (let i = 0, target = 0; target < sums.length; i += 6, target += 3) {
+    sums[target] = (sums[target] ?? 0) + (source[i] ?? 0) + (source[i + 3] ?? 0)
+    sums[target + 1] = (sums[target + 1] ?? 0) + (source[i + 1] ?? 0) + (source[i + 4] ?? 0)
+    sums[target + 2] = (sums[target + 2] ?? 0) + (source[i + 2] ?? 0) + (source[i + 5] ?? 0)
+  }
+}
+
 const accumulateBoxRowRgb8x4 = (
   source: Uint8Array,
   outputWidth: number,
@@ -1162,21 +1171,14 @@ const accumulateBoxRowRgb8x4 = (
   }
 }
 
-const writeBoxRowRgb8x4 = (
+const writeBoxRowRgb8 = (
   sums: Uint32Array,
-  outputWidth: number,
-  sourceRows: number,
+  area: number,
   output: Uint8Array,
   outputOffset: number,
 ): void => {
-  const area = 4 * sourceRows
-  for (let outputX = 0; outputX < outputWidth; outputX += 1) {
-    const sourceOffset = outputX * 3
-    const target = outputOffset + sourceOffset
-    output[target] = byte((sums[sourceOffset] ?? 0) / area)
-    output[target + 1] = byte((sums[sourceOffset + 1] ?? 0) / area)
-    output[target + 2] = byte((sums[sourceOffset + 2] ?? 0) / area)
-  }
+  // A box average stays in [0, 255]. The byte store truncates after rounding.
+  for (let i = 0; i < sums.length; i++) output[outputOffset + i] = (sums[i] ?? 0) / area + 0.5
 }
 
 const accumulateBoxRow = (
@@ -1250,20 +1252,8 @@ const writeBoxRow = (
   output: Uint8Array,
   outputOffset: number,
 ): void => {
-  if (format === 'gray8') {
-    for (let outputX = 0; outputX < outputWidth; outputX += 1) {
-      output[outputOffset + outputX] = byte((sums[outputX] ?? 0) / area)
-    }
-    return
-  }
-  if (format === 'rgb8') {
-    for (let outputX = 0; outputX < outputWidth; outputX += 1) {
-      const sourceOffset = outputX * 3
-      const target = outputOffset + sourceOffset
-      output[target] = byte((sums[sourceOffset] ?? 0) / area)
-      output[target + 1] = byte((sums[sourceOffset + 1] ?? 0) / area)
-      output[target + 2] = byte((sums[sourceOffset + 2] ?? 0) / area)
-    }
+  if (format === 'gray8' || format === 'rgb8') {
+    for (let i = 0; i < sums.length; i++) output[outputOffset + i] = (sums[i] ?? 0) / area + 0.5
     return
   }
   for (let outputX = 0; outputX < outputWidth; outputX += 1) {
@@ -1296,9 +1286,9 @@ const boxShrinkBlocks = async function* (
   const rowBytes = sourceWidth * channelCount
   // 255 * 4 * factorY must stay inside Uint32 for exact integer sums; 65536
   // is far beyond any realistic vertical box factor.
-  const rgb8x4 = format === 'rgb8' && factorX === 4 && factorY <= 65_536
-  const integerSums = rgb8x4 ? new Uint32Array(outputStride) : undefined
-  const sums = rgb8x4 ? undefined : new Float64Array(outputStride)
+  const integerRgb = format === 'rgb8' && (factorX === 2 || factorX === 4) && factorY <= 65_536
+  const integerSums = integerRgb ? new Uint32Array(outputStride) : undefined
+  const sums = integerRgb ? undefined : new Float64Array(outputStride)
   let box: ResizeBoxSession | undefined
   if (accelerator?.createBox && (format === 'rgb8' || format === 'rgba8')) {
     try {
@@ -1352,7 +1342,8 @@ const boxShrinkBlocks = async function* (
               sums?.fill(0)
             }
             if (integerSums !== undefined) {
-              accumulateBoxRowRgb8x4(source, outputWidth, integerSums)
+              if (factorX === 2) accumulateBoxRowRgb8x2(source, integerSums)
+              else accumulateBoxRowRgb8x4(source, outputWidth, integerSums)
             } else if (sums !== undefined) {
               accumulateBoxRow(source, format, outputWidth, factorX, sums)
             }
@@ -1370,13 +1361,7 @@ const boxShrinkBlocks = async function* (
             }
           }
           if (!box && integerSums !== undefined) {
-            writeBoxRowRgb8x4(
-              integerSums,
-              outputWidth,
-              rowsInGroup,
-              block,
-              blockHeight * outputStride,
-            )
+            writeBoxRowRgb8(integerSums, factorX * rowsInGroup, block, blockHeight * outputStride)
           } else if (!box && sums !== undefined) {
             writeBoxRow(
               sums,
@@ -2169,7 +2154,7 @@ export const createResizeTransform = (
   opaqueRgba8 = false,
   accelerator?: ImageResizeAccelerator,
 ): ResizeTransform => {
-  const plan = resizePlan(width, height, options)
+  const plan = resizePlan(width, height, options, colorSemantics, nativeResizeFormat(pixelFormat))
   const format = resultFormat(pixelFormat, plan.background)
   if (pixelFormat.startsWith('rgba') && colorSemantics?.alpha === 'premultiplied') {
     throw unsupportedOperation('Resize does not support explicitly premultiplied alpha input')

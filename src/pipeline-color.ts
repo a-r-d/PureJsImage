@@ -17,12 +17,21 @@ export function decodeColorOptions(
 ): Pick<DecoderOptions, 'colorOutput' | 'outputFormat' | 'displayWindow'> {
   const displayWindow = operations.some((op) => op.type === 'window')
   if (displayWindow && source === 'jpegxl') colorOutput = 'preserve'
+  const encode = operations.findLast((op) => op.type === 'encode')
+  // Default QOI re-encoding keeps its native flag. PNG may carry a color
+  // space QOI cannot describe, so render it for the default sRGB output.
+  if (
+    (source === 'png' || source === 'qoi') &&
+    encode?.format === 'qoi' &&
+    (encode.options.colorspace === 'srgb' ||
+      (source === 'png' && encode.options.colorspace !== 'linear'))
+  )
+    colorOutput = 'srgb'
   return {
     ...(displayWindow && { displayWindow }),
     ...(colorOutput && { colorOutput }),
-    ...(source === 'png' && {
-      outputFormat:
-        destination ?? operations.findLast((op) => op.type === 'encode')?.format ?? 'png',
+    ...((source === 'png' || source === 'qoi') && {
+      outputFormat: destination ?? encode?.format ?? 'png',
     }),
   }
 }
@@ -32,7 +41,11 @@ export const renderSrgb = ({ colorOutput, outputFormat }: Readonly<DecoderOption
   outputFormat === 'jpeg' ||
   outputFormat === 'webp' ||
   outputFormat === 'avif' ||
-  outputFormat === 'gif'
+  outputFormat === 'gif' ||
+  outputFormat === 'bmp' ||
+  outputFormat === 'tiff' ||
+  outputFormat === 'tga' ||
+  outputFormat === 'netpbm'
 
 // Untagged bytes use sRGB. A numeric value is the exponent for decoding
 // a single power curve, including linear light (1).

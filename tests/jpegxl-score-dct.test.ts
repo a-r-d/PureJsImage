@@ -7,6 +7,23 @@ import { inverseJpegXlTransform } from '../src/codecs/jpegxl-vardct-render.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 
+it('round-trips JPEG XL DCT2 blocks with reused scratch and preserves the coefficients', () => {
+  const pixels = new Float32Array(64)
+  const output = new Float32Array(64)
+  const scratch = new Float64Array(64)
+  const coefficients = new Float64Array(64)
+  const active = new Uint16Array(8)
+  for (let block = 0; block < 4; block++) {
+    for (let i = 0; i < 64; i++) pixels[i] = ((i * 67 + block * i * i) % 251) - 125
+    forwardJpegXlLibjxlTransform(2, pixels, scratch, coefficients, scratch)
+    const original = coefficients.slice()
+    scratch.fill(NaN)
+    inverseJpegXlTransform(2, coefficients, scratch, output, active)
+    expect(output).toEqual(pixels)
+    expect(coefficients).toEqual(original)
+  }
+})
+
 for (const [strategy, width, height] of [
   [0, 8, 8],
   [4, 16, 16],

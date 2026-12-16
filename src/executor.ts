@@ -15,7 +15,12 @@ import { grayscalePixelBlocks, modulatePixelBlocks } from './color-filters.ts'
 import { compositePixelBlocks, type OverlayCache } from './composite.ts'
 import { convertedPixelColorSemantics, convertPixelBlocks, rawFormats } from './convert.ts'
 import { cropPixelBlocks } from './crop.ts'
-import { jpegSubsampled, plannedDecodeScale } from './decode-scale.ts'
+import {
+  type JpegSamplingInfo,
+  type JpegSubsampling,
+  jpegSubsampling,
+  plannedDecodeScale,
+} from './decode-scale.ts'
 import { displayByteBlocks } from './display-bytes.ts'
 import { ImageError, invalidInput, unsupportedOperation } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
@@ -29,7 +34,6 @@ import {
   type OrientationTransform,
 } from './orient.ts'
 import {
-  calculateResizeDimensions,
   type ExifSelector,
   frameSelection,
   isRowFilter,
@@ -57,7 +61,7 @@ import {
   negotiateEncoderOptions,
 } from './precision-plan.ts'
 import { RawOutput } from './raw-output.ts'
-import { createResizeTransform } from './resize.ts'
+import { createResizeTransform, resizePlan } from './resize.ts'
 import { createRotationTransform } from './rotate.ts'
 import type { ImageRuntime } from './runtime.ts'
 import { gaussianPixelBlocks } from './sharpen.ts'
@@ -105,10 +109,15 @@ export interface PipelineExecutionOptions extends AbortOptions {
 
 export type DecodeScaleDenominator = 1 | 2 | 4 | 8
 
+// For power-of-two grids only the low bits matter. A set bit in any
+// coordinate or extent rules out alignment to that grid.
+const regionAlignmentMask = ({ x, y, width, height }: Region) => x | y | width | height
+
 export const selectDecodeScaleDenominator = (
   decoderRegion: Region,
   stages: readonly PipelineOperation[],
   scaledDecode: boolean,
+  sampling?: JpegSubsampling,
 ): DecodeScaleDenominator => {
   const firstStage = stages[0]
   // A cover crop can have a small output box while still needing full-resolution pixels.
@@ -120,17 +129,18 @@ export const selectDecodeScaleDenominator = (
     firstStage.colorSpace === 'linear-light'
   )
     return 1
-  const { x, y, width, height } = decoderRegion
-  const target = calculateResizeDimensions(width, height, firstStage)
+  const { width, height } = decoderRegion
+  const target = resizePlan(width, height, firstStage)
+  // Compare the chroma grid to the resized content before cover crops or padding.
+  const requiredWidth = Math.max(target.canvasWidth, target.scaledWidth * (sampling?.x ?? 1))
+  const requiredHeight = Math.max(target.canvasHeight, target.scaledHeight * (sampling?.y ?? 1))
   for (const denominator of [8, 4, 2] as const) {
     // Each decoded sample covers a complete cell. Rounding a crop out to the
     // cell grid would mix neighboring pixels into the requested image.
-    if (x % denominator || y % denominator || width % denominator || height % denominator) continue
-    const scaledWidth = width / denominator
-    const scaledHeight = height / denominator
-    if (scaledWidth < target.width || scaledHeight < target.height) continue
-    const scaled = calculateResizeDimensions(scaledWidth, scaledHeight, firstStage)
-    if (scaled.width === target.width && scaled.height === target.height) return denominator
+    if (regionAlignmentMask(decoderRegion) % denominator) continue
+    // Exact power-of-two reductions preserve the aspect ratio and resize rounding.
+    if (width / denominator >= requiredWidth && height / denominator >= requiredHeight)
+      return denominator
   }
   return 1
 }
@@ -206,7 +216,12 @@ export const prepareDecode = (
   let fullSizeCrop = false
   return {
     options: format === 'jpeg' && {
-      [plannedDecodeScale](width: number, height: number, canCrop = false): DecodeScaleDenominator {
+      [plannedDecodeScale](
+        width: number,
+        height: number,
+        canCrop = false,
+        sampling?: JpegSubsampling,
+      ): DecodeScaleDenominator {
         jpegPlan = planOutput(width, height, format, operations, sourceOrientation, true)
         const { decoderRegion, stages } = jpegPlan
         // A cropped progressive JPEG must keep its original full-size samples.
@@ -214,10 +229,10 @@ export const prepareDecode = (
           fullSizeCrop = canCrop
           return 1
         }
-        return selectDecodeScaleDenominator(decoderRegion, stages, true)
+        return selectDecodeScaleDenominator(decoderRegion, stages, true, sampling)
       },
     },
-    resolve(decoder: ImageDecoder & { readonly [jpegSubsampled]?: boolean }) {
+    resolve(decoder: ImageDecoder & JpegSamplingInfo) {
       const { width, height, capabilities } = decoder
       const planned =
         jpegPlan ??
@@ -243,19 +258,16 @@ export const prepareDecode = (
       const { decoderRegion } = output
       // Reduced wavelet levels and JPEG-derived JXL reconstruction can sample
       // across crop edges. JPEG needs whole 8x8 blocks and full chroma sampling.
+      const sampling = decoder[jpegSubsampling]
       const partialJpegBlock =
-        format === 'jpeg' &&
-        (decoder[jpegSubsampled] ||
-          decoderRegion.x % 8 ||
-          decoderRegion.y % 8 ||
-          decoderRegion.width % 8 ||
-          decoderRegion.height % 8)
+        format === 'jpeg' && (sampling || regionAlignmentMask(decoderRegion) % 8)
       const needsFullSamples =
         cropped && (format === 'jp2' || format === 'jpegxl' || partialJpegBlock)
       const scaleDenominator = selectDecodeScaleDenominator(
         decoderRegion,
         output.stages,
         capabilities.scaledDecode && !fullSizeCrop && !needsFullSamples && !output.window,
+        sampling,
       )
       return { output, decoderRegion, scaleDenominator, regionDecode, fallback, cropped }
     },
@@ -395,6 +407,7 @@ const createTurnTransform = (
   pixelFormat: PixelFormat,
   sourceOrientation: ExifOrientation,
   runtime: ImageRuntime,
+  color?: PixelColorSemantics,
 ): TurnTransform | undefined => {
   let orientation: ExifOrientation
   switch (operation.type) {
@@ -418,6 +431,7 @@ const createTurnTransform = (
           degrees,
           operation.options.background,
           runtime,
+          color,
         )
       orientation = degrees === 90 ? 6 : degrees === 180 ? 3 : 8
       break
@@ -453,7 +467,7 @@ const applyRowFilter = (
   overlays?: OverlayCache,
 ): AsyncIterable<PixelBlock> => {
   if ('render' in operation) {
-    const mask = operation.render(width, height, context.limits, format)
+    const mask = operation.render(width, height, context.limits, format, colorSemantics)
     return mask
       ? filterPixelRows(
           blocks,
@@ -632,6 +646,7 @@ const executeAnimatedPipeline = async (
                   pixelFormat,
                   sourceOrientation,
                   runtime,
+                  color,
                 )
           if (!transform) continue
           width = transform.width
@@ -865,11 +880,14 @@ export const executePipeline = async (
             options,
             sampleBitDepths,
             operation.byteAlpha,
+            colorSemantics,
           )
         sampleBitDepths = undefined
       } else if (type === 'warp') {
         const { warp } = operation
-        blocks = warp.plan(width, height, pixelFormat).apply(blocks, runtime, signal)
+        blocks = warp
+          .plan(width, height, pixelFormat, colorSemantics)
+          .apply(blocks, runtime, signal)
       } else if (isRowFilter(operation)) {
         blocks = applyRowFilter(
           blocks,
@@ -896,6 +914,7 @@ export const executePipeline = async (
           pixelFormat,
           sourceOrientation,
           runtime,
+          colorSemantics,
         )
         if (!transform) continue
         if (step.outputFormat !== pixelFormat) sampleBitDepths = undefined

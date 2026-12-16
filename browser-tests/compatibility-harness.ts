@@ -1192,10 +1192,11 @@ const wasmJpeg = async (): Promise<BrowserWorkflowResult> => {
       throw new Error(`WASM JPEG output differs at byte ${offset}`)
     }
   }
-  const progressive = await (await images.open(await fetchBytes('/fixtures/benchmark-input.png')))
+  const source = await images.open(await fetchBytes('/fixtures/benchmark-input.png'))
+  const progressive = await source
     .jpeg({ quality: 86, chromaSubsampling: '420', progressive: true })
     .toUint8Array()
-  const progressiveImages = (variant: 'scalar' | 'simd') => {
+  const decoderImages = (variant: 'scalar' | 'simd') => {
     const strides = new Set<number>()
     let renders = 0
     const load = async () => {
@@ -1233,12 +1234,33 @@ const wasmJpeg = async (): Promise<BrowserWorkflowResult> => {
     })
     return { variant, library, strides, renders: () => renders }
   }
-  const variants = [progressiveImages('scalar'), progressiveImages('simd')]
-  for (const scale of [1, 2, 4, 8] as const) {
+  const variants = [decoderImages('scalar'), decoderImages('simd')]
+  const baseline = await source.jpeg({ quality: 86, chromaSubsampling: '444' }).toUint8Array()
+  // Both edges split 8×8 blocks. The decoder must keep full-resolution samples.
+  const crop = async (library: typeof images) =>
+    (await library.open(baseline))
+      .crop({ x: 37, y: 23, width: 354, height: 172 })
+      .resize({ width: 90 })
+      .toRaw()
+  const expected = await crop(images)
+  for (const { library, variant, renders } of variants) {
+    const before = renders()
+    const actual = await crop(library)
+    if (
+      renders() !== before + 1 ||
+      actual.data.length !== expected.data.length ||
+      actual.data.some((value, offset) => value !== expected.data[offset])
+    )
+      throw new Error(`${variant} WASM JPEG crop missed acceleration or differed from TypeScript`)
+  }
+  // With 4:2:0 the chroma grid already has half as many samples on each axis.
+  // Test the half-size boundary and all four coefficient strides.
+  for (const reduction of [1, 2, 4, 8, 16] as const) {
+    const scale = Math.max(1, reduction / 2)
     const decode = async (library: typeof images): Promise<Uint8Array> => {
       const image = await library.open(progressive)
       const { width } = await image.metadata()
-      return (scale === 1 ? image : image.resize({ width: Math.ceil(width / scale) }))
+      return (reduction === 1 ? image : image.resize({ width: Math.ceil(width / reduction) }))
         .png()
         .toUint8Array()
     }
