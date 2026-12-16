@@ -4,6 +4,7 @@ const photos = ['**/jpegxl-cone-selection.pw.ts', '**/jpegxl-fine-selection.pw.t
 
 export const browserFiles = (suite?: string) => {
   const testIgnore = ['**/viewer-benchmarks.pw.ts']
+  if (suite === 'jpegxl') return { testMatch: [...pipeline, ...photos], testIgnore }
   if (suite === 'photos') return { testMatch: photos, testIgnore }
   if (suite === 'pipeline') return { testMatch: pipeline, testIgnore }
   if (suite === 'compatibility') testIgnore.push(...pipeline, ...photos)

@@ -283,6 +283,55 @@ const segment = (value: unknown): boolean =>
   positiveInteger(value.length) &&
   nonnegativeInteger(value.index)
 
+const extraChannel = (value: unknown, index: number): boolean => {
+  if (
+    !record(value) ||
+    value.index !== index ||
+    !nonnegativeInteger(value.type) ||
+    (Number(value.type) > 6 && value.type !== 16) ||
+    !nonnegativeInteger(value.dimShift) ||
+    Number(value.dimShift) > 3 ||
+    typeof value.associatedAlpha !== 'boolean' ||
+    (value.associatedAlpha && value.type !== 0)
+  )
+    return false
+  const keys = ['index', 'type', 'dimShift', 'associatedAlpha', 'bitDepth']
+  if ('name' in value) {
+    if (typeof value.name !== 'string' || value.name.length > 1071) return false
+    keys.push('name')
+  }
+  if (value.type === 2) {
+    const spot = value.spotColor
+    if (!Array.isArray(spot) || spot.length !== 4 || !Array.from(spot).every(Number.isFinite))
+      return false
+    keys.push('spotColor')
+  }
+  if (value.type === 5) {
+    if (!nonnegativeInteger(value.cfaChannel) || Number(value.cfaChannel) > 274) return false
+    keys.push('cfaChannel')
+  }
+  const depth = value.bitDepth
+  if (
+    !exactKeys(value, keys) ||
+    !record(depth) ||
+    !exactKeys(depth, ['bits', 'exponentBits', 'sampleFormat']) ||
+    !positiveInteger(depth.bits) ||
+    !nonnegativeInteger(depth.exponentBits)
+  )
+    return false
+  if (depth.sampleFormat === 'unsigned-integer')
+    return depth.exponentBits === 0 && Number(depth.bits) <= 31
+  const exponent = Number(depth.exponentBits)
+  const mantissa = Number(depth.bits) - exponent - 1
+  return (
+    depth.sampleFormat === 'floating-point' &&
+    exponent >= 2 &&
+    exponent <= 8 &&
+    mantissa >= 2 &&
+    mantissa <= 23
+  )
+}
+
 const inspection = (value: unknown): value is JpegXlInspection => {
   if (
     !record(value) ||
@@ -303,6 +352,7 @@ const inspection = (value: unknown): value is JpegXlInspection => {
       'exponentBits',
       'colorChannels',
       'extraChannels',
+      'extraChannelInfo',
       'alpha',
       'alphaChannels',
       'toneMapping',
@@ -313,7 +363,9 @@ const inspection = (value: unknown): value is JpegXlInspection => {
       'icc',
       'encoding',
       'imageKind',
+      'animation',
       'preview',
+      'previewSize',
       'frameCount',
       'level',
       'progressivePasses',
@@ -327,6 +379,10 @@ const inspection = (value: unknown): value is JpegXlInspection => {
     !positiveInteger(value.height) ||
     !positiveInteger(value.displayWidth) ||
     !positiveInteger(value.displayHeight) ||
+    !Array.isArray(value.extraChannelInfo) ||
+    value.extraChannelInfo.length > 256 ||
+    value.extraChannels !== value.extraChannelInfo.length ||
+    !Array.from(value.extraChannelInfo).every(extraChannel) ||
     !nonnegativeInteger(value.codestreamBytes) ||
     !Array.isArray(value.codestreamSegments) ||
     !value.codestreamSegments.every(segment) ||
@@ -338,7 +394,29 @@ const inspection = (value: unknown): value is JpegXlInspection => {
   ) {
     return false
   }
+  const { animation, previewSize } = value
   return (
+    (animation === undefined
+      ? value.imageKind === 'static'
+      : value.imageKind === 'animation' &&
+        record(animation) &&
+        exactKeys(animation, [
+          'ticksPerSecondNumerator',
+          'ticksPerSecondDenominator',
+          'loops',
+          'haveTimecodes',
+        ]) &&
+        positiveInteger(animation.ticksPerSecondNumerator) &&
+        positiveInteger(animation.ticksPerSecondDenominator) &&
+        nonnegativeInteger(animation.loops) &&
+        typeof animation.haveTimecodes === 'boolean') &&
+    (previewSize === undefined
+      ? value.preview === false
+      : value.preview === true &&
+        record(previewSize) &&
+        exactKeys(previewSize, ['width', 'height']) &&
+        positiveInteger(previewSize.width) &&
+        positiveInteger(previewSize.height)) &&
     (value.kind === 'raw-codestream' || value.kind === 'container') &&
     (value.organization === 'raw' ||
       value.organization === 'jxlc' ||
@@ -347,11 +425,13 @@ const inspection = (value: unknown): value is JpegXlInspection => {
       value.containerVersion === 0 ||
       value.containerVersion === 1) &&
     (value.encoding === 'modular' || value.encoding === 'vardct') &&
-    (value.expectedPixelFormat === undefined ||
-      value.expectedPixelFormat === 'gray8' ||
+    (value.expectedPixelFormat === 'gray8' ||
       value.expectedPixelFormat === 'gray16' ||
+      value.expectedPixelFormat === 'gray32' ||
+      value.expectedPixelFormat === 'grayf32' ||
       value.expectedPixelFormat === 'rgb8' ||
       value.expectedPixelFormat === 'rgb16' ||
+      value.expectedPixelFormat === 'rgb32' ||
       value.expectedPixelFormat === 'rgba8' ||
       value.expectedPixelFormat === 'rgba16' ||
       value.expectedPixelFormat === 'rgbf32' ||

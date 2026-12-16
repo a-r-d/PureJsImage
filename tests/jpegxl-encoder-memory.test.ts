@@ -5,6 +5,7 @@ import { createJpegXlModularEncoder, JpegXlBitWriter } from '../src/codecs/jpegx
 import { defaultImageLimits } from '../src/limits.ts'
 import type { JpegXlEncodeOptions } from '../src/pipeline.ts'
 import type { ImageSink } from '../src/sink.ts'
+import { exhaustiveJpegXl } from './helpers/jpegxl-parity.ts'
 
 const counters = (encoder: ImageEncoder) => {
   if (
@@ -373,13 +374,13 @@ describe('JPEG XL actual encoder allocations', () => {
       expectClosed(bounded.encoder)
     }
   })
-  it('fits single-group effort-7 search in a 96 MiB working budget', async () => {
-    const run = await prepare(
-      { effort: 7, maxWorkingBytes: 96 * 1024 * 1024 },
-      { width: 1024, height: 768 },
-    )
+  it('bounds single-group effort-7 storage at the 1024-pixel edge', async () => {
+    // A 65th row crosses the 65,536-sample training threshold.
+    const height = exhaustiveJpegXl ? 768 : 65
+    const maxWorkingBytes = (exhaustiveJpegXl ? 96 : 8) * 1024 * 1024
+    const run = await prepare({ effort: 7, maxWorkingBytes }, { width: 1024, height })
     await run.encoder.finish()
-    expect(counters(run.encoder).peak).toBeLessThanOrEqual(96 * 1024 * 1024)
+    expect(counters(run.encoder).peak).toBeLessThanOrEqual(maxWorkingBytes)
     expect(run.result().bytes).toBeGreaterThan(0)
     expectClosed(run.encoder)
   }, 120_000)
@@ -394,20 +395,43 @@ describe('JPEG XL actual encoder allocations', () => {
     expectClosed(run.encoder)
   })
   it.each([1, 3, 5, 7] as const)(
-    'bounds native 24 MP effort %i owned storage',
+    'bounds effort %i storage across groups ending with a one-column group',
     async (effort) => {
-      const run = await prepare(
-        { effort, maxWorkingBytes: 256 * 1024 * 1024 },
-        { width: 6000, height: 4000 },
-      )
-      await run.encoder.finish()
-      expect(counters(run.encoder).peak).toBeGreaterThan(72_000_000)
-      expect(counters(run.encoder).peak).toBeLessThanOrEqual(256 * 1024 * 1024)
-      expectClosed(run.encoder)
+      const height = 17
+      const maxWorkingBytes = 4 * 1024 * 1024
+      const peakAboveInput = async (width: number) => {
+        const run = await prepare({ effort, maxWorkingBytes }, { width, height })
+        await run.encoder.finish()
+        const { peak } = counters(run.encoder)
+        expect(peak).toBeGreaterThan(width * height * 3)
+        expect(peak).toBeLessThanOrEqual(maxWorkingBytes)
+        expect(run.result().bytes).toBeGreaterThan(0)
+        expectClosed(run.encoder)
+        return peak - width * height * 3
+      }
+      // Two more full groups can retain their compressed sections, but even
+      // one additional set of 1024 × 17 RGB Int32 planes would exceed 128 KiB.
+      const twoGroups = await peakAboveInput(1025)
+      expect(await peakAboveInput(3073)).toBeLessThanOrEqual(twoGroups + 128 * 1024)
     },
-    // Allow compression-first effort-7 search to finish on shared CI CPUs.
-    240_000,
+    30_000,
   )
+  if (exhaustiveJpegXl)
+    it.each([1, 3, 5, 7] as const)(
+      'bounds native 24 MP effort %i owned storage',
+      async (effort) => {
+        const run = await prepare(
+          { effort, maxWorkingBytes: 256 * 1024 * 1024 },
+          { width: 6000, height: 4000 },
+        )
+        await run.encoder.finish()
+        expect(counters(run.encoder).peak).toBeGreaterThan(72_000_000)
+        expect(counters(run.encoder).peak).toBeLessThanOrEqual(256 * 1024 * 1024)
+        expectClosed(run.encoder)
+      },
+      // Allow compression-first effort-7 search to finish on shared CI CPUs.
+      240_000,
+    )
   it.each([1, 2, 3, 4])(
     'cleans up sink failure at output stage %i, including failed abort',
     async (failAt) => {

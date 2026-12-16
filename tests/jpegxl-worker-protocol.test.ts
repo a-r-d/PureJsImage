@@ -165,7 +165,40 @@ describe('JPEG XL workbench worker protocol', () => {
       },
     }
     expect(isJpegXlWorkbenchResponse(response)).toBe(true)
+    for (const file of [
+      'm8-sequence/spline',
+      'm6-preview/embedded-preview',
+      'practical-float/gray16-alpha32-associated',
+    ]) {
+      const inspected = await inspectJpegXl(readFileSync(`tests/fixtures/jpegxl/${file}.jxl`))
+      expect(isJpegXlWorkbenchResponse({ ...response, inspection: inspected })).toBe(true)
+    }
     for (const changed of [
+      { ...inspection, preview: true, previewSize: { width: 4, height: 0 } },
+      {
+        ...inspection,
+        imageKind: 'animation',
+        animation: {
+          ticksPerSecondNumerator: 100,
+          ticksPerSecondDenominator: 0,
+          loops: 1,
+          haveTimecodes: false,
+        },
+      },
+      {
+        ...inspection,
+        extraChannels: 1,
+        extraChannelInfo: [
+          {
+            index: 0,
+            type: 0,
+            dimShift: 0,
+            associatedAlpha: false,
+            bitDepth: { bits: 32, exponentBits: 9, sampleFormat: 'floating-point' },
+          },
+        ],
+      },
+      { ...inspection, extraChannels: 1, extraChannelInfo: [] },
       { ...inspection, toneMapping: { ...inspection.toneMapping, intensityTarget: Number.NaN } },
       { ...inspection, icc: { present: true, decodedBytes: 16_777_217 } },
       { ...inspection, icc: { present: true, decodedBytes: 1024, payload: new ArrayBuffer(1024) } },

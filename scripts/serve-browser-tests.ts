@@ -3,7 +3,6 @@ import { createServer } from 'node:http'
 import { dirname, extname, relative, resolve } from 'node:path'
 import { build as buildAstro } from 'astro'
 import { build } from 'esbuild'
-import { buildBrowserBundles } from './browser-bundles.ts'
 import { GifWriter } from 'omggif'
 import { PNG } from 'pngjs'
 import { main10PqFixture } from '../benchmark/heif/compatibility/generated-fixtures.ts'
@@ -13,6 +12,7 @@ import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createImageLibrary } from '../src/index.ts'
 import { heifSequence } from '../tests/fixtures/heif-sequence.ts'
+import { buildBrowserBundles } from './browser-bundles.ts'
 import { geoShowcaseSourceAliases } from './geo-showcase-build.ts'
 import { geoShowcaseZarrResources } from './geo-showcase-fixtures.ts'
 import { buildJpegXlShowcase, writeJpegXlShowcaseAssets } from './jpegxl-showcase-assets.ts'
@@ -40,6 +40,8 @@ const jpegXlSamples = [
 ] as const
 
 const benchmarkEntries = {
+  'browser-jpegxl-worker': 'src/browser-jpegxl-worker.ts',
+  'jpegxl-workers': 'browser-tests/jpegxl-workers-harness.ts',
   compatibility: 'browser-tests/compatibility-harness.ts',
   'jpegxl-pipeline': 'browser-tests/jpegxl-pipeline-harness.ts',
   'jpegxl-color': 'browser-tests/jpegxl-color-harness.ts',
@@ -315,8 +317,11 @@ await copyFile(
   'benchmark/corpus/files/libtiff-rgb-3c-8b.tiff',
   resolve(scientificFixtureDirectory, 'ordinary.tiff'),
 )
-if (process.env.PUREJSIMAGE_BROWSER_SUITE === 'pipeline') {
+const suite = process.env.PUREJSIMAGE_BROWSER_SUITE
+if (suite === 'pipeline' || suite === 'jpegxl') {
   await buildBrowserBundles(outputDirectory, {
+    'browser-jpegxl-worker': benchmarkEntries['browser-jpegxl-worker'],
+    'jpegxl-workers': benchmarkEntries['jpegxl-workers'],
     'jpegxl-pipeline': benchmarkEntries['jpegxl-pipeline'],
   })
 } else {
@@ -448,6 +453,12 @@ await copyFile(
 const png = PNG.sync.write(benchmarkPixels())
 const image = createImageLibrary([pngCodec, jpegCodec])
 const jpeg = await (await image.open(png)).jpeg({ quality: 85 }).toUint8Array()
+// Keep the even width for box pre-shrink and a partial final JPEG MCU row.
+// The resize parity test computes each target five times on every browser.
+const resizePng = PNG.sync.write(benchmarkPixels(160, 120))
+const resizeJpeg = await (await image.open(resizePng)).jpeg({ quality: 85 }).toUint8Array()
+await writeFile(resolve(fixtureDirectory, 'resize-input.png'), resizePng)
+await writeFile(resolve(fixtureDirectory, 'resize-input.jpg'), resizeJpeg)
 const wasmJpeg = await (await image.open(PNG.sync.write(benchmarkPixels(1_024, 1_024))))
   .jpeg({ quality: 85 })
   .toUint8Array()

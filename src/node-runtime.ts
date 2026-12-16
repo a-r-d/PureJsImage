@@ -416,20 +416,22 @@ const createDeflateEncoder = (
   }
 }
 
+const codecWorkers = () => import('./node-codec-workers.ts')
+
 export const createNodeRuntime = (options: Readonly<NodeRuntimeOptions> = {}): ImageRuntime =>
   Object.freeze<ImageRuntime>({
     availableParallelism,
+    async createJpegXlWorker() {
+      return (await codecWorkers()).startWorker<Uint8Array>('./node-jpegxl-worker')
+    },
     async createAvifGridWorker(options) {
-      const { createNodeAvifGridWorker } = await import('./node-avif-workers.ts')
-      return createNodeAvifGridWorker(options)
+      return (await codecWorkers()).createNodeAvifGridWorker(options)
     },
     async createAvifDecodeWorker() {
-      const { createNodeAvifDecodeWorker } = await import('./node-avif-workers.ts')
-      return createNodeAvifDecodeWorker()
+      return (await codecWorkers()).createNodeAvifDecodeWorker()
     },
     async createAvifAlphaWorker(options, band, fallback) {
-      const { createNodeAvifAlphaWorker } = await import('./node-avif-workers.ts')
-      return createNodeAvifAlphaWorker(options, band, fallback)
+      return (await codecWorkers()).createNodeAvifAlphaWorker(options, band, fallback)
     },
     createTemporaryStore: createTemporaryStoreFactory(options),
     createDeflateEncoder,

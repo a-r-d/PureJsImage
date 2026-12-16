@@ -3,7 +3,7 @@
 ## Quick answer
 
 <!-- capabilities:jpegxl-summary:start -->
-Decode common static JPEG XL with native precision, color, alpha and HDR; read wider Modular integer and floating samples, convert supported ICC and relative custom HDR color, preserve matching ICC and finite Float32 output, compose native float/CMYK or HDR VarDCT frames, stream lossless or Experimental lossy animation, and reconstruct eligible JPEGs byte for byte.
+Decode common static JPEG XL with native precision, color, alpha and HDR; read wider Modular integer and floating samples, convert supported ICC and relative custom HDR color, preserve matching ICC and finite Float32 output, compose native float/CMYK or HDR VarDCT frames, stream lossless or Experimental lossy animation, and reconstruct eligible JPEGs byte for byte. JPEG XL output keeps compatible static HDR gain maps through crop, resize, quarter turns, flips and automatic orientation. The separate JPEG XL API reads, embeds and renders maps.
 
 Decode status: Stable common static. Encode status: Stable lossless, static lossy and exact transcode.
 <!-- capabilities:jpegxl-summary:end -->
@@ -24,6 +24,33 @@ at native 8- and 16-bit RGB precision. Palettes without spatial prediction retai
 their global tables and intersecting group bands. Global Squeeze and other
 spatial dependencies use compact full-frame channel planes; `explainImage()`
 reports that fallback. Other transform combinations still need qualification.
+
+## Check the header before decoding
+
+In the unreleased version, `inspectJpegXl()` reports animation timing,
+embedded preview dimensions and extra channels without decoding the pixels.
+For example, run this from the repository root in Node.js after building the package.
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { inspectJpegXl } from 'purejsimage/jpegxl'
+
+const bytes = await readFile('tests/fixtures/jpegxl/m6-preview/embedded-preview.jxl')
+const info = await inspectJpegXl(bytes)
+console.log(info.previewSize) // { width: 333, height: 77 }
+console.log(info.expectedPixelFormat, info.resourceEstimates.nativeSampleBytes)
+```
+
+`animation` gives the tick rate, loop count and timecode flag. A still image
+has no animation header. `previewSize` is undefined when there is no embedded
+preview. `extraChannelInfo` lists channels in file order, including their
+names, bit depths and resolution shifts.
+
+`nativeSampleBytes` estimates the packed size of one frame in the default
+output format. A Float32 grayscale frame needs four bytes per pixel. The
+estimate excludes decoder scratch space and reference frames. Color conversion
+or channel selection can change the output format. Decoding still checks
+whether the file's profile, channels and frame layout are supported.
 
 ## Native precision and color
 

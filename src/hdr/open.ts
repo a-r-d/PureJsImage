@@ -20,7 +20,7 @@ import { createImageSource, readExactly } from '../source.ts'
 import { inspectHdrJpeg, type HdrJpegInspection, type HdrJpegLimits } from './jpeg.ts'
 import type { GainMapMetadata } from './model.ts'
 import { normalizeGainMapMetadata } from './model.ts'
-import { decodeTransfer, gainMapDisplayWeight, gainMapLinearOutputSemantics } from './math.ts'
+import { decodeTransfer, gainMultipliers, gainMapLinearOutputSemantics } from './math.ts'
 import { ImageSourceRange } from './source-slice.ts'
 import {
   encodeTransformedGainMapJpeg,
@@ -272,22 +272,6 @@ const alignedRgbBlocks = async function* (
   } finally {
     await iterator.return?.()
   }
-}
-
-const gainMultipliers = (metadata: GainMapMetadata, displayBoost: number): Float64Array => {
-  const weight = gainMapDisplayWeight(metadata, displayBoost)
-  const table = new Float64Array(3 * 256)
-  for (let channel = 0; channel < 3; channel += 1) {
-    const minimum = metadata.minimum[channel] ?? 0
-    const maximum = metadata.maximum[channel] ?? minimum
-    const inverseGamma = 1 / (metadata.gamma[channel] ?? 1)
-    for (let encoded = 0; encoded < 256; encoded += 1) {
-      const recovery = (encoded / 255) ** inverseGamma
-      const logBoost = minimum * (1 - recovery) + maximum * recovery
-      table[channel * 256 + encoded] = 2 ** (logBoost * weight)
-    }
-  }
-  return table
 }
 
 class OpenedGainMapImageImplementation implements OpenedGainMapImage {

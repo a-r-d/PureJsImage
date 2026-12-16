@@ -1,3 +1,4 @@
+import { encodedGainMap } from '../gain-map-pipeline.ts'
 import { throwIfAborted } from '../abort.ts'
 import type { EncodeRequest, ImageEncoder } from '../codec.ts'
 import type { PixelColorSemantics } from '../color.ts'
@@ -39,6 +40,7 @@ import {
   chooseJpegXlModularRct,
 } from './jpegxl-modular-rct.ts'
 import { learnJpegXlModularTree } from './jpegxl-modular-tree.ts'
+import { openJpegXlTileWorkers, type JpegXlTileWorkers } from './jpegxl-parallel-encode.ts'
 import {
   encodeJpegXlVarDct8Async,
   type JpegXlForwardFrameOptions,
@@ -84,7 +86,7 @@ export class JpegXlBitWriter {
       count < 0 ||
       count > 32 ||
       value < 0 ||
-      value >= 2 ** count
+      value >= (count < 31 ? 1 << count : 2 ** count)
     ) {
       throw invalidJpegXlInput('output bit field is invalid')
     }
@@ -110,11 +112,8 @@ export class JpegXlBitWriter {
   finish(): Uint8Array {
     if (this.#finished) return this.#finished
     this.alignToByte()
-    const output = copyJpegXlArray(
-      this.memory,
-      Uint8Array,
-      this.#bytes.subarray(0, this.#bitPosition >>> 3),
-    )
+    const output = allocateJpegXlArray(this.memory, Uint8Array, this.#bitPosition >>> 3)
+    output.set(this.#bytes.subarray(0, output.length))
     this.memory?.release(this.#bytes)
     this.#bytes = output
     this.#finished = output
@@ -306,6 +305,7 @@ interface ModularGroupSearchEvidence {
 }
 
 interface ResolvedJpegXlEncodeOptions {
+  readonly workers?: JpegXlTileWorkers
   readonly maxWorkingBytes?: number
   readonly maxOutputBytes?: number
   readonly mode: 'lossless' | 'lossy'
@@ -517,7 +517,7 @@ const validateHybridValue = (value: number): void => {
 
 const hybridToken = (value: number): number => {
   validateHybridValue(value)
-  return value < 256 ? value : 248 + Math.floor(Math.log2(value))
+  return value < 256 ? value : 248 + (31 - Math.clz32(value))
 }
 
 export const writeHybridUint = (
@@ -783,20 +783,20 @@ export const encodeHybridUintPacked = (
   config: Readonly<HybridUintEncoding>,
 ): number => {
   validateHybridValue(value)
-  const splitToken = 2 ** config.splitExponent
+  const { splitExponent, lsbInToken, msbInToken } = config
+  const splitToken = 1 << splitExponent
   if (value < splitToken) return value
-  const lowMask = 2 ** config.lsbInToken - 1
-  const low = value & lowMask
-  const shifted = Math.floor(value / 2 ** config.lsbInToken)
-  const extraBitCount = 31 - Math.clz32(shifted) - config.msbInToken
-  const high = Math.floor(shifted / 2 ** extraBitCount)
-  const tokenPayload =
-    (extraBitCount - (config.splitExponent - config.msbInToken - config.lsbInToken)) *
-      2 ** (config.msbInToken + config.lsbInToken) +
-    (high - 2 ** config.msbInToken) * 2 ** config.lsbInToken +
+  const low = value & ((1 << lsbInToken) - 1)
+  const shifted = value >>> lsbInToken
+  const extraBitCount = 31 - Math.clz32(shifted) - msbInToken
+  const high = shifted >>> extraBitCount
+  const tokenBits = msbInToken + lsbInToken
+  const token =
+    splitToken +
+    ((extraBitCount + tokenBits - splitExponent) << tokenBits) +
+    ((high - (1 << msbInToken)) << lsbInToken) +
     low
-  const token = splitToken + tokenPayload
-  const extraBits = shifted - high * 2 ** extraBitCount
+  const extraBits = shifted & ((1 << extraBitCount) - 1)
   return token + extraBitCount * 256 + extraBits * 8_192
 }
 
@@ -1250,7 +1250,7 @@ export const writeAnsPackedValues = (
   })
 }
 
-type ModularPixelFormat = 'gray8' | 'gray16' | 'rgb8' | 'rgb16' | 'rgba8' | 'rgba16'
+export type ModularPixelFormat = 'gray8' | 'gray16' | 'rgb8' | 'rgb16' | 'rgba8' | 'rgba16'
 
 const isRgb8 = (format: ModularPixelFormat): format is 'rgb8' | 'rgba8' =>
   format === 'rgb8' || format === 'rgba8'
@@ -2328,7 +2328,6 @@ const buildResidualPlan = (
   effort: JpegXlLosslessEffort,
   memory?: JpegXlEncoderMemory,
   selectedPredictors?: readonly number[],
-  treeOffsets?: Int32Array,
   cachedSearch?: SingleGroupPredictorSearch,
 ): ModularResidualPlan => {
   return withJpegXlMemory(memory, () => {
@@ -2348,7 +2347,7 @@ const buildResidualPlan = (
       treePredictors = Object.freeze([bestPredictor])
     }
     const leafWriter = new JpegXlBitWriter(memory)
-    const leafToChannel = writeChannelTree(leafWriter, treePredictors, false, treeOffsets)
+    const leafToChannel = writeChannelTree(leafWriter, treePredictors)
     const channelContexts = allocateJpegXlArray(memory, Uint16Array, planes.values.length)
     for (let context = 0; context < leafToChannel.length; context += 1) {
       channelContexts[leafToChannel[context] ?? 0] = context
@@ -2381,8 +2380,7 @@ const buildResidualPlan = (
         planes,
         predictors,
         (packedResidual, channel) => {
-          residuals[residualPosition] =
-            treeOffsets && predictors[channel] === 0 ? 0 : packedResidual
+          residuals[residualPosition] = packedResidual
           residualContexts[residualPosition] = channelContexts[channel] ?? 0
           residualPosition += 1
         },
@@ -2399,7 +2397,6 @@ const buildResidualPlan = (
       clustered,
       histogramCount: clustered ? 1 : planes.values.length,
       distanceMultiplier: planes.widths.reduce((maximum, width) => Math.max(maximum, width), 0),
-      ...(treeOffsets ? { treeOffsets } : {}),
     })
   })
 }
@@ -2458,7 +2455,7 @@ const gradientResidualPlan = (
 const buildTokenPlan = (
   residualPlan: Readonly<ModularResidualPlan>,
   effort: JpegXlLosslessEffort,
-  allowLz77: boolean,
+  mode: 'literal' | 'lz77' | 'in-place' | 'fast-lz77',
   memory?: JpegXlEncoderMemory,
   config: Readonly<HybridUintEncoding> = defaultModularHybridConfiguration,
   maxLz77Entries = 262_144,
@@ -2476,8 +2473,14 @@ const buildTokenPlan = (
       distanceMultiplier,
     } = residualPlan
     const originalCount = residuals.length
-    const useLz77 = allowLz77 && effort >= 5 && originalCount >= 64
-    const packedValues = allocateJpegXlArray(memory, Uint32Array, originalCount)
+    const fastMatches = mode === 'fast-lz77'
+    const useLz77 = (mode === 'lz77' || fastMatches) && effort >= 5 && originalCount >= 64
+    // A three-token match can cost more than its literals. The one-pass color path
+    // has no literal trial to fall back on, so use a more conservative threshold.
+    const minimumMatch = fastMatches ? 8 : 3
+    // Literal tokens replace one residual each. LZ77 needs the original match history.
+    const packedValues =
+      mode === 'in-place' ? residuals : allocateJpegXlArray(memory, Uint32Array, originalCount)
     const contexts = useLz77
       ? allocateJpegXlArray(memory, Uint16Array, packedValues.length)
       : residualContexts
@@ -2557,7 +2560,7 @@ const buildTokenPlan = (
             }
           }
           remember(matchSlot(hash), hash, position)
-          if (matchLength < 3) matchPosition = -1
+          if (matchLength < minimumMatch) matchPosition = -1
         }
         if (matchPosition >= 0) {
           const lengthPacked = encodeHybridUintPacked(matchLength - 3, {
@@ -2614,7 +2617,11 @@ const buildTokenPlan = (
     for (let context = 0; context < leafToChannel.length; context += 1) {
       entropyContextMap[context] = clustered ? 0 : (leafToChannel[context] ?? 0)
     }
-    if (useLz77) entropyContextMap[leafToChannel.length] = 0
+    // Separate match distances from color residuals on large groups.
+    if (useLz77 && fastMatches) {
+      entropyContextMap[leafToChannel.length] = histogramCount
+      frequencies.push(allocateJpegXlArray(memory, Uint32Array, 256))
+    }
     for (let position = 0; position < count; position += 1) {
       const context = contexts[position] ?? 0
       const histogram = frequencies[entropyContextMap[context] ?? 0]
@@ -2660,12 +2667,11 @@ const buildEntropyPlan = (
       gradientContexts
         ? (cachedSearch?.predictors ?? choosePredictors(planes, effort, memory))
         : undefined,
-      undefined,
       cachedSearch,
     )
     const residualPlan =
       gradientContexts && !base.clustered ? gradientResidualPlan(base, planes, memory) : base
-    return buildTokenPlan(residualPlan, effort, allowLz77, memory)
+    return buildTokenPlan(residualPlan, effort, allowLz77 ? 'lz77' : 'in-place', memory)
   })
 
 const writeAnsPixels = (
@@ -2917,13 +2923,15 @@ const encodeChannelPrefixGroup = (
   memory?: JpegXlEncoderMemory,
 ): {
   bytes: Uint8Array
-  predictors: readonly number[]
-  offsets: Int32Array
+  plan: ModularResidualPlan
 } => {
   return withJpegXlMemory(memory, () => {
     const predictors = [...chooseGroupPredictors(planes, 3, memory)]
     const offsets = allocateJpegXlArray(memory, Int32Array, planes.values.length)
+    // The prefix, literal ANS and LZ77 trials all use the same predictions.
+    const residuals = allocateJpegXlArray(memory, Uint32Array, modularSampleCount(planes))
     const frequencies: Uint32Array[] = []
+    let position = 0
     for (let channel = 0; channel < planes.values.length; channel++) {
       const plane = planes.values[channel]
       const width = planes.widths[channel]
@@ -2943,6 +2951,7 @@ const encodeChannelPrefixGroup = (
           const top = y > 0 ? (plane[previous + x] ?? 0) : left
           const topLeft = x > 0 && y > 0 ? (plane[previous + x - 1] ?? 0) : left
           const residual = packSigned(sample - fastPlanePrediction(predictor, left, top, topLeft))
+          residuals[position++] = residual
           const token = hybridToken(residual)
           counts[token] = (counts[token] ?? 0) + 1
           if (sample !== first) constant = false
@@ -2954,6 +2963,7 @@ const encodeChannelPrefixGroup = (
         // Merely giving a constant alpha plane its own histogram still costs a bit per pixel.
         predictors[channel] = 0
         offsets[channel] = first
+        residuals[position - plane.length] = 0
         counts.fill(0)
         counts[0] = plane.length
       }
@@ -2963,39 +2973,34 @@ const encodeChannelPrefixGroup = (
     writeModularHeader(writer, false, { useRct })
     const contexts = writeChannelTree(writer, predictors, false, offsets)
     const encodings = writeChannelPrefixCode(writer, contexts, frequencies)
+    const residualContexts = allocateJpegXlArray(memory, Uint16Array, residuals.length)
+    position = 0
     for (let channel = 0; channel < planes.values.length; channel++) {
       const plane = planes.values[channel]
-      const width = planes.widths[channel]
-      const height = planes.heights[channel]
-      const predictor = predictors[channel]
       const encoding = encodings[channel]
-      if (
-        !plane ||
-        width === undefined ||
-        height === undefined ||
-        predictor === undefined ||
-        !encoding
-      )
-        throw invalidJpegXlInput('prefix group encoding is missing')
-      if (predictor === 0) continue
-      for (let y = 0; y < height; y++) {
-        const row = y * width
-        const previous = row - width
-        let left = y > 0 ? (plane[previous] ?? 0) : 0
-        for (let x = 0; x < width; x++) {
-          const sample = plane[row + x] ?? 0
-          const top = y > 0 ? (plane[previous + x] ?? 0) : left
-          const topLeft = x > 0 && y > 0 ? (plane[previous + x - 1] ?? 0) : left
-          writeHybridUint(
-            writer,
-            packSigned(sample - fastPlanePrediction(predictor, left, top, topLeft)),
-            encoding,
-          )
-          left = sample
-        }
-      }
+      if (!plane || !encoding) throw invalidJpegXlInput('prefix group encoding is missing')
+      const end = position + plane.length
+      residualContexts.fill(contexts.indexOf(channel), position, end)
+      if (predictors[channel] !== 0)
+        for (; position < end; position++)
+          writeHybridUint(writer, residuals[position] ?? 0, encoding)
+      position = end
     }
-    return { bytes: writer.finish(), predictors, offsets }
+    return {
+      bytes: writer.finish(),
+      plan: {
+        predictors,
+        treePredictors: predictors,
+        treeOffsets: offsets,
+        gradientContexts: false,
+        leafToChannel: contexts,
+        residuals,
+        residualContexts,
+        clustered: false,
+        histogramCount: planes.values.length,
+        distanceMultiplier: planes.widths[0] ?? 0,
+      },
+    }
   })
 }
 
@@ -3007,17 +3012,137 @@ const encodeFastChannelGroup = (
   checkpoint?: () => Promise<void>,
 ): Promise<Uint8Array> =>
   withJpegXlMemoryAsync(memory, async () => {
-    const prefix = encodeChannelPrefixGroup(planes, useRct, memory)
+    const { bytes, plan } = encodeChannelPrefixGroup(planes, useRct, memory)
     await checkpoint?.()
-    const residualPlan = buildResidualPlan(planes, 3, memory, prefix.predictors, prefix.offsets)
     const transforms = { useRct }
-    const ans = encodeAdaptiveGroup(residualPlan, 1, false, outputLimit, memory, transforms)
+    const ans = encodeAdaptiveGroup(plan, 1, false, outputLimit, memory, transforms)
     await checkpoint?.()
     // One match history gives repeated residuals a bounded alternative to literal coding.
-    const lz = encodeAdaptiveGroup(residualPlan, 5, true, outputLimit, memory, transforms)
-    let selected = ans.length < prefix.bytes.length ? ans : prefix.bytes
+    const lz = encodeAdaptiveGroup(plan, 5, true, outputLimit, memory, transforms)
+    let selected = ans.length < bytes.length ? ans : bytes
     if (lz.length < selected.length) selected = lz
     return selected
+  })
+
+// At least 131,072 pixels amortize the gradient histograms and sampled RCT search.
+// Use the largest actual tile to keep narrow strips on the small-group policy.
+const hasLargeTile = (width: number, height: number): boolean =>
+  Math.min(width, 1024) * Math.min(height, 1024) >= 131_072
+
+// Fuse prediction and the signed left-minus-top-left context from gradientResidualPlan.
+// There is no intermediate channel-context image and no second pass over the planes.
+const fastGradientPlan = (
+  planes: Readonly<ModularPlanes>,
+  memory?: JpegXlEncoderMemory,
+): ModularResidualPlan => {
+  const predictors = chooseGroupPredictors(planes, 3, memory)
+  const leafToChannel = writeChannelTree(new JpegXlBitWriter(memory), predictors, true)
+  const residuals = allocateJpegXlArray(memory, Uint32Array, modularSampleCount(planes))
+  const residualContexts = allocateJpegXlArray(memory, Uint16Array, residuals.length)
+  let position = 0
+  for (let channel = 0; channel < planes.values.length; channel++) {
+    const plane = planes.values[channel]
+    const width = planes.widths[channel]
+    const height = planes.heights[channel]
+    const predictor = predictors[channel]
+    if (!plane || width === undefined || height === undefined || predictor === undefined)
+      throw invalidJpegXlInput('fast gradient plane is missing')
+    const negative = leafToChannel.indexOf(channel * 3)
+    const flat = leafToChannel.indexOf(channel * 3 + 1)
+    const positive = leafToChannel.indexOf(channel * 3 + 2)
+    for (let y = 0; y < height; y++) {
+      const row = y * width
+      let left = y > 0 ? (plane[row - width] ?? 0) : 0
+      let topLeft = left
+      for (let x = 0; x < width; x++) {
+        const value = plane[row + x] ?? 0
+        const top = y > 0 ? (plane[row - width + x] ?? 0) : left
+        const previous = y > 0 ? topLeft : left
+        residuals[position] = packSigned(
+          value - fastPlanePrediction(predictor, left, top, previous),
+        )
+        residualContexts[position++] =
+          left === previous ? flat : left > previous ? positive : negative
+        topLeft = top
+        left = value
+      }
+    }
+  }
+  return {
+    predictors,
+    treePredictors: predictors,
+    gradientContexts: true,
+    leafToChannel,
+    residuals,
+    residualContexts,
+    clustered: false,
+    histogramCount: leafToChannel.length,
+    distanceMultiplier: planes.widths[0] ?? 0,
+  }
+}
+
+export const encodeFastModularTile = (
+  width: number,
+  height: number,
+  pixels: Uint8Array,
+  format: ModularPixelFormat,
+  limit: number,
+  memory?: JpegXlEncoderMemory,
+  checkpoint?: () => Promise<void>,
+  sourceWidth = width,
+  originX = 0,
+  originY = 0,
+  singleGroup = false,
+): Promise<Uint8Array> =>
+  withJpegXlMemoryAsync(memory, async () => {
+    const planes = createModularPlanes(
+      pixels,
+      sourceWidth,
+      originX,
+      originY,
+      width,
+      height,
+      format,
+      false,
+      memory,
+    )
+    if (isRgb8(format) && hasLargeTile(width, height)) {
+      const rctType = chooseJpegXlModularRct(
+        pixels,
+        width,
+        height,
+        format,
+        6,
+        memory,
+        originX,
+        originY,
+        sourceWidth,
+        1024,
+      )
+      if (rctType !== 0) applyModularRct(planes.values, 0, rctType)
+      const plan = fastGradientPlan(planes, memory)
+      for (const plane of planes.values) memory?.release(plane)
+      const repeated = hasRepeatedColorResiduals(plan.residuals, planes.values.length)
+      await checkpoint?.()
+      const tokens = buildTokenPlan(plan, 5, repeated ? 'fast-lz77' : 'in-place', memory)
+      if (repeated) {
+        memory?.release(plan.residuals)
+        memory?.release(plan.residualContexts)
+      }
+      return serializeModularAnsGroup(
+        tokens,
+        limit,
+        memory,
+        { useRct: rctType !== 0, rctType },
+        defaultModularHybridConfiguration,
+        singleGroup,
+      )
+    }
+    const raw = await encodeFastChannelGroup(planes, false, limit, memory, checkpoint)
+    if (planes.values.length < 3) return raw
+    applyModularRct(planes.values)
+    const rct = await encodeFastChannelGroup(planes, true, limit, memory, checkpoint)
+    return rct.length < raw.length ? rct : raw
   })
 
 const encodeChannelPrefixFrameSections = (
@@ -3028,6 +3153,7 @@ const encodeChannelPrefixFrameSections = (
   memory?: JpegXlEncoderMemory,
   checkpoint?: () => Promise<void>,
   groupDimension = 1024,
+  workers?: JpegXlTileWorkers,
 ): Promise<readonly Uint8Array[]> => {
   return withJpegXlMemoryAsync(memory, async () => {
     const globalWriter = new JpegXlBitWriter(memory)
@@ -3040,29 +3166,42 @@ const encodeChannelPrefixFrameSections = (
     const dcGroups = Math.ceil(width / dcDimension) * Math.ceil(height / dcDimension)
     for (let group = 0; group < dcGroups; group++)
       sections.push(allocateJpegXlArray(memory, Uint8Array, 0))
-    for (let originY = 0; originY < height; originY += groupDimension) {
-      for (let originX = 0; originX < width; originX += groupDimension) {
-        await checkpoint?.()
-        const section = await withJpegXlMemoryAsync(memory, async () => {
-          const planes = createModularPlanes(
-            pixels,
-            width,
-            originX,
-            originY,
-            Math.min(groupDimension, width - originX),
-            Math.min(groupDimension, height - originY),
-            format,
-            false,
-            memory,
-          )
-          const limit = resolveJpegXlLimits().maxCodestreamBytes - jpegXlPartsByteLength(sections)
-          const raw = await encodeFastChannelGroup(planes, false, limit, memory, checkpoint)
-          if (planes.values.length < 3) return raw
-          applyModularRct(planes.values)
-          const rct = await encodeFastChannelGroup(planes, true, limit, memory, checkpoint)
-          return rct.length < raw.length ? rct : raw
-        })
-        sections.push(section)
+    const across = Math.ceil(width / groupDimension)
+    const groups = across * Math.ceil(height / groupDimension)
+    const local = (index: number, limit: number) => {
+      const x = (index % across) * groupDimension
+      const y = Math.floor(index / across) * groupDimension
+      return encodeFastModularTile(
+        Math.min(groupDimension, width - x),
+        Math.min(groupDimension, height - y),
+        pixels,
+        format,
+        limit,
+        memory,
+        checkpoint,
+        width,
+        x,
+        y,
+      )
+    }
+    for (let index = 0; index < groups; ) {
+      await checkpoint?.()
+      const limit = resolveJpegXlLimits().maxCodestreamBytes - jpegXlPartsByteLength(sections)
+      if (workers) {
+        const batch = await workers.batch(
+          pixels,
+          format,
+          groupDimension,
+          index,
+          groups - index,
+          limit,
+          () => local(index, limit),
+        )
+        sections.push(...batch)
+        index += batch.length
+      } else {
+        sections.push(await local(index, limit))
+        index++
       }
     }
     return Object.freeze(sections)
@@ -3134,7 +3273,7 @@ const encodeSingleGroupSection = (
           predictorSearches.set(prepared, search)
         }
         const plan = effortOneResiduals
-          ? buildTokenPlan(effortOneResiduals, allowLz77 ? 5 : 1, allowLz77, memory)
+          ? buildTokenPlan(effortOneResiduals, 5, allowLz77 ? 'lz77' : 'literal', memory)
           : buildEntropyPlan(prepared.planes, effort, allowLz77, memory, gradientContexts, search)
         return serializeModularAnsGroup(
           plan,
@@ -3566,7 +3705,14 @@ const encodeAdaptiveGroup = (
   maxLz77Entries = 262_144,
 ): Uint8Array =>
   withJpegXlMemory(memory, () => {
-    const plan = buildTokenPlan(residualPlan, effort, allowLz77, memory, config, maxLz77Entries)
+    const plan = buildTokenPlan(
+      residualPlan,
+      effort,
+      allowLz77 ? 'lz77' : 'literal',
+      memory,
+      config,
+      maxLz77Entries,
+    )
     return serializeModularAnsGroup(plan, outputLimit, memory, transforms, config, singleGroup)
   })
 
@@ -3594,7 +3740,7 @@ export const encodeRepeatedJpegXlAlphaGroup = (
           for (const gradientContexts of [false, true]) {
             const candidate = withJpegXlMemory(memory, () => {
               const residuals = gradientContexts ? gradientResidualPlan(base, planes, memory) : base
-              const plan = buildTokenPlan(residuals, 7, true, memory, config)
+              const plan = buildTokenPlan(residuals, 7, 'lz77', memory, config)
               const bitLength = { value: 0 }
               const bytes = serializeModularAnsGroup(
                 plan,
@@ -4080,7 +4226,7 @@ const tryMultiplierGroup = (
         }
         pos = end
       }
-      const tokens = buildTokenPlan(plan, 3, false, memory)
+      const tokens = buildTokenPlan(plan, 3, 'in-place', memory)
       const bytes = serializeModularAnsGroup(
         { ...tokens, treeMultipliers: multipliers },
         bestBytes,
@@ -4743,6 +4889,7 @@ const encodeFrameSections = (
   evidence?: ModularGroupSearchEvidence[],
   sourceChannels?: 4,
   budgetBytes?: number,
+  workers?: JpegXlTileWorkers,
 ): Promise<readonly Uint8Array[]> => {
   return withJpegXlMemoryAsync(memory, async () => {
     const groupDimension = 1_024
@@ -4750,8 +4897,11 @@ const encodeFrameSections = (
     const groupsDown = Math.ceil(height / groupDimension)
     const groupCount = groupsAcross * groupsDown
     if (effort === 1) {
+      const fastColor = isRgb8(format) && hasLargeTile(width, height)
       if (groupCount !== 1) {
-        const fast = encodeFastFrameSections(pixels, width, height, format, memory)
+        const fast = fastColor
+          ? undefined
+          : encodeFastFrameSections(pixels, width, height, format, memory)
         const channelPrefix = await encodeChannelPrefixFrameSections(
           pixels,
           width,
@@ -4759,10 +4909,29 @@ const encodeFrameSections = (
           format,
           memory,
           checkpoint,
+          groupDimension,
+          workers,
         )
+        if (!fast) return channelPrefix
         const fastBytes = frameSectionBytes(fast)
         const channelBytes = frameSectionBytes(channelPrefix)
         return channelBytes < fastBytes ? channelPrefix : fast
+      }
+      if (fastColor) {
+        const section = await encodeFastModularTile(
+          width,
+          height,
+          pixels,
+          format,
+          resolveJpegXlLimits().maxCodestreamBytes,
+          memory,
+          checkpoint,
+          width,
+          0,
+          0,
+          true,
+        )
+        return Object.freeze([section])
       }
       const ans = await encodeSingleGroupSection(
         pixels,
@@ -4897,7 +5066,8 @@ export const encodedJpegXlMetadataBoxes = (
     if (metadata.icc) {
       throw unsupportedOperation('JPEG XL ICC profiles must be encoded in the codestream')
     }
-    if (!metadata.exif && !metadata.xmp && !metadata.jumbf) return Object.freeze([])
+    const gain = metadata[encodedGainMap]
+    if (!metadata.exif && !metadata.xmp && !metadata.jumbf && !gain) return Object.freeze([])
     if (!container) {
       throw unsupportedOperation('JPEG XL metadata requires container output')
     }
@@ -4950,6 +5120,13 @@ export const encodedJpegXlMetadataBoxes = (
     const metadataBytes = jpegXlPartsByteLength(boxes)
     if (metadataBytes > resolveJpegXlLimits().maxMetadataBytes) {
       throw limitExceeded('JPEG XL preserved metadata exceeds maxMetadataBytes')
+    }
+    if (gain) {
+      boxes.push(
+        boxHeader('jhgm', gain.header.length + gain.codestream.length, memory),
+        gain.header,
+        gain.codestream,
+      )
     }
     return Object.freeze(boxes)
   })
@@ -6062,6 +6239,7 @@ const encodeLossyCodestream = (
   memory: JpegXlEncoderMemory,
   checkpoint: () => Promise<void>,
   limits: Readonly<ImageLimits>,
+  parallel?: EncodeRequest,
 ): Promise<EncodedJpegXlCodestream> =>
   withJpegXlMemoryAsync(memory, async () => {
     const writer = new JpegXlBitWriter(memory)
@@ -6100,7 +6278,7 @@ const encodeLossyCodestream = (
         options.progressive,
         forwardColor,
         limits,
-        frame,
+        parallel ? { ...frame, parallel } : frame,
       )
     // Opaque 8-bit sRGB photos use the libjxl-derived transform and quantization decisions.
     // Artwork, screenshots and documents with many flat blocks keep the established encoder.
@@ -6384,6 +6562,7 @@ const encodeCodestream = (
           memory,
           checkpoint,
           256,
+          options.workers,
         )
       : localColor
         ? await encodeAdaptiveFrameSections(
@@ -6413,6 +6592,7 @@ const encodeCodestream = (
             evidence,
             sourceChannels,
             budgetBytes,
+            options.workers,
           )
     const sectionBytes = jpegXlPartsByteLength(sections)
     const remainingOutputBytes = (memory?.outputLimit ?? 134_217_728) - sectionBytes
@@ -6442,6 +6622,7 @@ const encodeCodestream = (
       localColor ||
       options.mode !== 'lossless' ||
       (options.effort < 7 && options.effort !== 1) ||
+      (options.effort === 1 && hasLargeTile(width, height)) ||
       !isRgb8(format) ||
       width * height < 262_144 ||
       width * height > 4_194_304 ||
@@ -6592,6 +6773,7 @@ export const resolveJpegXlEncodeOptions = (
       key !== 'progressive' &&
       key !== 'effort' &&
       key !== 'container' &&
+      key !== 'gainMap' &&
       key !== 'codestreamLevel' &&
       key !== 'sampleBitDepth' &&
       key !== 'alphaBitDepth' &&
@@ -6977,7 +7159,10 @@ class JpegXlModularEncoder implements ImageEncoder {
         : 3
     const bytesPerSample = request.pixelFormat.endsWith('16') ? 2 : 1
     this.#rowBytes = request.width * channels * bytesPerSample
+    const gain = request.metadata?.[encodedGainMap]
+    const gainBytes = gain ? gain.header.length + gain.codestream.length + 8 : 0
     const metadataBytes =
+      gainBytes +
       (request.metadata?.exif ? request.metadata.exif.byteLength + 12 : 0) +
       (request.metadata?.xmp ? request.metadata.xmp.byteLength + 8 : 0) +
       (request.metadata?.jumbf ? request.metadata.jumbf.byteLength + 8 : 0)
@@ -6987,9 +7172,9 @@ class JpegXlModularEncoder implements ImageEncoder {
     if (codestreamLimit < 1)
       throw limitExceeded('JPEG XL output headers and metadata exceed maxOutputBytes')
     this.#memory = new JpegXlEncoderMemory(
-      options.maxWorkingBytes ??
+      (options.maxWorkingBytes ??
         request.limits?.maxDecodedBytes ??
-        defaultImageLimits.maxDecodedBytes,
+        defaultImageLimits.maxDecodedBytes) - gainBytes,
       codestreamLimit,
     )
     this.#pixels = this.#memory.allocate(Uint8Array, this.#rowBytes * request.height)
@@ -7031,6 +7216,7 @@ class JpegXlModularEncoder implements ImageEncoder {
     if (this.#state !== 'open') throw invalidJpegXlInput('encoder is already closed')
     this.#state = 'finishing'
     this.#finishingActive = true
+    let workers: JpegXlTileWorkers
     try {
       if (this.#nextY !== this.#request.height) {
         throw truncatedInput(
@@ -7055,6 +7241,8 @@ class JpegXlModularEncoder implements ImageEncoder {
         this.#checkActive()
         nextYield = performance.now() + 16
       }
+      if (this.#request.threads && this.#options.mode === 'lossless' && this.#options.effort === 1)
+        workers = await openJpegXlTileWorkers(this.#request, this.#memory)
       const codestream =
         this.#options.mode === 'lossy'
           ? await encodeLossyCodestream(
@@ -7066,13 +7254,14 @@ class JpegXlModularEncoder implements ImageEncoder {
               this.#memory,
               checkpoint,
               this.#request.limits ?? defaultImageLimits,
+              this.#request.threads && this.#options.effort === 1 ? this.#request : undefined,
             )
           : await encodeCodestream(
               pixels,
               this.#request.width,
               this.#request.height,
               this.#request.pixelFormat,
-              this.#options,
+              workers ? { ...this.#options, workers } : this.#options,
               this.#memory,
               checkpoint,
               this.#groupSearchEvidence,
@@ -7112,6 +7301,7 @@ class JpegXlModularEncoder implements ImageEncoder {
       await this.abort(error)
       throw error
     } finally {
+      if (workers) await workers.close()
       this.#pixels = undefined
       this.#memory.close()
       this.#finishingActive = false
@@ -7279,7 +7469,7 @@ export const encodeForwardModularLzGroup = (
           try {
             retain(
               withJpegXlMemory(memory, () => {
-                const plan = buildTokenPlan(residuals, 7, lz, memory, config)
+                const plan = buildTokenPlan(residuals, 7, lz ? 'lz77' : 'literal', memory, config)
                 const bitLength = { value: 0 }
                 const bytes = serializeModularAnsGroup(
                   plan,

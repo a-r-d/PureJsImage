@@ -154,6 +154,11 @@ export const createJpegDerivedJpegXlDecoder = async (
   )
 }
 
+type LoadVarDctPixels = (
+  signal: AbortSignal | undefined,
+  runtime: DecodeRequest['runtime'],
+) => Promise<JpegXlVarDctPixels>
+
 class VarDctJpegXlDecoder implements ImageDecoder {
   readonly width: number
   readonly height: number
@@ -166,14 +171,14 @@ class VarDctJpegXlDecoder implements ImageDecoder {
     progressive: false,
   })
   readonly #displayRanges: readonly { readonly black: number; readonly white: number }[]
-  #loadPixels: ((signal: AbortSignal | undefined) => Promise<JpegXlVarDctPixels>) | undefined
+  #loadPixels: LoadVarDctPixels | undefined
   readonly #signal: AbortSignal | undefined
   readonly #memory: JpegXlVarDctMemoryLedger
   readonly #evidence: EvidenceContext | undefined
 
   constructor(
     frame: Readonly<JpegXlFrameStructure>,
-    loadPixels: (signal: AbortSignal | undefined) => Promise<JpegXlVarDctPixels>,
+    loadPixels: LoadVarDctPixels,
     colorSemantics: PixelColorSemantics,
     signal: AbortSignal | undefined,
     memory: JpegXlVarDctMemoryLedger,
@@ -231,7 +236,10 @@ class VarDctJpegXlDecoder implements ImageDecoder {
     throwIfAborted(this.#signal)
     throwIfAborted(request.signal)
     this.#loadPixels = undefined
-    const pixels = await loadPixels(combineAbortSignals(this.#signal, request.signal))
+    const pixels = await loadPixels(
+      combineAbortSignals(this.#signal, request.signal),
+      request.runtime,
+    )
     const channels = pixelBytesPerPixel(this.pixelFormat)
     const stride = region.width * channels
     const sourceStride = this.width * channels
@@ -353,7 +361,7 @@ export const createJpegXlVarDctDecoder = async (
   preflightJpegXlVarDctWorkingMemory(frame, limits, dependencyBytes)
   const evidence = options.evidence?.child('jpegxl-selected-vardct')
   const memory = new JpegXlVarDctMemoryLedger(limits.maxDecodedBytes, evidence)
-  const loadPixels = async (signal: AbortSignal | undefined): Promise<JpegXlVarDctPixels> => {
+  const loadPixels: LoadVarDctPixels = async (signal, runtime) => {
     const readOptions = { ...options, ...(signal ? { signal } : {}) }
     evidence?.operation({ operationId: 'selected-vardct-materialization', phase: 'start' })
     try {
@@ -499,7 +507,27 @@ export const createJpegXlVarDctDecoder = async (
       }
       const firstSection = sections[0]
       if (!firstSection) throw invalidJpegXlInput('VarDCT global section is missing')
-      const pixels = await decodeJpegXlDct8SectionCancellable(
+      let pixels: JpegXlVarDctPixels | undefined
+      if (
+        options.threads &&
+        options.threads > 1 &&
+        runtime?.createJpegXlWorker &&
+        frame.width * frame.height >= 6_000_000 &&
+        frame.groupsDown >= 6 &&
+        !dependencyFrames.length
+      ) {
+        const { tryParallelJpegXlDecode } = await import('./jpegxl-parallel-decode.ts')
+        pixels = await tryParallelJpegXlDecode(
+          frame,
+          sections,
+          limits,
+          memory,
+          runtime,
+          Math.min(options.threads, Math.floor(frame.groupsDown / 3)),
+          signal,
+        )
+      }
+      pixels ??= await decodeJpegXlDct8SectionCancellable(
         readOptions.signal,
         firstSection,
         frame,

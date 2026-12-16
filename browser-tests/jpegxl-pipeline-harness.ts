@@ -67,6 +67,9 @@ import {
 import { defaultImageLimits } from '../src/limits.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
+import { decodeGradientExtremes } from '../tests/helpers/jpegxl-modular-gradient.ts'
+
+export { inspectJpegXl }
 
 export const verifyJpegXlRateDistortionSelection = async () => {
   const width = 512
@@ -464,6 +467,7 @@ export const verifyLevelTenJpegXl = async (bytes: Uint8Array) => {
     writerLevel: inspection.level,
     groupedSamples,
     groupedChecksum,
+    gradientExtremes: await decodeGradientExtremes(),
     vardctBytes: vardct.length,
     vardctKind: vardctInspection.kind,
     vardctLevel: vardctInspection.level,

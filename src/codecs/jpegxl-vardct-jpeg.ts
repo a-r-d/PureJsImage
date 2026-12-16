@@ -452,17 +452,19 @@ const dcContextPlane = (
   dcGroup: Readonly<JpegXlJpegDcGroup>,
   shifts: readonly (readonly [number, number])[],
   blockContexts: Readonly<JpegXlJpegBlockContexts>,
-): Uint8Array<ArrayBufferLike> => {
-  const output = new Uint8Array(dcGroup.blockWidth * dcGroup.blockHeight)
-  if (blockContexts.dcContextCount === 1) return output
+  options: Readonly<JpegXlJpegAcGroupOptions>,
+): Uint8Array | undefined => {
+  if (blockContexts.dcContextCount === 1) return undefined
+  const { blockX, blockY, blockWidth, blockHeight } = options
+  const output = new Uint8Array(blockWidth * blockHeight)
   const planeForChannel = (channel: number): Float64Array<ArrayBufferLike> => {
     const plane = dcGroup.dcCoefficients[channel < 2 ? channel ^ 1 : channel]
     if (!plane) throw invalidInput('JPEG-derived JPEG XL DC plane is missing')
     return plane
   }
-  for (let y = 0; y < dcGroup.blockHeight; y += 1) {
-    for (let x = 0; x < dcGroup.blockWidth; x += 1) {
-      const buckets = [0, 0, 0]
+  const buckets = new Uint32Array(3)
+  for (let y = blockY; y < blockY + blockHeight; y += 1) {
+    for (let x = blockX; x < blockX + blockWidth; x += 1) {
       for (let channel = 0; channel < 3; channel += 1) {
         const shift = shifts[channel]
         const thresholds = blockContexts.dcThresholds[channel]
@@ -472,9 +474,9 @@ const dcContextPlane = (
         if (coefficient === undefined) {
           throw invalidInput('JPEG-derived JPEG XL DC context index is invalid')
         }
-        for (const threshold of thresholds) {
-          if (coefficient > threshold) buckets[channel] = (buckets[channel] ?? 0) + 1
-        }
+        let count = 0
+        for (const threshold of thresholds) if (coefficient > threshold) count++
+        buckets[channel] = count
       }
       let bucket = buckets[0] ?? 0
       bucket *= (blockContexts.dcThresholds[2]?.length ?? 0) + 1
@@ -484,7 +486,7 @@ const dcContextPlane = (
       if (bucket >= blockContexts.dcContextCount) {
         throw invalidInput('JPEG-derived JPEG XL DC context is out of range')
       }
-      output[y * dcGroup.blockWidth + x] = bucket
+      output[(y - blockY) * blockWidth + x - blockX] = bucket
     }
   }
   return output
@@ -563,12 +565,13 @@ export const decodeJpegXlJpegAcGroup = (
   if (histogram >= histogramCount) {
     throw invalidInput('JPEG-derived JPEG XL histogram selector is invalid')
   }
+  const coefficientMultiplier = 1 << coefficientShift
   const maximumBlocks = blockWidth * blockHeight * 3
   const symbols =
     reader.remainingBits === 0
       ? undefined
       : new JpegXlEntropySymbolReader(hfPass.coefficientCode, maximumBlocks * 64)
-  const dcContexts = dcContextPlane(dcGroup, shifts, lfGlobal.blockContexts)
+  const dcContexts = dcContextPlane(dcGroup, shifts, lfGlobal.blockContexts, options)
   const contextOffset = histogram * lfGlobal.blockContexts.contextCount * (37 + 458)
   const nonzeroPlanes: Int32Array<ArrayBufferLike>[] = []
   const internalCoefficients: Int32Array<ArrayBufferLike>[] = []
@@ -638,7 +641,7 @@ export const decodeJpegXlJpegAcGroup = (
           throw invalidInput('JPEG-derived JPEG XL AC channel is missing')
         }
         const predicted = predictNonzeroCount(nonzeroPlane, width, localX, localY)
-        const dcIndex = dcContexts[fullY * dcGroup.blockWidth + fullX]
+        const dcIndex = dcContexts ? dcContexts[y * blockWidth + x] : 0
         const quantization = dcGroup.quantization[fullY * dcGroup.blockWidth + fullX]
         if (dcIndex === undefined || quantization === undefined) {
           throw invalidInput('JPEG-derived JPEG XL AC block metadata is missing')
@@ -696,7 +699,7 @@ export const decodeJpegXlJpegAcGroup = (
             throw invalidInput('JPEG-derived JPEG XL empty AC group declares nonzero coefficients')
           }
           const encoded = symbols.readHybridUint(coefficientContext, reader)
-          const coefficient = unpackCoefficient(encoded) * 2 ** coefficientShift
+          const coefficient = unpackCoefficient(encoded) * coefficientMultiplier
           const position = order[scan]
           if (position === undefined) {
             throw invalidInput('JPEG-derived JPEG XL coefficient order is incomplete')

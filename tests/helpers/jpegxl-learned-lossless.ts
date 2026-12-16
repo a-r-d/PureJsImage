@@ -4,9 +4,8 @@ import { defaultImageLimits } from '../../src/limits.ts'
 import { Uint8ArraySink } from '../../src/sink.ts'
 import { MemorySource } from '../../src/source.ts'
 
-export const learnedLosslessFixture = (depth: 8 | 16, width: 1024 | 1025) => {
-  const height = 257,
-    sampleBytes = depth / 8,
+export const learnedLosslessFixture = (depth: 8 | 16, width: 1024 | 1025, height = 257) => {
+  const sampleBytes = depth / 8,
     maximum = 2 ** depth - 1,
     format: 'rgba8' | 'rgba16' = depth === 8 ? 'rgba8' : 'rgba16'
   const pixels = new Uint8Array(width * height * 4 * sampleBytes)
@@ -43,9 +42,8 @@ export const learnedLosslessFixture = (depth: 8 | 16, width: 1024 | 1025) => {
   return { depth, width, height, format, pixels }
 }
 
-export const paletteLosslessFixture = (): ReturnType<typeof learnedLosslessFixture> => {
-  const width = 1024,
-    height = 385
+export const paletteLosslessFixture = (height = 385): ReturnType<typeof learnedLosslessFixture> => {
+  const width = 1024
   const pixels = new Uint8Array(width * height * 4)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -72,9 +70,9 @@ export const paletteLosslessFixture = (): ReturnType<typeof learnedLosslessFixtu
 export const reversibleColorFixture = (
   depth: 8 | 16,
   primary: 0 | 1 | 2,
+  height = 65,
 ): ReturnType<typeof learnedLosslessFixture> => {
   const width = 1024,
-    height = 65,
     sampleBytes = depth / 8,
     maximum = 2 ** depth - 1,
     format = depth === 8 ? 'rgba8' : 'rgba16'
@@ -198,8 +196,12 @@ export const verifyLearnedLosslessSamples = async (
   if (rows !== fixture.height) throw new Error('Learned output rows are incomplete')
 }
 
-export const verifyReversibleLosslessColor = async (depth: 8 | 16, primary: 0 | 1 | 2) => {
-  const fixture = reversibleColorFixture(depth, primary)
+export const verifyReversibleLosslessColor = async (
+  depth: 8 | 16,
+  primary: 0 | 1 | 2,
+  height?: number,
+) => {
+  const fixture = reversibleColorFixture(depth, primary, height)
   const original = Uint8Array.from(fixture.pixels)
   const result = await encodeLearnedLosslessFixture(fixture)
   const reference = await encodeLearnedLosslessFixture(fixture, 5)
@@ -222,8 +224,12 @@ export const verifyReversibleLosslessColor = async (depth: 8 | 16, primary: 0 | 
   }
 }
 
-export const verifyLearnedLosslessFixture = async (depth: 8 | 16, width: 1024 | 1025) => {
-  const fixture = learnedLosslessFixture(depth, width)
+export const verifyLearnedLosslessFixture = async (
+  depth: 8 | 16,
+  width: 1024 | 1025,
+  height?: number,
+) => {
+  const fixture = learnedLosslessFixture(depth, width, height)
   const result = await encodeLearnedLosslessFixture(fixture)
   const reference = await encodeLearnedLosslessFixture(fixture, 5)
   if (result.encoded.length >= reference.encoded.length)

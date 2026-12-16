@@ -3,6 +3,10 @@ import { jpegxlCodec } from '../src/codecs/jpegxl.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { jpegXlArtworkPixels, verifyJpegXlArtwork } from './helpers/jpegxl-artwork.ts'
+import { exhaustiveJpegXl as exhaustive, artworkSize as size } from './helpers/jpegxl-parity.ts'
+
+// The fallback peaks below this threshold, while the winning exact candidate exceeds it.
+const exactThreshold = exhaustive ? 9_500_000 : 1_500_000
 
 describe('JPEG XL exact artwork candidate', () => {
   it('preserves every sample above the former quarter-megapixel extent limit', async () => {
@@ -28,18 +32,26 @@ describe('JPEG XL exact artwork candidate', () => {
     expect(result.ownedAllocations).toBe(0)
   }, 30_000)
 
-  for (const alpha of ['varying', 'hidden'] as const)
-    it(`keeps exact visible color when lossy DC becomes smaller for ${alpha}-alpha artwork`, async () => {
-      const result = await verifyJpegXlArtwork({ alpha })
+  it('encodes the same exact visible colors regardless of hidden RGB', async () => {
+    const varying = await verifyJpegXlArtwork({ ...size, alpha: 'varying' })
+    const hidden = await verifyJpegXlArtwork({ ...size, alpha: 'hidden' })
+    expect(hidden.bytes).toBe(varying.bytes)
+    expect(hidden.encodedChecksum).toBe(varying.encodedChecksum)
+    expect(hidden.decodedChecksum).toBe(varying.decodedChecksum)
+    if (exhaustive) {
       // A smaller lossy alpha stream must preserve the established exact-color selection.
-      expect(result.bytes).toBe(13807)
-      expect(result.encodedChecksum).toBe(1526632822)
-      expect(result.decodedChecksum).toBe(2516035649)
+      expect(varying.bytes).toBe(13807)
+      expect(varying.encodedChecksum).toBe(1526632822)
+      expect(varying.decodedChecksum).toBe(2516035649)
+    }
+    for (const result of [varying, hidden]) {
       expect(result.visibleError).toBe(0)
+      expect(result.hiddenError).toBe(0)
       expect(result.alphaError).toBe(0)
       expect(result.ownedLive).toBe(0)
       expect(result.ownedAllocations).toBe(0)
-    }, 60_000)
+    }
+  }, 120_000)
 
   for (const [options, encodedChecksum, decodedChecksum] of [
     // Expanded color DC saves 2,182 progressive bytes; both decoder grids retain these pixels.
@@ -49,7 +61,8 @@ describe('JPEG XL exact artwork candidate', () => {
     // Visible-color admission now preserves every sample above the former area ceiling.
     [{ width: 1025, height: 1025 }, 2194658254, 4058247199],
     [{ width: 512, height: 512 }, 2502169417, 3681525189],
-  ] as const)
+  ] as const) {
+    if (!exhaustive && 'width' in options) continue
     it(`preserves the existing protected path for ${JSON.stringify(options)}`, async () => {
       const result = await verifyJpegXlArtwork(options)
       expect(result.encodedChecksum).toBe(encodedChecksum)
@@ -60,9 +73,10 @@ describe('JPEG XL exact artwork candidate', () => {
       expect(result.ownedLive).toBe(0)
       expect(result.ownedAllocations).toBe(0)
     }, 30_000)
+  }
 
   it('releases candidate storage when aborted after the exact search starts', async () => {
-    const fixture = jpegXlArtworkPixels()
+    const fixture = jpegXlArtworkPixels(size)
     const sink = new Uint8ArraySink()
     const encoder = await jpegxlCodec.createEncoder?.(sink, {
       width: fixture.width,
@@ -107,11 +121,10 @@ describe('JPEG XL exact artwork candidate', () => {
         throw new Error('Missing artwork storage accounting')
       return encoder.managedPeakBytes
     }
-    // The independently frozen native path peaks below this; exact planes exceed it.
-    while (!settled && peak() <= 9_500_000)
+    while (!settled && peak() <= exactThreshold)
       await new Promise<void>((resolve) => setTimeout(resolve, 0))
     expect(settled).toBe(false)
-    expect(peak()).toBeGreaterThan(9_500_000)
+    expect(peak()).toBeGreaterThan(exactThreshold)
     const reason = new Error('abort optional artwork search')
     await encoder.abort?.(reason)
     await finish
@@ -122,7 +135,7 @@ describe('JPEG XL exact artwork candidate', () => {
   }, 30_000)
 
   it('releases a winning exact candidate when the output sink fails', async () => {
-    const fixture = jpegXlArtworkPixels()
+    const fixture = jpegXlArtworkPixels(size)
     const reason = new Error('artwork output failure')
     let aborted: unknown,
       attempted = 0
@@ -168,7 +181,9 @@ describe('JPEG XL exact artwork candidate', () => {
     await expect(encoder.finish()).rejects.toBe(reason)
     expect(attempted).toBeGreaterThan(0)
     expect(aborted).toBe(reason)
-    expect('managedPeakBytes' in encoder ? encoder.managedPeakBytes : 0).toBeGreaterThan(9_500_000)
+    expect('managedPeakBytes' in encoder ? encoder.managedPeakBytes : 0).toBeGreaterThan(
+      exactThreshold,
+    )
     expect('managedLiveBytes' in encoder ? encoder.managedLiveBytes : undefined).toBe(0)
     expect('managedLiveAllocations' in encoder ? encoder.managedLiveAllocations : undefined).toBe(0)
   }, 30_000)

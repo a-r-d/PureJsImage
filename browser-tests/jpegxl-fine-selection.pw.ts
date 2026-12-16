@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
+import { exhaustiveJpegXl, fineResult } from '../tests/helpers/jpegxl-parity.ts'
 
 test('JPEG XL fine-photo policy preserves complete browser rows and opaque alpha', async ({
   page,
 }) => {
-  test.setTimeout(600_000)
+  if (exhaustiveJpegXl) test.setTimeout(600_000)
   await page.goto('/compatibility.html')
-  const payload = await page.evaluate(async () => {
+  const payload = await page.evaluate(async (original) => {
     const path = '/jpegxl-pipeline.js'
     const namespace: unknown = await import(path)
     if (
@@ -15,29 +16,13 @@ test('JPEG XL fine-photo policy preserves complete browser rows and opaque alpha
       typeof namespace.verifyFinePhoto !== 'function'
     )
       throw new Error('Missing JPEG XL fine-photo fixture')
-    const result: unknown = await namespace.verifyFinePhoto()
+    const result: unknown = await namespace.verifyFinePhoto(original)
     const serialized = JSON.stringify(result)
     if (typeof serialized !== 'string') throw new Error('Missing JPEG XL fine-photo result')
     return serialized
-  })
+  }, exhaustiveJpegXl)
   const result: unknown = JSON.parse(payload)
-  // Expanded color DC saves 36,724 bytes; qualified Node pixels and all original bounds match.
-  expect(result).toMatchObject({
-    bytes: 341033,
-    encodedChecksum: 2880520180,
-    decodedChecksum: 3722419263,
-    callerChecksum: 2647578060,
-    samples: 2049 * 2048 * 4,
-    coveredRows: 2048,
-    releasedBlocks: 2048,
-    alphaError: 0,
-    xScale: 0,
-    bScale: 1,
-    epfIterations: 0,
-    lfOwnedLive: 0,
-    ownedLive: 0,
-    ownedAllocations: 0,
-  })
+  expect(result).toMatchObject(fineResult)
   if (
     result === null ||
     typeof result !== 'object' ||

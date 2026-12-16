@@ -13,7 +13,7 @@ import type {
 
 // One in-flight result per worker. Failure releases the waiter so the owner
 // can always retry from its original inputs, even after a transfer.
-const startWorker = <Result>(entry: string) => {
+export const startWorker = <Result>(entry: string) => {
   const extension = import.meta.url.endsWith('.ts') ? '.ts' : '.js'
   const worker = new Worker(new URL(entry + extension, import.meta.url), { execArgv: [] })
   let failed = false

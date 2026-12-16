@@ -14,6 +14,7 @@ import {
 } from '../src/jpegxl.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { MemorySource } from '../src/source.ts'
+import { decodeGradientExtremes } from './helpers/jpegxl-modular-gradient.ts'
 
 const base = new URL('./fixtures/jpegxl/m10-level10/', import.meta.url)
 
@@ -40,6 +41,12 @@ const nativeDigest = (planes: readonly Uint32Array[]): string => {
 }
 
 describe('JPEG XL M10 Level 10 native workflows', () => {
+  it('wraps clamped gradient predictions at both signed limits across rows', async () => {
+    expect(await decodeGradientExtremes()).toEqual([
+      0x7fff_ffff, 0x8000_0000, 0, 0x8000_0000, 0x7fff_ffff, 0x7fff_fffe,
+    ])
+  })
+
   it('decodes the official lossless binary32 fixture bit exactly', async () => {
     const bytes = new Uint8Array(await readFile(new URL('lossless-pfm.jxl', base)))
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(

@@ -1,10 +1,11 @@
 export const fineAllocationWidth = 2049
 export const fineAllocationHeight = 2048
 
-export const createFineAllocationPhoto = (): Uint8Array => {
-  const width = fineAllocationWidth,
-    height = fineAllocationHeight,
-    pixels = new Uint8Array(width * height * 4)
+export const createFineAllocationPhoto = (
+  width = fineAllocationWidth,
+  height = fineAllocationHeight,
+): Uint8Array => {
+  const pixels = new Uint8Array(width * height * 4)
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const at = (y * width + x) * 4

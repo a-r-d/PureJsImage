@@ -4,7 +4,7 @@ import { jpegxlCodec } from '../src/codecs/jpegxl.ts'
 import { readJpegXlSourceFrameStructure } from '../src/codecs/jpegxl-decode.ts'
 import type { PixelColorSemantics } from '../src/color.ts'
 import { createImageLibrary } from '../src/index.ts'
-import { inspectJpegXl, openJpegXlSession } from '../src/jpegxl.ts'
+import { encodeJpegXlNative, inspectJpegXl, openJpegXlSession } from '../src/jpegxl.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
@@ -51,6 +51,63 @@ async function encode(options: Readonly<Record<string, unknown>>) {
 }
 
 describe('JPEG XL M7 explicit encoding modes', () => {
+  it.each(['gray8', 'rgb8'] as const)(
+    'matches a selective session across four partial %s groups with opaque RGBA output',
+    async (format) => {
+      const width = 263,
+        height = 259
+      const channels = format === 'rgb8' ? 3 : 1
+      const data = Uint8Array.from(
+        { length: width * height * channels },
+        (_, i) => (i * 13 + Math.floor(i / (width * channels)) * 7) & 255,
+      )
+      const bytes = await Image.fromRaw(data, { width, height, format })
+        .jpegxl({ mode: 'lossy', effort: 1, distance: 1 })
+        .toUint8Array()
+      const rgba = await (await Image.open(bytes)).toRaw({ format: 'rgba8' })
+      const region = { x: 251, y: 250, width: 12, height: 9 }
+      const session = await openJpegXlSession(bytes)
+      let count = 0
+      try {
+        for await (const event of session.native({ region })) {
+          if (event.type !== 'block') continue
+          const { block } = event
+          try {
+            if (event.stage.kind !== 'final') continue
+            expect(block.format).toBe(format)
+            for (let y = 0; y < block.height; y++) {
+              for (let x = 0; x < block.width; x++) {
+                const source = y * block.stride + x * channels
+                const target = ((region.y + block.y + y) * width + region.x + block.x + x) * 4
+                for (let c = 0; c < 3; c++)
+                  expect(rgba.data[target + c]).toBe(block.data[source + (c % channels)])
+                expect(rgba.data[target + 3]).toBe(255)
+                count++
+              }
+            }
+          } finally {
+            block.release?.()
+          }
+        }
+      } finally {
+        await session.close()
+      }
+      expect(count).toBe(region.width * region.height)
+    },
+  )
+
+  it('expands low-bit gray samples before adding opaque alpha', async () => {
+    const bytes = await encodeJpegXlNative({
+      width: 4,
+      height: 1,
+      color: [{ data: Uint8Array.of(0, 1, 2, 3), bitDepth: 2 }],
+    })
+    const pixels = await (await Image.open(bytes)).toRaw({ format: 'rgba8' })
+    expect(pixels.data).toEqual(
+      Uint8Array.of(0, 0, 0, 255, 85, 85, 85, 255, 170, 170, 170, 255, 255, 255, 255, 255),
+    )
+  })
+
   it('counts images rather than color channels against maxFrames', async () => {
     const sink = new Uint8ArraySink()
     const encoder = await jpegxlCodec.createEncoder?.(sink, {

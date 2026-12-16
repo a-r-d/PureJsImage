@@ -14,10 +14,9 @@ const checksum = (bytes: Uint8Array): number => {
 export const verifyGroupedLosslessSearch = async (
   width: 512 | 513,
   effort: 1 | 7,
-  maxWorkingBytes?: number,
+  height: number,
 ) => {
-  const height = 512,
-    pixels = new Uint8Array(width * height * 4)
+  const pixels = new Uint8Array(width * height * 4)
   let random = 0x12345678
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
@@ -49,7 +48,6 @@ export const verifyGroupedLosslessSearch = async (
     options: {
       mode: 'lossless',
       effort,
-      ...(maxWorkingBytes === undefined ? {} : { maxWorkingBytes }),
     },
   })
   if (!encoder) throw new Error('Missing JPEG XL encoder')
@@ -73,8 +71,6 @@ export const verifyGroupedLosslessSearch = async (
     checksum(pixels) !== inputChecksum
   )
     throw new Error('Grouped lossless search changed caller samples or retained owned storage')
-  if (maxWorkingBytes !== undefined && encoder.managedPeakBytes > maxWorkingBytes)
-    throw new Error('Grouped lossless search exceeded the public working budget')
   const encoded = sink.toUint8Array()
   const decoder = await jpegxlCodec.createDecoder?.(new MemorySource(encoded), defaultImageLimits)
   if (

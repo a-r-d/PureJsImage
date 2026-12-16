@@ -6,10 +6,11 @@ import {
   encodeJpegXlVarDct8Async,
 } from '../src/codecs/jpegxl-vardct-encode.ts'
 import {
-  encodeJpegXlAlphaEntropyFixture,
   alphaControl,
+  jpegXlAlphaEntropyPixels,
   verifyJpegXlAlphaEntropy,
 } from './helpers/jpegxl-alpha-entropy.ts'
+import { exhaustiveJpegXl } from './helpers/jpegxl-parity.ts'
 
 const control = alphaControl('triangles')
 
@@ -89,10 +90,14 @@ describe('JPEG XL compact alpha palettes', () => {
       })
 
   it('keeps sync and cooperative output identical, preserves caller storage, and releases a late cancellation', async () => {
-    const fixture = await encodeJpegXlAlphaEntropyFixture(8, false, true, 67_108_864, 'triangles', {
-      width: 512,
-      height: 512,
-    })
+    // Compare the two encoder paths directly. A third public encode would
+    // discard its output. A partial second group still exercises late cancellation.
+    const fixture = jpegXlAlphaEntropyPixels(
+      8,
+      true,
+      'triangles',
+      exhaustiveJpegXl ? { width: 512, height: 512 } : { width: 257, height: 129 },
+    )
     const before = fixture.pixels.slice()
     const memory = new JpegXlEncoderMemory(67_108_864)
     let checkpoints = 0
