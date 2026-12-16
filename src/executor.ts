@@ -57,6 +57,7 @@ import {
 import {
   checkTransformPixelFormat,
   describePrecisionExecution,
+  encoderPixelFormatsFor,
   hasFullRangeBytes,
   negotiateEncoderOptions,
 } from './precision-plan.ts'
@@ -97,7 +98,7 @@ export interface Region {
 
 export interface OutputPlan {
   readonly format: string
-  readonly options: unknown
+  readonly options: Extract<PipelineOperation, { type: 'encode' }>['options']
   readonly decoderRegion: Region
   readonly stages: readonly PipelineOperation[]
   readonly window?: Extract<PipelineOperation, { type: 'window' }>
@@ -159,7 +160,7 @@ export const planOutput = (
 ): OutputPlan => {
   let decoderRegion: Region = { x: 0, y: 0, width, height }
   let format = inputFormat
-  let options: unknown = {}
+  let options: OutputPlan['options'] = {}
   let autoOrientSeen = false
   let window: Extract<PipelineOperation, { type: 'window' }> | undefined
   const stages: PipelineOperation[] = []
@@ -778,6 +779,9 @@ export const executePipeline = async (
     let colorSemantics = decoder.colorSemantics
     let sampleBitDepths = decoder.execution?.sampleBitDepths
     const stages = output.window ? [output.window, ...output.stages] : output.stages
+    const encoderPixelFormats: ImageCodec['encoderPixelFormats'] = raw
+      ? rawFormats
+      : encoderPixelFormatsFor(outputCodec, output.options)
     const precisionPlan = describePrecisionExecution({
       width,
       height,
@@ -787,7 +791,7 @@ export const executePipeline = async (
       requireExplicitConversion: codec.format === 'jpegxl',
       decoderExecution: decoder.execution,
       encoderFormat: raw ? 'raw' : output.format,
-      encoderPixelFormats: raw ? rawFormats : outputCodec?.encoderPixelFormats,
+      encoderPixelFormats,
       encoderAcceptsColorSemantics: outputCodec?.acceptsColorSemantics,
       sourceOrientation,
     })
@@ -945,7 +949,7 @@ export const executePipeline = async (
     validateImageDimensions(width, height, 1, limits)
     if (!outputBinding || !outputCodec?.createEncoder)
       throw unavailableCodecOperation(output.format, 'encoding')
-    if (!outputCodec.encoderPixelFormats?.includes(pixelFormat)) {
+    if (!encoderPixelFormats?.includes(pixelFormat)) {
       blocks = normalizePixelBlocks(blocks, pixelFormat, abortOptions)
       pixelFormat = normalizedPixelFormat(pixelFormat)
       colorSemantics = undefined

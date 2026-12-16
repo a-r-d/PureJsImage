@@ -8,9 +8,15 @@ All notable changes to PureJsImage are documented in this file.
 
 - Use `avif({ chromaSubsampling: '444' })` to keep full color detail in
   lossy AVIF stills. The default remains 4:2:0.
-- Open AVIF with `animated: true` to convert independent frames to APNG,
-  GIF or WebP. Use `frameRange` to skip dependent frames. Selected frames
-  that require earlier pictures still return `UNSUPPORTED_OPERATION`.
+- Set `bitDepth: 10` or `bitDepth: 12` with `avif({ lossless: 'rgb' })` to
+  keep RGB and alpha at that precision. With `lossless: true` the encoder
+  preserves the converted 4:2:0 planes. High-depth input can stay at 16 bits
+  through a crop or resize until encoding.
+- Open AVIF with `animated: true` to convert supported sequences to APNG,
+  GIF or WebP. Frame selection and ranges can replay earlier samples for
+  color and alpha. The decoder handles repeated frames and a subset of
+  single-tile inter frames with zero motion. New motion vectors, compound
+  prediction and hidden pictures remain unsupported.
 - Decode AVIF key frames with AV1 timing and frame IDs, including independent
   spatial layers selected by `a1op`.
 - Read a still AVIF's XMP packet with `readXmp()` from
@@ -22,6 +28,11 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Correct one-level sample errors in 8-bit AVIF `lossless: true` output.
+  Encoded bytes can change. AV1 level signaling now follows image size.
+- AVIF skips deblocking when both base luma levels are zero. Animated
+  AVIF now honors premultiplied alpha track references. Encoding rejects
+  translucent backgrounds that previously became opaque.
 - AVIF grids now honor premultiplied alpha links between paired grids.
   Mixed straight and premultiplied cells remain unsupported.
 - Brightness changes no longer tint neutral grays. Grayscale, threshold,
@@ -71,6 +82,10 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Performance
 
+- Filtered AVIF decoding bounds prediction and coefficient contexts to
+  two superblock rows, reuses released output bands and skips unused filter
+  buffers. It still retains native YUV planes for filtered frames.
+- Lossless AVIF 4:2:0 encoding now works in bands of up to 72 luma rows.
 - AVIF grid crops skip reconstruction of cells outside the crop. The decoder
   reuses prediction and coefficient buffers and copies fewer rows during CDEF.
 - Exact AVIF alpha encoding uses at most 68 padded rows of alpha samples,

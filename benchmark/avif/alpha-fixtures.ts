@@ -142,7 +142,7 @@ export const avifGainMapFixtures: readonly AvifGainMapFixture[] = [
     baseGrid: false,
     gainMapGrid: false,
     fileSha256: '573a67fdd581f6e634da198a819cc92a071539dfb720c5d7dfdf02e4e87a0346',
-    decodedRgbaSha256: 'a3a2ea2482c9d96b7b98b47dc1d874229a079d0860ccac0ed8ee77e19b3580b1',
+    decodedRgbaSha256: '6fc65efbdd1cae37141cbd83c06c1f4d11871fe903fa715eb70dfb7e4c15d435',
     oracleRgbaSha256: '2b33cc5d8f56290138db21572d454a96a5f88817bd57c3da85099342c736a983',
     maximumOracleDifferences: [5, 5, 5, 0],
     maximumMeanOracleDifferences: [0.95, 0.9, 0.95, 0],

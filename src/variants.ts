@@ -41,7 +41,11 @@ import {
 } from './pipeline.ts'
 import { canvasColorSpace, decodeColorOptions } from './pipeline-color.ts'
 import { normalizePixelBlocks, type PixelBlock, pixelBytesPerPixel } from './pixel.ts'
-import { describePrecisionExecution, negotiateEncoderOptions } from './precision-plan.ts'
+import {
+  describePrecisionExecution,
+  encoderPixelFormatsFor,
+  negotiateEncoderOptions,
+} from './precision-plan.ts'
 import { createResizeTransform } from './resize.ts'
 import type { CollectedOutput } from './runtime.ts'
 import { type ImageSink, sinkSignal } from './sink.ts'
@@ -204,7 +208,7 @@ const planVariant = (
     requireExplicitConversion: context.codec.format === 'jpegxl',
     decoderExecution: decoder.execution,
     encoderFormat: format,
-    encoderPixelFormats: codec.encoderPixelFormats,
+    encoderPixelFormats: encoderPixelFormatsFor(codec, options),
     encoderAcceptsColorSemantics: codec.acceptsColorSemantics,
   })
   const last = precision.stages.at(-1)

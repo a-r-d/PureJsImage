@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import {
+  avifAnimationAlphaFixturePath,
   avifAnimationFixturePath,
   avifAnimationKeyFrames,
 } from '../benchmark/avif/animation-fixture.ts'
+import type { ImageAnimationFrame } from '../src/codec.ts'
 import { avifCodec } from '../src/codecs/avif.ts'
 import { pngCodec } from '../src/codecs/png.ts'
 import { defaultImageLimits } from '../src/limits.ts'
@@ -87,11 +89,99 @@ it('skips dependent samples outside a selected range and decodes aligned color a
   }
 })
 
-it('rejects dependent frames inside the requested range', async () => {
-  const image = await Image.open(readFileSync(avifAnimationFixturePath), { animated: true })
-  await expect(image.png().toBuffer()).rejects.toMatchObject({
-    code: 'UNSUPPORTED_OPERATION',
-    message: expect.stringContaining('frame 1 is dependent'),
+const frameHashes = async (input: Uint8Array, codec = avifCodec) => {
+  const decoder = await animation(input, codec)
+  const hashes: string[] = []
+  for await (const frame of decoder.frames()) {
+    const hash = createHash('sha256')
+    for await (const block of frame.decode()) hash.update(block.data)
+    hashes.push(hash.digest('hex'))
+  }
+  return hashes
+}
+
+it('agrees on dependent frames across linear playback, seeks and APNG ranges', async () => {
+  const input = readFileSync(avifAnimationFixturePath)
+  const hashes = await frameHashes(input)
+  expect(hashes).toEqual([
+    avifAnimationKeyFrames[0].decodedRgbaSha256,
+    '47773eaf665c1ad8eda4db48a4a62e2d232b5da265e8a15fd8cf1efb1426407e',
+    avifAnimationKeyFrames[1].decodedRgbaSha256,
+    avifAnimationKeyFrames[2].decodedRgbaSha256,
+    '0504a348cc9abd02bfa92aa9f69d507e2685f2b167c938a42eee0eea913efbdd',
+  ])
+  for (const frame of [4, 1]) {
+    const { data } = await (await Image.open(input, { frame })).toRaw()
+    expect(createHash('sha256').update(data).digest('hex')).toBe(hashes[frame])
+    const selected = await Image.open(input, {
+      animated: true,
+      frameRange: { start: frame, count: 1 },
+    })
+    expect(await frameHashes(await selected.png().toBuffer(), pngCodec)).toEqual([hashes[frame]])
+  }
+})
+
+it('rebuilds each track from its own nearest sync sample on a seek', async () => {
+  const input = readFileSync(avifAnimationFixturePath)
+  const expected = await (await Image.open(input, { frame: 4 })).toRaw()
+  // In this file color frame 4 needs frame 3. Alpha frame 4 is independent.
+  // Corrupt all earlier samples and verify that neither track reads them.
+  const alphaStart = input.readUInt32BE(input.lastIndexOf('stco') + 12)
+  const colorStart = input.readUInt32BE(input.indexOf('stco') + 12)
+  for (const [offset, table, count] of [
+    [alphaStart, input.lastIndexOf('stsz'), 4],
+    [colorStart, input.indexOf('stsz'), 3],
+  ] as const) {
+    let bytes = 0
+    for (let i = 0; i < count; i++) bytes += input.readUInt32BE(table + 16 + 4 * i)
+    input.fill(255, offset, offset + bytes)
+  }
+  const actual = await (await Image.open(input, { frame: 4 })).toRaw()
+  expect(actual.data).toEqual(expected.data)
+  await expect((await Image.open(input, { frame: 1 })).toRaw()).rejects.toMatchObject({
+    code: 'INVALID_INPUT',
+  })
+})
+
+it('applies the work limit to the dependency chain for single-frame selection', async () => {
+  const input = readFileSync(avifAnimationAlphaFixturePath)
+  const image = await Image.open(input, {
+    frame: 2,
+    limits: { maxAnimationPixels: 150 * 150 * 3 - 1 },
+  })
+  await expect(image.toRaw()).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+})
+
+it('rejects a dependent sample without a preceding sync point', async () => {
+  const input = readFileSync(avifAnimationAlphaFixturePath)
+  input.writeUInt32BE(3, input.indexOf('stss') + 12)
+  await expect((await Image.open(input, { frame: 1 })).toRaw()).rejects.toMatchObject({
+    code: 'INVALID_INPUT',
+    message: expect.stringContaining('sync sample'),
+  })
+})
+
+it('honors a premultiplied alpha track on both key and dependent samples', async () => {
+  const input = readFileSync(avifAnimationFixturePath)
+  // Replace the 44-byte color edit box with a 20-byte track reference and padding.
+  const start = input.indexOf('edts') - 4
+  input.writeUInt32BE(20, start)
+  input.write('tref', start + 4)
+  input.writeUInt32BE(12, start + 8)
+  input.write('prem', start + 12)
+  input.writeUInt32BE(2, start + 16)
+  input.writeUInt32BE(24, start + 20)
+  input.write('free', start + 24)
+  for (const [frame, alpha] of [
+    [2, 125],
+    [4, 2],
+  ] as const) {
+    const { data } = await (await Image.open(input, { frame })).toRaw()
+    expect([...data.slice(0, 4)]).toEqual([0, 255, 0, alpha])
+  }
+  input.writeUInt32BE(99, start + 16)
+  await expect((await Image.open(input)).metadata()).rejects.toMatchObject({
+    code: 'INVALID_INPUT',
   })
 })
 
@@ -129,4 +219,40 @@ it('keeps the still path for AVIF images without a sequence', async () => {
   const image = await Image.open(input, { animated: true })
   const single = await Image.open(input)
   expect(await image.png().toBuffer()).toEqual(await single.png().toBuffer())
+})
+
+it('reuses both reference sets on playback and can replay a previous frame', async () => {
+  const input = readFileSync(avifAnimationAlphaFixturePath)
+  const borrowed = new HostileSource(input)
+  const offsets: number[] = []
+  const decoder = await avifCodec.createAnimationDecoder?.(
+    {
+      size: input.length,
+      read(offset, length) {
+        offsets.push(offset)
+        return borrowed.read(offset, length)
+      },
+    },
+    defaultImageLimits,
+  )
+  if (!decoder) throw new Error('Missing AVIF animation decoder')
+  const frames: ImageAnimationFrame[] = []
+  for await (const frame of decoder.frames()) frames.push(frame)
+  offsets.length = 0
+  const hashFrame = async (index: number) => {
+    const frame = frames[index]
+    if (!frame) throw new Error('Missing AVIF frame')
+    const hash = createHash('sha256')
+    for await (const block of frame.decode()) hash.update(block.data)
+    return hash.digest('hex')
+  }
+  const hashes = []
+  for (let i = 0; i < 5; i++) hashes.push(await hashFrame(i))
+  expect(hashes[4]).toBe('63e8f5ea36938e810215bd84d07e666b897243d43b45fa67e4bcae213a0175d2')
+  expect(offsets).toHaveLength(10)
+  expect(new Set(offsets).size).toBe(10)
+  expect(await hashFrame(2)).toBe(hashes[2])
+  expect(await hashFrame(3)).toBe(hashes[3])
+  const image = await Image.open(input, { animated: true, frameRange: { start: 2, count: 3 } })
+  expect(await frameHashes(await image.png().toBuffer(), pngCodec)).toEqual(hashes.slice(2))
 })

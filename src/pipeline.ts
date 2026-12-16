@@ -207,16 +207,19 @@ export interface RotateOptions {
 }
 
 export interface AvifEncodeOptions {
+  /** Defaults to 8. At 10 or 12 bits, choose a lossless mode. The encoder scales 8-bit or 16-bit samples to the requested depth. */
+  bitDepth?: 8 | 10 | 12
   /** Lossy color defaults to 4:2:0. Use 4:4:4 to keep full chroma resolution. Grayscale stays monochrome. */
   chromaSubsampling?: '420' | '444'
   /** Lossy color quality from 1 (coarsest quantization) to 100 (finest). Defaults to 72. */
   quality?: number
   /** 1 uses fast quantization (default). 2 refines chroma prediction angles and trades coefficient error against coded size. */
   effort?: number
-  /** Use true for exact 4:2:0 planes or 'rgb' for exact 8-bit pixels and alpha in 4:4:4. */
+  /** Use true for exact 4:2:0 planes or 'rgb' for exact 4:4:4 RGB at the chosen bit depth. */
   lossless?: boolean | 'rgb'
-  /** Optional lossy alpha quality from 1 to 100. Alpha is exact by default and in lossless mode. */
+  /** Optional lossy alpha quality from 1 to 100. Alpha is exact at the chosen depth by default and in lossless mode. */
   alpha?: number
+  /** Flatten over an opaque #RRGGBB or #RRGGBBFF color. Omit to preserve alpha. */
   background?: Background
 }
 
@@ -870,6 +873,7 @@ export const optionalBoolean = (name: string, value: boolean | undefined): void 
 }
 
 export const validateAvifLossless = ({
+  bitDepth,
   chromaSubsampling,
   lossless,
   quality,
@@ -877,13 +881,18 @@ export const validateAvifLossless = ({
   effort,
   background,
 }: AvifEncodeOptions): void => {
-  optionalChoice('AVIF chromaSubsampling', chromaSubsampling, ['420', '444'])
-  if (lossless === true && chromaSubsampling === '444')
-    throw invalidInput('AVIF lossless: true requires 4:2:0 chroma')
-  if (lossless === 'rgb' && chromaSubsampling === '420')
-    throw invalidInput('Pixel-lossless AVIF requires 4:4:4 chroma')
-  if (lossless === 'rgb' && (quality ?? alpha ?? effort ?? background) !== undefined)
-    throw invalidInput('Pixel-lossless AVIF does not accept background, quality, effort or alpha')
+  optionalChoice('AVIF bitDepth', bitDepth, lossless ? [8, 10, 12] : [8])
+  const rgb = lossless === 'rgb'
+  optionalChoice(
+    'AVIF chromaSubsampling',
+    chromaSubsampling,
+    rgb ? ['444'] : lossless ? ['420'] : ['420', '444'],
+  )
+  if (
+    (rgb && background !== undefined) ||
+    ((rgb || (bitDepth ?? 8) > 8) && (quality ?? alpha ?? effort) !== undefined)
+  )
+    throw invalidInput('Pixel-lossless AVIF excludes RGB backgrounds, quality, effort and alpha')
 }
 
 export const createAvifEncodeOperation = (options: AvifEncodeOptions): PipelineOperation => {
@@ -1261,7 +1270,7 @@ export const planMetadata = (
     metadata.hasAlpha = options.alpha ?? metadata.hasAlpha
     metadata.bitDepth = metadata.hasAlpha ? 32 : 24
   } else if (format === 'avif') {
-    const { lossless, background } = options
+    const { lossless, background, bitDepth = 8 } = options
     const fullChroma = lossless === 'rgb' || options.chromaSubsampling === '444'
     // Grayscale PNG decodes to one channel, while grayscale JPEG expands to RGB.
     const gray =
@@ -1276,11 +1285,11 @@ export const planMetadata = (
       width: metadata.width,
       height: metadata.height,
       frames: 1,
-      bitDepth: 8,
+      bitDepth,
       hasAlpha,
       channels: gray ? 1 : hasAlpha ? 4 : 3,
       chromaSubsampling: gray ? '400' : fullChroma ? '444' : '420',
-      codecProfile: fullChroma && !gray ? 1 : 0,
+      codecProfile: bitDepth === 12 ? 2 : fullChroma && !gray ? 1 : 0,
     }
     // Some decoders only inspect ICC bytes at encode time. Leave the profile
     // unspecified if preservation was requested and the header is inconclusive.

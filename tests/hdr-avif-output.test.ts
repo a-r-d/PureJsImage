@@ -35,12 +35,15 @@ describe('constrained ISO gain-map AVIF output', () => {
     const avif = await opened.resize({ width: 64, height: 36, kernel: 'bilinear' }).avif()
     const inspection = await inspectAvifBitstreams(new MemorySource(avif))
     expect(inspection.primaryItemType).toBe('av01')
+    for (const item of inspection.codedImages) expect(item.configurationMatchesSequence).toBe(true)
     expect(inspection.gainMap).toMatchObject({
       gainMapItemType: 'av01',
       metadata: { channelCount: 1, baseRendition: 'sdr', useBaseColorSpace: true },
     })
     expect(inspection.displayRegion).toMatchObject({ width: 64, height: 36 })
     const gain = inspection.codedImages.find((image) => image.role === 'gain-map')
+    // The 9-row map needs the unconstrained level, unlike the base image.
+    expect(gain?.sequence.operatingPoints[0]?.level).toBe(31)
     expect(gain).toMatchObject({
       width: 16,
       height: 9,

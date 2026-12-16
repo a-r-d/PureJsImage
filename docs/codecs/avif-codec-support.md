@@ -23,7 +23,7 @@ coverage.
   long-term AWS Lambda architecture target
 - [x] Implement the initial constrained AVIF encoder
 - [x] Publish AVIF read support as `Yes` for common still-image workflows while
-  keeping uncommon AV1 syntax and dependent animation as explicit unsupported boundaries
+  keeping uncommon AV1 syntax and general motion compensation out of scope
 
 ## Decode
 
@@ -291,17 +291,22 @@ byte. The full-size tolerance remains zero.
   metadata count or silently decoding its primary still item
 - [x] Parse AVIF tracks and sample tables with bounded counts, exact cross-timescale
   timing alignment, sample extents, sync-sample indices, and color/alpha relationships
-- [x] Decode an explicitly selected independently decodable color and alpha key
-  sample and reject dependent, inter, show-existing, and out-of-range selections
+- [x] Use `frame` to select a key frame or a supported dependent frame.
+  Out-of-range selections fail. Unsupported prediction returns `UNSUPPORTED_OPERATION`.
 - [x] Accept only single full-duration identity edit lists and explicitly reject
   trimmed animation edits and track-level clean apertures
-- [x] Use `animated: true` to iterate independent color and alpha frames and
-  transcode to APNG, GIF or WebP. Use `frameRange` to select a contiguous range
-  and `delayMs` to override delays. A selected dependent frame returns
-  `UNSUPPORTED_OPERATION`. Skipped frames require no sample reads.
+- [x] Use `animated: true` to iterate color and alpha frames and transcode to
+  APNG, GIF or WebP. Use `frameRange` to select a contiguous range and
+  `delayMs` to override delays. Each track starts at its own preceding sync point.
+- [x] Decode shown single-tile inter frames with intra blocks and supported
+  single-reference zero-motion prediction. Predicted blocks must be at least
+  8x8 and use supported interpolation with deblocking disabled.
+- [x] Display a previously decoded showable frame with `show_existing_frame`
+- [x] Honor track-level `prem` references to the aligned alpha track
 - [x] Preserve sample durations and whole play counts, including indefinite
   repetition, subject to the destination format's timing precision
-- [ ] Dependent AV1 frame reconstruction, partial repeats and canvas composition
+- [ ] New motion vectors, compound or scaled references, hidden pictures,
+  multi-tile inter frames, partial repeats and canvas composition
 - [ ] Animated AVIF encoding
 
 ## Encode
@@ -317,8 +322,7 @@ byte. The full-size tolerance remains zero.
   An explicit solid background flattens RGBA to opaque color.
 - [x] BT.709 RGB-to-YUV conversion and deterministic 4:2:0 subsampling
 - [x] Quality from 1 to 100 controls luma and chroma quantization
-- [x] `lossless: true` preserves the original 4x4 DC prediction and
-  lossless 4x4 transforms
+- [x] Use reversible 4x4 transforms in both lossless modes
 - [x] Reject widths above 4,096 pixels, heights above 65,536 pixels, and
   padded single-tile areas above 4,096 by 2,304 pixels
 - [x] Deterministic valid output accepted by independent AVIF decoders
@@ -340,7 +344,12 @@ byte. The full-size tolerance remains zero.
 - [x] Use `avif({ chromaSubsampling: '444' })` for lossy 8-bit High Profile
   YUV 4:4:4. Lossy color defaults to `'420'`. Grayscale stays monochrome.
 - [ ] YUV 4:2:2 output
-- [ ] 10-bit and 12-bit output
+- [x] Use `image.avif({ bitDepth: 12, lossless: 'rgb' })` for 12-bit RGB and alpha.
+  Use `bitDepth: 10` for 10-bit output. Both depths also accept `lossless: true`
+  for exact coding of the converted YUV 4:2:0 planes. Subsampling can change RGB.
+  Gray, RGB and RGBA samples scale from their full 8-bit or 16-bit range.
+  Omit quality, effort and alpha. The default depth is 8.
+- [ ] High-depth lossy encoding
 - [ ] Wide-gamut and HDR color signaling
 - [x] Rate-distortion selection of 4x4 to 32x32 square partitions and transforms
 - [x] DC, directional, smooth, Paeth and chroma-from-luma predictors
@@ -391,14 +400,17 @@ byte. The full-size tolerance remains zero.
   live working state above the 64 MiB codec limit
 - [x] AVIF track sample counts are rejected against maxFrames before allocating
   duration, offset, size, description-index, or sync-sample arrays
-- [x] Sequential multi-tile decode retains only one tile rectangle of entropy,
-  transform, palette, CDEF, and skip contexts while merging compact frame-wide
-  post-filter metadata; padded full-frame YUV remains an explicit fallback
+- [x] Bound prediction and coefficient contexts to two superblock rows and
+  keep palette entries only at adjacent edges. Filtered decoding still holds
+  padded native YUV planes and the maps needed for active filters.
+- [x] Reuse released RGBA output bands without modifying unreleased blocks
+- [x] Limit references to eight slots per track. Count shared native planes
+  and entropy tables once. Check the working limit before each reconstruction.
 - [x] Constrained encode checks dimensions, pixel count, estimated padded YUV
   working state, AV1 single-tile width, and padded superblock area before allocation
 - [x] With `lossless: 'rgb'`, color and optional alpha each use a 64-row band
-  plus four preceding rows. With `lossless: true`, color uses padded full-frame
-  YUV planes. Lossy color uses a 64-row band and block scratch.
+  plus four preceding rows. With `lossless: true`, the encoder keeps at most
+  72 luma rows and 36 rows per chroma plane. Lossy color uses a 64-row band.
   All modes use at most 68 padded rows for exact alpha. Lossy alpha
   uses a 64-row band plus a boundary row and block scratch. All modes check
   padded dimensions and retain compressed payloads for container writing.
@@ -538,8 +550,8 @@ byte. The full-size tolerance remains zero.
   checksum-pinned deterministic fixtures
 - [x] Decode five checksum-pinned default Sharp 0.35.3/libaom q30 through q90
   quantization-matrix fixtures after exact dav1d/libaom oracle agreement
-- [x] Hold quantization-matrix output to maximum YUV sample error 3 and at
-  least 55 dB PSNR, plus displayed RGB PSNR above 39 dB against Sharp/libaom
+- [x] Match all five native quantization-matrix YUV fixtures exactly against
+  dav1d and libaom, with displayed RGB PSNR above 39 dB against Sharp/libaom
 - [x] Match Sharp/libavif RGB exactly for checksum-pinned lossy and lossless
   quantizer-context-0 YUV 4:4:4 fixtures, including lossless identity color
 - [x] Match Sharp/libavif RGBA exactly for the checksum-pinned 33x11
@@ -573,8 +585,8 @@ byte. The full-size tolerance remains zero.
   coded image and match Sharp/libvips within 0.01 normalized RGBA RMSE
 - [x] Parse bounded AVIF animation track/sample metadata and match five explicitly
   selected independent color/alpha key samples to pinned FFmpeg/dav1d PNG oracles
-- [x] Exercise independent animated color/alpha key-sample selection and
-  dependent-frame rejection through the portable codec in Chromium and Firefox
+- [x] Verify key frames, dependent frames and repeated references in Chromium.
+  Compare 10-bit and 12-bit RGB and alpha output with jSquash at native depth.
 - [x] Tone-map three checksum-pinned PQ YUV 4:4:4 fixtures to SDR against
   FFmpeg/zimg Reinhard evidence with maximum channel error at most 2 and PSNR above 50 dB
 - [x] Validate HLG shared-luminance OOTF math against independently calculated

@@ -17,6 +17,7 @@ import {
   av1ObuType,
   inspectAv1Bitstream,
   parseAv1Obus,
+  parseAv1SequenceHeader,
 } from './av1.ts'
 import { validateAvifWorkingBytes } from './avif-validation.ts'
 import { ascii, uint16BigEndian, uint32BigEndian } from './helpers.ts'
@@ -122,10 +123,11 @@ interface AvifTrackTiming {
   readonly timescale: number
 }
 
-interface AvifTrackDescription {
+export interface AvifTrackDescription {
   /** Total plays, zero for indefinite playback, undefined for partial repeats. */
   readonly plays: number | undefined
   readonly auxiliaryForTrackIds: readonly number[]
+  readonly premultipliedBy: number | undefined
   readonly auxiliaryType: string | undefined
   readonly color: Extract<Property, { type: 'colr' }> | undefined
   readonly configuration: Av1Configuration
@@ -138,7 +140,7 @@ interface AvifTrackDescription {
   readonly width: number
 }
 
-interface AvifTrackInspection {
+export interface AvifTrackInspection {
   readonly alpha: AvifTrackDescription | undefined
   readonly color: AvifTrackDescription
   readonly frames: number
@@ -619,23 +621,30 @@ const validateCompositionOffsets = async (
 const parseTrackReferences = async (
   reader: IsobmffReader,
   trackBoxes: readonly Box[],
-): Promise<readonly number[]> => {
+): Promise<Pick<AvifTrackDescription, 'auxiliaryForTrackIds' | 'premultipliedBy'>> => {
   const referenceBox = singleAvifBox(trackBoxes, 'tref', 'AVIF track', false)
-  if (!referenceBox) return []
-  const references = await reader.boxes(referenceBox.contentStart, referenceBox.end)
-  const auxiliary = singleAvifBox(references, 'auxl', 'AVIF track references', false)
-  if (!auxiliary) return []
-  const data = await reader.payload(auxiliary, 4096)
-  if (data.byteLength === 0 || data.byteLength % 4 !== 0) {
-    throw invalidInput('AVIF auxiliary track references are malformed')
+  const references = referenceBox
+    ? await reader.boxes(referenceBox.contentStart, referenceBox.end)
+    : []
+  const readIds = async (type: 'auxl' | 'prem'): Promise<number[]> => {
+    const box = singleAvifBox(references, type, 'AVIF track references', false)
+    if (!box) return []
+    const data = await reader.payload(box, 4096)
+    if (data.byteLength === 0 || data.byteLength % 4 !== 0) {
+      throw invalidInput(`AVIF ${type} track references are malformed`)
+    }
+    const ids: number[] = []
+    for (let offset = 0; offset < data.byteLength; offset += 4) {
+      const trackId = uint32BigEndian(data, offset)
+      if (trackId === 0) throw invalidInput(`AVIF ${type} references track ID zero`)
+      ids.push(trackId)
+    }
+    return ids
   }
-  const trackIds: number[] = []
-  for (let offset = 0; offset < data.byteLength; offset += 4) {
-    const trackId = uint32BigEndian(data, offset)
-    if (trackId === 0) throw invalidInput('AVIF auxiliary track references track ID zero')
-    trackIds.push(trackId)
-  }
-  return trackIds
+  const prem = await readIds('prem')
+  if (prem.length > 1)
+    throw invalidInput('AVIF track references multiple premultiplied alpha tracks')
+  return { auxiliaryForTrackIds: await readIds('auxl'), premultipliedBy: prem[0] }
 }
 
 const parseAuxiliaryTrackType = async (
@@ -731,7 +740,7 @@ const parseAvifTrack = async (
   const parsedColor = colorBox ? await parseProperty(reader.source, colorBox) : undefined
   const color = parsedColor?.type === 'colr' ? parsedColor : undefined
   const auxiliaryType = await parseAuxiliaryTrackType(reader, entryBoxes)
-  const auxiliaryForTrackIds = await parseTrackReferences(reader, trackBoxes)
+  const references = await parseTrackReferences(reader, trackBoxes)
 
   const samples = await parseIsobmffSampleTable(reader, sampleTableBox, maximumFrames)
   if (samples.sampleDescriptionIndices.some((index) => index !== av1Descriptions[0]?.index)) {
@@ -752,7 +761,7 @@ const parseAvifTrack = async (
     configurationObus,
     color,
     auxiliaryType,
-    auxiliaryForTrackIds,
+    ...references,
     samples,
   }
 }
@@ -833,6 +842,12 @@ const inspectAvifTracks = async (
     throw invalidInput('Animated AVIF color track has multiple alpha tracks')
   }
   const alpha = alphaTracks[0]
+  if (
+    (color.premultipliedBy !== undefined && color.premultipliedBy !== alpha?.trackId) ||
+    alpha?.premultipliedBy !== undefined
+  ) {
+    throw invalidInput('Animated AVIF prem reference does not match the alpha track')
+  }
   const frames = color.samples.sizes.length
   if (alpha) {
     if (
@@ -1635,36 +1650,38 @@ export const inspectAvifItems = async (
   }
 }
 
-const inspectTrackSample = async (
+export const inspectTrackSample = async (
   source: ImageSource,
   track: AvifTrackDescription,
   frame: number,
   role: 'alpha' | 'color',
+  inherited?: Av1SequenceHeader,
 ): Promise<AvifCodedImageInspection> => {
   const size = track.samples.sizes[frame]
   const offset = track.samples.offsets[frame]
   if (size === undefined || offset === undefined || size === 0) {
     throw invalidInput(`Animated AVIF ${role} sample ${frame} is missing`)
   }
-  const sample = await readExactly(source, offset, size)
-  const sampleObus = parseAv1Obus(sample)
-  const sequenceCount = sampleObus.filter((obu) => obu.type === av1ObuType.sequenceHeader).length
-  let data = sample
-  if (sequenceCount === 0 && track.configurationObus.byteLength !== 0) {
-    const combinedBytes = checkedAdd(
-      track.configurationObus.byteLength,
-      sample.byteLength,
-      'Animated AVIF sample bytes overflow',
+  const data = retainPayload(source, await readExactly(source, offset, size))
+  const obus = parseAv1Obus(data)
+  const headers = obus.filter((obu) => obu.type === av1ObuType.sequenceHeader)
+  if (headers.length > 1) throw invalidInput('Animated AVIF sample has multiple sequence headers')
+  let header = headers[0]
+  if (!header && !inherited && track.configurationObus.byteLength !== 0) {
+    const configured = parseAv1Obus(track.configurationObus).filter(
+      (obu) => obu.type === av1ObuType.sequenceHeader,
     )
-    validateAvifWorkingBytes(combinedBytes)
-    data = new Uint8Array(combinedBytes)
-    data.set(track.configurationObus)
-    data.set(sample, track.configurationObus.byteLength)
-  } else {
-    data = retainPayload(source, sample)
+    if (configured.length !== 1) throw invalidInput('Invalid AVIF track sequence header count')
+    header = configured[0]
   }
-  const stream = inspectAv1Bitstream(data)
-  if (!av1ConfigurationMatches(track.configuration, stream.sequence)) {
+  if (header && inherited) {
+    throw unsupportedOperation(
+      'Animated AVIF sequence changes between sync samples are not supported',
+    )
+  }
+  const sequence = header ? parseAv1SequenceHeader(header.payload) : inherited
+  if (!sequence) throw invalidInput('Animated AVIF sync sample has no sequence header')
+  if (!av1ConfigurationMatches(track.configuration, sequence)) {
     throw invalidInput(`Animated AVIF ${role} track configuration does not match its sequence`)
   }
   return {
@@ -1676,8 +1693,8 @@ const inspectTrackSample = async (
     rotation: 0,
     configurationMatchesSequence: true,
     payloadBytes: data.byteLength,
-    obus: stream.obus,
-    sequence: stream.sequence,
+    obus,
+    sequence,
     ...(track.color?.nclx ? { nclx: track.color.nclx } : {}),
   }
 }
@@ -1689,16 +1706,6 @@ export const inspectAvifTrackFrame = async (
 ): Promise<AvifBitstreamInspection> => {
   if (!Number.isSafeInteger(frame) || frame < 0 || frame >= tracks.frames) {
     throw invalidInput(`AVIF frame ${frame} is out of range for ${tracks.frames} frames`)
-  }
-  if (tracks.color.samples.syncSamples[frame] !== 1) {
-    throw unsupportedOperation(
-      `Animated AVIF frame ${frame} is dependent; AV1 inter-frame reconstruction is not supported`,
-    )
-  }
-  if (tracks.alpha && tracks.alpha.samples.syncSamples[frame] !== 1) {
-    throw unsupportedOperation(
-      `Animated AVIF alpha frame ${frame} is dependent; AV1 inter-frame reconstruction is not supported`,
-    )
   }
   let selectedPayloadBytes = tracks.color.samples.sizes[frame] ?? 0
   if (tracks.alpha) {
@@ -1713,6 +1720,14 @@ export const inspectAvifTrackFrame = async (
   const alpha = tracks.alpha
     ? await inspectTrackSample(source, tracks.alpha, frame, 'alpha')
     : undefined
+  return describeAvifTrackFrame(tracks, color, alpha)
+}
+
+export const describeAvifTrackFrame = (
+  tracks: AvifTrackInspection,
+  color: AvifCodedImageInspection,
+  alpha: AvifCodedImageInspection | undefined,
+): AvifBitstreamInspection => {
   const nclx = tracks.color.color?.nclx
   const colorTransform = tracks.color.color?.colorTransform ?? nclxSrgbTransform(nclx)
   return {
@@ -1723,7 +1738,7 @@ export const inspectAvifTrackFrame = async (
     codedImages: alpha ? [color, alpha] : [color],
     displayRegion: { x: 0, y: 0, width: color.width, height: color.height },
     mirroring: -1,
-    premultipliedAlpha: false,
+    premultipliedAlpha: tracks.color.premultipliedBy !== undefined,
     rotation: 0,
     ...(alpha ? { alphaItemId: alpha.itemId } : {}),
     ...(nclx ? { nclx } : {}),

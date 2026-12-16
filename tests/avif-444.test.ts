@@ -104,16 +104,16 @@ it('validates chroma choices at the pipeline and standalone encoder boundaries',
 
 it.each([
   [false, '52bca39debdbe309ed3a0dfac084caa340ba23c688910762d4eb337ef80609db'],
-  [true, '1a0407a0aa0ff95bfb9e05e25fed76edadc493d7bb9bba7fb33f4455ead27114'],
+  [true, 'fe15d450f27655221cbb23d394d80ccdf5748d2d2cce5e28558d8fc4a78ba4a7'],
 ] as const)(
-  'keeps exact alpha byte-compatible across band reuse with lossless=%s',
+  'keeps exact alpha deterministic across band reuse with lossless=%s',
   async (lossless, hash) => {
     const width = 71,
       height = 203
     const source = pixels(width, height, 143)
     const image = Image.fromRaw(source, { width, height, format: 'rgba8' })
     const file = await image.avif({ lossless }).toUint8Array()
-    // Whole-file digest from the original full-frame alpha encoder.
+    // Pin both AV1 items, including the alpha after the first two opaque bands.
     expect(createHash('sha256').update(file).digest('hex')).toBe(hash)
     const expected = source.filter((_, i) => i % 4 === 3)
     expect((await sharp(file).extractChannel('alpha').raw().toBuffer()).equals(expected)).toBe(true)

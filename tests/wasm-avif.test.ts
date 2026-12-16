@@ -48,7 +48,7 @@ const instantiate = async (variant: Variant = 'scalar') =>
     )
   ).instance
 
-const observe = (beforeBand?: () => void, variant: Variant = 'scalar') => {
+const observe = (beforeBand?: () => void, variant: Variant = 'scalar', minimumPixels = 16384) => {
   const counts = { loads: 0, calls: 0, successes: 0, deblock: 0, cdef: 0, tiles: 0 }
   const accelerator = createWasmAvifAcceleratorWithLoader(
     async (selected) => {
@@ -83,7 +83,7 @@ const observe = (beforeBand?: () => void, variant: Variant = 'scalar') => {
         },
       }
     },
-    { variant },
+    { variant, minimumPixels },
   )
   return { counts, codec: accelerator.accelerate(avifCodec) }
 }
@@ -165,6 +165,27 @@ describe('AVIF restoration', () => {
         if (name === fox) expect(counts.cdef).toBe(0)
         else expect(counts.cdef).toBeGreaterThan(1)
       }
+    }
+  })
+
+  it('skips deblocking at zero luma levels while accelerating CDEF and restoration', async () => {
+    const source = await fixture('sharp-qmatrix-q30-256x192')
+    const expected = await digest(avifCodec, source)
+    expect(expected.hash).toBe('896f85acc26b5af8627964c2f21228c1daa94a896e9d75d428c076f25a3b51b9')
+    for (const variant of variants) {
+      const { codec, counts } = observe(undefined, variant)
+      expect(await digest(codec, source)).toEqual(expected)
+      expect(counts.tiles).toBeGreaterThan(0)
+      expect(counts.cdef).toBeGreaterThan(0)
+      expect(counts.successes).toBeGreaterThan(0)
+
+      // The stream ABI advances even with a zero filter level. The standalone
+      // ABI should bypass deblocking entirely when tiles stay in TypeScript.
+      const standalone = observe(undefined, variant, 256 * 192 + 1)
+      expect(await digest(standalone.codec, source)).toEqual(expected)
+      expect(standalone.counts.tiles).toBe(0)
+      expect(standalone.counts.deblock).toBe(0)
+      expect(standalone.counts.cdef).toBeGreaterThan(0)
     }
   })
 
@@ -259,15 +280,24 @@ describe('AVIF restoration', () => {
       actual: decoder.decode(crop)[Symbol.asyncIterator](),
       expected: reference.decode(crop)[Symbol.asyncIterator](),
     }))
-    for (const { actual, expected } of readers)
-      expect(await actual.next()).toEqual(await expected.next())
+    const compareNext = async ({ actual, expected }: (typeof readers)[number]) => {
+      const block = await actual.next()
+      const referenceBlock = await expected.next()
+      expect(block.done).toBe(referenceBlock.done)
+      if (block.done || referenceBlock.done) return false
+      // The release callback depends on which decoder owns the backing storage.
+      expect({ ...block.value, release: undefined }).toEqual({
+        ...referenceBlock.value,
+        release: undefined,
+      })
+      return true
+    }
+    for (const reader of readers) expect(await compareNext(reader)).toBe(true)
     expect(counts.successes).toBeGreaterThan(0)
     fail = true
-    for (const { actual, expected } of readers) {
-      for (;;) {
-        const block = await actual.next()
-        expect(block).toEqual(await expected.next())
-        if (block.done) break
+    for (const reader of readers) {
+      while (await compareNext(reader)) {
+        // Drain each reader across the failure and its fallback.
       }
     }
     expect(counts.calls - counts.successes).toBe(1)
