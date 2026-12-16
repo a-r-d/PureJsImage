@@ -25,7 +25,7 @@ const stitch = (
   width: cells.displayRegion.width,
   height: cells.displayRegion.height,
   pixelFormat: 'rgba8',
-  capabilities: { sequential: true, regionDecode: false, scaledDecode: false, progressive: false },
+  capabilities: { sequential: true, regionDecode: true, scaledDecode: false, progressive: false },
   async *decode(request = {}) {
     const region = decodeRegion(this.width, this.height, request)
     const x = cells.displayRegion.x + region.x,

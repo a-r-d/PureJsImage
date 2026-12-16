@@ -207,6 +207,8 @@ export interface RotateOptions {
 }
 
 export interface AvifEncodeOptions {
+  /** Lossy color defaults to 4:2:0. Use 4:4:4 to keep full chroma resolution. Grayscale stays monochrome. */
+  chromaSubsampling?: '420' | '444'
   /** Lossy color quality from 1 (coarsest quantization) to 100 (finest). Defaults to 72. */
   quality?: number
   /** 1 uses fast quantization (default). 2 refines chroma prediction angles and trades coefficient error against coded size. */
@@ -868,12 +870,18 @@ export const optionalBoolean = (name: string, value: boolean | undefined): void 
 }
 
 export const validateAvifLossless = ({
+  chromaSubsampling,
   lossless,
   quality,
   alpha,
   effort,
   background,
 }: AvifEncodeOptions): void => {
+  optionalChoice('AVIF chromaSubsampling', chromaSubsampling, ['420', '444'])
+  if (lossless === true && chromaSubsampling === '444')
+    throw invalidInput('AVIF lossless: true requires 4:2:0 chroma')
+  if (lossless === 'rgb' && chromaSubsampling === '420')
+    throw invalidInput('Pixel-lossless AVIF requires 4:4:4 chroma')
   if (lossless === 'rgb' && (quality ?? alpha ?? effort ?? background) !== undefined)
     throw invalidInput('Pixel-lossless AVIF does not accept background, quality, effort or alpha')
 }
@@ -1254,7 +1262,7 @@ export const planMetadata = (
     metadata.bitDepth = metadata.hasAlpha ? 32 : 24
   } else if (format === 'avif') {
     const { lossless, background } = options
-    const rgb = lossless === 'rgb'
+    const fullChroma = lossless === 'rgb' || options.chromaSubsampling === '444'
     // Grayscale PNG decodes to one channel, while grayscale JPEG expands to RGB.
     const gray =
       !lossless &&
@@ -1271,8 +1279,8 @@ export const planMetadata = (
       bitDepth: 8,
       hasAlpha,
       channels: gray ? 1 : hasAlpha ? 4 : 3,
-      chromaSubsampling: rgb ? '444' : gray ? '400' : '420',
-      codecProfile: rgb ? 1 : 0,
+      chromaSubsampling: gray ? '400' : fullChroma ? '444' : '420',
+      codecProfile: fullChroma && !gray ? 1 : 0,
     }
     // Some decoders only inspect ICC bytes at encode time. Leave the profile
     // unspecified if preservation was requested and the header is inconclusive.

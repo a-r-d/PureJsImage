@@ -1,3 +1,4 @@
+import { animationOptions } from '../animation-options.ts'
 import type { ImageCodec } from '../codec.ts'
 import type { ImageLimits } from '../limits.ts'
 import type { ImageSource } from '../source.ts'
@@ -40,6 +41,11 @@ export const avifCodec: ImageCodec = {
   minimumBytes: 32,
   selection: { frames: true, resolutionLevels: false },
   detect: detectAvif,
+  animationOptions,
+  async createAnimationDecoder(source, limits, options) {
+    const { createAvifAnimationDecoder } = await import('./avif-decode.ts')
+    return createAvifAnimationDecoder(source, limits, options)
+  },
   async metadata(source, limits, options) {
     const { inspectAvif } = await import('./avif-metadata.ts')
     return inspectAvif(source, limits, options)

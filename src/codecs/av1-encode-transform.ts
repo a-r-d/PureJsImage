@@ -95,14 +95,17 @@ export class Av1ForwardTransform {
   #dcScale = 0
   #acScale = 0
   readonly #chromaDelta: number
-  readonly #scales = ([0, 1] as const).map((plane) =>
-    (plane ? [4, 8, 16] : [4, 8, 16, 32]).map((size) => new Float64Array(size * size)),
-  )
+  readonly #scales: Float64Array[][]
   readonly #identity = new Int32Array(256)
   cost = 0
   readonly coefficients = new Int32Array(1024)
 
-  constructor(quantizer: number) {
+  constructor(quantizer: number, chromaShift: 0 | 1) {
+    this.#scales = ([0, 1] as const).map((plane) =>
+      (plane && chromaShift ? [4, 8, 16] : [4, 8, 16, 32]).map(
+        (size) => new Float64Array(size * size),
+      ),
+    )
     this.#chromaDelta = chromaQuantizerDelta(quantizer)
     this.setQuantizer(quantizer)
   }

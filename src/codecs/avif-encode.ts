@@ -138,6 +138,7 @@ const obu = (type: number, payload: Uint8Array): Uint8Array =>
 const bitWidth = (value: number): number => Math.max(1, Math.ceil(Math.log2(value)))
 
 export interface AvifInternalColorConfiguration {
+  readonly fullChroma?: boolean
   readonly colorPrimaries: number
   readonly transferCharacteristics: number
   readonly matrixCoefficients: number
@@ -151,7 +152,11 @@ const defaultColorConfiguration = Object.freeze<AvifInternalColorConfiguration>(
   fullRange: true,
 })
 
-const rgbColorConfiguration = Object.freeze({ ...defaultColorConfiguration, matrixCoefficients: 0 })
+const rgbColorConfiguration = Object.freeze({
+  ...defaultColorConfiguration,
+  matrixCoefficients: 0,
+  fullChroma: true,
+})
 
 const sequenceHeader = (
   width: number,
@@ -164,8 +169,8 @@ const sequenceHeader = (
   const writer = new BitWriter()
   const widthBits = bitWidth(width)
   const heightBits = bitWidth(height)
-  const rgb = !monochrome && color === rgbColorConfiguration
-  writer.write(rgb ? 1 : 0, 3)
+  const highProfile = !monochrome && color.fullChroma
+  writer.write(highProfile ? 1 : 0, 3)
   writer.write(1, 1)
   writer.write(1, 1)
   writer.write(level, 5)
@@ -178,7 +183,7 @@ const sequenceHeader = (
   writer.write(Number(cdefEnabled), 1)
   writer.write(0, 1) // enable_restoration
   writer.write(0, 1) // high_bitdepth
-  if (!rgb) writer.write(Number(monochrome), 1)
+  if (!highProfile) writer.write(Number(monochrome), 1)
   writer.write(Number(!monochrome), 1) // color_description_present_flag
   if (monochrome) {
     writer.write(1, 1) // Alpha uses the full byte range.
@@ -187,9 +192,9 @@ const sequenceHeader = (
     writer.write(color.transferCharacteristics, 8)
     writer.write(color.matrixCoefficients, 8)
     // BT.709 primaries, sRGB transfer and identity imply full-range 4:4:4.
-    if (!rgb) {
+    if (color !== rgbColorConfiguration) {
       writer.write(color.fullRange ? 1 : 0, 1)
-      writer.write(0, 2)
+      if (!highProfile) writer.write(0, 2) // chroma_sample_position
     }
     writer.write(0, 1)
   }
@@ -635,7 +640,11 @@ const resolveOptions = (value: unknown): Readonly<AvifEncodeOptions> => {
   const lossless = 'lossless' in value ? value.lossless : undefined
   if (lossless !== undefined && lossless !== 'rgb' && typeof lossless !== 'boolean')
     throw invalidInput('AVIF lossless must be a boolean or rgb')
+  const chromaSubsampling = 'chromaSubsampling' in value ? value.chromaSubsampling : undefined
+  if (chromaSubsampling !== undefined && chromaSubsampling !== '420' && chromaSubsampling !== '444')
+    throw invalidInput('AVIF chromaSubsampling must be 420 or 444')
   const options: AvifEncodeOptions = {
+    ...(chromaSubsampling === undefined ? {} : { chromaSubsampling }),
     ...(alpha === undefined ? {} : { alpha }),
     ...(effort === undefined ? {} : { effort }),
     ...(background === undefined ? {} : { background }),
@@ -693,10 +702,16 @@ const avifMetadata = (
     items.push(itemInfoEntry(3, 'av01', 'Alpha', 1)) // Hidden auxiliary item
     references.push(box('auxl', Uint8Array.of(0, 3, 0, 1, 0, 1)))
   }
+  if (metadata?.xmp) {
+    // A MIME entry carries the content type after its null-terminated name.
+    items.push(itemInfoEntry(4, 'mime', 'XMP\0application/rdf+xml\0', 1))
+    references.push(box('cdsc', Uint8Array.of(0, 4, 0, 1, 0, 1)))
+  }
   const itemInfo = fullBox('iinf', concatenate([Uint8Array.of(0, items.length), ...items]))
   const itemLocation = (itemId: number, offset: number, length: number): Uint8Array =>
     concatenate([Uint8Array.of(0, itemId, 0, 0, 0, 1), bytes32(offset), bytes32(length)])
   const exifPayloadLength = metadata?.exif ? metadata.exif.byteLength + 4 : 0
+  const alphaOffset = itemOffset + itemLength + exifPayloadLength
   const location = fullBox(
     'iloc',
     concatenate([
@@ -705,8 +720,9 @@ const avifMetadata = (
       ...(exifPayloadLength === 0
         ? []
         : [itemLocation(2, itemOffset + itemLength, exifPayloadLength)]),
-      ...(alphaLength
-        ? [itemLocation(3, itemOffset + itemLength + exifPayloadLength, alphaLength)]
+      ...(alphaLength ? [itemLocation(3, alphaOffset, alphaLength)] : []),
+      ...(metadata?.xmp
+        ? [itemLocation(4, alphaOffset + alphaLength, metadata.xmp.byteLength)]
         : []),
     ]),
   )
@@ -727,7 +743,6 @@ const avifMetadata = (
           ),
         ]),
       )
-  const rgb = color === rgbColorConfiguration
   const properties = box(
     'iprp',
     box(
@@ -738,8 +753,8 @@ const avifMetadata = (
         'av1C',
         Uint8Array.of(
           0x81,
-          primary.level | (rgb ? 0x20 : 0),
-          monochrome ? 0x1c : rgb ? 0 : 0x0c,
+          primary.level | (color.fullChroma ? 0x20 : 0),
+          monochrome ? 0x1c : color.fullChroma ? 0 : 0x0c,
           0,
         ),
       ),
@@ -819,8 +834,7 @@ class AvifEncoder implements ImageEncoder {
   #receivedRows = 0
   readonly #lossy: Av1LossyTile | undefined
   readonly #rgb: ConstrainedAv1Encoder | undefined
-  readonly #rgbDefaults: EncoderCdfs | undefined
-  #rgbAlpha: ConstrainedAv1Encoder | undefined
+  #exactAlpha: ConstrainedAv1Encoder | undefined
   readonly #quantizer: number
   readonly #paddedHeight: number
   #bandTop = 0
@@ -852,10 +866,15 @@ class AvifEncoder implements ImageEncoder {
     const rgb = options.lossless === 'rgb'
     if (rgb && color !== defaultColorConfiguration)
       throw invalidInput('Pixel-lossless AVIF requires the identity color matrix')
-    this.#color = rgb ? rgbColorConfiguration : color
     if (request.metadata?.exif && request.metadata.exif.byteLength > 16 * 1024 * 1024) {
       throw invalidInput('Preserved AVIF EXIF data exceeds 16 MiB')
     }
+    const xmp = request.metadata?.xmp
+    if (
+      xmp !== undefined &&
+      (!(xmp instanceof Uint8Array) || !xmp.byteLength || xmp.byteLength > 16 * 1024 * 1024)
+    )
+      throw invalidInput('Preserved AVIF XMP must contain 1 byte to 16 MiB')
     if (request.metadata?.icc) {
       if (request.metadata.icc.byteLength > 16 * 1024 * 1024) {
         throw invalidInput('Preserved AVIF ICC profile exceeds 16 MiB')
@@ -889,8 +908,10 @@ class AvifEncoder implements ImageEncoder {
     this.#paddedHeight = yHeight
     const lossy = !options.lossless
     const monochrome = lossy && request.pixelFormat === 'gray8'
-    const chromaStride = monochrome ? 0 : rgb ? yStride : yStride >> 1
-    const chromaHeight = monochrome ? 0 : rgb ? yHeight : yHeight >> 1
+    const yuv444 = lossy && !monochrome && options.chromaSubsampling === '444'
+    this.#color = rgb ? rgbColorConfiguration : yuv444 ? { ...color, fullChroma: true } : color
+    const chromaStride = monochrome ? 0 : this.#color.fullChroma ? yStride : yStride >> 1
+    const chromaHeight = monochrome ? 0 : this.#color.fullChroma ? yHeight : yHeight >> 1
     this.#quantizer = quantizer
     // Keep the decoded-byte admission limit even for banded encoders.
     // The RGB planes need three bytes per padded pixel before alpha.
@@ -901,13 +922,13 @@ class AvifEncoder implements ImageEncoder {
       )
     }
     const createTile = (q: number, mono: boolean, cdfs: EncoderCdfs): Av1LossyTile => {
-      const seq = sequenceHeader(request.width, request.height, color, mono)
+      const seq = sequenceHeader(request.width, request.height, this.#color, mono)
       const frame = frameHeader(request.width, request.height, mono, q)
       const header = parseAv1Frame(
         parseAv1SequenceHeader(seq),
         concatenate([frame, Uint8Array.of(0)]),
       ).header
-      return new Av1LossyTile(header, options.effort === 2, cdfs)
+      return new Av1LossyTile(header, options.effort === 2, cdfs, yuv444 && !mono ? 0 : 1)
     }
     if (lossy) this.#lossy = createTile(quantizer, monochrome, defaults)
     this.#alphaQuantizer =
@@ -917,7 +938,11 @@ class AvifEncoder implements ImageEncoder {
     // One 64-row superblock band and its preceding 4x4 block row.
     const rgbRows = Math.min(68, yHeight)
     const storageRows = rgb ? rgbRows : lossy ? Math.min(64, yHeight) + 1 : yHeight
-    const chromaStorageRows = rgb ? rgbRows : lossy ? Math.min(32, chromaHeight) + 1 : chromaHeight
+    const chromaStorageRows = this.#color.fullChroma
+      ? storageRows
+      : lossy
+        ? Math.min(32, chromaHeight) + 1
+        : chromaHeight
     this.#planes = {
       y: new Uint8Array(yStride * storageRows),
       u: new Uint8Array(chromaStride * chromaStorageRows),
@@ -927,13 +952,10 @@ class AvifEncoder implements ImageEncoder {
       chromaStride,
       chromaHeight: rgb ? rgbRows : chromaHeight,
     }
-    if (rgb) {
-      this.#rgb = new ConstrainedAv1Encoder(this.#planes, defaults)
-      this.#rgbDefaults = defaults
-    }
-    this.#chromaSumU = new Float64Array(rgb ? 0 : chromaStride)
-    this.#chromaSumV = new Float64Array(rgb ? 0 : chromaStride)
-    this.#chromaCounts = new Uint8Array(rgb ? 0 : chromaStride)
+    if (rgb) this.#rgb = new ConstrainedAv1Encoder(this.#planes, defaults)
+    this.#chromaSumU = new Float64Array(this.#color.fullChroma ? 0 : chromaStride)
+    this.#chromaSumV = new Float64Array(this.#color.fullChroma ? 0 : chromaStride)
+    this.#chromaCounts = new Uint8Array(this.#color.fullChroma ? 0 : chromaStride)
   }
 
   async write(block: PixelBlock): Promise<void> {
@@ -960,10 +982,12 @@ class AvifEncoder implements ImageEncoder {
     }
     for (let localRow = 0; localRow < block.height; localRow += 1) {
       if (this.#rgb) this.#appendRgb(block.data, localRow * block.stride)
+      else if (this.#color.fullChroma) this.#append444(block.data, localRow * block.stride)
       else this.#appendRow(block.data, localRow * block.stride)
+      if (this.#alpha && !this.#alphaTile && !this.#exactAlpha)
+        await this.#startExactAlpha(this.#alpha)
       this.#receivedRows += 1
-      if (this.#rgb && this.#receivedRows - this.#bandTop === 64) this.#finishRgbBand()
-      if (this.#lossy && this.#receivedRows - this.#bandTop === 64) this.#finishBand(64)
+      if (this.#receivedRows - this.#bandTop === 64) this.#finishBand()
     }
   }
 
@@ -974,20 +998,14 @@ class AvifEncoder implements ImageEncoder {
     if (this.#receivedRows !== this.#height) {
       throw invalidInput(`AVIF encoder received ${this.#receivedRows} of ${this.#height} rows`)
     }
-    if (!this.#rgb && (this.#height & 1) === 1 && this.#planes.chromaStride) this.#flushChromaRow()
+    if (!this.#color.fullChroma && (this.#height & 1) === 1 && this.#planes.chromaStride)
+      this.#flushChromaRow()
+    if (this.#bandTop < this.#height) this.#finishBand()
     let av1: EncodedAv1Item
     if (this.#rgb) {
-      if (this.#bandTop < this.#height) this.#finishRgbBand()
       av1 = this.#rgb.finish(this.#width, this.#height, this.#color, false)
     } else if (this.#lossy) {
-      if (this.#bandTop < this.#height) this.#finishBand(this.#paddedHeight - this.#bandTop)
       av1 = this.#finishLossyItem(this.#lossy, this.#quantizer, this.#planes.chromaStride === 0)
-      const alpha = this.#alpha
-      if (alpha && !this.#alphaTile) {
-        const stride = this.#planes.yStride
-        for (let row = this.#height; row < this.#paddedHeight; row++)
-          alpha.copyWithin(row * stride, (this.#height - 1) * stride, this.#height * stride)
-      }
     } else {
       this.#padPlanes()
       av1 = new ConstrainedAv1Encoder(this.#planes, await loadEncoderCdfs(0)).finish(
@@ -996,25 +1014,11 @@ class AvifEncoder implements ImageEncoder {
         this.#color,
       )
     }
-    let alpha: EncodedAv1Item | undefined
-    if (this.#rgbAlpha) alpha = this.#rgbAlpha.finish(this.#width, this.#height, this.#color, false)
-    else if (this.#alphaTile)
-      alpha = this.#finishLossyItem(this.#alphaTile, this.#alphaQuantizer, true)
-    else if (this.#alpha) {
-      alpha = new ConstrainedAv1Encoder(
-        {
-          ...this.#planes,
-          y: this.#alpha,
-          u: new Uint8Array(0),
-          v: new Uint8Array(0),
-          chromaStride: 0,
-          chromaHeight: 0,
-        },
-        await loadEncoderCdfs(0),
-      ).finish(this.#width, this.#height, this.#color, this.#lossy === undefined)
-    }
+    const alpha = this.#alphaTile
+      ? this.#finishLossyItem(this.#alphaTile, this.#alphaQuantizer, true)
+      : this.#exactAlpha?.finish(this.#width, this.#height, this.#color, !this.#lossy && !this.#rgb)
     const fileType =
-      !this.#rgb && Math.max(av1.level, alpha?.level ?? 0) <= 13
+      !this.#color.fullChroma && Math.max(av1.level, alpha?.level ?? 0) <= 13
         ? baselineFileType
         : generalFileType
     const alphaLength = alpha?.bytes.length ?? 0
@@ -1042,7 +1046,9 @@ class AvifEncoder implements ImageEncoder {
       this.#metadata,
       this.#color,
     )
-    const mediaDataLength = 8 + av1.bytes.length + alphaLength + (exifPayload?.byteLength ?? 0)
+    const xmp = this.#metadata?.xmp
+    const mediaDataLength =
+      8 + av1.bytes.length + alphaLength + (exifPayload?.byteLength ?? 0) + (xmp?.byteLength ?? 0)
     await this.#sink.write(fileType)
     await this.#sink.write(metadata)
     await this.#sink.write(bytes32(mediaDataLength))
@@ -1050,6 +1056,7 @@ class AvifEncoder implements ImageEncoder {
     await this.#sink.write(av1.bytes)
     if (exifPayload) await this.#sink.write(exifPayload)
     if (alpha) await this.#sink.write(alpha.bytes)
+    if (xmp) await this.#sink.write(xmp)
   }
 
   async abort(): Promise<void> {
@@ -1091,7 +1098,7 @@ class AvifEncoder implements ImageEncoder {
       )
       return
     }
-    const alphaOffset = this.#alphaQuantizer ? yOffset : this.#receivedRows * this.#planes.yStride
+    const alphaOffset = this.#alphaQuantizer ? yOffset : this.#exactRowOffset()
     for (let x = 0; x < this.#width; x += 1) {
       const pixel = sourceOffset + x * this.#channels
       let red: number
@@ -1134,9 +1141,42 @@ class AvifEncoder implements ImageEncoder {
     if ((this.#receivedRows & 1) === 1) this.#flushChromaRow()
   }
 
+  #append444(source: Uint8Array, offset: number): void {
+    const { y, u, v, yStride } = this.#planes
+    const start = (this.#receivedRows - this.#bandTop + 1) * yStride
+    const alphaStart = this.#alphaQuantizer ? start : this.#exactRowOffset()
+    const end = start + this.#width
+    for (let i = start; i < end; i++, offset += this.#channels) {
+      let red = source[offset] ?? 0
+      let green = source[offset + 1] ?? 0
+      let blue = source[offset + 2] ?? 0
+      if (this.#channels === 4) {
+        const alpha = source[offset + 3] ?? 0
+        if (this.#background) {
+          const inverse = 255 - alpha
+          red = Math.round((red * alpha + this.#background[0] * inverse) / 255)
+          green = Math.round((green * alpha + this.#background[1] * inverse) / 255)
+          blue = Math.round((blue * alpha + this.#background[2] * inverse) / 255)
+        } else if (alpha !== 255) this.#writeAlpha(alphaStart + i - start, alpha)
+      }
+      const luma = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+      y[i] = Math.round(luma)
+      u[i] = Math.min(255, Math.round(128 + (blue - luma) / 1.8556))
+      v[i] = Math.min(255, Math.round(128 + (red - luma) / 1.5748))
+    }
+    y.fill(y[end - 1] ?? 0, end, start + yStride)
+    u.fill(u[end - 1] ?? 0, end, start + yStride)
+    v.fill(v[end - 1] ?? 0, end, start + yStride)
+    this.#alpha?.fill(
+      this.#alpha[alphaStart + this.#width - 1] ?? 255,
+      alphaStart + this.#width,
+      alphaStart + yStride,
+    )
+  }
+
   #appendRgb(source: Uint8Array, offset: number): void {
     const { y, u, v, yStride } = this.#planes
-    const start = (this.#receivedRows - this.#bandTop + (this.#bandTop ? 4 : 0)) * yStride
+    const start = this.#exactRowOffset()
     const end = start + this.#width
     const step = this.#channels === 1 ? 0 : 1
     for (let i = start; i < end; i++, offset += this.#channels) {
@@ -1158,20 +1198,52 @@ class AvifEncoder implements ImageEncoder {
     this.#alpha?.fill(this.#alpha[end - 1] ?? 255, end, start + yStride)
   }
 
-  #finishRgbBand(): void {
+  #exactRowOffset(): number {
+    return (this.#receivedRows - this.#bandTop + (this.#bandTop ? 4 : 0)) * this.#planes.yStride
+  }
+
+  #finishBand(): void {
     const rows = this.#receivedRows - this.#bandTop
     const padded = Math.ceil(rows / 8) * 8
-    const { y, u, v, yStride } = this.#planes
-    const end = (rows + (this.#bandTop ? 4 : 0)) * yStride
-    for (const plane of [y, u, v, this.#alpha]) {
-      if (!plane) continue
-      for (let i = 0; i < padded - rows; i++)
-        plane.copyWithin(end + i * yStride, end - yStride, end)
+    if (this.#lossy) this.#finishLossyBand(padded)
+    if (this.#rgb || this.#exactAlpha) {
+      const { y, u, v, yStride } = this.#planes
+      if (padded > rows) {
+        const end = this.#exactRowOffset()
+        for (const plane of this.#rgb ? [y, u, v, this.#alpha] : [this.#alpha]) {
+          if (!plane) continue
+          for (let i = 0; i < padded - rows; i++)
+            plane.copyWithin(end + i * yStride, end - yStride, end)
+        }
+      }
+      this.#rgb?.encodeBand(this.#bandTop, padded)
+      this.#exactAlpha?.encodeBand(this.#bandTop, padded)
+      this.#alpha?.fill(255, 4 * yStride)
     }
-    this.#rgb?.encodeBand(this.#bandTop, padded)
-    this.#rgbAlpha?.encodeBand(this.#bandTop, padded)
-    this.#alpha?.fill(255, 4 * yStride)
     this.#bandTop += rows
+  }
+
+  async #startExactAlpha(alpha: Uint8Array): Promise<void> {
+    const yStride = this.#planes.yStride
+    this.#exactAlpha = new ConstrainedAv1Encoder(
+      {
+        y: alpha,
+        u: new Uint8Array(0),
+        v: new Uint8Array(0),
+        yStride,
+        yHeight: alpha.length / yStride,
+        chromaStride: 0,
+        chromaHeight: 0,
+      },
+      await loadEncoderCdfs(0),
+    )
+    if (!this.#bandTop) return
+    // Save the first nonopaque row while replaying earlier opaque bands.
+    const offset = this.#exactRowOffset()
+    const first = alpha.slice(offset, offset + yStride)
+    alpha.fill(255, offset, offset + yStride)
+    for (let top = 0; top < this.#bandTop; top += 64) this.#exactAlpha.encodeBand(top, 64)
+    alpha.set(first, offset)
   }
 
   #writeAlpha(offset: number, value: number): void {
@@ -1186,21 +1258,7 @@ class AvifEncoder implements ImageEncoder {
         )
       }
       const stride = this.#planes.yStride
-      if (this.#rgbDefaults) {
-        this.#alpha = new Uint8Array(this.#planes.y.length).fill(255)
-        this.#rgbAlpha = new ConstrainedAv1Encoder(
-          {
-            ...this.#planes,
-            y: this.#alpha,
-            u: new Uint8Array(0),
-            v: new Uint8Array(0),
-            chromaStride: 0,
-            chromaHeight: 0,
-          },
-          this.#rgbDefaults,
-        )
-        for (let top = 0; top < this.#bandTop; top += 64) this.#rgbAlpha.encodeBand(top, 64)
-      } else if (this.#createAlphaTile) {
+      if (this.#createAlphaTile) {
         this.#alpha = new Uint8Array(this.#planes.y.length).fill(255)
         this.#alphaBand = {
           y: this.#alpha,
@@ -1213,7 +1271,7 @@ class AvifEncoder implements ImageEncoder {
         // Earlier bands were opaque. Recreate them with the same bounded
         // buffer when the first nonopaque sample arrives late in the frame.
         for (let top = 0; top < this.#bandTop; top += 64) this.#encodeAlphaBand(top, 64)
-      } else this.#alpha = new Uint8Array(planeBytes).fill(255)
+      } else this.#alpha = new Uint8Array(stride * Math.min(68, this.#paddedHeight)).fill(255)
     }
     this.#alpha[offset] = value
   }
@@ -1253,7 +1311,7 @@ class AvifEncoder implements ImageEncoder {
     this.#chromaRows += 1
   }
 
-  #finishBand(rows: number): void {
+  #finishLossyBand(rows: number): void {
     const planes = this.#planes
     const valid = Math.min(this.#height - this.#bandTop, rows)
     const pad = (data: Uint8Array, stride: number, count: number, padded: number): void => {
@@ -1261,9 +1319,11 @@ class AvifEncoder implements ImageEncoder {
         data.copyWithin(row * stride, count * stride, (count + 1) * stride)
     }
     pad(planes.y, planes.yStride, valid, rows)
+    const uvRows = this.#color.fullChroma ? rows : rows >> 1
     if (planes.chromaStride) {
-      pad(planes.u, planes.chromaStride, (valid + 1) >> 1, rows >> 1)
-      pad(planes.v, planes.chromaStride, (valid + 1) >> 1, rows >> 1)
+      const uvValid = this.#color.fullChroma ? valid : (valid + 1) >> 1
+      pad(planes.u, planes.chromaStride, uvValid, uvRows)
+      pad(planes.v, planes.chromaStride, uvValid, uvRows)
     }
     if (this.#alphaBand) {
       pad(this.#alphaBand.y, planes.yStride, valid, rows)
@@ -1271,10 +1331,9 @@ class AvifEncoder implements ImageEncoder {
     }
     this.#lossy?.encodeBand(planes, this.#bandTop, rows)
     planes.y.copyWithin(0, rows * planes.yStride, (rows + 1) * planes.yStride)
-    const chromaEnd = (rows >> 1) * planes.chromaStride
+    const chromaEnd = uvRows * planes.chromaStride
     planes.u.copyWithin(0, chromaEnd, chromaEnd + planes.chromaStride)
     planes.v.copyWithin(0, chromaEnd, chromaEnd + planes.chromaStride)
-    this.#bandTop += rows
   }
 
   #padPlanes(): void {
@@ -1284,7 +1343,6 @@ class AvifEncoder implements ImageEncoder {
         this.#planes.y.subarray(lastY, lastY + this.#planes.yStride),
         row * this.#planes.yStride,
       )
-      this.#alpha?.copyWithin(row * this.#planes.yStride, lastY, lastY + this.#planes.yStride)
     }
     const lastChroma = (this.#chromaRows - 1) * this.#planes.chromaStride
     for (let row = this.#chromaRows; row < this.#planes.chromaHeight; row += 1) {

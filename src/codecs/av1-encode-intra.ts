@@ -72,11 +72,12 @@ export class Av1LossyTile {
     Array.from({ length: 13 }, () => makeCdf(reducedIntraTxTypeDefault)),
     intraTxType16x16Defaults.map(makeCdf),
   ]
-  readonly #predictions = [new Av1Prediction(), new Av1Prediction(), new Av1Prediction()] as const
+  readonly #predictions: readonly [Av1Prediction, Av1Prediction, Av1Prediction]
   readonly #modes: ReturnType<typeof boundary>
   readonly #cflSign = makeCdf(cflSignDefault)
   readonly #cflAlpha = cflAlphaDefaults.map(makeCdf)
-  readonly #lumaAc = new Int16Array(256)
+  readonly #lumaAc: Int16Array
+  readonly #chromaShift: 0 | 1
   readonly #zero: Uint16Array[][]
   readonly #sizes: ReturnType<typeof boundary>
   readonly #contexts: readonly ReturnType<typeof boundary>[]
@@ -95,15 +96,28 @@ export class Av1LossyTile {
   #lumaTransform = 0
   readonly #residual = new Float64Array(1024)
 
-  constructor(header: Av1FrameHeader, highEffort: boolean, defaults: EncoderCdfs) {
+  constructor(
+    header: Av1FrameHeader,
+    highEffort: boolean,
+    defaults: EncoderCdfs,
+    chromaShift: 0 | 1,
+  ) {
+    this.#chromaShift = chromaShift
+    const maxUvSamples = chromaShift ? 256 : 1024
+    this.#lumaAc = new Int16Array(maxUvSamples)
+    this.#predictions = [
+      new Av1Prediction(0),
+      new Av1Prediction(maxUvSamples),
+      new Av1Prediction(maxUvSamples),
+    ]
     this.#highEffort = highEffort
     this.#header = header
-    this.filters = new Av1FilterSearch(header)
+    this.filters = new Av1FilterSearch(header, chromaShift)
     const q = header.baseQuantizer
     this.#quantizer = q
     const qContext = quantizerContext(q)
     this.#coefficients = new Av1CoefficientEncoder(this.#symbols, defaults)
-    this.#transform = new Av1ForwardTransform(q)
+    this.#transform = new Av1ForwardTransform(q, chromaShift)
     this.#search = new Av1PartitionSearch(this.#transform)
     this.#zero = zeroDefaults.map((sizes) =>
       sizes[qContext].map((v) => Uint16Array.of(v, 32768, 0)),
@@ -111,7 +125,11 @@ export class Av1LossyTile {
     const stride = Math.ceil(header.frameWidth / 8) * 8
     this.#modes = boundary(stride)
     this.#sizes = boundary(stride)
-    this.#contexts = [boundary(stride), boundary(stride / 2), boundary(stride / 2)]
+    this.#contexts = [
+      boundary(stride),
+      boundary(stride >> chromaShift),
+      boundary(stride >> chromaShift),
+    ]
   }
 
   encodeBand(band: Av1EncodeBand, top: number, rows: number): void {
@@ -132,8 +150,8 @@ export class Av1LossyTile {
         band.chromaStride > 0 &&
         this.#header.frameWidth >= 128 &&
         uniformPlane(band.y, band.yStride, rows) &&
-        uniformPlane(band.u, band.chromaStride, rows >> 1) &&
-        uniformPlane(band.v, band.chromaStride, rows >> 1)
+        uniformPlane(band.u, band.chromaStride, rows >> this.#chromaShift) &&
+        uniformPlane(band.v, band.chromaStride, rows >> this.#chromaShift)
       )
         this.#marginLuma = band.y[band.yStride] ?? 0
     } else if (this.#marginLuma >= 0) {
@@ -270,10 +288,12 @@ export class Av1LossyTile {
     bottomLeft: boolean,
   ): void {
     this.filters.block(x, y, size)
-    const hasChroma = band.chromaStride > 0 && (size > 4 || ((x & 4) !== 0 && (y & 4) !== 0))
-    const uvSize = size === 32 ? 16 : size === 16 ? 8 : 4
-    const uvX = (x & ~7) >> 1,
-      uvY = (y & ~7) >> 1
+    const shift = this.#chromaShift
+    const hasChroma =
+      band.chromaStride > 0 && (!shift || size > 4 || ((x & 4) !== 0 && (y & 4) !== 0))
+    const uvSize = !shift ? size : size === 32 ? 16 : size === 16 ? 8 : 4
+    const uvX = shift ? (x & ~7) >> 1 : x,
+      uvY = shift ? (y & ~7) >> 1 : y
     const aboveMode = top + y ? (this.#modes.above[x >> 2] ?? 0) : 0
     const leftMode = x ? (this.#modes.left[y >> 2] ?? 0) : 0
     const yCdf =
@@ -343,31 +363,37 @@ export class Av1LossyTile {
         1,
         band.u,
         band.chromaStride,
-        top >> 1,
+        top >> shift,
         uvX,
         uvY,
         uvSize,
         topRight,
         bottomLeft,
-        rows >> 1,
+        rows >> this.#chromaShift,
       )
       this.#scorePlane(
         2,
         band.v,
         band.chromaStride,
-        top >> 1,
+        top >> shift,
         uvX,
         uvY,
         uvSize,
         topRight,
         bottomLeft,
-        rows >> 1,
+        rows >> this.#chromaShift,
       )
       uvMode =
         size === 4
           ? 0
           : bestPrediction(this.#predictions[1], this.#predictions[2], uvCdf, rateWeight)
-      const lumaVariance = this.#subsampleLuma(band.y, band.yStride, uvX * 2, uvY * 2, uvSize)
+      const lumaVariance = this.#subsampleLuma(
+        band.y,
+        band.yStride,
+        uvX << shift,
+        uvY << shift,
+        uvSize,
+      )
       const u = this.#predictions[1],
         v = this.#predictions[2]
       const uvOffset = (1 + uvY) * band.chromaStride + uvX
@@ -410,7 +436,7 @@ export class Av1LossyTile {
       if (uvMode === 13) this.#writeCfl(this.#predictions[1].alpha, this.#predictions[2].alpha)
       if (size >= 8) this.#writeAngle(uvMode, uvDelta)
     }
-    this.#palette?.write(this.#symbols, x, top + y, size, yMode, uvMode, hasChroma)
+    this.#palette?.write(this.#symbols, x, top + y, size, yMode, uvMode, hasChroma, uvSize)
     this.#emitPlane(0, top, x, y, size, yMode, yActive)
     if (hasChroma) {
       for (const plane of chromaPlanes) {
@@ -426,7 +452,7 @@ export class Av1LossyTile {
               uvMode,
               uvDelta,
             )
-        this.#emitPlane(plane, top >> 1, uvX, uvY, uvSize, uvMode, active)
+        this.#emitPlane(plane, top >> shift, uvX, uvY, uvSize, uvMode, active)
       }
     }
     this.#modes.above.fill(yMode, x >> 2, (x + size) >> 2)
@@ -443,18 +469,28 @@ export class Av1LossyTile {
     size: Av1SquareSize,
   ): number {
     let sum = 0
-    for (let j = 0; j < size; j++)
-      for (let i = 0; i < size; i++) {
-        const p = (1 + y + 2 * j) * stride + x + 2 * i
-        const level =
-          2 *
-          ((pixels[p] ?? 0) +
-            (pixels[p + 1] ?? 0) +
-            (pixels[p + stride] ?? 0) +
-            (pixels[p + stride + 1] ?? 0))
-        this.#lumaAc[j * size + i] = level
-        sum += level
+    if (!this.#chromaShift) {
+      for (let j = 0; j < size; j++) {
+        const row = (1 + y + j) * stride + x
+        for (let i = 0; i < size; i++) {
+          const level = 8 * (pixels[row + i] ?? 0)
+          this.#lumaAc[j * size + i] = level
+          sum += level
+        }
       }
+    } else
+      for (let j = 0; j < size; j++)
+        for (let i = 0; i < size; i++) {
+          const p = (1 + y + 2 * j) * stride + x + 2 * i
+          const level =
+            2 *
+            ((pixels[p] ?? 0) +
+              (pixels[p + 1] ?? 0) +
+              (pixels[p + stride] ?? 0) +
+              (pixels[p + stride + 1] ?? 0))
+          this.#lumaAc[j * size + i] = level
+          sum += level
+        }
     const mean = Math.floor((sum + (size * size) / 2) / (size * size))
     let variance = 0
     for (let i = 0; i < size * size; i++) {
@@ -556,7 +592,10 @@ export class Av1LossyTile {
       }
     }
     let activeRows = this.#transform.quantize(this.#residual, size, txType, false, plane)
-    if (this.#highEffort || (!this.#search.palette && size === (plane === 0 ? 32 : 16)))
+    if (
+      this.#highEffort ||
+      (!this.#search.palette && size === (plane === 0 || !this.#chromaShift ? 32 : 16))
+    )
       activeRows = this.#coefficients.refine(
         plane,
         size,

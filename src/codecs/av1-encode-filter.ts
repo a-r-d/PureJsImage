@@ -45,10 +45,11 @@ const conservativeCost = (
   return cost + Math.sqrt(factor * Math.max(0, (squares[index] ?? 0) - (gain * gain) / samples))
 }
 
-const makePlanes = (): [Uint8Array, Uint8Array, Uint8Array] => [
-  new Uint8Array(4096),
-  new Uint8Array(1024),
-  new Uint8Array(1024),
+type SamplePlanes = [Uint8Array, Uint8Array, Uint8Array]
+const makePlanes = (luma: number, chroma: number): SamplePlanes => [
+  new Uint8Array(luma),
+  new Uint8Array(chroma),
+  new Uint8Array(chroma),
 ]
 const unusedRestoration = {
   columns: 0,
@@ -65,15 +66,12 @@ const unusedRestoration = {
  * per plane requires zero index bits. The intra predictor always uses unfiltered pixels. */
 export class Av1FilterSearch {
   readonly #header: Av1FrameHeader
-  readonly #source = makePlanes()
-  readonly #recon = makePlanes()
+  readonly #source: SamplePlanes
+  readonly #recon: SamplePlanes
   readonly #cdef: Av1CdefScores
-  readonly #filtered = makePlanes()
-  readonly #extents: [Uint8Array, Uint8Array, Uint8Array] = [
-    new Uint8Array(256),
-    new Uint8Array(64),
-    new Uint8Array(64),
-  ]
+  readonly #filtered: SamplePlanes
+  readonly #extents: SamplePlanes
+  readonly #chromaShift: 0 | 1
   readonly #lumaScores = new Float64Array(20)
   readonly #chromaScores = new Float64Array(20)
   readonly #regionY = new Float64Array(20)
@@ -91,7 +89,13 @@ export class Av1FilterSearch {
   #width = 0
   #height = 0
 
-  constructor(header: Av1FrameHeader) {
+  constructor(header: Av1FrameHeader, chromaShift: 0 | 1) {
+    this.#chromaShift = chromaShift
+    const uvSamples = chromaShift ? 1024 : 4096
+    this.#source = makePlanes(4096, uvSamples)
+    this.#recon = makePlanes(4096, uvSamples)
+    this.#filtered = makePlanes(4096, uvSamples)
+    this.#extents = makePlanes(256, uvSamples >> 4)
     this.#header = header
     const q = header.baseQuantizer
     this.#levels = [
@@ -134,11 +138,12 @@ export class Av1FilterSearch {
       n = size >> 2
     for (let j = 0; j < n; j++)
       this.#extents[0].fill(size, (row + j) * 16 + col, (row + j) * 16 + col + n)
-    const uv = Math.max(4, size >> 1),
-      uvCol = col >> 1,
-      uvRow = row >> 1
+    const shift = this.#chromaShift
+    const uv = Math.max(4, size >> shift),
+      uvCol = col >> shift,
+      uvRow = row >> shift
     for (let j = 0; j < uv >> 2; j++) {
-      const p = (uvRow + j) * 8 + uvCol
+      const p = (uvRow + j) * (16 >> shift) + uvCol
       this.#extents[1].fill(uv, p, p + (uv >> 2))
       this.#extents[2].fill(uv, p, p + (uv >> 2))
     }
@@ -151,12 +156,13 @@ export class Av1FilterSearch {
         out = destination[i],
         stride = i ? band.chromaStride : band.yStride
       if (!data || !out || !stride) continue
-      const w = (Math.ceil(this.#width / 8) * 8) >> (i ? 1 : 0),
-        h = (Math.ceil(this.#height / 8) * 8) >> (i ? 1 : 0)
-      const left = x >> (i ? 1 : 0)
+      const shift = i ? this.#chromaShift : 0
+      const w = (Math.ceil(this.#width / 8) * 8) >> shift,
+        h = (Math.ceil(this.#height / 8) * 8) >> shift
+      const left = x >> shift
       for (let row = 0; row < h; row++) {
         const at = (row + 1) * stride + left
-        out.set(data.subarray(at, at + w), row * (i ? 32 : 64))
+        out.set(data.subarray(at, at + w), row * (64 >> shift))
       }
     }
   }
@@ -170,8 +176,8 @@ export class Av1FilterSearch {
     const zero = new Uint8Array(256)
     const state: Av1PostFilterState = {
       bitDepth: 8,
-      chromaShiftX: 1,
-      chromaShiftY: 1,
+      chromaShiftX: this.#chromaShift,
+      chromaShiftY: this.#chromaShift,
       cdefColumns: 1,
       cdefIndices: Uint16Array.of(1),
       contextMiColumns: 16,
@@ -189,9 +195,9 @@ export class Av1FilterSearch {
     const mono = band.chromaStride === 0
     const descriptor = (data: Uint8Array, i: number): Av1FilterPlane => ({
       data,
-      width: i ? (mono ? 0 : miColumns * 2) : miColumns * 4,
-      height: i ? (mono ? 0 : miRows * 2) : miRows * 4,
-      stride: i ? 32 : 64,
+      width: i ? (mono ? 0 : (miColumns * 4) >> this.#chromaShift) : miColumns * 4,
+      height: i ? (mono ? 0 : (miRows * 4) >> this.#chromaShift) : miRows * 4,
+      stride: i ? 64 >> this.#chromaShift : 64,
     })
     const planes: [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane] = [
       descriptor(this.#filtered[0], 0),
@@ -221,6 +227,7 @@ export class Av1FilterSearch {
         yScores,
         uvScores,
         l * primary.length,
+        this.#chromaShift,
       )
     }
     if (sparse) {

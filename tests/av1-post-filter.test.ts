@@ -249,41 +249,55 @@ describe('AV1 post-reconstruction filters', () => {
   ])(
     'applies CDEF strengths $primary/$secondary at borders and inside blocks',
     ({ primary, secondary, expected }) => {
-      const size = 16
-      const plane = (): Av1FilterPlane => ({
-        width: size,
-        height: size,
-        stride: size,
-        data: Uint8Array.from({ length: size * size }, (_, i) => {
-          const x = i % size
-          const y = Math.floor(i / size)
-          return 100 + ((((x + 2) * 7) ^ (y * 11)) % 9)
-        }),
-      })
-      const planes: [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane] = [plane(), plane(), plane()]
-      applyAv1Cdef(
-        planes,
-        {
-          frameHeight: size,
-          cdefDamping: 4,
-          cdefYPrimaryStrengths: [primary],
-          cdefYSecondaryStrengths: [secondary],
-          cdefUvPrimaryStrengths: [primary],
-          cdefUvSecondaryStrengths: [secondary],
-        },
-        {
-          ...createPostFilterState(size, size, 64, 0),
-          bitDepth: 8,
-          chromaShiftX: 0,
-          chromaShiftY: 0,
-          miRows: 4,
-          miColumns: 4,
-          cdefColumns: 1,
-          cdefIndices: Uint16Array.of(1),
-        },
-      )
+      const filter = (size: number) => {
+        const plane = (): Av1FilterPlane => ({
+          width: size,
+          height: size,
+          stride: size,
+          data: Uint8Array.from({ length: size * size }, (_, i) => {
+            const x = (i % size) % 16
+            const y = Math.floor(i / size) % 16
+            return 100 + ((((x + 2) * 7) ^ (y * 11)) % 9)
+          }),
+        })
+        const planes: [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane] = [plane(), plane(), plane()]
+        applyAv1Cdef(
+          planes,
+          {
+            frameHeight: size,
+            cdefDamping: 4,
+            cdefYPrimaryStrengths: [primary],
+            cdefYSecondaryStrengths: [secondary],
+            cdefUvPrimaryStrengths: [primary],
+            cdefUvSecondaryStrengths: [secondary],
+          },
+          {
+            ...createPostFilterState(size, size, 64, 0),
+            bitDepth: 8,
+            chromaShiftX: 0,
+            chromaShiftY: 0,
+            miRows: size / 4,
+            miColumns: size / 4,
+            cdefColumns: 1,
+            cdefIndices: Uint16Array.of(1),
+          },
+        )
+        return planes
+      }
+      const planes = filter(16)
       const positions = [0, 15, 17, 119, 240, 255]
       expect(positions.map((i) => planes[1].data[i])).toEqual(expected)
+      // A repeated pattern gives the same two-sample halo to edge and interior
+      // blocks, except at the outermost two rows and columns of the smaller image.
+      const repeated = filter(48)
+      for (const channel of [0, 1, 2] as const) {
+        for (let y = 2; y < 14; y += 1) {
+          const start = (16 + y) * 48 + 18
+          expect(repeated[channel].data.subarray(start, start + 12)).toEqual(
+            planes[channel].data.subarray(y * 16 + 2, y * 16 + 14),
+          )
+        }
+      }
     },
   )
 

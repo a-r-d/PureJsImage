@@ -1,0 +1,138 @@
+import { createHash } from 'node:crypto'
+import sharp from 'sharp'
+import { expect, it } from 'vitest'
+import { inspectAvifBitstreams } from '../src/codecs/avif.ts'
+import { createAvifEncoder } from '../src/codecs/avif-encode.ts'
+import { resolveLimits } from '../src/limits.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
+import { MemorySource } from '../src/source.ts'
+import { Image } from './image-library.ts'
+
+const pixels = (width: number, height: number, opaqueRows: number) => {
+  const data = new Uint8Array(width * height * 4)
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const i = (x + y * width) * 4
+      data[i] = x * 13 + y * 7
+      data[i + 1] = x * 5 + y * 3
+      data[i + 2] = x * 17 + y * 37
+      data[i + 3] = y < opaqueRows ? 255 : x * 3 + y * 2
+    }
+  return data
+}
+
+it.each([
+  [1, 1, 72, 1],
+  [155, 131, 72, 2],
+  [129, 75, 1, 1],
+  [131, 69, 100, 2],
+] as const)(
+  'writes lossy YUV 4:4:4 at %ix%i, quality %i, effort %i',
+  async (width, height, quality, effort) => {
+    const source = pixels(width, height, 64)
+    const image = Image.fromRaw(source, { width, height, format: 'rgba8' })
+    const output = image.avif({ chromaSubsampling: '444', quality, effort })
+    const file = await output.toUint8Array()
+    const opened = await Image.open(file)
+    const expected = { chromaSubsampling: '444', codecProfile: 1 }
+    expect(await output.metadata()).toMatchObject(expected)
+    expect(await opened.metadata()).toMatchObject({ ...expected, hasAlpha: height > 64 })
+    const { codedImages } = await inspectAvifBitstreams(new MemorySource(file))
+    for (const item of codedImages) expect(item.configurationMatchesSequence).toBe(true)
+    const oracle = await sharp(file).ensureAlpha().raw().toBuffer()
+    const raw = (await opened.toRaw()).data
+    expect(raw instanceof Uint8Array && oracle.equals(raw)).toBe(true)
+    expect(raw.filter((_, i) => i % 4 === 3)).toEqual(source.filter((_, i) => i % 4 === 3))
+  },
+)
+
+it('retains one-pixel red and blue stripes through palette coding at full chroma resolution', async () => {
+  const width = 65,
+    height = 67
+  const data = new Uint8Array(width * height * 3)
+  for (let i = 0; i < width * height; i++) data[i * 3 + ((i % width) % 2) * 2] = 255
+  const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
+  const file = await image.encode('avif', { chromaSubsampling: '444', quality: 90 }).toUint8Array()
+  const oracle = await sharp(file).raw().toBuffer()
+  expect(oracle.every((value, i) => Math.abs(value - (data[i] ?? 0)) <= 2)).toBe(true)
+  const raw = (await (await Image.open(file)).toRaw()).data
+  const rgba = await sharp(file).ensureAlpha().raw().toBuffer()
+  expect(raw instanceof Uint8Array && rgba.equals(raw)).toBe(true)
+})
+
+it('preserves monochrome output and supports independent lossy alpha or flattening with 4:4:4', async () => {
+  const gray = Image.fromRaw(Uint8Array.of(23, 45), { width: 2, height: 1, format: 'gray8' })
+  const output = gray.avif({ chromaSubsampling: '444' })
+  const expected = { chromaSubsampling: '400', codecProfile: 0 }
+  expect(await output.metadata()).toMatchObject(expected)
+  expect(await (await Image.open(await output.toUint8Array())).metadata()).toMatchObject(expected)
+  const image = Image.fromRaw(pixels(35, 85, 68), { width: 35, height: 85, format: 'rgba8' })
+  for (const options of [{ alpha: 70 }, { background: '#00ff00' }] as const) {
+    const file = await image.avif({ chromaSubsampling: '444', ...options }).toUint8Array()
+    const opened = await Image.open(file)
+    expect(await opened.metadata()).toMatchObject({
+      chromaSubsampling: '444',
+      hasAlpha: 'alpha' in options,
+    })
+    const oracle = await sharp(file).ensureAlpha().raw().toBuffer()
+    const raw = (await opened.toRaw()).data
+    expect(raw instanceof Uint8Array && oracle.equals(raw)).toBe(true)
+  }
+})
+
+it('validates chroma choices at the pipeline and standalone encoder boundaries', async () => {
+  const image = Image.fromRaw(Uint8Array.of(1, 2, 3), { width: 1, height: 1, format: 'rgb8' })
+  for (const options of [
+    { chromaSubsampling: '422' },
+    { lossless: true, chromaSubsampling: '444' },
+    { lossless: 'rgb', chromaSubsampling: '420' },
+  ]) {
+    expect(() => Reflect.apply(image.avif, image, [options])).toThrow(/chroma/)
+    await expect(
+      createAvifEncoder(new Uint8ArraySink(), {
+        width: 1,
+        height: 1,
+        pixelFormat: 'rgb8',
+        options,
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  }
+  expect(await image.avif({ chromaSubsampling: '420' }).toUint8Array()).toEqual(
+    await image.avif().toUint8Array(),
+  )
+})
+
+it.each([
+  [false, '52bca39debdbe309ed3a0dfac084caa340ba23c688910762d4eb337ef80609db'],
+  [true, '1a0407a0aa0ff95bfb9e05e25fed76edadc493d7bb9bba7fb33f4455ead27114'],
+] as const)(
+  'keeps exact alpha byte-compatible across band reuse with lossless=%s',
+  async (lossless, hash) => {
+    const width = 71,
+      height = 203
+    const source = pixels(width, height, 143)
+    const image = Image.fromRaw(source, { width, height, format: 'rgba8' })
+    const file = await image.avif({ lossless }).toUint8Array()
+    // Whole-file digest from the original full-frame alpha encoder.
+    expect(createHash('sha256').update(file).digest('hex')).toBe(hash)
+    const expected = source.filter((_, i) => i % 4 === 3)
+    expect((await sharp(file).extractChannel('alpha').raw().toBuffer()).equals(expected)).toBe(true)
+  },
+)
+
+it('checks the alpha admission limit when transparency first appears in a later band', async () => {
+  const width = 8,
+    height = 129
+  const encoder = await createAvifEncoder(new Uint8ArraySink(), {
+    width,
+    height,
+    pixelFormat: 'rgba8',
+    options: { chromaSubsampling: '444' },
+    limits: resolveLimits({ maxDecodedBytes: width * 136 * 4 - 1 }),
+  })
+  const block = { x: 0, width, stride: width * 4, format: 'rgba8' } as const
+  await encoder.write({ ...block, y: 0, height: 128, data: pixels(width, 128, 128) })
+  await expect(
+    encoder.write({ ...block, y: 128, height: 1, data: pixels(width, 1, 0) }),
+  ).rejects.toThrow(/alpha encoder working set/)
+})

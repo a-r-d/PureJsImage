@@ -35,13 +35,24 @@ export interface Av1OperatingPoint {
   readonly initialDisplayDelay?: number
 }
 
+export const obuBelongsToOperatingPoint = (
+  obu: Pick<Av1Obu, 'spatialId' | 'temporalId'>,
+  operatingPointIdc: number,
+): boolean =>
+  operatingPointIdc === 0 ||
+  (((operatingPointIdc >>> obu.temporalId) & 1) !== 0 &&
+    ((operatingPointIdc >>> (obu.spatialId + 8)) & 1) !== 0)
+
 export interface Av1SequenceHeader {
   readonly profile: number
   readonly stillPicture: boolean
   readonly reducedStillPictureHeader: boolean
   readonly operatingPoints: readonly Av1OperatingPoint[]
   readonly decoderModelInfoPresent: boolean
+  readonly bufferRemovalTimeBits: number
+  readonly framePresentationTimeBits: number
   readonly frameIdNumbersPresent: boolean
+  readonly frameIdBits: number
   readonly frameWidthBits: number
   readonly frameHeightBits: number
   readonly maxFrameWidth: number
@@ -235,7 +246,8 @@ export const parseAv1SequenceHeader = (data: Uint8Array): Av1SequenceHeader => {
     throw invalidInput('AV1 reduced still-picture header requires still_picture')
   }
 
-  let decoderModelInfoPresent = false
+  let bufferRemovalTimeBits = 0
+  let framePresentationTimeBits = 0
   let bufferDelayLength = 0
   let initialDisplayDelayPresent = false
   const operatingPoints: Av1OperatingPoint[] = []
@@ -249,15 +261,21 @@ export const parseAv1SequenceHeader = (data: Uint8Array): Av1SequenceHeader => {
   } else {
     const timingInfoPresent = reader.readBit() === 1
     if (timingInfoPresent) {
-      reader.readBits(32)
-      reader.readBits(32)
-      if (reader.readBit() === 1) reader.readUnsignedVariableLength()
-      decoderModelInfoPresent = reader.readBit() === 1
-      if (decoderModelInfoPresent) {
+      const displayTick = reader.readBits(32)
+      const timeScale = reader.readBits(32)
+      if (displayTick === 0 || timeScale === 0) {
+        throw invalidInput('AV1 display tick and time scale must be nonzero')
+      }
+      const equalPictureInterval = reader.readBit() === 1
+      if (equalPictureInterval && reader.readUnsignedVariableLength() === 0xffff_ffff) {
+        throw invalidInput('AV1 picture interval exceeds 32 bits')
+      }
+      if (reader.readBit() === 1) {
         bufferDelayLength = reader.readBits(5) + 1
-        reader.readBits(32)
-        reader.readBits(5)
-        reader.readBits(5)
+        if (reader.readBits(32) === 0) throw invalidInput('AV1 decoding tick must be nonzero')
+        bufferRemovalTimeBits = reader.readBits(5) + 1
+        const presentationBits = reader.readBits(5) + 1
+        if (!equalPictureInterval) framePresentationTimeBits = presentationBits
       }
     }
     initialDisplayDelayPresent = reader.readBit() === 1
@@ -267,7 +285,7 @@ export const parseAv1SequenceHeader = (data: Uint8Array): Av1SequenceHeader => {
       const level = reader.readBits(5)
       const tier = level > 7 ? reader.readBit() : 0
       let decoderModelPresent = false
-      if (decoderModelInfoPresent) {
+      if (bufferDelayLength > 0) {
         decoderModelPresent = reader.readBit() === 1
         if (decoderModelPresent) {
           reader.readBits(bufferDelayLength)
@@ -291,13 +309,11 @@ export const parseAv1SequenceHeader = (data: Uint8Array): Av1SequenceHeader => {
   const frameHeightBits = reader.readBits(4) + 1
   const maxFrameWidth = reader.readBits(frameWidthBits) + 1
   const maxFrameHeight = reader.readBits(frameHeightBits) + 1
-  let frameIdNumbersPresent = false
-  if (!reducedStillPictureHeader) {
-    frameIdNumbersPresent = reader.readBit() === 1
-    if (frameIdNumbersPresent) {
-      reader.readBits(4)
-      reader.readBits(3)
-    }
+  let frameIdBits = 0
+  if (!reducedStillPictureHeader && reader.readBit() === 1) {
+    const deltaFrameIdBits = reader.readBits(4) + 2
+    frameIdBits = deltaFrameIdBits + reader.readBits(3) + 1
+    if (frameIdBits > 16) throw invalidInput('AV1 frame ID exceeds 16 bits')
   }
 
   const use128x128Superblock = reader.readBit() === 1
@@ -392,10 +408,13 @@ export const parseAv1SequenceHeader = (data: Uint8Array): Av1SequenceHeader => {
     stillPicture,
     reducedStillPictureHeader,
     operatingPoints,
-    decoderModelInfoPresent,
+    decoderModelInfoPresent: bufferRemovalTimeBits > 0,
+    bufferRemovalTimeBits,
+    framePresentationTimeBits,
     frameWidthBits,
     frameHeightBits,
-    frameIdNumbersPresent,
+    frameIdNumbersPresent: frameIdBits > 0,
+    frameIdBits,
     maxFrameWidth,
     maxFrameHeight,
     use128x128Superblock,

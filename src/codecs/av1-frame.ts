@@ -1,6 +1,6 @@
 import { invalidInput, unsupportedOperation } from '../errors.ts'
-import { av1ObuType, Av1BitReader } from './av1.ts'
 import type { Av1Obu, Av1SequenceHeader } from './av1.ts'
+import { Av1BitReader, av1ObuType, obuBelongsToOperatingPoint } from './av1.ts'
 
 const MAX_TILE_WIDTH = 4096
 const MAX_TILE_AREA = 4096 * 2304
@@ -544,6 +544,7 @@ export const parseAv1Frame = (
   sequence: Av1SequenceHeader,
   data: Uint8Array,
   tileGroups?: readonly Uint8Array[],
+  layer: Pick<Av1Obu, 'spatialId' | 'temporalId'> = { spatialId: 0, temporalId: 0 },
 ): Av1Frame => {
   const reader = new Av1BitReader(data)
   if (!sequence.reducedStillPictureHeader) {
@@ -553,9 +554,8 @@ export const parseAv1Frame = (
     if (reader.readBits(2) !== 0 || reader.readBit() !== 1) {
       throw unsupportedOperation('Non-reduced AV1 images must use a shown key frame')
     }
-    if (sequence.decoderModelInfoPresent) {
-      throw unsupportedOperation('AV1 decoder-model frame timing is not supported')
-    }
+    // Timing and reference IDs do not affect reconstruction of a shown key frame.
+    if (sequence.framePresentationTimeBits > 0) reader.readBits(sequence.framePresentationTimeBits)
   }
   const disableCdfUpdate = reader.readBit() === 1
   const allowScreenContentTools =
@@ -563,13 +563,18 @@ export const parseAv1Frame = (
       ? reader.readBit() === 1
       : sequence.forceScreenContentTools === 1
   if (allowScreenContentTools && sequence.forceIntegerMv === 2) reader.readBit()
-  if (sequence.frameIdNumbersPresent) {
-    throw unsupportedOperation('AV1 frame ID numbers are not supported')
-  }
+  if (sequence.frameIdNumbersPresent) reader.readBits(sequence.frameIdBits)
   let frameSizeOverride = false
   if (!sequence.reducedStillPictureHeader) {
     frameSizeOverride = reader.readBit() === 1
     if (sequence.orderHintBits > 0) reader.readBits(sequence.orderHintBits)
+    if (sequence.decoderModelInfoPresent && reader.readBit() === 1) {
+      for (const point of sequence.operatingPoints) {
+        if (point.decoderModelPresent && obuBelongsToOperatingPoint(layer, point.idc)) {
+          reader.readBits(sequence.bufferRemovalTimeBits)
+        }
+      }
+    }
   }
 
   let frameWidth = frameSizeOverride
@@ -760,7 +765,7 @@ export const parseAv1FrameObus = (
   if (frames.length === 1 && frameHeaders.length === 0 && tileGroups.length === 0) {
     const frame = frames[0]
     if (!frame) throw invalidInput('AV1 frame OBU is missing')
-    return parseAv1Frame(sequence, frame.payload)
+    return parseAv1Frame(sequence, frame.payload, undefined, frame)
   }
   if (frames.length === 0 && frameHeaders.length === 1 && tileGroups.length > 0) {
     const frameHeader = frameHeaders[0]
@@ -773,6 +778,7 @@ export const parseAv1FrameObus = (
       sequence,
       frameHeader.payload,
       tileGroups.map((obu) => obu.payload),
+      frameHeader,
     )
   }
   throw unsupportedOperation(

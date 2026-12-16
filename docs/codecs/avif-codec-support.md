@@ -91,7 +91,9 @@ coverage.
 - [x] Still images with neither a native transform nor EXIF orientation can
   use `tiff:Orientation` from one uncompressed `application/rdf+xml` XMP
   item up to 64 KiB linked to the primary image by `cdsc`.
-- [ ] General XMP metadata exposure
+- [x] Read a single uncompressed `application/rdf+xml` item linked to the primary
+  still with `readXmp()` from `purejsimage/photo-metadata` (UTF-8, up to 65,504 bytes)
+- [ ] Compressed, multiple or animated XMP packets
 - [x] Compatible RGB matrix/TRC ICC profile parsing, color-managed conversion,
   and opt-in preservation through `keepIcc()`
 - [x] Metadata stripping by default and explicit EXIF and ICC preservation controls
@@ -111,9 +113,11 @@ coverage.
 - [x] Preservation of bounded OBU payload ranges for later frame parsing
 - [x] Compatible non-reduced sequence headers with one operating point,
   `still_picture=0`, and one shown key frame at maximum or explicitly overridden dimensions
-- [ ] General non-reduced sequence headers with decoder timing, multiple
-  operating points, frame IDs, or inter-frame dimension overrides
-- [ ] Multiple operating-point selection
+- [x] Decoder-model timing, fixed and variable picture intervals, buffer removal
+  times and frame IDs on independently decodable shown key frames
+- [x] Select an operating point with `a1op` for independent spatial layers with
+  separate buffer removal times
+- [ ] Dependent operating points and inter-frame dimension overrides
 - [ ] Annex B AV1 byte streams
 - [ ] Inter-frame or general video decoding
 ### Implemented restricted still-image path
@@ -266,8 +270,8 @@ byte. The full-size tolerance remains zero.
 - [x] Compatible full-range 8-bit monochrome alpha auxiliaries
 - [x] Premultiplied-alpha signaling and normalization to straight RGBA
 - [x] Multi-item opaque grids with cropped right and bottom edge composition
-- [x] Compatible non-reduced shown key-frame headers without decoder timing or
-  frame IDs, including selected key-frame dimension overrides below the sequence maximum
+- [x] Compatible non-reduced shown key frames, including selected key-frame
+  dimension overrides below the sequence maximum
 - [x] One still frame stored as a frame-header OBU followed by multiple complete
   contiguous tile-group OBUs
 - [x] Explicit lsel spatial-layer selection from a1lx-indexed multi-frame items
@@ -291,9 +295,13 @@ byte. The full-size tolerance remains zero.
   sample and reject dependent, inter, show-existing, and out-of-range selections
 - [x] Accept only single full-duration identity edit lists and explicitly reject
   trimmed animation edits and track-level clean apertures
-- [ ] Dependent animated AV1 frame reconstruction, timing exposure, repetition,
-  blending, disposal, and canvas composition
-- [ ] Animated AVIF frame iteration
+- [x] Use `animated: true` to iterate independent color and alpha frames and
+  transcode to APNG, GIF or WebP. Use `frameRange` to select a contiguous range
+  and `delayMs` to override delays. A selected dependent frame returns
+  `UNSUPPORTED_OPERATION`. Skipped frames require no sample reads.
+- [x] Preserve sample durations and whole play counts, including indefinite
+  repetition, subject to the destination format's timing precision
+- [ ] Dependent AV1 frame reconstruction, partial repeats and canvas composition
 - [ ] Animated AVIF encoding
 
 ## Encode
@@ -329,7 +337,9 @@ byte. The full-size tolerance remains zero.
 - [x] Use `avif({ lossless: 'rgb' })` for exact 8-bit RGB and alpha, including
   colors under transparent pixels. This mode stores full-range 4:4:4 with
   the identity matrix. Omit background, quality, effort and alpha options.
-- [ ] YUV 4:4:4 and 4:2:2 output
+- [x] Use `avif({ chromaSubsampling: '444' })` for lossy 8-bit High Profile
+  YUV 4:4:4. Lossy color defaults to `'420'`. Grayscale stays monochrome.
+- [ ] YUV 4:2:2 output
 - [ ] 10-bit and 12-bit output
 - [ ] Wide-gamut and HDR color signaling
 - [x] Rate-distortion selection of 4x4 to 32x32 square partitions and transforms
@@ -341,7 +351,10 @@ byte. The full-size tolerance remains zero.
 - [ ] Loop restoration search
 - [ ] Multi-tile and grid output for large images
 - [x] EXIF item and compatible RGB ICC profile writing when explicitly preserved
-- [ ] XMP and other metadata writing or preservation
+- [x] Request `xmp: true` from `avifCodec.preservedMetadata()` and pass the
+  returned `metadata.xmp` to the codec encoder to copy one uncompressed XMP
+  packet up to 16 MiB. Ordinary pipeline output strips XMP.
+- [ ] Pipeline XMP preservation and in-place XMP editing
 - [ ] Animation
 
 ## Memory and execution contract
@@ -357,12 +370,13 @@ byte. The full-size tolerance remains zero.
   northstar
 - [x] RGBA conversion emits requested regions in ordered 32-row blocks without
   retaining a source-sized RGBA bitmap
-- [x] Opaque grids decode and retain only one contributing tile row while
-  composing ordered output bands
+- [x] Crop ordinary opaque and alpha grids by decoding only intersecting cells.
+  The reference decoder retains one contributing tile row and writes directly
+  into the output band. It still inspects all cells and budgets a full tile row.
 - [x] Loop restoration writes through three delayed 4-row luma bands rather
   than allocating another padded full-frame YUV output
-- [x] CDEF snapshots bounded source windows and delays one 8-row luma output
-  band instead of retaining an additional padded YUV frame
+- [x] CDEF reads the deblocked planes directly and delays one 8-row luma
+  output band to keep neighboring input samples available
 - [x] Compatible opaque filter-free single-item frames reconstruct through
   reusable two-superblock YUV, prediction, palette, and coefficient-context
   rings, copying finalized bands before their storage is reused
@@ -385,7 +399,7 @@ byte. The full-size tolerance remains zero.
 - [x] With `lossless: 'rgb'`, color and optional alpha each use a 64-row band
   plus four preceding rows. With `lossless: true`, color uses padded full-frame
   YUV planes. Lossy color uses a 64-row band and block scratch.
-  Outside RGB mode, exact alpha adds one padded byte per pixel. Lossy alpha
+  All modes use at most 68 padded rows for exact alpha. Lossy alpha
   uses a 64-row band plus a boundary row and block scratch. All modes check
   padded dimensions and retain compressed payloads for container writing.
 - [x] Measure the checksum-pinned 3840x2160 8x2-tile deblock-plus-CDEF fixture

@@ -436,14 +436,6 @@ export const cdefDirection = (
   return [direction, Math.floor((bestCost - (costs[(direction + 4) & 7] ?? 0)) / 1024)]
 }
 
-const createCdefTaps = () => ({
-  directionOffsets: new Uint8Array(6),
-  sampleOffsets: new Int32Array(6),
-  weights: new Uint8Array(6),
-  strengths: new Uint16Array(6),
-  shifts: new Uint8Array(6),
-})
-
 const constrainCdef = (
   difference: number,
   threshold: number,
@@ -453,6 +445,44 @@ const constrainCdef = (
   const constrained = clip(0, magnitude, threshold - (magnitude >> dampingAdjustment))
   return difference < 0 ? -constrained : constrained
 }
+
+// An 8-bit sample difference is in [-255, 255]. Each 4-bit strength
+// gets a row of signed corrections indexed by that difference plus 255.
+const cdefTableBytes = 16 * 512
+const cdefDifferences = (damping: number): Int8Array => {
+  const values = new Int8Array(cdefTableBytes)
+  for (let strength = 1; strength < 16; strength++) {
+    const shift = Math.max(0, damping - floorLog2(strength))
+    const center = strength * 512 + 255
+    // The correction vanishes when the shifted magnitude reaches strength.
+    for (let difference = 1; difference < strength << shift; difference++) {
+      const correction = constrainCdef(difference, strength, shift)
+      values[center + difference] = correction
+      values[center - difference] = -correction
+    }
+  }
+  return values
+}
+
+export const estimateCdefWorkingBytes = (
+  yStride: number,
+  chromaStride: number,
+  chromaShiftY: number,
+  sampleBytes: number,
+): number => {
+  const bandBytes = (yStride * 8 + 2 * chromaStride * (8 >> chromaShiftY)) * sampleBytes
+  return 2 * bandBytes + (sampleBytes === 1 ? 2 * cdefTableBytes : 0)
+}
+
+const createCdefTaps = (damping: number, bitDepth: number) => ({
+  yDifferences: bitDepth === 8 ? cdefDifferences(damping) : undefined,
+  uvDifferences: bitDepth === 8 ? cdefDifferences(damping - 1) : undefined,
+  directionOffsets: new Uint8Array(6),
+  sampleOffsets: new Int32Array(6),
+  weights: new Uint8Array(6),
+  strengths: new Uint16Array(6),
+  shifts: new Uint8Array(6),
+})
 
 // Each output band starts as a copy of its source. With a constant block
 // and two-sample halo, every primary and secondary difference is zero.
@@ -472,6 +502,43 @@ const constantCdefWindow = (
     }
   }
   return true
+}
+
+const filterInteriorCdef8 = (
+  source: Av1FilterPlane,
+  target: Av1FilterPlane,
+  x0: number,
+  y0: number,
+  width: number,
+  height: number,
+  taps: ReturnType<typeof createCdefTaps>,
+  count: number,
+  differences: Int8Array,
+): void => {
+  const { sampleOffsets, strengths, weights } = taps
+  const sourceOriginY = source.yOrigin ?? 0
+  const targetOriginY = target.yOrigin ?? 0
+  for (let row = 0; row < height; row += 1) {
+    const position = (y0 + row - sourceOriginY) * source.stride + x0
+    const output = (y0 + row - targetOriginY) * target.stride + x0
+    for (let x = 0; x < width; x += 1) {
+      const p = position + x
+      const center = source.data[p] ?? 0
+      let sum = 0
+      let minimum = center
+      let maximum = center
+      for (let tap = 0; tap < count; tap += 1) {
+        const offset = sampleOffsets[tap] ?? 0
+        const a = source.data[p - offset] ?? 0
+        const b = source.data[p + offset] ?? 0
+        const base = (strengths[tap] ?? 0) * 512 + 255 - center
+        sum += (weights[tap] ?? 0) * ((differences[base + a] ?? 0) + (differences[base + b] ?? 0))
+        minimum = Math.min(minimum, a, b)
+        maximum = Math.max(maximum, a, b)
+      }
+      target.data[output + x] = clip(minimum, maximum, center + ((8 + sum - Number(sum < 0)) >> 4))
+    }
+  }
 }
 
 const filterCdefBlock = (
@@ -528,6 +595,11 @@ const filterCdefBlock = (
       shifts[count] = shift
       count += 1
     }
+  }
+  const differences = planeIndex === 0 ? taps.yDifferences : taps.uvDifferences
+  if (interior && differences) {
+    filterInteriorCdef8(source, target, x0, y0, width, height, taps, count, differences)
+    return
   }
   const sourceOriginY = source.yOrigin ?? 0
   const targetOriginY = target.yOrigin ?? 0
@@ -601,14 +673,13 @@ export const applyAv1Cdef = (
     width: plane.width,
     yOrigin: 0,
   })
-  const createBands = (haloRows: number): [MutableBand, MutableBand, MutableBand] => [
-    createBand(planes[0], Math.min(planes[0].height, 8 + haloRows)),
-    createBand(planes[1], Math.min(planes[1].height, (8 >> state.chromaShiftY) + haloRows)),
-    createBand(planes[2], Math.min(planes[2].height, (8 >> state.chromaShiftY) + haloRows)),
+  const createBands = (): [MutableBand, MutableBand, MutableBand] => [
+    createBand(planes[0], Math.min(planes[0].height, 8)),
+    createBand(planes[1], Math.min(planes[1].height, 8 >> state.chromaShiftY)),
+    createBand(planes[2], Math.min(planes[2].height, 8 >> state.chromaShiftY)),
   ]
-  const sourceWindows = createBands(4)
-  let pending = createBands(0)
-  let current = createBands(0)
+  let pending = createBands()
+  let current = createBands()
   let hasPending = false
   const copyRows = (
     target: MutableBand,
@@ -617,21 +688,7 @@ export const applyAv1Cdef = (
     rows: number,
   ): void => {
     const length = rows * source.stride
-    target.data.fill(0)
     target.data.set(source.data.subarray(startY * source.stride, startY * source.stride + length))
-    target.yOrigin = startY
-    target.storageHeight = rows
-  }
-  const copyBandFromWindow = (
-    target: MutableBand,
-    source: MutableBand,
-    startY: number,
-    rows: number,
-  ): void => {
-    const sourceOffset = (startY - source.yOrigin) * source.stride
-    const length = rows * source.stride
-    target.data.fill(0)
-    target.data.set(source.data.subarray(sourceOffset, sourceOffset + length))
     target.yOrigin = startY
     target.storageHeight = rows
   }
@@ -644,32 +701,19 @@ export const applyAv1Cdef = (
       plane.data.set(band.data.subarray(0, length), band.yOrigin * plane.stride)
     }
   }
-  const taps = createCdefTaps()
+  const taps = createCdefTaps(header.cdefDamping, state.bitDepth)
   const partial = new Int32Array(120)
   const costs = new Float64Array(8)
   const depthShift = state.bitDepth - 8
   for (let lumaY = 0; lumaY < header.frameHeight; lumaY += 8) {
     for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
       const plane = planes[planeIndex]
-      const window = sourceWindows[planeIndex]
-      if (!plane || !window) continue
-      const shiftY = planeIndex === 0 ? 0 : state.chromaShiftY
-      const bandStart = lumaY >> shiftY
-      const bandEnd = Math.min(plane.height, (lumaY + 8) >> shiftY)
-      const sourceStart = Math.max(0, bandStart - 2)
-      const sourceEnd = Math.min(plane.height, bandEnd + 2)
-      copyRows(window, plane, sourceStart, sourceEnd - sourceStart)
-    }
-    if (hasPending) commitBands(pending)
-    for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
-      const plane = planes[planeIndex]
-      const window = sourceWindows[planeIndex]
       const band = current[planeIndex]
-      if (!plane || !window || !band) continue
+      if (!plane || !band || !plane.height) continue
       const shiftY = planeIndex === 0 ? 0 : state.chromaShiftY
       const startY = lumaY >> shiftY
       const rows = Math.min(plane.height - startY, 8 >> shiftY)
-      copyBandFromWindow(band, window, startY, rows)
+      copyRows(band, plane, startY, rows)
     }
     const row = lumaY >> 2
     for (let column = 0; column < state.miColumns; column += 2) {
@@ -685,22 +729,31 @@ export const applyAv1Cdef = (
         skipAt(state, row + 1, column) === 1 &&
         skipAt(state, row + 1, column + 1) === 1
       if (skip) continue
-      const [lumaDirection, variance] = cdefDirection(
-        sourceWindows[0],
-        column * 4,
-        row * 4,
-        partial,
-        costs,
-        depthShift,
-      )
       const lumaPrimaryBase = header.cdefYPrimaryStrengths[index] ?? 0
       const lumaSecondary = (header.cdefYSecondaryStrengths[index] ?? 0) << depthShift
-      const scaledVariance = Math.floor(variance / 64)
-      const varianceStrength = scaledVariance > 0 ? Math.min(floorLog2(scaledVariance), 12) : 0
-      const lumaPrimary =
-        variance > 0 ? ((lumaPrimaryBase << depthShift) * (4 + varianceStrength) + 8) >> 4 : 0
+      const chromaPrimary = (header.cdefUvPrimaryStrengths[index] ?? 0) << depthShift
+      const chromaSecondary = (header.cdefUvSecondaryStrengths[index] ?? 0) << depthShift
+      // Secondary-only filtering always uses direction zero.
+      let lumaDirection = 0
+      let lumaPrimary = 0
+      if (lumaPrimaryBase || chromaPrimary) {
+        const [direction, variance] = cdefDirection(
+          planes[0],
+          column * 4,
+          row * 4,
+          partial,
+          costs,
+          depthShift,
+        )
+        lumaDirection = direction
+        if (variance > 0 && lumaPrimaryBase) {
+          const scaledVariance = Math.floor(variance / 64)
+          const varianceStrength = scaledVariance > 0 ? Math.min(floorLog2(scaledVariance), 12) : 0
+          lumaPrimary = ((lumaPrimaryBase << depthShift) * (4 + varianceStrength) + 8) >> 4
+        }
+      }
       filterCdefBlock(
-        sourceWindows[0],
+        planes[0],
         current[0],
         0,
         state,
@@ -712,8 +765,7 @@ export const applyAv1Cdef = (
         lumaPrimaryBase === 0 ? 0 : lumaDirection,
         taps,
       )
-      const chromaPrimary = (header.cdefUvPrimaryStrengths[index] ?? 0) << depthShift
-      const chromaSecondary = (header.cdefUvSecondaryStrengths[index] ?? 0) << depthShift
+      if (chromaPrimary === 0 && chromaSecondary === 0) continue
       const chromaDirection =
         chromaPrimary === 0
           ? 0
@@ -721,7 +773,7 @@ export const applyAv1Cdef = (
             ? (cdefUvDirections422[lumaDirection] ?? lumaDirection)
             : lumaDirection
       for (let planeIndex = 1; planeIndex < 3; planeIndex += 1) {
-        const sourcePlane = sourceWindows[planeIndex]
+        const sourcePlane = planes[planeIndex]
         const outputPlane = current[planeIndex]
         if (!sourcePlane || !outputPlane || sourcePlane.width === 0 || sourcePlane.height === 0) {
           continue
@@ -741,6 +793,9 @@ export const applyAv1Cdef = (
         )
       }
     }
+    // CDEF reads a two-row halo. Keep the previous band untouched until
+    // this band has consumed its last two unfiltered rows.
+    if (hasPending) commitBands(pending)
     const reusable = pending
     pending = current
     current = reusable

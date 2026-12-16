@@ -1,7 +1,11 @@
+import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
+import { avifAnimationAlphaFixturePath } from '../benchmark/avif/animation-fixture.ts'
 import { avifCodec } from '../src/codec-entries/avif.ts'
-import { defaultImageLimits } from '../src/index.ts'
+import { defaultImageLimits, type PreservedMetadata, Uint8ArraySink } from '../src/index.ts'
+import { readXmp } from '../src/photo-metadata.ts'
+import { HostileSource } from './hostile-source.ts'
 import { Image } from './image-library.ts'
 
 const packet =
@@ -39,9 +43,11 @@ it('ignores AVIF XMP without a primary link, with another MIME type or with inva
   const other = Buffer.from(bytes)
   other.write('application/abc+xml', mime)
   const malformed = await source(packet.slice(0, -1)).avif().toBuffer()
-  for (const file of [unrelated, unlinked, other, malformed]) {
+  for (const file of [unrelated, unlinked, other]) {
+    expect(await readXmp(file)).toBeUndefined()
     expect((await (await Image.open(file)).metadata()).orientation).toBeUndefined()
   }
+  expect((await (await Image.open(malformed)).metadata()).orientation).toBeUndefined()
 })
 
 it('prefers native AVIF rotation and explicit EXIF identity over conflicting XMP', async () => {
@@ -73,4 +79,107 @@ it('accepts 64 KiB of AVIF XMP but skips larger items before reading the payload
     defaultImageLimits,
   )
   expect(metadata.orientation).toBeUndefined()
+})
+
+const rgba = Uint8Array.of(75, 35, 20, 224, 211, 71, 170, 255)
+async function encode(metadata: PreservedMetadata) {
+  const sink = new Uint8ArraySink()
+  if (!avifCodec.createEncoder) throw new Error('AVIF encoder missing')
+  const encoder = await avifCodec.createEncoder(sink, {
+    width: 2,
+    height: 1,
+    pixelFormat: 'rgba8',
+    options: { lossless: 'rgb' },
+    metadata,
+  })
+  await encoder.write({ x: 0, y: 0, width: 2, height: 1, format: 'rgba8', stride: 8, data: rgba })
+  await encoder.finish()
+  return sink.toUint8Array()
+}
+
+it('copies an explicitly requested AVIF XMP packet alongside EXIF, ICC and alpha', async () => {
+  const text = packet.replace('rdf:about=""', 'rdf:about="Café"')
+  const file = await source(text).withMetadata().avif().toBuffer()
+  expect(await readXmp(file)).toBe(text)
+  const input = new HostileSource(file)
+  if (!avifCodec.preservedMetadata) throw new Error('AVIF metadata reader missing')
+  const omitted = await avifCodec.preservedMetadata(input, defaultImageLimits)
+  expect(omitted.xmp).toBeUndefined()
+  const metadata = await avifCodec.preservedMetadata(input, defaultImageLimits, {
+    exif: true,
+    icc: true,
+    xmp: true,
+  })
+  await input.read(0, 1)
+  expect(metadata.xmp).toEqual(new TextEncoder().encode(text))
+  expect(metadata.exif).toBeDefined()
+  expect(metadata.icc).toBeDefined()
+  const bytes = await encode(metadata)
+  const info = await sharp(bytes).metadata()
+  expect(info.xmp?.toString()).toBe(text)
+  expect(info.exif).toBeDefined()
+  expect(info.icc).toBeDefined()
+  expect(info.hasAlpha).toBe(true)
+  expect(await readXmp(bytes)).toBe(text)
+  expect((await (await Image.open(bytes)).toRaw()).data).toEqual(rgba)
+  const stripped = await (await Image.open(file)).keepExif().keepIcc().avif().toUint8Array()
+  expect(await readXmp(stripped)).toBeUndefined()
+})
+
+it('rejects compressed XMP on explicit read while leaving AVIF orientation optional', async () => {
+  const file = Buffer.from(await encode({ xmp: new TextEncoder().encode(packet) }))
+  const mime = file.indexOf('mimeXMP')
+  expect(mime).toBeGreaterThan(0)
+  // Replace the item name with an empty one, leaving room for a content encoding.
+  file.write('\0application/rdf+xml\0zip\0', mime + 4)
+  expect((await (await Image.open(file)).metadata()).orientation).toBeUndefined()
+  await expect(readXmp(file)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+})
+
+it('does not apply poster XMP to an AVIF sequence', async () => {
+  const animation = await readFile(avifAnimationAlphaFixturePath)
+  await expect(readXmp(animation)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+})
+
+it('reads the AVIF item locations only once per decode or preservation request', async () => {
+  const file = await source().avif({ lossless: true }).toBuffer()
+  const location = file.indexOf('iloc') + 4
+  expect(location).toBeGreaterThan(4)
+  let locationReads = 0
+  const input = {
+    size: file.length,
+    async read(offset: number, length: number) {
+      if (offset === location) locationReads++
+      return file.subarray(offset, offset + length)
+    },
+  }
+  await avifCodec.createDecoder?.(input, defaultImageLimits)
+  expect(locationReads).toBe(1)
+  await avifCodec.preservedMetadata?.(input, defaultImageLimits, {
+    exif: false,
+    icc: false,
+    xmp: true,
+  })
+  expect(locationReads).toBe(2)
+})
+
+it('bounds AVIF packet reads and rejects empty and oversized encoder packets', async () => {
+  const xmp = new TextEncoder().encode(packet.padEnd(65536))
+  const bytes = await encode({ xmp })
+  await expect(readXmp(bytes)).rejects.toThrow(/large/)
+  const metadata = await avifCodec.preservedMetadata?.(
+    new HostileSource(bytes),
+    defaultImageLimits,
+    {
+      exif: false,
+      icc: false,
+      xmp: true,
+    },
+  )
+  expect(metadata?.xmp?.byteLength).toBe(xmp.byteLength)
+  for (const size of [0, 16 * 1024 * 1024 + 1]) {
+    await expect(encode({ xmp: new Uint8Array(size) })).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
+  }
 })

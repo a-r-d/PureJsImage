@@ -1,9 +1,9 @@
 import { invalidInput, unsupportedOperation } from '../errors.ts'
-import type { Av1SymbolDecoder } from './av1-symbol.ts'
 import { coefficientQ0Defaults } from './av1-coeff-q0.ts'
 import { coefficientQ1Defaults, coefficientQ3Defaults } from './av1-coeff-q1-q3.ts'
 import { coefficientQ2Defaults } from './av1-coeff-q2.ts'
 import { av1LargeScans } from './av1-scans.ts'
+import type { Av1SymbolDecoder } from './av1-symbol.ts'
 
 const defaultScan4x4 = [0, 1, 4, 8, 5, 2, 3, 6, 9, 12, 13, 10, 7, 11, 14, 15] as const
 const defaultScan8x8 = [
@@ -31,9 +31,6 @@ const transformClass = (transformType: number): 0 | 1 | 2 => {
   if (transformType === 10 || transformType === 12 || transformType === 14) return 2
   return 0
 }
-
-const transformSizeContext = (width: CoefficientDimension, height: CoefficientDimension): number =>
-  (Math.log2(width >> 2) + Math.log2(height >> 2) + 1) >> 1
 
 type CoefficientDimension = 4 | 8 | 16 | 32 | 64
 const coefficientScans = new Map<number, Uint32Array>()
@@ -198,8 +195,9 @@ export class Av1CoefficientDecoder {
     width: CoefficientDimension,
     height: CoefficientDimension,
     transformType: number,
-    dcSignContext = 0,
-    scratch?: Int32Array,
+    dcSignContext: number,
+    sizeContext: number,
+    coefficients: Int32Array,
   ): Av1CoefficientBlock & { readonly activeRows: number } {
     if (this.#quantizerContext < 0 || this.#quantizerContext > 3) {
       throw unsupportedOperation(
@@ -232,7 +230,6 @@ export class Av1CoefficientDecoder {
                   ? this.#eobPoint16x32
                   : this.#eobPoint32x32
     const eobCdf = eobPoints[planeType]?.[area >= 512 ? 0 : classContext]
-    const sizeContext = transformSizeContext(width, height)
     const eobExtra =
       sizeContext === 0
         ? this.#eobExtra4x4
@@ -273,24 +270,24 @@ export class Av1CoefficientDecoder {
             : this.#range32x32
     if (!eobCdf) throw invalidInput('AV1 EOB CDF is missing')
     const eobPoint = this.#symbols.readSymbol(eobCdf) + 1
-    let eob = eobPoint < 2 ? eobPoint : 2 ** (eobPoint - 2) + 1
+    // EOB has at most ten bits after the leading one (32x32 coded area).
+    let eob = eobPoint < 2 ? eobPoint : (1 << (eobPoint - 2)) + 1
     if (eobPoint >= 3) {
       const extraCdf = eobExtra[planeType]?.[eobPoint - 3]
       if (!extraCdf) throw invalidInput('AV1 EOB extra CDF is missing')
       const highBit = this.#symbols.readSymbol(extraCdf)
-      if (highBit === 1) eob += 2 ** (eobPoint - 3)
+      eob += highBit << (eobPoint - 3)
       for (let index = 1; index < eobPoint - 2; index += 1) {
         const shift = eobPoint - 3 - index
         const bit = this.#symbols.readBoolean()
-        eob += bit * 2 ** shift
+        eob += bit << shift
       }
     }
     if (eob < 1 || eob > area) throw invalidInput(`Invalid AV1 ${width}x${height} EOB: ${eob}`)
 
-    const coefficients =
-      scratch && adjustedWidth === width && adjustedHeight === height && scratch.length >= area
-        ? scratch
-        : new Int32Array(area)
+    if (coefficients.length < width * adjustedHeight) {
+      throw invalidInput('AV1 coefficient scratch is too small')
+    }
     for (let scanIndex = eob - 1; scanIndex >= 0; scanIndex -= 1) {
       const entry = scan[scanIndex] ?? 0
       const site = (entry >>> 10) & 2047
@@ -322,18 +319,17 @@ export class Av1CoefficientDecoder {
       levels[site] = level
     }
 
-    let lastPosition = 0
+    let lastSite = 0
     let dcCategory = 0
     let levelContext = 0
     for (let scanIndex = 0; scanIndex < eob; scanIndex += 1) {
       const entry = scan[scanIndex] ?? 0
       const site = (entry >>> 10) & 2047
-      const position = entry & 1023
       let magnitude = levels[site] ?? 0
       if (magnitude === 0) continue
       // The sign scan consumes each nonzero site once. Restore its zero halo for the next block.
       levels[site] = 0
-      lastPosition = Math.max(lastPosition, position)
+      lastSite = Math.max(lastSite, site)
       let sign: number
       if (scanIndex === 0) {
         const signCdf = this.#dcSign[planeType]?.[dcSignContext]
@@ -353,27 +349,14 @@ export class Av1CoefficientDecoder {
         magnitude = value + 14
       }
       levelContext += magnitude
+      // The level pitch is already 64. Use it as the destination stride
+      // for 64-wide transforms, whose coded scan is only 32 columns wide.
+      const position = width === 64 ? site : entry & 1023
       if (position === 0) dcCategory = sign === 1 ? 1 : 2
       coefficients[position] = sign === 1 ? -magnitude : magnitude
     }
-    const activeRows = Math.floor(lastPosition / adjustedWidth) + 1
-    if (adjustedWidth === width && adjustedHeight === height) {
-      return { coefficients, activeRows, dcCategory, eob, levelContext: Math.min(63, levelContext) }
-    }
-    const expanded = new Int32Array(width * height)
-    for (let row = 0; row < activeRows; row += 1) {
-      expanded.set(
-        coefficients.subarray(row * adjustedWidth, row * adjustedWidth + adjustedWidth),
-        row * width,
-      )
-    }
-    return {
-      coefficients: expanded,
-      activeRows,
-      dcCategory,
-      eob,
-      levelContext: Math.min(63, levelContext),
-    }
+    const activeRows = Math.floor(lastSite / levelPitch) + 1
+    return { coefficients, activeRows, dcCategory, eob, levelContext: Math.min(63, levelContext) }
   }
 
   #baseContext(site: number, txClass: number, offset: number): number {

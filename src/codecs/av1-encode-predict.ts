@@ -11,7 +11,11 @@ export class Av1Prediction {
   readonly samples = new Uint8Array(1024)
   readonly costs = new Float64Array(14)
   #cflAlpha = 0
-  readonly #cflSamples = new Uint8Array(256)
+  readonly #cflSamples: Uint8Array
+
+  constructor(maxUvSamples: number) {
+    this.#cflSamples = new Uint8Array(maxUvSamples)
+  }
 
   get alpha(): number {
     return this.#cflAlpha

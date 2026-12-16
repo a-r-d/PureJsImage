@@ -63,6 +63,7 @@ export class Av1CdefScores {
     lumaScores: Float64Array,
     chromaScores: Float64Array,
     slot: number,
+    chromaShift: 0 | 1 = 1,
   ): void {
     for (let y = 0; y < height; y += 8)
       for (let x = 0; x < width; x += 8) {
@@ -81,10 +82,11 @@ export class Av1CdefScores {
             lut = weightedTaps(scale, uv !== 0, this.#damping - uv)
             this.#tables[key] = lut
           }
-          const left = x >> uv,
-            top = y >> uv
-          const endX = Math.min(left + (8 >> uv), (width + uv) >> uv)
-          const endY = Math.min(top + (8 >> uv), (height + uv) >> uv)
+          const shift = uv ? chromaShift : 0
+          const left = x >> shift,
+            top = y >> shift
+          const endX = Math.min(left + (8 >> shift), (width + shift) >> shift)
+          const endY = Math.min(top + (8 >> shift), (height + shift) >> shift)
           for (let py = top; py < endY; py++)
             for (let px = left; px < endX; px++) {
               const index = py * picture.stride + px,

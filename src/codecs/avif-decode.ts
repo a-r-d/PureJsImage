@@ -1,10 +1,22 @@
-import type { DecodeRequest, DecoderOptions, ImageDecoder } from '../codec.ts'
+import { throwIfAborted } from '../abort.ts'
+import type {
+  DecodeRequest,
+  DecoderOptions,
+  ImageAnimationDecoder,
+  ImageDecoder,
+  ImageMetadata,
+} from '../codec.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { gainMapHeadroomWeight } from '../gain-map-math.ts'
-import { type ImageLimits, validateImageDimensions } from '../limits.ts'
+import { type ImageLimits, validateAnimationPixels, validateImageDimensions } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
 import type { ImageSource } from '../source.ts'
-import { type Av1Obu, type Av1SequenceHeader, av1ObuType } from './av1.ts'
+import {
+  type Av1Obu,
+  type Av1SequenceHeader,
+  av1ObuType,
+  obuBelongsToOperatingPoint,
+} from './av1.ts'
 import { type Av1Frame, inspectAv1FrameHeader, parseAv1FrameObus } from './av1-frame.ts'
 import {
   type Av1DecodedFrame,
@@ -27,16 +39,14 @@ import {
   type AvifGainMapMetadata,
   type AvifGridDescription,
   childBoxes,
-  inspectAvif,
-  inspectAvifBitstreams,
+  inspectAvifInput,
+  inspectAvifItems,
   inspectAvifTrackFrame,
-  inspectAvifTracks,
   isHdrTransfer,
   type NclxColor,
   nclxSrgbTransform,
   type PixelRegion,
   parseMeta,
-  payload,
   rationalValue,
   readItemPayload,
 } from './avif-metadata.ts'
@@ -52,7 +62,7 @@ import {
   type NclxHdrToneMap,
   nclxToLinear,
 } from './icc.ts'
-import { checkedAdd, parseBrands } from './isobmff.ts'
+import { checkedAdd } from './isobmff.ts'
 
 type BandFilter = ReturnType<typeof createAv1RestorationBandFilter>
 export type AvifRestorationFilterFactory = (reference: () => BandFilter) => BandFilter
@@ -461,14 +471,6 @@ const av1FrameUnits = (obus: readonly Av1Obu[]): readonly Av1FrameUnit[] => {
   return units
 }
 
-const obuBelongsToOperatingPoint = (
-  obu: Pick<Av1Obu, 'spatialId' | 'temporalId'>,
-  operatingPointIdc: number,
-): boolean =>
-  operatingPointIdc === 0 ||
-  (((operatingPointIdc >>> obu.temporalId) & 1) !== 0 &&
-    ((operatingPointIdc >>> (obu.spatialId + 8)) & 1) !== 0)
-
 const validateLayerIndexing = (
   coded: AvifCodedImageInspection,
   units: readonly Av1FrameUnit[],
@@ -688,6 +690,18 @@ export const applyAlphaRegion = (
   premultiplied: boolean,
   scaleDenominator: 1 | 2 | 4 | 8 = 1,
 ): void => {
+  writeAlphaSamples(pixels, region, alpha, scaleDenominator, 0, region.width * 4)
+  if (premultiplied) unpremultiplyRgba(pixels)
+}
+
+const writeAlphaSamples = (
+  pixels: Uint8Array,
+  region: PixelRegion,
+  alpha: AvifAlphaFrame,
+  scaleDenominator: 1 | 2 | 4 | 8,
+  offset: number,
+  stride: number,
+): void => {
   const storageHeight = Math.floor(alpha.frame.y.length / alpha.frame.yStride)
   const sampleShift = alpha.coded.sequence.bitDepth - 8
   const alphaMinimum = alpha.coded.sequence.fullRange ? 0 : 16 * 2 ** sampleShift
@@ -721,12 +735,11 @@ export const applyAlphaRegion = (
         }
         sample = Math.round(sample / (scaleDenominator * scaleDenominator))
       }
-      pixels[(localY * region.width + localX) * 4 + 3] = directSamples
+      pixels[offset + localY * stride + localX * 4 + 3] = directSamples
         ? sample
         : Math.max(0, Math.min(255, Math.round(((sample - alphaMinimum) * 255) / alphaRange)))
     }
   }
-  if (premultiplied) unpremultiplyRgba(pixels)
 }
 
 export interface AvifAlphaBands {
@@ -889,7 +902,7 @@ class AvifGridDecoder implements ImageDecoder {
   readonly pixelFormat = 'rgba8' as const
   readonly capabilities = Object.freeze({
     sequential: true,
-    regionDecode: false,
+    regionDecode: true,
     scaledDecode: false,
     progressive: false,
   })
@@ -1038,39 +1051,30 @@ class AvifGridDecoder implements ImageDecoder {
           const copyStart = Math.max(sourceX, tileStart)
           const copyEnd = Math.min(sourceRight, tileStart + this.#tileWidth)
           const copyWidth = copyEnd - copyStart
-          const tile = av1ToRgbaRegion(
-            coded.sequence,
-            frame,
-            {
-              x: copyStart - tileStart,
-              y: blockY - tileRow * this.#tileHeight,
-              width: copyWidth,
-              height: blockHeight,
-            },
-            this.#color,
-            1,
-            this.#toneMap,
-          )
+          const area = {
+            x: copyStart - tileStart,
+            y: blockY - tileRow * this.#tileHeight,
+            width: copyWidth,
+            height: blockHeight,
+          }
+          const offset = (copyStart - sourceX) * 4
+          av1ToRgbaRegion(coded.sequence, frame, area, this.#color, 1, this.#toneMap, {
+            data,
+            offset,
+            stride,
+          })
           if (alphaCoded && alphaFrame) {
-            applyAlphaRegion(
-              tile,
-              {
-                x: copyStart - tileStart,
-                y: blockY - tileRow * this.#tileHeight,
-                width: copyWidth,
-                height: blockHeight,
-              },
+            writeAlphaSamples(
+              data,
+              area,
               { coded: alphaCoded, frame: alphaFrame },
-              this.#premultipliedAlpha,
+              1,
+              offset,
+              stride,
             )
           }
-          const outputX = copyStart - sourceX
-          for (let localY = 0; localY < blockHeight; localY += 1) {
-            const sourceOffset = localY * copyWidth * 4
-            const targetOffset = localY * stride + outputX * 4
-            data.set(tile.subarray(sourceOffset, sourceOffset + copyWidth * 4), targetOffset)
-          }
         }
+        if (this.#premultipliedAlpha) unpremultiplyRgba(data)
         yield {
           x: 0,
           y: blockY - sourceY,
@@ -1817,7 +1821,7 @@ export const createAvifGainMapDecoderComponents = async (
   const metaBox = topLevel.find((box) => box.type === 'meta')
   if (!metaBox) throw invalidInput('AVIF requires a meta box')
   const meta = await parseMeta(source, metaBox)
-  const inspection = await inspectAvifBitstreams(source)
+  const inspection = await inspectAvifItems(source, meta)
   const gainMap = inspection.gainMap
   if (!gainMap) throw unsupportedOperation('AVIF does not contain a supported gain map')
   let base: AvifDecoderWorkingSet
@@ -1886,6 +1890,57 @@ export type PrepareAvifAlpha = (
   limits: ImageLimits,
 ) => Promise<AvifDecoderWorkingSet | undefined>
 
+export const createAvifAnimationDecoder = async (
+  source: ImageSource,
+  limits: ImageLimits,
+  options: Readonly<DecoderOptions> = {},
+): Promise<ImageAnimationDecoder> => {
+  throwIfAborted(options.signal)
+  const { metadata, tracks, meta } = await inspectAvifInput(source, limits, options)
+  const { width, height } = metadata
+  const frameCount = tracks?.frames ?? 1
+  if (tracks) validateAnimationPixels(width, height, frameCount, limits)
+  const loop = tracks ? tracks.color.plays : 1
+  if (loop === undefined || (tracks?.alpha && tracks.alpha.plays !== loop)) {
+    throw unsupportedOperation('AVIF animation requires matching whole plays for color and alpha')
+  }
+  return {
+    width,
+    height,
+    frameCount,
+    loop,
+    loopIncludesFirstPlay: true,
+    isStill: !tracks,
+    pixelFormat: 'rgba8',
+    async *frames(signal = options.signal) {
+      for (let index = 0; index < frameCount; index++) {
+        throwIfAborted(signal)
+        const durationMs = tracks
+          ? ((tracks.color.samples.durations[index] ?? 0) * 1000) / tracks.color.timescale
+          : 0
+        // A range may skip dependent samples. Only fetch and reconstruct a selected frame.
+        yield {
+          index,
+          durationMs,
+          async *decode(request = {}) {
+            const active = request.signal ?? signal
+            throwIfAborted(active)
+            const inspection = tracks
+              ? await inspectAvifTrackFrame(source, tracks, index)
+              : await inspectAvifItems(source, meta)
+            throwIfAborted(active)
+            const decoder = await createAvifImageDecoder(inspection, metadata, limits, options)
+            for await (const block of decoder.decode(request)) {
+              throwIfAborted(active)
+              yield block
+            }
+          },
+        }
+      }
+    },
+  }
+}
+
 export const createAvifDecoder = async (
   source: ImageSource,
   limits: ImageLimits,
@@ -1896,15 +1951,7 @@ export const createAvifDecoder = async (
   prepareAlpha?: PrepareAvifAlpha,
   prepareGrid?: PrepareAvifGrid,
 ): Promise<ImageDecoder> => {
-  const topLevel = await childBoxes(source, 0, source.size)
-  const fileType = topLevel.find((box) => box.type === 'ftyp')
-  if (!fileType) throw invalidInput('AVIF requires an ftyp box')
-  const brands = parseBrands(await payload(source, fileType, 4096), 'AVIF')
-  const sequenceBrand = brands.includes('avis')
-  const tracks = sequenceBrand
-    ? await inspectAvifTracks(source, limits.maxFrames, topLevel)
-    : undefined
-  const metadata = await inspectAvif(source, limits, options, tracks, topLevel, false)
+  const { metadata, tracks, meta } = await inspectAvifInput(source, limits, options)
   let inspection: AvifBitstreamInspection
   if (tracks) {
     if (options.frame === undefined) {
@@ -1914,8 +1961,32 @@ export const createAvifDecoder = async (
     }
     inspection = await inspectAvifTrackFrame(source, tracks, options.frame)
   } else {
-    inspection = await inspectAvifBitstreams(source)
+    inspection = await inspectAvifItems(source, meta)
   }
+  return createAvifImageDecoder(
+    inspection,
+    metadata,
+    limits,
+    options,
+    prepare,
+    prepareEarly,
+    prepareTiles,
+    prepareAlpha,
+    prepareGrid,
+  )
+}
+
+const createAvifImageDecoder = async (
+  inspection: AvifBitstreamInspection,
+  metadata: ImageMetadata,
+  limits: ImageLimits,
+  options: Readonly<DecoderOptions>,
+  prepare?: PrepareAvifRestoration,
+  prepareEarly?: PrepareAvifEarlyFilter,
+  prepareTiles?: PrepareAvifTiles,
+  prepareAlpha?: PrepareAvifAlpha,
+  prepareGrid?: PrepareAvifGrid,
+): Promise<ImageDecoder> => {
   validateSdrPixelDecode(inspection)
   const gainMapApplies =
     inspection.gainMap !== undefined && gainMapWeight(inspection.gainMap.metadata) !== 0

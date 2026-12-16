@@ -359,6 +359,7 @@ export class Av1EncodePalette {
     yMode: number,
     uvMode: number,
     hasChroma: boolean,
+    uvSize: number,
   ): void {
     const sizeContext = 2 * Math.log2(size) - 6
     if (size >= 8) {
@@ -384,7 +385,7 @@ export class Av1EncodePalette {
         if (!palette.count) continue
         const contexts = this.#maps[plane]?.[palette.count - 2]
         if (!contexts) throw invalidInput('Missing AV1 palette map CDFs')
-        palette.writeIndices(writer, plane ? size / 2 : size, contexts)
+        palette.writeIndices(writer, plane ? uvSize : size, contexts)
       }
     }
     this.y.store(x, y, size)

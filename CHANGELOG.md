@@ -6,12 +6,24 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Use `avif({ chromaSubsampling: '444' })` to keep full color detail in
+  lossy AVIF stills. The default remains 4:2:0.
+- Open AVIF with `animated: true` to convert independent frames to APNG,
+  GIF or WebP. Use `frameRange` to skip dependent frames. Selected frames
+  that require earlier pictures still return `UNSUPPORTED_OPERATION`.
+- Decode AVIF key frames with AV1 timing and frame IDs, including independent
+  spatial layers selected by `a1op`.
+- Read a still AVIF's XMP packet with `readXmp()` from
+  `purejsimage/photo-metadata`. The low-level codec also supports copying
+  an uncompressed packet when explicitly requested.
 - Add [Jimp WebP, Express, Uppy and Node-RED integrations](docs/integrations.md).
   Each integration installs separately. The core `purejsimage` package still
   has zero runtime dependencies.
 
 ### Fixed
 
+- AVIF grids now honor premultiplied alpha links between paired grids.
+  Mixed straight and premultiplied cells remain unsupported.
 - Brightness changes no longer tint neutral grays. Grayscale, threshold,
   histogram, overlays on gray images, warp backgrounds and SVG masks round
   exact Rec. 709 half steps consistently.
@@ -56,6 +68,13 @@ All notable changes to PureJsImage are documented in this file.
   after the last pixel. TIFF accepts the same layout from a WebP decoder.
 - Hard gradient stops change color at the requested position. Offscreen SVG
   symbols count toward the bounds of filtered and masked groups.
+
+### Performance
+
+- AVIF grid crops skip reconstruction of cells outside the crop. The decoder
+  reuses prediction and coefficient buffers and copies fewer rows during CDEF.
+- Exact AVIF alpha encoding uses at most 68 padded rows of alpha samples,
+  including when the first transparent pixel appears late in the image.
 
 ## [0.24.0] - 2026-12-15
 
