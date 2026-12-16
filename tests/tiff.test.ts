@@ -1634,6 +1634,8 @@ describe('TIFF codec', () => {
       expect(grayscale.map((_, index) => uint16BigEndian(direct.data, index * 2))).toEqual(
         grayscale.map((value) => scaleTo16(value, 12)),
       )
+      const narrow = await (await Image.open(input)).window({ center: 2048, width: 2 }).toRaw()
+      expect([...narrow.data]).toEqual([255, 0, 128])
       const png = await decodedPng(input)
       expect(pixel(png, 0, 0)).toEqual([255, 255, 255, 255])
       expect(pixel(png, 1, 0)).toEqual([0, 0, 0, 255])

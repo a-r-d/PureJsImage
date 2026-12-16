@@ -263,7 +263,7 @@ export const prepareDecode = (
         height,
         output.decoderRegion,
         output.stages,
-        capabilities.scaledDecode && !fullSizeCrop,
+        capabilities.scaledDecode && !fullSizeCrop && !output.window,
       )
       const decoderRegion =
         containingAlignedRegion(output.decoderRegion, width, height, scaleDenominator) ??
@@ -828,12 +828,10 @@ export const executePipeline = async (
       if (step?.operation !== type) throw invalidInput('Unexpected transform order')
       if (type === 'window') {
         const { center, width: range } = operation.options
-        const scale = decoder.windowScale ?? 1
         blocks = normalizePixelBlocks(blocks, pixelFormat, {
           ...abortOptions,
-          displayRanges: [
-            { black: (center - range / 2) * scale, white: (center + range / 2) * scale },
-          ],
+          expandedGrayMax: decoder.expandedGrayMax,
+          displayRanges: [{ black: center - range / 2, white: center + range / 2 }],
         })
         sampleBitDepths = undefined
       } else if (type === 'resize') {

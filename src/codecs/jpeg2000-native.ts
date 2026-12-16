@@ -5,10 +5,9 @@ import {
   validateImageDimensions,
   validateInputSize,
 } from '../limits.ts'
-import type { ComponentSpec } from './jpeg2000-metadata.ts'
 import { parseCodestream, type ParsedCodestream } from './jpeg2000-packets.ts'
 import {
-  roundHalfAwayFromZero,
+  nativeGraySample,
   componentValueAt,
   reconstructTile,
   quantStep,
@@ -72,19 +71,6 @@ export interface Jpeg2000NativeGrayFrame {
   readonly bitPreserving: boolean
   readonly samplesLittleEndian: Uint8Array
   readonly consumedBytes: number
-}
-
-const nativeGraySample = (value: number, specification: ComponentSpec): number => {
-  const shifted = specification.signed
-    ? roundHalfAwayFromZero(value)
-    : roundHalfAwayFromZero(value + 2 ** (specification.precision - 1))
-  if (specification.signed) {
-    const minimum = -(2 ** (specification.precision - 1))
-    const maximum = 2 ** (specification.precision - 1) - 1
-    return Math.max(minimum, Math.min(maximum, shifted))
-  }
-  const maximum = 2 ** specification.precision - 1
-  return Math.max(0, Math.min(maximum, shifted))
 }
 
 export const decodeJpeg2000NativeGrayFrame = (

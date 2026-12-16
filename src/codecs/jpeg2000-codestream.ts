@@ -6,6 +6,7 @@ import {
   type Jp2ChannelMapping,
   type Jp2ChannelDefinition,
   type Jp2Header,
+  type Jp2DisplayLayout,
   displayLayout,
 } from './jpeg2000-metadata.ts'
 import { parseCodestream, type ParsedCodestream } from './jpeg2000-packets.ts'
@@ -53,12 +54,14 @@ export class Jpeg2000Decoder implements ImageDecoder {
     progressive: false,
   })
   readonly #description: Jpeg2000Description
+  readonly #layout: Jp2DisplayLayout
 
-  constructor(description: Jpeg2000Description) {
+  constructor(description: Jpeg2000Description, displayWindow = false) {
     this.#description = description
     this.width = description.container.width
     this.height = description.container.height
-    this.pixelFormat = displayLayout(description.container).format
+    this.#layout = displayLayout(description.container, displayWindow)
+    this.pixelFormat = this.#layout.format
   }
 
   decode(request: DecodeRequest = {}): AsyncIterable<PixelBlock> {
@@ -83,6 +86,7 @@ export class Jpeg2000Decoder implements ImageDecoder {
       this.#description.container,
       region,
       scale,
+      this.#layout,
     )
   }
 }

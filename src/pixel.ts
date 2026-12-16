@@ -314,6 +314,7 @@ const normalizeXyzF32Blocks = async function* (
 
 export interface NormalizePixelOptions extends AbortOptions {
   readonly displayRanges?: readonly PixelSampleDisplayRange[]
+  readonly expandedGrayMax?: number | undefined
 }
 
 const invalidDisplayRanges = (
@@ -352,8 +353,13 @@ export const normalizePixelBlocks = async function* (
   }
   const sourceRowBytes = (width: number): number =>
     width * numeric.channels * numeric.bytesPerSample
-  const read = sampleReader(numeric)
   const fallbackRange = defaultDisplayRange(numeric)
+  const sample = sampleReader(numeric)
+  // Recover the integer before windowing. Scaling the thresholds instead loses
+  // the midpoint of narrow windows when the expanded samples were rounded.
+  const scale = (options.expandedGrayMax ?? fallbackRange.white) / fallbackRange.white
+  const read: SampleReader =
+    scale === 1 ? sample : (view, offset) => Math.round(sample(view, offset) * scale)
   const rounding: DisplayRounding =
     numeric.sampleType !== 'unsigned-integer' || numeric.bytesPerSample === 1
       ? 'quantum'

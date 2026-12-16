@@ -15,18 +15,16 @@ export function decodeColorOptions(
   colorOutput: DecoderOptions['colorOutput'],
   destination?: string,
 ): Pick<DecoderOptions, 'colorOutput' | 'outputFormat' | 'displayWindow'> {
-  const displayWindow =
-    (source === 'png' || source === 'jpegxl') && operations.some((op) => op.type === 'window')
-  if (source === 'png')
-    return {
+  const displayWindow = operations.some((op) => op.type === 'window')
+  if (displayWindow && source === 'jpegxl') colorOutput = 'preserve'
+  return {
+    ...(displayWindow && { displayWindow }),
+    ...(colorOutput && { colorOutput }),
+    ...(source === 'png' && {
       outputFormat:
         destination ?? operations.findLast((op) => op.type === 'encode')?.format ?? 'png',
-      displayWindow,
-      ...(colorOutput && { colorOutput }),
-    }
-  if (displayWindow && (colorOutput === undefined || colorOutput === 'srgb'))
-    return { colorOutput: 'preserve' }
-  return colorOutput === undefined ? {} : { colorOutput }
+    }),
+  }
 }
 
 export const renderSrgb = ({ colorOutput, outputFormat }: Readonly<DecoderOptions>): boolean =>

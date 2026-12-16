@@ -14,7 +14,7 @@ with exact JPEG reconstruction. Only the checked items below are implemented.
 - [x] Independently decode custom floating fields, Float32 animations and lossy Modular float output; retain exact alpha and source semantics
 - [x] Compare RGB LUT8/LUT16 XYZ ICC output with LittleCMS and HLG/PQ/custom-primary associated-alpha forward output with pinned libjxl
 - [x] Preserve integer RGB ICC and integer GRAY ICC plus alpha through ordinary keepIcc JPEG XL output
-- [x] Apply `window()` to original grayscale ICC samples before display conversion.
+- [x] Apply `window()` in the original grayscale range, including low-bit-depth Modular images and grayscale ICC samples.
   A window or extracted alpha channel cannot keep the source ICC profile.
 - [x] Keep orientation and intrinsic size when saving an extracted alpha mask
   as JPEG XL without changing its geometry.

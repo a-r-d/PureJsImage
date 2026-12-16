@@ -314,7 +314,7 @@ describe('immutable image pipelines', () => {
         bitDepth: 16,
         sampleFormat: 'unsigned-integer',
       }),
-      createDecoder: async () => ({
+      createDecoder: async (_source, _limits, options) => ({
         width: 3,
         height: 1,
         pixelFormat: 'gray16',
@@ -325,6 +325,7 @@ describe('immutable image pipelines', () => {
           progressive: false,
         },
         async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
+          expect(options?.displayWindow).toBe(true)
           request.signal?.throwIfAborted()
           yield {
             x: 0,

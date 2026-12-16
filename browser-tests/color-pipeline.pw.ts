@@ -6,6 +6,39 @@ declare const library: typeof import('../src/browser.ts')
 declare const png: typeof import('../src/codec-entries/png.ts')
 declare const jxl: typeof import('../src/codec-entries/jpegxl.ts')
 declare const webp: typeof import('../src/codec-entries/webp.ts')
+declare const codecs: typeof import('../src/codec-entries/all.ts')
+
+test('uses source grayscale units across codecs before saving a thumbnail', async ({ page }) => {
+  await loadBundles(page, {
+    library: 'src/browser.ts',
+    codecs: 'src/codec-entries/all.ts',
+  })
+  const result = await page.evaluate(
+    async ({ ramps, jp2 }) => {
+      const images = library.createImageLibrary(codecs.allCodecs)
+      const outputs = []
+      for (const ramp of ramps) {
+        const image = await images.open(Uint8Array.from(ramp))
+        const encoded = await image.window({ center: 2, width: 4 }).png().toUint8Array()
+        outputs.push([...(await (await images.open(encoded)).toRaw()).data])
+      }
+      const deep = await images.open(Uint8Array.from(jp2))
+      const crop = await deep
+        .window({ center: 32768, width: 4 })
+        .crop({ x: 3, y: 3, width: 2, height: 1 })
+        .toRaw()
+      return { outputs, crop: [...crop.data] }
+    },
+    {
+      ramps: ['png', 'pgm', 'tif', 'jxl'].map((ext) => [
+        ...readFileSync(`tests/fixtures/color/gray2.${ext}`),
+      ]),
+      jp2: [...readFileSync('benchmark/corpus/files/jp2/openjpeg-lossless-gray16.jp2')],
+    },
+  )
+  for (const output of result.outputs) expect(output).toEqual([0, 63, 127, 191])
+  expect(result.crop).toEqual([64, 128])
+})
 
 test('uses original samples for windows and matches overlays to the canvas', async ({ page }) => {
   await loadBundles(page, {

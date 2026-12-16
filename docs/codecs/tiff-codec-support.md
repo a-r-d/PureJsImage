@@ -48,6 +48,7 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 ### Pixel formats
 
 - [x] 1-, 2-, 4-, 6-, 8-, 10-, 12-, 14-, 16-, 24-, 32-, and 64-bit grayscale (`WhiteIsZero` and `BlackIsZero`)
+- [x] Apply `window()` to packed grayscale in the original sample range, with zero representing black.
 - [x] 1-, 2-, 4-, 8-, and 16-bit indexed color with a TIFF color map
 - [x] 2-, 4-, 8-, 10-, 12-, 14-, 16-, 24-, 32-, and 64-bit RGB
 - [x] 8-bit grayscale plus alpha

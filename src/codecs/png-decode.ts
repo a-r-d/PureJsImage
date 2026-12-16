@@ -699,7 +699,7 @@ const cropRegion = (width: number, height: number, request: DecodeRequest = {}):
 }
 
 class PngDecoder implements ImageDecoder {
-  readonly windowScale?: number
+  readonly expandedGrayMax?: number
   readonly width: number
   readonly height: number
   readonly pixelFormat: PixelFormat
@@ -736,7 +736,7 @@ class PngDecoder implements ImageDecoder {
     this.pixelFormat = outputFormat(description)
     // Packed gray expands to full-range bytes in both JS and accelerated decoders.
     if (this.pixelFormat === 'gray8' && description.bitDepth < 8)
-      this.windowScale = 255 / (2 ** description.bitDepth - 1)
+      this.expandedGrayMax = 2 ** description.bitDepth - 1
     this.colorSemantics = pngColorSemantics(description)
   }
 

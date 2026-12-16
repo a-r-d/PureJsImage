@@ -4405,6 +4405,7 @@ class TiffRasterDecoder implements RasterDecoder {
 }
 
 class TiffDecoder implements ImageDecoder {
+  readonly expandedGrayMax?: number
   readonly width: number
   readonly height: number
   readonly pixelFormat: PixelFormat
@@ -4431,6 +4432,9 @@ class TiffDecoder implements ImageDecoder {
     this.width = description.width
     this.height = description.height
     this.pixelFormat = description.pixelFormat
+    const bits = description.bitsPerSample[0]
+    if (bits && bits % 8 !== 0 && (this.pixelFormat === 'gray8' || this.pixelFormat === 'gray16'))
+      this.expandedGrayMax = 2 ** bits - 1
     this.capabilities = Object.freeze({
       sequential: true,
       regionDecode: true,

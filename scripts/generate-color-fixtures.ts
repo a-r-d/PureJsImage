@@ -64,6 +64,24 @@ for (const [depth, packed] of [
   )
 }
 
+// Match gray2.png exactly, including its original 0..3 sample range.
+await save('gray2.pgm', Buffer.from('P2\n4 1\n3\n0 1 2 3\n'))
+await save(
+  'gray2.tif',
+  await sharp(Buffer.of(0, 85, 170, 255), { raw: { width: 4, height: 1, channels: 1 } })
+    .toColourspace('b-w')
+    .tiff({ bitdepth: 2, compression: 'none' })
+    .toBuffer(),
+)
+await save(
+  'gray2.jxl',
+  await encodeJpegXlNative({
+    width: 4,
+    height: 1,
+    color: [{ data: Uint8Array.of(0, 1, 2, 3), bitDepth: 2 }],
+  }),
+)
+
 // Opposite rows make a wrong rotation or crop visible. Include the toe of the sRGB curve.
 const linear = chunk('cICP', Buffer.of(1, 8, 0, 1))
 const exif = chunk(

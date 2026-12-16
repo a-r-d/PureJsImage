@@ -72,6 +72,13 @@ for (const depth of [1, 2, 4]) {
   const display = gray.window({ center: 2 ** (depth - 1), width: 2 ** depth })
   results[`window${depth}`] = [...(await display.toRaw()).data]
 }
+for (const ext of ['pgm', 'tif', 'jxl']) {
+  const image = await images.open(read(`color/gray2.${ext}`))
+  results[`window2/${ext}`] = [...(await image.window({ center: 2, width: 4 }).toRaw()).data]
+}
+const jp2 = await images.open(read('../../benchmark/corpus/files/jp2/openjpeg-lossless-gray16.jp2'))
+const narrow = jp2.window({ center: 32768, width: 4 }).crop({ x: 3, y: 3, width: 2, height: 1 })
+results['window16/jp2'] = [...(await narrow.toRaw()).data]
 for (const name of ['linear16', 'gamma16', 'p3-16']) {
   const image = await images.open(read(`color/${name}.png`))
   const saved = await image.to8Bit().composite(overlay, { left: 0, top: 0 }).png().toBuffer()

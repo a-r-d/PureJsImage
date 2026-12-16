@@ -120,10 +120,16 @@ listed in `vitest.config.ts`. Run it with `npm run test:slow`, or run `npm run c
 when you change JPEG XL encoder, ICC, or color code. `npm run browser:test` runs the heavy JPEG XL
 browser parity files in Chromium only, and `npm run browser:test:full` runs them in every browser.
 
-For a quick pixel check, run `npm test -- tests/color-pipeline.test.ts`. It compares
+For a quick pixel check, run `npm test -- tests/color-pipeline.test.ts tests/codec-equivalence.test.ts`. It compares
 standalone and batched thumbnails, equivalent bit depths, overlays, saved masks and
 animation frames. The small inputs live in `tests/fixtures/color/`. Run
 `node scripts/generate-color-fixtures.ts` only when changing those inputs.
+
+When adding a grayscale decoder, compare its `window()` output with the same
+samples from `Image.fromRaw()`. If the decoder expands samples to fill 8 or
+16 bits, set `expandedGrayMax` to the original white level. If conversion
+loses precision, return source samples when `displayWindow` is set. Test a
+narrow window around two adjacent values and check ordinary decoding too.
 
 ### Which checks will my change run?
 

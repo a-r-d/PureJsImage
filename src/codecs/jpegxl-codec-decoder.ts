@@ -331,6 +331,10 @@ const describeJpegXlDecoder = (
     width: decoder.width,
     height: decoder.height,
     pixelFormat: decoder.pixelFormat,
+    ...(decoder.pixelFormat === 'gray8' &&
+      frame.bitDepth < 8 && {
+        expandedGrayMax: 2 ** frame.bitDepth - 1,
+      }),
     ...(decoder.colorSemantics ? { colorSemantics: decoder.colorSemantics } : {}),
     capabilities: decoder.capabilities,
     execution,

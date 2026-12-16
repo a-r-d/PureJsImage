@@ -1884,6 +1884,8 @@
       "recommendation": "Broad display-image input compatibility, native ordinary scientific and GeoTIFF raster access, validated OME and whole-slide pyramids, explicit Aperio scientific documents, structurally inspected and deterministic-corpus-tested selective remote COG reads, explicit frame/pyramid selection, and structured Deflate RGB/RGBA strip, tile, BigTIFF, multi-page, and SubIFD-pyramid output.",
       "evidence": [
         "tests/tiff.test.ts",
+        "tests/codec-equivalence.test.ts",
+        "browser-tests/color-pipeline.pw.ts",
         "tests/tiff-lerc.test.ts",
         "tests/zstd.test.ts",
         "tests/source-contract.test.ts",
@@ -2050,6 +2052,10 @@
         {
           "status": "supported",
           "text": "1-, 2-, 4-, 6-, 8-, 10-, 12-, 14-, 16-, 24-, 32-, and 64-bit grayscale (`WhiteIsZero` and `BlackIsZero`)"
+        },
+        {
+          "status": "supported",
+          "text": "Apply `window()` to packed grayscale in the original sample range, with zero representing black."
         },
         {
           "status": "supported",
@@ -3104,6 +3110,8 @@
       "recommendation": "Static image/jp2 uploads within the documented Part 1 subset, including common lossless and lossy grayscale, RGB, and sYCC files.",
       "evidence": [
         "tests/jpeg2000.test.ts",
+        "tests/codec-equivalence.test.ts",
+        "browser-tests/color-pipeline.pw.ts",
         "tests/jpeg2000-hardening.test.ts",
         "browser-tests/compatibility.pw.ts"
       ],
@@ -3389,6 +3397,10 @@
         {
           "status": "supported",
           "text": "Convert high-precision samples to `gray8`, `rgb8`, or `rgba8` with a documented rounding policy rather than truncating low bits accidentally"
+        },
+        {
+          "status": "supported",
+          "text": "Apply `window()` to grayscale JP2 samples before rounding to display bytes or resizing."
         },
         {
           "status": "supported",
@@ -5888,6 +5900,7 @@
         "tests/jpegxl-float-display.test.ts",
         "tests/jpegxl-icc16.test.ts",
         "tests/color-pipeline.test.ts",
+        "tests/codec-equivalence.test.ts",
         "browser-tests/color-pipeline.pw.ts",
         "browser-tests/jpegxl-color.pw.ts",
         "tests/jpegxl-practical-progressive.test.ts",
@@ -6035,7 +6048,7 @@
         },
         {
           "status": "supported",
-          "text": "Apply `window()` to original grayscale ICC samples before display conversion. A window or extracted alpha channel cannot keep the source ICC profile."
+          "text": "Apply `window()` in the original grayscale range, including low-bit-depth Modular images and grayscale ICC samples. A window or extracted alpha channel cannot keep the source ICC profile."
         },
         {
           "status": "supported",
@@ -7400,6 +7413,8 @@
       "recommendation": "Portable anymap interchange, simple test fixtures, and native float32 PFM data.",
       "evidence": [
         "tests/netpbm.test.ts",
+        "tests/codec-equivalence.test.ts",
+        "browser-tests/color-pipeline.pw.ts",
         "tests/small-codec-interoperability.test.ts",
         "tests/output-helpers.test.ts"
       ],
@@ -7431,6 +7446,10 @@
         {
           "status": "supported",
           "text": "MAXVAL from 1 through 65535"
+        },
+        {
+          "status": "supported",
+          "text": "Apply `window()` in the original 0 to MAXVAL range for PGM and grayscale PAM."
         },
         {
           "status": "supported",

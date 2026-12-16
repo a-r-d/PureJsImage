@@ -94,10 +94,16 @@ profiles are rejected.
 For example, `window({ center: 32768, width: 8192 })` maps 28672 to black,
 32768 to middle gray and 36864 to white in a 16-bit image. A color profile
 on a PNG or JPEG XL input does not move these thresholds.
-For packed 1-, 2- and 4-bit grayscale PNGs, use the values stored in the file.
-For example, `window({ center: 8, width: 16 })` maps a 4-bit sample of 8
-to middle gray. Without a window, the
-PNG decoder expands packed grayscale values to the full 0 to 255 range.
+For packed grayscale PNG, TIFF and low-bit-depth JPEG XL images, use the
+original sample range. For example, `window({ center: 8, width: 16 })` maps
+a 4-bit sample of 8 to middle gray. TIFF uses zero for black after converting
+`WhiteIsZero` samples. PGM and grayscale PAM use the file's `MAXVAL`.
+
+A grayscale JPEG 2000 image normally decodes to 8-bit display pixels.
+With a window, the decoder keeps the original precision in each row until
+the window runs. A resize after a window reads full-resolution samples in
+the requested region so averaging cannot change which values fall inside
+the window.
 
 An extracted alpha channel describes coverage. A half-opaque pixel gives a
 mask value of 128 even when its color channels use linear light. Omit

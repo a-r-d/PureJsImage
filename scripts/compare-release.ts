@@ -68,6 +68,11 @@ if (tag === 'v0.24.0') {
     [0, 255, 255, 255],
     [0, 63, 127, 191],
   ]
+  for (const ext of ['pgm', 'tif', 'jxl']) reviewed[`window2/${ext}`] = reviewed.window2
+  reviewed['window16/jp2'] = [
+    [0, 0],
+    [64, 128],
+  ]
   reviewed.window4 = [
     [255, 255],
     [63, 127],

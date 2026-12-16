@@ -11,6 +11,7 @@ This document defines the implemented boundary of the first-party Netpbm codec f
 - [x] PAM P7 `BLACKANDWHITE`, `BLACKANDWHITE_ALPHA`, `GRAYSCALE`, `GRAYSCALE_ALPHA`, `RGB`, and `RGB_ALPHA` tuples
 - [x] Comments and Netpbm whitespace between header tokens
 - [x] MAXVAL from 1 through 65535
+- [x] Apply `window()` in the original 0 to MAXVAL range for PGM and grayscale PAM.
 - [x] Native big-endian `gray16`, `rgb16`, and `rgba16` blocks for 16-bit samples
 - [x] Bounded row output
 - [ ] Multiple concatenated images

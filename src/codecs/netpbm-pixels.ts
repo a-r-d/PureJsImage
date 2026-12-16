@@ -93,6 +93,7 @@ const convertIntegerRow = (
 }
 
 class NetpbmDecoder implements ImageDecoder {
+  readonly expandedGrayMax?: number
   readonly width: number
   readonly height: number
   readonly pixelFormat: PixelFormat
@@ -106,6 +107,8 @@ class NetpbmDecoder implements ImageDecoder {
     this.width = description.width
     this.height = description.height
     this.pixelFormat = description.pixelFormat
+    if (description.outputChannels === 1 && description.maxValue !== undefined)
+      this.expandedGrayMax = description.maxValue
     this.capabilities = Object.freeze({
       sequential: true,
       regionDecode: !description.ascii,

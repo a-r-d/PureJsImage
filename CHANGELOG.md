@@ -21,10 +21,11 @@ All notable changes to PureJsImage are documented in this file.
 - `keepIcc().png()` keeps the primary `cICP` color signal alongside the fallback
   ICC profile. Other formats reject requests to keep both.
 - Saving an APNG or extracting a frame now keeps its PNG color signal.
-- `window()` uses the original grayscale samples in PNG and JPEG XL images,
-  including 1-, 2- and 4-bit PNGs.
-  Extracted alpha masks no longer inherit a color curve. Keeping an embedded
-  ICC profile after either operation raises `UNSUPPORTED_OPERATION`.
+- `window()` uses the original grayscale range for PNG, JPEG XL, TIFF, PGM
+  and grayscale PAM images. JPEG 2000 applies the window before rounding
+  samples to 8 bits or resizing.
+- Extracted alpha masks no longer inherit a color curve. Keeping an embedded
+  ICC profile after extracting alpha or applying a window raises `UNSUPPORTED_OPERATION`.
   JPEG XL masks keep their orientation and intrinsic dimensions when the
   geometry stays the same.
 - Encoded overlays now match the canvas in sRGB, linear sRGB, gamma-tagged

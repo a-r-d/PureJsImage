@@ -137,6 +137,8 @@
       "encoder": true,
       "evidence": [
         "tests/tiff.test.ts",
+        "tests/codec-equivalence.test.ts",
+        "browser-tests/color-pipeline.pw.ts",
         "tests/tiff-lerc.test.ts",
         "tests/zstd.test.ts",
         "tests/source-contract.test.ts",
@@ -210,6 +212,8 @@
       "encoder": false,
       "evidence": [
         "tests/jpeg2000.test.ts",
+        "tests/codec-equivalence.test.ts",
+        "browser-tests/color-pipeline.pw.ts",
         "tests/jpeg2000-hardening.test.ts",
         "browser-tests/compatibility.pw.ts"
       ],
@@ -367,6 +371,7 @@
         "tests/jpegxl-float-display.test.ts",
         "tests/jpegxl-icc16.test.ts",
         "tests/color-pipeline.test.ts",
+        "tests/codec-equivalence.test.ts",
         "browser-tests/color-pipeline.pw.ts",
         "browser-tests/jpegxl-color.pw.ts",
         "tests/jpegxl-practical-progressive.test.ts",
@@ -524,6 +529,8 @@
       "encoder": true,
       "evidence": [
         "tests/netpbm.test.ts",
+        "tests/codec-equivalence.test.ts",
+        "browser-tests/color-pipeline.pw.ts",
         "tests/small-codec-interoperability.test.ts",
         "tests/output-helpers.test.ts"
       ],

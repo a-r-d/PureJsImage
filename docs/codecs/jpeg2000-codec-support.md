@@ -169,6 +169,7 @@ both lossless and lossy still images produced by independent encoders.
   display channel order
 - [x] Convert high-precision samples to `gray8`, `rgb8`, or `rgba8` with a
   documented rounding policy rather than truncating low bits accidentally
+- [x] Apply `window()` to grayscale JP2 samples before rounding to display bytes or resizing.
 - [x] Emit bounded, ordered pixel blocks into the existing crop, resize, and
   encoder pipeline
 - [x] Support JP2-to-JPEG, JP2-to-PNG, JP2-to-WebP, crop, resize, and

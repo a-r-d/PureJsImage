@@ -122,8 +122,12 @@ export interface DecoderExecutionDescription {
 }
 
 export interface ImageDecoder {
-  /** Number of decoded levels per source unit for expanded grayscale samples. */
-  readonly windowScale?: number
+  /**
+   * Original white level when the decoder expands unsigned gray to fill gray8 or gray16.
+   * Expansion must be reversible. With displayWindow, retain native precision before
+   * any lossy conversion. Leave unset for rows already in source units.
+   */
+  readonly expandedGrayMax?: number
   /** All emitted RGBA8 samples have alpha 255, including cropped requests. */
   readonly opaqueRgba8?: boolean
   readonly execution?: DecoderExecutionDescription
