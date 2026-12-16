@@ -1826,49 +1826,78 @@ const renderHalfWidthChromaRows = (
     const bottomRow = topRow + chromaRowStep
     const bottomWeight = (localY & 1) === 0 ? 3 : 1
     const topWeight = 4 - bottomWeight
-    let x = startX
-    let column = Math.floor((x - 1) / 2)
-    const firstColumn = Math.max(0, column)
-    let blueLeft =
-      byte(blueChromaPlane, topRow + firstColumn) * topWeight +
-      byte(blueChromaPlane, bottomRow + firstColumn) * bottomWeight
-    let redLeft =
-      byte(redChromaPlane, topRow + firstColumn) * topWeight +
-      byte(redChromaPlane, bottomRow + firstColumn) * bottomWeight
+
+    // An even first x needs the preceding column. In the interior the odd and
+    // following even x always use the same two columns, in opposite ratios.
+    let column = startX >> 1
+    let source = lumaRow + startX
     let target = row * width * 3
-    while (x < endX) {
+    let blueLeft =
+      (blueChromaPlane[topRow + column] ?? 0) * topWeight +
+      (blueChromaPlane[bottomRow + column] ?? 0) * bottomWeight
+    let redLeft =
+      (redChromaPlane[topRow + column] ?? 0) * topWeight +
+      (redChromaPlane[bottomRow + column] ?? 0) * bottomWeight
+    if ((startX & 1) === 0) {
+      const previous = Math.max(0, column - 1)
+      const bluePrevious =
+        (blueChromaPlane[topRow + previous] ?? 0) * topWeight +
+        (blueChromaPlane[bottomRow + previous] ?? 0) * bottomWeight
+      const redPrevious =
+        (redChromaPlane[topRow + previous] ?? 0) * topWeight +
+        (redChromaPlane[bottomRow + previous] ?? 0) * bottomWeight
+      writeYcbcrPixel(
+        data,
+        target,
+        luminancePlane[source] ?? 0,
+        ((3 * blueLeft + bluePrevious + 8) >> 4) - 128,
+        ((3 * redLeft + redPrevious + 8) >> 4) - 128,
+      )
+      source++
+      target += 3
+    }
+    const end = lumaRow + endX
+    for (; source + 1 < end; source += 2, target += 6) {
       column++
-      const right = Math.min(column, chromaWidth - 1)
       const blueRight =
-        byte(blueChromaPlane, topRow + right) * topWeight +
-        byte(blueChromaPlane, bottomRow + right) * bottomWeight
+        (blueChromaPlane[topRow + column] ?? 0) * topWeight +
+        (blueChromaPlane[bottomRow + column] ?? 0) * bottomWeight
       const redRight =
-        byte(redChromaPlane, topRow + right) * topWeight +
-        byte(redChromaPlane, bottomRow + right) * bottomWeight
-      if ((x & 1) !== 0) {
-        writeYcbcrPixel(
-          data,
-          target,
-          byte(luminancePlane, lumaRow + x),
-          ((3 * blueLeft + blueRight + 8) >> 4) - 128,
-          ((3 * redLeft + redRight + 8) >> 4) - 128,
-        )
-        x++
-        target += 3
-      }
-      if (x < endX) {
-        writeYcbcrPixel(
-          data,
-          target,
-          byte(luminancePlane, lumaRow + x),
-          ((blueLeft + 3 * blueRight + 8) >> 4) - 128,
-          ((redLeft + 3 * redRight + 8) >> 4) - 128,
-        )
-        x++
-        target += 3
-      }
+        (redChromaPlane[topRow + column] ?? 0) * topWeight +
+        (redChromaPlane[bottomRow + column] ?? 0) * bottomWeight
+      writeYcbcrPixel(
+        data,
+        target,
+        luminancePlane[source] ?? 0,
+        ((3 * blueLeft + blueRight + 8) >> 4) - 128,
+        ((3 * redLeft + redRight + 8) >> 4) - 128,
+      )
+      writeYcbcrPixel(
+        data,
+        target + 3,
+        luminancePlane[source + 1] ?? 0,
+        ((blueLeft + 3 * blueRight + 8) >> 4) - 128,
+        ((redLeft + 3 * redRight + 8) >> 4) - 128,
+      )
       blueLeft = blueRight
       redLeft = redRight
+    }
+    // A final unpaired odd x can reach the padded right edge.
+    if (source < end) {
+      const last = Math.min(column + 1, chromaWidth - 1)
+      const blueRight =
+        (blueChromaPlane[topRow + last] ?? 0) * topWeight +
+        (blueChromaPlane[bottomRow + last] ?? 0) * bottomWeight
+      const redRight =
+        (redChromaPlane[topRow + last] ?? 0) * topWeight +
+        (redChromaPlane[bottomRow + last] ?? 0) * bottomWeight
+      writeYcbcrPixel(
+        data,
+        target,
+        luminancePlane[source] ?? 0,
+        ((3 * blueLeft + blueRight + 8) >> 4) - 128,
+        ((3 * redLeft + redRight + 8) >> 4) - 128,
+      )
     }
   }
 }
@@ -2711,9 +2740,9 @@ const decodeProgressiveDcFirst = (
   if (!selected.dcTable) throw invalidInput('Progressive JPEG DC table is missing')
   const length = decodeHuffman(reader, selected.dcTable)
   if (length > 11) throw invalidInput('Progressive JPEG DC coefficient is invalid')
-  const predictor = byte(predictors, selected.componentIndex) + reader.receiveAndExtend(length)
+  const predictor = (predictors[selected.componentIndex] ?? 0) + reader.receiveAndExtend(length)
   predictors[selected.componentIndex] = predictor
-  setCoefficient(selected.component.coefficients, blockOffset, predictor * 2 ** successiveLow)
+  setCoefficient(selected.component.coefficients, blockOffset, predictor * (1 << successiveLow))
 }
 
 const decodeProgressiveDcRefinement = (
@@ -2723,7 +2752,7 @@ const decodeProgressiveDcRefinement = (
   successiveLow: number,
 ): void => {
   if (reader.readBit() === 0) return
-  const value = byte(component.coefficients, blockOffset)
+  const value = component.coefficients[blockOffset] ?? 0
   setCoefficient(component.coefficients, blockOffset, value | (1 << successiveLow))
 }
 
@@ -2848,7 +2877,8 @@ const decodeProgressiveAcFirst = (
   }
   let spectral = scan.spectralStart
   while (spectral <= scan.spectralEnd) {
-    const symbol = decodeHuffman(reader, selected.acTable)
+    const packed = reader.readAcPrefix(selected.acTable.packedAc)
+    const symbol = packed === 0 ? decodeHuffman(reader, selected.acTable) : (packed >>> 4) & 255
     const zeroes = symbol >>> 4
     const length = symbol & 15
     if (length === 0) {
@@ -2863,11 +2893,12 @@ const decodeProgressiveAcFirst = (
     spectral += zeroes
     if (spectral > scan.spectralEnd)
       throw invalidInput('Progressive JPEG AC coefficient exceeds its spectral band')
-    const value = reader.receiveAndExtend(length) * 2 ** scan.successiveLow
+    const value =
+      (packed === 0 ? reader.receiveAndExtend(length) : packed >> 12) * (1 << scan.successiveLow)
     const compact = selected.component.compact
     if (compact) storeCompactAc(selected.component, compact, blockOffset, spectral, value)
     else
-      setCoefficient(selected.component.coefficients, blockOffset + byte(zigZag, spectral), value)
+      setCoefficient(selected.component.coefficients, blockOffset + (zigZag[spectral] ?? 0), value)
     spectral += 1
   }
 }
@@ -2879,8 +2910,11 @@ const refineNonzeroCoefficient = (
   bit: number,
   value: number,
 ): void => {
-  if (reader.readBit() === 0 || (Math.abs(value) & bit) !== 0) return
-  setCoefficient(coefficients, index, value + (value > 0 ? bit : -bit))
+  // Scan order validation ensures this magnitude bit has not yet been set.
+  // A sign mask of -1 negates the correction for a negative coefficient.
+  const correction = reader.readBit() * bit
+  const sign = value >> 31
+  setCoefficient(coefficients, index, value + ((correction ^ sign) - sign))
 }
 
 const decodeProgressiveAcRefinement = (
@@ -2906,7 +2940,8 @@ const decodeProgressiveAcRefinement = (
   }
 
   while (spectral <= scan.spectralEnd) {
-    const symbol = decodeHuffman(reader, selected.acTable)
+    const packed = reader.readAcPrefix(selected.acTable.packedAc)
+    const symbol = packed === 0 ? decodeHuffman(reader, selected.acTable) : (packed >>> 4) & 255
     let zeroes = symbol >>> 4
     const length = symbol & 15
     if (length === 0) {
@@ -2933,7 +2968,7 @@ const decodeProgressiveAcRefinement = (
       continue
     }
     if (length !== 1) throw invalidInput('Progressive JPEG AC refinement coefficient is invalid')
-    const newCoefficient = reader.readBit() === 1 ? bit : -bit
+    const newCoefficient = (packed === 0 ? reader.receiveAndExtend(1) : packed >> 12) * bit
 
     while (spectral <= scan.spectralEnd) {
       const target = blockOffset + (zigZag[spectral] ?? 0)

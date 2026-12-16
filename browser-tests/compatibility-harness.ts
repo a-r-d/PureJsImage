@@ -1235,6 +1235,40 @@ const wasmJpeg = async (): Promise<BrowserWorkflowResult> => {
     return { variant, library, strides, renders: () => renders }
   }
   const variants = [decoderImages('scalar'), decoderImages('simd')]
+  // Preserve two-pixel stripes of equal luma at the half-size boundary.
+  // The final MCU is partial in both directions.
+  const stripes = new Uint8Array(34 * 18 * 3)
+  for (let i = 0; i < stripes.length; i += 3) {
+    if (Math.floor(((i / 3) % 34) / 2) % 2) stripes[i] = 255
+    else {
+      stripes[i + 1] = 80
+      stripes[i + 2] = 255
+    }
+  }
+  const pattern = images.fromRaw(stripes, { width: 34, height: 18, format: 'rgb8' })
+  for (const chromaSubsampling of ['422', '420'] as const) {
+    const bytes = await pattern
+      .jpeg({ quality: 100, chromaSubsampling, progressive: chromaSubsampling === '420' })
+      .toUint8Array()
+    const resize = async (library: typeof images) =>
+      (await library.open(bytes)).resize({ width: 17 }).toRaw()
+    const reference = await resize(images)
+    for (let i = 0; i < reference.data.length; i += 3) {
+      const contrast = Number(reference.data[i + 2]) - Number(reference.data[i])
+      if (((i / 3) % 17) % 2 ? contrast >= -64 : contrast <= 64)
+        throw new Error('JPEG resize lost alternating chroma')
+    }
+    for (const { library, variant, renders } of variants) {
+      const before = renders()
+      const actual = await resize(library)
+      if (
+        renders() !== before + 1 ||
+        actual.data.length !== reference.data.length ||
+        actual.data.some((value, offset) => value !== reference.data[offset])
+      )
+        throw new Error(`${variant} WASM JPEG ${chromaSubsampling} stripes differ at half size`)
+    }
+  }
   const baseline = await source.jpeg({ quality: 86, chromaSubsampling: '444' }).toUint8Array()
   // Both edges split 8×8 blocks. The decoder must keep full-resolution samples.
   const crop = async (library: typeof images) =>
