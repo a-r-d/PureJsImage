@@ -13,6 +13,33 @@ On the Fox AVIF, PureJsImage in JavaScript was faster than ImageScript for both 
 - Engine defaults differ. PureJsImage and Sharp resize with Lanczos 3. ImageScript and Jimp use bilinear. ImageScript can use multiple threads for AVIF in these workflows. See the [separate single-thread AVIF study](avif-imagescript-2026-12-16.md) for startup and equal-size quality comparisons.
 - To reproduce an individual measured row with the full fixture set, run `npm run fixtures:prepare`, `npm run build`, then `node benchmark/run.ts --profile web-codecs --workflow avif-fox-full-png --engines purejsimage,imagescript`. Use the profile, engines and workflow ID in each raw file to select other jobs.
 
+## JPEG encoder follow-up
+
+After the optional WASM encoders adopted the graphics Huffman tables from
+main, I repeated all available WASM jobs on [b91816f1](https://github.com/a-r-d/PureJsImage/commit/b91816f11f8d991c3a5b2c833a3a15a9ee496f8f).
+All 10 web jobs and seven broader comparisons passed. Only `png-to-jpeg`
+changed size. Both runs produced 15,694 bytes, down from 20,129 bytes
+(22% smaller), at the same 40.38 dB PSNR. The tables below keep the
+original multi-engine runs together.
+
+| Profile | PNG to JPEG median ms | Median peak RSS in MiB |
+| --- | ---: | ---: |
+| Web codecs | 7.7 | 87.3 |
+| Broader comparison | 7.0 | 87.4 |
+
+In a separate encode of the Imazen CMYK logo at quality 80 with 4:2:0,
+the scalar and SIMD modules each reduced output from 51,285 to 44,133 bytes.
+Both preserved their previous decoded pixels. Each used 512 KiB of linear
+memory. Warm median encode time changed from 16.70 to 16.45 ms for scalar
+and from 4.00 to 4.05 ms for SIMD. The corresponding peak RSS measurements
+were 105.8 to 107.8 MiB and 107.5 to 107.9 MiB. The timings include seven
+calls per process after four warmups. Each module ran in a fresh process.
+
+Rerunning the [AVIF comparison](avif-imagescript-2026-12-16.md) reproduced
+all 14 quality-72 results exactly. A three-process repeat of import plus
+first RGBA8 decode took 267 ms for PureJsImage and 397 ms for ImageScript
+on Fox, and 341 ms and 475 ms on Plum. All output hashes matched.
+
 ## Web codecs
 
 [Raw measurements](2026-12-16-partial-web-codecs.json) cover 10 of 21 workflows. 66 cases passed and 14 were unsupported. No outputs failed validation.
