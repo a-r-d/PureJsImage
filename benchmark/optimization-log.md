@@ -7,6 +7,12 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 16, [JPEG graphics and opaque PNG](#jpeg-graphics-and-opaque-png-december-16-2026).
+  Shorter Huffman codes and grouped alpha compositing cut the logo JPEG
+  by 22.03% and time by 16.25% paired. A second compression stream cut the
+  fully opaque gradient PNG by 13.71% at similar resize speed. One-CPU
+  runtimes keep the original PNG path. Decoded pixels matched main.
+
 - December 16, [MMS JPEG, transparent PNG and JPEG metadata](#mms-jpeg-transparent-png-and-jpeg-metadata-december-16-2026).
   Keep partial JPEG AC lookups, grouped vertical filtering, separate PNG
   and RGBA loops, and buffered JPEG marker reads. All three workflows
@@ -18826,3 +18832,310 @@ compressed size.
 All 430 JPEG and PNG Imazen outcomes matched. All 99 focused browser
 tests passed in Chromium, Firefox and WebKit. The project check passed
 with 5,847 tests passed and three skipped.
+
+## JPEG graphics and opaque PNG, December 16, 2026
+
+We wanted smaller files without changing decoded pixels or slowing the two
+workflows. All times below are UTC on December 16. The base is `b3c2f5c8`
+and candidates are local builds on Linux x64, Core i7-10700, Node 26.15.0.
+The changes are in `src/codecs/jpeg-encode.ts` and `src/codecs/png-encode.ts`.
+No quality, sampling or resize setting changed.
+
+Local artifacts live under `.tmp/hillclimb/graphics-opaque-20261216/`.
+For each experiment the label identifies its log, stats JSON and paired samples
+in `pairs/`. The earlier size investigation in `../encoded-size-20261216/`
+found that choosing per-image Huffman codes added 54% to logo time. Fixed
+tables can avoid another pass. For the 100 MP gradient, simply dropping the
+alpha channel would select the RGB run-length strategy and grow the file
+from 22,209 to 288,351 bytes. RGB with ordinary DEFLATE produced 19,165 bytes.
+
+### Graphics and JPEG Huffman codes
+
+JPEG-525 (05:53, control) counted 5,696 zero DC differences and 8,979
+end-of-block symbols in 9,000 logo luma blocks. The TIFF gradient had only
+two zero DC differences in 11,844 blocks. The logo starts with 64 blank rows.
+Use a shared pair of tables with one-bit codes for these two symbols. Defer
+selection through at most seven plain 16-row strips. Only a 48-byte column
+is needed to replay an identical solid color using normal edge extension.
+The selection is a heuristic. For example, an image can have a logo at the
+top and a detailed photo below it. A streaming encoder cannot predict the
+coded size of that photo from the first strips.
+
+The table gives median ms (MAD), median paired time change, faster pairs and
+median peak RSS in MiB for `png-to-jpeg`. The first nine candidates wrote
+15,870 bytes with the same quantized coefficients as the 20,129-byte base.
+See `../graphics-followup/` for the sources, profiles and frequency counts.
+
+| Attempt | UTC | Label | Main ms | Trial ms | Paired | Faster | RSS main / trial | Decision |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| JPEG-526 | 05:55 | j1-test | 17.17 (0.34) | 18.36 (0.23) | 7.91% | 1/17 | 88.39 / 88.46 | Reject long runs alone. Four of 55 controls grew, up to 6.73%. |
+| JPEG-527 | 06:00 | j2-test | 17.08 (0.35) | 18.31 (0.39) | 6.47% | 1/17 | 88.55 / 88.32 | Require margins and clear edges. Five smaller, none larger. Reject for time. |
+| JPEG-528 | 06:03 | j3-test | 17.4 (0.46) | 18.65 (0.88) | 5.55% | 2/17 | 88.44 / 88.43 | Reject cached DC values for entire solid strips. |
+| JPEG-529 | 06:07 | j4-test | 17.08 (0.08) | 18.44 (0.61) | 8.27% | 1/15 | 88.47 / 88.37 | Reject bypassing the composite calculation at zero alpha. |
+| JPEG-530 | 06:08 | j5-test | 17.57 (0.73) | 19.44 (0.45) | 10.2% | 2/17 | 88.43 / 88.51 | Reject matching solid background blocks throughout the image. |
+| JPEG-531 | 06:11 | j6-test | 17.21 (0.69) | 18.31 (0.31) | 3.84% | 2/15 | 88.59 / 88.43 | Check uniform words then sample two rows. Keep the selector for further tests. |
+| JPEG-532 | 06:11 | jf-test | 16.87 (0.12) | 13.63 (0.17) | -19.23% | 13/13 | 88.06 / 88.76 | Composite four identical pixels once and store three words. Promising. |
+| JPEG-533 | 06:11 | jr-test | 17.03 (0.27) | 15.91 (0.39) | -7.33% | 12/13 | 88.58 / 88.75 | Reject caching the previous pixel. Less benefit and slower on noise. |
+| JPEG-534 | 06:13 | jg-test | 17.34 (0.55) | 13.99 (0.11) | -18.86% | 15/15 | 88.64 / 88.56 | Use four-pixel groups only on graphics or after a solid margin. Retain. |
+
+- JPEG-527 to JPEG-530 also checked the TIFF gradient. Paired changes were
+  +3.08%, −4.31% and +1.56% for j2, j3 and j5 (seven pairs each). All retained
+  the original file. JPEG-528's profile on CPU 6 (`main.cpuprofile`,
+  `j3.cpuprofile`, 60 raw encodes) showed repeated V8 deoptimization during
+  classification. Flattening took about 37% of samples. Steady time was
+  10.79 vs 9.62 ms, yet the second encode took 19.59 vs 24.44 ms.
+- JPEG-531a/b (06:13, `compact.ts` and `compact-full.ts`) counted 1,986 unused
+  slots at 16 bits. Shortening long codes first yielded 15,716 bytes, then
+  15,694 with one reserved all-ones code at 13 bits. All 162 AC symbols
+  remain available. The shorter codes were combined with JPEG-534.
+- JPEG-532 and JPEG-533 (`raw-jf.log`, `raw-jr.log`, 06:12) compared each
+  against main on raw RGBA inputs with four warmups and 21 pairs. Logo time
+  fell 24.36% and 9.72% (21/21 each). Smooth pixels cost 2.79% more with
+  unconditional groups of four (5/21 faster). Caching one pixel cost 2.28%
+  on noise (5/21). This motivated the restriction in JPEG-534.
+
+### Opaque PNG with RGB and standard DEFLATE
+
+PNG experiments change `src/codecs/png-encode.ts` only.
+Artifacts are relative to `.tmp/hillclimb/opaque-followup/`. PNG-457
+through PNG-470 are single-process scouting runs replaying the saved
+stress-100mp-downscale pixels. The control disables palette selection to
+exercise the ordinary RGBA path in the same source. The runner alternates
+order and runs four warmups before the 11 measured pairs. Times are medians
+with MAD in milliseconds. Percentages are within-pair changes, followed by
+the count of faster runs. These comparisons isolate approximate CPU cost.
+The separate integration runs against main measure end-to-end time and
+memory. PNG-471 was the first candidate in the combined build.
+PNG-472 first ran in memory and was later tested in the combined build.
+
+- **PNG-457**, 05:57 UTC. Size candidate in `src/codecs/png-encode.ts` against b3c2f5c8,
+  temporary artifacts `.tmp/hillclimb/opaque-followup/p1.patch`, `probe.log`, `timing.log`.
+  Reuse independent filtered channel residuals with a second capped default-strategy DEFLATE
+  stream only for smooth RGBA8 first rows. Recheck every unfiltered alpha and compare complete
+  file lengths before replacing staged RGBA bytes. Exact PNGJS reconstruction on all 24 probes
+  including last-pixel 0, 128, 254 and 255 alpha. Captured stress-100mp-downscale RGBA replay
+  shrank 22,209→19,165 B. Two 11-pair raw-to-PNG scouting runs against the truecolor-only
+  palette:false control gave 34.43 (MAD 1.36)→38.48 (0.96) ms, +11.77%, 1/11, and 31.21
+  (1.09)→36.59 (0.91) ms, +14.81%, 0/11. A literal `fromRaw` copy made the second run a second
+  opaque control. One aliasing first-row sample misses gradients and a noisy overflow control
+  varied by an IDAT boundary. **Rejected** pending faster packing, independent error handling
+  and less biased scouting. Integration and memory measured separately.
+- **PNG-458**, 05:59 UTC. As PNG-457 but use DataView 16+8-bit copies and non-integer row
+  sample spacing. `p2.log` records 31.03 (0.23)→36.80 (0.76) ms, +17.08%, 0/11 and late 254
+  alpha 32.40 (0.87)→35.87 (0.87), +9.60%, 0/11. Same encoded sizes, **rejected** as a
+  standalone change.
+- **PNG-459**, 05:59 UTC. As PNG-458 but let the RGB and RGBA input writes overlap via
+  Promise.all. `p3.log` records 32.37 (1.70)→37.55 (0.76) ms, +16.33%, 0/11 and late 254 alpha
+  31.28 (0.50)→33.85 (0.59), +9.08%, 0/11. Same sizes. **Rejected**.
+- **PNG-460**, 05:59 UTC. As PNG-458 but short-circuit flat neighborhoods in adaptive scoring.
+  `p4.log` records both branches now use the altered scorer, 29.20 (0.55)→35.01 (0.40) ms,
+  +19.30%, 0/11 and late 254 alpha 27.95 (0.87)→30.52 (0.41), +11.62%, 0/11. Same sizes.
+  **Rejected** as insufficient for extra work and too broad.
+- **PNG-461**, 06:00 UTC. As PNG-458 but skip proven-constant alpha neighbors after row 1,
+  loop RGB channels. `p5.log` records 32.06 (1.14)→36.81 (0.52) ms, +15.42%, 0/11 and late 254
+  alpha 31.81 (1.13)→35.33 (1.47), +11.44%, 0/11. Same sizes. **Rejected** for overhead.
+- **PNG-462**, 06:00 UTC. Unroll PNG-461's RGB loop. `p6.log` records 33.77 (0.74)→36.60
+  (1.15) ms, +8.38%, 2/11 and late 254 alpha 32.58 (0.75)→29.35 (0.89), -9.28%, 9/11. Same
+  sizes but inspection found first-column proof gap if only pixel 1 was translucent.
+  **Rejected**.
+- **PNG-463**, 06:01 UTC. As PNG-458, replace magnitude lookup by signed-byte absolute value.
+  `p7.log` records both variants use new scorer, 37.86 (0.78)→43.14 (0.98) ms, +13.22%, 0/11
+  and late 254 alpha 35.49 (0.38)→39.41 (0.37), +11.07%, 0/11. Same sizes. **Rejected** due to
+  common path cost.
+- **PNG-464**, 06:01 UTC. Restrict PNG-460's flat shortcut to exact opaque values. `p8.log`
+  records shared new scorer, 33.05 (0.68)→39.19 (1.10) ms, +16.21%, 0/11 and late 254 alpha
+  35.64 (0.68)→37.99 (1.34), +7.52%, 0/11. Same sizes. **Rejected**.
+- **PNG-465**, 06:02 UTC. Isolate a proven-opaque scorer for rows with 255 throughout both
+  rows, restoring default scoring on a single alpha mismatch. Equivalent sub=1, up=paeth=0,
+  average=128 for alpha, unrolled RGB. `p9.log` records 30.93 (0.40)→30.25 (0.42) ms, -3.03%,
+  9/11 and late 254 alpha 31.63 (1.56)→28.28 (0.93), -9.15%, 10/11. Same sizes.
+  **Inconclusive** pending simplification and wider tests.
+- **PNG-466**, 06:02 UTC. Nested RGB loop instead of unrolling the PNG-465 scorer. `p10.log`
+  records 33.73 (1.53)→35.20 (2.26) ms, +5.15%, 2/11 and late 254 alpha 33.11 (0.47)→31.87
+  (0.32), -3.74%, 9/11. Same sizes. **Rejected**.
+- **PNG-467**, 06:03 UTC. Inline closure for three channels in PNG-465. `p11.log` records
+  31.09 (1.13)→38.74 (1.07) ms, +24.99%, 0/11 and late 254 alpha 32.23 (1.63)→36.46 (2.15),
+  +13.05%, 0/11. Same sizes. **Rejected**.
+- **PNG-468**, 06:03 UTC. Skip alpha with a shared-loop branch. `p12.log` records 31.60
+  (0.96)→37.55 (0.87) ms, +17.36%, 0/11 and late 254 alpha 32.70 (0.56)→36.44 (1.34), +9.39%,
+  1/11. Same sizes. **Rejected**.
+- **PNG-469**, 06:04 UTC. Pack the four channel scores into one word to share the scorer
+  without a closure. `p13.log` records 32.76 (0.83)→34.50 (1.70) ms, +6.20%, 4/11 and late 254
+  alpha 32.77 (0.95)→32.44 (1.34), -0.00%, 6/11. Same sizes. **Rejected**.
+- **PNG-470**, 06:05 UTC. Use PNG-465's scorer, sample contiguous center neighbors for the
+  gate, preserve primary output when optional deflation fails, apply the cap to both outputs
+  at completion. `p14.log` records 30.95 (0.63)→28.34 (1.11) ms, -10.57%, 10/11 and late 254
+  alpha 31.43 (0.96)→29.00 (1.15), -9.41%, 11/11. Same sizes. 22 Node tests passed, including
+  WASM, EXIF, abort and hidden RGB. **Inconclusive** pending mitigation for mixed
+  gradient/noise inputs where integration comparisons found 2.49% extra cost.
+- **PNG-471**, 06:08 UTC. Resample fixed absolute row boundaries and check staged metadata
+  size before opening a secondary stream. `probe3.log` records 24/24 outputs decode exactly in
+  PNGJS, all five mixed cases have the original size, 15 independent gradients smaller and 128
+  focused Node tests and strict type checking passed. Another 66 cases across the eligibility
+  boundaries all decoded exactly in `smoke.log`. `../graphics-opaque-20261216/raw-j5.log`
+  records 21 pairs vs main, gradient 33.59 (0.68)→30.21 (1.69) ms, -10.33%, 19/21 and late
+  alpha 34.55 (1.37)→31.79 (0.95) ms, -7.31%, 16/21 and soft gradient 36.59 (0.89)→33.19
+  (1.57) ms, -8.50%, 19/21 and mixed 120.94 (3.65)→126.34 (3.80) ms, +2.92%, 3/21.
+  **Inconclusive** pending mixed mitigation.
+- **PNG-472**, 06:12 UTC. Keep fast scoring on opaque rows after detecting a shift to noisy
+  content and discarding RGB. In-memory test of j5 vs main with single-core affinity,
+  `raw-p16.log` records mixed 134.02 (2.84)→130.13 (6.48) ms, -0.68%, 6/11 and gradient 44.01
+  (6.86)→44.34 (6.89) ms, +9.49%, 3/11 and late 50.11 (0.67)→54.51 (2.36) ms, +9.15%, 3/11.
+  Same sizes. **Inconclusive** pending same-core control.
+- **PNG-473**, 06:13 UTC. Same-core control for PNG-472, unchanged PNG-471 vs main.
+  `raw-p15.log` records mixed 143.15 (6.57)→145.16 (8.66) ms, +1.46%, 4/11 and gradient 44.32
+  (2.76)→49.58 (5.07) ms, +13.19%, 4/11 and late 38.94 (5.46)→50.63 (7.55) ms, +15.01%, 3/11.
+  Same output sizes. **Inconclusive** due to single-core affinity and high timing dispersion,
+  with an indication that compressed alternatives cost more when JS and both zlib jobs are
+  pinned to one core.
+
+### Comparing builds on the same inputs
+
+- PNG-457a, 05:57, `p1-test`. Against main the first version took 720.90
+  (13.32) vs 732.93 (3.58) ms on the full downscale, −0.12% paired, 4/7 faster.
+  Median RSS was 131.86 vs 141.13 MiB. Transparent PNG took 28.83 (0.38) vs
+  30.19 (1.18) ms, +0.13% paired, 4/9 faster, with identical bytes. The raw
+  input overhead in PNG-457 ruled out this version.
+- PNG-467a, 06:04, `raw-j3`. The closure in PNG-467 cost 21.09% on the saved
+  gradient against main. Time rose from 33.50 (1.06) to 40.29 (0.39) ms,
+  0/13 faster. Reject.
+- PNG-470a/b, 06:05 and 06:07, `raw-p14` and `raw-p14-b`. Gradient time
+  fell 15.50% (11/13) and 12.23% (20/21). Mixed input was slower by 3.60%
+  (5/13) and 2.49% (3/21). The second run went from 123.77 (3.59) to 127.43
+  (3.59) ms for 50 smooth rows followed by noise. Both wrote 3,305,930 bytes.
+  Reject this version.
+- PNG-474, 06:13, `p16-test`. Retry PNG-472 with normal CPU scheduling. Time
+  on mixed input fell from 121.53 (4.86) to 117.29 (3.07) ms, −4.62% paired
+  (16/21). Gradient time fell from 33.26 (1.20) to 29.43 (1.53) ms, −10.74%
+  (19/21). Last-pixel transparency was 7.38% faster (15/21). Retain for
+  validation. After the smooth region ends, keep checking opacity while
+  scoring rows, and stop the RGB stream. Any change to alpha restores the
+  general row filter.
+
+### Combined measurements
+
+JPEG-535 and PNG-475, 06:14, `targets`. The repository worker alternates
+main and the combined build in fresh processes at the same path. Each worker
+uses one warmup, unless indicated. Each engine has an exact file hash from
+a separate correctness pass. The stock hillclimb comparison requires the same
+file hash across revisions, so the two changed files use these separate
+comparisons. All quality references available in the first pair matched main.
+Every changed JPEG also matched quantized coefficients, quantization tables,
+sampling factors and restart interval. The original PureJsImage decoder and
+Sharp agreed with their respective baseline pixels. PNG comparisons also
+used pngjs with hidden RGB and checked ancillary chunks.
+
+JPEG-536 and PNG-476, 06:16 and 06:19. Ten warm neighbors (`neighbors`)
+and two cold controls (`cold`). A three-run ImageScript 4.4.1 sample
+accompanied each warm workload. The table reports median ms (MAD) and
+median within-pair time changes. Peak RSS is the median of the measured
+intervals. Cold runs have no warmup.
+
+| Workflow | Warmups | Pairs | Main ms | Local ms | ImageScript ms | Paired time | Faster | Peak RSS MiB main / local | Bytes main / local / IS | Δ file |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| png-to-jpeg | 1 | 21 | 17.42 (0.45) | 14.18 (0.35) | 41.58 | -16.87% | 19/21 | 88.55 / 88.62 | 20129 / 15694 / 15707 | -22.03% |
+| stress-100mp-downscale | 1 | 15 | 736.09 (13.43) | 731.07 (16.07) | 928.83 | -0.28% | 8/15 | 137.78 / 136.66 | 22209 / 19165 / 17683 | -13.71% |
+| jpeg-resize-1200 | 1 | 7 | 468.95 (16.23) | 447.8 (5.24) | 499.08 | -1.56% | 6/7 | 106.92 / 106.4 | 338973 / 338973 / 297484 | 0% |
+| jpeg-progressive-resize-1200 | 1 | 7 | 530.43 (3.59) | 528.22 (5.04) | 582.94 | -0.02% | 4/7 | 137.91 / 138.43 | 339283 / 339283 / 297710 | 0% |
+| northstar-photo-pipeline | 1 | 5 | 1109.88 (14.34) | 1109.33 (7.5) | 1216.28 | -0.05% | 3/5 | 117.4 / 117.82 | 186059 / 186059 / 170333 | 0% |
+| jpeg-crop-resize | 1 | 7 | 422.34 (4.62) | 425.19 (3.56) | 1032.65 | 1.79% | 3/7 | 116.81 / 117.91 | 55513 / 55513 / 49842 | 0% |
+| auto-orient-6 | 1 | 5 | 108.19 (1.73) | 111.29 (3.8) | 153.58 | 0.52% | 2/5 | 104.3 / 102.76 | 395981 / 395981 / 390232 | 0% |
+| lambda-twilio-mms-jpeg-1024 | 1 | 7 | 426.91 (7.49) | 426.33 (9.62) | 450.1 | 0.56% | 3/7 | 105.59 / 106.86 | 242817 / 242817 / 212285 | 0% |
+| tiff-large-resize-jpeg | 1 | 7 | 60.85 (0.25) | 61.25 (0.23) | 190.01 | 0.29% | 1/7 | 125.21 / 125.19 | 68298 / 68298 / 54392 | 0% |
+| jpeg-to-png | 1 | 7 | 117.97 (2.19) | 119.25 (6.55) | 322.92 | 4.61% | 3/7 | 105.95 / 106.22 | 1702021 / 1702021 / 1669397 | 0% |
+| png-alpha-resize | 1 | 9 | 29.67 (0.61) | 29.41 (0.83) | 36.47 | 0.14% | 4/9 | 95.38 / 95.74 | 17917 / 17917 / 9928 | 0% |
+| png-resize-1000 | 1 | 7 | 229.84 (7.78) | 224.33 (4.1) | 464.86 | -1.43% | 4/7 | 119.3 / 119.93 | 43059 / 43059 / 87080 | 0% |
+| png-to-jpeg | 0 | 9 | 51.36 (1.69) | 50.46 (1.3) | – | -1.08% | 6/9 | 91.02 / 91.29 | 20129 / 15694 / – | -22.03% |
+| stress-100mp-downscale | 0 | 5 | 772.04 (13.99) | 791.42 (14.69) | – | 2% | 2/5 | 135.28 / 136.98 | 22209 / 19165 / – | -13.71% |
+
+The ten neighbor files matched main byte for byte. The seven JPEG-to-PNG
+pairs varied enough to warrant more trials. Logo speed and both target
+file sizes improved. Downscale time was neutral. Cold intervals are short
+and noisy. Do not infer cold-start gains from them.
+
+- JPEG-537 and PNG-477 (06:19 to 06:21, `raw-final`, `raw-final-b`,
+  `raw-final-c`, `pinned`). The raw logo improved from 13.26 (0.79) to
+  10.07 (0.35) ms, −25.25%, 21/21. Random JPEG input measured −2.14%
+  (15/21), smooth +0.29% (10/21). The gradient took 35.97 (1.14) vs
+  32.83 (1.28) ms, −9.21%, 17/21. The late-alpha case improved 9.65%
+  and the softer gradient improved 8.74%. Mixed input produced two PNG
+  lengths 12 bytes apart. Discard the incomplete timing. The IDAT data
+  and pixels matched. With `taskset -c 2`, gradient time rose 16.90%
+  (49.31 (2.87) to 55.00 (7.28) ms, 7/21). A single CPU also showed
+  +13.71% with late alpha. The scatter was high, but three single-CPU
+  trials all favored the original. Reject running the second stream on
+  a single CPU.
+- PNG-478 (06:23, `p17`). Require more than one available CPU. Test
+  asynchronous abort without awaiting cleanup. Two of 405 edge checks
+  still added one 12-byte IDAT header when the gradient turned into noise
+  on row 32. The compressed payload did not change. Restore awaited cleanup.
+- PNG-479 (06:23, `p18`). Sample at the start of every 32-row group instead
+  of the end. Stop the alternative sooner when the content changes at the
+  group boundary. Keep the CPU guard. On the 405 edge cases 76 files
+  shrank, none grew and all decoded pixels matched. Size and opacity are
+  checked independently. The encoder never drops alpha based on a sample.
+
+### Final build and controls
+
+JPEG-538 and PNG-480, 06:24, `confirmed`. Compare the two targets and repeat
+the noisiest conversion and the TIFF control after PNG-479. JPEG-534 with
+the shorter AC codes is **material** on the logo. PNG-479 saves bytes with
+neutral downscale time. JPEG-to-PNG was faster in 10/21 pairs. The medians
+differ by 0.53 ms. The TIFF samples also split. No timing claim for either.
+
+| Workflow | Warmups | Pairs | Main ms | Local ms | ImageScript ms | Paired time | Faster | Peak RSS MiB main / local | Bytes main / local / IS | Δ file |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| png-to-jpeg | 1 | 21 | 18.94 (0.75) | 16.09 (0.78) | – | -16.25% | 21/21 | 88.38 / 88.75 | 20129 / 15694 / – | -22.03% |
+| stress-100mp-downscale | 1 | 15 | 785.07 (11.44) | 779.43 (21.44) | – | -0.95% | 9/15 | 142.73 / 138.79 | 22209 / 19165 / – | -13.71% |
+| jpeg-to-png | 1 | 21 | 129.26 (5.38) | 129.79 (3.44) | – | 2.27% | 10/21 | 106.29 / 105.73 | 1702021 / 1702021 / – | 0% |
+| tiff-large-resize-jpeg | 1 | 9 | 65.88 (3.22) | 64.88 (1.25) | – | -4.95% | 5/9 | 124.58 / 124.99 | 68298 / 68298 / – | 0% |
+
+- PNG-481, 06:26, `raw-pinned` and `raw-normal`. With one CPU reported,
+  the encoder now writes the original bytes. The 21-pair raw time was very
+  noisy on CPU 2. Gradient 39.63 (6.72) to 37.96 (5.01) ms, −1.33%,
+  11/21. Late transparency 33.32 (0.88) to 35.29 (2.63) ms, +5.92%,
+  8/21. Paired MAD was 25.76 and 30.72 percentage points. **Inconclusive**.
+  On the normal scheduler gradient time went from 36.72 (1.81) to 32.41
+  (1.59) ms, −10.94%, 17/21. Late alpha improved by 6.45% (16/21) and
+  soft colors by 5.87% (18/21).
+- PNG-482, 06:26. The stock seven-pair `npm run bench:hillclimb` control
+  on `png-alpha-resize` against `b3c2f5c8` returned **neutral**. Median
+  32.63 (0.88) to 33.20 (1.04) ms, +1.77% on the medians, +5.46% paired,
+  2/7 faster. Peak RSS −0.10%. Identical correctness signatures, operation,
+  fixture, environment and protected metrics. See
+  `../2026-12-16T06-26-10-451Z/comparison.json`. Repeat with more samples.
+- PNG-483, 06:26, `chunks-p18.json`. On 26 large mixed-content encodes
+  per revision, the compressed data and pixels were identical. Six local
+  PNGs used one fewer IDAT chunk and saved 12 bytes. The other 20 matched
+  main's chunk count. Treat the file hash on this stress case as variable.
+  All measured repository workflows had a stable file hash per build.
+- PNG-484, 06:32, `raw-pinned-b`. Alternate 21 pairs, averaging five raw
+  encodes per observation on CPU 2. The original file hashes matched on
+  every encode. Gradient time was 38.58 (1.80) vs 38.34 (1.58) ms, −0.40%
+  paired (11/21) and late alpha was 38.12 (1.17) vs 37.54 (1.55) ms,
+  −1.12% (13/21). **Neutral**. Retain the one-CPU guard.
+- PNG-485, 06:33, `extra`. Repeat the 12 MP PNG resize after PNG-479.
+  249.39 (6.08) vs 258.04 (7.15) ms, +2.09% paired (4/9), 124.40 vs
+  119.82 MiB peak RSS. Both wrote the same 43,059 bytes. The earlier
+  seven pairs went the other way. **Neutral**.
+- PNG-486, 06:33. Repeat PNG-482 with `--trials 21` on the final source.
+  31.42 (1.01) vs 31.80 (0.75) ms, +1.23% on medians and +0.39% paired
+  (9/21). Peak RSS +0.13%. All correctness and protected metrics matched.
+  **Neutral**. See `../2026-12-16T06-33-22-943Z/comparison.json`.
+
+### Quality, size and compatibility
+
+The final capture in `p18-outputs.json` reproduced both smaller files
+and ten unchanged ones. Logo quality stayed at 40.38 dB and the gradient
+at 57.84 dB against the independent reference. In `holdout-p18.json`,
+five of 55 JPEGs and one of 55 PNGs got smaller. None grew. An additional
+684 JPEG and 405 PNG cases varied row grouping, dimensions, colors,
+opacity, restart markers and quality. All decoded pixels matched.
+
+The Imazen runs matched 254 JPEG and 176 PNG baseline outcomes, including
+the expected rejections. All 30 new Node tests passed, including two
+that compare palette and RGB output on opaque gradients. Across Chromium,
+Firefox and WebKit 60 focused cases passed. The three optional captures
+were skipped. The common web bundle grew by 5,458 minified bytes (2,006
+gzip). Only the JPEG XL website tools needed a higher limit. Their
+1,202,886 bytes fit a 1,205,000-byte budget, up from 1,200,000.
