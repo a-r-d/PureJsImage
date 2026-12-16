@@ -468,6 +468,8 @@
         "tests/jpegxl-global-modular.test.ts",
         "tests/jpegxl-transform-gaps.test.ts",
         "tests/jpegxl-inspection-support.test.ts",
+        "browser-tests/jpegxl-inspection.pw.ts",
+        "tests/jpegxl-multipliers.test.ts",
         "browser-tests/jpegxl-transform-gaps.pw.ts",
         "tests/jpegxl-grouped-alpha.test.ts",
         "browser-tests/jpegxl-grouped-alpha.pw.ts",

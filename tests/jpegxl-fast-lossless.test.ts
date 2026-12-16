@@ -28,11 +28,13 @@ describe('JPEG XL effort-1 channel models', () => {
     },
   )
   it.each([8, 16] as const)(
-    'keeps %i-bit RGB exact under constant opaque and transparent alpha',
+    'keeps %i-bit RGB exact under constant alpha and a final outlier in one group',
     async (depth) => {
       const result = await verifyFastLosslessChannels(depth)
       expect(result.alphaResults).toHaveLength(3)
       expect(result.reference.samples).toBe(1025 * 41 * 3 * (depth / 8))
+      // The prefix and ANS trials retain the original winning stream.
+      expect(result.mixed.checksum).toBe(depth === 8 ? 1506302279 : 1925502620)
     },
   )
   it.each(['gray8', 'gray16'] as const)(

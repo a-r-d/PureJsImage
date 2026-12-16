@@ -1,5 +1,4 @@
 import type { AbortOptions } from '../abort.ts'
-import type { ImageMetadata } from '../codec.ts'
 import type { PixelRenderingIntent } from '../color.ts'
 import type { ImageLimitOptions } from '../limits.ts'
 import { resolveLimits } from '../limits.ts'
@@ -11,7 +10,15 @@ import {
   type JpegXlCodestreamSegment,
   JpegXlCodestreamSource,
 } from './jpegxl-container.ts'
-import { jpegXlXybOutputIsLinear, readJpegXlSourceInspectionMetadata } from './jpegxl-decode.ts'
+import {
+  type JpegXlAnimationHeader,
+  type JpegXlExtraChannel,
+  type JpegXlFrameStructure,
+  jpegXlDecodedPixelFormat,
+  jpegXlHasNativeModularColor,
+  jpegXlXybOutputIsLinear,
+  readJpegXlSourceInspectionMetadata,
+} from './jpegxl-decode.ts'
 import { invalidJpegXlInput } from './jpegxl-errors.ts'
 import { parseJpegXlJpegReconstructionHeader } from './jpegxl-jpeg-reconstruction.ts'
 import type { JpegXlLimitOptions } from './jpegxl-limits.ts'
@@ -24,6 +31,7 @@ export interface InspectJpegXlOptions extends AbortOptions {
 export interface JpegXlResourceEstimates {
   readonly codestreamBytes: number
   readonly metadataBytes: number
+  /** Packed bytes for one frame in expectedPixelFormat, excluding decoder working storage. */
   readonly nativeSampleBytes: number
 }
 
@@ -44,6 +52,8 @@ export interface JpegXlInspection {
   readonly exponentBits: number
   readonly colorChannels: 1 | 3
   readonly extraChannels: number
+  /** In codestream order, including any alpha channels. */
+  readonly extraChannelInfo: readonly JpegXlExtraChannel[]
   readonly alpha: 'none' | 'straight' | 'premultiplied'
   readonly alphaChannels: number
   readonly encodedColor: string
@@ -59,7 +69,9 @@ export interface JpegXlInspection {
   readonly icc: Readonly<{ readonly present: boolean; readonly decodedBytes: number | undefined }>
   readonly encoding: 'modular' | 'vardct'
   readonly imageKind: 'static' | 'animation'
+  readonly animation: JpegXlAnimationHeader | undefined
   readonly preview: boolean
+  readonly previewSize: Readonly<{ width: number; height: number }> | undefined
   readonly frameCount: number
   readonly level: 5 | 10 | undefined
   readonly progressivePasses: number
@@ -68,8 +80,11 @@ export interface JpegXlInspection {
   readonly expectedPixelFormat:
     | 'gray8'
     | 'gray16'
+    | 'gray32'
+    | 'grayf32'
     | 'rgb8'
     | 'rgb16'
+    | 'rgb32'
     | 'rgba8'
     | 'rgba16'
     | 'rgbf32'
@@ -78,11 +93,32 @@ export interface JpegXlInspection {
   readonly unsupportedFeatures: readonly string[]
 }
 
-const expectedPixelFormat = (metadata: ImageMetadata): JpegXlInspection['expectedPixelFormat'] => {
-  const highDepth = Math.max(metadata.bitDepth ?? 8, ...(metadata.channelBitDepths ?? [])) > 8
-  if (!metadata.hasAlpha && metadata.components === 1) return highDepth ? 'gray16' : 'gray8'
-  if (!metadata.hasAlpha) return highDepth ? 'rgb16' : 'rgb8'
-  return highDepth ? 'rgba16' : 'rgba8'
+const expectedPixelFormat = (
+  frame: Readonly<JpegXlFrameStructure>,
+  black: JpegXlExtraChannel | undefined,
+): JpegXlInspection['expectedPixelFormat'] => {
+  const alpha = frame.alphaBitDepth !== undefined
+  const gray = frame.colorChannels === 1
+  const depth = Math.max(frame.bitDepth, frame.alphaBitDepth ?? 0)
+  if (black) {
+    const high = Math.max(depth, black.bitDepth.bits) > 8
+    if (alpha) return high ? 'rgba16' : 'rgba8'
+    return high ? 'rgb16' : 'rgb8'
+  }
+  const floatColor = frame.sampleFormat === 'floating-point'
+  const floatAlpha =
+    frame.selectedAlphaChannel !== undefined &&
+    frame.extraChannels[frame.selectedAlphaChannel]?.bitDepth.sampleFormat === 'floating-point'
+  if (frame.encoding === 'modular' && !floatColor && (depth > 16 || floatAlpha)) {
+    // Integer color with a profile defaults to 16-bit sRGB conversion.
+    if (frame.iccProfile) return alpha ? 'rgba16' : gray ? 'gray16' : 'rgb16'
+    return alpha ? 'rgbaf32' : gray ? 'gray32' : 'rgb32'
+  }
+  if (floatColor || floatAlpha) {
+    if (alpha) return 'rgbaf32'
+    return gray && !jpegXlXybOutputIsLinear(frame) ? 'grayf32' : 'rgbf32'
+  }
+  return jpegXlDecodedPixelFormat(frame)
 }
 
 export const inspectJpegXl = async (
@@ -105,11 +141,12 @@ export const inspectJpegXl = async (
   const frame = header.frame
   const colorChannels = frame.colorChannels
   const metadataBytes = structure.metadataBoxes.reduce((sum, box) => sum + box.payloadBytes, 0)
-  const outputPixelFormat = jpegXlXybOutputIsLinear(header.frame)
-    ? metadata.hasAlpha
-      ? 'rgbaf32'
-      : 'rgbf32'
-    : expectedPixelFormat(metadata)
+  const native = jpegXlHasNativeModularColor(frame)
+  const black =
+    native && frame.iccProfile && colorChannels === 3
+      ? frame.extraChannels.find((channel) => channel.type === 4)
+      : undefined
+  const outputPixelFormat = expectedPixelFormat(frame, black)
   const nativeSampleBytes = metadata.width * metadata.height * pixelBytesPerPixel(outputPixelFormat)
   const reconstructionBox = structure.metadataBoxes.find(({ type }) => type === 'jbrd')
   if (reconstructionBox) {
@@ -158,6 +195,7 @@ export const inspectJpegXl = async (
     exponentBits: frame.exponentBits,
     colorChannels,
     extraChannels: frame.extraChannels.length,
+    extraChannelInfo: frame.extraChannels,
     alpha: metadata.hasAlpha ? (frame.alphaAssociated ? 'premultiplied' : 'straight') : 'none',
     alphaChannels: frame.extraChannels.filter(({ type }) => type === 0).length,
     encodedColor: metadata.colorSpace ?? 'unspecified',
@@ -171,7 +209,9 @@ export const inspectJpegXl = async (
     }),
     encoding: header.encoding,
     imageKind: frame.animation === undefined ? 'static' : 'animation',
+    animation: frame.animation,
     preview: frame.previewSize !== undefined,
+    previewSize: frame.previewSize,
     frameCount: metadata.frames ?? 1,
     level: structure.level,
     progressivePasses: header.progressivePasses,
@@ -186,18 +226,21 @@ export const inspectJpegXl = async (
       nativeSampleBytes,
     }),
     unsupportedFeatures: Object.freeze([
-      ...(frame.sampleFormat === 'floating-point' ||
-      frame.extraChannels.some((channel) => channel.bitDepth.sampleFormat === 'floating-point')
+      ...(!native &&
+      frame.encoding === 'modular' &&
+      (frame.sampleFormat === 'floating-point' ||
+        frame.extraChannels.some((channel) => channel.bitDepth.sampleFormat === 'floating-point'))
         ? ['floating-point pixels require native channel extraction']
         : []),
-      ...((frame.bitDepth > 16 && frame.sampleFormat === 'unsigned-integer') ||
-      frame.extraChannels.some(
-        (channel) =>
-          channel.bitDepth.bits > 16 && channel.bitDepth.sampleFormat === 'unsigned-integer',
-      )
+      ...(!native &&
+      ((frame.bitDepth > 16 && frame.sampleFormat === 'unsigned-integer') ||
+        frame.extraChannels.some(
+          (channel) =>
+            channel.bitDepth.bits > 16 && channel.bitDepth.sampleFormat === 'unsigned-integer',
+        ))
         ? ['integer pixels above 16 bits require native channel extraction']
         : []),
-      ...(frame.extraChannels.some((channel) => channel.type !== 0)
+      ...(frame.extraChannels.some((channel) => channel.type !== 0 && channel !== black)
         ? ['non-alpha extra channels require native channel extraction']
         : []),
       ...(reconstructionBox ? [] : ['exact JPEG reconstruction']),

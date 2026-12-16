@@ -25,6 +25,33 @@ their global tables and intersecting group bands. Global Squeeze and other
 spatial dependencies use compact full-frame channel planes; `explainImage()`
 reports that fallback. Other transform combinations still need qualification.
 
+## Check the header before decoding
+
+In the unreleased version, `inspectJpegXl()` reports animation timing,
+embedded preview dimensions and extra channels without decoding the pixels.
+For example, run this from the repository root in Node.js after building the package.
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { inspectJpegXl } from 'purejsimage/jpegxl'
+
+const bytes = await readFile('tests/fixtures/jpegxl/m6-preview/embedded-preview.jxl')
+const info = await inspectJpegXl(bytes)
+console.log(info.previewSize) // { width: 333, height: 77 }
+console.log(info.expectedPixelFormat, info.resourceEstimates.nativeSampleBytes)
+```
+
+`animation` gives the tick rate, loop count and timecode flag. A still image
+has no animation header. `previewSize` is undefined when there is no embedded
+preview. `extraChannelInfo` lists channels in file order, including their
+names, bit depths and resolution shifts.
+
+`nativeSampleBytes` estimates the packed size of one frame in the default
+output format. A Float32 grayscale frame needs four bytes per pixel. The
+estimate excludes decoder scratch space and reference frames. Color conversion
+or channel selection can change the output format. Decoding still checks
+whether the file's profile, channels and frame layout are supported.
+
 ## Native precision and color
 
 The decoder separates the source description from emitted pixels. For example,

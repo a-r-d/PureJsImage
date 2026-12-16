@@ -151,6 +151,21 @@ describe('JPEG XL entropy decoding', () => {
       }
     }
   })
+  it('round-trips prefix tokens at the literal boundary and every larger bit width', () => {
+    const values = [255]
+    const frequencies = new Uint32Array(280)
+    frequencies[255] = 1
+    for (let bits = 8; bits <= 31; bits++) {
+      values.push(2 ** bits, 2 ** (bits + 1) - 1)
+      frequencies[248 + bits] = 2
+    }
+    const writer = new JpegXlBitWriter()
+    const encoding = writePrefixCode(writer, 1, frequencies)
+    for (const value of values) writeHybridUint(writer, value, encoding)
+    const reader = new JpegXlBitReader(writer.finish())
+    const symbols = new JpegXlEntropySymbolReader(readJpegXlEntropyCode(reader, 1))
+    for (const value of values) expect(symbols.readHybridUint(0, reader)).toBe(value)
+  })
   it('keeps skewed prefix models bounded without making frequent symbols nine bits', () => {
     const frequencies = new Uint32Array(32)
     for (let symbol = 0; symbol < frequencies.length; symbol++)
@@ -218,7 +233,7 @@ describe('JPEG XL entropy decoding', () => {
     ]
     const contextMap = Uint8Array.from([1, 0, 2, 1])
     const values = Uint32Array.from({ length: 1024 }, (_, index) =>
-      index % 7 === 0 ? 262143 : index % 5 === 0 ? 0 : (index * 37) & 65535,
+      index % 7 === 0 ? 0xf_ffff : index % 5 === 0 ? 0 : (index * 37) & 65535,
     )
     const contexts = Uint16Array.from(values, (_, index) => index & 3)
     const frequencies = configs.map(() => new Uint32Array(256))

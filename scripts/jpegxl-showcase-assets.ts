@@ -220,7 +220,8 @@ export async function buildJpegXlShowcase(directory: string): Promise<void> {
     },
     outdir: join(directory, 'assets'),
     entryNames: '[name]',
-    chunkNames: 'jpegxl-shared-[hash]',
+    // Keep the prefix short. Each shared import repeats the filename.
+    chunkNames: 'jpegxl-[hash]',
     format: 'esm',
     platform: 'browser',
     target: ['es2022'],

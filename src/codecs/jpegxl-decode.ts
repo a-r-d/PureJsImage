@@ -1228,7 +1228,8 @@ export type JpegXlModularNode = JpegXlModularLeaf | JpegXlModularBranch
 type ModularLeaf = JpegXlModularLeaf
 type ModularNode = JpegXlModularNode
 
-const unpackSigned = (packed: number): number => (packed % 2 === 0 ? packed / 2 : -(packed + 1) / 2)
+// Hybrid integers are unsigned 32-bit values. The low bit encodes the sign.
+const unpackSigned = (packed: number): number => (packed >>> 1) ^ -(packed & 1)
 
 const readTree = (
   reader: JpegXlBitReader,
@@ -1378,7 +1379,6 @@ interface ModularProgram {
   readonly residualBitPosition: number
   readonly pixelCode: JpegXlEntropyCode
   readonly weightedPredictor: WeightedPredictorParameters
-  readonly usesWeightedPrediction: boolean
   readonly channelLayouts: readonly ModularChannelLayout[]
   readonly transforms: readonly ModularTransform[]
   readonly inverseTransformBytes?: bigint
@@ -1685,16 +1685,6 @@ const readJpegXlModularProgram = (
   if (!tree) throw invalidJpegXlInput('Modular tree is missing')
   const pixelCode = useGlobalTree ? globalPixelCode : readJpegXlEntropyCode(reader, tree.leaves)
   if (!pixelCode) throw invalidJpegXlInput('Modular entropy code is missing')
-  for (const node of tree.nodes) {
-    if (node.kind === 'leaf' && node.predictor > 13) {
-      throw unsupportedOperation(`JPEG XL Modular predictor ${node.predictor} is not supported`)
-    }
-  }
-  const usesWeightedPrediction = tree.nodes.some(
-    (node) =>
-      (node.kind === 'leaf' && node.predictor === 6) ||
-      (node.kind === 'branch' && node.property === 15),
-  )
   return Object.freeze({
     frameFeatures,
     ...(globalTree && globalPixelCode
@@ -1706,7 +1696,6 @@ const readJpegXlModularProgram = (
     residualBitPosition: reader.bitPosition,
     pixelCode,
     weightedPredictor,
-    usesWeightedPrediction,
     channelLayouts: Object.freeze(channelLayouts.map((layout) => Object.freeze(layout))),
     transforms: Object.freeze(transforms),
     inverseTransformBytes,
@@ -1785,18 +1774,12 @@ const readStandaloneModularProgram = (
   if (!tree) throw invalidJpegXlInput('standalone Modular tree is missing')
   const pixelCode =
     useGlobalTree && globalCode ? globalCode.pixelCode : readJpegXlEntropyCode(reader, tree.leaves)
-  const usesWeightedPrediction = tree.nodes.some(
-    (node) =>
-      (node.kind === 'leaf' && node.predictor === 6) ||
-      (node.kind === 'branch' && node.property === 15),
-  )
   const program = Object.freeze({
     nodes: tree.nodes,
     section,
     residualBitPosition: reader.bitPosition,
     pixelCode,
     weightedPredictor,
-    usesWeightedPrediction,
     channelLayouts: Object.freeze(channelLayouts.map((layout) => Object.freeze(layout))),
     transforms,
     metaChannelCount,
@@ -2142,16 +2125,6 @@ const readModularGroup = (
   const pixelCode = useGlobalTree
     ? foundation.globalProgram.pixelCode
     : readJpegXlEntropyCode(reader, (tree.length + 1) >> 1)
-  for (const node of tree) {
-    if (node.kind === 'leaf' && node.predictor > 13) {
-      throw unsupportedOperation(`JPEG XL Modular predictor ${node.predictor} is not supported`)
-    }
-  }
-  const usesWeightedPrediction = tree.some(
-    (node) =>
-      (node.kind === 'leaf' && node.predictor === 6) ||
-      (node.kind === 'branch' && node.property === 15),
-  )
   return Object.freeze({
     x,
     y,
@@ -2166,7 +2139,6 @@ const readModularGroup = (
       residualBitPosition: reader.bitPosition,
       pixelCode,
       weightedPredictor,
-      usesWeightedPrediction,
       channelLayouts: Object.freeze(channelLayouts.map((layout) => Object.freeze(layout))),
       transforms: Object.freeze(
         implicit ? [...foundation.globalProgram.transforms, ...transforms] : transforms,
@@ -2536,10 +2508,16 @@ const modularPrediction = (
   }
 }
 
+const reconstructSample = (leaf: ModularLeaf, predicted: number, residual: number): number => {
+  const sample = predicted + leaf.offset + residual * leaf.multiplier
+  if (!Number.isSafeInteger(sample))
+    throw invalidJpegXlInput('Modular sample is outside the signed 32-bit range')
+  // Integer Modular predictions wrap to signed 32 bits.
+  return sample | 0
+}
+
 const setModularProperties = (
   properties: Int32Array,
-  channel: number,
-  group: number,
   x: number,
   y: number,
   previousGradient: number,
@@ -2551,8 +2529,6 @@ const setModularProperties = (
   leftLeft: number,
 ): number => {
   const gradient = left + top - topLeft
-  properties[0] = channel
-  properties[1] = group
   properties[2] = y
   properties[3] = x
   properties[4] = Math.abs(top)
@@ -2632,15 +2608,25 @@ function* decodeModularPlaneSteps(
   ) {
     throw invalidJpegXlInput('empty Modular residual ANS state is invalid')
   }
-  const propertyCount = program.nodes.reduce(
-    (maximum, node) => (node.kind === 'branch' ? Math.max(maximum, node.property + 1) : maximum),
-    16,
-  )
+  let propertyCount = 16
+  let usesWeightedPrediction = false
+  // A tree testing only channel and group selects a single leaf for the plane.
+  let fixedPerChannel = true
+  for (const node of program.nodes) {
+    if (node.kind === 'branch') {
+      propertyCount = Math.max(propertyCount, node.property + 1)
+      if (node.property > 1) fixedPerChannel = false
+      if (node.property === 15) usesWeightedPrediction = true
+    } else if (node.predictor === 6) usesWeightedPrediction = true
+  }
   const properties = new Int32Array(propertyCount)
+  properties[1] = program.groupId
   for (let channel = firstChannel; channel < program.channelLayouts.length; channel += 1) {
     const layout = program.channelLayouts[channel]
     if (!layout) throw invalidJpegXlInput('channel layout is missing')
-    const weightedPredictor = program.usesWeightedPrediction
+    properties[0] = channel - firstChannel
+    const singleLeaf = fixedPerChannel ? treeLeaf(program.nodes, properties) : undefined
+    const weightedPredictor = (singleLeaf ? singleLeaf.predictor === 6 : usesWeightedPrediction)
       ? new JpegXlWeightedPredictor(layout.width, program.weightedPredictor)
       : undefined
     const plane = planes[channel]
@@ -2669,6 +2655,18 @@ function* decodeModularPlaneSteps(
       let previousGradient = 0
       const row = y * layout.width
       const previous = row - layout.width
+      // The clamped gradient needs only the left, top, and top-left samples.
+      if (singleLeaf?.predictor === 5) {
+        let left = y > 0 ? (plane[previous] ?? 0) : 0
+        for (let x = 0; x < layout.width; x++) {
+          const top = y > 0 ? (plane[previous + x] ?? 0) : left
+          const topLeft = x > 0 && y > 0 ? (plane[previous + x - 1] ?? 0) : left
+          const residual = unpackSigned(symbols.readHybridUint(singleLeaf.context, reader))
+          left = reconstructSample(singleLeaf, clampedGradient(left, top, topLeft), residual)
+          plane[row + x] = left
+        }
+        continue
+      }
       const beforePrevious = previous - layout.width
       for (let x = 0; x < layout.width; x += 1) {
         const left = x > 0 ? (plane[row + x - 1] ?? 0) : y > 0 ? (plane[previous + x] ?? 0) : 0
@@ -2681,8 +2679,6 @@ function* decodeModularPlaneSteps(
         const leftLeft = x > 1 ? (plane[row + x - 2] ?? 0) : left
         previousGradient = setModularProperties(
           properties,
-          channel - firstChannel,
-          program.groupId,
           x,
           y,
           previousGradient,
@@ -2719,27 +2715,20 @@ function* decodeModularPlaneSteps(
           properties[property + 2] = Math.abs(residual)
           properties[property + 3] = residual
         }
-        const leaf = treeLeaf(program.nodes, properties)
+        const leaf = singleLeaf ?? treeLeaf(program.nodes, properties)
         const residual = unpackSigned(symbols.readHybridUint(leaf.context, reader))
-        const reconstructedWide =
-          modularPrediction(
-            leaf.predictor,
-            left,
-            top,
-            topTop,
-            topLeft,
-            topRight,
-            topRightRight,
-            leftLeft,
-            weightedPrediction,
-          ) +
-          leaf.offset +
-          residual * leaf.multiplier
-        if (!Number.isSafeInteger(reconstructedWide)) {
-          throw invalidJpegXlInput('Modular sample is outside the signed 32-bit range')
-        }
-        const unsigned = ((reconstructedWide % 2 ** 32) + 2 ** 32) % 2 ** 32
-        const reconstructed = unsigned >= 2 ** 31 ? unsigned - 2 ** 32 : unsigned
+        const predicted = modularPrediction(
+          leaf.predictor,
+          left,
+          top,
+          topTop,
+          topLeft,
+          topRight,
+          topRightRight,
+          leftLeft,
+          weightedPrediction,
+        )
+        const reconstructed = reconstructSample(leaf, predicted, residual)
         plane[row + x] = reconstructed
         weightedPredictor?.update(reconstructed, x, y)
       }
@@ -4512,6 +4501,14 @@ export interface JpegXlDecodedDescription {
   readonly decoder: ImageDecoder
   readonly fullFrameFallback?: true
 }
+
+export const jpegXlHasNativeModularColor = (frame: Readonly<JpegXlFrameStructure>): boolean =>
+  frame.encoding === 'modular' &&
+  frame.colorTransform === 'none' &&
+  frame.upsampling === 1 &&
+  (frame.frameFlags & 19) === 0 &&
+  !frame.gaborish &&
+  frame.epfIterations === 0
 
 export const jpegXlXybOutputIsLinear = (header: Readonly<JpegXlFrameStructure>): boolean =>
   header.colorTransform === 'xyb' &&
