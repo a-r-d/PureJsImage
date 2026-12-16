@@ -52,7 +52,9 @@ PUREJSIMAGE_CAPTURE_JXL=1 npx playwright test browser-tests/jpegxl-showcase.pw.t
 node scripts/jpegxl-showcase-previews.ts
 ```
 
-The separate JPEG XL split build is 885,214 raw JavaScript bytes under a 1,200,000-byte tool-only envelope. This replaces the old isolated static/progressive bundle snapshots with one shared inventory covering native, sequence and session APIs. The inventory is emitted as `/assets/jpegxl-tool-build.json`. No npm entry or unrelated site-tool budget was increased. The build rejects third-party implementation imports in the JPEG XL tool graph.
+At the September handoff, the JPEG XL tools used 885,214 of their 1,200,000 JavaScript bytes. The split build covers the native, sequence and session APIs. It records the total and each file's size in `/assets/jpegxl-tool-build.json` and rejects third-party implementation imports.
+
+On December 16 the shared tool budget rose to 1,205,000 bytes to include the workbench's updated JPEG and PNG encoders. The npm entry point budgets stayed the same.
 
 ## Validation
 
