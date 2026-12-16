@@ -1377,6 +1377,24 @@ const wasmJpegEncode = async (): Promise<BrowserWorkflowResult> => {
       throw new Error(`Scalar WASM JPEG output differs at byte ${offset}`)
     }
   }
+  const layout = { width: 160, height: 75, format: 'rgba8' } as const
+  const graphic = new Uint8Array(layout.width * layout.height * 4)
+  for (let y = 48; y < layout.height; y++) {
+    for (let x = 32; x < 128; x++) graphic[(y * layout.width + x) * 4 + 3] = 255
+  }
+  const [plain, ...variants] = await Promise.all(
+    [images, scalarImages, selectedImages].map((library) =>
+      library.fromRaw(graphic, layout).jpeg(options).toUint8Array(),
+    ),
+  )
+  if (
+    !plain ||
+    variants.some(
+      (bytes) => bytes.length !== plain.length || bytes.some((value, i) => value !== plain[i]),
+    )
+  ) {
+    throw new Error('WASM JPEG graphics with a blank margin differ from TypeScript')
+  }
   const sizeDifference = Math.abs(selected.byteLength - reference.byteLength) / reference.byteLength
   if (sizeDifference > 0.01) {
     throw new Error(`SIMD WASM JPEG output size differs by ${(sizeDifference * 100).toFixed(2)}%`)
