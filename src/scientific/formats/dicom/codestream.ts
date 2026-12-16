@@ -1,4 +1,5 @@
-import { jpegCodec, inspectJpegCodestream } from '../../../codecs/jpeg.ts'
+import { inspectJpegCodestream } from '../../../codecs/jpeg-codestream.ts'
+import { decodeJpeg } from '../../../codecs/jpeg-decoder-entry.ts'
 import { decodeJpegLosslessFrame } from '../../../codecs/jpeg-lossless.ts'
 import { decodeJpeg2000NativeGrayFrame } from '../../../codecs/jpeg2000-native.ts'
 import { invalidInput, unsupportedOperation } from '../../../errors.ts'
@@ -145,9 +146,7 @@ export const decodeDicomJpegBaselineFrame = async (
   if (description.pixelRepresentation !== 'unsigned') {
     throw unsupportedOperation('DICOM JPEG Baseline signed samples are unsupported')
   }
-  const createDecoder = jpegCodec.createDecoder
-  if (createDecoder === undefined) throw unsupportedOperation('JPEG decoder is unavailable')
-  const decoder = await createDecoder(new MemorySource(trimmed), jpegLimits(limits), {
+  const decoder = await decodeJpeg(new MemorySource(trimmed), jpegLimits(limits), {
     preserveIcc: true,
   })
   if (decoder.width !== description.columns || decoder.height !== description.rows) {

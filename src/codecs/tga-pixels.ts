@@ -1,7 +1,7 @@
 import type { DecodeRequest, EncodeRequest, ImageDecoder, ImageEncoder } from '../codec.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
-import type { PixelBlock, PixelFormat } from '../pixel.ts'
+import { hasCompleteRows, type PixelBlock, type PixelFormat } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import { SourceCursor } from './source-cursor.ts'
@@ -422,10 +422,7 @@ class TgaEncoder implements ImageEncoder {
       block.x !== 0 ||
       block.y !== this.#y ||
       block.width !== this.#width ||
-      block.height < 1 ||
-      block.format !== this.#format ||
-      block.stride < this.#width * sourceChannels ||
-      block.data.byteLength < block.stride * block.height ||
+      !hasCompleteRows(block, this.#format, this.#width * sourceChannels) ||
       this.#y + block.height > this.#height
     ) {
       throw invalidInput('TGA encoder received a non-sequential or malformed pixel block')

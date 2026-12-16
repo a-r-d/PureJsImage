@@ -53,6 +53,12 @@ test('renders edited APNG frames, gradients, color filters and XMP in separate b
       { offset: 0, color: 'red' },
       { offset: 1, color: 'blue' },
     ])
+    const edge = drawing.linearGradient({ x: 0.2, y: 0.5 }, { x: 3.2, y: 0.5 }, [
+      { offset: 0.1, color: 'red' },
+      { offset: 0.1, color: 'blue' },
+    ])
+    const strip = new Uint8Array(8).fill(255)
+    edge.paint(strip, -1, 0)
     const animation = await lib.open(sink.toUint8Array(), {
       animated: true,
       frameRange: { start: 1 },
@@ -87,6 +93,7 @@ test('renders edited APNG frames, gradients, color filters and XMP in separate b
     const alpha = await selected.removeAlpha().rotate(45).extractChannel('alpha').toRaw()
     return {
       paint,
+      strip: [...strip],
       last,
       frames: (await (await lib.open(output)).metadata()).frames,
       center: rgba.getPixelColor(icon, 3, 3),
@@ -99,6 +106,7 @@ test('renders edited APNG frames, gradients, color filters and XMP in separate b
   })
   expect(report).toEqual({
     paint: 0xf2000dff,
+    strip: [255, 0, 0, 255, 0, 0, 255, 255],
     last: 0xe0e0e0ff,
     frames: 2,
     center: 0x00ff00ff,

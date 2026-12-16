@@ -40,8 +40,7 @@ const requireAlpha = (format: PixelFormat) => {
     )
 }
 
-// The in-place Jimp 1.x helper replaces alpha on the rim. A pipeline mask
-// multiplies existing alpha by coverage, so hidden colors stay transparent.
+// The in-place helper truncates fractional alpha. The pipeline mask rounds it.
 export const circleRow = (
   data: Uint8Array,
   first: number,
@@ -59,7 +58,7 @@ export const circleRow = (
     const fraction = Math.max(0, coverage)
     data[i] =
       opacity === undefined
-        ? fraction * 255
+        ? fraction * (data[i] ?? 0)
         : Math.round((data[i] ?? 0) * (1 - opacity + opacity * fraction))
   }
 }

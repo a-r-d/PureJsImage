@@ -2,7 +2,11 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import sharp from 'sharp'
 import { MemorySource } from '../src/source.ts'
-import { syntheticAnimatedGif, syntheticPhotoPng } from '../tests/helpers/animated-fixtures.ts'
+import {
+  restorePreviousGif,
+  syntheticAnimatedGif,
+  syntheticPhotoPng,
+} from '../tests/helpers/animated-fixtures.ts'
 import { decode } from '../tests/helpers/codec-reuse.ts'
 import { paletteRows } from '../tests/helpers/indexed-png.ts'
 import { loadBundles } from './load-bundles.ts'
@@ -11,6 +15,21 @@ declare const codecs: typeof import('../tests/helpers/codec-reuse.ts')
 declare const avif: typeof import('../src/codecs/avif.ts')
 declare const limits: typeof import('../src/limits.ts')
 declare const sources: typeof import('../tests/hostile-source.ts')
+declare const gif: typeof import('../src/codec-entries/gif.ts')
+declare const browser: typeof import('../src/browser.ts')
+
+test('selects GIF pixels restored from behind an opaque frame', async ({ page }) => {
+  await loadBundles(page, { gif: 'src/codec-entries/gif.ts', browser: 'src/browser.ts' })
+  const pixels = await page.evaluate(
+    async (bytes) => {
+      const library = browser.createImageLibrary([gif.gifCodec])
+      const frame = await library.open(Uint8Array.from(bytes), { frame: 2 })
+      return [...(await frame.toRaw({ format: 'rgba8' })).data]
+    },
+    [...restorePreviousGif()],
+  )
+  expect(pixels).toEqual([255, 0, 0, 255, 0, 0, 255, 255, 255, 0, 0, 255])
+})
 
 test('retains AVIF ICC bytes when NCLX is associated first', async ({ page }) => {
   await loadBundles(page, {

@@ -424,11 +424,12 @@ const originalJpeg = await reconstructJpegFromJpegXl(result.data)
 ```
 
 `onlyIfSmaller` rejects an eligible JPEG when its JXL would be larger. Exact
-eligibility covers the checked three-component 8-bit Huffman baseline and
-progressive subset. Exif orientation must be absent or 1. Exif color must be
-absent or explicitly sRGB. ICC must be absent or match the independently checked
-sRGB profile. Grayscale, CMYK/YCCK, incompatible profiles and unsupported JPEG
-syntax fail explicitly.
+eligibility covers the checked one- and three-component 8-bit Huffman baseline
+and progressive subset. Exif orientation must be absent or 1. When the primary
+Exif directory has no orientation, a supported XMP orientation other than 1
+also prevents transcoding. Exif color must be absent or explicitly sRGB. ICC
+must be absent or match the independently checked sRGB profile. CMYK/YCCK,
+incompatible profiles and unsupported JPEG syntax fail explicitly.
 
 Exact mode verifies reconstructed bytes before success. Pixel-lossless mode
 preserves decoded sample values. It does not promise original file bytes or

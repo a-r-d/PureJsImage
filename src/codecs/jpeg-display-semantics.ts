@@ -1,9 +1,16 @@
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { createPureJsImageSrgbIcc } from '../hdr/srgb-icc.ts'
+import { xmpOrientation } from '../xmp-orientation.ts'
 import { inspectIccProfile } from './icc.ts'
 import { assembleJpegIccProfile, type JpegIccChunk, parseJpegIccChunk } from './jpeg-baseline.ts'
 import { walkJpegMarkers } from './jpeg-marker-walk.ts'
-import { parseJpegExifRenderingMetadata, type JpegExifColorSpace } from './jpeg-metadata.ts'
+import {
+  isJpegExif,
+  jpegXmpPacket,
+  parseJpegExifRenderingMetadata,
+  type JpegExifColorSpace,
+  type JpegExifRenderingMetadata,
+} from './jpeg-metadata.ts'
 
 export interface JpegExactTranscodeDisplaySemantics {
   readonly orientation: 1
@@ -23,6 +30,8 @@ export const inspectJpegExactTranscodeDisplaySemantics = (
   options: Readonly<{ maximumMarkerCount?: number; signal?: AbortSignal }> = {},
 ): JpegExactTranscodeDisplaySemantics => {
   const orientations: number[] = []
+  let primaryExif: JpegExifRenderingMetadata | undefined
+  let xmp: Uint8Array | null | undefined
   const exifColorSpaces: JpegExifColorSpace[] = []
   const iccChunks: JpegIccChunk[] = []
   let metadataBytes = 0
@@ -31,12 +40,19 @@ export const inspectJpegExactTranscodeDisplaySemantics = (
     ...(options.signal ? { signal: options.signal } : {}),
   })) {
     const payload = data.subarray(segment.payloadOffset, segment.end)
-    if (segment.marker === 0xe1 && startsWith(payload, 0, [0x45, 0x78, 0x69, 0x66, 0, 0])) {
+    if (segment.marker === 0xe1 && isJpegExif(payload)) {
       metadataBytes += payload.byteLength
       const exif = parseJpegExifRenderingMetadata(payload)
       if (exif) {
+        if (segment.scanIndex === 0) primaryExif ??= exif
         orientations.push(...exif.orientations)
         exifColorSpaces.push(...exif.colorSpaces)
+      }
+    } else if (segment.marker === 0xe1 && segment.scanIndex === 0) {
+      const packet = jpegXmpPacket(payload)
+      if (packet) {
+        metadataBytes += payload.byteLength
+        xmp = xmp === undefined ? packet : null
       }
     } else if (
       segment.marker === 0xe2 &&
@@ -55,7 +71,10 @@ export const inspectJpegExactTranscodeDisplaySemantics = (
   if (uniqueOrientations.size > 1) {
     throw unsupportedOperation('JPEG has conflicting Exif display orientation metadata')
   }
-  const orientation = orientations[0] ?? 1
+  // Keep the strict EXIF checks, but also honor the XMP fallback that
+  // autoOrient uses when the primary EXIF directory has no orientation.
+  const fallback = !primaryExif?.orientations.length && xmp ? xmpOrientation(xmp) : undefined
+  const orientation = orientations.find((value) => value !== 1) ?? fallback ?? 1
   if (orientation !== 1) {
     throw unsupportedOperation(
       `JPEG display orientation ${orientation} is not supported for exact transcode`,

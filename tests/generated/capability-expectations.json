@@ -34,7 +34,11 @@
         "tests/hdr-geometry.test.ts",
         "tests/hdr-worker-protocol.test.ts",
         "browser-tests/hdr-surgery.pw.ts",
-        "browser-tests/compatibility.pw.ts"
+        "browser-tests/compatibility.pw.ts",
+        "tests/xmp-orientation.test.ts",
+        "browser-tests/exif-orientation.pw.ts",
+        "tests/jpeg-progressive-crop.test.ts",
+        "browser-tests/jpeg-progressive-crop.pw.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -74,7 +78,9 @@
         "tests/jpegxl-m5-pipeline.test.ts",
         "browser-tests/jpegxl-pipeline.pw.ts",
         "tests/jpegxl-profile-pipeline.test.ts",
-        "browser-tests/jpegxl-profile-pipeline.pw.ts"
+        "browser-tests/jpegxl-profile-pipeline.pw.ts",
+        "tests/xmp-orientation.test.ts",
+        "tests/png-webp-xmp.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -104,7 +110,9 @@
         "tests/metadata-preservation.test.ts",
         "tests/lossy-codec-quality.test.ts",
         "tests/imazen-corpus-harness.test.ts",
-        "tests/wasm-webp.test.ts"
+        "tests/wasm-webp.test.ts",
+        "tests/xmp-orientation.test.ts",
+        "tests/png-webp-xmp.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -122,7 +130,8 @@
       "evidence": [
         "tests/bmp.test.ts",
         "browser-tests/compatibility.pw.ts",
-        "tests/imazen-corpus-harness.test.ts"
+        "tests/imazen-corpus-harness.test.ts",
+        "tests/lossless-output.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "not-applicable",
@@ -179,7 +188,9 @@
         "tests/animation-editing.test.ts",
         "tests/gif-encode.test.ts",
         "browser-tests/compatibility.pw.ts",
-        "tests/imazen-corpus-harness.test.ts"
+        "tests/imazen-corpus-harness.test.ts",
+        "tests/animation-output.test.ts",
+        "browser-tests/codec-reuse.pw.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -213,6 +224,7 @@
       "evidence": [
         "tests/jpeg2000.test.ts",
         "tests/codec-equivalence.test.ts",
+        "browser-tests/geometry.pw.ts",
         "browser-tests/color-pipeline.pw.ts",
         "tests/jpeg2000-hardening.test.ts",
         "browser-tests/compatibility.pw.ts"
@@ -246,7 +258,9 @@
         "tests/av1.test.ts",
         "tests/av1-post-filter.test.ts",
         "tests/lossy-codec-quality.test.ts",
-        "browser-tests/compatibility.pw.ts"
+        "browser-tests/compatibility.pw.ts",
+        "tests/xmp-orientation.test.ts",
+        "tests/avif-xmp.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -337,6 +351,8 @@
         "browser-tests/imagescript.pw.ts",
         "browser-tests/jpegxl-color.pw.ts",
         "tests/jpegxl-m5-pipeline.test.ts",
+        "browser-tests/geometry.pw.ts",
+        "browser-tests/exif-orientation.pw.ts",
         "browser-tests/jpegxl-pipeline.pw.ts",
         "tests/jpegxl-remediation.test.ts",
         "tests/jpegxl-encoder-memory.test.ts",
@@ -503,7 +519,11 @@
       "experimental": false,
       "decoder": true,
       "encoder": true,
-      "evidence": ["tests/hdr.test.ts", "tests/small-codec-interoperability.test.ts"],
+      "evidence": [
+        "tests/hdr.test.ts",
+        "tests/small-codec-interoperability.test.ts",
+        "tests/lossless-output.test.ts"
+      ],
       "lossyPixelValidation": {
         "status": "not-applicable",
         "rationale": "RGBE is decoded and encoded with its defined shared-exponent quantization and no additional lossy transform"
@@ -515,7 +535,12 @@
       "experimental": false,
       "decoder": true,
       "encoder": true,
-      "evidence": ["tests/qoi.test.ts", "tests/small-codec-interoperability.test.ts"],
+      "evidence": [
+        "tests/qoi.test.ts",
+        "tests/small-codec-interoperability.test.ts",
+        "tests/lossless-output.test.ts",
+        "browser-tests/lossless-output.pw.ts"
+      ],
       "lossyPixelValidation": {
         "status": "not-applicable",
         "rationale": "QOI is lossless"
@@ -532,7 +557,8 @@
         "tests/codec-equivalence.test.ts",
         "browser-tests/color-pipeline.pw.ts",
         "tests/small-codec-interoperability.test.ts",
-        "tests/output-helpers.test.ts"
+        "tests/output-helpers.test.ts",
+        "tests/lossless-output.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "not-applicable",
@@ -545,7 +571,11 @@
       "experimental": false,
       "decoder": true,
       "encoder": true,
-      "evidence": ["tests/tga.test.ts", "tests/small-codec-interoperability.test.ts"],
+      "evidence": [
+        "tests/tga.test.ts",
+        "tests/small-codec-interoperability.test.ts",
+        "tests/lossless-output.test.ts"
+      ],
       "lossyPixelValidation": {
         "status": "not-applicable",
         "rationale": "Supported TGA paths are uncompressed or losslessly run-length encoded"

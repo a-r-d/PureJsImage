@@ -2,7 +2,7 @@ import type { ImageResizeAccelerator } from './accelerator.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from './errors.ts'
 import type { ResizeKernel, ResizeOptions } from './pipeline.ts'
-import { calculateResizeDimensions, parseBackground } from './pipeline.ts'
+import { calculateResizeDimensions, parseBackground, scaledDimension } from './pipeline.ts'
 import { type PixelBlock, type PixelFormat, pixelBytesPerPixel, pixelStorage } from './pixel.ts'
 
 /** Samples for output x occupy [offsets[x], offsets[x + 1]) in both tables. */
@@ -276,8 +276,8 @@ export const resizePlan = (width: number, height: number, options: ResizeOptions
         (Number(options.width) < width || Number(options.height) < height))
         ? Math.min(1, scale)
         : scale
-    const scaledWidth = Math.max(1, Math.round(width * boundedScale))
-    const scaledHeight = Math.max(1, Math.round(height * boundedScale))
+    const scaledWidth = scaledDimension(width, boundedScale)
+    const scaledHeight = scaledDimension(height, boundedScale)
     return {
       canvasWidth: requestedWidth,
       canvasHeight: requestedHeight,
@@ -302,8 +302,8 @@ export const resizePlan = (width: number, height: number, options: ResizeOptions
       requestedWidth / width,
       requestedHeight / height,
     )
-    const scaledWidth = Math.max(requestedWidth, Math.round(width * scale))
-    const scaledHeight = Math.max(requestedHeight, Math.round(height * scale))
+    const scaledWidth = Math.max(requestedWidth, scaledDimension(width, scale))
+    const scaledHeight = Math.max(requestedHeight, scaledDimension(height, scale))
     return {
       canvasWidth: requestedWidth,
       canvasHeight: requestedHeight,
@@ -488,7 +488,9 @@ const writeLinearLightContent = (
   for (let x = 0; x < width; x += 1) {
     const sourceOffset = x * sourceDescriptor.channels
     const target = outputOffset + x * outputDescriptor.channels * outputDescriptor.bytesPerSample
-    const alpha = sourceDescriptor.channels === 4 ? clamp(source[sourceOffset + 3] ?? 0, 0, 1) : 1
+    // Negative filter weights can push coverage above one. Divide by the
+    // same coverage that weighted RGB and clamp only the stored alpha.
+    const alpha = sourceDescriptor.channels === 4 ? (source[sourceOffset + 3] ?? 0) : 1
     const unpremultiply = alpha > 0 ? 1 / alpha : 0
     outputSample(target, (source[sourceOffset] ?? 0) * unpremultiply)
     outputSample(
@@ -501,9 +503,9 @@ const writeLinearLightContent = (
     )
     if (outputDescriptor.channels === 4) {
       const alphaTarget = target + outputDescriptor.bytesPerSample * 3
-      if (outputDescriptor.bytesPerSample === 1)
-        output[alphaTarget] = Math.round(alpha * samples.alphaMaximum)
-      else writeUint16(output, alphaTarget, alpha * samples.alphaMaximum)
+      const storedAlpha = clamp(alpha, 0, 1) * samples.alphaMaximum
+      if (outputDescriptor.bytesPerSample === 1) output[alphaTarget] = Math.round(storedAlpha)
+      else writeUint16(output, alphaTarget, storedAlpha)
     }
   }
 }
@@ -933,11 +935,11 @@ const writeNativeContent = (
   if (sourceFormat === 'rgbaf32') {
     const view = new DataView(output.buffer, output.byteOffset, output.byteLength)
     for (let x = 0; x < width; x += 1) {
-      const alpha = clamp(source[x * 4 + 3] ?? 0, 0, 1)
+      const alpha = source[x * 4 + 3] ?? 0
       const factor = alpha > 0 ? 1 / alpha : 0
       for (let c = 0; c < 3; c += 1)
         view.setFloat32(outputOffset + x * 16 + c * 4, (source[x * 4 + c] ?? 0) * factor, false)
-      view.setFloat32(outputOffset + x * 16 + 12, alpha, false)
+      view.setFloat32(outputOffset + x * 16 + 12, clamp(alpha, 0, 1), false)
     }
     return
   }
@@ -966,12 +968,12 @@ const writeNativeContent = (
       writeUint16(output, target + 4, color(source[sourceOffset + 2] ?? 0))
       if (outputDescriptor.channels === 4) writeUint16(output, target + 6, 65_535)
     } else {
-      const alphaValue = clamp(source[sourceOffset + 3] ?? 0, 0, samples.alphaMaximum)
+      const alphaValue = source[sourceOffset + 3] ?? 0
       const unpremultiply = alphaValue > 0 ? 65_535 / alphaValue : 0
       writeUint16(output, target, color((source[sourceOffset] ?? 0) * unpremultiply))
       writeUint16(output, target + 2, color((source[sourceOffset + 1] ?? 0) * unpremultiply))
       writeUint16(output, target + 4, color((source[sourceOffset + 2] ?? 0) * unpremultiply))
-      writeUint16(output, target + 6, alphaValue)
+      writeUint16(output, target + 6, clamp(alphaValue, 0, samples.alphaMaximum))
     }
   }
 }
@@ -1849,13 +1851,13 @@ const writeContent = (
       }
       if (outputChannels === 4) output[target + 3] = 255
     } else {
-      const alphaValue = clamp(source[sourceOffset + 3] ?? 0, 0, 255)
-      const alpha = byte(alphaValue)
+      // Keep filtered coverage for unpremultiplication, even above 255.
+      const alphaValue = source[sourceOffset + 3] ?? 0
       const unpremultiply = alphaValue > 0 ? 255 / alphaValue : 0
       output[target] = byte((source[sourceOffset] ?? 0) * unpremultiply)
       output[target + 1] = byte((source[sourceOffset + 1] ?? 0) * unpremultiply)
       output[target + 2] = byte((source[sourceOffset + 2] ?? 0) * unpremultiply)
-      output[target + 3] = alpha
+      output[target + 3] = byte(alphaValue)
     }
   }
 }
@@ -1874,9 +1876,8 @@ const writeOpaqueContent = (
   for (let tap = first; tap < last; tap += 1) {
     alphaValue = Math.fround(alphaValue + 255 * (vertical.weights[tap] ?? 0))
   }
-  const alpha = clamp(alphaValue, 0, 255)
-  const scale = alpha > 0 ? 255 / alpha : 0
-  const opacity = Math.round(alpha)
+  const scale = alphaValue > 0 ? 255 / alphaValue : 0
+  const opacity = byte(alphaValue)
   let source = 0
   let target = blockOffset
   for (let x = 0; x < width; x += 1) {

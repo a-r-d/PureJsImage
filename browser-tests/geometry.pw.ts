@@ -1,8 +1,73 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
+import { loadBundles } from './load-bundles.ts'
 
 declare const browserImages: typeof import('../src/browser.ts')
 declare const geometry: typeof import('../src/geometry.ts')
+declare const jp2: typeof import('../src/codec-entries/jpeg2000.ts')
+declare const jxl: typeof import('../src/codec-entries/jpegxl.ts')
+
+test('keeps the original crop colors in JPEG 2000 and JPEG-derived JPEG XL thumbnails', async ({
+  page,
+}) => {
+  await loadBundles(page, {
+    browserImages: 'src/browser.ts',
+    jp2: 'src/codec-entries/jpeg2000.ts',
+    jxl: 'src/codec-entries/jpegxl.ts',
+  })
+  const samples = await page.evaluate(
+    async ([first, second]) => {
+      const images = browserImages.createImageLibrary([jp2.jpeg2000Codec, jxl.jpegxlCodec])
+      const target = { width: 1, height: 1, fit: 'fill' } as const
+      const white = await images.open(Uint8Array.from(first))
+      const blue = await images.open(Uint8Array.from(second))
+      return [
+        [...(await white.crop({ x: 28, y: 0, width: 4, height: 4 }).resize(target).toRaw()).data],
+        [...(await blue.crop({ x: 152, y: 120, width: 8, height: 8 }).resize(target).toRaw()).data],
+      ]
+    },
+    [
+      [...(await readFile('benchmark/corpus/files/jp2/ffmpeg-lossy-rgb8.jp2'))],
+      [
+        ...(await readFile(
+          'benchmark/fixtures/jpegxl/jpeg-reconstruction-v0.12.0/baseline-yuv420.jxl',
+        )),
+      ],
+    ] as const,
+  )
+  expect(samples).toEqual([
+    [255, 255, 255],
+    [3, 5, 234],
+  ])
+})
+
+test('rounds the same canvas bounds for mirrored rotations and half-pixel resizes', async ({
+  page,
+}) => {
+  await loadBundles(page, { browserImages: 'src/browser.ts' })
+  const sizes = await page.evaluate(async () => {
+    const images = browserImages.createImageLibrary([])
+    const angle = (Math.atan2(3, 4) * 180) / Math.PI
+    const source = images.create({ width: 7, height: 6, background: '#abcdef' })
+    const banner = images.create({ width: 22, height: 11, background: '#abcdef' })
+    const results = []
+    for (const image of [
+      source.rotate(angle),
+      source.rotate(-angle),
+      banner.resize({ width: 15 }),
+    ]) {
+      const { width, height } = await image.toRaw()
+      results.push([width, height])
+    }
+    return results
+  })
+  expect(sizes).toEqual([
+    [10, 9],
+    [10, 9],
+    [15, 8],
+  ])
+})
 
 test('streams warps and removes the temporary IndexedDB store after reversing rows', async ({
   page,

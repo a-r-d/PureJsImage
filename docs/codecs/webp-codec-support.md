@@ -89,7 +89,9 @@ coverage.
 - [x] Read EXIF orientation 1–8 with or without the JPEG EXIF prefix.
   `autoOrient()` corrects dimensions and pixels. `keepExif()` saves
   orientation 1 after correction.
-- [ ] XMP metadata parsing
+- [x] When EXIF has no orientation, read `tiff:Orientation` from one
+  UTF-8 XMP chunk up to 64 KiB flagged by `VP8X`.
+- [ ] General XMP metadata parsing
 - [x] Opt-in compatible ICC and EXIF preservation, with metadata stripped by
   default
 

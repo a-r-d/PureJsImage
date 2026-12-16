@@ -6,7 +6,7 @@ import {
   type AvifBitstreamInspection,
   type NclxColor,
 } from '../codecs/avif.ts'
-import { jpegCodec } from '../codecs/jpeg.ts'
+import { jpegRasterInput } from '../codecs/jpeg-input.ts'
 import type { PixelColorSemantics } from '../color.ts'
 import type { EvidenceContext } from '../evidence.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
@@ -163,8 +163,8 @@ const createDecoder = async (
   signal: AbortSignal | undefined,
   preserveEncodedSamples = false,
 ): Promise<ImageDecoder> => {
-  if (!jpegCodec.createDecoder) throw unsupportedOperation('JPEG decoding is unavailable')
-  return jpegCodec.createDecoder(source, limits, {
+  if (!jpegRasterInput.createDecoder) throw unsupportedOperation('JPEG decoding is unavailable')
+  return jpegRasterInput.createDecoder(source, limits, {
     ...(signal === undefined ? {} : { signal }),
     ...(preserveEncodedSamples ? { preserveIcc: true } : {}),
   })
@@ -961,7 +961,7 @@ export const openGainMapImage = async (
     jpeg.gainMap.start,
     jpeg.gainMap.end - jpeg.gainMap.start,
   )
-  const primaryMetadata = await jpegCodec.metadata(baseSource, limits, {
+  const primaryMetadata = await jpegRasterInput.metadata(baseSource, limits, {
     ...(options.signal === undefined ? {} : { signal: options.signal }),
   })
   const metadata = jpegGainMapMetadata(jpeg, primaryMetadata)

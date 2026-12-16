@@ -246,8 +246,8 @@ export class GifCompositor {
   }
 
   /**
-   * Starts at the last frame up to `frame` that covers the canvas without transparency. Earlier
-   * frames cannot show through it, so they need no decoding.
+   * Skip to an opaque full canvas unless its disposal will restore an earlier
+   * canvas before the requested frame is displayed.
    */
   skipTo(frame: number): void {
     const frames = this.#structure.frames
@@ -255,6 +255,7 @@ export class GifCompositor {
       const candidate = frames[index]
       if (
         candidate &&
+        (index === frame || candidate.disposal !== 3) &&
         candidate.transparentIndex < 0 &&
         candidate.left === 0 &&
         candidate.top === 0 &&

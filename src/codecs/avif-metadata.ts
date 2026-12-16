@@ -10,6 +10,7 @@ import type { GainMapExactIsoMetadata } from '../hdr/model.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { exifOrientation } from '../metadata.ts'
 import { type ImageSource, MemorySource, readExactly, stableSourceBuffers } from '../source.ts'
+import { maxOrientationPacketBytes, xmpOrientation } from '../xmp-orientation.ts'
 import {
   type Av1Obu,
   type Av1SequenceHeader,
@@ -1704,7 +1705,7 @@ export const inspectAvif = async (
   options: Readonly<DecoderOptions> = {},
   knownTracks?: AvifTrackInspection,
   knownTopLevel?: readonly Box[],
-  readExifOrientation = true,
+  readMetadataOrientation = true,
 ): Promise<ImageMetadata> => {
   if (options.frame !== undefined && (!Number.isSafeInteger(options.frame) || options.frame < 0)) {
     throw invalidInput('AVIF frame must be a non-negative safe integer')
@@ -1761,7 +1762,7 @@ export const inspectAvif = async (
   const color = itemColor(primaryProperties)
   let orientation = orientationFor(primaryProperties)
   // Native transforms take precedence, even when they compose to the identity.
-  if (readExifOrientation && !tracks && orientation === undefined) {
+  if (readMetadataOrientation && !tracks && orientation === undefined) {
     try {
       const exif = await readAvifExif(source, meta, primaryItemId)
       if (exif) orientation = exifOrientation(exif)
@@ -1769,6 +1770,7 @@ export const inspectAvif = async (
       // An invalid optional directory should only fail explicit preservation.
       if (!(error instanceof ImageError) || error.code !== 'INVALID_INPUT') throw error
     }
+    orientation ??= await readAvifXmpOrientation(source, meta, primaryItemId)
   }
   const alphaTargets = new Set([primaryItemId, ...relatedItemIds])
   const hasAlpha = meta.references.some(
@@ -1813,6 +1815,31 @@ export const inspectAvif = async (
   }
 }
 const MAX_PRESERVED_METADATA_BYTES = 16 * 1024 * 1024
+
+const readAvifXmpOrientation = async (
+  source: ImageSource,
+  meta: MetaDescription,
+  primaryItemId: number,
+): Promise<number | undefined> => {
+  let itemId: number | undefined
+  for (const reference of meta.references) {
+    if (reference.type !== 'cdsc' || !reference.toItemIds.includes(primaryItemId)) continue
+    const item = meta.items.get(reference.fromItemId)
+    if (item?.type !== 'mime' || item.contentType !== 'application/rdf+xml') continue
+    if (item.contentEncoding || (itemId !== undefined && itemId !== item.id)) return
+    itemId = item.id
+  }
+  if (itemId === undefined) return
+  try {
+    const packet = await readItemPayload(source, meta, itemId, {
+      maximumBytes: maxOrientationPacketBytes,
+    })
+    return xmpOrientation(packet)
+  } catch (error) {
+    // Invalid extents and oversized optional packets do not affect the image.
+    if (!(error instanceof ImageError) || error.code !== 'INVALID_INPUT') throw error
+  }
+}
 
 const metadataItem = (
   meta: MetaDescription,

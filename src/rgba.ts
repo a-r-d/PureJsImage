@@ -188,7 +188,7 @@ export const diff = (
 /**
  * Cut a circle in place, sampling at integer pixel coordinates. By default the center is
  * (width / 2, height / 2) and the radius is half the shorter side, also used for zero.
- * Like Jimp 1.7, the one-pixel inner rim replaces alpha and can reveal hidden RGB.
+ * The one-pixel inner rim multiplies existing alpha by coverage.
  * Pixels farther inside keep their alpha. Pixels on or outside the circle get zero alpha.
  */
 export const circle = <T extends RawPixels>(

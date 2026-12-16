@@ -1,4 +1,4 @@
-import { invalidInput, limitExceeded } from '../errors.ts'
+import { invalidInput, limitExceeded } from './errors.ts'
 
 export interface BoundedXmlLimits {
   readonly maxBytes?: number
@@ -134,6 +134,8 @@ const decodeEntities = (value: string): string => {
   return output
 }
 
+const xmlNamespace = 'http://www.w3.org/XML/1998/namespace'
+
 const resolveName = (
   qualifiedName: string,
   namespaces: ReadonlyMap<string, string>,
@@ -143,6 +145,8 @@ const resolveName = (
   if (separator < 0) return [attribute ? '' : (namespaces.get('') ?? ''), qualifiedName]
   const prefix = qualifiedName.slice(0, separator)
   const localName = qualifiedName.slice(separator + 1)
+  // XML predeclares this prefix, including for xml:lang on localized XMP text.
+  if (prefix === 'xml') return [xmlNamespace, localName]
   const namespace = namespaces.get(prefix)
   if (namespace === undefined) throw invalidInput(`XMP XML prefix ${prefix} is not declared`)
   return [namespace, localName]
@@ -277,6 +281,8 @@ export const parseBoundedXml = (
     const inherited = stack[stack.length - 1]?.namespaces ?? new Map<string, string>()
     const namespaceMap = new Map(inherited)
     for (const [name, value] of rawAttributes) {
+      if (name === 'xmlns:xml' && value !== xmlNamespace)
+        throw invalidInput('XMP XML cannot rebind the xml prefix')
       if (name === 'xmlns') namespaceMap.set('', value)
       else if (name.startsWith('xmlns:')) namespaceMap.set(name.slice(6), value)
     }

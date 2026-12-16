@@ -45,7 +45,11 @@
         "tests/hdr-geometry.test.ts",
         "tests/hdr-worker-protocol.test.ts",
         "browser-tests/hdr-surgery.pw.ts",
-        "browser-tests/compatibility.pw.ts"
+        "browser-tests/compatibility.pw.ts",
+        "tests/xmp-orientation.test.ts",
+        "browser-tests/exif-orientation.pw.ts",
+        "tests/jpeg-progressive-crop.test.ts",
+        "browser-tests/jpeg-progressive-crop.pw.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -164,6 +168,10 @@
         },
         {
           "status": "supported",
+          "text": "Use the first EXIF directory. If it has no orientation, read `tiff:Orientation` from one standard UTF-8 XMP APP1 packet."
+        },
+        {
+          "status": "supported",
           "text": "Four-component CMYK JPEG decode with an explicit Adobe transform marker"
         },
         {
@@ -257,6 +265,10 @@
         {
           "status": "supported",
           "text": "Decoder-driven resize planning for full-frame downscales; it selects the largest safe denominator that still supplies the requested output dimensions and avoids reconstructing discarded full-resolution MCU samples"
+        },
+        {
+          "status": "supported",
+          "text": "Keep exact crop bounds before resizing. Crops use full-resolution samples when the image has subsampled color or the crop cuts through an 8 × 8 block. This can take longer."
         },
         {
           "status": "supported",
@@ -478,7 +490,9 @@
         "tests/jpegxl-m5-pipeline.test.ts",
         "browser-tests/jpegxl-pipeline.pw.ts",
         "tests/jpegxl-profile-pipeline.test.ts",
-        "browser-tests/jpegxl-profile-pipeline.pw.ts"
+        "browser-tests/jpegxl-profile-pipeline.pw.ts",
+        "tests/xmp-orientation.test.ts",
+        "tests/png-webp-xmp.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -686,6 +700,10 @@
         {
           "status": "supported",
           "text": "Read EXIF orientation 1–8 from `eXIf`. `autoOrient()` applies it to dimensions and pixels. `keepExif()` saves orientation 1 after correction."
+        },
+        {
+          "status": "supported",
+          "text": "When EXIF has no orientation, read `tiff:Orientation` from one uncompressed Adobe XMP `iTXt` packet up to 64 KiB with empty language and translated keyword fields."
         },
         {
           "status": "planned",
@@ -977,7 +995,9 @@
         "tests/metadata-preservation.test.ts",
         "tests/lossy-codec-quality.test.ts",
         "tests/imazen-corpus-harness.test.ts",
-        "tests/wasm-webp.test.ts"
+        "tests/wasm-webp.test.ts",
+        "tests/xmp-orientation.test.ts",
+        "tests/png-webp-xmp.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -1187,8 +1207,12 @@
           "text": "Read EXIF orientation 1–8 with or without the JPEG EXIF prefix. `autoOrient()` corrects dimensions and pixels. `keepExif()` saves orientation 1 after correction."
         },
         {
+          "status": "supported",
+          "text": "When EXIF has no orientation, read `tiff:Orientation` from one UTF-8 XMP chunk up to 64 KiB flagged by `VP8X`."
+        },
+        {
           "status": "planned",
-          "text": "XMP metadata parsing"
+          "text": "General XMP metadata parsing"
         },
         {
           "status": "supported",
@@ -1496,7 +1520,8 @@
       "evidence": [
         "tests/bmp.test.ts",
         "browser-tests/compatibility.pw.ts",
-        "tests/imazen-corpus-harness.test.ts"
+        "tests/imazen-corpus-harness.test.ts",
+        "tests/lossless-output.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "not-applicable",
@@ -2403,7 +2428,9 @@
         "tests/animation-editing.test.ts",
         "tests/gif-encode.test.ts",
         "browser-tests/compatibility.pw.ts",
-        "tests/imazen-corpus-harness.test.ts"
+        "tests/imazen-corpus-harness.test.ts",
+        "tests/animation-output.test.ts",
+        "browser-tests/codec-reuse.pw.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -2686,7 +2713,7 @@
         },
         {
           "status": "supported",
-          "text": "Disposal method 1, and method 2 when the next frame clears pixels"
+          "text": "Disposal method 1, and method 2 when the next frame clears pixels to transparency. A frame that clears reserves one palette entry for transparency, leaving up to 255 opaque colors."
         },
         {
           "status": "planned",
@@ -3106,11 +3133,12 @@
       },
       "boundary": "Static Part 1 JP2 decode for 1-16-bit integer grayscale, RGB, sYCC, palette, and cdef alpha images using the documented MQ-coded wavelet subset; excludes POC, packed packet headers, arithmetic-bypass and pass-termination styles, JPX/JPM, HTJ2K, animation, and encode",
       "description": "Decodes common static Part 1 JP2 images with reversible 5/3 or irreversible 9/7 wavelets, all five progression orders, multiple tiles and tile-parts, RCT/ICT, maxshift ROI, restricted RGB matrix/TRC ICC profiles, palettes, channel mapping, and straight or premultiplied alpha.",
-      "memory": "Metadata inspection reads bounded headers only. Decode retains the compressed jp2c plus the selected-resolution component planes for one tile row, emits ordered 32-row pixel blocks, skips unrelated tiles for regions, and selects lower wavelet levels for large resize; full-resolution single-tile decode remains an explicit full-component fallback.",
+      "memory": "Metadata inspection reads bounded headers only. Decode retains the compressed jp2c plus the selected-resolution component planes for one tile row, emits ordered 32-row pixel blocks and skips unrelated tiles. Large whole-image resizes can use lower wavelet levels. Crops use full-resolution samples. For a single tile this can require full component planes.",
       "recommendation": "Static image/jp2 uploads within the documented Part 1 subset, including common lossless and lossy grayscale, RGB, and sYCC files.",
       "evidence": [
         "tests/jpeg2000.test.ts",
         "tests/codec-equivalence.test.ts",
+        "browser-tests/geometry.pw.ts",
         "browser-tests/color-pipeline.pw.ts",
         "tests/jpeg2000-hardening.test.ts",
         "browser-tests/compatibility.pw.ts"
@@ -3472,7 +3500,7 @@
         },
         {
           "status": "supported",
-          "text": "Automatically choose the nearest useful wavelet resolution level for a large resize instead of reconstructing discarded full-resolution samples"
+          "text": "Automatically choose the nearest useful wavelet resolution level for a large whole-image resize. Crops use full-resolution samples so adjacent colors do not bleed across the requested edges."
         },
         {
           "status": "planned",
@@ -3773,7 +3801,9 @@
         "tests/av1.test.ts",
         "tests/av1-post-filter.test.ts",
         "tests/lossy-codec-quality.test.ts",
-        "browser-tests/compatibility.pw.ts"
+        "browser-tests/compatibility.pw.ts",
+        "tests/xmp-orientation.test.ts",
+        "tests/avif-xmp.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -4009,8 +4039,12 @@
           "text": "For still images without `irot` or `imir`, `autoOrient()` uses EXIF orientation 1–8 from the primary image. Native transforms take priority."
         },
         {
+          "status": "supported",
+          "text": "Still images with neither a native transform nor EXIF orientation can use `tiff:Orientation` from one uncompressed `application/rdf+xml` XMP item up to 64 KiB linked to the primary image by `cdsc`."
+        },
+        {
           "status": "planned",
-          "text": "XMP item discovery and metadata exposure"
+          "text": "General XMP metadata exposure"
         },
         {
           "status": "supported",
@@ -5866,6 +5900,8 @@
         "browser-tests/imagescript.pw.ts",
         "browser-tests/jpegxl-color.pw.ts",
         "tests/jpegxl-m5-pipeline.test.ts",
+        "browser-tests/geometry.pw.ts",
+        "browser-tests/exif-orientation.pw.ts",
         "browser-tests/jpegxl-pipeline.pw.ts",
         "tests/jpegxl-remediation.test.ts",
         "tests/jpegxl-encoder-memory.test.ts",
@@ -6276,7 +6312,7 @@
         },
         {
           "status": "supported",
-          "text": "Nearest and linear-light filters bypass coefficient reduction; other eligible JPEG-derived resizes use reduced floating-point IDCT"
+          "text": "Crops, nearest and linear-light filters keep full-resolution samples. Other eligible JPEG-derived resizes use reduced floating-point IDCT."
         },
         {
           "status": "supported",
@@ -7209,7 +7245,11 @@
       "description": "Decodes Radiance RGBE pixels to native float32 RGB rows, including every legal axis direction, standard channel RLE, legacy scanlines, EXPOSURE, and GAMMA. Encodes deterministic RGBE with standard scanline RLE.",
       "memory": "Common Y-major decode and all encode paths use bounded scanline storage; uncommon X-major input uses a compact source-sized RGBE transpose buffer, and region access retains one numeric offset per source scanline",
       "recommendation": "Radiance environment maps and other RGBE interchange where native HDR samples must remain floating point.",
-      "evidence": ["tests/hdr.test.ts", "tests/small-codec-interoperability.test.ts"],
+      "evidence": [
+        "tests/hdr.test.ts",
+        "tests/small-codec-interoperability.test.ts",
+        "tests/lossless-output.test.ts"
+      ],
       "lossyPixelValidation": {
         "status": "not-applicable",
         "rationale": "RGBE is decoded and encoded with its defined shared-exponent quantization and no additional lossy transform"
@@ -7314,7 +7354,12 @@
       "description": "Decodes and encodes every QOI chunk operation with strict dimensions, pixel counts, channel fields, colorspace fields, and end markers.",
       "memory": "Sequential decode and encode use bounded row blocks plus the fixed 64-entry QOI index",
       "recommendation": "Simple lossless RGB or RGBA interchange.",
-      "evidence": ["tests/qoi.test.ts", "tests/small-codec-interoperability.test.ts"],
+      "evidence": [
+        "tests/qoi.test.ts",
+        "tests/small-codec-interoperability.test.ts",
+        "tests/lossless-output.test.ts",
+        "browser-tests/lossless-output.pw.ts"
+      ],
       "lossyPixelValidation": {
         "status": "not-applicable",
         "rationale": "QOI is lossless"
@@ -7416,7 +7461,8 @@
         "tests/codec-equivalence.test.ts",
         "browser-tests/color-pipeline.pw.ts",
         "tests/small-codec-interoperability.test.ts",
-        "tests/output-helpers.test.ts"
+        "tests/output-helpers.test.ts",
+        "tests/lossless-output.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "not-applicable",
@@ -7546,7 +7592,11 @@
       "description": "Decodes indexed, grayscale, RGB555/RGB5551, 24-bit BGR, and 32-bit BGRA TGA in all four origin directions. Encodes deterministic 24-bit RGB or 32-bit RGBA with optional TGA RLE.",
       "memory": "Uncompressed decode and all encode paths use bounded rows; RLE decode retains compact packet state per source row, and palettes are bounded by the declared color-map length",
       "recommendation": "Legacy TGA still-image interchange.",
-      "evidence": ["tests/tga.test.ts", "tests/small-codec-interoperability.test.ts"],
+      "evidence": [
+        "tests/tga.test.ts",
+        "tests/small-codec-interoperability.test.ts",
+        "tests/lossless-output.test.ts"
+      ],
       "lossyPixelValidation": {
         "status": "not-applicable",
         "rationale": "Supported TGA paths are uncompressed or losslessly run-length encoded"

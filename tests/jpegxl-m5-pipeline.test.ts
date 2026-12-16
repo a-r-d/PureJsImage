@@ -323,6 +323,19 @@ it('keeps nearest and linear-light resize faithful while exposing reduced DCT fo
   expect(plan.pushedOperations).toContain('resize')
 })
 
+it('keeps subsampled JPEG XL crop colors when shrinking an entire block to one pixel', async () => {
+  const image = await Image.open(
+    readFileSync('benchmark/fixtures/jpegxl/jpeg-reconstruction-v0.12.0/baseline-yuv420.jxl'),
+  )
+  const region = { x: 152, y: 120, width: 8, height: 8 }
+  const target = { width: 1, height: 1, fit: 'fill' } as const
+  const { width, height, data } = await image.toRaw()
+  const reference = Image.fromRaw(data, { width, height, format: 'rgb8' })
+  const expected = await reference.crop(region).resize(target).toRaw()
+  expect([...expected.data]).toEqual([3, 5, 234])
+  expect((await image.crop(region).resize(target).toRaw()).data).toEqual(expected.data)
+})
+
 it('keeps JPEG-derived reduced IDCT components unclipped until final RGB conversion', async () => {
   const { decodeJpegXlJpegPixels } = await import('../src/codecs/jpegxl-jpeg-pixels.ts')
   const image = {

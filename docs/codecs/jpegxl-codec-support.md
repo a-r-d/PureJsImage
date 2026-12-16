@@ -115,7 +115,7 @@ Ordinary native Modular CMYK with a supported embedded mft2 A2B0 profile accepts
 - [x] Known 8-bit PNG color signals are preserved; incompatible or unavailable color conversions fail explicitly
 - [x] Planner reports native format, sample depths, color semantics, source orientation, pushed crop and scale, conversions, encoder options and decoder working storage
 - [x] Planner reports full-frame VarDCT output and any decode performed while opening the decoder
-- [x] Nearest and linear-light filters bypass coefficient reduction; other eligible JPEG-derived resizes use reduced floating-point IDCT
+- [x] Crops, nearest and linear-light filters keep full-resolution samples. Other eligible JPEG-derived resizes use reduced floating-point IDCT.
 - [x] Bounded HTTP Range reads across segmented jxlp, operation cancellation and source reuse
 - [x] Browser workbench opens, inspects, resizes and exports representative native-depth, P3 and HDR inputs
 
@@ -276,6 +276,7 @@ PNG and relative-speed gates. Actual encoder backing-buffer ownership has separa
 and progressive one- or three-component 8-bit Huffman JPEGs in the coefficient domain, writes `jbrd`, and
 reconstructs and compares every source byte before exact-mode success. Its 250-file real JPEG archive, compression, speed, bounded sink-verification, and browser parity gates pass. Exact transcode
 walks APP metadata through EOI and requires Exif orientation absent or 1, Exif color absent or explicitly sRGB, and no ICC or the checked deterministic sRGB ICC.
+If the primary Exif directory has no orientation, a supported XMP orientation other than 1 also prevents transcoding.
 Pinned libjxl 0.12.0 reconstructs first-party grayscale output byte for byte. Four baseline and progressive grayscale files with odd dimensions, optimized Huffman tables, and restart markers also match pinned `djxl` grayscale pixels within one code.
 
 The checklist below preserves the initial decode roadmap and its original groupings.

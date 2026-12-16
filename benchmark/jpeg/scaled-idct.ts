@@ -59,8 +59,6 @@ export const executeScaledIdctResize = async (
   const scaleDenominator =
     mode === 'scaled'
       ? selectDecodeScaleDenominator(
-          sourceWidth,
-          sourceHeight,
           { x: 0, y: 0, width: sourceWidth, height: sourceHeight },
           [resizeOperation],
           decoder.capabilities.scaledDecode,

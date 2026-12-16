@@ -90,6 +90,9 @@ have focused fixture or benchmark coverage.
 - [x] Treat a full-range `cICP` chunk with unspecified (2) primaries and transfer as absent, so the other color chunks apply
 - [x] Read EXIF orientation 1–8 from `eXIf`. `autoOrient()` applies it to
   dimensions and pixels. `keepExif()` saves orientation 1 after correction.
+- [x] When EXIF has no orientation, read `tiff:Orientation` from one
+  uncompressed Adobe XMP `iTXt` packet up to 64 KiB with empty language
+  and translated keyword fields.
 - [ ] Physical pixel dimensions (`pHYs`)
 - [ ] Text chunks (`tEXt`, `zTXt`, and `iTXt`) with decompression limits
 - [ ] Significant bits (`sBIT`), suggested palettes, background color, and

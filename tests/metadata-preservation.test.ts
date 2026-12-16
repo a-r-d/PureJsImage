@@ -100,6 +100,39 @@ const taggedJpeg = (): {
 const orientation = (exif: Uint8Array | undefined): number | undefined => exif?.[18]
 
 describe('metadata preservation', () => {
+  it('uses only the first JPEG EXIF directory, then falls back to XMP in either order', async () => {
+    // The original APP1 says 6. Prepend a directory without a tag or with
+    // explicit upright orientation, plus an XMP packet requesting a mirror.
+    const { data, exif } = taggedJpeg()
+    const plain = await Image.open(data)
+    const xmp = Buffer.from(
+      'http://ns.adobe.com/xap/1.0/\0' +
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+        '<rdf:Description xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Orientation="2"/></rdf:RDF>',
+    )
+    const upright = await plain.toRaw()
+    const mirrored = await plain.flop().toRaw()
+    expect(await (await Image.open(addSegment(data, 0xe1, xmp))).autoOrient().toRaw()).toEqual(
+      await plain.rotate(90).toRaw(),
+    )
+    for (const explicit of [false, true]) {
+      const directory = exif.slice()
+      directory[18] = 1
+      if (!explicit) directory[10] = 0x13 // Change the orientation tag to a different tag.
+      const first = Buffer.concat([Buffer.from('Exif\0\0'), directory])
+      const input = addSegment(data, 0xe1, first)
+      expect(await (await Image.open(input)).autoOrient().toRaw()).toEqual(upright)
+      for (const tagged of [
+        addSegment(input, 0xe1, xmp),
+        addSegment(addSegment(data, 0xe1, xmp), 0xe1, first),
+      ]) {
+        const image = await Image.open(tagged)
+        expect((await image.metadata()).orientation).toBe(explicit ? 1 : 2)
+        expect(await image.autoOrient().toRaw()).toEqual(explicit ? upright : mirrored)
+      }
+    }
+  })
+
   it('ignores JPEG orientation in an incomplete directory or with a malformed duplicate', async () => {
     const { data, exif } = taggedJpeg()
     const plain = await (await Image.open(data)).jpeg().toBuffer()

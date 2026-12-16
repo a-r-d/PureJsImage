@@ -54,7 +54,12 @@ export interface PixelBlock {
 export const isByteColorFormat = (format: PixelFormat): format is 'gray8' | 'rgb8' | 'rgba8' =>
   format === 'gray8' || format === 'rgb8' || format === 'rgba8'
 
-const hasCompleteRows = (block: PixelBlock, format: PixelFormat, rowBytes: number): boolean =>
+/** A view can end at its last pixel, without the padding between rows. */
+export const hasCompleteRows = (
+  block: PixelBlock,
+  format: PixelFormat,
+  rowBytes: number,
+): boolean =>
   block.format === format &&
   block.height >= 1 &&
   block.stride >= rowBytes &&

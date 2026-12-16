@@ -3,6 +3,16 @@ import { PNG } from 'pngjs'
 
 // Deterministic generators so tests run from a clean checkout without the benchmark corpus.
 
+// The green frame hides the whole red canvas but restores it before the blue patch.
+export const restorePreviousGif = (): Uint8Array => {
+  const buffer = new Uint8Array(512)
+  const writer = new GifWriter(buffer, 3, 1, { palette: [0x000000, 0xff0000, 0x00ff00, 0x0000ff] })
+  writer.addFrame(0, 0, 3, 1, [1, 1, 1], { disposal: 1 })
+  writer.addFrame(0, 0, 3, 1, [2, 2, 2], { disposal: 3 })
+  writer.addFrame(1, 0, 1, 1, [3])
+  return buffer.subarray(0, writer.end())
+}
+
 /**
  * A 48x40, 12-frame GIF written by the independent omggif encoder: a full first frame, then small
  * rectangles with transparency and a mix of keep and restore-to-background disposal.

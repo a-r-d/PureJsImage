@@ -785,7 +785,9 @@ fn render_vertical(f: &mut Filter, count: usize, from: usize, to: usize) {
         } else {
             255.
         };
-        let alpha = f64::from(alpha).clamp(0., 255.);
+        // Lanczos can overshoot full coverage. Clamp only the stored byte
+        // so the premultiplied color is divided by its actual weight.
+        let alpha = f64::from(alpha);
         let scale = if alpha > 0. { 255. / alpha } else { 0. };
         for c in 0..3 {
             out[c] = byte(f64::from(pixel[c]) * scale);

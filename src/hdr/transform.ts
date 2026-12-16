@@ -1,6 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
 import type { ImageDecoder } from '../codec.ts'
-import { jpegCodec } from '../codecs/jpeg.ts'
 import { cropPixelBlocks } from '../crop.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { EvidenceContext } from '../evidence.ts'
@@ -882,9 +881,9 @@ const encodeJpeg = async (
   maximum: number,
   metadata?: Readonly<PreservedMetadata>,
 ): Promise<MaterializedBytes> => {
-  if (!jpegCodec.createEncoder) throw unsupportedOperation('JPEG encoding is unavailable')
+  const { createBaselineJpegEncoder } = await import('../codecs/jpeg-codec-encoder.ts')
   const sink = new MaterializedUint8ArraySink(budget, maximum)
-  const encoder = await jpegCodec.createEncoder(sink, {
+  const encoder = await createBaselineJpegEncoder(sink, {
     width: raster.width,
     height: raster.height,
     pixelFormat: raster.channels === 1 ? 'gray8' : 'rgb8',

@@ -88,7 +88,10 @@ coverage.
 - [x] EXIF item discovery and opt-in preservation through `keepExif()`
 - [x] For still images without `irot` or `imir`, `autoOrient()` uses EXIF
   orientation 1–8 from the primary image. Native transforms take priority.
-- [ ] XMP item discovery and metadata exposure
+- [x] Still images with neither a native transform nor EXIF orientation can
+  use `tiff:Orientation` from one uncompressed `application/rdf+xml` XMP
+  item up to 64 KiB linked to the primary image by `cdsc`.
+- [ ] General XMP metadata exposure
 - [x] Compatible RGB matrix/TRC ICC profile parsing, color-managed conversion,
   and opt-in preservation through `keepIcc()`
 - [x] Metadata stripping by default and explicit EXIF and ICC preservation controls

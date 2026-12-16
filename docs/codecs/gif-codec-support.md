@@ -115,6 +115,8 @@ or every composited frame when opened with `{ animated: true }`.
 - [x] Frame rectangles cropped to the changed region
 - [x] Unchanged pixels inside a frame rectangle written as transparent
 - [x] Disposal method 1, and method 2 when the next frame clears pixels
+  to transparency. A frame that clears reserves one palette entry for
+  transparency, leaving up to 255 opaque colors.
 - [ ] Disposal method 3 output
 - [x] Local palettes, reusing the first frame's global table when every drawn
   color is in it

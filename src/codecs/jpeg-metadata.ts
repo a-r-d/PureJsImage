@@ -1,6 +1,15 @@
 import { invalidInput, limitExceeded } from '../errors.ts'
 import { exifOrientation } from '../metadata.ts'
 
+const xmpHeader = 'http://ns.adobe.com/xap/1.0/\0'
+
+export const jpegXmpPacket = (segment: Uint8Array): Uint8Array | undefined => {
+  for (let i = 0; i < xmpHeader.length; i++) {
+    if (segment[i] !== xmpHeader.charCodeAt(i)) return
+  }
+  return segment.subarray(xmpHeader.length)
+}
+
 export const isJpegExif = (segment: Uint8Array): boolean =>
   segment[0] === 0x45 &&
   segment[1] === 0x78 &&

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
 import { PNG } from 'pngjs'
+import { describe, expect, it } from 'vitest'
 
 import type { ResizeOptions } from '../src/index.ts'
 import type { PixelBlock } from '../src/pixel.ts'
@@ -289,8 +289,8 @@ describe('streaming resize', () => {
   })
 
   it.each([
-    [57, 'd2d8a18a83055c87d5fe45cab776ef5b4605920bab847425ea944cad10d4f1bb'],
-    [135, 'ab6a2046380861fc67504f64c603ce99160c518e9f45f53ef59f2c6a4f109aeb'],
+    [57, 'a57e5d3cfe71260304af7475eacbb82221d82f1d406fc3b470601d180e38b094'],
+    [135, 'd74add6913ae34edacb5d140e307790b1e5ad68e23729dc7ec7ad25deef8704e'],
   ] as const)(
     'preserves the scalar Lanczos result at width %i with transparent margins',
     async (width, expected) => {
@@ -305,8 +305,9 @@ describe('streaming resize', () => {
             ],
       )
       const output = await execute(input, { width, height: 17, fit: 'fill' })
-      // Pinned from the scalar implementation. The upscale includes exact single-sample
-      // columns beside wider footprints, and both widths end in an unpaired column.
+      // Scalar Lanczos divides by filtered alpha before clamping coverage.
+      // The upscale has single-sample columns beside wider footprints.
+      // Both widths end in an unpaired column.
       expect(createHash('sha256').update(output.data).digest('hex')).toBe(expected)
     },
   )

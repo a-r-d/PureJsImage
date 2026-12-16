@@ -284,8 +284,8 @@ Jimp with PureJsImage 0.21.0.
 - The same entry adds `circle(pixels, options)`, `roundCorners(pixels, options)`
   and `mask(pixels, source, options)` for an existing RGBA8 output. These
   change alpha in place. As in Jimp 1.7, a zero circle radius selects
-  the default and the inside rim can increase
-  alpha. Jimp 2.3 treats zero circle radius as fully transparent. See
+  the default. The inside rim scales existing alpha, so transparent pixels
+  stay transparent. Jimp 2.3 treats zero circle radius as fully transparent. See
   [masks and rounded corners](#masks-and-rounded-corners) for both versions.
 - Use `.composite(circleMask())` or `.composite(pixelMask(stencil))` on a
   straight RGBA8 base to multiply alpha one row at a time. A zero circle

@@ -1522,6 +1522,34 @@ describe('TIFF codec', () => {
     expect(decoded.format).toBe('rgba8')
     expect(Array.from(decoded.data)).toEqual(Array.from(source.data))
 
+    // An embedded decoder may return a view ending at the final pixel.
+    const padded = new Uint8Array(16 + 12)
+    padded.set(source.data.subarray(0, 12))
+    padded.set(source.data.subarray(12), 16)
+    const withRows = (data: Uint8Array): ImageCodec => ({
+      ...webpCodec,
+      async createDecoder() {
+        return {
+          width: 3,
+          height: 2,
+          pixelFormat: 'rgba8',
+          capabilities: {
+            sequential: true,
+            regionDecode: false,
+            scaledDecode: false,
+            progressive: false,
+          },
+          async *decode() {
+            yield { x: 0, y: 0, width: 3, height: 2, stride: 16, format: 'rgba8', data }
+          },
+        }
+      },
+    })
+    const strided = createTiffCodec({ embeddedCodecs: [withRows(padded)] })
+    expect((await decodeDirect(input, strided)).data).toEqual(decoded.data)
+    const short = createTiffCodec({ embeddedCodecs: [withRows(padded.subarray(0, -1))] })
+    await expect(decodeDirect(input, short)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+
     const lossy = await (await Image.open(sourcePng)).webp({ quality: 80 }).toBuffer()
     const lossyTiff = tiffFixture({
       width: 3,

@@ -1,4 +1,4 @@
-import { jpegCodec } from '../../codecs/jpeg.ts'
+import { jpegRasterInput } from '../../codecs/jpeg-input.ts'
 import type { ScientificReaderDescriptor } from '../reader.ts'
 import { createImageCodecScientificReader } from '../image-codec-reader.ts'
 
@@ -19,5 +19,5 @@ export const jpegReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
 
 export const jpegReader = createImageCodecScientificReader({
   descriptor: jpegReaderDescriptor,
-  codec: jpegCodec,
+  codec: jpegRasterInput,
 })

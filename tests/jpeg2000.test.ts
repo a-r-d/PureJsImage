@@ -13,6 +13,21 @@ import { channelSwappingRgbProfile } from './icc-fixtures.ts'
 
 const images = createNodeImageLibrary([jpeg2000Codec, pngCodec, jpegCodec])
 const fixture = (name: string): Promise<Buffer> => readFile(`benchmark/corpus/files/jp2/${name}`)
+
+it.each([
+  ['ffmpeg-lossy-rgb8.jp2', 28, 0, [255, 255, 255]],
+  ['ffmpeg-lossy-tiled-rgb8.jp2', 20, 16, [255, 255, 0]],
+] as const)('keeps adjacent wavelet samples out of a %s thumbnail', async (file, x, y, rgb) => {
+  const image = await images.open(await fixture(file))
+  const region = { x, y, width: 4, height: 4 }
+  const target = { width: 1, height: 1, fit: 'fill' } as const
+  const { width, height, data } = await image.toRaw()
+  const reference = images.fromRaw(data, { width, height, format: 'rgb8' })
+  const expected = await reference.crop(region).resize(target).toRaw()
+  expect([...expected.data]).toEqual(rgb)
+  expect((await image.crop(region).resize(target).toRaw()).data).toEqual(expected.data)
+})
+
 // ImageMagick 7.1.2-3 / OpenJPEG 2.5.3, lossless 2x2 straight-alpha RGBA.
 const openJpegAlpha = Buffer.from(
   'AAAADGpQICANCocKAAAAFGZ0eXBqcDIgAAAAAGpwMiAAAABPanAyaAAAABZpaGRyAAAAAgAAAAIABAcHAAAAAAAPY29scgEAAAAAABAAAAAiY2RlZgAEAAAAAAABAAEAAAACAAIAAAADAAMAAQAAAAAAqmpwMmP/T/9RADIAAAAAAAIAAAACAAAAAAAAAAAAAAACAAAAAgAAAAAAAAAAAAQHAQEHAQEHAQEHAQH/UgAMAAAAAQABBAQAAf9cAAdAQEhIUP9kACUAAUNyZWF0ZWQgYnkgT3BlbkpQRUcgdmVyc2lvbiAyLjUuM/+QAAoAAAAAACwAAf+TgICAgJPyAgDfz7AEAKfYAgDH2AM+wCg+YCAIBt8A/9k=',

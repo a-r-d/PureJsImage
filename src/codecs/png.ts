@@ -8,9 +8,11 @@ import type {
 } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
+import { exifOrientation } from '../metadata.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
-import type { ImageSource } from '../source.ts'
+import { type ImageSource, readExactly } from '../source.ts'
+import { xmpOrientation } from '../xmp-orientation.ts'
 import { decodePng, defaultDecoding, type PngDecoding, pngRasterInput } from './png-input.ts'
 
 export type PngColorType = 0 | 2 | 3 | 4 | 6
@@ -115,6 +117,15 @@ const pngRuntimeBinding = {
 export const pngCodec: ImageCodec = {
   animationOptions,
   ...pngRasterInput,
+  // Scientific raster reads use storage coordinates and need no XML parser.
+  async metadata(source, limits, options) {
+    const { readPngMetadata } = await import('./png-metadata.ts')
+    return readPngMetadata(source, limits, options?.frame, async ({ exif, xmp }) => {
+      const orientation = exif && exifOrientation(exif)
+      if (orientation !== undefined || !xmp) return orientation
+      return xmpOrientation(await readExactly(source, xmp.offset, xmp.length))
+    })
+  },
   ...pngRuntimeBinding,
   selection: { frames: true, resolutionLevels: false },
   encoderPixelFormats: ['gray8', 'rgb8', 'rgba8', 'gray16', 'rgb16', 'rgba16'],

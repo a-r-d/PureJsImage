@@ -51,6 +51,22 @@ test('renders the requested progressive JPEG crop from a Blob before resizing', 
     const baseline = await images.open(await images.fromRaw(pixels, options).jpeg().toBlob())
     const pixel = baseline.crop({ x: 1, y: 1, width: 1, height: 1 })
     const original = await pixel.toRaw()
+    const region = { x: 1, y: 1, width: 3, height: 3 }
+    const tiny = { width: 1, height: 1, fit: 'fill' } as const
+    const thumbnail = await baseline.crop(region).resize(tiny).toRaw()
+    const expected = await images
+      .fromRaw((await baseline.toRaw()).data, options)
+      .crop(region)
+      .resize(tiny)
+      .toRaw()
+    const size = { width: 16, height: 16, format: 'rgb8' } as const
+    const stripes = Uint8Array.from({ length: 16 * 16 * 3 }, (_, i) =>
+      i % 3 === (Math.floor(i / 3) % 16 < 8 ? 0 : 2) ? 255 : 0,
+    )
+    const colors = await images.open(
+      await images.fromRaw(stripes, size).jpeg({ quality: 100, chromaSubsampling: '420' }).toBlob(),
+    )
+    const red = await colors.crop({ x: 0, y: 0, width: 8, height: 16 }).resize(tiny).toRaw()
     const clamped = await pixel
       .resize({ width: 32, height: 32, withoutEnlargement: 'clamp' })
       .toRaw()
@@ -59,6 +75,8 @@ test('renders the requested progressive JPEG crop from a Blob before resizing', 
       decodedPixels: session.finalize().execution.decodedPixels,
       plannedRegion: plan.decoderRegion,
       samePixel: original.data.every((byte, i) => byte === clamped.data[i]),
+      sameThumbnail: thumbnail.data.every((byte, i) => byte === expected.data[i]),
+      red: Number(red.data[0]) > 240 && Number(red.data[2]) < 16,
     }
   }, '/crop.js')
   expect(result).toEqual({
@@ -66,5 +84,7 @@ test('renders the requested progressive JPEG crop from a Blob before resizing', 
     decodedPixels: 48 * 32,
     plannedRegion: { x: 33, y: 35, width: 48, height: 32 },
     samePixel: true,
+    sameThumbnail: true,
+    red: true,
   })
 })

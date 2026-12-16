@@ -7,8 +7,8 @@ import {
   unsupportedOperation,
 } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
-import { exifOrientation } from '../metadata.ts'
 import { type ImageSource, readExactly } from '../source.ts'
+import { maxOrientationPacketBytes } from '../xmp-orientation.ts'
 import { crc32, updateCrc32 } from './crc32.ts'
 import { ascii, uint32BigEndian } from './helpers.ts'
 import {
@@ -27,6 +27,10 @@ import type { PngColorType } from './png.ts'
 import { PngAnimationIndex } from './png-animation-index.ts'
 import { isPng } from './png-common.ts'
 export const sourceReadSize = 65_536
+
+// Adobe XMP uses uncompressed iTXt with empty language and translated keyword.
+const xmpKeyword = 'XML:com.adobe.xmp\0'
+const xmpHeader = `${xmpKeyword}\0\0\0\0`
 
 export interface ChunkRange {
   readonly offset: number
@@ -53,6 +57,7 @@ export interface PngDescription {
   readonly iccProfile: Uint8Array | undefined
   readonly gamma: number | undefined
   readonly exif: Uint8Array | undefined
+  readonly xmp: Pick<ChunkRange, 'offset' | 'length'> | undefined
 }
 
 const isColorType = (value: number): value is PngColorType =>
@@ -313,6 +318,8 @@ export const parsePng = async (
   let foundCicp = false
   let compressedIcc: Uint8Array<ArrayBuffer> | undefined
   let exif: Uint8Array | undefined
+  let xmp: PngDescription['xmp']
+  let foundXmp = false
   let gamma: number | undefined
   let encodedGamma: number | undefined
   let chromaticities: RgbChromaticities | undefined
@@ -370,6 +377,21 @@ export const parsePng = async (
       if (exif) throw invalidInput('PNG contains multiple eXIf chunks')
       if (length > 16 * 1024 * 1024) throw limitExceeded('PNG EXIF data exceeds 16 MiB')
       exif = Uint8Array.from(await readExactly(source, dataOffset, length))
+    } else if (!requireImageData && type === 'iTXt' && length >= xmpHeader.length) {
+      const header = ascii(
+        await readExactly(source, dataOffset, xmpHeader.length),
+        0,
+        xmpHeader.length,
+      )
+      if (header.startsWith(xmpKeyword)) {
+        // Defer the packet read until we know whether EXIF takes precedence.
+        const size = length - xmpHeader.length
+        xmp =
+          !foundXmp && header === xmpHeader && size > 0 && size <= maxOrientationPacketBytes
+            ? { offset: dataOffset + xmpHeader.length, length: size }
+            : undefined
+        foundXmp = true
+      }
     } else if (type === 'gAMA') {
       if (foundGamma) throw invalidInput('PNG contains multiple gAMA chunks')
       if (imageDataState !== 'before' || foundPalette)
@@ -525,6 +547,7 @@ export const parsePng = async (
     iccProfile,
     gamma,
     exif,
+    xmp,
   }
 }
 
@@ -535,11 +558,12 @@ export const readPngMetadata = async (
   source: ImageSource,
   limits: ImageLimits,
   frame?: number,
+  readOrientation?: (description: PngDescription) => Promise<number | undefined>,
 ): Promise<ImageMetadata> => {
   const description = await parsePng(source, limits, false)
   if (frame !== undefined && frame >= description.frames)
     throw invalidInput('PNG frame does not exist')
-  const orientation = description.exif && exifOrientation(description.exif)
+  const orientation = await readOrientation?.(description)
   return {
     width: description.width,
     height: description.height,

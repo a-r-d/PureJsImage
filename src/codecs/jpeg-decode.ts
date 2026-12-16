@@ -3,6 +3,7 @@ import {
   type DecodeScalePlan,
   type DecodeScales,
   decodeScales,
+  jpegSubsampled,
   jpegWorkingFrame,
   plannedDecodeScale,
 } from '../decode-scale.ts'
@@ -91,6 +92,7 @@ class JpegDecoder implements ImageDecoder {
     progressive: false,
   })
   readonly [decodeScales]?: DecodeScales
+  readonly [jpegSubsampled]: boolean
   readonly #jpeg: BaselineJpeg
   readonly #accelerations: readonly JpegAcceleration[]
   readonly #tolerantDecoding: boolean
@@ -102,6 +104,11 @@ class JpegDecoder implements ImageDecoder {
   ) {
     this.width = jpeg.width
     this.height = jpeg.height
+    this[jpegSubsampled] = jpeg.components.some(
+      (component) =>
+        component.horizontalSampling !== jpeg.maximumHorizontalSampling ||
+        component.verticalSampling !== jpeg.maximumVerticalSampling,
+    )
     this.#jpeg = jpeg
     this.#accelerations = accelerations
     this.#tolerantDecoding = tolerantDecoding

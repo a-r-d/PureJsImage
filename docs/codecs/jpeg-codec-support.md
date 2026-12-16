@@ -51,6 +51,8 @@ supported until its output is independently validated.
 - [x] Grayscale-to-RGB output
 - [x] YCbCr-to-RGB output
 - [x] EXIF orientation values 1-8 through explicit `autoOrient()` processing
+- [x] Use the first EXIF directory. If it has no orientation, read
+  `tiff:Orientation` from one standard UTF-8 XMP APP1 packet.
 - [x] Four-component CMYK JPEG decode with an explicit Adobe transform marker
 - [x] Adobe YCCK JPEG decode and Adobe color-transform detection
 - [x] Three-component JPEGs explicitly encoded as RGB rather than YCbCr
@@ -108,6 +110,9 @@ supported until its output is independently validated.
 - [x] Decoder-driven resize planning for full-frame downscales; it selects the
   largest safe denominator that still supplies the requested output dimensions
   and avoids reconstructing discarded full-resolution MCU samples
+- [x] Keep exact crop bounds before resizing. Crops use full-resolution
+  samples when the image has subsampled color or the crop cuts through
+  an 8 × 8 block. This can take longer.
 - [x] Restart-marker-assisted region seeking plus skipped IDCT and color work for
   MCUs outside the requested crop where the file permits it
 - [x] Lossless coefficient-domain quarter turns, flip, transpose and MCU-aligned crop

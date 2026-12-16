@@ -13,6 +13,54 @@ const source = images.fromRaw(
 )
 const crop = { x: 33, y: 37, width: 48, height: 32 }
 
+it('keeps neighboring black columns out of a white JPEG crop when both axes shrink', async () => {
+  const size = { width: 16, height: 16, format: 'rgb8' } as const
+  const target = { width: 1, height: 1, fit: 'fill' } as const
+  for (const width of [2, 3, 4, 8]) {
+    const data = Uint8Array.from({ length: 16 * 16 * 3 }, (_, i) =>
+      Math.floor(i / 3) % 16 < width ? 255 : 0,
+    )
+    const bytes = await images
+      .fromRaw(data, size)
+      .jpeg({ quality: 100, chromaSubsampling: '444' })
+      .toBuffer()
+    const photo = await images.open(bytes)
+    const full = await photo.toRaw()
+    const region = { x: 0, y: 0, width, height: 8 }
+    const result = photo.crop(region).resize(target)
+    const reference = images.fromRaw(full.data, size).crop(region).resize(target)
+    expect(await result.toRaw(), String(width)).toEqual(await reference.toRaw())
+    const plan = await explainImage(result.jpeg())
+    expect(plan.decoderRegion).toEqual(region)
+    expect(plan.scaleDenominator).toBe(width === 8 ? 8 : 1)
+  }
+})
+
+it.each(['420', '422'] as const)(
+  'keeps %s chroma at the original resolution across aligned crop edges',
+  async (chromaSubsampling) => {
+    const size = { width: 32, height: 16, format: 'rgb8' } as const
+    const target = { width: 1, height: 1, fit: 'fill' } as const
+    for (const width of [8, 16]) {
+      // The 8-pixel edge splits a chroma block. At 16 pixels reduced
+      // interpolation still pulls in too much blue from the next block.
+      const data = Uint8Array.from({ length: 32 * 16 * 3 }, (_, i) =>
+        i % 3 === (Math.floor(i / 3) % 32 < width ? 0 : 2) ? 255 : 0,
+      )
+      const encoded = await images
+        .fromRaw(data, size)
+        .jpeg({ quality: 100, chromaSubsampling })
+        .toBuffer()
+      const photo = await images.open(encoded)
+      const full = images.fromRaw((await photo.toRaw()).data, size)
+      const region = { x: 0, y: 0, width, height: 16 }
+      const expected = await full.crop(region).resize(target).toRaw()
+      expect(expected.data[0]).toBeGreaterThan(240)
+      expect(await photo.crop(region).resize(target).toRaw()).toEqual(expected)
+    }
+  },
+)
+
 it('keeps the original baseline JPEG crop when a resize preserves either axis', async () => {
   const rgb = Uint8Array.from({ length: 16 * 16 * 3 }, (_, i) =>
     Math.floor(i / 3) % 16 < 4 ? 255 : 0,

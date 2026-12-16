@@ -59,7 +59,7 @@ it('respects a byte offset, odd stride, padding and an unpadded last row', () =>
   expect(bytes).toEqual(Uint8Array.of(9, 1, 2, 3, 255, 0, 0, 0, 0, 0, 16, 32, 48, 254, 8))
 })
 
-it('matches Jimp circular cutouts, including the rim that can reveal transparent RGB', () => {
+it('matches Jimp 1.7 circular cutouts on opaque inputs, including zero radius', () => {
   const width = 6
   const height = 5
   const stride = width * 4 + 1
@@ -70,7 +70,6 @@ it('matches Jimp circular cutouts, including the rim that can reveal transparent
     { x: -0.5, y: 3, radius: 3.75 },
   ]) {
     const reference = new Jimp({ width, height, color: 0x123456ff })
-    reference.setPixelColor(0x11223300, 1, 1)
     const bytes = new Uint8Array(height * stride).fill(99)
     for (let y = 0; y < height; y++)
       bytes.set(reference.bitmap.data.subarray(y * width * 4, (y + 1) * width * 4), y * stride)
@@ -83,6 +82,21 @@ it('matches Jimp circular cutouts, including the rim that can reveal transparent
         expect(getPixelColor(pixels, x, y)).toBe(reference.getPixelColor(x, y))
     }
   }
+})
+
+it('scales existing alpha at the circle rim without revealing hidden RGB', () => {
+  const pixels = {
+    ...layout,
+    width: 3,
+    height: 1,
+    stride: 12,
+    data: Uint8Array.of(11, 22, 33, 0, 44, 55, 66, 99, 77, 88, 99, 128),
+  }
+  const options = { x: 1, y: 0, radius: 1.5 }
+  circle(pixels, options)
+  expect(pixels.data).toEqual(Uint8Array.of(11, 22, 33, 0, 44, 55, 66, 99, 77, 88, 99, 64))
+  circle(pixels, options)
+  expect(pixels.data).toEqual(Uint8Array.of(11, 22, 33, 0, 44, 55, 66, 99, 77, 88, 99, 32))
 })
 
 it('matches Jimp 2.3 rounded corners on padded rows without changing RGB or increasing alpha', () => {

@@ -773,15 +773,14 @@ export const rotationDimensions = (
   if (normalized === 0 || normalized === 180) return { width, height }
   if (normalized === 90 || normalized === 270) return { width: height, height: width }
   const radians = (normalized * Math.PI) / 180
+  const sin = Math.abs(Math.sin(radians))
+  const cos = Math.abs(Math.cos(radians))
+  // Trig and angle normalization can push an integral extent a few ulps
+  // above its true value. An extra row would move the center by half a pixel.
+  const tolerance = 8 * Number.EPSILON * (width + height)
   return {
-    width: Math.max(
-      1,
-      Math.ceil(Math.abs(width * Math.cos(radians)) + Math.abs(height * Math.sin(radians))),
-    ),
-    height: Math.max(
-      1,
-      Math.ceil(Math.abs(width * Math.sin(radians)) + Math.abs(height * Math.cos(radians))),
-    ),
+    width: Math.max(1, Math.ceil(width * cos + height * sin - tolerance)),
+    height: Math.max(1, Math.ceil(width * sin + height * cos - tolerance)),
   }
 }
 
@@ -1058,6 +1057,13 @@ export const createTiffEncodeOperation = (options: TiffEncodeOptions): PipelineO
   return encodeOperation('tiff', options)
 }
 
+// A rounded scale can put a half-pixel tie just below the midpoint, e.g.
+// 11 * (15 / 22). Use the same tie rule for the canvas and its content.
+export const scaledDimension = (size: number, scale: number): number => {
+  const scaled = size * scale
+  return Math.max(1, Math.round(scaled + Number.EPSILON * scaled))
+}
+
 export const calculateResizeDimensions = (
   width: number,
   height: number,
@@ -1086,8 +1092,8 @@ export const calculateResizeDimensions = (
         : (fit === 'inside' ? Math.min : Math.max)(w / width, h / height),
   )
   return {
-    width: Math.max(1, Math.round(width * scale)),
-    height: Math.max(1, Math.round(height * scale)),
+    width: scaledDimension(width, scale),
+    height: scaledDimension(height, scale),
   }
 }
 

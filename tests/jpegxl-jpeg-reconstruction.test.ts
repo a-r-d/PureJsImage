@@ -230,6 +230,27 @@ const readJbrd = async (): Promise<Uint8Array> => {
 }
 
 describe('JPEG XL JPEG reconstruction metadata', () => {
+  it('rejects a transcode that would drop XMP orientation unless primary EXIF overrides it', async () => {
+    const source = readFileSync('benchmark/corpus/files/jpeg-reference/generated-progressive.jpg')
+    const packet = new TextEncoder().encode(
+      'http://ns.adobe.com/xap/1.0/\0' +
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+        '<rdf:Description xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Orientation="6"/></rdf:RDF>',
+    )
+    const rotated = withLeadingMarker(source, jpegSegment(0xe1, packet))
+    await expect(inspectJpegReconstructionEligibility(rotated)).resolves.toMatchObject({
+      eligible: false,
+      reasonCodes: ['unsupported-display-orientation'],
+    })
+    await expect(transcodeJpegToJpegXl(rotated)).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
+    const upright = withLeadingMarker(rotated, exifOrientationMarker(1))
+    await expect(inspectJpegReconstructionEligibility(upright)).resolves.toMatchObject({
+      eligible: true,
+    })
+  })
+
   it('restricts exact transcode to display-equivalent Exif orientation and ICC semantics', async () => {
     const source = new Uint8Array(
       readFileSync('benchmark/corpus/files/jpeg-reference/generated-progressive.jpg'),

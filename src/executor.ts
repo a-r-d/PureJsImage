@@ -15,7 +15,7 @@ import { grayscalePixelBlocks, modulatePixelBlocks } from './color-filters.ts'
 import { compositePixelBlocks, type OverlayCache } from './composite.ts'
 import { convertedPixelColorSemantics, convertPixelBlocks, rawFormats } from './convert.ts'
 import { cropPixelBlocks } from './crop.ts'
-import { plannedDecodeScale } from './decode-scale.ts'
+import { jpegSubsampled, plannedDecodeScale } from './decode-scale.ts'
 import { displayByteBlocks } from './display-bytes.ts'
 import { ImageError, invalidInput, unsupportedOperation } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
@@ -105,24 +105,7 @@ export interface PipelineExecutionOptions extends AbortOptions {
 
 export type DecodeScaleDenominator = 1 | 2 | 4 | 8
 
-export const containingAlignedRegion = (
-  region: Region,
-  sourceWidth: number,
-  sourceHeight: number,
-  step: number,
-): Region | undefined => {
-  const x = ((region.x / step) | 0) * step
-  const y = ((region.y / step) | 0) * step
-  const width = Math.min(sourceWidth, Math.ceil((region.x + region.width) / step) * step) - x
-  const height = Math.min(sourceHeight, Math.ceil((region.y + region.height) / step) * step) - y
-  return width < step || height < step || width % step || height % step
-    ? undefined
-    : { x, y, width, height }
-}
-
 export const selectDecodeScaleDenominator = (
-  sourceWidth: number,
-  sourceHeight: number,
   decoderRegion: Region,
   stages: readonly PipelineOperation[],
   scaledDecode: boolean,
@@ -137,15 +120,14 @@ export const selectDecodeScaleDenominator = (
     firstStage.colorSpace === 'linear-light'
   )
     return 1
-  const target = calculateResizeDimensions(decoderRegion.width, decoderRegion.height, firstStage)
-  // Aligning a narrow crop can make it appear large enough to shrink even
-  // when an axis must be copied at full resolution.
-  if (target.width >= decoderRegion.width || target.height >= decoderRegion.height) return 1
+  const { x, y, width, height } = decoderRegion
+  const target = calculateResizeDimensions(width, height, firstStage)
   for (const denominator of [8, 4, 2] as const) {
-    const region = containingAlignedRegion(decoderRegion, sourceWidth, sourceHeight, denominator)
-    if (!region) continue
-    const scaledWidth = region.width / denominator
-    const scaledHeight = region.height / denominator
+    // Each decoded sample covers a complete cell. Rounding a crop out to the
+    // cell grid would mix neighboring pixels into the requested image.
+    if (x % denominator || y % denominator || width % denominator || height % denominator) continue
+    const scaledWidth = width / denominator
+    const scaledHeight = height / denominator
     if (scaledWidth < target.width || scaledHeight < target.height) continue
     const scaled = calculateResizeDimensions(scaledWidth, scaledHeight, firstStage)
     if (scaled.width === target.width && scaled.height === target.height) return denominator
@@ -232,10 +214,10 @@ export const prepareDecode = (
           fullSizeCrop = canCrop
           return 1
         }
-        return selectDecodeScaleDenominator(width, height, decoderRegion, stages, true)
+        return selectDecodeScaleDenominator(decoderRegion, stages, true)
       },
     },
-    resolve(decoder: ImageDecoder) {
+    resolve(decoder: ImageDecoder & { readonly [jpegSubsampled]?: boolean }) {
       const { width, height, capabilities } = decoder
       const planned =
         jpegPlan ??
@@ -258,16 +240,23 @@ export const prepareDecode = (
             stages: [{ type: 'crop', ...requested }, ...planned.stages],
           }
         : planned
+      const { decoderRegion } = output
+      // Reduced wavelet levels and JPEG-derived JXL reconstruction can sample
+      // across crop edges. JPEG needs whole 8x8 blocks and full chroma sampling.
+      const partialJpegBlock =
+        format === 'jpeg' &&
+        (decoder[jpegSubsampled] ||
+          decoderRegion.x % 8 ||
+          decoderRegion.y % 8 ||
+          decoderRegion.width % 8 ||
+          decoderRegion.height % 8)
+      const needsFullSamples =
+        cropped && (format === 'jp2' || format === 'jpegxl' || partialJpegBlock)
       const scaleDenominator = selectDecodeScaleDenominator(
-        width,
-        height,
-        output.decoderRegion,
+        decoderRegion,
         output.stages,
-        capabilities.scaledDecode && !fullSizeCrop && !output.window,
+        capabilities.scaledDecode && !fullSizeCrop && !needsFullSamples && !output.window,
       )
-      const decoderRegion =
-        containingAlignedRegion(output.decoderRegion, width, height, scaleDenominator) ??
-        output.decoderRegion
       return { output, decoderRegion, scaleDenominator, regionDecode, fallback, cropped }
     },
   }

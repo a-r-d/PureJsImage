@@ -188,3 +188,18 @@ test('renders a fallback glyph inside an SVG clip', async ({ page }) => {
   }, Array.from(textFontFixture()))
   expect(result).toEqual([32, 1])
 })
+
+test('includes offscreen SVG symbol geometry in a visible filter region', async ({ page }) => {
+  await loadBundles(page, { svg: 'src/svg/index.ts' })
+  const alpha = await page.evaluate(() => {
+    const { data } = svg.rasterizeSvg(`<svg width="8" height="1">
+      <filter id="half" x="0" width="50%"><feOffset/></filter>
+      <symbol id="tile"><rect width="4" height="1"/></symbol>
+      <g filter="url(#half)">
+        <use href="#tile" x="1" width="4" height="1"/>
+        <use href="#tile" x="10" width="4" height="1"/>
+      </g></svg>`)
+    return [...data.filter((_, i) => i % 4 === 3)]
+  })
+  expect(alpha).toEqual([0, 255, 255, 255, 255, 0, 0, 0])
+})

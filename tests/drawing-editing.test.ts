@@ -40,6 +40,63 @@ it('colors clipped shapes with a canvas gradient including stop alpha', async ()
   expect(() => linearGradient(box, box, stops)).toThrow()
   expect(() => linearGradient(box, { x: 2, y: 3 }, [...stops].reverse())).toThrow()
 })
+it('keeps hard stops at the same pixel when rescaling linear and radial gradients', () => {
+  const origin = { x: 0, y: 0.5 }
+  const expected = Uint8Array.of(255, 0, 0, 255, 0, 0, 255, 128, 0, 0, 255, 128)
+  for (const radius of [3, 15]) {
+    const offset = 1.5 / radius
+    const colors = [
+      { offset, color: 'red' },
+      { offset, color: '#0000ff80' },
+    ]
+    for (const fill of [
+      linearGradient(origin, { x: radius, y: 0.5 }, colors),
+      radialGradient(origin, radius, colors),
+    ]) {
+      const row = new Uint8Array(12).fill(255)
+      fill.paint(row, 0, 0)
+      expect(row).toEqual(expected)
+    }
+  }
+  // An off-center SVG focal point uses a separate distance calculation.
+  const rendered = rasterizeSvg(`<svg width="3" height="1">
+    <defs><radialGradient id="g" gradientUnits="userSpaceOnUse"
+      cx="3" cy=".5" r="12" fx="0" fy=".5">
+      <stop offset="10%" stop-color="red"/>
+      <stop offset="10%" stop-color="blue" stop-opacity=".5"/>
+    </radialGradient></defs>
+    <rect width="3" height="1" fill="url(#g)"/></svg>`)
+  expect(rendered.data).toEqual(expected)
+})
+it('keeps a hard stop at the pixel center when the origin is fractional', () => {
+  const colors = [
+    { offset: 0.1, color: 'red' },
+    { offset: 0.1, color: 'blue' },
+  ]
+  // All three edges fall at x = 0.5. The division (0.5 - 0.2) / 3
+  // rounds just below 0.1.
+  const origin = { x: 0.2, y: 0.5 }
+  for (const fill of [
+    linearGradient({ x: 0, y: 0.5 }, { x: 5, y: 0.5 }, colors),
+    linearGradient(origin, { x: 3.2, y: 0.5 }, colors),
+    radialGradient(origin, 3, colors),
+  ]) {
+    const row = new Uint8Array(4).fill(255)
+    fill.paint(row, 0, 0)
+    expect([...row]).toEqual([0, 0, 255, 255])
+  }
+})
+it('keeps both edges of a stripe narrower than one gradient lookup interval', () => {
+  const stripe = linearGradient({ x: 0, y: 0 }, { x: 10000, y: 0 }, [
+    { offset: 0.09998, color: 'red' },
+    { offset: 0.09998, color: 'blue' },
+    { offset: 0.10007, color: 'blue' },
+    { offset: 0.10007, color: 'red' },
+  ])
+  const row = new Uint8Array(12).fill(127)
+  stripe.paint(row, 999, 0)
+  expect([...row]).toEqual([255, 0, 0, 127, 0, 0, 255, 127, 255, 0, 0, 127])
+})
 it.each([1, 65])('rounds fill coverage only once for alpha %i', async (alpha) => {
   const color = `#ff0000${alpha.toString(16).padStart(2, '0')}`
   const circle = await canvas.composite(ellipse(box, color)).toRaw()

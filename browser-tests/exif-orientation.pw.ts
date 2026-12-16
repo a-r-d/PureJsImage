@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
+import { Uint8ArraySink } from '../src/index.ts'
+import { writePhotoMetadata } from '../src/photo-metadata.ts'
 import { pngWithChunk, pngWithIcc } from '../tests/helpers/jpegxl-untagged-input.ts'
 import { displayP3RgbProfile } from '../tests/icc-fixtures.ts'
 import { Image } from '../tests/image-library.ts'
@@ -11,6 +13,63 @@ declare const library: typeof import('../src/browser.ts')
 declare const png: typeof import('../src/codec-entries/png.ts')
 declare const webp: typeof import('../src/codec-entries/webp.ts')
 declare const avif: typeof import('../src/codec-entries/avif.ts')
+declare const jpeg: typeof import('../src/codec-entries/jpeg.ts')
+declare const transcode: typeof import('../src/jpegxl.ts')
+
+test('applies XMP-only orientation once across four photo formats', async ({ page }) => {
+  await loadBundles(page, {
+    library: 'src/browser.ts',
+    jpeg: 'src/codec-entries/jpeg.ts',
+    png: 'src/codec-entries/png.ts',
+    webp: 'src/codec-entries/webp.ts',
+    avif: 'src/codec-entries/avif.ts',
+    transcode: 'src/jpegxl.ts',
+  })
+  const xmp =
+    '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Orientation="6"/></rdf:RDF>'
+  const photo = sharp(
+    Uint8Array.from({ length: 18 }, (_, i) => i * 12),
+    { raw: { width: 3, height: 2, channels: 3 } },
+  )
+  const sink = new Uint8ArraySink()
+  await writePhotoMetadata(await photo.clone().png().toBuffer(), sink, { xmp })
+  const photoJpeg = await photo.clone().withXmp(xmp).jpeg().toBuffer()
+  const eligibility = await page.evaluate(
+    (bytes) => transcode.inspectJpegReconstructionEligibility(Uint8Array.from(bytes)),
+    [...photoJpeg],
+  )
+  expect(eligibility.reasonCodes).toContain('unsupported-display-orientation')
+  for (const input of [
+    sink.toUint8Array(),
+    photoJpeg,
+    await photo.clone().withXmp(xmp).webp({ lossless: true }).toBuffer(),
+    await photo.clone().withXmp(xmp).avif({ lossless: true }).toBuffer(),
+  ]) {
+    const result = await page.evaluate(
+      async (bytes) => {
+        const images = library.createImageLibrary([
+          jpeg.jpegCodec,
+          png.pngCodec,
+          webp.webpCodec,
+          avif.avifCodec,
+        ])
+        const source = await images.open(Uint8Array.from(bytes))
+        const expected = await source.rotate(90).toRaw()
+        const saved = await images.open(await source.autoOrient().png().toUint8Array())
+        const actual = await saved.autoOrient().toRaw()
+        return {
+          width: actual.width,
+          height: actual.height,
+          pixels: [...actual.data],
+          reference: [...expected.data],
+        }
+      },
+      [...input],
+    )
+    expect([result.width, result.height]).toEqual([2, 3])
+    expect(result.pixels).toEqual(result.reference)
+  }
+})
 
 test('uses upright dimensions to limit thumbnail width for PNG, WebP and AVIF', async ({
   page,

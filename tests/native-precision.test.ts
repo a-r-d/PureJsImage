@@ -352,6 +352,19 @@ describe('native precision resize and conversion', () => {
     ).toEqual([0, 0, 0, 0, 255, 255, 128, 0])
   })
 
+  it('preserves the opaque edge color when linear-light filtering overshoots full alpha', async () => {
+    const input = Uint8Array.of(231, 22, 77, 0, 100, 150, 200, 255)
+    const resize = createResizeTransform(
+      2,
+      1,
+      'rgba8',
+      { width: 8, height: 1, fit: 'fill', colorSpace: 'linear-light' },
+      semantics,
+    )
+    const output = concatenate(await collect(resize.apply(oneBlock('rgba8', 2, 1, input)())))
+    expect(output.slice(-4)).toEqual(input.slice(-4))
+  })
+
   it('rejects explicitly premultiplied input before resize or pixel conversion', () => {
     const premultiplied = Object.freeze({ ...semantics, alpha: 'premultiplied' as const })
     expect(() =>

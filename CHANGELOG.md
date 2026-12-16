@@ -32,6 +32,23 @@ All notable changes to PureJsImage are documented in this file.
   PNGs and Display P3. Converting the overlay leaves uncovered pixels alone.
   APNG frames blend in their original color space before conversion to sRGB.
 - `rotate(0)` and full turns no longer clear a pending EXIF orientation.
+- JPEG uses the first EXIF directory even when a later one has a rotation tag.
+  JPEG, PNG, WebP and still AVIF can use XMP orientation when EXIF has none.
+  JPEG to JPEG XL transcoding rejects an XMP rotation or mirror it would lose.
+- Resizing a crop keeps the requested edges. JPEG crops use full-resolution
+  samples when the image has subsampled color or the crop cuts through an
+  8 × 8 block. JPEG 2000 and JPEG-derived JPEG XL crops also use full-resolution
+  samples. This can take longer and use more memory for JPEG 2000.
+- Resizing rounds half-pixel dimensions consistently. Opposite rotations
+  keep the same canvas size when an edge lands on an integer.
+- Resizing transparent edges keeps flat colors from getting brighter in
+  JavaScript and WASM. `circle()` keeps transparent pixels hidden at the rim.
+- Selecting a GIF frame restores the previous canvas as playback does.
+  Frames that clear to transparency reserve one of the 256 palette entries.
+- BMP, QOI, TGA, Netpbm and Radiance HDR accept cropped rows without padding
+  after the last pixel. TIFF accepts the same layout from a WebP decoder.
+- Hard gradient stops change color at the requested position. Offscreen SVG
+  symbols count toward the bounds of filtered and masked groups.
 
 ## [0.24.0] - 2026-12-15
 

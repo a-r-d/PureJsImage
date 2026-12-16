@@ -184,8 +184,6 @@ const planVariant = (
     orientation,
   )
   const scaleDenominator = selectDecodeScaleDenominator(
-    decoder.width,
-    decoder.height,
     decoderRegion,
     stages,
     decoder.capabilities.scaledDecode,
@@ -629,7 +627,7 @@ const run = async <Input, Output extends Uint8Array>(
                 entry.operations,
                 orientation,
               )
-              const scale = selectDecodeScaleDenominator(width, height, decoderRegion, stages, true)
+              const scale = selectDecodeScaleDenominator(decoderRegion, stages, true)
               if (scale < largest) largest = scale
             }
             return largest

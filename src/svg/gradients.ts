@@ -1,6 +1,12 @@
 import { cssColor } from '../css-color.ts'
 import { limitExceeded, unsupportedOperation } from '../errors.ts'
-import { type Gradient, type GradientStop, gradient, gradientTable } from '../gradient.ts'
+import {
+  type Gradient,
+  type GradientStop,
+  gradient,
+  gradientTable,
+  paintGradient,
+} from '../gradient.ts'
 import { parseBackground } from '../pipeline.ts'
 import { type Matrix, scalar } from './geometry.ts'
 import type { SvgElement, Tag } from './markup.ts'
@@ -76,11 +82,7 @@ export function readGradient(tag: SvgElement) {
           const u = (start + i / 4 + 0.5 - left) / w - fx
           const dot = u * ox + v * oy
           const t = (dot + Math.sqrt(dot * dot + divisor * (u * u + v * v))) / divisor
-          const offset = Math.round(Math.min(1, Math.max(0, t)) * 1024) * 4
-          row[i] = Number(table[offset])
-          row[i + 1] = Number(table[offset + 1])
-          row[i + 2] = Number(table[offset + 2])
-          row[i + 3] = Math.round((Number(row[i + 3]) * Number(table[offset + 3])) / 255)
+          paintGradient(table, row, i, t)
         }
       },
     } satisfies Gradient

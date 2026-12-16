@@ -12,7 +12,7 @@ than being presented as supported.
 
 The decoder covers common Part 1 grayscale, RGB, sYCC, palette, and alpha JP2
 files. It emits bounded output rows, reconstructs intersecting tile rows, and
-uses lower wavelet levels for large downscales. It still retains the compressed
+uses lower wavelet levels for large whole-image downscales. It retains the compressed
 codestream and selected-resolution component planes for the active tile row;
 single-tile full-resolution decode is therefore an explicit full-component
 memory fallback.
@@ -209,7 +209,8 @@ These are valuable after ordinary static JP2 uploads work reliably.
 - [x] Public reduced-resolution decode that selects an existing wavelet
   resolution level before reconstruction
 - [x] Automatically choose the nearest useful wavelet resolution level for a
-  large resize instead of reconstructing discarded full-resolution samples
+  large whole-image resize. Crops use full-resolution samples so adjacent
+  colors do not bleed across the requested edges.
 - [ ] Precinct- and code-block-aware region decode for crops
 - [ ] Tile selection and tile-by-tile decode APIs for very large scientific,
   medical, scanned-document, or geospatial images

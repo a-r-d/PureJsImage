@@ -66,7 +66,7 @@ test('the standalone RGBA helpers edit straight-alpha bytes in a browser', async
     bytes: [1, 2, 3, 255, 254, 13, 0, 128],
     color: 0xfe0d0080,
     channels: { r: 254, g: 13, b: 0, a: 128 },
-    avatar: [1, 2, 3, 255, 254, 13, 0, 63],
+    avatar: [1, 2, 3, 255, 254, 13, 0, 32],
     corners: [35, 234, 255, 255],
   })
 })

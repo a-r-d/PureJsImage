@@ -44,6 +44,7 @@ interface Surface {
   left: number
   top: number
   boxes: readonly ObjectBounds[]
+  boundsOnly?: boolean
 }
 
 interface Style {
@@ -209,10 +210,15 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
   function label(
     node: SvgElement,
     current: Style,
-    { data: target, width, height }: Surface,
+    { data: target, width, height, boxes, boundsOnly }: Surface,
     alpha: number,
     clip?: SvgClip,
   ) {
+    if (boundsOnly) return
+    for (const bounds of boxes) {
+      if (bounds.masked) throw unsupportedOperation('Specify a user-space SVG mask region for text')
+      bounds.hasText = true
+    }
     const value = node.text
     const { attrs } = node
     if (current.fill.startsWith('url(') || current.stroke !== 'none')
@@ -252,15 +258,16 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
   function shape(
     node: SvgElement,
     current: Style,
-    { data: target, width, height, left, top, boxes }: Surface,
+    { data: target, width, height, left, top, boxes, boundsOnly }: Surface,
     alpha: number,
     clip?: SvgClip,
   ) {
     const { matrix, strokeWidth, stroke, fill } = current
-    const paint = createSvgRaster(target, width, height, budget)
     vertices.closed.clear()
     const paths = contours(node, matrix, vertices)
     for (const box of boxes) box.include(paths, left, top, budget)
+    if (boundsOnly) return
+    const paint = createSvgRaster(target, width, height, budget)
     function render(value: string, amount: number, outline: boolean) {
       const isPaint = value.startsWith('url(')
       const gradient = isPaint ? gradients.get(localId(value)) : undefined
@@ -330,11 +337,15 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
       translated,
       vertices,
     )
-    const clip = coverage(viewport, target.width, target.height, budget)
-    if (!clip) return
+    const clip = target.boundsOnly
+      ? undefined
+      : coverage(viewport, target.width, target.height, budget)
+    // Clipping hides the pixels, but the geometry can still set an ancestor's
+    // filter or mask region. Walk those shapes without allocating a layer.
+    if (!clip && !target.boxes.length) return
     // A symbol only needs a layer the size of its visible viewport. Keep nested
     // coordinates in local pixels and translate back once when compositing.
-    const matrix = product([1, 0, 0, 1, -clip.left, -clip.top], local)
+    const matrix = clip ? product([1, 0, 0, 1, -clip.left, -clip.top], local) : local
     draw(
       template,
       {
@@ -343,7 +354,7 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
         viewportWidth: bounds?.width ?? w,
         viewportHeight: bounds?.height ?? h,
       },
-      target,
+      clip ? target : { ...target, boundsOnly: true },
       clip,
     )
   }
@@ -364,10 +375,11 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
       current.matrix = product(current.matrix, [1, 0, 0, 1, x, y])
     }
     const group = name === 'svg' || name === 'g' || name === 'symbol' || name === 'mask'
-    const alpha = opacity(attrs.get('opacity'))
-    const filter = server(attrs.get('filter'), 'filter')
-    const mask = server(attrs.get('mask'), 'mask')
-    const clipping = server(attrs.get('clip-path'), 'clipPath')
+    const effects = target.boundsOnly ? undefined : attrs
+    const alpha = opacity(effects?.get('opacity'))
+    const filter = server(effects?.get('filter'), 'filter')
+    const mask = server(effects?.get('mask'), 'mask')
+    const clipping = server(effects?.get('clip-path'), 'clipPath')
     const multiple =
       group ||
       name === 'use' ||
@@ -415,14 +427,8 @@ export function rasterizeSvg(source: string, options: SvgOptions = {}) {
       for (const child of node.children)
         if (!nonPainting.has(child.name)) draw(child, current, surface)
     } else if (name === 'use') drawInstance(node, current, surface)
-    else if (name === 'text') {
-      for (const bounds of surface.boxes) {
-        if (bounds.masked)
-          throw unsupportedOperation('Specify a user-space SVG mask region for text')
-        bounds.hasText = true
-      }
-      label(node, current, surface, isolate ? 1 : alpha, clip)
-    } else shape(node, current, surface, isolate ? 1 : alpha, clip)
+    else if (name === 'text') label(node, current, surface, isolate ? 1 : alpha, clip)
+    else shape(node, current, surface, isolate ? 1 : alpha, clip)
     if (isolate) {
       if (filter) {
         const scratch = filter.children.some((child) => child.name !== 'feOffset')

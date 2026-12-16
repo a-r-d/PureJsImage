@@ -23,7 +23,12 @@ import {
   validateImageDimensions,
   validateInputSize,
 } from '../limits.ts'
-import type { PixelBlock, PixelFormat, PixelSampleDisplayRange } from '../pixel.ts'
+import {
+  hasCompleteRows,
+  type PixelBlock,
+  type PixelFormat,
+  type PixelSampleDisplayRange,
+} from '../pixel.ts'
 import type {
   RasterBlock,
   RasterDecodeRequest,
@@ -3767,19 +3772,15 @@ const decodeWebpSegment = async (
     throw invalidInput('TIFF WebP RGBA segment did not produce alpha')
   }
   const output = new Uint8Array(description.segmentWidth * rows * description.samplesPerPixel)
+  const sourceChannels = decoder.pixelFormat === 'rgb8' ? 3 : 4
   let nextRow = 0
   for await (const block of decoder.decode()) {
-    const sourceChannels = block.format === 'rgb8' ? 3 : block.format === 'rgba8' ? 4 : 0
     if (
-      sourceChannels === 0 ||
-      block.format !== decoder.pixelFormat ||
       block.x !== 0 ||
       block.y !== nextRow ||
       block.width !== description.segmentWidth ||
-      block.height < 1 ||
       block.y + block.height > rows ||
-      block.stride < block.width * sourceChannels ||
-      block.data.byteLength < block.stride * block.height
+      !hasCompleteRows(block, decoder.pixelFormat, block.width * sourceChannels)
     ) {
       throw invalidInput('TIFF WebP segment produced malformed pixel rows')
     }

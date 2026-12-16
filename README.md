@@ -387,9 +387,9 @@ console.log(hasAlpha(avatar))
 const png = await images.fromRaw(avatar.data, avatar).png().toBuffer()
 ```
 
-`circle()` changes alpha in place. Its one-pixel inner edge replaces alpha
-like Jimp 1.7, so it can reveal colors from transparent pixels. To preserve
-transparency, apply a separate grayscale mask with `mask(avatar, stencil)`.
+`circle()` changes alpha in place. Its one-pixel inner edge scales the
+existing alpha, so transparent pixels stay transparent. To apply a separate
+grayscale mask, use `mask(avatar, stencil)`.
 For a straight RGBA stencil, use `mask(avatar, stencil, { channel: 'luminance' })`
 to include the stencil's alpha like Jimp 2.3. The default averages RGB
 and ignores stencil alpha like Jimp 1.7. Use `roundCorners(avatar, { radius: 16 })`
@@ -680,6 +680,12 @@ The packet must fit a single standard JPEG APP1 segment. PNG output uses
 uncompressed iTXt. Reading compressed PNG text requires `DecompressionStream`
 and accepts up to 128 KiB of compressed input. The helper treats XMP as UTF-8
 text and does not parse or update the XML.
+
+When EXIF has no orientation, `metadata()` and `autoOrient()` can use
+`tiff:Orientation` from one standard, uncompressed UTF-8 XMP packet up to
+64 KiB in JPEG, PNG, WebP and still AVIF. Native AVIF transforms take
+priority. If you copy XMP after rotating the pixels, remove or update the
+old orientation first to avoid rotating the image twice.
 
 ### Find near-duplicate photos
 
@@ -1773,12 +1779,12 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
 | Core API | 27.7 KiB | 10.5 KiB | 9.4 KiB |
-| Common web codecs | 828.8 KiB | 317.1 KiB | 260.2 KiB |
-| All stable codecs | 1623.6 KiB | 581.7 KiB | 466.2 KiB |
-| Scientific platform | 228.5 KiB | 73.2 KiB | 62.5 KiB |
-| All scientific readers | 1318.2 KiB | 391.0 KiB | 313.1 KiB |
+| Common web codecs | 836.2 KiB | 319.6 KiB | 262.6 KiB |
+| All stable codecs | 1630.7 KiB | 584.0 KiB | 468.8 KiB |
+| Scientific platform | 228.2 KiB | 73.2 KiB | 62.4 KiB |
+| All scientific readers | 1294.9 KiB | 382.8 KiB | 305.5 KiB |
 | Geo raster platform | 139.0 KiB | 37.8 KiB | 32.2 KiB |
-| All Geo readers | 654.4 KiB | 202.8 KiB | 165.8 KiB |
+| All Geo readers | 631.1 KiB | 193.5 KiB | 157.9 KiB |
 
 The extracted npm package is 11.5 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
@@ -1792,12 +1798,12 @@ Generated for purejsimage 0.24.0. Use these imports to select an entry point; th
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 27.7 KiB | 10.5 KiB | 9.4 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 828.8 KiB | 317.1 KiB | 260.2 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1623.6 KiB | 581.7 KiB | 466.2 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 228.5 KiB | 73.2 KiB | 62.5 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1318.2 KiB | 391.0 KiB | 313.1 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 836.2 KiB | 319.6 KiB | 262.6 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1630.7 KiB | 584.0 KiB | 468.8 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 228.2 KiB | 73.2 KiB | 62.4 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1294.9 KiB | 382.8 KiB | 305.5 KiB |
 
-The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
+The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.4 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
 [Complete size and footprint tables →](https://purejsimage.com/performance/#package-footprint) · [Machine-readable package metrics](benchmark/generated/package-metrics.json)
 <!-- package-metrics:bundle:end -->

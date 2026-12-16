@@ -2,6 +2,9 @@
 // scan data during open can ask once the frame dimensions are available.
 export const plannedDecodeScale = Symbol.for('purejsimage.plannedDecodeScale')
 
+// Reduced IDCT changes the footprint of interpolation across a crop edge.
+export const jpegSubsampled = Symbol.for('purejsimage.jpegSubsampled')
+
 export interface DecodeScalePlan {
   readonly [jpegWorkingFrame]?: JpegFrameCheck
   // Only the TypeScript coefficient renderer can reconstruct a full-resolution crop.

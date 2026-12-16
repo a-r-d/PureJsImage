@@ -186,7 +186,7 @@ console.log(planned.width, planned.height)`,
     name: 'autoOrient',
     signature: 'autoOrient(): Image',
     summary:
-      'Turn a phone photo upright using its EXIF orientation, including mirrored orientations.',
+      'Turn a photo upright, including mirrored orientations. JPEG, PNG, WebP and still AVIF can use XMP when EXIF has no orientation. Native AVIF transforms take priority.',
     parameters: [],
     returns:
       'A new Image with the orientation step added. Photos without an orientation tag keep their current orientation.',
