@@ -59,6 +59,7 @@ export interface Av1FrameHeaderSummary {
 interface Av1InterHeader {
   readonly referenceSelect: boolean
   readonly skipModePresent: boolean
+  readonly skipModeFrames: readonly [number, number] | undefined
   readonly refFrameIdx: readonly number[]
   readonly primaryRefFrame: number
   readonly forceIntegerMv: boolean
@@ -201,9 +202,10 @@ const parseQuantization = (reader: Av1BitReader, sequence: Av1SequenceHeader): Q
   return { base, yDc, uDc, uAc, vDc, vAc, usingQMatrix, qmY, qmU, qmV }
 }
 
-const parseSegmentation = (reader: Av1BitReader, inter: boolean): Av1Segmentation => {
+const parseSegmentation = (reader: Av1BitReader, hasPrimaryReference: boolean): Av1Segmentation => {
   const enabled = reader.readBit() === 1
-  if (enabled && inter) throw unsupportedOperation('AV1 inter segmentation is not supported')
+  if (enabled && hasPrimaryReference)
+    throw unsupportedOperation('AV1 segmentation with a primary reference is not supported')
   const featureEnabled: boolean[][] = Array.from({ length: MAX_SEGMENTS }, () =>
     Array.from({ length: SEGMENT_FEATURE_BITS.length }, () => false),
   )
@@ -609,25 +611,40 @@ const interReferences = (
 
 // The skip-mode flag exists only if AV1 can form a pair: one reference
 // on either side of this frame, or two distinct earlier order hints.
-const skipModeAllowed = (
+const skipModePair = (
   references: readonly Av1FrameHeader[],
   orderHint: number,
   bits: number,
-) => {
-  if (!bits) return false
-  let forward: number | undefined
-  let backward = false
-  for (const { orderHint: hint } of references) {
+): readonly [number, number] | undefined => {
+  if (!bits) return undefined
+  let forward = -1
+  let backward = -1
+  for (const [index, { orderHint: hint }] of references.entries()) {
     const distance = av1RelativeDist(hint, orderHint, bits)
-    if (distance > 0) backward = true
-    if (distance < 0 && (forward === undefined || av1RelativeDist(hint, forward, bits) > 0))
-      forward = hint
+    if (
+      distance > 0 &&
+      (backward < 0 || av1RelativeDist(hint, references[backward]?.orderHint ?? 0, bits) < 0)
+    )
+      backward = index
+    if (
+      distance < 0 &&
+      (forward < 0 || av1RelativeDist(hint, references[forward]?.orderHint ?? 0, bits) > 0)
+    )
+      forward = index
   }
-  if (forward === undefined) return false
-  if (backward) return true
-  for (const { orderHint: hint } of references)
-    if (av1RelativeDist(hint, forward, bits) < 0) return true
-  return false
+  const first = references[forward]
+  if (!first) return undefined
+  let other = backward
+  if (other < 0) {
+    for (const [index, { orderHint: hint }] of references.entries()) {
+      if (av1RelativeDist(hint, first.orderHint, bits) >= 0) continue
+      if (other < 0 || av1RelativeDist(hint, references[other]?.orderHint ?? 0, bits) > 0)
+        other = index
+    }
+  }
+  if (other < 0) return undefined
+  // Reference identifiers start at LAST_FRAME (1), independent of slot numbers.
+  return [1 + Math.min(forward, other), 1 + Math.max(forward, other)]
 }
 
 export const parseAv1Frame = (
@@ -754,9 +771,18 @@ export const parseAv1Frame = (
       throw unsupportedOperation('AV1 inter film grain and super-resolution are not supported')
     }
     for (const reference of refs.headers) {
-      if (reference.upscaledWidth !== frameWidth || reference.frameHeight !== frameHeight) {
-        throw unsupportedOperation('AV1 scaled inter references are not supported')
-      }
+      if (reference.upscaledWidth === frameWidth && reference.frameHeight === frameHeight) continue
+      if (!layer.spatialId || !errorResilient)
+        throw unsupportedOperation(
+          'AV1 scaled inter references require an error-resilient spatial layer',
+        )
+      if (
+        reference.upscaledWidth > 2 * frameWidth ||
+        reference.frameHeight > 2 * frameHeight ||
+        16 * reference.upscaledWidth < frameWidth ||
+        16 * reference.frameHeight < frameHeight
+      )
+        throw invalidInput('AV1 spatial reference dimensions exceed the supported scale range')
     }
     allowHighPrecisionMv = !forceIntegerMv && reader.readBit() === 1
     if (reader.readBit() === 0) {
@@ -771,7 +797,8 @@ export const parseAv1Frame = (
     sequence.reducedStillPictureHeader || disableCdfUpdate || reader.readBit() === 1
   const layout = parseTileLayout(reader, sequence, miColumns, miRows)
   const quantization = parseQuantization(reader, sequence)
-  const segmentation = parseSegmentation(reader, isInter)
+  // With PRIMARY_REF_NONE, the map and feature data are both explicit.
+  const segmentation = parseSegmentation(reader, isInter && primaryRefFrame !== 7)
   let deltaQPresent = false
   let deltaQResolution = 0
   let deltaLfPresent = false
@@ -821,15 +848,16 @@ export const parseAv1Frame = (
   let inter: Av1InterHeader | undefined
   if (refs) {
     const referenceSelect = reader.readBit() === 1
-    const skipModePresent =
-      referenceSelect &&
-      skipModeAllowed(refs.headers, orderHint, sequence.orderHintBits) &&
-      reader.readBit() === 1
+    const pair = referenceSelect
+      ? skipModePair(refs.headers, orderHint, sequence.orderHintBits)
+      : undefined
+    const skipModePresent = pair !== undefined && reader.readBit() === 1
     const allowWarpedMotion =
       !errorResilient && sequence.enableWarpedMotion && reader.readBit() === 1
     inter = {
       referenceSelect,
       skipModePresent,
+      skipModeFrames: skipModePresent ? pair : undefined,
       refFrameIdx: refs.refFrameIdx,
       primaryRefFrame,
       forceIntegerMv,

@@ -3,6 +3,7 @@ import type { AnimationEncodeRequest, ImageAnimationEncoder } from '../codec.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { defaultImageLimits, validateAnimationPixels, validateImageDimensions } from '../limits.ts'
 import type { ImageSink } from '../sink.ts'
+import { AvifInterEncoder } from './av1-encode-inter.ts'
 import {
   ascii,
   avifColorProperty,
@@ -14,6 +15,7 @@ import {
   createAvifFrameEncoder,
   type EncodedAvifFrame,
   fullBox,
+  resolveAvifEncodeOptions,
 } from './avif-encode.ts'
 import { animationPlayCount } from './rgba-frame.ts'
 
@@ -139,6 +141,7 @@ const movie = (
   samples: readonly Sample[],
   entries: TrackDescriptions,
   plays: number,
+  interval: number,
 ): Uint8Array => {
   const { scale, duration, movieDuration, stts } = sampleTiming(samples, plays)
   // Version 1 uses 64-bit duration fields. Media time covers one play,
@@ -169,6 +172,16 @@ const movie = (
             ),
           ),
         ]
+  // One sample per chunk. Omit stss when every sample is independent.
+  const sync: Uint8Array[] = []
+  if (interval > 1 && samples.length > 1) {
+    const count = Math.ceil(samples.length / interval)
+    const entries = new Uint8Array((count + 1) * 4)
+    const view = new DataView(entries.buffer)
+    view.setUint32(0, count)
+    for (let i = 0; i < count; i++) view.setUint32(4 * (i + 1), 1 + i * interval)
+    sync.push(fullBox('stss', entries))
+  }
   const track = (entry: Uint8Array, alpha: boolean) => {
     const trackHeader = new Uint8Array(92)
     const tkhd = new DataView(trackHeader.buffer)
@@ -196,11 +209,11 @@ const movie = (
       stco.setUint32(4 + index * 4, alpha ? sample.alphaOffset : sample.offset)
       stsz.setUint32(8 + index * 4, alpha ? sample.alphaSize : sample.size)
     }
-    // One sync sample per chunk. No stss means every sample is independent.
     const table = box(
       'stbl',
       fullBox('stsd', concatenate([bytes32(1), entry])),
       stts,
+      ...sync,
       fullBox('stsc', concatenate([bytes32(1), bytes32(1), bytes32(1), bytes32(1)])),
       fullBox('stsz', sizes),
       fullBox('stco', offsets),
@@ -243,6 +256,37 @@ export const createAvifAnimationEncoder = async (
     (typeof loop !== 'number' || !Number.isInteger(loop) || loop < 0 || loop > 65535)
   ) {
     throw invalidInput('AVIF loop must be an integer from 0 to 65535')
+  }
+  const interval =
+    options &&
+    typeof options === 'object' &&
+    'keyFrameInterval' in options &&
+    options.keyFrameInterval !== undefined
+      ? options.keyFrameInterval
+      : 1
+  if (
+    typeof interval !== 'number' ||
+    !Number.isInteger(interval) ||
+    interval < 1 ||
+    interval > 65535
+  )
+    throw invalidInput('AVIF keyFrameInterval must be an integer from 1 to 65535')
+  let prediction: AvifInterEncoder | undefined
+  if (interval > 1) {
+    const settings = resolveAvifEncodeOptions(options)
+    if (!settings.lossless)
+      throw unsupportedOperation('AVIF inter prediction requires lossless color')
+    const alpha =
+      (request.pixelFormat === 'rgba8' || request.pixelFormat === 'rgba16') &&
+      settings.background === undefined
+    prediction = new AvifInterEncoder(
+      width,
+      height,
+      settings.bitDepth ?? 8,
+      settings.lossless === 'rgb',
+      alpha,
+      limits.maxDecodedBytes,
+    )
   }
   const plays = loop ?? animationPlayCount(request)
   if (plays > maximum32) throw limitExceeded('AVIF animation play count exceeds 32 bits')
@@ -311,7 +355,11 @@ export const createAvifAnimationEncoder = async (
         throw invalidInput('Invalid AVIF frame duration')
       if (frameCount === undefined) validateCount(samples.length + 1)
       active = true
-      const encoder = await createAvifFrameEncoder(request)
+      const encoder = await createAvifFrameEncoder(
+        request,
+        'animation',
+        prediction?.frame(samples.length % interval),
+      )
       let closed = false
       return {
         async write(block) {
@@ -326,6 +374,7 @@ export const createAvifAnimationEncoder = async (
         },
         async abort() {
           finished = true
+          prediction = undefined
           await encoder.abort()
         },
       }
@@ -340,10 +389,12 @@ export const createAvifAnimationEncoder = async (
       )
         throw invalidInput('Incomplete AVIF animation')
       finished = true
-      await write(movie(request, samples, entries, plays))
+      prediction = undefined
+      await write(movie(request, samples, entries, plays, interval))
     },
     async abort() {
       finished = true
+      prediction = undefined
     },
   }
 }

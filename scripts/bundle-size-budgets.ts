@@ -29,12 +29,15 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // `modulate()`, the `preserveCoefficients` JPEG output check and the AVIF accelerator hook.
   // 2026-12-11: owner approved the direct raw pixel input and output methods.
   // 2026-12-16: owner approved 1,000 more bytes for AVIF sample depth and animation handling.
-  'core-execution': { maxMinifiedBytes: 100_000 },
+  // 2026-12-16: owner approved another 1,000 bytes for the AVIF grid worker adapter.
+  'core-execution': { maxMinifiedBytes: 101_000 },
   // 2026-12-02: raised from 680,000 to 682,000 bytes, owner approved. HDR Surgery bundles the AVIF
   // codec, whose encoder now writes lossy AVIF (about 44 KB), and the `text()` hook in core.
   // 2026-12-16: owner approved 2,000 more bytes for the shared AV1 prediction and filtering code.
   // 2026-12-16: owner approved 7,000 more bytes for AV1 motion, hidden frames and grid reads.
-  hdr: { baselineMinifiedBytes: 580_322, maxMinifiedBytes: 691_000 },
+  // 2026-12-16: owner approved the Rec. 2020 PQ and HLG writer, compound prediction
+  // and dependent AVIF layers in this entry.
+  hdr: { baselineMinifiedBytes: 580_322, maxMinifiedBytes: 720_000 },
   // Owner approved campaign ceiling increases on 2026-10-10. Report sizes; they are not promotion gates.
   // 2026-11-20: raised to fit the libjxl-derived effort-7 encoder (about 25.5 KB), owner approved.
   // 2026-11-22: raised by 3,000 bytes for untagged, kept-ICC, float and oriented encoder input

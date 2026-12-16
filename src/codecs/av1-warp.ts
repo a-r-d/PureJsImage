@@ -1,4 +1,5 @@
 import type { Av1MotionField } from './av1-inter.ts'
+import { av1MotionAt } from './av1-motion-detail.ts'
 
 // The 257 entries of AV1's Div_Lut are reciprocal estimates rounded
 // to 14 fractional bits. The remaining scale is always a power of two.
@@ -35,20 +36,20 @@ export class Av1WarpEstimator {
   #threshold = 0
 
   #consider(field: Av1MotionField, x: number, y: number, ref: number, across: boolean) {
-    if (x < 0 || y < 0 || x >= field.stride) return 1
-    const index = y * field.stride + x
-    const info = field.cells[index] ?? 0
+    if (x < 0 || y < 0 || x >= 2 * field.stride) return 1
+    const index = (y >> 1) * field.stride + (x >> 1)
+    const info = av1MotionAt(field, x, y)
     const w = 1 << ((info >> 4) & 7),
       h = 1 << ((info >> 7) & 7)
-    if ((info & 7) === ref && this.#scanned < 8) {
-      const dx = (field.x[index] ?? 0) - this.#dx
-      const dy = (field.y[index] ?? 0) - this.#dy
+    if ((info & 7) === ref && !field.second?.cells[index] && this.#scanned < 8) {
+      const dx = av1MotionAt(field, x, y, 1) - this.#dx
+      const dy = av1MotionAt(field, x, y, 2) - this.#dy
       const valid = Math.abs(dx) + Math.abs(dy) <= this.#threshold
       // If all vectors exceed the threshold the first one is retained.
       if (valid || !this.#scanned) {
         const pos = this.#count * 4
-        this.#samples[pos] = ((x & -w) * 8 + w * 4 - 1 - this.#midX) * 8
-        this.#samples[pos + 1] = ((y & -h) * 8 + h * 4 - 1 - this.#midY) * 8
+        this.#samples[pos] = ((x & -w) * 4 + w * 2 - 1 - this.#midX) * 8
+        this.#samples[pos + 1] = ((y & -h) * 4 + h * 2 - 1 - this.#midY) * 8
         this.#samples[pos + 2] = dx
         this.#samples[pos + 3] = dy
         if (valid) this.#count++
@@ -71,17 +72,17 @@ export class Av1WarpEstimator {
     leftHeight: number,
   ) {
     this.#count = this.#scanned = 0
-    this.#midX = x * 8 + w * 4 - 1
-    this.#midY = y * 8 + h * 4 - 1
+    this.#midX = x * 4 + w * 2 - 1
+    this.#midY = y * 4 + h * 2 - 1
     this.#dx = dx
     this.#dy = dy
-    this.#threshold = Math.min(112, Math.max(16, 8 * w, 8 * h))
+    this.#threshold = Math.min(112, Math.max(16, 4 * w, 4 * h))
     for (let i = 0; i < w; ) i += this.#consider(field, x + i, y - 1, ref, true)
     for (let j = 0; j < h; ) j += this.#consider(field, x - 1, y + j, ref, false)
-    const offsetX = aboveWidth >= w * 8 ? (x * 8) & (aboveWidth - 1) : 0
-    const offsetY = leftHeight >= h * 8 ? (y * 8) & (leftHeight - 1) : 0
+    const offsetX = aboveWidth >= w * 4 ? (x * 4) & (aboveWidth - 1) : 0
+    const offsetY = leftHeight >= h * 4 ? (y * 4) & (leftHeight - 1) : 0
     if (!offsetX && !offsetY) this.#consider(field, x - 1, y - 1, ref, true)
-    if (aboveWidth - offsetX <= w * 8 && Math.max(w, h) <= 8)
+    if (aboveWidth - offsetX <= w * 4 && Math.max(w, h) <= 16)
       this.#consider(field, x + w, y - 1, ref, true)
     if (!this.#count && this.#scanned) this.#count = 1
     return this.#count > 0

@@ -5,7 +5,12 @@ import { expect, it } from 'vitest'
 import { avifCorpusDirectory } from '../benchmark/avif/corpus.ts'
 import { createWasmAvifAccelerator } from '../src/accelerator-entries/wasm-avif-node.ts'
 import { avifCodec } from '../src/codec-entries/avif.ts'
+import { av1ToRgbaRegion, decodeRestrictedAv1Intra } from '../src/codecs/av1-intra.ts'
+import { inspectAvifBitstreams } from '../src/codecs/avif.ts'
+import { createGridStrips, parseCodedImageFrame } from '../src/codecs/avif-decode.ts'
 import { explainImage } from '../src/explain.ts'
+import { defaultImageLimits } from '../src/limits.ts'
+import { MemorySource } from '../src/source.ts'
 import { createTestImageLibrary } from './image-library.ts'
 
 const accelerated = createWasmAvifAccelerator({ minimumPixels: 1 }).accelerate(avifCodec)
@@ -96,3 +101,95 @@ it.each([
     await expect(image.toRaw()).rejects.toMatchObject({ code })
   },
 )
+
+it.each([8, 10, 12] as const)(
+  'interpolates %i-bit chroma across four cells and clamps the padded canvas',
+  async (bitDepth) => {
+    const width = 130
+    const height = 78
+    const pixels = Uint16Array.from(
+      { length: width * height * 4 },
+      (_, i) => (i * 981 + 41 * (i >> 6)) & 65535,
+    )
+    const images = createTestImageLibrary([avifCodec])
+    const input = await images
+      .fromRaw(pixels, { width, height, format: 'rgba16' })
+      .avif({ tileSize: 64, quality: 84, chromaSubsampling: '420', bitDepth })
+      .toUint8Array()
+    const image = await images.open(input, { colorOutput: 'preserve' })
+    const { data } = await image.toRaw()
+    if (bitDepth === 8) {
+      // Native RGBA8 from jSquash AVIF 2.1.1.
+      expect(createHash('sha256').update(data).digest('hex')).toBe(
+        'ddfb974a189c861c6087f14a9829e89a3ee711604b68838872b0b196006fea02',
+      )
+    } else {
+      const { default: decode, init } = await import('@jsquash/avif/decode.js')
+      await init(
+        await WebAssembly.compile(
+          await readFile('node_modules/@jsquash/avif/codec/dec/avif_dec.wasm'),
+        ),
+      )
+      const oracle = await decode(Uint8Array.from(input).buffer, { bitDepth })
+      if (!oracle) throw new Error('Missing AVIF reference pixels')
+      const max = (1 << bitDepth) - 1
+      let color = 0,
+        alpha = 0
+      for (let i = 0; i < pixels.length; i++) {
+        const error = Math.abs(Math.round((Number(data[i]) * max) / 65535) - Number(oracle.data[i]))
+        if (i % 4 === 3) alpha = Math.max(alpha, error)
+        else color = Math.max(color, error)
+      }
+      expect(color).toBeLessThanOrEqual(1)
+      expect(alpha).toBe(0)
+    }
+    const wasm = await createTestImageLibrary([accelerated]).open(input, {
+      colorOutput: 'preserve',
+    })
+    for (const crop of [
+      { x: 63, y: 63, width: 1, height: 1 },
+      { x: 64, y: 64, width: 1, height: 1 },
+      { x: 61, y: 31, width: 69, height: 47 },
+    ]) {
+      const expected = data.slice(0, crop.width * crop.height * 4)
+      for (let row = 0; row < crop.height; row++) {
+        const start = ((crop.y + row) * width + crop.x) * 4
+        expected.set(data.subarray(start, start + crop.width * 4), row * crop.width * 4)
+      }
+      for (const source of [image, wasm])
+        expect((await source.crop(crop).toRaw()).data).toEqual(expected)
+    }
+  },
+  30000,
+)
+
+it('matches a single 4:2:2 frame split at a horizontal chroma boundary', async () => {
+  const source = new MemorySource(
+    await readFile(join(avifCorpusDirectory, 'fox.profile2.8bpc.yuv422.avif')),
+  )
+  const { codedImages, nclx } = await inspectAvifBitstreams(source)
+  const coded = codedImages[0]
+  if (!coded) throw new Error('Missing 4:2:2 reference frame')
+  const { sequence } = coded
+  const frame = decodeRestrictedAv1Intra(sequence, parseCodedImageFrame(coded, defaultImageLimits))
+  const crop = { x: 61, y: 5, width: 5, height: 11 }
+  const grid = { columns: 2, rows: 1, width: 66, height: 64 }
+  const strips = createGridStrips(grid, 64, 64, crop, sequence.chromaSubsampling, nclx, false)
+  if (!strips) throw new Error('Missing 4:2:2 strips')
+  const expected = av1ToRgbaRegion(sequence, { ...frame, width: 66, chromaWidth: 33 }, crop, nclx)
+  for (const column of [0, 1]) {
+    const cell = {
+      ...frame,
+      width: 64,
+      height: 64,
+      chromaWidth: 32,
+      chromaHeight: 64,
+      y: frame.y.subarray(column * 64),
+      u: frame.u.subarray(column * 32),
+      v: frame.v.subarray(column * 32),
+    }
+    const area = column === 0 ? { ...crop, x: 60, width: 4 } : { ...crop, x: 0, width: 2 }
+    strips.add(column, 0, cell, area, sequence)
+  }
+  expect([...strips.finish()].map((block) => block.data)).toEqual([expected])
+})

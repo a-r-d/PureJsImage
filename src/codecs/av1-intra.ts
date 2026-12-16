@@ -9,8 +9,15 @@ import {
   type Av1MotionField,
   createAv1MotionField,
   loadAnimationCdfs,
+  retainAv1Motion,
 } from './av1-inter.ts'
-import { blendAv1Overlap, predictAv1InterPlane, predictAv1WarpPlane } from './av1-inter-predict.ts'
+import {
+  blendAv1Overlap,
+  predictAv1InterPlane,
+  predictAv1ScaledPlane,
+  predictAv1WarpPlane,
+} from './av1-inter-predict.ts'
+import { av1MotionAt } from './av1-motion-detail.ts'
 import {
   colorMapDefaults,
   paletteSizeDefaults,
@@ -1781,17 +1788,13 @@ export class RestrictedIntraTileDecoder {
       column > this.#tile.miColumnStart
         ? (this.#skips[this.#lumaContextIndex(row, column - 1)] ?? 0)
         : 0
-    if (
-      this.#inter &&
-      this.#frame.header.inter?.skipModePresent &&
-      width >= 8 &&
-      height >= 8 &&
-      this.#symbols.readSymbol(this.#inter.skipMode)
-    )
-      throw unsupportedOperation('AV1 compound skip mode is not supported')
+    const skipMode =
+      this.#inter && this.#frame.header.inter?.skipModePresent && width >= 8 && height >= 8
+        ? this.#inter.readSkipMode(this.#symbols, row, column)
+        : false
     const skipCdf = this.#skipCdfs[aboveSkip + leftSkip]
     if (!skipCdf) throw invalidInput('AV1 skip context is invalid')
-    const skip = this.#symbols.readSymbol(skipCdf)
+    const skip = skipMode ? 1 : this.#symbols.readSymbol(skipCdf)
     const segmentId = this.#readSegmentId(row, column, skip === 1)
     this.#storeSegmentId(row, column, blockRows, blockColumns, segmentId)
     this.#readCdefIndex(row, column, width, height, skip === 1)
@@ -1817,7 +1820,7 @@ export class RestrictedIntraTileDecoder {
       const above = row > 0 ? this.#intraFlags[this.#lumaContextIndex(row - 1, column)] : undefined
       const left =
         column > 0 ? this.#intraFlags[this.#lumaContextIndex(row, column - 1)] : undefined
-      yMode = this.#inter.read(this.#symbols, above, left, width, height)
+      yMode = skipMode ? -1 : this.#inter.read(this.#symbols, above, left, width, height)
       if (yMode === -1) {
         if (!this.#references) throw invalidInput('Missing AV1 motion references')
         const reference = this.#inter.predict(
@@ -1832,6 +1835,7 @@ export class RestrictedIntraTileDecoder {
           row > 0 ? (this.#blockWidths[this.#lumaContextIndex(row - 1, column)] ?? 0) : 0,
           column > 0 ? (this.#blockHeights[this.#lumaContextIndex(row, column - 1)] ?? 0) : 0,
           skip,
+          skipMode,
         )
         this.#decodePredictedBlock(row, column, width, height, skip, intraEdgeFlags, reference)
         return
@@ -2410,6 +2414,64 @@ export class RestrictedIntraTileDecoder {
       : [0, -(superblockMi * 4) * 8]
   }
 
+  // AV1 build_prediction. A chroma unit shared by several 4x4 luma
+  // blocks uses each block's motion unless one block was intra coded.
+  #predictSharedChroma(
+    plane: Av1FilterPlane,
+    i: number,
+    row: number,
+    column: number,
+    width: number,
+    height: number,
+  ) {
+    const motion = this.#inter?.motion
+    const inter = this.#frame.header.inter
+    if (!motion || !inter || !this.#references)
+      throw invalidInput('Missing AV1 chroma motion state')
+    const sx = this.#chromaShiftX,
+      sy = this.#chromaShiftY
+    const startX = column & ~sx,
+      startY = row & ~sy
+    const w = width >> sx,
+      h = height >> sy
+    const chromaWidth = Math.max(4, w),
+      chromaHeight = Math.max(4, h)
+    for (let r = 0; r < chromaHeight; r += h) {
+      for (let c = 0; c < chromaWidth; c += w) {
+        if (!(av1MotionAt(motion, startX + c / w, startY + r / h) & 7)) return false
+      }
+    }
+    for (let r = 0; r < chromaHeight; r += h) {
+      for (let c = 0; c < chromaWidth; c += w) {
+        const x = startX + c / w,
+          y = startY + r / h
+        const info = av1MotionAt(motion, x, y)
+        const slot = inter.refFrameIdx[(info & 7) - 1]
+        const ref = slot === undefined ? undefined : this.#references[slot]?.decoded
+        if (!ref) throw invalidInput('Missing AV1 chroma motion reference')
+        predictAv1InterPlane(
+          plane,
+          i === 1 ? ref.u : ref.v,
+          ref.chromaStride,
+          ref.chromaWidth,
+          ref.chromaHeight,
+          (column >> sx) * 4 + c,
+          (row >> sy) * 4 + r,
+          w,
+          h,
+          av1MotionAt(motion, x, y, 1),
+          av1MotionAt(motion, x, y, 2),
+          sx,
+          sy,
+          (info >> 12) & 3,
+          (info >> 10) & 3,
+          this.#sequence.bitDepth,
+        )
+      }
+    }
+    return true
+  }
+
   #decodePredictedBlock(
     row: number,
     column: number,
@@ -2483,11 +2545,17 @@ export class RestrictedIntraTileDecoder {
     if (reference) {
       const mode = this.#inter
       if (!mode) throw invalidInput('Missing AV1 motion state')
-      for (let i = 0; i < (this.#sequence.monochrome ? 1 : 3); i++) {
+      for (let i = 0; i < (hasChroma ? 3 : 1); i++) {
         const plane = this.#planes[i]
         if (!plane) throw invalidInput('Missing AV1 prediction plane')
-        const x = (column * 4) >> (i ? this.#chromaShiftX : 0)
-        const y = (row * 4) >> (i ? this.#chromaShiftY : 0)
+        if (
+          i &&
+          (width >> this.#chromaShiftX < 4 || height >> this.#chromaShiftY < 4) &&
+          this.#predictSharedChroma(plane, i, row, column, width, height)
+        )
+          continue
+        const x = (column >> (i ? this.#chromaShiftX : 0)) * 4
+        const y = (row >> (i ? this.#chromaShiftY : 0)) * 4
         const src = i === 0 ? reference.y : i === 1 ? reference.u : reference.v
         const stride = i === 0 ? reference.yStride : reference.chromaStride
         const w = i === 0 ? width : chromaWidth
@@ -2496,7 +2564,31 @@ export class RestrictedIntraTileDecoder {
         const sh = i === 0 ? reference.height : reference.chromaHeight
         const shiftX = i ? this.#chromaShiftX : 0
         const shiftY = i ? this.#chromaShiftY : 0
-        if (mode.warp && w >= 8 && h >= 8) {
+        const { frameWidth, frameHeight } = this.#frame.header
+        if (reference.width !== frameWidth || reference.height !== frameHeight) {
+          predictAv1ScaledPlane(
+            plane,
+            src,
+            stride,
+            sw,
+            sh,
+            x,
+            y,
+            w,
+            h,
+            mode.search.x,
+            mode.search.y,
+            shiftX,
+            shiftY,
+            mode.filterX,
+            mode.filterY,
+            this.#sequence.bitDepth,
+            reference.width,
+            reference.height,
+            frameWidth,
+            frameHeight,
+          )
+        } else if (mode.warp && w >= 8 && h >= 8) {
           predictAv1WarpPlane(
             plane,
             src,
@@ -2530,7 +2622,35 @@ export class RestrictedIntraTileDecoder {
             mode.filterX,
             mode.filterY,
             this.#sequence.bitDepth,
+            false,
+            mode.secondReference ? mode.scratch : undefined,
           )
+          const second = mode.secondReference
+          if (second) {
+            predictAv1InterPlane(
+              plane,
+              i === 0 ? second.y : i === 1 ? second.u : second.v,
+              i === 0 ? second.yStride : second.chromaStride,
+              sw,
+              sh,
+              x,
+              y,
+              w,
+              h,
+              mode.search.x2,
+              mode.search.y2,
+              shiftX,
+              shiftY,
+              mode.filterX,
+              mode.filterY,
+              this.#sequence.bitDepth,
+              false,
+              mode.scratch,
+              mode.weight,
+              mode.mask,
+              i === 0 ? mode.differenceSign : -1,
+            )
+          }
           if (mode.overlap && this.#references && this.#frame.header.inter) {
             blendAv1Overlap(
               plane,
@@ -2803,6 +2923,8 @@ export class RestrictedIntraTileDecoder {
             0,
             0,
             true,
+            row,
+            column,
           )
         }
       }
@@ -3357,6 +3479,8 @@ export class RestrictedIntraTileDecoder {
     cflAlpha = 0,
     cflAverage = 0,
     interTransform = false,
+    interRow = 0,
+    interColumn = 0,
   ): void {
     const plane = this.#planes[planeIndex]
     const dcPrediction = filterMode === undefined && (mode === 0 || mode === 13)
@@ -3509,9 +3633,11 @@ export class RestrictedIntraTileDecoder {
                 this.#storeInterTransformType(startY + y, startX + x, transform, txType)
               }
             } else {
-              const lumaY = (startY + y) << this.#chromaShiftY
-              const lumaX = (startX + x) << this.#chromaShiftX
-              txType = this.#transformTypes[this.#lumaContextIndex(lumaY >> 2, lumaX >> 2)] ?? 0
+              // Shared chroma takes the type of the current luma block
+              // when the chroma transform starts to its left or above.
+              const lumaRow = Math.max(interRow, blockY << this.#chromaShiftY)
+              const lumaColumn = Math.max(interColumn, blockX << this.#chromaShiftX)
+              txType = this.#transformTypes[this.#lumaContextIndex(lumaRow, lumaColumn)] ?? 0
               if (
                 transformMaximum > 32 ||
                 ((transformMaximum === 32 || this.#frame.header.reducedTransformSet) &&
@@ -5045,7 +5171,12 @@ export const decodeAv1AnimationFrame = (
     animation,
   )
   if (!animation.context) throw invalidInput('Missing AV1 animation entropy state')
-  return { header, decoded, context: animation.context, motion: animation.motion }
+  return {
+    header,
+    decoded,
+    context: animation.context,
+    motion: retainAv1Motion(animation.motion, header, sequence.orderHintBits),
+  }
 }
 
 export const decodeRestrictedAv1Intra = (

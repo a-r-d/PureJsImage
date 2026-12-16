@@ -1,6 +1,7 @@
 import { invalidInput } from '../errors.ts'
 import type { Av1FrameHeader } from './av1-frame.ts'
 import type { Av1MotionField } from './av1-inter.ts'
+import { av1MotionAt } from './av1-motion-detail.ts'
 
 export interface Av1FilterPlane {
   readonly data: Uint8Array | Uint16Array
@@ -180,10 +181,10 @@ const interEdgeLevel = (
   stepX: number,
   stepY: number,
 ): number => {
-  const info = motion.cells[(row >> 1) * motion.stride + (column >> 1)] ?? 0
+  const info = av1MotionAt(motion, column, row)
   if (info & 0x8000) {
     // A skipped inter block filters at prediction boundaries only.
-    const extent = 8 << ((info >> (pass === 0 ? 4 : 7)) & 7)
+    const extent = 4 << ((info >> (pass === 0 ? 4 : 7)) & 7)
     const pos = pass === 0 ? column : row
     if ((pos * 4) % extent >= 4 * (pass === 0 ? stepX : stepY)) return 0
   }
@@ -193,7 +194,7 @@ const interEdgeLevel = (
   // When the current side has level zero, consult the opposite side.
   const prevRow = pass === 0 ? row : row - stepY
   const prevColumn = pass === 0 ? column - stepX : column
-  const prev = motion.cells[(prevRow >> 1) * motion.stride + (prevColumn >> 1)] ?? 0
+  const prev = av1MotionAt(motion, prevColumn, prevRow)
   return levels[offset + (prev & 7) + ((prev >> 11) & 8)] ?? 0
 }
 

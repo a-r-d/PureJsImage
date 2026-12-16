@@ -212,6 +212,9 @@ export interface AvifEncodeOptions {
   tileSize?: number
   /** Total animation plays, from 0 (forever) to 65535. Defaults to the source play count. */
   loop?: number
+  /** Frames between animation key frames. The default of 1 makes every frame independent.
+   * Set 2 to 65535 with lossless: true or 'rgb' to retain one reference per track. */
+  keyFrameInterval?: number
   /** Defaults to 8. The encoder scales 8-bit or 16-bit samples to the requested depth. */
   bitDepth?: 8 | 10 | 12
   /** Lossy color defaults to 4:2:0. Use 4:4:4 to keep full chroma resolution. Grayscale stays monochrome. */
@@ -913,6 +916,7 @@ export const validateAvifTileSize = (size: unknown): number => {
 export const createAvifEncodeOperation = (options: AvifEncodeOptions): PipelineOperation => {
   validBackground(options.background)
   optionalInteger('AVIF loop', options.loop, 0, 65_535)
+  optionalInteger('AVIF keyFrameInterval', options.keyFrameInterval, 1, 65_535)
   if (options.tileSize !== undefined) validateAvifTileSize(options.tileSize)
   optionalInteger('AVIF quality', options.quality, 1, 100)
   optionalInteger('AVIF alpha quality', options.alpha, 1, 100)

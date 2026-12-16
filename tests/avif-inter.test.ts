@@ -281,22 +281,72 @@ it('blends motion from above before motion from the left', async () => {
 // FFmpeg -f lavfi, nullsrc=size=16x16:rate=4,format=gray,geq=lum=EXPR. Eight
 // frames with libaom-av1 -g 32 -lag-in-frames 16 -cpu-used 4 -color_range pc -loop 1.
 // motion: EXPR=45+mod(13*N*N+N*7,172), -crf 40. skip: if(eq(mod(N,3),0),64,112), -crf 25.
+// pan: 32x32, 32+mod(X+Y+N,127) at -crf 0. Includes paired subpixel vectors,
+// average blending and a skip block inheriting the same motion on both lists.
+// Wedge/distance use raw gray at 4 fps, -cpu-used 1 -crf 40 -enable-diff-wtd-comp 0
+// -enable-interintra-comp 0 -enable-dist-wtd-comp 1 -enable-interinter-wedge 1.
+// A=60+round(24*sin(x/2.7)+18*cos(y/3)), B=180+round(22*sin((x+y)/2.4)+26*cos(y/2.3)).
+// Emit A,A,C,B,A,B,C,B where C=round((m*A+(64-m)*B)/64). Distance uses m=28.
+// Wedge m is [0,0,2,7,21,43,57,62,64,64][clamp(round(x+y/2-4)-3,0,9)].
 it.each([
-  { file: 'compound-motion', frame: 2, feature: 'compound motion' },
-  { file: 'compound-skip', frame: 1, feature: 'compound skip' },
-])(
-  'rejects actual $feature blocks after decoding earlier frames',
-  async ({ file, frame, feature }) => {
-    const input = readFileSync(`test-fixtures/avif/${file}.avif`)
-    const previous = await Image.open(input, { frame: frame - 1 })
-    expect((await previous.toRaw()).data).toHaveLength(16 * 16 * 4)
-    const dependent = await Image.open(input, { frame })
-    await expect(dependent.toRaw()).rejects.toMatchObject({
-      code: 'UNSUPPORTED_OPERATION',
-      message: expect.stringContaining(feature),
-    })
+  {
+    file: 'compound-motion',
+    expected: 'd5ed6cb4dab449a97be09c243c496a9b40fb1d04b2724eded2094f5fff28f46a',
   },
-)
+  {
+    file: 'compound-skip',
+    expected: '065ead91a8c1a4c0100c41e240723723bd7e165479e92a144be4159d0a5dc910',
+  },
+  {
+    file: 'compound-wedge',
+    expected: '639e1dbc66e4d10411a0a54f78af48753c24d77f8e4773691425197cd540cdd7',
+  },
+  {
+    file: 'compound-distance',
+    expected: '12a9c6328b856b31298901f8ca435a28e1a1b372d5c37c6c38462b5cbe1d1809',
+  },
+  {
+    file: 'compound-pan',
+    expected: 'e47facb3a389a08966c497621aed2266cf25f63575e2d6235a992799c9d9c4bc',
+  },
+])('matches all eight frames of $file with libaom and dav1d', async ({ file, expected }) => {
+  expect(await animationHash(readFileSync(`test-fixtures/avif/${file}.avif`))).toBe(expected)
+})
+
+it('seeks through paired motion and compound skip without losing the diagonal ramp', async () => {
+  const input = readFileSync('test-fixtures/avif/compound-pan.avif')
+  for (const frame of [6, 2, 4]) {
+    const raw = await (await Image.open(input, { frame })).toRaw()
+    const expected = Uint8Array.from({ length: 32 * 32 * 4 }, (_, i) =>
+      i % 4 === 3 ? 255 : 32 + ((i >> 2) % 32) + (i >> 7) + frame,
+    )
+    expect(raw.data).toEqual(expected)
+  }
+})
+
+// Same 16x16 FFmpeg settings with 32+mod(4*X+9*Y+7*N,127), -crf 0.
+it('keeps distinct motion vectors for 4x4 prediction in the same 8x8 cell', async () => {
+  const input = readFileSync('test-fixtures/avif/small-motion.avif')
+  expect(await animationHash(input)).toBe(
+    '05ae41818487b297b8ba6ff8defba6948aa339e7467a7203dbdecb0a847d93d0',
+  )
+  const frame = await (await Image.open(input, { frame: 7 })).toRaw()
+  const expected = Uint8Array.from({ length: 16 * 16 * 4 }, (_, i) =>
+    i % 4 === 3 ? 255 : 32 + ((4 * ((i >> 2) % 16) + 9 * (i >> 6) + 7 * 7) % 127),
+  )
+  expect(frame.data).toEqual(expected)
+})
+
+// Same 32x32 input as overlap-motion.avif in all three yuv444p planes,
+// output yuv420p10le. The second frame selects inter-intra blending.
+it('keeps inter-intra blending separate from compound reference pairs', async () => {
+  const input = readFileSync('test-fixtures/avif/inter-intra-motion.avif')
+  const dependent = await Image.open(input, { frame: 1 })
+  await expect(dependent.toRaw()).rejects.toMatchObject({
+    code: 'UNSUPPORTED_OPERATION',
+    message: expect.stringContaining('inter-intra'),
+  })
+})
 
 // Same diagonal ramp as new-motion.avif with size=128x96, 5 frames, -crf 8.
 it('deblocks translated frames before storing them as motion references', async () => {
@@ -338,6 +388,25 @@ it('combines motion-mode and reference deltas before filtering an inter block', 
 // native bytes. Use -map 0:2 (color) or 0:3 (alpha), with yuv420p / gray for
 // 8-bit and yuv422p12le / gray12le for 12-bit, then -f hash -hash sha256 -.
 it.each([
+  // Four frames at 4 fps, FFmpeg libaom-av1 16x16 -g 32 -lag-in-frames 0
+  // -cpu-used 4 -enable-global-motion 0 -enable-interintra-comp 0 -crf 24
+  // -color_range pc -loop 1. geq Y=32+mod(4*X+9*Y+7*N,127), U=120+mod(X+Y+N,8),
+  // V=128+mod(2*X+2*Y+N,14) scaled by 4 for yuv420p10le or 16 for yuv422p12le.
+  // Both exercise multiple 4x4 luma motion vectors in one chroma transform.
+  {
+    path: 'test-fixtures/avif/small-motion-420.avif',
+    frames: 4,
+    bits: 10,
+    role: 'color',
+    sha256: '362c537f17f823fe0619520451e3b38c1909e51086a9488547c016d65498d0a6',
+  },
+  {
+    path: 'test-fixtures/avif/small-motion-422.avif',
+    frames: 4,
+    bits: 12,
+    role: 'color',
+    sha256: 'dd95c7e25f73f2f611f6554d28cdf2afca3f181573ffc3bd421fb072b8b880ff',
+  },
   // Same input as overlap-motion.avif, repeated in all three planes of
   // yuv444p, encoded with -pix_fmt yuv420p. Hash -map 0:1 -pix_fmt yuv420p.
   {

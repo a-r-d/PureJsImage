@@ -1,35 +1,51 @@
+import { maximumAvifWasmBytes } from '../accelerators/wasm/avif.ts'
 import type { ImageDecoder } from '../codec.ts'
-import type { ImageLimits } from '../limits.ts'
-import { invalidInput } from '../errors.ts'
 import {
-  decodeRegion,
-  parseCodedImageFrame,
-  type AvifGridCells,
   type AvifDecoderWorkingSet,
+  type AvifGridCells,
+  createGridStrips,
+  decodeRegion,
+  gridStripBytes,
+  parseCodedImageFrame,
 } from '../codecs/avif-decode.ts'
 import type { AvifCodedImageInspection } from '../codecs/avif-metadata.ts'
-import { maximumAvifWasmBytes } from '../accelerators/wasm/avif.ts'
+import { invalidInput } from '../errors.ts'
+import type { ImageLimits } from '../limits.ts'
+import { type TileContext, withFilteredAlpha } from './wasm-avif-alpha.ts'
 import {
   filteredTileWorkingBytes,
   nativeBytesPerReader,
   tileWorkingBytes,
 } from './wasm-avif-tiles.ts'
-import { withFilteredAlpha, type TileContext } from './wasm-avif-alpha.ts'
+
+type GridCell = (strips: ReturnType<typeof createGridStrips>) => ImageDecoder
 
 const stitch = (
   cells: AvifGridCells,
   cellWidth: number,
   cellHeight: number,
-  images: readonly ImageDecoder[],
+  images: readonly GridCell[],
 ): ImageDecoder => ({
   width: cells.displayRegion.width,
   height: cells.displayRegion.height,
   pixelFormat: 'rgba8',
   capabilities: { sequential: true, regionDecode: true, scaledDecode: false, progressive: false },
   async *decode(request = {}) {
-    const region = decodeRegion(this.width, this.height, request)
-    const x = cells.displayRegion.x + region.x,
-      y = cells.displayRegion.y + region.y
+    const firstCell = cells.colors[0]
+    if (!firstCell) throw invalidInput('Missing AVIF grid samples')
+    const area = decodeRegion(this.width, this.height, request)
+    const crop = { ...area, x: cells.displayRegion.x + area.x, y: cells.displayRegion.y + area.y }
+    const strips = createGridStrips(
+      cells.grid,
+      cellWidth,
+      cellHeight,
+      crop,
+      firstCell.sequence.chromaSubsampling,
+      cells.nclx,
+      cells.premultipliedAlpha,
+    )
+    const region = strips?.region ?? crop
+    const { x, y } = region
     const right = x + region.width,
       bottom = y + region.height
     const firstColumn = Math.floor(x / cellWidth),
@@ -46,7 +62,7 @@ const stitch = (
         readers.push({
           left: left - x,
           width,
-          stream: im
+          stream: im(strips)
             .decode({ x: left - col * cellWidth, y: first - top, width, height: end - first })
             [Symbol.asyncIterator](),
         })
@@ -55,7 +71,7 @@ const stitch = (
         for (let row = first; row < end; row += 32) {
           const height = Math.min(32, end - row)
           let data: Uint8Array | undefined =
-            readers.length === 1 ? undefined : new Uint8Array(region.width * height * 4)
+            strips || readers.length === 1 ? undefined : new Uint8Array(region.width * height * 4)
           for (const { left, width, stream } of readers) {
             const b = await stream.next()
             if (
@@ -65,6 +81,7 @@ const stitch = (
               b.value.height !== height
             )
               throw invalidInput('AVIF grid cell rows do not align')
+            if (strips) continue
             if (!data) {
               data = b.value.data
               continue
@@ -74,6 +91,10 @@ const stitch = (
                 b.value.data.subarray(r * width * 4, (r + 1) * width * 4),
                 (r * region.width + left) * 4,
               )
+          }
+          if (strips) {
+            yield* strips.finish()
+            continue
           }
           if (!data) throw invalidInput('Missing AVIF grid output')
           yield {
@@ -137,7 +158,11 @@ export const prepareGridDecoder = async (
       rowBytes = 0
     }
   }
-  const fixedBytes = payload + peak + cells.displayRegion.width * 32 * 4
+  const fixedBytes =
+    payload +
+    peak +
+    cells.displayRegion.width * 32 * 4 +
+    gridStripBytes(cells.displayRegion.width, first.sequence.chromaSubsampling)
   const count = columns + alphaColumns.size
   const nativeBytes = nativeBytesPerReader(fixedBytes, count)
   if (nativeBytes <= 0) return undefined
@@ -155,7 +180,8 @@ export const prepareGridDecoder = async (
     slots.push(slot)
   }
   const aperture = { x: 0, y: 0, width: first.width, height: first.height }
-  const images: ImageDecoder[] = []
+  const images: GridCell[] = []
+  const staged = new Uint8Array(0)
   for (let i = 0; i < plans.length; i++) {
     const plan = plans[i],
       c = i % columns
@@ -169,7 +195,22 @@ export const prepareGridDecoder = async (
       nativeBytes,
     )
     if (!main?.filtered) return undefined
-    let image = main.filtered.create(aperture, cells.nclx, decodeRegion)
+    const create = main.filtered.create
+    const row = Math.floor(i / columns)
+    // The filtered stream exposes live native samples until its next
+    // iteration. Stage the active strip before the cell reuses its window.
+    const image: GridCell = (strips) =>
+      create(
+        aperture,
+        cells.nclx,
+        decodeRegion,
+        strips
+          ? (frame, area) => {
+              strips.add(c, row, frame, area, color.im.sequence)
+              return staged
+            }
+          : undefined,
+      )
     if (alpha) {
       const index = alphaColumns.get(c)
       const slot = index === undefined ? undefined : slots[index]
@@ -181,15 +222,21 @@ export const prepareGridDecoder = async (
         nativeBytes,
       )
       if (!slot?.merge || !aux?.filtered) return undefined
-      image = withFilteredAlpha(
-        image,
-        aux.filtered.create,
-        alpha.im,
-        { displayRegion: aperture, premultipliedAlpha: cells.premultipliedAlpha },
-        slot.merge,
+      const createAlpha = aux.filtered.create
+      const merge = slot.merge
+      images.push((strips) =>
+        withFilteredAlpha(
+          image(strips),
+          createAlpha,
+          alpha.im,
+          { displayRegion: aperture, premultipliedAlpha: cells.premultipliedAlpha },
+          strips
+            ? (_pixels, area, auxiliary) =>
+                strips.add(c, row, auxiliary.frame, area, alpha.im.sequence, true)
+            : merge,
+        ),
       )
-    }
-    images.push(image)
+    } else images.push(image)
   }
   return { workingBytes, decoder: stitch(cells, first.width, first.height, images) }
 }

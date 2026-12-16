@@ -5736,7 +5736,7 @@ const avifGrid = (): Promise<BrowserWorkflowResult> =>
     'sofa_grid1x5_420.avif',
     1024,
     770,
-    '7d3fb76660d21f8ffc24a440dc62f3e0ff90dcd933d5b3ee045b93b013dfd962',
+    'af5b8f9192b5a06a4c603352a85edf2cd5abb8cc910b2ff9465c4f9042d7d081',
     'Cropped-edge 1x5 AVIF grid',
   )
 

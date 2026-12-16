@@ -12,36 +12,34 @@ import {
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
 import { parseAv1SequenceHeader } from './av1.ts'
-import {
-  Av1CoefficientEncoder,
-  type EncoderCdfs,
-  loadEncoderCdfs,
-  quantizerContext,
-} from './av1-coeff-encode.ts'
+import { type EncoderCdfs, loadEncoderCdfs, quantizerContext } from './av1-coeff-encode.ts'
 import type { Av1EncoderFilters } from './av1-encode-filter.ts'
 import { type Av1EncodeBand, Av1LossyTile } from './av1-encode-intra.ts'
-import { Av1TileSymbols } from './av1-encode-symbols.ts'
-import { edgePartitionCdf, partitionDefaults } from './av1-encode-tables.ts'
+import { Av1LosslessTile, type Av1Planes, type SamplePlane } from './av1-encode-lossless.ts'
 import { av1EncoderMatrixLevel, chromaQuantizerDelta } from './av1-encode-transform.ts'
 import { parseAv1Frame } from './av1-frame.ts'
 import { parseRgbIccTransform } from './icc.ts'
 
-const probabilityTop = 1 << 15
 const maximumTileWidth = 4096
 const maximumTileArea = 4096 * 2304
 const maximumFrameHeight = 1 << 16
-const yModeDcDefaults = [
-  15588, 17027, 19338, 20218, 20682, 21110, 21825, 23244, 24189, 28165, 29093, 30466, 32768, 0,
-] as const
-const uvModeDcDefaults = [
-  10407, 11208, 12900, 13181, 13823, 14175, 14899, 15656, 15986, 20086, 20995, 22455, 24212, 32768,
-  0,
-] as const
-const skipDefaults = [31671, 32768, 0] as const
-const allZeroQ0Defaults = [
-  31849, 5892, 12112, 21935, 20289, 27473, 32487, 7654, 19473, 29984, 9961, 30242, 32117,
-] as const
-class BitWriter {
+export const validateAvifFrameSize = (width: number, height: number) => {
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1)
+    throw invalidInput('AVIF encoder requires positive integer dimensions')
+  if (height > maximumFrameHeight) {
+    throw unsupportedOperation(
+      `Constrained AVIF encoding supports frames up to ${maximumFrameHeight}px high`,
+    )
+  }
+  const paddedTileArea = Math.ceil(width / 64) * Math.ceil(height / 64) * 64 * 64
+  if (width > maximumTileWidth || paddedTileArea > maximumTileArea) {
+    throw unsupportedOperation(
+      `Constrained AVIF encoding supports one tile up to ${maximumTileWidth}px wide and ${maximumTileArea} padded pixels`,
+    )
+  }
+}
+
+export class BitWriter {
   #bytes = new Uint8Array(32)
   #position = 0
 
@@ -89,7 +87,6 @@ class BitWriter {
   }
 }
 
-const cdf = (values: readonly number[]): Uint16Array => new Uint16Array(values)
 export const bytes32 = (value: number): Uint8Array =>
   Uint8Array.of((value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255)
 export const ascii = (value: string): Uint8Array =>
@@ -132,12 +129,14 @@ const leb128 = (value: number): Uint8Array => {
   return Uint8Array.from(bytes)
 }
 
-const obu = (type: number, payload: Uint8Array): Uint8Array =>
+export const obu = (type: number, payload: Uint8Array): Uint8Array =>
   concatenate([Uint8Array.of((type << 3) | 2), leb128(payload.byteLength), payload])
 
 const bitWidth = (value: number): number => Math.max(1, Math.ceil(Math.log2(value)))
 
 export interface AvifInternalColorConfiguration {
+  /** Four big-endian bytes shared by the AV1 HDR_CLL metadata OBU and HEIF clli. */
+  readonly contentLightLevel?: Uint8Array
   readonly fullChroma?: boolean
   readonly bitDepth?: 8 | 10 | 12
   readonly colorPrimaries: number
@@ -265,7 +264,10 @@ const finishAv1Item = (
   const frameObu = obu(6, frame)
   // A shared av1C must describe all samples in a track or cells in a grid.
   // The first compressed frame cannot bound the bitrate or size of the rest.
-  const level = mode === 'still' ? stillPictureLevel(width, height, frameObu.length) : 31
+  const cll = monochrome ? undefined : color.contentLightLevel
+  const light = cll ? obu(5, Uint8Array.of(1, ...cll, 0x80)) : undefined
+  const level =
+    mode === 'still' ? stillPictureLevel(width, height, frameObu.length + (light?.length ?? 0)) : 31
   const sequence = sequenceHeader(
     width,
     height,
@@ -275,20 +277,21 @@ const finishAv1Item = (
     level,
     mode === 'animation',
   )
-  return { bytes: concatenate([obu(1, sequence), frameObu]), level }
+  return { bytes: concatenate([obu(1, sequence), ...(light ? [light] : []), frameObu]), level }
 }
 
 const frameHeader = (
   width: number,
   height: number,
   monochrome: boolean,
-  animation: boolean,
+  mode: AvifFrameMode | 'reference',
   quantizer = 0,
   filters?: Av1EncoderFilters,
   screenContent = false,
   adaptive = false,
 ): Uint8Array => {
   const writer = new BitWriter()
+  const animation = mode === 'animation' || mode === 'reference'
   if (animation) writer.write(1, 4) // show_existing_frame=0, KEY_FRAME, show_frame=1
   writer.write(0, 1) // disable_cdf_update
   writer.write(Number(screenContent), 1)
@@ -296,7 +299,7 @@ const frameHeader = (
   if (animation) writer.write(0, 1) // frame_size_override_flag
   writer.write(0, 1) // render_and_frame_size_different
   if (screenContent) writer.write(0, 1) // allow_intrabc
-  if (animation) writer.write(1, 1) // disable_frame_end_update_cdf
+  if (animation) writer.write(Number(mode !== 'reference'), 1) // disable_frame_end_update_cdf
   const superblockColumns = Math.ceil(width / 64)
   const superblockRows = Math.ceil(height / 64)
   writer.write(1, 1)
@@ -347,248 +350,6 @@ const frameHeader = (
   writer.write(Number(quantizer !== 0), 1) // reduced_tx_set
   writer.align()
   return writer.finish()
-}
-
-const inverseWht4 = (
-  input: Int32Array,
-  inputOffset: number,
-  inputStride: number,
-  output: Int32Array,
-  outputOffset: number,
-  outputStride: number,
-): void => {
-  let a = input[inputOffset] ?? 0
-  let c = input[inputOffset + inputStride] ?? 0
-  let d = input[inputOffset + inputStride * 2] ?? 0
-  let b = input[inputOffset + inputStride * 3] ?? 0
-  a += c
-  d -= b
-  const e = (a - d) >> 1
-  b = e - b
-  c = e - c
-  a -= b
-  d += c
-  output[outputOffset] = a
-  output[outputOffset + outputStride] = b
-  output[outputOffset + outputStride * 2] = c
-  output[outputOffset + outputStride * 3] = d
-}
-
-const forwardLossless4x4 = (
-  residual: Int32Array,
-  intermediate: Int32Array,
-  output: Int32Array,
-): void => {
-  // Reverse the decoder's row-then-column order. Each lifting step is
-  // self-inverse but its integer rounding makes the order significant.
-  for (let x = 0; x < 4; x++) inverseWht4(residual, x, 4, intermediate, x, 4)
-  for (let y = 0; y < 16; y += 4) inverseWht4(intermediate, y, 1, output, y, 1)
-}
-
-type SamplePlane = Uint8Array | Uint16Array
-
-interface Av1Planes {
-  readonly y: SamplePlane
-  readonly u: SamplePlane
-  readonly v: SamplePlane
-  readonly yStride: number
-  readonly yHeight: number
-  readonly chromaStride: number
-  readonly chromaHeight: number
-}
-
-class ConstrainedAv1Encoder {
-  readonly #monochrome: boolean
-  readonly #target: Av1Planes
-  readonly #midpoint: number
-  readonly #miColumns: number
-  #miRows: number
-  readonly #chromaShift: 0 | 1
-  readonly #symbols = new Av1TileSymbols()
-  readonly #coefficients: Av1CoefficientEncoder
-  readonly #partitionCdfs = Array.from(partitionDefaults.values(), (contexts) => contexts.map(cdf))
-  readonly #skipCdf = cdf(skipDefaults)
-  readonly #yModeCdf = cdf(yModeDcDefaults)
-  readonly #uvModeCdf = cdf(uvModeDcDefaults)
-  readonly #allZeroCdfs = allZeroQ0Defaults.map((probability) =>
-    cdf([probability, probabilityTop, 0]),
-  )
-  readonly #lumaLevels: Uint8Array
-  readonly #lumaDc: Uint8Array
-  readonly #chromaLevels: readonly [Uint8Array, Uint8Array]
-  readonly #chromaDc: readonly [Uint8Array, Uint8Array]
-  readonly #residual = new Int32Array(16)
-  readonly #transformIntermediate = new Int32Array(16)
-  readonly #transformCoefficients = new Int32Array(16)
-
-  constructor(target: Av1Planes, defaults: EncoderCdfs, midpoint: number) {
-    this.#midpoint = midpoint
-    this.#coefficients = new Av1CoefficientEncoder(this.#symbols, defaults, true)
-    this.#monochrome = target.chromaStride === 0
-    this.#target = target
-    this.#chromaShift = target.chromaStride === target.yStride ? 0 : 1
-    this.#miColumns = target.yStride >> 2
-    this.#miRows = target.yHeight >> 2
-    const lumaContexts = this.#miColumns * this.#miRows
-    const chromaContexts = (target.chromaStride >> 2) * (target.chromaHeight >> 2)
-    this.#lumaLevels = new Uint8Array(lumaContexts)
-    this.#lumaDc = new Uint8Array(lumaContexts)
-    this.#chromaLevels = [new Uint8Array(chromaContexts), new Uint8Array(chromaContexts)]
-    this.#chromaDc = [new Uint8Array(chromaContexts), new Uint8Array(chromaContexts)]
-  }
-
-  // Carry one 4x4 context row per plane. 4:2:0 needs two luma rows
-  // to keep the chroma blocks aligned to their 8x8 luma neighborhoods.
-  encodeBand(top: number, rows: number): void {
-    const { yStride, chromaStride, y, u, v } = this.#target
-    const history = this.#chromaShift && !this.#monochrome ? 2 : 1
-    this.#miRows = (top === 0 ? 0 : history) + (rows >> 2)
-    for (let column = 0; column < this.#miColumns; column += 16)
-      this.#encodePartition(top === 0 ? 0 : history, column, 64)
-    if (rows !== 64) return
-    const last = this.#miRows - history
-    y.copyWithin(0, last * 4 * yStride, this.#miRows * 4 * yStride)
-    for (const contexts of [this.#lumaLevels, this.#lumaDc])
-      contexts.copyWithin(0, last * this.#miColumns, this.#miRows * this.#miColumns)
-    if (this.#monochrome) return
-    const uvEnd = this.#miRows >> this.#chromaShift
-    for (const plane of [u, v])
-      plane.copyWithin(0, (uvEnd - 1) * 4 * chromaStride, uvEnd * 4 * chromaStride)
-    for (const contexts of [...this.#chromaLevels, ...this.#chromaDc])
-      contexts.copyWithin(0, (uvEnd - 1) * (chromaStride >> 2), uvEnd * (chromaStride >> 2))
-  }
-
-  finish(
-    width: number,
-    height: number,
-    color: Readonly<AvifInternalColorConfiguration>,
-    mode: AvifFrameMode,
-  ): EncodedAv1Item {
-    const tile = this.#symbols.finish()
-    const frame = concatenate([
-      frameHeader(width, height, this.#monochrome, mode === 'animation'),
-      tile,
-    ])
-    return finishAv1Item(width, height, color, this.#monochrome, frame, mode)
-  }
-
-  #encodePartition(row: number, column: number, size: number): void {
-    if (row >= this.#miRows || column >= this.#miColumns) return
-    const halfMi = size >> 3
-    const hasRows = row + halfMi < this.#miRows
-    const hasColumns = column + halfMi < this.#miColumns
-    // Every leaf is 4x4, so an available neighbor is always smaller.
-    const context = Number(column > 0) * 2 + Number(row > 0)
-    const partitionCdf = this.#partitionCdfs[28 - Math.clz32(size)]?.[context]
-    if (!partitionCdf) throw unsupportedOperation(`Unsupported AV1 partition size ${size}`)
-    if (hasRows && hasColumns) this.#symbols.writeSymbol(partitionCdf, 3)
-    else if (hasColumns)
-      this.#symbols.writeSymbol(edgePartitionCdf(partitionCdf, size, 'horizontal'), 1)
-    else if (hasRows) this.#symbols.writeSymbol(edgePartitionCdf(partitionCdf, size, 'vertical'), 1)
-    if (size === 8) {
-      this.#encodeBlock(row, column)
-      this.#encodeBlock(row, column + 1)
-      this.#encodeBlock(row + 1, column)
-      this.#encodeBlock(row + 1, column + 1)
-      return
-    }
-    const half = size >> 1
-    this.#encodePartition(row, column, half)
-    this.#encodePartition(row, column + halfMi, half)
-    this.#encodePartition(row + halfMi, column, half)
-    this.#encodePartition(row + halfMi, column + halfMi, half)
-  }
-
-  #encodeBlock(row: number, column: number): void {
-    if (row >= this.#miRows || column >= this.#miColumns) return
-    this.#symbols.writeSymbol(this.#skipCdf, 0)
-    this.#symbols.writeSymbol(this.#yModeCdf, 0)
-    const shift = this.#chromaShift
-    const hasChroma = !this.#monochrome && (shift === 0 || ((row & 1) === 1 && (column & 1) === 1))
-    if (hasChroma) this.#symbols.writeSymbol(this.#uvModeCdf, 0)
-    this.#encodePlane(0, row, column)
-    if (hasChroma) {
-      this.#encodePlane(1, row >> shift, column >> shift)
-      this.#encodePlane(2, row >> shift, column >> shift)
-    }
-  }
-
-  #encodePlane(plane: 0 | 1 | 2, row: number, column: number): void {
-    const target = plane === 0 ? this.#target.y : plane === 1 ? this.#target.u : this.#target.v
-    const stride = plane === 0 ? this.#target.yStride : this.#target.chromaStride
-    const rows = plane === 0 ? this.#miRows : this.#miRows >> this.#chromaShift
-    const columns = plane === 0 ? this.#miColumns : this.#miColumns >> this.#chromaShift
-    const levels =
-      plane === 0 ? this.#lumaLevels : plane === 1 ? this.#chromaLevels[0] : this.#chromaLevels[1]
-    const dc = plane === 0 ? this.#lumaDc : plane === 1 ? this.#chromaDc[0] : this.#chromaDc[1]
-    const x = column * 4
-    const y = row * 4
-    let prediction = this.#midpoint
-    if (row > 0 || column > 0) {
-      let sum = 0
-      let count = 0
-      if (row > 0) {
-        const above = (y - 1) * stride + x
-        for (let local = 0; local < 4; local += 1) sum += target[above + local] ?? this.#midpoint
-        count += 4
-      }
-      if (column > 0) {
-        for (let local = 0; local < 4; local += 1) {
-          sum += target[(y + local) * stride + x - 1] ?? this.#midpoint
-        }
-        count += 4
-      }
-      prediction = Math.floor((sum + (count >> 1)) / count)
-    }
-    const residual = this.#residual
-    let nonzero = false
-    for (let localY = 0; localY < 4; localY += 1) {
-      for (let localX = 0; localX < 4; localX += 1) {
-        const targetIndex = (y + localY) * stride + x + localX
-        const value = target[targetIndex] ?? 0
-        const difference = value - prediction
-        residual[localY * 4 + localX] = difference
-        if (difference !== 0) nonzero = true
-      }
-    }
-    let aboveLevel = 0
-    let leftLevel = 0
-    let dcSign = 0
-    if (row > 0) {
-      const context = (row - 1) * columns + column
-      aboveLevel = levels[context] ?? 0
-      const category = dc[context] ?? 0
-      dcSign += category === 1 ? -1 : category === 2 ? 1 : 0
-    }
-    if (column > 0) {
-      const context = row * columns + column - 1
-      leftLevel = levels[context] ?? 0
-      const category = dc[context] ?? 0
-      dcSign += category === 1 ? -1 : category === 2 ? 1 : 0
-    }
-    const zeroContext = plane === 0 ? 0 : 7 + Number(aboveLevel !== 0) + Number(leftLevel !== 0)
-    const zeroCdf = this.#allZeroCdfs[zeroContext]
-    if (!zeroCdf) throw invalidInput('AV1 all-zero coefficient context is invalid')
-    this.#symbols.writeSymbol(zeroCdf, nonzero ? 0 : 1)
-    const context = row * columns + column
-    if (!nonzero) {
-      levels[context] = 0
-      dc[context] = 0
-      return
-    }
-    forwardLossless4x4(residual, this.#transformIntermediate, this.#transformCoefficients)
-    const result = this.#coefficients.write(
-      plane,
-      4,
-      4,
-      0,
-      this.#transformCoefficients,
-      dcSign < 0 ? 1 : dcSign > 0 ? 2 : 0,
-    )
-    levels[context] = result.levelContext
-    dc[context] = result.dcCategory
-    if (row >= rows || column >= columns) throw invalidInput('AV1 coefficient context overflow')
-  }
 }
 
 const readQuality = (value: unknown, name: string): number | undefined => {
@@ -748,6 +509,7 @@ export const avifMetadata = (
     ]),
   )
   const depth = color.bitDepth ?? 8
+  const cll = color.contentLightLevel
   const properties = box(
     'iprp',
     box(
@@ -763,12 +525,15 @@ export const avifMetadata = (
             fullBox('auxC', ascii('urn:mpeg:mpegB:cicp:systems:auxiliary:alpha\0')),
           ]
         : []),
+      ...(cll ? [box('clli', cll)] : []),
     ),
     fullBox(
       'ipma',
       concatenate([
         bytes32(alphaLength ? 2 : 1),
-        Uint8Array.of(0, 1, 4, 1, 2, 0x83, 4),
+        cll
+          ? Uint8Array.of(0, 1, 5, 1, 2, 0x83, 4, alphaLength ? 8 : 5)
+          : Uint8Array.of(0, 1, 4, 1, 2, 0x83, 4),
         // The auxiliary shares ispe (1) and has its own pixi, av1C and auxC (5–7).
         ...(alphaLength ? [Uint8Array.of(0, 3, 4, 1, 5, 0x86, 0x87)] : []),
       ]),
@@ -831,7 +596,29 @@ export interface AvifFrameEncoder {
   abort(reason?: unknown): Promise<void>
 }
 
+export interface AvifLosslessTile {
+  encodeBand(top: number, rows: number): void
+  finish(): Uint8Array
+  readonly frameType?: 'reference' | 'inter'
+}
+
+export type CreateAvifLosslessTile = (
+  planes: Av1Planes,
+  defaults: EncoderCdfs,
+  midpoint: number,
+  predict: boolean,
+) => AvifLosslessTile
+
+const createLosslessTile: CreateAvifLosslessTile = (planes, defaults, midpoint, predict) =>
+  new Av1LosslessTile(planes, defaults, midpoint, predict)
+
+// Full-range non-constant-luminance matrices. The chroma divisors are
+// 2 * (1 - Kb) and 2 * (1 - Kr), respectively.
+const bt709 = { kr: 0.2126, kg: 0.7152, kb: 0.0722, cb: 1.8556, cr: 1.5748 }
+const bt2020 = { kr: 0.2627, kg: 0.678, kb: 0.0593, cb: 1.8814, cr: 1.4746 }
+
 class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
+  readonly #matrix: typeof bt709
   readonly #output: AvifOutput
   readonly #width: number
   readonly #height: number
@@ -856,8 +643,9 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
   readonly #chromaCounts: Uint8Array
   #receivedRows = 0
   readonly #lossy: Av1LossyTile | undefined
-  readonly #lossless: ConstrainedAv1Encoder | undefined
-  #exactAlpha: ConstrainedAv1Encoder | undefined
+  readonly #makeTile: CreateAvifLosslessTile
+  readonly #lossless: AvifLosslessTile | undefined
+  #exactAlpha: AvifLosslessTile | undefined
   readonly #quantizer: number
   readonly #paddedHeight: number
   #bandTop = 0
@@ -872,7 +660,10 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
     defaults: EncoderCdfs,
     alphaDefaults: EncoderCdfs | undefined,
     color: Readonly<AvifInternalColorConfiguration> = defaultColorConfiguration,
+    makeTile: CreateAvifLosslessTile = createLosslessTile,
   ) {
+    this.#makeTile = makeTile
+    this.#matrix = color.matrixCoefficients === 9 ? bt2020 : bt709
     this.#output = output
     this.#width = request.width
     this.#height = request.height
@@ -910,24 +701,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
       }
       parseRgbIccTransform(request.metadata.icc)
     }
-    if (
-      !Number.isSafeInteger(request.width) ||
-      !Number.isSafeInteger(request.height) ||
-      request.width < 1 ||
-      request.height < 1
-    )
-      throw invalidInput('AVIF encoder requires positive integer dimensions')
-    if (request.height > maximumFrameHeight) {
-      throw unsupportedOperation(
-        `Constrained AVIF encoding supports frames up to ${maximumFrameHeight}px high`,
-      )
-    }
-    const paddedTileArea = Math.ceil(request.width / 64) * Math.ceil(request.height / 64) * 64 * 64
-    if (request.width > maximumTileWidth || paddedTileArea > maximumTileArea) {
-      throw unsupportedOperation(
-        `Constrained AVIF encoding supports one tile up to ${maximumTileWidth}px wide and ${maximumTileArea} padded pixels`,
-      )
-    }
+    validateAvifFrameSize(request.width, request.height)
     if (request.limits) validateImageDimensions(request.width, request.height, 1, request.limits, 1)
     const yStride = Math.ceil(request.width / 8) * 8
     const yHeight = Math.ceil(request.height / 8) * 8
@@ -952,7 +726,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
     }
     const createTile = (q: number, mono: boolean, cdfs: EncoderCdfs): Av1LossyTile => {
       const seq = sequenceHeader(request.width, request.height, this.#color, mono)
-      const frame = frameHeader(request.width, request.height, mono, false, q)
+      const frame = frameHeader(request.width, request.height, mono, 'still', q)
       const header = parseAv1Frame(
         parseAv1SequenceHeader(seq),
         concatenate([frame, Uint8Array.of(0)]),
@@ -988,7 +762,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
         yHeight: storageRows,
         chromaHeight: uvRows,
       }
-      this.#lossless = new ConstrainedAv1Encoder(this.#planes, defaults, 1 << (depth - 1))
+      this.#lossless = this.#makeTile(this.#planes, defaults, 1 << (depth - 1), rgb)
     }
     this.#chromaSumU = new Float64Array(this.#color.fullChroma ? 0 : chromaStride)
     this.#chromaSumV = new Float64Array(this.#color.fullChroma ? 0 : chromaStride)
@@ -1049,7 +823,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
     if (this.#bandTop < this.#height) this.#finishBand()
     const mode = typeof this.#output === 'string' ? this.#output : 'still'
     let av1: EncodedAv1Item
-    if (this.#lossless) av1 = this.#lossless.finish(this.#width, this.#height, this.#color, mode)
+    if (this.#lossless) av1 = this.#finishLosslessItem(this.#lossless, false, mode)
     else if (this.#lossy)
       av1 = this.#finishLossyItem(
         this.#lossy,
@@ -1060,7 +834,9 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
     else throw invalidInput('AVIF encoder has no color item')
     const alpha = this.#alphaTile
       ? this.#finishLossyItem(this.#alphaTile, this.#alphaQuantizer, true, mode)
-      : this.#exactAlpha?.finish(this.#width, this.#height, this.#color, mode)
+      : this.#exactAlpha
+        ? this.#finishLosslessItem(this.#exactAlpha, true, mode)
+        : undefined
     return {
       color: av1,
       alpha,
@@ -1121,6 +897,23 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
     this.#finished = true
   }
 
+  #finishLosslessItem(
+    tile: AvifLosslessTile,
+    monochrome: boolean,
+    mode: AvifFrameMode,
+  ): EncodedAv1Item {
+    if (tile.frameType === 'inter') return { bytes: tile.finish(), level: 31 }
+    const header = frameHeader(this.#width, this.#height, monochrome, tile.frameType ?? mode)
+    return finishAv1Item(
+      this.#width,
+      this.#height,
+      this.#color,
+      monochrome,
+      concatenate([header, tile.finish()]),
+      mode,
+    )
+  }
+
   #finishLossyItem(
     tile: Av1LossyTile,
     quantizer: number,
@@ -1133,7 +926,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
       this.#width,
       this.#height,
       monochrome,
-      animation,
+      mode,
       quantizer,
       filters,
       tile.screenContent,
@@ -1192,6 +985,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
       return
     }
     const midpoint = (this.#maximum + 1) >> 1
+    const { kr, kg, kb, cb, cr } = this.#matrix
     for (let x = 0; x < this.#width; x++, offset += this.#channels * bytes) {
       let red = readSample16(source, offset, low)
       let green = readSample16(source, offset + step, low)
@@ -1208,13 +1002,13 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
           if (sample !== this.#maximum) this.#writeAlpha(alphaOffset + x, sample)
         }
       }
-      const luma = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+      const luma = kr * red + kg * green + kb * blue
       y[start + x] = Math.round(luma * scale)
       const chroma = x >> 1
       this.#chromaSumU[chroma] =
-        (this.#chromaSumU[chroma] ?? 0) + midpoint + ((blue - luma) * scale) / 1.8556
+        (this.#chromaSumU[chroma] ?? 0) + midpoint + ((blue - luma) * scale) / cb
       this.#chromaSumV[chroma] =
-        (this.#chromaSumV[chroma] ?? 0) + midpoint + ((red - luma) * scale) / 1.5748
+        (this.#chromaSumV[chroma] ?? 0) + midpoint + ((red - luma) * scale) / cr
       this.#chromaCounts[chroma] = (this.#chromaCounts[chroma] ?? 0) + 1
     }
     y.fill(y[start + this.#width - 1] ?? 0, start + this.#width, start + yStride)
@@ -1234,6 +1028,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
     const low = bytes - 1
     const scale = this.#maximum / 65535
     const midpoint = (this.#maximum + 1) >> 1
+    const { kr, kg, kb, cb, cr } = this.#matrix
     for (let x = 0; x < this.#width; x++, offset += this.#channels * bytes) {
       let red = readSample16(source, offset, low)
       let green = readSample16(source, offset + bytes, low)
@@ -1250,13 +1045,10 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
           if (sample !== this.#maximum) this.#writeAlpha(alphaOffset + x, sample)
         }
       }
-      const luma = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+      const luma = kr * red + kg * green + kb * blue
       y[start + x] = Math.round(luma * scale)
-      u[start + x] = Math.min(
-        this.#maximum,
-        Math.round(midpoint + ((blue - luma) * scale) / 1.8556),
-      )
-      v[start + x] = Math.min(this.#maximum, Math.round(midpoint + ((red - luma) * scale) / 1.5748))
+      u[start + x] = Math.min(this.#maximum, Math.round(midpoint + ((blue - luma) * scale) / cb))
+      v[start + x] = Math.min(this.#maximum, Math.round(midpoint + ((red - luma) * scale) / cr))
     }
     const end = start + this.#width
     y.fill(y[end - 1] ?? 0, end, start + yStride)
@@ -1414,7 +1206,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
 
   async #startExactAlpha(alpha: SamplePlane): Promise<void> {
     const yStride = this.#planes.yStride
-    this.#exactAlpha = new ConstrainedAv1Encoder(
+    this.#exactAlpha = this.#makeTile(
       {
         y: alpha,
         u: new Uint8Array(0),
@@ -1426,6 +1218,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
       },
       await loadEncoderCdfs(0),
       (this.#maximum + 1) >> 1,
+      this.#lossless !== undefined && !!this.#color.fullChroma,
     )
     if (!this.#bandTop) return
     // Save the first nonopaque row while replaying earlier opaque bands.
@@ -1537,6 +1330,7 @@ const createEncoder = async (
   request: EncodeRequest,
   options: Readonly<AvifEncodeOptions>,
   color: Readonly<AvifInternalColorConfiguration> = defaultColorConfiguration,
+  makeTile?: CreateAvifLosslessTile,
 ): Promise<AvifEncoder> => {
   const q = options.lossless ? 0 : quantizerForQuality(options.quality ?? 72)
   const alphaDefaults =
@@ -1554,15 +1348,23 @@ const createEncoder = async (
     await loadEncoderCdfs(quantizerContext(q)),
     alphaDefaults,
     color,
+    makeTile,
   )
 }
 
-/** Writes a single independently decodable sample without a still-image container. */
+/** Writes a single sample without a still-image container. */
 export const createAvifFrameEncoder = async (
   request: EncodeRequest,
   mode: 'animation' | 'grid' = 'animation',
+  makeTile?: CreateAvifLosslessTile,
 ): Promise<AvifFrameEncoder> =>
-  createEncoder(mode, request, resolveAvifEncodeOptions(request.options))
+  createEncoder(
+    mode,
+    request,
+    resolveAvifEncodeOptions(request.options),
+    defaultColorConfiguration,
+    makeTile,
+  )
 
 export const createAvifEncoder = async (
   sink: ImageSink,

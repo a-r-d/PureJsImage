@@ -9,6 +9,7 @@ import { ImageError, invalidInput, limitExceeded } from './errors.ts'
 import { MemoryTemporaryStore } from './memory-temporary-store.ts'
 import type { NodeImageLibraryOptions } from './node-options.ts'
 import type {
+  AvifGridWorkerOptions,
   DeflateEncoder,
   DeflateInputBatch,
   DeflateOptions,
@@ -419,6 +420,10 @@ const createDeflateEncoder = (
 export const createNodeRuntime = (options: Readonly<NodeRuntimeOptions> = {}): ImageRuntime =>
   Object.freeze({
     availableParallelism,
+    async createAvifGridWorker(options: AvifGridWorkerOptions) {
+      const { createNodeAvifGridWorker } = await import('./node-avif-grid.ts')
+      return createNodeAvifGridWorker(options)
+    },
     createTemporaryStore: createTemporaryStoreFactory(options),
     createDeflateEncoder,
     async createParallelDeflateEncoder(

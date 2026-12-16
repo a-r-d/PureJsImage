@@ -70,6 +70,14 @@ export const avifCodec: ImageCodec = {
   },
   // The AV1 encoder loads on first encode, so registering this codec does not load it.
   async createEncoder(sink, request) {
+    const { options } = request
+    if (
+      options &&
+      typeof options === 'object' &&
+      'keyFrameInterval' in options &&
+      options.keyFrameInterval !== undefined
+    )
+      throw unsupportedOperation('AVIF keyFrameInterval is only supported for animation')
     if (gridRequested(request.options)) {
       const { createAvifGridEncoder } = await import('./avif-grid-encode.ts')
       return createAvifGridEncoder(sink, request)

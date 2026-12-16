@@ -32,6 +32,7 @@ import {
   type GainMapTransformOperation,
 } from './transform.ts'
 import type { GainMapQuarterTurn } from './geometry.ts'
+import { encodeHdrAvif, type HdrAvifEncodeOptions } from './linear-avif.ts'
 import { assembleGainMapAvif, type GainMapAvifEncodeOptions } from './avif-output.ts'
 
 export interface OpenGainMapImageOptions extends HdrJpegLimits {
@@ -122,6 +123,8 @@ export interface OpenedGainMapImage {
     }>,
   ): OpenedGainMapImage
   jpeg(options?: Readonly<GainMapJpegEncodeOptions>): Promise<Uint8Array>
+  /** Render the gain map at the chosen boost and encode a single BT.2100 HDR still. */
+  hdrAvif(options: Readonly<GainMapRenderRequest & HdrAvifEncodeOptions>): Promise<Uint8Array>
   avif(
     options?: Readonly<
       GainMapAvifEncodeOptions & {
@@ -691,6 +694,13 @@ class OpenedGainMapImageImplementation implements OpenedGainMapImage {
       },
     )
     return encodeTransformedGainMapJpeg(transformed, options, this.#evidence)
+  }
+
+  async hdrAvif(
+    options: Readonly<GainMapRenderRequest & HdrAvifEncodeOptions>,
+  ): Promise<Uint8Array> {
+    const { baseDimensions } = this.inspection().metadata
+    return encodeHdrAvif({ ...baseDimensions, blocks: this.render(options) }, options)
   }
 
   async avif(

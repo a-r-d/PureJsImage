@@ -103,6 +103,10 @@ export const predictAv1InterPlane = (
   filterY: number,
   bitDepth: number,
   local = false,
+  first?: Int32Array,
+  weight = 0,
+  mask?: Uint8Array,
+  differenceSign = -1,
 ): void => {
   validateBlock(dest, reference, stride, width, height, x, y, w, h)
   // Motion is measured in eighths of a luma sample. The low four
@@ -119,7 +123,7 @@ export const predictAv1InterPlane = (
   const rows = Math.min(h, dest.height - outY)
   const lastX = width - 1
   const lastY = height - 1
-  if (!phaseX && !phaseY) {
+  if (!phaseX && !phaseY && !first) {
     for (let row = 0; row < rows; row++) {
       const src = Math.max(0, Math.min(lastY, top + row)) * stride
       const out = (outY + row) * dest.stride + outX
@@ -132,7 +136,14 @@ export const predictAv1InterPlane = (
   const fx = filterOffset(filterX, phaseX, w)
   const fy = filterOffset(filterY, phaseY, h)
   const roundX = bitDepth === 12 ? 4 : 2
-  const roundY = 12 - roundX
+  // Compound predictors preserve four fractional bits (two at 12bpc)
+  // and negative filter overshoot through the final weighted rounding.
+  const roundY = first ? 6 : 12 - roundX
+  const postRound = 12 - roundX - roundY
+  const differenceShift = bitDepth - 8 + postRound
+  const differenceBias = 1 << Math.max(0, differenceShift - 1)
+  const finalShift = 6 + postRound
+  const finalBias = 1 << (finalShift - 1)
   const biasX = 1 << (roundX - 1)
   const biasY = 1 << (roundY - 1)
   const maxSample = (1 << bitDepth) - 1
@@ -163,7 +174,34 @@ export const predictAv1InterPlane = (
         const sample = horizontal[((row + tap) & 7) * 128 + col] ?? 0
         sum += sample * (filters[fy + tap] ?? 0)
       }
-      dest.data[out + col] = Math.max(0, Math.min(maxSample, sum >> roundY))
+      let value = sum >> roundY
+      if (first) {
+        const idx = row * 128 + col
+        if (weight === 0) {
+          first[idx] = value
+          continue
+        }
+        const a = first[idx] ?? 0
+        let m = weight * 4
+        if (mask) {
+          if (differenceSign !== -1) {
+            const diff = (Math.abs(a - value) + differenceBias) >> differenceShift
+            const raw = Math.min(64, 38 + (diff >> 4))
+            m = differenceSign ? 64 - raw : raw
+            mask[idx] = m
+          } else {
+            const pos = (row << shiftY) * 128 + (col << shiftX)
+            m = mask[pos] ?? 0
+            if (shiftX) {
+              m += mask[pos + 1] ?? 0
+              if (shiftY) m = (m + (mask[pos + 128] ?? 0) + (mask[pos + 129] ?? 0) + 2) >> 2
+              else m = (m + 1) >> 1
+            }
+          }
+        }
+        value = (a * m + value * (64 - m) + finalBias) >> finalShift
+      }
+      dest.data[out + col] = Math.max(0, Math.min(maxSample, value))
     }
   }
 }
@@ -377,7 +415,7 @@ export const blendAv1Overlap = (
       if (col >= motion.stride || index >= motion.cells.length) break
       const info = motion.cells[index] ?? 0
       const ref = info & 7
-      const step = Math.min(64, 8 << ((info >> (above ? 4 : 7)) & 7))
+      const step = Math.max(8, Math.min(64, 4 << ((info >> (above ? 4 : 7)) & 7)))
       const px = x + (above ? offset >> shiftX : 0)
       const py = y + (above ? 0 : offset >> shiftY)
       offset += step
@@ -420,6 +458,92 @@ export const blendAv1Overlap = (
             6
         }
       }
+    }
+  }
+}
+
+// AV1 section 7.11.3.3. Scale the center of the first sample in Q18,
+// then round to Q10 with a half-phase offset for filter selection.
+// The product can exceed 32 bits even at ordinary image dimensions.
+const scaledStart = (position: number, motion: number, shift: number, scale: number): number => {
+  const origin = position * 16 + (motion << (1 - shift)) + 8
+  const projected = origin * scale - 8 * 16384
+  return Math.sign(projected) * Math.round(Math.abs(projected) / 256) + 32
+}
+
+const scaledColumns = new Int32Array(128)
+const scaledFilters = new Uint16Array(128)
+
+export const predictAv1ScaledPlane = (
+  dest: Av1FilterPlane,
+  reference: Uint8Array | Uint16Array,
+  stride: number,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  motionX: number,
+  motionY: number,
+  shiftX: number,
+  shiftY: number,
+  filterX: number,
+  filterY: number,
+  bitDepth: number,
+  referenceWidth: number,
+  referenceHeight: number,
+  frameWidth: number,
+  frameHeight: number,
+): void => {
+  validateBlock(dest, reference, stride, width, height, x, y, w, h)
+  const scaleX = Math.round((referenceWidth * 16384) / frameWidth)
+  const scaleY = Math.round((referenceHeight * 16384) / frameHeight)
+  const startX = scaledStart(x, motionX, shiftX, scaleX)
+  const startY = scaledStart(y, motionY, shiftY, scaleY)
+  const stepX = (scaleX + 8) >> 4
+  const stepY = (scaleY + 8) >> 4
+  const columns = Math.min(w, dest.width - x)
+  const rows = Math.min(h, dest.height - y)
+  const roundX = bitDepth === 12 ? 4 : 2
+  const roundY = 12 - roundX
+  const biasX = 1 << (roundX - 1)
+  const biasY = 1 << (roundY - 1)
+  const maxSample = (1 << bitDepth) - 1
+  for (let col = 0; col < columns; col++) {
+    const position = startX + col * stepX
+    scaledColumns[col] = (position >> 10) - 3
+    scaledFilters[col] = filterOffset(filterX, (position >> 6) & 15, w)
+  }
+  // Reuse the translation ring. A magnified reference often advances
+  // by less than one source row per output row.
+  let next = startY >> 10
+  for (let row = 0; row < rows; row++) {
+    const position = startY + row * stepY
+    const top = position >> 10
+    const fy = filterOffset(filterY, (position >> 6) & 15, h)
+    for (; next < top + 8; next++) {
+      const src = Math.max(0, Math.min(height - 1, next - 3)) * stride
+      const slot = (next & 7) * 128
+      for (let col = 0; col < columns; col++) {
+        const origin = scaledColumns[col] ?? 0
+        const fx = scaledFilters[col] ?? 0
+        let sum = biasX
+        for (let tap = 0; tap < 8; tap++) {
+          const sample = reference[src + Math.max(0, Math.min(width - 1, origin + tap))] ?? 0
+          sum += sample * (filters[fx + tap] ?? 0)
+        }
+        horizontal[slot + col] = sum >> roundX
+      }
+    }
+    const out = (y + row) * dest.stride + x
+    for (let col = 0; col < columns; col++) {
+      let sum = biasY
+      for (let tap = 0; tap < 8; tap++) {
+        const sample = horizontal[((top + tap) & 7) * 128 + col] ?? 0
+        sum += sample * (filters[fy + tap] ?? 0)
+      }
+      dest.data[out + col] = Math.max(0, Math.min(maxSample, sum >> roundY))
     }
   }
 }

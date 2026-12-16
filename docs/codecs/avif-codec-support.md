@@ -117,7 +117,8 @@ coverage.
   times and frame IDs on independently decodable shown key frames
 - [x] Select an operating point with `a1op` for independent spatial layers with
   separate buffer removal times
-- [ ] Dependent operating points and inter-frame dimension overrides
+- [x] Decode dimension overrides on supported dependent spatial layers
+- [ ] General temporal scalability
 - [ ] Annex B AV1 byte streams
 - [ ] Unrestricted inter-frame and general video decoding
 ### Implemented restricted still-image path
@@ -277,9 +278,12 @@ byte. The full-size tolerance remains zero.
 - [x] Explicit lsel spatial-layer selection from a1lx-indexed multi-frame items
   when the selected output is an independently decodable shown key frame, including
   a lower-resolution base layer with a frame-dimension override
-- [x] Classify shown key, inter, intra-only, switch, and show-existing frame
-  headers before reconstruction and explicitly reject dependent enhancement layers
-- [ ] Dependent enhancement layers and rendering all intermediate layers
+- [x] Decode dependent still layers in increasing spatial order up to the
+  selected output. When no layer is selected, decode the highest shown layer.
+  Scaled references require error-resilient layers. Each inter layer must
+  have one tile. The decoder can reuse equal-size or lower-resolution references.
+- [ ] Scaled compound or overlapped motion, dependent grid or gain-map cells
+  and output of all intermediate layers in one request
 - [x] Convert compatible PQ and HLG NCLX signaling directly to tone-mapped SDR
   RGBA unless a compatible SDR gain-map alternate is selected
 - [x] Rec.2020/PQ NCLX matrix 10 constant-luminance conversion
@@ -299,7 +303,8 @@ byte. The full-size tolerance remains zero.
   AVIF, APNG, GIF or WebP. Use `frameRange` to select a contiguous range and
   `delayMs` to override delays. Each track starts at its own preceding sync point.
 - [x] Decode single-tile inter frames with intra blocks and supported
-  single-reference prediction. Motion blocks must be at least 8x8.
+  single-reference or compound prediction. Unscaled single-reference
+  blocks can be as small as 4x4.
   Supported modes include new, nearest and near vectors, integer and
   fractional translation, switchable interpolation, local warp, overlapped
   motion compensation and deblocking.
@@ -320,8 +325,9 @@ byte. The full-size tolerance remains zero.
   play count from 0 (forever) to 65535. Omit it to use the source play count.
   Zero delays become 1 ms. Other delays must fit a 32-bit media timescale
   and duration. The writer uses 32-bit sample offsets.
-- [ ] Compound prediction and compound skip blocks, scaled references,
-  nonidentity global motion, inter-intra blending, motion blocks smaller
+- [x] Decode compound motion and skip blocks, including average and distance
+  weighting, difference masks and wedge masks.
+- [ ] Nonidentity global motion, inter-intra blending, scaled motion blocks smaller
   than 8x8, multi-tile inter frames, partial repeats and canvas composition
 
 ## Encode
@@ -338,6 +344,9 @@ byte. The full-size tolerance remains zero.
 - [x] BT.709 RGB-to-YUV conversion and deterministic 4:2:0 subsampling
 - [x] Quality from 1 to 100 controls luma and chroma quantization
 - [x] Use reversible 4x4 transforms in both lossless modes
+- [x] In RGB lossless mode, compare DC, vertical and horizontal predictions
+  using the current entropy costs. Predict red and blue detail from green
+  when chroma-from-luma prediction reduces the cost.
 - [x] For a single tile, reject widths above 4,096 pixels, heights above
   65,536 pixels and padded areas above 4,096 by 2,304 pixels
 - [x] Deterministic valid output accepted by independent AVIF decoders
@@ -369,7 +378,14 @@ byte. The full-size tolerance remains zero.
   encoder supports monochrome, 4:2:0 and 4:4:4, both effort levels and
   separate lossy alpha quality. By default, alpha is exact at the chosen depth.
   Animated output scales the 8-bit playback samples to that depth.
-- [ ] Wide-gamut and HDR color signaling
+- [x] Use `encodeHdrAvif()` or `writeHdrAvif()` from `purejsimage/hdr` to write
+  a 10-bit or 12-bit Rec. 2020 still with PQ or HLG. Pass packed linear float
+  pixels or full-width blocks in sRGB, Display P3 or Rec. 2020. Straight alpha
+  keeps its precision at the chosen depth. Optional `contentLightLevel` writes
+  MaxCLL and MaxFALL in the AV1 stream and the container.
+- [x] Use `image.hdrAvif({ displayBoost: 4 })` on an open gain map to encode its
+  rendered light directly. See [HDR output](../hdr-surgery.md#avif-output).
+- [ ] HDR animation and general ICC-based HDR encoding
 - [x] Rate-distortion selection of 4x4 to 32x32 square partitions and transforms
 - [x] DC, directional, smooth, Paeth and chroma-from-luma predictors
 - [x] DCT, ADST and sparse luma identity transforms with quantization matrices
@@ -383,6 +399,13 @@ byte. The full-size tolerance remains zero.
   Grid dimensions are limited to 256 rows and 256 columns, with 16-bit item
   IDs and 32-bit offsets. A 4:2:0 grid requires even width and height. Odd
   color grids default to 4:4:4 and reject explicit 4:2:0 or `lossless: true`.
+- [x] Pass `threads: 4` when opening a large image in Node to encode up to four
+  grid cells concurrently. Use a grid of at least 8 million pixels, at least two
+  columns and a tile size of 256 or more. The default, smaller images, browsers,
+  insufficient staging space and unavailable workers use sequential encoding.
+  Some readers limit the number of items. Alpha adds a second grid. For example,
+  Sharp accepted a 2049x3905 RGBA image with 512-pixel tiles and rejected its
+  290-item version with 256-pixel tiles under the default libheif limit.
 - [ ] Multiple AV1 tiles in one encoded image item
 - [x] EXIF item and compatible RGB ICC profile writing when explicitly preserved
 - [x] Request `xmp: true` from `avifCodec.preservedMetadata()` and pass the
@@ -396,7 +419,12 @@ byte. The full-size tolerance remains zero.
 - [ ] In-place XMP editing
 - [x] Encode a sequence of independent key frames from an animated pipeline.
   Keep the first sample as the still preview and align the alpha track with color.
-- [ ] Inter-frame encoding and animated grids
+- [x] For a lossless animation, set `keyFrameInterval` to 2 through 65535.
+  The default of 1 writes independent key frames. With `lossless: 'rgb'` or
+  `lossless: true`, predict from the preceding picture at the same position,
+  skip unchanged blocks and code exact residuals. Reuse a previous displayable
+  picture on a repeat. Color and alpha have aligned sync samples.
+- [ ] Lossy inter encoding, encoder motion search and animated grids
 
 ## Memory and execution contract
 
@@ -415,9 +443,11 @@ byte. The full-size tolerance remains zero.
 - [x] RGBA conversion emits requested regions in ordered 32-row blocks without
   retaining a source-sized RGBA bitmap
 - [x] Check dimensions and byte ranges for every cell in an ordinary still grid.
-  Read and decode only the cells intersecting a crop, including paired alpha.
-  The reference decoder budgets one contributing row and writes directly
-  into the output band. Use full bitstream inspection to check unused AV1
+  Read the cells intersecting a crop, including paired alpha. Interpolate
+  4:2:0 and 4:2:2 chroma across cell boundaries. At a seam, read adjacent
+  color cells as needed. Clamp at the visible grid edge before padding.
+  Keep at most two 32-row strips in addition to the active cell row.
+  Use full bitstream inspection to check unused AV1
   payloads. Gain maps and the grid accelerator still read all coded items.
 - [x] Loop restoration writes through three delayed 4-row luma bands rather
   than allocating another padded full-frame YUV output
@@ -444,8 +474,14 @@ byte. The full-size tolerance remains zero.
   save at least 1 MiB or bring the estimate within the codec limit.
 - [x] Count grid reconstruction scratch once for the active cell. Keep native
   planes and compressed payloads for the selected cells in the active row.
-- [x] Write each encoded animation sample or grid cell before moving to the next.
-  Keep sample or item tables and one encoder per active grid column.
+- [x] Write encoded animation samples in order. With inter prediction, keep one
+  padded native reference picture per track. Retain sample tables for the container.
+- [x] Encode one cell row at a time. Sequential encoding uses one encoder per
+  column. Parallel encoding stages one row and one input copy per extra worker.
+  These input buffers must fit both 32 MiB and the remaining `maxDecodedBytes`.
+  Each worker also needs its own JS runtime, encoder state and compressed output.
+- [x] Convert linear HDR pixels in groups of up to 16 rows. A transformed gain map
+  still uses the renderer's separate materialization limit.
 - [x] Reuse released RGBA output bands without modifying unreleased blocks
 - [x] Limit references to eight slots per track. Count shared native planes
   and entropy tables once. Check the working limit before each reconstruction.
@@ -534,6 +570,15 @@ byte. The full-size tolerance remains zero.
 - [x] Exercise all nine pinned filtered high-depth fixtures through the portable
   codec entry in Chromium and pin independent portable and native Chromium RGBA
   hashes and maximum RGB differences
+- [x] Compare all three resolutions of Chromium's progressive tiger image with
+  libaom and dav1d. Verify the selected middle and final layers through the public API.
+- [x] Match compound skip, wedge, distance and motion fixtures against both decoders.
+  Compare seeks with sequential playback. Check changed and repeated animation
+  frames against independent encoding and verify both color and alpha tracks.
+- [x] Compare Rec. 2020 PQ and HLG native planes with libaom and dav1d. Verify
+  light levels, reference white, alpha and padded block boundaries.
+- [x] Check chroma interpolation across grid seams and at cropped outer edges
+  against jSquash. Verify that threaded grids reproduce the sequential bytes.
 - [x] Select an independently decodable shown-key spatial layer from a pinned
   three-frame a1lx/lsel item and match agreeing dav1d/libaom native YUV exactly
 - [x] Match agreeing FFmpeg/dav1d and FFmpeg/libaom native YUV byte for byte

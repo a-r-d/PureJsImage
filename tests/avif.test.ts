@@ -2043,7 +2043,7 @@ describe('AVIF restricted pixel decode', () => {
     })
   })
 
-  it('classifies dependent progressive layers before rejecting inter-frame decode', async () => {
+  it('decodes the highest dependent layer of a progressive AVIF by default', async () => {
     const input = new Uint8Array(await readFile(avifDependentLayerFixturePath))
     const inspection = await inspectAvifBitstreams(new MemorySource(input))
     const coded = inspection.codedImages.find((image) => image.role === 'color')
@@ -2062,10 +2062,17 @@ describe('AVIF restricted pixel decode', () => {
     expect(frameObus.map((obu) => inspectAv1FrameHeader(coded.sequence, obu.payload).kind)).toEqual(
       avifDependentLayerFixture.frameKinds,
     )
-    await expect((await Image.open(input)).png().toBuffer()).rejects.toMatchObject({
-      code: 'UNSUPPORTED_OPERATION',
-      message: 'AVIF dependent AV1 spatial enhancement layer 2 decode is not supported',
-    })
+    const output = await (await Image.open(input)).toRaw()
+    expect([output.width, output.height]).toEqual([coded.width, coded.height])
+    expect(createHash('sha256').update(output.data).digest('hex')).toBe(
+      '71ca4c9f887e0a514d5e73e05061732256457f04b290e6b8bb17a894b4460bd8',
+    )
+    const oracle = await sharp(input).ensureAlpha().raw().toBuffer()
+    let squaredError = 0
+    for (let i = 0; i < oracle.length; i++)
+      squaredError += ((output.data[i] ?? 0) - (oracle[i] ?? 0)) ** 2
+    const rgbPsnr = 10 * Math.log10((255 * 255 * 3 * coded.width * coded.height) / squaredError)
+    expect(rgbPsnr).toBeGreaterThan(49)
   })
 
   it('rejects malformed layered indexing sizes and frame boundaries', async () => {
@@ -2100,10 +2107,10 @@ describe('AVIF restricted pixel decode', () => {
     expect(inspection.grid).toEqual({ rows: 5, columns: 1, width: 1024, height: 770 })
     expect([output.width, output.height]).toEqual([1024, 770])
     expect(createHash('sha256').update(output.data).digest('hex')).toBe(
-      '7d3fb76660d21f8ffc24a440dc62f3e0ff90dcd933d5b3ee045b93b013dfd962',
+      'af5b8f9192b5a06a4c603352a85edf2cd5abb8cc910b2ff9465c4f9042d7d081',
     )
     expect(createHash('sha256').update(cropped.data).digest('hex')).toBe(
-      '1a630160b490c1ab5879a03c4c4daefc308e8ea90c101ce5a06315be8c2e03d8',
+      '8299674e2cf70ba0604fce8b17f7d3b3e34953705fb344e4df0f77fa6ab7fe55',
     )
   })
 

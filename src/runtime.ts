@@ -1,3 +1,5 @@
+import type { EncodeRequest } from './codec.ts'
+import type { EncodedAvifFrame } from './codecs/avif-encode.ts'
 import type { ImageSink } from './sink.ts'
 
 export interface TemporaryStore {
@@ -41,8 +43,20 @@ export interface DeflateEncoder {
   abort(reason: unknown): Promise<void>
 }
 
+export type AvifGridWorkerOptions = Pick<
+  EncodeRequest,
+  'width' | 'height' | 'pixelFormat' | 'limits' | 'options'
+>
+
+export interface AvifGridWorker {
+  /** A failed worker leaves the original packed cell available for local encoding. */
+  encode(pixels: Uint8Array): Promise<EncodedAvifFrame | undefined>
+  close(): Promise<void>
+}
+
 export interface ImageRuntime {
   availableParallelism?(): number
+  createAvifGridWorker?(options: AvifGridWorkerOptions): Promise<AvifGridWorker | undefined>
   createTemporaryStore(options: TemporaryStoreOptions): Promise<TemporaryStore>
   createDeflateEncoder(
     options: DeflateOptions,

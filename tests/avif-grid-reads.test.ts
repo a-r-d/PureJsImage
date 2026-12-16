@@ -75,3 +75,47 @@ it('checks the extents of unrequested AVIF cells before decoding a grid', async 
     avifCodec.createDecoder?.(new MemorySource(bytes), defaultImageLimits),
   ).rejects.toThrow(/extent exceeds/)
 })
+
+it('only reads the chroma neighbors of a boundary crop, without their alpha items', async () => {
+  const bytes = await Image.fromRaw(new Uint8Array(130 * 130 * 4).fill(93), {
+    width: 130,
+    height: 130,
+    format: 'rgba8',
+  })
+    .avif({ tileSize: 64, quality: 80, chromaSubsampling: '420' })
+    .toBuffer()
+  const ranges = []
+  for (let offset = 0; offset < bytes.length; ) {
+    const end = offset + bytes.readUInt32BE(offset)
+    if (bytes.toString('ascii', offset + 4, offset + 8) === 'mdat')
+      ranges.push({ start: offset + 8, end })
+    offset = end
+  }
+  const cells = ranges.slice(0, 9)
+  const reads: number[] = []
+  const decoder = await avifCodec.createDecoder?.(
+    {
+      size: bytes.length,
+      async read(offset, length) {
+        const index = cells.findIndex(({ start, end }) => offset < end && offset + length > start)
+        if (index >= 0) reads.push(index)
+        return bytes.subarray(offset, offset + length)
+      },
+    },
+    defaultImageLimits,
+  )
+  if (!decoder) throw new Error('Missing AVIF decoder')
+  for (const [at, expected] of [
+    [63, [0, 0, 1, 3, 4]],
+    [64, [0, 1, 3, 4, 4]],
+    [65, [4, 4]],
+    [129, [8, 8]],
+  ] as const) {
+    reads.length = 0
+    const output = []
+    for await (const block of decoder.decode({ x: at, y: at, width: 1, height: 1 }))
+      output.push(block.data[3])
+    expect(output).toEqual([93])
+    expect(reads.toSorted()).toEqual(expected)
+  }
+})

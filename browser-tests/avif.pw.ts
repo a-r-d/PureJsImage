@@ -313,3 +313,94 @@ test('displays only the eight timed AVIF frames when color and alpha have hidden
     'b78ea73cb8cade5054878468a9ea86574ab39559ec8298542bfc64f5fb4857d9',
   )
 })
+
+declare const hdr: typeof import('../src/hdr/index.ts')
+test('writes Rec. 2020 PQ and HLG AVIF from linear floats', async ({ page }) => {
+  await loadBundles(page, { hdr: 'src/hdr/index.ts' })
+  for (const transfer of ['pq', 'hlg'] as const) {
+    const result = await page.evaluate(async (transfer) => {
+      const images = library.createImageLibrary([avif.avifCodec])
+      const data = Float32Array.from({ length: 32 * 8 * 3 }, (_, i) =>
+        Math.floor(i / 3) % 32 < 16 ? 0 : 2,
+      )
+      const bytes = await hdr.encodeHdrAvif(
+        { width: 32, height: 8, data, pixelFormat: 'rgbf32', primaries: 'srgb' },
+        { transfer, bitDepth: 12 },
+      )
+      const image = await images.open(bytes)
+      const raw = await image.toRaw()
+      return { metadata: await image.metadata(), black: raw.data[0], white: raw.data[31 * 4] }
+    }, transfer)
+    expect(result.metadata).toMatchObject({
+      width: 32,
+      height: 8,
+      bitDepth: 12,
+      colorProfile: {
+        primaries: 9,
+        transferCharacteristics: transfer === 'pq' ? 16 : 18,
+        matrixCoefficients: 9,
+      },
+    })
+    expect(result.black).toBeLessThan(5)
+    expect(result.white).toBeGreaterThan(170)
+  }
+})
+
+test('seeks compound AVIF frames and encodes a lossless inter-frame animation', async ({
+  page,
+}) => {
+  const bytes = await readFile('test-fixtures/avif/compound-pan.avif')
+  const result = await page.evaluate(
+    async (input) => {
+      const images = library.createImageLibrary([avif.avifCodec])
+      const file = Uint8Array.from(input)
+      const animation = await images.open(file, { animated: true })
+      const encoded = await animation.avif({ lossless: 'rgb', keyFrameInterval: 5 }).toUint8Array()
+      const selected = await images.open(encoded, { frame: 6 })
+      return {
+        pixels: [...(await selected.toRaw()).data],
+        frames: (await (await images.open(encoded)).metadata()).frames,
+      }
+    },
+    [...bytes],
+  )
+  expect(result.frames).toBe(8)
+  expect(result.pixels).toEqual(
+    Array.from({ length: 32 * 32 * 4 }, (_, i) =>
+      i % 4 === 3 ? 255 : 38 + ((i >> 2) % 32) + (i >> 7),
+    ),
+  )
+})
+
+test('decodes a dependent spatial enhancement and keeps AVIF grids deterministic with threads enabled', async ({
+  page,
+}) => {
+  const bytes = await readFile('benchmark/corpus/files/avif/tiger-3layer-3res.avif')
+  const result = await page.evaluate(
+    async (input) => {
+      const images = library.createImageLibrary([avif.avifCodec])
+      const file = Uint8Array.from(input)
+      const source = await images.open(file)
+      const raw = await source.toRaw()
+      const digest = await crypto.subtle.digest('SHA-256', Uint8Array.from(raw.data))
+      const encode = async (threads: number) => {
+        const image = await images.open(file, { threads })
+        return image
+          .crop({ x: 7, y: 5, width: 130, height: 101 })
+          .avif({ tileSize: 64 })
+          .toUint8Array()
+      }
+      const one = await encode(1)
+      const four = await encode(4)
+      return {
+        hash: [...new Uint8Array(digest)],
+        equal: one.length === four.length && one.every((value, i) => value === four[i]),
+      }
+    },
+    [...bytes],
+  )
+  expect(Buffer.from(result.hash).toString('hex')).toBe(
+    '71ca4c9f887e0a514d5e73e05061732256457f04b290e6b8bb17a894b4460bd8',
+  )
+  expect(result.equal).toBe(true)
+})

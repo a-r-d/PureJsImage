@@ -3,8 +3,8 @@ import { ImageError, invalidInput, unsupportedOperation } from '../errors.ts'
 import { type ImageLimits, validateAnimationPixels } from '../limits.ts'
 import type { ImageSource } from '../source.ts'
 import { type Av1Obu, type Av1SequenceHeader, av1ObuType } from './av1.ts'
-import { parseAv1AnimationFrame } from './av1-frame.ts'
-import { av1MotionBytesPerCell } from './av1-inter.ts'
+import { type Av1Frame, parseAv1AnimationFrame } from './av1-frame.ts'
+import { av1MotionBytesPerCell, av1MotionWorkingBytes } from './av1-inter.ts'
 import {
   type Av1AnimationReference,
   av1AnimationContextBytes,
@@ -60,6 +60,31 @@ const referenceBytes = (slots: Slots, output?: Av1AnimationReference, previous?:
       (entry.motion?.cells.length ?? 0) * av1MotionBytesPerCell
   }
   return bytes
+}
+
+// Spatial layers and timed samples use the same reference slots. Charge
+// aliased planes only once and check the peak before reconstructing a frame.
+export const decodeAvifReference = (
+  sequence: Av1SequenceHeader,
+  frame: Av1Frame,
+  slots: Slots,
+  occupied: number,
+  outputBytesPerPixel: number,
+  previous?: Slots,
+): Av1AnimationReference => {
+  const { invalidSlots, refreshFrameFlags } = frame.header
+  if (invalidSlots) {
+    for (let slot = 0; slot < 8; slot++) if (invalidSlots & (1 << slot)) slots[slot] = undefined
+  }
+  validateAvifWorkingBytes(
+    occupied +
+      referenceBytes(slots, undefined, previous) +
+      av1MotionWorkingBytes(frame.header) +
+      estimateRestrictedAv1WorkingBytes(sequence, frame, false, outputBytesPerPixel),
+  )
+  const output = decodeAv1AnimationFrame(sequence, frame, slots)
+  for (let slot = 0; slot < 8; slot++) if (refreshFrameFlags & (1 << slot)) slots[slot] = output
+  return output
 }
 
 const firstRequiredSample = (track: AvifTrackDescription, index: number): number => {
@@ -165,7 +190,7 @@ const decodeTrack = async (
         }
       } else {
         validateAvifFrameDimensions(coded, frame)
-        const { frameId, invalidSlots, inter, showFrame } = frame.header
+        const { frameId, inter, showFrame } = frame.header
         if (sequence.frameIdNumbersPresent) {
           if (lastFrameId !== undefined && (inter || !showFrame)) {
             const modulus = 1 << sequence.frameIdBits
@@ -175,23 +200,7 @@ const decodeTrack = async (
           }
           lastFrameId = frameId
         }
-        if (invalidSlots) {
-          for (let slot = 0; slot < 8; slot++)
-            if (invalidSlots & (1 << slot)) slots[slot] = undefined
-        }
-        const motionBytes = frame.header.inter
-          ? Math.ceil(track.width / 8) * Math.ceil(track.height / 8) * av1MotionBytesPerCell
-          : 0
-        validateAvifWorkingBytes(
-          occupied +
-            referenceBytes(slots, undefined, previous?.slots) +
-            motionBytes +
-            estimateRestrictedAv1WorkingBytes(sequence, frame),
-        )
-        output = decodeAv1AnimationFrame(sequence, frame, slots)
-        for (let slot = 0; slot < 8; slot++) {
-          if (frame.header.refreshFrameFlags & (1 << slot)) slots[slot] = output
-        }
+        output = decodeAvifReference(sequence, frame, slots, occupied, 4, previous?.slots)
       }
       if (show && index === end) {
         return {

@@ -225,6 +225,54 @@ Gain-map ICC and EXIF orientation metadata do not alter encoded map samples.
 
 ## AVIF output
 
+### Write a PQ or HLG still
+
+Use `hdrAvif()` to render the gain map for one display boost and encode the result
+as a Rec. 2020 AVIF still. This bakes the boost into the pixels. The output has
+no separate gain map. To keep an adjustable gain map, use `avif()` below.
+
+```ts
+const bytes = await image.hdrAvif({
+  displayBoost: 4,
+  transfer: 'pq',
+  bitDepth: 10,
+  quality: 90,
+})
+```
+
+If you already have linear RGB pixels, pass a packed `Float32Array`. Use
+`rgbaf32` for straight alpha in the range 0 to 1. The supported input
+primaries are `srgb`, `display-p3` and `rec2020`. A value of 1 represents
+203 cd/m² by default. Keep values above 1 to preserve highlights.
+
+```ts
+import { encodeHdrAvif } from 'purejsimage/hdr'
+
+const bytes = await encodeHdrAvif(
+  { width, height, data, pixelFormat: 'rgbf32', primaries: 'display-p3' },
+  { transfer: 'hlg', bitDepth: 12, referenceWhiteNits: 203 },
+)
+```
+
+PQ uses the ST 2084 curve up to 10,000 cd/m². HLG assumes a 1,000 cd/m²
+reference display with system gamma 1.2. The encoder converts the primaries
+to Rec. 2020 and clips values outside the transfer range. It writes full-range
+YUV with 4:4:4 chroma by default. Choose `chromaSubsampling: '420'` for
+smaller files. The defaults are PQ, 10 bits and quality 72. The encoder
+preserves alpha at the chosen bit depth. If you have measured light levels,
+pass `contentLightLevel` with integer `maxCLL` and `maxFALL` in cd/m².
+These values appear in the AV1 metadata and the container.
+
+For streaming input, pass `{ width, height, blocks }`. Blocks follow the
+`render()` contract. Supply full-width rows in order with a stride in float
+samples. The writer converts up to 16 rows at a time and releases each
+block after use. Use `writeHdrAvif(sink, input, options)` to avoid collecting
+the output bytes. The encoder still holds the compressed picture to write
+the container. The output limit defaults to 128 MiB. Use `maxOutputBytes`
+to change it. The 4,096-pixel single-tile width limit applies.
+
+### Keep an ISO gain map
+
 `avif()` writes a narrow ISO gain-map subset:
 
 - an opaque 8-bit sRGB SDR base;

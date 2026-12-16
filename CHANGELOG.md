@@ -6,6 +6,15 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Write 10-bit or 12-bit Rec. 2020 PQ and HLG AVIF stills with
+  `encodeHdrAvif()` or `writeHdrAvif()` from `purejsimage/hdr`. Use
+  `image.hdrAvif({ displayBoost: 4 })` to encode a rendered gain map.
+- Set `keyFrameInterval` on lossless AVIF animations to reuse unchanged
+  blocks and repeated pictures. The default keeps every frame independent.
+- Encode large AVIF grids in Node with up to four jobs by passing
+  `threads` to `Image.open()`. Sequential and parallel output are identical.
+- Decode dependent spatial layers, including progressive AVIF images
+  that increase the resolution at each layer.
 - Use `avif({ chromaSubsampling: '444' })` to keep full color detail in
   lossy AVIF stills. The default remains 4:2:0.
 - Use `avif({ bitDepth: 10, quality: 85 })` for lossy 10-bit AVIF. Choose
@@ -23,8 +32,8 @@ All notable changes to PureJsImage are documented in this file.
 - Decode supported dependent AVIF frames for playback, ranges and seeks.
   Each color or alpha sample can include up to eight hidden reference
   pictures. Single-reference motion supports fractional translation, local
-  warp, overlapped prediction and deblocking. Compound prediction and
-  inter-intra blending remain unsupported.
+  warp, overlapped prediction and deblocking. Compound prediction supports
+  average and distance weighting, wedge and difference masks, and skip blocks.
 - Use `avif({ tileSize: 512 })` to write a large still as a grid. Odd-sized
   color grids use 4:4:4 and reject explicit 4:2:0.
 - Decode AVIF key frames with AV1 timing and frame IDs, including independent
@@ -47,8 +56,11 @@ All notable changes to PureJsImage are documented in this file.
 - AVIF grids now honor premultiplied alpha links between paired grids.
   Mixed straight and premultiplied cells remain unsupported.
 - Use the correct 4x4 transform for lossless AVIF inter-frame chroma.
-- Ordinary still AVIF grid crops now read only the contributing cells.
-  The decoder budgets one active tile row and one cell’s temporary memory.
+- Interpolate 4:2:0 and 4:2:2 chroma across AVIF grid seams and clamp the
+  visible edges. Ordinary still crops read only contributing cells, including
+  neighboring chroma when needed.
+- Improve lossless AVIF RGB and alpha compression with directional
+  prediction and entropy estimates. Predict red and blue detail from green.
 - Filter eligible 8-bit, 10-bit and 12-bit AVIF stills in moving row
   windows, including images with aligned alpha.
 - PNG output planning now accounts for the decoded AVIF sample depth and
