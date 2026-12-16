@@ -35,7 +35,11 @@ describe('CI on pull requests and pushes', () => {
       'tests/project-contract.test.ts',
       'tests/docs-reference.test.ts',
     ])
-    expect(plan.matrix).toEqual([{ browser: 'all', suite: 'changed' }])
+    expect(plan.matrix).toEqual([
+      { browser: 'chromium', suite: 'changed' },
+      { browser: 'firefox', suite: 'changed' },
+      { browser: 'webkit', suite: 'changed' },
+    ])
     expect(plan.specs).toBe('geo-showcase.pw.ts demo.pw.ts')
     expect(ciPlan(['README.md'])).toMatchObject({
       scope: 'focused',
@@ -44,6 +48,14 @@ describe('CI on pull requests and pushes', () => {
       matrix: [],
     })
     expect(ciPlan(['CHANGELOG.md']).tests).toContain('tests/project-contract.test.ts')
+  })
+
+  it('skips empty Firefox and WebKit jobs for Chrome-only specs', () => {
+    const chrome = ['browser-tests/benchmark.pw.ts', 'browser-tests/scientific-competitors.pw.ts']
+    expect(ciPlan(chrome).matrix).toEqual([{ browser: 'chromium', suite: 'changed' }])
+    expect(ciPlan([...chrome, 'browser-tests/demo.pw.ts']).matrix).toEqual(
+      ciPlan(['browser-tests/demo.pw.ts']).matrix,
+    )
   })
 
   it('tests the site in every engine and retains any edited heavy suite', () => {

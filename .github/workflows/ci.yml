@@ -341,6 +341,9 @@ jobs:
       cancel-in-progress: true
     name: Browser ${{ matrix.browser }} / ${{ matrix.suite }} / ${{ matrix.shard }}
     runs-on: ubuntu-latest
+    # The Playwright image includes Firefox, WebKit and their Linux libraries.
+    # Keep sandboxed Google Chrome on the host. Update the digest with @playwright/test.
+    container: ${{ matrix.browser != 'chromium' && 'mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f' || '' }}
     # Keep the long original-photo searches isolated from other browser workers.
     timeout-minutes: 50
     strategy:
@@ -364,8 +367,9 @@ jobs:
         run: npm ci --workspaces=false
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      - name: Install the selected browsers
-        run: npx --no-install playwright install --with-deps ${{ matrix.browser == 'all' && 'chrome firefox webkit' || matrix.browser == 'chromium' && 'chrome' || matrix.browser }}
+      - name: Install Google Chrome
+        if: matrix.browser == 'chromium'
+        run: npx --no-install playwright install --with-deps chrome
 
       - name: Build package for executable public examples
         if: matrix.suite != 'photos'
@@ -409,14 +413,15 @@ jobs:
           PWTEST_SHARD_WEIGHTS: ${{ matrix.suite == 'pipeline' && matrix.total == 2 && '1:2' || '' }}
         run: npm run browser:test -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.total }}
 
-      - name: Run changed specs across their configured browsers
+      - name: Run changed specs in the selected browser
         if: matrix.suite == 'changed'
+        shell: bash
         env:
           SPEC_FILES: ${{ needs.changes.outputs.specs }}
         run: |
           read -ra files <<< "$SPEC_FILES"
           printf '%s\n' "${files[@]}" > "$RUNNER_TEMP/specs.txt"
-          npm run browser:test:full -- --test-list "$RUNNER_TEMP/specs.txt" --workers=1
+          npm run browser:test:full -- --project=${{ matrix.browser }} --test-list "$RUNNER_TEMP/specs.txt" --workers=1
 
       - name: Upload browser failure traces
         if: failure()
