@@ -3,7 +3,7 @@
 ## Quick answer
 
 <!-- capabilities:jpegxl-summary:start -->
-Decode common static JPEG XL with native precision, color, alpha and HDR; read wider Modular integer and floating samples, convert supported ICC and relative custom HDR color, preserve matching ICC and finite Float32 output, compose native float/CMYK or HDR VarDCT frames, stream lossless or Experimental lossy animation, and reconstruct eligible JPEGs byte for byte. The separate JPEG XL API reads, embeds and renders static HDR gain maps.
+Decode common static JPEG XL with native precision, color, alpha and HDR; read wider Modular integer and floating samples, convert supported ICC and relative custom HDR color, preserve matching ICC and finite Float32 output, compose native float/CMYK or HDR VarDCT frames, stream lossless or Experimental lossy animation, and reconstruct eligible JPEGs byte for byte. JPEG XL output keeps compatible static HDR gain maps through crop, resize, quarter turns, flips and automatic orientation. The separate JPEG XL API reads, embeds and renders maps.
 
 Decode status: Stable common static. Encode status: Stable lossless, static lossy and exact transcode.
 <!-- capabilities:jpegxl-summary:end -->

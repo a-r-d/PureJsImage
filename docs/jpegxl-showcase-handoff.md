@@ -56,7 +56,7 @@ At the September handoff, the JPEG XL tools used 885,214 of their 1,200,000 Java
 
 On December 16 the shared tool budget rose to 1,205,000 bytes to include the workbench's updated JPEG and PNG encoders. The npm entry point budgets stayed the same.
 
-The shared tool budget is now 1,215,000 bytes for the updated Modular encoder, VarDCT renderer and optional group scheduling. The size report still counts every shared JavaScript chunk.
+The shared tool budget is now 1,232,000 bytes for the updated Modular and VarDCT codecs, optional workers and gain map edits. The size report still counts every shared JavaScript chunk.
 
 ## Validation
 

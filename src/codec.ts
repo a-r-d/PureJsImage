@@ -2,6 +2,7 @@ import type { AbortOptions } from './abort.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, unsupportedFormat, unsupportedOperation } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
+import type { encodedGainMap, GainMapPayload } from './gain-map-pipeline.ts'
 import { ftypProbeLength, recognizeInputFormat } from './input-format.ts'
 import type { ImageLimits } from './limits.ts'
 import type { PixelBlock, PixelFormat } from './pixel.ts'
@@ -184,6 +185,7 @@ export interface ImageAnimationEncoder {
 }
 
 export interface PreservedMetadata {
+  readonly [encodedGainMap]?: GainMapPayload
   readonly exif?: Uint8Array
   readonly icc?: Uint8Array
   readonly xmp?: Uint8Array

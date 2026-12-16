@@ -1,3 +1,4 @@
+import { gainMapDimensionsAreCompatible } from '../gain-map-math.ts'
 import type { PixelColorSemantics } from '../color.ts'
 import { normalizePixelColorSemantics } from '../color.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
@@ -399,17 +400,7 @@ const warningList = (value: unknown, maxWarnings: number): readonly string[] => 
   )
 }
 
-export const gainMapDimensionsAreCompatible = (
-  base: GainMapDimensions,
-  map: GainMapDimensions,
-): boolean => {
-  if (BigInt(base.width) * BigInt(map.height) === BigInt(base.height) * BigInt(map.width)) {
-    return true
-  }
-  const widthError = Math.abs(map.width - (base.width * map.height) / base.height)
-  const heightError = Math.abs(map.height - (base.height * map.width) / base.width)
-  return widthError <= 1 && heightError <= 1
-}
+export { gainMapDimensionsAreCompatible }
 
 export const normalizeGainMapMetadata = (
   value: unknown,

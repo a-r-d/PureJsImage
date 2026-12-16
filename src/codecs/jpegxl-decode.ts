@@ -1811,6 +1811,46 @@ export const decodeJpegXlStandaloneModular = (
   })
 }
 
+/** One unshifted alpha channel with independent AC groups needs no canvas-sized plane. */
+export const prepareJpegXlBandAlpha = (
+  section: Uint8Array,
+  position: number,
+  frame: Readonly<JpegXlFrameStructure>,
+  globalCode?: Readonly<JpegXlModularGlobalCode>,
+) => {
+  const global = readStandaloneModularProgram(
+    section,
+    position,
+    [{ width: frame.width, height: frame.height, hshift: 0, vshift: 0 }],
+    0,
+    globalCode,
+  )
+  if (global.transforms.length || frame.height <= frame.groupDimension)
+    throw unsupportedOperation('VarDCT band alpha requires independent untransformed groups')
+  return {
+    endingBitPosition: global.residualBitPosition,
+    decode(section: Uint8Array, position: number, groupId: number, width: number, height: number) {
+      const program = readStandaloneModularProgram(
+        section,
+        position,
+        [{ width, height }],
+        groupId,
+        globalCode,
+      )
+      if (
+        program.channelLayouts.reduce((sum, layout) => sum + layout.width * layout.height, 0) >
+        frame.groupDimension * frame.groupDimension * 2
+      )
+        throw limitExceeded('VarDCT alpha group exceeds bounded band scratch')
+      const { planes } = decodeModularPlanesWithPosition(program, 0)
+      const [plane] = inverseModularTransforms(planes, program, frame.alphaBitDepth ?? 8)
+      if (!plane || plane.length !== width * height)
+        throw invalidJpegXlInput('Expected a complete alpha group')
+      return plane
+    },
+  }
+}
+
 /** Retains transformed extra-channel planes while their group payloads arrive. */
 export class JpegXlGroupedModularPlanes {
   readonly #program: ModularProgram
@@ -3609,14 +3649,16 @@ class JpegXlModularDecoder implements ImageDecoder {
   readonly #signal: AbortSignal | undefined
   readonly #header: JpegXlHeader
   readonly #program: ModularProgram
-  readonly #loadPlanes: ((signal?: AbortSignal) => Promise<readonly Int32Array[]>) | undefined
+  readonly #loadPlanes:
+    | ((signal?: AbortSignal) => Promise<readonly Int32Array[] | undefined>)
+    | undefined
   readonly #displayRanges: readonly PixelSampleDisplayRange[] | undefined
 
   constructor(
     header: JpegXlHeader,
     program: ModularProgram,
     signal?: AbortSignal,
-    loadPlanes?: (signal?: AbortSignal) => Promise<readonly Int32Array[]>,
+    loadPlanes?: (signal?: AbortSignal) => Promise<readonly Int32Array[] | undefined>,
   ) {
     this.#signal = signal
     this.width = header.width
@@ -3651,13 +3693,15 @@ class JpegXlModularDecoder implements ImageDecoder {
       request,
       this.#signal,
     )
-    const planes = this.#loadPlanes
-      ? await this.#loadPlanes(signal)
-      : inverseModularTransforms(
-          decodeModularPlanes(this.#program, this.#program.prefixPlanes.length, signal),
-          this.#program,
-          this.#header.bitDepth,
-        )
+    const loaded = this.#loadPlanes ? await this.#loadPlanes(signal) : undefined
+    throwIfAborted(signal)
+    const planes =
+      loaded ??
+      inverseModularTransforms(
+        decodeModularPlanes(this.#program, this.#program.prefixPlanes.length, signal),
+        this.#program,
+        this.#header.bitDepth,
+      )
 
     const splines = this.#program.frameFeatures?.splines ?? []
     if (splines.length > 0) {
@@ -3807,6 +3851,44 @@ type ModularGroupLoader = (
   options?: Readonly<{ readonly signal?: AbortSignal }>,
 ) => Promise<ModularGroup>
 
+const modularGroupBytes = ({ program }: ModularGroup): bigint =>
+  program.channelLayouts
+    .slice(program.prefixPlanes.length)
+    .reduce(
+      (sum, layout) => sum + BigInt(layout.width) * BigInt(layout.height) * 4n,
+      program.inverseTransformBytes ?? 0n,
+    )
+
+// A 1024² RGBA group needs 16 MiB of int32 samples. Bound the extra
+// transform planes and choose the serial path for complex channel layouts.
+const fitsModularWorker = (group: ModularGroup): boolean =>
+  group.program.nodes.length <= 4096 &&
+  group.program.channelLayouts.length <= 8 &&
+  group.program.channelLayouts.every((layout) => layout.width <= 4096) &&
+  modularGroupBytes(group) <= 24n * 1024n * 1024n
+
+/** Rebuild the entropy tables inside the worker. Huffman readers are not cloneable. */
+export const decodeJpegXlModularTile = (
+  frame: Readonly<JpegXlFrameStructure>,
+  limits: Readonly<ImageLimits>,
+  global: Uint8Array,
+  section: Uint8Array,
+  groupId: number,
+) => {
+  const foundation = readMultiGroupFoundation(global, frame, limits)
+  if (foundation.kind !== 'grouped' || foundation.firstGroupedChannel !== 0)
+    throw unsupportedOperation('JPEG XL worker needs independent Modular groups')
+  const group = readModularGroup(section, frame, foundation, groupId)
+  if (!fitsModularWorker(group))
+    throw limitExceeded('JPEG XL worker group exceeds its memory budget')
+  const { program } = group
+  return inverseModularTransforms(decodeModularPlanes(program, 0), program, frame.bitDepth)
+}
+
+type ModularWorkers = Awaited<
+  ReturnType<typeof import('./jpegxl-parallel-modular.ts').openJpegXlModularWorkers>
+>
+
 class JpegXlMultiGroupModularDecoder implements ImageDecoder {
   readonly width: number
   readonly height: number
@@ -3822,6 +3904,8 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
   readonly #header: JpegXlHeader
   readonly #loadGroup: ModularGroupLoader
   readonly #limits: ImageLimits
+  readonly #threads: number
+  readonly #global: Uint8Array | undefined
   readonly #globalImplicitPalette: ModularPaletteTransform | undefined
 
   constructor(
@@ -3830,8 +3914,12 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
     limits: ImageLimits,
     signal?: AbortSignal,
     globalImplicitPalette?: ModularPaletteTransform,
+    threads = 1,
+    global?: Uint8Array,
   ) {
     this.#globalImplicitPalette = globalImplicitPalette
+    this.#threads = threads
+    this.#global = global
     this.#signal = signal
     this.width = header.width
     this.height = header.height
@@ -3966,8 +4054,6 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
       request,
       this.#signal,
     )
-    const regionRight = regionX + regionWidth
-    const regionBottom = regionY + regionHeight
     if (this.#globalImplicitPalette) {
       yield* this.#decodeImplicitPalette(
         this.#globalImplicitPalette,
@@ -3979,6 +4065,41 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
       )
       return
     }
+    let pool: ModularWorkers
+    if (
+      this.#threads > 1 &&
+      this.#global &&
+      request.runtime?.createJpegXlWorker &&
+      regionWidth === this.width &&
+      regionHeight === this.height
+    ) {
+      const { openJpegXlModularWorkers } = await import('./jpegxl-parallel-modular.ts')
+      pool = await openJpegXlModularWorkers(
+        this.#header,
+        this.#limits,
+        request.runtime,
+        this.#threads,
+        this.#global,
+        signal,
+      )
+    }
+    try {
+      yield* this.#decodeBands(regionX, regionY, regionWidth, regionHeight, pool, signal)
+    } finally {
+      await pool?.close()
+    }
+  }
+
+  async *#decodeBands(
+    regionX: number,
+    regionY: number,
+    regionWidth: number,
+    regionHeight: number,
+    pool: ModularWorkers,
+    signal?: AbortSignal,
+  ): AsyncGenerator<PixelBlock> {
+    const regionRight = regionX + regionWidth
+    const regionBottom = regionY + regionHeight
     const bytesPerPixel = pixelBytesPerPixel(this.pixelFormat)
 
     for (let bandY = 0; bandY < this.height; bandY += this.#header.groupDimension) {
@@ -4000,27 +4121,31 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
         []
       const workingBytes =
         prefixPlanes.reduce((sum, plane) => sum + BigInt(plane.byteLength), 0n) +
-        activeGroups.reduce(
-          (sum, group) =>
-            sum +
-            (group.program.inverseTransformBytes ?? 0n) +
-            group.program.channelLayouts
-              .slice(group.program.prefixPlanes.length)
-              .reduce(
-                (groupSum, layout) => groupSum + BigInt(layout.width) * BigInt(layout.height) * 4n,
-                0n,
-              ),
-          0n,
-        )
+        activeGroups.reduce((sum, group) => sum + modularGroupBytes(group), 0n)
       if (workingBytes > BigInt(this.#limits.maxDecodedBytes)) {
         throw limitExceeded(
           `JPEG XL intersecting Modular groups require ${workingBytes} bytes; maxDecodedBytes is ${this.#limits.maxDecodedBytes}`,
         )
       }
-      const active = activeGroups.map((group) => {
+      const active = activeGroups.map((group, index) => {
         const intersectionX = Math.max(regionX, group.x)
         const intersectionRight = Math.min(regionRight, group.x + group.width)
-        const decoder = new JpegXlModularDecoder(groupHeader(this.#header, group), group.program)
+        const program = group.program
+        const remote =
+          pool && fitsModularWorker(group)
+            ? pool.schedule(
+                groupY * this.#header.groupsAcross + firstGroupX + index,
+                program.section,
+                group.width * group.height,
+                workingBytes,
+              )
+            : undefined
+        const decoder = new JpegXlModularDecoder(
+          groupHeader(this.#header, group),
+          program,
+          signal,
+          remote ? () => remote : undefined,
+        )
         return {
           targetX: intersectionX - regionX,
           width: intersectionRight - intersectionX,
@@ -4948,6 +5073,10 @@ export const decodeJpegXlFrameSource = async (
       limits,
       options.signal,
       foundation.globalImplicitPalette,
+      options.threads,
+      foundation.firstGroupedChannel === 0 && foundation.globalProgram.nodes.length <= 4096
+        ? globalData
+        : undefined,
     ),
   })
 }

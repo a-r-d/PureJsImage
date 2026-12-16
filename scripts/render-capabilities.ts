@@ -51,7 +51,11 @@ const codecTable = (codecs: readonly CodecCapability[]): readonly string[] => [
     const wasm = codec.wasmSummary
       ? `[${codec.wasmSummary}](https://purejsimage.com/api/#wasm-acceleration)`
       : 'No'
-    return `| [${codec.name}](${codec.supportFile}) | ${codec.read.label} | ${codec.write.label} | ${wasm} | ${codec.readmeSummary} |`
+    const label = (level: CapabilityLevel) =>
+      codec.readmeAvailabilityOnly && (level.status === 'supported' || level.status === 'limited')
+        ? 'YES'
+        : level.label
+    return `| [${codec.name}](${codec.supportFile}) | ${label(codec.read)} | ${label(codec.write)} | ${wasm} | ${codec.readmeSummary} |`
   }),
 ]
 
@@ -81,7 +85,7 @@ const readmeBlock = (
     '',
     ...codecTable(experimentalCodecs),
     '',
-    '“Limited” means only the documented subset is supported. Experimental codecs need a separate import and are excluded from `allCodecs`.',
+    'Read and write support covers the cases listed for each format. Experimental codecs need a separate import and are excluded from `allCodecs`.',
     '',
     'WASM does not cover every file the TypeScript codec can read. JPEG acceleration handles common baseline and progressive images; PNG handles common non-interlaced 8-bit images; WebP handles lossy decode and selected lossless steps. A separate resize accelerator runs Lanczos 3 and box downscaling for 8-bit RGB and RGBA. [Setup, supported cases and fallback behavior](https://purejsimage.com/api/#wasm-acceleration).',
     '',

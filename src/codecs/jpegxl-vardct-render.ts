@@ -5,8 +5,10 @@ import { linearToSrgb } from './icc.ts'
 import {
   type JpegXlFrameStructure,
   JpegXlGroupedModularPlanes,
+  jpegXlDecodedPixelFormat,
   jpegXlExtraChannelPass,
   jpegXlXybOutputIsLinear,
+  prepareJpegXlBandAlpha,
 } from './jpegxl-decode.ts'
 import { invalidJpegXlInput } from './jpegxl-errors.ts'
 import { floatSample } from './jpegxl-native-samples.ts'
@@ -2601,14 +2603,14 @@ const writeSrgbRow = (
   output: Uint8Array,
   target: number,
   width: number,
-  channels: 1 | 3,
+  channels: 1 | 3 | 4,
   opsin: ResolvedOpsin,
 ): void => {
   const [planeX, planeY, planeB] = planes
   const [rootR = 0, rootG = 0, rootB = 0] = opsin.roots
   const [biasR = 0, biasG = 0, biasB = 0] = opsin.biases
   const [rr = 0, rg = 0, rb = 0, gr = 0, gg = 0, gb = 0, br = 0, bg = 0, bb = 0] = opsin.matrix
-  for (let i = start; i < start + width; i++) {
+  for (let i = start; i < start + width; i++, target += channels) {
     const x = planeX[i] ?? 0
     const luma = planeY[i] ?? 0
     const gammaRed = luma + x + rootR
@@ -2617,13 +2619,45 @@ const writeSrgbRow = (
     const r = gammaRed * gammaRed * gammaRed + biasR
     const g = gammaGreen * gammaGreen * gammaGreen + biasG
     const b = gammaBlue * gammaBlue * gammaBlue + biasB
-    output[target++] = byteFromLinear(rr * r + rg * g + rb * b)
-    if (channels === 3) {
-      output[target++] = byteFromLinear(gr * r + gg * g + gb * b)
-      output[target++] = byteFromLinear(br * r + bg * g + bb * b)
+    output[target] = byteFromLinear(rr * r + rg * g + rb * b)
+    if (channels !== 1) {
+      output[target + 1] = byteFromLinear(gr * r + gg * g + gb * b)
+      output[target + 2] = byteFromLinear(br * r + bg * g + bb * b)
     }
   }
 }
+
+// Match the full-plane renderer's power and rounding at native sample depth.
+const writeWideSrgbRow = (
+  planes: readonly [Float32Array, Float32Array, Float32Array],
+  start: number,
+  view: DataView,
+  target: number,
+  width: number,
+  channels: 1 | 3 | 4,
+  opsin: ResolvedOpsin,
+  maximum: number,
+): void => {
+  const [planeX, planeY, planeB] = planes
+  const [rootR = 0, rootG = 0, rootB = 0] = opsin.roots
+  const [biasR = 0, biasG = 0, biasB = 0] = opsin.biases
+  const [rr = 0, rg = 0, rb = 0, gr = 0, gg = 0, gb = 0, br = 0, bg = 0, bb = 0] = opsin.matrix
+  for (let i = start; i < start + width; i++, target += channels * 2) {
+    const x = planeX[i] ?? 0
+    const luma = planeY[i] ?? 0
+    const r = (luma + x + rootR) ** 3 + biasR
+    const g = (luma - x + rootG) ** 3 + biasG
+    const b = ((planeB[i] ?? 0) + rootB) ** 3 + biasB
+    view.setUint16(target, wideSrgbSample(rr * r + rg * g + rb * b, maximum), false)
+    if (channels !== 1) {
+      view.setUint16(target + 2, wideSrgbSample(gr * r + gg * g + gb * b, maximum), false)
+      view.setUint16(target + 4, wideSrgbSample(br * r + bg * g + bb * b, maximum), false)
+    }
+  }
+}
+
+const wideSrgbSample = (linear: number, maximum: number) =>
+  Math.round(Math.max(0, Math.min(1, linearToSrgb(linear))) * maximum)
 
 const writeRgb = (
   output: Uint8Array,
@@ -3631,6 +3665,7 @@ const decodeJpegXlDct8Striped = function* (
   preparedLowFrequency: JpegXlVarDctLowFrequencyState | undefined,
   selectedGroups: ReadonlySet<number> | undefined,
   range: JpegXlVarDctBandRange | undefined,
+  alpha: ReturnType<typeof prepareJpegXlBandAlpha> | undefined,
 ): Generator<void, JpegXlVarDctPixels | undefined> {
   const opsin = resolveOpsin(frame.opsinInverse, jpegXlSrgbIntensity(frame))
   const codedWidth = frame.codedWidth
@@ -3640,16 +3675,35 @@ const decodeJpegXlDct8Striped = function* (
   const paddedWidth = blockWidth * 8
   const groupCount = frame.groupsAcross * frame.groupsDown
   const groupBlockDimension = frame.groupDimension / 8
-  const outputChannels = frame.colorChannels === 1 ? 1 : 3
+  const outputChannels = alpha ? 4 : frame.colorChannels === 1 ? 1 : 3
+  const wide = Math.max(frame.bitDepth, frame.alphaBitDepth ?? 0) > 8
+  const colorMaximum = 2 ** frame.bitDepth - 1
+  const alphaMaximum = jpegXlAlphaMaximum(frame)
+  const alphaPass = alpha ? jpegXlExtraChannelPass(frame, 0) : undefined
+  if (alpha && alphaPass === undefined) throw invalidJpegXlInput('Missing alpha pass')
+  const outputBytesPerPixel = outputChannels * (wide ? 2 : 1)
   const outputStartY = range ? range.start * frame.groupDimension : 0
   const outputHeight = range
     ? Math.min(frame.height, range.end * frame.groupDimension) - outputStartY
     : frame.height
   const outputLease = memory.retain(
     'jpegxl-vardct-output-pixels',
-    frame.width * outputHeight * outputChannels,
+    frame.width * outputHeight * outputBytesPerPixel,
   )
-  const output = range?.destination ?? new Uint8Array(frame.width * outputHeight * outputChannels)
+  const output =
+    range?.destination ?? new Uint8Array(frame.width * outputHeight * outputBytesPerPixel)
+  const view = wide ? new DataView(output.buffer, output.byteOffset, output.byteLength) : undefined
+  const writeRow = (
+    planes: readonly [Float32Array, Float32Array, Float32Array],
+    source: number,
+    pixel: number,
+    width: number,
+  ) => {
+    const target = pixel * outputBytesPerPixel
+    if (view)
+      writeWideSrgbRow(planes, source, view, target, width, outputChannels, opsin, colorMaximum)
+    else writeSrgbRow(planes, source, output, target, width, outputChannels, opsin)
+  }
   const scratch = prepareTransformScratch(dcGroup.strategies, memory)
   const transformScratchLease = scratch.lease
   const blockCoefficients = scratch.coefficients
@@ -3734,10 +3788,42 @@ const decodeJpegXlDct8Striped = function* (
             pass,
             dcGroup,
             0,
-            true,
+            passIndex !== alphaPass,
             false,
             frame.passShifts[passIndex] ?? 0,
           )
+          if (alpha && passIndex === alphaPass) {
+            const x = groupBlockX * 8
+            const y = bandBlockY * 8 - outputStartY
+            const width = Math.min(groupBlockWidth * 8, frame.width - x)
+            const samples = alpha.decode(
+              acSection,
+              decoded.endingBitPosition,
+              1 + 3 * frame.dcGroupCount + 17 + passIndex * groupCount + groupId,
+              width,
+              bandHeight,
+            )
+            // The halo contributes only color to the adjoining band's filters.
+            if (y >= 0 && y < outputHeight) {
+              for (let row = 0; row < bandHeight; row++) {
+                const start = (y + row) * frame.width + x
+                if (view) {
+                  for (let i = 0; i < width; i++)
+                    view.setUint16(
+                      (start + i) * 8 + 6,
+                      Math.max(0, Math.min(alphaMaximum, samples[row * width + i] ?? 0)),
+                      false,
+                    )
+                } else {
+                  for (let i = 0; i < width; i++)
+                    output[(start + i) * 4 + 3] = Math.max(
+                      0,
+                      Math.min(255, samples[row * width + i] ?? 0),
+                    )
+                }
+              }
+            }
+          }
           const decodedLease = memory.retain(
             `jpegxl-vardct-coefficients-group-${groupId}-pass-${passIndex}`,
             decoded.retainedBytes,
@@ -3928,15 +4014,7 @@ const decodeJpegXlDct8Striped = function* (
           const width = Math.min(groupBlockWidth * 8, frame.width - x)
           for (let row = 0; row < bandHeight; row++) {
             const y = bandBlockY * 8 - outputStartY + row
-            writeSrgbRow(
-              planes,
-              row * planeStride,
-              output,
-              (y * frame.width + x) * outputChannels,
-              width,
-              outputChannels,
-              opsin,
-            )
+            writeRow(planes, row * planeStride, y * frame.width + x, width)
           }
         }
         yield
@@ -4037,14 +4115,11 @@ const decodeJpegXlDct8Striped = function* (
       )
     }
     for (let y = 0; y < center.height; y++) {
-      writeSrgbRow(
+      writeRow(
         combined,
         (topRows + y) * paddedWidth,
-        output,
-        (center.pixelY - outputStartY + y) * frame.width * outputChannels,
+        (center.pixelY - outputStartY + y) * frame.width,
         frame.width,
-        outputChannels,
-        opsin,
       )
     }
   }
@@ -4080,7 +4155,7 @@ const decodeJpegXlDct8Striped = function* (
   const result = Object.freeze({
     width: frame.width,
     height: outputHeight,
-    format: outputChannels === 1 ? 'gray8' : 'rgb8',
+    format: jpegXlDecodedPixelFormat(frame),
     data: output,
     managedPeakBytes: memory.peakBytes,
     release: outputLease.release,
@@ -4167,10 +4242,10 @@ const decodeJpegXlDct8Steps = function* (
     )
   }
 
-  const alphaWorkingBytes = alphaLayouts.reduce(
-    (total, layout) => total + layout.width * layout.height * 16,
-    0,
-  )
+  const alphaWorkingBytes =
+    range && alphaLayouts.length
+      ? frame.groupDimension ** 2 * 32
+      : alphaLayouts.reduce((total, layout) => total + layout.width * layout.height * 16, 0)
   const alphaLease = preparedLowFrequency?.extraChannels
     ? borrowedLowFrequencyLease
     : memory.retain('jpegxl-alpha-working-planes', alphaWorkingBytes)
@@ -4204,7 +4279,12 @@ const decodeJpegXlDct8Steps = function* (
   let groupedAlphaPlanes: JpegXlGroupedModularPlanes | undefined
   let nativeExtraPlanes: readonly Int32Array[] | undefined
   let groupedAlpha = false
-  if (frame.extraChannels.length > 0) {
+  const bandAlpha =
+    range && frame.extraChannels.length
+      ? prepareJpegXlBandAlpha(section, globalSectionEnd, frame, lfGlobal.globalModularCode)
+      : undefined
+  if (bandAlpha) globalSectionEnd = bandAlpha.endingBitPosition
+  else if (frame.extraChannels.length > 0) {
     groupedAlphaPlanes =
       preparedLowFrequency?.extraChannels ??
       new JpegXlGroupedModularPlanes(
@@ -4264,11 +4344,11 @@ const decodeJpegXlDct8Steps = function* (
   if (
     separatedSections &&
     !returnDcPlanes &&
-    frame.extraChannels.length === 0 &&
-    !highDepth &&
+    (frame.extraChannels.length === 0 || bandAlpha) &&
+    (!highDepth || range) &&
     !linearOutput &&
     frame.groupsDown > 1 &&
-    frame.alphaBitDepth === undefined &&
+    (frame.alphaBitDepth === undefined || bandAlpha) &&
     frame.upsampling === 1 &&
     externalDcPlanes === undefined &&
     references.size === 0 &&
@@ -4276,8 +4356,7 @@ const decodeJpegXlDct8Steps = function* (
     lfGlobal.splines.length === 0 &&
     lfGlobal.noiseLut === undefined
   ) {
-    alphaLease.release()
-    return yield* decodeJpegXlDct8Striped(
+    const pixels = yield* decodeJpegXlDct8Striped(
       allSections,
       frame,
       memory,
@@ -4291,7 +4370,10 @@ const decodeJpegXlDct8Steps = function* (
       preparedLowFrequency,
       selectedGroups,
       range,
+      bandAlpha,
     )
+    alphaLease.release()
+    return pixels
   }
   if (range) throw unsupportedOperation('JPEG XL band decoding requires independent striped output')
   const primaryPlanesLease = memory.retain(
@@ -4919,12 +5001,7 @@ const decodeJpegXlDct8Steps = function* (
             (opsin.matrix[channel * 3 + 1] ?? 0) * mixedGreen +
             (opsin.matrix[channel * 3 + 2] ?? 0) * mixedBlue
           if (linearOutput) view.setFloat32(offset + channel * 4, linear * linearScale, false)
-          else
-            view.setUint16(
-              offset + channel * 2,
-              Math.round(Math.max(0, Math.min(1, linearToSrgb(linear))) * maximum),
-              false,
-            )
+          else view.setUint16(offset + channel * 2, wideSrgbSample(linear, maximum), false)
         }
         if (alphaFloat) {
           const alpha = upsampleSample(

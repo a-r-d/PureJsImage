@@ -71,8 +71,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-16: owner approved 1,000 more bytes for AVIF options and animation planning in core.
   // 2026-12-16: owner approved 2,000 more bytes for shared AVIF and JPEG XL XMP preservation.
   // 2026-12-16: owner approved the shared AVIF grid decode and alpha worker adapters.
-  // Include the fast Modular color model and opt-in JPEG XL group scheduling.
-  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 697_000 },
+  // Include gain map edits, parallel Modular and VarDCT groups and the fast color model.
+  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 718_000 },
   // The specialized entry includes the same effort-9 searches and the same encoder input handling.
   // 2026-11-23: raised by 1,000 bytes for the GRAY ICC profile on grayscale JPEG input in
   // lossless keepIcc() output and the effort-7 search conditions, owner approved.
@@ -83,7 +83,7 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-11-26: raised from 730,000 to 731,000 bytes, owner approved. The JPEG decoder it bundles
   // now offers progressive input to a registered WASM accelerator and resumes rows in TypeScript.
   // The gain map API includes ISO metadata, linear rendering and bilinear resizing.
-  'jpegxl-specialized': { baselineMinifiedBytes: 255_489, maxMinifiedBytes: 772_000 },
+  'jpegxl-specialized': { baselineMinifiedBytes: 255_489, maxMinifiedBytes: 784_000 },
   // 2026-11-24: raised by 3,000 bytes, owner approved, for the same inlined parallel PNG encoder.
   // 2026-11-25: raised to 210,000 bytes, owner approved, for the same RGBA resize paths.
   // 2026-11-26: raised to 212,000 bytes, owner approved, for the shared-read RGBA Lanczos resize.
@@ -102,7 +102,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-16: owner approved 1,000 more bytes for the shared XMP pipeline operation.
   // 2026-12-16: allow 100 more bytes for the shared reader after merging main with AVIF.
   // 2026-12-16: owner approved the shared AVIF grid decode and alpha worker adapters.
-  scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 238_500 },
+  // The shared pipeline can pass a compatible gain map to the selected encoder.
+  scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 239_000 },
   geo: { baselineMinifiedBytes: 138_715, maxMinifiedBytes: 181_000 },
   'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 816_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },

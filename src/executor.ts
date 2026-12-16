@@ -24,6 +24,7 @@ import {
 import { displayByteBlocks } from './display-bytes.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
+import { encodedGainMap, type GainMapSource, prepareGainMap } from './gain-map-pipeline.ts'
 import type { ImageLimits } from './limits.ts'
 import { validateAnimationPixels, validateImageDimensions } from './limits.ts'
 import { applyLutPixelBlocks } from './lut.ts'
@@ -772,7 +773,7 @@ export const executePipeline = async (
     const sourceOrientation = await readOrientation(context, operations, signal)
     reportOperation(evidence, 'decoder-open', 'start')
     const planning = prepareDecode(codec.format, operations, sourceOrientation)
-    const decoder = await codec.createDecoder(source, limits, {
+    const decoder: ImageDecoder & GainMapSource = await codec.createDecoder(source, limits, {
       preserveIcc: icc !== undefined,
       ...planning.options,
       ...(threads !== undefined && { threads }),
@@ -992,6 +993,10 @@ export const executePipeline = async (
     reportOperation(evidence, 'encoder-open', 'start')
     const encoderSink = abortableSink(sink, signal)
     const createEncoder = outputBinding.encoder(outputCodec.createEncoder)
+    const prepare = output.format === 'jpegxl' && decoder[prepareGainMap]
+    const gainMap = prepare
+      ? await prepare(context, operations, width, height, executePipeline, signal)
+      : undefined
     const request: EncodeRequest = {
       width,
       height,
@@ -1002,8 +1007,13 @@ export const executePipeline = async (
       ...(threads !== undefined && { threads }),
       limits,
       ...abortOptions,
-      ...((exif || icc || xmp) && {
-        metadata: { ...(exif && { exif }), ...(icc && { icc }), ...(xmp && { xmp }) },
+      ...((exif || icc || xmp || gainMap) && {
+        metadata: {
+          ...(exif && { exif }),
+          ...(icc && { icc }),
+          ...(xmp && { xmp }),
+          ...(gainMap && { [encodedGainMap]: gainMap }),
+        },
       }),
     }
     encoder = await createEncoder.call(outputCodec, encoderSink, request)

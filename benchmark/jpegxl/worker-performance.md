@@ -80,3 +80,64 @@ threads in fresh WebKit and Chromium pages. A single decode of the same 12 MP fi
 and returned the same RGBA bytes as their serial runs. This includes startup and uses a
 fixed order. These individual checks establish compatibility and give no evidence of a
 consistent browser speedup.
+
+## Additional 12 MP worker paths
+
+The next measurements compare `a3a341eb`, the updated default path and the same update
+with four threads requested. The machine, runtime, timing and memory columns match the
+earlier experiment. File sizes and SHA-256 digests are pinned in the harness. Preparation
+runs in a separate process. Each process reads its input before timing and verifies its
+output after timing.
+
+| Input | Build | Cold ms | Warm ms | Warm MP/s | Peak RSS MiB, cold / full run | Buffers / external MiB | JXL bytes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| lossy | a3a341eb | 1747 | 1795 | 6.69 | 191 / 204 | 90 / 95 | 1939612 |
+| lossy | serial | 1744 | 1664 | 7.21 | 194 / 200 | 89 / 95 | 1939612 |
+| lossy | threads | 1239 | 1222 | 9.82 | 270 / 305 | 87 / 92 | 1939612 |
+| modular | a3a341eb | 4423 | 4551 | 2.64 | 237 / 264 | 97 / 102 | 7072071 |
+| modular | serial | 4486 | 4616 | 2.60 | 248 / 265 | 151 / 156 | 7072071 |
+| modular | threads | 3139 | 2661 | 4.51 | 358 / 398 | 79 / 163 | 7072071 |
+| alpha | a3a341eb | 3473 | 3128 | 3.84 | 378 / 392 | 120 / 125 | 3745139 |
+| alpha | serial | 3258 | 3207 | 3.74 | 388 / 405 | 115 / 121 | 3745139 |
+| alpha | threads | 1599 | 1439 | 8.34 | 312 / 363 | 122 / 127 | 3745139 |
+
+Compared with the updated default, workers reduced the warm median by 27% for lossy
+encoding, 42% for Modular decoding and 55% for decoding with alpha. Peak process RSS
+rose by 105 MiB and 133 MiB in the first two cases. It fell by 42 MiB for the alpha
+photo. Serial decode times were 1–3% higher than the previous build in this run.
+The short sample count limits conclusions about small differences.
+
+- `lossy` encodes RGB8 with effort 1 and distance 1. Workers send batches of up to four
+  neighboring groups. The final file matched the previous encoder byte for byte.
+  FFmpeg 7.1.5 with libjxl 0.11.2 decoded the result at 54.56 dB RGB PSNR relative to the
+  input pixels, which already came from a lossy JPEG XL photo. This measures the second
+  encode only.
+- `modular` decodes the same photo stored as lossless Modular RGB8. Workers decoded
+  nine independent groups across three bands while the caller decoded the other three.
+  All 36 million bytes matched the input and the libjxl decode.
+- `alpha` decodes lossy VarDCT with a full-resolution alpha ramp. Two workers and
+  the caller returned the same 48 million bytes as the serial decoder. For both lossy
+  files, RGB differed from libjxl by at most one 8-bit level and alpha was exact.
+
+Workers add module and heap memory beyond the codec's managed buffers. The Modular
+decoder keeps a band of groups. The VarDCT decoder still allocates the destination frame.
+The lossy encoder stages the input image and assembles compressed groups in order.
+These workloads are deliberately outside routine tests. The browser suite uses a short
+scanline, small images with partial groups and a pair of encoded tiles.
+
+To reproduce, build the package and run the preparation step once. Copy the updated
+`measure-workers.ts` and the same prepared inputs to the baseline checkout for its
+serial run. Run each measurement in its own process.
+
+```sh
+npm run build
+node benchmark/jpegxl/prepare-worker-inputs.ts
+for fixture in lossy modular alpha; do
+  node --expose-gc benchmark/jpegxl/measure-workers.ts "$fixture" purejsimage
+  node --expose-gc benchmark/jpegxl/measure-workers.ts "$fixture" purejsimage-threads
+done
+```
+
+In a separate manual check, Chromium and WebKit each used three workers for the
+lossy encode, three for the Modular decode and two for the alpha decode. On all three
+inputs each browser matched the full SHA-256 from both its serial run and Node.js.

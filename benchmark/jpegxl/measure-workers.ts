@@ -11,11 +11,17 @@ import photo from '../../tests/fixtures/jpegxl/m7-effort1-context-map/manifest.j
 const [, , fixture, engine] = process.argv
 if (
   !globalThis.gc ||
-  (fixture !== 'decode' && fixture !== 'screen' && fixture !== 'tiled' && fixture !== 'photo') ||
+  (fixture !== 'decode' &&
+    fixture !== 'screen' &&
+    fixture !== 'tiled' &&
+    fixture !== 'photo' &&
+    fixture !== 'modular' &&
+    fixture !== 'alpha' &&
+    fixture !== 'lossy') ||
   (engine !== 'purejsimage' && engine !== 'purejsimage-threads')
 )
   throw new Error(
-    'Usage: node --expose-gc benchmark/jpegxl/measure-workers.ts decode|screen|tiled|photo purejsimage|purejsimage-threads',
+    'Usage: node --expose-gc benchmark/jpegxl/measure-workers.ts decode|screen|tiled|photo|modular|alpha|lossy purejsimage|purejsimage-threads',
   )
 
 const images = createImageLibrary([jpegxlCodec, pngCodec])
@@ -114,7 +120,73 @@ const encode = async () => {
   }
 }
 
-const { width, height, run } = await (fixture === 'decode' ? decode() : encode())
+// Prepare these inputs once with prepare-worker-inputs.ts. The serial build at
+// a3a341eb defines the reference digests for all three worker paths.
+const directory = 'benchmark/.tmp/jpegxl-workers'
+const rgbDigest = '451208519e2966cebb04df9830404306fd42b4c3d81c5ce67d2c6c6452dbd4c0'
+const largePhoto = async (name: 'modular' | 'alpha' | 'lossy') => {
+  const { width, height } = photo
+  if (name === 'lossy') {
+    const pixels = await input(`${directory}/photo.rgb`, rgbDigest)
+    const source = images.fromRaw(pixels, {
+      width,
+      height,
+      format: 'rgb8',
+      ownership: 'borrow',
+      ...options,
+    })
+    return {
+      width,
+      height,
+      run: async () => {
+        const start = performance.now()
+        const encoded = await source
+          .jpegxl({ mode: 'lossy', effort: 1, distance: 1 })
+          .toUint8Array()
+        const ms = performance.now() - start
+        const encodedSha256 = hash(encoded)
+        if (encodedSha256 !== '01be34e17cbdcac34148811f52e03529fd03a4ec73b62fcbc3c03ec751ddb0d2')
+          throw new Error('Lossy output changed')
+        return { ms, bytes: encoded.length, pixelSha256: rgbDigest, encodedSha256 }
+      },
+    }
+  }
+  const alpha = name === 'alpha'
+  const bytes = await input(
+    `${directory}/${name}.jxl`,
+    alpha
+      ? '37980fc7ea4dd983b0e222976fc330012731f6339dc901193af761eff663c859'
+      : 'e1f91d82c8dc6ffd865e75b14ba4d30deed0f9aac6fe9f3bd99a5573215d3a09',
+  )
+  const expected = alpha
+    ? 'd084db5a62d91fceebcda0420fb0f1a0714e7a5ff581f6535f09d550a730f778'
+    : rgbDigest
+  return {
+    width,
+    height,
+    run: async () => {
+      const start = performance.now()
+      const raw = await (await images.open(bytes, options)).toRaw()
+      const ms = performance.now() - start
+      if (
+        !(raw.data instanceof Uint8Array) ||
+        raw.width !== width ||
+        raw.height !== height ||
+        hash(raw.data) !== expected
+      )
+        throw new Error('Decoded pixels changed')
+      return { ms, bytes: bytes.length, pixelSha256: expected }
+    },
+  }
+}
+
+const { width, height, run } = await (fixture === 'modular' ||
+fixture === 'alpha' ||
+fixture === 'lossy'
+  ? largePhoto(fixture)
+  : fixture === 'decode'
+    ? decode()
+    : encode())
 const results = []
 let firstDigest: string | undefined
 for (let i = 0; i < 4; i++) {

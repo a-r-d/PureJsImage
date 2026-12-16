@@ -1,7 +1,12 @@
 import { throwIfAborted, waitForPromise } from '../abort.ts'
 import type { ImageLimits } from '../limits.ts'
+import { pixelBytesPerPixel } from '../pixel.ts'
 import type { ImageRuntime, JpegXlWorker } from '../runtime.ts'
-import { type JpegXlFrameStructure, jpegXlXybOutputIsLinear } from './jpegxl-decode.ts'
+import {
+  type JpegXlFrameStructure,
+  jpegXlDecodedPixelFormat,
+  jpegXlXybOutputIsLinear,
+} from './jpegxl-decode.ts'
 import { invalidJpegXlInput } from './jpegxl-errors.ts'
 import { JpegXlVarDctMemoryLedger } from './jpegxl-vardct-memory.ts'
 import {
@@ -66,10 +71,18 @@ export const tryParallelJpegXlDecode = async (
     !Number.isSafeInteger(threads) ||
     frame.encoding !== 'vardct' ||
     frame.colorTransform !== 'xyb' ||
-    frame.colorChannels !== 3 ||
     frame.sampleFormat !== 'unsigned-integer' ||
-    frame.bitDepth !== 8 ||
-    frame.extraChannels.length ||
+    frame.bitDepth < 8 ||
+    frame.bitDepth > 16 ||
+    frame.extraChannels.length > 1 ||
+    (frame.extraChannels.length === 1 &&
+      (frame.selectedAlphaChannel !== 0 ||
+        frame.extraChannels[0]?.type !== 0 ||
+        frame.extraChannels[0].bitDepth.sampleFormat !== 'unsigned-integer' ||
+        frame.extraChannels[0].dimShift !== 0 ||
+        frame.extraChannelUpsampling[0] !== 1 ||
+        frame.alphaBitDepth === undefined ||
+        frame.alphaBitDepth > 16)) ||
     frame.upsampling !== 1 ||
     frame.iccProfile ||
     jpegXlXybOutputIsLinear(frame) ||
@@ -81,7 +94,9 @@ export const tryParallelJpegXlDecode = async (
   )
     return undefined
 
-  const outputBytes = frame.width * frame.height * 3
+  const format = jpegXlDecodedPixelFormat(frame)
+  const stride = frame.width * pixelBytesPerPixel(format)
+  const outputBytes = stride * frame.height
   const slots = Math.floor((limits.maxDecodedBytes - memory.liveBytes - outputBytes) / bandBudget)
   const count = Math.min(threads, 3, slots, frame.groupsDown)
   if (count < 2) return undefined
@@ -133,7 +148,7 @@ export const tryParallelJpegXlDecode = async (
       jobs.map(async (job, index) => {
         const worker = workers[index]
         const { start, end } = job.range
-        const bandBytes = frame.groupDimension * frame.width * 3
+        const bandBytes = frame.groupDimension * stride
         const destination = data.subarray(start * bandBytes, end * bandBytes)
         if (!worker) {
           await runJpegXlDecodeJob({ ...job, range: { ...job.range, destination } }, signal)
@@ -153,7 +168,7 @@ export const tryParallelJpegXlDecode = async (
     return {
       width: frame.width,
       height: frame.height,
-      format: 'rgb8',
+      format,
       data,
       managedPeakBytes: memory.peakBytes,
       release: outputLease.release,

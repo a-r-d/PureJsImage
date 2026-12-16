@@ -238,8 +238,8 @@ export async function buildJpegXlShowcase(directory: string): Promise<void> {
     bytes: value.bytes,
   }))
   const total = files.reduce((sum, f) => sum + f.bytes, 0)
-  // The shared JPEG XL tools include the optional band and tile schedulers.
-  const budgetBytes = 1_215_000
+  // Include the independent decode and lossy encode workers and gain map edits.
+  const budgetBytes = 1_232_000
   if (total > budgetBytes)
     throw new Error(`JPEG XL tool assets exceed ${budgetBytes} bytes: ${total}`)
   await writeFile(

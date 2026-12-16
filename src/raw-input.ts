@@ -25,7 +25,8 @@ export interface RawInputOptions extends AbortOptions {
   readonly alpha?: 'straight' | 'premultiplied'
   readonly limits?: ImageLimitOptions
   /** See ImageOpenOptions.threads. Large effort-1 JPEG XL tiles can use up to
-   * three extra workers, each reserving 128 MiB within maxWorkingBytes. */
+   * three extra workers, reserving 16 MiB each for lossy or 128 MiB each
+   * for lossless output within maxWorkingBytes. */
   readonly threads?: number
 }
 

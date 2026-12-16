@@ -1,3 +1,4 @@
+import { encodedGainMap } from '../gain-map-pipeline.ts'
 import { throwIfAborted } from '../abort.ts'
 import type { EncodeRequest, ImageEncoder } from '../codec.ts'
 import type { PixelColorSemantics } from '../color.ts'
@@ -5065,7 +5066,8 @@ export const encodedJpegXlMetadataBoxes = (
     if (metadata.icc) {
       throw unsupportedOperation('JPEG XL ICC profiles must be encoded in the codestream')
     }
-    if (!metadata.exif && !metadata.xmp && !metadata.jumbf) return Object.freeze([])
+    const gain = metadata[encodedGainMap]
+    if (!metadata.exif && !metadata.xmp && !metadata.jumbf && !gain) return Object.freeze([])
     if (!container) {
       throw unsupportedOperation('JPEG XL metadata requires container output')
     }
@@ -5118,6 +5120,13 @@ export const encodedJpegXlMetadataBoxes = (
     const metadataBytes = jpegXlPartsByteLength(boxes)
     if (metadataBytes > resolveJpegXlLimits().maxMetadataBytes) {
       throw limitExceeded('JPEG XL preserved metadata exceeds maxMetadataBytes')
+    }
+    if (gain) {
+      boxes.push(
+        boxHeader('jhgm', gain.header.length + gain.codestream.length, memory),
+        gain.header,
+        gain.codestream,
+      )
     }
     return Object.freeze(boxes)
   })
@@ -6230,6 +6239,7 @@ const encodeLossyCodestream = (
   memory: JpegXlEncoderMemory,
   checkpoint: () => Promise<void>,
   limits: Readonly<ImageLimits>,
+  parallel?: EncodeRequest,
 ): Promise<EncodedJpegXlCodestream> =>
   withJpegXlMemoryAsync(memory, async () => {
     const writer = new JpegXlBitWriter(memory)
@@ -6268,7 +6278,7 @@ const encodeLossyCodestream = (
         options.progressive,
         forwardColor,
         limits,
-        frame,
+        parallel ? { ...frame, parallel } : frame,
       )
     // Opaque 8-bit sRGB photos use the libjxl-derived transform and quantization decisions.
     // Artwork, screenshots and documents with many flat blocks keep the established encoder.
@@ -6763,6 +6773,7 @@ export const resolveJpegXlEncodeOptions = (
       key !== 'progressive' &&
       key !== 'effort' &&
       key !== 'container' &&
+      key !== 'gainMap' &&
       key !== 'codestreamLevel' &&
       key !== 'sampleBitDepth' &&
       key !== 'alphaBitDepth' &&
@@ -7148,7 +7159,10 @@ class JpegXlModularEncoder implements ImageEncoder {
         : 3
     const bytesPerSample = request.pixelFormat.endsWith('16') ? 2 : 1
     this.#rowBytes = request.width * channels * bytesPerSample
+    const gain = request.metadata?.[encodedGainMap]
+    const gainBytes = gain ? gain.header.length + gain.codestream.length + 8 : 0
     const metadataBytes =
+      gainBytes +
       (request.metadata?.exif ? request.metadata.exif.byteLength + 12 : 0) +
       (request.metadata?.xmp ? request.metadata.xmp.byteLength + 8 : 0) +
       (request.metadata?.jumbf ? request.metadata.jumbf.byteLength + 8 : 0)
@@ -7158,9 +7172,9 @@ class JpegXlModularEncoder implements ImageEncoder {
     if (codestreamLimit < 1)
       throw limitExceeded('JPEG XL output headers and metadata exceed maxOutputBytes')
     this.#memory = new JpegXlEncoderMemory(
-      options.maxWorkingBytes ??
+      (options.maxWorkingBytes ??
         request.limits?.maxDecodedBytes ??
-        defaultImageLimits.maxDecodedBytes,
+        defaultImageLimits.maxDecodedBytes) - gainBytes,
       codestreamLimit,
     )
     this.#pixels = this.#memory.allocate(Uint8Array, this.#rowBytes * request.height)
@@ -7240,6 +7254,7 @@ class JpegXlModularEncoder implements ImageEncoder {
               this.#memory,
               checkpoint,
               this.#request.limits ?? defaultImageLimits,
+              this.#request.threads && this.#options.effort === 1 ? this.#request : undefined,
             )
           : await encodeCodestream(
               pixels,

@@ -6,6 +6,8 @@ import type { Av1DecodedFrame } from './codecs/av1-intra.ts'
 import type { AvifLosslessTile, EncodedAvifFrame } from './codecs/avif-encode.ts'
 import type { JpegXlDecodeJob } from './codecs/jpegxl-parallel-decode.ts'
 import type { JpegXlEncodeJob } from './codecs/jpegxl-parallel-encode.ts'
+import type { JpegXlLossyJob } from './codecs/jpegxl-parallel-lossy.ts'
+import type { JpegXlModularJob } from './codecs/jpegxl-parallel-modular.ts'
 import type { ImageSink } from './sink.ts'
 
 export interface TemporaryStore {
@@ -83,7 +85,7 @@ export interface AvifAlphaWorker {
   close(): Promise<void>
 }
 
-export type JpegXlJob = JpegXlEncodeJob | JpegXlDecodeJob
+export type JpegXlJob = JpegXlEncodeJob | JpegXlDecodeJob | JpegXlLossyJob | JpegXlModularJob
 
 export interface JpegXlWorker {
   run(

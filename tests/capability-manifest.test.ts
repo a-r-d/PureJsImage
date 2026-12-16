@@ -186,9 +186,9 @@ describe('generated codec capability contract', () => {
     if (!jpegxl) throw new Error('Missing JPEG XL capability manifest')
 
     expect(jpegxl.packageFormat).toBe('jpegxl')
-    expect(readFileSync('README.md', 'utf8')).toContain(
-      `| [JPEG XL](${jpegxl.supportFile}) | Stable common static | Stable lossless, static lossy and exact transcode |`,
-    )
+    const readme = readFileSync('README.md', 'utf8')
+    expect(readme).toContain(`| [JPEG XL](${jpegxl.supportFile}) | YES | YES |`)
+    expect(readme).toContain('| [AVIF](docs/codecs/avif-codec-support.md) | YES | YES |')
     const page = readFileSync('docs-astro/src/pages/codecs.astro', 'utf8')
     expect(page).toContain('<strong>JPEG XL</strong>')
     expect(page).toContain('<summary>JPEG XL format limits</summary>')

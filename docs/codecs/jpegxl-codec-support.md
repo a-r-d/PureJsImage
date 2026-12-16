@@ -12,7 +12,13 @@ with exact JPEG reconstruction. Only the checked items below are implemented.
 - [x] Read and embed a single version 0 `jhgm` box with ISO 21496-1 metadata. Convert between raw and boxed inputs without recompressing the base or gain pixels. Check interoperability in both directions with ImageScript 4.4.1.
 - [x] Render an unrotated 8-bit sRGB or grayscale SDR base, optional straight alpha and a gray or RGB8 map to linear Float32 RGB or RGBA. Upsample smaller maps bilinearly and preserve values above SDR white.
 
-Ordinary decoding returns the base image. To retain an existing map, read it before editing the base and explicitly embed it again. Both images must be stills with matching orientation and compatible aspect ratios. The gain image must be a Level 5 integer gray or RGB codestream without extra channels. Animation, alternate color profiles and Brotli-wrapped gain boxes are unsupported. The renderer requires unprofiled components and gain in the base color space.
+- [x] Keep compatible gain maps by default when converting JPEG XL to JPEG XL. Retain the compressed map when its geometry still matches. Crop, resize, rotate by quarter turns, flip, flop and auto-orient the map with the base.
+
+Ordinary decoding returns the SDR base. For an unprofiled 8-bit sRGB or gray SDR still with gain in the base color space, use `image.resize({ width: 800 }).jpegxl()` to retain compatible gain data. Geometry changes that rewrite the map require unprofiled gray8 or RGB8 gain samples. Padding needs a map whose zero sample is neutral. Crops can first expand a smaller map to the base grid. The encoder counts the embedded map against both working and output limits.
+
+Use `.jpegxl({ gainMap: false })` to remove the map. Use `.jpegxl({ gainMap: true })` to require it and fail if it is missing or incompatible. Raw codestreams cannot carry a map. Other pixel edits, such as grayscale conversion and arbitrary rotation, omit it by default. Malformed map data and exceeded byte limits can fail the operation.
+
+Both images must be stills with matching orientation and compatible aspect ratios. The gain image must be a Level 5 integer gray or RGB codestream without extra channels. Animation, alternate color profiles and Brotli-wrapped gain boxes are unsupported. The renderer requires unprofiled components and gain in the base color space.
 
 Import the helpers from `purejsimage/jpegxl`. In this example `source` is a JPEG XL file with a gain map, and `base` is the corresponding encoded base without the map.
 
@@ -31,11 +37,13 @@ The renderer charges the full output against `maxDecodedBytes` before decoding e
 
 ## Optional JPEG XL workers
 
-- [x] Decode independent bands of eligible opaque 8-bit XYB stills with the same pixels across restoration boundaries. Use at most two workers plus the caller for images of at least 6 megapixels with at least six group rows.
+- [x] Decode independent bands of eligible 8–16-bit integer XYB stills, including grayscale and a single independent full-resolution alpha channel. Preserve pixels across restoration boundaries. Use at most two workers plus the caller for images of at least 6 megapixels with at least six group rows.
+- [x] Decode independent Modular groups of eligible gray, RGB and RGBA integer stills through 16 bits, at least 6 megapixels and at least two groups across. Use up to three workers plus the caller for full images. Crops, dependent groups and unsupported layouts stay sequential.
+- [x] Encode nonprogressive effort-1 lossy sRGB RGB8 images of at least 2,097,152 pixels with up to 256 groups. Up to three workers and the caller encode group batches. The caller assembles the final stream in order. Other lossy settings stay sequential.
 - [x] Encode independent lossless effort-1 Modular groups using up to three workers and the caller for multi-group images of at least 1,048,576 pixels. Keep encoded groups in order and retry missing work locally.
 - [x] Use a sampled reversible color transform and gradient contexts for large effort-1 RGB8 and RGBA8 groups. Preserve hidden colors, alpha and partial edge tiles.
 
-Use `await images.open(bytes, { threads: 3 })` or pass `threads` with the layout to `images.fromRaw()`. The default is one thread. Available processors, group count and memory limits cap the request. Each active decode band reserves 160 MiB within `maxDecodedBytes`, in addition to the final frame and original sections. Each extra encode worker reserves up to 128 MiB within `maxWorkingBytes`. JavaScript heaps and module code cost extra. Small images and unsupported layouts run sequentially.
+Use `await images.open(bytes, { threads: 3 })` or pass `threads` with the layout to `images.fromRaw()`. The default is one thread. Available processors, group count and memory limits cap the request. Each active VarDCT decode band, including the caller’s, reserves 160 MiB within `maxDecodedBytes` in addition to the final frame and original sections. Each extra Modular decode worker reserves 64 MiB alongside the active row band. Each extra encode worker reserves up to 16 MiB for lossy or 128 MiB for lossless within `maxWorkingBytes`. JavaScript heaps and module code cost extra. Small images and unsupported layouts run sequentially.
 
 Node loads workers on demand. Browsers need permission to load the same-origin module worker. If your bundler does not handle worker URLs, bundle `dist/browser-jpegxl-worker.js` as an ES module beside the calling bundle with that filename. No shared memory or cross-origin isolation is required. If workers are unavailable, the caller runs the codec locally. Cancellation stops the operation.
 
