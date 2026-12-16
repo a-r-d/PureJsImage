@@ -6,6 +6,10 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Lossless JPEG XL can produce smaller 16-bit grayscale, RGB and RGBA files at
+  [efforts 5, 7 and 9](docs/jpeg-xl.md#choosing-an-effort-for-16-bit-lossless-images).
+  The extra search costs encoding time and temporary memory. Efforts 1
+  (the default) and 3 skip it.
 - Write 10-bit or 12-bit Rec. 2020 PQ and HLG AVIF stills with
   `encodeHdrAvif()` or `writeHdrAvif()` from `purejsimage/hdr`. Use
   `image.hdrAvif({ displayBoost: 4 })` to encode a rendered gain map.

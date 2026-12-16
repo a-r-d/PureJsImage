@@ -9,4 +9,10 @@ import { tiffCodec } from 'purejsimage/codecs/tiff'
 import { jpegxlCodec } from 'purejsimage/codecs/jpegxl'
 const images = createImageLibrary([jpegCodec, jpegxlCodec, pngCodec, tiffCodec])
 const image = await images.open(file)
-const bytes = await image.jpegxl({mode: 'lossless', effort: 1}).toUint8Array()`}</code></pre><p>Color JPEG: 320 × 240 four-color pattern from web-platform-tests contributors, generated with Squoosh MozJPEG (BSD 3-Clause). Grayscale JPEG and transparent PNG: generated repository fixtures (MIT). <a href="https://github.com/web-platform-tests/wpt/blob/master/LICENSE.md">WPT license</a>. No camera or personal data.</p></section></Layout>
+const bytes = await image.jpegxl({mode: 'lossless', effort: 1}).toUint8Array()`}</code></pre>
+<h3>Choosing a lossless effort for 16-bit images</h3>
+<p>Effort 1 is the default. Efforts 1 and 3 skip the extra search. In the unreleased encoder,
+efforts 5, 7 and 9 can save space when 16-bit samples share a factor, as with
+12-bit values stored in the upper 12 bits. Try <code>effort: 5</code> if smaller files
+are worth more encoding time and temporary memory. All efforts preserve every sample.</p>
+<p>Color JPEG: 320 × 240 four-color pattern from web-platform-tests contributors, generated with Squoosh MozJPEG (BSD 3-Clause). Grayscale JPEG and transparent PNG: generated repository fixtures (MIT). <a href="https://github.com/web-platform-tests/wpt/blob/master/LICENSE.md">WPT license</a>. No camera or personal data.</p></section></Layout>

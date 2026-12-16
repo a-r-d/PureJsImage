@@ -254,7 +254,10 @@ interface JpegXlEncodeBaseOptions {
   maxWorkingBytes?: number
   /** Maximum encoded bytes, including container and metadata; at most 128 MiB. */
   maxOutputBytes?: number
-  /** Effort 9 is slow: effort 7 plus complete lossy alternative searches. */
+  /** Lossless defaults to 1. Efforts 1 and 3 skip the extra compression search for
+   * 16-bit integer channels. Efforts 5, 7 and 9 try exact residual multipliers,
+   * which can reduce file size at the cost of encoding time and temporary memory.
+   * In lossy mode, effort 9 adds a full search of alternatives to effort 7. */
   effort?: 1 | 3 | 5 | 7 | 9
   container?: boolean
   /** Select the minimum valid codestream level by default. Level 10 requires container output. */

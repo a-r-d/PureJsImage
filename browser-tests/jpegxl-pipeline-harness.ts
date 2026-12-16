@@ -13,6 +13,7 @@ export { establishedJpegXlCodec } from '../tests/helpers/jpegxl-established-enco
 export { verifyJpegXlFamilyContexts } from '../tests/helpers/jpegxl-family-contexts.ts'
 export {
   verifyFastLosslessChannels,
+  verifyLosslessMultipliers,
   verifyRepeatedLosslessColors,
 } from '../tests/helpers/jpegxl-fast-lossless.ts'
 export { verifyFlatPaletteGraphic } from '../tests/helpers/jpegxl-flat-palette.ts'

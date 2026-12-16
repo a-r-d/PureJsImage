@@ -340,6 +340,32 @@ independent alpha precision can be declared in 16-bit storage. Missing or
 incompatible semantics still fail validation. Float rows require a deliberate
 representable integer output conversion before lossless JXL encoding.
 
+## Choosing an effort for 16-bit lossless images
+
+Keep the default effort 1 when encoding speed matters. Efforts 1 and 3 skip
+the divisor scan and the extra encoding pass. Starting at effort 5, the
+unreleased encoder can spend more time and temporary memory to shrink
+`gray16`, `rgb16` and `rgba16` files. Try effort 5 first and compare the
+file size and encoding time on your own images.
+
+```ts
+const fast = await image.jpegxl({ mode: 'lossless' }).toUint8Array()
+const compact = await image.jpegxl({ mode: 'lossless', effort: 5 }).toUint8Array()
+console.log(fast.byteLength, compact.byteLength)
+```
+
+At efforts 5, 7 and 9, the encoder checks each channel in a group for a
+common factor. For example, 12-bit values stored in the upper bits of a
+16-bit word are multiples of 16. The encoder can divide prediction errors
+by 16 and record that multiplier once in the JPEG XL stream. A standard
+decoder restores every sample exactly. Expanding 8-bit values to 16 bits
+by multiplying by 257 can also benefit.
+
+One sample outside the pattern can rule out a factor for that channel in
+that group. The encoder keeps the extra candidate only if it saves bytes
+and fits the working memory limit. This comparison happens within the
+chosen effort. Increasing effort does not guarantee a smaller file.
+
 ## Lossless effort 7 and 9
 
 Lossless effort 7 and 9 train predictor trees, compare reversible color
