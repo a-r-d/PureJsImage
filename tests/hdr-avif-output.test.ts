@@ -1,15 +1,21 @@
 import { readFile } from 'node:fs/promises'
 
+import sharp from 'sharp'
 import { describe, expect, test } from 'vitest'
 
 import { avifCodec, inspectAvifBitstreams } from '../src/codecs/avif.ts'
 import { createEvidenceSession } from '../src/evidence.ts'
-import { normalizeGainMapMetadata, openGainMapImage, writeGainMapAvif } from '../src/hdr/index.ts'
+import {
+  assembleGainMapAvif,
+  normalizeGainMapMetadata,
+  openGainMapImage,
+  writeGainMapAvif,
+} from '../src/hdr/index.ts'
 import { resolveLimits } from '../src/limits.ts'
-import type { ImageSink } from '../src/sink.ts'
+import { type ImageSink, Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
 
-describe('constrained ISO gain-map AVIF output', () => {
+describe('ISO gain-map AVIF output', () => {
   test('reports bounded coded-item and container assembly evidence', async () => {
     const session = createEvidenceSession({ mode: 'summary' })
     const opened = await openGainMapImage(
@@ -32,7 +38,8 @@ describe('constrained ISO gain-map AVIF output', () => {
       await readFile('benchmark/corpus/files/hdr-surgery-synthetic-dual.jpg'),
     )
     const opened = await openGainMapImage(jpeg)
-    const avif = await opened.resize({ width: 64, height: 36, kernel: 'bilinear' }).avif()
+    const resized = opened.resize({ width: 64, height: 36, kernel: 'bilinear' })
+    const avif = await resized.avif()
     const inspection = await inspectAvifBitstreams(new MemorySource(avif))
     expect(inspection.primaryItemType).toBe('av01')
     for (const item of inspection.codedImages) expect(item.configurationMatchesSequence).toBe(true)
@@ -68,6 +75,11 @@ describe('constrained ISO gain-map AVIF output', () => {
     expect(rows).toBe(36)
 
     const generic = await openGainMapImage(avif)
+    // The AVIF decoder returns RGBA even when the gain map is scalar.
+    // Channel extraction must skip the opaque alpha byte on every pixel.
+    expect((await generic.previewTransformedComponents()).gainMap).toEqual(
+      (await resized.previewTransformedComponents()).gainMap,
+    )
     expect(generic.inspection()).toMatchObject({
       container: 'avif',
       metadata: {
@@ -122,6 +134,18 @@ describe('constrained ISO gain-map AVIF output', () => {
     }
     expect(rows).toBe(300)
     expect(maximum).toBeGreaterThan(sdrMaximum)
+    const resized = opened.resize({ width: 64, height: 48 })
+    const roundTrip = await openGainMapImage(await resized.avif())
+    expect(roundTrip.inspection().metadata).toMatchObject({
+      baseRendition: 'hdr',
+      baseColor: { transfer: { kind: 'pq' } },
+      alternateColor: { transfer: { kind: 'srgb' } },
+      exactIso: opened.inspection().metadata.exactIso,
+    })
+    expect(await roundTrip.previewTransformedComponents()).toEqual(
+      await resized.previewTransformedComponents(),
+    )
+    roundTrip.close()
     await expect(opened.jpeg()).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
     opened.close()
   })
@@ -170,13 +194,146 @@ describe('constrained ISO gain-map AVIF output', () => {
     )
   })
 
-  test('rejects RGB gain maps outside the first AVIF output subset', async () => {
+  test('preserves RGB gain-map samples and channel-specific metadata from JPEG', async () => {
     const jpeg = new Uint8Array(
       await readFile('benchmark/corpus/files/hdr-surgery-synthetic-rgb-progressive.jpg'),
     )
     const opened = await openGainMapImage(jpeg)
-    await expect(opened.avif()).rejects.toThrow(/one-channel gain map/u)
+    const resized = opened.resize({ width: 64, height: 36, kernel: 'bilinear' })
+    const encoded = await resized.avif()
+    const decoded = await openGainMapImage(encoded)
+    expect(decoded.inspection().metadata).toMatchObject({
+      channelCount: 3,
+      minimum: [-1, -0.5, 0],
+      gamma: [1, 1.25, 1.5],
+      maximum: [2, 2.5, 3],
+    })
+    expect(await decoded.previewTransformedComponents()).toEqual(
+      await resized.previewTransformedComponents(),
+    )
+    expect(await decoded.avif()).toEqual(encoded)
+    decoded.close()
     opened.close()
+  })
+
+  test('preserves straight Display P3 alpha and RGB gain through encoding, rendering and resize', async () => {
+    const source = await openGainMapImage(
+      new Uint8Array(
+        await readFile('benchmark/corpus/files/hdr-surgery-synthetic-rgb-progressive.jpg'),
+      ),
+    )
+    const original = source.inspection().metadata
+    source.close()
+    const size = { width: 32, height: 24 }
+    const metadata = normalizeGainMapMetadata({
+      ...original,
+      baseColor: { ...original.baseColor, primaries: 'display-p3', alpha: 'straight' },
+      alternateColor: { ...original.alternateColor, primaries: 'display-p3' },
+      baseDimensions: size,
+      gainMapDimensions: size,
+    })
+    const base = {
+      ...size,
+      channels: 4 as const,
+      data: Uint8Array.from({ length: 32 * 24 * 4 }, (_, i) =>
+        i % 4 === 3 ? (i >> 2) & 255 : (123 * i + (i % 7)) % 80,
+      ),
+    }
+    const gainMap = {
+      ...size,
+      channels: 3 as const,
+      data: Uint8Array.from({ length: 32 * 24 * 3 }, (_, i) => (37 * i + (i % 41)) & 255),
+    }
+    const rasters = { base, gainMap, metadata }
+    const avif = await assembleGainMapAvif(rasters)
+    const inspection = await inspectAvifBitstreams(new MemorySource(avif))
+    expect(inspection.alphaItemId).toBeDefined()
+    for (const item of inspection.codedImages) expect(item.configurationMatchesSequence).toBe(true)
+    expect(inspection.nclx).toMatchObject({
+      primaries: 12,
+      transferCharacteristics: 13,
+      matrixCoefficients: 0,
+    })
+    expect(inspection.gainMap?.alternateColor).toMatchObject({
+      primaries: 12,
+      transferCharacteristics: 8,
+    })
+    expect(Uint8Array.from(await sharp(avif).raw().toBuffer())).toEqual(base.data)
+    const opened = await openGainMapImage(avif)
+    expect(await opened.previewTransformedComponents()).toEqual({ base, gainMap })
+
+    // libavif 1.2.1 avifgainmaputil tonemap --headroom 1 and 3
+    // --cicp-output 12/8/6 -y 444 -q 100 -d 12, then Sharp raw RGBA8.
+    const samples = [0, 1, 2, 3, 7, 19, 64, 81, 128, 154, 191, 246, 255, 438, 492, 767]
+    for (const [displayBoost, expected] of [
+      [
+        2,
+        [
+          2, 6, 0, 0, 4, 17, 1, 1, 8, 14, 2, 2, 8, 1, 7, 3, 2, 8, 0, 7, 20, 5, 27, 19, 17, 1, 11,
+          64, 3, 14, 0, 81, 5, 19, 2, 128, 5, 16, 0, 154, 19, 3, 11, 191, 27, 9, 0, 246, 7, 25, 3,
+          255, 21, 1, 15, 182, 16, 4, 26, 236, 4, 13, 0, 255,
+        ],
+      ],
+      [
+        8,
+        [
+          0, 7, 0, 0, 5, 35, 14, 1, 19, 12, 5, 2, 8, 3, 28, 3, 1, 11, 2, 7, 19, 9, 79, 19, 37, 0,
+          19, 64, 3, 23, 8, 81, 7, 45, 18, 128, 11, 55, 0, 154, 48, 16, 16, 191, 44, 28, 6, 246, 12,
+          70, 24, 255, 49, 1, 27, 182, 16, 9, 78, 236, 6, 34, 10, 255,
+        ],
+      ],
+    ] as const) {
+      const pixels = new Uint8Array(base.data.length)
+      for await (const block of opened.render({ displayBoost })) {
+        expect(block.colorSemantics).toMatchObject({ primaries: 'display-p3', alpha: 'straight' })
+        pixels.set(
+          Uint8Array.from(block.data, (value) => Math.round(value * 255)),
+          block.y * block.stride,
+        )
+      }
+      expect(pixels.filter((_, i) => i % 4 === 3)).toEqual(base.data.filter((_, i) => i % 4 === 3))
+      const actual = samples.flatMap((i) => [...pixels.subarray(4 * i, 4 * i + 4)])
+      for (const [i, value] of expected.entries()) {
+        expect(Math.abs((actual[i] ?? -10) - value)).toBeLessThanOrEqual(i % 4 === 3 ? 0 : 1)
+      }
+    }
+
+    const transformed = opened.rotate(90).resize({ width: 12, height: 16, kernel: 'bilinear' })
+    const reopened = await openGainMapImage(await transformed.avif())
+    expect(await reopened.previewTransformedComponents()).toEqual(
+      await transformed.previewTransformedComponents(),
+    )
+    reopened.close()
+    opened.close()
+
+    await expect(
+      assembleGainMapAvif({
+        ...rasters,
+        metadata: { ...metadata, alternateColor: original.alternateColor },
+      }),
+    ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+    await expect(
+      assembleGainMapAvif({
+        ...rasters,
+        metadata: { ...metadata, baseColor: { ...metadata.baseColor, alpha: 'premultiplied' } },
+      }),
+    ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+    await expect(
+      assembleGainMapAvif({ ...rasters, gainMap: { ...gainMap, channels: 1 } }),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    await expect(
+      assembleGainMapAvif(rasters, { maxOutputBytes: avif.length - 1 }),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    await expect(
+      assembleGainMapAvif(rasters, {
+        maxMaterializedBytes: base.data.length + gainMap.data.length,
+      }),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    const sink = new Uint8ArraySink()
+    await writeGainMapAvif(sink, rasters, {
+      maxMaterializedBytes: base.data.length + gainMap.data.length + avif.length,
+    })
+    expect(sink.toUint8Array()).toEqual(avif)
   })
 
   test('closes a successful AVIF sink and aborts it after a partial write failure', async () => {

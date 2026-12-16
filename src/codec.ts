@@ -95,6 +95,7 @@ export interface DecoderCapabilities {
 }
 
 export interface DecodeRequest extends AbortOptions {
+  readonly runtime?: ImageRuntime
   readonly x?: number
   readonly y?: number
   readonly width?: number

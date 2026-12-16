@@ -1,9 +1,13 @@
 import { av1InverseQuantizationMatrix } from './av1-qmatrix.ts'
 import { av1AcQuantizers, av1DcQuantizers } from './av1-quant.ts'
 
-export const av1EncoderMatrixLevel = 2
+// A near-flat matrix retains fine detail. With four luma samples
+// per chroma sample, a finer chroma step reduces the color error
+// shared by each group. AV1 signals a signed seven-bit delta.
+export const av1EncoderMatrixLevel = (balanced: boolean): number => (balanced ? 14 : 2)
 export const partitionRateWeight = 0.16
-export const chromaQuantizerDelta = (q: number): number => -Math.round(q * 0.22)
+export const chromaQuantizerDelta = (q: number, balanced: boolean): number =>
+  -Math.min(64, Math.round(q * (balanced ? 0.5 : 0.22)))
 
 export type Av1SquareSize = 4 | 8 | 16 | 32
 
@@ -97,12 +101,13 @@ export class Av1ForwardTransform {
   readonly #dc: Uint16Array
   readonly #ac: Uint16Array
   readonly #chromaDelta: number
+  readonly #matrixLevel: number
   readonly #scales: Float64Array[][]
   readonly #identity = new Int32Array(256)
   cost = 0
   readonly coefficients = new Int32Array(1024)
 
-  constructor(quantizer: number, chromaShift: 0 | 1, bitDepth: 8 | 10 | 12 = 8) {
+  constructor(quantizer: number, chromaShift: 0 | 1, bitDepth: 8 | 10 | 12 = 8, balanced = false) {
     // AV1 has separate step tables. In particular the finest steps at
     // higher depths are smaller than a scaled eight-bit quantizer.
     const depthIndex = bitDepth === 8 ? 0 : bitDepth === 10 ? 1 : 2
@@ -113,7 +118,8 @@ export class Av1ForwardTransform {
         (size) => new Float64Array(size * size),
       ),
     )
-    this.#chromaDelta = chromaQuantizerDelta(quantizer)
+    this.#chromaDelta = chromaQuantizerDelta(quantizer, balanced)
+    this.#matrixLevel = av1EncoderMatrixLevel(balanced)
     this.setQuantizer(quantizer)
   }
 
@@ -127,7 +133,7 @@ export class Av1ForwardTransform {
       for (const size of [4, 8, 16, 32] as const) {
         const scales = this.#scales[plane]?.[29 - Math.clz32(size)]
         if (!scales) continue
-        const weights = av1InverseQuantizationMatrix(av1EncoderMatrixLevel, plane, size, size)
+        const weights = av1InverseQuantizationMatrix(this.#matrixLevel, plane, size, size)
         for (let y = 0; y < size; y++)
           for (let x = 0; x < size; x++) {
             const i = y * size + x

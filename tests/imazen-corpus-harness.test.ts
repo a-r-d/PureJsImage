@@ -16,6 +16,7 @@ import {
   type ImazenCorpusEntry,
   type ImazenFormat,
   type ImazenResultRecord,
+  imazenFormats,
   parseImazenBaseline,
   parseImazenCli,
   pngFeatureGroup,
@@ -123,6 +124,16 @@ describe('Imazen corpus isolation and classification', () => {
     })
   })
 
+  it('round trips the first frame of a real AVIF animation', async () => {
+    const root = fileURLToPath(new URL('../test-fixtures/avif/', import.meta.url))
+    const result = await runIsolatedFile(corpusEntry(root, 'compound-pan.avif', 'valid', 'avif'), {
+      timeoutMs: 5_000,
+      memoryMb: 128,
+      corpusRoot: root,
+    })
+    expect(result).toMatchObject({ actualOutcome: 'pass', lastCompletedStage: 'verify-output' })
+  })
+
   it('classifies a structured unsupported error without counting it as a pass', async () => {
     const root = await temporaryDirectory()
     const result = await runIsolatedFile(corpusEntry(root, 'unsupported', 'valid'), {
@@ -208,6 +219,9 @@ describe('Imazen corpus discovery and reports', () => {
   it('detects all formats, upstream categories, and feature groups', async () => {
     const root = await temporaryDirectory()
     await Promise.all([
+      mkdir(join(root, 'avif-conformance', 'edge-cases'), { recursive: true }),
+      mkdir(join(root, 'avif-conformance', 'invalid'), { recursive: true }),
+      mkdir(join(root, 'avif-conformance', 'valid'), { recursive: true }),
       mkdir(join(root, 'bmp-conformance', 'invalid'), { recursive: true }),
       mkdir(join(root, 'bmp-conformance', 'non-conformant'), { recursive: true }),
       mkdir(join(root, 'bmp-conformance', 'valid'), { recursive: true }),
@@ -234,6 +248,9 @@ describe('Imazen corpus discovery and reports', () => {
       writeFile(join(root, 'jpeg-conformance', 'crash-repro', 'zune-jpeg', 'repro.jpg'), ''),
       writeFile(join(root, 'pngsuite', 'f00n0g08.png'), ''),
       writeFile(join(root, 'pngsuite', 'xcsn0g01.png'), ''),
+      writeFile(join(root, 'avif-conformance', 'edge-cases', 'alpha_noispe.avif'), ''),
+      writeFile(join(root, 'avif-conformance', 'invalid', 'wrong_brand.avif'), ''),
+      writeFile(join(root, 'avif-conformance', 'valid', 'apple_multilayer.avif'), ''),
       writeFile(join(root, 'bmp-conformance', 'invalid', 'badwidth.bmp'), ''),
       writeFile(join(root, 'bmp-conformance', 'non-conformant', 'pal8rlecut.bmp'), ''),
       writeFile(join(root, 'bmp-conformance', 'valid', 'rgba16-4444.bmp'), ''),
@@ -261,6 +278,9 @@ describe('Imazen corpus discovery and reports', () => {
 
     const entries = await discoverImazenCorpus(root, 'all')
     expect(entries.map(({ format, corpusCategory }) => [format, corpusCategory])).toEqual([
+      ['avif', 'edge-cases/alpha'],
+      ['avif', 'invalid/general'],
+      ['avif', 'valid/spatial-layers'],
       ['bmp', 'invalid/general'],
       ['bmp', 'non-conformant/rle'],
       ['bmp', 'valid/rgba-bitfields'],
@@ -280,6 +300,11 @@ describe('Imazen corpus discovery and reports', () => {
       ['tiff', 'robustness/compression-lzw'],
       ['tiff', 'valid/tiled'],
       ['webp', 'valid/lossy-alpha'],
+    ])
+    expect((await discoverImazenCorpus(root, 'avif')).map((entry) => entry.expectation)).toEqual([
+      'flexible',
+      'invalid',
+      'valid',
     ])
     expect(pngFeatureGroup('basi6a16.png')).toBe('interlacing')
     expect(pngFeatureGroup('cdfn2c08.png')).toBe('physical-dimensions')
@@ -302,13 +327,15 @@ describe('Imazen corpus discovery and reports', () => {
 
   it('writes separate JSON and Markdown reports for every format', async () => {
     const root = await temporaryDirectory()
-    const reports = (['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic'] as const).map((format) =>
+    const reports = imazenFormats.map((format) =>
       buildImazenReport(format, [resultRecord(format, 'pass')], settings, environment),
     )
 
     await writeImazenReports(root, reports)
 
     expect((await readdir(root)).sort()).toEqual([
+      'imazen-avif-conformance.json',
+      'imazen-avif-conformance.md',
       'imazen-bmp-conformance.json',
       'imazen-bmp-conformance.md',
       'imazen-gif-conformance.json',
@@ -324,7 +351,7 @@ describe('Imazen corpus discovery and reports', () => {
       'imazen-webp-conformance.json',
       'imazen-webp-conformance.md',
     ])
-    for (const format of ['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic'] as const) {
+    for (const format of imazenFormats) {
       expect(
         JSON.parse(await readFile(join(root, `imazen-${format}-conformance.json`), 'utf8')),
       ).toMatchObject({ format })

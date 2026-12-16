@@ -841,6 +841,10 @@ export const executePipeline = async (
         ? {
             ...decoderRegion,
             ...abortOptions,
+            // Keep a single worker budget when the encoder can also run jobs.
+            ...(threads &&
+              codec.format === 'avif' &&
+              (raw || (output.format !== 'avif' && output.format !== 'png')) && { runtime }),
           }
         : {
             x: decoderRegion.x / scaleDenominator,

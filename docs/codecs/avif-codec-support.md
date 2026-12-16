@@ -280,10 +280,11 @@ byte. The full-size tolerance remains zero.
   a lower-resolution base layer with a frame-dimension override
 - [x] Decode dependent still layers in increasing spatial order up to the
   selected output. When no layer is selected, decode the highest shown layer.
-  Scaled references require error-resilient layers. Each inter layer must
-  have one tile. The decoder can reuse equal-size or lower-resolution references.
-- [ ] Scaled compound or overlapped motion, dependent grid or gain-map cells
-  and output of all intermediate layers in one request
+  Each dependent layer must have one tile. Equal-size and scaled references
+  can also occur in color and alpha grid cells. Scaled single-reference motion
+  supports sub-8x8 blocks and overlapped motion.
+- [ ] Scaled compound prediction, dependent gain-map cells and output of
+  all intermediate layers in one request
 - [x] Convert compatible PQ and HLG NCLX signaling directly to tone-mapped SDR
   RGBA unless a compatible SDR gain-map alternate is selected
 - [x] Rec.2020/PQ NCLX matrix 10 constant-luminance conversion
@@ -313,8 +314,8 @@ byte. The full-size tolerance remains zero.
   toward `maxAnimationPixels`. Keep up to eight reference slots per track.
 - [x] Check frame IDs and reference order hints on supported hidden, repeated
   and dependent pictures. Reject stale references.
-- [ ] Sequence changes between sync samples, super-resolution and film grain
-  on inter frames
+- [x] Decode new or referenced film-grain parameters on inter frames.
+- [ ] Sequence changes between sync samples and super-resolution on inter frames
 - [x] Match pinned dav1d and libaom motion samples, including direct seeks.
   Check encoded frame pixels, durations and repetition in Chromium WebCodecs.
 - [x] Display a previously decoded showable frame with `show_existing_frame`
@@ -327,8 +328,10 @@ byte. The full-size tolerance remains zero.
   and duration. The writer uses 32-bit sample offsets.
 - [x] Decode compound motion and skip blocks, including average and distance
   weighting, difference masks and wedge masks.
-- [ ] Nonidentity global motion, inter-intra blending, scaled motion blocks smaller
-  than 8x8, multi-tile inter frames, partial repeats and canvas composition
+- [x] Decode inter-intra predictions using DC, vertical, horizontal or smooth
+  modes, including wedge masks on eligible blocks from 8x8 through 32x32.
+- [ ] Nonidentity global motion, multi-tile inter frames, partial repeats
+  and canvas composition
 
 ## Encode
 
@@ -341,7 +344,9 @@ byte. The full-size tolerance remains zero.
 - [x] 8-bit Main Profile YUV 4:2:0
 - [x] Gray, RGB, and RGBA pipeline input. Nonopaque RGBA preserves alpha by default.
   An explicit solid background flattens RGBA to opaque color.
-- [x] BT.709 RGB-to-YUV conversion and deterministic 4:2:0 subsampling
+- [x] Convert 8-bit RGB and RGBA to lossy 8-bit 4:2:0 with the BT.601
+  matrix, sRGB transfer and BT.709 primaries. Use the BT.709 matrix for
+  ordinary 4:4:4 and high-depth SDR YUV output.
 - [x] Quality from 1 to 100 controls luma and chroma quantization
 - [x] Use reversible 4x4 transforms in both lossless modes
 - [x] In RGB lossless mode, compare DC, vertical and horizontal predictions
@@ -350,9 +355,10 @@ byte. The full-size tolerance remains zero.
 - [x] For a single tile, reject widths above 4,096 pixels, heights above
   65,536 pixels and padded areas above 4,096 by 2,304 pixels
 - [x] Deterministic valid output accepted by independent AVIF decoders
-- [x] Explicit constrained gain-map output with an opaque sRGB SDR base, one
-  independently coded one-channel map, one ISO tone-map item, `dimg`, `altr`,
-  mandatory `ispe`, exact rationals, and avifgainmaputil 1.3.0 validation
+- [x] Write ISO gain maps with one or three channels on an 8-bit SDR or HDR
+  base. Preserve straight alpha and exact ISO rationals. The base and alternate
+  rendition must use matching sRGB or Display P3 primaries. See
+  [AVIF gain-map output](../hdr-surgery.md#avif-output).
 - [x] Output-size, PSNR, SSIM, SSIMULACRA2 and Butteraugli comparisons against Sharp and jSquash
 - [ ] Further perceptual-quality benchmarks against rav1e and
   SVT-AV1
@@ -406,6 +412,13 @@ byte. The full-size tolerance remains zero.
   Some readers limit the number of items. Alpha adds a second grid. For example,
   Sharp accepted a 2049x3905 RGBA image with 512-pixel tiles and rejected its
   290-item version with 256-pixel tiles under the default libheif limit.
+- [x] With `threads` above 1, Node can decode an ordinary AVIF grid with at
+  least two columns and an output region of at least 8 million pixels. Up to
+  four jobs share the work. PNG and AVIF destinations reserve the jobs for
+  encoding. Gain maps and tone mapping use sequential decode.
+- [x] Node can encode exact alpha alongside color for RGBA stills of at least
+  2 million pixels. It starts one worker on the first nonopaque sample.
+  Smaller images, explicit alpha quality and solid backgrounds skip this path.
 - [ ] Multiple AV1 tiles in one encoded image item
 - [x] EXIF item and compatible RGB ICC profile writing when explicitly preserved
 - [x] Request `xmp: true` from `avifCodec.preservedMetadata()` and pass the
@@ -419,12 +432,15 @@ byte. The full-size tolerance remains zero.
 - [ ] In-place XMP editing
 - [x] Encode a sequence of independent key frames from an animated pipeline.
   Keep the first sample as the still preview and align the alpha track with color.
-- [x] For a lossless animation, set `keyFrameInterval` to 2 through 65535.
-  The default of 1 writes independent key frames. With `lossless: 'rgb'` or
-  `lossless: true`, predict from the preceding picture at the same position,
-  skip unchanged blocks and code exact residuals. Reuse a previous displayable
-  picture on a repeat. Color and alpha have aligned sync samples.
-- [ ] Lossy inter encoding, encoder motion search and animated grids
+- [x] Set `keyFrameInterval` to 2 through 65535 to reuse the preceding frame.
+  The default of 1 writes independent key frames. Color and alpha share sync
+  points. Both lossless modes skip unchanged blocks and code exact residuals.
+- [x] For lossy inter frames, search up to eight pixels along each axis in
+  8x8 blocks within a 64-row band. Use two-pixel steps for 4:2:0 and one
+  pixel for 4:4:4 and grayscale. Inter prediction uses reconstructed samples.
+  Frames in this mode skip post-filters. Alpha stays exact unless you set
+  `alpha` to a separate quality.
+- [ ] Animated grids
 
 ## Memory and execution contract
 
@@ -480,6 +496,15 @@ byte. The full-size tolerance remains zero.
   column. Parallel encoding stages one row and one input copy per extra worker.
   These input buffers must fit both 32 MiB and the remaining `maxDecodedBytes`.
   Each worker also needs its own JS runtime, encoder state and compressed output.
+- [x] For ordinary grid reads, limit concurrent decoder scratch and compressed
+  tile copies to the smaller of 64 MiB and `maxDecodedBytes`. Keep the active
+  tile strip and any requested output separately. A worker can fail over to
+  sequential decoding from the original input.
+- [x] Stage at most 16 MiB of exact alpha samples in shared memory for one
+  worker. Require five times the padded alpha size to fit `maxDecodedBytes`.
+  Keep these samples until the worker succeeds so failed jobs can replay.
+- [x] Add grain to a display copy of a predicted animation frame. Keep
+  reference planes free of grain even when a frame is displayed twice.
 - [x] Convert linear HDR pixels in groups of up to 16 rows. A transformed gain map
   still uses the renderer's separate materialization limit.
 - [x] Reuse released RGBA output bands without modifying unreleased blocks
@@ -490,7 +515,7 @@ byte. The full-size tolerance remains zero.
 - [x] With `lossless: 'rgb'`, color and optional alpha each use a 64-row band
   plus four preceding rows. With `lossless: true`, the encoder keeps at most
   72 luma rows and 36 rows per chroma plane. Lossy color uses a 64-row band.
-  All modes use at most 68 padded rows for exact alpha. Lossy alpha
+  Sequential encoding uses at most 68 padded rows for exact alpha. Lossy alpha
   uses a 64-row band plus a boundary row and block scratch. All modes check
   padded dimensions and retain compressed payloads for container writing.
 - [x] Measure the checksum-pinned 3840x2160 8x2-tile deblock-plus-CDEF fixture
@@ -573,6 +598,18 @@ byte. The full-size tolerance remains zero.
 - [x] Compare all three resolutions of Chromium's progressive tiger image with
   libaom and dav1d. Verify the selected middle and final layers through the public API.
 - [x] Match compound skip, wedge, distance and motion fixtures against both decoders.
+- [x] Predict chroma from full luma transforms at the right and bottom edges.
+  Check clipped blocks against dav1d and libaom at all three bit depths.
+  Require scalar and SIMD kernels to finish the eligible 8-bit tile.
+- [x] Test inter-intra blending, motion search, grain on displayed frames and
+  random access. Check RGB gain and straight alpha with Sharp and libavif.
+- [x] Run the optional Imazen AVIF corpus with `npm run corpus:imazen --`
+  `--corpus ../codec-corpus --format avif --output benchmark/.tmp/imazen-avif`.
+  Check metadata, PNG output and reopening in isolated processes.
+- [x] Compare both efforts with ImageScript on seven 4:2:0 photos. After
+  `npm run build`, run `node benchmark/avif/compare-imagescript.ts encode 72`
+  for size and quality or replace `encode 72` with `decode 3` for cold and
+  warm timings, peak RSS and exact pixel checks.
   Compare seeks with sequential playback. Check changed and repeated animation
   frames against independent encoding and verify both color and alpha tracks.
 - [x] Compare Rec. 2020 PQ and HLG native planes with libaom and dav1d. Verify

@@ -1,6 +1,6 @@
 import { invalidInput } from '../errors.ts'
 import type { Av1MotionField } from './av1-inter.ts'
-import type { Av1AnimationReference } from './av1-intra.ts'
+import type { Av1AnimationReference, Av1DecodedFrame } from './av1-intra.ts'
 import type { Av1FilterPlane } from './av1-post-filter.ts'
 
 // AV1 "Block inter prediction process", Subpel_Filters[6][16][8].
@@ -363,6 +363,80 @@ export const predictAv1WarpPlane = (
   }
 }
 
+// Both sub-8x8 chroma and overlap strips reuse the neighbor's first
+// motion vector and interpolation filters. Its reference may have a
+// different resolution than the current block's reference.
+export const predictAv1Neighbor = (
+  dest: Av1FilterPlane,
+  plane: number,
+  frame: Av1DecodedFrame,
+  frameWidth: number,
+  frameHeight: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  motionX: number,
+  motionY: number,
+  shiftX: number,
+  shiftY: number,
+  info: number,
+  bitDepth: number,
+  local = false,
+): void => {
+  const src = plane === 0 ? frame.y : plane === 1 ? frame.u : frame.v
+  const stride = plane ? frame.chromaStride : frame.yStride
+  const width = plane ? frame.chromaWidth : frame.width
+  const height = plane ? frame.chromaHeight : frame.height
+  const filterX = (info >> 12) & 3,
+    filterY = (info >> 10) & 3
+  if (frame.width !== frameWidth || frame.height !== frameHeight) {
+    predictAv1ScaledPlane(
+      dest,
+      src,
+      stride,
+      width,
+      height,
+      x,
+      y,
+      w,
+      h,
+      motionX,
+      motionY,
+      shiftX,
+      shiftY,
+      filterX,
+      filterY,
+      bitDepth,
+      frame.width,
+      frame.height,
+      frameWidth,
+      frameHeight,
+      local,
+    )
+  } else {
+    predictAv1InterPlane(
+      dest,
+      src,
+      stride,
+      width,
+      height,
+      x,
+      y,
+      w,
+      h,
+      motionX,
+      motionY,
+      shiftX,
+      shiftY,
+      filterX,
+      filterY,
+      bitDepth,
+      local,
+    )
+  }
+}
+
 // AV1 7.11.3.9. Each neighbor contributes at most a 64x32 or 32x64
 // strip. The two passes share the same synchronous prediction scratch.
 const overlapData = new Uint16Array(64 * 32)
@@ -392,6 +466,8 @@ export const blendAv1Overlap = (
   shiftX: number,
   shiftY: number,
   bitDepth: number,
+  frameWidth: number,
+  frameHeight: number,
 ): void => {
   const cx = (x << shiftX) >> 3
   const cy = (y << shiftY) >> 3
@@ -426,12 +502,12 @@ export const blendAv1Overlap = (
       if (!frame) throw invalidInput('Missing AV1 overlap reference')
       const width = above ? Math.min(w, step >> shiftX) : depth
       const height = above ? depth : Math.min(h, step >> shiftY)
-      predictAv1InterPlane(
+      predictAv1Neighbor(
         scratch,
-        plane === 0 ? frame.y : plane === 1 ? frame.u : frame.v,
-        plane ? frame.chromaStride : frame.yStride,
-        plane ? frame.chromaWidth : frame.width,
-        plane ? frame.chromaHeight : frame.height,
+        plane,
+        frame,
+        frameWidth,
+        frameHeight,
         px,
         py,
         width,
@@ -440,8 +516,7 @@ export const blendAv1Overlap = (
         motion.y[index] ?? 0,
         shiftX,
         shiftY,
-        (info >> 12) & 3,
-        (info >> 10) & 3,
+        info,
         bitDepth,
         true,
       )
@@ -495,6 +570,7 @@ export const predictAv1ScaledPlane = (
   referenceHeight: number,
   frameWidth: number,
   frameHeight: number,
+  local = false,
 ): void => {
   validateBlock(dest, reference, stride, width, height, x, y, w, h)
   const scaleX = Math.round((referenceWidth * 16384) / frameWidth)
@@ -503,8 +579,10 @@ export const predictAv1ScaledPlane = (
   const startY = scaledStart(y, motionY, shiftY, scaleY)
   const stepX = (scaleX + 8) >> 4
   const stepY = (scaleY + 8) >> 4
-  const columns = Math.min(w, dest.width - x)
-  const rows = Math.min(h, dest.height - y)
+  const dx = local ? 0 : x,
+    dy = local ? 0 : y
+  const columns = Math.min(w, dest.width - dx)
+  const rows = Math.min(h, dest.height - dy)
   const roundX = bitDepth === 12 ? 4 : 2
   const roundY = 12 - roundX
   const biasX = 1 << (roundX - 1)
@@ -536,7 +614,7 @@ export const predictAv1ScaledPlane = (
         horizontal[slot + col] = sum >> roundX
       }
     }
-    const out = (y + row) * dest.stride + x
+    const out = (dy + row) * dest.stride + dx
     for (let col = 0; col < columns; col++) {
       let sum = biasY
       for (let tap = 0; tap < 8; tap++) {
@@ -544,6 +622,55 @@ export const predictAv1ScaledPlane = (
         sum += sample * (filters[fy + tap] ?? 0)
       }
       dest.data[out + col] = Math.max(0, Math.min(maxSample, sum >> roundY))
+    }
+  }
+}
+
+// AV1 intra mode variant mask. A block is at most 32 samples wide or
+// high, so only every fourth entry of Ii_Weights_1d can be used.
+const interIntraWeights = Uint8Array.from([
+  60, 52, 45, 39, 34, 30, 26, 22, 19, 17, 15, 13, 11, 10, 8, 7, 6, 6, 5, 4, 4, 3, 3, 2, 2, 2, 2, 1,
+  1, 1, 1, 1,
+])
+
+// Inter prediction is already rounded and clipped. Wedges use the same
+// subsampled luma mask as compound motion. Directional masks are generated
+// at the current plane's own resolution.
+export const blendAv1InterIntra = (
+  plane: Av1FilterPlane,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  shiftX: number,
+  shiftY: number,
+  mode: number,
+  inter: Uint16Array,
+  wedge: Uint8Array | undefined,
+): void => {
+  const step = 32 / Math.max(width, height)
+  const rows = Math.min(height, plane.height - y)
+  const columns = Math.min(width, plane.width - x)
+  for (let r = 0; r < rows; r++) {
+    const start = (y + r) * plane.stride + x
+    for (let c = 0; c < columns; c++) {
+      let weight = 32
+      if (wedge) {
+        const pos = (r << shiftY) * 128 + (c << shiftX)
+        weight = wedge[pos] ?? 0
+        if (shiftX) {
+          weight += wedge[pos + 1] ?? 0
+          weight = shiftY
+            ? (weight + (wedge[pos + 128] ?? 0) + (wedge[pos + 129] ?? 0) + 2) >> 2
+            : (weight + 1) >> 1
+        }
+      } else if (mode !== 0) {
+        const distance = mode === 1 ? r : mode === 2 ? c : Math.min(r, c)
+        weight = interIntraWeights[distance * step] ?? 0
+      }
+      const predicted = inter[r * width + c] ?? 0
+      const intra = plane.data[start + c] ?? 0
+      plane.data[start + c] = (weight * intra + (64 - weight) * predicted + 32) >> 6
     }
   }
 }

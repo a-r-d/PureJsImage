@@ -1,4 +1,4 @@
-import { throwIfAborted } from '../abort.ts'
+import { throwIfAborted, waitForPromise } from '../abort.ts'
 import type {
   DecodeRequest,
   DecoderOptions,
@@ -10,6 +10,7 @@ import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { gainMapHeadroomWeight } from '../gain-map-math.ts'
 import { type ImageLimits, validateAnimationPixels, validateImageDimensions } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
+import type { AvifDecodeWorker } from '../runtime.ts'
 import type { ImageSource } from '../source.ts'
 import {
   type Av1Obu,
@@ -17,6 +18,7 @@ import {
   av1ObuType,
   obuBelongsToOperatingPoint,
 } from './av1.ts'
+import { applyAv1FilmGrain } from './av1-film-grain.ts'
 import {
   type Av1Frame,
   type Av1FrameHeader,
@@ -24,12 +26,14 @@ import {
   parseAv1AnimationFrame,
   parseAv1FrameObus,
 } from './av1-frame.ts'
+import { av1MotionBytesPerCell, av1MotionWorkingBytes } from './av1-inter.ts'
 import {
   type Av1AnimationReference,
   type Av1DecodedFrame,
   type Av1DeferredRestoration,
   type Av1EarlyFilter,
   type Av1TileBands,
+  av1AnimationContextBytes,
   av1ToRgbaRegion,
   decodeAv1FilteredRows,
   decodeRestrictedAv1Intra,
@@ -528,6 +532,18 @@ const validateLayerIndexing = (
   units: readonly Av1FrameUnit[],
 ): void => {
   if (!coded.layerSizes) return
+  // Early layered AVIFs wrote cumulative end offsets instead of lengths.
+  // Accept that layout only if every internal boundary is exactly between
+  // two complete frame OBUs. Neither interpretation changes the OBU ranges.
+  if (
+    coded.layerSizes.length + 1 === units.length &&
+    coded.layerSizes.every((offset, index) => {
+      const last = units[index]?.obus.at(-1)
+      const next = units[index + 1]?.obus[0]
+      return last && last.offset + last.totalBytes === offset && next?.offset === offset
+    })
+  )
+    return
   const boundaries: number[] = []
   let end = 0
   for (const size of coded.layerSizes) {
@@ -634,14 +650,14 @@ const parseStillFrame = (coded: AvifCodedImageInspection, limits: ImageLimits): 
   throw invalidInput('Missing selected AVIF spatial layer')
 }
 
-// Consumers such as grid cells and gain maps decode a single independent image.
+// Gain-map cells and acceleration hooks decode one independent image.
 export const parseCodedImageFrame = (
   coded: AvifCodedImageInspection,
   limits: ImageLimits,
 ): Av1Frame => {
   const frame = parseStillFrame(coded, limits)
   if (frame.lowerLayers)
-    throw unsupportedOperation('Dependent AVIF spatial layers require a standalone still image')
+    throw unsupportedOperation('This AVIF operation requires independent spatial layers')
   return frame
 }
 
@@ -655,7 +671,16 @@ const decodeStillFrame = (
     const slots: (Av1AnimationReference | undefined)[] = []
     for (const lower of frame.lowerLayers)
       decodeAvifReference(coded.sequence, lower, slots, occupied, 0)
-    return decodeAvifReference(coded.sequence, frame, slots, occupied, outputBytesPerPixel).decoded
+    const { decoded } = decodeAvifReference(
+      coded.sequence,
+      frame,
+      slots,
+      occupied,
+      outputBytesPerPixel,
+    )
+    // The selected layer is the last display and its slots will not be reused.
+    if (frame.header.filmGrain) applyAv1FilmGrain(coded.sequence, decoded, frame.header.filmGrain)
+    return decoded
   }
   validateAvifWorkingBytes(
     occupied + estimateRestrictedAv1WorkingBytes(coded.sequence, frame, false, outputBytesPerPixel),
@@ -664,7 +689,7 @@ const decodeStillFrame = (
 }
 
 const decodeCodedImage = (coded: AvifCodedImageInspection, limits: ImageLimits): Av1DecodedFrame =>
-  decodeRestrictedAv1Intra(coded.sequence, parseCodedImageFrame(coded, limits))
+  decodeStillFrame(coded, parseStillFrame(coded, limits), 0, 0)
 
 class AvifRowDecoder implements ImageDecoder {
   readonly width: number
@@ -1230,7 +1255,7 @@ type PrepareAvifGrid = (
 
 // Only the reconstructed planes of each completed cell survive to the next
 // decode. Round up to the AV1 reconstruction alignment, including for superres.
-const gridCellBytes = ({ width, height, sequence }: AvifCodedImageInspection): number => {
+const gridCellBytes = (sequence: Av1SequenceHeader, width: number, height: number): number => {
   const luma = Math.ceil(width / 8) * Math.ceil(height / 8) * 64
   const chroma = sequence.chromaSubsampling
   const samples = sequence.monochrome ? 1 : chroma === '444' ? 3 : chroma === '422' ? 2 : 1.5
@@ -1309,6 +1334,7 @@ class AvifGridDecoder implements ImageDecoder {
     progressive: false,
   })
   readonly estimatedWorkingBytes: number
+  readonly workerBytes: number
   readonly #alphaTiles: readonly (AvifCodedImageInspection | undefined)[]
   readonly #color: NclxColor | undefined
   readonly #displayRegion: PixelRegion
@@ -1331,11 +1357,43 @@ class AvifGridDecoder implements ImageDecoder {
     let payloadBytes = 0
     for (const image of source.codedImages) payloadBytes += image.payloadBytes
     let maximumWorkingBytes = 0
+    let colorBytes = 0
+    let alphaBytes = 0
+    let independent = true
     const includeCell = (retained: number, cell: AvifCodedImageInspection) => {
-      const frame = parseCodedImageFrame(cell, limits)
-      const bytes = estimateRestrictedAv1WorkingBytes(cell.sequence, frame)
+      const frame = parseStillFrame(cell, limits)
+      const { sequence } = cell
+      let bytes = estimateRestrictedAv1WorkingBytes(sequence, frame)
+      if (frame.lowerLayers) {
+        independent = false
+        // A cell can retain up to three lower spatial layers. Include the
+        // previous layers' planes, CDFs and temporal motion vectors until
+        // the selected frame has been reconstructed.
+        let references = 0
+        for (const layer of frame.lowerLayers) {
+          const { header } = layer
+          maximumWorkingBytes = Math.max(
+            maximumWorkingBytes,
+            retained +
+              references +
+              av1MotionWorkingBytes(header) +
+              estimateRestrictedAv1WorkingBytes(sequence, layer, false, 0),
+          )
+          references +=
+            gridCellBytes(sequence, header.upscaledWidth, header.frameHeight) +
+            av1AnimationContextBytes
+          if (header.inter)
+            references +=
+              Math.ceil(header.frameWidth / 8) *
+              Math.ceil(header.frameHeight / 8) *
+              av1MotionBytesPerCell
+        }
+        bytes += references + av1MotionWorkingBytes(frame.header)
+      }
+      if (cell.role === 'alpha') alphaBytes = Math.max(alphaBytes, bytes + cell.payloadBytes)
+      else colorBytes = Math.max(colorBytes, bytes + cell.payloadBytes)
       maximumWorkingBytes = Math.max(maximumWorkingBytes, retained + bytes)
-      return retained + gridCellBytes(cell)
+      return retained + gridCellBytes(sequence, cell.width, cell.height)
     }
     for (let row = 0; row < grid.rows; row += 1) {
       let workingBytes =
@@ -1353,6 +1411,7 @@ class AvifGridDecoder implements ImageDecoder {
     }
     validateAvifWorkingBytes(maximumWorkingBytes)
     this.estimatedWorkingBytes = maximumWorkingBytes
+    this.workerBytes = independent ? colorBytes + alphaBytes : 0
     this.#alphaTiles = alphaTiles
     this.width = source.displayRegion.width
     this.height = source.displayRegion.height
@@ -1368,6 +1427,7 @@ class AvifGridDecoder implements ImageDecoder {
   }
 
   prepareGrid(prepare: PrepareAvifGrid) {
+    if (!this.workerBytes) return undefined
     return prepare(
       {
         grid: this.#grid,
@@ -1387,6 +1447,7 @@ class AvifGridDecoder implements ImageDecoder {
     shared?: ReturnType<typeof createGridStrips>,
     columnOffset = 0,
     rowOffset = 0,
+    workers?: readonly AvifDecodeWorker[],
   ): AsyncGenerator<PixelBlock> {
     const crop = decodeRegion(this.width, this.height, request)
     const first = this.#tiles[0]
@@ -1419,13 +1480,43 @@ class AvifGridDecoder implements ImageDecoder {
     for (let tileRow = firstRow; tileRow <= lastRow; tileRow += 1) {
       const decodedTiles: Av1DecodedFrame[] = []
       const decodedAlphaTiles: (Av1DecodedFrame | undefined)[] = []
+      let pending: Promise<readonly Av1DecodedFrame[] | undefined>[] | undefined
       for (let column = firstColumn; column <= lastColumn; column += 1) {
         throwIfAborted(request.signal)
-        const coded = this.#tiles[tileRow * this.#grid.columns + column]
+        const index = tileRow * this.#grid.columns + column
+        const coded = this.#tiles[index]
         if (!coded) throw invalidInput('AVIF grid tile layout is incomplete')
-        decodedTiles.push(decodeCodedImage(coded, this.#limits))
-        const alphaCoded = this.#alphaTiles[tileRow * this.#grid.columns + column]
-        decodedAlphaTiles.push(alphaCoded ? decodeCodedImage(alphaCoded, this.#limits) : undefined)
+        const alphaCoded = this.#alphaTiles[index]
+        let decoded: readonly Av1DecodedFrame[] | undefined
+        if (workers?.length) {
+          // The caller decodes the first column of each batch while the workers
+          // reconstruct the next columns. Keep both color and alpha in order.
+          if (!pending?.length) {
+            pending = []
+            for (const worker of workers) {
+              const next = index + pending.length + 1
+              const color = this.#tiles[next]
+              if (!color || next > index + lastColumn - column) break
+              const alpha = this.#alphaTiles[next]
+              const cells = [
+                { sequence: color.sequence, frame: parseCodedImageFrame(color, this.#limits) },
+              ]
+              if (alpha)
+                cells.push({
+                  sequence: alpha.sequence,
+                  frame: parseCodedImageFrame(alpha, this.#limits),
+                })
+              pending.push(worker.decode(cells).catch(() => undefined))
+            }
+          } else {
+            const result = pending.shift()
+            if (result) decoded = await waitForPromise(result, request.signal)
+          }
+        }
+        decodedTiles.push(decoded?.[0] ?? decodeCodedImage(coded, this.#limits))
+        decodedAlphaTiles.push(
+          alphaCoded ? (decoded?.[1] ?? decodeCodedImage(alphaCoded, this.#limits)) : undefined,
+        )
       }
       const rowStart = Math.max(sourceY, tileRow * this.#tileHeight)
       const rowEnd = Math.min(sourceBottom, (tileRow + 1) * this.#tileHeight)
@@ -2619,68 +2710,115 @@ const createGridRegionDecoder = (
       const firstColumn = Math.floor(x / tileWidth)
       const columns = Math.ceil((x + region.width) / tileWidth) - firstColumn
       const bottom = y + region.height
-      for (let row = Math.floor(y / tileHeight); row * tileHeight < bottom; row++) {
-        const start = row * grid.columns + firstColumn
-        const itemIds = info.colorItemIds.slice(start, start + columns)
-        const ids = new Set(itemIds)
-        const alphaAssociations: AvifAlphaAssociation[] = []
-        for (let index = start; index < start + columns; index++) {
-          const alpha = alphaTiles[index]
-          const color = tiles[index]
-          const left = (index - start + firstColumn) * tileWidth
-          if (
-            alpha &&
-            color &&
-            left + tileWidth > crop.x &&
-            left < crop.x + crop.width &&
-            row * tileHeight < crop.y + crop.height &&
-            (row + 1) * tileHeight > crop.y
-          ) {
-            ids.add(alpha.itemId)
-            alphaAssociations.push({ colorItemId: color.itemId, alphaItemId: alpha.itemId })
+      const { threads } = options
+      const { runtime } = request
+      const parallel =
+        threads &&
+        threads > 1 &&
+        Number.isSafeInteger(threads) &&
+        !toneMap &&
+        columns > 1 &&
+        region.width * region.height >= 8_000_000
+          ? threads
+          : 0
+      let workers: AvifDecodeWorker[] | undefined
+      try {
+        for (let row = Math.floor(y / tileHeight); row * tileHeight < bottom; row++) {
+          const start = row * grid.columns + firstColumn
+          const itemIds = info.colorItemIds.slice(start, start + columns)
+          const ids = new Set(itemIds)
+          const alphaAssociations: AvifAlphaAssociation[] = []
+          for (let index = start; index < start + columns; index++) {
+            const alpha = alphaTiles[index]
+            const color = tiles[index]
+            const left = (index - start + firstColumn) * tileWidth
+            if (
+              alpha &&
+              color &&
+              left + tileWidth > crop.x &&
+              left < crop.x + crop.width &&
+              row * tileHeight < crop.y + crop.height &&
+              (row + 1) * tileHeight > crop.y
+            ) {
+              ids.add(alpha.itemId)
+              alphaAssociations.push({ colorItemId: color.itemId, alphaItemId: alpha.itemId })
+            }
+          }
+          const inspection = await readAvifItems(source, meta, { info, items }, ids, signal)
+          throwIfAborted(signal)
+          validateSdrPixelDecode(inspection)
+          for (const cell of inspection.codedImages) {
+            if (
+              strips &&
+              cell.role === 'color' &&
+              (cell.sequence.chromaSubsampling !== first.configuration.chromaSubsampling ||
+                cell.sequence.bitDepth !== first.configuration.bitDepth)
+            )
+              throw invalidInput('AVIF grid cells must use matching pixel formats')
+            if (items.get(cell.itemId)?.configuration.bitDepth !== cell.sequence.bitDepth)
+              throw invalidInput('AVIF grid item bit depth does not match its AV1 sequence')
+          }
+          const top = Math.max(y, row * tileHeight)
+          const rowHeight = Math.min(bottom, (row + 1) * tileHeight) - top
+          const part = new AvifGridDecoder(
+            {
+              grid: { columns, rows: 1, width: columns * tileWidth, height: tileHeight },
+              itemIds,
+              alphaAssociations,
+              codedImages: inspection.codedImages,
+              displayRegion: {
+                x: x - firstColumn * tileWidth,
+                y: top - row * tileHeight,
+                width: region.width,
+                height: rowHeight,
+              },
+              mirroring: info.mirroring,
+              rotation: info.rotation,
+              color: info.nclx,
+              premultipliedAlpha: info.premultipliedAlpha,
+              pixelFormat,
+              ...(toneMap ? { toneMap } : {}),
+            },
+            limits,
+          )
+          validateToneMapBytes(part.estimatedWorkingBytes, toneMap)
+          let active: AvifDecodeWorker[] | undefined
+          if (parallel && part.workerBytes > 0 && runtime?.createAvifDecodeWorker) {
+            const available = Math.min(MAX_BOUNDED_AVIF_WORKING_BYTES, limits.maxDecodedBytes)
+            const count = Math.min(
+              parallel - 1,
+              columns - 1,
+              3,
+              Math.floor((available - part.estimatedWorkingBytes) / part.workerBytes),
+            )
+            if (count > 0) {
+              if (!workers) {
+                workers = []
+                try {
+                  while (workers.length < count) {
+                    const worker = await runtime.createAvifDecodeWorker()
+                    if (!worker) break
+                    workers.push(worker)
+                  }
+                } catch {
+                  // Keep any workers that did start, otherwise decode locally.
+                }
+              }
+              active = workers.slice(0, count)
+            }
+          }
+          for await (const block of part.decode(
+            signal ? { signal } : {},
+            strips,
+            firstColumn,
+            row,
+            active,
+          )) {
+            yield strips ? block : { ...block, y: top - y + block.y }
           }
         }
-        const inspection = await readAvifItems(source, meta, { info, items }, ids, signal)
-        throwIfAborted(signal)
-        validateSdrPixelDecode(inspection)
-        for (const cell of inspection.codedImages) {
-          if (
-            strips &&
-            cell.role === 'color' &&
-            (cell.sequence.chromaSubsampling !== first.configuration.chromaSubsampling ||
-              cell.sequence.bitDepth !== first.configuration.bitDepth)
-          )
-            throw invalidInput('AVIF grid cells must use matching pixel formats')
-          if (items.get(cell.itemId)?.configuration.bitDepth !== cell.sequence.bitDepth)
-            throw invalidInput('AVIF grid item bit depth does not match its AV1 sequence')
-        }
-        const top = Math.max(y, row * tileHeight)
-        const rowHeight = Math.min(bottom, (row + 1) * tileHeight) - top
-        const part = new AvifGridDecoder(
-          {
-            grid: { columns, rows: 1, width: columns * tileWidth, height: tileHeight },
-            itemIds,
-            alphaAssociations,
-            codedImages: inspection.codedImages,
-            displayRegion: {
-              x: x - firstColumn * tileWidth,
-              y: top - row * tileHeight,
-              width: region.width,
-              height: rowHeight,
-            },
-            mirroring: info.mirroring,
-            rotation: info.rotation,
-            color: info.nclx,
-            premultipliedAlpha: info.premultipliedAlpha,
-            pixelFormat,
-            ...(toneMap ? { toneMap } : {}),
-          },
-          limits,
-        )
-        validateToneMapBytes(part.estimatedWorkingBytes, toneMap)
-        for await (const block of part.decode(signal ? { signal } : {}, strips, firstColumn, row)) {
-          yield strips ? block : { ...block, y: top - y + block.y }
-        }
+      } finally {
+        if (workers) await Promise.all(workers.map((worker) => worker.close()))
       }
     },
   }

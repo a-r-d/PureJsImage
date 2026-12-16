@@ -1,12 +1,60 @@
 import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
+import { av1ToRgbaRegion } from '../src/codecs/av1-intra.ts'
 import { inspectAvifBitstreams } from '../src/codecs/avif.ts'
 import { createAvifEncoder } from '../src/codecs/avif-encode.ts'
 import { resolveLimits } from '../src/limits.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
 import { Image } from './image-library.ts'
+
+it('rounds unscaled 4:4:4 like the general converter in a strided RGBA band', async () => {
+  const file = await readFile(
+    'benchmark/corpus/files/avif/filter-free-lossy-10bpc-yuv444-32x24.avif',
+  )
+  const { codedImages } = await inspectAvifBitstreams(new MemorySource(file))
+  const sequence = codedImages[0]?.sequence
+  if (!sequence) throw new Error('Missing AV1 sequence')
+  const region = { x: 1, y: 3, width: 15, height: 7 }
+  const stride = region.width * 4 + 9
+  for (const bitDepth of [8, 10, 12] as const) {
+    const plane = (seed: number, scale: number) => {
+      const data = bitDepth === 8 ? new Uint8Array(1024) : new Uint16Array(1024)
+      for (let i = 0; i < data.length; i++) {
+        const x = Math.floor(((i % 32) - region.x) / scale)
+        const y = Math.floor((Math.floor(i / 32) - region.y) / scale)
+        data[i] = (seed * (123 + x * 19 + y * 103)) & ((1 << bitDepth) - 1)
+      }
+      return data
+    }
+    for (const fullRange of [false, true]) {
+      const convert = (scale: 1 | 2) => {
+        const header = { ...sequence, bitDepth, fullRange, matrixCoefficients: 1 }
+        const frame = {
+          width: 32,
+          height: 32,
+          chromaWidth: 32,
+          chromaHeight: 32,
+          yStride: 32,
+          chromaStride: 32,
+          y: plane(41, scale),
+          u: plane(11, scale),
+          v: plane(7, scale),
+        }
+        const data = new Uint8Array(stride * region.height + 1).fill(193).subarray(1)
+        return av1ToRgbaRegion(header, frame, region, header, scale, undefined, {
+          data,
+          offset: 3,
+          stride,
+        })
+      }
+      // Replicating every sample into a 2x2 block leaves its average unchanged.
+      expect(convert(1)).toEqual(convert(2))
+    }
+  }
+})
 
 const pixels = (width: number, height: number, opaqueRows: number) => {
   const data = new Uint8Array(width * height * 4)
@@ -103,7 +151,7 @@ it('validates chroma choices at the pipeline and standalone encoder boundaries',
 })
 
 it.each([
-  [false, '52bca39debdbe309ed3a0dfac084caa340ba23c688910762d4eb337ef80609db'],
+  [false, 'f5cf18959f7b50f046affb41b730b9d428fe9da4c6150c4614d6a86f45727603'],
   [true, 'fe15d450f27655221cbb23d394d80ccdf5748d2d2cce5e28558d8fc4a78ba4a7'],
 ] as const)(
   'keeps exact alpha deterministic across band reuse with lossless=%s',

@@ -478,9 +478,20 @@ const parseFilmGrainPoints = (
 const parseFilmGrain = (
   reader: Av1BitReader,
   sequence: Av1SequenceHeader,
+  inter: Av1InterHeader | undefined,
+  references: Av1ReferenceHeaders | undefined,
 ): Av1FilmGrainParams | undefined => {
   if (!sequence.filmGrainParamsPresent || reader.readBit() === 0) return undefined
   const seed = reader.readBits(16)
+  if (inter && reader.readBit() === 0) {
+    // film_grain_params_ref_idx indexes a slot, not the seven-entry reference list.
+    const slot = reader.readBits(3)
+    const saved = references?.[slot]?.filmGrain
+    if (!saved || !inter.refFrameIdx.includes(slot)) {
+      throw invalidInput('AV1 film-grain parameters refer to an unavailable reference')
+    }
+    return { ...saved, seed }
+  }
   const yPoints = parseFilmGrainPoints(reader, reader.readBits(4), 14, 'luma')
   const chromaScalingFromLuma = !sequence.monochrome && reader.readBit() === 1
   let cbPoints: readonly Av1FilmGrainPoint[] = []
@@ -767,15 +778,13 @@ export const parseAv1Frame = (
   let isMotionModeSwitchable = false
   let useRefFrameMvs = false
   if (refs) {
-    if (sequence.filmGrainParamsPresent || frameWidth !== upscaledWidth) {
-      throw unsupportedOperation('AV1 inter film grain and super-resolution are not supported')
+    if (frameWidth !== upscaledWidth) {
+      throw unsupportedOperation('AV1 inter super-resolution is not supported')
     }
     for (const reference of refs.headers) {
       if (reference.upscaledWidth === frameWidth && reference.frameHeight === frameHeight) continue
-      if (!layer.spatialId || !errorResilient)
-        throw unsupportedOperation(
-          'AV1 scaled inter references require an error-resilient spatial layer',
-        )
+      if (!layer.spatialId)
+        throw unsupportedOperation('AV1 scaled inter references require a spatial layer')
       if (
         reference.upscaledWidth > 2 * frameWidth ||
         reference.frameHeight > 2 * frameHeight ||
@@ -872,7 +881,8 @@ export const parseAv1Frame = (
   if (isInter && reader.readBits(7) !== 0) {
     throw unsupportedOperation('AV1 non-identity global motion is not supported')
   }
-  const filmGrain = showFrame || showableFrame ? parseFilmGrain(reader, sequence) : undefined
+  const filmGrain =
+    showFrame || showableFrame ? parseFilmGrain(reader, sequence, inter, references) : undefined
   if (tileGroups === undefined) reader.alignToByte()
   else reader.readTrailingBits()
   const headerBytes = reader.bytePosition

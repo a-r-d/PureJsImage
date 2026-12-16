@@ -132,8 +132,11 @@ type OutputResult<Output> = { data: Output; info: ImageOutputInfo }
 export interface ImageOpenOptions extends AbortOptions {
   /** Maximum parallel jobs. Defaults to 1. Node PNG compression uses up to four jobs,
    * at roughly 1.5 MiB per job including input, dictionary, zlib state and compressed output.
-   * Node AVIF grids of at least 8 MP with tiles of 256 pixels or larger can use up to
-   * four jobs. They stage at most 32 MiB of input plus worker runtimes and encoded cells. */
+   * Node AVIF grids of at least 8 MP can use up to four jobs. Encoding with tiles
+   * of 256 pixels or larger stages up to 32 MiB of input. Decoding allows up to
+   * 64 MiB of concurrent codec work. Exact alpha on RGBA stills of at least 2 MP
+   * can use one extra worker and up to 16 MiB of shared samples. Worker runtimes,
+   * output and compressed cells require additional memory. */
   readonly threads?: number
   readonly limits?: ImageLimitOptions
   /** Zero-based displayed frame or page. For HEIC, omit to prefer the cover photo. */

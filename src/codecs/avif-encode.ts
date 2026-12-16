@@ -1,4 +1,4 @@
-import { throwIfAborted } from '../abort.ts'
+import { throwIfAborted, waitForPromise } from '../abort.ts'
 import type { EncodeRequest, ImageEncoder, PreservedMetadata } from '../codec.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { validateImageDimensions } from '../limits.ts'
@@ -10,6 +10,7 @@ import {
   validBackground,
 } from '../pipeline.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
+import type { AvifAlphaWorker, ImageRuntime } from '../runtime.ts'
 import type { ImageSink } from '../sink.ts'
 import { parseAv1SequenceHeader } from './av1.ts'
 import { type EncoderCdfs, loadEncoderCdfs, quantizerContext } from './av1-coeff-encode.ts'
@@ -17,7 +18,7 @@ import type { Av1EncoderFilters } from './av1-encode-filter.ts'
 import { type Av1EncodeBand, Av1LossyTile } from './av1-encode-intra.ts'
 import { Av1LosslessTile, type Av1Planes, type SamplePlane } from './av1-encode-lossless.ts'
 import { av1EncoderMatrixLevel, chromaQuantizerDelta } from './av1-encode-transform.ts'
-import { parseAv1Frame } from './av1-frame.ts'
+import { type Av1FrameHeader, parseAv1Frame } from './av1-frame.ts'
 import { parseRgbIccTransform } from './icc.ts'
 
 const maximumTileWidth = 4096
@@ -152,6 +153,11 @@ const defaultColorConfiguration = Object.freeze<AvifInternalColorConfiguration>(
   fullRange: true,
 })
 
+const bt601ColorConfiguration = Object.freeze({
+  ...defaultColorConfiguration,
+  matrixCoefficients: 6,
+})
+
 const rgbColorConfiguration = Object.freeze({
   ...defaultColorConfiguration,
   matrixCoefficients: 0,
@@ -209,7 +215,11 @@ const sequenceHeader = (
     writer.write(color.transferCharacteristics, 8)
     writer.write(color.matrixCoefficients, 8)
     // BT.709 primaries, sRGB transfer and identity imply full-range 4:4:4.
-    if (color.matrixCoefficients !== 0) {
+    if (
+      color.matrixCoefficients !== 0 ||
+      color.colorPrimaries !== 1 ||
+      color.transferCharacteristics !== 13
+    ) {
       writer.write(color.fullRange ? 1 : 0, 1)
       if (profile === 2) {
         writer.write(Number(!color.fullChroma), 1) // subsampling_x
@@ -250,7 +260,7 @@ const stillPictureLevels = [
 ] as const
 
 type AvifFrameMode = 'still' | 'animation' | 'grid'
-type AvifOutput = ImageSink | 'animation' | 'grid'
+type AvifOutput = ImageSink | AvifFrameMode
 
 const finishAv1Item = (
   width: number,
@@ -280,12 +290,35 @@ const finishAv1Item = (
   return { bytes: concatenate([obu(1, sequence), ...(light ? [light] : []), frameObu]), level }
 }
 
+export const writeQuantization = (
+  writer: BitWriter,
+  quantizer: number,
+  monochrome: boolean,
+  balanced = false,
+): void => {
+  writer.write(quantizer, 8) // base_q_idx
+  writer.write(0, 1) // DeltaQYDc
+  if (!monochrome) {
+    const delta = chromaQuantizerDelta(quantizer, balanced)
+    for (let i = 0; i < 2; i++) {
+      writer.write(Number(delta !== 0), 1)
+      if (delta) writer.write(delta & 127, 7)
+    }
+  }
+  writer.write(Number(quantizer > 0), 1) // using_qmatrix
+  if (quantizer) {
+    writer.write(av1EncoderMatrixLevel(balanced), 4)
+    writer.write(av1EncoderMatrixLevel(balanced), 4)
+  }
+}
+
 const frameHeader = (
   width: number,
   height: number,
   monochrome: boolean,
   mode: AvifFrameMode | 'reference',
   quantizer = 0,
+  balanced = false,
   filters?: Av1EncoderFilters,
   screenContent = false,
   adaptive = false,
@@ -305,20 +338,7 @@ const frameHeader = (
   writer.write(1, 1)
   if (superblockColumns > 1) writer.write(0, 1)
   if (superblockRows > 1) writer.write(0, 1)
-  writer.write(quantizer, 8) // base_q_idx
-  writer.write(0, 1) // DeltaQYDc
-  if (!monochrome) {
-    const delta = chromaQuantizerDelta(quantizer)
-    for (let i = 0; i < 2; i++) {
-      writer.write(Number(delta !== 0), 1)
-      if (delta) writer.write(delta & 127, 7)
-    }
-  }
-  writer.write(Number(quantizer > 0), 1) // using_qmatrix
-  if (quantizer) {
-    writer.write(av1EncoderMatrixLevel, 4)
-    writer.write(av1EncoderMatrixLevel, 4)
-  }
+  writeQuantization(writer, quantizer, monochrome, balanced)
   writer.write(0, 1) // segmentation_enabled
   if (quantizer) {
     writer.write(Number(adaptive), 1) // delta_q_present
@@ -359,8 +379,16 @@ const readQuality = (value: unknown, name: string): number | undefined => {
   return value
 }
 
-const quantizerForQuality = (quality: number): number =>
-  Math.max(1, Math.round((100 - quality) * 2.4))
+const quantizerForQuality = (quality: number, balanced = false): number => {
+  const distance = 100 - quality
+  // The flatter 4:2:0 matrix needs larger base steps to stay near the
+  // previous photo sizes. Taper the slope above indices 60 and 120,
+  // where AV1's AC quantizer table starts growing more quickly.
+  const index = balanced
+    ? Math.min(6 * distance, 30 + 3 * distance, 75 + 1.5 * distance)
+    : distance * 2.4
+  return Math.max(1, Math.round(index))
+}
 
 export const resolveAvifEncodeOptions = (value: unknown): Readonly<AvifEncodeOptions> => {
   if (value === undefined) return {}
@@ -609,11 +637,32 @@ export type CreateAvifLosslessTile = (
   predict: boolean,
 ) => AvifLosslessTile
 
+type AnimationTile = {
+  encodeBand(band: Av1EncodeBand, top: number, rows: number): void
+} & (
+  | { readonly frameType: 'reference'; readonly key: Av1LossyTile }
+  | { readonly frameType: 'inter'; finish(): Uint8Array }
+)
+
+export interface AvifInterFrame {
+  readonly makeLossless: CreateAvifLosslessTile
+  readonly isKey: boolean
+  makeLossy(
+    header: Av1FrameHeader,
+    defaults: EncoderCdfs,
+    mono: boolean,
+    key: Av1LossyTile | undefined,
+  ): AnimationTile
+}
+
+type LossyTile = Av1LossyTile | AnimationTile
+
 const createLosslessTile: CreateAvifLosslessTile = (planes, defaults, midpoint, predict) =>
   new Av1LosslessTile(planes, defaults, midpoint, predict)
 
 // Full-range non-constant-luminance matrices. The chroma divisors are
 // 2 * (1 - Kb) and 2 * (1 - Kr), respectively.
+const bt601 = { kr: 0.299, kg: 0.587, kb: 0.114, cb: 1.772, cr: 1.402 }
 const bt709 = { kr: 0.2126, kg: 0.7152, kb: 0.0722, cb: 1.8556, cr: 1.5748 }
 const bt2020 = { kr: 0.2627, kg: 0.678, kb: 0.0593, cb: 1.8814, cr: 1.4746 }
 
@@ -631,9 +680,9 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
   readonly #inputBytes: number
   readonly #lossyBand: Av1EncodeBand | undefined
   readonly #alphaQuantizer: number
-  #alphaTile: Av1LossyTile | undefined
+  #alphaTile: LossyTile | undefined
   #alphaBand: Av1EncodeBand | undefined
-  readonly #createAlphaTile: (() => Av1LossyTile) | undefined
+  readonly #createAlphaTile: (() => LossyTile) | undefined
   readonly #signal: AbortSignal | undefined
   readonly #planes: Av1Planes
   readonly #chromaSumU: Float64Array
@@ -642,10 +691,12 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
   readonly #color: Readonly<AvifInternalColorConfiguration>
   readonly #chromaCounts: Uint8Array
   #receivedRows = 0
-  readonly #lossy: Av1LossyTile | undefined
+  readonly #lossy: LossyTile | undefined
   readonly #makeTile: CreateAvifLosslessTile
   readonly #lossless: AvifLosslessTile | undefined
   #exactAlpha: AvifLosslessTile | undefined
+  readonly #parallel: ImageRuntime | undefined
+  #alphaWorker: AvifAlphaWorker | undefined
   readonly #quantizer: number
   readonly #paddedHeight: number
   #bandTop = 0
@@ -657,13 +708,15 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
     request: EncodeRequest,
     options: Readonly<AvifEncodeOptions>,
     quantizer: number,
+    balanced: boolean,
     defaults: EncoderCdfs,
     alphaDefaults: EncoderCdfs | undefined,
     color: Readonly<AvifInternalColorConfiguration> = defaultColorConfiguration,
-    makeTile: CreateAvifLosslessTile = createLosslessTile,
+    prediction?: AvifInterFrame,
   ) {
-    this.#makeTile = makeTile
-    this.#matrix = color.matrixCoefficients === 9 ? bt2020 : bt709
+    this.#makeTile = prediction?.makeLossless ?? createLosslessTile
+    this.#matrix =
+      color.matrixCoefficients === 9 ? bt2020 : color.matrixCoefficients === 6 ? bt601 : bt709
     this.#output = output
     this.#width = request.width
     this.#height = request.height
@@ -677,10 +730,16 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
     if (this.#background && this.#background[3] !== 255)
       throw invalidInput('AVIF opaque output requires a solid #RRGGBB or #RRGGBBFF background')
     this.#maxDecodedBytes = request.limits?.maxDecodedBytes ?? Infinity
+    if (typeof output !== 'string' && request.threads && request.threads > 1)
+      this.#parallel = request.runtime
     this.#signal = request.signal
     this.#metadata = request.metadata
     const rgb = options.lossless === 'rgb'
-    if (rgb && color !== defaultColorConfiguration)
+    if (
+      rgb &&
+      color !== defaultColorConfiguration &&
+      (color.matrixCoefficients !== 0 || !color.fullRange)
+    )
       throw invalidInput('Pixel-lossless AVIF requires the identity color matrix')
     // Include the TIFF offset and ICC profile type in the 16 MiB payload limits.
     if (request.metadata?.exif && request.metadata.exif.byteLength + 4 > 16 * 1024 * 1024) {
@@ -710,7 +769,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
     const monochrome = lossy && this.#channels === 1
     const yuv444 = lossy && !monochrome && options.chromaSubsampling === '444'
     this.#color = {
-      ...(rgb ? rgbColorConfiguration : color),
+      ...(rgb && color === defaultColorConfiguration ? rgbColorConfiguration : color),
       fullChroma: rgb || yuv444,
       bitDepth: depth,
     }
@@ -724,14 +783,24 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
         `AVIF encoder working set is ${workingBytes} bytes; maxDecodedBytes is ${request.limits.maxDecodedBytes}`,
       )
     }
-    const createTile = (q: number, mono: boolean, cdfs: EncoderCdfs): Av1LossyTile => {
+    const createTile = (q: number, mono: boolean, cdfs: EncoderCdfs): LossyTile => {
       const seq = sequenceHeader(request.width, request.height, this.#color, mono)
-      const frame = frameHeader(request.width, request.height, mono, 'still', q)
+      const frame = frameHeader(request.width, request.height, mono, 'still', q, balanced && !mono)
       const header = parseAv1Frame(
         parseAv1SequenceHeader(seq),
         concatenate([frame, Uint8Array.of(0)]),
       ).header
-      return new Av1LossyTile(header, options.effort === 2, cdfs, yuv444 && !mono ? 0 : 1, depth)
+      if (prediction && !prediction.isKey)
+        return prediction.makeLossy(header, cdfs, mono, undefined)
+      const tile = new Av1LossyTile(
+        header,
+        options.effort === 2,
+        cdfs,
+        yuv444 && !mono ? 0 : 1,
+        depth,
+        balanced && !mono,
+      )
+      return prediction ? prediction.makeLossy(header, cdfs, mono, tile) : tile
     }
     if (lossy) this.#lossy = createTile(quantizer, monochrome, defaults)
     this.#alphaQuantizer =
@@ -832,10 +901,19 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
         mode,
       )
     else throw invalidInput('AVIF encoder has no color item')
+    let encodedAlpha: Uint8Array | undefined
+    if (this.#alphaWorker) {
+      try {
+        encodedAlpha = await waitForPromise(this.#alphaWorker.finish(this.#signal), this.#signal)
+      } finally {
+        await this.#alphaWorker.close()
+        this.#alphaWorker = undefined
+      }
+    }
     const alpha = this.#alphaTile
       ? this.#finishLossyItem(this.#alphaTile, this.#alphaQuantizer, true, mode)
       : this.#exactAlpha
-        ? this.#finishLosslessItem(this.#exactAlpha, true, mode)
+        ? this.#finishLosslessItem(this.#exactAlpha, true, mode, encodedAlpha)
         : undefined
     return {
       color: av1,
@@ -895,12 +973,15 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
 
   async abort(): Promise<void> {
     this.#finished = true
+    await this.#alphaWorker?.close()
+    this.#alphaWorker = undefined
   }
 
   #finishLosslessItem(
     tile: AvifLosslessTile,
     monochrome: boolean,
     mode: AvifFrameMode,
+    encoded?: Uint8Array,
   ): EncodedAv1Item {
     if (tile.frameType === 'inter') return { bytes: tile.finish(), level: 31 }
     const header = frameHeader(this.#width, this.#height, monochrome, tile.frameType ?? mode)
@@ -909,25 +990,30 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
       this.#height,
       this.#color,
       monochrome,
-      concatenate([header, tile.finish()]),
+      concatenate([header, encoded ?? tile.finish()]),
       mode,
     )
   }
 
   #finishLossyItem(
-    tile: Av1LossyTile,
+    source: LossyTile,
     quantizer: number,
     monochrome: boolean,
     mode: AvifFrameMode,
   ): EncodedAv1Item {
-    const animation = mode === 'animation'
-    const filters = tile.filters.select()
+    // Inter-linked keys use their exact reconstructed bands as references.
+    // Postfilters would change those pixels after band buffers are reused.
+    const reference = 'frameType' in source
+    if (reference && source.frameType === 'inter') return { bytes: source.finish(), level: 31 }
+    const tile = reference ? source.key : source
+    const filters = reference ? undefined : tile.filters.select()
     const header = frameHeader(
       this.#width,
       this.#height,
       monochrome,
-      mode,
+      reference ? 'reference' : mode,
       quantizer,
+      tile.balanced,
       filters,
       tile.screenContent,
       tile.adaptiveQuantization,
@@ -939,7 +1025,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
       monochrome,
       concatenate([header, tile.finish()]),
       mode,
-      animation || Boolean(filters.primary || filters.uvPrimary),
+      !!filters && (mode === 'animation' || Boolean(filters.primary || filters.uvPrimary)),
     )
   }
 
@@ -1074,6 +1160,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
       )
       return
     }
+    const { kr, kg, kb, cb, cr } = this.#matrix
     const alphaOffset = this.#alphaQuantizer ? yOffset : this.#exactRowOffset()
     for (let x = 0; x < this.#width; x += 1) {
       const pixel = sourceOffset + x * this.#channels
@@ -1100,11 +1187,11 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
           }
         }
       }
-      const luma = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+      const luma = kr * red + kg * green + kb * blue
       this.#planes.y[yOffset + x] = Math.max(0, Math.min(255, Math.round(luma)))
       const chroma = x >> 1
-      this.#chromaSumU[chroma] = (this.#chromaSumU[chroma] ?? 0) + 128 + (blue - luma) / 1.8556
-      this.#chromaSumV[chroma] = (this.#chromaSumV[chroma] ?? 0) + 128 + (red - luma) / 1.5748
+      this.#chromaSumU[chroma] = (this.#chromaSumU[chroma] ?? 0) + 128 + (blue - luma) / cb
+      this.#chromaSumV[chroma] = (this.#chromaSumV[chroma] ?? 0) + 128 + (red - luma) / cr
       this.#chromaCounts[chroma] = (this.#chromaCounts[chroma] ?? 0) + 1
     }
     this.#alpha?.fill(
@@ -1198,7 +1285,8 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
     }
     this.#lossless?.encodeBand(this.#bandTop, padded)
     if (this.#exactAlpha) {
-      this.#exactAlpha.encodeBand(this.#bandTop, padded)
+      const tile = this.#alphaWorker ?? this.#exactAlpha
+      tile.encodeBand(this.#bandTop, padded)
       this.#alpha?.fill(this.#maximum, 4 * yStride)
     }
     this.#bandTop += rows
@@ -1206,6 +1294,8 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
 
   async #startExactAlpha(alpha: SamplePlane): Promise<void> {
     const yStride = this.#planes.yStride
+    const midpoint = (this.#maximum + 1) >> 1
+    const predict = this.#lossless !== undefined && !!this.#color.fullChroma
     this.#exactAlpha = this.#makeTile(
       {
         y: alpha,
@@ -1217,15 +1307,33 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
         chromaHeight: 0,
       },
       await loadEncoderCdfs(0),
-      (this.#maximum + 1) >> 1,
-      this.#lossless !== undefined && !!this.#color.fullChroma,
+      midpoint,
+      predict,
     )
+    const bytes = this.#paddedHeight * yStride * alpha.BYTES_PER_ELEMENT
+    if (
+      this.#parallel?.createAvifAlphaWorker &&
+      this.#width * this.#height >= 2_000_000 &&
+      bytes <= 16 * 1024 * 1024 &&
+      5 * bytes <= this.#maxDecodedBytes
+    ) {
+      try {
+        this.#alphaWorker = await this.#parallel.createAvifAlphaWorker(
+          { yStride, paddedHeight: this.#paddedHeight, midpoint, predict },
+          alpha,
+          this.#exactAlpha,
+        )
+      } catch {
+        // No input was consumed by a worker. The local tile is ready.
+      }
+    }
     if (!this.#bandTop) return
     // Save the first nonopaque row while replaying earlier opaque bands.
     const offset = this.#exactRowOffset()
     const first = alpha.slice(offset, offset + yStride)
     alpha.fill(this.#maximum, offset, offset + yStride)
-    for (let top = 0; top < this.#bandTop; top += 64) this.#exactAlpha.encodeBand(top, 64)
+    const tile = this.#alphaWorker ?? this.#exactAlpha
+    for (let top = 0; top < this.#bandTop; top += 64) tile.encodeBand(top, 64)
     alpha.set(first, offset)
   }
 
@@ -1330,9 +1438,15 @@ const createEncoder = async (
   request: EncodeRequest,
   options: Readonly<AvifEncodeOptions>,
   color: Readonly<AvifInternalColorConfiguration> = defaultColorConfiguration,
-  makeTile?: CreateAvifLosslessTile,
+  prediction?: AvifInterFrame,
 ): Promise<AvifEncoder> => {
-  const q = options.lossless ? 0 : quantizerForQuality(options.quality ?? 72)
+  const lossy420 =
+    !options.lossless &&
+    (options.bitDepth ?? 8) === 8 &&
+    options.chromaSubsampling !== '444' &&
+    (request.pixelFormat === 'rgb8' || request.pixelFormat === 'rgba8')
+  const balanced = lossy420 && (!prediction || prediction.isKey)
+  const q = options.lossless ? 0 : quantizerForQuality(options.quality ?? 72, balanced)
   const alphaDefaults =
     q &&
     options.alpha !== undefined &&
@@ -1345,26 +1459,22 @@ const createEncoder = async (
     request,
     options,
     q,
+    balanced,
     await loadEncoderCdfs(quantizerContext(q)),
     alphaDefaults,
-    color,
-    makeTile,
+    lossy420 && color === defaultColorConfiguration ? bt601ColorConfiguration : color,
+    prediction,
   )
 }
 
 /** Writes a single sample without a still-image container. */
 export const createAvifFrameEncoder = async (
   request: EncodeRequest,
-  mode: 'animation' | 'grid' = 'animation',
-  makeTile?: CreateAvifLosslessTile,
+  mode: AvifFrameMode = 'animation',
+  prediction?: AvifInterFrame,
+  color: Readonly<AvifInternalColorConfiguration> = defaultColorConfiguration,
 ): Promise<AvifFrameEncoder> =>
-  createEncoder(
-    mode,
-    request,
-    resolveAvifEncodeOptions(request.options),
-    defaultColorConfiguration,
-    makeTile,
-  )
+  createEncoder(mode, request, resolveAvifEncodeOptions(request.options), color, prediction)
 
 export const createAvifEncoder = async (
   sink: ImageSink,

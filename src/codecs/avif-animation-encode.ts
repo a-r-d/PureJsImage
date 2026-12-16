@@ -274,17 +274,15 @@ export const createAvifAnimationEncoder = async (
   let prediction: AvifInterEncoder | undefined
   if (interval > 1) {
     const settings = resolveAvifEncodeOptions(options)
-    if (!settings.lossless)
-      throw unsupportedOperation('AVIF inter prediction requires lossless color')
     const alpha =
       (request.pixelFormat === 'rgba8' || request.pixelFormat === 'rgba16') &&
       settings.background === undefined
     prediction = new AvifInterEncoder(
       width,
       height,
-      settings.bitDepth ?? 8,
-      settings.lossless === 'rgb',
+      settings,
       alpha,
+      request.pixelFormat === 'gray8' || request.pixelFormat === 'gray16',
       limits.maxDecodedBytes,
     )
   }

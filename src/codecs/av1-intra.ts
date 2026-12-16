@@ -12,8 +12,10 @@ import {
   retainAv1Motion,
 } from './av1-inter.ts'
 import {
+  blendAv1InterIntra,
   blendAv1Overlap,
   predictAv1InterPlane,
+  predictAv1Neighbor,
   predictAv1ScaledPlane,
   predictAv1WarpPlane,
 } from './av1-inter-predict.ts'
@@ -318,6 +320,13 @@ const interTxTypes = [9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 4, 5, 3, 6, 7, 8] as c
 const interTxTypes16x16 = [9, 10, 11, 0, 1, 2, 4, 5, 3, 6, 7, 8] as const
 const interTxTypesReduced = [9, 0] as const
 const modeToTransform = [0, 1, 2, 0, 3, 1, 2, 2, 1, 3, 1, 2, 3, 0] as const
+// Rows and columns index log2(width) and log2(height), starting at 4.
+const filterIntraProbability = [
+  [4621, 6743, 12770],
+  [5893, 7866, 12551, 20229],
+  [10368, 9394, 12408, 14301],
+  [undefined, 18101, 12756, 22343],
+] as const
 const filterModeToDirection = [0, 1, 2, 6, 0] as const
 const filterIntraTaps = [
   [
@@ -641,6 +650,8 @@ export interface Av1DecodedFrame {
 }
 
 interface Plane {
+  // Logical offset of sample zero for the compact CfL border window.
+  readonly origin?: number
   readonly data: Av1SampleArray
   readonly height: number
   readonly storageHeight?: number
@@ -760,14 +771,17 @@ const upscaleAv1BoundaryPlane = (
   }
 }
 
-const planeStorageOffset = (plane: Plane, logicalOffset: number): number => {
-  if (plane.storageHeight === undefined) return logicalOffset
-  const row = Math.floor(logicalOffset / plane.stride)
-  return (row % plane.storageHeight) * plane.stride + logicalOffset - row * plane.stride
-}
+// Reconstruction rings contain complete rows, so wrapping the linear
+// offset once is equivalent to wrapping the row and restoring its column.
+const planeStorageOffset = (plane: Plane, offset: number): number =>
+  plane.storageHeight === undefined ? offset - (plane.origin ?? 0) : offset % plane.data.length
 
 const planeRead = (plane: Plane, logicalOffset: number, fallback: number): number => {
-  if (logicalOffset < 0 || logicalOffset >= plane.stride * plane.height) return fallback
+  if (
+    logicalOffset < 0 ||
+    (logicalOffset >= plane.stride * plane.height && plane.origin === undefined)
+  )
+    return fallback
   return plane.data[planeStorageOffset(plane, logicalOffset)] ?? fallback
 }
 
@@ -1049,6 +1063,8 @@ export class RestrictedIntraTileDecoder {
   readonly #expandedAbove = new Uint16Array(33)
   readonly #expandedLeft = new Uint16Array(33)
   readonly #cflSamples = new Uint16Array(32 * 32)
+  #cflEdge: Plane | undefined
+  #cflEdgeData: Uint16Array | undefined
   readonly #sampleMaximum: number
   readonly #sampleMidpoint: number
   readonly #blockWidths: Uint8Array
@@ -1894,11 +1910,11 @@ export class RestrictedIntraTileDecoder {
     const chromaRow = row >> this.#chromaShiftY
     const chromaColumn = column >> this.#chromaShiftX
     const aboveUvMode =
-      chromaRow > this.#tile.miRowStart >> this.#chromaShiftY
+      hasChroma && chromaRow > this.#tile.miRowStart >> this.#chromaShiftY
         ? (this.#uvModes[this.#chromaContextIndex(chromaRow - 1, chromaColumn)] ?? 0)
         : 0
     const leftUvMode =
-      chromaColumn > this.#tile.miColumnStart >> this.#chromaShiftX
+      hasChroma && chromaColumn > this.#tile.miColumnStart >> this.#chromaShiftX
         ? (this.#uvModes[this.#chromaContextIndex(chromaRow, chromaColumn - 1)] ?? 0)
         : 0
     const uvEdgeSmooth =
@@ -1952,35 +1968,7 @@ export class RestrictedIntraTileDecoder {
       let filterCdf = this.#filterCdfs.get(filterKey)
       if (!filterCdf) {
         const probability =
-          width === 4 && height === 4
-            ? 4621
-            : width === 4 && height === 16
-              ? 12770
-              : width === 16 && height === 4
-                ? 10368
-                : width === 4 && height === 8
-                  ? 6743
-                  : width === 8 && height === 4
-                    ? 5893
-                    : width === 8 && height === 8
-                      ? 7866
-                      : width === 8 && height === 16
-                        ? 12551
-                        : width === 16 && height === 8
-                          ? 9394
-                          : width === 16 && height === 16
-                            ? 12408
-                            : width === 16 && height === 32
-                              ? 14301
-                              : width === 32 && height === 16
-                                ? 12756
-                                : width === 32 && height === 32
-                                  ? 22343
-                                  : width === 8 && height === 32
-                                    ? 20229
-                                    : width === 32 && height === 8
-                                      ? 18101
-                                      : undefined
+          filterIntraProbability[29 - Math.clz32(width)]?.[29 - Math.clz32(height)]
         if (probability === undefined) {
           throw unsupportedOperation(`Unsupported AV1 filter-intra size ${width}x${height}`)
         }
@@ -2074,6 +2062,19 @@ export class RestrictedIntraTileDecoder {
       for (let chunkX = 0; chunkX < codedWidth; chunkX += 64) {
         const chunkWidth = Math.min(64, codedWidth - chunkX)
         const chunkHeight = Math.min(64, codedHeight - chunkY)
+        // AV1 transform_block sets MaxLumaW/H to the end of the last
+        // reconstructed transform. CfL needs all those samples, even
+        // when a transform straddles the right or bottom frame edge.
+        let lumaWidth = codedWidth,
+          lumaHeight = codedHeight
+        if (
+          uvMode === 13 &&
+          (codedWidth % lumaTransform.width || codedHeight % lumaTransform.height)
+        ) {
+          lumaWidth = Math.ceil(codedWidth / lumaTransform.width) * lumaTransform.width
+          lumaHeight = Math.ceil(codedHeight / lumaTransform.height) * lumaTransform.height
+          this.#cflEdge = this.#startCflEdge(column * 4, row * 4, lumaWidth, lumaHeight, !!yPalette)
+        }
         this.#decodePlane(
           0,
           row * 4 + chunkY,
@@ -2114,10 +2115,21 @@ export class RestrictedIntraTileDecoder {
                   chromaY,
                   chromaTransform.width,
                   chromaTransform.height,
-                  column * 4 + codedWidth,
-                  row * 4 + codedHeight,
+                  column * 4 + lumaWidth,
+                  row * 4 + lumaHeight,
                 )
               : 0
+          if (this.#cflEdge) this.#finishCflEdge(column * 4, row * 4, codedWidth, codedHeight)
+          const chromaEdges = this.#transformEdgeFlags(
+            chromaChunkX,
+            chromaChunkY,
+            codedChromaWidth,
+            codedChromaHeight,
+            chromaChunkWidth,
+            chromaChunkHeight,
+            (intraEdgeFlags & this.#chromaTopRightEdge) !== 0,
+            (intraEdgeFlags & this.#chromaBottomLeftEdge) !== 0,
+          )
           this.#decodePlane(
             1,
             chromaY,
@@ -2130,16 +2142,7 @@ export class RestrictedIntraTileDecoder {
             uvMode,
             uvAngleDelta,
             uvEdgeSmooth,
-            this.#transformEdgeFlags(
-              chromaChunkX,
-              chromaChunkY,
-              codedChromaWidth,
-              codedChromaHeight,
-              chromaChunkWidth,
-              chromaChunkHeight,
-              (intraEdgeFlags & this.#chromaTopRightEdge) !== 0,
-              (intraEdgeFlags & this.#chromaBottomLeftEdge) !== 0,
-            ),
+            chromaEdges,
             uvPalette !== undefined,
             undefined,
             cflAlphaU,
@@ -2157,16 +2160,7 @@ export class RestrictedIntraTileDecoder {
             uvMode,
             uvAngleDelta,
             uvEdgeSmooth,
-            this.#transformEdgeFlags(
-              chromaChunkX,
-              chromaChunkY,
-              codedChromaWidth,
-              codedChromaHeight,
-              chromaChunkWidth,
-              chromaChunkHeight,
-              (intraEdgeFlags & this.#chromaTopRightEdge) !== 0,
-              (intraEdgeFlags & this.#chromaBottomLeftEdge) !== 0,
-            ),
+            chromaEdges,
             uvPalette !== undefined,
             undefined,
             cflAlphaV,
@@ -2176,35 +2170,25 @@ export class RestrictedIntraTileDecoder {
       }
     }
     this.#storePaletteContexts(row, column, blockRows, blockColumns, yPalette, uvPalette)
-    for (let localRow = 0; localRow < blockRows; localRow += 1) {
-      for (let localColumn = 0; localColumn < blockColumns; localColumn += 1) {
-        const target = this.#lumaContextIndex(row + localRow, column + localColumn)
-        if (row + localRow < this.#miRows && column + localColumn < this.#miColumns) {
-          this.#blockWidths[target] = width
-          this.#blockHeights[target] = height
-          this.#skips[target] = skip
-          this.#yModes[target] = yMode
-          this.#intraFlags[target] = 1
-          this.#transformWidths[0][target] = lumaTransform.width
-          this.#transformHeights[0][target] = lumaTransform.height
-        }
+    // The transform loop has already set both transform extents.
+    const rows = codedHeight >> 2
+    const columns = codedWidth >> 2
+    for (let localRow = 0; localRow < rows; localRow++) {
+      const start = this.#lumaContextIndex(row + localRow, column)
+      for (let i = start; i < start + columns; i++) {
+        this.#blockWidths[i] = width
+        this.#blockHeights[i] = height
+        this.#skips[i] = skip
+        this.#yModes[i] = yMode
+        this.#intraFlags[i] = 1
       }
     }
     if (hasChroma) {
       const chromaRows = codedChromaHeight >> 2
       const chromaColumns = codedChromaWidth >> 2
-      for (let localRow = 0; localRow < chromaRows; localRow += 1) {
-        for (let localColumn = 0; localColumn < chromaColumns; localColumn += 1) {
-          const contextRow = chromaRow + localRow
-          const contextColumn = chromaColumn + localColumn
-          const target = this.#chromaContextIndex(contextRow, contextColumn)
-          if (
-            contextRow < this.#miRows >> this.#chromaShiftY &&
-            contextColumn < this.#miColumns >> this.#chromaShiftX
-          ) {
-            this.#uvModes[target] = uvMode
-          }
-        }
+      for (let localRow = 0; localRow < chromaRows; localRow++) {
+        const start = this.#chromaContextIndex(chromaRow + localRow, chromaColumn)
+        for (let i = start; i < start + chromaColumns; i++) this.#uvModes[i] = uvMode
       }
     }
   }
@@ -2449,12 +2433,13 @@ export class RestrictedIntraTileDecoder {
         const slot = inter.refFrameIdx[(info & 7) - 1]
         const ref = slot === undefined ? undefined : this.#references[slot]?.decoded
         if (!ref) throw invalidInput('Missing AV1 chroma motion reference')
-        predictAv1InterPlane(
+        const { frameWidth, frameHeight } = this.#frame.header
+        predictAv1Neighbor(
           plane,
-          i === 1 ? ref.u : ref.v,
-          ref.chromaStride,
-          ref.chromaWidth,
-          ref.chromaHeight,
+          i,
+          ref,
+          frameWidth,
+          frameHeight,
           (column >> sx) * 4 + c,
           (row >> sy) * 4 + r,
           w,
@@ -2463,8 +2448,7 @@ export class RestrictedIntraTileDecoder {
           av1MotionAt(motion, x, y, 2),
           sx,
           sy,
-          (info >> 12) & 3,
-          (info >> 10) & 3,
+          info,
           this.#sequence.bitDepth,
         )
       }
@@ -2651,22 +2635,53 @@ export class RestrictedIntraTileDecoder {
               i === 0 ? mode.differenceSign : -1,
             )
           }
-          if (mode.overlap && this.#references && this.#frame.header.inter) {
-            blendAv1Overlap(
+        }
+        if (mode.overlap && this.#references && this.#frame.header.inter) {
+          blendAv1Overlap(
+            plane,
+            i,
+            mode.overlap,
+            this.#frame.header.inter.refFrameIdx,
+            this.#references,
+            x,
+            y,
+            w,
+            h,
+            shiftX,
+            shiftY,
+            this.#sequence.bitDepth,
+            frameWidth,
+            frameHeight,
+          )
+        }
+        if (mode.interIntraMode >= 0) {
+          // This inter block cannot use chroma-from-luma. Reuse that
+          // scratch for the translated prediction while generating intra.
+          const saved = this.#cflSamples
+          const rows = Math.min(h, plane.height - y),
+            columns = Math.min(w, plane.width - x)
+          for (let r = 0; r < rows; r++) {
+            const start = (y + r) * plane.stride + x
+            for (let c = 0; c < columns; c++) saved[r * w + c] = plane.data[start + c] ?? 0
+          }
+          const index = i === 0 ? 0 : i === 1 ? 1 : 2
+          const prediction = mode.interIntraMode
+          if (prediction === 0) this.#predictDc(index, x, y, w, h, 0, 0)
+          else
+            this.#predictIntra(
+              index,
               plane,
-              i,
-              mode.overlap,
-              this.#frame.header.inter.refFrameIdx,
-              this.#references,
               x,
               y,
               w,
               h,
-              shiftX,
-              shiftY,
-              this.#sequence.bitDepth,
+              prediction === 3 ? 9 : prediction,
+              0,
+              false,
+              false,
+              false,
             )
-          }
+          blendAv1InterIntra(plane, x, y, w, h, shiftX, shiftY, prediction, saved, mode.mask)
         }
       }
     } else this.#copyIntrabcPredictor(row, column, blockRows, blockColumns, motionX, motionY)
@@ -3461,6 +3476,44 @@ export class RestrictedIntraTileDecoder {
     return { width, height }
   }
 
+  // A CfL luma block is at most 32x32. Directional prediction can
+  // reach 64 samples along an edge; paired chroma may also use the
+  // preceding four luma samples when a block dimension is four.
+  #startCflEdge(x: number, y: number, width: number, height: number, palette: boolean): Plane {
+    const luma = this.#planes[0]
+    const stride = 68
+    if (width > 32 || height > 32) throw invalidInput('AV1 CfL block exceeds 32 samples')
+    this.#cflEdgeData ??= new Uint16Array(stride * stride)
+    const data = this.#cflEdgeData
+    const origin = (y - 4) * stride + x - 4
+    const left = Math.max(0, x - 4)
+    for (let row = Math.max(0, y - 4); row < y + 64; row++) {
+      const end = row < y ? x + 64 : palette && row < y + height ? x + width : x
+      const from = planeStorageOffset(luma, Math.min(luma.height - 1, row) * luma.stride)
+      const to = row * stride - origin
+      for (let col = left; col < end; col++)
+        data[to + col] = luma.data[from + Math.min(luma.width - 1, col)] ?? 0
+    }
+    return {
+      data,
+      stride,
+      origin,
+      width: Math.max(x + width, luma.width),
+      height: Math.max(y + height, luma.height),
+    }
+  }
+  #finishCflEdge(x: number, y: number, width: number, height: number): void {
+    const edge = this.#cflEdge
+    if (!edge) return
+    const luma = this.#planes[0]
+    for (let row = y; row < y + height; row++) {
+      const from = planeStorageOffset(edge, row * edge.stride + x)
+      const to = planeStorageOffset(luma, row * luma.stride + x)
+      for (let col = 0; col < width; col++) luma.data[to + col] = edge.data[from + col] ?? 0
+    }
+    this.#cflEdge = undefined
+  }
+
   #decodePlane(
     planeIndex: 0 | 1 | 2,
     startY: number,
@@ -3482,7 +3535,27 @@ export class RestrictedIntraTileDecoder {
     interRow = 0,
     interColumn = 0,
   ): void {
-    const plane = this.#planes[planeIndex]
+    const plane = planeIndex === 0 && this.#cflEdge ? this.#cflEdge : this.#planes[planeIndex]
+    const coefficientWidth = coefficientDimension(transform.width)
+    const coefficientHeight = coefficientDimension(transform.height)
+    const coefficientTransformSupported =
+      coefficientWidth !== undefined && coefficientHeight !== undefined
+    if (!skip && !coefficientTransformSupported) {
+      throw unsupportedOperation(
+        `AV1 ${transform.width}x${transform.height} coefficient transforms`,
+      )
+    }
+    const sizeContext = transformSizeContext(transform.width, transform.height)
+    const allZeroCdfs =
+      sizeContext === 0
+        ? this.#allZero4x4Cdfs
+        : sizeContext === 1
+          ? this.#allZero8x8Cdfs
+          : sizeContext === 2
+            ? this.#allZero16x16Cdfs
+            : sizeContext === 3
+              ? this.#allZero32x32Cdfs
+              : this.#allZero64x64Cdfs
     const dcPrediction = filterMode === undefined && (mode === 0 || mode === 13)
     for (let y = 0; y < height; y += transform.height) {
       for (let x = 0; x < width; x += transform.width) {
@@ -3524,8 +3597,8 @@ export class RestrictedIntraTileDecoder {
         }
         const blockX = (startX + x) >> 2
         const blockY = (startY + y) >> 2
-        const contextWidth = plane.width >> 2
-        const contextHeight = plane.height >> 2
+        const contextWidth = this.#planes[planeIndex].width >> 2
+        const contextHeight = this.#planes[planeIndex].height >> 2
         const levelContexts = this.#levelContexts[planeIndex]
         const dcContexts = this.#dcContexts[planeIndex]
         const contextRows = transform.height >> 2
@@ -3575,26 +3648,6 @@ export class RestrictedIntraTileDecoder {
             Number(leftCombined !== 0) +
             (residualLargerThanTransform ? 3 : 0)
         }
-        const coefficientWidth = coefficientDimension(transform.width)
-        const coefficientHeight = coefficientDimension(transform.height)
-        const coefficientTransformSupported =
-          coefficientWidth !== undefined && coefficientHeight !== undefined
-        if (!skip && !coefficientTransformSupported) {
-          throw unsupportedOperation(
-            `AV1 ${transform.width}x${transform.height} coefficient transforms`,
-          )
-        }
-        const sizeContext = transformSizeContext(transform.width, transform.height)
-        const allZeroCdfs =
-          sizeContext === 0
-            ? this.#allZero4x4Cdfs
-            : sizeContext === 1
-              ? this.#allZero8x8Cdfs
-              : sizeContext === 2
-                ? this.#allZero16x16Cdfs
-                : sizeContext === 3
-                  ? this.#allZero32x32Cdfs
-                  : this.#allZero64x64Cdfs
         const zeroCdf = allZeroCdfs[zeroContext]
         if (!zeroCdf) throw invalidInput('AV1 all-zero coefficient context is invalid')
         let levelContext = 0
@@ -3607,79 +3660,17 @@ export class RestrictedIntraTileDecoder {
           if (!coefficientTransformSupported) {
             throw invalidInput('AV1 coefficient transform size is missing')
           }
-          const intraDirection =
-            filterMode === undefined ? mode : (filterModeToDirection[filterMode] ?? mode)
-          const transformCategory = Math.min(transform.width, transform.height)
-          const transformMaximum = Math.max(transform.width, transform.height)
-          let txType: number | undefined
-          if (this.#frame.header.codedLossless) {
-            txType = 0
-          } else if (interTransform) {
-            if (planeIndex === 0) {
-              if (transformMaximum > 32) {
-                txType = 0
-              } else {
-                const reduced = transformMaximum === 32 || this.#frame.header.reducedTransformSet
-                const set = reduced ? 2 : transformCategory === 16 ? 1 : 0
-                const size = Math.log2(transformCategory) - 2
-                const txTypeCdf = this.#interTransformTypeCdfs[set]?.[size]
-                if (!txTypeCdf) throw invalidInput('AV1 inter transform CDF is missing')
-                const symbol = this.#symbols.readSymbol(txTypeCdf)
-                txType = (
-                  set === 2 ? interTxTypesReduced : set === 1 ? interTxTypes16x16 : interTxTypes
-                )[symbol]
-              }
-              if (txType !== undefined) {
-                this.#storeInterTransformType(startY + y, startX + x, transform, txType)
-              }
-            } else {
-              // Shared chroma takes the type of the current luma block
-              // when the chroma transform starts to its left or above.
-              const lumaRow = Math.max(interRow, blockY << this.#chromaShiftY)
-              const lumaColumn = Math.max(interColumn, blockX << this.#chromaShiftX)
-              txType = this.#transformTypes[this.#lumaContextIndex(lumaRow, lumaColumn)] ?? 0
-              if (
-                transformMaximum > 32 ||
-                ((transformMaximum === 32 || this.#frame.header.reducedTransformSet) &&
-                  txType !== 0 &&
-                  txType !== 9) ||
-                (transformMaximum < 32 &&
-                  !this.#frame.header.reducedTransformSet &&
-                  transformCategory === 16 &&
-                  txType > 11)
-              ) {
-                txType = 0
-              }
-            }
-          } else {
-            txType = transformMaximum >= 32 ? 0 : modeToTransform[mode]
-            if (planeIndex === 0) {
-              if (transformMaximum >= 32) txType = 0
-              else {
-                const reducedTransformSet =
-                  this.#frame.header.reducedTransformSet || transformCategory === 16
-                const txTypeKey =
-                  (Number(reducedTransformSet) * 32 + transformCategory) * 16 + intraDirection
-                let txTypeCdf = this.#intraTxTypeCdfs[txTypeKey]
-                if (!txTypeCdf) {
-                  const defaults = reducedTransformSet
-                    ? transformCategory === 16
-                      ? intraTxType16x16Defaults[intraDirection]
-                      : reducedIntraTxTypeDefault
-                    : transformCategory === 4
-                      ? intraTxTypeDefaults[intraDirection]
-                      : intraTxType8x8Defaults[intraDirection]
-                  if (!defaults) throw invalidInput('AV1 intra transform CDF is missing')
-                  txTypeCdf = cdf(defaults)
-                  this.#intraTxTypeCdfs[txTypeKey] = txTypeCdf
-                }
-                txType = (reducedTransformSet ? intraTxTypes16x16 : intraTxTypes)[
-                  this.#symbols.readSymbol(txTypeCdf)
-                ]
-              }
-            }
-          }
-          if (txType === undefined) throw invalidInput('AV1 transform type is invalid')
+          const txType = this.#readTransformType(
+            planeIndex,
+            transform,
+            blockY,
+            blockX,
+            mode,
+            filterMode,
+            interTransform,
+            interRow,
+            interColumn,
+          )
           const block = this.#coefficients.read(
             planeIndex,
             coefficientWidth,
@@ -3706,7 +3697,7 @@ export class RestrictedIntraTileDecoder {
             this.#blockQuantizer,
             this.#sequence.bitDepth,
             block.activeRows,
-            complete ? this.#clampedPlanes[planeIndex] : undefined,
+            complete && !this.#cflEdge ? this.#clampedPlanes[planeIndex] : undefined,
             planeStorageOffset(plane, blockTop * plane.stride + blockLeft),
             plane.stride,
           )
@@ -3725,14 +3716,11 @@ export class RestrictedIntraTileDecoder {
             }
           }
         }
-        for (let contextY = 0; contextY < contextRows; contextY += 1) {
-          for (let contextX = 0; contextX < contextColumns; contextX += 1) {
-            if (blockY + contextY >= contextHeight || blockX + contextX >= contextWidth) continue
-            const contextIndex = this.#planeContextIndex(
-              planeIndex,
-              blockY + contextY,
-              blockX + contextX,
-            )
+        const endRow = Math.min(blockY + contextRows, contextHeight)
+        const columns = Math.min(contextColumns, contextWidth - blockX)
+        for (let row = blockY; row < endRow; row++) {
+          const start = this.#planeContextIndex(planeIndex, row, blockX)
+          for (let contextIndex = start; contextIndex < start + columns; contextIndex++) {
             levelContexts[contextIndex] = levelContext
             dcContexts[contextIndex] = dcCategory
             this.#reconstructedContexts[planeIndex][contextIndex] = 1
@@ -3743,6 +3731,92 @@ export class RestrictedIntraTileDecoder {
       }
     }
   }
+
+  #readTransformType(
+    planeIndex: 0 | 1 | 2,
+    transform: TransformShape,
+    blockY: number,
+    blockX: number,
+    mode: number,
+    filterMode: number | undefined,
+    interTransform: boolean,
+    interRow: number,
+    interColumn: number,
+  ): number {
+    if (this.#frame.header.codedLossless) return 0
+    const transformCategory = Math.min(transform.width, transform.height)
+    const transformMaximum = Math.max(transform.width, transform.height)
+    let txType: number | undefined
+    if (interTransform) {
+      if (planeIndex === 0) {
+        if (transformMaximum > 32) {
+          txType = 0
+        } else {
+          const reduced = transformMaximum === 32 || this.#frame.header.reducedTransformSet
+          const set = reduced ? 2 : transformCategory === 16 ? 1 : 0
+          const size = Math.log2(transformCategory) - 2
+          const txTypeCdf = this.#interTransformTypeCdfs[set]?.[size]
+          if (!txTypeCdf) throw invalidInput('AV1 inter transform CDF is missing')
+          const symbol = this.#symbols.readSymbol(txTypeCdf)
+          txType = (set === 2 ? interTxTypesReduced : set === 1 ? interTxTypes16x16 : interTxTypes)[
+            symbol
+          ]
+        }
+        if (txType !== undefined) {
+          this.#storeInterTransformType(blockY * 4, blockX * 4, transform, txType)
+        }
+      } else {
+        // Shared chroma takes the type of the current luma block
+        // when the chroma transform starts to its left or above.
+        const lumaRow = Math.max(interRow, blockY << this.#chromaShiftY)
+        const lumaColumn = Math.max(interColumn, blockX << this.#chromaShiftX)
+        txType = this.#transformTypes[this.#lumaContextIndex(lumaRow, lumaColumn)] ?? 0
+        if (
+          transformMaximum > 32 ||
+          ((transformMaximum === 32 || this.#frame.header.reducedTransformSet) &&
+            txType !== 0 &&
+            txType !== 9) ||
+          (transformMaximum < 32 &&
+            !this.#frame.header.reducedTransformSet &&
+            transformCategory === 16 &&
+            txType > 11)
+        ) {
+          txType = 0
+        }
+      }
+    } else {
+      if (transformMaximum >= 32) return 0
+      if (planeIndex !== 0) {
+        txType = modeToTransform[mode]
+      } else {
+        const intraDirection =
+          filterMode === undefined ? mode : (filterModeToDirection[filterMode] ?? mode)
+        const reducedTransformSet =
+          this.#frame.header.reducedTransformSet || transformCategory === 16
+        const txTypeKey =
+          (Number(reducedTransformSet) * 32 + transformCategory) * 16 + intraDirection
+        let txTypeCdf = this.#intraTxTypeCdfs[txTypeKey]
+        if (!txTypeCdf) {
+          const defaults = reducedTransformSet
+            ? transformCategory === 16
+              ? intraTxType16x16Defaults[intraDirection]
+              : reducedIntraTxTypeDefault
+            : transformCategory === 4
+              ? intraTxTypeDefaults[intraDirection]
+              : intraTxType8x8Defaults[intraDirection]
+          if (!defaults) throw invalidInput('AV1 intra transform CDF is missing')
+          txTypeCdf = cdf(defaults)
+          this.#intraTxTypeCdfs[txTypeKey] = txTypeCdf
+        }
+        txType = (reducedTransformSet ? intraTxTypes16x16 : intraTxTypes)[
+          this.#symbols.readSymbol(txTypeCdf)
+        ]
+      }
+    }
+    if (txType === undefined) throw invalidInput('AV1 transform type is invalid')
+    return txType
+  }
+
   #storeInterTransformType(
     startY: number,
     startX: number,
@@ -3792,7 +3866,7 @@ export class RestrictedIntraTileDecoder {
     cflAlpha: number,
     cflAverage: number,
   ): void {
-    const plane = this.#planes[planeIndex]
+    const plane = planeIndex === 0 && this.#cflEdge ? this.#cflEdge : this.#planes[planeIndex]
     const shiftX = planeIndex === 0 ? 0 : this.#chromaShiftX
     const shiftY = planeIndex === 0 ? 0 : this.#chromaShiftY
     const haveAbove = y > (this.#tile.miRowStart * 4) >> shiftY
@@ -3832,7 +3906,8 @@ export class RestrictedIntraTileDecoder {
     for (let row = 0; row < visibleHeight; row++) {
       const target = planeStorageOffset(plane, (y + row) * plane.stride + x)
       const end = target + visibleWidth
-      for (let offset = target; offset < end; offset++) plane.data[offset] = dc
+      if (visibleWidth >= 16) plane.data.fill(dc, target, end)
+      else for (let offset = target; offset < end; offset++) plane.data[offset] = dc
     }
   }
 
@@ -3850,25 +3925,6 @@ export class RestrictedIntraTileDecoder {
     bottomLeftAvailable: boolean,
     filterMode?: number,
   ): void {
-    const reconstructed = this.#reconstructedContexts[planeIndex]
-    const superblockHeight = (this.#superblockMi * 4) >> (planeIndex === 0 ? 0 : this.#chromaShiftY)
-    // A lower-left sample in the next superblock row aliases a previous row
-    // in the context ring, but has not yet been reconstructed.
-    const nextRow = (y & -superblockHeight) + superblockHeight
-    const isReconstructed = (sampleX: number, sampleY: number): boolean => {
-      if (
-        sampleX < 0 ||
-        sampleY < 0 ||
-        sampleX >= plane.width ||
-        sampleY >= plane.height ||
-        sampleY >= nextRow
-      ) {
-        return false
-      }
-      return (
-        (reconstructed[this.#planeContextIndex(planeIndex, sampleY >> 2, sampleX >> 2)] ?? 0) !== 0
-      )
-    }
     const planeShiftX = planeIndex === 0 ? 0 : this.#chromaShiftX
     const planeShiftY = planeIndex === 0 ? 0 : this.#chromaShiftY
     const tileLeft = (this.#tile.miColumnStart * 4) >> planeShiftX
@@ -3896,55 +3952,65 @@ export class RestrictedIntraTileDecoder {
       return
     }
     if (mode >= 9 && mode <= 11) {
-      const weightsX = smoothWeights.get(width)
-      const weightsY = smoothWeights.get(height)
-      if (!weightsX || !weightsY)
-        throw unsupportedOperation(`Smooth AV1 prediction size ${width}x${height}`)
-      const top = (y - 1) * plane.stride
-      const side = x - 1
-      const defaultTop = haveLeft ? planeRead(plane, y * plane.stride + side, midpoint) : lowerEdge
-      const defaultLeft = haveAbove ? planeRead(plane, top + x, midpoint) : upperEdge
-      const above = this.#above
-      for (let col = 0; col < width; col += 1) {
-        above[col] = haveAbove
-          ? planeRead(plane, top + Math.min(x + col, tileRight - 1), midpoint)
-          : defaultTop
-      }
-      const right = above[width - 1] ?? midpoint
-      const bottom = haveLeft
-        ? planeRead(plane, Math.min(y + height - 1, tileBottom - 1) * plane.stride + side, midpoint)
-        : defaultLeft
-      const visibleWidth = Math.min(width, plane.width - x)
-      const visibleHeight = Math.min(height, plane.height - y)
-      for (let row = 0; row < visibleHeight; row += 1) {
-        const target = planeStorageOffset(plane, (y + row) * plane.stride + x)
-        const left = haveLeft
-          ? planeRead(plane, Math.min(y + row, tileBottom - 1) * plane.stride + side, midpoint)
-          : defaultLeft
-        const wy = weightsY[row] ?? 0
-        // Factor out the constant right and bottom edges of each output row.
-        const leftDelta = left - right
-        if (mode === 9) {
-          const bias = (256 - wy) * bottom + 256 * right + 256
-          for (let col = 0; col < visibleWidth; col += 1) {
-            plane.data[target + col] =
-              (wy * (above[col] ?? midpoint) + (weightsX[col] ?? 0) * leftDelta + bias) >> 9
-          }
-        } else if (mode === 10) {
-          const bias = (256 - wy) * bottom + 128
-          for (let col = 0; col < visibleWidth; col += 1) {
-            plane.data[target + col] = (wy * (above[col] ?? midpoint) + bias) >> 8
-          }
+      this.#predictSmooth(
+        plane,
+        x,
+        y,
+        width,
+        height,
+        mode,
+        haveAbove,
+        haveLeft,
+        tileRight,
+        tileBottom,
+      )
+      return
+    }
+    const angle = mode >= 1 && mode <= 8 ? (modeToAngle[mode] ?? 0) + angleDelta * 3 : 0
+    if (angle === 90 || angle === 180) {
+      // Axis-aligned predictions just repeat a row or its immediate left sample.
+      const columns = Math.min(width, plane.width - x)
+      const rows = Math.min(height, plane.height - y)
+      const above = haveAbove ? planeStorageOffset(plane, (y - 1) * plane.stride + x) : 0
+      const side = haveLeft ? planeStorageOffset(plane, y * plane.stride + x - 1) : 0
+      const fallback =
+        angle === 90
+          ? haveLeft
+            ? (plane.data[side] ?? lowerEdge)
+            : lowerEdge
+          : haveAbove
+            ? (plane.data[above] ?? upperEdge)
+            : upperEdge
+      for (let row = 0; row < rows; row++) {
+        const start = planeStorageOffset(plane, (y + row) * plane.stride + x)
+        if (angle === 90 && haveAbove) {
+          plane.data.copyWithin(start, above, above + columns)
         } else {
-          const bias = 256 * right + 128
-          for (let col = 0; col < visibleWidth; col += 1) {
-            plane.data[target + col] = ((weightsX[col] ?? 0) * leftDelta + bias) >> 8
-          }
+          const sample = angle === 180 && haveLeft ? (plane.data[start - 1] ?? fallback) : fallback
+          plane.data.fill(sample, start, start + columns)
         }
       }
       return
     }
-    const angle = mode >= 1 && mode <= 8 ? (modeToAngle[mode] ?? 0) + angleDelta * 3 : 0
+    const reconstructed = this.#reconstructedContexts[planeIndex]
+    const superblockHeight = (this.#superblockMi * 4) >> (planeIndex === 0 ? 0 : this.#chromaShiftY)
+    // A lower-left sample in the next superblock row aliases a previous row
+    // in the context ring, but has not yet been reconstructed.
+    const nextRow = (y & -superblockHeight) + superblockHeight
+    const isReconstructed = (sampleX: number, sampleY: number): boolean => {
+      if (
+        sampleX < 0 ||
+        sampleY < 0 ||
+        sampleX >= plane.width ||
+        sampleY >= plane.height ||
+        sampleY >= nextRow
+      ) {
+        return false
+      }
+      return (
+        (reconstructed[this.#planeContextIndex(planeIndex, sampleY >> 2, sampleX >> 2)] ?? 0) !== 0
+      )
+    }
     const edgeLength = width + height
     const extraEdgeLength = Math.min(width, height)
     const effectiveTopRight = topRightAvailable && x + width < tileRight
@@ -3994,18 +4060,18 @@ export class RestrictedIntraTileDecoder {
     }
     let upsampleAbove = false
     let upsampleLeft = false
-    if (mode >= 1 && mode <= 8 && this.#sequence.enableIntraEdgeFilter) {
+    if (directional && this.#sequence.enableIntraEdgeFilter) {
       if (angle > 90 && angle < 180 && width + height >= 24) {
         topLeft = ((left[0] ?? topLeft) * 5 + topLeft * 6 + (above[0] ?? topLeft) * 5 + 8) >> 4
       }
-      if (angle !== 90 && angle !== 180) {
-        const aboveStrength = intraEdgeStrength(width + height, angle - 90, smoothEdge)
-        const aboveCount = Math.min(width, plane.width - x) + (angle < 90 ? height : 0)
-        if (aboveLength) filterIntraEdge(above, topLeft, aboveCount, aboveStrength)
-        const leftStrength = intraEdgeStrength(width + height, angle - 180, smoothEdge)
-        const leftCount = Math.min(height, plane.height - y) + (angle > 180 ? width : 0)
-        if (leftLength) filterIntraEdge(left, topLeft, leftCount, leftStrength)
-      }
+      const aboveStrength = intraEdgeStrength(width + height, angle - 90, smoothEdge)
+      const aboveCount =
+        Math.min(width, this.#planes[planeIndex].width - x) + (angle < 90 ? height : 0)
+      if (aboveLength) filterIntraEdge(above, topLeft, aboveCount, aboveStrength)
+      const leftStrength = intraEdgeStrength(width + height, angle - 180, smoothEdge)
+      const leftCount =
+        Math.min(height, this.#planes[planeIndex].height - y) + (angle > 180 ? width : 0)
+      if (leftLength) filterIntraEdge(left, topLeft, leftCount, leftStrength)
       const upsampleLimit = smoothEdge ? 8 : 16
       const aboveDistance = Math.abs(angle - 90)
       const leftDistance = Math.abs(angle - 180)
@@ -4017,84 +4083,171 @@ export class RestrictedIntraTileDecoder {
       upsampleLeft =
         leftLength > 0 && leftDistance > 0 && leftDistance < 40 && width + height <= upsampleLimit
     }
-    if (directional && angle !== 90 && angle !== 180) {
-      const mixed = angle > 90 && angle < 180
-      const dx = directionalDerivatives[mixed ? 180 - angle : angle] ?? 0
-      const dy = directionalDerivatives[mixed ? angle - 90 : 270 - angle] ?? 0
-      const aboveStep = upsampleAbove ? 2 : 1
-      const leftStep = upsampleLeft ? 2 : 1
-      const top = upsampleAbove ? this.#expandedAbove : above
-      const side = upsampleLeft ? this.#expandedLeft : left
-      if (upsampleAbove) upsampleIntraEdge(above, aboveLength, topLeft, this.#sampleMaximum, top)
-      if (upsampleLeft) upsampleIntraEdge(left, leftLength, topLeft, this.#sampleMaximum, side)
-      const lastTop = upsampleAbove ? aboveLength * 2 : aboveLength - 1
-      const lastSide = upsampleLeft ? leftLength * 2 : leftLength - 1
-      const visibleWidth = Math.min(width, plane.width - x)
-      const visibleHeight = Math.min(height, plane.height - y)
-      if (angle > 90) {
-        const direction = mixed ? -dy : dy
-        for (let column = 0; column < visibleWidth; column += 1) {
-          const projected = (column + 1) * direction
-          this.#leftPredictionBase[column] =
-            (projected >> (upsampleLeft ? 5 : 6)) + (upsampleLeft ? 2 : 0)
-          this.#leftPredictionWeight[column] = ((projected * leftStep) >> 1) & 31
-        }
-      }
-      for (let row = 0; row < visibleHeight; row += 1) {
-        const target = planeStorageOffset(plane, (y + row) * plane.stride + x)
-        // In the middle angular zone, projections left of -1 use the left
-        // edge. All later columns use the same fractional position on top.
-        const distance = (row + 1) * dx
-        const firstTop = mixed
-          ? Math.min(visibleWidth, Math.max(0, Math.ceil(distance / 64) - 1))
-          : angle > 180
-            ? visibleWidth
-            : 0
-        for (let column = 0; column < firstTop; column += 1) {
-          const idx = row * leftStep + (this.#leftPredictionBase[column] ?? 0)
-          plane.data[target + column] = interpolateIntraEdge(
-            side,
-            lastSide,
-            idx,
-            this.#leftPredictionWeight[column] ?? 0,
-            topLeft,
-          )
-        }
-        const projected = mixed ? -distance : distance
-        let idx =
-          (projected >> (upsampleAbove ? 5 : 6)) + firstTop * aboveStep + (upsampleAbove ? 2 : 0)
-        const weight = ((projected * aboveStep) >> 1) & 31
-        for (let column = firstTop; column < visibleWidth; column += 1) {
-          plane.data[target + column] = interpolateIntraEdge(top, lastTop, idx, weight, topLeft)
-          idx += aboveStep
-        }
-      }
+    if (directional) {
+      this.#predictDirectional(
+        plane,
+        x,
+        y,
+        width,
+        height,
+        angle,
+        topLeft,
+        aboveLength,
+        leftLength,
+        upsampleAbove,
+        upsampleLeft,
+      )
       return
     }
+    if (mode !== 12) throw invalidInput(`Invalid AV1 intra prediction mode ${mode}`)
     const visibleWidth = Math.min(width, plane.width - x)
     const visibleHeight = Math.min(height, plane.height - y)
     for (let row = 0; row < visibleHeight; row += 1) {
       const target = planeStorageOffset(plane, (y + row) * plane.stride + x)
       const side = left[row] ?? midpoint
-      if (angle === 90) {
-        for (let col = 0; col < visibleWidth; col += 1)
-          plane.data[target + col] = above[col] ?? midpoint
-      } else if (angle === 180) {
-        for (let col = 0; col < visibleWidth; col += 1) plane.data[target + col] = side
-      } else if (mode === 12) {
-        const distanceAbove = Math.abs(side - topLeft)
+      const distanceAbove = Math.abs(side - topLeft)
+      for (let col = 0; col < visibleWidth; col += 1) {
+        const top = above[col] ?? midpoint
+        const distanceLeft = Math.abs(top - topLeft)
+        const distanceCorner = Math.abs(top + side - 2 * topLeft)
+        plane.data[target + col] =
+          distanceLeft <= distanceAbove && distanceLeft <= distanceCorner
+            ? side
+            : distanceAbove <= distanceCorner
+              ? top
+              : topLeft
+      }
+    }
+  }
+
+  #predictSmooth(
+    plane: Plane,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    mode: number,
+    haveAbove: boolean,
+    haveLeft: boolean,
+    tileRight: number,
+    tileBottom: number,
+  ): void {
+    const midpoint = this.#sampleMidpoint
+    const lowerEdge = midpoint - 1
+    const upperEdge = midpoint + 1
+    const weightsX = smoothWeights.get(width)
+    const weightsY = smoothWeights.get(height)
+    if (!weightsX || !weightsY)
+      throw unsupportedOperation(`Smooth AV1 prediction size ${width}x${height}`)
+    const top = (y - 1) * plane.stride
+    const side = x - 1
+    const defaultTop = haveLeft ? planeRead(plane, y * plane.stride + side, midpoint) : lowerEdge
+    const defaultLeft = haveAbove ? planeRead(plane, top + x, midpoint) : upperEdge
+    const above = this.#above
+    for (let col = 0; col < width; col += 1) {
+      above[col] = haveAbove
+        ? planeRead(plane, top + Math.min(x + col, tileRight - 1), midpoint)
+        : defaultTop
+    }
+    const right = above[width - 1] ?? midpoint
+    const bottom = haveLeft
+      ? planeRead(plane, Math.min(y + height - 1, tileBottom - 1) * plane.stride + side, midpoint)
+      : defaultLeft
+    const visibleWidth = Math.min(width, plane.width - x)
+    const visibleHeight = Math.min(height, plane.height - y)
+    for (let row = 0; row < visibleHeight; row += 1) {
+      const target = planeStorageOffset(plane, (y + row) * plane.stride + x)
+      const left = haveLeft
+        ? planeRead(plane, Math.min(y + row, tileBottom - 1) * plane.stride + side, midpoint)
+        : defaultLeft
+      const wy = weightsY[row] ?? 0
+      // Factor out the constant right and bottom edges of each output row.
+      const leftDelta = left - right
+      if (mode === 9) {
+        const bias = (256 - wy) * bottom + 256 * right + 256
         for (let col = 0; col < visibleWidth; col += 1) {
-          const top = above[col] ?? midpoint
-          const distanceLeft = Math.abs(top - topLeft)
-          const distanceCorner = Math.abs(top + side - 2 * topLeft)
           plane.data[target + col] =
-            distanceLeft <= distanceAbove && distanceLeft <= distanceCorner
-              ? side
-              : distanceAbove <= distanceCorner
-                ? top
-                : topLeft
+            (wy * (above[col] ?? midpoint) + (weightsX[col] ?? 0) * leftDelta + bias) >> 9
         }
-      } else throw invalidInput(`Invalid AV1 intra prediction mode ${mode}`)
+      } else if (mode === 10) {
+        const bias = (256 - wy) * bottom + 128
+        for (let col = 0; col < visibleWidth; col += 1) {
+          plane.data[target + col] = (wy * (above[col] ?? midpoint) + bias) >> 8
+        }
+      } else {
+        const bias = 256 * right + 128
+        for (let col = 0; col < visibleWidth; col += 1) {
+          plane.data[target + col] = ((weightsX[col] ?? 0) * leftDelta + bias) >> 8
+        }
+      }
+    }
+  }
+
+  #predictDirectional(
+    plane: Plane,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    angle: number,
+    topLeft: number,
+    aboveLength: number,
+    leftLength: number,
+    upsampleAbove: boolean,
+    upsampleLeft: boolean,
+  ): void {
+    const above = this.#above
+    const left = this.#left
+    const mixed = angle > 90 && angle < 180
+    const dx = directionalDerivatives[mixed ? 180 - angle : angle] ?? 0
+    const dy = directionalDerivatives[mixed ? angle - 90 : 270 - angle] ?? 0
+    const aboveStep = upsampleAbove ? 2 : 1
+    const leftStep = upsampleLeft ? 2 : 1
+    const top = upsampleAbove ? this.#expandedAbove : above
+    const side = upsampleLeft ? this.#expandedLeft : left
+    if (upsampleAbove) upsampleIntraEdge(above, aboveLength, topLeft, this.#sampleMaximum, top)
+    if (upsampleLeft) upsampleIntraEdge(left, leftLength, topLeft, this.#sampleMaximum, side)
+    const lastTop = upsampleAbove ? aboveLength * 2 : aboveLength - 1
+    const lastSide = upsampleLeft ? leftLength * 2 : leftLength - 1
+    const visibleWidth = Math.min(width, plane.width - x)
+    const visibleHeight = Math.min(height, plane.height - y)
+    if (angle > 90) {
+      const direction = mixed ? -dy : dy
+      for (let column = 0; column < visibleWidth; column += 1) {
+        const projected = (column + 1) * direction
+        this.#leftPredictionBase[column] =
+          (projected >> (upsampleLeft ? 5 : 6)) + (upsampleLeft ? 2 : 0)
+        this.#leftPredictionWeight[column] = ((projected * leftStep) >> 1) & 31
+      }
+    }
+    for (let row = 0; row < visibleHeight; row += 1) {
+      const target = planeStorageOffset(plane, (y + row) * plane.stride + x)
+      // In the middle angular zone, projections left of -1 use the left
+      // edge. All later columns use the same fractional position on top.
+      const distance = (row + 1) * dx
+      const firstTop = mixed
+        ? Math.min(visibleWidth, Math.max(0, Math.ceil(distance / 64) - 1))
+        : angle > 180
+          ? visibleWidth
+          : 0
+      for (let column = 0; column < firstTop; column += 1) {
+        const idx = row * leftStep + (this.#leftPredictionBase[column] ?? 0)
+        plane.data[target + column] = interpolateIntraEdge(
+          side,
+          lastSide,
+          idx,
+          this.#leftPredictionWeight[column] ?? 0,
+          topLeft,
+        )
+      }
+      const projected = mixed ? -distance : distance
+      let idx =
+        (projected >> (upsampleAbove ? 5 : 6)) + firstTop * aboveStep + (upsampleAbove ? 2 : 0)
+      const weight = ((projected * aboveStep) >> 1) & 31
+      for (let column = firstTop; column < visibleWidth; column += 1) {
+        plane.data[target + column] = interpolateIntraEdge(top, lastTop, idx, weight, topLeft)
+        idx += aboveStep
+      }
     }
   }
 
@@ -4106,7 +4259,7 @@ export class RestrictedIntraTileDecoder {
     lumaEndX: number,
     lumaEndY: number,
   ): number {
-    const luma = this.#planes[0]
+    const luma = this.#cflEdge ?? this.#planes[0]
     const samples = this.#cflSamples
     const sampleWidth = 1 << this.#chromaShiftX
     const sampleHeight = 1 << this.#chromaShiftY
@@ -4180,9 +4333,10 @@ export class RestrictedIntraTileDecoder {
     for (let row = 0; row < visibleHeight; row += 2) {
       const firstTarget = planeStorageOffset(plane, (y + row) * plane.stride + x)
       const secondTarget = planeStorageOffset(plane, (y + row + 1) * plane.stride + x)
+      const upperTarget =
+        row === 0 ? 0 : planeStorageOffset(plane, (y + row - 1) * plane.stride + x)
       for (let column = 0; column < visibleWidth; column += 4) {
-        const top = (y + row - 1) * plane.stride + x + column
-        const side = (y + row) * plane.stride + x + column - 1
+        const top = upperTarget + column
         const northwest =
           row === 0
             ? column === 0
@@ -4190,19 +4344,19 @@ export class RestrictedIntraTileDecoder {
               : (above[column - 1] ?? lowerEdge)
             : column === 0
               ? (left[row - 1] ?? upperEdge)
-              : planeRead(plane, top - 1, midpoint)
-        const n0 = row === 0 ? (above[column] ?? lowerEdge) : planeRead(plane, top, midpoint)
-        const n1 =
-          row === 0 ? (above[column + 1] ?? lowerEdge) : planeRead(plane, top + 1, midpoint)
-        const n2 =
-          row === 0 ? (above[column + 2] ?? lowerEdge) : planeRead(plane, top + 2, midpoint)
-        const n3 =
-          row === 0 ? (above[column + 3] ?? lowerEdge) : planeRead(plane, top + 3, midpoint)
-        const w0 = column === 0 ? (left[row] ?? upperEdge) : planeRead(plane, side, midpoint)
+              : (plane.data[top - 1] ?? midpoint)
+        const n0 = row === 0 ? (above[column] ?? lowerEdge) : (plane.data[top] ?? midpoint)
+        const n1 = row === 0 ? (above[column + 1] ?? lowerEdge) : (plane.data[top + 1] ?? midpoint)
+        const n2 = row === 0 ? (above[column + 2] ?? lowerEdge) : (plane.data[top + 2] ?? midpoint)
+        const n3 = row === 0 ? (above[column + 3] ?? lowerEdge) : (plane.data[top + 3] ?? midpoint)
+        const w0 =
+          column === 0
+            ? (left[row] ?? upperEdge)
+            : (plane.data[firstTarget + column - 1] ?? midpoint)
         const w1 =
           column === 0
             ? (left[row + 1] ?? upperEdge)
-            : planeRead(plane, side + plane.stride, midpoint)
+            : (plane.data[secondTarget + column - 1] ?? midpoint)
         const count = Math.min(4, visibleWidth - column)
         for (let localX = 0; localX < count; localX += 1) {
           const offset = localX * 7
@@ -4633,7 +4787,8 @@ const tileContextBytes = (
     rowBytes += bytes
     maximum = Math.max(maximum, rowBytes)
   }
-  // Account for one live entropy reader and transform scratch per tile column.
+  // Account for one live entropy reader and transform scratch per tile column,
+  // including at most one 68x68 Uint16 CfL window per active tile reader.
   const extraReaders = concurrent ? frame.header.tileColumns - 1 : 0
   return maximum + 2 * 1_024 * 1_024 + extraReaders * 256 * 1_024
 }
@@ -5148,7 +5303,7 @@ export const decodeAv1AnimationFrame = (
 ): Av1AnimationReference => {
   const { header } = frame
   const { inter } = header
-  if (frame.tiles.length !== 1 || header.filmGrain || header.upscaledWidth !== header.frameWidth) {
+  if (frame.tiles.length !== 1 || header.upscaledWidth !== header.frameWidth) {
     throw unsupportedOperation('Unsupported AV1 animation prediction tools or tile layout')
   }
   let context: Av1AnimationContext | undefined
@@ -5298,7 +5453,9 @@ export const decodeRestrictedAv1Intra = (
     u: decodedPlanes[1].data,
     v: decodedPlanes[2].data,
   }
-  if (frame.header.filmGrain) applyAv1FilmGrain(sequence, decoded, frame.header.filmGrain)
+  // Prediction slots must remain grain-free, including hidden and spatial layers.
+  if (!animation && frame.header.filmGrain)
+    applyAv1FilmGrain(sequence, decoded, frame.header.filmGrain)
   return decoded
 }
 
@@ -5464,6 +5621,123 @@ export interface Av1PixelRegion {
 }
 
 const clampWord = (sample: number): number => Math.max(0, Math.min(65535, Math.round(sample)))
+
+// Unscaled 4:4:4 has one chroma sample per output pixel. Keep the
+// normalization order used by the general path for exact rounding.
+const writeAv1Rgba444 = (
+  frame: Av1DecodedFrame,
+  region: Av1PixelRegion,
+  output: Uint8Array,
+  offset: number,
+  stride: number,
+  yBias: number,
+  yRange: number,
+  midpoint: number,
+  uvRange: number,
+  redChroma: number,
+  redGreenChroma: number,
+  blueGreenChroma: number,
+  blueChroma: number,
+): Uint8Array => {
+  const { y, u, v, yStride, chromaStride, yOrigin = 0, chromaYOrigin = 0 } = frame
+  const rgba = new DataView(output.buffer, output.byteOffset, output.byteLength)
+  for (let row = 0; row < region.height; row++) {
+    let luma = (region.y + row - yOrigin) * yStride + region.x
+    let chroma = (region.y + row - chromaYOrigin) * chromaStride + region.x
+    let target = offset + row * stride
+    for (let x = 0; x < region.width; x++, chroma++, target += 4) {
+      const value = ((y[luma++] ?? 0) - yBias) / yRange
+      const cb = ((u[chroma] ?? midpoint) - midpoint) / uvRange
+      const cr = ((v[chroma] ?? midpoint) - midpoint) / uvRange
+      let red = ((value + redChroma * cr) * 255 + 0.5) | 0
+      let green = ((value - redGreenChroma * cr - blueGreenChroma * cb) * 255 + 0.5) | 0
+      let blue = ((value + blueChroma * cb) * 255 + 0.5) | 0
+      if ((red | green | blue) >>> 8 !== 0) {
+        red = clipSampleByte(red)
+        green = clipSampleByte(green)
+        blue = clipSampleByte(blue)
+      }
+      rgba.setUint32(target, 0xff000000 | (blue << 16) | (green << 8) | red, true)
+    }
+  }
+  return output
+}
+
+// Specialize the four-sample interpolation for unscaled 8-bit SDR.
+const writeAv1Rgba420Row = (
+  frame: Av1DecodedFrame,
+  region: Av1PixelRegion,
+  rgba: DataView,
+  sourceY: number,
+  target: number,
+  fullRange: boolean,
+  redChroma: number,
+  redGreenChroma: number,
+  blueGreenChroma: number,
+  blueChroma: number,
+): void => {
+  const yOrigin = frame.yOrigin ?? 0
+  const chromaYOrigin = frame.chromaYOrigin ?? 0
+  const yPlane = frame.y
+  const uPlane = frame.u
+  const vPlane = frame.v
+  const yStride = frame.yStride
+  const chromaStride = frame.chromaStride
+  const chromaWidth = frame.chromaWidth
+  const chromaHeight = frame.chromaHeight
+  const lumaGain = fullRange ? 1 : 255 / 219
+  const lumaBias = fullRange ? 0 : -16 * lumaGain
+  const chromaGain = fullRange ? 1 : 255 / 224
+  const crRed = redChroma * chromaGain
+  const crGreen = redGreenChroma * chromaGain
+  const cbGreen = blueGreenChroma * chromaGain
+  const cbBlue = blueChroma * chromaGain
+  const midpoint = 128
+  const endX = region.x + region.width
+  const lumaRow = (sourceY - yOrigin) * yStride
+  const top = (sourceY - 1) >> 1
+  const topRow = (Math.max(0, top) - chromaYOrigin) * chromaStride
+  const bottomRow = (Math.min(chromaHeight - 1, top + 1) - chromaYOrigin) * chromaStride
+  const bottomWeight = (sourceY & 1) === 1 ? 1 : 3
+  const topWeight = 4 - bottomWeight
+  const first = Math.max(0, (region.x - 1) >> 1)
+  // The 12-bit weighted sums for U and V fit in separate halfwords,
+  // so both channels can share each multiply.
+  let left = 0
+  let next =
+    ((uPlane[topRow + first] ?? midpoint) | ((vPlane[topRow + first] ?? midpoint) << 16)) *
+      topWeight +
+    ((uPlane[bottomRow + first] ?? midpoint) | ((vPlane[bottomRow + first] ?? midpoint) << 16)) *
+      bottomWeight
+  for (let sourceX = region.x; sourceX < endX; sourceX++) {
+    // Adjacent luma samples share a pair of vertical chroma sums.
+    if (sourceX === region.x || (sourceX & 1) !== 0) {
+      left = next
+      const right = Math.min((sourceX + 1) >> 1, chromaWidth - 1)
+      next =
+        ((uPlane[topRow + right] ?? midpoint) | ((vPlane[topRow + right] ?? midpoint) << 16)) *
+          topWeight +
+        ((uPlane[bottomRow + right] ?? midpoint) |
+          ((vPlane[bottomRow + right] ?? midpoint) << 16)) *
+          bottomWeight
+    }
+    const rightWeight = (sourceX & 1) === 1 ? 1 : 3
+    const chroma = Math.imul(left, 4 - rightWeight) + Math.imul(next, rightWeight)
+    const cb = (chroma & 4095) / 16 - midpoint
+    const cr = (chroma >>> 16) / 16 - midpoint
+    const y = (yPlane[lumaRow + sourceX] ?? 0) * lumaGain + lumaBias
+    let red = (y + crRed * cr + 0.5) | 0
+    let green = (y - crGreen * cr - cbGreen * cb + 0.5) | 0
+    let blue = (y + cbBlue * cb + 0.5) | 0
+    if ((red | green | blue) >>> 8 !== 0) {
+      red = clipSampleByte(red)
+      green = clipSampleByte(green)
+      blue = clipSampleByte(blue)
+    }
+    rgba.setUint32(target, 0xff000000 | (blue << 16) | (green << 8) | red, true)
+    target += 4
+  }
+}
 
 export const av1ToRgbaRegion = (
   sequence: Av1SequenceHeader,
@@ -5743,6 +6017,52 @@ export const av1ToRgbaRegion = (
     }
     return output
   }
+  if (
+    sequence.chromaSubsampling === '444' &&
+    scaleDenominator === 1 &&
+    !toneMap &&
+    color.matrixCoefficients !== 10
+  ) {
+    return writeAv1Rgba444(
+      frame,
+      region,
+      output,
+      offset,
+      stride,
+      color.fullRange ? 0 : limitedLumaMinimum,
+      color.fullRange ? sampleMaximum : limitedLumaRange,
+      sampleMidpoint,
+      color.fullRange ? sampleMaximum : limitedChromaRange,
+      redChroma,
+      redGreenChroma,
+      blueGreenChroma,
+      blueChroma,
+    )
+  }
+  if (
+    sequence.chromaSubsampling === '420' &&
+    scaleDenominator === 1 &&
+    sequence.bitDepth === 8 &&
+    !toneMap &&
+    color.matrixCoefficients !== 10
+  ) {
+    const rgba = new DataView(output.buffer, output.byteOffset, output.byteLength)
+    for (let row = 0; row < region.height; row++) {
+      writeAv1Rgba420Row(
+        frame,
+        region,
+        rgba,
+        region.y + row,
+        offset + row * stride,
+        color.fullRange,
+        redChroma,
+        redGreenChroma,
+        blueGreenChroma,
+        blueChroma,
+      )
+    }
+    return output
+  }
   const transferCharacteristics = color.transferCharacteristics ?? sequence.transferCharacteristics
   const toLinear = toneMap
     ? (encoded: number): number => nclxHdrToLinear(toneMap, encoded)
@@ -5851,70 +6171,6 @@ export const av1ToRgbaRegion = (
     const chromaHeight = frame.chromaHeight
     const chromaXLimit = chromaWidth * 2 - 1
     const chromaYLimit = chromaHeight * 2 - 1
-    if (!toneMap && sequence.bitDepth === 8 && color.matrixCoefficients !== 10) {
-      const rgba = new DataView(output.buffer, output.byteOffset, output.byteLength)
-      const lumaGain = color.fullRange ? 1 : 255 / limitedLumaRange
-      const lumaBias = color.fullRange ? 0 : -limitedLumaMinimum * lumaGain
-      const chromaGain = color.fullRange ? 1 : 255 / limitedChromaRange
-      const crRed = redChroma * chromaGain
-      const crGreen = redGreenChroma * chromaGain
-      const cbGreen = blueGreenChroma * chromaGain
-      const cbBlue = blueChroma * chromaGain
-      const midpoint = sampleMidpoint
-      const endX = region.x + region.width
-      for (let localY = 0; localY < region.height; localY += 1) {
-        const sourceY = region.y + localY
-        const lumaRow = (sourceY - yOrigin) * yStride
-        const top = (sourceY - 1) >> 1
-        const topRow = (Math.max(0, top) - chromaYOrigin) * chromaStride
-        const bottomRow = (Math.min(chromaHeight - 1, top + 1) - chromaYOrigin) * chromaStride
-        const bottomWeight = (sourceY & 1) === 1 ? 1 : 3
-        const topWeight = 4 - bottomWeight
-        let sourceX = region.x
-        let chromaX = (sourceX - 1) >> 1
-        const first = Math.max(0, chromaX)
-        // Their 12-bit interpolated samples fit in separate halfwords.
-        // Apply each of the four chroma weights to U and V together.
-        let left =
-          ((uPlane[topRow + first] ?? midpoint) | ((vPlane[topRow + first] ?? midpoint) << 16)) *
-            topWeight +
-          ((uPlane[bottomRow + first] ?? midpoint) |
-            ((vPlane[bottomRow + first] ?? midpoint) << 16)) *
-            bottomWeight
-        let target = offset + localY * stride
-        while (sourceX < endX) {
-          chromaX += 1
-          const right = Math.min(chromaX, chromaWidth - 1)
-          const next =
-            ((uPlane[topRow + right] ?? midpoint) | ((vPlane[topRow + right] ?? midpoint) << 16)) *
-              topWeight +
-            ((uPlane[bottomRow + right] ?? midpoint) |
-              ((vPlane[bottomRow + right] ?? midpoint) << 16)) *
-              bottomWeight
-          // Two adjacent luma samples share the same pair of vertical chroma sums.
-          const endPair = Math.min(endX, 2 * chromaX + 1)
-          for (; sourceX < endPair; sourceX += 1) {
-            const rightWeight = (sourceX & 1) === 1 ? 1 : 3
-            const chroma = Math.imul(left, 4 - rightWeight) + Math.imul(next, rightWeight)
-            const cb = (chroma & 4095) / 16 - midpoint
-            const cr = (chroma >>> 16) / 16 - midpoint
-            const y = (yPlane[lumaRow + sourceX] ?? 0) * lumaGain + lumaBias
-            let red = (y + crRed * cr + 0.5) | 0
-            let green = (y - crGreen * cr - cbGreen * cb + 0.5) | 0
-            let blue = (y + cbBlue * cb + 0.5) | 0
-            if ((red | green | blue) >>> 8 !== 0) {
-              red = clipSampleByte(red)
-              green = clipSampleByte(green)
-              blue = clipSampleByte(blue)
-            }
-            rgba.setUint32(target, 0xff000000 | (blue << 16) | (green << 8) | red, true)
-            target += 4
-          }
-          left = next
-        }
-      }
-      return output
-    }
     for (let localY = 0; localY < region.height; localY += 1) {
       const sourceY = region.y + localY
       const lumaRow = (sourceY - yOrigin) * yStride

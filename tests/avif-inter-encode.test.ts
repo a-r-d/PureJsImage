@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { avifCodec } from '../src/codecs/avif.ts'
 import { inspectAvifInput } from '../src/codecs/avif-metadata.ts'
 import { defaultImageLimits } from '../src/limits.ts'
+import type { AvifEncodeOptions } from '../src/pipeline.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
 import { Image } from './image-library.ts'
@@ -22,17 +24,48 @@ const pixels = (index: number) => {
   })
 }
 
-const encode = async (keyFrameInterval: number, rows: number) => {
+const panWidth = 48,
+  panHeight = 72
+const panPixels = (index: number) => {
+  const shift = [0, 0, 2, 4, 6, 8][index] ?? 0
+  return Uint8Array.from({ length: panWidth * panHeight }, (_, i) => {
+    if (!index) return 128
+    const x = i % panWidth,
+      y = Math.floor(i / panWidth)
+    const u = (x + shift) % panWidth
+    const v = (y + (x < 24 ? 0 : shift)) % panHeight
+    const p = v * panWidth + u
+    return (p * 31 + (p >> 3) + ((p * p) >> 4)) & 255
+  })
+}
+
+const rgba = { width, height, stride, frameCount: 7, format: 'rgba8', pixels } as const
+const pan = {
+  width: panWidth,
+  height: panHeight,
+  stride: panWidth,
+  frameCount: 6,
+  format: 'gray8',
+  pixels: panPixels,
+} as const
+
+const encode = async (
+  keyFrameInterval: number,
+  rows: number,
+  options: AvifEncodeOptions = { lossless: 'rgb' },
+  source: typeof rgba | typeof pan = rgba,
+) => {
+  const { width, height, stride, frameCount, format, pixels } = source
   const sink = new Uint8ArraySink()
   const encoder = await avifCodec.createAnimationEncoder?.(sink, {
     width,
     height,
-    pixelFormat: 'rgba8',
-    frameCount: 7,
-    options: { lossless: 'rgb', keyFrameInterval },
+    pixelFormat: format,
+    frameCount,
+    options: { ...options, keyFrameInterval },
   })
   if (!encoder) throw new Error('Missing AVIF animation encoder')
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < frameCount; i++) {
     const data = pixels(i)
     const frame = await encoder.frame({ durationMs: 40 })
     for (let y = 0; y < height; y += rows) {
@@ -42,7 +75,7 @@ const encode = async (keyFrameInterval: number, rows: number) => {
         y,
         width,
         height: end - y,
-        format: 'rgba8',
+        format,
         stride,
         data: data.subarray(y * stride, end * stride),
       })
@@ -115,7 +148,7 @@ it.each([10, 12] as const)(
   },
 )
 
-it('rejects invalid intervals, lossy prediction, stills and excess reference memory', async () => {
+it('rejects invalid intervals, stills and excess reference memory', async () => {
   const direct = (keyFrameInterval: number, lossless: boolean | 'rgb', maxDecodedBytes = 1 << 24) =>
     avifCodec.createAnimationEncoder?.(new Uint8ArraySink(), {
       width,
@@ -127,10 +160,64 @@ it('rejects invalid intervals, lossy prediction, stills and excess reference mem
   for (const interval of [0, 1.5, 65536]) {
     await expect(direct(interval, 'rgb')).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   }
-  await expect(direct(2, false)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  await expect(direct(2, false, 24 * 72 * 4)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
   await expect(direct(2, 'rgb', 24 * 72 * 4)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
   const still = await Image.open(independent)
   await expect(
     still.avif({ keyFrameInterval: 2, lossless: 'rgb' }).toBuffer(),
   ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
 })
+
+// Both FFmpeg decoders gave the same hash for these six native frames.
+// ffmpeg -c:v libdav1d (or libaom-av1) -i pan.avif -map 0:1 -pix_fmt gray -f hash -
+it('predicts horizontal and diagonal motion across the 64-row boundary', async () => {
+  const encodePan = (interval: number, rows: number) => encode(interval, rows, { quality: 72 }, pan)
+  const bytes = await encodePan(6, 7)
+  expect(Buffer.from(bytes).equals(await encodePan(6, panHeight))).toBe(true)
+  expect(bytes.length).toBeLessThan((await encodePan(1, panHeight)).length)
+  const decoder = await avifCodec.createAnimationDecoder?.(
+    new MemorySource(bytes),
+    defaultImageLimits,
+  )
+  if (!decoder) throw new Error('Missing AVIF decoder')
+  const hash = createHash('sha256')
+  for await (const frame of decoder.frames()) {
+    for await (const block of frame.decode()) hash.update(block.data.filter((_, i) => i % 4 === 0))
+  }
+  expect(hash.digest('hex')).toBe(
+    '9043fcba723516ebbc824b5f6527f748c39caa77c060fae9d470e349a2879be8',
+  )
+})
+
+it.each([
+  { bitDepth: 8, chromaSubsampling: '420', alpha: undefined },
+  { bitDepth: 10, chromaSubsampling: '420', alpha: undefined },
+  { bitDepth: 12, chromaSubsampling: '444', alpha: 85 },
+] as const)(
+  'preserves $bitDepth-bit $chromaSubsampling motion references during alpha seeks',
+  async ({ bitDepth, chromaSubsampling, alpha }) => {
+    const bytes = await encode(5, 7, {
+      bitDepth,
+      chromaSubsampling,
+      effort: 2,
+      ...(alpha ? { alpha } : {}),
+    })
+    const decoder = await avifCodec.createAnimationDecoder?.(
+      new MemorySource(bytes),
+      defaultImageLimits,
+    )
+    if (!decoder) throw new Error('Missing AVIF decoder')
+    const output: Uint8Array[] = []
+    for await (const frame of decoder.frames()) {
+      for await (const block of frame.decode()) if (frame.index === 3) output.push(block.data)
+    }
+    const image = await Image.open(bytes, { frame: 3 })
+    const decoded = await image.toRaw()
+    expect(Buffer.concat(output).equals(Buffer.from(decoded.data))).toBe(true)
+    if (!alpha) {
+      const expected = pixels(3).filter((_, i) => i % 4 === 3)
+      const actual = Buffer.from(decoded.data).filter((_, i) => i % 4 === 3)
+      expect(Buffer.from(actual).equals(expected)).toBe(true)
+    }
+  },
+)

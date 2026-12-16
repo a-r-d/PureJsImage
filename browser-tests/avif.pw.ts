@@ -404,3 +404,99 @@ test('decodes a dependent spatial enhancement and keeps AVIF grids deterministic
   )
   expect(result.equal).toBe(true)
 })
+
+test('re-encodes AVIF film grain as lossy motion frames with repeatable seeks', async ({
+  page,
+  browserName,
+}) => {
+  const bytes = await readFile('test-fixtures/avif/grain-motion.avif')
+  const result = await page.evaluate(
+    async (input) => {
+      const images = library.createImageLibrary([avif.avifCodec])
+      const animation = await images.open(Uint8Array.from(input), { animated: true })
+      const encoded = await animation
+        .avif({ quality: 78, keyFrameInterval: 3, chromaSubsampling: '444' })
+        .toUint8Array()
+      const timeline = await avif.avifCodec.createAnimationDecoder?.(
+        new library.MemorySource(encoded),
+        library.defaultImageLimits,
+      )
+      if (!timeline) throw new Error('Missing AVIF timeline')
+      const hashes = []
+      for await (const frame of timeline.frames()) {
+        const picture = new Uint8Array(64 * 64 * 4)
+        for await (const block of frame.decode()) picture.set(block.data, block.y * 64 * 4)
+        const seek = await (await images.open(encoded, { frame: frame.index })).toRaw()
+        if (!picture.every((value, index) => value === seek.data[index]))
+          throw new Error('AVIF seek differs from playback')
+        hashes.push([...new Uint8Array(await crypto.subtle.digest('SHA-256', picture))])
+      }
+      if (!globalThis.ImageDecoder || !(await ImageDecoder.isTypeSupported('image/avif')))
+        return { hashes }
+      const decoder = new ImageDecoder({
+        type: 'image/avif',
+        data: Uint8Array.from(encoded),
+        preferAnimation: true,
+      })
+      try {
+        const { image } = await decoder.decode({ frameIndex: 2 })
+        const size = [image.displayWidth, image.displayHeight]
+        image.close()
+        return { hashes, size }
+      } finally {
+        decoder.close()
+      }
+    },
+    [...bytes],
+  )
+  expect(new Set(result.hashes.map((hash) => hash.join(','))).size).toBe(3)
+  if (browserName === 'chromium') expect(result.size).toEqual([64, 64])
+})
+
+test('round trips AVIF Display P3 base, alpha and RGB gain samples in a browser', async ({
+  page,
+}) => {
+  await loadBundles(page, { hdr: 'src/hdr/index.ts' })
+  const jpeg = await readFile('benchmark/corpus/files/hdr-surgery-synthetic-rgb-progressive.jpg')
+  const bytes = await page.evaluate(
+    async (input) => {
+      const image = await hdr.openGainMapImage(Uint8Array.from(input))
+      const original = image.inspection().metadata
+      image.close()
+      const size = { width: 16, height: 12 }
+      const metadata = hdr.normalizeGainMapMetadata({
+        ...original,
+        baseDimensions: size,
+        gainMapDimensions: size,
+        baseColor: { ...original.baseColor, primaries: 'display-p3', alpha: 'straight' },
+        alternateColor: { ...original.alternateColor, primaries: 'display-p3' },
+      })
+      const base = {
+        ...size,
+        channels: 4 as const,
+        data: Uint8Array.from({ length: 16 * 12 * 4 }, (_, i) => i * 61),
+      }
+      const gainMap = {
+        ...size,
+        channels: 3 as const,
+        data: Uint8Array.from({ length: 16 * 12 * 3 }, (_, i) => i * 73),
+      }
+      const encoded = await hdr.assembleGainMapAvif({ base, gainMap, metadata })
+      const opened = await hdr.openGainMapImage(encoded)
+      try {
+        const decoded = await opened.previewTransformedComponents()
+        if (!gainMap.data.every((v, i) => decoded.gainMap.data[i] === v))
+          throw new Error('Changed RGB gain samples')
+        if (!base.data.every((v, i) => decoded.base.data[i] === v))
+          throw new Error('Changed RGBA samples')
+        return [...encoded]
+      } finally {
+        opened.close()
+      }
+    },
+    [...jpeg],
+  )
+  expect(await sharp(Uint8Array.from(bytes)).raw().toBuffer()).toEqual(
+    Buffer.from(Uint8Array.from({ length: 16 * 12 * 4 }, (_, i) => i * 61)),
+  )
+})

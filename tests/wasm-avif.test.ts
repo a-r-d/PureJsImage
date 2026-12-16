@@ -106,6 +106,16 @@ const digest = async (
   return { hash: hash.digest('hex'), rows }
 }
 
+it.each(variants)(
+  'uses the complete luma transform at clipped edges in a %s tile',
+  async (variant) => {
+    const source = new MemorySource(await readFile('test-fixtures/avif/cfl-edge-8.avif'))
+    const { codec, counts } = observe(undefined, variant, 1)
+    expect(await digest(codec, source)).toEqual(await digest(avifCodec, source))
+    expect(counts.tiles).toBe(1)
+  },
+)
+
 describe('AVIF restoration', () => {
   it.each([
     [

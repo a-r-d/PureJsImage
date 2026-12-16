@@ -131,7 +131,7 @@ describe('lossy AVIF encoding', () => {
       height: 193,
       gray: false,
       quality: 75,
-      nativeYuv: '3fff156a8afd5740ef59a1a50d86c50e49e91d37169be7bf1f4c7a6ecdb364ce',
+      nativeYuv: '2729c9d8eced08c2bbbe76cda22e24db9e55b8bfa58a697c984e46d67fae05a8',
     },
     {
       mixedTexture: true,
@@ -140,7 +140,7 @@ describe('lossy AVIF encoding', () => {
       height: 79,
       gray: false,
       quality: 1,
-      nativeYuv: '444980ceda8db4534a6c38bdde705e83222262856fd6103c99f3612a18afc7cb',
+      nativeYuv: '8a76b6e0e1d907c19308e4ba3c478bcf3c395dfabe63b619be9424c199b7d73c',
     },
     {
       mixedTexture: true,
@@ -149,7 +149,7 @@ describe('lossy AVIF encoding', () => {
       height: 79,
       gray: false,
       quality: 57,
-      nativeYuv: '857310dc5af8636475c7054c7f57362cfea174ebc0bab16834cb7db55f776926',
+      nativeYuv: '9ac5750440eb47d25556898564740ba57da1f53f7933fec055fe282ad7064b93',
     },
     {
       mixedTexture: true,
@@ -158,12 +158,12 @@ describe('lossy AVIF encoding', () => {
       height: 79,
       gray: false,
       quality: 100,
-      nativeYuv: '64a554aa013b5ec70d33cafd2168fd020b4eb6b4dc132df4ef35f72edb329f1f',
+      nativeYuv: 'de65b8074f3c0b9cdf6b909a4c2fe8fc2276fedae74687cf90b2c91e5c707ccd',
     },
     {
       screen: true,
       effort: 1,
-      nativeYuv: 'd914d2c1720010dd2e5c46f98bf3f7ce0a4c45060e33d140a8616132bc4c454d',
+      nativeYuv: 'ca2c32ca5a1cb0eefeffdd575b55e125bdd6a640db0ee8cdbd3de08f9113d972',
       width: 225,
       height: 139,
       gray: false,
@@ -180,7 +180,7 @@ describe('lossy AVIF encoding', () => {
     },
     {
       effort: 1,
-      nativeYuv: 'c63b62279f634dbb975ab42f7d4249f93ae09a4695f9f12f09c2e8560393b0d4',
+      nativeYuv: '4dd67726b7655c922a7c07fa21f4328bc787a458f41078c354d7117394be1ed0',
       width: 1,
       height: 1,
       gray: false,
@@ -196,7 +196,7 @@ describe('lossy AVIF encoding', () => {
     },
     {
       effort: 1,
-      nativeYuv: 'a65c5f0619f46be8109926246d4da30e7732702aabdf1eaee28caee888a8dfbd',
+      nativeYuv: '04a85c009e57ca0074a430377785e1f84f7012665801caf76c20e76f192727a5',
       width: 67,
       height: 73,
       gray: false,
@@ -204,7 +204,7 @@ describe('lossy AVIF encoding', () => {
     },
     {
       effort: 1,
-      nativeYuv: '6876dfc1558b0d6f9ed1f6dc244fed087ccffcc1ed0dba09e2cdc0b9c13647c0',
+      nativeYuv: '7a1a179514290f70b58613903e1d9a8fe7e8c6e971fca1688db964b7887c54c7',
       width: 128,
       height: 129,
       gray: false,
@@ -220,7 +220,7 @@ describe('lossy AVIF encoding', () => {
     },
     {
       effort: 2,
-      nativeYuv: '7a0a15fe150ef76f088458bca4e9125bf3ad0a105d4e5b672c5994c5e72921f1',
+      nativeYuv: 'ca169a0540211872ffedce23fe1ab14fbb7809845282ee7ceec382058c7a34df',
       width: 67,
       height: 73,
       gray: false,
@@ -276,6 +276,10 @@ describe('lossy AVIF encoding', () => {
       const coded = inspection.codedImages.find((c) => c.role === 'color')
       if (!coded) throw new Error('Missing color item')
       expect(coded.sequence.monochrome).toBe(gray)
+      if (!gray) {
+        expect(coded.sequence.matrixCoefficients).toBe(6)
+        expect(inspection.nclx).toMatchObject({ matrixCoefficients: 6, fullRange: true })
+      }
       for (const item of inspection.codedImages)
         expect(item.configurationMatchesSequence).toBe(true)
       if (width < 16 || height < 16) expect(coded.sequence.operatingPoints[0]?.level).toBe(31)
@@ -471,8 +475,50 @@ describe('lossy AVIF encoding', () => {
     const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
     const file = await image.avif({ quality: 72 }).toBuffer()
     expect(createHash('sha256').update(file).digest('hex')).toBe(
-      '3672740fc8a931fe19efbea5082e54fe1d5ae6c23610214908f5009d596d627b',
+      'afc458d71f751e87d06bb92209aa7ac2a4d47bea95414b86e9785c6fae437740',
     )
+  })
+
+  it('retains fine 4:2:0 texture at bounded size in both effort modes', async () => {
+    const width = 191,
+      height = 139
+    const data = new Uint8Array(width * height * 3)
+    // Three adjacent strips share one ramp with different noise levels.
+    // The repeating chroma edges line up with each 2x2 sample group.
+    let seed = 3791
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const i = 3 * (y * width + x)
+        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+        const texture = ((seed >>> 24) - 128) >> (x < 64 ? 5 : x < 128 ? 3 : 2)
+        const luma = 100 + ((x + y) >> 3) + ((x + 3 * y) & 63) + texture
+        data[i] = luma + ((x >> 1) & 31) - 16
+        data[i + 1] = luma
+        data[i + 2] = luma + ((y >> 1) & 31) - 16
+      }
+    const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
+    for (const effort of [1, 2] as const) {
+      let previousError = Infinity,
+        previousBytes = 0
+      for (const [quality, maxBytes, maxError] of [
+        [1, 700, 300],
+        [72, 6000, 25],
+        [83, 8000, 12],
+      ] as const) {
+        const file = await image.avif({ quality, effort }).toUint8Array()
+        const decoded = await sharp(file).removeAlpha().raw().toBuffer()
+        expect(decoded.length).toBe(data.length)
+        let error = 0
+        for (let i = 0; i < data.length; i++) error += ((decoded[i] ?? 0) - (data[i] ?? 0)) ** 2
+        error /= data.length
+        expect(error).toBeLessThan(maxError)
+        expect(error).toBeLessThan(previousError)
+        expect(file.length).toBeLessThan(maxBytes)
+        expect(file.length).toBeGreaterThan(previousBytes)
+        previousError = error
+        previousBytes = file.length
+      }
+    }
   })
 
   it('preserves sharp screen edges at neighboring quality settings', async () => {

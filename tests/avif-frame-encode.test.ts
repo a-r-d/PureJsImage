@@ -77,7 +77,7 @@ const checkSample = (data: Uint8Array, hash: Hash, alpha: boolean, bitDepth: num
 it.each([
   [
     { bitDepth: 8 },
-    '03331e672be6ee276bf7981b2a3771e467acc1a239664874252cdef781d37c4f',
+    'b139fe3f11a5d1785ac9ab94085ef58b7f9a538f03e9e1930bc8df9fca7477b7',
     'a0a71fa48fa9955b05614b045f221b6b81e721dcd418f28d410b692f6a711428',
   ],
   [

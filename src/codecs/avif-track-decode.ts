@@ -3,6 +3,7 @@ import { ImageError, invalidInput, unsupportedOperation } from '../errors.ts'
 import { type ImageLimits, validateAnimationPixels } from '../limits.ts'
 import type { ImageSource } from '../source.ts'
 import { type Av1Obu, type Av1SequenceHeader, av1ObuType } from './av1.ts'
+import { applyAv1FilmGrain, estimateAv1FilmGrainWorkingBytes } from './av1-film-grain.ts'
 import { type Av1Frame, parseAv1AnimationFrame } from './av1-frame.ts'
 import { av1MotionBytesPerCell, av1MotionWorkingBytes } from './av1-inter.ts'
 import {
@@ -99,6 +100,28 @@ interface TrackOutput {
   readonly state: TrackState
   readonly output: Av1AnimationReference
   readonly bytes: number
+}
+
+// Grain is a display effect. The same slot may be predicted from, shown
+// again, or replayed on a seek. Never synthesize into its reference planes.
+const grainDisplayBytes = ({ state, output }: TrackOutput): number => {
+  if (!output.header.filmGrain) return 0
+  const { y, u, v, width } = output.decoded
+  return (
+    y.byteLength +
+    u.byteLength +
+    v.byteLength +
+    estimateAv1FilmGrainWorkingBytes(width, state.sequence)
+  )
+}
+
+const displayFrame = ({ state, output }: TrackOutput) => {
+  const grain = output.header.filmGrain
+  const decoded = output.decoded
+  if (!grain) return decoded
+  const frame = { ...decoded, y: decoded.y.slice(), u: decoded.u.slice(), v: decoded.v.slice() }
+  applyAv1FilmGrain(state.sequence, frame, grain)
+  return frame
 }
 
 // A temporal unit can carry several hidden pictures ahead of its single
@@ -261,14 +284,18 @@ const decodeAvifTrackFrame = async (
       )
     : undefined
   const workingBytes =
-    picture.bytes + (mask?.bytes ?? 0) + color.width * Math.min(32, color.height) * 4
+    picture.bytes +
+    (mask?.bytes ?? 0) +
+    grainDisplayBytes(picture) +
+    (mask ? grainDisplayBytes(mask) : 0) +
+    color.width * Math.min(32, color.height) * 4
   validateAvifWorkingBytes(workingBytes)
   return {
     inspection: describeAvifTrackFrame(tracks, picture.coded, mask?.coded),
     hidden: work.hidden,
     playback: { index, color: picture.state, alpha: mask?.state },
-    color: { coded: picture.coded, frame: picture.output.decoded },
-    alpha: mask ? { coded: mask.coded, frame: mask.output.decoded } : undefined,
+    color: { coded: picture.coded, frame: displayFrame(picture) },
+    alpha: mask ? { coded: mask.coded, frame: displayFrame(mask) } : undefined,
     workingBytes,
   }
 }

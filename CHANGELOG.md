@@ -9,12 +9,21 @@ All notable changes to PureJsImage are documented in this file.
 - Write 10-bit or 12-bit Rec. 2020 PQ and HLG AVIF stills with
   `encodeHdrAvif()` or `writeHdrAvif()` from `purejsimage/hdr`. Use
   `image.hdrAvif({ displayBoost: 4 })` to encode a rendered gain map.
-- Set `keyFrameInterval` on lossless AVIF animations to reuse unchanged
-  blocks and repeated pictures. The default keeps every frame independent.
-- Encode large AVIF grids in Node with up to four jobs by passing
-  `threads` to `Image.open()`. Sequential and parallel output are identical.
-- Decode dependent spatial layers, including progressive AVIF images
-  that increase the resolution at each layer.
+- Write AVIF gain maps with straight alpha, one or three gain channels
+  and matching sRGB or Display P3 primaries on SDR and HDR bases.
+- Set `keyFrameInterval` on AVIF animations to search for motion in lossy
+  frames or reuse unchanged lossless blocks. The default keeps each frame
+  independent.
+- Pass `threads` to `Image.open()` to read and write large AVIF grids in
+  Node with up to four jobs. Large RGBA stills can encode exact alpha
+  alongside color. The default uses one job.
+- Decode AVIF inter-intra blending, film grain on dependent frames and
+  progressive layers in color and alpha grid cells.
+- Improve lossy 8-bit AVIF 4:2:0 compression for RGB8 and RGBA8 sources.
+  The encoder uses the BT.601 matrix and tests additional prediction modes.
+  Encoded bytes and file sizes can change at the same quality setting.
+- Fix AVIF chroma prediction at clipped transform edges and scalar gain
+  extraction from RGBA rows.
 - Use `avif({ chromaSubsampling: '444' })` to keep full color detail in
   lossy AVIF stills. The default remains 4:2:0.
 - Use `avif({ bitDepth: 10, quality: 85 })` for lossy 10-bit AVIF. Choose

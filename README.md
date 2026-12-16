@@ -1571,8 +1571,9 @@ The renderer returns independently owned linear `rgbf32` or `rgbaf32` row blocks
 values above SDR white. Transformed rendering keeps the decoded and transformed 8-bit component
 rasters inside one shared memory limit chosen by the caller. It does not allocate a complete
 adapted Float32 image. JPEG gain-map input is limited to an SDR primary. Re-encoded JPEG primaries
-carry PureJsImage's deterministic sRGB ICC profile. The first gain-map AVIF writer is limited to an
-opaque sRGB SDR base and one-channel gain map. See the [gain-map HDR guide](docs/hdr-surgery.md) and the local
+carry PureJsImage's deterministic sRGB ICC profile. The AVIF writer keeps one or three gain
+channels and straight alpha on 8-bit SDR or HDR bases with matching sRGB or Display P3 primaries.
+See the [gain-map HDR guide](docs/hdr-surgery.md) and the local
 [HDR Surgery browser workbench](https://purejsimage.com/hdr-surgery/).
 
 ## JPEG XL
@@ -1780,10 +1781,10 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 27.6 KiB | 10.4 KiB | 9.4 KiB |
-| Common web codecs | 928.3 KiB | 353.5 KiB | 291.4 KiB |
-| All stable codecs | 1725.4 KiB | 619.8 KiB | 498.4 KiB |
-| Scientific platform | 231.5 KiB | 74.7 KiB | 63.6 KiB |
+| Core API | 27.9 KiB | 10.5 KiB | 9.5 KiB |
+| Common web codecs | 929.8 KiB | 354.7 KiB | 292.4 KiB |
+| All stable codecs | 1727.0 KiB | 621.0 KiB | 498.7 KiB |
+| Scientific platform | 232.8 KiB | 75.1 KiB | 64.0 KiB |
 | All scientific readers | 1298.9 KiB | 384.4 KiB | 306.7 KiB |
 | Geo raster platform | 139.0 KiB | 37.8 KiB | 32.2 KiB |
 | All Geo readers | 635.2 KiB | 195.1 KiB | 159.4 KiB |
@@ -1799,13 +1800,13 @@ Generated for purejsimage 0.24.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 27.6 KiB | 10.4 KiB | 9.4 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 928.3 KiB | 353.5 KiB | 291.4 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1725.4 KiB | 619.8 KiB | 498.4 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 231.5 KiB | 74.7 KiB | 63.6 KiB |
+| Core API initial chunk | `purejsimage` | 27.9 KiB | 10.5 KiB | 9.5 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 929.8 KiB | 354.7 KiB | 292.4 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1727.0 KiB | 621.0 KiB | 498.7 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 232.8 KiB | 75.1 KiB | 64.0 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1298.9 KiB | 384.4 KiB | 306.7 KiB |
 
-The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1022.3 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
+The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1025.2 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
 [Complete size and footprint tables →](https://purejsimage.com/performance/#package-footprint) · [Machine-readable package metrics](benchmark/generated/package-metrics.json)
 <!-- package-metrics:bundle:end -->

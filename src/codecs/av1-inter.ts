@@ -25,13 +25,15 @@ export const av1MotionBytesPerCell = 6
 // Active compound blocks need one extra flag byte and two vector
 // components. Reference frames retain only the selected temporal vector.
 const compoundScratchSamples = 128 * 128
+// Single-reference blocks can use inter-intra wedge masks up to 32 rows.
+const interIntraMaskBytes = 32 * 128
 export const av1MotionWorkingBytes = (header: Av1FrameHeader) =>
   header.inter
     ? Math.ceil(header.frameWidth / 8) *
         Math.ceil(header.frameHeight / 8) *
         (av1MotionBytesPerCell + (header.inter.referenceSelect ? 5 : 0)) +
       Math.ceil(header.frameWidth / 64) * Math.ceil(header.frameHeight / 64) * 1152 +
-      (header.inter.referenceSelect ? compoundScratchSamples * 5 : 0)
+      (header.inter.referenceSelect ? compoundScratchSamples * 5 : interIntraMaskBytes)
     : 0
 
 interface SecondaryMotion {
@@ -280,6 +282,13 @@ export class Av1InterModes {
   readonly #zeroMv = [2175, 1054].map(binary)
   readonly #refMv = [23974, 24188, 17848, 28622, 24312, 19923].map(binary)
   readonly #interIntra = [26887, 27597, 30237].map(binary)
+  readonly #interIntraMode = [
+    Uint16Array.of(1875, 11082, 27332, 32768, 0),
+    Uint16Array.of(2473, 9996, 26388, 32768, 0),
+    Uint16Array.of(4238, 11537, 25926, 32768, 0),
+  ]
+  readonly #interIntraWedge = [20036, 24957, 26704, 27530, 29564, 29444, 26872].map(binary)
+  interIntraMode = -1
   readonly #obmc = [
     16384, 16384, 16384, 10437, 9371, 9301, 17432, 14423, 15142, 25817, 22823, 22083, 30128, 31014,
     31560, 32638, 16384, 16384, 23664, 20901, 24008, 26879,
@@ -305,6 +314,8 @@ export class Av1InterModes {
       ...this.#zeroMv,
       ...this.#refMv,
       ...this.#interIntra,
+      ...this.#interIntraMode,
+      ...this.#interIntraWedge,
       ...this.#obmc,
       ...this.#motionMode,
     ]
@@ -391,8 +402,7 @@ export class Av1InterModes {
     const motion = this.motion
     const min = Math.min(width, height)
     const max = Math.max(width, height)
-    if (!inter || !motion || (min < 8 && motion.scaled))
-      throw unsupportedOperation('Unsupported AV1 motion prediction context')
+    if (!inter || !motion) throw unsupportedOperation('Unsupported AV1 motion prediction context')
     const x = column >> 1,
       y = row >> 1,
       w = width >> 3,
@@ -454,6 +464,8 @@ export class Av1InterModes {
       search.read(symbols, inter, isNew, global, near)
     }
     const group = Math.log2(min) - 2
+    this.interIntraMode = -1
+    this.mask = undefined
     if (
       !second &&
       min >= 8 &&
@@ -461,12 +473,21 @@ export class Av1InterModes {
       max <= 32 &&
       max <= min * 2 &&
       symbol(symbols, this.#interIntra[group - 1])
-    )
-      throw unsupportedOperation('AV1 inter-intra blending is not supported')
+    ) {
+      this.interIntraMode = symbol(symbols, this.#interIntraMode[group - 1])
+      const size = (group - 1) * 3 + (width === height ? 0 : width < height ? 1 : 2)
+      if (symbol(symbols, this.#interIntraWedge[size])) {
+        this.#mask ??= new Uint8Array(
+          inter.referenceSelect ? compoundScratchSamples : interIntraMaskBytes,
+        )
+        this.mask = this.#mask
+        fillAv1Wedge(this.mask, width, height, symbol(symbols, this.#wedgeIndex[size]), 0)
+      }
+    }
     this.warp = undefined
     this.overlap = undefined
     let localWarp = false
-    if (min >= 8 && !second && inter.isMotionModeSwitchable) {
+    if (min >= 8 && !second && this.interIntraMode < 0 && inter.isMotionModeSwitchable) {
       let overlap = false
       for (let i = 0; i < w + h; i++) {
         const neighbor =
@@ -499,8 +520,6 @@ export class Av1InterModes {
             leftHeight,
           )
         const mode = symbol(symbols, warp ? this.#motionMode[index] : this.#obmc[index])
-        if (mode === 1 && motion.scaled)
-          throw unsupportedOperation('Scaled AV1 overlapped motion is not supported')
         if (mode === 1) this.overlap = motion
         localWarp = mode === 2
         if (localWarp && this.#warp.estimate()) this.warp = this.#warp
@@ -508,7 +527,6 @@ export class Av1InterModes {
     }
     let index = 1
     this.weight = 8
-    this.mask = undefined
     this.differenceSign = -1
     if (second && !skipMode) {
       if (

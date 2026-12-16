@@ -9,10 +9,16 @@ import {
 import { avifLayeredFixturePath } from '../benchmark/avif/layered-fixture.ts'
 import { av1ObuType } from '../src/codecs/av1.ts'
 import { parseAv1AnimationFrame } from '../src/codecs/av1-frame.ts'
-import { predictAv1InterPlane, predictAv1ScaledPlane } from '../src/codecs/av1-inter-predict.ts'
+import {
+  blendAv1InterIntra,
+  predictAv1InterPlane,
+  predictAv1ScaledPlane,
+} from '../src/codecs/av1-inter-predict.ts'
 import type { Av1AnimationReference } from '../src/codecs/av1-intra.ts'
 import { inspectAvifBitstreams } from '../src/codecs/avif.ts'
+import { createAvifGridMux } from '../src/codecs/avif-grid-mux.ts'
 import { decodeAvifReference } from '../src/codecs/avif-track-decode.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
 import { Image } from './image-library.ts'
 
@@ -142,4 +148,80 @@ it('reduces scaled prediction to ordinary interpolation at unit scale', () => {
     predictAv1ScaledPlane(scaled, ...args, 47, 31, 47, 31)
     expect(scaled.data).toEqual(regular.data)
   }
+})
+
+it('accepts cumulative layer ends only at exact frame boundaries', async () => {
+  const input = middleLayer()
+  const [base, middle] = avifDependentLayerFixture.layerSizes
+  const index = input.indexOf('a1lx') + 9
+  input.writeUInt32BE(base + middle, index)
+  const actual = await (await Image.open(input)).toRaw()
+  expect(createHash('sha256').update(actual.data).digest('hex')).toBe(
+    '91cb0a6cce401a15cfedaab9aa119d5916d6346276402eaac389d45927982b0a',
+  )
+  for (const offset of [base + middle - 1, base + middle + 1]) {
+    input.writeUInt32BE(offset, index)
+    await expect((await Image.open(input)).toRaw()).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  }
+})
+
+it('retains dependent reference layers independently for each cropped grid cell', async () => {
+  const input = middleLayer()
+  const [base, middle] = avifDependentLayerFixture.layerSizes
+  const start = input.indexOf('mdat') + 4
+  const sink = new Uint8ArraySink()
+  const mux = createAvifGridMux(
+    sink,
+    { width: 1216, height: 416, pixelFormat: 'rgba8', options: {} },
+    608,
+    2,
+    1,
+    false,
+  )
+  for (let i = 0; i < 2; i++)
+    await mux.append({
+      color: { level: 5, bytes: input.subarray(start, start + base + middle) },
+      alpha: undefined,
+      monochrome: false,
+      colorConfiguration: {
+        colorPrimaries: 2,
+        transferCharacteristics: 2,
+        matrixCoefficients: 2,
+        fullRange: false,
+      },
+    })
+  await mux.finish()
+  const bytes = Buffer.from(sink.toUint8Array())
+  // The mux emits square tiles. Set the shared cell ispe to the actual
+  // rectangular 608x416 enhancement layer, leaving the canvas unchanged.
+  bytes.writeUInt32BE(416, bytes.lastIndexOf('ispe') + 12)
+  const region = { x: 19, y: 17, width: 67, height: 33 }
+  const expected = await (await Image.open(input)).crop(region).toRaw()
+  const actual = await (await Image.open(bytes, { threads: 2 }))
+    .crop({ ...region, x: 608 + region.x })
+    .toRaw()
+  expect(actual.data).toEqual(expected.data)
+})
+
+it('uses plane-resolution inter-intra masks, except for subsampled wedges', () => {
+  const data = new Uint16Array(16)
+  const plane = { width: 4, height: 4, stride: 4, data }
+  const inter = new Uint16Array(16)
+  const blend = (mode: number, mask?: Uint8Array) => {
+    data.fill(64)
+    blendAv1InterIntra(plane, 0, 0, 4, 4, 1, 1, mode, inter, mask)
+    return Array.from(data)
+  }
+  const dc = blend(0),
+    vertical = blend(1),
+    horizontal = blend(2)
+  expect(dc).toEqual(Array(16).fill(32))
+  expect(horizontal.slice(0, 4)).toEqual([60, 19, 6, 2])
+  expect(vertical).toEqual(horizontal.map((_, i) => horizontal[(i % 4) * 4 + (i >> 2)]))
+  expect(blend(3)).toEqual(horizontal.map((v, i) => Math.max(v, vertical[i] ?? 0)))
+  const wedge = new Uint8Array(128 * 8)
+  wedge[1] = 60
+  wedge[128] = 30
+  wedge[129] = 20
+  expect(blend(0, wedge).slice(0, 4)).toEqual([28, 0, 0, 0])
 })

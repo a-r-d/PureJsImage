@@ -33,7 +33,7 @@ export const loadEncoderCdfs = async (context: 0 | 1 | 2 | 3): Promise<EncoderCd
 }
 
 // AV1 square transforms use an alternating diagonal scan. Packing the four
-// square scans directly avoids loading the decoder's rectangular scan tables.
+// square scans directly keeps standalone encoders independent of the decoder.
 const squareScans: readonly Uint32Array[] = ([4, 8, 16, 32] as const).map((size) => {
   const result = new Uint32Array(size * size)
   let i = 0

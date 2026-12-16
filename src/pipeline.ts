@@ -213,7 +213,8 @@ export interface AvifEncodeOptions {
   /** Total animation plays, from 0 (forever) to 65535. Defaults to the source play count. */
   loop?: number
   /** Frames between animation key frames. The default of 1 makes every frame independent.
-   * Set 2 to 65535 with lossless: true or 'rgb' to retain one reference per track. */
+   * Set 2 to 65535 to retain one native reference per track. Lossy frames search
+   * for motion and lossless frames predict from the same position. */
   keyFrameInterval?: number
   /** Defaults to 8. The encoder scales 8-bit or 16-bit samples to the requested depth. */
   bitDepth?: 8 | 10 | 12
@@ -221,7 +222,7 @@ export interface AvifEncodeOptions {
   chromaSubsampling?: '420' | '444'
   /** Lossy color quality from 1 (coarsest quantization) to 100 (finest). Defaults to 72. */
   quality?: number
-  /** 1 uses fast quantization (default). 2 refines chroma prediction angles and trades coefficient error against coded size. */
+  /** 1 is the default. 2 tries additional prediction modes and coefficient choices. */
   effort?: number
   /** Use true for exact 4:2:0 planes or 'rgb' for exact 4:4:4 RGB at the chosen bit depth. */
   lossless?: boolean | 'rgb'

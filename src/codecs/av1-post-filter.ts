@@ -240,37 +240,75 @@ const narrowFilter = (
   }
 }
 
-const wideFilter = (
+// Flat luma edges use two overlapping box sums. Slide outwards from the
+// center, keeping the unfiltered samples in locals for both sides.
+const flatLumaFilter = (
   data: Uint8Array | Uint16Array,
   center: number,
   step: number,
-  log2Size: 3 | 4,
-  scratch: Int16Array,
+  long: boolean,
+  threshold: number,
+  p3: number,
+  p2: number,
+  p1: number,
+  p0: number,
+  q0: number,
+  q1: number,
+  q2: number,
+  q3: number,
 ): void => {
-  const n = log2Size === 4 ? 6 : 3
-  const inner = log2Size === 4 ? 1 : 0
-  const left = data[center - (n + 1) * step] ?? 0
-
-  // The kernel is the sum of two box filters. At the first output position
-  // the long box repeats the left edge n times, followed by samples -n..0.
-  let total = n * left
-  for (let j = -n; j <= 0; j += 1) total += data[center + j * step] ?? 0
-  total += data[center - n * step] ?? 0
-  if (inner === 1) total += left + (data[center - (n - 1) * step] ?? 0)
-
-  const rounding = 1 << (log2Size - 1)
-  for (let i = -n; i < n; i += 1) {
-    scratch[i + n] = (total + rounding) >> log2Size
-    if (i + 1 === n) break
-    total +=
-      (data[center + Math.min(n, i + n + 1) * step] ?? 0) -
-      (data[center + Math.max(-n - 1, i - n) * step] ?? 0) +
-      (data[center + (i + inner + 1) * step] ?? 0) -
-      (data[center + (i - inner) * step] ?? 0)
+  const sum = p3 + p2 + p1 + p0 + q0 + q1 + q2 + q3
+  if (long) {
+    const p4 = data[center - 5 * step] ?? 0
+    const p5 = data[center - 6 * step] ?? 0
+    const p6 = data[center - 7 * step] ?? 0
+    const q4 = data[center + 4 * step] ?? 0
+    const q5 = data[center + 5 * step] ?? 0
+    const q6 = data[center + 6 * step] ?? 0
+    if (
+      Math.abs(p6 - p0) <= threshold &&
+      Math.abs(q6 - q0) <= threshold &&
+      Math.abs(p5 - p0) <= threshold &&
+      Math.abs(q5 - q0) <= threshold &&
+      Math.abs(p4 - p0) <= threshold &&
+      Math.abs(q4 - q0) <= threshold
+    ) {
+      // A 13-sample box plus a 3-sample box, rounded once.
+      const middle = sum + p4 + p5 + q4 + q5 + p0 + q0 + 8
+      let left = middle + p6 + p1
+      let right = middle + q6 + q1
+      data[center - step] = left >> 4
+      data[center] = right >> 4
+      left += p6 + p2 - q5 - q0
+      right += q6 + q2 - p5 - p0
+      data[center - 2 * step] = left >> 4
+      data[center + step] = right >> 4
+      left += p6 + p3 - q4 - p0
+      right += q6 + q3 - p4 - q0
+      data[center - 3 * step] = left >> 4
+      data[center + 2 * step] = right >> 4
+      left += p6 + p4 - q3 - p1
+      right += q6 + q4 - p3 - q1
+      data[center - 4 * step] = left >> 4
+      data[center + 3 * step] = right >> 4
+      left += p6 + p5 - q2 - p2
+      right += q6 + q5 - p2 - q2
+      data[center - 5 * step] = left >> 4
+      data[center + 4 * step] = right >> 4
+      data[center - 6 * step] = (left + 2 * p6 - q1 - p3) >> 4
+      data[center + 5 * step] = (right + 2 * q6 - p1 - q3) >> 4
+      return
+    }
   }
-  for (let i = -n; i < n; i += 1) {
-    data[center + i * step] = scratch[i + n] ?? 0
-  }
+  // A 7-sample box plus the center sample.
+  const left = sum + 4 - q3
+  const right = sum + 4 - p3
+  data[center - step] = (left + p0) >> 3
+  data[center] = (right + q0) >> 3
+  data[center - 2 * step] = (left + p3 - q2 + p1) >> 3
+  data[center + step] = (right + q3 - p2 + q1) >> 3
+  data[center - 3 * step] = (left + 2 * p3 - q2 - q1 + p2) >> 3
+  data[center + 2 * step] = (right + 2 * q3 - p2 - p1 + q2) >> 3
 }
 
 const filterSample = (
@@ -282,7 +320,6 @@ const filterSample = (
   blockLimit: number,
   threshold: number,
   isLuma: boolean,
-  wideScratch: Int16Array,
   depthShift: number,
 ): void => {
   const q0 = data[center] ?? 0
@@ -299,12 +336,11 @@ const filterSample = (
     return
   const filterLength = filterSize === 4 ? 4 : !isLuma ? 6 : filterSize === 8 ? 8 : 16
   const flatThreshold = 1 << depthShift
-  let flat = false
   if (filterLength >= 6) {
     const p2 = data[center - 3 * step] ?? 0
     const q2 = data[center + 2 * step] ?? 0
     if (Math.abs(p2 - p1) > limit || Math.abs(q2 - q1) > limit) return
-    flat =
+    const flat =
       leftDifference <= flatThreshold &&
       rightDifference <= flatThreshold &&
       Math.abs(p2 - p0) <= flatThreshold &&
@@ -324,32 +360,120 @@ const filterSample = (
       const p3 = data[center - 4 * step] ?? 0
       const q3 = data[center + 3 * step] ?? 0
       if (Math.abs(p3 - p2) > limit || Math.abs(q3 - q2) > limit) return
-      flat &&= Math.abs(p3 - p0) <= flatThreshold && Math.abs(q3 - q0) <= flatThreshold
+      if (flat && Math.abs(p3 - p0) <= flatThreshold && Math.abs(q3 - q0) <= flatThreshold) {
+        flatLumaFilter(
+          data,
+          center,
+          step,
+          filterLength >= 16,
+          flatThreshold,
+          p3,
+          p2,
+          p1,
+          p0,
+          q0,
+          q1,
+          q2,
+          q3,
+        )
+        return
+      }
     }
   }
-  if (filterSize === 4 || !flat) {
-    narrowFilter(
-      data,
-      center,
-      step,
-      p1,
-      p0,
-      q0,
-      q1,
-      leftDifference > threshold || rightDifference > threshold,
-      depthShift,
-    )
-    return
+  narrowFilter(
+    data,
+    center,
+    step,
+    p1,
+    p0,
+    q0,
+    q1,
+    leftDifference > threshold || rightDifference > threshold,
+    depthShift,
+  )
+}
+
+const filterEdgeRow = (
+  plane: Av1FilterPlane,
+  planeIndex: number,
+  header: Av1FrameHeader,
+  state: Av1PostFilterState,
+  inputRow: number,
+  pass: number,
+  filterLevels: readonly Uint8Array[] | undefined,
+  interLevels: Uint8Array | undefined,
+): void => {
+  const shiftX = planeIndex === 0 ? 0 : state.chromaShiftX
+  const shiftY = planeIndex === 0 ? 0 : state.chromaShiftY
+  const stepX = 1 << shiftX
+  const stepY = 1 << shiftY
+  const contextWidth = (state.contextMiColumns + stepX - 1) >> shiftX
+  const contextHeight = state.contextMiRows >> shiftY
+  const extents = (pass === 0 ? state.transformWidths : state.transformHeights)[planeIndex]
+  const otherExtents = (pass === 0 ? state.transformHeights : state.transformWidths)[planeIndex]
+  if (!extents || !otherExtents) return
+  const levelIndex = planeIndex === 0 ? pass : planeIndex + 1
+  const sharpnessShift = header.loopFilterSharpness > 4 ? 2 : header.loopFilterSharpness > 0 ? 1 : 0
+  const depthShift = state.bitDepth - 8
+  const motion = state.motion
+  const step = pass === 0 ? 1 : plane.stride
+  const alongEdge = pass === 0 ? plane.stride : 1
+  const lumaY = inputRow * 4
+  if (lumaY >= header.frameHeight || (pass === 1 && lumaY === 0)) return
+  const row = inputRow | shiftY
+  const contextRow = (row - state.miRowStart) >> shiftY
+  if (contextRow < 0 || contextRow >= contextHeight) return
+  const rowOffset = contextRow * contextWidth
+  const y = lumaY >> shiftY
+  for (let inputColumn = 0; inputColumn < state.miColumns; inputColumn += stepX) {
+    const lumaX = inputColumn * 4
+    if (lumaX >= header.frameWidth || (pass === 0 && lumaX === 0)) continue
+    const column = inputColumn | shiftX
+    const contextColumn = (column - state.miColumnStart) >> shiftX
+    if (contextColumn < 0 || contextColumn >= contextWidth) continue
+    const idx = rowOffset + contextColumn
+    const x = lumaX >> shiftX
+    // Most 4x4 positions are inside a larger transform. Read the previous
+    // transform and segment only after finding an edge in this direction.
+    const current = extents[idx] ?? 0
+    if (!current || ((pass === 0 ? x : y) & (current - 1)) !== 0) continue
+    if (!otherExtents[idx]) continue
+    const level =
+      motion && interLevels
+        ? interEdgeLevel(motion, interLevels, levelIndex, row, column, pass, stepX, stepY)
+        : (filterLevels?.[levelIndex]?.[segmentAt(state, row, column)] ?? 0)
+    if (level === 0) continue
+    const limit =
+      header.loopFilterSharpness > 0
+        ? clip(1, 9 - header.loopFilterSharpness, level >> sharpnessShift)
+        : Math.max(1, level >> sharpnessShift)
+    const blockLimit = 2 * (level + 2) + limit
+    const threshold = level >> 4
+    const previous =
+      pass === 0
+        ? contextColumn > 0
+          ? (extents[idx - 1] ?? 0)
+          : 0
+        : contextRow > 0
+          ? (extents[idx - contextWidth] ?? 0)
+          : 0
+    const baseFilterSize = Math.min(previous, current)
+    const filterSize = Math.min(planeIndex === 0 ? 16 : 8, baseFilterSize)
+    const start = y * plane.stride + x
+    for (let index = 0; index < 4; index += 1) {
+      filterSample(
+        plane.data,
+        start + alongEdge * index,
+        step,
+        filterSize,
+        limit << depthShift,
+        blockLimit << depthShift,
+        threshold << depthShift,
+        planeIndex === 0,
+        depthShift,
+      )
+    }
   }
-  const flat2 =
-    filterLength >= 16 &&
-    Math.abs((data[center - 7 * step] ?? 0) - p0) <= flatThreshold &&
-    Math.abs((data[center + 6 * step] ?? 0) - q0) <= flatThreshold &&
-    Math.abs((data[center - 6 * step] ?? 0) - p0) <= flatThreshold &&
-    Math.abs((data[center + 5 * step] ?? 0) - q0) <= flatThreshold &&
-    Math.abs((data[center - 5 * step] ?? 0) - p0) <= flatThreshold &&
-    Math.abs((data[center + 4 * step] ?? 0) - q0) <= flatThreshold
-  wideFilter(data, center, step, flat2 ? 4 : 3, wideScratch)
 }
 
 export const applyAv1LoopFilter = (
@@ -359,8 +483,6 @@ export const applyAv1LoopFilter = (
   firstMiRow = 0,
 ): void => {
   if (!av1HasLoopFilter(header)) return
-  const depthShift = state.bitDepth - 8
-  const wideScratch = new Int16Array(12)
   const motion = state.motion
   const filterLevels = motion ? undefined : segmentLoopFilterLevels(header)
   const interLevels = motion ? interLoopFilterLevels(header) : undefined
@@ -368,79 +490,10 @@ export const applyAv1LoopFilter = (
     if (planeIndex > 0 && (header.loopFilterLevels[planeIndex + 1] ?? 0) === 0) continue
     const plane = planes[planeIndex]
     if (!plane) continue
-    const shiftX = planeIndex === 0 ? 0 : state.chromaShiftX
-    const shiftY = planeIndex === 0 ? 0 : state.chromaShiftY
-    const stepX = 1 << shiftX
-    const stepY = 1 << shiftY
-    const contextWidth = (state.contextMiColumns + stepX - 1) >> shiftX
-    const contextHeight = state.contextMiRows >> shiftY
     for (let pass = state.verticalDeblockComplete ? 1 : 0; pass < 2; pass += 1) {
-      const extents = (pass === 0 ? state.transformWidths : state.transformHeights)[planeIndex]
-      const otherExtents = (pass === 0 ? state.transformHeights : state.transformWidths)[planeIndex]
-      if (!extents || !otherExtents) continue
-      const step = pass === 0 ? 1 : plane.stride
-      const alongEdge = pass === 0 ? plane.stride : 1
-      for (let inputRow = firstMiRow; inputRow < state.miRows; inputRow += stepY) {
-        const lumaY = inputRow * 4
-        if (lumaY >= header.frameHeight || (pass === 1 && lumaY === 0)) continue
-        const row = inputRow | shiftY
-        const contextRow = (row - state.miRowStart) >> shiftY
-        if (contextRow < 0 || contextRow >= contextHeight) continue
-        const rowOffset = contextRow * contextWidth
-        const y = lumaY >> shiftY
-        for (let inputColumn = 0; inputColumn < state.miColumns; inputColumn += stepX) {
-          const lumaX = inputColumn * 4
-          if (lumaX >= header.frameWidth || (pass === 0 && lumaX === 0)) continue
-          const column = inputColumn | shiftX
-          const contextColumn = (column - state.miColumnStart) >> shiftX
-          if (contextColumn < 0 || contextColumn >= contextWidth) continue
-          const idx = rowOffset + contextColumn
-          const x = lumaX >> shiftX
-          // Most 4x4 positions are inside a larger transform. Read the previous
-          // transform and segment only after finding an edge in this direction.
-          const current = extents[idx] ?? 0
-          if (!current || (pass === 0 ? x : y) % current !== 0) continue
-          if (!otherExtents[idx]) continue
-          const levelIndex = planeIndex === 0 ? pass : planeIndex + 1
-          const level =
-            motion && interLevels
-              ? interEdgeLevel(motion, interLevels, levelIndex, row, column, pass, stepX, stepY)
-              : (filterLevels?.[levelIndex]?.[segmentAt(state, row, column)] ?? 0)
-          if (level === 0) continue
-          const sharpnessShift =
-            header.loopFilterSharpness > 4 ? 2 : header.loopFilterSharpness > 0 ? 1 : 0
-          const limit =
-            header.loopFilterSharpness > 0
-              ? clip(1, 9 - header.loopFilterSharpness, level >> sharpnessShift)
-              : Math.max(1, level >> sharpnessShift)
-          const blockLimit = 2 * (level + 2) + limit
-          const threshold = level >> 4
-          const previous =
-            pass === 0
-              ? contextColumn > 0
-                ? (extents[idx - 1] ?? 0)
-                : 0
-              : contextRow > 0
-                ? (extents[idx - contextWidth] ?? 0)
-                : 0
-          const baseFilterSize = Math.min(previous, current)
-          const filterSize = Math.min(planeIndex === 0 ? 16 : 8, baseFilterSize)
-          const start = y * plane.stride + x
-          for (let index = 0; index < 4; index += 1) {
-            filterSample(
-              plane.data,
-              start + alongEdge * index,
-              step,
-              filterSize,
-              limit << depthShift,
-              blockLimit << depthShift,
-              threshold << depthShift,
-              planeIndex === 0,
-              wideScratch,
-              depthShift,
-            )
-          }
-        }
+      const rowStep = planeIndex === 0 ? 1 : 1 << state.chromaShiftY
+      for (let row = firstMiRow; row < state.miRows; row += rowStep) {
+        filterEdgeRow(plane, planeIndex, header, state, row, pass, filterLevels, interLevels)
       }
     }
   }

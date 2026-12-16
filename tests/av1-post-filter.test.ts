@@ -392,6 +392,56 @@ describe('AV1 post-reconstruction filters', () => {
     expect(deltaOnly[0].data).toEqual(baseFiltered[0].data)
   })
 
+  it.each([8, 16])(
+    'matches the scalar flat luma filter across %i-pixel transforms',
+    async (size) => {
+      const { header } = await decodeFixture('post-filter-deblock-96x74.avif')
+      const extents = new Uint8Array(64).fill(size)
+      const empty = new Uint8Array(0)
+      const radius = size === 8 ? 3 : 6
+      const sample = (x: number) => (x < 16 ? 200 : 216) + ((x * 7 + 3) % 5)
+      // The outer taps repeat the last available sample on each side.
+      const box = (x: number, halfWidth: number) => {
+        let sum = 0
+        for (let i = x - halfWidth; i <= x + halfWidth; i++) {
+          sum += sample(Math.max(15 - radius, Math.min(16 + radius, i)))
+        }
+        return sum
+      }
+      const expected = Array.from({ length: radius * 2 }, (_, index) => {
+        const x = 16 - radius + index
+        return Math.round((box(x, radius) + box(x, size === 8 ? 0 : 1)) / size)
+      })
+      for (const vertical of [false, true]) {
+        const planes = createFilterPlanes(32, 32)
+        const { data } = planes[0]
+        for (let i = 0; i < data.length; i++) data[i] = sample(vertical ? i % 32 : i >> 5)
+        applyAv1LoopFilter(
+          planes,
+          {
+            ...header,
+            frameWidth: 32,
+            frameHeight: 32,
+            loopFilterLevels: [20, 20, 0, 0],
+            loopFilterDeltaEnabled: false,
+            loopFilterSharpness: 0,
+          },
+          {
+            ...createPostFilterState(32, 32, 64, 0),
+            contextMiColumns: 8,
+            contextMiRows: 8,
+            miColumns: 8,
+            miRows: 8,
+            transformHeights: [extents, empty, empty],
+            transformWidths: [extents, empty, empty],
+          },
+        )
+        const step = vertical ? 1 : 32
+        expect(expected.map((_, i) => data[(16 - radius + i) * step])).toEqual(expected)
+      }
+    },
+  )
+
   it('filters all four chroma outputs across horizontal and vertical edges', async () => {
     const { header } = await decodeFixture('post-filter-deblock-96x74.avif')
     const size = 16

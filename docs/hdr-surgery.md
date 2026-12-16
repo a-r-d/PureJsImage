@@ -100,8 +100,9 @@ const repacked = await assembleGainMapJpeg({
 })
 ```
 
-The constrained AVIF writer accepts an opaque sRGB SDR base and one semantic gain channel. It
-rejects alpha, RGB maps, Display P3, HDR-base output, and unsupported dimensions:
+Use `avif()` to keep an adjustable gain map. It preserves one or three gain channels and
+accepts an 8-bit SDR or HDR base with optional straight alpha. Both renditions must use
+the same sRGB or Display P3 primaries.
 
 ```ts
 const avif = await image.autoOrient().resize({ width: 640, height: 360 }).avif()
@@ -273,18 +274,19 @@ to change it. The 4,096-pixel single-tile width limit applies.
 
 ### Keep an ISO gain map
 
-`avif()` writes a narrow ISO gain-map subset:
+`avif()` writes the base and gain map as separate AV1 images. The base is 8-bit RGB
+with an optional straight alpha image. A one-channel map uses neutral YUV chroma.
+A three-channel map stores RGB gain values at full resolution. The writer keeps
+the ISO tone-map metadata, including the direction and exact rational values.
 
-- an opaque 8-bit sRGB SDR base;
-- one semantic gain channel encoded as an achromatic YUV AV1 image;
-- one ISO tone-map metadata item;
-- compatible base and map aspect ratios;
-- `dimg`, `altr`, NCLX, `ispe`, and exact ISO rational metadata.
+The base and alternate renditions must use the same sRGB or Display P3 primaries.
+Supported transfer functions include sRGB, linear, PQ and HLG. A gain map carries
+numeric adjustments, so its AV1 sequence and NCLX leave the primaries and transfer
+unspecified. Call `autoOrient()` before encoding if the input has a pending orientation.
 
-Alpha, RGB gain maps, Display P3 output, HDR-base output, grids, animation, external item data, and
-unknown auxiliary items are rejected. This boundary keeps the first writer small and testable.
-The map AV1 sequence header and item NCLX signal unspecified primaries and transfer values 2 and 2.
-The base AV1 item remains sRGB.
+Paired transforms materialize the base and gain map within `maxMaterializedBytes`.
+The default is 256 MiB. The writer checks `maxOutputBytes` separately. Mixed
+primaries, premultiplied input rasters, grids and animation are outside this writer.
 
 ## Limits and lifecycle
 

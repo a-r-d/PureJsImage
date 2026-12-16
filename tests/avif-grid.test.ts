@@ -121,7 +121,7 @@ it.each([8, 10, 12] as const)(
     if (bitDepth === 8) {
       // Native RGBA8 from jSquash AVIF 2.1.1.
       expect(createHash('sha256').update(data).digest('hex')).toBe(
-        'ddfb974a189c861c6087f14a9829e89a3ee711604b68838872b0b196006fea02',
+        '1aef93f3d4acb812f49d55e432b6ef5081529df4924d020b477f8e5ca756d413',
       )
     } else {
       const { default: decode, init } = await import('@jsquash/avif/decode.js')

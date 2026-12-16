@@ -337,17 +337,6 @@ it('keeps distinct motion vectors for 4x4 prediction in the same 8x8 cell', asyn
   expect(frame.data).toEqual(expected)
 })
 
-// Same 32x32 input as overlap-motion.avif in all three yuv444p planes,
-// output yuv420p10le. The second frame selects inter-intra blending.
-it('keeps inter-intra blending separate from compound reference pairs', async () => {
-  const input = readFileSync('test-fixtures/avif/inter-intra-motion.avif')
-  const dependent = await Image.open(input, { frame: 1 })
-  await expect(dependent.toRaw()).rejects.toMatchObject({
-    code: 'UNSUPPORTED_OPERATION',
-    message: expect.stringContaining('inter-intra'),
-  })
-})
-
 // Same diagonal ramp as new-motion.avif with size=128x96, 5 frames, -crf 8.
 it('deblocks translated frames before storing them as motion references', async () => {
   const input = readFileSync('test-fixtures/avif/motion-deblock.avif')
@@ -415,6 +404,15 @@ it.each([
     bits: 8,
     role: 'color',
     sha256: '1a77865f25b6d50f70d3056bf04fbea4ba8549719cab9d4b56ffe92c08618863',
+  },
+  // Same signal as overlap-motion-420.avif, encoded with -pix_fmt
+  // yuv420p10le. The second frame blends inter and intra predictions.
+  {
+    path: 'test-fixtures/avif/inter-intra-motion.avif',
+    frames: 2,
+    bits: 10,
+    role: 'color',
+    sha256: '3de7357d221ef53ed6c9163c7ed014ad32b16181b69aedae589b7fa4d419f835',
   },
   // FFmpeg -map 0:1 -pix_fmt yuv422p12le. Generate with lavfi nullsrc=size=128x96:rate=4,
   // format=yuv422p12le,geq=lum=16*mod(2*X+2*Y+16*N\,256):cb=16*mod(3*X+3*Y+8*N\,240):cr=16*mod(2*X+2*Y+4*N\,224)

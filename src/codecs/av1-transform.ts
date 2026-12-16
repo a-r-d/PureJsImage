@@ -3,8 +3,11 @@ import type { Av1FrameHeader } from './av1-frame.ts'
 import { av1InverseQuantizationMatrix } from './av1-qmatrix.ts'
 import { av1AcQuantizers, av1DcQuantizers } from './av1-quant.ts'
 
-const roundedShift = (value: number, bits: number): number =>
-  bits === 0 ? value : Math.floor((value + 2 ** (bits - 1)) / 2 ** bits)
+// Rotation numerators may exceed signed 32-bit range on 12-bit inputs.
+const roundedShift = (value: number, bits: number): number => {
+  const divisor = 1 << bits
+  return Math.floor((value + (divisor >> 1)) / divisor)
+}
 
 const cosineTable = Int16Array.from({ length: 256 }, (_, angle) =>
   Math.round(4096 * Math.cos((angle * Math.PI) / 128)),
@@ -829,17 +832,16 @@ export function inverseTransform(
         let index = offset + row * stride + (flipX ? width - 1 : 0)
         const step = flipX ? -1 : 1
         for (let x = 0; x < width; x += 1) {
-          target8[index] = (target8[index] ?? 0) + roundedShift(sign * (values[origin + x] ?? 0), 4)
+          target8[index] =
+            (target8[index] ?? 0) + ((Math.imul(sign, values[origin + x] ?? 0) + 8) >> 4)
           index += step
         }
         continue
       }
       const target = row * width
       for (let x = 0; x < width; x += 1) {
-        residual[target + (flipX ? width - 1 - x : x)] = roundedShift(
-          sign * (values[origin + x] ?? 0),
-          4,
-        )
+        residual[target + (flipX ? width - 1 - x : x)] =
+          (Math.imul(sign, values[origin + x] ?? 0) + 8) >> 4
       }
     }
     return target8 ? undefined : residual.subarray(0, width * height)
@@ -886,7 +888,7 @@ export function inverseTransform(
     }
     for (let row = 0; row < height; row += 1) {
       const targetRow = flipY ? height - row - 1 : row
-      residual[targetRow * width + targetColumn] = roundedShift(transformed[row] ?? 0, 4)
+      residual[targetRow * width + targetColumn] = ((transformed[row] ?? 0) + 8) >> 4
     }
   }
   return target8 ? undefined : residual.subarray(0, width * height)

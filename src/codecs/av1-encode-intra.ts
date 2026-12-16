@@ -21,7 +21,6 @@ import {
 import {
   Av1ForwardTransform,
   type Av1SquareSize,
-  chromaQuantizerDelta,
   partitionRateWeight,
 } from './av1-encode-transform.ts'
 import type { Av1FrameHeader } from './av1-frame.ts'
@@ -65,6 +64,7 @@ export class Av1LossyTile {
   readonly #maximum: number
   readonly #sampleScale: number
   readonly #highEffort: boolean
+  readonly balanced: boolean
   readonly #header: Av1FrameHeader
   readonly #partition = Array.from(partitionDefaults.values(), (contexts) => contexts.map(makeCdf))
   readonly #skip = Uint16Array.of(31671, 32768, 0)
@@ -106,7 +106,9 @@ export class Av1LossyTile {
     defaults: EncoderCdfs,
     chromaShift: 0 | 1,
     bitDepth: 8 | 10 | 12 = 8,
+    balanced = false,
   ) {
+    this.balanced = balanced
     this.#bitDepth = bitDepth
     this.#maximum = (1 << bitDepth) - 1
     // The mode score uses absolute sample differences. Scale its bit penalty
@@ -129,7 +131,7 @@ export class Av1LossyTile {
     this.#quantizer = q
     const qContext = quantizerContext(q)
     this.#coefficients = new Av1CoefficientEncoder(this.#symbols, defaults)
-    this.#transform = new Av1ForwardTransform(q, chromaShift, bitDepth)
+    this.#transform = new Av1ForwardTransform(q, chromaShift, bitDepth, balanced)
     this.#search = new Av1PartitionSearch(this.#transform, bitDepth)
     this.#zero = zeroDefaults.map((sizes) =>
       sizes[qContext].map((v) => Uint16Array.of(v, 32768, 0)),
@@ -150,8 +152,7 @@ export class Av1LossyTile {
       this.#palette = new Av1EncodePalette(
         band.yStride,
         quantizers[this.#header.baseQuantizer] ?? 4,
-        quantizers[this.#header.baseQuantizer + chromaQuantizerDelta(this.#header.baseQuantizer)] ??
-          4,
+        quantizers[this.#header.baseQuantizer + this.#header.deltaUAc] ?? 4,
         this.#bitDepth,
       )
       this.#search.palette = this.#palette
@@ -188,13 +189,14 @@ export class Av1LossyTile {
       this.#activity = new Float64Array(Math.ceil(band.yStride / 64))
     const activity = this.#search.palette ? undefined : this.#activity
     const mean = activity ? this.#measureActivity(band, rows, activity) : 0
+    const masking = this.balanced ? 0.04 : 0.16
     const base = this.#header.baseQuantizer
     const minStep = Math.ceil((1 - base) / 4),
       maxStep = Math.floor((255 - base) / 4)
     for (let x = 0; x < band.yStride; x += 64) {
       if (activity) {
         const difference = (activity[x >> 6] ?? mean) - mean
-        const step = Math.round((base * Math.max(-0.24, Math.min(0.24, 0.16 * difference))) / 4)
+        const step = Math.round((base * Math.max(-0.24, Math.min(0.24, masking * difference))) / 4)
         const q = base + 4 * Math.max(minStep, Math.min(maxStep, step))
         this.#delta = (q - this.#quantizer) / 4
         if (this.#delta) this.#transform.setQuantizer(q)
@@ -344,6 +346,20 @@ export class Av1LossyTile {
             angleCdf,
           )
         : 0
+    if (this.balanced && (this.#highEffort || yMode !== 0)) {
+      const mode = this.#refineMode(
+        band,
+        false,
+        (y + 1) * band.yStride + x,
+        size,
+        yCdf,
+        yMode,
+        yDelta,
+        size >= 8,
+      )
+      if (mode !== yMode) yDelta = 0
+      yMode = mode
+    }
     if (palette?.y.count) {
       const cost = this.#transformCost(
         0,
@@ -433,6 +449,20 @@ export class Av1LossyTile {
           v,
           band.v,
         )
+      if (this.balanced) {
+        const mode = this.#refineMode(
+          band,
+          true,
+          uvOffset,
+          uvSize,
+          uvCdf,
+          uvMode,
+          uvDelta,
+          size >= 8,
+        )
+        if (mode !== uvMode) uvDelta = 0
+        uvMode = mode
+      }
       if (palette?.uv.count) {
         if (yActive) palette.savedLuma.set(this.#transform.coefficients.subarray(0, size * size))
         const cost =
@@ -555,6 +585,55 @@ export class Av1LossyTile {
     prediction.scoreModes(pixels, stride, offset, size)
   }
 
+  // A low spatial prediction error can still produce many expensive
+  // coefficients. Compare the estimated transform cost to DC, which
+  // often captures a smooth block or a previously compressed texture.
+  // Test chroma from luma even when its spatial score ranks behind
+  // the leading mode. High effort also examines nearby spatial scores.
+  #refineMode(
+    band: Av1EncodeBand,
+    chroma: boolean,
+    offset: number,
+    size: Av1SquareSize,
+    cdf: Uint16Array,
+    selected: number,
+    delta: number,
+    allowAngle: boolean,
+  ): number {
+    const first = this.#predictions[chroma ? 1 : 0]
+    const second = chroma ? this.#predictions[2] : undefined
+    const threshold = 1.3 * ((first.costs[selected] ?? 0) + (second?.costs[selected] ?? 0))
+    let best = Infinity,
+      winner = selected
+    const count = chroma ? 14 : 13
+    for (let mode = 0; mode < count; mode++) {
+      if (mode !== 0 && mode !== selected) {
+        if ((!this.#highEffort || (chroma && !allowAngle)) && mode !== 13) continue
+        if (mode === 13 && !first.alpha && !second?.alpha) continue
+        if ((first.costs[mode] ?? Infinity) + (second?.costs[mode] ?? 0) > threshold) continue
+      }
+      const angle = mode === selected ? delta : 0
+      let bits = modeRate(cdf, mode)
+      if (allowAngle && mode >= 1 && mode <= 8) {
+        const table = this.#angles[mode - 1]
+        if (!table) throw invalidInput('Missing AV1 angle CDF')
+        bits += modeRate(table, 3 + angle)
+      }
+      if (mode === 13) bits += 3 + Number(first.alpha !== 0) * 2 + Number(second?.alpha !== 0) * 2
+      const cost =
+        bits * partitionRateWeight +
+        (chroma
+          ? this.#transformCost(1, band.u, band.chromaStride, offset, size, mode, angle) +
+            this.#transformCost(2, band.v, band.chromaStride, offset, size, mode, angle)
+          : this.#transformCost(0, band.y, band.yStride, offset, size, mode, angle))
+      if (cost < best) {
+        best = cost
+        winner = mode
+      }
+    }
+    return winner
+  }
+
   #transformCost(
     plane: 0 | 1 | 2,
     pixels: Av1SampleArray,
@@ -607,6 +686,7 @@ export class Av1LossyTile {
     let activeRows = this.#transform.quantize(this.#residual, size, txType, false, plane)
     if (
       this.#highEffort ||
+      this.balanced ||
       (!this.#search.palette && size === (plane === 0 || !this.#chromaShift ? 32 : 16))
     )
       activeRows = this.#coefficients.refine(

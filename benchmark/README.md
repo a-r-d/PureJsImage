@@ -77,6 +77,33 @@ snapshots after the timed calls. The check runs after memory sampling.
 These synthetic inputs exercise exact output. Use the competitor profile
 for photographs and a wider range of image sizes.
 
+## Compare AVIF decoding and lossy encoding with ImageScript
+
+Run these commands from the root after installing the development dependencies.
+
+```sh
+npm run build
+node benchmark/avif/compare-imagescript.ts decode 5
+node benchmark/avif/compare-imagescript.ts encode 60
+node benchmark/avif/compare-imagescript.ts encode 72
+```
+
+The decode run alternates engine order across repetitions. Each engine reads
+the same Fox or Plum bytes in its own process. The cold result includes the
+first call in `ms` and adds public module imports in `totalMs`. Both exclude file
+I/O and pixel hashing. The warm result is the median of seven calls after four
+warmups and four garbage collections. The absolute peak RSS covers the whole
+process. Every decode must match the pinned RGBA8 hash.
+
+The encode run measures one ImageScript quality at both effort settings.
+Sharp prepares seven RGB photos at up to 512 pixels wide. Each encoder uses
+one thread and 8-bit 4:2:0. The runner brackets the ImageScript file size with
+two PureJsImage quality settings at the same effort. It reports each measured
+point and estimates quality at equal size by interpolation in log bytes.
+Unbracketed cases have no estimate. Sharp decodes both outputs for RGB PSNR
+and BT.709 luma SSIM on nonoverlapping 8×8 windows. The two metrics can favor
+different encoders. See the [AVIF comparison](results/avif-imagescript-2026-12-16.md).
+
 ## Six outputs from one JPEG
 
 After `npm run build` and `npm run fixtures:prepare`, run each trial in a new

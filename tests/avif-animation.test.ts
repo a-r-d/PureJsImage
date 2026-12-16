@@ -256,3 +256,20 @@ it('reuses both reference sets on playback and can replay a previous frame', asy
   const image = await Image.open(input, { animated: true, frameRange: { start: 2, count: 3 } })
   expect(await frameHashes(await image.png().toBuffer(), pngCodec)).toEqual(hashes.slice(2))
 })
+
+// FFmpeg 7.1 libaom-av1 testsrc2=64x64:d=0.25:r=12, yuv420p, -g 16 -cpu-used 6
+// -aom-params film-grain-test=1:enable-global-motion=0 -lag-in-frames 0.
+// Verified all three reconstructed YUV frames byte-for-byte with avifdec (dav1d).
+it('applies grain only for display on both sequential playback and random access', async () => {
+  const input = readFileSync('test-fixtures/avif/grain-motion.avif')
+  const expected = [
+    '4cdab11da259d58e3679d9291252209a4f290e570d072d3c999dda9fb6936fab',
+    'ddd3b736ef24068cafa7c9c56f09da297898cc993edea57df1c5934998d20d0b',
+    'b3f3b833ca11aba047a13c5da8705340f406b5c6fdb25097cd870147de3a62d5',
+  ]
+  expect(await frameHashes(input)).toEqual(expected)
+  for (const frame of [2, 0, 1]) {
+    const { data } = await (await Image.open(input, { frame })).toRaw()
+    expect(createHash('sha256').update(data).digest('hex')).toBe(expected[frame])
+  }
+})

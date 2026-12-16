@@ -2,6 +2,7 @@ import { invalidInput, truncatedInput } from '../errors.ts'
 import type {
   GainMapChannelCount,
   GainMapExactIsoMetadata,
+  GainMapMetadata,
   GainMapRational,
   GainMapTriplet,
 } from './model.ts'
@@ -228,6 +229,42 @@ export const parseIsoGainMapMetadata = (data: Uint8Array): IsoGainMapMetadata =>
   })
 }
 
+const gcd = (left: number, right: number): number => {
+  let a = Math.abs(left)
+  let b = Math.abs(right)
+  while (b !== 0) {
+    const next = a % b
+    a = b
+    b = next
+  }
+  return a || 1
+}
+
+const toRational = (value: number): GainMapRational => {
+  if (!Number.isFinite(value)) throw invalidInput('Gain-map metadata must be finite')
+  const denominator = 1_000_000
+  const numerator = Math.round(value * denominator)
+  const divisor = gcd(numerator, denominator)
+  return Object.freeze({ numerator: numerator / divisor, denominator: denominator / divisor })
+}
+
+const rationals = (
+  values: GainMapTriplet,
+): readonly [GainMapRational, GainMapRational, GainMapRational] =>
+  Object.freeze([toRational(values[0]), toRational(values[1]), toRational(values[2])])
+
+export const exactIso = (metadata: GainMapMetadata): GainMapExactIsoMetadata =>
+  metadata.exactIso ??
+  Object.freeze({
+    minimum: rationals(metadata.minimum),
+    maximum: rationals(metadata.maximum),
+    gamma: rationals(metadata.gamma),
+    offsetSdr: rationals(metadata.offsetSdr),
+    offsetHdr: rationals(metadata.offsetHdr),
+    capacityMinimum: toRational(metadata.capacityMinimum),
+    capacityMaximum: toRational(metadata.capacityMaximum),
+  })
+
 const allEqual = (items: RationalTriplet): boolean =>
   items[0].numerator === items[1].numerator &&
   items[0].numerator === items[2].numerator &&
@@ -240,7 +277,15 @@ const channelValue = (items: RationalTriplet, channel: number): GainMapRational 
   return result
 }
 
-export const encodeIsoGainMapMetadata = (metadata: EncodeIsoGainMapMetadata): Uint8Array => {
+export const encodeIsoGainMapMetadata = (metadata: EncodeIsoGainMapMetadata): Uint8Array =>
+  encodeMetadata(metadata, false)
+
+// AVIF tmap adds a version byte, always writes separate denominators and
+// signals direction through the two headroom values instead of a flag.
+export const encodeAvifToneMap = (metadata: GainMapMetadata): Uint8Array =>
+  encodeMetadata({ ...metadata, exact: exactIso(metadata) }, true)
+
+const encodeMetadata = (metadata: EncodeIsoGainMapMetadata, avif: boolean): Uint8Array => {
   validateExact(metadata.exact, metadata.baseRendition)
   if (metadata.channelCount !== 1 && metadata.channelCount !== 3) {
     throw invalidInput('ISO 21496-1 channel count must be one or three')
@@ -285,8 +330,11 @@ export const encodeIsoGainMapMetadata = (metadata: EncodeIsoGainMapMetadata): Ui
   }
   const denominator = rationals[0]?.denominator
   const common =
-    denominator !== undefined && rationals.every((item) => item.denominator === denominator)
-  const bytes = 5 + (common ? 12 + metadata.channelCount * 20 : 16 + metadata.channelCount * 40)
+    !avif &&
+    denominator !== undefined &&
+    rationals.every((item) => item.denominator === denominator)
+  const bytes =
+    (avif ? 6 : 5) + (common ? 12 + metadata.channelCount * 20 : 16 + metadata.channelCount * 40)
   const output = new Uint8Array(bytes)
   const view = new DataView(output.buffer)
   let offset = 0
@@ -306,11 +354,12 @@ export const encodeIsoGainMapMetadata = (metadata: EncodeIsoGainMapMetadata): Ui
     view.setInt32(offset, item, false)
     offset += 4
   }
+  if (avif) u8(0)
   u16(0)
   u16(writerVersion)
   let flags = metadata.channelCount === 3 ? MULTI_CHANNEL : 0
   if (metadata.useBaseColorSpace) flags |= USE_BASE_COLOR_SPACE
-  if (metadata.baseRendition === 'hdr') flags |= BACKWARD_DIRECTION
+  if (!avif && metadata.baseRendition === 'hdr') flags |= BACKWARD_DIRECTION
   if (common) flags |= COMMON_DENOMINATOR
   u8(flags)
   if (common && denominator !== undefined) {
