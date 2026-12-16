@@ -1,6 +1,6 @@
 {
   "name": "@purejsimage/jimp-webp",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Read and write WebP in Jimp with transparency, lossy and lossless encoding in pure JavaScript",
   "license": "MIT",
   "keywords": [
@@ -54,7 +54,7 @@
     "test": "node --test test/*.ts"
   },
   "dependencies": {
-    "purejsimage": "^0.24.0"
+    "purejsimage": "^0.24.0 || ^0.25.0"
   },
   "peerDependencies": {
     "jimp": "^1.7.0 || ^2.3.0",

@@ -42,7 +42,7 @@ export function jpegService({
   maxHeight = 960,
   maxInputBytes = 12_000_000,
   maxPixels = 24_000_000,
-  cacheVersion = '1',
+  cacheVersion = '2',
 }: JpegServiceOptions) {
   if (!Array.isArray(images) || !images.length) throw new Error('Import at least one JPEG')
   if (!Array.isArray(widths) || !widths.length) throw new Error('Supply at least one width')

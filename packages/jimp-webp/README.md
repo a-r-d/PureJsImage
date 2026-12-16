@@ -113,6 +113,6 @@ Catch errors from `read`, `write` and `getBuffer`. Reject malformed files and an
 
 ## Compatibility
 
-The plugin is an ES module for Jimp `^1.7.0` or `^2.3.0`. It installs PureJsImage `^0.24.0` automatically. npm installs the `@jimp/core` peer. For Jimp 1.7, install `@jimp/core@1.7.0` alongside `jimp@1.7.0` to avoid a second version. If your package manager skips peers, install `@jimp/core` at the same version as `jimp`.
+The plugin is an ES module for Jimp `^1.7.0` or `^2.3.0`. It installs a compatible PureJsImage version (0.24.x or 0.25.x) automatically. npm installs the `@jimp/core` peer. For Jimp 1.7, install `@jimp/core@1.7.0` alongside `jimp@1.7.0` to avoid a second version. If your package manager skips peers, install `@jimp/core` at the same version as `jimp`.
 
 For TypeScript, install `@types/node` as a development dependency. Jimp 1.7 also needs `@types/pngjs`.

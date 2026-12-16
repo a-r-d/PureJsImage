@@ -15,9 +15,7 @@ export default function jpegBudget(options: JpegBudgetOptions = {}): Plugin {
   // Keep its source hash and vary the URL with the recipe that determines the output.
   // Bump this revision when changing the codec or compression steps.
   const recipe = createHash('sha256')
-    .update(
-      JSON.stringify(['purejsimage-0.24-jpeg-1', maxBytes, minQuality, maxQuality, maxAttempts]),
-    )
+    .update(JSON.stringify(['purejsimage-jpeg-2', maxBytes, minQuality, maxQuality, maxAttempts]))
     .digest('hex')
     .slice(0, 12)
   return {

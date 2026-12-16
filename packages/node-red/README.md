@@ -28,7 +28,7 @@ npm install @purejsimage/node-red
 If your Node-RED user directory differs, use it in place of `~/.node-red`.
 Restart Node-RED and look for **PureJsImage** in the palette. Leave
 `settings.js` unchanged. Use Node-RED 5.0.10 or later in the 5.x series
-with Node.js 22.9 or later. The package installs PureJsImage 0.24.x.
+with Node.js 22.9 or later. The package installs PureJsImage 0.24.x or 0.25.x.
 
 ## Usage
 

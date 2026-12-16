@@ -23,7 +23,8 @@ test('only accepts local JPEG variants and includes encoder settings in the URL'
   const url = new URL(href, 'https://example.org')
   const target = service.parseURL(url)
   assert.deepEqual(target, { src: photo.src, width: 160, height: 227, format: 'jpeg', quality: 80 })
-  for (const change of [{ quality: 75 }, { cacheVersion: '2' }]) {
+  assert.equal(url.searchParams.get('v'), '2')
+  for (const change of [{ quality: 75 }, { cacheVersion: '1' }]) {
     const changed = jpegService({ ...options, ...change })
     assert.notEqual(changed.getURL(request, config), href)
     assert.equal(changed.parseURL(url), undefined)

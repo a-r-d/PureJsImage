@@ -24,6 +24,8 @@
 npm install -D webpack @purejsimage/webpack
 ```
 
+npm installs PureJsImage 0.24.x or 0.25.x automatically.
+
 ## Usage
 
 Add `new JpegBudgetPlugin()` to your webpack configuration's `plugins` array. The default limit is 150,000 bytes per JPEG. Keep your existing JavaScript and CSS minimizers.

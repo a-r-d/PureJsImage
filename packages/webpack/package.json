@@ -1,6 +1,6 @@
 {
   "name": "@purejsimage/webpack",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Compress emitted JPEG assets to a byte limit in webpack 5 builds",
   "license": "MIT",
   "keywords": [
@@ -49,7 +49,7 @@
     "test": "node --test test/*.ts"
   },
   "dependencies": {
-    "purejsimage": "^0.24.0"
+    "purejsimage": "^0.24.0 || ^0.25.0"
   },
   "peerDependencies": {
     "webpack": "^5.113.0"

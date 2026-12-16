@@ -25,7 +25,7 @@ npm install -D vite @purejsimage/vite
 ```
 
 Use Node.js 22.12 or later and Vite 8.3.8 or a later 8.x release.
-npm installs PureJsImage automatically.
+npm installs PureJsImage 0.24.x or 0.25.x automatically.
 
 ## Usage
 

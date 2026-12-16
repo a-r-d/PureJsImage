@@ -61,6 +61,11 @@ The [same commit](https://github.com/a-r-d/PureJsImage/commit/697eb7a23577f9e4fe
 updated the READMEs and npm search keywords for Jimp WebP, Express, Uppy and
 Node-RED in version 0.1.1. Core stayed at 0.24.0.
 
+On December 16, 2026, we published Astro, Vite and webpack 0.1.1 and
+Jimp WebP, Express, Uppy and Node-RED 0.1.2. All seven support PureJsImage
+0.25.x and 0.24.x. The seven npm downloads matched the tested tarballs
+byte for byte. Fresh installs resolved PureJsImage 0.25.0.
+
 Start a separate 28-day baseline for each release. Repeat at 56 and 84 days.
 Save the date range, package version, evidence link and any missing data.
 

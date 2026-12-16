@@ -1,6 +1,6 @@
 {
   "name": "@purejsimage/astro",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Serve on-demand JPEG thumbnails from local images with Astro on Node.js",
   "license": "MIT",
   "keywords": [
@@ -52,7 +52,7 @@
     "test": "node --test test/*.ts"
   },
   "dependencies": {
-    "purejsimage": "^0.24.0"
+    "purejsimage": "^0.24.0 || ^0.25.0"
   },
   "peerDependencies": {
     "astro": "^7.5.1"

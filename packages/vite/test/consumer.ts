@@ -74,6 +74,8 @@ test('changes JPEG, CSS and JS URLs together and writes the advertised bytes', a
   assert.deepEqual(untouched.bytes, original)
   const defaults = await compile()
   assert.notEqual(defaults.jpeg, untouched.jpeg)
+  // Old builds used this fingerprint for the default settings and 0.24 encoder.
+  assert.doesNotMatch(defaults.jpeg, /baea1a6eae63-/)
   const tighter = await compile({ maxBytes: 120_000 })
   assert.notDeepEqual(defaults.bytes, tighter.bytes)
   assert.notEqual(defaults.jpeg, tighter.jpeg)

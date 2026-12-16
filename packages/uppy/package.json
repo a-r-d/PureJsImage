@@ -1,6 +1,6 @@
 {
   "name": "@purejsimage/uppy",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Resize and compress JPEGs to a byte limit in the browser before Uppy uploads them",
   "license": "MIT",
   "keywords": [
@@ -55,7 +55,7 @@
     "example": "node example/serve.ts"
   },
   "dependencies": {
-    "purejsimage": "^0.24.0"
+    "purejsimage": "^0.24.0 || ^0.25.0"
   },
   "peerDependencies": {
     "@uppy/core": "^6.4.0"

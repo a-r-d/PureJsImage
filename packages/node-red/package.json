@@ -1,6 +1,6 @@
 {
   "name": "@purejsimage/node-red",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Resize, compress, convert and validate JPEG, PNG and WebP images in Node-RED flows",
   "license": "MIT",
   "keywords": [
@@ -51,7 +51,7 @@
     "test": "node --test test/*.ts"
   },
   "dependencies": {
-    "purejsimage": "^0.24.0"
+    "purejsimage": "^0.24.0 || ^0.25.0"
   },
   "node-red": {
     "version": "^5.0.10",
