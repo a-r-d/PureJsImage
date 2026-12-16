@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict'
 import { describe, expect, it } from 'vitest'
 import { jpegxlCodec } from '../src/codecs/jpegxl.ts'
 import { readJpegXlSourceFrameStructure } from '../src/codecs/jpegxl-decode.ts'
@@ -10,17 +11,19 @@ import {
 import { defaultImageLimits } from '../src/limits.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
-import { verifyJpegXlAlphaEntropy } from './helpers/jpegxl-alpha-entropy.ts'
+import { alphaControl, verifyJpegXlAlphaEntropy } from './helpers/jpegxl-alpha-entropy.ts'
 import {
-  encodeJpegXlCoefficientOrderFixture,
+  createCoefficientOrderPixels,
   verifyJpegXlCoefficientOrders,
 } from './helpers/jpegxl-coefficient-orders.ts'
 import {
-  encodeJpegXlFamilyContextFixture,
+  createFamilyContextPixels,
   verifyJpegXlFamilyContexts,
 } from './helpers/jpegxl-family-contexts.ts'
 import { verifyJpegXlLocalContrast } from './helpers/jpegxl-local-contrast.ts'
 import { verifyOpaqueJpegXlGradient } from './helpers/jpegxl-opaque-gradients.ts'
+
+const control = alphaControl('levels')
 
 describe('JPEG XL pixel-to-VarDCT conformance path', () => {
   it('preserves pixels and bounded storage when optional family contexts exceed the working budget', async () => {
@@ -29,7 +32,7 @@ describe('JPEG XL pixel-to-VarDCT conformance path', () => {
     expect(result.decodedChecksum).toBe(1636999297)
     expect(result.alphaSamples).toBe(513 * 257)
     expect(result.alphaError).toBe(0)
-    const fixture = await encodeJpegXlFamilyContextFixture(8, false, false)
+    const fixture = createFamilyContextPixels(8, false)
     const memory = new JpegXlEncoderMemory(10_000_000)
     const parts = encodeJpegXlVarDct8(fixture.pixels, 513, 257, 3, memory, 4, 7)
     expect(parts.reduce((sum, part) => sum + part.byteLength, 0)).toBeLessThanOrEqual(result.bytes)
@@ -41,7 +44,7 @@ describe('JPEG XL pixel-to-VarDCT conformance path', () => {
   }, 60_000)
 
   it('keeps synchronous and asynchronous family selection identical and releases late cancelled search', async () => {
-    const fixture = await encodeJpegXlFamilyContextFixture(8, false, false)
+    const fixture = createFamilyContextPixels(8, false)
     const memory = new JpegXlEncoderMemory(16_777_216)
     let checkpoints = 0
     const parts = await encodeJpegXlVarDct8Async(
@@ -56,7 +59,7 @@ describe('JPEG XL pixel-to-VarDCT conformance path', () => {
       4,
       7,
     )
-    expect(parts).toEqual(encodeJpegXlVarDct8(fixture.pixels, 513, 257, 3, undefined, 4, 7))
+    deepStrictEqual(parts, encodeJpegXlVarDct8(fixture.pixels, 513, 257, 3, undefined, 4, 7))
     expect(memory.liveBytes).toBe(parts.reduce((sum, part) => sum + part.byteLength, 0))
     memory.close()
     expect(memory.liveBytes).toBe(0)
@@ -134,7 +137,7 @@ describe('JPEG XL pixel-to-VarDCT conformance path', () => {
     expect(result.decodedChecksum).toBe(2042671564)
     expect(result.alphaSamples).toBe(513 * 129)
     expect(result.alphaError).toBe(0)
-    const fixture = await encodeJpegXlCoefficientOrderFixture(8, false, false)
+    const fixture = createCoefficientOrderPixels(8, false)
     const memory = new JpegXlEncoderMemory(7_350_000)
     const parts = encodeJpegXlVarDct8(fixture.pixels, 513, 129, 3, memory, 4, 7)
     expect(parts.reduce((sum, part) => sum + part.byteLength, 0)).toBeLessThanOrEqual(result.bytes)
@@ -146,7 +149,7 @@ describe('JPEG XL pixel-to-VarDCT conformance path', () => {
   }, 30_000)
 
   it('keeps synchronous and asynchronous adaptive orders identical and unwinds late cancellation', async () => {
-    const fixture = await encodeJpegXlCoefficientOrderFixture(8, false, false)
+    const fixture = createCoefficientOrderPixels(8, false)
     const memory = new JpegXlEncoderMemory(16_777_216)
     let checkpoints = 0
     const actual = await encodeJpegXlVarDct8Async(
@@ -161,7 +164,8 @@ describe('JPEG XL pixel-to-VarDCT conformance path', () => {
       4,
       7,
     )
-    expect(actual).toEqual(
+    deepStrictEqual(
+      actual,
       encodeJpegXlVarDct8(fixture.pixels, fixture.width, fixture.height, 3, undefined, 4, 7),
     )
     expect(memory.liveBytes).toBe(actual.reduce((total, part) => total + part.byteLength, 0))
@@ -238,6 +242,8 @@ describe('JPEG XL pixel-to-VarDCT conformance path', () => {
           grouped,
           16_777_216,
           'binary-bands',
+          undefined,
+          false,
         )
         expect(result.alphaSamples).toBe((grouped ? 257 : 129) * 129)
         expect(result.alphaError).toBe(0)
@@ -248,7 +254,10 @@ describe('JPEG XL pixel-to-VarDCT conformance path', () => {
     for (const progressive of [false, true])
       for (const grouped of [false, true])
         it(`compresses repeated ${depth}-bit alpha exactly, progressive=${progressive}, grouped=${grouped}`, async () => {
-          const result = await verifyJpegXlAlphaEntropy(depth, progressive, grouped)
+          const result =
+            progressive && grouped
+              ? await control(depth)
+              : await verifyJpegXlAlphaEntropy(depth, progressive, grouped)
           expect(result.alphaSamples).toBe((grouped ? 257 : 129) * 129)
           expect(result.alphaError).toBe(0)
           expect(result.bytes).toBeLessThan(1_500)
@@ -256,7 +265,7 @@ describe('JPEG XL pixel-to-VarDCT conformance path', () => {
 
   for (const depth of [8, 16] as const)
     it(`keeps exact ${depth}-bit alpha and decoded colors when repeat scratch exceeds the memory limit`, async () => {
-      const ordinary = await verifyJpegXlAlphaEntropy(depth, true, true)
+      const ordinary = await control(depth)
       const limited = await verifyJpegXlAlphaEntropy(depth, true, true, 3_145_728)
       expect(limited.alphaError).toBe(0)
       expect(limited.alphaSamples).toBe(ordinary.alphaSamples)
@@ -426,7 +435,7 @@ describe('JPEG XL pixel-to-VarDCT conformance path', () => {
     })
     await encoder.finish()
     const publicBytes = publicSink.toUint8Array()
-    expect(pixels).toEqual(source)
+    deepStrictEqual(pixels, source)
     expect(publicBytes.byteLength).toBeLessThan(strict.toUint8Array().byteLength * 0.75)
     const frames = await readJpegXlSourceFrameStructure(
       new MemorySource(publicBytes),
@@ -789,7 +798,7 @@ describe('JPEG XL pixel-to-VarDCT conformance path', () => {
     const pixels = new Uint8Array(257 * 33 * 3).fill(96)
     const memory = new JpegXlEncoderMemory(16_777_216)
     const actual = await encodeJpegXlVarDct8Async(pixels, 257, 33, 1, memory, async () => {})
-    expect(actual).toEqual(encodeJpegXlVarDct8(pixels, 257, 33, 1))
+    deepStrictEqual(actual, encodeJpegXlVarDct8(pixels, 257, 33, 1))
     memory.close()
     const aborted = new JpegXlEncoderMemory(16_777_216)
     const reason = new Error('cancel forward encoding')

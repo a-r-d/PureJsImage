@@ -1,6 +1,8 @@
+import { Buffer } from 'node:buffer'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
+import { promisify } from 'node:util'
+import { brotliCompress, constants, gzip } from 'node:zlib'
 import { build } from 'esbuild'
 import { measurePackageFootprint } from '../benchmark/lib/package-footprint.ts'
 import type { EngineKind, EngineMetadata, PackageFootprint } from '../benchmark/types.ts'
@@ -436,25 +438,29 @@ const readPackageJson = async (path: string): Promise<unknown> =>
 const readPackageSurface = async (repositoryDirectory: string): Promise<PackageJsonSurface> =>
   parsePackageJsonSurface(await readPackageJson(join(repositoryDirectory, 'package.json')))
 
+const installedVersion = async (directory: string, name: string) => {
+  const parsed = await readPackageJson(packageJsonPath(directory, name))
+  if (!isRecord(parsed) || typeof parsed.version !== 'string') {
+    throw new Error(`Invalid installed package metadata: ${name}`)
+  }
+  return parsed.version
+}
+
 const packageDetails = async (
   target: BundleTarget,
   repositoryDirectory: string,
-  footprintCache: Map<string, PackageFootprint>,
-  versionCache: Map<string, string>,
+  footprintCache: Map<string, Promise<PackageFootprint>>,
+  versionCache: Map<string, Promise<string>>,
 ): Promise<{ footprint: PackageFootprint; version: string }> => {
   const packageNames = target.packageNames ?? [target.packageName]
   const packageVersions: string[] = []
   for (const packageName of packageNames) {
     let version = versionCache.get(packageName)
     if (version === undefined) {
-      const parsed = await readPackageJson(packageJsonPath(repositoryDirectory, packageName))
-      if (!isRecord(parsed) || typeof parsed.version !== 'string') {
-        throw new Error(`Invalid installed package metadata: ${packageName}`)
-      }
-      version = parsed.version
+      version = installedVersion(repositoryDirectory, packageName)
       versionCache.set(packageName, version)
     }
-    packageVersions.push(version)
+    packageVersions.push(await version)
   }
   const version =
     packageNames.length === 1
@@ -477,10 +483,21 @@ const packageDetails = async (
       packageName: target.packageName,
       ...(target.packageNames === undefined ? {} : { packageNames: target.packageNames }),
     }
-    footprint = await measurePackageFootprint({ engine, repositoryDirectory })
+    footprint = measurePackageFootprint({ engine, repositoryDirectory })
     footprintCache.set(footprintKey, footprint)
   }
-  return { footprint, version }
+  return { footprint: await footprint, version }
+}
+
+// Use Node's existing compression pool for independent entries.
+const brotliAsync = promisify(brotliCompress)
+const gzipAsync = promisify(gzip)
+const compressedSizes = async (bytes: Uint8Array) => {
+  const [br, gz] = await Promise.all([
+    brotliAsync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }),
+    gzipAsync(bytes, { level: 9 }),
+  ])
+  return { brotliBytes: br.byteLength, gzipBytes: gz.byteLength }
 }
 
 const measureBundle = async (
@@ -529,19 +546,14 @@ const measureBundle = async (
   if (selected.length === 0 || minifiedBytes === 0) {
     throw new Error(`esbuild produced no selected output for ${target.name}`)
   }
-  const output = new Uint8Array(minifiedBytes)
-  let offset = 0
-  for (const file of selected) {
-    output.set(file.contents, offset)
-    offset += file.contents.byteLength
-  }
-  return {
-    brotliBytes: brotliCompressSync(output, {
-      params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
-    }).byteLength,
-    gzipBytes: gzipSync(output, { level: 9 }).byteLength,
-    minifiedBytes,
-  }
+  const output =
+    selected.length === 1 && selected[0]
+      ? selected[0].contents
+      : Buffer.concat(
+          selected.map((file) => file.contents),
+          minifiedBytes,
+        )
+  return { ...(await compressedSizes(output)), minifiedBytes }
 }
 
 const measureWasmAsset = async (
@@ -550,10 +562,7 @@ const measureWasmAsset = async (
 ): Promise<WasmAssetMetric> => {
   const bytes = await readFile(join(repositoryDirectory, target.sourceEntry))
   return {
-    brotliBytes: brotliCompressSync(bytes, {
-      params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
-    }).byteLength,
-    gzipBytes: gzipSync(bytes, { level: 9 }).byteLength,
+    ...(await compressedSizes(bytes)),
     id: target.id,
     name: target.name,
     rawBytes: bytes.byteLength,
@@ -584,8 +593,8 @@ const targetEntry = (target: BundleTarget): BundleEntry => ({
 const targetMetric = async (
   target: BundleTarget,
   repositoryDirectory: string,
-  footprintCache: Map<string, PackageFootprint>,
-  versionCache: Map<string, string>,
+  footprintCache: Map<string, Promise<PackageFootprint>>,
+  versionCache: Map<string, Promise<string>>,
 ): Promise<PackageMetric> => {
   const [bundle, details] = await Promise.all([
     measureBundle(target, repositoryDirectory),
@@ -759,8 +768,9 @@ export const measurePackageMetrics = async (
     repositoryDirectory,
     targets: [...pureTargets, ...competitorTargets],
   })
-  const footprintCache = new Map<string, PackageFootprint>()
-  const versionCache = new Map<string, string>()
+  // All entry points start together. Share in-flight reads only within this measurement.
+  const footprintCache = new Map<string, Promise<PackageFootprint>>()
+  const versionCache = new Map<string, Promise<string>>()
   const targets = await Promise.all(
     [...pureTargets, ...competitorTargets].map((target) =>
       targetMetric(target, repositoryDirectory, footprintCache, versionCache),

@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 import type { ImageEncoder } from '../src/codec.ts'
@@ -99,7 +100,8 @@ const exact = async (encoded: Uint8Array, pixels: Uint8Array, width: number, hei
   let rows = 0
   for await (const block of decoder.decode()) {
     for (let y = 0; y < block.height; y++) {
-      expect(block.data.subarray(y * block.stride, y * block.stride + width * 6)).toEqual(
+      deepStrictEqual(
+        block.data.subarray(y * block.stride, y * block.stride + width * 6),
         pixels.subarray((block.y + y) * width * 6, (block.y + y + 1) * width * 6),
       )
       rows++

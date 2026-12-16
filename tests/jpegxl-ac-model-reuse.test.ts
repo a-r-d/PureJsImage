@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict'
 import { describe, expect, it } from 'vitest'
 import { JpegXlEncoderMemory } from '../src/codecs/jpegxl-encoder-memory.ts'
 import { encodeJpegXlVarDct8Async } from '../src/codecs/jpegxl-vardct-encode.ts'
@@ -111,7 +112,7 @@ describe('JPEG XL ordinary AC model reuse', () => {
     ).rejects.toBe(reason)
     expect(cancelled.liveBytes).toBe(0)
     expect(cancelled.liveAllocations).toBe(0)
-    expect(pixels).toEqual(before)
+    deepStrictEqual(pixels, before)
     cancelled.close()
   }, 120_000)
 

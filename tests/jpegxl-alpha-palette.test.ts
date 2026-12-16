@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict'
 import { describe, expect, it } from 'vitest'
 import { JpegXlEncoderMemory } from '../src/codecs/jpegxl-encoder-memory.ts'
 import {
@@ -6,21 +7,29 @@ import {
 } from '../src/codecs/jpegxl-vardct-encode.ts'
 import {
   encodeJpegXlAlphaEntropyFixture,
+  alphaControl,
   verifyJpegXlAlphaEntropy,
 } from './helpers/jpegxl-alpha-entropy.ts'
+
+const control = alphaControl('triangles')
 
 describe('JPEG XL compact alpha palettes', () => {
   for (const depth of [8, 16] as const)
     for (const progressive of [false, true])
       for (const grouped of [false, true])
         it(`preserves all colors and alpha with a complete-file floor, depth=${depth}, progressive=${progressive}, grouped=${grouped}`, async () => {
-          const result = await verifyJpegXlAlphaEntropy(
-            depth,
-            progressive,
-            grouped,
-            16_777_216,
-            'triangles',
-          )
+          const result =
+            progressive && grouped
+              ? await control(depth)
+              : await verifyJpegXlAlphaEntropy(
+                  depth,
+                  progressive,
+                  grouped,
+                  16_777_216,
+                  'triangles',
+                  undefined,
+                  false,
+                )
           // Frozen before this search. Independent native and Rust grids also agree exactly.
           const checksum =
             depth === 8 ? (grouped ? 2184733352 : 3294516377) : grouped ? 181100822 : 2909912072
@@ -48,8 +57,16 @@ describe('JPEG XL compact alpha palettes', () => {
 
   for (const depth of [8, 16] as const)
     it(`preserves every sample when the optional alpha model exceeds its working budget, depth=${depth}`, async () => {
-      const limited = await verifyJpegXlAlphaEntropy(depth, true, true, 3_145_728, 'triangles')
-      const ordinary = await verifyJpegXlAlphaEntropy(depth, true, true, 16_777_216, 'triangles')
+      const limited = await verifyJpegXlAlphaEntropy(
+        depth,
+        true,
+        true,
+        3_145_728,
+        'triangles',
+        undefined,
+        false,
+      )
+      const ordinary = await control(depth)
       expect(limited.alphaError).toBe(0)
       expect(limited.decodedChecksum).toBe(ordinary.decodedChecksum)
       expect(limited.bytes).toBeGreaterThan(ordinary.bytes)
@@ -65,6 +82,7 @@ describe('JPEG XL compact alpha palettes', () => {
           16_777_216,
           'triangles',
           { width: 2065, height },
+          false,
         )
         expect(result.alphaSamples).toBe(2065 * height)
         expect(result.alphaError).toBe(0)
@@ -90,10 +108,11 @@ describe('JPEG XL compact alpha palettes', () => {
       4,
       7,
     )
-    expect(parts).toEqual(
+    deepStrictEqual(
+      parts,
       encodeJpegXlVarDct8(fixture.pixels, fixture.width, fixture.height, 3, undefined, 4, 7),
     )
-    expect(fixture.pixels).toEqual(before)
+    deepStrictEqual(fixture.pixels, before)
     expect(memory.liveBytes).toBe(parts.reduce((sum, part) => sum + part.byteLength, 0))
     memory.close()
     expect(memory.liveBytes).toBe(0)
@@ -115,7 +134,7 @@ describe('JPEG XL compact alpha palettes', () => {
         7,
       ),
     ).rejects.toBe(reason)
-    expect(fixture.pixels).toEqual(before)
+    deepStrictEqual(fixture.pixels, before)
     expect(aborted.liveBytes).toBe(0)
     expect(aborted.liveAllocations).toBe(0)
     aborted.close()

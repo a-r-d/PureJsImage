@@ -110,6 +110,16 @@ describe('CI on pull requests and pushes', () => {
     expect(ciPlan(['examples/recipes/unknown.ts']).scope).toBe('full')
   })
 
+  it('selects both migration and PDF recipe consumers', () => {
+    expect(
+      ciPlan(['examples/migrations/imagescript.ts', 'examples/recipes/webp-to-png.ts']),
+    ).toMatchObject({
+      scope: 'focused',
+      example: true,
+      tests: 'tests/migrate-from-imagescript.test.ts tests/pdf-logo.test.ts',
+    })
+  })
+
   it('checks integration consumers without scheduling unrelated core suites', () => {
     for (const path of [
       'packages/express/src/index.ts',
@@ -283,6 +293,39 @@ describe('CI on pull requests and pushes', () => {
     }
     return { cwd, commit, write }
   }
+
+  it('follows Vitest helper imports and falls back on shared or ambiguous consumers', () => {
+    const { cwd, commit, write } = repository()
+    try {
+      const helper = 'tests/helpers/row-check.ts'
+      const source = "import {expect} from 'vitest'\n"
+      write(helper, source)
+      write('tests/a.test.ts', "import './helpers/row-check.ts'")
+      write('tests/b.test.ts', "await import('./helpers/row-check.ts')")
+      const base = commit()
+      write(helper, `${source}// changed`)
+      commit()
+      expect(ciPlan(changedFiles(base, cwd))).toMatchObject({
+        scope: 'focused',
+        tests: 'tests/a.test.ts tests/b.test.ts',
+      })
+      for (const [file, code] of [
+        ['tests/helpers/index.ts', "export * from '../tests/helpers/row-check.ts'"],
+        ['browser-tests/harness.ts', "export * from '../tests/helpers/row-check.ts'"],
+        ['tests/other.test.ts', ["await import('./helpers", "' + name)"].join('/')],
+        ['tests/glob.test.ts', ["import.meta.glob('./helpers", "*.ts')"].join('/')],
+      ] as const) {
+        write(file, code)
+        const shared = commit()
+        write(helper, `${source}// ${file}`)
+        commit()
+        expect(ciPlan(changedFiles(shared, cwd)).scope).toBe('full')
+        write(file, '')
+      }
+    } finally {
+      rmSync(cwd, { recursive: true, force: true })
+    }
+  })
 
   it('recognizes the TIFF recipe alias from #74 but rejects other config edits', () => {
     const { cwd, commit, write } = repository()

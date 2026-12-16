@@ -4,6 +4,7 @@ import { matchesGlob } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { browserFiles } from './browser-files.ts'
 import { canReuseChecks, record } from './ci-reuse.ts'
+import { slowShardCount } from './test-schedule.ts'
 
 const browsers = ['chromium', 'firefox', 'webkit']
 const matrix = (suites: string[]) =>
@@ -33,6 +34,8 @@ const exampleTests: Record<string, string[]> = {
   'examples/recipes/watermark.ts': ['watermark-recipe'],
   'examples/recipes/logo-variants.ts': ['logo-variants'],
   'examples/recipes/tiff-page-recipe.ts': ['tiff-page-recipe'],
+  'examples/recipes/webp-to-png.ts': ['pdf-logo'],
+  'examples/migrations/imagescript.ts': ['migrate-from-imagescript'],
   'examples/migrations/jimp.ts': ['migrate-from-jimp', 'migration-playground'],
   'examples/migrations/sharp.ts': ['migrate-from-sharp', 'migration-playground'],
   'examples/migrations/lambda.ts': ['lambda-thumbnail'],
@@ -231,6 +234,51 @@ export const changedFiles = (
     paths.push(path)
   }
   if (paths.length > 100) return []
+  // Only narrow an edit to an existing Vitest-only helper. Look up every reference,
+  // including literal dynamic imports. A barrel, shared helper, build entry or
+  // browser consumer makes the graph ambiguous, so keep full validation.
+  const helper = paths.length === 1 ? paths[0] : undefined
+  const stem = helper && /^tests\/helpers\/([\w-]+)\.ts$/u.exec(helper)?.[1]
+  if (helper && stem && fields[0]?.endsWith(' M')) {
+    for (const revision of [base, 'HEAD']) {
+      if (!/^import .+ from ['"]vitest['"]$/mu.test(git('show', `${revision}:${helper}`))) return []
+    }
+    // A computed helper name or a glob can hide a dependency on this file.
+    // Include such references in the scan even when they don't name the helper.
+    const computedHelper = /helpers[/][^,]*([$][{]|[+]|[*])/u
+    const matches = git(
+      'grep',
+      '-l',
+      '-z',
+      '-E',
+      '-e',
+      stem,
+      '-e',
+      computedHelper.source,
+      'HEAD',
+      '--',
+      '*.ts',
+      '*.tsx',
+      '*.mts',
+      '*.cts',
+      '*.js',
+      '*.mjs',
+      '*.cjs',
+      '*.astro',
+    )
+    const consumers = matches
+      .split('\0')
+      .filter(Boolean)
+      .map((path) => path.slice('HEAD:'.length))
+    if (!consumers.length) return []
+    const literal = ['./helpers', `${stem}.ts`].join('/')
+    for (const path of consumers) {
+      if (!/^tests\/[\w-]+\.test\.ts$/u.test(path)) return []
+      const source = git('show', `HEAD:${path}`)
+      if (!source.includes(literal) || computedHelper.test(source)) return []
+    }
+    return consumers
+  }
   if (
     paths.includes('tsconfig.json') &&
     paths.some((path) => path.startsWith('examples/recipes/') && exampleTests[path])
@@ -258,6 +306,18 @@ export const changedFiles = (
   return paths
 }
 
+export function browserShards(matrix: readonly { browser: string; suite: string }[]) {
+  return matrix.flatMap(({ browser, suite }) => {
+    const total = suite === 'compatibility' || suite === 'pipeline' ? 2 : 1
+    return Array.from({ length: total }, (_, index) => ({
+      browser,
+      suite,
+      shard: index + 1,
+      total,
+    }))
+  })
+}
+
 if (import.meta.main) {
   let paths: string[] = []
   try {
@@ -271,7 +331,12 @@ if (import.meta.main) {
   }
   const selected = ciPlan(paths)
   const reused = selected.scope !== 'full' && (await canReuseChecks())
-  const plan = { ...selected, reused }
+  const plan = {
+    ...selected,
+    reused,
+    matrix: browserShards(selected.matrix),
+    slowShards: Array.from({ length: slowShardCount }, (_, i) => `${i + 1}/${slowShardCount}`),
+  }
   console.log(plan)
   if (process.env.GITHUB_OUTPUT) {
     for (const [key, value] of Object.entries(plan)) {

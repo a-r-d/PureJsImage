@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
@@ -71,7 +72,8 @@ describe('JPEG XL grouped Modular transform chains', () => {
                 region.width,
                 1,
               ])
-              expect(block.data).toEqual(
+              deepStrictEqual(
+                block.data,
                 expectedRow(fixture.depth, region.x, region.y + rows, region.width),
               )
               rows++

@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict'
 import { describe, expect, it } from 'vitest'
 import { JpegXlEncoderMemory } from '../src/codecs/jpegxl-encoder-memory.ts'
 import { encodeJpegXlVarDct8Async } from '../src/codecs/jpegxl-vardct-encode.ts'
@@ -53,7 +54,7 @@ describe('JPEG XL larger photo transforms', () => {
     await expect(
       encodeJpegXlVarDct8Async(pixels, 129, 65, 9, memory, async () => {}, 4, 7),
     ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
-    expect(pixels).toEqual(before)
+    deepStrictEqual(pixels, before)
     expect(memory.liveBytes).toBe(0)
     expect(memory.liveAllocations).toBe(0)
     memory.close()
@@ -82,7 +83,7 @@ describe('JPEG XL larger photo transforms', () => {
       offset += part.byteLength
     }
     expect(fixture.encoded).toEqual(combined)
-    expect(pixels).toEqual(before)
+    deepStrictEqual(pixels, before)
   })
 
   it('propagates late cancellation and releases new transform and entropy scratch', async () => {
@@ -125,7 +126,7 @@ describe('JPEG XL larger photo transforms', () => {
         defaultImageLimits,
       ),
     ).rejects.toBe(reason)
-    expect(pixels).toEqual(before)
+    deepStrictEqual(pixels, before)
     expect(cancelled.liveBytes).toBe(0)
     expect(cancelled.liveAllocations).toBe(0)
     cancelled.close()

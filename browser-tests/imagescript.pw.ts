@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
-import { expect, type Page, test } from '@playwright/test'
-import { build } from 'esbuild'
+import { expect, test } from '@playwright/test'
+import { loadBundles } from './load-bundles.ts'
 import { monochromeYcgco, ycgco } from '../tests/avif-ycgco-fixtures.ts'
 import { jpegxlIntensity200 } from '../tests/jpegxl-intensity-fixture.ts'
 import { textFontFixture } from '../tests/text-font-fixture.ts'
@@ -13,28 +13,12 @@ declare const svg: typeof import('../src/svg/index.ts')
 declare const fonts: typeof import('../src/text/index.ts')
 declare const sources: typeof import('../tests/hostile-source.ts')
 
-async function loadBundles(page: Page, entries: [string, string][]) {
-  for (const [entry, globalName] of entries) {
-    const result = await build({
-      entryPoints: [entry],
-      globalName,
-      platform: 'browser',
-      bundle: true,
-      write: false,
-      format: 'iife',
-    })
-    const content = result.outputFiles[0]?.text
-    if (!content) throw new Error('Missing browser bundle')
-    await page.addScriptTag({ content })
-  }
-}
-
 test('retains AVIF pixels while reading alpha from borrowed browser buffers', async ({ page }) => {
-  await loadBundles(page, [
-    ['src/browser.ts', 'portable'],
-    ['src/codec-entries/avif.ts', 'avif'],
-    ['tests/hostile-source.ts', 'sources'],
-  ])
+  await loadBundles(page, {
+    portable: 'src/browser.ts',
+    avif: 'src/codec-entries/avif.ts',
+    sources: 'tests/hostile-source.ts',
+  })
   const result = await page.evaluate(async () => {
     const images = portable.createImageLibrary([avif.avifCodec])
     const encoded = await images
@@ -53,11 +37,11 @@ test('retains AVIF pixels while reading alpha from borrowed browser buffers', as
 })
 
 test('preserves RGB, YCgCo and partial icon alpha in browser codecs', async ({ page }) => {
-  await loadBundles(page, [
-    ['src/browser.ts', 'portable'],
-    ['src/codec-entries/avif.ts', 'avif'],
-    ['src/codec-entries/ico.ts', 'ico'],
-  ])
+  await loadBundles(page, {
+    portable: 'src/browser.ts',
+    avif: 'src/codec-entries/avif.ts',
+    ico: 'src/codec-entries/ico.ts',
+  })
   const result = await page.evaluate(
     async ({ file, mono }) => {
       const images = portable.createImageLibrary([avif.avifCodec, ico.icoCodec])
@@ -112,10 +96,10 @@ test('preserves RGB, YCgCo and partial icon alpha in browser codecs', async ({ p
 })
 
 test('respects the intensity target when decoding sRGB XYB JPEG XL', async ({ page }) => {
-  await loadBundles(page, [
-    ['src/browser.ts', 'portable'],
-    ['src/codec-entries/jpegxl.ts', 'jpegxl'],
-  ])
+  await loadBundles(page, {
+    portable: 'src/browser.ts',
+    jpegxl: 'src/codec-entries/jpegxl.ts',
+  })
   const decoded = await page.evaluate(async (bytes) => {
     const images = portable.createImageLibrary([jpegxl.jpegxlCodec])
     const { width, height, format, data } = await (
@@ -134,10 +118,10 @@ test('respects the intensity target when decoding sRGB XYB JPEG XL', async ({ pa
 test('keeps gray levels when encoding Display P3 as 1000-nit JPEG XL grayscale', async ({
   page,
 }) => {
-  await loadBundles(page, [
-    ['src/browser.ts', 'portable'],
-    ['src/codec-entries/jpegxl.ts', 'jpegxl'],
-  ])
+  await loadBundles(page, {
+    portable: 'src/browser.ts',
+    jpegxl: 'src/codec-entries/jpegxl.ts',
+  })
   const input = await readFile('tests/fixtures/jpegxl/m4-color/p3-8.jxl')
   const result = await page.evaluate(async (bytes) => {
     const images = portable.createImageLibrary([jpegxl.jpegxlCodec])
@@ -170,10 +154,10 @@ test('keeps gray levels when encoding Display P3 as 1000-nit JPEG XL grayscale',
 })
 
 test('renders a fallback glyph inside an SVG clip', async ({ page }) => {
-  await loadBundles(page, [
-    ['src/svg/index.ts', 'svg'],
-    ['src/text/index.ts', 'fonts'],
-  ])
+  await loadBundles(page, {
+    svg: 'src/svg/index.ts',
+    fonts: 'src/text/index.ts',
+  })
   const result = await page.evaluate((file) => {
     const primary = fonts.loadFont(Uint8Array.from(file))
     const secondary = fonts.loadBitmapFont(

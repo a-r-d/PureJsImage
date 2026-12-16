@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict'
 import { describe, expect, it } from 'vitest'
 import { jpegxlCodec } from '../src/codecs/jpegxl.ts'
 import { createJpegXlModularEncoder } from '../src/codecs/jpegxl-modular-encode.ts'
@@ -62,7 +63,8 @@ describe('JPEG XL multi-group lossless effort search', () => {
       for await (const block of decoder.decode()) {
         expect(block.format).toBe('rgba16')
         for (let y = 0; y < block.height; y++) {
-          expect(block.data.subarray(y * block.stride, y * block.stride + width * 8)).toEqual(
+          deepStrictEqual(
+            block.data.subarray(y * block.stride, y * block.stride + width * 8),
             pixels.subarray((block.y + y) * width * 8, (block.y + y + 1) * width * 8),
           )
           rows++
@@ -141,7 +143,8 @@ describe('JPEG XL multi-group lossless effort search', () => {
       let rows = 0
       for await (const block of decoder.decode()) {
         for (let y = 0; y < block.height; y++) {
-          expect(block.data.subarray(y * block.stride, y * block.stride + width * 3)).toEqual(
+          deepStrictEqual(
+            block.data.subarray(y * block.stride, y * block.stride + width * 3),
             pixels.subarray((block.y + y) * width * 3, (block.y + y + 1) * width * 3),
           )
           rows++
@@ -269,7 +272,8 @@ describe('JPEG XL multi-group lossless effort search', () => {
           for await (const block of decoder.decode()) {
             expect(block.format).toBe(format)
             for (let y = 0; y < block.height; y++) {
-              expect(block.data.subarray(y * block.stride, y * block.stride + rowBytes)).toEqual(
+              deepStrictEqual(
+                block.data.subarray(y * block.stride, y * block.stride + rowBytes),
                 input.subarray((block.y + y) * rowBytes, (block.y + y + 1) * rowBytes),
               )
               rows++

@@ -84,6 +84,7 @@ export const verifyJpegXlAlphaEntropy = async (
   maxWorkingBytes = 16_777_216,
   pattern: 'levels' | 'binary-bands' | 'triangles' = 'levels',
   dimensions?: Readonly<{ width: number; height: number }>,
+  collectPixels = true,
 ) => {
   const { width, height, format, sampleBytes, pixels, encoded } =
     await encodeJpegXlAlphaEntropyFixture(
@@ -96,7 +97,7 @@ export const verifyJpegXlAlphaEntropy = async (
     )
   const input = new DataView(pixels.buffer)
   const decodedPixels =
-    (pattern === 'binary-bands' || pattern === 'triangles') && depth === 8
+    collectPixels && (pattern === 'binary-bands' || pattern === 'triangles') && depth === 8
       ? new Uint8Array(pixels.length)
       : undefined
   let encodedChecksum = 2166136261,
@@ -148,5 +149,26 @@ export const verifyJpegXlAlphaEntropy = async (
     alphaSamples,
     alphaError,
     ...(decodedPixels ? { decodedPixels: Array.from(decodedPixels) } : {}),
+  }
+}
+
+// The full-budget progressive group is also the control for the memory-limit case.
+// Keep only two scalar summaries per suite. Always run the constrained encoder separately.
+export function alphaControl(pattern: 'triangles' | 'levels') {
+  const summaries = new Map<number, ReturnType<typeof verifyJpegXlAlphaEntropy>>()
+  return (depth: 8 | 16) => {
+    const current = summaries.get(depth)
+    if (current) return current
+    const result = verifyJpegXlAlphaEntropy(
+      depth,
+      true,
+      true,
+      16_777_216,
+      pattern,
+      undefined,
+      false,
+    )
+    summaries.set(depth, result)
+    return result
   }
 }

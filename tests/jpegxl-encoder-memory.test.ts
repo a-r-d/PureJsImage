@@ -39,7 +39,11 @@ const prepare = async (
   const width = config.width ?? 48,
     height = config.height ?? 32
   const pixels = new Uint8Array(width * height * 3)
-  for (let i = 0; i < pixels.length; i += 1) pixels[i] = (i * 17 + Math.floor(i / width) * 23) & 255
+  // The pattern repeats after 256 width-sized spans. Keep a fresh allocation for each run.
+  const period = width * 256
+  for (let i = 0; i < Math.min(period, pixels.length); i++)
+    pixels[i] = (i * 17 + Math.floor(i / width) * 23) & 255
+  for (let i = period; i < pixels.length; i += period) pixels.copyWithin(i, 0, period)
   let writes = 0,
     bytes = 0,
     aborts = 0

@@ -42,7 +42,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'node scripts/serve-browser-tests.ts',
+    command:
+      suite === 'photos'
+        ? 'node scripts/serve-browser-photos.ts'
+        : 'node scripts/serve-browser-tests.ts',
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,
     timeout: 120_000,
