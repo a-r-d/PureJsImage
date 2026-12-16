@@ -149,8 +149,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Install Chrome for Uppy and the Node-RED editor
-        run: npx --no-install playwright install --with-deps chrome
+      - name: Check Google Chrome for Uppy and the Node-RED editor
+        run: node scripts/ci-chrome.ts
       - run: npm run integrations:check
 
   codeql:
@@ -373,9 +373,9 @@ jobs:
         run: npm ci --workspaces=false
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      - name: Install Google Chrome
+      - name: Check Google Chrome
         if: matrix.browser == 'chromium'
-        run: npx --no-install playwright install --with-deps chrome
+        run: node scripts/ci-chrome.ts
 
       - name: Build package for executable public examples
         if: matrix.suite != 'photos'
