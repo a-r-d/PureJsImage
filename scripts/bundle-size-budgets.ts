@@ -60,7 +60,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // the batched PNG output this entry bundles.
   // 2026-12-11: owner approved the direct raw pixel input and output methods.
   // 2026-12-14: owner approved 1,000 more bytes for bounded to8Bit() in the shared pipeline.
-  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 686_000 },
+  // 2026-12-16: owner approved 100 more bytes for the shared resize loops.
+  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 686_100 },
   // The specialized entry includes the same effort-9 searches and the same encoder input handling.
   // 2026-11-23: raised by 1,000 bytes for the GRAY ICC profile on grayscale JPEG input in
   // lossless keepIcc() output and the effort-7 search conditions, owner approved.

@@ -7,6 +7,11 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 16, [JavaScript resize follow-up](#javascript-resize-follow-up-december-16-2026).
+  Keep the scaled JPEG inverse transform with exact fallback and the separate
+  vertical and RGBA filter loops. Progressive JPEG and the 24 MP crop were
+  faster than ImageScript 4.4.1 in all five trials.
+
 - December 16, [Subsampled JPEG resize](#subsampled-jpeg-resize-december-16-2026).
   Keep chroma resolution, process adjacent RGB rows together and accelerate
   full-size JPEG reconstruction in JS and optional SIMD WASM.
@@ -18342,3 +18347,162 @@ subsampling. The 430 JPEG and PNG Imazen outcomes matched the reference.
 All 1,310 forced WASM outcomes matched the previous runs. The fast suite
 passed 5,837 tests with three skips. All 57 focused browser tests passed
 in Chromium, Firefox and WebKit.
+
+## JavaScript resize follow-up, December 16, 2026
+
+Speed against bba0ed6a, Node 26.15.0, i7-10700. Files in
+`.tmp/hillclimb/js-vs-imagescript/`. The first profiles used 05aa6d8b.
+Only tests changed in bba0ed6a. Each isolated web job used the default
+engine options with one warmup. Development screens rotate the starting
+implementation. Decoder screens measure thread CPU and check RGB hashes.
+Resize screens measure wall time and check encoded hashes. Times are in ms.
+Progressive screens time rendering the coefficients, excluding scans.
+
+- **JPEG-497p**, 04:25 UTC. In the base CPU profiles, full and sparse
+  inverse DCT and rounding cost 33% on jpeg-resize-1200, 24% on progressive
+  and 40% on northstar-photo-pipeline. Next check resize tap loops
+  (17% on the first two) and entropy decoding. See `before/` for five
+  isolated samples against ImageScript 4.4.1. The JS 1200 px job took
+  535.9 ms against 481.6. The larger crop took 1441.7 against 1222.1.
+- **JPEG-497a–c**, 04:27 UTC. The previous butterfly spent its gains
+  on rounding checks. Screen a five-multiply factorization with three
+  different guards in `src/codecs/jpeg-baseline.ts`. In `s1.log`, median
+  of four warm baseline rotations 363.5 ms vs 326/328/330 ms. Progressive
+  206.6 vs 177.2/186.8/182.8 ms. Both hashes match. Pursue the 16-bit fractional
+  guard with a tighter magnitude bound for the signed conversion.
+- **JPEG-497d–f**, 04:28 UTC. In `s2.log`, folding both axis scales into
+  the quantization constants cut progressive render from 173.9 to 152.0
+  ms and the larger crop from 969.8 to 910.8. The smaller baseline was
+  noisy (316.0 vs 316.5). Transposing the scratch and skipping DC rows
+  separately did not improve both large cases. Hashes matched on all three.
+  Keep the factors local to the decode. Do not cache mutable tables globally.
+- **JPEG-497g–k**, 04:34 UTC. In `s3.log` compare 05aa6d8b with
+  per-component constants in `src/codecs/jpeg-baseline.ts`. Baseline
+  364.9 to 301.7 (MAD 3.0/1.8, −17.1%), progressive render 214 to
+  159 (2/0, −25.7%), 24 MP crop 1197.5 to 910.4 (16.3/1.4, −21.8%).
+  Each won 3/3. Removing the sparse path lost time, as did a shared
+  strided helper, a separate contiguous rounding pass and paired writes.
+  All RGB hashes match. The 122,880 synthetic coefficient blocks in
+  `verify.ts` also matched the direct implementation.
+- **JPEG-498a–c**, 04:35 UTC. Wider AC prefix tables in
+  `src/codecs/jpeg-baseline.ts` and `src/codecs/jpeg-source.ts` against
+  JPEG-497g (`s4.log`). 10/12/14 bits gave 296/307/295.5 vs 295.5 ms
+  on Tundra and 879.5/895.5/916.9 vs 888.4 on the crop. Paired changes
+  −2.1/+3.9/+0.2% and −0.9/+1.1/+3.8%. All hashes matched. No reliable
+  win to justify additional table space on small images. Profile again.
+- **JPEG-499p**, 04:37 UTC. Reprofile the retained fast IDCT on
+  05aa6d8b, `jpeg-jpeg-resize-1200.cpuprofile`. 510 top samples in
+  horizontal RGB, 447 in the new IDCT, 382 in resizedBlocks and 301
+  in decodeBlock. The larger crop retains 605 samples in the fast
+  IDCT and 474 in decodeBlock. Both JPEG signatures match the base.
+  Try keeping the vertical tap loop outside the async generator.
+- **JPEG-499a–c**, 04:38 UTC. In `src/resize.ts`, isolate the single-tap
+  loop from the async generator, move the whole vertical stage, or read
+  packed RGB channels with a DataView. Five warm alternating process pairs
+  vs JPEG-497g in `r1.log`. The first took png-alpha-resize from 34.0
+  to 25.1 ms (MAD 0.8/0.5, −26%, 5/5) and jpeg-resize-1200 from 496.0
+  to 453.8 (MAD 7.6/10.5, −2.6%, 3/5). Whole stage and DataView took
+  34.2/34.7 on PNG and 447.6/450.8 on JPEG. JPEG times varied widely.
+  All hashes matched. Keep only the simpler single-tap change for confirmation.
+- **JPEG-500**, 04:39 UTC. JPEG-497g and JPEG-499a against bba0ed6a,
+  `2026-12-16T04-39-46-847Z`. Seven paired jpeg-resize-1200 trials
+  595.81 to 508.18 ms, MAD 18.04/13.50, −14.71% (paired −15.52%, 7/7). Peak RSS
+  110.2 to 106.1 MiB. Hash, support and protected metrics matched. Material.
+- **PNG-444**, 04:40 UTC. Confirm JPEG-499a on png-alpha-resize vs
+  bba0ed6a, `2026-12-16T04-40-44-117Z`. 56.54 to 49.41 ms, MAD
+  1.48/0.81, −12.61% (paired −12.55%, 6/7). Timed RSS 100.1 to 95.1 MiB (−5.02%).
+  Same hash and protected metrics. Material.
+- **JPEG-501a–c**, 04:41 UTC. In `s5b.log`, process runs of AC symbols
+  in `src/codecs/jpeg-source.ts` vs JPEG-500. Reject an initial mixed-width
+  test setup (`batch-error.log`). With matching 8/10/12 bit readers,
+  Tundra 319.5 to 315.5/323.5/323.0 ms (−1.6/+0.7/+0.8%, 3/2/2
+  wins in four). Larger crop 954.3 to 967.6/926.3/883.4. All RGB hashes
+  matched. The extra lookahead, duplicate bit handling and table memory
+  for a benefit on one image do not justify the change. Keep 8-bit reads.
+- **PNG-445a–d**, 04:42 UTC. In `r2.log` vs PNG-444, extract the
+  horizontal pair loop from `src/resize.ts`, remove reuse, move four
+  taps out, or drop grouped vertical taps. png-alpha-resize went from
+  47.3 to 42.8/57.8/49.2/48.2 ms (MAD 0.7 to 1.5/1.7/0.7/3.5).
+  Paired −9.5/+23.4/+4.9/−5.0%, 6/1/2/4 wins of seven with identical
+  bytes. Only carry the horizontal pair function into the confirmation.
+- **JPEG-502**, 04:43 UTC. Check JPEG-500 plus PNG-445a against main
+  and ImageScript 4.4.1 with isolated alternating workers, `pairs/head-to-head.jsonl`.
+  Main vs candidate on the 1200 px JPEG 605.0 to 526.2 ms (−12.8%, 5/5),
+  progressive 660.4 to 642.2 (−6.0%, 5/5), MMS 605.9 to 520.9 (−13.4%,
+  5/5) and the larger crop 1569.4 to 1194.8 (−21.2%, 5/5). JS led
+  ImageScript on three JPEG jobs. MMS trailed it by 23 ms. Check the
+  sparse IDCT, color math and the main AC symbol branch for more savings.
+- **JPEG-503a–e**, 04:45 UTC. In `s6.log` against JPEG-500, unroll sparse
+  IDCT output, use imul for YCbCr, change sample clipping or separate
+  common AC events in two ways. All lost 6/6 with identical hashes.
+  288.6 ms (MAD 1.0) to 291.1/299.6/298.6/299.9/291.0 (MAD
+  1.5/1.3/0.8/7.0/0.9), +0.7/+3.8/+3.5/+3.6/+0.5%. Reject all.
+- **JPEG-504p**, 04:45 UTC. In the two `selected-*.cpuprofile` captures
+  the vertical tap loop now leads both profiles (1,005 samples for MMS
+  against 671 for full IDCT, 1,155 on the transparent PNG against 196
+  for adaptive filtering). Check typed-array reads inside that function.
+- **PNG-446a–e**, 04:46 UTC. `r3.log`, six isolated samples vs PNG-445a.
+  Vertical Number loads and explicit fround both took 36.4 vs 37.9 ms
+  (−3.4% and −5%, 4/6). Full row and unrolled loops took 38.0/39.8/39.1,
+  +5.2/+6.6/+4.6%, reject. Same PNG. Check both simple options on MMS.
+- **JPEG-504a–b**, 04:48 UTC. On MMS both changes in PNG-446a–b
+  lost 6/6 in `r4.log`. 461.0 to 623.1/587.2 ms (MAD 2.3 to 7.3/7.3,
+  +34.4/+26.6%). Same output. Reject both.
+- **JPEG-505**, 04:48 UTC. Check nearby jobs against bba0ed6a,
+  `pairs/guard.jsonl`. JPEG crop resize 522.1 to 434.0 (MAD 12.0/4.2,
+  −14.8%, 5/5) and large TIFF to JPEG 60.9 to 60.6 (0.5/0.8, −1.0%,
+  4/5). The 1000 px PNG took 228.3 to 229.6 (2.6/2.2, +0.6%, 1/5).
+  All signatures matched. Timed RSS on PNG went from 118.2 to 126.2 MiB
+  despite similar process peaks. Repeat with 15 pairs.
+- **JPEG-506**, 04:49 UTC. The first nine metadata pairs took 0.220
+  to 0.233 ms (+6%, 3/9) in JPEG-502. Check whether this persists in
+  `pairs/metadata-recheck.jsonl`. 0.222 to 0.223 (MAD 0.008/0.009,
+  +0.15%, 10/20). No reliable change. This job skips both modified loops.
+- **PNG-447**, 04:49 UTC. `2026-12-16T04-49-20-047Z` repeated
+  png-resize-1000 with 15 pairs. 235.80 to 236.17 ms (MAD 12.37/14.88,
+  +0.16%, paired +2.60%, 4/15). This exact 4× reduction skips the
+  Lanczos pass. Peak RSS 123.8 to 122.2 MiB (−1.30%, 8/15). Neutral.
+  No change in output or protected metrics.
+- **PNG-448**, 04:50 UTC. Repeat png-alpha-resize on the retained
+  code with `2026-12-16T04-50-40-076Z`. 53.93 to 42.60 ms (MAD
+  1.24/0.93, −21.02%, paired −21.50%, 5/7). Peak RSS fell 7.33%,
+  protected metrics and hashes match. Inconclusive due to CV above 10%.
+  Repeat with 15 pairs and restrict both workers to the same CPUs.
+- **PNG-449**, 04:51 UTC. `2026-12-16T04-51-19-421Z` used CPUs 2, 4 and
+  7 for both builds. 55.45 to 41.42 ms (MAD 3.73/2.08, −25.30%, paired
+  −26.04%, 14/15). Peak RSS fell 7.12% in the medians, lower in 15/15.
+  Checksums, sizes and protected metrics matched. Main CV was 12.9%
+  and candidate CV 8.0%. Timing is inconclusive by the 10% rule. Keep
+  the extracted pair loop for its consistent direction across the three
+  comparisons. Treat the size of the PNG improvement as uncertain.
+
+### JavaScript resize measurements
+
+These are local wall medians from `pairs/head-to-head.jsonl` and
+`pairs/metadata-recheck.jsonl`. The last columns count faster trials.
+Main and candidate used the same path. Each trial alternated the starting
+order. Output hashes and byte counts matched main for all image jobs.
+The metadata job produces no image. Different engines can choose different
+filters or output sizes. See `report.md` in the run directory for file sizes,
+quality, peak RSS, dispersion and all paired changes.
+
+| Workflow | bba0ed6a (ms) | JS (ms) | ImageScript 4.4.1 (ms) | Faster than main | Faster than ImageScript |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| jpeg-resize-1200 | 605.0 | 526.2 | 534.9 | 5/5 | 3/5 |
+| jpeg-progressive-resize-1200 | 660.4 | 642.2 | 665.3 | 5/5 | 5/5 |
+| northstar-photo-pipeline | 1569.4 | 1194.8 | 1278.4 | 5/5 | 5/5 |
+| lambda-twilio-mms-jpeg-1024 | 605.9 | 520.9 | 497.4 | 5/5 | 0/5 |
+| png-alpha-resize | 50.0 | 39.6 | 36.5 | 8/9 | 1/9 |
+| metadata-jpeg-large | 0.222 | 0.224 | 0.186 | 13/29 | 1/29 |
+
+The larger crop used 119.3 MiB against 119.6 on main and 326.6 for
+ImageScript. The baseline JPEG lead over ImageScript was narrow. MMS,
+transparent PNG and metadata still trail. The faster JPEG transform
+uses one 512-byte table per component at full scale. Large coefficients
+and samples close to a half-integer use the original summation order.
+All 122,880 synthetic blocks and 5,764 crops matched main. JavaScript,
+scalar WASM and SIMD WASM matched the reference on 216 small resizes
+and eight large resizes. JavaScript made the same source reads in order
+on all eight large images.
+All 254 JPEG and 176 PNG Imazen outcomes matched the repository baselines.
+All 69 focused browser tests passed in Chromium, Firefox and WebKit.
