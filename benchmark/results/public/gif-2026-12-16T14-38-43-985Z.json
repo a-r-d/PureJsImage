@@ -1,0 +1,402 @@
+{
+  "schemaVersion": 1,
+  "profile": "gif",
+  "publicationValidationStatus": "passed",
+  "validationStatus": "passed",
+  "source": {
+    "eligibleForDocumentationHeadlines": false,
+    "resultIndex": "benchmark/results/result-index-2026-12-16T14-51-43-362Z.json",
+    "resultPaths": [
+      "benchmark/results/2026-12-16T14-38-43-985Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.json",
+      "benchmark/results/2026-12-16T14-38-43-985Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.md"
+    ],
+    "validationStatus": "passed"
+  },
+  "data": {
+    "charts": {
+      "speed": "benchmark/results/gif-speed-2026-12-16T14-38-43-985Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
+      "memory": "benchmark/results/gif-memory-2026-12-16T14-38-43-985Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg"
+    },
+    "createdAt": "2026-12-16T14:38:43.985Z",
+    "engines": [
+      {
+        "id": "purejsimage",
+        "kind": "pure-javascript",
+        "version": "0.24.0 (workspace)"
+      },
+      {
+        "id": "purejsimage-wasm",
+        "kind": "webassembly",
+        "version": "0.24.0 (workspace WASM)"
+      },
+      {
+        "id": "jimp",
+        "kind": "pure-javascript",
+        "version": "2.3.1"
+      },
+      {
+        "id": "sharp",
+        "kind": "native",
+        "version": "0.35.5"
+      },
+      {
+        "id": "sharp-single-thread",
+        "kind": "native-single-thread",
+        "version": "0.35.5"
+      },
+      {
+        "id": "imagescript",
+        "kind": "pure-javascript",
+        "version": "4.4.1"
+      }
+    ],
+    "environment": {
+      "architecture": "x64",
+      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "fingerprint": "ff1dfe7e42c1dc3f56e612ffcc436b5c05b6529996a57a36aa307235d4d19a20",
+      "node": "v26.15.0",
+      "os": "Linux 6.18.64",
+      "runner": "local",
+      "v8": "14.6.202.34-node.58"
+    },
+    "fixtureManifestHash": "1e21a6a62cfb7f58e70fed2c4197e6c69ed54648b6c51bb8d82b8cd4de0d3320",
+    "results": [
+      {
+        "engine": "purejsimage",
+        "peakRssBytes": 140201984,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 327.892432,
+        "workflow": "gif-animated-resize"
+      },
+      {
+        "engine": "purejsimage",
+        "peakRssBytes": 153264128,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 311.563888,
+        "workflow": "gif-animated-roundtrip"
+      },
+      {
+        "engine": "purejsimage",
+        "peakRssBytes": 126283776,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 66.49541799999997,
+        "workflow": "gif-sticker-resize"
+      },
+      {
+        "engine": "purejsimage",
+        "peakRssBytes": 124424192,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 68.351989,
+        "workflow": "gif-cc0-resize"
+      },
+      {
+        "engine": "purejsimage",
+        "peakRssBytes": 110645248,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 93.74713999999994,
+        "workflow": "gif-last-frame-png"
+      },
+      {
+        "engine": "purejsimage",
+        "peakRssBytes": 132636672,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 382.462817,
+        "workflow": "jpeg-to-gif"
+      },
+      {
+        "engine": "purejsimage",
+        "peakRssBytes": 108646400,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 21.61825699999997,
+        "workflow": "logo-to-gif"
+      },
+      {
+        "engine": "purejsimage-wasm",
+        "peakRssBytes": 142675968,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 322.80191,
+        "workflow": "gif-animated-resize"
+      },
+      {
+        "engine": "purejsimage-wasm",
+        "peakRssBytes": 153739264,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 320.1473480000001,
+        "workflow": "gif-animated-roundtrip"
+      },
+      {
+        "engine": "purejsimage-wasm",
+        "peakRssBytes": 122449920,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 61.280103999999994,
+        "workflow": "gif-sticker-resize"
+      },
+      {
+        "engine": "purejsimage-wasm",
+        "peakRssBytes": 125554688,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 73.94611799999996,
+        "workflow": "gif-cc0-resize"
+      },
+      {
+        "engine": "purejsimage-wasm",
+        "peakRssBytes": 110690304,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 92.53531399999997,
+        "workflow": "gif-last-frame-png"
+      },
+      {
+        "engine": "purejsimage-wasm",
+        "peakRssBytes": 132272128,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 249.92834299999993,
+        "workflow": "jpeg-to-gif"
+      },
+      {
+        "engine": "purejsimage-wasm",
+        "peakRssBytes": 109772800,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 21.104022000000043,
+        "workflow": "logo-to-gif"
+      },
+      {
+        "engine": "jimp",
+        "peakRssBytes": null,
+        "quality": null,
+        "status": "unsupported",
+        "wallMilliseconds": null,
+        "workflow": "gif-animated-resize"
+      },
+      {
+        "engine": "jimp",
+        "peakRssBytes": null,
+        "quality": null,
+        "status": "unsupported",
+        "wallMilliseconds": null,
+        "workflow": "gif-animated-roundtrip"
+      },
+      {
+        "engine": "jimp",
+        "peakRssBytes": null,
+        "quality": null,
+        "status": "unsupported",
+        "wallMilliseconds": null,
+        "workflow": "gif-sticker-resize"
+      },
+      {
+        "engine": "jimp",
+        "peakRssBytes": null,
+        "quality": null,
+        "status": "unsupported",
+        "wallMilliseconds": null,
+        "workflow": "gif-cc0-resize"
+      },
+      {
+        "engine": "jimp",
+        "peakRssBytes": null,
+        "quality": null,
+        "status": "unsupported",
+        "wallMilliseconds": null,
+        "workflow": "gif-last-frame-png"
+      },
+      {
+        "engine": "jimp",
+        "peakRssBytes": 216924160,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 819.3610960000001,
+        "workflow": "jpeg-to-gif"
+      },
+      {
+        "engine": "jimp",
+        "peakRssBytes": 128667648,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 92.4019689999999,
+        "workflow": "logo-to-gif"
+      },
+      {
+        "engine": "sharp",
+        "peakRssBytes": 124493824,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 4538.4637490000005,
+        "workflow": "gif-animated-resize"
+      },
+      {
+        "engine": "sharp",
+        "peakRssBytes": 136683520,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 1925.170846,
+        "workflow": "gif-animated-roundtrip"
+      },
+      {
+        "engine": "sharp",
+        "peakRssBytes": 113762304,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 61.15682700000002,
+        "workflow": "gif-sticker-resize"
+      },
+      {
+        "engine": "sharp",
+        "peakRssBytes": 108957696,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 87.936939,
+        "workflow": "gif-cc0-resize"
+      },
+      {
+        "engine": "sharp",
+        "peakRssBytes": 114356224,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 53.211026000000004,
+        "workflow": "gif-last-frame-png"
+      },
+      {
+        "engine": "sharp",
+        "peakRssBytes": 156291072,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 1130.567544,
+        "workflow": "jpeg-to-gif"
+      },
+      {
+        "engine": "sharp",
+        "peakRssBytes": 136388608,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 39.510625999999974,
+        "workflow": "logo-to-gif"
+      },
+      {
+        "engine": "sharp-single-thread",
+        "peakRssBytes": 124903424,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 4560.755128999999,
+        "workflow": "gif-animated-resize"
+      },
+      {
+        "engine": "sharp-single-thread",
+        "peakRssBytes": 137187328,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 1956.2424840000003,
+        "workflow": "gif-animated-roundtrip"
+      },
+      {
+        "engine": "sharp-single-thread",
+        "peakRssBytes": 112832512,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 66.21633700000001,
+        "workflow": "gif-sticker-resize"
+      },
+      {
+        "engine": "sharp-single-thread",
+        "peakRssBytes": 108363776,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 90.43404200000003,
+        "workflow": "gif-cc0-resize"
+      },
+      {
+        "engine": "sharp-single-thread",
+        "peakRssBytes": 113741824,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 51.12587300000001,
+        "workflow": "gif-last-frame-png"
+      },
+      {
+        "engine": "sharp-single-thread",
+        "peakRssBytes": 154619904,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 1190.764783,
+        "workflow": "jpeg-to-gif"
+      },
+      {
+        "engine": "sharp-single-thread",
+        "peakRssBytes": 135999488,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 40.85666100000003,
+        "workflow": "logo-to-gif"
+      },
+      {
+        "engine": "imagescript",
+        "peakRssBytes": 170446848,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 406.81958800000007,
+        "workflow": "gif-animated-resize"
+      },
+      {
+        "engine": "imagescript",
+        "peakRssBytes": 189009920,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 400.417006,
+        "workflow": "gif-animated-roundtrip"
+      },
+      {
+        "engine": "imagescript",
+        "peakRssBytes": 149639168,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 72.67947099999998,
+        "workflow": "gif-sticker-resize"
+      },
+      {
+        "engine": "imagescript",
+        "peakRssBytes": 145047552,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 47.88454399999995,
+        "workflow": "gif-cc0-resize"
+      },
+      {
+        "engine": "imagescript",
+        "peakRssBytes": 148504576,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 112.78682200000003,
+        "workflow": "gif-last-frame-png"
+      },
+      {
+        "engine": "imagescript",
+        "peakRssBytes": 196808704,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 535.0107089999999,
+        "workflow": "jpeg-to-gif"
+      },
+      {
+        "engine": "imagescript",
+        "peakRssBytes": 111329280,
+        "quality": null,
+        "status": "pass",
+        "wallMilliseconds": 20.200833999999986,
+        "workflow": "logo-to-gif"
+      }
+    ]
+  }
+}

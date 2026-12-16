@@ -245,7 +245,7 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
         <h2>Does resizing a JPEG in a Web Worker keep the page responsive?</h2>
         <p>
           If a file picker freezes while generating a preview, move the resize to a <a href="../api/#entry-worker">worker</a>. In Chrome, both PureJsImage methods
-          produced identical JPEGs. The worker took a little longer but kept the page responsive.
+          produced identical JPEGs in similar time. The worker kept the page responsive.
           The timer gap shows the longest pause during a typical warm job.
         </p>
         <TableWrap>

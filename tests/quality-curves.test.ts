@@ -64,6 +64,22 @@ describe('chart display', () => {
   })
 })
 
+it('checks the JPEG defaults and shared curves described on the quality page', () => {
+  for (const chart of report.charts.filter((c) => c.format === 'jpeg')) {
+    const sweep = (name: string, quality: number) => {
+      const points = chart.series.find((s) => s.encoder === name)?.points
+      if (!points) throw new Error(`Missing ${name} measurements for ${chart.image}`)
+      const expected = points.find((p) => p.setting === quality)?.encodedSha256
+      expect(expected).toBeDefined()
+      expect(points.find((p) => p.setting === null)?.encodedSha256).toBe(expected)
+      return encodedSweepKey(points)
+    }
+    const reference = sweep('jpeg-js', 50)
+    expect(sweep('image-js', 50)).toBe(reference)
+    expect(sweep('Jimp', 100)).not.toBe(reference)
+  }
+})
+
 it('publishes every format and image with encoder defaults, measured points and reproducible summaries', () => {
   const hash = /^[0-9a-f]{64}$/u
   expect(report.schemaVersion).toBe(1)
@@ -108,8 +124,7 @@ it('publishes every format and image with encoder defaults, measured points and 
         expect(s.points.filter((p) => p.setting === null)).toHaveLength(1)
         expect(new Set(s.points.map((p) => p.setting)).size).toBe(s.points.length)
         expect(s.matchedBytes).toEqual(targets.map((t) => matchedBytes(s.points, t)))
-        if (format !== 'avif' || s.encoder !== 'PureJsImage TS')
-          expect(s.points.length).toBeGreaterThan(4)
+        expect(s.points.length).toBeGreaterThan(4)
         for (const p of s.points) {
           expect(p.setting === null || Number.isFinite(p.setting)).toBe(true)
           expect(Number.isSafeInteger(p.bytes)).toBe(true)

@@ -1,129 +1,162 @@
-# Image benchmarks with the locally available inputs
+# Image benchmarks on December 16, 2026
 
-These measurements cover part of each standard image profile. The December 13 complete image reports remain the source for the public charts. The newer comparisons below used the pinned Jimp 2.3.1 and ImageScript 4.4.1 packages, Sharp 0.35.5, image-js 1.7.0 and jSquash.
+PureJsImage in JavaScript finished both Fox AVIF thumbnails faster than
+ImageScript 4.4.1. ImageScript finished the full PNG conversion faster.
+PureJsImage had lower peak RSS on all five AVIF workflows. The
+[separate AVIF study](avif-imagescript-2026-12-16.md) compares cold decode
+and encoding at similar file sizes with one thread per library.
 
-On the Fox AVIF, PureJsImage in JavaScript was faster than ImageScript for both JPEG thumbnail workflows. ImageScript was faster at reading metadata and writing a full PNG. PureJsImage used less peak RSS on all four. Sharp was fastest on both thumbnail workflows.
+## Complete profiles
 
-## Method
+The four runs used [cb079dea](https://github.com/a-r-d/PureJsImage/commit/cb079dea6340bd3a6719eb26d3ab1c93a48a8af8),
+which includes the JPEG graphics encoding fix. All 24 inputs passed their
+pinned checks. Each report includes the startup measurements, engine
+versions and individual workflow status. Some workflows appear in more
+than one profile.
 
-- Measured commit [a07016a2](https://github.com/a-r-d/PureJsImage/commit/a07016a2f9a1da6736c5fdde3483eea61410c0bb) on Linux x64 with Node 26.15.0 and an AMD EPYC 9V74. The December 13 run used Node 24 on an Intel CPU. Comparing library versions across those hosts would mix software and hardware changes.
-- The original host policy blocked eight downloads. The progressive JPEG and animated photo also depend on one of those files. The independent startup worker needs Old Faithful and Tundra, so there are no package startup measurements here.
-- The run used the fixture verification and measured worker loop in `benchmark/run.ts` with a temporary selection of all workflows whose inputs were available. It omitted the separate startup and package measurement stage. The raw records include all samples, checks, engine options, omitted workflow IDs and source revision. These partial runs are excluded from headline selection.
-- Each engine and workflow used three fresh processes with one warmup per process unless the workflow specified otherwise. The 100 MP downscale ran twice without warmup. Timings exclude input reads, warmup, quality scoring and validation. RSS is the median absolute peak in MiB. The dash means the engine could not express the requested workflow.
-- Engine defaults differ. PureJsImage and Sharp resize with Lanczos 3. ImageScript and Jimp use bilinear. ImageScript can use multiple threads for AVIF in these workflows. See the [separate single-thread AVIF study](avif-imagescript-2026-12-16.md) for startup and equal-size quality comparisons.
-- To reproduce an individual measured row with the full fixture set, run `npm run fixtures:prepare`, `npm run build`, then `node benchmark/run.ts --profile web-codecs --workflow avif-fox-full-png --engines purejsimage,imagescript`. Use the profile, engines and workflow ID in each raw file to select other jobs.
+| Profile | Workflows | Passed | Unsupported | Errors or invalid outputs |
+| --- | ---: | ---: | ---: | ---: |
+| [Web codecs][web] | 21 | 143 | 25 | 0 |
+| [Broader comparison][broad] | 14 | 92 | 20 | 0 |
+| [GIF][gif] | 7 | 37 | 5 | 0 |
+| [Full Jimp profile][full] | 35 | 33 | 2 | 0 |
 
-## JPEG encoder follow-up
+The host ran Node 26.15.0 on Linux x64 with an AMD EPYC 9V74 and a four-CPU
+quota. Each sample ran in a fresh process. Most jobs used three samples with
+one warmup per process. The 100 MP downscale and 100-thumbnail batch used
+two samples without warmup. The timers exclude file reads, warmup and output
+checks. RSS includes the runtime. See the [benchmark guide](../README.md#web-codecs-and-other-image-workflows)
+for the full method.
 
-After the optional WASM encoders adopted the graphics Huffman tables from
-main, I repeated all available WASM jobs on [b91816f1](https://github.com/a-r-d/PureJsImage/commit/b91816f11f8d991c3a5b2c833a3a15a9ee496f8f).
-All 10 web jobs and seven broader comparisons passed. Only `png-to-jpeg`
-changed size. Both runs produced 15,694 bytes, down from 20,129 bytes
-(22% smaller), at the same 40.38 dB PSNR. The tables below keep the
-original multi-engine runs together.
+## AVIF with default settings
 
-| Profile | PNG to JPEG median ms | Median peak RSS in MiB |
-| --- | ---: | ---: |
-| Web codecs | 7.7 | 87.3 |
-| Broader comparison | 7.0 | 87.4 |
+Median time in milliseconds and median absolute peak RSS in MiB. The
+thumbnail jobs write JPEG. PureJsImage and Sharp use Lanczos 3 for resize.
+ImageScript uses bilinear and can use worker threads for AVIF. Each
+column measures the whole workflow.
 
-In a separate encode of the Imazen CMYK logo at quality 80 with 4:2:0,
-the scalar and SIMD modules each reduced output from 51,285 to 44,133 bytes.
-Both preserved their previous decoded pixels. Each used 512 KiB of linear
-memory. Warm median encode time changed from 16.70 to 16.45 ms for scalar
-and from 4.00 to 4.05 ms for SIMD. The corresponding peak RSS measurements
-were 105.8 to 107.8 MiB and 107.5 to 107.9 MiB. The timings include seven
-calls per process after four warmups. Each module ran in a fresh process.
+| Workflow | PureJsImage | With WASM | ImageScript | Sharp | jSquash |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fox metadata | 0.4 / 94 | 0.4 / 94 | 0.2 / 97 | 0.5 / 101 | Unsupported |
+| Fox to full PNG | 424 / 124 | 260 / 114 | 322 / 149 | 88 / 139 | 137 / 143 |
+| Fox resize | 226 / 122 | 76 / 111 | 281 / 142 | 55 / 143 | 288 / 177 |
+| Fox crop and resize | 189 / 115 | 48 / 105 | 258 / 138 | 50 / 138 | Unsupported |
+| 12 MP JPEG to 800 × 600 AVIF | 587 / 121 | 476 / 120 | 2,533 / 406 | 2,170 / 174 | 1,210 / 571 |
 
-Rerunning the [AVIF comparison](avif-imagescript-2026-12-16.md) reproduced
-all 14 quality-72 results exactly. A three-process repeat of import plus
-first RGBA8 decode took 267 ms for PureJsImage and 397 ms for ImageScript
-on Fox, and 341 ms and 475 ms on Plum. All output hashes matched.
+### File size and image quality on Tundra
 
-## Web codecs
+For a separate quality check, each web engine repeated its
+`jpeg-to-avif` workflow. Sharp decoded the 800 × 600 outputs. The reference
+was the original JPEG resized once with Sharp Lanczos 3. This measures
+the combined resize and encode. The quality charts use the same pixels
+for every encoder to isolate compression.
 
-[Raw measurements](2026-12-16-partial-web-codecs.json) cover 10 of 21 workflows. 66 cases passed and 14 were unsupported. No outputs failed validation.
+| Library | AVIF bytes | RGB PSNR in dB | Luma SSIM | SSIMULACRA2 |
+| --- | ---: | ---: | ---: | ---: |
+| PureJsImage on main | 98,688 | 30.64 | 0.9494 | 71.94 |
+| PureJsImage on PR #93 | 118,405 | 32.88 | 0.9662 | 70.55 |
+| ImageScript 4.4.1 | 123,610 | 31.16 | 0.9457 | 68.85 |
+| Sharp 0.35.5 | 63,837 | 28.85 | 0.9208 | 60.89 |
+| jSquash | 96,234 | 28.23 | 0.9365 | 48.97 |
 
-### Median time in ms
+On this input the PR produced a file 4.2% smaller than ImageScript with
+higher scores on all three measures. Compared with main, the file grew
+20% and gained 2.24 dB in PSNR. Luma SSIM rose and SSIMULACRA2 fell by
+1.39 points. The JavaScript and WASM configurations produced byte-identical
+AVIF files on each revision. See the [metric definitions](../README.md#encoder-file-size-and-visual-quality)
+and the [single-thread study](avif-imagescript-2026-12-16.md) for other
+images and quality settings.
 
-| Workflow | PureJsImage | With WASM | Jimp | Sharp | Sharp 1 thread | image-js | ImageScript | jSquash |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `png-resize-1000` | 236.1 | 210.3 | 620.0 | 270.4 | 278.0 | 848.8 | 404.0 | 629.7 |
-| `png-alpha-resize` | 26.6 | 12.6 | 50.4 | 11.5 | 13.2 | 72.7 | 39.0 | 50.5 |
-| `png-to-jpeg` | 14.3 | 7.2 | 163.0 | 6.9 | 6.6 | – | 45.3 | – |
-| `auto-orient-6` | 109.2 | 38.1 | 417.6 | 31.2 | 33.9 | – | 154.1 | 407.9 |
-| `avif-fox-metadata` | 0.5 | 0.4 | – | 0.4 | 0.4 | – | 0.1 | – |
-| `avif-fox-full-png` | 402.6 | 253.1 | – | 77.7 | 82.7 | – | 336.0 | 136.9 |
-| `avif-fox-resize-jpeg` | 210.5 | 74.5 | – | 47.9 | 48.4 | – | 246.2 | 288.9 |
-| `avif-fox-crop-resize-jpeg` | 170.3 | 47.2 | – | 43.8 | 44.4 | – | 246.4 | – |
-| `tiff-large-resize-jpeg` | 57.1 | 29.1 | 424.4 | 31.4 | 34.5 | 172.1 | 177.3 | – |
-| `stress-100mp-downscale` | 753.9 | 639.8 | 1561.3 | 619.7 | 706.8 | 3123.2 | 973.6 | 8774.5 |
+### AVIF compression at matched visual quality
 
-### Median peak RSS in MiB
+The [full sweep](../../docs-astro/src/data/quality-curves.json) includes
+1,545 measurements across JPEG, WebP, AVIF and JPEG XL. Each encoder got
+the same pixels. The table shows estimated bytes at SSIMULACRA2 70,
+interpolated between tested settings. The logo has a white background.
 
-| Workflow | PureJsImage | With WASM | Jimp | Sharp | Sharp 1 thread | image-js | ImageScript | jSquash |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `png-resize-1000` | 111.6 | 112.4 | 395.8 | 177.0 | 176.1 | 273.4 | 194.6 | 506.0 |
-| `png-alpha-resize` | 93.7 | 91.2 | 116.7 | 106.4 | 107.3 | 121.5 | 103.0 | 121.3 |
-| `png-to-jpeg` | 86.8 | 87.5 | 106.6 | 101.6 | 104.2 | – | 99.1 | – |
-| `auto-orient-6` | 103.0 | 97.8 | 130.2 | 126.1 | 126.4 | – | 126.7 | 165.2 |
-| `avif-fox-metadata` | 84.4 | 84.3 | – | 91.2 | 90.1 | – | 88.4 | – |
-| `avif-fox-full-png` | 115.6 | 104.0 | – | 129.0 | 129.4 | – | 138.4 | 149.8 |
-| `avif-fox-resize-jpeg` | 117.5 | 100.1 | – | 132.3 | 132.2 | – | 129.7 | 174.0 |
-| `avif-fox-crop-resize-jpeg` | 114.8 | 95.2 | – | 128.0 | 127.7 | – | 129.2 | – |
-| `tiff-large-resize-jpeg` | 123.0 | 124.0 | 255.0 | 180.5 | 181.0 | 214.4 | 198.6 | – |
-| `stress-100mp-downscale` | 124.3 | 126.5 | 1027.9 | 190.0 | 189.7 | 1265.9 | 571.4 | 2993.5 |
+| Image | PureJsImage | ImageScript | jSquash | Sharp |
+| --- | ---: | ---: | ---: | ---: |
+| Tundra | 112,460 | 113,804 | 106,448 | 86,718 |
+| Fox | 23,232 | 24,081 | 21,612 | 19,037 |
+| Kodak 03 | 12,816 | 12,655 | 11,011 | 9,712 |
+| Logo | 1,114 | 1,360 | 1,052 | Outside sweep |
+| Workbench screenshot | 19,723 | 22,134 | 17,094 | 14,073 |
 
-## Broader comparison
+At 70, PureJsImage needed fewer bytes than ImageScript on four of five
+images. jSquash used fewer bytes than PureJsImage on all five. At 90,
+PureJsImage stayed slightly ahead of ImageScript on Tundra and Fox. It
+needed 55% more bytes on Kodak 03 and 23% more on the screenshot.
+The PureJsImage logo sweep did not reach 90.
 
-[Raw measurements](2026-12-16-partial-competitors.json) cover 7 of 14 workflows. 49 cases passed and 7 were unsupported. No outputs failed validation.
+## Speed checks
 
-### Median time in ms
+The speed gate flagged 30 of 110 web comparisons and 19 of 73 broader
+comparisons. It checks for a slowdown above 10% when the previous median
+was at least 50 ms. The December 13 baseline used an Intel Core i7-10700,
+Node 24.16.0, Jimp 1.7.0 and ImageScript 4.0.0. The December 16 profiles use
+Jimp 2.3.1 and ImageScript 4.4.1. The timings across hosts cannot isolate
+a code change.
 
-| Workflow | PureJsImage | With WASM | Jimp | Sharp | Sharp 1 thread | image-js | ImageScript | jSquash |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `png-resize-1000` | 248.9 | 198.3 | 581.5 | 276.8 | 269.4 | 808.4 | 426.1 | 605.7 |
-| `png-alpha-resize` | 28.8 | 14.1 | 53.3 | 11.5 | 12.0 | 76.1 | 38.5 | 50.5 |
-| `png-to-jpeg` | 14.6 | 6.9 | 165.1 | 7.3 | 6.5 | – | 38.7 | – |
-| `auto-orient-6` | 103.0 | 38.4 | 411.2 | 32.1 | 34.1 | – | 140.3 | 401.3 |
-| `bmp-large-resize-jpeg` | 77.6 | 56.4 | 655.6 | – | – | 212.5 | 175.5 | – |
-| `tiff-large-resize-jpeg` | 56.9 | 29.8 | 443.2 | 30.8 | 33.7 | 172.9 | 181.5 | – |
-| `stress-100mp-downscale` | 1016.9 | 582.5 | 1607.6 | 643.5 | 879.3 | 2693.7 | 897.7 | 9352.8 |
+### PR #93 and main on the same host
 
-## GIF
+For each row, five pairs of isolated workers ran on this machine. The order
+alternated between [main](https://github.com/a-r-d/PureJsImage/commit/64c240e5a5ec65dfb08494779fc693303bc99cc3)
+and the PR. Each worker warmed up once. Both builds used the same benchmark
+worker, Node version and inputs. All 80 outputs passed validation. The
+[raw trials](public/paired-workflows-2026-12-16.json) include CPU time,
+output size and peak RSS.
 
-[Raw measurements](2026-12-16-partial-gif.json) cover 2 of 7 workflows. 11 cases passed and 1 were unsupported. No outputs failed validation.
+| Job | Engine | Main ms | PR ms | Main peak MiB | PR peak MiB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 24 MP photo pipeline | JavaScript | 1,011 | 1,001 | 126.5 | 125.8 |
+| 24 MP photo pipeline | With WASM | 567 | 599 | 121.8 | 122.2 |
+| Fox to full PNG | JavaScript | 435 | 404 | 128.7 | 129.2 |
+| Fox to full PNG | With WASM | 262 | 263 | 113.5 | 114.0 |
+| Fox resize | JavaScript | 256 | 236 | 125.5 | 116.0 |
+| Fox crop and resize | JavaScript | 217 | 191 | 125.4 | 116.5 |
+| JPEG to AVIF | JavaScript | 564 | 574 | 122.7 | 121.7 |
+| JPEG to AVIF | With WASM | 420 | 450 | 121.0 | 119.9 |
 
-### Median time in ms
+The JavaScript crop and resize took 12% less time and about 9 MiB less
+memory. Encoding AVIF took 2% longer in JavaScript and 7% longer with
+WASM. None of these eight medians exceeded the 10% slowdown threshold.
+Small differences can reflect run variation.
 
-| Workflow | PureJsImage | With WASM | Jimp | Sharp | Sharp 1 thread | ImageScript |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `gif-sticker-resize` | 68.5 | 67.6 | – | 66.7 | 66.2 | 71.4 |
-| `logo-to-gif` | 21.5 | 21.5 | 87.6 | 38.9 | 39.9 | 20.2 |
+### Jimp 1.7.0 and 2.3.1 on the same host
 
-## Full Jimp profile
+The Jimp comparison used three alternating pairs per job with one warmup
+per process. The worker used the lockfile and Jimp adapter from
+[24e715a3](https://github.com/a-r-d/PureJsImage/commit/24e715a372caaa71685d8a54ead250a7c51902a0)
+for 1.7.0 and the current branch for 2.3.1. All 30 outputs passed the same
+checks. Each cell lists 1.7.0 first and 2.3.1 second.
 
-[Raw measurements](2026-12-16-partial-full.json) cover 18 of 35 workflows. 17 cases passed and 1 were unsupported. No outputs failed validation.
+| Workflow | Median ms | Median peak MiB | Output bytes | PSNR in dB |
+| --- | ---: | ---: | ---: | ---: |
+| 24 MP photo pipeline | 3,929 / 1,641 | 1,136 / 381 | 223,327 / 186,238 | Unscored |
+| JPEG to 1,200 pixels | 1,465 / 740 | 521 / 242 | 401,933 / 333,362 | 32.60 / 31.54 |
+| JPEG crop and resize | 2,931 / 1,439 | 1,119 / 333 | 63,944 / 55,764 | 37.81 / 37.16 |
+| PNG to 1,000 pixels | 933 / 661 | 312 / 404 | 775,919 / 1,177,687 | 76.83 / 57.57 |
+| PNG to JPEG | 232 / 166 | 158 / 113 | 30,239 / 15,390 | 43.96 / 40.38 |
 
-### Median time in ms
+Jimp 2.3.1 finished all five workflows faster. On the 24 MP photo it used
+58% less time and 66% less memory. The PNG resize needed 30% more peak
+memory and produced a 52% larger file. All four scored outputs had lower
+PSNR against the exact-area reference.
 
-| Workflow | Jimp |
-| --- | ---: |
-| `png-resize-1000` | 593.6 |
-| `png-alpha-resize` | 52.9 |
-| `png-to-jpeg` | 172.0 |
-| `auto-orient-6-lossless` | – |
-| `auto-orient-6` | 414.7 |
-| `png-palette-roundtrip` | 1.8 |
-| `png-crop-roundtrip` | 23.1 |
-| `png-crop-resize-roundtrip` | 358.9 |
-| `png-gray16-to-jpeg` | 2.7 |
-| `lambda-user-upload-png-2048` | 1713.9 |
-| `lambda-twilio-mms-gif-no-enlarge` | 80.4 |
-| `lambda-logo-png` | 45.2 |
-| `odd-dimensions-resize` | 21.5 |
-| `tiny-transparent-convert` | 1.4 |
-| `high-entropy-png-to-jpeg` | 706.8 |
-| `transform-arbitrary-angle-jpeg` | 348.7 |
-| `transform-flip-flop-jpeg` | 56.3 |
-| `stress-100mp-downscale` | 1760.0 |
+To repeat the comparisons, build each revision with the same Node version
+and use the [web runner](../README.md#web-codecs-and-other-image-workflows)
+with `--workflow`, `--runs 1` and one engine per invocation. Alternate which
+build runs first. For the measurements here, a local driver called the
+runner's `runSample` loop directly, without the separate startup phase.
+The PureJsImage comparison selected each build with `PUREJSIMAGE_ENTRY`.
+
+## Earlier measurements
+
+The [partial runs and JPEG encoder checks](image-workflows-partial-2026-12-16.md)
+cover the first attempt, when eight downloads were unavailable. The public
+charts use the complete runs above.
+
+[web]: 2026-12-16T14-28-28-436Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.md
+[broad]: 2026-12-16T14-35-58-148Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-competitors.md
+[gif]: 2026-12-16T14-38-43-985Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.md
+[full]: 2026-12-16T14-50-03-037Z-jimp-full.md

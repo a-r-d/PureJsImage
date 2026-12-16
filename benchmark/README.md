@@ -208,7 +208,7 @@ with `npm run fixtures:prepare`. Use the [pinned libjxl revision](jpegxl/oracles
 two native metric tools. From a libjxl v0.12.0 checkout with its build dependencies, run:
 
 ```sh
-cmake -S . -B build-m7-metrics -DCMAKE_BUILD_TYPE=Release -DJPEGXL_ENABLE_TOOLS=ON
+cmake -S . -B build-m7-metrics -DCMAKE_BUILD_TYPE=Release -DJPEGXL_ENABLE_TOOLS=ON -DJPEGXL_ENABLE_DEVTOOLS=ON
 cmake --build build-m7-metrics --target ssimulacra2 butteraugli_main
 ```
 
@@ -722,10 +722,11 @@ PureJsImage changed its default resize kernel from bilinear to Lanczos 3.
 
 ### December 16, 2026 measurements
 
-The [image workflow report](results/image-workflows-2026-12-16.md) covers the
-available inputs with Jimp 2.3.1 and ImageScript 4.4.1. Eight downloads were
-unavailable, including both JPEG startup inputs. The public image charts
-still use the complete December 13 runs. The [AVIF study](results/avif-imagescript-2026-12-16.md)
+The [image workflow report](results/image-workflows-2026-12-16.md) covers all
+21 web workflows, 14 broader comparisons, seven GIF jobs and 35 Jimp jobs
+with Jimp 2.3.1 and ImageScript 4.4.1. Across the four profiles, 305 cases
+passed, 52 were unsupported and none produced invalid output. All 24 inputs
+passed verification. The [AVIF study](results/avif-imagescript-2026-12-16.md)
 separately measures import time, first decode and compression at matched sizes.
 
 The [scientific snapshots](results/public/index.md) cover 48 baseline checks,

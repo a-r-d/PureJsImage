@@ -1,105 +1,105 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T07:34:42.175Z",
-  "sourceResultIndex": "benchmark/results/result-index-2026-12-16T07-33-00-307Z.json",
+  "generatedAt": "2026-12-16T14:51:43.619Z",
+  "sourceResultIndex": "benchmark/results/result-index-2026-12-16T14-51-43-362Z.json",
   "results": [
     {
-      "commit": "24e715a372caaa71685d8a54ead250a7c51902a0",
-      "date": "2026-12-13T22:26:21.828Z",
+      "commit": "cb079dea6340bd3a6719eb26d3ab1c93a48a8af8",
+      "date": "2026-12-16T14:35:58.148Z",
       "eligibleForDocumentationHeadlines": true,
       "engineVersions": {
-        "purejsimage": "0.22.0 (workspace)",
-        "purejsimage-wasm": "0.22.0 (workspace WASM)",
-        "jimp": "1.7.0",
+        "purejsimage": "0.24.0 (workspace)",
+        "purejsimage-wasm": "0.24.0 (workspace WASM)",
+        "jimp": "2.3.1",
         "sharp": "0.35.5",
         "sharp-single-thread": "0.35.5",
         "image-js": "1.7.0",
-        "imagescript": "4.0.0",
+        "imagescript": "4.4.1",
         "jsquash": "avif 2.1.1; jpeg 1.6.0; png 3.1.1; webp 1.5.0; resize 2.1.1"
       },
-      "environmentFingerprint": "54fa4d1cfb21e95c24ef869561cc885e6c8da04b67db0c7f25d5389bfaeb02c5",
+      "environmentFingerprint": "ff1dfe7e42c1dc3f56e612ffcc436b5c05b6529996a57a36aa307235d4d19a20",
       "fixtureManifestHash": "1e21a6a62cfb7f58e70fed2c4197e6c69ed54648b6c51bb8d82b8cd4de0d3320",
       "profile": "competitors",
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/competitors-2026-12-13T22-26-21-828Z.json",
-        "benchmark/results/public/competitors-2026-12-13T22-26-21-828Z.md"
+        "benchmark/results/public/competitors-2026-12-16T14-35-58-148Z.json",
+        "benchmark/results/public/competitors-2026-12-16T14-35-58-148Z.md"
       ],
       "sha256": {
-        "json": "6b4f1648a9b5cb6c15502b5dc4e077d120efa8d018ebcd196a1304ff92dfd5e0",
-        "markdown": "bf46ddb77275385e5a90d9e1dbf27e31ff73eb2ed54c715384caa2c72ec8e64a"
+        "json": "1f15debcce3e86222cf54ecb2d7824dd1eb6d3d83129d3260fe7edf304a2fb5a",
+        "markdown": "94f17d2762a3de0284fc949035fdb40dad01219424a4329afd2f7386d9e64fce"
       },
       "sourceEligibilityForDocumentationHeadlines": true,
       "sourceResultPaths": [
-        "benchmark/results/2026-12-13T22-26-21-828Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-competitors.json",
-        "benchmark/results/2026-12-13T22-26-21-828Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-competitors.md"
+        "benchmark/results/2026-12-16T14-35-58-148Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-competitors.json",
+        "benchmark/results/2026-12-16T14-35-58-148Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-competitors.md"
       ],
       "sourceValidationStatus": "passed"
     },
     {
-      "commit": "24e715a372caaa71685d8a54ead250a7c51902a0",
-      "date": "2026-12-13T22:19:03.776Z",
+      "commit": "cb079dea6340bd3a6719eb26d3ab1c93a48a8af8",
+      "date": "2026-12-16T14:28:28.436Z",
       "eligibleForDocumentationHeadlines": true,
       "engineVersions": {
-        "purejsimage": "0.22.0 (workspace)",
-        "purejsimage-wasm": "0.22.0 (workspace WASM)",
-        "jimp": "1.7.0",
+        "purejsimage": "0.24.0 (workspace)",
+        "purejsimage-wasm": "0.24.0 (workspace WASM)",
+        "jimp": "2.3.1",
         "sharp": "0.35.5",
         "sharp-single-thread": "0.35.5",
         "image-js": "1.7.0",
-        "imagescript": "4.0.0",
+        "imagescript": "4.4.1",
         "jsquash": "avif 2.1.1; jpeg 1.6.0; png 3.1.1; webp 1.5.0; resize 2.1.1"
       },
-      "environmentFingerprint": "54fa4d1cfb21e95c24ef869561cc885e6c8da04b67db0c7f25d5389bfaeb02c5",
+      "environmentFingerprint": "ff1dfe7e42c1dc3f56e612ffcc436b5c05b6529996a57a36aa307235d4d19a20",
       "fixtureManifestHash": "1e21a6a62cfb7f58e70fed2c4197e6c69ed54648b6c51bb8d82b8cd4de0d3320",
       "profile": "web-codecs",
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/web-codecs-2026-12-13T22-19-03-776Z.json",
-        "benchmark/results/public/web-codecs-2026-12-13T22-19-03-776Z.md"
+        "benchmark/results/public/web-codecs-2026-12-16T14-28-28-436Z.json",
+        "benchmark/results/public/web-codecs-2026-12-16T14-28-28-436Z.md"
       ],
       "sha256": {
-        "json": "46653d377d2094e3f1f1a53e04bf30f5caaaa062624637a389f51516bcba12f2",
-        "markdown": "5f2d6a902d6bc616737ab9acfbffe345bd3fec05db49516f6b0da280079ef078"
+        "json": "55da9c8d766825a213f965b021849dcf0885f5170bc9c90d1679a1cc40124cdc",
+        "markdown": "9e7ec13c53c4e9b0c2dd8ad018f71015153bd8fc2f3ab14286973f9143f919b3"
       },
       "sourceEligibilityForDocumentationHeadlines": true,
       "sourceResultPaths": [
-        "benchmark/results/2026-12-13T22-19-03-776Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.json",
-        "benchmark/results/2026-12-13T22-19-03-776Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.md"
+        "benchmark/results/2026-12-16T14-28-28-436Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.json",
+        "benchmark/results/2026-12-16T14-28-28-436Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.md"
       ],
       "sourceValidationStatus": "passed"
     },
     {
-      "commit": "24e715a372caaa71685d8a54ead250a7c51902a0",
-      "date": "2026-12-13T22:29:31.171Z",
+      "commit": "cb079dea6340bd3a6719eb26d3ab1c93a48a8af8",
+      "date": "2026-12-16T14:38:43.985Z",
       "eligibleForDocumentationHeadlines": false,
       "engineVersions": {
-        "purejsimage": "0.22.0 (workspace)",
-        "purejsimage-wasm": "0.22.0 (workspace WASM)",
-        "jimp": "1.7.0",
+        "purejsimage": "0.24.0 (workspace)",
+        "purejsimage-wasm": "0.24.0 (workspace WASM)",
+        "jimp": "2.3.1",
         "sharp": "0.35.5",
         "sharp-single-thread": "0.35.5",
-        "imagescript": "4.0.0"
+        "imagescript": "4.4.1"
       },
-      "environmentFingerprint": "54fa4d1cfb21e95c24ef869561cc885e6c8da04b67db0c7f25d5389bfaeb02c5",
+      "environmentFingerprint": "ff1dfe7e42c1dc3f56e612ffcc436b5c05b6529996a57a36aa307235d4d19a20",
       "fixtureManifestHash": "1e21a6a62cfb7f58e70fed2c4197e6c69ed54648b6c51bb8d82b8cd4de0d3320",
       "profile": "gif",
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/gif-2026-12-13T22-29-31-171Z.json",
-        "benchmark/results/public/gif-2026-12-13T22-29-31-171Z.md"
+        "benchmark/results/public/gif-2026-12-16T14-38-43-985Z.json",
+        "benchmark/results/public/gif-2026-12-16T14-38-43-985Z.md"
       ],
       "sha256": {
-        "json": "81fbc2cb242c4db329f4bb8f88e02fdb658dca4024ce6100e2b5df046ae638ea",
-        "markdown": "93618204c70132c1fe7487f8f968ec423e22c9a68450ecb6330767ce15a5638b"
+        "json": "762c8d986a1d54a895ae42c1a0b08281d2e6b1238eda5eed3c004e579a510577",
+        "markdown": "a5c079dff9f9a35da67f40a4bc681ab08965dd912519b3be651c56ba0ceb57eb"
       },
       "sourceEligibilityForDocumentationHeadlines": false,
       "sourceResultPaths": [
-        "benchmark/results/2026-12-13T22-29-31-171Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.json",
-        "benchmark/results/2026-12-13T22-29-31-171Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.md"
+        "benchmark/results/2026-12-16T14-38-43-985Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.json",
+        "benchmark/results/2026-12-16T14-38-43-985Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.md"
       ],
       "sourceValidationStatus": "passed"
     },
