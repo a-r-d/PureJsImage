@@ -1,11 +1,11 @@
-import { invalidInput, truncatedInput } from '../errors.ts'
+import { invalidInput, truncatedInput } from './errors.ts'
 import type {
   GainMapChannelCount,
   GainMapExactIsoMetadata,
   GainMapMetadata,
   GainMapRational,
   GainMapTriplet,
-} from './model.ts'
+} from './hdr/model.ts'
 
 const MULTI_CHANNEL = 0x80
 const USE_BASE_COLOR_SPACE = 0x40

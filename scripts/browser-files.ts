@@ -5,6 +5,7 @@ export const chromiumOnly = ['**/benchmark.pw.ts', '**/scientific-competitors.pw
 
 export const browserFiles = (suite?: string) => {
   const testIgnore = ['**/viewer-benchmarks.pw.ts']
+  if (suite === 'jpegxl') return { testMatch: [...pipeline, ...photos], testIgnore }
   if (suite === 'photos') return { testMatch: photos, testIgnore }
   if (suite === 'pipeline') return { testMatch: pipeline, testIgnore }
   if (suite === 'compatibility') testIgnore.push(...pipeline, ...photos)

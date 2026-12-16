@@ -1,3 +1,4 @@
+import type { EncodeRequest } from '../codec.ts'
 import type { PixelColorSemantics } from '../color.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { defaultImageLimits, type ImageLimits, validateImageDimensions } from '../limits.ts'
@@ -38,6 +39,7 @@ import {
   hasSmallVisiblePalette,
   packSigned,
 } from './jpegxl-modular-encode.ts'
+import { tryParallelLossyGroups } from './jpegxl-parallel-lossy.ts'
 import {
   type CoherentCoefficientModel,
   createCoherentCoefficientModel,
@@ -394,6 +396,7 @@ export const encodeJpegXlVarDct8 = (
           sampleDepth,
           progressive,
           color,
+          undefined,
           defaultImageLimits,
           'conservative',
           compressionSearch,
@@ -470,6 +473,7 @@ export const encodeJpegXlVarDct8 = (
 }
 
 export interface JpegXlForwardFrameOptions {
+  readonly parallel?: EncodeRequest
   readonly reference?: boolean
   readonly patchGlobalSection?: (section: Uint8Array) => Uint8Array
   readonly strategyPolicy?: 'rate-distortion'
@@ -607,6 +611,7 @@ const encodeJpegXlVarDct8CandidateAsync = (
       sampleDepth,
       progressive,
       color,
+      undefined,
       limits,
       frame.strategyPolicy ?? 'conservative',
       frame.compressionSearch !== false,
@@ -621,6 +626,27 @@ const encodeJpegXlVarDct8CandidateAsync = (
       next = steps.next()
     }
     let geometry = next.value
+    if (
+      frame.parallel &&
+      geometry.deferredDc &&
+      channels === 3 &&
+      sampleDepth === 8 &&
+      color?.storageBytes === 1 &&
+      color.primaries === 'srgb' &&
+      color.transfer.kind === 'srgb' &&
+      !color.chromaticities &&
+      color.intensityTarget === 255
+    ) {
+      const localGroups = await tryParallelLossyGroups(
+        frame.parallel,
+        geometry,
+        pixels,
+        distance,
+        memory,
+        checkpoint,
+      )
+      if (localGroups) geometry = { ...geometry, localGroups }
+    }
     if (effort !== 9 && usesForwardCoefficientOrderSearch(geometry)) {
       try {
         geometry = await withJpegXlMemoryAsync(memory, async () => {
@@ -757,6 +783,33 @@ export const encodeJpegXlVarDct8Async = async (
   }
 }
 
+export const prepareJpegXlLossyTile = (
+  pixels: Uint8Array,
+  width: number,
+  height: number,
+  distance: number,
+  memory: JpegXlEncoderMemory,
+  aligned: boolean,
+): VarDctCoefficientGeometry => {
+  const steps = prepare8(
+    pixels,
+    width,
+    height,
+    distance,
+    memory,
+    3,
+    1,
+    undefined,
+    8,
+    false,
+    undefined,
+    aligned,
+  )
+  let step = steps.next()
+  while (!step.done) step = steps.next()
+  return step.value
+}
+
 function* prepare8(
   pixels: Uint8Array,
   width: number,
@@ -769,6 +822,7 @@ function* prepare8(
   sampleDepth: number,
   progressive: boolean,
   color: JpegXlForwardColor | undefined,
+  workerFrameAligned: boolean | undefined,
   limits: Readonly<ImageLimits> = defaultImageLimits,
   strategyPolicy: 'conservative' | 'rate-distortion' = 'conservative',
   compressionSearch = true,
@@ -887,7 +941,8 @@ function* prepare8(
     effort === 1 &&
     channels !== 4 &&
     !progressive &&
-    Math.ceil(blocksWide / 32) * Math.ceil(blocksHigh / 32) > 1 &&
+    (workerFrameAligned !== undefined ||
+      Math.ceil(blocksWide / 32) * Math.ceil(blocksHigh / 32) > 1) &&
     Math.ceil(blocksWide / 32) * Math.ceil(blocksHigh / 32) <= 256
   const colorTilesAcross = Math.ceil(blocksWide / 8)
   const colorTilesDown = Math.ceil(blocksHigh / 8)
@@ -990,13 +1045,15 @@ function* prepare8(
       }
     }
   }
+  // Interior tiles of an unaligned source must use the same cube-root math as
+  // the source's partial edge blocks, even when the tile itself is aligned.
+  const aligned = workerFrameAligned ?? ((width & 7) === 0 && (height & 7) === 0)
   const cubeRootTable =
     intensityScale === 1 &&
     effort === 1 &&
     (channels === 3 || opaqueSdrInput) &&
     sampleBytes === 1 &&
-    (width & 7) === 0 &&
-    (height & 7) === 0 &&
+    aligned &&
     primaryCode === 1 &&
     colorTransfer.kind === 'srgb'
       ? allocateJpegXlArray(memory, Float32Array, 16_386)
@@ -1084,7 +1141,7 @@ function* prepare8(
                 matrix,
                 cubeRootTable,
               )
-          : channels === 3 && (width & 7) === 0 && (height & 7) === 0
+          : channels === 3 && aligned
             ? (blockX: number, blockY: number) =>
                 fillXybBlockAligned(
                   pixels,

@@ -14,7 +14,7 @@ import type { PixelColorSemantics } from '../color.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { EvidenceContext } from '../evidence.ts'
 import type { ImageSink } from '../sink.ts'
-import { encodeAvifToneMap } from './iso.ts'
+import { encodeAvifToneMap } from '../gain-map-iso.ts'
 import type { HdrMaterializationBudget, MaterializationReservation } from './materialization.ts'
 import { gainMapLinearOutputSemantics } from './math.ts'
 import {

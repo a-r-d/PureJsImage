@@ -115,7 +115,7 @@ Before opening a pull request, run
 npm run check
 ```
 
-`npm run check` runs the fast test tier. The slow tier holds the exhaustive JPEG XL encoder searches
+`npm run check` runs the fast test tier. The slow tier holds the JPEG XL encoder searches
 listed in `vitest.config.ts`. Run it with `npm run test:slow`, or run `npm run check:full` for both,
 when you change JPEG XL encoder, ICC, or color code. `npm run browser:test` runs the heavy JPEG XL
 browser parity files in Chromium only, and `npm run browser:test:full` runs them in every browser.
@@ -130,6 +130,22 @@ samples from `Image.fromRaw()`. If the decoder expands samples to fill 8 or
 16 bits, set `expandedGrayMax` to the original white level. If conversion
 loses precision, return source samples when `displayWindow` is set. Test a
 narrow window around two adjacent values and check ordinary decoding too.
+
+### Test JPEG XL
+
+Run `npm test -- tests/jpegxl-metamorphic.test.ts` to compare packed and padded row writes,
+bare codestreams and containers. The test checks every decoded sample, including hidden RGB.
+The slow tier also compares pixels across encoder searches, optional allocation failures
+and changes to invisible colors. Use narrow images that cross group boundaries. Check that
+the encoder still reaches the intended search before reducing an input.
+
+Pull requests and branch pushes use compact inputs. Nightly runs, manual CI runs and tags
+use the original photo, compression and memory stress inputs. Run those cases locally with
+
+```sh
+PUREJSIMAGE_JPEGXL_EXHAUSTIVE=1 npm run test:all -- tests/jpegxl
+PUREJSIMAGE_JPEGXL_EXHAUSTIVE=1 npm run browser:test:full -- jpegxl
+```
 
 ### Measure test time
 
@@ -152,7 +168,9 @@ CI divides the slow files between two runners, each with three workers. Run one 
 `npm run test:slow -- --shard=1/2 --maxWorkers=3`. Add slow files to `vitest.config.ts`
 once. Run `npm run bench:tests:slow -- --refresh` to update scheduling estimates after a
 complete run. The same flag on `bench:tests` records fast files taking at least five seconds.
-Review the change to `scripts/test-durations.json`. Timings never decide which tests run.
+Use `PUREJSIMAGE_JPEGXL_EXHAUSTIVE=1` with `--refresh` to record full-size JPEG XL tests
+under separate `exhaustive:` keys. Review the change to `scripts/test-durations.json`.
+Timings never decide which tests run.
 
 ### Which checks will my change run?
 
@@ -183,7 +201,7 @@ and checks the benchmark lane types. Browser tests cover Chromium, Firefox and
 WebKit. CI selects the affected corpus tests on pull requests. For example, a WebP
 change also checks TIFF because TIFF can contain WebP images.
 
-JPEG and JPEG XL changes run the exhaustive JPEG XL searches. Shared code, changes
+JPEG and JPEG XL changes run both Node test tiers. Shared code, changes
 to dependencies, deletions and unknown files trigger full CI. Nightly runs, manual
 CI runs and version tags include all browser suites and the complete Imazen corpus.
 
@@ -208,12 +226,14 @@ To reproduce a browser job locally, choose a suite and a browser.
 
 ```sh
 PUREJSIMAGE_BROWSER_SUITE=compatibility npm run browser:test -- --project=webkit
-PUREJSIMAGE_BROWSER_SUITE=pipeline npm run browser:test -- --project=webkit
-PUREJSIMAGE_BROWSER_SUITE=photos npm run browser:test -- --project=webkit
+PUREJSIMAGE_BROWSER_SUITE=jpegxl npm run browser:test -- --project=webkit
+PUREJSIMAGE_JPEGXL_EXHAUSTIVE=1 PUREJSIMAGE_BROWSER_SUITE=pipeline npm run browser:test -- --project=webkit
+PUREJSIMAGE_JPEGXL_EXHAUSTIVE=1 PUREJSIMAGE_BROWSER_SUITE=photos npm run browser:test -- --project=webkit
 ```
 
-New files run in `compatibility`. The `pipeline` suite covers the long JPEG XL pipeline and luma
-tests. The `photos` suite runs the two original photo cases on one worker. Keep the exact results
+New files run in `compatibility`. The `jpegxl` suite runs the pipeline, luma and photo tests
+together. For full-size runs, CI splits them into `pipeline` and `photos` so the two large
+photos run on one worker. Keep the exact results
 in `tests/helpers/jpegxl-parity.ts` in sync with the Node slow tests and all three browser engines.
 Review changed pixels, compressed bytes and memory use before updating those results.
 

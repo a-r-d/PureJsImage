@@ -4,6 +4,10 @@ import type { SamplePlane } from './codecs/av1-encode-lossless.ts'
 import type { Av1Frame } from './codecs/av1-frame.ts'
 import type { Av1DecodedFrame } from './codecs/av1-intra.ts'
 import type { AvifLosslessTile, EncodedAvifFrame } from './codecs/avif-encode.ts'
+import type { JpegXlDecodeJob } from './codecs/jpegxl-parallel-decode.ts'
+import type { JpegXlEncodeJob } from './codecs/jpegxl-parallel-encode.ts'
+import type { JpegXlLossyJob } from './codecs/jpegxl-parallel-lossy.ts'
+import type { JpegXlModularJob } from './codecs/jpegxl-parallel-modular.ts'
 import type { ImageSink } from './sink.ts'
 
 export interface TemporaryStore {
@@ -81,7 +85,19 @@ export interface AvifAlphaWorker {
   close(): Promise<void>
 }
 
+export type JpegXlJob = JpegXlEncodeJob | JpegXlDecodeJob | JpegXlLossyJob | JpegXlModularJob
+
+export interface JpegXlWorker {
+  run(
+    job: JpegXlJob,
+    transfer: ArrayBuffer[],
+    signal?: AbortSignal,
+  ): Promise<Uint8Array | undefined>
+  close(): Promise<void>
+}
+
 export interface ImageRuntime {
+  createJpegXlWorker?(): Promise<JpegXlWorker | undefined>
   availableParallelism?(): number
   createAvifGridWorker?(options: AvifGridWorkerOptions): Promise<AvifGridWorker | undefined>
   createAvifDecodeWorker?(): Promise<AvifDecodeWorker | undefined>

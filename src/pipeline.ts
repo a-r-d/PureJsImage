@@ -249,6 +249,9 @@ export interface JpegEncodeOptions {
 }
 
 interface JpegXlEncodeBaseOptions {
+  /** Keep a compatible JPEG XL gain map by default. Set false to strip it, or
+   * true to require preservation. Raw codestreams cannot carry gain maps. */
+  gainMap?: boolean
   /** Encoder-owned backing-buffer limit; defaults to maxDecodedBytes (1 GiB by default).
    * Includes input staging and temporary/output buffers, excludes caller/sink storage and JS heap. */
   maxWorkingBytes?: number
@@ -967,6 +970,9 @@ export const createJpegXlEncodeOperation = (options: JpegXlEncodeOptions): Pipel
   if (distance !== undefined) finiteInRange('JPEG XL lossy distance', distance, 0.25, 25)
   optionalChoice('JPEG XL effort', effort, [1, 3, 5, 7, 9])
   optionalBoolean('JPEG XL container', options.container)
+  optionalBoolean('JPEG XL gainMap', options.gainMap)
+  if (options.gainMap && options.container === false)
+    throw invalidInput('JPEG XL gain maps require container output')
   optionalChoice('JPEG XL codestreamLevel', codestreamLevel, ['auto', 5, 10])
   optionalInteger('JPEG XL sampleBitDepth', options.sampleBitDepth, 8, 32)
   optionalInteger('JPEG XL alphaBitDepth', options.alphaBitDepth, 8, 32)

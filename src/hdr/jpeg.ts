@@ -3,7 +3,7 @@ import { invalidInput, limitExceeded, truncatedInput } from '../errors.ts'
 import type { ImageSource } from '../source.ts'
 import { readExactly, SourceReader } from '../source.ts'
 import { parseBoundedXml, xmlAttribute, xmlElements } from '../xmp-xml.ts'
-import { type IsoGainMapMetadata, parseIsoGainMapMetadata } from './iso.ts'
+import { type IsoGainMapMetadata, parseIsoGainMapMetadata } from '../gain-map-iso.ts'
 
 const XMP_HEADER = 'http://ns.adobe.com/xap/1.0/\0'
 const EXTENDED_XMP_HEADER = 'http://ns.adobe.com/xmp/extension/\0'

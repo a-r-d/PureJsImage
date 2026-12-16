@@ -17,6 +17,11 @@ on:
 permissions:
   contents: read
 
+# Test boundary cases on every PR. Keep the original photo and memory stress
+# inputs on the nightly, manually dispatched and tag runs across all runtimes.
+env:
+  PUREJSIMAGE_JPEGXL_EXHAUSTIVE: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && '1' || '0' }}
+
 concurrency:
   # Cancel superseded PRs. On main only cancel matching jobs, so a docs push
   # cannot stop an earlier build before it publishes its Pages artifact.
@@ -273,7 +278,7 @@ jobs:
         shard: ${{ fromJSON(needs.changes.outputs.slowShards) }}
     name: Slow tests Node 26 / ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    # Exhaustive JPEG XL encoder searches that `npm run check` leaves out; see vitest.config.ts.
+    # JPEG XL encoder searches that `npm run check` leaves out; see vitest.config.ts.
     timeout-minutes: 30
 
     steps:
@@ -377,7 +382,7 @@ jobs:
 
       # Wikimedia rate-limits shared runners, so keep the checksum-pinned photo in the Actions cache.
       - name: Restore pinned JPEG XL workbench input
-        if: matrix.suite != 'pipeline' && matrix.suite != 'photos'
+        if: (matrix.suite == 'compatibility' || matrix.suite == 'changed')
         id: tundra-cache
         uses: actions/cache/restore@v6
         with:
@@ -385,22 +390,22 @@ jobs:
           key: corpus-tundra-4000x3000-af55711534d744a385a805d7c0ff20c7e32c19f9fb886b468b078af24ddb8ab6
 
       - name: Prepare pinned JPEG XL workbench input
-        if: matrix.suite != 'pipeline' && matrix.suite != 'photos'
+        if: (matrix.suite == 'compatibility' || matrix.suite == 'changed')
         run: npm run fixtures:prepare -- tundra-4000x3000
 
       - name: Save pinned JPEG XL workbench input
-        if: matrix.suite != 'pipeline' && matrix.suite != 'photos' && steps.tundra-cache.outputs.cache-hit != 'true'
+        if: (matrix.suite == 'compatibility' || matrix.suite == 'changed') && steps.tundra-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: benchmark/corpus/files/tundra-4000x3000.jpg
           key: corpus-tundra-4000x3000-af55711534d744a385a805d7c0ff20c7e32c19f9fb886b468b078af24ddb8ab6
 
       - name: Prepare pinned HDF5 browser fixture
-        if: matrix.suite != 'pipeline' && matrix.suite != 'photos'
+        if: (matrix.suite == 'compatibility' || matrix.suite == 'changed')
         run: npm run fixtures:hdf5:prepare
 
       - name: Install pinned scientific browser competitors
-        if: matrix.suite != 'pipeline' && matrix.suite != 'photos'
+        if: (matrix.suite == 'compatibility' || matrix.suite == 'changed')
         run: npm ci --prefix benchmark/competitors-js --no-fund --no-audit
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
@@ -415,7 +420,7 @@ jobs:
         if: matrix.suite != 'changed'
         env:
           PUREJSIMAGE_BROWSER_SUITE: ${{ matrix.suite }}
-          # The first 46 of 122 cases took 60% of test time on both browsers in run 49675406419.
+          # The full-size cases at the start of the pipeline need a smaller first shard.
           PWTEST_SHARD_WEIGHTS: ${{ matrix.suite == 'pipeline' && matrix.total == 2 && '1:2' || '' }}
         run: npm run browser:test -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.total }}
 

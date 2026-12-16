@@ -6,6 +6,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Inspect JPEG XL animation timing, embedded preview dimensions and extra
+  channels with [`inspectJpegXl()`](docs/jpeg-xl.md#check-the-header-before-decoding).
+  The packed frame size estimate now accounts for wide integers and Float32 output.
 - Lossless JPEG XL can produce smaller 16-bit grayscale, RGB and RGBA files at
   [efforts 5, 7 and 9](docs/jpeg-xl.md#choosing-an-effort-for-16-bit-lossless-images).
   The extra search costs encoding time and temporary memory. Efforts 1

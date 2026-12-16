@@ -1,3 +1,4 @@
+import type { GainMapDimensions } from './hdr/model.ts'
 import { invalidInput } from './errors.ts'
 
 export const gainMapHeadroomWeight = (
@@ -22,4 +23,16 @@ export const gainMapHeadroomWeight = (
     ),
   )
   return alternateHdrHeadroom < baseHdrHeadroom ? -interpolation : interpolation
+}
+
+export const gainMapDimensionsAreCompatible = (
+  base: GainMapDimensions,
+  map: GainMapDimensions,
+): boolean => {
+  if (BigInt(base.width) * BigInt(map.height) === BigInt(base.height) * BigInt(map.width)) {
+    return true
+  }
+  const widthError = Math.abs(map.width - (base.width * map.height) / base.height)
+  const heightError = Math.abs(map.height - (base.height * map.width) / base.width)
+  return widthError <= 1 && heightError <= 1
 }

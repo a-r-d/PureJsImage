@@ -131,8 +131,8 @@ export const verifyFastLosslessChannels = async (depth: 8 | 16) => {
       }
   const reference = await roundTripFastLossless(width, height, depth === 8 ? 'rgb8' : 'rgb16', rgb)
   const alphaResults = []
+  const rgba = new Uint8Array(width * height * 4 * sampleBytes)
   for (const alpha of [0, 2 ** (depth - 1), 2 ** depth - 1]) {
-    const rgba = new Uint8Array(width * height * 4 * sampleBytes)
     for (let position = 0; position < width * height; position++) {
       const offset = position * 4 * sampleBytes
       for (let byte = 0; byte < 3 * sampleBytes; byte++)
@@ -150,7 +150,11 @@ export const verifyFastLosslessChannels = async (depth: 8 | 16) => {
       throw new Error('Constant alpha consumed pixel-sized entropy storage')
     alphaResults.push({ alpha, ...result })
   }
-  return { depth, reference, alphaResults }
+  // Make only the final sample in the first group nonopaque. The narrow
+  // second group still uses a constant alpha offset.
+  rgba[rgba.length - 4 * sampleBytes - 1] = 0
+  const mixed = await roundTripFastLossless(width, height, depth === 8 ? 'rgba8' : 'rgba16', rgba)
+  return { depth, reference, alphaResults, mixed }
 }
 
 // Mix an odd divisor, a power of two and a full-range channel. The last

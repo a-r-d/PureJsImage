@@ -3,8 +3,8 @@ import { availableParallelism, cpus, totalmem } from 'node:os'
 import { relative, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { startVitest } from 'vitest/node'
-import { balanceFiles, shardWorkers, slowShardCount } from './test-schedule.ts'
 import history from './test-durations.json' with { type: 'json' }
+import { balanceFiles, durationKey, shardWorkers, slowShardCount } from './test-schedule.ts'
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -132,8 +132,9 @@ try {
       throw new Error('Cannot refresh from a failed or empty run')
     const next: Record<string, number> = { ...history }
     for (const { path, ms } of files) {
-      if (tier === 'slow' || ms >= 5000) next[path] = ms
-      else delete next[path]
+      const key = durationKey(path)
+      if (tier === 'slow' || ms >= 5000) next[key] = ms
+      else delete next[key]
     }
     writeFileSync(
       'scripts/test-durations.json',

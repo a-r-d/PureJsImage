@@ -60,6 +60,22 @@ export const gainMapDisplayWeight = (metadata: GainMapMetadata, displayBoost: nu
     : gainMapHeadroomWeight(metadata.capacityMinimum, metadata.capacityMaximum, displayBoost)
 }
 
+export const gainMultipliers = (metadata: GainMapMetadata, displayBoost: number): Float64Array => {
+  const weight = gainMapDisplayWeight(metadata, displayBoost)
+  const table = new Float64Array(3 * 256)
+  for (let channel = 0; channel < 3; channel += 1) {
+    const minimum = metadata.minimum[channel] ?? 0
+    const maximum = metadata.maximum[channel] ?? minimum
+    const inverseGamma = 1 / (metadata.gamma[channel] ?? 1)
+    for (let encoded = 0; encoded < 256; encoded += 1) {
+      const recovery = (encoded / 255) ** inverseGamma
+      const logBoost = minimum * (1 - recovery) + maximum * recovery
+      table[channel * 256 + encoded] = 2 ** (logBoost * weight)
+    }
+  }
+  return table
+}
+
 const srgbToLinear = (value: number): number =>
   value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
 

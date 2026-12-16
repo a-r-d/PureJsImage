@@ -1,5 +1,6 @@
 import type { EncodeRequest, ImageEncoder } from '../codec.ts'
-import { ImageError, invalidInput } from '../errors.ts'
+import { ImageError, invalidInput, unsupportedOperation } from '../errors.ts'
+import { encodedGainMap } from '../gain-map-pipeline.ts'
 import type { PixelBlock } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
 import { createJpegXlFloatEncoder } from './jpegxl-float-encode.ts'
@@ -19,6 +20,12 @@ export const createJpegXlCodecEncoder = async (
   const request = withCodestreamOrientation(withUntaggedJpegXlColorSemantics(input))
   const structured = withStructuredIccColor(request)
   const options = request.options
+  if (typeof options === 'object' && options !== null && 'gainMap' in options) {
+    if (options.gainMap !== undefined && typeof options.gainMap !== 'boolean')
+      throw invalidInput('JPEG XL gainMap must be a boolean')
+    if (options.gainMap && !request.metadata?.[encodedGainMap])
+      throw unsupportedOperation('JPEG XL gain map cannot be preserved for this input or operation')
+  }
   const lossy =
     typeof options === 'object' && options !== null && 'mode' in options && options.mode === 'lossy'
   const profile = request.metadata?.icc

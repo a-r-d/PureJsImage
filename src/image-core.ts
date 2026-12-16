@@ -136,7 +136,13 @@ export interface ImageOpenOptions extends AbortOptions {
    * of 256 pixels or larger stages up to 32 MiB of input. Decoding allows up to
    * 64 MiB of concurrent codec work. Exact alpha on RGBA stills of at least 2 MP
    * can use one extra worker and up to 16 MiB of shared samples. Worker runtimes,
-   * output and compressed cells require additional memory. */
+   * output and compressed cells require additional memory.
+   * Large JPEG XL stills can use up to two extra VarDCT decode workers
+   * (160 MiB per active band including the caller) or three extra Modular
+   * decode workers (64 MiB each) within maxDecodedBytes. Effort-1 encoding
+   * allows up to three extra workers within maxWorkingBytes, with 16 MiB
+   * per lossy worker or 128 MiB per lossless worker. Heaps and code cost extra.
+   * Browsers need a same-origin module worker. If unavailable, work runs locally. */
   readonly threads?: number
   readonly limits?: ImageLimitOptions
   /** Zero-based displayed frame or page. For HEIC, omit to prefer the cover photo. */

@@ -4,6 +4,15 @@ export type {
   JpegXlExtraChannel,
 } from './codecs/jpegxl-decode.ts'
 export {
+  type EmbedJpegXlGainMapOptions,
+  embedJpegXlGainMap,
+  type JpegXlGainMap,
+  type JpegXlGainMapRender,
+  type RenderJpegXlGainMapOptions,
+  readJpegXlGainMap,
+  renderJpegXlGainMap,
+} from './codecs/jpegxl-gain-map.ts'
+export {
   type InspectJpegXlOptions,
   inspectJpegXl,
   type JpegXlInspection,

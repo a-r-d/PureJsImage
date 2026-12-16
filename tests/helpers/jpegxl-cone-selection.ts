@@ -1,10 +1,5 @@
-import {
-  createFineAllocationPhoto,
-  fineAllocationWidth,
-  fineAllocationHeight,
-} from './jpegxl-fine-photo.ts'
 import type { ImageCodec } from '../../src/codec.ts'
-import { JpegXlCodestreamSource, inspectJpegXlSource } from '../../src/codecs/jpegxl-container.ts'
+import { inspectJpegXlSource, JpegXlCodestreamSource } from '../../src/codecs/jpegxl-container.ts'
 import { readJpegXlSourceFrameStructures } from '../../src/codecs/jpegxl-decode.ts'
 import { resolveJpegXlLimits } from '../../src/codecs/jpegxl-limits.ts'
 import { JpegXlVarDctMemoryLedger } from '../../src/codecs/jpegxl-vardct-memory.ts'
@@ -13,11 +8,16 @@ import { defaultImageLimits } from '../../src/limits.ts'
 import { Uint8ArraySink } from '../../src/sink.ts'
 import { MemorySource, readExactly } from '../../src/source.ts'
 import { establishedJpegXlCodec } from './jpegxl-established-encoder.ts'
+import {
+  createFineAllocationPhoto,
+  fineAllocationHeight,
+  fineAllocationWidth,
+} from './jpegxl-fine-photo.ts'
 
 export const conePhotoWidth = 2057
 export const conePhotoHeight = 2040
 
-export const createConePhoto = (): Uint8Array => {
+export const createConePhoto = (width = conePhotoWidth, height = conePhotoHeight): Uint8Array => {
   const tile = new Uint8Array(128 * 128 * 4)
   for (let y = 0; y < 128; y++) {
     for (let x = 0; x < 128; x++) {
@@ -29,14 +29,14 @@ export const createConePhoto = (): Uint8Array => {
       tile[at + 3] = 255
     }
   }
-  const pixels = new Uint8Array(conePhotoWidth * conePhotoHeight * 4)
-  const stride = conePhotoWidth * 4
-  for (let y = 0; y < 128; y++) {
+  const pixels = new Uint8Array(width * height * 4)
+  const stride = width * 4
+  for (let y = 0; y < Math.min(height, 128); y++) {
     const row = tile.subarray(y * 512, (y + 1) * 512)
     for (let x = 0; x < stride; x += row.length)
       pixels.set(row.subarray(0, stride - x), y * stride + x)
   }
-  for (let y = 128; y < conePhotoHeight; y += 128) pixels.copyWithin(y * stride, 0, 128 * stride)
+  for (let y = 128; y < height; y += 128) pixels.copyWithin(y * stride, 0, 128 * stride)
   return pixels
 }
 
@@ -52,9 +52,9 @@ const verifyPhoto = async (
   distance: number,
   sink: Uint8ArraySink,
   codec: Pick<ImageCodec, 'createEncoder' | 'createDecoder'>,
-  width = conePhotoWidth,
-  height = conePhotoHeight,
-  pixels = createConePhoto(),
+  width: number,
+  height: number,
+  pixels: Uint8Array,
   effort: 7 | 9 = 7,
 ) => {
   const callerChecksum = checksum(pixels)
@@ -215,29 +215,31 @@ const verifyPhoto = async (
   }
 }
 
-// Complete cone alternatives moved to effort 9; keep the same fixture and quality limits.
-// The public encoder uses the libjxl policy for this photo, so both photo checks keep the
-// established cone search and fine channel/spatial policy under test.
-export const verifyConePhoto = (sink = new Uint8ArraySink()) =>
-  verifyPhoto(
+// Keep partial AC groups and incomplete DCT blocks in the small cases. The
+// original sizes also cross the 2048-pixel DC group boundary.
+export const verifyConePhoto = (original: boolean, sink = new Uint8ArraySink()) => {
+  const width = original ? conePhotoWidth : 265
+  const height = original ? conePhotoHeight : 63
+  return verifyPhoto(
     1.25,
     sink,
     establishedJpegXlCodec,
-    conePhotoWidth,
-    conePhotoHeight,
-    createConePhoto(),
+    width,
+    height,
+    createConePhoto(width, height),
     9,
   )
+}
 
-export const verifyFinePhoto = (
-  sink = new Uint8ArraySink(),
-  codec: Pick<ImageCodec, 'createEncoder' | 'createDecoder'> = establishedJpegXlCodec,
-) =>
-  verifyPhoto(
+export const verifyFinePhoto = (original: boolean, sink = new Uint8ArraySink()) => {
+  const width = original ? fineAllocationWidth : 257
+  const height = original ? fineAllocationHeight : 65
+  return verifyPhoto(
     0.56,
     sink,
-    codec,
-    fineAllocationWidth,
-    fineAllocationHeight,
-    createFineAllocationPhoto(),
+    establishedJpegXlCodec,
+    width,
+    height,
+    createFineAllocationPhoto(width, height),
   )
+}

@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import type { DecoderOptions, ImageDecoder, MetadataPreservationOptions } from '../codec.ts'
 import { ImageError, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { prepareGainMap, type PrepareGainMap } from '../gain-map-pipeline.ts'
 import type { ImageLimits } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
 import type { ImageSource } from '../source.ts'
@@ -37,11 +38,19 @@ const codestreamSource = async (
   source: ImageSource,
   limits: Readonly<JpegXlLimits>,
   options: Readonly<DecoderOptions>,
-): Promise<Readonly<{ source: JpegXlCodestreamSource; limits: Readonly<JpegXlLimits> }>> =>
-  Object.freeze({
-    source: new JpegXlCodestreamSource(source, await inspectJpegXlSource(source, limits, options)),
+) => {
+  const structure = await inspectJpegXlSource(source, limits, options)
+  return {
+    source: new JpegXlCodestreamSource(source, structure),
     limits,
-  })
+    hasGainMap: structure.boxes.some((box) => box.type === 'jhgm'),
+  }
+}
+
+const prepareJpegXlGainMap: PrepareGainMap = async (...args) => {
+  const { preserveJpegXlGainMap } = await import('./jpegxl-preserve-gain.ts')
+  return preserveJpegXlGainMap(...args)
+}
 
 const linearSrgbDecoder = (decoder: ImageDecoder): ImageDecoder => {
   const channels = decoder.pixelFormat === 'rgbaf32' ? 4 : 3
@@ -199,6 +208,7 @@ const describeJpegXlDecoder = (
   frame: Readonly<JpegXlFrameStructure>,
   options: Readonly<DecoderOptions>,
   encoding: 'modular' | 'vardct' | 'sequence',
+  hasGainMap: boolean,
   fullFrameFallback?: true,
 ): ImageDecoder => {
   const colorConverted =
@@ -328,6 +338,10 @@ const describeJpegXlDecoder = (
     }),
   })
   const described = {
+    ...(hasGainMap &&
+      !frame.animation &&
+      !converted &&
+      !frame.iccProfile && { [prepareGainMap]: prepareJpegXlGainMap }),
     width: decoder.width,
     height: decoder.height,
     pixelFormat: decoder.pixelFormat,
@@ -465,6 +479,7 @@ export const createJpegXlCodecDecoder = async (
       inspection.frame,
       options,
       'sequence',
+      logical.hasGainMap,
     )
   }
   if (inspection.frame.extraChannels.some((channel) => channel.type !== 0)) {
@@ -499,6 +514,7 @@ export const createJpegXlCodecDecoder = async (
       inspection.frame,
       options,
       'sequence',
+      logical.hasGainMap,
     )
   }
   if (
@@ -523,6 +539,7 @@ export const createJpegXlCodecDecoder = async (
       inspection.frame,
       options,
       'sequence',
+      logical.hasGainMap,
     )
   }
   if (inspection.frame.extraChannels.length > 1 && options.alphaChannel === undefined) {
@@ -540,6 +557,7 @@ export const createJpegXlCodecDecoder = async (
       inspection.frame,
       options,
       'vardct',
+      logical.hasGainMap,
     )
   }
   const decoded = await decodeJpegXlSource(
@@ -554,6 +572,7 @@ export const createJpegXlCodecDecoder = async (
     inspection.frame,
     options,
     'modular',
+    logical.hasGainMap,
     decoded.fullFrameFallback,
   )
 }

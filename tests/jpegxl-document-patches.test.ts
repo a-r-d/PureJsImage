@@ -13,8 +13,14 @@ import {
   losslessPatchFixture,
   verifyLosslessPatchFixture,
 } from './helpers/jpegxl-lossless-patches.ts'
-import { patchResults } from './helpers/jpegxl-parity.ts'
+import { exhaustiveJpegXl as exhaustive, patchResults } from './helpers/jpegxl-parity.ts'
 import { verifySmallGroupPatch } from './helpers/jpegxl-small-groups.ts'
+
+// Public patch selection starts at 512². Exercise both formats and finders at that
+// boundary on every run, and the remaining RGB/alpha combinations in the full matrix.
+const formats = ['rgb8', 'rgba8'] as const
+const rgbCases = exhaustive ? formats : (['rgb8'] as const)
+const rgbaCases = exhaustive ? formats : (['rgba8'] as const)
 
 const colorSemantics = {
   family: 'rgb',
@@ -81,7 +87,7 @@ const encodeCandidate = async (pixels: Uint8Array) => {
 }
 
 describe('JPEG XL document reference patches', () => {
-  it.each(['rgb8', 'rgba8'] as const)(
+  it.each(rgbaCases)(
     'preserves every %s sample across partial patch groups and a second DC group',
     async (format) => {
       const result = await verifySmallGroupPatch(format)
@@ -99,7 +105,7 @@ describe('JPEG XL document reference patches', () => {
     60_000,
   )
 
-  it.each(['rgb8', 'rgba8'] as const)(
+  it.each(rgbaCases)(
     'keeps the original size for a cheap multi-group %s patch image',
     async (format) => {
       const tile = losslessPatchFixture(format, 'flat')
@@ -134,7 +140,7 @@ describe('JPEG XL document reference patches', () => {
     60_000,
   )
 
-  it.each(['rgb8', 'rgba8'] as const)(
+  it.each(rgbaCases)(
     'selects exact patches on a colored flat background through the public %s encoder',
     async (format) => {
       const result = await verifyLosslessPatchFixture(format, 'flat')
@@ -182,7 +188,7 @@ describe('JPEG XL document reference patches', () => {
     },
   )
 
-  it.each(['rgb8', 'rgba8'] as const)(
+  it.each(rgbCases)(
     'selects exact repeated patches through the public %s encoder',
     async (format) => {
       const result = await verifyLosslessPatchFixture(format)

@@ -309,9 +309,21 @@ export const changedFiles = (
   return paths
 }
 
-export function browserShards(matrix: readonly { browser: string; suite: string }[]) {
+export function browserShards(
+  matrix: readonly { browser: string; suite: string }[],
+  exhaustive: boolean,
+) {
   return matrix.flatMap(({ browser, suite }) => {
-    const total = suite === 'compatibility' || suite === 'pipeline' ? 2 : 1
+    // The compact photos fit alongside the pipeline. Only combine jobs when
+    // both suites were selected for the same browser.
+    if (!exhaustive && (suite === 'photos' || suite === 'pipeline')) {
+      const other = suite === 'photos' ? 'pipeline' : 'photos'
+      if (matrix.some((job) => job.browser === browser && job.suite === other)) {
+        if (suite === 'photos') return []
+        suite = 'jpegxl'
+      }
+    }
+    const total = suite === 'compatibility' || suite === 'pipeline' || suite === 'jpegxl' ? 2 : 1
     return Array.from({ length: total }, (_, index) => ({
       browser,
       suite,
@@ -337,7 +349,7 @@ if (import.meta.main) {
   const plan = {
     ...selected,
     reused,
-    matrix: browserShards(selected.matrix),
+    matrix: browserShards(selected.matrix, process.env.PUREJSIMAGE_JPEGXL_EXHAUSTIVE === '1'),
     slowShards: Array.from({ length: slowShardCount }, (_, i) => `${i + 1}/${slowShardCount}`),
   }
   console.log(plan)

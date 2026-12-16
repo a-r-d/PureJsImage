@@ -220,7 +220,8 @@ export async function buildJpegXlShowcase(directory: string): Promise<void> {
     },
     outdir: join(directory, 'assets'),
     entryNames: '[name]',
-    chunkNames: 'jpegxl-shared-[hash]',
+    // Keep the prefix short. Each shared import repeats the filename.
+    chunkNames: 'jpegxl-[hash]',
     format: 'esm',
     platform: 'browser',
     target: ['es2022'],
@@ -237,8 +238,8 @@ export async function buildJpegXlShowcase(directory: string): Promise<void> {
     bytes: value.bytes,
   }))
   const total = files.reduce((sum, f) => sum + f.bytes, 0)
-  // The workbench also bundles JPEG graphics and opaque PNG output.
-  const budgetBytes = 1_205_000
+  // Include the independent decode and lossy encode workers and gain map edits.
+  const budgetBytes = 1_232_000
   if (total > budgetBytes)
     throw new Error(`JPEG XL tool assets exceed ${budgetBytes} bytes: ${total}`)
   await writeFile(

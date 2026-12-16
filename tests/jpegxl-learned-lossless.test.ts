@@ -13,12 +13,15 @@ import {
   verifyReversibleLosslessColor,
 } from './helpers/jpegxl-learned-lossless.ts'
 import { verifySampledZeroLearning } from './helpers/jpegxl-learner-shortcuts.ts'
-import { learnedResults } from './helpers/jpegxl-parity.ts'
+import { exhaustiveJpegXl, learnedHeight, learnedResults } from './helpers/jpegxl-parity.ts'
 
 type Owned = ReturnType<JpegXlEncoderMemory['allocate']>
 
+const colorHeight = exhaustiveJpegXl ? 65 : 33
+const colorBudget = exhaustiveJpegXl ? 14_000_000 : 10_000_000
+
 describe('JPEG XL learned lossless prediction', () => {
-  it.each([undefined, 15_989_965])(
+  it.each(exhaustiveJpegXl ? [undefined, 15_989_965] : [15_989_965])(
     'preserves smooth gradients and the exact stream at limit %s',
     async (maxWorkingBytes) => {
       const result = await verifyDenseLosslessTraining(maxWorkingBytes)
@@ -48,8 +51,7 @@ describe('JPEG XL learned lossless prediction', () => {
   )
 
   it('retains an exact stream when optional color search exceeds the working limit', async () => {
-    const fixture = reversibleColorFixture(8, 1)
-    const limit = 14_000_000
+    const fixture = reversibleColorFixture(8, 1, colorHeight)
     const original = JpegXlEncoderMemory.prototype.allocate
     let refused = 0
     let bounded: Awaited<ReturnType<typeof encodeLearnedLosslessFixture>>
@@ -72,26 +74,25 @@ describe('JPEG XL learned lossless prediction', () => {
         }
         return (original<T>).call(this, type, length, scope)
       }
-      bounded = await encodeLearnedLosslessFixture(fixture, 7, limit)
+      bounded = await encodeLearnedLosslessFixture(fixture, 7, colorBudget)
     } finally {
       JpegXlEncoderMemory.prototype.allocate = original
     }
     expect(refused).toBeGreaterThan(0)
     const unrestricted = await encodeLearnedLosslessFixture(fixture)
     expect(bounded.encoded.length).toBeGreaterThan(unrestricted.encoded.length)
-    expect(bounded.ownedPeak).toBeLessThanOrEqual(limit)
+    expect(bounded.ownedPeak).toBeLessThanOrEqual(colorBudget)
     expect(bounded.ownedLive).toBe(0)
     await verifyLearnedLosslessSamples(fixture, bounded.encoded)
   }, 30_000)
 
   it('admits the unrestricted color winner within the existing working budget', async () => {
-    const fixture = reversibleColorFixture(8, 1),
-      before = fixture.pixels.slice(),
-      limit = 14_000_000
-    const bounded = await encodeLearnedLosslessFixture(fixture, 7, limit)
+    const fixture = reversibleColorFixture(8, 1, colorHeight)
+    const before = fixture.pixels.slice()
+    const bounded = await encodeLearnedLosslessFixture(fixture, 7, colorBudget)
     const unrestricted = await encodeLearnedLosslessFixture(fixture)
     deepStrictEqual(bounded.encoded, unrestricted.encoded)
-    expect(bounded.ownedPeak).toBeLessThanOrEqual(limit)
+    expect(bounded.ownedPeak).toBeLessThanOrEqual(colorBudget)
     expect(bounded.ownedLive).toBe(0)
     deepStrictEqual(fixture.pixels, before)
     await verifyLearnedLosslessSamples(fixture, bounded.encoded)
@@ -102,8 +103,8 @@ describe('JPEG XL learned lossless prediction', () => {
     async ({ depth, primary }) => {
       if ((depth !== 8 && depth !== 16) || (primary !== 0 && primary !== 1 && primary !== 2))
         throw new Error('Invalid reversible color fixture')
-      const result = await verifyReversibleLosslessColor(depth, primary)
-      expect(result.samples).toBe(1024 * 65 * 4 * (depth / 8))
+      const result = await verifyReversibleLosslessColor(depth, primary, colorHeight)
+      expect(result.samples).toBe(1024 * colorHeight * 4 * (depth / 8))
       expect(result.ownedLive).toBe(0)
     },
     30_000,
@@ -111,7 +112,7 @@ describe('JPEG XL learned lossless prediction', () => {
 
   // This check includes both effort-7 and effort-5 complete searches.
   it('compresses a large ordered palette while preserving invisible color and alpha', async () => {
-    const fixture = paletteLosslessFixture()
+    const fixture = paletteLosslessFixture(exhaustiveJpegXl ? 385 : 9)
     const result = await encodeLearnedLosslessFixture(fixture)
     const reference = await encodeLearnedLosslessFixture(fixture, 5)
     expect(result.encoded.length).toBeLessThan(reference.encoded.length)
@@ -120,7 +121,7 @@ describe('JPEG XL learned lossless prediction', () => {
   }, 120_000)
 
   it('retains compact repeating palettes and invisible color across groups', async () => {
-    const fixture = learnedLosslessFixture(8, 1025)
+    const fixture = learnedLosslessFixture(8, 1025, learnedHeight)
     for (let position = 0; position < fixture.width * fixture.height; position++) {
       const value = (position * 17 + Math.floor(position / fixture.width) * 23) & 255
       for (let channel = 0; channel < 4; channel++)
@@ -139,9 +140,10 @@ describe('JPEG XL learned lossless prediction', () => {
     async ({ depth, width }) => {
       if ((depth !== 8 && depth !== 16) || (width !== 1024 && width !== 1025))
         throw new Error('Invalid learned fixture dimensions')
-      const result = await verifyLearnedLosslessFixture(depth, width)
-      // The qualified color checkpoint used an unscaled sampled branch penalty.
-      if (depth === 8 && width === 1024) expect(result.bytes).toBeLessThan(435_390)
+      const result = await verifyLearnedLosslessFixture(depth, width, learnedHeight)
+      // The original color checkpoint used an unscaled sampled branch penalty.
+      if (exhaustiveJpegXl && depth === 8 && width === 1024)
+        expect(result.bytes).toBeLessThan(435_390)
       expect(result).toEqual(learnedResults[depth][width])
     },
     60_000,

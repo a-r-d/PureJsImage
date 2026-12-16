@@ -16,6 +16,7 @@ import {
 import { inspectJpegXlSource, JpegXlCodestreamSource } from './jpegxl-container.ts'
 import {
   type JpegXlFrameStructure,
+  jpegXlHasNativeModularColor,
   jpegXlSourceColorSemantics,
   openJpegXlNativeGroupBands,
 } from './jpegxl-decode.ts'
@@ -37,14 +38,7 @@ export const createJpegXlNativePixelDecoder = (
   options: Readonly<DecoderOptions>,
   frame: Readonly<JpegXlFrameStructure>,
 ): ImageDecoder => {
-  if (
-    frame.encoding !== 'modular' ||
-    frame.colorTransform !== 'none' ||
-    frame.upsampling !== 1 ||
-    (frame.frameFlags & 19) !== 0 ||
-    frame.gaborish ||
-    frame.epfIterations !== 0
-  )
+  if (!jpegXlHasNativeModularColor(frame))
     throw unsupportedOperation(
       'JPEG XL float and CMYK rows require native Modular color without reconstruction filters',
     )

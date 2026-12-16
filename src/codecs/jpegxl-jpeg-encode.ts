@@ -139,6 +139,7 @@ export interface VarDctCoefficientGeometry {
   readonly baselineAcModel?: Readonly<JpegXlForwardAcModelEstimate>
   /** Forward effort 1 fills compact DC planes while visiting every AC group, before LF output. */
   readonly deferredDc?: boolean
+  readonly localGroups?: readonly JpegXlLocalGroup[]
   readonly memory?: JpegXlEncoderMemory
 }
 
@@ -2421,16 +2422,23 @@ const sectionCost = (sizes: readonly number[]): number => {
   return bytes + Math.ceil(tocBits / 8)
 }
 
-function* localForwardSections(
-  geometry: Readonly<JpegDerivedGeometry>,
-  coefficientOrders: readonly Uint32Array[],
-): Generator<void, readonly Uint8Array[], void> {
-  const groupCount = geometry.groupsAcross * geometry.groupsDown
+export interface JpegXlLocalGroup {
+  readonly section: Uint8Array
+  readonly counts: Uint32Array
+  readonly prefix: Uint32Array
+}
+
+// A worker has tile-local coordinates but writes the same frame-wide histogram
+// selector as the serial encoder. The final HF header is assembled by the owner.
+export const createJpegXlLocalCoder = (
+  geometry: Readonly<VarDctCoefficientGeometry>,
+  coefficientOrders: readonly Uint32Array[] = [
+    naturalJpegXlOrder,
+    naturalJpegXlOrder,
+    naturalJpegXlOrder,
+  ],
+) => {
   const acContextCount = acBlockContextCount(geometry) * (37 + 458)
-  const frequencies: Uint32Array[] = []
-  const prefixCounts: Uint32Array[] = []
-  const prefixFrequencies = allocateJpegXlArray(geometry.memory, Uint32Array, 512)
-  const ac: Uint8Array[] = []
   const maximumValues = 3 * 64 * 32 * 32
   const scratch = {
     contexts: allocateJpegXlArray(geometry.memory, Uint16Array, maximumValues),
@@ -2440,16 +2448,13 @@ function* localForwardSections(
     },
   }
   const localMap = allocateJpegXlArray(geometry.memory, Uint8Array, acContextCount)
-  const histogramBits = Math.ceil(Math.log2(groupCount))
   // The visitor bounds coefficients to +/-4095; packed values and nonzero counts fit this table.
   const packedAcValues = allocateJpegXlArray(geometry.memory, Uint32Array, 8192)
   for (let value = 0; value < packedAcValues.length; value++)
     packedAcValues[value] = encodeHybridUintPacked(value, acHybridConfig)
-  for (let group = 0; group < groupCount; group++) {
+  const encode = (group: number, wireGroup: number, groupCount: number): JpegXlLocalGroup => {
     const counts = allocateJpegXlArray(geometry.memory, Uint32Array, 512)
-    frequencies.push(counts)
     const prefix = allocateJpegXlArray(geometry.memory, Uint32Array, 512)
-    prefixCounts.push(prefix)
     let valueCount = 0
     // Every local context selects one histogram, so collect only values.
     visitAcGroup(
@@ -2465,34 +2470,62 @@ function* localForwardSections(
         counts[token] = (counts[token] ?? 0) + 1
         const prefixToken = tokenFor(value)
         prefix[prefixToken] = (prefix[prefixToken] ?? 0) + 1
-        prefixFrequencies[prefixToken] = (prefixFrequencies[prefixToken] ?? 0) + 1
       },
       0,
       false,
     )
-    ac.push(
-      withJpegXlMemory(geometry.memory, () => {
-        const headerWriter = new JpegXlBitWriter(geometry.memory)
-        const encoding = writeAnsCode(headerWriter, localMap, [counts], acHybridConfig)
-        return finishSection((writer) => {
-          writer.writeBits(group, histogramBits)
-          writeAnsPackedValues(
-            writer,
-            scratch.entropy.packedValues,
-            scratch.contexts,
-            valueCount,
-            encoding,
-            scratch.entropy.renormalizedWords,
-          )
-        }, geometry.memory)
-      }),
-    )
+    const section = withJpegXlMemory(geometry.memory, () => {
+      const headerWriter = new JpegXlBitWriter(geometry.memory)
+      const encoding = writeAnsCode(headerWriter, localMap, [counts], acHybridConfig)
+      return finishSection((writer) => {
+        writer.writeBits(wireGroup, Math.ceil(Math.log2(groupCount)))
+        writeAnsPackedValues(
+          writer,
+          scratch.entropy.packedValues,
+          scratch.contexts,
+          valueCount,
+          encoding,
+          scratch.entropy.renormalizedWords,
+        )
+      }, geometry.memory)
+    })
+    return { section, counts, prefix }
+  }
+  const release = () => {
+    geometry.memory?.release(packedAcValues)
+    geometry.memory?.release(scratch.contexts)
+    geometry.memory?.release(scratch.entropy.packedValues)
+    geometry.memory?.release(scratch.entropy.renormalizedWords)
+    geometry.memory?.release(localMap)
+  }
+  return { encode, release }
+}
+
+function* localForwardSections(
+  geometry: Readonly<JpegDerivedGeometry>,
+  coefficientOrders: readonly Uint32Array[],
+): Generator<void, readonly Uint8Array[], void> {
+  const groupCount = geometry.groupsAcross * geometry.groupsDown
+  const acContextCount = acBlockContextCount(geometry) * (37 + 458)
+  const frequencies: Uint32Array[] = []
+  const prefixCounts: Uint32Array[] = []
+  const prefixFrequencies = allocateJpegXlArray(geometry.memory, Uint32Array, 512)
+  const ac: Uint8Array[] = []
+  const coder = geometry.localGroups
+    ? undefined
+    : createJpegXlLocalCoder(geometry, coefficientOrders)
+  for (let group = 0; group < groupCount; group++) {
+    const entry = geometry.localGroups?.[group] ?? coder?.encode(group, group, groupCount)
+    if (!entry) throw invalidJpegXlInput('missing forward group')
+    frequencies.push(entry.counts)
+    prefixCounts.push(entry.prefix)
+    ac.push(entry.section)
+    for (let token = 0; token < entry.prefix.length; token++)
+      prefixFrequencies[token] = (prefixFrequencies[token] ?? 0) + (entry.prefix[token] ?? 0)
     yield
   }
-  geometry.memory?.release(packedAcValues)
-  geometry.memory?.release(scratch.contexts)
-  geometry.memory?.release(scratch.entropy.packedValues)
-  geometry.memory?.release(scratch.entropy.renormalizedWords)
+  coder?.release()
+  const localMap = allocateJpegXlArray(geometry.memory, Uint8Array, acContextCount)
   const dcPlanes = Array.from({ length: geometry.dcAcross * geometry.dcDown }, (_, group) =>
     dcGroupPlanes(geometry, group),
   )

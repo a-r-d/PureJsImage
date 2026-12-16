@@ -3,7 +3,7 @@ import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { EvidenceContext } from '../evidence.ts'
 import type { ImageSink } from '../sink.ts'
 import { type ImageSource, type ImageSourceReadOptions, MemorySource } from '../source.ts'
-import { encodeIsoGainMapMetadata, exactIso } from './iso.ts'
+import { encodeIsoGainMapMetadata, exactIso } from '../gain-map-iso.ts'
 import { findJpegEnd, inspectHdrJpeg, inspectHdrJpegHeader } from './jpeg.ts'
 import {
   hdrMaterializationBudget,

@@ -68,14 +68,23 @@ describe('JPEG XL exact Modular residual multipliers', () => {
     expect(ordinary.checksum).toBe(794077966)
   })
 
-  it('retains the ordinary stream if the multiplier trial exceeds the working limit', async () => {
+  it('fits the compact stream in the budget that previously held only the ordinary stream', async () => {
     const data = gray(16, 256 * 192)
     const budget = 1920000
-    const compact = await roundTripFastLossless(256, 192, 'gray16', data, undefined, 5)
-    expect(compact.ownedPeak).toBeGreaterThan(budget)
     const result = await roundTripFastLossless(256, 192, 'gray16', data, budget, 5)
     expect(result.ownedPeak).toBeLessThanOrEqual(budget)
-    expect(result.checksum).toBe(573258660)
+    expect(result.checksum).toBe(139086469)
+    expect(result.bytes).toBe(78298)
+  })
+
+  it('retains the ordinary stream if the multiplier trial exceeds the working limit', async () => {
+    const data = gray(16, 320 * 256)
+    const budget = 2840000
+    const compact = await roundTripFastLossless(320, 256, 'gray16', data, undefined, 5)
+    expect(compact.ownedPeak).toBeGreaterThan(budget)
+    const result = await roundTripFastLossless(320, 256, 'gray16', data, budget, 5)
+    expect(result.ownedPeak).toBeLessThanOrEqual(budget)
+    expect(result.checksum).toBe(1536673456)
     expect(result.bytes).toBeGreaterThan(compact.bytes)
   })
 

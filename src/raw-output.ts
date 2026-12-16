@@ -54,6 +54,8 @@ export class RawOutput {
         { format: 'rgba8', ...(!hasAlpha && { alpha: 1 }) },
         options,
         sampleBitDepths,
+        (format === 'gray8' || format === 'rgb8') &&
+          (sampleBitDepths === undefined || sampleBitDepths.every((depth) => depth === 8)),
       )
       format = 'rgba8'
       sampleBitDepths = undefined

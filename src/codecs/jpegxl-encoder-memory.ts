@@ -76,6 +76,24 @@ export class JpegXlEncoderMemory {
     return output
   }
 
+  /** Charge each in-flight worker's maximum backing storage before posting its tile. */
+  async withWorkerReservation<T>(bytes: number, action: () => Promise<T>): Promise<T> {
+    this.#admit(bytes, this.#scope)
+    this.#live += bytes
+    this.#peak = Math.max(this.#peak, this.#live)
+    try {
+      return await action()
+    } finally {
+      this.#live -= bytes
+    }
+  }
+
+  /** Transfer a worker result into the caller's normal allocation scope. */
+  adopt(buffer: ArrayBuffer): void {
+    this.#admit(buffer.byteLength, this.#scope)
+    this.#own(buffer, this.#scope)
+  }
+
   release(view: ArrayBufferView): void {
     if (!(view.buffer instanceof ArrayBuffer))
       throw invalidJpegXlInput('cannot release shared storage')
