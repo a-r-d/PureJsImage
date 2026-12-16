@@ -9,6 +9,7 @@ import corpusManifest from '../benchmark/corpus/manifest.json' with { type: 'jso
 import { readCompatibilityManifest } from '../benchmark/heif/compatibility/corpus.ts'
 import { heifBenchmarkFixtures } from '../benchmark/heif/corpus.ts'
 import { jpegCompatibilityFixtureIds } from '../benchmark/jpeg/corpus.ts'
+import tiffReport from '../benchmark/results/tiff-competitor-conformance.json' with { type: 'json' }
 import viewerLanePackageJson from '../benchmark/viewers/package.json' with { type: 'json' }
 import { workflows, workflowsForProfile } from '../benchmark/workflows.ts'
 import capabilityManifestJson from '../capabilities/manifest.json' with { type: 'json' }
@@ -604,7 +605,7 @@ describe('package contract', () => {
       docsHome.indexOf('<!-- library-comparison:index:end -->'),
     )
     expect(summary).toContain('href="tiff-comparison/"')
-    expect(summary).toContain('2026-12-16')
+    expect(summary).toContain(tiffReport.generatedAt.slice(0, 10))
     expect(summary).toContain('PureJsImage decoded 104 of 106 TIFF display images')
     expect(summary).toContain(
       '58 matched the reference pixels exactly and 46 had pixel differences',
@@ -637,9 +638,7 @@ describe('package contract', () => {
     expect(comparison).toContain('37 at or above 40 dB PSNR')
     expect(comparison).toContain('Jimp uses utif2 for TIFF internally')
     expect(tiffGuide).toContain('Decoded / comparable')
-    expect(comparison).toContain(
-      'benchmark snapshot at commit 8c19d386f57ece459b7047c088259aed44d9c390',
-    )
+    expect(comparison).toContain(`benchmark snapshot at commit ${tiffReport.purejsimage.gitCommit}`)
     expect(comparison).toContain('Decode coverage, exact pixels, and reported outcomes')
     expect(comparison).toContain('Oracle unavailable')
   })
