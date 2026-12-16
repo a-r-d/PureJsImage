@@ -1,0 +1,21 @@
+tests/project-contract.test.ts
+  s_11f1140b2c75a6::t_8d6c2ec9b89809 12,608,641
+browser-tests/responsive-containment.pw.ts
+  s_11f1140b2c75a6::t_8d6c2ec9b89809 3,152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bba0ed6a4dbe37b503e9203a0ba2a9a27e0a19a6",
+  "prompts": {},
+  "sessions": {
+    "s_11f1140b2c75a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27c47-7b31-7891-97f2-5505075ae88c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
