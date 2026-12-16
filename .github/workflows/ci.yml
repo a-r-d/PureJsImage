@@ -405,6 +405,12 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
 
+      # Actions mounts /github/home under a different UID from the container
+      # process. Firefox checks that its home belongs to the launching user.
+      - name: Create a Firefox home owned by the test user
+        if: matrix.browser == 'firefox'
+        run: echo "HOME=$(mktemp -d)" >> "$GITHUB_ENV"
+
       - name: Run browser tests
         if: matrix.suite != 'changed'
         env:
