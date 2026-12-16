@@ -61,7 +61,7 @@ describe('test scheduling', () => {
     expect(browserShards(separate, false)).toEqual(browserShards(separate, true))
   })
 
-  it('splits compatibility and pipeline for each project and leaves photos and changed specs together', () => {
+  it('splits compatibility and pipeline but keeps one photo or changed-spec job per browser', () => {
     const { matrix } = ciPlan([])
     const jobs = browserShards(matrix, true)
     expect(jobs).toHaveLength(15)
@@ -72,7 +72,9 @@ describe('test scheduling', () => {
       )
     }
     expect(browserShards(ciPlan(['browser-tests/jpegxl-pipeline.pw.ts']).matrix, false)).toEqual([
-      { browser: 'all', suite: 'changed', shard: 1, total: 1 },
+      { browser: 'chromium', suite: 'changed', shard: 1, total: 1 },
+      { browser: 'firefox', suite: 'changed', shard: 1, total: 1 },
+      { browser: 'webkit', suite: 'changed', shard: 1, total: 1 },
     ])
   })
 })
