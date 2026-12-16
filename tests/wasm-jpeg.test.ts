@@ -965,7 +965,7 @@ describe('Rust/WASM JPEG accelerator', () => {
     }
   })
 
-  it('preserves half-byte rounding on a half-size coefficient block', async () => {
+  it.each([4, 8])('preserves half-byte rounding at IDCT size %i', async (size) => {
     const instance = await instantiateArtifact(simdDecoderArtifactUrl)
     const call = (name: string, ...args: number[]) =>
       numberExport(instance, `jpeg_decoder_${name}`)(...args)
@@ -974,14 +974,16 @@ describe('Rust/WASM JPEG accelerator', () => {
     memory.grow(1)
     const coefficientBytes = 3 * 64 * Int16Array.BYTES_PER_ELEMENT
     const planes = input + coefficientBytes
-    const planeBytes = 2 * 3 * 4 * 6
+    const planeBytes = 2 * 3 * size * (size + 2)
     const output = planes + planeBytes
+    const outputBytes = size * size * 3
     new Uint8Array(memory.buffer, call('vertical_sampling_ptr'), 3).fill(1)
     new Uint8Array(memory.buffer, call('horizontal_sampling_ptr'), 3).fill(1)
     new Int32Array(memory.buffer, call('quantization_ptr'), 3 * 64).fill(1)
     const coefficients = new Int16Array(memory.buffer, input, 3 * 64)
     coefficients[0] = -1019
-    coefficients[2 * 8 + 2] = -1023
+    const frequency = size / 2
+    coefficients[frequency * 8 + frequency] = -1023
     expect(
       call(
         'start',
@@ -992,27 +994,41 @@ describe('Rust/WASM JPEG accelerator', () => {
         planes,
         planeBytes,
         output,
-        48,
+        outputBytes,
         0,
-        4,
-        4,
+        size,
+        size,
         1,
         1,
         1,
         1,
         0,
         0,
-        4,
+        size,
         1,
       ),
     ).toBe(0)
     expect(call('next')).toBe(2)
     expect(call('refill', coefficientBytes, 0)).toBe(0)
     expect(call('next')).toBe(0)
-    // The binary64 transform gives 128.49999999999994 at (1, 3).
-    // Other pixels round to 129 even though binary32 yields the same half tie.
-    const luma = [0, 129, 129, 0, 129, 0, 0, 128, 129, 0, 0, 129, 0, 128, 129, 0]
-    expect([...new Uint8Array(memory.buffer, output, 48)]).toEqual(luma.flatMap((y) => [y, y, y]))
+    // Binary32 gives identical half ties where the reference rounds to both
+    // 128 and 129. For example, the 4x4 value at (1, 3) is 128.49999999999994.
+    const luma =
+      size === 4
+        ? [0, 129, 129, 0, 129, 0, 0, 128, 129, 0, 0, 129, 0, 128, 129, 0]
+        : [
+            [0, 129, 129, 0, 0, 128, 128, 0],
+            [129, 0, 0, 128, 129, 0, 0, 128],
+            [129, 0, 0, 129, 129, 0, 0, 128],
+            [0, 128, 129, 0, 0, 128, 128, 0],
+            [0, 129, 129, 0, 0, 128, 128, 0],
+            [128, 0, 0, 128, 128, 0, 0, 128],
+            [128, 0, 0, 128, 128, 0, 0, 128],
+            [0, 128, 128, 0, 0, 128, 128, 0],
+          ].flat()
+    expect([...new Uint8Array(memory.buffer, output, outputBytes)]).toEqual(
+      luma.flatMap((y) => [y, y, y]),
+    )
     expect(call('next')).toBe(1)
   })
 

@@ -1131,6 +1131,27 @@ export const boxShrinkFactor = (
   return factor
 }
 
+// A full pair of rows can go straight from the decoder block to the
+// destination. Each channel sums to at most 1020, with ties rounded up.
+const shrinkRgb8Pair = (
+  block: PixelBlock,
+  row: number,
+  output: Uint8Array,
+  offset: number,
+): void => {
+  const { data, stride, width } = block
+  let i = row * stride
+  const end = i + width * 3
+  for (let j = i + stride; i < end; i += 6, j += 6, offset += 3) {
+    output[offset] =
+      ((data[i] ?? 0) + (data[i + 3] ?? 0) + (data[j] ?? 0) + (data[j + 3] ?? 0) + 2) >> 2
+    output[offset + 1] =
+      ((data[i + 1] ?? 0) + (data[i + 4] ?? 0) + (data[j + 1] ?? 0) + (data[j + 4] ?? 0) + 2) >> 2
+    output[offset + 2] =
+      ((data[i + 2] ?? 0) + (data[i + 5] ?? 0) + (data[j + 2] ?? 0) + (data[j + 5] ?? 0) + 2) >> 2
+  }
+}
+
 // The box factor always divides the source width. Cropped JPEGs often
 // shrink in pairs even when the final reduction is larger than 2x.
 const accumulateBoxRowRgb8x2 = (source: Uint8Array, sums: Uint32Array): void => {
@@ -1298,6 +1319,9 @@ const boxShrinkBlocks = async function* (
     }
   }
   const boxLease = box
+  // For complete pairs this also avoids copying two rows into WASM and
+  // reading one back. Split pairs still need the normal streaming session.
+  const directPairs = format === 'rgb8' && factorX === 2 && factorY === 2
   let block = new Uint8Array(outputStride * blockCapacity)
   let sourceY = 0
   let rowsInGroup = 0
@@ -1324,55 +1348,61 @@ const boxShrinkBlocks = async function* (
           throw unordered()
         }
         for (let row = 0; row < inputBlock.height; row += 1) {
-          const source = inputBlock.data.subarray(
-            row * inputBlock.stride,
-            row * inputBlock.stride + rowBytes,
-          )
-          if (box) {
-            try {
-              box.add(source, rowsInGroup === 0)
-            } catch {
-              if (rowsInGroup > 0) (integerSums ?? sums)?.set(box.sums)
-              box = undefined
-            }
-          }
-          if (!box) {
-            if (rowsInGroup === 0) {
-              integerSums?.fill(0)
-              sums?.fill(0)
-            }
-            if (integerSums !== undefined) {
-              if (factorX === 2) accumulateBoxRowRgb8x2(source, integerSums)
-              else accumulateBoxRowRgb8x4(source, outputWidth, integerSums)
-            } else if (sums !== undefined) {
-              accumulateBoxRow(source, format, outputWidth, factorX, sums)
-            }
-          }
-          sourceY += 1
-          rowsInGroup += 1
-          if (rowsInGroup < factorY && sourceY < sourceHeight) continue
-
-          if (box) {
-            try {
-              box.write(rowsInGroup, block, blockHeight * outputStride)
-            } catch {
-              ;(integerSums ?? sums)?.set(box.sums)
-              box = undefined
-            }
-          }
-          if (!box && integerSums !== undefined) {
-            writeBoxRowRgb8(integerSums, factorX * rowsInGroup, block, blockHeight * outputStride)
-          } else if (!box && sums !== undefined) {
-            writeBoxRow(
-              sums,
-              format,
-              outputWidth,
-              factorX * rowsInGroup,
-              block,
-              blockHeight * outputStride,
+          if (directPairs && rowsInGroup === 0 && row + 1 < inputBlock.height) {
+            shrinkRgb8Pair(inputBlock, row, block, blockHeight * outputStride)
+            row++
+            sourceY += 2
+          } else {
+            const source = inputBlock.data.subarray(
+              row * inputBlock.stride,
+              row * inputBlock.stride + rowBytes,
             )
+            if (box) {
+              try {
+                box.add(source, rowsInGroup === 0)
+              } catch {
+                if (rowsInGroup > 0) (integerSums ?? sums)?.set(box.sums)
+                box = undefined
+              }
+            }
+            if (!box) {
+              if (rowsInGroup === 0) {
+                integerSums?.fill(0)
+                sums?.fill(0)
+              }
+              if (integerSums !== undefined) {
+                if (factorX === 2) accumulateBoxRowRgb8x2(source, integerSums)
+                else accumulateBoxRowRgb8x4(source, outputWidth, integerSums)
+              } else if (sums !== undefined) {
+                accumulateBoxRow(source, format, outputWidth, factorX, sums)
+              }
+            }
+            sourceY += 1
+            rowsInGroup += 1
+            if (rowsInGroup < factorY && sourceY < sourceHeight) continue
+
+            if (box) {
+              try {
+                box.write(rowsInGroup, block, blockHeight * outputStride)
+              } catch {
+                ;(integerSums ?? sums)?.set(box.sums)
+                box = undefined
+              }
+            }
+            if (!box && integerSums !== undefined) {
+              writeBoxRowRgb8(integerSums, factorX * rowsInGroup, block, blockHeight * outputStride)
+            } else if (!box && sums !== undefined) {
+              writeBoxRow(
+                sums,
+                format,
+                outputWidth,
+                factorX * rowsInGroup,
+                block,
+                blockHeight * outputStride,
+              )
+            }
+            rowsInGroup = 0
           }
-          rowsInGroup = 0
           blockHeight += 1
 
           if (blockHeight === blockCapacity) {

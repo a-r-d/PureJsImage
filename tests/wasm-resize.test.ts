@@ -432,6 +432,7 @@ describe.each(['scalar', 'simd'] as const)('box shrink %s', (variant) => {
       for (const [width, height] of [
         [16, 40],
         [23, 59],
+        [23, 40],
         [64, 40],
         [16, 160],
       ] as const) {
@@ -461,8 +462,15 @@ describe.each(['scalar', 'simd'] as const)('box shrink %s', (variant) => {
         expect(await run(format, 64, 160, options, false, counted)).toEqual(
           await run(format, 64, 160, options, false),
         )
-        expect(adds).toBe(160)
-        expect(writes).toBeGreaterThan(0)
+        if (format === 'rgb8' && width === 23 && height === 59) {
+          // Each pair split by a seven-row input boundary still needs both
+          // rows committed. The other pairs stay in the decoder block.
+          expect(adds).toBe(22)
+          expect(writes).toBe(11)
+        } else {
+          expect(adds).toBe(160)
+          expect(writes).toBeGreaterThan(0)
+        }
       }
     }
   })

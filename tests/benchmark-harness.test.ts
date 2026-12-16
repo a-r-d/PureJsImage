@@ -338,6 +338,23 @@ describe('competitor benchmark classification', () => {
     )
   })
 
+  it('uses the JPEG header alone for ImageScript metadata', async () => {
+    const jpeg = readFileSync('docs-astro/public/fixtures/exif/orientation-1.jpg')
+    const scan = jpeg.indexOf(Buffer.from([0xff, 0xda]))
+    expect(scan).toBeGreaterThan(0)
+    const result = await imageScriptEngine.execute({
+      workflow: webCodecWorkflow('metadata-jpeg-large'),
+      inputs: [jpeg.subarray(0, scan + 2)],
+    })
+    expect(result.metadata).toEqual({ format: 'jpeg', width: 384, height: 256 })
+  })
+
+  it('allows the default Jimp ICO decoder for still image workflows', async () => {
+    const icon = workflowsForProfile('ico').find(({ id }) => id === 'ico-png-primary-png')
+    if (!icon) throw new Error('Missing ICO workflow')
+    expect(await jimpEngine.unsupportedReason(icon, [])).toBeUndefined()
+  })
+
   it('resizes with ImageScript and flattens transparency onto the requested background', async () => {
     const source = new PNG({ width: 8, height: 4 })
     source.data.fill(0)

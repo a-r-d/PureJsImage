@@ -7,6 +7,10 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 16, [Subsampled JPEG resize](#subsampled-jpeg-resize-december-16-2026).
+  Keep chroma resolution, process adjacent RGB rows together and accelerate
+  full-size JPEG reconstruction in JS and optional SIMD WASM.
+
 - December 16, [Image output performance](#image-output-performance-december-16-2026).
   Keep exact crop sampling, accelerate baseline 4:4:4 JPEG crops, reuse TIFF
   strip storage, skip unnecessary XMP parsing and speed up JPEG XL transforms.
@@ -18136,3 +18140,205 @@ with identical bytes. The five tests took 28.39 s before and 22.49 s after
 on one worker, including the change to strict byte-array comparisons and
 skipping the count-only pixel loop. Fixtures, expected hashes, precision
 and timeouts are unchanged.
+
+## Subsampled JPEG resize, December 16, 2026
+
+The speed baseline is `ed3c0d90`, which keeps red and blue stripes separate
+in subsampled thumbnails. Compare against its exact bytes, including the
+rounding and clipping before resampling. Node 26.15.0, 4000 × 3000 Tundra.
+The local artifacts below are in `benchmark/.tmp/chroma-ed3c0d90/`.
+
+- **JPEG-493p**, 03:26 UTC. The 1200 and 1024 px requests now use 1/1
+  reconstruction and a 2 × 2 box filter. Across four JS 1200 px jobs,
+  `base-0-0.cpuprofile` shows 433 samples in inverse DCT, 278 in chroma
+  rendering and RGB writes, 202 in resize, 168 in horizontal filtering
+  and 150 in box summation and output. The progressive profile also has
+  402 in AC refinement. Test exact decoder work, fuse box rows and measure
+  the extra WASM copies. Avoid changing the decode scale.
+- **JPEG-493a**, 03:28 UTC. Retain the direct RGB pair path in
+  `src/resize.ts` when both rows are in the same block. In
+  `pair-screen.jsonl`, JS jpeg-resize-1200 fell from 681.51 to 627.85 ms,
+  paired −9.8%, MAD 0.5 points, 5/5 faster. Peak RSS was 111.1 and 110.4 MiB.
+  The output hash and 338,973 bytes matched.
+- **RESIZE-WASM-040a**, 03:29 UTC. Test JPEG-493a in place of the extra
+  WASM box pass for RGB 2 × 2. In `box-transfer.jsonl` the accelerated
+  jpeg-resize-1200 fell from 291.39 to 263.19 ms, −10.2%, MAD 4.5 points,
+  4/5 faster. Peak RSS was 101.2 and 100.8 MiB. Same bytes. Promising.
+- **RESIZE-WASM-040b**, 03:30 UTC. Reject the specialized Rust sum and
+  store in `rust-resize/wasm/resize/src/lib.rs`. 298.60 to 283.30 ms
+  in `wasm-box.jsonl`, −5.8%, MAD 1.3 points, 3/5 faster. Peak RSS
+  was 100.9 and 101.0 MiB. Same bytes, but it still transfers full rows
+  and adds 714 and 856 bytes to the scalar and SIMD modules. Prefer the
+  shared direct path for complete pairs. Keep the row session for pairs
+  split between two blocks.
+- **RESIZE-WASM-040c**, 03:31 UTC. Retain direct pairs with streaming
+  fallback in `src/resize.ts`. In `direct.jsonl`, jpeg-resize-1200 with
+  WASM went from 292.20 to 276.55 ms, −7.7%, MAD 3.2 points, 6/7 faster.
+  Peak RSS was 101.3 and 101.2 MiB. Identical hash. For complete row
+  pairs the 12 MP job avoids copying 36 MB into a second module and 9 MB
+  back out. 88 focused tests passed.
+- **JPEG-493b**, 03:32 UTC. Reject reusing four-tap vertical groups for
+  complete RGB rows in `src/resize.ts`. Despite 200 samples in the vertical
+  pass, grouping with explicit Float32 rounding slowed the JS 1200 px job
+  against JPEG-493a, 621.12 to 641.34 ms, +5.3%, MAD 2.6 points, 1/5
+  faster. RSS was 111.6 and 113.2 MiB with identical output. The earlier
+  PNG-JPEG-045 result also remains negative. See `vertical.jsonl`.
+- **JPEG-494a–e**, 03:33 UTC. Four warm rotations of the Tundra raw
+  8 × 8 reconstruction in `dct-sample.log`. Reference CPU 430.5 ms
+  baseline, 263.9 ms progressive without entropy. The five alternatives
+  to `src/codecs/jpeg-baseline.ts` kept both hashes. Median paired CPU
+  changes (MAD) for baseline and progressive were +2.7 (1.0) and −4.9
+  (2.3) for min/max saturation, −0.2 (1.3) and +3.1 (4.7) for numeric
+  loads, −4.6 (2.8) and +4.1 (2.1) for unrolled dense arithmetic, −1.4
+  (3.8) and +7.8 (3.0) for transposed scratch and −5.0 (2.3) and +0.4
+  (3.7) for unrolled vertical arithmetic only. Reject the transposed
+  path. The others need stronger evidence to justify the extra code.
+- **JPEG-494f–h**, 03:35 UTC. Reject the JS butterfly experiments in
+  `dct-butter.log` using the same four-rotation raw screen. The guarded
+  transform took 432.9 ms baseline and 295.9 ms progressive (−3.7% and
+  +3.8%, MAD 1.5 and 8.3 points). Keeping the original horizontal pass
+  gave +2.2% and +3.3%, MAD 4.3 and 8.6. Omitting the rounding checks
+  saved 13.6% and 12.5% but changed the RGB hash. Keep the original
+  JS 8 × 8 arithmetic and summation order.
+
+### JavaScript JPEG decoding
+
+- **JPEG-495a**, 03:27 to 03:32 UTC. Keep paired chroma interpolation in
+  `src/codecs/jpeg-baseline.ts`. Handle the left and right edges once.
+  In `benchmark/.tmp/chroma-js/c1.log`, direct reads alone took 414.0 ms
+  and pairs took 390.0 versus 435.9 ms for full baseline decoding. Packing
+  channels together took 389.0. Drop the extra packing and a separate 4:2:2
+  loop. Rechecks c6/c7 gave 445.9 to 392.0 ms for baseline (−13.4%, MAD
+  0.3 points), 271.9 to 203.0 for progressive rendering without scans
+  (−22.4%, MAD 3.7 points). Both won 3/3 warm CPU pairs with matching RGB
+  hashes. Skip the extra progressive sparsity classification from c2.
+- **JPEG-495b**, 03:31 to 03:35 UTC. Keep packed AC prefixes and signed
+  refinement corrections. The c9 progressive scan screen gave 275.8 to
+  231.4 ms with packed amplitudes alone, 209.8 ms with both (−23.5%,
+  MAD 2.2 points, 4/4). The coefficient hash matched. Merging zero runs
+  with new coefficients and branching on sign both lost. The c10 combined
+  scan and render screen fell from 534.3 to 424.6 ms in two pairs.
+- **JPEG-495c**, 03:35 UTC. Keep the signed bit buffer in
+  `src/codecs/jpeg-source.ts`. Every read masks its live bits. In c11/c12,
+  baseline fell from 386.6 to 364.9 ms (−5.5%, MAD 2.7 points) and
+  progressive scans from 244.2 to 224.9 ms (−7.6%, MAD 2.9 points), both
+  3/3 with unchanged hashes. Extra readBits handling did not help.
+
+### JPEG-WASM-164, full-size coefficient reconstruction, 03:28–03:37 UTC
+
+On `ed3c0d90aea6`, both Tundra inputs decode at full resolution before
+the 1,200 px and 1,024 px resizes. The 8 × 8 inverse DCT took about two
+thirds of stripe CPU in `benchmark/.tmp/chroma-wasm/profile.cpuprofile`.
+The screens below isolate `jpeg_decoder_next`, including baseline entropy
+but excluding the progressive entropy scans. The inputs are Tundra 4:2:2
+baseline (B) and 4:2:0 progressive (P). Each cell shows warm median CPU ms,
+MAD for both builds, paired median change and wins. The script alternated
+the forced SIMD modules on logical CPU 6 with Node 26.15.0. The machine was
+busy, so use the integrated comparisons for wall time and peak RSS.
+
+All candidates build from `wasm/jpeg-decoder/src/lib.rs` with Rust 1.99.1.
+Candidate J and later also modify `src/progressive.rs` in the same crate.
+The ignored `benchmark/.tmp/chroma-wasm/` folder holds `screen.ts`,
+`v1.log` through `v14.log` for timed screens, `measure.ts`, `final.log`,
+`reduced.log`, `cold.log` and `parity.log`. Every timed screen matched
+the decoded RGB SHA-256 of its comparison build.
+
+| JPEG-WASM-164 | UTC | From | SIMD SHA-256 prefix | B | P | Change and disposition |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | 03:29 | base | 944cb630d75c | 201.5→178.8, 1.0/0.4, −11%, 4/4 | 150.5→130.3, 0.4/1.8, −14%, 4/4 | Promising. Retain paired binary64 samples and saturating byte packing. |
+| B | 03:29 | A | 5acb425a7da4 | 183.4→167.2, 0.6/1.8, −9%, 3/3 | 131.8→119.6, 0.2/3.4, −12%, 3/3 | Promising sparse masks. Omit after F made the binary64 path rare. |
+| C | 03:30 | B | bb54fa3ed956 | 162.8→156.7, 1.6/7.8, −3%, 2/3 | 123.4→117.8, 3.4/0.4, −5%, 3/3 | Inconclusive. Drop paired vertical rows and 7,346 extra bytes. |
+| D | 03:30 | B | c004037108e0 | 171.5→161.0, 2.8/0.4, −4%, 2/3 | 116.5→121.0, 0.5/1.1, +3%, 1/3 | Neutral. Drop non-inlined paired rows. |
+| E | 03:30 | B | ce1c13589750 | 170.7→168.7, 2.3/6.1, +0.2%, 2/4 | 124.9→120.2, 3.1/2.0, −4%, 3/4 | Inconclusive. Drop register accumulation on D. |
+| F | 03:31 | B | 825f0dae3d93 | 174.6→111.9, 0.3/3.6, −35%, 4/4 | 126.5→76.1, 2.5/1.2, −39%, 4/4 | Promising. Use four binary32 lanes across all frequencies. Recompute uncertain blocks in binary64. |
+| G | 03:31 | base | 8a31898fc8dd | 212.8→114.4, 3.8/3.3, −46%, 3/3 | 154.1→84.0, 1.1/2.0, −46%, 3/3 | Promising. Keep F without A and B as a control. |
+| H | 03:32 | G | dabe6b315e25 | 115.3→110.2, 4.3/1.0, −4%, 3/4 | 85.7→83.8, 0.7/2.0, −3%, 3/4 | Inconclusive. Drop mantissa-based packing. |
+| I | 03:32 | G | 7f203ff401ce | 108.1→103.3, 2.7/1.3, −2%, 4/5 | 79.0→76.3, 2.0/4.7, −4%, 5/5 | Promising. Restore A, saving 1,142 bytes. |
+| J | 03:33 | I | 61c501fcbfd7 | n/a | 76.9→58.6, 0.7/0.8, −24%, 4/4 | Promising. Widen 64 progressive coefficients at once. Half-scale P 22.3→16.6, 0.7/0.5, −28%, 4/4. |
+| K | 03:33 | J | 901beacfc095 | n/a | 92.8→90.4, 1.9/0.7, −1%, 3/4 | Neutral. Drop extra AC scan and 2,346 bytes. |
+| L | 03:33 | J | eb7583c0139f | n/a | n/a | Keep J only in SIMD to preserve the scalar artifact. |
+| M | 03:34 | L | 8aaeb649691c | n/a | n/a | Drop checked lane assembly. Eight fewer vector loads and 736 extra bytes. |
+| N | 03:34 | L | 5ce7786de1ff | 105.9→115.6, 4.0/1.2, +9%, 0/4 | 62.3→69.3, 1.2/2.5, +14%, 1/4 | Rejected. Drop sliced matrix loads and extra unrolling. |
+| O | 03:37 | base | 5259d4c79984 | 417.9→195.7, 2.9/6.1, −54%, 5/5 | 341.3→113.3, 4.0/1.3, −66%, 5/5 | Promising. Keep L with bounds and safety comments for integration. |
+
+Reduced-size controls matched at both scales. Two pairs under load were
+inconclusive. Half-size B/P changes were +1.9% and −15.1%, quarter-size
++2.6% and +2.1%. The old and new SIMD builds and the scalar decoder matched
+on 144,000 coefficient blocks, including near ties, clipping, every basis
+position and extreme quantizers. All 57 focused JPEG WASM tests passed.
+The scalar file stayed identical. The SIMD file grew from 57,436 to 60,471
+bytes, gzip level 9 from 19,939 to 21,269. Across ten fresh processes per
+build, median load, compile and instantiate time combined was 2.96→3.98 ms
+and process high water at load was 68,350→68,396 KiB. Decoder linear memory
+peaked at the same 589,824 and 851,968 bytes for B and P. TypedArray.set
+transfers stayed at 4,133,011 bytes in and 36,000,000 out for B and
+231,435,657 in and 228,256,000 out for P.
+
+### Combined JPEG resize results
+
+**JPEG-496**, 03:41 to 03:43 UTC. Material. Keep JPEG-493a,
+RESIZE-WASM-040c, JPEG-495a through c and JPEG-WASM-164 O. For each
+workflow in `screen.jsonl`, seven pairs alternated the two compiled
+snapshots at the same path. Each ran the repository worker in a fresh
+process with one warmup. The two fixtures passed their manifest checks.
+All 49 pairs were faster and all output bytes matched `ed3c0d90`.
+The first pair measured the 1200 px quality against the exact area
+reference. Both builds and engines scored 30.1594 dB for baseline
+and 30.2956 dB for progressive.
+
+Wall and timed peak RSS are medians. Change and MAD use individual
+paired time changes. The unit of MAD is percentage points.
+
+| Workflow | Median ms before → after | Paired change | MAD | Peak MiB before → after |
+| --- | ---: | ---: | ---: | ---: |
+| 1200 px JS | 666.23 → 559.93 | −17.0% | 2.4 | 112.8 → 111.6 |
+| 1200 px WASM | 299.33 → 167.28 | −44.1% | 2.0 | 101.3 → 101.5 |
+| MMS 1024 px JS | 662.23 → 537.16 | −18.8% | 0.8 | 110.9 → 109.5 |
+| MMS 1024 px WASM | 285.89 → 164.78 | −42.7% | 1.0 | 100.1 → 99.9 |
+| Progressive 1200 px JS | 773.27 → 602.25 | −22.2% | 0.6 | 144.5 → 142.5 |
+| Progressive 1200 px WASM | 350.94 → 235.84 | −32.8% | 0.6 | 136.0 → 136.0 |
+| Grayscale and blur JS | 677.99 → 544.71 | −19.9% | 0.7 | 111.8 → 109.6 |
+
+**JPEG-496c**, 03:43 UTC. In `cold.jsonl` the 1200 px job with no warmup
+fell from 698.03 to 579.67 ms in JS and 337.60 to 205.41 ms with WASM.
+Both won all three pairs with the same outputs. Timed peak RSS was
+108.6 to 107.0 MiB in JS and 101.6 to 102.4 MiB with WASM.
+
+**JPEG-496n**, 03:44 UTC. In `neighbor.jsonl` the 800 px JPEG crop
+fell from 578.74 to 526.92 ms in JS (−9.1%, MAD 1.4) and 314.37 to
+219.27 ms in WASM (−30.3%, MAD 1.6). Both won 3/3 with the same bytes
+and paired RSS changes within 1%. The 1000 px PNG control was inconclusive.
+JS took 235.09 and 244.27 ms (+3.9%, MAD 3.3) and WASM took 157.09
+and 148.35 ms (−3.1%, MAD 3.3). WASM timed RSS varied, paired +4.0%.
+Recheck PNG over more pairs.
+
+**JPEG-496n repeat**, 03:45 UTC. Adding `more-png.jsonl` gives 15 pairs
+per engine in `neighbors-combined.json`. The PNG timing changes are small
+relative to their spread. JS won 5/15, 233.79 to 238.73 ms (+1.6%, MAD
+2.7 points), with peak RSS of 124.2 and 125.5 MiB. WASM won 10/15, 152.60
+to 149.53 ms (−1.6%, MAD 1.6 points), with peak RSS of 121.1 and
+121.6 MiB. Every hash matched. This workflow uses a factor of four and
+does not enter the new 2 × 2 path.
+
+**JPEG-496h**, 03:44 UTC. Three fresh pairs per workflow against
+`719429c8` in `historical.jsonl` put the remaining time cost at 33.7–77.5%.
+That revision discarded chroma detail. For these inputs it reconstructed
+3 MP where the corrected decoder reconstructs 12 MP before filtering.
+All seven historical output hashes differed as expected. The progressive
+decoder also retains more coefficients. Keep the sampling fix.
+
+| Workflow | JS paired change | WASM paired change |
+| --- | ---: | ---: |
+| 1200 px | +52.1% | +77.5% |
+| MMS 1024 px | +54.5% | +72.4% |
+| Progressive 1200 px | +33.7% | +49.6% |
+| Grayscale and blur | +62.8% | |
+
+JS, scalar WASM and SIMD WASM each matched the raw pixels from `ed3c0d90`
+for 216 small resizes and eight resizes of 12 MP images. A separate JS
+check matched 5,764 baseline and progressive JPEG crops at all four decode
+scales, including single columns and partial MCUs with 4:2:0 and 4:2:2
+subsampling. The 430 JPEG and PNG Imazen outcomes matched the reference.
+All 1,310 forced WASM outcomes matched the previous runs. The fast suite
+passed 5,837 tests with three skips. All 57 focused browser tests passed
+in Chromium, Firefox and WebKit.

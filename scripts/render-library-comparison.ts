@@ -207,7 +207,7 @@ const comparisonMethodology = (report: ConformanceReport): readonly string[] => 
   'Signed, floating-point, wider-than-16-bit, and arbitrary-channel native rasters are not forced through an RGBA oracle.',
   'Oracle unavailable means the independent Sharp/ImageMagick ground-truth path could not decode that fixture. It is not a failure by the JavaScript engine, which is why every measured engine has the same two unavailable cases.',
   'Color-converted and lossy mismatches remain visible; exact equality is not used to claim one valid converter is universally better.',
-  'Jimp uses utif2 for TIFF internally, so its matching aggregate TIFF outcomes are expected rather than duplicated measurements.',
+  'Jimp uses utif2 for TIFF internally. It also checks page sizes and handles CMYK conversion. We measure the first page with Jimp.read().',
 ]
 
 const validateData = async (report: ConformanceReport): Promise<void> => {
@@ -481,7 +481,7 @@ const comparisonOverview = (report: ConformanceReport): string => {
           <summary>Full comparison matrix</summary>
           ${wrapScrollableTable(`<table class="comparison-table compact"><thead><tr><th>Library</th><th>Browser</th><th>BigTIFF</th><th>Tiles</th><th>Region</th><th>Scientific raster</th><th>OME / WSI</th><th>Decode coverage</th></tr></thead><tbody>${rows}</tbody></table>`)}
         </details>
-        <p class="section-note"><strong>Oracle unavailable</strong> means Sharp and ImageMagick could not read the same two files for any library. We report those cases separately. For the ${total.mismatch} PureJsImage results with pixel differences, we calculated PSNR from the recorded RMSE. We found ${pureJsImagePsnrSummary(report)}. Jimp uses utif2 for TIFF internally, which explains their matching totals.</p>
+        <p class="section-note"><strong>Oracle unavailable</strong> means Sharp and ImageMagick could not read the same two files for any library. We report those cases separately. For the ${total.mismatch} PureJsImage results with pixel differences, we calculated PSNR from the recorded RMSE. We found ${pureJsImagePsnrSummary(report)}. Jimp uses utif2 for TIFF internally and adds its own page checks and CMYK conversion.</p>
         <p class="section-note">Measured ${htmlEscape(report.generatedAt.slice(0, 10))} with ${htmlEscape(report.nodeVersion)} on ${htmlEscape(report.platform)}/${htmlEscape(report.architecture)}. <a href="./#methodology">Methods, caveats, versions, and sources.</a></p>
       </div>
     </section>`

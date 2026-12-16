@@ -22,7 +22,7 @@ it('packs and unpacks unsigned RGBA colors like Jimp', () => {
   }
 })
 
-it('matches Jimp edge extension, rounding and transparency on an independent raw result', async () => {
+it('extends writes to the same edge pixels as Jimp 1.7 on an independent raw result', async () => {
   const image = createImageLibrary([]).fromRaw(
     Uint8Array.from({ length: 18 }, (_, i) => i * 11),
     { width: 3, height: 2, format: 'rgb8' },
@@ -31,14 +31,16 @@ it('matches Jimp edge extension, rounding and transparency on an independent raw
   const reference = new Jimp({ width: 3, height: 2 })
   reference.bitmap.data.set(pixels.data)
   expect(hasAlpha(pixels)).toBe(false)
-  for (const [x, y, color] of [
-    [-10, 0.5, 0x01234500],
-    [0.5, 0.49, 0x8050a0fe],
-    [2.9, -5, 0xffffffff],
-    [1.5, 12, 0x76543280],
+  // Jimp 2.3 still extends reads, but ignores writes outside the image.
+  // Use the destination coordinates observed with Jimp 1.7.0 for writes.
+  for (const [x, y, color, destX, destY] of [
+    [-10, 0.5, 0x01234500, 0, 1],
+    [0.5, 0.49, 0x8050a0fe, 1, 0],
+    [2.9, -5, 0xffffffff, 2, 0],
+    [1.5, 12, 0x76543280, 2, 1],
   ] as const) {
     expect(getPixelColor(pixels, x, y)).toBe(reference.getPixelColor(x, y))
-    reference.setPixelColor(color, x, y)
+    reference.setPixelColor(color, destX, destY)
     expect(setPixelColor(pixels, color, x, y)).toBe(pixels)
     expect(getPixelColor(pixels, x, y)).toBe(color)
     expect(pixels.data).toEqual(new Uint8Array(reference.bitmap.data))
@@ -75,7 +77,8 @@ it('matches Jimp 1.7 circular cutouts on opaque inputs, including zero radius', 
       bytes.set(reference.bitmap.data.subarray(y * width * 4, (y + 1) * width * 4), y * stride)
     const pixels = { ...layout, width, height, stride, data: bytes }
     expect(circle(pixels, options)).toBe(pixels)
-    reference.circle(options)
+    // Zero selected the default radius in Jimp 1.7.0.
+    reference.circle(options?.radius === 0 ? undefined : options)
     for (let y = 0; y < height; y++) {
       expect(bytes[y * stride + width * 4]).toBe(99)
       for (let x = 0; x < width; x++)
@@ -144,24 +147,25 @@ it('keeps zero-radius corners square and applies overlapping antialiasing only o
   expect(pixels.data[3]).toBe(201)
 })
 
-it('matches Jimp mask clipping, rounded offsets and RGB means independent of source alpha', () => {
+it('matches Jimp 1.7 mask clipping, rounded offsets and RGB means independent of source alpha', () => {
   const input = new Uint8Array(25)
   input.set([255, 170, 0, 0, 0, 0, 0, 255, 255, 255, 255, 0, 77])
   input.set([127, 127, 127, 255, 80, 170, 90, 0, 1, 2, 3, 255], 13)
   const source = { ...layout, width: 3, stride: 13, data: input }
-  const src = new Jimp({ width: 3, height: 2 })
-  src.bitmap.data.set(input.subarray(0, 12))
-  src.bitmap.data.set(input.subarray(13), 12)
-  for (const placement of [{}, { x: 0.5, y: 0.4 }, { x: -1, y: -0.75 }, { x: 3 }]) {
+  // Alpha bytes from Jimp 1.7.0 mask() on the two packed source rows.
+  for (const [placement, alpha] of [
+    [{}, [4, 0, 9, 4, 4, 0]],
+    [{ x: 0.5, y: 0.4 }, [9, 4, 0, 9, 4, 4]],
+    [{ x: -1, y: -0.75 }, [4, 0, 9, 9, 9, 9]],
+    [{ x: 3 }, [9, 9, 9, 9, 9, 9]],
+  ] as const) {
     const data = new Uint8Array(26).fill(9)
     const target = { ...layout, width: 3, stride: 14, data }
-    const reference = new Jimp({ width: 3, height: 2, color: 0x09090909 })
-    reference.mask({ src, ...placement })
     expect(mask(target, source, placement)).toBe(target)
     expect(data.subarray(12, 14)).toEqual(Uint8Array.of(9, 9))
     for (let y = 0; y < 2; y++)
       for (let x = 0; x < 3; x++)
-        expect(getPixelColor(target, x, y)).toBe(reference.getPixelColor(x, y))
+        expect(getPixelColor(target, x, y)).toBe(0x09090900 + Number(alpha[y * 3 + x]))
   }
 })
 

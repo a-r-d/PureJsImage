@@ -1,14 +1,16 @@
 # PureJsImage benchmark suite
 
 This suite is the performance and workflow-success contract for PureJsImage.
-Jimp remains the original Lambda baseline and is pinned at 1.7.0. The broader competitor
-profile also pins Sharp 0.35.5, image-js 1.7.0, ImageScript 4.0.0, and jSquash's JPEG 1.6.0,
+Jimp remains the original Lambda baseline and is pinned at 2.3.1. The broader competitor
+profile also pins Sharp 0.35.5, image-js 1.7.0, ImageScript 4.4.1, and jSquash's JPEG 1.6.0,
 PNG 3.1.1, WebP 1.5.0, and resize 2.1.1 packages. Results recorded before November 23, 2026 used
 Jimp 1.6.0 and Sharp 0.35.3. Each result file records the engine versions it ran with.
-Jimp 1.7.0 needs zod 4. If another root development dependency pulls zod 3 to the root, npm
-nests a zod 4 copy under each of 16 `@jimp/*` packages, and Jimp's measured import time, memory,
-and package size grow several times. `tests/project-contract.test.ts` fails when anything is
-nested under Jimp's packages, so Jimp stays installed the way a fresh `npm install jimp` installs it.
+Keep `@jimp/core` on the same version as `jimp` at the root. The Jimp WebP integration
+tests an older version in its own workspace. Duplicate modules inside the benchmark
+plugins inflate measured import time, memory and package size. The project contract
+test checks the lockfile for those copies. The [December JPEG study](ordinary/jpeg-2026/)
+keeps its own pins so the original results can be reproduced.
+
 The charts compare two PureJsImage configurations. The default runs in JavaScript. The optional
 WASM configuration registers the JPEG, PNG, WebP, AVIF and resize accelerators. Steps without
 an accelerator still run in JavaScript. HEIF/HEIC measurements use a separate
@@ -650,8 +652,9 @@ that calls `sharp.concurrency(1)` before processing. image-js uses its normal
 public decode, transform, and encode APIs. Its optional Canvas integration is
 omitted and is not part of the benchmark dependency tree. ImageScript uses its
 public `Image` API with default options, except that EXIF orientation is applied
-only in workflows that ask for it. It has no header-only reader, so its metadata
-workflows decode the full image, as Jimp's do. By default its AVIF decoder and
+only in workflows that ask for it. Metadata-only jobs use `ImageType.info()`
+in ImageScript 4.4.1. Older results with 4.0.0 used a full decode. JPEG resizes
+still use the default decode options without a `sizeHint`. By default its AVIF decoder and
 encoder can use worker threads. The report's CPU time shows that work, and its
 peak RSS includes it because the threads run in the same process.
 
@@ -799,7 +802,7 @@ The profile includes reproducible 4000x3000 lossy VP8 and lossless VP8L resize-t
 pressure fixtures. Both run in isolated processes, require oracle-derived pixel samples to pass,
 and report absolute peak RSS so source-height-scaled decode buffers cannot regress unnoticed.
 
-Jimp 1.7.0 does not provide a WebP codec, so this profile is intentionally
+The default Jimp 2.3.1 package does not include a WebP codec, so this profile is intentionally
 PureJsImage-only. Decode results still require independently generated pixel
 samples to pass. The profile records absolute time, output size, and memory
 without inventing an invalid direct Jimp comparison. Lossy WebP encoder output
@@ -847,8 +850,7 @@ npm run fixtures:ico
 npm run bench:ico
 ```
 
-Jimp 1.7.0 does not decode ICO, so this is a correctness-gated PureJsImage-only
-profile rather than an invalid head-to-head timing.
+The ICO profile checks PureJsImage output. Jimp 2.3.1 can also decode ICO inputs.
 
 First-party BMP compatibility and performance profile:
 

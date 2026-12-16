@@ -987,6 +987,39 @@ fn accumulate_workspace_row(
     }
 }
 
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+fn render_idct_row(
+    scratch: &Scratch,
+    buffer: usize,
+    target: usize,
+    y: usize,
+    active_row_count: usize,
+) {
+    use core::arch::wasm32::*;
+    let mut samples = [f64x2_splat(0.0); BLOCK / 2];
+    for &active in &scratch.active_rows[..active_row_count] {
+        let offset = usize::from(active) * BLOCK;
+        let basis = f64x2_splat(IDCT_BASIS[offset + y]);
+        for (pair, sample) in samples.iter_mut().enumerate() {
+            // SAFETY: each active workspace row has four consecutive pairs.
+            let values =
+                unsafe { v128_load(scratch.workspace.as_ptr().add(offset + 2 * pair).cast()) };
+            *sample = f64x2_add(*sample, f64x2_mul(basis, values));
+        }
+    }
+    // Match idct_sample in binary64. The two saturating narrows clamp to 0..255.
+    let round = |v| i32x4_trunc_sat_f64x2_zero(f64x2_add(v, f64x2_splat(128.5)));
+    let lo = i32x4_shuffle::<0, 1, 4, 5>(round(samples[0]), round(samples[1]));
+    let hi = i32x4_shuffle::<0, 1, 4, 5>(round(samples[2]), round(samples[3]));
+    let pixels = u8x16_narrow_i16x8(i16x8_narrow_i32x4(lo, hi), i16x8_splat(0));
+    let start = scratch.state.planes_pointer + buffer * scratch.state.plane_buffer_bytes + target;
+    // SAFETY: jpeg_decoder_start reserves each complete padded 8x8 block.
+    unsafe {
+        (start as *mut u64).write_unaligned(u64x2_extract_lane::<0>(pixels));
+    }
+}
+
+#[cfg(not(all(target_arch = "wasm32", feature = "simd")))]
 fn render_idct_row(
     scratch: &Scratch,
     buffer: usize,
@@ -1182,6 +1215,144 @@ fn try_idct4(
     true
 }
 
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+// Like try_idct4, write the block only when every byte is unambiguous.
+// A single uncertain sample sends the whole block to the binary64 transform.
+fn try_idct8(
+    scratch: &Scratch,
+    component: usize,
+    buffer: usize,
+    block_x: usize,
+    block_y: usize,
+) -> bool {
+    use core::arch::wasm32::*;
+
+    #[inline(always)]
+    fn transpose([a, b, c, d]: [v128; 4]) -> [v128; 4] {
+        let ab0 = i32x4_shuffle::<0, 4, 1, 5>(a, b);
+        let ab1 = i32x4_shuffle::<2, 6, 3, 7>(a, b);
+        let cd0 = i32x4_shuffle::<0, 4, 1, 5>(c, d);
+        let cd1 = i32x4_shuffle::<2, 6, 3, 7>(c, d);
+        [
+            i32x4_shuffle::<0, 1, 4, 5>(ab0, cd0),
+            i32x4_shuffle::<2, 3, 6, 7>(ab0, cd0),
+            i32x4_shuffle::<0, 1, 4, 5>(ab1, cd1),
+            i32x4_shuffle::<2, 3, 6, 7>(ab1, cd1),
+        ]
+    }
+    // Four independent 1D transforms. In binary32 the basis rounds to
+    // symmetric even and antisymmetric odd frequencies at mirrored positions.
+    #[inline(always)]
+    fn idct(x: [v128; 8]) -> [v128; 8] {
+        let basis = |k: usize, i: usize| f32x4_splat(IDCT_BASIS[k * BLOCK + i] as f32);
+        let a0 = f32x4_mul(f32x4_add(x[0], x[4]), basis(0, 0));
+        let a1 = f32x4_mul(f32x4_sub(x[0], x[4]), basis(0, 0));
+        let a2 = f32x4_add(f32x4_mul(x[2], basis(2, 0)), f32x4_mul(x[6], basis(2, 1)));
+        let a3 = f32x4_sub(f32x4_mul(x[2], basis(2, 1)), f32x4_mul(x[6], basis(2, 0)));
+        let even0 = f32x4_add(a0, a2);
+        let even1 = f32x4_add(a1, a3);
+        let even2 = f32x4_sub(a1, a3);
+        let even3 = f32x4_sub(a0, a2);
+        let odd = |i: usize| {
+            f32x4_add(
+                f32x4_add(f32x4_mul(x[1], basis(1, i)), f32x4_mul(x[3], basis(3, i))),
+                f32x4_add(f32x4_mul(x[5], basis(5, i)), f32x4_mul(x[7], basis(7, i))),
+            )
+        };
+        let odd0 = odd(0);
+        let odd1 = odd(1);
+        let odd2 = odd(2);
+        let odd3 = odd(3);
+        [
+            f32x4_add(even0, odd0),
+            f32x4_add(even1, odd1),
+            f32x4_add(even2, odd2),
+            f32x4_add(even3, odd3),
+            f32x4_sub(even3, odd3),
+            f32x4_sub(even2, odd2),
+            f32x4_sub(even1, odd1),
+            f32x4_sub(even0, odd0),
+        ]
+    }
+    // Transpose four rows at a time, transform horizontally, then transpose
+    // back so each vector holds four adjacent columns for the vertical pass.
+    let mut sum = f32x4_splat(0.);
+    let mut rows = [[f32x4_splat(0.); 8]; 2];
+    for top in [0, 4] {
+        let mut x = [f32x4_splat(0.); 8];
+        for left in [0, 4] {
+            let mut values = [f32x4_splat(0.); 4];
+            for (i, value) in values.iter_mut().enumerate() {
+                let offset = (top + i) * BLOCK + left;
+                // SAFETY: component is a validated plane index. Both tables
+                // contain a full 8x8 block, and offset is in 0..=60.
+                let coeff = unsafe { v128_load(scratch.coefficients.as_ptr().add(offset).cast()) };
+                let quant = unsafe {
+                    v128_load(
+                        scratch
+                            .quantization
+                            .as_ptr()
+                            .add(component * BLOCK_VALUES + offset)
+                            .cast(),
+                    )
+                };
+                *value = f32x4_mul(f32x4_convert_i32x4(coeff), f32x4_convert_i32x4(quant));
+                sum = f32x4_add(sum, f32x4_abs(*value));
+            }
+            x[left..left + 4].copy_from_slice(&transpose(values));
+        }
+        let [a, b, c, d, e, f, g, h] = idct(x);
+        rows[0][top..top + 4].copy_from_slice(&transpose([a, b, c, d]));
+        rows[1][top..top + 4].copy_from_slice(&transpose([e, f, g, h]));
+    }
+    // Each basis magnitude is below 1/2, so the sum of absolute terms is
+    // bounded by total / 4. A term sees at most 14 roundings: three for
+    // dequantization, five per pass (basis, product and three sums), and the
+    // level shift. Each costs at most epsilon / 2 in relative error. Use
+    // 16 * epsilon * (total / 4 + 128) to cover both paths, including rounding
+    // of the bound. A nonpositive limit forces binary64 for large coefficients.
+    let pairs = f32x4_add(sum, i32x4_shuffle::<2, 3, 0, 1>(sum, sum));
+    let total = f32x4_add(pairs, i32x4_shuffle::<1, 0, 3, 2>(pairs, pairs));
+    let margin = f32x4_mul(
+        f32x4_splat(4. * f32::EPSILON),
+        f32x4_add(total, f32x4_splat(512.)),
+    );
+    let limit = f32x4_sub(f32x4_splat(0.5), margin);
+    let mut uncertain = i32x4_splat(0);
+    for col in &mut rows {
+        *col = idct(*col);
+        for value in col {
+            let v = f32x4_add(*value, f32x4_splat(128.));
+            let nearest = f32x4_nearest(v);
+            uncertain = v128_or(uncertain, f32x4_ge(f32x4_abs(f32x4_sub(v, nearest)), limit));
+            *value = i32x4_trunc_sat_f32x4(nearest);
+        }
+    }
+    if v128_any_true(uncertain) {
+        return false;
+    }
+    let stride = scratch.state.plane_widths[component];
+    let start = scratch.state.planes_pointer
+        + buffer * scratch.state.plane_buffer_bytes
+        + scratch.state.plane_offsets[component]
+        + (1 + block_y * BLOCK) * stride
+        + block_x * BLOCK;
+    for y in (0..BLOCK).step_by(2) {
+        let pixels = u8x16_narrow_i16x8(
+            i16x8_narrow_i32x4(rows[0][y], rows[1][y]),
+            i16x8_narrow_i32x4(rows[0][y + 1], rows[1][y + 1]),
+        );
+        // SAFETY: jpeg_decoder_start reserves the complete padded 8x8 block.
+        // The two writes each cover eight bytes, with y + 1 at most seven.
+        unsafe {
+            ((start + y * stride) as *mut u64).write_unaligned(u64x2_extract_lane::<0>(pixels));
+            ((start + (y + 1) * stride) as *mut u64)
+                .write_unaligned(u64x2_extract_lane::<1>(pixels));
+        }
+    }
+    true
+}
+
 fn inverse_dct(
     scratch: &mut Scratch,
     component: usize,
@@ -1214,6 +1385,10 @@ fn inverse_dct(
                 set_plane_byte(scratch, buffer, target + x, sample);
             }
         }
+        return;
+    }
+    #[cfg(all(target_arch = "wasm32", feature = "simd"))]
+    if try_idct8(scratch, component, buffer, block_x, block_y) {
         return;
     }
     let mut active_row_count = 0usize;

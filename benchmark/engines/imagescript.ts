@@ -1,4 +1,3 @@
-import { needsJpegCoefficients } from '../workflows.ts'
 import { createHash } from 'node:crypto'
 import { Animation, Image, ImageType } from 'imagescript'
 import type {
@@ -10,6 +9,7 @@ import type {
   PipelineWorkflow,
   Workflow,
 } from '../types.ts'
+import { needsJpegCoefficients } from '../workflows.ts'
 
 type EncodeOperation = Extract<Operation, { type: 'encode' }>
 
@@ -99,6 +99,12 @@ const executePipeline = async (
   input: Buffer,
 ): Promise<EngineExecution> => {
   if (workflow.animated) return executeAnimated(workflow, input)
+  if (workflow.operations.length === 1 && workflow.operations[0]?.type === 'metadata') {
+    const info = ImageType.info(input)
+    if (!info) throw new Error('ImageScript could not identify the input')
+    const { format, width, height } = info
+    return { metadata: { format, width, height } }
+  }
   // ImageScript applies EXIF orientation while decoding, so it is enabled only when the workflow
   // asks for it.
   const image =
@@ -114,7 +120,6 @@ const executePipeline = async (
   for (const operation of workflow.operations) {
     switch (operation.type) {
       case 'metadata':
-        // ImageScript has no header-only reader, so dimensions come from a full decode, as with Jimp.
         return {
           metadata: { format: workflow.expected.format, width: image.width, height: image.height },
         }
@@ -205,11 +210,10 @@ const unsupportedReason = (workflow: Workflow, inputs: readonly Buffer[]): strin
     return 'ImageScript does not expose coefficient-domain JPEG orientation'
   const inputIds = workflow.batch ? workflow.inputs : [workflow.input]
   if (inputIds.some((id) => id.includes('heic') || id.startsWith('iphone12-'))) {
-    return 'ImageScript 4.0.0 has no HEIC decoder'
+    return 'ImageScript has no HEIC decoder'
   }
   for (const input of inputs) {
-    if (ImageType.getType(input) === null)
-      return 'ImageScript 4.0.0 cannot decode this input format'
+    if (ImageType.getType(input) === null) return 'ImageScript cannot decode this input format'
   }
   for (const operation of workflow.operations ?? []) {
     if (
@@ -222,7 +226,7 @@ const unsupportedReason = (workflow: Workflow, inputs: readonly Buffer[]): strin
     }
     if (operation.type === 'raw') return 'ImageScript has no streaming raw-decode benchmark path'
     if (operation.type === 'encode' && unsupportedOutputs.has(operation.format)) {
-      return `ImageScript 4.0.0 has no ${operation.format.toUpperCase()} encoder for this benchmark`
+      return `The ImageScript benchmark adapter does not encode ${operation.format.toUpperCase()}`
     }
   }
   return undefined
@@ -230,7 +234,7 @@ const unsupportedReason = (workflow: Workflow, inputs: readonly Buffer[]): strin
 
 export const engine: Engine = {
   id: 'imagescript',
-  version: '4.0.0',
+  version: '4.4.1',
   kind: 'pure-javascript',
   packageName: 'imagescript',
   unsupportedReason,
