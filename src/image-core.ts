@@ -75,6 +75,7 @@ import {
   createWindowOperation,
   type ExifSelector,
   filterTypes,
+  isMetadataOperation,
   metadataSelection,
   optionalBoolean,
   parseBackground,
@@ -410,6 +411,11 @@ export class Image<Input, Output extends Uint8Array> {
     return this.#append(Object.freeze({ type: 'keepIcc' }))
   }
 
+  /** Copy a still image's UTF-8 XMP packet unchanged, including private metadata. */
+  keepXmp(): Image<Input, Output> {
+    return this.#append(Object.freeze({ type: 'keepXmp' }))
+  }
+
   crop(options: CropOptions): Image<Input, Output> {
     return this.#append(createCropOperation(options))
   }
@@ -656,9 +662,7 @@ export class Image<Input, Output extends Uint8Array> {
       throw invalidInput('Use convertPixelFormat for other raw formats')
     if (
       this.#context.outputMode !== 'pixels' ||
-      this.#operations.some(
-        (op) => op.type === 'encode' || op.type === 'keepExif' || op.type === 'keepIcc',
-      )
+      this.#operations.some((op) => op.type === 'encode' || isMetadataOperation(op.type))
     )
       throw unsupportedOperation(
         'Raw output requires a single frame before encoding or metadata preservation',

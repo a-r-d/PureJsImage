@@ -212,7 +212,10 @@ const sequenceHeader = (
     // BT.709 primaries, sRGB transfer and identity imply full-range 4:4:4.
     if (color.matrixCoefficients !== 0) {
       writer.write(color.fullRange ? 1 : 0, 1)
-      if (profile === 2) writer.write(3, 2) // explicit 4:2:0 subsampling
+      if (profile === 2) {
+        writer.write(Number(!color.fullChroma), 1) // subsampling_x
+        if (!color.fullChroma) writer.write(1, 1) // subsampling_y
+      }
       if (!color.fullChroma) writer.write(0, 2) // chroma_sample_position
     }
     writer.write(0, 1)
@@ -930,7 +933,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
     const yHeight = Math.ceil(request.height / 8) * 8
     this.#paddedHeight = yHeight
     const lossy = !options.lossless
-    const monochrome = lossy && request.pixelFormat === 'gray8'
+    const monochrome = lossy && this.#channels === 1
     const yuv444 = lossy && !monochrome && options.chromaSubsampling === '444'
     this.#color = {
       ...(rgb ? rgbColorConfiguration : color),
@@ -954,26 +957,26 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
         parseAv1SequenceHeader(seq),
         concatenate([frame, Uint8Array.of(0)]),
       ).header
-      return new Av1LossyTile(header, options.effort === 2, cdfs, yuv444 && !mono ? 0 : 1)
+      return new Av1LossyTile(header, options.effort === 2, cdfs, yuv444 && !mono ? 0 : 1, depth)
     }
     if (lossy) this.#lossy = createTile(quantizer, monochrome, defaults)
     this.#alphaQuantizer =
       alphaDefaults && options.alpha !== undefined ? quantizerForQuality(options.alpha) : 0
     if (alphaDefaults)
       this.#createAlphaTile = () => createTile(this.#alphaQuantizer, true, alphaDefaults)
+    const Plane = depth > 8 ? Uint16Array : Uint8Array
     if (lossy) {
       const storageRows = Math.min(64, yHeight) + 1
       const uvRows = yuv444 ? storageRows : Math.min(32, chromaHeight) + 1
       this.#lossyBand = {
-        y: new Uint8Array(yStride * storageRows),
-        u: new Uint8Array(chromaStride * uvRows),
-        v: new Uint8Array(chromaStride * uvRows),
+        y: new Plane(yStride * storageRows),
+        u: new Plane(chromaStride * uvRows),
+        v: new Plane(chromaStride * uvRows),
         yStride,
         chromaStride,
       }
       this.#planes = { ...this.#lossyBand, yHeight: storageRows, chromaHeight: uvRows }
     } else {
-      const Plane = depth > 8 ? Uint16Array : Uint8Array
       const storageRows = Math.min(rgb ? 68 : 72, yHeight)
       const uvRows = rgb ? storageRows : storageRows >> 1
       this.#planes = {
@@ -1019,7 +1022,9 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
     }
     for (let localRow = 0; localRow < block.height; localRow += 1) {
       if (this.#maximum > 255) {
-        if (this.#color.fullChroma) this.#appendHighRgb(block.data, localRow * block.stride)
+        if (this.#lossless && this.#color.fullChroma)
+          this.#appendHighRgb(block.data, localRow * block.stride)
+        else if (this.#color.fullChroma) this.#appendHigh444(block.data, localRow * block.stride)
         else this.#appendHighYuv(block.data, localRow * block.stride)
       } else if (this.#lossless && this.#color.fullChroma)
         this.#appendRgb(block.data, localRow * block.stride)
@@ -1173,12 +1178,19 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
 
   #appendHighYuv(source: Uint8Array, offset: number): void {
     const { y, yStride } = this.#planes
-    const start = (this.#receivedRows - this.#bandTop + (this.#bandTop ? 8 : 0)) * yStride
-    const alphaOffset = this.#exactRowOffset()
+    const start =
+      (this.#receivedRows - this.#bandTop + (this.#lossy ? 1 : this.#bandTop ? 8 : 0)) * yStride
+    const alphaOffset = this.#alphaQuantizer ? start : this.#exactRowOffset()
     const bytes = this.#inputBytes
     const low = bytes - 1
     const step = this.#channels === 1 ? 0 : bytes
     const scale = this.#maximum / 65535
+    if (!this.#planes.chromaStride) {
+      for (let x = 0; x < this.#width; x++, offset += bytes)
+        y[start + x] = Math.round(readSample16(source, offset, low) * scale)
+      y.fill(y[start + this.#width - 1] ?? 0, start + this.#width, start + yStride)
+      return
+    }
     const midpoint = (this.#maximum + 1) >> 1
     for (let x = 0; x < this.#width; x++, offset += this.#channels * bytes) {
       let red = readSample16(source, offset, low)
@@ -1212,6 +1224,49 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
       alphaOffset + yStride,
     )
     if ((this.#receivedRows & 1) === 1) this.#flushChromaRow()
+  }
+
+  #appendHigh444(source: Uint8Array, offset: number): void {
+    const { y, u, v, yStride } = this.#planes
+    const start = (this.#receivedRows - this.#bandTop + 1) * yStride
+    const alphaOffset = this.#alphaQuantizer ? start : this.#exactRowOffset()
+    const bytes = this.#inputBytes
+    const low = bytes - 1
+    const scale = this.#maximum / 65535
+    const midpoint = (this.#maximum + 1) >> 1
+    for (let x = 0; x < this.#width; x++, offset += this.#channels * bytes) {
+      let red = readSample16(source, offset, low)
+      let green = readSample16(source, offset + bytes, low)
+      let blue = readSample16(source, offset + 2 * bytes, low)
+      if (this.#channels === 4) {
+        const alpha = readSample16(source, offset + 3 * bytes, low)
+        if (this.#background) {
+          const inverse = (65535 - alpha) * 257
+          red = (red * alpha + this.#background[0] * inverse) / 65535
+          green = (green * alpha + this.#background[1] * inverse) / 65535
+          blue = (blue * alpha + this.#background[2] * inverse) / 65535
+        } else {
+          const sample = Math.round(alpha * scale)
+          if (sample !== this.#maximum) this.#writeAlpha(alphaOffset + x, sample)
+        }
+      }
+      const luma = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+      y[start + x] = Math.round(luma * scale)
+      u[start + x] = Math.min(
+        this.#maximum,
+        Math.round(midpoint + ((blue - luma) * scale) / 1.8556),
+      )
+      v[start + x] = Math.min(this.#maximum, Math.round(midpoint + ((red - luma) * scale) / 1.5748))
+    }
+    const end = start + this.#width
+    y.fill(y[end - 1] ?? 0, end, start + yStride)
+    u.fill(u[end - 1] ?? 0, end, start + yStride)
+    v.fill(v[end - 1] ?? 0, end, start + yStride)
+    this.#alpha?.fill(
+      this.#alpha[alphaOffset + this.#width - 1] ?? this.#maximum,
+      alphaOffset + this.#width,
+      alphaOffset + yStride,
+    )
   }
 
   #appendRow(source: Uint8Array, sourceOffset: number): void {
@@ -1397,8 +1452,9 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
       )
     }
     const stride = this.#planes.yStride
+    const Plane = this.#maximum > 255 ? Uint16Array : Uint8Array
     if (this.#createAlphaTile) {
-      this.#alpha = new Uint8Array(this.#planes.y.length).fill(255)
+      this.#alpha = new Plane(this.#planes.y.length).fill(this.#maximum)
       this.#alphaBand = {
         y: this.#alpha,
         u: new Uint8Array(0),
@@ -1411,7 +1467,6 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
       // buffer when the first nonopaque sample arrives late in the frame.
       for (let top = 0; top < this.#bandTop; top += 64) this.#encodeAlphaBand(top, 64)
     } else {
-      const Plane = this.#maximum > 255 ? Uint16Array : Uint8Array
       this.#alpha = new Plane(stride * Math.min(68, this.#paddedHeight)).fill(this.#maximum)
     }
     return this.#alpha
@@ -1422,7 +1477,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
     if (!band || !this.#alphaTile) return
     this.#alphaTile.encodeBand(band, top, rows)
     band.y.copyWithin(0, rows * band.yStride, (rows + 1) * band.yStride)
-    band.y.fill(255, band.yStride)
+    band.y.fill(this.#maximum, band.yStride)
   }
 
   #flushChromaRow(): void {
@@ -1454,7 +1509,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
 
   #finishLossyBand(planes: Av1EncodeBand, rows: number): void {
     const valid = Math.min(this.#height - this.#bandTop, rows)
-    const pad = (data: Uint8Array, stride: number, count: number, padded: number): void => {
+    const pad = (data: SamplePlane, stride: number, count: number, padded: number): void => {
       for (let row = count + 1; row <= padded; row++)
         data.copyWithin(row * stride, count * stride, (count + 1) * stride)
     }
@@ -1487,7 +1542,7 @@ const createEncoder = async (
   const alphaDefaults =
     q &&
     options.alpha !== undefined &&
-    request.pixelFormat === 'rgba8' &&
+    (request.pixelFormat === 'rgba8' || request.pixelFormat === 'rgba16') &&
     options.background === undefined
       ? await loadEncoderCdfs(quantizerContext(quantizerForQuality(options.alpha)))
       : undefined

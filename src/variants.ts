@@ -32,6 +32,7 @@ import {
   createPngEncodeOperation,
   createResizeOperation,
   createWebpEncodeOperation,
+  isMetadataOperation,
   type JpegEncodeOptions,
   metadataSelection,
   type PipelineOperation,
@@ -592,15 +593,21 @@ const run = async <Input, Output extends Uint8Array>(
   }
   if (
     context.outputMode !== 'pixels' ||
-    operations.some(
-      (op) => op.type !== 'keepExif' && op.type !== 'keepIcc' && op.type !== 'autoOrient',
-    )
+    operations.some((op) => !isMetadataOperation(op.type) && op.type !== 'autoOrient')
   )
-    throw unsupportedOperation('Variants accept still images with autoOrient, keepExif and keepIcc')
+    throw unsupportedOperation(
+      'Variants accept still images with autoOrient, keepExif, keepIcc and keepXmp',
+    )
   const { signal, maxBatchBytes = 64 * 1024 * 1024 } = options
   if (!Number.isSafeInteger(maxBatchBytes) || maxBatchBytes < 1)
     throw invalidInput('Invalid maxBatchBytes')
   const entries = prepare(context, operations, requests)
+  if (
+    operations.some((op) => op.type === 'keepXmp') &&
+    entries.some((entry) => entry.format !== 'avif')
+  ) {
+    throw unsupportedOperation('XMP preservation requires AVIF output for every variant')
+  }
   if (layout) for (const entry of entries) thumbnail(entry.operations)
   const source = bindImageSourceSignal(context.source, signal)
   return withSourceSession(source, async () => {
@@ -609,7 +616,11 @@ const run = async <Input, Output extends Uint8Array>(
     if (!codec.createDecoder)
       throw unsupportedOperation(`${codec.format} decoding is not implemented`)
     const selected = { ...context, source }
-    const { exif, icc } = await readPreserved(selected, operations, signal)
+    const { exif, icc, xmp } = await readPreserved(
+      selected,
+      entries[0]?.operations ?? operations,
+      signal,
+    )
     const orientation = await readOrientation(selected, operations, signal)
     const createDecoder = codec.createDecoder.bind(codec)
     const nativePng =
@@ -697,7 +708,10 @@ const run = async <Input, Output extends Uint8Array>(
       layout.inspectOnly = false
       decoder = await open()
     }
-    const metadata = exif || icc ? { ...(exif && { exif }), ...(icc && { icc }) } : undefined
+    const metadata =
+      exif || icc || xmp
+        ? { ...(exif && { exif }), ...(icc && { icc }), ...(xmp && { xmp }) }
+        : undefined
     for (const [index, pass] of passes.entries()) {
       throwIfAborted(signal)
       if (web && index === nativePasses) decoder = web

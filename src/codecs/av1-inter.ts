@@ -18,6 +18,7 @@ const binary = (p: number) => Uint16Array.of(p, 32768, 0)
 
 // Each 8x8 cell stores an eighth-pixel translation, plus a packed
 // reference index, NEWMV flag, block dimensions and two filter indices.
+// The top two bits record the loop-filter mode type and residual skip.
 export const av1MotionBytesPerCell = 6
 export interface Av1MotionField {
   readonly cells: Uint16Array
@@ -115,11 +116,15 @@ export class Av1InterModes {
   readonly search = new Av1MotionSearch()
   readonly #warp = new Av1WarpEstimator()
   warp: Av1WarpEstimator | undefined
+  overlap: Av1MotionField | undefined
   filterX = 0
   filterY = 0
   readonly #interpolation = interpolationDefaults.map((row) => Uint16Array.of(...row, 32768, 0))
   readonly #isInter = [806, 16662, 20186, 26538].map(binary)
   readonly #yMode = modeDefaults.map((row) => new Uint16Array(row))
+  // Only context zero is reachable until compound blocks are supported.
+  readonly skipMode = binary(32621)
+  readonly #compound = [26828, 24035].map(binary)
   readonly #singleRef = singleRefDefaults.map((row) => row.map(binary))
   readonly #newMv = [24035, 16630, 15339, 8386, 12222, 4676].map(binary)
   readonly #zeroMv = [2175, 1054].map(binary)
@@ -137,6 +142,8 @@ export class Av1InterModes {
       ...this.#interpolation,
       ...this.#isInter,
       ...this.#yMode,
+      this.skipMode,
+      ...this.#compound,
       ...this.#singleRef.flat(),
       ...this.#newMv,
       ...this.#zeroMv,
@@ -189,6 +196,7 @@ export class Av1InterModes {
     height: number,
     aboveWidth: number,
     leftHeight: number,
+    skip: number,
   ): Av1DecodedFrame {
     const inter = header.inter
     const motion = this.#motion
@@ -196,14 +204,19 @@ export class Av1InterModes {
     const max = Math.max(width, height)
     if (!inter || !motion || min < 8 || row & 1 || column & 1)
       throw unsupportedOperation('Unsupported AV1 motion prediction context')
-    if (header.loopFilterLevels.some(Boolean))
-      throw unsupportedOperation('AV1 inter prediction with deblocking is not supported')
     const x = column >> 1,
       y = row >> 1,
       w = width >> 3,
       h = height >> 3
     const above = infoAt(motion, x, y - 1)
     const left = infoAt(motion, x - 1, y)
+    if (inter.referenceSelect) {
+      // All previously decoded blocks have at most one reference. In this
+      // case comp_mode uses only the backward-reference parity contexts.
+      const context = x === 0 && y === 0 ? 1 : Number((above & 7) >= 5) ^ Number((left & 7) >= 5)
+      if (symbol(symbols, this.#compound[context]))
+        throw unsupportedOperation('AV1 compound motion prediction is not supported')
+    }
     const ref = this.#readReference(symbols, above & 7, left & 7)
     const slot = inter.refFrameIdx[ref - 1]
     const reference = slot === undefined ? undefined : references[slot]
@@ -224,6 +237,7 @@ export class Av1InterModes {
     )
       throw unsupportedOperation('AV1 inter-intra blending is not supported')
     this.warp = undefined
+    this.overlap = undefined
     let localWarp = false
     if (inter.isMotionModeSwitchable) {
       let overlap = false
@@ -245,7 +259,7 @@ export class Av1InterModes {
           !inter.forceIntegerMv &&
           this.#warp.collect(motion, x, y, w, h, ref, search.x, search.y, aboveWidth, leftHeight)
         const mode = symbol(symbols, warp ? this.#motionMode[index] : this.#obmc[index])
-        if (mode === 1) throw unsupportedOperation('AV1 overlapped motion is not supported')
+        if (mode === 1) this.overlap = motion
         localWarp = mode === 2
         if (localWarp && this.#warp.estimate()) this.warp = this.#warp
       }
@@ -265,7 +279,9 @@ export class Av1InterModes {
       (Math.log2(w) << 4) |
       (Math.log2(h) << 7) |
       (this.filterY << 10) |
-      (this.filterX << 12)
+      (this.filterX << 12) |
+      (Number(!global) << 14) |
+      (skip << 15)
     for (let r = y; r < y + h; r++) {
       const start = r * motion.stride + x
       const end = start + Math.min(motion.stride - x, w)

@@ -1,3 +1,4 @@
+import type { Av1SampleArray } from './av1-intra.ts'
 import { type Av1FilterPlane, cdefDirection, cdefDirections } from './av1-post-filter.ts'
 
 export const candidatePrimary = [0, 2, 5, 9, 14] as const
@@ -17,21 +18,35 @@ for (let direction = 0; direction < 8; direction++) {
 }
 
 // Four strengths share each neighborhood. Store two weighted contributions per
-// word. All twelve taps sum to less than 512 in either signed ten-bit lane.
-const weightedTaps = (scale: number, uv: boolean, damping: number): Int32Array => {
-  const table = new Int32Array(4 * 256 * 2)
-  for (let tap = 0; tap < 4; tap++) {
+// word. Even at 12 bits the sum in each signed 13-bit lane is bounded
+// by 12 * (14 + 4) * 16 = 3456.
+const weightedTaps = (
+  scale: number,
+  primary: boolean,
+  damping: number,
+  depthShift: number,
+  radius: number,
+): Int32Array => {
+  const table = new Int32Array(2 * radius * 4)
+  for (let tap = 0; tap < 2; tap++) {
     for (let c = 0; c < 4; c++) {
-      const primary = candidatePrimary[c + 1] ?? 0
-      const strength = uv ? primary : (primary * scale + 8) >> 4
-      const threshold = tap < 2 ? strength : (candidateSecondary[c + 1] ?? 0)
+      const base = ((primary ? candidatePrimary : candidateSecondary)[c + 1] ?? 0) << depthShift
+      const threshold = (base * scale + 8) >> 4
       if (threshold === 0) continue
       const shift = Math.max(0, damping - (31 - Math.clz32(threshold)))
-      const weight = tap < 2 ? (strength & 1 ? 3 : tap === 0 ? 4 : 2) : tap === 2 ? 2 : 1
-      const factor = weight * (c & 1 ? 1024 : 1)
+      const weight = primary
+        ? (threshold >> depthShift) & 1
+          ? 3
+          : tap === 0
+            ? 4
+            : 2
+        : tap === 0
+          ? 2
+          : 1
+      const factor = weight * (c & 1 ? 8192 : 1)
+      const midpoint = (tap * 2 + 1) * radius * 2 + (c >> 1)
       for (let d = 1; d < threshold << shift; d++) {
         const value = factor * Math.min(d, threshold - (d >> shift))
-        const midpoint = (tap * 256 + 128) * 2 + (c >> 1)
         const plus = midpoint + d * 2,
           minus = midpoint - d * 2
         table[plus] = (table[plus] ?? 0) + value
@@ -45,19 +60,22 @@ const weightedTaps = (scale: number, uv: boolean, damping: number): Int32Array =
 /** Scores four filter strengths against the same deblocked neighborhood. Only
  * visible error is needed, so the encoder need not materialize filtered planes. */
 export class Av1CdefScores {
-  readonly #tables: (Int32Array | undefined)[] = []
+  readonly #primary: (Int32Array | undefined)[] = []
+  readonly #secondary: (Int32Array | undefined)[] = []
   readonly #damping: number
+  readonly #depthShift: number
   readonly #partial = new Int32Array(120)
   readonly #costs = new Float64Array(8)
   readonly #sums = new Int32Array(4)
 
-  constructor(damping: number) {
-    this.#damping = damping
+  constructor(damping: number, bitDepth: 8 | 10 | 12 = 8) {
+    this.#depthShift = bitDepth - 8
+    this.#damping = damping + this.#depthShift
   }
 
   accumulate(
     planes: readonly [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane],
-    source: readonly Uint8Array[],
+    source: readonly Av1SampleArray[],
     width: number,
     height: number,
     lumaScores: Float64Array,
@@ -67,7 +85,14 @@ export class Av1CdefScores {
   ): void {
     for (let y = 0; y < height; y += 8)
       for (let x = 0; x < width; x += 8) {
-        const [direction, variance] = cdefDirection(planes[0], x, y, this.#partial, this.#costs, 0)
+        const [direction, variance] = cdefDirection(
+          planes[0],
+          x,
+          y,
+          this.#partial,
+          this.#costs,
+          this.#depthShift,
+        )
         const scaled = Math.floor(variance / 64)
         const scale = variance > 0 ? 4 + (scaled ? Math.min(31 - Math.clz32(scaled), 12) : 0) : 0
         for (let plane = 0; plane < 3; plane++) {
@@ -77,10 +102,21 @@ export class Av1CdefScores {
           const uv = plane === 0 ? 0 : 1
           const scores = uv ? chromaScores : lumaScores
           const key = uv ? 17 : scale
-          let lut = this.#tables[key]
-          if (!lut) {
-            lut = weightedTaps(scale, uv !== 0, this.#damping - uv)
-            this.#tables[key] = lut
+          // The constraint vanishes at threshold << shift. This is less
+          // than twice 2^damping unless the shift is clamped to zero.
+          const damping = this.#damping - uv
+          const radius = 1 << Math.max(4 + this.#depthShift, damping + 1)
+          let primary = this.#primary[key]
+          if (!primary) {
+            primary = weightedTaps(uv ? 16 : scale, true, damping, this.#depthShift, radius)
+            this.#primary[key] = primary
+          }
+          // Only primary luma taps depend on variance. All variance
+          // levels share a single secondary table for each plane type.
+          let secondary = this.#secondary[uv]
+          if (!secondary) {
+            secondary = weightedTaps(16, false, damping, this.#depthShift, radius)
+            this.#secondary[uv] = secondary
           }
           const shift = uv ? chromaShift : 0
           const left = x >> shift,
@@ -106,19 +142,18 @@ export class Av1CdefScores {
                 minimum = Math.min(minimum, sample)
                 maximum = Math.max(maximum, sample)
                 const difference = sample - center
-                // At the largest allowed damping all constraints vanish by 128.
-                if (difference <= -128 || difference >= 128) continue
-                const kind = t < 4 ? t >> 1 : 2 + ((t >> 1) & 1)
-                const p = (kind * 256 + 128 + difference) * 2
+                if (difference <= -radius || difference >= radius) continue
+                const lut = t < 4 ? primary : secondary
+                const p = (((t & 2) + 1) * radius + difference) * 2
                 pair01 += lut[p] ?? 0
                 pair23 += lut[p + 1] ?? 0
               }
-              const first = (pair01 << 22) >> 22,
-                third = (pair23 << 22) >> 22
+              const first = (pair01 << 19) >> 19,
+                third = (pair23 << 19) >> 19
               this.#sums[0] = first
-              this.#sums[1] = (pair01 - first) >> 10
+              this.#sums[1] = (pair01 - first) >> 13
               this.#sums[2] = third
-              this.#sums[3] = (pair23 - third) >> 10
+              this.#sums[3] = (pair23 - third) >> 13
               for (let c = 0; c < 4; c++) {
                 const sum = this.#sums[c] ?? 0
                 const filtered = Math.min(

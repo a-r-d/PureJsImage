@@ -1,4 +1,6 @@
 import { invalidInput } from '../errors.ts'
+import type { Av1MotionField } from './av1-inter.ts'
+import type { Av1AnimationReference } from './av1-intra.ts'
 import type { Av1FilterPlane } from './av1-post-filter.ts'
 
 // AV1 "Block inter prediction process", Subpel_Filters[6][16][8].
@@ -100,6 +102,7 @@ export const predictAv1InterPlane = (
   filterX: number,
   filterY: number,
   bitDepth: number,
+  local = false,
 ): void => {
   validateBlock(dest, reference, stride, width, height, x, y, w, h)
   // Motion is measured in eighths of a luma sample. The low four
@@ -110,14 +113,16 @@ export const predictAv1InterPlane = (
   const top = y + (dy >> 4)
   const phaseX = dx & 15
   const phaseY = dy & 15
-  const columns = Math.min(w, dest.width - x)
-  const rows = Math.min(h, dest.height - y)
+  const outX = local ? 0 : x
+  const outY = local ? 0 : y
+  const columns = Math.min(w, dest.width - outX)
+  const rows = Math.min(h, dest.height - outY)
   const lastX = width - 1
   const lastY = height - 1
   if (!phaseX && !phaseY) {
     for (let row = 0; row < rows; row++) {
       const src = Math.max(0, Math.min(lastY, top + row)) * stride
-      const out = (y + row) * dest.stride + x
+      const out = (outY + row) * dest.stride + outX
       for (let col = 0; col < columns; col++) {
         dest.data[out + col] = reference[src + Math.max(0, Math.min(lastX, left + col))] ?? 0
       }
@@ -151,7 +156,7 @@ export const predictAv1InterPlane = (
     }
     const row = line - (yEnd - 1)
     if (row < 0) continue
-    const out = (y + row) * dest.stride + x
+    const out = (outY + row) * dest.stride + outX
     for (let col = 0; col < columns; col++) {
       let sum = biasY
       for (let tap = yFirst; tap < yEnd; tap++) {
@@ -314,6 +319,105 @@ export const predictAv1WarpPlane = (
             sum += sample * (warpedFilters[phase * 8 + tap] ?? 0)
           }
           dest.data[out + col] = Math.max(0, Math.min(maximum, sum >> roundY))
+        }
+      }
+    }
+  }
+}
+
+// AV1 7.11.3.9. Each neighbor contributes at most a 64x32 or 32x64
+// strip. The two passes share the same synchronous prediction scratch.
+const overlapData = new Uint16Array(64 * 32)
+const overlapTop = { data: overlapData, width: 64, height: 32, stride: 64 }
+const overlapLeft = { data: overlapData, width: 32, height: 64, stride: 32 }
+const overlapMasks = [
+  Uint8Array.of(45, 64),
+  Uint8Array.of(39, 50, 59, 64),
+  Uint8Array.of(36, 42, 48, 53, 57, 61, 64, 64),
+  Uint8Array.of(34, 37, 40, 43, 46, 49, 52, 54, 56, 58, 60, 61, 64, 64, 64, 64),
+  Uint8Array.from([
+    33, 35, 36, 38, 40, 41, 43, 44, 45, 47, 48, 50, 51, 52, 53, 55, 56, 57, 58, 59, 60, 60, 61, 62,
+    64, 64, 64, 64, 64, 64, 64, 64,
+  ]),
+]
+
+export const blendAv1Overlap = (
+  dest: Av1FilterPlane,
+  plane: number,
+  motion: Av1MotionField,
+  slots: readonly number[],
+  references: readonly (Av1AnimationReference | undefined)[],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  shiftX: number,
+  shiftY: number,
+  bitDepth: number,
+): void => {
+  const cx = (x << shiftX) >> 3
+  const cy = (y << shiftY) >> 3
+  for (let pass = 0; pass < 2; pass++) {
+    const above = pass === 0
+    // The three plane sizes below BLOCK_8X8 (4x4, 4x8, 8x4)
+    // only blend from the left.
+    if (above ? cy === 0 || w * h < 64 : cx === 0) continue
+    const scratch = above ? overlapTop : overlapLeft
+    const length = above ? w << shiftX : h << shiftY
+    const limit = Math.min(4, Math.log2(length) - 2)
+    const depth = above ? Math.min(h >> 1, 32 >> shiftY) : Math.min(w >> 1, 32 >> shiftX)
+    const mask = overlapMasks[Math.log2(depth) - 1]
+    if (!mask) throw invalidInput('Invalid AV1 overlap depth')
+    let count = 0
+    let offset = 0
+    while (count < limit && offset < length) {
+      const col = cx + (above ? offset >> 3 : -1)
+      const row = cy + (above ? -1 : offset >> 3)
+      const index = row * motion.stride + col
+      if (col >= motion.stride || index >= motion.cells.length) break
+      const info = motion.cells[index] ?? 0
+      const ref = info & 7
+      const step = Math.min(64, 8 << ((info >> (above ? 4 : 7)) & 7))
+      const px = x + (above ? offset >> shiftX : 0)
+      const py = y + (above ? 0 : offset >> shiftY)
+      offset += step
+      if (!ref) continue
+      count++
+      const slot = slots[ref - 1]
+      const frame = slot === undefined ? undefined : references[slot]?.decoded
+      if (!frame) throw invalidInput('Missing AV1 overlap reference')
+      const width = above ? Math.min(w, step >> shiftX) : depth
+      const height = above ? depth : Math.min(h, step >> shiftY)
+      predictAv1InterPlane(
+        scratch,
+        plane === 0 ? frame.y : plane === 1 ? frame.u : frame.v,
+        plane ? frame.chromaStride : frame.yStride,
+        plane ? frame.chromaWidth : frame.width,
+        plane ? frame.chromaHeight : frame.height,
+        px,
+        py,
+        width,
+        height,
+        motion.x[index] ?? 0,
+        motion.y[index] ?? 0,
+        shiftX,
+        shiftY,
+        (info >> 12) & 3,
+        (info >> 10) & 3,
+        bitDepth,
+        true,
+      )
+      const rows = Math.min(height, dest.height - py),
+        columns = Math.min(width, dest.width - px)
+      for (let r = 0; r < rows; r++) {
+        const out = (py + r) * dest.stride + px
+        for (let c = 0; c < columns; c++) {
+          const weight = mask[above ? r : c] ?? 64
+          dest.data[out + c] =
+            (weight * (dest.data[out + c] ?? 0) +
+              (64 - weight) * (overlapData[r * scratch.stride + c] ?? 0) +
+              32) >>
+            6
         }
       }
     }

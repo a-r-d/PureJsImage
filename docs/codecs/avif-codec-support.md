@@ -298,10 +298,18 @@ byte. The full-size tolerance remains zero.
 - [x] Use `animated: true` to iterate color and alpha frames and transcode to
   AVIF, APNG, GIF or WebP. Use `frameRange` to select a contiguous range and
   `delayMs` to override delays. Each track starts at its own preceding sync point.
-- [x] Decode shown single-tile inter frames with intra blocks and supported
-  single-reference prediction. Motion blocks must be at least 8x8 with
-  deblocking disabled. Supported modes include new, nearest and near vectors,
-  integer and fractional translation, switchable interpolation and local warp.
+- [x] Decode single-tile inter frames with intra blocks and supported
+  single-reference prediction. Motion blocks must be at least 8x8.
+  Supported modes include new, nearest and near vectors, integer and
+  fractional translation, switchable interpolation, local warp, overlapped
+  motion compensation and deblocking.
+- [x] Decode up to eight hidden reference pictures per sample on each
+  track before a displayed frame. Count each hidden color or alpha picture
+  toward `maxAnimationPixels`. Keep up to eight reference slots per track.
+- [x] Check frame IDs and reference order hints on supported hidden, repeated
+  and dependent pictures. Reject stale references.
+- [ ] Sequence changes between sync samples, super-resolution and film grain
+  on inter frames
 - [x] Match pinned dav1d and libaom motion samples, including direct seeks.
   Check encoded frame pixels, durations and repetition in Chromium WebCodecs.
 - [x] Display a previously decoded showable frame with `show_existing_frame`
@@ -312,9 +320,9 @@ byte. The full-size tolerance remains zero.
   play count from 0 (forever) to 65535. Omit it to use the source play count.
   Zero delays become 1 ms. Other delays must fit a 32-bit media timescale
   and duration. The writer uses 32-bit sample offsets.
-- [ ] Compound or scaled references, nonidentity global motion, overlapped
-  prediction, inter-intra blending, deblocked motion blocks, hidden pictures,
-  multi-tile inter frames, partial repeats and canvas composition
+- [ ] Compound prediction and compound skip blocks, scaled references,
+  nonidentity global motion, inter-intra blending, motion blocks smaller
+  than 8x8, multi-tile inter frames, partial repeats and canvas composition
 
 ## Encode
 
@@ -342,21 +350,25 @@ byte. The full-size tolerance remains zero.
 
 ### Encoder compatibility improvements
 
-- [x] Lossless 8-bit monochrome alpha auxiliary with an `auxl` reference and alpha URN
+- [x] Lossless monochrome alpha auxiliary with an `auxl` reference and alpha URN
 - [x] Independent lossy alpha quality from 1 to 100 with bounded 64-row encoding
 - [x] Lossless AV1 coding of the converted 4:2:0 planes with `lossless: true`
 - [x] Use `avif({ lossless: 'rgb' })` for exact 8-bit RGB and alpha, including
   colors under transparent pixels. This mode stores full-range 4:4:4 with
   the identity matrix. Omit background, quality, effort and alpha options.
-- [x] Use `avif({ chromaSubsampling: '444' })` for lossy 8-bit High Profile
+- [x] Use `avif({ chromaSubsampling: '444' })` for full-resolution lossy
   YUV 4:4:4. Lossy color defaults to `'420'`. Grayscale stays monochrome.
 - [ ] YUV 4:2:2 output
 - [x] Use `image.avif({ bitDepth: 12, lossless: 'rgb' })` for 12-bit RGB and alpha.
   Use `bitDepth: 10` for 10-bit output. Both depths also accept `lossless: true`
   for exact coding of the converted YUV 4:2:0 planes. Subsampling can change RGB.
   Gray, RGB and RGBA samples scale from their full 8-bit or 16-bit range.
-  Omit quality, effort and alpha. The default depth is 8.
-- [ ] High-depth lossy encoding
+  In these high-depth lossless modes, omit quality, effort and alpha.
+- [x] Use `image.avif({ bitDepth: 10, quality: 85 })` for lossy 10-bit output.
+  Choose 12 for 12-bit output. The default is 8. At all three depths, the
+  encoder supports monochrome, 4:2:0 and 4:4:4, both effort levels and
+  separate lossy alpha quality. By default, alpha is exact at the chosen depth.
+  Animated output scales the 8-bit playback samples to that depth.
 - [ ] Wide-gamut and HDR color signaling
 - [x] Rate-distortion selection of 4x4 to 32x32 square partitions and transforms
 - [x] DC, directional, smooth, Paeth and chroma-from-luma predictors
@@ -376,7 +388,12 @@ byte. The full-size tolerance remains zero.
 - [x] Request `xmp: true` from `avifCodec.preservedMetadata()` and pass the
   returned `metadata.xmp` to the codec encoder to copy one uncompressed XMP
   packet up to 16 MiB. Ordinary pipeline output strips XMP.
-- [ ] Pipeline XMP preservation and in-place XMP editing
+- [x] Use `image.keepXmp().avif()` or `image.keepXmp().jpegxl()` to copy a
+  nonempty, NUL-free UTF-8 XMP packet from a still AVIF, JPEG XL or explicitly
+  enabled HEIF image. This copies the packet unchanged, including private data.
+  The limit is 16 MiB. Orientation changes with a packet are unsupported.
+- [x] Keep XMP across a batch of AVIF resize variants.
+- [ ] In-place XMP editing
 - [x] Encode a sequence of independent key frames from an animated pipeline.
   Keep the first sample as the still preview and align the alpha track with color.
 - [ ] Inter-frame encoding and animated grids
@@ -392,14 +409,16 @@ byte. The full-size tolerance remains zero.
   HDR tone mapping keep their 8-bit display output.
 - [x] Configurable input-size, dimension, pixel-count, frame-count, and decoded
   byte limits are applied before public pixel decode
-- [x] Retain full native planes for filtered high-depth images and unsupported
-  row combinations, including film grain, filtered super-resolution, intra block
+- [x] Retain full native planes when row decoding cannot handle a filter
+  combination, including film grain, filtered super-resolution, intra block
   copy and motion prediction. A rotated alpha plane can also require full storage.
 - [x] RGBA conversion emits requested regions in ordered 32-row blocks without
   retaining a source-sized RGBA bitmap
-- [x] Crop ordinary opaque and alpha grids by decoding only intersecting cells.
-  The reference decoder retains one contributing tile row and writes directly
-  into the output band. It still inspects all cells and budgets a full tile row.
+- [x] Check dimensions and byte ranges for every cell in an ordinary still grid.
+  Read and decode only the cells intersecting a crop, including paired alpha.
+  The reference decoder budgets one contributing row and writes directly
+  into the output band. Use full bitstream inspection to check unused AV1
+  payloads. Gain maps and the grid accelerator still read all coded items.
 - [x] Loop restoration writes through three delayed 4-row luma bands rather
   than allocating another padded full-frame YUV output
 - [x] CDEF reads the deblocked planes directly and delays one 8-row luma
@@ -419,12 +438,12 @@ byte. The full-size tolerance remains zero.
 - [x] AVIF track sample counts are rejected against maxFrames before allocating
   duration, offset, size, description-index, or sync-sample arrays
 - [x] Bound prediction and coefficient contexts to two superblock rows and
-  keep palette entries only at adjacent edges. Eligible filtered 8-bit stills
-  use rolling windows across tile columns, including matching 8-bit alpha.
-  Images must be at least four superblocks tall. Use the windows if they save
-  at least 1 MiB or bring the estimate within the codec limit.
+  keep palette entries only at adjacent edges. Eligible filtered 8-bit, 10-bit
+  and 12-bit stills use rolling windows across tile columns, including aligned
+  alpha. Images must be taller than two superblocks. Use the windows if they
+  save at least 1 MiB or bring the estimate within the codec limit.
 - [x] Count grid reconstruction scratch once for the active cell. Keep native
-  planes for the current row of cells and the compressed item payloads.
+  planes and compressed payloads for the selected cells in the active row.
 - [x] Write each encoded animation sample or grid cell before moving to the next.
   Keep sample or item tables and one encoder per active grid column.
 - [x] Reuse released RGBA output bands without modifying unreleased blocks
@@ -645,8 +664,8 @@ byte. The full-size tolerance remains zero.
   dav1d and libaom native YUV output
 - [x] Measure checksum-pinned filtered 10-bit and 12-bit YUV 4:2:0 full-size
   decode and downscale workflows in isolated cold processes
-- [ ] Move filtered high-depth reconstruction and post-filtering from the explicit
-  padded full-frame native-YUV fallback to the bounded-row architecture
+- [x] Filter supported 10-bit and 12-bit stills in bounded rows. Compare
+  native planes with dav1d and libaom and check crops against full decode.
 - [x] Survey 237 AVIF files spanning 137 conformance/edge/invalid cases and a
   100-file GB82 matrix encoded by Sharp/libvips and FFmpeg/libaom; complete
   all 100 common-photo inputs and 103 conformance inputs

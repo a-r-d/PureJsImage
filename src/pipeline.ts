@@ -212,7 +212,7 @@ export interface AvifEncodeOptions {
   tileSize?: number
   /** Total animation plays, from 0 (forever) to 65535. Defaults to the source play count. */
   loop?: number
-  /** Defaults to 8. At 10 or 12 bits, choose a lossless mode. The encoder scales 8-bit or 16-bit samples to the requested depth. */
+  /** Defaults to 8. The encoder scales 8-bit or 16-bit samples to the requested depth. */
   bitDepth?: 8 | 10 | 12
   /** Lossy color defaults to 4:2:0. Use 4:4:4 to keep full chroma resolution. Grayscale stays monochrome. */
   chromaSubsampling?: '420' | '444'
@@ -470,11 +470,15 @@ export function warpSize(warp: ImageWarp, width: number, height: number) {
   }
 }
 
+export const isMetadataOperation = (type: PipelineOperation['type']) =>
+  type === 'keepExif' || type === 'keepIcc' || type === 'keepXmp'
+
 export type PipelineOperation =
   | { readonly type: 'warp'; readonly warp: ImageWarp }
   | { readonly type: 'autoOrient' }
   | { readonly type: 'keepExif'; readonly select?: ExifSelector }
   | { readonly type: 'keepIcc' }
+  | { readonly type: 'keepXmp' }
   | { readonly type: 'flip' }
   | { readonly type: 'flop' }
   | { readonly type: 'rotate'; readonly degrees: number; readonly options: Readonly<RotateOptions> }
@@ -886,7 +890,7 @@ export const validateAvifLossless = ({
   effort,
   background,
 }: AvifEncodeOptions): void => {
-  optionalChoice('AVIF bitDepth', bitDepth, lossless ? [8, 10, 12] : [8])
+  optionalChoice('AVIF bitDepth', bitDepth, [8, 10, 12])
   const rgb = lossless === 'rgb'
   optionalChoice(
     'AVIF chromaSubsampling',
@@ -895,7 +899,7 @@ export const validateAvifLossless = ({
   )
   if (
     (rgb && background !== undefined) ||
-    ((rgb || (bitDepth ?? 8) > 8) && (quality ?? alpha ?? effort) !== undefined)
+    ((rgb || (lossless && (bitDepth ?? 8) > 8)) && (quality ?? alpha ?? effort) !== undefined)
   )
     throw invalidInput('Pixel-lossless AVIF excludes RGB backgrounds, quality, effort and alpha')
 }

@@ -1,5 +1,6 @@
 import { invalidInput } from '../errors.ts'
 import type { Av1FrameHeader } from './av1-frame.ts'
+import type { Av1MotionField } from './av1-inter.ts'
 
 export interface Av1FilterPlane {
   readonly data: Uint8Array | Uint16Array
@@ -23,6 +24,7 @@ export interface Av1RestorationPlaneState {
 
 export interface Av1PostFilterState {
   verticalDeblockComplete?: boolean
+  readonly motion?: Av1MotionField
   readonly bitDepth: 8 | 10 | 12
   readonly cdefColumns: number
   readonly contextMiColumns: number
@@ -116,6 +118,9 @@ export const av1HasLoopFilter = (header: Av1FrameHeader): boolean => {
   // AV1 decode frame wrapup tests both luma base levels before applying
   // any reference, mode or segment deltas.
   if (!header.loopFilterLevels[0] && !header.loopFilterLevels[1]) return false
+  // In an inter picture the effective level depends on both the reference
+  // and prediction mode. Those are only known after tile reconstruction.
+  if (header.inter) return true
   const segments = header.segmentation.enabled ? 8 : 1
   for (let index = 0; index < 4; index += 1) {
     if (index >= 2 && !header.loopFilterLevels[index]) continue
@@ -143,6 +148,53 @@ const segmentLoopFilterLevels = (
     }
   }
   return levels
+}
+
+// AV1 7.14. No segmentation or delta LF is permitted on this inter
+// path. One table per direction/plane covers the 8 references and
+// two prediction mode types. Intra blocks use reference and mode 0.
+const interLoopFilterLevels = (header: Av1FrameHeader): Uint8Array => {
+  const levels = new Uint8Array(4 * 16)
+  for (let i = 0; i < 4; i++) {
+    const base = header.loopFilterLevels[i] ?? 0
+    for (let index = 0; index < 16; index++) {
+      const ref = index & 7
+      const delta =
+        (header.loopFilterRefDeltas[ref] ?? 0) +
+        (ref ? (header.loopFilterModeDeltas[index >> 3] ?? 0) : 0)
+      levels[i * 16 + index] = header.loopFilterDeltaEnabled
+        ? clip(0, 63, base + (delta << (base >> 5)))
+        : base
+    }
+  }
+  return levels
+}
+
+const interEdgeLevel = (
+  motion: Av1MotionField,
+  levels: Uint8Array,
+  levelIndex: number,
+  row: number,
+  column: number,
+  pass: number,
+  stepX: number,
+  stepY: number,
+): number => {
+  const info = motion.cells[(row >> 1) * motion.stride + (column >> 1)] ?? 0
+  if (info & 0x8000) {
+    // A skipped inter block filters at prediction boundaries only.
+    const extent = 8 << ((info >> (pass === 0 ? 4 : 7)) & 7)
+    const pos = pass === 0 ? column : row
+    if ((pos * 4) % extent >= 4 * (pass === 0 ? stepX : stepY)) return 0
+  }
+  const offset = levelIndex * 16
+  const level = levels[offset + (info & 7) + ((info >> 11) & 8)] ?? 0
+  if (level !== 0) return level
+  // When the current side has level zero, consult the opposite side.
+  const prevRow = pass === 0 ? row : row - stepY
+  const prevColumn = pass === 0 ? column - stepX : column
+  const prev = motion.cells[(prevRow >> 1) * motion.stride + (prevColumn >> 1)] ?? 0
+  return levels[offset + (prev & 7) + ((prev >> 11) & 8)] ?? 0
 }
 
 const skipAt = (state: Av1PostFilterState, row: number, column: number): number => {
@@ -308,7 +360,9 @@ export const applyAv1LoopFilter = (
   if (!av1HasLoopFilter(header)) return
   const depthShift = state.bitDepth - 8
   const wideScratch = new Int16Array(12)
-  const filterLevels = segmentLoopFilterLevels(header)
+  const motion = state.motion
+  const filterLevels = motion ? undefined : segmentLoopFilterLevels(header)
+  const interLevels = motion ? interLoopFilterLevels(header) : undefined
   for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
     if (planeIndex > 0 && (header.loopFilterLevels[planeIndex + 1] ?? 0) === 0) continue
     const plane = planes[planeIndex]
@@ -347,7 +401,10 @@ export const applyAv1LoopFilter = (
           if (!current || (pass === 0 ? x : y) % current !== 0) continue
           if (!otherExtents[idx]) continue
           const levelIndex = planeIndex === 0 ? pass : planeIndex + 1
-          const level = filterLevels[levelIndex]?.[segmentAt(state, row, column)] ?? 0
+          const level =
+            motion && interLevels
+              ? interEdgeLevel(motion, interLevels, levelIndex, row, column, pass, stepX, stepY)
+              : (filterLevels?.[levelIndex]?.[segmentAt(state, row, column)] ?? 0)
           if (level === 0) continue
           const sharpnessShift =
             header.loopFilterSharpness > 4 ? 2 : header.loopFilterSharpness > 0 ? 1 : 0

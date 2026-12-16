@@ -25,13 +25,14 @@ import {
   partitionRateWeight,
 } from './av1-encode-transform.ts'
 import type { Av1FrameHeader } from './av1-frame.ts'
+import type { Av1SampleArray } from './av1-intra.ts'
 import { av1AcQuantizers } from './av1-quant.ts'
 import { inverseTransform } from './av1-transform.ts'
 
 export interface Av1EncodeBand {
-  readonly y: Uint8Array
-  readonly u: Uint8Array
-  readonly v: Uint8Array
+  readonly y: Av1SampleArray
+  readonly u: Av1SampleArray
+  readonly v: Av1SampleArray
   readonly yStride: number
   readonly chromaStride: number
 }
@@ -46,7 +47,7 @@ const boundary = (width: number) => ({
   left: new Uint8Array(16),
 })
 
-const uniformPlane = (data: Uint8Array, stride: number, rows: number): boolean => {
+const uniformPlane = (data: Av1SampleArray, stride: number, rows: number): boolean => {
   const color = data[stride]
   const end = stride * (1 + rows)
   for (let i = stride + 1; i < end; i++) if (data[i] !== color) return false
@@ -60,6 +61,9 @@ export class Av1LossyTile {
   readonly #transform: Av1ForwardTransform
   readonly filters: Av1FilterSearch
   readonly #search: Av1PartitionSearch
+  readonly #bitDepth: 8 | 10 | 12
+  readonly #maximum: number
+  readonly #sampleScale: number
   readonly #highEffort: boolean
   readonly #header: Av1FrameHeader
   readonly #partition = Array.from(partitionDefaults.values(), (contexts) => contexts.map(makeCdf))
@@ -101,24 +105,32 @@ export class Av1LossyTile {
     highEffort: boolean,
     defaults: EncoderCdfs,
     chromaShift: 0 | 1,
+    bitDepth: 8 | 10 | 12 = 8,
   ) {
+    this.#bitDepth = bitDepth
+    this.#maximum = (1 << bitDepth) - 1
+    // The mode score uses absolute sample differences. Scale its bit penalty
+    // and the activity threshold by the same factor as the source samples.
+    this.#sampleScale = 1 << (bitDepth - 8)
     this.#chromaShift = chromaShift
     const maxUvSamples = chromaShift ? 256 : 1024
+    // Chroma-from-luma uses three fractional bits. Even a 12-bit maximum
+    // becomes 32760 before subtracting the block mean.
     this.#lumaAc = new Int16Array(maxUvSamples)
     this.#predictions = [
-      new Av1Prediction(0),
-      new Av1Prediction(maxUvSamples),
-      new Av1Prediction(maxUvSamples),
+      new Av1Prediction(0, bitDepth),
+      new Av1Prediction(maxUvSamples, bitDepth),
+      new Av1Prediction(maxUvSamples, bitDepth),
     ]
     this.#highEffort = highEffort
     this.#header = header
-    this.filters = new Av1FilterSearch(header, chromaShift)
+    this.filters = new Av1FilterSearch(header, chromaShift, bitDepth)
     const q = header.baseQuantizer
     this.#quantizer = q
     const qContext = quantizerContext(q)
     this.#coefficients = new Av1CoefficientEncoder(this.#symbols, defaults)
-    this.#transform = new Av1ForwardTransform(q, chromaShift)
-    this.#search = new Av1PartitionSearch(this.#transform)
+    this.#transform = new Av1ForwardTransform(q, chromaShift, bitDepth)
+    this.#search = new Av1PartitionSearch(this.#transform, bitDepth)
     this.#zero = zeroDefaults.map((sizes) =>
       sizes[qContext].map((v) => Uint16Array.of(v, 32768, 0)),
     )
@@ -133,13 +145,14 @@ export class Av1LossyTile {
   }
 
   encodeBand(band: Av1EncodeBand, top: number, rows: number): void {
-    if (top === 0 && screenContentBand(band.y, band.yStride, rows)) {
+    if (top === 0 && screenContentBand(band.y, band.yStride, rows, -1, this.#bitDepth)) {
+      const quantizers = av1AcQuantizers[this.#bitDepth === 8 ? 0 : this.#bitDepth === 10 ? 1 : 2]
       this.#palette = new Av1EncodePalette(
         band.yStride,
-        av1AcQuantizers[0][this.#header.baseQuantizer] ?? 4,
-        av1AcQuantizers[0][
-          this.#header.baseQuantizer + chromaQuantizerDelta(this.#header.baseQuantizer)
-        ] ?? 4,
+        quantizers[this.#header.baseQuantizer] ?? 4,
+        quantizers[this.#header.baseQuantizer + chromaQuantizerDelta(this.#header.baseQuantizer)] ??
+          4,
+        this.#bitDepth,
       )
       this.#search.palette = this.#palette
       this.filters.screenContent = true
@@ -155,7 +168,7 @@ export class Av1LossyTile {
       )
         this.#marginLuma = band.y[band.yStride] ?? 0
     } else if (this.#marginLuma >= 0) {
-      const screen = screenContentBand(band.y, band.yStride, rows, this.#marginLuma)
+      const screen = screenContentBand(band.y, band.yStride, rows, this.#marginLuma, this.#bitDepth)
       if (screen !== undefined) {
         this.#marginLuma = -1
         if (!screen && this.#palette) {
@@ -212,7 +225,7 @@ export class Av1LossyTile {
               sum += value
               squares += value * value
             }
-          activity += Math.log1p(Math.sqrt(16 * squares - sum * sum) / 16)
+          activity += Math.log1p(Math.sqrt(16 * squares - sum * sum) / (16 * this.#sampleScale))
           count++
         }
       activities[left >> 6] = activity / count
@@ -299,7 +312,7 @@ export class Av1LossyTile {
     const yCdf =
       this.#yMode[(intraModeContexts[aboveMode] ?? 0) * 5 + (intraModeContexts[leftMode] ?? 0)]
     if (!yCdf) throw invalidInput('Missing AV1 luma mode context')
-    const rateWeight = this.#quantizer * 0.4
+    const rateWeight = this.#quantizer * 0.4 * this.#sampleScale
     const palette = this.#search.palette
     if (palette) {
       palette.y.count = 0
@@ -462,7 +475,7 @@ export class Av1LossyTile {
   }
 
   #subsampleLuma(
-    pixels: Uint8Array,
+    pixels: Av1SampleArray,
     stride: number,
     x: number,
     y: number,
@@ -526,7 +539,7 @@ export class Av1LossyTile {
 
   #scorePlane(
     plane: 0 | 1 | 2,
-    pixels: Uint8Array,
+    pixels: Av1SampleArray,
     stride: number,
     top: number,
     x: number,
@@ -544,7 +557,7 @@ export class Av1LossyTile {
 
   #transformCost(
     plane: 0 | 1 | 2,
-    pixels: Uint8Array,
+    pixels: Av1SampleArray,
     stride: number,
     offset: number,
     size: Av1SquareSize,
@@ -569,7 +582,7 @@ export class Av1LossyTile {
 
   #preparePlane(
     plane: 0 | 1 | 2,
-    pixels: Uint8Array,
+    pixels: Av1SampleArray,
     stride: number,
     x: number,
     y: number,
@@ -611,7 +624,7 @@ export class Av1LossyTile {
           plane,
           this.#header,
           this.#quantizer,
-          8,
+          this.#bitDepth,
           activeRows,
         )
       : undefined
@@ -632,7 +645,7 @@ export class Av1LossyTile {
         plane,
         this.#header,
         this.#quantizer,
-        8,
+        this.#bitDepth,
         activeRows,
       )
     }
@@ -641,7 +654,10 @@ export class Av1LossyTile {
       for (let col = 0; col < size; col++) {
         pixels[offset + row * stride + col] = Math.max(
           0,
-          Math.min(255, (pred[row * size + col] ?? 0) + (residual?.[row * size + col] ?? 0)),
+          Math.min(
+            this.#maximum,
+            (pred[row * size + col] ?? 0) + (residual?.[row * size + col] ?? 0),
+          ),
         )
       }
     }

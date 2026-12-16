@@ -94,13 +94,20 @@ export class Av1ForwardTransform {
   readonly #intermediate = new Float64Array(1024)
   #dcScale = 0
   #acScale = 0
+  readonly #dc: Uint16Array
+  readonly #ac: Uint16Array
   readonly #chromaDelta: number
   readonly #scales: Float64Array[][]
   readonly #identity = new Int32Array(256)
   cost = 0
   readonly coefficients = new Int32Array(1024)
 
-  constructor(quantizer: number, chromaShift: 0 | 1) {
+  constructor(quantizer: number, chromaShift: 0 | 1, bitDepth: 8 | 10 | 12 = 8) {
+    // AV1 has separate step tables. In particular the finest steps at
+    // higher depths are smaller than a scaled eight-bit quantizer.
+    const depthIndex = bitDepth === 8 ? 0 : bitDepth === 10 ? 1 : 2
+    this.#dc = av1DcQuantizers[depthIndex]
+    this.#ac = av1AcQuantizers[depthIndex]
     this.#scales = ([0, 1] as const).map((plane) =>
       (plane && chromaShift ? [4, 8, 16] : [4, 8, 16, 32]).map(
         (size) => new Float64Array(size * size),
@@ -111,12 +118,12 @@ export class Av1ForwardTransform {
   }
 
   setQuantizer(quantizer: number): void {
-    this.#dcScale = 8 / (av1DcQuantizers[0][quantizer] ?? 4)
-    this.#acScale = 8 / (av1AcQuantizers[0][quantizer] ?? 4)
+    this.#dcScale = 8 / (this.#dc[quantizer] ?? 4)
+    this.#acScale = 8 / (this.#ac[quantizer] ?? 4)
     for (const plane of [0, 1] as const) {
       const q = plane ? Math.max(0, Math.min(255, quantizer + this.#chromaDelta)) : quantizer
-      const dc = av1DcQuantizers[0][q] ?? 4
-      const ac = av1AcQuantizers[0][q] ?? 4
+      const dc = this.#dc[q] ?? 4
+      const ac = this.#ac[q] ?? 4
       for (const size of [4, 8, 16, 32] as const) {
         const scales = this.#scales[plane]?.[29 - Math.clz32(size)]
         if (!scales) continue

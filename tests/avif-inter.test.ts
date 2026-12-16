@@ -135,7 +135,6 @@ it('reads dimensions from the selected reference and rejects oversized explicit 
 it.each([
   { feature: 'short references', bit: 26 },
   { feature: 'segmentation', bit: 71 },
-  { feature: 'compound prediction', bit: 113 },
   { feature: 'global motion', bit: 116 },
 ])('rejects unsupported inter $feature before reading tile data', async ({ bit }) => {
   const { sequence, key, first } = await samples(avifAnimationAlphaFixturePath)
@@ -260,49 +259,138 @@ it('switches horizontal and vertical interpolation filters independently', async
   )
 })
 
+// FFmpeg libaom-av1 -threads 1 -g 16 -cpu-used 1 -enable-obmc 1 -enable-global-motion 0
+// -lag-in-frames 0 -crf 0 -color_range pc. Gray 32x32 at 4 fps, same signal as
+// switchable-motion.avif. Shift the right half by -3 and bottom half by -5, then
+// blend the first eight samples of each shifted half per AV1 sections 7.11.3.9-10.
+it('blends motion from above before motion from the left', async () => {
+  const input = readFileSync('test-fixtures/avif/overlap-motion.avif')
+  expect(await animationHash(input)).toBe(
+    '043259ae65523416e8a5e82b8ea43615c35b710747206ad1633ef052a8378f73',
+  )
+  // The lossless bottom-right quadrant beyond both masks is pure translation.
+  const first = await (await Image.open(input, { frame: 0 })).toRaw()
+  const last = await (await Image.open(input, { frame: 1 })).toRaw()
+  for (let y = 24; y < 32; y++) {
+    const dst = (y * 32 + 24) * 4
+    const src = ((y - 5) * 32 + 21) * 4
+    expect(last.data.subarray(dst, dst + 32)).toEqual(first.data.subarray(src, src + 32))
+  }
+})
+
+// FFmpeg -f lavfi, nullsrc=size=16x16:rate=4,format=gray,geq=lum=EXPR. Eight
+// frames with libaom-av1 -g 32 -lag-in-frames 16 -cpu-used 4 -color_range pc -loop 1.
+// motion: EXPR=45+mod(13*N*N+N*7,172), -crf 40. skip: if(eq(mod(N,3),0),64,112), -crf 25.
+it.each([
+  { file: 'compound-motion', frame: 2, feature: 'compound motion' },
+  { file: 'compound-skip', frame: 1, feature: 'compound skip' },
+])(
+  'rejects actual $feature blocks after decoding earlier frames',
+  async ({ file, frame, feature }) => {
+    const input = readFileSync(`test-fixtures/avif/${file}.avif`)
+    const previous = await Image.open(input, { frame: frame - 1 })
+    expect((await previous.toRaw()).data).toHaveLength(16 * 16 * 4)
+    const dependent = await Image.open(input, { frame })
+    await expect(dependent.toRaw()).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+      message: expect.stringContaining(feature),
+    })
+  },
+)
+
 // Same diagonal ramp as new-motion.avif with size=128x96, 5 frames, -crf 8.
-it('rejects predicted blocks requiring reference-dependent deblocking', async () => {
+it('deblocks translated frames before storing them as motion references', async () => {
   const input = readFileSync('test-fixtures/avif/motion-deblock.avif')
-  const dependent = await Image.open(input, { frame: 1 })
-  await expect(dependent.toRaw()).rejects.toMatchObject({
-    code: 'UNSUPPORTED_OPERATION',
-    message: expect.stringContaining('deblocking'),
-  })
+  expect(await animationHash(input)).toBe(
+    'e29fc81d48f12fd829e5fded61c814491a2a054399a3b4e69b35fdb4a4aa78ea',
+  )
+})
+
+const colorDeblock = 'test-fixtures/avif/motion-deblock-12.avif'
+
+it('combines motion-mode and reference deltas before filtering an inter block', async () => {
+  const [key, next] = await readSamples(colorDeblock, 'color')
+  if (!key || !next) throw new Error('Missing inter samples')
+  const { sequence } = key
+  const anchor = decodeAv1AnimationFrame(sequence, parseAv1FrameObus(sequence, key.obus), [])
+  const references = Array<Av1AnimationReference>(8).fill(anchor)
+  const frame = parseAv1AnimationFrame(
+    sequence,
+    next.obus,
+    references.map((ref) => ref.header),
+  )
+  if ('showExisting' in frame) throw new Error('Missing coded sample')
+  const decode = (enabled: boolean, refDelta: number, modeDelta: number) => {
+    const header = {
+      ...frame.header,
+      loopFilterDeltaEnabled: enabled,
+      loopFilterRefDeltas: [0, ...Array<number>(7).fill(refDelta)],
+      loopFilterModeDeltas: [modeDelta, modeDelta],
+    }
+    return decodeAv1AnimationFrame(sequence, { ...frame, header }, references).decoded
+  }
+  const fixed = decode(false, 0, 0)
+  expect(decode(true, 24, -24)).toEqual(fixed)
+  expect(decode(true, 24, 0).u).not.toEqual(fixed.u)
 })
 
 // FFmpeg 7.1.5 with libaom-av1 and libdav1d independently produced identical
 // native bytes. Use -map 0:2 (color) or 0:3 (alpha), with yuv420p / gray for
 // 8-bit and yuv422p12le / gray12le for 12-bit, then -f hash -hash sha256 -.
 it.each([
+  // Same input as overlap-motion.avif, repeated in all three planes of
+  // yuv444p, encoded with -pix_fmt yuv420p. Hash -map 0:1 -pix_fmt yuv420p.
+  {
+    path: 'test-fixtures/avif/overlap-motion-420.avif',
+    frames: 2,
+    bits: 8,
+    role: 'color',
+    sha256: '1a77865f25b6d50f70d3056bf04fbea4ba8549719cab9d4b56ffe92c08618863',
+  },
+  // FFmpeg -map 0:1 -pix_fmt yuv422p12le. Generate with lavfi nullsrc=size=128x96:rate=4,
+  // format=yuv422p12le,geq=lum=16*mod(2*X+2*Y+16*N\,256):cb=16*mod(3*X+3*Y+8*N\,240):cr=16*mod(2*X+2*Y+4*N\,224)
+  // -frames:v 4 -c:v libaom-av1 -g 20 -lag-in-frames 0 -cpu-used 5 -enable-global-motion 0
+  // -enable-obmc 0 -crf 33 -color_range pc -loop 1.
+  {
+    path: colorDeblock,
+    frames: 4,
+    bits: 12,
+    role: 'color',
+    sha256: '3460a1dad854e2c1e19fb3c34889bdbd15ab7d26d40445b3ddf36c94a6a344f2',
+  },
   {
     path: avifAnimationAlphaFixturePath,
+    frames: 5,
     bits: 8,
     role: 'color',
     sha256: 'af0d1c203b59ad10832531e0e2c3239aa587cd73c5b66c534906014dcfdd60f6',
   },
   {
     path: avifAnimationAlphaFixturePath,
+    frames: 5,
     bits: 8,
     role: 'alpha',
     sha256: '112fe2d66e2d889177c159b4b4a59fd4f936dccec7306a48b6eafc41c76bf463',
   },
   {
     path: avifAnimationFixturePath,
+    frames: 5,
     bits: 12,
     role: 'color',
     sha256: 'd0e56c16f49124efb55197ab30708a97f9f9549cd40f81c3dd969573da2adcbf',
   },
   {
     path: avifAnimationFixturePath,
+    frames: 5,
     bits: 12,
     role: 'alpha',
     sha256: '2ac42a90e80031898b5c6740e75296e42b49cfecf3cfbea2d98358930dfbdc51',
   },
 ] as const)(
-  'matches all five $bits-bit $role samples against libaom and dav1d',
-  async ({ path, role, sha256 }) => {
+  'matches $bits-bit $role samples from $path against libaom and dav1d',
+  async ({ path, role, frames, sha256 }) => {
     const samples = await readSamples(path, role)
-    expect(samples).toHaveLength(5)
+    expect(samples).toHaveLength(frames)
     const references: (Av1AnimationReference | undefined)[] = []
     const hash = createHash('sha256')
     for (const { sequence, obus } of samples) {

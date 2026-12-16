@@ -1,9 +1,8 @@
-import { createHash } from 'node:crypto'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { Av1TileSymbols } from '../src/codecs/av1-encode-symbols.ts'
 import { parseAv1FrameObus } from '../src/codecs/av1-frame.ts'
-import { type Av1DecodedFrame, decodeRestrictedAv1Intra } from '../src/codecs/av1-intra.ts'
+import { decodeRestrictedAv1Intra } from '../src/codecs/av1-intra.ts'
 import { Av1SymbolDecoder } from '../src/codecs/av1-symbol.ts'
 import { Av1SymbolEncoder } from '../src/codecs/av1-symbol-encode.ts'
 import { inspectAvifBitstreams } from '../src/codecs/avif.ts'
@@ -11,24 +10,8 @@ import { createAvifEncoder } from '../src/codecs/avif-encode.ts'
 import { resolveLimits } from '../src/limits.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
+import { nativeHash } from './avif-native-hash.ts'
 import { Image } from './image-library.ts'
-
-const nativeHash = (frame: Av1DecodedFrame, alpha: boolean): string => {
-  const hash = createHash('sha256')
-  const row = Buffer.alloc(frame.width * 2)
-  for (const [data, stride, width, height] of [
-    [frame.y, frame.yStride, frame.width, frame.height],
-    [frame.u, frame.chromaStride, frame.chromaWidth, frame.chromaHeight],
-    [frame.v, frame.chromaStride, frame.chromaWidth, frame.chromaHeight],
-  ] as const) {
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) row.writeUInt16LE(data[y * stride + x] ?? 0, 2 * x)
-      hash.update(row.subarray(0, 2 * width))
-    }
-    if (alpha) break
-  }
-  return hash.digest('hex')
-}
 
 // FFmpeg 7.1.5, matching native rawvideo from both libdav1d and libaom-av1.
 // ffmpeg -c:v libdav1d -i image.avif -map 0:0 -f rawvideo - | sha256sum
@@ -138,32 +121,35 @@ it.each([10, 12] as const)(
   },
 )
 
-it('checks two-byte color and alpha limits before allocating high-depth bands', async () => {
-  const request = {
-    width: 8,
-    height: 8,
-    pixelFormat: 'rgba16',
-    options: { bitDepth: 12, lossless: 'rgb' },
-  } as const
-  const make = (maxDecodedBytes: number) =>
-    createAvifEncoder(new Uint8ArraySink(), {
-      ...request,
-      limits: resolveLimits({ maxDecodedBytes }),
-    })
-  await expect(make(64 * 6 - 1)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
-  const encoder = await make(64 * 8 - 1)
-  await expect(
-    encoder.write({
-      x: 0,
-      y: 0,
+it.each([{ lossless: 'rgb' }, { alpha: 78 }] as const)(
+  'checks two-byte color and alpha limits before allocating high-depth bands with %j',
+  async (options) => {
+    const request = {
       width: 8,
       height: 8,
-      stride: 64,
-      format: 'rgba16',
-      data: new Uint8Array(64 * 8),
-    }),
-  ).rejects.toThrow(/alpha encoder working set/)
-})
+      pixelFormat: 'rgba16',
+      options: { bitDepth: 12, ...options },
+    } as const
+    const make = (maxDecodedBytes: number) =>
+      createAvifEncoder(new Uint8ArraySink(), {
+        ...request,
+        limits: resolveLimits({ maxDecodedBytes }),
+      })
+    await expect(make(64 * 6 - 1)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    const encoder = await make(64 * 8 - 1)
+    await expect(
+      encoder.write({
+        x: 0,
+        y: 0,
+        width: 8,
+        height: 8,
+        stride: 64,
+        format: 'rgba16',
+        data: new Uint8Array(64 * 8),
+      }),
+    ).rejects.toThrow(/alpha encoder working set/)
+  },
+)
 
 it('keeps long coefficient sign and magnitude streams exact across byte carries', () => {
   // This sequence exercises 21,907 range carries, 89 through a preceding 0xff.

@@ -5,6 +5,12 @@ const MAX_OBUS = 65_536
 const SELECT_SCREEN_CONTENT_TOOLS = 2
 const SELECT_INTEGER_MV = 2
 
+export const av1RelativeDist = (a: number, b: number, bits: number) => {
+  if (!bits) return 0
+  const sign = 1 << (bits - 1)
+  return ((a - b) & (sign - 1)) - ((a - b) & sign)
+}
+
 export const av1ObuType = {
   sequenceHeader: 1,
   temporalDelimiter: 2,
@@ -53,6 +59,7 @@ export interface Av1SequenceHeader {
   readonly framePresentationTimeBits: number
   readonly frameIdNumbersPresent: boolean
   readonly frameIdBits: number
+  readonly deltaFrameIdBits: number
   readonly frameWidthBits: number
   readonly frameHeightBits: number
   readonly maxFrameWidth: number
@@ -310,8 +317,9 @@ export const parseAv1SequenceHeader = (data: Uint8Array): Av1SequenceHeader => {
   const maxFrameWidth = reader.readBits(frameWidthBits) + 1
   const maxFrameHeight = reader.readBits(frameHeightBits) + 1
   let frameIdBits = 0
+  let deltaFrameIdBits = 0
   if (!reducedStillPictureHeader && reader.readBit() === 1) {
-    const deltaFrameIdBits = reader.readBits(4) + 2
+    deltaFrameIdBits = reader.readBits(4) + 2
     frameIdBits = deltaFrameIdBits + reader.readBits(3) + 1
     if (frameIdBits > 16) throw invalidInput('AV1 frame ID exceeds 16 bits')
   }
@@ -415,6 +423,7 @@ export const parseAv1SequenceHeader = (data: Uint8Array): Av1SequenceHeader => {
     frameHeightBits,
     frameIdNumbersPresent: frameIdBits > 0,
     frameIdBits,
+    deltaFrameIdBits,
     maxFrameWidth,
     maxFrameHeight,
     use128x128Superblock,

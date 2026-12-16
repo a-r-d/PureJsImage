@@ -7,6 +7,8 @@ import { explainVariants, variants } from '../src/variants.ts'
 import { Image } from './image-library.ts'
 
 it.each([
+  [10, false, '420', 0],
+  [12, false, '420', 2],
   [10, 'rgb', '444', 1],
   [12, 'rgb', '444', 2],
   [10, true, '420', 0],
@@ -70,15 +72,21 @@ it('keeps 8-bit output stable and separates it from high-depth resize variants',
   const requests = {
     standard: { format: 'avif', width: 7, options: { bitDepth: 8 } },
     deep: { format: 'avif', width: 7, options: { bitDepth: 10, lossless: 'rgb' } },
+    lossy: {
+      format: 'avif',
+      width: 7,
+      options: { bitDepth: 10, quality: 85, chromaSubsampling: '444' },
+    },
     deeper: { format: 'avif', width: 7, options: { bitDepth: 12, lossless: true } },
   } as const
   const plan = await explainVariants(image, requests)
-  expect(plan[0]?.outputs.map((o) => o.resizeGroup)).toEqual([0, 1, 1])
+  expect(plan[0]?.outputs.map((o) => o.resizeGroup)).toEqual([0, 1, 1, 1])
   const result = await variants(image, requests)
   const resized = image.resize({ width: 7 })
   expect(result.standard).toEqual(await resized.avif().toBuffer())
   expect(result.standard).toEqual(await resized.to8Bit().avif().toBuffer())
   expect(result.deep).toEqual(await resized.avif(requests.deep.options).toBuffer())
+  expect(result.lossy).toEqual(await resized.avif(requests.lossy.options).toBuffer())
   expect(result.deeper).toEqual(await resized.avif(requests.deeper.options).toBuffer())
   expect((await explainImage(resized.avif())).precision.outputFormat).toBe('rgb8')
   expect((await explainImage(resized.avif(requests.deep.options))).precision.outputFormat).toBe(
@@ -91,8 +99,8 @@ it('validates AVIF depth and mode before processing output rows', async () => {
   for (const options of [
     { bitDepth: '10' },
     { bitDepth: 16 },
-    { bitDepth: 10 },
-    { bitDepth: 12, lossless: false },
+    { bitDepth: 9, quality: 80 },
+    { bitDepth: 11, lossless: false },
     { bitDepth: 10, lossless: true, quality: 100 },
     { bitDepth: 10, lossless: true, effort: 2 },
     { bitDepth: 12, lossless: true, alpha: 100 },

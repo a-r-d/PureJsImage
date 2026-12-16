@@ -38,7 +38,7 @@ export const createAvifGridEncoder = async (
   let options = resolveAvifEncodeOptions(value)
   // MIAF requires grid output dimensions aligned to the chroma subsampling.
   // Automatic lossy color can keep full chroma on an odd canvas.
-  if ((width | height) & 1 && (format !== 'gray8' || options.lossless)) {
+  if ((width | height) & 1 && ((format !== 'gray8' && format !== 'gray16') || options.lossless)) {
     if (options.lossless === true || options.chromaSubsampling === '420')
       throw unsupportedOperation('AVIF 4:2:0 grids require even width and height')
     if (!options.lossless && !options.chromaSubsampling)

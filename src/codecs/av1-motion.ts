@@ -1,4 +1,5 @@
 import { invalidInput } from '../errors.ts'
+import { av1RelativeDist as relativeDist } from './av1.ts'
 import type { Av1FrameHeader } from './av1-frame.ts'
 import type { Av1MotionField } from './av1-inter.ts'
 import type { Av1AnimationReference } from './av1-intra.ts'
@@ -68,12 +69,6 @@ class MotionComponent {
     const magnitude = (whole << 3) + (quarter << 1) + eighth + 1
     return sign ? -magnitude : magnitude
   }
-}
-
-const relativeDist = (a: number, b: number, bits: number) => {
-  if (!bits) return 0
-  const sign = 1 << (bits - 1)
-  return ((a - b) & (sign - 1)) - ((a - b) & sign)
 }
 
 const projected = (value: number, numerator: number, denominator: number) => {

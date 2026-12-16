@@ -1,3 +1,4 @@
+import { throwIfAborted } from '../abort.ts'
 import type {
   ChromaSubsampling,
   DecoderOptions,
@@ -1049,18 +1050,12 @@ const retainPayload = (source: ImageSource, data: Uint8Array): Uint8Array =>
     ? data
     : Uint8Array.from(data)
 
-export const readItemPayload = async (
+const itemRanges = (
   source: ImageSource,
   meta: MetaDescription,
   itemId: number,
-  {
-    maximumBytes = MAX_ITEM_PAYLOAD_BYTES,
-    retainedBytes,
-  }: {
-    readonly maximumBytes?: number
-    readonly retainedBytes?: number
-  } = {},
-): Promise<Uint8Array> => {
+  maximumBytes = MAX_ITEM_PAYLOAD_BYTES,
+) => {
   const location = meta.locations.get(itemId)
   if (!location || location.extents.length === 0) {
     throw invalidInput(`AVIF item ${itemId} has no payload location`)
@@ -1088,6 +1083,22 @@ export const readItemPayload = async (
     }
     return { start, length: extent.length }
   })
+  return { total, ranges }
+}
+
+export const readItemPayload = async (
+  source: ImageSource,
+  meta: MetaDescription,
+  itemId: number,
+  {
+    maximumBytes = MAX_ITEM_PAYLOAD_BYTES,
+    retainedBytes,
+  }: {
+    readonly maximumBytes?: number
+    readonly retainedBytes?: number
+  } = {},
+): Promise<Uint8Array> => {
+  const { total, ranges } = itemRanges(source, meta, itemId, maximumBytes)
   if (retainedBytes !== undefined) validateAvifWorkingBytes(retainedBytes + total)
   if (ranges.length === 1) {
     const range = ranges[0]
@@ -1434,10 +1445,24 @@ export const inspectAvifBitstreams = async (
   return inspectAvifItems(source, await parseMeta(source, metaBox))
 }
 
-export const inspectAvifItems = async (
+type AvifCodedItem = Omit<
+  AvifCodedImageInspection,
+  'configurationMatchesSequence' | 'obus' | 'sequence'
+> & {
+  readonly configuration: Av1Configuration
+}
+
+export interface AvifItemLayout {
+  readonly info: Omit<AvifBitstreamInspection, 'codedImages'>
+  readonly items: ReadonlyMap<number, AvifCodedItem>
+}
+
+// Check every association and extent up front. Grid decoding can then request
+// just the coded items that intersect a region, one tile row at a time.
+export const describeAvifItems = async (
   source: ImageSource,
   meta: MetaDescription,
-): Promise<AvifBitstreamInspection> => {
+): Promise<AvifItemLayout> => {
   const primaryItemId = meta.primaryItemId
   if (primaryItemId === undefined) throw invalidInput('AVIF has no primary item')
   const primaryType = meta.items.get(primaryItemId)?.type
@@ -1579,8 +1604,7 @@ export const inspectAvifItems = async (
     }
     roles.set(itemId, 'gain-map')
   }
-  const codedImages: AvifCodedImageInspection[] = []
-  let retainedBytes = 0
+  const items = new Map<number, AvifCodedItem>()
   for (const [itemId, role] of roles) {
     const itemProperties = propertiesFor(meta, itemId)
     validateTransformProperties(itemProperties)
@@ -1591,16 +1615,8 @@ export const inspectAvifItems = async (
     if (!configuration) throw invalidInput(`AVIF item ${itemId} has no av1C property`)
     const dimensions = firstProperty(itemProperties, 'ispe')
     if (!dimensions) throw invalidInput(`AVIF item ${itemId} has no spatial extents`)
-    const data = await readItemPayload(source, meta, itemId, { retainedBytes })
-    retainedBytes += data.byteLength
-    const stream = inspectAv1Bitstream(data)
+    const { total: payloadBytes } = itemRanges(source, meta, itemId)
     const itemNclx = itemColor(itemProperties)?.nclx
-    if (
-      operatingPointIndex !== undefined &&
-      operatingPointIndex >= stream.sequence.operatingPoints.length
-    ) {
-      throw invalidInput(`AVIF item ${itemId} selects a missing AV1 operating point`)
-    }
     if (layerSizes) {
       let documentedBytes = 0
       for (const size of layerSizes) {
@@ -1610,21 +1626,19 @@ export const inspectAvifItems = async (
           `AVIF item ${itemId} a1lx layer sizes overflow`,
         )
       }
-      if (documentedBytes >= data.byteLength) {
+      if (documentedBytes >= payloadBytes) {
         throw invalidInput(`AVIF item ${itemId} a1lx layer sizes exceed its payload`)
       }
     }
-    codedImages.push({
+    items.set(itemId, {
       itemId,
       role,
       width: dimensions.width,
       height: dimensions.height,
       mirroring: oneProperty(itemProperties, 'imir')?.axis ?? -1,
       rotation: oneProperty(itemProperties, 'irot')?.angle ?? 0,
-      configurationMatchesSequence: av1ConfigurationMatches(configuration, stream.sequence),
-      payloadBytes: data.byteLength,
-      obus: stream.obus,
-      sequence: stream.sequence,
+      configuration,
+      payloadBytes,
       ...(operatingPointIndex === undefined ? {} : { operatingPointIndex }),
       ...(layerSelector === undefined ? {} : { layerSelector }),
       ...(layerSizes === undefined ? {} : { layerSizes }),
@@ -1633,22 +1647,63 @@ export const inspectAvifItems = async (
   }
 
   return {
-    primaryItemId,
-    alphaAssociations,
-    primaryItemType: primaryType,
-    colorItemIds,
-    mirroring: oneProperty(primaryProperties, 'imir')?.axis ?? -1,
-    premultipliedAlpha,
-    displayRegion,
-    rotation: oneProperty(primaryProperties, 'irot')?.angle ?? 0,
-    ...(colorTransform ? { colorTransform } : {}),
-    ...(grid ? { grid } : {}),
-    ...(alphaItemId !== undefined ? { alphaItemId } : {}),
-    ...(nclx ? { nclx } : {}),
-    ...(gainMap ? { gainMap } : {}),
-    codedImages,
+    items,
+    info: {
+      primaryItemId,
+      alphaAssociations,
+      primaryItemType: primaryType,
+      colorItemIds,
+      mirroring: oneProperty(primaryProperties, 'imir')?.axis ?? -1,
+      premultipliedAlpha,
+      displayRegion,
+      rotation: oneProperty(primaryProperties, 'irot')?.angle ?? 0,
+      ...(colorTransform ? { colorTransform } : {}),
+      ...(grid ? { grid } : {}),
+      ...(alphaItemId !== undefined ? { alphaItemId } : {}),
+      ...(nclx ? { nclx } : {}),
+      ...(gainMap ? { gainMap } : {}),
+    },
   }
 }
+
+export const readAvifItems = async (
+  source: ImageSource,
+  meta: MetaDescription,
+  layout: AvifItemLayout,
+  ids: Iterable<number> = layout.items.keys(),
+  signal?: AbortSignal,
+): Promise<AvifBitstreamInspection> => {
+  const codedImages: AvifCodedImageInspection[] = []
+  let retainedBytes = 0
+  for (const itemId of ids) {
+    throwIfAborted(signal)
+    const item = layout.items.get(itemId)
+    if (!item) throw invalidInput(`AVIF item ${itemId} has no description`)
+    const { configuration, ...properties } = item
+    const data = await readItemPayload(source, meta, itemId, { retainedBytes })
+    retainedBytes += data.byteLength
+    const stream = inspectAv1Bitstream(data)
+    if (
+      item.operatingPointIndex !== undefined &&
+      item.operatingPointIndex >= stream.sequence.operatingPoints.length
+    ) {
+      throw invalidInput(`AVIF item ${itemId} selects a missing AV1 operating point`)
+    }
+    codedImages.push({
+      ...properties,
+      configurationMatchesSequence: av1ConfigurationMatches(configuration, stream.sequence),
+      obus: stream.obus,
+      sequence: stream.sequence,
+    })
+  }
+  return { ...layout.info, codedImages }
+}
+
+export const inspectAvifItems = async (
+  source: ImageSource,
+  meta: MetaDescription,
+): Promise<AvifBitstreamInspection> =>
+  readAvifItems(source, meta, await describeAvifItems(source, meta))
 
 export const inspectTrackSample = async (
   source: ImageSource,

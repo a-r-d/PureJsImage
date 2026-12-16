@@ -8,6 +8,9 @@ All notable changes to PureJsImage are documented in this file.
 
 - Use `avif({ chromaSubsampling: '444' })` to keep full color detail in
   lossy AVIF stills. The default remains 4:2:0.
+- Use `avif({ bitDepth: 10, quality: 85 })` for lossy 10-bit AVIF. Choose
+  12 for 12-bit output. Both support grayscale, 4:2:0 and 4:4:4, with a
+  separate alpha quality option.
 - Set `bitDepth: 10` or `bitDepth: 12` with `avif({ lossless: 'rgb' })` to
   keep RGB and alpha at that precision. With `lossless: true` the encoder
   preserves the converted 4:2:0 planes. High-depth input can stay at 16 bits
@@ -18,16 +21,18 @@ All notable changes to PureJsImage are documented in this file.
   animation with optional alpha. Use `frameRange` and `delayMs` to select
   frames and set their timing. The `loop` option sets the total number of plays.
 - Decode supported dependent AVIF frames for playback, ranges and seeks.
-  Single-reference motion includes fractional translation and local warp.
-  Compound prediction, hidden pictures and deblocked motion blocks remain
-  unsupported.
+  Each color or alpha sample can include up to eight hidden reference
+  pictures. Single-reference motion supports fractional translation, local
+  warp, overlapped prediction and deblocking. Compound prediction and
+  inter-intra blending remain unsupported.
 - Use `avif({ tileSize: 512 })` to write a large still as a grid. Odd-sized
   color grids use 4:4:4 and reject explicit 4:2:0.
 - Decode AVIF key frames with AV1 timing and frame IDs, including independent
   spatial layers selected by `a1op`.
 - Read a still AVIF's XMP packet with `readXmp()` from
-  `purejsimage/photo-metadata`. The low-level codec also supports copying
-  an uncompressed packet when explicitly requested.
+  `purejsimage/photo-metadata`. Use `keepXmp()` to copy one UTF-8 packet
+  unchanged to AVIF or JPEG XL from still AVIF, JPEG XL or explicitly
+  enabled HEIF input. This can include private data. The limit is 16 MiB.
 - Add [Jimp WebP, Express, Uppy and Node-RED integrations](docs/integrations.md).
   Each integration installs separately. The core `purejsimage` package still
   has zero runtime dependencies.
@@ -41,8 +46,11 @@ All notable changes to PureJsImage are documented in this file.
   translucent backgrounds that previously became opaque.
 - AVIF grids now honor premultiplied alpha links between paired grids.
   Mixed straight and premultiplied cells remain unsupported.
-- Wide AVIF grids now count temporary decode memory once per active cell.
-  The previous estimate could reject grids that fit the 64 MiB limit.
+- Use the correct 4x4 transform for lossless AVIF inter-frame chroma.
+- Ordinary still AVIF grid crops now read only the contributing cells.
+  The decoder budgets one active tile row and one cell’s temporary memory.
+- Filter eligible 8-bit, 10-bit and 12-bit AVIF stills in moving row
+  windows, including images with aligned alpha.
 - PNG output planning now accounts for the decoded AVIF sample depth and
   alpha channel.
 - Brightness changes no longer tint neutral grays. Grayscale, threshold,

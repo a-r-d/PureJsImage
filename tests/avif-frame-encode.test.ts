@@ -91,6 +91,11 @@ it.each([
     'a5a7284cf71f3dd6d1fefa0f23be55b385d813fa333edb4bd94ca44e14490676',
   ],
   [
+    { bitDepth: 12, chromaSubsampling: '444', quality: 95, alpha: 71 },
+    '23884cd9ea07ab536055583a8b674ab601f65bff781be69082d90f774f745adc',
+    '74e0cdf3655c9312103bcd8eb2b34193c2ee48edf66ede0eaafbecaea0b4f860',
+  ],
+  [
     { bitDepth: 12, lossless: true },
     '332437ca75c929250d70fc32fd584fe6adc25b0e992466b9f14c559380492f0f',
     'ece3761f422d43f50612dd1013f788df047ec10e73d23c3353e62430502a842c',

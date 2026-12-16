@@ -131,6 +131,7 @@ test('reads still AVIF XMP and encodes lossy 4:4:4 with exact alpha', async ({ p
       return {
         xmp: await photo.readXmp(bytes),
         stripped: await photo.readXmp(encoded),
+        preserved: await photo.readXmp(await image.keepXmp().avif({ tileSize: 64 }).toUint8Array()),
         metadata: await output.metadata(),
         bytes: [...encoded],
         pixels: [...(await output.toRaw()).data],
@@ -140,6 +141,7 @@ test('reads still AVIF XMP and encodes lossy 4:4:4 with exact alpha', async ({ p
   )
   expect(result.xmp).toBe(text)
   expect(result.stripped).toBeUndefined()
+  expect(result.preserved).toBe(text)
   expect(result.metadata).toMatchObject({ width, height, hasAlpha: true, chromaSubsampling: '444' })
   const oracle = await sharp(Uint8Array.from(result.bytes)).raw().toBuffer()
   expect(Buffer.from(result.pixels).equals(oracle)).toBe(true)
@@ -161,10 +163,28 @@ test('retains the chosen sample depth through browser AVIF and PNG', async ({ pa
       const encoded = await source.avif({ bitDepth: 12, lossless: 'rgb' }).toUint8Array()
       const preserved = await images.open(encoded, { colorOutput: 'preserve' })
       const output = await (await images.open(await preserved.png().toUint8Array())).toRaw()
-      return { format: output.format, samples: [...output.data] }
+      const lossy = await source
+        .avif({ bitDepth: 10, quality: 89, chromaSubsampling: '444' })
+        .toUint8Array()
+      const decoded = await (await images.open(lossy, { colorOutput: 'preserve' })).toRaw()
+      return {
+        format: output.format,
+        samples: [...output.data],
+        lossy: [...lossy],
+        alpha: [...decoded.data.filter((_, i) => i % 4 === 3)],
+      }
     },
     [...samples],
   )
+  expect(await sharp(Uint8Array.from(result.lossy)).metadata()).toMatchObject({
+    bitsPerSample: 10,
+    hasAlpha: true,
+  })
+  expect(result.alpha).toEqual([
+    ...samples
+      .filter((_, i) => i % 4 === 3)
+      .map((value) => Math.round((Math.round((value * 1023) / 65535) * 65535) / 1023)),
+  ])
   expect(result.format).toBe('rgba16')
   expect(result.samples).toEqual([
     ...samples.map((value) => Math.round((Math.round((value * 4095) / 65535) * 65535) / 4095)),
@@ -186,6 +206,11 @@ test('re-encodes an AVIF range that the browser plays with the requested delays'
         delayMs: [60, 80, 90],
       })
       const encoded = await source.encode('avif', { lossless: 'rgb', loop: 3 }).toUint8Array()
+      const timeline = await avif.avifCodec.createAnimationDecoder?.(
+        new library.MemorySource(encoded),
+        library.defaultImageLimits,
+      )
+      const plays = timeline?.loop
       const expected = []
       const actual = []
       for (let frame = 0; frame < 3; frame++) {
@@ -193,7 +218,7 @@ test('re-encodes an AVIF range that the browser plays with the requested delays'
         actual.push([...(await (await images.open(encoded, { frame })).toRaw()).data])
       }
       if (!globalThis.ImageDecoder || !(await ImageDecoder.isTypeSupported('image/avif')))
-        return { expected, actual }
+        return { expected, actual, plays }
       const decoder = new ImageDecoder({
         type: 'image/avif',
         data: Uint8Array.from(encoded),
@@ -216,17 +241,25 @@ test('re-encodes an AVIF range that the browser plays with the requested delays'
             image.close()
           }
         }
-        return { expected, actual, native: { pixels, durations, repeats: track.repetitionCount } }
+        return {
+          expected,
+          actual,
+          plays,
+          native: { pixels, durations, repeats: track.repetitionCount },
+        }
       } finally {
         decoder.close()
       }
     },
     [...bytes],
   )
+  expect(result.plays).toBe(3)
   expect(result.actual).toEqual(result.expected)
   if (browserName === 'chromium' || result.native) {
     expect(result.native?.durations).toEqual([60000, 80000, 90000])
-    expect(result.native?.repeats).toBe(2)
+    // WebKit can report -1 when it cannot expose AVIF repetition metadata.
+    if (browserName !== 'webkit' || result.native?.repeats !== -1)
+      expect(result.native?.repeats).toBe(2)
     expect(result.native?.pixels).toEqual(result.expected)
   }
 })
@@ -255,4 +288,28 @@ test('seeks a warped AVIF frame and writes a grid across the image edges', async
     'e7b3c7060d930d8907e382c04831b64a589dbe3cdbddadadf41f270ede2ce766',
   )
   expect(await sharp(Uint8Array.from(encoded)).metadata()).toMatchObject({ width: 73, height: 73 })
+})
+
+test('displays only the eight timed AVIF frames when color and alpha have hidden references', async ({
+  page,
+}) => {
+  const input = await readFile('test-fixtures/avif/hidden-alpha.avif')
+  const pixels = await page.evaluate(
+    async (bytes) => {
+      const timeline = await avif.avifCodec.createAnimationDecoder?.(
+        new library.MemorySource(Uint8Array.from(bytes)),
+        library.defaultImageLimits,
+      )
+      if (timeline?.frameCount !== 8) throw new Error('Incorrect AVIF frame count')
+      const pixels: number[] = []
+      for await (const frame of timeline.frames()) {
+        for await (const block of frame.decode()) pixels.push(...block.data)
+      }
+      return pixels
+    },
+    [...input],
+  )
+  expect(createHash('sha256').update(Uint8Array.from(pixels)).digest('hex')).toBe(
+    'b78ea73cb8cade5054878468a9ea86574ab39559ec8298542bfc64f5fb4857d9',
+  )
 })

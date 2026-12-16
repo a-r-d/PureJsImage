@@ -4,6 +4,7 @@ import {
   type Av1SquareSize,
   partitionRateWeight,
 } from './av1-encode-transform.ts'
+import type { Av1SampleArray } from './av1-intra.ts'
 
 const key = (x: number, y: number, size: number): number =>
   ((29 - Math.clz32(size)) << 8) + (((y & 63) >> 2) << 4) + ((x & 63) >> 2)
@@ -14,10 +15,12 @@ export class Av1PartitionSearch {
   readonly #split = new Uint8Array(4 * 256)
   readonly #residual = new Float64Array(1024)
   readonly #transform: Av1ForwardTransform
+  readonly #midpoint: number
 
   palette: Av1EncodePalette | undefined
 
-  constructor(transform: Av1ForwardTransform) {
+  constructor(transform: Av1ForwardTransform, bitDepth: 8 | 10 | 12 = 8) {
+    this.#midpoint = 1 << (bitDepth - 1)
     this.#transform = transform
   }
 
@@ -26,7 +29,7 @@ export class Av1PartitionSearch {
   }
 
   choose(
-    pixels: Uint8Array,
+    pixels: Av1SampleArray,
     stride: number,
     top: number,
     x: number,
@@ -48,8 +51,8 @@ export class Av1PartitionSearch {
           (above ? (pixels[p - stride + i] ?? 0) : 0) +
           (left ? (pixels[p + stride * i - 1] ?? 0) : 0)
       const count = (Number(above) + Number(left)) * size
-      const dc = count ? Math.floor((sum + (count >> 1)) / count) : 128
-      let minimum = 255,
+      const dc = count ? Math.floor((sum + (count >> 1)) / count) : this.#midpoint
+      let minimum = 2 * this.#midpoint - 1,
         maximum = 0
       for (let j = 0; j < size; j++)
         for (let i = 0; i < size; i++) {

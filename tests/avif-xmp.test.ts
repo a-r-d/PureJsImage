@@ -3,8 +3,10 @@ import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { avifAnimationAlphaFixturePath } from '../benchmark/avif/animation-fixture.ts'
 import { avifCodec } from '../src/codec-entries/avif.ts'
+import { explainImage } from '../src/explain.ts'
 import { defaultImageLimits, type PreservedMetadata, Uint8ArraySink } from '../src/index.ts'
 import { readXmp } from '../src/photo-metadata.ts'
+import { variants } from '../src/variants.ts'
 import { HostileSource } from './hostile-source.ts'
 import { Image } from './image-library.ts'
 
@@ -134,11 +136,20 @@ it('rejects compressed XMP on explicit read while leaving AVIF orientation optio
   file.write('\0application/rdf+xml\0zip\0', mime + 4)
   expect((await (await Image.open(file)).metadata()).orientation).toBeUndefined()
   await expect(readXmp(file)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  await expect((await Image.open(file)).keepXmp().avif().toBuffer()).rejects.toMatchObject({
+    code: 'UNSUPPORTED_OPERATION',
+  })
 })
 
 it('does not apply poster XMP to an AVIF sequence', async () => {
   const animation = await readFile(avifAnimationAlphaFixturePath)
   await expect(readXmp(animation)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  for (const options of [{ frame: 0 }, { animated: true }]) {
+    const image = await Image.open(animation, options)
+    await expect(image.keepXmp().avif().toBuffer()).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
+  }
 })
 
 it('reads the AVIF item locations only once per decode or preservation request', async () => {
@@ -182,4 +193,107 @@ it('bounds AVIF packet reads and rejects empty and oversized encoder packets', a
       code: 'INVALID_INPUT',
     })
   }
+})
+
+it('keeps XMP independently of EXIF and ICC on still AVIFs and grids', async () => {
+  const text = packet.replace('rdf:about=""', 'rdf:about="Café"')
+  const input = await source(text).withMetadata().avif({ lossless: true }).toBuffer()
+  const image = await Image.open(input)
+  const crop = { x: 1, y: 0, width: 2, height: 2 }
+  const requested = image.keepXmp().crop(crop).keepXmp().avif({ lossless: 'rgb' })
+  const plan = await explainImage(requested)
+  expect(plan.remainingStages).not.toContain('keepXmp')
+  expect(plan.eliminatedStages).toContain('keepXmp')
+  const bytes = await requested.toBuffer()
+  const info = await sharp(bytes).metadata()
+  expect(info.xmp?.toString()).toBe(text)
+  expect(info.exif).toBeUndefined()
+  expect(info.icc).toBeUndefined()
+  expect((await (await Image.open(bytes)).toRaw()).data).toEqual(
+    (await image.crop(crop).toRaw()).data,
+  )
+  const grid = await image.keepExif().keepIcc().keepXmp().avif({ tileSize: 64 }).toBuffer()
+  const combined = await sharp(grid).metadata()
+  expect(combined.xmp?.toString()).toBe(text)
+  expect(combined.exif).toBeDefined()
+  expect(combined.icc).toBeDefined()
+  const reopened = await Image.open(grid)
+  expect(await readXmp(await reopened.keepXmp().avif().toBuffer())).toBe(text)
+  expect(await readXmp(await image.avif().toBuffer())).toBeUndefined()
+  const bare = await Image.open(await image.avif().toBuffer())
+  expect(await bare.keepXmp().avif().toBuffer()).toEqual(await bare.avif().toBuffer())
+})
+
+it('copies the complete UTF-8 packet through JPEG XL into AVIF without truncating a split character', async () => {
+  const text = `${packet.padEnd(65535)}é`
+  const file = await encode({ xmp: new TextEncoder().encode(text) })
+  const jxl = await (await Image.open(file)).keepXmp().jpegxl().toBuffer()
+  const image = await Image.open(jxl)
+  const bytes = await image.keepXmp().avif({ lossless: 'rgb' }).toBuffer()
+  expect((await sharp(bytes).metadata()).xmp?.toString()).toBe(text)
+  expect((await (await Image.open(bytes)).toRaw()).data).toEqual(rgba)
+  expect(await readXmp(await image.avif().toBuffer())).toBeUndefined()
+})
+
+it('rejects unsupported XMP endpoints and transforms that can leave a stale orientation', async () => {
+  const file = await source().avif().toBuffer()
+  const image = await Image.open(file)
+  const kept = image.keepXmp()
+  const png = await Image.open(await source().png().toBuffer())
+  for (const output of [
+    png.keepXmp().avif(),
+    kept.png(),
+    kept.autoOrient().avif(),
+    kept.rotate(90).avif(),
+    kept.flip().avif(),
+    image.flop().keepXmp().avif(),
+  ]) {
+    await expect(output.toBuffer()).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  }
+  await expect(kept.toRaw()).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  await expect(explainImage(kept.png())).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+})
+
+it('does not copy NUL or malformed UTF-8 and does not require XMP to decode pixels', async () => {
+  for (const xmp of [Uint8Array.of(60, 0, 62), Uint8Array.of(0xc3), Uint8Array.of(0xff)]) {
+    const image = await Image.open(await encode({ xmp }))
+    expect((await image.toRaw()).data).toEqual(rgba)
+    await expect(image.keepXmp().avif().toBuffer()).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  }
+})
+
+it('rejects an AVIF XMP extent over 16 MiB before requesting its payload', async () => {
+  const bytes = Buffer.from(await encode({ xmp: Uint8Array.of(60, 120, 47, 62) }))
+  const extra = 16 * 1024 * 1024
+  const iloc = bytes.indexOf('iloc') - 4
+  const mdat = bytes.indexOf('mdat') - 4
+  expect(iloc).toBeGreaterThan(0)
+  expect(mdat).toBeGreaterThan(iloc)
+  // The final extent describes the four-byte XMP item at the end of mdat.
+  bytes.writeUInt32BE(extra + 4, iloc + bytes.readUInt32BE(iloc) - 4)
+  bytes.writeUInt32BE(extra + bytes.readUInt32BE(mdat), mdat)
+  const image = await Image.open({
+    size: bytes.length + extra,
+    async read(offset, length) {
+      if (length > 1024 * 1024) throw new Error('Unexpected large packet read')
+      const data = new Uint8Array(length)
+      data.set(bytes.subarray(offset, offset + length))
+      return data
+    },
+  })
+  await expect(image.keepXmp().avif().toBuffer()).rejects.toThrow(/unreasonably large/)
+})
+
+it('preserves XMP on all AVIF variants and rejects a mixed batch before writing', async () => {
+  const file = await source().avif().toBuffer()
+  const input = (await Image.open(file)).keepXmp()
+  const requests = {
+    regular: { width: 2, format: 'avif' },
+    deep: { width: 1, format: 'avif', options: { bitDepth: 10 } },
+  } as const
+  const result = await variants(input, requests)
+  for (const bytes of [result.regular, result.deep]) expect(await readXmp(bytes)).toBe(packet)
+  await expect(
+    variants(input, { ...requests, png: { width: 1, format: 'png' } }),
+  ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
 })

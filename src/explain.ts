@@ -14,9 +14,10 @@ import {
   prepareDecode,
   type Region,
   readOrientation,
+  readPreserved,
 } from './executor.ts'
 import { validateImageDimensions } from './limits.ts'
-import { frameSelection, metadataSelection } from './pipeline.ts'
+import { frameSelection, isMetadataOperation, metadataSelection } from './pipeline.ts'
 import { decodeColorOptions } from './pipeline-color.ts'
 import { pixelBytesPerPixel } from './pixel.ts'
 import {
@@ -88,8 +89,9 @@ const explainImageInSession = async (
   if (maxWorkingBytes !== undefined) validateBudget(context, maxWorkingBytes)
   const request = layout ? thumbnail(operations) : undefined
   const keepIcc = operations.some((operation) => operation.type === 'keepIcc')
-  const preserved =
-    keepIcc && context.codec.preservedMetadata
+  const preserved = operations.some((op) => op.type === 'keepXmp')
+    ? await readPreserved(context, operations, options.signal)
+    : keepIcc && context.codec.preservedMetadata
       ? await context.codec.preservedMetadata(context.source, context.limits, {
           icc: true,
           exif: false,
@@ -189,8 +191,7 @@ const explainImageInSession = async (
       operations
         .filter(
           (operation) =>
-            operation.type === 'keepExif' ||
-            operation.type === 'keepIcc' ||
+            isMetadataOperation(operation.type) ||
             (operation.type === 'to8Bit' && !output.stages.includes(operation)) ||
             (operation.type === 'autoOrient' && sourceOrientation === 1),
         )

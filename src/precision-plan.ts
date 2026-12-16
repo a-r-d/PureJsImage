@@ -3,6 +3,7 @@ import type { PixelColorSemantics } from './color.ts'
 import { convertedPixelColorSemantics, isConvertiblePixelFormat } from './convert.ts'
 import { unsupportedOperation } from './errors.ts'
 import {
+  isMetadataOperation,
   isRowFilter,
   normalizedRotation,
   type PipelineOperation,
@@ -70,7 +71,7 @@ export const unsupportedEncoderColor = (format: string) =>
   unsupportedOperation(`${format} encoder does not accept the current pixel color semantics`)
 
 const isOutputOption = (type: PipelineOperation['type']) =>
-  type === 'encode' || type === 'keepExif' || type === 'keepIcc'
+  type === 'encode' || isMetadataOperation(type)
 
 const bytePreservingOperation = (operation: PipelineOperation): boolean => {
   const { type } = operation

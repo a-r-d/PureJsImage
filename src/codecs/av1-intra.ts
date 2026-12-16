@@ -10,7 +10,7 @@ import {
   createAv1MotionField,
   loadAnimationCdfs,
 } from './av1-inter.ts'
-import { predictAv1InterPlane, predictAv1WarpPlane } from './av1-inter-predict.ts'
+import { blendAv1Overlap, predictAv1InterPlane, predictAv1WarpPlane } from './av1-inter-predict.ts'
 import {
   colorMapDefaults,
   paletteSizeDefaults,
@@ -1781,6 +1781,14 @@ export class RestrictedIntraTileDecoder {
       column > this.#tile.miColumnStart
         ? (this.#skips[this.#lumaContextIndex(row, column - 1)] ?? 0)
         : 0
+    if (
+      this.#inter &&
+      this.#frame.header.inter?.skipModePresent &&
+      width >= 8 &&
+      height >= 8 &&
+      this.#symbols.readSymbol(this.#inter.skipMode)
+    )
+      throw unsupportedOperation('AV1 compound skip mode is not supported')
     const skipCdf = this.#skipCdfs[aboveSkip + leftSkip]
     if (!skipCdf) throw invalidInput('AV1 skip context is invalid')
     const skip = this.#symbols.readSymbol(skipCdf)
@@ -1823,6 +1831,7 @@ export class RestrictedIntraTileDecoder {
           height,
           row > 0 ? (this.#blockWidths[this.#lumaContextIndex(row - 1, column)] ?? 0) : 0,
           column > 0 ? (this.#blockHeights[this.#lumaContextIndex(row, column - 1)] ?? 0) : 0,
+          skip,
         )
         this.#decodePredictedBlock(row, column, width, height, skip, intraEdgeFlags, reference)
         return
@@ -2467,7 +2476,9 @@ export class RestrictedIntraTileDecoder {
       chromaHeight,
       (((codedHeight >> 2) + chromaRoundY) >> this.#chromaShiftY) * 4,
     )
-    const chromaTransform = adjustedChromaTransformShape(chromaWidth, chromaHeight)
+    const chromaTransform = this.#frame.header.codedLossless
+      ? lumaTransform
+      : adjustedChromaTransformShape(chromaWidth, chromaHeight)
 
     if (reference) {
       const mode = this.#inter
@@ -2520,6 +2531,22 @@ export class RestrictedIntraTileDecoder {
             mode.filterY,
             this.#sequence.bitDepth,
           )
+          if (mode.overlap && this.#references && this.#frame.header.inter) {
+            blendAv1Overlap(
+              plane,
+              i,
+              mode.overlap,
+              this.#frame.header.inter.refFrameIdx,
+              this.#references,
+              x,
+              y,
+              w,
+              h,
+              shiftX,
+              shiftY,
+              this.#sequence.bitDepth,
+            )
+          }
         }
       }
     } else this.#copyIntrabcPredictor(row, column, blockRows, blockColumns, motionX, motionY)
@@ -4556,7 +4583,8 @@ export const estimateRestrictedAv1WorkingBytes = (
 export const estimateAv1FilteredRowWorkingBytes = (
   sequence: Av1SequenceHeader,
   frame: Av1Frame,
-): number => estimateIntraWorkingBytes(sequence, frame, 'filteredRows', 4)
+  outputBytesPerPixel = 4,
+): number => estimateIntraWorkingBytes(sequence, frame, 'filteredRows', outputBytesPerPixel)
 
 const estimateIntraWorkingBytes = (
   sequence: Av1SequenceHeader,
@@ -4567,11 +4595,7 @@ const estimateIntraWorkingBytes = (
   const accelerated = mode === 'accelerated'
   const sliding = mode === 'filteredRows'
   const miColumns = 2 * ((frame.header.frameWidth + 7) >> 3)
-  const miRows = sliding
-    ? sequence.use128x128Superblock
-      ? 64
-      : 32
-    : 2 * ((frame.header.frameHeight + 7) >> 3)
+  const miRows = sliding ? 32 : 2 * ((frame.header.frameHeight + 7) >> 3)
   const yStride = miColumns * 4
   const yHeight = miRows * 4
   const chromaShiftX = sequence.chromaSubsampling === '444' ? 0 : 1
@@ -4616,10 +4640,11 @@ const estimateIntraWorkingBytes = (
     cdefBandBytes +
     rgbaBlockBytes
   if (sliding) {
-    // Raw prediction and deblocking use separate windows. Each subsequent
-    // filter also needs its input intact while writing a new window.
-    const windows = 2 + Number(cdef) + Number(frame.header.restorationTypes.some(Boolean))
-    return baseBytes + windows * reconstructionBytes
+    // Prediction stores two superblock rows. Each active filter stores
+    // two 64-line strips, even for streams using 128-line superblocks.
+    const prediction = sequence.use128x128Superblock ? 2 : 1
+    const filters = 1 + Number(cdef) + Number(frame.header.restorationTypes.some(Boolean))
+    return baseBytes + (prediction + filters) * reconstructionBytes
   }
   const boundaryRows = 4 * Math.floor((frame.header.frameHeight + 7) / 64)
   let restorationBoundaryBytes = 0
@@ -4660,20 +4685,18 @@ const estimateIntraWorkingBytes = (
   )
 }
 
-// Keep intra prediction independent of filtered samples. The two most recent
-// superblock rows fit in the entropy ring. The filter windows below use the
-// same height, with the newer row always following its predecessor in memory.
+// Color and alpha advance in lockstep, including a filter-free alpha
+// plane paired with filtered color. The raw prediction rings can use
+// different superblock sizes, but both publish the same 64-line strips.
 export const supportsAv1FilteredRows = (sequence: Av1SequenceHeader, frame: Av1Frame): boolean => {
   const h = frame.header
   const sb = sequence.use128x128Superblock ? 128 : 64
   return (
-    sequence.bitDepth === 8 &&
-    h.frameHeight >= 4 * sb &&
+    h.frameHeight > 2 * sb &&
     !h.inter &&
     !h.filmGrain &&
     !h.allowIntrabc &&
-    h.frameWidth === h.upscaledWidth &&
-    (av1HasLoopFilter(h) || av1HasCdef(h) || h.restorationTypes.some(Boolean))
+    h.frameWidth === h.upscaledWidth
   )
 }
 
@@ -4684,7 +4707,8 @@ export function* decodeAv1FilteredRows(sequence: Av1SequenceHeader, frame: Av1Fr
   const h = frame.header
   const sb = sequence.use128x128Superblock ? 128 : 64
   const raw = createReconstructionPlanes(sequence, frame, 2 * sb)
-  const state = createFramePostFilterState(sequence, frame, raw, true)
+  const filtered = createReconstructionPlanes(sequence, frame, 128)
+  const state = createFramePostFilterState(sequence, frame, filtered, true)
   const windows = [
     state.cdefIndices,
     state.skips,
@@ -4692,14 +4716,14 @@ export function* decodeAv1FilteredRows(sequence: Av1SequenceHeader, frame: Av1Fr
     ...state.transformWidths,
     ...state.transformHeights,
   ]
-  const deblocked = createReconstructionPlanes(sequence, frame, 2 * sb).planes
+  const deblocked = filtered.planes
   const filterCdef = av1HasCdef(h) ? createAv1CdefRowFilter(h, sequence.bitDepth) : undefined
-  const cdef = filterCdef ? createReconstructionPlanes(sequence, frame, 2 * sb).planes : deblocked
+  const cdef = filterCdef ? createReconstructionPlanes(sequence, frame, 128).planes : deblocked
   const header = { ...h }
   const restore = h.restorationTypes.some(Boolean)
     ? createAv1RestorationBandFilter(deblocked, cdef, header, state, 32)
     : undefined
-  const output = restore ? createReconstructionPlanes(sequence, frame, 2 * sb).planes : cdef
+  const output = restore ? createReconstructionPlanes(sequence, frame, 128).planes : cdef
   for (const plane of deblocked) windows.push(plane.data)
   if (filterCdef) for (const plane of cdef) windows.push(plane.data)
   if (restore) for (const plane of output) windows.push(plane.data)
@@ -4729,18 +4753,20 @@ export function* decodeAv1FilteredRows(sequence: Av1SequenceHeader, frame: Av1Fr
     })
     const tile = tiles[0]?.tile
     if (!tile) throw invalidInput('AV1 tile row is missing')
-    for (let row = tile.miRowStart; row < tile.miRowEnd; row += sb >> 2) {
+    // A strip spans 16 rows of 4x4 blocks. Process both halves of a
+    // 128-line superblock from the same unmodified reconstruction.
+    for (let row = tile.miRowStart; row < tile.miRowEnd; row += 16) {
       const y = row * 4
-      const start = y === 0 ? 0 : sb
+      const start = y === 0 ? 0 : 64
       const origin = y - start
-      const rows = Math.min(sb >> 2, tile.miRowEnd - row)
+      const rows = Math.min(16, tile.miRowEnd - row)
       const end = start + 4 * rows
-      const last = y + sb >= h.frameHeight
+      const last = y + 64 >= h.frameHeight
       if (origin) {
         for (const window of windows) window.copyWithin(0, window.length / 2)
       }
       for (const reader of tiles) {
-        reader.decoder.decodeSuperblockRow(row, sb)
+        if (y % sb === 0) reader.decoder.decodeSuperblockRow(row, sb)
         mergeTileFilterRows(state, reader.maps, row, rows, start >> 2)
         if (row + rows === tile.miRowEnd) reader.decoder.finishTile()
       }
@@ -5041,7 +5067,8 @@ export const decodeRestrictedAv1Intra = (
   // Optional accelerators consume the complete map layout. The reference
   // decoder only retains maps needed by enabled filters.
   const activeOnly = !tileBands && filterDeferredFrame === applyAv1DeblockAndCdef
-  const postFilterState = createFramePostFilterState(sequence, frame, reconstruction, activeOnly)
+  const filters = createFramePostFilterState(sequence, frame, reconstruction, activeOnly)
+  const postFilterState = animation?.motion ? { ...filters, motion: animation.motion } : filters
   let accelerated = false
   if (tileBands && frame.tiles.length === 1) {
     const next = tileBands(reconstruction.planes, postFilterState)

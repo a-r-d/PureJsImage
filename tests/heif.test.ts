@@ -18,6 +18,7 @@ import { decodeHevcIntraPicture } from '../src/codecs/hevc-picture.ts'
 
 import { explainImage } from '../src/evidence.ts'
 import { defaultImageLimits, MemorySource } from '../src/index.ts'
+import { readXmp } from '../src/photo-metadata.ts'
 import { channelSwappingRgbProfile } from './icc-fixtures.ts'
 import { createTestImageLibrary } from './image-library.ts'
 
@@ -1652,6 +1653,8 @@ describe('HEIF container completeness', () => {
         xmp: true,
       }),
     ).resolves.toEqual({ xmp: Uint8Array.from(ascii(packet)) })
+    const avif = await (await Image.open(withXmp)).keepXmp().avif().toUint8Array()
+    expect(await readXmp(avif)).toBe(packet)
   })
 
   it('rejects compressed HEIF XMP metadata explicitly', async () => {

@@ -21,6 +21,7 @@ import { inspectAvifBitstreams } from '../src/codecs/avif.ts'
 import { createAvifEncoder } from '../src/codecs/avif-encode.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
+import { nativeHash } from './avif-native-hash.ts'
 import { Image } from './image-library.ts'
 
 const encode = async (
@@ -31,6 +32,7 @@ const encode = async (
   effort = 1,
   screen = false,
   mixedTexture = false,
+  bitDepth: 8 | 10 | 12 = 8,
 ) => {
   const sink = new Uint8ArraySink()
   const format = gray ? 'gray8' : 'rgba8'
@@ -39,7 +41,7 @@ const encode = async (
     width,
     height,
     pixelFormat: format,
-    options: { quality, effort },
+    options: { quality, effort, bitDepth },
   })
   const source = new Uint8Array(width * height * channels)
   for (let y = 0; y < height; y++) {
@@ -320,62 +322,99 @@ describe('lossy AVIF encoding', () => {
     },
   )
 
-  it('scores every CDEF strength exactly like the decoder on partial edge blocks', async () => {
-    const width = 37,
-      height = 19
-    const { file } = await encode(width, height, false, 56)
-    const item = (await inspectAvifBitstreams(new MemorySource(file))).codedImages[0]
+  it.each([8, 10, 12] as const)(
+    'scores every CDEF strength exactly like the %i-bit decoder on partial edge blocks',
+    async (bitDepth) => {
+      const width = 37,
+        height = 19
+      const { file } = await encode(width, height, false, 56, 1, false, false, bitDepth)
+      const item = (await inspectAvifBitstreams(new MemorySource(file))).codedImages[0]
+      if (!item) throw new Error('Missing primary AV1 item')
+      const frame = parseAv1FrameObus(item.sequence, item.obus)
+      let checked = 0
+      decodeRestrictedAv1Intra(
+        item.sequence,
+        frame,
+        () => {},
+        (planes, header, state) => {
+          expect(state.bitDepth).toBe(bitDepth)
+          const maximum = (1 << bitDepth) - 1
+          const source = planes.map((p) =>
+            p.data.map((sample, i) => Math.min(maximum, Math.max(0, sample + (i % 11) - 5))),
+          )
+          for (const damping of [3, 4, 5, 6]) {
+            const luma = new Float64Array(5),
+              chroma = new Float64Array(5)
+            new Av1CdefScores(damping, bitDepth).accumulate(
+              planes,
+              source,
+              width,
+              height,
+              luma,
+              chroma,
+              0,
+            )
+            for (const [index, primary] of candidatePrimary.entries()) {
+              const secondary = candidateSecondary[index] ?? 0
+              const copy = (plane: Av1FilterPlane): Av1FilterPlane => ({
+                ...plane,
+                data: plane.data.slice(),
+              })
+              const result = applyAv1Cdef(
+                [copy(planes[0]), copy(planes[1]), copy(planes[2])],
+                {
+                  ...header,
+                  cdefDamping: damping,
+                  cdefYPrimaryStrengths: [primary],
+                  cdefUvPrimaryStrengths: [primary],
+                  cdefYSecondaryStrengths: [secondary],
+                  cdefUvSecondaryStrengths: [secondary],
+                },
+                { ...state, cdefIndices: Uint16Array.of(1) },
+              )
+              const errors = [0, 0]
+              for (const [i, plane] of result.entries()) {
+                const dst = i === 0 ? 0 : 1
+                for (let y = 0; y < (i ? Math.ceil(height / 2) : height); y++)
+                  for (let x = 0; x < (i ? Math.ceil(width / 2) : width); x++) {
+                    const k = y * plane.stride + x
+                    errors[dst] =
+                      (errors[dst] ?? 0) + ((source[i]?.[k] ?? 0) - (plane.data[k] ?? 0)) ** 2
+                  }
+              }
+              expect([luma[index], chroma[index]]).toEqual(errors)
+              checked++
+            }
+          }
+          return applyAv1DeblockAndCdef(planes, header, state)
+        },
+      )
+      expect(checked).toBe(20)
+    },
+  )
+
+  it('preserves large 12-bit coefficients and sparse identity-transform residuals', async () => {
+    // The first band uses a ramp with wraparound. Isolated impulses in
+    // the following bands favor identity transforms at maximum quality.
+    const width = 133,
+      height = 137
+    const samples = Uint16Array.from({ length: width * height }, (_, i) => {
+      const x = i % width,
+        y = Math.floor(i / width)
+      if (y < 64) return (x * 1711 + y * 719) & 65535
+      return x % 4 === 2 && y % 4 === 2 ? 65535 - ((x * 31 + y * 19) % 257) : 0
+    })
+    const image = Image.fromRaw(samples, { width, height, format: 'gray16' })
+    const file = await image.avif({ bitDepth: 12, quality: 100, effort: 2 }).toUint8Array()
+    const [item] = (await inspectAvifBitstreams(new MemorySource(file))).codedImages
     if (!item) throw new Error('Missing primary AV1 item')
     const frame = parseAv1FrameObus(item.sequence, item.obus)
-    let checked = 0
-    decodeRestrictedAv1Intra(
-      item.sequence,
-      frame,
-      () => {},
-      (planes, header, state) => {
-        const source = planes.map((p) =>
-          Uint8Array.from(p.data, (sample, i) => Math.min(255, Math.max(0, sample + (i % 11) - 5))),
-        )
-        for (const damping of [3, 4, 5, 6]) {
-          const luma = new Float64Array(5),
-            chroma = new Float64Array(5)
-          new Av1CdefScores(damping).accumulate(planes, source, width, height, luma, chroma, 0)
-          for (const [index, primary] of candidatePrimary.entries()) {
-            const secondary = candidateSecondary[index] ?? 0
-            const copy = (plane: Av1FilterPlane): Av1FilterPlane => ({
-              ...plane,
-              data: plane.data.slice(),
-            })
-            const result = applyAv1Cdef(
-              [copy(planes[0]), copy(planes[1]), copy(planes[2])],
-              {
-                ...header,
-                cdefDamping: damping,
-                cdefYPrimaryStrengths: [primary],
-                cdefUvPrimaryStrengths: [primary],
-                cdefYSecondaryStrengths: [secondary],
-                cdefUvSecondaryStrengths: [secondary],
-              },
-              { ...state, cdefIndices: Uint16Array.of(1) },
-            )
-            const errors = [0, 0]
-            for (const [i, plane] of result.entries()) {
-              const dst = i === 0 ? 0 : 1
-              for (let y = 0; y < (i ? Math.ceil(height / 2) : height); y++)
-                for (let x = 0; x < (i ? Math.ceil(width / 2) : width); x++) {
-                  const k = y * plane.stride + x
-                  errors[dst] =
-                    (errors[dst] ?? 0) + ((source[i]?.[k] ?? 0) - (plane.data[k] ?? 0)) ** 2
-                }
-            }
-            expect([luma[index], chroma[index]]).toEqual(errors)
-            checked++
-          }
-        }
-        return applyAv1DeblockAndCdef(planes, header, state)
-      },
+    const decoded = decodeRestrictedAv1Intra(item.sequence, frame)
+    expect(decoded.y).toBeInstanceOf(Uint16Array)
+    // FFmpeg 7.1.5 -c:v libaom-av1 or libdav1d -pix_fmt gray12le -f rawvideo -
+    expect(nativeHash(decoded, true)).toBe(
+      'fef9cd30ecdf58297175294edb1e1d3478092e6926a594fa04e288a1d2e28dfd',
     )
-    expect(checked).toBe(20)
   })
 
   it('rejects non-integral geometry before accepting input rows', async () => {
