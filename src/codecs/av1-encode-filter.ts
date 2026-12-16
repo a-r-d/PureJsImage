@@ -5,6 +5,7 @@ import {
 } from './av1-encode-cdef.ts'
 import type { Av1EncodeBand } from './av1-encode-intra.ts'
 import type { Av1FrameHeader } from './av1-frame.ts'
+import type { Av1SampleArray } from './av1-intra.ts'
 import {
   type Av1FilterPlane,
   type Av1PostFilterState,
@@ -45,11 +46,11 @@ const conservativeCost = (
   return cost + Math.sqrt(factor * Math.max(0, (squares[index] ?? 0) - (gain * gain) / samples))
 }
 
-const makePlanes = (): [Uint8Array, Uint8Array, Uint8Array] => [
-  new Uint8Array(4096),
-  new Uint8Array(1024),
-  new Uint8Array(1024),
-]
+type SamplePlanes = [Av1SampleArray, Av1SampleArray, Av1SampleArray]
+const makePlanes = (chroma: number, bitDepth: 8 | 10 | 12): SamplePlanes => {
+  const Samples = bitDepth === 8 ? Uint8Array : Uint16Array
+  return [new Samples(4096), new Samples(chroma), new Samples(chroma)]
+}
 const unusedRestoration = {
   columns: 0,
   rows: 0,
@@ -65,15 +66,13 @@ const unusedRestoration = {
  * per plane requires zero index bits. The intra predictor always uses unfiltered pixels. */
 export class Av1FilterSearch {
   readonly #header: Av1FrameHeader
-  readonly #source = makePlanes()
-  readonly #recon = makePlanes()
+  readonly #source: SamplePlanes
+  readonly #recon: SamplePlanes
   readonly #cdef: Av1CdefScores
-  readonly #filtered = makePlanes()
-  readonly #extents: [Uint8Array, Uint8Array, Uint8Array] = [
-    new Uint8Array(256),
-    new Uint8Array(64),
-    new Uint8Array(64),
-  ]
+  readonly #filtered: SamplePlanes
+  readonly #extents: [Uint8Array, Uint8Array, Uint8Array]
+  readonly #bitDepth: 8 | 10 | 12
+  readonly #chromaShift: 0 | 1
   readonly #lumaScores = new Float64Array(20)
   readonly #chromaScores = new Float64Array(20)
   readonly #regionY = new Float64Array(20)
@@ -91,7 +90,18 @@ export class Av1FilterSearch {
   #width = 0
   #height = 0
 
-  constructor(header: Av1FrameHeader) {
+  constructor(header: Av1FrameHeader, chromaShift: 0 | 1, bitDepth: 8 | 10 | 12 = 8) {
+    this.#bitDepth = bitDepth
+    this.#chromaShift = chromaShift
+    const uvSamples = chromaShift ? 1024 : 4096
+    this.#source = makePlanes(uvSamples, bitDepth)
+    this.#recon = makePlanes(uvSamples, bitDepth)
+    this.#filtered = makePlanes(uvSamples, bitDepth)
+    this.#extents = [
+      new Uint8Array(256),
+      new Uint8Array(uvSamples >> 4),
+      new Uint8Array(uvSamples >> 4),
+    ]
     this.#header = header
     const q = header.baseQuantizer
     this.#levels = [
@@ -101,7 +111,7 @@ export class Av1FilterSearch {
       Math.min(63, Math.max(3, Math.round((q * q) / 480))),
     ]
     this.#damping = 3 + (q >> 6)
-    this.#cdef = new Av1CdefScores(this.#damping)
+    this.#cdef = new Av1CdefScores(this.#damping, bitDepth)
     this.#columns = Math.ceil(header.frameWidth / 64)
     this.#interval = Math.max(
       1,
@@ -134,29 +144,31 @@ export class Av1FilterSearch {
       n = size >> 2
     for (let j = 0; j < n; j++)
       this.#extents[0].fill(size, (row + j) * 16 + col, (row + j) * 16 + col + n)
-    const uv = Math.max(4, size >> 1),
-      uvCol = col >> 1,
-      uvRow = row >> 1
+    const shift = this.#chromaShift
+    const uv = Math.max(4, size >> shift),
+      uvCol = col >> shift,
+      uvRow = row >> shift
     for (let j = 0; j < uv >> 2; j++) {
-      const p = (uvRow + j) * 8 + uvCol
+      const p = (uvRow + j) * (16 >> shift) + uvCol
       this.#extents[1].fill(uv, p, p + (uv >> 2))
       this.#extents[2].fill(uv, p, p + (uv >> 2))
     }
   }
 
-  #copyBand(band: Av1EncodeBand, x: number, destination: readonly Uint8Array[]): void {
+  #copyBand(band: Av1EncodeBand, x: number, destination: SamplePlanes): void {
     const planes = [band.y, band.u, band.v]
     for (let i = 0; i < 3; i++) {
       const data = planes[i],
         out = destination[i],
         stride = i ? band.chromaStride : band.yStride
       if (!data || !out || !stride) continue
-      const w = (Math.ceil(this.#width / 8) * 8) >> (i ? 1 : 0),
-        h = (Math.ceil(this.#height / 8) * 8) >> (i ? 1 : 0)
-      const left = x >> (i ? 1 : 0)
+      const shift = i ? this.#chromaShift : 0
+      const w = (Math.ceil(this.#width / 8) * 8) >> shift,
+        h = (Math.ceil(this.#height / 8) * 8) >> shift
+      const left = x >> shift
       for (let row = 0; row < h; row++) {
         const at = (row + 1) * stride + left
-        out.set(data.subarray(at, at + w), row * (i ? 32 : 64))
+        out.set(data.subarray(at, at + w), row * (64 >> shift))
       }
     }
   }
@@ -169,9 +181,9 @@ export class Av1FilterSearch {
       miRows = Math.ceil(height / 8) * 2
     const zero = new Uint8Array(256)
     const state: Av1PostFilterState = {
-      bitDepth: 8,
-      chromaShiftX: 1,
-      chromaShiftY: 1,
+      bitDepth: this.#bitDepth,
+      chromaShiftX: this.#chromaShift,
+      chromaShiftY: this.#chromaShift,
       cdefColumns: 1,
       cdefIndices: Uint16Array.of(1),
       contextMiColumns: 16,
@@ -187,11 +199,11 @@ export class Av1FilterSearch {
       restoration: [unusedRestoration, unusedRestoration, unusedRestoration],
     }
     const mono = band.chromaStride === 0
-    const descriptor = (data: Uint8Array, i: number): Av1FilterPlane => ({
+    const descriptor = (data: Av1SampleArray, i: number): Av1FilterPlane => ({
       data,
-      width: i ? (mono ? 0 : miColumns * 2) : miColumns * 4,
-      height: i ? (mono ? 0 : miRows * 2) : miRows * 4,
-      stride: i ? 32 : 64,
+      width: i ? (mono ? 0 : (miColumns * 4) >> this.#chromaShift) : miColumns * 4,
+      height: i ? (mono ? 0 : (miRows * 4) >> this.#chromaShift) : miRows * 4,
+      stride: i ? 64 >> this.#chromaShift : 64,
     })
     const planes: [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane] = [
       descriptor(this.#filtered[0], 0),
@@ -221,6 +233,7 @@ export class Av1FilterSearch {
         yScores,
         uvScores,
         l * primary.length,
+        this.#chromaShift,
       )
     }
     if (sparse) {

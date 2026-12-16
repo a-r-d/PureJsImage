@@ -28,6 +28,6 @@ export const avifFractionalCleanApertureFixture = {
   license: 'CC-BY-SA-4.0',
   source: 'https://raw.githubusercontent.com/link-u/avif-sample-images/master/kimono.crop.avif',
   fileSha256: 'f175dcd9c64813b759da185fa67076fb772b76059845b2aad3ddcfab257f75ad',
-  decodedRgbaSha256: 'cec4a971ed62d803ff8e4bb3635e2064b95e6f93868e8aab11aa0b7b15a525bf',
+  decodedRgbaSha256: '38223530d79827e4918fab930982fc8cc3e193532899dd263b5a468e7dfe8d29',
   sharpCroppedRgbaSha256: '02aaf2e98f25a96fc6698e9225a10c03bf72643812aacd62f0b7fd344d442a29',
 } as const

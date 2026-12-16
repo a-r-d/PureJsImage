@@ -517,12 +517,11 @@ test('tone-maps HDR AVIF NCLX pixels to SDR', async ({ page }) => {
   expect(result.detail).toContain('constant-luminance matrix 10')
 })
 
-test('selects independently decodable animated AVIF key samples', async ({ page }) => {
+test('selects key and dependent AVIF color and alpha frames', async ({ page }) => {
   await harness(page)
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.avifAnimationKeySamples())
   expect(result.outputBytes).toBeGreaterThan(500)
-  expect(result.detail).toContain('color/alpha key samples')
-  expect(result.detail).toContain('dependent frame remained unsupported')
+  expect(result.detail).toContain('dependent color and alpha frames')
 })
 test('converts linear BT.2020 AVIF pixels to sRGB', async ({ page }) => {
   await harness(page)

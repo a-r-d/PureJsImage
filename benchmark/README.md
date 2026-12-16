@@ -1,14 +1,16 @@
 # PureJsImage benchmark suite
 
 This suite is the performance and workflow-success contract for PureJsImage.
-Jimp remains the original Lambda baseline and is pinned at 1.7.0. The broader competitor
-profile also pins Sharp 0.35.5, image-js 1.7.0, ImageScript 4.0.0, and jSquash's JPEG 1.6.0,
+Jimp remains the original Lambda baseline and is pinned at 2.3.1. The broader competitor
+profile also pins Sharp 0.35.5, image-js 1.7.0, ImageScript 4.4.1, and jSquash's JPEG 1.6.0,
 PNG 3.1.1, WebP 1.5.0, and resize 2.1.1 packages. Results recorded before November 23, 2026 used
 Jimp 1.6.0 and Sharp 0.35.3. Each result file records the engine versions it ran with.
-Jimp 1.7.0 needs zod 4. If another root development dependency pulls zod 3 to the root, npm
-nests a zod 4 copy under each of 16 `@jimp/*` packages, and Jimp's measured import time, memory,
-and package size grow several times. `tests/project-contract.test.ts` fails when anything is
-nested under Jimp's packages, so Jimp stays installed the way a fresh `npm install jimp` installs it.
+Keep `@jimp/core` on the same version as `jimp` at the root. The Jimp WebP integration
+tests an older version in its own workspace. Duplicate modules inside the benchmark
+plugins inflate measured import time, memory and package size. The project contract
+test checks the lockfile for those copies. The [December JPEG study](ordinary/jpeg-2026/)
+keeps its own pins so the original results can be reproduced.
+
 The charts compare two PureJsImage configurations. The default runs in JavaScript. The optional
 WASM configuration registers the JPEG, PNG, WebP, AVIF and resize accelerators. Steps without
 an accelerator still run in JavaScript. HEIF/HEIC measurements use a separate
@@ -74,6 +76,33 @@ startup, input creation and warmup. The external and ArrayBuffer counts are
 snapshots after the timed calls. The check runs after memory sampling.
 These synthetic inputs exercise exact output. Use the competitor profile
 for photographs and a wider range of image sizes.
+
+## Compare AVIF decoding and lossy encoding with ImageScript
+
+Run these commands from the root after installing the development dependencies.
+
+```sh
+npm run build
+node benchmark/avif/compare-imagescript.ts decode 5
+node benchmark/avif/compare-imagescript.ts encode 60
+node benchmark/avif/compare-imagescript.ts encode 72
+```
+
+The decode run alternates engine order across repetitions. Each engine reads
+the same Fox or Plum bytes in its own process. The cold result includes the
+first call in `ms` and adds public module imports in `totalMs`. Both exclude file
+I/O and pixel hashing. The warm result is the median of seven calls after four
+warmups and four garbage collections. The absolute peak RSS covers the whole
+process. Every decode must match the pinned RGBA8 hash.
+
+The encode run measures one ImageScript quality at both effort settings.
+Sharp prepares seven RGB photos at up to 512 pixels wide. Each encoder uses
+one thread and 8-bit 4:2:0. The runner brackets the ImageScript file size with
+two PureJsImage quality settings at the same effort. It reports each measured
+point and estimates quality at equal size by interpolation in log bytes.
+Unbracketed cases have no estimate. Sharp decodes both outputs for RGB PSNR
+and BT.709 luma SSIM on nonoverlapping 8×8 windows. The two metrics can favor
+different encoders. See the [AVIF comparison](results/avif-imagescript-2026-12-16.md).
 
 ## Six outputs from one JPEG
 
@@ -179,7 +208,7 @@ with `npm run fixtures:prepare`. Use the [pinned libjxl revision](jpegxl/oracles
 two native metric tools. From a libjxl v0.12.0 checkout with its build dependencies, run:
 
 ```sh
-cmake -S . -B build-m7-metrics -DCMAKE_BUILD_TYPE=Release -DJPEGXL_ENABLE_TOOLS=ON
+cmake -S . -B build-m7-metrics -DCMAKE_BUILD_TYPE=Release -DJPEGXL_ENABLE_TOOLS=ON -DJPEGXL_ENABLE_DEVTOOLS=ON
 cmake --build build-m7-metrics --target ssimulacra2 butteraugli_main
 ```
 
@@ -650,8 +679,9 @@ that calls `sharp.concurrency(1)` before processing. image-js uses its normal
 public decode, transform, and encode APIs. Its optional Canvas integration is
 omitted and is not part of the benchmark dependency tree. ImageScript uses its
 public `Image` API with default options, except that EXIF orientation is applied
-only in workflows that ask for it. It has no header-only reader, so its metadata
-workflows decode the full image, as Jimp's do. By default its AVIF decoder and
+only in workflows that ask for it. Metadata-only jobs use `ImageType.info()`
+in ImageScript 4.4.1. Older results with 4.0.0 used a full decode. JPEG resizes
+still use the default decode options without a `sizeHint`. By default its AVIF decoder and
 encoder can use worker threads. The report's CPU time shows that work, and its
 peak RSS includes it because the threads run in the same process.
 
@@ -689,6 +719,23 @@ competitor artifacts remain historical evidence.
 The [public results index](results/public/index.md) links the latest reports for each profile.
 The August 8 artifacts are retained as historical measurements from before
 PureJsImage changed its default resize kernel from bilinear to Lanczos 3.
+
+### December 16, 2026 measurements
+
+The [image workflow report](results/image-workflows-2026-12-16.md) covers all
+21 web workflows, 14 broader comparisons, seven GIF jobs and 35 Jimp jobs
+with Jimp 2.3.1 and ImageScript 4.4.1. Across the four profiles, 305 cases
+passed, 52 were unsupported and none produced invalid output. All 24 inputs
+passed verification. The [AVIF study](results/avif-imagescript-2026-12-16.md)
+separately measures import time, first decode and compression at matched sizes.
+
+The [scientific snapshots](results/public/index.md) cover 48 baseline checks,
+13 scaling workloads and 116 range cases. All passed. No scaling workload met
+the 10% timing variation limit. The first direct comparison had no stable
+shared workload for the charts. Repeating all 90 cases with
+`taskset -c 2 npm run bench:scientific:competitors:baseline` produced a stable
+TIFF window comparison. Both runs are listed in the
+[result index](results/result-index-2026-12-16T07-33-00-307Z.md).
 
 ### December 13, 2026 measurements
 
@@ -799,7 +846,7 @@ The profile includes reproducible 4000x3000 lossy VP8 and lossless VP8L resize-t
 pressure fixtures. Both run in isolated processes, require oracle-derived pixel samples to pass,
 and report absolute peak RSS so source-height-scaled decode buffers cannot regress unnoticed.
 
-Jimp 1.7.0 does not provide a WebP codec, so this profile is intentionally
+The default Jimp 2.3.1 package does not include a WebP codec, so this profile is intentionally
 PureJsImage-only. Decode results still require independently generated pixel
 samples to pass. The profile records absolute time, output size, and memory
 without inventing an invalid direct Jimp comparison. Lossy WebP encoder output
@@ -847,8 +894,7 @@ npm run fixtures:ico
 npm run bench:ico
 ```
 
-Jimp 1.7.0 does not decode ICO, so this is a correctness-gated PureJsImage-only
-profile rather than an invalid head-to-head timing.
+The ICO profile checks PureJsImage output. Jimp 2.3.1 can also decode ICO inputs.
 
 First-party BMP compatibility and performance profile:
 

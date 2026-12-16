@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import { sample } from '../docs-astro/src/data/docs/catalog.ts'
 import { browser } from '../docs-astro/src/data/troubleshooting/browser.ts'
+import { previewJpegBytes } from './docs-preview.ts'
 
 for (const { id, code } of browser) {
   test(`run the troubleshooting example for ${id}`, async ({ page }) => {
@@ -91,7 +92,7 @@ for (const { id, code } of browser) {
       ).rejects.toThrow(/security|taint|insecure/iu)
     } else if (id === 'stale-preview') {
       expect(workers).toContain('/preview.js')
-      expect(await Promise.all(logs)).toEqual([['Preview', 350, 20480]])
+      expect(await Promise.all(logs)).toEqual([['Preview', 350, previewJpegBytes]])
     } else if (id === 'wrong-rgba-colors') {
       expect(await Promise.all(logs)).toEqual([[255, 0, 0, 128, 0, 0, 255, 255]])
     } else throw new Error(`Add an output check for ${id}`)

@@ -49,13 +49,14 @@ test('renders the requested progressive JPEG crop from a Blob before resizing', 
     const plan = await explainImage(job)
     const actual = await job.toUint8Array({ evidence: session.context })
     const baseline = await images.open(await images.fromRaw(pixels, options).jpeg().toBlob())
+    const sequential = await baseline.toRaw()
     const pixel = baseline.crop({ x: 1, y: 1, width: 1, height: 1 })
     const original = await pixel.toRaw()
     const region = { x: 1, y: 1, width: 3, height: 3 }
     const tiny = { width: 1, height: 1, fit: 'fill' } as const
     const thumbnail = await baseline.crop(region).resize(tiny).toRaw()
     const expected = await images
-      .fromRaw((await baseline.toRaw()).data, options)
+      .fromRaw(sequential.data, options)
       .crop(region)
       .resize(tiny)
       .toRaw()
@@ -72,6 +73,9 @@ test('renders the requested progressive JPEG crop from a Blob before resizing', 
       .resize({ width: 32, height: 32, withoutEnlargement: 'clamp' })
       .toRaw()
     return {
+      sameReconstruction:
+        sequential.data.length === full.data.length &&
+        sequential.data.every((byte, i) => byte === full.data[i]),
       equal: actual.length === reference.length && actual.every((byte, i) => byte === reference[i]),
       decodedPixels: session.finalize().execution.decodedPixels,
       plannedRegion: plan.decoderRegion,
@@ -82,6 +86,7 @@ test('renders the requested progressive JPEG crop from a Blob before resizing', 
     }
   }, '/crop.js')
   expect(result).toEqual({
+    sameReconstruction: true,
     equal: true,
     decodedPixels: 48 * 32,
     plannedRegion: { x: 33, y: 35, width: 48, height: 32 },

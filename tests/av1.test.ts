@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { inspectAv1Bitstream, parseAv1Obus, readAv1Leb128 } from '../src/codecs/av1.ts'
+import { Av1CoefficientDecoder } from '../src/codecs/av1-coeff.ts'
+import { Av1CoefficientEncoder, loadEncoderCdfs } from '../src/codecs/av1-coeff-encode.ts'
 import { Av1SymbolDecoder } from '../src/codecs/av1-symbol.ts'
 import { Av1SymbolEncoder } from '../src/codecs/av1-symbol-encode.ts'
 
@@ -24,6 +26,39 @@ describe('AV1 tile arithmetic decoder', () => {
       expect(initial).toEqual(cdf)
       expect(decoder.bitPosition).toBe(bytes.length * 8)
       decoder.finish()
+    }
+  })
+
+  it('keeps coefficient contexts synchronized across DC-only and sparse transforms', async () => {
+    for (const context of [0, 1, 2, 3] as const) {
+      const bits = new Av1SymbolEncoder()
+      const writer = new Av1CoefficientEncoder(bits, await loadEncoderCdfs(context))
+      const blocks = []
+      for (const width of [4, 8, 16, 32] as const) {
+        for (const plane of [0, 1, 2] as const) {
+          for (const dc of [1, -3, 14, -15, 63, -257]) {
+            const coefficients = new Int32Array(width * width)
+            coefficients[0] = dc
+            const row = dc < 0 ? width - 1 : 0
+            if (row) coefficients[row * width + 1] = dc + 2
+            const expected = writer.write(plane, width, width, 0, coefficients, plane)
+            blocks.push({ plane, width, expected, rows: row + 1 })
+          }
+        }
+      }
+      const symbols = new Av1SymbolDecoder(bits.finish(), true)
+      const reader = new Av1CoefficientDecoder(symbols, context)
+      const scratch = new Int32Array(32 * 32)
+      for (const { plane, width, expected, rows } of blocks) {
+        scratch.fill(0)
+        const result = reader.read(plane, width, width, 0, plane, Math.log2(width) - 2, scratch)
+        expect(result.activeRows).toBe(rows)
+        expect(result.dcCategory).toBe(expected.dcCategory)
+        expect(result.levelContext).toBe(expected.levelContext)
+        expect(result.eob).toBe(expected.eob)
+        expect(expected.coefficients.every((value, index) => value === scratch[index])).toBe(true)
+      }
+      symbols.finish()
     }
   })
 

@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="682" viewBox="0 0 1900 682">
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="524" viewBox="0 0 1900 524">
     <title>Scientific first-block latency</title>
-    <rect width="1900" height="682" fill="#f8fafc" />
+    <rect width="1900" height="524" fill="#f8fafc" />
     <style>
       text { font-family: Inter, Arial, sans-serif; fill: #172033; }
       .title { font-size: 46px; font-weight: 750; }
@@ -13,25 +13,15 @@
     </style>
     <text x="40" y="64" class="title">Scientific first-block latency</text>
     <text x="40" y="105" class="subtitle">Time to first usable block · lower is better · logarithmic scale</text>
-    <text x="40" y="143" class="source">Scientific JS/WASM competitor profile · 2026-12-13 · linux x64 · Node v24.16.0</text>
+    <text x="40" y="143" class="source">Scientific JS/WASM competitor profile · 2026-12-16 · linux x64 · Node v26.15.0</text>
     <text x="40" y="177" class="source">Only shared workloads with validated output appear here. The full report lists 71 unsupported cases.</text>
     <text x="40" y="230" class="group">Common raster and whole-slide · TIFF selected native window</text>
-<text x="660" y="275" text-anchor="end" class="engine">purejsimage 0.22.0 · pure-javascript</text>
-            <rect x="690" y="259" width="229.39778841122154" height="20" rx="4" fill="#2563eb" />
-            <text x="1860" y="275" text-anchor="end" class="value">11.1 ms</text>
+<text x="660" y="275" text-anchor="end" class="engine">purejsimage 0.24.0 · pure-javascript</text>
+            <rect x="690" y="259" width="604.9298509345274" height="20" rx="4" fill="#2563eb" />
+            <text x="1860" y="275" text-anchor="end" class="value">12.2 ms</text>
 <text x="660" y="309" text-anchor="end" class="engine">geotiff 3.0.5 · pure-javascript</text>
-            <rect x="690" y="293" width="102.44985197416531" height="20" rx="4" fill="#c026d3" />
-            <text x="1860" y="309" text-anchor="end" class="value">4.71 ms</text>
-<text x="40" y="378" class="group">Medical and volume interchange · NIfTI medium full native image (64 MiB)</text>
-<text x="660" y="423" text-anchor="end" class="engine">purejsimage 0.22.0 · pure-javascript</text>
-            <rect x="690" y="407" width="151.06959701411608" height="20" rx="4" fill="#2563eb" />
-            <text x="1860" y="423" text-anchor="end" class="value">6.54 ms</text>
-<text x="660" y="457" text-anchor="end" class="engine">nifti-reader-js 0.8.0 · pure-javascript</text>
-            <rect x="690" y="441" width="517.1073887628781" height="20" rx="4" fill="#c026d3" />
-            <text x="1860" y="457" text-anchor="end" class="value">77.8 ms · input copy 64.0 MiB</text>
-<text x="660" y="491" text-anchor="end" class="engine">itk-wasm-image-io 1.6.1 · webassembly</text>
-            <rect x="690" y="475" width="663.0521640582151" height="20" rx="4" fill="#ea580c" />
-            <text x="1860" y="491" text-anchor="end" class="value">208.9 ms · input copy 64.0 MiB</text>
-    <text x="40" y="610" class="footer">First usable data is measured after open and initialization for the selected workload.</text>
-    <text x="40" y="644" class="source">The chart excludes results with a coefficient of variation of 10% or more. Input copy shows how many bytes the reader had to duplicate.</text>
+            <rect x="690" y="293" width="323.4183330344499" height="20" rx="4" fill="#c026d3" />
+            <text x="1860" y="309" text-anchor="end" class="value">6.67 ms</text>
+    <text x="40" y="452" class="footer">First usable data is measured after open and initialization for the selected workload.</text>
+    <text x="40" y="486" class="source">The chart excludes results with a coefficient of variation of 10% or more. Input copy shows how many bytes the reader had to duplicate.</text>
   </svg>

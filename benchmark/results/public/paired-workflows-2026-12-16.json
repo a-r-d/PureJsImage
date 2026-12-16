@@ -1,0 +1,1225 @@
+{
+  "date": "2026-12-16",
+  "method": "../image-workflows-2026-12-16.md",
+  "webReport": "../2026-12-16T14-28-28-436Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.json",
+  "node": "v26.15.0",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "fixtureManifestHash": "1e21a6a62cfb7f58e70fed2c4197e6c69ed54648b6c51bb8d82b8cd4de0d3320",
+  "revisions": {
+    "main": "64c240e5a5ec65dfb08494779fc693303bc99cc3",
+    "pr93": "cb079dea6340bd3a6719eb26d3ab1c93a48a8af8",
+    "jimp-old": "24e715a372caaa71685d8a54ead250a7c51902a0",
+    "jimp-new": "cb079dea6340bd3a6719eb26d3ab1c93a48a8af8"
+  },
+  "warmups": 1,
+  "order": "Alternating pairs, one process per trial",
+  "webTrials": [
+    {
+      "pair": 1,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 1175.650777,
+      "cpuMilliseconds": 1259.195,
+      "peakRssBytes": 132673536,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 1,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 983.8319139999999,
+      "cpuMilliseconds": 1080.214,
+      "peakRssBytes": 128741376,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 2,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 1000.5030939999999,
+      "cpuMilliseconds": 1098.266,
+      "peakRssBytes": 131911680,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 2,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 971.3498080000002,
+      "cpuMilliseconds": 1067.099,
+      "peakRssBytes": 133152768,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 3,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 955.669936,
+      "cpuMilliseconds": 1049.517,
+      "peakRssBytes": 130113536,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 3,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 1171.1469079999997,
+      "cpuMilliseconds": 1297.717,
+      "peakRssBytes": 134492160,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 4,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 1103.800682,
+      "cpuMilliseconds": 1204.051,
+      "peakRssBytes": 127594496,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 4,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 1136.275079,
+      "cpuMilliseconds": 1227.367,
+      "peakRssBytes": 130961408,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 5,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 1010.6376830000002,
+      "cpuMilliseconds": 1109.182,
+      "peakRssBytes": 134176768,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 5,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 968.5484530000001,
+      "cpuMilliseconds": 1065.569,
+      "peakRssBytes": 132538368,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 1,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage-wasm",
+      "build": "main",
+      "wallMilliseconds": 567.0160099999999,
+      "cpuMilliseconds": 588.028,
+      "peakRssBytes": 127385600,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 1,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage-wasm",
+      "build": "pr93",
+      "wallMilliseconds": 630.988271,
+      "cpuMilliseconds": 658.688,
+      "peakRssBytes": 127332352,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 2,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage-wasm",
+      "build": "pr93",
+      "wallMilliseconds": 583.43084,
+      "cpuMilliseconds": 605.056,
+      "peakRssBytes": 128053248,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 2,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage-wasm",
+      "build": "main",
+      "wallMilliseconds": 604.317947,
+      "cpuMilliseconds": 627.419,
+      "peakRssBytes": 126730240,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 3,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage-wasm",
+      "build": "main",
+      "wallMilliseconds": 571.514588,
+      "cpuMilliseconds": 595.223,
+      "peakRssBytes": 127832064,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 3,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage-wasm",
+      "build": "pr93",
+      "wallMilliseconds": 635.4569299999999,
+      "cpuMilliseconds": 653.475,
+      "peakRssBytes": 128126976,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 4,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage-wasm",
+      "build": "pr93",
+      "wallMilliseconds": 560.1901109999999,
+      "cpuMilliseconds": 580.714,
+      "peakRssBytes": 128503808,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 4,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage-wasm",
+      "build": "main",
+      "wallMilliseconds": 558.6925879999999,
+      "cpuMilliseconds": 580.785,
+      "peakRssBytes": 127713280,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 5,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage-wasm",
+      "build": "main",
+      "wallMilliseconds": 561.56535,
+      "cpuMilliseconds": 587.535,
+      "peakRssBytes": 127926272,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 5,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "purejsimage-wasm",
+      "build": "pr93",
+      "wallMilliseconds": 598.816602,
+      "cpuMilliseconds": 615.901,
+      "peakRssBytes": 128454656,
+      "outputBytes": 186059
+    },
+    {
+      "pair": 1,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 417.63736000000006,
+      "cpuMilliseconds": 688.697,
+      "peakRssBytes": 135012352,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 1,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 391.405253,
+      "cpuMilliseconds": 591.51,
+      "peakRssBytes": 128008192,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 2,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 396.6843060000001,
+      "cpuMilliseconds": 596.775,
+      "peakRssBytes": 137265152,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 2,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 434.31765800000005,
+      "cpuMilliseconds": 695.678,
+      "peakRssBytes": 135000064,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 3,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 466.986807,
+      "cpuMilliseconds": 725.945,
+      "peakRssBytes": 131547136,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 3,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 403.89870599999995,
+      "cpuMilliseconds": 592.536,
+      "peakRssBytes": 140963840,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 4,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 412.0336310000001,
+      "cpuMilliseconds": 626.788,
+      "peakRssBytes": 125870080,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 4,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 440.59112400000004,
+      "cpuMilliseconds": 718.265,
+      "peakRssBytes": 144760832,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 5,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 435.43136000000004,
+      "cpuMilliseconds": 708.263,
+      "peakRssBytes": 133984256,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 5,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 551.18108,
+      "cpuMilliseconds": 817.383,
+      "peakRssBytes": 135491584,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 1,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage-wasm",
+      "build": "main",
+      "wallMilliseconds": 263.13665000000003,
+      "cpuMilliseconds": 315.576,
+      "peakRssBytes": 118771712,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 1,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage-wasm",
+      "build": "pr93",
+      "wallMilliseconds": 263.17073200000004,
+      "cpuMilliseconds": 313.787,
+      "peakRssBytes": 118816768,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 2,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage-wasm",
+      "build": "pr93",
+      "wallMilliseconds": 263.059204,
+      "cpuMilliseconds": 314.288,
+      "peakRssBytes": 119554048,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 2,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage-wasm",
+      "build": "main",
+      "wallMilliseconds": 256.50366900000006,
+      "cpuMilliseconds": 303.039,
+      "peakRssBytes": 119177216,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 3,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage-wasm",
+      "build": "main",
+      "wallMilliseconds": 257.99003600000003,
+      "cpuMilliseconds": 315.178,
+      "peakRssBytes": 118308864,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 3,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage-wasm",
+      "build": "pr93",
+      "wallMilliseconds": 257.564926,
+      "cpuMilliseconds": 303.206,
+      "peakRssBytes": 119152640,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 4,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage-wasm",
+      "build": "pr93",
+      "wallMilliseconds": 280.7299569999999,
+      "cpuMilliseconds": 341.629,
+      "peakRssBytes": 121266176,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 4,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage-wasm",
+      "build": "main",
+      "wallMilliseconds": 264.61516400000005,
+      "cpuMilliseconds": 310.572,
+      "peakRssBytes": 118968320,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 5,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage-wasm",
+      "build": "main",
+      "wallMilliseconds": 262.308988,
+      "cpuMilliseconds": 307.86,
+      "peakRssBytes": 119201792,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 5,
+      "workflow": "avif-fox-full-png",
+      "engine": "purejsimage-wasm",
+      "build": "pr93",
+      "wallMilliseconds": 280.51965099999995,
+      "cpuMilliseconds": 335.734,
+      "peakRssBytes": 120590336,
+      "outputBytes": 1295436
+    },
+    {
+      "pair": 1,
+      "workflow": "avif-fox-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 306.41185799999994,
+      "cpuMilliseconds": 519.416,
+      "peakRssBytes": 134565888,
+      "outputBytes": 74521
+    },
+    {
+      "pair": 1,
+      "workflow": "avif-fox-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 235.28714000000002,
+      "cpuMilliseconds": 409.065,
+      "peakRssBytes": 125427712,
+      "outputBytes": 74521
+    },
+    {
+      "pair": 2,
+      "workflow": "avif-fox-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 236.05883600000004,
+      "cpuMilliseconds": 409.899,
+      "peakRssBytes": 121659392,
+      "outputBytes": 74521
+    },
+    {
+      "pair": 2,
+      "workflow": "avif-fox-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 255.57383500000003,
+      "cpuMilliseconds": 453.526,
+      "peakRssBytes": 131784704,
+      "outputBytes": 74521
+    },
+    {
+      "pair": 3,
+      "workflow": "avif-fox-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 248.23315200000002,
+      "cpuMilliseconds": 428.19,
+      "peakRssBytes": 131317760,
+      "outputBytes": 74521
+    },
+    {
+      "pair": 3,
+      "workflow": "avif-fox-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 269.927149,
+      "cpuMilliseconds": 453.197,
+      "peakRssBytes": 121634816,
+      "outputBytes": 74521
+    },
+    {
+      "pair": 4,
+      "workflow": "avif-fox-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 242.729897,
+      "cpuMilliseconds": 399.958,
+      "peakRssBytes": 121163776,
+      "outputBytes": 74521
+    },
+    {
+      "pair": 4,
+      "workflow": "avif-fox-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 254.77578800000003,
+      "cpuMilliseconds": 457.688,
+      "peakRssBytes": 131571712,
+      "outputBytes": 74521
+    },
+    {
+      "pair": 5,
+      "workflow": "avif-fox-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 257.6424999999999,
+      "cpuMilliseconds": 450.843,
+      "peakRssBytes": 130465792,
+      "outputBytes": 74521
+    },
+    {
+      "pair": 5,
+      "workflow": "avif-fox-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 216.31932899999998,
+      "cpuMilliseconds": 367.735,
+      "peakRssBytes": 125304832,
+      "outputBytes": 74521
+    },
+    {
+      "pair": 1,
+      "workflow": "avif-fox-crop-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 249.80059800000004,
+      "cpuMilliseconds": 433.689,
+      "peakRssBytes": 126951424,
+      "outputBytes": 22729
+    },
+    {
+      "pair": 1,
+      "workflow": "avif-fox-crop-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 183.426937,
+      "cpuMilliseconds": 324.662,
+      "peakRssBytes": 122490880,
+      "outputBytes": 22729
+    },
+    {
+      "pair": 2,
+      "workflow": "avif-fox-crop-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 175.22161100000005,
+      "cpuMilliseconds": 313.346,
+      "peakRssBytes": 119422976,
+      "outputBytes": 22729
+    },
+    {
+      "pair": 2,
+      "workflow": "avif-fox-crop-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 251.79094100000003,
+      "cpuMilliseconds": 462.505,
+      "peakRssBytes": 125001728,
+      "outputBytes": 22729
+    },
+    {
+      "pair": 3,
+      "workflow": "avif-fox-crop-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 216.79582000000005,
+      "cpuMilliseconds": 398.985,
+      "peakRssBytes": 145604608,
+      "outputBytes": 22729
+    },
+    {
+      "pair": 3,
+      "workflow": "avif-fox-crop-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 190.69812500000006,
+      "cpuMilliseconds": 345.445,
+      "peakRssBytes": 122011648,
+      "outputBytes": 22729
+    },
+    {
+      "pair": 4,
+      "workflow": "avif-fox-crop-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 216.05168999999995,
+      "cpuMilliseconds": 371.405,
+      "peakRssBytes": 122118144,
+      "outputBytes": 22729
+    },
+    {
+      "pair": 4,
+      "workflow": "avif-fox-crop-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 198.444055,
+      "cpuMilliseconds": 387.59,
+      "peakRssBytes": 139833344,
+      "outputBytes": 22729
+    },
+    {
+      "pair": 5,
+      "workflow": "avif-fox-crop-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 215.88154400000002,
+      "cpuMilliseconds": 388.266,
+      "peakRssBytes": 131485696,
+      "outputBytes": 22729
+    },
+    {
+      "pair": 5,
+      "workflow": "avif-fox-crop-resize-jpeg",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 209.79085400000002,
+      "cpuMilliseconds": 352.274,
+      "peakRssBytes": 122818560,
+      "outputBytes": 22729
+    },
+    {
+      "pair": 1,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 553.56959,
+      "cpuMilliseconds": 763.898,
+      "peakRssBytes": 126181376,
+      "outputBytes": 98688
+    },
+    {
+      "pair": 1,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 574.398253,
+      "cpuMilliseconds": 794.611,
+      "peakRssBytes": 126865408,
+      "outputBytes": 118405
+    },
+    {
+      "pair": 2,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 655.4347690000001,
+      "cpuMilliseconds": 909.057,
+      "peakRssBytes": 128921600,
+      "outputBytes": 118405
+    },
+    {
+      "pair": 2,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 564.274467,
+      "cpuMilliseconds": 752.035,
+      "peakRssBytes": 126824448,
+      "outputBytes": 98688
+    },
+    {
+      "pair": 3,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 578.648302,
+      "cpuMilliseconds": 805.317,
+      "peakRssBytes": 128684032,
+      "outputBytes": 98688
+    },
+    {
+      "pair": 3,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 607.146495,
+      "cpuMilliseconds": 819.753,
+      "peakRssBytes": 126771200,
+      "outputBytes": 118405
+    },
+    {
+      "pair": 4,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 558.813958,
+      "cpuMilliseconds": 748.765,
+      "peakRssBytes": 127655936,
+      "outputBytes": 118405
+    },
+    {
+      "pair": 4,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 563.5527549999999,
+      "cpuMilliseconds": 789.813,
+      "peakRssBytes": 129417216,
+      "outputBytes": 98688
+    },
+    {
+      "pair": 5,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage",
+      "build": "main",
+      "wallMilliseconds": 599.256923,
+      "cpuMilliseconds": 834.874,
+      "peakRssBytes": 129069056,
+      "outputBytes": 98688
+    },
+    {
+      "pair": 5,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage",
+      "build": "pr93",
+      "wallMilliseconds": 553.0380260000001,
+      "cpuMilliseconds": 752.805,
+      "peakRssBytes": 129036288,
+      "outputBytes": 118405
+    },
+    {
+      "pair": 1,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage-wasm",
+      "build": "main",
+      "wallMilliseconds": 418.62785499999995,
+      "cpuMilliseconds": 572.481,
+      "peakRssBytes": 124039168,
+      "outputBytes": 98688
+    },
+    {
+      "pair": 1,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage-wasm",
+      "build": "pr93",
+      "wallMilliseconds": 467.920883,
+      "cpuMilliseconds": 619.653,
+      "peakRssBytes": 123215872,
+      "outputBytes": 118405
+    },
+    {
+      "pair": 2,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage-wasm",
+      "build": "pr93",
+      "wallMilliseconds": 438.64072999999985,
+      "cpuMilliseconds": 579.11,
+      "peakRssBytes": 125333504,
+      "outputBytes": 118405
+    },
+    {
+      "pair": 2,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage-wasm",
+      "build": "main",
+      "wallMilliseconds": 457.45549199999994,
+      "cpuMilliseconds": 602.949,
+      "peakRssBytes": 127594496,
+      "outputBytes": 98688
+    },
+    {
+      "pair": 3,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage-wasm",
+      "build": "main",
+      "wallMilliseconds": 398.17960200000005,
+      "cpuMilliseconds": 523.672,
+      "peakRssBytes": 124575744,
+      "outputBytes": 98688
+    },
+    {
+      "pair": 3,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage-wasm",
+      "build": "pr93",
+      "wallMilliseconds": 462.30896100000007,
+      "cpuMilliseconds": 640.014,
+      "peakRssBytes": 126685184,
+      "outputBytes": 118405
+    },
+    {
+      "pair": 4,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage-wasm",
+      "build": "pr93",
+      "wallMilliseconds": 450.31569100000013,
+      "cpuMilliseconds": 589.248,
+      "peakRssBytes": 125693952,
+      "outputBytes": 118405
+    },
+    {
+      "pair": 4,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage-wasm",
+      "build": "main",
+      "wallMilliseconds": 419.788686,
+      "cpuMilliseconds": 577.35,
+      "peakRssBytes": 126885888,
+      "outputBytes": 98688
+    },
+    {
+      "pair": 5,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage-wasm",
+      "build": "main",
+      "wallMilliseconds": 429.9055460000001,
+      "cpuMilliseconds": 596.685,
+      "peakRssBytes": 126877696,
+      "outputBytes": 98688
+    },
+    {
+      "pair": 5,
+      "workflow": "jpeg-to-avif",
+      "engine": "purejsimage-wasm",
+      "build": "pr93",
+      "wallMilliseconds": 429.033899,
+      "cpuMilliseconds": 589.777,
+      "peakRssBytes": 125693952,
+      "outputBytes": 118405
+    },
+    {
+      "pair": 1,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "jimp",
+      "version": "1.7.0",
+      "build": "jimp-old",
+      "wallMilliseconds": 4004.2946969999994,
+      "cpuMilliseconds": 4892.561,
+      "peakRssBytes": 1159835648,
+      "outputBytes": 223327
+    },
+    {
+      "pair": 1,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "jimp",
+      "version": "2.3.1",
+      "build": "jimp-new",
+      "wallMilliseconds": 1641.334485,
+      "cpuMilliseconds": 1828.705,
+      "peakRssBytes": 399228928,
+      "outputBytes": 186238
+    },
+    {
+      "pair": 2,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "jimp",
+      "version": "2.3.1",
+      "build": "jimp-new",
+      "wallMilliseconds": 1879.6524169999998,
+      "cpuMilliseconds": 2140.162,
+      "peakRssBytes": 398340096,
+      "outputBytes": 186238
+    },
+    {
+      "pair": 2,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "jimp",
+      "version": "1.7.0",
+      "build": "jimp-old",
+      "wallMilliseconds": 3928.6924389999995,
+      "cpuMilliseconds": 4750.931,
+      "peakRssBytes": 1191186432,
+      "outputBytes": 223327
+    },
+    {
+      "pair": 3,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "jimp",
+      "version": "1.7.0",
+      "build": "jimp-old",
+      "wallMilliseconds": 3590.998993,
+      "cpuMilliseconds": 4404.104,
+      "peakRssBytes": 1196126208,
+      "outputBytes": 223327
+    },
+    {
+      "pair": 3,
+      "workflow": "northstar-photo-pipeline",
+      "engine": "jimp",
+      "version": "2.3.1",
+      "build": "jimp-new",
+      "wallMilliseconds": 1616.674873,
+      "cpuMilliseconds": 1803.131,
+      "peakRssBytes": 401555456,
+      "outputBytes": 186238
+    },
+    {
+      "pair": 1,
+      "workflow": "jpeg-resize-1200",
+      "engine": "jimp",
+      "version": "1.7.0",
+      "build": "jimp-old",
+      "wallMilliseconds": 1580.7750640000002,
+      "cpuMilliseconds": 1913.408,
+      "peakRssBytes": 597573632,
+      "outputBytes": 401933,
+      "qualityPsnrDb": 32.5984634580715
+    },
+    {
+      "pair": 1,
+      "workflow": "jpeg-resize-1200",
+      "engine": "jimp",
+      "version": "2.3.1",
+      "build": "jimp-new",
+      "wallMilliseconds": 706.924481,
+      "cpuMilliseconds": 894.826,
+      "peakRssBytes": 254627840,
+      "outputBytes": 333362,
+      "qualityPsnrDb": 31.543373474016438
+    },
+    {
+      "pair": 2,
+      "workflow": "jpeg-resize-1200",
+      "engine": "jimp",
+      "version": "2.3.1",
+      "build": "jimp-new",
+      "wallMilliseconds": 857.662149,
+      "cpuMilliseconds": 1053.578,
+      "peakRssBytes": 251953152,
+      "outputBytes": 333362
+    },
+    {
+      "pair": 2,
+      "workflow": "jpeg-resize-1200",
+      "engine": "jimp",
+      "version": "1.7.0",
+      "build": "jimp-old",
+      "wallMilliseconds": 1288.464924,
+      "cpuMilliseconds": 1625.619,
+      "peakRssBytes": 546680832,
+      "outputBytes": 401933
+    },
+    {
+      "pair": 3,
+      "workflow": "jpeg-resize-1200",
+      "engine": "jimp",
+      "version": "1.7.0",
+      "build": "jimp-old",
+      "wallMilliseconds": 1465.2440230000002,
+      "cpuMilliseconds": 1952.816,
+      "peakRssBytes": 546156544,
+      "outputBytes": 401933
+    },
+    {
+      "pair": 3,
+      "workflow": "jpeg-resize-1200",
+      "engine": "jimp",
+      "version": "2.3.1",
+      "build": "jimp-new",
+      "wallMilliseconds": 740.089976,
+      "cpuMilliseconds": 917.064,
+      "peakRssBytes": 253595648,
+      "outputBytes": 333362
+    },
+    {
+      "pair": 1,
+      "workflow": "jpeg-crop-resize",
+      "engine": "jimp",
+      "version": "1.7.0",
+      "build": "jimp-old",
+      "wallMilliseconds": 3175.6664880000008,
+      "cpuMilliseconds": 3953.692,
+      "peakRssBytes": 1150025728,
+      "outputBytes": 63944,
+      "qualityPsnrDb": 37.8092067000936
+    },
+    {
+      "pair": 1,
+      "workflow": "jpeg-crop-resize",
+      "engine": "jimp",
+      "version": "2.3.1",
+      "build": "jimp-new",
+      "wallMilliseconds": 1439.404477,
+      "cpuMilliseconds": 1612.391,
+      "peakRssBytes": 348549120,
+      "outputBytes": 55764,
+      "qualityPsnrDb": 37.16354656563912
+    },
+    {
+      "pair": 2,
+      "workflow": "jpeg-crop-resize",
+      "engine": "jimp",
+      "version": "2.3.1",
+      "build": "jimp-new",
+      "wallMilliseconds": 1450.2742090000002,
+      "cpuMilliseconds": 1626.302,
+      "peakRssBytes": 349528064,
+      "outputBytes": 55764
+    },
+    {
+      "pair": 2,
+      "workflow": "jpeg-crop-resize",
+      "engine": "jimp",
+      "version": "1.7.0",
+      "build": "jimp-old",
+      "wallMilliseconds": 2931.0496879999996,
+      "cpuMilliseconds": 3772.643,
+      "peakRssBytes": 1176248320,
+      "outputBytes": 63944
+    },
+    {
+      "pair": 3,
+      "workflow": "jpeg-crop-resize",
+      "engine": "jimp",
+      "version": "1.7.0",
+      "build": "jimp-old",
+      "wallMilliseconds": 2929.8531150000003,
+      "cpuMilliseconds": 3810.42,
+      "peakRssBytes": 1173704704,
+      "outputBytes": 63944
+    },
+    {
+      "pair": 3,
+      "workflow": "jpeg-crop-resize",
+      "engine": "jimp",
+      "version": "2.3.1",
+      "build": "jimp-new",
+      "wallMilliseconds": 1220.932664,
+      "cpuMilliseconds": 1383.866,
+      "peakRssBytes": 349827072,
+      "outputBytes": 55764
+    },
+    {
+      "pair": 1,
+      "workflow": "png-resize-1000",
+      "engine": "jimp",
+      "version": "1.7.0",
+      "build": "jimp-old",
+      "wallMilliseconds": 837.9685440000003,
+      "cpuMilliseconds": 981.319,
+      "peakRssBytes": 326037504,
+      "outputBytes": 775919,
+      "qualityPsnrDb": 76.83243505222757
+    },
+    {
+      "pair": 1,
+      "workflow": "png-resize-1000",
+      "engine": "jimp",
+      "version": "2.3.1",
+      "build": "jimp-new",
+      "wallMilliseconds": 605.1730949999999,
+      "cpuMilliseconds": 704.077,
+      "peakRssBytes": 424284160,
+      "outputBytes": 1177687,
+      "qualityPsnrDb": 57.57144062469233
+    },
+    {
+      "pair": 2,
+      "workflow": "png-resize-1000",
+      "engine": "jimp",
+      "version": "2.3.1",
+      "build": "jimp-new",
+      "wallMilliseconds": 728.9649410000001,
+      "cpuMilliseconds": 808.564,
+      "peakRssBytes": 423448576,
+      "outputBytes": 1177687
+    },
+    {
+      "pair": 2,
+      "workflow": "png-resize-1000",
+      "engine": "jimp",
+      "version": "1.7.0",
+      "build": "jimp-old",
+      "wallMilliseconds": 968.6334499999998,
+      "cpuMilliseconds": 1120.365,
+      "peakRssBytes": 326909952,
+      "outputBytes": 775919
+    },
+    {
+      "pair": 3,
+      "workflow": "png-resize-1000",
+      "engine": "jimp",
+      "version": "1.7.0",
+      "build": "jimp-old",
+      "wallMilliseconds": 932.870375,
+      "cpuMilliseconds": 1124.861,
+      "peakRssBytes": 326643712,
+      "outputBytes": 775919
+    },
+    {
+      "pair": 3,
+      "workflow": "png-resize-1000",
+      "engine": "jimp",
+      "version": "2.3.1",
+      "build": "jimp-new",
+      "wallMilliseconds": 660.753941,
+      "cpuMilliseconds": 757.629,
+      "peakRssBytes": 423575552,
+      "outputBytes": 1177687
+    },
+    {
+      "pair": 1,
+      "workflow": "png-to-jpeg",
+      "engine": "jimp",
+      "version": "1.7.0",
+      "build": "jimp-old",
+      "wallMilliseconds": 229.386618,
+      "cpuMilliseconds": 318.761,
+      "peakRssBytes": 166514688,
+      "outputBytes": 30239,
+      "qualityPsnrDb": 43.96470403934611
+    },
+    {
+      "pair": 1,
+      "workflow": "png-to-jpeg",
+      "engine": "jimp",
+      "version": "2.3.1",
+      "build": "jimp-new",
+      "wallMilliseconds": 166.46123599999999,
+      "cpuMilliseconds": 237.794,
+      "peakRssBytes": 120483840,
+      "outputBytes": 15390,
+      "qualityPsnrDb": 40.383860868222584
+    },
+    {
+      "pair": 2,
+      "workflow": "png-to-jpeg",
+      "engine": "jimp",
+      "version": "2.3.1",
+      "build": "jimp-new",
+      "wallMilliseconds": 167.10495400000002,
+      "cpuMilliseconds": 236.393,
+      "peakRssBytes": 116711424,
+      "outputBytes": 15390
+    },
+    {
+      "pair": 2,
+      "workflow": "png-to-jpeg",
+      "engine": "jimp",
+      "version": "1.7.0",
+      "build": "jimp-old",
+      "wallMilliseconds": 232.48637500000007,
+      "cpuMilliseconds": 336.172,
+      "peakRssBytes": 165814272,
+      "outputBytes": 30239
+    },
+    {
+      "pair": 3,
+      "workflow": "png-to-jpeg",
+      "engine": "jimp",
+      "version": "1.7.0",
+      "build": "jimp-old",
+      "wallMilliseconds": 260.49359400000003,
+      "cpuMilliseconds": 399.791,
+      "peakRssBytes": 163799040,
+      "outputBytes": 30239
+    },
+    {
+      "pair": 3,
+      "workflow": "png-to-jpeg",
+      "engine": "jimp",
+      "version": "2.3.1",
+      "build": "jimp-new",
+      "wallMilliseconds": 154.88448300000005,
+      "cpuMilliseconds": 220.166,
+      "peakRssBytes": 118824960,
+      "outputBytes": 15390
+    }
+  ],
+  "jpegToAvif": {
+    "reference": "Sharp 0.35.5, Lanczos 3, 800 x 600, RGB8",
+    "metric": "SSIMULACRA2 from libjxl a7a9c787341cf703dede03c2009fa460cae5e5df",
+    "outputs": [
+      {
+        "build": "main",
+        "engine": "purejsimage",
+        "bytes": 98688,
+        "sha256": "cfc054065f82ac445f0f954dab80d62b9c7f2447dec1d44ed5c7f8933525c91c",
+        "psnr": 30.63545714272817,
+        "ssim": 0.9494340790910706,
+        "ssimulacra2": 71.94441221
+      },
+      {
+        "build": "main",
+        "engine": "purejsimage-wasm",
+        "bytes": 98688,
+        "sha256": "cfc054065f82ac445f0f954dab80d62b9c7f2447dec1d44ed5c7f8933525c91c",
+        "psnr": 30.63545714272817,
+        "ssim": 0.9494340790910706,
+        "ssimulacra2": 71.94441221
+      },
+      {
+        "build": "pr93",
+        "engine": "purejsimage",
+        "bytes": 118405,
+        "sha256": "a947124d9b708d9c99750173aef827989694df76235ebeb18c8fe10630fa422d",
+        "psnr": 32.87907427052003,
+        "ssim": 0.9662497230662965,
+        "ssimulacra2": 70.55411004
+      },
+      {
+        "build": "pr93",
+        "engine": "purejsimage-wasm",
+        "bytes": 118405,
+        "sha256": "a947124d9b708d9c99750173aef827989694df76235ebeb18c8fe10630fa422d",
+        "psnr": 32.87907427052003,
+        "ssim": 0.9662497230662965,
+        "ssimulacra2": 70.55411004
+      },
+      {
+        "build": "pr93",
+        "engine": "imagescript",
+        "bytes": 123610,
+        "sha256": "6eedc850efe2b76e55e30e4942187ecf645b1616d20bed20f4c0d42ea9cfa4d4",
+        "psnr": 31.155366511595993,
+        "ssim": 0.9457076950429566,
+        "ssimulacra2": 68.84798298
+      },
+      {
+        "build": "pr93",
+        "engine": "sharp",
+        "bytes": 63837,
+        "sha256": "874162137954e284f6cc6dd4a3708f4b57cf34d075b397d8cdbf4dfe5a6522cf",
+        "psnr": 28.853107199126775,
+        "ssim": 0.9207876519168573,
+        "ssimulacra2": 60.89093084
+      },
+      {
+        "build": "pr93",
+        "engine": "jsquash",
+        "bytes": 96234,
+        "sha256": "40f1dd2e82eb5b45f2a13984baab75da9a3bebd9454d26b5efa2f8cb47076f34",
+        "psnr": 28.226240732279404,
+        "ssim": 0.9365283258885931,
+        "ssimulacra2": 48.96970337
+      }
+    ]
+  }
+}

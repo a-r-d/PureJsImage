@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 
 import type { ImazenWorkerMessage, ImazenWorkerStage } from './validate-imazen-worker.ts'
 
-export const imazenFormats = ['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic'] as const
+export const imazenFormats = ['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic', 'avif'] as const
 export type ImazenFormat = (typeof imazenFormats)[number]
 export type ImazenFormatSelection = ImazenFormat | 'all'
 export const isImazenFormat = (value: string): value is ImazenFormat =>
@@ -489,54 +489,19 @@ export const heicFeatureGroup = (relativeFilename: string): string => {
   return 'general'
 }
 
-const heicEntry = (corpusRoot: string, absolutePath: string): ImazenCorpusEntry => {
-  const relativeFilename = portablePath(relative(corpusRoot, absolutePath))
-  const parts = relativeFilename.split('/')
-  const category = parts[1]
-  if (parts[0] !== 'heic-conformance' || !category) {
-    throw new Error(`Unexpected HEIC corpus path: ${relativeFilename}`)
-  }
-  const testGroup = heicFeatureGroup(relativeFilename)
-  if (category === 'valid') {
-    return {
-      format: 'heic',
-      absolutePath,
-      relativeFilename,
-      expectedCategory: 'valid',
-      expectation: 'valid',
-      corpusCategory: `${category}/${testGroup}`,
-      testGroup,
-      features: [testGroup],
-      upstreamExpectation: 'Must decode successfully',
-    }
-  }
-  if (category === 'invalid') {
-    return {
-      format: 'heic',
-      absolutePath,
-      relativeFilename,
-      expectedCategory: 'invalid',
-      expectation: 'invalid',
-      corpusCategory: `${category}/${testGroup}`,
-      testGroup,
-      features: [testGroup],
-      upstreamExpectation: 'Must reject safely',
-    }
-  }
-  if (category === 'edge-cases') {
-    return {
-      format: 'heic',
-      absolutePath,
-      relativeFilename,
-      expectedCategory: 'non-conformant',
-      expectation: 'flexible',
-      corpusCategory: `${category}/${testGroup}`,
-      testGroup,
-      features: [testGroup],
-      upstreamExpectation: 'Successful decode or structured rejection is acceptable',
-    }
-  }
-  throw new Error(`Unknown HEIC corpus category: ${relativeFilename}`)
+const avifFeatureGroup = (filename: string): string => {
+  const name = filename.toLowerCase()
+  if (name === '2.avif' || /animated|alpha_video/u.test(name)) return 'animation'
+  if (name.includes('gainmap')) return 'gain-map'
+  if (/multilayer|[234]layer/u.test(name)) return 'spatial-layers'
+  if (name.includes('grid')) return 'grid'
+  if (name.includes('filmgrain')) return 'film-grain'
+  if (/irot|imir|crop|rotate|mirror/u.test(name)) return 'transforms'
+  if (name.includes('alpha')) return 'alpha'
+  if (/hdr|wcg/u.test(name)) return 'hdr-wcg'
+  if (/icc|exif|xmp/u.test(name)) return 'metadata'
+  if (name.includes('mono')) return 'monochrome'
+  return name.match(/yuv(?:420|422|444)/u)?.[0] ?? 'general'
 }
 
 const directoryEntry = (
@@ -553,13 +518,14 @@ const directoryEntry = (
   if (parts[0] !== suiteDirectory || !category || !filename) {
     throw new Error(`Unexpected ${format.toUpperCase()} corpus path: ${relativeFilename}`)
   }
-  const valid = category === 'valid' || category === 'edge-cases'
-  const invalid = category === 'invalid' || category === 'robustness'
-  const flexible = category === 'non-conformant'
+  const isIsoBmff = format === 'avif' || format === 'heic'
+  const valid = category === 'valid' || (!isIsoBmff && category === 'edge-cases')
+  const invalid = category === 'invalid' || (!isIsoBmff && category === 'robustness')
+  const flexible = isIsoBmff ? category === 'edge-cases' : category === 'non-conformant'
   if (!valid && !invalid && !flexible) {
     throw new Error(`Unknown ${format.toUpperCase()} corpus category: ${relativeFilename}`)
   }
-  const testGroup = featureGroup(filename)
+  const testGroup = featureGroup(format === 'heic' ? relativeFilename : filename)
   return {
     format,
     absolutePath,
@@ -635,7 +601,18 @@ export const discoverImazenCorpus = async (
   if (selection === 'heic' || selection === 'all') {
     const heicRoot = join(corpusRoot, 'heic-conformance')
     for (const path of await filesRecursively(heicRoot)) {
-      if (/\.hei[cf]$/iu.test(path)) entries.push(heicEntry(corpusRoot, path))
+      if (/\.hei[cf]$/iu.test(path)) {
+        entries.push(directoryEntry(corpusRoot, path, 'heic', 'heic-conformance', heicFeatureGroup))
+      }
+    }
+  }
+
+  if (selection === 'avif' || selection === 'all') {
+    const avifRoot = join(corpusRoot, 'avif-conformance')
+    for (const path of await filesRecursively(avifRoot)) {
+      if (/\.avif$/iu.test(path)) {
+        entries.push(directoryEntry(corpusRoot, path, 'avif', 'avif-conformance', avifFeatureGroup))
+      }
     }
   }
 

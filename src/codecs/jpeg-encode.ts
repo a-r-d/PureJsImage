@@ -84,6 +84,7 @@ const zigZag = Int32Array.of(
 
 // Keep the per-coefficient lookup local. V8 reads a directly exported binding through a module cell.
 const coefficientOrder = zigZag
+
 export { coefficientOrder as zigZag }
 
 const luminanceQuantization = Uint8Array.of(
@@ -390,6 +391,17 @@ const luminanceAcCodes = baselineAcCodes(luminanceAcCounts, luminanceAcValues)
 const chrominanceDcCodes = huffmanCodes(chrominanceDcCounts, chrominanceDcValues)
 const chrominanceAcCodes = baselineAcCodes(chrominanceAcCounts, chrominanceAcValues)
 
+// Runs of constant pixels produce a zero DC delta followed by an end-of-block
+// symbol. Give both one-bit codes. Keep all baseline symbols, sharing these
+// two tables across the three components.
+const graphicDcCounts = Uint8Array.of(1, 1, 0, 1, 5, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0)
+// Pack the remaining AC symbols into at most 13 bits, leaving the all-ones code unused.
+const graphicAcCounts = Uint8Array.of(1, 0, 2, 1, 3, 2, 2, 4, 3, 5, 9, 1, 129, 0, 0, 0)
+const graphicAcValues = luminanceAcValues.slice()
+graphicAcValues.set([0, 1, 2, 3])
+const graphicDcCodes = huffmanCodes(graphicDcCounts, luminanceDcValues)
+const graphicAcCodes = baselineAcCodes(graphicAcCounts, graphicAcValues)
+
 class ByteWriter {
   #bytes: Uint8Array
   #length = 0
@@ -497,18 +509,24 @@ writeTable(baselineHuffmanTables, 16, luminanceAcCounts, luminanceAcValues)
 writeTable(baselineHuffmanTables, 1, chrominanceDcCounts, chrominanceDcValues)
 writeTable(baselineHuffmanTables, 17, chrominanceAcCounts, chrominanceAcValues)
 
+const graphicHuffmanTables = new ByteWriter(208)
+writeTable(graphicHuffmanTables, 0, graphicDcCounts, luminanceDcValues)
+writeTable(graphicHuffmanTables, 16, graphicAcCounts, graphicAcValues)
+
 // SOI followed by a JFIF 1.01 APP0 segment with unit pixel density.
 const writeJpegEntropyTables = (
   writer: ByteWriter,
   grayscale: boolean,
   progressive: boolean,
   restartInterval: number,
+  graphics = false,
 ): void => {
   if (!progressive) {
-    const length = grayscale ? 210 : 418
+    const length = grayscale || graphics ? 210 : 418
     writer.word(0xffc4)
     writer.word(length)
-    baselineHuffmanTables.copyPrefixTo(writer, length - 2)
+    const tables = graphics ? graphicHuffmanTables : baselineHuffmanTables
+    tables.copyPrefixTo(writer, length - 2)
   }
 
   if (restartInterval > 0) {
@@ -1122,6 +1140,12 @@ const colorScanComponents = Object.freeze([
   redDifferenceScanComponent,
 ])
 
+const graphicScanComponents: readonly ScanComponent[] = [
+  luminanceScanComponent,
+  { id: 2, table: 0 },
+  { id: 3, table: 0 },
+]
+
 const writeScanHeader = (
   writer: ByteWriter,
   components: readonly ScanComponent[],
@@ -1479,6 +1503,47 @@ const fillChroma420 = (
   }
 }
 
+// In graphics and solid margins many runs share one color and alpha.
+const flattenGraphicRow = (
+  pixels: DataView,
+  rows: Uint8Array,
+  targetOffset: number,
+  background: readonly [number, number, number],
+): void => {
+  const [red, green, blue] = background
+  const target = new DataView(
+    rows.buffer,
+    rows.byteOffset + targetOffset,
+    (pixels.byteLength / 4) * 3,
+  )
+  const last = pixels.byteLength - 16
+  for (let input = 0, output = 0; input < pixels.byteLength; input += 4, output += 3) {
+    const pixel = pixels.getUint32(input, true)
+    const alpha = pixel >>> 24
+    const inverse = 255 - alpha
+    // Round each composite exactly as in flattenRgbaRow.
+    const r = (((pixel & 255) * alpha + red * inverse + 127) / 255) | 0
+    const g = ((((pixel >>> 8) & 255) * alpha + green * inverse + 127) / 255) | 0
+    const b = ((((pixel >>> 16) & 255) * alpha + blue * inverse + 127) / 255) | 0
+    if (
+      input <= last &&
+      pixel === pixels.getUint32(input + 4, true) &&
+      pixel === pixels.getUint32(input + 8, true) &&
+      pixel === pixels.getUint32(input + 12, true)
+    ) {
+      // Store RGB RGB RGB RGB as three big-endian words.
+      target.setUint32(output, (r << 24) | (g << 16) | (b << 8) | r)
+      target.setUint32(output + 4, (g << 24) | (b << 16) | (r << 8) | g)
+      target.setUint32(output + 8, (b << 24) | (r << 16) | (g << 8) | b)
+      input += 12
+      output += 9
+    } else {
+      target.setUint16(output, (r << 8) | g)
+      target.setUint8(output + 2, b)
+    }
+  }
+}
+
 // Keep the pixel loop optimized even after the encoder that warmed it up is collected.
 const flattenRgbaRow = (
   pixels: DataView,
@@ -1496,6 +1561,48 @@ const flattenRgbaRow = (
     rows[output + 1] = ((((pixel >>> 8) & 255) * alpha + green * inverse + 127) / 255) | 0
     rows[output + 2] = ((((pixel >>> 16) & 255) * alpha + blue * inverse + 127) / 255) | 0
   }
+}
+
+// A 16-row RGB strip is an integral number of 12-byte groups. Verify
+// the first four pixels, then compare words to the preceding group.
+const uniformRgb = (rows: Uint8Array): boolean => {
+  for (let i = 3; i < 12; i++) if (rows[i] !== rows[i - 3]) return false
+  const words = new Uint32Array(rows.buffer)
+  for (let i = 3; i < words.length; i++) if (words[i] !== words[i - 3]) return false
+  return true
+}
+
+// Sample the last two rows of the first nonuniform strip. A solid border,
+// sparse transitions and sharp edges distinguish logos from photos and gradients.
+const graphicStrip = (rows: Uint8Array, width: number): boolean => {
+  const stride = width * 3
+  for (let start = rows.length - stride * 2; start < rows.length; start += stride) {
+    const end = start + stride
+    if (
+      rows[start] !== rows[0] ||
+      rows[start + 1] !== rows[1] ||
+      rows[start + 2] !== rows[2] ||
+      rows[end - 3] !== rows[0] ||
+      rows[end - 2] !== rows[1] ||
+      rows[end - 1] !== rows[2]
+    )
+      return false
+    let changes = 0
+    let edge = false
+    for (let i = start + 3; i < end; i += 3) {
+      if (rows[i] === rows[i - 3] && rows[i + 1] === rows[i - 2] && rows[i + 2] === rows[i - 1])
+        continue
+      if (i < start + 24 || i > end - 24 || ++changes > width / 12) return false
+      if (
+        Math.abs((rows[i] ?? 0) - (rows[i - 3] ?? 0)) >= 64 ||
+        Math.abs((rows[i + 1] ?? 0) - (rows[i - 2] ?? 0)) >= 64 ||
+        Math.abs((rows[i + 2] ?? 0) - (rows[i - 1] ?? 0)) >= 64
+      )
+        edge = true
+    }
+    if (!edge) return false
+  }
+  return true
 }
 
 class JpegEncoder implements ImageEncoder {
@@ -1522,6 +1629,9 @@ class JpegEncoder implements ImageEncoder {
   readonly #redDifferenceSamples = new Float64Array(64)
   readonly #intermediate = new Float64Array(128)
   #progressivePlanes: ProgressivePlanes | undefined
+  #probeGraphics = false
+  #graphicCodes = false
+  #plainRows: Uint8Array | undefined
   #receivedRows = 0
   #bufferedRows = 0
   #previousY = 0
@@ -1629,14 +1739,23 @@ class JpegEncoder implements ImageEncoder {
       this.#grayscale,
       this.#progressive || sampledTables,
       this.#restartInterval,
+      this.#graphicCodes,
     )
-    if (!this.#progressive && !sampledTables) writeScanHeader(writer, components, 0, 63, 0, 0)
+    if (!this.#progressive && !sampledTables)
+      writeScanHeader(writer, this.#graphicCodes ? graphicScanComponents : components, 0, 63, 0, 0)
   }
 
   async start(): Promise<void> {
     const writer = new ByteWriter()
     writeJpegPreamble(writer, this.#metadata, this.#grayscale)
-    if (!this.#options.optimize) this.#writeFrame(writer, false)
+    this.#probeGraphics =
+      !this.#options.optimize &&
+      !this.#progressive &&
+      !this.#grayscale &&
+      this.#options.chromaSubsampling === '420' &&
+      this.#width >= 64 &&
+      this.#height >= 16
+    if (!this.#options.optimize && !this.#probeGraphics) this.#writeFrame(writer, false)
     await this.#sink.write(writer.take())
   }
 
@@ -1674,7 +1793,9 @@ class JpegEncoder implements ImageEncoder {
       this.#rows.set(source.subarray(sourceOffset, sourceOffset + rowBytes), targetOffset)
     } else {
       const pixels = new DataView(source.buffer, source.byteOffset + sourceOffset, this.#width * 4)
-      flattenRgbaRow(pixels, this.#rows, targetOffset, this.#options.background)
+      if (this.#graphicCodes || this.#plainRows)
+        flattenGraphicRow(pixels, this.#rows, targetOffset, this.#options.background)
+      else flattenRgbaRow(pixels, this.#rows, targetOffset, this.#options.background)
     }
     this.#bufferedRows += 1
   }
@@ -1716,12 +1837,50 @@ class JpegEncoder implements ImageEncoder {
     }
   }
 
-  async #encodeRows(): Promise<void> {
+  async #selectTables(): Promise<void> {
+    // Postpone the choice over a solid top margin, at most seven MCU rows.
+    // A one-pixel-wide strip reproduces its color via JPEG edge extension.
+    const previous = this.#plainRows
+    const sameColor =
+      !previous ||
+      (previous[0] === this.#rows[0] &&
+        previous[1] === this.#rows[1] &&
+        previous[2] === this.#rows[2])
+    if (
+      uniformRgb(this.#rows) &&
+      sameColor &&
+      this.#receivedRows < this.#height &&
+      this.#receivedRows < 128
+    ) {
+      this.#plainRows ??= this.#rows.slice(0, 3 * this.#sampling.rowHeight)
+      this.#bufferedRows = 0
+      return
+    }
+
+    this.#probeGraphics = false
+    this.#graphicCodes = sameColor && graphicStrip(this.#rows, this.#width)
+    this.#writeFrame(this.#writer, false)
+    await this.#sink.write(this.#writer.take())
+    if (previous) {
+      for (let y = 16; y < this.#receivedRows; y += 16) await this.#encodeRows(previous, 1)
+      this.#plainRows = undefined
+    }
+    await this.#encodeRows()
+  }
+
+  async #encodeRows(rows = this.#rows, width = this.#width): Promise<void> {
+    if (this.#probeGraphics) return this.#selectTables()
     if (this.#mcu === 0 && this.#options.optimize) {
       const channels = this.#grayscale ? 1 : 3
       const bytes = Math.min(this.#receivedRows, this.#sampling.rowHeight) * this.#width * channels
       this.#writeFrame(this.#writer, hasGraphicRuns(this.#rows, channels, bytes))
     }
+
+    this.#bufferedRows = 0
+    const yDc = this.#graphicCodes ? graphicDcCodes : luminanceDcCodes
+    const yAc = this.#graphicCodes ? graphicAcCodes : luminanceAcCodes
+    const cDc = this.#graphicCodes ? graphicDcCodes : chrominanceDcCodes
+    const cAc = this.#graphicCodes ? graphicAcCodes : chrominanceAcCodes
     const encode = this.#encodeBlock
     const restartInterval = this.#progressive ? 0 : this.#restartInterval
     const mcus = Math.ceil(this.#width / this.#sampling.mcuWidth)
@@ -1737,15 +1896,15 @@ class JpegEncoder implements ImageEncoder {
         this.#previousCr = 0
       }
       if (this.#grayscale) {
-        fillGray8(this.#rows, this.#width, mcuX * 8, this.#luminanceSamples)
+        fillGray8(rows, width, mcuX * 8, this.#luminanceSamples)
         this.#previousY = encode(
           this.#writer,
           this.#luminanceSamples,
           this.#luminanceTable,
           this.#intermediate,
           this.#previousY,
-          luminanceDcCodes,
-          luminanceAcCodes,
+          yDc,
+          yAc,
         )
         this.#mcu += 1
         continue
@@ -1753,8 +1912,8 @@ class JpegEncoder implements ImageEncoder {
       for (let blockY = 0; blockY < this.#sampling.luminanceVertical; blockY += 1) {
         for (let blockX = 0; blockX < this.#sampling.luminanceHorizontal; blockX += 1) {
           fillLuminance8(
-            this.#rows,
-            this.#width,
+            rows,
+            width,
             mcuX * this.#sampling.mcuWidth + blockX * 8,
             blockY * 8,
             this.#luminanceSamples,
@@ -1765,28 +1924,22 @@ class JpegEncoder implements ImageEncoder {
             this.#luminanceTable,
             this.#intermediate,
             this.#previousY,
-            luminanceDcCodes,
-            luminanceAcCodes,
+            yDc,
+            yAc,
           )
         }
       }
 
       const originX = mcuX * this.#sampling.mcuWidth
-      fillChroma(
-        this.#rows,
-        this.#width,
-        originX,
-        this.#blueDifferenceSamples,
-        this.#redDifferenceSamples,
-      )
+      fillChroma(rows, width, originX, this.#blueDifferenceSamples, this.#redDifferenceSamples)
       this.#previousCb = encode(
         this.#writer,
         this.#blueDifferenceSamples,
         this.#chrominanceTable,
         this.#intermediate,
         this.#previousCb,
-        chrominanceDcCodes,
-        chrominanceAcCodes,
+        cDc,
+        cAc,
       )
       this.#previousCr = encode(
         this.#writer,
@@ -1794,12 +1947,11 @@ class JpegEncoder implements ImageEncoder {
         this.#chrominanceTable,
         this.#intermediate,
         this.#previousCr,
-        chrominanceDcCodes,
-        chrominanceAcCodes,
+        cDc,
+        cAc,
       )
       this.#mcu += 1
     }
-    this.#bufferedRows = 0
     if (this.#progressive) return
     const output = this.#writer.take()
     if (output.byteLength > 0) await this.#sink.write(output)

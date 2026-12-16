@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname, extname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { performanceHeadlineEligible } from '../lib/results.ts'
 import { workflowsForProfile } from '../workflows.ts'
 
 interface ResultIndexEntry {
@@ -277,11 +278,7 @@ const entryFor = async (file: string): Promise<ResultIndexEntry> => {
           resultProfile === 'scientific-readers-baseline')))
   const eligibleForPerformanceHeadline =
     completeForHeadline &&
-    (value.eligibleForPerformanceHeadline === true ||
-      (value.eligibleForDocumentationHeadlines === true &&
-        resultProfile !== 'scientific-readers-baseline') ||
-      (resultValidationStatus === 'passed' &&
-        (resultProfile === 'competitors' || resultProfile === 'web-codecs')))
+    performanceHeadlineEligible(value, resultProfile, resultValidationStatus === 'passed')
   const markdownPath = file.replace(/\.json$/u, '.md')
   const resultPaths = [path]
   try {

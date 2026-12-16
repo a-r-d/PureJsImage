@@ -461,6 +461,39 @@ describe('streaming resize', () => {
     expect(pixels).toEqual([1, 0, 255])
   })
 
+  it('rounds RGB pairs identically within padded blocks and across row boundaries', async () => {
+    const width = 10
+    const height = 70
+    const stride = width * 3 + 5
+    const data = Uint8Array.from({ length: stride * height }, (_, i) => i * 43 + (i >> 3))
+    const expected = new Uint8Array((width * height * 3) / 4)
+    let offset = 0
+    for (let y = 0; y < height; y += 2) {
+      for (let x = 0; x < width; x += 2) {
+        for (let c = 0; c < 3; c++) {
+          const i = y * stride + x * 3 + c
+          const sum = [0, 3, stride, stride + 3].reduce((s, d) => s + Number(data[i + d]), 0)
+          expected[offset++] = Math.round(sum / 4)
+        }
+      }
+    }
+    for (const rows of [1, 7, height]) {
+      async function* input(): AsyncGenerator<PixelBlock> {
+        for (let y = 0; y < height; y += rows) {
+          const bytes = data.subarray(y * stride, (y + rows) * stride - 5)
+          yield { x: 0, y, width, height: rows, format: 'rgb8', stride, data: bytes }
+        }
+      }
+      const resize = createResizeTransform(width, height, 'rgb8', { width: width / 2 })
+      const actual = new Uint8Array(expected.length)
+      for await (const block of resize.apply(input())) {
+        actual.set(block.data, block.y * block.stride)
+        block.release?.()
+      }
+      expect(actual).toEqual(expected)
+    }
+  })
+
   it('produces exact box averages for an integral rgb8 downscale', async () => {
     const width = 16
     const height = 8

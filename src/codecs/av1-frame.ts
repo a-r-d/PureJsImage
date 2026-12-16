@@ -1,6 +1,6 @@
 import { invalidInput, unsupportedOperation } from '../errors.ts'
-import { av1ObuType, Av1BitReader } from './av1.ts'
 import type { Av1Obu, Av1SequenceHeader } from './av1.ts'
+import { Av1BitReader, av1ObuType, av1RelativeDist, obuBelongsToOperatingPoint } from './av1.ts'
 
 const MAX_TILE_WIDTH = 4096
 const MAX_TILE_AREA = 4096 * 2304
@@ -56,7 +56,29 @@ export interface Av1FrameHeaderSummary {
   readonly showFrame: boolean
 }
 
+interface Av1InterHeader {
+  readonly referenceSelect: boolean
+  readonly skipModePresent: boolean
+  readonly skipModeFrames: readonly [number, number] | undefined
+  readonly refFrameIdx: readonly number[]
+  readonly primaryRefFrame: number
+  readonly forceIntegerMv: boolean
+  readonly allowHighPrecisionMv: boolean
+  readonly interpolationFilter: 0 | 1 | 2 | 3 | 4
+  readonly isMotionModeSwitchable: boolean
+  readonly useRefFrameMvs: boolean
+  readonly allowWarpedMotion: boolean
+}
+
 export interface Av1FrameHeader {
+  readonly frameId: number
+  readonly invalidSlots: number
+  readonly showFrame: boolean
+  readonly showableFrame: boolean
+  readonly orderHint: number
+  readonly refreshFrameFlags: number
+  readonly disableFrameEndUpdateCdf: boolean
+  readonly inter?: Av1InterHeader
   readonly allowIntrabc: boolean
   readonly allowScreenContentTools: boolean
   readonly allLossless: boolean
@@ -180,8 +202,10 @@ const parseQuantization = (reader: Av1BitReader, sequence: Av1SequenceHeader): Q
   return { base, yDc, uDc, uAc, vDc, vAc, usingQMatrix, qmY, qmU, qmV }
 }
 
-const parseSegmentation = (reader: Av1BitReader): Av1Segmentation => {
+const parseSegmentation = (reader: Av1BitReader, hasPrimaryReference: boolean): Av1Segmentation => {
   const enabled = reader.readBit() === 1
+  if (enabled && hasPrimaryReference)
+    throw unsupportedOperation('AV1 segmentation with a primary reference is not supported')
   const featureEnabled: boolean[][] = Array.from({ length: MAX_SEGMENTS }, () =>
     Array.from({ length: SEGMENT_FEATURE_BITS.length }, () => false),
   )
@@ -301,10 +325,12 @@ const parseLoopFilter = (
   planes: number,
   codedLossless: boolean,
   allowIntrabc: boolean,
+  primary: Av1FrameHeader | undefined,
 ): LoopFilterConfiguration => {
   const levels = [0, 0, 0, 0]
-  const refDeltas = [1, 0, 0, 0, -1, 0, -1, -1]
-  const modeDeltas = [0, 0]
+  const inherited = codedLossless || allowIntrabc ? undefined : primary
+  const refDeltas = inherited?.loopFilterRefDeltas.slice() ?? [1, 0, 0, 0, -1, 0, -1, -1]
+  const modeDeltas = inherited?.loopFilterModeDeltas.slice() ?? [0, 0]
   if (codedLossless || allowIntrabc) {
     return { levels, sharpness: 0, deltaEnabled: false, refDeltas, modeDeltas }
   }
@@ -452,9 +478,20 @@ const parseFilmGrainPoints = (
 const parseFilmGrain = (
   reader: Av1BitReader,
   sequence: Av1SequenceHeader,
+  inter: Av1InterHeader | undefined,
+  references: Av1ReferenceHeaders | undefined,
 ): Av1FilmGrainParams | undefined => {
   if (!sequence.filmGrainParamsPresent || reader.readBit() === 0) return undefined
   const seed = reader.readBits(16)
+  if (inter && reader.readBit() === 0) {
+    // film_grain_params_ref_idx indexes a slot, not the seven-entry reference list.
+    const slot = reader.readBits(3)
+    const saved = references?.[slot]?.filmGrain
+    if (!saved || !inter.refFrameIdx.includes(slot)) {
+      throw invalidInput('AV1 film-grain parameters refer to an unavailable reference')
+    }
+    return { ...saved, seed }
+  }
   const yPoints = parseFilmGrainPoints(reader, reader.readBits(4), 14, 'luma')
   const chromaScalingFromLuma = !sequence.monochrome && reader.readBit() === 1
   let cbPoints: readonly Av1FilmGrainPoint[] = []
@@ -540,44 +577,187 @@ export const inspectAv1FrameHeader = (
   return { kind, showFrame: reader.readBit() === 1 }
 }
 
+type Av1ReferenceHeaders = readonly (Av1FrameHeader | undefined)[]
+
+const interReferences = (
+  reader: Av1BitReader,
+  sequence: Av1SequenceHeader,
+  references: Av1ReferenceHeaders,
+  errorResilient: boolean,
+  frameSizeOverride: boolean,
+  frameId: number,
+  invalidSlots: number,
+) => {
+  const refFrameIdx: number[] = []
+  const headers: Av1FrameHeader[] = []
+  if (sequence.enableOrderHint && reader.readBit() === 1) {
+    throw unsupportedOperation('AV1 short reference signaling is not supported')
+  }
+  // LAST through ALTREF may alias slots. The primary reference indexes this
+  // seven-entry list, whereas show_existing_frame indexes the eight slots.
+  for (let index = 0; index < 7; index++) {
+    const slot = reader.readBits(3)
+    const reference = references[slot]
+    if (!reference || invalidSlots & (1 << slot))
+      throw invalidInput(`AV1 inter frame refers to missing slot ${slot}`)
+    if (sequence.frameIdNumbersPresent) {
+      const delta = reader.readBits(sequence.deltaFrameIdBits) + 1
+      if (((frameId - delta) & ((1 << sequence.frameIdBits) - 1)) !== reference.frameId)
+        throw invalidInput(`AV1 frame ID does not match reference slot ${slot}`)
+    }
+    refFrameIdx.push(slot)
+    headers.push(reference)
+  }
+  let sizeReference: Av1FrameHeader | undefined
+  if (frameSizeOverride && !errorResilient) {
+    for (const header of headers) {
+      if (reader.readBit() === 1) {
+        sizeReference = header
+        break
+      }
+    }
+  }
+  return { refFrameIdx, headers, sizeReference }
+}
+
+// The skip-mode flag exists only if AV1 can form a pair: one reference
+// on either side of this frame, or two distinct earlier order hints.
+const skipModePair = (
+  references: readonly Av1FrameHeader[],
+  orderHint: number,
+  bits: number,
+): readonly [number, number] | undefined => {
+  if (!bits) return undefined
+  let forward = -1
+  let backward = -1
+  for (const [index, { orderHint: hint }] of references.entries()) {
+    const distance = av1RelativeDist(hint, orderHint, bits)
+    if (
+      distance > 0 &&
+      (backward < 0 || av1RelativeDist(hint, references[backward]?.orderHint ?? 0, bits) < 0)
+    )
+      backward = index
+    if (
+      distance < 0 &&
+      (forward < 0 || av1RelativeDist(hint, references[forward]?.orderHint ?? 0, bits) > 0)
+    )
+      forward = index
+  }
+  const first = references[forward]
+  if (!first) return undefined
+  let other = backward
+  if (other < 0) {
+    for (const [index, { orderHint: hint }] of references.entries()) {
+      if (av1RelativeDist(hint, first.orderHint, bits) >= 0) continue
+      if (other < 0 || av1RelativeDist(hint, references[other]?.orderHint ?? 0, bits) > 0)
+        other = index
+    }
+  }
+  if (other < 0) return undefined
+  // Reference identifiers start at LAST_FRAME (1), independent of slot numbers.
+  return [1 + Math.min(forward, other), 1 + Math.max(forward, other)]
+}
+
 export const parseAv1Frame = (
   sequence: Av1SequenceHeader,
   data: Uint8Array,
   tileGroups?: readonly Uint8Array[],
+  layer: Pick<Av1Obu, 'spatialId' | 'temporalId'> = { spatialId: 0, temporalId: 0 },
+  references?: Av1ReferenceHeaders,
 ): Av1Frame => {
   const reader = new Av1BitReader(data)
+  let isInter = false
+  let showFrame = true
+  let showableFrame = false
+  let errorResilient = true
   if (!sequence.reducedStillPictureHeader) {
     if (reader.readBit() === 1) {
       throw unsupportedOperation('AV1 show-existing-frame headers are not supported')
     }
-    if (reader.readBits(2) !== 0 || reader.readBit() !== 1) {
-      throw unsupportedOperation('Non-reduced AV1 images must use a shown key frame')
+    const frameType = reader.readBits(2)
+    isInter = frameType === 1 && references !== undefined
+    showFrame = reader.readBit() === 1
+    if (!showFrame && !references)
+      throw unsupportedOperation('Hidden AV1 frames require a timed sequence')
+    if (frameType !== 0 && !isInter) {
+      throw unsupportedOperation(
+        references
+          ? 'AV1 animations require a key or inter frame'
+          : 'Non-reduced AV1 images must use a shown key frame',
+      )
     }
-    if (sequence.decoderModelInfoPresent) {
-      throw unsupportedOperation('AV1 decoder-model frame timing is not supported')
-    }
+    if ((isInter || !showFrame) && sequence.stillPicture)
+      throw invalidInput('An AV1 still picture must be a shown key frame')
+    if (showFrame && sequence.framePresentationTimeBits > 0)
+      reader.readBits(sequence.framePresentationTimeBits)
+    showableFrame = showFrame ? isInter : reader.readBit() === 1
+    if (isInter || !showFrame) errorResilient = reader.readBit() === 1
   }
   const disableCdfUpdate = reader.readBit() === 1
   const allowScreenContentTools =
     sequence.forceScreenContentTools === 2
       ? reader.readBit() === 1
       : sequence.forceScreenContentTools === 1
-  if (allowScreenContentTools && sequence.forceIntegerMv === 2) reader.readBit()
-  if (sequence.frameIdNumbersPresent) {
-    throw unsupportedOperation('AV1 frame ID numbers are not supported')
-  }
+  const forceIntegerMv =
+    allowScreenContentTools &&
+    (sequence.forceIntegerMv === 2 ? reader.readBit() === 1 : sequence.forceIntegerMv === 1)
+  const frameId = sequence.frameIdNumbersPresent ? reader.readBits(sequence.frameIdBits) : 0
   let frameSizeOverride = false
+  let orderHint = 0
+  let primaryRefFrame = 7
   if (!sequence.reducedStillPictureHeader) {
     frameSizeOverride = reader.readBit() === 1
-    if (sequence.orderHintBits > 0) reader.readBits(sequence.orderHintBits)
+    if (sequence.orderHintBits > 0) orderHint = reader.readBits(sequence.orderHintBits)
+    if (isInter && !errorResilient) primaryRefFrame = reader.readBits(3)
+    if (sequence.decoderModelInfoPresent && reader.readBit() === 1) {
+      for (const point of sequence.operatingPoints) {
+        if (point.decoderModelPresent && obuBelongsToOperatingPoint(layer, point.idc)) {
+          reader.readBits(sequence.bufferRemovalTimeBits)
+        }
+      }
+    }
   }
 
-  let frameWidth = frameSizeOverride
-    ? reader.readBits(sequence.frameWidthBits) + 1
-    : sequence.maxFrameWidth
-  const frameHeight = frameSizeOverride
-    ? reader.readBits(sequence.frameHeightBits) + 1
-    : sequence.maxFrameHeight
+  const refreshFrameFlags = isInter || !showFrame ? reader.readBits(8) : 0xff
+  // A slot that aged out of the modular ID window, or has a mismatched
+  // order hint, stays invalid until a later picture refreshes it.
+  let invalidSlots = 0
+  if (sequence.frameIdNumbersPresent && references) {
+    const idMask = (1 << sequence.frameIdBits) - 1
+    for (let slot = 0; slot < 8; slot++) {
+      const reference = references[slot]
+      if (reference && ((frameId - reference.frameId) & idMask) > 1 << sequence.deltaFrameIdBits)
+        invalidSlots |= 1 << slot
+    }
+  }
+  if ((isInter || refreshFrameFlags !== 0xff) && errorResilient && sequence.enableOrderHint) {
+    for (let slot = 0; slot < 8; slot++) {
+      if (reader.readBits(sequence.orderHintBits) !== references?.[slot]?.orderHint)
+        invalidSlots |= 1 << slot
+    }
+  }
+  const refs =
+    isInter && references
+      ? interReferences(
+          reader,
+          sequence,
+          references,
+          errorResilient,
+          frameSizeOverride,
+          frameId,
+          invalidSlots,
+        )
+      : undefined
+  const sizeReference = refs?.sizeReference
+  let frameWidth =
+    sizeReference?.upscaledWidth ??
+    (frameSizeOverride ? reader.readBits(sequence.frameWidthBits) + 1 : sequence.maxFrameWidth)
+  const frameHeight =
+    sizeReference?.frameHeight ??
+    (frameSizeOverride ? reader.readBits(sequence.frameHeightBits) + 1 : sequence.maxFrameHeight)
+  if (frameWidth > sequence.maxFrameWidth || frameHeight > sequence.maxFrameHeight) {
+    throw invalidInput('AV1 frame dimensions exceed the sequence maximum')
+  }
   const upscaledWidth = frameWidth
   let superresDenominator = 8
   if (sequence.enableSuperres && reader.readBit() === 1) {
@@ -586,15 +766,48 @@ export const parseAv1Frame = (
   }
   const miColumns = 2 * ((frameWidth + 7) >> 3)
   const miRows = 2 * ((frameHeight + 7) >> 3)
-  const differentRenderSize = reader.readBit() === 1
-  const renderWidth = differentRenderSize ? reader.readBits(16) + 1 : upscaledWidth
-  const renderHeight = differentRenderSize ? reader.readBits(16) + 1 : frameHeight
+  const differentRenderSize = !sizeReference && reader.readBit() === 1
+  const renderWidth =
+    sizeReference?.renderWidth ?? (differentRenderSize ? reader.readBits(16) + 1 : upscaledWidth)
+  const renderHeight =
+    sizeReference?.renderHeight ?? (differentRenderSize ? reader.readBits(16) + 1 : frameHeight)
   const allowIntrabc =
-    allowScreenContentTools && upscaledWidth === frameWidth ? reader.readBit() === 1 : false
-  if (!sequence.reducedStillPictureHeader && !disableCdfUpdate) reader.readBit()
+    !isInter && allowScreenContentTools && upscaledWidth === frameWidth && reader.readBit() === 1
+  let allowHighPrecisionMv = false
+  let interpolationFilter: Av1InterHeader['interpolationFilter'] = 4
+  let isMotionModeSwitchable = false
+  let useRefFrameMvs = false
+  if (refs) {
+    if (frameWidth !== upscaledWidth) {
+      throw unsupportedOperation('AV1 inter super-resolution is not supported')
+    }
+    for (const reference of refs.headers) {
+      if (reference.upscaledWidth === frameWidth && reference.frameHeight === frameHeight) continue
+      if (!layer.spatialId)
+        throw unsupportedOperation('AV1 scaled inter references require a spatial layer')
+      if (
+        reference.upscaledWidth > 2 * frameWidth ||
+        reference.frameHeight > 2 * frameHeight ||
+        16 * reference.upscaledWidth < frameWidth ||
+        16 * reference.frameHeight < frameHeight
+      )
+        throw invalidInput('AV1 spatial reference dimensions exceed the supported scale range')
+    }
+    allowHighPrecisionMv = !forceIntegerMv && reader.readBit() === 1
+    if (reader.readBit() === 0) {
+      const filter = ([0, 1, 2, 3] as const)[reader.readBits(2)]
+      if (filter === undefined) throw invalidInput('Invalid AV1 interpolation filter')
+      interpolationFilter = filter
+    }
+    isMotionModeSwitchable = reader.readBit() === 1
+    useRefFrameMvs = !errorResilient && sequence.enableReferenceFrameMvs && reader.readBit() === 1
+  }
+  const disableFrameEndUpdateCdf =
+    sequence.reducedStillPictureHeader || disableCdfUpdate || reader.readBit() === 1
   const layout = parseTileLayout(reader, sequence, miColumns, miRows)
   const quantization = parseQuantization(reader, sequence)
-  const segmentation = parseSegmentation(reader)
+  // With PRIMARY_REF_NONE, the map and feature data are both explicit.
+  const segmentation = parseSegmentation(reader, isInter && primaryRefFrame !== 7)
   let deltaQPresent = false
   let deltaQResolution = 0
   let deltaLfPresent = false
@@ -604,6 +817,7 @@ export const parseAv1Frame = (
       deltaQResolution = reader.readBits(2)
       if (!allowIntrabc) deltaLfPresent = reader.readBit() === 1
       if (deltaLfPresent) {
+        if (isInter) throw unsupportedOperation('AV1 inter delta loop filters are not supported')
         reader.readBits(2)
         reader.readBit()
       }
@@ -630,12 +844,45 @@ export const parseAv1Frame = (
   }
   const allLossless = codedLossless && frameWidth === upscaledWidth
   const planes = sequence.monochrome ? 1 : 3
-  const loopFilter = parseLoopFilter(reader, planes, codedLossless, allowIntrabc)
+  const loopFilter = parseLoopFilter(
+    reader,
+    planes,
+    codedLossless,
+    allowIntrabc,
+    refs?.headers[primaryRefFrame],
+  )
   const cdef = parseCdef(reader, sequence, planes, codedLossless, allowIntrabc)
   const restoration = parseRestoration(reader, sequence, planes, allLossless, allowIntrabc)
   const transformMode = codedLossless ? '4x4' : reader.readBit() === 1 ? 'select' : 'largest'
+  let inter: Av1InterHeader | undefined
+  if (refs) {
+    const referenceSelect = reader.readBit() === 1
+    const pair = referenceSelect
+      ? skipModePair(refs.headers, orderHint, sequence.orderHintBits)
+      : undefined
+    const skipModePresent = pair !== undefined && reader.readBit() === 1
+    const allowWarpedMotion =
+      !errorResilient && sequence.enableWarpedMotion && reader.readBit() === 1
+    inter = {
+      referenceSelect,
+      skipModePresent,
+      skipModeFrames: skipModePresent ? pair : undefined,
+      refFrameIdx: refs.refFrameIdx,
+      primaryRefFrame,
+      forceIntegerMv,
+      allowHighPrecisionMv,
+      interpolationFilter,
+      isMotionModeSwitchable,
+      useRefFrameMvs,
+      allowWarpedMotion,
+    }
+  }
   const reducedTransformSet = reader.readBit() === 1
-  const filmGrain = parseFilmGrain(reader, sequence)
+  if (isInter && reader.readBits(7) !== 0) {
+    throw unsupportedOperation('AV1 non-identity global motion is not supported')
+  }
+  const filmGrain =
+    showFrame || showableFrame ? parseFilmGrain(reader, sequence, inter, references) : undefined
   if (tileGroups === undefined) reader.alignToByte()
   else reader.readTrailingBits()
   const headerBytes = reader.bytePosition
@@ -700,6 +947,14 @@ export const parseAv1Frame = (
 
   return {
     header: {
+      frameId,
+      invalidSlots,
+      showFrame,
+      showableFrame,
+      orderHint,
+      refreshFrameFlags,
+      disableFrameEndUpdateCdf,
+      ...(inter ? { inter } : {}),
       frameWidth,
       frameHeight,
       upscaledWidth,
@@ -750,32 +1005,66 @@ export const parseAv1Frame = (
   }
 }
 
+// Validate order while collecting payload views. Searching the full list for
+// each tile group would make a long OBU sequence quadratic.
+const frameUnit = (obus: readonly Av1Obu[]) => {
+  let header: Av1Obu | undefined
+  let groups: Uint8Array[] | undefined
+  for (const obu of obus) {
+    if (obu.type === av1ObuType.frame || obu.type === av1ObuType.frameHeader) {
+      if (header) throw unsupportedOperation('Multiple AV1 frames per sample are not supported')
+      header = obu
+      if (obu.type === av1ObuType.frameHeader) groups = []
+    } else if (obu.type === av1ObuType.tileGroup) {
+      if (!header || !groups)
+        throw invalidInput('AV1 tile-group OBUs must follow the frame-header OBU')
+      if (obu.spatialId !== header.spatialId || obu.temporalId !== header.temporalId) {
+        throw invalidInput('AV1 tile-group OBU does not match its frame-header layer')
+      }
+      groups.push(obu.payload)
+    } else if (obu.type === av1ObuType.tileList || obu.type === av1ObuType.redundantFrameHeader) {
+      throw unsupportedOperation('AV1 tile lists and redundant frame headers are not supported')
+    } else if (header && obu.type === av1ObuType.temporalDelimiter) {
+      throw unsupportedOperation('Multiple AV1 temporal units per sample are not supported')
+    }
+  }
+  if (!header) throw invalidInput('AV1 frame header is missing')
+  return { header, groups }
+}
+
 export const parseAv1FrameObus = (
   sequence: Av1SequenceHeader,
   obus: readonly Av1Obu[],
 ): Av1Frame => {
-  const frames = obus.filter((obu) => obu.type === av1ObuType.frame)
-  const frameHeaders = obus.filter((obu) => obu.type === av1ObuType.frameHeader)
-  const tileGroups = obus.filter((obu) => obu.type === av1ObuType.tileGroup)
-  if (frames.length === 1 && frameHeaders.length === 0 && tileGroups.length === 0) {
-    const frame = frames[0]
-    if (!frame) throw invalidInput('AV1 frame OBU is missing')
-    return parseAv1Frame(sequence, frame.payload)
-  }
-  if (frames.length === 0 && frameHeaders.length === 1 && tileGroups.length > 0) {
-    const frameHeader = frameHeaders[0]
-    if (!frameHeader) throw invalidInput('AV1 frame-header OBU is missing')
-    const frameHeaderIndex = obus.indexOf(frameHeader)
-    if (tileGroups.some((obu) => obus.indexOf(obu) <= frameHeaderIndex)) {
-      throw invalidInput('AV1 tile-group OBUs must follow the frame-header OBU')
+  const { header, groups } = frameUnit(obus)
+  return parseAv1Frame(sequence, header.payload, groups, header)
+}
+
+export const parseAv1AnimationFrame = (
+  sequence: Av1SequenceHeader,
+  obus: readonly Av1Obu[],
+  references: Av1ReferenceHeaders,
+): Av1Frame | { readonly showExisting: number } => {
+  const { header, groups } = frameUnit(obus)
+  if (!sequence.reducedStillPictureHeader && header.type === av1ObuType.frameHeader) {
+    const reader = new Av1BitReader(header.payload)
+    if (reader.readBit() === 1) {
+      if (sequence.stillPicture) throw invalidInput('An AV1 still picture cannot show a reference')
+      if (groups?.length) throw invalidInput('An AV1 show-existing frame cannot have tile groups')
+      const showExisting = reader.readBits(3)
+      if (sequence.framePresentationTimeBits > 0)
+        reader.readBits(sequence.framePresentationTimeBits)
+      if (
+        sequence.frameIdNumbersPresent &&
+        reader.readBits(sequence.frameIdBits) !== references[showExisting]?.frameId
+      )
+        throw invalidInput('AV1 display frame ID does not match the requested slot')
+      reader.readTrailingBits()
+      if (!references[showExisting]?.showableFrame) {
+        throw invalidInput(`AV1 slot ${showExisting} has no showable frame`)
+      }
+      return { showExisting }
     }
-    return parseAv1Frame(
-      sequence,
-      frameHeader.payload,
-      tileGroups.map((obu) => obu.payload),
-    )
   }
-  throw unsupportedOperation(
-    'AVIF decode requires one complete AV1 frame OBU or one frame-header OBU followed by tile groups',
-  )
+  return parseAv1Frame(sequence, header.payload, groups, header, references)
 }

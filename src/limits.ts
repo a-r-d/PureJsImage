@@ -39,7 +39,8 @@ export const resolveImageLimit = (
   name: keyof typeof defaults,
 ): number => positiveInteger(name, options[name] ?? defaults[name])
 
-export const resolveLimits = (options: ImageLimitOptions = {}): Readonly<ImageLimits> => {
+export const resolveLimits = (options?: ImageLimitOptions): Readonly<ImageLimits> => {
+  if (options === undefined) return defaults
   const limits: ImageLimits = { ...defaults }
   for (const name of [
     'maxWidth',

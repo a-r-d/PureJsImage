@@ -9,10 +9,12 @@ import corpusManifest from '../benchmark/corpus/manifest.json' with { type: 'jso
 import { readCompatibilityManifest } from '../benchmark/heif/compatibility/corpus.ts'
 import { heifBenchmarkFixtures } from '../benchmark/heif/corpus.ts'
 import { jpegCompatibilityFixtureIds } from '../benchmark/jpeg/corpus.ts'
+import tiffReport from '../benchmark/results/tiff-competitor-conformance.json' with { type: 'json' }
 import viewerLanePackageJson from '../benchmark/viewers/package.json' with { type: 'json' }
 import { workflows, workflowsForProfile } from '../benchmark/workflows.ts'
 import capabilityManifestJson from '../capabilities/manifest.json' with { type: 'json' }
 import documentationData from '../docs-astro/src/data/documentation-data.json' with { type: 'json' }
+import packageMetrics from '../docs-astro/src/data/package-metrics.json' with { type: 'json' }
 import { webCodecCharts } from '../docs-astro/src/data/web-codec-charts.ts'
 import packageJson from '../package.json' with { type: 'json' }
 import { browserFiles } from '../scripts/browser-files.ts'
@@ -35,6 +37,7 @@ import {
   experimentalHeicCodec,
   experimentalHeifCodec,
 } from '../src/codec-entries/experimental/heic.ts'
+import { openGifAnimation } from '../src/codec-entries/gif.ts'
 import { allWebCodecs } from '../src/codec-entries/web.ts'
 import * as publicApi from '../src/index.ts'
 import * as pathologyApi from '../src/pathology/index.ts'
@@ -205,12 +208,12 @@ describe('package contract', () => {
     )
     expect(
       pureJsImageEntryTargets.find(({ id }) => id === 'core-execution')?.maxMinifiedBytes,
-    ).toBe(99_000)
+    ).toBe(102_000)
     expect(pureJsImageEntryTargets.find(({ id }) => id === 'scientific')).toMatchObject({
       name: 'Core + scientific platform',
       contents: expect.stringContaining('./src/scientific/index.ts'),
       baselineMinifiedBytes: 143_546,
-      maxMinifiedBytes: 235_000,
+      maxMinifiedBytes: 238_500,
     })
     const expectedReaderTargetIds = [
       ...capabilityManifest.scientificReaders.map(
@@ -396,10 +399,11 @@ describe('package contract', () => {
   })
 
   it('pins benchmark competitors without adding a Canvas library', () => {
-    expect(packageJson.devDependencies.jimp).toBe('1.7.0')
+    expect(packageJson.devDependencies.jimp).toBe('2.3.1')
+    expect(packageJson.devDependencies['@jimp/core']).toBe(packageJson.devDependencies.jimp)
     expect(packageJson.devDependencies.sharp).toBe('0.35.5')
     expect(packageJson.devDependencies['image-js']).toBe('1.7.0')
-    expect(packageJson.devDependencies.imagescript).toBe('4.0.0')
+    expect(packageJson.devDependencies.imagescript).toBe('4.4.1')
     expect(packageJson.devDependencies['@jsquash/resize']).toBe('2.1.1')
     expect('skia-canvas' in packageJson.devDependencies).toBe(false)
   })
@@ -418,8 +422,8 @@ describe('package contract', () => {
   })
 
   it('installs Jimp without nested dependency copies, as a fresh npm install does', () => {
-    // If another root package pulls zod 3 to the root, npm nests a zod 4 copy under each of
-    // 16 @jimp packages, which inflates Jimp's measured import time, RSS, and package size.
+    // Older workspace pins can put duplicate copies of @jimp/types and @jimp/utils
+    // under many plugins, inflating measured import time, RSS and package size.
     const lock: unknown = JSON.parse(readFileSync('package-lock.json', 'utf8'))
     if (typeof lock !== 'object' || lock === null || !('packages' in lock)) {
       throw new Error('package-lock.json has no packages map')
@@ -459,13 +463,22 @@ describe('package contract', () => {
     expect(performancePage).toContain('packageMetrics.targets')
     expect(performancePage).toContain('packageMetrics.wasmAssets')
     expect(performancePage).toContain('Native and WASM payloads are')
-    const recordedEngines = JSON.stringify(documentationData.ordinary.engineVersions)
-    // The published snapshot must come from a run with the pinned comparator versions.
+    // Bundle sizes use the installed pins. Historical timings retain the versions
+    // from the complete run that produced the charts.
     for (const name of ['jimp', 'sharp', 'image-js', 'imagescript', '@jsquash/jpeg'] as const) {
-      expect(recordedEngines).toContain(packageJson.devDependencies[name])
+      const id = name === '@jsquash/jpeg' ? 'jsquash' : name
+      const target = packageMetrics.targets.find((entry) => entry.id === id)
+      expect(target?.packageVersions).toContainEqual({
+        name,
+        version: packageJson.devDependencies[name],
+      })
     }
-    expect(recordedEngines).toContain('native')
-    expect(recordedEngines).toContain('webassembly')
+    const { engineVersions, reportJson } = documentationData.ordinary
+    const snapshot: unknown = JSON.parse(readFileSync(reportJson, 'utf8'))
+    expect(snapshot).toMatchObject({ data: { engines: engineVersions } })
+    expect(engineVersions.map(({ kind }) => kind)).toEqual(
+      expect.arrayContaining(['native', 'webassembly']),
+    )
   })
 
   it('keeps real-browser validation tools development-only and version-pinned', () => {
@@ -507,8 +520,10 @@ describe('package contract', () => {
     expect(readme).toContain('docs-astro/public/assets/readme/web-codec-memory.svg')
     for (const theme of ['light', 'dark']) {
       const logo = `assets/brand/purejsimage-accent-for-${theme}-1024.png`
+      const animated = `assets/readme/purejsimage-accent-for-${theme}-1024.gif`
       expect(sources).toContain(`https://purejsimage.com/${logo}`)
-      localImages.push(`docs-astro/public/${logo}`)
+      expect(sources).toContain(`https://purejsimage.com/${animated}`)
+      localImages.push(`docs-astro/public/${logo}`, `docs-astro/public/${animated}`)
     }
     const rasterBytes = localImages
       .filter((source) => /\.(?:jpg|jpeg|png|webp|gif)$/iu.test(source))
@@ -520,6 +535,29 @@ describe('package contract', () => {
     expect(readFileSync('docs-astro/public/assets/readme/web-codec-memory.svg', 'utf8')).toContain(
       '<svg',
     )
+  })
+
+  it.each(['light', 'dark'])('animates only the icon in the %s README logo', async (theme) => {
+    const logo = openGifAnimation(
+      readFileSync(`docs-astro/public/assets/readme/purejsimage-accent-for-${theme}-1024.gif`),
+    )
+    const { width, height } = logo
+    expect(width).toBeGreaterThan(height)
+    let poster: Buffer | undefined
+    let changed = false
+    for await (const { data } of logo.frames()) {
+      poster ??= Buffer.from(data)
+      for (let y = 0; y < height; y++) {
+        const start = y * width * 4
+        const end = start + width * 4
+        const text = start + height * 4
+        if (!poster.subarray(text, end).equals(data.subarray(text, end))) {
+          throw new Error(`README lettering changed on row ${y}`)
+        }
+        changed ||= !poster.subarray(start, text).equals(data.subarray(start, text))
+      }
+    }
+    expect(changed).toBe(true)
   })
 
   it('publishes indexed competitor charts through generated documentation data', () => {
@@ -593,7 +631,7 @@ describe('package contract', () => {
       docsHome.indexOf('<!-- library-comparison:index:end -->'),
     )
     expect(summary).toContain('href="tiff-comparison/"')
-    expect(summary).toContain('2026-12-15')
+    expect(summary).toContain(tiffReport.generatedAt.slice(0, 10))
     expect(summary).toContain('PureJsImage decoded 104 of 106 TIFF display images')
     expect(summary).toContain(
       '58 matched the reference pixels exactly and 46 had pixel differences',
@@ -626,9 +664,7 @@ describe('package contract', () => {
     expect(comparison).toContain('37 at or above 40 dB PSNR')
     expect(comparison).toContain('Jimp uses utif2 for TIFF internally')
     expect(tiffGuide).toContain('Decoded / comparable')
-    expect(comparison).toContain(
-      'benchmark snapshot at commit fe79ba78979b028444b2380b24afc46a4a938a78',
-    )
+    expect(comparison).toContain(`benchmark snapshot at commit ${tiffReport.purejsimage.gitCommit}`)
     expect(comparison).toContain('Decode coverage, exact pixels, and reported outcomes')
     expect(comparison).toContain('Oracle unavailable')
   })

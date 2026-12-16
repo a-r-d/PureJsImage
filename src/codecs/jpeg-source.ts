@@ -48,6 +48,8 @@ export class JpegEntropyReader {
   #bufferStart: number
   #offset = 0
   #end = 0
+  // Only the low bitCount bits are live. Every read masks its result, so
+  // appending a byte can leave consumed bits in the high end of this int32.
   #bits = 0
   #ended = false
   #bitCount = 0
@@ -122,8 +124,7 @@ export class JpegEntropyReader {
     } else {
       this.#offset += 1
     }
-    if (this.#bitCount === 0) this.#bits = 0
-    this.#bits = ((this.#bits << 8) | value) >>> 0
+    this.#bits = (this.#bits << 8) | value
     this.#bitCount += 8
     return true
   }
@@ -145,8 +146,7 @@ export class JpegEntropyReader {
       }
       if (stuffed !== 0) throw invalidInput(`Unexpected JPEG marker ff${stuffed.toString(16)}`)
     }
-    if (this.#bitCount === 0) this.#bits = 0
-    this.#bits = ((this.#bits << 8) | value) >>> 0
+    this.#bits = (this.#bits << 8) | value
     this.#bitCount += 8
   }
 
@@ -183,7 +183,6 @@ export class JpegEntropyReader {
       const shift = this.#bitCount - take
       value = (value << take) | ((this.#bits >>> shift) & ((1 << take) - 1))
       this.#bitCount -= take
-      if (this.#bitCount === 0) this.#bits = 0
       remaining -= take
     }
     return value
@@ -203,7 +202,6 @@ export class JpegEntropyReader {
       if (this.#bitCount === 0) this.#fillBits()
       const take = Math.min(remaining, this.#bitCount)
       this.#bitCount -= take
-      if (this.#bitCount === 0) this.#bits = 0
       remaining -= take
     }
   }
@@ -241,8 +239,7 @@ export class JpegEntropyReader {
         } else {
           offset += 1
         }
-        if (bitCount === 0) bits = 0
-        bits = ((bits << 8) | value) >>> 0
+        bits = (bits << 8) | value
         bitCount += 8
       }
       const prefix = (bits >>> (bitCount - 8)) & 255
@@ -268,7 +265,6 @@ export class JpegEntropyReader {
         }
         const take = remaining < bitCount ? remaining : bitCount
         bitCount -= take
-        if (bitCount === 0) bits = 0
         remaining -= take
       }
       if (extra === 0) {
@@ -298,7 +294,10 @@ export class JpegEntropyReader {
   receiveAndExtend(length: number): number {
     if (length === 0) return 0
     const value = this.readBits(length)
-    return value >= 1 << (length - 1) ? value : value + (-1 << length) + 1
+    // A leading zero denotes a negative amplitude. Apply the JPEG bias
+    // under a sign mask so either polarity takes the same path.
+    const negative = (value - (1 << (length - 1))) >> 31
+    return value + (negative & ((-1 << length) + 1))
   }
 
   restart(expected: number): number {

@@ -150,7 +150,7 @@ type InverseDct = (
   quantization: Int32Array,
   workspace: Float64Array,
   activeRowIndices: Uint8Array,
-  sampleWorkspace: Float64Array,
+  scaled: Float64Array | undefined,
   output: Uint8Array,
   outputStride: number,
   blockX: number,
@@ -272,7 +272,13 @@ const packedAcPrefixes = (lengths: Uint8Array, symbols: Uint8Array): Int32Array 
     const bits = lengths[prefix] ?? 0
     const symbol = symbols[prefix] ?? 0
     const size = symbol & 15
-    if (bits === 0 || bits + size > 8) continue
+    if (bits === 0) continue
+    // A nonempty JPEG amplitude is never zero. Use zero to signal that
+    // only the Huffman code fits and leave the magnitude bits for the caller.
+    if (bits + size > 8) {
+      packed[prefix] = (symbol << 4) | bits
+      continue
+    }
     const raw = (prefix >> (8 - bits - size)) & ((1 << size) - 1)
     const value = size === 0 || raw >= 1 << (size - 1) ? raw : raw + 1 - (1 << size)
     // Low four bits count consumed bits, followed by the symbol and signed amplitude.
@@ -1066,8 +1072,9 @@ const decodeBlock = (
     }
     index += zeroes
     if (index >= 64) throw invalidInput('JPEG AC coefficient exceeds its block')
+    const amplitude = packed >> 12
     coefficients[byte(zigZag, index)] =
-      packed === 0 ? reader.receiveAndExtend(length) : packed >> 12
+      amplitude === 0 ? reader.receiveAndExtend(length) : amplitude
     index += 1
   }
   return index
@@ -1179,10 +1186,11 @@ const decodeBlockLimited = (
     }
     index += zeroes
     if (index >= 64) throw invalidInput('JPEG AC coefficient exceeds its block')
+    const amplitude = packed >> 12
     if (index <= lastZigZag) {
       coefficients[byte(zigZag, index)] =
-        packed === 0 ? reader.receiveAndExtend(length) : packed >> 12
-    } else if (packed === 0) {
+        amplitude === 0 ? reader.receiveAndExtend(length) : amplitude
+    } else if (amplitude === 0) {
       reader.skipBits(length)
     }
     index += 1
@@ -1265,18 +1273,174 @@ const inverseDctLowFrequencies = (
   }
 }
 
+// Arai, Agui and Nakajima's scaled 8-point IDCT. Fold the first
+// basis value for both axes into each quantizer once per component.
+const prepareIdct = ({ quantization }: { readonly quantization: Int32Array }) =>
+  Float64Array.from(
+    quantization,
+    (value, i) => value * (idctBasis[(i % 8) * 8] ?? 0) * (idctBasis[i - (i % 8)] ?? 0),
+  )
+
+const twiceSin = 2 * Math.sin(Math.PI / 8)
+const twiceCos = 2 * Math.cos(Math.PI / 8)
+const rotationDifference = twiceCos - twiceSin
+const rotationSum = twiceCos + twiceSin
+
+// The high 16 bits hold the rounded sample. At a half-integer the
+// fractional part wraps from 0xffff to zero. Recompute the block in
+// the original summation order if either side could round differently.
+const nearHalf = (sample: number) => ((sample + 1) & 0xffff) < 3
+
+const inverseDctFast = (
+  coefficients: JpegCoefficients,
+  table: Float64Array,
+  workspace: Float64Array,
+  output: Uint8Array,
+  outputStride: number,
+  blockX: number,
+  blockY: number,
+  coefficientOffset: number,
+): boolean => {
+  let magnitude = 0
+  for (let y = 0; y < 64; y += 8) {
+    const k = coefficientOffset + y
+    const c0 = (coefficients[k] ?? 0) * (table[y] ?? 0)
+    const c1 = (coefficients[k + 1] ?? 0) * (table[y + 1] ?? 0)
+    const c2 = (coefficients[k + 2] ?? 0) * (table[y + 2] ?? 0)
+    const c3 = (coefficients[k + 3] ?? 0) * (table[y + 3] ?? 0)
+    const c4 = (coefficients[k + 4] ?? 0) * (table[y + 4] ?? 0)
+    const c5 = (coefficients[k + 5] ?? 0) * (table[y + 5] ?? 0)
+    const c6 = (coefficients[k + 6] ?? 0) * (table[y + 6] ?? 0)
+    const c7 = (coefficients[k + 7] ?? 0) * (table[y + 7] ?? 0)
+    magnitude +=
+      Math.abs(c0) +
+      Math.abs(c1) +
+      Math.abs(c2) +
+      Math.abs(c3) +
+      Math.abs(c4) +
+      Math.abs(c5) +
+      Math.abs(c6) +
+      Math.abs(c7)
+
+    // The horizontal pass writes the intermediate rows.
+    const a = c0 + c4
+    const b = c0 - c4
+    const u = c2 + c6
+    const v = (c2 - c6) * Math.SQRT2 - u
+    const e0 = a + u
+    const e1 = b + v
+    const e2 = b - v
+    const e3 = a - u
+    const p = c1 + c7
+    const q = c3 + c5
+    const r = c1 - c7
+    const t = c3 - c5
+    const z = twiceSin * (r + t)
+    const o0 = p + q
+    const o1 = z + rotationDifference * r - o0
+    const o2 = Math.SQRT2 * (p - q) - o1
+    const o3 = z - rotationSum * t - o2
+    workspace[y] = e0 + o0
+    workspace[y + 1] = e1 + o1
+    workspace[y + 2] = e2 + o2
+    workspace[y + 3] = e3 + o3
+    workspace[y + 4] = e3 - o3
+    workspace[y + 5] = e2 - o2
+    workspace[y + 6] = e1 - o1
+    workspace[y + 7] = e0 - o0
+  }
+  // The largest ratio of a cosine to its first value is below 5.1 on
+  // either axis. Thus each output is bounded by 1024 * 5.1² + 128.5,
+  // safely inside signed 16.16. The rounding guard of 1/65536 also
+  // exceeds the accumulated binary64 error by several orders of magnitude.
+  if (magnitude > 1024) return false
+
+  // Write the vertical pass directly to the component plane.
+  const start = blockY * 8 * outputStride + blockX * 8
+  for (let x = 0; x < 8; x++) {
+    const c0 = workspace[x] ?? 0
+    const c1 = workspace[8 + x] ?? 0
+    const c2 = workspace[16 + x] ?? 0
+    const c3 = workspace[24 + x] ?? 0
+    const c4 = workspace[32 + x] ?? 0
+    const c5 = workspace[40 + x] ?? 0
+    const c6 = workspace[48 + x] ?? 0
+    const c7 = workspace[56 + x] ?? 0
+
+    const a = c0 + c4
+    const b = c0 - c4
+    const u = c2 + c6
+    const v = (c2 - c6) * Math.SQRT2 - u
+    const e0 = a + u
+    const e1 = b + v
+    const e2 = b - v
+    const e3 = a - u
+    const p = c1 + c7
+    const q = c3 + c5
+    const r = c1 - c7
+    const t = c3 - c5
+    const z = twiceSin * (r + t)
+    const o0 = p + q
+    const o1 = z + rotationDifference * r - o0
+    const o2 = Math.SQRT2 * (p - q) - o1
+    const o3 = z - rotationSum * t - o2
+    const s0 = ((e0 + o0 + 128.5) * 65_536) | 0
+    if (nearHalf(s0)) return false
+    const s1 = ((e1 + o1 + 128.5) * 65_536) | 0
+    if (nearHalf(s1)) return false
+    const s2 = ((e2 + o2 + 128.5) * 65_536) | 0
+    if (nearHalf(s2)) return false
+    const s3 = ((e3 + o3 + 128.5) * 65_536) | 0
+    if (nearHalf(s3)) return false
+    const s4 = ((e3 - o3 + 128.5) * 65_536) | 0
+    if (nearHalf(s4)) return false
+    const s5 = ((e2 - o2 + 128.5) * 65_536) | 0
+    if (nearHalf(s5)) return false
+    const s6 = ((e1 - o1 + 128.5) * 65_536) | 0
+    if (nearHalf(s6)) return false
+    const s7 = ((e0 - o0 + 128.5) * 65_536) | 0
+    if (nearHalf(s7)) return false
+    output[start + x] = Math.max(0, Math.min(255, s0 >> 16))
+    output[start + x + outputStride] = Math.max(0, Math.min(255, s1 >> 16))
+    output[start + x + 2 * outputStride] = Math.max(0, Math.min(255, s2 >> 16))
+    output[start + x + 3 * outputStride] = Math.max(0, Math.min(255, s3 >> 16))
+    output[start + x + 4 * outputStride] = Math.max(0, Math.min(255, s4 >> 16))
+    output[start + x + 5 * outputStride] = Math.max(0, Math.min(255, s5 >> 16))
+    output[start + x + 6 * outputStride] = Math.max(0, Math.min(255, s6 >> 16))
+    output[start + x + 7 * outputStride] = Math.max(0, Math.min(255, s7 >> 16))
+  }
+
+  return true
+}
+
 const inverseDct = (
   coefficients: JpegCoefficients,
   quantization: Int32Array,
   workspace: Float64Array,
   activeRowIndices: Uint8Array,
-  _sampleWorkspace: Float64Array,
+  scaled: Float64Array | undefined,
   output: Uint8Array,
   outputStride: number,
   blockX: number,
   blockY: number,
   coefficientOffset = 0,
 ): void => {
+  if (
+    scaled &&
+    inverseDctFast(
+      coefficients,
+      scaled,
+      workspace,
+      output,
+      outputStride,
+      blockX,
+      blockY,
+      coefficientOffset,
+    )
+  )
+    return
+
+  // Exact fallback for extreme coefficients and ambiguous rounding.
   let activeRowCount = 0
   for (let vertical = 0; vertical < 8; vertical += 1) {
     const rowOffset = vertical * 8
@@ -1355,7 +1519,7 @@ const inverseDct4: InverseDct = (
   quantization,
   _workspace,
   _activeRowIndices,
-  _sampleWorkspace,
+  _scaled,
   output,
   outputStride,
   blockX,
@@ -1441,7 +1605,7 @@ const inverseDct2: InverseDct = (
   quantization,
   _workspace,
   _activeRowIndices,
-  _sampleWorkspace,
+  _scaled,
   output,
   outputStride,
   blockX,
@@ -1479,7 +1643,7 @@ const inverseDct1: InverseDct = (
   quantization,
   _workspace,
   _activeRowIndices,
-  _sampleWorkspace,
+  _scaled,
   output,
   outputStride,
   blockX,
@@ -1826,49 +1990,78 @@ const renderHalfWidthChromaRows = (
     const bottomRow = topRow + chromaRowStep
     const bottomWeight = (localY & 1) === 0 ? 3 : 1
     const topWeight = 4 - bottomWeight
-    let x = startX
-    let column = Math.floor((x - 1) / 2)
-    const firstColumn = Math.max(0, column)
-    let blueLeft =
-      byte(blueChromaPlane, topRow + firstColumn) * topWeight +
-      byte(blueChromaPlane, bottomRow + firstColumn) * bottomWeight
-    let redLeft =
-      byte(redChromaPlane, topRow + firstColumn) * topWeight +
-      byte(redChromaPlane, bottomRow + firstColumn) * bottomWeight
+
+    // An even first x needs the preceding column. In the interior the odd and
+    // following even x always use the same two columns, in opposite ratios.
+    let column = startX >> 1
+    let source = lumaRow + startX
     let target = row * width * 3
-    while (x < endX) {
+    let blueLeft =
+      (blueChromaPlane[topRow + column] ?? 0) * topWeight +
+      (blueChromaPlane[bottomRow + column] ?? 0) * bottomWeight
+    let redLeft =
+      (redChromaPlane[topRow + column] ?? 0) * topWeight +
+      (redChromaPlane[bottomRow + column] ?? 0) * bottomWeight
+    if ((startX & 1) === 0) {
+      const previous = Math.max(0, column - 1)
+      const bluePrevious =
+        (blueChromaPlane[topRow + previous] ?? 0) * topWeight +
+        (blueChromaPlane[bottomRow + previous] ?? 0) * bottomWeight
+      const redPrevious =
+        (redChromaPlane[topRow + previous] ?? 0) * topWeight +
+        (redChromaPlane[bottomRow + previous] ?? 0) * bottomWeight
+      writeYcbcrPixel(
+        data,
+        target,
+        luminancePlane[source] ?? 0,
+        ((3 * blueLeft + bluePrevious + 8) >> 4) - 128,
+        ((3 * redLeft + redPrevious + 8) >> 4) - 128,
+      )
+      source++
+      target += 3
+    }
+    const end = lumaRow + endX
+    for (; source + 1 < end; source += 2, target += 6) {
       column++
-      const right = Math.min(column, chromaWidth - 1)
       const blueRight =
-        byte(blueChromaPlane, topRow + right) * topWeight +
-        byte(blueChromaPlane, bottomRow + right) * bottomWeight
+        (blueChromaPlane[topRow + column] ?? 0) * topWeight +
+        (blueChromaPlane[bottomRow + column] ?? 0) * bottomWeight
       const redRight =
-        byte(redChromaPlane, topRow + right) * topWeight +
-        byte(redChromaPlane, bottomRow + right) * bottomWeight
-      if ((x & 1) !== 0) {
-        writeYcbcrPixel(
-          data,
-          target,
-          byte(luminancePlane, lumaRow + x),
-          ((3 * blueLeft + blueRight + 8) >> 4) - 128,
-          ((3 * redLeft + redRight + 8) >> 4) - 128,
-        )
-        x++
-        target += 3
-      }
-      if (x < endX) {
-        writeYcbcrPixel(
-          data,
-          target,
-          byte(luminancePlane, lumaRow + x),
-          ((blueLeft + 3 * blueRight + 8) >> 4) - 128,
-          ((redLeft + 3 * redRight + 8) >> 4) - 128,
-        )
-        x++
-        target += 3
-      }
+        (redChromaPlane[topRow + column] ?? 0) * topWeight +
+        (redChromaPlane[bottomRow + column] ?? 0) * bottomWeight
+      writeYcbcrPixel(
+        data,
+        target,
+        luminancePlane[source] ?? 0,
+        ((3 * blueLeft + blueRight + 8) >> 4) - 128,
+        ((3 * redLeft + redRight + 8) >> 4) - 128,
+      )
+      writeYcbcrPixel(
+        data,
+        target + 3,
+        luminancePlane[source + 1] ?? 0,
+        ((blueLeft + 3 * blueRight + 8) >> 4) - 128,
+        ((redLeft + 3 * redRight + 8) >> 4) - 128,
+      )
       blueLeft = blueRight
       redLeft = redRight
+    }
+    // A final unpaired odd x can reach the padded right edge.
+    if (source < end) {
+      const last = Math.min(column + 1, chromaWidth - 1)
+      const blueRight =
+        (blueChromaPlane[topRow + last] ?? 0) * topWeight +
+        (blueChromaPlane[bottomRow + last] ?? 0) * bottomWeight
+      const redRight =
+        (redChromaPlane[topRow + last] ?? 0) * topWeight +
+        (redChromaPlane[bottomRow + last] ?? 0) * bottomWeight
+      writeYcbcrPixel(
+        data,
+        target,
+        luminancePlane[source] ?? 0,
+        ((3 * blueLeft + blueRight + 8) >> 4) - 128,
+        ((3 * redLeft + redRight + 8) >> 4) - 128,
+      )
     }
   }
 }
@@ -2400,7 +2593,7 @@ export const decodeBaselineJpeg = async function* (
   const coefficients = new Int32Array(64)
   const workspace = new Float64Array(64)
   const activeRowIndices = new Uint8Array(8)
-  const sampleWorkspace = new Float64Array(8)
+  const scaledTables = scaleDenominator === 1 ? jpeg.components.map(prepareIdct) : undefined
   const inverseBlock = inverseDctForScale(scaleDenominator)
   const lastNeededZigZag = lastZigZagForScale(scaleDenominator)
   const renderer = createBandRenderer(jpeg, region, blockSize, nativeChannels)
@@ -2478,7 +2671,7 @@ export const decodeBaselineJpeg = async function* (
                       component.quantization,
                       workspace,
                       activeRowIndices,
-                      sampleWorkspace,
+                      undefined,
                       target,
                       jpeg.mcusPerLine * component.horizontalSampling * extra.size,
                       mcuColumn * component.horizontalSampling + blockX,
@@ -2513,7 +2706,7 @@ export const decodeBaselineJpeg = async function* (
                   component.quantization,
                   workspace,
                   activeRowIndices,
-                  sampleWorkspace,
+                  scaledTables?.[componentIndex],
                   plane,
                   planeWidth,
                   mcuColumn * component.horizontalSampling + blockX,
@@ -2711,9 +2904,9 @@ const decodeProgressiveDcFirst = (
   if (!selected.dcTable) throw invalidInput('Progressive JPEG DC table is missing')
   const length = decodeHuffman(reader, selected.dcTable)
   if (length > 11) throw invalidInput('Progressive JPEG DC coefficient is invalid')
-  const predictor = byte(predictors, selected.componentIndex) + reader.receiveAndExtend(length)
+  const predictor = (predictors[selected.componentIndex] ?? 0) + reader.receiveAndExtend(length)
   predictors[selected.componentIndex] = predictor
-  setCoefficient(selected.component.coefficients, blockOffset, predictor * 2 ** successiveLow)
+  setCoefficient(selected.component.coefficients, blockOffset, predictor * (1 << successiveLow))
 }
 
 const decodeProgressiveDcRefinement = (
@@ -2723,7 +2916,7 @@ const decodeProgressiveDcRefinement = (
   successiveLow: number,
 ): void => {
   if (reader.readBit() === 0) return
-  const value = byte(component.coefficients, blockOffset)
+  const value = component.coefficients[blockOffset] ?? 0
   setCoefficient(component.coefficients, blockOffset, value | (1 << successiveLow))
 }
 
@@ -2848,7 +3041,8 @@ const decodeProgressiveAcFirst = (
   }
   let spectral = scan.spectralStart
   while (spectral <= scan.spectralEnd) {
-    const symbol = decodeHuffman(reader, selected.acTable)
+    const packed = reader.readAcPrefix(selected.acTable.packedAc)
+    const symbol = packed === 0 ? decodeHuffman(reader, selected.acTable) : (packed >>> 4) & 255
     const zeroes = symbol >>> 4
     const length = symbol & 15
     if (length === 0) {
@@ -2863,11 +3057,13 @@ const decodeProgressiveAcFirst = (
     spectral += zeroes
     if (spectral > scan.spectralEnd)
       throw invalidInput('Progressive JPEG AC coefficient exceeds its spectral band')
-    const value = reader.receiveAndExtend(length) * 2 ** scan.successiveLow
+    const amplitude = packed >> 12
+    const value =
+      (amplitude === 0 ? reader.receiveAndExtend(length) : amplitude) * (1 << scan.successiveLow)
     const compact = selected.component.compact
     if (compact) storeCompactAc(selected.component, compact, blockOffset, spectral, value)
     else
-      setCoefficient(selected.component.coefficients, blockOffset + byte(zigZag, spectral), value)
+      setCoefficient(selected.component.coefficients, blockOffset + (zigZag[spectral] ?? 0), value)
     spectral += 1
   }
 }
@@ -2879,8 +3075,11 @@ const refineNonzeroCoefficient = (
   bit: number,
   value: number,
 ): void => {
-  if (reader.readBit() === 0 || (Math.abs(value) & bit) !== 0) return
-  setCoefficient(coefficients, index, value + (value > 0 ? bit : -bit))
+  // Scan order validation ensures this magnitude bit has not yet been set.
+  // A sign mask of -1 negates the correction for a negative coefficient.
+  const correction = reader.readBit() * bit
+  const sign = value >> 31
+  setCoefficient(coefficients, index, value + ((correction ^ sign) - sign))
 }
 
 const decodeProgressiveAcRefinement = (
@@ -2906,7 +3105,8 @@ const decodeProgressiveAcRefinement = (
   }
 
   while (spectral <= scan.spectralEnd) {
-    const symbol = decodeHuffman(reader, selected.acTable)
+    const packed = reader.readAcPrefix(selected.acTable.packedAc)
+    const symbol = packed === 0 ? decodeHuffman(reader, selected.acTable) : (packed >>> 4) & 255
     let zeroes = symbol >>> 4
     const length = symbol & 15
     if (length === 0) {
@@ -2933,7 +3133,8 @@ const decodeProgressiveAcRefinement = (
       continue
     }
     if (length !== 1) throw invalidInput('Progressive JPEG AC refinement coefficient is invalid')
-    const newCoefficient = reader.readBit() === 1 ? bit : -bit
+    const amplitude = packed >> 12
+    const newCoefficient = (amplitude === 0 ? reader.receiveAndExtend(1) : amplitude) * bit
 
     while (spectral <= scan.spectralEnd) {
       const target = blockOffset + (zigZag[spectral] ?? 0)
@@ -3682,7 +3883,7 @@ export const decodeJpegCoefficientImage = async function* (
     throw invalidInput('JPEG decoder requires a reduced scale')
   const workspace = new Float64Array(64)
   const activeRowIndices = new Uint8Array(8)
-  const sampleWorkspace = new Float64Array(8)
+  const scaledTables = scaleDenominator === 1 ? jpeg.components.map(prepareIdct) : undefined
   const blockSize = outputSizeForScale(scaleDenominator)
   const inverseBlock = inverseDctForScale(scaleDenominator)
   const renderer = createBandRenderer(jpeg, region, blockSize)
@@ -3712,7 +3913,7 @@ export const decodeJpegCoefficientImage = async function* (
               component.quantization,
               workspace,
               activeRowIndices,
-              sampleWorkspace,
+              scaledTables?.[componentIndex],
               plane,
               planeWidth,
               sourceBlockX,

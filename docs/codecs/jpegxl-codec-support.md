@@ -507,6 +507,9 @@ decoder can ship before all of them are complete.
 - [x] Multiple alpha channels with explicit caller selection for the documented layouts
 - [x] Intrinsic-size, pixel-density, and bounded timestamp metadata
 - [x] Bounded metadata preservation for Exif, XMP/XML, and JUMBF
+- [x] Use `keepXmp()` on a still image to copy one UTF-8 packet unchanged
+  to AVIF or JPEG XL. The 16 MiB limit includes private metadata. The pipeline
+  rejects orientation changes when a packet is present.
 - [x] Bounded first-party decompression of `brob` metadata boxes
 - [ ] JPEG XL Level 10 features that remain within explicit project limits
 

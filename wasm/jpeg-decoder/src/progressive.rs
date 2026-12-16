@@ -507,9 +507,17 @@ pub(super) fn reconstruct(s: &mut Scratch, buffer: usize) -> Result<(), u32> {
         for y in 0..rows {
             for x in 0..columns {
                 let block = blocks.next().ok_or(ERROR_CAPACITY)?;
-                for v in 0..size {
-                    for u in 0..size {
-                        s.coefficients[8 * v + u] = i32::from(block[stride * v + u]);
+                // A fixed-length copy lets LLVM widen contiguous i16s in SIMD.
+                // Reduced strides still need the row gaps in the IDCT scratch.
+                if cfg!(all(target_arch = "wasm32", feature = "simd"))
+                    && let Ok(full) = <&[i16; BLOCK_VALUES]>::try_from(block)
+                {
+                    s.coefficients = full.map(i32::from);
+                } else {
+                    for v in 0..size {
+                        for u in 0..size {
+                            s.coefficients[8 * v + u] = i32::from(block[stride * v + u]);
+                        }
                     }
                 }
                 inverse_dct(s, c, buffer, x, y, true);

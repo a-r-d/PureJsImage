@@ -1,26 +1,40 @@
 import { directionalDerivatives, modeToAngle, smoothWeights } from './av1-encode-tables.ts'
 import type { Av1SquareSize } from './av1-encode-transform.ts'
+import type { Av1SampleArray } from './av1-intra.ts'
 
 const angleDeltas = [-3, -2, -1, 1, 2, 3] as const
 const modes = [0, 1, 2, 9, 10, 11, 12, 3, 4, 5, 6, 7, 8] as const
 
 /** Per-plane scratch reused across candidate predictors and blocks. */
 export class Av1Prediction {
-  readonly #above = new Uint8Array(64)
-  readonly #left = new Uint8Array(64)
-  readonly samples = new Uint8Array(1024)
+  readonly #above: Av1SampleArray
+  readonly #left: Av1SampleArray
+  readonly samples: Av1SampleArray
+  readonly #midpoint: number
+  readonly #maximum: number
   readonly costs = new Float64Array(14)
   #cflAlpha = 0
-  readonly #cflSamples = new Uint8Array(256)
+  readonly #cflSamples: Av1SampleArray
+
+  constructor(maxUvSamples: number, bitDepth: 8 | 10 | 12 = 8) {
+    const Plane = bitDepth === 8 ? Uint8Array : Uint16Array
+    this.#above = new Plane(64)
+    this.#left = new Plane(64)
+    this.samples = new Plane(1024)
+    this.#cflSamples = new Plane(maxUvSamples)
+    this.#midpoint = 1 << (bitDepth - 1)
+    this.#maximum = (1 << bitDepth) - 1
+    this.#dc = this.#corner = this.#midpoint
+  }
 
   get alpha(): number {
     return this.#cflAlpha
   }
-  #dc = 128
-  #corner = 128
+  #dc: number
+  #corner: number
 
   edges(
-    pixels: Uint8Array,
+    pixels: Av1SampleArray,
     stride: number,
     offset: number,
     size: Av1SquareSize,
@@ -32,20 +46,20 @@ export class Av1Prediction {
   ): void {
     const top = this.#above,
       side = this.#left
-    const defaultTop = left ? (pixels[offset - 1] ?? 128) : 127
-    const defaultLeft = above ? (pixels[offset - stride] ?? 128) : 129
+    const defaultTop = left ? (pixels[offset - 1] ?? this.#midpoint) : this.#midpoint - 1
+    const defaultLeft = above ? (pixels[offset - stride] ?? this.#midpoint) : this.#midpoint + 1
     this.#corner =
       above && left
-        ? (pixels[offset - stride - 1] ?? 128)
+        ? (pixels[offset - stride - 1] ?? this.#midpoint)
         : above
           ? defaultLeft
           : left
             ? defaultTop
-            : 128
+            : this.#midpoint
     let sum = 0
     for (let i = 0; i < size; i++) {
-      const t = above ? (pixels[offset - stride + i] ?? 128) : defaultTop
-      const l = left ? (pixels[offset + stride * i - 1] ?? 128) : defaultLeft
+      const t = above ? (pixels[offset - stride + i] ?? this.#midpoint) : defaultTop
+      const l = left ? (pixels[offset + stride * i - 1] ?? this.#midpoint) : defaultLeft
       top[i] = t
       side[i] = l
       sum += (above ? t : 0) + (left ? l : 0)
@@ -63,7 +77,7 @@ export class Av1Prediction {
           : (side[size - 1] ?? defaultLeft)
     }
     const count = size * (Number(above) + Number(left))
-    this.#dc = count ? Math.floor((sum + (count >> 1)) / count) : 128
+    this.#dc = count ? Math.floor((sum + (count >> 1)) / count) : this.#midpoint
   }
 
   predict(mode: number, size: Av1SquareSize, delta = 0): void {
@@ -92,18 +106,18 @@ export class Av1Prediction {
           const edge = useTop ? top : side
           const index = Math.min(last, position >> 6)
           const weight = (position >> 1) & 31
-          const a = index < 0 ? this.#corner : (edge[index] ?? 128)
-          const b = edge[Math.min(last, index + 1)] ?? 128
+          const a = index < 0 ? this.#corner : (edge[index] ?? this.#midpoint)
+          const b = edge[Math.min(last, index + 1)] ?? this.#midpoint
           out[y * size + x] = (a * (32 - weight) + b * weight + 16) >> 5
         }
       return
     }
     const weights = smoothWeights.get(size)
     if (!weights) throw new Error('Missing AV1 smooth weights')
-    const right = top[size - 1] ?? 128,
-      bottom = side[size - 1] ?? 128
+    const right = top[size - 1] ?? this.#midpoint,
+      bottom = side[size - 1] ?? this.#midpoint
     for (let y = 0; y < size; y++) {
-      const left = side[y] ?? 128,
+      const left = side[y] ?? this.#midpoint,
         wy = weights[y] ?? 0
       const start = y * size
       if (mode === 2) {
@@ -111,7 +125,7 @@ export class Av1Prediction {
         continue
       }
       for (let x = 0; x < size; x++) {
-        const above = top[x] ?? 128,
+        const above = top[x] ?? this.#midpoint,
           wx = weights[x] ?? 0
         let value = above
         if (mode === 9)
@@ -129,7 +143,7 @@ export class Av1Prediction {
     }
   }
 
-  scoreModes(pixels: Uint8Array, stride: number, offset: number, size: Av1SquareSize): void {
+  scoreModes(pixels: Av1SampleArray, stride: number, offset: number, size: Av1SquareSize): void {
     this.costs.fill(Infinity)
     for (const mode of modes) {
       this.predict(mode, size)
@@ -137,7 +151,7 @@ export class Av1Prediction {
     }
   }
 
-  score(pixels: Uint8Array, stride: number, offset: number, size: Av1SquareSize): number {
+  score(pixels: Av1SampleArray, stride: number, offset: number, size: Av1SquareSize): number {
     let cost = 0
     // Horizontal and vertical high-pass terms discount a constant prediction
     // error, which a single DC coefficient can code cheaply.
@@ -161,7 +175,7 @@ export class Av1Prediction {
   scoreCfl(
     lumaAc: Int16Array,
     variance: number,
-    pixels: Uint8Array,
+    pixels: Av1SampleArray,
     stride: number,
     offset: number,
     size: Av1SquareSize,
@@ -179,7 +193,7 @@ export class Av1Prediction {
       const diff = alpha * (lumaAc[i] ?? 0)
       this.samples[i] = Math.max(
         0,
-        Math.min(255, this.#dc + Math.sign(diff) * ((Math.abs(diff) + 32) >> 6)),
+        Math.min(this.#maximum, this.#dc + Math.sign(diff) * ((Math.abs(diff) + 32) >> 6)),
       )
       this.#cflSamples[i] = this.samples[i] ?? 0
     }
@@ -188,14 +202,14 @@ export class Av1Prediction {
 
   refineAngle(
     mode: number,
-    pixels: Uint8Array,
+    pixels: Av1SampleArray,
     stride: number,
     offset: number,
     size: Av1SquareSize,
     rateWeight: number,
     cdf: Uint16Array,
     second?: Av1Prediction,
-    secondPixels?: Uint8Array,
+    secondPixels?: Av1SampleArray,
   ): number {
     if (mode < 1 || mode > 8) return 0
     let best = 0,

@@ -6,10 +6,14 @@ pub fn cfl<const D: u32>(
     plane: &mut Plane,
     tx: &Transform,
     shift: usize,
+    origin: [usize; 2],
 ) -> Decode<()> {
     let (w, h) = (tx.width, tx.height);
     let n = 1 << shift;
-    let [end_x, end_y] = tx.pred.luma_end;
+    let end_x = tx.pred.luma_end[0].checked_sub(origin[0]).ok_or(())?;
+    let end_y = tx.pred.luma_end[1].checked_sub(origin[1]).ok_or(())?;
+    let x0 = (tx.x << shift).checked_sub(origin[0]).ok_or(())?;
+    let y0 = (tx.y << shift).checked_sub(origin[1]).ok_or(())?;
     if end_x < n || end_y < n || end_x > luma.width || end_y > luma.height {
         return Err(());
     }
@@ -19,12 +23,12 @@ pub fn cfl<const D: u32>(
     }
     let mut sum = 0;
     for y in 0..h {
-        let sy = ((tx.y + y) << shift).min(end_y - n);
+        let sy = (y0 + y * n).min(end_y - n);
         if sy < luma.start || sy + n > luma.start + luma.rows {
             return Err(());
         }
         for x in 0..w {
-            let sx = ((tx.x + x) << shift).min(end_x - n);
+            let sx = (x0 + x * n).min(end_x - n);
             let mut value = 0;
             for r in 0..n {
                 for c in 0..n {
@@ -116,6 +120,7 @@ pub fn intra<const D: u32>(
     plane: &mut Plane,
     tx: &Transform,
     edge_filter: bool,
+    bounds: [usize; 2],
     a: &mut [i32; 257],
     l: &mut [i32; 257],
 ) -> Decode<()> {
@@ -163,10 +168,13 @@ pub fn intra<const D: u32>(
     } else {
         h
     };
+    // Even when writing the full transform for CfL, reference extension and
+    // edge filtering stop at the visible tile boundary.
+    let [right, bottom] = bounds;
     for i in 0..na {
-        let col = (x + i).min(plane.width - 1);
+        let col = (x + i).min(right - 1);
         let extra = pred.edges & 1 != 0
-            && x + w < plane.width
+            && x + w < right
             && i < w + w.min(h)
             && (tx.plane == 0 || (above && plane.available(col, y - 1)));
         a[i] = if above && (i < w || extra) {
@@ -178,9 +186,9 @@ pub fn intra<const D: u32>(
         };
     }
     for i in 0..nl {
-        let row = (y + i).min(plane.height - 1);
+        let row = (y + i).min(bottom - 1);
         let extra = pred.edges & 2 != 0
-            && y + h < plane.height
+            && y + h < bottom
             && i < h + w.min(h)
             && (tx.plane == 0 || (left && plane.available(x - 1, row)));
         l[i] = if left && (i < h || extra) {
@@ -258,13 +266,13 @@ pub fn intra<const D: u32>(
             filter(
                 &mut a[..na],
                 corner,
-                vw + if angle < 90 { h } else { 0 },
+                w.min(right - x) + if angle < 90 { h } else { 0 },
                 strength(w + h, angle - 90, pred.smooth),
             );
             filter(
                 &mut l[..nl],
                 corner,
-                vh + if angle > 180 { w } else { 0 },
+                h.min(bottom - y) + if angle > 180 { w } else { 0 },
                 strength(w + h, angle - 180, pred.smooth),
             );
             let limit = if pred.smooth { 8 } else { 16 };

@@ -279,6 +279,9 @@ not every auxiliary asset stored beside it.
 - [x] Preserve compatible EXIF and ICC metadata according to explicit caller
   options and output-codec support, with stripping as the default
 - [x] Preserve XMP metadata when explicitly requested
+- [x] Use `keepXmp()` on a still image to copy one UTF-8 packet unchanged
+  to AVIF or JPEG XL. The 16 MiB limit includes private metadata. The pipeline
+  rejects orientation changes when a packet is present.
 
 ## Group 2: common compatibility improvements — should have
 

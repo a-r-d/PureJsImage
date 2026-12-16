@@ -66,7 +66,7 @@ export const avifHdrToneMapFixtures: readonly AvifHdrToneMapFixture[] = [
     fileSha256: 'ec4b67fa129360f4b44768bdd1027fb32834d1a1f7e49ae53bed44c819def9c4',
     width: 200,
     height: 200,
-    rgbaSha256: 'ef957216a73d4aac1ddf6a0ccfe2159a1d3f361bea95d93bb2fbe009c06a9848',
+    rgbaSha256: '04bbda8e12d9dd67979a50e8d2a3ec74a229f93572874eddd08510834562eb35',
     primaries: 12,
     transferCharacteristics: 16,
     matrixCoefficients: 6,
@@ -169,7 +169,7 @@ export const avifHdrGainMapFixture: AvifColorFixture = {
   fileSha256: '9bf9c6a7606951de07e4079cd63c2cfe379d95139cd99ab9142d8a6ee22d28c7',
   width: 400,
   height: 300,
-  rgbaSha256: '352475a2b3f3c60de9b6feee3f756a00cfcaa3b4ad19594ea72260064f84bc57',
+  rgbaSha256: '9140f809fb718a30f17642571d0ac66b608d3da631774efc2768fe32ab0a1355',
 }
 
 export const avifWrongAlternativeGainMapFixture: AvifEncodedFixture = {

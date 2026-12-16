@@ -1,5 +1,7 @@
 import { invalidInput } from '../errors.ts'
 import type { Av1FrameHeader } from './av1-frame.ts'
+import type { Av1MotionField } from './av1-inter.ts'
+import { av1MotionAt } from './av1-motion-detail.ts'
 
 export interface Av1FilterPlane {
   readonly data: Uint8Array | Uint16Array
@@ -23,6 +25,7 @@ export interface Av1RestorationPlaneState {
 
 export interface Av1PostFilterState {
   verticalDeblockComplete?: boolean
+  readonly motion?: Av1MotionField
   readonly bitDepth: 8 | 10 | 12
   readonly cdefColumns: number
   readonly contextMiColumns: number
@@ -62,8 +65,9 @@ const sgrParameters = Uint8Array.from([
 const clip = (minimum: number, maximum: number, value: number): number =>
   Math.max(minimum, Math.min(maximum, value))
 
+// Only for signed 32-bit inputs, including the rounding offset.
 const round2 = (value: number, bits: number): number =>
-  bits === 0 ? value : Math.floor((value + 2 ** (bits - 1)) / 2 ** bits)
+  bits === 0 ? value : (value + (1 << (bits - 1))) >> bits
 
 const floorLog2 = (value: number): number => Math.floor(Math.log2(value))
 
@@ -95,6 +99,39 @@ const segmentAt = (state: Av1PostFilterState, row: number, column: number): numb
   return state.segmentIds[contextRow * state.contextMiColumns + contextColumn] ?? 0
 }
 
+const segmentLoopFilterLevel = (
+  header: Av1FrameHeader,
+  levelIndex: number,
+  segment: number,
+): number => {
+  const baseLevel = header.loopFilterLevels[levelIndex] ?? 0
+  const segmentDelta =
+    header.segmentation.featureEnabled[segment]?.[levelIndex + 1] === true
+      ? (header.segmentation.featureData[segment]?.[levelIndex + 1] ?? 0)
+      : 0
+  const level = clip(0, 63, baseLevel + segmentDelta)
+  return header.loopFilterDeltaEnabled
+    ? clip(0, 63, level + ((header.loopFilterRefDeltas[0] ?? 0) << (level >> 5)))
+    : level
+}
+
+export const av1HasLoopFilter = (header: Av1FrameHeader): boolean => {
+  // AV1 decode frame wrapup tests both luma base levels before applying
+  // any reference, mode or segment deltas.
+  if (!header.loopFilterLevels[0] && !header.loopFilterLevels[1]) return false
+  // In an inter picture the effective level depends on both the reference
+  // and prediction mode. Those are only known after tile reconstruction.
+  if (header.inter) return true
+  const segments = header.segmentation.enabled ? 8 : 1
+  for (let index = 0; index < 4; index += 1) {
+    if (index >= 2 && !header.loopFilterLevels[index]) continue
+    for (let segment = 0; segment < segments; segment += 1) {
+      if (segmentLoopFilterLevel(header, index, segment) !== 0) return true
+    }
+  }
+  return false
+}
+
 const segmentLoopFilterLevels = (
   header: Av1FrameHeader,
 ): readonly [Uint8Array, Uint8Array, Uint8Array, Uint8Array] => {
@@ -105,22 +142,60 @@ const segmentLoopFilterLevels = (
     new Uint8Array(8),
   ]
   for (let levelIndex = 0; levelIndex < levels.length; levelIndex += 1) {
-    const baseLevel = header.loopFilterLevels[levelIndex] ?? 0
     const segmentLevels = levels[levelIndex]
     if (!segmentLevels) continue
     for (let segment = 0; segment < segmentLevels.length; segment += 1) {
-      const segmentDelta =
-        header.segmentation.featureEnabled[segment]?.[levelIndex + 1] === true
-          ? (header.segmentation.featureData[segment]?.[levelIndex + 1] ?? 0)
-          : 0
-      let level = clip(0, 63, baseLevel + segmentDelta)
-      if (header.loopFilterDeltaEnabled) {
-        level = clip(0, 63, level + ((header.loopFilterRefDeltas[0] ?? 0) << (level >> 5)))
-      }
-      segmentLevels[segment] = level
+      segmentLevels[segment] = segmentLoopFilterLevel(header, levelIndex, segment)
     }
   }
   return levels
+}
+
+// AV1 7.14. No segmentation or delta LF is permitted on this inter
+// path. One table per direction/plane covers the 8 references and
+// two prediction mode types. Intra blocks use reference and mode 0.
+const interLoopFilterLevels = (header: Av1FrameHeader): Uint8Array => {
+  const levels = new Uint8Array(4 * 16)
+  for (let i = 0; i < 4; i++) {
+    const base = header.loopFilterLevels[i] ?? 0
+    for (let index = 0; index < 16; index++) {
+      const ref = index & 7
+      const delta =
+        (header.loopFilterRefDeltas[ref] ?? 0) +
+        (ref ? (header.loopFilterModeDeltas[index >> 3] ?? 0) : 0)
+      levels[i * 16 + index] = header.loopFilterDeltaEnabled
+        ? clip(0, 63, base + (delta << (base >> 5)))
+        : base
+    }
+  }
+  return levels
+}
+
+const interEdgeLevel = (
+  motion: Av1MotionField,
+  levels: Uint8Array,
+  levelIndex: number,
+  row: number,
+  column: number,
+  pass: number,
+  stepX: number,
+  stepY: number,
+): number => {
+  const info = av1MotionAt(motion, column, row)
+  if (info & 0x8000) {
+    // A skipped inter block filters at prediction boundaries only.
+    const extent = 4 << ((info >> (pass === 0 ? 4 : 7)) & 7)
+    const pos = pass === 0 ? column : row
+    if ((pos * 4) % extent >= 4 * (pass === 0 ? stepX : stepY)) return 0
+  }
+  const offset = levelIndex * 16
+  const level = levels[offset + (info & 7) + ((info >> 11) & 8)] ?? 0
+  if (level !== 0) return level
+  // When the current side has level zero, consult the opposite side.
+  const prevRow = pass === 0 ? row : row - stepY
+  const prevColumn = pass === 0 ? column - stepX : column
+  const prev = av1MotionAt(motion, prevColumn, prevRow)
+  return levels[offset + (prev & 7) + ((prev >> 11) & 8)] ?? 0
 }
 
 const skipAt = (state: Av1PostFilterState, row: number, column: number): number => {
@@ -165,37 +240,75 @@ const narrowFilter = (
   }
 }
 
-const wideFilter = (
+// Flat luma edges use two overlapping box sums. Slide outwards from the
+// center, keeping the unfiltered samples in locals for both sides.
+const flatLumaFilter = (
   data: Uint8Array | Uint16Array,
   center: number,
   step: number,
-  log2Size: 3 | 4,
-  scratch: Int16Array,
+  long: boolean,
+  threshold: number,
+  p3: number,
+  p2: number,
+  p1: number,
+  p0: number,
+  q0: number,
+  q1: number,
+  q2: number,
+  q3: number,
 ): void => {
-  const n = log2Size === 4 ? 6 : 3
-  const inner = log2Size === 4 ? 1 : 0
-  const left = data[center - (n + 1) * step] ?? 0
-
-  // The kernel is the sum of two box filters. At the first output position
-  // the long box repeats the left edge n times, followed by samples -n..0.
-  let total = n * left
-  for (let j = -n; j <= 0; j += 1) total += data[center + j * step] ?? 0
-  total += data[center - n * step] ?? 0
-  if (inner === 1) total += left + (data[center - (n - 1) * step] ?? 0)
-
-  const rounding = 1 << (log2Size - 1)
-  for (let i = -n; i < n; i += 1) {
-    scratch[i + n] = (total + rounding) >> log2Size
-    if (i + 1 === n) break
-    total +=
-      (data[center + Math.min(n, i + n + 1) * step] ?? 0) -
-      (data[center + Math.max(-n - 1, i - n) * step] ?? 0) +
-      (data[center + (i + inner + 1) * step] ?? 0) -
-      (data[center + (i - inner) * step] ?? 0)
+  const sum = p3 + p2 + p1 + p0 + q0 + q1 + q2 + q3
+  if (long) {
+    const p4 = data[center - 5 * step] ?? 0
+    const p5 = data[center - 6 * step] ?? 0
+    const p6 = data[center - 7 * step] ?? 0
+    const q4 = data[center + 4 * step] ?? 0
+    const q5 = data[center + 5 * step] ?? 0
+    const q6 = data[center + 6 * step] ?? 0
+    if (
+      Math.abs(p6 - p0) <= threshold &&
+      Math.abs(q6 - q0) <= threshold &&
+      Math.abs(p5 - p0) <= threshold &&
+      Math.abs(q5 - q0) <= threshold &&
+      Math.abs(p4 - p0) <= threshold &&
+      Math.abs(q4 - q0) <= threshold
+    ) {
+      // A 13-sample box plus a 3-sample box, rounded once.
+      const middle = sum + p4 + p5 + q4 + q5 + p0 + q0 + 8
+      let left = middle + p6 + p1
+      let right = middle + q6 + q1
+      data[center - step] = left >> 4
+      data[center] = right >> 4
+      left += p6 + p2 - q5 - q0
+      right += q6 + q2 - p5 - p0
+      data[center - 2 * step] = left >> 4
+      data[center + step] = right >> 4
+      left += p6 + p3 - q4 - p0
+      right += q6 + q3 - p4 - q0
+      data[center - 3 * step] = left >> 4
+      data[center + 2 * step] = right >> 4
+      left += p6 + p4 - q3 - p1
+      right += q6 + q4 - p3 - q1
+      data[center - 4 * step] = left >> 4
+      data[center + 3 * step] = right >> 4
+      left += p6 + p5 - q2 - p2
+      right += q6 + q5 - p2 - q2
+      data[center - 5 * step] = left >> 4
+      data[center + 4 * step] = right >> 4
+      data[center - 6 * step] = (left + 2 * p6 - q1 - p3) >> 4
+      data[center + 5 * step] = (right + 2 * q6 - p1 - q3) >> 4
+      return
+    }
   }
-  for (let i = -n; i < n; i += 1) {
-    data[center + i * step] = scratch[i + n] ?? 0
-  }
+  // A 7-sample box plus the center sample.
+  const left = sum + 4 - q3
+  const right = sum + 4 - p3
+  data[center - step] = (left + p0) >> 3
+  data[center] = (right + q0) >> 3
+  data[center - 2 * step] = (left + p3 - q2 + p1) >> 3
+  data[center + step] = (right + q3 - p2 + q1) >> 3
+  data[center - 3 * step] = (left + 2 * p3 - q2 - q1 + p2) >> 3
+  data[center + 2 * step] = (right + 2 * q3 - p2 - p1 + q2) >> 3
 }
 
 const filterSample = (
@@ -207,7 +320,6 @@ const filterSample = (
   blockLimit: number,
   threshold: number,
   isLuma: boolean,
-  wideScratch: Int16Array,
   depthShift: number,
 ): void => {
   const q0 = data[center] ?? 0
@@ -224,12 +336,11 @@ const filterSample = (
     return
   const filterLength = filterSize === 4 ? 4 : !isLuma ? 6 : filterSize === 8 ? 8 : 16
   const flatThreshold = 1 << depthShift
-  let flat = false
   if (filterLength >= 6) {
     const p2 = data[center - 3 * step] ?? 0
     const q2 = data[center + 2 * step] ?? 0
     if (Math.abs(p2 - p1) > limit || Math.abs(q2 - q1) > limit) return
-    flat =
+    const flat =
       leftDifference <= flatThreshold &&
       rightDifference <= flatThreshold &&
       Math.abs(p2 - p0) <= flatThreshold &&
@@ -249,116 +360,140 @@ const filterSample = (
       const p3 = data[center - 4 * step] ?? 0
       const q3 = data[center + 3 * step] ?? 0
       if (Math.abs(p3 - p2) > limit || Math.abs(q3 - q2) > limit) return
-      flat &&= Math.abs(p3 - p0) <= flatThreshold && Math.abs(q3 - q0) <= flatThreshold
+      if (flat && Math.abs(p3 - p0) <= flatThreshold && Math.abs(q3 - q0) <= flatThreshold) {
+        flatLumaFilter(
+          data,
+          center,
+          step,
+          filterLength >= 16,
+          flatThreshold,
+          p3,
+          p2,
+          p1,
+          p0,
+          q0,
+          q1,
+          q2,
+          q3,
+        )
+        return
+      }
     }
   }
-  if (filterSize === 4 || !flat) {
-    narrowFilter(
-      data,
-      center,
-      step,
-      p1,
-      p0,
-      q0,
-      q1,
-      leftDifference > threshold || rightDifference > threshold,
-      depthShift,
-    )
-    return
+  narrowFilter(
+    data,
+    center,
+    step,
+    p1,
+    p0,
+    q0,
+    q1,
+    leftDifference > threshold || rightDifference > threshold,
+    depthShift,
+  )
+}
+
+const filterEdgeRow = (
+  plane: Av1FilterPlane,
+  planeIndex: number,
+  header: Av1FrameHeader,
+  state: Av1PostFilterState,
+  inputRow: number,
+  pass: number,
+  filterLevels: readonly Uint8Array[] | undefined,
+  interLevels: Uint8Array | undefined,
+): void => {
+  const shiftX = planeIndex === 0 ? 0 : state.chromaShiftX
+  const shiftY = planeIndex === 0 ? 0 : state.chromaShiftY
+  const stepX = 1 << shiftX
+  const stepY = 1 << shiftY
+  const contextWidth = (state.contextMiColumns + stepX - 1) >> shiftX
+  const contextHeight = state.contextMiRows >> shiftY
+  const extents = (pass === 0 ? state.transformWidths : state.transformHeights)[planeIndex]
+  const otherExtents = (pass === 0 ? state.transformHeights : state.transformWidths)[planeIndex]
+  if (!extents || !otherExtents) return
+  const levelIndex = planeIndex === 0 ? pass : planeIndex + 1
+  const sharpnessShift = header.loopFilterSharpness > 4 ? 2 : header.loopFilterSharpness > 0 ? 1 : 0
+  const depthShift = state.bitDepth - 8
+  const motion = state.motion
+  const step = pass === 0 ? 1 : plane.stride
+  const alongEdge = pass === 0 ? plane.stride : 1
+  const lumaY = inputRow * 4
+  if (lumaY >= header.frameHeight || (pass === 1 && lumaY === 0)) return
+  const row = inputRow | shiftY
+  const contextRow = (row - state.miRowStart) >> shiftY
+  if (contextRow < 0 || contextRow >= contextHeight) return
+  const rowOffset = contextRow * contextWidth
+  const y = lumaY >> shiftY
+  for (let inputColumn = 0; inputColumn < state.miColumns; inputColumn += stepX) {
+    const lumaX = inputColumn * 4
+    if (lumaX >= header.frameWidth || (pass === 0 && lumaX === 0)) continue
+    const column = inputColumn | shiftX
+    const contextColumn = (column - state.miColumnStart) >> shiftX
+    if (contextColumn < 0 || contextColumn >= contextWidth) continue
+    const idx = rowOffset + contextColumn
+    const x = lumaX >> shiftX
+    // Most 4x4 positions are inside a larger transform. Read the previous
+    // transform and segment only after finding an edge in this direction.
+    const current = extents[idx] ?? 0
+    if (!current || ((pass === 0 ? x : y) & (current - 1)) !== 0) continue
+    if (!otherExtents[idx]) continue
+    const level =
+      motion && interLevels
+        ? interEdgeLevel(motion, interLevels, levelIndex, row, column, pass, stepX, stepY)
+        : (filterLevels?.[levelIndex]?.[segmentAt(state, row, column)] ?? 0)
+    if (level === 0) continue
+    const limit =
+      header.loopFilterSharpness > 0
+        ? clip(1, 9 - header.loopFilterSharpness, level >> sharpnessShift)
+        : Math.max(1, level >> sharpnessShift)
+    const blockLimit = 2 * (level + 2) + limit
+    const threshold = level >> 4
+    const previous =
+      pass === 0
+        ? contextColumn > 0
+          ? (extents[idx - 1] ?? 0)
+          : 0
+        : contextRow > 0
+          ? (extents[idx - contextWidth] ?? 0)
+          : 0
+    const baseFilterSize = Math.min(previous, current)
+    const filterSize = Math.min(planeIndex === 0 ? 16 : 8, baseFilterSize)
+    const start = y * plane.stride + x
+    for (let index = 0; index < 4; index += 1) {
+      filterSample(
+        plane.data,
+        start + alongEdge * index,
+        step,
+        filterSize,
+        limit << depthShift,
+        blockLimit << depthShift,
+        threshold << depthShift,
+        planeIndex === 0,
+        depthShift,
+      )
+    }
   }
-  const flat2 =
-    filterLength >= 16 &&
-    Math.abs((data[center - 7 * step] ?? 0) - p0) <= flatThreshold &&
-    Math.abs((data[center + 6 * step] ?? 0) - q0) <= flatThreshold &&
-    Math.abs((data[center - 6 * step] ?? 0) - p0) <= flatThreshold &&
-    Math.abs((data[center + 5 * step] ?? 0) - q0) <= flatThreshold &&
-    Math.abs((data[center - 5 * step] ?? 0) - p0) <= flatThreshold &&
-    Math.abs((data[center + 4 * step] ?? 0) - q0) <= flatThreshold
-  wideFilter(data, center, step, flat2 ? 4 : 3, wideScratch)
 }
 
 export const applyAv1LoopFilter = (
   planes: readonly [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane],
   header: Av1FrameHeader,
   state: Av1PostFilterState,
+  firstMiRow = 0,
 ): void => {
-  const depthShift = state.bitDepth - 8
-  const wideScratch = new Int16Array(12)
-  const filterLevels = segmentLoopFilterLevels(header)
+  if (!av1HasLoopFilter(header)) return
+  const motion = state.motion
+  const filterLevels = motion ? undefined : segmentLoopFilterLevels(header)
+  const interLevels = motion ? interLoopFilterLevels(header) : undefined
   for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
     if (planeIndex > 0 && (header.loopFilterLevels[planeIndex + 1] ?? 0) === 0) continue
     const plane = planes[planeIndex]
     if (!plane) continue
-    const shiftX = planeIndex === 0 ? 0 : state.chromaShiftX
-    const shiftY = planeIndex === 0 ? 0 : state.chromaShiftY
-    const stepX = 1 << shiftX
-    const stepY = 1 << shiftY
-    const contextWidth = (state.contextMiColumns + stepX - 1) >> shiftX
-    const contextHeight = state.contextMiRows >> shiftY
     for (let pass = state.verticalDeblockComplete ? 1 : 0; pass < 2; pass += 1) {
-      const extents = (pass === 0 ? state.transformWidths : state.transformHeights)[planeIndex]
-      const otherExtents = (pass === 0 ? state.transformHeights : state.transformWidths)[planeIndex]
-      if (!extents || !otherExtents) continue
-      const step = pass === 0 ? 1 : plane.stride
-      const alongEdge = pass === 0 ? plane.stride : 1
-      for (let inputRow = 0; inputRow < state.miRows; inputRow += stepY) {
-        const lumaY = inputRow * 4
-        if (lumaY >= header.frameHeight || (pass === 1 && lumaY === 0)) continue
-        const row = inputRow | shiftY
-        const contextRow = (row - state.miRowStart) >> shiftY
-        if (contextRow < 0 || contextRow >= contextHeight) continue
-        const rowOffset = contextRow * contextWidth
-        const y = lumaY >> shiftY
-        for (let inputColumn = 0; inputColumn < state.miColumns; inputColumn += stepX) {
-          const lumaX = inputColumn * 4
-          if (lumaX >= header.frameWidth || (pass === 0 && lumaX === 0)) continue
-          const column = inputColumn | shiftX
-          const contextColumn = (column - state.miColumnStart) >> shiftX
-          if (contextColumn < 0 || contextColumn >= contextWidth) continue
-          const idx = rowOffset + contextColumn
-          const x = lumaX >> shiftX
-          // Most 4x4 positions are inside a larger transform. Read the previous
-          // transform and segment only after finding an edge in this direction.
-          const current = extents[idx] ?? 0
-          if (!current || (pass === 0 ? x : y) % current !== 0) continue
-          if (!otherExtents[idx]) continue
-          const levelIndex = planeIndex === 0 ? pass : planeIndex + 1
-          const level = filterLevels[levelIndex]?.[segmentAt(state, row, column)] ?? 0
-          if (level === 0) continue
-          const sharpnessShift =
-            header.loopFilterSharpness > 4 ? 2 : header.loopFilterSharpness > 0 ? 1 : 0
-          const limit =
-            header.loopFilterSharpness > 0
-              ? clip(1, 9 - header.loopFilterSharpness, level >> sharpnessShift)
-              : Math.max(1, level >> sharpnessShift)
-          const blockLimit = 2 * (level + 2) + limit
-          const threshold = level >> 4
-          const previous =
-            pass === 0
-              ? contextColumn > 0
-                ? (extents[idx - 1] ?? 0)
-                : 0
-              : contextRow > 0
-                ? (extents[idx - contextWidth] ?? 0)
-                : 0
-          const baseFilterSize = Math.min(previous, current)
-          const filterSize = Math.min(planeIndex === 0 ? 16 : 8, baseFilterSize)
-          const start = y * plane.stride + x
-          for (let index = 0; index < 4; index += 1) {
-            filterSample(
-              plane.data,
-              start + alongEdge * index,
-              step,
-              filterSize,
-              limit << depthShift,
-              blockLimit << depthShift,
-              threshold << depthShift,
-              planeIndex === 0,
-              wideScratch,
-              depthShift,
-            )
-          }
-        }
+      const rowStep = planeIndex === 0 ? 1 : 1 << state.chromaShiftY
+      for (let row = firstMiRow; row < state.miRows; row += rowStep) {
+        filterEdgeRow(plane, planeIndex, header, state, row, pass, filterLevels, interLevels)
       }
     }
   }
@@ -436,14 +571,6 @@ export const cdefDirection = (
   return [direction, Math.floor((bestCost - (costs[(direction + 4) & 7] ?? 0)) / 1024)]
 }
 
-const createCdefTaps = () => ({
-  directionOffsets: new Uint8Array(6),
-  sampleOffsets: new Int32Array(6),
-  weights: new Uint8Array(6),
-  strengths: new Uint16Array(6),
-  shifts: new Uint8Array(6),
-})
-
 const constrainCdef = (
   difference: number,
   threshold: number,
@@ -453,6 +580,68 @@ const constrainCdef = (
   const constrained = clip(0, magnitude, threshold - (magnitude >> dampingAdjustment))
   return difference < 0 ? -constrained : constrained
 }
+
+// An 8-bit sample difference is in [-255, 255]. Each 4-bit strength
+// gets a row of signed corrections indexed by that difference plus 255.
+const cdefTableBytes = 16 * 512
+const cdefDifferences = (damping: number): Int8Array => {
+  const values = new Int8Array(cdefTableBytes)
+  for (let strength = 1; strength < 16; strength++) {
+    const shift = Math.max(0, damping - floorLog2(strength))
+    const center = strength * 512 + 255
+    // The correction vanishes when the shifted magnitude reaches strength.
+    for (let difference = 1; difference < strength << shift; difference++) {
+      const correction = constrainCdef(difference, strength, shift)
+      values[center + difference] = correction
+      values[center - difference] = -correction
+    }
+  }
+  return values
+}
+
+type CdefHeader = Pick<
+  Av1FrameHeader,
+  | 'frameHeight'
+  | 'cdefDamping'
+  | 'cdefYPrimaryStrengths'
+  | 'cdefYSecondaryStrengths'
+  | 'cdefUvPrimaryStrengths'
+  | 'cdefUvSecondaryStrengths'
+>
+
+const hasLumaCdef = (header: CdefHeader): boolean =>
+  header.cdefYPrimaryStrengths.some(Boolean) || header.cdefYSecondaryStrengths.some(Boolean)
+
+const hasChromaCdef = (header: CdefHeader): boolean =>
+  header.cdefUvPrimaryStrengths.some(Boolean) || header.cdefUvSecondaryStrengths.some(Boolean)
+
+export const av1HasCdef = (header: CdefHeader): boolean =>
+  hasLumaCdef(header) || hasChromaCdef(header)
+
+export const estimateCdefWorkingBytes = (
+  header: Av1FrameHeader,
+  yStride: number,
+  chromaStride: number,
+  chromaShiftY: number,
+  sampleBytes: number,
+): number => {
+  const table = sampleBytes === 1 ? cdefTableBytes : 0
+  const luma = hasLumaCdef(header) ? 2 * yStride * 8 * sampleBytes + table : 0
+  const chroma = hasChromaCdef(header)
+    ? 4 * chromaStride * (8 >> chromaShiftY) * sampleBytes + table
+    : 0
+  return luma + chroma
+}
+
+const createCdefTaps = (damping: number, bitDepth: number, luma: boolean, chroma: boolean) => ({
+  yDifferences: luma && bitDepth === 8 ? cdefDifferences(damping) : undefined,
+  uvDifferences: chroma && bitDepth === 8 ? cdefDifferences(damping - 1) : undefined,
+  directionOffsets: new Uint8Array(6),
+  sampleOffsets: new Int32Array(6),
+  weights: new Uint8Array(6),
+  strengths: new Uint16Array(6),
+  shifts: new Uint8Array(6),
+})
 
 // Each output band starts as a copy of its source. With a constant block
 // and two-sample halo, every primary and secondary difference is zero.
@@ -472,6 +661,43 @@ const constantCdefWindow = (
     }
   }
   return true
+}
+
+const filterInteriorCdef8 = (
+  source: Av1FilterPlane,
+  target: Av1FilterPlane,
+  x0: number,
+  y0: number,
+  width: number,
+  height: number,
+  taps: ReturnType<typeof createCdefTaps>,
+  count: number,
+  differences: Int8Array,
+): void => {
+  const { sampleOffsets, strengths, weights } = taps
+  const sourceOriginY = source.yOrigin ?? 0
+  const targetOriginY = target.yOrigin ?? 0
+  for (let row = 0; row < height; row += 1) {
+    const position = (y0 + row - sourceOriginY) * source.stride + x0
+    const output = (y0 + row - targetOriginY) * target.stride + x0
+    for (let x = 0; x < width; x += 1) {
+      const p = position + x
+      const center = source.data[p] ?? 0
+      let sum = 0
+      let minimum = center
+      let maximum = center
+      for (let tap = 0; tap < count; tap += 1) {
+        const offset = sampleOffsets[tap] ?? 0
+        const a = source.data[p - offset] ?? 0
+        const b = source.data[p + offset] ?? 0
+        const base = (strengths[tap] ?? 0) * 512 + 255 - center
+        sum += (weights[tap] ?? 0) * ((differences[base + a] ?? 0) + (differences[base + b] ?? 0))
+        minimum = Math.min(minimum, a, b)
+        maximum = Math.max(maximum, a, b)
+      }
+      target.data[output + x] = clip(minimum, maximum, center + ((8 + sum - Number(sum < 0)) >> 4))
+    }
+  }
 }
 
 const filterCdefBlock = (
@@ -529,6 +755,11 @@ const filterCdefBlock = (
       count += 1
     }
   }
+  const differences = planeIndex === 0 ? taps.yDifferences : taps.uvDifferences
+  if (interior && differences) {
+    filterInteriorCdef8(source, target, x0, y0, width, height, taps, count, differences)
+    return
+  }
   const sourceOriginY = source.yOrigin ?? 0
   const targetOriginY = target.yOrigin ?? 0
   for (let localY = 0; localY < height; localY += 1) {
@@ -576,101 +807,24 @@ const filterCdefBlock = (
   }
 }
 
-export const applyAv1Cdef = (
-  planes: readonly [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane],
-  header: Pick<
-    Av1FrameHeader,
-    | 'frameHeight'
-    | 'cdefDamping'
-    | 'cdefYPrimaryStrengths'
-    | 'cdefYSecondaryStrengths'
-    | 'cdefUvPrimaryStrengths'
-    | 'cdefUvSecondaryStrengths'
-  >,
-  state: Av1PostFilterState,
-): [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane] => {
-  interface MutableBand extends Av1FilterPlane {
-    storageHeight: number
-    yOrigin: number
-  }
-  const createBand = (plane: Av1FilterPlane, rows: number): MutableBand => ({
-    data: sampleBuffer(plane.data, plane.stride * rows),
-    height: plane.height,
-    storageHeight: 0,
-    stride: plane.stride,
-    width: plane.width,
-    yOrigin: 0,
-  })
-  const createBands = (haloRows: number): [MutableBand, MutableBand, MutableBand] => [
-    createBand(planes[0], Math.min(planes[0].height, 8 + haloRows)),
-    createBand(planes[1], Math.min(planes[1].height, (8 >> state.chromaShiftY) + haloRows)),
-    createBand(planes[2], Math.min(planes[2].height, (8 >> state.chromaShiftY) + haloRows)),
-  ]
-  const sourceWindows = createBands(4)
-  let pending = createBands(0)
-  let current = createBands(0)
-  let hasPending = false
-  const copyRows = (
-    target: MutableBand,
-    source: Av1FilterPlane,
-    startY: number,
-    rows: number,
-  ): void => {
-    const length = rows * source.stride
-    target.data.fill(0)
-    target.data.set(source.data.subarray(startY * source.stride, startY * source.stride + length))
-    target.yOrigin = startY
-    target.storageHeight = rows
-  }
-  const copyBandFromWindow = (
-    target: MutableBand,
-    source: MutableBand,
-    startY: number,
-    rows: number,
-  ): void => {
-    const sourceOffset = (startY - source.yOrigin) * source.stride
-    const length = rows * source.stride
-    target.data.fill(0)
-    target.data.set(source.data.subarray(sourceOffset, sourceOffset + length))
-    target.yOrigin = startY
-    target.storageHeight = rows
-  }
-  const commitBands = (bands: readonly [MutableBand, MutableBand, MutableBand]): void => {
-    for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
-      const plane = planes[planeIndex]
-      const band = bands[planeIndex]
-      if (!plane || !band || band.storageHeight === 0) continue
-      const length = band.storageHeight * plane.stride
-      plane.data.set(band.data.subarray(0, length), band.yOrigin * plane.stride)
-    }
-  }
-  const taps = createCdefTaps()
+// The full-frame reader commits a delayed band in place. The streaming
+// reader writes directly into an independent sliding window.
+export const createAv1CdefRowFilter = (
+  header: CdefHeader,
+  bitDepth: Av1PostFilterState['bitDepth'],
+) => {
+  const luma = hasLumaCdef(header)
+  const chroma = hasChromaCdef(header)
+  const taps = createCdefTaps(header.cdefDamping, bitDepth, luma, chroma)
   const partial = new Int32Array(120)
   const costs = new Float64Array(8)
-  const depthShift = state.bitDepth - 8
-  for (let lumaY = 0; lumaY < header.frameHeight; lumaY += 8) {
-    for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
-      const plane = planes[planeIndex]
-      const window = sourceWindows[planeIndex]
-      if (!plane || !window) continue
-      const shiftY = planeIndex === 0 ? 0 : state.chromaShiftY
-      const bandStart = lumaY >> shiftY
-      const bandEnd = Math.min(plane.height, (lumaY + 8) >> shiftY)
-      const sourceStart = Math.max(0, bandStart - 2)
-      const sourceEnd = Math.min(plane.height, bandEnd + 2)
-      copyRows(window, plane, sourceStart, sourceEnd - sourceStart)
-    }
-    if (hasPending) commitBands(pending)
-    for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
-      const plane = planes[planeIndex]
-      const window = sourceWindows[planeIndex]
-      const band = current[planeIndex]
-      if (!plane || !window || !band) continue
-      const shiftY = planeIndex === 0 ? 0 : state.chromaShiftY
-      const startY = lumaY >> shiftY
-      const rows = Math.min(plane.height - startY, 8 >> shiftY)
-      copyBandFromWindow(band, window, startY, rows)
-    }
+  const depthShift = bitDepth - 8
+  return (
+    planes: readonly [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane],
+    current: readonly [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane],
+    state: Av1PostFilterState,
+    lumaY: number,
+  ): void => {
     const row = lumaY >> 2
     for (let column = 0; column < state.miColumns; column += 2) {
       const baseRow = row & ~15
@@ -685,22 +839,31 @@ export const applyAv1Cdef = (
         skipAt(state, row + 1, column) === 1 &&
         skipAt(state, row + 1, column + 1) === 1
       if (skip) continue
-      const [lumaDirection, variance] = cdefDirection(
-        sourceWindows[0],
-        column * 4,
-        row * 4,
-        partial,
-        costs,
-        depthShift,
-      )
       const lumaPrimaryBase = header.cdefYPrimaryStrengths[index] ?? 0
       const lumaSecondary = (header.cdefYSecondaryStrengths[index] ?? 0) << depthShift
-      const scaledVariance = Math.floor(variance / 64)
-      const varianceStrength = scaledVariance > 0 ? Math.min(floorLog2(scaledVariance), 12) : 0
-      const lumaPrimary =
-        variance > 0 ? ((lumaPrimaryBase << depthShift) * (4 + varianceStrength) + 8) >> 4 : 0
+      const chromaPrimary = (header.cdefUvPrimaryStrengths[index] ?? 0) << depthShift
+      const chromaSecondary = (header.cdefUvSecondaryStrengths[index] ?? 0) << depthShift
+      // Secondary-only filtering always uses direction zero.
+      let lumaDirection = 0
+      let lumaPrimary = 0
+      if (lumaPrimaryBase || chromaPrimary) {
+        const [direction, variance] = cdefDirection(
+          planes[0],
+          column * 4,
+          row * 4,
+          partial,
+          costs,
+          depthShift,
+        )
+        lumaDirection = direction
+        if (variance > 0 && lumaPrimaryBase) {
+          const scaledVariance = Math.floor(variance / 64)
+          const varianceStrength = scaledVariance > 0 ? Math.min(floorLog2(scaledVariance), 12) : 0
+          lumaPrimary = ((lumaPrimaryBase << depthShift) * (4 + varianceStrength) + 8) >> 4
+        }
+      }
       filterCdefBlock(
-        sourceWindows[0],
+        planes[0],
         current[0],
         0,
         state,
@@ -712,8 +875,7 @@ export const applyAv1Cdef = (
         lumaPrimaryBase === 0 ? 0 : lumaDirection,
         taps,
       )
-      const chromaPrimary = (header.cdefUvPrimaryStrengths[index] ?? 0) << depthShift
-      const chromaSecondary = (header.cdefUvSecondaryStrengths[index] ?? 0) << depthShift
+      if (chromaPrimary === 0 && chromaSecondary === 0) continue
       const chromaDirection =
         chromaPrimary === 0
           ? 0
@@ -721,7 +883,7 @@ export const applyAv1Cdef = (
             ? (cdefUvDirections422[lumaDirection] ?? lumaDirection)
             : lumaDirection
       for (let planeIndex = 1; planeIndex < 3; planeIndex += 1) {
-        const sourcePlane = sourceWindows[planeIndex]
+        const sourcePlane = planes[planeIndex]
         const outputPlane = current[planeIndex]
         if (!sourcePlane || !outputPlane || sourcePlane.width === 0 || sourcePlane.height === 0) {
           continue
@@ -741,6 +903,72 @@ export const applyAv1Cdef = (
         )
       }
     }
+  }
+}
+
+export const applyAv1Cdef = (
+  planes: readonly [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane],
+  header: CdefHeader,
+  state: Av1PostFilterState,
+): [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane] => {
+  interface MutableBand extends Av1FilterPlane {
+    storageHeight: number
+    yOrigin: number
+  }
+  const createBand = (plane: Av1FilterPlane, rows: number): MutableBand => ({
+    data: sampleBuffer(plane.data, plane.stride * rows),
+    height: plane.height,
+    storageHeight: 0,
+    stride: plane.stride,
+    width: plane.width,
+    yOrigin: 0,
+  })
+  const luma = hasLumaCdef(header)
+  const chroma = hasChromaCdef(header)
+  const chromaRows = chroma ? 8 >> state.chromaShiftY : 0
+  const createBands = (): [MutableBand, MutableBand, MutableBand] => [
+    createBand(planes[0], luma ? Math.min(planes[0].height, 8) : 0),
+    createBand(planes[1], Math.min(planes[1].height, chromaRows)),
+    createBand(planes[2], Math.min(planes[2].height, chromaRows)),
+  ]
+  let pending = createBands()
+  let current = createBands()
+  let hasPending = false
+  const copyRows = (
+    target: MutableBand,
+    source: Av1FilterPlane,
+    startY: number,
+    rows: number,
+  ): void => {
+    const length = rows * source.stride
+    target.data.set(source.data.subarray(startY * source.stride, startY * source.stride + length))
+    target.yOrigin = startY
+    target.storageHeight = rows
+  }
+  const commitBands = (bands: readonly [MutableBand, MutableBand, MutableBand]): void => {
+    for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
+      const plane = planes[planeIndex]
+      const band = bands[planeIndex]
+      if (!plane || !band || band.storageHeight === 0) continue
+      const length = band.storageHeight * plane.stride
+      plane.data.set(band.data.subarray(0, length), band.yOrigin * plane.stride)
+    }
+  }
+  const filter = createAv1CdefRowFilter(header, state.bitDepth)
+  for (let lumaY = 0; lumaY < header.frameHeight; lumaY += 8) {
+    for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
+      const plane = planes[planeIndex]
+      const band = current[planeIndex]
+      if (!plane || !band?.data.length) continue
+      const shiftY = planeIndex === 0 ? 0 : state.chromaShiftY
+      const startY = lumaY >> shiftY
+      const rows = Math.min(plane.height - startY, 8 >> shiftY)
+      copyRows(band, plane, startY, rows)
+    }
+    filter(planes, current, state, lumaY)
+    // CDEF reads a two-row halo. Keep the previous band untouched until
+    // this band has consumed its last two unfiltered rows.
+    if (hasPending) commitBands(pending)
     const reusable = pending
     pending = current
     current = reusable
@@ -750,57 +978,39 @@ export const applyAv1Cdef = (
   return [planes[0], planes[1], planes[2]]
 }
 
-const snapshotRestorationBoundaries = (
+export const snapshotRestorationBoundaries = (
   planes: readonly [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane],
   header: Av1FrameHeader,
   state: Av1PostFilterState,
 ): [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane] => {
-  const snapshotPlane = (plane: Av1FilterPlane, shiftY: number): Av1FilterPlane => {
-    const rowOffsets = new Int32Array(plane.height)
-    rowOffsets.fill(-1)
-    let rows = 0
-    const stripeHeight = 64 >> shiftY
-    const stripeCount = Math.ceil((header.frameHeight + 8) / 64)
-    for (let stripe = 0; stripe < stripeCount; stripe += 1) {
-      const stripeStart = (-8 + stripe * 64) >> shiftY
-      const stripeEnd = stripeStart + stripeHeight - 1
-      for (let boundary = 0; boundary < 4; boundary += 1) {
-        const row =
-          boundary === 0
-            ? stripeStart - 2
-            : boundary === 1
-              ? stripeStart - 1
-              : boundary === 2
-                ? stripeEnd + 1
-                : stripeEnd + 2
-        if (row >= 0 && row < plane.height && (rowOffsets[row] ?? -1) < 0) {
-          rowOffsets[row] = rows
-          rows += 1
-        }
-      }
+  const snapshotPlane = (index: 0 | 1 | 2): Av1FilterPlane => {
+    const plane = planes[index]
+    const shiftY = index === 0 ? 0 : state.chromaShiftY
+    // At each internal stripe edge restoration reads the two deblocked
+    // rows on either side. The final stripe ends at the visible image edge.
+    const edges = Math.floor((header.frameHeight + 7) / 64)
+    if (!edges || !state.restoration[index].types.some(Boolean)) {
+      // A super-resolution pass still expects an explicit row map.
+      return { ...plane, data: sampleBuffer(plane.data, 0), rowOffsets: new Int32Array(0) }
     }
-    const data = sampleBuffer(plane.data, rows * plane.stride)
-    for (let row = 0; row < plane.height; row += 1) {
-      const targetRow = rowOffsets[row] ?? -1
-      if (targetRow < 0) continue
+    if (
+      header.frameWidth === header.upscaledWidth &&
+      !(index === 0 ? hasLumaCdef(header) : hasChromaCdef(header))
+    )
+      return plane
+    const rowOffsets = new Int32Array(plane.height).fill(-1)
+    const data = sampleBuffer(plane.data, edges * 4 * plane.stride)
+    for (let edge = 0; edge < edges; edge += 1) {
+      const first = ((56 + edge * 64) >> shiftY) - 2
       data.set(
-        plane.data.subarray(row * plane.stride, (row + 1) * plane.stride),
-        targetRow * plane.stride,
+        plane.data.subarray(first * plane.stride, (first + 4) * plane.stride),
+        edge * 4 * plane.stride,
       )
+      for (let row = 0; row < 4; row += 1) rowOffsets[first + row] = edge * 4 + row
     }
-    return {
-      data,
-      height: plane.height,
-      rowOffsets,
-      stride: plane.stride,
-      width: plane.width,
-    }
+    return { data, height: plane.height, rowOffsets, stride: plane.stride, width: plane.width }
   }
-  return [
-    snapshotPlane(planes[0], 0),
-    snapshotPlane(planes[1], state.chromaShiftY),
-    snapshotPlane(planes[2], state.chromaShiftY),
-  ]
+  return [snapshotPlane(0), snapshotPlane(1), snapshotPlane(2)]
 }
 
 const wienerCoefficients = (
@@ -1474,12 +1684,15 @@ const boxFilter = (
         (prefixSquares[top * prefixStride + right] ?? 0) -
         (prefixSquares[bottom * prefixStride + left] ?? 0) +
         (prefixSquares[top * prefixStride + left] ?? 0)
-      const normalizedSquares = round2(squares, depthShift * 2)
+      // Prefix squares may wrap in tall 12-bit bands. The difference
+      // always fits in 25 * 4095², so reduce it modulo 2^32 before rounding.
+      const normalizedSquares = round2(squares >>> 0, depthShift * 2)
       const normalizedSum = round2(sum, depthShift)
       const variance = Math.max(0, normalizedSquares * n - normalizedSum * normalizedSum)
-      const z = round2(variance * scale, 20)
+      // The variance and mean products can exceed the signed shift range.
+      const z = Math.floor((variance * scale + (1 << 19)) / (1 << 20))
       const a = z >= 255 ? 256 : z === 0 ? 1 : Math.floor((z * 256 + Math.floor(z / 2)) / (z + 1))
-      const b = round2((256 - a) * sum * oneOverN, 12)
+      const b = Math.floor(((256 - a) * sum * oneOverN + 2048) / 4096)
       const target = (inputRow + 1) * boxWidth + inputColumn + 1
       aValues[target] = a
       bValues[target] = b
@@ -1848,7 +2061,10 @@ export const createAv1RestorationBandFilter = (
     if (unit.unitSize > maxTileWidth) maxTileWidth = unit.unitSize
     if (lastWidth > maxTileWidth) maxTileWidth = lastWidth
   }
-  if (maxBandHeight > 8) maxTileWidth = Math.min(maxTileWidth, 128)
+  // Keep high-depth prefix sums and coefficient scratch bounded even
+  // for oversized final units. Reuse each gathered halo across 32 columns.
+  if (state.bitDepth !== 8) maxTileWidth = 32
+  else if (maxBandHeight > 8) maxTileWidth = Math.min(maxTileWidth, 128)
   const windowRows = maxBandHeight + 6
   const windowStride = maxTileWidth + 6
   const byteCdef = cdef.every((plane) => plane.data instanceof Uint8Array)
@@ -1876,11 +2092,12 @@ export const createAv1RestorationBandFilter = (
     left: number,
     right: number,
     bandHeight = maxBandHeight,
+    origin = replayOrigin,
   ): void => {
     for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
       const plane = cdef[planeIndex]
       const band = current[planeIndex]
-      if (!plane || !band) continue
+      if (!plane || !band?.data.length) continue
       const shiftY = planeIndex === 0 ? 0 : state.chromaShiftY
       const start = (lumaY >> shiftY) * plane.stride
       const length = Math.min(band.data.length, (bandHeight >> shiftY) * plane.stride)
@@ -1891,7 +2108,7 @@ export const createAv1RestorationBandFilter = (
       const unit = state.restoration[planeIndex]
       const deblockedPlane = deblocked[planeIndex]
       const outputPlane = current[planeIndex]
-      if (!unit || !deblockedPlane || !outputPlane || unit.types.length === 0) continue
+      if (!unit || !deblockedPlane || !outputPlane?.data.length || unit.types.length === 0) continue
       const shiftX = planeIndex === 0 ? 0 : state.chromaShiftX
       const shiftY = planeIndex === 0 ? 0 : state.chromaShiftY
       const plane = cdef[planeIndex]
@@ -1908,18 +2125,15 @@ export const createAv1RestorationBandFilter = (
       for (let x = firstX; x < endX; ) {
         const unitRow = Math.min(
           unit.rows - 1,
-          Math.floor((((replayOrigin ?? 0) + lumaY + 8) >> shiftY) / unit.unitSize),
+          Math.floor((((origin ?? 0) + lumaY + 8) >> shiftY) / unit.unitSize),
         )
         const unitColumn = Math.min(unit.columns - 1, Math.floor(x / unit.unitSize))
         let unitIndex = unitRow * unit.columns + unitColumn
-        if (replayOrigin !== undefined) unitIndex %= unit.types.length
+        if (origin !== undefined) unitIndex %= unit.types.length
         const type = unit.types[unitIndex] ?? 0
         const nextUnitX =
           unitColumn + 1 < unit.columns ? (unitColumn + 1) * unit.unitSize : planeEndX + 1
-        // Int32 prefix squares overflow on wide 10/12-bit windows (12-bit 4x4 is already near the
-        // signed 32-bit limit). Keep 8-bit tiles unit-wide; high-bit stays on 4-sample tiles.
-        const tileLimit = state.bitDepth === 8 ? maxTileWidth : 4 >> shiftX
-        const width = Math.min(tileLimit, nextUnitX - x, endX - x)
+        const width = Math.min(maxTileWidth, nextUnitX - x, endX - x)
         if (type === 1) {
           restoreWienerBlock(
             deblockedPlane,
@@ -1988,10 +2202,18 @@ export const applyAv1LoopRestoration = (
     data: sampleBuffer(plane.data, plane.stride * rows),
     height: rows,
   })
+  // In-place restoration only needs to delay writes for filtered planes.
+  const bandForPlane = (index: 0 | 1 | 2): Av1FilterPlane =>
+    createBand(
+      cdef[index],
+      state.restoration[index].types.some(Boolean)
+        ? bandHeight >> (index === 0 ? 0 : state.chromaShiftY)
+        : 0,
+    )
   const createBands = (): [Av1FilterPlane, Av1FilterPlane, Av1FilterPlane] => [
-    createBand(cdef[0], bandHeight),
-    createBand(cdef[1], bandHeight >> state.chromaShiftY),
-    createBand(cdef[2], bandHeight >> state.chromaShiftY),
+    bandForPlane(0),
+    bandForPlane(1),
+    bandForPlane(2),
   ]
   let pendingOldest = createBands()
   let pendingNewest = createBands()
@@ -2011,7 +2233,7 @@ export const applyAv1LoopRestoration = (
     for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
       const plane = cdef[planeIndex]
       const band = bands[planeIndex]
-      if (!plane || !band) continue
+      if (!plane || !band || band.height === 0) continue
       const shiftY = planeIndex === 0 ? 0 : state.chromaShiftY
       commit(plane, band, lumaY >> shiftY)
     }
@@ -2047,16 +2269,12 @@ export const applyAv1DeblockAndCdef = (
 ): Av1PreRestorationPlanes => {
   applyAv1LoopFilter(planes, header, state)
   const hasRestoration = state.restoration.some((plane) => plane.types.some((value) => value !== 0))
-  const hasCdef =
-    state.cdefIndices.some((value) => value !== 0) &&
-    (header.cdefYPrimaryStrengths.some((value) => value !== 0) ||
-      header.cdefYSecondaryStrengths.some((value) => value !== 0) ||
-      header.cdefUvPrimaryStrengths.some((value) => value !== 0) ||
-      header.cdefUvSecondaryStrengths.some((value) => value !== 0))
-  // An out-of-place restoration reader can read the original stripe boundaries
-  // directly when CDEF leaves the deblocked planes untouched.
+  const hasCdef = av1HasCdef(header) && state.cdefIndices.some(Boolean)
+  // Without CDEF the delayed restoration writes preserve the entire
+  // deblocked halo. Super-resolution still consumes a separate row map.
   const deblocked =
-    hasRestoration && (hasCdef || !immutableRestorationInput)
+    hasRestoration &&
+    (hasCdef || (!immutableRestorationInput && header.frameWidth !== header.upscaledWidth))
       ? snapshotRestorationBoundaries(planes, header, state)
       : planes
   const cdef = hasCdef ? applyAv1Cdef(planes, header, state) : planes

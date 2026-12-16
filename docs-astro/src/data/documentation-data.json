@@ -105,29 +105,29 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 162287,
-      "gzipBytes": 198775,
-      "minifiedBytes": 648171
+      "brotliBytes": 163227,
+      "gzipBytes": 199820,
+      "minifiedBytes": 650394
     },
     "allReaders": {
-      "brotliBytes": 313528,
-      "gzipBytes": 392660,
-      "minifiedBytes": 1327858
+      "brotliBytes": 314082,
+      "gzipBytes": 393646,
+      "minifiedBytes": 1330081
     },
     "allStableCodecs": {
-      "brotliBytes": 481673,
-      "gzipBytes": 599685,
-      "minifiedBytes": 1673725
+      "brotliBytes": 512938,
+      "gzipBytes": 637903,
+      "minifiedBytes": 1774120
     },
     "commonWebCodecs": {
-      "brotliBytes": 269767,
-      "gzipBytes": 327950,
-      "minifiedBytes": 857843
+      "brotliBytes": 300730,
+      "gzipBytes": 365139,
+      "minifiedBytes": 957538
     },
     "core": {
-      "brotliBytes": 9644,
-      "gzipBytes": 10715,
-      "minifiedBytes": 28416
+      "brotliBytes": 9693,
+      "gzipBytes": 10736,
+      "minifiedBytes": 28537
     },
     "geoPlatform": {
       "brotliBytes": 33017,
@@ -135,50 +135,50 @@
       "minifiedBytes": 142299
     },
     "installedPackage": {
-      "bytes": 12039725,
+      "bytes": 12374085,
       "productionPackageCount": 1
     },
     "packageVersion": "0.24.0",
     "scientificPlatform": {
-      "brotliBytes": 64296,
-      "gzipBytes": 75325,
-      "minifiedBytes": 234355
+      "brotliBytes": 65496,
+      "gzipBytes": 76914,
+      "minifiedBytes": 238349
     }
   },
   "ordinary": {
     "charts": {
       "speed": {
         "height": 3598,
-        "src": "assets/web-codecs-speed-2026-12-13T22-19-03-776Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
+        "src": "assets/web-codecs-speed-2026-12-16T14-28-28-436Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
         "width": 2400
       },
       "quality": {
         "height": 1312,
-        "src": "assets/web-codecs-quality-2026-12-13T22-19-03-776Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
+        "src": "assets/web-codecs-quality-2026-12-16T14-28-28-436Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
         "width": 2400
       },
       "memory": {
         "height": 3598,
-        "src": "assets/web-codecs-memory-2026-12-13T22-19-03-776Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
+        "src": "assets/web-codecs-memory-2026-12-16T14-28-28-436Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
         "width": 2400
       }
     },
-    "createdAt": "2026-12-13T22:19:03.776Z",
+    "createdAt": "2026-12-16T14:28:28.436Z",
     "engineVersions": [
       {
         "id": "purejsimage",
         "kind": "pure-javascript",
-        "version": "0.22.0 (workspace)"
+        "version": "0.24.0 (workspace)"
       },
       {
         "id": "purejsimage-wasm",
         "kind": "webassembly",
-        "version": "0.22.0 (workspace WASM)"
+        "version": "0.24.0 (workspace WASM)"
       },
       {
         "id": "jimp",
         "kind": "pure-javascript",
-        "version": "1.7.0"
+        "version": "2.3.1"
       },
       {
         "id": "sharp",
@@ -198,7 +198,7 @@
       {
         "id": "imagescript",
         "kind": "pure-javascript",
-        "version": "4.0.0"
+        "version": "4.4.1"
       },
       {
         "id": "jsquash",
@@ -208,26 +208,26 @@
     ],
     "environment": {
       "architecture": "x64",
-      "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
-      "fingerprint": "54fa4d1cfb21e95c24ef869561cc885e6c8da04b67db0c7f25d5389bfaeb02c5",
-      "node": "v24.16.0",
-      "os": "Linux 7.0.0-44-generic",
+      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "fingerprint": "ff1dfe7e42c1dc3f56e612ffcc436b5c05b6529996a57a36aa307235d4d19a20",
+      "node": "v26.15.0",
+      "os": "Linux 6.18.64",
       "runner": "local",
-      "v8": "13.6.233.17-node.49"
+      "v8": "14.6.202.34-node.58"
     },
     "fixtureManifestHash": "1e21a6a62cfb7f58e70fed2c4197e6c69ed54648b6c51bb8d82b8cd4de0d3320",
     "headline": {
-      "jimpPeakRssBytes": 1266466816,
-      "memoryReductionPercent": 90.07587420277106,
-      "pureJsImagePeakRssBytes": 125685760,
-      "pureJsImageWallMilliseconds": 617.6670619999999,
-      "sharpWallMilliseconds": 434.1280559999999,
-      "wasmPeakRssBytes": 117039104,
-      "wasmWallMilliseconds": 231.99386799999996,
+      "jimpPeakRssBytes": 402071552,
+      "memoryReductionPercent": 67.33868503086734,
+      "pureJsImagePeakRssBytes": 131321856,
+      "pureJsImageWallMilliseconds": 1000.4432300000001,
+      "sharpWallMilliseconds": 459.829124,
+      "wasmPeakRssBytes": 127848448,
+      "wasmWallMilliseconds": 589.001528,
       "workflow": "24-megapixel northstar photo pipeline"
     },
-    "reportJson": "benchmark/results/public/web-codecs-2026-12-13T22-19-03-776Z.json",
-    "reportMarkdown": "benchmark/results/public/web-codecs-2026-12-13T22-19-03-776Z.md",
+    "reportJson": "benchmark/results/public/web-codecs-2026-12-16T14-28-28-436Z.json",
+    "reportMarkdown": "benchmark/results/public/web-codecs-2026-12-16T14-28-28-436Z.md",
     "statusCounts": {
       "pass": 143,
       "unsupported": 25
@@ -237,31 +237,31 @@
     "charts": {
       "speed": {
         "height": 1926,
-        "src": "assets/gif-speed-2026-12-13T22-29-31-171Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
+        "src": "assets/gif-speed-2026-12-16T14-38-43-985Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
         "width": 2400
       },
       "memory": {
         "height": 1926,
-        "src": "assets/gif-memory-2026-12-13T22-29-31-171Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
+        "src": "assets/gif-memory-2026-12-16T14-38-43-985Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
         "width": 2400
       }
     },
-    "createdAt": "2026-12-13T22:29:31.171Z",
+    "createdAt": "2026-12-16T14:38:43.985Z",
     "engineVersions": [
       {
         "id": "purejsimage",
         "kind": "pure-javascript",
-        "version": "0.22.0 (workspace)"
+        "version": "0.24.0 (workspace)"
       },
       {
         "id": "purejsimage-wasm",
         "kind": "webassembly",
-        "version": "0.22.0 (workspace WASM)"
+        "version": "0.24.0 (workspace WASM)"
       },
       {
         "id": "jimp",
         "kind": "pure-javascript",
-        "version": "1.7.0"
+        "version": "2.3.1"
       },
       {
         "id": "sharp",
@@ -276,20 +276,20 @@
       {
         "id": "imagescript",
         "kind": "pure-javascript",
-        "version": "4.0.0"
+        "version": "4.4.1"
       }
     ],
     "environment": {
       "architecture": "x64",
-      "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
-      "fingerprint": "54fa4d1cfb21e95c24ef869561cc885e6c8da04b67db0c7f25d5389bfaeb02c5",
-      "node": "v24.16.0",
-      "os": "Linux 7.0.0-44-generic",
+      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "fingerprint": "ff1dfe7e42c1dc3f56e612ffcc436b5c05b6529996a57a36aa307235d4d19a20",
+      "node": "v26.15.0",
+      "os": "Linux 6.18.64",
       "runner": "local",
-      "v8": "13.6.233.17-node.49"
+      "v8": "14.6.202.34-node.58"
     },
-    "reportJson": "benchmark/results/public/gif-2026-12-13T22-29-31-171Z.json",
-    "reportMarkdown": "benchmark/results/public/gif-2026-12-13T22-29-31-171Z.md",
+    "reportJson": "benchmark/results/public/gif-2026-12-16T14-38-43-985Z.json",
+    "reportMarkdown": "benchmark/results/public/gif-2026-12-16T14-38-43-985Z.md",
     "statusCounts": {
       "pass": 37,
       "unsupported": 5
@@ -297,21 +297,21 @@
   },
   "scientific": {
     "baseline": {
-      "createdAt": "2026-12-13T22:32:58.999Z",
+      "createdAt": "2026-12-16T06:54:40.333Z",
       "engine": {
         "id": "purejsimage-scientific",
-        "version": "0.22.0"
+        "version": "0.24.0"
       },
       "environment": {
         "architecture": "x64",
-        "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
-        "fingerprint": "817c09f48b465cbd359f7b3b4288bd41de0bd27dd84594fcbedf077edca46a9b",
-        "node": "v24.16.0",
-        "os": "Linux 7.0.0-44-generic",
-        "v8": "13.6.233.17-node.49"
+        "cpu": "AMD EPYC 9V74 80-Core Processor",
+        "fingerprint": "b157d8d461c552f98bc504c4c8cab56d1222c4bf735972f483b3693bb52a6c10",
+        "node": "v26.15.0",
+        "os": "Linux 6.18.64",
+        "v8": "14.6.202.34-node.58"
       },
-      "reportJson": "benchmark/results/public/scientific-readers-baseline-2026-12-13T22-32-58-999Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-readers-baseline-2026-12-13T22-32-58-999Z.md",
+      "reportJson": "benchmark/results/public/scientific-readers-baseline-2026-12-16T06-54-40-333Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-readers-baseline-2026-12-16T06-54-40-333Z.md",
       "statusCounts": {
         "supported": 48
       },
@@ -323,22 +323,22 @@
       "Scientific first-block latency": {
         "src": "assets/scientific-first-block-latency.svg",
         "width": 1900,
-        "height": 682
+        "height": 524
       },
       "Scientific selected-operation time": {
         "src": "assets/scientific-selected-operation.svg",
         "width": 1900,
-        "height": 682
+        "height": 524
       },
       "Scientific absolute peak RSS": {
         "src": "assets/scientific-absolute-peak-rss.svg",
         "width": 1900,
-        "height": 682
+        "height": 524
       },
       "Scientific source I/O": {
         "src": "assets/scientific-source-io.svg",
         "width": 1900,
-        "height": 682
+        "height": 524
       },
       "Scientific package and WASM footprint": {
         "src": "assets/scientific-package-wasm-footprint.svg",
@@ -347,12 +347,12 @@
       }
     },
     "competitors": {
-      "createdAt": "2026-12-13T22:37:26.963Z",
+      "createdAt": "2026-12-16T07:31:59.409Z",
       "engineVersions": [
         {
           "id": "purejsimage",
           "implementationClass": "pure-javascript",
-          "packageVersion": "0.22.0"
+          "packageVersion": "0.24.0"
         },
         {
           "id": "geotiff",
@@ -402,31 +402,73 @@
       ],
       "environment": {
         "architecture": "x64",
-        "node": "v24.16.0",
+        "node": "v26.15.0",
         "platform": "linux"
       },
       "noisyRows": [
         {
-          "cvPercent": 13.732011943590768,
+          "cvPercent": 13.290711595736393,
           "engineId": "purejsimage",
+          "metric": "first usable data",
+          "workloadId": "nifti-full"
+        },
+        {
+          "cvPercent": 12.013674886381695,
+          "engineId": "purejsimage",
+          "metric": "selected operation",
+          "workloadId": "npy-c-full"
+        },
+        {
+          "cvPercent": 34.9911179535416,
+          "engineId": "npyjs",
+          "metric": "first usable data",
+          "workloadId": "npy-c-full"
+        },
+        {
+          "cvPercent": 28.014760159659062,
+          "engineId": "npyjs",
+          "metric": "selected operation",
+          "workloadId": "npy-c-full"
+        },
+        {
+          "cvPercent": 23.119598218122896,
+          "engineId": "itk-wasm-image-io",
+          "metric": "first usable data",
+          "workloadId": "nifti-full"
+        },
+        {
+          "cvPercent": 20.100877317209573,
+          "engineId": "itk-wasm-image-io",
+          "metric": "selected operation",
+          "workloadId": "nifti-full"
+        },
+        {
+          "cvPercent": 21.40554131002117,
+          "engineId": "itk-wasm-image-io",
           "metric": "first usable data",
           "workloadId": "nrrd-full"
         },
         {
-          "cvPercent": 20.278065593904376,
-          "engineId": "purejsimage",
+          "cvPercent": 20.836623803332465,
+          "engineId": "itk-wasm-image-io",
+          "metric": "selected operation",
+          "workloadId": "nrrd-full"
+        },
+        {
+          "cvPercent": 23.445005079626508,
+          "engineId": "itk-wasm-image-io",
           "metric": "first usable data",
           "workloadId": "mrc-full"
         },
         {
-          "cvPercent": 17.560396970501653,
-          "engineId": "purejsimage",
-          "metric": "first usable data",
-          "workloadId": "npy-c-full"
+          "cvPercent": 21.73613172619186,
+          "engineId": "itk-wasm-image-io",
+          "metric": "selected operation",
+          "workloadId": "mrc-full"
         }
       ],
-      "reportJson": "benchmark/results/public/scientific-competitors-baseline-2026-12-13T22-37-26-963Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-competitors-baseline-2026-12-13T22-37-26-963Z.md",
+      "reportJson": "benchmark/results/public/scientific-competitors-baseline-2026-12-16T07-31-59-409Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-competitors-baseline-2026-12-16T07-31-59-409Z.md",
       "statusCounts": {
         "supported": 19,
         "unsupported": 71
@@ -434,17 +476,17 @@
     },
     "crossEnvironmentDisclaimer": "Ordinary and scientific reports use separately fingerprinted harnesses. No cross-section speed or memory ratio is claimed.",
     "range": {
-      "reportJson": "benchmark/results/public/scientific-readers-range-2026-12-13T23-00-20-431Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-readers-range-2026-12-13T23-00-20-431Z.md",
+      "reportJson": "benchmark/results/public/scientific-readers-range-2026-12-16T07-21-19-629Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-readers-range-2026-12-16T07-21-19-629Z.md",
       "statusCounts": {
         "supported": 116
       }
     },
     "scaling": {
-      "chartEligibleWorkloadCount": 8,
-      "createdAt": "2026-12-13T22:35:39.195Z",
-      "reportJson": "benchmark/results/public/scientific-readers-scaling-2026-12-13T22-35-39-195Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-readers-scaling-2026-12-13T22-35-39-195Z.md",
+      "chartEligibleWorkloadCount": 0,
+      "createdAt": "2026-12-16T06:56:59.340Z",
+      "reportJson": "benchmark/results/public/scientific-readers-scaling-2026-12-16T06-56-59-340Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-readers-scaling-2026-12-16T06-56-59-340Z.md",
       "workloadCount": 13
     }
   },

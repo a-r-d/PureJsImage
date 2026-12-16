@@ -34,6 +34,21 @@ impl Plane<'_> {
     pub fn write<const D: u32>(&mut self, at: usize, value: i32) {
         write_sample::<D>(self.pixels, at, value)
     }
+    fn add_residual<const D: u32>(
+        &mut self,
+        tx: &Transform,
+        residual: &[i32],
+        w: usize,
+        ht: usize,
+    ) {
+        for r in 0..ht {
+            let dest = self.at(tx.x, tx.y + r);
+            for c in 0..w {
+                let value = self.read::<D>(dest + c) + residual[r * tx.width + c];
+                self.write::<D>(dest + c, value.clamp(0, (1 << D) - 1));
+            }
+        }
+    }
     pub fn available(&self, x: usize, y: usize) -> bool {
         if x >= self.width || y >= self.height {
             return false;
@@ -48,7 +63,75 @@ impl Plane<'_> {
     }
 }
 
+// A clipped CfL block spans at most 32 samples. Directional predictors
+// reach 64 along either edge. Allow four preceding samples on each axis
+// for paired 4x4 luma blocks and one extra row for Plane's band layout.
+const EDGE: usize = 68;
+struct CflEdge {
+    origin: [usize; 2],
+    width: usize,
+    height: usize,
+    data: [u8; EDGE * (EDGE + 1) * 2],
+}
+
+impl CflEdge {
+    fn plane(&mut self) -> Plane<'_> {
+        Plane {
+            width: self.width,
+            height: self.height,
+            start: 0,
+            rows: self.height,
+            pixels: &mut self.data,
+            widths: &mut [],
+            heights: &mut [],
+        }
+    }
+
+    fn begin<const D: u32>(
+        &mut self,
+        luma: &Plane,
+        x: usize,
+        y: usize,
+        end: [usize; 2],
+    ) -> Decode<()> {
+        if x >= luma.width
+            || y < luma.start
+            || y >= luma.height
+            || y >= luma.start + luma.rows
+            || end[0] <= x
+            || end[0] > x + 32
+            || end[1] <= y
+            || end[1] > y + 32
+        {
+            return Err(());
+        }
+        let ox = x.saturating_sub(4);
+        let oy = y.saturating_sub(4).max(luma.start.saturating_sub(1));
+        self.origin = [ox, oy];
+        self.width = (luma.width.max(end[0]) - ox).min(EDGE);
+        self.height = (luma.height.max(end[1]) - oy).min(EDGE);
+        let mut edge = self.plane();
+        for row in 0..edge.height {
+            let sy = (oy + row).min(luma.height.min(luma.start + luma.rows) - 1);
+            let through = if oy + row < y {
+                edge.width
+            } else if oy + row < end[1] {
+                end[0] - ox
+            } else {
+                x - ox
+            };
+            let start = edge.at(0, row);
+            for col in 0..through {
+                let sx = (ox + col).min(luma.width - 1);
+                edge.write::<D>(start + col, luma.sample::<D>(sx, sy));
+            }
+        }
+        Ok(())
+    }
+}
+
 pub struct Output<'a> {
+    edge: CflEdge,
     pub planes: [Plane<'a>; 3],
     pub(crate) scratch: &'a mut TransformScratch,
     above: [i32; 257],
@@ -183,6 +266,12 @@ impl<'a> Output<'a> {
         dir[10] = (cdef.as_ptr() as usize - base) as u32;
         dir[11] = (rest.as_ptr() as usize - base) as u32;
         Ok(Self {
+            edge: CflEdge {
+                origin: [0, 0],
+                width: 0,
+                height: 0,
+                data: [0; EDGE * (EDGE + 1) * 2],
+            },
             planes,
             scratch,
             above: [0; 257],
@@ -212,30 +301,67 @@ impl Output<'_> {
         {
             return Err(());
         }
+        let bounds = [plane.width, plane.height];
         let w = tx.width.min(plane.width - tx.x);
         let ht = tx.height.min(plane.height - tx.y);
-        if !tx.pred.palette {
+        let clipped = self.edge.width != 0;
+        let origin = self.edge.origin;
+        let mut edge = self.edge.plane();
+        let mut local = *tx;
+        if p == 0 && clipped {
+            local.x = tx.x.checked_sub(origin[0]).ok_or(())?;
+            local.y = tx.y.checked_sub(origin[1]).ok_or(())?;
+            if local.x + tx.width > edge.width || local.y + tx.height > edge.height {
+                return Err(());
+            }
+            if !tx.pred.palette {
+                let tile = [
+                    (bounds[0] - origin[0]).min(edge.width),
+                    (bounds[1] - origin[1]).min(edge.height),
+                ];
+                predict::intra::<D>(
+                    &mut edge,
+                    &local,
+                    h.edge_filter,
+                    tile,
+                    &mut self.above,
+                    &mut self.left,
+                )?;
+            }
+        } else if !tx.pred.palette {
             predict::intra::<D>(
                 &mut self.planes[p],
                 tx,
                 h.edge_filter,
+                bounds,
                 &mut self.above,
                 &mut self.left,
             )?;
         }
         if p != 0 && tx.pred.mode == 13 && tx.pred.alpha != 0 {
             let (luma, chroma) = self.planes.split_at_mut(1);
-            predict::cfl::<D>(&luma[0], &mut chroma[p - 1], tx, h.shift)?;
+            let (source, offset) = if clipped {
+                (&edge, origin)
+            } else {
+                (&luma[0], [0, 0])
+            };
+            predict::cfl::<D>(source, &mut chroma[p - 1], tx, h.shift, offset)?;
         }
         let plane = &mut self.planes[p];
         if active > 0 {
             inverse::<D>(h, tx, coeff, active, self.scratch)?;
-            let residual = &self.scratch.residual;
+            if p == 0 && clipped {
+                edge.add_residual::<D>(&local, &self.scratch.residual, tx.width, tx.height);
+            } else {
+                plane.add_residual::<D>(tx, &self.scratch.residual, w, ht);
+            }
+        }
+        if p == 0 && clipped {
             for r in 0..ht {
-                let dest = plane.at(tx.x, tx.y + r);
+                let src = edge.at(local.x, local.y + r);
+                let dst = plane.at(tx.x, tx.y + r);
                 for c in 0..w {
-                    let value = plane.read::<D>(dest + c) + residual[r * tx.width + c];
-                    plane.write::<D>(dest + c, value.clamp(0, (1 << D) - 1));
+                    plane.write::<D>(dst + c, edge.read::<D>(src + c));
                 }
             }
         }
@@ -252,6 +378,18 @@ impl Output<'_> {
     }
 }
 impl Reconstruction for Output<'_> {
+    fn begin_cfl_edge(&mut self, h: &Header, x: usize, y: usize, end: [usize; 2]) -> Decode<()> {
+        if h.high_depth {
+            self.edge.begin::<10>(&self.planes[0], x, y, end)
+        } else {
+            self.edge.begin::<8>(&self.planes[0], x, y, end)
+        }
+    }
+
+    fn end_cfl_edge(&mut self) {
+        self.edge.width = 0;
+    }
+
     fn transform(
         &mut self,
         h: &Header,

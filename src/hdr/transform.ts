@@ -1,36 +1,35 @@
 import { throwIfAborted } from '../abort.ts'
-import type { ImageDecoder } from '../codec.ts'
+import type { ImageDecoder, PreservedMetadata } from '../codec.ts'
 import { cropPixelBlocks } from '../crop.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { EvidenceContext } from '../evidence.ts'
 import type { CropOptions, ResizeKernel } from '../pipeline.ts'
 import type { PixelBlock } from '../pixel.ts'
-import type { PreservedMetadata } from '../codec.ts'
 import { createResizeTransform } from '../resize.ts'
-import { assembleGainMapJpeg, type AssembleGainMapJpegOptions } from './jpeg-output.ts'
 import {
-  hdrMaterializationBudget,
-  hdrMaterializationMaximum,
-  HdrMaterializationBudget,
-  MaterializedUint8ArraySink,
-  type HdrMaterializationSnapshot,
-  type MaterializationReservation,
-  type MaterializedBytes,
-} from './materialization.ts'
-import {
+  type GainMapQuarterTurn,
   planGainMapCrop,
   planGainMapOrientation,
   planGainMapQuarterTurn,
   planGainMapResize,
-  type GainMapQuarterTurn,
 } from './geometry.ts'
-import type { GainMapDimensions, GainMapMetadata } from './model.ts'
-import { normalizeGainMapMetadata } from './model.ts'
+import { type AssembleGainMapJpegOptions, assembleGainMapJpeg } from './jpeg-output.ts'
+import {
+  HdrMaterializationBudget,
+  type HdrMaterializationSnapshot,
+  hdrMaterializationBudget,
+  hdrMaterializationMaximum,
+  type MaterializationReservation,
+  type MaterializedBytes,
+  MaterializedUint8ArraySink,
+} from './materialization.ts'
 import {
   composeGainMapLinearF32,
   decodeBaseRgb8ToLinearF32,
   gainMapLinearOutputSemantics,
 } from './math.ts'
+import type { GainMapDimensions, GainMapMetadata } from './model.ts'
+import { normalizeGainMapMetadata } from './model.ts'
 import type { GainMapRenderedBlock } from './open.ts'
 import { createPureJsImageSrgbIcc } from './srgb-icc.ts'
 
@@ -332,7 +331,7 @@ const decodeRaster = async (
           const sourceRow = row * block.stride
           const targetRow = (expectedY + row) * decoder.width
           for (let x = 0; x < decoder.width; x += 1) {
-            data[targetRow + x] = block.data[sourceRow + x * 3] ?? 0
+            data[targetRow + x] = block.data[sourceRow + x * inputChannels] ?? 0
           }
         } else if (channels === 3) {
           const sourceRow = row * block.stride
@@ -445,7 +444,7 @@ const resizeRaster = async (
   const transform = createResizeTransform(
     raster.width,
     raster.height,
-    raster.channels === 1 ? 'gray8' : 'rgb8',
+    raster.channels === 1 ? 'gray8' : raster.channels === 3 ? 'rgb8' : 'rgba8',
     { width: output.width, height: output.height, fit: 'fill', kernel },
   )
   return collectBlocks(transform.apply(blocksFor(raster)), output, raster.channels, maxBytes)

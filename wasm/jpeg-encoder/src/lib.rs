@@ -46,6 +46,19 @@ const LUMINANCE_AC_VALUES: [u8; 162] = [
     198, 199, 200, 201, 202, 210, 211, 212, 213, 214, 215, 216, 217, 218, 225, 226, 227, 228, 229,
     230, 231, 232, 233, 234, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250,
 ];
+// Baseline 4:2:0 graphics use a single pair of entropy tables, matching
+// the TypeScript encoder. Both chroma components select table zero.
+const GRAPHIC_DC_COUNTS: [u8; 16] = [1, 1, 0, 1, 5, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0];
+const GRAPHIC_AC_COUNTS: [u8; 16] = [1, 0, 2, 1, 3, 2, 2, 4, 3, 5, 9, 1, 129, 0, 0, 0];
+const GRAPHIC_AC_VALUES: [u8; 162] = {
+    let mut values = LUMINANCE_AC_VALUES;
+    values[0] = 0;
+    values[1] = 1;
+    values[2] = 2;
+    values[3] = 3;
+    values
+};
+
 const CHROMINANCE_DC_COUNTS: [u8; 16] = [0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0];
 const CHROMINANCE_AC_COUNTS: [u8; 16] = [0, 2, 1, 2, 4, 4, 3, 4, 7, 5, 4, 4, 0, 1, 2, 119];
 const CHROMINANCE_AC_VALUES: [u8; 162] = [
@@ -148,6 +161,7 @@ struct State {
     pending: u64,
     pending_bits: u8,
     received_rows: usize,
+    margin: (Sample, Sample, Sample),
     mcu: usize,
     restart: usize,
     previous_y: i32,
@@ -189,6 +203,7 @@ impl State {
             pending: 0,
             pending_bits: 0,
             received_rows: 0,
+            margin: (0.0, 0.0, 0.0),
             mcu: 0,
             restart: 0,
             previous_y: 0,
@@ -384,7 +399,6 @@ fn write_header(state: &mut State) -> Result<(), u32> {
     let height = state.height as u16;
     let luminance = state.luminance_table;
     let chrominance = state.chrominance_table;
-    let restart_interval = state.restart_interval as u16;
     let mut writer = Writer { state };
     writer.word(0xffd8)?;
     writer.word(0xffe0)?;
@@ -421,23 +435,64 @@ fn write_header(state: &mut State) -> Result<(), u32> {
         writer.byte(0x11)?;
         writer.byte(1)?;
     }
-    writer.word(0xffc4)?;
-    writer.word(if grayscale { 210 } else { 418 })?;
-    write_table(
-        &mut writer,
-        0,
-        0,
-        &LUMINANCE_DC_COUNTS,
+    if probe_graphics(state) {
+        return Ok(());
+    }
+    write_scan_header(state, false)
+}
+
+fn probe_graphics(state: &State) -> bool {
+    state.row_height == 16 && state.width >= 64 && state.height >= 16
+}
+
+fn write_scan_header(state: &mut State, graphics: bool) -> Result<(), u32> {
+    let grayscale = state.grayscale;
+    let restart_interval = state.restart_interval as u16;
+    let (dc, ac, symbols) = if graphics {
+        (&GRAPHIC_DC_COUNTS, &GRAPHIC_AC_COUNTS, &GRAPHIC_AC_VALUES)
+    } else {
+        (
+            &LUMINANCE_DC_COUNTS,
+            &LUMINANCE_AC_COUNTS,
+            &LUMINANCE_AC_VALUES,
+        )
+    };
+    build_codes(
+        dc,
         &LUMINANCE_DC_VALUES,
-    )?;
-    write_table(
-        &mut writer,
-        1,
-        0,
-        &LUMINANCE_AC_COUNTS,
-        &LUMINANCE_AC_VALUES,
-    )?;
+        &mut state.luminance_dc_values,
+        &mut state.luminance_dc_lengths,
+    );
+    build_codes(
+        ac,
+        symbols,
+        &mut state.luminance_ac_values,
+        &mut state.luminance_ac_lengths,
+    );
     if !grayscale {
+        build_codes(
+            if graphics { dc } else { &CHROMINANCE_DC_COUNTS },
+            &LUMINANCE_DC_VALUES,
+            &mut state.chrominance_dc_values,
+            &mut state.chrominance_dc_lengths,
+        );
+        build_codes(
+            if graphics { ac } else { &CHROMINANCE_AC_COUNTS },
+            if graphics {
+                symbols
+            } else {
+                &CHROMINANCE_AC_VALUES
+            },
+            &mut state.chrominance_ac_values,
+            &mut state.chrominance_ac_lengths,
+        );
+    }
+    let mut writer = Writer { state };
+    writer.word(0xffc4)?;
+    writer.word(if grayscale || graphics { 210 } else { 418 })?;
+    write_table(&mut writer, 0, 0, dc, &LUMINANCE_DC_VALUES)?;
+    write_table(&mut writer, 1, 0, ac, symbols)?;
+    if !grayscale && !graphics {
         write_table(
             &mut writer,
             0,
@@ -465,9 +520,9 @@ fn write_header(state: &mut State) -> Result<(), u32> {
     writer.byte(0)?;
     if !grayscale {
         writer.byte(2)?;
-        writer.byte(0x11)?;
+        writer.byte(if graphics { 0 } else { 0x11 })?;
         writer.byte(3)?;
-        writer.byte(0x11)?;
+        writer.byte(if graphics { 0 } else { 0x11 })?;
     }
     writer.byte(0)?;
     writer.byte(63)?;
@@ -1261,10 +1316,83 @@ fn encode_block<const CHROMA: bool>(
     Ok(dc)
 }
 
+// Select tables on the same flattened RGB samples as JpegEncoder. A blank
+// top margin can delay the decision by up to seven 16-row strips. Retain
+// just its color until we have enough information to emit the scan header.
+fn graphic_strip<const RGBA: bool>(
+    state: &mut State,
+    pointer: usize,
+    stride: usize,
+) -> Option<bool> {
+    let first = rgb::<RGBA, false>(state, pointer, stride, 0, 0);
+    if state.received_rows != 0 && first != state.margin {
+        return Some(false);
+    }
+    let end = state.received_rows + 16;
+    if end < state.height
+        && end < 128
+        && (0..16).all(|y| {
+            (0..state.width).all(|x| rgb::<RGBA, false>(state, pointer, stride, y, x) == first)
+        })
+    {
+        state.margin = first;
+        return None;
+    }
+    for y in [14, 15] {
+        let pixel = |x| rgb::<RGBA, false>(state, pointer, stride, y, x);
+        if pixel(0) != first || pixel(state.width - 1) != first {
+            return Some(false);
+        }
+        let mut previous = first;
+        let mut changes = 0;
+        let mut edge = false;
+        for x in 1..state.width {
+            let current = pixel(x);
+            if current == previous {
+                continue;
+            }
+            changes += 1;
+            if x < 8 || x > state.width - 8 || changes > state.width / 12 {
+                return Some(false);
+            }
+            edge |= (current.0 - previous.0).abs() >= 64.0
+                || (current.1 - previous.1).abs() >= 64.0
+                || (current.2 - previous.2).abs() >= 64.0;
+            previous = current;
+        }
+        if !edge {
+            return Some(false);
+        }
+    }
+    Some(true)
+}
+
 fn encode_rows(scratch: &mut Scratch, pointer: usize, stride: usize) -> Result<(), u32> {
     let state = &mut scratch.state;
     let mcus = (state.width + state.mcu_width - 1) / state.mcu_width;
-    for mcu_x in 0..mcus {
+    let mut deferred = 0;
+    if state.mcu == 0 && probe_graphics(state) {
+        let selection = if state.channels == 4 {
+            graphic_strip::<true>(state, pointer, stride)
+        } else {
+            graphic_strip::<false>(state, pointer, stride)
+        };
+        let Some(graphics) = selection else {
+            return Ok(());
+        };
+        write_scan_header(state, graphics)?;
+        deferred = state.received_rows / 16 * mcus;
+        if deferred > 0 {
+            let (r, g, b) = state.margin;
+            scratch
+                .luminance_plane
+                .fill(0.299 * r + 0.587 * g + 0.114 * b - 128.0);
+            scratch.red_plane.fill(r);
+            scratch.green_plane.fill(g);
+            scratch.blue_plane.fill(b);
+        }
+    }
+    for mcu_x in 0..deferred + mcus {
         if state.restart_interval > 0 && state.mcu > 0 && state.mcu % state.restart_interval == 0 {
             let marker = 0xffd0 + (state.restart & 7) as u16;
             {
@@ -1298,16 +1426,18 @@ fn encode_rows(scratch: &mut Scratch, pointer: usize, stride: usize) -> Result<(
             state.mcu += 1;
             continue;
         }
-        fill_color_planes(
-            state,
-            pointer,
-            stride,
-            mcu_x * state.mcu_width,
-            &mut scratch.luminance_plane,
-            &mut scratch.red_plane,
-            &mut scratch.green_plane,
-            &mut scratch.blue_plane,
-        );
+        if mcu_x >= deferred {
+            fill_color_planes(
+                state,
+                pointer,
+                stride,
+                (mcu_x - deferred) * state.mcu_width,
+                &mut scratch.luminance_plane,
+                &mut scratch.red_plane,
+                &mut scratch.green_plane,
+                &mut scratch.blue_plane,
+            );
+        }
         for block_y in 0..state.luminance_vertical {
             for block_x in 0..state.luminance_horizontal {
                 copy_luminance_block(
@@ -1459,30 +1589,6 @@ pub extern "C" fn jpeg_encoder_start(
                 1.0 / (state.chrominance_table[index] as f32 * scale);
         }
     }
-    build_codes(
-        &LUMINANCE_DC_COUNTS,
-        &LUMINANCE_DC_VALUES,
-        &mut state.luminance_dc_values,
-        &mut state.luminance_dc_lengths,
-    );
-    build_codes(
-        &LUMINANCE_AC_COUNTS,
-        &LUMINANCE_AC_VALUES,
-        &mut state.luminance_ac_values,
-        &mut state.luminance_ac_lengths,
-    );
-    build_codes(
-        &CHROMINANCE_DC_COUNTS,
-        &LUMINANCE_DC_VALUES,
-        &mut state.chrominance_dc_values,
-        &mut state.chrominance_dc_lengths,
-    );
-    build_codes(
-        &CHROMINANCE_AC_COUNTS,
-        &CHROMINANCE_AC_VALUES,
-        &mut state.chrominance_ac_values,
-        &mut state.chrominance_ac_lengths,
-    );
     match write_header(state) {
         Ok(()) => STATUS_OK,
         Err(error) => {

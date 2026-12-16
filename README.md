@@ -3,8 +3,10 @@
 <h1>
   <a href="https://purejsimage.com/">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://purejsimage.com/assets/brand/purejsimage-accent-for-dark-1024.png">
-      <img src="https://purejsimage.com/assets/brand/purejsimage-accent-for-light-1024.png" width="510" alt="PureJsImage">
+      <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://purejsimage.com/assets/brand/purejsimage-accent-for-dark-1024.png">
+      <source media="(prefers-reduced-motion: reduce)" srcset="https://purejsimage.com/assets/brand/purejsimage-accent-for-light-1024.png">
+      <source media="(prefers-color-scheme: dark)" srcset="https://purejsimage.com/assets/readme/purejsimage-accent-for-dark-1024.gif">
+      <img src="https://purejsimage.com/assets/readme/purejsimage-accent-for-light-1024.gif" width="510" alt="PureJsImage">
     </picture>
   </a>
 </h1>
@@ -178,7 +180,7 @@ All formats below have a TypeScript implementation. WASM is optional and covers 
 | [GIF](docs/codecs/gif-codec-support.md) | Yes | Yes | No | Any frame or every animated frame; static and animated output with 256-color palettes. |
 | [ICO](docs/codecs/ico-codec-support.md) | Yes | Yes | No | One selected PNG or DIB icon on read; multi-size icon output. No CUR. |
 | [JPEG 2000 / JP2](docs/codecs/jpeg2000-codec-support.md) | Yes | No | No | Static Part 1 JP2, 1–16-bit samples. No HTJ2K, JPX or encoding. |
-| [AVIF](docs/codecs/avif-codec-support.md) | Yes | Limited | [Eligible 8-bit monochrome, 4:2:0 and 4:4:4 stills decode in superblock rows across one or more tiles. Separate 8-bit and 10-bit alpha items decode alongside eligible color items and merge in straight or premultiplied form. Ordinary image grids stream eligible color and alpha cells. Filtered 10-bit 4:2:0 stills support deblocking, CDEF and Wiener restoration up to 2048 pixels wide. Filtered 10-bit 4:4:4 stills of that width support self-guided restoration. High-depth acceleration requires screen content tools to be disabled.](https://purejsimage.com/api/#wasm-acceleration) | Common 8/10/12-bit stills and alpha. Writes 8-bit monochrome, YUV 4:2:0 or pixel-lossless RGB 4:4:4 stills. Alpha is lossless by default. |
+| [AVIF](docs/codecs/avif-codec-support.md) | Yes | Limited | [Eligible 8-bit monochrome, 4:2:0 and 4:4:4 stills decode in superblock rows across one or more tiles. Separate 8-bit and 10-bit alpha items decode alongside eligible color items and merge in straight or premultiplied form. Ordinary image grids stream eligible color and alpha cells. Filtered 10-bit 4:2:0 stills support deblocking, CDEF and Wiener restoration up to 2048 pixels wide. Filtered 10-bit 4:4:4 stills of that width support self-guided restoration. High-depth acceleration requires screen content tools to be disabled.](https://purejsimage.com/api/#wasm-acceleration) | Reads 8/10/12-bit stills, spatial layers and supported animations. Writes stills, grids and animations. Use purejsimage/hdr for PQ and HLG output. |
 | [JPEG XL](docs/codecs/jpegxl-codec-support.md) | Stable common static | Stable lossless, static lossy and exact transcode | No | Lossless/static lossy, exact JPEG recovery, high-depth samples and separate animation APIs. Lossy animation is Experimental. |
 | [Radiance HDR / RGBE](docs/codecs/hdr-codec-support.md) | Yes | Yes | No | RGBE decode to float32 RGB and RGBE output. No XYZE. |
 | [QOI](docs/codecs/qoi-codec-support.md) | Yes | Yes | No | QOI v1 RGB/RGBA still images. |
@@ -284,13 +286,13 @@ These examples time the whole decode, resize and encode operation. Median time i
 
 | Example operation | TypeScript | With optional WASM |
 | --- | ---: | ---: |
-| 12 MP JPEG → 1200 px wide JPEG (quality 80) | 354 ms | 97 ms |
-| 12 MP RGBA PNG → 1000 px wide PNG | 222 ms | 163 ms |
-| 3.2 MP WebP → 800 px wide JPEG (quality 80) | 228 ms | 91 ms |
+| 12 MP JPEG → 1200 px wide JPEG (quality 80) | 404 ms | 163 ms |
+| 12 MP RGBA PNG → 1000 px wide PNG | 248 ms | 206 ms |
+| 3.2 MP WebP → 800 px wide JPEG (quality 80) | 235 ms | 93 ms |
 
-Recorded 2026-12-13 with PureJsImage 0.22.0 (workspace), Node v24.16.0, Linux 7.0.0-44-generic/x64, Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz. These are Node results; browser and device speeds differ. The WASM configuration can also use TypeScript for steps without an accelerator.
+Recorded 2026-12-16 with PureJsImage 0.24.0 (workspace), Node v26.15.0, Linux 6.18.64/x64, AMD EPYC 9V74 80-Core Processor. These are Node results; browser and device speeds differ. The WASM configuration can also use TypeScript for steps without an accelerator.
 
-[Full report, settings and results for other libraries](benchmark/results/public/web-codecs-2026-12-13T22-19-03-776Z.json). Other formats have different costs; see the [benchmark charts](#current-benchmark-snapshots) for more operations.
+[Full report, settings and results for other libraries](benchmark/results/public/web-codecs-2026-12-16T14-28-28-436Z.json). Other formats have different costs; see the [benchmark charts](#current-benchmark-snapshots) for more operations.
 <!-- documentation:speed-guide:end -->
 
 ## Node.js and browser support
@@ -1569,8 +1571,9 @@ The renderer returns independently owned linear `rgbf32` or `rgbaf32` row blocks
 values above SDR white. Transformed rendering keeps the decoded and transformed 8-bit component
 rasters inside one shared memory limit chosen by the caller. It does not allocate a complete
 adapted Float32 image. JPEG gain-map input is limited to an SDR primary. Re-encoded JPEG primaries
-carry PureJsImage's deterministic sRGB ICC profile. The first gain-map AVIF writer is limited to an
-opaque sRGB SDR base and one-channel gain map. See the [gain-map HDR guide](docs/hdr-surgery.md) and the local
+carry PureJsImage's deterministic sRGB ICC profile. The AVIF writer keeps one or three gain
+channels and straight alpha on 8-bit SDR or HDR bases with matching sRGB or Display P3 primaries.
+See the [gain-map HDR guide](docs/hdr-surgery.md) and the local
 [HDR Surgery browser workbench](https://purejsimage.com/hdr-surgery/).
 
 ## JPEG XL
@@ -1734,11 +1737,11 @@ HDF5-backed NetCDF4, irregular coordinate lookup, and curvilinear grids are repo
 <!-- Generated by scripts/render-documentation.ts. Do not edit this block. -->
 ## Current benchmark snapshots
 
-**Web codec benchmarks (2026-12-13):** 143 passing cases, 25 unsupported cases, and no invalid outputs or errors across JPEG, PNG, WebP, TIFF, and AVIF workflows. On the 24-megapixel photo pipeline, the TypeScript path used 90.1% less absolute peak RSS than Jimp (119.9 MiB versus 1207.8 MiB).
+**Web codec benchmarks (2026-12-16):** 143 passing cases, 25 unsupported cases, and no invalid outputs or errors across JPEG, PNG, WebP, TIFF, and AVIF workflows. On the 24-megapixel photo pipeline, the TypeScript path used 67.3% less absolute peak RSS than Jimp (125.2 MiB versus 383.4 MiB).
 
-**GIF benchmarks (2026-12-13):** 37 passing cases and 5 unsupported cases across 7 animated and still GIF workflows, compared with Sharp, ImageScript, and Jimp. [GIF charts](https://purejsimage.com/performance/#gif-benchmarks).
+**GIF benchmarks (2026-12-16):** 37 passing cases and 5 unsupported cases across 7 animated and still GIF workflows, compared with Sharp, ImageScript, and Jimp. [GIF charts](https://purejsimage.com/performance/#gif-benchmarks).
 
-**Scientific readers (2026-12-13):** 48 correctness and startup checks passed across 36 readers in that snapshot. Separate tests of medium and large datasets checked 13 representative workloads; 8 had a coefficient of variation below 10%; the rest are marked noisy in the report. Results include time to first data, operation time, peak memory, requests and bytes read, extra data fetched, startup time and output checks.
+**Scientific readers (2026-12-16):** 48 correctness and startup checks passed across 36 readers in that snapshot. Separate tests of medium and large datasets checked 13 representative workloads; 0 had a coefficient of variation below 10%; the rest are marked noisy in the report. Results include time to first data, operation time, peak memory, requests and bytes read, extra data fetched, startup time and output checks.
 
 > Ordinary and scientific reports use separately fingerprinted harnesses. No cross-section speed or memory ratio is claimed.
 
@@ -1778,15 +1781,15 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 27.8 KiB | 10.5 KiB | 9.4 KiB |
-| Common web codecs | 837.7 KiB | 320.3 KiB | 263.4 KiB |
-| All stable codecs | 1634.5 KiB | 585.6 KiB | 470.4 KiB |
-| Scientific platform | 228.9 KiB | 73.6 KiB | 62.8 KiB |
-| All scientific readers | 1296.7 KiB | 383.5 KiB | 306.2 KiB |
+| Core API | 27.9 KiB | 10.5 KiB | 9.5 KiB |
+| Common web codecs | 935.1 KiB | 356.6 KiB | 293.7 KiB |
+| All stable codecs | 1732.5 KiB | 623.0 KiB | 500.9 KiB |
+| Scientific platform | 232.8 KiB | 75.1 KiB | 64.0 KiB |
+| All scientific readers | 1298.9 KiB | 384.4 KiB | 306.7 KiB |
 | Geo raster platform | 139.0 KiB | 37.8 KiB | 32.2 KiB |
-| All Geo readers | 633.0 KiB | 194.1 KiB | 158.5 KiB |
+| All Geo readers | 635.2 KiB | 195.1 KiB | 159.4 KiB |
 
-The extracted npm package is 11.5 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 11.8 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -1797,13 +1800,13 @@ Generated for purejsimage 0.24.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 27.8 KiB | 10.5 KiB | 9.4 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 837.7 KiB | 320.3 KiB | 263.4 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1634.5 KiB | 585.6 KiB | 470.4 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 228.9 KiB | 73.6 KiB | 62.8 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1296.7 KiB | 383.5 KiB | 306.2 KiB |
+| Core API initial chunk | `purejsimage` | 27.9 KiB | 10.5 KiB | 9.5 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 935.1 KiB | 356.6 KiB | 293.7 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1732.5 KiB | 623.0 KiB | 500.9 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 232.8 KiB | 75.1 KiB | 64.0 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1298.9 KiB | 384.4 KiB | 306.7 KiB |
 
-The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.4 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
+The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1032.5 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
 [Complete size and footprint tables →](https://purejsimage.com/performance/#package-footprint) · [Machine-readable package metrics](benchmark/generated/package-metrics.json)
 <!-- package-metrics:bundle:end -->
@@ -1823,7 +1826,7 @@ The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1019.
 <!-- Generated by scripts/render-library-comparison.ts. Do not edit this block. -->
 ### Historical TIFF conformance comparison
 
-The checked 2026-12-15 snapshot compared documented TIFF capabilities separately from independent RGBA output. PureJsImage decoded 104/106 comparable display cases; 58 were exact and 46 had pixel differences. “Oracle unavailable” means the independent Sharp/ImageMagick path could not produce ground truth, not that an engine failed. Current performance headlines come from the newer generated benchmark index above.
+The checked 2026-12-16 snapshot compared documented TIFF capabilities separately from independent RGBA output. PureJsImage decoded 104/106 comparable display cases; 58 were exact and 46 had pixel differences. “Oracle unavailable” means the independent Sharp/ImageMagick path could not produce ground truth, not that an engine failed. Current performance headlines come from the newer generated benchmark index above.
 
 [Full grouped capability matrix, methods, sources, and per-library results](https://purejsimage.com/tiff-comparison/)
 <!-- library-comparison:readme:end -->
