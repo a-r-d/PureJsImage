@@ -1,0 +1,86 @@
+packages/uppy/CHANGELOG.md
+  s_4946c2c8048f27::t_7f76a1dc07a630 5-6
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 7-8
+packages/express/README.md
+  s_4946c2c8048f27::t_6819d08b76e817 167
+packages/express/package.json
+  s_4946c2c8048f27::t_7f76a1dc07a630 3
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 55
+packages/node-red/README.md
+  s_4946c2c8048f27::t_6819d08b76e817 31
+packages/vite/README.md
+  s_4946c2c8048f27::t_7f76a1dc07a630 28
+packages/astro/CHANGELOG.md
+  s_4946c2c8048f27::t_7f76a1dc07a630 5-6
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 7-9
+packages/uppy/package.json
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 58
+  s_4946c2c8048f27::t_7f76a1dc07a630 3
+packages/astro/test/consumer.ts
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 26-27
+packages/uppy/README.md
+  s_4946c2c8048f27::t_6819d08b76e817 28
+packages/node-red/package.json
+  s_4946c2c8048f27::t_7f76a1dc07a630 3
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 54
+packages/webpack/CHANGELOG.md
+  s_4946c2c8048f27::t_7f76a1dc07a630 5-6
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 7-8
+packages/vite/CHANGELOG.md
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 7-9
+  s_4946c2c8048f27::t_7f76a1dc07a630 5-6
+packages/vite/package.json
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 52
+  s_4946c2c8048f27::t_7f76a1dc07a630 3
+packages/jimp-webp/CHANGELOG.md
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 7-8
+  s_4946c2c8048f27::t_7f76a1dc07a630 5-6
+packages/astro/README.md
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 98
+  s_4946c2c8048f27::t_7f76a1dc07a630 27-28
+packages/jimp-webp/package.json
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 57
+  s_4946c2c8048f27::t_7f76a1dc07a630 3
+packages/vite/test/consumer.ts
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 77-78
+packages/express/CHANGELOG.md
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 7-8
+  s_4946c2c8048f27::t_7f76a1dc07a630 5-6
+packages/webpack/package.json
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 52
+  s_4946c2c8048f27::t_7f76a1dc07a630 3
+packages/astro/src/index.ts
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 45
+docs/developer-adoption.md
+  s_4946c2c8048f27::t_4f5945f2fba086 64-68
+packages/webpack/README.md
+  s_4946c2c8048f27::t_7f76a1dc07a630 27-28
+packages/vite/index.ts
+  s_4946c2c8048f27::t_8035ef06cae289 18
+packages/jimp-webp/README.md
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 116
+packages/node-red/CHANGELOG.md
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 7-8
+  s_4946c2c8048f27::t_7f76a1dc07a630 5-6
+packages/astro/package.json
+  s_4946c2c8048f27::t_d5952ec5b2e2aa 55
+  s_4946c2c8048f27::t_7f76a1dc07a630 3
+package-lock.json
+  s_4946c2c8048f27::t_c75f32175fea9f 15160-15162,15164-15166,17902,17905,17920,17923,17939,17942,18474,18477,18497,18500,18514,18517,18531,18534
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e1d7535292ca07b73a5ba1e273205806030bc19b",
+  "prompts": {},
+  "sessions": {
+    "s_4946c2c8048f27": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2807e-c814-7732-9c89-78c02a49a180",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
