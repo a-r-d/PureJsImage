@@ -1,5 +1,25 @@
 import { expect, test } from '@playwright/test'
 
+test('importing the JPEG XL worker in a page leaves window messages alone', async ({ page }) => {
+  await page.goto('/compatibility.html')
+  const reads = await page.evaluate(async () => {
+    const path = '/browser-jpegxl-worker.js'
+    await import(path)
+    let count = 0
+    class Probe extends MessageEvent<unknown> {
+      override get data() {
+        count++
+        return undefined
+      }
+    }
+    for (const origin of ['', location.origin, 'https://example.invalid']) {
+      window.dispatchEvent(new Probe('message', { origin }))
+    }
+    return count
+  })
+  expect(reads).toBe(0)
+})
+
 test('JPEG XL gain maps preserve SDR pixels and render linear highlights', async ({ page }) => {
   await page.goto('/compatibility.html')
   const result = await page.evaluate(async () => {
