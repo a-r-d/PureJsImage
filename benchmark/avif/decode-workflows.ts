@@ -23,6 +23,12 @@ const cases = [
     file: 'linku-plum-10bpc-alpha-full.avif',
     sha256: 'e9ea241d0f0b623f4813a15ada72323dd2483ee19f8246fba66b842f596ab940',
   },
+  // Same 10-bit input with native RGBA16 output. Hash from f34ae5f7.
+  {
+    name: 'alpha10-rgba16',
+    file: 'linku-plum-10bpc-alpha-full.avif',
+    sha256: 'dfa71a59c4870518d472f85af37475306717427953d9999e0edaf89156758c3e',
+  },
   {
     name: 'grid',
     file: 'sofa_grid1x5_420.avif',
@@ -43,7 +49,7 @@ const [name, mode] = process.argv.slice(2)
 const fixture = cases.find((item) => item.name === name)
 if (!fixture || (mode !== 'cold' && mode !== 'warm') || !globalThis.gc)
   throw new Error(
-    'Run node --expose-gc benchmark/avif/decode-workflows.ts <grid|fox|kodak|filtered4k|alpha4k|alpha10> <cold|warm>',
+    'Run node --expose-gc benchmark/avif/decode-workflows.ts <grid|fox|kodak|filtered4k|alpha4k|alpha10|alpha10-rgba16> <cold|warm>',
   )
 const images = createNodeImageLibrary([avifCodec])
 const input = await readFile(new URL(`../corpus/files/avif/${fixture.file}`, import.meta.url))
@@ -51,7 +57,10 @@ const expected = fixture.sha256
 
 async function measure() {
   const start = performance.now()
-  const image = await images.open(input)
+  const image = await images.open(
+    input,
+    name === 'alpha10-rgba16' ? { colorOutput: 'preserve' } : undefined,
+  )
   const { data, width, height } = await (name === 'grid'
     ? image.crop({ x: 81, y: 655, width: 192, height: 96 })
     : image
