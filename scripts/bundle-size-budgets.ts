@@ -71,7 +71,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-16: owner approved 1,000 more bytes for AVIF options and animation planning in core.
   // 2026-12-16: owner approved 2,000 more bytes for shared AVIF and JPEG XL XMP preservation.
   // 2026-12-16: owner approved the shared AVIF grid decode and alpha worker adapters.
-  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 690_000 },
+  // Include the fast Modular color model and opt-in JPEG XL group scheduling.
+  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 697_000 },
   // The specialized entry includes the same effort-9 searches and the same encoder input handling.
   // 2026-11-23: raised by 1,000 bytes for the GRAY ICC profile on grayscale JPEG input in
   // lossless keepIcc() output and the effort-7 search conditions, owner approved.
@@ -81,7 +82,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // prefix lookup, a 4:2:0 color fast path and a factored forward DCT.
   // 2026-11-26: raised from 730,000 to 731,000 bytes, owner approved. The JPEG decoder it bundles
   // now offers progressive input to a registered WASM accelerator and resumes rows in TypeScript.
-  'jpegxl-specialized': { baselineMinifiedBytes: 255_489, maxMinifiedBytes: 731_000 },
+  // The gain map API includes ISO metadata, linear rendering and bilinear resizing.
+  'jpegxl-specialized': { baselineMinifiedBytes: 255_489, maxMinifiedBytes: 772_000 },
   // 2026-11-24: raised by 3,000 bytes, owner approved, for the same inlined parallel PNG encoder.
   // 2026-11-25: raised to 210,000 bytes, owner approved, for the same RGBA resize paths.
   // 2026-11-26: raised to 212,000 bytes, owner approved, for the shared-read RGBA Lanczos resize.

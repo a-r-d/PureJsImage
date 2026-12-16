@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test'
+
+test('JPEG XL gain maps preserve SDR pixels and render linear highlights', async ({ page }) => {
+  await page.goto('/compatibility.html')
+  const result = await page.evaluate(async () => {
+    const path = '/jpegxl-workers.js'
+    const harness: typeof import('./jpegxl-workers-harness.ts') = await import(path)
+    return harness.verifyGainMap()
+  })
+  expect(result).toMatchObject({ sdr: true, map: true, gain: [2, 2, 2], format: 'rgbf32' })
+  expect(result.shadow).toBeCloseTo(0.352, 2)
+  expect(result.highlight).toBeGreaterThan(1)
+})
+
+for (const blocked of [false, true]) {
+  test(`JPEG XL module worker with script ${blocked ? 'blocked' : 'available'}`, async ({
+    page,
+  }) => {
+    await page.goto('/compatibility.html')
+    if (blocked) await page.route('**/browser-jpegxl-worker.js', (route) => route.abort())
+    const result = await page.evaluate(async () => {
+      const path = '/jpegxl-workers.js'
+      const harness: typeof import('./jpegxl-workers-harness.ts') = await import(path)
+      return harness.verifyWorker()
+    })
+    expect(result).toBe(blocked ? 'unavailable' : 'matched')
+  })
+}
+
+test('JPEG XL browser bands agree with serial RGBA at partial group edges', async ({ page }) => {
+  await page.goto('/compatibility.html')
+  const exact = await page.evaluate(async () => {
+    const path = '/jpegxl-workers.js'
+    const harness: typeof import('./jpegxl-workers-harness.ts') = await import(path)
+    return harness.verifyBands()
+  })
+  expect(exact).toBe(true)
+})

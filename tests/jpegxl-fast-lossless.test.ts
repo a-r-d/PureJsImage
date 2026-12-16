@@ -6,6 +6,50 @@ import {
 } from './helpers/jpegxl-fast-lossless.ts'
 
 describe('JPEG XL effort-1 channel models', () => {
+  it('keeps correlated RGB samples exact in a single group under a bounded working budget', async () => {
+    const width = 512,
+      height = 256
+    const pixels = new Uint8Array(width * height * 3)
+    let seed = 42389
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const offset = (y * width + x) * 3
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        const base = x + y * 3 + (seed >>> 27)
+        pixels[offset] = base & 255
+        pixels[offset + 1] = (base + (x >>> 5)) & 255
+        pixels[offset + 2] = (base - (y >>> 4)) & 255
+      }
+    }
+    const budget = 5 * 1024 * 1024
+    const result = await roundTripFastLossless(width, height, 'rgb8', pixels, budget)
+    expect(result.ownedPeak).toBeLessThanOrEqual(budget)
+    expect(result.bytes).toBeLessThan(120_000)
+  })
+
+  it('keeps hidden colors and repeated runs exact across a one-column edge group', async () => {
+    const width = 1025,
+      height = 128
+    const pixels = new Uint8Array(width * height * 4)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const offset = (y * width + x) * 4
+        const base = ((x >>> 4) + (y >>> 3)) * 17
+        pixels[offset] = base & 255
+        pixels[offset + 1] = (base + (x >>> 5)) & 255
+        pixels[offset + 2] = (base - (y >>> 4)) & 255
+        pixels[offset + 3] = x % 13 === 0 ? 0 : 255
+      }
+    }
+    const budget = 8 * 1024 * 1024
+    const result = await roundTripFastLossless(width, height, 'rgba8', pixels, budget)
+    expect(result.ownedPeak).toBeLessThanOrEqual(budget)
+    expect(result.bytes).toBeLessThan(2_000)
+    await expect(
+      roundTripFastLossless(width, height, 'rgba8', pixels, 4 * 1024 * 1024),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  })
+
   it.each([8, 16] as const)(
     'compresses repeated %i-bit colors without changing transparent RGB or caller bytes',
     async (depth) => {

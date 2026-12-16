@@ -1,7 +1,7 @@
 import { parentPort } from 'node:worker_threads'
 import { loadEncoderCdfs } from './codecs/av1-coeff-encode.ts'
 import { Av1LosslessTile } from './codecs/av1-encode-lossless.ts'
-import type { AlphaSource } from './node-avif-workers.ts'
+import type { AlphaSource } from './node-codec-workers.ts'
 
 const defaults = await loadEncoderCdfs(0)
 parentPort?.once(

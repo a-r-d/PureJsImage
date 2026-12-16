@@ -181,7 +181,7 @@ All formats below have a TypeScript implementation. WASM is optional and covers 
 | [ICO](docs/codecs/ico-codec-support.md) | Yes | Yes | No | One selected PNG or DIB icon on read; multi-size icon output. No CUR. |
 | [JPEG 2000 / JP2](docs/codecs/jpeg2000-codec-support.md) | Yes | No | No | Static Part 1 JP2, 1–16-bit samples. No HTJ2K, JPX or encoding. |
 | [AVIF](docs/codecs/avif-codec-support.md) | Yes | Limited | [Eligible 8-bit monochrome, 4:2:0 and 4:4:4 stills decode in superblock rows across one or more tiles. Separate 8-bit and 10-bit alpha items decode alongside eligible color items and merge in straight or premultiplied form. Ordinary image grids stream eligible color and alpha cells. Filtered 10-bit 4:2:0 stills support deblocking, CDEF and Wiener restoration up to 2048 pixels wide. Filtered 10-bit 4:4:4 stills of that width support self-guided restoration. High-depth acceleration requires screen content tools to be disabled.](https://purejsimage.com/api/#wasm-acceleration) | Reads 8/10/12-bit stills, spatial layers and supported animations. Writes stills, grids and animations. Use purejsimage/hdr for PQ and HLG output. |
-| [JPEG XL](docs/codecs/jpegxl-codec-support.md) | Stable common static | Stable lossless, static lossy and exact transcode | No | Lossless/static lossy, exact JPEG recovery, high-depth samples and separate animation APIs. Lossy animation is Experimental. |
+| [JPEG XL](docs/codecs/jpegxl-codec-support.md) | Stable common static | Stable lossless, static lossy and exact transcode | No | Lossless and lossy stills, exact JPEG recovery, native precision and HDR gain maps. Separate animation APIs with experimental lossy writing. |
 | [Radiance HDR / RGBE](docs/codecs/hdr-codec-support.md) | Yes | Yes | No | RGBE decode to float32 RGB and RGBE output. No XYZE. |
 | [QOI](docs/codecs/qoi-codec-support.md) | Yes | Yes | No | QOI v1 RGB/RGBA still images. |
 | [Netpbm and PFM](docs/codecs/netpbm-codec-support.md) | Yes | Yes | No | PBM, PGM, PPM, PAM and float32 PFM; one image per file. |
@@ -1782,9 +1782,9 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
 | Core API | 27.9 KiB | 10.5 KiB | 9.5 KiB |
-| Common web codecs | 935.1 KiB | 356.6 KiB | 293.7 KiB |
-| All stable codecs | 1732.3 KiB | 623.1 KiB | 500.7 KiB |
-| Scientific platform | 232.8 KiB | 75.1 KiB | 64.0 KiB |
+| Common web codecs | 935.2 KiB | 356.6 KiB | 293.9 KiB |
+| All stable codecs | 1738.7 KiB | 625.7 KiB | 502.9 KiB |
+| Scientific platform | 232.9 KiB | 75.2 KiB | 64.1 KiB |
 | All scientific readers | 1298.9 KiB | 384.4 KiB | 306.7 KiB |
 | Geo raster platform | 139.0 KiB | 37.8 KiB | 32.2 KiB |
 | All Geo readers | 635.2 KiB | 195.1 KiB | 159.4 KiB |
@@ -1801,9 +1801,9 @@ Generated for purejsimage 0.24.0. Use these imports to select an entry point; th
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 27.9 KiB | 10.5 KiB | 9.5 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 935.1 KiB | 356.6 KiB | 293.7 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1732.3 KiB | 623.1 KiB | 500.7 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 232.8 KiB | 75.1 KiB | 64.0 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 935.2 KiB | 356.6 KiB | 293.9 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1738.7 KiB | 625.7 KiB | 502.9 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 232.9 KiB | 75.2 KiB | 64.1 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1298.9 KiB | 384.4 KiB | 306.7 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1032.5 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.

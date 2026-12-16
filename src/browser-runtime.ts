@@ -321,6 +321,29 @@ export const browserRuntime: ImageRuntime = Object.freeze({
     typeof Worker === 'function' && typeof navigator !== 'undefined'
       ? navigator.hardwareConcurrency || 1
       : 1,
+  async createJpegXlWorker() {
+    if (typeof Worker !== 'function') return undefined
+    try {
+      const { connectJpegXlWorker } = await import('./jpegxl-worker.ts')
+      const worker = new Worker(new URL('./browser-jpegxl-worker.js', import.meta.url), {
+        type: 'module',
+      })
+      return connectJpegXlWorker(
+        (reply, fail) => {
+          worker.onmessage = (event: MessageEvent<unknown>) => reply(event.data)
+          worker.onmessageerror = fail
+          worker.onerror = (event) => {
+            event.preventDefault()
+            fail()
+          }
+        },
+        (job, transfer) => worker.postMessage(job, transfer),
+        async () => worker.terminate(),
+      )
+    } catch {
+      return undefined
+    }
+  },
   createTemporaryStore,
   createDeflateEncoder(
     options: DeflateOptions,

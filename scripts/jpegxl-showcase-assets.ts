@@ -238,8 +238,8 @@ export async function buildJpegXlShowcase(directory: string): Promise<void> {
     bytes: value.bytes,
   }))
   const total = files.reduce((sum, f) => sum + f.bytes, 0)
-  // The workbench also bundles JPEG graphics and opaque PNG output.
-  const budgetBytes = 1_205_000
+  // The shared JPEG XL tools include the optional band and tile schedulers.
+  const budgetBytes = 1_215_000
   if (total > budgetBytes)
     throw new Error(`JPEG XL tool assets exceed ${budgetBytes} bytes: ${total}`)
   await writeFile(

@@ -40,6 +40,8 @@ const jpegXlSamples = [
 ] as const
 
 const benchmarkEntries = {
+  'browser-jpegxl-worker': 'src/browser-jpegxl-worker.ts',
+  'jpegxl-workers': 'browser-tests/jpegxl-workers-harness.ts',
   compatibility: 'browser-tests/compatibility-harness.ts',
   'jpegxl-pipeline': 'browser-tests/jpegxl-pipeline-harness.ts',
   'jpegxl-color': 'browser-tests/jpegxl-color-harness.ts',
@@ -318,6 +320,8 @@ await copyFile(
 const suite = process.env.PUREJSIMAGE_BROWSER_SUITE
 if (suite === 'pipeline' || suite === 'jpegxl') {
   await buildBrowserBundles(outputDirectory, {
+    'browser-jpegxl-worker': benchmarkEntries['browser-jpegxl-worker'],
+    'jpegxl-workers': benchmarkEntries['jpegxl-workers'],
     'jpegxl-pipeline': benchmarkEntries['jpegxl-pipeline'],
   })
 } else {

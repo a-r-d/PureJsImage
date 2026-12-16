@@ -7,6 +7,38 @@ decode, pixel-lossless Modular encoding, and coefficient-domain JPEG transcoding
 with exact JPEG reconstruction. Only the checked items below are implemented.
 
 
+## HDR gain maps
+
+- [x] Read and embed a single version 0 `jhgm` box with ISO 21496-1 metadata. Convert between raw and boxed inputs without recompressing the base or gain pixels. Check interoperability in both directions with ImageScript 4.4.1.
+- [x] Render an unrotated 8-bit sRGB or grayscale SDR base, optional straight alpha and a gray or RGB8 map to linear Float32 RGB or RGBA. Upsample smaller maps bilinearly and preserve values above SDR white.
+
+Ordinary decoding returns the base image. To retain an existing map, read it before editing the base and explicitly embed it again. Both images must be stills with matching orientation and compatible aspect ratios. The gain image must be a Level 5 integer gray or RGB codestream without extra channels. Animation, alternate color profiles and Brotli-wrapped gain boxes are unsupported. The renderer requires unprofiled components and gain in the base color space.
+
+Import the helpers from `purejsimage/jpegxl`. In this example `source` is a JPEG XL file with a gain map, and `base` is the corresponding encoded base without the map.
+
+```ts
+import { readJpegXlGainMap, embedJpegXlGainMap, renderJpegXlGainMap } from 'purejsimage/jpegxl'
+
+const map = await readJpegXlGainMap(source)
+if (map) {
+  const output = await embedJpegXlGainMap(base, map.codestream, { metadata: map.metadata })
+  const hdr = await renderJpegXlGainMap(output, { displayBoost: 4 })
+  console.log(hdr.width, hdr.height, hdr.format)
+}
+```
+
+The renderer charges the full output against `maxDecodedBytes` before decoding either component. Allow 12 bytes per pixel for RGB or 16 for RGBA plus component decoding and row storage. Embedding allocates a new container subject to `maxOutputBytes`. It requires an encoded map. It does not estimate gain from two unrelated images.
+
+## Optional JPEG XL workers
+
+- [x] Decode independent bands of eligible opaque 8-bit XYB stills with the same pixels across restoration boundaries. Use at most two workers plus the caller for images of at least 6 megapixels with at least six group rows.
+- [x] Encode independent lossless effort-1 Modular groups using up to three workers and the caller for multi-group images of at least 1,048,576 pixels. Keep encoded groups in order and retry missing work locally.
+- [x] Use a sampled reversible color transform and gradient contexts for large effort-1 RGB8 and RGBA8 groups. Preserve hidden colors, alpha and partial edge tiles.
+
+Use `await images.open(bytes, { threads: 3 })` or pass `threads` with the layout to `images.fromRaw()`. The default is one thread. Available processors, group count and memory limits cap the request. Each active decode band reserves 160 MiB within `maxDecodedBytes`, in addition to the final frame and original sections. Each extra encode worker reserves up to 128 MiB within `maxWorkingBytes`. JavaScript heaps and module code cost extra. Small images and unsupported layouts run sequentially.
+
+Node loads workers on demand. Browsers need permission to load the same-origin module worker. If your bundler does not handle worker URLs, bundle `dist/browser-jpegxl-worker.js` as an ES module beside the calling bundle with that filename. No shared memory or cross-origin isolation is required. If workers are unavailable, the caller runs the codec locally. Cancellation stops the operation.
+
 ## Additional sample, color and animation qualification
 
 - [x] Read animation timing, embedded preview dimensions and extra channel descriptions with `inspectJpegXl()`. Estimate the packed bytes for one default output frame, including supported wide integer and floating-point formats.

@@ -4,7 +4,7 @@ import { invalidInput, limitExceeded } from '../errors.ts'
 
 export type GainMapTriplet = readonly [number, number, number]
 export type GainMapChannelCount = 1 | 3
-export type GainMapContainer = 'jpeg' | 'avif' | 'heif'
+export type GainMapContainer = 'jpeg' | 'avif' | 'heif' | 'jpegxl'
 export type GainMapMetadataRepresentation = 'iso-21496-1' | 'ultra-hdr-xmp'
 
 export interface GainMapRational {
@@ -490,7 +490,12 @@ export const normalizeGainMapMetadata = (
   if (!foundRepresentations.includes(value.selectedRepresentation)) {
     throw invalidInput('selectedRepresentation is not present in representations')
   }
-  if (value.container !== 'jpeg' && value.container !== 'avif' && value.container !== 'heif') {
+  if (
+    value.container !== 'jpeg' &&
+    value.container !== 'avif' &&
+    value.container !== 'heif' &&
+    value.container !== 'jpegxl'
+  ) {
     throw invalidInput('Gain-map container is invalid')
   }
   if (typeof value.useBaseColorSpace !== 'boolean') {
