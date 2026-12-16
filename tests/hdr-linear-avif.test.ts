@@ -297,3 +297,44 @@ it('rounds straight alpha at the requested depth without intermediate rounding',
     )
   }
 })
+
+// FFmpeg 7.1.5, packed RGB separated into gbrpf32le planes. zscale with
+// pin=bt709 or smpte432, tin=linear, min=gbr, rin=full, p=bt2020,
+// t=smpte2084, m=bt2020nc, r=full, npl=203, then format=yuv444p12le.
+// Test chromatic inputs as neutral patches cannot detect a missing gamut conversion.
+it.each([
+  [
+    'srgb',
+    [
+      [1534, 1712, 2486],
+      [2176, 1647, 1873],
+      [996, 2757, 2177],
+    ],
+  ],
+  [
+    'display-p3',
+    [
+      [1409, 1299, 2624],
+      [2101, 1420, 1789],
+      [1023, 2765, 2179],
+    ],
+  ],
+] as const)(
+  'matches zscale for linear %s primaries converted to 12-bit Rec. 2020 PQ',
+  async (primaries, patches) => {
+    const bytes = await encodeHdrAvif({ ...input, primaries }, { quality: 100, bitDepth: 12 })
+    const { codedImages } = await inspectAvifBitstreams(new MemorySource(bytes))
+    const item = codedImages.find((item) => item.role === 'color')
+    if (!item) throw Error('Missing color')
+    const frame = decodeRestrictedAv1Intra(
+      item.sequence,
+      parseAv1FrameObus(item.sequence, item.obus),
+    )
+    for (const [index, [y, u, v]] of patches.entries()) {
+      const x = 16 * (3 + index) + 7
+      expect(Math.abs((frame.y[x] ?? NaN) - y)).toBeLessThanOrEqual(1)
+      expect(Math.abs((frame.u[x] ?? NaN) - u)).toBeLessThanOrEqual(1)
+      expect(Math.abs((frame.v[x] ?? NaN) - v)).toBeLessThanOrEqual(1)
+    }
+  },
+)
