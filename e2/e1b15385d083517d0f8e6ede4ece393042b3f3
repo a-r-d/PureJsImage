@@ -1,0 +1,95 @@
+scripts/test-schedule.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1-43
+tests/jpegxl-flat-palette.test.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1,55,78-79,119,137,162
+vitest.config.ts
+  s_a7f3837d644420::t_8bc4be438349fa 2,12,29
+tests/ci-scope.test.ts
+  s_a7f3837d644420::t_8bc4be438349fa 113-122,297-328
+  s_a7f3837d644420::t_a1ee000824c10e 329
+docs-astro/src/data/documentation-data.json
+  s_a7f3837d644420::t_beb6fc802e5229 138
+tests/jpegxl-document-patches.test.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1,127,153,236,251-252,291,351,467
+scripts/browser-bundles.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1-27
+tests/helpers/jpegxl-coefficient-orders.ts
+  s_a7f3837d644420::t_8bc4be438349fa 6,11,36-45
+tests/jpegxl-alpha-palette.test.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1,10,14-15,21-32,60-69,85,111-112,115,137
+scripts/ci-scope.ts
+  s_a7f3837d644420::t_8bc4be438349fa 7,37-38,237-281,309-320,334-339
+tests/jpegxl-ac-model-reuse.test.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1,115
+.github/workflows/ci.yml
+  s_a7f3837d644420::t_8bc4be438349fa 46,268,270-274,295,340,342,371,376,384,388,395,399,408-410,425
+tests/jpegxl-m7-vardct-encode.test.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1,14,16,20,26-27,35,47,62,140,152,167-168,245-246,257-260,268,438,801
+scripts/serve-browser-photos.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1-20
+tests/helpers/jpegxl-luma-contexts.ts
+  s_a7f3837d644420::t_8bc4be438349fa 83,87,89-91,135-144
+CONTRIBUTING.md
+  s_a7f3837d644420::t_8bc4be438349fa 134-156,175-176,195-197
+tests/jpegxl-encoder-memory.test.ts
+  s_a7f3837d644420::t_8bc4be438349fa 42-46
+scripts/bench-tests.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1-145
+tests/helpers/jpegxl-family-contexts.ts
+  s_a7f3837d644420::t_8bc4be438349fa 6,11,47-56
+tests/jpegxl-learned-lossless.test.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1,93,96
+playwright.config.ts
+  s_a7f3837d644420::t_8bc4be438349fa 45-48
+package.json
+  s_a7f3837d644420::t_8bc4be438349fa 750-751
+tests/helpers/jpegxl-alpha-entropy.ts
+  s_a7f3837d644420::t_8bc4be438349fa 87,100,154-172
+  s_a7f3837d644420::t_3bbe9e4fb20660 173-174
+scripts/serve-browser-tests.ts
+  s_a7f3837d644420::t_8bc4be438349fa 6,318-333,335
+tests/jpegxl-scalar-palette.test.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1,103-104
+browser-tests/imagescript.pw.ts
+  s_a7f3837d644420::t_8bc4be438349fa 2-3,17-21,40-44,99-102,121-124,157-160
+scripts/bundle-size.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1,4-5,441-448,452-453,460,463,486,489-500,549-556,565,596-597,771-773
+tests/jpegxl-large-blocks.test.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1,57,86,129
+browser-tests/load-bundles.ts
+  s_a7f3837d644420::t_8bc4be438349fa 4-9,12-29
+browser-tests/image-worker.pw.ts
+  s_a7f3837d644420::t_8bc4be438349fa 5,7,19-23,40,86
+scripts/test-durations.json
+  s_a7f3837d644420::t_8bc4be438349fa 1-46
+tests/helpers/jpegxl-cone-selection.ts
+  s_a7f3837d644420::t_8bc4be438349fa 33-37,39
+scripts/test-sequencer.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1-24
+tests/jpegxl-m7-lossless.test.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1,66-67,146-147,275-276
+tests/test-schedule.test.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1-49
+tests/jpegxl-grouped-transforms.test.ts
+  s_a7f3837d644420::t_8bc4be438349fa 1,75-76
+benchmark/generated/package-metrics.json
+  s_a7f3837d644420::t_38691a123a1b25 179
+docs-astro/src/data/package-metrics.json
+  s_a7f3837d644420::t_a317ea05fe7307 179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e2e1b15385d083517d0f8e6ede4ece393042b3f3",
+  "prompts": {},
+  "sessions": {
+    "s_a7f3837d644420": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27be2-5de8-7df3-9496-83a96caa9b77",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
