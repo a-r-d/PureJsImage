@@ -20,6 +20,39 @@ const gradient = async () =>
       .toBuffer(),
   )
 
+async function quantizeStrip(data: Uint8Array, colors: number, dither: number) {
+  const image = images.fromRaw(data, { width: 4, height: 1, format: 'rgba8' })
+  const encoded = await image.png({ quantize: { colors, dither } }).toBuffer()
+  return PNG.sync.read(Buffer.from(encoded)).data
+}
+
+it.each([0, 1])(
+  'keeps both visible shades when hidden RGB changes with dither %i',
+  async (dither) => {
+    const pixels = Uint8Array.of(0, 0, 0, 255, 7, 7, 7, 255, 32, 16, 8, 0, 32, 16, 8, 0)
+    const original = await quantizeStrip(pixels, 3, dither)
+    // Two visible grays and one transparent entry still fit after the edit.
+    pixels.set([50, 30, 80], 12)
+    expect(await quantizeStrip(pixels, 3, dither)).toEqual(original)
+    expect(original.subarray(0, 8).equals(pixels.subarray(0, 8))).toBe(true)
+    expect([original[11], original[15]]).toEqual([0, 0])
+  },
+)
+
+it.each([0, 1])(
+  'retains an isolated opaque red beside faint shadows with dither %i',
+  async (dither) => {
+    const pixels = Uint8Array.of(255, 0, 0, 255, 0, 0, 0, 8, 0, 0, 0, 16, 0, 0, 0, 24)
+    const output = await quantizeStrip(pixels, 2, dither)
+    expect(output[3]).toBe(255)
+    expect(output[0]).toBeGreaterThan(Math.max(output.readUInt8(1), output.readUInt8(2)))
+    for (const alpha of [output[7], output[11], output[15]]) {
+      expect(alpha).toBeGreaterThan(0)
+      expect(alpha).toBeLessThan(255)
+    }
+  },
+)
+
 it('compares complete lossless files and preserves every sample', async () => {
   const image = await gradient()
   const standard = await image.png().toBuffer()

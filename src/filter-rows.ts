@@ -1,4 +1,5 @@
 import { unsupportedOperation } from './errors.ts'
+import { rec709Luma } from './luma.ts'
 import type { ImageFilter } from './pipeline.ts'
 import type { PixelRowFilter } from './pixel.ts'
 
@@ -30,8 +31,7 @@ export const requireAlpha: NonNullable<ImageFilter['checkFormat']> = (format) =>
 export const byte = (value: number) => Math.min(255, Math.max(0, Math.round(value)))
 
 // Use the same bins when measuring and applying a threshold.
-export const luma = (r: number, g: number, b: number) =>
-  Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b)
+export const luma = (r: number, g: number, b: number) => Math.round(rec709Luma(r, g, b))
 
 // Each table is private to the prepared filter. The caller can reuse the
 // same immutable operation on multiple pipelines, including concurrently.

@@ -3,6 +3,7 @@ import { plannedDecodeScale } from './decode-scale.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
 import { imageExecutionPlanInput } from './execution-plan-contract.ts'
 import { orientationValue } from './executor.ts'
+import { luma } from './filter-rows.ts'
 import type { Image } from './image-core.ts'
 import { validateImageDimensions } from './limits.ts'
 import type { CropOptions, ResizePosition } from './pipeline.ts'
@@ -12,6 +13,7 @@ import {
   metadataSelection,
   parseBackground,
   readPixels,
+  scaledDimension,
   validBackground,
 } from './pipeline.ts'
 import {
@@ -133,11 +135,7 @@ function entropyOffset(
     const stride = horizontal ? w : 1
     for (let i = horizontal ? axis : axis * w, j = 0; j < (horizontal ? h : w); j++, i += stride) {
       const p = i * 3
-      const v = Math.round(
-        0.2126 * Number(preview[p]) +
-          0.7152 * Number(preview[p + 1]) +
-          0.0722 * Number(preview[p + 2]),
-      )
+      const v = luma(Number(preview[p]), Number(preview[p + 1]), Number(preview[p + 2]))
       bins[v] = Number(bins[v]) + delta
     }
   }
@@ -188,9 +186,8 @@ const inspect = async <Input, Output extends Uint8Array>(
     const crop = 'width' in options
     const region = { x: 0, y: 0, width, height }
     if (crop) {
-      const aspect = options.width / options.height
-      region.width = Math.min(width, Math.max(1, Math.round(height * aspect)))
-      region.height = Math.min(height, Math.max(1, Math.round(width / aspect)))
+      region.width = Math.min(width, scaledDimension(height, options.width / options.height))
+      region.height = Math.min(height, scaledDimension(width, options.height / options.width))
       if (
         (options.position && options.position !== 'attention' && options.position !== 'entropy') ||
         (width === region.width && height === region.height)
@@ -233,8 +230,8 @@ const inspect = async <Input, Output extends Uint8Array>(
       signal ? { signal } : {},
     )
     const factor = Math.min(1, previewSide / Math.max(sw, sh))
-    const pw = Math.max(1, Math.round(sw * factor)),
-      ph = Math.max(1, Math.round(sh * factor))
+    const pw = scaledDimension(sw, factor),
+      ph = scaledDimension(sh, factor)
     const preview = new Float64Array(crop ? pw * ph * 4 : 0)
     const xBins = new Uint8Array(crop ? sw : 0)
     if (crop) for (let x = 0; x < sw; x++) xBins[x] = Math.floor((x * pw) / sw)

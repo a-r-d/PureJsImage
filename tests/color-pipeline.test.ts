@@ -123,6 +123,28 @@ it('matches 8-bit and 16-bit display colors after orientation and resizing', asy
   expectSimilar(b, a)
 })
 
+it.each([
+  ['linear8.png', [99, 188, 255]],
+  ['linear16.png', [99, 188, 255]],
+  ['gamma16.png', [34, 137, 255]],
+  ['p3-16.png', [0, 130, 255]],
+] as const)(
+  'preserves displayed colors when a four-color %s becomes indexed',
+  async (name, expected) => {
+    const image = (await Image.open(fixture(name))).to8Bit()
+    const indexed = await image.png({ quantize: { colors: 4 } }).toBuffer()
+    expect(indexed[25]).toBe(3)
+    const display = async (bytes: Uint8Array) => {
+      const reopened = await Image.open(bytes, { colorOutput: 'srgb' })
+      return (await reopened.toRaw({ format: 'rgba8' })).data
+    }
+    const pixels = await display(indexed)
+    expect(pixels).toEqual(await display(await image.png().toBuffer()))
+    // The same stored samples (32, 128, 255) display differently under each transfer curve.
+    expect([...pixels.slice(4, 7)]).toEqual(expected)
+  },
+)
+
 it.each(['gamma16.png', 'p3-16.png', 'linear16.png'])(
   'preserves the color of an opaque overlay and untouched canvas pixels on %s',
   async (name) => {

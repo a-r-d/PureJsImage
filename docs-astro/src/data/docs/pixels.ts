@@ -336,7 +336,7 @@ await photo.autoOrient().resize({ width: 320 })
     expected:
       'The sample produces `soft.jpg`, a 320 × 197 JPEG with softened edges. With `sigma: 2`, the filter reaches six pixels in each direction.',
     pitfall:
-      'A sigma of 0.3 passes pixels through. On transparent artwork, blur changes the colors but leaves the alpha edge sharp.',
+      'A sigma of 0.3 passes pixels through. Blur keeps the alpha edge sharp. Hidden colors in transparent pixels can bleed into visible pixels. For opaque output, flatten onto the final background before blurring.',
     memory:
       'The filter holds neighboring rows. Larger sigma values increase the number of rows it needs. Resizing first also shortens those rows.',
     related: ['sharpen', 'resize', 'modulate'],
@@ -463,7 +463,7 @@ await small.sharpen({ sigma: 1, amount: 0.7, threshold: 3 })
     expected:
       'Compare `before.jpg` and `after.jpg` at 100% zoom. Both are 640 × 395 for the sample. Look at the edges of small text in `after.jpg`.',
     pitfall:
-      'A large amount can create bright or dark outlines. Lower it before increasing sigma. Set the final dimensions before sharpening.',
+      'A large amount can create bright or dark outlines. Set the final dimensions before sharpening. Hidden colors in transparent pixels affect nearby edges. For opaque output, flatten onto the final background first.',
     memory:
       'The filter keeps neighboring rows for the Gaussian blur. The example runs the resize twice to save the comparison. For a single output, omit the first write.',
     related: ['blur', 'resize', 'modulate'],

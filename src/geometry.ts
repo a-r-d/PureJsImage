@@ -6,6 +6,7 @@ import {
   tileSize,
   transfer,
 } from './geometry-storage.ts'
+import { rec709Luma } from './luma.ts'
 import { type Background, type ImageWarp, parseBackground, validBackground } from './pipeline.ts'
 import type { PixelBlock, PixelFormat } from './pixel.ts'
 import type { ImageRuntime, TemporaryStore } from './runtime.ts'
@@ -472,7 +473,7 @@ function setBackground(source: Uint8Array, { background, channels }: Job): void 
       [red, green, blue].map((value) => Math.round((value * alpha) / 255)),
       start,
     )
-  else source[start] = Math.round(((0.2126 * red + 0.7152 * green + 0.0722 * blue) * alpha) / 255)
+  else source[start] = Math.round((rec709Luma(red, green, blue) * alpha) / 255)
 }
 
 function interpolate(

@@ -1,5 +1,39 @@
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
+import { PNG } from 'pngjs'
+import { pngCodec } from '../src/codec-entries/png.ts'
+import { createImageLibrary } from '../src/index.ts'
+import { loadBundles } from './load-bundles.ts'
+
+declare const library: typeof import('../src/browser.ts')
+declare const png: typeof import('../src/codec-entries/png.ts')
+
+test('dithered PNG pixels match Node at odd and nearly full palette sizes', async ({ page }) => {
+  await loadBundles(page, { library: 'src/browser.ts', png: 'src/codec-entries/png.ts' })
+  const layout = { width: 47, height: 19, format: 'rgba8' } as const
+  const data = Uint8Array.from({ length: layout.width * layout.height * 4 }, (_, i) =>
+    i % 4 === 3 ? 255 - ((i >> 2) % 7) * 30 : i * 71 + (i >> 4),
+  )
+  const image = createImageLibrary([pngCodec]).fromRaw(data, layout)
+  for (const colors of [17, 240, 255]) {
+    const options = { quantize: { colors, dither: 1 } }
+    const expected = await image.png(options).toBuffer()
+    const actual = await page.evaluate(
+      async ({ pixels, layout, options }) => {
+        const images = library.createImageLibrary([png.pngCodec])
+        return [
+          ...(await images.fromRaw(Uint8Array.from(pixels), layout).png(options).toUint8Array()),
+        ]
+      },
+      { pixels: [...data], layout, options },
+    )
+    // Runtime compressors can legitimately produce different IDAT bytes.
+    const browser = PNG.sync.read(Buffer.from(actual))
+    expect(browser.data.equals(PNG.sync.read(Buffer.from(expected)).data), String(colors)).toBe(
+      true,
+    )
+  }
+})
 
 declare const pngDither: typeof import('../src/codecs/png-encode.ts') &
   typeof import('../src/sink.ts') &

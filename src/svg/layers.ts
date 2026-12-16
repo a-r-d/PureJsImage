@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { rec709Luma } from '../luma.ts'
 import type { WorkBudget } from '../text/outlines.ts'
 import { contours, length, type Matrix, scalar, transform } from './geometry.ts'
 import type { SvgElement } from './markup.ts'
@@ -164,8 +165,7 @@ export function applyMask(
       layer[i] = Math.round((Number(layer[i]) * Number(mask[i])) / 255)
   } else {
     for (let i = 0; i < layer.length; i += 4) {
-      const luma =
-        0.2126 * Number(mask[i]) + 0.7152 * Number(mask[i + 1]) + 0.0722 * Number(mask[i + 2])
+      const luma = rec709Luma(Number(mask[i]), Number(mask[i + 1]), Number(mask[i + 2]))
       layer[i + 3] = Math.round((Number(layer[i + 3]) * Number(mask[i + 3]) * luma) / 65025)
     }
   }

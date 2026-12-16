@@ -120,6 +120,11 @@ it('avoids transparent color fringes, preserves hidden RGB on exact samples and 
     .warp(affine(identity, { width: 2, background: '#ff0000' }))
     .toRaw()
   expect([...red.data]).toEqual([17, 54])
+  // The background luma of 127.5 rounds to the same gray as the source.
+  const half = await line(128)
+    .warp(affine(identity, { width: 2, background: '#1e99a2' }))
+    .toRaw()
+  expect([...half.data]).toEqual([128, 128])
 })
 
 it('magnifies or pinches only inside the specified lens and keeps its center fixed', async () => {

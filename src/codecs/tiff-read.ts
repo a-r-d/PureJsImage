@@ -579,7 +579,10 @@ const readIfd = async (
       ? uint64(bytes, entryOffset + 4, littleEndian, `tag ${tag} count`)
       : uint32(bytes, entryOffset + 4, littleEndian)
     const valuePosition = entryOffset + (layout.bigTiff ? 12 : 8)
-    const inline = bytes.slice(valuePosition, valuePosition + layout.inlineBytes)
+    // Source views expire on the next read, and Buffer.slice() still shares their storage.
+    const inline = Uint8Array.from(
+      bytes.subarray(valuePosition, valuePosition + layout.inlineBytes),
+    )
     if (tag === 0 && fieldType === 0 && count === 0 && inline.every((value) => value === 0))
       continue
     if (entries.has(tag)) throw invalidInput(`TIFF IFD contains duplicate tag ${tag}`)
@@ -1198,7 +1201,7 @@ const oldJpegFixedTables = async (
     const offset = offsets[index]
     if (offset === undefined) throw invalidInput(`TIFF ${label} table offset is missing`)
     checkedEnd(offset, bytesPerTable, source.size, `${label} table ${index}`)
-    tables.push((await readExactly(source, offset, bytesPerTable)).slice())
+    tables.push(Uint8Array.from(await readExactly(source, offset, bytesPerTable)))
   }
   return tables
 }
@@ -1219,7 +1222,7 @@ const oldJpegHuffmanTables = async (
     if (values < 1 || values > 256) throw invalidInput(`TIFF ${label} table ${index} is invalid`)
     const byteLength = 16 + values
     checkedEnd(offset, byteLength, source.size, `${label} table ${index}`)
-    tables.push((await readExactly(source, offset, byteLength)).slice())
+    tables.push(Uint8Array.from(await readExactly(source, offset, byteLength)))
   }
   return tables
 }
@@ -2002,18 +2005,18 @@ const describeTiffIfd = async (
       ? ifd.entries.get(347)
       : undefined
   const jpegTables = jpegTablesEntry
-    ? (await undefinedEntryBytes(source, jpegTablesEntry, littleEndian, 347)).slice()
+    ? Uint8Array.from(await undefinedEntryBytes(source, jpegTablesEntry, littleEndian, 347))
     : undefined
   let jpegInterchange: Uint8Array | undefined
   if (mode === 'pixels' && interchangeOffset !== undefined && interchangeLength !== undefined) {
-    jpegInterchange = (
+    jpegInterchange = Uint8Array.from(
       await readExactly(
         source,
         interchangeOffset,
         checkedEnd(interchangeOffset, interchangeLength, source.size, 'JPEG interchange data') -
           interchangeOffset,
-      )
-    ).slice()
+      ),
+    )
   }
   const sampleBitOffsets = new Uint32Array(samplesPerPixel)
   let bitsPerPixel = 0
@@ -3154,17 +3157,13 @@ class TiffEncodedCacheSource implements ImageSource {
         spanEnd = nextEnd
         last += 1
       }
-      // readExactly may return a view into the source's memory; the per-item
-      // slice below already copies into cache-owned buffers, so no
-      // intermediate whole-span copy is needed.
+      // Copy only the requested segments before the next read invalidates the span.
       const span = await readExactly(this.#source, spanStart, spanEnd - spanStart, options)
       for (let spanIndex = index; spanIndex <= last; spanIndex += 1) {
         const item = pending[spanIndex]
         if (item === undefined) continue
-        this.#store(
-          item.offset,
-          span.slice(item.offset - spanStart, item.offset - spanStart + item.length),
-        )
+        const start = item.offset - spanStart
+        this.#store(item.offset, Uint8Array.from(span.subarray(start, start + item.length)))
       }
       index = last + 1
     }

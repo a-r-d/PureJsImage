@@ -142,6 +142,16 @@ it('excludes transparent pixels only from the palette and orders tied buckets by
   expect(await palette(empty)).toEqual([])
 })
 
+it('keeps a solid palette when a square is laid out as a single row or column', async () => {
+  const data = Uint8Array.from({ length: 40_000 * 3 }, (_, i) => (i % 3 === 0 ? 255 : 0))
+  const red = { r: 255, g: 0, b: 0, count: 40_000 }
+  for (const width of [200, 40_000, 1]) {
+    const image = images.fromRaw(data, { width, height: 40_000 / width, format: 'rgb8' })
+    expect(await palette(image)).toEqual([red])
+    expect(await dominantColor(image)).toEqual(red)
+  }
+})
+
 it('ranks a full RGB table deterministically and keeps the same buckets for gray', async () => {
   const data = new Uint8Array(4096 * 3)
   for (let i = 0; i < 4096; i++) {

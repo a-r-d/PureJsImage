@@ -29,6 +29,27 @@ it.each(['nearest', 'bilinear', 'bicubic', 'mitchell', 'lanczos2', 'lanczos3'] a
   },
 )
 
+it.each(['bilinear', 'lanczos3'] as const)(
+  '%s keeps an opaque stripe centered between transparent pixels on either axis',
+  async (kernel) => {
+    const stripe = Uint8Array.of(255, 0, 0, 0, 255, 255, 255, 255, 0, 0, 255, 0)
+    const size = { fit: 'fill', kernel } as const
+    const row = images.fromRaw(stripe, { width: 3, height: 1, format: 'rgba8' })
+    const column = images.fromRaw(stripe, { width: 1, height: 3, format: 'rgba8' })
+    const across = await row
+      .resize({ ...size, width: 6, height: 1 })
+      .extractChannel('alpha')
+      .toRaw()
+    const down = await column
+      .resize({ ...size, width: 1, height: 6 })
+      .extractChannel('alpha')
+      .toRaw()
+    expect(across.data[2]).toBeGreaterThan(128)
+    expect(across.data).toEqual(across.data.slice().reverse())
+    expect(down.data).toEqual(across.data)
+  },
+)
+
 it('rounds half-pixel heights consistently before cropping or padding', async () => {
   const pixels = Uint8Array.from({ length: 22 * 11 * 4 }, (_, i) => (i % 4 === 3 ? 255 : i))
   const image = images.fromRaw(pixels, { width: 22, height: 11, format: 'rgba8' })

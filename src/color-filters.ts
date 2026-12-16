@@ -1,3 +1,5 @@
+import { byte } from './filter-rows.ts'
+import { rec709Luma } from './luma.ts'
 import type { ModulateOptions } from './pipeline.ts'
 import {
   filterPixelRows,
@@ -11,11 +13,6 @@ import {
 const redWeight = 0.2126
 const blueWeight = 0.0722
 const greenWeight = 0.7152
-
-const luma = (red: number, green: number, blue: number): number =>
-  redWeight * red + greenWeight * green + blueWeight * blue
-
-const byte = (value: number): number => Math.max(0, Math.min(255, Math.round(value)))
 
 export const grayscalePixelBlocks = (
   blocks: AsyncIterable<PixelBlock>,
@@ -34,14 +31,14 @@ export const grayscalePixelBlocks = (
     format,
     0,
     channel !== undefined
-      ? (_taps, { data: source }, { data }, offset) => {
+      ? (_taps, { view }, { data }, offset) => {
           for (let x = 0, i = channel; x < width; x++, i += channels)
-            data[offset + x] = Number(source[i])
+            data[offset + x] = view.getUint8(i)
         }
       : (_taps, { view }, { data }, offset) => {
           for (let x = 0, i = 0; x < width; x++, i += channels) {
             data[offset + x] = Math.round(
-              luma(view.getUint8(i), view.getUint8(i + 1), view.getUint8(i + 2)),
+              rec709Luma(view.getUint8(i), view.getUint8(i + 1), view.getUint8(i + 2)),
             )
           }
         },
@@ -61,34 +58,44 @@ export const modulatePixelBlocks = (
   signal?: AbortSignal,
 ): AsyncIterable<PixelBlock> => {
   const angle = ((hue % 360) * Math.PI) / 180
-  if (
-    brightness === 1 &&
-    lightness === 0 &&
-    (format === 'gray8' || (angle === 0 && saturation === 1))
-  ) {
+  const linear = format === 'gray8' || (angle === 0 && saturation === 1)
+  if (brightness === 1 && lightness === 0 && linear) {
     return orderedPixelBlocks(blocks, width, height, format, signal)
   }
   const channels = pixelStorage(format).channels
   const stride = width * channels
-  // Rotate (Cb, Cr) in full-range Rec. 709 Y'CbCr. Fold normalization and
-  // conversion back to B'-Y' and R'-Y' into three constants for the whole image.
-  const gain = brightness * saturation
-  const cosine = Math.cos(angle) * gain
-  const sine = Math.sin(angle) * gain
-  const blueFromRed = (-sine * (1 - blueWeight)) / (1 - redWeight)
-  const redFromBlue = (sine * (1 - redWeight)) / (1 - blueWeight)
   let filter: PixelRowFilter
-  if (channels === 1) {
-    filter = (_taps, { view }, { data }, offset) => {
-      for (let i = 0; i < width; i++)
-        data[offset + i] = byte(brightness * view.getUint8(i) + lightness)
-    }
+  if (linear) {
+    // A Y'CbCr round trip can tint neutral grays at half steps.
+    const curve = new Uint8Array(256)
+    for (let i = 0; i < 256; i++) curve[i] = byte(brightness * i + lightness)
+    const scale = (view: DataView, i: number) => Number(curve[view.getUint8(i)])
+    filter =
+      channels === 4
+        ? (_taps, { view }, { data }, offset) => {
+            for (let i = 0; i < stride; i += 4) {
+              data[offset + i] = scale(view, i)
+              data[offset + i + 1] = scale(view, i + 1)
+              data[offset + i + 2] = scale(view, i + 2)
+              data[offset + i + 3] = view.getUint8(i + 3)
+            }
+          }
+        : (_taps, { view }, { data }, offset) => {
+            for (let i = 0; i < stride; i++) data[offset + i] = scale(view, i)
+          }
   } else {
+    // Rotate (Cb, Cr) in full-range Rec. 709 Y'CbCr. Fold normalization and
+    // conversion back to B'-Y' and R'-Y' into three constants for the whole image.
+    const gain = brightness * saturation
+    const cosine = Math.cos(angle) * gain
+    const sine = Math.sin(angle) * gain
+    const blueFromRed = (-sine * (1 - blueWeight)) / (1 - redWeight)
+    const redFromBlue = (sine * (1 - redWeight)) / (1 - blueWeight)
     filter = (_taps, { view }, { data }, offset) => {
       for (let i = 0; i < stride; i += channels) {
         const red = view.getUint8(i)
         const blue = view.getUint8(i + 2)
-        const y = luma(red, view.getUint8(i + 1), blue)
+        const y = rec709Luma(red, view.getUint8(i + 1), blue)
         const r = (red - y) * cosine + (blue - y) * redFromBlue
         const b = (blue - y) * cosine + (red - y) * blueFromRed
         const base = y * brightness + lightness

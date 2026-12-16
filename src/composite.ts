@@ -4,6 +4,7 @@ import type { CodecRegistry } from './codec.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { unsupportedOperation } from './errors.ts'
 import { type ImageLimits, validateImageDimensions } from './limits.ts'
+import { rec709Luma } from './luma.ts'
 import type { PipelineOperation } from './pipeline.ts'
 import { canvasColorSpace } from './pipeline-color.ts'
 import {
@@ -56,10 +57,11 @@ export const blendRow = (
       sourceWeight /= 255
     }
     if (channels === 1) {
-      const luma =
-        0.2126 * sample(overlay, source) +
-        0.7152 * sample(overlay, source + channelStep) +
-        0.0722 * sample(overlay, source + 2 * channelStep)
+      const luma = rec709Luma(
+        sample(overlay, source),
+        sample(overlay, source + channelStep),
+        sample(overlay, source + 2 * channelStep),
+      )
       row[target] = Math.round(luma * sourceWeight + sample(row, target) * baseWeight)
     } else {
       row[target] = mixedChannel(

@@ -162,11 +162,13 @@ describe('local SVG references and layers', () => {
   })
 
   it('uses luminance times alpha by default and honors alpha-only mask regions', () => {
-    const xml = (attrs: string) =>
+    const xml = (attrs: string, fill = '#808080', opacity = 0.5) =>
       doc(`
-      <mask id="m" ${attrs}><rect width="12" height="8" fill="#808080" opacity=".5"/></mask>
+      <mask id="m" ${attrs}><rect width="12" height="8" fill="${fill}" opacity="${opacity}"/></mask>
       <g mask="url(#m)">${canvas}</g>`)
     expect(row(xml(''), 3)).toEqual(Array(12).fill(64))
+    // Fully opaque RGB (30,153,162) has exactly 127.5 luma.
+    expect(row(xml('', '#1e99a2', 1), 3)).toEqual(Array(12).fill(128))
     const region = 'mask-type="alpha" maskUnits="userSpaceOnUse" x="2" y="1" width="3" height="4"'
     expect(row(xml(region), 3)).toEqual([0, 0, 128, 128, 128, 0, 0, 0, 0, 0, 0, 0])
     expect(row(xml(region), 6).some(Boolean)).toBe(false)

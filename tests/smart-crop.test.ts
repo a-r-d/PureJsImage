@@ -28,6 +28,34 @@ it.each(compositeGravities)('places cover and contain at %s', (position) => {
   expect(resizePlan(48, 48, { ...square, height: 96, position, fit: 'contain' }).padY).toBe(y)
 })
 
+it('selects the same half-pixel extent on either axis and keeps the last column', async () => {
+  const data = Uint8Array.from({ length: 121 }, (_, i) => (i % 11 === 7 ? 255 : 0))
+  const image = images.fromRaw(data, { width: 11, height: 11, format: 'gray8' })
+  const portrait = await smartCrop(image, { width: 15, height: 22, position: 'northwest' })
+  const landscape = await smartCrop(image, { width: 22, height: 15, position: 'northwest' })
+  // 11 * 15 / 22 is exactly 7.5. Both crops must keep eight source samples.
+  expect(portrait.region).toEqual({ x: 0, y: 0, width: 8, height: 11 })
+  expect(landscape.region.height).toBe(portrait.region.width)
+  const expected = image
+    .crop({ x: 0, y: 0, width: 8, height: 11 })
+    .resize({ width: 15, height: 22, fit: 'fill' })
+  expect(await portrait.image.toRaw()).toEqual(await expected.toRaw())
+})
+
+it('uses the same luma bins as grayscale when choosing an entropy crop', async () => {
+  // The first pixel has luma 127.5. All four samples belong to bin 128.
+  const data = new Uint8Array(12).fill(128)
+  data.set([30, 153, 162])
+  const image = images.fromRaw(data, { width: 4, height: 1, format: 'rgb8' })
+  const gray = await image.grayscale().toRaw()
+  const reference = images.fromRaw(gray.data, { width: 4, height: 1, format: 'gray8' })
+  const options = { width: 2, height: 1, position: 'entropy' } as const
+  const crop = await smartCrop(image, options)
+  expect(crop.region).toEqual((await smartCrop(reference, options)).region)
+  expect(crop.region.x).toBe(1)
+  expect([...(await crop.image.toRaw()).data]).toEqual(Array(6).fill(128))
+})
+
 it('clamps and snapshots focal points and validates coordinates', async () => {
   const image = await images.open(await png())
   const position = { x: 1, y: 0 }

@@ -57,10 +57,15 @@ test('decodes from reusable source views and honors the GIF input limit', async 
   await loadBundles(page, { codecs: 'tests/helpers/codec-reuse.ts' })
   const png = paletteRows(13, 3, 3, true)
   const jpeg = await sharp(syntheticPhotoPng(64, 32)).jpeg({ quality: 95 }).toBuffer()
+  const tiff = await sharp(syntheticPhotoPng(16, 8))
+    .removeAlpha()
+    .tiff({ compression: 'none' })
+    .toBuffer()
   for (const [format, input] of [
     ['ico', await readFile('benchmark/corpus/files/ico-dib24-mask-96.ico')],
     ['png', png],
     ['jpeg', jpeg],
+    ['tiff', tiff],
   ] as const) {
     const actual = await page.evaluate(
       ({ format, bytes }) => codecs.decode(format, codecs.reusedSource(Uint8Array.from(bytes))),

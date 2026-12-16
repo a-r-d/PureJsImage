@@ -6,7 +6,7 @@ import jpeg from 'jpeg-js'
 import * as Lerc from 'lerc'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
-import type { DecoderOptions, ImageCodec } from '../src/codec.ts'
+import type { DecodeRequest, DecoderOptions, ImageCodec } from '../src/codec.ts'
 import {
   createTiffCodec,
   encodeTiffDocument,
@@ -29,6 +29,7 @@ import { Uint8ArraySink } from '../src/sink.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
 import { createTiffProfileRegistry } from '../src/tiff/profiles.ts'
 import aperioFixture from './fixtures/aperio-33003-first-tile.json' with { type: 'json' }
+import { reusedSource } from './hostile-source.ts'
 import { channelSwappingRgbProfile, constantGrayCmykProfile } from './icc-fixtures.ts'
 import { Image } from './image-library.ts'
 
@@ -695,6 +696,21 @@ const decodeDirect = async (
   }
   return { format: decoder.pixelFormat, data, displayRanges }
 }
+
+const decodeReused = async (bytes: Uint8Array, request: DecodeRequest = {}) => {
+  if (!tiffCodec.createDecoder) throw new Error('TIFF decoder is unavailable')
+  const source = reusedSource(bytes, Buffer.alloc(bytes.length))
+  const decoder = await tiffCodec.createDecoder(source, defaultImageLimits)
+  // Expire the last metadata read before requesting pixels.
+  await source.read(0, 1)
+  const data: number[] = []
+  for await (const block of decoder.decode(request)) {
+    data.push(...block.data.subarray(0, block.height * block.stride))
+    block.release?.()
+  }
+  return Uint8Array.from(data)
+}
+
 const classicTiffValues = (input: Uint8Array, targetTag: number): readonly number[] => {
   const view = new DataView(input.buffer, input.byteOffset, input.byteLength)
   if (input[0] !== 0x49 || input[1] !== 0x49 || view.getUint16(2, true) !== 42) {
@@ -1837,6 +1853,23 @@ describe('TIFF codec', () => {
     })
   })
 
+  it('preserves inline tags and prefetched tiles when reads reuse a Node Buffer', async () => {
+    // Two RGB tiles large enough to require separate reads, sampled across their seam.
+    const input = tiffFixture({
+      width: 224,
+      height: 112,
+      tileWidth: 112,
+      tileHeight: 112,
+      bitsPerSample: [8, 8, 8],
+      compression: 1,
+      photometric: 2,
+      strips: [32, 192].map((value) => new Uint8Array(112 * 112 * 3).fill(value)),
+    })
+    expect(await decodeReused(input, { x: 111, y: 0, width: 2, height: 1 })).toEqual(
+      Uint8Array.of(32, 32, 32, 192, 192, 192),
+    )
+  })
+
   it('repeats uncompressed strip decodes without copying or mutating source bytes', async () => {
     const pixels = Uint8Array.of(10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120)
     const input = tiffFixture({
@@ -2849,15 +2882,16 @@ describe('TIFF codec', () => {
     const encoded = jpeg.encode({ width: 4, height: 2, data: rgba }, 100).data
     const split = splitJpegTables(encoded)
     const oldParts = oldJpegFixtureParts(encoded)
-    const oldStyle = tiffFixture({
+    const interchange = {
       width: 4,
       height: 2,
       bitsPerSample: [8, 8, 8],
       compression: 6,
       photometric: 6,
-      strips: [],
       jpegInterchange: encoded,
-    })
+    }
+    const oldStyle = tiffFixture({ ...interchange, strips: [] })
+    const abbreviatedStrip = tiffFixture({ ...interchange, strips: [oldParts.entropy] })
     const newStyle = tiffFixture({
       width: 4,
       height: 2,
@@ -2894,6 +2928,10 @@ describe('TIFF codec', () => {
 
     expect(newPixels.data).toEqual(oldPixels.data)
     expect(tablePixels.data).toEqual(oldPixels.data)
+    const expected = await decodeDirect(oldStyle)
+    for (const input of [oldStyle, abbreviatedStrip, newStyle, oldStyleTables]) {
+      expect(await decodeReused(input)).toEqual(expected.data)
+    }
     expect(pixel(newPixels, 0, 0)[0]).toBeGreaterThan(220)
     expect(pixel(newPixels, 2, 0)[1]).toBeGreaterThan(190)
   })

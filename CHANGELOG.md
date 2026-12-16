@@ -12,6 +12,13 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Brightness changes no longer tint neutral grays. Grayscale, threshold,
+  histogram, overlays on gray images, warp backgrounds and SVG masks round
+  exact Rec. 709 half steps consistently.
+- `smartCrop()` now rounds half-pixel crop sizes the same way on both axes.
+  Entropy crops use the same gray levels as `grayscale()`.
+- TIFF decoding now preserves tags, JPEG tables and adjacent tiles when
+  a custom source reuses a Node Buffer between reads.
 - `metadata()` and `autoOrient()` now read EXIF orientation in PNG, WebP and
   still AVIF images. AVIF rotation and mirror properties take priority over EXIF.
 - Resizing or re-encoding a PNG with only a `cHRM` color chunk now preserves

@@ -4,6 +4,8 @@ The most visible failures were a red JPEG crop turning purple, bright fringes ar
 
 The review started at [e2e1b153](https://github.com/a-r-d/PureJsImage/commit/e2e1b153). The fixes below are in the checkout after 0.24.0. The [changelog](../CHANGELOG.md) lists the behavior changes.
 
+The [follow-up comparison](jimp-imagescript-output.md) runs these cases against Jimp 2.3.1 and ImageScript 4.4.1 and covers additional color, palette and TIFF failures.
+
 ## Where the recent fixes led
 
 | Starting point | Remaining failure | Test that distinguishes the paths |

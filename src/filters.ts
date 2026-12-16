@@ -1,5 +1,6 @@
 import { invalidInput, unsupportedOperation } from './errors.ts'
-import { byte, type Channels, channelCurves, luma, requireAlpha, rows } from './filter-rows.ts'
+import { byte, type Channels, channelCurves, requireAlpha, rows } from './filter-rows.ts'
+import { rec709Luma } from './luma.ts'
 import type { ImageFilter } from './pipeline.ts'
 import type { PixelRowFilter } from './pixel.ts'
 
@@ -314,6 +315,8 @@ export function threshold(cutoff = 128, options: ThresholdOptions = {}): ImageFi
   )
     throw invalidInput('Expected threshold options with a boolean grayscale flag')
   const grayscale = options.grayscale !== false
+  // For an integer cutoff, rounded luma reaches it at exactly this half step.
+  const lumaCutoff = cutoff - 0.5
   return rows('threshold', 0, (width, channels) => {
     const stride = width * channels
     if (channels === 1 || !grayscale) {
@@ -324,8 +327,8 @@ export function threshold(cutoff = 128, options: ThresholdOptions = {}): ImageFi
     }
     return (_rowAt, { data: source }, { data }, start) => {
       for (let i = 0; i < stride; i += channels) {
-        const gray = luma(Number(source[i]), Number(source[i + 1]), Number(source[i + 2]))
-        const value = gray >= cutoff ? 255 : 0
+        const gray = rec709Luma(Number(source[i]), Number(source[i + 1]), Number(source[i + 2]))
+        const value = gray >= lumaCutoff ? 255 : 0
         data[start + i] = value
         data[start + i + 1] = value
         data[start + i + 2] = value

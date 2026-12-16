@@ -1,4 +1,5 @@
 import { invalidInput } from './errors.ts'
+import { rec709Luma } from './luma.ts'
 
 // Separable W3C blend functions in encoded byte space. Round only after compositing.
 type Channel = (base: number, source: number) => number
@@ -73,9 +74,7 @@ function blendColorRow(
       const b = row[target + c] ?? 0
       const s =
         channels === 1 && step
-          ? 0.2126 * (source[i] ?? 0) +
-            0.7152 * (source[i + 1] ?? 0) +
-            0.0722 * (source[i + 2] ?? 0)
+          ? rec709Luma(source[i] ?? 0, source[i + 1] ?? 0, source[i + 2] ?? 0)
           : (source[i + c * step] ?? 0)
       row[target + c] = Math.round((b * baseOnly + s * sourceOnly + blend(b, s) * overlap) / total)
     }

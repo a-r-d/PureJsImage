@@ -75,6 +75,12 @@ test('renders edited APNG frames, gradients, color filters and XMP in separate b
     const paint = rgba.getPixelColor(pixels, 0, 1)
     const last = rgba.getPixelColor(pixels, 0, 5)
     const square = await crops.smartCrop(selected, { position: 'entropy', width: 5, height: 5 })
+    const cropSource = new Uint8Array(11 * 11 * 3).fill(128)
+    cropSource.set([30, 153, 162])
+    const crop = await crops.smartCrop(
+      lib.fromRaw(cropSource, { width: 11, height: 11, format: 'rgb8' }),
+      { position: 'entropy', width: 15, height: 22 },
+    )
     const still = await square.image
       .warp(geometry.rotateFixed(90))
       .filter(edits.tint('navy'))
@@ -93,6 +99,7 @@ test('renders edited APNG frames, gradients, color filters and XMP in separate b
     const alpha = await selected.removeAlpha().rotate(45).extractChannel('alpha').toRaw()
     return {
       paint,
+      crop: crop.region,
       strip: [...strip],
       last,
       frames: (await (await lib.open(output)).metadata()).frames,
@@ -106,6 +113,7 @@ test('renders edited APNG frames, gradients, color filters and XMP in separate b
   })
   expect(report).toEqual({
     paint: 0xf2000dff,
+    crop: { x: 1, y: 0, width: 8, height: 11 },
     strip: [255, 0, 0, 255, 0, 0, 255, 255],
     last: 0xe0e0e0ff,
     frames: 2,

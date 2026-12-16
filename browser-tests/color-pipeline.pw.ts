@@ -7,6 +7,24 @@ declare const png: typeof import('../src/codec-entries/png.ts')
 declare const jxl: typeof import('../src/codec-entries/jpegxl.ts')
 declare const webp: typeof import('../src/codec-entries/webp.ts')
 declare const codecs: typeof import('../src/codec-entries/all.ts')
+declare const filters: typeof import('../src/filters.ts')
+
+test('rounds neutral colors and exact luma half steps consistently', async ({ page }) => {
+  await loadBundles(page, { library: 'src/browser.ts', filters: 'src/filters.ts' })
+  const result = await page.evaluate(async () => {
+    const images = library.createImageLibrary([])
+    const data = Uint8Array.of(5, 5, 5, 171, 30, 153, 162, 128)
+    const image = images.fromRaw(data, { width: 2, height: 1, format: 'rgba8' })
+    return {
+      half: [...(await image.modulate({ brightness: 0.5 }).toRaw()).data],
+      gray: [...(await image.grayscale().toRaw()).data],
+      binary: [...(await image.filter(filters.threshold()).toRaw()).data],
+    }
+  })
+  expect(result.half).toEqual([3, 3, 3, 171, 15, 77, 81, 128])
+  expect(result.gray).toEqual([5, 128])
+  expect(result.binary).toEqual([0, 0, 0, 171, 255, 255, 255, 128])
+})
 
 test('uses source grayscale units across codecs before saving a thumbnail', async ({ page }) => {
   await loadBundles(page, {
