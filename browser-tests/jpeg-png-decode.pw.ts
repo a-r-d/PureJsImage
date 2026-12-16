@@ -39,15 +39,23 @@ test('odd crops of tagged JPEG and filtered PNG match Node bytes', async ({ page
     await image.clone().jpeg({ chromaSubsampling: '4:2:0' }).toBuffer(),
     await image.png({ adaptiveFiltering: true }).toBuffer(),
   ]) {
-    const expected = await (await library.open(input)).crop(region).toRaw()
+    const source = await library.open(input)
+    const metadata = await source.metadata()
+    const expected = await source.crop(region).toRaw()
     const actual = await page.evaluate(
       async ({ bytes, crop }) => {
         const images = codecs.createImageLibrary([codecs.pngCodec, codecs.jpegCodec])
-        const result = await (await images.open(Uint8Array.from(bytes))).crop(crop).toRaw()
-        return [...result.data]
+        const source = await images.open(new Blob([Uint8Array.from(bytes)]))
+        const { format, width, height, colorSpace, chromaSubsampling } = await source.metadata()
+        const result = await source.crop(crop).toRaw()
+        return { format, width, height, colorSpace, chromaSubsampling, data: [...result.data] }
       },
       { bytes: [...input], crop: region },
     )
-    expect(Buffer.compare(Buffer.from(actual), Buffer.from([...expected.data]))).toBe(0)
+    expect(actual.format).toBe(metadata.format)
+    expect([actual.width, actual.height]).toEqual([raw.width, raw.height])
+    expect(actual.colorSpace).toBe(metadata.colorSpace)
+    if (metadata.format === 'jpeg') expect(actual.chromaSubsampling).toBe('420')
+    expect(Buffer.compare(Buffer.from(actual.data), Buffer.from([...expected.data]))).toBe(0)
   }
 })

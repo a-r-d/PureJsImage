@@ -294,7 +294,10 @@ export class JpegEntropyReader {
   receiveAndExtend(length: number): number {
     if (length === 0) return 0
     const value = this.readBits(length)
-    return value >= 1 << (length - 1) ? value : value + (-1 << length) + 1
+    // A leading zero denotes a negative amplitude. Apply the JPEG bias
+    // under a sign mask so either polarity takes the same path.
+    const negative = (value - (1 << (length - 1))) >> 31
+    return value + (negative & ((-1 << length) + 1))
   }
 
   restart(expected: number): number {

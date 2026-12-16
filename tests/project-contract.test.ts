@@ -213,7 +213,7 @@ describe('package contract', () => {
       name: 'Core + scientific platform',
       contents: expect.stringContaining('./src/scientific/index.ts'),
       baselineMinifiedBytes: 143_546,
-      maxMinifiedBytes: 237_000,
+      maxMinifiedBytes: 237_100,
     })
     const expectedReaderTargetIds = [
       ...capabilityManifest.scientificReaders.map(

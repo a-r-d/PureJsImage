@@ -7,6 +7,12 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 16, [MMS JPEG, transparent PNG and JPEG metadata](#mms-jpeg-transparent-png-and-jpeg-metadata-december-16-2026).
+  Keep partial JPEG AC lookups, grouped vertical filtering, separate PNG
+  and RGBA loops, and buffered JPEG marker reads. All three workflows
+  had lower medians than ImageScript after one warmup. ImageScript still
+  read metadata faster in long batches.
+
 - December 16, [JavaScript resize follow-up](#javascript-resize-follow-up-december-16-2026).
   Keep the scaled JPEG inverse transform with exact fallback and the separate
   vertical and RGBA filter loops. Progressive JPEG and the 24 MP crop were
@@ -18506,3 +18512,317 @@ and eight large resizes. JavaScript made the same source reads in order
 on all eight large images.
 All 254 JPEG and 176 PNG Imazen outcomes matched the repository baselines.
 All 69 focused browser tests passed in Chromium, Firefox and WebKit.
+
+## MMS JPEG, transparent PNG and JPEG metadata, December 16, 2026
+
+The goal was to reduce JavaScript wall time with the same output as
+`54819511`. The three areas that trailed ImageScript 4.4.1 were a
+4000 × 3000 JPEG to 1024 px MMS attachment, a transparent logo resized
+from 1200 to 800 px, and metadata from a 6000 × 4000 JPEG. Node 26.15.0,
+Linux x64, Core i7-10700. The final comparisons ran one worker at a time.
+
+The decoder now reuses an eight-bit Huffman lookup even when the
+amplitude follows the prefix. The vertical resize pass processes three
+filtered rows at a time, rounding after each as before. The RGBA path
+clears reused slots so pixels outside each row stay transparent. JPEG
+metadata reads complete fields from the existing buffer and keeps the
+frame values it needs before the next read can reuse that buffer.
+
+| Workflow | Main | Local JS | ImageScript | Faster than main | Faster than ImageScript |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| MMS JPEG | 469.8 ms | 421.7 ms | 455.3 ms | 9/9 | 9/9 |
+| Transparent PNG | 36.8 ms | 28.7 ms | 36.4 ms | 15/15 | 15/15 |
+| JPEG metadata | 213 µs | 173 µs | 189 µs | 20/21 | 16/21 |
+
+Medians above use a fresh process per trial and one warmup. The order
+alternates between trials. The image hashes match main. The two engines
+produce different files. PureJsImage wrote 242,817 bytes for MMS and
+17,917 for PNG. ImageScript wrote 212,285 and 9,928 bytes respectively.
+The PNG scored 48.39 dB against the exact-area reference, compared with
+47.19 dB for ImageScript. The MMS job has no quality reference.
+
+### JPEG decoding
+
+Early probes used thread CPU. See `.tmp/hillclimb/mms-next/`.
+
+- **JPEG-507p**, 05:05 UTC. MMS speed on 54819511. In the previous
+  retained profile, dense transform 671 samples, sparse transform 339,
+  clipping 172, entropy loop and AC lookup 730. Files in
+  `.tmp/hillclimb/mms-next/` use rotated thread CPU ms on logical CPU 2
+  for full Tundra RGB decode with a hash check and one warmup.
+- **JPEG-507a–e**, 05:05 UTC. `src/codecs/jpeg-baseline.ts`. Group
+  half-tie tests with a minimum or bitwise OR, then try clamped planes
+  for dense, sparse or both. In `dct.log`, guards 292.1 to 303.4/302.0
+  (MAD 0.1 to 2.6/1.6, +3.8/+3.4%, each 0/4). Discard three other
+  variants with the wrong destination view and different output. With
+  the correct plane type in `dct2.log`, 290.2 to 307.5/298.7/299.8
+  (MAD 1.3 to 1.2/1.6/2.2, +6.0/+3.1/+3.0%, each 0/5). Corrected
+  hashes matched. Reject all. A count in `count.ts` found 772,259
+  eight-bit AC misses. Try keeping a usable symbol on these misses.
+- **JPEG-508a–e**, 05:06 UTC. `src/codecs/jpeg-baseline.ts` and
+  `jpeg-source.ts`. In `ac.log`, partial prefixes, branchless sign extension,
+  direct bit reads, all three or the last two gave 305.9 to 291.7/299.0/
+  311.4/289.6/298.4 (MAD 9.3 to 4.4/12.1/9.2/8.3/0.6, paired
+  −4.4/−2.5/−2.0/−5.7/−1.8%, 5/4/3/5/4 wins in five). Same baseline
+  hash. Check partial prefixes in all AC callers, including progressive.
+- **JPEG-508f–i**, 05:07 UTC. `pref.log`, use partial prefixes with
+  explicit amplitude check, short-circuit OR, branchless sign or that
+  plus direct reads. Full Tundra 324.0 to 311.0/315.9/306.4/306.0
+  (MAD 0.8 to 7.7/1.7/1.1/2.7, −4.5/−2.7/−5.5/−5.3%, each 4/4).
+  With progressive scans 396.8 to 405.0/395.8/387.0/387.2 (−0.3/−1.3/
+  −3.0/−2.4%). Crop 1026.6 to 967.0/1004.0/963.6/972.5 (−5.8/−0.8/
+  −6.1/−6.0%). All hashes matched. Keep 508h for confirmation.
+- **JPEG-509a–e**, 05:08 UTC. Color conversion in
+  `src/codecs/jpeg-baseline.ts` still costs 438 samples in MMS.
+  `chroma.log`, compare 508h to RGB delta tables, a byte saturation
+  table, both, separate 4:2:2 interpolation, or inline conversion.
+  309.0 to 312.0/283.2/310.5/309.7/306.3 (MAD 4.8 to 11.4/2.4/
+  6.1/10.8/14.3, paired +3.1/−1.9/+2.0/+2.4/+1.1%, 0/4/0/2/1
+  wins of five). Hashes matched. Repeat only the saturation table.
+- **JPEG-509f**, 05:09 UTC. `mms.log`, fresh MMS worker thread CPU
+  with a warmup, six rotations. 543.4 to 524.6 for 508h and 527.5 for
+  509b (MAD 17.1/8.2/6.1, paired −1.6/−2.5%, 4/6 and 5/6).
+  Exact JPEG hashes. Reject the extra saturation table. Retest only
+  the prefix and sign change on more pairs.
+- **JPEG-509g**, 05:10 UTC. Compare the formatted 508h change in
+  `src/codecs/jpeg-baseline.ts` and `src/codecs/jpeg-source.ts` to
+  54819511. `clean.log` raw 297.6 to 298.4 (MAD 12.4/17.8, paired
+  −0.7%, 9/15). `warm.log` fresh process MMS CPU 460.2 to 451.7
+  (MAD 8.8/10.3, paired −2.3%, 10/15). All hashes matched.
+  Six coefficient tests passed, including positive and negative amplitudes
+  after eight-bit AC codes in baseline, progressive first and refinement
+  scans. Promising on MMS, subject to combined verification.
+
+### Metadata
+
+- **JPEG-510a–f**, 05:06 UTC. Goal speed on metadata-jpeg-large vs
+  54819511. In the warm profile, JPEG metadata took 112 samples,
+  mayHaveOrientation 110 and source read/readByte 87. Compare buffered
+  byte, buffered byte + length, buffered byte + segment, immediate XMP
+  fallback, default limits reuse and the byte + length + XMP + limits
+  combination. Files `src/codecs/jpeg-input.ts`, `src/source.ts` and
+  `src/limits.ts`. In `.tmp/hillclimb/meta-next/r1.log` six isolated
+  rounds, one warmup in microseconds. Main 247.2 (MAD 13.7) against
+  242.4/211.0/209.4/249.8/214.0/206.0 (MAD 2.9/9.5/8.0/1.4/10.3/1.1),
+  paired −1.9/−16.1/−17.1/−1.8/−11.2/−16.9%, wins 4/5/6/4/6/6.
+  Same metadata hash. The combined warm CPU time fell from 25.35 to
+  13.74 µs (MAD 0.15/0.10, −45.5%, 6/6). Compare combinations.
+- **JPEG-510g–l**, 05:07 UTC. Same setup vs 54819511 in `r2.log`.
+  Try buffered bytes and segments with eager XMP and default limits,
+  then omit XMP or omit limits reuse, or add a separate length method.
+  Finally remove three arrays from the frame parser, with and without
+  a plain Uint8Array XMP view. One warmup 237.1 µs (MAD 17.0) to
+  215.2/188.5/216.8/205.7/187.8/174.9 (MAD 6.4/11.7/11.0/2.0/4.0/8.6).
+  Paired −11.2/−23.6/−9.6/−13.5/−20.9/−28.5%, wins 9/8/8/9/9/9 of 9.
+  All metadata hashes match. Check direct frame reads with deferred XMP.
+- **JPEG-510m–r**, 05:07 UTC. Keep the scalar frame fields, vary
+  buffered segment vs two-byte length reads, default limits and XMP.
+  In `r3.log`, main 251.4 µs (MAD 9.6) to 183.3/226.3/187.5/211.1/
+  185.0/201.7 (MAD 5.7/13.0/10.5/6.9/2.4/9.1), paired −26.9/−8.5/
+  −27.2/−14.7/−28.0/−20.2%, wins 7/8/8/7/8/8 of 8. Equal hashes.
+  Carry the two-byte length path forward. It leaves segment lifetime
+  and the deferred XMP fallback alone, with no per-component arrays.
+- **JPEG-511**, 05:08 UTC. `r4.log` confirms JPEG-510o on compiled
+  modules. Use cached reads for complete marker bytes and lengths only,
+  extract scalar fields while the frame segment is valid, and reuse the
+  frozen defaults when limits are omitted. Keep asynchronous cache misses
+  and defer XMP until after validating dimensions and checking EXIF.
+  Across 15 pairs, wall time after one warmup 239.78 to 175.59 µs
+  (MAD 6.69/6.13, paired −28.5%, 15/15). Thread CPU in 4,000 hot calls
+  25.48 to 17.92 µs per call (MAD 0.25/0.25, −30.4%, 15/15). Same
+  metadata hash. Retain for the final isolated benchmark.
+  All 7,030 differential cases in `probe.ts` matched metadata or the exact
+  structured error and ordered read offsets and lengths. The checks
+  included reused buffers and splits inside marker fields and payloads.
+
+### PNG filters and horizontal resize
+
+- **PNG-450a–d**, 05:06 UTC. Speed on png-alpha-resize versus 54819511,
+  Node 26.15.0, CPUs 4 and 12. One warmup per isolated process. See
+  `.tmp/hillclimb/alpha-next/one.log`. The prior profile put 196 samples
+  in filterScanline, 96 in applyFilterScanline and 98 in equalSourceRange.
+  Sub and Up cover 214/227 nonzero output rows. In src/codecs/png-encode.ts
+  try packed Sub/Up, skipping flat RGBA runs when a center probe agrees,
+  or both. Also compare RGBA sources as words in src/resize.ts. All hashes
+  matched. Wall medians 43.3 to 46.2/43.0/44.9/48.3 ms (MAD 1.1 to
+  0.6/1.6/1.8/0.6), paired +0.3/+0.1/+1.4/+6.2%, 3/3/3/0 wins of 7.
+  Reject all four. No memory claim. Reprofile the single measured iteration.
+- **PNG-451p**, 05:06 UTC. Profile the first post-warmup logo run
+  (`cold.log`). Unlike the 30-job profile, horizontalRgba8 had 28–43 top
+  samples versus 30–42 for the vertical tap loop. Unfilter took 23–28.
+- **PNG-451a–f**, 05:07 UTC. In `two.log`, extract RGBA extent detection
+  and the scalar loop in src/resize.ts, then Sub and Up in
+  src/codecs/png-decode.ts. Isolated 54819511 controls 46.4 (MAD 2.2).
+  Extent alone 40.6 (1.2), scalar alone 44.1 (0.9), both 36.4 (0.4).
+  Paired −8.6/−3.0/−20.5%, wins 5/5/6 of six. Sub alone 45.6 (1.3), Up
+  alone 44.4 (0.7), both 41.8 (0.7). Paired −3.0/−5.2/−9.8%, 4/4/5 of six.
+  All hashes matched. Keep 451c and 451f for a combined comparison.
+- **PNG-451g**, 05:07 UTC. Repeat both extractions and their combination
+  against 54819511 on the same logo. `three.log` shows 48.9 (MAD 1.1)
+  to 39.0/46.4/38.0 (1.6/1.4/1.9), paired −22.3/−7.2/−25.9%, 8/7/9
+  wins in nine. Same outputs. Repeat with TypeScript's emitted JS.
+- **PNG-451h**, 05:08 UTC. The compiler produced identical control JS
+  to dist. In `four.log`, 12 more isolated pairs with one warmup. 46.5
+  (MAD 2.2) to 42.2 (2.3) for 451c and 39.5 (1.6) for 451c+f.
+  Paired −13.5/−18.5%, 11/12 and 12/12. Same full output hashes.
+- **PNG-451i**, 05:08 UTC. Same builds on neighbors, `five.log`.
+  png-to-jpeg 24.4 to 20.2 ms (MAD 0.2/0.1, paired −17.3%, 5/5);
+  png-resize-1000 294.1 to 313.5 (5.4/5.6, paired +4.8%, 2/5).
+  All hashes match. Repeat the larger gradient.
+- **PNG-451j**, 05:09 UTC. Repeat the 1000 px gradient in `six.log` on
+  54819511 and 451c+f. 313.0 to 316.5 ms (MAD 11.0/5.3), paired −0.9%,
+  6/10. Same output hashes. Neutral. Keep 451c+f for the final joint
+  comparison. 103 PNG and resize tests passed. This includes Sub and Up
+  decoding across scanline blocks with a changing transparent border,
+  hidden RGB, odd width and independently resized gray alpha.
+
+### Vertical resize and combined verification
+
+The resize screens and pair results are in `.tmp/hillclimb/js-followup/`.
+The repository runner writes separate dated directories in `.tmp/hillclimb/`.
+Times use milliseconds unless marked otherwise.
+
+- **JPEG-513a–i**, 05:06 UTC. On 54819511 the previous MMS profile
+  assigned 1,005 samples to single vertical taps in `src/resize.ts`.
+  In `r1.log`, seven warm MMS filter replays on decoded 2000×1500 RGB
+  rows took 116.8 ms of thread CPU (MAD 2.8). External helpers grouping
+  2/3/4/6/8/12 full rows took 84.9/82.0/82.7/86.9/98.2/103.6
+  (MAD 2.0/1.9/2.7/1.3/2.2/1.3). Paired changes −28.2/−29.9/−29.4/
+  −25.9/−15.8/−12.0%, all 7/7. Reversing, limiting array bounds and
+  counting with explicit integers changed time below 0.3%, reject.
+  Output hashes matched. Try groups of three on varying spans as well.
+- **PNG-453p**, 05:06 UTC. The nine-tap logo rarely fills an entire row.
+  In `alpha-probe-spans.log` 93 output rows are entirely clear, while
+  other spans have variable edges. Compare grouping taps over the union
+  of each set of spans and filling the old transparent edges with zeroes.
+- **PNG-453a–i**, 05:07 UTC. In `r2.log`, process the union of visible
+  spans of 2/3/4 rows in the shared filter. Zero the reused row before
+  horizontal filtering to discard stale transparent edges. Against 16.0 ms
+  (MAD 0.7), grouping took 10.0/10.0/10.3 (0.4/0.1/0.4), paired −37.6/
+  −37.8/−37.2%, 11/11 each. Processing the entire row took 17.5/17.5/17.0
+  (+9.4/+8.2/+2.7%, 2/1/3 wins). Clearing only edges took 10.3/10.0/10.0
+  (−34.2/−38.1/−37.5%, 11/11). Same hash. Prefer the simpler full clear.
+- **JPEG-514a–c**, 05:07 UTC. `r3.log`, one warmup per isolated worker
+  with the shared filter from PNG-453a–c. MMS 583.9 to 544.5/522.0/510.1 ms
+  (MAD 14.7 to 13.6/17.4/22.8, paired −8.7/−9.9/−6.7%, 3/5/5 wins of
+  five). Logo 50.9 to 47.3/48.6/51.8 (1.3 to 2.6/1.9/2.1,
+  −6.5/−3.3/+1.1%, 4/5/2 wins). Same bytes. Prefer groups of three.
+- **JPEG-514d–g**, 05:08 UTC. `r4.log`, factor the retained-row lookup
+  and try groups of two, three or four, then skip the clear on opaque
+  rows with groups of three. MMS filter 129.2 to 87.6/88.9/86.4/84.5 ms
+  (MAD 3.4 to 2.5/3.0/1.8/0.7, paired −31.9/−32.5/−33.1/−33.4%).
+  Logo 18.0 to 11.0/11.2/11.2/11.1 and 1200 px 120.9 to
+  82.9/83.8/85.9/83.9. Each won 7/7. Identical RGB and RGBA hashes.
+- **PNG-454a–d**, 05:09 UTC. `r5.log`, 54819511 vs PNG-451c and
+  the same change with two, three or four taps in `src/resize.ts`.
+  Logo wall 49.3 to 45.0/45.7/44.1/46.2 (MAD 2.0 to 1.6/0.8/0.7/0.8,
+  −11.9/−6.0/−7.0/−4.2%, 6/5/7/7 wins of seven). Identical bytes.
+  Carry the three-tap filter and PNG-451c into the full build.
+- **JPEG-515**, 05:10 UTC. Full JS candidate against 54819511 and
+  ImageScript 4.4.1. `pairs/round1.jsonl`, separate workers after one
+  warmup, alternating order. MMS 469.8 to 421.7 ms (MAD 7.6/3.2,
+  paired −9.3%, 9/9). Logo 36.8 to 28.7 (0.76/0.39, −20.7%, 15/15).
+  JPEG metadata 213 to 173 µs (7/9, −20.5%, 20/21). Metadata CV 11.0%
+  on main, 10.0% locally. The other two stayed below 6%. All samples
+  passed. PureJsImage outputs matched. Verify individual contributions.
+- **JPEG-516**, 05:11 UTC. Restore only the two compiled JPEG entropy
+  modules from 54819511 to separate their gain from the resize changes.
+  In `pairs/guard-entropy.jsonl`, MMS fell from 443.9 without JPEG-508h
+  to 427.1 ms with it (MAD 10.1/3.5, paired −3.6%, 14/15). Same hash
+  and 105.6 MiB peak RSS either way. Retain both modules.
+- **JPEG-517**, 05:12 UTC. Cumulative MMS at 54819511,
+  `2026-12-16T05-12-15-599Z`, seven pairs in the repository runner.
+  479.67 to 446.45 ms (MAD 18.03/14.77, −6.93%, paired −8.27%, 6/7).
+  Peak RSS 105.3 to 106.7 MiB (+1.31%). Protected metrics and outputs
+  matched. Material.
+- **PNG-455**, 05:12 UTC. Cumulative png-alpha-resize,
+  `2026-12-16T05-12-53-405Z`. 42.11 to 34.78 ms (MAD 0.79/1.81,
+  −17.42%, paired −17.96%, 9/9). Peak RSS 94.9 to 96.1 MiB (+1.23%).
+  Same output and protected metrics. Material.
+- **JPEG-518**, 05:13 UTC. Cumulative metadata-jpeg-large,
+  `2026-12-16T05-13-26-384Z`. 247 to 198 µs (MAD 10/12 µs,
+  −19.90%, paired −19.90%, 13/15). Peak RSS 101.7 to 102.2 MiB
+  (+0.43%). Same metadata and protected metrics. Inconclusive because
+  candidate CV was 20.2%. Repeat on a fixed CPU set with 21 pairs.
+- **JPEG-519**, 05:14 UTC. `2026-12-16T05-14-15-455Z`, CPUs 4 and 6.
+  JPEG metadata 242 to 202 µs (MAD 19/14, −16.52%, paired −15.78%,
+  17/21), peak RSS +0.05%. Outputs and protected metrics matched.
+  Noise remained high (CV 18.1% and 20.9%). Inconclusive. Separate
+  sustained throughput from the single call after one warmup.
+- **JPEG-520**, 05:15 UTC. Neighbor checks in `pairs/guards.jsonl`.
+  Five alternating pairs each. 1200 px JPEG 505.4 to 457.7 ms
+  (MAD 4.6/4.2, paired −9.3%, 5/5). Progressive 577.9 to 587.1
+  (13.7/3.3, +1.2%, 2/5). Crop 464.2 to 465.1 (MAD 9.3/3.5, paired −1.9%, 4/5).
+  PNG at 1000 px 250.7 to 246.0 (5.1/3.8, −1.8%, 4/5), PNG to JPEG
+  22.6 to 18.3 (0.65/0.24, −20.1%, 5/5) and large TIFF 66.3 to 66.5
+  (1.7/1.4, −1.1%, 3/5). Bytes and quality matched on all six.
+  Peak RSS changes were within 2%. Neutral except the baseline JPEG
+  and PNG to JPEG improvements.
+- **JPEG-521**, 05:16 UTC. Sustained metadata throughput in
+  `repeat.log`. Use the same engine adapters and fixture, 1,200 warmups
+  then 4,000 fresh operations per process. Discard the initial control
+  round. Across 12 measured rounds, wall time per call was 26.5 to
+  20.6 µs (MAD 1.4/0.5, −19.6%, 12/12) with identical metadata.
+  ImageScript took 7.1 µs (MAD 0.1). Its adapter returns format, width
+  and height. PureJsImage also extracts orientation, color and sampling.
+  Retain the complete metadata result. This workload measures a hot
+  process separately from the single post-warmup call in JPEG-515.
+
+### Image workflows against ImageScript 4.4.1
+
+**JPEG-522**, 05:21 UTC. Recheck the other ten shared JPEG, PNG and TIFF
+image workflows with the same Node 26.15.0 build and worker as JPEG-515.
+Use one warmup per isolated process and alternate engine order. Combine
+these results with the MMS and logo trials from JPEG-515. Exclude metadata
+and the three streaming raw TIFF jobs that ImageScript cannot run.
+The table shows median wall time in ms, median absolute deviation in
+parentheses and median peak RSS in MiB. See `.tmp/hillclimb/js-followup/`
+for `pairs/round1.jsonl`, `pairs/verify.jsonl` and `report.md`.
+
+| Workflow | JS ms (MAD) | ImageScript ms (MAD) | JS wins | JS MiB | ImageScript MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| lambda-twilio-mms-jpeg-1024 | 421.7 (3.2) | 455.3 (4.4) | 9/9 | 105.8 | 173.4 |
+| png-alpha-resize | 28.7 (0.386) | 36.4 (0.378) | 15/15 | 95.8 | 104.5 |
+| jpeg-progressive-resize-1200 | 574.0 (17.6) | 626.9 (31.3) | 5/5 | 138.0 | 234.4 |
+| jpeg-resize-1200 | 456.5 (10.1) | 498.5 (3.3) | 5/5 | 106.4 | 180.9 |
+| northstar-photo-pipeline | 1133.7 (7.2) | 1257.5 (23.1) | 5/5 | 118.0 | 326.6 |
+| jpeg-crop-resize | 440.0 (5.1) | 1060.2 (6.6) | 3/3 | 118.7 | 294.6 |
+| png-resize-1000 | 250.2 (5.0) | 443.3 (8.3) | 3/3 | 124.5 | 195.9 |
+| png-to-jpeg | 17.9 (0.113) | 44.2 (0.930) | 3/3 | 88.4 | 100.8 |
+| jpeg-to-png | 125.0 (2.9) | 331.0 (0.894) | 3/3 | 107.4 | 171.6 |
+| auto-orient-6 | 111.0 (0.251) | 158.2 (3.5) | 3/3 | 101.7 | 127.1 |
+| tiff-large-resize-jpeg | 64.2 (1.3) | 196.6 (0.032) | 3/3 | 125.1 | 200.2 |
+| stress-100mp-downscale | 757.4 (0.300) | 943.3 (5.7) | 3/3 | 140.6 | 578.2 |
+
+JavaScript finished first in all 60 pairs and had lower median peak RSS
+on all 12 workflows. Each library produced the same bytes as it did in
+the earlier comparison at `8c19d386`. The libraries use their own filters
+and encoders. PureJsImage wrote larger files on 11 workflows. It wrote
+a smaller PNG on the 12 MP gradient. These results measure elapsed time
+and memory with default settings. They do not compare speed at equal
+compressed size.
+
+- **JPEG-523**, 05:23 UTC. Check the four remaining workflows against
+  54819511 in `pairs/guard-final.jsonl`. Five pairs, one warmup.
+  100 MP PNG 823.9 to 760.0 ms (MAD 6.0/10.1, paired −6.7%, 5/5),
+  median peak RSS 145.3 to 142.1 MiB. The 24 MP photo pipeline took
+  1135.7 to 1100.2 ms (4.1/20.9, −2.0%, 4/5). EXIF rotation took
+  107.5 to 106.6 ms (0.42/0.21, −0.8%, 4/5). JPEG to PNG took 115.3
+  to 124.9 ms (0.92/4.6, +8.0%, 1/5). Hashes match main. Recheck
+  that conversion with 21 pairs and the 100 MP job without a warmup
+  to match the earlier run.
+- **PNG-456**, 05:24 UTC. 100 MP PNG without warmup in
+  `pairs/stress-cold.jsonl`. Main, local JS and ImageScript took
+  760.3, 729.5 and 947.2 ms (MAD 5.3/12.6/6.6). JS won all five
+  pairs against each, paired −4.1% against main. Median peak RSS
+  was 146.7, 146.1 and 573.6 MiB. No memory regression against main
+  in either the warm or cold comparison. PureJsImage hashes matched.
+- **JPEG-524**, 05:24 UTC. Repeat JPEG to PNG in
+  `pairs/guard-earthrise.jsonl`. 121.3 to 119.1 ms (MAD 5.2/4.4,
+  paired −1.3%, 13/21). Including the first five gives 120.3 to
+  122.5 ms (MAD 4.9/5.5, paired −1.0%, 14/26), 106.3 MiB each.
+  No consistent change. Keep the existing encoder. The output matches.
+
+All 430 JPEG and PNG Imazen outcomes matched. All 99 focused browser
+tests passed in Chromium, Firefox and WebKit. The project check passed
+with 5,847 tests passed and three skipped.
