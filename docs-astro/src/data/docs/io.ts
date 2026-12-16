@@ -81,7 +81,7 @@ console.log(images.formats().join(', '))`,
         type: 'boolean',
         default: 'false',
         description:
-          'Process a supported animation. Use GIF, WebP, APNG or a supported HEIC sequence with the experimental codec. Omit `frame` when this is true.',
+          'Process a supported GIF, WebP, APNG or AVIF animation, or a supported HEIC sequence with the experimental codec. Omit `frame` when this is true.',
       },
       {
         name: 'options.resolutionLevel',
@@ -118,14 +118,14 @@ console.log(images.formats().join(', '))`,
         name: 'options.colorOutput',
         type: "'preserve' | 'srgb'",
         description:
-          'Preserve source colors or convert supported JPEG XL colors to sRGB. Omit `keepIcc()` when converting to sRGB.',
+          'Use `preserve` for 16-bit RGBA from 10-bit or 12-bit SDR AVIF stills and grids. For JPEG XL, preserve source colors or convert supported colors to sRGB. Omit `keepIcc()` when converting to sRGB.',
       },
       {
         name: 'options.threads',
         type: 'number',
         default: '1',
         description:
-          'Maximum parallel jobs for operations that support them. Extra jobs can use more memory.',
+          'Maximum parallel jobs. Large AVIF grids in Node can use four jobs. Large JPEG XL stills can use up to three extra workers, with up to 128 MiB per extra lossless encoder worker plus its heap. Browsers need a same-origin module worker. The library falls back to one job when workers are unavailable.',
       },
       {
         name: 'options.signal',
@@ -229,7 +229,7 @@ console.log(tags.exif?.byteLength ?? 0)`,
     pitfall:
       'EXIF can include GPS coordinates. Omit this method on public copies if you need to remove location data. Applying `autoOrient()` resets a retained orientation tag to 1.',
     memory:
-      'In 0.24.0, preserving JPEG metadata can read the entire compressed input. Budget for that read as well as the output bytes.',
+      'In 0.25.0, preserving JPEG metadata can read the entire compressed input. Budget for that read as well as the output bytes.',
     related: ['auto-orient', 'keep-icc', 'jpeg'],
     source: 'src/image-core.ts',
     runtime: 'Node.js',
@@ -258,11 +258,40 @@ console.log(tags.icc?.byteLength ?? 0)`,
     pitfall:
       'The profile must match the output channels. An RGB profile cannot describe grayscale pixels. Use `keepExif()` separately for camera tags.',
     memory:
-      'The encoder needs the profile bytes. In 0.24.0, reading JPEG metadata for preservation can also load the whole compressed input.',
+      'The encoder needs the profile bytes. In 0.25.0, reading JPEG metadata for preservation can also load the whole compressed input.',
     related: ['keep-exif', 'jpeg', 'png'],
     source: 'src/image-core.ts',
     runtime: 'Node.js',
     guide: { href: '/guides/#metadata', label: 'Keep a profile when resizing' },
+  },
+  {
+    id: 'keep-xmp',
+    name: 'keepXmp',
+    signature: 'keepXmp(): Image',
+    summary:
+      'Copy one UTF-8 XMP packet unchanged from a still AVIF, JPEG XL or explicitly enabled HEIF image to AVIF or JPEG XL.',
+    parameters: [],
+    returns: 'A new Image that requests XMP preservation. A missing packet stays absent.',
+    example: `import { createImageLibrary } from 'purejsimage'
+import { avifCodec } from 'purejsimage/codecs/avif'
+import { jpegxlCodec } from 'purejsimage/codecs/jpegxl'
+
+const images = createImageLibrary([avifCodec, jpegxlCodec])
+const source = images.fromRaw(Uint8Array.of(12, 34, 56), {
+  width: 1, height: 1, format: 'rgb8',
+})
+const file = await source.avif({ lossless: 'rgb' }).toBuffer()
+const image = await images.open(file)
+await image.keepXmp().jpegxl().toFile('copy.jxl')`,
+    expected:
+      'Writes `copy.jxl` without XMP. Replace `file` with a still AVIF containing XMP to copy its packet.',
+    pitfall:
+      'XMP can contain private data. Omit this call for public copies. Combining it with `autoOrient()`, a flip or a rotation can leave stale orientation data and is unsupported.',
+    memory:
+      'The pipeline can copy up to 16 MiB. The separate `readXmp()` helper in `purejsimage/photo-metadata` reads up to 65,504 bytes from a still AVIF.',
+    related: ['keep-exif', 'keep-icc', 'avif', 'jpegxl'],
+    source: 'src/image-core.ts',
+    runtime: 'Node.js',
   },
   {
     id: 'to-buffer',
@@ -288,8 +317,7 @@ const thumbnail = await photo.autoOrient()
   .jpeg({ quality: 80 })
   .toBuffer()
 console.log(Buffer.isBuffer(thumbnail), thumbnail.byteLength)`,
-    expected:
-      'Prints `true 20480` with 0.24.0. The current source encodes the 350 × 216 JPEG in 20,537 bytes.',
+    expected: 'Prints `true 20537` with 0.25.0.',
     pitfall:
       'Choose an encoder such as `jpeg()` first. To work with individual pixels, call `toRaw()` before encoding.',
     memory:
@@ -313,7 +341,7 @@ const bytes = await photo.autoOrient().resize({ width: 350 })
 const preview = new Response(bytes, { headers: { 'Content-Type': 'image/jpeg' } })
 console.log(preview.headers.get('Content-Type'), bytes.byteLength)`,
     expected:
-      'Prints `image/jpeg 20480` with 0.24.0 or `image/jpeg 20537` with the current source. The second value is the preview size in bytes.',
+      'Prints `image/jpeg 20537` with 0.25.0. The second value is the preview size in bytes.',
     pitfall:
       'Set the response Content-Type to match the chosen encoder. The byte array alone has no MIME type.',
     memory:
@@ -337,7 +365,7 @@ const form = new FormData()
 form.append('photo', preview, 'preview.jpg')
 console.log(preview.type, preview.size, form.has('photo'))`,
     expected:
-      'Prints `image/jpeg 20480 true` with 0.24.0 or `image/jpeg 20537 true` with the current source. The form contains the preview and is ready to upload.',
+      'Prints `image/jpeg 20537 true` with 0.25.0. The form contains the preview and is ready to upload.',
     pitfall:
       'Choose an encoder before calling `toBlob()`. Changing the filename in FormData does not change the file format.',
     memory:

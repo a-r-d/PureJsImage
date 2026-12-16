@@ -115,6 +115,45 @@ if (tag === 'v0.24.0') {
     gray(2, 2, 47, 68, 47, 68),
     gray(2, 2, 118, 140, 118, 140),
   ]
+  // Lanczos overshoots the opaque edge. Use filtered alpha before clamping it.
+  // The two source pixels produce identical rows, or identical columns after the turn.
+  const rows = (...row: number[]) => [3, 2, ...row, ...row]
+  const columns = (...column: number[]) => [
+    2,
+    3,
+    ...column.slice(0, 4),
+    ...column.slice(0, 4),
+    ...column.slice(4, 8),
+    ...column.slice(4, 8),
+    ...column.slice(8),
+    ...column.slice(8),
+  ]
+  reviewed['color/overlay.webp/resize/raw'] = [
+    rows(128, 64, 0, 255, 170, 85, 0, 192, 255, 139, 0, 118),
+    rows(123, 62, 0, 255, 170, 85, 0, 192, 255, 139, 0, 118),
+  ]
+  reviewed['color/overlay.webp/resize/png'] = reviewed['color/overlay.webp/resize/raw']
+  reviewed['color/overlay.webp/resize/webp'] = [
+    rows(134, 67, 0, 255, 165, 84, 0, 192, 246, 140, 23, 118),
+    rows(129, 63, 0, 255, 170, 89, 0, 192, 251, 145, 28, 118),
+  ]
+  reviewed['color/overlay.webp/resize/jpeg'] = [
+    rows(128, 66, 5, 255, 187, 125, 64, 255, 255, 199, 137, 255),
+    rows(122, 62, 0, 255, 190, 130, 68, 255, 255, 201, 139, 255),
+  ]
+  reviewed['color/overlay.webp/turn/raw'] = [
+    columns(255, 139, 0, 118, 170, 85, 0, 192, 128, 64, 0, 255),
+    columns(255, 139, 0, 118, 170, 85, 0, 192, 123, 62, 0, 255),
+  ]
+  reviewed['color/overlay.webp/turn/png'] = reviewed['color/overlay.webp/turn/raw']
+  reviewed['color/overlay.webp/turn/webp'] = [
+    columns(246, 139, 29, 118, 180, 82, 0, 192, 141, 65, 0, 255),
+    columns(241, 140, 35, 118, 175, 83, 0, 192, 137, 66, 0, 255),
+  ]
+  reviewed['color/overlay.webp/turn/jpeg'] = [
+    columns(255, 199, 134, 255, 187, 124, 59, 255, 131, 68, 3, 255),
+    columns(255, 199, 137, 255, 187, 127, 65, 255, 123, 63, 1, 255),
+  ]
 }
 let unchanged = 0
 let expected = 0

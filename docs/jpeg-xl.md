@@ -27,7 +27,7 @@ reports that fallback. Other transform combinations still need qualification.
 
 ## Check the header before decoding
 
-In the unreleased version, `inspectJpegXl()` reports animation timing,
+In 0.25.0, `inspectJpegXl()` reports animation timing,
 embedded preview dimensions and extra channels without decoding the pixels.
 For example, run this from the repository root in Node.js after building the package.
 
@@ -371,7 +371,7 @@ representable integer output conversion before lossless JXL encoding.
 
 Keep the default effort 1 when encoding speed matters. Efforts 1 and 3 skip
 the divisor scan and the extra encoding pass. Starting at effort 5, the
-unreleased encoder can spend more time and temporary memory to shrink
+encoder can spend more time and temporary memory to shrink
 `gray16`, `rgb16` and `rgba16` files. Try effort 5 first and compare the
 file size and encoding time on your own images.
 

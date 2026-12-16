@@ -163,9 +163,9 @@ try {
               <p><a href="/resize-image-nodejs/#file">Open a local file</a> · <a href="/resize-image-nodejs/#buffer">Read a Node.js Buffer</a> · <a href="/guides/#browser">Preview a browser File</a></p>
               <h4>Choose a frame</h4>
               <ul>
-                <li>For a single composited frame of an APNG, GIF or WebP, pass <code>&#123; frame: 0 &#125;</code> for the first frame, <code>&#123; frame: 1 &#125;</code> for the second and so on.</li>
-                <li>In 0.24.0, <a href="#experimental-heic">timed HEIC sequences</a> also support <code>frame</code> and <code>animated</code>. For APNG, GIF, WebP and timed HEIC, combine <code>animated: true</code> with <code>frameRange</code> to select a clip or <code>delayMs</code> to change timing.</li>
-                <li>To process the whole animation, pass <code>&#123; animated: true &#125;</code> and omit <code>frame</code>. You can crop, resize, rotate, flip or flop each frame and write APNG, GIF or WebP. Formats without animation support ignore <code>animated</code>.</li>
+                <li>For a single composited frame of an APNG, GIF, AVIF or WebP, pass <code>&#123; frame: 0 &#125;</code> for the first frame, <code>&#123; frame: 1 &#125;</code> for the second and so on.</li>
+                <li>In 0.24.0, <a href="#experimental-heic">timed HEIC sequences</a> also support <code>frame</code> and <code>animated</code>. For APNG, GIF, WebP, AVIF and timed HEIC, combine <code>animated: true</code> with <code>frameRange</code> to select a clip or <code>delayMs</code> to change timing.</li>
+                <li>To process the whole animation, pass <code>&#123; animated: true &#125;</code> and omit <code>frame</code>. You can crop, resize, rotate, flip or flop each frame and write APNG, GIF, AVIF or WebP. Formats without animation support ignore <code>animated</code>.</li>
                 <li>Without either option, PNG returns its default image, which can be a separate preview. Static GIFs open directly. Animated GIF and WebP require a selection.</li>
               </ul>
               <h4>Read a TIFF page or a smaller preview</h4>
@@ -683,12 +683,13 @@ try {
             </article>
             <article class="api-item" data-search-item>
               <ApiMethod id="auto-orient">autoOrient()</ApiMethod>
-              <p>Applies EXIF orientations 1–8 when present. Call this before <a href="#resize"><code>resize()</code></a> so the requested dimensions match the upright photo.</p>
+              <p>{methodById('auto-orient').summary} Call this before <a href="#resize"><code>resize()</code></a> so the requested dimensions match the upright photo.</p>
               <p><a href="/blog/sideways-phone-photos/#resize">Turn a phone photo upright before resizing</a></p>
               <span class="returns">returns Image</span>
             </article>
             <article class="api-item" data-search-item><ApiMethod id="keep-exif">keepExif()</ApiMethod><p>Keeps EXIF metadata in a compatible output. By default the encoder removes it. Reorienting the pixels resets a retained orientation tag to 1. <a href="/guides/#metadata">Keep EXIF when resizing</a>.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item><ApiMethod id="keep-icc">keepIcc()</ApiMethod><p>Keeps the original color profile and tagged colors in a <a href="#preservation">compatible format</a>. <a href="/guides/#metadata">Keep ICC when resizing</a>.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="keep-xmp">keepXmp()</ApiMethod><p>{methodById('keep-xmp').summary} The packet can include private data. Omit this call for public copies.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item>
               <ApiMethod id="smart-crop">smartCrop(image, options)</ApiMethod>
               <p>Make a crop with the requested width and height. Start with a still image or a selected frame before calling <code>autoOrient()</code> or other transforms. The helper handles orientation and resizing.</p>
@@ -766,12 +767,14 @@ try {
             </article>
             <article class="api-item" data-search-item>
               <ApiMethod id="avif">avif(options?)</ApiMethod>
-              <p>Writes an 8-bit still image. Color input uses YUV 4:2:0 by default. Nonopaque RGBA input adds a separate alpha item, lossless by default. Set <code>background</code> to a solid color such as <code>#ffffff</code> to flatten transparency. Reopen the encoded file to check whether it contains an alpha item.</p>
-              <p>In 0.24.0, use <code>avif(&#123; lossless: 'rgb' &#125;)</code> to keep exact 8-bit RGB and alpha, including colors under fully transparent pixels. This mode uses 4:4:4 color. Omit <code>quality</code>, <code>effort</code>, <code>alpha</code> and <code>background</code>. The older <code>lossless: true</code> preserves the converted 4:2:0 planes, so RGB can change.</p>
+              <p>Choose <code>bitDepth: 10</code> or <code>bitDepth: 12</code> for higher precision. Use <code>tileSize: 512</code> for a still grid. For sequences opened with <code>animated: true</code>, set <code>keyFrameInterval</code> above 1 to predict frames from earlier pictures.</p>
+              <p>Writes 8-bit, 10-bit or 12-bit stills, grids and animations. Color input uses YUV 4:2:0 by default. Nonopaque RGBA input adds a separate alpha item, lossless by default. Set <code>background</code> to a solid color such as <code>#ffffff</code> to flatten transparency. Reopen the encoded file to check whether it contains an alpha item.</p>
+              <p>Use <code>avif(&#123; lossless: 'rgb' &#125;)</code> to keep exact RGB and alpha at the chosen bit depth, including colors under fully transparent pixels. This mode uses 4:4:4 color. Omit <code>quality</code>, <code>effort</code>, <code>alpha</code> and <code>background</code>. The older <code>lossless: true</code> preserves the converted 4:2:0 planes, so RGB can change.</p>
               <span class="returns">returns Image</span>
             </article>
             <article class="api-item" data-search-item>
               <ApiMethod id="jpegxl">jpegxl(options?)</ApiMethod>
+              <p>Compatible stills keep their HDR gain map by default. Set <code>gainMap: false</code> to remove it or <code>gainMap: true</code> to require it. Use the helpers in <code>purejsimage/jpegxl</code> to read, embed or render a map.</p>
               <p>Choose JPEG XL output. See <a href="/codecs/#jpegxl">JPEG XL format support</a> and <a href="/jpeg-xl/convert/">try the converter</a>.</p>
               <span class="returns">returns Image</span>
             </article>
@@ -950,6 +953,7 @@ try {
             <tr><td><strong>JPEG</strong></td><td>EXIF and RGB ICC</td><td>EXIF and RGB ICC</td></tr>
             <tr><td><strong>PNG</strong></td><td>EXIF and compatible ICC</td><td>EXIF and compatible ICC</td></tr>
             <tr><td><strong>WebP</strong></td><td>EXIF and RGB ICC</td><td>EXIF and RGB ICC</td></tr>
+            <tr><td><strong>AVIF and JPEG XL stills</strong></td><td>EXIF and compatible ICC</td><td>EXIF and compatible ICC</td></tr>
             <tr><td><strong>HEIF / HEIC (experimental)</strong></td><td>EXIF and RGB ICC</td><td>Not implemented</td></tr>
             <tr><td><strong>TIFF</strong></td><td>Compatible ICC only</td><td>Compatible ICC only</td></tr>
             <tr><td><strong>Other formats</strong></td><td>Not implemented</td><td>Not implemented</td></tr>

@@ -764,7 +764,7 @@ console.log(await readXmp(sink.toUint8Array()))`,
     name: 'readXmp',
     signature: 'readXmp(data: Uint8Array, options?: AbortOptions): Promise<string | undefined>',
     summary:
-      'Read a standard XMP packet from a single JPEG, still PNG or still WebP with purejsimage/photo-metadata.',
+      'Read a standard XMP packet from a JPEG, still PNG, still WebP or still AVIF with purejsimage/photo-metadata.',
     parameters: [
       {
         name: 'data',
@@ -784,13 +784,13 @@ console.log(packet === undefined ? 'No XMP' : 'XMP present')`,
     pitfall:
       'Multiple packets and extended JPEG XMP are unsupported. Compressed PNG text needs DecompressionStream.',
     memory:
-      'The input file stays in memory. The packet must fit one JPEG APP1 segment. Compressed PNG text input is capped at 128 KiB.',
-    related: ['write-photo-metadata', 'keep-photo-credits'],
+      'The input file stays in memory. The packet limit is 65,504 bytes. Compressed PNG text input is capped at 128 KiB.',
+    related: ['write-photo-metadata', 'keep-photo-credits', 'keep-xmp'],
   },
 ]
 
 export const optionNotes: Readonly<Record<string, string>> = {
-  open: 'For GIF, APNG, WebP and supported HEIC sequences, use `{ animated: true, frameRange: { start: 2, count: 4 }, delayMs: 100 }` to edit frames 2 through 5. Indices start at zero. Omit `count` to continue to the end. Omit `delayMs` to preserve timing, or pass an integer from 0 to 655350 or an array with one integer per selected frame. GIF rounds to 10 ms. An explicit range or delay counts a still PNG or HEIC as one frame. Source limits include skipped frames. For HEIC, register `experimentalHeicCodec` from `purejsimage/codecs/experimental/heic`. Use `frame: 0` for the first visible frame, which may differ from the cover photo. Use `resolutionLevel: 1` for a linked thumbnail of a photo or a linked thumbnail track with `frame` or `animated: true`. Hidden references and expanded playback count toward `maxFrames` and `maxAnimationPixels`. A dependent frame can also hit the pixel limit during a seek. Compatible 8-bit filters, text and overlays run per frame. Use a still for warps, LUTs, pixel format conversion and metadata preservation.',
+  open: 'For GIF, APNG, WebP, AVIF and supported HEIC sequences, use `{ animated: true, frameRange: { start: 2, count: 4 }, delayMs: 100 }` to edit frames 2 through 5. Indices start at zero. Omit `count` to continue to the end. Omit `delayMs` to preserve timing, or pass an integer from 0 to 655350 or an array with one integer per selected frame. GIF rounds to 10 ms. An explicit range or delay counts a still PNG or HEIC as one frame. Source limits include skipped frames. For HEIC, register `experimentalHeicCodec` from `purejsimage/codecs/experimental/heic`. Use `frame: 0` for the first visible frame, which may differ from the cover photo. Use `resolutionLevel: 1` for a linked thumbnail of a photo or a linked thumbnail track with `frame` or `animated: true`. Hidden references and expanded playback count toward `maxFrames` and `maxAnimationPixels`. A dependent frame can also hit the pixel limit during a seek. Compatible 8-bit filters, text and overlays run per frame. Use a still for warps, LUTs, pixel format conversion and metadata preservation.',
   resize:
     'Additional kernels are `cubic` (also `bicubic`), `mitchell` and `lanczos2`. Lanczos3 remains the default. For cover or fill, `withoutEnlargement: true` keeps the requested output box. Use `withoutEnlargement: "clamp"` to cap each dimension at the source size. Contain can still pad the image. Use `withoutReduction: true` to avoid shrinking content. Cover can crop it. The browser worker accepts these settings.',
   'smart-crop':
@@ -800,7 +800,7 @@ export const optionNotes: Readonly<Record<string, string>> = {
   text: 'Use `loadBitmapFont` from purejsimage/text for a text BMFont descriptor and decoded pages. Use `fontStack([primary, fallback])` to try up to 16 loaded fonts per code point. The first font sets the baseline and line spacing. Set letterSpacing in pixels. For gradient text, omit color and pass a gradient from purejsimage/drawing. Stroke uses width and color. Shadow uses dx, dy and color.',
   'rasterize-svg':
     'Pass one of `width`, `height` or `scale` to choose the output size. Supply `fontStack([primary, fallback])` from purejsimage/text as `font` for labels. Use local styles and references, symbols, gradients, dashed strokes, clips, masks and group opacity. Filters support blur, offset and drop shadow. Scripts and external resources remain unsupported. Group effects, masks and filters can use up to 64 MiB of extra RGBA layers combined. They also count toward `maxDecodedBytes`.',
-  avif: "Use `image.avif({ lossless: 'rgb' })` to preserve exact 8-bit RGB and alpha, including colors under transparent pixels. This mode stores 4:4:4 color. Omit `quality`, `effort`, `alpha` and `background`. Color and alpha use 64-row bands with four preceding rows. The encoder checks the padded image size and keeps the compressed data until it writes the file.",
+  avif: "Use `image.avif({ lossless: 'rgb' })` to preserve RGB and alpha at the chosen bit depth, including colors under transparent pixels. This mode stores 4:4:4 color. Omit `quality`, `effort`, `alpha` and `background`. Color and alpha use 64-row bands with four preceding rows. The encoder checks the padded image size and keeps the compressed data until it writes the file.",
   'to-buffer':
     'Use `const { data, info } = await image.toBuffer({ resolveWithObject: true })` for encoded bytes, width, height, channels, format, MIME type and size in bytes. This reads the encoded header. Calling toBuffer without options still returns only the bytes.',
   'to-file':

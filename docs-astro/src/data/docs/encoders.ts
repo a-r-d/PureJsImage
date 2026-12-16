@@ -283,8 +283,39 @@ await photo.resize({ width: 175 })
     name: 'avif',
     signature: 'avif(options?: AvifEncodeOptions): Image',
     summary:
-      'Encode an 8-bit AVIF still image. By default, color photos use YUV 4:2:0. Transparent pixels get a separate alpha image unless you specify a solid background.',
+      'Encode an AVIF still, grid or animation. Color photos default to 8-bit YUV 4:2:0. Transparent pixels get separate alpha unless you specify a solid background.',
     parameters: [
+      {
+        name: 'options.bitDepth',
+        type: '8 | 10 | 12',
+        default: '8',
+        description: 'Scale 8-bit or 16-bit samples to this precision before encoding.',
+      },
+      {
+        name: 'options.chromaSubsampling',
+        type: "'420' | '444'",
+        description:
+          'Choose 444 for full color resolution in lossy stills. Odd-sized color grids require 444.',
+      },
+      {
+        name: 'options.tileSize',
+        type: 'number',
+        description:
+          'Write a still as a grid. Choose a multiple of 64 from 64 to 2048, such as 512.',
+      },
+      {
+        name: 'options.keyFrameInterval',
+        type: 'number',
+        default: '1',
+        description:
+          'Animation frames are independent by default. Set 2 to 65535 to predict intervening frames from a reference frame.',
+      },
+      {
+        name: 'options.loop',
+        type: 'number',
+        default: 'source play count',
+        description: 'Total animation plays from 1 to 65535. Use 0 to repeat forever.',
+      },
       {
         name: 'options.quality',
         type: 'number',
@@ -304,7 +335,7 @@ await photo.resize({ width: 175 })
         type: "boolean | 'rgb'",
         default: 'false',
         description:
-          'Use `true` to preserve the converted 4:2:0 planes and alpha. Use `rgb` to preserve the original 8-bit RGB and alpha samples.',
+          'Use `true` to preserve the converted 4:2:0 planes and alpha. Use `rgb` to preserve RGB and alpha at the chosen bit depth.',
       },
       {
         name: 'options.alpha',
@@ -318,7 +349,7 @@ await photo.resize({ width: 175 })
         type: 'Background',
         default: 'keep alpha',
         description:
-          'Flatten transparent pixels onto a solid `#RRGGBB` color such as `#ffffff`. For `#RRGGBBAA` the encoder uses only the RGB part. Omit this option to preserve transparency. The string `transparent` is rejected here.',
+          'Flatten onto an opaque background such as `#ffffff` or `#ffffffff`. Translucent backgrounds are rejected. Omit this option to preserve transparency.',
       },
     ],
     returns:
@@ -336,7 +367,7 @@ await photo.resize({ width: 96, height: 64, fit: 'cover' })
     pitfall:
       'Converting RGB to 4:2:0 reduces color resolution before compression. Even `lossless: true` can change RGB values. For exact 8-bit RGB pixels, use the `rgb` mode.',
     memory:
-      'The encoder accepts one tile up to 4,096 pixels wide and 9,437,184 pixels after rounding each dimension up to a multiple of 64. Resize larger inputs first. Lossy encoding reuses a 64-row band. The `lossless: true` mode stores full YUV planes. Exact alpha adds a full plane for nonopaque pixels. The encoder retains compressed data until it writes the container.',
+      'Use a grid for large stills. Lossless 4:2:0 encoding uses up to 72 luma rows. Exact alpha uses up to 68 padded rows. The encoder retains compressed data until it writes the container. Predicting animation frames keeps a reference picture per track.',
     related: ['resize', 'metadata', 'png', 'webp'],
     source: 'src/image-core.ts',
     runtime: 'Node.js',
@@ -382,6 +413,12 @@ await photo.resize({ width: 96, height: 64, fit: 'cover' })
         default: 'true',
         description:
           'Write the JPEG XL container. Set to `false` for a bare codestream when the image and metadata allow it.',
+      },
+      {
+        name: 'options.gainMap',
+        type: 'boolean',
+        description:
+          'Keep a compatible JPEG XL gain map by default. Use true to require a map or false to strip it. A bare codestream cannot carry a map.',
       },
       {
         name: 'options.codestreamLevel',
@@ -537,7 +574,7 @@ const upload = await encodeToSize(photo.jpeg({ quality: 90 }), {
 await writeFile('upload.jpg', upload.data)
 console.log(upload.width, upload.height, upload.quality, upload.bytes)`,
     expected:
-      'With the sample in 0.24.0, the first size exceeds the limit. The console prints `640 395 90 89868`. That means `upload.jpg` is 640 × 395 at quality 90 and uses 89,868 bytes.',
+      'With the sample in 0.25.0, the first size exceeds the limit. The console prints `640 395 90 87677`. That means `upload.jpg` is 640 × 395 at quality 90 and uses 87,677 bytes.',
     pitfall:
       'File size can rise or fall between adjacent quality settings. A limited search can miss a better fit. Allow enough attempts for the smaller width, or lower the minimum quality.',
     memory:

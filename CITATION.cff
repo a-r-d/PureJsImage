@@ -7,8 +7,8 @@ authors:
     given-names: "Aaron"
     website: "https://www.ard.ninja"
 abstract: "Portable image codecs and low-memory raster processing in strict TypeScript for Node.js and modern browsers."
-version: "0.24.0"
-date-released: "2026-12-15"
+version: "0.25.0"
+date-released: "2026-12-16"
 doi: "10.5281/zenodo.22087667"
 identifiers:
   - type: other
@@ -33,5 +33,5 @@ keywords:
   - "GeoTIFF"
 license: MIT
 repository-code: "https://github.com/a-r-d/PureJsImage"
-repository-artifact: "https://www.npmjs.com/package/purejsimage/v/0.24.0"
+repository-artifact: "https://www.npmjs.com/package/purejsimage/v/0.25.0"
 url: "https://purejsimage.com/"

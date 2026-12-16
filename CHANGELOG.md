@@ -4,8 +4,18 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-16
+
 ### Added
 
+- Read, embed and render HDR gain maps with `readJpegXlGainMap()`,
+  `embedJpegXlGainMap()` and `renderJpegXlGainMap()` from `purejsimage/jpegxl`.
+  JPEG XL output keeps compatible still-image maps through crops, resizes,
+  quarter turns, flips and automatic orientation. Set `gainMap: false` to
+  remove a map or `gainMap: true` to require one.
+- Pass `threads` to `Image.open()` to use workers for eligible large JPEG XL
+  stills in Node and browsers. Encoding supports effort 1. More workers use
+  more memory. The default stays single-threaded.
 - Inspect JPEG XL animation timing, embedded preview dimensions and extra
   channels with [`inspectJpegXl()`](docs/jpeg-xl.md#check-the-header-before-decoding).
   The packed frame size estimate now accounts for wide integers and Float32 output.
@@ -58,7 +68,7 @@ All notable changes to PureJsImage are documented in this file.
   `purejsimage/photo-metadata`. Use `keepXmp()` to copy one UTF-8 packet
   unchanged to AVIF or JPEG XL from still AVIF, JPEG XL or explicitly
   enabled HEIF input. This can include private data. The limit is 16 MiB.
-- Add [Jimp WebP, Express, Uppy and Node-RED integrations](docs/integrations.md).
+- Add [Jimp WebP, Express, Uppy, Node-RED, webpack, Vite and Astro integrations](docs/integrations.md).
   Each integration installs separately. The core `purejsimage` package still
   has zero runtime dependencies.
 
@@ -128,6 +138,11 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Performance
 
+- Speed up JPEG entropy decoding, metadata reads, reconstruction and
+  resizing. JPEG graphics and opaque PNGs can produce smaller files.
+  The encoded bytes can change even when decoded pixels stay the same.
+- Reduce work in transparent PNG resizing and in JPEG XL Modular and
+  VarDCT processing.
 - Eligible 8-bit AVIF stills now apply deblocking, CDEF and restoration in
   rows, including matching alpha. The decoder reuses released output bands.
   Filtered 10-bit and 12-bit frames still retain native YUV planes.
@@ -2696,4 +2711,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.22.0]: https://github.com/a-r-d/PureJsImage/compare/v0.21.0...v0.22.0
 [0.23.0]: https://github.com/a-r-d/PureJsImage/compare/v0.22.0...v0.23.0
 [0.24.0]: https://github.com/a-r-d/PureJsImage/compare/v0.23.0...v0.24.0
-[Unreleased]: https://github.com/a-r-d/PureJsImage/compare/v0.24.0...HEAD
+[0.25.0]: https://github.com/a-r-d/PureJsImage/compare/v0.24.0...v0.25.0
+[Unreleased]: https://github.com/a-r-d/PureJsImage/compare/v0.25.0...HEAD
