@@ -26,7 +26,7 @@ export interface CodecCapability {
   readonly supportFile: string
   readonly packageFormat?: string
   readonly readmeSummary?: string
-  readonly readmeAvailabilityOnly?: boolean
+  readonly readmeAvailabilityLabel?: string
   readonly wasmSummary?: string
   readonly read: CapabilityLevel
   readonly write: CapabilityLevel
@@ -178,6 +178,7 @@ const codecCapability = (value: unknown): CodecCapability => {
   const id = requiredString(value, 'id')
   const packageFormat = optionalString(value, 'packageFormat')
   const readmeSummary = optionalString(value, 'readmeSummary')
+  const readmeAvailabilityLabel = optionalString(value, 'readmeAvailabilityLabel')
   const wasmSummary = optionalString(value, 'wasmSummary')
   return {
     experimental: optionalBoolean(value, 'experimental'),
@@ -186,7 +187,7 @@ const codecCapability = (value: unknown): CodecCapability => {
     supportFile: requiredString(value, 'supportFile'),
     ...(packageFormat ? { packageFormat } : {}),
     ...(readmeSummary ? { readmeSummary } : {}),
-    ...(optionalBoolean(value, 'readmeAvailabilityOnly') && { readmeAvailabilityOnly: true }),
+    ...(readmeAvailabilityLabel && { readmeAvailabilityLabel }),
     ...(wasmSummary ? { wasmSummary } : {}),
     read: capabilityLevel(value.read, id, 'read'),
     write: capabilityLevel(value.write, id, 'write'),

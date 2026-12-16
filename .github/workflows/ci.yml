@@ -149,8 +149,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Install Chrome for Uppy and the Node-RED editor
-        run: npx --no-install playwright install --with-deps chrome
+      - name: Check Google Chrome for Uppy and the Node-RED editor
+        run: node scripts/ci-chrome.ts
       - run: npm run integrations:check
 
   codeql:
@@ -346,6 +346,10 @@ jobs:
       cancel-in-progress: true
     name: Browser ${{ matrix.browser }} / ${{ matrix.suite }} / ${{ matrix.shard }}
     runs-on: ubuntu-latest
+    # Use the Ubuntu 26.04 image. WebKit on 24.04 produced inconsistent canvas
+    # pixels when reloading the OME-Zarr feature tour.
+    # Keep sandboxed Google Chrome on the host. Update the digest with @playwright/test.
+    container: ${{ matrix.browser != 'chromium' && 'mcr.microsoft.com/playwright:v1.64.1-resolute@sha256:f76885029244e5a384243a930ff283cef67d90653978ee27a77dd4cff8882fb4' || '' }}
     # Keep the long original-photo searches isolated from other browser workers.
     timeout-minutes: 50
     strategy:
@@ -369,8 +373,9 @@ jobs:
         run: npm ci --workspaces=false
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      - name: Install the selected browsers
-        run: npx --no-install playwright install --with-deps ${{ matrix.browser == 'all' && 'chrome firefox webkit' || matrix.browser == 'chromium' && 'chrome' || matrix.browser }}
+      - name: Check Google Chrome
+        if: matrix.browser == 'chromium'
+        run: node scripts/ci-chrome.ts
 
       - name: Build package for executable public examples
         if: matrix.suite != 'photos'
@@ -406,6 +411,12 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
 
+      # Actions mounts /github/home under a different UID from the container
+      # process. Firefox checks that its home belongs to the launching user.
+      - name: Create a Firefox home owned by the test user
+        if: matrix.browser == 'firefox'
+        run: echo "HOME=$(mktemp -d)" >> "$GITHUB_ENV"
+
       - name: Run browser tests
         if: matrix.suite != 'changed'
         env:
@@ -414,14 +425,15 @@ jobs:
           PWTEST_SHARD_WEIGHTS: ${{ matrix.suite == 'pipeline' && matrix.total == 2 && '1:2' || '' }}
         run: npm run browser:test -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.total }}
 
-      - name: Run changed specs across their configured browsers
+      - name: Run changed specs in the selected browser
         if: matrix.suite == 'changed'
+        shell: bash
         env:
           SPEC_FILES: ${{ needs.changes.outputs.specs }}
         run: |
           read -ra files <<< "$SPEC_FILES"
           printf '%s\n' "${files[@]}" > "$RUNNER_TEMP/specs.txt"
-          npm run browser:test:full -- --test-list "$RUNNER_TEMP/specs.txt" --workers=1
+          npm run browser:test:full -- --project=${{ matrix.browser }} --test-list "$RUNNER_TEMP/specs.txt" --workers=1
 
       - name: Upload browser failure traces
         if: failure()

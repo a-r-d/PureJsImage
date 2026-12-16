@@ -373,6 +373,13 @@ describe('package contract', () => {
     }
   })
 
+  it('pins the Firefox and WebKit image to the Playwright version used by the tests', () => {
+    const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
+    const version = packageJson.devDependencies['@playwright/test']
+    expect(ci).toContain(`mcr.microsoft.com/playwright:v${version}-resolute@sha256:`)
+    expect(ci).not.toContain('chrome firefox webkit')
+  })
+
   it('uses the pinned LTS for primary checks and keeps older Node runtimes in CI', () => {
     const version = readFileSync('.nvmrc', 'utf8').trim()
     const ci = readFileSync('.github/workflows/ci.yml', 'utf8')

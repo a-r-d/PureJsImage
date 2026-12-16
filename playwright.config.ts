@@ -1,11 +1,11 @@
 import { defineConfig, devices } from '@playwright/test'
-import { browserFiles } from './scripts/browser-files.ts'
+import { browserFiles, chromiumOnly } from './scripts/browser-files.ts'
 
 const port = Number(process.env.PUREJSIMAGE_BROWSER_PORT ?? '4173')
 const suite = process.env.PUREJSIMAGE_BROWSER_SUITE
 const fullBrowserRun = Boolean(process.env.CI) || process.env.PUREJSIMAGE_BROWSER_FULL === '1'
 const nonChromium = browserFiles(suite ?? (fullBrowserRun ? undefined : 'compatibility'))
-nonChromium.testIgnore.push('**/benchmark.pw.ts', '**/scientific-competitors.pw.ts')
+nonChromium.testIgnore.push(...chromiumOnly)
 
 export default defineConfig({
   testDir: './browser-tests',

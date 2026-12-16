@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { matchesGlob } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { browserFiles } from './browser-files.ts'
+import { browserFiles, chromiumOnly } from './browser-files.ts'
 import { canReuseChecks, record } from './ci-reuse.ts'
 import { slowShardCount } from './test-schedule.ts'
 
@@ -147,10 +147,13 @@ export const ciPlan = (paths: readonly string[]) => {
     tests.add('tests/docs-reference.test.ts')
   }
   if (paths.includes('README.md')) tests.add('tests/package-metrics.test.ts')
+  const crossBrowser = specs.some((spec) => !chromiumOnly.some((glob) => matchesGlob(spec, glob)))
   return {
     ...selected,
     scope: 'focused',
-    matrix: specs.length ? [{ browser: 'all', suite: 'changed' }] : [],
+    matrix: specs.length
+      ? (crossBrowser ? browsers : ['chromium']).map((browser) => ({ browser, suite: 'changed' }))
+      : [],
     specs: specs.join(' '),
     tests: [...tests].join(' '),
     docs,

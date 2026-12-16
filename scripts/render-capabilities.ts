@@ -52,8 +52,8 @@ const codecTable = (codecs: readonly CodecCapability[]): readonly string[] => [
       ? `[${codec.wasmSummary}](https://purejsimage.com/api/#wasm-acceleration)`
       : 'No'
     const label = (level: CapabilityLevel) =>
-      codec.readmeAvailabilityOnly && (level.status === 'supported' || level.status === 'limited')
-        ? 'YES'
+      codec.readmeAvailabilityLabel && (level.status === 'supported' || level.status === 'limited')
+        ? codec.readmeAvailabilityLabel
         : level.label
     return `| [${codec.name}](${codec.supportFile}) | ${label(codec.read)} | ${label(codec.write)} | ${wasm} | ${codec.readmeSummary} |`
   }),
