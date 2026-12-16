@@ -747,6 +747,8 @@
     "size:check": "npm run build && node scripts/measure-bundle-size.ts --check",
     "test": "vitest run --project fast",
     "test:slow": "vitest run --project slow",
+    "bench:tests": "node scripts/bench-tests.ts",
+    "bench:tests:slow": "node scripts/bench-tests.ts --slow",
     "test:all": "vitest run",
     "test:watch": "vitest",
     "prepack": "npm run build",

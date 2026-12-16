@@ -2,9 +2,9 @@ import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
 
-const bundle = async (name: string) => {
+const bundle = async (path: string) => {
   const output = await build({
-    entryPoints: [`tests/helpers/${name}.ts`],
+    entryPoints: [path],
     bundle: true,
     platform: 'browser',
     format: 'iife',
@@ -16,8 +16,11 @@ const bundle = async (name: string) => {
   return code
 }
 
-const runWorkerTest = async (page: Page, name: string, samples: number[][] = []) => {
-  const [client, entry] = await Promise.all([bundle(name), bundle('image-worker-entry')])
+const runWorkerTest = async (page: Page, path: string, samples: number[][] = []) => {
+  const [client, entry] = await Promise.all([
+    bundle(path),
+    bundle('tests/helpers/image-worker-entry.ts'),
+  ])
   await page.goto('/')
   await page.addScriptTag({ content: client })
   return page.evaluate(
@@ -34,7 +37,7 @@ const runWorkerTest = async (page: Page, name: string, samples: number[][] = [])
 test('image worker ownership, parity, limits, cancellation, recovery and shutdown', async ({
   page,
 }) => {
-  const result = await runWorkerTest(page, 'image-worker')
+  const result = await runWorkerTest(page, 'tests/helpers/image-worker.ts')
   expect(result).toEqual({
     progress: ['opening', 'processing', 'writing'],
     detached: true,
@@ -80,7 +83,7 @@ test('image worker orients before crop and fits JPEG and WebP uploads within byt
       .toBuffer()
     samples.push(Array.from(photo))
   }
-  const result = await runWorkerTest(page, 'worker-upload', samples)
+  const result = await runWorkerTest(page, 'tests/helpers/worker-upload.ts', samples)
   expect(result).toEqual({
     defaultSize: [64, 48],
     uprightSize: [48, 64],

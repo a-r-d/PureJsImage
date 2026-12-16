@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict'
 import { describe, expect, it } from 'vitest'
 import { JpegXlEncoderMemory } from '../src/codecs/jpegxl-encoder-memory.ts'
 import { limitExceeded } from '../src/errors.ts'
@@ -89,10 +90,10 @@ describe('JPEG XL learned lossless prediction', () => {
       limit = 14_000_000
     const bounded = await encodeLearnedLosslessFixture(fixture, 7, limit)
     const unrestricted = await encodeLearnedLosslessFixture(fixture)
-    expect(bounded.encoded).toEqual(unrestricted.encoded)
+    deepStrictEqual(bounded.encoded, unrestricted.encoded)
     expect(bounded.ownedPeak).toBeLessThanOrEqual(limit)
     expect(bounded.ownedLive).toBe(0)
-    expect(fixture.pixels).toEqual(before)
+    deepStrictEqual(fixture.pixels, before)
     await verifyLearnedLosslessSamples(fixture, bounded.encoded)
   }, 30_000)
 

@@ -131,6 +131,29 @@ samples from `Image.fromRaw()`. If the decoder expands samples to fill 8 or
 loses precision, return source samples when `displayWindow` is set. Test a
 narrow window around two adjacent values and check ordinary decoding too.
 
+### Measure test time
+
+Use the same Node version, machine and worker count for both runs. Build first. To compare a
+single file, pass its path to both commands after `--`.
+
+```sh
+npm run build
+time npm run bench:tests -- --output .tmp/before.json
+time npm run bench:tests -- --baseline .tmp/before.json
+npm run bench:tests:slow
+```
+
+The reports in `.tmp/tests-fast.json` and `.tmp/tests-slow.json` include each case and file.
+Summed test time can exceed wall time when workers run together. The runner's CPU and peak
+RSS exclude forked workers. Use the shell's `time` for total user and system CPU time.
+Try `--workers 2 --pool threads` to compare with isolated forks.
+
+CI divides the slow files between two runners, each with three workers. Run one half with
+`npm run test:slow -- --shard=1/2 --maxWorkers=3`. Add slow files to `vitest.config.ts`
+once. Run `npm run bench:tests:slow -- --refresh` to update scheduling estimates after a
+complete run. The same flag on `bench:tests` records fast files taking at least five seconds.
+Review the change to `scripts/test-durations.json`. Timings never decide which tests run.
+
 ### Which checks will my change run?
 
 CI checks the files in your pull request or the whole push to main. A README edit
@@ -149,7 +172,8 @@ in the browsers they support. You can include a guide or example README in the s
 pull request. CI will check the documentation too.
 
 If you edit an example with a known test, CI runs that test even when you leave
-the test file untouched. New examples and changes to shared helpers get full CI.
+the test file untouched. An edit to a single Vitest helper can run its direct test consumers.
+New examples, shared helpers and ambiguous imports get full CI.
 A recipe can add a TypeScript alias for an existing public codec. Other compiler
 settings trigger full CI.
 
@@ -168,9 +192,9 @@ has the same files and both parents match the tested merge. If GitHub cannot ver
 the match, CI repeats the selected checks. Pages always builds from main when a
 change affects the site, including examples embedded in the guides.
 
-The browser test server also loads a scientific comparison harness and pinned fixtures.
-Prepare them from the repository root before running even a single browser test. Install
-only the browser you need. The Chromium project uses Google Chrome.
+The compatibility suite, full runs and focused spec runs need the scientific comparison
+harness and pinned fixtures. The pipeline suite needs the package build. The photos suite
+builds its own bundle. Install only the browser you need. The Chromium project uses Google Chrome.
 
 ```sh
 npm run build

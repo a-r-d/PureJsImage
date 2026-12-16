@@ -43,6 +43,7 @@ jobs:
       wasmFormats: ${{ steps.plan.outputs.wasmFormats }}
       smoke: ${{ steps.plan.outputs.smoke }}
       slow: ${{ steps.plan.outputs.slow }}
+      slowShards: ${{ steps.plan.outputs.slowShards }}
       reused: ${{ steps.plan.outputs.reused }}
     steps:
       - uses: actions/checkout@v7
@@ -264,9 +265,13 @@ jobs:
     needs: changes
     if: needs.changes.outputs.slow == 'true' && needs.changes.outputs.reused != 'true'
     concurrency:
-      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-slow
+      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-slow-${{ matrix.shard }}
       cancel-in-progress: true
-    name: Slow tests Node 26
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.changes.outputs.slowShards) }}
+    name: Slow tests Node 26 / ${{ matrix.shard }}
     runs-on: ubuntu-latest
     # Exhaustive JPEG XL encoder searches that `npm run check` leaves out; see vitest.config.ts.
     timeout-minutes: 30
@@ -287,7 +292,7 @@ jobs:
         run: npm ci --workspaces=false
 
       - name: Run slow test tier
-        run: npm run test:slow
+        run: npm run test:slow -- --shard=${{ matrix.shard }} --maxWorkers=3
 
   benchmark-lane-types:
     needs: changes
@@ -332,9 +337,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.browsers != '[]' && needs.changes.outputs.reused != 'true'
     concurrency:
-      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ matrix.browser }}-${{ matrix.suite }}
+      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ matrix.browser }}-${{ matrix.suite }}-${{ matrix.shard }}
       cancel-in-progress: true
-    name: Browser ${{ matrix.browser }} / ${{ matrix.suite }}
+    name: Browser ${{ matrix.browser }} / ${{ matrix.suite }} / ${{ matrix.shard }}
     runs-on: ubuntu-latest
     # Keep the long original-photo searches isolated from other browser workers.
     timeout-minutes: 50
@@ -363,10 +368,12 @@ jobs:
         run: npx --no-install playwright install --with-deps ${{ matrix.browser == 'all' && 'chrome firefox webkit' || matrix.browser == 'chromium' && 'chrome' || matrix.browser }}
 
       - name: Build package for executable public examples
+        if: matrix.suite != 'photos'
         run: npm run build
 
       # Wikimedia rate-limits shared runners, so keep the checksum-pinned photo in the Actions cache.
       - name: Restore pinned JPEG XL workbench input
+        if: matrix.suite != 'pipeline' && matrix.suite != 'photos'
         id: tundra-cache
         uses: actions/cache/restore@v6
         with:
@@ -374,19 +381,22 @@ jobs:
           key: corpus-tundra-4000x3000-af55711534d744a385a805d7c0ff20c7e32c19f9fb886b468b078af24ddb8ab6
 
       - name: Prepare pinned JPEG XL workbench input
+        if: matrix.suite != 'pipeline' && matrix.suite != 'photos'
         run: npm run fixtures:prepare -- tundra-4000x3000
 
       - name: Save pinned JPEG XL workbench input
-        if: steps.tundra-cache.outputs.cache-hit != 'true'
+        if: matrix.suite != 'pipeline' && matrix.suite != 'photos' && steps.tundra-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: benchmark/corpus/files/tundra-4000x3000.jpg
           key: corpus-tundra-4000x3000-af55711534d744a385a805d7c0ff20c7e32c19f9fb886b468b078af24ddb8ab6
 
       - name: Prepare pinned HDF5 browser fixture
+        if: matrix.suite != 'pipeline' && matrix.suite != 'photos'
         run: npm run fixtures:hdf5:prepare
 
       - name: Install pinned scientific browser competitors
+        if: matrix.suite != 'pipeline' && matrix.suite != 'photos'
         run: npm ci --prefix benchmark/competitors-js --no-fund --no-audit
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
@@ -395,7 +405,9 @@ jobs:
         if: matrix.suite != 'changed'
         env:
           PUREJSIMAGE_BROWSER_SUITE: ${{ matrix.suite }}
-        run: npm run browser:test -- --project=${{ matrix.browser }}
+          # The first 46 of 122 cases took 60% of test time on both browsers in run 49675406419.
+          PWTEST_SHARD_WEIGHTS: ${{ matrix.suite == 'pipeline' && matrix.total == 2 && '1:2' || '' }}
+        run: npm run browser:test -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.total }}
 
       - name: Run changed specs across their configured browsers
         if: matrix.suite == 'changed'
@@ -410,7 +422,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: browser-${{ matrix.browser }}-${{ matrix.suite }}-failure-traces
+          name: browser-${{ matrix.browser }}-${{ matrix.suite }}-${{ matrix.shard }}-failure-traces
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7

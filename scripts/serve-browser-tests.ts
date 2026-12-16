@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import { dirname, extname, relative, resolve } from 'node:path'
 import { build as buildAstro } from 'astro'
 import { build } from 'esbuild'
+import { buildBrowserBundles } from './browser-bundles.ts'
 import { GifWriter } from 'omggif'
 import { PNG } from 'pngjs'
 import { main10PqFixture } from '../benchmark/heif/compatibility/generated-fixtures.ts'
@@ -314,41 +315,25 @@ await copyFile(
   'benchmark/corpus/files/libtiff-rgb-3c-8b.tiff',
   resolve(scientificFixtureDirectory, 'ordinary.tiff'),
 )
-await copyFile(
-  'benchmark/corpus/files/hdf5/h5repack_layout.h5',
-  resolve(scientificFixtureDirectory, 'layout.h5'),
-)
-for (const name of ['nifti', 'nrrd', 'meta', 'mrc', 'tiff']) {
-  for (const extension of ['js', 'wasm.zst']) {
-    await copyFile(
-      `benchmark/competitors-js/node_modules/@itk-wasm/image-io/dist/pipelines/${name}-read-image.${extension}`,
-      resolve(scientificPipelineDirectory, `${name}-read-image.${extension}`),
-    )
+if (process.env.PUREJSIMAGE_BROWSER_SUITE === 'pipeline') {
+  await buildBrowserBundles(outputDirectory, {
+    'jpegxl-pipeline': benchmarkEntries['jpegxl-pipeline'],
+  })
+} else {
+  await copyFile(
+    'benchmark/corpus/files/hdf5/h5repack_layout.h5',
+    resolve(scientificFixtureDirectory, 'layout.h5'),
+  )
+  for (const name of ['nifti', 'nrrd', 'meta', 'mrc', 'tiff']) {
+    for (const extension of ['js', 'wasm.zst']) {
+      await copyFile(
+        `benchmark/competitors-js/node_modules/@itk-wasm/image-io/dist/pipelines/${name}-read-image.${extension}`,
+        resolve(scientificPipelineDirectory, `${name}-read-image.${extension}`),
+      )
+    }
   }
+  await buildBrowserBundles(outputDirectory, benchmarkEntries)
 }
-await build({
-  absWorkingDir: process.cwd(),
-  bundle: true,
-  entryPoints: benchmarkEntries,
-  plugins: [
-    {
-      name: 'browser-package-root',
-      setup(build) {
-        // The repository tsconfig maps this import to Node. Match the public
-        // package's browser condition while exercising examples against source.
-        build.onResolve({ filter: /^purejsimage$/ }, () => ({ path: resolve('src/browser.ts') }))
-      },
-    },
-  ],
-  format: 'esm',
-  legalComments: 'none',
-  logLevel: 'silent',
-  minify: true,
-  outdir: outputDirectory,
-  platform: 'browser',
-  sourcemap: false,
-  target: ['es2022'],
-})
 await build({
   absWorkingDir: process.cwd(),
   alias: geoShowcaseSourceAliases,

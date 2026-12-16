@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict'
 import type { ImageCodec } from '../src/codec.ts'
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
@@ -51,7 +52,7 @@ const encode = async (
     })
     await encoder.finish()
   } finally {
-    expect(pixels).toEqual(original)
+    deepStrictEqual(pixels, original)
     expect('managedLiveBytes' in encoder && encoder.managedLiveBytes).toBe(0)
     expect('managedLiveAllocations' in encoder && encoder.managedLiveAllocations).toBe(0)
   }
@@ -74,7 +75,8 @@ const decode = async (encoded: Uint8Array, width: number, height: number) => {
       for (let y = 0; y < block.height; y++) {
         const start = (block.y + y) * width + block.x
         for (let x = 0; x < block.width; x++) {
-          expect(visited[start + x]).toBe(0)
+          if (visited[start + x] !== 0)
+            throw new Error(`Repeated or out-of-range pixel ${start + x}`)
           visited[start + x] = 1
         }
         pixels.set(
@@ -114,7 +116,7 @@ describe('JPEG XL opaque palette compression', () => {
       'd0bddbfbf37975f0101a448b76a5ff28ea7c06818b7369bf8fb28b212391754f',
     )
     const decoded = await decode(fixture.encoded, fixture.width, fixture.height)
-    expect(decoded).toEqual(fixture.pixels)
+    deepStrictEqual(decoded, fixture.pixels)
   }, 60_000)
 
   it('preserves flat-region colors throughout the image while reducing edge detail', async () => {
@@ -132,7 +134,7 @@ describe('JPEG XL opaque palette compression', () => {
         expect(decoded.subarray(at, at + 4)).toEqual(pixels.subarray(at, at + 4))
         preservedColors++
       }
-      expect(decoded[at + 3]).toBe(255)
+      if (decoded[at + 3] !== 255) throw new Error(`Unexpected alpha at byte ${at + 3}`)
       for (let channel = 0; channel < 4; channel++) {
         const value = decoded[at + channel] ?? 0
         checksum = Math.imul(checksum ^ value, 16777619) >>> 0
@@ -157,7 +159,7 @@ describe('JPEG XL opaque palette compression', () => {
     let maximumError = 0
     for (let at = 0; at < pixels.length; at++) {
       maximumError = Math.max(maximumError, Math.abs((decoded[at] ?? 0) - (pixels[at] ?? 0)))
-      if ((at & 3) === 3) expect(decoded[at]).toBe(255)
+      if ((at & 3) === 3 && decoded[at] !== 255) throw new Error(`Unexpected alpha at byte ${at}`)
     }
     // Independent original-color error is ten; shared reconstruction may differ by one level.
     expect(maximumError).toBeLessThanOrEqual(11)
