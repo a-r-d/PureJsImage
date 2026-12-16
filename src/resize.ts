@@ -1674,6 +1674,57 @@ const horizontalOpaqueRgb: HorizontalKernel = (
   }
 }
 
+const writeRgbaPairs = (
+  pairs: PairedFilters,
+  x: number,
+  stop: number,
+  pixels: DataView,
+  output: Float32Array,
+): number => {
+  const { offsets, starts, weights } = pairs
+  for (; x + 1 < stop; x += 2) {
+    const pair = x >>> 1
+    const first = offsets[pair] ?? 0
+    const last = offsets[pair + 1] ?? 0
+    let pos = (starts[pair] ?? 0) * 4
+    let red0 = 0
+    let green0 = 0
+    let blue0 = 0
+    let alpha0 = 0
+    let red1 = 0
+    let green1 = 0
+    let blue1 = 0
+    let alpha1 = 0
+    for (let tap = first; tap < last; tap += 2, pos += 4) {
+      const pixel = pixels.getUint32(pos, true)
+      const alpha = pixel >>> 24
+      const scale = alphaScales[alpha] ?? 0
+      const red = (pixel & 255) * scale
+      const green = ((pixel >>> 8) & 255) * scale
+      const blue = ((pixel >>> 16) & 255) * scale
+      const weight0 = weights[tap] ?? 0
+      const weight1 = weights[tap + 1] ?? 0
+      red0 += red * weight0
+      green0 += green * weight0
+      blue0 += blue * weight0
+      alpha0 += alpha * weight0
+      red1 += red * weight1
+      green1 += green * weight1
+      blue1 += blue * weight1
+      alpha1 += alpha * weight1
+    }
+    output[x * 4] = red0
+    output[x * 4 + 1] = green0
+    output[x * 4 + 2] = blue0
+    output[x * 4 + 3] = alpha0
+    output[x * 4 + 4] = red1
+    output[x * 4 + 5] = green1
+    output[x * 4 + 6] = blue1
+    output[x * 4 + 7] = alpha1
+  }
+  return x
+}
+
 const horizontalRgba8: HorizontalKernel = (source, outputWidth, axis, row, cache): void => {
   const output = row.data
   const previous = cache?.filtered
@@ -1733,47 +1784,7 @@ const horizontalRgba8: HorizontalKernel = (source, outputWidth, axis, row, cache
       }
     }
     if (cache?.pairs && x % 2 === 0) {
-      const { offsets, starts, weights } = cache.pairs
-      for (; x + 1 < stop; x += 2) {
-        const pair = x >>> 1
-        const first = offsets[pair] ?? 0
-        const last = offsets[pair + 1] ?? 0
-        let pos = (starts[pair] ?? 0) * 4
-        let red0 = 0
-        let green0 = 0
-        let blue0 = 0
-        let alpha0 = 0
-        let red1 = 0
-        let green1 = 0
-        let blue1 = 0
-        let alpha1 = 0
-        for (let tap = first; tap < last; tap += 2, pos += 4) {
-          const pixel = pixels.getUint32(pos, true)
-          const alpha = pixel >>> 24
-          const scale = alphaScales[alpha] ?? 0
-          const red = (pixel & 255) * scale
-          const green = ((pixel >>> 8) & 255) * scale
-          const blue = ((pixel >>> 16) & 255) * scale
-          const weight0 = weights[tap] ?? 0
-          const weight1 = weights[tap + 1] ?? 0
-          red0 += red * weight0
-          green0 += green * weight0
-          blue0 += blue * weight0
-          alpha0 += alpha * weight0
-          red1 += red * weight1
-          green1 += green * weight1
-          blue1 += blue * weight1
-          alpha1 += alpha * weight1
-        }
-        output[x * 4] = red0
-        output[x * 4 + 1] = green0
-        output[x * 4 + 2] = blue0
-        output[x * 4 + 3] = alpha0
-        output[x * 4 + 4] = red1
-        output[x * 4 + 5] = green1
-        output[x * 4 + 6] = blue1
-        output[x * 4 + 7] = alpha1
-      }
+      x = writeRgbaPairs(cache.pairs, x, stop, pixels, output)
     }
     for (; x < stop; x += 1) {
       const first = axis.offsets[x] ?? 0
@@ -1834,6 +1845,19 @@ const fillBackground = (
     output[pixel + 1] = background[1]
     output[pixel + 2] = background[2]
     if (outputChannels === 4) output[pixel + 3] = background[3]
+  }
+}
+
+// Keep the per-channel tap loop outside the async generator so it can
+// optimize independently, even on short images.
+const accumulateVerticalTap = (
+  accumulated: Float32Array,
+  row: FilteredRow,
+  weight: number,
+): void => {
+  const data = row.data
+  for (let index = row.start; index < row.end; index += 1) {
+    accumulated[index] = (accumulated[index] ?? 0) + (data[index] ?? 0) * weight
   }
 }
 
@@ -2087,10 +2111,7 @@ const resizedBlocks = async function* (
               contentStart = Math.min(contentStart, row.start)
               contentEnd = Math.max(contentEnd, row.end)
             }
-            const data = row.data
-            for (let index = row.start; index < row.end; index += 1) {
-              accumulated[index] = (accumulated[index] ?? 0) + (data[index] ?? 0) * weight
-            }
+            accumulateVerticalTap(accumulated, row, weight)
           }
           if (contiguousOpaque) {
             writeOpaqueContent(

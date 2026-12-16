@@ -33,8 +33,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-02: raised from 680,000 to 682,000 bytes, owner approved. HDR Surgery bundles the AVIF
   // codec, whose encoder now writes lossy AVIF (about 44 KB), and the `text()` hook in core.
   // 2026-12-16: owner approved 2,000 more bytes for the shared AV1 prediction and filtering code.
-  // 2026-12-16: owner approved 6,000 more bytes for AV1 motion, hidden frames and grid reads.
-  hdr: { baselineMinifiedBytes: 580_322, maxMinifiedBytes: 690_000 },
+  // 2026-12-16: owner approved 7,000 more bytes for AV1 motion, hidden frames and grid reads.
+  hdr: { baselineMinifiedBytes: 580_322, maxMinifiedBytes: 691_000 },
   // Owner approved campaign ceiling increases on 2026-10-10. Report sizes; they are not promotion gates.
   // 2026-11-20: raised to fit the libjxl-derived effort-7 encoder (about 25.5 KB), owner approved.
   // 2026-11-22: raised by 3,000 bytes for untagged, kept-ICC, float and oriented encoder input
@@ -63,9 +63,10 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // the batched PNG output this entry bundles.
   // 2026-12-11: owner approved the direct raw pixel input and output methods.
   // 2026-12-14: owner approved 1,000 more bytes for bounded to8Bit() in the shared pipeline.
+  // 2026-12-16: owner approved 100 more bytes for the shared resize loops.
   // 2026-12-16: owner approved 1,000 more bytes for AVIF options and animation planning in core.
   // 2026-12-16: owner approved 2,000 more bytes for shared AVIF and JPEG XL XMP preservation.
-  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 689_000 },
+  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 689_100 },
   // The specialized entry includes the same effort-9 searches and the same encoder input handling.
   // 2026-11-23: raised by 1,000 bytes for the GRAY ICC profile on grayscale JPEG input in
   // lossless keepIcc() output and the effort-7 search conditions, owner approved.
