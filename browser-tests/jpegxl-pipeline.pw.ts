@@ -1218,11 +1218,11 @@ for (const [width, height] of [
 }
 
 test('JPEG XL per-channel residual multipliers agree in Node and Chromium', async ({ page }) => {
-  const expected = await verifyLosslessMultipliers(3)
+  const expected = await verifyLosslessMultipliers(5)
   await page.goto('/compatibility.html')
   const actual: unknown = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
-    return (await import(path)).verifyLosslessMultipliers(3)
+    return (await import(path)).verifyLosslessMultipliers(5)
   })
   expect(actual).toEqual(expected)
 })

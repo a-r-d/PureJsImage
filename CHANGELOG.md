@@ -6,6 +6,10 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Lossless JPEG XL can produce smaller 16-bit grayscale, RGB and RGBA files at
+  [efforts 5, 7 and 9](docs/jpeg-xl.md#choosing-an-effort-for-16-bit-lossless-images).
+  The extra search costs encoding time and temporary memory. Efforts 1
+  (the default) and 3 skip it.
 - Add [Jimp WebP, Express, Uppy and Node-RED integrations](docs/integrations.md).
   Each integration installs separately. The core `purejsimage` package still
   has zero runtime dependencies.

@@ -3056,23 +3056,7 @@ const encodeChannelPrefixFrameSections = (
             memory,
           )
           const limit = resolveJpegXlLimits().maxCodestreamBytes - jpegXlPartsByteLength(sections)
-          let raw = await encodeFastChannelGroup(planes, false, limit, memory, checkpoint)
-          const multipliers = format.endsWith('16') ? channelMultipliers(planes) : undefined
-          if (multipliers) {
-            await checkpoint?.()
-            const candidate = tryMultiplierGroup(
-              () => planes,
-              multipliers,
-              { useRct: false },
-              raw.length,
-              false,
-              memory,
-            )
-            if (candidate) {
-              memory?.release(raw)
-              raw = candidate.bytes
-            }
-          }
+          const raw = await encodeFastChannelGroup(planes, false, limit, memory, checkpoint)
           if (planes.values.length < 3) return raw
           applyModularRct(planes.values)
           const rct = await encodeFastChannelGroup(planes, true, limit, memory, checkpoint)
@@ -3183,7 +3167,7 @@ const encodeSingleGroupSection = (
       const raw = rawPlanes()
       // The preparation below may transform the raw planes in place.
       const multipliers =
-        format.endsWith('16') && maximumPaletteColors === 1024 ? channelMultipliers(raw) : undefined
+        maximumPaletteColors === 1024 ? channelMultipliers(raw, format, effort) : undefined
       const prepared = prepareSingleGroupPlanes(
         raw,
         pixels,
@@ -4037,7 +4021,13 @@ interface EncodedModularCandidate {
 // A nonconstant plane on a coarser integer grid can code its prediction
 // errors in grid units. Ordinary full-range data usually reaches gcd 1
 // in the first few samples. A single off-grid value rules out that factor.
-const channelMultipliers = (planes: ModularPlanes): readonly number[] | undefined => {
+const channelMultipliers = (
+  planes: ModularPlanes,
+  format: ModularPixelFormat,
+  effort: JpegXlLosslessEffort,
+): readonly number[] | undefined => {
+  // The extra encode trades speed for size. Skip even the divisor scan at fast efforts.
+  if (effort < 5 || !format.endsWith('16')) return undefined
   const factors: number[] = []
   let useful = false
   for (const plane of planes.values) {
@@ -4544,7 +4534,7 @@ const encodeAdaptiveFrameSections = (
             true,
             splitOverhead,
           )
-          const multipliers = format.endsWith('16') ? channelMultipliers(planes) : undefined
+          const multipliers = channelMultipliers(planes, format, effort)
           if (multipliers) {
             await checkpoint?.()
             const candidate = tryMultiplierGroup(

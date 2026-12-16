@@ -1780,7 +1780,7 @@ Generated from the repository manifests and recorded package metrics (package ve
 | --- | ---: | ---: | ---: |
 | Core API | 27.8 KiB | 10.5 KiB | 9.4 KiB |
 | Common web codecs | 837.7 KiB | 320.3 KiB | 263.4 KiB |
-| All stable codecs | 1634.6 KiB | 585.7 KiB | 470.3 KiB |
+| All stable codecs | 1634.5 KiB | 585.6 KiB | 470.4 KiB |
 | Scientific platform | 228.9 KiB | 73.6 KiB | 62.8 KiB |
 | All scientific readers | 1296.7 KiB | 383.5 KiB | 306.2 KiB |
 | Geo raster platform | 139.0 KiB | 37.8 KiB | 32.2 KiB |
@@ -1799,7 +1799,7 @@ Generated for purejsimage 0.24.0. Use these imports to select an entry point; th
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 27.8 KiB | 10.5 KiB | 9.4 KiB |
 | Core + common web codecs | `purejsimage/codecs/web` | 837.7 KiB | 320.3 KiB | 263.4 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1634.6 KiB | 585.7 KiB | 470.3 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1634.5 KiB | 585.6 KiB | 470.4 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 228.9 KiB | 73.6 KiB | 62.8 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1296.7 KiB | 383.5 KiB | 306.2 KiB |
 
