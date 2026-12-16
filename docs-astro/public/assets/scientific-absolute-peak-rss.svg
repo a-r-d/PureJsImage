@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="682" viewBox="0 0 1900 682">
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="524" viewBox="0 0 1900 524">
     <title>Scientific absolute peak RSS</title>
-    <rect width="1900" height="682" fill="#f8fafc" />
+    <rect width="1900" height="524" fill="#f8fafc" />
     <style>
       text { font-family: Inter, Arial, sans-serif; fill: #172033; }
       .title { font-size: 46px; font-weight: 750; }
@@ -13,25 +13,15 @@
     </style>
     <text x="40" y="64" class="title">Scientific absolute peak RSS</text>
     <text x="40" y="105" class="subtitle">Absolute process peak RSS · lower is better · linear scale</text>
-    <text x="40" y="143" class="source">Scientific JS/WASM competitor profile · 2026-12-13 · linux x64 · Node v24.16.0</text>
+    <text x="40" y="143" class="source">Scientific JS/WASM competitor profile · 2026-12-16 · linux x64 · Node v26.15.0</text>
     <text x="40" y="177" class="source">Only shared workloads with validated output appear here. The full report lists 71 unsupported cases.</text>
     <text x="40" y="230" class="group">Common raster and whole-slide · TIFF selected native window</text>
-<text x="660" y="275" text-anchor="end" class="engine">purejsimage 0.22.0 · pure-javascript</text>
-            <rect x="690" y="259" width="147.90239992529416" height="20" rx="4" fill="#2563eb" />
-            <text x="1860" y="275" text-anchor="end" class="value">107.6 MiB</text>
+<text x="660" y="275" text-anchor="end" class="engine">purejsimage 0.24.0 · pure-javascript</text>
+            <rect x="690" y="259" width="670.4812834224599" height="20" rx="4" fill="#2563eb" />
+            <text x="1860" y="275" text-anchor="end" class="value">98.0 MiB</text>
 <text x="660" y="309" text-anchor="end" class="engine">geotiff 3.0.5 · pure-javascript</text>
-            <rect x="690" y="293" width="147.91313889061826" height="20" rx="4" fill="#c026d3" />
-            <text x="1860" y="309" text-anchor="end" class="value">107.6 MiB</text>
-<text x="40" y="378" class="group">Medical and volume interchange · NIfTI medium full native image (64 MiB)</text>
-<text x="660" y="423" text-anchor="end" class="engine">purejsimage 0.22.0 · pure-javascript</text>
-            <rect x="690" y="407" width="210.5857405216958" height="20" rx="4" fill="#2563eb" />
-            <text x="1860" y="423" text-anchor="end" class="value">153.2 MiB</text>
-<text x="660" y="457" text-anchor="end" class="engine">nifti-reader-js 0.8.0 · pure-javascript</text>
-            <rect x="690" y="441" width="402.0077974226483" height="20" rx="4" fill="#c026d3" />
-            <text x="1860" y="457" text-anchor="end" class="value">292.5 MiB · input copy 64.0 MiB</text>
-<text x="660" y="491" text-anchor="end" class="engine">itk-wasm-image-io 1.6.1 · webassembly</text>
-            <rect x="690" y="475" width="690" height="20" rx="4" fill="#ea580c" />
-            <text x="1860" y="491" text-anchor="end" class="value">502.0 MiB · input copy 64.0 MiB</text>
-    <text x="40" y="610" class="footer">Absolute process RSS includes the runtime, JavaScript heap, native allocations, and WASM memory.</text>
-    <text x="40" y="644" class="source">The chart excludes results with a coefficient of variation of 10% or more. Input copy shows how many bytes the reader had to duplicate.</text>
+            <rect x="690" y="293" width="690" height="20" rx="4" fill="#c026d3" />
+            <text x="1860" y="309" text-anchor="end" class="value">100.8 MiB</text>
+    <text x="40" y="452" class="footer">Absolute process RSS includes the runtime, JavaScript heap, native allocations, and WASM memory.</text>
+    <text x="40" y="486" class="source">The chart excludes results with a coefficient of variation of 10% or more. Input copy shows how many bytes the reader had to duplicate.</text>
   </svg>

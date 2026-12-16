@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-13T23:06:39.839Z",
-  "sourceResultIndex": "benchmark/results/result-index-2026-12-13T23-06-39-584Z.json",
+  "generatedAt": "2026-12-16T07:34:42.175Z",
+  "sourceResultIndex": "benchmark/results/result-index-2026-12-16T07-33-00-307Z.json",
   "results": [
     {
       "commit": "24e715a372caaa71685d8a54ead250a7c51902a0",
@@ -104,92 +104,92 @@
       "sourceValidationStatus": "passed"
     },
     {
-      "commit": "24e715a372caaa71685d8a54ead250a7c51902a0",
-      "date": "2026-12-13T22:32:58.999Z",
+      "commit": "a07016a2f9a1da6736c5fdde3483eea61410c0bb",
+      "date": "2026-12-16T06:54:40.333Z",
       "eligibleForDocumentationHeadlines": true,
       "engineVersions": {
-        "purejsimage-scientific": "0.22.0"
+        "purejsimage-scientific": "0.24.0"
       },
-      "environmentFingerprint": "ade8ea45ccb30eac95b6c5aee5baa851d43bba14889d7c80b8deff952321f388",
+      "environmentFingerprint": "7c115cad950d1b52c0118bca1f3238c37000b3a5c1e6d964e91aa9285862db5a",
       "fixtureManifestHash": "d526df674276e0216019bef76fd97d07ca98827f4f09e71e78b0e7e1ecc1e205",
       "profile": "scientific-readers-baseline",
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/scientific-readers-baseline-2026-12-13T22-32-58-999Z.json",
-        "benchmark/results/public/scientific-readers-baseline-2026-12-13T22-32-58-999Z.md"
+        "benchmark/results/public/scientific-readers-baseline-2026-12-16T06-54-40-333Z.json",
+        "benchmark/results/public/scientific-readers-baseline-2026-12-16T06-54-40-333Z.md"
       ],
       "sha256": {
-        "json": "079ac95c65b64d91528650da87dbc3d7817e5ad141c7a9f0a97f082327b0baa2",
-        "markdown": "c5de50ed03c4905314aa658ad3f35015b4b02e4b695470bbe0e1056ac18191b1"
+        "json": "e5e11c1cbca3885ea4d3e28a13f8b9e5cb4856187614ef54db31459d8c8351d9",
+        "markdown": "9af8aee3b68c0a78e5433e6df8ae98258d9cf9596629c7897adbf70063478fc5"
       },
       "sourceEligibilityForDocumentationHeadlines": true,
       "sourceResultPaths": [
-        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-13T223258999Z-baseline.json",
-        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-13T223258999Z-baseline.md"
+        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-16T065440333Z-baseline.json",
+        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-16T065440333Z-baseline.md"
       ],
       "sourceValidationStatus": "passed"
     },
     {
-      "commit": "24e715a372caaa71685d8a54ead250a7c51902a0",
-      "date": "2026-12-13T22:35:39.195Z",
+      "commit": "a07016a2f9a1da6736c5fdde3483eea61410c0bb",
+      "date": "2026-12-16T06:56:59.340Z",
       "eligibleForDocumentationHeadlines": true,
       "engineVersions": {
-        "purejsimage-scientific": "0.22.0"
+        "purejsimage-scientific": "0.24.0"
       },
-      "environmentFingerprint": "52c4fe07a4ddbec4b3f11da8029930e3595b27e5cbb833ee55ca85bf904be4ac",
+      "environmentFingerprint": "8bf8502f3a5a29986a88d2c3577499196a755f745ebd52a0c40f3b35fa012991",
       "fixtureManifestHash": "8d86d0b4274b388208714bc3a295caabc015a9763593bab01f5ad05ab3000956",
       "profile": "scientific-readers-scaling",
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/scientific-readers-scaling-2026-12-13T22-35-39-195Z.json",
-        "benchmark/results/public/scientific-readers-scaling-2026-12-13T22-35-39-195Z.md"
+        "benchmark/results/public/scientific-readers-scaling-2026-12-16T06-56-59-340Z.json",
+        "benchmark/results/public/scientific-readers-scaling-2026-12-16T06-56-59-340Z.md"
       ],
       "sha256": {
-        "json": "b8f791bd0f4b15137994414e6d0983bcc5ee8a6ec0b29437b6feb38d1291a2d1",
-        "markdown": "d9d96d7cddf0da9a86da6a55c86251e9cac1bd6b523716ccf03615a94795abfe"
+        "json": "b513936d55b3d0e2d5b711f798f12ee1bca10faeb675c41fdc129911e7e564dd",
+        "markdown": "52872999f6e28451e473cd58e513dd5f95af5e56aa65a50c52fe54c104be778e"
       },
       "sourceEligibilityForDocumentationHeadlines": true,
       "sourceResultPaths": [
-        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-13T223539195Z-scaling.json",
-        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-13T223539195Z-scaling.md"
+        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-16T065659340Z-scaling.json",
+        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-16T065659340Z-scaling.md"
       ],
       "sourceValidationStatus": "passed"
     },
     {
-      "commit": "24e715a372caaa71685d8a54ead250a7c51902a0",
-      "date": "2026-12-13T23:00:20.431Z",
+      "commit": "a07016a2f9a1da6736c5fdde3483eea61410c0bb",
+      "date": "2026-12-16T07:21:19.629Z",
       "eligibleForDocumentationHeadlines": false,
       "engineVersions": {
-        "purejsimage-scientific": "0.22.0"
+        "purejsimage-scientific": "0.24.0"
       },
-      "environmentFingerprint": "ae22cb41b3b732ffe0c283b2fa2b80ae6b93c697b0113b31951ec9d2c9cbed5b",
+      "environmentFingerprint": "8e10fcd9e5570b31a846ea046c01b0645d01088935430a092ba80a75bc634c20",
       "fixtureManifestHash": "ef7314a25033a2f0c7111cc6fab59c9ecfd659a097d166efb996542614b83efa",
       "profile": "scientific-readers-range",
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/scientific-readers-range-2026-12-13T23-00-20-431Z.json",
-        "benchmark/results/public/scientific-readers-range-2026-12-13T23-00-20-431Z.md"
+        "benchmark/results/public/scientific-readers-range-2026-12-16T07-21-19-629Z.json",
+        "benchmark/results/public/scientific-readers-range-2026-12-16T07-21-19-629Z.md"
       ],
       "sha256": {
-        "json": "c5b9deee5f666e23aa3e4453d952da8d1c15509c3172bde006c89bbdb7321a8c",
-        "markdown": "f42ed3edebd3376d85c589489727fc54644a2f4ece331d395fab63e6feea81c6"
+        "json": "9b66b7d2e238d019dd11d7b51654b2df02c3fbc4c5601656ebe80220223799df",
+        "markdown": "ca216b5a078bf7bf105e75429545bec858dea3912c4095acac1e88d87952fbb6"
       },
       "sourceEligibilityForDocumentationHeadlines": true,
       "sourceResultPaths": [
-        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-13T230020431Z-range.json",
-        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-13T230020431Z-range.md"
+        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-16T072119629Z-range.json",
+        "benchmark/scientific-readers/results/artifacts/scientific-readers/2026-12-16T072119629Z-range.md"
       ],
       "sourceValidationStatus": "passed"
     },
     {
-      "commit": "24e715a372caaa71685d8a54ead250a7c51902a0",
-      "date": "2026-12-13T22:37:26.963Z",
+      "commit": "a07016a2f9a1da6736c5fdde3483eea61410c0bb",
+      "date": "2026-12-16T07:31:59.409Z",
       "eligibleForDocumentationHeadlines": false,
       "engineVersions": {
-        "purejsimage": "0.22.0",
+        "purejsimage": "0.24.0",
         "geotiff": "3.0.5",
         "tiff": "7.1.3",
         "utif2": "4.1.0",
@@ -200,23 +200,23 @@
         "h5wasm": "0.10.3",
         "itk-wasm-image-io": "1.6.1"
       },
-      "environmentFingerprint": "4ecc251a6893a537a8ddc0ae76a1502e5bea57412453124dcdf198894d3f69aa",
+      "environmentFingerprint": "542f01d7de404b40880f789c136a3487eaa948bd201e961856f92c0591ad4e40",
       "fixtureManifestHash": "20b7918792556a5c58413901b63fabce111dff5d78babdee8c888a5d2b932285",
       "profile": "scientific-competitors-baseline",
       "publicationValidationStatus": "passed",
       "validationStatus": "passed",
       "resultPaths": [
-        "benchmark/results/public/scientific-competitors-baseline-2026-12-13T22-37-26-963Z.json",
-        "benchmark/results/public/scientific-competitors-baseline-2026-12-13T22-37-26-963Z.md"
+        "benchmark/results/public/scientific-competitors-baseline-2026-12-16T07-31-59-409Z.json",
+        "benchmark/results/public/scientific-competitors-baseline-2026-12-16T07-31-59-409Z.md"
       ],
       "sha256": {
-        "json": "7df377262074d50cc519aefd0d5d173255114cacef850d8ead2ca50b795ce723",
-        "markdown": "2ab5d72f88c78d38b70f62f1490f8b568ef6dd741bc151d5ac9a524c1b60e7b5"
+        "json": "1b69fe97a4f79a86f65241fe54c8569e88b599f1c8ef81469b56303f475ced3c",
+        "markdown": "87e89abcc1145162d9f171187a2dfc16d53be2faef6ec290225878f2fd90428e"
       },
       "sourceEligibilityForDocumentationHeadlines": false,
       "sourceResultPaths": [
-        "benchmark/scientific-readers/results/artifacts/scientific-competitors/competitors-node-2026-12-13T22-37-26-985Z.json",
-        "benchmark/scientific-readers/results/artifacts/scientific-competitors/competitors-node-2026-12-13T22-37-26-985Z.md"
+        "benchmark/scientific-readers/results/artifacts/scientific-competitors/competitors-node-2026-12-16T07-31-59-458Z.json",
+        "benchmark/scientific-readers/results/artifacts/scientific-competitors/competitors-node-2026-12-16T07-31-59-458Z.md"
       ],
       "sourceValidationStatus": "passed"
     }

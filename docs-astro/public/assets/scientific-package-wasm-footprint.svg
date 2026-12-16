@@ -11,11 +11,11 @@
     </style>
     <text x="40" y="64" class="title">Scientific package and WASM footprint</text>
     <text x="40" y="105" class="subtitle">gzip JavaScript plus raw external WASM · logarithmic scale · smaller is better</text>
-    <text x="40" y="143" class="source">2026-12-13 · linux x64 · Node v24.16.0 · 71 unsupported workload rows</text>
+    <text x="40" y="143" class="source">2026-12-16 · linux x64 · Node v26.15.0 · 71 unsupported workload rows</text>
     <text x="40" y="177" class="source">Embedded WASM remains counted in JavaScript. Installed footprint is labeled separately and is not the bar length.</text>
-    <text x="570" y="237" text-anchor="end" class="engine">purejsimage 0.22.0 · pure-javascript</text>
-        <rect x="600" y="220" width="387.68744048691156" height="24" rx="4" fill="#2563eb" />
-        <text x="1860" y="238" text-anchor="end" class="value">127.9 KiB gzip JS + 0.0 KiB external WASM · installed 11.0 MiB</text>
+    <text x="570" y="237" text-anchor="end" class="engine">purejsimage 0.24.0 · pure-javascript</text>
+        <rect x="600" y="220" width="388.86652611554723" height="24" rx="4" fill="#2563eb" />
+        <text x="1860" y="238" text-anchor="end" class="value">129.9 KiB gzip JS + 0.0 KiB external WASM · installed 11.8 MiB</text>
 <text x="570" y="291" text-anchor="end" class="engine">geotiff 3.0.5 · pure-javascript</text>
         <rect x="600" y="274" width="374.07580212771677" height="24" rx="4" fill="#c026d3" />
         <text x="1860" y="292" text-anchor="end" class="value">107.4 KiB gzip JS + 0.0 KiB external WASM · installed 8.6 MiB</text>

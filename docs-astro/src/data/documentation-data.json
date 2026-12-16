@@ -135,7 +135,7 @@
       "minifiedBytes": 142299
     },
     "installedPackage": {
-      "bytes": 12364893,
+      "bytes": 12372392,
       "productionPackageCount": 1
     },
     "packageVersion": "0.24.0",
@@ -297,21 +297,21 @@
   },
   "scientific": {
     "baseline": {
-      "createdAt": "2026-12-13T22:32:58.999Z",
+      "createdAt": "2026-12-16T06:54:40.333Z",
       "engine": {
         "id": "purejsimage-scientific",
-        "version": "0.22.0"
+        "version": "0.24.0"
       },
       "environment": {
         "architecture": "x64",
-        "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
-        "fingerprint": "817c09f48b465cbd359f7b3b4288bd41de0bd27dd84594fcbedf077edca46a9b",
-        "node": "v24.16.0",
-        "os": "Linux 7.0.0-44-generic",
-        "v8": "13.6.233.17-node.49"
+        "cpu": "AMD EPYC 9V74 80-Core Processor",
+        "fingerprint": "b157d8d461c552f98bc504c4c8cab56d1222c4bf735972f483b3693bb52a6c10",
+        "node": "v26.15.0",
+        "os": "Linux 6.18.64",
+        "v8": "14.6.202.34-node.58"
       },
-      "reportJson": "benchmark/results/public/scientific-readers-baseline-2026-12-13T22-32-58-999Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-readers-baseline-2026-12-13T22-32-58-999Z.md",
+      "reportJson": "benchmark/results/public/scientific-readers-baseline-2026-12-16T06-54-40-333Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-readers-baseline-2026-12-16T06-54-40-333Z.md",
       "statusCounts": {
         "supported": 48
       },
@@ -323,22 +323,22 @@
       "Scientific first-block latency": {
         "src": "assets/scientific-first-block-latency.svg",
         "width": 1900,
-        "height": 682
+        "height": 524
       },
       "Scientific selected-operation time": {
         "src": "assets/scientific-selected-operation.svg",
         "width": 1900,
-        "height": 682
+        "height": 524
       },
       "Scientific absolute peak RSS": {
         "src": "assets/scientific-absolute-peak-rss.svg",
         "width": 1900,
-        "height": 682
+        "height": 524
       },
       "Scientific source I/O": {
         "src": "assets/scientific-source-io.svg",
         "width": 1900,
-        "height": 682
+        "height": 524
       },
       "Scientific package and WASM footprint": {
         "src": "assets/scientific-package-wasm-footprint.svg",
@@ -347,12 +347,12 @@
       }
     },
     "competitors": {
-      "createdAt": "2026-12-13T22:37:26.963Z",
+      "createdAt": "2026-12-16T07:31:59.409Z",
       "engineVersions": [
         {
           "id": "purejsimage",
           "implementationClass": "pure-javascript",
-          "packageVersion": "0.22.0"
+          "packageVersion": "0.24.0"
         },
         {
           "id": "geotiff",
@@ -402,31 +402,73 @@
       ],
       "environment": {
         "architecture": "x64",
-        "node": "v24.16.0",
+        "node": "v26.15.0",
         "platform": "linux"
       },
       "noisyRows": [
         {
-          "cvPercent": 13.732011943590768,
+          "cvPercent": 13.290711595736393,
           "engineId": "purejsimage",
+          "metric": "first usable data",
+          "workloadId": "nifti-full"
+        },
+        {
+          "cvPercent": 12.013674886381695,
+          "engineId": "purejsimage",
+          "metric": "selected operation",
+          "workloadId": "npy-c-full"
+        },
+        {
+          "cvPercent": 34.9911179535416,
+          "engineId": "npyjs",
+          "metric": "first usable data",
+          "workloadId": "npy-c-full"
+        },
+        {
+          "cvPercent": 28.014760159659062,
+          "engineId": "npyjs",
+          "metric": "selected operation",
+          "workloadId": "npy-c-full"
+        },
+        {
+          "cvPercent": 23.119598218122896,
+          "engineId": "itk-wasm-image-io",
+          "metric": "first usable data",
+          "workloadId": "nifti-full"
+        },
+        {
+          "cvPercent": 20.100877317209573,
+          "engineId": "itk-wasm-image-io",
+          "metric": "selected operation",
+          "workloadId": "nifti-full"
+        },
+        {
+          "cvPercent": 21.40554131002117,
+          "engineId": "itk-wasm-image-io",
           "metric": "first usable data",
           "workloadId": "nrrd-full"
         },
         {
-          "cvPercent": 20.278065593904376,
-          "engineId": "purejsimage",
+          "cvPercent": 20.836623803332465,
+          "engineId": "itk-wasm-image-io",
+          "metric": "selected operation",
+          "workloadId": "nrrd-full"
+        },
+        {
+          "cvPercent": 23.445005079626508,
+          "engineId": "itk-wasm-image-io",
           "metric": "first usable data",
           "workloadId": "mrc-full"
         },
         {
-          "cvPercent": 17.560396970501653,
-          "engineId": "purejsimage",
-          "metric": "first usable data",
-          "workloadId": "npy-c-full"
+          "cvPercent": 21.73613172619186,
+          "engineId": "itk-wasm-image-io",
+          "metric": "selected operation",
+          "workloadId": "mrc-full"
         }
       ],
-      "reportJson": "benchmark/results/public/scientific-competitors-baseline-2026-12-13T22-37-26-963Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-competitors-baseline-2026-12-13T22-37-26-963Z.md",
+      "reportJson": "benchmark/results/public/scientific-competitors-baseline-2026-12-16T07-31-59-409Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-competitors-baseline-2026-12-16T07-31-59-409Z.md",
       "statusCounts": {
         "supported": 19,
         "unsupported": 71
@@ -434,17 +476,17 @@
     },
     "crossEnvironmentDisclaimer": "Ordinary and scientific reports use separately fingerprinted harnesses. No cross-section speed or memory ratio is claimed.",
     "range": {
-      "reportJson": "benchmark/results/public/scientific-readers-range-2026-12-13T23-00-20-431Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-readers-range-2026-12-13T23-00-20-431Z.md",
+      "reportJson": "benchmark/results/public/scientific-readers-range-2026-12-16T07-21-19-629Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-readers-range-2026-12-16T07-21-19-629Z.md",
       "statusCounts": {
         "supported": 116
       }
     },
     "scaling": {
-      "chartEligibleWorkloadCount": 8,
-      "createdAt": "2026-12-13T22:35:39.195Z",
-      "reportJson": "benchmark/results/public/scientific-readers-scaling-2026-12-13T22-35-39-195Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-readers-scaling-2026-12-13T22-35-39-195Z.md",
+      "chartEligibleWorkloadCount": 0,
+      "createdAt": "2026-12-16T06:56:59.340Z",
+      "reportJson": "benchmark/results/public/scientific-readers-scaling-2026-12-16T06-56-59-340Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-readers-scaling-2026-12-16T06-56-59-340Z.md",
       "workloadCount": 13
     }
   },

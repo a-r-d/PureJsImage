@@ -720,6 +720,22 @@ The [public results index](results/public/index.md) links the latest reports for
 The August 8 artifacts are retained as historical measurements from before
 PureJsImage changed its default resize kernel from bilinear to Lanczos 3.
 
+### December 16, 2026 measurements
+
+The [image workflow report](results/image-workflows-2026-12-16.md) covers the
+available inputs with Jimp 2.3.1 and ImageScript 4.4.1. Eight downloads were
+unavailable, including both JPEG startup inputs. The public image charts
+still use the complete December 13 runs. The [AVIF study](results/avif-imagescript-2026-12-16.md)
+separately measures import time, first decode and compression at matched sizes.
+
+The [scientific snapshots](results/public/index.md) cover 48 baseline checks,
+13 scaling workloads and 116 range cases. All passed. No scaling workload met
+the 10% timing variation limit. The first direct comparison had no stable
+shared workload for the charts. Repeating all 90 cases with
+`taskset -c 2 npm run bench:scientific:competitors:baseline` produced a stable
+TIFF window comparison. Both runs are listed in the
+[result index](results/result-index-2026-12-16T07-33-00-307Z.md).
+
 ### December 13, 2026 measurements
 
 The [web codec run][dec13-web] used the same host, fixtures and settings as

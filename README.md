@@ -1741,7 +1741,7 @@ HDF5-backed NetCDF4, irregular coordinate lookup, and curvilinear grids are repo
 
 **GIF benchmarks (2026-12-13):** 37 passing cases and 5 unsupported cases across 7 animated and still GIF workflows, compared with Sharp, ImageScript, and Jimp. [GIF charts](https://purejsimage.com/performance/#gif-benchmarks).
 
-**Scientific readers (2026-12-13):** 48 correctness and startup checks passed across 36 readers in that snapshot. Separate tests of medium and large datasets checked 13 representative workloads; 8 had a coefficient of variation below 10%; the rest are marked noisy in the report. Results include time to first data, operation time, peak memory, requests and bytes read, extra data fetched, startup time and output checks.
+**Scientific readers (2026-12-16):** 48 correctness and startup checks passed across 36 readers in that snapshot. Separate tests of medium and large datasets checked 13 representative workloads; 0 had a coefficient of variation below 10%; the rest are marked noisy in the report. Results include time to first data, operation time, peak memory, requests and bytes read, extra data fetched, startup time and output checks.
 
 > Ordinary and scientific reports use separately fingerprinted harnesses. No cross-section speed or memory ratio is claimed.
 
@@ -1806,7 +1806,7 @@ Generated for purejsimage 0.24.0. Use these imports to select an entry point; th
 | Core + scientific platform | `purejsimage/scientific` | 232.8 KiB | 75.1 KiB | 64.0 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1298.9 KiB | 384.4 KiB | 306.7 KiB |
 
-The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1025.2 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
+The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1032.5 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
 [Complete size and footprint tables →](https://purejsimage.com/performance/#package-footprint) · [Machine-readable package metrics](benchmark/generated/package-metrics.json)
 <!-- package-metrics:bundle:end -->

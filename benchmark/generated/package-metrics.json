@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.24.0",
-    "unpackedPackageBytes": 12364893,
+    "unpackedPackageBytes": 12372392,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -2284,19 +2284,19 @@
       "sourceEntry": "src/accelerator-entries/jpeg-decoder-simd.wasm"
     },
     {
-      "brotliBytes": 5429,
-      "gzipBytes": 6688,
+      "brotliBytes": 6631,
+      "gzipBytes": 8058,
       "id": "jpeg-encoder",
       "name": "JPEG encoder WASM",
-      "rawBytes": 38034,
+      "rawBytes": 42013,
       "sourceEntry": "src/accelerator-entries/jpeg-encoder.wasm"
     },
     {
-      "brotliBytes": 7844,
-      "gzipBytes": 9643,
+      "brotliBytes": 8936,
+      "gzipBytes": 10946,
       "id": "jpeg-encoder-simd",
       "name": "JPEG encoder SIMD WASM",
-      "rawBytes": 49412,
+      "rawBytes": 52932,
       "sourceEntry": "src/accelerator-entries/jpeg-encoder-simd.wasm"
     },
     {
