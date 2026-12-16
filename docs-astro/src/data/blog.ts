@@ -5,6 +5,13 @@ export const blogDescription =
 
 export const blogPosts = [
   {
+    href: '/blog/animated-logo/',
+    topic: 'Animation',
+    title: 'I used PureJsImage to animate its own logo',
+    description:
+      'I asked Codex to make me an animated GIF, WebP and PNG. PureJsImage did the whole thing, including rasterizing the SVG. Guess which file was smallest?',
+  },
+  {
     href: '/blog/faster-javascript-image-codecs/',
     topic: 'Compression research',
     title: 'How we use math and research papers to speed up JavaScript image codecs',

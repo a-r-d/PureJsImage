@@ -229,6 +229,33 @@ test('walks through an overlapping copy on a phone without JavaScript', async ({
   }
 })
 
+test('lets readers inspect the logo frames and pause the article animations', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/blog/animated-logo/')
+  const images = page.locator('article .moving:visible')
+  await expect(images).toHaveCount(5)
+  await expect(page.locator('#formats a[download]')).toHaveCount(3)
+  const pause = page.getByRole('checkbox', { name: 'Pause article animations' })
+  await pause.check()
+  await expect(images).toHaveCount(0)
+  await expect(page.locator('article .still:visible')).toHaveCount(5)
+  const slider = page.getByRole('slider', { name: 'Drag to change the frame' })
+  const preview = page.locator('#frame-preview')
+  const flat = await preview.getAttribute('src')
+  await slider.press('Home')
+  await expect(page.getByText('Frame 1 of 64')).toBeVisible()
+  const start = await preview.getAttribute('src')
+  expect(start).not.toBe(flat)
+  await slider.press('End')
+  await expect(page.getByText('Frame 64 of 64')).toBeVisible()
+  await expect(preview).toHaveAttribute('src', start ?? '')
+  await expect(preview).toHaveJSProperty('naturalWidth', 128)
+  await pause.uncheck()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(images).toHaveCount(0)
+  await expect(slider).toBeVisible()
+})
+
 test('new guides and posts keep code and tables inside small screens', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   for (const path of [

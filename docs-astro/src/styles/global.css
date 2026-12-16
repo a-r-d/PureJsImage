@@ -217,6 +217,7 @@ pre {
 }
 
 .brand-mark {
+  display: block;
   flex: none;
   border-radius: 22%;
   box-shadow: var(--shadow-sm);

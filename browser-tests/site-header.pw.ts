@@ -28,6 +28,7 @@ const boxInsideViewport = async (page: Page, selector: string, width: number) =>
 }
 
 test('links the homepage to downloadable brand assets in both themes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/homepage.html')
   await expect(page.locator('.home-hero .field')).toBeVisible()
@@ -36,7 +37,31 @@ test('links the homepage to downloadable brand assets in both themes', async ({ 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Brand assets')
   await noHorizontalOverflow(page)
   const downloads = page.locator('main a[download]')
-  await expect(downloads).toHaveCount(36)
+  await expect(downloads).toHaveCount(48)
+  const animated = page.getByRole('region', { name: 'Animated icons' })
+  const paths = await animated
+    .locator('a[download]')
+    .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
+  for (const name of ['brand-mark', 'height-field']) {
+    for (const size of [128, 512]) {
+      for (const ext of ['gif', 'webp', 'png']) {
+        expect(paths).toContain(`/assets/brand/animated/purejsimage-${name}-${size}.${ext}`)
+      }
+    }
+  }
+  const pause = animated.getByRole('checkbox', { name: 'Pause previews' })
+  const previews = animated.locator('.preview')
+  await expect(previews).toHaveCount(2)
+  for (const preview of await previews.all())
+    await expect(preview).toHaveCSS('background-image', /\.gif/u)
+  await pause.check()
+  for (const preview of await previews.all())
+    await expect(preview).toHaveCSS('background-image', 'none')
+  await pause.uncheck()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(pause).toBeHidden()
+  for (const preview of await previews.all())
+    await expect(preview).toHaveCSS('background-image', 'none')
   for (const href of await downloads.evaluateAll((links) =>
     links.map((link) => link.getAttribute('href')),
   )) {
@@ -44,7 +69,12 @@ test('links the homepage to downloadable brand assets in both themes', async ({ 
     const response = await page.request.get(href)
     expect(response.ok(), href).toBe(true)
     if (href.endsWith('.zip')) {
-      expect((await response.body()).subarray(0, 4)).toEqual(Buffer.from([80, 75, 3, 4]))
+      const zip = await response.body()
+      expect(zip.subarray(0, 4)).toEqual(Buffer.from([80, 75, 3, 4]))
+      for (const path of paths) {
+        if (!path) throw new Error('Missing animation URL')
+        expect(zip.includes(path.replace('/assets/brand/', '')), path).toBe(true)
+      }
     }
   }
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -57,6 +87,26 @@ test('links the homepage to downloadable brand assets in both themes', async ({ 
     await logo.scrollIntoViewIfNeeded()
     await expect(logo).toHaveJSProperty('naturalWidth', 1024)
   }
+})
+
+test('respects reduced motion for both homepage brand animations', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/homepage.html')
+  const mark = page.locator('.site-header .brand-mark')
+  const field = page.locator('.home-hero .field')
+  await expect(field.locator('use')).toBeVisible()
+  await expect(field).toHaveCSS('background-image', 'none')
+  await expect(mark).toHaveJSProperty(
+    'currentSrc',
+    new URL('/assets/readme/brand-mark.svg', page.url()).href,
+  )
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(field.locator('use')).toBeHidden()
+  await expect(field).toHaveCSS('background-image', /purejsimage-height-field-512\.png/u)
+  const animated = new URL('/assets/brand/animated/purejsimage-brand-mark-128.gif', page.url())
+  await expect(mark).toHaveJSProperty('currentSrc', animated.href)
+  await expect(mark).toHaveJSProperty('naturalWidth', 128)
 })
 
 test('keeps a one-line desktop header with the grouped navigation', async ({ page }) => {
