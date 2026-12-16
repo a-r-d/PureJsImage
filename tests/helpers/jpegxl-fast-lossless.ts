@@ -11,6 +11,7 @@ export const roundTripFastLossless = async (
   format: FastFormat,
   input: Uint8Array,
   maxWorkingBytes?: number,
+  effort: 1 | 3 | 5 | 7 | 9 = 1,
 ) => {
   const channels = format.startsWith('gray') ? 1 : format.startsWith('rgba') ? 4 : 3
   const sampleBytes = format.endsWith('16') ? 2 : 1
@@ -32,7 +33,7 @@ export const roundTripFastLossless = async (
     },
     options: {
       mode: 'lossless',
-      effort: 1,
+      effort,
       ...(maxWorkingBytes === undefined ? {} : { maxWorkingBytes }),
     },
   })
@@ -150,4 +151,22 @@ export const verifyFastLosslessChannels = async (depth: 8 | 16) => {
     alphaResults.push({ alpha, ...result })
   }
   return { depth, reference, alphaResults }
+}
+
+// Mix an odd divisor, a power of two and a full-range channel. The last
+// group also has one off-grid red sample, which must survive unchanged.
+export const verifyLosslessMultipliers = async (effort: 1 | 3) => {
+  const width = 1153,
+    height = 16
+  const data = new Uint8Array(width * height * 6)
+  const view = new DataView(data.buffer)
+  let state = 97
+  for (let i = 0; i < data.length; i += 6) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    view.setUint16(i, (state >>> 24) * 257)
+    view.setUint16(i + 2, (state >>> 8) & 0xfff0)
+    view.setUint16(i + 4, state & 0xffff)
+  }
+  view.setUint16(data.length - 6, 1)
+  return roundTripFastLossless(width, height, 'rgb16', data, undefined, effort)
 }

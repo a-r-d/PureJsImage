@@ -25,6 +25,7 @@ import {
   verifyLazyJpegXl,
   verifyLearnedPalette,
   verifyLevelTenJpegXl,
+  verifyLosslessMultipliers,
   verifyLosslessPaletteRgba,
   verifyM7EffortOneGroups,
   verifyM7EffortSevenAlpha,
@@ -1215,3 +1216,13 @@ for (const [width, height] of [
     expect(actual).toEqual(expected)
   })
 }
+
+test('JPEG XL per-channel residual multipliers agree in Node and Chromium', async ({ page }) => {
+  const expected = await verifyLosslessMultipliers(3)
+  await page.goto('/compatibility.html')
+  const actual: unknown = await page.evaluate(async () => {
+    const path = '/jpegxl-pipeline.js'
+    return (await import(path)).verifyLosslessMultipliers(3)
+  })
+  expect(actual).toEqual(expected)
+})

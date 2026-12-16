@@ -2940,7 +2940,7 @@ const inversePalette = (
   return restored
 }
 
-const smoothSqueezeTendency = (previous: number, average: number, next: number): number => {
+export const smoothSqueezeTendency = (previous: number, average: number, next: number): number => {
   let difference = 0
   if (previous >= average && average >= next) {
     difference = Math.trunc((4 * previous - 3 * next - average + 6) / 12)

@@ -115,9 +115,9 @@
       "minifiedBytes": 1327858
     },
     "allStableCodecs": {
-      "brotliBytes": 481622,
-      "gzipBytes": 599532,
-      "minifiedBytes": 1673518
+      "brotliBytes": 481577,
+      "gzipBytes": 599725,
+      "minifiedBytes": 1673843
     },
     "commonWebCodecs": {
       "brotliBytes": 269767,
@@ -135,7 +135,7 @@
       "minifiedBytes": 142299
     },
     "installedPackage": {
-      "bytes": 12038014,
+      "bytes": 12039831,
       "productionPackageCount": 1
     },
     "packageVersion": "0.24.0",
