@@ -1,0 +1,20 @@
+browser-tests/jpegxl-pipeline.pw.ts
+  s_4946c2c8048f27::t_0e4fb1b5fdf4ab 371-373
+  s_4946c2c8048f27::t_744ef399760a97 363-370,374,384
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2684fd3d1137e5df1a0e04774584f974810727ee",
+  "prompts": {},
+  "sessions": {
+    "s_4946c2c8048f27": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2807e-c814-7732-9c89-78c02a49a180",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
