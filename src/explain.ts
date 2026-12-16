@@ -21,6 +21,7 @@ import { decodeColorOptions } from './pipeline-color.ts'
 import { pixelBytesPerPixel } from './pixel.ts'
 import {
   describePrecisionExecution,
+  encoderPixelFormatsFor,
   negotiateEncoderOptions,
   type PrecisionExecutionPlanDescription,
 } from './precision-plan.ts'
@@ -125,7 +126,7 @@ const explainImageInSession = async (
     requireExplicitConversion: context.codec.format === 'jpegxl',
     decoderExecution: decoder.execution,
     encoderFormat: output.format,
-    encoderPixelFormats: outputCodec.encoderPixelFormats,
+    encoderPixelFormats: encoderPixelFormatsFor(outputCodec, output.options),
     encoderAcceptsColorSemantics: outputCodec.acceptsColorSemantics,
     sourceOrientation,
   })

@@ -18,6 +18,8 @@ import {
   applyAv1Cdef,
   applyAv1LoopFilter,
   applyAv1LoopRestoration,
+  av1HasLoopFilter,
+  createAv1RestorationBandFilter,
 } from '../src/codecs/av1-post-filter.ts'
 import { av1InverseQuantizationMatrix } from '../src/codecs/av1-qmatrix.ts'
 import { inverseTransform } from '../src/codecs/av1-transform.ts'
@@ -366,6 +368,28 @@ describe('AV1 post-reconstruction filters', () => {
 
     expect(baseFiltered[0].data).not.toEqual(source)
     expect(segmentFiltered[0].data).toEqual(source)
+
+    // Frame-level bypass wins even with a positive segment or reference delta.
+    const zeroBase = { ...header, loopFilterLevels: [0, 0, 0, 0] }
+    expect(av1HasLoopFilter(zeroBase)).toBe(false)
+    segmentOneData[1] = 20
+    expect(av1HasLoopFilter(zeroBase)).toBe(false)
+    const bypass = planes()
+    applyAv1LoopFilter(
+      bypass,
+      {
+        ...zeroBase,
+        loopFilterDeltaEnabled: true,
+        loopFilterRefDeltas: [1, 0, 0, 0, -1, 0, -1, -1],
+      },
+      state,
+    )
+    expect(bypass[0].data).toEqual(source)
+    // A nonzero horizontal level permits the segment delta to activate
+    // filtering at the vertical edge even though its base level is zero.
+    const deltaOnly = planes()
+    applyAv1LoopFilter(deltaOnly, { ...header, loopFilterLevels: [0, 1, 0, 0] }, state)
+    expect(deltaOnly[0].data).toEqual(baseFiltered[0].data)
   })
 
   it('filters all four chroma outputs across horizontal and vertical edges', async () => {
@@ -393,7 +417,7 @@ describe('AV1 post-reconstruction filters', () => {
         ...header,
         frameWidth: size,
         frameHeight: size,
-        loopFilterLevels: [0, 0, 20, 20],
+        loopFilterLevels: [1, 0, 20, 20],
         loopFilterSharpness: 0,
         loopFilterDeltaEnabled: false,
       },
@@ -572,6 +596,30 @@ describe('AV1 post-reconstruction filters', () => {
       [50 * 50, 50, 50],
     ])
     expect(output.every((plane) => plane.data.every((sample) => sample <= 1_023))).toBe(true)
+  })
+
+  it('restores bright 12-bit pixels identically in narrow bands and a tall stripe', async () => {
+    const { header: source } = await decodeFixture('post-filter-wiener-sgr-66x70.avif')
+    const width = 67
+    const height = 32
+    const header = restorationHeader(source, width, height, 256, 2)
+    const state: Av1PostFilterState = {
+      ...createPostFilterState(width, height, 256, 2),
+      bitDepth: 12,
+    }
+    const original = createFilterPlanes(width, height)
+    for (const plane of original) {
+      // These bright samples wrap the 32-bit sum of squares several times.
+      for (let i = 0; i < plane.data.length; i++) plane.data[i] = 4095 - ((i * 13 + (i % 3)) % 500)
+    }
+    for (const unit of state.restoration) unit.sgrXqd.set([-96, -32])
+    const tall = createFilterPlanes(width, height)
+    const restore = createAv1RestorationBandFilter(original, original, header, state, height)
+    restore(0, tall, 0, width)
+    const narrow = structuredClone(original)
+    applyAv1LoopRestoration(narrow, narrow, header, state)
+    expect(tall[0].data).not.toEqual(original[0].data)
+    expect(tall).toEqual(narrow)
   })
 
   it('matches the general self-guided filter with extreme weights and partial stripes', async () => {

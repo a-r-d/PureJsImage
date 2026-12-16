@@ -7,6 +7,22 @@ import { createNodeImageLibrary } from '../../src/node-image.ts'
 
 // Golden RGBA hashes from ed3c0d90. Keep input reads and hashing outside the timed section.
 const cases = [
+  // Large filtered images from the pinned corpus, with RGBA from a00b606d.
+  {
+    name: 'filtered4k',
+    file: 'libavif-bounded-filtered-yuv420-3840x2160.avif',
+    sha256: 'fa0ee4c2f74aef92f77ce700eb60f001b6502db9c5d540b43bdddb59fdcc3880',
+  },
+  {
+    name: 'alpha4k',
+    file: 'ms-bbb-alpha-inverted.avif',
+    sha256: 'b341b84d50447573b3ae0e70a8b259beb408c489d95b89b9f7c8afaa170cf0b4',
+  },
+  {
+    name: 'alpha10',
+    file: 'linku-plum-10bpc-alpha-full.avif',
+    sha256: 'e9ea241d0f0b623f4813a15ada72323dd2483ee19f8246fba66b842f596ab940',
+  },
   {
     name: 'grid',
     file: 'sofa_grid1x5_420.avif',
@@ -27,7 +43,7 @@ const [name, mode] = process.argv.slice(2)
 const fixture = cases.find((item) => item.name === name)
 if (!fixture || (mode !== 'cold' && mode !== 'warm') || !globalThis.gc)
   throw new Error(
-    'Run node --expose-gc benchmark/avif/decode-workflows.ts <grid|fox|kodak> <cold|warm>',
+    'Run node --expose-gc benchmark/avif/decode-workflows.ts <grid|fox|kodak|filtered4k|alpha4k|alpha10> <cold|warm>',
   )
 const images = createNodeImageLibrary([avifCodec])
 const input = await readFile(new URL(`../corpus/files/avif/${fixture.file}`, import.meta.url))

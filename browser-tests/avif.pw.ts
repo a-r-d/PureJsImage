@@ -1,5 +1,6 @@
-import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import decodeAvif, { init as initAvif } from '@jsquash/avif/decode.js'
 import { expect, test } from '@playwright/test'
 import sharp from 'sharp'
 import { loadBundles } from './load-bundles.ts'
@@ -15,6 +16,47 @@ test.beforeEach(async ({ page }) => {
     avif: 'src/codec-entries/avif.ts',
     png: 'src/codec-entries/png.ts',
   })
+})
+
+test('writes 10-bit and 12-bit RGB and alpha that jSquash decodes exactly', async ({ page }) => {
+  const wasm = await readFile(
+    new URL('codec/dec/avif_dec.wasm', import.meta.resolve('@jsquash/avif')),
+  )
+  await initAvif({ wasmBinary: Uint8Array.from(wasm).buffer })
+  const width = 7,
+    height = 71
+  const pixels = Uint16Array.from({ length: width * height * 4 }, (_, i) => 1229 * i + 1764)
+  for (const bitDepth of [10, 12] as const) {
+    const bytes = await page.evaluate(
+      async ({ data, width, height, bitDepth }) => {
+        const images = library.createImageLibrary([avif.avifCodec])
+        const image = images.fromRaw(Uint16Array.from(data), { width, height, format: 'rgba16' })
+        return [...(await image.avif({ bitDepth, lossless: 'rgb' }).toUint8Array())]
+      },
+      { data: [...pixels], width, height, bitDepth },
+    )
+    const result = await decodeAvif(Uint8Array.from(bytes).buffer, { bitDepth })
+    const max = (1 << bitDepth) - 1
+    expect(result?.data).toEqual(pixels.map((sample) => Math.round((sample * max) / 65535)))
+  }
+})
+
+test('selects repeated AV1 frames through a range and an independent seek', async ({ page }) => {
+  const input = await readFile('test-fixtures/avif/show-existing.avif')
+  const result = await page.evaluate(
+    async (bytes) => {
+      const images = library.createImageLibrary([avif.avifCodec, png.pngCodec])
+      const file = Uint8Array.from(bytes)
+      const range = await images.open(file, { animated: true, frameRange: { start: 2, count: 2 } })
+      const apng = await range.png().toUint8Array()
+      const seek = await (await images.open(file, { frame: 3 })).toRaw()
+      const second = await (await images.open(apng, { frame: 1 })).toRaw()
+      return [[...seek.data], [...second.data]]
+    },
+    [...input],
+  )
+  const gray = Array.from({ length: 32 * 32 * 4 }, (_, i) => (i % 4 === 3 ? 255 : 96))
+  expect(result).toEqual([gray, gray])
 })
 
 test('transcodes independent AVIF samples to animated PNG', async ({ page }) => {

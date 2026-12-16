@@ -66,6 +66,10 @@ const hasCdefStrength = (header: Av1FrameHeader): boolean =>
   header.cdefUvPrimaryStrengths.some(Boolean) ||
   header.cdefUvSecondaryStrengths.some(Boolean)
 
+// AV1 §7.4 gates the whole loop filter on the two luma levels before deltas.
+const hasDeblockBase = (header: Av1FrameHeader): boolean =>
+  Boolean(header.loopFilterLevels[0] || header.loopFilterLevels[1])
+
 // Rebase the reference reader at a 64-row CDEF index boundary. It needs only
 // the two original rows before the failed band. Restore the successful prefix
 // after the reference finishes. All backups together cover at most 64 luma rows.
@@ -298,6 +302,7 @@ const finishDeblock = (
 
 const deblockLevels = (header: Av1FrameHeader, index: number): Uint8Array => {
   const result = new Uint8Array(8)
+  if (!hasDeblockBase(header)) return result
   for (let segment = 0; segment < 8; segment++) {
     const delta = header.segmentation.featureEnabled[segment]?.[index + 1]
       ? (header.segmentation.featureData[segment]?.[index + 1] ?? 0)
@@ -392,25 +397,6 @@ const applyDeblockBands = (
   return true
 }
 
-// Each internal restoration stripe crosses four rows of the padded plane.
-// Copy each group contiguously before CDEF starts writing into that plane.
-const deblockedBoundaries = (
-  plane: Av1FilterPlane,
-  shift: number,
-  frameHeight: number,
-): Av1FilterPlane => {
-  if (!plane.width) return plane
-  const stripes = Math.floor((frameHeight + 7) / 64)
-  const data = new Uint8Array(stripes * 4 * plane.stride)
-  const rowOffsets = new Int32Array(plane.height).fill(-1)
-  for (let i = 0; i < stripes; i++) {
-    const y = ((56 + i * 64) >> shift) - 2
-    data.set(plane.data.subarray(y * plane.stride, (y + 4) * plane.stride), 4 * i * plane.stride)
-    for (let j = 0; j < 4; j++) rowOffsets[y + j] = 4 * i + j
-  }
-  return { ...plane, data, rowOffsets }
-}
-
 const earlyFilter =
   (
     scratch: Uint8Array,
@@ -436,11 +422,7 @@ const earlyFilter =
     const hasRestoration = state.restoration.some((plane) => plane.types.some(Boolean))
     const deblocked: EarlyPlanes =
       hasCdef && hasRestoration
-        ? [
-            deblockedBoundaries(planes[0], 0, header.frameHeight),
-            deblockedBoundaries(planes[1], state.chromaShiftY, header.frameHeight),
-            deblockedBoundaries(planes[2], state.chromaShiftY, header.frameHeight),
-          ]
+        ? reference.snapshotRestorationBoundaries(planes, header, state)
         : planes
     if (hasCdef) {
       if (!success) reference.applyAv1Cdef(planes, header, state)
@@ -741,9 +723,7 @@ export const createWasmAvifAcceleratorWithLoader = (
     if (
       width > maxWidth ||
       availableBytes < maximumAvifWasmBytes + width * 3 * 96 + 12 * frame.header.frameHeight ||
-      (!hasCdefStrength(frame.header) &&
-        !frame.header.loopFilterLevels.some(Boolean) &&
-        !frame.header.segmentation.enabled) ||
+      (!hasCdefStrength(frame.header) && !hasDeblockBase(frame.header)) ||
       typeof WebAssembly !== 'object'
     )
       return undefined

@@ -4,6 +4,13 @@ import { Av1CoefficientDecoder } from './av1-coeff.ts'
 import { applyAv1FilmGrain, estimateAv1FilmGrainWorkingBytes } from './av1-film-grain.ts'
 import type { Av1Frame, Av1FrameHeader, Av1Tile } from './av1-frame.ts'
 import {
+  type Av1AnimationContext,
+  Av1InterModes,
+  type Av1MotionField,
+  createAv1MotionField,
+  loadAnimationCdfs,
+} from './av1-inter.ts'
+import {
   colorMapDefaults,
   paletteSizeDefaults,
   paletteUvModeDefaults,
@@ -17,6 +24,8 @@ import {
   applyAv1DeblockAndCdef,
   applyAv1LoopRestoration,
   applyAv1PostFilters,
+  av1HasCdef,
+  av1HasLoopFilter,
   estimateCdefWorkingBytes,
   validateRestorationState,
 } from './av1-post-filter.ts'
@@ -911,13 +920,13 @@ const createRestorationReference = (): RestorationReference => ({
 const countRestorationUnits = (unitSize: number, frameSize: number): number =>
   Math.max(Math.floor((frameSize + (unitSize >> 1)) / unitSize), 1)
 
-const createRestorationPlaneState = (
+const restorationLayout = (
   frame: Av1Frame,
   plane: number,
   chromaShiftX: number,
   chromaShiftY: number,
   storageLumaRows?: number,
-): Av1RestorationPlaneState => {
+) => {
   const shiftX = plane === 0 ? 0 : chromaShiftX
   const shiftY = plane === 0 ? 0 : chromaShiftY
   const unitSize = frame.header.restorationUnitSizes[plane] ?? 256
@@ -942,6 +951,23 @@ const createRestorationPlaneState = (
   if (!Number.isSafeInteger(units)) {
     throw invalidInput('AV1 restoration unit grid is invalid')
   }
+  return { unitSize, rows, columns, units }
+}
+
+const createRestorationPlaneState = (
+  frame: Av1Frame,
+  plane: number,
+  chromaShiftX: number,
+  chromaShiftY: number,
+  storageLumaRows?: number,
+): Av1RestorationPlaneState => {
+  const { unitSize, rows, columns, units } = restorationLayout(
+    frame,
+    plane,
+    chromaShiftX,
+    chromaShiftY,
+    storageLumaRows,
+  )
   return {
     unitSize,
     rows,
@@ -958,7 +984,26 @@ const inverseRecenter = (reference: number, value: number): number => {
   return (value & 1) === 1 ? reference - ((value + 1) >> 1) : reference + (value >> 1)
 }
 
+// Conservative allowance for retained CDF buffers and their typed array views.
+export const av1AnimationContextBytes = 512 * 1024
+
+export interface Av1AnimationReference {
+  readonly header: Av1FrameHeader
+  readonly decoded: Av1DecodedFrame
+  readonly context: Av1AnimationContext
+  readonly motion: Av1MotionField | undefined
+}
+
+interface AnimationState {
+  readonly motion: Av1MotionField | undefined
+  readonly references: readonly (Av1AnimationReference | undefined)[]
+  context: Av1AnimationContext | undefined
+}
+
 export class RestrictedIntraTileDecoder {
+  #inter: Av1InterModes | undefined
+  #references: AnimationState['references'] | undefined
+
   readonly #sequence: Av1SequenceHeader
   readonly #frame: Av1Frame
   readonly #symbols: Av1SymbolDecoder
@@ -1009,7 +1054,7 @@ export class RestrictedIntraTileDecoder {
   readonly #motionCandidateWeights = new Uint16Array(8)
   #motionCandidateCount = 0
   readonly #paletteSizes: readonly [Uint8Array, Uint8Array]
-  readonly #paletteColors: readonly [Uint16Array, Uint16Array, Uint16Array]
+  readonly #paletteColors: readonly [Uint16Array, Uint16Array]
   readonly #transformWidths: readonly [Uint8Array, Uint8Array, Uint8Array]
   readonly #transformHeights: readonly [Uint8Array, Uint8Array, Uint8Array]
   readonly #transformTypes: Uint8Array
@@ -1019,6 +1064,7 @@ export class RestrictedIntraTileDecoder {
   readonly #cdefIndices: Uint16Array
   readonly #clampedPlanes: readonly (Uint8ClampedArray | undefined)[]
   readonly #filterReplay: boolean
+  readonly #superblockMi: number
   readonly #planes: readonly [Plane, Plane, Plane]
   readonly #levelContexts: readonly [Uint8Array, Uint8Array, Uint8Array]
   readonly #dcContexts: readonly [Uint8Array, Uint8Array, Uint8Array]
@@ -1090,6 +1136,7 @@ export class RestrictedIntraTileDecoder {
     sharedRestoration?: Av1PostFilterState['restoration'],
   ) {
     this.#filterReplay = filterReplay
+    this.#superblockMi = sequence.use128x128Superblock ? 32 : 16
     const tile = frame.tiles[tileIndex]
     if (!tile) throw invalidInput('AV1 tile payload is missing')
     this.#tile = tile
@@ -1117,16 +1164,13 @@ export class RestrictedIntraTileDecoder {
       ? 0
       : (tile.miColumnEnd >> this.#chromaShiftX) - this.#chromaContextMiColumnStart
     this.#chromaContextMiRowStart = sequence.monochrome ? 0 : tile.miRowStart >> this.#chromaShiftY
+    // Prediction and entropy need the current and previous superblock rows.
+    // Filter replay shares these maps with a larger, four-row pixel window.
     this.#contextMiRows = Math.min(
       tile.miRowEnd - tile.miRowStart,
-      (planes[0].storageHeight ?? planes[0].height) >> 2,
+      filterReplay ? (planes[0].storageHeight ?? planes[0].height) >> 2 : 2 * this.#superblockMi,
     )
-    this.#chromaContextMiRows = sequence.monochrome
-      ? 0
-      : Math.min(
-          (tile.miRowEnd - tile.miRowStart) >> this.#chromaShiftY,
-          (planes[1].storageHeight ?? planes[1].height) >> 2,
-        )
+    this.#chromaContextMiRows = sequence.monochrome ? 0 : this.#contextMiRows >> this.#chromaShiftY
     this.#planeContextRows = [
       this.#contextMiRows,
       this.#chromaContextMiRows,
@@ -1168,13 +1212,16 @@ export class RestrictedIntraTileDecoder {
     this.#intraFlags = new Uint8Array(lumaContextLength)
     this.#motionX = new Int32Array(frame.header.allowIntrabc ? lumaContextLength : 0)
     this.#motionY = new Int32Array(frame.header.allowIntrabc ? lumaContextLength : 0)
-    const paletteContextLength = frame.header.allowScreenContentTools ? lumaContextLength : 0
+    // Only the immediately adjacent block above or left contributes a palette.
+    // Cache one top entry per column and one left entry per superblock row.
+    const paletteContextLength = frame.header.allowScreenContentTools
+      ? this.#contextMiColumns + this.#superblockMi
+      : 0
     this.#paletteSizes = [
       new Uint8Array(paletteContextLength),
       new Uint8Array(paletteContextLength),
     ]
     this.#paletteColors = [
-      new Uint16Array(paletteContextLength * 8),
       new Uint16Array(paletteContextLength * 8),
       new Uint16Array(paletteContextLength * 8),
     ]
@@ -1190,14 +1237,15 @@ export class RestrictedIntraTileDecoder {
       new Uint8Array(transformContextLength(1)),
       new Uint8Array(transformContextLength(2)),
     ]
-    this.#transformTypes = new Uint8Array(lumaContextLength)
+    this.#transformTypes = new Uint8Array(
+      frame.header.allowIntrabc || frame.header.inter ? lumaContextLength : 0,
+    )
     this.#cdefColumnStart = tile.miColumnStart >> 4
     this.#cdefRowStart = tile.miRowStart >> 4
     this.#cdefColumns = Math.ceil(tile.miColumnEnd / 16) - this.#cdefColumnStart
     const cdefRows = Math.ceil(tile.miRowEnd / 16) - this.#cdefRowStart
     this.#cdefIndices = new Uint16Array(
-      this.#cdefColumns *
-        (filterReplay ? Math.min(cdefRows, Math.ceil(this.#contextMiRows / 16)) : cdefRows),
+      this.#cdefColumns * Math.min(cdefRows, Math.ceil(this.#contextMiRows / 16)),
     )
     this.#planes = planes
     this.#clampedPlanes = planes.map(({ data, storageHeight }) =>
@@ -1211,21 +1259,21 @@ export class RestrictedIntraTileDecoder {
         0,
         this.#chromaShiftX,
         this.#chromaShiftY,
-        filterReplay ? this.#contextMiRows * 4 : undefined,
+        this.#contextMiRows * 4,
       ),
       createRestorationPlaneState(
         frame,
         1,
         this.#chromaShiftX,
         this.#chromaShiftY,
-        filterReplay ? this.#contextMiRows * 4 : undefined,
+        this.#contextMiRows * 4,
       ),
       createRestorationPlaneState(
         frame,
         2,
         this.#chromaShiftX,
         this.#chromaShiftY,
-        filterReplay ? this.#contextMiRows * 4 : undefined,
+        this.#contextMiRows * 4,
       ),
     ]
     this.#levelContexts = [
@@ -1266,6 +1314,50 @@ export class RestrictedIntraTileDecoder {
     this.#coefficients = new Av1CoefficientDecoder(this.#symbols, qContext)
   }
 
+  loadAnimationState(state: AnimationState): void {
+    const header = this.#frame.header
+    const inter = header.inter
+    const modes = new Av1InterModes(state.motion)
+    if (inter) {
+      this.#inter = modes
+      this.#references = state.references
+    }
+    const context: Av1AnimationContext = {
+      dense: [
+        ...modes.tables(),
+        ...this.#skipCdfs,
+        ...this.#angleDeltaCdfs,
+        ...this.#transformPartitionCdfs,
+        ...this.#interTransformTypeCdfs.flat(),
+        this.#cflSignCdf,
+        ...this.#cflAlphaCdfs,
+        this.#filterModeCdf,
+        this.#deltaQCdf,
+        this.#restorationWienerCdf,
+        this.#restorationSgrCdf,
+        this.#restorationSwitchableCdf,
+        ...this.#allZero4x4Cdfs,
+        ...this.#allZero8x8Cdfs,
+        ...this.#allZero16x16Cdfs,
+        ...this.#allZero32x32Cdfs,
+        ...this.#allZero64x64Cdfs,
+        ...this.#coefficients.animationCdfs(),
+      ],
+      sparse: [
+        this.#partitionCdfs,
+        this.#uvModeCdfs,
+        this.#transformDepthCdfs,
+        this.#intraTxTypeCdfs,
+      ],
+      filters: this.#filterCdfs,
+    }
+    const source = state.context
+    if (source) loadAnimationCdfs(source, context)
+    if (!header.disableFrameEndUpdateCdf || header.disableCdfUpdate) state.context = context
+    else if (!source)
+      throw unsupportedOperation('AV1 animation requires a saved frame entropy context')
+  }
+
   #lumaContextIndex(row: number, column: number): number {
     return (
       ((row - this.#contextMiRowStart) % this.#contextMiRows) * this.#contextMiColumns +
@@ -1301,89 +1393,42 @@ export class RestrictedIntraTileDecoder {
   }
 
   #clearContextRows(row: number, rows: number): void {
-    if (this.#contextMiRows === this.#tile.miRowEnd - this.#tile.miRowStart) return
-    if (this.#filterReplay) {
-      const start =
-        (((row >> 4) - this.#cdefRowStart) * this.#cdefColumns) % this.#cdefIndices.length
-      this.#cdefIndices.fill(0, start, start + Math.ceil(rows / 16) * this.#cdefColumns)
-    }
-    const lumaArrays = [
-      this.#blockWidths,
-      this.#blockHeights,
-      this.#skips,
-      this.#yModes,
-      this.#intraFlags,
-      this.#segmentIds,
-      this.#motionX,
-      this.#motionY,
-      this.#paletteSizes[0],
-      this.#paletteSizes[1],
-    ] as const
-    for (let localRow = 0; localRow < rows; localRow += 1) {
-      const start = this.#lumaContextIndex(row + localRow, this.#contextMiColumnStart)
-      const end = start + this.#contextMiColumns
-      for (const array of lumaArrays) array.fill(0, start, end)
-      for (const colors of this.#paletteColors) colors.fill(0, start * 8, end * 8)
-    }
-    for (let planeIndex = 0; planeIndex < 3; planeIndex += 1) {
-      const plane = this.#planes[planeIndex]
-      const transformWidths = this.#transformWidths[planeIndex]
-      const transformHeights = this.#transformHeights[planeIndex]
-      const levelContexts = this.#levelContexts[planeIndex]
-      const dcContexts = this.#dcContexts[planeIndex]
-      const reconstructedContexts = this.#reconstructedContexts[planeIndex]
-      if (
-        !plane ||
-        !transformWidths ||
-        !transformHeights ||
-        !levelContexts ||
-        !dcContexts ||
-        !reconstructedContexts
-      ) {
-        continue
-      }
-      const shiftY = planeIndex === 0 ? 0 : this.#chromaShiftY
-      const planeRows = rows >> shiftY
-      const planeRow = row >> shiftY
-      const contextWidth = this.#planeContextColumns[planeIndex] ?? 0
-      const contextColumnStart = this.#planeContextColumnStarts[planeIndex] ?? 0
-      for (let localRow = 0; localRow < planeRows; localRow += 1) {
-        const start = this.#planeContextIndex(planeIndex, planeRow + localRow, contextColumnStart)
-        const end = start + contextWidth
-        transformWidths.fill(0, start, end)
-        transformHeights.fill(0, start, end)
-        levelContexts.fill(0, start, end)
-        dcContexts.fill(0, start, end)
-        reconstructedContexts.fill(0, start, end)
-        // A future superblock can alias a previously decoded row of this ring.
-        // Directional prediction must see those lower-left samples as unavailable.
-        if (this.#filterReplay) {
-          const future = this.#planeContextIndex(
-            planeIndex,
-            planeRow + planeRows + localRow,
-            contextColumnStart,
-          )
-          reconstructedContexts.fill(0, future, future + contextWidth)
-        }
-      }
-    }
+    // At wraparound, a complete superblock row occupies one contiguous
+    // section of each map. The initial pass starts with zeroed storage.
+    if (row - this.#contextMiRowStart < this.#contextMiRows) return
+    const cdefStart =
+      (((row >> 4) - this.#cdefRowStart) * this.#cdefColumns) % this.#cdefIndices.length
+    this.#cdefIndices.fill(0, cdefStart, cdefStart + Math.ceil(rows / 16) * this.#cdefColumns)
+    const start = this.#lumaContextIndex(row, this.#contextMiColumnStart)
+    const end = start + rows * this.#contextMiColumns
+    this.#blockWidths.fill(0, start, end)
+    this.#blockHeights.fill(0, start, end)
+    this.#skips.fill(0, start, end)
+    this.#yModes.fill(0, start, end)
+    this.#intraFlags.fill(0, start, end)
+    this.#segmentIds.fill(0, start, end)
+    this.#motionX.fill(0, start, end)
+    this.#motionY.fill(0, start, end)
+    this.#transformTypes.fill(0, start, end)
+    this.#clearPlaneContexts(0, start, end)
     if (this.#chromaContextMiRows > 0) {
-      const chromaRows = rows >> this.#chromaShiftY
-      const chromaRow = row >> this.#chromaShiftY
-      for (let localRow = 0; localRow < chromaRows; localRow += 1) {
-        const start = this.#chromaContextIndex(
-          chromaRow + localRow,
-          this.#chromaContextMiColumnStart,
-        )
-        this.#uvModes.fill(0, start, start + this.#chromaContextMiColumns)
-      }
+      const chromaStart = this.#chromaContextIndex(
+        row >> this.#chromaShiftY,
+        this.#chromaContextMiColumnStart,
+      )
+      const chromaEnd = chromaStart + (rows >> this.#chromaShiftY) * this.#chromaContextMiColumns
+      this.#uvModes.fill(0, chromaStart, chromaEnd)
+      this.#clearPlaneContexts(1, chromaStart, chromaEnd)
+      this.#clearPlaneContexts(2, chromaStart, chromaEnd)
     }
   }
 
-  decode(): void {
-    for (const _range of this.decodeRows()) {
-      // Full-frame callers retain reconstruction and consume it after entropy decode.
-    }
+  #clearPlaneContexts(plane: 0 | 1 | 2, start: number, end: number): void {
+    this.#transformWidths[plane].fill(0, start, end)
+    this.#transformHeights[plane].fill(0, start, end)
+    this.#levelContexts[plane].fill(0, start, end)
+    this.#dcContexts[plane].fill(0, start, end)
+    this.#reconstructedContexts[plane].fill(0, start, end)
   }
 
   finishTile(): void {
@@ -1411,17 +1456,7 @@ export class RestrictedIntraTileDecoder {
     const superblockMi = superblockPixels >> 2
     let previousY: number | undefined
     for (let row = this.#tile.miRowStart; row < this.#tile.miRowEnd; row += superblockMi) {
-      this.#clearContextRows(row, superblockMi)
-      for (
-        let column = this.#tile.miColumnStart;
-        column < this.#tile.miColumnEnd;
-        column += superblockMi
-      ) {
-        const edgeRoot = intraEdgeRoots.get(superblockPixels)
-        if (!edgeRoot) throw invalidInput('AV1 intra edge root is missing')
-        this.#readRestorationForSuperblock(row, column)
-        this.#decodePartition(row, column, superblockPixels, edgeRoot)
-      }
+      this.decodeSuperblockRow(row, superblockPixels)
       if (previousY !== undefined) {
         yield {
           y: previousY,
@@ -1748,7 +1783,7 @@ export class RestrictedIntraTileDecoder {
     const useIntrabc =
       this.#frame.header.allowIntrabc && this.#symbols.readSymbol(this.#intrabcCdf) === 1
     if (useIntrabc) {
-      this.#decodeIntrabcBlock(row, column, width, height, skip, intraEdgeFlags)
+      this.#decodePredictedBlock(row, column, width, height, skip, intraEdgeFlags)
       return
     }
     const aboveMode =
@@ -1757,20 +1792,43 @@ export class RestrictedIntraTileDecoder {
       column > this.#tile.miColumnStart
         ? (this.#yModes[this.#lumaContextIndex(row, column - 1)] ?? 0)
         : 0
-    const aboveContext = intraModeContexts[aboveMode]
-    const leftContext = intraModeContexts[leftMode]
-    if (aboveContext === undefined || leftContext === undefined) {
-      throw invalidInput('AV1 intra mode context is invalid')
+    let yMode: number
+    if (this.#inter) {
+      const above = row > 0 ? this.#intraFlags[this.#lumaContextIndex(row - 1, column)] : undefined
+      const left =
+        column > 0 ? this.#intraFlags[this.#lumaContextIndex(row, column - 1)] : undefined
+      yMode = this.#inter.read(this.#symbols, above, left, width, height)
+      if (yMode === -1) {
+        if (!this.#references) throw invalidInput('Missing AV1 motion references')
+        const reference = this.#inter.predict(
+          this.#symbols,
+          this.#sequence,
+          this.#frame.header,
+          this.#references,
+          row,
+          column,
+          width,
+          height,
+        )
+        this.#decodePredictedBlock(row, column, width, height, skip, intraEdgeFlags, reference)
+        return
+      }
+    } else {
+      const aboveContext = intraModeContexts[aboveMode]
+      const leftContext = intraModeContexts[leftMode]
+      if (aboveContext === undefined || leftContext === undefined) {
+        throw invalidInput('AV1 intra mode context is invalid')
+      }
+      const yModeKey = aboveContext * 5 + leftContext
+      let yModeCdf = this.#yModeCdfs[yModeKey]
+      if (!yModeCdf) {
+        const defaults = keyframeModeDefaults[aboveContext]?.[leftContext]
+        if (!defaults) throw invalidInput('AV1 keyframe mode CDF is missing')
+        yModeCdf = cdf(defaults)
+        this.#yModeCdfs[yModeKey] = yModeCdf
+      }
+      yMode = this.#symbols.readSymbol(yModeCdf)
     }
-    const yModeKey = aboveContext * 5 + leftContext
-    let yModeCdf = this.#yModeCdfs[yModeKey]
-    if (!yModeCdf) {
-      const defaults = keyframeModeDefaults[aboveContext]?.[leftContext]
-      if (!defaults) throw invalidInput('AV1 keyframe mode CDF is missing')
-      yModeCdf = cdf(defaults)
-      this.#yModeCdfs[yModeKey] = yModeCdf
-    }
-    const yMode = this.#symbols.readSymbol(yModeCdf)
     if (yMode > 12) throw invalidInput(`Invalid AV1 luma intra mode ${yMode}`)
     const yAngleDelta = this.#readAngleDelta(yMode, width, height)
     const yEdgeSmooth = (aboveMode >= 9 && aboveMode <= 11) || (leftMode >= 9 && leftMode <= 11)
@@ -1833,11 +1891,11 @@ export class RestrictedIntraTileDecoder {
       if (yMode === 0) {
         const aboveSize =
           row > this.#tile.miRowStart
-            ? (this.#paletteSizes[0][this.#lumaContextIndex(row - 1, column)] ?? 0)
+            ? (this.#paletteSizes[0][column - this.#contextMiColumnStart] ?? 0)
             : 0
         const leftSize =
           column > this.#tile.miColumnStart
-            ? (this.#paletteSizes[0][this.#lumaContextIndex(row, column - 1)] ?? 0)
+            ? (this.#paletteSizes[0][this.#paletteLeftIndex(row)] ?? 0)
             : 0
         const paletteCdf =
           this.#paletteYModeCdfs[sizeContext]?.[Number(aboveSize > 0) + Number(leftSize > 0)]
@@ -2090,15 +2148,7 @@ export class RestrictedIntraTileDecoder {
         }
       }
     }
-    this.#storePaletteContexts(
-      row,
-      column,
-      blockRows,
-      blockColumns,
-      yPalette,
-      uvPalette,
-      vPaletteColors,
-    )
+    this.#storePaletteContexts(row, column, blockRows, blockColumns, yPalette, uvPalette)
     for (let localRow = 0; localRow < blockRows; localRow += 1) {
       for (let localColumn = 0; localColumn < blockColumns; localColumn += 1) {
         const target = this.#lumaContextIndex(row + localRow, column + localColumn)
@@ -2337,13 +2387,14 @@ export class RestrictedIntraTileDecoder {
       : [0, -(superblockMi * 4) * 8]
   }
 
-  #decodeIntrabcBlock(
+  #decodePredictedBlock(
     row: number,
     column: number,
     width: number,
     height: number,
     skip: number,
     intraEdgeFlags: number,
+    reference?: Av1DecodedFrame,
   ): void {
     const blockColumns = width >> 2
     const blockRows = height >> 2
@@ -2351,26 +2402,29 @@ export class RestrictedIntraTileDecoder {
       !this.#sequence.monochrome &&
       !(this.#chromaShiftY === 1 && height === 4 && (row & 1) === 0) &&
       !(this.#chromaShiftX === 1 && width === 4 && (column & 1) === 0)
-    let [motionX, motionY] = this.#intrabcReferenceMotion(
-      row,
-      column,
-      blockRows,
-      blockColumns,
-      (intraEdgeFlags & EDGE_LUMA_TOP_RIGHT) !== 0,
-    )
-    const joint = this.#symbols.readSymbol(this.#motionVectorJointCdf)
-    if ((joint & 2) !== 0) motionY += this.#readMotionVectorComponent(0)
-    if ((joint & 1) !== 0) motionX += this.#readMotionVectorComponent(1)
-    ;[motionX, motionY] = this.#clipIntrabcMotionVector(
-      row,
-      column,
-      blockRows,
-      blockColumns,
-      hasChroma,
-      motionX,
-      motionY,
-    )
-
+    let motionX = 0,
+      motionY = 0
+    if (!reference) {
+      ;[motionX, motionY] = this.#intrabcReferenceMotion(
+        row,
+        column,
+        blockRows,
+        blockColumns,
+        (intraEdgeFlags & EDGE_LUMA_TOP_RIGHT) !== 0,
+      )
+      const joint = this.#symbols.readSymbol(this.#motionVectorJointCdf)
+      if ((joint & 2) !== 0) motionY += this.#readMotionVectorComponent(0)
+      if ((joint & 1) !== 0) motionX += this.#readMotionVectorComponent(1)
+      ;[motionX, motionY] = this.#clipIntrabcMotionVector(
+        row,
+        column,
+        blockRows,
+        blockColumns,
+        hasChroma,
+        motionX,
+        motionY,
+      )
+    }
     const codedWidth = Math.min(width, (this.#miColumns - column) * 4)
     const codedHeight = Math.min(height, (this.#miRows - row) * 4)
     const lumaTransform =
@@ -2401,7 +2455,27 @@ export class RestrictedIntraTileDecoder {
     )
     const chromaTransform = adjustedChromaTransformShape(chromaWidth, chromaHeight)
 
-    this.#copyIntrabcPredictor(row, column, blockRows, blockColumns, motionX, motionY)
+    if (reference) {
+      for (let i = 0; i < (this.#sequence.monochrome ? 1 : 3); i++) {
+        const plane = this.#planes[i]
+        if (!plane) throw invalidInput('Missing AV1 prediction plane')
+        const x = (column * 4) >> (i ? this.#chromaShiftX : 0)
+        const y = (row * 4) >> (i ? this.#chromaShiftY : 0)
+        const src = i === 0 ? reference.y : i === 1 ? reference.u : reference.v
+        const stride = i === 0 ? reference.yStride : reference.chromaStride
+        const w = i === 0 ? codedWidth : codedChromaWidth
+        const h = i === 0 ? codedHeight : codedChromaHeight
+        const sw = i === 0 ? reference.width : reference.chromaWidth
+        const sh = i === 0 ? reference.height : reference.chromaHeight
+        for (let r = y; r < y + h; r++) {
+          const start = Math.min(sh - 1, r) * stride + x
+          const end = start + Math.min(w, sw - x)
+          plane.data.set(src.subarray(start, end), r * plane.stride + x)
+          if (x + w > sw)
+            plane.data.fill(src[end - 1] ?? 0, r * plane.stride + sw, r * plane.stride + x + w)
+        }
+      }
+    } else this.#copyIntrabcPredictor(row, column, blockRows, blockColumns, motionX, motionY)
     if (skip === 1) {
       this.#storeSkippedPlaneContexts(
         0,
@@ -2449,15 +2523,7 @@ export class RestrictedIntraTileDecoder {
       )
     }
 
-    this.#storePaletteContexts(
-      row,
-      column,
-      blockRows,
-      blockColumns,
-      undefined,
-      undefined,
-      undefined,
-    )
+    this.#storePaletteContexts(row, column, blockRows, blockColumns, undefined, undefined)
     for (let localRow = 0; localRow < blockRows; localRow += 1) {
       for (let localColumn = 0; localColumn < blockColumns; localColumn += 1) {
         if (row + localRow >= this.#miRows || column + localColumn >= this.#miColumns) continue
@@ -2467,8 +2533,10 @@ export class RestrictedIntraTileDecoder {
         this.#skips[target] = skip
         this.#yModes[target] = 0
         this.#intraFlags[target] = 0
-        this.#motionX[target] = motionX
-        this.#motionY[target] = motionY
+        if (!reference) {
+          this.#motionX[target] = motionX
+          this.#motionY[target] = motionY
+        }
         if (skip === 1) {
           this.#transformWidths[0][target] = width
           this.#transformHeights[0][target] = height
@@ -2902,10 +2970,10 @@ export class RestrictedIntraTileDecoder {
       cachedLength += source.length
     }
     if (row > this.#tile.miRowStart && ((row * 4) & 63) !== 0) {
-      appendCached(this.#lumaContextIndex(row - 1, column))
+      appendCached(column - this.#contextMiColumnStart)
     }
     if (column > this.#tile.miColumnStart) {
-      appendCached(this.#lumaContextIndex(row, column - 1))
+      appendCached(this.#paletteLeftIndex(row))
     }
     cached.subarray(0, cachedLength).sort()
 
@@ -3063,6 +3131,10 @@ export class RestrictedIntraTileDecoder {
     }
   }
 
+  #paletteLeftIndex(row: number): number {
+    return this.#contextMiColumns + (row % this.#superblockMi)
+  }
+
   #storePaletteContexts(
     row: number,
     column: number,
@@ -3070,23 +3142,17 @@ export class RestrictedIntraTileDecoder {
     blockColumns: number,
     yPalette: PalettePlane | undefined,
     uvPalette: PalettePlane | undefined,
-    vColors: Uint16Array | undefined,
   ): void {
-    if (this.#paletteSizes[0].length === 0) return
-    for (let localRow = 0; localRow < blockRows; localRow += 1) {
-      for (let localColumn = 0; localColumn < blockColumns; localColumn += 1) {
-        const contextRow = row + localRow
-        const contextColumn = column + localColumn
-        if (contextRow >= this.#miRows || contextColumn >= this.#miColumns) continue
-        const target = this.#lumaContextIndex(contextRow, contextColumn)
-        this.#paletteSizes[0][target] = yPalette?.size ?? 0
-        this.#paletteSizes[1][target] = uvPalette?.size ?? 0
-        if (yPalette) this.#paletteColors[0].set(yPalette.colors, target * 8)
-        if (uvPalette) {
-          this.#paletteColors[1].set(uvPalette.colors, target * 8)
-          if (vColors) this.#paletteColors[2].set(vColors, target * 8)
-        }
-      }
+    if (!this.#paletteSizes[0].length) return
+    const start = column - this.#contextMiColumnStart
+    const columns = Math.min(blockColumns, this.#contextMiColumns - start)
+    const left = this.#paletteLeftIndex(row)
+    for (let i = 0; i < columns + blockRows; i++) {
+      const target = i < columns ? start + i : left + i - columns
+      this.#paletteSizes[0][target] = yPalette?.size ?? 0
+      this.#paletteSizes[1][target] = uvPalette?.size ?? 0
+      if (yPalette) this.#paletteColors[0].set(yPalette.colors, target * 8)
+      if (uvPalette) this.#paletteColors[1].set(uvPalette.colors, target * 8)
     }
   }
 
@@ -3109,19 +3175,18 @@ export class RestrictedIntraTileDecoder {
     if (skip || this.#frame.header.codedLossless || !this.#sequence.enableCdef) return
     const unitRow = (row >> 4) - this.#cdefRowStart
     const unitColumn = (column >> 4) - this.#cdefColumnStart
-    let index = unitRow * this.#cdefColumns + unitColumn
-    if (this.#filterReplay) index %= this.#cdefIndices.length
+    const index = (unitRow * this.#cdefColumns + unitColumn) % this.#cdefIndices.length
     if (unitRow < 0 || unitColumn < 0 || (this.#cdefIndices[index] ?? 0) !== 0) return
     const cdefIndex = this.#symbols.readLiteral(this.#frame.header.cdefBits)
-    const blockRows = height >> 2
-    const blockColumns = width >> 2
-    for (let targetRow = row; targetRow < row + blockRows; targetRow += 16) {
-      for (let targetColumn = column; targetColumn < column + blockColumns; targetColumn += 16) {
+    const endRow = Math.min(this.#tile.miRowEnd, row + (height >> 2))
+    const endColumn = Math.min(this.#tile.miColumnEnd, column + (width >> 2))
+    for (let targetRow = row; targetRow < endRow; targetRow += 16) {
+      for (let targetColumn = column; targetColumn < endColumn; targetColumn += 16) {
         let target =
           ((targetRow >> 4) - this.#cdefRowStart) * this.#cdefColumns +
           (targetColumn >> 4) -
           this.#cdefColumnStart
-        if (this.#filterReplay) target %= this.#cdefIndices.length
+        target %= this.#cdefIndices.length
         if (target >= 0 && target < this.#cdefIndices.length) {
           this.#cdefIndices[target] = cdefIndex + 1
         }
@@ -3586,8 +3651,18 @@ export class RestrictedIntraTileDecoder {
     filterMode?: number,
   ): void {
     const reconstructed = this.#reconstructedContexts[planeIndex]
+    const superblockHeight = (this.#superblockMi * 4) >> (planeIndex === 0 ? 0 : this.#chromaShiftY)
+    // A lower-left sample in the next superblock row aliases a previous row
+    // in the context ring, but has not yet been reconstructed.
+    const nextRow = (y & -superblockHeight) + superblockHeight
     const isReconstructed = (sampleX: number, sampleY: number): boolean => {
-      if (sampleX < 0 || sampleY < 0 || sampleX >= plane.width || sampleY >= plane.height) {
+      if (
+        sampleX < 0 ||
+        sampleY < 0 ||
+        sampleX >= plane.width ||
+        sampleY >= plane.height ||
+        sampleY >= nextRow
+      ) {
         return false
       }
       return (
@@ -3961,6 +4036,7 @@ export class RestrictedIntraTileDecoder {
 }
 
 export const validateRestrictedAv1Intra = (sequence: Av1SequenceHeader, frame: Av1Frame): void => {
+  if (!frame.tiles.length) throw invalidInput('AV1 frame has no tiles')
   const supportedChroma = sequence.monochrome
     ? sequence.chromaSubsampling === '400' && (sequence.profile === 0 || sequence.profile === 2)
     : (sequence.chromaSubsampling === '420' &&
@@ -4085,14 +4161,20 @@ export const createFramePostFilterState = (
   sequence: Av1SequenceHeader,
   frame: Av1Frame,
   reconstruction: ReconstructionPlanes,
+  activeOnly = false,
 ): Av1PostFilterState => {
   const miColumns = reconstruction.yStride >> 2
   const miRows = reconstruction.yHeight >> 2
   const storageRows = reconstruction.planes[0].storageHeight
   const storedMiRows = storageRows === undefined ? miRows : storageRows >> 2
   const cdefColumns = Math.ceil(miColumns / 16)
-  const transformContextLength = (plane: Plane, shiftY: number): number =>
-    (plane.width >> 2) * (storedMiRows >> shiftY)
+  const cdef = !activeOnly || av1HasCdef(frame.header)
+  const deblock = !activeOnly || av1HasLoopFilter(frame.header)
+  const transformContextLength = (index: 0 | 1 | 2): number => {
+    if (!deblock || (activeOnly && index > 0 && !frame.header.loopFilterLevels[index + 1])) return 0
+    const shiftY = index === 0 ? 0 : reconstruction.chromaShiftY
+    return (reconstruction.planes[index].width >> 2) * (storedMiRows >> shiftY)
+  }
   return {
     bitDepth: sequence.bitDepth,
     contextMiColumns: miColumns,
@@ -4103,20 +4185,22 @@ export const createFramePostFilterState = (
     miRowStart: 0,
     chromaShiftX: reconstruction.chromaShiftX,
     chromaShiftY: reconstruction.chromaShiftY,
-    skips: new Uint8Array(miColumns * storedMiRows),
-    segmentIds: new Uint8Array(frame.header.segmentation.enabled ? miColumns * storedMiRows : 0),
+    skips: new Uint8Array(cdef ? miColumns * storedMiRows : 0),
+    segmentIds: new Uint8Array(
+      deblock && frame.header.segmentation.enabled ? miColumns * storedMiRows : 0,
+    ),
     transformWidths: [
-      new Uint8Array(transformContextLength(reconstruction.planes[0], 0)),
-      new Uint8Array(transformContextLength(reconstruction.planes[1], reconstruction.chromaShiftY)),
-      new Uint8Array(transformContextLength(reconstruction.planes[2], reconstruction.chromaShiftY)),
+      new Uint8Array(transformContextLength(0)),
+      new Uint8Array(transformContextLength(1)),
+      new Uint8Array(transformContextLength(2)),
     ],
     transformHeights: [
-      new Uint8Array(transformContextLength(reconstruction.planes[0], 0)),
-      new Uint8Array(transformContextLength(reconstruction.planes[1], reconstruction.chromaShiftY)),
-      new Uint8Array(transformContextLength(reconstruction.planes[2], reconstruction.chromaShiftY)),
+      new Uint8Array(transformContextLength(0)),
+      new Uint8Array(transformContextLength(1)),
+      new Uint8Array(transformContextLength(2)),
     ],
     cdefColumns,
-    cdefIndices: new Uint16Array(cdefColumns * Math.ceil(storedMiRows / 16)),
+    cdefIndices: new Uint16Array(cdef ? cdefColumns * Math.ceil(storedMiRows / 16) : 0),
     restoration: [
       createRestorationPlaneState(
         frame,
@@ -4143,81 +4227,72 @@ export const createFramePostFilterState = (
   }
 }
 
-const mergeTilePostFilterState = (
+// Copy only the maps needed after entropy decoding, before the ring wraps.
+// Superblock-aligned tile rows never straddle the end of a context ring.
+const copyFilterRows = (
+  source: Uint8Array | Uint16Array,
+  target: Uint8Array | Uint16Array,
+  row: number,
+  rows: number,
+  tileTop: number,
+  left: number,
+  width: number,
+  stride: number,
+): void => {
+  if (!target.length) return
+  let from = ((row - tileTop) * width) % source.length
+  let to = row * stride + left
+  if (width === stride) {
+    target.set(source.subarray(from, from + width * rows), to)
+    return
+  }
+  for (let i = 0; i < rows; i++) {
+    target.set(source.subarray(from, from + width), to)
+    from += width
+    to += stride
+  }
+}
+
+const mergeTileFilterRows = (
   target: Av1PostFilterState,
   source: Av1PostFilterState,
-  tile: Av1Tile,
-  reconstruction: ReconstructionPlanes,
+  row: number,
+  rows: number,
 ): void => {
-  for (let row = tile.miRowStart; row < tile.miRowEnd; row += 1) {
-    const sourceStart = (row - source.miRowStart) * source.contextMiColumns
-    const targetStart =
-      (row - target.miRowStart) * target.contextMiColumns +
-      tile.miColumnStart -
-      target.miColumnStart
-    target.skips.set(
-      source.skips.subarray(sourceStart, sourceStart + source.contextMiColumns),
-      targetStart,
-    )
-    if (target.segmentIds.length > 0) {
-      target.segmentIds.set(
-        source.segmentIds.subarray(sourceStart, sourceStart + source.contextMiColumns),
-        targetStart,
+  const {
+    miRowStart: top,
+    miColumnStart: left,
+    contextMiColumns: width,
+    miColumns: stride,
+  } = source
+  copyFilterRows(source.skips, target.skips, row, rows, top, left, width, stride)
+  copyFilterRows(source.segmentIds, target.segmentIds, row, rows, top, left, width, stride)
+  for (const p of [0, 1, 2] as const) {
+    const sx = p === 0 ? 0 : source.chromaShiftX
+    const sy = p === 0 ? 0 : source.chromaShiftY
+    for (const field of ['transformWidths', 'transformHeights'] as const) {
+      copyFilterRows(
+        source[field][p],
+        target[field][p],
+        row >> sy,
+        rows >> sy,
+        top >> sy,
+        left >> sx,
+        width >> sx,
+        stride >> sx,
       )
     }
   }
-  for (let plane = 0; plane < 3; plane += 1) {
-    const shiftX = plane === 0 ? 0 : target.chromaShiftX
-    const shiftY = plane === 0 ? 0 : target.chromaShiftY
-    const columnStart = tile.miColumnStart >> shiftX
-    const columnEnd = tile.miColumnEnd >> shiftX
-    const rowStart = tile.miRowStart >> shiftY
-    const rowEnd = tile.miRowEnd >> shiftY
-    const targetStride = (reconstruction.planes[plane]?.width ?? 0) >> 2
-    const sourceStride = (source.contextMiColumns + (1 << shiftX) - 1) >> shiftX
-    const sourceRowStart = source.miRowStart >> shiftY
-    const sourceColumnStart = source.miColumnStart >> shiftX
-    const sourceWidths = source.transformWidths[plane]
-    const sourceHeights = source.transformHeights[plane]
-    const targetWidths = target.transformWidths[plane]
-    const targetHeights = target.transformHeights[plane]
-    if (!sourceWidths || !sourceHeights || !targetWidths || !targetHeights) continue
-    for (let row = rowStart; row < rowEnd; row += 1) {
-      const sourceStart = (row - sourceRowStart) * sourceStride + columnStart - sourceColumnStart
-      const sourceEnd = sourceStart + columnEnd - columnStart
-      const targetStart = row * targetStride + columnStart
-      targetWidths.set(sourceWidths.subarray(sourceStart, sourceEnd), targetStart)
-      targetHeights.set(sourceHeights.subarray(sourceStart, sourceEnd), targetStart)
-    }
-  }
-  const cdefRowStart = tile.miRowStart >> 4
-  const cdefRowEnd = Math.ceil(tile.miRowEnd / 16)
-  const cdefColumnStart = tile.miColumnStart >> 4
-  const cdefColumnEnd = Math.ceil(tile.miColumnEnd / 16)
-  const sourceCdefRowStart = source.miRowStart >> 4
-  const sourceCdefColumnStart = source.miColumnStart >> 4
-  for (let row = cdefRowStart; row < cdefRowEnd; row += 1) {
-    const sourceStart =
-      (row - sourceCdefRowStart) * source.cdefColumns + cdefColumnStart - sourceCdefColumnStart
-    const targetStart = row * target.cdefColumns + cdefColumnStart
-    target.cdefIndices.set(
-      source.cdefIndices.subarray(sourceStart, sourceStart + cdefColumnEnd - cdefColumnStart),
-      targetStart,
-    )
-  }
-  for (let plane = 0; plane < 3; plane += 1) {
-    const sourcePlane = source.restoration[plane]
-    const targetPlane = target.restoration[plane]
-    if (!sourcePlane || !targetPlane) continue
-    for (let unit = 0; unit < sourcePlane.types.length; unit += 1) {
-      const type = sourcePlane.types[unit] ?? 0
-      if (type === 0) continue
-      targetPlane.types[unit] = type
-      targetPlane.wiener.set(sourcePlane.wiener.subarray(unit * 6, unit * 6 + 6), unit * 6)
-      targetPlane.sgrSets[unit] = sourcePlane.sgrSets[unit] ?? 0
-      targetPlane.sgrXqd.set(sourcePlane.sgrXqd.subarray(unit * 2, unit * 2 + 2), unit * 2)
-    }
-  }
+  copyFilterRows(
+    source.cdefIndices,
+    target.cdefIndices,
+    row >> 4,
+    Math.ceil(rows / 16),
+    top >> 4,
+    left >> 4,
+    source.cdefColumns,
+    target.cdefColumns,
+  )
 }
 
 const upscaleReconstructionPlanes = (
@@ -4298,23 +4373,58 @@ export interface Av1DecodedRowBand {
 }
 
 export const supportsRestrictedAv1IntraRows = (frame: Av1Frame): boolean => {
-  const noLoopFilter = frame.header.loopFilterLevels.every((baseLevel) => {
-    const referenceDelta = frame.header.loopFilterDeltaEnabled
-      ? (frame.header.loopFilterRefDeltas[0] ?? 0) << (baseLevel >> 5)
-      : 0
-    return Math.max(0, Math.min(63, baseLevel + referenceDelta)) === 0
-  })
   return (
     frame.tiles.length === 1 &&
+    frame.header.inter === undefined &&
     frame.header.filmGrain === undefined &&
     !frame.header.allowIntrabc &&
-    noLoopFilter &&
-    frame.header.cdefYPrimaryStrengths.every((value) => value === 0) &&
-    frame.header.cdefYSecondaryStrengths.every((value) => value === 0) &&
-    frame.header.cdefUvPrimaryStrengths.every((value) => value === 0) &&
-    frame.header.cdefUvSecondaryStrengths.every((value) => value === 0) &&
+    !av1HasLoopFilter(frame.header) &&
+    !av1HasCdef(frame.header) &&
     frame.header.restorationTypes.every((value) => value === 0)
   )
+}
+
+// The tile reader holds two superblock rows even when the reconstruction
+// planes must stay resident for a later filter pass.
+const tileContextBytes = (sequence: Av1SequenceHeader, frame: Av1Frame): number => {
+  const sbMi = sequence.use128x128Superblock ? 32 : 16
+  const shiftX = sequence.chromaSubsampling === '444' ? 0 : 1
+  const shiftY = sequence.chromaSubsampling === '420' ? 1 : 0
+  const { allowIntrabc, allowScreenContentTools, inter, segmentation } = frame.header
+  let maximum = 0
+  for (const tile of frame.tiles) {
+    const width = tile.miColumnEnd - tile.miColumnStart
+    const rows = Math.min(tile.miRowEnd - tile.miRowStart, 2 * sbMi)
+    const luma = width * rows
+    const chroma = sequence.monochrome ? 0 : (width >> shiftX) * (rows >> shiftY)
+    // Luma dimensions, skip, mode, intra flag and optional segment, motion and transform type.
+    const blockBytes =
+      luma *
+        (5 +
+          Number(segmentation.enabled) +
+          (allowIntrabc ? 8 : 0) +
+          Number(allowIntrabc || !!inter)) +
+      chroma
+    // Two transform extents, level, DC and reconstructed flags per plane.
+    const coefficients = 5 * (luma + 2 * chroma)
+    const palette = allowScreenContentTools ? 2 * (1 + 8 * 2) * (width + sbMi) : 0
+    const cdef = 2 * Math.ceil(width / 16) * Math.ceil(rows / 16)
+    maximum = Math.max(maximum, blockBytes + coefficients + palette + cdef)
+  }
+  return maximum + 2 * 1_024 * 1_024 // Fixed entropy, coefficient and filter scratch.
+}
+
+const restorationMapBytes = (
+  frame: Av1Frame,
+  shiftX: number,
+  shiftY: number,
+  storageRows?: number,
+): number => {
+  let units = 0
+  for (let plane = 0; plane < 3; plane++) {
+    units += restorationLayout(frame, plane, shiftX, shiftY, storageRows).units
+  }
+  return 12 * units // type, six Wiener coefficients, SGR set and two signed 16-bit weights
 }
 
 export const estimateRestrictedAv1RowWorkingBytes = (
@@ -4347,28 +4457,20 @@ export const estimateRestrictedAv1RowWorkingBytes = (
       : Math.ceil(frame.header.upscaledWidth / 2 ** chromaShiftX)
   const finalizedBandBytes =
     (targetYStride * bandRows + 2 * targetChromaStride * bandChromaRows) * sampleBytes
-  const lumaContextLength = miColumns * (ringRows >> 2)
-  const chromaContextLength = (chromaStride >> 2) * (chromaRingRows >> 2)
-  const modePaletteContextBytes =
-    lumaContextLength * (frame.header.segmentation.enabled ? 56 : 55) + chromaContextLength
-  const coefficientContextBytes = 5 * (lumaContextLength + 2 * chromaContextLength)
-  const sourceScaledAuxiliaryBytes = miColumns * miRows
   const rgbaBlockBytes = frame.header.upscaledWidth * Math.min(32, frame.header.frameHeight) * 4
-  const fixedEntropyAndCoefficientScratchBytes = 2 * 1_024 * 1_024
   return (
     reconstructionBytes +
     finalizedBandBytes +
-    modePaletteContextBytes +
-    coefficientContextBytes +
-    sourceScaledAuxiliaryBytes +
-    rgbaBlockBytes +
-    fixedEntropyAndCoefficientScratchBytes
+    tileContextBytes(sequence, frame) +
+    restorationMapBytes(frame, chromaShiftX, chromaShiftY, 2 * superblockRows) +
+    rgbaBlockBytes
   )
 }
 
 export const estimateRestrictedAv1WorkingBytes = (
   sequence: Av1SequenceHeader,
   frame: Av1Frame,
+  accelerated = false,
 ): number => {
   const miColumns = 2 * ((frame.header.frameWidth + 7) >> 3)
   const miRows = 2 * ((frame.header.frameHeight + 7) >> 3)
@@ -4380,40 +4482,49 @@ export const estimateRestrictedAv1WorkingBytes = (
   const chromaHeight = sequence.monochrome ? 0 : yHeight >> chromaShiftY
   const sampleBytes = sequence.bitDepth === 8 ? 1 : 2
   const reconstructionBytes = (yStride * yHeight + 2 * chromaStride * chromaHeight) * sampleBytes
-  let maximumModePaletteContextBytes = 0
-  let maximumCoefficientContextBytes = 0
-  let maximumTileAuxiliaryBytes = 0
-  for (const tile of frame.tiles) {
-    const tileMiColumns = tile.miColumnEnd - tile.miColumnStart
-    const tileMiRows = tile.miRowEnd - tile.miRowStart
-    const tileChromaColumns = sequence.monochrome
-      ? 0
-      : (tile.miColumnEnd >> chromaShiftX) - (tile.miColumnStart >> chromaShiftX)
-    const tileChromaRows = sequence.monochrome
-      ? 0
-      : (tile.miRowEnd >> chromaShiftY) - (tile.miRowStart >> chromaShiftY)
-    const tileLumaContextLength = tileMiColumns * tileMiRows
-    const tileChromaContextLength = tileChromaColumns * tileChromaRows
-    maximumModePaletteContextBytes = Math.max(
-      maximumModePaletteContextBytes,
-      tileLumaContextLength * (frame.header.segmentation.enabled ? 56 : 55) +
-        tileChromaContextLength,
-    )
-    maximumCoefficientContextBytes = Math.max(
-      maximumCoefficientContextBytes,
-      5 * (tileLumaContextLength + 2 * tileChromaContextLength),
-    )
-    maximumTileAuxiliaryBytes = Math.max(maximumTileAuxiliaryBytes, tileLumaContextLength)
+  const deblock = accelerated || av1HasLoopFilter(frame.header)
+  const cdef = accelerated || av1HasCdef(frame.header)
+  let framePostFilterContextBytes = restorationMapBytes(frame, chromaShiftX, chromaShiftY)
+  if (cdef) {
+    framePostFilterContextBytes +=
+      miColumns * miRows + 2 * Math.ceil(miColumns / 16) * Math.ceil(miRows / 16)
   }
-  const framePostFilterContextBytes =
-    miColumns * miRows +
-    (frame.header.segmentation.enabled ? miColumns * miRows : 0) +
-    2 * (miColumns * miRows + 2 * (chromaStride >> 2) * (chromaHeight >> 2))
-  const cdefBandBytes = estimateCdefWorkingBytes(yStride, chromaStride, chromaShiftY, sampleBytes)
-  const lumaBoundaryRows = Math.min(yHeight, Math.ceil(yHeight / 16) + 4)
-  const chromaBoundaryRows = Math.min(chromaHeight, Math.ceil(chromaHeight / 16) + 4)
-  const restorationBoundaryBytes =
-    (yStride * lumaBoundaryRows + 2 * chromaStride * chromaBoundaryRows) * sampleBytes
+  if (deblock) {
+    framePostFilterContextBytes +=
+      miColumns * miRows * (2 + Number(frame.header.segmentation.enabled))
+    for (let p = 1; p <= 2; p++) {
+      if (accelerated || frame.header.loopFilterLevels[p + 1]) {
+        framePostFilterContextBytes += 2 * (chromaStride >> 2) * (chromaHeight >> 2)
+      }
+    }
+  }
+  const cdefBandBytes = estimateCdefWorkingBytes(
+    frame.header,
+    yStride,
+    chromaStride,
+    chromaShiftY,
+    sampleBytes,
+  )
+  const boundaryRows = 4 * Math.floor((frame.header.frameHeight + 7) / 64)
+  let restorationBoundaryBytes = 0
+  for (let p = 0; p < 3; p++) {
+    if (!frame.header.restorationTypes[p]) continue
+    const width = p === 0 ? yStride : chromaStride
+    const height = p === 0 ? yHeight : chromaHeight
+    const shiftY = p === 0 ? 0 : chromaShiftY
+    const outputWidth =
+      frame.header.frameWidth === frame.header.upscaledWidth
+        ? width
+        : Math.ceil(frame.header.upscaledWidth / (p === 0 ? 1 : 1 << chromaShiftX))
+    // Three delayed output bands plus both boundary sets when upscaling.
+    const bandHeight = (sampleBytes === 1 ? 8 : 4) >> shiftY
+    restorationBoundaryBytes += 3 * outputWidth * bandHeight * sampleBytes
+    if (boundaryRows > 0) {
+      const stride =
+        frame.header.frameWidth === frame.header.upscaledWidth ? width : width + outputWidth
+      restorationBoundaryBytes += stride * boundaryRows * sampleBytes + 4 * height
+    }
+  }
   const upscaledPlaneBytes =
     frame.header.frameWidth === frame.header.upscaledWidth
       ? 0
@@ -4429,16 +4540,10 @@ export const estimateRestrictedAv1WorkingBytes = (
     frame.header.filmGrain === undefined
       ? 0
       : estimateAv1FilmGrainWorkingBytes(frame.header.upscaledWidth, sequence)
-  const fixedEntropyAndCoefficientScratchBytes = 2 * 1_024 * 1_024
-  const tileDecoderBytes =
-    maximumModePaletteContextBytes +
-    maximumCoefficientContextBytes +
-    maximumTileAuxiliaryBytes +
-    fixedEntropyAndCoefficientScratchBytes
   return (
     reconstructionBytes +
     upscaledPlaneBytes +
-    tileDecoderBytes +
+    tileContextBytes(sequence, frame) +
     framePostFilterContextBytes +
     cdefBandBytes +
     restorationBoundaryBytes +
@@ -4637,36 +4742,81 @@ export interface Av1DeferredRestoration {
 
 export type Av1EarlyFilter = typeof applyAv1DeblockAndCdef
 
+export const decodeAv1AnimationFrame = (
+  sequence: Av1SequenceHeader,
+  frame: Av1Frame,
+  references: readonly (Av1AnimationReference | undefined)[],
+): Av1AnimationReference => {
+  const { header } = frame
+  const { inter } = header
+  if (
+    frame.tiles.length !== 1 ||
+    header.filmGrain ||
+    header.upscaledWidth !== header.frameWidth ||
+    (inter && header.allowScreenContentTools)
+  ) {
+    throw unsupportedOperation('Unsupported AV1 animation prediction tools or tile layout')
+  }
+  let context: Av1AnimationContext | undefined
+  if (inter && inter.primaryRefFrame !== 7) {
+    const slot = inter.refFrameIdx[inter.primaryRefFrame]
+    context = slot === undefined ? undefined : references[slot]?.context
+    if (!context) throw invalidInput('AV1 primary reference entropy state is missing')
+  }
+  const animation: AnimationState = {
+    references,
+    context,
+    motion: createAv1MotionField(header, references),
+  }
+  const decoded = decodeRestrictedAv1Intra(
+    sequence,
+    frame,
+    undefined,
+    undefined,
+    undefined,
+    animation,
+  )
+  if (!animation.context) throw invalidInput('Missing AV1 animation entropy state')
+  return { header, decoded, context: animation.context, motion: animation.motion }
+}
+
 export const decodeRestrictedAv1Intra = (
   sequence: Av1SequenceHeader,
   frame: Av1Frame,
   deferRestoration?: (restoration: Av1DeferredRestoration) => void,
   filterDeferredFrame: Av1EarlyFilter = applyAv1DeblockAndCdef,
   tileBands?: Av1TileBands,
+  animation?: AnimationState,
 ): Av1DecodedFrame => {
   validateRestrictedAv1Intra(sequence, frame)
+  if (frame.header.inter && !animation) throw invalidInput('Missing AV1 animation references')
   if (frame.tiles.length > 1 && frame.header.allowIntrabc) {
     throw unsupportedOperation(
       'Restricted multi-tile AV1 reconstruction does not support intra block copy',
     )
   }
   const reconstruction = createReconstructionPlanes(sequence, frame)
-  let postFilterState: Av1PostFilterState | undefined
+  // Optional accelerators consume the complete map layout. The reference
+  // decoder only retains maps needed by enabled filters.
+  const activeOnly = !tileBands && filterDeferredFrame === applyAv1DeblockAndCdef
+  const postFilterState = createFramePostFilterState(sequence, frame, reconstruction, activeOnly)
+  let accelerated = false
   if (tileBands && frame.tiles.length === 1) {
-    const state = createFramePostFilterState(sequence, frame, reconstruction)
-    const next = tileBands(reconstruction.planes, state)
+    const next = tileBands(reconstruction.planes, postFilterState)
     const step = sequence.use128x128Superblock ? 128 : 64
     if (next) {
       let y = 0
       while (y < frame.header.frameHeight && next(y)) y += step
-      if (y >= frame.header.frameHeight) postFilterState = state
+      accelerated = y >= frame.header.frameHeight
+      if (!accelerated) {
+        postFilterState.verticalDeblockComplete = false
+        for (const plane of postFilterState.restoration) plane.types.fill(0)
+      }
     }
   }
-  if (!postFilterState) {
-    const mergedPostFilterState =
-      frame.tiles.length > 1
-        ? createFramePostFilterState(sequence, frame, reconstruction)
-        : undefined
+  if (!accelerated) {
+    const sb = sequence.use128x128Superblock ? 128 : 64
+    const sbMi = sb >> 2
     for (let tileIndex = 0; tileIndex < frame.tiles.length; tileIndex += 1) {
       const tile = frame.tiles[tileIndex]
       if (!tile) throw invalidInput('AV1 tile payload is missing')
@@ -4675,18 +4825,18 @@ export const decodeRestrictedAv1Intra = (
         frame,
         reconstruction.planes,
         tileIndex,
+        false,
+        postFilterState.restoration,
       )
-      decoder.decode()
-      const tilePostFilterState = decoder.postFilterState()
-      if (mergedPostFilterState) {
-        mergeTilePostFilterState(mergedPostFilterState, tilePostFilterState, tile, reconstruction)
-      } else {
-        postFilterState = tilePostFilterState
+      if (animation) decoder.loadAnimationState(animation)
+      const tileMaps = decoder.postFilterState()
+      for (let row = tile.miRowStart; row < tile.miRowEnd; row += sbMi) {
+        decoder.decodeSuperblockRow(row, sb)
+        mergeTileFilterRows(postFilterState, tileMaps, row, Math.min(sbMi, tile.miRowEnd - row))
       }
+      decoder.finishTile()
     }
-    postFilterState ??= mergedPostFilterState
   }
-  if (!postFilterState) throw invalidInput('AV1 frame has no tiles')
   let decodedPlanes: [Plane, Plane, Plane]
   if (frame.header.frameWidth !== frame.header.upscaledWidth) {
     const preRestoration = applyAv1DeblockAndCdef(

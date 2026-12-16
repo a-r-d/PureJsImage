@@ -1000,13 +1000,12 @@ describe('AVIF restricted pixel decode', () => {
     20_000,
   )
 
-  it('rejects animated AVIF dependent frames instead of substituting its poster', async () => {
+  it('selects the dependent color and alpha samples instead of substituting the poster', async () => {
     const input = await readFile(avifAnimationFixturePath)
-
-    await expect((await Image.open(input, { frame: 1 })).png().toBuffer()).rejects.toMatchObject({
-      code: 'UNSUPPORTED_OPERATION',
-      message: expect.stringContaining('dependent'),
-    })
+    const frame = await (await Image.open(input, { frame: 1 })).toRaw()
+    expect(createHash('sha256').update(frame.data).digest('hex')).toBe(
+      '47773eaf665c1ad8eda4db48a4a62e2d232b5da265e8a15fd8cf1efb1426407e',
+    )
     await expect((await Image.open(input, { frame: 5 })).metadata()).rejects.toMatchObject({
       code: 'INVALID_INPUT',
     })
@@ -2494,7 +2493,7 @@ describe('AVIF constrained encode', () => {
 
     expect(encoded).toEqual(output)
     expect(createHash('sha256').update(output).digest('hex')).toBe(
-      'f02109c6def843efdd1c8a7966a4b39eaa65875f9fbeda472b067d58896473bd',
+      'bf0c2a9c1aaad040a71dd32f09fa75e6be259aad262c0aa6a45876b421595178',
     )
     expect(metadata).toMatchObject({
       format: 'avif',
@@ -2518,10 +2517,10 @@ describe('AVIF constrained encode', () => {
       4,
     ])
     expect(createHash('sha256').update(portable.data).digest('hex')).toBe(
-      '8d83d999672fc2dd74b06ddc4328e434386fbd4cb53598705db3ada798e27ead',
+      'd33ca8f1be75cb43776d3769e2a87d4c1fbce9bcd5eeec21158d205c9d23678b',
     )
     expect(createHash('sha256').update(native.data).digest('hex')).toBe(
-      '71262093f6dc24f3de35b97cec1e1de76a646cb71a664c129ab5c3eb5f83e1ba',
+      '2ad58f95a41829b346502a3f0113e83292dd22393073d4f404d31ed271adbbd7',
     )
   })
 
@@ -2545,7 +2544,7 @@ describe('AVIF constrained encode', () => {
 
     expect([decoded.width, decoded.height]).toEqual([width, height])
     expect(createHash('sha256').update(output).digest('hex')).toBe(
-      '23b5377a891a8f5a7f3237492c03d97ad0690b37d82bb5af46dc5763dd69b6fd',
+      '74e866e66d01f4caabf6befc5406a2b404fd646e56ebb83fe937595fe4c80c50',
     )
   })
 
@@ -2586,7 +2585,7 @@ describe('AVIF constrained encode', () => {
       .avif({ lossless: true })
       .toBuffer()
     expect(createHash('sha256').update(opaque).digest('hex')).toBe(
-      '15cb014cb106f7facd28dc2980eb40441287b87bfb478d708808ac91855a3c73',
+      '563296aa07c6b95fd4d4db369a8f91418a44fb99cb4efa9d69daa4307304c97d',
     )
     // The first four rows stay opaque, exercising lazy allocation after padding.
     for (let i = 4 * width; i < width * height; i++) data[i * 4 + 3] = i % 256
@@ -2703,7 +2702,7 @@ describe('AVIF constrained encode', () => {
       (await Image.open(input)).avif({ background: 'transparent' }).toBuffer(),
     ).rejects.toMatchObject({
       code: 'INVALID_INPUT',
-      message: 'AVIF opaque output requires a solid #RRGGBB or #RRGGBBAA background',
+      message: 'AVIF opaque output requires a solid #RRGGBB or #RRGGBBFF background',
     })
   })
 })

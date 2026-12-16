@@ -6,18 +6,18 @@ import type { AvifGainMapDecoderComponents } from './avif-decode.ts'
 import type { AvifBitstreamInspection } from './avif-metadata.ts'
 import { detectIsobmffBrands } from './isobmff-brands.ts'
 
-export { validateAvifWorkingBytes, validateAvifFrameDimensions } from './avif-validation.ts'
+export type { AvifGainMapDecoderComponents } from './avif-decode.ts'
 export type {
-  NclxColor,
-  AvifGainMapMetadata,
-  AvifGridDescription,
-  AvifGainMapGridInspection,
-  AvifGainMapInspection,
-  AvifCodedImageInspection,
   AvifAlphaAssociation,
   AvifBitstreamInspection,
+  AvifCodedImageInspection,
+  AvifGainMapGridInspection,
+  AvifGainMapInspection,
+  AvifGainMapMetadata,
+  AvifGridDescription,
+  NclxColor,
 } from './avif-metadata.ts'
-export type { AvifGainMapDecoderComponents } from './avif-decode.ts'
+export { validateAvifFrameDimensions, validateAvifWorkingBytes } from './avif-validation.ts'
 export const inspectAvifBitstreams = async (
   source: ImageSource,
 ): Promise<AvifBitstreamInspection> => {
@@ -28,7 +28,7 @@ export const createAvifGainMapDecoderComponents = async (
   source: ImageSource,
   limits: ImageLimits,
 ): Promise<AvifGainMapDecoderComponents> => {
-  const implementation = await import('./avif-decode.ts')
+  const implementation = await import('./avif-gain-map-decode.ts')
   return implementation.createAvifGainMapDecoderComponents(source, limits)
 }
 
@@ -39,6 +39,7 @@ export const avifCodec: ImageCodec = {
   format: 'avif',
   mimeTypes: ['image/avif'],
   minimumBytes: 32,
+  encoderPixelFormats: ['gray8', 'rgb8', 'rgba8', 'gray16', 'rgb16', 'rgba16'],
   selection: { frames: true, resolutionLevels: false },
   detect: detectAvif,
   animationOptions,

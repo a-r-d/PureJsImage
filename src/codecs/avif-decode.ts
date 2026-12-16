@@ -41,7 +41,6 @@ import {
   childBoxes,
   inspectAvifInput,
   inspectAvifItems,
-  inspectAvifTrackFrame,
   isHdrTransfer,
   type NclxColor,
   nclxSrgbTransform,
@@ -50,6 +49,11 @@ import {
   rationalValue,
   readItemPayload,
 } from './avif-metadata.ts'
+import {
+  type AvifPlayback,
+  type AvifReferenceFrame,
+  readAvifTrackFrame,
+} from './avif-track-decode.ts'
 import {
   MAX_BOUNDED_AVIF_WORKING_BYTES,
   validateAvifFrameDimensions,
@@ -399,9 +403,14 @@ class AvifFrameDecoder implements ImageDecoder {
           height: region.height,
         })
       : undefined
+    const stride = region.width * 4
+    let reusable: Uint8Array | undefined
     for (let rowStart = 0; rowStart < region.height; rowStart += rowsPerBlock) {
       const blockHeight = Math.min(rowsPerBlock, region.height - rowStart)
       const sourceY = this.#displayRegion.y + region.y + rowStart
+      throwIfAborted(request.signal)
+      const bytes = stride * blockHeight
+      const band = reusable && reusable.length !== bytes ? reusable.subarray(0, bytes) : reusable
       const data = av1ToRgbaRegion(
         this.#coded.sequence,
         readRows?.(sourceY, blockHeight) ?? this.#frame,
@@ -409,6 +418,7 @@ class AvifFrameDecoder implements ImageDecoder {
         this.#color,
         1,
         this.#toneMap,
+        band ? { data: band, offset: 0, stride } : undefined,
       )
       if (this.#alpha) {
         applyAlphaRegion(
@@ -418,15 +428,22 @@ class AvifFrameDecoder implements ImageDecoder {
           this.#premultipliedAlpha,
         )
       }
+      // A consumer may retain a block after advancing the iterator. Only
+      // recycle its storage when it explicitly releases it before advancing.
+      let released = false
       yield {
         x: 0,
         y: rowStart,
         width: region.width,
         height: blockHeight,
-        stride: region.width * 4,
+        stride,
         format: this.pixelFormat,
         data,
+        release: () => {
+          released = true
+        },
       }
+      reusable = released ? data : undefined
     }
   }
 }
@@ -1451,7 +1468,9 @@ const createCodedAvifDecoder = (
       workingBytes,
     }
   }
-  const workingBytes = coded.payloadBytes + estimateRestrictedAv1WorkingBytes(coded.sequence, frame)
+  const workingBytes =
+    coded.payloadBytes +
+    estimateRestrictedAv1WorkingBytes(coded.sequence, frame, !!tileBands || !!filterDeferredFrame)
   validateAvifWorkingBytes(workingBytes)
   // Up to 72 padded rows of each 8-bit plane and a 128x32 restoration tile.
   const paddedWidth = Math.ceil(frame.header.frameWidth / 8) * 8
@@ -1523,10 +1542,9 @@ const prepareSingleAvifFrame = async (
   const availableBytes =
     MAX_BOUNDED_AVIF_WORKING_BYTES -
     coded.payloadBytes -
-    (rows ? estimateRestrictedAv1RowWorkingBytes : estimateRestrictedAv1WorkingBytes)(
-      coded.sequence,
-      frame,
-    )
+    (rows
+      ? estimateRestrictedAv1RowWorkingBytes(coded.sequence, frame)
+      : estimateRestrictedAv1WorkingBytes(coded.sequence, frame, true))
   const tiles = await prepareTiles?.(
     coded.sequence,
     frame,
@@ -1913,23 +1931,34 @@ export const createAvifAnimationDecoder = async (
     isStill: !tracks,
     pixelFormat: 'rgba8',
     async *frames(signal = options.signal) {
+      let playback: AvifPlayback | undefined
       for (let index = 0; index < frameCount; index++) {
         throwIfAborted(signal)
         const durationMs = tracks
           ? ((tracks.color.samples.durations[index] ?? 0) * 1000) / tracks.color.timescale
           : 0
-        // A range may skip dependent samples. Only fetch and reconstruct a selected frame.
+        // Delay all sample reads until the caller actually requests pixels.
         yield {
           index,
           durationMs,
           async *decode(request = {}) {
             const active = request.signal ?? signal
             throwIfAborted(active)
-            const inspection = tracks
-              ? await inspectAvifTrackFrame(source, tracks, index)
-              : await inspectAvifItems(source, meta)
+            // A second reader or a backwards seek can always reconstruct from sync.
+            const previous = playback
+            playback = undefined
+            const { inspection, reference } = tracks
+              ? await readAvifTrackFrame(source, tracks, index, limits, active, { previous })
+              : { inspection: await inspectAvifItems(source, meta), reference: undefined }
             throwIfAborted(active)
-            const decoder = await createAvifImageDecoder(inspection, metadata, limits, options)
+            const decoder = await createAvifImageDecoder(
+              inspection,
+              metadata,
+              limits,
+              options,
+              reference,
+            )
+            playback = reference?.playback
             for await (const block of decoder.decode(request)) {
               throwIfAborted(active)
               yield block
@@ -1952,22 +1981,20 @@ export const createAvifDecoder = async (
   prepareGrid?: PrepareAvifGrid,
 ): Promise<ImageDecoder> => {
   const { metadata, tracks, meta } = await inspectAvifInput(source, limits, options)
-  let inspection: AvifBitstreamInspection
-  if (tracks) {
-    if (options.frame === undefined) {
-      throw unsupportedOperation(
-        `Animated AVIF has ${tracks.frames} frames; pass { frame } to explicitly select an independently decodable key frame`,
-      )
-    }
-    inspection = await inspectAvifTrackFrame(source, tracks, options.frame)
-  } else {
-    inspection = await inspectAvifItems(source, meta)
+  if (tracks && options.frame === undefined) {
+    throw unsupportedOperation(
+      `Animated AVIF has ${tracks.frames} frames; pass { frame } to select a frame`,
+    )
   }
+  const { inspection, reference } = tracks
+    ? await readAvifTrackFrame(source, tracks, options.frame ?? 0, limits, options.signal)
+    : { inspection: await inspectAvifItems(source, meta), reference: undefined }
   return createAvifImageDecoder(
     inspection,
     metadata,
     limits,
     options,
+    reference,
     prepare,
     prepareEarly,
     prepareTiles,
@@ -1981,6 +2008,7 @@ const createAvifImageDecoder = async (
   metadata: ImageMetadata,
   limits: ImageLimits,
   options: Readonly<DecoderOptions>,
+  reference?: AvifReferenceFrame,
   prepare?: PrepareAvifRestoration,
   prepareEarly?: PrepareAvifEarlyFilter,
   prepareTiles?: PrepareAvifTiles,
@@ -1992,7 +2020,20 @@ const createAvifImageDecoder = async (
     inspection.gainMap !== undefined && gainMapWeight(inspection.gainMap.metadata) !== 0
   const toneMap = gainMapApplies ? undefined : nclxHdrToneMap(inspection.nclx)
   let base: AvifDecoderWorkingSet
-  if (inspection.primaryItemType === 'grid') {
+  if (reference) {
+    base = {
+      decoder: new AvifFrameDecoder(
+        reference.color.coded,
+        reference.color.frame,
+        inspection.displayRegion,
+        inspection.nclx,
+        reference.alpha,
+        inspection.premultipliedAlpha,
+        toneMap,
+      ),
+      workingBytes: reference.workingBytes,
+    }
+  } else if (inspection.primaryItemType === 'grid') {
     const grid = inspection.grid
     if (!grid) throw invalidInput('AVIF grid description is missing')
     base = createGridAvifDecoder(

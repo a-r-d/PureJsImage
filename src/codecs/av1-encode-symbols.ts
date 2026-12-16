@@ -1,6 +1,6 @@
 import { invalidInput } from '../errors.ts'
 
-/** Tile range writer for lossy intra coding. Flush complete bytes as soon as
+/** Tile range writer for AV1 intra coding. Flush complete bytes as soon as
  * they are available. The remaining low endpoint always fits in 24 bits. */
 export class Av1TileSymbols {
   #bytes = new Uint8Array(4096)

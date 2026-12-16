@@ -54,6 +54,18 @@ export interface PrecisionExecutionPlanDescription {
 export const hasFullRangeBytes = (format: PixelFormat, depths?: readonly number[]): boolean =>
   isByteColorFormat(format) && !depths?.some((depth) => depth !== 8)
 
+/** AVIF accepts native 16-bit rows only when encoding at 10 or 12 bits. */
+export const encoderPixelFormatsFor = (
+  codec: ImageCodec | undefined,
+  options: Extract<PipelineOperation, { type: 'encode' }>['options'],
+): ImageCodec['encoderPixelFormats'] => {
+  const formats = codec?.encoderPixelFormats
+  if (codec?.format !== 'avif') return formats
+  return 'bitDepth' in options && (options.bitDepth === 10 || options.bitDepth === 12)
+    ? formats
+    : formats?.filter(isByteColorFormat)
+}
+
 export const unsupportedEncoderColor = (format: string) =>
   unsupportedOperation(`${format} encoder does not accept the current pixel color semantics`)
 

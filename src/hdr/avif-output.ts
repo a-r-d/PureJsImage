@@ -1,19 +1,20 @@
 import { throwIfAborted } from '../abort.ts'
+import { parseAv1Obus, parseAv1SequenceHeader } from '../codecs/av1.ts'
 import { createAvifEncoderWithColorConfiguration } from '../codecs/avif-encode.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { EvidenceContext } from '../evidence.ts'
 import type { PixelBlock } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
 import {
-  MaterializedUint8ArraySink,
   type HdrMaterializationBudget,
   type MaterializedBytes,
+  MaterializedUint8ArraySink,
 } from './materialization.ts'
 import type { GainMapRational } from './model.ts'
 import {
-  gainMapMaterializationBudget,
   type GainMapRaster8,
   type GainMapTransformedRasters,
+  gainMapMaterializationBudget,
 } from './transform.ts'
 
 export interface GainMapAvifEncodeOptions {
@@ -60,16 +61,19 @@ const box = (type: string, ...payloads: readonly Uint8Array[]): Uint8Array => {
 const fullBox = (type: string, payload: Uint8Array, version = 0, flags = 0): Uint8Array =>
   box(type, Uint8Array.of(version, flags >>> 16, flags >>> 8, flags), payload)
 
-const fileType = box(
-  'ftyp',
-  ascii('avif'),
-  bytes32(0),
-  ascii('avif'),
-  ascii('mif1'),
-  ascii('miaf'),
-  ascii('MA1B'),
-  ascii('tmap'),
-)
+const gainMapFileType = (baseline: boolean) =>
+  box(
+    'ftyp',
+    ascii('avif'),
+    bytes32(0),
+    ascii('avif'),
+    ascii('mif1'),
+    ascii('miaf'),
+    ...(baseline ? [ascii('MA1B')] : []),
+    ascii('tmap'),
+  )
+
+type CodedItem = MaterializedBytes & { readonly level: number }
 
 const standaloneAv1 = async (
   raster: GainMapRaster8,
@@ -82,7 +86,7 @@ const standaloneAv1 = async (
     readonly matrixCoefficients: number
     readonly fullRange: boolean
   }>,
-): Promise<MaterializedBytes> => {
+): Promise<CodedItem> => {
   const sink = new MaterializedUint8ArraySink(budget, maximum)
   const encoder = await createAvifEncoderWithColorConfiguration(
     sink,
@@ -127,12 +131,15 @@ const standaloneAv1 = async (
       const reservation = budget.reserve(size - 8, maximum, 'encoded-artifact')
       try {
         const data = Uint8Array.from(avif.data.subarray(offset + 8, offset + size))
-        avif.reservation.release()
-        return Object.freeze({ data, reservation })
+        const sequence = parseAv1Obus(data)[0]
+        const level = sequence && parseAv1SequenceHeader(sequence.payload).operatingPoints[0]?.level
+        if (level === undefined) throw invalidInput('Missing AV1 still-picture level')
+        return Object.freeze({ data, reservation, level })
       } catch (error) {
         reservation.release()
-        avif.reservation.release()
         throw error
+      } finally {
+        avif.reservation.release()
       }
     }
     offset += size
@@ -218,7 +225,7 @@ const ispe = (width: number, height: number): Uint8Array =>
 const pixi = (channels: number): Uint8Array =>
   fullBox('pixi', Uint8Array.of(channels, ...Array.from({ length: channels }, () => 8)))
 
-const av1c = box('av1C', Uint8Array.of(0x81, 0, 0x0c, 0))
+const av1c = (level: number) => box('av1C', Uint8Array.of(0x81, level, 0x0c, 0))
 const srgbNclx = box('colr', concatenate([ascii('nclx'), Uint8Array.of(0, 1, 0, 13, 0, 1, 0x80)]))
 const gainMapNclx = box('colr', concatenate([ascii('nclx'), Uint8Array.of(0, 2, 0, 2, 0, 1, 0x80)]))
 
@@ -228,7 +235,9 @@ const association = (itemId: number, properties: readonly number[]): Uint8Array 
 const metadataBox = (
   rasters: GainMapTransformedRasters,
   offsets: Readonly<{ base: number; gainMap: number; toneMap: number }>,
-  lengths: Readonly<{ base: number; gainMap: number; toneMap: number }>,
+  base: CodedItem,
+  gainMap: CodedItem,
+  toneMap: Uint8Array,
 ): Uint8Array => {
   const handler = fullBox(
     'hdlr',
@@ -254,9 +263,9 @@ const metadataBox = (
     'iloc',
     concatenate([
       Uint8Array.of(0x44, 0, 0, 3),
-      itemLocation(1, offsets.base, lengths.base),
-      itemLocation(2, offsets.gainMap, lengths.gainMap),
-      itemLocation(3, offsets.toneMap, lengths.toneMap),
+      itemLocation(1, offsets.base, base.data.byteLength),
+      itemLocation(2, offsets.gainMap, gainMap.data.byteLength),
+      itemLocation(3, offsets.toneMap, toneMap.byteLength),
     ]),
   )
   const properties = box(
@@ -265,11 +274,11 @@ const metadataBox = (
       'ipco',
       ispe(rasters.base.width, rasters.base.height),
       pixi(3),
-      av1c,
+      av1c(base.level),
       srgbNclx,
       ispe(rasters.gainMap.width, rasters.gainMap.height),
       pixi(3),
-      av1c,
+      av1c(gainMap.level),
       gainMapNclx,
       ispe(rasters.base.width, rasters.base.height),
       srgbNclx,
@@ -278,8 +287,8 @@ const metadataBox = (
       'ipma',
       concatenate([
         bytes32(3),
-        association(1, [1, 2, 3, 4]),
-        association(2, [5, 6, 7, 8]),
+        association(1, [1, 2, 0x83, 4]),
+        association(2, [5, 6, 0x87, 8]),
         association(3, [9, 10]),
       ]),
     ),
@@ -296,6 +305,7 @@ const metadataBox = (
 }
 
 interface PreparedGainMapAvif {
+  readonly fileType: Uint8Array
   readonly metadata: Uint8Array
   readonly base: Uint8Array
   readonly gainMap: Uint8Array
@@ -319,7 +329,7 @@ const prepare = async (
     matrixCoefficients: 1,
     fullRange: true,
   })
-  let gainMap: MaterializedBytes
+  let gainMap: CodedItem
   try {
     gainMap = await standaloneAv1(rasters.gainMap, options.signal, budget, effectiveMaximum, {
       colorPrimaries: 2,
@@ -333,14 +343,13 @@ const prepare = async (
   }
   try {
     codedEvidence?.operation({ operationId: 'hdr-avif-coded-items', phase: 'complete' })
+    const fileType = gainMapFileType(Math.max(base.level, gainMap.level) <= 13)
     const provisional = metadataBox(
       rasters,
       { base: 0, gainMap: 0, toneMap: 0 },
-      {
-        base: base.data.byteLength,
-        gainMap: gainMap.data.byteLength,
-        toneMap: toneMap.byteLength,
-      },
+      base,
+      gainMap,
+      toneMap,
     )
     const mediaStart = fileType.byteLength + provisional.byteLength + 8
     const metadata = metadataBox(
@@ -350,11 +359,9 @@ const prepare = async (
         gainMap: mediaStart + base.data.byteLength,
         toneMap: mediaStart + base.data.byteLength + gainMap.data.byteLength,
       },
-      {
-        base: base.data.byteLength,
-        gainMap: gainMap.data.byteLength,
-        toneMap: toneMap.byteLength,
-      },
+      base,
+      gainMap,
+      toneMap,
     )
     const outputBytes =
       fileType.byteLength +
@@ -371,6 +378,7 @@ const prepare = async (
       throw limitExceeded('Gain-map AVIF output exceeds maxOutputBytes')
     }
     return Object.freeze({
+      fileType,
       metadata,
       base: base.data,
       gainMap: gainMap.data,
@@ -398,7 +406,7 @@ export const writeGainMapAvif = async (
     const prepared = await prepare(rasters, options)
     try {
       const chunks = [
-        fileType,
+        prepared.fileType,
         prepared.metadata,
         bytes32(
           8 + prepared.base.byteLength + prepared.gainMap.byteLength + prepared.toneMap.byteLength,

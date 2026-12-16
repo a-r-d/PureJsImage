@@ -190,6 +190,38 @@ export class Av1CoefficientDecoder {
     this.#range32x32 = defaults.range32.map((plane) => plane.map(makeCdf))
   }
 
+  animationCdfs(): Uint16Array[] {
+    return [
+      this.#eobPoint4x4,
+      this.#eobPoint4x8,
+      this.#eobPoint8x8,
+      this.#eobPoint8x16,
+      this.#eobPoint16x16,
+      this.#eobPoint16x32,
+      this.#eobPoint32x32,
+      this.#eobExtra4x4,
+      this.#eobExtra8x8,
+      this.#eobExtra16x16,
+      this.#eobExtra32x32,
+      this.#eobExtra64x64,
+      this.#dcSign,
+      this.#baseEob4x4,
+      this.#baseEob8x8,
+      this.#baseEob16x16,
+      this.#baseEob32x32,
+      this.#baseEob64x64,
+      this.#base4x4,
+      this.#base8x8,
+      this.#base16x16,
+      this.#base32x32,
+      this.#base64x64,
+      this.#range4x4,
+      this.#range8x8,
+      this.#range16x16,
+      this.#range32x32,
+    ].flat(2)
+  }
+
   read(
     plane: 0 | 1 | 2,
     width: CoefficientDimension,
