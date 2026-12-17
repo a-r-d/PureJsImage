@@ -242,8 +242,8 @@ if ('downloadUrl' in softwareSourceCode) {
   )
 }
 for (const [property, expected] of [
-  ['codeRepository', 'https://github.com/a-r-d/PureJsImage'],
-  ['citation', 'https://github.com/a-r-d/PureJsImage/blob/main/CITATION.cff'],
+  ['codeRepository', 'https://github.com/PureJsImage/PureJsImage'],
+  ['citation', 'https://github.com/PureJsImage/PureJsImage/blob/main/CITATION.cff'],
 ] as const) {
   if (softwareSourceCode[property] !== expected) {
     throw new Error(`Generated SoftwareSourceCode metadata has an invalid ${property}`)

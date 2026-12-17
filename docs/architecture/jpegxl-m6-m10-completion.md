@@ -1,6 +1,6 @@
 # JPEG XL M6 through M10 completion
 
-Status: this work merged in [PR 36](https://github.com/a-r-d/PureJsImage/pull/36) on
+Status: this work merged in [PR 36](https://github.com/PureJsImage/PureJsImage/pull/36) on
 2026-09-20 and shipped in 0.18.0 (tag `v0.18.0`). The record below is historical. Later
 JPEG XL changes are listed in `CHANGELOG.md`.
 
@@ -310,7 +310,7 @@ conformance cases also pass. The final source-pinned results are recorded below.
   cached requests and cancellation in Chromium, Firefox and WebKit.
 - [x] M6.5 measured gates and local handoff: source-pinned sixty-process report,
   recomputed acceptance validator and full repository check (2,896 passed, three
-  existing skips). Draft [PR 36](https://github.com/a-r-d/PureJsImage/pull/36) is open.
+  existing skips). Draft [PR 36](https://github.com/PureJsImage/PureJsImage/pull/36) is open.
   Remote checks and review remain separate from these completed local gates.
 
 

@@ -12,8 +12,8 @@ Check the version, release date, and release URLs again if a newer PureJsImage r
 | --- | --- |
 | Name | PureJsImage |
 | Homepage | https://purejsimage.com/ |
-| Source repository | https://github.com/a-r-d/PureJsImage |
-| Issue tracker | https://github.com/a-r-d/PureJsImage/issues |
+| Source repository | https://github.com/PureJsImage/PureJsImage |
+| Issue tracker | https://github.com/PureJsImage/PureJsImage/issues |
 | npm package | https://www.npmjs.com/package/purejsimage/v/0.21.0 |
 | Version | 0.21.0 |
 | Release date | 2026-12-12 |
@@ -29,8 +29,8 @@ Check the version, release date, and release URLs again if a newer PureJsImage r
 | User guides | https://purejsimage.com/guides/ |
 | API documentation | https://purejsimage.com/api/ |
 | Scientific formats | https://purejsimage.com/scientific-formats/ |
-| Citation instructions | https://github.com/a-r-d/PureJsImage/blob/main/CITATION.cff |
-| Release notes | https://github.com/a-r-d/PureJsImage/releases/tag/v0.21.0 |
+| Citation instructions | https://github.com/PureJsImage/PureJsImage/blob/main/CITATION.cff |
+| Release notes | https://github.com/PureJsImage/PureJsImage/releases/tag/v0.21.0 |
 
 ### Short description
 
@@ -82,7 +82,7 @@ Use these values:
 | Description | Use the scientific description above. |
 | Resource type | Select the closest available software resource or software library type. |
 | Alternate names | purejsimage; Pure JS Image |
-| Repository | https://github.com/a-r-d/PureJsImage |
+| Repository | https://github.com/PureJsImage/PureJsImage |
 | License | MIT |
 | Developer | Aaron Decker |
 | Current version | 0.21.0 |
@@ -137,7 +137,7 @@ The BIII search returned no PureJsImage result on 2026-12-12. Repeat the registr
 | Implementation type | Collection |
 | Author | Decker, Aaron |
 | Entry point | https://purejsimage.com/ |
-| Download or source page | https://github.com/a-r-d/PureJsImage |
+| Download or source page | https://github.com/PureJsImage/PureJsImage |
 | Version | 0.21.0 |
 | License openness | Free and open source |
 | Exact license | MIT license |
@@ -173,8 +173,8 @@ Do not add a biological term just to fill the field. PureJsImage is general imag
 - Whole-slide imaging: https://purejsimage.com/wsi/
 - OME-Zarr: https://purejsimage.com/ome-zarr/
 - TIFF comparison: https://purejsimage.com/tiff-comparison/
-- Repository: https://github.com/a-r-d/PureJsImage
-- Issue tracker: https://github.com/a-r-d/PureJsImage/issues
+- Repository: https://github.com/PureJsImage/PureJsImage
+- Issue tracker: https://github.com/PureJsImage/PureJsImage/issues
 
 Use `https://doi.org/10.5281/zenodo.25130571` as the implementation DOI. Leave the reference
 publication and biological term fields empty. Use RRID:SCR_028874 and bio.tools ID purejsimage

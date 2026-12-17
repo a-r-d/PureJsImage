@@ -141,11 +141,11 @@
   "accessibility": "Open access",
   "link": [
     {
-      "url": "https://github.com/a-r-d/PureJsImage",
+      "url": "https://github.com/PureJsImage/PureJsImage",
       "type": ["Repository"]
     },
     {
-      "url": "https://github.com/a-r-d/PureJsImage/issues",
+      "url": "https://github.com/PureJsImage/PureJsImage/issues",
       "type": ["Issue tracker"]
     }
   ],
@@ -156,7 +156,7 @@
       "version": "0.21.0"
     },
     {
-      "url": "https://github.com/a-r-d/PureJsImage/archive/refs/tags/v0.21.0.tar.gz",
+      "url": "https://github.com/PureJsImage/PureJsImage/archive/refs/tags/v0.21.0.tar.gz",
       "type": "Source code",
       "version": "0.21.0"
     }
@@ -171,11 +171,11 @@
       "type": ["API documentation"]
     },
     {
-      "url": "https://github.com/a-r-d/PureJsImage/blob/main/CITATION.cff",
+      "url": "https://github.com/PureJsImage/PureJsImage/blob/main/CITATION.cff",
       "type": ["Citation instructions"]
     },
     {
-      "url": "https://github.com/a-r-d/PureJsImage/releases/tag/v0.21.0",
+      "url": "https://github.com/PureJsImage/PureJsImage/releases/tag/v0.21.0",
       "type": ["Release notes"]
     },
     {

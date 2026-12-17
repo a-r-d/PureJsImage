@@ -6,14 +6,14 @@ change solves a real problem, stays focused and passes the relevant checks,
 there’s a good chance we’ll merge it.
 
 You can send a small fix directly. If you pick an issue, check the
-[open pull requests](https://github.com/a-r-d/PureJsImage/pulls) first so you
+[open pull requests](https://github.com/PureJsImage/PureJsImage/pulls) first so you
 can build on work someone has already started.
 
 **Discuss new dependencies with a maintainer before adding them.** This includes
 packages used only for tests, examples, benchmarks or tooling. See the
 [dependency policy](#dependencies).
 
-If PureJsImage has helped you, please [star the repository](https://github.com/a-r-d/PureJsImage)
+If PureJsImage has helped you, please [star the repository](https://github.com/PureJsImage/PureJsImage)
 and share it with someone who works with images. A short example of what you
 built is especially helpful. Both are optional and have no effect on PR review.
 
@@ -39,7 +39,7 @@ All three run without a separate build, browser or photo download.
 
 Have a similar bug? Reproduce it with a small generated image and show the expected
 dimensions or pixel values. Keep personal photos and their metadata private.
-You can [browse open issues](https://github.com/a-r-d/PureJsImage/issues)
+You can [browse open issues](https://github.com/PureJsImage/PureJsImage/issues)
 or go straight to the [pull request checklist](#pull-requests).
 
 ### Check a website change

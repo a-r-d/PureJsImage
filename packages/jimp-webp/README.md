@@ -11,7 +11,7 @@
   <a href="https://purejsimage.com/">Website</a> ·
   <a href="https://purejsimage.com/integrations/jimp-webp/"><strong>Package guide</strong></a> ·
   <a href="https://purejsimage.com/docs/">Docs</a> ·
-  <a href="https://github.com/a-r-d/PureJsImage/tree/main/packages/jimp-webp">Source</a>
+  <a href="https://github.com/PureJsImage/PureJsImage/tree/main/packages/jimp-webp">Source</a>
 </p>
 
 # Read and write WebP in Jimp

@@ -1,6 +1,6 @@
 # Crop an avatar and resize a JPEG in the browser
 
-[Open in StackBlitz](https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/migrations/playground?file=recipes.ts)
+[Open in StackBlitz](https://stackblitz.com/fork/github/PureJsImage/PureJsImage/tree/main/examples/migrations/playground?file=recipes.ts)
 or copy this directory into an empty folder. With Node.js 22.12 or newer,
 start the local server and open the URL it prints.
 

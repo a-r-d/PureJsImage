@@ -38,7 +38,7 @@ const tundraAvif = report.charts
 const sharpJxl = report.charts.some(
   (c) => c.format === 'jxl' && c.series.some((s) => s.encoder === 'Sharp'),
 )
-const sourceRoot = `https://github.com/a-r-d/PureJsImage/tree/${report.purejsimageRevision}`
+const sourceRoot = `https://github.com/PureJsImage/PureJsImage/tree/${report.purejsimageRevision}`
 ---
 
 <SiteLayout title="Image encoder file size and visual quality | PureJsImage"
@@ -138,7 +138,7 @@ const sourceRoot = `https://github.com/a-r-d/PureJsImage/tree/${report.purejsima
       <p>The JSON includes input and output hashes, byte counts, all three metrics and every matched-quality estimate.</p>
       <nav class="quality-links" aria-label="Measurement files">
         <a href={download} download="quality-curves.json">Download measurements</a>
-        <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/README.md#encoder-file-size-and-visual-quality">Generator instructions</a>
+        <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/README.md#encoder-file-size-and-visual-quality">Generator instructions</a>
         <a href={sourceRoot}>Measured codec revision {report.purejsimageRevision.slice(0,8)}</a>
       </nav>
     </section>

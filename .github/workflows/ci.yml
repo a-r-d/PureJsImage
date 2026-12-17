@@ -237,15 +237,15 @@ jobs:
           npm ci --prefix examples/image-js --ignore-scripts --no-audit --no-fund
           npm test --prefix examples/image-js
 
-      # Only a trusted main push uploads the site.
+      # The upstream repository ID survives an owner change and excludes forks.
       - name: Add IndexNow verification key
-        if: matrix.node-version == 26 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'a-r-d/PureJsImage'
+        if: matrix.node-version == 26 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
         env:
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
         run: npm run indexnow:prepare
 
       - name: Upload validated documentation
-        if: matrix.node-version == 26 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'a-r-d/PureJsImage'
+        if: matrix.node-version == 26 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
         uses: actions/upload-pages-artifact@v5
         with:
           include-hidden-files: true
@@ -257,7 +257,7 @@ jobs:
       !cancelled() && needs.check.result == 'success' &&
       (needs.focused.result == 'success' || needs.focused.result == 'skipped') &&
       (needs.integrations.result == 'success' || needs.integrations.result == 'skipped') &&
-      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'a-r-d/PureJsImage'
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
     permissions:
       contents: read
       pages: write

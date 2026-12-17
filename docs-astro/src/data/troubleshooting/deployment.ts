@@ -102,7 +102,7 @@ sharp({ create: { width: 16, height: 8, channels: 3, background: 'red' } })
     setup:
       'Use Git, curl and Node.js 24 in a fresh directory. The example project pins PureJsImage 0.22.0. Run the two blocks separately. Add authentication and rate limits before exposing the endpoint.',
     code: `# Terminal 1
-git clone --depth 1 --filter=blob:none --sparse https://github.com/a-r-d/PureJsImage.git
+git clone --depth 1 --filter=blob:none --sparse https://github.com/PureJsImage/PureJsImage.git
 git -C PureJsImage sparse-checkout set examples/image-endpoints
 cp -R PureJsImage/examples/image-endpoints jpeg-api
 cd jpeg-api
@@ -165,11 +165,11 @@ console.log(format, width, height)`,
       'The iPhone 12 Pro sample prints `jpeg 480 640`. Open `preview.jpg` and check the dogs are upright. Repeat with a photo from your phone. The experimental decoder supports a subset of HEIC files.',
     links: [
       {
-        href: 'https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic',
+        href: 'https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic',
         label: 'Download the HEIC Digital greyhound sample',
       },
       {
-        href: 'https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/heif-codec-support.md',
+        href: 'https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/heif-codec-support.md',
         label: 'Check tested files, limitations and patent notice',
       },
       {

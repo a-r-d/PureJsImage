@@ -130,7 +130,7 @@ test('keeps a one-line desktop header with the grouped navigation', async ({ pag
   await expect(page.locator('.header-actions .github-header')).toBeVisible()
   await expect(page.locator('.header-actions .github-header')).toHaveAttribute(
     'href',
-    'https://github.com/a-r-d/PureJsImage',
+    'https://github.com/PureJsImage/PureJsImage',
   )
   await expect(page.locator('.header-actions a', { hasText: 'GitHub' })).toHaveCount(0)
   await expect(page.locator('.nav-panel-extras')).toBeHidden()

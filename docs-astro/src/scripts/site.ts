@@ -237,7 +237,7 @@ export const initializeSite = () => {
     if (link?.href === 'https://www.npmjs.com/package/purejsimage') recordAction('npm_click')
     else if (
       link?.href.startsWith(
-        'https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/',
+        'https://stackblitz.com/fork/github/PureJsImage/PureJsImage/tree/main/examples/',
       )
     )
       recordAction('starter_click')
@@ -247,8 +247,8 @@ export const initializeSite = () => {
     )
       recordAction('fixture_click')
     else if (
-      link?.href === 'https://github.com/a-r-d/PureJsImage' ||
-      link?.href.startsWith('https://github.com/a-r-d/PureJsImage/')
+      link?.href === 'https://github.com/PureJsImage/PureJsImage' ||
+      link?.href.startsWith('https://github.com/PureJsImage/PureJsImage/')
     )
       recordAction('github_click')
   })

@@ -5,7 +5,7 @@ import request from '../../../../examples/nifra/try.ts?raw'
 import RecipeCode from '../../components/RecipeCode.astro'
 import SiteLayout from '../../layouts/SiteLayout.astro'
 
-const setup = `git clone --depth 1 --filter=blob:none --sparse https://github.com/a-r-d/PureJsImage.git
+const setup = `git clone --depth 1 --filter=blob:none --sparse https://github.com/PureJsImage/PureJsImage.git
 git -C PureJsImage sparse-checkout set examples/nifra docs-astro/public/fixtures/exif tests/fixtures/apng/valid
 cd PureJsImage/examples/nifra
 npm install --ignore-scripts
@@ -44,7 +44,7 @@ node try.ts`
 
         <section id="run">
           <h2>Make a 192-pixel thumbnail</h2>
-          <p>Start in an empty folder with Git, npm and Node.js 24. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/nifra">example project</a> uses <code>@nifrajs/core</code> and <code>@nifrajs/image</code> 5.19.0 with PureJsImage 0.25.0.</p>
+          <p>Start in an empty folder with Git, npm and Node.js 24. The <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/nifra">example project</a> uses <code>@nifrajs/core</code> and <code>@nifrajs/image</code> 5.19.0 with PureJsImage 0.25.0.</p>
           <RecipeCode id="nifra-setup" label="Terminal" code={setup} />
           <p>Expect <code>200 304</code> in the terminal. Open <code>thumb.webp</code>. The sun should be at the top left and the boat at the bottom right. On Node.js 24.16.0 the file measured 192 × 128 pixels and 2,736 bytes. Move it before running the script again.</p>
           <p>The <a href="/fixtures/exif/orientation-6.jpg" download>sample JPEG</a> stores 256 × 384 pixels. EXIF tag 6 turns them 90° clockwise, giving a display size of 384 × 256. A thumbnail at half the display width should also be half the display height.</p>

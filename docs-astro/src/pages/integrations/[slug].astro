@@ -40,7 +40,7 @@ const markdown = `/integrations/${slug}.md`
       <div class="nav-group">
         <strong>Resources</strong>
         <a href={markdown}>README in Markdown</a>
-        <a href={`https://github.com/a-r-d/PureJsImage/tree/main/packages/${slug}`}>Package source</a>
+        <a href={`https://github.com/PureJsImage/PureJsImage/tree/main/packages/${slug}`}>Package source</a>
         <a href={guide}>{alternative}</a>
       </div>
     </nav>
@@ -49,7 +49,7 @@ const markdown = `/integrations/${slug}.md`
         <a href="/integrations/">Integrations</a> /
         {published ? <a href={`https://www.npmjs.com/package/@purejsimage/${slug}`}>View on npm</a> : `@purejsimage/${slug}`}
       </div>
-      {!published && <p>In development. To try the example, <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/integrations.md#test-a-local-package">install a local tarball</a> in place of the scoped package.</p>}
+      {!published && <p>In development. To try the example, <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/integrations.md#test-a-local-package">install a local tarball</a> in place of the scoped package.</p>}
       <Fragment set:html={html} />
     </article>
   </main>

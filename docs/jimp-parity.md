@@ -23,7 +23,7 @@ both versions unless marked **2.3**. The
 [Jimp v2 migration notes](https://jimp-dev.github.io/jimp/guides/migrate-to-v2/)
 explain changes to methods with the same name.
 
-The baseline is [PureJsImage 0.21.0](https://github.com/a-r-d/PureJsImage/tree/v0.21.0).
+The baseline is [PureJsImage 0.21.0](https://github.com/PureJsImage/PureJsImage/tree/v0.21.0).
 **Built in** means the public API handles the stated job. **Recipe** needs
 application code or a combination of operations. **Partial** means an option,
 algorithm or part of the workflow differs. **Gap** means there is no matching

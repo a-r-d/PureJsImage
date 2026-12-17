@@ -11,14 +11,14 @@ import SiteLayout from '../layouts/SiteLayout.astro'
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>If your change solves a real problem, stays focused and passes the relevant checks, there’s a good chance we’ll merge it. You can send a small fix directly or <a href="https://github.com/a-r-d/PureJsImage/issues">browse open issues</a>. Check the <a href="https://github.com/a-r-d/PureJsImage/pulls">open pull requests</a> to see who’s working on a similar change.</p>
+          <p>If your change solves a real problem, stays focused and passes the relevant checks, there’s a good chance we’ll merge it. You can send a small fix directly or <a href="https://github.com/PureJsImage/PureJsImage/issues">browse open issues</a>. Check the <a href="https://github.com/PureJsImage/PureJsImage/pulls">open pull requests</a> to see who’s working on a similar change.</p>
         </section>
 
         <section id="first-test">
           <h2>Run the sideways photo test</h2>
-          <p>Clone <a href="https://github.com/a-r-d/PureJsImage">PureJsImage</a> and run these commands from the repository root with Node.js 24. You won’t need a browser or a photo download.</p>
+          <p>Clone <a href="https://github.com/PureJsImage/PureJsImage">PureJsImage</a> and run these commands from the repository root with Node.js 24. You won’t need a browser or a photo download.</p>
           <RecipeCode id="first-test-code" label="First test" code={'npm ci\nnpm test -- tests/orientation-recipe.test.ts'} />
-          <p>The <a href="https://github.com/a-r-d/PureJsImage/blob/main/tests/orientation-recipe.test.ts">first test</a> creates a 1600 × 1200 JPEG with a yellow square. The <a href="../blog/sideways-phone-photos/">orientation recipe</a> should turn it upright and produce a 300 × 400 portrait with yellow at (100, 75). Two more cases check crops, including which side of a <a href="/exif-orientation-test/">mirrored photo</a> contains the sun.</p>
+          <p>The <a href="https://github.com/PureJsImage/PureJsImage/blob/main/tests/orientation-recipe.test.ts">first test</a> creates a 1600 × 1200 JPEG with a yellow square. The <a href="../blog/sideways-phone-photos/">orientation recipe</a> should turn it upright and produce a 300 × 400 portrait with yellow at (100, 75). Two more cases check crops, including which side of a <a href="/exif-orientation-test/">mirrored photo</a> contains the sun.</p>
           <p>To report a bug, share a small generated image, the command and the result you expected. Keep personal photos and their metadata private.</p>
         </section>
 
@@ -35,7 +35,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 
         <section id="features">
           <h2>Adding functionality</h2>
-          <p><strong>Discuss new dependencies first.</strong> This includes tests, examples, benchmarks and tooling. If a package is essential, open an issue explaining why existing tools fall short and wait for a maintainer to agree. Keep approved packages in <code>devDependencies</code>. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/CONTRIBUTING.md#dependencies">dependency policy</a>.</p>
+          <p><strong>Discuss new dependencies first.</strong> This includes tests, examples, benchmarks and tooling. If a package is essential, open an issue explaining why existing tools fall short and wait for a maintainer to agree. Keep approved packages in <code>devDependencies</code>. See the <a href="https://github.com/PureJsImage/PureJsImage/blob/main/CONTRIBUTING.md#dependencies">dependency policy</a>.</p>
           <p>Explain why the feature belongs in PureJsImage and compare its technical value with its bundle-size, memory, maintenance, and API cost.</p>
           <p>For a substantial addition to the core or a default entry point, you may open an issue or discussion first. This is encouraged when the design or bundle impact is uncertain, but it is not required.</p>
           <div class="callout"><strong>Module boundaries.</strong> A transform, codec, provider, or other feature that can use a separate explicit import should remain outside the default bundle. A focused pull request does not require a prior issue.</div>
@@ -46,7 +46,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
           <h2>Tests and benchmarks</h2>
           <p>Run one related test file after each edit. Before opening your pull request, run the project checks and fast tests.</p>
           <RecipeCode id="check-code" label="Project checks" code="npm run check" />
-          <p>For JPEG XL encoder, ICC or color changes, use <code>npm run check:full</code> to include the slow tests. For browser tests, follow the <a href="https://github.com/a-r-d/PureJsImage/blob/main/CONTRIBUTING.md#tests-and-benchmarks">browser setup steps</a>.</p>
+          <p>For JPEG XL encoder, ICC or color changes, use <code>npm run check:full</code> to include the slow tests. For browser tests, follow the <a href="https://github.com/PureJsImage/PureJsImage/blob/main/CONTRIBUTING.md#tests-and-benchmarks">browser setup steps</a>.</p>
           <p>Also run the narrowest relevant fixture verifier or benchmark. Performance pull requests should report representative wall time and peak RSS, plus throughput, allocations, output size, or lossy quality when those measurements matter.</p>
           <div class="callout warning"><strong>Benchmark validity.</strong> Unsupported, corrupt, or invalid output is a failed benchmark regardless of speed.</div>
         </section>
@@ -77,12 +77,12 @@ import SiteLayout from '../layouts/SiteLayout.astro'
             <li>Remove unrelated lockfile changes and link the maintainer discussion for any new dependency.</li>
             <li>Describe the problem, approach, evidence, and any bundle-size, compatibility, or memory tradeoffs.</li>
           </ol>
-          <p>If a check fails and you’re stuck, include the command and error in the PR so we can help. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/CONTRIBUTING.md">full contributor guidelines</a>.</p>
+          <p>If a check fails and you’re stuck, include the command and error in the PR so we can help. See the <a href="https://github.com/PureJsImage/PureJsImage/blob/main/CONTRIBUTING.md">full contributor guidelines</a>.</p>
         </section>
 
         <section id="share">
           <h2>Help others find PureJsImage</h2>
-          <p>If PureJsImage has helped you, please <a href="https://github.com/a-r-d/PureJsImage">star the repository on GitHub</a> and share it with someone who works with images. A short example of what you built can help another developer get started. Stars and sharing are optional and have no effect on PR review.</p>
+          <p>If PureJsImage has helped you, please <a href="https://github.com/PureJsImage/PureJsImage">star the repository on GitHub</a> and share it with someone who works with images. A short example of what you built can help another developer get started. Stars and sharing are optional and have no effect on PR review.</p>
         </section>
 
         <section id="license">

@@ -11,7 +11,7 @@ functions produce a separate buffer.
 
 ## Open a Hubble image and save a preview
 
-Use Node.js 26 in a [checkout of PureJsImage](https://github.com/a-r-d/PureJsImage).
+Use Node.js 26 in a [checkout of PureJsImage](https://github.com/PureJsImage/PureJsImage).
 The example includes a small
 [Whirlpool Galaxy observation](../benchmark/astronomy/samples/SOURCES.md).
 

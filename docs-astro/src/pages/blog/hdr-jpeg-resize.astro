@@ -94,7 +94,7 @@ const methods = [
           <p>We tried a smaller change on two <a href="https://github.com/NMoroney/Awesome-Gain-Maps/tree/31792c11802cbbca05978e366838f1e2544c545e/images">independent test images</a>. The XMP uses a short name called an <a href="https://www.w3.org/TR/xml-names/#ns-qualnames">XML namespace prefix</a>. We changed <code>hdrgm</code> to <code>gmalt</code> in the declaration and every matching field in the second JPEG.</p>
           <p>The two names have the same length. The namespace address, offsets, decoded pixels and nine fields read by ExifTool stayed the same. Sharp and gainmap-js went from finding both maps to finding neither. Changing only the prefix in the base JPEG had no effect.</p>
           <p>PureJsImage 0.21.0 writes <code>h</code>. We repeated its XMP-only exports with an experimental writer that uses <code>hdrgm</code>. Now gainmap-js found five maps and Sharp found four. Sharp still missed the file made from the progressive sample. This experiment changed the writer in a separate process. The npm package still uses <code>h</code>.</p>
-          <p>If you try this experiment, use the <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/hdr-gain-map-study/prefix.mts">test writer</a>. It recalculates byte offsets when a prefix changes length.</p>
+          <p>If you try this experiment, use the <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/hdr-gain-map-study/prefix.mts">test writer</a>. It recalculates byte offsets when a prefix changes length.</p>
           <p>We also saw the reverse problem. When Sharp resized the two original test images with <code>keepGainMap()</code>, both Sharp and gainmap-js read the output maps. PureJsImage rejected the pairs because the ISO channel counts disagreed. These checks alone cannot settle which reader is correct.</p>
         </section>
         <section id="camera">
@@ -106,7 +106,7 @@ const methods = [
         <section id="reproduce">
           <h2>Repeat the test</h2>
           <p>We used Linux x64, Node.js 24.16.0, PureJsImage 0.21.0, Sharp 0.35.5, libvips 8.18.7, libultrahdr 2.0.2, gainmap-js 3.7.5 and ExifTool 13.65. We checked file structure and decoded components. Display brightness and visual quality remain untested.</p>
-          <p>From a PureJsImage checkout, run the <a href="https://github.com/a-r-d/PureJsImage/tree/main/benchmark/hdr-gain-map-study">experiment</a> with Node.js 24, npm, curl and Perl. The first run downloads about 8 MB of images and checks their SHA-256 hashes.</p>
+          <p>From a PureJsImage checkout, run the <a href="https://github.com/PureJsImage/PureJsImage/tree/main/benchmark/hdr-gain-map-study">experiment</a> with Node.js 24, npm, curl and Perl. The first run downloads about 8 MB of images and checks their SHA-256 hashes.</p>
           <RecipeCode id="study-command" label="Run the study" code={'cd benchmark/hdr-gain-map-study\nnpm ci --ignore-scripts\nnpm test'} />
           <p><a href="/research/hdr-gain-maps/results.csv" download>Download 69 checks (CSV)</a> · <a href="/research/hdr-gain-maps/results.json" download>Get the hashes, input URLs and Pixel checks (JSON)</a></p>
         </section>

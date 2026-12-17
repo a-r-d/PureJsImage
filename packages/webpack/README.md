@@ -11,7 +11,7 @@
   <a href="https://purejsimage.com/">Website</a> ·
   <a href="https://purejsimage.com/integrations/webpack/"><strong>Package guide</strong></a> ·
   <a href="https://purejsimage.com/docs/">Docs</a> ·
-  <a href="https://github.com/a-r-d/PureJsImage/tree/main/packages/webpack">Source</a>
+  <a href="https://github.com/PureJsImage/PureJsImage/tree/main/packages/webpack">Source</a>
 </p>
 
 # Set a JPEG size limit in webpack 5
@@ -90,4 +90,4 @@ Use `[name].[contenthash:12][ext]` for cacheable URLs. The plugin enables `optim
 
 An invalid option fails when you construct the plugin. Image errors appear in webpack's build results with the affected filename. If no encode fits, increase `maxBytes`, lower `minQuality` or resize the source before building. A failed build can leave earlier files in `dist`. Deploy only after a successful build.
 
-[webpack asset modules](https://webpack.js.org/guides/asset-modules/) · [MIT license](https://github.com/a-r-d/PureJsImage/blob/main/LICENSE)
+[webpack asset modules](https://webpack.js.org/guides/asset-modules/) · [MIT license](https://github.com/PureJsImage/PureJsImage/blob/main/LICENSE)

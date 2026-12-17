@@ -90,7 +90,7 @@ const settings = `functionGlobalContext: {
           <h2>Check the limits</h2>
           <p>The file node reads the entire photo before the helper runs. Choose a small local file. For a camera or upload, limit incoming bytes and concurrent messages at the source.</p>
           <p>The helper rejects inputs over 2,000,000 bytes or 4,000,000 pixels. It corrects EXIF orientation, fits the photo inside 1,600 × 1,600 without enlargement and calls <a href="/api/#encode-to-size"><code>encodeToSize()</code></a>. It tries qualities from 45 to 90 and can retry at 640 pixels wide when that reduces the width. Both sizes share a limit of ten attempts.</p>
-          <p><code>LIMIT_EXCEEDED</code> can mean the source exceeded a limit or no tested output fit. Check the input first. See <a href="/blog/jpeg-file-size/">how JPEG quality affects file size</a> and the <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/node-red">flow and integration tests</a>.</p>
+          <p><code>LIMIT_EXCEEDED</code> can mean the source exceeded a limit or no tested output fit. Check the input first. See <a href="/blog/jpeg-file-size/">how JPEG quality affects file size</a> and the <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/node-red">flow and integration tests</a>.</p>
         </section>
       </article>
     </div>

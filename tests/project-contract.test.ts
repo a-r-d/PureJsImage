@@ -373,6 +373,19 @@ describe('package contract', () => {
     }
   })
 
+  it('limits automatic Pages publication to main pushes in the original repository across owner changes', () => {
+    const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
+    const mainPush =
+      "github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'"
+    for (const step of ['Add IndexNow verification key', 'Upload validated documentation']) {
+      expect(ci).toContain(
+        `- name: ${step}\n        if: matrix.node-version == 26 && ${mainPush}\n`,
+      )
+    }
+    const pages = ci.split('\n  pages:\n')[1]?.split('\n    permissions:')[0]
+    expect(pages).toContain(`&&\n      ${mainPush}`)
+  })
+
   it('pins the Firefox and WebKit image to the Playwright version used by the tests', () => {
     const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
     const version = packageJson.devDependencies['@playwright/test']
@@ -1083,7 +1096,7 @@ describe('package contract', () => {
     expect(header).toContain('href={siteBase}')
     expect(header).toContain('https://lab.purejsimage.com/')
     expect(header).toContain('https://geo.purejsimage.com/')
-    expect(header).toContain('https://github.com/a-r-d/PureJsImage')
+    expect(header).toContain('https://github.com/PureJsImage/PureJsImage')
     expect(header).toContain('Scientific imagery')
     expect(header).toContain('Geospatial')
     expect(header).not.toContain('Open App')

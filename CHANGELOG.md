@@ -4,6 +4,11 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Point documentation, package metadata and citation links to
+  [PureJsImage/PureJsImage](https://github.com/PureJsImage/PureJsImage).
+
 ### Added
 
 - Read Delmic Odemis HDF5 spectra, intensity images, time traces and
@@ -25,6 +30,8 @@ All notable changes to PureJsImage are documented in this file.
   in some EMSA 1.0 spectra. Set `strictPointCount` to reject count mismatches.
 - Explicit GeoZarr and SRTM HGT probes report invalid JSON metadata and
   malformed tile sizes. Automatic detection can still skip unrelated inputs.
+- Keep automatic documentation deployments tied to the same GitHub
+  repository when its owner changes.
 
 ## [0.25.0] - 2026-12-16
 
@@ -2711,27 +2718,27 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 - Added full-decode PNG CRC validation and stricter critical-chunk ordering,
   uniqueness, palette, transparency, and trailing-data checks.
 
-[0.3.0]: https://github.com/a-r-d/PureJsImage/compare/v0.2.0...v0.3.0
-[0.4.0]: https://github.com/a-r-d/PureJsImage/compare/v0.3.0...v0.4.0
-[0.5.0]: https://github.com/a-r-d/PureJsImage/compare/v0.4.0...v0.5.0
-[0.6.0]: https://github.com/a-r-d/PureJsImage/compare/v0.5.0...v0.6.0
-[0.7.0]: https://github.com/a-r-d/PureJsImage/compare/v0.6.0...v0.7.0
-[0.8.0]: https://github.com/a-r-d/PureJsImage/compare/v0.7.0...v0.8.0
-[0.9.0]: https://github.com/a-r-d/PureJsImage/compare/v0.8.0...v0.9.0
-[0.10.0]: https://github.com/a-r-d/PureJsImage/compare/v0.9.0...v0.10.0
-[0.11.0]: https://github.com/a-r-d/PureJsImage/compare/v0.10.0...v0.11.0
-[0.12.0]: https://github.com/a-r-d/PureJsImage/compare/v0.11.0...v0.12.0
-[0.13.0]: https://github.com/a-r-d/PureJsImage/compare/v0.12.0...v0.13.0
-[0.14.0]: https://github.com/a-r-d/PureJsImage/compare/v0.13.0...v0.14.0
-[0.15.0]: https://github.com/a-r-d/PureJsImage/compare/v0.14.0...v0.15.0
-[0.16.0]: https://github.com/a-r-d/PureJsImage/compare/v0.15.0...v0.16.0
-[0.17.0]: https://github.com/a-r-d/PureJsImage/compare/v0.16.0...v0.17.0
-[0.18.0]: https://github.com/a-r-d/PureJsImage/compare/v0.17.0...v0.18.0
-[0.19.0]: https://github.com/a-r-d/PureJsImage/compare/v0.18.0...v0.19.0
-[0.20.0]: https://github.com/a-r-d/PureJsImage/compare/v0.19.0...v0.20.0
-[0.21.0]: https://github.com/a-r-d/PureJsImage/compare/v0.20.0...v0.21.0
-[0.22.0]: https://github.com/a-r-d/PureJsImage/compare/v0.21.0...v0.22.0
-[0.23.0]: https://github.com/a-r-d/PureJsImage/compare/v0.22.0...v0.23.0
-[0.24.0]: https://github.com/a-r-d/PureJsImage/compare/v0.23.0...v0.24.0
-[0.25.0]: https://github.com/a-r-d/PureJsImage/compare/v0.24.0...v0.25.0
-[Unreleased]: https://github.com/a-r-d/PureJsImage/compare/v0.25.0...HEAD
+[0.3.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.2.0...v0.3.0
+[0.4.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.3.0...v0.4.0
+[0.5.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.4.0...v0.5.0
+[0.6.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.5.0...v0.6.0
+[0.7.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.6.0...v0.7.0
+[0.8.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.7.0...v0.8.0
+[0.9.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.8.0...v0.9.0
+[0.10.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.9.0...v0.10.0
+[0.11.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.10.0...v0.11.0
+[0.12.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.11.0...v0.12.0
+[0.13.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.12.0...v0.13.0
+[0.14.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.13.0...v0.14.0
+[0.15.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.14.0...v0.15.0
+[0.16.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.15.0...v0.16.0
+[0.17.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.16.0...v0.17.0
+[0.18.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.17.0...v0.18.0
+[0.19.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.18.0...v0.19.0
+[0.20.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.19.0...v0.20.0
+[0.21.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.20.0...v0.21.0
+[0.22.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.21.0...v0.22.0
+[0.23.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.22.0...v0.23.0
+[0.24.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.23.0...v0.24.0
+[0.25.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.24.0...v0.25.0
+[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.25.0...HEAD

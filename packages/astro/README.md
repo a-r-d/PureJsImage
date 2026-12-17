@@ -11,7 +11,7 @@
   <a href="https://purejsimage.com/">Website</a> ·
   <a href="https://purejsimage.com/integrations/astro/"><strong>Package guide</strong></a> ·
   <a href="https://purejsimage.com/docs/">Docs</a> ·
-  <a href="https://github.com/a-r-d/PureJsImage/tree/main/packages/astro">Source</a>
+  <a href="https://github.com/PureJsImage/PureJsImage/tree/main/packages/astro">Source</a>
 </p>
 
 # Serve JPEG thumbnails on demand with Astro

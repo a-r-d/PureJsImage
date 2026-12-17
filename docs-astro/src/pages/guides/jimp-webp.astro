@@ -43,7 +43,7 @@ node dist/thumbnail.js photo.jpg preview.webp`
 
         <section id="install">
           <h2>Install Jimp and PureJsImage</h2>
-          <p>Start in an empty directory with Node.js 24. The two files below use the same packages as the <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/jimp-webp">tested example</a>.</p>
+          <p>Start in an empty directory with Node.js 24. The two files below use the same packages as the <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/jimp-webp">tested example</a>.</p>
           <RecipeCode id="jimp-webp-install" label="Install" code={install} />
           <p>The commands install Jimp 2.3.0. In a Jimp 1.7 project, use <code>jimp@1.7.0</code> and <code>@jimp/core@1.7.0</code> together. Both versions use the same adapter. Register one WebP handler per class.</p>
         </section>
@@ -59,7 +59,7 @@ node dist/thumbnail.js photo.jpg preview.webp`
           <h2>Convert a JPEG to WebP and read it back</h2>
           <p>Save this as <code>thumbnail.ts</code>. The script accepts a local JPEG, PNG or WebP file. It keeps smaller images at their original width and refuses to overwrite an existing output.</p>
           <RecipeCode id="jimp-webp-thumbnail" label="thumbnail.ts" code={thumbnail} />
-          <p>Compile the example first. Node.js 24 uses WebAssembly to run <code>.ts</code> files directly. We <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/jimp-webp/check.ts">tested the compiled JavaScript</a> with the WebAssembly global disabled.</p>
+          <p>Compile the example first. Node.js 24 uses WebAssembly to run <code>.ts</code> files directly. We <a href="https://github.com/PureJsImage/PureJsImage/blob/main/examples/jimp-webp/check.ts">tested the compiled JavaScript</a> with the WebAssembly global disabled.</p>
           <RecipeCode id="jimp-webp-run" label="Run the example" code={run} />
           <p>The <a href="/assets/readme/whole-slide-viewer.jpg">sample JPEG</a> measures 1400 × 864. Both versions produced a 320 × 197 WebP in Node.js 24.16.0. File sizes differed between Jimp versions.</p>
           <p>For a photo, adjust <code>quality</code> from 1 to 100. For a logo or screenshot, replace the options with <code>&#123; lossless: true &#125;</code> to preserve the resized pixels exactly. Resizing itself changes pixels.</p>
@@ -80,7 +80,7 @@ node dist/thumbnail.js photo.jpg preview.webp`
           <h3>This Jimp format only reads still WebP images</h3>
           <p>The adapter rejects animated WebP, even with just one frame. See <a href="/api/#open">how to select a frame or process an animation</a> with PureJsImage directly.</p>
           <h3>TypeScript errors in Jimp's PNG declarations</h3>
-          <p>Use the <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/jimp-webp">example dependencies and compiler settings</a>. Jimp 1.7 needs <code>@types/pngjs</code>. In 2.3.0, the PNG plugin's <code>loop</code> type conflicts with the core types when <code>exactOptionalPropertyTypes</code> is enabled.</p>
+          <p>Use the <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/jimp-webp">example dependencies and compiler settings</a>. Jimp 1.7 needs <code>@types/pngjs</code>. In 2.3.0, the PNG plugin's <code>loop</code> type conflicts with the core types when <code>exactOptionalPropertyTypes</code> is enabled.</p>
         </section>
       </article>
     </div>

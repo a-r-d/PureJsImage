@@ -2,7 +2,7 @@
 
 The most visible failures were a red JPEG crop turning purple, bright fringes around transparent images, and missing pixels when selecting a GIF frame. These checks use small images with known edges, so a change of one pixel or one row can fail a test. They measure reproducible failure cases. They do not estimate how often customers encounter them.
 
-The review started at [e2e1b153](https://github.com/a-r-d/PureJsImage/commit/e2e1b153). The fixes below are in the checkout after 0.24.0. The [changelog](../CHANGELOG.md) lists the behavior changes.
+The review started at [e2e1b153](https://github.com/PureJsImage/PureJsImage/commit/e2e1b153). The fixes below are in the checkout after 0.24.0. The [changelog](../CHANGELOG.md) lists the behavior changes.
 
 The [follow-up comparison](jimp-imagescript-output.md) runs these cases against Jimp 2.3.1 and ImageScript 4.4.1 and covers additional color, palette and TIFF failures.
 
@@ -10,10 +10,10 @@ The [follow-up comparison](jimp-imagescript-output.md) runs these cases against 
 
 | Starting point | Remaining failure | Test that distinguishes the paths |
 | --- | --- | --- |
-| [JPEG crop and unchanged axes](https://github.com/a-r-d/PureJsImage/commit/5a354513) and [scaled decoding](https://github.com/a-r-d/PureJsImage/commit/c3a96539) | Shrinking both axes could expand the crop. Even an aligned edge could mix in a neighboring color. | [Compare the thumbnail with a full decode followed by the same crop and resize](../tests/jpeg-progressive-crop.test.ts). Test black and white, then red and blue, at different sampling ratios. |
-| [EXIF on more formats](https://github.com/a-r-d/PureJsImage/commit/526d830f) | JPEG could borrow orientation from a later EXIF segment. Files carrying orientation only in XMP stayed sideways. | [Change the order of the metadata](../tests/metadata-preservation.test.ts). [Compare the pixels to an explicit rotation, then save and reopen](../browser-tests/exif-orientation.pw.ts). |
-| [PNG and APNG blending](https://github.com/a-r-d/PureJsImage/commit/2d69e38c), [overlays and masks](https://github.com/a-r-d/PureJsImage/commit/5320fe59) and [native grayscale](https://github.com/a-r-d/PureJsImage/commit/a044f806) | A filter could brighten a flat foreground when its calculated alpha exceeded the display range. | [Resize before and after flattening onto the same color](../tests/resize-alpha-output.test.ts). Compare alpha with a separately resized mask. Check [native samples](../tests/native-precision.test.ts) and both WASM builds. |
-| [Codec and SVG fixes](https://github.com/a-r-d/PureJsImage/commit/efd54480) | A cropped row can end exactly at the last pixel. Some writers required an extra gap after it. | [Compare a crop with packed rows](../tests/lossless-output.test.ts) across a decoder block boundary. Check [WebP inside TIFF](../tests/tiff.test.ts) too. |
+| [JPEG crop and unchanged axes](https://github.com/PureJsImage/PureJsImage/commit/5a354513) and [scaled decoding](https://github.com/PureJsImage/PureJsImage/commit/c3a96539) | Shrinking both axes could expand the crop. Even an aligned edge could mix in a neighboring color. | [Compare the thumbnail with a full decode followed by the same crop and resize](../tests/jpeg-progressive-crop.test.ts). Test black and white, then red and blue, at different sampling ratios. |
+| [EXIF on more formats](https://github.com/PureJsImage/PureJsImage/commit/526d830f) | JPEG could borrow orientation from a later EXIF segment. Files carrying orientation only in XMP stayed sideways. | [Change the order of the metadata](../tests/metadata-preservation.test.ts). [Compare the pixels to an explicit rotation, then save and reopen](../browser-tests/exif-orientation.pw.ts). |
+| [PNG and APNG blending](https://github.com/PureJsImage/PureJsImage/commit/2d69e38c), [overlays and masks](https://github.com/PureJsImage/PureJsImage/commit/5320fe59) and [native grayscale](https://github.com/PureJsImage/PureJsImage/commit/a044f806) | A filter could brighten a flat foreground when its calculated alpha exceeded the display range. | [Resize before and after flattening onto the same color](../tests/resize-alpha-output.test.ts). Compare alpha with a separately resized mask. Check [native samples](../tests/native-precision.test.ts) and both WASM builds. |
+| [Codec and SVG fixes](https://github.com/PureJsImage/PureJsImage/commit/efd54480) | A cropped row can end exactly at the last pixel. Some writers required an extra gap after it. | [Compare a crop with packed rows](../tests/lossless-output.test.ts) across a decoder block boundary. Check [WebP inside TIFF](../tests/tiff.test.ts) too. |
 
 ### JPEG crop quality and cost
 

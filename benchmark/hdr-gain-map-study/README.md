@@ -86,7 +86,7 @@ Use the intact `paired.jpg` to test readers.
 
 ### Two XML controls
 
-1. **Change the writer.** The [published writer](https://github.com/a-r-d/PureJsImage/blob/v0.21.0/src/hdr/jpeg-output.ts#L176-L223)
+1. **Change the writer.** The [published writer](https://github.com/PureJsImage/PureJsImage/blob/v0.21.0/src/hdr/jpeg-output.ts#L176-L223)
    uses `h` for the Adobe gain-map namespace. [prefix.mts](prefix.mts) starts in
    a separate Node process, checks the module hash and substitutes `hdrgm` in
    both XMP packets in memory. The writer recomputes lengths and offsets.

@@ -1,6 +1,6 @@
 # Resize a JPEG before upload in React
 
-[Try the React starter in StackBlitz](https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/react-upload?file=main.tsx)
+[Try the React starter in StackBlitz](https://stackblitz.com/fork/github/PureJsImage/PureJsImage/tree/main/examples/react-upload?file=main.tsx)
 or copy this folder outside the repository. To run locally, use Node.js 22.12 or newer.
 
 ```sh

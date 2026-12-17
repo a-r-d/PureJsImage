@@ -6,7 +6,7 @@ import worker from '../../../../examples/image-endpoints/worker.ts?raw'
 import RecipeCode from '../../components/RecipeCode.astro'
 import SiteLayout from '../../layouts/SiteLayout.astro'
 
-const setup = `git clone --depth 1 --filter=blob:none --sparse https://github.com/a-r-d/PureJsImage.git
+const setup = `git clone --depth 1 --filter=blob:none --sparse https://github.com/PureJsImage/PureJsImage.git
 git -C PureJsImage sparse-checkout set examples/image-endpoints
 cp -R PureJsImage/examples/image-endpoints jpeg-api
 cd jpeg-api
@@ -49,7 +49,7 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
 
         <section id="run">
           <h2>Run a local thumbnail server</h2>
-          <p>Use Node.js 24 and Git in a new folder. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/image-endpoints">example project</a> includes PureJsImage 0.22.0 and three local servers. These commands start Express.</p>
+          <p>Use Node.js 24 and Git in a new folder. The <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/image-endpoints">example project</a> includes PureJsImage 0.22.0 and three local servers. These commands start Express.</p>
           <RecipeCode id="endpoint-setup" label="Terminal 1" code={setup} />
           <p>All three servers use port 3000. Stop the first one before trying another.</p>
           <div class="table-wrap"><table>
@@ -76,12 +76,12 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
             <RecipeCode id="endpoint-handler" label="thumbnail.ts" code={thumbnail} />
           </details>
           <p>The handler imports <code>purejsimage/browser</code> so it can read bytes without Node file APIs. Its only registered codec is JPEG. For local files on disk, see <a href="/guides/nifra/#route">how to serve JPEG, PNG and WebP in Nifra</a>.</p>
-          <p>The <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/image-endpoints/tsconfig.example.json">example TypeScript config</a> enables <code>allowImportingTsExtensions</code> for the <code>.ts</code> imports and includes <code>DOM.AsyncIterable</code> so TypeScript recognizes streamed request bodies.</p>
+          <p>The <a href="https://github.com/PureJsImage/PureJsImage/blob/main/examples/image-endpoints/tsconfig.example.json">example TypeScript config</a> enables <code>allowImportingTsExtensions</code> for the <code>.ts</code> imports and includes <code>DOM.AsyncIterable</code> so TypeScript recognizes streamed request bodies.</p>
         </section>
 
         <section id="express">
           <h2>Express</h2>
-          <p>For Express alone, copy <a href="#handler"><code>thumbnail.ts</code></a> and <code>express.ts</code> to an empty folder. Follow the <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/image-endpoints#serve-jpeg-thumbnails">two-file setup</a> to skip Next.js and Wrangler.</p>
+          <p>For Express alone, copy <a href="#handler"><code>thumbnail.ts</code></a> and <code>express.ts</code> to an empty folder. Follow the <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/image-endpoints#serve-jpeg-thumbnails">two-file setup</a> to skip Next.js and Wrangler.</p>
           <p>Register the route before any middleware that reads JPEG bodies. The <a href="https://nodejs.org/api/stream.html#readableiteratoroptions">Node stream iterator</a> keeps the socket open long enough to return HTTP 413 if the upload is too large.</p>
           <RecipeCode id="endpoint-express" label="express.ts" code={express} />
         </section>
@@ -98,7 +98,7 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
           <h2>Cloudflare Workers</h2>
           <p>Moving a Sharp resize into a Worker? <a href="/troubleshooting/sharp-cloudflare-workers/">Try the local Worker with a sample JPEG</a>.</p>
           <p>Already using PureJsImage 0.17.0? <a href="/guides/upgrade-from-0-17/">Compare the same Worker on 0.17.0 and 0.21.0</a> before changing the JPEG size limit.</p>
-          <p>Use <code>worker.ts</code> as the <code>main</code> file in <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/image-endpoints/wrangler.jsonc">wrangler.jsonc</a>. The <a href="https://developers.cloudflare.com/workers/runtime-apis/handlers/fetch/">fetch handler</a> checks the path and HTTP method before it reads the body.</p>
+          <p>Use <code>worker.ts</code> as the <code>main</code> file in <a href="https://github.com/PureJsImage/PureJsImage/blob/main/examples/image-endpoints/wrangler.jsonc">wrangler.jsonc</a>. The <a href="https://developers.cloudflare.com/workers/runtime-apis/handlers/fetch/">fetch handler</a> checks the path and HTTP method before it reads the body.</p>
           <RecipeCode id="endpoint-worker" label="worker.ts" code={worker} />
           <p><a href="https://developers.cloudflare.com/workers/wrangler/commands/workers/">Wrangler runs this example locally</a>. The <a href="https://developers.cloudflare.com/workers/platform/limits/#cpu-time">Workers Free plan allows 10 ms of CPU time per HTTP request</a>. Resizing a photo can exceed that budget. Test the photos and concurrency you expect before choosing a plan.</p>
         </section>

@@ -22,9 +22,9 @@
 
 <p>
   <a href="https://www.npmjs.com/package/purejsimage"><img alt="npm version" src="https://img.shields.io/npm/v/purejsimage?logo=npm&amp;logoColor=white&amp;color=d52677&amp;labelColor=262a3e"></a>
-  <a href="https://github.com/a-r-d/PureJsImage/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/a-r-d/PureJsImage/ci.yml?branch=main&amp;logo=githubactions&amp;logoColor=white&amp;label=CI&amp;labelColor=262a3e"></a>
-  <a href="https://github.com/a-r-d/PureJsImage/blob/main/package.json"><img alt="Zero runtime dependencies" src="https://img.shields.io/badge/runtime_dependencies-0-0866cd?labelColor=262a3e"></a>
-  <a href="https://github.com/a-r-d/PureJsImage/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/purejsimage?color=6b57e8&amp;labelColor=262a3e"></a>
+  <a href="https://github.com/PureJsImage/PureJsImage/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/PureJsImage/PureJsImage/ci.yml?branch=main&amp;logo=githubactions&amp;logoColor=white&amp;label=CI&amp;labelColor=262a3e"></a>
+  <a href="https://github.com/PureJsImage/PureJsImage/blob/main/package.json"><img alt="Zero runtime dependencies" src="https://img.shields.io/badge/runtime_dependencies-0-0866cd?labelColor=262a3e"></a>
+  <a href="https://github.com/PureJsImage/PureJsImage/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/purejsimage?color=6b57e8&amp;labelColor=262a3e"></a>
 </p>
 
 <p>
@@ -208,7 +208,7 @@ and by Jeff Hester, Paul Scowen (ASU) and NASA/ESA. Cropped and color mapped.
 | Your input | Working example |
 | --- | --- |
 | File path or Buffer | [Make a JPEG thumbnail in Node.js or AWS Lambda](https://purejsimage.com/resize-image-nodejs/) |
-| Browser File or uploaded photo | [Fit a JPEG into 500 KB](https://purejsimage.com/compress-image-before-upload/) · [Starter project](https://github.com/a-r-d/PureJsImage/tree/main/examples/jpeg-upload) |
+| Browser File or uploaded photo | [Fit a JPEG into 500 KB](https://purejsimage.com/compress-image-before-upload/) · [Starter project](https://github.com/PureJsImage/PureJsImage/tree/main/examples/jpeg-upload) |
 | React or server uploads | [React upload preview](https://purejsimage.com/guides/react-image-upload/) · [Express, Next.js and Workers endpoints](https://purejsimage.com/guides/image-endpoints/) |
 | Sideways or mirrored thumbnails | [Download all eight EXIF orientation test images](https://purejsimage.com/exif-orientation-test/) |
 | RGBA bytes, Canvas or ImageData | [Resize pixels and save a PNG](https://purejsimage.com/raw-pixels/) |
@@ -1877,7 +1877,7 @@ Research resource identifier · [PureJsImage (RRID:SCR_028874)](https://scicrunc
 
 Yingquan (Cody) Wu’s [*Improved LZ77 Compression with Match-Length-Dependent Sliding Windows*](https://arxiv.org/abs/2610.06530v1)
 (2026, [revised preprint](https://arxiv.org/abs/2610.06530v2)) inspired the
-[lossless WebP encoder changes in PR #78](https://github.com/a-r-d/PureJsImage/pull/78).
+[lossless WebP encoder changes in PR #78](https://github.com/PureJsImage/PureJsImage/pull/78).
 Wu studied how far back to search for a match of a given length. PureJsImage
 also estimates whether copying the extra pixels in a longer match saves enough
 bits to cover the cost of a greater distance. The [WebP benchmark report](benchmark/webp/lossless.md)
@@ -1885,7 +1885,7 @@ explains how we chose and tested this rule.
 
 ### TIFF and scientific image decoding
 
-Three questions guided the [decoder experiments in PR #79](https://github.com/a-r-d/PureJsImage/pull/79).
+Three questions guided the [decoder experiments in PR #79](https://github.com/PureJsImage/PureJsImage/pull/79).
 The [benchmark report](benchmark/decompression/README.md) measures each change separately.
 
 - **How can a copy repeat bytes it is still writing?** Yakiv Shavidze’s
@@ -1906,7 +1906,7 @@ The [benchmark report](benchmark/decompression/README.md) measures each change s
 ### PNG and JPEG decoding
 
 The [benchmark report](benchmark/jpeg-png-decode/README.md) shows which images
-decoded faster after [PR #80](https://github.com/a-r-d/PureJsImage/pull/80)
+decoded faster after [PR #80](https://github.com/PureJsImage/PureJsImage/pull/80)
 and which took longer. Pixel hashes and layouts matched the previous decoder
 on all 138 inputs.
 
@@ -1918,7 +1918,7 @@ on all 138 inputs.
   valid groups together. If a group contains a bad index, it checks one pixel
   at a time to report the first error.
 - **PNG filters.** The decoder now shares a lookup table with
-  [our encoder](https://github.com/a-r-d/PureJsImage/commit/2e8befb0960fe65d1adc9fec05cfa0618495af1d)
+  [our encoder](https://github.com/PureJsImage/PureJsImage/commit/2e8befb0960fe65d1adc9fec05cfa0618495af1d)
   to compute the [Paeth predictor](https://www.w3.org/TR/png-3/#9Filters).
 - **ICC color conversion.** We skip a calculation when we can prove that the
   other two color channels cannot change the output byte. We developed this
@@ -1935,8 +1935,8 @@ on all 138 inputs.
 [Watch the story on YouTube](https://www.youtube.com/watch?v=zQfWFeMSOOI) (13 min)
 
 First pull requests are welcome. [Run your first test](CONTRIBUTING.md#your-first-change)
-or [browse open issues](https://github.com/a-r-d/PureJsImage/issues).
-If PureJsImage helped you, please [star the repo](https://github.com/a-r-d/PureJsImage)
+or [browse open issues](https://github.com/PureJsImage/PureJsImage/issues).
+If PureJsImage helped you, please [star the repo](https://github.com/PureJsImage/PureJsImage)
 and share what you built.
 
 ```sh
@@ -1961,7 +1961,7 @@ Thank you to everyone who has contributed to PureJsImage!
   <a href="https://github.com/Beehtrix"><img src="https://avatars.githubusercontent.com/u/26940511?s=128&amp;v=4" width="64" height="64" alt="@Beehtrix" title="@Beehtrix"></a>
 </p>
 
-[See their contributions](https://github.com/a-r-d/PureJsImage/graphs/contributors) ·
+[See their contributions](https://github.com/PureJsImage/PureJsImage/graphs/contributors) ·
 [Make your first contribution](CONTRIBUTING.md#your-first-change)
 
 ## License
