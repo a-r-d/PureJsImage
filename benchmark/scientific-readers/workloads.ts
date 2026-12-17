@@ -1285,7 +1285,7 @@ export const scientificReaderWorkloads: readonly ScientificWorkload[] = Object.f
     title: 'TIA EMI metadata with SER companion plane',
     readerId: 'purejsimage/tia-emi',
     fixtureId: 'tia-emi',
-    selection: plane({ region: { x: 0, y: 0, width: 8, height: 8 } }),
+    selection: plane({ displayAxes: ['x', 'y'], region: { x: 0, y: 0, width: 8, height: 8 } }),
     directRangeReader: true,
   }),
   workload({
