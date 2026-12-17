@@ -5,6 +5,7 @@ import { type XmlElement, xmlChildren } from '../../xml.ts'
 import type { ScientificAxisDescriptor, ScientificDataset } from '../dataset.ts'
 import { readVtiXml, vtiBinary, vtiSpans } from '../formats/vti.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { xmlRootPrefix } from '../xml-prefix.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { microscopyLimits } from './microscopy-shared.ts'
 import { arrayDocument } from './shared.ts'
@@ -132,8 +133,8 @@ const asciiSource = (text: string, type: RasterSampleType, count: number) => {
 }
 
 const signature = (prefix: Uint8Array) =>
-  /^\s*(?:<\?xml\s[^>]*>\s*)?<VTKFile\s[^>]*\btype\s*=\s*["']ImageData["']/u.test(
-    new TextDecoder().decode(prefix).replaceAll(/<!--[\s\S]*?-->/gu, ''),
+  /^<VTKFile(?=\s)[^<>]*\stype\s*=\s*["']ImageData["']/u.test(
+    xmlRootPrefix(new TextDecoder().decode(prefix)),
   )
 
 export const vtiReader: ScientificReader = Object.freeze({

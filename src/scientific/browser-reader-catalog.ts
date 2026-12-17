@@ -1,6 +1,7 @@
 import { invalidInput, unsupportedFormat } from '../errors.ts'
 import type { ScientificReader } from './reader.ts'
 import { scientificResourceHints } from './readers/shared.ts'
+import { xmlRootPrefix } from './xml-prefix.ts'
 import {
   generatedScientificBrowserReaderCatalog,
   generatedScientificSignatures,
@@ -65,10 +66,7 @@ const sharedHeaderReaders = (header: Uint8Array, leaf: string): readonly string[
   }
   if (text.startsWith('<')) {
     // Ignore prologs and comments. Never expand entities or follow XML references here.
-    const root = text
-      .replace(/<\?[\s\S]*?\?>|<!--[\s\S]*?-->/gu, '')
-      .trimStart()
-      .match(/^<(?:[\w.-]+:)?([\w.-]+)(?:\s|\/?>)/u)?.[1]
+    const root = xmlRootPrefix(text).match(/^<(?:[\w.-]+:)?([\w.-]+)(?:\s|\/?>)/u)?.[1]
     if (root === 'SpimData') return ['purejsimage/bdv']
     if (root === 'XFDU') return ['purejsimage/sentinel1']
     if (root === 'root') return ['purejsimage/empad']

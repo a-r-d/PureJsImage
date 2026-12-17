@@ -14,6 +14,7 @@ import {
   type ScientificReader,
   type ScientificResource,
 } from '../reader.ts'
+import { xmlRootPrefix } from '../xml-prefix.ts'
 import { arrayDocument } from './shared.ts'
 import { createTiffReader } from './tiff.ts'
 import { getTiffScientificDocumentBridge } from './tiff-bridge.ts'
@@ -143,10 +144,7 @@ const openMeasurement = async (
 const manifestPrefix = (prefix: Uint8Array) => {
   const text = new TextDecoder().decode(prefix).trimStart()
   return (
-    !text ||
-    text.startsWith('<?xml') ||
-    text.startsWith('<!--') ||
-    /^<(?:[\w.-]+:)?XFDU\s/u.test(text)
+    !text || text.startsWith('<?') || text.startsWith('<!--') || /^<(?:[\w.-]+:)?XFDU\s/u.test(text)
   )
 }
 
@@ -156,8 +154,8 @@ export const sentinel1Reader: ScientificReader = Object.freeze({
   async probe(context: Readonly<ScientificOpenContext>) {
     const { source } = context.primary
     const bytes = await readExactly(source, 0, Math.min(source.size, 1536), context)
-    const text = new TextDecoder().decode(bytes).replaceAll(/<!--[\s\S]*?-->/gu, '')
-    const root = /^\s*(?:<\?xml\s[^>]*>\s*)?<(?:[\w.-]+:)?XFDU\s[^>]*>/u.exec(text)
+    const text = xmlRootPrefix(new TextDecoder().decode(bytes))
+    const root = /^<(?:[\w.-]+:)?XFDU\s[^<>]*>/u.exec(text)
     const version = /\sversion\s*=\s*["'][^"']*\/sentinel-1\/sar\/level-1\/grd\//u
     return { confidence: root && version.test(root[0]) ? 1 : 0 }
   },

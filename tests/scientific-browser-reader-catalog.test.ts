@@ -16,6 +16,19 @@ const manifest = parseCapabilityManifest(
 )
 
 describe('generated browser scientific reader catalog', () => {
+  it('skips only complete XML prolog entries and never joins fragments into a root', () => {
+    const ids = (xml: string) =>
+      candidateScientificBrowserReaders({ header: new TextEncoder().encode(xml) }).map(
+        ({ id }) => id,
+      )
+    const prolog = '<?xml version="1.0"?>\n<!-- <SpimData/> -->\n<?style data?>'
+    expect(ids(`${prolog}<xfdu:XFDU version="test">`)).toEqual(['purejsimage/sentinel1'])
+    expect(ids(`${prolog}<VTKFile type="ImageData">`)).toEqual(['purejsimage/vti'])
+    for (const xml of ['<VT<!-- -->KFile/>', '<VT<?data?>KFile/>', '<!-- <VTKFile/>']) {
+      expect(ids(xml)).not.toContain('purejsimage/vti')
+    }
+  })
+
   it('recognizes local store metadata by leaf name and keeps byte signatures authoritative', () => {
     for (const [name, id] of [
       ['sample.n5/attributes.json', 'n5'],

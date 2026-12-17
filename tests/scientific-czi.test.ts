@@ -37,6 +37,12 @@ const entry = (tile: number) => 704 + 112 * (3 - tile)
 const subblock = (tile: number) => 1376 + 416 * tile
 
 describe('CZI scenes, mosaics and pyramid levels', () => {
+  it('ignores only trailing padding in fixed-width segment names', async () => {
+    const bytes = file()
+    bytes[15] = 65
+    await expect(open(bytes)).rejects.toMatchObject({ code: 'UNSUPPORTED_FORMAT' })
+  })
+
   it('orders scenes and overlays the larger M index regardless of directory order', async () => {
     const doc = await open()
     expect(doc.datasets.map((d) => d.id)).toEqual(['scene-0', 'scene-1'])

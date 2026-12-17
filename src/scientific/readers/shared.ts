@@ -23,7 +23,7 @@ import { createScientificDatasetIdentity, identifyScientificDataset } from '../r
 export const scientificResourceHints = (
   resource: Pick<ScientificResource, 'name' | 'mediaType'>,
 ) => {
-  const path = resource.name?.replace(/[?#].*$/u, '') ?? ''
+  const path = resource.name?.split(/[?#]/u, 1)[0] ?? ''
   const leaf = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1).toLowerCase()
   const dot = leaf.lastIndexOf('.')
   const extension = dot < 0 || dot === leaf.length - 1 ? undefined : leaf.slice(dot + 1)

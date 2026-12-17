@@ -185,6 +185,7 @@ describe('Sentinel-1 SAFE GRD', () => {
       manifest.replace('/grd/', '/slc/'),
       manifest.replaceAll('sentinel-1/sar', 'sentinel-2/sar'),
       manifest.replace('version="esa/safe', 'title="esa/safe'),
+      manifest.replace('xfdu:XFDU', 'xfdu:XF<!-- comment -->DU'),
       `<outer>${manifest}</outer>`,
     ]) {
       const { context, paths } = store(xml)

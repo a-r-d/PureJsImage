@@ -2,7 +2,11 @@ import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.
 import { checkExtent, uint64, viewOf } from './microscopy-shared.ts'
 
 const ascii = new TextDecoder()
-export const cziLabel = (bytes: Uint8Array) => ascii.decode(bytes).replace(/\0+$/, '')
+export const cziLabel = (bytes: Uint8Array) => {
+  let length = bytes.length
+  while (length && bytes[length - 1] === 0) length--
+  return ascii.decode(bytes.subarray(0, length))
+}
 
 export interface CziTile {
   readonly entry: Uint8Array

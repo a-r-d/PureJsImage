@@ -68,6 +68,8 @@ describe('VTK XML ImageData', () => {
       ).resolves.toEqual({ confidence: 1 })
     for (const xml of [
       ascii.replace('ImageData', 'PolyData'),
+      ascii.replace('VTKFile', 'VT<!-- comment -->KFile'),
+      ascii.replace('type=', 'data-type='),
       `<other>${ascii}</other>`,
       `<!-- ${ascii} -->`,
     ])
