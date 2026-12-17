@@ -176,14 +176,14 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 163887,
-      "gzipBytes": 200635,
-      "minifiedBytes": 652356
+      "brotliBytes": 163699,
+      "gzipBytes": 200628,
+      "minifiedBytes": 652353
     },
     "allReaders": {
-      "brotliBytes": 445088,
-      "gzipBytes": 563825,
-      "minifiedBytes": 1803761
+      "brotliBytes": 445671,
+      "gzipBytes": 564514,
+      "minifiedBytes": 1805705
     },
     "allStableCodecs": {
       "brotliBytes": 521055,
@@ -206,14 +206,14 @@
       "minifiedBytes": 142299
     },
     "installedPackage": {
-      "bytes": 13688150,
+      "bytes": 13694656,
       "productionPackageCount": 1
     },
     "packageVersion": "0.25.0",
     "scientificPlatform": {
-      "brotliBytes": 70378,
-      "gzipBytes": 82477,
-      "minifiedBytes": 253561
+      "brotliBytes": 70295,
+      "gzipBytes": 82507,
+      "minifiedBytes": 253649
     }
   },
   "ordinary": {
@@ -921,7 +921,7 @@
       "oracle": "OME metadata selects the OME reader and exposes x/y/z/channel/time axes.",
       "packageExport": "purejsimage/scientific/readers/ome-tiff",
       "resourceModel": "companion-set",
-      "supportBoundary": "Read implicit and explicit IFD mappings, RGB stacks and named companion files with matching OME UUIDs. The time axis uses complete, consistent Plane DeltaT values, then a positive Pixels TimeIncrement, otherwise frame indices. Omitted time units default to seconds. Unresolved references and mixed samples per channel are rejected."
+      "supportBoundary": "Read implicit and explicit IFD mappings, RGB stacks and named companion files with matching OME UUIDs. Each logical plane in an image needs its own IFD. Omitted physical size units default to micrometers. Pyramid calibration assumes a common field of view. The time axis uses complete, consistent Plane DeltaT values, then a positive Pixels TimeIncrement, otherwise frame indices. Omitted time units default to seconds. Unresolved references, non-TIFF pixel storage and mixed samples per channel are rejected."
     },
     {
       "benchmarkCoverage": {
@@ -1339,7 +1339,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/ndpi",
       "resourceModel": "single",
-      "supportBoundary": "Read little-endian NDPI with 64-bit directory and strip offsets and counts. Read intersecting self-contained JPEG strips or indexed baseline 4:4:4 JPEG intervals aligned to MCU rows. Oversized dimensions require the restart index. JPEG limits apply per strip or span. The indexed header limit is 1 MiB and the span limit is 16 MiB."
+      "supportBoundary": "Read little-endian NDPI with 64-bit directory and strip offsets and counts. Images must use top-left orientation and decrease in size within each focus plane. Read intersecting self-contained JPEG strips or indexed baseline 4:4:4 JPEG intervals aligned to MCU rows. Oversized dimensions require the restart index. JPEG limits apply per strip or span. The indexed header limit is 1 MiB and the span limit is 16 MiB."
     },
     {
       "benchmarkCoverage": {

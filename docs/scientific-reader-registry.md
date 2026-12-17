@@ -142,7 +142,7 @@ It expands only the requested chunks.
 | CZI | For multiple scenes, choose a dataset such as `scene-0`. For a single scene, use `image`. Choose a level with `resolutionLevel`. At overlapping pixels the tile with the highest M index wins. | Single-file Gray8, Gray16 or Gray32Float. Raw, Zstd0 and Zstd1 tiles are supported. Compressed tiles and their decoded contents must each fit in 64 MiB. No JPEG, JPEG XR or gaps in the mosaic. |
 | ND2 | Use the recorded time, position, Z and channel axes when present. Ambiguous sequences keep a frame index. Z spacing is relative to the first slice. Time uses the first acquisition at each time point or the recorded period. | Versions 2.1 and 3.0 with unsigned 8-bit or 16-bit samples. Uncompressed files support direct reads. Lossless zlib needs `DecompressionStream` and caches the selected frame. Both compressed and decoded frames must fit in 64 MiB. |
 | LIF | Channels with the same sample type follow XML order, even when stored out of order. For mixed types, select `<memory-id>/channel/<index>`. | Byte-aligned uint8, uint16, uint32, float32 and float64. Planar and interleaved storage may include padding. No bit packing or tile stitching. |
-| NDPI | Select a focus plane and level, then request an XY region. The reader follows 64-bit offsets and reads the intersecting strips or indexed JPEG restart intervals. | Separate JPEG strips need valid 16-bit JPEG dimensions. Oversized images need a baseline 4:4:4 restart index aligned to MCU rows. Indexed headers are limited to 1 MiB and spans to 16 MiB. JPEG limits apply per strip or span. |
+| NDPI | Select a focus plane and level, then request an XY region. The reader follows 64-bit offsets and reads the intersecting strips or indexed JPEG restart intervals. | Images must use top-left orientation and decrease in size within each focus plane. Separate JPEG strips need valid 16-bit JPEG dimensions. Oversized images need a baseline 4:4:4 restart index aligned to MCU rows. Indexed headers are limited to 1 MiB and spans to 16 MiB. JPEG limits apply per strip or span. |
 
 ### HyperSpy and detector spectra
 
@@ -275,7 +275,8 @@ count. Multi-byte samples are big-endian. The limit is 64 MiB of samples and
 1,048,576 rows. The reader can impose a smaller region limit.
 
 The JSON string records the selected level, cropped axes in array order, fixed
-coordinates, units, components and available calibration evidence. For identified
+coordinates, units, components and available calibration evidence. A declared
+NaN missing value appears as the string `"NaN"` in JSON. For identified
 datasets it also records the reader version, dataset ID, resource sizes and
 available content hashes. Check identifiers and calibration notes before sharing.
 The export omits vendor metadata, spatial transforms and display settings. Keep
@@ -481,6 +482,9 @@ For multi-file OME-TIFF, supply the named siblings with the primary file. In a b
 use `createScientificFileContext(primary, { companions: files })`. The OME-TIFF reader checks
 each referenced file's UUID before mapping its directories. Missing or mismatched companions
 fail at open. Each RGB plane counts as one logical channel with three components.
+Two logical planes in one image cannot point to the same directory in the same file.
+Missing physical size units default to micrometers. Pyramid levels use the base
+image's field of view, so reducing a dimension increases the pixel spacing on that axis.
 
 For time series, the reader uses `Plane` timestamps when every time index has
 a `DeltaT` value and all reported values for that index agree. It preserves irregular
