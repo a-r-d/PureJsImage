@@ -239,6 +239,49 @@ lookup axis, including photon delay in nanoseconds. The centers and results use
 two float64 arrays of up to 1,000,000 entries each. The explorer limits a plot
 to 65,536 centers and 4,194,304 input samples. Pass an abort signal to cancel.
 
+### Export a native array
+
+Use **All package readers** and select a single plane. Expand **Export a numeric
+crop**, enter a zero-based rectangle and choose **Prepare crop**. Save the NPY
+and JSON together. Python can read the array with `numpy.load("crop.npy")`.
+
+```ts
+import { exportScientificNpy } from 'purejsimage/scientific'
+
+const { npy, sidecar } = await exportScientificNpy(image, {
+  displayAxes: ['x', 'y'],
+  fixedIndices: [{ axisId: 'shift', index: 2 }],
+  x: 1, y: 0, width: 2, height: 2,
+})
+```
+
+The NPY v1 file keeps the selected dataset's sample type and bits in row-major
+order. Its dimensions are height, width and, for multiple components, component
+count. Multi-byte samples are big-endian. The limit is 64 MiB of samples and
+1,048,576 rows. The reader can impose a smaller region limit.
+
+The JSON string records the selected level, cropped axes in array order, fixed
+coordinates, units, components and available calibration evidence. For identified
+datasets it also records the reader version, dataset ID, resource sizes and
+available content hashes. Check identifiers and calibration notes before sharing.
+The export omits vendor metadata, spatial transforms and display settings. Keep
+the original files for measurements that depend on those details. The sidecar
+allows 65,536 explicit coordinates per axis and 4,194,304 characters in total.
+
+### Local stores and event recordings
+
+Select a folder in **All package readers** to retain chunk paths. For an N5
+dataset choose the folder containing `attributes.json`. For Neuroglancer
+precomputed choose the folder containing `info`. Both examples in the fixture
+directory have a clipped chunk on the right edge. An absent N5 block gives zero.
+An absent raw Neuroglancer chunk fails the read.
+
+Opening a Prophesee EVT3 recording scans its event words and builds a restart
+index. Choose all, ON or OFF events, then count an inclusive interval in sensor
+microseconds. The clock continues across a 24-bit rollover. In code,
+`selectEvt3Window(document, { fromUs, toUs })` returns a new document that
+shares the index. Use its dataset IDs for the new window.
+
 ### Reader profiles in this checkout
 
 These examples follow the

@@ -54,10 +54,11 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
               <header><span>01</span><div><p>Source</p><h2 id="scientific-open-title">Open a scientific raster</h2></div></header>
               <div id="scientific-generic-source" hidden>
                 <label class="scientific-file-label">Local files and companions<input id="scientific-generic-files" type="file" multiple></label>
+                <label class="scientific-file-label">Or select a local store folder<input id="scientific-generic-folder" type="file" webkitdirectory multiple></label>
                 <label>Primary file<select id="scientific-generic-primary" disabled><option>Select files first</option></select></label>
                 <label>Reader<select id="scientific-generic-reader"><option value="">Automatic bounded probing</option>{packageMetrics.scientificReaders.map((reader) => <option value={reader.id}>{reader.format} · {reader.id}</option>)}</select></label>
                 <button class="button secondary small" id="scientific-open-generic" type="button" disabled>Open selected files</button>
-                <p class="scientific-quant-note">The reader can only see the files you select. OME-Zarr is directory-like and needs the whole store. Open a public store in the <a href="../ome-zarr/">OME-Zarr viewer</a>.</p>
+                <p class="scientific-quant-note">For a local store, select the folder containing its metadata and chunks. Check the primary file before opening it. Only selected files are available to the reader. Use the <a href="../ome-zarr/">OME-Zarr viewer</a> for public stores.</p>
               </div>
               <div id="scientific-surface-source">
                 <button class="button small" id="scientific-sample-surface" type="button">Try a sample GSF height map</button>
@@ -94,6 +95,15 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
                   <label>Vertical axis<select id="scientific-generic-axis-y"></select></label>
                 </div>
                 <div id="scientific-generic-fixed-axes"></div>
+                <button id="scientific-show-axes" class="button small" type="button" hidden>Show selected axes</button>
+                <div id="scientific-events" hidden>
+                  <div class="scientific-inline-fields">
+                    <label>From (µs)<input id="scientific-events-from" type="number" min="0" required></label>
+                    <label>To (µs)<input id="scientific-events-to" type="number" min="0" required></label>
+                  </div>
+                  <p class="scientific-quant-note" id="scientific-events-recording"></p>
+                  <button class="button small" id="scientific-events-apply" type="button">Count events in interval</button>
+                </div>
                 <div id="scientific-spectral-map" hidden>
                   <label><span id="scientific-spectral-label">Spectral map</span>
                     <select id="scientific-spectral-reduction">
@@ -110,6 +120,21 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
                     <p class="scientific-quant-note">Includes both endpoints. Each channel counts equally. A missing sample leaves a gap in the map.</p>
                   </div>
                 </div>
+                <details id="scientific-crop" hidden>
+                  <summary>Export a numeric crop</summary>
+                  <p class="scientific-quant-note">Use zero-based coordinates on the selected plane. NPY keeps the sample values. JSON records the selection, units and available calibration. Both omit vendor metadata, spatial transforms and display settings.</p>
+                  <div class="scientific-inline-fields">
+                    <label>X<input id="crop-x" type="number" min="0" required></label>
+                    <label>Y<input id="crop-y" type="number" min="0" required></label>
+                    <label>Width<input id="crop-width" type="number" min="1" required></label>
+                    <label>Height<input id="crop-height" type="number" min="1" required></label>
+                  </div>
+                  <button class="button secondary small" id="crop-prepare" type="button">Prepare crop</button>
+                  <p class="scientific-quant-note" role="status" id="crop-status"></p>
+                  <div id="crop-links" hidden>
+                    <a id="crop-array" download="crop.npy">Download NPY</a> · <a id="crop-sidecar" download="crop.json">Download JSON</a>
+                  </div>
+                </details>
               </div>
               <label id="scientific-display-mode-field" hidden>Hyperspectral view<select id="scientific-display-mode"><option value="band">Single band</option><option value="composite">False-color RGB</option></select></label>
               <label>Palette<select id="scientific-palette"><option>viridis</option><option>grayscale</option><option>magma</option><option>inferno</option><option>plasma</option></select></label>

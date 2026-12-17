@@ -53,6 +53,7 @@ export type ScientificWorkerRequest =
       readonly type: 'open-generic'
       readonly primaryIndex: number
       readonly files: readonly File[]
+      readonly paths?: readonly string[]
       readonly readerId?: string
     }
   | { readonly type: 'open-gsf'; readonly name: string; readonly data: ArrayBuffer | File }
@@ -69,6 +70,19 @@ export type ScientificWorkerRequest =
   | { readonly type: 'select-fits-hdu'; readonly index: number }
   | { readonly type: 'select-dataset'; readonly id: string }
   | { readonly type: 'download-png' }
+  | {
+      readonly type: 'select-events'
+      readonly fromUs: number
+      readonly toUs: number
+      readonly datasetId: string
+    }
+  | { readonly type: 'cancel-crop' }
+  | {
+      readonly type: 'export-crop'
+      readonly token: number
+      readonly region: SpectrumRegion
+      readonly settings: ScientificDemoRenderSettings
+    }
   | {
       readonly type: 'region-spectrum'
       readonly token: number
@@ -108,6 +122,12 @@ export interface ScientificOpenedMetadata {
   readonly sourceBytes: number
   readonly readerId: string
   readonly readerFormat: string
+  readonly events?: {
+    readonly firstUs: number
+    readonly lastUs: number
+    readonly fromUs: number
+    readonly toUs: number
+  }
   readonly datasetId: string
   readonly datasets: readonly {
     readonly id: string
@@ -142,6 +162,13 @@ export interface ScientificOpenedMetadata {
 }
 
 export type ScientificWorkerResponse =
+  | {
+      readonly type: 'crop'
+      readonly token: number
+      readonly npy: Uint8Array<ArrayBuffer>
+      readonly sidecar: string
+    }
+  | { readonly type: 'crop-error'; readonly token: number; readonly message: string }
   | { readonly type: 'hide-comparison'; readonly sequence: number }
   | {
       readonly type: 'comparison'

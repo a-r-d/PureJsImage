@@ -161,7 +161,9 @@
         "Leica SCN",
         "FLIR radiometric JPEG",
         "ScanImage TIFF",
-        "Philips TIFF"
+        "Philips TIFF",
+        "Micro-Manager multipage TIFF",
+        "DeltaVision DV"
       ]
     },
     {
@@ -192,7 +194,11 @@
         "Igor Binary Wave v5",
         "Digital Surf SUR/PRO",
         "X3P surface exchange",
-        "Nanonis 3DS"
+        "Nanonis 3DS",
+        "Gwyddion GWY",
+        "Bruker NanoScope raw images",
+        "Nanosurf NID",
+        "JPK image TIFF"
       ]
     },
     {
@@ -212,13 +218,15 @@
         "OpenDX",
         "VTK XML ImageData",
         "Philips PAR + REC",
+        "SEG-Y",
+        "DSN6 / BRIX",
         "Gaussian Cube"
       ]
     },
     {
       "label": "Astronomy",
       "anchor": "astronomy",
-      "formats": ["FITS", "ASDF", "XISF", "Astronomy Zarr", "NASA PDS4"]
+      "formats": ["FITS", "ASDF", "XISF", "Astronomy Zarr", "NASA PDS4", "NASA PDS3", "VICAR"]
     },
     {
       "label": "Spectroscopy and detector interchange",
@@ -237,6 +245,8 @@
         "PicoQuant PTU",
         "ODIM_H5 radar",
         "Andor SIF",
+        "Prophesee EVT3",
+        "GRIB2",
         "Renishaw WiRE WDF",
         "ANG/CTF orientation map"
       ]
@@ -251,6 +261,9 @@
         "NeXus NXdata",
         "MATLAB v7.3",
         "MATLAB Level 5",
+        "N5",
+        "Neuroglancer precomputed",
+        "Zarr",
         "NumPy NPY"
       ]
     }

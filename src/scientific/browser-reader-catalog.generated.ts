@@ -11,6 +11,10 @@ export const generatedScientificSignatures: readonly [number, number[], string[]
   [8,[87,69,66,80],["purejsimage/webp"]],
   [0,[66,77],["purejsimage/bmp"]],
   [0,[90,73,83,82,65,87,70,73,76,69],["purejsimage/czi"]],
+  [0,[37,32,101,118,116,32,51,46,48],["purejsimage/evt3"]],
+  [0,[71,82,73,66],["purejsimage/grib2"]],
+  [0,[80,68,83,95,86,69,82,83,73,79,78,95,73,68],["purejsimage/pds3"]],
+  [0,[79,68,76,95,86,69,82,83,73,79,78,95,73,68],["purejsimage/pds3"]],
   [0,[87,68,70,49],["purejsimage/wdf"]],
   [0,[65,110,100,111,114,32,84,101,99,104,110,111,108,111,103,121,32,77,117,108,116,105,45,67,104,97,110,110,101,108,32,70,105,108,101],["purejsimage/sif"]],
   [0,[77,65,84,76,65,66,32,53,46,48,32,77,65,84,45,102,105,108,101],["purejsimage/mat5"]],
@@ -22,11 +26,17 @@ export const generatedScientificSignatures: readonly [number, number[], string[]
   [0,[65,65,77,86,72,70,83,83],["purejsimage/bcf"]],
   [16,[78,68,50,32,70,73,76,69,32,83,73,71,78,65,84,85,82,69,32,67,72,85,78,75,32,78,65,77,69,48,49,33],["purejsimage/nd2"]],
   [13,[60,0,76,0,77,0,83,0,68,0,97,0],["purejsimage/lif"]],
+  [0,[76,66,76,83,73,90,69,61],["purejsimage/vicar"]],
+  [0,[58,45,41],["purejsimage/dsn6"]],
+  [0,[91,68,97,116,97,83,101,116,93],["purejsimage/nid"]],
+  [0,[71,87,89,80],["purejsimage/gwy"]],
+  [0,[92,42,70,105,108,101,32,108,105,115,116],["purejsimage/nanoscope"]],
   [0,[71,119,121,100,100,105,111,110,32,83,105,109,112,108,101,32,70,105,101,108,100,32,49,46,48],["purejsimage/gsf"]],
   [0,[58,78,65,78,79,78,73,83,95,86,69,82,83,73,79,78,58],["purejsimage/nanonis-sxm"]],
   [0,[68,73,71,73,84,65,76,32,83,85,82,70],["purejsimage/digital-surf"]],
   [0,[68,83,67,79,77,80,82,69,83,83,69,68],["purejsimage/digital-surf"]],
   [0,[73,77,71,66,76,79],["purejsimage/blockfile"]],
+  [0,[77,81,49,44],["purejsimage/mib"]],
   [0,[88,73,83,70,48,49,48,48],["purejsimage/xisf"]],
   [0,[35,65,83,68,70,32],["purejsimage/asdf"]],
   [0,[83,73,77,80,76,69,32,32,61],["purejsimage/fits"]],
@@ -37,13 +47,15 @@ export const generatedScientificSignatures: readonly [number, number[], string[]
   [4,[110,43,50],["purejsimage/nifti"]],
   [0,[31,139,8],["purejsimage/nifti","purejsimage/fits","purejsimage/mgh"]],
   [0,[80,75,3,4],["purejsimage/npz","purejsimage/x3p","purejsimage/ome-zarr","purejsimage/zspy"]],
-  [0,[73,73,42,0],["purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
-  [0,[77,77,0,42],["purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
-  [0,[73,73,43,0],["purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
-  [0,[77,77,0,43],["purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
+  [0,[73,73,42,0],["purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
+  [0,[77,77,0,42],["purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
+  [0,[73,73,43,0],["purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
+  [0,[77,77,0,43],["purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
   [0,[137,72,68,70,13,10,26,10],["purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/mat"]],
   [512,[137,72,68,70,13,10,26,10],["purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/mat"]],
   [1024,[137,72,68,70,13,10,26,10],["purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/mat"]],
+  [96,[160,192],["purejsimage/dv"]],
+  [96,[192,160],["purejsimage/dv"]],
 ]
 
 const entries: readonly ScientificBrowserReaderCatalogEntry[] =
@@ -1479,6 +1491,296 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "boundary": "Read uncompressed version 2 uint8 or uint16 patterns with X/Y beam positions. Follow logical offset-table order and report missing slots without renumbering. Requires contiguous fixed-size records and at most 65,536 slots. No scan-grid inference."
   },
   {
+    "id": "purejsimage/gwy",
+    "version": "1.0.0",
+    "format": "Gwyddion GWY",
+    "packageExport": "purejsimage/scientific/readers/gwy",
+    "extensions": [
+      "gwy"
+    ],
+    "mediaTypes": [
+      "application/x-gwyddion"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "surface"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read GWYP sessions with float64 GwyDataField images, XY offsets and extents, SI units and matching masks as separate datasets. Skip presentation fields, selections and non-image objects. No legacy GWYO."
+  },
+  {
+    "id": "purejsimage/nanoscope",
+    "version": "1.0.0",
+    "format": "Bruker NanoScope raw images",
+    "packageExport": "purejsimage/scientific/readers/nanoscope",
+    "extensions": [
+      "spm"
+    ],
+    "mediaTypes": [
+      "application/x-bruker-nanoscope"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "surface"
+    ],
+    "directRangeReads": true,
+    "boundary": "Experimental raw counts only. Read complete Ciao AFM images in tested 5.31, 9.30, 9.70 and 10.00 layouts. Keep trace and retrace separate in stored order with scan-local XY pitch. No calibrated heights, force curves, volumes or QNM interpretation."
+  },
+  {
+    "id": "purejsimage/micro-manager",
+    "version": "1.0.0",
+    "format": "Micro-Manager multipage TIFF",
+    "packageExport": "purejsimage/scientific/readers/micro-manager",
+    "extensions": [
+      "tif",
+      "tiff"
+    ],
+    "mediaTypes": [
+      "image/tiff",
+      "image/x-tiff"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "volume"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read up to 65,536 indexed GRAY8 or GRAY16 planes in one classic TIFF with an uncompressed strip per plane. Each indexed position has XY regions, channel, Z and time. The reader checks each selected page against its JSON metadata. Sparse stacks list available planes and reject missing selections. Timing uses the nominal constant interval. No split-file assembly."
+  },
+  {
+    "id": "purejsimage/segy",
+    "version": "1.0.0",
+    "format": "SEG-Y",
+    "packageExport": "purejsimage/scientific/readers/segy",
+    "extensions": [
+      "segy",
+      "sgy"
+    ],
+    "mediaTypes": [
+      "application/x-segy"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "volume"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read fixed-length post-stack traces in either byte order, up to 65,536 traces. Support signed 8, 16 and 32-bit samples, IEEE float32 and IBM hexadecimal floats. Select inline or crossline sections and retain trace locations, time interval and delay. Ambiguous grids require explicit trace order. No variable-length traces or varying offsets."
+  },
+  {
+    "id": "purejsimage/n5",
+    "version": "1.0.0",
+    "format": "N5",
+    "packageExport": "purejsimage/scientific/readers/n5",
+    "extensions": [
+      "n5"
+    ],
+    "mediaTypes": [
+      "application/x-n5"
+    ],
+    "resourceModel": "directory-like",
+    "datasetKinds": [
+      "image",
+      "volume"
+    ],
+    "directRangeReads": true,
+    "boundary": "Open one dataset's attributes.json with its chunk directory. Read the first two axes of fixed-length numeric arrays of rank 2 to 16. Read raw blocks up to 64 MiB or gzip and zlib blocks up to 16 MiB. Accept clipped or padded edges. Missing blocks read as zero. No group discovery or object arrays."
+  },
+  {
+    "id": "purejsimage/neuroglancer",
+    "version": "1.0.0",
+    "format": "Neuroglancer precomputed",
+    "packageExport": "purejsimage/scientific/readers/neuroglancer",
+    "extensions": [
+      "precomputed"
+    ],
+    "mediaTypes": [
+      "application/x-neuroglancer-precomputed"
+    ],
+    "resourceModel": "directory-like",
+    "datasetKinds": [
+      "image",
+      "volume"
+    ],
+    "directRangeReads": true,
+    "boundary": "Open info with unsharded raw image chunks. Select a scale, Z and channel. Preserve signed voxel offsets and spacing in nanometers. Read clipped edges and report absent chunks. Require one chunk shape per scale and chunks up to 64 MiB. No segmentation, sharding or compressed encodings."
+  },
+  {
+    "id": "purejsimage/dv",
+    "version": "1.0.0",
+    "format": "DeltaVision DV",
+    "packageExport": "purejsimage/scientific/readers/dv",
+    "extensions": [
+      "dv",
+      "r3d"
+    ],
+    "mediaTypes": [
+      "image/x-deltavision"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "volume"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read XY crops in stored row order from classic DeltaVision files with XYZ storage axes and ZTW, WZT or ZWT section order. Read unsigned 8-bit, signed or unsigned 16-bit and float32 samples. Preserve wavelengths and per-section times, stage positions and exposures when available. Extended records are limited to 65,536 sections and 16 MiB. No panel or complex layouts."
+  },
+  {
+    "id": "purejsimage/evt3",
+    "version": "1.0.0",
+    "format": "Prophesee EVT3",
+    "packageExport": "purejsimage/scientific/readers/evt3",
+    "extensions": [
+      "raw",
+      "evt3"
+    ],
+    "mediaTypes": [
+      "application/x-prophesee-evt3"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image"
+    ],
+    "directRangeReads": false,
+    "boundary": "Read single-sensor little-endian EVT3 RAW recordings with explicit geometry. Count ON, OFF or all change events over an inclusive interval of unwrapped sensor microseconds. Opening scans up to 512 MiB of event words. Reuse the index with selectEvt3Window. No headerless streams, trigger maps or clock resets."
+  },
+  {
+    "id": "purejsimage/pds3",
+    "version": "1.0.0",
+    "format": "NASA PDS3",
+    "packageExport": "purejsimage/scientific/readers/pds3",
+    "extensions": [
+      "img",
+      "lbl"
+    ],
+    "mediaTypes": [
+      "application/x-pds3"
+    ],
+    "resourceModel": "companion-pair",
+    "datasetKinds": [
+      "image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read one uncompressed PDS3 or ODL3 IMAGE with an attached or detached label. Resolve record and byte pointers, line prefixes and suffixes, band-sequential and interleaved layouts. Keep stored samples or mask numeric special codes before applying the IMAGE scale and offset. No tables, unpacking bit fields or map reprojection."
+  },
+  {
+    "id": "purejsimage/grib2",
+    "version": "1.0.0",
+    "format": "GRIB2",
+    "packageExport": "purejsimage/scientific/readers/grib2",
+    "extensions": [
+      "grib2",
+      "grb2",
+      "grib",
+      "grb"
+    ],
+    "mediaTypes": [
+      "application/x-grib2"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read regular latitude/longitude grids with simple packing up to 32 bits, including column-major and alternating scans. Preserve forecast times, pressure or height levels and ensemble identity. Explicit and reused bitmaps mark missing cells as NaN. Supports point-in-time product templates 4.0 and 4.1. No projected grids, calendar leads or complex packing."
+  },
+  {
+    "id": "purejsimage/vicar",
+    "version": "1.0.0",
+    "format": "VICAR",
+    "packageExport": "purejsimage/scientific/readers/vicar",
+    "extensions": [
+      "vic",
+      "vicar",
+      "img"
+    ],
+    "mediaTypes": [
+      "application/x-vicar"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read uncompressed BYTE, HALF, FULL, REAL and DOUB images. Resolve BSQ, BIL and BIP records, binary headers and record prefixes. Keep signed integers and IEEE floats in either byte order. No complex or VAX floats."
+  },
+  {
+    "id": "purejsimage/dsn6",
+    "version": "1.0.0",
+    "format": "DSN6 / BRIX",
+    "packageExport": "purejsimage/scientific/readers/dsn6",
+    "extensions": [
+      "dsn6",
+      "brix",
+      "omap"
+    ],
+    "mediaTypes": [
+      "application/x-dsn6",
+      "application/x-brix"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "volume"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read scaled float64 density from 8×8×8 blocks in binary DSN6 or text-header BRIX maps. Crop along any two axes. Keep signed grid starts, unit-cell lengths and angles, and Cartesian step vectors. Regions are limited to 64 MiB. No symmetry expansion."
+  },
+  {
+    "id": "purejsimage/nid",
+    "version": "1.0.0",
+    "format": "Nanosurf NID",
+    "packageExport": "purejsimage/scientific/readers/nid",
+    "extensions": [
+      "nid"
+    ],
+    "mediaTypes": [
+      "application/x-nanosurf-nid"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "surface"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read paired unrotated NID v2 forward and backward scans with signed 32-bit Intel samples. Preserve sparse channel IDs, counts, scan-local XY pitch and reported ranges. No inferred height scaling, partial scans or spectroscopy."
+  },
+  {
+    "id": "purejsimage/jpk",
+    "version": "1.0.0",
+    "format": "JPK image TIFF",
+    "packageExport": "purejsimage/scientific/readers/jpk",
+    "extensions": [
+      "jpk"
+    ],
+    "mediaTypes": [
+      "image/x-jpk"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "surface"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read JPK 2.0 image TIFFs with uncompressed contiguous signed 32-bit strips. Each channel exposes raw counts and the selected linear calibration. No force archives, compressed images or nonlinear scaling."
+  },
+  {
+    "id": "purejsimage/zarr",
+    "version": "1.0.0",
+    "format": "Zarr",
+    "packageExport": "purejsimage/scientific/readers/zarr",
+    "extensions": [
+      "zarr"
+    ],
+    "mediaTypes": [
+      "application/x-zarr"
+    ],
+    "resourceModel": "directory-like",
+    "datasetKinds": [
+      "image",
+      "volume",
+      "spectrum"
+    ],
+    "directRangeReads": true,
+    "boundary": "Open a numeric v2 .zarray or v3 zarr.json with its chunks. Use createZarrReader({ arrayPaths }) to select up to 64 arrays by relative path under a group. Read explicit pairs of axes or a series along one axis. Keep dimension names or use dim0, dim1 and so on. No inferred physical calibration or group listing. Shares the Zarr chunk and shard decoders."
+  },
+  {
     "id": "purejsimage/wdf",
     "version": "1.0.0",
     "format": "Renishaw WiRE WDF",
@@ -1716,6 +2018,21 @@ export const importGeneratedScientificReaderModule = (id: string): Promise<unkno
     case "purejsimage/vti": return import('./readers/vti.ts')
     case "purejsimage/par-rec": return import('./readers/par-rec.ts')
     case "purejsimage/ebsp": return import('./readers/ebsp.ts')
+    case "purejsimage/gwy": return import('./readers/gwy.ts')
+    case "purejsimage/nanoscope": return import('./readers/nanoscope.ts')
+    case "purejsimage/micro-manager": return import('./readers/micro-manager.ts')
+    case "purejsimage/segy": return import('./readers/segy.ts')
+    case "purejsimage/n5": return import('./readers/n5.ts')
+    case "purejsimage/neuroglancer": return import('./readers/neuroglancer.ts')
+    case "purejsimage/dv": return import('./readers/dv.ts')
+    case "purejsimage/evt3": return import('./readers/evt3.ts')
+    case "purejsimage/pds3": return import('./readers/pds3.ts')
+    case "purejsimage/grib2": return import('./readers/grib2.ts')
+    case "purejsimage/vicar": return import('./readers/vicar.ts')
+    case "purejsimage/dsn6": return import('./readers/dsn6.ts')
+    case "purejsimage/nid": return import('./readers/nid.ts')
+    case "purejsimage/jpk": return import('./readers/jpk.ts')
+    case "purejsimage/zarr": return import('./readers/zarr.ts')
     case "purejsimage/wdf": return import('./readers/wdf.ts')
     case "purejsimage/empad": return import('./readers/empad.ts')
     case "purejsimage/gaussian-cube": return import('./readers/gaussian-cube.ts')

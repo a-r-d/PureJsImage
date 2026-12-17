@@ -27,6 +27,22 @@ export const startScientificExplorer = (): void => {
   const modeCbf = requiredElement('scientific-mode-cbf', HTMLButtonElement)
   const genericSource = requiredElement('scientific-generic-source', HTMLElement)
   const genericFiles = requiredElement('scientific-generic-files', HTMLInputElement)
+  const showAxes = requiredElement('scientific-show-axes', HTMLButtonElement)
+  const events = requiredElement('scientific-events', HTMLElement)
+  const fromUs = requiredElement('scientific-events-from', HTMLInputElement)
+  const toUs = requiredElement('scientific-events-to', HTMLInputElement)
+  const recording = requiredElement('scientific-events-recording', HTMLElement)
+  const crop = requiredElement('scientific-crop', HTMLDetailsElement)
+  const cropX = requiredElement('crop-x', HTMLInputElement)
+  const cropY = requiredElement('crop-y', HTMLInputElement)
+  const cropWidth = requiredElement('crop-width', HTMLInputElement)
+  const cropHeight = requiredElement('crop-height', HTMLInputElement)
+  const cropLinks = requiredElement('crop-links', HTMLElement)
+  const cropArray = requiredElement('crop-array', HTMLAnchorElement)
+  const cropSidecar = requiredElement('crop-sidecar', HTMLAnchorElement)
+  const cropStatus = requiredElement('crop-status', HTMLElement)
+  const prepareCrop = requiredElement('crop-prepare', HTMLButtonElement)
+  const genericFolder = requiredElement('scientific-generic-folder', HTMLInputElement)
   const genericPrimary = requiredElement('scientific-generic-primary', HTMLSelectElement)
   const genericReader = requiredElement('scientific-generic-reader', HTMLSelectElement)
   const openGeneric = requiredElement('scientific-open-generic', HTMLButtonElement)
@@ -206,6 +222,45 @@ export const startScientificExplorer = (): void => {
     ),
   })
 
+  let cropToken = 0
+  const clearCrop = () => {
+    cropToken++
+    if (prepareCrop.disabled) worker.postMessage({ type: 'cancel-crop' })
+    prepareCrop.disabled = false
+    for (const link of [cropArray, cropSidecar]) {
+      if (link.hasAttribute('href')) URL.revokeObjectURL(link.href)
+      link.removeAttribute('href')
+    }
+    cropLinks.hidden = true
+    cropStatus.textContent = ''
+  }
+  crop.addEventListener('input', clearCrop)
+  prepareCrop.addEventListener('click', () => {
+    if (![cropX, cropY, cropWidth, cropHeight].every((input) => input.reportValidity())) return
+    clearCrop()
+    prepareCrop.disabled = true
+    cropStatus.textContent = 'Reading the selected samples…'
+    worker.postMessage({
+      type: 'export-crop',
+      token: cropToken,
+      settings: settings(),
+      region: {
+        x: numeric(cropX),
+        y: numeric(cropY),
+        width: numeric(cropWidth),
+        height: numeric(cropHeight),
+      },
+    })
+  })
+  requiredElement('scientific-events-apply', HTMLButtonElement).addEventListener('click', () => {
+    if (!fromUs.reportValidity() || !toUs.reportValidity()) return
+    worker.postMessage({
+      type: 'select-events',
+      fromUs: numeric(fromUs),
+      toUs: numeric(toUs),
+      datasetId: dataset.value,
+    })
+  })
   const updateSliceControl = (): void => {
     const metadata = openedMetadata
     for (const option of sliceAxis.options) {
@@ -229,9 +284,11 @@ export const startScientificExplorer = (): void => {
   }
 
   const render = (): void => {
-    if (!opened) return
+    if (!opened || !showAxes.hidden) return
     const current = settings()
     const map = current.spectralMap
+    clearCrop()
+    crop.hidden = mode !== 'generic' || map !== undefined
     spectra.update(map ? [map.from, map.to] : undefined)
     renderSequence += 1
     loading.hidden = false
@@ -240,6 +297,7 @@ export const startScientificExplorer = (): void => {
   }
 
   const scheduleRender = (): void => {
+    clearCrop()
     if (renderTimer !== undefined) window.clearTimeout(renderTimer)
     renderTimer = window.setTimeout(render, 40)
   }
@@ -288,6 +346,9 @@ export const startScientificExplorer = (): void => {
   }
 
   const setMode = (next: ScientificDemoMode): void => {
+    showAxes.hidden = true
+    clearCrop()
+    crop.hidden = events.hidden = true
     spectra.enable(false)
     mode = next
     opened = false
@@ -448,7 +509,14 @@ export const startScientificExplorer = (): void => {
   const rebuildGenericFixedAxes = (metadata: ScientificOpenedMetadata): void => {
     const x = metadata.axes.find(({ id }) => id === genericAxisX.value)
     const y = metadata.axes.find(({ id }) => id === genericAxisY.value)
-    if (x && y) metricDimensions.textContent = `${x.length} × ${y.length}`
+    if (x && y) {
+      metricDimensions.textContent = `${x.length} × ${y.length}`
+      cropX.value = cropY.value = '0'
+      cropX.max = String(x.length - 1)
+      cropY.max = String(y.length - 1)
+      cropWidth.value = cropWidth.max = String(x.length)
+      cropHeight.value = cropHeight.max = String(y.length)
+    }
     genericFixedInputs.clear()
     const controls = metadata.axes
       .filter(({ id }) => id !== genericAxisX.value && id !== genericAxisY.value)
@@ -506,6 +574,13 @@ export const startScientificExplorer = (): void => {
     opened = true
     mode = metadata.mode
     openedMetadata = metadata
+    events.hidden = !metadata.events
+    if (metadata.events) {
+      const interval = metadata.events
+      fromUs.value = String(interval.fromUs)
+      toUs.value = String(interval.toUs)
+      recording.textContent = `Recorded ${interval.firstUs}–${interval.lastUs} µs. Both endpoints count. Changing the interval reuses the initial file scan.`
+    }
     selection.textContent = ''
     selection.hidden = true
     if (metadata.mode === 'generic') setGenericAxes(metadata)
@@ -599,17 +674,44 @@ export const startScientificExplorer = (): void => {
         )
         .join(' · ')
     }
+    showAxes.hidden = metadata.readerId !== 'purejsimage/zarr'
+    if (!showAxes.hidden) {
+      clearCrop()
+      crop.hidden = loading.hidden = true
+      canvas.width = canvas.height = 0
+      downloadPng.disabled = true
+      status.textContent =
+        'Choose the axes and fixed indices for this array, then select Show selected axes.'
+      return
+    }
     status.textContent = 'Metadata parsed. Rendering display pixels…'
     render()
   }
 
   worker.onmessage = (event: MessageEvent<ScientificWorkerResponse>): void => {
     const response = event.data
+    if (response.type === 'crop' || response.type === 'crop-error') {
+      if (response.token !== cropToken) return
+      prepareCrop.disabled = false
+      if (response.type === 'crop-error') {
+        cropStatus.textContent = response.message
+        return
+      }
+      cropArray.href = URL.createObjectURL(new Blob([response.npy], { type: 'application/x-npy' }))
+      cropSidecar.href = URL.createObjectURL(
+        new Blob([response.sidecar], { type: 'application/json' }),
+      )
+      cropLinks.hidden = false
+      cropStatus.textContent = `Ready. Save both files to keep coordinates with the ${formatBytes(response.npy.byteLength)} array.`
+      return
+    }
     if (response.type === 'spectrum' || response.type === 'spectrum-error') {
       spectra.receive(response)
       return
     }
     if (response.type === 'opening') {
+      clearCrop()
+      crop.hidden = true
       spectra.clear()
       loading.hidden = false
       status.textContent = response.message
@@ -660,6 +762,7 @@ export const startScientificExplorer = (): void => {
     empty.hidden = true
     loading.hidden = true
     status.dataset.error = 'false'
+    downloadPng.disabled = false
     status.textContent = 'Rendered locally from native numeric samples.'
     metricRange.textContent = response.rangeLabel
     if (response.nativeRangeLabel !== undefined)
@@ -732,32 +835,49 @@ export const startScientificExplorer = (): void => {
     const file = cbfFile.files?.[0]
     if (file) openLocalCbf(file)
   })
-  const updateGenericFiles = (): void => {
-    const files = Array.from(genericFiles.files ?? [])
-    genericPrimary.replaceChildren(
-      ...files.map((file, index) => {
-        const option = document.createElement('option')
-        option.value = String(index)
-        option.textContent = file.name
-        return option
-      }),
+  let selectedFiles: File[] = []
+  let selectedPaths: string[] = []
+  const updateGenericFiles = (input: HTMLInputElement, other: HTMLInputElement): void => {
+    other.value = ''
+    selectedFiles = Array.from(input.files ?? [])
+    selectedPaths = selectedFiles.map((file) =>
+      file.webkitRelativePath
+        ? file.webkitRelativePath.slice(file.webkitRelativePath.indexOf('/') + 1)
+        : file.name,
     )
-    genericPrimary.disabled = files.length === 0
-    openGeneric.disabled = files.length === 0
+    // Keep the list usable when a store contains thousands of identically named chunks.
+    const metadata = /^(?:attributes\.json|info|zarr\.json|\.zgroup|\.zarray)$/u
+    const store = input === genericFolder && selectedPaths.some((path) => metadata.test(path))
+    const options = document.createDocumentFragment()
+    selectedPaths.forEach((path, index) => {
+      if (store && !metadata.test(path)) return
+      const option = document.createElement('option')
+      option.value = String(index)
+      option.textContent = path
+      options.append(option)
+    })
+    genericPrimary.replaceChildren(options)
+    genericPrimary.disabled = selectedFiles.length === 0
+    openGeneric.disabled = selectedFiles.length === 0
   }
-  genericFiles.addEventListener('change', updateGenericFiles)
+  genericFiles.addEventListener('change', () => updateGenericFiles(genericFiles, genericFolder))
+  genericFolder.addEventListener('change', () => updateGenericFiles(genericFolder, genericFiles))
   openGeneric.addEventListener('click', () => {
-    const files = Array.from(genericFiles.files ?? [])
-    if (files.length === 0) return
+    if (selectedFiles.length === 0) return
     worker.postMessage({
       type: 'open-generic',
       primaryIndex: Number(genericPrimary.value),
-      files,
+      files: selectedFiles,
+      paths: selectedPaths,
       ...(genericReader.value.length === 0 ? {} : { readerId: genericReader.value }),
     })
   })
   dataset.addEventListener('change', () => {
     worker.postMessage({ type: 'select-dataset', id: dataset.value })
+  })
+  showAxes.addEventListener('click', () => {
+    showAxes.hidden = true
+    render()
   })
   genericAxisX.addEventListener('change', () => {
     if (openedMetadata?.mode !== 'generic') return

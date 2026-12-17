@@ -110,15 +110,17 @@ const parseDtype = (
                 ? 'int16'
                 : key === 'i4'
                   ? 'int32'
-                  : key === 'f2'
-                    ? 'float16'
-                    : key === 'f4'
-                      ? 'float32'
-                      : key === 'f8'
-                        ? 'float64'
-                        : (() => {
-                            throw unsupportedOperation(`NPY dtype ${descriptor} is unsupported`)
-                          })()
+                  : key === 'i8'
+                    ? 'int64'
+                    : key === 'f2'
+                      ? 'float16'
+                      : key === 'f4'
+                        ? 'float32'
+                        : key === 'f8'
+                          ? 'float64'
+                          : (() => {
+                              throw unsupportedOperation(`NPY dtype ${descriptor} is unsupported`)
+                            })()
   if (rasterSampleBytes(sampleType) > 1 && order === '|') {
     throw invalidInput(`NPY dtype ${descriptor} has no byte order for a multi-byte sample`)
   }

@@ -70,6 +70,21 @@ import { openDxReaderDescriptor } from '../src/scientific/readers/opendx.ts'
 import { vtiReaderDescriptor } from '../src/scientific/readers/vti.ts'
 import { parRecReaderDescriptor } from '../src/scientific/readers/par-rec.ts'
 import { ebspReaderDescriptor } from '../src/scientific/readers/ebsp.ts'
+import { gwyReaderDescriptor } from '../src/scientific/readers/gwy.ts'
+import { nanoscopeReaderDescriptor } from '../src/scientific/readers/nanoscope.ts'
+import { microManagerReaderDescriptor } from '../src/scientific/readers/micro-manager.ts'
+import { segyReaderDescriptor } from '../src/scientific/readers/segy.ts'
+import { n5ReaderDescriptor } from '../src/scientific/readers/n5.ts'
+import { neuroglancerReaderDescriptor } from '../src/scientific/readers/neuroglancer.ts'
+import { dvReaderDescriptor } from '../src/scientific/readers/dv.ts'
+import { evt3ReaderDescriptor } from '../src/scientific/readers/evt3.ts'
+import { pds3ReaderDescriptor } from '../src/scientific/readers/pds3.ts'
+import { grib2ReaderDescriptor } from '../src/scientific/readers/grib2.ts'
+import { vicarReaderDescriptor } from '../src/scientific/readers/vicar.ts'
+import { dsn6ReaderDescriptor } from '../src/scientific/readers/dsn6.ts'
+import { nidReaderDescriptor } from '../src/scientific/readers/nid.ts'
+import { jpkReaderDescriptor } from '../src/scientific/readers/jpk.ts'
+import { zarrReaderDescriptor } from '../src/scientific/readers/zarr.ts'
 import { wdfReaderDescriptor } from '../src/scientific/readers/wdf.ts'
 import { empadReaderDescriptor } from '../src/scientific/readers/empad.ts'
 import { gaussianCubeReaderDescriptor } from '../src/scientific/readers/gaussian-cube.ts'
@@ -182,6 +197,21 @@ const runtimeScientificReaders: readonly ScientificReaderDescriptor[] = [
   vtiReaderDescriptor,
   parRecReaderDescriptor,
   ebspReaderDescriptor,
+  gwyReaderDescriptor,
+  nanoscopeReaderDescriptor,
+  microManagerReaderDescriptor,
+  segyReaderDescriptor,
+  n5ReaderDescriptor,
+  neuroglancerReaderDescriptor,
+  dvReaderDescriptor,
+  evt3ReaderDescriptor,
+  pds3ReaderDescriptor,
+  grib2ReaderDescriptor,
+  vicarReaderDescriptor,
+  dsn6ReaderDescriptor,
+  nidReaderDescriptor,
+  jpkReaderDescriptor,
+  zarrReaderDescriptor,
   wdfReaderDescriptor,
   empadReaderDescriptor,
   gaussianCubeReaderDescriptor,

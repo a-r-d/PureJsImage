@@ -16,6 +16,17 @@ const manifest = parseCapabilityManifest(
 )
 
 describe('generated browser scientific reader catalog', () => {
+  it('recognizes local store metadata by leaf name and keeps byte signatures authoritative', () => {
+    for (const [name, id] of [
+      ['sample.n5/attributes.json', 'n5'],
+      ['info', 'neuroglancer'],
+    ] as const) {
+      const ids = (header: Uint8Array) =>
+        candidateScientificBrowserReaders({ name, header }).map((entry) => entry.id)
+      expect(ids(new TextEncoder().encode('  {'))).toEqual([`purejsimage/${id}`])
+      expect(ids(Uint8Array.of(147, 78, 85, 77, 80, 89))).toEqual(['purejsimage/npy'])
+    }
+  })
   it('matches every authoritative manifest reader and package export', () => {
     expect(scientificBrowserReaderCatalog).toHaveLength(manifest.scientificReaders.length)
     expect(
@@ -135,6 +146,12 @@ describe('generated browser scientific reader catalog', () => {
       companionNames: ['folder/data.hdr'],
     })
     expect(raw.map(({ id }) => id)).toEqual(['purejsimage/envi'])
+    const merlin = candidateScientificBrowserReaders({
+      name: 'folder/detector.mib',
+      header: new TextEncoder().encode('MQ1,1,384,1,128,128,U16,'),
+      companionNames: ['folder/detector.hdr'],
+    })
+    expect(merlin.map(({ id }) => id)).toEqual(['purejsimage/mib'])
     expect(
       candidateScientificBrowserReaders({
         name: 'data.img',

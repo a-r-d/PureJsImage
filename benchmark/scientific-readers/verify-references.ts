@@ -8,21 +8,33 @@ import { createScientificPathContext } from '../../src/scientific/node.ts'
 import { compareReference } from './references/compare.ts'
 import type { Reference } from './references/reference.ts'
 
+import { crystals } from './references/crystals.ts'
 import { detectors } from './references/detectors.ts'
+import { events } from './references/events.ts'
 import { fields } from './references/fields.ts'
 import { hdf5 } from './references/hdf5.ts'
 import { imaging } from './references/imaging.ts'
 import { microscopy } from './references/microscopy.ts'
+import { planetary } from './references/planetary.ts'
 import { signals } from './references/signals.ts'
 import { slides } from './references/slides.ts'
+import { stores } from './references/stores.ts'
+import { surfaces } from './references/surfaces.ts'
+import { weather } from './references/weather.ts'
 const references: readonly Reference[] = [
+  ...crystals,
   ...detectors,
+  ...events,
   ...fields,
   ...hdf5,
   ...imaging,
   ...microscopy,
+  ...planetary,
   ...signals,
   ...slides,
+  ...stores,
+  ...surfaces,
+  ...weather,
 ]
 
 const directory = process.argv[2]

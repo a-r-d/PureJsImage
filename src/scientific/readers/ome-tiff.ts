@@ -5,6 +5,7 @@ import { isTiff } from '../../codecs/tiff-signature.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { ImageSource } from '../../source.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
+import { probeMicroManagerIndex } from '../formats/micro-manager-index.ts'
 import { openOmeTiffImage, readOmeTiffMetadata } from '../ome-tiff.ts'
 import type {
   ScientificDocument,
@@ -90,7 +91,7 @@ const unsigned = (
 const firstIfdOmeXml = async (
   source: ImageSource,
   signal: AbortSignal | undefined,
-): Promise<boolean> => {
+): Promise<'ome' | 'indexed' | false> => {
   if (source.size < 8) return false
   const header = await probeRead(source, 0, Math.min(source.size, 16), signal)
   if (!isTiffPrefix(header)) return false
@@ -117,6 +118,7 @@ const firstIfdOmeXml = async (
   if (firstIfdOffset < minimumIfdOffset) {
     throw invalidInput('OME-TIFF probe found an invalid first IFD offset')
   }
+  const indexed = await probeMicroManagerIndex(source, signal ? { signal } : {}, header)
   const countWidth = bigTiff ? 8 : 2
   const entryBytes = bigTiff ? 20 : 12
   const inlineBytes = bigTiff ? 8 : 4
@@ -165,7 +167,8 @@ const firstIfdOmeXml = async (
               prefixBytes,
               signal,
             )
-      return containsOmeXml(value)
+      if (!containsOmeXml(value)) return false
+      return indexed ? 'indexed' : 'ome'
     }
   }
   return false
@@ -176,7 +179,8 @@ export const omeTiffReader: ScientificReader = Object.freeze({
   matchesHeader: isTiff,
   async probe(context: Readonly<ScientificOpenContext>) {
     throwIfAborted(context.signal)
-    if (!(await firstIfdOmeXml(context.primary.source, context.signal))) {
+    const profile = await firstIfdOmeXml(context.primary.source, context.signal)
+    if (!profile) {
       return Object.freeze({ confidence: 0, reason: 'OME-TIFF signature/XML is absent' })
     }
     const hinted = resourceHasHint(
@@ -185,7 +189,7 @@ export const omeTiffReader: ScientificReader = Object.freeze({
       omeTiffReaderDescriptor.mediaTypes,
     )
     return Object.freeze({
-      confidence: hinted ? 1 : 0.99,
+      confidence: hinted && profile === 'ome' ? 1 : 0.99,
       reason: hinted ? 'OME-TIFF bytes and resource hint match' : 'OME-TIFF bytes match',
     })
   },

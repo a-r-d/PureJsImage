@@ -1,0 +1,60 @@
+{
+  "@type": "neuroglancer_multiscale_volume",
+  "type": "image",
+  "data_type": "uint16",
+  "num_channels": 2,
+  "scales": [
+    {
+      "key": "full",
+      "size": [
+        4,
+        3,
+        2
+      ],
+      "chunk_sizes": [
+        [
+          3,
+          3,
+          2
+        ]
+      ],
+      "resolution": [
+        4,
+        4,
+        40
+      ],
+      "voxel_offset": [
+        2,
+        -1,
+        0
+      ],
+      "encoding": "raw"
+    },
+    {
+      "key": "half",
+      "size": [
+        2,
+        2,
+        1
+      ],
+      "chunk_sizes": [
+        [
+          2,
+          2,
+          1
+        ]
+      ],
+      "resolution": [
+        8,
+        8,
+        80
+      ],
+      "voxel_offset": [
+        1,
+        -1,
+        0
+      ],
+      "encoding": "raw"
+    }
+  ]
+}

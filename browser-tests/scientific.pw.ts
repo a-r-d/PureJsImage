@@ -607,6 +607,18 @@ for (const [reader, names, dimensions, indices, range] of [
   ['vti', ['grid-compressed.vti'], '4 × 3', [1], '13.0000–24.0000'],
   ['ebsp', ['scan.ebsp'], '3 × 2', [2], '200.000–212.000'],
   ['par-rec', ['dynamics.PAR', 'dynamics.REC'], '4 × 3', [1, 1, 1], '1150.00–1173.00'],
+  ['gwy', ['session.gwy'], '3 × 2', [], '-6.75000–5.25000'],
+  ['nanoscope', ['trace.spm'], '3 × 3', [], '-8.00000–9.00000'],
+  ['segy', ['survey.sgy'], '4 × 3', [1], '-121.000–123.000'],
+  ['micro-manager', ['positions.ome.tif'], '4 × 3', [0, 0, 0], '0.00000–11.0000'],
+  ['dv', ['stack.dv'], '4 × 3', [1, 1, 1], '1110.00–1121.00'],
+  ['evt3', ['events.raw'], '32 × 2', [], '0.00000–3.00000'],
+  ['grib2', ['weather.grib2'], '5 × 3', [], '270.500–277.500'],
+  ['pds3', ['lunar.lbl', 'lunar.img'], '4 × 3', [1], '101.000–123.000'],
+  ['vicar', ['multiband.vic'], '4 × 3', [1], '100.000–123.000'],
+  ['dsn6', ['density.dsn6'], '10 × 9', [0], '-10.0000–6.50000'],
+  ['nid', ['paired.nid'], '3 × 2', [], '1.00000–30.0000'],
+  ['jpk', ['height.jpk'], '3 × 2', [], '5.00000e-7–0.00000550000'],
 ] as const) {
   test(`discovers and displays ${reader} in the scientific worker`, async ({ page }) => {
     await openScientificFiles(page, ...names)
@@ -746,3 +758,96 @@ test('maps Velox SpectrumStream events independently by frame and detector', asy
   await page.locator('#scientific-generic-fixed-axes input[max="1"]').fill('1')
   await expect(page.locator('#scientific-metric-range')).toHaveText('0.00000–1.00000')
 })
+
+for (const [folder, reader, primary, range] of [
+  ['sample.n5', 'n5', 'attributes.json', '101.000–112.000'],
+  ['sample.precomputed', 'neuroglancer', 'info', '1101.00–1112.00'],
+] as const) {
+  test(`opens a local ${reader} store with nested chunks`, async ({ page }) => {
+    await page.goto('/scientific/')
+    await page.getByRole('tab', { name: 'All package readers' }).click()
+    await page
+      .locator('#scientific-generic-folder')
+      .setInputFiles(`tests/fixtures/scientific-containers/${folder}`)
+    await expect(page.locator('#scientific-generic-primary option:checked')).toHaveText(primary)
+    await page.locator('#scientific-open-generic').click()
+    await expect(page.locator('#scientific-metric-physical')).toContainText(`purejsimage/${reader}`)
+    await expect(page.locator('#scientific-metric-dimensions')).toHaveText('4 × 3')
+    const axes = page.locator('#scientific-generic-fixed-axes input')
+    for (const input of await axes.all()) await input.fill('1')
+    await expect(page.locator('#scientific-metric-range')).toHaveText(range)
+  })
+}
+
+test('exports a calibrated native NPY crop and invalidates both downloads on a new selection', async ({
+  page,
+}) => {
+  await openScientificFiles(page, 'raman.wdf')
+  const channel = page.locator('#scientific-generic-fixed-axes input')
+  await channel.fill('2')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('21.0000–26.0000')
+  await page.locator('#scientific-crop summary').click()
+  await page.locator('#crop-x').fill('1')
+  await page.locator('#crop-y').fill('1')
+  await page.locator('#crop-width').fill('2')
+  await page.locator('#crop-height').fill('1')
+  await page.locator('#crop-prepare').click()
+  const download = async (id: string) => {
+    const waiting = page.waitForEvent('download')
+    await page.locator(id).click()
+    const file = await waiting
+    return readFile(await file.path())
+  }
+  const samples = await download('#crop-array')
+  expect(samples.toString('ascii', 10, 82)).toContain("'shape': (1, 2)")
+  expect([
+    samples.readFloatBE(samples.length - 8),
+    samples.readFloatBE(samples.length - 4),
+  ]).toEqual([25, 26])
+  const metadata = await download('#crop-sidecar')
+  expect(JSON.parse(metadata.toString())).toMatchObject({
+    source: { reader: { id: 'purejsimage/wdf' }, datasetId: 'image' },
+    fixedAxes: [{ id: 'shift', coordinates: { values: [575] } }],
+  })
+  await channel.fill('1')
+  await expect(page.locator('#crop-links')).toBeHidden()
+  await expect(page.locator('#crop-array')).not.toHaveAttribute('href', /.+/)
+})
+
+test('updates the polarity and inclusive event window across rollover', async ({ page }) => {
+  await openScientificFiles(page, 'events.raw')
+  await expect(page.locator('#scientific-events-recording')).toContainText('16777214–16777217')
+  await page.locator('#scientific-events-from').fill('16777215')
+  await page.locator('#scientific-events-to').fill('16777216')
+  await page.locator('#scientific-events-apply').click()
+  const select = page.locator('#scientific-dataset')
+  await expect(select).toHaveValue('all-16777215-16777216')
+  await select.selectOption('off-16777215-16777216')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('0.00000–1.00000')
+  await select.selectOption('on-16777215-16777216')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('0.00000–2.00000')
+})
+
+for (const [folder, x, y] of [
+  ['sample-array.zarr', 'dim2', 'dim1'],
+  ['sample-v2.zarr', 'column', 'row'],
+] as const) {
+  test(`waits for explicit axes before showing a generic Zarr array from ${folder}`, async ({
+    page,
+  }) => {
+    await page.goto('/scientific/')
+    await page.getByRole('tab', { name: 'All package readers' }).click()
+    await page
+      .locator('#scientific-generic-folder')
+      .setInputFiles(`tests/fixtures/scientific-containers/${folder}`)
+    await page.locator('#scientific-open-generic').click()
+    await expect(page.locator('#scientific-status')).toContainText('Choose the axes')
+    await expect(page.locator('#scientific-download-png')).toBeDisabled()
+    await page.locator('#scientific-generic-axis-x').selectOption(x)
+    await page.locator('#scientific-generic-axis-y').selectOption(y)
+    await page.locator('#scientific-generic-fixed-axes input').fill('1')
+    await page.locator('#scientific-show-axes').click()
+    await expect(page.locator('#scientific-metric-range')).toHaveText('101.000–112.000')
+    await expect(page.locator('#scientific-download-png')).toBeEnabled()
+  })
+}

@@ -215,7 +215,7 @@ describe('package contract', () => {
       name: 'Core + scientific platform',
       contents: expect.stringContaining('./src/scientific/index.ts'),
       baselineMinifiedBytes: 143_546,
-      maxMinifiedBytes: 255_000,
+      maxMinifiedBytes: 300_000,
     })
     const expectedReaderTargetIds = [
       ...capabilityManifest.scientificReaders.map(
@@ -794,7 +794,8 @@ describe('package contract', () => {
     expect(readme).toContain('https://purejsimage.com/scientific/')
     expect(page).toContain('The generic tab builds its catalog from the capability manifest')
     expect(page).toContain('Automatic bounded probing')
-    expect(page).toContain('OME-Zarr is directory-like')
+    expect(page).toContain('scientific-generic-folder')
+    expect(page).toContain('Export a numeric crop')
     expect(worker).toContain('loadCandidateScientificBrowserReaders')
     expect(page).toContain(
       "import { startScientificExplorer } from '../scripts/scientific-explorer.ts'",
@@ -890,6 +891,21 @@ describe('package contract', () => {
       'purejsimage/scientific/readers/vti',
       'purejsimage/scientific/readers/par-rec',
       'purejsimage/scientific/readers/ebsp',
+      'purejsimage/scientific/readers/gwy',
+      'purejsimage/scientific/readers/nanoscope',
+      'purejsimage/scientific/readers/micro-manager',
+      'purejsimage/scientific/readers/segy',
+      'purejsimage/scientific/readers/n5',
+      'purejsimage/scientific/readers/neuroglancer',
+      'purejsimage/scientific/readers/dv',
+      'purejsimage/scientific/readers/evt3',
+      'purejsimage/scientific/readers/pds3',
+      'purejsimage/scientific/readers/grib2',
+      'purejsimage/scientific/readers/vicar',
+      'purejsimage/scientific/readers/dsn6',
+      'purejsimage/scientific/readers/nid',
+      'purejsimage/scientific/readers/jpk',
+      'purejsimage/scientific/readers/zarr',
       'purejsimage/scientific/readers/wdf',
       'purejsimage/scientific/readers/empad',
       'purejsimage/scientific/readers/gaussian-cube',
@@ -990,6 +1006,21 @@ describe('package contract', () => {
     expect(allScientificReaders).toHaveProperty('vtiReader')
     expect(allScientificReaders).toHaveProperty('parRecReader')
     expect(allScientificReaders).toHaveProperty('ebspReader')
+    expect(allScientificReaders).toHaveProperty('gwyReader')
+    expect(allScientificReaders).toHaveProperty('nanoscopeReader')
+    expect(allScientificReaders).toHaveProperty('microManagerReader')
+    expect(allScientificReaders).toHaveProperty('segyReader')
+    expect(allScientificReaders).toHaveProperty('n5Reader')
+    expect(allScientificReaders).toHaveProperty('neuroglancerReader')
+    expect(allScientificReaders).toHaveProperty('dvReader')
+    expect(allScientificReaders).toHaveProperty('evt3Reader')
+    expect(allScientificReaders).toHaveProperty('pds3Reader')
+    expect(allScientificReaders).toHaveProperty('grib2Reader')
+    expect(allScientificReaders).toHaveProperty('vicarReader')
+    expect(allScientificReaders).toHaveProperty('dsn6Reader')
+    expect(allScientificReaders).toHaveProperty('nidReader')
+    expect(allScientificReaders).toHaveProperty('jpkReader')
+    expect(allScientificReaders).toHaveProperty('zarrReader')
     expect(allScientificReaders).toHaveProperty('wdfReader')
     expect(allScientificReaders).toHaveProperty('empadReader')
     expect(allScientificReaders).toHaveProperty('gaussianCubeReader')
@@ -1245,6 +1276,21 @@ describe('package contract', () => {
       './scientific/readers/vti',
       './scientific/readers/par-rec',
       './scientific/readers/ebsp',
+      './scientific/readers/gwy',
+      './scientific/readers/nanoscope',
+      './scientific/readers/micro-manager',
+      './scientific/readers/segy',
+      './scientific/readers/n5',
+      './scientific/readers/neuroglancer',
+      './scientific/readers/dv',
+      './scientific/readers/evt3',
+      './scientific/readers/pds3',
+      './scientific/readers/grib2',
+      './scientific/readers/vicar',
+      './scientific/readers/dsn6',
+      './scientific/readers/nid',
+      './scientific/readers/jpk',
+      './scientific/readers/zarr',
       './scientific/readers/wdf',
       './scientific/readers/empad',
       './scientific/readers/gaussian-cube',

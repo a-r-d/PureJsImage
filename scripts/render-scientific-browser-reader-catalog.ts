@@ -72,6 +72,10 @@ add([0, 0, 0, 12, 106, 80, 32, 32], ['jp2'])
 add('WEBP', ['webp'], 8)
 add('BM', ['bmp'])
 add('ZISRAWFILE', ['czi'])
+add('% evt 3.0', ['evt3'])
+add('GRIB', ['grib2'])
+add('PDS_VERSION_ID', ['pds3'])
+add('ODL_VERSION_ID', ['pds3'])
 add('WDF1', ['wdf'])
 add('Andor Technology Multi-Channel File', ['sif'])
 add('MATLAB 5.0 MAT-file', ['mat5'])
@@ -83,11 +87,17 @@ add('*IDENTIFICATION', ['sdt'], 42)
 add('AAMVHFSS', ['bcf'])
 add('ND2 FILE SIGNATURE CHUNK NAME01!', ['nd2'], 16)
 add([60, 0, 76, 0, 77, 0, 83, 0, 68, 0, 97, 0], ['lif'], 13)
+add('LBLSIZE=', ['vicar'])
+add(':-)', ['dsn6'])
+add('[DataSet]', ['nid'])
+add('GWYP', ['gwy'])
+add('\\*File list', ['nanoscope'])
 add('Gwyddion Simple Field 1.0', ['gsf'])
 add(':NANONIS_VERSION:', ['nanonis-sxm'])
 add('DIGITAL SURF', ['digital-surf'])
 add('DSCOMPRESSED', ['digital-surf'])
 add('IMGBLO', ['blockfile'])
+add('MQ1,', ['mib'])
 add('XISF0100', ['xisf'])
 add('#ASDF ', ['asdf'])
 add('SIMPLE  =', ['fits'])
@@ -98,7 +108,18 @@ add('n+1', ['nifti'], 344)
 add('n+2', ['nifti'], 4)
 add([31, 139, 8], ['nifti', 'fits', 'mgh'])
 add([80, 75, 3, 4], ['npz', 'x3p', 'ome-zarr', 'zspy'])
-const tiff = ['philips-tiff', 'scanimage', 'lsm', 'scn', 'tiff', 'ome-tiff', 'aperio-svs', 'ndpi']
+const tiff = [
+  'jpk',
+  'micro-manager',
+  'philips-tiff',
+  'scanimage',
+  'lsm',
+  'scn',
+  'tiff',
+  'ome-tiff',
+  'aperio-svs',
+  'ndpi',
+]
 for (const version of [42, 43]) {
   add([73, 73, version, 0], tiff)
   add([77, 77, 0, version], tiff)
@@ -119,6 +140,9 @@ const hdf5 = [
   'mat',
 ]
 for (const offset of [0, 512, 1024]) add([137, 72, 68, 70, 13, 10, 26, 10], hdf5, offset)
+
+add([0xa0, 0xc0], ['dv'], 96)
+add([0xc0, 0xa0], ['dv'], 96)
 
 const source = [
   '// Generated from capabilities/manifest.json and package.json.',

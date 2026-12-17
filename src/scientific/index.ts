@@ -153,6 +153,7 @@ export type {
   SpectralCompositeRenderResult,
 } from './spectral.ts'
 export { reduceSpectralRange } from './spectral.ts'
+export { exportScientificNpy, type ScientificNpyExport } from './npy-export.ts'
 export {
   readRegionSpectrum,
   type RegionSpectrum,

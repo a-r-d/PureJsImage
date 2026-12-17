@@ -115,7 +115,10 @@ export const selectScientificBrowserReaders = (
   )
   if (hints.header !== undefined) {
     const base = hints.name?.replace(/\.[^./]+$/u, '')
-    if (base && hints.companionNames && extension !== 'hdr' && extension !== 'rpl') {
+    // A .hdr sibling also occurs with self-describing Merlin MIB files.
+    // Only infer raw layouts for raw payloads or otherwise unknown inputs.
+    const rawPayload = !candidates.length || ['bin', 'img', 'raw', 'dat'].includes(extension ?? '')
+    if (base && hints.companionNames && rawPayload && extension !== 'hdr' && extension !== 'rpl') {
       const raw = new Set<string>()
       if (hints.companionNames.includes(`${base}.hdr`)) raw.add('purejsimage/envi')
       if (hints.companionNames.includes(`${base}.rpl`)) raw.add('purejsimage/rpl')
@@ -127,6 +130,25 @@ export const selectScientificBrowserReaders = (
       return Object.freeze(
         matching.length ? matching : catalog.filter(({ id }) => ids.includes(id)),
       )
+    }
+    const leaf = hints.name?.split('/').at(-1)
+    if (
+      leaf &&
+      ['attributes.json', 'info', '.zgroup', 'zarr.json', '.zarray'].includes(leaf) &&
+      new TextDecoder().decode(hints.header.subarray(0, 2048)).trimStart().startsWith('{')
+    ) {
+      const stores =
+        leaf === 'attributes.json'
+          ? ['purejsimage/n5']
+          : leaf === 'info'
+            ? ['purejsimage/neuroglancer']
+            : [
+                'purejsimage/astro-zarr',
+                'purejsimage/ome-zarr',
+                'purejsimage/zspy',
+                'purejsimage/zarr',
+              ]
+      return Object.freeze(catalog.filter(({ id }) => stores.includes(id)))
     }
     if (!candidates.length) {
       return Object.freeze(catalog.filter(({ id }) => unmarked.has(id)))

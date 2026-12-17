@@ -263,6 +263,21 @@ try {
     'dist/scientific/readers/vti.js',
     'dist/scientific/readers/par-rec.js',
     'dist/scientific/readers/ebsp.js',
+    'dist/scientific/readers/gwy.js',
+    'dist/scientific/readers/nanoscope.js',
+    'dist/scientific/readers/micro-manager.js',
+    'dist/scientific/readers/segy.js',
+    'dist/scientific/readers/n5.js',
+    'dist/scientific/readers/neuroglancer.js',
+    'dist/scientific/readers/dv.js',
+    'dist/scientific/readers/evt3.js',
+    'dist/scientific/readers/pds3.js',
+    'dist/scientific/readers/grib2.js',
+    'dist/scientific/readers/vicar.js',
+    'dist/scientific/readers/dsn6.js',
+    'dist/scientific/readers/nid.js',
+    'dist/scientific/readers/jpk.js',
+    'dist/scientific/readers/zarr.js',
     'dist/scientific/readers/wdf.js',
     'dist/scientific/readers/empad.js',
     'dist/scientific/readers/gaussian-cube.js',
@@ -521,6 +536,21 @@ export { openDxReader } from 'purejsimage/scientific/readers/opendx'
 export { vtiReader } from 'purejsimage/scientific/readers/vti'
 export { parRecReader } from 'purejsimage/scientific/readers/par-rec'
 export { ebspReader } from 'purejsimage/scientific/readers/ebsp'
+export { gwyReader } from 'purejsimage/scientific/readers/gwy'
+export { nanoscopeReader } from 'purejsimage/scientific/readers/nanoscope'
+export { microManagerReader } from 'purejsimage/scientific/readers/micro-manager'
+export { segyReader } from 'purejsimage/scientific/readers/segy'
+export { n5Reader } from 'purejsimage/scientific/readers/n5'
+export { neuroglancerReader } from 'purejsimage/scientific/readers/neuroglancer'
+export { dvReader } from 'purejsimage/scientific/readers/dv'
+export { evt3Reader } from 'purejsimage/scientific/readers/evt3'
+export { pds3Reader } from 'purejsimage/scientific/readers/pds3'
+export { grib2Reader } from 'purejsimage/scientific/readers/grib2'
+export { vicarReader } from 'purejsimage/scientific/readers/vicar'
+export { dsn6Reader } from 'purejsimage/scientific/readers/dsn6'
+export { nidReader } from 'purejsimage/scientific/readers/nid'
+export { jpkReader } from 'purejsimage/scientific/readers/jpk'
+export { zarrReader } from 'purejsimage/scientific/readers/zarr'
 export { wdfReader } from 'purejsimage/scientific/readers/wdf'
 export { empadReader } from 'purejsimage/scientific/readers/empad'
 export { gaussianCubeReader } from 'purejsimage/scientific/readers/gaussian-cube'

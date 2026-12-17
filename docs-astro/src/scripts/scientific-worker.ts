@@ -5,7 +5,9 @@ import type { PixelBlock } from '../../../src/pixel.ts'
 import { type RasterBlock, rasterToPixels } from '../../../src/raster.ts'
 import {
   createScientificLibrary,
+  exportScientificNpy,
   measureScientificPlane,
+  normalizeScientificRelativeName,
   projectScientificVolume,
   readRegionSpectrum,
   reduceSpectralRange,
@@ -49,6 +51,7 @@ let cameraDataset: string | undefined
 let latestSequence = 0
 let currentRender: AbortController | undefined
 let currentSpectrum: AbortController | undefined
+let currentCrop: AbortController | undefined
 let generation = 0
 let latestDisplay:
   | { readonly width: number; readonly height: number; readonly pixels: Uint8ClampedArray }
@@ -133,7 +136,7 @@ const defaultPlaneAxes = (
     }
   } else if (planeReads.kind === 'any-axis-pair') {
     // Unlabelled arrays use [..., rows, columns]. Keep leading indices fixed.
-    if (axes.every((entry, index) => entry.id === `axis${index}`)) {
+    if (axes.every((entry, index) => entry.id === `axis${index}` || entry.id === `dim${index}`)) {
       const column = axes.at(-1)
       const row = axes.at(-2)
       if (column && row) return [column, row]
@@ -223,6 +226,22 @@ const modeForReader = (readerId: string): ScientificDemoMode =>
             ? 'cbf'
             : 'generic'
 
+const eventInterval = (doc: ScientificDocument) => {
+  if (doc.reader.id !== 'purejsimage/evt3') return {}
+  const window = doc.metadata.timeWindow
+  if (!isMetadataObject(window)) return {}
+  const { firstUs, lastUs } = doc.metadata
+  const { fromUs, toUs } = window
+  if (
+    typeof firstUs !== 'number' ||
+    typeof lastUs !== 'number' ||
+    typeof fromUs !== 'number' ||
+    typeof toUs !== 'number'
+  )
+    return {}
+  return { events: { firstUs, lastUs, fromUs, toUs } }
+}
+
 const openedMetadata = (
   active: ScientificDataset,
   openedDocument: ScientificDocument,
@@ -289,6 +308,7 @@ const openedMetadata = (
     sourceBytes: bytes,
     readerId: openedDocument.reader.id,
     readerFormat: openedDocument.format,
+    ...eventInterval(openedDocument),
     datasetId,
     datasets: Object.freeze(
       openedDocument.datasets.map((summary) =>
@@ -371,6 +391,7 @@ const openDocument = async (
   companions?: readonly ScientificResource[],
   generic = false,
 ): Promise<void> => {
+  const byName = new Map(companions?.map((resource) => [resource.name, resource]))
   const companionResolver =
     companions === undefined
       ? undefined
@@ -380,11 +401,10 @@ const openDocument = async (
               | { readonly kind: 'relative-name'; readonly name: string }
               | { readonly kind: 'role'; readonly role: string; readonly relativeName?: string },
           ) {
-            if (request.kind === 'relative-name')
-              return companions.find((resource) => resource.name === request.name)
+            if (request.kind === 'relative-name') return byName.get(request.name)
             return (
               companions.find((resource) => resource.id === request.role) ??
-              companions.find((resource) => resource.name === request.relativeName)
+              (request.relativeName === undefined ? undefined : byName.get(request.relativeName))
             )
           },
         })
@@ -432,20 +452,22 @@ const openGenericFiles = async (
   files: readonly File[],
   primaryIndex: number,
   readerId?: string,
+  paths?: readonly string[],
 ): Promise<void> => {
   const primaryFile = files[primaryIndex]
   if (primaryFile === undefined) throw new Error('Choose a primary scientific file')
   const names = new Set<string>()
-  for (const file of files) {
-    if (names.has(file.name)) throw new Error(`Companion file name is ambiguous: ${file.name}`)
-    names.add(file.name)
-  }
+  const resources = files.map((file, index) => {
+    const path = normalizeScientificRelativeName(paths?.[index] ?? file.name)
+    if (names.has(path)) throw new Error(`Companion file name is ambiguous: ${path}`)
+    names.add(path)
+    return inputResource(`file-${index}`, path, file)
+  })
   post({ type: 'opening', message: 'Loading likely reader chunks and probing bounded metadata…' })
-  const resources = files.map((file, index) => inputResource(`file-${index}`, file.name, file))
   const primary = resources[primaryIndex]
   if (primary === undefined) throw new Error('The primary scientific file is unavailable')
   await openDocument(
-    primaryFile.name,
+    primary.name ?? primaryFile.name,
     files.reduce((total, file) => total + file.size, 0),
     primary,
     readerId,
@@ -495,6 +517,22 @@ const selectDataset = async (id: string): Promise<void> => {
 }
 
 const selectFitsHdu = (index: number): Promise<void> => selectDataset(`hdu-${index}`)
+
+const selectEvents = async (
+  request: Extract<ScientificWorkerRequest, { type: 'select-events' }>,
+) => {
+  const original = document
+  if (original?.reader.id !== 'purejsimage/evt3') throw new Error('Open an EVT3 recording first.')
+  const { selectEvt3Window } = await import('../../../src/scientific/readers/evt3.ts')
+  if (document !== original) return
+  const { fromUs, toUs, datasetId } = request
+  const selected = selectEvt3Window(original, { fromUs, toUs })
+  const polarity = original.datasets.findIndex((entry) => entry.id === datasetId)
+  const next = selected.datasets[polarity]
+  if (!next) throw new Error('Select an event polarity.')
+  document = selected
+  await selectDataset(next.id)
+}
 
 const openFitsFile = async (name: string, data: ArrayBuffer | File): Promise<void> => {
   post({ type: 'opening', message: 'Parsing FITS Header/Data Units…' })
@@ -973,6 +1011,34 @@ const regionSpectrum = async (
 
 scope.onmessage = (event): void => {
   const request = event.data
+  if (request.type === 'cancel-crop') {
+    currentCrop?.abort()
+    return
+  }
+  if (request.type === 'export-crop') {
+    currentCrop?.abort()
+    const controller = new AbortController()
+    currentCrop = controller
+    const { token, region, settings } = request
+    if (!dataset || !genericDocument || settings.spectralMap) {
+      post({ type: 'crop-error', token, message: 'Select a single native plane first.' })
+      return
+    }
+    void exportScientificNpy(dataset, {
+      ...region,
+      displayAxes: settings.genericDisplayAxes,
+      fixedIndices: settings.genericFixedIndices,
+      signal: controller.signal,
+    })
+      .then(({ npy, sidecar }) => {
+        if (!controller.signal.aborted) post({ type: 'crop', token, npy, sidecar }, [npy.buffer])
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted)
+          post({ type: 'crop-error', token, message: errorMessage(cause) })
+      })
+    return
+  }
   if (request.type !== 'download-png') currentSpectrum?.abort()
   if (request.type === 'cancel-spectrum') return
   if (request.type === 'region-spectrum') {
@@ -985,9 +1051,15 @@ scope.onmessage = (event): void => {
     return
   }
   if (request.type !== 'download-png') currentRender?.abort()
+  if (request.type !== 'download-png') currentCrop?.abort()
   let operation: Promise<void>
   if (request.type === 'open-generic') {
-    operation = openGenericFiles(request.files, request.primaryIndex, request.readerId)
+    operation = openGenericFiles(
+      request.files,
+      request.primaryIndex,
+      request.readerId,
+      request.paths,
+    )
   } else if (request.type === 'open-gsf') operation = openGsfFile(request.name, request.data)
   else if (request.type === 'open-envi') {
     operation = openEnviFiles(request.headerName, request.dataName, request.header, request.data)
@@ -996,6 +1068,7 @@ scope.onmessage = (event): void => {
   else if (request.type === 'open-cbf') operation = openCbfFile(request.name, request.data)
   else if (request.type === 'select-fits-hdu') operation = selectFitsHdu(request.index)
   else if (request.type === 'select-dataset') operation = selectDataset(request.id)
+  else if (request.type === 'select-events') operation = selectEvents(request)
   else if (request.type === 'download-png') operation = downloadPng()
   else {
     const controller = new AbortController()

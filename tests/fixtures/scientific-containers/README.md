@@ -5,6 +5,21 @@ them offline. The scientific reader smoke workloads use the same input bytes.
 
 | Files | How they were made and what to check |
 | --- | --- |
+| `sample-array.zarr/`, `sample-v2.zarr/` | Two 2×3×4 Zarr arrays. The v3 fixture has unnamed axes and a clipped chunk. The v2 attributes name the axes. Plane 1 contains 101 to 112. |
+| `multiband.vic` | A 4×3×2 VICAR image with two binary header records and prefixed big-endian pixels. The second band starts at 100. |
+| `density.dsn6`, `density.brix`, `density.ccp4` | Three encodings of a 10×9×9 density grid with a 0.5 Å spacing. The final voxel in the clipped corner block has value 50.5. |
+| `paired.nid` | Two directions of a 3×2 Nanosurf scan. The top right peak is 30 on the forward pass and 40 on the return. |
+| `height.jpk` | Signed JPK samples with a scaling chain. Raw counts -3 and 0 in the first row give 5.5 and 4 micrometres. |
+| `weather.grib2` | A 5×3 regular lat/lon field. Alternating rows store five-bit samples and a bitmap. Two cells are missing. The finite temperatures range from 270.5 to 277.5 K. |
+| `lunar.lbl`, `lunar.img` | PDS3 label with a one-record offset and prefixed rows. The second band crop at (1, 1) is 111, 112, 121, 122. |
+| `stack.dv`, `stack-be.dv`, `stack-float.dv` | DeltaVision volumes with WZT, ZTW and ZWT section order. At channel, Z and time indices 1 the first sample is 1110, -1110 and 1110.25 respectively. |
+| `events.raw` | A 32×2 Prophesee EVT3 recording with a timestamp rollover, 11 ON and 6 OFF events, including vector words. The first two pixels have 3 and 2 counts. |
+| `sample.n5/` | An N5 dataset with gzip chunks and a clipped right edge. Slice 1 of its 4×3×2 uint16 array contains 101 through 112. |
+| `sample.precomputed/` | A two-scale Neuroglancer precomputed store. Two raw chunks at the full resolution have a negative Y offset. Channel 1, slice 1 contains 1101 through 1112. |
+| `trace.spm` | NanoScope trace and retrace counts with signed 16-bit values in 32-bit slots. The retrace starts at 1 and ends at 9. |
+| `session.gwy` | Two asymmetric GWY data fields and a separate binary mask. The mask of field 2 is 0, 1, 0, 1, 1, 0. |
+| `survey.sgy` | Six shuffled traces at two inlines and three crosslines, with four int16 samples each. Inline index 1 spans -121 to 123. |
+| `positions.ome.tif`, `positions-be.tif` | Little-endian and big-endian Micro-Manager TIFF stacks with two positions, channels, slices and frames. At position 1, channel 1, slice 0, frame 1 the first pixel is 11010 and 208 respectively. |
 | `scan.ebsp` | Four v2 pattern slots with shuffled offsets and beam coordinates. Slot 1 is missing. Slot 2 has rows 200 to 202 and 210 to 212. |
 | `dynamics.PAR`, `dynamics.REC` | A V4.2 volume with two slices, echoes and dynamics. Both the text rows and binary images are shuffled. The final plane starts at 1150 before scaling. |
 | `matrix.mat` | The HDF5 C library wrote arrays A and B after a 512-byte MATLAB user block. A has rows 1 through 3 and 4 through 6. B adds a second plane with 10 added to each value. A character variable tests filtering. |

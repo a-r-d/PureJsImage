@@ -3,6 +3,7 @@ import { flirReader } from '../../../src/scientific/readers/flir.ts'
 import { mghReader } from '../../../src/scientific/readers/mgh.ts'
 import { createParRecReader } from '../../../src/scientific/readers/par-rec.ts'
 import { pds4Reader } from '../../../src/scientific/readers/pds4.ts'
+import { segyReader } from '../../../src/scientific/readers/segy.ts'
 import type { Reference } from './reference.ts'
 
 const navcam =
@@ -12,6 +13,9 @@ const thermimage =
   'https://raw.githubusercontent.com/gtatters/Thermimage/cb244dac8fffaac50b1ba8bbbf58b7d37b5d96e1/Uploads/'
 const nibabel =
   'https://raw.githubusercontent.com/nipy/nibabel/853a7ff435ff3ae353037cd971b43749242e2b1b/nibabel/tests/data/'
+
+const segyio =
+  'https://raw.githubusercontent.com/equinor/segyio/4b914fffeb11905953ab5ad9c989152dd2e1ee6f/test-data/'
 
 export const imaging: readonly Reference[] = [
   {
@@ -181,5 +185,57 @@ export const imaging: readonly Reference[] = [
       -181.09916880998034, 316.8901991170145,
     ],
     tolerance: 1e-9,
+  },
+
+  {
+    folder: 'segy',
+    files: [
+      {
+        name: 'f3.sgy',
+        url: `${segyio}f3.sgy`,
+        sha256: '6008d05547c6b8f6050cea7ca4683f1be3fac260235cad47eb5e61ee05d2ce23',
+      },
+    ],
+    reader: segyReader,
+    dataset: 'seismic',
+    oracle:
+      'segyio 1.9.14 trace.raw[206:208][:,23:26] on the cropped North Sea F3 survey. Inline 122, crosslines 883 and 884. The fixed binary header declares 75 samples at 4 ms intervals.',
+    selection: {
+      displayAxes: ['sample', 'crossline'],
+      fixedIndices: [{ axisId: 'inline', index: 11 }],
+      x: 23,
+      y: 8,
+      width: 3,
+      height: 2,
+    },
+    sampleType: 'int16',
+    expected: [1711, 1449, 1858, 2374, 1167, -181],
+  },
+  {
+    folder: 'segy',
+    files: [
+      {
+        name: 'small.sgy',
+        url: `${segyio}small.sgy`,
+        sha256: 'e939ed45a8258f1fbaf3c21ca83f54369c4c4def79384b4cb0fc069a4eb1a191',
+      },
+    ],
+    reader: segyReader,
+    dataset: 'seismic',
+    oracle:
+      'segyio 1.9.14 trace.raw[7:9][:,23:26] on the IBM hexadecimal float sample. Inline 2, crosslines 22 and 23.',
+    selection: {
+      displayAxes: ['sample', 'crossline'],
+      fixedIndices: [{ axisId: 'inline', index: 1 }],
+      x: 23,
+      y: 2,
+      width: 3,
+      height: 2,
+    },
+    sampleType: 'float64',
+    expected: [
+      2.2202301025390625, 2.2202396392822266, 2.2202491760253906, 2.230229377746582,
+      2.2302398681640625, 2.2302494049072266,
+    ],
   },
 ]
