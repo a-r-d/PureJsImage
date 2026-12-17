@@ -184,7 +184,8 @@ export type ScientificWorkerResponse =
   | {
       readonly type: 'comparison'
       readonly caption: string
-      readonly sequence: number
+      /** Radar projections depend on the render settings. Camera images do not. */
+      readonly sequence?: number
       readonly label: string
       readonly width: number
       readonly height: number

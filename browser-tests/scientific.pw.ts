@@ -794,6 +794,18 @@ for (let start = 0; start < acquisitions.length; start += 6) {
   })
 }
 
+const checkComparisonRecovery = async (page: Page) => {
+  const range = page.locator('#scientific-range-mode')
+  const image = page.locator('#scientific-comparison-image')
+  await range.selectOption('explicit')
+  await page.locator('#scientific-range-min').fill('2')
+  await expect(page.locator('#scientific-status')).toHaveAttribute('data-error', 'true')
+  await expect(image).toBeHidden()
+  await expect(page.locator('#scientific-comparison-caption')).toBeHidden()
+  await range.selectOption('dataset')
+  await expect(image).toBeVisible()
+}
+
 for (const [name, label, width, value] of [
   ['camera.flir.jpg', 'Visible camera', 6, 210],
   ['png.flir.jpg', 'JPEG preview', 8, 32],
@@ -813,6 +825,10 @@ for (const [name, label, width, value] of [
           : null,
       ),
     ).toEqual(value)
+    if (name === 'camera.flir.jpg') {
+      await checkComparisonRecovery(page)
+      await expect(page.locator('#scientific-comparison-label')).toHaveText(label)
+    }
     await page.locator('#scientific-dataset').selectOption('preview')
     await expect(page.locator('#scientific-metric-dimensions')).toHaveText('8 × 6')
     await expect(page.locator('#scientific-comparison')).toBeHidden()
@@ -850,6 +866,7 @@ test('places ODIM rays north up with separate undetected, missing and acquired g
   expect(colors.missing[3]).toBe(0)
   expect(colors.east).toEqual(colors.row)
   expect(colors.row[3]).toBe(255)
+  await checkComparisonRecovery(page)
   await page.locator('#scientific-dataset').selectOption('/dataset2/data1/data')
   await expect(page.locator('#scientific-metric-dimensions')).toHaveText('5 × 3')
   await expect(sweep).toBeVisible()

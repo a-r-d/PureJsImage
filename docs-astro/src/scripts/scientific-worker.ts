@@ -1,8 +1,8 @@
 import { browserRuntime } from '../../../src/browser-runtime.ts'
-import { radarView } from './scientific-radar.ts'
 import { pngCodec } from '../../../src/codecs/png.ts'
 import type { PixelBlock } from '../../../src/pixel.ts'
 import { type RasterBlock, rasterToPixels } from '../../../src/raster.ts'
+import { loadCandidateScientificBrowserReaders } from '../../../src/scientific/browser.ts'
 import {
   createScientificLibrary,
   exportScientificNpy,
@@ -13,22 +13,22 @@ import {
   reduceSpectralRange,
   reduceVirtualDetector,
   renderScientificPlane,
-  sliceScientificVolume,
-  supportsScientificPlaneRead,
-  type ScientificPlaneMeasurement,
   type ScientificAxisDescriptor,
   type ScientificDataset,
   type ScientificDatasetSummary,
   type ScientificDocument,
   type ScientificMetadataObject,
   type ScientificMetadataValue,
+  type ScientificPlaneMeasurement,
   type ScientificRange,
   type ScientificResource,
+  sliceScientificVolume,
+  supportsScientificPlaneRead,
 } from '../../../src/scientific/index.ts'
-import { loadCandidateScientificBrowserReaders } from '../../../src/scientific/browser.ts'
 import { isSignalAxis } from '../../../src/scientific/spectral.ts'
-import { BlobSource, BufferedSource, type ImageSource, MemorySource } from '../../../src/source.ts'
 import { Uint8ArraySink } from '../../../src/sink.ts'
+import { BlobSource, BufferedSource, type ImageSource, MemorySource } from '../../../src/source.ts'
+import { radarView } from './scientific-radar.ts'
 import type {
   ScientificDemoMode,
   ScientificDemoRenderSettings,
@@ -772,7 +772,6 @@ const cameraImage = async (
       type: 'comparison',
       caption:
         'The first image shows raw detector counts. The two images have independent fields of view. No temperature calibration or alignment has been applied.',
-      sequence,
       label: id === 'visible' ? 'Visible camera' : 'JPEG preview',
       width: x.length,
       height: y.length,

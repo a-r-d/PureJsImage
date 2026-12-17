@@ -928,7 +928,7 @@ export const startScientificExplorer = (): void => {
         spectra.enable(mode === 'generic' && spectralAxis !== undefined)
         opened = true
       }
-      canvas.hidden = true
+      canvas.hidden = comparisonPanel.hidden = comparisonCaption.hidden = true
       downloadPng.disabled = true
       loading.hidden = true
       status.textContent = response.message
@@ -946,6 +946,7 @@ export const startScientificExplorer = (): void => {
       return
     }
     if (response.type === 'hide-comparison') {
+      comparisonImage.width = comparisonImage.height = 0
       comparisonPanel.hidden = comparisonCaption.hidden = true
       return
     }
@@ -957,7 +958,7 @@ export const startScientificExplorer = (): void => {
         ?.putImageData(new ImageData(response.pixels, response.width, response.height), 0, 0)
       comparisonLabel.textContent = response.label
       comparisonCaption.replaceChildren(comparisonLabel, ' ', response.caption)
-      comparisonPanel.hidden = comparisonCaption.hidden = false
+      comparisonPanel.hidden = comparisonCaption.hidden = canvas.hidden
       return
     }
     const context = canvas.getContext('2d')
@@ -966,6 +967,8 @@ export const startScientificExplorer = (): void => {
     canvas.height = response.height
     context.putImageData(new ImageData(response.pixels, response.width, response.height), 0, 0)
     canvas.hidden = false
+    // A camera image belongs to the dataset and can be reused after a range error.
+    comparisonPanel.hidden = comparisonCaption.hidden = comparisonImage.width === 0
     empty.hidden = true
     loading.hidden = true
     status.dataset.error = 'false'
