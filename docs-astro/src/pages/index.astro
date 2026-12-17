@@ -16,6 +16,24 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 const { headline } = documentation.ordinary
 const mib = (bytes: number): string => `${(bytes / 1024 / 1024).toFixed(1)} MiB`
 const benchmarkDate = documentation.ordinary.createdAt.slice(0, 10)
+const organization = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  '@id': 'https://purejsimage.com/#organization',
+  name: codeMeta.name,
+  url: codeMeta.url,
+  logo: 'https://purejsimage.com/assets/brand/purejsimage-brand-mark-512.png',
+  sameAs: ['https://github.com/PureJsImage'],
+  description:
+    'PureJsImage builds open-source tools for processing images in JavaScript, viewing scientific data in a browser and testing image readers.',
+}
+const website = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: codeMeta.name,
+  url: codeMeta.url,
+  publisher: { '@id': organization['@id'] },
+}
 const softwareSourceCode = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': codeMeta.type,
@@ -83,7 +101,8 @@ const faqPage = JSON.stringify({
 ---
 
 <SiteLayout title="PureJsImage | JavaScript image processing for Node.js and browsers" description="Resize, crop and convert images in Node.js and browsers with no native dependencies. Try the demo or follow tested examples for Jimp, Sharp and AWS Lambda." canonical="https://purejsimage.com/" bodyClass="home" home openGraph={{"title":"PureJsImage | JavaScript image processing for Node.js and browsers","description":"Resize images, compress uploads and read scientific data in Node.js and browsers. Try the demo or start with a JavaScript example.","url":"https://purejsimage.com/"}}>
-<script type="application/ld+json" set:html={JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'PureJsImage', url: 'https://purejsimage.com/' })} />
+<script type="application/ld+json" set:html={JSON.stringify(organization)} />
+<script type="application/ld+json" set:html={JSON.stringify(website)} />
 <script type="application/ld+json" set:html={softwareSourceCode} />
 <script type="application/ld+json" set:html={faqPage} />
 <main id="main">
