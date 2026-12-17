@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
-import { expect, test } from '@playwright/test'
+import { errors, expect, test } from '@playwright/test'
 import { createGeneratedFourDStemFixture } from '../benchmark/four-d-stem/generated-fixture.ts'
 
 const canvasSignature = async (page: Page): Promise<number> =>
@@ -892,10 +892,16 @@ test('maps Velox SpectrumStream events independently by frame and detector', asy
 const selectStoreFolder = async (page: Page, folder: string) => {
   await openReaderTab(page)
   const input = page.locator('#scientific-generic-folder')
-  await input.setInputFiles(`tests/fixtures/scientific-containers/${folder}`, { timeout: 15_000 })
-  // Folder enumeration can finish after setInputFiles in WebKit. The change
-  // handler populates this select and checks for hidden metadata together.
-  await expect(page.locator('#scientific-generic-primary')).toBeEnabled({ timeout: 10_000 })
+  const primary = page.locator('#scientific-generic-primary')
+  await expect(primary).toBeDisabled()
+  try {
+    await input.setInputFiles(`tests/fixtures/scientific-containers/${folder}`, { timeout: 5_000 })
+  } catch (error) {
+    // Playwright can miss WebKit's directory input event even when the app
+    // received the files. Only accept a timeout after the change handler ran.
+    if (!(error instanceof errors.TimeoutError) || !(await primary.isEnabled())) throw error
+  }
+  await expect(primary).toBeEnabled()
 }
 
 for (const [folder, reader, primary, range] of [
