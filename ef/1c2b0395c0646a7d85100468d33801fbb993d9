@@ -1,0 +1,22 @@
+tests/project-contract.test.ts
+  s_6f7488375f7bf5::t_ef2bafa4aa3256 381-383
+  s_6f7488375f7bf5::t_fddffd9b6f6f79 376-380,384-388
+.github/workflows/ci.yml
+  s_6f7488375f7bf5::t_fddffd9b6f6f79 240,242,248,260
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ef1c2b0395c0646a7d85100468d33801fbb993d9",
+  "prompts": {},
+  "sessions": {
+    "s_6f7488375f7bf5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a283cf-32f2-7363-8b55-bf15e288432e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
