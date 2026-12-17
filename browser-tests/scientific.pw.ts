@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
-import { errors, expect, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { createGeneratedFourDStemFixture } from '../benchmark/four-d-stem/generated-fixture.ts'
+import { selectDirectory } from './directory-input.ts'
 
 const canvasSignature = async (page: Page): Promise<number> =>
   page.locator('#scientific-canvas').evaluate((element) => {
@@ -894,13 +895,7 @@ const selectStoreFolder = async (page: Page, folder: string) => {
   const input = page.locator('#scientific-generic-folder')
   const primary = page.locator('#scientific-generic-primary')
   await expect(primary).toBeDisabled()
-  try {
-    await input.setInputFiles(`tests/fixtures/scientific-containers/${folder}`, { timeout: 5_000 })
-  } catch (error) {
-    // Playwright can miss WebKit's directory input event even when the app
-    // received the files. Only accept a timeout after the change handler ran.
-    if (!(error instanceof errors.TimeoutError) || !(await primary.isEnabled())) throw error
-  }
+  await selectDirectory(input, `tests/fixtures/scientific-containers/${folder}`)
   await expect(primary).toBeEnabled()
 }
 
