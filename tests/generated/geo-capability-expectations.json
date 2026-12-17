@@ -401,7 +401,7 @@
         },
         "pixel-is-area": {
           "state": "implemented-tested",
-          "detail": "Supported map info is converted to canonical area geometry.",
+          "detail": "Map info uses one-based corner coordinates. The upper-left pixel center is at (1.5, 1.5).",
           "evidence": ["test-contained"]
         },
         "pixel-is-point": {

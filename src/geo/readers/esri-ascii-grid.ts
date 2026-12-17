@@ -101,6 +101,9 @@ const numeric = (value: string | undefined, label: string): number => {
   return result
 }
 
+const sample = (value: string | undefined, label: string): number =>
+  value?.toLowerCase() === 'nan' ? Number.NaN : numeric(value, label)
+
 const integer = (value: string | undefined, label: string): number => {
   const result = numeric(value, label)
   if (!Number.isSafeInteger(result) || result < 1) throw invalidInput(`${label} must be positive`)
@@ -136,7 +139,7 @@ const parseAscii = (text: string, limits: ResolvedAsciiLimits): ParsedAsciiGrid 
     const line = lines[lineIndex] ?? ''
     const fields = line.trim().split(/\s+/u)
     const key = fields[0]?.toLowerCase()
-    if (key !== undefined && numericPattern.test(key)) break
+    if (key !== undefined && (numericPattern.test(key) || key === 'nan')) break
     if (key === undefined || !known.has(key) || fields.length !== 2) {
       throw invalidInput(`ASCII Grid header line ${lineIndex + 1} is invalid`)
     }
@@ -175,24 +178,44 @@ const parseAscii = (text: string, limits: ResolvedAsciiLimits): ParsedAsciiGrid 
   const cellsize = numeric(header.get('cellsize'), 'ASCII Grid cellsize')
   if (cellsize <= 0) throw invalidInput('ASCII Grid cellsize must be positive')
   const noData = header.has('nodata_value')
-    ? numeric(header.get('nodata_value'), 'ASCII Grid NODATA_value')
+    ? sample(header.get('nodata_value'), 'ASCII Grid NODATA_value')
     : undefined
-  const dataLines = lines.slice(lineIndex)
-  if (dataLines.length !== nrows)
-    throw invalidInput(`ASCII Grid requires exactly ${nrows} data rows`)
+  const singlePixelLines = lines.length - lineIndex !== nrows
+  const encoder = new TextEncoder()
   const rows = Object.freeze(
-    dataLines.map((line, row) => {
-      if (new TextEncoder().encode(line).byteLength > limits.maxRowBytes) {
+    Array.from({ length: nrows }, (_, row) => {
+      // Some grids separate every pixel with a line ending. Keep the byte limit on each logical row.
+      const start = lineIndex
+      if (singlePixelLines) {
+        let count = 0
+        let length = 0
+        while (lineIndex < lines.length && count < ncols) {
+          const pixel = lines[lineIndex] ?? ''
+          length += pixel.length + (lineIndex === start ? 0 : 1)
+          if (length > limits.maxRowBytes)
+            throw limitExceeded(`ASCII Grid row ${row + 1} exceeds maxRowBytes`)
+          lineIndex++
+          const value = pixel.trim()
+          if (!value) continue
+          if (/\s/u.test(value)) throw invalidInput('ASCII Grid requires one value per line')
+          count++
+        }
+      } else {
+        lineIndex++
+      }
+      const line = singlePixelLines ? lines.slice(start, lineIndex).join(' ') : (lines[start] ?? '')
+      if (encoder.encode(line).byteLength > limits.maxRowBytes) {
         throw limitExceeded(`ASCII Grid row ${row + 1} exceeds maxRowBytes`)
       }
       const fields = line.trim().split(/\s+/u)
       if (fields.length !== ncols)
         throw invalidInput(`ASCII Grid row ${row + 1} requires ${ncols} values`)
       for (let column = 0; column < fields.length; column += 1)
-        numeric(fields[column], `ASCII Grid row ${row + 1} column ${column + 1}`)
+        sample(fields[column], `ASCII Grid row ${row + 1} column ${column + 1}`)
       return Object.freeze(fields)
     }),
   )
+  if (lineIndex !== lines.length) throw invalidInput('ASCII Grid has extra data rows')
   const pixelToWorld: GeoAffineTransform =
     originKind === 'corner'
       ? Object.freeze([cellsize, 0, xOrigin, 0, -cellsize, yOrigin + nrows * cellsize])
@@ -251,7 +274,7 @@ class AsciiScientificDataset implements ScientificDataset {
       for (let column = 0; column < selected.width; column += 1) {
         view.setFloat64(
           (row * selected.width + column) * 8,
-          numeric(values[selected.x + column], 'ASCII Grid sample'),
+          sample(values[selected.x + column], 'ASCII Grid sample'),
           false,
         )
       }
@@ -341,21 +364,20 @@ export const createEsriAsciiGridReader = (
           resources: [context.primary],
         }),
       )
+      const noData = Number.isNaN(parsed.noData) ? 'NaN' : parsed.noData
       const dataset: GeoRasterDataset = createGeoDatasetFromScientific(scientific, {
         id: 'grid',
         title: context.primary.name ?? 'Esri ASCII Grid',
         pixelToWorld: parsed.pixelToWorld,
         pixelRegistration: parsed.originKind === 'corner' ? 'pixel-is-area' : 'pixel-is-point',
         spatialReference: unknownReference(),
-        ...(parsed.noData === undefined
-          ? {}
-          : { noData: { kind: 'scalar', value: parsed.noData } }),
+        ...(noData === undefined ? {} : { noData: { kind: 'scalar', value: noData } }),
         bands: [
           Object.freeze({
             sourceComponentIndex: 0,
             name: 'Elevation',
             colorInterpretation: 'elevation',
-            ...(parsed.noData === undefined ? {} : { noData: parsed.noData }),
+            ...(noData === undefined ? {} : { noData }),
             dataType: 'float64',
             categorical: false,
           }),
@@ -368,7 +390,7 @@ export const createEsriAsciiGridReader = (
           originKind: parsed.originKind,
           xOrigin: parsed.xOrigin,
           yOrigin: parsed.yOrigin,
-          noData: parsed.noData ?? null,
+          noData: Number.isNaN(noData) ? 'NaN' : (noData ?? null),
           randomRegionAccess: 'requires-reparsing-preceding-ascii-content',
           cloudOptimized: false,
         }),

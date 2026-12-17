@@ -319,36 +319,23 @@ Build an internal random-access DM container index:
 ### B2. Common image datasets
 
 **Status: Complete.** The explicit `purejsimage/scientific/readers/digital-micrograph` entry exposes
-supported DM3/DM4 ImageList entries independently, preserves rank-2 through rank-4 dimension order,
-and reads selected X/Y rows directly from indexed payload spans. The reader supports all listed
-scalar types plus the Gatan-produced packed BGRA layouts proven by the pinned corpus. It maps
-dimension and brightness calibration, initially kept higher dimensions neutral pending B3, and publishes bounded
-metadata under `purejsimage:gatan`. A reproducible compatibility workflow pins 13 RosettaSciIO
-fixtures by revision and SHA-256 while intentionally leaving their GPL-3.0 binaries out of the MIT
-repository. Complex/packed-complex, undocumented packed, encrypted, external, malformed, rank-1,
-and rank-outside-2-through-4 cases fail or are reported with exact boundaries.
+each supported DM3/DM4 ImageList entry independently. Use `readSeries` for a rank-1 scalar signal and
+`readPlane` for rank-2 through rank-4 data. Both read selected ranges from the indexed payload.
+The reader maps dimension and brightness calibration and publishes bounded metadata under
+`purejsimage:gatan`. The compatibility workflow pins RosettaSciIO fixtures by revision and SHA-256
+and keeps their GPL-3.0 binaries outside the MIT repository.
 
-Expose every supported `ImageList` entry as a separate scientific dataset:
+#### Supported layouts and metadata
 
-- 2D grayscale images;
-- 3D volumes/stacks;
-- common 4D numeric arrays;
-- signed and unsigned 8/16/32-bit integers;
-- float32 and float64;
-- common packed RGB/RGBA forms only when fixtures prove layout;
-- exact dimension order;
-- `Calibrations/Dimension/*` origin, scale, and units;
-- intensity calibration when present;
-- microscope/acquisition metadata under a bounded Gatan namespace;
-- selected-region reads calculated directly from the array span.
+- Rank-1 scalar signals, Boolean masks and interleaved real and imaginary float pairs (DataTypes 3 and 13)
+- 2D grayscale images, 3D volumes and stacks, and common 4D numeric arrays
+- Signed and unsigned 8/16/32-bit integers, float32 and float64 samples
+- Fixture-tested little-endian packed BGRA
+- Dimension order, origin, scale and units from `Calibrations/Dimension/*`
+- Intensity calibration when present and bounded microscope and acquisition metadata
 
-Initially reject, with exact errors:
-
-- unsupported complex data layouts;
-- undocumented packed or interleaved types without fixtures;
-- encrypted or externally referenced content;
-- malformed tag trees;
-- one-dimensional signals until the series contract exists.
+The reader rejects packed Fourier arrays, undocumented layouts, encrypted or externally referenced
+data, malformed tag trees, multicomponent rank-1 signals and ranks outside 1 through 4.
 
 ### B3. Multidimensional semantics
 

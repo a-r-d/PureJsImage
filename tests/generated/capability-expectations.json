@@ -1048,7 +1048,7 @@
         "application/x-digital-micrograph"
       ],
       "resourceModel": "single",
-      "datasetKinds": ["image", "volume", "spectrum-image"],
+      "datasetKinds": ["image", "volume", "spectrum-image", "spectrum"],
       "directRangeReads": true,
       "evidence": ["tests/digital-micrograph-index.test.ts"],
       "fixtures": [

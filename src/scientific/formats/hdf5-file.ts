@@ -189,9 +189,10 @@ const safeProduct = (values: readonly number[], maximum: number, label: string):
   return Number(product)
 }
 
+// A committed datatype (for example Delmic StateEnumeration) can have a
+// datatype message on its own. A dataspace or layout identifies a dataset.
 const isDatasetHeader = (header: Hdf5ObjectHeader): boolean =>
   header.messages.some((message) => message.type === 0x0001) ||
-  header.messages.some((message) => message.type === 0x0003) ||
   header.messages.some((message) => message.type === 0x0008)
 
 const isGroupHeader = (header: Hdf5ObjectHeader): boolean =>

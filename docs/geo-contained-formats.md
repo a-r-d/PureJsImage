@@ -58,6 +58,9 @@ The geo adapter requires `map info`. It normalizes samples, lines, bands, sample
 byte order, nodata, band names, wavelengths, wavelength units, reflectance scale, and bounded
 acquisition fields. It retains the coordinate-system string as original WKT evidence. UTM-style and
 geographic map information become an upper-row affine without changing the native sample data.
+[ENVI registration](https://www.nv5geospatialsoftware.com/Support/Self-Help-Tools/Help-Articles/3347)
+places (1, 1) at the upper-left corner of the first pixel. A tie point at
+(1.5, 1.5) locates its center.
 
 ## Esri ASCII Grid
 
@@ -67,7 +70,9 @@ and optional `NODATA_value`. Corner declarations become `pixel-is-area`. Center 
 
 ASCII rows are stored north to south, while the header describes the lower-left location. The reader
 converts that location to an upper-row affine with a negative Y step. File bytes, rows, columns,
-tokens, row bytes, and decoded sample bytes have explicit limits.
+tokens, row bytes, and decoded sample bytes have explicit limits. A grid may use one line per row
+or one per sample. Both layouts return float64 values. A `NaN` sample stays a floating-point NaN.
+Only an explicit `NODATA_value nan` marks it as missing in the grid descriptor.
 
 Opening an ASCII Grid must parse its text. A later region read parses preceding ASCII content again
 unless an external indexed representation is prepared. The descriptor and diagnostics state this

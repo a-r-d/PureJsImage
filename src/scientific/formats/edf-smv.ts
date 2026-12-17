@@ -3,7 +3,13 @@ import type { ScientificAxisDescriptor } from '../dataset.ts'
 
 // Both header dialects terminate individual fields with semicolons. Keep
 // duplicates in acquisition order for the format-specific consistency checks.
-export function* detectorFields(body: string): Generator<readonly [string, string]> {
+export function* detectorFields(
+  body: string,
+  dialect: 'edf' | 'smv',
+): Generator<readonly [string, string]> {
+  // EDF metadata can include indexed CIF keys and units such as ADU/count.
+  const namePattern =
+    dialect === 'edf' ? /^[a-zA-Z0-9_.~:+() /[\]-]{1,128}$/u : /^[a-zA-Z0-9_.~:+() -]{1,128}$/u
   let count = 0
   let start = 0
   while (start < body.length) {
@@ -16,7 +22,7 @@ export function* detectorFields(body: string): Generator<readonly [string, strin
     const equals = field.indexOf('=')
     const name = field.slice(0, equals).trim()
     const value = field.slice(equals + 1).trim()
-    if (equals < 1 || !/^[a-zA-Z0-9_.~:+() -]{1,128}$/u.test(name) || /[\r\n\0]/u.test(value))
+    if (equals < 1 || !namePattern.test(name) || /[\r\n\0]/u.test(value))
       throw invalidInput('Invalid detector header field')
     if (++count > 4096) throw limitExceeded('Detector header exceeds 4096 fields')
     yield [name, value]

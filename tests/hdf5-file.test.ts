@@ -209,6 +209,33 @@ const largeImplicitFixture = (): Uint8Array<ArrayBuffer> => {
 }
 
 describe('HDF5 D6 low-level file API', () => {
+  it('distinguishes a named datatype from a broken dataset', async () => {
+    const datatype = {
+      type: 0x0003,
+      data: createGeneratedIntegerDatatypeMessage({ byteLength: 1 }),
+    }
+    const named = await openHdf5File(new MemorySource(rootDataset([datatype])))
+    await expect(named.get('/')).resolves.toMatchObject({ kind: 'other' })
+    named.close()
+    const broken = await openHdf5File(
+      new MemorySource(
+        rootDataset([
+          datatype,
+          {
+            type: 0x0008,
+            data: createGeneratedCompactLayoutMessage({
+              version: 4,
+              dimensions: [],
+              data: Uint8Array.of(42),
+            }),
+          },
+        ]),
+      ),
+    )
+    await expect(broken.get('/')).rejects.toThrow('exactly one dataspace')
+    broken.close()
+  })
+
   it('accepts only a bounded checksummed allocator extension without a driver', async () => {
     const info = new Uint8Array(125)
     info.set([1, 0, 1])

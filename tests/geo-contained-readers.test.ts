@@ -219,9 +219,7 @@ acquisition time = 2026-01-02T03:04:05Z
         code: projection === 'UTM' ? (mapValues.includes('South') ? '32711' : '32611') : '4326',
       })
       expect(dataset.descriptor.grid.pixelToWorld).toEqual(
-        projection === 'UTM'
-          ? [30, 0, 499985, 0, -30, 4100015]
-          : [0.01, 0, -120.005, 0, -0.01, 40.005],
+        projection === 'UTM' ? [30, 0, 500000, 0, -30, 4100000] : [0.01, 0, -120, 0, -0.01, 40],
       )
       expect(
         await values(dataset, { x: 0, y: 0, width: 2, height: 1 }, [
@@ -240,7 +238,7 @@ file type = ENVI Standard
 data type = 1
 interleave = bsq
 byte order = 0
-map info = { Geographic Lat/Lon, 1, 1, -70, 45, 0.1, 0.1, WGS-84, units=Degrees }
+map info = { Geographic Lat/Lon, 1.5, 1.5, -70, 45, 0.5, 0.25, WGS-84, units=Degrees }
 `
     const data = resource('data', 'binary.img', Uint8Array.of(42))
     const headerResource = resource('header', 'binary.hdr', encoder.encode(header))
@@ -248,6 +246,7 @@ map info = { Geographic Lat/Lon, 1, 1, -70, 45, 0.1, 0.1, WGS-84, units=Degrees 
     await expect(geoEnviReader.probe(dataPrimary)).resolves.toMatchObject({ confidence: 1 })
     const document = await geoEnviReader.open(dataPrimary)
     const dataset = await document.openDataset('raster')
+    expect(dataset.descriptor.grid.pixelToWorld).toEqual([0.5, 0, -70.25, 0, -0.25, 45.125])
     await expect(values(dataset, { x: 0, y: 0, width: 1, height: 1 })).resolves.toEqual([42])
   })
 })
@@ -281,6 +280,53 @@ NODATA_value -9999
       expect(await values(dataset, { x: 1, y: 0, width: 2, height: 2 })).toEqual([-2, 3, 5, -9999])
     },
   )
+
+  it.each([true, false])('reads NaN pixels with explicit nodata = %s', async (declared) => {
+    const text =
+      'ncols 3\nnrows 2\nxllcorner 0\nyllcorner 0\ncellsize 1\n' +
+      (declared ? 'NODATA_value NaN\n' : '') +
+      'nan -1 0\n1 NaN 3\n'
+    const doc = await esriAsciiGridReader.open({
+      primary: resource('grid', 'nan.asc', encoder.encode(text)),
+    })
+    const grid = await doc.openDataset('grid')
+    expect(grid.descriptor.grid.noData).toEqual(
+      declared ? { kind: 'scalar', value: 'NaN' } : { kind: 'none' },
+    )
+    expect(await values(grid, { x: 0, y: 0, width: 2, height: 2 })).toEqual([
+      Number.NaN,
+      -1,
+      1,
+      Number.NaN,
+    ])
+    await expect(
+      esriAsciiGridReader.open({
+        primary: resource(
+          'bad',
+          'invalid.asc',
+          encoder.encode(text.replace('cellsize 1', 'cellsize nan')),
+        ),
+      }),
+    ).rejects.toThrow('cellsize')
+  })
+
+  it('reads one sample per line while enforcing logical row width and limits', async () => {
+    const header = 'ncols 3\nnrows 2\nxllcorner 0\nyllcorner 0\ncellsize 1\n'
+    const gridSource = (data: string) => ({
+      primary: resource('grid', 'lines.asc', encoder.encode(header + data)),
+    })
+    const input = gridSource('1\r\n 2\r\n\r\n3\r\n4\r\n.5E+01\r\n6\r\n')
+    const doc = await esriAsciiGridReader.open(input)
+    expect(
+      await values(await doc.openDataset('grid'), { x: 1, y: 0, width: 2, height: 2 }),
+    ).toEqual([2, 3, 5, 6])
+    await expect(createEsriAsciiGridReader({ maxRowBytes: 6 }).open(input)).rejects.toThrow(
+      'maxRowBytes',
+    )
+    await expect(esriAsciiGridReader.open(gridSource('1 2\n\n3\n4\n5\n6'))).rejects.toThrow(
+      'one value per line',
+    )
+  })
 
   it('rejects mixed origins, invalid rows, token limits, and file limits', async () => {
     const mixed = 'ncols 1\nnrows 1\nxllcorner 0\nyllcenter 0\ncellsize 1\n1\n'

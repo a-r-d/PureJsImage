@@ -503,10 +503,11 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "datasetKinds": [
       "image",
       "volume",
-      "spectrum-image"
+      "spectrum-image",
+      "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Rank-2 images, rank-3 X/Y/Z volumes, evidence-gated X/Y/energy EELS spectrum images, evidence-gated C-ordered 4D-STEM diffraction planes, and otherwise neutral rank-4 axes, plus fixture-proven little-endian packed BGRA; no rank-1, complex, encrypted, external, big-endian packed color, or undocumented packed content."
+    "boundary": "Scalar rank-1 series, rank-2 images, rank-3 volumes and rank-4 arrays. Reads Boolean masks, real and imaginary float pairs and little-endian packed BGRA. EELS and 4D-STEM axes require metadata evidence. No packed Fourier, encrypted, external or big-endian packed color data."
   },
   {
     "id": "purejsimage/tia-ser",
@@ -1135,7 +1136,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": true,
-    "boundary": "Read uncompressed 2D EDF frames as separate datasets, including mixed dimensions, sample types and byte orders. Headers use 512-byte blocks. Supports 8-, 16- and 32-bit integers and 32- and 64-bit floats. No external payloads, volumes or compression."
+    "boundary": "Read uncompressed 2D EDF frames as separate datasets, including mixed dimensions, sample types and byte orders. Headers use 512-byte blocks and accept indexed CIF names and detector units with slashes. Supports 8-, 16- and 32-bit integers and 32- and 64-bit floats. No external payloads, volumes or compression."
   },
   {
     "id": "purejsimage/smv",
@@ -2094,7 +2095,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum-image"
     ],
     "directRangeReads": true,
-    "boundary": "NanoMegas ASTAR blockfiles with bounded square uint8 diffraction frames, per-frame ID validation, a virtual-bright-field navigator, scan calibration, diffraction scale, and acquisition metadata."
+    "boundary": "NanoMegas ASTAR blockfiles with bounded square uint8 diffraction frames in stored detector row order, per-frame ID validation, a virtual-bright-field navigator, scan calibration, diffraction scale, and acquisition metadata."
   },
   {
     "id": "purejsimage/mib",

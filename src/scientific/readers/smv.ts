@@ -40,7 +40,7 @@ const readHeader = async (context: ScientificOpenContext) => {
   const fields = new Map<string, string>()
   const widths: number[] = []
   const heights: number[] = []
-  for (const [name, value] of detectorFields(body)) {
+  for (const [name, value] of detectorFields(body, 'smv')) {
     const key = name.toUpperCase()
     if (key === 'SIZE1') widths.push(detectorInteger(value))
     else if (key === 'SIZE2') heights.push(detectorInteger(value))

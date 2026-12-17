@@ -25,7 +25,7 @@ const science = createScientificLibrary({
 | `readers/meta-image` | Binary MHA LOCAL or MHD plus one raw companion, scalar or bounded interleaved components, endian, spacing, origin, direction metadata | Compressed/ASCII payloads, `HeaderSize = -1`, file series |
 | `readers/nifti` | Single-file NIfTI-1 and NIfTI-2 `.nii`, plus bounded whole-file `.nii.gz`; scalar numeric types, scaling, voxel units, qform/sform preservation | Paired hdr/img, complex/RGB/binary data, extension interpretation |
 | `readers/npy` | NPY v1-v3, C or Fortran order, explicitly endian scalar boolean/integer/float arrays, generic index axes | Scalar, structured, object, complex, datetime, Unicode, ambiguous native-endian, NPZ |
-| `readers/blockfile` | NanoMegas ASTAR BLO uint8 diffraction frames, frame IDs, navigator, scan calibration, acquisition metadata | Non-square or non-uint8 diffraction payloads |
+| `readers/blockfile` | NanoMegas ASTAR BLO uint8 diffraction frames in stored detector row order, frame IDs, navigator, scan calibration, acquisition metadata | Non-square or non-uint8 diffraction payloads |
 | `readers/mib` | Processed Merlin U08/U16/U32 frame sequences with 384/768-byte headers and optional acquisition HDR sidecar | Packed raw R64 words |
 | `readers/ebsd-text` | Rectangular row-major ANG square grids and CTF maps with Euler, phase, position, and quality components | Hexagonal/staggered ANG grids, IPF rendering, grain analysis |
 

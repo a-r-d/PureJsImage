@@ -709,7 +709,7 @@ ElementDataFile = image.raw
     }
   })
 
-  it('exposes BLO navigator and vertically normalized diffraction frames', async () => {
+  it('exposes BLO navigator and diffraction frames in stored detector row order', async () => {
     const document = await blockfileReader.open(context('scan.blo', blockfile()))
     expect(document.datasets.map(({ id }) => id)).toEqual(['diffraction', 'navigator'])
     await expect(planeValues(await document.openDataset('navigator'))).resolves.toEqual([
@@ -724,7 +724,24 @@ ElementDataFile = image.raw
           { axisId: 'scanY', index: 0 },
         ],
       ),
-    ).resolves.toEqual([7, 8, 5, 6])
+    ).resolves.toEqual([5, 6, 7, 8])
+    const diffraction = await document.openDataset('diffraction')
+    const bottomRight: number[] = []
+    for await (const block of diffraction.readPlane({
+      displayAxes: ['kx', 'ky'],
+      fixedIndices: [
+        { axisId: 'scanX', index: 1 },
+        { axisId: 'scanY', index: 0 },
+      ],
+      x: 1,
+      y: 1,
+      width: 1,
+      height: 1,
+    })) {
+      bottomRight.push(...block.data)
+      block.release?.()
+    }
+    expect(bottomRight).toEqual([8])
   })
 
   it('reads processed Merlin MIB frames and rejects packed raw R64 data', async () => {

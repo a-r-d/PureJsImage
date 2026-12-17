@@ -494,7 +494,7 @@
         },
         "pixel-is-area": {
           "state": "implemented-tested",
-          "detail": "Supported map info is converted to canonical area geometry.",
+          "detail": "Map info uses one-based corner coordinates. The upper-left pixel center is at (1.5, 1.5).",
           "evidence": ["test-contained"]
         },
         "pixel-is-point": {
@@ -553,7 +553,7 @@
       "id": "esri-ascii-grid",
       "name": "Esri ASCII Grid",
       "publicEntry": "purejsimage/geo/readers/esri-ascii-grid",
-      "boundary": "Bounded sequential ASCII parsing with explicit non-random-access diagnostics.",
+      "boundary": "Bounded sequential ASCII parsing of row and single-pixel lines, including NaN samples and nodata markers. Region reads reparse the file.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
