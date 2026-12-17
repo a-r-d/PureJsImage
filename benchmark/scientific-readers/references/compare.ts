@@ -1,5 +1,3 @@
-import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import type { RasterSampleType } from '../../../src/raster.ts'
 import {
   normalizeScientificPlaneReadRequest,
@@ -7,6 +5,10 @@ import {
   type ScientificDataset,
 } from '../../../src/scientific/index.ts'
 import type { Reference } from './reference.ts'
+
+const check = (condition: boolean, message = 'Invalid reference crop layout') => {
+  if (!condition) throw new Error(message)
+}
 
 const sample = (data: DataView, offset: number, type: RasterSampleType) => {
   switch (type) {
@@ -38,13 +40,13 @@ export const compareReference = async (
 ) => {
   const { selection, expected, sampleType, tolerance = 0 } = reference
   const { descriptor } = dataset
-  assert.equal(descriptor.sampleType, sampleType)
+  check(descriptor.sampleType === sampleType, 'Dataset sample type differs from reference')
   const plane = normalizeScientificPlaneReadRequest(descriptor, selection)
   const channels = descriptor.components.length
   const bytes = rasterSampleBytes(sampleType)
   const stride = channels * bytes
   const count = plane.width * plane.height
-  assert(
+  check(
     Number.isSafeInteger(count) && count * stride <= 128 * 1024 * 1024,
     'Choose a reference crop within 128 MiB',
   )
@@ -52,11 +54,11 @@ export const compareReference = async (
   const seen = new Uint8Array(count)
   for await (const block of dataset.readPlane(selection)) {
     try {
-      assert.equal(block.format.channels, channels)
-      assert.equal(block.format.sampleType, sampleType)
+      check(block.format.channels === channels)
+      check(block.format.sampleType === sampleType)
       const left = block.x - plane.x
       const top = block.y - plane.y
-      assert(
+      check(
         left >= 0 &&
           top >= 0 &&
           left + block.width <= plane.width &&
@@ -65,19 +67,19 @@ export const compareReference = async (
       )
       const span = block.width * (block.format.planar ? bytes : stride)
       const planeStride = block.planeStride ?? block.height * block.stride
-      assert(block.stride >= span)
+      check(block.stride >= span)
       for (let y = 0; y < block.height; y++) {
         const row = (top + y) * plane.width + left
         const start = y * block.stride
-        assert(!seen.subarray(row, row + block.width).includes(1), 'Duplicate reader samples')
+        check(!seen.subarray(row, row + block.width).includes(1), 'Duplicate reader samples')
         seen.fill(1, row, row + block.width)
         if (!block.format.planar || channels === 1) {
-          assert(start + span <= block.data.length)
+          check(start + span <= block.data.length)
           values.set(block.data.subarray(start, start + span), row * stride)
         } else {
           for (let c = 0; c < channels; c++) {
             const source = start + c * planeStride
-            assert(source + span <= block.data.length)
+            check(source + span <= block.data.length)
             for (let x = 0; x < block.width; x++) {
               const pos = source + x * bytes
               values.set(block.data.subarray(pos, pos + bytes), (row + x) * stride + c * bytes)
@@ -89,15 +91,17 @@ export const compareReference = async (
       block.release?.()
     }
   }
-  assert(!seen.includes(0), 'Reader omitted samples')
+  check(!seen.includes(0), 'Reader omitted samples')
   if (typeof expected === 'string') {
-    assert.equal(createHash('sha256').update(values).digest('hex'), expected)
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', values))
+    const hex = Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('')
+    check(hex === expected, `Digest ${hex} differs from ${expected}`)
   } else {
-    assert.equal(expected.length, count * channels)
+    check(expected.length === count * channels, 'Reference sample count differs')
     const data = new DataView(values.buffer)
     for (const [i, want] of expected.entries()) {
       const actual = sample(data, i * bytes, sampleType)
-      assert(
+      check(
         Object.is(actual, want) || Math.abs(actual - want) <= tolerance,
         `Sample ${i} was ${actual}, expected ${want} ± ${tolerance}`,
       )

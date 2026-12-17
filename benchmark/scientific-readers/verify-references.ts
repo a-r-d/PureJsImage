@@ -6,53 +6,44 @@ import { join } from 'node:path'
 import { ScientificReaderRegistry, reduceSpectralRange } from '../../src/scientific/index.ts'
 import { createScientificPathContext } from '../../src/scientific/node.ts'
 import { compareReference } from './references/compare.ts'
-import type { Reference } from './references/reference.ts'
+import { references } from './reference-catalog.ts'
 
-import { crystals } from './references/crystals.ts'
-import { detectors } from './references/detectors.ts'
-import { diffraction } from './references/diffraction.ts'
-import { electron } from './references/electron.ts'
-import { events } from './references/events.ts'
-import { fields } from './references/fields.ts'
-import { hdf5 } from './references/hdf5.ts'
-import { imaging } from './references/imaging.ts'
-import { metrology } from './references/metrology.ts'
-import { microscopy } from './references/microscopy.ts'
-import { mirax } from './references/mirax.ts'
-import { planetary } from './references/planetary.ts'
-import { satellite } from './references/satellite.ts'
-import { series } from './references/series.ts'
-import { signals } from './references/signals.ts'
-import { slides } from './references/slides.ts'
-import { stores } from './references/stores.ts'
-import { surfaces } from './references/surfaces.ts'
-import { ventana } from './references/ventana.ts'
-import { weather } from './references/weather.ts'
-const references: readonly Reference[] = [
-  ...crystals,
-  ...detectors,
-  ...diffraction,
-  ...electron,
-  ...events,
-  ...fields,
-  ...hdf5,
-  ...imaging,
-  ...metrology,
-  ...microscopy,
-  ...mirax,
-  ...planetary,
-  ...satellite,
-  ...series,
-  ...signals,
-  ...slides,
-  ...stores,
-  ...surfaces,
-  ...ventana,
-  ...weather,
-]
+const launchBrowser = async () => {
+  const { chromium } = await import('@playwright/test')
+  const { build } = await import('esbuild')
+  const bundle = await build({
+    entryPoints: [join(import.meta.dirname, 'browser-reference.ts')],
+    bundle: true,
+    write: false,
+    platform: 'browser',
+    target: 'es2022',
+  })
+  const script = bundle.outputFiles[0]
+  assert(script)
+  const browser = await chromium.launch({
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  })
+  try {
+    const page = await browser.newPage()
+    // An intercepted loopback origin enables Web Crypto. The page has no
+    // access to the network or files outside the current file selection.
+    const origin = 'http://127.0.0.1/'
+    await page.route('**/*', (route) =>
+      route.request().url() === origin
+        ? route.fulfill({ contentType: 'text/html', body: '<input type="file" multiple>' })
+        : route.abort(),
+    )
+    await page.goto(origin)
+    await page.addScriptTag({ content: script.text })
+    return page
+  } catch (error) {
+    await browser.close()
+    throw error
+  }
+}
 
-const directory = process.argv[2]
-const folders = process.argv.slice(3)
+const inBrowser = process.argv[2] === '--browser'
+const [directory, ...folders] = process.argv.slice(inBrowser ? 3 : 2)
 const selected = references.filter(({ folder }) => !folders.length || folders.includes(folder))
 for (const name of folders)
   assert(
@@ -71,41 +62,70 @@ if (!directory || directory === '--list') {
   const digests = new Map<string, string>()
   let passed = 0
   let samples = 0
-  for (const item of selected) {
-    try {
-      const { reader, files, folder, dataset, reduction } = item
-      const [primary] = files
-      assert(primary)
-      for (const file of files) {
-        const path = join(directory, folder, file.name)
-        if (!digests.has(path)) {
-          const sha = createHash('sha256')
-          for await (const chunk of createReadStream(path)) {
-            assert(chunk instanceof Uint8Array)
-            sha.update(chunk)
-          }
-          digests.set(path, sha.digest('hex'))
-        }
-        assert.equal(digests.get(path), file.sha256, `Check the local input ${path}`)
-      }
-      const context = await createScientificPathContext(join(directory, folder, primary.name), {
-        readerId: reader.descriptor.id,
-      })
-      const doc = await new ScientificReaderRegistry([reader]).open(context)
+  const page = inBrowser ? await launchBrowser() : undefined
+  try {
+    for (const item of selected) {
       try {
-        const source = await doc.openDataset(dataset)
-        const plane = reduction ? reduceSpectralRange(source, reduction) : source
-        const count = await compareReference(plane, item)
-        samples += count
-        passed++
-        console.log('PASS', folder, primary.name, dataset, count, 'samples')
-      } finally {
-        await doc.close?.()
+        const { reader, files, folder, dataset, reduction } = item
+        const [primary] = files
+        assert(primary)
+        for (const file of files) {
+          const path = join(directory, folder, file.name)
+          if (!digests.has(path)) {
+            const sha = createHash('sha256')
+            for await (const chunk of createReadStream(path)) {
+              assert(chunk instanceof Uint8Array)
+              sha.update(chunk)
+            }
+            digests.set(path, sha.digest('hex'))
+          }
+          assert.equal(digests.get(path), file.sha256, `Check the local input ${path}`)
+        }
+        if (page) {
+          await page
+            .locator('input')
+            .setInputFiles(files.map((file) => join(directory, folder, file.name)))
+          const result = await page.evaluate(
+            (index) => window.readScientificReference(index),
+            references.indexOf(item),
+          )
+          samples += result.samples
+          passed++
+          console.log(
+            'PASS',
+            folder,
+            primary.name,
+            dataset,
+            result.samples,
+            'samples',
+            result.bytes,
+            'bytes in',
+            result.reads,
+            'file reads',
+          )
+          continue
+        }
+        const context = await createScientificPathContext(join(directory, folder, primary.name), {
+          readerId: reader.descriptor.id,
+        })
+        const doc = await new ScientificReaderRegistry([reader]).open(context)
+        try {
+          const source = await doc.openDataset(dataset)
+          const plane = reduction ? reduceSpectralRange(source, reduction) : source
+          const count = await compareReference(plane, item)
+          samples += count
+          passed++
+          console.log('PASS', folder, primary.name, dataset, count, 'samples')
+        } finally {
+          await doc.close?.()
+        }
+      } catch (error) {
+        process.exitCode = 1
+        console.error('FAIL', item.folder, item.files[0]?.name, item.dataset, error)
       }
-    } catch (error) {
-      process.exitCode = 1
-      console.error('FAIL', item.folder, item.files[0]?.name, item.dataset, error)
     }
+  } finally {
+    await page?.context().browser()?.close()
   }
   console.log(
     `${passed}/${selected.length} checks passed on ${digests.size} files, ${samples} samples matched`,

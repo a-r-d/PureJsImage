@@ -232,6 +232,7 @@ before downloading or sharing data. The checker uses only local copies.
 node benchmark/scientific-readers/verify-references.ts --list
 node benchmark/scientific-readers/verify-references.ts /path/to/corpus imzml sdt
 node benchmark/scientific-readers/verify-references.ts /path/to/corpus
+node benchmark/scientific-readers/verify-references.ts --browser /path/to/corpus imzml sdt
 ```
 
 Save each file under its listed folder and name. Follow any decompression
@@ -241,3 +242,17 @@ sample, or a SHA-256 of the row-major big-endian crop, with the independent
 result. Only references that specify a tolerance allow a numerical difference.
 A missing input, changed digest or wrong selection fails the run. Passing one
 profile does not establish support for other acquisition modes.
+
+Use `--browser` before the directory to repeat selections with the same readers
+and comparisons in Chromium. Use the installed Playwright Chromium or set
+`CHROMIUM_PATH` to a local executable. Omit the folder filters to check all
+records. The script verifies each input on disk first, then passes only the
+listed files to a local page. Playwright intercepts the page request and blocks
+network requests.
+
+Each passing record includes the number of bytes and completed file reads
+from opening its explicit reader through the numeric selection. Companions
+and repeated reads count. Hashing the inputs on disk, loading the JavaScript,
+automatic discovery, range measurement for display and canvas rendering are
+outside these counts. Compare them with the separate explorer measurements
+in the progress report.
