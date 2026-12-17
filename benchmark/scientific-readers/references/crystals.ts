@@ -1,4 +1,5 @@
 import { dsn6Reader } from '../../../src/scientific/readers/dsn6.ts'
+import { oirReader } from '../../../src/scientific/readers/oir.ts'
 import type { Reference } from './reference.ts'
 
 const maps =
@@ -49,5 +50,61 @@ export const crystals: readonly Reference[] = [
     selection: last,
     sampleType: 'float64',
     expected: '531cf5682312de30da3fca66489cd959403eb0948da2be3725a635363176cdd2',
+  },
+  {
+    folder: 'oir',
+    files: [
+      {
+        name: 'amy slice z stack_0001.oir',
+        url: 'https://downloads.openmicroscopy.org/images/Olympus-OIR/etienne/amy%20slice%20z%20stack_0001.oir',
+        sha256: '2c530b25c188baec977147850cf4c71d70da0a9a45d949e44aeeba7d5aa1c94d',
+      },
+    ],
+    reader: oirReader,
+    dataset: 'image-0',
+    oracle:
+      'libtiff scanlines from physical page 31 of the adjacent Bio-Formats .ome.tif export. TiffData identifies time 31 at Z 0, despite the file name.',
+    selection: {
+      displayAxes: ['x', 'y'],
+      fixedIndices: [
+        { axisId: 'channel', index: 0 },
+        { axisId: 'z', index: 0 },
+        { axisId: 'time', index: 31 },
+      ],
+      x: 150,
+      y: 235,
+      width: 3,
+      height: 4,
+    },
+    sampleType: 'uint16',
+    expected: [15, 53, 52, 45, 37, 54, 34, 40, 40, 36, 40, 33],
+  },
+  {
+    folder: 'oir',
+    files: [
+      {
+        name: 'intervals/1202-interval_30sec_sequence_frame_z stack.oir',
+        url: 'https://downloads.openmicroscopy.org/images/Olympus-OIR/imagesc-105684/1202-interval_30sec_sequence_frame_z%20stack.oir',
+        sha256: '1f7e18de60233adf8e81128181cc2f4737713e052eb1b5b0573bf30c170a2d62',
+      },
+    ],
+    reader: oirReader,
+    dataset: 'image-0',
+    oracle:
+      'NumPy joined type 4 records in physical order, skipped the two reference images and reshaped to (5,8,2,512,512). The final CH3 crop crosses two fragments.',
+    selection: {
+      displayAxes: ['x', 'y'],
+      fixedIndices: [
+        { axisId: 'channel', index: 1 },
+        { axisId: 'z', index: 7 },
+        { axisId: 'time', index: 4 },
+      ],
+      x: 170,
+      y: 14,
+      width: 4,
+      height: 3,
+    },
+    sampleType: 'uint16',
+    expected: [1685, 2781, 3782, 2720, 1973, 2749, 2812, 2622, 2550, 2279, 3050, 1646],
   },
 ]

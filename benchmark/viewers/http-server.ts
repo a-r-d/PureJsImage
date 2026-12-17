@@ -285,6 +285,14 @@ const html = (): string => `<!doctype html>
 const server = createServer(async (request, response) => {
   try {
     const requestUrl = new URL(request.url ?? '/', `http://127.0.0.1:${port}`)
+    if (requestUrl.pathname === '/virtual-ome-zarr') {
+      response.writeHead(200, {
+        'cache-control': 'no-store',
+        'content-type': 'text/html; charset=utf-8',
+      })
+      response.end(await readFile('benchmark/viewers/virtual-ome-zarr.html'))
+      return
+    }
     if (requestUrl.pathname === '/__viewer/manifest') {
       writeJson(response, {
         schemaVersion: 1,
@@ -387,6 +395,16 @@ await build({
   target: ['es2022'],
   chunkNames: 'viewer-chunk-[hash]',
   entryNames: 'viewer-harness',
+})
+
+// Keep the Viv interoperability example out of the timed harness bundle.
+await build({
+  bundle: true,
+  entryPoints: ['benchmark/viewers/virtual-ome-zarr.ts'],
+  format: 'esm',
+  outdir: outputDirectory,
+  platform: 'browser',
+  target: ['es2022'],
 })
 
 server.listen(port, '127.0.0.1', () => {

@@ -1232,9 +1232,19 @@
         "tests/dicom-rle.test.ts",
         "tests/dicom-parser.test.ts",
         "tests/dicom-codestream.test.ts",
-        "tests/jpeg-lossless.test.ts"
+        "tests/jpeg-lossless.test.ts",
+        "tests/scientific-dicom-series.test.ts",
+        "tests/scientific-dicom-wsi.test.ts",
+        "browser-tests/scientific.pw.ts"
       ],
-      "fixtures": ["tests/fixtures/dicom/corpus.json", "tests/scientific-dicom-reader.test.ts"]
+      "fixtures": [
+        "tests/fixtures/dicom/corpus.json",
+        "tests/scientific-dicom-reader.test.ts",
+        "tests/fixtures/scientific-containers/slice-a.dcm",
+        "tests/fixtures/scientific-containers/slice-b.dcm",
+        "tests/fixtures/scientific-containers/slice-c.dcm",
+        "tests/fixtures/scientific-containers/tiled-slide.dcm"
+      ]
     },
     {
       "id": "purejsimage/hdf5",
@@ -2089,6 +2099,165 @@
         "tests/fixtures/scientific-containers/sample-v2.zarr/.zattrs",
         "tests/fixtures/scientific-containers/sample-v2.zarr/0.0.0",
         "tests/fixtures/scientific-containers/sample-v2.zarr/1.0.0"
+      ]
+    },
+    {
+      "id": "purejsimage/metropro",
+      "version": "1.0.0",
+      "format": "Zygo MetroPro DAT",
+      "packageExport": "purejsimage/scientific/readers/metropro",
+      "extensions": ["dat"],
+      "mediaTypes": ["application/x-zygo-metropro"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-metropro.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/phase.dat"]
+    },
+    {
+      "id": "purejsimage/mar345",
+      "version": "1.0.0",
+      "format": "MAR345",
+      "packageExport": "purejsimage/scientific/readers/mar345",
+      "extensions": [
+        "mar345",
+        "mar1200",
+        "mar1600",
+        "mar1800",
+        "mar2000",
+        "mar2300",
+        "mar2400",
+        "mar2560",
+        "mar3000",
+        "mar3450"
+      ],
+      "mediaTypes": ["application/x-mar345"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-mar345.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/detector.mar3450"]
+    },
+    {
+      "id": "purejsimage/sfrm",
+      "version": "1.0.0",
+      "format": "Bruker SFRM",
+      "packageExport": "purejsimage/scientific/readers/sfrm",
+      "extensions": ["sfrm"],
+      "mediaTypes": ["application/x-bruker-sfrm"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-sfrm.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/detector.sfrm"]
+    },
+    {
+      "id": "purejsimage/isis3",
+      "version": "1.0.0",
+      "format": "USGS ISIS3",
+      "packageExport": "purejsimage/scientific/readers/isis3",
+      "extensions": ["cub", "lbl"],
+      "mediaTypes": ["application/x-isis3"],
+      "resourceModel": "companion-pair",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-isis3.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/surface.cub"]
+    },
+    {
+      "id": "purejsimage/nexrad-level2",
+      "version": "1.0.0",
+      "format": "NEXRAD Level II",
+      "packageExport": "purejsimage/scientific/readers/nexrad-level2",
+      "extensions": ["ar2v"],
+      "mediaTypes": ["application/x-nexrad-level2"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/scientific-nexrad-level2.test.ts",
+        "tests/asdf-arrays.test.ts",
+        "browser-tests/scientific.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/radar.ar2v",
+        "tests/fixtures/scientific-containers/radar-raw.ar2v"
+      ]
+    },
+    {
+      "id": "purejsimage/oir",
+      "version": "1.0.0",
+      "format": "Olympus OIR",
+      "packageExport": "purejsimage/scientific/readers/oir",
+      "extensions": ["oir"],
+      "mediaTypes": ["image/x-olympus-oir"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-oir.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/fluo.oir"]
+    },
+    {
+      "id": "purejsimage/eer",
+      "version": "1.0.0",
+      "format": "Cryo-EM EER",
+      "packageExport": "purejsimage/scientific/readers/eer",
+      "extensions": ["eer"],
+      "mediaTypes": ["application/x-eer"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-eer.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/falcon.eer"]
+    },
+    {
+      "id": "purejsimage/sentinel1",
+      "version": "1.0.0",
+      "format": "Sentinel-1 SAFE",
+      "packageExport": "purejsimage/scientific/readers/sentinel1",
+      "extensions": ["safe"],
+      "mediaTypes": ["application/x-sentinel-1-safe"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-sentinel1.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/synthetic.SAFE/manifest.safe",
+        "tests/fixtures/scientific-containers/synthetic.SAFE/annotation/s1a-iw-grd-vv.xml",
+        "tests/fixtures/scientific-containers/synthetic.SAFE/annotation/s1a-iw-grd-vh.xml",
+        "tests/fixtures/scientific-containers/synthetic.SAFE/measurement/s1a-iw-grd-vv.tiff",
+        "tests/fixtures/scientific-containers/synthetic.SAFE/measurement/s1a-iw-grd-vh.tiff"
+      ]
+    },
+    {
+      "id": "purejsimage/ventana",
+      "version": "1.0.0",
+      "format": "Ventana BIF",
+      "packageExport": "purejsimage/scientific/readers/ventana",
+      "extensions": ["bif"],
+      "mediaTypes": ["image/x-ventana-bif"],
+      "resourceModel": "single",
+      "datasetKinds": ["pyramid", "image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-ventana.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/joints.bif"]
+    },
+    {
+      "id": "purejsimage/mirax",
+      "version": "1.0.0",
+      "format": "MIRAX MRXS",
+      "packageExport": "purejsimage/scientific/readers/mirax",
+      "extensions": ["mrxs"],
+      "mediaTypes": ["application/x-mirax"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-mirax.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/mirax-example/scan.mrxs",
+        "tests/fixtures/scientific-containers/mirax-example/scan/Slidedat.ini",
+        "tests/fixtures/scientific-containers/mirax-example/scan/Index.dat",
+        "tests/fixtures/scientific-containers/mirax-example/scan/Data0000.dat"
       ]
     },
     {

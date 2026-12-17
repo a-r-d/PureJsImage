@@ -80,6 +80,133 @@ const containerFixture = (
 
 const definitions: readonly FixtureDefinition[] = [
   {
+    id: 'container-mirax',
+    realResources: [
+      {
+        id: 'primary',
+        name: 'scan.mrxs',
+        relativePath: 'tests/fixtures/scientific-containers/mirax-example/scan.mrxs',
+      },
+      {
+        id: 'data1',
+        name: 'scan/Slidedat.ini',
+        relativePath: 'tests/fixtures/scientific-containers/mirax-example/scan/Slidedat.ini',
+      },
+      {
+        id: 'data2',
+        name: 'scan/Index.dat',
+        relativePath: 'tests/fixtures/scientific-containers/mirax-example/scan/Index.dat',
+      },
+      {
+        id: 'data3',
+        name: 'scan/Data0000.dat',
+        relativePath: 'tests/fixtures/scientific-containers/mirax-example/scan/Data0000.dat',
+      },
+    ],
+    realRepresentative: false,
+    provenance: 'Synthetic fixture described in tests/fixtures/scientific-containers/README.md.',
+    supportBoundary: 'MIRAX MRXS first plane.',
+    expectedOracle:
+      'At (13, 3), the first two pixels are [40, 40, 40, 255] and [180, 180, 180, 255].',
+  },
+  {
+    id: 'container-ventana',
+    realResources: [resource('primary', 'tests/fixtures/scientific-containers/joints.bif')],
+    realRepresentative: false,
+    provenance: 'Synthetic fixture described in tests/fixtures/scientific-containers/README.md.',
+    supportBoundary: 'Ventana BIF first plane.',
+    expectedOracle: 'At (13, 1), the first two pixels are [13, 1, 40] and [18, 1, 40].',
+  },
+  {
+    id: 'container-sentinel1',
+    realResources: [
+      {
+        id: 'primary',
+        name: 'manifest.safe',
+        relativePath: 'tests/fixtures/scientific-containers/synthetic.SAFE/manifest.safe',
+      },
+      {
+        id: 'data1',
+        name: 'annotation/s1a-iw-grd-vv.xml',
+        relativePath:
+          'tests/fixtures/scientific-containers/synthetic.SAFE/annotation/s1a-iw-grd-vv.xml',
+      },
+      {
+        id: 'data2',
+        name: 'annotation/s1a-iw-grd-vh.xml',
+        relativePath:
+          'tests/fixtures/scientific-containers/synthetic.SAFE/annotation/s1a-iw-grd-vh.xml',
+      },
+      {
+        id: 'data3',
+        name: 'measurement/s1a-iw-grd-vv.tiff',
+        relativePath:
+          'tests/fixtures/scientific-containers/synthetic.SAFE/measurement/s1a-iw-grd-vv.tiff',
+      },
+      {
+        id: 'data4',
+        name: 'measurement/s1a-iw-grd-vh.tiff',
+        relativePath:
+          'tests/fixtures/scientific-containers/synthetic.SAFE/measurement/s1a-iw-grd-vh.tiff',
+      },
+    ],
+    realRepresentative: false,
+    provenance: 'Synthetic fixture described in tests/fixtures/scientific-containers/README.md.',
+    supportBoundary: 'Sentinel-1 SAFE first plane.',
+    expectedOracle: 'At (1, 1), the first two pixels are 6 and 7.',
+  },
+  {
+    id: 'container-eer',
+    realResources: [resource('primary', 'tests/fixtures/scientific-containers/falcon.eer')],
+    realRepresentative: false,
+    provenance: 'Synthetic fixture described in tests/fixtures/scientific-containers/README.md.',
+    supportBoundary: 'Cryo-EM EER group 0.',
+    expectedOracle: 'At (0, 0), the first two pixels are 1 and 1.',
+  },
+  {
+    id: 'container-dicom-wsi',
+    realResources: [resource('primary', 'tests/fixtures/scientific-containers/tiled-slide.dcm')],
+    realRepresentative: false,
+    provenance:
+      'Synthetic native RGB DICOM volume described in tests/fixtures/scientific-containers/README.md.',
+    supportBoundary: 'TILED_FULL, second optical path and focal plane.',
+    expectedOracle: 'At (2, 1), the first two pixels are [132, 12, 21] and [133, 13, 21].',
+  },
+  {
+    id: 'container-oir',
+    realResources: [resource('primary', 'tests/fixtures/scientific-containers/fluo.oir')],
+    realRepresentative: false,
+    provenance: 'Synthetic fixture described in tests/fixtures/scientific-containers/README.md.',
+    supportBoundary: 'Olympus OIR channel 1, z 1, time 1.',
+    expectedOracle: 'At (0, 0), the first two pixels are 1110 and 1111.',
+  },
+  {
+    id: 'container-nexrad-level2',
+    realResources: [resource('primary', 'tests/fixtures/scientific-containers/radar.ar2v')],
+    realRepresentative: false,
+    provenance: 'Synthetic fixture described in tests/fixtures/scientific-containers/README.md.',
+    supportBoundary: 'NEXRAD Level II first plane.',
+    expectedOracle: 'At (1, 0), the first two pixels are 1 and 60.',
+  },
+  {
+    id: 'container-isis3',
+    realResources: [resource('primary', 'tests/fixtures/scientific-containers/surface.cub')],
+    realRepresentative: false,
+    provenance: 'Synthetic fixture described in tests/fixtures/scientific-containers/README.md.',
+    supportBoundary: 'USGS ISIS3 band 1.',
+    expectedOracle: 'At (1, 1), the first two pixels are 111 and 112.',
+  },
+  containerFixture('sfrm', 'detector.sfrm', 'Bruker SFRM first plane.', '-5 and 33'),
+  {
+    id: 'container-mar345',
+    realResources: [resource('primary', 'tests/fixtures/scientific-containers/detector.mar3450')],
+    realRepresentative: false,
+    provenance: 'Synthetic fixture described in tests/fixtures/scientific-containers/README.md.',
+    supportBoundary: 'MAR345 first plane.',
+    expectedOracle: 'At (1, 1), the first two pixels are 100000 and 10.',
+  },
+  containerFixture('metropro', 'phase.dat', 'Zygo MetroPro DAT first plane.', '100 and 101'),
+  {
     id: 'container-zarr',
     realResources: [
       {

@@ -163,7 +163,10 @@
         "ScanImage TIFF",
         "Philips TIFF",
         "Micro-Manager multipage TIFF",
-        "DeltaVision DV"
+        "DeltaVision DV",
+        "Olympus OIR",
+        "Ventana BIF",
+        "MIRAX MRXS"
       ]
     },
     {
@@ -179,6 +182,7 @@
         "HyperSpy ZSpy",
         "Oxford H5OINA",
         "Oxford EBSP",
+        "Cryo-EM EER",
         "EMPAD XML + RAW",
         "Bruker BCF",
         "NanoMegas ASTAR blockfile",
@@ -198,7 +202,8 @@
         "Gwyddion GWY",
         "Bruker NanoScope raw images",
         "Nanosurf NID",
-        "JPK image TIFF"
+        "JPK image TIFF",
+        "Zygo MetroPro DAT"
       ]
     },
     {
@@ -226,7 +231,16 @@
     {
       "label": "Astronomy",
       "anchor": "astronomy",
-      "formats": ["FITS", "ASDF", "XISF", "Astronomy Zarr", "NASA PDS4", "NASA PDS3", "VICAR"]
+      "formats": [
+        "FITS",
+        "ASDF",
+        "XISF",
+        "Astronomy Zarr",
+        "NASA PDS4",
+        "NASA PDS3",
+        "VICAR",
+        "USGS ISIS3"
+      ]
     },
     {
       "label": "Spectroscopy and detector interchange",
@@ -247,6 +261,10 @@
         "Andor SIF",
         "Prophesee EVT3",
         "GRIB2",
+        "MAR345",
+        "Bruker SFRM",
+        "NEXRAD Level II",
+        "Sentinel-1 SAFE",
         "Renishaw WiRE WDF",
         "ANG/CTF orientation map"
       ]

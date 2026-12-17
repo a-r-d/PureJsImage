@@ -26,11 +26,14 @@ import { readDicomNativePlane } from '../formats/dicom/native-pixel.ts'
 import { parseDicomPart10 } from '../formats/dicom/parser.ts'
 import type { DicomPixelDescription } from '../formats/dicom/pixel-description.ts'
 import { describeDicomPixels } from '../formats/dicom/pixel-description.ts'
+import { openDicomWsi } from '../formats/dicom/wsi.ts'
+import { isWholeSlideColor, wsiSelectedTags } from '../formats/dicom/wsi-layout.ts'
 import type {
   ScientificOpenContext,
   ScientificReader,
   ScientificReaderDescriptor,
 } from '../reader.ts'
+import { type DicomSeriesReaderOptions, dicomSeriesReader } from './dicom-series.ts'
 import { descriptorWithFormatMetadata, resourceHasHint, singleDatasetDocument } from './shared.ts'
 
 const dicomProbeOffset = 128
@@ -226,10 +229,13 @@ export const createDicomReader = (options: Readonly<DicomReaderOptions> = {}): S
     async open(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)
       const parsed = await parseDicomPart10(context.primary.source, {
+        select: wsiSelectedTags,
         limits,
         ...(fileMetaConformance === undefined ? {} : { fileMetaConformance }),
         ...(context.signal === undefined ? {} : { signal: context.signal }),
       })
+      if (isWholeSlideColor(parsed))
+        return openDicomWsi(context, dicomReaderDescriptor, parsed, limits)
       const pixels = await describeDicomPixels(
         context.primary.source,
         parsed.dataset,
@@ -266,6 +272,7 @@ export const createDicomReader = (options: Readonly<DicomReaderOptions> = {}): S
 export const dicomReader: ScientificReader = createDicomReader()
 
 export type {
+  DicomFileMetaConformance,
   DicomLimitOptions,
   DicomLimits,
   DicomStoredValueTransform,
@@ -273,5 +280,10 @@ export type {
   DicomVoiLutFunction,
   DicomVoiPreset,
 }
-export type { DicomFileMetaConformance }
 export { defaultDicomLimits, resolveDicomLimits }
+
+/** Select this reader explicitly in place of the single-file reader to open a CT or MR stack. */
+export const createDicomSeriesReader = (
+  options: Readonly<DicomSeriesReaderOptions>,
+): ScientificReader => dicomSeriesReader(dicomReaderDescriptor, options)
+export type { DicomSeriesReaderOptions }

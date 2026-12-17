@@ -1,5 +1,6 @@
 import { invalidInput, unsupportedFormat } from '../errors.ts'
 import type { ScientificReader } from './reader.ts'
+import { scientificResourceHints } from './readers/shared.ts'
 import {
   generatedScientificBrowserReaderCatalog,
   generatedScientificSignatures,
@@ -37,30 +38,31 @@ export interface ScientificBrowserReaderHints {
 
 export const scientificBrowserReaderCatalog = generatedScientificBrowserReaderCatalog
 
-const extensionOf = (name: string | undefined): string | undefined => {
-  if (name === undefined) return undefined
-  const path = name.replace(/[?#].*$/u, '')
-  const leaf = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
-  const dot = leaf.lastIndexOf('.')
-  return dot < 0 || dot === leaf.length - 1 ? undefined : leaf.slice(dot + 1).toLowerCase()
-}
-
-const normalizedMediaType = (mediaType: string | undefined): string | undefined => {
-  if (mediaType === undefined) return undefined
-  const value = mediaType.split(';', 1)[0]?.trim().toLowerCase()
-  return value === undefined || value.length === 0 ? undefined : value
-}
-
-const sharedHeaderReaders = (header: Uint8Array): readonly string[] | undefined => {
+const sharedHeaderReaders = (header: Uint8Array, leaf: string): readonly string[] | undefined => {
+  // A valid container may also contain another format's marker at a fixed offset.
+  const matches: string[] = []
   for (const [offset, bytes, ids] of generatedScientificSignatures) {
     if (offset + bytes.length > header.length) continue
-    if (bytes.every((byte, index) => header[offset + index] === byte)) return ids
+    if (bytes.every((byte, index) => header[offset + index] === byte)) matches.push(...ids)
   }
+  if (matches.length) return matches
   const text = new TextDecoder().decode(header.subarray(0, 2048)).trimStart()
   if (/^ENVI[\r\n]/u.test(text)) return ['purejsimage/envi']
   if (text.startsWith('###CBF:')) return ['purejsimage/cbf']
   if (/^\{\r?\n[ \t]*HEADER_BYTES[ \t]*=/u.test(text)) return ['purejsimage/smv']
   if (/^\{\r?\n[ \t]*(?:HeaderID|EDF_)/iu.test(text)) return ['purejsimage/edf']
+  if (/^\{\s*(?:"|\}|$)/u.test(text)) {
+    if (leaf === 'attributes.json') return ['purejsimage/n5']
+    if (leaf === 'info') return ['purejsimage/neuroglancer']
+    const zarr = [
+      'purejsimage/astro-zarr',
+      'purejsimage/ome-zarr',
+      'purejsimage/zspy',
+      'purejsimage/zarr',
+    ]
+    if (['.zgroup', 'zarr.json', '.zarray'].includes(leaf)) return zarr
+    return [...zarr, 'purejsimage/n5', 'purejsimage/neuroglancer']
+  }
   if (text.startsWith('<')) {
     // Ignore prologs and comments. Never expand entities or follow XML references here.
     const root = text
@@ -68,6 +70,7 @@ const sharedHeaderReaders = (header: Uint8Array): readonly string[] | undefined 
       .trimStart()
       .match(/^<(?:[\w.-]+:)?([\w.-]+)(?:\s|\/?>)/u)?.[1]
     if (root === 'SpimData') return ['purejsimage/bdv']
+    if (root === 'XFDU') return ['purejsimage/sentinel1']
     if (root === 'root') return ['purejsimage/empad']
     if (root === 'Product_Observational') return ['purejsimage/pds4']
     if (root === 'mzML') return ['purejsimage/imzml']
@@ -80,6 +83,7 @@ const sharedHeaderReaders = (header: Uint8Array): readonly string[] | undefined 
 // particular a raw input can only be identified with the supplied companion.
 const unmarked = new Set([
   'purejsimage/igor-binary-wave',
+  'purejsimage/dsn6',
   'purejsimage/digital-micrograph',
   'purejsimage/tia-ser',
   'purejsimage/tia-emi',
@@ -106,10 +110,11 @@ export const selectScientificBrowserReaders = (
     }
     return Object.freeze([explicit])
   }
-  const extension = extensionOf(hints.name)
-  const mediaType = normalizedMediaType(hints.mediaType)
+  const { leaf, extension, mediaType } = scientificResourceHints(hints)
   const candidates = catalog.filter(
     (entry) =>
+      (entry.id === 'purejsimage/chgcar' && /^chgcar(?:$|[._-])/u.test(leaf)) ||
+      (entry.id === 'purejsimage/mgh' && leaf.endsWith('.mgh.gz')) ||
       (extension !== undefined && entry.extensions.includes(extension)) ||
       (mediaType !== undefined && entry.mediaTypes.includes(mediaType)),
   )
@@ -124,34 +129,34 @@ export const selectScientificBrowserReaders = (
       if (hints.companionNames.includes(`${base}.rpl`)) raw.add('purejsimage/rpl')
       if (raw.size) return Object.freeze(catalog.filter(({ id }) => raw.has(id)))
     }
-    const ids = sharedHeaderReaders(hints.header)
+    const ids = sharedHeaderReaders(hints.header, leaf)
     if (ids) {
+      // A specific extension such as .emd can narrow a family. Generic names
+      // and MIME types must keep the dialects that can outscore the base reader.
       const matching = candidates.filter(({ id }) => ids.includes(id))
-      return Object.freeze(
-        matching.length ? matching : catalog.filter(({ id }) => ids.includes(id)),
+      const generic = matching.some(({ id }) =>
+        ['purejsimage/tiff', 'purejsimage/hdf5', 'purejsimage/jpeg'].includes(id),
       )
-    }
-    const leaf = hints.name?.split('/').at(-1)
-    if (
-      leaf &&
-      ['attributes.json', 'info', '.zgroup', 'zarr.json', '.zarray'].includes(leaf) &&
-      new TextDecoder().decode(hints.header.subarray(0, 2048)).trimStart().startsWith('{')
-    ) {
-      const stores =
-        leaf === 'attributes.json'
-          ? ['purejsimage/n5']
-          : leaf === 'info'
-            ? ['purejsimage/neuroglancer']
-            : [
-                'purejsimage/astro-zarr',
-                'purejsimage/ome-zarr',
-                'purejsimage/zspy',
-                'purejsimage/zarr',
-              ]
-      return Object.freeze(catalog.filter(({ id }) => stores.includes(id)))
+      if (matching.length && extension && extension !== 'gz' && !generic)
+        return Object.freeze(matching)
+      return Object.freeze(catalog.filter(({ id }) => ids.includes(id)))
     }
     if (!candidates.length) {
       return Object.freeze(catalog.filter(({ id }) => unmarked.has(id)))
+    }
+    // A short version or scale word cannot rule out the named format.
+    const bytes = hints.header
+    const ibw = (bytes[0] === 5 && bytes[1] === 0) || (bytes[0] === 0 && bytes[1] === 5)
+    const dsn6 = (bytes[36] === 0 && bytes[37] === 100) || (bytes[36] === 100 && bytes[37] === 0)
+    if (ibw || dsn6) {
+      return Object.freeze(
+        catalog.filter(
+          (entry) =>
+            candidates.includes(entry) ||
+            (ibw && entry.id === 'purejsimage/igor-binary-wave') ||
+            (dsn6 && entry.id === 'purejsimage/dsn6'),
+        ),
+      )
     }
   }
   return candidates.length === 0 ? catalog : Object.freeze(candidates)

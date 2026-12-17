@@ -171,3 +171,44 @@ test('scientific viewer benchmark lane records cold and warm reports', async ({
     }
   }
 })
+
+test('Viv renders a CZI mosaic from a virtual OME-Zarr store', async ({ page, browserName }) => {
+  test.skip(
+    browserName !== 'chromium' || profileFromEnvironment() !== 'smoke',
+    'Run the WebGL example in the Chromium smoke lane.',
+  )
+  await page.goto('/virtual-ome-zarr')
+  await page
+    .locator('input[type=file]')
+    .setInputFiles('tests/fixtures/scientific-containers/mosaic.czi')
+  await expect(page.locator('output')).toContainText('Zeiss CZI · 5 × 2 · first tile 1 to 10')
+  const { default: sharp } = await import('sharp')
+  await expect
+    .poll(
+      async () => {
+        const screenshot = await page.locator('canvas').screenshot()
+        const { data, info } = await sharp(screenshot)
+          .removeAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true })
+        // Sample the center of every displayed pixel, excluding the letterbox bars.
+        let previous = -1
+        for (const y of [168, 312]) {
+          for (const x of [72, 216, 360, 504, 648]) {
+            const offset = (y * info.width + x) * 3
+            const intensity = data[offset] ?? -1
+            if (
+              intensity <= previous ||
+              data[offset + 1] !== intensity ||
+              data[offset + 2] !== intensity
+            )
+              return false
+            previous = intensity
+          }
+        }
+        return previous > 245
+      },
+      { timeout: 15000 },
+    )
+    .toBe(true)
+})

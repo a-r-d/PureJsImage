@@ -5,6 +5,7 @@ import { probeHdf5Signature } from '../formats/hdf5.ts'
 import { Hdf5ScientificDataset, hdf5SampleType } from '../formats/hdf5-raster.ts'
 import { openHdf5Document } from '../formats/hdf5-reader.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { scientificResourceHints } from './shared.ts'
 
 export const h5oinaReaderDescriptor = Object.freeze({
   id: 'purejsimage/h5oina',
@@ -31,7 +32,8 @@ const fields = [
 export const h5oinaReader: ScientificReader = Object.freeze({
   descriptor: h5oinaReaderDescriptor,
   async probe(context: Readonly<ScientificOpenContext>) {
-    if (!context.primary.name?.toLowerCase().endsWith('.h5oina')) return { confidence: 0 }
+    // The MIME type is shared by all HDF5 dialects.
+    if (scientificResourceHints(context.primary).extension !== 'h5oina') return { confidence: 0 }
     return {
       confidence:
         (await probeHdf5Signature(context.primary.source, context)) === undefined ? 0 : 0.95,

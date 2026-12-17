@@ -5,10 +5,12 @@ import type { ScientificOpenContext } from '../reader.ts'
 import { viewOf } from '../readers/microscopy-shared.ts'
 
 // A slide can contain hundreds of IFDs. Probe only the first entry table and
-// a short prefix of its ASCII ImageDescription, even if the IFD is at EOF.
+// a short prefix of its ASCII ImageDescription or XMP bytes, even at EOF.
 export const probeTiffTags = async (
   context: Readonly<ScientificOpenContext>,
   options: {
+    readonly textTag?: 270 | 700
+    readonly requireBigTiff?: boolean
     readonly maxDescriptionBytes: number
     readonly requireTiles: boolean
     readonly softwarePrefix?: string
@@ -16,13 +18,14 @@ export const probeTiffTags = async (
   },
 ): Promise<string | undefined> => {
   const source = context.primary.source
-  const { softwarePrefix } = options
+  const { softwarePrefix, textTag = 270 } = options
   if (source.size < 16) return undefined
   const header = await readExactly(source, 0, 16, context)
   if (!isTiff(header)) return undefined
   const little = header[0] === 0x49
   const view = viewOf(header)
   const big = view.getUint16(2, little) === 43
+  if (options.requireBigTiff && !big) return undefined
   if (big && (view.getUint16(4, little) !== 8 || view.getUint16(6, little) !== 0)) return undefined
   const word = (table: DataView, pos: number) =>
     big ? Number(table.getBigUint64(pos, little)) : table.getUint32(pos, little)
@@ -43,7 +46,7 @@ export const probeTiffTags = async (
     const tag = tags.getUint16(pos, little)
     if (tag === 322) tileWidth = true
     if (tag === 323) tileHeight = true
-    if (tag === 270) {
+    if (tag === textTag) {
       if (description !== undefined) return undefined
       description = pos
     }
@@ -54,8 +57,8 @@ export const probeTiffTags = async (
   }
   if ((options.requireTiles && (!tileWidth || !tileHeight)) || description === undefined)
     return undefined
-  const range = (pos: number, maxLength: number, prefixLength: number) => {
-    if (tags.getUint16(pos + 2, little) !== 2) return undefined
+  const range = (pos: number, maxLength: number, prefixLength: number, fieldType = 2) => {
+    if (tags.getUint16(pos + 2, little) !== fieldType) return undefined
     const size = word(tags, pos + 4)
     if (size < 1 || size > maxLength) return undefined
     const valuePos = pos + (big ? 12 : 8)
@@ -68,6 +71,7 @@ export const probeTiffTags = async (
     description,
     options.descriptionLimit ?? 4 * 1024 * 1024,
     options.maxDescriptionBytes,
+    textTag === 700 ? 1 : 2,
   )
   if (!xml) return undefined
   const decoder = new TextDecoder()

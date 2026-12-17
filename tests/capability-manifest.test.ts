@@ -85,6 +85,16 @@ import { dsn6ReaderDescriptor } from '../src/scientific/readers/dsn6.ts'
 import { nidReaderDescriptor } from '../src/scientific/readers/nid.ts'
 import { jpkReaderDescriptor } from '../src/scientific/readers/jpk.ts'
 import { zarrReaderDescriptor } from '../src/scientific/readers/zarr.ts'
+import { metroproReaderDescriptor } from '../src/scientific/readers/metropro.ts'
+import { mar345ReaderDescriptor } from '../src/scientific/readers/mar345.ts'
+import { sfrmReaderDescriptor } from '../src/scientific/readers/sfrm.ts'
+import { isis3ReaderDescriptor } from '../src/scientific/readers/isis3.ts'
+import { nexradLevel2ReaderDescriptor } from '../src/scientific/readers/nexrad-level2.ts'
+import { oirReaderDescriptor } from '../src/scientific/readers/oir.ts'
+import { eerReaderDescriptor } from '../src/scientific/readers/eer.ts'
+import { sentinel1ReaderDescriptor } from '../src/scientific/readers/sentinel1.ts'
+import { ventanaReaderDescriptor } from '../src/scientific/readers/ventana.ts'
+import { miraxReaderDescriptor } from '../src/scientific/readers/mirax.ts'
 import { wdfReaderDescriptor } from '../src/scientific/readers/wdf.ts'
 import { empadReaderDescriptor } from '../src/scientific/readers/empad.ts'
 import { gaussianCubeReaderDescriptor } from '../src/scientific/readers/gaussian-cube.ts'
@@ -212,6 +222,16 @@ const runtimeScientificReaders: readonly ScientificReaderDescriptor[] = [
   nidReaderDescriptor,
   jpkReaderDescriptor,
   zarrReaderDescriptor,
+  metroproReaderDescriptor,
+  mar345ReaderDescriptor,
+  sfrmReaderDescriptor,
+  isis3ReaderDescriptor,
+  nexradLevel2ReaderDescriptor,
+  oirReaderDescriptor,
+  eerReaderDescriptor,
+  sentinel1ReaderDescriptor,
+  ventanaReaderDescriptor,
+  miraxReaderDescriptor,
   wdfReaderDescriptor,
   empadReaderDescriptor,
   gaussianCubeReaderDescriptor,

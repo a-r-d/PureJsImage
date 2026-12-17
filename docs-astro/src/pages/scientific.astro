@@ -55,8 +55,12 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
               <div id="scientific-generic-source" hidden>
                 <label class="scientific-file-label">Local files and companions<input id="scientific-generic-files" type="file" multiple></label>
                 <label class="scientific-file-label">Or select a local store folder<input id="scientific-generic-folder" type="file" webkitdirectory multiple></label>
+                <div id="scientific-zarr-missing" hidden>
+                  <label class="scientific-file-label">Add hidden Zarr v2 files<input id="scientific-zarr-metadata" type="file" multiple></label>
+                  <p class="scientific-quant-note">Some folder pickers omit hidden files. For a Zarr v2 array, show hidden files in the file picker and select .zarray and .zattrs together from this folder.</p>
+                </div>
                 <label>Primary file<select id="scientific-generic-primary" disabled><option>Select files first</option></select></label>
-                <label>Reader<select id="scientific-generic-reader"><option value="">Automatic bounded probing</option>{packageMetrics.scientificReaders.map((reader) => <option value={reader.id}>{reader.format} · {reader.id}</option>)}</select></label>
+                <label>Reader<select id="scientific-generic-reader"><option value="">Automatic bounded probing</option><option value="dicom-series">DICOM series · assemble selected slices</option>{packageMetrics.scientificReaders.map((reader) => <option value={reader.id}>{reader.format} · {reader.id}</option>)}</select></label>
                 <button class="button secondary small" id="scientific-open-generic" type="button" disabled>Open selected files</button>
                 <p class="scientific-quant-note">For a local store, select the folder containing its metadata and chunks. Check the primary file before opening it. Only selected files are available to the reader. Use the <a href="../ome-zarr/">OME-Zarr viewer</a> for public stores.</p>
               </div>

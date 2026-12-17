@@ -8600,16 +8600,26 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "boundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, and JPEG 2000, with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, homogeneous multi-frame selection, Pixel Spacing, linear rescale slope/intercept metadata, and Window Center/Width presets. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. Color, LUT-based presentation, DICOMweb, series discovery, private-tag interpretation, JPEG Lossless Process 14 other selection values, JPEG-LS, HTJ2K, and other compressed transfer syntaxes remain unsupported. Not validated for diagnostic use.",
+      "boundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, and JPEG 2000, with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, homogeneous multi-frame selection, Pixel Spacing, linear rescale slope/intercept metadata, and Window Center/Width presets. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. For a TILED_FULL VL Whole Slide Microscopy VOLUME instance, read native RGB or baseline JPEG YBR_FULL_422 tiles by optical path and focal plane. No sparse slides, concatenations or pyramid assembly. Explicit createDicomSeriesReader assembles consistent single-frame native monochrome CT or MR slices by patient position. No automatic series discovery, DICOMweb, LUT presentation, private-tag interpretation, JPEG-LS or HTJ2K. Not validated for diagnostic use.",
       "evidence": [
         "tests/scientific-dicom-reader.test.ts",
         "tests/dicom-presentation.test.ts",
         "tests/dicom-rle.test.ts",
         "tests/dicom-parser.test.ts",
         "tests/dicom-codestream.test.ts",
-        "tests/jpeg-lossless.test.ts"
+        "tests/jpeg-lossless.test.ts",
+        "tests/scientific-dicom-series.test.ts",
+        "tests/scientific-dicom-wsi.test.ts",
+        "browser-tests/scientific.pw.ts"
       ],
-      "fixtures": ["tests/fixtures/dicom/corpus.json", "tests/scientific-dicom-reader.test.ts"]
+      "fixtures": [
+        "tests/fixtures/dicom/corpus.json",
+        "tests/scientific-dicom-reader.test.ts",
+        "tests/fixtures/scientific-containers/slice-a.dcm",
+        "tests/fixtures/scientific-containers/slice-b.dcm",
+        "tests/fixtures/scientific-containers/slice-c.dcm",
+        "tests/fixtures/scientific-containers/tiled-slide.dcm"
+      ]
     },
     {
       "id": "purejsimage/hdf5",
@@ -9519,6 +9529,175 @@
         "tests/fixtures/scientific-containers/sample-v2.zarr/.zattrs",
         "tests/fixtures/scientific-containers/sample-v2.zarr/0.0.0",
         "tests/fixtures/scientific-containers/sample-v2.zarr/1.0.0"
+      ]
+    },
+    {
+      "id": "purejsimage/metropro",
+      "version": "1.0.0",
+      "format": "Zygo MetroPro DAT",
+      "packageExport": "purejsimage/scientific/readers/metropro",
+      "extensions": ["dat"],
+      "mediaTypes": ["application/x-zygo-metropro"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": true,
+      "boundary": "Read MetroPro format 1 with one intensity bucket, signed phase and calibrated height at 32768 phase counts per fringe. Mask invalid phase samples in the height dataset. No DATX, multiple buckets or inverted signs.",
+      "evidence": ["tests/scientific-metropro.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/phase.dat"]
+    },
+    {
+      "id": "purejsimage/mar345",
+      "version": "1.0.0",
+      "format": "MAR345",
+      "packageExport": "purejsimage/scientific/readers/mar345",
+      "extensions": [
+        "mar345",
+        "mar1200",
+        "mar1600",
+        "mar1800",
+        "mar2000",
+        "mar2300",
+        "mar2400",
+        "mar2560",
+        "mar3000",
+        "mar3450"
+      ],
+      "mediaTypes": ["application/x-mar345"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "boundary": "Decode one CCP4 PCK v1 detector image with a 4096-byte MAR345 header. Restore uint32 intensities using the documented one-based HIGH table. A crop needs the packed prefix through its last row. No spiral or PCK v2 images.",
+      "evidence": ["tests/scientific-mar345.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/detector.mar3450"]
+    },
+    {
+      "id": "purejsimage/sfrm",
+      "version": "1.0.0",
+      "format": "Bruker SFRM",
+      "packageExport": "purejsimage/scientific/readers/sfrm",
+      "extensions": ["sfrm"],
+      "mediaTypes": ["application/x-bruker-sfrm"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "boundary": "Read one uncompressed little-endian FORMAT 100 VERSION 18 detector frame with 8-bit or 16-bit pixels. Restore signed underflows, chained overflow tables and the baseline as int32 intensities. Opening scans the base pixels when correction tables are present. No FORMAT 86 or intensity scaling.",
+      "evidence": ["tests/scientific-sfrm.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/detector.sfrm"]
+    },
+    {
+      "id": "purejsimage/isis3",
+      "version": "1.0.0",
+      "format": "USGS ISIS3",
+      "packageExport": "purejsimage/scientific/readers/isis3",
+      "extensions": ["cub", "lbl"],
+      "mediaTypes": ["application/x-isis3"],
+      "resourceModel": "companion-pair",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "boundary": "Read attached and detached tiled or band-sequential cubes. Return stored bytes, signed or unsigned words and IEEE float32, or apply Base and Multiplier after masking special samples. A separate class map distinguishes null, instrument and representation saturation where the stored type permits. No GeoTIFF cores or reprojection.",
+      "evidence": ["tests/scientific-isis3.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/surface.cub"]
+    },
+    {
+      "id": "purejsimage/nexrad-level2",
+      "version": "1.0.0",
+      "format": "NEXRAD Level II",
+      "packageExport": "purejsimage/scientific/readers/nexrad-level2",
+      "extensions": ["ar2v"],
+      "mediaTypes": ["application/x-nexrad-level2"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "boundary": "Read the first complete message 31 reflectivity sweep in uncompressed or internally bzip2-framed AR2V0006 archives. Preserve azimuth and elevation angles, times, gate distances, dBZ calibration and distinct missing and range-folded codes. No legacy message 1, other moments, later sweeps or external gzip.",
+      "evidence": [
+        "tests/scientific-nexrad-level2.test.ts",
+        "tests/asdf-arrays.test.ts",
+        "browser-tests/scientific.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/radar.ar2v",
+        "tests/fixtures/scientific-containers/radar-raw.ar2v"
+      ]
+    },
+    {
+      "id": "purejsimage/oir",
+      "version": "1.0.0",
+      "format": "Olympus OIR",
+      "packageExport": "purejsimage/scientific/readers/oir",
+      "extensions": ["oir"],
+      "mediaTypes": ["image/x-olympus-oir"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "boundary": "Read complete, single-phase FluoView LSM stacks and time series with uncompressed uint16 intensity channels and a final record index. Read XY crops by frame ID, channel UUID and fragment offset. Preserve measured Z positions and all frame times. The time axis uses the first section of each volume. No split files, spectral scans or tiled mosaics.",
+      "evidence": ["tests/scientific-oir.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/fluo.oir"]
+    },
+    {
+      "id": "purejsimage/eer",
+      "version": "1.0.0",
+      "format": "Cryo-EM EER",
+      "packageExport": "purejsimage/scientific/readers/eer",
+      "extensions": ["eer"],
+      "mediaTypes": ["application/x-eer"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "boundary": "Read stripped Falcon 4 TIFF or BigTIFF movies with compression 65001. Sum consecutive frames into uint16 electron counts at native, 2× or 4× resolution. Keep the final partial group and the stored detector orientation. No mixed integrated-image pages, gain correction, or compression 65000 or 65002.",
+      "evidence": ["tests/scientific-eer.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/falcon.eer"]
+    },
+    {
+      "id": "purejsimage/sentinel1",
+      "version": "1.0.0",
+      "format": "Sentinel-1 SAFE",
+      "packageExport": "purejsimage/scientific/readers/sentinel1",
+      "extensions": ["safe"],
+      "mediaTypes": ["application/x-sentinel-1-safe"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "boundary": "Open manifest.safe with the named XML annotation and uint16 TIFF for each polarization of a Level-1 GRD product. Read full-resolution raw digital numbers by region. Preserve acquisition times, orbit, incidence angle and sample spacing. Exclude ZIP files, SLC, split swaths, geocoding, noise correction and backscatter calibration.",
+      "evidence": ["tests/scientific-sentinel1.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/synthetic.SAFE/manifest.safe",
+        "tests/fixtures/scientific-containers/synthetic.SAFE/annotation/s1a-iw-grd-vv.xml",
+        "tests/fixtures/scientific-containers/synthetic.SAFE/annotation/s1a-iw-grd-vh.xml",
+        "tests/fixtures/scientific-containers/synthetic.SAFE/measurement/s1a-iw-grd-vv.tiff",
+        "tests/fixtures/scientific-containers/synthetic.SAFE/measurement/s1a-iw-grd-vh.tiff"
+      ]
+    },
+    {
+      "id": "purejsimage/ventana",
+      "version": "1.0.0",
+      "format": "Ventana BIF",
+      "packageExport": "purejsimage/scientific/readers/ventana",
+      "extensions": ["bif"],
+      "mediaTypes": ["image/x-ventana-bif"],
+      "resourceModel": "single",
+      "datasetKinds": ["pyramid", "image"],
+      "directRangeReads": true,
+      "boundary": "Read DP 200 brightfield BigTIFF with one rectangular scan area and one focal plane. Use complete LEFT and UP joints, split consistent horizontal overlaps at their midpoints and omit the padded column. Keep macro, thumbnail and probability images separate. No vertical shifts, uncertain joins, older RIGHT joints or multiple scan areas. Research visualization only.",
+      "evidence": ["tests/scientific-ventana.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/joints.bif"]
+    },
+    {
+      "id": "purejsimage/mirax",
+      "version": "1.0.0",
+      "format": "MIRAX MRXS",
+      "packageExport": "purejsimage/scientific/readers/mirax",
+      "extensions": ["mrxs"],
+      "mediaTypes": ["application/x-mirax"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "boundary": "Read level 0 of a MIRAX 1.9 brightfield slide with a JPEG .mrxs preview and its same-stem directory. Requires Slidedat.ini, Index.dat, referenced DataNNNN.dat files, an uncompressed position table and baseline JPEG tiles. Return calibrated RGBA8 crops up to 4194304 pixels with transparent gaps. No lower levels, associated images or compressed position tables.",
+      "evidence": ["tests/scientific-mirax.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/mirax-example/scan.mrxs",
+        "tests/fixtures/scientific-containers/mirax-example/scan/Slidedat.ini",
+        "tests/fixtures/scientific-containers/mirax-example/scan/Index.dat",
+        "tests/fixtures/scientific-containers/mirax-example/scan/Data0000.dat"
       ]
     },
     {

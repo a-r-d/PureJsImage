@@ -5,6 +5,18 @@ them offline. The scientific reader smoke workloads use the same input bytes.
 
 | Files | How they were made and what to check |
 | --- | --- |
+| `falcon.eer` | Three two-strip Falcon 4 frames with known native and subpixel electron positions. |
+| `synthetic.SAFE/` | Two GRD annotations and measurement images. VV values run from 1 to 12 and VH from 101 to 112. |
+| `mirax-example/` | The preview and same-stem directory use a position table, overlapping JPEG tiles and a transparent gap. |
+| `joints.bif` | A padded DP 200 slide with a four-pixel horizontal overlap. Column 14 takes the second tile at its local column 2. |
+| `slice-a.dcm`, `slice-b.dcm`, `slice-c.dcm` | Three synthetic CT slices with an oblique step, mixed implicit and explicit VR, and stored order 1, 2, 0. The last slice starts at 201. |
+| `tiled-slide.dcm` | A native RGB TILED_FULL whole-slide volume with two optical paths and two focal planes. The 2×2 crop at (2, 1) on the second path and plane begins with RGB 132, 12, 21. |
+| `fluo.oir` | Olympus FluoView volume with shuffled frames and fragment records. CH2 and CH3 have two times and two descending Z positions. Indices channel 1, Z 1, time 1 start at 1110. |
+| `phase.dat` | A MetroPro intensity bucket and 3×2 phase grid. Code 2147483640 marks an invalid height. The adjacent signed values map to steps of 2⁻²² m. |
+| `detector.mar3450` | An 8×4 MAR345 image with packed differences, a 32768 sample and HIGH table values 100000 and 999999. |
+| `detector.sfrm` | A 4×2 SFRM detector image with signed underflow, baseline and chained overflow corrections. The first and last counts are -5 and 88032. |
+| `surface.cub` | A 5×3×2 tiled ISIS3 image. The crop at (1, 1) crosses four tiles. Band 1 has values 111, 112, 121, 122 there. |
+| `radar.ar2v`, `radar-raw.ar2v` | A four-ray NEXRAD sweep with a missing ray, nodata and range folding. Two bzip2 members encode the same gates as the raw archive. Code 60 gives -3 dBZ. |
 | `sample-array.zarr/`, `sample-v2.zarr/` | Two 2×3×4 Zarr arrays. The v3 fixture has unnamed axes and a clipped chunk. The v2 attributes name the axes. Plane 1 contains 101 to 112. |
 | `multiband.vic` | A 4×3×2 VICAR image with two binary header records and prefixed big-endian pixels. The second band starts at 100. |
 | `density.dsn6`, `density.brix`, `density.ccp4` | Three encodings of a 10×9×9 density grid with a 0.5 Å spacing. The final voxel in the clipped corner block has value 50.5. |

@@ -51,6 +51,73 @@ describe('generated browser scientific reader catalog', () => {
     ).toEqual(['purejsimage/digital-micrograph'])
   })
 
+  it('keeps shared-container dialects available under generic names and MIME types', async () => {
+    for (const [file, name, mediaType, id] of [
+      ['stack.lsm', 'renamed.tif', 'image/tiff', 'lsm'],
+      ['height.jpk', 'capture', 'image/x-tiff', 'jpk'],
+      ['velox-stream.emd', 'renamed.h5', 'application/x-hdf5', 'velox-emd'],
+      ['camera.flir.jpg', 'capture.jpe', 'application/octet-stream', 'flir'],
+      ['anatomy.mgz', 'scan.MGH.GZ', 'application/gzip', 'mgh'],
+      ['anatomy.mgz', 'scan.gz', 'application/gzip', 'mgh'],
+      ['scan.h5oina', 'SCAN.H5OINA?token=1', 'application/x-hdf5', 'h5oina'],
+      ['coordinates.h5', 'scan', 'application/x-hdf5', 'hdf5'],
+      ['slide.ndpi', 'scan', 'IMAGE/X-NDPI; version=1', 'ndpi'],
+      ['field.cube', 'scan', 'Chemical/X-Gaussian-Cube; charset=utf-8', 'gaussian-cube'],
+      ['field.cube', 'https://example.invalid/FIELD.CUBE?x=1#slice', 'text/plain', 'gaussian-cube'],
+    ] as const) {
+      const bytes = readFileSync(`tests/fixtures/scientific-containers/${file}`)
+      const hints = { name, mediaType }
+      const readers = await loadCandidateScientificBrowserReaders({
+        ...hints,
+        header: bytes.subarray(0, 2048),
+      })
+      expect(readers.length, name).toBeLessThan(16)
+      const { reader } = await new ScientificReaderRegistry(readers).detect({
+        primary: { id: file, ...hints, source: new MemorySource(bytes) },
+      })
+      expect(reader.id, name).toBe(`purejsimage/${id}`)
+    }
+  })
+
+  it('finds extensionless acquisitions, VASP basenames and unnamed JSON array metadata', async () => {
+    for (const [file, name, id] of [
+      ['charge.chgcar', 'folder/CHGCAR', 'chgcar'],
+      ['charge.chgcar', 'CHGCAR.nospin', 'chgcar'],
+      ['density.dsn6', 'renamed.tif', 'dsn6'],
+      ['density.dsn6', 'map', 'dsn6'],
+      ['detector.mar3450', 'acquisition', 'mar345'],
+      ['sample-array.zarr/zarr.json', 'array', 'zarr'],
+      ['sample-v2.zarr/.zarray', 'folder/.ZARRAY', 'zarr'],
+      ['sample.n5/attributes.json', 'array', 'n5'],
+      ['sample.precomputed/info', 'array', 'neuroglancer'],
+    ] as const) {
+      const bytes = readFileSync(`tests/fixtures/scientific-containers/${file}`)
+      const readers = await loadCandidateScientificBrowserReaders({
+        name,
+        header: bytes.subarray(0, 2048),
+      })
+      expect(readers.length, file).toBeLessThan(16)
+      const { reader } = await new ScientificReaderRegistry(readers).detect({
+        primary: { id: file, name, source: new MemorySource(bytes) },
+      })
+      expect(reader.id, file).toBe(`purejsimage/${id}`)
+    }
+  })
+
+  it('preserves alternate signatures until the probes validate the source', async () => {
+    const bytes = Uint8Array.from(readFileSync('tests/fixtures/scientific-containers/stack.lsm'))
+    // An unrelated float 3.0 at this offset looks like an SPE version word.
+    new DataView(bytes.buffer).setFloat32(1992, 3, true)
+    const readers = await loadCandidateScientificBrowserReaders({ header: bytes.subarray(0, 2048) })
+    const { reader } = await new ScientificReaderRegistry(readers).detect({
+      primary: { id: 'slide', source: new MemorySource(bytes) },
+    })
+    expect(reader.id).toBe('purejsimage/lsm')
+    const events = new TextEncoder().encode('% date 2023-10-19\n% evt 3.0\n% end\n')
+    const evt = await loadCandidateScientificBrowserReaders({ header: events })
+    expect(evt.map(({ descriptor }) => descriptor.id)).toEqual(['purejsimage/evt3'])
+  })
+
   it('loads the explicit first-party reader implementation without an aggregate import', async () => {
     const reader = await loadScientificBrowserReader('purejsimage/mib')
     expect(reader.descriptor.id).toBe('purejsimage/mib')

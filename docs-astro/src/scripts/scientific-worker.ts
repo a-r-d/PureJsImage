@@ -411,20 +411,32 @@ const openDocument = async (
   // Share one small file prefix across discovery and the shortlisted reader probes.
   // An explicit reader bypasses discovery and does not need this read.
   const source = readerId ? primary.source : new BufferedSource(primary.source, 4096)
-  const readers = await loadCandidateScientificBrowserReaders({
-    ...(primary.name === undefined ? {} : { name: primary.name }),
-    ...(primary.mediaType === undefined ? {} : { mediaType: primary.mediaType }),
-    ...(readerId === undefined
-      ? {
-          header: await source.read(0, Math.min(2048, source.size)),
-          companionNames: companions?.flatMap(({ name }) => (name ? [name] : [])) ?? [],
-        }
-      : { readerId }),
-  })
+  const readers =
+    readerId === 'dicom-series'
+      ? [
+          (await import('../../../src/scientific/readers/dicom.ts')).createDicomSeriesReader({
+            fileNames:
+              companions?.flatMap((file) =>
+                file.id !== primary.id && file.name ? [file.name] : [],
+              ) ?? [],
+          }),
+        ]
+      : await loadCandidateScientificBrowserReaders({
+          ...(primary.name === undefined ? {} : { name: primary.name }),
+          ...(primary.mediaType === undefined ? {} : { mediaType: primary.mediaType }),
+          ...(readerId === undefined
+            ? {
+                header: await source.read(0, Math.min(2048, source.size)),
+                companionNames: companions?.flatMap(({ name }) => (name ? [name] : [])) ?? [],
+              }
+            : { readerId }),
+        })
   const library = createScientificLibrary({ readers })
   const openedDocument = await library.open({
     primary: { ...primary, source },
-    ...(readerId === undefined ? {} : { readerId }),
+    ...(readerId === undefined
+      ? {}
+      : { readerId: readerId === 'dicom-series' ? 'purejsimage/dicom' : readerId }),
     ...(companionResolver === undefined ? {} : { companions: companionResolver }),
   })
   let opened: ScientificDataset
@@ -786,13 +798,15 @@ const render = async (
   let rangeLabel: string
   let selectionLabel: string | undefined
   let nativeRangeLabel: string | undefined
-  const odim = formatMetadata(active, 'odim')
+  const polar =
+    openedDocument.reader.id === 'purejsimage/odim-h5'
+      ? formatMetadata(active, 'odim')
+      : openedDocument.reader.id === 'purejsimage/nexrad-level2'
+        ? formatMetadata(active, 'nexrad')
+        : undefined
   const radar =
-    odim &&
-    openedDocument.reader.id === 'purejsimage/odim-h5' &&
-    displayAxes[0] === 'range' &&
-    displayAxes[1] === 'azimuth'
-      ? radarView(displayed, odim, displayWidth, displayHeight)
+    polar && displayAxes[0] === 'range' && displayAxes[1] === 'azimuth'
+      ? radarView(displayed, polar, displayWidth, displayHeight)
       : undefined
   const envi = formatMetadata(active, 'purejsimage:envi')
   const { components, sampleType } = displayed.descriptor
@@ -823,7 +837,8 @@ const render = async (
       sampleType === 'uint8' &&
       components[3]?.kind === 'alpha' &&
       components.length === 4 &&
-      openedDocument.reader.id === 'purejsimage/philips-tiff'
+      (openedDocument.reader.id === 'purejsimage/philips-tiff' ||
+        openedDocument.reader.id === 'purejsimage/mirax')
         ? await copyRgba(displayWidth, displayHeight, blocks)
         : await rgbaPixels(
             displayWidth,
@@ -929,7 +944,7 @@ const render = async (
   if (radar) {
     const sweep = radar.project(pixels)
     post({ type: 'comparison', sequence, ...sweep }, [sweep.pixels.buffer])
-  } else if (odim) post({ type: 'hide-comparison', sequence })
+  } else if (polar) post({ type: 'hide-comparison', sequence })
   latestDisplay = {
     width: displayWidth,
     height: displayHeight,

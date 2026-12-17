@@ -1,4 +1,5 @@
 import { grib2Reader } from '../../../src/scientific/readers/grib2.ts'
+import { nexradLevel2Reader } from '../../../src/scientific/readers/nexrad-level2.ts'
 import type { Reference } from './reference.ts'
 
 const cfgrib =
@@ -84,5 +85,32 @@ export const weather: readonly Reference[] = [
     },
     sampleType: 'float64',
     expected: [NaN, 3, 1, 4, 2, 5],
+  },
+  {
+    folder: 'nexrad',
+    files: [
+      {
+        name: 'KLBB20160601_150025_V06',
+        url: 'https://raw.githubusercontent.com/openradar/open-radar-data/012b4d52fa65ef778980cfe8ebfdb77b3ab87803/data/KLBB20160601_150025_V06',
+        sha256: 'b5b8639605a0c88be1ed1f1941333304e559fcf31f8ca3c98aac1520c9896914',
+      },
+    ],
+    reader: nexradLevel2Reader,
+    dataset: 'sweep/1/REF',
+    oracle:
+      'Decompress the first seven signed-length archive records with Python bz2. In the first elevation, find DREF in each message 31 radial and skip the 28-byte moment header. Select raw gate codes [358:361, 302:310] across two bzip2 records.',
+    selection: {
+      displayAxes: ['range', 'azimuth'],
+      fixedIndices: [],
+      x: 302,
+      y: 358,
+      width: 8,
+      height: 3,
+    },
+    sampleType: 'uint8',
+    expected: [
+      77, 77, 77, 79, 86, 93, 93, 91, 82, 91, 85, 83, 93, 83, 82, 86, 68, 94, 84, 83, 82, 78, 75,
+      92,
+    ],
   },
 ]

@@ -1,4 +1,5 @@
 import { afniReader, createAfniReader } from '../../../src/scientific/readers/afni.ts'
+import { dicomReader } from '../../../src/scientific/readers/dicom.ts'
 import { flirReader } from '../../../src/scientific/readers/flir.ts'
 import { mghReader } from '../../../src/scientific/readers/mgh.ts'
 import { createParRecReader } from '../../../src/scientific/readers/par-rec.ts'
@@ -237,5 +238,43 @@ export const imaging: readonly Reference[] = [
       2.2202301025390625, 2.2202396392822266, 2.2202491760253906, 2.230229377746582,
       2.2302398681640625, 2.2302494049072266,
     ],
+  },
+
+  {
+    folder: 'dicom-wsi',
+    files: [
+      {
+        name: 'sm_image.dcm',
+        url: 'https://raw.githubusercontent.com/ImagingDataCommons/highdicom/94931a3fff02b83fc5f83c4a3a7b06bbef6d1425/data/test_files/sm_image.dcm',
+        sha256: 'a2d672f55c00ff24f9c836b3b01f9d2d3b254731b800ef9a9ea33f373d315af5',
+      },
+    ],
+    reader: dicomReader,
+    dataset: 'slide',
+    oracle:
+      'pydicom 3.0.1 pixel_array.reshape(5,5,10,10,3).transpose(0,2,1,3,4).reshape(50,50,3) gives the full native RGB matrix from 25 frames.',
+    selection: { displayAxes: ['x', 'y'], fixedIndices: [], x: 0, y: 0, width: 50, height: 50 },
+    sampleType: 'uint8',
+    expected: 'c05080458a5d583e86f8a28b3aea56344470450c12b89b7a00476e936fc272cb',
+  },
+  {
+    folder: 'dicom-wsi',
+    files: [
+      {
+        name: 'ham-6.dcm',
+        url: 'https://openslide.cs.cmu.edu/download/openslide-testdata/DICOM/Hamamatsu-2.zip',
+        sha256: 'c8ea3ccb3f089584065a8f8d249bb4ded38ecabaca3fb10c85bdf7ff9dbd6fa6',
+      },
+    ],
+    reader: dicomReader,
+    dataset: 'slide',
+    oracle:
+      'Extract “A1 - 2026-05-29 10.08.06.6.dcm” as ham-6.dcm from CC0 Hamamatsu-2.zip (SHA-256 4e5eb397622044167b83b33bd047ded1ea7e35f08146893948d4b1a79dced470). pydicom 3.0.1 generate_frames and Pillow 13.0.0 RGB across four JPEG tiles. Allow two levels per channel for JPEG rounding.',
+    selection: { displayAxes: ['x', 'y'], fixedIndices: [], x: 511, y: 511, width: 3, height: 2 },
+    sampleType: 'uint8',
+    expected: [
+      225, 201, 217, 216, 135, 194, 209, 128, 187, 217, 200, 208, 210, 136, 185, 213, 129, 188,
+    ],
+    tolerance: 2,
   },
 ]

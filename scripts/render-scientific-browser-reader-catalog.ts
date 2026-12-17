@@ -67,15 +67,21 @@ const add = (pattern: string | number[], readers: string[], offset = 0) => {
 }
 add([147, 78, 85, 77, 80, 89], ['npy'])
 add([137, 80, 78, 71, 13, 10, 26, 10], ['png'])
-add([255, 216, 255], ['jpeg', 'flir'])
+add([255, 216, 255], ['jpeg', 'flir', 'mirax'])
 add([0, 0, 0, 12, 106, 80, 32, 32], ['jp2'])
 add('WEBP', ['webp'], 8)
 add('BM', ['bmp'])
 add('ZISRAWFILE', ['czi'])
-add('% evt 3.0', ['evt3'])
+// EVT3 can begin with other fields such as the acquisition date.
+add('% ', ['evt3'])
+add('AR2V0006', ['nexrad-level2'])
+add('FORMAT :', ['sfrm'])
+add('Object = IsisCube', ['isis3'])
+add([136, 27, 3, 111], ['metropro'])
 add('GRIB', ['grib2'])
 add('PDS_VERSION_ID', ['pds3'])
 add('ODL_VERSION_ID', ['pds3'])
+add('OLYMPUSRAWFORMAT', ['oir'])
 add('WDF1', ['wdf'])
 add('Andor Technology Multi-Channel File', ['sif'])
 add('MATLAB 5.0 MAT-file', ['mat5'])
@@ -89,6 +95,7 @@ add('ND2 FILE SIGNATURE CHUNK NAME01!', ['nd2'], 16)
 add([60, 0, 76, 0, 77, 0, 83, 0, 68, 0, 97, 0], ['lif'], 13)
 add('LBLSIZE=', ['vicar'])
 add(':-)', ['dsn6'])
+for (const offset of [64, 128]) add('mar research', ['mar345'], offset)
 add('[DataSet]', ['nid'])
 add('GWYP', ['gwy'])
 add('\\*File list', ['nanoscope'])
@@ -109,6 +116,8 @@ add('n+2', ['nifti'], 4)
 add([31, 139, 8], ['nifti', 'fits', 'mgh'])
 add([80, 75, 3, 4], ['npz', 'x3p', 'ome-zarr', 'zspy'])
 const tiff = [
+  'eer',
+  'ventana',
   'jpk',
   'micro-manager',
   'philips-tiff',

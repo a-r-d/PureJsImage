@@ -278,6 +278,16 @@ try {
     'dist/scientific/readers/nid.js',
     'dist/scientific/readers/jpk.js',
     'dist/scientific/readers/zarr.js',
+    'dist/scientific/readers/metropro.js',
+    'dist/scientific/readers/mar345.js',
+    'dist/scientific/readers/sfrm.js',
+    'dist/scientific/readers/isis3.js',
+    'dist/scientific/readers/nexrad-level2.js',
+    'dist/scientific/readers/oir.js',
+    'dist/scientific/readers/eer.js',
+    'dist/scientific/readers/sentinel1.js',
+    'dist/scientific/readers/ventana.js',
+    'dist/scientific/readers/mirax.js',
     'dist/scientific/readers/wdf.js',
     'dist/scientific/readers/empad.js',
     'dist/scientific/readers/gaussian-cube.js',
@@ -551,6 +561,16 @@ export { dsn6Reader } from 'purejsimage/scientific/readers/dsn6'
 export { nidReader } from 'purejsimage/scientific/readers/nid'
 export { jpkReader } from 'purejsimage/scientific/readers/jpk'
 export { zarrReader } from 'purejsimage/scientific/readers/zarr'
+export { metroproReader } from 'purejsimage/scientific/readers/metropro'
+export { mar345Reader } from 'purejsimage/scientific/readers/mar345'
+export { sfrmReader } from 'purejsimage/scientific/readers/sfrm'
+export { isis3Reader } from 'purejsimage/scientific/readers/isis3'
+export { nexradLevel2Reader } from 'purejsimage/scientific/readers/nexrad-level2'
+export { oirReader } from 'purejsimage/scientific/readers/oir'
+export { eerReader } from 'purejsimage/scientific/readers/eer'
+export { sentinel1Reader } from 'purejsimage/scientific/readers/sentinel1'
+export { ventanaReader } from 'purejsimage/scientific/readers/ventana'
+export { miraxReader } from 'purejsimage/scientific/readers/mirax'
 export { wdfReader } from 'purejsimage/scientific/readers/wdf'
 export { empadReader } from 'purejsimage/scientific/readers/empad'
 export { gaussianCubeReader } from 'purejsimage/scientific/readers/gaussian-cube'

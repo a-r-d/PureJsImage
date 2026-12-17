@@ -619,6 +619,15 @@ for (const [reader, names, dimensions, indices, range] of [
   ['dsn6', ['density.dsn6'], '10 × 9', [0], '-10.0000–6.50000'],
   ['nid', ['paired.nid'], '3 × 2', [], '1.00000–30.0000'],
   ['jpk', ['height.jpk'], '3 × 2', [], '5.00000e-7–0.00000550000'],
+  ['metropro', ['phase.dat'], '3 × 2', [], '-4.76837e-7–4.76837e-7'],
+  ['mar345', ['detector.mar3450'], '8 × 4', [], '0.00000–999999'],
+  ['sfrm', ['detector.sfrm'], '4 × 2', [], '-5.00000–88032.0'],
+  ['isis3', ['surface.cub'], '5 × 3', [1], '100.000–124.000'],
+  ['nexrad-level2', ['radar.ar2v'], '6 × 4', [], ''],
+  ['oir', ['fluo.oir'], '4 × 3', [1, 1, 1], '1110.00–1121.00'],
+  ['dicom', ['tiled-slide.dcm'], '5 × 3', [1, 1], 'RGB 0–255'],
+  ['eer', ['falcon.eer'], '32 × 10', [0], '0.00000–1.00000'],
+  ['ventana', ['joints.bif'], '28 × 32', [], 'RGB 0–255'],
 ] as const) {
   test(`discovers and displays ${reader} in the scientific worker`, async ({ page }) => {
     await openScientificFiles(page, ...names)
@@ -627,6 +636,31 @@ for (const [reader, names, dimensions, indices, range] of [
     const inputs = page.locator('#scientific-generic-fixed-axes input')
     for (const [i, index] of indices.entries()) await inputs.nth(i).fill(String(index))
     if (range) await expect(page.locator('#scientific-metric-range')).toHaveText(range)
+    if (reader === 'nexrad-level2') {
+      await expect(page.locator('#scientific-comparison-caption')).toContainText(
+        'gray marks range-folded gates',
+      )
+      const samples = await page.locator('#scientific-comparison-image').evaluate((node) => {
+        if (!(node instanceof HTMLCanvasElement)) throw new Error('Missing radar view')
+        const sample = (x: number) =>
+          Array.from(node.getContext('2d')?.getImageData(x, 82, 1, 1).data ?? [])
+        return [sample(254), sample(263)]
+      })
+      expect(samples).toEqual([
+        [132, 132, 132, 255],
+        [0, 0, 0, 0],
+      ])
+    }
+    if (reader === 'dicom') {
+      await expect
+        .poll(() =>
+          page.locator('#scientific-canvas').evaluate((node) => {
+            if (!(node instanceof HTMLCanvasElement)) throw new Error('Missing slide canvas')
+            return Array.from(node.getContext('2d')?.getImageData(2, 1, 1, 1).data ?? [])
+          }),
+        )
+        .toEqual([132, 12, 21, 255])
+    }
     if (reader === 'scn') {
       await page.locator('#scientific-dataset').selectOption('region-1')
       await expect(page.locator('#scientific-metric-dimensions')).toHaveText('12 × 8')
@@ -840,6 +874,20 @@ for (const [folder, x, y] of [
     await page
       .locator('#scientific-generic-folder')
       .setInputFiles(`tests/fixtures/scientific-containers/${folder}`)
+    const primary = page.locator('#scientific-generic-primary option:checked')
+    if (
+      folder === 'sample-v2.zarr' &&
+      (await page.locator('#scientific-zarr-missing').isVisible())
+    ) {
+      await page
+        .locator('#scientific-zarr-metadata')
+        .setInputFiles(
+          ['.zarray', '.zattrs'].map(
+            (name) => `tests/fixtures/scientific-containers/${folder}/${name}`,
+          ),
+        )
+    }
+    await expect(primary).toHaveText(folder === 'sample-v2.zarr' ? '.zarray' : 'zarr.json')
     await page.locator('#scientific-open-generic').click()
     await expect(page.locator('#scientific-status')).toContainText('Choose the axes')
     await expect(page.locator('#scientific-download-png')).toBeDisabled()
@@ -849,5 +897,55 @@ for (const [folder, x, y] of [
     await page.locator('#scientific-show-axes').click()
     await expect(page.locator('#scientific-metric-range')).toHaveText('101.000–112.000')
     await expect(page.locator('#scientific-download-png')).toBeEnabled()
+  })
+}
+
+test('assembles an explicit DICOM series in patient position order', async ({ page }) => {
+  await page.goto('/scientific/')
+  await page.getByRole('tab', { name: 'All package readers' }).click()
+  await page
+    .locator('#scientific-generic-files')
+    .setInputFiles(
+      ['a', 'b', 'c'].map((id) => `tests/fixtures/scientific-containers/slice-${id}.dcm`),
+    )
+  await page.locator('#scientific-generic-reader').selectOption('dicom-series')
+  await page.locator('#scientific-open-generic').click()
+  await expect(page.locator('#scientific-metric-range')).toHaveText('-3.00000–2.00000')
+  await page.locator('#scientific-generic-fixed-axes input').fill('2')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('201.000–206.000')
+  await page.locator('#scientific-generic-axis-y').selectOption('z')
+  await expect(page.locator('#scientific-metric-dimensions')).toHaveText('3 × 3')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('-3.00000–203.000')
+})
+
+for (const [folder, reader, primary] of [
+  ['synthetic.SAFE', 'sentinel1', 'manifest.safe'],
+  ['mirax-example', 'mirax', 'scan.mrxs'],
+] as const) {
+  test(`resolves nested companions for ${reader}`, async ({ page }) => {
+    await page.goto('/scientific/')
+    await page.getByRole('tab', { name: 'All package readers' }).click()
+    await page
+      .locator('#scientific-generic-folder')
+      .setInputFiles(`tests/fixtures/scientific-containers/${folder}`)
+    await expect(page.locator('#scientific-generic-primary option:checked')).toHaveText(primary)
+    await page.locator('#scientific-open-generic').click()
+    await expect(page.locator('#scientific-metric-physical')).toContainText(`purejsimage/${reader}`)
+    if (reader === 'sentinel1') {
+      await expect(page.locator('#scientific-dataset')).toHaveValue('VV')
+      await expect(page.locator('#scientific-metric-range')).toHaveText('1.00000–12.0000')
+      await page.locator('#scientific-dataset').selectOption('VH')
+      await expect(page.locator('#scientific-metric-range')).toHaveText('101.000–112.000')
+    } else {
+      await expect(page.locator('#scientific-metric-dimensions')).toHaveText('44 × 8')
+      const pixels = await page.locator('#scientific-canvas').evaluate((node) => {
+        if (!(node instanceof HTMLCanvasElement)) throw new Error('Missing slide canvas')
+        const ctx = node.getContext('2d')
+        return [ctx?.getImageData(13, 3, 2, 1), ctx?.getImageData(30, 3, 1, 1)].flatMap((value) =>
+          Array.from(value?.data ?? []),
+        )
+      })
+      expect(pixels).toEqual([40, 40, 40, 255, 180, 180, 180, 255, 0, 0, 0, 0])
+    }
   })
 }

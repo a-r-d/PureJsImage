@@ -13,9 +13,9 @@ const sector = (degrees: number) => Math.round((degrees * turns) / 360)
 
 // Populate only the recorded sweep. A ray can cross north in either direction.
 // Overlapping rays use the last stored measurement, with no interpolation.
-const rayTable = (odim: ScientificMetadataObject, rays: number) => {
+const rayTable = (sweep: ScientificMetadataObject, rays: number) => {
   const table = new Int32Array(turns).fill(-1)
-  const { startazA, stopazA, astart } = odim
+  const { startazA, stopazA, astart } = sweep
   const origin = typeof astart === 'number' ? astart : 0
   const bounds = numeric(startazA) && numeric(stopazA) ? { startazA, stopazA } : undefined
   let visits = 0
@@ -32,14 +32,17 @@ const rayTable = (odim: ScientificMetadataObject, rays: number) => {
   return table
 }
 
-/** Preserve missing and undetected codes during the existing display read. */
+/** Preserve missing and reserved codes during the existing display read. */
 export const radarView = (
   source: ScientificDataset,
-  odim: ScientificMetadataObject,
+  sweep: ScientificMetadataObject,
   width: number,
   height: number,
 ) => {
-  const { startRangeMetres, rscale, nodata, undetect, gain, offset, quantity, elangle } = odim
+  const { startRangeMetres, rscale, nodata, gain, offset, quantity, elangle } = sweep
+  const reserved = sweep.rangeFolded ?? sweep.undetect
+  const reservedLabel =
+    sweep.rangeFolded === undefined ? 'undetected returns' : 'range-folded gates'
   if (
     typeof startRangeMetres !== 'number' ||
     typeof rscale !== 'number' ||
@@ -48,11 +51,11 @@ export const radarView = (
     typeof gain !== 'number' ||
     typeof offset !== 'number' ||
     typeof nodata !== 'number' ||
-    typeof undetect !== 'number' ||
+    typeof reserved !== 'number' ||
     width * height > 16_777_216
   )
     return
-  const rays = rayTable(odim, height)
+  const rays = rayTable(sweep, height)
   if (!rays) return
   const radius = startRangeMetres + rscale * width
   const step = radius / (size / 2)
@@ -68,7 +71,7 @@ export const radarView = (
           const row = y * block.stride
           for (let x = 0; x < block.width; x++, target++) {
             const code = wide ? data.getUint16(row + 2 * x) : data.getUint8(row + x)
-            mask[target] = code === nodata ? 1 : code === undetect ? 2 : 0
+            mask[target] = code === nodata ? 1 : code === reserved ? 2 : 0
           }
         }
         yield block
@@ -103,7 +106,7 @@ export const radarView = (
       }
       return {
         label: `${quantity} · ${elangle}° elevation · ${Number((radius / 1000).toPrecision(6))} km radius`,
-        caption: `Range by ray and polar sweep, north up. Both use the raw color scale. In the sweep, transparent areas are missing or outside coverage and gray marks undetected returns. For valid codes, multiply by ${gain} and add ${offset}.`,
+        caption: `Range by ray and polar sweep, north up. Both use the raw color scale. In the sweep, transparent areas are missing or outside coverage and gray marks ${reservedLabel}. For valid codes, multiply by ${gain} and add ${offset}.`,
         width: size,
         height: size,
         pixels,

@@ -43,6 +43,8 @@ export const startScientificExplorer = (): void => {
   const cropStatus = requiredElement('crop-status', HTMLElement)
   const prepareCrop = requiredElement('crop-prepare', HTMLButtonElement)
   const genericFolder = requiredElement('scientific-generic-folder', HTMLInputElement)
+  const missingZarr = requiredElement('scientific-zarr-missing', HTMLElement)
+  const zarrMetadata = requiredElement('scientific-zarr-metadata', HTMLInputElement)
   const genericPrimary = requiredElement('scientific-generic-primary', HTMLSelectElement)
   const genericReader = requiredElement('scientific-generic-reader', HTMLSelectElement)
   const openGeneric = requiredElement('scientific-open-generic', HTMLButtonElement)
@@ -837,17 +839,36 @@ export const startScientificExplorer = (): void => {
   })
   let selectedFiles: File[] = []
   let selectedPaths: string[] = []
-  const updateGenericFiles = (input: HTMLInputElement, other: HTMLInputElement): void => {
-    other.value = ''
-    selectedFiles = Array.from(input.files ?? [])
+  const updateGenericFiles = (input: HTMLInputElement): void => {
+    const folder = input !== genericFiles
+    if (input !== zarrMetadata) zarrMetadata.value = ''
+    if (folder) genericFiles.value = ''
+    else genericFolder.value = ''
+    selectedFiles = Array.from((folder ? genericFolder : genericFiles).files ?? [])
     selectedPaths = selectedFiles.map((file) =>
       file.webkitRelativePath
         ? file.webkitRelativePath.slice(file.webkitRelativePath.indexOf('/') + 1)
         : file.name,
     )
     // Keep the list usable when a store contains thousands of identically named chunks.
-    const metadata = /^(?:attributes\.json|info|zarr\.json|\.zgroup|\.zarray)$/u
-    const store = input === genericFolder && selectedPaths.some((path) => metadata.test(path))
+    const metadata =
+      /^(?:attributes\.json|info|zarr\.json|\.zgroup|\.zarray|manifest\.safe|[^/]+\.mrxs)$/iu
+    // WebKit omits dotfiles from webkitdirectory. Keep the chunks when the
+    // user supplies the root array metadata with the ordinary file picker.
+    missingZarr.hidden =
+      !folder || !selectedFiles.length || selectedPaths.some((path) => metadata.test(path))
+    if (!missingZarr.hidden) {
+      for (const file of Array.from(zarrMetadata.files ?? [])) {
+        if (
+          (file.name === '.zarray' || file.name === '.zattrs') &&
+          !selectedPaths.includes(file.name)
+        ) {
+          selectedFiles.push(file)
+          selectedPaths.push(file.name)
+        }
+      }
+    }
+    const store = folder && selectedPaths.some((path) => metadata.test(path))
     const options = document.createDocumentFragment()
     selectedPaths.forEach((path, index) => {
       if (store && !metadata.test(path)) return
@@ -860,8 +881,8 @@ export const startScientificExplorer = (): void => {
     genericPrimary.disabled = selectedFiles.length === 0
     openGeneric.disabled = selectedFiles.length === 0
   }
-  genericFiles.addEventListener('change', () => updateGenericFiles(genericFiles, genericFolder))
-  genericFolder.addEventListener('change', () => updateGenericFiles(genericFolder, genericFiles))
+  for (const input of [genericFiles, genericFolder, zarrMetadata])
+    input.addEventListener('change', () => updateGenericFiles(input))
   openGeneric.addEventListener('click', () => {
     if (selectedFiles.length === 0) return
     worker.postMessage({

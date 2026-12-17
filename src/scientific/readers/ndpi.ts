@@ -17,7 +17,7 @@ import {
 import { type NdpiRestartTable, readNdpiRestartRegion } from '../formats/ndpi-restart.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { checkExtent, indexAxis, uint64, viewOf } from './microscopy-shared.ts'
-import { arrayDocument } from './shared.ts'
+import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export const ndpiReaderDescriptor = Object.freeze({
   id: 'purejsimage/ndpi',
@@ -146,7 +146,8 @@ export const createNdpiReader = (limits: ImageLimitOptions = {}): ScientificRead
     matchesHeader: isTiff,
     async probe(context: Readonly<ScientificOpenContext>) {
       const header = await context.primary.source.read(0, 12, context)
-      if (!isClassic(header) || !context.primary.name?.toLowerCase().endsWith('.ndpi'))
+      const { extensions, mediaTypes } = ndpiReaderDescriptor
+      if (!isClassic(header) || !resourceHasHint(context.primary, extensions, mediaTypes))
         return { confidence: 0 }
       const position = Number(viewOf(header).getBigUint64(4, true))
       if (position < 12 || position >= context.primary.source.size) return { confidence: 0 }

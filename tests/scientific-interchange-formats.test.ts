@@ -1,11 +1,16 @@
+import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
-import { loadCandidateScientificBrowserReaders } from '../src/scientific/browser.ts'
-
 import { rasterSampleBytes } from '../src/raster.ts'
+import { loadCandidateScientificBrowserReaders } from '../src/scientific/browser.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 import { scientificDatasetToNumericTileSource } from '../src/scientific/numeric-tile.ts'
+import type {
+  ScientificOpenContext,
+  ScientificReader,
+  ScientificResource,
+} from '../src/scientific/reader.ts'
+import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { blockfileReader, createBlockfileReader } from '../src/scientific/readers/blockfile.ts'
 import { createEbsdTextReader, ebsdTextReader } from '../src/scientific/readers/ebsd-text.ts'
 import { emsaReader } from '../src/scientific/readers/emsa.ts'
@@ -16,12 +21,7 @@ import { createNpyReader, npyReader } from '../src/scientific/readers/npy.ts'
 import { createNrrdReader, nrrdReader } from '../src/scientific/readers/nrrd.ts'
 import { rplReader } from '../src/scientific/readers/rpl.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
-import type {
-  ScientificOpenContext,
-  ScientificReader,
-  ScientificResource,
-} from '../src/scientific/reader.ts'
-import { MemorySource, type ImageSource, type ImageSourceReadOptions } from '../src/source.ts'
+import { type ImageSource, type ImageSourceReadOptions, MemorySource } from '../src/source.ts'
 import { checkReleasedBlocks } from './helpers/released-blocks.ts'
 
 class TrackingSource implements ImageSource {
@@ -383,7 +383,10 @@ signal\tEDS
 1, 2, 3
 #ENDOFDATA:
 `)
-    const yDataset = await openDataset(emsaReader, context('spectrum.msa', y))
+    const registry = new ScientificReaderRegistry(await loadCandidateScientificBrowserReaders())
+    const spectrum = await registry.open(context('spectrum.bin', y))
+    expect(spectrum.reader.id).toBe(emsaReader.descriptor.id)
+    const yDataset = await spectrum.openDataset('spectrum')
     expect(yDataset.descriptor.axes[0]).toMatchObject({
       unit: 'eV',
       coordinates: { type: 'linear', origin: 100, step: 5 },
@@ -450,9 +453,11 @@ ElementDataFile = LOCAL
 `)
     const mha = new Uint8Array(localHeader.byteLength + 4)
     mha.set(localHeader)
-    mha.set([1, 2, 3, 4], localHeader.byteLength)
-    const local = await openDataset(metaImageReader, context('image.mha', mha))
-    await expect(planeValues(local)).resolves.toEqual([1, 2, 3, 4])
+    mha.set([0, 2, 3, 4], localHeader.byteLength)
+    const registry = new ScientificReaderRegistry(await loadCandidateScientificBrowserReaders())
+    const image = await registry.open(context('image.bin', mha))
+    expect(image.reader.id).toBe(metaImageReader.descriptor.id)
+    await expect(planeValues(await image.openDataset('image'))).resolves.toEqual([0, 2, 3, 4])
 
     const mhd = text(`ObjectType = Image
 NDims = 2
@@ -904,6 +909,20 @@ data file: oversized.raw
       ),
     ).rejects.toThrow(/maxDecodedBytes/u)
   })
+})
+
+it.each([
+  ['radar.pvol.h5', 'purejsimage/odim-h5'],
+  ['velox-stream.emd', 'purejsimage/velox-emd'],
+] as const)('leaves room for HDF5 metadata when detecting %s as scan.h5', async (file, id) => {
+  const registry = new ScientificReaderRegistry(await loadCandidateScientificBrowserReaders())
+  const bytes = readFileSync(`tests/fixtures/scientific-containers/${file}`)
+  // Larger files can require three more 4 KiB pages in each of the two EMD probes.
+  const detection = await registry.detect({
+    primary: resource('primary', 'scan.h5', bytes),
+    probeLimits: { maxTotalBytes: 40_960 },
+  })
+  expect(detection.reader.id).toBe(id)
 })
 
 it('detects a renamed NPY array within the default full-catalog budget', async () => {

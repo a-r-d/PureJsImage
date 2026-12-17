@@ -125,6 +125,16 @@
       "purejsimage/scientific/readers/nid": ["./src/scientific/readers/nid.ts"],
       "purejsimage/scientific/readers/jpk": ["./src/scientific/readers/jpk.ts"],
       "purejsimage/scientific/readers/zarr": ["./src/scientific/readers/zarr.ts"],
+      "purejsimage/scientific/readers/metropro": ["./src/scientific/readers/metropro.ts"],
+      "purejsimage/scientific/readers/mar345": ["./src/scientific/readers/mar345.ts"],
+      "purejsimage/scientific/readers/sfrm": ["./src/scientific/readers/sfrm.ts"],
+      "purejsimage/scientific/readers/isis3": ["./src/scientific/readers/isis3.ts"],
+      "purejsimage/scientific/readers/nexrad-level2": ["./src/scientific/readers/nexrad-level2.ts"],
+      "purejsimage/scientific/readers/oir": ["./src/scientific/readers/oir.ts"],
+      "purejsimage/scientific/readers/eer": ["./src/scientific/readers/eer.ts"],
+      "purejsimage/scientific/readers/sentinel1": ["./src/scientific/readers/sentinel1.ts"],
+      "purejsimage/scientific/readers/ventana": ["./src/scientific/readers/ventana.ts"],
+      "purejsimage/scientific/readers/mirax": ["./src/scientific/readers/mirax.ts"],
       "purejsimage/scientific/readers/wdf": ["./src/scientific/readers/wdf.ts"],
       "purejsimage/scientific/readers/empad": ["./src/scientific/readers/empad.ts"],
       "purejsimage/scientific/readers/gaussian-cube": ["./src/scientific/readers/gaussian-cube.ts"],
@@ -199,6 +209,7 @@
     "benchmark/competitors-js/node-nifti.ts",
     "benchmark/competitors-js/node-npy.ts",
     "benchmark/competitors-js/worker.ts",
-    "benchmark/viewers/browser-harness.ts"
+    "benchmark/viewers/browser-harness.ts",
+    "benchmark/viewers/virtual-ome-zarr.ts"
   ]
 }

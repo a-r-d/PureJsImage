@@ -155,6 +155,11 @@ export type {
 export { reduceSpectralRange } from './spectral.ts'
 export { exportScientificNpy, type ScientificNpyExport } from './npy-export.ts'
 export {
+  createVirtualOmeZarrStore,
+  type VirtualOmeZarrOptions,
+  type VirtualOmeZarrStore,
+} from './virtual-ome-zarr.ts'
+export {
   readRegionSpectrum,
   type RegionSpectrum,
   type RegionSpectrumOptions,

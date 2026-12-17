@@ -276,11 +276,85 @@ precomputed choose the folder containing `info`. Both examples in the fixture
 directory have a clipped chunk on the right edge. An absent N5 block gives zero.
 An absent raw Neuroglancer chunk fails the read.
 
+For a generic Zarr array, choose the folder with `zarr.json` or `.zarray`.
+Select two display axes and fix the other indices. WebKit may leave hidden
+files out of a folder selection. If the primary file list shows only chunks,
+use **Add hidden Zarr v2 files** to supply `.zarray` and any `.zattrs` together
+from the same folder. For Sentinel-1 GRD, select the extracted SAFE folder and
+open `manifest.safe`. Each polarization has its own raw measurement image.
+
 Opening a Prophesee EVT3 recording scans its event words and builds a restart
 index. Choose all, ON or OFF events, then count an inclusive interval in sensor
 microseconds. The clock continues across a 24-bit rollover. In code,
 `selectEvt3Window(document, { fromUs, toUs })` returns a new document that
 shares the index. Use its dataset IDs for the new window.
+
+For Falcon 4 EER, register `createEerReader({ framesPerGroup: 10, superResolution: 2 })`
+from `purejsimage/scientific/readers/eer`. Select a zero-based `group` in
+`events`. The last group can contain fewer frames. Each uint16 value is a
+count at the chosen sampling. Reading a small crop can still require scanning
+the compressed strips of each contributing frame.
+
+### Open slides and CT or MR volumes
+
+Select a region in Leica SCN or a level in Philips TIFF or Ventana BIF.
+Ventana DP 200 uses a single scan area with horizontal LEFT overlaps and
+unshifted UP joints. The reader splits overlaps at the midpoint, rounding
+the cumulative positions at each level. It rejects older RIGHT joints.
+For MIRAX, select the parent folder containing both `scan.mrxs` and `scan/`
+and choose the MRXS file. The level-zero reader requires a 1.9 JPEG slide
+with an uncompressed position table. Unscanned patches are transparent.
+Limit each MIRAX crop to 4,194,304 pixels.
+
+For DICOM whole slides, open one TILED_FULL volume instance at a time with
+`dicomReader`. Choose dataset `slide` and fix `z` and `optical-path`. The
+reader assembles the total pixel matrix from native RGB or baseline JPEG
+YBR_FULL_422 frames. See `document.metadata.wsi` for orientation and origin.
+It skips ICC color management and does not combine pyramid instances.
+
+To assemble classic CT or MR slices, choose **DICOM series** in the explorer.
+In code, register the following reader in place of the single-file reader.
+
+```ts
+import { createDicomSeriesReader } from 'purejsimage/scientific/readers/dicom'
+
+const reader = createDicomSeriesReader({ fileNames: ['slice-b.dcm', 'slice-c.dcm'] })
+```
+
+Open `slice-a.dcm` with the explicit reader ID `purejsimage/dicom` and supply
+the other two names through the companion resolver. The `volume` dataset
+supports XY, XZ and YZ crops of stored monochrome values. Patient positions
+determine the order. The row-major `indexToPatientLpsMm` matrix maps column,
+row and slice indices to patient coordinates at pixel centers. Mixed series,
+duplicates and irregular grids fail. Without a declared spacing the reader
+cannot distinguish a regularly thinned stack from a complete one. These
+readers have no validation for diagnosis or for removing patient identifiers.
+
+### Use a regular grid in a Zarr viewer
+
+```ts
+import { createVirtualOmeZarrStore } from 'purejsimage/scientific'
+
+const store = createVirtualOmeZarrStore(image, {
+  fixedIndices: [{ axisId: 'channel', index: 0 }],
+  includeZ: true,
+  tileSize: 256,
+})
+const chunk = await store.get('/0/0.1.2', { signal })
+```
+
+This read-only Zarr v2 group exposes one resolution as an NGFF 0.4 array at
+`0`. Fix each extra non-singleton axis. The example reads depth zero, tile row
+one and tile column two. Omit `includeZ` for a YX array. Keep the document
+open while the viewer uses the store. Read original metadata from
+`store.dataset.descriptor`.
+
+The source must support rectangular scalar reads on regular spatial axes.
+Descending depth is reversed with a matching physical origin. The adapter
+rejects unsupported units, irregular axes and separate spatial references.
+Each chunk is uncompressed with zero padding outside the array. A source
+reader may decode larger blocks to answer a request. See the
+[Viv example](../benchmark/README.md#view-a-local-czi-or-nd2-file-with-viv).
 
 ### Reader profiles in this checkout
 

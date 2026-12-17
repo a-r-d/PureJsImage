@@ -19,16 +19,27 @@ import type {
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
 
+/** Catalog selection and subsequent probes must interpret the same name and MIME hints. */
+export const scientificResourceHints = (
+  resource: Pick<ScientificResource, 'name' | 'mediaType'>,
+) => {
+  const path = resource.name?.replace(/[?#].*$/u, '') ?? ''
+  const leaf = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1).toLowerCase()
+  const dot = leaf.lastIndexOf('.')
+  const extension = dot < 0 || dot === leaf.length - 1 ? undefined : leaf.slice(dot + 1)
+  const mediaType = resource.mediaType?.split(';', 1)[0]?.trim().toLowerCase() || undefined
+  return { leaf, extension, mediaType }
+}
+
 export const resourceHasHint = (
   resource: Readonly<ScientificResource>,
   extensions: readonly string[],
   mediaTypes: readonly string[],
 ): boolean => {
-  const name = resource.name?.toLowerCase()
-  const extension = name === undefined ? undefined : name.match(/\.([a-z0-9+_-]+)$/u)?.[1]
+  const { extension, mediaType } = scientificResourceHints(resource)
   return (
     (extension !== undefined && extensions.includes(extension)) ||
-    (resource.mediaType !== undefined && mediaTypes.includes(resource.mediaType.toLowerCase()))
+    (mediaType !== undefined && mediaTypes.includes(mediaType))
   )
 }
 

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Virtual OME-Zarr in Viv</title>
+<style>
+  body { max-width: 760px; margin: 3rem auto; padding: 0 1rem; font: 16px/1.5 system-ui; background: #101724; color:#ebf5ff }
+  h1 { letter-spacing: -.04em; margin-bottom: .25rem }
+  p, output { color:#c7d5e1 }
+  output { display:block; margin:1rem 0; font-variant-numeric:tabular-nums }
+  canvas { background:#020509; width:100%; height:auto; display:block }
+  input { color: inherit; font:inherit }
+  input::file-selector-button { border:none; border-radius:.4rem; padding:.6rem; margin-right:.75rem; background:#74e3ce; color:#0e1720; font:inherit; cursor:pointer }
+</style>
+</head>
+<body>
+<h1>Virtual OME-Zarr in Viv</h1>
+<p>Select a local CZI or ND2 file. Viv requests tiles from the first XY plane through a read-only store. All other indices start at zero. The reader keeps your file in this tab.</p>
+<input type="file" accept=".czi,.nd2" aria-label="Microscope file">
+<output id="status" aria-live="polite">Choose a microscope file to begin.</output>
+<canvas width="720" height="480" aria-label="Viv microscope image"></canvas>
+<p>Drag to pan and scroll to zoom. The first tile sets the grayscale range. Bytes read include repeated reads by the source decoder.</p>
+<script type="module" src="/virtual-ome-zarr.js"></script>
+</body>
+</html>

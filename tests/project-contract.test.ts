@@ -906,6 +906,16 @@ describe('package contract', () => {
       'purejsimage/scientific/readers/nid',
       'purejsimage/scientific/readers/jpk',
       'purejsimage/scientific/readers/zarr',
+      'purejsimage/scientific/readers/metropro',
+      'purejsimage/scientific/readers/mar345',
+      'purejsimage/scientific/readers/sfrm',
+      'purejsimage/scientific/readers/isis3',
+      'purejsimage/scientific/readers/nexrad-level2',
+      'purejsimage/scientific/readers/oir',
+      'purejsimage/scientific/readers/eer',
+      'purejsimage/scientific/readers/sentinel1',
+      'purejsimage/scientific/readers/ventana',
+      'purejsimage/scientific/readers/mirax',
       'purejsimage/scientific/readers/wdf',
       'purejsimage/scientific/readers/empad',
       'purejsimage/scientific/readers/gaussian-cube',
@@ -1021,6 +1031,16 @@ describe('package contract', () => {
     expect(allScientificReaders).toHaveProperty('nidReader')
     expect(allScientificReaders).toHaveProperty('jpkReader')
     expect(allScientificReaders).toHaveProperty('zarrReader')
+    expect(allScientificReaders).toHaveProperty('metroproReader')
+    expect(allScientificReaders).toHaveProperty('mar345Reader')
+    expect(allScientificReaders).toHaveProperty('sfrmReader')
+    expect(allScientificReaders).toHaveProperty('isis3Reader')
+    expect(allScientificReaders).toHaveProperty('nexradLevel2Reader')
+    expect(allScientificReaders).toHaveProperty('oirReader')
+    expect(allScientificReaders).toHaveProperty('eerReader')
+    expect(allScientificReaders).toHaveProperty('sentinel1Reader')
+    expect(allScientificReaders).toHaveProperty('ventanaReader')
+    expect(allScientificReaders).toHaveProperty('miraxReader')
     expect(allScientificReaders).toHaveProperty('wdfReader')
     expect(allScientificReaders).toHaveProperty('empadReader')
     expect(allScientificReaders).toHaveProperty('gaussianCubeReader')
@@ -1291,6 +1311,16 @@ describe('package contract', () => {
       './scientific/readers/nid',
       './scientific/readers/jpk',
       './scientific/readers/zarr',
+      './scientific/readers/metropro',
+      './scientific/readers/mar345',
+      './scientific/readers/sfrm',
+      './scientific/readers/isis3',
+      './scientific/readers/nexrad-level2',
+      './scientific/readers/oir',
+      './scientific/readers/eer',
+      './scientific/readers/sentinel1',
+      './scientific/readers/ventana',
+      './scientific/readers/mirax',
       './scientific/readers/wdf',
       './scientific/readers/empad',
       './scientific/readers/gaussian-cube',

@@ -1,3 +1,4 @@
+import { createIsis3Reader, isis3Reader } from '../../../src/scientific/readers/isis3.ts'
 import { createPds3Reader, pds3Reader } from '../../../src/scientific/readers/pds3.ts'
 import { vicarReader } from '../../../src/scientific/readers/vicar.ts'
 import type { Reference } from './reference.ts'
@@ -100,5 +101,49 @@ export const planetary: readonly Reference[] = [
     },
     sampleType: 'float32',
     expected: [111.5, 112, 112.5, 121.5, 122, 122.5],
+  },
+
+  {
+    folder: 'isis3',
+    files: [
+      {
+        name: 'isis3_unit_test.cub',
+        url: `${gdal}isis3/isis3_unit_test.cub`,
+        sha256: 'd74d78d722cb2ed8106aaa981e7c91fddf32fd72b57a5b25b4797b29b99f7456',
+      },
+    ],
+    reader: createIsis3Reader({ values: 'physical' }),
+    dataset: 'image',
+    oracle:
+      'GDAL 3.10.3 ISIS3 ReadAsArray(126,18,4,2) × GetScale() + GetOffset() on the Mars HiRISE crop, straddling the 128-sample tile boundary.',
+    selection: { displayAxes: ['x', 'y'], fixedIndices: [], x: 126, y: 18, width: 4, height: 2 },
+    sampleType: 'float64',
+    expected: [
+      751.1948595065332, 745.4433675728951, 702.1821456372745, 708.9338970376311, 751.1948595065332,
+      738.6916161725385, 680.9266319694834, 684.6776049696819,
+    ],
+    tolerance: 1e-10,
+  },
+  {
+    folder: 'isis3',
+    files: [
+      {
+        name: 'isis3_detached.lbl',
+        url: `${gdal}isis3/isis3_detached.lbl`,
+        sha256: '5e31961ed5043af4422985f3e84684bc56b5425e8e7e69605705fd617a70176d',
+      },
+      {
+        name: 'isis3_detached.cub',
+        url: `${gdal}isis3/isis3_detached.cub`,
+        sha256: '464f5bb891e6f5bd6817ada403d04da3025a2a6e17376f50ced12730a52d6fe2',
+      },
+    ],
+    reader: isis3Reader,
+    dataset: 'special',
+    oracle:
+      'GDAL 3.10.3 ISIS3 GetMaskBand().ReadAsArray(187,0,4,2) == 0. The special pixels in this unsigned byte crop have stored code zero, class 1.',
+    selection: { displayAxes: ['x', 'y'], fixedIndices: [], x: 187, y: 0, width: 4, height: 2 },
+    sampleType: 'uint8',
+    expected: [0, 1, 1, 1, 0, 1, 1, 1],
   },
 ]
