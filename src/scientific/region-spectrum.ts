@@ -10,6 +10,7 @@ import {
   supportsScientificSeriesRead,
 } from './dataset.ts'
 import { rasterBlockToNumericTile } from './numeric-tile.ts'
+import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
 import { readScalarStrips } from './scalar-strips.ts'
 import { isSignalAxis } from './spectral.ts'
 
@@ -30,11 +31,7 @@ export interface RegionSpectrum {
   readonly reduction: 'sum' | 'mean'
 }
 
-const accumulate = (
-  block: ScientificSeriesBlock,
-  values: Float64Array,
-  noData: number | undefined,
-) => {
+const accumulate = (block: ScientificSeriesBlock, values: Float64Array, missing: ScalarNoData) => {
   const stride = rasterSampleBytes(block.format.sampleType) * block.length
   const tile = rasterBlockToNumericTile(
     {
@@ -55,8 +52,7 @@ const accumulate = (
     let target = block.start
     for (let i = 0; i < block.length; i++, target++) {
       const value = input[i] ?? Number.NaN
-      values[target] =
-        value === noData || !Number.isFinite(value) ? Number.NaN : (values[target] ?? 0) + value
+      values[target] = usableScalar(value, missing) ? (values[target] ?? 0) + value : Number.NaN
     }
   } finally {
     tile.release()
@@ -70,7 +66,7 @@ export async function readRegionSpectrum(
 ): Promise<RegionSpectrum> {
   const { spectralAxis, reduction, ...region } = options
   const { descriptor } = dataset
-  const { noDataValue, components } = descriptor
+  const { components } = descriptor
   throwIfAborted(region.signal)
   if (reduction !== 'sum' && reduction !== 'mean')
     throw invalidInput('Choose a spatial sum or mean')
@@ -97,6 +93,7 @@ export async function readRegionSpectrum(
     for (let i = 0; i < axis.length; i++) coordinates[i] = calibration.origin + calibration.step * i
   const values = new Float64Array(axis.length)
   const { signal, displayAxes, resolutionLevel } = first
+  const missing = scalarNoData(descriptor, resolutionLevel)
   const fixed = first.fixedIndices.filter(({ axisId }) => axisId !== spectralAxis)
   if (dataset.readSeries && supportsScientificSeriesRead(descriptor, spectralAxis)) {
     // Spectrometer records are contiguous in many acquisition files. Consume each once.
@@ -125,7 +122,7 @@ export async function readRegionSpectrum(
               block.data.byteLength !== block.length * rasterSampleBytes(block.format.sampleType)
             )
               throw invalidInput('Invalid or out-of-order spectral series block')
-            accumulate(block, values, noDataValue)
+            accumulate(block, values, missing)
             next += block.length
           } finally {
             block.release?.()
@@ -146,7 +143,7 @@ export async function readRegionSpectrum(
           let offset = row * strip.rowStrideElements
           for (let x = 0; x < strip.width; x++) {
             const value = strip.data[offset++] ?? Number.NaN
-            total += value === noDataValue || !Number.isFinite(value) ? Number.NaN : value
+            total += usableScalar(value, missing) ? value : Number.NaN
           }
         }
       }

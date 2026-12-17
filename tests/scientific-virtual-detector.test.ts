@@ -228,6 +228,35 @@ describe('Virtual detector scan maps', () => {
     expect(await values(reduceVirtualDetector(precise, { ...selection, width: 3 }))).toEqual([1])
   })
 
+  it('uses the selected level zero scan calibration and preserves valid zeros', async () => {
+    const source = sourceWith(async function* () {
+      yield row(1, [0, 4])
+    })
+    const descriptor = normalizeScientificDatasetDescriptor({
+      ...source.descriptor,
+      levels: [
+        {
+          level: 0,
+          axisLengths: source.descriptor.axes.map(({ id, length }) => ({ axisId: id, length })),
+          axisCoordinates: [
+            { axisId: 'scanX', coordinates: { type: 'linear', origin: 7, step: -1 } },
+          ],
+          spatialReference: {
+            crs: { kind: 'unknown' },
+            pixelInterpretation: 'unspecified',
+            noData: { kind: 'scalar', value: '' },
+          },
+        },
+      ],
+    })
+    const map = reduceVirtualDetector(
+      { ...source, descriptor },
+      { ...selection, reduction: 'mean' },
+    )
+    expect(map.descriptor.axes[0]?.coordinates).toMatchObject({ origin: 7, step: -1 })
+    expect(await values(map)).toEqual([2])
+  })
+
   it('forwards cancellation, releases borrowed blocks and stops before another read', async () => {
     const controller = new AbortController()
     let released = 0

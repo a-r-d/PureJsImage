@@ -4,10 +4,12 @@ import {
   type NormalizedScientificPlaneReadRequest,
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
+  resolveScientificAxisAtResolutionLevel,
   type ScientificDataset,
 } from './dataset.ts'
 import { getScientificDatasetIdentity, identifyScientificDataset } from './reader.ts'
 import { readRasterSample, validateRasterBlock } from './samples.ts'
+import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
 
 export interface VirtualDetectorOptions {
   readonly detectorAxes: readonly [horizontal: string, vertical: string]
@@ -28,11 +30,10 @@ const intensity = async (
   request: NormalizedScientificPlaneReadRequest,
   covered: Uint8Array,
   reduction: VirtualDetectorOptions['reduction'],
+  missing: ScalarNoData,
 ) => {
   const { x, y, width, height, signal } = request
-  const { sampleType, noDataValue, spatialReference } = source.descriptor
-  const missing = source.descriptor.levels[0]?.spatialReference?.noData ?? spatialReference?.noData
-  const sentinel = Number(missing?.kind === 'scalar' ? missing.value : missing?.values[0])
+  const { sampleType } = source.descriptor
   covered.fill(0)
   let seen = 0
   let valid = 0
@@ -64,7 +65,7 @@ const intensity = async (
           covered[target] = 1
           seen++
           const value = readRasterSample(block.data, view, pos, sampleType)
-          if (!Number.isFinite(value) || value === noDataValue || value === sentinel) continue
+          if (!usableScalar(value, missing)) continue
           // Compensated addition retains small contributions between large
           // positive and negative background-corrected detector readings.
           const next = sum + value
@@ -94,7 +95,7 @@ export const reduceVirtualDetector = (
   source: ScientificDataset,
   options: Readonly<VirtualDetectorOptions>,
 ): ScientificDataset => {
-  const { axes, components, capabilities } = source.descriptor
+  const { components, capabilities } = source.descriptor
   const component = components[0]
   if (components.length !== 1 || !component || !capabilities.regionReads)
     throw unsupportedOperation('Virtual detector requires single-component region reads')
@@ -109,9 +110,9 @@ export const reduceVirtualDetector = (
     new Set([...detectorAxes, ...scanAxes]).size !== 4
   )
     throw invalidInput('Virtual detector requires four distinct axis ids')
-  const horizontal = axes.find((a) => a.id === scanAxes[0])
-  const vertical = axes.find((a) => a.id === scanAxes[1])
-  if (!horizontal || !vertical) throw invalidInput('Unknown virtual detector scan axis')
+  const horizontal = resolveScientificAxisAtResolutionLevel(source.descriptor, scanAxes[0], 0)
+  const vertical = resolveScientificAxisAtResolutionLevel(source.descriptor, scanAxes[1], 0)
+  const missing = scalarNoData(source.descriptor, 0)
   if (![x, y, width, height].every(Number.isSafeInteger))
     throw invalidInput('Virtual detector rectangle requires integer coordinates and dimensions')
   // The standard normalizer checks axis support, bounds and any remaining
@@ -182,6 +183,7 @@ export const reduceVirtualDetector = (
               { ...detector, fixedIndices, ...(signal ? { signal } : {}) },
               covered,
               reduction,
+              missing,
             )
             view.setFloat64(i * 8, value)
           }

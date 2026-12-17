@@ -31,6 +31,7 @@ import {
   type ScientificRenderedPlane,
 } from './render.ts'
 import { readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
+import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
 
 type NumberNumericArray = Exclude<NumericArray, BigUint64Array | BigInt64Array>
 
@@ -496,6 +497,7 @@ class DerivedSpectralDataset implements LegacySpectralDerivedDataset {
 
   async *readPlane(request: Readonly<RasterPlaneRequest>): AsyncGenerator<RasterBlock> {
     validateDerivedRequest(request)
+    const missing = scalarNoData(this.#source)
     for await (const block of this.#source.readPlane({
       ...request,
       c: this.sourceChannels,
@@ -522,10 +524,7 @@ class DerivedSpectralDataset implements LegacySpectralDerivedDataset {
             const pixelOffset = rowOffset + x * pixelStride
             for (let channel = 0; channel < this.sourceChannels.length; channel += 1) {
               const value = input[pixelOffset + channel * componentStride] ?? Number.NaN
-              values[channel] =
-                this.#source.noDataValue !== undefined && value === this.#source.noDataValue
-                  ? Number.NaN
-                  : value
+              values[channel] = usableScalar(value, missing) ? value : Number.NaN
             }
             outputView.setFloat64(
               (y * tile.width + x) * 8,
@@ -552,7 +551,7 @@ class DerivedSpectralDataset implements LegacySpectralDerivedDataset {
 
 const tileValues = (
   tile: ScalarStrip,
-  noDataValue: number | undefined,
+  missing: ScalarNoData,
   output = new Float64Array(tile.width * tile.height),
   offset = 0,
 ): Float64Array => {
@@ -561,8 +560,7 @@ const tileValues = (
     const sourceRow = y * tile.rowStrideElements
     for (let x = 0; x < tile.width; x += 1) {
       const value = input[sourceRow + x] ?? Number.NaN
-      output[offset + y * tile.width + x] =
-        noDataValue !== undefined && value === noDataValue ? Number.NaN : value
+      output[offset + y * tile.width + x] = usableScalar(value, missing) ? value : Number.NaN
     }
   }
   return output
@@ -571,16 +569,12 @@ const tileValues = (
 const readScientificSpectralRegion = async (
   dataset: ScientificDataset,
   request: Readonly<ScientificPlaneReadRequest>,
+  missing: ScalarNoData,
 ): Promise<Float64Array> => {
   const normalized = normalizeScientificPlaneReadRequest(dataset.descriptor, request)
   const output = new Float64Array(normalized.width * normalized.height)
   for await (const tile of readScalarStrips(dataset, normalized)) {
-    tileValues(
-      tile,
-      dataset.descriptor.noDataValue,
-      output,
-      (tile.y - normalized.y) * normalized.width,
-    )
+    tileValues(tile, missing, output, (tile.y - normalized.y) * normalized.width)
   }
   return output
 }
@@ -690,21 +684,26 @@ class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
       ...normalized,
       fixedIndices: [...normalized.fixedIndices, { axisId: this.spectralAxis, index: firstIndex }],
     }
+    const missing = scalarNoData(this.#source.descriptor, normalized.resolutionLevel)
     for await (const tile of readScalarStrips(this.#source, firstRequest)) {
-      const sourceValues: Float64Array[] = [tileValues(tile, this.#source.descriptor.noDataValue)]
+      const sourceValues: Float64Array[] = [tileValues(tile, missing)]
       for (let index = 1; index < this.sourceIndices.length; index += 1) {
         const sourceIndex = this.sourceIndices[index]
         if (sourceIndex === undefined) continue
         sourceValues.push(
-          await readScientificSpectralRegion(this.#source, {
-            ...normalized,
-            fixedIndices: [
-              ...normalized.fixedIndices,
-              { axisId: this.spectralAxis, index: sourceIndex },
-            ],
-            y: tile.y,
-            height: tile.height,
-          }),
+          await readScientificSpectralRegion(
+            this.#source,
+            {
+              ...normalized,
+              fixedIndices: [
+                ...normalized.fixedIndices,
+                { axisId: this.spectralAxis, index: sourceIndex },
+              ],
+              y: tile.y,
+              height: tile.height,
+            },
+            missing,
+          ),
         )
       }
       const sampleCount = tile.width * tile.height
@@ -738,7 +737,7 @@ class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
     const rows = Math.min(64, request.height, Math.floor(1_048_576 / width))
     if (rows < 1) throw limitExceeded('Spectral reduction exceeds 1,048,576 samples per row')
     const sums = new Float64Array(width * rows)
-    const { noDataValue } = this.#source.descriptor
+    const missing = scalarNoData(this.#source.descriptor, request.resolutionLevel)
     for (let y = request.y; y < request.y + request.height; y += rows) {
       const height = Math.min(rows, request.y + request.height - y)
       sums.fill(0, 0, width * height)
@@ -756,10 +755,7 @@ class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
             let source = row * tile.rowStrideElements
             for (let x = 0; x < width; x++) {
               const value = tile.data[source++] ?? Number.NaN
-              sums[target] =
-                value === noDataValue || !Number.isFinite(value)
-                  ? Number.NaN
-                  : (sums[target] ?? 0) + value
+              sums[target] = usableScalar(value, missing) ? (sums[target] ?? 0) + value : Number.NaN
               target++
             }
           }

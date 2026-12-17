@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { MemorySource } from '../src/source.ts'
 import {
+  exportScientificNpy,
   normalizeScientificDatasetDescriptor,
   readRegionSpectrum,
+  reduceSpectralRange,
   type ScientificDataset,
   type ScientificSeriesBlock,
 } from '../src/scientific/index.ts'
@@ -105,6 +107,46 @@ describe('region spectra', () => {
     await doc.close?.()
   })
 
+  it('matches decimal ENVI ignore values at sample precision in spectra, maps and exports', async () => {
+    const header = new TextEncoder().encode(`ENVI
+samples = 2
+lines = 1
+bands = 2
+file type = ENVI Standard
+data type = 4
+interleave = bsq
+byte order = 1
+wavelength = { 450, 500 }
+data ignore value = -999.9
+`)
+    const raw = new Uint8Array(16)
+    const view = new DataView(raw.buffer)
+    for (const [i, value] of [1, -999.9, 2, 4].entries()) view.setFloat32(i * 4, value)
+    const doc = await enviReader.open({
+      primary: { id: 'header', name: 'test.hdr', source: new MemorySource(header) },
+      companions: {
+        async resolve() {
+          return { id: 'data', source: new MemorySource(raw) }
+        },
+      },
+    })
+    try {
+      const image = await doc.openDataset('raster')
+      const plane = { displayAxes: ['x', 'y'], fixedIndices: [] } as const
+      const range = { spectralAxis: 'channel', reduction: 'sum' } as const
+      const spectrum = await readRegionSpectrum(image, { ...plane, ...range })
+      expect([...spectrum.values]).toEqual([NaN, 6])
+      const map = reduceSpectralRange(image, { ...range, from: 450, to: 500 })
+      const { npy, sidecar } = await exportScientificNpy(map, plane)
+      const values = new DataView(npy.buffer, npy.length - 16)
+      expect(values.getFloat64(0)).toBe(3)
+      expect(values.getFloat64(8)).toBeNaN()
+      expect(JSON.parse(sidecar)).toMatchObject({ noDataValue: 'NaN' })
+    } finally {
+      await doc.close?.()
+    }
+  })
+
   it('validates and releases series segments and keeps a missing contribution missing', async () => {
     const doc = await wdfReader.open({ primary: resource(`${fixture}raman.wdf`) })
     const base = await doc.openDataset('image')
@@ -113,6 +155,11 @@ describe('region spectra', () => {
       descriptor: normalizeScientificDatasetDescriptor({
         ...base.descriptor,
         noDataValue: -1,
+        spatialReference: {
+          crs: { kind: 'unknown' },
+          pixelInterpretation: 'unspecified',
+          noData: { kind: 'components', values: ['3'] },
+        },
         axes: base.descriptor.axes.map((axis) =>
           axis.id === 'shift'
             ? { ...axis, coordinates: { type: 'linear', origin: 6, step: -2 } }
@@ -142,7 +189,7 @@ describe('region spectra', () => {
       },
     })
     const result = await readRegionSpectrum(dataset('valid'), { ...region, reduction: 'sum' })
-    expect([...result.values]).toEqual([4, NaN, 12, 16])
+    expect([...result.values]).toEqual([4, NaN, NaN, 16])
     expect([...result.coordinates]).toEqual([6, 4, 2, 0])
     expect(releases).toBe(8)
     await expect(readRegionSpectrum(dataset('short'), region)).rejects.toThrow(/Incomplete/)
