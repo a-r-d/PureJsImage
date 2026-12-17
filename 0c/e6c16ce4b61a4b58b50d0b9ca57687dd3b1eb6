@@ -1,0 +1,241 @@
+docs-astro/src/pages/docs/[...path].astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 72
+docs-astro/src/pages/guides.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 328,456
+packages/astro/README.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 14
+packages/node-red/README.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 14
+packages/vite/package.json
+  s_6f7488375f7bf5::t_38bcd68e7804a3 21,26
+docs-astro/src/pages/scientific/fits.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 90,105
+codemeta.json
+  s_6f7488375f7bf5::t_38bcd68e7804a3 26-30,36,41
+docs-astro/src/pages/blog/hdr-jpeg-resize.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 97,109
+docs-astro/src/pages/api.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 214,397,421,433,617,1029,1131
+docs-astro/src/pages/jpeg-xl/comparison.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 785
+docs-astro/src/pages/guides/jimp-webp.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 46,62,83
+docs-astro/src/pages/blog/faster-javascript-image-codecs.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 7
+docs/architecture/jpegxl-production-program.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 9-11,32-42,112-115,235-238,302-305,389-392,507-510
+docs/jimp-parity.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 26
+docs-astro/src/pages/guides/migrate-from-jimp.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 55,116
+packages/jimp-webp/package.json
+  s_6f7488375f7bf5::t_38bcd68e7804a3 22,27
+docs-astro/src/components/HubbleGallery.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 33
+benchmark/hdr-gain-map-study/README.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 89
+docs-astro/src/pages/guides/deno-supabase.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 8,60
+tests/software-metadata.test.ts
+  s_6f7488375f7bf5::t_bfc2cc66b7fd69 63-65
+  s_6f7488375f7bf5::t_838861be6f7211 1,15-27
+  s_6f7488375f7bf5::t_38bcd68e7804a3 44,57
+docs-astro/src/pages/blog/browser-exif-orientation.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 87
+docs/developer-adoption.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 52,60,172-173,175-176,191,249,251-252
+packages/express/README.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 14,169,171
+docs-astro/src/data/troubleshooting/deployment.ts
+  s_6f7488375f7bf5::t_38bcd68e7804a3 105,168,172
+docs-astro/src/pages/guides/upgrade-from-0-17.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 7,84,114,124
+docs-astro/src/pages/guides/webpack-jpeg-budget.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 7,54
+packages/webpack/package.json
+  s_6f7488375f7bf5::t_38bcd68e7804a3 21,26
+docs-astro/src/pages/guides/image-js.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 75
+registry-submissions/biotools-purejsimage.json
+  s_6f7488375f7bf5::t_38bcd68e7804a3 144,148,159,174,178
+docs-astro/src/components/SiteHeader.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 128,139
+benchmark/scripts/build-result-index.ts
+  s_6f7488375f7bf5::t_38bcd68e7804a3 317
+scripts/render-capabilities.ts
+  s_6f7488375f7bf5::t_38bcd68e7804a3 257,325
+docs-astro/src/pages/guides/react-image-upload.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 10,12
+docs-astro/src/pages/tiff.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 79,92
+docs-astro/src/pages/blog/javascript-image-processing-benchmarks-2026.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 30-31,127
+docs-astro/src/pages/wsi.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 286-287
+benchmark/jpeg-png-decode/README.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 5,139
+CITATION.cff
+  s_6f7488375f7bf5::t_38bcd68e7804a3 35
+docs-astro/src/pages/astronomy/sky.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 45
+docs-astro/src/pages/tiff-comparison.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 17,78,85-88
+docs-astro/src/pages/guides/node-red.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 93
+examples/react-upload/README.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 3
+scripts/render-library-comparison.ts
+  s_6f7488375f7bf5::t_38bcd68e7804a3 541,553
+docs-astro/src/pages/troubleshooting/index.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 70
+docs/astronomy.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 14
+registry-submissions/README.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 15-16,32-33,85,140,176-177
+docs-astro/src/pages/jpeg-xl.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 38
+packages/uppy/README.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 14,138,180
+docs-astro/src/pages/guides/find-duplicate-images.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 60,62
+docs-astro/src/pages/astronomy/hubble.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 63
+CHANGELOG.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 7-11,2721-2744
+docs-astro/src/pages/compress-image-before-upload.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 102
+docs-astro/src/pages/demo.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 97-98,104-105,200,206-207,213-214,220-221,227-228,234-235,241-242,248-249
+benchmark/ordinary/codec-changes.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 6-7
+docs/PUREJSIMAGE_CORE_FORMAT_ROADMAP.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 1100-1103
+docs/architecture/jpegxl-pr35-remediation.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 351
+docs-astro/public/llms.txt
+  s_6f7488375f7bf5::t_38bcd68e7804a3 90,111,418,429,440,451,462,473,484,495,506,517,528,539,550,561,572,790,796,801,874,886,892,894
+docs-astro/src/pages/exif-orientation-test.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 95
+package.json
+  s_6f7488375f7bf5::t_38bcd68e7804a3 72,75
+packages/vite/README.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 14
+docs-astro/src/pages/guides/image-endpoints.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 9,52,79,84,101
+docs/readme-editorial-review.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 70
+README.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 25-27,211,1880,1888,1909,1921,1938-1939,1964
+docs/image-output-audit.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 5,13-16
+docs-astro/src/scripts/site.ts
+  s_6f7488375f7bf5::t_38bcd68e7804a3 240,250-251
+packages/uppy/package.json
+  s_6f7488375f7bf5::t_38bcd68e7804a3 22,27
+docs-astro/src/components/SiteFooter.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 44,46-47,49,57-58,63
+examples/migrations/playground/README.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 3
+docs-astro/src/pages/guides/astro-image-service.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 7,57
+docs-astro/src/pages/quality.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 41,141
+docs-astro/src/pages/performance.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 17,494-495,511-513,535-536
+docs-astro/src/data/docs/catalog.ts
+  s_6f7488375f7bf5::t_38bcd68e7804a3 41
+CONTRIBUTING.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 9,16,42
+docs-astro/src/pages/astronomy/cube.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 62
+benchmark/lib/pinned-download.ts
+  s_6f7488375f7bf5::t_64777ad0deb3c4 15-16
+scripts/build-docs-site.ts
+  s_6f7488375f7bf5::t_38bcd68e7804a3 245-246
+docs-astro/src/data/library-comparison.ts
+  s_6f7488375f7bf5::t_38bcd68e7804a3 138,144,150,237
+docs/purejsimage-scientific-roadmap.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 3,7,44,168,185
+benchmark/jpeg-png-decode/reproduce.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 41,78
+browser-tests/site-header.pw.ts
+  s_6f7488375f7bf5::t_38bcd68e7804a3 133
+packages/webpack/README.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 14,93
+docs-astro/src/pages/geo.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 175
+packages/node-red/package.json
+  s_6f7488375f7bf5::t_38bcd68e7804a3 22,27
+docs-astro/src/pages/astronomy/planetary.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 49
+docs-astro/src/pages/astronomy/stack.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 96-97
+docs/jimp-imagescript-output.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 5
+docs-astro/src/pages/codecs.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 75-89,110-111,114,172
+docs/architecture/jpegxl-m6-m10-completion.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 3,313
+docs-astro/src/pages/scientific/benchmarks.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 80,133
+docs-astro/src/pages/blog/animated-logo.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 11
+docs-astro/src/components/CodecChanges.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 40
+docs-astro/src/pages/index.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 248,327
+docs-astro/src/pages/scientific/astronomy.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 93,95,107,109,117,120,124
+packages/express/package.json
+  s_6f7488375f7bf5::t_38bcd68e7804a3 24,29
+packages/astro/package.json
+  s_6f7488375f7bf5::t_38bcd68e7804a3 24,29
+tests/pinned-download.test.ts
+  s_6f7488375f7bf5::t_38bcd68e7804a3 59-60
+docs-astro/src/pages/guides/migrate-from-sharp.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 59
+ROADMAP.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 80,106
+tests/project-contract.test.ts
+  s_6f7488375f7bf5::t_38bcd68e7804a3 1099
+docs-astro/src/pages/contributing.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 14,19,21,38,49,80,85
+docs-astro/src/pages/scientific/platform.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 24
+packages/jimp-webp/README.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 14
+docs-astro/src/pages/guides/sharp-vercel.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 107
+docs-astro/src/pages/blog/tess-light-curve.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 8
+docs-astro/src/pages/guides/nifra.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 8,47
+docs-astro/src/pages/integrations/[slug].astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 43,52
+examples/jpeg-upload/README.md
+  s_6f7488375f7bf5::t_38bcd68e7804a3 3
+docs-astro/src/pages/ome-zarr.astro
+  s_6f7488375f7bf5::t_38bcd68e7804a3 250,382-387,408,460-462
+benchmark/generated/package-metrics.json
+  s_6f7488375f7bf5::t_18895a6098aa7a 179
+docs-astro/src/data/documentation-data.json
+  s_6f7488375f7bf5::t_b0da1d6165689b 210
+docs-astro/src/data/package-metrics.json
+  s_6f7488375f7bf5::t_68e509ae23a83b 179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0ce6c16ce4b61a4b58b50d0b9ca57687dd3b1eb6",
+  "prompts": {},
+  "sessions": {
+    "s_6f7488375f7bf5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a283cf-32f2-7363-8b55-bf15e288432e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
