@@ -174,6 +174,12 @@ in Chromium, rounded to six significant digits.
 | `empad_v1.raw` | Scan X and Y both at index 1 | 128 × 128 | 0.00000 | 1.00000 |
 | `aelta.cube` | Z index 2 | 12 × 12 | 0.0000154290 | 2.51159 |
 
+For `empad_v1.raw`, set the detector rectangle to X 73, Y 45, width 5,
+height 3. NumPy gives 6.677958369255066 for each scan position after
+dropping the footer rows and summing `[:, :, 45:48, 73:78]`. The four public
+patterns repeat. The synthetic `scan.empad.xml` example uses different
+patterns so swapping the scan axes changes the result.
+
 ## Roadmap reader examples
 
 The small files below are synthetic. They exercise storage order, companions,
@@ -212,6 +218,10 @@ to predict performance on a full acquisition.
 | 59 | `regular.dx` | Z varies fastest. At Z 0 the two rows contain −3, 7, 15 and 4, 9, 17. |
 
 ### Recheck public measurements
+
+The [roadmap progress report](../../../docs/scientific-roadmap-progress.md)
+links each target to its regression test and its public comparison. It
+also gives browser crop coordinates and read counts on four large inputs.
 
 The [public file records](../../../benchmark/scientific-readers/references)
 give the source URLs, names, SHA-256 digests, reference tools and numerical

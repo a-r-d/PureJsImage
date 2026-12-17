@@ -153,6 +153,7 @@ export type {
   SpectralCompositeRenderResult,
 } from './spectral.ts'
 export { reduceSpectralRange } from './spectral.ts'
+export { reduceVirtualDetector, type VirtualDetectorOptions } from './virtual-detector.ts'
 export { exportScientificNpy, type ScientificNpyExport } from './npy-export.ts'
 export {
   createVirtualOmeZarrStore,

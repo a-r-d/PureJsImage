@@ -79,21 +79,20 @@ const sharedHeaderReaders = (header: Uint8Array, leaf: string): readonly string[
   return undefined
 }
 
-// The small fallback covers formats without a distinctive fixed header. In
-// particular a raw input can only be identified with the supplied companion.
+const genericContainer = ({ id }: ScientificBrowserReaderCatalogEntry) =>
+  id === 'purejsimage/tiff' || id === 'purejsimage/hdf5' || id === 'purejsimage/jpeg'
+
+// The small fallback covers formats without a distinctive fixed header. HDF5
+// can have a user block that puts its signature beyond the discovery prefix.
 const unmarked = new Set([
   'purejsimage/igor-binary-wave',
   'purejsimage/dsn6',
+  'purejsimage/hdf5',
   'purejsimage/digital-micrograph',
-  'purejsimage/tia-ser',
-  'purejsimage/tia-emi',
   'purejsimage/mib',
   'purejsimage/ebsd-text',
   'purejsimage/emsa',
   'purejsimage/meta-image',
-  'purejsimage/astro-zarr',
-  'purejsimage/ome-zarr',
-  'purejsimage/zspy',
   'purejsimage/envi',
   'purejsimage/rpl',
 ])
@@ -134,28 +133,14 @@ export const selectScientificBrowserReaders = (
       // A specific extension such as .emd can narrow a family. Generic names
       // and MIME types must keep the dialects that can outscore the base reader.
       const matching = candidates.filter(({ id }) => ids.includes(id))
-      const generic = matching.some(({ id }) =>
-        ['purejsimage/tiff', 'purejsimage/hdf5', 'purejsimage/jpeg'].includes(id),
-      )
-      if (matching.length && extension && extension !== 'gz' && !generic)
+      if (matching.length && extension && extension !== 'gz' && !matching.some(genericContainer))
         return Object.freeze(matching)
       return Object.freeze(catalog.filter(({ id }) => ids.includes(id)))
     }
-    if (!candidates.length) {
-      return Object.freeze(catalog.filter(({ id }) => unmarked.has(id)))
-    }
-    // A short version or scale word cannot rule out the named format.
-    const bytes = hints.header
-    const ibw = (bytes[0] === 5 && bytes[1] === 0) || (bytes[0] === 0 && bytes[1] === 5)
-    const dsn6 = (bytes[36] === 0 && bytes[37] === 100) || (bytes[36] === 100 && bytes[37] === 0)
-    if (ibw || dsn6) {
+    // A generic extension with no matching signature may be a renamed input.
+    if (!candidates.length || candidates.some(genericContainer)) {
       return Object.freeze(
-        catalog.filter(
-          (entry) =>
-            candidates.includes(entry) ||
-            (ibw && entry.id === 'purejsimage/igor-binary-wave') ||
-            (dsn6 && entry.id === 'purejsimage/dsn6'),
-        ),
+        catalog.filter((entry) => unmarked.has(entry.id) || candidates.includes(entry)),
       )
     }
   }

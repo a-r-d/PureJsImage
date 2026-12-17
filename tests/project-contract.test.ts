@@ -795,7 +795,8 @@ describe('package contract', () => {
     expect(page).toContain('The generic tab builds its catalog from the capability manifest')
     expect(page).toContain('Automatic bounded probing')
     expect(page).toContain('scientific-generic-folder')
-    expect(page).toContain('Export a numeric crop')
+    expect(page).toContain('Preview or export a numeric crop')
+    expect(page).toContain('Map detector sum')
     expect(worker).toContain('loadCandidateScientificBrowserReaders')
     expect(page).toContain(
       "import { startScientificExplorer } from '../scripts/scientific-explorer.ts'",

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { reduceSpectralRange } from '../../src/scientific/index.ts'
+import { reduceSpectralRange, reduceVirtualDetector } from '../../src/scientific/index.ts'
 import { bcfReader } from '../../src/scientific/readers/bcf.ts'
 import { empadReader } from '../../src/scientific/readers/empad.ts'
 import { gaussianCubeReader } from '../../src/scientific/readers/gaussian-cube.ts'
@@ -177,8 +177,29 @@ for (const [name, checksum, intensities, shifts] of [
     samples.digest('hex'),
     '8c8f854954ea3167a041b1dae81d6aa0bc861190a1748e76ff0b0798c0c492e7',
   )
+  // NumPy sum over [:, :, 45:48, 73:78] after dropping the two footer rows.
+  const map = reduceVirtualDetector(dataset, {
+    detectorAxes: ['kx', 'ky'],
+    scanAxes: ['scanX', 'scanY'],
+    x: 73,
+    y: 45,
+    width: 5,
+    height: 3,
+    reduction: 'sum',
+  })
+  let positions = 0
+  for await (const block of map.readPlane({ displayAxes: ['scanX', 'scanY'], fixedIndices: [] })) {
+    const values = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+    for (let y = 0; y < block.height; y++)
+      for (let x = 0; x < block.width; x++) {
+        assert.equal(values.getFloat64(y * block.stride + x * 8), 6.677958369255066)
+        positions++
+      }
+    block.release?.()
+  }
+  assert.equal(positions, 4)
   await doc.close?.()
-  console.log('ok', raw.name, 'four detector patterns with synthetic XML')
+  console.log('ok', raw.name, 'four detector patterns and virtual detector sums with synthetic XML')
 }
 
 {

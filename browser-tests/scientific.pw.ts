@@ -949,3 +949,160 @@ for (const [folder, reader, primary] of [
     }
   })
 }
+
+const previewRegion = async (page: Page, x: number, y: number, width: number, height: number) => {
+  for (const [id, value] of Object.entries({ x, y, width, height }))
+    await page.locator(`#crop-${id}`).fill(String(value))
+  await page.locator('#crop-preview').click()
+}
+
+test('previews a scalar crop with its own statistics and resets it on an axis change', async ({
+  page,
+}) => {
+  await openScientificFiles(page, 'coordinates.h5')
+  await page.locator('#scientific-crop summary').click()
+  const canvas = page.locator('#scientific-canvas')
+  const range = page.locator('#scientific-metric-range')
+  await previewRegion(page, 23, 2, 2, 1)
+  await expect(page.locator('#crop-status')).toContainText('fit inside')
+  await previewRegion(page, 3, 2, 2, 1)
+  await expect(range).toHaveText('51.0000–52.0000')
+  await expect(canvas).toHaveAttribute('width', '2')
+  await expect(page.locator('#scientific-selection')).toContainText('2 × 1 at (3, 2)')
+  const alpha = await canvas.evaluate((node) => {
+    if (!(node instanceof HTMLCanvasElement)) throw new Error('Expected a crop')
+    return node.getContext('2d')?.getImageData(1, 0, 1, 1).data[3]
+  })
+  expect(alpha).toBe(255)
+  await page.locator('#scientific-generic-fixed-axes input').fill('1')
+  await expect(range).toHaveText('435.000–436.000')
+  await previewRegion(page, 4, 2, 2, 1)
+  await expect(range).toHaveText('436.000–437.000')
+  await page.locator('#crop-reset').click()
+  await expect(range).toHaveText('384.000–767.000')
+  await expect(canvas).toHaveAttribute('width', '24')
+  await previewRegion(page, 4, 2, 2, 1)
+  await expect(canvas).toHaveAttribute('width', '2')
+  await page.locator('#scientific-generic-axis-x').selectOption('axis0')
+  await expect(canvas).toHaveAttribute('width', '3')
+})
+
+test('selects a slide resolution for display and native export, then reads a level-zero tile', async ({
+  page,
+}) => {
+  await openScientificFiles(page, 'areas.scn')
+  await page.locator('#scientific-crop summary').click()
+  const level = page.locator('#crop-level')
+  const canvas = page.locator('#scientific-canvas')
+  const pixels = () =>
+    canvas.evaluate((node) => {
+      if (!(node instanceof HTMLCanvasElement)) throw new Error('Expected a slide canvas')
+      return Array.from(node.getContext('2d')?.getImageData(0, 0, 2, 1).data ?? [])
+    })
+  await level.selectOption('1')
+  await expect(page.locator('#crop-width')).toHaveValue('10')
+  await page.locator('#crop-preview').click()
+  await expect(canvas).toHaveAttribute('width', '10')
+  expect(await pixels()).toEqual([51, 52, 53, 255, 54, 55, 56, 255])
+  await page.locator('#crop-prepare').click()
+  const download = page.waitForEvent('download')
+  await page.locator('#crop-sidecar').click()
+  const file = await download
+  expect(JSON.parse(await readFile(await file.path(), 'utf8'))).toMatchObject({
+    resolutionLevel: 1,
+    shape: [9, 10, 3],
+  })
+  await level.selectOption('0')
+  await expect(page.locator('#crop-links')).toBeHidden()
+  await previewRegion(page, 16, 16, 2, 1)
+  await expect(canvas).toHaveAttribute('width', '2')
+  expect(await pixels()).toEqual([161, 162, 163, 255, 164, 165, 166, 255])
+  await page.locator('#scientific-dataset').selectOption('region-1')
+  await expect(canvas).toHaveAttribute('width', '12')
+})
+
+for (const [name, original, expected] of [
+  ['scan.tif', 'stack.lsm', 'lsm'],
+  ['scan.mgh.gz', 'anatomy.mgz', 'mgh'],
+] as const) {
+  test(`keeps the instrument profile when opening ${original} as ${name}`, async ({ page }) => {
+    await page.goto('/scientific/')
+    await page.getByRole('tab', { name: 'All package readers' }).click()
+    await page.locator('#scientific-generic-files').setInputFiles({
+      name,
+      mimeType: 'application/octet-stream',
+      buffer: await readFile(`tests/fixtures/scientific-containers/${original}`),
+    })
+    await page.locator('#scientific-open-generic').click()
+    await expect(page.locator('#scientific-metric-physical')).toContainText(
+      `purejsimage/${expected}`,
+    )
+    await expect(page.locator('#scientific-status')).toHaveText(
+      'Rendered locally from native numeric samples.',
+    )
+  })
+}
+
+for (const [name, files, sum, mean, last] of [
+  [
+    'EMPAD',
+    ['scan.empad.xml', 'scan_x3_y2.raw'],
+    '259.500–1.00026e+6',
+    '129.750–500130',
+    '500000–516383',
+  ],
+  ['H5OINA', ['scan.h5oina'], '11.0000–111.000', '5.50000–55.5000', '50.0000–57.0000'],
+] as const) {
+  test(`forms a virtual detector map and inspects a scan position for ${name}`, async ({
+    page,
+  }) => {
+    await openScientificFiles(page, ...files)
+    const reads = page.locator('#scientific-io-count')
+    await expect(reads).toHaveAttribute('title', /^[1-9]\d* bytes returned/)
+    await page.locator('#scientific-crop summary').click()
+    await previewRegion(page, 1, 1, 2, 1)
+    const canvas = page.locator('#scientific-canvas')
+    await expect(canvas).toHaveAttribute('width', '2')
+    const range = page.locator('#scientific-metric-range')
+    await page.locator('#detector-sum').click()
+    await expect(range).toHaveText(sum)
+    await expect(page.locator('#scientific-selection')).toHaveText('Detector sum · 2 × 1 at (1, 1)')
+    await expect(page.locator('#scientific-crop')).toBeHidden()
+    await expect(canvas).toHaveAttribute('width', '3')
+    await expect(canvas).toHaveAttribute('height', '2')
+    await page.locator('#detector-back').click()
+    await page.locator('#detector-mean').click()
+    await expect(range).toHaveText(mean)
+    const bounds = await canvas.boundingBox()
+    if (!bounds) throw new Error('Missing scan map')
+    await canvas.click({ position: { x: (bounds.width * 5) / 6, y: (bounds.height * 3) / 4 } })
+    await expect(range).toHaveText(last)
+    await expect(page.locator('#scientific-generic-fixed-axes input[max="2"]')).toHaveValue('2')
+    await expect(page.locator('#scientific-generic-fixed-axes input[max="1"]')).toHaveValue('1')
+  })
+}
+
+test('keeps source coordinates for spectra and band maps in a cropped view', async ({ page }) => {
+  await openScientificFiles(page, 'raman.wdf')
+  await page.locator('#scientific-crop summary').click()
+  await previewRegion(page, 1, 1, 2, 1)
+  const canvas = page.locator('#scientific-canvas')
+  await expect(canvas).toHaveAttribute('width', '2')
+  const box = await canvas.boundingBox()
+  if (!box) throw new Error('Missing cropped image')
+  await canvas.click({ position: { x: box.width * 0.75, y: box.height * 0.5 } })
+  await expect(page.locator('#spectrum-legend-a')).toHaveText('A (2, 1) · 1 × 1')
+  const [header, ...values] = await readSpectrumCsv(page)
+  expect(header).toContain('(2, 1)')
+  expect(values).toEqual(['500,6', '525,16', '575,26', '610,36'])
+  await page.locator('#scientific-spectral-reduction').selectOption('sum')
+  await page.locator('#scientific-spectral-to').fill('575')
+  await page.locator('#scientific-spectral-from').fill('525')
+  await page.locator('#scientific-spectral-to').focus()
+  await expect(page.locator('#scientific-metric-range')).toHaveText('40.0000–42.0000')
+  await expect(page.locator('#spectrum-marker-a')).toBeVisible()
+  await page.locator('#scientific-spectral-reduction').selectOption('single')
+  await page.locator('#crop-reset').click()
+  await expect(page.locator('#spectrum-export')).toBeDisabled()
+  await expect(canvas).toHaveAttribute('width', '3')
+})

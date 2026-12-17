@@ -50,6 +50,7 @@ import {
   type ZarrStoreLimits,
 } from './zarr.ts'
 import { isZipBytes, openZarrZipStore } from '../../zarr/zip-store.ts'
+import { scientificResourceHints } from '../readers/shared.ts'
 
 export interface OmeZarrLimits extends ZarrStoreLimits {
   readonly maxMultiscales: number
@@ -1745,17 +1746,6 @@ class OmeZarrDataset implements ScientificDataset {
   }
 }
 
-const omeZarrZipNameHint = (name: string | undefined): boolean => {
-  const lower = name?.toLowerCase() ?? ''
-  return (
-    lower.endsWith('.ozx') ||
-    lower.endsWith('.ome.zarr') ||
-    lower.endsWith('.zarr.zip') ||
-    lower.endsWith('.ome.zarr.zip') ||
-    (lower.endsWith('.zarr') && !lower.endsWith('.zip'))
-  )
-}
-
 const openZipRoot = async (
   context: Readonly<ScientificOpenContext>,
   limits: Readonly<OmeZarrLimits>,
@@ -1858,12 +1848,13 @@ export const probeOmeZarr = async (
     ...(context.signal === undefined ? {} : { signal: context.signal }),
   })
   if (isZipBytes(bytes)) {
-    if (!omeZarrZipNameHint(context.primary.name)) {
-      return { confidence: 0, reason: 'ZIP bytes without an OME-Zarr name hint' }
+    const { leaf, mediaType } = scientificResourceHints(context.primary)
+    if (!/\.(?:ozx|zarr(?:\.zip)?)$/u.test(leaf) && mediaType !== 'application/vnd.ome.zarr') {
+      return { confidence: 0, reason: 'ZIP bytes without an OME-Zarr hint' }
     }
     return {
       confidence: 0.9,
-      reason: 'OME-Zarr ZIP name and local-file magic',
+      reason: 'OME-Zarr ZIP hint and local-file magic',
     }
   }
   const json = readZarrJsonBytes(bytes)

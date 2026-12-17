@@ -1,5 +1,6 @@
-import { createSpectrumPanel } from './scientific-spectra.ts'
+import { createSpectrumPanel, imagePoint } from './scientific-spectra.ts'
 import type {
+  ScientificCrop,
   ScientificDemoMode,
   ScientificDemoRenderSettings,
   ScientificOpenedMetadata,
@@ -33,6 +34,16 @@ export const startScientificExplorer = (): void => {
   const toUs = requiredElement('scientific-events-to', HTMLInputElement)
   const recording = requiredElement('scientific-events-recording', HTMLElement)
   const crop = requiredElement('scientific-crop', HTMLDetailsElement)
+  const cropLevel = requiredElement('crop-level', HTMLSelectElement)
+  const levelField = requiredElement('crop-level-field', HTMLLabelElement)
+  const previewActions = requiredElement('crop-preview-actions', HTMLElement)
+  const previewCrop = requiredElement('crop-preview', HTMLButtonElement)
+  const resetCrop = requiredElement('crop-reset', HTMLButtonElement)
+  let viewport: ScientificCrop | undefined
+  const detectorControls = requiredElement('detector-controls', HTMLElement)
+  const detectorActive = requiredElement('detector-active', HTMLElement)
+  let scanAxes: readonly [string, string] | undefined
+  let detectorMap: ScientificDemoRenderSettings['detectorMap']
   const cropX = requiredElement('crop-x', HTMLInputElement)
   const cropY = requiredElement('crop-y', HTMLInputElement)
   const cropWidth = requiredElement('crop-width', HTMLInputElement)
@@ -136,6 +147,8 @@ export const startScientificExplorer = (): void => {
   const metricRange = requiredElement('scientific-metric-range', HTMLElement)
   const metricBytesLabel = requiredElement('scientific-metric-bytes-label', HTMLElement)
   const metricBytes = requiredElement('scientific-metric-bytes', HTMLElement)
+  const io = requiredElement('scientific-io', HTMLElement)
+  const ioCount = requiredElement('scientific-io-count', HTMLElement)
   const metricTime = requiredElement('scientific-metric-time', HTMLElement)
   const downloadPng = requiredElement('scientific-download-png', HTMLButtonElement)
 
@@ -205,6 +218,11 @@ export const startScientificExplorer = (): void => {
         : 'none',
     sliceIndex: numeric(sliceIndex),
     genericDisplayAxes: [genericAxisX.value, genericAxisY.value],
+    ...(mode === 'generic' && detectorMap
+      ? { detectorMap }
+      : mode === 'generic' && viewport
+        ? { viewport }
+        : {}),
     ...(mode === 'generic' &&
     spectralAxis !== undefined &&
     (spectralReduction.value === 'sum' || spectralReduction.value === 'mean')
@@ -237,8 +255,27 @@ export const startScientificExplorer = (): void => {
     cropStatus.textContent = ''
   }
   crop.addEventListener('input', clearCrop)
-  prepareCrop.addEventListener('click', () => {
+  const cropRegion = (): ScientificCrop | undefined => {
     if (![cropX, cropY, cropWidth, cropHeight].every((input) => input.reportValidity())) return
+    const region = {
+      resolutionLevel: Number(cropLevel.value),
+      x: numeric(cropX),
+      y: numeric(cropY),
+      width: numeric(cropWidth),
+      height: numeric(cropHeight),
+    }
+    if (
+      region.x + region.width > Number(cropWidth.max) ||
+      region.y + region.height > Number(cropHeight.max)
+    ) {
+      cropStatus.textContent = 'The crop must fit inside the selected level.'
+      return
+    }
+    return region
+  }
+  prepareCrop.addEventListener('click', () => {
+    const region = cropRegion()
+    if (!region) return
     clearCrop()
     prepareCrop.disabled = true
     cropStatus.textContent = 'Reading the selected samples…'
@@ -246,12 +283,7 @@ export const startScientificExplorer = (): void => {
       type: 'export-crop',
       token: cropToken,
       settings: settings(),
-      region: {
-        x: numeric(cropX),
-        y: numeric(cropY),
-        width: numeric(cropWidth),
-        height: numeric(cropHeight),
-      },
+      region,
     })
   })
   requiredElement('scientific-events-apply', HTMLButtonElement).addEventListener('click', () => {
@@ -290,8 +322,10 @@ export const startScientificExplorer = (): void => {
     const current = settings()
     const map = current.spectralMap
     clearCrop()
-    crop.hidden = mode !== 'generic' || map !== undefined
-    spectra.update(map ? [map.from, map.to] : undefined)
+    crop.hidden = mode !== 'generic' || map !== undefined || !!current.detectorMap
+    detectorActive.hidden = !current.detectorMap
+    genericFixedAxes.hidden = !!current.detectorMap
+    spectra.update(map ? [map.from, map.to] : undefined, current.viewport)
     renderSequence += 1
     loading.hidden = false
     status.textContent = 'Rendering native samples in the worker…'
@@ -348,6 +382,8 @@ export const startScientificExplorer = (): void => {
   }
 
   const setMode = (next: ScientificDemoMode): void => {
+    detectorMap = undefined
+    io.hidden = true
     showAxes.hidden = true
     clearCrop()
     crop.hidden = events.hidden = true
@@ -508,16 +544,86 @@ export const startScientificExplorer = (): void => {
     )
   }
 
+  let cropLevels: { level: number; width: number; height: number }[] = []
+  const fitsPreview = (width: number, height: number) =>
+    width <= 16384 && height <= 16384 && width * height <= (openedMetadata?.previewPixelLimit ?? 0)
+  const updateCropBounds = () => {
+    const level = cropLevels[cropLevel.selectedIndex]
+    if (!level) return
+    const { width, height } = level
+    cropX.value = cropY.value = '0'
+    cropX.max = String(width - 1)
+    cropY.max = String(height - 1)
+    cropWidth.max = String(width)
+    cropHeight.max = String(height)
+    const bounded = !previewActions.hidden && !fitsPreview(width, height)
+    cropWidth.value = String(bounded ? Math.min(1024, width) : width)
+    cropHeight.value = String(bounded ? Math.min(1024, height) : height)
+  }
+  const resetViewport = () => {
+    const best = previewActions.hidden
+      ? 0
+      : cropLevels.findIndex(({ width, height }) => fitsPreview(width, height))
+    cropLevel.selectedIndex = Math.max(0, best)
+    updateCropBounds()
+    viewport = best === 0 ? undefined : cropRegion()
+  }
+  cropLevel.addEventListener('change', updateCropBounds)
+  previewCrop.addEventListener('click', () => {
+    const region = cropRegion()
+    if (!region) return
+    if (!fitsPreview(region.width, region.height)) {
+      cropStatus.textContent = `Choose a smaller crop. Previews allow up to ${openedMetadata?.previewPixelLimit.toLocaleString()} pixels and 16,384 per side.`
+      return
+    }
+    viewport = region
+    render()
+  })
+  resetCrop.addEventListener('click', () => {
+    resetViewport()
+    render()
+  })
+  for (const reduction of ['sum', 'mean'] as const) {
+    requiredElement(`detector-${reduction}`, HTMLButtonElement).addEventListener('click', () => {
+      const region = cropRegion()
+      if (!scanAxes || !region) return
+      const { x, y, width, height } = region
+      detectorMap = {
+        x,
+        y,
+        width,
+        height,
+        detectorAxes: [genericAxisX.value, genericAxisY.value],
+        scanAxes,
+        reduction,
+      }
+      render()
+    })
+  }
+  const showPattern = () => {
+    detectorMap = undefined
+    viewport = undefined
+    render()
+  }
+  requiredElement('detector-back', HTMLButtonElement).addEventListener('click', showPattern)
+  canvas.addEventListener('click', (event) => {
+    if (!detectorMap || !loading.hidden || status.dataset.error === 'true') return
+    const point = imagePoint(canvas, event, false)
+    if (!point) return
+    const [x, y] = detectorMap.scanAxes
+    const column = genericFixedInputs.get(x)
+    const row = genericFixedInputs.get(y)
+    if (!column || !row) return
+    column.value = String(point[0])
+    row.value = String(point[1])
+    showPattern()
+  })
+
   const rebuildGenericFixedAxes = (metadata: ScientificOpenedMetadata): void => {
     const x = metadata.axes.find(({ id }) => id === genericAxisX.value)
     const y = metadata.axes.find(({ id }) => id === genericAxisY.value)
     if (x && y) {
       metricDimensions.textContent = `${x.length} × ${y.length}`
-      cropX.value = cropY.value = '0'
-      cropX.max = String(x.length - 1)
-      cropY.max = String(y.length - 1)
-      cropWidth.value = cropWidth.max = String(x.length)
-      cropHeight.value = cropHeight.max = String(y.length)
     }
     genericFixedInputs.clear()
     const controls = metadata.axes
@@ -540,10 +646,47 @@ export const startScientificExplorer = (): void => {
         return label
       })
     genericFixedAxes.replaceChildren(...controls)
+    detectorMap = undefined
+    scanAxes = undefined
+    if (
+      x?.id === 'kx' &&
+      y?.id === 'ky' &&
+      genericFixedInputs.has('scanX') &&
+      genericFixedInputs.has('scanY')
+    )
+      scanAxes = ['scanX', 'scanY']
+    if (metadata.readerId === 'purejsimage/h5oina' && x?.id === 'patternX' && y?.id === 'patternY')
+      scanAxes = ['x', 'y']
+    detectorControls.hidden = !scanAxes
     const spectral = metadata.axes.find(
       (axis) => axis.spectralWindow && genericFixedInputs.has(axis.id),
     )
     spectralAxis = spectral?.id
+    // A pyramid level must preserve the indices of every fixed axis in this view.
+    previewActions.hidden = !metadata.previewPixelLimit
+    cropLevels = []
+    for (const { level, axisLengths } of metadata.levels) {
+      const width = axisLengths.find((item) => item.axisId === x?.id)?.length
+      const height = axisLengths.find((item) => item.axisId === y?.id)?.length
+      if (!width || !height) continue
+      if (
+        axisLengths.some(
+          ({ axisId, length }) =>
+            genericFixedInputs.has(axisId) &&
+            metadata.axes.find((axis) => axis.id === axisId)?.length !== length,
+        )
+      )
+        continue
+      cropLevels.push({ level, width, height })
+    }
+    cropLevel.replaceChildren(
+      ...cropLevels.map(
+        ({ level, width, height }) =>
+          new Option(`Level ${level} · ${width} × ${height}`, String(level)),
+      ),
+    )
+    levelField.hidden = cropLevels.length < 2
+    resetViewport()
     spectra.enable(spectral !== undefined)
     spectralReduction.value = 'single'
     spectralMap.hidden = !spectral
@@ -608,6 +751,8 @@ export const startScientificExplorer = (): void => {
         ? 'Not measured'
         : `${formatNumber(metadata.dataMin)} – ${formatNumber(metadata.dataMax)}`
     metricBytes.textContent = formatBytes(metadata.sourceBytes)
+    metricBytesLabel.textContent = 'Source size'
+    io.hidden = true
     rangeMin.value = String(metadata.dataMin ?? 0)
     rangeMax.value = String(metadata.dataMax ?? 1)
     if (metadata.mode === 'surface') {
@@ -767,10 +912,15 @@ export const startScientificExplorer = (): void => {
     downloadPng.disabled = false
     status.textContent = 'Rendered locally from native numeric samples.'
     metricRange.textContent = response.rangeLabel
+    if (mode === 'generic') metricDimensions.textContent = `${response.width} × ${response.height}`
     if (response.nativeRangeLabel !== undefined)
       metricNativeRange.textContent = response.nativeRangeLabel
-    metricBytesLabel.textContent = response.sourceBytesLabel
-    metricBytes.textContent = formatBytes(response.sourceBytesRead)
+    io.hidden = !response.fileReads
+    if (response.fileReads) {
+      const { bytes, count } = response.fileReads
+      ioCount.textContent = `${formatBytes(bytes)} · ${count.toLocaleString()} reads`
+      ioCount.title = `${bytes} bytes returned by selected files since opening, including repeated reads.`
+    }
     metricTime.textContent = `${response.renderMilliseconds.toFixed(1)} ms`
     selection.hidden = response.selectionLabel === undefined
     selection.textContent = response.selectionLabel ?? ''

@@ -1,8 +1,13 @@
 import type { RegionSpectrum } from '../../../src/scientific/index.ts'
-import type { SpectrumRegion, ScientificWorkerResponse } from './scientific-types.ts'
+import type {
+  ScientificCrop,
+  SpectrumRegion,
+  ScientificWorkerResponse,
+} from './scientific-types.ts'
 
 interface Trace {
   readonly region: SpectrumRegion
+  readonly level: number
   readonly spectrum: RegionSpectrum
 }
 
@@ -12,7 +17,8 @@ type Point = readonly [number, number]
 
 const short = (value: number) =>
   Number.isFinite(value) ? String(Number(value.toPrecision(6))) : 'missing'
-const describe = ({ x, y, width, height }: SpectrumRegion) => `(${x}, ${y}) · ${width} × ${height}`
+const describe = ({ x, y, width, height }: SpectrumRegion, level: number) =>
+  `${level ? `level ${level} · ` : ''}(${x}, ${y}) · ${width} × ${height}`
 const between = (start: Point, end: Point): SpectrumRegion => ({
   x: Math.min(start[0], end[0]),
   y: Math.min(start[1], end[1]),
@@ -20,6 +26,29 @@ const between = (start: Point, end: Point): SpectrumRegion => ({
   height: Math.abs(end[1] - start[1]) + 1,
 })
 const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n))
+
+// The image has object-fit: contain. Ignore letterboxing on both axes.
+const imageBox = (image: HTMLCanvasElement) => {
+  const box = image.getBoundingClientRect()
+  const scale = Math.min(box.width / image.width, box.height / image.height)
+  return {
+    scale,
+    x: box.x + (box.width - scale * image.width) / 2,
+    y: box.y + (box.height - scale * image.height) / 2,
+  }
+}
+export const imagePoint = (
+  image: HTMLCanvasElement,
+  event: MouseEvent,
+  clip: boolean,
+): Point | undefined => {
+  const box = imageBox(image)
+  if (!box.scale) return
+  const x = Math.floor((event.clientX - box.x) / box.scale),
+    y = Math.floor((event.clientY - box.y) / box.scale)
+  if (!clip && (x < 0 || y < 0 || x >= image.width || y >= image.height)) return
+  return [clamp(x, image.width - 1), clamp(y, image.height - 1)]
+}
 
 const download = (traces: readonly (Trace | undefined)[]) => {
   const first = traces[0] ?? traces[1]
@@ -31,7 +60,7 @@ const download = (traces: readonly (Trace | undefined)[]) => {
     if (trace)
       fields.push(
         quote(
-          `${index ? 'B' : 'A'} mean${valueUnit ? ` (${valueUnit})` : ''} ${describe(trace.region)}`,
+          `${index ? 'B' : 'A'} mean${valueUnit ? ` (${valueUnit})` : ''} ${describe(trace.region, trace.level)}`,
         ),
       )
   }
@@ -89,6 +118,7 @@ export function createSpectrumPanel(
   let start: Point | undefined
   let windowStart: number | undefined
   let selected: Interval | undefined
+  let viewport: ScientificCrop | undefined
   let domain: Interval = [0, 1]
   const left = 68,
     right = 18
@@ -98,33 +128,20 @@ export function createSpectrumPanel(
     for (const [i, button] of buttons.entries())
       button.setAttribute('aria-pressed', String(i === slot))
   }
-  // The image has object-fit: contain. Ignore letterboxing on both axes.
-  const imageBox = () => {
-    const box = image.getBoundingClientRect()
-    const scale = Math.min(box.width / image.width, box.height / image.height)
-    return {
-      scale,
-      x: box.x + (box.width - scale * image.width) / 2,
-      y: box.y + (box.height - scale * image.height) / 2,
-    }
-  }
   const point = (event: PointerEvent, clip: boolean): Point | undefined => {
-    const box = imageBox()
-    if (!box.scale) return
-    const x = Math.floor((event.clientX - box.x) / box.scale),
-      y = Math.floor((event.clientY - box.y) / box.scale)
-    if (!clip && (x < 0 || y < 0 || x >= image.width || y >= image.height)) return
-    return [clamp(x, image.width - 1), clamp(y, image.height - 1)]
+    const pixel = imagePoint(image, event, clip)
+    if (!pixel || !viewport) return pixel
+    return [pixel[0] + viewport.x, pixel[1] + viewport.y]
   }
   const mark = (index: Slot, region?: SpectrumRegion) => {
     const marker = markers[index]
     marker.hidden = !region || panel.hidden
     if (!region || panel.hidden) return
-    const box = imageBox()
+    const box = imageBox(image)
     const stage = image.parentElement?.getBoundingClientRect()
     if (!stage) return
-    marker.style.left = `${box.x - stage.x + region.x * box.scale}px`
-    marker.style.top = `${box.y - stage.y + region.y * box.scale}px`
+    marker.style.left = `${box.x - stage.x + (region.x - (viewport?.x ?? 0)) * box.scale}px`
+    marker.style.top = `${box.y - stage.y + (region.y - (viewport?.y ?? 0)) * box.scale}px`
     marker.style.width = `${region.width * box.scale}px`
     marker.style.height = `${region.height * box.scale}px`
   }
@@ -269,8 +286,9 @@ export function createSpectrumPanel(
       return
     }
     const { spectrum } = response
-    traces[index] = { region, spectrum }
-    legends[index].textContent = `${index ? 'B' : 'A'} ${describe(region)}`
+    const level = viewport?.resolutionLevel ?? 0
+    traces[index] = { region, spectrum, level }
+    legends[index].textContent = `${index ? 'B' : 'A'} ${describe(region, level)}`
     legends[index].hidden = false
     status.textContent = spectrum.values.some(Number.isFinite)
       ? ''
@@ -352,8 +370,10 @@ export function createSpectrumPanel(
   element('spectrum-form').addEventListener('submit', (event) => {
     event.preventDefault()
     const [x = 0, y = 0, width = 1, height = 1] = inputs.map((input) => input.valueAsNumber)
-    if (x + width > image.width || y + height > image.height) {
-      status.textContent = 'The rectangle must fit inside the image.'
+    const left = viewport?.x ?? 0,
+      top = viewport?.y ?? 0
+    if (x < left || y < top || x + width > left + image.width || y + height > top + image.height) {
+      status.textContent = 'The rectangle must fit inside the current view.'
       return
     }
     read({ x, y, width, height })
@@ -378,7 +398,14 @@ export function createSpectrumPanel(
       selected = undefined
       clear()
     },
-    update(interval?: Interval) {
+    update(interval?: Interval, next?: ScientificCrop) {
+      if (viewport !== next) {
+        viewport = next
+        clear()
+        for (const [index, input] of inputs.entries()) {
+          input.value = String(index === 0 ? (next?.x ?? 0) : index === 1 ? (next?.y ?? 0) : 1)
+        }
+      }
       stop()
       selected = interval
       draw()

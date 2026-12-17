@@ -11,6 +11,7 @@ import {
   projectScientificVolume,
   readRegionSpectrum,
   reduceSpectralRange,
+  reduceVirtualDetector,
   renderScientificPlane,
   sliceScientificVolume,
   supportsScientificPlaneRead,
@@ -26,7 +27,7 @@ import {
 } from '../../../src/scientific/index.ts'
 import { loadCandidateScientificBrowserReaders } from '../../../src/scientific/browser.ts'
 import { isSignalAxis } from '../../../src/scientific/spectral.ts'
-import { BlobSource, BufferedSource, MemorySource } from '../../../src/source.ts'
+import { BlobSource, BufferedSource, type ImageSource, MemorySource } from '../../../src/source.ts'
 import { Uint8ArraySink } from '../../../src/sink.ts'
 import type {
   ScientificDemoMode,
@@ -46,6 +47,11 @@ let dataset: ScientificDataset | undefined
 let document: ScientificDocument | undefined
 let documentName = ''
 let sourceBytes = 0
+interface FileReads {
+  bytes: number
+  count: number
+}
+let fileReads: FileReads | undefined
 let genericDocument = false
 let cameraDataset: string | undefined
 let latestSequence = 0
@@ -335,6 +341,16 @@ const openedMetadata = (
       ),
     ),
     displayAxisPairs: Object.freeze(displayAxisPairs),
+    levels: active.descriptor.levels.map(({ level, axisLengths }) => ({ level, axisLengths })),
+    previewPixelLimit:
+      !active.descriptor.capabilities.regionReads ||
+      openedDocument.reader.id === 'purejsimage/odim-h5' ||
+      openedDocument.reader.id === 'purejsimage/nexrad-level2' ||
+      enviFileType === 'ENVI Classification'
+        ? 0
+        : openedDocument.reader.id === 'purejsimage/mirax'
+          ? 4_194_304
+          : 16_777_216,
     sliceAxes,
     ...(openedDocument.reader.id !== 'purejsimage/gsf' || channels?.entries?.[0]?.name === undefined
       ? {}
@@ -389,8 +405,9 @@ const openDocument = async (
   primary: ScientificResource,
   readerId?: string,
   companions?: readonly ScientificResource[],
-  generic = false,
+  reads?: FileReads,
 ): Promise<void> => {
+  const generic = reads !== undefined
   const byName = new Map(companions?.map((resource) => [resource.name, resource]))
   const companionResolver =
     companions === undefined
@@ -455,6 +472,7 @@ const openDocument = async (
   }
   document = openedDocument
   documentName = name
+  fileReads = reads
   genericDocument = generic
   beginDataset(opened, bytes, metadata.datasetId)
   post({ type: 'opened', metadata })
@@ -469,11 +487,23 @@ const openGenericFiles = async (
   const primaryFile = files[primaryIndex]
   if (primaryFile === undefined) throw new Error('Choose a primary scientific file')
   const names = new Set<string>()
+  const reads = { bytes: 0, count: 0 }
   const resources = files.map((file, index) => {
     const path = normalizeScientificRelativeName(paths?.[index] ?? file.name)
     if (names.has(path)) throw new Error(`Companion file name is ambiguous: ${path}`)
     names.add(path)
-    return inputResource(`file-${index}`, path, file)
+    const resource = inputResource(`file-${index}`, path, file)
+    // Count completed File reads below the probe buffer, including companions.
+    const source: ImageSource = {
+      size: file.size,
+      async read(offset, length, options) {
+        const bytes = await resource.source.read(offset, length, options)
+        reads.bytes += bytes.byteLength
+        reads.count++
+        return bytes
+      },
+    }
+    return { ...resource, source }
   })
   post({ type: 'opening', message: 'Loading likely reader chunks and probing bounded metadata…' })
   const primary = resources[primaryIndex]
@@ -484,7 +514,7 @@ const openGenericFiles = async (
     primary,
     readerId,
     resources,
-    true,
+    reads,
   )
 }
 
@@ -586,9 +616,15 @@ const measuredRange = async (
   if (cached) return cached
   const measured = await measureScientificPlane(active, {
     signal,
-    plane: { displayAxes, fixedIndices: fixedIndices(active, displayAxes, selectedIndices) },
+    ...settings.viewport,
+    plane: {
+      displayAxes,
+      fixedIndices: fixedIndices(active, displayAxes, selectedIndices),
+      resolutionLevel: settings.viewport?.resolutionLevel ?? 0,
+    },
     range,
   })
+  if (rangeCache.size >= 128) rangeCache.clear()
   rangeCache.set(key, measured)
   return measured
 }
@@ -597,6 +633,8 @@ const rgbaPixels = async (
   width: number,
   height: number,
   blocks: AsyncIterable<PixelBlock>,
+  originX = 0,
+  originY = 0,
 ): Promise<Uint8ClampedArray<ArrayBuffer>> => {
   const output = new Uint8ClampedArray(width * height * 4)
   for await (const block of blocks) {
@@ -606,7 +644,7 @@ const rgbaPixels = async (
       for (let row = 0; row < block.height; row += 1) {
         for (let x = 0; x < block.width; x += 1) {
           const source = row * block.stride + x * 3
-          const target = ((block.y + row) * width + block.x + x) * 4
+          const target = ((block.y - originY + row) * width + block.x - originX + x) * 4
           output[target] = block.data[source] ?? 0
           output[target + 1] = block.data[source + 1] ?? 0
           output[target + 2] = block.data[source + 2] ?? 0
@@ -642,9 +680,11 @@ const renderChannel = async (
     viewKey,
   )
   const image = await renderScientificPlane(active, {
+    ...settings.viewport,
     plane: {
       signal,
       displayAxes,
+      resolutionLevel: settings.viewport?.resolutionLevel ?? 0,
       fixedIndices: fixedIndices(active, displayAxes, selectedIndices),
     },
     range: { mode: 'explicit', min: measurement.range.min, max: measurement.range.max },
@@ -659,11 +699,20 @@ const renderChannel = async (
           }
         : false,
   })
-  return { pixels: await rgbaPixels(image.width, image.height, image.pixels), measurement }
+  return {
+    pixels: await rgbaPixels(image.width, image.height, image.pixels, image.x, image.y),
+    measurement,
+  }
 }
 
 // A sparse slide can distinguish an acquired black pixel from a missing tile.
-const copyRgba = async (width: number, height: number, blocks: AsyncIterable<RasterBlock>) => {
+const copyRgba = async (
+  width: number,
+  height: number,
+  blocks: AsyncIterable<RasterBlock>,
+  originX = 0,
+  originY = 0,
+) => {
   const pixels = new Uint8ClampedArray(width * height * 4)
   for await (const block of blocks) {
     try {
@@ -673,7 +722,7 @@ const copyRgba = async (width: number, height: number, blocks: AsyncIterable<Ras
         const offset = y * block.stride
         pixels.set(
           block.data.subarray(offset, offset + block.width * 4),
-          ((block.y + y) * width + block.x) * 4,
+          ((block.y - originY + y) * width + block.x - originX) * 4,
         )
       }
     } finally {
@@ -735,7 +784,7 @@ const render = async (
   let displayed = active
   let displayAxes: readonly [string, string] = [x.id, y.id]
   let viewKey = ''
-  let spectralLabel: string | undefined
+  let mapLabel: string | undefined
   let genericIndices: Readonly<Record<string, number>> = {}
   if (genericDocument) {
     displayAxes = settings.genericDisplayAxes
@@ -748,13 +797,24 @@ const render = async (
         .filter(({ axisId }) => axisId !== map?.spectralAxis)
         .map(({ axisId, index }) => [axisId, index]),
     )
-    if (map) {
+    const detector = settings.detectorMap
+    if (detector) {
+      displayed = reduceVirtualDetector(active, detector)
+      displayAxes = detector.scanAxes
+      genericIndices = {}
+      const positions = displayed.descriptor.axes.reduce((size, axis) => size * axis.length, 1)
+      if (positions > 65_536 || positions * detector.width * detector.height > 33_554_432)
+        throw new Error(
+          'A detector preview allows 65,536 scan positions and 33,554,432 input samples. Use a smaller detector crop or read a scan region with reduceVirtualDetector.',
+        )
+      mapLabel = `Detector ${detector.reduction} · ${detector.width} × ${detector.height} at (${detector.x}, ${detector.y})`
+    } else if (map) {
       const reduced = reduceSpectralRange(active, map)
       const unit = axis(active, map.spectralAxis)?.unit
-      spectralLabel = `${map.reduction === 'sum' ? 'Sum' : 'Mean'} of ${reduced.sourceIndices.length} channels · ${map.from}–${map.to}${unit ? ` ${unit}` : ''}`
+      mapLabel = `${map.reduction === 'sum' ? 'Sum' : 'Mean'} of ${reduced.sourceIndices.length} channels · ${map.from}–${map.to}${unit ? ` ${unit}` : ''}`
       displayed = reduced
     }
-    viewKey = JSON.stringify([displayAxes, map])
+    viewKey = JSON.stringify([displayAxes, map, detector, settings.viewport])
   } else if (depth !== undefined) {
     if (settings.projection === 'none') {
       const requestedSliceAxes =
@@ -791,8 +851,9 @@ const render = async (
   if (displayX === undefined || displayY === undefined) {
     throw new Error('Displayed dataset omitted a selected axis')
   }
-  let displayWidth = displayX.length
-  let displayHeight = displayY.length
+  const { viewport } = settings
+  let displayWidth = viewport?.width ?? displayX.length
+  let displayHeight = viewport?.height ?? displayY.length
   const channelId = channelAxis(displayed)?.id
   let pixels: Uint8ClampedArray<ArrayBuffer>
   let rangeLabel: string
@@ -812,25 +873,24 @@ const render = async (
   const { components, sampleType } = displayed.descriptor
   if (
     genericDocument &&
+    metadataString(envi, 'fileType') !== 'ENVI Classification' &&
+    (displayWidth > 16384 || displayHeight > 16384 || displayWidth * displayHeight > 16_777_216)
+  )
+    throw new Error(
+      'Preview exceeds the canvas limit. Choose a smaller crop or a lower resolution.',
+    )
+  if (
+    genericDocument &&
     components[0]?.kind === 'red' &&
     components[1]?.kind === 'green' &&
     components[2]?.kind === 'blue' &&
     (sampleType === 'uint8' || sampleType === 'uint16')
   ) {
-    // Pick a bounded preview before decoding a whole-slide JPEG.
-    const preview = displayed.descriptor.levels.find(({ axisLengths }) => {
-      const width = axisLengths.find(({ axisId }) => axisId === displayX.id)?.length
-      const height = axisLengths.find(({ axisId }) => axisId === displayY.id)?.length
-      return width !== undefined && height !== undefined && width * height <= 16_777_216
-    })
-    if (!preview) throw new Error('No RGB preview level fits within 16 megapixels')
-    displayWidth = preview.axisLengths.find(({ axisId }) => axisId === displayX.id)?.length ?? 0
-    displayHeight = preview.axisLengths.find(({ axisId }) => axisId === displayY.id)?.length ?? 0
     const blocks = displayed.readPlane({
+      ...viewport,
       signal,
       displayAxes,
       fixedIndices: fixedIndices(displayed, displayAxes, genericIndices),
-      resolutionLevel: preview.level,
     })
     const range = { black: 0, white: sampleType === 'uint16' ? 65535 : 255 }
     pixels =
@@ -839,7 +899,7 @@ const render = async (
       components.length === 4 &&
       (openedDocument.reader.id === 'purejsimage/philips-tiff' ||
         openedDocument.reader.id === 'purejsimage/mirax')
-        ? await copyRgba(displayWidth, displayHeight, blocks)
+        ? await copyRgba(displayWidth, displayHeight, blocks, viewport?.x, viewport?.y)
         : await rgbaPixels(
             displayWidth,
             displayHeight,
@@ -847,9 +907,11 @@ const render = async (
               channels: [0, 1, 2],
               ranges: [range, range, range],
             }),
+            viewport?.x,
+            viewport?.y,
           )
     rangeLabel = `RGB 0–${range.white}`
-    selectionLabel = `RGB · level ${preview.level}`
+    selectionLabel = viewport ? 'RGB' : 'RGB · level 0'
   } else if (
     openedDocument.reader.id === 'purejsimage/envi' &&
     metadataString(envi, 'fileType') === 'ENVI Classification'
@@ -923,7 +985,7 @@ const render = async (
       const labels = Object.entries(genericIndices).map(
         ([axisId, index]) => `${axis(active, axisId)?.name ?? axisId} index ${index}`,
       )
-      if (spectralLabel) labels.unshift(spectralLabel)
+      if (mapLabel) labels.unshift(mapLabel)
       selectionLabel = labels.join(' · ') || undefined
     } else if (openedDocument.reader.id === 'purejsimage/envi') {
       const spectral = channels?.entries?.[channel]?.spectral
@@ -945,6 +1007,15 @@ const render = async (
     const sweep = radar.project(pixels)
     post({ type: 'comparison', sequence, ...sweep }, [sweep.pixels.buffer])
   } else if (polar) post({ type: 'hide-comparison', sequence })
+  if (viewport) {
+    const { resolutionLevel, x, y, width, height } = viewport
+    selectionLabel = [
+      selectionLabel,
+      `Level ${resolutionLevel} · ${width} × ${height} at (${x}, ${y})`,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
   latestDisplay = {
     width: displayWidth,
     height: displayHeight,
@@ -958,8 +1029,7 @@ const render = async (
       height: displayHeight,
       pixels,
       renderMilliseconds: performance.now() - started,
-      sourceBytesRead: sourceBytes,
-      sourceBytesLabel: 'Source size',
+      ...(fileReads ? { fileReads } : {}),
       rangeLabel,
       ...(selectionLabel === undefined ? {} : { selectionLabel }),
       ...(nativeRangeLabel === undefined ? {} : { nativeRangeLabel }),
@@ -1014,6 +1084,7 @@ const regionSpectrum = async (
     )
   const spectrum = await readRegionSpectrum(active, {
     ...region,
+    resolutionLevel: settings.viewport?.resolutionLevel ?? 0,
     signal,
     spectralAxis,
     reduction: 'mean',
@@ -1035,7 +1106,7 @@ scope.onmessage = (event): void => {
     const controller = new AbortController()
     currentCrop = controller
     const { token, region, settings } = request
-    if (!dataset || !genericDocument || settings.spectralMap) {
+    if (!dataset || !genericDocument || settings.spectralMap || settings.detectorMap) {
       post({ type: 'crop-error', token, message: 'Select a single native plane first.' })
       return
     }

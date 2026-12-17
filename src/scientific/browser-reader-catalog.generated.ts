@@ -25,6 +25,8 @@ export const generatedScientificSignatures: readonly [number, number[], string[]
   [0,[77,65,84,76,65,66,32,53,46,48,32,77,65,84,45,102,105,108,101],["purejsimage/mat5"]],
   [0,[80,81,84,84,84,82,0,0],["purejsimage/ptu"]],
   [0,[0,0,0,1],["purejsimage/mgh"]],
+  [0,[73,73,151,1],["purejsimage/tia-ser"]],
+  [0,[74,75,0,2,0,0,0,0],["purejsimage/tia-emi"]],
   [1992,[0,0,64,64],["purejsimage/spe"]],
   [0,[71,114,105,100,32,100,105,109,61],["purejsimage/nanonis-3ds"]],
   [42,[42,73,68,69,78,84,73,70,73,67,65,84,73,79,78],["purejsimage/sdt"]],

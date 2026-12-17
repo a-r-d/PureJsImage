@@ -10,7 +10,7 @@ import { createZipObjectStore, isZipBytes } from '../../zarr/zip-store.ts'
 import { hyperSpyDescriptor } from '../formats/hyperspy.ts'
 import { createZarrRasterDataset } from '../formats/zarr-raster.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
-import { arrayDocument } from './shared.ts'
+import { arrayDocument, scientificResourceHints } from './shared.ts'
 
 export const zspyReaderDescriptor = Object.freeze({
   id: 'purejsimage/zspy',
@@ -142,10 +142,8 @@ export const createZspyReader = (options: Readonly<ZspyReaderOptions> = {}): Sci
             : 0,
         }
       }
-      if (
-        !name?.toLowerCase().match(/\.zspy(?:\.zip)?$/) &&
-        primary.mediaType !== 'application/x-zspy'
-      )
+      const { leaf, mediaType } = scientificResourceHints(primary)
+      if (!/\.zspy(?:\.zip)?$/u.test(leaf) && mediaType !== 'application/x-zspy')
         return { confidence: 0 }
       return { confidence: isZipBytes(await primary.source.read(0, 4, context)) ? 0.95 : 0 }
     },

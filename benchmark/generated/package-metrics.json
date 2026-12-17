@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.25.0",
-    "unpackedPackageBytes": 13679085,
+    "unpackedPackageBytes": 13688150,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1314,13 +1314,13 @@
         "packageExports": ["purejsimage/scientific"],
         "sourceEntries": ["./src/index.ts", "./src/scientific/index.ts"]
       },
-      "gzipBytes": 81380,
+      "gzipBytes": 82477,
       "id": "scientific",
       "implementation": "package-core",
-      "minifiedJsBytes": 250238,
+      "minifiedJsBytes": 253561,
       "name": "Core + scientific platform",
       "recordedBaselineMinifiedBytes": 143546,
-      "brotliBytes": 69381
+      "brotliBytes": 70378
     },
     {
       "category": "purejsimage-entry",
@@ -1749,13 +1749,13 @@
         "packageExports": ["purejsimage/scientific/readers/ome-zarr"],
         "sourceEntries": ["./src/scientific/readers/ome-zarr.ts"]
       },
-      "gzipBytes": 43018,
+      "gzipBytes": 43041,
       "id": "scientific-reader-ome-zarr",
       "implementation": "package-core",
-      "minifiedJsBytes": 142041,
+      "minifiedJsBytes": 141943,
       "name": "Scientific reader: OME-Zarr",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 37419
+      "brotliBytes": 37456
     },
     {
       "category": "purejsimage-entry",
@@ -2079,13 +2079,13 @@
         "packageExports": ["purejsimage/scientific/readers/bdv"],
         "sourceEntries": ["./src/scientific/readers/bdv.ts"]
       },
-      "gzipBytes": 50170,
+      "gzipBytes": 50318,
       "id": "scientific-reader-bdv",
       "implementation": "package-core",
-      "minifiedJsBytes": 181529,
+      "minifiedJsBytes": 181795,
       "name": "Scientific reader: BigDataViewer HDF5",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 42741
+      "brotliBytes": 42780
     },
     {
       "category": "purejsimage-entry",
@@ -2124,13 +2124,13 @@
         "packageExports": ["purejsimage/scientific/readers/zspy"],
         "sourceEntries": ["./src/scientific/readers/zspy.ts"]
       },
-      "gzipBytes": 31888,
+      "gzipBytes": 32024,
       "id": "scientific-reader-zspy",
       "implementation": "package-core",
-      "minifiedJsBytes": 101063,
+      "minifiedJsBytes": 101360,
       "name": "Scientific reader: HyperSpy ZSpy",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 27909
+      "brotliBytes": 28057
     },
     {
       "category": "purejsimage-entry",
@@ -3039,13 +3039,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 563820,
+      "gzipBytes": 563825,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1803883,
+      "minifiedJsBytes": 1803761,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 445130
+      "brotliBytes": 445088
     },
     {
       "category": "purejsimage-entry",

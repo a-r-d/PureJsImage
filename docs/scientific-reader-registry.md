@@ -241,8 +241,22 @@ to 65,536 centers and 4,194,304 input samples. Pass an abort signal to cancel.
 
 ### Export a native array
 
-Use **All package readers** and select a single plane. Expand **Export a numeric
-crop**, enter a zero-based rectangle and choose **Prepare crop**. Save the NPY
+Use **All package readers** and select a single plane. Expand **Preview or export
+a numeric crop**, choose a resolution if available and enter a zero-based
+rectangle at that level. **Preview crop** shows the rectangle and measures
+its display range. **Reset view** restores the initial preview. When you click
+a cropped spectrum image, the plot and CSV give the original coordinates
+within that level.
+
+For large images the explorer chooses the first resolution that fits within
+16,777,216 pixels and 16,384 pixels per side, or a corner crop up to 1024 × 1024
+when no level fits. MIRAX allows 4,194,304 pixels per crop. These previews
+require a reader with region reads. Radar projections and ENVI classifications
+use their own views. **File reads through this view** counts bytes returned
+by the selected files from opening through the displayed render, including
+companions and repeated reads. The source size is the total size of the files.
+
+Choose **Prepare crop** to export the rectangle in the fields. Save the NPY
 and JSON together. Python can read the array with `numpy.load("crop.npy")`.
 
 ```ts
@@ -267,6 +281,37 @@ available content hashes. Check identifiers and calibration notes before sharing
 The export omits vendor metadata, spatial transforms and display settings. Keep
 the original files for measurements that depend on those details. The sidecar
 allows 65,536 explicit coordinates per axis and 4,194,304 characters in total.
+
+### Form a virtual detector image
+
+Open an EMPAD scan or an Oxford H5OINA pattern dataset. Enter the detector
+rectangle under **Preview or export a numeric crop**. Choose **Map detector
+sum** or **Map detector mean** to reduce that rectangle at every scan position.
+Click a position on the map to see its original diffraction pattern. The
+explorer allows 65,536 scan positions and 33,554,432 input samples per map.
+
+```ts
+import { reduceVirtualDetector } from 'purejsimage/scientific'
+
+const map = reduceVirtualDetector(diffraction, {
+  detectorAxes: ['kx', 'ky'],
+  scanAxes: ['scanX', 'scanY'],
+  x: 73, y: 45, width: 5, height: 3,
+  reduction: 'sum',
+})
+const rows = map.readPlane({
+  displayAxes: ['scanX', 'scanY'],
+  fixedIndices: [],
+  x: 0, y: 0, width: 2, height: 2,
+})
+```
+
+For H5OINA use `['patternX', 'patternY']` and `['x', 'y']`. The map reads one
+detector rectangle per requested scan position and keeps the scan coordinates.
+The float64 sum or mean excludes non-finite and declared missing samples.
+An empty result is NaN. This is a reduction over detector pixels with equal
+weights. It does not apply background correction. The coverage check needs
+one byte per selected detector pixel, up to 16,777,216 pixels.
 
 ### Local stores and event recordings
 
@@ -360,6 +405,8 @@ reader may decode larger blocks to answer a request. See the
 
 These examples follow the
 [scientific imaging roadmap](purejsimage-scientific-roadmap.md). The
+[progress report](scientific-roadmap-progress.md) links checks for all 60
+targets and describes the remaining DE5 gap. The
 [fixture notes](../tests/fixtures/scientific-containers/README.md#scientific-roadmap-checks)
 give public input files and independent reference values.
 

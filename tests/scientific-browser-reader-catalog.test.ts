@@ -61,6 +61,10 @@ describe('generated browser scientific reader catalog', () => {
       ['anatomy.mgz', 'scan.gz', 'application/gzip', 'mgh'],
       ['scan.h5oina', 'SCAN.H5OINA?token=1', 'application/x-hdf5', 'h5oina'],
       ['coordinates.h5', 'scan', 'application/x-hdf5', 'hdf5'],
+      ['volume.bdv.h5', 'scan.BDV.H5?token=1', 'application/octet-stream', 'bdv'],
+      ['spectra.zspy', 'scan.ZSPY.ZIP#result', 'application/zip', 'zspy'],
+      ['image06.ozx', 'image.ome.zarr.zip?x=1', 'application/zip', 'ome-zarr'],
+      ['image06.ozx', 'image', 'application/vnd.ome.zarr; version=0.6', 'ome-zarr'],
       ['slide.ndpi', 'scan', 'IMAGE/X-NDPI; version=1', 'ndpi'],
       ['field.cube', 'scan', 'Chemical/X-Gaussian-Cube; charset=utf-8', 'gaussian-cube'],
       ['field.cube', 'https://example.invalid/FIELD.CUBE?x=1#slice', 'text/plain', 'gaussian-cube'],
@@ -116,6 +120,15 @@ describe('generated browser scientific reader catalog', () => {
     const events = new TextEncoder().encode('% date 2023-10-19\n% evt 3.0\n% end\n')
     const evt = await loadCandidateScientificBrowserReaders({ header: events })
     expect(evt.map(({ descriptor }) => descriptor.id)).toEqual(['purejsimage/evt3'])
+    for (const [id, bytes] of [
+      ['tia-ser', [73, 73, 0x97, 1]],
+      ['tia-emi', [74, 75, 0, 2, 0, 0, 0, 0]],
+    ] as const) {
+      const header = Uint8Array.from(bytes)
+      expect(
+        candidateScientificBrowserReaders({ name: 'scan.tif', header }).map((r) => r.id),
+      ).toEqual([`purejsimage/${id}`])
+    }
   })
 
   it('loads the explicit first-party reader implementation without an aggregate import', async () => {

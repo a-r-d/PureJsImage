@@ -99,6 +99,10 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
                   <label>Vertical axis<select id="scientific-generic-axis-y"></select></label>
                 </div>
                 <div id="scientific-generic-fixed-axes"></div>
+                <div id="detector-active" hidden>
+                  <p class="scientific-quant-note">Click a scan position on the map to inspect its pattern.</p>
+                  <button class="button secondary small" id="detector-back" type="button">Back to pattern</button>
+                </div>
                 <button id="scientific-show-axes" class="button small" type="button" hidden>Show selected axes</button>
                 <div id="scientific-events" hidden>
                   <div class="scientific-inline-fields">
@@ -125,13 +129,23 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
                   </div>
                 </div>
                 <details id="scientific-crop" hidden>
-                  <summary>Export a numeric crop</summary>
-                  <p class="scientific-quant-note">Use zero-based coordinates on the selected plane. NPY keeps the sample values. JSON records the selection, units and available calibration. Both omit vendor metadata, spatial transforms and display settings.</p>
+                  <summary>Preview or export a numeric crop</summary>
+                  <p class="scientific-quant-note">Use zero-based coordinates at the selected resolution. NPY keeps the sample values. JSON records the selection, units and available calibration. Both omit vendor metadata, spatial transforms and display settings.</p>
+                  <label id="crop-level-field" hidden>Resolution<select id="crop-level"></select></label>
                   <div class="scientific-inline-fields">
                     <label>X<input id="crop-x" type="number" min="0" required></label>
                     <label>Y<input id="crop-y" type="number" min="0" required></label>
                     <label>Width<input id="crop-width" type="number" min="1" required></label>
                     <label>Height<input id="crop-height" type="number" min="1" required></label>
+                  </div>
+                  <div id="crop-preview-actions">
+                    <button class="button secondary small" id="crop-preview" type="button">Preview crop</button>
+                    <button class="button secondary small" id="crop-reset" type="button">Reset view</button>
+                  </div>
+                  <div id="detector-controls" hidden>
+                    <p class="scientific-quant-note">Use this crop as a virtual detector across the scan. Missing samples do not contribute. An empty result stays missing.</p>
+                    <button class="button secondary small" id="detector-sum" type="button">Map detector sum</button>
+                    <button class="button secondary small" id="detector-mean" type="button">Map detector mean</button>
                   </div>
                   <button class="button secondary small" id="crop-prepare" type="button">Prepare crop</button>
                   <p class="scientific-quant-note" role="status" id="crop-status"></p>
@@ -227,6 +241,7 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
               <div><dt>Native min/max</dt><dd id="scientific-metric-native-range">Not measured</dd></div>
               <div><dt>Display range</dt><dd id="scientific-metric-range">Not rendered</dd></div>
               <div><dt id="scientific-metric-bytes-label">Input size</dt><dd id="scientific-metric-bytes">Not loaded</dd></div>
+              <div id="scientific-io" hidden><dt>File reads through this view</dt><dd id="scientific-io-count"></dd></div>
               <div><dt>Render time</dt><dd id="scientific-metric-time">Not rendered</dd></div>
             </dl>
             <p class="scientific-quant-note">The palette, stretch, scale and relief settings change the preview only.</p>

@@ -3,6 +3,7 @@ import type {
   ScientificDisplayScale,
   ScientificPalette,
   SpectralReductionOptions,
+  VirtualDetectorOptions,
 } from '../../../src/scientific/index.ts'
 
 export type ScientificDemoMode = 'generic' | 'surface' | 'hyperspectral' | 'fits' | 'mrc' | 'cbf'
@@ -31,6 +32,8 @@ export interface ScientificDemoRenderSettings {
   readonly projection: 'none' | 'max' | 'min' | 'mean'
   readonly sliceIndex: number
   readonly genericDisplayAxes: readonly [string, string]
+  readonly viewport?: ScientificCrop
+  readonly detectorMap?: VirtualDetectorOptions
   readonly spectralMap?: SpectralReductionOptions
   readonly genericFixedIndices: readonly { readonly axisId: string; readonly index: number }[]
 }
@@ -46,6 +49,10 @@ export interface SpectrumRegion {
   readonly y: number
   readonly width: number
   readonly height: number
+}
+
+export interface ScientificCrop extends SpectrumRegion {
+  readonly resolutionLevel: number
 }
 
 export type ScientificWorkerRequest =
@@ -80,7 +87,7 @@ export type ScientificWorkerRequest =
   | {
       readonly type: 'export-crop'
       readonly token: number
-      readonly region: SpectrumRegion
+      readonly region: ScientificCrop
       readonly settings: ScientificDemoRenderSettings
     }
   | {
@@ -144,6 +151,11 @@ export interface ScientificOpenedMetadata {
   }[]
   /** The first pair is the preferred image plane for this dataset. */
   readonly displayAxisPairs: readonly (readonly [string, string])[]
+  readonly levels: readonly {
+    readonly level: number
+    readonly axisLengths: readonly { readonly axisId: string; readonly length: number }[]
+  }[]
+  readonly previewPixelLimit: number
   readonly sizeZ?: number
   readonly sliceAxes: readonly ('xy' | 'xz' | 'yz')[]
   readonly fitsHdus?: readonly ScientificFitsHduOption[]
@@ -190,8 +202,7 @@ export type ScientificWorkerResponse =
       readonly height: number
       readonly pixels: Uint8ClampedArray<ArrayBuffer>
       readonly renderMilliseconds: number
-      readonly sourceBytesRead: number
-      readonly sourceBytesLabel: string
+      readonly fileReads?: { readonly bytes: number; readonly count: number }
       readonly rangeLabel: string
       readonly selectionLabel?: string
       readonly nativeRangeLabel?: string

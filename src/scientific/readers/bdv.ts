@@ -8,6 +8,7 @@ import {
   type ScientificOpenContext,
   type ScientificReader,
 } from '../reader.ts'
+import { scientificResourceHints } from './shared.ts'
 
 export const bdvReaderDescriptor = Object.freeze({
   id: 'purejsimage/bdv',
@@ -56,8 +57,9 @@ const companion = async (context: Readonly<ScientificOpenContext>) => {
 export const bdvReader: ScientificReader = Object.freeze({
   descriptor: bdvReaderDescriptor,
   async probe(context: Readonly<ScientificOpenContext>) {
-    const { name, source, mediaType } = context.primary
-    if (name?.toLowerCase().endsWith('.xml')) {
+    const { source } = context.primary
+    const { leaf, extension, mediaType } = scientificResourceHints(context.primary)
+    if (extension === 'xml') {
       const text = new TextDecoder().decode(await source.read(0, 2048, context))
       return {
         confidence:
@@ -67,14 +69,15 @@ export const bdvReader: ScientificReader = Object.freeze({
             : 0,
       }
     }
-    if (!name?.toLowerCase().match(/\.bdv(?:\.h5)?$/) && mediaType !== 'application/x-bdv')
+    if (!/\.bdv(?:\.h5)?$/u.test(leaf) && mediaType !== 'application/x-bdv')
       return { confidence: 0 }
     return { confidence: (await probeHdf5Signature(source, context)) !== undefined ? 0.95 : 0 }
   },
   async open(context: Readonly<ScientificOpenContext>) {
-    const { resource, unsignedLong } = context.primary.name?.toLowerCase().endsWith('.xml')
-      ? await companion(context)
-      : { resource: context.primary, unsignedLong: false }
+    const { resource, unsignedLong } =
+      scientificResourceHints(context.primary).extension === 'xml'
+        ? await companion(context)
+        : { resource: context.primary, unsignedLong: false }
     return openHdf5Document(
       context,
       bdvReaderDescriptor,
