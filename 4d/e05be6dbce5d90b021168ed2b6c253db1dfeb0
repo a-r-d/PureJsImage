@@ -1,0 +1,153 @@
+tests/scientific-delmic.test.ts
+  s_6f7488375f7bf5::t_385505c637e0af 1,3-11,18,20-27,29-30,32-37,39-41,43-48,50-53,55-65,68,70,72-76,80-85,87-93,95-98,100-105,124-139,141-145,147,155-160,162-163,166,169-173,175-179,181,183-186
+  s_6f7488375f7bf5::t_8ec9b7c8ad4d8d 17,106-123,140,148-154
+  s_6f7488375f7bf5::t_cd5eb4d400fe0a 2,12-16,19,28,31,38,42,49,54,66-67,69,71,77-79,86,94,99,146,161,164-165,167-168,174,180,182
+src/scientific/readers/hspy.ts
+  s_6f7488375f7bf5::t_8ec9b7c8ad4d8d 76-77
+  s_6f7488375f7bf5::t_eb7f2b45500b95 51-59,61-62,73-75,78-79,88-92
+docs/codecs/tiff-codec-support.md
+  s_6f7488375f7bf5::t_aa751ba0331eb7 89
+tests/project-contract.test.ts
+  s_6f7488375f7bf5::t_187b14c597f914 925,1051,1332
+src/scientific/formats/bcf-map.ts
+  s_6f7488375f7bf5::t_29ce993073619b 187-192,195,204,206-220,222-225
+  s_6f7488375f7bf5::t_cbf9f67cbb8d70 193-194,205,221
+docs-astro/src/data/format-overview.json
+  s_6f7488375f7bf5::t_aa751ba0331eb7 181
+tests/tiff-lerc.test.ts
+  s_6f7488375f7bf5::t_385505c637e0af 32-35,39-44
+  s_6f7488375f7bf5::t_1edc12e54a43a1 36-38
+tests/scientific-interchange-formats.test.ts
+  s_6f7488375f7bf5::t_385505c637e0af 16,358,361-362,365-383,394-397
+  s_6f7488375f7bf5::t_2b0d2047ef6419 359-360,363
+  s_6f7488375f7bf5::t_c4ce1894a5c07a 364,384-393,398
+tests/capability-manifest.test.ts
+  s_6f7488375f7bf5::t_187b14c597f914 103,241
+docs-astro/src/pages/api.astro
+  s_6f7488375f7bf5::t_2e14c8278d3ef2 462
+docs/PUREJSIMAGE_CORE_FORMAT_ROADMAP.md
+  s_6f7488375f7bf5::t_90bd84feece01f 691-695,792-793,966
+tsconfig.json
+  s_6f7488375f7bf5::t_2e14c8278d3ef2 143
+docs-astro/public/llms.txt
+  s_6f7488375f7bf5::t_2e14c8278d3ef2 908
+src/scientific/readers/envi.ts
+  s_6f7488375f7bf5::t_29ce993073619b 166
+  s_6f7488375f7bf5::t_7fc590bce2005e 6,10,12
+src/scientific/readers/rpl.ts
+  s_6f7488375f7bf5::t_8ec9b7c8ad4d8d 356-357
+  s_6f7488375f7bf5::t_20a947d83c7445 155,163,167-171,175-176,178,322-325,358-360,376,385-387,397
+  s_6f7488375f7bf5::t_f1df59f7c9498e 19,172,177,203,216
+scripts/bundle-size.ts
+  s_6f7488375f7bf5::t_adea5cc4f85a67 661
+benchmark/scientific-readers/registry.ts
+  s_6f7488375f7bf5::t_187b14c597f914 84,215
+tests/fixtures/scientific-containers/README.md
+  s_6f7488375f7bf5::t_8ec9b7c8ad4d8d 8
+  s_6f7488375f7bf5::t_99f7c9b9680c25 9-10
+benchmark/scientific-readers/workloads.ts
+  s_6f7488375f7bf5::t_187b14c597f914 846-860
+  s_6f7488375f7bf5::t_a9cabf933c3c12 845
+docs/geo-contained-formats.md
+  s_6f7488375f7bf5::t_90bd84feece01f 57-61
+scripts/check-package-types.ts
+  s_6f7488375f7bf5::t_187b14c597f914 296,580
+src/scientific/formats/paged-gzip.ts
+  s_6f7488375f7bf5::t_29ce993073619b 1-6,8-19,21-103
+  s_6f7488375f7bf5::t_476f038a2ea306 7,20
+src/scientific/formats/fits-compression.ts
+  s_6f7488375f7bf5::t_29ce993073619b 3,160
+  s_6f7488375f7bf5::t_a4a8159d8d8589 2
+capabilities/manifest.json
+  s_6f7488375f7bf5::t_8ec9b7c8ad4d8d 524
+  s_6f7488375f7bf5::t_7f5b4d598484d1 94,108,475-480,482,541,827-840,851-860,1776,3000
+scripts/render-documentation.ts
+  s_6f7488375f7bf5::t_adea5cc4f85a67 921
+src/codecs/tiff-lerc.ts
+  s_6f7488375f7bf5::t_29ce993073619b 518-519
+tests/generated/geo-capability-expectations.json
+  s_6f7488375f7bf5::t_aa751ba0331eb7 384
+tests/envi.test.ts
+  s_6f7488375f7bf5::t_385505c637e0af 4,6-7,10,14,158-166,168-171,173-174,176-177,179-181
+  s_6f7488375f7bf5::t_266b4c034ad9f1 167,172,175,178
+tests/generated/capability-expectations.json
+  s_6f7488375f7bf5::t_aa751ba0331eb7 1116-1120,1122,1449-1461,1472-1480
+src/scientific/readers/delmic.ts
+  s_6f7488375f7bf5::t_8ec9b7c8ad4d8d 40-43,51-212,217-265,297-312,317
+  s_6f7488375f7bf5::t_dbce5cf2856ea1 44,46,213-214,273-275
+  s_6f7488375f7bf5::t_6fdd69c67958b5 1-39,45,47-50,215-216,266-272,276-296,313-316,318-319
+src/scientific/formats/fits.ts
+  s_6f7488375f7bf5::t_29ce993073619b 591-595
+benchmark/scientific-readers/catalog.ts
+  s_6f7488375f7bf5::t_187b14c597f914 583
+src/scientific/formats/ncem-emd.ts
+  s_6f7488375f7bf5::t_838c3ec7b3e467 508-512,514
+  s_6f7488375f7bf5::t_6f02864271db37 12,488-507,513,515-516,591-592,594-596
+docs-astro/public/capabilities.json
+  s_6f7488375f7bf5::t_d338eb0dbe7030 8532
+  s_6f7488375f7bf5::t_aa751ba0331eb7 2230,8102,8116,8483-8488,8490,8549,8835-8848,8859-8868,9784
+src/scientific/readers/emsa.ts
+  s_6f7488375f7bf5::t_941d967768e3e7 72
+  s_6f7488375f7bf5::t_20a947d83c7445 22-23,86-88,90,153-162,176-179,261,274-276
+  s_6f7488375f7bf5::t_42e7c662919db0 89,262
+README.md
+  s_6f7488375f7bf5::t_aa751ba0331eb7 19,81,89
+  s_6f7488375f7bf5::t_75bd9786a154d2 1688,1808,1814,1816,1818,1833,1835
+docs-astro/public/geo-capabilities.json
+  s_6f7488375f7bf5::t_aa751ba0331eb7 477
+tests/scientific-bcf-map.test.ts
+  s_6f7488375f7bf5::t_385505c637e0af 70-78,80-86
+  s_6f7488375f7bf5::t_01f20de442322b 79
+docs/scientific-interchange-formats.md
+  s_6f7488375f7bf5::t_90bd84feece01f 37-48,63-65
+src/scientific/formats/envi.ts
+  s_6f7488375f7bf5::t_29ce993073619b 12-13,31,41,666,671-681,683-684
+  s_6f7488375f7bf5::t_8ec9b7c8ad4d8d 39
+  s_6f7488375f7bf5::t_cda5956d306ad9 4-5,682
+tests/fits.test.ts
+  s_6f7488375f7bf5::t_385505c637e0af 297-303,306-311
+  s_6f7488375f7bf5::t_04c47440c38884 304-305
+docs/scientific-reader-registry.md
+  s_6f7488375f7bf5::t_90bd84feece01f 147-166,176-178
+  s_6f7488375f7bf5::t_4c4610359ccd0a 179
+src/scientific/formats/hdf5-global-heap.ts
+  s_6f7488375f7bf5::t_661fa90bcdc7da 118-121
+browser-tests/scientific.pw.ts
+  s_6f7488375f7bf5::t_5e70b26afbb3ae 258
+capabilities/geo-manifest.json
+  s_6f7488375f7bf5::t_ba298e40d592ae 477
+docs-astro/src/data/documentation-data.json
+  s_6f7488375f7bf5::t_1b605a85d3abcf 9,56,180-182,185-187,190-192,210,678,697,1039,1077,1096,1383-1401,1419,2513
+package.json
+  s_6f7488375f7bf5::t_d1fd63c1d91be4 632-636
+scripts/render-scientific-browser-reader-catalog.ts
+  s_6f7488375f7bf5::t_5fc7d9e2c753d0 151
+src/scientific/browser-reader-catalog.generated.ts
+  s_6f7488375f7bf5::t_3e550e253d3805 63-65,185,209,577,619,638,947-967,986,2081,2216
+src/scientific/formats/hyperspy.ts
+  s_6f7488375f7bf5::t_dde86d4720194c 64
+src/scientific/formats/ncem-emd-reader.ts
+  s_6f7488375f7bf5::t_8162a189a8e5b3 3,5,21-22,27,29,34,93-101,117,280-281,285
+src/scientific/readers/all.ts
+  s_6f7488375f7bf5::t_294222a96e7995 12
+benchmark/generated/package-metrics.json
+  s_6f7488375f7bf5::t_09b4f01b1f8c61 179,224,678-685,1356,1359,1362,1551,1554,1557,1566,1569,1572,1731,1734,1737,1746,1749,1752,1776,1779,1782,1836,1839,1842,1851,1854,1857,1866,1869,1872,1881,1884,1887,1956,1959,1962,1986,1989,1992,2046,2049,2052,2061,2064,2067,2091,2094,2097,2106,2109,2112-2127,2136,2139,2142,2154,2157,2196,2199,2202,2211,2214,2217,2241,2244,2247,2316,2319,2322,2331,2334,2337,2346,2349,2352,2361,2364,2367,2406,2409,2412,2451,2454,2457,2466,2469,2472,2766,2769,2772,2886,2889,2892,2901,2904,2907,2916,2919,2922,2991,2994,2997,3066,3069,3072,3141,3144,3147,3338,3341,3344,3383,3386,3389
+docs-astro/src/data/package-metrics.json
+  s_6f7488375f7bf5::t_bd9247e3859619 179,224,678-685,1356,1359,1362,1551,1554,1557,1566,1569,1572,1731,1734,1737,1746,1749,1752,1776,1779,1782,1836,1839,1842,1851,1854,1857,1866,1869,1872,1881,1884,1887,1956,1959,1962,1986,1989,1992,2046,2049,2052,2061,2064,2067,2091,2094,2097,2106,2109,2112-2127,2136,2139,2142,2154,2157,2196,2199,2202,2211,2214,2217,2241,2244,2247,2316,2319,2322,2331,2334,2337,2346,2349,2352,2361,2364,2367,2406,2409,2412,2451,2454,2457,2466,2469,2472,2766,2769,2772,2886,2889,2892,2901,2904,2907,2916,2919,2922,2991,2994,2997,3066,3069,3072,3141,3144,3147,3338,3341,3344,3383,3386,3389
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4de05be6dbce5d90b021168ed2b6c253db1dfeb0",
+  "prompts": {},
+  "sessions": {
+    "s_6f7488375f7bf5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a283cf-32f2-7363-8b55-bf15e288432e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
