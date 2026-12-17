@@ -152,7 +152,7 @@ export const startScientificExplorer = (): void => {
   const metricTime = requiredElement('scientific-metric-time', HTMLElement)
   const downloadPng = requiredElement('scientific-download-png', HTMLButtonElement)
 
-  const worker = new Worker(new URL('./scientific-worker.ts', import.meta.url), { type: 'module' })
+  let worker: Worker | undefined
   let mode: ScientificDemoMode = 'surface'
   let opened = false
   let renderSequence = 0
@@ -237,7 +237,7 @@ export const startScientificExplorer = (): void => {
       : {}),
     genericFixedIndices: Object.freeze(
       [...genericFixedInputs].map(([axisId, input]) =>
-        Object.freeze({ axisId, index: numeric(input) }),
+        Object.freeze({ axisId, index: input.valueAsNumber }),
       ),
     ),
   })
@@ -245,7 +245,7 @@ export const startScientificExplorer = (): void => {
   let cropToken = 0
   const clearCrop = () => {
     cropToken++
-    if (prepareCrop.disabled) worker.postMessage({ type: 'cancel-crop' })
+    if (prepareCrop.disabled) worker?.postMessage({ type: 'cancel-crop' })
     prepareCrop.disabled = false
     for (const link of [cropArray, cropSidecar]) {
       if (link.hasAttribute('href')) URL.revokeObjectURL(link.href)
@@ -279,16 +279,18 @@ export const startScientificExplorer = (): void => {
     clearCrop()
     prepareCrop.disabled = true
     cropStatus.textContent = 'Reading the selected samples…'
-    worker.postMessage({
+    worker?.postMessage({
       type: 'export-crop',
       token: cropToken,
       settings: settings(),
       region,
     })
   })
-  requiredElement('scientific-events-apply', HTMLButtonElement).addEventListener('click', () => {
+  const applyEvents = requiredElement('scientific-events-apply', HTMLButtonElement)
+  applyEvents.addEventListener('click', () => {
     if (!fromUs.reportValidity() || !toUs.reportValidity()) return
-    worker.postMessage({
+    beginSelection()
+    worker?.postMessage({
       type: 'select-events',
       fromUs: numeric(fromUs),
       toUs: numeric(toUs),
@@ -317,31 +319,41 @@ export const startScientificExplorer = (): void => {
     sliceIndexField.hidden = projection.value !== 'none'
   }
 
+  const invalidateDisplay = (): void => {
+    window.clearTimeout(renderTimer)
+    renderSequence++
+    downloadPng.disabled = true
+    clearCrop()
+    selection.hidden = true
+    metricNativeRange.textContent = 'Not measured'
+    metricRange.textContent = metricTime.textContent = 'Not rendered'
+    io.hidden = true
+  }
+
   const render = (): void => {
     if (!opened || !showAxes.hidden) return
     const current = settings()
     const map = current.spectralMap
-    clearCrop()
+    invalidateDisplay()
     crop.hidden = mode !== 'generic' || map !== undefined || !!current.detectorMap
     detectorActive.hidden = !current.detectorMap
     genericFixedAxes.hidden = !!current.detectorMap
     spectra.update(map ? [map.from, map.to] : undefined, current.viewport)
-    renderSequence += 1
     loading.hidden = false
     status.textContent = 'Rendering native samples in the worker…'
-    worker.postMessage({ type: 'render', sequence: renderSequence, settings: current })
+    worker?.postMessage({ type: 'render', sequence: renderSequence, settings: current })
   }
 
   const scheduleRender = (): void => {
-    clearCrop()
-    if (renderTimer !== undefined) window.clearTimeout(renderTimer)
+    if (!opened || !showAxes.hidden) return
+    invalidateDisplay()
     renderTimer = window.setTimeout(render, 40)
   }
 
   const spectra = createSpectrumPanel(
     canvas,
     (token, region) => {
-      worker.postMessage({
+      worker?.postMessage({
         type: 'region-spectrum',
         token,
         region,
@@ -349,7 +361,7 @@ export const startScientificExplorer = (): void => {
         settings: settings(),
       })
     },
-    () => worker.postMessage({ type: 'cancel-spectrum' }),
+    () => worker?.postMessage({ type: 'cancel-spectrum' }),
     (from, to) => {
       spectralFrom.value = String(from)
       spectralTo.value = String(to)
@@ -362,8 +374,6 @@ export const startScientificExplorer = (): void => {
     const hyperspectral = mode === 'hyperspectral'
     const classification = openedMetadata?.enviFileType === 'ENVI Classification'
     const fits = mode === 'fits'
-    const volume =
-      fits || mode === 'mrc' || (mode === 'generic' && (openedMetadata?.sizeZ ?? 1) > 1)
     const composite = hyperspectral && !classification && displayMode.value === 'composite'
     displayModeField.hidden = !hyperspectral || classification
     bandControls.hidden = !hyperspectral || classification || composite
@@ -374,23 +384,64 @@ export const startScientificExplorer = (): void => {
     reliefControls.hidden = mode !== 'surface'
     fitsHduField.hidden = !fits
     datasetField.hidden = (openedMetadata?.datasets.length ?? 0) < 2 || fits
-    genericAxisControls.hidden = mode !== 'generic'
-    volumeControls.hidden = !volume
+    genericAxisControls.hidden = mode !== 'generic' || !openedMetadata
+    // Generic images already use the explicit display axes and fixed indices.
+    volumeControls.hidden = !(fits || mode === 'mrc') || (openedMetadata?.sizeZ ?? 1) < 2
     updateSliceControl()
     percentileFields.hidden = classification || rangeMode.value !== 'percentile'
     explicitRange.hidden = classification || rangeMode.value !== 'explicit'
   }
 
-  const setMode = (next: ScientificDemoMode): void => {
-    detectorMap = undefined
-    io.hidden = true
-    showAxes.hidden = true
-    clearCrop()
-    crop.hidden = events.hidden = true
-    spectra.enable(false)
-    mode = next
+  const beginSelection = (): void => {
+    invalidateDisplay()
     opened = false
+    dataset.disabled = fitsHdu.disabled = applyEvents.disabled = true
+    crop.hidden = true
+    comparisonPanel.hidden = comparisonCaption.hidden = canvas.hidden = true
+    spectra.enable(false)
+    loading.hidden = false
+    status.dataset.error = 'false'
+    status.textContent = 'Opening scientific data…'
+  }
+
+  const resetDocument = (): void => {
+    if (worker) {
+      worker.onmessage = null
+      worker.terminate()
+      worker = undefined
+    }
+    beginSelection()
+    detectorMap = undefined
+    showAxes.hidden = true
+    events.hidden = true
     openedMetadata = undefined
+    dataset.replaceChildren()
+    fitsHdu.replaceChildren()
+    for (const metric of [
+      metricName,
+      metricDimensions,
+      metricSamples,
+      metricPhysical,
+      metricDetail,
+      metricBytes,
+    ])
+      metric.textContent = 'Not loaded'
+    updateControlVisibility()
+  }
+
+  // A worker owns one document. Termination also cancels probes and pending
+  // reads from the previous file, even before its metadata has arrived.
+  const beginOpen = (): Worker => {
+    resetDocument()
+    empty.hidden = true
+    worker = new Worker(new URL('./scientific-worker.ts', import.meta.url), { type: 'module' })
+    worker.onmessage = receiveMessage
+    return worker
+  }
+
+  const setMode = (next: ScientificDemoMode): void => {
+    mode = next
+    resetDocument()
     modeGeneric.setAttribute('aria-selected', String(next === 'generic'))
     modeSurface.setAttribute('aria-selected', String(next === 'surface'))
     modeHyperspectral.setAttribute('aria-selected', String(next === 'hyperspectral'))
@@ -404,9 +455,7 @@ export const startScientificExplorer = (): void => {
     mrcSource.hidden = next !== 'mrc'
     cbfSource.hidden = next !== 'cbf'
     empty.hidden = false
-    canvas.hidden = true
-    selection.hidden = true
-    updateControlVisibility()
+    loading.hidden = true
     status.textContent =
       next === 'generic'
         ? 'Choose local files, a primary file, and optional explicit reader.'
@@ -427,19 +476,17 @@ export const startScientificExplorer = (): void => {
     return response.arrayBuffer()
   }
 
-  const loadSurfaceSample = async (): Promise<void> => {
-    loading.hidden = false
+  const loadSurfaceSample = async (target: Worker): Promise<void> => {
     const data = await fetchBytes('../demo-data/scientific/synthetic-afm.gsf')
-    worker.postMessage({ type: 'open-gsf', name: 'synthetic-afm.gsf', data }, [data])
+    target.postMessage({ type: 'open-gsf', name: 'synthetic-afm.gsf', data }, [data])
   }
 
-  const loadEnviSample = async (): Promise<void> => {
-    loading.hidden = false
+  const loadEnviSample = async (target: Worker): Promise<void> => {
     const [header, data] = await Promise.all([
       fetchBytes('../demo-data/scientific/synthetic-hyperspectral.hdr'),
       fetchBytes('../demo-data/scientific/synthetic-hyperspectral.bin'),
     ])
-    worker.postMessage(
+    target.postMessage(
       {
         type: 'open-envi',
         headerName: 'synthetic-hyperspectral.hdr',
@@ -451,19 +498,17 @@ export const startScientificExplorer = (): void => {
     )
   }
 
-  const loadFitsSample = async (): Promise<void> => {
-    loading.hidden = false
+  const loadFitsSample = async (target: Worker): Promise<void> => {
     const data = await fetchBytes('../demo-data/scientific/synthetic-cube.fits')
-    worker.postMessage({ type: 'open-fits', name: 'synthetic-cube.fits', data }, [data])
+    target.postMessage({ type: 'open-fits', name: 'synthetic-cube.fits', data }, [data])
   }
 
-  const loadClassificationSample = async (): Promise<void> => {
-    loading.hidden = false
+  const loadClassificationSample = async (target: Worker): Promise<void> => {
     const [header, data] = await Promise.all([
       fetchBytes('../demo-data/scientific/synthetic-classification.hdr'),
       fetchBytes('../demo-data/scientific/synthetic-classification.dat'),
     ])
-    worker.postMessage(
+    target.postMessage(
       {
         type: 'open-envi',
         headerName: 'synthetic-classification.hdr',
@@ -476,11 +521,11 @@ export const startScientificExplorer = (): void => {
   }
 
   const openLocalGsf = (file: File): void => {
-    worker.postMessage({ type: 'open-gsf', name: file.name, data: file })
+    beginOpen().postMessage({ type: 'open-gsf', name: file.name, data: file })
   }
 
   const openLocalEnvi = (headerFile: File, dataFile: File): void => {
-    worker.postMessage({
+    beginOpen().postMessage({
       type: 'open-envi',
       headerName: headerFile.name,
       dataName: dataFile.name,
@@ -490,15 +535,15 @@ export const startScientificExplorer = (): void => {
   }
 
   const openLocalFits = (file: File): void => {
-    worker.postMessage({ type: 'open-fits', name: file.name, data: file })
+    beginOpen().postMessage({ type: 'open-fits', name: file.name, data: file })
   }
 
   const openLocalMrc = (file: File): void => {
-    worker.postMessage({ type: 'open-mrc', name: file.name, data: file })
+    beginOpen().postMessage({ type: 'open-mrc', name: file.name, data: file })
   }
 
   const openLocalCbf = (file: File): void => {
-    worker.postMessage({ type: 'open-cbf', name: file.name, data: file })
+    beginOpen().postMessage({ type: 'open-cbf', name: file.name, data: file })
   }
 
   const spectralOutput = (channel: number): string => {
@@ -714,6 +759,7 @@ export const startScientificExplorer = (): void => {
   }
 
   const showOpened = (metadata: ScientificOpenedMetadata): void => {
+    dataset.disabled = fitsHdu.disabled = applyEvents.disabled = false
     comparisonPanel.hidden = comparisonCaption.hidden = true
     comparisonImage.width = comparisonImage.height = 0
     opened = true
@@ -778,7 +824,7 @@ export const startScientificExplorer = (): void => {
       }
     } else if (metadata.mode === 'fits') {
       metricPhysical.textContent = `HDU ${metadata.fitsHdu ?? 0} · ${metadata.fitsPrimary ? 'Primary' : 'IMAGE extension'}`
-      metricDetail.textContent = `BITPIX ${metadata.bitpix} · stored ${metadata.storedSampleType} · BSCALE ${metadata.bscale} · BZERO ${metadata.bzero}${metadata.blank === undefined ? '' : ` · BLANK ${metadata.blank}`}`
+      metricDetail.textContent = `BITPIX ${metadata.bitpix} · BSCALE ${metadata.bscale} · BZERO ${metadata.bzero}${metadata.blank === undefined ? '' : ` · BLANK ${metadata.blank}`}`
       fitsHdu.replaceChildren(
         ...(metadata.fitsHdus ?? []).map((hdu) => {
           const option = document.createElement('option')
@@ -835,8 +881,9 @@ export const startScientificExplorer = (): void => {
     render()
   }
 
-  worker.onmessage = (event: MessageEvent<ScientificWorkerResponse>): void => {
+  const receiveMessage = (event: MessageEvent<ScientificWorkerResponse>): void => {
     const response = event.data
+    if ('sequence' in response && response.sequence !== renderSequence) return
     if (response.type === 'crop' || response.type === 'crop-error') {
       if (response.token !== cropToken) return
       prepareCrop.disabled = false
@@ -869,6 +916,20 @@ export const startScientificExplorer = (): void => {
       return
     }
     if (response.type === 'error') {
+      if (!opened && openedMetadata) {
+        // A rejected switch leaves the previous dataset active in the worker.
+        dataset.disabled = fitsHdu.disabled = applyEvents.disabled = false
+        dataset.value = openedMetadata.datasetId
+        fitsHdu.value = String(openedMetadata.fitsHdu ?? 0)
+        if (openedMetadata.events) {
+          fromUs.value = String(openedMetadata.events.fromUs)
+          toUs.value = String(openedMetadata.events.toUs)
+        }
+        spectra.enable(mode === 'generic' && spectralAxis !== undefined)
+        opened = true
+      }
+      canvas.hidden = true
+      downloadPng.disabled = true
       loading.hidden = true
       status.textContent = response.message
       status.dataset.error = 'true'
@@ -884,7 +945,6 @@ export const startScientificExplorer = (): void => {
       status.textContent = 'Downloaded the current display rendering as PNG.'
       return
     }
-    if (response.sequence !== renderSequence) return
     if (response.type === 'hide-comparison') {
       comparisonPanel.hidden = comparisonCaption.hidden = true
       return
@@ -932,35 +992,19 @@ export const startScientificExplorer = (): void => {
   modeFits.addEventListener('click', () => setMode('fits'))
   modeMrc.addEventListener('click', () => setMode('mrc'))
   modeCbf.addEventListener('click', () => setMode('cbf'))
-  surfaceSample.addEventListener(
-    'click',
-    () =>
-      void loadSurfaceSample().catch((cause: unknown) => {
-        status.textContent = cause instanceof Error ? cause.message : 'Could not load GSF sample'
-      }),
-  )
-  enviSample.addEventListener(
-    'click',
-    () =>
-      void loadEnviSample().catch((cause: unknown) => {
-        status.textContent = cause instanceof Error ? cause.message : 'Could not load ENVI sample'
-      }),
-  )
-  classificationSample.addEventListener(
-    'click',
-    () =>
-      void loadClassificationSample().catch((cause: unknown) => {
-        status.textContent =
-          cause instanceof Error ? cause.message : 'Could not load ENVI classification sample'
-      }),
-  )
-  fitsSample.addEventListener(
-    'click',
-    () =>
-      void loadFitsSample().catch((cause: unknown) => {
-        status.textContent = cause instanceof Error ? cause.message : 'Could not load FITS sample'
-      }),
-  )
+  const loadSample = (load: (target: Worker) => Promise<void>): void => {
+    const target = beginOpen()
+    void load(target).catch((cause: unknown) => {
+      if (target !== worker) return
+      loading.hidden = true
+      status.dataset.error = 'true'
+      status.textContent = cause instanceof Error ? cause.message : 'Could not load sample'
+    })
+  }
+  surfaceSample.addEventListener('click', () => loadSample(loadSurfaceSample))
+  enviSample.addEventListener('click', () => loadSample(loadEnviSample))
+  classificationSample.addEventListener('click', () => loadSample(loadClassificationSample))
+  fitsSample.addEventListener('click', () => loadSample(loadFitsSample))
   gsfFile.addEventListener('change', () => {
     const file = gsfFile.files?.[0]
     if (file) openLocalGsf(file)
@@ -1035,7 +1079,7 @@ export const startScientificExplorer = (): void => {
     input.addEventListener('change', () => updateGenericFiles(input))
   openGeneric.addEventListener('click', () => {
     if (selectedFiles.length === 0) return
-    worker.postMessage({
+    beginOpen().postMessage({
       type: 'open-generic',
       primaryIndex: Number(genericPrimary.value),
       files: selectedFiles,
@@ -1044,7 +1088,8 @@ export const startScientificExplorer = (): void => {
     })
   })
   dataset.addEventListener('change', () => {
-    worker.postMessage({ type: 'select-dataset', id: dataset.value })
+    beginSelection()
+    worker?.postMessage({ type: 'select-dataset', id: dataset.value })
   })
   showAxes.addEventListener('click', () => {
     showAxes.hidden = true
@@ -1070,9 +1115,10 @@ export const startScientificExplorer = (): void => {
   spectralFrom.addEventListener('change', scheduleRender)
   spectralTo.addEventListener('change', scheduleRender)
   fitsHdu.addEventListener('change', () => {
-    worker.postMessage({ type: 'select-fits-hdu', index: Number(fitsHdu.value) })
+    beginSelection()
+    worker?.postMessage({ type: 'select-fits-hdu', index: Number(fitsHdu.value) })
   })
-  downloadPng.addEventListener('click', () => worker.postMessage({ type: 'download-png' }))
+  downloadPng.addEventListener('click', () => worker?.postMessage({ type: 'download-png' }))
 
   for (const control of [
     displayMode,
@@ -1148,12 +1194,12 @@ export const startScientificExplorer = (): void => {
     }
     if (files.length > 0) {
       setMode('generic')
-      worker.postMessage({ type: 'open-generic', primaryIndex: 0, files })
+      beginOpen().postMessage({ type: 'open-generic', primaryIndex: 0, files })
       return
     }
     status.textContent = 'Drop at least one local scientific file.'
   })
 
   setMode('surface')
-  void loadSurfaceSample()
+  loadSample(loadSurfaceSample)
 }

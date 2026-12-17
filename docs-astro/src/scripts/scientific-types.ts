@@ -162,10 +162,9 @@ export interface ScientificOpenedMetadata {
   readonly fitsHdu?: number
   readonly fitsPrimary?: boolean
   readonly bitpix?: number
-  readonly bscale?: number
-  readonly bzero?: number
-  readonly blank?: number
-  readonly storedSampleType?: string
+  readonly bscale?: string
+  readonly bzero?: string
+  readonly blank?: string
   readonly byteOrder?: string
   readonly mrcMode?: number
   readonly detectorName?: string
@@ -207,5 +206,5 @@ export type ScientificWorkerResponse =
       readonly selectionLabel?: string
       readonly nativeRangeLabel?: string
     }
-  | { readonly type: 'png'; readonly data: Uint8Array<ArrayBuffer> }
-  | { readonly type: 'error'; readonly message: string }
+  | { readonly type: 'png'; readonly sequence: number; readonly data: Uint8Array<ArrayBuffer> }
+  | { readonly type: 'error'; readonly sequence?: number; readonly message: string }

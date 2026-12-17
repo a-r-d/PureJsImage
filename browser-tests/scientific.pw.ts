@@ -128,6 +128,9 @@ test('opens, maps, and locally reloads GSF, ENVI, FITS, and MRC rasters', async 
   await page.getByRole('tab', { name: 'FITS image arrays' }).click()
   await page.getByRole('button', { name: 'Load synthetic FITS cube' }).click()
   await expect(page.locator('#scientific-metric-name')).toHaveText('synthetic-cube.fits')
+  await expect(page.locator('#scientific-metric-detail')).toHaveText(
+    'BITPIX 16 · BSCALE 0.25 · BZERO 100',
+  )
   await expect(page.locator('#scientific-metric-dimensions')).toHaveText('128 × 96 × 3')
   await expect(page.locator('#scientific-metric-bytes-label')).toHaveText('Source size')
   await expect(page.locator('#scientific-selection')).toHaveText('HDU 0, XY slice 1')
@@ -146,9 +149,10 @@ test('opens, maps, and locally reloads GSF, ENVI, FITS, and MRC rasters', async 
   const cube = await readFile('docs-astro/public/demo-data/scientific/synthetic-cube.fits')
   const end = cube.indexOf('END'.padEnd(80))
   expect(end).toBeGreaterThan(0)
-  expect(end + 3 * 80).toBeLessThanOrEqual(2880)
+  expect(end + 4 * 80).toBeLessThanOrEqual(2880)
+  // Naming the third axis as spectral must preserve navigation through all slices.
   cube.write(
-    ["ORIGIN  = 'First system'", "ORIGIN  = 'Second system'", 'END']
+    ["ORIGIN  = 'First system'", "ORIGIN  = 'Second system'", "CTYPE3  = 'WAVE'", 'END']
       .map((line) => line.padEnd(80))
       .join(''),
     end,
@@ -237,7 +241,15 @@ test('opens a local file through the generated generic reader catalog', async ({
   expect(mutatingRequests).toEqual([])
 })
 
-for (const [name, file, reader] of [
+// Reuse the explorer for a handful of files. Each open still starts a fresh
+// worker, and named steps identify the exact input in the Playwright report.
+const openReaderTab = async (page: Page) => {
+  await page.goto('/scientific/')
+  await page.getByRole('tab', { name: 'All package readers' }).click()
+  await expect(page.locator('#scientific-generic-files')).toBeVisible()
+}
+
+const containers = [
   ['depth.png', 'depth.png', 'png'],
   ['imagej.tif', 'imagej.tif', 'tiff'],
   ['image06.ozx', 'image06.ozx', 'ome-zarr'],
@@ -262,28 +274,35 @@ for (const [name, file, reader] of [
   ['frames.nd2', 'frames.nd2', 'nd2'],
   ['stack.czi', 'stack.czi', 'czi'],
   ['slide.ndpi', 'slide.ndpi', 'ndpi'],
-] as const) {
-  test(`opens local scientific container ${name}`, async ({ page }) => {
-    await page.goto('/scientific/')
-    await page.getByRole('tab', { name: 'All package readers' }).click()
-    await page.locator('#scientific-generic-files').setInputFiles({
-      name,
-      mimeType: 'application/octet-stream',
-      buffer: await readFile(`tests/fixtures/scientific-containers/${file}`),
-    })
-    await expect(page.locator('#scientific-generic-primary')).toBeEnabled()
-    await page.locator('#scientific-open-generic').click()
-    await expect(page.locator('#scientific-status')).toHaveText(
-      'Rendered locally from native numeric samples.',
-    )
-    await expect(page.locator('#scientific-metric-physical')).toContainText(`purejsimage/${reader}`)
-    if (file === 'matrix.mat') {
-      await expect(page.locator('#scientific-metric-dimensions')).toHaveText('3 × 2')
-    }
-    if (file === 'pyramid.ims') {
-      await expect(page.locator('#scientific-generic-axis-x')).toHaveValue('x')
-      await expect(page.locator('#scientific-generic-axis-y')).toHaveValue('y')
-      await expect(page.locator('#scientific-metric-dimensions')).toHaveText('3 × 3')
+] as const
+for (let start = 0; start < containers.length; start += 6) {
+  const batch = containers.slice(start, start + 6)
+  test(`opens local scientific containers from ${batch[0]?.[0]}`, async ({ page }) => {
+    await openReaderTab(page)
+    for (const [name, file, reader] of batch) {
+      await test.step(name, async () => {
+        await page.locator('#scientific-generic-files').setInputFiles({
+          name,
+          mimeType: 'application/octet-stream',
+          buffer: await readFile(`tests/fixtures/scientific-containers/${file}`),
+        })
+        await expect(page.locator('#scientific-generic-primary')).toBeEnabled()
+        await page.locator('#scientific-open-generic').click()
+        await expect(page.locator('#scientific-status')).toHaveText(
+          'Rendered locally from native numeric samples.',
+        )
+        await expect(page.locator('#scientific-metric-physical')).toContainText(
+          `purejsimage/${reader}`,
+        )
+        if (file === 'matrix.mat') {
+          await expect(page.locator('#scientific-metric-dimensions')).toHaveText('3 × 2')
+        }
+        if (file === 'pyramid.ims') {
+          await expect(page.locator('#scientific-generic-axis-x')).toHaveValue('x')
+          await expect(page.locator('#scientific-generic-axis-y')).toHaveValue('y')
+          await expect(page.locator('#scientific-metric-dimensions')).toHaveText('3 × 3')
+        }
+      })
     }
   })
 }
@@ -299,6 +318,17 @@ test('opens local scientific container planes in the referenced OME-TIFF file', 
   await files.setInputFiles(`${folder}/a.ome.tif`)
   await open.click()
   await expect(page.locator('#scientific-status')).toHaveAttribute('data-error', 'true')
+  // Make both Z positions point to the first physical IFD.
+  const duplicate = await readFile(`${folder}/a.ome.tif`)
+  const second = duplicate.indexOf('b.ome.tif')
+  const uuid = duplicate.indexOf('000000000001</UUID>', second)
+  expect(second).toBeGreaterThan(0)
+  expect(uuid).toBeGreaterThan(second)
+  duplicate.write('a.ome.tif', second)
+  duplicate.write('000000000000', uuid)
+  await files.setInputFiles({ name: 'a.ome.tif', mimeType: 'image/tiff', buffer: duplicate })
+  await open.click()
+  await expect(page.locator('#scientific-status')).toContainText('one IFD to multiple planes')
   await files.setInputFiles([`${folder}/a.ome.tif`, `${folder}/b.ome.tif`])
   await open.click()
   await expect(page.locator('#scientific-metric-physical')).toContainText('purejsimage/ome-tiff')
@@ -340,6 +370,14 @@ test('detects local scientific containers by ENVI companion name and NPY signatu
   await expect(page.locator('#scientific-status')).toHaveText(
     'Rendered locally from native numeric samples.',
   )
+  const mask = array.subarray(0, 132)
+  mask.write(`${"{'descr': '|b1', 'fortran_order': False, 'shape': (2, 2), }".padEnd(117)}\n`, 10)
+  mask.set([0, 1, 1, 0], 128)
+  await files.setInputFiles({ name: 'mask.npy', mimeType, buffer: mask })
+  await open.click()
+  await expect(page.locator('#scientific-metric-dimensions')).toHaveText('2 × 2')
+  await page.locator('#scientific-range-mode').selectOption('dataset')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('0.00000–1.00000')
 })
 
 for (const [file, prefix] of [
@@ -368,6 +406,7 @@ for (const [file, prefix] of [
     const canvas = page.locator('#scientific-canvas')
     await expect(horizontal).toHaveValue('axis2')
     await expect(vertical).toHaveValue('axis1')
+    await expect(page.locator('#scientific-volume-controls')).toBeHidden()
     await expect(dimensions).toHaveText('24 × 16')
     await expect(canvas).toHaveAttribute('width', '24')
     await expect(canvas).toHaveAttribute('height', '16')
@@ -377,6 +416,17 @@ for (const [file, prefix] of [
     await page.locator('#scientific-generic-fixed-axes input').fill('2')
     await expect(range).toHaveText('768.000–1151.00')
     await expect(page.locator('#scientific-selection')).toContainText('index 2')
+
+    if (file === 'coordinates.h5') {
+      // An empty fixed index must not silently select the first plane.
+      const index = page.locator('#scientific-generic-fixed-axes input')
+      await index.fill('')
+      await expect(page.locator('#scientific-status')).toHaveAttribute('data-error', 'true')
+      await expect(page.locator('#scientific-download-png')).toBeDisabled()
+      await expect(canvas).toBeHidden()
+      await index.fill('1')
+      await expect(range).toHaveText('384.000–767.000')
+    }
 
     if (file !== 'coordinates.npz') {
       await horizontal.selectOption('axis0')
@@ -411,6 +461,13 @@ test('explains a series-only file and can still open a subsequent image', async 
   await open.click()
   await expect(status).toHaveText('Rendered locally from native numeric samples.')
   await expect(status).toHaveAttribute('data-error', 'false')
+  await files.setInputFiles('tests/fixtures/scientific-containers/coordinates.npy')
+  await open.click()
+  await expect(status).toContainText('No readable image plane')
+  await expect(page.locator('#scientific-canvas')).toBeHidden()
+  await expect(page.locator('#scientific-download-png')).toBeDisabled()
+  await expect(page.locator('#scientific-metric-name')).toHaveText('Not loaded')
+  await expect(page.locator('#scientific-crop')).toBeHidden()
 })
 
 for (const [file, unit, from, to, sum, mean] of [
@@ -505,16 +562,18 @@ test('uses the same calibrated sum on an existing ENVI cube and recovers from an
   await upper.fill('465')
   await upper.blur()
   await expect(page.locator('#scientific-status')).toContainText('no channel centers')
+  await expect(page.locator('#scientific-canvas')).toBeHidden()
+  await expect(page.locator('#scientific-download-png')).toBeDisabled()
+  await expect(range).toHaveText('Not rendered')
   await lower.fill('450')
   await upper.fill('472')
   await upper.blur()
   await expect(page.locator('#scientific-status')).toHaveAttribute('data-error', 'false')
   await expect(range).toHaveText('52075.0–100796')
+  await expect(page.locator('#scientific-download-png')).toBeEnabled()
 })
 
-const openScientificFiles = async (page: Page, ...names: string[]) => {
-  await page.goto('/scientific/')
-  await page.getByRole('tab', { name: 'All package readers' }).click()
+const loadScientificFiles = async (page: Page, names: readonly string[]) => {
   await page
     .locator('#scientific-generic-files')
     .setInputFiles(names.map((name) => `tests/fixtures/scientific-containers/${name}`))
@@ -524,6 +583,11 @@ const openScientificFiles = async (page: Page, ...names: string[]) => {
     timeout: 10_000,
   })
   await page.locator('#scientific-range-mode').selectOption('dataset')
+}
+
+const openScientificFiles = async (page: Page, ...names: string[]) => {
+  await openReaderTab(page)
+  await loadScientificFiles(page, names)
 }
 
 const readSpectrumCsv = async (page: Page) => {
@@ -575,7 +639,7 @@ test('compares point and rectangle spectra, saves CSV and drags a calibrated Ram
   await expect(page.locator('#spectrum-marker-a')).toBeHidden()
 })
 
-for (const [reader, names, dimensions, indices, range] of [
+const acquisitions = [
   ['imzml', ['ions.imzML', 'ions.ibd'], '3 × 2', [], '101.000–106.000'],
   ['nanonis-3ds', ['bias.3ds'], '3 × 2', [4], '41.0000–46.0000'],
   ['lsm', ['stack.lsm'], '4 × 3', [1, 1, 1], '1110.00–1121.00'],
@@ -628,89 +692,104 @@ for (const [reader, names, dimensions, indices, range] of [
   ['dicom', ['tiled-slide.dcm'], '5 × 3', [1, 1], 'RGB 0–255'],
   ['eer', ['falcon.eer'], '32 × 10', [0], '0.00000–1.00000'],
   ['ventana', ['joints.bif'], '28 × 32', [], 'RGB 0–255'],
-] as const) {
-  test(`discovers and displays ${reader} in the scientific worker`, async ({ page }) => {
-    await openScientificFiles(page, ...names)
-    await expect(page.locator('#scientific-metric-physical')).toContainText(`purejsimage/${reader}`)
-    await expect(page.locator('#scientific-metric-dimensions')).toHaveText(dimensions)
-    const inputs = page.locator('#scientific-generic-fixed-axes input')
-    for (const [i, index] of indices.entries()) await inputs.nth(i).fill(String(index))
-    if (range) await expect(page.locator('#scientific-metric-range')).toHaveText(range)
-    if (reader === 'nexrad-level2') {
-      await expect(page.locator('#scientific-comparison-caption')).toContainText(
-        'gray marks range-folded gates',
+] as const
+
+const checkAcquisition = async (
+  page: Page,
+  [reader, names, dimensions, indices, range]: (typeof acquisitions)[number],
+) => {
+  await loadScientificFiles(page, names)
+  await expect(page.locator('#scientific-metric-physical')).toContainText(`purejsimage/${reader}`)
+  await expect(page.locator('#scientific-metric-dimensions')).toHaveText(dimensions)
+  const inputs = page.locator('#scientific-generic-fixed-axes input')
+  for (const [i, index] of indices.entries()) await inputs.nth(i).fill(String(index))
+  if (range) await expect(page.locator('#scientific-metric-range')).toHaveText(range)
+  if (reader === 'nexrad-level2') {
+    await expect(page.locator('#scientific-comparison-caption')).toContainText(
+      'gray marks range-folded gates',
+    )
+    const samples = await page.locator('#scientific-comparison-image').evaluate((node) => {
+      if (!(node instanceof HTMLCanvasElement)) throw new Error('Missing radar view')
+      const sample = (x: number) =>
+        Array.from(node.getContext('2d')?.getImageData(x, 82, 1, 1).data ?? [])
+      return [sample(254), sample(263)]
+    })
+    expect(samples).toEqual([
+      [132, 132, 132, 255],
+      [0, 0, 0, 0],
+    ])
+  }
+  if (reader === 'dicom') {
+    await expect
+      .poll(() =>
+        page.locator('#scientific-canvas').evaluate((node) => {
+          if (!(node instanceof HTMLCanvasElement)) throw new Error('Missing slide canvas')
+          return Array.from(node.getContext('2d')?.getImageData(2, 1, 1, 1).data ?? [])
+        }),
       )
-      const samples = await page.locator('#scientific-comparison-image').evaluate((node) => {
-        if (!(node instanceof HTMLCanvasElement)) throw new Error('Missing radar view')
-        const sample = (x: number) =>
-          Array.from(node.getContext('2d')?.getImageData(x, 82, 1, 1).data ?? [])
-        return [sample(254), sample(263)]
-      })
-      expect(samples).toEqual([
-        [132, 132, 132, 255],
-        [0, 0, 0, 0],
-      ])
-    }
-    if (reader === 'dicom') {
-      await expect
-        .poll(() =>
-          page.locator('#scientific-canvas').evaluate((node) => {
-            if (!(node instanceof HTMLCanvasElement)) throw new Error('Missing slide canvas')
-            return Array.from(node.getContext('2d')?.getImageData(2, 1, 1, 1).data ?? [])
-          }),
-        )
-        .toEqual([132, 12, 21, 255])
-    }
-    if (reader === 'scn') {
-      await page.locator('#scientific-dataset').selectOption('region-1')
-      await expect(page.locator('#scientific-metric-dimensions')).toHaveText('12 × 8')
-    }
-    if (reader === 'vti') {
-      await page.locator('#scientific-dataset').selectOption('cell/label')
-      await expect(page.locator('#scientific-metric-dimensions')).toHaveText('3 × 2')
-      await expect(page.locator('#scientific-metric-range')).toHaveText('-15.0000–-10.0000')
-    }
-    if (reader === 'philips-tiff') {
-      const pixels = await page.locator('#scientific-canvas').evaluate((node) => {
-        if (!(node instanceof HTMLCanvasElement)) throw new Error('Missing slide canvas')
-        return Array.from(node.getContext('2d')?.getImageData(15, 16, 2, 1).data ?? [])
-      })
-      expect(pixels).toEqual([25, 36, 76, 255, 0, 0, 0, 0])
-    }
-    if (reader === 'edf') {
-      await page.locator('#scientific-dataset').selectOption('frame/1')
-      await expect(page.locator('#scientific-metric-dimensions')).toHaveText('2 × 3')
-      await expect(page.locator('#scientific-metric-range')).toHaveText('-5.75000–6.25000')
-    }
-    if (reader === 'afni') {
-      await page.locator('#scientific-dataset').selectOption('brick-1')
-      await expect(page.locator('#scientific-metric-range')).toHaveText('0.00000–23.0000')
-      await inputs.first().fill('1')
-      await expect(page.locator('#scientific-metric-range')).toHaveText('100.000–123.000')
-    }
-    if (reader === 'minc2') {
-      await page.locator('#scientific-dataset').selectOption('scaled')
-      await expect(page.locator('#scientific-dataset')).toHaveValue('scaled')
-      await expect(page.locator('#scientific-metric-range')).not.toHaveText('44.0000–255.000')
-      await inputs.nth(0).fill('1')
-      await inputs.nth(1).fill('1')
-      await expect(page.locator('#scientific-metric-range')).toHaveText('144.000–420.000')
-    }
-    if (reader === 'ptu') {
-      await page.locator('#scientific-dataset').selectOption('decay')
-      await expect(page.locator('#scientific-spectral-label')).toContainText('ns')
-      await page.locator('#scientific-spectral-reduction').selectOption('sum')
-      await page.locator('#scientific-spectral-to').fill('2.5')
-      await page.locator('#scientific-spectral-from').fill('0.5')
-      await page.locator('#scientific-spectral-from').blur()
-      await expect(page.locator('#scientific-metric-range')).toHaveText('4.00000–9.00000')
-    }
-    if (reader === 'sdt') {
-      await page.locator('#scientific-spectral-reduction').selectOption('sum')
-      await page.locator('#scientific-spectral-to').fill('2.5')
-      await page.locator('#scientific-spectral-from').fill('0.5')
-      await page.locator('#scientific-spectral-from').blur()
-      await expect(page.locator('#scientific-metric-range')).toHaveText('11.0000–66.0000')
+      .toEqual([132, 12, 21, 255])
+  }
+  if (reader === 'scn') {
+    await page.locator('#scientific-dataset').selectOption('region-1')
+    await expect(page.locator('#scientific-metric-dimensions')).toHaveText('12 × 8')
+  }
+  if (reader === 'vti') {
+    await page.locator('#scientific-dataset').selectOption('cell/label')
+    await expect(page.locator('#scientific-metric-dimensions')).toHaveText('3 × 2')
+    await expect(page.locator('#scientific-metric-range')).toHaveText('-15.0000–-10.0000')
+  }
+  if (reader === 'philips-tiff') {
+    const pixels = await page.locator('#scientific-canvas').evaluate((node) => {
+      if (!(node instanceof HTMLCanvasElement)) throw new Error('Missing slide canvas')
+      return Array.from(node.getContext('2d')?.getImageData(15, 16, 2, 1).data ?? [])
+    })
+    expect(pixels).toEqual([25, 36, 76, 255, 0, 0, 0, 0])
+  }
+  if (reader === 'edf') {
+    await page.locator('#scientific-dataset').selectOption('frame/1')
+    await expect(page.locator('#scientific-metric-dimensions')).toHaveText('2 × 3')
+    await expect(page.locator('#scientific-metric-range')).toHaveText('-5.75000–6.25000')
+  }
+  if (reader === 'afni') {
+    await page.locator('#scientific-dataset').selectOption('brick-1')
+    await expect(page.locator('#scientific-metric-range')).toHaveText('0.00000–23.0000')
+    await inputs.first().fill('1')
+    await expect(page.locator('#scientific-metric-range')).toHaveText('100.000–123.000')
+  }
+  if (reader === 'minc2') {
+    await page.locator('#scientific-dataset').selectOption('scaled')
+    await expect(page.locator('#scientific-dataset')).toHaveValue('scaled')
+    await expect(page.locator('#scientific-metric-range')).not.toHaveText('44.0000–255.000')
+    await inputs.nth(0).fill('1')
+    await inputs.nth(1).fill('1')
+    await expect(page.locator('#scientific-metric-range')).toHaveText('144.000–420.000')
+  }
+  if (reader === 'ptu') {
+    await page.locator('#scientific-dataset').selectOption('decay')
+    await expect(page.locator('#scientific-spectral-label')).toContainText('ns')
+    await page.locator('#scientific-spectral-reduction').selectOption('sum')
+    await page.locator('#scientific-spectral-to').fill('2.5')
+    await page.locator('#scientific-spectral-from').fill('0.5')
+    await page.locator('#scientific-spectral-from').blur()
+    await expect(page.locator('#scientific-metric-range')).toHaveText('4.00000–9.00000')
+  }
+  if (reader === 'sdt') {
+    await page.locator('#scientific-spectral-reduction').selectOption('sum')
+    await page.locator('#scientific-spectral-to').fill('2.5')
+    await page.locator('#scientific-spectral-from').fill('0.5')
+    await page.locator('#scientific-spectral-from').blur()
+    await expect(page.locator('#scientific-metric-range')).toHaveText('11.0000–66.0000')
+  }
+}
+
+for (let start = 0; start < acquisitions.length; start += 6) {
+  const batch = acquisitions.slice(start, start + 6)
+  test(`discovers and displays ${batch.map(([reader]) => reader).join(', ')} in the scientific worker`, async ({
+    page,
+  }) => {
+    await openReaderTab(page)
+    for (const item of batch) {
+      await test.step(item[0], () => checkAcquisition(page, item))
     }
   })
 }
@@ -793,16 +872,21 @@ test('maps Velox SpectrumStream events independently by frame and detector', asy
   await expect(page.locator('#scientific-metric-range')).toHaveText('0.00000–1.00000')
 })
 
+const selectStoreFolder = async (page: Page, folder: string) => {
+  await openReaderTab(page)
+  const input = page.locator('#scientific-generic-folder')
+  await input.setInputFiles(`tests/fixtures/scientific-containers/${folder}`, { timeout: 15_000 })
+  // Folder enumeration can finish after setInputFiles in WebKit. The change
+  // handler populates this select and checks for hidden metadata together.
+  await expect(page.locator('#scientific-generic-primary')).toBeEnabled({ timeout: 10_000 })
+}
+
 for (const [folder, reader, primary, range] of [
   ['sample.n5', 'n5', 'attributes.json', '101.000–112.000'],
   ['sample.precomputed', 'neuroglancer', 'info', '1101.00–1112.00'],
 ] as const) {
   test(`opens a local ${reader} store with nested chunks`, async ({ page }) => {
-    await page.goto('/scientific/')
-    await page.getByRole('tab', { name: 'All package readers' }).click()
-    await page
-      .locator('#scientific-generic-folder')
-      .setInputFiles(`tests/fixtures/scientific-containers/${folder}`)
+    await selectStoreFolder(page, folder)
     await expect(page.locator('#scientific-generic-primary option:checked')).toHaveText(primary)
     await page.locator('#scientific-open-generic').click()
     await expect(page.locator('#scientific-metric-physical')).toContainText(`purejsimage/${reader}`)
@@ -869,11 +953,7 @@ for (const [folder, x, y] of [
   test(`waits for explicit axes before showing a generic Zarr array from ${folder}`, async ({
     page,
   }) => {
-    await page.goto('/scientific/')
-    await page.getByRole('tab', { name: 'All package readers' }).click()
-    await page
-      .locator('#scientific-generic-folder')
-      .setInputFiles(`tests/fixtures/scientific-containers/${folder}`)
+    await selectStoreFolder(page, folder)
     const primary = page.locator('#scientific-generic-primary option:checked')
     if (
       folder === 'sample-v2.zarr' &&
@@ -923,11 +1003,7 @@ for (const [folder, reader, primary] of [
   ['mirax-example', 'mirax', 'scan.mrxs'],
 ] as const) {
   test(`resolves nested companions for ${reader}`, async ({ page }) => {
-    await page.goto('/scientific/')
-    await page.getByRole('tab', { name: 'All package readers' }).click()
-    await page
-      .locator('#scientific-generic-folder')
-      .setInputFiles(`tests/fixtures/scientific-containers/${folder}`)
+    await selectStoreFolder(page, folder)
     await expect(page.locator('#scientific-generic-primary option:checked')).toHaveText(primary)
     await page.locator('#scientific-open-generic').click()
     await expect(page.locator('#scientific-metric-physical')).toContainText(`purejsimage/${reader}`)

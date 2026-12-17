@@ -161,14 +161,15 @@ const volumeAxis = (
   active: ScientificDataset,
   x: ScientificAxisDescriptor,
   y: ScientificAxisDescriptor,
-): ScientificAxisDescriptor | undefined =>
-  active.descriptor.axes.find(
+): ScientificAxisDescriptor | undefined => {
+  // A FITS cube can name its third image axis WAVE or FREQ. It still
+  // navigates through slices, unlike an ENVI band controlled separately.
+  const channel = formatMetadata(active, 'purejsimage:fits') ? undefined : channelAxis(active)
+  return active.descriptor.axes.find(
     (candidate) =>
-      candidate !== x &&
-      candidate !== y &&
-      candidate !== channelAxis(active) &&
-      candidate.length > 1,
+      candidate !== x && candidate !== y && candidate !== channel && candidate.length > 1,
   )
+}
 
 const fixedIndices = (
   active: ScientificDataset,
@@ -264,6 +265,12 @@ const openedMetadata = (
   const actualCenters = spectralCenters?.filter((value): value is number => value !== null) ?? []
   const envi = formatMetadata(active, 'purejsimage:envi')
   const fits = formatMetadata(active, 'purejsimage:fits')
+  const original = formatMetadata(
+    active,
+    'purejsimage:multidimensional-raster-dataset',
+  )?.sourceMetadata
+  const fitsValues = fits && isMetadataObject(original) ? original : undefined
+  const blank = metadataString(fitsValues, 'BLANK')
   const mrc = formatMetadata(active, 'purejsimage:mrc')
   const cbf = formatMetadata(active, 'purejsimage:cbf')
   const detector = isMetadataObject(cbf?.detector) ? cbf.detector : undefined
@@ -378,7 +385,14 @@ const openedMetadata = (
       : { enviFileType: enviFileType === 'ENVI Classification' ? enviFileType : 'ENVI Standard' }),
     ...(Array.isArray(envi?.classes) ? { classificationClasses: envi.classes.length } : {}),
     ...(fitsHdu === undefined ? {} : { fitsHdu }),
-    ...(fits === undefined ? {} : { fitsPrimary: fits.primary === true }),
+    ...(fits === undefined
+      ? {}
+      : {
+          fitsPrimary: fits.primary === true,
+          bscale: metadataString(fitsValues, 'BSCALE') ?? '1',
+          bzero: metadataString(fitsValues, 'BZERO') ?? '0',
+          ...(blank === undefined ? {} : { blank }),
+        }),
     ...(bitpix === undefined ? {} : { bitpix }),
     ...(openedDocument.reader.id !== 'purejsimage/fits'
       ? {}
@@ -1040,6 +1054,7 @@ const render = async (
 }
 
 const downloadPng = async (): Promise<void> => {
+  const sequence = latestSequence
   const display = latestDisplay
   if (!display) throw new Error('Render a scientific display before downloading it')
   const sink = new Uint8ArraySink()
@@ -1067,7 +1082,7 @@ const downloadPng = async (): Promise<void> => {
   })
   await encoder.finish()
   const data = Uint8Array.from(sink.toUint8Array())
-  post({ type: 'png', data }, [data.buffer])
+  post({ type: 'png', sequence, data }, [data.buffer])
 }
 
 const regionSpectrum = async (
@@ -1165,5 +1180,12 @@ scope.onmessage = (event): void => {
       },
     )
   }
-  void operation.catch((cause: unknown) => post({ type: 'error', message: errorMessage(cause) }))
+  const sequence = latestSequence
+  void operation.catch((cause: unknown) =>
+    post({
+      type: 'error',
+      ...(request.type === 'render' || request.type === 'download-png' ? { sequence } : {}),
+      message: errorMessage(cause),
+    }),
+  )
 }
