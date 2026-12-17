@@ -5,6 +5,10 @@ them offline. The scientific reader smoke workloads use the same input bytes.
 
 | Files | How they were made and what to check |
 | --- | --- |
+| `matrix.mat` | The HDF5 C library wrote arrays A and B after a 512-byte MATLAB user block. A has rows 1 through 3 and 4 through 6. B adds a second plane with 10 added to each value. A character variable tests filtering. |
+| `volume.bdv.h5` | The HDF5 C library wrote two time points and one setup. The first stores 0 through 23 at level 0 and 91 through 94 at level 1. The second adds 100 to both levels. |
+| `spectra.hspy`, `spectra.zspy` | The HDF5 C library and Python ZipFile wrote a 2×3×4 uint16 Scan experiment. The last spectrum contains 20 through 23 with a 0.25 eV step. The ZIP appends corrected attribute records after invalid ones. |
+| `image.bcf` | Synthetic Bruker SFS 2.6 with a 3×2 microscope image containing 1 through 6. Its summed spectrum contains 10, 20, 30 and 40 counts with a 0.01 keV step from −0.5 keV. |
 | `a.ome.tif`, `b.ome.tif` | Two 2×2 TIFFs with OME-XML and different root UUIDs. Each uses IFD 0. The first Z plane contains 1 through 4 and the second contains 101 through 104. Opening the first alone must fail. |
 | `imagej.tif` | Twelve 2×2 pages with ImageJ metadata for two channels, three slices and two frames. The first pixel of page i is 10i + 1. |
 | `image06.ozx` | A stored ZIP with an OME-Zarr 0.6 image, 0.5 micrometer pixels and one 2×2 little-endian uint16 chunk containing 1 through 4. |
@@ -32,3 +36,13 @@ at the listed absolute offsets. Read 16-bit samples there in little-endian order
 | [Nikon MeOh](https://downloads.openmicroscopy.org/images/ND2/aryeh/MeOh_high_fluo_003.nd2) | `8e23bb594cd18314f9c18e70d736088ae46f8bc696ab7dc047784be416d7a706` | At 11904578, uint16 values 0, 32, 27 |
 | [Zeiss IDR0011](https://downloads.openmicroscopy.org/images/Zeiss-CZI/idr0011/Plate1-Blue-A_TS-Stinger/Plate1-Blue-A-02-Scene-1-P2-E1-01.czi) | `494936fa5a8c2e53b73672980986e2c44f3779e9b709ebfd406ffda723336376` | At 25649501, uint16 values 1050, 938, 921 |
 | [Hamamatsu CMU-1](https://openslide.cs.cmu.edu/download/openslide-testdata/Hamamatsu/CMU-1.ndpi) | `edf4a1ccf395c7000ae93ad3b44c07d97043810e00be0c1d167dd09bbe436e46` | Level 3 JPEG strip at 197919169, length 53800. PureJsImage returned RGB (204, 194, 181) for all three pixels. ImageMagick returned (204, 194, 182). |
+
+For the following checks, start at the origin. Fix higher indices at zero.
+Display axis 1 horizontally and axis 0 vertically for HyperSpy.
+
+| File | SHA-256 | Check |
+| --- | --- | --- |
+| [matio MATLAB v7.3](https://raw.githubusercontent.com/tbeu/matio/master/share/test_file_hdf5.mat) | `a0fe75415e2d6c22f9243c788f75c08fc145911cbcf8c4b67968848a2d8c0f17` | The first row of variable d starts with 1, 6, 11 in a 5×10 matrix. |
+| [RosettaSciIO HSpy](https://raw.githubusercontent.com/hyperspy/rosettasciio/main/rsciio/tests/data/hspy/example2_v3.1.hspy) | `7e598f0ba4af5c5ce40d1511c650ddcf3ff387f9d0ddd9bf2baf7c3f60597b60` | The 16×16 diffraction pattern starts with 834, 823, 834. Both axes have a step of 0.17443285882472992 in 1/nm. |
+| [RosettaSciIO ZSpy](https://raw.githubusercontent.com/hyperspy/rosettasciio/main/rsciio/tests/data/zspy/signal1d_10x10-ZipStore.zspy) | `adab307009ff9e1daa7089bbb3ac42985d8a94ae6a0b219c08fdcb8dab36c179` | The first three int64 samples are 0, 1, 2. |
+| [RosettaSciIO Bruker](https://raw.githubusercontent.com/hyperspy/rosettasciio/main/rsciio/tests/data/bruker/30x30_instructively_packed_16bit_compressed.bcf) | `2ed9597332ee09e760ccc192f84750c18fa6c260b72e4916ac1939691efa259e` | The AsB image starts with 23008, 18736, 25024. SpectrumData0 totals 18,621,587 counts. |

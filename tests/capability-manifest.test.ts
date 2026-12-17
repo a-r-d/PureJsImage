@@ -43,6 +43,11 @@ import { nanonisSxmReaderDescriptor } from '../src/scientific/readers/nanonis-sx
 import { ncemEmdReaderDescriptor } from '../src/scientific/readers/ncem-emd.ts'
 import { niftiReaderDescriptor } from '../src/scientific/readers/nifti.ts'
 import { npyReaderDescriptor } from '../src/scientific/readers/npy.ts'
+import { bcfReaderDescriptor } from '../src/scientific/readers/bcf.ts'
+import { zspyReaderDescriptor } from '../src/scientific/readers/zspy.ts'
+import { hspyReaderDescriptor } from '../src/scientific/readers/hspy.ts'
+import { matReaderDescriptor } from '../src/scientific/readers/mat.ts'
+import { bdvReaderDescriptor } from '../src/scientific/readers/bdv.ts'
 import { hdf5ReaderDescriptor } from '../src/scientific/readers/hdf5.ts'
 import { npzReaderDescriptor } from '../src/scientific/readers/npz.ts'
 import { imsReaderDescriptor } from '../src/scientific/readers/ims.ts'
@@ -120,6 +125,11 @@ const runtimeScientificReaders: readonly ScientificReaderDescriptor[] = [
   metaImageReaderDescriptor,
   niftiReaderDescriptor,
   npyReaderDescriptor,
+  bcfReaderDescriptor,
+  zspyReaderDescriptor,
+  hspyReaderDescriptor,
+  matReaderDescriptor,
+  bdvReaderDescriptor,
   hdf5ReaderDescriptor,
   npzReaderDescriptor,
   imsReaderDescriptor,

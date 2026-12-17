@@ -60,6 +60,55 @@ const representative = (options: Parameters<typeof workload>[0]): ScientificWork
 
 export const scientificReaderWorkloads: readonly ScientificWorkload[] = Object.freeze([
   workload({
+    id: 'container-bcf',
+    title: 'Bruker BCF plane',
+    readerId: 'purejsimage/bcf',
+    fixtureId: 'container-bcf',
+    selection: plane({ displayAxes: ['x', 'y'], region: { x: 0, y: 0, width: 2, height: 1 } }),
+    descriptorAssertion: { sampleType: 'uint16', componentCount: 1 },
+  }),
+  workload({
+    id: 'container-zspy',
+    title: 'HyperSpy ZSpy plane',
+    readerId: 'purejsimage/zspy',
+    fixtureId: 'container-zspy',
+    selection: plane({
+      displayAxes: ['axis2', 'axis1'],
+      region: { x: 0, y: 0, width: 2, height: 1 },
+    }),
+    descriptorAssertion: { sampleType: 'uint16', componentCount: 1 },
+  }),
+  workload({
+    id: 'container-hspy',
+    title: 'HyperSpy HSpy plane',
+    readerId: 'purejsimage/hspy',
+    fixtureId: 'container-hspy',
+    selection: plane({
+      displayAxes: ['axis2', 'axis1'],
+      region: { x: 0, y: 0, width: 2, height: 1 },
+    }),
+    descriptorAssertion: { sampleType: 'uint16', componentCount: 1 },
+  }),
+  workload({
+    id: 'container-mat',
+    title: 'MATLAB v7.3 plane',
+    readerId: 'purejsimage/mat',
+    fixtureId: 'container-mat',
+    selection: plane({
+      displayAxes: ['column', 'row'],
+      region: { x: 0, y: 0, width: 2, height: 1 },
+    }),
+    descriptorAssertion: { sampleType: 'uint16', componentCount: 1 },
+  }),
+  workload({
+    id: 'container-bdv',
+    title: 'BigDataViewer HDF5 plane',
+    readerId: 'purejsimage/bdv',
+    fixtureId: 'container-bdv',
+    selection: plane({ displayAxes: ['x', 'y'], region: { x: 0, y: 0, width: 2, height: 1 } }),
+    descriptorAssertion: { sampleType: 'uint16', componentCount: 1 },
+  }),
+  workload({
     id: 'container-hdf5',
     title: 'HDF5 plane',
     readerId: 'purejsimage/hdf5',

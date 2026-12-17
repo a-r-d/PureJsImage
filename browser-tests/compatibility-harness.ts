@@ -2642,7 +2642,7 @@ const browserTiffFixture = (
 
 const scientificTiffDocument = async (): Promise<BrowserWorkflowResult> => {
   const xml = new TextEncoder().encode(
-    '<?xml version="1.0"?><OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06"><Image ID="Image:0"><Pixels ID="Pixels:0" DimensionOrder="XYZCT" Type="uint16" SizeX="2" SizeY="1" SizeZ="1" SizeC="3" SizeT="1" PhysicalSizeX="0.5" PhysicalSizeXUnit="µm"><Channel ID="Channel:0" Name="RGB" SamplesPerPixel="3"/><TiffData IFD="0" PlaneCount="1"/></Pixels></Image></OME>',
+    '<?xml version="1.0"?><OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06"><Image ID="Image:0"><Pixels ID="Pixels:0" DimensionOrder="XYZCT" Type="uint16" SizeX="2" SizeY="1" SizeZ="1" SizeC="3" SizeT="1" PhysicalSizeX="0.5" PhysicalSizeXUnit="µm" TimeIncrement="12.5" TimeIncrementUnit="ms"><Channel ID="Channel:0" Name="RGB" SamplesPerPixel="3"/><TiffData IFD="0" PlaneCount="1"/></Pixels></Image></OME>',
   )
   const description = Uint8Array.from([...xml, 0])
   const feiMetadata = Uint8Array.from([
@@ -2763,10 +2763,14 @@ const scientificTiffDocument = async (): Promise<BrowserWorkflowResult> => {
   const x = dataset.descriptor.axes.find((axis) => axis.id === 'x')
   const y = dataset.descriptor.axes.find((axis) => axis.id === 'y')
   const channel = dataset.descriptor.axes.find((axis) => axis.id === 'channel')
+  const time = dataset.descriptor.axes.find((axis) => axis.id === 'time')
   if (
     x?.length !== 2 ||
     y?.length !== 1 ||
     channel?.length !== 1 ||
+    time?.unit !== 'ms' ||
+    time.coordinates.type !== 'linear' ||
+    time.coordinates.step !== 12.5 ||
     dataset.descriptor.components.length !== 3 ||
     dataset.descriptor.sampleType !== 'uint16' ||
     x.coordinates.type !== 'linear' ||

@@ -1,19 +1,28 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { type ScientificReader, ScientificReaderRegistry } from '../src/scientific/reader.ts'
+import { openZipArchive } from '../src/archive/zip.ts'
+import {
+  type ScientificOpenContext,
+  type ScientificReader,
+  ScientificReaderRegistry,
+} from '../src/scientific/reader.ts'
+import { bdvReader } from '../src/scientific/readers/bdv.ts'
 import { cziReader } from '../src/scientific/readers/czi.ts'
 import {
   hdf5Reader,
   hdf5StringAttributeValue,
   openHdf5File,
 } from '../src/scientific/readers/hdf5.ts'
+import { hspyReader } from '../src/scientific/readers/hspy.ts'
 import { imsReader } from '../src/scientific/readers/ims.ts'
 import { lifReader } from '../src/scientific/readers/lif.ts'
+import { matReader } from '../src/scientific/readers/mat.ts'
 import { nd2Reader } from '../src/scientific/readers/nd2.ts'
 import { ndpiReader } from '../src/scientific/readers/ndpi.ts'
 import { netcdf4Reader } from '../src/scientific/readers/netcdf4.ts'
 import { nexusReader } from '../src/scientific/readers/nexus.ts'
 import { createNpzReader, npzReader } from '../src/scientific/readers/npz.ts'
+import { createZspyReader, zspyReader } from '../src/scientific/readers/zspy.ts'
 import { MemorySource } from '../src/source.ts'
 
 const bytes = (name: string) =>
@@ -154,5 +163,192 @@ describe('microscope containers', () => {
     await expect(reader.open(context(name, bytes(name).slice(0, 30)))).rejects.toMatchObject({
       name: 'ImageError',
     })
+  })
+})
+describe('HyperSpy experiments', () => {
+  it.each([
+    [hspyReader, 'spectra.hspy'],
+    [zspyReader, 'spectra.zspy'],
+  ] as const)('reads calibrated series and transposed planes in $1', async (reader, name) => {
+    const doc = await new ScientificReaderRegistry([reader, hdf5Reader]).open(context(name))
+    expect(doc.reader.id).toBe(reader.descriptor.id)
+    const data = await doc.openDataset('Scan')
+    expect(data.descriptor.axes[2]).toMatchObject({
+      kind: 'spectral',
+      name: 'Energy',
+      unit: 'eV',
+      length: 4,
+      coordinates: { type: 'linear', origin: 10, step: 0.25 },
+    })
+    expect(data.descriptor.metadata?.hyperSpy).toMatchObject({
+      navigationAxes: ['axis0', 'axis1'],
+      signalAxes: ['axis2'],
+    })
+    if (!data.readSeries) throw new Error('Missing series reader')
+    const values: number[] = []
+    for await (const block of data.readSeries({
+      axisId: 'axis2',
+      fixedIndices: [
+        { axisId: 'axis0', index: 1 },
+        { axisId: 'axis1', index: 2 },
+      ],
+      start: 1,
+      length: 3,
+    })) {
+      values.push(...block.data)
+      block.release?.()
+    }
+    expect(values).toEqual([0, 21, 0, 22, 0, 23])
+    const plane = new Uint16Array(6)
+    for await (const block of data.readPlane({
+      displayAxes: ['axis0', 'axis1'],
+      fixedIndices: [{ axisId: 'axis2', index: 2 }],
+    })) {
+      const view = new DataView(block.data.buffer, block.data.byteOffset)
+      for (let y = 0; y < block.height; y++)
+        for (let x = 0; x < block.width; x++)
+          plane[(block.y + y) * 2 + block.x + x] = view.getUint16(block.stride * y + 2 * x)
+      block.release?.()
+    }
+    expect([...plane]).toEqual([2, 14, 6, 18, 10, 22])
+    await doc.close?.()
+  })
+  it('limits appended metadata to ZSpy attributes and rejects duplicate chunks', async () => {
+    const source = context('spectra.zspy').primary.source
+    await expect(openZipArchive(source)).rejects.toThrow(/duplicate member/)
+    const duplicate = bytes('spectra.zspy')
+    const tag = new TextEncoder().encode('data/1.0.0')
+    let changes = 0
+    for (let i = 0; i < duplicate.length; i++) {
+      if (!tag.every((v, j) => v === duplicate[i + j])) continue
+      duplicate[i + 5] = 48
+      changes++
+    }
+    expect(changes).toBe(2)
+    await expect(zspyReader.open(context('spectra.zspy', duplicate))).rejects.toThrow(
+      /duplicate member/,
+    )
+    await expect(
+      createZspyReader({ experiment: 'Missing' }).open(context('spectra.zspy')),
+    ).rejects.toThrow(/No matching/)
+    expect(() => createZspyReader({ experiment: '../Scan' })).toThrow()
+  })
+  it('resolves a named directory experiment and rejects incompatible axis metadata', async () => {
+    const archive = await openZipArchive(
+      context('spectra.zspy').primary.source,
+      {},
+      undefined,
+      'zspy',
+    )
+    const reader = createZspyReader({ experiment: 'Scan' })
+    let override: string | undefined
+    const input: ScientificOpenContext = {
+      ...context('test.zspy/.zgroup', await archive.read('.zgroup')),
+      companions: {
+        async resolve(request) {
+          if (request.kind !== 'relative-name') return undefined
+          const path = request.name.slice('test.zspy/'.length)
+          if (!archive.get(path)) return undefined
+          const data =
+            override && path.endsWith('axis-2/.zattrs')
+              ? new TextEncoder().encode(override)
+              : await archive.read(path)
+          return context(request.name, data).primary
+        },
+      },
+    }
+    const doc = await new ScientificReaderRegistry([reader]).open(input)
+    expect(doc.datasets[0]?.identity.resources.length).toBeGreaterThan(1)
+    const dataset = await doc.openDataset('Scan')
+    const blocks = dataset.readPlane({
+      displayAxes: ['axis2', 'axis1'],
+      fixedIndices: [{ axisId: 'axis0', index: 1 }],
+      width: 2,
+      height: 1,
+    })
+    const values: number[] = []
+    for await (const block of blocks) {
+      values.push(...block.data)
+      block.release?.()
+    }
+    expect(values).toEqual([0, 12, 0, 13])
+    await doc.close?.()
+    override = '{"_type":"DataAxis"}'
+    await expect(reader.open(input)).rejects.toThrow(/uniform axes/)
+    override = '{"size":3,"navigate":false,"offset":0,"scale":0.25}'
+    await expect(reader.open(input)).rejects.toThrow(/Invalid HyperSpy axis/)
+    await expect(hspyReader.open(context('signal.nxs'))).rejects.toThrow(/file_format/)
+  })
+})
+
+describe('MATLAB v7.3 and BigDataViewer', () => {
+  it('preserves MATLAB rows, columns and higher dimensions and skips text', async () => {
+    const doc = await matReader.open(context('matrix.mat'))
+    expect(doc.datasets.map((d) => d.id)).toEqual(['A', 'B'])
+    const data = await doc.openDataset('B')
+    expect(data.descriptor.axes.map((a) => [a.id, a.length])).toEqual([
+      ['row', 2],
+      ['column', 3],
+      ['dim3', 2],
+    ])
+    if (!data.readSeries) throw new Error('Missing series reader')
+    const values: number[] = []
+    for await (const block of data.readSeries({
+      axisId: 'dim3',
+      fixedIndices: [
+        { axisId: 'row', index: 1 },
+        { axisId: 'column', index: 2 },
+      ],
+    })) {
+      values.push(...block.data)
+    }
+    expect(values).toEqual([0, 6, 0, 16])
+    await doc.close?.()
+    expect(await read(matReader, 'matrix.mat', 'A', ['column', 'row'], {})).toEqual([1, 2])
+    expect(await read(matReader, 'matrix.mat', 'B', ['row', 'column'], { dim3: 1 })).toEqual([
+      11, 14,
+    ])
+    await expect(matReader.open(context('fake.mat', bytes('signal.nxs')))).rejects.toThrow(/MATLAB/)
+  })
+  it('keeps BDV time points separate and uses the requested level', async () => {
+    expect(await read(bdvReader, 'volume.bdv.h5', 't00001/s00', ['x', 'y'], { z: 1 })).toEqual([
+      112, 113,
+    ])
+    expect(await read(bdvReader, 'volume.bdv.h5', 't00000/s00', ['x', 'y'], { z: 0 }, 1)).toEqual([
+      91, 92,
+    ])
+    const registry = new ScientificReaderRegistry([hdf5Reader, bdvReader])
+    expect((await registry.detect(context('volume.bdv.h5'))).reader.id).toBe('purejsimage/bdv')
+    expect((await registry.detect(context('volume.h5', bytes('volume.bdv.h5')))).reader.id).toBe(
+      'purejsimage/hdf5',
+    )
+    await expect(bdvReader.open(context('signal.nxs'))).rejects.toThrow(/No supported/)
+  })
+  it('resolves a relative SpimData file and binds both resources to each view', async () => {
+    const input = (path: string): ScientificOpenContext => ({
+      ...context(
+        'scan/stack.xml',
+        new TextEncoder().encode(
+          `<SpimData version="0.2"><BasePath type="relative">.</BasePath><SequenceDescription><ImageLoader format="bdv.hdf5"><hdf5 type="relative">${path}</hdf5></ImageLoader></SequenceDescription></SpimData>`,
+        ),
+      ),
+      companions: {
+        async resolve(request) {
+          if (request.kind === 'relative-name' && request.name === 'scan/stack.h5')
+            return context(request.name, bytes('volume.bdv.h5')).primary
+          return undefined
+        },
+      },
+    })
+    const doc = await new ScientificReaderRegistry([bdvReader]).open(input('stack.h5'))
+    expect(doc.datasets.map((d) => d.id)).toEqual(['t00000/s00', 't00001/s00'])
+    expect(doc.datasets[0]?.identity.resources.map((r) => r.id)).toEqual([
+      'scan/stack.h5',
+      'scan/stack.xml',
+    ])
+    await doc.close?.()
+    await expect(bdvReader.open(input('../stack.h5'))).rejects.toThrow(/traversal/)
+    await expect(bdvReader.open(input('other.h5'))).rejects.toThrow(/Missing/)
+    await expect(bdvReader.open(input('https://example.org/data.h5'))).rejects.toThrow(/relative/)
   })
 })

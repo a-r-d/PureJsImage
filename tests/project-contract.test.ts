@@ -863,6 +863,11 @@ describe('package contract', () => {
       'purejsimage/scientific/readers/dicom',
       'purejsimage/scientific/readers/nifti',
       'purejsimage/scientific/readers/npy',
+      'purejsimage/scientific/readers/bcf',
+      'purejsimage/scientific/readers/zspy',
+      'purejsimage/scientific/readers/hspy',
+      'purejsimage/scientific/readers/mat',
+      'purejsimage/scientific/readers/bdv',
       'purejsimage/scientific/readers/hdf5',
       'purejsimage/scientific/readers/npz',
       'purejsimage/scientific/readers/ims',
@@ -928,6 +933,11 @@ describe('package contract', () => {
     expect(allScientificReaders).toHaveProperty('metaImageReader')
     expect(allScientificReaders).toHaveProperty('niftiReader')
     expect(allScientificReaders).toHaveProperty('npyReader')
+    expect(allScientificReaders).toHaveProperty('bcfReader')
+    expect(allScientificReaders).toHaveProperty('zspyReader')
+    expect(allScientificReaders).toHaveProperty('hspyReader')
+    expect(allScientificReaders).toHaveProperty('matReader')
+    expect(allScientificReaders).toHaveProperty('bdvReader')
     expect(allScientificReaders).toHaveProperty('hdf5Reader')
     expect(allScientificReaders).toHaveProperty('npzReader')
     expect(allScientificReaders).toHaveProperty('imsReader')
@@ -1148,6 +1158,11 @@ describe('package contract', () => {
       './scientific/readers/meta-image',
       './scientific/readers/nifti',
       './scientific/readers/npy',
+      './scientific/readers/bcf',
+      './scientific/readers/zspy',
+      './scientific/readers/hspy',
+      './scientific/readers/mat',
+      './scientific/readers/bdv',
       './scientific/readers/hdf5',
       './scientific/readers/npz',
       './scientific/readers/ims',

@@ -1,5 +1,5 @@
-import { throwIfAborted } from '../abort.ts'
 import type { AbortOptions } from '../abort.ts'
+import { throwIfAborted } from '../abort.ts'
 import { crc32 } from '../codecs/crc32.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
 import type { ImageSource, ImageSourceReadOptions } from '../source.ts'
@@ -385,6 +385,7 @@ export const openZipArchive = async (
   source: ImageSource,
   options: Readonly<ZipLimits> = {},
   signal?: AbortSignal,
+  mode: 'strict' | 'zspy' = 'strict',
 ): Promise<ZipArchive> => {
   throwIfAborted(signal)
   const limits = resolveLimits(options)
@@ -422,7 +423,11 @@ export const openZipArchive = async (
     const path = normalizeZipPath(
       decodeName(bytes.subarray(cursor + 46, cursor + 46 + nameLength), (flags & 0x0800) !== 0),
     )
-    if (paths.has(path)) throw invalidInput(`ZIP contains duplicate member ${path}`)
+    // ZSpy ZipStore appends an updated .zattrs record for every metadata edit.
+    // The path index resolves the final record. Charge every version to the limits.
+    const updatedAttributes = mode === 'zspy' && (path === '.zattrs' || path.endsWith('/.zattrs'))
+    if (paths.has(path) && !updatedAttributes)
+      throw invalidInput(`ZIP contains duplicate member ${path}`)
     paths.add(path)
     const sizes = zip64Values(
       bytes.subarray(cursor + 46 + nameLength, cursor + 46 + nameLength + extraLength),

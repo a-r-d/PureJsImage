@@ -377,7 +377,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "volume"
     ],
     "directRangeReads": true,
-    "boundary": "Read implicit and explicit IFD mappings, RGB stacks and named companion files with matching OME UUIDs. Unresolved references and mixed samples per channel are rejected."
+    "boundary": "Read implicit and explicit IFD mappings, RGB stacks and named companion files with matching OME UUIDs. The time axis uses complete, consistent Plane DeltaT values, then a positive Pixels TimeIncrement, otherwise frame indices. Omitted time units default to seconds. Unresolved references and mixed samples per channel are rejected."
   },
   {
     "id": "purejsimage/ome-zarr",
@@ -525,10 +525,11 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "resourceModel": "single",
     "datasetKinds": [
       "image",
-      "volume"
+      "volume",
+      "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Velox HDF5 image hierarchy with rank-3 numeric image, diffraction, dense-map, DPC complex, or positive-half FFT arrays; bounded per-frame JSON metadata, explicit detector datasets and frame axes, exact native samples, and specific pruned-spectrum-image errors. Sparse SpectrumStream data and dense Spectrum entries remain outside this E2 boundary."
+    "boundary": "Read rank-3 numeric images, diffraction patterns, dense maps, DPC complex data and positive-half FFT arrays. Detector datasets and frame axes stay separate. Read dense rank-2 Spectrum arrays with one shared metadata column. Preserve native samples and use eV calibration when the detector is unambiguous. Sparse SpectrumStream events are unsupported."
   },
   {
     "id": "purejsimage/rpl",
@@ -835,6 +836,107 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "boundary": "Read little-endian slides below 4 GiB with one RGB or YCbCr JPEG strip per level. Select a focus plane, pyramid level or macro image. JPEG dimensions must match and fit in 16 bits. JPEG input and decoded size limits apply to the selected level. No restart-index acceleration."
   },
   {
+    "id": "purejsimage/bdv",
+    "version": "1.0.0",
+    "format": "BigDataViewer HDF5",
+    "packageExport": "purejsimage/scientific/readers/bdv",
+    "extensions": [
+      "bdv",
+      "h5",
+      "xml"
+    ],
+    "mediaTypes": [
+      "application/x-bdv"
+    ],
+    "resourceModel": "companion-set",
+    "datasetKinds": [
+      "image",
+      "volume",
+      "pyramid"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read native Z/Y/X cells by time point, setup and consecutive level. Open .bdv.h5 directly or supply a SpimData XML file with one relative HDF5 companion. For plain .h5, select the reader explicitly. Uses stored sample types and index coordinates. No partitions, registration transforms or fusion."
+  },
+  {
+    "id": "purejsimage/mat",
+    "version": "1.0.0",
+    "format": "MATLAB v7.3",
+    "packageExport": "purejsimage/scientific/readers/mat",
+    "extensions": [
+      "mat"
+    ],
+    "mediaTypes": [
+      "application/x-matlab-data"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "volume",
+      "spectrum"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read top-level dense real integer, single and double arrays with a MATLAB 7.3 header. Dimensions follow MATLAB order, starting with row and column. Skip cells, structures, sparse, complex, empty and character arrays."
+  },
+  {
+    "id": "purejsimage/hspy",
+    "version": "1.0.0",
+    "format": "HyperSpy HSpy",
+    "packageExport": "purejsimage/scientific/readers/hspy",
+    "extensions": [
+      "hspy"
+    ],
+    "mediaTypes": [
+      "application/x-hspy"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "volume",
+      "spectrum"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read dense numeric HyperSpy HDF5 experiments with uniform axes. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported."
+  },
+  {
+    "id": "purejsimage/zspy",
+    "version": "1.0.0",
+    "format": "HyperSpy ZSpy",
+    "packageExport": "purejsimage/scientific/readers/zspy",
+    "extensions": [
+      "zspy"
+    ],
+    "mediaTypes": [
+      "application/x-zspy"
+    ],
+    "resourceModel": "directory-like",
+    "datasetKinds": [
+      "image",
+      "volume",
+      "spectrum"
+    ],
+    "directRangeReads": false,
+    "boundary": "Read dense numeric HyperSpy experiments with uniform axes in root-level Zarr v2 ZIP stores or directories. The last .zattrs entry wins. Duplicate chunks are rejected. For directories, open .zgroup and select a named experiment or use the default __unnamed__. Zarr chunk and ZIP limits apply."
+  },
+  {
+    "id": "purejsimage/bcf",
+    "version": "1.0.0",
+    "format": "Bruker BCF",
+    "packageExport": "purejsimage/scientific/readers/bcf",
+    "extensions": [
+      "bcf"
+    ],
+    "mediaTypes": [
+      "application/x-bruker-bcf"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "spectrum"
+    ],
+    "directRangeReads": false,
+    "boundary": "Read Bruker SFS 2.6 and 2.8 files with a single directory chunk and a single HeaderData index chunk. Embedded uint16 images and summed uint32 EDS spectra up to 65,536 channels are supported. Load HeaderData in memory at open, up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No per-pixel spectrum maps or EBSD."
+  },
+  {
     "id": "purejsimage/npy",
     "version": "1.0.0",
     "format": "NumPy NPY",
@@ -965,6 +1067,11 @@ export const importGeneratedScientificReaderModule = (id: string): Promise<unkno
     case "purejsimage/netcdf4": return import('./readers/netcdf4.ts')
     case "purejsimage/nexus": return import('./readers/nexus.ts')
     case "purejsimage/ndpi": return import('./readers/ndpi.ts')
+    case "purejsimage/bdv": return import('./readers/bdv.ts')
+    case "purejsimage/mat": return import('./readers/mat.ts')
+    case "purejsimage/hspy": return import('./readers/hspy.ts')
+    case "purejsimage/zspy": return import('./readers/zspy.ts')
+    case "purejsimage/bcf": return import('./readers/bcf.ts')
     case "purejsimage/npy": return import('./readers/npy.ts')
     case "purejsimage/blockfile": return import('./readers/blockfile.ts')
     case "purejsimage/mib": return import('./readers/mib.ts')

@@ -1126,10 +1126,19 @@
       "extensions": ["emd"],
       "mediaTypes": ["application/x-hdf5"],
       "resourceModel": "single",
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "evidence": ["tests/velox-emd-reader.test.ts"],
-      "fixtures": ["benchmark/velox-emd/generated-fixture.ts", "tests/velox-emd-reader.test.ts"]
+      "evidence": [
+        "tests/velox-emd-reader.test.ts",
+        "tests/velox-emd-spectra.test.ts",
+        "browser-tests/scientific-velox.pw.ts"
+      ],
+      "fixtures": [
+        "benchmark/velox-emd/generated-fixture.ts",
+        "benchmark/velox-emd/generated-spectrum-fixture.ts",
+        "benchmark/velox-emd/corpus.json",
+        "tests/velox-emd-reader.test.ts"
+      ]
     },
     {
       "id": "purejsimage/rpl",
@@ -1341,6 +1350,71 @@
       "directRangeReads": false,
       "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
       "fixtures": ["tests/fixtures/scientific-containers/slide.ndpi"]
+    },
+    {
+      "id": "purejsimage/bdv",
+      "version": "1.0.0",
+      "format": "BigDataViewer HDF5",
+      "packageExport": "purejsimage/scientific/readers/bdv",
+      "extensions": ["bdv", "h5", "xml"],
+      "mediaTypes": ["application/x-bdv"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["image", "volume", "pyramid"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/volume.bdv.h5"]
+    },
+    {
+      "id": "purejsimage/mat",
+      "version": "1.0.0",
+      "format": "MATLAB v7.3",
+      "packageExport": "purejsimage/scientific/readers/mat",
+      "extensions": ["mat"],
+      "mediaTypes": ["application/x-matlab-data"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/matrix.mat"]
+    },
+    {
+      "id": "purejsimage/hspy",
+      "version": "1.0.0",
+      "format": "HyperSpy HSpy",
+      "packageExport": "purejsimage/scientific/readers/hspy",
+      "extensions": ["hspy"],
+      "mediaTypes": ["application/x-hspy"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/spectra.hspy"]
+    },
+    {
+      "id": "purejsimage/zspy",
+      "version": "1.0.0",
+      "format": "HyperSpy ZSpy",
+      "packageExport": "purejsimage/scientific/readers/zspy",
+      "extensions": ["zspy"],
+      "mediaTypes": ["application/x-zspy"],
+      "resourceModel": "directory-like",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/spectra.zspy"]
+    },
+    {
+      "id": "purejsimage/bcf",
+      "version": "1.0.0",
+      "format": "Bruker BCF",
+      "packageExport": "purejsimage/scientific/readers/bcf",
+      "extensions": ["bcf"],
+      "mediaTypes": ["application/x-bruker-bcf"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "spectrum"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-bcf.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/image.bcf"]
     },
     {
       "id": "purejsimage/npy",

@@ -1,7 +1,7 @@
 import type { AbortOptions } from '../abort.ts'
-import { invalidInput, limitExceeded } from '../errors.ts'
 import { openZipArchive, type ZipArchive, type ZipLimits } from '../archive/zip.ts'
-import { MemorySource, type ImageSource } from '../source.ts'
+import { invalidInput, limitExceeded } from '../errors.ts'
+import { type ImageSource, MemorySource } from '../source.ts'
 import {
   createZarrStore,
   parseZarrNodeJson,
@@ -61,7 +61,7 @@ const rootMetadataObject = (archive: ZipArchive): string | undefined => {
 const metadataMember = (name: string): boolean =>
   /(?:^|\/)(?:zarr\.json|\.zgroup|\.zattrs|\.zarray)$/u.test(name)
 
-const createZipObjectStore = (
+export const createZipObjectStore = (
   archive: ZipArchive,
   limits: Readonly<ZarrStoreLimits>,
 ): ZarrObjectStore =>

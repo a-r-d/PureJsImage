@@ -246,11 +246,23 @@ export const omeTiffReader: ScientificReader = Object.freeze({
           datasetId: id,
           resources: [...resources.values()],
         })
+        const timing = legacy.timeAxis
+        const timeAttribute =
+          timing?.coordinates.type === 'lookup' ? '/Plane@DeltaT' : '@TimeIncrement'
         const dataset = identifyScientificDataset(
           toScientificDataset(legacy, {
             levels,
             semanticSingletonAxes: ['z', 'channel', 'time'],
             calibrationEvidence: {
+              ...(timing === undefined
+                ? {}
+                : {
+                    time: {
+                      kind: 'embedded' as const,
+                      resourceId: context.primary.id,
+                      locator: `ome:Image/${index}/Pixels${timeAttribute}`,
+                    },
+                  }),
               x: {
                 kind: 'embedded',
                 resourceId: context.primary.id,

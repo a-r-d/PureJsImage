@@ -80,6 +80,26 @@ const containerFixture = (
 
 const definitions: readonly FixtureDefinition[] = [
   containerFixture(
+    'bcf',
+    'image.bcf',
+    'Microscope image and summed EDS spectrum in SFS 2.6.',
+    '1 and 2',
+  ),
+  containerFixture(
+    'zspy',
+    'spectra.zspy',
+    'Zarr v2 ZipStore with successive attribute updates.',
+    '0 and 1',
+  ),
+  containerFixture('hspy', 'spectra.hspy', 'Calibrated HDF5 spectrum image.', '0 and 1'),
+  containerFixture('mat', 'matrix.mat', 'Nonsquare MATLAB matrices in column order.', '1 and 2'),
+  containerFixture(
+    'bdv',
+    'volume.bdv.h5',
+    'Two time points with two resolution levels.',
+    '0 and 1',
+  ),
+  containerFixture(
     'hdf5',
     'signal.nxs',
     'Chunked uint16 counts in a generic HDF5 file.',

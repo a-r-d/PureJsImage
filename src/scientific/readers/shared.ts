@@ -111,19 +111,20 @@ export const arrayDocument = async (
     readonly id: string
     readonly name: string
     readonly dataset: ScientificDataset
+    readonly resources?: readonly Pick<ScientificResource, 'id' | 'source'>[]
   }[],
   metadata: ScientificMetadataObject = {},
-  close?: () => void,
+  close?: () => void | Promise<void>,
 ): Promise<ScientificDocument> => {
   const byId = new Map<string, ScientificDataset>()
   const summaries = []
-  for (const { id, name, dataset } of datasets) {
+  for (const { id, name, dataset, resources } of datasets) {
     throwIfAborted(context.signal)
     if (byId.has(id)) throw invalidInput(`Duplicate dataset ${id}`)
     const identity = await createScientificDatasetIdentity({
       reader,
       datasetId: id,
-      resources: [context.primary],
+      resources: resources ?? [context.primary],
     })
     byId.set(id, identifyScientificDataset(dataset, identity))
     summaries.push(Object.freeze({ id, name, descriptor: dataset.descriptor, identity }))

@@ -155,7 +155,8 @@
         "Leica LIF",
         "Nikon ND2",
         "Zeiss CZI",
-        "Hamamatsu NDPI"
+        "Hamamatsu NDPI",
+        "BigDataViewer HDF5"
       ]
     },
     {
@@ -167,6 +168,9 @@
         "FEI/Thermo TIA EMI",
         "NCEM EMD 0.2",
         "FEI/Thermo Velox EMD",
+        "HyperSpy HSpy",
+        "HyperSpy ZSpy",
+        "Bruker BCF",
         "NanoMegas ASTAR blockfile",
         "Quantum Detectors Merlin MIB"
       ]
@@ -206,7 +210,7 @@
     {
       "label": "Raw numeric interchange",
       "anchor": "raw-numeric-interchange",
-      "formats": ["HDF5", "NumPy NPZ", "NetCDF-4", "NeXus NXdata", "NumPy NPY"]
+      "formats": ["HDF5", "NumPy NPZ", "NetCDF-4", "NeXus NXdata", "MATLAB v7.3", "NumPy NPY"]
     }
   ],
   "geographicReaders": [

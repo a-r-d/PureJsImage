@@ -1,7 +1,12 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { normalizeScientificDatasetDescriptor, type ScientificMetadataObject } from '../dataset.ts'
-import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import type {
+  ScientificOpenContext,
+  ScientificReader,
+  ScientificReaderDescriptor,
+  ScientificResource,
+} from '../reader.ts'
 import { arrayDocument, resourceHasHint } from '../readers/shared.ts'
 import { probeHdf5Signature } from './hdf5.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from './hdf5-attributes.ts'
@@ -10,25 +15,25 @@ import { Hdf5ScientificDataset, hdf5SampleType } from './hdf5-raster.ts'
 
 type Container = 'hdf5' | 'ims' | 'nexus' | 'netcdf4'
 
-interface Level {
+export interface Level {
   readonly object: Hdf5DatasetObject
   readonly shape: readonly number[]
 }
 
-const imageDataset = (
+export const imageDataset = (
   file: Hdf5File,
   id: string,
   levels: readonly Level[],
   metadata: ScientificMetadataObject = {},
-  imaris = false,
+  volume = false,
 ) => {
   const base = levels[0]
   if (!base) throw invalidInput('Missing HDF5 base level')
   const datatype = base.object.metadata.datatype
   const type = hdf5SampleType(datatype)
   const axes = base.shape.map((length, index) => ({
-    id: imaris ? (['z', 'y', 'x'][index] ?? '') : `axis${index}`,
-    kind: imaris ? ('space' as const) : ('index' as const),
+    id: volume ? (['z', 'y', 'x'][index] ?? '') : `axis${index}`,
+    kind: volume ? ('space' as const) : ('index' as const),
     length,
     coordinates: { type: 'index' as const },
   }))
@@ -71,8 +76,12 @@ const imageDataset = (
 
 const childPath = (parent: string, child: string) =>
   parent === '/' ? `/${child}` : `${parent}/${child}`
-const attributeMap = async (file: Hdf5File, path: string, names: string[], options: AbortOptions) =>
-  new Map((await file.attributes(path, names, options))?.map((a) => [a.name, a]))
+export const attributeMap = async (
+  file: Hdf5File,
+  path: string,
+  names: string[],
+  options: AbortOptions,
+) => new Map((await file.attributes(path, names, options))?.map((a) => [a.name, a]))
 
 // Imaris stores some numeric attributes as arrays of one-byte ASCII strings.
 const imsLength = (attr: Hdf5Attribute | undefined, max: number) => {
@@ -189,7 +198,6 @@ const numericArrays = async (file: Hdf5File, kind: Container, options: AbortOpti
     }
     entries.push(imageDataset(file, id, levels, {}, true))
   }
-  if (!entries.length) throw unsupportedOperation(`No supported ${kind} numeric datasets`)
   return entries.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
@@ -219,17 +227,34 @@ export const createHdf5ContainerReader = (
       return { confidence: signature === undefined ? 0 : kind === 'hdf5' ? 0.65 : 0.9 }
     },
     async open(context: Readonly<ScientificOpenContext>) {
-      const options = context.signal ? { signal: context.signal } : {}
-      const file = await openHdf5File(context.primary.source, options)
-      try {
-        const arrays = await numericArrays(file, kind, options)
-        return await arrayDocument(context, descriptor, arrays, { container: 'HDF5' }, () =>
-          file.close(),
-        )
-      } catch (error) {
-        file.close()
-        throw error
-      }
+      return openHdf5Document(context, descriptor, (file, options) =>
+        numericArrays(file, kind, options),
+      )
     },
   })
+}
+
+export const openHdf5Document = async (
+  context: Readonly<ScientificOpenContext>,
+  descriptor: ScientificReaderDescriptor,
+  enumerate: (file: Hdf5File, options: AbortOptions) => Promise<ReturnType<typeof imageDataset>[]>,
+  resource: ScientificResource = context.primary,
+) => {
+  const options = context.signal ? { signal: context.signal } : {}
+  const file = await openHdf5File(resource.source, options)
+  try {
+    const arrays = await enumerate(file, options)
+    if (!arrays.length)
+      throw unsupportedOperation(`No supported ${descriptor.format} numeric datasets`)
+    const datasets =
+      resource === context.primary
+        ? arrays
+        : arrays.map((array) => ({ ...array, resources: [context.primary, resource] }))
+    return await arrayDocument(context, descriptor, datasets, { container: 'HDF5' }, () =>
+      file.close(),
+    )
+  } catch (error) {
+    file.close()
+    throw error
+  }
 }

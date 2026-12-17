@@ -363,11 +363,15 @@ const metadataFor = async (
   limits: ResolvedLimits,
   budget: JsonBudget,
   signal: AbortSignal | undefined,
+  singleColumn = false,
 ): Promise<ScientificMetadataObject> => {
   const object = await file.get(path, signal === undefined ? {} : { signal })
   if (object?.kind !== 'dataset')
     throw invalidInput(`Velox EMD metadata ${JSON.stringify(path)} is missing`)
   const bytes = metadataStoredBytes(object, path)
+  if (singleColumn && object.metadata.dataspace.dimensions[1] !== 1) {
+    throw unsupportedOperation('Velox EMD dense spectra require one shared metadata column')
+  }
   if (budget.bytes > limits.maxTotalJsonBytes - bytes) {
     throw limitExceeded(`Velox EMD JSON metadata exceeds ${limits.maxTotalJsonBytes} bytes`)
   }
@@ -544,13 +548,14 @@ const childIds = async (
   return Object.freeze(ids)
 }
 
-const inspectDenseSpectrum = async (
+export const inspectVeloxDenseSpectrum = async (
   file: Hdf5File,
   id: string,
-  limits: ResolvedLimits,
-  budget: JsonBudget,
+  options: Readonly<VeloxEmdInspectionLimits>,
+  budget: VeloxJsonByteBudget,
   signal: AbortSignal | undefined,
 ): Promise<VeloxDenseSpectrumEntry> => {
+  const limits = resolveLimits(options)
   const group = `/Data/Spectrum/${id}`
   const dataPath = `${group}/Data`
   const metadataPath = `${group}/Metadata`
@@ -570,7 +575,7 @@ const inspectDenseSpectrum = async (
   }
   const energyBins = positiveInteger(dimensions[0], limits.maxEnergyBins, 'Velox EMD energy bins')
   const storedSeries = positiveInteger(dimensions[1], limits.maxFrames, 'Velox EMD stored spectra')
-  const metadata = await metadataFor(file, metadataPath, limits, budget, signal)
+  const metadata = await metadataFor(file, metadataPath, limits, budget, signal, true)
   return Object.freeze({
     id,
     dataPath,
@@ -673,7 +678,7 @@ export const inspectVeloxEmdSpectra = async (
   const denseSpectra: VeloxDenseSpectrumEntry[] = []
   for (const id of denseIds) {
     throwIfAborted(options.signal)
-    denseSpectra.push(await inspectDenseSpectrum(file, id, limits, budget, options.signal))
+    denseSpectra.push(await inspectVeloxDenseSpectrum(file, id, limits, budget, options.signal))
   }
   const spectrumStreams: VeloxSpectrumStreamEntry[] = []
   for (const id of streamIds) {

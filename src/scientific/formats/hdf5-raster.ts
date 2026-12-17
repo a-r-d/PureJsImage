@@ -105,6 +105,7 @@ const canonicalData = (
 export class Hdf5ScientificDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly #file: Hdf5File
+  readonly #storageAxes: NormalizedScientificDatasetDescriptor['axes']
   readonly #paths: readonly string[]
   readonly #littleEndian: boolean
   readonly #maxPlaneBytes: number
@@ -115,8 +116,10 @@ export class Hdf5ScientificDataset implements ScientificDataset {
     datatype: Hdf5Datatype,
     descriptor: NormalizedScientificDatasetDescriptor,
     maxPlaneBytes: number,
+    storageAxes = descriptor.axes,
   ) {
     this.#file = file
+    this.#storageAxes = storageAxes
     this.#paths = paths
     this.#littleEndian =
       (datatype.kind === 'integer' || datatype.kind === 'float') &&
@@ -127,7 +130,7 @@ export class Hdf5ScientificDataset implements ScientificDataset {
   }
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
-    if (this.descriptor.axes.length < 2) {
+    if (this.#storageAxes.length < 2) {
       throw unsupportedOperation('One-dimensional HDF5 datasets support readSeries(), not planes')
     }
     const normalized = normalizeScientificPlaneReadRequest(this.descriptor, request)
@@ -137,21 +140,17 @@ export class Hdf5ScientificDataset implements ScientificDataset {
       this.#maxPlaneBytes,
       'HDF5 selected plane',
     )
-    const horizontalAxis = this.descriptor.axes.findIndex(
-      ({ id }) => id === normalized.displayAxes[0],
-    )
-    const verticalAxis = this.descriptor.axes.findIndex(
-      ({ id }) => id === normalized.displayAxes[1],
-    )
+    const horizontalAxis = this.#storageAxes.findIndex(({ id }) => id === normalized.displayAxes[0])
+    const verticalAxis = this.#storageAxes.findIndex(({ id }) => id === normalized.displayAxes[1])
     const fixed = new Map(normalized.fixedIndices.map(({ axisId, index }) => [axisId, index]))
-    const start = this.descriptor.axes.map((axis, index) =>
+    const start = this.#storageAxes.map((axis, index) =>
       index === horizontalAxis
         ? normalized.x
         : index === verticalAxis
           ? normalized.y
           : (fixed.get(axis.id) ?? 0),
     )
-    const shape = this.descriptor.axes.map((_axis, index) =>
+    const shape = this.#storageAxes.map((_axis, index) =>
       index === horizontalAxis ? normalized.width : index === verticalAxis ? normalized.height : 1,
     )
     const path = this.#paths[normalized.resolutionLevel]
@@ -197,14 +196,14 @@ export class Hdf5ScientificDataset implements ScientificDataset {
     request: Readonly<ScientificSeriesReadRequest>,
   ): AsyncIterable<ScientificSeriesBlock> {
     const normalized = normalizeScientificSeriesReadRequest(this.descriptor, request)
-    const selectedAxis = this.descriptor.axes.findIndex(({ id }) => id === normalized.axisId)
+    const selectedAxis = this.#storageAxes.findIndex(({ id }) => id === normalized.axisId)
     const bytesPerSample = rasterSampleBytes(this.descriptor.sampleType)
     checkedProduct([normalized.length, bytesPerSample], this.#maxPlaneBytes, 'HDF5 selected series')
     const fixed = new Map(normalized.fixedIndices.map(({ axisId, index }) => [axisId, index]))
-    const start = this.descriptor.axes.map((axis, index) =>
+    const start = this.#storageAxes.map((axis, index) =>
       index === selectedAxis ? normalized.start : (fixed.get(axis.id) ?? 0),
     )
-    const shape = this.descriptor.axes.map((_axis, index) =>
+    const shape = this.#storageAxes.map((_axis, index) =>
       index === selectedAxis ? normalized.length : 1,
     )
     const path = this.#paths[normalized.resolutionLevel]

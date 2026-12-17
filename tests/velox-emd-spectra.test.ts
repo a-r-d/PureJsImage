@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createGeneratedVeloxSpectrumFixture } from '../benchmark/velox-emd/generated-spectrum-fixture.ts'
 import { openHdf5File } from '../src/scientific/formats/hdf5-file.ts'
+import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
+import { createVeloxEmdReader, veloxEmdReader } from '../src/scientific/readers/velox-emd.ts'
 import {
   inspectVeloxEmdSpectra,
   readVeloxPointSpectrum,
@@ -246,5 +248,121 @@ describe('Velox EMD E3 spectrum substrate', () => {
       }),
     ).rejects.toThrow('stop Velox point spectrum')
     missingFinal.file.close()
+  })
+})
+
+describe('Velox EMD dense spectrum reader', () => {
+  it('detects a spectrum-only hierarchy and reads a bounded selection without loading events', async () => {
+    const fixture = createGeneratedVeloxSpectrumFixture({ streamEncoding: 'unsupported' })
+    const source = new CountingSource(fixture.bytes)
+    const registry = new ScientificReaderRegistry([veloxEmdReader])
+    const document = await registry.open({
+      primary: { id: 'detector', name: 'detector.emd', source },
+    })
+    expect(document.metadata).toMatchObject({ imageCount: 0, spectrumCount: 1 })
+    expect(document.datasets).toMatchObject([
+      {
+        id: `Spectrum/${fixture.denseId}`,
+        name: 'EDS-A',
+        descriptor: {
+          sampleType: 'uint32',
+          axes: [
+            {
+              id: 'energy',
+              length: 8,
+              kind: 'spectral',
+              unit: 'eV',
+              coordinates: { type: 'linear', origin: -100, step: 5 },
+              calibration: { kind: 'embedded', resourceId: 'detector' },
+            },
+            { id: 'series', length: 1, coordinates: { type: 'index' } },
+          ],
+        },
+      },
+    ])
+    const dense = await document.openDataset(`Spectrum/${fixture.denseId}`)
+    if (!dense.readSeries) throw new Error('Missing spectrum read')
+    expect(
+      source.reads.every(
+        ({ offset, length }) =>
+          offset + length <= fixture.denseDataAddress || offset >= fixture.denseDataAddress + 32,
+      ),
+    ).toBe(true)
+    expect(
+      source.reads.every(
+        ({ offset, length }) =>
+          offset + length <= fixture.eventDataAddress || offset >= fixture.eventDataAddress + 34,
+      ),
+    ).toBe(true)
+    source.reads.length = 0
+    const values: number[] = []
+    for await (const block of dense.readSeries({
+      axisId: 'energy',
+      fixedIndices: [{ axisId: 'series', index: 0 }],
+      start: 2,
+      length: 3,
+    }))
+      values.push(...uint32Values(block.data))
+    expect(values).toEqual([3, 4, 5])
+    expect(source.reads).toEqual([{ offset: fixture.denseDataAddress + 8, length: 12 }])
+    document.close?.()
+  })
+
+  it('preserves separate stored series in both energy selections and planes', async () => {
+    const fixture = createGeneratedVeloxSpectrumFixture({ denseSeries: 2 })
+    const document = await veloxEmdReader.open({
+      primary: { id: 'series', source: new MemorySource(fixture.bytes) },
+    })
+    const dense = await document.openDataset(`Spectrum/${fixture.denseId}`)
+    if (!dense.readSeries) throw new Error('Missing spectrum read')
+    const values: number[] = []
+    for await (const block of dense.readSeries({
+      axisId: 'energy',
+      fixedIndices: [{ axisId: 'series', index: 1 }],
+      start: 2,
+      length: 3,
+    }))
+      values.push(...uint32Values(block.data))
+    expect(values).toEqual([103, 104, 105])
+    const rows: number[] = []
+    for await (const block of dense.readPlane({
+      displayAxes: ['energy', 'series'],
+      fixedIndices: [],
+      x: 1,
+      width: 3,
+      height: 2,
+    }))
+      rows.push(...uint32Values(block.data))
+    expect(rows).toEqual([2, 3, 4, 102, 103, 104])
+    document.close?.()
+  })
+
+  it('checks metadata and output limits and rejects ambiguous metadata columns', async () => {
+    const fixture = createGeneratedVeloxSpectrumFixture()
+    const context = { primary: { id: 'bounded', source: new MemorySource(fixture.bytes) } }
+    await expect(
+      createVeloxEmdReader({ limits: { maxTotalJsonBytes: 1023 } }).open(context),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    const document = await createVeloxEmdReader({ limits: { maxOutputBytes: 7 } }).open(context)
+    const dense = await document.openDataset(`Spectrum/${fixture.denseId}`)
+    if (!dense.readSeries) throw new Error('Missing spectrum read')
+    const selection = dense.readSeries({
+      axisId: 'energy',
+      fixedIndices: [{ axisId: 'series', index: 0 }],
+      length: 2,
+    })
+    await expect(selection[Symbol.asyncIterator]().next()).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+    document.close?.()
+    const ambiguous = createGeneratedVeloxSpectrumFixture({
+      denseSeries: 2,
+      denseMetadataColumns: 2,
+    })
+    await expect(
+      veloxEmdReader.open({
+        primary: { id: 'multiple', source: new MemorySource(ambiguous.bytes) },
+      }),
+    ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
   })
 })

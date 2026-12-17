@@ -89,6 +89,46 @@ Use the `ims`, `netcdf4` or `nexus` reader for Imaris pyramids, raw NetCDF-4 var
 or named NXdata signals. The NetCDF-4 reader leaves scale factors, offsets and masks to
 the caller. The NeXus reader uses array indices for coordinates.
 
+### MATLAB and BigDataViewer
+
+Import `matReader` from `purejsimage/scientific/readers/mat` for MATLAB v7.3.
+Choose a top-level variable by name. Use `displayAxes: ['column', 'row']` and
+fix `dim3`, `dim4` and any higher axes by index. The reader returns dense real
+numeric arrays in MATLAB order. It skips cells, structures and complex arrays.
+
+Import `bdvReader` from `purejsimage/scientific/readers/bdv` to read a BigDataViewer
+view such as `t00000/s00`. Select the level with `resolutionLevel`. The axes are
+`z`, `y` and `x` in native voxel indices. Sample types follow HDF5 storage, including
+signed integers. The reader does not apply registration transforms or fuse views.
+Open a `.bdv.h5` file directly or supply the SpimData XML and its relative HDF5
+companion. For a plain `.h5` file, set `readerId: 'purejsimage/bdv'`.
+
+### HyperSpy and detector spectra
+
+Use `hspyReader` from `purejsimage/scientific/readers/hspy` for HDF5 experiments.
+Use `zspyReader` from `purejsimage/scientific/readers/zspy` for Zarr v2 ZipStore
+archives. Both use experiment names as dataset IDs. For a directory, pass the root
+`.zgroup` with a companion resolver. Since the resolver cannot list a directory,
+select a named experiment with `createZspyReader({ experiment: 'Scan' })`. The
+default directory experiment is `__unnamed__`.
+
+The axes follow storage order. Check `descriptor.metadata.hyperSpy` for
+`navigationAxes` and `signalAxes`. For example, the Scan fixture has two navigation
+axes and one calibrated energy axis. Read the spectrum at the third column of the
+second row with `readSeries({ axisId: 'axis2', fixedIndices: [{ axisId: 'axis0',
+index: 1 }, { axisId: 'axis1', index: 2 }] })`. The samples are 20 through 23 at
+10, 10.25, 10.5 and 10.75 eV.
+
+The `velox-emd` reader also returns dense detector spectra as `Spectrum/<id>`.
+Choose one series and vary the energy axis. These arrays require a single shared
+metadata column. The reader does not bin sparse event streams.
+
+Import `bcfReader` from `purejsimage/scientific/readers/bcf` to read embedded
+Bruker microscope images and summed EDS spectra. It reads the HeaderData member
+into memory at open. The compressed and decoded limits are each 16 MiB. AACS
+compression requires `DecompressionStream`. Per-pixel spectra and EBSD are outside
+this reader's scope.
+
 The `npz` reader uses each member name without its `.npy` suffix as the dataset ID.
 Stored members support range reads. Deflated members require `DecompressionStream` and
 inflate in memory when the document opens. The default limits are 128 MiB per member
@@ -157,6 +197,12 @@ For multi-file OME-TIFF, supply the named siblings with the primary file. In a b
 use `createScientificFileContext(primary, { companions: files })`. The OME-TIFF reader checks
 each referenced file's UUID before mapping its directories. Missing or mismatched companions
 fail at open. Each RGB plane counts as one logical channel with three components.
+
+For time series, the reader uses `Plane` timestamps when every time index has
+a `DeltaT` value and all reported values for that index agree. It preserves irregular
+intervals as a lookup table. Mixed time units convert to seconds. Otherwise a positive
+`Pixels TimeIncrement` sets a linear step from zero. Both attributes default to
+seconds when the unit is missing. Without usable timing, the axis uses frame indices.
 
 GeoTIFF georeferencing is part of the ordinary reader's scientific descriptor rather than a
 microscopy calibration profile. The base raster uses `descriptor.spatialReference`; each SubIFD

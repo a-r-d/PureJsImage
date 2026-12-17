@@ -344,6 +344,31 @@
       "import": "./dist/scientific/readers/npy.js",
       "default": "./dist/scientific/readers/npy.js"
     },
+    "./scientific/readers/bcf": {
+      "types": "./dist/scientific/readers/bcf.d.ts",
+      "import": "./dist/scientific/readers/bcf.js",
+      "default": "./dist/scientific/readers/bcf.js"
+    },
+    "./scientific/readers/zspy": {
+      "types": "./dist/scientific/readers/zspy.d.ts",
+      "import": "./dist/scientific/readers/zspy.js",
+      "default": "./dist/scientific/readers/zspy.js"
+    },
+    "./scientific/readers/hspy": {
+      "types": "./dist/scientific/readers/hspy.d.ts",
+      "import": "./dist/scientific/readers/hspy.js",
+      "default": "./dist/scientific/readers/hspy.js"
+    },
+    "./scientific/readers/mat": {
+      "types": "./dist/scientific/readers/mat.d.ts",
+      "import": "./dist/scientific/readers/mat.js",
+      "default": "./dist/scientific/readers/mat.js"
+    },
+    "./scientific/readers/bdv": {
+      "types": "./dist/scientific/readers/bdv.d.ts",
+      "import": "./dist/scientific/readers/bdv.js",
+      "default": "./dist/scientific/readers/bdv.js"
+    },
     "./scientific/readers/hdf5": {
       "types": "./dist/scientific/readers/hdf5.d.ts",
       "import": "./dist/scientific/readers/hdf5.js",

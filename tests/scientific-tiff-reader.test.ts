@@ -4,6 +4,11 @@ import { geoTiffReader } from '../src/geo/readers/geotiff.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import type { PixelBlock } from '../src/pixel.ts'
 import type { RasterBlock } from '../src/raster.ts'
+import {
+  toScientificDataset,
+  toMultidimensionalRasterDataset,
+} from '../src/scientific/dataset-adapters.ts'
+import { openOmeTiff } from '../src/scientific/ome-tiff.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { omeTiffReader } from '../src/scientific/readers/ome-tiff.ts'
 import {
@@ -1931,6 +1936,126 @@ describe('microscopy stacks', () => {
   it('defaults PlaneCount to one for an explicit IFD', async () => {
     const bytes = linkTiffPages([page(1, ome('<TiffData IFD="0"/>')), page(101)])
     await expect(registry.open({ primary: primary(bytes) })).rejects.toThrow(/cover every plane/)
+  })
+  const timeSeries = async (attributes: string, planes = '', depth = 1) => {
+    const xml = `<OME><Image><Pixels DimensionOrder="XYZCT" Type="uint8"
+      SizeX="1" SizeY="1" SizeZ="${depth}" SizeC="1" SizeT="3" ${attributes}>
+      <Channel SamplesPerPixel="1"/><TiffData/>${planes}
+    </Pixels></Image></OME>`
+    const input = linkTiffPages(
+      Array.from({ length: 3 * depth }, (_, i) => page(i, i === 0 ? xml : '')),
+    )
+    const doc = await registry.open({ primary: primary(input) })
+    const dataset = await doc.openDataset('image-0')
+    const time = dataset.descriptor.axes.find((axis) => axis.id === 'time')
+    expect(doc.datasets[0]?.descriptor.axes.find((axis) => axis.id === 'time')).toEqual(time)
+    return { dataset, time, input }
+  }
+  const timestamp = (t: number, value: number, unit = '', z = 0) =>
+    `<Plane TheZ="${z}" TheC="0" TheT="${t}" DeltaT="${value}" ${unit ? `DeltaTUnit="${unit}"` : ''}/>`
+
+  it('calibrates OME frame intervals without changing the selected frame', async () => {
+    const { dataset, time } = await timeSeries('TimeIncrement="2.5e1" TimeIncrementUnit="ms"')
+    expect(time).toMatchObject({
+      length: 3,
+      kind: 'time',
+      unit: 'ms',
+      coordinates: { type: 'linear', origin: 0, step: 25 },
+      calibration: {
+        kind: 'embedded',
+        resourceId: 'a',
+        locator: 'ome:Image/0/Pixels@TimeIncrement',
+      },
+    })
+    expect(
+      (
+        await collect(dataset, [
+          { axisId: 'channel', index: 0 },
+          { axisId: 'z', index: 0 },
+          { axisId: 'time', index: 2 },
+        ])
+      )[0]?.data[0],
+    ).toBe(2)
+  })
+  it('retains calibrated frame times through both fixed-axis conversions', async () => {
+    const { input, dataset, time } = await timeSeries('TimeIncrement="2"')
+    const legacy = await openOmeTiff(await openTiffDocument(new MemorySource(input)))
+    expect(toScientificDataset(legacy).descriptor.axes.find((a) => a.id === 'time')).toMatchObject({
+      unit: 's',
+      coordinates: { type: 'linear', origin: 0, step: 2 },
+    })
+    const roundTrip = toScientificDataset(toMultidimensionalRasterDataset(dataset))
+    expect(roundTrip.descriptor.axes.find((a) => a.id === 'time')).toMatchObject({
+      unit: time?.unit,
+      coordinates: time?.coordinates,
+    })
+    // A labeled dataset without a fixed-axis source carries its own calibration evidence.
+    const adapted = toMultidimensionalRasterDataset({
+      descriptor: dataset.descriptor,
+      readPlane: (request) => dataset.readPlane(request),
+    })
+    expect(adapted.timeAxis).toEqual(time)
+  })
+  it('orders irregular OME timestamps by TheT and prefers them over a nominal interval', async () => {
+    const { time } = await timeSeries(
+      'TimeIncrement="1"',
+      timestamp(2, 540, 'ms') +
+        timestamp(0, 75, 'ms') +
+        timestamp(1, 250, 'ms') +
+        timestamp(1, 250, 'ms', 1),
+      2,
+    )
+    expect(time).toMatchObject({
+      unit: 'ms',
+      coordinates: { type: 'lookup', values: [75, 250, 540] },
+      calibration: {
+        kind: 'embedded',
+        resourceId: 'a',
+        locator: 'ome:Image/0/Pixels/Plane@DeltaT',
+      },
+    })
+  })
+  it('normalizes mixed OME DeltaT units to seconds', async () => {
+    const { time } = await timeSeries(
+      '',
+      timestamp(0, 0.009) + timestamp(0, 9, 'ms', 1) + timestamp(1, 2) + timestamp(2, 1, 'min'),
+      2,
+    )
+    expect(time).toMatchObject({
+      unit: 's',
+      coordinates: { type: 'lookup', values: [0.009, 2, 60] },
+    })
+  })
+  it.each([
+    timestamp(0, 2) + timestamp(2, 8),
+    timestamp(0, 2) + timestamp(1, 5) + timestamp(1, 6, 's', 1) + timestamp(2, 8),
+  ])('avoids guessing missing or conflicting OME timestamps', async (planes) => {
+    const { time } = await timeSeries('', planes, 2)
+    expect(time?.coordinates).toEqual({ type: 'index' })
+    expect(time?.unit).toBeUndefined()
+    expect(time?.calibration).toBeUndefined()
+    const fallback = await timeSeries('TimeIncrement="1.5"', planes, 2)
+    expect(fallback.time).toMatchObject({
+      unit: 's',
+      coordinates: { type: 'linear', origin: 0, step: 1.5 },
+    })
+  })
+  it('does not label a zero increment as a time scale', async () => {
+    expect((await timeSeries('TimeIncrement="0"')).time?.coordinates).toEqual({ type: 'index' })
+  })
+  it.each([
+    ['TimeIncrement="NaN"', ''],
+    ['TimeIncrement="-1"', ''],
+    ['', '<Plane TheC="0" TheZ="0" DeltaT="1"/>'],
+    ['', timestamp(3, 0)],
+    ['', timestamp(0, Infinity)],
+  ])('rejects invalid OME timing metadata', async (attributes, planes) => {
+    await expect(timeSeries(attributes, planes)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+  it('rejects unsupported OME time units', async () => {
+    await expect(timeSeries('TimeIncrement="1" TimeIncrementUnit="pixels"')).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
   })
   it('resolves and verifies file UUIDs before mapping identical IFD numbers', async () => {
     const mappings =

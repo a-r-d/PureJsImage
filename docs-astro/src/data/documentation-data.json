@@ -6,7 +6,7 @@
   },
   "support": {
     "experimentalCodecs": ["HEIF / HEIC (experimental)"],
-    "scientificReaderCount": 45,
+    "scientificReaderCount": 50,
     "scientificReaderFamilies": [
       {
         "id": "common-raster-whole-slide",
@@ -22,6 +22,7 @@
           "purejsimage/ome-zarr",
           "purejsimage/aperio-svs",
           "purejsimage/ims",
+          "purejsimage/bdv",
           "purejsimage/lif",
           "purejsimage/nd2",
           "purejsimage/czi",
@@ -36,6 +37,9 @@
           "purejsimage/tia-ser",
           "purejsimage/tia-emi",
           "purejsimage/ncem-emd",
+          "purejsimage/bcf",
+          "purejsimage/zspy",
+          "purejsimage/hspy",
           "purejsimage/velox-emd",
           "purejsimage/blockfile",
           "purejsimage/mib"
@@ -89,6 +93,7 @@
         "label": "Raw numeric interchange",
         "readerIds": [
           "purejsimage/npy",
+          "purejsimage/mat",
           "purejsimage/hdf5",
           "purejsimage/npz",
           "purejsimage/netcdf4",
@@ -116,14 +121,14 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 163370,
-      "gzipBytes": 200216,
-      "minifiedBytes": 651233
+      "brotliBytes": 163401,
+      "gzipBytes": 200291,
+      "minifiedBytes": 651496
     },
     "allReaders": {
-      "brotliBytes": 321434,
-      "gzipBytes": 402861,
-      "minifiedBytes": 1346527
+      "brotliBytes": 327373,
+      "gzipBytes": 410127,
+      "minifiedBytes": 1369306
     },
     "allStableCodecs": {
       "brotliBytes": 520693,
@@ -146,7 +151,7 @@
       "minifiedBytes": 142299
     },
     "installedPackage": {
-      "bytes": 12511715,
+      "bytes": 12564804,
       "productionPackageCount": 1
     },
     "packageVersion": "0.25.0",
@@ -861,7 +866,7 @@
       "oracle": "OME metadata selects the OME reader and exposes x/y/z/channel/time axes.",
       "packageExport": "purejsimage/scientific/readers/ome-tiff",
       "resourceModel": "companion-set",
-      "supportBoundary": "Read implicit and explicit IFD mappings, RGB stacks and named companion files with matching OME UUIDs. Unresolved references and mixed samples per channel are rejected."
+      "supportBoundary": "Read implicit and explicit IFD mappings, RGB stacks and named companion files with matching OME UUIDs. The time axis uses complete, consistent Plane DeltaT values, then a positive Pixels TimeIncrement, otherwise frame indices. Omitted time units default to seconds. Unresolved references and mixed samples per channel are rejected."
     },
     {
       "benchmarkCoverage": {
@@ -984,7 +989,7 @@
         "rangeFailed": 0,
         "rangeSupported": 8
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
       "extensions": ["emd"],
       "family": "electron-microscopy",
@@ -994,7 +999,7 @@
       "oracle": "First image dataset exposes a readable plane. Complex dataset preserves two output components and a readable plane.",
       "packageExport": "purejsimage/scientific/readers/velox-emd",
       "resourceModel": "single",
-      "supportBoundary": "Velox HDF5 image hierarchy with rank-3 numeric image, diffraction, dense-map, DPC complex, or positive-half FFT arrays; bounded per-frame JSON metadata, explicit detector datasets and frame axes, exact native samples, and specific pruned-spectrum-image errors. Sparse SpectrumStream data and dense Spectrum entries remain outside this E2 boundary."
+      "supportBoundary": "Read rank-3 numeric images, diffraction patterns, dense maps, DPC complex data and positive-half FFT arrays. Detector datasets and frame axes stay separate. Read dense rank-2 Spectrum arrays with one shared metadata column. Preserve native samples and use eV calibration when the detector is unambiguous. Sparse SpectrumStream events are unsupported."
     },
     {
       "benchmarkCoverage": {
@@ -1280,6 +1285,101 @@
       "packageExport": "purejsimage/scientific/readers/ndpi",
       "resourceModel": "single",
       "supportBoundary": "Read little-endian slides below 4 GiB with one RGB or YCbCr JPEG strip per level. Select a focus plane, pyramid level or macro image. JPEG dimensions must match and fit in 16 bits. JPEG input and decoded size limits apply to the selected level. No restart-index acceleration."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "pyramid"],
+      "directRangeReads": true,
+      "extensions": ["bdv", "h5", "xml"],
+      "family": "common-raster-whole-slide",
+      "format": "BigDataViewer HDF5",
+      "id": "purejsimage/bdv",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/bdv",
+      "resourceModel": "companion-set",
+      "supportBoundary": "Read native Z/Y/X cells by time point, setup and consecutive level. Open .bdv.h5 directly or supply a SpimData XML file with one relative HDF5 companion. For plain .h5, select the reader explicitly. Uses stored sample types and index coordinates. No partitions, registration transforms or fusion."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["mat"],
+      "family": "raw-numeric-interchange",
+      "format": "MATLAB v7.3",
+      "id": "purejsimage/mat",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/mat",
+      "resourceModel": "single",
+      "supportBoundary": "Read top-level dense real integer, single and double arrays with a MATLAB 7.3 header. Dimensions follow MATLAB order, starting with row and column. Skip cells, structures, sparse, complex, empty and character arrays."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["hspy"],
+      "family": "electron-microscopy",
+      "format": "HyperSpy HSpy",
+      "id": "purejsimage/hspy",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/hspy",
+      "resourceModel": "single",
+      "supportBoundary": "Read dense numeric HyperSpy HDF5 experiments with uniform axes. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": false,
+      "extensions": ["zspy"],
+      "family": "electron-microscopy",
+      "format": "HyperSpy ZSpy",
+      "id": "purejsimage/zspy",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/zspy",
+      "resourceModel": "directory-like",
+      "supportBoundary": "Read dense numeric HyperSpy experiments with uniform axes in root-level Zarr v2 ZIP stores or directories. The last .zattrs entry wins. Duplicate chunks are rejected. For directories, open .zgroup and select a named experiment or use the default __unnamed__. Zarr chunk and ZIP limits apply."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "spectrum"],
+      "directRangeReads": false,
+      "extensions": ["bcf"],
+      "family": "electron-microscopy",
+      "format": "Bruker BCF",
+      "id": "purejsimage/bcf",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/bcf",
+      "resourceModel": "single",
+      "supportBoundary": "Read Bruker SFS 2.6 and 2.8 files with a single directory chunk and a single HeaderData index chunk. Embedded uint16 images and summed uint32 EDS spectra up to 65,536 channels are supported. Load HeaderData in memory at open, up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No per-pixel spectrum maps or EBSD."
     },
     {
       "benchmarkCoverage": {
