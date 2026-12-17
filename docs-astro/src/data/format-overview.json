@@ -156,7 +156,12 @@
         "Nikon ND2",
         "Zeiss CZI",
         "Hamamatsu NDPI",
-        "BigDataViewer HDF5"
+        "BigDataViewer HDF5",
+        "Zeiss LSM",
+        "Leica SCN",
+        "FLIR radiometric JPEG",
+        "ScanImage TIFF",
+        "Philips TIFF"
       ]
     },
     {
@@ -170,6 +175,8 @@
         "FEI/Thermo Velox EMD",
         "HyperSpy HSpy",
         "HyperSpy ZSpy",
+        "Oxford H5OINA",
+        "Oxford EBSP",
         "EMPAD XML + RAW",
         "Bruker BCF",
         "NanoMegas ASTAR blockfile",
@@ -184,7 +191,8 @@
         "Nanonis SXM",
         "Igor Binary Wave v5",
         "Digital Surf SUR/PRO",
-        "X3P surface exchange"
+        "X3P surface exchange",
+        "Nanonis 3DS"
       ]
     },
     {
@@ -196,13 +204,21 @@
         "MetaImage MHD/MHA",
         "NIfTI-1/2",
         "DICOM Part 10 Image",
+        "FreeSurfer MGH / MGZ",
+        "AFNI HEAD + BRIK",
+        "MINC2",
+        "VASP CHGCAR",
+        "XCrySDen XSF",
+        "OpenDX",
+        "VTK XML ImageData",
+        "Philips PAR + REC",
         "Gaussian Cube"
       ]
     },
     {
       "label": "Astronomy",
       "anchor": "astronomy",
-      "formats": ["FITS", "ASDF", "XISF", "Astronomy Zarr"]
+      "formats": ["FITS", "ASDF", "XISF", "Astronomy Zarr", "NASA PDS4"]
     },
     {
       "label": "Spectroscopy and detector interchange",
@@ -212,6 +228,15 @@
         "CBF/imgCIF",
         "Lispix RPL/RAW",
         "EMSA/MAS spectrum",
+        "imzML + IBD",
+        "EIGER NXmx",
+        "ESRF EDF",
+        "ADSC SMV",
+        "Becker & Hickl SDT",
+        "Princeton Instruments SPE 3",
+        "PicoQuant PTU",
+        "ODIM_H5 radar",
+        "Andor SIF",
         "Renishaw WiRE WDF",
         "ANG/CTF orientation map"
       ]
@@ -219,7 +244,15 @@
     {
       "label": "Raw numeric interchange",
       "anchor": "raw-numeric-interchange",
-      "formats": ["HDF5", "NumPy NPZ", "NetCDF-4", "NeXus NXdata", "MATLAB v7.3", "NumPy NPY"]
+      "formats": [
+        "HDF5",
+        "NumPy NPZ",
+        "NetCDF-4",
+        "NeXus NXdata",
+        "MATLAB v7.3",
+        "MATLAB Level 5",
+        "NumPy NPY"
+      ]
     }
   ],
   "geographicReaders": [

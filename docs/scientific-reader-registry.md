@@ -89,6 +89,11 @@ try {
 ```
 
 In a browser, pass the source from `createScientificFileContext(file)` instead.
+The HDF5 layer can also decode LZ4 (32004) and bitshuffle with LZ4 (32008,
+compressor 2). The default rejects external links. Pass
+`allowExternalLinkMetadata: true` to `openHdf5File` to list their target names
+without opening them. The EIGER reader resolves only the requested numbered
+data files through the caller's companion resolver.
 Use the `ims`, `netcdf4` or `nexus` reader for Imaris pyramids, raw NetCDF-4 variables
 or named NXdata signals. The NeXus reader uses array indices for coordinates.
 
@@ -157,7 +162,12 @@ index: 1 }, { axisId: 'axis1', index: 2 }] })`. The samples are 20 through 23 at
 
 The `velox-emd` reader also returns dense detector spectra as `Spectrum/<id>`.
 Choose one series and vary the energy axis. These arrays require a single shared
-metadata column. The reader does not bin sparse event streams.
+metadata column. For supported sparse acquisitions, select
+`SpectrumStream/<id>` for one detector. Fix the frame and energy bin to read
+an XY count map. For a point spectrum fix X, Y and frame. An energy window
+uses the detector's calibration. Each selected channel can require a scan
+of event records, even for a small crop. Check `skippedSpectrumStreams` in
+the document metadata for streams that could not be mapped.
 
 The `npz` reader uses each member name without its `.npy` suffix as the dataset ID.
 Stored members support range reads. Deflated members require `DecompressionStream` and
@@ -178,12 +188,18 @@ The following example runs from this checkout after `npm run build` on Node.js 2
 ```ts
 import { readFile } from 'node:fs/promises'
 import { MemorySource } from 'purejsimage'
-import { reduceSpectralRange } from 'purejsimage/scientific'
+import { readRegionSpectrum, reduceSpectralRange } from 'purejsimage/scientific'
 import { wdfReader } from 'purejsimage/scientific/readers/wdf'
 
 const source = new MemorySource(await readFile('tests/fixtures/scientific-containers/raman.wdf'))
 const acquisition = await wdfReader.open({ primary: { id: 'map', name: 'raman.wdf', source } })
 const image = await acquisition.openDataset('image')
+const spectrum = await readRegionSpectrum(image, {
+  displayAxes: ['x', 'y'], fixedIndices: [], x: 1, y: 0, width: 2, height: 2,
+  spectralAxis: 'shift', reduction: 'mean',
+})
+console.log([...spectrum.coordinates]) // 500, 525, 575, 610 cm⁻¹
+console.log([...spectrum.values]) // 4, 14, 24, 34 counts
 const counts = reduceSpectralRange(image, {
   spectralAxis: 'shift', from: 520, to: 580, reduction: 'sum',
 })
@@ -207,9 +223,25 @@ The accumulator holds up to 64 rows or 1,048,576 samples. The spectral axis is l
 1,000,000 channels. Supply a `signal` on the plane request to cancel it. A wide window can
 read the same underlying spectra many times.
 
+### Compare two regions
+
+Click a pixel or drag a rectangle on the image. The next selection goes into
+region B. Use **Enter pixel coordinates** to select exact, zero-based rectangles.
+Drag between two channel centers on the plot to sum that window on the map.
+Choose **Mean of channels** to average instead. **Download CSV** saves the original
+coordinates and region means. A blank field means the channel had a missing
+or nonfinite contribution.
+
+`readRegionSpectrum` sums or averages across pixels at each calibrated center.
+It reads one series at a time if the reader supports it. Otherwise it reads the
+rectangle in strips for each channel. It accepts one component and a linear or
+lookup axis, including photon delay in nanoseconds. The centers and results use
+two float64 arrays of up to 1,000,000 entries each. The explorer limits a plot
+to 65,536 centers and 4,194,304 input samples. Pass an abort signal to cancel.
+
 ### Reader profiles in this checkout
 
-These are the first four targets under development from the
+These examples follow the
 [scientific imaging roadmap](purejsimage-scientific-roadmap.md). The
 [fixture notes](../tests/fixtures/scientific-containers/README.md#scientific-roadmap-checks)
 give public input files and independent reference values.
@@ -217,6 +249,8 @@ give public input files and independent reference values.
 | Target | Selection | Current boundary |
 | --- | --- | --- |
 | 01 · Renishaw WiRE WDF | Import `wdfReader` from `purejsimage/scientific/readers/wdf`. Read an XY map at a fixed `shift` index or call `readSeries` along `shift` at fixed X and Y. | Complete rectangular X-fast or Y-fast scans. Opening checks the recorded stage positions. Irregular or interrupted maps and white-light registration are outside this profile. |
+| 02 · imzML | Open the XML with the matching IBD file. For a continuous cube reduce `mz`. For a processed image, call `createImzmlReader({ massWindow: { from: 500, to: 505, reduction: 'sum' } })` or select `point: { x, y }`. | Processed spectra have separate mass coordinates. Choose the window or point before opening. The reader checks the UUID and requires a complete 2D grid. |
+| 03 · Nanonis 3DS | Select a `channel/` dataset and read a spectrum along `bias`. Inspect the per-point sweep limits before comparing regions. | The calibration must agree across the map for a physical bias window. Descending sweeps retain their order. |
 | 04 · Bruker BCF | Import `bcfReader` from `purejsimage/scientific/readers/bcf`. Select `map/0` and reduce `energy` in keV, or read a point spectrum. `SpectrumData0` is the independently stored sum. See `descriptor.metadata.bcf` for both totals. | Single-detector grids with up to 1,048,576 sites and 4,096 channels. Each member must fit in 16 MiB before and after decompression. AACS requires `DecompressionStream`. Unsupported maps leave the embedded images and summed spectra available. Check `document.metadata.bcf.skippedMap` for the reason. |
 | 17 · EMPAD | Import `empadReader` from `purejsimage/scientific/readers/empad`. Supply the XML and resolve the named RAW companion. Read `diffraction` on `kx` and `ky` at fixed `scanX` and `scanY` or a series `frame`. | Each 128 × 130 little-endian float32 record contains a 128 × 128 pattern and two metadata rows. Coordinates are indices. Values have no background correction. |
 | 56 · Gaussian Cube | Import `gaussianCubeReader` from `purejsimage/scientific/readers/gaussian-cube`. Read `field` and use `descriptor.metadata.gaussianCube` for atoms, origin and grid vectors. For a skewed lattice, add each index times its vector to the origin. | One scalar field. Opening stores the float64 volume in memory. Defaults limit text to 256 MiB and values to 128 MiB. Positive grid counts mean Bohr. For all-negative counts the default is angstrom. Use `createGaussianCubeReader({ negativeGridUnit: 'bohr' })` for producers that retain atomic units. |
@@ -340,16 +374,30 @@ codec and store boundary is documented in [`scientific-ome-zarr.md`](scientific-
 
 ## Detection and budgets
 
-Readers are probed in registration order. One unique highest confidence wins; equal nonzero top
-scores are ambiguous, and all-zero results mean no match. Extensions and media types are hints only:
-the first-party readers never allow a name to override contradictory bytes. Supplying both
+Readers are probed in registration order. The unique highest confidence wins. Equal nonzero top
+scores are ambiguous, and all-zero results mean no match. Extensions and media types are hints.
+The first-party readers check the bytes. Supplying both
 `readerId` and, when needed, `readerVersion` bypasses probing.
 
 One detection shares a ledger across every reader and every primary or companion resource. Defaults
 are 64 readers, 64 non-empty reads, 32 companion resolutions, 65,536 logical bytes total, and
 16,384 logical bytes per read. Reservations happen before I/O, and a source must return exactly the
-admitted byte count. Repeated and overlapping reads count again; zero-length and wholly out-of-range
+admitted byte count. Repeated and overlapping reads count again. Zero-length and wholly out-of-range
 reads do not. Override these limits through `ScientificOpenContext.probeLimits`.
+
+If the registry has more entries than `maxReaders`, a shared read of up to 512
+bytes can eliminate readers with incompatible signatures. This read counts
+against the same limits. An optional `matchesHeader` must treat the prefix as
+read-only and return false only when the reader cannot match. All remaining
+readers still run their probes. Detection fails before probing if that list
+still exceeds the limit.
+
+For browser discovery, give `loadCandidateScientificBrowserReaders` the
+first 2,048 bytes in `header`, the file name and any `companionNames`. The
+explorer shares a 4 KiB source buffer with the probes. A recognized signature
+can override a wrong extension and limits which modules load. Without a
+header, an unrecognized name still requests the full catalog. Choose an
+explicit reader for ambiguous inputs or layouts that require a file name.
 
 ## Multi-resource formats
 

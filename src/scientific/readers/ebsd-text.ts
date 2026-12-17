@@ -327,6 +327,7 @@ export const createEbsdTextReader = (
   const limits = resolveLimits(options.limits)
   return Object.freeze({
     descriptor: ebsdTextReaderDescriptor,
+    matchesHeader: (bytes: Uint8Array) => !bytes.includes(0),
     async probe(context: Readonly<ScientificOpenContext>) {
       const bytes = await context.primary.source.read(
         0,

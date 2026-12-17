@@ -1,11 +1,13 @@
 import { browserRuntime } from '../../../src/browser-runtime.ts'
+import { radarView } from './scientific-radar.ts'
 import { pngCodec } from '../../../src/codecs/png.ts'
 import type { PixelBlock } from '../../../src/pixel.ts'
-import { rasterToPixels } from '../../../src/raster.ts'
+import { type RasterBlock, rasterToPixels } from '../../../src/raster.ts'
 import {
   createScientificLibrary,
   measureScientificPlane,
   projectScientificVolume,
+  readRegionSpectrum,
   reduceSpectralRange,
   renderScientificPlane,
   sliceScientificVolume,
@@ -21,7 +23,8 @@ import {
   type ScientificResource,
 } from '../../../src/scientific/index.ts'
 import { loadCandidateScientificBrowserReaders } from '../../../src/scientific/browser.ts'
-import { BlobSource, MemorySource } from '../../../src/source.ts'
+import { isSignalAxis } from '../../../src/scientific/spectral.ts'
+import { BlobSource, BufferedSource, MemorySource } from '../../../src/source.ts'
 import { Uint8ArraySink } from '../../../src/sink.ts'
 import type {
   ScientificDemoMode,
@@ -42,8 +45,10 @@ let document: ScientificDocument | undefined
 let documentName = ''
 let sourceBytes = 0
 let genericDocument = false
+let cameraDataset: string | undefined
 let latestSequence = 0
 let currentRender: AbortController | undefined
+let currentSpectrum: AbortController | undefined
 let generation = 0
 let latestDisplay:
   | { readonly width: number; readonly height: number; readonly pixels: Uint8ClampedArray }
@@ -108,8 +113,16 @@ const defaultPlaneAxes = (
 ): readonly [ScientificAxisDescriptor, ScientificAxisDescriptor] => {
   const { axes, capabilities } = active.descriptor
   const { planeReads } = capabilities
-  const x = axis(active, 'x') ?? axis(active, 'column') ?? axes.find((a) => a.name === 'x')
-  const y = axis(active, 'y') ?? axis(active, 'row') ?? axes.find((a) => a.name === 'y')
+  const x =
+    axis(active, 'x') ??
+    axis(active, 'column') ??
+    axis(active, 'range') ??
+    axes.find((a) => a.name === 'x')
+  const y =
+    axis(active, 'y') ??
+    axis(active, 'row') ??
+    axis(active, 'azimuth') ??
+    axes.find((a) => a.name === 'y')
   if (x && y && supportsScientificPlaneRead(active.descriptor, [x.id, y.id])) return [x, y]
   if (planeReads.kind === 'ordered-axis-pairs') {
     const pair = planeReads.pairs[0]
@@ -161,7 +174,13 @@ const fixedIndices = (
       ),
   )
 
-const beginDataset = (opened: ScientificDataset, bytes: number): void => {
+const beginDataset = (opened: ScientificDataset, bytes: number, id: string): void => {
+  cameraDataset =
+    document?.reader.id === 'purejsimage/flir' && id === 'thermal'
+      ? document.datasets.some((entry) => entry.id === 'visible')
+        ? 'visible'
+        : 'preview'
+      : undefined
   dataset = opened
   sourceBytes = bytes
   generation += 1
@@ -174,7 +193,7 @@ const axisStep = (selected: ScientificAxisDescriptor): number | undefined =>
 
 const initialSpectralWindow = (axis: ScientificAxisDescriptor) => {
   const { coordinates } = axis
-  if (axis.kind !== 'spectral' || axis.length < 2) return {}
+  if (!isSignalAxis(axis) || axis.length < 2) return {}
   const a =
     coordinates.type === 'linear'
       ? coordinates.origin
@@ -369,14 +388,22 @@ const openDocument = async (
             )
           },
         })
+  // Share one small file prefix across discovery and the shortlisted reader probes.
+  // An explicit reader bypasses discovery and does not need this read.
+  const source = readerId ? primary.source : new BufferedSource(primary.source, 4096)
   const readers = await loadCandidateScientificBrowserReaders({
     ...(primary.name === undefined ? {} : { name: primary.name }),
     ...(primary.mediaType === undefined ? {} : { mediaType: primary.mediaType }),
-    ...(readerId === undefined ? {} : { readerId }),
+    ...(readerId === undefined
+      ? {
+          header: await source.read(0, Math.min(2048, source.size)),
+          companionNames: companions?.flatMap(({ name }) => (name ? [name] : [])) ?? [],
+        }
+      : { readerId }),
   })
   const library = createScientificLibrary({ readers })
   const openedDocument = await library.open({
-    primary,
+    primary: { ...primary, source },
     ...(readerId === undefined ? {} : { readerId }),
     ...(companionResolver === undefined ? {} : { companions: companionResolver }),
   })
@@ -397,7 +424,7 @@ const openDocument = async (
   document = openedDocument
   documentName = name
   genericDocument = generic
-  beginDataset(opened, bytes)
+  beginDataset(opened, bytes, metadata.datasetId)
   post({ type: 'opened', metadata })
 }
 
@@ -463,7 +490,7 @@ const selectDataset = async (id: string): Promise<void> => {
     sourceBytes,
     genericDocument,
   )
-  beginDataset(opened, sourceBytes)
+  beginDataset(opened, sourceBytes, id)
   post({ type: 'opened', metadata })
 }
 
@@ -585,6 +612,63 @@ const renderChannel = async (
   return { pixels: await rgbaPixels(image.width, image.height, image.pixels), measurement }
 }
 
+// A sparse slide can distinguish an acquired black pixel from a missing tile.
+const copyRgba = async (width: number, height: number, blocks: AsyncIterable<RasterBlock>) => {
+  const pixels = new Uint8ClampedArray(width * height * 4)
+  for await (const block of blocks) {
+    try {
+      if (block.format.planar || block.format.channels !== 4 || block.format.sampleType !== 'uint8')
+        throw new Error('Expected interleaved RGBA bytes')
+      for (let y = 0; y < block.height; y++) {
+        const offset = y * block.stride
+        pixels.set(
+          block.data.subarray(offset, offset + block.width * 4),
+          ((block.y + y) * width + block.x) * 4,
+        )
+      }
+    } finally {
+      block.release?.()
+    }
+  }
+  return pixels
+}
+
+const cameraImage = async (
+  doc: ScientificDocument,
+  id: string,
+  sequence: number,
+  signal: AbortSignal,
+) => {
+  const image = await doc.openDataset(id)
+  const [x, y] = defaultPlaneAxes(image)
+  if (x.length * y.length > 16_777_216 || image.descriptor.sampleType !== 'uint8') return
+  const range = { black: 0, white: 255 }
+  const blocks = image.readPlane({ displayAxes: [x.id, y.id], fixedIndices: [], signal })
+  const pixels = await rgbaPixels(
+    x.length,
+    y.length,
+    rasterToPixels(blocks, {
+      channels: [0, 1, 2],
+      ranges: [range, range, range],
+    }),
+  )
+  if (signal.aborted || doc !== document || sequence !== latestSequence) return
+  cameraDataset = undefined
+  post(
+    {
+      type: 'comparison',
+      caption:
+        'The first image shows raw detector counts. The two images have independent fields of view. No temperature calibration or alignment has been applied.',
+      sequence,
+      label: id === 'visible' ? 'Visible camera' : 'JPEG preview',
+      width: x.length,
+      height: y.length,
+      pixels,
+    },
+    [pixels.buffer],
+  )
+}
+
 const render = async (
   sequence: number,
   settings: ScientificDemoRenderSettings,
@@ -664,6 +748,14 @@ const render = async (
   let rangeLabel: string
   let selectionLabel: string | undefined
   let nativeRangeLabel: string | undefined
+  const odim = formatMetadata(active, 'odim')
+  const radar =
+    odim &&
+    openedDocument.reader.id === 'purejsimage/odim-h5' &&
+    displayAxes[0] === 'range' &&
+    displayAxes[1] === 'azimuth'
+      ? radarView(displayed, odim, displayWidth, displayHeight)
+      : undefined
   const envi = formatMetadata(active, 'purejsimage:envi')
   const { components, sampleType } = displayed.descriptor
   if (
@@ -689,14 +781,20 @@ const render = async (
       resolutionLevel: preview.level,
     })
     const range = { black: 0, white: sampleType === 'uint16' ? 65535 : 255 }
-    pixels = await rgbaPixels(
-      displayWidth,
-      displayHeight,
-      rasterToPixels(blocks, {
-        channels: [0, 1, 2],
-        ranges: [range, range, range],
-      }),
-    )
+    pixels =
+      sampleType === 'uint8' &&
+      components[3]?.kind === 'alpha' &&
+      components.length === 4 &&
+      openedDocument.reader.id === 'purejsimage/philips-tiff'
+        ? await copyRgba(displayWidth, displayHeight, blocks)
+        : await rgbaPixels(
+            displayWidth,
+            displayHeight,
+            rasterToPixels(blocks, {
+              channels: [0, 1, 2],
+              ranges: [range, range, range],
+            }),
+          )
     rangeLabel = `RGB 0–${range.white}`
     selectionLabel = `RGB · level ${preview.level}`
   } else if (
@@ -756,7 +854,7 @@ const render = async (
         ? {}
         : { [channelId]: channel }
     const rendered = await renderChannel(
-      displayed,
+      radar?.dataset ?? displayed,
       signal,
       displayAxes,
       selectedIndices,
@@ -790,6 +888,10 @@ const render = async (
     }
   }
   if (signal.aborted || sequence < latestSequence) return
+  if (radar) {
+    const sweep = radar.project(pixels)
+    post({ type: 'comparison', sequence, ...sweep }, [sweep.pixels.buffer])
+  } else if (odim) post({ type: 'hide-comparison', sequence })
   latestDisplay = {
     width: displayWidth,
     height: displayHeight,
@@ -811,6 +913,7 @@ const render = async (
     },
     [pixels.buffer],
   )
+  if (cameraDataset) await cameraImage(openedDocument, cameraDataset, sequence, signal)
 }
 
 const downloadPng = async (): Promise<void> => {
@@ -844,8 +947,43 @@ const downloadPng = async (): Promise<void> => {
   post({ type: 'png', data }, [data.buffer])
 }
 
+const regionSpectrum = async (
+  request: Extract<ScientificWorkerRequest, { type: 'region-spectrum' }>,
+  signal: AbortSignal,
+) => {
+  const active = dataset
+  if (!active || !genericDocument) throw new Error('Open a spectral image first.')
+  const { spectralAxis, region, settings, token } = request
+  const channels = axis(active, spectralAxis)?.length
+  if (!channels || channels > 65536 || region.width * region.height * channels > 4194304)
+    throw new Error(
+      'Choose a smaller region. A plot can read up to 4,194,304 samples and 65,536 channels.',
+    )
+  const spectrum = await readRegionSpectrum(active, {
+    ...region,
+    signal,
+    spectralAxis,
+    reduction: 'mean',
+    displayAxes: settings.genericDisplayAxes,
+    fixedIndices: settings.genericFixedIndices.filter(({ axisId }) => axisId !== spectralAxis),
+  })
+  if (signal.aborted) return
+  post({ type: 'spectrum', token, spectrum }, [spectrum.coordinates.buffer, spectrum.values.buffer])
+}
+
 scope.onmessage = (event): void => {
   const request = event.data
+  if (request.type !== 'download-png') currentSpectrum?.abort()
+  if (request.type === 'cancel-spectrum') return
+  if (request.type === 'region-spectrum') {
+    const controller = new AbortController()
+    currentSpectrum = controller
+    void regionSpectrum(request, controller.signal).catch((cause: unknown) => {
+      if (!controller.signal.aborted)
+        post({ type: 'spectrum-error', token: request.token, message: errorMessage(cause) })
+    })
+    return
+  }
   if (request.type !== 'download-png') currentRender?.abort()
   let operation: Promise<void>
   if (request.type === 'open-generic') {

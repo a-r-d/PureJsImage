@@ -3,6 +3,49 @@
 
 import type { ScientificBrowserReaderCatalogEntry } from './browser-reader-catalog.ts'
 
+export const generatedScientificSignatures: readonly [number, number[], string[]][] = [
+  [0,[147,78,85,77,80,89],["purejsimage/npy"]],
+  [0,[137,80,78,71,13,10,26,10],["purejsimage/png"]],
+  [0,[255,216,255],["purejsimage/jpeg","purejsimage/flir"]],
+  [0,[0,0,0,12,106,80,32,32],["purejsimage/jp2"]],
+  [8,[87,69,66,80],["purejsimage/webp"]],
+  [0,[66,77],["purejsimage/bmp"]],
+  [0,[90,73,83,82,65,87,70,73,76,69],["purejsimage/czi"]],
+  [0,[87,68,70,49],["purejsimage/wdf"]],
+  [0,[65,110,100,111,114,32,84,101,99,104,110,111,108,111,103,121,32,77,117,108,116,105,45,67,104,97,110,110,101,108,32,70,105,108,101],["purejsimage/sif"]],
+  [0,[77,65,84,76,65,66,32,53,46,48,32,77,65,84,45,102,105,108,101],["purejsimage/mat5"]],
+  [0,[80,81,84,84,84,82,0,0],["purejsimage/ptu"]],
+  [0,[0,0,0,1],["purejsimage/mgh"]],
+  [1992,[0,0,64,64],["purejsimage/spe"]],
+  [0,[71,114,105,100,32,100,105,109,61],["purejsimage/nanonis-3ds"]],
+  [42,[42,73,68,69,78,84,73,70,73,67,65,84,73,79,78],["purejsimage/sdt"]],
+  [0,[65,65,77,86,72,70,83,83],["purejsimage/bcf"]],
+  [16,[78,68,50,32,70,73,76,69,32,83,73,71,78,65,84,85,82,69,32,67,72,85,78,75,32,78,65,77,69,48,49,33],["purejsimage/nd2"]],
+  [13,[60,0,76,0,77,0,83,0,68,0,97,0],["purejsimage/lif"]],
+  [0,[71,119,121,100,100,105,111,110,32,83,105,109,112,108,101,32,70,105,101,108,100,32,49,46,48],["purejsimage/gsf"]],
+  [0,[58,78,65,78,79,78,73,83,95,86,69,82,83,73,79,78,58],["purejsimage/nanonis-sxm"]],
+  [0,[68,73,71,73,84,65,76,32,83,85,82,70],["purejsimage/digital-surf"]],
+  [0,[68,83,67,79,77,80,82,69,83,83,69,68],["purejsimage/digital-surf"]],
+  [0,[73,77,71,66,76,79],["purejsimage/blockfile"]],
+  [0,[88,73,83,70,48,49,48,48],["purejsimage/xisf"]],
+  [0,[35,65,83,68,70,32],["purejsimage/asdf"]],
+  [0,[83,73,77,80,76,69,32,32,61],["purejsimage/fits"]],
+  [0,[78,82,82,68,48,48,48],["purejsimage/nrrd"]],
+  [128,[68,73,67,77],["purejsimage/dicom"]],
+  [208,[77,65,80,32],["purejsimage/mrc"]],
+  [344,[110,43,49],["purejsimage/nifti"]],
+  [4,[110,43,50],["purejsimage/nifti"]],
+  [0,[31,139,8],["purejsimage/nifti","purejsimage/fits","purejsimage/mgh"]],
+  [0,[80,75,3,4],["purejsimage/npz","purejsimage/x3p","purejsimage/ome-zarr","purejsimage/zspy"]],
+  [0,[73,73,42,0],["purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
+  [0,[77,77,0,42],["purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
+  [0,[73,73,43,0],["purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
+  [0,[77,77,0,43],["purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
+  [0,[137,72,68,70,13,10,26,10],["purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/mat"]],
+  [512,[137,72,68,70,13,10,26,10],["purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/mat"]],
+  [1024,[137,72,68,70,13,10,26,10],["purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/mat"]],
+]
+
 const entries: readonly ScientificBrowserReaderCatalogEntry[] =
 [
   {
@@ -526,10 +569,11 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "datasetKinds": [
       "image",
       "volume",
-      "spectrum"
+      "spectrum",
+      "spectrum-image"
     ],
     "directRangeReads": true,
-    "boundary": "Read rank-3 numeric images, diffraction patterns, dense maps, DPC complex data and positive-half FFT arrays. Detector datasets and frame axes stay separate. Read dense rank-2 Spectrum arrays with one shared metadata column. Preserve native samples and use eV calibration when the detector is unambiguous. Sparse SpectrumStream events are unsupported."
+    "boundary": "Read rank-3 numeric images, diffraction patterns, dense maps, DPC complex data and positive-half FFT arrays. Detector datasets and frame axes stay separate. Read dense rank-2 Spectrum arrays with one shared metadata column. Preserve native samples and use eV calibration when the detector is unambiguous. Read uint16 SpectrumStream events as separate detector datasets. Read one XY plane per energy bin or one point spectrum by scanning from the selected frame start. Detector identity, scan dimensions and energy calibration must stay consistent across frames."
   },
   {
     "id": "purejsimage/rpl",
@@ -673,7 +717,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Read numeric arrays by absolute path, in storage order. List links and compact attributes, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. No external links, dense attributes, virtual datasets or lossy filters."
+    "boundary": "Read numeric arrays by absolute path, in storage order. List links and compact attributes, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. External links are never followed. No dense attributes, virtual datasets or lossy filters."
   },
   {
     "id": "purejsimage/npz",
@@ -919,6 +963,522 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "boundary": "Read dense numeric HyperSpy experiments with uniform axes in root-level Zarr v2 ZIP stores or directories. The last .zattrs entry wins. Duplicate chunks are rejected. For directories, open .zgroup and select a named experiment or use the default __unnamed__. Zarr chunk and ZIP limits apply."
   },
   {
+    "id": "purejsimage/imzml",
+    "version": "1.0.0",
+    "format": "imzML + IBD",
+    "packageExport": "purejsimage/scientific/readers/imzml",
+    "extensions": [
+      "imzml"
+    ],
+    "mediaTypes": [
+      "application/x-imzml+xml"
+    ],
+    "resourceModel": "companion-pair",
+    "datasetKinds": [
+      "spectrum-image",
+      "spectrum",
+      "image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Open an imzML header with a matching IBD UUID. Read a continuous cube or select a point spectrum or an inclusive m/z sum or mean with createImzmlReader. Processed scans require a selection and use a separate mass axis per pixel. Supports complete 2D grids with uncompressed little-endian float32 or float64 arrays. No sparse grids, z stacks or checksum verification."
+  },
+  {
+    "id": "purejsimage/nanonis-3ds",
+    "version": "1.0.0",
+    "format": "Nanonis 3DS",
+    "packageExport": "purejsimage/scientific/readers/nanonis-3ds",
+    "extensions": [
+      "3ds"
+    ],
+    "mediaTypes": [
+      "application/x-nanonis-3ds"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "spectrum-image",
+      "surface"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read complete, unrotated X-fast bias grids with an explicit Bias (V) channel and linear forward sweeps. Open checks positions, bias vectors and sweep limits at every point. Read channel spectra, XY maps and per-point start and end voltages. Select a physical bias only when all sweeps share a calibration. No backward or segmented sweeps."
+  },
+  {
+    "id": "purejsimage/lsm",
+    "version": "1.0.0",
+    "format": "Zeiss LSM",
+    "packageExport": "purejsimage/scientific/readers/lsm",
+    "extensions": [
+      "lsm"
+    ],
+    "mediaTypes": [
+      "image/x-zeiss-lsm"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "volume"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read single-position XY, XYZ, XYT and XYZT stacks under 4 GiB, skipping thumbnails. Keep detector order, voxel spacing, channel labels, colors and elapsed times. One raw or LZW strip per channel, with uniform uint8, 12-bit samples in uint16 or float32. Raw windows use row ranges. LZW expands one selected strip capped at 64 MiB."
+  },
+  {
+    "id": "purejsimage/scn",
+    "version": "1.0.0",
+    "format": "Leica SCN",
+    "packageExport": "purejsimage/scientific/readers/scn",
+    "extensions": [
+      "scn"
+    ],
+    "mediaTypes": [
+      "image/x-scn"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "pyramid",
+      "image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read each XML-mapped scan region and macro as a separate calibrated pyramid. Read XY crops up to 16,777,216 pixels from supported tiled grayscale and RGB TIFF or BigTIFF, including JPEG tiles. Channel and Z grids must be complete and zero-based. No stitched overview or registration."
+  },
+  {
+    "id": "purejsimage/pds4",
+    "version": "1.0.0",
+    "format": "NASA PDS4",
+    "packageExport": "purejsimage/scientific/readers/pds4",
+    "extensions": [
+      "xml"
+    ],
+    "mediaTypes": [
+      "application/x-pds4+xml"
+    ],
+    "resourceModel": "companion-set",
+    "datasetKinds": [
+      "image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read Sample by Line windows from detached PDS4 observational labels and uncompressed 2D or 3D image arrays. Select a band and keep stored values, or mask numeric special constants before applying scale and offset. Supports 8-, 16- and 32-bit integers and 32- and 64-bit floats. No tables, map projection or display reorientation."
+  },
+  {
+    "id": "purejsimage/eiger",
+    "version": "1.0.0",
+    "format": "EIGER NXmx",
+    "packageExport": "purejsimage/scientific/readers/eiger",
+    "extensions": [
+      "h5",
+      "hdf5",
+      "nxs"
+    ],
+    "mediaTypes": [
+      "application/x-hdf5",
+      "application/x-nexus"
+    ],
+    "resourceModel": "companion-set",
+    "datasetKinds": [
+      "image",
+      "volume"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read raw frame/Y/X counts in numbered acquisition order from an EIGER NXmx or legacy Dectris master and supplied HDF5 companions. Supports unsigned 8, 16 and 32-bit images, including bitshuffle with LZ4. Select a numbered segment for partial runs. No virtual dataset mapping, detector corrections or masks."
+  },
+  {
+    "id": "purejsimage/flir",
+    "version": "1.0.0",
+    "format": "FLIR radiometric JPEG",
+    "packageExport": "purejsimage/scientific/readers/flir",
+    "extensions": [
+      "jpg",
+      "jpeg"
+    ],
+    "mediaTypes": [
+      "image/jpeg"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image"
+    ],
+    "directRangeReads": false,
+    "boundary": "Read raw or grayscale PNG16 detector counts from one FLIR FFF frame in JPEG APP1 segments. Open the JPEG preview and optional embedded visible JPEG separately. PNG word order follows the thermal record unless overridden. No temperature conversion or image registration."
+  },
+  {
+    "id": "purejsimage/edf",
+    "version": "1.0.0",
+    "format": "ESRF EDF",
+    "packageExport": "purejsimage/scientific/readers/edf",
+    "extensions": [
+      "edf"
+    ],
+    "mediaTypes": [
+      "application/x-esrf-edf"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read uncompressed 2D EDF frames as separate datasets, including mixed dimensions, sample types and byte orders. Headers use 512-byte blocks. Supports 8-, 16- and 32-bit integers and 32- and 64-bit floats. No external payloads, volumes or compression."
+  },
+  {
+    "id": "purejsimage/smv",
+    "version": "1.0.0",
+    "format": "ADSC SMV",
+    "packageExport": "purejsimage/scientific/readers/smv",
+    "extensions": [
+      "img",
+      "smv"
+    ],
+    "mediaTypes": [
+      "application/x-adsc-smv"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read one uncompressed 2D unsigned-short ADSC SMV image in either byte order. Preserve stored rows and report detector pitch from PIXEL_SIZE when present. No stacks, conflicting byte orders or beam-center transforms."
+  },
+  {
+    "id": "purejsimage/sdt",
+    "version": "1.0.0",
+    "format": "Becker & Hickl SDT",
+    "packageExport": "purejsimage/scientific/readers/sdt",
+    "extensions": [
+      "sdt"
+    ],
+    "mediaTypes": [
+      "application/x-becker-hickl-sdt"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "volume"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read one uncompressed uint16 decay image from an SPC-730 revision 12 mode 9 page. Read the delay histogram at a pixel, select one delay plane or sum an inclusive time gate in nanoseconds with createSdtReader. No compressed pages, multiple channels or lifetime fitting."
+  },
+  {
+    "id": "purejsimage/scanimage",
+    "version": "1.0.0",
+    "format": "ScanImage TIFF",
+    "packageExport": "purejsimage/scientific/readers/scanimage",
+    "extensions": [
+      "tif",
+      "tiff"
+    ],
+    "mediaTypes": [
+      "image/tiff",
+      "image/x-tiff"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "volume"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read ScanImage v4 little-endian BigTIFF with one rectangular imaging region, contiguous uncompressed int16 or uint16 strips, and complete volumes with one frame per Z slice. Preserve saved detector order, Z positions and all frame times. Time coordinates mark the first slice of each volume. No multi-ROI or flyback frames."
+  },
+  {
+    "id": "purejsimage/h5oina",
+    "version": "1.0.0",
+    "format": "Oxford H5OINA",
+    "packageExport": "purejsimage/scientific/readers/h5oina",
+    "extensions": [
+      "h5oina"
+    ],
+    "mediaTypes": [
+      "application/x-hdf5"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "orientation-map"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read a single rectangular EBSD map from H5OINA 5.0 to 8.0. Match phase, Euler and quality maps to X/Y positions and read stored uint8 processed or int16 unprocessed patterns separately. Requires explicit positions and positive step sizes. No LZF compression, irregular scans, EDS or orientation calculations."
+  },
+  {
+    "id": "purejsimage/philips-tiff",
+    "version": "1.0.0",
+    "format": "Philips TIFF",
+    "packageExport": "purejsimage/scientific/readers/philips-tiff",
+    "extensions": [
+      "tif",
+      "tiff"
+    ],
+    "mediaTypes": [
+      "image/tiff",
+      "image/x-tiff"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "pyramid",
+      "image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read an aligned DPUfsImport pyramid with integral spacing ratios. Remove level padding and return RGBA crops up to 16,777,216 pixels. Absent tiles are transparent. Read separate RGB macro and label images from TIFF directories or embedded baseline JPEG. No native iSyntax."
+  },
+  {
+    "id": "purejsimage/mgh",
+    "version": "1.0.0",
+    "format": "FreeSurfer MGH / MGZ",
+    "packageExport": "purejsimage/scientific/readers/mgh",
+    "extensions": [
+      "mgh",
+      "mgz"
+    ],
+    "mediaTypes": [
+      "application/x-mgh",
+      "application/x-mgz"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "volume"
+    ],
+    "directRangeReads": false,
+    "boundary": "Read version 1 uint8, int16, int32 and float32 volumes and frames. Preserve the voxel-to-RAS affine and keep oblique coordinates in voxel space. Plain MGH reads row ranges. MGZ inflates the whole file at open and retains decoded pages, with default limits of 128 MiB compressed and 256 MiB inflated."
+  },
+  {
+    "id": "purejsimage/spe",
+    "version": "1.0.0",
+    "format": "Princeton Instruments SPE 3",
+    "packageExport": "purejsimage/scientific/readers/spe",
+    "extensions": [
+      "spe"
+    ],
+    "mediaTypes": [
+      "application/x-princeton-spe"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "spectrum"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read monochrome uint16 and float32 SPE 3.0 frames and separate rectangular regions from XML. Respect sensor offsets and binning. Use positive monotonic wavelength mappings, with mean channel centers for binned columns. No legacy SPE 2, rotated regions or per-frame metadata decoding."
+  },
+  {
+    "id": "purejsimage/ptu",
+    "version": "1.0.0",
+    "format": "PicoQuant PTU",
+    "packageExport": "purejsimage/scientific/readers/ptu",
+    "extensions": [
+      "ptu"
+    ],
+    "mediaTypes": [
+      "application/x-picoquant-ptu"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "volume"
+    ],
+    "directRangeReads": false,
+    "boundary": "Read one complete forward LSM frame with one detector in PicoHarp 300 T3 records (0x00010303). Reconstruct intensity and decay histograms or sum an inclusive time gate in nanoseconds with createPtuReader. Opening scans all records to index lines. Requires separate markers and constant whole sync ticks per pixel. No T2, bidirectional, sinusoidal or multi-frame scans."
+  },
+  {
+    "id": "purejsimage/odim-h5",
+    "version": "1.0.0",
+    "format": "ODIM_H5 radar",
+    "packageExport": "purejsimage/scientific/readers/odim-h5",
+    "extensions": [
+      "h5",
+      "hdf5"
+    ],
+    "mediaTypes": [
+      "application/x-hdf5"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read ODIM_H5 2.2 to 2.4 PVOL and SCAN sweeps in stored ray order. Keep uint8 or uint16 codes and gain, offset, nodata and undetect metadata. Range uses gate centres in metres. Azimuth uses ray bounds or regular angular spacing. No Cartesian products or automatic unpacking."
+  },
+  {
+    "id": "purejsimage/mat5",
+    "version": "1.0.0",
+    "format": "MATLAB Level 5",
+    "packageExport": "purejsimage/scientific/readers/mat5",
+    "extensions": [
+      "mat"
+    ],
+    "mediaTypes": [
+      "application/x-matlab-data"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "volume",
+      "spectrum"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read dense real top-level integer, single and double arrays in either byte order, preserving MATLAB row, column and higher dimensions. Skip empty, cell, text, logical, sparse, complex and structured arrays. Uncompressed selections read ranges. A zlib selection expands one matrix, capped at 64 MiB."
+  },
+  {
+    "id": "purejsimage/sif",
+    "version": "1.0.0",
+    "format": "Andor SIF",
+    "packageExport": "purejsimage/scientific/readers/sif",
+    "extensions": [
+      "sif"
+    ],
+    "mediaTypes": [
+      "application/x-andor-sif"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "spectrum"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read the primary float32 image sequence in tested Solis 65559, 65564 and 65567 layouts. Supports one rectangular region per frame, acquisition metadata and full-width unbinned wavelength axes. No spooled files, extra images, Raman shifts or multi-track layouts."
+  },
+  {
+    "id": "purejsimage/afni",
+    "version": "1.0.0",
+    "format": "AFNI HEAD + BRIK",
+    "packageExport": "purejsimage/scientific/readers/afni",
+    "extensions": [
+      "head"
+    ],
+    "mediaTypes": [
+      "application/x-afni-head"
+    ],
+    "resourceModel": "companion-pair",
+    "datasetKinds": [
+      "volume"
+    ],
+    "directRangeReads": false,
+    "boundary": "Open a named HEAD and a sibling BRIK or BRIK.gz. Read each labeled sub-brick as a uint8, int16 or float32 volume, or apply its scale in float64. Preserve the RAS affine. Gzip retains decoded pages in memory. Requires explicit byte order. No complex or RGB bricks."
+  },
+  {
+    "id": "purejsimage/minc2",
+    "version": "1.0.0",
+    "format": "MINC2",
+    "packageExport": "purejsimage/scientific/readers/minc2",
+    "extensions": [
+      "mnc",
+      "mnc2"
+    ],
+    "mediaTypes": [
+      "application/x-minc"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "volume"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read the full-resolution image with three regular spatial axes and optional time, preserving dimension order, direction cosines and the voxel-to-RAS affine. Integer volumes also expose a float64 dataset with global or per-slice scaling. No MINC1, irregular spacing or dense attributes."
+  },
+  {
+    "id": "purejsimage/chgcar",
+    "version": "1.0.0",
+    "format": "VASP CHGCAR",
+    "packageExport": "purejsimage/scientific/readers/chgcar",
+    "extensions": [
+      "chgcar"
+    ],
+    "mediaTypes": [
+      "chemical/x-vasp-chgcar"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "volume"
+    ],
+    "directRangeReads": false,
+    "boundary": "Read the primary X-fastest charge grid and scaled lattice. Keep stored float64 values and expose the density multiplier and electron integral. Skip trailing PAW and spin data. Open loads up to 128 MiB of samples from 256 MiB of text."
+  },
+  {
+    "id": "purejsimage/xsf",
+    "version": "1.0.0",
+    "format": "XCrySDen XSF",
+    "packageExport": "purejsimage/scientific/readers/xsf",
+    "extensions": [
+      "xsf"
+    ],
+    "mediaTypes": [
+      "chemical/x-xsf"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "volume"
+    ],
+    "directRangeReads": false,
+    "boundary": "Read up to 128 uniquely named static 3D grids. Keep the origin, skewed spans and both boundaries of each axis. Open loads up to 128 MiB of float64 samples from 256 MiB of text. No band grids or animations."
+  },
+  {
+    "id": "purejsimage/opendx",
+    "version": "1.0.0",
+    "format": "OpenDX",
+    "packageExport": "purejsimage/scientific/readers/opendx",
+    "extensions": [
+      "dx"
+    ],
+    "mediaTypes": [
+      "application/x-opendx"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "volume"
+    ],
+    "directRangeReads": false,
+    "boundary": "Read a regular point grid with three delta vectors and inline scalar float or double text, Z fastest. Open loads up to 128 MiB of float64 samples from 256 MiB of text. No binary data, cell fields or irregular meshes."
+  },
+  {
+    "id": "purejsimage/vti",
+    "version": "1.0.0",
+    "format": "VTK XML ImageData",
+    "packageExport": "purejsimage/scientific/readers/vti",
+    "extensions": [
+      "vti"
+    ],
+    "mediaTypes": [
+      "application/x-vtk-image-data"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "volume"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read scalar point and cell arrays from a single axis-aligned piece. Retain extents, origin, signed spacing and cell centers. Read ASCII, inline base64 and appended raw or contiguous base64, with optional zlib. Limit XML to 8 MiB and each zlib block to 8 MiB. Skip vectors. Exclude time series, split pieces and rotated grids."
+  },
+  {
+    "id": "purejsimage/par-rec",
+    "version": "1.0.0",
+    "format": "Philips PAR + REC",
+    "packageExport": "purejsimage/scientific/readers/par-rec",
+    "extensions": [
+      "par"
+    ],
+    "mediaTypes": [
+      "application/x-philips-par"
+    ],
+    "resourceModel": "companion-pair",
+    "datasetKinds": [
+      "volume"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read a Philips V4 through V4.2 PAR header with an uncompressed sibling REC. Select slices, echoes and dynamics from one regular 8-bit or 16-bit acquisition. Keep unsigned samples or apply per-image DV or FP scaling in float64. Preserve the RAS affine and scan times. No mixed sequences or cardiac phases."
+  },
+  {
+    "id": "purejsimage/ebsp",
+    "version": "1.0.0",
+    "format": "Oxford EBSP",
+    "packageExport": "purejsimage/scientific/readers/ebsp",
+    "extensions": [
+      "ebsp"
+    ],
+    "mediaTypes": [
+      "application/x-oxford-ebsp"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read uncompressed version 2 uint8 or uint16 patterns with X/Y beam positions. Follow logical offset-table order and report missing slots without renumbering. Requires contiguous fixed-size records and at most 65,536 slots. No scan-grid inference."
+  },
+  {
     "id": "purejsimage/wdf",
     "version": "1.0.0",
     "format": "Renishaw WiRE WDF",
@@ -1129,6 +1689,33 @@ export const importGeneratedScientificReaderModule = (id: string): Promise<unkno
     case "purejsimage/mat": return import('./readers/mat.ts')
     case "purejsimage/hspy": return import('./readers/hspy.ts')
     case "purejsimage/zspy": return import('./readers/zspy.ts')
+    case "purejsimage/imzml": return import('./readers/imzml.ts')
+    case "purejsimage/nanonis-3ds": return import('./readers/nanonis-3ds.ts')
+    case "purejsimage/lsm": return import('./readers/lsm.ts')
+    case "purejsimage/scn": return import('./readers/scn.ts')
+    case "purejsimage/pds4": return import('./readers/pds4.ts')
+    case "purejsimage/eiger": return import('./readers/eiger.ts')
+    case "purejsimage/flir": return import('./readers/flir.ts')
+    case "purejsimage/edf": return import('./readers/edf.ts')
+    case "purejsimage/smv": return import('./readers/smv.ts')
+    case "purejsimage/sdt": return import('./readers/sdt.ts')
+    case "purejsimage/scanimage": return import('./readers/scanimage.ts')
+    case "purejsimage/h5oina": return import('./readers/h5oina.ts')
+    case "purejsimage/philips-tiff": return import('./readers/philips-tiff.ts')
+    case "purejsimage/mgh": return import('./readers/mgh.ts')
+    case "purejsimage/spe": return import('./readers/spe.ts')
+    case "purejsimage/ptu": return import('./readers/ptu.ts')
+    case "purejsimage/odim-h5": return import('./readers/odim-h5.ts')
+    case "purejsimage/mat5": return import('./readers/mat5.ts')
+    case "purejsimage/sif": return import('./readers/sif.ts')
+    case "purejsimage/afni": return import('./readers/afni.ts')
+    case "purejsimage/minc2": return import('./readers/minc2.ts')
+    case "purejsimage/chgcar": return import('./readers/chgcar.ts')
+    case "purejsimage/xsf": return import('./readers/xsf.ts')
+    case "purejsimage/opendx": return import('./readers/opendx.ts')
+    case "purejsimage/vti": return import('./readers/vti.ts')
+    case "purejsimage/par-rec": return import('./readers/par-rec.ts')
+    case "purejsimage/ebsp": return import('./readers/ebsp.ts')
     case "purejsimage/wdf": return import('./readers/wdf.ts')
     case "purejsimage/empad": return import('./readers/empad.ts')
     case "purejsimage/gaussian-cube": return import('./readers/gaussian-cube.ts')

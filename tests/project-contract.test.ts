@@ -863,6 +863,33 @@ describe('package contract', () => {
       'purejsimage/scientific/readers/dicom',
       'purejsimage/scientific/readers/nifti',
       'purejsimage/scientific/readers/npy',
+      'purejsimage/scientific/readers/imzml',
+      'purejsimage/scientific/readers/nanonis-3ds',
+      'purejsimage/scientific/readers/lsm',
+      'purejsimage/scientific/readers/scn',
+      'purejsimage/scientific/readers/pds4',
+      'purejsimage/scientific/readers/eiger',
+      'purejsimage/scientific/readers/flir',
+      'purejsimage/scientific/readers/edf',
+      'purejsimage/scientific/readers/smv',
+      'purejsimage/scientific/readers/sdt',
+      'purejsimage/scientific/readers/scanimage',
+      'purejsimage/scientific/readers/h5oina',
+      'purejsimage/scientific/readers/philips-tiff',
+      'purejsimage/scientific/readers/mgh',
+      'purejsimage/scientific/readers/spe',
+      'purejsimage/scientific/readers/ptu',
+      'purejsimage/scientific/readers/odim-h5',
+      'purejsimage/scientific/readers/mat5',
+      'purejsimage/scientific/readers/sif',
+      'purejsimage/scientific/readers/afni',
+      'purejsimage/scientific/readers/minc2',
+      'purejsimage/scientific/readers/chgcar',
+      'purejsimage/scientific/readers/xsf',
+      'purejsimage/scientific/readers/opendx',
+      'purejsimage/scientific/readers/vti',
+      'purejsimage/scientific/readers/par-rec',
+      'purejsimage/scientific/readers/ebsp',
       'purejsimage/scientific/readers/wdf',
       'purejsimage/scientific/readers/empad',
       'purejsimage/scientific/readers/gaussian-cube',
@@ -936,6 +963,33 @@ describe('package contract', () => {
     expect(allScientificReaders).toHaveProperty('metaImageReader')
     expect(allScientificReaders).toHaveProperty('niftiReader')
     expect(allScientificReaders).toHaveProperty('npyReader')
+    expect(allScientificReaders).toHaveProperty('imzmlReader')
+    expect(allScientificReaders).toHaveProperty('nanonis3dsReader')
+    expect(allScientificReaders).toHaveProperty('lsmReader')
+    expect(allScientificReaders).toHaveProperty('scnReader')
+    expect(allScientificReaders).toHaveProperty('pds4Reader')
+    expect(allScientificReaders).toHaveProperty('eigerReader')
+    expect(allScientificReaders).toHaveProperty('flirReader')
+    expect(allScientificReaders).toHaveProperty('edfReader')
+    expect(allScientificReaders).toHaveProperty('smvReader')
+    expect(allScientificReaders).toHaveProperty('sdtReader')
+    expect(allScientificReaders).toHaveProperty('scanImageReader')
+    expect(allScientificReaders).toHaveProperty('h5oinaReader')
+    expect(allScientificReaders).toHaveProperty('philipsTiffReader')
+    expect(allScientificReaders).toHaveProperty('mghReader')
+    expect(allScientificReaders).toHaveProperty('speReader')
+    expect(allScientificReaders).toHaveProperty('ptuReader')
+    expect(allScientificReaders).toHaveProperty('odimH5Reader')
+    expect(allScientificReaders).toHaveProperty('mat5Reader')
+    expect(allScientificReaders).toHaveProperty('sifReader')
+    expect(allScientificReaders).toHaveProperty('afniReader')
+    expect(allScientificReaders).toHaveProperty('minc2Reader')
+    expect(allScientificReaders).toHaveProperty('chgcarReader')
+    expect(allScientificReaders).toHaveProperty('xsfReader')
+    expect(allScientificReaders).toHaveProperty('openDxReader')
+    expect(allScientificReaders).toHaveProperty('vtiReader')
+    expect(allScientificReaders).toHaveProperty('parRecReader')
+    expect(allScientificReaders).toHaveProperty('ebspReader')
     expect(allScientificReaders).toHaveProperty('wdfReader')
     expect(allScientificReaders).toHaveProperty('empadReader')
     expect(allScientificReaders).toHaveProperty('gaussianCubeReader')
@@ -1164,6 +1218,33 @@ describe('package contract', () => {
       './scientific/readers/meta-image',
       './scientific/readers/nifti',
       './scientific/readers/npy',
+      './scientific/readers/imzml',
+      './scientific/readers/nanonis-3ds',
+      './scientific/readers/lsm',
+      './scientific/readers/scn',
+      './scientific/readers/pds4',
+      './scientific/readers/eiger',
+      './scientific/readers/flir',
+      './scientific/readers/edf',
+      './scientific/readers/smv',
+      './scientific/readers/sdt',
+      './scientific/readers/scanimage',
+      './scientific/readers/h5oina',
+      './scientific/readers/philips-tiff',
+      './scientific/readers/mgh',
+      './scientific/readers/spe',
+      './scientific/readers/ptu',
+      './scientific/readers/odim-h5',
+      './scientific/readers/mat5',
+      './scientific/readers/sif',
+      './scientific/readers/afni',
+      './scientific/readers/minc2',
+      './scientific/readers/chgcar',
+      './scientific/readers/xsf',
+      './scientific/readers/opendx',
+      './scientific/readers/vti',
+      './scientific/readers/par-rec',
+      './scientific/readers/ebsp',
       './scientific/readers/wdf',
       './scientific/readers/empad',
       './scientific/readers/gaussian-cube',

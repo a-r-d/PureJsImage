@@ -5,6 +5,7 @@ import { defaultImageLimits } from '../src/limits.ts'
 import { MemorySource, type ImageSource, type ImageSourceReadOptions } from '../src/source.ts'
 import { createScientificLibrary, type ScientificDataset } from '../src/scientific/index.ts'
 import { aperioSvsReader, createAperioSvsReader } from '../src/scientific/readers/aperio-svs.ts'
+import { lsmReader } from '../src/scientific/readers/lsm.ts'
 import { tiffReader } from '../src/scientific/readers/tiff.ts'
 import { HttpRangeSource } from '../src/sources/http-range.ts'
 
@@ -91,6 +92,16 @@ describe('Aperio scientific reader bridge', () => {
     expect(source.reads.length).toBeGreaterThan(0)
     expect(Math.max(...source.reads.map(({ length }) => length))).toBeLessThanOrEqual(1_048_576)
     expect(source.reads.reduce((total, { length }) => total + length, 0)).toBeLessThan(source.size)
+  })
+
+  it('leaves Zeiss channel layouts to the LSM reader during shared TIFF detection', async () => {
+    const source = new MemorySource(
+      await readFile('tests/fixtures/scientific-containers/stack.lsm'),
+    )
+    const library = createScientificLibrary({ readers: [tiffReader, aperioSvsReader, lsmReader] })
+    const doc = await library.open({ primary: { id: 'lsm', name: 'stack.lsm', source } })
+    expect(doc.reader.id).toBe('purejsimage/lsm')
+    await doc.close?.()
   })
 
   it('propagates probe cancellation and rejects oversized regions before TIFF decode', async () => {

@@ -1,0 +1,19 @@
+# OpenDX point field with Z decreasing
+object 1 class gridpositions counts 3 2 2
+origin -1 0.25 0.5
+delta 0.75 0 0
+delta 0 1.5 0
+delta 0 0 -1
+attribute "units" string "angstrom"
+object 2 class gridconnections counts 3 2 2
+object 3 class array type double rank 0 items 12 data follows
+-3 -2 4 5
+7 8 9 10
+15 16 17 18
+attribute "dep" string "positions"
+attribute "units" string "kT/e"
+object "electrostatic potential" class field
+component "positions" value 1
+component "connections" value 2
+component "data" value 3
+end

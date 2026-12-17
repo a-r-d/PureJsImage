@@ -511,3 +511,238 @@ test('uses the same calibrated sum on an existing ENVI cube and recovers from an
   await expect(page.locator('#scientific-status')).toHaveAttribute('data-error', 'false')
   await expect(range).toHaveText('52075.0–100796')
 })
+
+const openScientificFiles = async (page: Page, ...names: string[]) => {
+  await page.goto('/scientific/')
+  await page.getByRole('tab', { name: 'All package readers' }).click()
+  await page
+    .locator('#scientific-generic-files')
+    .setInputFiles(names.map((name) => `tests/fixtures/scientific-containers/${name}`))
+  await page.locator('#scientific-open-generic').click()
+  const status = page.locator('#scientific-status')
+  await expect(status).toHaveText('Rendered locally from native numeric samples.', {
+    timeout: 10_000,
+  })
+  await page.locator('#scientific-range-mode').selectOption('dataset')
+}
+
+const readSpectrumCsv = async (page: Page) => {
+  const pending = page.waitForEvent('download')
+  await page.locator('#spectrum-export').click()
+  const csv = await pending
+  expect(csv.suggestedFilename()).toBe('region-spectra.csv')
+  return (await readFile(await csv.path(), 'utf8')).trimEnd().split('\r\n')
+}
+
+test('compares point and rectangle spectra, saves CSV and drags a calibrated Raman band', async ({
+  page,
+}) => {
+  await openScientificFiles(page, 'raman.wdf')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('1.00000–6.00000')
+  const image = page.locator('#scientific-canvas')
+  await image.scrollIntoViewIfNeeded()
+  const box = await image.boundingBox()
+  if (!box) throw new Error('Missing image')
+  const scale = Math.min(box.width / 3, box.height / 2)
+  await page.mouse.click(box.x + box.width / 2 - scale, box.y + box.height / 2 - scale / 2)
+  await expect(page.locator('#spectrum-legend-a')).toHaveText('A (0, 0) · 1 × 1')
+  await expect(page.locator('#spectrum-marker-a')).toBeVisible()
+  await expect(page.locator('#spectrum-b')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByText('Enter pixel coordinates').click()
+  await page.locator('#spectrum-x').fill('1')
+  await page.locator('#spectrum-w').fill('2')
+  await page.locator('#spectrum-h').fill('2')
+  await page.getByRole('button', { name: 'Read region' }).click()
+  await expect(page.locator('#spectrum-legend-b')).toHaveText('B (1, 0) · 2 × 2')
+  const [header, ...values] = await readSpectrumCsv(page)
+  expect(header).toContain('coordinate (cm⁻¹)')
+  expect(values).toEqual(['500,1,4', '525,11,14', '575,21,24', '610,31,34'])
+  const plot = page.locator('#spectrum-plot')
+  await plot.scrollIntoViewIfNeeded()
+  const graph = await plot.boundingBox()
+  if (!graph) throw new Error('Missing spectrum')
+  const x = (fraction: number) => graph.x + 68 + (graph.width - 86) * fraction
+  await page.mouse.move(x(0.24), graph.y + 40)
+  await page.mouse.down()
+  await page.mouse.move(x(0.67), graph.y + 50, { steps: 5 })
+  await page.mouse.up()
+  await expect(page.locator('#scientific-selection')).toHaveText('Sum of 2 channels · 525–575 cm⁻¹')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('32.0000–42.0000')
+  await expect(page.locator('#spectrum-marker-b')).toBeVisible()
+  await page.locator('#spectrum-clear').click()
+  await expect(plot).toBeHidden()
+  await expect(page.locator('#spectrum-export')).toBeDisabled()
+  await expect(page.locator('#spectrum-marker-a')).toBeHidden()
+})
+
+for (const [reader, names, dimensions, indices, range] of [
+  ['imzml', ['ions.imzML', 'ions.ibd'], '3 × 2', [], '101.000–106.000'],
+  ['nanonis-3ds', ['bias.3ds'], '3 × 2', [4], '41.0000–46.0000'],
+  ['lsm', ['stack.lsm'], '4 × 3', [1, 1, 1], '1110.00–1121.00'],
+  ['pds4', ['mars.xml', 'mars.img'], '4 × 3', [1], '100.000–123.000'],
+  [
+    'eiger',
+    ['eiger_master.h5', 'eiger_data_000002.h5', 'eiger_data_000001.h5'],
+    '5 × 4',
+    [3],
+    '300.000–65535.0',
+  ],
+  ['scn', ['areas.scn'], '20 × 18', [], ''],
+  ['philips-tiff', ['philips.tiff'], '48 × 48', [], 'RGB 0–255'],
+  ['scanimage', ['scanimage.tif'], '4 × 3', [1, 1, 1], '-1121.00–-1110.00'],
+  ['edf', ['frames.edf'], '3 × 2', [], '1.00000–6.00000'],
+  ['smv', ['adsc.img'], '3 × 2', [], '0.00000–65535.0'],
+  ['h5oina', ['scan.h5oina'], '4 × 2', [1, 1], '40.0000–47.0000'],
+  ['sdt', ['decay.sdt'], '3 × 2', [15], '115.000–615.000'],
+  ['mgh', ['anatomy.mgz'], '4 × 3', [1, 1], '900.000–923.000'],
+  ['afni', ['activation+orig.HEAD', 'activation+orig.BRIK'], '4 × 3', [], ''],
+  ['spe', ['regions.spe'], '4 × 1', [2], '121.000–124.000'],
+  ['sif', ['sequence.sif'], '4 × 2', [2], '21.0000–28.0000'],
+  ['ptu', ['events.ptu'], '3 × 2', [], '6.00000–16.0000'],
+  ['mat5', ['level5.mat'], '4 × 3', [1], '101.000–112.000'],
+  ['minc2', ['scales.mnc'], '3 × 4', [1, 1], '44.0000–255.000'],
+  ['chgcar', ['charge.chgcar'], '3 × 2', [0], '-1.00000–4.00000'],
+  ['xsf', ['fields.xsf'], '3 × 3', [0], '1.00000–4.00000'],
+  ['opendx', ['regular.dx'], '3 × 2', [0], '-3.00000–17.0000'],
+  ['vti', ['grid-compressed.vti'], '4 × 3', [1], '13.0000–24.0000'],
+  ['ebsp', ['scan.ebsp'], '3 × 2', [2], '200.000–212.000'],
+  ['par-rec', ['dynamics.PAR', 'dynamics.REC'], '4 × 3', [1, 1, 1], '1150.00–1173.00'],
+] as const) {
+  test(`discovers and displays ${reader} in the scientific worker`, async ({ page }) => {
+    await openScientificFiles(page, ...names)
+    await expect(page.locator('#scientific-metric-physical')).toContainText(`purejsimage/${reader}`)
+    await expect(page.locator('#scientific-metric-dimensions')).toHaveText(dimensions)
+    const inputs = page.locator('#scientific-generic-fixed-axes input')
+    for (const [i, index] of indices.entries()) await inputs.nth(i).fill(String(index))
+    if (range) await expect(page.locator('#scientific-metric-range')).toHaveText(range)
+    if (reader === 'scn') {
+      await page.locator('#scientific-dataset').selectOption('region-1')
+      await expect(page.locator('#scientific-metric-dimensions')).toHaveText('12 × 8')
+    }
+    if (reader === 'vti') {
+      await page.locator('#scientific-dataset').selectOption('cell/label')
+      await expect(page.locator('#scientific-metric-dimensions')).toHaveText('3 × 2')
+      await expect(page.locator('#scientific-metric-range')).toHaveText('-15.0000–-10.0000')
+    }
+    if (reader === 'philips-tiff') {
+      const pixels = await page.locator('#scientific-canvas').evaluate((node) => {
+        if (!(node instanceof HTMLCanvasElement)) throw new Error('Missing slide canvas')
+        return Array.from(node.getContext('2d')?.getImageData(15, 16, 2, 1).data ?? [])
+      })
+      expect(pixels).toEqual([25, 36, 76, 255, 0, 0, 0, 0])
+    }
+    if (reader === 'edf') {
+      await page.locator('#scientific-dataset').selectOption('frame/1')
+      await expect(page.locator('#scientific-metric-dimensions')).toHaveText('2 × 3')
+      await expect(page.locator('#scientific-metric-range')).toHaveText('-5.75000–6.25000')
+    }
+    if (reader === 'afni') {
+      await page.locator('#scientific-dataset').selectOption('brick-1')
+      await expect(page.locator('#scientific-metric-range')).toHaveText('0.00000–23.0000')
+      await inputs.first().fill('1')
+      await expect(page.locator('#scientific-metric-range')).toHaveText('100.000–123.000')
+    }
+    if (reader === 'minc2') {
+      await page.locator('#scientific-dataset').selectOption('scaled')
+      await expect(page.locator('#scientific-dataset')).toHaveValue('scaled')
+      await expect(page.locator('#scientific-metric-range')).not.toHaveText('44.0000–255.000')
+      await inputs.nth(0).fill('1')
+      await inputs.nth(1).fill('1')
+      await expect(page.locator('#scientific-metric-range')).toHaveText('144.000–420.000')
+    }
+    if (reader === 'ptu') {
+      await page.locator('#scientific-dataset').selectOption('decay')
+      await expect(page.locator('#scientific-spectral-label')).toContainText('ns')
+      await page.locator('#scientific-spectral-reduction').selectOption('sum')
+      await page.locator('#scientific-spectral-to').fill('2.5')
+      await page.locator('#scientific-spectral-from').fill('0.5')
+      await page.locator('#scientific-spectral-from').blur()
+      await expect(page.locator('#scientific-metric-range')).toHaveText('4.00000–9.00000')
+    }
+    if (reader === 'sdt') {
+      await page.locator('#scientific-spectral-reduction').selectOption('sum')
+      await page.locator('#scientific-spectral-to').fill('2.5')
+      await page.locator('#scientific-spectral-from').fill('0.5')
+      await page.locator('#scientific-spectral-from').blur()
+      await expect(page.locator('#scientific-metric-range')).toHaveText('11.0000–66.0000')
+    }
+  })
+}
+
+for (const [name, label, width, value] of [
+  ['camera.flir.jpg', 'Visible camera', 6, 210],
+  ['png.flir.jpg', 'JPEG preview', 8, 32],
+] as const) {
+  test(`keeps camera pixels separate from FLIR raw counts in ${name}`, async ({ page }) => {
+    await openScientificFiles(page, name)
+    await expect(page.locator('#scientific-comparison-label')).toHaveText(label)
+    await expect(page.locator('#scientific-metric-dimensions')).toHaveText('4 × 3')
+    await expect(page.locator('#scientific-metric-range')).toHaveText('17000.0–17023.0')
+    const image = page.locator('#scientific-comparison-image')
+    await expect(image).toBeVisible()
+    await expect(image).toHaveAttribute('width', String(width))
+    expect(
+      await image.evaluate((node) =>
+        node instanceof HTMLCanvasElement
+          ? node.getContext('2d')?.getImageData(0, 0, 1, 1).data[0]
+          : null,
+      ),
+    ).toEqual(value)
+    await page.locator('#scientific-dataset').selectOption('preview')
+    await expect(page.locator('#scientific-metric-dimensions')).toHaveText('8 × 6')
+    await expect(page.locator('#scientific-comparison')).toBeHidden()
+  })
+}
+
+test('places ODIM rays north up with separate undetected, missing and acquired gates', async ({
+  page,
+}) => {
+  await openScientificFiles(page, 'radar.pvol.h5')
+  await expect(page.locator('#scientific-metric-dimensions')).toHaveText('5 × 4')
+  const sweep = page.locator('#scientific-comparison-image')
+  await expect(sweep).toBeVisible()
+  await expect(page.locator('#scientific-comparison-label')).toContainText('DBZH')
+  await expect(page.locator('#scientific-comparison-caption')).toContainText(
+    'multiply by 0.5 and add -32',
+  )
+  const colors = await page.evaluate(() => {
+    const at = (id: string, x: number, y: number) => {
+      const image = document.getElementById(id)
+      if (!(image instanceof HTMLCanvasElement)) throw new Error('Missing radar view')
+      return Array.from(image.getContext('2d')?.getImageData(x, y, 1, 1).data ?? [])
+    }
+    const polar = 'scientific-comparison-image'
+    return {
+      center: at(polar, 256, 256),
+      noEcho: at(polar, 256, 165),
+      missing: at(polar, 256, 18),
+      east: at(polar, 420, 256),
+      row: at('scientific-canvas', 2, 1),
+    }
+  })
+  expect(colors.center[3]).toBe(0)
+  expect(colors.noEcho).toEqual([132, 132, 132, 255])
+  expect(colors.missing[3]).toBe(0)
+  expect(colors.east).toEqual(colors.row)
+  expect(colors.row[3]).toBe(255)
+  await page.locator('#scientific-dataset').selectOption('/dataset2/data1/data')
+  await expect(page.locator('#scientific-metric-dimensions')).toHaveText('5 × 3')
+  await expect(sweep).toBeVisible()
+})
+
+test('maps Velox SpectrumStream events independently by frame and detector', async ({ page }) => {
+  await openScientificFiles(page, 'velox-stream.emd')
+  const datasets = page.locator('#scientific-dataset')
+  await expect(datasets.locator('option[value^="SpectrumStream/"]')).toHaveCount(2)
+  await datasets.selectOption('SpectrumStream/generated-stream')
+  await expect(page.locator('#scientific-spectral-label')).toContainText('eV')
+  const from = page.locator('#scientific-spectral-from')
+  const to = page.locator('#scientific-spectral-to')
+  await page.locator('#scientific-spectral-reduction').selectOption('sum')
+  await to.fill('-85')
+  await from.fill('-95')
+  await from.blur()
+  await expect(page.locator('#scientific-metric-range')).toHaveText('0.00000–3.00000')
+  await page.locator('#scientific-generic-fixed-axes input[max="1"]').fill('1')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('0.00000–1.00000')
+})

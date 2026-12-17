@@ -304,6 +304,31 @@ describe('HDF5 object headers and compact links', () => {
     })
   })
 
+  it('validates opt-in external link framing, version and length', async () => {
+    const read = async (value: string, maxSoftLinkBytes = 128) => {
+      const data = createGeneratedSoftLink({ name: 'outside' }, value)
+      data[2] = 64
+      const file = await openFixture(createGeneratedVersion2ObjectHeader([{ type: 6, data }]))
+      return readHdf5ObjectHeader(file, file.superblock.rootObjectAddress, {
+        allowExternalLinkMetadata: true,
+        maxSoftLinkBytes,
+      })
+    }
+    const valid = '\0file.h5\0/data\0'
+    await expect(read(valid)).resolves.toMatchObject({
+      links: [{ kind: 'external', filename: 'file.h5', target: '/data' }],
+    })
+    await expect(read(valid, 5)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    await expect(read('!file.h5\0/data\0')).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+    for (const malformed of [
+      '\0\0/data\0',
+      '\0file.h5\0\0',
+      '\0file.h5\0/data',
+      '\0file.h5\0/a\0/b\0',
+    ])
+      await expect(read(malformed)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
   it('honors cancellation and configurable message and link limits', async () => {
     const header = createGeneratedVersion2ObjectHeader([hardLinkMessage('long-name')])
     const file = await openFixture(header)

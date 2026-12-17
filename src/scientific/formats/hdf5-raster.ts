@@ -104,14 +104,14 @@ const canonicalData = (
 
 export class Hdf5ScientificDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
-  readonly #file: Hdf5File
+  readonly #file: Pick<Hdf5File, 'readDataset'>
   readonly #storageAxes: NormalizedScientificDatasetDescriptor['axes']
   readonly #paths: readonly string[]
   readonly #littleEndian: boolean
   readonly #maxPlaneBytes: number
 
   constructor(
-    file: Hdf5File,
+    file: Pick<Hdf5File, 'readDataset'>,
     paths: readonly string[],
     datatype: Hdf5Datatype,
     descriptor: NormalizedScientificDatasetDescriptor,

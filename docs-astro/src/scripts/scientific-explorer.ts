@@ -1,3 +1,4 @@
+import { createSpectrumPanel } from './scientific-spectra.ts'
 import type {
   ScientificDemoMode,
   ScientificDemoRenderSettings,
@@ -100,6 +101,10 @@ export const startScientificExplorer = (): void => {
   const strength = requiredElement('scientific-strength', HTMLInputElement)
   const strengthValue = requiredElement('scientific-strength-value', HTMLOutputElement)
   const canvas = requiredElement('scientific-canvas', HTMLCanvasElement)
+  const comparisonPanel = requiredElement('scientific-comparison', HTMLElement)
+  const comparisonImage = requiredElement('scientific-comparison-image', HTMLCanvasElement)
+  const comparisonCaption = requiredElement('scientific-comparison-caption', HTMLElement)
+  const comparisonLabel = requiredElement('scientific-comparison-label', HTMLElement)
   const empty = requiredElement('scientific-empty', HTMLElement)
   const loading = requiredElement('scientific-loading', HTMLElement)
   const status = requiredElement('scientific-status', HTMLElement)
@@ -225,16 +230,39 @@ export const startScientificExplorer = (): void => {
 
   const render = (): void => {
     if (!opened) return
+    const current = settings()
+    const map = current.spectralMap
+    spectra.update(map ? [map.from, map.to] : undefined)
     renderSequence += 1
     loading.hidden = false
     status.textContent = 'Rendering native samples in the worker…'
-    worker.postMessage({ type: 'render', sequence: renderSequence, settings: settings() })
+    worker.postMessage({ type: 'render', sequence: renderSequence, settings: current })
   }
 
   const scheduleRender = (): void => {
     if (renderTimer !== undefined) window.clearTimeout(renderTimer)
     renderTimer = window.setTimeout(render, 40)
   }
+
+  const spectra = createSpectrumPanel(
+    canvas,
+    (token, region) => {
+      worker.postMessage({
+        type: 'region-spectrum',
+        token,
+        region,
+        spectralAxis,
+        settings: settings(),
+      })
+    },
+    () => worker.postMessage({ type: 'cancel-spectrum' }),
+    (from, to) => {
+      spectralFrom.value = String(from)
+      spectralTo.value = String(to)
+      if (spectralReduction.value === 'single') spectralReduction.value = 'sum'
+      spectralReduction.dispatchEvent(new Event('change'))
+    },
+  )
 
   const updateControlVisibility = (): void => {
     const hyperspectral = mode === 'hyperspectral'
@@ -260,6 +288,7 @@ export const startScientificExplorer = (): void => {
   }
 
   const setMode = (next: ScientificDemoMode): void => {
+    spectra.enable(false)
     mode = next
     opened = false
     openedMetadata = undefined
@@ -432,7 +461,10 @@ export const startScientificExplorer = (): void => {
         input.max = String(axis.length - 1)
         input.step = '1'
         input.value = '0'
-        input.addEventListener('input', scheduleRender)
+        input.addEventListener('input', () => {
+          if (axis.id !== spectralAxis) spectra.clear()
+          scheduleRender()
+        })
         genericFixedInputs.set(axis.id, input)
         label.append(input)
         return label
@@ -442,6 +474,7 @@ export const startScientificExplorer = (): void => {
       (axis) => axis.spectralWindow && genericFixedInputs.has(axis.id),
     )
     spectralAxis = spectral?.id
+    spectra.enable(spectral !== undefined)
     spectralReduction.value = 'single'
     spectralMap.hidden = !spectral
     spectralWindow.hidden = true
@@ -468,12 +501,15 @@ export const startScientificExplorer = (): void => {
   }
 
   const showOpened = (metadata: ScientificOpenedMetadata): void => {
+    comparisonPanel.hidden = comparisonCaption.hidden = true
+    comparisonImage.width = comparisonImage.height = 0
     opened = true
     mode = metadata.mode
     openedMetadata = metadata
     selection.textContent = ''
     selection.hidden = true
     if (metadata.mode === 'generic') setGenericAxes(metadata)
+    else spectra.enable(false)
     dataset.replaceChildren(
       ...metadata.datasets.map((entry) => {
         const option = document.createElement('option')
@@ -569,7 +605,12 @@ export const startScientificExplorer = (): void => {
 
   worker.onmessage = (event: MessageEvent<ScientificWorkerResponse>): void => {
     const response = event.data
+    if (response.type === 'spectrum' || response.type === 'spectrum-error') {
+      spectra.receive(response)
+      return
+    }
     if (response.type === 'opening') {
+      spectra.clear()
       loading.hidden = false
       status.textContent = response.message
       return
@@ -595,6 +636,21 @@ export const startScientificExplorer = (): void => {
       return
     }
     if (response.sequence !== renderSequence) return
+    if (response.type === 'hide-comparison') {
+      comparisonPanel.hidden = comparisonCaption.hidden = true
+      return
+    }
+    if (response.type === 'comparison') {
+      comparisonImage.width = response.width
+      comparisonImage.height = response.height
+      comparisonImage
+        .getContext('2d')
+        ?.putImageData(new ImageData(response.pixels, response.width, response.height), 0, 0)
+      comparisonLabel.textContent = response.label
+      comparisonCaption.replaceChildren(comparisonLabel, ' ', response.caption)
+      comparisonPanel.hidden = comparisonCaption.hidden = false
+      return
+    }
     const context = canvas.getContext('2d')
     if (!context) throw new Error('Scientific explorer canvas context is unavailable')
     canvas.width = response.width

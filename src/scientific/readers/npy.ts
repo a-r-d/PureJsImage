@@ -235,6 +235,7 @@ export const createNpyReader = (options: Readonly<NpyReaderOptions> = {}): Scien
   const limits = resolveLimits(options.limits)
   return Object.freeze({
     descriptor: npyReaderDescriptor,
+    matchesHeader: (bytes: Uint8Array) => magic.every((byte, index) => bytes[index] === byte),
     async probe(context: Readonly<ScientificOpenContext>) {
       const bytes = await context.primary.source.read(
         0,

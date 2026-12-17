@@ -5,6 +5,7 @@ import type { RasterBlock } from '../raster.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   NormalizedScientificPlaneReadRequest,
+  ScientificAxisDescriptor,
   ScientificDataset,
   ScientificPlaneReadRequest,
   ScientificSpatialReference,
@@ -591,6 +592,11 @@ const derivedGeometry = (reference: ScientificSpatialReference | undefined) =>
         spatialReference: { ...reference, noData: { kind: 'scalar' as const, value: 'NaN' } },
       }
 
+// A photon delay histogram is also a sampled signal. Keep acquisition time,
+// channel labels and spatial axes out of the calibrated window controls.
+export const isSignalAxis = (axis: ScientificAxisDescriptor): boolean =>
+  axis.kind === 'spectral' || (axis.kind === 'time' && axis.id === 'delay' && axis.unit === 'ns')
+
 class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly sourceIndices: readonly number[]
@@ -606,7 +612,7 @@ class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
     sourceIndices: readonly number[],
   ) {
     const axis = source.descriptor.axes.find((candidate) => candidate.id === spectralAxis)
-    if (axis === undefined || axis.kind !== 'spectral') {
+    if (axis === undefined || !isSignalAxis(axis)) {
       throw invalidInput(`Scientific axis ${spectralAxis} is not a spectral axis`)
     }
     const axes = source.descriptor.axes.filter((candidate) => candidate.id !== spectralAxis)
@@ -806,7 +812,8 @@ export const reduceSpectralRange = (
   if (components.length !== 1 || !capabilities.regionReads)
     throw unsupportedOperation('Spectral reduction requires single-component region reads')
   const axis = axes.find(({ id }) => id === spectralAxis)
-  if (axis?.kind !== 'spectral') throw invalidInput('Select a calibrated spectral axis')
+  if (!axis || !isSignalAxis(axis))
+    throw invalidInput('Select a calibrated spectral axis or photon delay')
   if (axis.length > 1_000_000) throw limitExceeded('Spectral reduction exceeds 1,000,000 channels')
   if (
     levels.some(

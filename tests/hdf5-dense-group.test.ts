@@ -132,6 +132,21 @@ describe('HDF5 modern dense groups', () => {
     )
   })
 
+  it('ignores unused node capacity after a valid checksum in a split B-tree', async () => {
+    const links: GeneratedDenseGroupLink[] = Array.from({ length: 12 }, (_, i) => ({
+      kind: 'hard',
+      name: `item-${i}`,
+      objectAddress: BigInt(20_000 + i),
+    }))
+    const { file, storage } = await createFile({ links, depth: 1 }, (blocks) => {
+      for (const bytes of blocks.values()) {
+        const signature = new TextDecoder().decode(bytes.subarray(0, 4))
+        if (signature === 'BTIN' || signature === 'BTLF') bytes[bytes.length - 1] = 0xbc
+      }
+    })
+    expect((await readHdf5DenseGroup(file, storage)).links).toHaveLength(links.length)
+  })
+
   it('enforces heap, B-tree, link, table, and aggregate metadata limits', async () => {
     const links: GeneratedDenseGroupLink[] = Array.from({ length: 20 }, (_, index) => ({
       kind: 'hard',

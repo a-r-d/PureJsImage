@@ -144,13 +144,51 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
           </aside>
 
           <div class="scientific-main-panel">
-            <div class="scientific-canvas-stage">
-              <canvas id="scientific-canvas" width="128" height="96" aria-label="Rendered scientific raster"></canvas>
-              <div id="scientific-empty">Choose a sample or open local scientific data.</div>
-              <div id="scientific-loading" hidden>Working in a Web Worker…</div>
+            <div class="scientific-images">
+              <div class="scientific-canvas-stage">
+                <canvas id="scientific-canvas" width="128" height="96" aria-label="Rendered scientific raster"></canvas>
+                <div class="spectrum-marker" id="spectrum-marker-a" hidden aria-hidden="true"></div>
+                <div class="spectrum-marker" id="spectrum-marker-b" hidden aria-hidden="true"></div>
+                <div id="scientific-empty">Choose a sample or open local scientific data.</div>
+                <div id="scientific-loading" hidden>Working in a Web Worker…</div>
+              </div>
+              <div class="scientific-canvas-stage" id="scientific-comparison" hidden>
+                <canvas id="scientific-comparison-image" aria-labelledby="scientific-comparison-label"></canvas>
+              </div>
+              <p id="scientific-comparison-caption" hidden><strong id="scientific-comparison-label"></strong></p>
             </div>
             <p id="scientific-status" class="scientific-status" aria-live="polite">Ready.</p>
             <p id="scientific-selection" class="scientific-selection" hidden></p>
+            <section id="scientific-spectra" hidden aria-label="Compare spectra">
+              <h3>Compare spectra</h3>
+              <p>Click a pixel or drag across the image. Each line shows the mean at each channel in the selected rectangle.</p>
+              <div class="spectrum-actions">
+                <button type="button" id="spectrum-a" aria-pressed="true">Region A</button>
+                <button type="button" id="spectrum-b" aria-pressed="false">Region B</button>
+                <button type="button" id="spectrum-clear">Clear</button>
+                <button type="button" id="spectrum-export" disabled>Download CSV</button>
+              </div>
+              <details>
+                <summary>Enter pixel coordinates</summary>
+                <form id="spectrum-form">
+                  <label>X<input type="number" required min="0" value="0" id="spectrum-x" /></label>
+                  <label>Y<input type="number" required min="0" value="0" id="spectrum-y" /></label>
+                  <label>Width<input type="number" required min="1" value="1" id="spectrum-w" /></label>
+                  <label>Height<input type="number" required min="1" value="1" id="spectrum-h" /></label>
+                  <button type="submit">Read region</button>
+                </form>
+              </details>
+              <output id="spectrum-status" aria-live="polite"></output>
+              <div id="spectrum-result" hidden>
+                <div class="spectrum-legend">
+                  <span id="spectrum-legend-a" hidden></span>
+                  <span id="spectrum-legend-b" hidden></span>
+                </div>
+                <canvas id="spectrum-plot" aria-label="Mean spectra of the selected regions"></canvas>
+                <output id="spectrum-cursor"></output>
+                <p>Drag along the plot to map a range. The endpoints snap to channel centers. You can also type the limits under Spectral map.</p>
+              </div>
+            </section>
             <dl class="scientific-metrics">
               <div><dt>Source</dt><dd id="scientific-metric-name">Not loaded</dd></div>
               <div><dt>Dimensions</dt><dd id="scientific-metric-dimensions">Not loaded</dd></div>
@@ -186,7 +224,7 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
             </article>
           ))}
         </div>
-        <p class="scientific-quant-note"><strong>How automatic detection works.</strong> The generic tab builds its catalog from the capability manifest and package exports. It uses the file name and media type to choose candidate readers, then checks the file contents. If detection fails, select the reader yourself.</p>
+        <p class="scientific-quant-note"><strong>How automatic detection works.</strong> The generic tab builds its catalog from the capability manifest and package exports. It checks a short file header, file names and the media type before loading candidate readers. Each reader checks the file contents. If detection fails, select the reader yourself.</p>
         <p><a class="text-link" href="../scientific-formats/">Check supported data types, limits and benchmarks by format →</a></p>
       </div>
     </section>

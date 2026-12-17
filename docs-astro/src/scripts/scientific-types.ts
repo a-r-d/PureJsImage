@@ -1,4 +1,5 @@
 import type {
+  RegionSpectrum,
   ScientificDisplayScale,
   ScientificPalette,
   SpectralReductionOptions,
@@ -40,6 +41,13 @@ export interface ScientificFitsHduOption {
   readonly canOpenRaster: boolean
 }
 
+export interface SpectrumRegion {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
+
 export type ScientificWorkerRequest =
   | {
       readonly type: 'open-generic'
@@ -61,6 +69,14 @@ export type ScientificWorkerRequest =
   | { readonly type: 'select-fits-hdu'; readonly index: number }
   | { readonly type: 'select-dataset'; readonly id: string }
   | { readonly type: 'download-png' }
+  | {
+      readonly type: 'region-spectrum'
+      readonly token: number
+      readonly region: SpectrumRegion
+      readonly spectralAxis: string
+      readonly settings: ScientificDemoRenderSettings
+    }
+  | { readonly type: 'cancel-spectrum' }
   | {
       readonly type: 'render'
       readonly sequence: number
@@ -126,6 +142,18 @@ export interface ScientificOpenedMetadata {
 }
 
 export type ScientificWorkerResponse =
+  | { readonly type: 'hide-comparison'; readonly sequence: number }
+  | {
+      readonly type: 'comparison'
+      readonly caption: string
+      readonly sequence: number
+      readonly label: string
+      readonly width: number
+      readonly height: number
+      readonly pixels: Uint8ClampedArray<ArrayBuffer>
+    }
+  | { readonly type: 'spectrum'; readonly token: number; readonly spectrum: RegionSpectrum }
+  | { readonly type: 'spectrum-error'; readonly token: number; readonly message: string }
   | { readonly type: 'opening'; readonly message: string }
   | { readonly type: 'opened'; readonly metadata: ScientificOpenedMetadata }
   | {

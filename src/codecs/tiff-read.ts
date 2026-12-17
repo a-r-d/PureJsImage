@@ -2983,6 +2983,8 @@ const reversePredictor = (
   }
 }
 
+export { decodeLzw as decodeTiffLzw, reversePredictor as reverseTiffPredictor }
+
 const reverseFloatingPredictor = (
   data: Uint8Array,
   rowBytes: number,
@@ -4283,6 +4285,44 @@ class TiffRasterDecoder implements RasterDecoder {
     })
   }
 
+  // Sparse TIFF profiles can skip absent tiles without bypassing the lazy
+  // segment index or changing how ordinary decoders handle missing segments.
+  static async tilePresence(
+    decoder: RasterDecoder,
+    row: number,
+    first: number,
+    last: number,
+    options: Readonly<AbortOptions> = {},
+  ): Promise<Uint8Array> {
+    throwIfAborted(options.signal)
+    if (!(decoder instanceof TiffRasterDecoder)) throw invalidInput('Expected TIFF raster decoder')
+    const image = decoder.#description
+    if (
+      !image.tiled ||
+      image.planarConfiguration !== 1 ||
+      !Number.isSafeInteger(row) ||
+      row < 0 ||
+      row >= image.segmentsDown ||
+      !Number.isSafeInteger(first) ||
+      first < 0 ||
+      !Number.isSafeInteger(last) ||
+      last < first ||
+      last >= image.segmentsAcross
+    )
+      throw invalidInput('Invalid chunky TIFF tile selection')
+    const indices = physicalSegmentsForRow(image, row, first, last)
+    await image.segments.ensure(decoder.#source, indices, options)
+    const present = new Uint8Array(indices.length)
+    for (const [i, index] of indices.entries()) {
+      const offset = image.segments.offset(index)
+      const size = image.segments.byteCount(index)
+      if (offset === 0 && size === 0) continue
+      if (offset < 8 || size < 1) throw invalidInput('Invalid TIFF tile offset or byte count')
+      present[i] = 1
+    }
+    return present
+  }
+
   async *decode(request: RasterDecodeRequest = {}): AsyncGenerator<RasterBlock> {
     throwIfAborted(request.signal)
     const region = regionFor(this.#description, request)
@@ -4429,6 +4469,8 @@ class TiffRasterDecoder implements RasterDecoder {
     }
   }
 }
+
+export const readTiffTilePresence = TiffRasterDecoder.tilePresence
 
 class TiffDecoder implements ImageDecoder {
   readonly expandedGrayMax?: number

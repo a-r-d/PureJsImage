@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mzML xmlns="http://psi.hupo.org/ms/mzml" version="1.1.0">
+  <fileDescription><fileContent>
+    <cvParam cvRef="IMS" accession="IMS:1000080" name="universally unique identifier" value="{52A36A5E-69E6-40DD-B54D-2C293537E426}"/>
+    <cvParam cvRef="IMS" accession="IMS:1000031" name="processed" value=""/>
+  </fileContent></fileDescription>
+  <referenceableParamGroupList count="2">
+    <referenceableParamGroup id="mz">
+      <cvParam cvRef="MS" accession="MS:1000514" name="m/z array" value="" unitAccession="MS:1000040" unitName="m/z"/>
+      <cvParam cvRef="MS" accession="MS:1000523" name="64-bit float" value=""/>
+      <cvParam cvRef="MS" accession="MS:1000576" name="no compression" value=""/>
+      <cvParam cvRef="IMS" accession="IMS:1000101" name="external data" value="true"/>
+    </referenceableParamGroup>
+    <referenceableParamGroup id="intensity">
+      <cvParam cvRef="MS" accession="MS:1000515" name="intensity array" value="" unitAccession="MS:1000131" unitName="number of detector counts"/>
+      <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value=""/>
+      <cvParam cvRef="MS" accession="MS:1000576" name="no compression" value=""/>
+      <cvParam cvRef="IMS" accession="IMS:1000101" name="external data" value="true"/>
+    </referenceableParamGroup>
+  </referenceableParamGroupList>
+  <scanSettingsList count="1"><scanSettings id="area">
+    <cvParam cvRef="IMS" accession="IMS:1000042" name="max count of pixels x" value="3"/>
+    <cvParam cvRef="IMS" accession="IMS:1000043" name="max count of pixels y" value="1"/>
+    <cvParam cvRef="IMS" accession="IMS:1000046" name="pixel size x" value="25" unitAccession="UO:0000017" unitName="micrometer"/>
+    <cvParam cvRef="IMS" accession="IMS:1000047" name="pixel size y" value="40" unitAccession="UO:0000017" unitName="micrometer"/>
+  </scanSettings></scanSettingsList>
+  <run id="map"><spectrumList count="3">
+    <spectrum index="0" id="scan=1" defaultArrayLength="0">
+      <scanList count="1"><scan>
+        <cvParam cvRef="IMS" accession="IMS:1000050" name="position x" value="1"/>
+        <cvParam cvRef="IMS" accession="IMS:1000051" name="position y" value="1"/>
+      </scan></scanList>
+      <binaryDataArrayList count="2">
+        <binaryDataArray encodedLength="0">
+          <referenceableParamGroupRef ref="mz"/>
+          <cvParam cvRef="IMS" accession="IMS:1000102" name="external offset" value="16"/>
+          <cvParam cvRef="IMS" accession="IMS:1000103" name="external array length" value="4"/>
+          <cvParam cvRef="IMS" accession="IMS:1000104" name="external encoded length" value="32"/>
+          <binary/>
+        </binaryDataArray>
+        <binaryDataArray encodedLength="0">
+          <referenceableParamGroupRef ref="intensity"/>
+          <cvParam cvRef="IMS" accession="IMS:1000102" name="external offset" value="48"/>
+          <cvParam cvRef="IMS" accession="IMS:1000103" name="external array length" value="4"/>
+          <cvParam cvRef="IMS" accession="IMS:1000104" name="external encoded length" value="16"/>
+          <binary/>
+        </binaryDataArray>
+      </binaryDataArrayList>
+    </spectrum>
+    <spectrum index="1" id="scan=2" defaultArrayLength="0">
+      <scanList count="1"><scan>
+        <cvParam cvRef="IMS" accession="IMS:1000050" name="position x" value="2"/>
+        <cvParam cvRef="IMS" accession="IMS:1000051" name="position y" value="1"/>
+      </scan></scanList>
+      <binaryDataArrayList count="2">
+        <binaryDataArray encodedLength="0">
+          <referenceableParamGroupRef ref="intensity"/>
+          <cvParam cvRef="IMS" accession="IMS:1000102" name="external offset" value="80"/>
+          <cvParam cvRef="IMS" accession="IMS:1000103" name="external array length" value="2"/>
+          <cvParam cvRef="IMS" accession="IMS:1000104" name="external encoded length" value="8"/>
+          <binary/>
+        </binaryDataArray>
+        <binaryDataArray encodedLength="0">
+          <referenceableParamGroupRef ref="mz"/>
+          <cvParam cvRef="IMS" accession="IMS:1000102" name="external offset" value="64"/>
+          <cvParam cvRef="IMS" accession="IMS:1000103" name="external array length" value="2"/>
+          <cvParam cvRef="IMS" accession="IMS:1000104" name="external encoded length" value="16"/>
+          <binary/>
+        </binaryDataArray>
+      </binaryDataArrayList>
+    </spectrum>
+    <spectrum index="2" id="scan=3" defaultArrayLength="0">
+      <scanList count="1"><scan>
+        <cvParam cvRef="IMS" accession="IMS:1000050" name="position x" value="3"/>
+        <cvParam cvRef="IMS" accession="IMS:1000051" name="position y" value="1"/>
+      </scan></scanList>
+      <binaryDataArrayList count="2">
+        <binaryDataArray encodedLength="0">
+          <referenceableParamGroupRef ref="mz"/>
+          <cvParam cvRef="IMS" accession="IMS:1000102" name="external offset" value="88"/>
+          <cvParam cvRef="IMS" accession="IMS:1000103" name="external array length" value="3"/>
+          <cvParam cvRef="IMS" accession="IMS:1000104" name="external encoded length" value="24"/>
+          <binary/>
+        </binaryDataArray>
+        <binaryDataArray encodedLength="0">
+          <referenceableParamGroupRef ref="intensity"/>
+          <cvParam cvRef="IMS" accession="IMS:1000102" name="external offset" value="112"/>
+          <cvParam cvRef="IMS" accession="IMS:1000103" name="external array length" value="3"/>
+          <cvParam cvRef="IMS" accession="IMS:1000104" name="external encoded length" value="12"/>
+          <binary/>
+        </binaryDataArray>
+      </binaryDataArrayList>
+    </spectrum>
+  </spectrumList></run>
+</mzML>

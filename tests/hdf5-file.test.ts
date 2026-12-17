@@ -209,6 +209,42 @@ const largeImplicitFixture = (): Uint8Array<ArrayBuffer> => {
 }
 
 describe('HDF5 D6 low-level file API', () => {
+  it('accepts only a bounded checksummed allocator extension without a driver', async () => {
+    const info = new Uint8Array(125)
+    info.set([1, 0, 1])
+    writeUint64(info, 3, 1n)
+    writeUint64(info, 11, 4096n)
+    writeUint64(info, 21, 800n)
+    info.fill(255, 29)
+    const source = (extra: GeneratedHdf5ObjectMessage[] = [], corrupt = false) => {
+      const file = createGeneratedHdf5Fixture({
+        version: 2,
+        fileBytes: 1024,
+        superblockExtensionAddress: 400n,
+      })
+      const ext = createGeneratedVersion2ObjectHeader([
+        { type: 0x17, flags: 0x14, data: info },
+        ...extra,
+      ])
+      if (corrupt) ext[12] = 0xff
+      file.bytes.set(ext, 400)
+      return new MemorySource(file.bytes)
+    }
+    const file = await openHdf5File(source())
+    file.close()
+    await expect(openHdf5File(source([], true))).rejects.toThrow('checksum')
+    for (const type of [0x14, 0x17, 0x42]) {
+      await expect(openHdf5File(source([{ type, data: new Uint8Array(8) }]))).rejects.toThrow(
+        'superblock extension',
+      )
+    }
+    info[1] = 1
+    await expect(openHdf5File(source())).rejects.toThrow('strategy')
+    info[1] = 0
+    writeUint64(info, 29, 2000n)
+    await expect(openHdf5File(source())).rejects.toThrow('free-space manager')
+  })
+
   it('describes and lists graph objects without exposing a package entry point', async () => {
     const file = await openHdf5File(new MemorySource(independentHdf5ChunkIndexFixture.bytes()))
     await expect(file.get('/')).resolves.toMatchObject({ kind: 'group', path: '/' })

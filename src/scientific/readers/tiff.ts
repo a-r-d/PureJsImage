@@ -1,3 +1,4 @@
+import { isTiff } from '../../codecs/tiff-signature.ts'
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { readTiffDocument, TiffEncodedCacheSource } from '../../codecs/tiff-read.ts'
@@ -174,15 +175,6 @@ export const tiffReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
     rangeReads: true,
   }),
 })
-
-const isTiffHeader = (bytes: Uint8Array): boolean =>
-  bytes.byteLength === 4 &&
-  ((bytes[0] === 0x49 &&
-    bytes[1] === 0x49 &&
-    ((bytes[2] === 0x2a && bytes[3] === 0) || (bytes[2] === 0x2b && bytes[3] === 0))) ||
-    (bytes[0] === 0x4d &&
-      bytes[1] === 0x4d &&
-      ((bytes[2] === 0 && bytes[3] === 0x2a) || (bytes[2] === 0 && bytes[3] === 0x2b))))
 
 const positiveInteger = (value: number | undefined, fallback: number, label: string): number => {
   const normalized = value ?? fallback
@@ -1427,6 +1419,7 @@ const createDocument = async (
 export const createTiffReader = (options: Readonly<TiffReaderOptions> = {}): ScientificReader =>
   Object.freeze({
     descriptor: tiffReaderDescriptor,
+    matchesHeader: isTiff,
     async probe(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)
       if (context.primary.source.size < 4) {
@@ -1435,7 +1428,7 @@ export const createTiffReader = (options: Readonly<TiffReaderOptions> = {}): Sci
       const header = await context.primary.source.read(0, 4, {
         ...(context.signal === undefined ? {} : { signal: context.signal }),
       })
-      if (!isTiffHeader(header)) {
+      if (!isTiff(header)) {
         return Object.freeze({ confidence: 0, reason: 'TIFF signature is absent' })
       }
       const hinted = resourceHasHint(

@@ -3,6 +3,7 @@ import { throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { Hdf5DatasetMetadata } from './hdf5-dataset.ts'
 import type { Hdf5Filter, Hdf5FilterPipeline } from './hdf5-filter-message.ts'
+import { decodeHdf5Lz4 } from './hdf5-lz4.ts'
 import type { Hdf5FileLayer } from './hdf5.ts'
 import {
   readHdf5EncodedChunkBlocks,
@@ -42,6 +43,8 @@ const filterName = (filter: Hdf5Filter): string => {
   if (filter.id === 4) return 'SZIP'
   if (filter.id === 5) return 'N-bit'
   if (filter.id === 6) return 'Scale-Offset'
+  if (filter.id === 32004) return 'LZ4'
+  if (filter.id === 32008) return 'Bitshuffle'
   return filter.name === undefined
     ? `unknown filter ${filter.id}`
     : `unknown filter ${filter.id} (${JSON.stringify(filter.name)})`
@@ -315,6 +318,8 @@ export const decodeHdf5ChunkFilters = async (
     } else if (filter.id === 3) {
       requireClientData(filter, 0, label)
       current = verifyFletcher32(current, label)
+    } else if (filter.id === 32004 || filter.id === 32008) {
+      current = decodeHdf5Lz4(current, filter, expectedBytes, elementBytes, label, options.signal)
     } else if (filter.id === 6) {
       if (index !== 0) throw unsupportedOperation(`${label} must precede other filters`)
       current = decodeIntegerScaleOffset(current, filter, expectedBytes, options.datatype, label)

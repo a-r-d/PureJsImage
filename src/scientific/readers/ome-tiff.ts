@@ -1,7 +1,8 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { openTiffDocument } from '../../codecs/tiff.ts'
+import { isTiff } from '../../codecs/tiff-signature.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { ImageSource } from '../../source.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
 import { openOmeTiffImage, readOmeTiffMetadata } from '../ome-tiff.ts'
@@ -172,6 +173,7 @@ const firstIfdOmeXml = async (
 
 export const omeTiffReader: ScientificReader = Object.freeze({
   descriptor: omeTiffReaderDescriptor,
+  matchesHeader: isTiff,
   async probe(context: Readonly<ScientificOpenContext>) {
     throwIfAborted(context.signal)
     if (!(await firstIfdOmeXml(context.primary.source, context.signal))) {

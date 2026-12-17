@@ -438,6 +438,8 @@ export const createImageCodecScientificReader = (
   }
   return Object.freeze({
     descriptor,
+    matchesHeader: (bytes: Uint8Array) =>
+      bytes.length >= codec.minimumBytes && codec.detect(bytes.subarray(0, codec.minimumBytes)),
     async probe(context: Readonly<ScientificOpenContext>): Promise<ScientificProbeResult> {
       throwIfAborted(context.signal)
       if (context.primary.source.size < codec.minimumBytes) {

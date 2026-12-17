@@ -1,0 +1,20 @@
+# === DATA DESCRIPTION FILE ===
+# CLINICAL TRYOUT Research image export tool V4.2
+# === GENERAL INFORMATION ===
+. Max. number of cardiac phases : 1
+. Max. number of echoes : 2
+. Max. number of slices/locations : 2
+. Max. number of dynamics : 2
+. Repetition time [ms] : 1500
+. Angulation midslice(ap,fh,rl)[degr] : 0 0 0
+. Off Centre midslice(ap,fh,rl) [mm] : 1 8 -3
+# === IMAGE INFORMATION ===
+2 2 1 1 0 2 7 16 100 4 3 -6 4 0.25 100 300 0 0 0 1 10 -3 3 1 0 1 0 2 2 3 20 0.0 0 0 1 90 0 0 0 1 0 1 1 M NONE 0 0 0 1
+2 2 2 1 0 2 5 16 100 4 3 -14 8 0.25 100 300 0 0 0 1 10 -3 3 1 0 1 0 2 2 3 20 1.5 0 0 1 90 0 0 0 1 0 1 1 M NONE 0 0 0 1
+1 1 1 1 0 2 2 16 100 4 3 0 1 0.25 100 300 0 0 0 1 6 -3 3 1 0 1 0 2 2 3 10 0.0 0 0 1 90 0 0 0 1 0 1 1 M NONE 0 0 0 1
+1 2 1 1 0 2 6 16 100 4 3 -4 3 0.25 100 300 0 0 0 1 6 -3 3 1 0 1 0 2 2 3 20 0.0 0 0 1 90 0 0 0 1 0 1 1 M NONE 0 0 0 1
+1 2 2 1 0 2 4 16 100 4 3 -12 7 0.25 100 300 0 0 0 1 6 -3 3 1 0 1 0 2 2 3 20 1.5 0 0 1 90 0 0 0 1 0 1 1 M NONE 0 0 0 1
+2 1 2 1 0 2 0 16 100 4 3 -10 6 0.25 100 300 0 0 0 1 10 -3 3 1 0 1 0 2 2 3 10 1.5 0 0 1 90 0 0 0 1 0 1 1 M NONE 0 0 0 1
+2 1 1 1 0 2 1 16 100 4 3 -2 2 0.25 100 300 0 0 0 1 10 -3 3 1 0 1 0 2 2 3 10 0.0 0 0 1 90 0 0 0 1 0 1 1 M NONE 0 0 0 1
+1 1 2 1 0 2 3 16 100 4 3 -8 5 0.25 100 300 0 0 0 1 6 -3 3 1 0 1 0 2 2 3 10 1.5 0 0 1 90 0 0 0 1 0 1 1 M NONE 0 0 0 1
+# === END OF DATA DESCRIPTION FILE ===

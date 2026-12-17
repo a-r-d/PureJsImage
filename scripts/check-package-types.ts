@@ -236,6 +236,33 @@ try {
     'dist/scientific/readers/dicom.js',
     'dist/scientific/readers/nifti.js',
     'dist/scientific/readers/npy.js',
+    'dist/scientific/readers/imzml.js',
+    'dist/scientific/readers/nanonis-3ds.js',
+    'dist/scientific/readers/lsm.js',
+    'dist/scientific/readers/scn.js',
+    'dist/scientific/readers/pds4.js',
+    'dist/scientific/readers/eiger.js',
+    'dist/scientific/readers/flir.js',
+    'dist/scientific/readers/edf.js',
+    'dist/scientific/readers/smv.js',
+    'dist/scientific/readers/sdt.js',
+    'dist/scientific/readers/scanimage.js',
+    'dist/scientific/readers/h5oina.js',
+    'dist/scientific/readers/philips-tiff.js',
+    'dist/scientific/readers/mgh.js',
+    'dist/scientific/readers/spe.js',
+    'dist/scientific/readers/ptu.js',
+    'dist/scientific/readers/odim-h5.js',
+    'dist/scientific/readers/mat5.js',
+    'dist/scientific/readers/sif.js',
+    'dist/scientific/readers/afni.js',
+    'dist/scientific/readers/minc2.js',
+    'dist/scientific/readers/chgcar.js',
+    'dist/scientific/readers/xsf.js',
+    'dist/scientific/readers/opendx.js',
+    'dist/scientific/readers/vti.js',
+    'dist/scientific/readers/par-rec.js',
+    'dist/scientific/readers/ebsp.js',
     'dist/scientific/readers/wdf.js',
     'dist/scientific/readers/empad.js',
     'dist/scientific/readers/gaussian-cube.js',
@@ -467,6 +494,33 @@ export { createDicomReader, dicomReader } from 'purejsimage/scientific/readers/d
 export type { DicomFileMetaConformance, DicomReaderOptions } from 'purejsimage/scientific/readers/dicom'
 export { createNiftiReader, niftiReader } from 'purejsimage/scientific/readers/nifti'
 export { createNpyReader, npyReader } from 'purejsimage/scientific/readers/npy'
+export { imzmlReader } from 'purejsimage/scientific/readers/imzml'
+export { nanonis3dsReader } from 'purejsimage/scientific/readers/nanonis-3ds'
+export { lsmReader } from 'purejsimage/scientific/readers/lsm'
+export { scnReader } from 'purejsimage/scientific/readers/scn'
+export { pds4Reader } from 'purejsimage/scientific/readers/pds4'
+export { eigerReader } from 'purejsimage/scientific/readers/eiger'
+export { flirReader } from 'purejsimage/scientific/readers/flir'
+export { edfReader } from 'purejsimage/scientific/readers/edf'
+export { smvReader } from 'purejsimage/scientific/readers/smv'
+export { sdtReader } from 'purejsimage/scientific/readers/sdt'
+export { scanImageReader } from 'purejsimage/scientific/readers/scanimage'
+export { h5oinaReader } from 'purejsimage/scientific/readers/h5oina'
+export { philipsTiffReader } from 'purejsimage/scientific/readers/philips-tiff'
+export { mghReader } from 'purejsimage/scientific/readers/mgh'
+export { speReader } from 'purejsimage/scientific/readers/spe'
+export { ptuReader } from 'purejsimage/scientific/readers/ptu'
+export { odimH5Reader } from 'purejsimage/scientific/readers/odim-h5'
+export { mat5Reader } from 'purejsimage/scientific/readers/mat5'
+export { sifReader } from 'purejsimage/scientific/readers/sif'
+export { afniReader } from 'purejsimage/scientific/readers/afni'
+export { minc2Reader } from 'purejsimage/scientific/readers/minc2'
+export { chgcarReader } from 'purejsimage/scientific/readers/chgcar'
+export { xsfReader } from 'purejsimage/scientific/readers/xsf'
+export { openDxReader } from 'purejsimage/scientific/readers/opendx'
+export { vtiReader } from 'purejsimage/scientific/readers/vti'
+export { parRecReader } from 'purejsimage/scientific/readers/par-rec'
+export { ebspReader } from 'purejsimage/scientific/readers/ebsp'
 export { wdfReader } from 'purejsimage/scientific/readers/wdf'
 export { empadReader } from 'purejsimage/scientific/readers/empad'
 export { gaussianCubeReader } from 'purejsimage/scientific/readers/gaussian-cube'

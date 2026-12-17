@@ -122,6 +122,11 @@ export const createOmeZarrReader = (
   }
   return Object.freeze({
     descriptor: omeZarrReaderDescriptor,
+    matchesHeader(prefix: Uint8Array) {
+      if (prefix[0] === 80 && prefix[1] === 75) return true
+      const text = new TextDecoder().decode(prefix).trimStart()
+      return text.length === 0 || text.startsWith('{')
+    },
     async probe(context: Readonly<ScientificOpenContext>) {
       const hinted = resourceHasHint(
         context.primary,

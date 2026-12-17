@@ -96,6 +96,7 @@ const chunkMap = async (context: ScientificOpenContext) => {
 
 export const nd2Reader: ScientificReader = Object.freeze({
   descriptor: nd2ReaderDescriptor,
+  matchesHeader: matches,
   async probe(context: Readonly<ScientificOpenContext>) {
     return { confidence: matches(await context.primary.source.read(0, 48, context)) ? 1 : 0 }
   },

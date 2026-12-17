@@ -23,7 +23,7 @@ import {
   type Hdf5ObjectGraph,
   type Hdf5ObjectGraphLimits,
 } from './hdf5-graph.ts'
-import type { Hdf5Link, Hdf5ObjectHeader } from './hdf5-object.ts'
+import { readHdf5ObjectHeader, type Hdf5Link, type Hdf5ObjectHeader } from './hdf5-object.ts'
 import { openHdf5FileLayer, type Hdf5FileLayer, type Hdf5MetadataPageCacheOptions } from './hdf5.ts'
 
 export interface Hdf5Selection extends Hdf5HyperslabSelection {}
@@ -69,6 +69,8 @@ export interface Hdf5ScalarStringReadOptions extends AbortOptions, Hdf5GlobalHea
 
 export interface Hdf5OpenOptions extends AbortOptions {
   readonly knownSignatureOffset?: number
+  /** Expose external link names and targets through list(). The graph never follows them. */
+  readonly allowExternalLinkMetadata?: boolean
   readonly metadataCache?: Readonly<Hdf5MetadataPageCacheOptions>
   readonly graph?: Readonly<Hdf5ObjectGraphLimits>
   readonly dataset?: Readonly<Hdf5DatasetMetadataLimits>
@@ -684,20 +686,68 @@ class Hdf5FileImplementation implements Hdf5File {
   }
 }
 
+// Read-only access does not use persisted allocator state. Accept only the
+// checksummed H5O_FSINFO v1 layout with 64-bit sizes, never a driver message.
+const validateSuperblockExtension = async (
+  file: Hdf5FileLayer,
+  address: bigint,
+  options: AbortOptions,
+) => {
+  const header = await readHdf5ObjectHeader(file, address, {
+    ...options,
+    objectPath: 'superblock extension',
+    maxHeaderBytes: 4096,
+    maxMessages: 8,
+    maxContinuationBlocks: 2,
+  })
+  const messages = header.messages.filter(({ type }) => type !== 0 && type !== 0x10)
+  const info = messages[0]
+  if (
+    header.version !== 2 ||
+    messages.length !== 1 ||
+    info?.type !== 0x17 ||
+    (info.flags & ~0x14) !== 0 ||
+    file.superblock.offsetSize !== 8 ||
+    file.superblock.lengthSize !== 8 ||
+    info.dataBytes !== 125
+  )
+    throw unsupportedOperation('Unsupported HDF5 superblock extension')
+  const bytes = await file.readMetadata(info.dataAddress, info.dataBytes, options)
+  if (bytes[0] !== 1 || bytes[1] !== 0 || bytes[2] !== 1)
+    throw unsupportedOperation('Unsupported HDF5 free-space manager version or strategy')
+  // Allocator end-of-address followed by twelve optional manager addresses.
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
+  file.resolveAddress(view.getBigUint64(21, true), 0n, 'free-space manager end')
+  for (let offset = 29; offset < bytes.length; offset += 8) {
+    const manager = view.getBigUint64(offset, true)
+    if (manager !== 0xffff_ffff_ffff_ffffn) file.resolveAddress(manager, 1n, 'free-space manager')
+  }
+}
+
 export const openHdf5File = async (
   source: ImageSource,
   options: Readonly<Hdf5OpenOptions> = {},
 ): Promise<Hdf5File> => {
   throwIfAborted(options.signal)
   const { knownSignatureOffset } = options
-  const layer = await openHdf5FileLayer(source, {
-    ...(knownSignatureOffset === undefined ? {} : { knownSignatureOffset }),
-    ...(options.metadataCache ?? {}),
-    ...(options.signal === undefined ? {} : { signal: options.signal }),
-  })
+  const layer = await openHdf5FileLayer(
+    source,
+    {
+      ...(knownSignatureOffset === undefined ? {} : { knownSignatureOffset }),
+      ...(options.metadataCache ?? {}),
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
+    },
+    validateSuperblockExtension,
+  )
   try {
     const graph = await openHdf5ObjectGraph(layer, {
       ...(options.graph ?? {}),
+      ...(options.allowExternalLinkMetadata === true
+        ? {
+            objectHeaderLimits: { allowExternalLinkMetadata: true },
+            denseGroupLimits: { allowExternalLinkMetadata: true },
+          }
+        : {}),
       ...(options.signal === undefined ? {} : { signal: options.signal }),
     })
     return new Hdf5FileImplementation(

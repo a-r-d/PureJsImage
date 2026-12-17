@@ -43,6 +43,33 @@ import { nanonisSxmReaderDescriptor } from '../src/scientific/readers/nanonis-sx
 import { ncemEmdReaderDescriptor } from '../src/scientific/readers/ncem-emd.ts'
 import { niftiReaderDescriptor } from '../src/scientific/readers/nifti.ts'
 import { npyReaderDescriptor } from '../src/scientific/readers/npy.ts'
+import { imzmlReaderDescriptor } from '../src/scientific/readers/imzml.ts'
+import { nanonis3dsReaderDescriptor } from '../src/scientific/readers/nanonis-3ds.ts'
+import { lsmReaderDescriptor } from '../src/scientific/readers/lsm.ts'
+import { scnReaderDescriptor } from '../src/scientific/readers/scn.ts'
+import { pds4ReaderDescriptor } from '../src/scientific/readers/pds4.ts'
+import { eigerReaderDescriptor } from '../src/scientific/readers/eiger.ts'
+import { flirReaderDescriptor } from '../src/scientific/readers/flir.ts'
+import { edfReaderDescriptor } from '../src/scientific/readers/edf.ts'
+import { smvReaderDescriptor } from '../src/scientific/readers/smv.ts'
+import { sdtReaderDescriptor } from '../src/scientific/readers/sdt.ts'
+import { scanImageReaderDescriptor } from '../src/scientific/readers/scanimage.ts'
+import { h5oinaReaderDescriptor } from '../src/scientific/readers/h5oina.ts'
+import { philipsTiffReaderDescriptor } from '../src/scientific/readers/philips-tiff.ts'
+import { mghReaderDescriptor } from '../src/scientific/readers/mgh.ts'
+import { speReaderDescriptor } from '../src/scientific/readers/spe.ts'
+import { ptuReaderDescriptor } from '../src/scientific/readers/ptu.ts'
+import { odimH5ReaderDescriptor } from '../src/scientific/readers/odim-h5.ts'
+import { mat5ReaderDescriptor } from '../src/scientific/readers/mat5.ts'
+import { sifReaderDescriptor } from '../src/scientific/readers/sif.ts'
+import { afniReaderDescriptor } from '../src/scientific/readers/afni.ts'
+import { minc2ReaderDescriptor } from '../src/scientific/readers/minc2.ts'
+import { chgcarReaderDescriptor } from '../src/scientific/readers/chgcar.ts'
+import { xsfReaderDescriptor } from '../src/scientific/readers/xsf.ts'
+import { openDxReaderDescriptor } from '../src/scientific/readers/opendx.ts'
+import { vtiReaderDescriptor } from '../src/scientific/readers/vti.ts'
+import { parRecReaderDescriptor } from '../src/scientific/readers/par-rec.ts'
+import { ebspReaderDescriptor } from '../src/scientific/readers/ebsp.ts'
 import { wdfReaderDescriptor } from '../src/scientific/readers/wdf.ts'
 import { empadReaderDescriptor } from '../src/scientific/readers/empad.ts'
 import { gaussianCubeReaderDescriptor } from '../src/scientific/readers/gaussian-cube.ts'
@@ -128,6 +155,33 @@ const runtimeScientificReaders: readonly ScientificReaderDescriptor[] = [
   metaImageReaderDescriptor,
   niftiReaderDescriptor,
   npyReaderDescriptor,
+  imzmlReaderDescriptor,
+  nanonis3dsReaderDescriptor,
+  lsmReaderDescriptor,
+  scnReaderDescriptor,
+  pds4ReaderDescriptor,
+  eigerReaderDescriptor,
+  flirReaderDescriptor,
+  edfReaderDescriptor,
+  smvReaderDescriptor,
+  sdtReaderDescriptor,
+  scanImageReaderDescriptor,
+  h5oinaReaderDescriptor,
+  philipsTiffReaderDescriptor,
+  mghReaderDescriptor,
+  speReaderDescriptor,
+  ptuReaderDescriptor,
+  odimH5ReaderDescriptor,
+  mat5ReaderDescriptor,
+  sifReaderDescriptor,
+  afniReaderDescriptor,
+  minc2ReaderDescriptor,
+  chgcarReaderDescriptor,
+  xsfReaderDescriptor,
+  openDxReaderDescriptor,
+  vtiReaderDescriptor,
+  parRecReaderDescriptor,
+  ebspReaderDescriptor,
   wdfReaderDescriptor,
   empadReaderDescriptor,
   gaussianCubeReaderDescriptor,

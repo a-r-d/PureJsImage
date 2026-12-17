@@ -1,3 +1,4 @@
+import { isTiff } from '../../codecs/tiff-signature.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { decodeJpeg } from '../../codecs/jpeg-decoder-entry.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
@@ -142,6 +143,7 @@ export const createNdpiReader = (limits: ImageLimitOptions = {}): ScientificRead
   const resolved = resolveLimits(limits)
   return Object.freeze({
     descriptor: ndpiReaderDescriptor,
+    matchesHeader: isTiff,
     async probe(context: Readonly<ScientificOpenContext>) {
       const header = await context.primary.source.read(0, 12, context)
       if (!isClassic(header) || !context.primary.name?.toLowerCase().endsWith('.ndpi'))

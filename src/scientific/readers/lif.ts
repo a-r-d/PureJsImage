@@ -235,6 +235,7 @@ const lifDataset = (
 
 export const lifReader: ScientificReader = Object.freeze({
   descriptor: lifReaderDescriptor,
+  matchesHeader: signature,
   async probe(context: Readonly<ScientificOpenContext>) {
     const bytes = await context.primary.source.read(0, 64, context)
     return {

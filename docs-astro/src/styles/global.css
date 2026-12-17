@@ -5722,10 +5722,27 @@ tr:last-child td {
   overflow: hidden;
 }
 
+.scientific-images:has(#scientific-comparison:not([hidden])) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  gap: 0.5rem;
+  --scientific-stage-height: 180px;
+}
+
+#scientific-comparison-caption {
+  grid-column: 1 / -1;
+  margin: 0.5rem 1rem;
+  font-size: 0.9rem;
+}
+
+#scientific-comparison[hidden] {
+  display: none;
+}
+
 .scientific-canvas-stage {
   position: relative;
   display: grid;
-  min-height: 560px;
+  min-height: var(--scientific-stage-height, 560px);
   place-items: center;
   overflow: hidden;
   border-bottom: 1px solid var(--line);
@@ -5773,6 +5790,112 @@ tr:last-child td {
 .scientific-selection {
   color: var(--brand-strong);
   font-family: var(--font-mono);
+}
+
+.spectrum-target,
+#spectrum-plot {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.spectrum-marker {
+  position: absolute;
+  pointer-events: none;
+  min-width: 4px;
+  min-height: 4px;
+  border: 2px solid var(--ocean);
+  box-shadow:
+    0 0 0 1px white,
+    inset 0 0 0 1px white;
+}
+
+#spectrum-marker-b {
+  border: 2px dashed var(--coral);
+}
+
+#scientific-spectra {
+  padding: 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-soft);
+  font-size: 0.82rem;
+}
+
+#scientific-spectra h3 {
+  margin: 0;
+  color: var(--text);
+}
+
+#scientific-spectra p {
+  margin: 6px 0;
+}
+
+#scientific-spectra summary {
+  cursor: pointer;
+}
+
+.spectrum-actions,
+.spectrum-legend,
+#spectrum-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+#scientific-spectra button,
+#spectrum-form input {
+  display: block;
+  padding: 8px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-soft);
+  font: inherit;
+  color: var(--text);
+}
+
+#spectrum-form input {
+  width: 6em;
+}
+
+#scientific-spectra button:enabled {
+  cursor: pointer;
+}
+
+#scientific-spectra button:disabled {
+  opacity: 0.55;
+}
+
+#scientific-spectra button[aria-pressed="true"] {
+  color: white;
+  background: var(--brand);
+}
+
+#spectrum-plot {
+  display: block;
+  width: 100%;
+  height: 192px;
+  color: var(--text);
+}
+
+#spectrum-legend-a {
+  color: var(--ocean);
+  border-bottom: 2px solid;
+}
+
+#spectrum-legend-b {
+  color: var(--coral);
+  border-bottom: 2px dashed;
+}
+
+.spectrum-legend,
+#spectrum-cursor {
+  font: 0.77rem var(--font-mono);
+}
+
+#spectrum-cursor {
+  display: block;
+  min-height: 1.25rem;
 }
 
 .scientific-metrics {

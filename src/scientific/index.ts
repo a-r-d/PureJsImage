@@ -153,6 +153,11 @@ export type {
   SpectralCompositeRenderResult,
 } from './spectral.ts'
 export { reduceSpectralRange } from './spectral.ts'
+export {
+  readRegionSpectrum,
+  type RegionSpectrum,
+  type RegionSpectrumOptions,
+} from './region-spectrum.ts'
 export type {
   ScientificVolumeProjectionOptions,
   ScientificVolumeSliceOptions,

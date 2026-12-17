@@ -53,11 +53,82 @@ const entries = manifest.scientificReaders.map((reader) => {
   return { reader, moduleName }
 })
 
+// These signatures only shortlist modules. A reader still has to validate the file.
+// Keep shared containers together so a byte signature never chooses a dialect.
+const signatures: [number, number[], string[]][] = []
+const add = (pattern: string | number[], readers: string[], offset = 0) => {
+  const bytes = typeof pattern === 'string' ? [...new TextEncoder().encode(pattern)] : pattern
+  const ids = readers.map((name) => {
+    const entry = entries.find(({ moduleName }) => moduleName === name)
+    if (!entry) throw new Error(`No scientific reader for signature ${name}`)
+    return entry.reader.id
+  })
+  signatures.push([offset, bytes, ids])
+}
+add([147, 78, 85, 77, 80, 89], ['npy'])
+add([137, 80, 78, 71, 13, 10, 26, 10], ['png'])
+add([255, 216, 255], ['jpeg', 'flir'])
+add([0, 0, 0, 12, 106, 80, 32, 32], ['jp2'])
+add('WEBP', ['webp'], 8)
+add('BM', ['bmp'])
+add('ZISRAWFILE', ['czi'])
+add('WDF1', ['wdf'])
+add('Andor Technology Multi-Channel File', ['sif'])
+add('MATLAB 5.0 MAT-file', ['mat5'])
+add([80, 81, 84, 84, 84, 82, 0, 0], ['ptu'])
+add([0, 0, 0, 1], ['mgh'])
+add([0, 0, 64, 64], ['spe'], 1992)
+add('Grid dim=', ['nanonis-3ds'])
+add('*IDENTIFICATION', ['sdt'], 42)
+add('AAMVHFSS', ['bcf'])
+add('ND2 FILE SIGNATURE CHUNK NAME01!', ['nd2'], 16)
+add([60, 0, 76, 0, 77, 0, 83, 0, 68, 0, 97, 0], ['lif'], 13)
+add('Gwyddion Simple Field 1.0', ['gsf'])
+add(':NANONIS_VERSION:', ['nanonis-sxm'])
+add('DIGITAL SURF', ['digital-surf'])
+add('DSCOMPRESSED', ['digital-surf'])
+add('IMGBLO', ['blockfile'])
+add('XISF0100', ['xisf'])
+add('#ASDF ', ['asdf'])
+add('SIMPLE  =', ['fits'])
+add('NRRD000', ['nrrd'])
+add('DICM', ['dicom'], 128)
+add('MAP ', ['mrc'], 208)
+add('n+1', ['nifti'], 344)
+add('n+2', ['nifti'], 4)
+add([31, 139, 8], ['nifti', 'fits', 'mgh'])
+add([80, 75, 3, 4], ['npz', 'x3p', 'ome-zarr', 'zspy'])
+const tiff = ['philips-tiff', 'scanimage', 'lsm', 'scn', 'tiff', 'ome-tiff', 'aperio-svs', 'ndpi']
+for (const version of [42, 43]) {
+  add([73, 73, version, 0], tiff)
+  add([77, 77, 0, version], tiff)
+}
+const hdf5 = [
+  'minc2',
+  'odim-h5',
+  'h5oina',
+  'eiger',
+  'hdf5',
+  'bdv',
+  'ncem-emd',
+  'velox-emd',
+  'ims',
+  'netcdf4',
+  'nexus',
+  'hspy',
+  'mat',
+]
+for (const offset of [0, 512, 1024]) add([137, 72, 68, 70, 13, 10, 26, 10], hdf5, offset)
+
 const source = [
   '// Generated from capabilities/manifest.json and package.json.',
   '// Run npm run scientific:reader-catalog:generate. Do not edit directly.',
   '',
   "import type { ScientificBrowserReaderCatalogEntry } from './browser-reader-catalog.ts'",
+  '',
+  'export const generatedScientificSignatures: readonly [number, number[], string[]][] = [',
+  ...signatures.map((entry) => `  ${JSON.stringify(entry)},`),
+  ']',
   '',
   'const entries: readonly ScientificBrowserReaderCatalogEntry[] =',
   `${JSON.stringify(

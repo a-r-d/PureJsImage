@@ -130,6 +130,7 @@ const summedSpectrum = (node: XmlElement, resourceId: string) => {
 
 export const bcfReader: ScientificReader = Object.freeze({
   descriptor: bcfReaderDescriptor,
+  matchesHeader: isBcfContainer,
   async probe(context: Readonly<ScientificOpenContext>) {
     const { extensions, mediaTypes } = bcfReaderDescriptor
     if (!resourceHasHint(context.primary, extensions, mediaTypes)) return { confidence: 0 }

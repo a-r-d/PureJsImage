@@ -5,6 +5,8 @@ them offline. The scientific reader smoke workloads use the same input bytes.
 
 | Files | How they were made and what to check |
 | --- | --- |
+| `scan.ebsp` | Four v2 pattern slots with shuffled offsets and beam coordinates. Slot 1 is missing. Slot 2 has rows 200 to 202 and 210 to 212. |
+| `dynamics.PAR`, `dynamics.REC` | A V4.2 volume with two slices, echoes and dynamics. Both the text rows and binary images are shuffled. The final plane starts at 1150 before scaling. |
 | `matrix.mat` | The HDF5 C library wrote arrays A and B after a 512-byte MATLAB user block. A has rows 1 through 3 and 4 through 6. B adds a second plane with 10 added to each value. A character variable tests filtering. |
 | `volume.bdv.h5` | The HDF5 C library wrote two time points and one setup. The first stores 0 through 23 at level 0 and 91 through 94 at level 1. The second adds 100 to both levels. |
 | `spectra.hspy`, `spectra.zspy` | The HDF5 C library and Python ZipFile wrote a 2×3×4 uint16 Scan experiment. The last spectrum contains 20 through 23 with a 0.25 eV step. The ZIP appends corrected attribute records after invalid ones. |
@@ -144,3 +146,61 @@ in Chromium, rounded to six significant digits.
 | `30x30_instructively_packed_16bit_compressed.bcf` | EDS map 0, sum from 1.747 to 1.758 keV | 30 × 30 | 22.0000 | 1130.00 |
 | `empad_v1.raw` | Scan X and Y both at index 1 | 128 × 128 | 0.00000 | 1.00000 |
 | `aelta.cube` | Z index 2 | 12 × 12 | 0.0000154290 | 2.51159 |
+
+## Roadmap reader examples
+
+The small files below are synthetic. They exercise storage order, companions,
+calibration and missing data. All coordinates and indices start at zero. The
+[reader benchmarks](../../../benchmark/scientific-readers/workloads.ts) use
+two-pixel crops for repeatable smoke checks. These fixtures are too small
+to predict performance on a full acquisition.
+
+| Roadmap target | Files | Independent check on the fixture |
+| --- | --- | --- |
+| 02 | `ions.imzML`, `ions.ibd` | Sum 101.25 through 101.75 m/z. The two rows contain 11, 22, 33 and 44, 55, 66. The `ions-processed` pair varies the mass coordinates at each position. |
+| 03 | `bias.3ds` | The five voltages descend from 0.5 to −0.5 V. Summing the middle three current planes returns 63, 66, 69, 72, 75, 78. |
+| 05 | `velox-stream.emd` | The two sparse streams have separate detector IDs. For `generated-stream`, sum −95 through −85 eV. The frames contain 3, 0, 1, 0 and 0, 1, 0, 0. |
+| 11 | `events.ptu` | The six pixels contain 6, 8, 10, 12, 14, 16 photons. The 0.5 to 2.5 ns gate retains 4, 5, 6, 7, 8, 9. |
+| 12 | `decay.sdt` | The same gate on the SPC-730 histogram selects bins 1 and 2. The first pixel has 1 and 10 counts. The last has 6 and 60. |
+| 14 | `regions.spe` | Two differently binned regions have eight bytes of metadata after each frame. The final plane of `roi/1` holds 21 through 26. Its centers are 501, 505 and 509 nm. |
+| 15 | `sequence.sif` | Frame 2 contains eight float32 samples from 21 through 28. Sum 501 and 502 nm across the three frames to obtain 5, 13, 25, 33, 45, 53. |
+| 18 | `scan.h5oina` | The stored order is 4, 1, 5, 2, 3, 0. At map position (1, 1) the first two processed samples are 40 and 41. The unprocessed values are −60 and −59. |
+| 21 | `eiger_master.h5`, both `eiger_data_*.h5` files | Supply companions in reverse order. Frames 1 and 2 at (1, 1) return 111 and 211 across the segment boundary. The last detector sample is 65535. |
+| 22 | `frames.edf` | The uint16 frame is 3 × 2. The following float32 frame is 2 × 3 and ranges from −5.75 to 6.25. |
+| 23 | `adsc.img` | The 512-byte header specifies big-endian words. The first row contains 1, 256 and 65535. |
+| 26 | `stack.lsm`, `float.lsm`, `lzw.lsm` | Skip thumbnails. For the integer stack use `1000*t + 100*z + 10*c + 4*y + x`. The last value is 1121. |
+| 28 | `scanimage.tif`, `scanimage-series.tif` | Detectors 3 then 1 produce signed values. At time, slice and channel index 1, the crop at (1, 1) is −1115, −1116, −1119, −1120. |
+| 31 | `areas.scn`, `channels.scn`, `tiles.scn` | Keep the 20 × 18 and 12 × 8 regions separate. The first region has a 10 × 9 overview. Check fluorescence channel and Z indices independently. |
+| 32 | `philips.tiff`, `philips-jpeg.tiff` | At (15, 16), the first pixel is RGBA (25, 36, 76, 255). The next crosses into an absent tile and has zero alpha. |
+| 36 | `mars.xml`, `mars.img` | Select band 1. At (1, 1) a 2 × 2 window contains 111, −32768, 121, 122. The physical values are 45.5, NaN, 50.5, 51 K. |
+| 43 | `radar.pvol.h5` | The first four rays face north, east, south and west. The north ray begins at 500 m, with 250 m gates. Code 0 means undetected and 255 means missing. |
+| 45 | `camera.flir.jpg`, `png.flir.jpg` | The two thermal encodings give the same raw value `17000 + 10*y + x`. The separate 8 × 6 JPEG preview has gray level 32. The optional 6 × 4 visible image has level 210. |
+| 46 | `anatomy.mgh`, `anatomy.mgz` | Both files give the same signed volume. At frame 1 and voxel (1, 1, 1) the value is 911 and the RAS location is (12, 18.5, 30) mm. |
+| 47 | `activation+orig.HEAD`, `activation+orig.BRIK` | In brick 1 at (1, 1, 1), raw 111 becomes 27.75 with its factor of 0.25. |
+| 48 | `scales.mnc` | The stored order is time, X, Z, Y. At time 1 and Z 1 the first three raw samples 44, 54, 64 scale to 144, 218, 312. |
+| 53 | `level5.mat`, `zlib5.mat` | SciPy 1.17.0 wrote both fixtures. In matrix A set dimension 3 to index 1. The 4 × 3 plane runs from 101 to 112 in row order. |
+| 54 | `grid.vti`, `grid-compressed.vti`, `grid-binary.vti` | At Z 1 the intensity plane has 4 × 3 points with values 13 to 24. The cell field has 3 × 2 labels from −10 to −15. |
+| 57 | `charge.chgcar` | The first plane contains −1 through 4 in X-fast order. Keep the stored values and grid vectors. |
+| 58 | `fields.xsf` | The first row of `rho` is 1, 2, 1. Repeated endpoints count toward the grid extent. |
+| 59 | `regular.dx` | Z varies fastest. At Z 0 the two rows contain −3, 7, 15 and 4, 9, 17. |
+
+### Recheck public measurements
+
+The [public file records](../../../benchmark/scientific-readers/references)
+give the source URLs, names, SHA-256 digests, reference tools and numerical
+answers. These files stay with their original publishers. Review their terms
+before downloading or sharing data. The checker uses only local copies.
+
+```sh
+node benchmark/scientific-readers/verify-references.ts --list
+node benchmark/scientific-readers/verify-references.ts /path/to/corpus imzml sdt
+node benchmark/scientific-readers/verify-references.ts /path/to/corpus
+```
+
+Save each file under its listed folder and name. Follow any decompression
+instructions in the reference record before checking the hash. The verifier
+checks every input digest before opening the selected file. It compares each
+sample, or a SHA-256 of the row-major big-endian crop, with the independent
+result. Only references that specify a tolerance allow a numerical difference.
+A missing input, changed digest or wrong selection fails the run. Passing one
+profile does not establish support for other acquisition modes.

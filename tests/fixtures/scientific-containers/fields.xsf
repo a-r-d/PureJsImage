@@ -1,0 +1,31 @@
+# Periodic endpoint samples remain in the grid
+CRYSTAL
+PRIMVEC
+ 2 0 0
+ 1 4 0
+ 0 0 1
+PRIMCOORD
+ 1 1
+ 3 0 0 0
+BEGIN_BLOCK_DATAGRID_3D
+cell
+BEGIN_DATAGRID_3D_rho
+ 3 3 2
+ 0.5 -2 3
+ 2 0 0
+ 1 4 0
+ 0 0 1
+ 1 2 1 3 4 3
+ 1 2 1 1 2 1
+ 3 4 3 1 2 1
+END_DATAGRID_3D
+BEGIN_DATAGRID_3D_potential
+ 3 3 2
+ 0.5 -2 3
+ 2 0 0
+ 1 4 0
+ 0 0 1
+ -1.25D+00 -2 -1.25 -3 -4 -3 -1.25 -2 -1.25
+ -1.25 -2 -1.25 -3 -4 -3 -1.25 -2 -1.25
+END_DATAGRID_3D
+END_BLOCK_DATAGRID_3D
