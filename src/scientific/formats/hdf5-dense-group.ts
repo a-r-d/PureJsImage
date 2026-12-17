@@ -17,6 +17,7 @@ export interface Hdf5DenseGroupLimits {
   readonly maxBtreeDepth?: number
   readonly maxLinks?: number
   readonly maxNameBytes?: number
+  readonly allowExternalLinkMetadata?: boolean
   readonly maxSoftLinkBytes?: number
   readonly maxTableWidth?: number
   readonly maxHeapSizeBits?: number
@@ -47,6 +48,7 @@ interface ResolvedLimits {
   readonly maxBtreeDepth: number
   readonly maxLinks: number
   readonly maxNameBytes: number
+  readonly allowExternalLinkMetadata: boolean
   readonly maxSoftLinkBytes: number
   readonly maxTableWidth: number
   readonly maxHeapSizeBits: number
@@ -144,6 +146,7 @@ const defaultLimits: ResolvedLimits = Object.freeze({
   maxBtreeDepth: 32,
   maxLinks: 65_536,
   maxNameBytes: 65_536,
+  allowExternalLinkMetadata: false,
   maxSoftLinkBytes: 65_536,
   maxTableWidth: 1_024,
   maxHeapSizeBits: 128,
@@ -202,6 +205,7 @@ const resolveLimits = (options: Readonly<Hdf5DenseGroupLimits>): ResolvedLimits 
       'HDF5 dense group maxNameBytes',
       options.maxNameBytes ?? defaultLimits.maxNameBytes,
     ),
+    allowExternalLinkMetadata: options.allowExternalLinkMetadata === true,
     maxSoftLinkBytes: positiveSafeInteger(
       'HDF5 dense group maxSoftLinkBytes',
       options.maxSoftLinkBytes ?? defaultLimits.maxSoftLinkBytes,
@@ -924,6 +928,7 @@ const addDenseRecord = async (state: DenseState, record: DenseRecord): Promise<v
   const link = parseHdf5LinkMessage(state.file, data, {
     objectLabel: `${state.label} dense link`,
     maxLinkNameBytes: state.limits.maxNameBytes,
+    allowExternalLinkMetadata: state.limits.allowExternalLinkMetadata,
     maxSoftLinkBytes: state.limits.maxSoftLinkBytes,
   })
   const computedHash = hdf5MetadataChecksum(new TextEncoder().encode(link.name))
@@ -984,12 +989,10 @@ const readBtreeNode = async (
   }
   const denseRecords = parseRecords(state, bytes, records)
   let position = 6 + records * state.btree.recordBytes
+  // Only the active records and child pointers precede the checksum. The rest
+  // of a fixed-size node can retain old records after a split or a deletion.
   if (depth === 0) {
     verifyEmbeddedChecksum(bytes, position, `${state.label} B-tree node ${address}`)
-    position += 4
-    if (!allZero(bytes, position)) {
-      throw invalidInput(`${state.label} B-tree leaf has non-zero trailing bytes`)
-    }
     for (const record of denseRecords) await addDenseRecord(state, record)
     return records
   }
@@ -1028,10 +1031,6 @@ const readBtreeNode = async (
     children.push(Object.freeze({ address: childAddress, records: childRecords, totalRecords }))
   }
   verifyEmbeddedChecksum(bytes, position, `${state.label} B-tree node ${address}`)
-  position += 4
-  if (!allZero(bytes, position)) {
-    throw invalidInput(`${state.label} B-tree internal node has non-zero trailing bytes`)
-  }
   let subtreeRecords = records
   for (let index = 0; index < children.length; index += 1) {
     const child = children[index]

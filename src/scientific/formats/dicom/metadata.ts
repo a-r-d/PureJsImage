@@ -1,9 +1,9 @@
 import { invalidInput, unsupportedOperation } from '../../../errors.ts'
 import { dicomTag } from './constants.ts'
 import {
+  collectDicomElements,
   type DicomDataset,
   type DicomElement,
-  collectDicomElements,
   decodeDicomText,
   requireUniqueDicomElement,
 } from './elements.ts'
@@ -114,12 +114,7 @@ const resolvedValue = <T>(
   resolution: ReturnType<typeof resolveDicomHomogeneousValue<T>>,
 ): T | undefined => (resolution.status === 'value' ? resolution.value : undefined)
 
-export const createDicomTechnicalMetadata = (
-  fileMeta: DicomFileMetaInformation,
-  dataset: DicomDataset,
-  pixels: DicomPixelDescription,
-): DicomTechnicalMetadata => {
-  rejectUnsupportedLuts(dataset)
+export const dicomIdentity = (fileMeta: DicomFileMetaInformation, dataset: DicomDataset) => {
   const sopClassUid = requiredDatasetUid(dataset, dicomTag.sopClassUid, 'SOP Class UID')
   const sopInstanceUid = requiredDatasetUid(dataset, dicomTag.sopInstanceUid, 'SOP Instance UID')
   if (
@@ -134,6 +129,16 @@ export const createDicomTechnicalMetadata = (
   ) {
     throw invalidInput('DICOM Media Storage SOP Instance UID does not match SOP Instance UID')
   }
+  return { sopClassUid, sopInstanceUid }
+}
+
+export const createDicomTechnicalMetadata = (
+  fileMeta: DicomFileMetaInformation,
+  dataset: DicomDataset,
+  pixels: DicomPixelDescription,
+): DicomTechnicalMetadata => {
+  rejectUnsupportedLuts(dataset)
+  const { sopClassUid, sopInstanceUid } = dicomIdentity(fileMeta, dataset)
   const modality = optionalText(dataset, dicomTag.modality, 'Modality')
   const frameOfReferenceUid = optionalUid(
     dataset,

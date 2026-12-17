@@ -1,7 +1,17 @@
 import { throwIfAborted } from '../../abort.ts'
 import type { ZipLimits } from '../../archive/zip.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { halfFloat } from '../../float16.ts'
+import {
+  isRecord,
+  requiredString,
+  finiteNumber,
+  trimTrailingSlashes,
+  joinZarrPath,
+  resolveTransformValues,
+  coordinateGraph,
+  sceneImages,
+  type CoordinateGroup,
+} from './ome-zarr-transforms.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import type {
@@ -35,11 +45,13 @@ import {
   createZarrStore,
   parseZarrNodeJson,
   readZarrJsonBytes,
+  zarrStorePrefix,
   type ZarrArrayMetadata,
   type ZarrStore,
   type ZarrStoreLimits,
 } from './zarr.ts'
 import { isZipBytes, openZarrZipStore } from '../../zarr/zip-store.ts'
+import { scientificResourceHints } from '../readers/shared.ts'
 
 export interface OmeZarrLimits extends ZarrStoreLimits {
   readonly maxMultiscales: number
@@ -81,23 +93,6 @@ const addOmeZarrWarning = (validation: OmeZarrValidationContext, warning: OmeZar
   validation.warnings.push(Object.freeze(warning))
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const requiredString = (value: unknown, label: string): string => {
-  if (typeof value !== 'string' || value.length === 0) {
-    throw invalidInput(`${label} must be a non-empty string`)
-  }
-  return value
-}
-
-const finiteNumber = (value: unknown, label: string): number => {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw invalidInput(`${label} must be a finite number`)
-  }
-  return value
-}
-
 const axisKind = (type: string | undefined): ScientificAxisKind => {
   if (type === 'space') return 'space'
   if (type === 'time') return 'time'
@@ -126,81 +121,6 @@ const identityTransform = (rank: number): LinearTransform => ({
 interface ResolvedTransform {
   readonly transform: LinearTransform
   readonly parameterPath?: string
-}
-
-const transformSample = (bytes: Uint8Array, offset: number, type: string): number => {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  if (type === 'uint8') return view.getUint8(offset)
-  if (type === 'int8') return view.getInt8(offset)
-  if (type === 'uint16') return view.getUint16(offset)
-  if (type === 'int16') return view.getInt16(offset)
-  if (type === 'uint32') return view.getUint32(offset)
-  if (type === 'int32') return view.getInt32(offset)
-  if (type === 'float16') return halfFloat(view.getUint16(offset))
-  if (type === 'float32') return view.getFloat32(offset)
-  if (type === 'float64') return view.getFloat64(offset)
-  if (type === 'uint64') {
-    const value = view.getBigUint64(offset)
-    if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
-      throw invalidInput('OME-Zarr transform value cannot be represented exactly as a number')
-    }
-    return Number(value)
-  }
-  if (type === 'int64') {
-    const value = view.getBigInt64(offset)
-    if (value < BigInt(Number.MIN_SAFE_INTEGER) || value > BigInt(Number.MAX_SAFE_INTEGER)) {
-      throw invalidInput('OME-Zarr transform value cannot be represented exactly as a number')
-    }
-    return Number(value)
-  }
-  throw invalidInput(`OME-Zarr transform array data type ${type} is unsupported`)
-}
-
-const resolveTransformValues = async (
-  value: Readonly<Record<string, unknown>>,
-  field: 'scale' | 'translation',
-  rank: number,
-  store: ZarrStore,
-  basePath: string,
-  signal: AbortSignal | undefined,
-): Promise<{ readonly values: readonly number[]; readonly parameterPath?: string }> => {
-  const inline = value[field]
-  const rawPath = value.path
-  if ((inline === undefined) === (rawPath === undefined)) {
-    throw invalidInput(
-      `OME-Zarr ${field} transformation must contain exactly one of ${field} or path`,
-    )
-  }
-  if (inline !== undefined) {
-    if (!Array.isArray(inline) || inline.length !== rank) {
-      throw invalidInput(`OME-Zarr ${field} transformation rank is invalid`)
-    }
-    return {
-      values: Object.freeze(
-        inline.map((entry) => finiteNumber(entry, `OME-Zarr ${field} transformation value`)),
-      ),
-    }
-  }
-  const parameterPath = joinZarrPath(
-    basePath,
-    requiredString(rawPath, `OME-Zarr ${field} transformation path`),
-  )
-  const array = await store.openArray(parameterPath, signal)
-  if (array.shape.length !== 1 || array.shape[0] !== rank) {
-    throw invalidInput(
-      `OME-Zarr ${field} transform array ${parameterPath} must have shape [${rank}]`,
-    )
-  }
-  const bytes = await store.readRegion(array, [0], [rank], signal)
-  const sampleBytes = rasterSampleBytes(array.dataType)
-  const values = Array.from({ length: rank }, (_unused, index) => {
-    const number = transformSample(bytes, index * sampleBytes, array.dataType)
-    if (!Number.isFinite(number)) {
-      throw invalidInput(`OME-Zarr ${field} transform array contains a non-finite value`)
-    }
-    return number
-  })
-  return { values: Object.freeze(values), parameterPath }
 }
 
 const applyTransform = async (
@@ -519,10 +439,10 @@ const parseOmero = (value: unknown, version: string): ParsedOmero | undefined =>
         channel.label === undefined
           ? undefined
           : requiredString(channel.label, `OME-Zarr omero.channels[${index}].label`)
-      if (version === '0.5' && channel.color === undefined) {
+      if (version !== '0.4' && channel.color === undefined) {
         throw invalidInput(`OME-Zarr omero.channels[${index}].color must be present`)
       }
-      if (version === '0.5' && typeof channel.color !== 'string') {
+      if (version !== '0.4' && typeof channel.color !== 'string') {
         throw invalidInput(
           `OME-Zarr omero.channels[${index}].color must be exactly six hexadecimal digits`,
         )
@@ -547,7 +467,7 @@ const parseOmero = (value: unknown, version: string): ParsedOmero | undefined =>
       const window = parseOmeroWindow(
         channel.window,
         `OME-Zarr omero.channels[${index}].window`,
-        version === '0.5',
+        version !== '0.4',
       )
       return Object.freeze({
         ...(active === undefined ? {} : { active }),
@@ -641,13 +561,7 @@ interface ParsedMultiscale {
   readonly metadataPath: string
   readonly metadataRelative: string
   readonly multiscaleIndex: number
-}
-
-const trimTrailingSlashes = (value: string): string => value.replace(/\/+$/u, '')
-
-const joinZarrPath = (base: string, child: string): string => {
-  const relative = normalizeScientificRelativeName(trimTrailingSlashes(child))
-  return base.length === 0 ? relative : normalizeScientificRelativeName(`${base}/${relative}`)
+  readonly coordinates?: { readonly group: CoordinateGroup; readonly index: number }
 }
 
 const packDisplayOrder = (
@@ -701,6 +615,82 @@ const groupMetadataPath = (store: ZarrStore, basePath: string): string => {
   return store.prefix.length === 0 ? relative : `${store.prefix}/${relative}`
 }
 
+const coordinateSystems = (value: unknown) => {
+  if (!Array.isArray(value)) throw invalidInput('OME-Zarr 0.6 requires coordinateSystems')
+  const systems = new Map<string, readonly ParsedAxis[]>()
+  for (const entry of value) {
+    if (!isRecord(entry)) throw invalidInput('Invalid OME-Zarr coordinate system')
+    const name = requiredString(entry.name, 'OME-Zarr coordinate system name')
+    if (systems.has(name)) throw invalidInput('Repeated OME-Zarr coordinate system name')
+    systems.set(name, parseAxes(entry.axes))
+  }
+  return systems
+}
+
+const ranks = (systems: ReadonlyMap<string, readonly ParsedAxis[]>) =>
+  new Map(Array.from(systems, ([name, axes]) => [name, axes.length]))
+
+// All array transforms target one intrinsic system. Other named transforms
+// describe registration and must never be composed into the array axes.
+const intrinsicSystem = (entry: Readonly<Record<string, unknown>>, path: string) => {
+  const systems = coordinateSystems(entry.coordinateSystems)
+  const first: unknown = Array.isArray(entry.datasets) ? entry.datasets[0] : undefined
+  const transform: unknown =
+    isRecord(first) && Array.isArray(first.coordinateTransformations)
+      ? first.coordinateTransformations[0]
+      : undefined
+  if (!isRecord(transform) || !isRecord(transform.output))
+    throw invalidInput('Missing OME-Zarr intrinsic coordinate system')
+  const name = requiredString(transform.output.name, 'OME-Zarr intrinsic coordinate system name')
+  const axes = systems.get(name)
+  if (!axes) throw invalidInput('Unknown OME-Zarr intrinsic coordinate system')
+  if (Array.from(systems.values()).some((others) => others.length !== axes.length))
+    throw invalidInput('OME-Zarr multiscale coordinate system ranks must agree')
+  const group: CoordinateGroup = { path, systems: ranks(systems), source: entry, intrinsic: name }
+  return { name, axes, group, index: Array.from(systems.keys()).indexOf(name) }
+}
+
+const intrinsicTransform = (
+  dataset: Readonly<Record<string, unknown>>,
+  system: string,
+  rank: number,
+): readonly unknown[] => {
+  const transforms = dataset.coordinateTransformations
+  if (!Array.isArray(transforms) || transforms.length !== 1)
+    throw invalidInput('OME-Zarr 0.6 requires one transform per level')
+  const transform: unknown = transforms[0]
+  if (
+    !isRecord(transform) ||
+    !isRecord(transform.input) ||
+    transform.input.path !== dataset.path ||
+    (transform.input.name !== undefined && transform.input.name !== null) ||
+    !isRecord(transform.output) ||
+    transform.output.name !== system ||
+    (transform.output.path !== undefined && transform.output.path !== null)
+  ) {
+    throw invalidInput(
+      'OME-Zarr transform does not connect the dataset to its intrinsic coordinate system',
+    )
+  }
+  if (transform.type === 'identity') return [{ type: 'scale', scale: Array<number>(rank).fill(1) }]
+  if (transform.type === 'scale') return [transform]
+  if (transform.type === 'sequence') {
+    const steps = transform.transformations
+    if (
+      !Array.isArray(steps) ||
+      steps.length !== 2 ||
+      !isRecord(steps[0]) ||
+      steps[0].type !== 'scale' ||
+      !isRecord(steps[1]) ||
+      steps[1].type !== 'translation'
+    ) {
+      throw unsupportedOperation('OME-Zarr 0.6 requires a scale followed by translation')
+    }
+    return steps
+  }
+  throw unsupportedOperation('Unsupported OME-Zarr 0.6 intrinsic transformation')
+}
+
 const parseMultiscale = async (
   value: unknown,
   store: ZarrStore,
@@ -711,7 +701,8 @@ const parseMultiscale = async (
   multiscaleIndex: number,
 ): Promise<ParsedMultiscale> => {
   if (!isRecord(value)) throw invalidInput('OME-Zarr multiscale entry is invalid')
-  const axes = parseAxes(value.axes)
+  const system = version === '0.6' ? intrinsicSystem(value, basePath) : undefined
+  const axes = system?.axes ?? parseAxes(value.axes)
   if (axes.length > limits.maxDimensions) {
     throw limitExceeded(`OME-Zarr axis count exceeds ${limits.maxDimensions}`)
   }
@@ -743,9 +734,11 @@ const parseMultiscale = async (
       }
     }
     const transform = await composeTransforms(
-      dataset.coordinateTransformations,
+      system
+        ? intrinsicTransform(dataset, system.name, axes.length)
+        : dataset.coordinateTransformations,
       axes.length,
-      value.coordinateTransformations,
+      system ? undefined : value.coordinateTransformations,
       store,
       basePath,
       signal,
@@ -770,11 +763,17 @@ const parseMultiscale = async (
     }
     const firstFill = first.array.fill
     const levelFill = level.array.fill
+    // Zarr records fill bytes in each array's storage order. Compare the exact
+    // bits in a common order, including 64-bit integers and NaN payloads.
+    const reversed = first.array.endian !== level.array.endian
     if (
       firstFill.kind === 'defined' &&
       levelFill.kind === 'defined' &&
       (firstFill.bytes.byteLength !== levelFill.bytes.byteLength ||
-        firstFill.bytes.some((byte, index) => byte !== (levelFill.bytes[index] ?? 0)))
+        firstFill.bytes.some(
+          (byte, index) =>
+            byte !== levelFill.bytes[reversed ? levelFill.bytes.length - 1 - index : index],
+        ))
     ) {
       throw invalidInput('OME-Zarr resolution levels must share one fill value')
     }
@@ -799,7 +798,9 @@ const parseMultiscale = async (
   }
   const name =
     value.name === undefined || value.name === ''
-      ? 'image'
+      ? version === '0.6' && basePath
+        ? basePath
+        : 'image'
       : requiredString(value.name, 'OME-Zarr multiscale name')
   const generationType =
     value.type === undefined
@@ -822,6 +823,7 @@ const parseMultiscale = async (
     metadataPath: groupMetadataPath(store, basePath),
     metadataRelative: groupMetadataRelative(store.format, basePath),
     multiscaleIndex,
+    ...(system ? { coordinates: { group: system.group, index: system.index } } : {}),
   })
 }
 
@@ -864,6 +866,9 @@ const validBioformatsLayout = (value: Readonly<Record<string, unknown>>): 3 | un
   return parsed.value
 }
 
+const isV2AttributesRoot = (value: Readonly<Record<string, unknown>>): boolean =>
+  hasNgffSurface(value) || parseBioformatsLayout(value).kind !== 'absent'
+
 const validateBioformatsLayout = (value: Readonly<Record<string, unknown>>, path: string): void => {
   const parsed = parseBioformatsLayout(value)
   if (parsed.kind === 'invalid') throw invalidInput(`OME-Zarr ${path} must be the number 3`)
@@ -886,18 +891,21 @@ const parseOmeAttributes = (
       throw invalidInput('OME-Zarr version is missing')
     }
     const version = requiredString(nested.version, 'OME-Zarr version')
-    if (version !== '0.5') {
+    if (version === '0.6' && (nested.plate !== undefined || nested.well !== undefined)) {
+      throw unsupportedOperation('OME-Zarr 0.6 plates and wells are unsupported')
+    }
+    if (version !== '0.5' && version !== '0.6') {
       throw unsupportedOperation(`OME-NGFF ${version} under attributes.ome is unsupported`)
     }
     if (expectedFormat !== 3) {
-      throw invalidInput('OME-NGFF 0.5 requires a Zarr v3 store')
+      throw invalidInput(`OME-NGFF ${version} requires a Zarr v3 store`)
     }
     validateBioformatsLayout(
       nested,
       `${metadataPath.length === 0 ? '' : `${metadataPath}.`}ome.bioformats2raw.layout`,
     )
     parsed = { version, ome: nested }
-  } else if (hasNgffSurface(attributes) || parseBioformatsLayout(attributes).kind !== 'absent') {
+  } else if (isV2AttributesRoot(attributes)) {
     validateBioformatsLayout(
       attributes,
       `${metadataPath.length === 0 ? '' : `${metadataPath}.`}bioformats2raw.layout`,
@@ -969,11 +977,21 @@ const normalizeLabelSourcePath = (value: string): string => {
   return value
 }
 
+interface RelatedImage {
+  readonly datasetId: string
+  readonly levelCount: number
+  readonly basePath: string
+}
+
 const parseImageLabel = (
   value: unknown,
   sampleType: string,
-  relatedImage?: { readonly datasetId: string; readonly levelCount: number },
+  version06: boolean,
+  basePath: string,
+  relatedImage?: RelatedImage,
 ): ScientificMetadataObject | undefined => {
+  if (version06 && value !== undefined && !isRecord(value))
+    throw invalidInput('OME-Zarr image-label must be an object')
   if (!isRecord(value)) return undefined
   if (sampleType.startsWith('float')) {
     throw invalidInput('OME-Zarr label datasets cannot use a floating-point sample type')
@@ -994,6 +1012,7 @@ const parseImageLabel = (
         }
         seenLabelValues.add(labelValue)
         const rgba = entry.rgba
+        if (version06 && rgba === undefined) return Object.freeze({ value: labelValue })
         if (!Array.isArray(rgba) || rgba.length !== 4) {
           throw invalidInput(`OME-Zarr image-label.colors[${index}].rgba must have 4 components`)
         }
@@ -1050,7 +1069,14 @@ const parseImageLabel = (
   if (value.source !== undefined && !isRecord(value.source)) {
     throw invalidInput('OME-Zarr image-label.source must be an object')
   }
-  const source = authoredSource ?? (relatedImage === undefined ? undefined : '../../')
+  // Nested label paths may need more than two parent traversals to name
+  // the original image. Never attribute an external source to that image.
+  const depth = version06
+    ? basePath.split('/').length -
+      (relatedImage?.basePath ? relatedImage.basePath.split('/').length : 0)
+    : 2
+  const parent = '../'.repeat(depth)
+  const source = authoredSource ?? (relatedImage === undefined ? undefined : parent)
   const version =
     value.version === undefined
       ? undefined
@@ -1066,7 +1092,7 @@ const parseImageLabel = (
           source: {
             image: source,
             relation: 'derived-from',
-            ...(relatedImage === undefined || (source !== '../../' && source !== '../..')
+            ...(relatedImage === undefined || (source !== parent && source !== parent.slice(0, -1))
               ? {}
               : { datasetId: relatedImage.datasetId }),
           },
@@ -1397,7 +1423,7 @@ export const validateOmeZarr05Attributes = (
       seen.add(path)
     }
   }
-  if (ome['image-label'] !== undefined) parseImageLabel(ome['image-label'], 'uint8')
+  if (ome['image-label'] !== undefined) parseImageLabel(ome['image-label'], 'uint8', false, '')
   if (
     !Array.isArray(ome.multiscales) &&
     !isRecord(ome.plate) &&
@@ -1413,9 +1439,7 @@ export const validateOmeZarr05Attributes = (
 }
 
 const recognizedOmeAttributes = (attributes: Readonly<Record<string, unknown>>): boolean =>
-  attributes.ome !== undefined ||
-  hasNgffSurface(attributes) ||
-  parseBioformatsLayout(attributes).kind !== 'absent'
+  attributes.ome !== undefined || isV2AttributesRoot(attributes)
 
 const zarrMetadataKey = (path: string, format: 2 | 3, kind: 'array' | 'group'): string => {
   if (format === 3) return path.length === 0 ? 'zarr.json' : `${path}/zarr.json`
@@ -1429,14 +1453,12 @@ const zarrAttributesKey = (path: string): string =>
 const datasetIdentityPaths = (parsed: ParsedMultiscale, format: 2 | 3): readonly string[] => {
   const paths: string[] = [zarrMetadataKey('', format, 'group')]
   if (format === 2) paths.push(zarrAttributesKey(''))
-  const first = parsed.levels[0]
-  if (first !== undefined) {
-    const slash = first.path.lastIndexOf('/')
-    const groupPath = slash < 0 ? '' : first.path.slice(0, slash)
-    if (groupPath.length > 0) {
-      paths.push(zarrMetadataKey(groupPath, format, 'group'))
-      if (format === 2) paths.push(zarrAttributesKey(groupPath))
-    }
+  // Levels can be nested below the group that defines the coordinate system.
+  const slash = parsed.metadataRelative.lastIndexOf('/')
+  if (slash >= 0) {
+    paths.push(parsed.metadataRelative)
+    if (format === 2)
+      paths.push(zarrMetadataKey(parsed.metadataRelative.slice(0, slash), format, 'group'))
   }
   for (const level of parsed.levels) {
     paths.push(zarrMetadataKey(level.path, format, 'array'))
@@ -1572,6 +1594,7 @@ class OmeZarrDataset implements ScientificDataset {
     parsed: ParsedMultiscale,
     limits: Readonly<OmeZarrLimits>,
     calibrationResourceId: string,
+    coordinates?: ScientificMetadataObject,
   ) {
     this.#store = store
     this.#levels = parsed.levels
@@ -1580,6 +1603,10 @@ class OmeZarrDataset implements ScientificDataset {
     const base = parsed.levels[0]
     if (base === undefined) throw invalidInput('OME-Zarr multiscale has no datasets')
     const resourceId = calibrationResourceId
+    const locator =
+      (store.identityKind === 'archive' ? `${parsed.metadataPath}#` : '') +
+      `ome:multiscales/${parsed.multiscaleIndex}/` +
+      (parsed.coordinates ? `coordinateSystems/${parsed.coordinates.index}/` : '')
     const channelAxis = parsed.axes.findIndex((axis) => axis.kind === 'channel')
     const axes: ScientificAxisDescriptor[] = parsed.axes.map((axis, index) =>
       Object.freeze({
@@ -1589,12 +1616,7 @@ class OmeZarrDataset implements ScientificDataset {
         length: base.array.shape[index] ?? 0,
         ...(axis.unit === undefined ? {} : { unit: axis.unit }),
         coordinates: coordinatesFor(base.transform, index),
-        calibration: calibrationFor(
-          resourceId,
-          store.identityKind === 'archive'
-            ? `${parsed.metadataPath}#ome:multiscales/${parsed.multiscaleIndex}/axes/${index}`
-            : `ome:multiscales/${parsed.multiscaleIndex}/axes/${index}`,
-        ),
+        calibration: calibrationFor(resourceId, `${locator}axes/${index}`),
         ...(index === channelAxis && parsed.channels !== undefined
           ? {
               entries: Object.freeze(
@@ -1640,6 +1662,7 @@ class OmeZarrDataset implements ScientificDataset {
       levels: Object.freeze(levels),
       metadata: normalizeScientificMetadataObject({
         omeNgffVersion: parsed.version,
+        ...(coordinates === undefined ? {} : { omeZarrCoordinates: coordinates }),
         zarrFormat: store.format,
         path: base.path,
         omeZarrLevels: parsed.levels.map(storageMetadataForLevel),
@@ -1729,17 +1752,6 @@ class OmeZarrDataset implements ScientificDataset {
   }
 }
 
-const omeZarrZipNameHint = (name: string | undefined): boolean => {
-  const lower = name?.toLowerCase() ?? ''
-  return (
-    lower.endsWith('.ozx') ||
-    lower.endsWith('.ome.zarr') ||
-    lower.endsWith('.zarr.zip') ||
-    lower.endsWith('.ome.zarr.zip') ||
-    (lower.endsWith('.zarr') && !lower.endsWith('.zip'))
-  )
-}
-
 const openZipRoot = async (
   context: Readonly<ScientificOpenContext>,
   limits: Readonly<OmeZarrLimits>,
@@ -1791,8 +1803,11 @@ const probeJson = (json: unknown): { readonly confidence: number; readonly reaso
     }
     return { confidence: 0, reason: 'Zarr v3 group without OME attributes' }
   }
-  if (ome.version === '0.5' && hasNgffSurface(ome)) {
-    return { confidence: 0.95, reason: 'OME-NGFF 0.5 Zarr v3 group' }
+  if (
+    (ome.version === '0.5' || ome.version === '0.6') &&
+    (hasNgffSurface(ome) || (ome.version === '0.6' && isRecord(ome.scene)))
+  ) {
+    return { confidence: 0.95, reason: `OME-NGFF ${ome.version} Zarr v3 group` }
   }
   if (layout.kind === 'valid') {
     return { confidence: 0.9, reason: 'bioformats2raw OME-NGFF 0.5 layout root' }
@@ -1839,12 +1854,13 @@ export const probeOmeZarr = async (
     ...(context.signal === undefined ? {} : { signal: context.signal }),
   })
   if (isZipBytes(bytes)) {
-    if (!omeZarrZipNameHint(context.primary.name)) {
-      return { confidence: 0, reason: 'ZIP bytes without an OME-Zarr name hint' }
+    const { leaf, mediaType } = scientificResourceHints(context.primary)
+    if (!/\.(?:ozx|zarr(?:\.zip)?)$/u.test(leaf) && mediaType !== 'application/vnd.ome.zarr') {
+      return { confidence: 0, reason: 'ZIP bytes without an OME-Zarr hint' }
     }
     return {
       confidence: 0.9,
-      reason: 'OME-Zarr ZIP name and local-file magic',
+      reason: 'OME-Zarr ZIP hint and local-file magic',
     }
   }
   const json = readZarrJsonBytes(bytes)
@@ -1885,16 +1901,29 @@ export const openOmeZarr = async (
     store = opened.store
     storeKind = 'zip'
   } else {
-    if (context.companions === undefined) {
+    const { primary, companions } = context
+    if (companions === undefined) {
       throw invalidInput('OME-Zarr requires a companion resolver for store members')
     }
     json = await readPrimaryJson(context, limits.maxMetadataBytes)
-    const node = parseOmeZarrNodeJson(json)
+    const format = parseOmeZarrNodeJson(json)?.format === 2 ? 2 : 3
+    const primaryKey = joinZarrPath(
+      zarrStorePrefix(primary.name),
+      format === 2 && isRecord(json) && isV2AttributesRoot(json)
+        ? '.zattrs'
+        : zarrMetadataKey('', format, 'group'),
+    )
     store = createZarrStore(
-      context.companions,
-      context.primary.name,
+      {
+        async resolve(request, options) {
+          // Companions may omit the primary file or contain a different copy.
+          if (request.kind === 'relative-name' && request.name === primaryKey) return primary
+          return companions.resolve(request, options)
+        },
+      },
+      primary.name,
       limits,
-      node?.format === 2 ? 2 : 3,
+      format,
       { identityKind: 'session' },
     )
   }
@@ -1905,7 +1934,7 @@ export const openOmeZarr = async (
       ? isRecord(json.attributes)
         ? json.attributes
         : {}
-      : hasNgffSurface(json) || parseBioformatsLayout(json).kind !== 'absent'
+      : isV2AttributesRoot(json)
         ? json
         : ((await store.readJsonOptional('.zattrs', context.signal)) ?? {})
   let version = format === 3 ? '0.5' : '0.4'
@@ -1955,15 +1984,15 @@ export const openOmeZarr = async (
     extraMetadata: ScientificMetadataObject | undefined,
     omero: ParsedOmero | undefined,
     imageLabelValue?: unknown,
-    relatedImage?: { readonly datasetId: string; readonly levelCount: number },
-  ): Promise<readonly { readonly datasetId: string; readonly levelCount: number }[]> => {
+    relatedImage?: RelatedImage,
+  ): Promise<readonly RelatedImage[]> => {
     if (!Array.isArray(entries) || entries.length === 0) {
       throw invalidInput('OME-Zarr group has no multiscales')
     }
     if (entries.length > limits.maxMultiscales) {
       throw limitExceeded(`OME-Zarr multiscale count exceeds ${limits.maxMultiscales}`)
     }
-    const added: { readonly datasetId: string; readonly levelCount: number }[] = []
+    const added: RelatedImage[] = []
     for (const [index, entry] of entries.entries()) {
       const parsed = await parseMultiscale(
         entry,
@@ -1976,7 +2005,7 @@ export const openOmeZarr = async (
       )
       const shape = parsed.levels[0]?.array.shape ?? []
       if (
-        version === '0.5' &&
+        (version === '0.5' || version === '0.6') &&
         relatedImage !== undefined &&
         parsed.levels.length !== relatedImage.levelCount
       ) {
@@ -1998,7 +2027,13 @@ export const openOmeZarr = async (
         if (sampleType.startsWith('float')) {
           throw invalidInput('OME-Zarr label datasets cannot use a floating-point sample type')
         }
-        const imageLabel = parseImageLabel(imageLabelValue, sampleType, relatedImage)
+        const imageLabel = parseImageLabel(
+          imageLabelValue === undefined && version === '0.6' && relatedImage ? {} : imageLabelValue,
+          sampleType,
+          version === '0.6',
+          basePath,
+          relatedImage,
+        )
         metadata = normalizeScientificMetadataObject({
           kind: 'label',
           ...(imageLabel === undefined ? {} : { imageLabel }),
@@ -2014,16 +2049,19 @@ export const openOmeZarr = async (
           ...(metadata === undefined ? {} : { extraMetadata: metadata }),
         }),
       )
-      added.push(Object.freeze({ datasetId, levelCount: parsed.levels.length }))
+      added.push(Object.freeze({ datasetId, levelCount: parsed.levels.length, basePath }))
     }
     return Object.freeze(added)
   }
   const addLabelEntries = async (
     indexPath: string,
     listed: unknown,
-    relatedImage?: { readonly datasetId: string; readonly levelCount: number },
+    relatedImage?: RelatedImage,
   ): Promise<void> => {
-    if (!Array.isArray(listed)) return
+    if (!Array.isArray(listed)) {
+      if (version === '0.6') throw invalidInput('OME-Zarr labels must be an array of paths')
+      return
+    }
     for (const [index, entry] of listed.entries()) {
       const name = requiredString(entry, `OME-Zarr labels[${index}]`)
       const labelPath = joinZarrPath(indexPath, name)
@@ -2042,7 +2080,7 @@ export const openOmeZarr = async (
   }
   const addLabelSibling = async (
     basePath: string,
-    addedImages: readonly { readonly datasetId: string; readonly levelCount: number }[],
+    addedImages: readonly RelatedImage[],
   ): Promise<void> => {
     const labelsPath = joinZarrPath(basePath, 'labels')
     const group = await openGroupIfPresent(labelsPath)
@@ -2090,11 +2128,33 @@ export const openOmeZarr = async (
     }
   }
 
+  let scene: CoordinateGroup | undefined
+  if (version === '0.6' && ome.scene !== undefined) {
+    if (!isRecord(ome.scene) || ome.multiscales !== undefined || ome.labels !== undefined)
+      throw invalidInput('Invalid OME-Zarr scene group')
+    const systems = coordinateSystems(
+      ome.scene.coordinateSystems === undefined ? [] : ome.scene.coordinateSystems,
+    )
+    scene = { path: '', systems: ranks(systems), source: ome.scene }
+    for (const path of sceneImages(ome.scene, limits.maxDatasets)) {
+      const child = await store.openGroup(path, context.signal)
+      const image = omeFromGroup(child.attributes, path).ome
+      const added = await addMultiscales(
+        image.multiscales,
+        path,
+        () => path,
+        { kind: 'image' },
+        parseOmero(image.omero, version),
+      )
+      await addLabelSibling(path, added)
+    }
+  }
   const rootLayout = validBioformatsLayout(ome)
   const parsedPlate = isRecord(ome.plate)
     ? parsePlateMetadata(ome.plate, version, validation)
     : undefined
   if (Array.isArray(ome.multiscales) && ome.multiscales.length > 0) {
+    const standaloneLabel = version === '0.6' && ome['image-label'] !== undefined
     const addedImages = await addMultiscales(
       ome.multiscales,
       '',
@@ -2104,10 +2164,11 @@ export const openOmeZarr = async (
         ome.multiscales.length === 1
           ? 'image'
           : `image-${index}`,
-      normalizeScientificMetadataObject({ kind: 'image' }),
+      normalizeScientificMetadataObject({ kind: standaloneLabel ? 'label' : 'image' }),
       parseOmero(ome.omero, version),
+      ome['image-label'],
     )
-    await addLabelSibling('', addedImages)
+    if (!standaloneLabel) await addLabelSibling('', addedImages)
   }
   if (
     Array.isArray(ome.labels) &&
@@ -2221,12 +2282,20 @@ export const openOmeZarr = async (
     readonly dataset: ScientificDataset
     readonly identity: Awaited<ReturnType<typeof createScientificDatasetIdentity>>
   }[] = []
+  const groups = new Map<string, CoordinateGroup>()
+  for (const { parsed } of collected) {
+    const group = parsed.coordinates?.group
+    if (group) groups.set(group.path, group)
+  }
+  const sceneGraph = scene ? await coordinateGraph(scene, groups, store, context.signal) : undefined
   const summaries: ScientificDocument['datasets'][number][] = []
   for (const entry of collected) {
     const resolvedMetadata =
       store.identityKind === 'archive'
         ? undefined
         : await store.resolve(entry.parsed.metadataRelative, context.signal)
+    const group = entry.parsed.coordinates?.group
+    const graph = group ? await coordinateGraph(group, groups, store, context.signal) : undefined
     const dataset = new OmeZarrDataset(
       store,
       entry.parsed,
@@ -2234,12 +2303,18 @@ export const openOmeZarr = async (
       store.identityKind === 'archive'
         ? context.primary.id
         : (resolvedMetadata?.id ?? entry.parsed.metadataPath),
+      graph?.metadata,
     )
     const identity = await createScientificDatasetIdentity({
       reader: descriptor,
       datasetId: entry.id,
       resources: await store.identityResources(
-        datasetIdentityPaths(entry.parsed, store.format),
+        [
+          ...datasetIdentityPaths(entry.parsed, store.format),
+          ...Array.from(graph?.parameters ?? [], (path) =>
+            zarrMetadataKey(path, store.format, 'array'),
+          ),
+        ],
         context.signal,
       ),
     })
@@ -2265,6 +2340,7 @@ export const openOmeZarr = async (
     omeNgffVersion: version,
     zarrFormat: format,
     store: storeKind,
+    ...(sceneGraph ? { scene: sceneGraph.metadata } : {}),
     ...(rootLayout === undefined ? {} : { bioformats2rawLayout: rootLayout }),
     ...(seriesCount === 0 ? {} : { seriesCount }),
     ...(parsedPlate === undefined ? {} : { plate: parsedPlate.metadata }),

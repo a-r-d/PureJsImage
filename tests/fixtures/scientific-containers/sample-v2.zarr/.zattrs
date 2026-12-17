@@ -1,0 +1,9 @@
+{
+  "_ARRAY_DIMENSIONS": [
+    "t",
+    "row",
+    "column"
+  ],
+  "units": "adu",
+  "long_name": "Sample counts"
+}

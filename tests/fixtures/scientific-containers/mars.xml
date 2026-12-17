@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Product_Observational xmlns="http://pds.nasa.gov/pds4/pds/v1">
+  <Identification_Area>
+    <logical_identifier>urn:example:pds:synthetic:data:mars</logical_identifier>
+    <version_id>1.0</version_id>
+    <title>Synthetic two-band Mars image</title>
+  </Identification_Area>
+  <Observation_Area>
+    <Primary_Result_Summary>
+      <processing_level>Calibrated</processing_level>
+    </Primary_Result_Summary>
+    <Observing_System>
+      <Observing_System_Component>
+        <name>Example camera</name>
+        <type>Instrument</type>
+      </Observing_System_Component>
+    </Observing_System>
+    <Target_Identification><name>Mars</name></Target_Identification>
+  </Observation_Area>
+  <File_Area_Observational>
+    <File><file_name>mars.img</file_name></File>
+    <Header>
+      <offset unit="byte">0</offset>
+      <object_length unit="byte">16</object_length>
+      <parsing_standard_id>UTF-8 Text</parsing_standard_id>
+    </Header>
+    <Array_3D_Image>
+      <local_identifier>image</local_identifier>
+      <offset unit="byte">16</offset>
+      <axes>3</axes>
+      <axis_index_order>Last Index Fastest</axis_index_order>
+      <Element_Array>
+        <data_type>SignedMSB2</data_type>
+        <unit>K</unit>
+        <scaling_factor>0.5</scaling_factor>
+        <value_offset>-10</value_offset>
+      </Element_Array>
+      <Axis_Array>
+        <axis_name>Band</axis_name>
+        <elements>2</elements>
+        <sequence_number>1</sequence_number>
+      </Axis_Array>
+      <Axis_Array>
+        <axis_name>Line</axis_name>
+        <elements>3</elements>
+        <sequence_number>2</sequence_number>
+      </Axis_Array>
+      <Axis_Array>
+        <axis_name>Sample</axis_name>
+        <elements>4</elements>
+        <sequence_number>3</sequence_number>
+      </Axis_Array>
+      <Special_Constants>
+        <missing_constant>-32768</missing_constant>
+        <invalid_constant>-32767</invalid_constant>
+      </Special_Constants>
+    </Array_3D_Image>
+  </File_Area_Observational>
+</Product_Observational>

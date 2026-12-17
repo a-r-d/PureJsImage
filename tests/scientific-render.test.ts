@@ -17,6 +17,7 @@ import type {
   RasterPlaneRequest,
 } from '../src/scientific/legacy-dataset.ts'
 import { measureScientificPlane, renderScientificPlane } from '../src/scientific/render.ts'
+import { reduceSpectralRange } from '../src/scientific/index.ts'
 import {
   bandRatio,
   integrateSpectralRange,
@@ -270,6 +271,90 @@ const spectralDataset = (): SyntheticDataset => {
 }
 
 describe('scientific display mapping', () => {
+  it('masks float32 ignore values in statistics, display and neighboring relief pixels', async () => {
+    const plane = { z: 0, c: 0, t: 0 }
+    const source = scalarDataset(3, 1, [2, 999.9, 4], 999.9)
+    const measurement = await measureScientificPlane(source, {
+      plane,
+      range: { mode: 'dataset' },
+      statistics: { mean: true, invalidSamples: true },
+    })
+    expect(measurement).toMatchObject({
+      range: { min: 2, max: 4 },
+      mean: 3,
+      finiteSamples: 2,
+      invalidSamples: 1,
+    })
+    const rendered = await renderScientificPlane(source, {
+      plane,
+      range: { mode: 'explicit', min: 0, max: 4 },
+      relief: { strength: 1 },
+    })
+    expect(await collectPixels(rendered.pixels)).toEqual([128, 128, 128, 0, 0, 0, 255, 255, 255])
+  })
+
+  it('compares a float16 ignore value exactly without masking a neighboring sample', async () => {
+    const base = new PlaneDataset([labeledAxis('x', 'space', 3), labeledAxis('y', 'space', 1)])
+    const source: ScientificDataset = {
+      descriptor: normalizeScientificDatasetDescriptor({
+        ...base.descriptor,
+        sampleType: 'float16',
+        noDataValue: 0.1,
+      }),
+      async *readPlane() {
+        yield {
+          x: 0,
+          y: 0,
+          width: 3,
+          height: 1,
+          stride: 6,
+          format: { sampleType: 'float16', channels: 1, planar: false },
+          data: Uint8Array.of(0x2e, 0x66, 0x2e, 0x67, 0x3c, 0),
+        }
+      },
+    }
+    const measured = await measureScientificPlane(source, {
+      plane: { displayAxes: ['x', 'y'], fixedIndices: [] },
+      range: { mode: 'dataset' },
+    })
+    expect(measured.finiteSamples).toBe(2)
+    expect(measured.range).toEqual({ min: 0.10003662109375, max: 1 })
+  })
+
+  it('uses spatial missing values at the selected level in histograms and rendered pixels', async () => {
+    const base = new PlaneDataset([labeledAxis('x', 'space', 4), labeledAxis('y', 'space', 1)])
+    const reference = { crs: { kind: 'unknown' }, pixelInterpretation: 'unspecified' }
+    const source: ScientificDataset = {
+      descriptor: normalizeScientificDatasetDescriptor({
+        ...base.descriptor,
+        spatialReference: { ...reference, noData: { kind: 'scalar', value: 1 } },
+        levels: [
+          {
+            level: 0,
+            axisLengths: base.descriptor.axes.map(({ id, length }) => ({ axisId: id, length })),
+            spatialReference: { ...reference, noData: { kind: 'components', values: ['4'] } },
+          },
+        ],
+      }),
+      readPlane: (request) => base.readPlane(request),
+    }
+    const plane = { displayAxes: ['x', 'y'], fixedIndices: [] } as const
+    const measured = await measureScientificPlane(source, {
+      plane,
+      range: { mode: 'percentile', low: 0, high: 100 },
+      statistics: { histogram: { bins: 2 } },
+    })
+    expect(measured.range).toEqual({ min: 1, max: 3 })
+    expect(measured.histogram?.counts).toEqual(Float64Array.of(1, 2))
+    const rendered = await renderScientificPlane(source, {
+      plane,
+      range: { mode: 'explicit', min: 0, max: 3 },
+    })
+    expect(await collectPixels(rendered.pixels)).toEqual([
+      85, 85, 85, 170, 170, 170, 255, 255, 255, 0, 0, 0,
+    ])
+  })
+
   it('includes in-range samples that round up to the upper histogram edge', async () => {
     const result = await measureScientificPlane(scalarDataset(4, 1, [-100000, -1e-13, -10, 0]), {
       plane: { z: 0, c: 0, t: 0 },
@@ -516,6 +601,96 @@ describe('scientific display mapping', () => {
 })
 
 describe('hyperspectral helpers', () => {
+  it('sums and averages calibrated channels without weighting them by their spacing', async () => {
+    const source = new SpectralDataset()
+    const range = { spectralAxis: 'energy', from: 541, to: 650 }
+    const sum = reduceSpectralRange(source, { ...range, reduction: 'sum' })
+    const mean = reduceSpectralRange(source, { ...range, reduction: 'mean' })
+    const area = integrateSpectralRange(source, range)
+    expect(sum.sourceIndices).toEqual([1, 2])
+    expect(sum.descriptor.axes.map(({ id }) => id)).toEqual(['x', 'y'])
+    expect(sum.descriptor.metadata?.derived).toMatchObject({
+      ...range,
+      reduction: 'sum',
+      coordinateUnit: 'nm',
+      sourceIndices: [1, 2],
+    })
+    for (const [map, expected] of [
+      [sum, 24],
+      [mean, 12],
+      [area, 1200],
+    ] as const) {
+      const values: number[] = []
+      for await (const block of map.readPlane({
+        displayAxes: ['x', 'y'],
+        fixedIndices: [],
+        x: 1,
+        width: 1,
+      })) {
+        expect(block.x).toBe(1)
+        values.push(new DataView(block.data.buffer, block.data.byteOffset).getFloat64(0))
+      }
+      expect(values).toEqual([expected])
+    }
+    expect(() => reduceSpectralRange(source, { ...range, to: 549, reduction: 'sum' })).toThrow(
+      /no channel/,
+    )
+    expect(() => reduceSpectralRange(source, { ...range, to: 0, reduction: 'sum' })).toThrow(/from/)
+  })
+
+  it('keeps descending channel order, physical units, missing samples and cancellation', async () => {
+    const template = new SpectralDataset()
+    const reads: number[] = []
+    const source: ScientificDataset = {
+      descriptor: normalizeScientificDatasetDescriptor({
+        ...template.descriptor,
+        noDataValue: 8,
+        spatialReference: {
+          crs: { kind: 'projected', authority: 'EPSG', code: 32610 },
+          pixelInterpretation: 'pixel-is-point',
+          pixelToModel: [2, 0, 100, 0, -2, 300],
+          noData: { kind: 'scalar', value: 8 },
+        },
+        components: [{ id: 'signal', kind: 'scalar', unit: 'counts' }],
+        axes: template.descriptor.axes.map((axis) =>
+          axis.id === 'energy'
+            ? { ...axis, coordinates: { type: 'linear', origin: 10, step: -2 } }
+            : axis,
+        ),
+      }),
+      readPlane(request) {
+        reads.push(request.fixedIndices[0]?.index ?? -1)
+        return template.readPlane(request)
+      },
+    }
+    const map = reduceSpectralRange(source, {
+      spectralAxis: 'energy',
+      from: 8,
+      to: 10,
+      reduction: 'sum',
+    })
+    expect(reads).toEqual([])
+    expect(map.descriptor.components[0]?.unit).toEqual('counts')
+    expect(map.descriptor.spatialReference).toMatchObject({
+      pixelToModel: [2, 0, 100, 0, -2, 300],
+      noData: { kind: 'scalar', value: 'NaN' },
+    })
+    const plane = { displayAxes: ['x', 'y'], fixedIndices: [] } as const
+    for await (const block of map.readPlane(plane)) {
+      const view = new DataView(block.data.buffer, block.data.byteOffset)
+      expect(view.getFloat64(0)).toBe(6)
+      expect(view.getFloat64(8)).toBeNaN()
+    }
+    expect(reads).toEqual([0, 1])
+    await expect(
+      map
+        .readPlane({ ...plane, signal: AbortSignal.abort() })
+        [Symbol.asyncIterator]()
+        .next(),
+    ).rejects.toThrow()
+    expect(reads).toEqual([0, 1])
+  })
+
   it('selects, renders, integrates, and ratios an explicit labeled spectral axis', async () => {
     const source = new SpectralDataset()
     expect(nearestSpectralChannel(source, 535, 'energy')).toEqual({

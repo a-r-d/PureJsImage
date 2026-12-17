@@ -4,6 +4,12 @@ import { geoTiffReader } from '../src/geo/readers/geotiff.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import type { PixelBlock } from '../src/pixel.ts'
 import type { RasterBlock } from '../src/raster.ts'
+import { resolveScientificAxisAtResolutionLevel } from '../src/scientific/dataset.ts'
+import {
+  toScientificDataset,
+  toMultidimensionalRasterDataset,
+} from '../src/scientific/dataset-adapters.ts'
+import { openOmeTiff } from '../src/scientific/ome-tiff.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { omeTiffReader } from '../src/scientific/readers/ome-tiff.ts'
 import {
@@ -1889,5 +1895,276 @@ describe('ordinary TIFF scientific reader', () => {
     }
     await expect(cancelled()).rejects.toMatchObject({ name: 'AbortError' })
     expect(source.ends).toBe(source.starts)
+  })
+})
+
+describe('microscopy stacks', () => {
+  const page = (value: number, description = '', samples = 1) =>
+    tiffFixture({
+      width: 1,
+      height: 1,
+      bitsPerSample: Array<number>(samples).fill(8),
+      sampleFormats: Array<number>(samples).fill(1),
+      photometric: samples === 3 ? 2 : 1,
+      segments: [Uint8Array.from({ length: samples }, (_, i) => value + i)],
+      extraEntries: description ? [asciiEntry(270, description)] : [],
+    })
+  const ome = (mappings: string, samples = 1, uuid = 'a') =>
+    `<OME UUID="${uuid}"><Image ID="Image:0"><Pixels DimensionOrder="XYCZT" Type="uint8" SizeX="1" SizeY="1" SizeZ="2" SizeC="${samples}" SizeT="1"><Channel SamplesPerPixel="${samples}"/>${mappings}</Pixels></Image></OME>`
+  const registry = new ScientificReaderRegistry([tiffReader, omeTiffReader])
+  const primary = (input: Uint8Array) => ({
+    id: 'a',
+    name: 'dir/a.tif',
+    source: new MemorySource(input),
+  })
+  const fixed = [
+    { axisId: 'channel', index: 0 },
+    { axisId: 'z', index: 1 },
+    { axisId: 'time', index: 0 },
+  ]
+  it.each([1, 3])('maps implicit TiffData across Z with %i samples', async (samples) => {
+    const bytes = linkTiffPages([
+      page(1, ome('<TiffData/>', samples), samples),
+      page(101, '', samples),
+    ])
+    const doc = await registry.open({ primary: primary(bytes) })
+    const dataset = await doc.openDataset('image-0')
+    expect(dataset.descriptor.components).toHaveLength(samples)
+    expect((await collect(dataset, fixed))[0]?.data).toEqual(
+      Uint8Array.of(101, 102, 103).slice(0, samples),
+    )
+  })
+  it('defaults PlaneCount to one for an explicit IFD', async () => {
+    const bytes = linkTiffPages([page(1, ome('<TiffData IFD="0"/>')), page(101)])
+    await expect(registry.open({ primary: primary(bytes) })).rejects.toThrow(/cover every plane/)
+  })
+  it('rejects one IFD reused for different Z coordinates within an OME image', async () => {
+    const xml = ome('<TiffData IFD="0"/><TiffData IFD="0" FirstZ="1"/>')
+    const bytes = linkTiffPages([page(1, xml), page(101)])
+    await expect(registry.open({ primary: primary(bytes) })).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
+  })
+  it.each(['<MetadataOnly/>', '<BinData>AA==</BinData>'])(
+    'does not assign unrelated IFDs to OME pixels marked %s',
+    async (storage) => {
+      const bytes = linkTiffPages([page(1, ome(storage)), page(101)])
+      await expect(registry.open({ primary: primary(bytes) })).rejects.toMatchObject({
+        code: 'UNSUPPORTED_OPERATION',
+      })
+    },
+  )
+  const pyramid = (components: number) => {
+    const xml = `<OME><Image><Pixels DimensionOrder="XYCZT" Type="uint8"
+      SizeX="4" SizeY="2" SizeZ="1" SizeC="1" SizeT="1"
+      PhysicalSizeX="0.25" PhysicalSizeY="100" PhysicalSizeYUnit="nm">
+      <Channel SamplesPerPixel="1"/><TiffData/>
+    </Pixels></Image></OME>`
+    return geoTiffFixture({
+      width: 4,
+      height: 2,
+      pixels: new Uint8Array(8),
+      extraEntries: [geoAsciiEntry(270, xml)],
+      overview: { width: 2, height: 1, components, pixels: new Uint8Array(2 * components) },
+    })
+  }
+  it('retains the OME field of view and physical size units at reduced resolution', async () => {
+    const doc = await registry.open({ primary: primary(pyramid(1)) })
+    const { descriptor } = await doc.openDataset('image-0')
+    expect(resolveScientificAxisAtResolutionLevel(descriptor, 'x', 0)).toMatchObject({
+      unit: 'µm',
+      coordinates: { step: 0.25 },
+    })
+    expect(resolveScientificAxisAtResolutionLevel(descriptor, 'x', 1)).toMatchObject({
+      unit: 'µm',
+      coordinates: { step: 0.5 },
+    })
+    expect(resolveScientificAxisAtResolutionLevel(descriptor, 'y', 1)).toMatchObject({
+      unit: 'nm',
+      coordinates: { step: 200 },
+    })
+  })
+  it('excludes SubIFDs with different sample counts from OME planes', async () => {
+    const input = pyramid(3)
+    const doc = await registry.open({ primary: primary(input) })
+    expect(doc.datasets[0]?.descriptor.levels).toHaveLength(1)
+    const legacy = await openOmeTiff(await openTiffDocument(new MemorySource(input)))
+    const blocks = legacy.readPlane({ z: 0, t: 0, resolutionLevel: 1 })
+    await expect(blocks[Symbol.asyncIterator]().next()).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
+  })
+  const timeSeries = async (attributes: string, planes = '', depth = 1) => {
+    const xml = `<OME><Image><Pixels DimensionOrder="XYZCT" Type="uint8"
+      SizeX="1" SizeY="1" SizeZ="${depth}" SizeC="1" SizeT="3" ${attributes}>
+      <Channel SamplesPerPixel="1"/><TiffData/>${planes}
+    </Pixels></Image></OME>`
+    const input = linkTiffPages(
+      Array.from({ length: 3 * depth }, (_, i) => page(i, i === 0 ? xml : '')),
+    )
+    const doc = await registry.open({ primary: primary(input) })
+    const dataset = await doc.openDataset('image-0')
+    const time = dataset.descriptor.axes.find((axis) => axis.id === 'time')
+    expect(doc.datasets[0]?.descriptor.axes.find((axis) => axis.id === 'time')).toEqual(time)
+    return { dataset, time, input }
+  }
+  const timestamp = (t: number, value: number, unit = '', z = 0) =>
+    `<Plane TheZ="${z}" TheC="0" TheT="${t}" DeltaT="${value}" ${unit ? `DeltaTUnit="${unit}"` : ''}/>`
+
+  it('calibrates OME frame intervals without changing the selected frame', async () => {
+    const { dataset, time } = await timeSeries('TimeIncrement="2.5e1" TimeIncrementUnit="ms"')
+    expect(time).toMatchObject({
+      length: 3,
+      kind: 'time',
+      unit: 'ms',
+      coordinates: { type: 'linear', origin: 0, step: 25 },
+      calibration: {
+        kind: 'embedded',
+        resourceId: 'a',
+        locator: 'ome:Image/0/Pixels@TimeIncrement',
+      },
+    })
+    expect(
+      (
+        await collect(dataset, [
+          { axisId: 'channel', index: 0 },
+          { axisId: 'z', index: 0 },
+          { axisId: 'time', index: 2 },
+        ])
+      )[0]?.data[0],
+    ).toBe(2)
+  })
+  it('retains calibrated frame times through both fixed-axis conversions', async () => {
+    const { input, dataset, time } = await timeSeries('TimeIncrement="2"')
+    const legacy = await openOmeTiff(await openTiffDocument(new MemorySource(input)))
+    expect(toScientificDataset(legacy).descriptor.axes.find((a) => a.id === 'time')).toMatchObject({
+      unit: 's',
+      coordinates: { type: 'linear', origin: 0, step: 2 },
+    })
+    const roundTrip = toScientificDataset(toMultidimensionalRasterDataset(dataset))
+    expect(roundTrip.descriptor.axes.find((a) => a.id === 'time')).toMatchObject({
+      unit: time?.unit,
+      coordinates: time?.coordinates,
+    })
+    // A labeled dataset without a fixed-axis source carries its own calibration evidence.
+    const adapted = toMultidimensionalRasterDataset({
+      descriptor: dataset.descriptor,
+      readPlane: (request) => dataset.readPlane(request),
+    })
+    expect(adapted.timeAxis).toEqual(time)
+  })
+  it('orders irregular OME timestamps by TheT and prefers them over a nominal interval', async () => {
+    const { time } = await timeSeries(
+      'TimeIncrement="1"',
+      timestamp(2, 540, 'ms') +
+        timestamp(0, 75, 'ms') +
+        timestamp(1, 250, 'ms') +
+        timestamp(1, 250, 'ms', 1),
+      2,
+    )
+    expect(time).toMatchObject({
+      unit: 'ms',
+      coordinates: { type: 'lookup', values: [75, 250, 540] },
+      calibration: {
+        kind: 'embedded',
+        resourceId: 'a',
+        locator: 'ome:Image/0/Pixels/Plane@DeltaT',
+      },
+    })
+  })
+  it('normalizes mixed OME DeltaT units to seconds', async () => {
+    const { time } = await timeSeries(
+      '',
+      timestamp(0, 0.009) + timestamp(0, 9, 'ms', 1) + timestamp(1, 2) + timestamp(2, 1, 'min'),
+      2,
+    )
+    expect(time).toMatchObject({
+      unit: 's',
+      coordinates: { type: 'lookup', values: [0.009, 2, 60] },
+    })
+  })
+  it.each([
+    timestamp(0, 2) + timestamp(2, 8),
+    timestamp(0, 2) + timestamp(1, 5) + timestamp(1, 6, 's', 1) + timestamp(2, 8),
+  ])('avoids guessing missing or conflicting OME timestamps', async (planes) => {
+    const { time } = await timeSeries('', planes, 2)
+    expect(time?.coordinates).toEqual({ type: 'index' })
+    expect(time?.unit).toBeUndefined()
+    expect(time?.calibration).toBeUndefined()
+    const fallback = await timeSeries('TimeIncrement="1.5"', planes, 2)
+    expect(fallback.time).toMatchObject({
+      unit: 's',
+      coordinates: { type: 'linear', origin: 0, step: 1.5 },
+    })
+  })
+  it('does not label a zero increment as a time scale', async () => {
+    expect((await timeSeries('TimeIncrement="0"')).time?.coordinates).toEqual({ type: 'index' })
+  })
+  it.each([
+    ['TimeIncrement="NaN"', ''],
+    ['TimeIncrement="-1"', ''],
+    ['', '<Plane TheC="0" TheZ="0" DeltaT="1"/>'],
+    ['', timestamp(3, 0)],
+    ['', timestamp(0, Infinity)],
+  ])('rejects invalid OME timing metadata', async (attributes, planes) => {
+    await expect(timeSeries(attributes, planes)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+  it('rejects unsupported OME time units', async () => {
+    await expect(timeSeries('TimeIncrement="1" TimeIncrementUnit="pixels"')).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
+  })
+  it('resolves and verifies file UUIDs before mapping identical IFD numbers', async () => {
+    const mappings =
+      '<TiffData IFD="0"><UUID FileName="a.tif">a</UUID></TiffData><TiffData IFD="0" FirstZ="1"><UUID FileName="b.tif">b</UUID></TiffData>'
+    const context = { primary: primary(page(1, ome(mappings))) }
+    const conflict = mappings.replace('>b</UUID>', '>a</UUID>')
+    await expect(registry.open({ primary: primary(page(1, ome(conflict))) })).rejects.toThrow(
+      /Conflicting filenames/,
+    )
+    await expect(registry.open(context)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+    const companions = (uuid: string) => ({
+      async resolve(request: { readonly kind: string; readonly name?: string }) {
+        expect(request.name).toBe('dir/b.tif')
+        return { id: 'b', source: new MemorySource(page(101, ome(mappings, 1, uuid))) }
+      },
+    })
+    await expect(registry.open({ ...context, companions: companions('x') })).rejects.toThrow(
+      /UUID mismatch/,
+    )
+    const doc = await registry.open({ ...context, companions: companions('b') })
+    expect(doc.datasets[0]?.identity?.resources.map((r) => r.id)).toEqual(['a', 'b'])
+    expect((await collect(await doc.openDataset('image-0'), fixed))[0]?.data[0]).toBe(101)
+    const openRelative = (name: string) =>
+      registry.open({
+        primary: primary(page(1, ome(mappings.replace('b.tif', name)))),
+        companions: companions('b'),
+      })
+    const relative = await openRelative('./b.tif')
+    expect((await collect(await relative.openDataset('image-0'), fixed))[0]?.data[0]).toBe(101)
+    await expect(openRelative('./../b.tif')).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+  it('indexes ImageJ hyperstacks in C, Z, T order with calibrated spacing and time', async () => {
+    const description =
+      'ImageJ=1.54\nimages=12\nchannels=2\nslices=3\nframes=2\nhyperstack=true\nunit=micron\nspacing=1.25\nfinterval=3\n'
+    const input = linkTiffPages(
+      Array.from({ length: 12 }, (_, i) => page(i, i === 0 ? description : '')),
+    )
+    const dataset = await (await open(input)).openDataset('series-0')
+    expect(dataset.descriptor.axes.slice(2)).toMatchObject([
+      { id: 'channel', length: 2 },
+      { id: 'z', length: 3, coordinates: { step: 1.25 } },
+      { id: 'time', length: 2, coordinates: { step: 3 } },
+    ])
+    for (let i = 0; i < 12; i++)
+      expect(
+        (
+          await collect(dataset, [
+            { axisId: 'channel', index: i % 2 },
+            { axisId: 'z', index: Math.floor(i / 2) % 3 },
+            { axisId: 'time', index: Math.floor(i / 6) },
+          ])
+        )[0]?.data[0],
+      ).toBe(i)
   })
 })

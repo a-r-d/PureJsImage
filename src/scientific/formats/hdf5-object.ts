@@ -9,6 +9,7 @@ export interface Hdf5ObjectHeaderLimits {
   readonly maxMessages?: number
   readonly maxContinuationBlocks?: number
   readonly maxLinkNameBytes?: number
+  readonly allowExternalLinkMetadata?: boolean
   readonly maxSoftLinkBytes?: number
 }
 
@@ -41,7 +42,13 @@ export interface Hdf5SoftLink extends Hdf5LinkBase {
   readonly target: string
 }
 
-export type Hdf5Link = Hdf5HardLink | Hdf5SoftLink
+export interface Hdf5ExternalLink extends Hdf5LinkBase {
+  readonly kind: 'external'
+  readonly filename: string
+  readonly target: string
+}
+
+export type Hdf5Link = Hdf5HardLink | Hdf5SoftLink | Hdf5ExternalLink
 
 export interface Hdf5DenseLinkStorage {
   readonly kind: 'dense'
@@ -81,6 +88,7 @@ interface ResolvedLimits {
   readonly maxMessages: number
   readonly maxContinuationBlocks: number
   readonly maxLinkNameBytes: number
+  readonly allowExternalLinkMetadata: boolean
   readonly maxSoftLinkBytes: number
 }
 
@@ -88,6 +96,7 @@ export interface Hdf5LinkMessageOptions {
   readonly objectLabel: string
   readonly maxLinkNameBytes: number
   readonly maxSoftLinkBytes: number
+  readonly allowExternalLinkMetadata?: boolean
   readonly messageFlags?: number
 }
 
@@ -116,6 +125,7 @@ const defaultLimits: ResolvedLimits = Object.freeze({
   maxMessages: 4_096,
   maxContinuationBlocks: 64,
   maxLinkNameBytes: 65_536,
+  allowExternalLinkMetadata: false,
   maxSoftLinkBytes: 65_536,
 })
 
@@ -150,6 +160,7 @@ const resolveLimits = (options: Readonly<Hdf5ObjectHeaderLimits>): ResolvedLimit
       'HDF5 object maxLinkNameBytes',
       options.maxLinkNameBytes ?? defaultLimits.maxLinkNameBytes,
     ),
+    allowExternalLinkMetadata: options.allowExternalLinkMetadata === true,
     maxSoftLinkBytes: positiveSafeInteger(
       'HDF5 object maxSoftLinkBytes',
       options.maxSoftLinkBytes ?? defaultLimits.maxSoftLinkBytes,
@@ -398,9 +409,26 @@ export const parseHdf5LinkMessage = (
     position += targetBytes
     link = Object.freeze({ kind: 'soft', name, characterSet, creationOrder, target })
   } else if (linkType === 64) {
-    throw unsupportedOperation(
-      `${objectLabel} external link ${JSON.stringify(name)} is unsupported`,
-    )
+    const label = `${objectLabel} external link ${JSON.stringify(name)}`
+    if (options.allowExternalLinkMetadata !== true) {
+      throw unsupportedOperation(`${label} is unsupported`)
+    }
+    requireBytes(data, position, 2, label)
+    const length = littleEndianUint16(data, position)
+    position += 2
+    if (length > options.maxSoftLinkBytes) throw limitExceeded(`${label} exceeds the link limit`)
+    requireBytes(data, position, length, label)
+    // Version and flags, followed by two NUL-terminated strings.
+    const value = data.subarray(position, position + length)
+    position += length
+    const separator = value.indexOf(0, 1)
+    if (separator <= 1 || separator >= length - 2 || value[length - 1] !== 0) {
+      throw invalidInput(`${label} has an invalid filename or target`)
+    }
+    if (value[0] !== 0) throw unsupportedOperation(`${label} has unknown version or flags`)
+    const filename = decodeString(value.subarray(1, separator), 'utf-8', label)
+    const target = decodeString(value.subarray(separator + 1, -1), 'utf-8', label)
+    link = Object.freeze({ kind: 'external', name, characterSet, creationOrder, filename, target })
   } else if (linkType >= 65) {
     throw unsupportedOperation(
       `${objectLabel} user-defined link type ${linkType} for ${JSON.stringify(name)} is unsupported`,
@@ -420,6 +448,7 @@ const parseLink = (state: ParseState, messageFlags: number, data: Uint8Array): v
   const link = parseHdf5LinkMessage(state.file, data, {
     objectLabel: state.objectLabel,
     maxLinkNameBytes: state.limits.maxLinkNameBytes,
+    allowExternalLinkMetadata: state.limits.allowExternalLinkMetadata,
     maxSoftLinkBytes: state.limits.maxSoftLinkBytes,
     messageFlags,
   })

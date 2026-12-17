@@ -9,7 +9,7 @@ import type {
   ScientificReader,
   ScientificReaderDescriptor,
 } from '../reader.ts'
-import { createContiguousArrayDataset, type ContiguousArrayLimits } from './interchange-shared.ts'
+import { type ContiguousArrayLimits, createContiguousArrayDataset } from './interchange-shared.ts'
 import { resourceHasHint, singleDatasetDocument } from './shared.ts'
 
 export interface EmsaReaderLimits extends ContiguousArrayLimits {
@@ -197,6 +197,7 @@ export const createEmsaReader = (options: Readonly<EmsaReaderOptions> = {}): Sci
   const limits = resolveLimits(options.limits)
   return Object.freeze({
     descriptor: emsaReaderDescriptor,
+    matchesHeader: (prefix: Uint8Array) => !prefix.includes(0),
     async probe(context: Readonly<ScientificOpenContext>) {
       const bytes = await context.primary.source.read(
         0,

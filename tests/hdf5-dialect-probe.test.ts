@@ -5,6 +5,7 @@ import { createGeneratedHdf5Fixture } from '../benchmark/hdf5/generated-fixture.
 import { createGeneratedNcemEmdFixture } from '../benchmark/ncem-emd/generated-fixture.ts'
 import { createGeneratedVeloxEmdFixture } from '../benchmark/velox-emd/generated-fixture.ts'
 import { probeHdf5Signature } from '../src/scientific/formats/hdf5.ts'
+import { scientificBrowserReaderCatalog } from '../src/scientific/browser.ts'
 import {
   type ScientificOpenContext,
   type ScientificReader,
@@ -147,22 +148,28 @@ describe('HDF5 dialect probe budget', () => {
     })
   })
 
-  it('runs the actual all-reader registry against a late X3P match within defaults', async () => {
-    expect(allReaders).toHaveLength(36)
+  it('checks an oversized registry against a late X3P match within default limits', async () => {
+    expect(allReaders).toHaveLength(scientificBrowserReaderCatalog.length)
+    const readers = [...allReaders]
+    for (let i = readers.length; i < 200; i++) {
+      readers.push({
+        ...reader(`test/prefix-${i}`, 1),
+        matchesHeader: (prefix) => prefix[0] === 0,
+      })
+    }
     const bytes = Uint8Array.from(
       readFileSync('tests/fixtures/scientific-surface/iso5436-sample1.x3p'),
     )
-    const detection = await new ScientificReaderRegistry(allReaders).detect({
+    const detection = await new ScientificReaderRegistry(readers).detect({
       primary: {
         id: 'surface',
         name: 'iso5436-sample1.x3p',
         source: new MemorySource(bytes),
       },
     })
-    expect(detection).toMatchObject({
-      reader: { id: 'purejsimage/x3p' },
-      // Astronomy Zarr requires explicit selection and does not read during probing.
-      stats: { readers: 36, reads: 35 },
-    })
+    expect(detection.reader.id).toBe('purejsimage/x3p')
+    expect(detection.stats.readers).toBeLessThanOrEqual(64)
+    expect(detection.stats.reads).toBeLessThanOrEqual(64)
+    expect(detection.stats.bytes).toBeLessThan(32_768)
   })
 })

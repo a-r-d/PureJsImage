@@ -86,14 +86,15 @@ const parseShape = (header: string): readonly number[] => {
 const parseDtype = (
   descriptor: string,
 ): { readonly sampleType: RasterSampleType; readonly littleEndian: boolean } => {
-  const match = descriptor.match(/^([<>=|])([?uif])(1|2|4|8)$/u)
+  const match = descriptor.match(/^([<>=|])([?buif])(1|2|4|8)$/u)
   if (match === null) {
     throw unsupportedOperation(`NPY dtype ${descriptor} is unsupported`)
   }
   const order = match[1]
   const kind = match[2]
   const bytes = Number(match[3])
-  if (kind === '?' && bytes === 1) return { sampleType: 'uint8', littleEndian: false }
+  if ((kind === '?' || kind === 'b') && bytes === 1)
+    return { sampleType: 'uint8', littleEndian: false }
   const key = `${kind}${bytes}`
   const sampleType: RasterSampleType =
     key === 'u1'
@@ -110,15 +111,17 @@ const parseDtype = (
                 ? 'int16'
                 : key === 'i4'
                   ? 'int32'
-                  : key === 'f2'
-                    ? 'float16'
-                    : key === 'f4'
-                      ? 'float32'
-                      : key === 'f8'
-                        ? 'float64'
-                        : (() => {
-                            throw unsupportedOperation(`NPY dtype ${descriptor} is unsupported`)
-                          })()
+                  : key === 'i8'
+                    ? 'int64'
+                    : key === 'f2'
+                      ? 'float16'
+                      : key === 'f4'
+                        ? 'float32'
+                        : key === 'f8'
+                          ? 'float64'
+                          : (() => {
+                              throw unsupportedOperation(`NPY dtype ${descriptor} is unsupported`)
+                            })()
   if (rasterSampleBytes(sampleType) > 1 && order === '|') {
     throw invalidInput(`NPY dtype ${descriptor} has no byte order for a multi-byte sample`)
   }
@@ -235,6 +238,7 @@ export const createNpyReader = (options: Readonly<NpyReaderOptions> = {}): Scien
   const limits = resolveLimits(options.limits)
   return Object.freeze({
     descriptor: npyReaderDescriptor,
+    matchesHeader: (bytes: Uint8Array) => magic.every((byte, index) => bytes[index] === byte),
     async probe(context: Readonly<ScientificOpenContext>) {
       const bytes = await context.primary.source.read(
         0,

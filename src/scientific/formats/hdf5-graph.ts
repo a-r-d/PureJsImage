@@ -1,6 +1,6 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted, waitForPromise } from '../../abort.ts'
-import { invalidInput, limitExceeded } from '../../errors.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { readHdf5DenseGroup, type Hdf5DenseGroupLimits } from './hdf5-dense-group.ts'
 import { readHdf5LegacyGroup, type Hdf5LegacyGroupLimits } from './hdf5-legacy-group.ts'
 import {
@@ -193,6 +193,9 @@ class Hdf5ObjectGraphImplementation implements Hdf5ObjectGraph {
         continue
       }
 
+      if (link.kind === 'external') {
+        throw unsupportedOperation(`HDF5 cannot follow external link ${JSON.stringify(name)}`)
+      }
       softLinkTraversals += 1
       if (softLinkTraversals > this.#limits.maxSoftLinkTraversals) {
         throw limitExceeded(

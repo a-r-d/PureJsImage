@@ -14,6 +14,8 @@ import {
 } from '../hdf5/generated-object-fixture.ts'
 
 export interface GeneratedVeloxSpectrumFixtureOptions {
+  readonly denseSeries?: 1 | 2
+  readonly denseMetadataColumns?: 1 | 2
   readonly streamEncoding?: string
   readonly energyBins?: number
   readonly frameOffsets?: readonly bigint[]
@@ -26,6 +28,7 @@ export interface GeneratedVeloxSpectrumFixture {
   readonly bytes: Uint8Array<ArrayBuffer>
   readonly denseId: string
   readonly streamId: string
+  readonly denseDataAddress: number
   readonly eventDataAddress: number
 }
 
@@ -139,7 +142,13 @@ export const createGeneratedVeloxSpectrumFixture = (
   const fixture = createGeneratedHdf5Fixture({ version: 2, fileBytes: 32_768 })
   if (fixture.rootObjectOffset === undefined) throw new Error('Generated Velox root is unavailable')
   const version = new TextEncoder().encode('{"format":"Velox","version":"11"}')
-  const denseRaw = integerBytes([1, 2, 3, 4, 5, 6, 7, 8], 4)
+  const denseSeries = options.denseSeries ?? 1
+  const denseRaw = integerBytes(
+    denseSeries === 1
+      ? [1, 2, 3, 4, 5, 6, 7, 8]
+      : [1, 101, 2, 102, 3, 103, 4, 104, 5, 105, 6, 106, 7, 107, 8, 108],
+    4,
+  )
   const streamRaw = integerBytes(
     options.streamEvents ?? [
       1, 1, 3, 65_535, 65_535, 2, 65_535, 7, 7, 65_535, 0, 65_535, 3, 65_535, 65_535, 7, 65_535,
@@ -147,6 +156,11 @@ export const createGeneratedVeloxSpectrumFixture = (
     2,
   )
   const metadata = jsonBytes(options.scanRight ?? '0.5', options.prettyMetadata ?? true)
+  const denseColumns = options.denseMetadataColumns ?? 1
+  const denseMetadata = denseColumns === 1 ? metadata : new Uint8Array(2048)
+  if (denseColumns === 2) {
+    for (let i = 0; i < metadata.length; i++) denseMetadata.fill(metadata[i] ?? 0, i * 2, i * 2 + 2)
+  }
   const settings = new TextEncoder().encode(
     JSON.stringify({
       encoding: options.streamEncoding ?? 'uint16',
@@ -201,7 +215,7 @@ export const createGeneratedVeloxSpectrumFixture = (
   )
   fixture.bytes.set(
     dataset(
-      [8n, 1n],
+      [8n, BigInt(denseSeries)],
       createGeneratedIntegerDatatypeMessage({ byteLength: 4 }),
       contiguous(denseRawAddress, denseRaw.byteLength),
     ),
@@ -209,9 +223,9 @@ export const createGeneratedVeloxSpectrumFixture = (
   )
   fixture.bytes.set(
     dataset(
-      [1_024n, 1n],
+      [1_024n, BigInt(denseColumns)],
       createGeneratedIntegerDatatypeMessage({ byteLength: 1 }),
-      contiguous(denseMetadataRawAddress, metadata.byteLength),
+      contiguous(denseMetadataRawAddress, denseMetadata.byteLength),
     ),
     Number(denseMetadataAddress),
   )
@@ -252,7 +266,7 @@ export const createGeneratedVeloxSpectrumFixture = (
   )
   fixture.bytes.set(globalHeap(settings), Number(globalHeapAddress))
   fixture.bytes.set(denseRaw, denseRawAddress)
-  fixture.bytes.set(metadata, denseMetadataRawAddress)
+  fixture.bytes.set(denseMetadata, denseMetadataRawAddress)
   fixture.bytes.set(streamRaw, streamRawAddress)
   fixture.bytes.set(metadata, streamMetadataRawAddress)
   fixture.bytes.set(frameRaw, frameTableRawAddress)
@@ -260,6 +274,7 @@ export const createGeneratedVeloxSpectrumFixture = (
     bytes: fixture.bytes,
     denseId,
     streamId,
+    denseDataAddress: denseRawAddress,
     eventDataAddress: streamRawAddress,
   })
 }

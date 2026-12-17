@@ -150,7 +150,23 @@
         "TIFF",
         "OME-TIFF",
         "OME-Zarr",
-        "Aperio SVS"
+        "Aperio SVS",
+        "Imaris IMS",
+        "Leica LIF",
+        "Nikon ND2",
+        "Zeiss CZI",
+        "Hamamatsu NDPI",
+        "BigDataViewer HDF5",
+        "Zeiss LSM",
+        "Leica SCN",
+        "FLIR radiometric JPEG",
+        "ScanImage TIFF",
+        "Philips TIFF",
+        "Micro-Manager multipage TIFF",
+        "DeltaVision DV",
+        "Olympus OIR",
+        "Ventana BIF",
+        "MIRAX MRXS"
       ]
     },
     {
@@ -162,6 +178,13 @@
         "FEI/Thermo TIA EMI",
         "NCEM EMD 0.2",
         "FEI/Thermo Velox EMD",
+        "HyperSpy HSpy",
+        "HyperSpy ZSpy",
+        "Oxford H5OINA",
+        "Oxford EBSP",
+        "Cryo-EM EER",
+        "EMPAD XML + RAW",
+        "Bruker BCF",
         "NanoMegas ASTAR blockfile",
         "Quantum Detectors Merlin MIB"
       ]
@@ -174,18 +197,50 @@
         "Nanonis SXM",
         "Igor Binary Wave v5",
         "Digital Surf SUR/PRO",
-        "X3P surface exchange"
+        "X3P surface exchange",
+        "Nanonis 3DS",
+        "Gwyddion GWY",
+        "Bruker NanoScope raw images",
+        "Nanosurf NID",
+        "JPK image TIFF",
+        "Zygo MetroPro DAT"
       ]
     },
     {
       "label": "Medical and volume interchange",
       "anchor": "medical-volume-interchange",
-      "formats": ["MRC/CCP4", "NRRD", "MetaImage MHD/MHA", "NIfTI-1/2", "DICOM Part 10 Image"]
+      "formats": [
+        "MRC/CCP4",
+        "NRRD",
+        "MetaImage MHD/MHA",
+        "NIfTI-1/2",
+        "DICOM Part 10 Image",
+        "FreeSurfer MGH / MGZ",
+        "AFNI HEAD + BRIK",
+        "MINC2",
+        "VASP CHGCAR",
+        "XCrySDen XSF",
+        "OpenDX",
+        "VTK XML ImageData",
+        "Philips PAR + REC",
+        "SEG-Y",
+        "DSN6 / BRIX",
+        "Gaussian Cube"
+      ]
     },
     {
       "label": "Astronomy",
       "anchor": "astronomy",
-      "formats": ["FITS", "ASDF", "XISF", "Astronomy Zarr"]
+      "formats": [
+        "FITS",
+        "ASDF",
+        "XISF",
+        "Astronomy Zarr",
+        "NASA PDS4",
+        "NASA PDS3",
+        "VICAR",
+        "USGS ISIS3"
+      ]
     },
     {
       "label": "Spectroscopy and detector interchange",
@@ -195,13 +250,40 @@
         "CBF/imgCIF",
         "Lispix RPL/RAW",
         "EMSA/MAS spectrum",
+        "imzML + IBD",
+        "EIGER NXmx",
+        "ESRF EDF",
+        "ADSC SMV",
+        "Becker & Hickl SDT",
+        "Princeton Instruments SPE 3",
+        "PicoQuant PTU",
+        "ODIM_H5 radar",
+        "Andor SIF",
+        "Prophesee EVT3",
+        "GRIB2",
+        "MAR345",
+        "Bruker SFRM",
+        "NEXRAD Level II",
+        "Sentinel-1 SAFE",
+        "Renishaw WiRE WDF",
         "ANG/CTF orientation map"
       ]
     },
     {
       "label": "Raw numeric interchange",
       "anchor": "raw-numeric-interchange",
-      "formats": ["NumPy NPY"]
+      "formats": [
+        "HDF5",
+        "NumPy NPZ",
+        "NetCDF-4",
+        "NeXus NXdata",
+        "MATLAB v7.3",
+        "MATLAB Level 5",
+        "N5",
+        "Neuroglancer precomputed",
+        "Zarr",
+        "NumPy NPY"
+      ]
     }
   ],
   "geographicReaders": [

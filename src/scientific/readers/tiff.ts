@@ -1,3 +1,4 @@
+import { isTiff } from '../../codecs/tiff-signature.ts'
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { readTiffDocument, TiffEncodedCacheSource } from '../../codecs/tiff-read.ts'
@@ -96,7 +97,7 @@ interface TiffSeriesDescription {
   readonly pages: readonly TiffPageDescription[]
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly metadata: ScientificMetadataObject
-  readonly pageAxisId?: string
+  readonly pageAxes: readonly ScientificAxisDescriptor[]
 }
 
 interface ResolvedTiffCalibration {
@@ -174,15 +175,6 @@ export const tiffReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
     rangeReads: true,
   }),
 })
-
-const isTiffHeader = (bytes: Uint8Array): boolean =>
-  bytes.byteLength === 4 &&
-  ((bytes[0] === 0x49 &&
-    bytes[1] === 0x49 &&
-    ((bytes[2] === 0x2a && bytes[3] === 0) || (bytes[2] === 0x2b && bytes[3] === 0))) ||
-    (bytes[0] === 0x4d &&
-      bytes[1] === 0x4d &&
-      ((bytes[2] === 0 && bytes[3] === 0x2a) || (bytes[2] === 0 && bytes[3] === 0x2b))))
 
 const positiveInteger = (value: number | undefined, fallback: number, label: string): number => {
   const normalized = value ?? fallback
@@ -868,7 +860,7 @@ const groupPages = (
 
 const scientificLevels = (
   pages: readonly TiffPageDescription[],
-  pageAxisId: string | undefined,
+  pageAxes: readonly ScientificAxisDescriptor[],
 ): readonly ScientificResolutionLevel[] => {
   const first = pages[0]
   if (first === undefined) throw invalidInput('TIFF series has no pages')
@@ -879,9 +871,7 @@ const scientificLevels = (
         axisLengths: Object.freeze([
           Object.freeze({ axisId: 'x', length: level.width }),
           Object.freeze({ axisId: 'y', length: level.height }),
-          ...(pageAxisId === undefined
-            ? []
-            : [Object.freeze({ axisId: pageAxisId, length: pages.length })]),
+          ...pageAxes.map(({ id, length }) => Object.freeze({ axisId: id, length })),
         ]),
         ...(level.spatialReference === undefined
           ? {}
@@ -975,13 +965,66 @@ const describeSeries = (
   const first = pages[0]
   const base = first?.levels[0]
   if (first === undefined || base === undefined) throw invalidInput('TIFF series has no base image')
-  const pageAxisCalibration =
-    calibration?.pageAxis !== undefined &&
-    calibration.pageAxis.length === pages.length &&
-    pages.every(({ page }, pageIndex) => page === pageIndex)
-      ? calibration.pageAxis
-      : undefined
-  const pageAxisId = pageAxisCalibration?.axisId ?? (pages.length === 1 ? undefined : 'page')
+  const pageAxes: ScientificAxisDescriptor[] = []
+  const stack = calibration?.imageJStack
+  if (
+    stack &&
+    pages.length === stack.channels * stack.slices * stack.frames &&
+    pages.every(({ page }, i) => page === i)
+  ) {
+    // ImageJ increments channel, then depth, then time.
+    if (stack.channels > 1)
+      pageAxes.push({
+        id: 'channel',
+        name: 'Channel',
+        kind: 'channel',
+        length: stack.channels,
+        coordinates: { type: 'index' },
+      })
+    if (stack.slices > 1)
+      pageAxes.push(
+        calibration?.pageAxis
+          ? calibratedPageAxis(calibration.pageAxis, resourceId)
+          : {
+              id: 'z',
+              name: 'Z',
+              kind: 'space',
+              length: stack.slices,
+              coordinates: { type: 'index' },
+            },
+      )
+    if (stack.frames > 1)
+      pageAxes.push({
+        id: 'time',
+        name: 'Time',
+        kind: 'time',
+        length: stack.frames,
+        ...(stack.interval && stack.timeUnit
+          ? {
+              unit: stack.timeUnit,
+              coordinates: { type: 'linear', origin: 0, step: stack.interval },
+              calibration: { kind: 'embedded', resourceId, locator: 'ImageJ.finterval' },
+            }
+          : { coordinates: { type: 'index' } }),
+      })
+  } else if (
+    calibration?.pageAxis?.length === pages.length &&
+    pages.every(({ page }, i) => page === i)
+  ) {
+    pageAxes.push(calibratedPageAxis(calibration.pageAxis, resourceId))
+  } else if (pages.length > 1) {
+    pageAxes.push({
+      id: 'page',
+      name: 'Page',
+      kind: 'index',
+      length: pages.length,
+      coordinates: { type: 'labels', values: pages.map(({ page }) => `Page ${page}`) },
+      entries: pages.map(({ page, directory }) => ({
+        id: `ifd-${directory.index}`,
+        name: `Page ${page}`,
+      })),
+    })
+  }
   const firstCalibration = first.calibration
   const intensity = firstCalibration?.intensity
   const spatialReferenceWarnings = pages.flatMap(({ page, levels }) =>
@@ -1033,30 +1076,11 @@ const describeSeries = (
     axes: [
       scientificAxis('x', base.width, xCalibration, resourceId),
       scientificAxis('y', base.height, yCalibration, resourceId),
-      ...(pageAxisCalibration !== undefined
-        ? [calibratedPageAxis(pageAxisCalibration, resourceId)]
-        : pages.length === 1
-          ? []
-          : [
-              {
-                id: 'page',
-                name: 'Page',
-                kind: 'index' as const,
-                length: pages.length,
-                coordinates: {
-                  type: 'labels' as const,
-                  values: pages.map(({ page }) => `Page ${page}`),
-                },
-                entries: pages.map(({ page, directory }) => ({
-                  id: `ifd-${directory.index}`,
-                  name: `Page ${page}`,
-                })),
-              },
-            ]),
+      ...pageAxes,
     ],
     sampleType: base.format.sampleType,
     components: calibratedComponents(first.components, firstCalibration),
-    levels: scientificLevels(pages, pageAxisId),
+    levels: scientificLevels(pages, pageAxes),
     ...(noDataValue === undefined ? {} : { noDataValue }),
     ...(base.spatialReference === undefined ? {} : { spatialReference: base.spatialReference }),
     metadata: { 'purejsimage:tiff': metadata },
@@ -1071,7 +1095,7 @@ const describeSeries = (
     pages,
     descriptor,
     metadata,
-    ...(pageAxisId === undefined ? {} : { pageAxisId }),
+    pageAxes,
   })
 }
 
@@ -1123,23 +1147,26 @@ const validateRasterBlock = (
 class TiffScientificDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly #pages: readonly TiffPageDescription[]
-  readonly #pageAxisId: string | undefined
+  readonly #pageAxes: readonly ScientificAxisDescriptor[]
   readonly #source: ImageSource
 
   constructor(series: TiffSeriesDescription, source: ImageSource) {
     this.descriptor = series.descriptor
     this.#pages = series.pages
-    this.#pageAxisId = series.pageAxisId
+    this.#pageAxes = series.pageAxes
     this.#source = source
   }
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
     const normalized = normalizeScientificPlaneReadRequest(this.descriptor, request)
     throwIfAborted(normalized.signal)
-    const pageIndex =
-      this.#pageAxisId === undefined
-        ? 0
-        : (normalized.fixedIndices.find(({ axisId }) => axisId === this.#pageAxisId)?.index ?? 0)
+    let pageIndex = 0
+    let stride = 1
+    for (const axis of this.#pageAxes) {
+      pageIndex +=
+        stride * (normalized.fixedIndices.find(({ axisId }) => axisId === axis.id)?.index ?? 0)
+      stride *= axis.length
+    }
     const page = this.#pages[pageIndex]
     const level = page?.levels[normalized.resolutionLevel]
     if (page === undefined || level === undefined) {
@@ -1392,6 +1419,7 @@ const createDocument = async (
 export const createTiffReader = (options: Readonly<TiffReaderOptions> = {}): ScientificReader =>
   Object.freeze({
     descriptor: tiffReaderDescriptor,
+    matchesHeader: isTiff,
     async probe(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)
       if (context.primary.source.size < 4) {
@@ -1400,7 +1428,7 @@ export const createTiffReader = (options: Readonly<TiffReaderOptions> = {}): Sci
       const header = await context.primary.source.read(0, 4, {
         ...(context.signal === undefined ? {} : { signal: context.signal }),
       })
-      if (!isTiffHeader(header)) {
+      if (!isTiff(header)) {
         return Object.freeze({ confidence: 0, reason: 'TIFF signature is absent' })
       }
       const hinted = resourceHasHint(

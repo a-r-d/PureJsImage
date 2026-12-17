@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Virtual OME-Zarr in Viv</title>
+<style>
+  body { max-width: 720px; margin: 2rem auto; padding: 0 1rem; font: 16px/1.5 system-ui; background: #101724; color:#ebf5ff }
+  h1 { letter-spacing: -.04em; margin-bottom: .25rem }
+  p, output, dt { color:#c7d5e1 }
+  output { display:block; margin:1rem 0; font-variant-numeric:tabular-nums }
+  .viewport { position:relative; aspect-ratio:3 / 2; background:#020509 }
+  canvas { width:100%; height:100%; display:block }
+  .controls { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap }
+  input { color: inherit; font:inherit; flex:1; max-width:100% }
+  input::file-selector-button, button { border:none; border-radius:.4rem; padding:.5rem .8rem; background:#74e3ce; color:#0e1720; font:inherit; cursor:pointer }
+  button { background:#283950; color:inherit }
+  button:disabled { opacity:.55; cursor:default }
+  dl { display:grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; background:#1a2639; padding:.75rem; gap:.75rem; border-radius:.4rem }
+  dt { font-size:.85rem }
+  dd { margin:0; font-variant-numeric:tabular-nums; font-weight:600 }
+  @media(max-width:670px) { dl { grid-template-columns: 1fr 1fr } }
+</style>
+</head>
+<body>
+<h1>Virtual OME-Zarr in Viv</h1>
+<p>Choose a local CZI or ND2 file. Viv requests tiles from the first XY plane through a read-only store. All other indices start at zero. The file stays in this tab.</p>
+<div class="controls">
+  <input type="file" accept=".czi,.nd2" aria-label="Microscope file">
+  <button type="button" id="pan" disabled>Measure warm pan</button>
+  <button type="button" id="cancel" disabled>Cancel</button>
+</div>
+<output id="status" aria-live="polite">Choose a microscope file to begin.</output>
+<dl aria-label="Local measurements">
+  <div><dt>First view</dt><dd id="first-view">—</dd></div>
+  <div><dt>Peak tile cache</dt><dd id="peak-cache">—</dd></div>
+  <div><dt>Warm pan</dt><dd id="warm-pan">—</dd></div>
+  <div><dt>Cancelled reads</dt><dd id="cancelled">—</dd></div>
+</dl>
+<div class="viewport">
+  <canvas width="720" height="480" aria-label="Viv microscope image"></canvas>
+</div>
+<p>Drag to pan and scroll to zoom. Large images open at native resolution. The first tile near the center sets the grayscale range.</p>
+<p>First view measures elapsed time and file bytes read through the first fully loaded render, including repeated reads. Peak tile cache counts the bytes of decoded samples held by Deck. It excludes scratch buffers, the contrast probe, GPU textures and other browser memory.</p>
+<p><strong>Measure warm pan</strong> shifts the view 32 pixels and times the return to center. A cache miss means the return needed more file bytes. Cancelled reads count local read calls that rejected after cancellation.</p>
+<script type="module" src="/virtual-ome-zarr.js"></script>
+</body>
+</html>

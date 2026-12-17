@@ -148,9 +148,23 @@ export type {
   SpectralCompositeRenderOptions,
   SpectralDerivedDataset,
   SpectralRangeOptions,
+  SpectralReductionOptions,
   SpectralChannelSelection,
   SpectralCompositeRenderResult,
 } from './spectral.ts'
+export { reduceSpectralRange } from './spectral.ts'
+export { reduceVirtualDetector, type VirtualDetectorOptions } from './virtual-detector.ts'
+export { exportScientificNpy, type ScientificNpyExport } from './npy-export.ts'
+export {
+  createVirtualOmeZarrStore,
+  type VirtualOmeZarrOptions,
+  type VirtualOmeZarrStore,
+} from './virtual-ome-zarr.ts'
+export {
+  readRegionSpectrum,
+  type RegionSpectrum,
+  type RegionSpectrumOptions,
+} from './region-spectrum.ts'
 export type {
   ScientificVolumeProjectionOptions,
   ScientificVolumeSliceOptions,

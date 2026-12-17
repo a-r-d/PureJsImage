@@ -15,6 +15,7 @@ import {
 import { openHdf5ObjectGraph } from '../src/scientific/formats/hdf5-graph.ts'
 import { openHdf5FileLayer } from '../src/scientific/formats/hdf5.ts'
 import { MemorySource } from '../src/source.ts'
+import { shuffledScaleOffsetChunk } from './fixtures/hdf5-shuffle.ts'
 
 const pipeline = (filters: Hdf5FilterPipeline['filters'], version: 1 | 2 = 2): Hdf5FilterPipeline =>
   Object.freeze({ version, filters: Object.freeze(filters) })
@@ -80,6 +81,17 @@ describe('HDF5 D5 filter-pipeline metadata', () => {
     })
   })
 
+  it('reads unpadded user filter names in version 2 only', () => {
+    const name = new TextEncoder().encode('LZ4\0')
+    const entry = Uint8Array.of(4, 125, name.length, 0, 1, 0, 0, 0, ...name)
+    expect(parseHdf5FilterPipelineMessage(Uint8Array.of(2, 1, ...entry))).toMatchObject({
+      filters: [{ id: 32004, name: 'LZ4', optional: true }],
+    })
+    expect(() =>
+      parseHdf5FilterPipelineMessage(Uint8Array.of(1, 1, 0, 0, 0, 0, 0, 0, ...entry)),
+    ).toThrow('multiple of eight')
+  })
+
   it('rejects unsupported versions, truncation, reserved fields, and non-ASCII names', () => {
     expect(() => parseHdf5FilterPipelineMessage(Uint8Array.of(3, 0))).toThrowError(
       expect.objectContaining({ code: 'UNSUPPORTED_OPERATION' }),
@@ -126,6 +138,52 @@ describe('HDF5 D5 filter-pipeline metadata', () => {
 })
 
 describe('HDF5 D5 filter decoding', () => {
+  it('decodes plain LZ4 compressed and stored blocks with big-endian framing', async () => {
+    // liblz4 LZ4_compress_default on 32 bytes of 0x2a, then three raw bytes.
+    const encoded = Buffer.from(
+      '0000000000000023000000200000000b1f2a010007502a2a2a2a2a00000003010203',
+      'hex',
+    )
+    const value = pipeline([filter(32004, [32])])
+    await expect(decodeHdf5ChunkFilters(encoded, 35, 1, value, 0)).resolves.toEqual(
+      Uint8Array.of(...new Uint8Array(32).fill(42), 1, 2, 3),
+    )
+    await expect(
+      decodeHdf5ChunkFilters(encoded, 35, 1, value, 0, { maxFilterScratchBytes: 34 }),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  })
+
+  it('decodes bitshuffle with LZ4, checking partial blocks, tails and bounds', async () => {
+    // NumPy bit packing and liblz4 for nine uint16 samples. The last is stored raw.
+    const encoded = Buffer.from(
+      '00000000000000120000001000000012f00157c435f4060404040c040404040404040900',
+      'hex',
+    )
+    const raw = Uint8Array.of(5, 0, 17, 0, 255, 255, 0, 1, 13, 0, 12, 0, 11, 0, 10, 0, 9, 0)
+    const decode = (bytes: Uint8Array, params = [0, 2, 2, 0, 2], mask = 0) =>
+      decodeHdf5ChunkFilters(bytes, 18, 2, pipeline([filter(32008, params)]), mask)
+    await expect(decode(encoded)).resolves.toEqual(raw)
+    await expect(decode(raw, [], 1)).resolves.toEqual(raw)
+    await expect(decode(encoded, [0, 2, 2, 8, 3])).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
+    await expect(decode(encoded, [0, 2, 2, 16, 2])).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    await expect(decode(encoded, [0, 2, 4, 0, 2])).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    for (const length of [0, 11, 14, encoded.length - 4, encoded.length - 1])
+      await expect(decode(encoded.subarray(0, length))).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+      })
+    for (const offset of [0, 11, 12]) {
+      const malformed = Uint8Array.from(encoded)
+      malformed[offset] = 255
+      await expect(decode(malformed)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    }
+    const tooMany = Uint8Array.of(0, 0, 0, 0, 0, 8, 0, 8, 0, 0, 0, 8)
+    await expect(
+      decodeHdf5ChunkFilters(tooMany, 524296, 1, pipeline([filter(32004)]), 0),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  })
+
   it('decodes raw chunks and composed pipelines in reverse order', async () => {
     const raw = new Uint8Array(64)
     const view = new DataView(raw.buffer)
@@ -142,6 +200,15 @@ describe('HDF5 D5 filter decoding', () => {
         0,
       ),
     ).resolves.toEqual(raw)
+  })
+
+  it('preserves the partial element after shuffling a Scale-Offset chunk', async () => {
+    const { encoded, pipeline, datatype } = shuffledScaleOffsetChunk()
+    const decoded = await decodeHdf5ChunkFilters(encoded, 20, 4, pipeline, 0, { datatype })
+    const view = new DataView(decoded.buffer, decoded.byteOffset, decoded.byteLength)
+    expect(Array.from({ length: 5 }, (_, i) => view.getUint32(i * 4, true))).toEqual([
+      0, 1, 2, 3, 4,
+    ])
   })
 
   it('honors per-chunk masks while rejecting mask bits outside the pipeline', async () => {
@@ -225,4 +292,32 @@ describe('HDF5 D5 filter decoding', () => {
       new DataView(decoded.buffer, decoded.byteOffset, decoded.byteLength).getInt32(0, true),
     ).toBe(36)
   })
+})
+
+it('rejects invalid packed integer scale-offset data before returning samples', async () => {
+  const datatype = {
+    kind: 'integer',
+    version: 1,
+    byteLength: 2,
+    byteOrder: 'little-endian',
+    signed: false,
+    bitOffset: 0,
+    bitPrecision: 16,
+    lowPadding: 0,
+    highPadding: 0,
+  } as const
+  const params = [2, 0, 8, 0, 2, 0, 0, 1, ...new Uint32Array(12)]
+  const decode = (chunk: Uint8Array, values = params) =>
+    decodeHdf5ChunkFilters(chunk, 16, 2, pipeline([filter(6, values)]), 0, { datatype })
+  const chunk = new Uint8Array(26)
+  chunk.set([4, 0, 0, 0, 8, 244, 1])
+  chunk.set([2, 25, 175, 36, 0], 21)
+  await expect(decode(chunk.subarray(0, 25))).rejects.toThrow(/length/)
+  await expect(decode(chunk, params.with(2, 9))).rejects.toThrow(/disagree/)
+  await expect(decode(chunk, params.with(1, 2))).rejects.toThrow(/lossless/)
+  await expect(decode(chunk.with(0, 17))).rejects.toThrow(/precision/)
+  await expect(decode(chunk.with(0, 16))).rejects.toThrow(/length/)
+  await expect(decode(chunk.with(4, 1))).rejects.toThrow(/header/)
+  await expect(decode(chunk.with(7, 1))).rejects.toThrow(/minimum/)
+  await expect(decode(chunk.with(5, 255).with(6, 255))).rejects.toThrow(/range/)
 })

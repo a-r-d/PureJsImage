@@ -171,3 +171,94 @@ test('scientific viewer benchmark lane records cold and warm reports', async ({
     }
   }
 })
+
+test('Viv renders a CZI mosaic from a virtual OME-Zarr store', async ({ page, browserName }) => {
+  test.skip(
+    browserName !== 'chromium' || profileFromEnvironment() !== 'smoke',
+    'Run the WebGL example in the Chromium smoke lane.',
+  )
+  await page.goto('/virtual-ome-zarr')
+  await page
+    .locator('input[type=file]')
+    .setInputFiles('tests/fixtures/scientific-containers/mosaic.czi')
+  await expect(page.locator('output')).toContainText('Zeiss CZI · 5 × 2 · first tile 1 to 10')
+  const firstView = page.locator('#first-view')
+  await expect(firstView).toHaveText(/^\d+ B · \d+\.\d ms$/u)
+  const initial = await firstView.innerText()
+  const bytes = Number.parseInt(initial, 10)
+  expect(bytes).toBeGreaterThan(20)
+  await expect(page.locator('output')).toContainText(`${bytes} bytes read`)
+  // The edge tile has ten uint16 samples, regardless of Zarr chunk padding.
+  await expect(page.locator('#peak-cache')).toHaveText('20 B')
+  await page.getByRole('button', { name: 'Measure warm pan' }).click()
+  await expect(page.locator('#warm-pan')).toHaveText(/^\d+\.\d ms$/u)
+  await expect(firstView).toHaveText(initial)
+  await expect(page.locator('output')).toContainText(`${bytes} bytes read`)
+  await expect(page.locator('#cancelled')).toHaveText('0')
+  const { default: sharp } = await import('sharp')
+  await expect
+    .poll(
+      async () => {
+        const screenshot = await page.locator('canvas').screenshot()
+        const { data, info } = await sharp(screenshot)
+          .removeAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true })
+        // Sample the center of every displayed pixel, excluding the letterbox bars.
+        let previous = -1
+        for (const y of [168, 312]) {
+          for (const x of [72, 216, 360, 504, 648]) {
+            const offset = (y * info.width + x) * 3
+            const intensity = data[offset] ?? -1
+            if (
+              intensity <= previous ||
+              data[offset + 1] !== intensity ||
+              data[offset + 2] !== intensity
+            )
+              return false
+            previous = intensity
+          }
+        }
+        return previous > 245
+      },
+      { timeout: 15000 },
+    )
+    .toBe(true)
+})
+
+test('Viv counts cancelled source reads and reopens the same file', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== 'chromium' || profileFromEnvironment() !== 'smoke',
+    'Run the WebGL example in the Chromium smoke lane.',
+  )
+  await page.goto('/virtual-ome-zarr')
+  // Hold a single local read open until after cancellation, independent of disk speed.
+  await page.evaluate(() => {
+    const read = Blob.prototype.arrayBuffer
+    Blob.prototype.arrayBuffer = async function () {
+      Blob.prototype.arrayBuffer = read
+      document.documentElement.dataset.readPending = 'true'
+      await new Promise<void>((resolve) =>
+        window.addEventListener('finish-test-read', () => resolve(), { once: true }),
+      )
+      return read.call(this)
+    }
+  })
+  const input = page.locator('input[type=file]')
+  const path = 'tests/fixtures/scientific-containers/mosaic.czi'
+  await input.setInputFiles(path)
+  await expect(page.locator('html')).toHaveAttribute('data-read-pending', 'true')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await page.evaluate(() => window.dispatchEvent(new Event('finish-test-read')))
+  await expect(page.locator('#cancelled')).toHaveText('1')
+  await expect(page.locator('#first-view')).toHaveText('—')
+  await expect(page.locator('output')).toContainText('Cancelled')
+  await expect(page.locator('#pan')).toBeDisabled()
+  await input.setInputFiles(path)
+  await expect(page.locator('output')).toContainText('Zeiss CZI · 5 × 2')
+  await expect(page.locator('#cancelled')).toHaveText('0')
+  await expect(page.locator('#pan')).toBeEnabled()
+})

@@ -6,6 +6,7 @@ import { isPng, signature } from './png-common.ts'
 
 export interface PngDecoding {
   readonly accelerations: readonly PngAcceleration[]
+  readonly native16?: boolean
   readonly recoverPalette: boolean
   readonly maxExtraInflatedBytes: number
 }
@@ -37,5 +38,6 @@ export const pngRasterInput: ImageCodec = {
     const { readPngMetadata } = await import('./png-metadata.ts')
     return readPngMetadata(source, limits, options?.frame)
   },
-  createDecoder: decodePng,
+  createDecoder: (source, limits, options) =>
+    decodePng(source, limits, options, { ...defaultDecoding, native16: true }),
 }

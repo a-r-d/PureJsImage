@@ -1,0 +1,59 @@
+type = string-attribute
+name = TYPESTRING
+count = 15
+'3DIM_HEAD_ANAT~
+
+type = integer-attribute
+name = DATASET_RANK
+count = 8
+3 3 0 0 0 0 0 0
+
+type = integer-attribute
+name = DATASET_DIMENSIONS
+count = 5
+4 3 2 0 0
+
+type = integer-attribute
+name = ORIENT_SPECIFIC
+count = 3
+0 2 4
+
+type = float-attribute
+name = ORIGIN
+count = 3
+-14 -15.5 26
+
+type = float-attribute
+name = DELTA
+count = 3
+2 -3 4
+
+type = float-attribute
+name = IJK_TO_DICOM_REAL
+count = 12
+2 0 0 -14 0 -3 0 -15.5 0 0 4 26
+
+type = integer-attribute
+name = BRICK_TYPES
+count = 3
+0 1 3
+
+type = float-attribute
+name = BRICK_FLOAT_FACS
+count = 3
+0 0.25 2
+
+type = string-attribute
+name = BRICK_LABS
+count = 25
+'Mask~Activation~Contrast~
+
+type = string-attribute
+name = BYTEORDER_STRING
+count = 10
+'LSB_FIRST~
+
+type = string-attribute
+name = TEMPLATE_SPACE
+count = 5
+'ORIG~

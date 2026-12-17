@@ -37,9 +37,6 @@ const requireZero = (bytes: Uint8Array, offset: number, length: number, label: s
 
 const parseName = (bytes: Uint8Array, offset: number, length: number): string => {
   requireBytes(bytes, offset, length, 'HDF5 filter name')
-  if (length === 0 || (length & 7) !== 0) {
-    throw invalidInput('HDF5 filter name length must be a non-zero multiple of eight')
-  }
   const nameBytes = bytes.subarray(offset, offset + length)
   const terminator = nameBytes.indexOf(0)
   if (terminator < 0) throw invalidInput('HDF5 filter name is not null-terminated')
@@ -77,7 +74,7 @@ export const parseHdf5FilterPipelineMessage = (bytes: Uint8Array): Hdf5FilterPip
       requireBytes(bytes, position, 2, `HDF5 filter ${index} name length`)
       nameLength = littleEndianUint16(bytes, position)
       position += 2
-      if (nameLength !== 0 && (nameLength & 7) !== 0) {
+      if (version === 1 && (nameLength & 7) !== 0) {
         throw invalidInput(`HDF5 filter ${index} name length is not a multiple of eight`)
       }
     }

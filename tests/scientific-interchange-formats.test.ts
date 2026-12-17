@@ -1,9 +1,16 @@
+import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-
 import { rasterSampleBytes } from '../src/raster.ts'
+import { loadCandidateScientificBrowserReaders } from '../src/scientific/browser.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 import { scientificDatasetToNumericTileSource } from '../src/scientific/numeric-tile.ts'
+import type {
+  ScientificOpenContext,
+  ScientificReader,
+  ScientificResource,
+} from '../src/scientific/reader.ts'
+import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { blockfileReader, createBlockfileReader } from '../src/scientific/readers/blockfile.ts'
 import { createEbsdTextReader, ebsdTextReader } from '../src/scientific/readers/ebsd-text.ts'
 import { emsaReader } from '../src/scientific/readers/emsa.ts'
@@ -14,12 +21,7 @@ import { createNpyReader, npyReader } from '../src/scientific/readers/npy.ts'
 import { createNrrdReader, nrrdReader } from '../src/scientific/readers/nrrd.ts'
 import { rplReader } from '../src/scientific/readers/rpl.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
-import type {
-  ScientificOpenContext,
-  ScientificReader,
-  ScientificResource,
-} from '../src/scientific/reader.ts'
-import { MemorySource, type ImageSource, type ImageSourceReadOptions } from '../src/source.ts'
+import { type ImageSource, type ImageSourceReadOptions, MemorySource } from '../src/source.ts'
 import { checkReleasedBlocks } from './helpers/released-blocks.ts'
 
 class TrackingSource implements ImageSource {
@@ -276,6 +278,17 @@ describe('Milestone H interchange and detector readers', () => {
     await expect(planeValues(dataset)).resolves.toEqual(expected)
   })
 
+  it('reads the |b1 dtype NumPy writes for boolean masks', async () => {
+    const mask = new Uint8Array(132)
+    mask.set([0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59, 1, 0, 118, 0])
+    const header = "{'descr': '|b1', 'fortran_order': False, 'shape': (2, 2), }"
+    mask.set(text(`${header.padEnd(117)}\n`), 10)
+    mask.set([0, 1, 1, 0], 128)
+    const dataset = await openDataset(npyReader, context('mask.npy', mask))
+    expect(dataset.descriptor.sampleType).toBe('uint8')
+    await expect(planeValues(dataset)).resolves.toEqual([0, 1, 1, 0])
+  })
+
   it('reads C-order and Fortran-order NPY arrays without inventing axis semantics', async () => {
     const c = await openDataset(npyReader, context('array.npy', npy([2, 3], [1, 2, 3, 4, 5, 6])))
     expect(c.descriptor.axes.map(({ id, length, kind }) => ({ id, length, kind }))).toEqual([
@@ -381,7 +394,10 @@ signal\tEDS
 1, 2, 3
 #ENDOFDATA:
 `)
-    const yDataset = await openDataset(emsaReader, context('spectrum.msa', y))
+    const registry = new ScientificReaderRegistry(await loadCandidateScientificBrowserReaders())
+    const spectrum = await registry.open(context('spectrum.bin', y))
+    expect(spectrum.reader.id).toBe(emsaReader.descriptor.id)
+    const yDataset = await spectrum.openDataset('spectrum')
     expect(yDataset.descriptor.axes[0]).toMatchObject({
       unit: 'eV',
       coordinates: { type: 'linear', origin: 100, step: 5 },
@@ -448,9 +464,11 @@ ElementDataFile = LOCAL
 `)
     const mha = new Uint8Array(localHeader.byteLength + 4)
     mha.set(localHeader)
-    mha.set([1, 2, 3, 4], localHeader.byteLength)
-    const local = await openDataset(metaImageReader, context('image.mha', mha))
-    await expect(planeValues(local)).resolves.toEqual([1, 2, 3, 4])
+    mha.set([0, 2, 3, 4], localHeader.byteLength)
+    const registry = new ScientificReaderRegistry(await loadCandidateScientificBrowserReaders())
+    const image = await registry.open(context('image.bin', mha))
+    expect(image.reader.id).toBe(metaImageReader.descriptor.id)
+    await expect(planeValues(await image.openDataset('image'))).resolves.toEqual([0, 2, 3, 4])
 
     const mhd = text(`ObjectType = Image
 NDims = 2
@@ -903,3 +921,60 @@ data file: oversized.raw
     ).rejects.toThrow(/maxDecodedBytes/u)
   })
 })
+
+it.each([
+  ['radar.pvol.h5', 'purejsimage/odim-h5'],
+  ['velox-stream.emd', 'purejsimage/velox-emd'],
+] as const)('leaves room for HDF5 metadata when detecting %s as scan.h5', async (file, id) => {
+  const registry = new ScientificReaderRegistry(await loadCandidateScientificBrowserReaders())
+  const bytes = readFileSync(`tests/fixtures/scientific-containers/${file}`)
+  // Larger files can require three more 4 KiB pages in each of the two EMD probes.
+  const detection = await registry.detect({
+    primary: resource('primary', 'scan.h5', bytes),
+    probeLimits: { maxTotalBytes: 40_960 },
+  })
+  expect(detection.reader.id).toBe(id)
+})
+
+it('detects a renamed NPY array within the default full-catalog budget', async () => {
+  const registry = new ScientificReaderRegistry(
+    await loadCandidateScientificBrowserReaders({ name: 'array.bin' }),
+  )
+  const input = context('array.bin', npy([256, 256], Array<number>(65536).fill(17)))
+  expect((await registry.open(input)).reader.id).toBe('purejsimage/npy')
+  await expect(
+    registry.detect({ ...input, probeLimits: { maxTotalBytes: 32 } }),
+  ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+})
+
+it.each(['a.raw', 'a.bin'])(
+  'opens an ENVI pair with %s in either order and rejects an ambiguous sibling',
+  async (binary) => {
+    const header = text(
+      'ENVI\nsamples = 2\nlines = 1\nbands = 1\nfile type = ENVI Standard\ndata type = 1\ninterleave = bsq\nbyte order = 0\n',
+    )
+    const raw = Uint8Array.of(1, 101)
+    const pair = {
+      [binary]: resource('raw', binary, raw),
+      'a.hdr': resource('hdr', 'a.hdr', header),
+    }
+    for (const name of ['a.hdr', binary]) {
+      const registry = new ScientificReaderRegistry(
+        await loadCandidateScientificBrowserReaders({ name }),
+      )
+      const doc = await registry.open(context(name, name === 'a.hdr' ? header : raw, pair))
+      expect(
+        await planeValues(
+          await doc.openDataset('raster'),
+          ['x', 'y'],
+          [{ axisId: 'channel', index: 0 }],
+        ),
+      ).toEqual([1, 101])
+      await expect(
+        registry.open(
+          context('a.hdr', header, { ...pair, 'a.dat': resource('dat', 'a.dat', raw) }),
+        ),
+      ).rejects.toThrow(/ambiguous/)
+    }
+  },
+)

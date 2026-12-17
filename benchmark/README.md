@@ -604,6 +604,27 @@ request accounting, correctness evidence, and package/dependency/asset
 footprints are written under the ignored `benchmark/viewers/results/`
 directory. There is deliberately no universal viewer score.
 
+### View a local CZI or ND2 file with Viv
+
+Run `npm run bench:viewers:prepare` and `node benchmark/viewers/http-server.ts`.
+Open [the local example](http://127.0.0.1:4174/virtual-ome-zarr) and select
+a scalar CZI or ND2 file. The browser reads the first plane through a virtual
+NGFF store. Viv uses Zarrita to fetch the chunks. Pan and zoom to request more
+tiles. Large images open at native resolution. The center tile sets the
+display range. No converted dataset is written.
+
+The page reports time and bytes through the first loaded view, including
+metadata and repeated reads. Peak tile cache counts decoded samples held by
+Deck. It excludes decoder scratch buffers, the contrast probe, GPU textures
+and other browser memory. **Measure warm pan** shifts the view 32 pixels,
+then times the return and counts any new source bytes. **Cancel** aborts
+the active session. The counter records file reads interrupted by cancellation.
+
+Viv 0.22 interprets widths of three and four pixels as interleaved components.
+The example rejects those widths. The store itself supports them.
+To check the rendered pixels, warm pan and cancellation, stop the server and run
+`npx playwright test -c playwright.viewers.config.ts --project=chromium -g 'Viv '`.
+
 ### DigitalMicrograph compatibility corpus
 
 Prepare and verify the pinned DM3/DM4 compatibility files with:

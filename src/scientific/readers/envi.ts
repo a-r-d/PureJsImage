@@ -57,16 +57,23 @@ const resolvePair = async (context: Readonly<ScientificOpenContext>, primaryProb
     throw invalidInput('ENVI requires a companion resolver for its header/data pair')
   }
   if (headerPrimary) {
-    const data = await context.companions.resolve(
-      {
-        kind: 'role',
-        role: 'data',
-        ...(primaryName?.toLowerCase().endsWith('.hdr') === true
-          ? { relativeName: primaryName.slice(0, -4) }
-          : {}),
-      },
-      { ...(context.signal === undefined ? {} : { signal: context.signal }) },
-    )
+    const base = primaryName?.toLowerCase().endsWith('.hdr') ? primaryName.slice(0, -4) : undefined
+    const resolve = (relativeName?: string) =>
+      context.companions?.resolve(
+        { kind: 'role', role: 'data', ...(relativeName === undefined ? {} : { relativeName }) },
+        context.signal === undefined ? {} : { signal: context.signal },
+      )
+    let data = await resolve(base)
+    if (!data && base) {
+      // A .bin sibling can match an ENVI header. On its own .bin needs full reader discovery.
+      for (const suffix of ['.raw', '.img', '.dat', '.bin']) {
+        const candidate = await resolve(base + suffix)
+        if (!candidate) continue
+        if (data && candidate.id !== data.id)
+          throw invalidInput('ENVI binary companion is ambiguous')
+        data = candidate
+      }
+    }
     if (data === undefined) throw invalidInput('ENVI binary companion is missing')
     return Object.freeze({ header: context.primary, data })
   }
@@ -115,18 +122,7 @@ export const enviReader: ScientificReader = Object.freeze({
       return Object.freeze({ confidence: 0, reason: 'ENVI header/data pairing is unavailable' })
     }
     if (headerPrimary) {
-      const dataName = context.primary.name?.toLowerCase().endsWith('.hdr')
-        ? context.primary.name.slice(0, -4)
-        : undefined
-      const data = await context.companions.resolve(
-        {
-          kind: 'role',
-          role: 'data',
-          ...(dataName === undefined ? {} : { relativeName: dataName }),
-        },
-        { ...(context.signal === undefined ? {} : { signal: context.signal }) },
-      )
-      if (data === undefined) throw invalidInput('ENVI binary companion is missing')
+      await resolvePair(context, primaryProbe)
     } else {
       const primaryName = context.primary.name
       if (primaryName === undefined) {

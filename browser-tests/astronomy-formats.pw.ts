@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import type { RasterBlock } from 'purejsimage/scientific'
+import { selectDirectory } from './directory-input.ts'
 
 type AstronomyConsumer = Pick<typeof import('purejsimage/browser'), 'Uint8ArraySink'> &
   Pick<typeof import('purejsimage/streams'), 'webSink'> &
@@ -71,9 +72,10 @@ test('reads astronomy files and a Zarr directory and writes FITS through public 
       'tests/fixtures/xisf/float32-rgb-lz4.xisf',
       'tests/fixtures/xisf/float64-rgb-zstd.xisf',
     ])
-  await page
-    .locator('input[webkitdirectory]')
-    .setInputFiles('tests/fixtures/astro-zarr/equatorial.zarr')
+  await selectDirectory(
+    page.locator('input[webkitdirectory]'),
+    'tests/fixtures/astro-zarr/equatorial.zarr',
+  )
 
   const result = await page.evaluate(async (url) => {
     const app: AstronomyConsumer = await import(url)

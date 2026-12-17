@@ -1,0 +1,15 @@
+<root name="Rectangular scan">
+  <software_version>0.51 211118</software_version>
+  <type>scan</type>
+  <pix_x>3</pix_x>
+  <pix_y>2</pix_y>
+  <raw_file filename="scan_x3_y2.raw"/>
+  <scan_parameters mode="search">
+    <scan_resolution_x>64</scan_resolution_x>
+    <scan_resolution_y>64</scan_resolution_y>
+  </scan_parameters>
+  <scan_parameters mode="acquire">
+    <scan_resolution_x>128</scan_resolution_x>
+    <scan_resolution_y>128</scan_resolution_y>
+  </scan_parameters>
+</root>

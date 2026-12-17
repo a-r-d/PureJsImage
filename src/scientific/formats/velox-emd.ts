@@ -1,6 +1,10 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { normalizeScientificMetadataObject, type ScientificMetadataObject } from '../dataset.ts'
+import {
+  type NormalizedScientificPlaneReadRequest,
+  normalizeScientificMetadataObject,
+  type ScientificMetadataObject,
+} from '../dataset.ts'
 import type { Hdf5Datatype } from './hdf5-dataset.ts'
 import type { Hdf5DatasetObject, Hdf5File } from './hdf5-file.ts'
 
@@ -50,6 +54,7 @@ export interface VeloxSpectrumStreamEntry {
   readonly height: number
   readonly eventCount: number
   readonly frameOffsets: readonly number[]
+  readonly frameMetadata: readonly ScientificMetadataObject[]
   readonly energyCalibration: VeloxEnergyCalibration | undefined
   readonly metadata: ScientificMetadataObject
 }
@@ -363,11 +368,15 @@ const metadataFor = async (
   limits: ResolvedLimits,
   budget: JsonBudget,
   signal: AbortSignal | undefined,
+  singleColumn = false,
 ): Promise<ScientificMetadataObject> => {
   const object = await file.get(path, signal === undefined ? {} : { signal })
   if (object?.kind !== 'dataset')
     throw invalidInput(`Velox EMD metadata ${JSON.stringify(path)} is missing`)
   const bytes = metadataStoredBytes(object, path)
+  if (singleColumn && object.metadata.dataspace.dimensions[1] !== 1) {
+    throw unsupportedOperation('Velox EMD dense spectra require one shared metadata column')
+  }
   if (budget.bytes > limits.maxTotalJsonBytes - bytes) {
     throw limitExceeded(`Velox EMD JSON metadata exceeds ${limits.maxTotalJsonBytes} bytes`)
   }
@@ -544,13 +553,14 @@ const childIds = async (
   return Object.freeze(ids)
 }
 
-const inspectDenseSpectrum = async (
+export const inspectVeloxDenseSpectrum = async (
   file: Hdf5File,
   id: string,
-  limits: ResolvedLimits,
-  budget: JsonBudget,
+  options: Readonly<VeloxEmdInspectionLimits>,
+  budget: VeloxJsonByteBudget,
   signal: AbortSignal | undefined,
 ): Promise<VeloxDenseSpectrumEntry> => {
+  const limits = resolveLimits(options)
   const group = `/Data/Spectrum/${id}`
   const dataPath = `${group}/Data`
   const metadataPath = `${group}/Metadata`
@@ -570,7 +580,7 @@ const inspectDenseSpectrum = async (
   }
   const energyBins = positiveInteger(dimensions[0], limits.maxEnergyBins, 'Velox EMD energy bins')
   const storedSeries = positiveInteger(dimensions[1], limits.maxFrames, 'Velox EMD stored spectra')
-  const metadata = await metadataFor(file, metadataPath, limits, budget, signal)
+  const metadata = await metadataFor(file, metadataPath, limits, budget, signal, true)
   return Object.freeze({
     id,
     dataPath,
@@ -584,13 +594,14 @@ const inspectDenseSpectrum = async (
   })
 }
 
-const inspectSpectrumStream = async (
+export const inspectVeloxSpectrumStream = async (
   file: Hdf5File,
   id: string,
-  limits: ResolvedLimits,
-  budget: JsonBudget,
+  options: Readonly<VeloxEmdInspectionLimits>,
+  budget: VeloxJsonByteBudget,
   signal: AbortSignal | undefined,
 ): Promise<VeloxSpectrumStreamEntry> => {
+  const limits = resolveLimits(options)
   const group = `/Data/SpectrumStream/${id}`
   const dataPath = `${group}/Data`
   const metadataPath = `${group}/Metadata`
@@ -629,8 +640,6 @@ const inspectSpectrumStream = async (
     throw invalidInput(`Velox EMD spectrum stream ${JSON.stringify(id)} lacks AcquisitionSettings`)
   }
   const energyBins = parseSettings(settings, limits)
-  const metadata = await metadataFor(file, metadataPath, limits, budget, signal)
-  const shape = croppedShape(metadata, limits.maxSpatialPixels)
   const frameOffsets = await readFrameOffsets(
     file,
     table,
@@ -639,19 +648,53 @@ const inspectSpectrumStream = async (
     limits,
     signal,
   )
+  const object = await file.get(metadataPath, signal === undefined ? {} : { signal })
+  if (object?.kind !== 'dataset') throw invalidInput('Velox EMD stream metadata is missing')
+  const columns = object.metadata.dataspace.dimensions[1]
+  if (columns !== 1 && columns !== frameOffsets.length)
+    throw unsupportedOperation('Velox EMD stream requires shared or per-frame metadata')
+  const frameMetadata = await readVeloxJsonColumns(
+    file,
+    object,
+    metadataPath,
+    limits.maxJsonBytes,
+    limits.maxTotalJsonBytes,
+    budget,
+    signal,
+  )
+  const metadata = frameMetadata[0]
+  if (!metadata) throw invalidInput('Velox EMD stream metadata is empty')
+  const shape = croppedShape(metadata, limits.maxSpatialPixels)
+  const detector = detectorName(metadata, id)
+  const calibration = energyCalibration(metadata)
+  for (const column of frameMetadata) {
+    const size = croppedShape(column, limits.maxSpatialPixels)
+    const energy = energyCalibration(column)
+    if (
+      size.width !== shape.width ||
+      size.height !== shape.height ||
+      detectorName(column, id) !== detector ||
+      energy?.origin !== calibration?.origin ||
+      energy?.step !== calibration?.step
+    )
+      throw unsupportedOperation(
+        'Velox EMD stream has inconsistent frame geometry, detector or energy calibration',
+      )
+  }
   return Object.freeze({
     id,
     dataPath,
     metadataPath,
     acquisitionSettingsPath,
     frameLocationTablePath,
-    detector: detectorName(metadata, id),
+    detector,
     energyBins,
     width: shape.width,
     height: shape.height,
     eventCount,
     frameOffsets,
-    energyCalibration: energyCalibration(metadata),
+    frameMetadata,
+    energyCalibration: calibration,
     metadata,
   })
 }
@@ -673,17 +716,91 @@ export const inspectVeloxEmdSpectra = async (
   const denseSpectra: VeloxDenseSpectrumEntry[] = []
   for (const id of denseIds) {
     throwIfAborted(options.signal)
-    denseSpectra.push(await inspectDenseSpectrum(file, id, limits, budget, options.signal))
+    denseSpectra.push(await inspectVeloxDenseSpectrum(file, id, limits, budget, options.signal))
   }
   const spectrumStreams: VeloxSpectrumStreamEntry[] = []
   for (const id of streamIds) {
     throwIfAborted(options.signal)
-    spectrumStreams.push(await inspectSpectrumStream(file, id, limits, budget, options.signal))
+    spectrumStreams.push(await inspectVeloxSpectrumStream(file, id, limits, budget, options.signal))
   }
   return Object.freeze({
     denseSpectra: Object.freeze(denseSpectra),
     spectrumStreams: Object.freeze(spectrumStreams),
   })
+}
+
+type EventLimits = Pick<
+  VeloxPointSpectrumReadOptions,
+  'maxSelectedFrameEvents' | 'maxEventBlockEvents' | 'maxEventReadOperations' | 'signal'
+>
+
+// FrameLocationTable stores event offsets, not byte offsets. Never borrow a
+// gate or an energy channel from the next frame, even when the last gate is absent.
+async function* eventBlocks(
+  file: Hdf5File,
+  stream: Readonly<VeloxSpectrumStreamEntry>,
+  frame: number,
+  options: Readonly<EventLimits>,
+) {
+  const maxSelectedFrameEvents = positiveSafeInteger(
+    'Velox EMD maxSelectedFrameEvents',
+    options.maxSelectedFrameEvents ?? 67_108_864,
+  )
+  const maxEventBlockEvents = positiveSafeInteger(
+    'Velox EMD maxEventBlockEvents',
+    options.maxEventBlockEvents ?? 65_536,
+  )
+  const maxEventReadOperations = positiveSafeInteger(
+    'Velox EMD maxEventReadOperations',
+    options.maxEventReadOperations ?? 4_096,
+  )
+  const frameStart = stream.frameOffsets[frame]
+  const frameEnd = stream.frameOffsets[frame + 1] ?? stream.eventCount
+  if (frameStart === undefined || frameEnd <= frameStart || frameEnd > stream.eventCount) {
+    throw invalidInput('Velox EMD selected frame bounds are invalid')
+  }
+  const frameEvents = frameEnd - frameStart
+  if (frameEvents > maxSelectedFrameEvents) {
+    throw limitExceeded(
+      `Velox EMD selected frame has ${frameEvents} events; limit is ${maxSelectedFrameEvents}`,
+    )
+  }
+
+  let cursor = frameStart
+  let eventReadOperations = 0
+  while (cursor < frameEnd) {
+    throwIfAborted(options.signal)
+    const blockEvents = Math.min(maxEventBlockEvents, frameEnd - cursor)
+    let yieldedBlock = false
+    for await (const block of file.readDataset(
+      stream.dataPath,
+      { start: [cursor, 0], shape: [blockEvents, 1] },
+      options.signal === undefined ? {} : { signal: options.signal },
+    )) {
+      throwIfAborted(options.signal)
+      eventReadOperations += 1
+      yieldedBlock = true
+      if (eventReadOperations > maxEventReadOperations) {
+        throw limitExceeded(`Velox EMD event reads exceed ${maxEventReadOperations} operations`)
+      }
+      const blockStart = block.start[0]
+      const rows = block.shape[0]
+      if (
+        blockStart !== cursor ||
+        rows === undefined ||
+        rows < 1 ||
+        rows > frameEnd - cursor ||
+        block.shape[1] !== 1 ||
+        block.data.byteLength !== rows * 2
+      ) {
+        throw invalidInput('Velox EMD event block is misaligned')
+      }
+      const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+      cursor += rows
+      yield { view, last: cursor === frameEnd }
+    }
+    if (!yieldedBlock) throw invalidInput('Velox EMD event selection returned no data')
+  }
 }
 
 export const readVeloxPointSpectrum = async (
@@ -708,18 +825,6 @@ export const readVeloxPointSpectrum = async (
   if (length > stream.energyBins - start) {
     throw invalidInput('Velox EMD energy interval is out of range')
   }
-  const maxSelectedFrameEvents = positiveSafeInteger(
-    'Velox EMD maxSelectedFrameEvents',
-    options.maxSelectedFrameEvents ?? 67_108_864,
-  )
-  const maxEventBlockEvents = positiveSafeInteger(
-    'Velox EMD maxEventBlockEvents',
-    options.maxEventBlockEvents ?? 65_536,
-  )
-  const maxEventReadOperations = positiveSafeInteger(
-    'Velox EMD maxEventReadOperations',
-    options.maxEventReadOperations ?? 4_096,
-  )
   const maxOutputBytes = positiveSafeInteger(
     'Velox EMD maxOutputBytes',
     options.maxOutputBytes ?? 268_435_456,
@@ -735,87 +840,46 @@ export const readVeloxPointSpectrum = async (
     throw limitExceeded(`Velox EMD point spectrum exceeds ${maxOutputBytes} output bytes`)
   }
 
-  const frameStart = stream.frameOffsets[frame]
-  const frameEnd = stream.frameOffsets[frame + 1] ?? stream.eventCount
-  if (frameStart === undefined || frameEnd <= frameStart || frameEnd > stream.eventCount) {
-    throw invalidInput('Velox EMD selected frame bounds are invalid')
-  }
-  const frameEvents = frameEnd - frameStart
-  if (frameEvents > maxSelectedFrameEvents) {
-    throw limitExceeded(
-      `Velox EMD selected frame has ${frameEvents} events; limit is ${maxSelectedFrameEvents}`,
-    )
-  }
-
   const targetPixel = y * stream.width + x
   const pixelCount = stream.width * stream.height
   const counts = new Uint32Array(length)
   let pixel = 0
-  let cursor = frameStart
   let scannedEvents = 0
   let eventReadOperations = 0
   let complete = false
 
-  eventLoop: while (cursor < frameEnd) {
-    throwIfAborted(options.signal)
-    const blockEvents = Math.min(maxEventBlockEvents, frameEnd - cursor)
-    let yieldedBlock = false
-    for await (const block of file.readDataset(
-      stream.dataPath,
-      { start: [cursor, 0], shape: [blockEvents, 1] },
-      options.signal === undefined ? {} : { signal: options.signal },
-    )) {
-      throwIfAborted(options.signal)
-      eventReadOperations += 1
-      yieldedBlock = true
-      if (eventReadOperations > maxEventReadOperations) {
-        throw limitExceeded(`Velox EMD event reads exceed ${maxEventReadOperations} operations`)
+  eventLoop: for await (const { view, last } of eventBlocks(file, stream, frame, options)) {
+    eventReadOperations++
+    for (let offset = 0; offset < view.byteLength; offset += 2) {
+      const event = view.getUint16(offset, true)
+      scannedEvents += 1
+      if (event === 0xffff) {
+        if (pixel >= pixelCount) {
+          throw invalidInput('Velox EMD selected frame contains too many pixel gates')
+        }
+        if (pixel === targetPixel) {
+          if (pixel === pixelCount - 1 && (!last || offset + 2 !== view.byteLength))
+            throw invalidInput('Velox EMD frame has events after the last pixel')
+          complete = true
+          break eventLoop
+        }
+        pixel += 1
+        continue
       }
-      const blockStart = block.start[0]
-      const rows = block.shape[0]
-      if (
-        blockStart !== cursor ||
-        rows === undefined ||
-        block.shape[1] !== 1 ||
-        block.data.byteLength !== rows * 2
-      ) {
-        throw invalidInput('Velox EMD event block is misaligned')
+      if (event >= stream.energyBins) {
+        throw invalidInput(`Velox EMD event channel ${event} exceeds the native energy axis`)
       }
-      const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
-      for (let offset = 0; offset < block.data.byteLength; offset += 2) {
-        const event = view.getUint16(offset, true)
-        cursor += 1
-        scannedEvents += 1
-        if (event === 0xffff) {
-          if (pixel >= pixelCount) {
-            throw invalidInput('Velox EMD selected frame contains too many pixel gates')
-          }
-          if (pixel === targetPixel) {
-            complete = true
-            break eventLoop
-          }
-          pixel += 1
-          continue
+      if (pixel === targetPixel && event >= start && event < start + length) {
+        const bin = event - start
+        const count = counts[bin] ?? 0
+        if (count >= maxCountPerBin) {
+          throw limitExceeded(`Velox EMD energy channel ${event} exceeds uint32 counts`)
         }
-        if (event >= stream.energyBins) {
-          throw invalidInput(`Velox EMD event channel ${event} exceeds the native energy axis`)
-        }
-        if (pixel === targetPixel && event >= start && event < start + length) {
-          const bin = event - start
-          const count = counts[bin] ?? 0
-          if (count >= maxCountPerBin) {
-            throw limitExceeded(`Velox EMD energy channel ${event} exceeds uint32 counts`)
-          }
-          counts[bin] = count + 1
-        }
+        counts[bin] = count + 1
       }
     }
-    if (!yieldedBlock) throw invalidInput('Velox EMD event selection returned no data')
   }
-  if (
-    !complete &&
-    !(targetPixel === pixelCount - 1 && pixel === targetPixel && cursor === frameEnd)
-  ) {
+  if (!complete && !(targetPixel === pixelCount - 1 && pixel === targetPixel)) {
     throw invalidInput('Velox EMD selected frame ends before the requested pixel gate')
   }
 
@@ -825,4 +889,49 @@ export const readVeloxPointSpectrum = async (
     output.setUint32(index * 4, counts[index] ?? 0, false)
   }
   return Object.freeze({ start, length, data, scannedEvents, eventReadOperations })
+}
+
+// The stream is in raster order. Count one energy channel in a single pass
+// to the end of the requested rectangle, keeping only one output row.
+export async function* readVeloxEnergyRows(
+  file: Hdf5File,
+  stream: Readonly<VeloxSpectrumStreamEntry>,
+  frame: number,
+  energy: number,
+  plane: NormalizedScientificPlaneReadRequest,
+) {
+  const pixels = stream.width * stream.height
+  let rowStart = plane.y * stream.width + plane.x
+  let rowEnd = rowStart + plane.width
+  let remaining = plane.height
+  let row = new Uint8Array(plane.width * 4)
+  let output = new DataView(row.buffer)
+  let pixel = 0
+  eventLoop: for await (const { view, last } of eventBlocks(file, stream, frame, plane)) {
+    for (let offset = 0; offset < view.byteLength; offset += 2) {
+      const event = view.getUint16(offset, true)
+      if (event === 0xffff) {
+        pixel++
+        if (pixel !== rowEnd) continue
+        if (pixel === pixels && (!last || offset + 2 !== view.byteLength))
+          throw invalidInput('Velox EMD frame has events after the last pixel')
+        if (--remaining === 0) break eventLoop
+        yield row
+        throwIfAborted(plane.signal)
+        rowStart += stream.width
+        rowEnd += stream.width
+        row = new Uint8Array(plane.width * 4)
+        output = new DataView(row.buffer)
+      } else if (event >= stream.energyBins) {
+        throw invalidInput(`Velox EMD event channel ${event} exceeds the native energy axis`)
+      } else if (event === energy && pixel >= rowStart) {
+        const pos = (pixel - rowStart) * 4
+        // The validated frame has at most 67,108,864 events.
+        output.setUint32(pos, output.getUint32(pos) + 1)
+      }
+    }
+  }
+  if (remaining && !(remaining === 1 && rowEnd === pixels && pixel === pixels - 1))
+    throw invalidInput('Velox EMD selected frame ends before the requested pixel gate')
+  yield row
 }

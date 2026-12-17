@@ -171,7 +171,7 @@ export const generatedTiaSerPointSpectrum = (): Uint8Array =>
     ],
   })
 
-export const generatedTiaSerSpectrumImage = (): Uint8Array =>
+export const generatedTiaSerSpectrumImage = (channels = 3): Uint8Array =>
   generateTiaSerFixture({
     version: 544,
     dataKind: 'spectrum',
@@ -183,8 +183,10 @@ export const generatedTiaSerSpectrumImage = (): Uint8Array =>
     elements: Array.from({ length: 4 }, (_, elementIndex) => ({
       calibrations: [{ offset: 100, delta: 0.5, element: 1 }],
       dataType: 2,
-      shape: [3] as const,
-      payload: uint16Payload([elementIndex * 10 + 1, elementIndex * 10 + 2, elementIndex * 10 + 3]),
+      shape: [channels] as const,
+      payload: uint16Payload(
+        Array.from({ length: channels }, (_, channel) => elementIndex * 10 + channel + 1),
+      ),
       tag: {
         time: 20 + elementIndex,
         positionX: 1 + (elementIndex % 2),
@@ -193,22 +195,30 @@ export const generatedTiaSerSpectrumImage = (): Uint8Array =>
     })),
   })
 
-export const generatedTiaSerImageSeries = (): Uint8Array =>
+export const generatedTiaSerImageSeries = (side = 2, frames = 2): Uint8Array =>
   generateTiaSerFixture({
     version: 528,
     dataKind: 'image',
     tagKind: 'time',
-    dimensions: [{ size: 2, offset: 0, delta: 1, element: 0, description: 'Number', unit: '' }],
-    elements: [0, 1].map((elementIndex) => {
-      const base = elementIndex * 10
+    dimensions: [
+      { size: frames, offset: 0, delta: 1, element: 0, description: 'Number', unit: '' },
+    ],
+    elements: Array.from({ length: frames }, (_, elementIndex) => {
+      const base = elementIndex * Math.max(10, side * side)
       return {
         calibrations: [
           { offset: 0, delta: 0.25, element: 0 },
           { offset: 0, delta: 0.5, element: 0 },
         ],
         dataType: 2,
-        shape: [2, 2] as const,
-        payload: uint16Payload([base + 3, base + 4, base + 1, base + 2]),
+        shape: [side, side] as const,
+        // SER stores the last image row first.
+        payload: uint16Payload(
+          Array.from({ length: side * side }, (_, i) => {
+            const row = side - 1 - Math.floor(i / side)
+            return base + row * side + (i % side) + 1
+          }),
+        ),
         tag: { time: 30 + elementIndex },
       }
     }),

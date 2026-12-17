@@ -185,6 +185,12 @@ catalog with bounded probing. Remaining work is limited to final validation and 
 hardening. The detailed acceptance checklist lives in
 `docs/architecture/flagship-scientific-explorer.md`.
 
+The [scientific imaging roadmap](docs/purejsimage-scientific-roadmap.md) lists
+60 targets across 12 disciplines. It identifies the first 12 projects and the
+measurements needed to verify each reader on real data. The
+[progress report](docs/scientific-roadmap-progress.md) links each target to
+its tests and records browser reads on selected public files.
+
 ### 4. Make the reference engine fast and measurable
 
 - Prefer TypedArrays, monomorphic kernels, reusable scratch buffers, and

@@ -19,16 +19,27 @@ import type {
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
 
+/** Catalog selection and subsequent probes must interpret the same name and MIME hints. */
+export const scientificResourceHints = (
+  resource: Pick<ScientificResource, 'name' | 'mediaType'>,
+) => {
+  const path = resource.name?.split(/[?#]/u, 1)[0] ?? ''
+  const leaf = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1).toLowerCase()
+  const dot = leaf.lastIndexOf('.')
+  const extension = dot < 0 || dot === leaf.length - 1 ? undefined : leaf.slice(dot + 1)
+  const mediaType = resource.mediaType?.split(';', 1)[0]?.trim().toLowerCase() || undefined
+  return { leaf, extension, mediaType }
+}
+
 export const resourceHasHint = (
   resource: Readonly<ScientificResource>,
   extensions: readonly string[],
   mediaTypes: readonly string[],
 ): boolean => {
-  const name = resource.name?.toLowerCase()
-  const extension = name === undefined ? undefined : name.match(/\.([a-z0-9+_-]+)$/u)?.[1]
+  const { extension, mediaType } = scientificResourceHints(resource)
   return (
     (extension !== undefined && extensions.includes(extension)) ||
-    (resource.mediaType !== undefined && mediaTypes.includes(resource.mediaType.toLowerCase()))
+    (mediaType !== undefined && mediaTypes.includes(mediaType))
   )
 }
 
@@ -100,5 +111,46 @@ export const singleDatasetDocument = async (
       }
       return dataset
     },
+  })
+}
+
+/** Attach each array to its container resource, even when its bytes come from a subrange. */
+export const arrayDocument = async (
+  context: Readonly<ScientificOpenContext>,
+  reader: ScientificReaderDescriptor,
+  datasets: readonly {
+    readonly id: string
+    readonly name: string
+    readonly dataset: ScientificDataset
+    readonly resources?: readonly Pick<ScientificResource, 'id' | 'source'>[]
+  }[],
+  metadata: ScientificMetadataObject = {},
+  close?: () => void | Promise<void>,
+): Promise<ScientificDocument> => {
+  const byId = new Map<string, ScientificDataset>()
+  const summaries = []
+  for (const { id, name, dataset, resources } of datasets) {
+    throwIfAborted(context.signal)
+    if (byId.has(id)) throw invalidInput(`Duplicate dataset ${id}`)
+    const identity = await createScientificDatasetIdentity({
+      reader,
+      datasetId: id,
+      resources: resources ?? [context.primary],
+    })
+    byId.set(id, identifyScientificDataset(dataset, identity))
+    summaries.push(Object.freeze({ id, name, descriptor: dataset.descriptor, identity }))
+  }
+  return Object.freeze({
+    reader: Object.freeze({ id: reader.id, version: reader.version }),
+    format: reader.format,
+    metadata: normalizeScientificMetadataObject(metadata),
+    datasets: Object.freeze(summaries),
+    async openDataset(id: string, options?: Readonly<AbortOptions>) {
+      throwIfAborted(options?.signal ?? context.signal)
+      const dataset = byId.get(id)
+      if (!dataset) throw invalidInput(`Unknown ${reader.format} dataset ${id}`)
+      return dataset
+    },
+    ...(close ? { close } : {}),
   })
 }

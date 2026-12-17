@@ -260,7 +260,9 @@ test('opens the same-origin Feature Tour and exposes multidimensional authored m
   )
   await expect(page.locator('#ome-zarr-support-title')).toBeVisible()
   await expect(page.locator('.ome-zarr-support-grid')).toContainText('OME-NGFF 0.4 and 0.5')
-  await expect(page.locator('.ome-zarr-support-grid')).toContainText('OME-Zarr 0.6rc0')
+  await expect(page.locator('.ome-zarr-support-grid')).toContainText(
+    '0.6 images, scenes, labels and named coordinate systems',
+  )
   await expect(page.locator('.ome-zarr-trust-line')).toHaveText(
     'Read-only technical demonstration. Not validated for diagnostic use.',
   )
@@ -548,3 +550,22 @@ declare global {
     pureJsImageOmeZarrReady?: boolean
   }
 }
+
+test('opens an OME-Zarr 0.6 scene and selects native tiles and labels', async ({ page }) => {
+  await page.goto('/scientific/')
+  await page.getByRole('tab', { name: 'All package readers' }).click()
+  await page
+    .locator('#scientific-generic-files')
+    .setInputFiles('tests/fixtures/scientific-containers/scene06.ozx')
+  await page.locator('#scientific-open-generic').click()
+  await expect(page.locator('#scientific-metric-physical')).toContainText('purejsimage/ome-zarr')
+  const dataset = page.locator('#scientific-dataset')
+  await expect(dataset.locator('option')).toHaveCount(3)
+  const range = page.locator('#scientific-metric-range')
+  await page.locator('#scientific-range-mode').selectOption('dataset')
+  await expect(range).toHaveText('1.00000–4.00000')
+  await dataset.selectOption('right')
+  await expect(range).toHaveText('101.000–104.000')
+  await dataset.selectOption('left/labels/cells')
+  await expect(range).toHaveText('0.00000–1.00000')
+})

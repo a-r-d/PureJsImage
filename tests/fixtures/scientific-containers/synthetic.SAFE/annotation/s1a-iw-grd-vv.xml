@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<product>
+  <adsHeader>
+    <missionId>S1A</missionId>
+    <productType>GRD</productType>
+    <polarisation>VV</polarisation>
+    <mode>IW</mode>
+    <swath>IW</swath>
+    <startTime>2025-03-04T00:00:00.000000</startTime>
+    <stopTime>2025-03-04T00:00:02.000000</stopTime>
+    <absoluteOrbitNumber>101</absoluteOrbitNumber>
+    <missionDataTakeId>9876</missionDataTakeId>
+  </adsHeader>
+  <generalAnnotation>
+    <productInformation>
+      <pass>Ascending</pass>
+      <projection>Ground Range</projection>
+    </productInformation>
+  </generalAnnotation>
+  <imageAnnotation>
+    <imageInformation>
+      <pixelValue>Detected</pixelValue>
+      <outputPixels>16 bit Unsigned Integer</outputPixels>
+      <rangePixelSpacing>10</rangePixelSpacing>
+      <azimuthPixelSpacing>12.5</azimuthPixelSpacing>
+      <numberOfSamples>4</numberOfSamples>
+      <numberOfLines>3</numberOfLines>
+      <incidenceAngleMidSwath>32.75</incidenceAngleMidSwath>
+    </imageInformation>
+  </imageAnnotation>
+</product>

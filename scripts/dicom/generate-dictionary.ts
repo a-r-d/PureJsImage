@@ -108,7 +108,7 @@ const parseRegistry = (value: unknown): RegistryDocument => {
 }
 
 const packLine = (entry: RegistryEntry): string =>
-  `${entry.tag}\t${entry.vr.join('/')}\t${entry.keyword}\t${entry.retired ? '1' : '0'}`
+  `${entry.tag}\t${entry.vr.join('/')}\t${entry.keyword}${entry.retired ? '\t1' : ''}`
 
 const generate = (registry: RegistryDocument): string => {
   const exact: string[] = []

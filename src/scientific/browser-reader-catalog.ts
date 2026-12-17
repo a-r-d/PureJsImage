@@ -1,7 +1,10 @@
 import { invalidInput, unsupportedFormat } from '../errors.ts'
 import type { ScientificReader } from './reader.ts'
+import { scientificResourceHints } from './readers/shared.ts'
+import { xmlRootPrefix } from './xml-prefix.ts'
 import {
   generatedScientificBrowserReaderCatalog,
+  generatedScientificSignatures,
   importGeneratedScientificReaderModule,
 } from './browser-reader-catalog.generated.ts'
 
@@ -28,21 +31,118 @@ export interface ScientificBrowserReaderHints {
   readonly name?: string
   readonly mediaType?: string
   readonly readerId?: string
+  /** Optional bytes starting at offset zero. Discovery examines at most 2,048 bytes. */
+  readonly header?: Uint8Array
+  /** Names supplied by the caller. These are never opened by candidate selection. */
+  readonly companionNames?: readonly string[]
 }
 
 export const scientificBrowserReaderCatalog = generatedScientificBrowserReaderCatalog
 
-const extensionOf = (name: string | undefined): string | undefined => {
-  if (name === undefined) return undefined
-  const leaf = name.slice(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1)
-  const dot = leaf.lastIndexOf('.')
-  return dot < 0 || dot === leaf.length - 1 ? undefined : leaf.slice(dot + 1).toLowerCase()
+const sharedHeaderReaders = (header: Uint8Array, leaf: string): readonly string[] | undefined => {
+  // A valid container may also contain another format's marker at a fixed offset.
+  const matches: string[] = []
+  for (const [offset, bytes, ids] of generatedScientificSignatures) {
+    if (offset + bytes.length > header.length) continue
+    if (bytes.every((byte, index) => header[offset + index] === byte)) matches.push(...ids)
+  }
+  if (matches.length) return matches
+  const text = new TextDecoder().decode(header.subarray(0, 2048)).trimStart()
+  if (/^ENVI[\r\n]/u.test(text)) return ['purejsimage/envi']
+  if (text.startsWith('###CBF:')) return ['purejsimage/cbf']
+  if (/^\{\r?\n[ \t]*HEADER_BYTES[ \t]*=/u.test(text)) return ['purejsimage/smv']
+  if (/^\{\r?\n[ \t]*(?:HeaderID|EDF_)/iu.test(text)) return ['purejsimage/edf']
+  if (/^\{\s*(?:"|\}|$)/u.test(text)) {
+    if (leaf === 'attributes.json') return ['purejsimage/n5']
+    if (leaf === 'info') return ['purejsimage/neuroglancer']
+    const zarr = [
+      'purejsimage/astro-zarr',
+      'purejsimage/ome-zarr',
+      'purejsimage/zspy',
+      'purejsimage/zarr',
+    ]
+    if (['.zgroup', 'zarr.json', '.zarray'].includes(leaf)) return zarr
+    return [...zarr, 'purejsimage/n5', 'purejsimage/neuroglancer']
+  }
+  if (text.startsWith('<')) {
+    // Ignore prologs and comments. Never expand entities or follow XML references here.
+    const root = xmlRootPrefix(text).match(/^<(?:[\w.-]+:)?([\w.-]+)(?:\s|\/?>)/u)?.[1]
+    if (root === 'SpimData') return ['purejsimage/bdv']
+    if (root === 'XFDU') return ['purejsimage/sentinel1']
+    if (root === 'root') return ['purejsimage/empad']
+    if (root === 'Product_Observational') return ['purejsimage/pds4']
+    if (root === 'mzML') return ['purejsimage/imzml']
+    if (root === 'VTKFile') return ['purejsimage/vti']
+  }
+  return undefined
 }
 
-const normalizedMediaType = (mediaType: string | undefined): string | undefined => {
-  if (mediaType === undefined) return undefined
-  const value = mediaType.split(';', 1)[0]?.trim().toLowerCase()
-  return value === undefined || value.length === 0 ? undefined : value
+const genericContainer = ({ id }: ScientificBrowserReaderCatalogEntry) =>
+  id === 'purejsimage/tiff' || id === 'purejsimage/hdf5' || id === 'purejsimage/jpeg'
+
+// The small fallback covers formats without a distinctive fixed header. HDF5
+// can have a user block that puts its signature beyond the discovery prefix.
+const unmarked = new Set([
+  'purejsimage/igor-binary-wave',
+  'purejsimage/dsn6',
+  'purejsimage/hdf5',
+  'purejsimage/digital-micrograph',
+  'purejsimage/mib',
+  'purejsimage/ebsd-text',
+  'purejsimage/emsa',
+  'purejsimage/meta-image',
+  'purejsimage/envi',
+  'purejsimage/rpl',
+])
+
+/** @internal Also used to test selection independently of the number of installed readers. */
+export const selectScientificBrowserReaders = (
+  catalog: readonly ScientificBrowserReaderCatalogEntry[],
+  hints: Readonly<ScientificBrowserReaderHints>,
+): readonly ScientificBrowserReaderCatalogEntry[] => {
+  if (hints.readerId !== undefined) {
+    const explicit = catalog.find(({ id }) => id === hints.readerId)
+    if (explicit === undefined) {
+      throw unsupportedFormat(`Scientific reader ${hints.readerId} is not in the browser catalog`)
+    }
+    return Object.freeze([explicit])
+  }
+  const { leaf, extension, mediaType } = scientificResourceHints(hints)
+  const candidates = catalog.filter(
+    (entry) =>
+      (entry.id === 'purejsimage/chgcar' && /^chgcar(?:$|[._-])/u.test(leaf)) ||
+      (entry.id === 'purejsimage/mgh' && leaf.endsWith('.mgh.gz')) ||
+      (extension !== undefined && entry.extensions.includes(extension)) ||
+      (mediaType !== undefined && entry.mediaTypes.includes(mediaType)),
+  )
+  if (hints.header !== undefined) {
+    const base = hints.name?.replace(/\.[^./]+$/u, '')
+    // A .hdr sibling also occurs with self-describing Merlin MIB files.
+    // Only infer raw layouts for raw payloads or otherwise unknown inputs.
+    const rawPayload = !candidates.length || ['bin', 'img', 'raw', 'dat'].includes(extension ?? '')
+    if (base && hints.companionNames && rawPayload && extension !== 'hdr' && extension !== 'rpl') {
+      const raw = new Set<string>()
+      if (hints.companionNames.includes(`${base}.hdr`)) raw.add('purejsimage/envi')
+      if (hints.companionNames.includes(`${base}.rpl`)) raw.add('purejsimage/rpl')
+      if (raw.size) return Object.freeze(catalog.filter(({ id }) => raw.has(id)))
+    }
+    const ids = sharedHeaderReaders(hints.header, leaf)
+    if (ids) {
+      // A specific extension such as .emd can narrow a family. Generic names
+      // and MIME types must keep the dialects that can outscore the base reader.
+      const matching = candidates.filter(({ id }) => ids.includes(id))
+      if (matching.length && extension && extension !== 'gz' && !matching.some(genericContainer))
+        return Object.freeze(matching)
+      return Object.freeze(catalog.filter(({ id }) => ids.includes(id)))
+    }
+    // A generic extension with no matching signature may be a renamed input.
+    if (!candidates.length || candidates.some(genericContainer)) {
+      return Object.freeze(
+        catalog.filter((entry) => unmarked.has(entry.id) || candidates.includes(entry)),
+      )
+    }
+  }
+  return candidates.length === 0 ? catalog : Object.freeze(candidates)
 }
 
 /**
@@ -51,23 +151,8 @@ const normalizedMediaType = (mediaType: string | undefined): string | undefined 
  */
 export const candidateScientificBrowserReaders = (
   hints: Readonly<ScientificBrowserReaderHints> = {},
-): readonly ScientificBrowserReaderCatalogEntry[] => {
-  if (hints.readerId !== undefined) {
-    const explicit = scientificBrowserReaderCatalog.find(({ id }) => id === hints.readerId)
-    if (explicit === undefined) {
-      throw unsupportedFormat(`Scientific reader ${hints.readerId} is not in the browser catalog`)
-    }
-    return Object.freeze([explicit])
-  }
-  const extension = extensionOf(hints.name)
-  const mediaType = normalizedMediaType(hints.mediaType)
-  const candidates = scientificBrowserReaderCatalog.filter(
-    (entry) =>
-      (extension !== undefined && entry.extensions.includes(extension)) ||
-      (mediaType !== undefined && entry.mediaTypes.includes(mediaType)),
-  )
-  return candidates.length === 0 ? scientificBrowserReaderCatalog : Object.freeze(candidates)
-}
+): readonly ScientificBrowserReaderCatalogEntry[] =>
+  selectScientificBrowserReaders(scientificBrowserReaderCatalog, hints)
 
 const isScientificReader = (value: unknown): value is ScientificReader =>
   value !== null &&
@@ -104,7 +189,7 @@ export const loadScientificBrowserReader = async (id: string): Promise<Scientifi
   return reader
 }
 
-/** Load only the reader chunks selected by safe filename, media-type, or explicit-ID hints. */
+/** Load only the reader chunks selected by the header, resource hints or explicit reader ID. */
 export const loadCandidateScientificBrowserReaders = async (
   hints: Readonly<ScientificBrowserReaderHints> = {},
 ): Promise<readonly ScientificReader[]> =>

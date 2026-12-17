@@ -1,10 +1,14 @@
-import { invalidInput } from '../errors.ts'
+import { throwIfAborted } from '../abort.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { PixelBlock } from '../pixel.ts'
 import type { RasterBlock } from '../raster.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
+  NormalizedScientificPlaneReadRequest,
+  ScientificAxisDescriptor,
   ScientificDataset,
   ScientificPlaneReadRequest,
+  ScientificSpatialReference,
 } from './dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -27,6 +31,7 @@ import {
   type ScientificRenderedPlane,
 } from './render.ts'
 import { readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
+import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
 
 type NumberNumericArray = Exclude<NumericArray, BigUint64Array | BigInt64Array>
 
@@ -492,6 +497,7 @@ class DerivedSpectralDataset implements LegacySpectralDerivedDataset {
 
   async *readPlane(request: Readonly<RasterPlaneRequest>): AsyncGenerator<RasterBlock> {
     validateDerivedRequest(request)
+    const missing = scalarNoData(this.#source)
     for await (const block of this.#source.readPlane({
       ...request,
       c: this.sourceChannels,
@@ -518,10 +524,7 @@ class DerivedSpectralDataset implements LegacySpectralDerivedDataset {
             const pixelOffset = rowOffset + x * pixelStride
             for (let channel = 0; channel < this.sourceChannels.length; channel += 1) {
               const value = input[pixelOffset + channel * componentStride] ?? Number.NaN
-              values[channel] =
-                this.#source.noDataValue !== undefined && value === this.#source.noDataValue
-                  ? Number.NaN
-                  : value
+              values[channel] = usableScalar(value, missing) ? value : Number.NaN
             }
             outputView.setFloat64(
               (y * tile.width + x) * 8,
@@ -548,7 +551,7 @@ class DerivedSpectralDataset implements LegacySpectralDerivedDataset {
 
 const tileValues = (
   tile: ScalarStrip,
-  noDataValue: number | undefined,
+  missing: ScalarNoData,
   output = new Float64Array(tile.width * tile.height),
   offset = 0,
 ): Float64Array => {
@@ -557,8 +560,7 @@ const tileValues = (
     const sourceRow = y * tile.rowStrideElements
     for (let x = 0; x < tile.width; x += 1) {
       const value = input[sourceRow + x] ?? Number.NaN
-      output[offset + y * tile.width + x] =
-        noDataValue !== undefined && value === noDataValue ? Number.NaN : value
+      output[offset + y * tile.width + x] = usableScalar(value, missing) ? value : Number.NaN
     }
   }
   return output
@@ -567,36 +569,44 @@ const tileValues = (
 const readScientificSpectralRegion = async (
   dataset: ScientificDataset,
   request: Readonly<ScientificPlaneReadRequest>,
+  missing: ScalarNoData,
 ): Promise<Float64Array> => {
   const normalized = normalizeScientificPlaneReadRequest(dataset.descriptor, request)
   const output = new Float64Array(normalized.width * normalized.height)
   for await (const tile of readScalarStrips(dataset, normalized)) {
-    tileValues(
-      tile,
-      dataset.descriptor.noDataValue,
-      output,
-      (tile.y - normalized.y) * normalized.width,
-    )
+    tileValues(tile, missing, output, (tile.y - normalized.y) * normalized.width)
   }
   return output
 }
+
+const derivedGeometry = (reference: ScientificSpatialReference | undefined) =>
+  reference === undefined
+    ? {}
+    : {
+        spatialReference: { ...reference, noData: { kind: 'scalar' as const, value: 'NaN' } },
+      }
+
+// A photon delay histogram is also a sampled signal. Keep acquisition time,
+// channel labels and spatial axes out of the calibrated window controls.
+export const isSignalAxis = (axis: ScientificAxisDescriptor): boolean =>
+  axis.kind === 'spectral' || (axis.kind === 'time' && axis.id === 'delay' && axis.unit === 'ns')
 
 class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly sourceIndices: readonly number[]
   readonly spectralAxis: string
   readonly #source: ScientificDataset
-  readonly #operation: DerivedOperation
+  readonly #operation: DerivedOperation | SpectralReductionOptions
 
   constructor(
     source: ScientificDataset,
     spectralAxis: string,
-    operation: DerivedOperation,
+    operation: DerivedOperation | SpectralReductionOptions,
     name: string,
     sourceIndices: readonly number[],
   ) {
     const axis = source.descriptor.axes.find((candidate) => candidate.id === spectralAxis)
-    if (axis === undefined || axis.kind !== 'spectral') {
+    if (axis === undefined || !isSignalAxis(axis)) {
       throw invalidInput(`Scientific axis ${spectralAxis} is not a spectral axis`)
     }
     const axes = source.descriptor.axes.filter((candidate) => candidate.id !== spectralAxis)
@@ -609,6 +619,7 @@ class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
     }
     const levels = source.descriptor.levels.map((level) => ({
       level: level.level,
+      ...derivedGeometry(level.spatialReference),
       axisLengths: level.axisLengths.filter((entry) => entry.axisId !== spectralAxis),
       ...(level.axisCoordinates === undefined
         ? {}
@@ -620,16 +631,30 @@ class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
     this.#operation = operation
     this.spectralAxis = spectralAxis
     this.sourceIndices = Object.freeze([...sourceIndices])
+    const unit = 'reduction' in operation ? source.descriptor.components[0]?.unit : undefined
     this.descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes,
       sampleType: 'float64',
-      components: [{ id: 'value', name, kind: 'scalar' }],
+      components: [{ id: 'value', name, kind: 'scalar', ...(unit === undefined ? {} : { unit }) }],
       levels,
+      ...derivedGeometry(source.descriptor.spatialReference),
       noDataValue: Number.NaN,
       metadata: {
         source: source.descriptor.metadata ?? {},
-        derived: { operation: name, spectralAxis, sourceIndices: [...sourceIndices] },
+        derived: {
+          operation: name,
+          spectralAxis,
+          sourceIndices: [...sourceIndices],
+          ...('reduction' in operation
+            ? {
+                reduction: operation.reduction,
+                from: operation.from,
+                to: operation.to,
+                coordinateUnit: axis.unit ?? axis.entries?.[0]?.spectral?.unit ?? null,
+              }
+            : {}),
+        },
       },
       capabilities: {
         regionReads: source.descriptor.capabilities.regionReads,
@@ -649,27 +674,36 @@ class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncGenerator<RasterBlock> {
     const normalized = normalizeScientificPlaneReadRequest(this.descriptor, request)
+    if ('reduction' in this.#operation) {
+      yield* this.#reduce(normalized, this.#operation.reduction)
+      return
+    }
     const firstIndex = this.sourceIndices[0]
     if (firstIndex === undefined) throw invalidInput('Spectral derivation has no source indices')
     const firstRequest = {
       ...normalized,
       fixedIndices: [...normalized.fixedIndices, { axisId: this.spectralAxis, index: firstIndex }],
     }
+    const missing = scalarNoData(this.#source.descriptor, normalized.resolutionLevel)
     for await (const tile of readScalarStrips(this.#source, firstRequest)) {
-      const sourceValues: Float64Array[] = [tileValues(tile, this.#source.descriptor.noDataValue)]
+      const sourceValues: Float64Array[] = [tileValues(tile, missing)]
       for (let index = 1; index < this.sourceIndices.length; index += 1) {
         const sourceIndex = this.sourceIndices[index]
         if (sourceIndex === undefined) continue
         sourceValues.push(
-          await readScientificSpectralRegion(this.#source, {
-            ...normalized,
-            fixedIndices: [
-              ...normalized.fixedIndices,
-              { axisId: this.spectralAxis, index: sourceIndex },
-            ],
-            y: tile.y,
-            height: tile.height,
-          }),
+          await readScientificSpectralRegion(
+            this.#source,
+            {
+              ...normalized,
+              fixedIndices: [
+                ...normalized.fixedIndices,
+                { axisId: this.spectralAxis, index: sourceIndex },
+              ],
+              y: tile.y,
+              height: tile.height,
+            },
+            missing,
+          ),
         )
       }
       const sampleCount = tile.width * tile.height
@@ -693,6 +727,57 @@ class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
       }
     }
   }
+
+  async *#reduce(
+    request: NormalizedScientificPlaneReadRequest,
+    reduction: 'sum' | 'mean',
+  ): AsyncGenerator<RasterBlock> {
+    // Reuse one accumulator regardless of the number of selected channels.
+    const { width, signal } = request
+    const rows = Math.min(64, request.height, Math.floor(1_048_576 / width))
+    if (rows < 1) throw limitExceeded('Spectral reduction exceeds 1,048,576 samples per row')
+    const sums = new Float64Array(width * rows)
+    const missing = scalarNoData(this.#source.descriptor, request.resolutionLevel)
+    for (let y = request.y; y < request.y + request.height; y += rows) {
+      const height = Math.min(rows, request.y + request.height - y)
+      sums.fill(0, 0, width * height)
+      for (const index of this.sourceIndices) {
+        throwIfAborted(signal)
+        const plane = normalizeScientificPlaneReadRequest(this.#source.descriptor, {
+          ...request,
+          y,
+          height,
+          fixedIndices: [...request.fixedIndices, { axisId: this.spectralAxis, index }],
+        })
+        for await (const tile of readScalarStrips(this.#source, plane)) {
+          let target = (tile.y - y) * width
+          for (let row = 0; row < tile.height; row++) {
+            let source = row * tile.rowStrideElements
+            for (let x = 0; x < width; x++) {
+              const value = tile.data[source++] ?? Number.NaN
+              sums[target] = usableScalar(value, missing) ? (sums[target] ?? 0) + value : Number.NaN
+              target++
+            }
+          }
+        }
+      }
+      throwIfAborted(signal)
+      const data = new Uint8Array(width * height * 8)
+      const view = new DataView(data.buffer)
+      const divisor = reduction === 'mean' ? this.sourceIndices.length : 1
+      for (let i = 0; i < width * height; i++)
+        view.setFloat64(i * 8, (sums[i] ?? Number.NaN) / divisor)
+      yield {
+        x: request.x,
+        y,
+        width,
+        height,
+        stride: width * 8,
+        format: { sampleType: 'float64', channels: 1, planar: false },
+        data,
+      }
+    }
+  }
 }
 
 export interface LegacySpectralRangeOptions {
@@ -702,6 +787,64 @@ export interface LegacySpectralRangeOptions {
 
 export interface SpectralRangeOptions extends LegacySpectralRangeOptions {
   readonly spectralAxis: string
+}
+
+export interface SpectralReductionOptions extends SpectralRangeOptions {
+  readonly reduction: 'sum' | 'mean'
+}
+
+/** Reduce channels whose calibrated centers fall in the inclusive range, without weighting by spacing.
+ * An invalid or missing contribution yields NaN. The calculation preserves the source sample unit. */
+export const reduceSpectralRange = (
+  dataset: ScientificDataset,
+  options: Readonly<SpectralReductionOptions>,
+): SpectralDerivedDataset => {
+  const { spectralAxis, from, to, reduction } = options
+  if (reduction !== 'sum' && reduction !== 'mean')
+    throw invalidInput('Choose a spectral sum or mean')
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from > to)
+    throw invalidInput('Spectral reduction requires finite from <= to')
+  const { axes, components, capabilities, levels } = dataset.descriptor
+  if (components.length !== 1 || !capabilities.regionReads)
+    throw unsupportedOperation('Spectral reduction requires single-component region reads')
+  const axis = axes.find(({ id }) => id === spectralAxis)
+  if (!axis || !isSignalAxis(axis))
+    throw invalidInput('Select a calibrated spectral axis or photon delay')
+  if (axis.length > 1_000_000) throw limitExceeded('Spectral reduction exceeds 1,000,000 channels')
+  if (
+    levels.some(
+      (level) =>
+        level.axisLengths.some(
+          (entry) => entry.axisId === spectralAxis && entry.length !== axis.length,
+        ) || level.axisCoordinates?.some((entry) => entry.axisId === spectralAxis),
+    )
+  ) {
+    throw unsupportedOperation('Spectral reduction requires a shared calibration across levels')
+  }
+  const indices: number[] = []
+  const { coordinates } = axis
+  if (coordinates.type === 'linear' || coordinates.type === 'lookup') {
+    // A narrow window on a long axis only needs to retain the selected indices.
+    for (let i = 0; i < axis.length; i++) {
+      const center =
+        coordinates.type === 'linear'
+          ? coordinates.origin + coordinates.step * i
+          : coordinates.values[i]
+      if (center !== undefined && center >= from && center <= to) indices.push(i)
+    }
+  } else {
+    for (const { center, channel } of scientificSpectralChannels(dataset, spectralAxis)) {
+      if (center >= from && center <= to) indices.push(channel)
+    }
+  }
+  if (!indices.length) throw invalidInput('Spectral range contains no channel centers')
+  return new DerivedScientificSpectralDataset(
+    dataset,
+    spectralAxis,
+    { spectralAxis, from, to, reduction },
+    `${reduction} of ${indices.length} channels`,
+    indices,
+  )
 }
 
 export function integrateSpectralRange(

@@ -20,6 +20,7 @@ import {
 } from '../benchmark/tia-ser/generated-fixture.ts'
 import { createGeneratedVeloxEmdFixture } from '../benchmark/velox-emd/generated-fixture.ts'
 import { createGeneratedVeloxSpectrumFixture } from '../benchmark/velox-emd/generated-spectrum-fixture.ts'
+import { shuffledScaleOffsetChunk } from '../tests/fixtures/hdf5-shuffle.ts'
 import { createWasmAvifAccelerator } from '../src/accelerator-entries/wasm-avif-browser.ts'
 import { createWasmJpegAccelerator } from '../src/accelerator-entries/wasm-jpeg-browser.ts'
 import { createWasmPngAccelerator } from '../src/accelerator-entries/wasm-png-browser.ts'
@@ -67,6 +68,7 @@ import {
   parseDicomPart10,
 } from '../src/scientific/formats/dicom/parser.ts'
 import { openHdf5File } from '../src/scientific/formats/hdf5-file.ts'
+import { createNetcdf4Reader } from '../src/scientific/readers/netcdf4.ts'
 import type { Hdf5FilterPipeline } from '../src/scientific/formats/hdf5-filter-message.ts'
 import { decodeHdf5ChunkFilters, hdf5Fletcher32 } from '../src/scientific/formats/hdf5-filters.ts'
 import {
@@ -425,9 +427,47 @@ const hdf5Filters = async (): Promise<BrowserWorkflowResult> => {
   if (decoded.some((value, index) => value !== raw[index])) {
     throw new Error('Browser HDF5 filter output did not match the input')
   }
+  const packed = shuffledScaleOffsetChunk()
+  const values = await decodeHdf5ChunkFilters(packed.encoded, 20, 4, packed.pipeline, 0, {
+    datatype: packed.datatype,
+  })
+  const words = new DataView(values.buffer, values.byteOffset, values.byteLength)
+  for (let i = 0; i < 5; i++) {
+    if (words.getUint32(i * 4, true) !== i) throw new Error('Incorrect HDF5 Scale-Offset sample')
+  }
   return {
-    detail: 'portable HDF5 Fletcher32, Deflate, and Shuffle filters decoded in reverse order',
-    outputBytes: decoded.byteLength,
+    detail: 'HDF5 Fletcher32, Deflate, Shuffle and Scale-Offset filters decoded in reverse order',
+    outputBytes: decoded.byteLength + values.byteLength,
+  }
+}
+
+const netcdf4CF = async (bytes: readonly number[]): Promise<BrowserWorkflowResult> => {
+  const file = new File([Uint8Array.from(bytes)], 'packed.nc')
+  const reader = createNetcdf4Reader({ decodeCF: true })
+  const doc = await reader.open(createScientificFileContext(file))
+  try {
+    const dataset = await doc.openDataset('/air')
+    const latitude = dataset.descriptor.axes[1]?.coordinates
+    if (
+      !dataset.readSeries ||
+      latitude?.type !== 'lookup' ||
+      latitude.values.join(',') !== '55,45,23'
+    )
+      throw new Error('NetCDF-4 latitude calibration is missing')
+    const samples: number[] = []
+    for await (const block of dataset.readSeries({
+      axisId: 'axis2',
+      fixedIndices: [
+        { axisId: 'axis0', index: 1 },
+        { axisId: 'axis1', index: 1 },
+      ],
+    })) {
+      const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+      for (let i = 0; i < block.data.byteLength; i += 8) samples.push(view.getFloat64(i))
+    }
+    return { detail: samples.join(','), outputBytes: samples.length * 8 }
+  } finally {
+    await doc.close?.()
   }
 }
 
@@ -2642,7 +2682,7 @@ const browserTiffFixture = (
 
 const scientificTiffDocument = async (): Promise<BrowserWorkflowResult> => {
   const xml = new TextEncoder().encode(
-    '<?xml version="1.0"?><OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06"><Image ID="Image:0"><Pixels ID="Pixels:0" DimensionOrder="XYZCT" Type="uint16" SizeX="2" SizeY="1" SizeZ="1" SizeC="3" SizeT="1" PhysicalSizeX="0.5" PhysicalSizeXUnit="µm"><Channel ID="Channel:0" Name="RGB" SamplesPerPixel="3"/><TiffData IFD="0" PlaneCount="1"/></Pixels></Image></OME>',
+    '<?xml version="1.0"?><OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06"><Image ID="Image:0"><Pixels ID="Pixels:0" DimensionOrder="XYZCT" Type="uint16" SizeX="2" SizeY="1" SizeZ="1" SizeC="3" SizeT="1" PhysicalSizeX="0.5" PhysicalSizeXUnit="µm" TimeIncrement="12.5" TimeIncrementUnit="ms"><Channel ID="Channel:0" Name="RGB" SamplesPerPixel="3"/><TiffData IFD="0" PlaneCount="1"/></Pixels></Image></OME>',
   )
   const description = Uint8Array.from([...xml, 0])
   const feiMetadata = Uint8Array.from([
@@ -2763,10 +2803,14 @@ const scientificTiffDocument = async (): Promise<BrowserWorkflowResult> => {
   const x = dataset.descriptor.axes.find((axis) => axis.id === 'x')
   const y = dataset.descriptor.axes.find((axis) => axis.id === 'y')
   const channel = dataset.descriptor.axes.find((axis) => axis.id === 'channel')
+  const time = dataset.descriptor.axes.find((axis) => axis.id === 'time')
   if (
     x?.length !== 2 ||
     y?.length !== 1 ||
     channel?.length !== 1 ||
+    time?.unit !== 'ms' ||
+    time.coordinates.type !== 'linear' ||
+    time.coordinates.step !== 12.5 ||
     dataset.descriptor.components.length !== 3 ||
     dataset.descriptor.sampleType !== 'uint16' ||
     x.coordinates.type !== 'linear' ||
@@ -6350,6 +6394,7 @@ const harness: BrowserCompatibilityHarness = Object.freeze({
   heifPqDisplay,
   heifSequence,
   hdf5DatasetBlocks,
+  netcdf4CF,
   hdf5Filters,
   dicomEncapsulatedFileSmoke,
   dicomJpegBaselineFileSmoke,

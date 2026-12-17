@@ -1,0 +1,190 @@
+import { type AbortOptions, throwIfAborted } from '../../abort.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { readExactly } from '../../source.ts'
+import { parseXmlDocument, type XmlElement, xmlChildren, xmlLocalName } from '../../xml.ts'
+import { normalizeScientificRelativeName, type ScientificResource } from '../reader.ts'
+
+const productSchema = 's1Level1ProductSchema'
+const measurementSchema = 's1Level1MeasurementSchema'
+
+const readXml = async (resource: ScientificResource, limit: number, options: AbortOptions) => {
+  throwIfAborted(options.signal)
+  const { source } = resource
+  if (source.size > limit) throw limitExceeded('Sentinel-1 XML exceeds its metadata budget')
+  const bytes = await readExactly(source, 0, source.size, options)
+  let text: string
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    throw invalidInput('Invalid UTF-8 in Sentinel-1 XML')
+  }
+  return parseXmlDocument(text, { maxCharacters: limit, maxElements: 100000 })
+}
+
+const child = (parent: XmlElement, key: string) => {
+  const entries = xmlChildren(parent, key)
+  const first = entries[0]
+  if (!first || entries.length !== 1) throw invalidInput(`Expected one Sentinel-1 ${key} element`)
+  return first
+}
+
+const field = (parent: XmlElement, key: string) => {
+  const node = child(parent, key)
+  const value = node.text.trim()
+  if (node.children.length || !value || value.length > 128)
+    throw invalidInput(`Invalid Sentinel-1 ${key}`)
+  return value
+}
+
+const positive = (parent: XmlElement, key: string, integer = false) => {
+  const raw = field(parent, key)
+  const numeric = integer ? /^\d+$/u : /^\+?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/u
+  if (!numeric.test(raw)) throw invalidInput(`Invalid Sentinel-1 ${key}`)
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n <= 0 || (integer && !Number.isSafeInteger(n)))
+    throw invalidInput(`Invalid Sentinel-1 ${key}`)
+  return n
+}
+
+const records = (parent: XmlElement, kind: string) => {
+  const byId = new Map<string, XmlElement>()
+  for (const item of xmlChildren(parent, kind)) {
+    const id = item.attributes.ID
+    if (!id || byId.has(id)) throw invalidInput(`Missing or duplicate Sentinel-1 ${kind} ID`)
+    byId.set(id, item)
+  }
+  return byId
+}
+
+const contents = (record: XmlElement) => child(child(record, 'metadataWrap'), 'xmlData')
+
+const location = (object: XmlElement) => {
+  const href = child(child(object, 'byteStream'), 'fileLocation').attributes.href
+  const name = normalizeScientificRelativeName(href?.replace(/^\.\//u, ''))
+  const allowed =
+    object.attributes.repID === productSchema
+      ? /^annotation\/[a-z0-9_.-]+\.xml$/iu
+      : /^measurement\/[a-z0-9_.-]+\.tiff?$/iu
+  if (!allowed.test(name)) throw invalidInput('Invalid Sentinel-1 object location')
+  return name
+}
+
+const referencedObject = (record: XmlElement, objects: ReadonlyMap<string, XmlElement>) => {
+  const id = child(record, 'dataObjectPointer').attributes.dataObjectID
+  const object = id && objects.get(id)
+  if (!object) throw invalidInput('Unknown Sentinel-1 data object')
+  return object
+}
+
+export const readSafeManifest = async (primary: ScientificResource, options: AbortOptions) => {
+  const root = await readXml(primary, 1048576, options)
+  if (
+    xmlLocalName(root.name) !== 'XFDU' ||
+    !root.attributes.version?.includes('/sentinel-1/sar/level-1/grd/')
+  )
+    throw unsupportedOperation('Expected a Sentinel-1 Level-1 GRD SAFE manifest')
+  const metadata = records(child(root, 'metadataSection'), 'metadataObject')
+  const objects = records(child(root, 'dataObjectSection'), 'dataObject')
+  const general = metadata.get('generalProductInformation')
+  const source = metadata.get('platform')
+  const period = metadata.get('acquisitionPeriod')
+  if (!general || !source || !period) throw invalidInput('Missing Sentinel-1 product metadata')
+  const platform = child(contents(source), 'platform')
+  if (field(platform, 'familyName') !== 'SENTINEL-1')
+    throw unsupportedOperation('Expected a Sentinel-1 platform')
+  const acquisition = child(contents(period), 'acquisitionPeriod')
+  const missionId = `S1${field(platform, 'number')}`
+  const startTime = field(acquisition, 'startTime')
+  const stopTime = field(acquisition, 'stopTime')
+  const info = child(contents(general), 'standAloneProductInformation')
+  if (field(info, 'productType') !== 'GRD')
+    throw unsupportedOperation('Sentinel-1 requires a GRD product')
+  const take = positive(info, 'missionDataTakeID', true)
+  const polarizations = xmlChildren(info, 'transmitterReceiverPolarisation').map((p) =>
+    p.text.trim(),
+  )
+  if (
+    polarizations.length < 1 ||
+    polarizations.length > 2 ||
+    polarizations.some((p) => !/^[HV]{2}$/u.test(p) || p[0] !== polarizations[0]?.[0]) ||
+    new Set(polarizations).size !== polarizations.length
+  )
+    throw invalidInput('Invalid Sentinel-1 polarization list')
+  const container = child(child(root, 'informationPackageMap'), 'contentUnit')
+  const pairs = []
+  const seen = new Set<string>()
+  // The content unit points to a measurement and references several metadata
+  // records by ID. Follow only the product annotation, never calibration or
+  // noise tables. File order is unrelated to polarization.
+  for (const unit of xmlChildren(container, 'contentUnit')) {
+    if (unit.attributes.repID !== measurementSchema) continue
+    if (pairs.length >= polarizations.length)
+      throw unsupportedOperation('Multiple Sentinel-1 measurements per polarization')
+    const image = referencedObject(unit, objects)
+    if (image.attributes.repID !== measurementSchema)
+      throw invalidInput('Invalid Sentinel-1 measurement link')
+    let product: XmlElement | undefined
+    for (const id of unit.attributes.dmdID?.trim().split(/\s+/u) ?? []) {
+      const record = metadata.get(id)
+      if (!record) throw invalidInput('Unknown Sentinel-1 annotation record')
+      const ref = referencedObject(record, objects)
+      if (ref.attributes.repID !== productSchema) continue
+      if (product) throw invalidInput('Ambiguous Sentinel-1 product annotation')
+      product = ref
+    }
+    if (!product) throw invalidInput('Missing Sentinel-1 product annotation')
+    const measurement = location(image)
+    const annotation = location(product)
+    const stem = annotation.slice('annotation/'.length, -4)
+    if (measurement.slice('measurement/'.length, measurement.lastIndexOf('.')) !== stem)
+      throw invalidInput('Sentinel-1 annotation and measurement stems differ')
+    if (seen.has(measurement) || seen.has(annotation))
+      throw invalidInput('Repeated Sentinel-1 measurement or annotation')
+    seen.add(measurement)
+    seen.add(annotation)
+    pairs.push({ measurement, annotation })
+  }
+  const count = Array.from(objects.values()).filter(
+    (item) => item.attributes.repID === measurementSchema,
+  ).length
+  if (pairs.length !== polarizations.length || count !== pairs.length)
+    throw unsupportedOperation('Sentinel-1 requires one GRD measurement per polarization')
+  return { take, polarizations, pairs, missionId, startTime, stopTime }
+}
+
+export const readGrdAnnotation = async (resource: ScientificResource, options: AbortOptions) => {
+  const root = await readXml(resource, 8 * 1024 * 1024, options)
+  if (xmlLocalName(root.name) !== 'product')
+    throw invalidInput('Expected a Sentinel-1 annotation product')
+  const ads = child(root, 'adsHeader')
+  const info = child(child(root, 'generalAnnotation'), 'productInformation')
+  const pixels = child(child(root, 'imageAnnotation'), 'imageInformation')
+  const missionId = field(ads, 'missionId')
+  if (
+    !/^S1[A-Z]$/u.test(missionId) ||
+    field(ads, 'productType') !== 'GRD' ||
+    field(info, 'projection') !== 'Ground Range' ||
+    field(pixels, 'pixelValue') !== 'Detected' ||
+    field(pixels, 'outputPixels') !== '16 bit Unsigned Integer'
+  )
+    throw unsupportedOperation('Expected detected Sentinel-1 GRD uint16 measurements')
+  const incidenceAngle = positive(pixels, 'incidenceAngleMidSwath')
+  if (incidenceAngle > 90) throw invalidInput('Invalid Sentinel-1 incidence angle')
+  return {
+    missionId,
+    productType: 'GRD',
+    mode: field(ads, 'mode'),
+    swath: field(ads, 'swath'),
+    polarization: field(ads, 'polarisation'),
+    startTime: field(ads, 'startTime'),
+    stopTime: field(ads, 'stopTime'),
+    absoluteOrbitNumber: positive(ads, 'absoluteOrbitNumber', true),
+    missionDataTakeId: positive(ads, 'missionDataTakeId', true),
+    pass: field(info, 'pass'),
+    width: positive(pixels, 'numberOfSamples', true),
+    height: positive(pixels, 'numberOfLines', true),
+    rangePixelSpacing: positive(pixels, 'rangePixelSpacing'),
+    azimuthPixelSpacing: positive(pixels, 'azimuthPixelSpacing'),
+    incidenceAngleMidSwath: incidenceAngle,
+  }
+}

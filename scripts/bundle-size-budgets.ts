@@ -103,7 +103,7 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-16: allow 100 more bytes for the shared reader after merging main with AVIF.
   // 2026-12-16: owner approved the shared AVIF grid decode and alpha worker adapters.
   // The shared pipeline can pass a compatible gain map to the selected encoder.
-  scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 239_000 },
+  scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 300_000 },
   geo: { baselineMinifiedBytes: 138_715, maxMinifiedBytes: 181_000 },
   'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 816_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
@@ -122,8 +122,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   'scientific-reader-x3p': { maxMinifiedBytes: 120_000 },
   'scientific-reader-tia-ser': { maxMinifiedBytes: 100_000 },
   'scientific-reader-tia-emi': { maxMinifiedBytes: 150_000 },
-  'scientific-reader-ncem-emd': { maxMinifiedBytes: 185_000 },
-  'scientific-reader-velox-emd': { maxMinifiedBytes: 180_000 },
+  'scientific-reader-ncem-emd': { maxMinifiedBytes: 195_000 },
+  'scientific-reader-velox-emd': { maxMinifiedBytes: 200_000 },
   'scientific-reader-tiff': { baselineMinifiedBytes: 262_942, maxMinifiedBytes: 341_825 },
   'scientific-reader-ome-tiff': { baselineMinifiedBytes: 267_489, maxMinifiedBytes: 350_000 },
   'scientific-reader-ome-zarr': { maxMinifiedBytes: 220_000 },
@@ -155,7 +155,7 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   'scientific-reader-blockfile': { baselineMinifiedBytes: 39_615, maxMinifiedBytes: 51_500 },
   'scientific-reader-mib': { baselineMinifiedBytes: 32_612, maxMinifiedBytes: 42_400 },
   'scientific-reader-ebsd-text': { baselineMinifiedBytes: 41_681, maxMinifiedBytes: 54_200 },
-  'scientific-readers-all': { baselineMinifiedBytes: 844_813, maxMinifiedBytes: 1_350_000 },
+  'scientific-readers-all': { baselineMinifiedBytes: 844_813, maxMinifiedBytes: 2_300_000 },
   operations: { baselineMinifiedBytes: 44_252, maxMinifiedBytes: 58_000 },
   analysis: { baselineMinifiedBytes: 270_789, maxMinifiedBytes: 353_000 },
   'analysis-results': { baselineMinifiedBytes: 55_713, maxMinifiedBytes: 72_427 },

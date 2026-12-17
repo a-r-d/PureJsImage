@@ -23,6 +23,7 @@ export const gsfReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
 
 export const gsfReader: ScientificReader = Object.freeze({
   descriptor: gsfReaderDescriptor,
+  matchesHeader: (bytes: Uint8Array) => gsfMagic.every((byte, index) => bytes[index] === byte),
   async probe(context: Readonly<ScientificOpenContext>) {
     throwIfAborted(context.signal)
     const prefix = await context.primary.source.read(0, gsfMagic.byteLength, {

@@ -8,7 +8,7 @@ import { MemorySource } from '../../../source.ts'
 import type { DicomLimits } from './limits.ts'
 import type { DicomPixelDescription } from './pixel-description.ts'
 
-const jpegLimits = (limits: Readonly<DicomLimits>) =>
+export const jpegLimits = (limits: Readonly<DicomLimits>) =>
   resolveLimits({
     maxWidth: limits.maxColumns,
     maxHeight: limits.maxRows,
@@ -17,7 +17,7 @@ const jpegLimits = (limits: Readonly<DicomLimits>) =>
     maxFrames: 1,
   })
 
-const requireDicomJpegCodestream = (
+export const requireDicomJpegCodestream = (
   encoded: Uint8Array,
   options: {
     readonly sofMarker: number
@@ -40,7 +40,11 @@ const requireDicomJpegCodestream = (
     )
   }
   if (inspection.componentCount !== (options.componentCount ?? 1)) {
-    throw invalidInput(`${options.label} requires exactly one component`)
+    throw invalidInput(
+      options.componentCount === 3
+        ? `${options.label} requires exactly three components`
+        : `${options.label} requires exactly one component`,
+    )
   }
   if (inspection.width !== options.columns || inspection.height !== options.rows) {
     throw invalidInput(

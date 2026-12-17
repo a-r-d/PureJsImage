@@ -54,10 +54,15 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
               <header><span>01</span><div><p>Source</p><h2 id="scientific-open-title">Open a scientific raster</h2></div></header>
               <div id="scientific-generic-source" hidden>
                 <label class="scientific-file-label">Local files and companions<input id="scientific-generic-files" type="file" multiple></label>
+                <label class="scientific-file-label">Or select a local store folder<input id="scientific-generic-folder" type="file" webkitdirectory multiple></label>
+                <div id="scientific-zarr-missing" hidden>
+                  <label class="scientific-file-label">Add hidden Zarr v2 files<input id="scientific-zarr-metadata" type="file" multiple></label>
+                  <p class="scientific-quant-note">Some folder pickers omit hidden files. For a Zarr v2 array, show hidden files in the file picker and select .zarray and .zattrs together from this folder.</p>
+                </div>
                 <label>Primary file<select id="scientific-generic-primary" disabled><option>Select files first</option></select></label>
-                <label>Reader<select id="scientific-generic-reader"><option value="">Automatic bounded probing</option>{packageMetrics.scientificReaders.map((reader) => <option value={reader.id}>{reader.format} · {reader.id}</option>)}</select></label>
+                <label>Reader<select id="scientific-generic-reader"><option value="">Automatic bounded probing</option><option value="dicom-series">DICOM series · assemble selected slices</option>{packageMetrics.scientificReaders.map((reader) => <option value={reader.id}>{reader.format} · {reader.id}</option>)}</select></label>
                 <button class="button secondary small" id="scientific-open-generic" type="button" disabled>Open selected files</button>
-                <p class="scientific-quant-note">The reader can only see the files you select. OME-Zarr is directory-like and needs the whole store. Open a public store in the <a href="../ome-zarr/">OME-Zarr viewer</a>.</p>
+                <p class="scientific-quant-note">For a local store, select the folder containing its metadata and chunks. Check the primary file before opening it. Only selected files are available to the reader. Use the <a href="../ome-zarr/">OME-Zarr viewer</a> for public stores.</p>
               </div>
               <div id="scientific-surface-source">
                 <button class="button small" id="scientific-sample-surface" type="button">Try a sample GSF height map</button>
@@ -94,6 +99,60 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
                   <label>Vertical axis<select id="scientific-generic-axis-y"></select></label>
                 </div>
                 <div id="scientific-generic-fixed-axes"></div>
+                <div id="detector-active" hidden>
+                  <p class="scientific-quant-note">Click a scan position on the map to inspect its pattern.</p>
+                  <button class="button secondary small" id="detector-back" type="button">Back to pattern</button>
+                </div>
+                <button id="scientific-show-axes" class="button small" type="button" hidden>Show selected axes</button>
+                <div id="scientific-events" hidden>
+                  <div class="scientific-inline-fields">
+                    <label>From (µs)<input id="scientific-events-from" type="number" min="0" required></label>
+                    <label>To (µs)<input id="scientific-events-to" type="number" min="0" required></label>
+                  </div>
+                  <p class="scientific-quant-note" id="scientific-events-recording"></p>
+                  <button class="button small" id="scientific-events-apply" type="button">Count events in interval</button>
+                </div>
+                <div id="scientific-spectral-map" hidden>
+                  <label><span id="scientific-spectral-label">Spectral map</span>
+                    <select id="scientific-spectral-reduction">
+                      <option value="single">Single channel</option>
+                      <option value="sum">Sum channels</option>
+                      <option value="mean">Mean of channels</option>
+                    </select>
+                  </label>
+                  <div id="scientific-spectral-window" hidden>
+                    <div class="scientific-inline-fields">
+                      <label>From<input id="scientific-spectral-from" type="number" step="any" required></label>
+                      <label>To<input id="scientific-spectral-to" type="number" step="any" required></label>
+                    </div>
+                    <p class="scientific-quant-note">Includes both endpoints. Each channel counts equally. A missing sample leaves a gap in the map.</p>
+                  </div>
+                </div>
+                <details id="scientific-crop" hidden>
+                  <summary>Preview or export a numeric crop</summary>
+                  <p class="scientific-quant-note">Use zero-based coordinates at the selected resolution. NPY keeps the sample values. JSON records the selection, units and available calibration. Both omit vendor metadata, spatial transforms and display settings.</p>
+                  <label id="crop-level-field" hidden>Resolution<select id="crop-level"></select></label>
+                  <div class="scientific-inline-fields">
+                    <label>X<input id="crop-x" type="number" min="0" required></label>
+                    <label>Y<input id="crop-y" type="number" min="0" required></label>
+                    <label>Width<input id="crop-width" type="number" min="1" required></label>
+                    <label>Height<input id="crop-height" type="number" min="1" required></label>
+                  </div>
+                  <div id="crop-preview-actions">
+                    <button class="button secondary small" id="crop-preview" type="button">Preview crop</button>
+                    <button class="button secondary small" id="crop-reset" type="button">Reset view</button>
+                  </div>
+                  <div id="detector-controls" hidden>
+                    <p class="scientific-quant-note">Use this crop as a virtual detector across the scan. Missing samples do not contribute. An empty result stays missing.</p>
+                    <button class="button secondary small" id="detector-sum" type="button">Map detector sum</button>
+                    <button class="button secondary small" id="detector-mean" type="button">Map detector mean</button>
+                  </div>
+                  <button class="button secondary small" id="crop-prepare" type="button">Prepare crop</button>
+                  <p class="scientific-quant-note" role="status" id="crop-status"></p>
+                  <div id="crop-links" hidden>
+                    <a id="crop-array" download="crop.npy">Download NPY</a> · <a id="crop-sidecar" download="crop.json">Download JSON</a>
+                  </div>
+                </details>
               </div>
               <label id="scientific-display-mode-field" hidden>Hyperspectral view<select id="scientific-display-mode"><option value="band">Single band</option><option value="composite">False-color RGB</option></select></label>
               <label>Palette<select id="scientific-palette"><option>viridis</option><option>grayscale</option><option>magma</option><option>inferno</option><option>plasma</option></select></label>
@@ -128,13 +187,51 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
           </aside>
 
           <div class="scientific-main-panel">
-            <div class="scientific-canvas-stage">
-              <canvas id="scientific-canvas" width="128" height="96" aria-label="Rendered scientific raster"></canvas>
-              <div id="scientific-empty">Choose a sample or open local scientific data.</div>
-              <div id="scientific-loading" hidden>Working in a Web Worker…</div>
+            <div class="scientific-images">
+              <div class="scientific-canvas-stage">
+                <canvas id="scientific-canvas" width="128" height="96" aria-label="Rendered scientific raster"></canvas>
+                <div class="spectrum-marker" id="spectrum-marker-a" hidden aria-hidden="true"></div>
+                <div class="spectrum-marker" id="spectrum-marker-b" hidden aria-hidden="true"></div>
+                <div id="scientific-empty">Choose a sample or open local scientific data.</div>
+                <div id="scientific-loading" hidden>Working in a Web Worker…</div>
+              </div>
+              <div class="scientific-canvas-stage" id="scientific-comparison" hidden>
+                <canvas id="scientific-comparison-image" aria-labelledby="scientific-comparison-label"></canvas>
+              </div>
+              <p id="scientific-comparison-caption" hidden><strong id="scientific-comparison-label"></strong></p>
             </div>
             <p id="scientific-status" class="scientific-status" aria-live="polite">Ready.</p>
             <p id="scientific-selection" class="scientific-selection" hidden></p>
+            <section id="scientific-spectra" hidden aria-label="Compare spectra">
+              <h3>Compare spectra</h3>
+              <p>Click a pixel or drag across the image. Each line shows the mean at each channel in the selected rectangle.</p>
+              <div class="spectrum-actions">
+                <button type="button" id="spectrum-a" aria-pressed="true">Region A</button>
+                <button type="button" id="spectrum-b" aria-pressed="false">Region B</button>
+                <button type="button" id="spectrum-clear">Clear</button>
+                <button type="button" id="spectrum-export" disabled>Download CSV</button>
+              </div>
+              <details>
+                <summary>Enter pixel coordinates</summary>
+                <form id="spectrum-form">
+                  <label>X<input type="number" required min="0" value="0" id="spectrum-x" /></label>
+                  <label>Y<input type="number" required min="0" value="0" id="spectrum-y" /></label>
+                  <label>Width<input type="number" required min="1" value="1" id="spectrum-w" /></label>
+                  <label>Height<input type="number" required min="1" value="1" id="spectrum-h" /></label>
+                  <button type="submit">Read region</button>
+                </form>
+              </details>
+              <output id="spectrum-status" aria-live="polite"></output>
+              <div id="spectrum-result" hidden>
+                <div class="spectrum-legend">
+                  <span id="spectrum-legend-a" hidden></span>
+                  <span id="spectrum-legend-b" hidden></span>
+                </div>
+                <canvas id="spectrum-plot" aria-label="Mean spectra of the selected regions"></canvas>
+                <output id="spectrum-cursor"></output>
+                <p>Drag along the plot to map a range. The endpoints snap to channel centers. You can also type the limits under Spectral map.</p>
+              </div>
+            </section>
             <dl class="scientific-metrics">
               <div><dt>Source</dt><dd id="scientific-metric-name">Not loaded</dd></div>
               <div><dt>Dimensions</dt><dd id="scientific-metric-dimensions">Not loaded</dd></div>
@@ -144,6 +241,7 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
               <div><dt>Native min/max</dt><dd id="scientific-metric-native-range">Not measured</dd></div>
               <div><dt>Display range</dt><dd id="scientific-metric-range">Not rendered</dd></div>
               <div><dt id="scientific-metric-bytes-label">Input size</dt><dd id="scientific-metric-bytes">Not loaded</dd></div>
+              <div id="scientific-io" hidden><dt>File reads through this view</dt><dd id="scientific-io-count"></dd></div>
               <div><dt>Render time</dt><dd id="scientific-metric-time">Not rendered</dd></div>
             </dl>
             <p class="scientific-quant-note">The palette, stretch, scale and relief settings change the preview only.</p>
@@ -170,7 +268,7 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
             </article>
           ))}
         </div>
-        <p class="scientific-quant-note"><strong>How automatic detection works.</strong> The generic tab builds its catalog from the capability manifest and package exports. It uses the file name and media type to choose candidate readers, then checks the file contents. If detection fails, select the reader yourself.</p>
+        <p class="scientific-quant-note"><strong>How automatic detection works.</strong> The generic tab builds its catalog from the capability manifest and package exports. It checks a short file header, file names and the media type before loading candidate readers. Each reader checks the file contents. If detection fails, select the reader yourself.</p>
         <p><a class="text-link" href="../scientific-formats/">Check supported data types, limits and benchmarks by format →</a></p>
       </div>
     </section>

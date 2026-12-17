@@ -480,3 +480,43 @@ describe('image-codec scientific readers', () => {
     await expect(iterator.next()).rejects.toMatchObject({ name: 'AbortError' })
   })
 })
+
+it('reads native grayscale PNG16 without rounding low bits or applying the gamma tag', async () => {
+  const image = new PNG({ width: 3, height: 1 })
+  image.gamma = 1
+  image.data = Buffer.from(Uint16Array.of(1, 0x1234, 65535).buffer)
+  const bytes = PNG.sync.write(image, { colorType: 0, inputColorType: 0, bitDepth: 16 })
+  const doc = await pngReader.open({ primary: { id: 'gray.png', source: new MemorySource(bytes) } })
+  const dataset = await doc.openDataset('image')
+  expect(dataset.descriptor.sampleType).toBe('uint16')
+  const output: number[] = []
+  for await (const block of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+    output.push(...block.data.subarray(0, 6))
+    block.release?.()
+  }
+  expect(output).toEqual([0, 1, 18, 52, 255, 255])
+})
+
+it.each([2, 6] as const)('preserves PNG16 color samples for color type %i', async (colorType) => {
+  const image = new PNG({ width: 1, height: 1 })
+  const values = Uint16Array.of(1, 0x1234, 65535, 0x8001).slice(0, colorType === 2 ? 3 : 4)
+  image.data = Buffer.from(values.buffer)
+  const bytes = PNG.sync.write(image, {
+    colorType,
+    inputColorType: colorType,
+    bitDepth: 16,
+    inputHasAlpha: colorType === 6,
+  })
+  const doc = await pngReader.open({
+    primary: { id: 'color.png', source: new MemorySource(bytes) },
+  })
+  const dataset = await doc.openDataset('image')
+  expect(dataset.descriptor.sampleType).toBe('uint16')
+  expect(dataset.descriptor.components).toHaveLength(values.length)
+  const output: number[] = []
+  for await (const block of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+    output.push(...block.data.subarray(0, values.byteLength))
+    block.release?.()
+  }
+  expect(output).toEqual([0, 1, 18, 52, 255, 255, 128, 1].slice(0, values.byteLength))
+})

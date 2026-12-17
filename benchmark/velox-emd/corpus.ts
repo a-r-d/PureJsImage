@@ -23,6 +23,8 @@ export interface VeloxEmdSpectrumCorpusFixture {
   readonly entry: string
   readonly file: string
   readonly sha256: string
+  readonly denseId: string
+  readonly denseSha256: string
   readonly denseSpectra: number
   readonly spectrumStreams: number
   readonly streamId: string
@@ -191,6 +193,8 @@ const parseManifest = (value: unknown): VeloxEmdCorpusManifestValue => {
       entry: safeFile(requiredString(entry, 'entry'), 'entry'),
       file: safeFile(requiredString(entry, 'file'), 'file'),
       sha256: checksum(requiredString(entry, 'sha256'), 'sha256'),
+      denseId: requiredString(entry, 'denseId'),
+      denseSha256: checksum(requiredString(entry, 'denseSha256'), 'denseSha256'),
       denseSpectra: positiveInteger(entry.denseSpectra, 'denseSpectra'),
       spectrumStreams: positiveInteger(entry.spectrumStreams, 'spectrumStreams'),
       streamId: requiredString(entry, 'streamId'),

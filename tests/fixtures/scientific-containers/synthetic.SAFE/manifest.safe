@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xfdu:XFDU xmlns:xfdu="urn:ccsds:schema:xfdu:1" xmlns:safe="http://www.esa.int/safe/sentinel-1.0" xmlns:s1sarl1="http://www.esa.int/safe/sentinel-1.0/sentinel-1/sar/level-1" version="esa/safe/sentinel-1.0/sentinel-1/sar/level-1/grd/standard/iwdp">
+  <informationPackageMap>
+    <xfdu:contentUnit unitType="SAFE Archive Information Package" textInfo="Sentinel-1 IW Level-1 GRD Product">
+      <xfdu:contentUnit unitType="Measurement Data Unit" repID="s1Level1MeasurementSchema" dmdID="noiseVH descVH">
+        <dataObjectPointer dataObjectID="imageVH"/>
+      </xfdu:contentUnit>
+      <xfdu:contentUnit unitType="Measurement Data Unit" repID="s1Level1MeasurementSchema" dmdID="descVV">
+        <dataObjectPointer dataObjectID="imageVV"/>
+      </xfdu:contentUnit>
+    </xfdu:contentUnit>
+  </informationPackageMap>
+  <metadataSection>
+    <metadataObject ID="descVV">
+      <dataObjectPointer dataObjectID="productVV"/>
+    </metadataObject>
+    <metadataObject ID="descVH">
+      <dataObjectPointer dataObjectID="productVH"/>
+    </metadataObject>
+    <metadataObject ID="noiseVH">
+      <dataObjectPointer dataObjectID="noise"/>
+    </metadataObject>
+    <metadataObject ID="platform">
+      <metadataWrap>
+        <xmlData>
+          <safe:platform>
+            <safe:familyName>SENTINEL-1</safe:familyName>
+            <safe:number>A</safe:number>
+          </safe:platform>
+        </xmlData>
+      </metadataWrap>
+    </metadataObject>
+    <metadataObject ID="acquisitionPeriod">
+      <metadataWrap>
+        <xmlData>
+          <safe:acquisitionPeriod>
+            <safe:startTime>2025-03-04T00:00:00.000000</safe:startTime>
+            <safe:stopTime>2025-03-04T00:00:02.000000</safe:stopTime>
+          </safe:acquisitionPeriod>
+        </xmlData>
+      </metadataWrap>
+    </metadataObject>
+    <metadataObject ID="generalProductInformation">
+      <metadataWrap>
+        <xmlData>
+          <s1sarl1:standAloneProductInformation>
+            <s1sarl1:missionDataTakeID>9876</s1sarl1:missionDataTakeID>
+            <s1sarl1:transmitterReceiverPolarisation>VV</s1sarl1:transmitterReceiverPolarisation>
+            <s1sarl1:transmitterReceiverPolarisation>VH</s1sarl1:transmitterReceiverPolarisation>
+            <s1sarl1:productType>GRD</s1sarl1:productType>
+          </s1sarl1:standAloneProductInformation>
+        </xmlData>
+      </metadataWrap>
+    </metadataObject>
+  </metadataSection>
+  <dataObjectSection>
+    <dataObject ID="productVH" repID="s1Level1ProductSchema">
+      <byteStream><fileLocation href="./annotation/s1a-iw-grd-vh.xml"/></byteStream>
+    </dataObject>
+    <dataObject ID="productVV" repID="s1Level1ProductSchema">
+      <byteStream><fileLocation href="./annotation/s1a-iw-grd-vv.xml"/></byteStream>
+    </dataObject>
+    <dataObject ID="noise" repID="s1Level1NoiseSchema">
+      <byteStream><fileLocation href="./annotation/calibration/noise.xml"/></byteStream>
+    </dataObject>
+    <dataObject ID="imageVV" repID="s1Level1MeasurementSchema">
+      <byteStream><fileLocation href="./measurement/s1a-iw-grd-vv.tiff"/></byteStream>
+    </dataObject>
+    <dataObject ID="imageVH" repID="s1Level1MeasurementSchema">
+      <byteStream><fileLocation href="./measurement/s1a-iw-grd-vh.tiff"/></byteStream>
+    </dataObject>
+  </dataObjectSection>
+</xfdu:XFDU>

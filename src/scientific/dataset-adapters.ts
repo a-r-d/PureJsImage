@@ -38,9 +38,9 @@ export interface MultidimensionalRasterAdapterOptions {
   readonly regionReads?: boolean
   /** Singleton legacy dimensions that still carry format-level meaning. */
   readonly semanticSingletonAxes?: readonly ('z' | 'channel' | 'time')[]
-  /** Format-specific provenance for calibrated spatial axes. */
+  /** Format-specific provenance for calibrated spatial and time axes. */
   readonly calibrationEvidence?: Readonly<
-    Partial<Record<'x' | 'y' | 'z', ScientificCalibrationEvidence>>
+    Partial<Record<'x' | 'y' | 'z' | 'time', ScientificCalibrationEvidence>>
   >
 }
 
@@ -310,14 +310,17 @@ class FixedAxisScientificDataset implements ScientificDataset {
     if (model.logicalChannels > 1 || semanticSingletonAxes.has(channelAxisId)) {
       axes.push(channelAxis(source, model.logicalChannels))
     }
-    if (sizeT > 1 || semanticSingletonAxes.has(timeAxisId)) {
+    if (sizeT > 1 || semanticSingletonAxes.has(timeAxisId) || source.timeAxis !== undefined) {
+      const calibration = options.calibrationEvidence?.time ?? source.timeAxis?.calibration
       axes.push(
         Object.freeze({
           id: timeAxisId,
           name: 'Time',
           kind: 'time' as const,
           length: sizeT,
-          coordinates: Object.freeze({ type: 'index' as const }),
+          coordinates: source.timeAxis?.coordinates ?? Object.freeze({ type: 'index' as const }),
+          ...(source.timeAxis?.unit === undefined ? {} : { unit: source.timeAxis.unit }),
+          ...(calibration === undefined ? {} : { calibration }),
         }),
       )
     }
@@ -609,6 +612,7 @@ class ScientificFixedAxisDataset implements MultidimensionalRasterDataset {
   readonly sizeZ: number
   readonly sizeC: number
   readonly sizeT: number
+  readonly timeAxis?: ScientificAxisDescriptor
   readonly sampleType
   readonly dimensionOrder: string
   readonly channels: readonly RasterChannelInfo[]
@@ -636,6 +640,7 @@ class ScientificFixedAxisDataset implements MultidimensionalRasterDataset {
     this.sizeZ = z?.length ?? 1
     this.sizeC = channel?.length ?? 1
     this.sizeT = time?.length ?? 1
+    if (time && time.coordinates.type !== 'index') this.timeAxis = time
     this.sampleType = source.descriptor.sampleType
     if (
       compatibility?.dimensionOrder !== undefined &&

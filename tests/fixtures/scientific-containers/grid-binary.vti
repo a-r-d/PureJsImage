@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<VTKFile type="ImageData" version="1.0" byte_order="BigEndian" header_type="UInt64" compressor="vtkZLibDataCompressor">
+  <ImageData WholeExtent="-2 1 4 6 1 2" Origin="5 -1 10" Spacing="0.5 2 3" Direction="1 0 0 0 1 0 0 0 1">
+  <Piece Extent="-2 1 4 6 1 2">
+    <PointData Scalars="intensity">
+      <DataArray type="UInt16" Name="intensity" format="binary" RangeMin="1" RangeMax="24">
+        AAAAAAAAAAMAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABgAAAAAAAAAGAAAAAAAAAAYeF5jYGRgYmBmYGFgZWBjYGfgAAAA3AAleF5j4GTgYuBm4GHgZeBj4GcQAAAC3ABleF5jEGQQYhBmEGEQZRBjEGeQAAAE3ACl
+      </DataArray>
+    </PointData>
+    <CellData Scalars="label">
+      <DataArray type="Int32" Name="label" format="binary" RangeMin="-15" RangeMax="-10">
+        AAAAAAAAAAIAAAAAAAAAEAAAAAAAAAAIAAAAAAAAABYAAAAAAAAAEQ==eF77////t////38F4i9A/BkAhnYPx3he+////6f///9/BAAjlQfe
+      </DataArray>
+    </CellData>
+  </Piece>
+  </ImageData>
+</VTKFile>

@@ -210,7 +210,7 @@ const metaImage = (detached: boolean): readonly GeneratedScientificResource[] =>
 
 const emsa = (): Uint8Array =>
   text(
-    `#FORMAT: EMSA/MAS Spectral Data File\n#VERSION: 1.0\n#TITLE: Generated\n#NPOINTS: 4\n#DATATYPE: Y\n#XUNITS: eV\n#YUNITS: counts\n#OFFSET: 100\n#XPERCHAN: 5\n#SPECTRUM:\n1, 2, 3, 4\n#ENDOFDATA:\n`,
+    `#FORMAT: EMSA/MAS Spectral Data File\n#VERSION: 1.0\n#TITLE: Generated\n#NPOINTS: 16\n#DATATYPE: Y\n#XUNITS: eV\n#YUNITS: counts\n#OFFSET: 100\n#XPERCHAN: 5\n#SPECTRUM:\n1, 2, 3, 4, 5, 6, 7, 8\n9, 10, 11, 12, 13, 14, 15, 16\n#ENDOFDATA:\n`,
   )
 
 const ebsd = (format: 'ang' | 'ctf'): Uint8Array => {
@@ -1333,11 +1333,11 @@ export const generatedScientificFixtures: Readonly<
     payloadRanges: {},
   }),
   'tia-ser-image-generated': () => ({
-    resources: [{ name: 'image.ser', bytes: generatedTiaSerImageSeries() }],
+    resources: [{ name: 'image.ser', bytes: generatedTiaSerImageSeries(16, 3) }],
     payloadRanges: {},
   }),
   'tia-ser-spectrum-generated': () => ({
-    resources: [{ name: 'spectra.ser', bytes: generatedTiaSerSpectrumImage() }],
+    resources: [{ name: 'spectra.ser', bytes: generatedTiaSerSpectrumImage(16) }],
     payloadRanges: {},
   }),
   'tia-ser-point-generated': () => ({
@@ -1357,7 +1357,7 @@ export const generatedScientificFixtures: Readonly<
           }),
         ]),
       },
-      { name: 'sample_1.ser', bytes: generatedTiaSerImageSeries() },
+      { name: 'sample_1.ser', bytes: generatedTiaSerImageSeries(8) },
     ],
     payloadRanges: {},
   }),

@@ -60,7 +60,10 @@ interface FrameDescription {
   readonly levels: readonly LevelDescription[]
 }
 
-type CanonicalPixelFormat = Extract<PixelFormat, 'gray8' | 'rgb8' | 'rgba8'>
+type CanonicalPixelFormat = Extract<
+  PixelFormat,
+  'gray8' | 'rgb8' | 'rgba8' | 'gray16' | 'rgb16' | 'rgba16'
+>
 
 const grayComponents: readonly ScientificComponentDescriptor[] = Object.freeze([
   Object.freeze({ id: 'grayscale', name: 'Grayscale intensity', kind: 'intensity' }),
@@ -74,11 +77,19 @@ const rgbaComponents: readonly ScientificComponentDescriptor[] = Object.freeze([
   ...rgbComponents,
   Object.freeze({ id: 'alpha', name: 'Alpha', kind: 'alpha' }),
 ])
-const rasterFormats: Readonly<Record<CanonicalPixelFormat, RasterFormat>> = Object.freeze({
-  gray8: Object.freeze({ sampleType: 'uint8', channels: 1, planar: false }),
-  rgb8: Object.freeze({ sampleType: 'uint8', channels: 3, planar: false }),
-  rgba8: Object.freeze({ sampleType: 'uint8', channels: 4, planar: false }),
+const rasterFormat = (channels: number, sampleType: 'uint8' | 'uint16'): RasterFormat =>
+  Object.freeze({ sampleType, channels, planar: false })
+const rasterFormats = Object.freeze({
+  gray8: rasterFormat(1, 'uint8'),
+  rgb8: rasterFormat(3, 'uint8'),
+  rgba8: rasterFormat(4, 'uint8'),
+  gray16: rasterFormat(1, 'uint16'),
+  rgb16: rasterFormat(3, 'uint16'),
+  rgba16: rasterFormat(4, 'uint16'),
 })
+
+const pixelBytesPerPixel = (format: CanonicalPixelFormat) =>
+  rasterFormats[format].channels * (format.endsWith('16') ? 2 : 1)
 
 const isSessionManagedSource = (source: ImageSource): source is SessionManagedSource =>
   sourceSessionStart in source &&
@@ -87,6 +98,8 @@ const isSessionManagedSource = (source: ImageSource): source is SessionManagedSo
   typeof source[sourceSessionEnd] === 'function'
 
 const canonicalPixelFormat = (format: PixelFormat, codec: ImageCodec): CanonicalPixelFormat => {
+  if (codec.format === 'png' && (format === 'gray16' || format === 'rgb16' || format === 'rgba16'))
+    return format
   if (format === 'gray8' || format === 'rgb8' || format === 'rgba8') return format
   throw unsupportedOperation(
     `Scientific codec adapter ${codec.format} requires gray8, rgb8, or rgba8 decoder output; received ${format}`,
@@ -94,7 +107,11 @@ const canonicalPixelFormat = (format: PixelFormat, codec: ImageCodec): Canonical
 }
 
 const componentsFor = (format: CanonicalPixelFormat): readonly ScientificComponentDescriptor[] =>
-  format === 'gray8' ? grayComponents : format === 'rgb8' ? rgbComponents : rgbaComponents
+  rasterFormats[format].channels === 1
+    ? grayComponents
+    : rasterFormats[format].channels === 3
+      ? rgbComponents
+      : rgbaComponents
 
 const positiveSelectionCount = (value: number | undefined, label: string): number => {
   const count = value ?? 1
@@ -122,7 +139,7 @@ const inspectDecoder = (
   limits: ImageLimits,
 ): CanonicalPixelFormat => {
   const format = canonicalPixelFormat(decoder.pixelFormat, codec)
-  validateImageDimensions(decoder.width, decoder.height, 1, limits, rasterFormats[format].channels)
+  validateImageDimensions(decoder.width, decoder.height, 1, limits, pixelBytesPerPixel(format))
   return format
 }
 
@@ -212,7 +229,7 @@ const datasetDescriptor = (
       { id: 'x', name: 'X', kind: 'index', length: base.width, coordinates: { type: 'index' } },
       { id: 'y', name: 'Y', kind: 'index', length: base.height, coordinates: { type: 'index' } },
     ],
-    sampleType: 'uint8',
+    sampleType: rasterFormats[frame.pixelFormat].sampleType,
     components: componentsFor(frame.pixelFormat),
     levels: scientificLevels(frame),
     metadata: normalizeScientificMetadataObject({
@@ -235,7 +252,6 @@ const validatePixelBlock = (
   expectedFormat: CanonicalPixelFormat,
   request: ReturnType<typeof normalizeScientificPlaneReadRequest>,
 ): void => {
-  const channels = rasterFormats[expectedFormat].channels
   if (block.format !== expectedFormat) {
     throw unsupportedOperation(
       `Scientific codec decoder changed pixel format from ${expectedFormat} to ${block.format}`,
@@ -255,7 +271,7 @@ const validatePixelBlock = (
   ) {
     throw invalidInput('Scientific codec decoder returned a block outside the requested region')
   }
-  const rowBytes = block.width * channels
+  const rowBytes = block.width * pixelBytesPerPixel(expectedFormat)
   const occupiedBytes = block.stride * (block.height - 1) + rowBytes
   if (
     !Number.isSafeInteger(block.stride) ||
@@ -410,7 +426,7 @@ const normalizedReaderDescriptor = (
     capabilities: normalizeScientificMetadataObject(descriptor.capabilities),
   })
 
-/** Wrap one explicit ImageCodec as a low-confidence, uint8 ScientificReader fallback. */
+/** Wrap one explicit ImageCodec as a low-confidence ScientificReader fallback. */
 export const createImageCodecScientificReader = (
   options: Readonly<ImageCodecScientificReaderOptions>,
 ): ScientificReader => {
@@ -422,6 +438,8 @@ export const createImageCodecScientificReader = (
   }
   return Object.freeze({
     descriptor,
+    matchesHeader: (bytes: Uint8Array) =>
+      bytes.length >= codec.minimumBytes && codec.detect(bytes.subarray(0, codec.minimumBytes)),
     async probe(context: Readonly<ScientificOpenContext>): Promise<ScientificProbeResult> {
       throwIfAborted(context.signal)
       if (context.primary.source.size < codec.minimumBytes) {

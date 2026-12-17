@@ -54,6 +54,7 @@ export interface BrowserCompatibilityHarness {
   heifPreview(): Promise<BrowserWorkflowResult>
   heifPqDisplay(): Promise<BrowserWorkflowResult>
   heifSequence(): Promise<BrowserWorkflowResult>
+  netcdf4CF(bytes: readonly number[]): Promise<BrowserWorkflowResult>
   hdf5DatasetBlocks(): Promise<BrowserWorkflowResult>
   hdf5Filters(): Promise<BrowserWorkflowResult>
   dicomParserFileSmoke(): Promise<BrowserWorkflowResult>

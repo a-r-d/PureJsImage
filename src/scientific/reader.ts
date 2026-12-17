@@ -6,6 +6,7 @@ import {
   drainSourceEvidenceDependencies,
   type ImageSource,
   type ImageSourceReadOptions,
+  readExactly,
   sourceSessionEnd,
   sourceSessionStart,
   withSourceSession,
@@ -192,6 +193,12 @@ export const getScientificDatasetIdentity = (
 /** Executable reader code kept separate from its JSON-safe descriptor. */
 export interface ScientificReader {
   readonly descriptor: ScientificReaderDescriptor
+  /**
+   * Optional rejection test on the first 512 bytes (or the entire shorter file).
+   * When the registry exceeds maxReaders, return false only for impossible inputs.
+   * Treat the shared prefix as read-only. A match still requires a full probe.
+   */
+  matchesHeader?(prefix: Uint8Array): boolean
   probe(context: Readonly<ScientificOpenContext>): Promise<ScientificProbeResult>
   open(context: Readonly<ScientificOpenContext>): Promise<ScientificDocument>
 }
@@ -760,6 +767,8 @@ export class ScientificReaderRegistry {
         implementation === null ||
         typeof implementation !== 'object' ||
         typeof implementation.probe !== 'function' ||
+        (implementation.matchesHeader !== undefined &&
+          typeof implementation.matchesHeader !== 'function') ||
         typeof implementation.open !== 'function'
       ) {
         throw invalidInput('Scientific reader implementation is invalid')
@@ -820,11 +829,6 @@ export class ScientificReaderRegistry {
     }
     if (this.#readers.length === 0) throw unsupportedFormat('No scientific readers are registered')
     const limits = resolveScientificProbeLimits(normalized.probeLimits)
-    if (this.#readers.length > limits.maxReaders) {
-      throw limitExceeded(
-        `Scientific detection requires ${this.#readers.length} reader probes; maxReaders is ${limits.maxReaders}`,
-      )
-    }
     const budget = new ScientificProbeBudget(limits)
     const probeContext = normalizeContext(normalized, budget)
     const results: {
@@ -832,7 +836,23 @@ export class ScientificReaderRegistry {
       readonly result: ScientificProbeResult
     }[] = []
     await withSourceSession(probeContext.primary.source, async () => {
-      for (const registered of this.#readers) {
+      let candidates = this.#readers
+      if (candidates.length > limits.maxReaders) {
+        const required = candidates.filter(({ implementation }) => !implementation.matchesHeader)
+        if (required.length <= limits.maxReaders) {
+          const source = probeContext.primary.source
+          const prefix = await readExactly(source, 0, Math.min(source.size, 512), probeContext)
+          candidates = candidates.filter(
+            ({ implementation }) => implementation.matchesHeader?.(prefix) !== false,
+          )
+        }
+        if (candidates.length > limits.maxReaders) {
+          throw limitExceeded(
+            `Scientific detection requires ${candidates.length} reader probes; maxReaders is ${limits.maxReaders}`,
+          )
+        }
+      }
+      for (const registered of candidates) {
         throwIfAborted(probeContext.signal)
         budget.admitReader()
         const result = normalizeProbeResult(

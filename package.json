@@ -344,6 +344,351 @@
       "import": "./dist/scientific/readers/npy.js",
       "default": "./dist/scientific/readers/npy.js"
     },
+    "./scientific/readers/imzml": {
+      "types": "./dist/scientific/readers/imzml.d.ts",
+      "import": "./dist/scientific/readers/imzml.js",
+      "default": "./dist/scientific/readers/imzml.js"
+    },
+    "./scientific/readers/nanonis-3ds": {
+      "types": "./dist/scientific/readers/nanonis-3ds.d.ts",
+      "import": "./dist/scientific/readers/nanonis-3ds.js",
+      "default": "./dist/scientific/readers/nanonis-3ds.js"
+    },
+    "./scientific/readers/lsm": {
+      "types": "./dist/scientific/readers/lsm.d.ts",
+      "import": "./dist/scientific/readers/lsm.js",
+      "default": "./dist/scientific/readers/lsm.js"
+    },
+    "./scientific/readers/scn": {
+      "types": "./dist/scientific/readers/scn.d.ts",
+      "import": "./dist/scientific/readers/scn.js",
+      "default": "./dist/scientific/readers/scn.js"
+    },
+    "./scientific/readers/pds4": {
+      "types": "./dist/scientific/readers/pds4.d.ts",
+      "import": "./dist/scientific/readers/pds4.js",
+      "default": "./dist/scientific/readers/pds4.js"
+    },
+    "./scientific/readers/eiger": {
+      "types": "./dist/scientific/readers/eiger.d.ts",
+      "import": "./dist/scientific/readers/eiger.js",
+      "default": "./dist/scientific/readers/eiger.js"
+    },
+    "./scientific/readers/flir": {
+      "types": "./dist/scientific/readers/flir.d.ts",
+      "import": "./dist/scientific/readers/flir.js",
+      "default": "./dist/scientific/readers/flir.js"
+    },
+    "./scientific/readers/edf": {
+      "types": "./dist/scientific/readers/edf.d.ts",
+      "import": "./dist/scientific/readers/edf.js",
+      "default": "./dist/scientific/readers/edf.js"
+    },
+    "./scientific/readers/smv": {
+      "types": "./dist/scientific/readers/smv.d.ts",
+      "import": "./dist/scientific/readers/smv.js",
+      "default": "./dist/scientific/readers/smv.js"
+    },
+    "./scientific/readers/sdt": {
+      "types": "./dist/scientific/readers/sdt.d.ts",
+      "import": "./dist/scientific/readers/sdt.js",
+      "default": "./dist/scientific/readers/sdt.js"
+    },
+    "./scientific/readers/scanimage": {
+      "types": "./dist/scientific/readers/scanimage.d.ts",
+      "import": "./dist/scientific/readers/scanimage.js",
+      "default": "./dist/scientific/readers/scanimage.js"
+    },
+    "./scientific/readers/h5oina": {
+      "types": "./dist/scientific/readers/h5oina.d.ts",
+      "import": "./dist/scientific/readers/h5oina.js",
+      "default": "./dist/scientific/readers/h5oina.js"
+    },
+    "./scientific/readers/philips-tiff": {
+      "types": "./dist/scientific/readers/philips-tiff.d.ts",
+      "import": "./dist/scientific/readers/philips-tiff.js",
+      "default": "./dist/scientific/readers/philips-tiff.js"
+    },
+    "./scientific/readers/mgh": {
+      "types": "./dist/scientific/readers/mgh.d.ts",
+      "import": "./dist/scientific/readers/mgh.js",
+      "default": "./dist/scientific/readers/mgh.js"
+    },
+    "./scientific/readers/spe": {
+      "types": "./dist/scientific/readers/spe.d.ts",
+      "import": "./dist/scientific/readers/spe.js",
+      "default": "./dist/scientific/readers/spe.js"
+    },
+    "./scientific/readers/ptu": {
+      "types": "./dist/scientific/readers/ptu.d.ts",
+      "import": "./dist/scientific/readers/ptu.js",
+      "default": "./dist/scientific/readers/ptu.js"
+    },
+    "./scientific/readers/odim-h5": {
+      "types": "./dist/scientific/readers/odim-h5.d.ts",
+      "import": "./dist/scientific/readers/odim-h5.js",
+      "default": "./dist/scientific/readers/odim-h5.js"
+    },
+    "./scientific/readers/mat5": {
+      "types": "./dist/scientific/readers/mat5.d.ts",
+      "import": "./dist/scientific/readers/mat5.js",
+      "default": "./dist/scientific/readers/mat5.js"
+    },
+    "./scientific/readers/sif": {
+      "types": "./dist/scientific/readers/sif.d.ts",
+      "import": "./dist/scientific/readers/sif.js",
+      "default": "./dist/scientific/readers/sif.js"
+    },
+    "./scientific/readers/afni": {
+      "types": "./dist/scientific/readers/afni.d.ts",
+      "import": "./dist/scientific/readers/afni.js",
+      "default": "./dist/scientific/readers/afni.js"
+    },
+    "./scientific/readers/minc2": {
+      "types": "./dist/scientific/readers/minc2.d.ts",
+      "import": "./dist/scientific/readers/minc2.js",
+      "default": "./dist/scientific/readers/minc2.js"
+    },
+    "./scientific/readers/chgcar": {
+      "types": "./dist/scientific/readers/chgcar.d.ts",
+      "import": "./dist/scientific/readers/chgcar.js",
+      "default": "./dist/scientific/readers/chgcar.js"
+    },
+    "./scientific/readers/xsf": {
+      "types": "./dist/scientific/readers/xsf.d.ts",
+      "import": "./dist/scientific/readers/xsf.js",
+      "default": "./dist/scientific/readers/xsf.js"
+    },
+    "./scientific/readers/opendx": {
+      "types": "./dist/scientific/readers/opendx.d.ts",
+      "import": "./dist/scientific/readers/opendx.js",
+      "default": "./dist/scientific/readers/opendx.js"
+    },
+    "./scientific/readers/vti": {
+      "types": "./dist/scientific/readers/vti.d.ts",
+      "import": "./dist/scientific/readers/vti.js",
+      "default": "./dist/scientific/readers/vti.js"
+    },
+    "./scientific/readers/par-rec": {
+      "types": "./dist/scientific/readers/par-rec.d.ts",
+      "import": "./dist/scientific/readers/par-rec.js",
+      "default": "./dist/scientific/readers/par-rec.js"
+    },
+    "./scientific/readers/ebsp": {
+      "types": "./dist/scientific/readers/ebsp.d.ts",
+      "import": "./dist/scientific/readers/ebsp.js",
+      "default": "./dist/scientific/readers/ebsp.js"
+    },
+    "./scientific/readers/gwy": {
+      "types": "./dist/scientific/readers/gwy.d.ts",
+      "import": "./dist/scientific/readers/gwy.js",
+      "default": "./dist/scientific/readers/gwy.js"
+    },
+    "./scientific/readers/nanoscope": {
+      "types": "./dist/scientific/readers/nanoscope.d.ts",
+      "import": "./dist/scientific/readers/nanoscope.js",
+      "default": "./dist/scientific/readers/nanoscope.js"
+    },
+    "./scientific/readers/micro-manager": {
+      "types": "./dist/scientific/readers/micro-manager.d.ts",
+      "import": "./dist/scientific/readers/micro-manager.js",
+      "default": "./dist/scientific/readers/micro-manager.js"
+    },
+    "./scientific/readers/segy": {
+      "types": "./dist/scientific/readers/segy.d.ts",
+      "import": "./dist/scientific/readers/segy.js",
+      "default": "./dist/scientific/readers/segy.js"
+    },
+    "./scientific/readers/n5": {
+      "types": "./dist/scientific/readers/n5.d.ts",
+      "import": "./dist/scientific/readers/n5.js",
+      "default": "./dist/scientific/readers/n5.js"
+    },
+    "./scientific/readers/neuroglancer": {
+      "types": "./dist/scientific/readers/neuroglancer.d.ts",
+      "import": "./dist/scientific/readers/neuroglancer.js",
+      "default": "./dist/scientific/readers/neuroglancer.js"
+    },
+    "./scientific/readers/dv": {
+      "types": "./dist/scientific/readers/dv.d.ts",
+      "import": "./dist/scientific/readers/dv.js",
+      "default": "./dist/scientific/readers/dv.js"
+    },
+    "./scientific/readers/evt3": {
+      "types": "./dist/scientific/readers/evt3.d.ts",
+      "import": "./dist/scientific/readers/evt3.js",
+      "default": "./dist/scientific/readers/evt3.js"
+    },
+    "./scientific/readers/pds3": {
+      "types": "./dist/scientific/readers/pds3.d.ts",
+      "import": "./dist/scientific/readers/pds3.js",
+      "default": "./dist/scientific/readers/pds3.js"
+    },
+    "./scientific/readers/grib2": {
+      "types": "./dist/scientific/readers/grib2.d.ts",
+      "import": "./dist/scientific/readers/grib2.js",
+      "default": "./dist/scientific/readers/grib2.js"
+    },
+    "./scientific/readers/vicar": {
+      "types": "./dist/scientific/readers/vicar.d.ts",
+      "import": "./dist/scientific/readers/vicar.js",
+      "default": "./dist/scientific/readers/vicar.js"
+    },
+    "./scientific/readers/dsn6": {
+      "types": "./dist/scientific/readers/dsn6.d.ts",
+      "import": "./dist/scientific/readers/dsn6.js",
+      "default": "./dist/scientific/readers/dsn6.js"
+    },
+    "./scientific/readers/nid": {
+      "types": "./dist/scientific/readers/nid.d.ts",
+      "import": "./dist/scientific/readers/nid.js",
+      "default": "./dist/scientific/readers/nid.js"
+    },
+    "./scientific/readers/jpk": {
+      "types": "./dist/scientific/readers/jpk.d.ts",
+      "import": "./dist/scientific/readers/jpk.js",
+      "default": "./dist/scientific/readers/jpk.js"
+    },
+    "./scientific/readers/zarr": {
+      "types": "./dist/scientific/readers/zarr.d.ts",
+      "import": "./dist/scientific/readers/zarr.js",
+      "default": "./dist/scientific/readers/zarr.js"
+    },
+    "./scientific/readers/metropro": {
+      "types": "./dist/scientific/readers/metropro.d.ts",
+      "import": "./dist/scientific/readers/metropro.js",
+      "default": "./dist/scientific/readers/metropro.js"
+    },
+    "./scientific/readers/mar345": {
+      "types": "./dist/scientific/readers/mar345.d.ts",
+      "import": "./dist/scientific/readers/mar345.js",
+      "default": "./dist/scientific/readers/mar345.js"
+    },
+    "./scientific/readers/sfrm": {
+      "types": "./dist/scientific/readers/sfrm.d.ts",
+      "import": "./dist/scientific/readers/sfrm.js",
+      "default": "./dist/scientific/readers/sfrm.js"
+    },
+    "./scientific/readers/isis3": {
+      "types": "./dist/scientific/readers/isis3.d.ts",
+      "import": "./dist/scientific/readers/isis3.js",
+      "default": "./dist/scientific/readers/isis3.js"
+    },
+    "./scientific/readers/nexrad-level2": {
+      "types": "./dist/scientific/readers/nexrad-level2.d.ts",
+      "import": "./dist/scientific/readers/nexrad-level2.js",
+      "default": "./dist/scientific/readers/nexrad-level2.js"
+    },
+    "./scientific/readers/oir": {
+      "types": "./dist/scientific/readers/oir.d.ts",
+      "import": "./dist/scientific/readers/oir.js",
+      "default": "./dist/scientific/readers/oir.js"
+    },
+    "./scientific/readers/eer": {
+      "types": "./dist/scientific/readers/eer.d.ts",
+      "import": "./dist/scientific/readers/eer.js",
+      "default": "./dist/scientific/readers/eer.js"
+    },
+    "./scientific/readers/sentinel1": {
+      "types": "./dist/scientific/readers/sentinel1.d.ts",
+      "import": "./dist/scientific/readers/sentinel1.js",
+      "default": "./dist/scientific/readers/sentinel1.js"
+    },
+    "./scientific/readers/ventana": {
+      "types": "./dist/scientific/readers/ventana.d.ts",
+      "import": "./dist/scientific/readers/ventana.js",
+      "default": "./dist/scientific/readers/ventana.js"
+    },
+    "./scientific/readers/mirax": {
+      "types": "./dist/scientific/readers/mirax.d.ts",
+      "import": "./dist/scientific/readers/mirax.js",
+      "default": "./dist/scientific/readers/mirax.js"
+    },
+    "./scientific/readers/wdf": {
+      "types": "./dist/scientific/readers/wdf.d.ts",
+      "import": "./dist/scientific/readers/wdf.js",
+      "default": "./dist/scientific/readers/wdf.js"
+    },
+    "./scientific/readers/empad": {
+      "types": "./dist/scientific/readers/empad.d.ts",
+      "import": "./dist/scientific/readers/empad.js",
+      "default": "./dist/scientific/readers/empad.js"
+    },
+    "./scientific/readers/gaussian-cube": {
+      "types": "./dist/scientific/readers/gaussian-cube.d.ts",
+      "import": "./dist/scientific/readers/gaussian-cube.js",
+      "default": "./dist/scientific/readers/gaussian-cube.js"
+    },
+    "./scientific/readers/bcf": {
+      "types": "./dist/scientific/readers/bcf.d.ts",
+      "import": "./dist/scientific/readers/bcf.js",
+      "default": "./dist/scientific/readers/bcf.js"
+    },
+    "./scientific/readers/zspy": {
+      "types": "./dist/scientific/readers/zspy.d.ts",
+      "import": "./dist/scientific/readers/zspy.js",
+      "default": "./dist/scientific/readers/zspy.js"
+    },
+    "./scientific/readers/hspy": {
+      "types": "./dist/scientific/readers/hspy.d.ts",
+      "import": "./dist/scientific/readers/hspy.js",
+      "default": "./dist/scientific/readers/hspy.js"
+    },
+    "./scientific/readers/mat": {
+      "types": "./dist/scientific/readers/mat.d.ts",
+      "import": "./dist/scientific/readers/mat.js",
+      "default": "./dist/scientific/readers/mat.js"
+    },
+    "./scientific/readers/bdv": {
+      "types": "./dist/scientific/readers/bdv.d.ts",
+      "import": "./dist/scientific/readers/bdv.js",
+      "default": "./dist/scientific/readers/bdv.js"
+    },
+    "./scientific/readers/hdf5": {
+      "types": "./dist/scientific/readers/hdf5.d.ts",
+      "import": "./dist/scientific/readers/hdf5.js",
+      "default": "./dist/scientific/readers/hdf5.js"
+    },
+    "./scientific/readers/npz": {
+      "types": "./dist/scientific/readers/npz.d.ts",
+      "import": "./dist/scientific/readers/npz.js",
+      "default": "./dist/scientific/readers/npz.js"
+    },
+    "./scientific/readers/ims": {
+      "types": "./dist/scientific/readers/ims.d.ts",
+      "import": "./dist/scientific/readers/ims.js",
+      "default": "./dist/scientific/readers/ims.js"
+    },
+    "./scientific/readers/lif": {
+      "types": "./dist/scientific/readers/lif.d.ts",
+      "import": "./dist/scientific/readers/lif.js",
+      "default": "./dist/scientific/readers/lif.js"
+    },
+    "./scientific/readers/nd2": {
+      "types": "./dist/scientific/readers/nd2.d.ts",
+      "import": "./dist/scientific/readers/nd2.js",
+      "default": "./dist/scientific/readers/nd2.js"
+    },
+    "./scientific/readers/czi": {
+      "types": "./dist/scientific/readers/czi.d.ts",
+      "import": "./dist/scientific/readers/czi.js",
+      "default": "./dist/scientific/readers/czi.js"
+    },
+    "./scientific/readers/netcdf4": {
+      "types": "./dist/scientific/readers/netcdf4.d.ts",
+      "import": "./dist/scientific/readers/netcdf4.js",
+      "default": "./dist/scientific/readers/netcdf4.js"
+    },
+    "./scientific/readers/nexus": {
+      "types": "./dist/scientific/readers/nexus.d.ts",
+      "import": "./dist/scientific/readers/nexus.js",
+      "default": "./dist/scientific/readers/nexus.js"
+    },
+    "./scientific/readers/ndpi": {
+      "types": "./dist/scientific/readers/ndpi.d.ts",
+      "import": "./dist/scientific/readers/ndpi.js",
+      "default": "./dist/scientific/readers/ndpi.js"
+    },
     "./scientific/readers/blockfile": {
       "types": "./dist/scientific/readers/blockfile.d.ts",
       "import": "./dist/scientific/readers/blockfile.js",

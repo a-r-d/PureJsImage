@@ -1,8 +1,13 @@
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { prepareScientificFixture } from '../benchmark/scientific-readers/catalog.ts'
+import {
+  prepareScientificFixture,
+  scientificFixtureDefinitions,
+} from '../benchmark/scientific-readers/catalog.ts'
 import { generatedScientificFixtures } from '../benchmark/scientific-readers/generated-fixtures.ts'
 import { allScientificReaders } from '../benchmark/scientific-readers/registry.ts'
+import { scientificBrowserReaderCatalog } from '../src/scientific/browser-reader-catalog.ts'
 import {
   CountingImageSource,
   FragmentingImageSource,
@@ -10,6 +15,11 @@ import {
   payloadBytesRead,
 } from '../benchmark/scientific-readers/sources.ts'
 import { scientificReaderWorkloads } from '../benchmark/scientific-readers/workloads.ts'
+import {
+  readTiaSerCorpusManifest,
+  tiaSerCorpusDirectory,
+  tiaSerCorpusPath,
+} from '../benchmark/tia-ser/corpus.ts'
 import { dicomReader } from '../src/scientific/readers/dicom.ts'
 import { type ImageSource, type ImageSourceReadOptions, MemorySource } from '../src/source.ts'
 
@@ -99,7 +109,9 @@ describe('scientific reader benchmark harness', () => {
     const workloadReaders = new Set(scientificReaderWorkloads.map((workload) => workload.readerId))
     for (const reader of allScientificReaders)
       expect(workloadReaders).toContain(reader.descriptor.id)
-    expect(allScientificReaders).toHaveLength(36)
+    expect(allScientificReaders.map((reader) => reader.descriptor.id).sort()).toEqual(
+      scientificBrowserReaderCatalog.map((entry) => entry.id).sort(),
+    )
   })
 
   it('keeps microfixtures as contract tests and isolates representative scaling workloads', () => {
@@ -156,6 +168,80 @@ describe('scientific reader benchmark harness', () => {
     }
     await document.close?.()
     expect(values).toEqual([0, 1, 2, 3])
+  })
+
+  it.each([
+    ['tia-ser-image-plane', 256],
+    ['tia-emi-companion-plane', 64],
+    ['tia-ser-spectrum-series', 16],
+    ['emsa-series', 16],
+  ] as const)('reads the full %s selection without the optional corpus', async (id, expected) => {
+    const workload = scientificReaderWorkloads.find((entry) => entry.id === id)
+    if (!workload) throw new Error(`Missing workload ${id}`)
+    const key = scientificFixtureDefinitions.find(
+      (entry) => entry.id === workload.fixtureId,
+    )?.generatedKey
+    const reader = allScientificReaders.find((entry) => entry.descriptor.id === workload.readerId)
+    if (!key || !reader) throw new Error(`Missing fallback or reader for ${id}`)
+    const resources = generatedScientificFixtures[key]?.().resources.map(({ name, bytes }) => ({
+      id: name,
+      name,
+      source: new MemorySource(bytes),
+    }))
+    const primary = resources?.[0]
+    if (!primary) throw new Error(`Missing primary file for ${id}`)
+    const document = await reader.open({
+      primary,
+      companions: {
+        async resolve(request) {
+          const name = request.kind === 'relative-name' ? request.name : request.relativeName
+          return resources?.find((resource) => resource.name === name)
+        },
+      },
+    })
+    try {
+      const summary = document.datasets[0]
+      if (!summary) throw new Error(`No dataset for ${id}`)
+      const dataset = await document.openDataset(summary.id)
+      const { selection } = workload
+      let count = 0
+      if (selection.kind === 'plane') {
+        if (!selection.displayAxes) throw new Error('Missing image axes')
+        expect(selection.displayAxes).toEqual(['x', 'y'])
+        for await (const block of dataset.readPlane({
+          displayAxes: selection.displayAxes,
+          fixedIndices: selection.fixedIndices ?? [{ axisId: 'element', index: 0 }],
+          ...selection.region,
+        })) {
+          count += block.width * block.height
+          block.release?.()
+        }
+      } else {
+        if (!dataset.readSeries) throw new Error('Missing spectrum')
+        for await (const block of dataset.readSeries({
+          axisId: selection.axisId ?? 'spectral',
+          fixedIndices: selection.fixedIndices ?? [],
+          start: selection.start ?? 0,
+          length: selection.length ?? 0,
+        })) {
+          count += block.length
+          block.release?.()
+        }
+      }
+      expect(count).toBe(expected)
+    } finally {
+      await document.close?.()
+    }
+  })
+
+  it('keeps pinned SER downloads in their declared generation directories', async () => {
+    const { fixtures } = await readTiaSerCorpusManifest()
+    for (const { file } of fixtures) {
+      expect(tiaSerCorpusPath(file)).toBe(join(tiaSerCorpusDirectory, file))
+    }
+    for (const file of ['other/x.ser', 'old/../x.ser', 'new/sub/x.ser', 'old/x.raw']) {
+      expect(() => tiaSerCorpusPath(file)).toThrow('Expected a SER file')
+    }
   })
 
   it('prepares deterministic generated companion fixtures with hashes', async () => {

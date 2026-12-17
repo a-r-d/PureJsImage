@@ -78,6 +78,34 @@ for (const fixture of manifest.spectrumFixtures) {
   const bytes = await readFile(path)
   requireEqual(sha256(bytes), fixture.sha256, `${fixture.file} checksum`)
   const source = await FileSource.open(path)
+  // Pinned dense hashes use HDF5 H5LTread_dataset_int with each count serialized as big-endian uint32.
+  const document = await veloxEmdReader.open({ primary: { id: fixture.file, source } })
+  const dense = await document.openDataset(`Spectrum/${fixture.denseId}`)
+  requireEqual(
+    document.metadata.spectrumCount,
+    fixture.denseSpectra,
+    `${fixture.file} public spectrum count`,
+  )
+  requireEqual(dense.descriptor.sampleType, 'uint32', `${fixture.file} dense sample type`)
+  const energy = dense.descriptor.axes[0]
+  if (!dense.readSeries || energy?.coordinates.type !== 'linear')
+    throw new Error(`${fixture.file} lacks calibrated spectrum`)
+  requireEqual(
+    energy.coordinates.origin,
+    fixture.energyOrigin,
+    `${fixture.file} dense energy origin`,
+  )
+  requireEqual(energy.coordinates.step, fixture.energyStep, `${fixture.file} dense energy step`)
+  const digest = createHash('sha256')
+  for await (const block of dense.readSeries({
+    axisId: 'energy',
+    fixedIndices: [{ axisId: 'series', index: 0 }],
+    start: 0,
+    length: fixture.energyBins,
+  }))
+    digest.update(block.data)
+  requireEqual(digest.digest('hex'), fixture.denseSha256, `${fixture.file} dense detector spectrum`)
+  document.close?.()
   const file = await openHdf5File(source)
   const inspection = await inspectVeloxEmdSpectra(file)
   requireEqual(

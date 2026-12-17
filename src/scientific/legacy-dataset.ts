@@ -1,5 +1,6 @@
 import type { AbortOptions } from '../abort.ts'
 import type { RasterBlock, RasterSampleType } from '../raster.ts'
+import type { ScientificAxisDescriptor } from './dataset.ts'
 
 /** Metadata for one logical channel of a native numeric raster. */
 export interface RasterChannelInfo {
@@ -49,6 +50,8 @@ export interface MultidimensionalRasterDataset {
   readonly sizeZ: number
   readonly sizeC: number
   readonly sizeT: number
+  /** Calibrated times in frame order, when available. */
+  readonly timeAxis?: Pick<ScientificAxisDescriptor, 'coordinates' | 'unit' | 'calibration'>
   readonly sampleType: RasterSampleType
   readonly dimensionOrder: string
   readonly channels: readonly RasterChannelInfo[]

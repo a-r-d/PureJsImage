@@ -215,7 +215,7 @@ describe('package contract', () => {
       name: 'Core + scientific platform',
       contents: expect.stringContaining('./src/scientific/index.ts'),
       baselineMinifiedBytes: 143_546,
-      maxMinifiedBytes: 239_000,
+      maxMinifiedBytes: 300_000,
     })
     const expectedReaderTargetIds = [
       ...capabilityManifest.scientificReaders.map(
@@ -794,7 +794,9 @@ describe('package contract', () => {
     expect(readme).toContain('https://purejsimage.com/scientific/')
     expect(page).toContain('The generic tab builds its catalog from the capability manifest')
     expect(page).toContain('Automatic bounded probing')
-    expect(page).toContain('OME-Zarr is directory-like')
+    expect(page).toContain('scientific-generic-folder')
+    expect(page).toContain('Preview or export a numeric crop')
+    expect(page).toContain('Map detector sum')
     expect(worker).toContain('loadCandidateScientificBrowserReaders')
     expect(page).toContain(
       "import { startScientificExplorer } from '../scripts/scientific-explorer.ts'",
@@ -863,6 +865,75 @@ describe('package contract', () => {
       'purejsimage/scientific/readers/dicom',
       'purejsimage/scientific/readers/nifti',
       'purejsimage/scientific/readers/npy',
+      'purejsimage/scientific/readers/imzml',
+      'purejsimage/scientific/readers/nanonis-3ds',
+      'purejsimage/scientific/readers/lsm',
+      'purejsimage/scientific/readers/scn',
+      'purejsimage/scientific/readers/pds4',
+      'purejsimage/scientific/readers/eiger',
+      'purejsimage/scientific/readers/flir',
+      'purejsimage/scientific/readers/edf',
+      'purejsimage/scientific/readers/smv',
+      'purejsimage/scientific/readers/sdt',
+      'purejsimage/scientific/readers/scanimage',
+      'purejsimage/scientific/readers/h5oina',
+      'purejsimage/scientific/readers/philips-tiff',
+      'purejsimage/scientific/readers/mgh',
+      'purejsimage/scientific/readers/spe',
+      'purejsimage/scientific/readers/ptu',
+      'purejsimage/scientific/readers/odim-h5',
+      'purejsimage/scientific/readers/mat5',
+      'purejsimage/scientific/readers/sif',
+      'purejsimage/scientific/readers/afni',
+      'purejsimage/scientific/readers/minc2',
+      'purejsimage/scientific/readers/chgcar',
+      'purejsimage/scientific/readers/xsf',
+      'purejsimage/scientific/readers/opendx',
+      'purejsimage/scientific/readers/vti',
+      'purejsimage/scientific/readers/par-rec',
+      'purejsimage/scientific/readers/ebsp',
+      'purejsimage/scientific/readers/gwy',
+      'purejsimage/scientific/readers/nanoscope',
+      'purejsimage/scientific/readers/micro-manager',
+      'purejsimage/scientific/readers/segy',
+      'purejsimage/scientific/readers/n5',
+      'purejsimage/scientific/readers/neuroglancer',
+      'purejsimage/scientific/readers/dv',
+      'purejsimage/scientific/readers/evt3',
+      'purejsimage/scientific/readers/pds3',
+      'purejsimage/scientific/readers/grib2',
+      'purejsimage/scientific/readers/vicar',
+      'purejsimage/scientific/readers/dsn6',
+      'purejsimage/scientific/readers/nid',
+      'purejsimage/scientific/readers/jpk',
+      'purejsimage/scientific/readers/zarr',
+      'purejsimage/scientific/readers/metropro',
+      'purejsimage/scientific/readers/mar345',
+      'purejsimage/scientific/readers/sfrm',
+      'purejsimage/scientific/readers/isis3',
+      'purejsimage/scientific/readers/nexrad-level2',
+      'purejsimage/scientific/readers/oir',
+      'purejsimage/scientific/readers/eer',
+      'purejsimage/scientific/readers/sentinel1',
+      'purejsimage/scientific/readers/ventana',
+      'purejsimage/scientific/readers/mirax',
+      'purejsimage/scientific/readers/wdf',
+      'purejsimage/scientific/readers/empad',
+      'purejsimage/scientific/readers/gaussian-cube',
+      'purejsimage/scientific/readers/bcf',
+      'purejsimage/scientific/readers/zspy',
+      'purejsimage/scientific/readers/hspy',
+      'purejsimage/scientific/readers/mat',
+      'purejsimage/scientific/readers/bdv',
+      'purejsimage/scientific/readers/hdf5',
+      'purejsimage/scientific/readers/npz',
+      'purejsimage/scientific/readers/ims',
+      'purejsimage/scientific/readers/lif',
+      'purejsimage/scientific/readers/nd2',
+      'purejsimage/scientific/readers/czi',
+      'purejsimage/scientific/readers/netcdf4',
+      'purejsimage/scientific/readers/nexus',
+      'purejsimage/scientific/readers/ndpi',
       'purejsimage/scientific/readers/blockfile',
       'purejsimage/scientific/readers/mib',
       'purejsimage/scientific/readers/ebsd-text',
@@ -919,6 +990,75 @@ describe('package contract', () => {
     expect(allScientificReaders).toHaveProperty('metaImageReader')
     expect(allScientificReaders).toHaveProperty('niftiReader')
     expect(allScientificReaders).toHaveProperty('npyReader')
+    expect(allScientificReaders).toHaveProperty('imzmlReader')
+    expect(allScientificReaders).toHaveProperty('nanonis3dsReader')
+    expect(allScientificReaders).toHaveProperty('lsmReader')
+    expect(allScientificReaders).toHaveProperty('scnReader')
+    expect(allScientificReaders).toHaveProperty('pds4Reader')
+    expect(allScientificReaders).toHaveProperty('eigerReader')
+    expect(allScientificReaders).toHaveProperty('flirReader')
+    expect(allScientificReaders).toHaveProperty('edfReader')
+    expect(allScientificReaders).toHaveProperty('smvReader')
+    expect(allScientificReaders).toHaveProperty('sdtReader')
+    expect(allScientificReaders).toHaveProperty('scanImageReader')
+    expect(allScientificReaders).toHaveProperty('h5oinaReader')
+    expect(allScientificReaders).toHaveProperty('philipsTiffReader')
+    expect(allScientificReaders).toHaveProperty('mghReader')
+    expect(allScientificReaders).toHaveProperty('speReader')
+    expect(allScientificReaders).toHaveProperty('ptuReader')
+    expect(allScientificReaders).toHaveProperty('odimH5Reader')
+    expect(allScientificReaders).toHaveProperty('mat5Reader')
+    expect(allScientificReaders).toHaveProperty('sifReader')
+    expect(allScientificReaders).toHaveProperty('afniReader')
+    expect(allScientificReaders).toHaveProperty('minc2Reader')
+    expect(allScientificReaders).toHaveProperty('chgcarReader')
+    expect(allScientificReaders).toHaveProperty('xsfReader')
+    expect(allScientificReaders).toHaveProperty('openDxReader')
+    expect(allScientificReaders).toHaveProperty('vtiReader')
+    expect(allScientificReaders).toHaveProperty('parRecReader')
+    expect(allScientificReaders).toHaveProperty('ebspReader')
+    expect(allScientificReaders).toHaveProperty('gwyReader')
+    expect(allScientificReaders).toHaveProperty('nanoscopeReader')
+    expect(allScientificReaders).toHaveProperty('microManagerReader')
+    expect(allScientificReaders).toHaveProperty('segyReader')
+    expect(allScientificReaders).toHaveProperty('n5Reader')
+    expect(allScientificReaders).toHaveProperty('neuroglancerReader')
+    expect(allScientificReaders).toHaveProperty('dvReader')
+    expect(allScientificReaders).toHaveProperty('evt3Reader')
+    expect(allScientificReaders).toHaveProperty('pds3Reader')
+    expect(allScientificReaders).toHaveProperty('grib2Reader')
+    expect(allScientificReaders).toHaveProperty('vicarReader')
+    expect(allScientificReaders).toHaveProperty('dsn6Reader')
+    expect(allScientificReaders).toHaveProperty('nidReader')
+    expect(allScientificReaders).toHaveProperty('jpkReader')
+    expect(allScientificReaders).toHaveProperty('zarrReader')
+    expect(allScientificReaders).toHaveProperty('metroproReader')
+    expect(allScientificReaders).toHaveProperty('mar345Reader')
+    expect(allScientificReaders).toHaveProperty('sfrmReader')
+    expect(allScientificReaders).toHaveProperty('isis3Reader')
+    expect(allScientificReaders).toHaveProperty('nexradLevel2Reader')
+    expect(allScientificReaders).toHaveProperty('oirReader')
+    expect(allScientificReaders).toHaveProperty('eerReader')
+    expect(allScientificReaders).toHaveProperty('sentinel1Reader')
+    expect(allScientificReaders).toHaveProperty('ventanaReader')
+    expect(allScientificReaders).toHaveProperty('miraxReader')
+    expect(allScientificReaders).toHaveProperty('wdfReader')
+    expect(allScientificReaders).toHaveProperty('empadReader')
+    expect(allScientificReaders).toHaveProperty('gaussianCubeReader')
+    expect(allScientificReaders).toHaveProperty('bcfReader')
+    expect(allScientificReaders).toHaveProperty('zspyReader')
+    expect(allScientificReaders).toHaveProperty('hspyReader')
+    expect(allScientificReaders).toHaveProperty('matReader')
+    expect(allScientificReaders).toHaveProperty('bdvReader')
+    expect(allScientificReaders).toHaveProperty('hdf5Reader')
+    expect(allScientificReaders).toHaveProperty('npzReader')
+    expect(allScientificReaders).toHaveProperty('imsReader')
+    expect(allScientificReaders).toHaveProperty('lifReader')
+    expect(allScientificReaders).toHaveProperty('nd2Reader')
+    expect(allScientificReaders).toHaveProperty('cziReader')
+    expect(allScientificReaders).toHaveProperty('netcdf4Reader')
+    expect(allScientificReaders).toHaveProperty('nexusReader')
+    expect(allScientificReaders).toHaveProperty('ndpiReader')
     expect(allScientificReaders).toHaveProperty('omeZarrReader')
     expect(allScientificReaders).toHaveProperty('createOmeZarrReader')
     expect(allScientificReaders).toHaveProperty('blockfileReader')
@@ -1130,6 +1270,75 @@ describe('package contract', () => {
       './scientific/readers/meta-image',
       './scientific/readers/nifti',
       './scientific/readers/npy',
+      './scientific/readers/imzml',
+      './scientific/readers/nanonis-3ds',
+      './scientific/readers/lsm',
+      './scientific/readers/scn',
+      './scientific/readers/pds4',
+      './scientific/readers/eiger',
+      './scientific/readers/flir',
+      './scientific/readers/edf',
+      './scientific/readers/smv',
+      './scientific/readers/sdt',
+      './scientific/readers/scanimage',
+      './scientific/readers/h5oina',
+      './scientific/readers/philips-tiff',
+      './scientific/readers/mgh',
+      './scientific/readers/spe',
+      './scientific/readers/ptu',
+      './scientific/readers/odim-h5',
+      './scientific/readers/mat5',
+      './scientific/readers/sif',
+      './scientific/readers/afni',
+      './scientific/readers/minc2',
+      './scientific/readers/chgcar',
+      './scientific/readers/xsf',
+      './scientific/readers/opendx',
+      './scientific/readers/vti',
+      './scientific/readers/par-rec',
+      './scientific/readers/ebsp',
+      './scientific/readers/gwy',
+      './scientific/readers/nanoscope',
+      './scientific/readers/micro-manager',
+      './scientific/readers/segy',
+      './scientific/readers/n5',
+      './scientific/readers/neuroglancer',
+      './scientific/readers/dv',
+      './scientific/readers/evt3',
+      './scientific/readers/pds3',
+      './scientific/readers/grib2',
+      './scientific/readers/vicar',
+      './scientific/readers/dsn6',
+      './scientific/readers/nid',
+      './scientific/readers/jpk',
+      './scientific/readers/zarr',
+      './scientific/readers/metropro',
+      './scientific/readers/mar345',
+      './scientific/readers/sfrm',
+      './scientific/readers/isis3',
+      './scientific/readers/nexrad-level2',
+      './scientific/readers/oir',
+      './scientific/readers/eer',
+      './scientific/readers/sentinel1',
+      './scientific/readers/ventana',
+      './scientific/readers/mirax',
+      './scientific/readers/wdf',
+      './scientific/readers/empad',
+      './scientific/readers/gaussian-cube',
+      './scientific/readers/bcf',
+      './scientific/readers/zspy',
+      './scientific/readers/hspy',
+      './scientific/readers/mat',
+      './scientific/readers/bdv',
+      './scientific/readers/hdf5',
+      './scientific/readers/npz',
+      './scientific/readers/ims',
+      './scientific/readers/lif',
+      './scientific/readers/nd2',
+      './scientific/readers/czi',
+      './scientific/readers/netcdf4',
+      './scientific/readers/nexus',
+      './scientific/readers/ndpi',
       './scientific/readers/blockfile',
       './scientific/readers/mib',
       './scientific/readers/ebsd-text',

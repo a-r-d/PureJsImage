@@ -1,4 +1,10 @@
-import type { ScientificDisplayScale, ScientificPalette } from '../../../src/scientific/index.ts'
+import type {
+  RegionSpectrum,
+  ScientificDisplayScale,
+  ScientificPalette,
+  SpectralReductionOptions,
+  VirtualDetectorOptions,
+} from '../../../src/scientific/index.ts'
 
 export type ScientificDemoMode = 'generic' | 'surface' | 'hyperspectral' | 'fits' | 'mrc' | 'cbf'
 export type ScientificDemoRangeMode = 'dataset' | 'percentile' | 'explicit'
@@ -26,6 +32,9 @@ export interface ScientificDemoRenderSettings {
   readonly projection: 'none' | 'max' | 'min' | 'mean'
   readonly sliceIndex: number
   readonly genericDisplayAxes: readonly [string, string]
+  readonly viewport?: ScientificCrop
+  readonly detectorMap?: VirtualDetectorOptions
+  readonly spectralMap?: SpectralReductionOptions
   readonly genericFixedIndices: readonly { readonly axisId: string; readonly index: number }[]
 }
 
@@ -35,11 +44,23 @@ export interface ScientificFitsHduOption {
   readonly canOpenRaster: boolean
 }
 
+export interface SpectrumRegion {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
+
+export interface ScientificCrop extends SpectrumRegion {
+  readonly resolutionLevel: number
+}
+
 export type ScientificWorkerRequest =
   | {
       readonly type: 'open-generic'
       readonly primaryIndex: number
       readonly files: readonly File[]
+      readonly paths?: readonly string[]
       readonly readerId?: string
     }
   | { readonly type: 'open-gsf'; readonly name: string; readonly data: ArrayBuffer | File }
@@ -56,6 +77,27 @@ export type ScientificWorkerRequest =
   | { readonly type: 'select-fits-hdu'; readonly index: number }
   | { readonly type: 'select-dataset'; readonly id: string }
   | { readonly type: 'download-png' }
+  | {
+      readonly type: 'select-events'
+      readonly fromUs: number
+      readonly toUs: number
+      readonly datasetId: string
+    }
+  | { readonly type: 'cancel-crop' }
+  | {
+      readonly type: 'export-crop'
+      readonly token: number
+      readonly region: ScientificCrop
+      readonly settings: ScientificDemoRenderSettings
+    }
+  | {
+      readonly type: 'region-spectrum'
+      readonly token: number
+      readonly region: SpectrumRegion
+      readonly spectralAxis: string
+      readonly settings: ScientificDemoRenderSettings
+    }
+  | { readonly type: 'cancel-spectrum' }
   | {
       readonly type: 'render'
       readonly sequence: number
@@ -87,26 +129,42 @@ export interface ScientificOpenedMetadata {
   readonly sourceBytes: number
   readonly readerId: string
   readonly readerFormat: string
+  readonly events?: {
+    readonly firstUs: number
+    readonly lastUs: number
+    readonly fromUs: number
+    readonly toUs: number
+  }
   readonly datasetId: string
-  readonly datasets: readonly { readonly id: string; readonly name: string }[]
+  readonly datasets: readonly {
+    readonly id: string
+    readonly name: string
+    readonly canOpenRaster: boolean
+  }[]
   readonly axes: readonly {
     readonly id: string
     readonly name: string
     readonly kind: string
     readonly length: number
     readonly unit?: string
+    readonly spectralWindow?: readonly [number, number]
   }[]
+  /** The first pair is the preferred image plane for this dataset. */
   readonly displayAxisPairs: readonly (readonly [string, string])[]
+  readonly levels: readonly {
+    readonly level: number
+    readonly axisLengths: readonly { readonly axisId: string; readonly length: number }[]
+  }[]
+  readonly previewPixelLimit: number
   readonly sizeZ?: number
   readonly sliceAxes: readonly ('xy' | 'xz' | 'yz')[]
   readonly fitsHdus?: readonly ScientificFitsHduOption[]
   readonly fitsHdu?: number
   readonly fitsPrimary?: boolean
   readonly bitpix?: number
-  readonly bscale?: number
-  readonly bzero?: number
-  readonly blank?: number
-  readonly storedSampleType?: string
+  readonly bscale?: string
+  readonly bzero?: string
+  readonly blank?: string
   readonly byteOrder?: string
   readonly mrcMode?: number
   readonly detectorName?: string
@@ -115,6 +173,26 @@ export interface ScientificOpenedMetadata {
 }
 
 export type ScientificWorkerResponse =
+  | {
+      readonly type: 'crop'
+      readonly token: number
+      readonly npy: Uint8Array<ArrayBuffer>
+      readonly sidecar: string
+    }
+  | { readonly type: 'crop-error'; readonly token: number; readonly message: string }
+  | { readonly type: 'hide-comparison'; readonly sequence: number }
+  | {
+      readonly type: 'comparison'
+      readonly caption: string
+      /** Radar projections depend on the render settings. Camera images do not. */
+      readonly sequence?: number
+      readonly label: string
+      readonly width: number
+      readonly height: number
+      readonly pixels: Uint8ClampedArray<ArrayBuffer>
+    }
+  | { readonly type: 'spectrum'; readonly token: number; readonly spectrum: RegionSpectrum }
+  | { readonly type: 'spectrum-error'; readonly token: number; readonly message: string }
   | { readonly type: 'opening'; readonly message: string }
   | { readonly type: 'opened'; readonly metadata: ScientificOpenedMetadata }
   | {
@@ -124,11 +202,10 @@ export type ScientificWorkerResponse =
       readonly height: number
       readonly pixels: Uint8ClampedArray<ArrayBuffer>
       readonly renderMilliseconds: number
-      readonly sourceBytesRead: number
-      readonly sourceBytesLabel: string
+      readonly fileReads?: { readonly bytes: number; readonly count: number }
       readonly rangeLabel: string
       readonly selectionLabel?: string
       readonly nativeRangeLabel?: string
     }
-  | { readonly type: 'png'; readonly data: Uint8Array<ArrayBuffer> }
-  | { readonly type: 'error'; readonly message: string }
+  | { readonly type: 'png'; readonly sequence: number; readonly data: Uint8Array<ArrayBuffer> }
+  | { readonly type: 'error'; readonly sequence?: number; readonly message: string }

@@ -101,6 +101,13 @@ export interface TiffAcquisitionMetadata {
 export interface TiffCalibrationProfileValue {
   readonly profileId: string
   readonly directories: readonly TiffDirectoryCalibration[]
+  readonly imageJStack?: {
+    readonly channels: number
+    readonly slices: number
+    readonly frames: number
+    readonly interval?: number
+    readonly timeUnit?: string
+  }
   readonly pageAxis?: TiffPageAxisCalibration
   readonly acquisition?: TiffAcquisitionMetadata
   readonly rawMetadata: {
@@ -494,19 +501,18 @@ const openImageJTiffCalibration = async (
   const frames = parsedPositiveInteger(values, 'frames', 1)
   const spacing = parsedFinite(values, 'spacing')
   const zOriginPixels = parsedFinite(values, 'zorigin') ?? 0
+  const stack =
+    images === document.topLevelDirectories.length &&
+    images === channels * slices * frames &&
+    !['images', 'channels', 'slices', 'frames'].some((key) =>
+      invalidPositiveIntegerEntry(values, key),
+    )
+  const interval = parsedFinite(values, 'finterval')
   let pageAxis: TiffPageAxisCalibration | undefined
   if (images !== channels * slices * frames) {
     warnings.push('ImageJ images does not equal channels*slices*frames')
   }
-  if (
-    unit !== 'px' &&
-    spacing !== undefined &&
-    spacing > 0 &&
-    slices === document.topLevelDirectories.length &&
-    images === slices &&
-    channels === 1 &&
-    frames === 1
-  ) {
+  if (unit !== 'px' && spacing !== undefined && spacing > 0 && stack && slices > 1) {
     pageAxis = Object.freeze({
       axisId: 'z',
       length: slices,
@@ -520,13 +526,25 @@ const openImageJTiffCalibration = async (
     })
   } else if (spacing !== undefined || slices > 1) {
     warnings.push(
-      'ImageJ Z calibration was not applied because the page count is not a simple single-channel Z stack',
+      'ImageJ Z calibration needs consistent dimensions, physical units and positive spacing',
     )
   }
   const raw: Record<string, TiffCalibrationMetadataValue> = {}
   for (const [key, value] of values) raw[key] = value
   return Object.freeze({
     profileId: 'imagej-tiff-calibration',
+    ...(stack && images > 1
+      ? {
+          imageJStack: Object.freeze({
+            channels,
+            slices,
+            frames,
+            ...(interval !== undefined && interval > 0
+              ? { interval, timeUnit: values.get('tunit') || 's' }
+              : {}),
+          }),
+        }
+      : {}),
     directories: Object.freeze(directories),
     ...(pageAxis === undefined ? {} : { pageAxis }),
     ...(await acquisitionMetadata(directory).then((value) =>

@@ -148,6 +148,9 @@ describe('ASDF numeric block interoperation', () => {
     decodeAsdfBzip2(compressed, output)
     expect(output.every((value) => value === 255)).toBe(true)
     expect(() => decodeAsdfBzip2(compressed, output.subarray(0, -1))).toThrow(/decoded length/)
+    expect(() => decodeAsdfBzip2(compressed, new Uint8Array(output.length + 1))).toThrow(
+      /decoded length/,
+    )
     expect(() => decodeAsdfBzip2(compressed.subarray(0, -1), output)).toThrow(/Short/)
     compressed[compressed.length - 1] = 0
     expect(() => decodeAsdfBzip2(compressed, output)).toThrow(/CRC/)

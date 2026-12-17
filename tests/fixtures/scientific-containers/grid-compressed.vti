@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<VTKFile type="ImageData" version="0.1" byte_order="LittleEndian" header_type="UInt32" compressor="vtkZLibDataCompressor">
+  <ImageData WholeExtent="-2 1 4 6 1 2" Origin="5 -1 10" Spacing="0.5 2 3" Direction="1 0 0 0 1 0 0 0 1">
+    <Piece Extent="-2 1 4 6 1 2"                                                      >
+      <PointData Scalars="intensity">
+        <DataArray type="UInt16" Name="intensity" format="appended" RangeMin="1"                    RangeMax="24"                   offset="0"                   >
+        </DataArray>
+      </PointData>
+      <CellData Scalars="label">
+        <DataArray type="Int32" Name="label" format="appended" RangeMin="-15"                  RangeMax="-10"                  offset="128"                 >
+        </DataArray>
+      </CellData>
+    </Piece>
+  </ImageData>
+  <AppendedData encoding="base64">
+   _AwAAABAAAAAAAAAAGAAAABgAAAAYAAAAeF5jZGBiYGZgYWBlYGNgZ+BgAAABAAAleF7jZOBi4GbgYeBl4GPgZxBgAAADQABleF4TZBBiEGYQYRBlEGMQZ5BgAAAFgAClAgAAABAAAAAIAAAAFAAAAA8AAAA=eF779v///69A/AWIPwMxAIX4D8d4Xvv0////j0AMACNEB94=
+  </AppendedData>
+</VTKFile>

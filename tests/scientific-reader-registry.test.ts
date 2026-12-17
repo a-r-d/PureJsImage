@@ -222,6 +222,32 @@ describe('ScientificReaderRegistry detection', () => {
 })
 
 describe('scientific probe budgets', () => {
+  it('charges the shared prefix once, then runs only the remaining probes', async () => {
+    const skipped = {
+      ...mockReader({ id: 'header/rejected', confidence: 1 }),
+      matchesHeader: (prefix: Uint8Array) => prefix[0] !== 1,
+    }
+    const accepted = mockReader({ id: 'header/accepted', confidence: 0.8 })
+    const registry = new ScientificReaderRegistry([skipped, accepted])
+    const input = context(undefined, { probeLimits: { maxReaders: 1 } })
+    await expect(registry.detect(input)).resolves.toMatchObject({
+      reader: { id: 'header/accepted' },
+      stats: { reads: 1, bytes: 8, readers: 1 },
+    })
+    await expect(
+      registry.detect({ ...input, probeLimits: { maxReaders: 1, maxTotalBytes: 7 } }),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    await expect(registry.detect({ ...input, readerId: 'header/rejected' })).resolves.toMatchObject(
+      {
+        stats: { reads: 0, bytes: 0, readers: 0 },
+      },
+    )
+    await expect(
+      registry.detect(
+        context(new MemorySource(Uint8Array.of(2)), { probeLimits: { maxReaders: 1 } }),
+      ),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  })
   it('shares byte and read budgets across readers before underlying I/O', async () => {
     let underlyingReads = 0
     const source: ImageSource = {

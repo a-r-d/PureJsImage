@@ -846,17 +846,9 @@ const decodeAscii = (bytes: Uint8Array): string => {
 
 const rejectUnsupportedDriver = async (
   cache: Hdf5MetadataPageCache,
-  superblock: Hdf5Superblock,
+  superblock: Hdf5LegacySuperblock,
   options: Readonly<ImageSourceReadOptions>,
 ): Promise<void> => {
-  if ('superblockExtensionAddress' in superblock) {
-    if (superblock.superblockExtensionAddress !== undefined) {
-      throw unsupportedOperation(
-        `HDF5 superblock extensions are not supported by the D1 file layer (address ${superblock.superblockExtensionAddress}); family and multi-file drivers remain unsupported`,
-      )
-    }
-    return
-  }
   const driverAddress = superblock.driverInformationAddress
   if (driverAddress === undefined) return
   const offset = resolveRelativeAddress(
@@ -889,6 +881,11 @@ const rejectUnsupportedDriver = async (
 export const openHdf5FileLayer = async (
   source: ImageSource,
   options: Readonly<Hdf5FileLayerOptions> = {},
+  validateExtension?: (
+    file: Hdf5FileLayer,
+    address: bigint,
+    options: AbortOptions,
+  ) => Promise<void>,
 ): Promise<Hdf5FileLayer> => {
   validateSourceSize(source)
   throwIfAborted(options.signal)
@@ -914,9 +911,18 @@ export const openHdf5FileLayer = async (
     } else {
       throw unsupportedOperation(`HDF5 superblock version ${version} is unsupported`)
     }
-    await rejectUnsupportedDriver(cache, superblock, readOptions)
+    const layer = new Hdf5FileLayerImplementation(source, cache, superblock)
+    if ('superblockExtensionAddress' in superblock) {
+      if (superblock.superblockExtensionAddress !== undefined) {
+        if (!validateExtension)
+          throw unsupportedOperation('HDF5 superblock extensions require an object header reader')
+        await validateExtension(layer, superblock.superblockExtensionAddress, readOptions)
+      }
+    } else {
+      await rejectUnsupportedDriver(cache, superblock, readOptions)
+    }
     throwIfAborted(options.signal)
-    return new Hdf5FileLayerImplementation(source, cache, superblock)
+    return layer
   } catch (error) {
     cache.clear()
     throw error

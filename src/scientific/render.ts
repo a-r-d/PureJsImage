@@ -12,6 +12,7 @@ import { normalizeScientificPlaneReadRequest } from './dataset.ts'
 import { isScientificDataset } from './dataset-adapters.ts'
 import type { MultidimensionalRasterDataset, RasterPlaneRequest } from './legacy-dataset.ts'
 import { type ScientificPalette, scientificPaletteTable } from './palettes.ts'
+import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
 import { readLegacyScalarStrips, readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
 
 export type ScientificDisplayScale = 'linear' | 'log' | 'sqrt' | 'asinh'
@@ -171,7 +172,7 @@ interface ResolvedScalarPlane {
   readonly y: number
   readonly width: number
   readonly height: number
-  readonly noDataValue?: number
+  readonly missing: ScalarNoData
   readonly channel?: number
   readonly selection?: NormalizedScientificPlaneReadRequest
   read(): AsyncIterable<ScalarStrip>
@@ -231,7 +232,7 @@ const resolveLegacyPlane = (
     width,
     height,
     channel: options.plane.c,
-    ...(dataset.noDataValue === undefined ? {} : { noDataValue: dataset.noDataValue }),
+    missing: scalarNoData(dataset),
     read: () => readLegacyScalarStrips(dataset, request),
   }
 }
@@ -263,9 +264,7 @@ const resolveScientificPlane = (
     width: normalized.width,
     height: normalized.height,
     selection: normalized,
-    ...(dataset.descriptor.noDataValue === undefined
-      ? {}
-      : { noDataValue: dataset.descriptor.noDataValue }),
+    missing: scalarNoData(dataset.descriptor, normalized.resolutionLevel),
     read: () => readScalarStrips(dataset, normalized, options.evidence),
   }
 }
@@ -282,11 +281,6 @@ const scalarRows = async function* (plane: ResolvedScalarPlane): AsyncGenerator<
     }
   }
 }
-
-const usableValue = (value: number, noDataValue: number | undefined): boolean =>
-  Number.isFinite(value) &&
-  (noDataValue === undefined ||
-    (Number.isNaN(noDataValue) ? !Number.isNaN(value) : value !== noDataValue))
 
 interface RangeScan {
   readonly range: ScientificRenderRange
@@ -342,7 +336,7 @@ const scanRangeAndMoments = async (
     const end = row.offset + row.width
     for (let index = row.offset; index < end; index++) {
       const value = row.values[index] ?? Number.NaN
-      if (!usableValue(value, plane.noDataValue)) {
+      if (!usableScalar(value, plane.missing)) {
         invalidSamples++
         continue
       }
@@ -396,7 +390,7 @@ const scanRange = async (
     const end = row.offset + row.width
     for (let index = row.offset; index < end; index += 1) {
       const value = row.values[index] ?? Number.NaN
-      if (usableValue(value, plane.noDataValue)) {
+      if (usableScalar(value, plane.missing)) {
         finiteSamples += 1
         minimum = Math.min(minimum, value)
         maximum = Math.max(maximum, value)
@@ -509,7 +503,7 @@ const scanStatistics = async (
     const end = row.offset + row.width
     for (let index = row.offset; index < end; index += 1) {
       const value = row.values[index] ?? Number.NaN
-      if (!usableValue(value, plane.noDataValue)) {
+      if (!usableScalar(value, plane.missing)) {
         invalidSamples += 1
         ordinal += 1
         continue
@@ -662,7 +656,7 @@ const renderRows = async function* (
       for (let x = 0; x < row.width; x += 1) {
         const value = row.values[row.offset + x] ?? Number.NaN
         const outputOffset = x * 3
-        if (!usableValue(value, plane.noDataValue)) continue
+        if (!usableScalar(value, plane.missing)) continue
         const paletteOffset = Math.round(scaledValue(value, range, scale) * 255) * 3
         output[outputOffset] = palette[paletteOffset] ?? 0
         output[outputOffset + 1] = palette[paletteOffset + 1] ?? 0
@@ -683,7 +677,8 @@ const renderRows = async function* (
   const materialize = (row: ScalarRow): Float64Array => {
     const output = new Float64Array(row.width)
     for (let x = 0; x < row.width; x += 1) {
-      output[x] = row.values[row.offset + x] ?? Number.NaN
+      const value = row.values[row.offset + x] ?? Number.NaN
+      output[x] = usableScalar(value, plane.missing) ? value : Number.NaN
     }
     return output
   }
@@ -701,12 +696,7 @@ const renderRows = async function* (
       for (let x = 0; x < current.length; x += 1) {
         const value = current[x] ?? Number.NaN
         const outputOffset = x * 3
-        if (!usableValue(value, plane.noDataValue)) {
-          output[outputOffset] = 0
-          output[outputOffset + 1] = 0
-          output[outputOffset + 2] = 0
-          continue
-        }
+        if (!Number.isFinite(value)) continue
         const paletteOffset = Math.round(scaledValue(value, range, scale) * 255) * 3
         const factor = reliefFactor(previous, current, next, x, range, relief)
         output[outputOffset] = Math.round((palette[paletteOffset] ?? 0) * factor)
