@@ -247,7 +247,10 @@ if (
 ) {
   throw new Error('The site must identify the PureJsImage organization as its publisher')
 }
-if (!Array.isArray(organization.sameAs) || !organization.sameAs.includes(profile)) {
+if (
+  !Array.isArray(organization.sameAs) ||
+  !organization.sameAs.some((url: unknown) => url === profile)
+) {
   throw new Error('Organization metadata must link to the GitHub profile')
 }
 const agentGuide = await readFile(join(outputDirectory, 'docs/agents.md'), 'utf8')
