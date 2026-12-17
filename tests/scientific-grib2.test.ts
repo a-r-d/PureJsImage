@@ -106,6 +106,46 @@ const make = (scan: number, bits: number, width = 5, height = 3, masked = true) 
 }
 
 describe('GRIB2 regular latitude/longitude simple packing', () => {
+  it('reads IEEE samples and derives projected steps relative to the first grid point', async () => {
+    const prefix = make(0, 1, 5, 3, false).data.subarray(0, 143)
+    const rep = section(5, Buffer.alloc(7))
+    rep.writeUInt32BE(15, 5)
+    rep.writeUInt16BE(4, 9)
+    rep[11] = 1
+    const payload = Buffer.alloc(15 * 4)
+    for (let i = 0; i < 15; i++) payload.writeFloatBE(i - 6.5, i * 4)
+    const field = () => message(prefix, rep, section(6, Buffer.of(255)), section(7, payload))
+    expect(await read(await open(field()), 1, 1, 3, 2)).toEqual([-0.5, 0.5, 1.5, 4.5, 5.5, 6.5])
+    prefix.writeUInt16BE(10, 37 + 12)
+    prefix.writeUInt32BE(0, 37 + 38)
+    prefix.writeUInt32BE(0, 37 + 42)
+    prefix[37 + 59] = 128
+    prefix.writeUInt32BE(1250, 37 + 64)
+    prefix.writeUInt32BE(2500, 37 + 68)
+    expect((await open(field())).descriptor.axes).toMatchObject([
+      { unit: 'm', coordinates: { origin: 0, step: -1.25 } },
+      { unit: 'm', coordinates: { origin: 0, step: -2.5 } },
+    ])
+  })
+
+  it('decodes aligned complex groups and rejects inconsistent group lengths', async () => {
+    const prefix = make(0, 1, 5, 3, false).data.subarray(0, 143)
+    const rep = section(5, Buffer.alloc(42))
+    rep.writeUInt32BE(15, 5)
+    rep.writeUInt16BE(2, 9)
+    rep[19] = 4
+    rep[21] = 1
+    rep.writeUInt32BE(2, 31)
+    rep[35] = 1
+    rep.writeUInt32BE(5, 37)
+    rep.writeUInt32BE(10, 42)
+    const field = () =>
+      message(prefix, rep, section(6, Buffer.of(255)), section(7, Buffer.of(0x38, 0xaa, 0xaa)))
+    expect(await read(await open(field()))).toEqual([4, 3, 4, 3, 4, 8, 9, 8, 9, 8, 9, 8, 9, 8, 9])
+    rep.writeUInt32BE(11, 42)
+    await expect(open(field())).rejects.toThrow(/group shape/)
+  })
+
   it('preserves signed axis steps, pressure scale and forecast across a leap day', async () => {
     const ds = await open()
     expect(ds.descriptor).toMatchObject({

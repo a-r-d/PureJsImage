@@ -108,6 +108,22 @@ describe('VICAR system labels and binary records', () => {
   })
   it('returns unsigned bytes and preserves signed integers and IEEE doubles', async () => {
     const cases = [
+      [
+        'COMP',
+        8,
+        "REALFMT='VAX'",
+        Buffer.from('8040000020c100000000000000400000', 'hex'),
+        'float32',
+        [1, -2.5, 0, 0.5],
+      ],
+      [
+        'DOUB',
+        8,
+        "REALFMT='VAX'",
+        Buffer.from('804000000000000020c1000000000000', 'hex'),
+        'float64',
+        [1, -2.5],
+      ],
       ['BYTE', 1, '', Buffer.from([9, 209]), 'uint8', [9, 209]],
       [
         'FULL',
@@ -137,18 +153,19 @@ describe('VICAR system labels and binary records', () => {
       expect(await read(ds, { displayAxes: ['x', 'y'], fixedIndices: [] })).toEqual(values)
     }
   })
-  it('rejects ambiguous organization, VAX encodings, compression and unsupported types', async () => {
+  it('rejects ambiguous organization, VAX integers, compression and unsupported types', async () => {
     for (const source of [
       changed("ORG='BIP'", ''),
       changed("'BIP'", "'BAD'"),
       changed("'HIGH'", "'VAX'"),
       changed("'NONE'", "'BASIC'"),
-      changed("'HALF'", "'COMP'"),
+      changed("'HALF'", "'TEXT'"),
     ])
       await expect(registry.open(source)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
   })
   it('rejects contradictory system fields, incomplete records and oversized labels', async () => {
     for (const source of [
+      changed("'HALF'", "'COMP'"),
       changed('N1=2', 'N1=3'),
       changed('NL=3', 'NL=3 NL=4'),
       changed('NBB=1', 'NBB=2'),

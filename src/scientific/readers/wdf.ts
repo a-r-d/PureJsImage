@@ -13,7 +13,8 @@ import {
   type ScientificSeriesReadRequest,
 } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
-import { checkExtent, uint64, viewOf } from './microscopy-shared.ts'
+import { createContiguousArrayDataset } from './interchange-shared.ts'
+import { checkExtent, microscopyLimits, uint64, viewOf } from './microscopy-shared.ts'
 import { singleDatasetDocument } from './shared.ts'
 
 export const wdfReaderDescriptor = Object.freeze({
@@ -61,8 +62,8 @@ const mapBlocks = async (context: ScientificOpenContext) => {
   const map = blocks.get('WMAP')
   const coordinates = blocks.get('XLST')
   const origins = blocks.get('ORGN')
-  if (!data || !map || !coordinates || !origins)
-    throw unsupportedOperation('WDF requires a map with DATA, WMAP, XLST and ORGN')
+  if (!data || !coordinates || !origins)
+    throw unsupportedOperation('WDF requires DATA, XLST and ORGN')
   return { data, map, coordinates, origins }
 }
 
@@ -149,6 +150,7 @@ const shifts = async (
   block: Block,
   bands: number,
   laser: number,
+  native = false,
 ) => {
   if (block.size !== 8 + bands * 4) throw invalidInput('WDF spectral axis length mismatch')
   const { source, id: resourceId } = context.primary
@@ -156,7 +158,7 @@ const shifts = async (
   const unit = list.getUint32(4, true)
   if (list.getUint32(0, true) !== 1 || (unit !== 1 && unit !== 3))
     throw unsupportedOperation('WDF requires Raman shifts or wavelengths in nanometers')
-  if (unit === 3 && (!Number.isFinite(laser) || laser <= 0))
+  if (!native && unit === 3 && (!Number.isFinite(laser) || laser <= 0))
     throw invalidInput('WDF wavelength conversion requires the laser wavenumber')
   const values: number[] = []
   const wavelengths: number[] = []
@@ -166,6 +168,18 @@ const shifts = async (
       throw invalidInput('Invalid WDF spectral coordinate')
     if (unit === 3) wavelengths.push(sample)
     values.push(unit === 3 ? laser - 10_000_000 / sample : sample)
+  }
+  if (native && unit === 3) {
+    const axis: ScientificAxisDescriptor = {
+      id: 'wavelength',
+      name: 'Wavelength',
+      kind: 'spectral',
+      length: bands,
+      unit: 'nm',
+      coordinates: { type: 'lookup', values: wavelengths },
+      calibration: { kind: 'embedded', resourceId, locator: 'XLST' },
+    }
+    return { axis, wavelengths }
   }
   const axis: ScientificAxisDescriptor = {
     id: 'shift',
@@ -185,6 +199,95 @@ const shifts = async (
           },
   }
   return { axis, wavelengths }
+}
+
+async function traceDocument(
+  context: ScientificOpenContext,
+  data: Block,
+  list: Block,
+  origins: Block,
+  records: number,
+  count: number,
+  bands: number,
+  laser: number,
+  line: boolean,
+) {
+  const { source, id: resourceId } = context.primary
+  const step = 24 + 8 * count
+  if (
+    records < 1 ||
+    records > 128 ||
+    origins.size !== 4 + step * records ||
+    viewOf(await readExactly(source, origins.offset, 4, context)).getUint32(0, true) !== records
+  )
+    throw invalidInput('Invalid WDF trace origins')
+  if (count > 65536) throw limitExceeded('WDF trace axis exceeds 65536 points')
+  const { axis } = await shifts(context, list, bands, laser, true)
+  if (axis.coordinates.type !== 'lookup') throw invalidInput('Missing WDF coordinates')
+  const values = [...axis.coordinates.values]
+  const reverse = (values[0] ?? 0) > (values[bands - 1] ?? 0)
+  if (reverse) values.reverse()
+  if (values.some((v, i) => i > 0 && v <= (values[i - 1] ?? 0)))
+    throw unsupportedOperation('WDF requires a monotonic spectral axis')
+  const axes: ScientificAxisDescriptor[] = [{ ...axis, coordinates: { type: 'lookup', values } }]
+  if (count > 1) {
+    const table = new Map<number, number[]>()
+    for (let i = 0; i < records; i++) {
+      const off = origins.offset + 4 + i * step
+      const head = viewOf(await readExactly(source, off, 24, context))
+      const type = head.getUint32(0, true) & 0x7fffffff
+      if (![3, 4, 5, 11, 14].includes(type)) continue
+      const time = type === 11
+      if (table.has(type) || head.getUint32(4, true) !== (time ? 24 : 5))
+        throw unsupportedOperation('Unknown or duplicate WDF origin')
+      const row = viewOf(await readExactly(source, off + 24, count * 8, context))
+      const coords = Array.from({ length: count }, (_, j) =>
+        time
+          ? Number(row.getBigUint64(8 * j, true) - row.getBigUint64(0, true)) / 1e7
+          : row.getFloat64(8 * j, true),
+      )
+      if (!coords.every(Number.isFinite)) throw invalidInput('Invalid WDF origin coordinate')
+      table.set(type, coords)
+    }
+    const x = table.get(3),
+      y = table.get(4)
+    const type = line ? 3 : table.has(5) ? 5 : table.has(14) ? 14 : 11
+    const coords = table.get(type)
+    if (!coords || (!line && (x || y)) || (line && (!x || !y)))
+      throw unsupportedOperation('Unsupported WDF navigation axes')
+    if (line && x && y) {
+      const x0 = x[0] ?? 0,
+        y0 = y[0] ?? 0
+      for (let i = 0; i < count; i++) coords[i] = Math.hypot((x[i] ?? 0) - x0, (y[i] ?? 0) - y0)
+    }
+    axes.push({
+      id: line ? 'abs-distance' : type === 11 ? 'time' : type === 5 ? 'z' : 'focustrack-z',
+      kind: type === 11 ? 'time' : 'space',
+      length: count,
+      unit: type === 11 ? 's' : 'µm',
+      coordinates: { type: 'lookup', values: coords },
+      calibration: line
+        ? { kind: 'derived', resourceId, locator: 'ORGN/X,Y', formula: 'distance from first point' }
+        : { kind: 'embedded', resourceId, locator: 'ORGN' },
+    })
+  }
+  const dataset = createContiguousArrayDataset({
+    source,
+    dataOffset: data.offset + (reverse ? (bands - 1) * 4 : 0),
+    sourceSampleType: 'float32',
+    sourceLittleEndian: true,
+    axes,
+    axisStrides: count === 1 ? [reverse ? -1 : 1] : [reverse ? -1 : 1, bands],
+    components: [{ id: 'counts', kind: 'intensity', unit: 'counts' }],
+    limits: microscopyLimits,
+  })
+  return singleDatasetDocument({
+    context,
+    reader: wdfReaderDescriptor,
+    metadata: { bands, count },
+    datasetId: 'spectra',
+    dataset,
+  })
 }
 
 const format = Object.freeze({ sampleType: 'float32', channels: 1, planar: false })
@@ -298,7 +401,7 @@ export const wdfReader: ScientificReader = Object.freeze({
     if (!signature(bytes) || uint64(header, 8) !== 512) throw invalidInput('Invalid WDF1 header')
     if (
       header.getBigUint64(16, true) !== 0n ||
-      header.getUint32(132, true) !== 3 ||
+      ![1, 2, 3].includes(header.getUint32(132, true)) ||
       header.getUint32(152, true) !== 6 ||
       header.getUint32(84, true) !== 1
     )
@@ -311,10 +414,26 @@ export const wdfReader: ScientificReader = Object.freeze({
     if (bands > 65536 || capacity > 4_194_304)
       throw limitExceeded('WDF exceeds 65536 bands or 4194304 spectra')
     const originsCount = header.getUint32(92, true)
+    const mode = header.getUint32(132, true)
     const laser = header.getFloat32(156, true)
     const { data, map, coordinates, origins } = await mapBlocks(context)
     if (data.size !== capacity * bands * 4) throw invalidInput('WDF DATA size mismatch')
-    if (map.size !== 48) throw unsupportedOperation('Unsupported WDF map layout')
+    if (mode !== 3) {
+      if (map || capacity < 1 || (mode === 1 && capacity !== 1))
+        throw unsupportedOperation('Inconsistent WDF acquisition mode')
+      return traceDocument(
+        context,
+        data,
+        coordinates,
+        origins,
+        originsCount,
+        capacity,
+        bands,
+        laser,
+        false,
+      )
+    }
+    if (map?.size !== 48) throw unsupportedOperation('Unsupported WDF map layout')
     // The map header is still needed after reading additional origin records.
     const geometry = viewOf(
       Uint8Array.from(await readExactly(source, map.offset, map.size, context)),
@@ -322,6 +441,18 @@ export const wdfReader: ScientificReader = Object.freeze({
     const flags = geometry.getUint32(0, true)
     const width = geometry.getUint32(32, true)
     const height = geometry.getUint32(36, true)
+    if (flags === 128 && height === 1 && width === capacity && geometry.getUint32(40, true) === 1)
+      return traceDocument(
+        context,
+        data,
+        coordinates,
+        origins,
+        originsCount,
+        capacity,
+        bands,
+        laser,
+        true,
+      )
     if (
       (flags !== 0 && flags !== 2) ||
       width < 2 ||

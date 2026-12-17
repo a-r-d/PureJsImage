@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
-import { readExactly } from '../../source.ts'
+import { type ImageSource, readExactly } from '../../source.ts'
 import { imageAxes, imageRecords, imageStrides } from '../formats/planetary-image.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
@@ -21,6 +21,7 @@ const formats = new Map<string, RasterSampleType>([
   ['BYTE', 'uint8'],
   ['HALF', 'int16'],
   ['FULL', 'int32'],
+  ['COMP', 'float32'],
   ['REAL', 'float32'],
   ['DOUB', 'float64'],
 ])
@@ -98,7 +99,7 @@ const layout = (fields: Map<string, string>, labelBytes: number) => {
   const n3 = organization === 'BSQ' ? bands : height
   if (count('N1', n1) !== n1 || count('N2', n2) !== n2 || count('N3', n3) !== n3)
     throw invalidInput('VICAR dimensions disagree with organization')
-  const payload = n1 * rasterSampleBytes(sampleType)
+  const payload = n1 * rasterSampleBytes(sampleType) * (format === 'COMP' ? 2 : 1)
   if (prefix + payload !== recordBytes || labelBytes % recordBytes)
     throw invalidInput('VICAR label or pixel record has inconsistent length')
   const floating = sampleType === 'float32' || sampleType === 'float64'
@@ -107,7 +108,7 @@ const layout = (fields: Map<string, string>, labelBytes: number) => {
     byteOrder === undefined ||
     (byteOrder !== null &&
       (floating
-        ? byteOrder !== 'IEEE' && byteOrder !== 'RIEEE'
+        ? byteOrder !== 'IEEE' && byteOrder !== 'RIEEE' && byteOrder !== 'VAX'
         : byteOrder !== 'HIGH' && byteOrder !== 'LOW'))
   )
     throw unsupportedOperation('Unknown VICAR byte order or floating-point representation')
@@ -134,6 +135,36 @@ const layout = (fields: Map<string, string>, labelBytes: number) => {
     eol,
     byteOrder,
   } as const
+}
+
+// VAX F and D store the most significant word first, each word little-endian.
+// Convert only requested spans. The common array reader expects big-endian bytes.
+function vaxSource(source: ImageSource, size: number): ImageSource {
+  return {
+    size: source.size,
+    async read(offset, length, options) {
+      if (length % size) throw invalidInput('Unaligned VAX request')
+      const raw = await readExactly(source, offset, length, options)
+      const input = new DataView(raw.buffer, raw.byteOffset, length)
+      const bytes = new Uint8Array(length)
+      const output = new DataView(bytes.buffer)
+      for (let i = 0; i < length; i += size) {
+        const first = input.getUint16(i, true)
+        const exponent = (first >>> 7) & 255
+        if (!exponent) {
+          if (first & 0x8000) throw invalidInput('Reserved VAX floating operand')
+          continue
+        }
+        let mantissa = (first & 127) + 128
+        for (let j = 2; j < size; j += 2) mantissa = mantissa * 65536 + input.getUint16(i + j, true)
+        const value =
+          (first & 0x8000 ? -mantissa : mantissa) * 2 ** (exponent - 128 - (size * 8 - 8))
+        if (size === 4) output.setFloat32(i, value)
+        else output.setFloat64(i, value)
+      }
+      return bytes
+    },
+  }
 }
 
 export const vicarReader: ScientificReader = Object.freeze({
@@ -178,11 +209,19 @@ export const vicarReader: ScientificReader = Object.freeze({
     }
     const dataset = createContiguousArrayDataset({
       ...data,
+      source:
+        byteOrder === 'VAX' ? vaxSource(data.source, rasterSampleBytes(sampleType)) : data.source,
       sourceSampleType: sampleType,
       sourceLittleEndian: byteOrder === 'LOW' || byteOrder === 'RIEEE',
       axes: imageAxes(width, height, bands),
       axisStrides: imageStrides(organization, width, height, bands),
-      components: [{ id: 'value', kind: 'scalar' }],
+      components:
+        image.format === 'COMP'
+          ? [
+              { id: 'real', kind: 'scalar' },
+              { id: 'imaginary', kind: 'scalar' },
+            ]
+          : [{ id: 'value', kind: 'scalar' }],
       limits: microscopyLimits,
       metadata,
     })

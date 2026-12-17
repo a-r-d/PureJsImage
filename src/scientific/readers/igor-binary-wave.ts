@@ -2,7 +2,7 @@ import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock, RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
-import { readExactly, type ImageSource } from '../../source.ts'
+import { type ImageSource, readExactly } from '../../source.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificAxisDescriptor,
@@ -19,6 +19,8 @@ import type {
   ScientificReader,
   ScientificReaderDescriptor,
 } from '../reader.ts'
+import { createContiguousArrayDataset } from './interchange-shared.ts'
+import { microscopyLimits } from './microscopy-shared.ts'
 import { descriptorWithFormatMetadata, resourceHasHint, singleDatasetDocument } from './shared.ts'
 
 const binaryHeaderBytes = 64
@@ -177,8 +179,8 @@ const parseIbw = async (
     throw invalidInput('IBW dimensions must be non-negative')
   const firstZero = dimensionsAll.indexOf(0)
   const dimensions = Object.freeze(dimensionsAll.slice(0, firstZero < 0 ? 4 : firstZero))
-  if (dimensions.length < 2 || dimensions.length > 4 || dimensions.some((value) => value < 1)) {
-    throw unsupportedOperation('IBW support is limited to numeric 2D through 4D waves')
+  if (dimensions.length < 1 || dimensions.length > 4 || dimensions.some((value) => value < 1)) {
+    throw unsupportedOperation('IBW support is limited to numeric 1D through 4D waves')
   }
   if (dimensionsAll.slice(dimensions.length).some((value) => value !== 0))
     throw invalidInput('IBW dimensions must be contiguous')
@@ -329,7 +331,11 @@ class IbwDataset implements ScientificDataset {
       capabilities: {
         regionReads: true,
         resolutionLevels: false,
-        planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
+        ...(axes.length === 1 ? { seriesReads: { kind: 'axes' as const, axes: ['x'] } } : {}),
+        planeReads:
+          axes.length === 1
+            ? { kind: 'none' }
+            : { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
       },
     })
   }
@@ -387,7 +393,7 @@ export const igorBinaryWaveReaderDescriptor: ScientificReaderDescriptor = Object
   format: 'Igor Binary Wave v5',
   extensions: Object.freeze(['ibw']),
   mediaTypes: Object.freeze(['application/x-igor-binary-wave']),
-  capabilities: Object.freeze({ resources: 'single', datasets: 'single', axes: '2d-4d' }),
+  capabilities: Object.freeze({ resources: 'single', datasets: 'single', axes: '1d-4d' }),
 })
 
 export const createIgorBinaryWaveReader = (
@@ -433,8 +439,25 @@ export const createIgorBinaryWaveReader = (
         note: header.note,
         byteOrder: header.littleEndian ? 'little-endian' : 'big-endian',
       })
+      const wave = new IbwDataset(
+        context.primary.source,
+        header,
+        context.primary.id,
+        limits.rowsPerBlock,
+      )
       const dataset = descriptorWithFormatMetadata(
-        new IbwDataset(context.primary.source, header, context.primary.id, limits.rowsPerBlock),
+        header.dimensions.length === 1
+          ? createContiguousArrayDataset({
+              source: context.primary.source,
+              dataOffset,
+              sourceLittleEndian: header.littleEndian,
+              sourceSampleType: header.sampleType,
+              axes: wave.descriptor.axes,
+              components: wave.descriptor.components,
+              metadata: wave.descriptor.metadata ?? {},
+              limits: microscopyLimits,
+            })
+          : wave,
         'purejsimage:igor-binary-wave',
         formatMetadata,
       )

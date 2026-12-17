@@ -52,13 +52,24 @@ const images = (image: XmlElement) => {
   if (!Number.isSafeInteger(length) || length === 0) throw invalidInput('Invalid BCF image shape')
   const count = integer(image, 'PlaneCount')
   if (count > 256) throw limitExceeded('BCF exceeds 256 image planes')
-  const result = []
-  for (let i = 0; i < count; i++) {
+  const planes = Array.from({ length: count }, (_, i) => {
     const plane = xmlChild(image, `Plane${i}`)
     if (!plane) throw invalidInput('Missing BCF plane')
-    if (xmlChild(plane, 'Valid')?.text.trim() === '0') continue
+    return { plane, flagged: xmlChild(plane, 'Valid')?.text.trim() === '0' }
+  })
+  const hasValid = planes.some(({ flagged }) => !flagged)
+  const result = []
+  for (const [i, { plane, flagged }] of planes.entries()) {
+    if (flagged && hasValid) continue
+    // Some EDX/EBSD acquisitions flag the preview despite a complete line
+    // counter. Expose those bytes for inspection with the vendor flag intact.
+    if (flagged) {
+      const lines = xmlChild(plane, 'LineCounter')?.text.trim().split(',')
+      if (lines?.length !== height || !lines.every((v) => v === '1')) continue
+    }
     const id = `image/${i}`
     const dataset = createContiguousArrayDataset({
+      ...(flagged ? { metadata: { bcf: { valid: false, completeLineCounters: true } } } : {}),
       source: new MemorySource(planeData(plane, length)),
       dataOffset: 0,
       sourceSampleType: 'uint16',
@@ -67,7 +78,8 @@ const images = (image: XmlElement) => {
       components: [{ id: 'value', kind: 'intensity' }],
       limits: microscopyLimits,
     })
-    result.push({ id, name: xmlChild(plane, 'Description')?.text.trim() || id, dataset })
+    const name = xmlChild(plane, 'Description')?.text.trim() || id
+    result.push({ id, name: flagged ? `${name} (vendor flagged invalid)` : name, dataset })
   }
   return result
 }

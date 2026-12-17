@@ -53,6 +53,42 @@ export const hdf5SampleType = (datatype: Hdf5Datatype): RasterSampleType => {
   throw unsupportedOperation(`HDF5 unsigned ${datatype.byteLength * 8}-bit data is unsupported`)
 }
 
+// Only homogeneous tightly packed compounds have one component type and
+// byte order. Do not reinterpret arbitrary records, padding or named fields.
+export function packedHdf5Samples(type: Hdf5Datatype) {
+  if (type.kind !== 'compound') return undefined
+  const first = type.members[0]?.datatype
+  if (!first || (first.kind !== 'integer' && first.kind !== 'float')) return undefined
+  if (type.members.some(({ name }) => name.includes(','))) return undefined
+  const names = type.members.map((m) => m.name).join(',')
+  const complex = names === 'r,i' && first.kind === 'float'
+  if (
+    !complex &&
+    !(first.kind === 'integer' && !first.signed && (names === 'R,G,B,A' || names === 'R,G,B'))
+  )
+    return undefined
+  if (
+    type.byteLength !== first.byteLength * type.members.length ||
+    !type.members.every(
+      ({ datatype, offset }, i) =>
+        offset === i * first.byteLength &&
+        (datatype.kind === 'integer' || datatype.kind === 'float') &&
+        datatype.byteOrder === first.byteOrder &&
+        hdf5SampleType(datatype) === hdf5SampleType(first),
+    )
+  )
+    return undefined
+  const components = complex
+    ? [
+        { id: 'real', kind: 'other' as const },
+        { id: 'imaginary', kind: 'other' as const },
+      ]
+    : (['red', 'green', 'blue', 'alpha'] as const)
+        .slice(0, type.members.length)
+        .map((kind) => ({ id: kind, kind }))
+  return { first, components }
+}
+
 const canonicalData = (
   data: Uint8Array<ArrayBuffer>,
   shape: readonly number[],
@@ -60,6 +96,7 @@ const canonicalData = (
   verticalAxis: number | undefined,
   bytesPerSample: number,
   littleEndian: boolean,
+  channels: number,
 ): Uint8Array<ArrayBuffer> => {
   const width = horizontalAxis === undefined ? shape[0] : shape[horizontalAxis]
   const height = verticalAxis === undefined ? 1 : shape[verticalAxis]
@@ -82,9 +119,9 @@ const canonicalData = (
     let target = 0
     for (let y = 0; y < height; y += 1) {
       for (let x = 0; x < width; x += 1) {
-        let source = (y * verticalStride + x * horizontalStride) * bytesPerSample + first
-        for (let i = 0; i < bytesPerSample; i += 1, source += step) {
-          output[target++] = data[source] ?? 0
+        let source = (y * verticalStride + x * horizontalStride) * bytesPerSample * channels + first
+        for (let channel = 0; channel < channels; channel++, source += bytesPerSample) {
+          for (let i = 0; i < bytesPerSample; i++) output[target++] = data[source + i * step] ?? 0
         }
       }
     }
@@ -121,10 +158,11 @@ export class Hdf5ScientificDataset implements ScientificDataset {
     this.#file = file
     this.#storageAxes = storageAxes
     this.#paths = paths
+    const primitive = packedHdf5Samples(datatype)?.first ?? datatype
     this.#littleEndian =
-      (datatype.kind === 'integer' || datatype.kind === 'float') &&
-      datatype.byteLength > 1 &&
-      datatype.byteOrder === 'little-endian'
+      (primitive.kind === 'integer' || primitive.kind === 'float') &&
+      primitive.byteLength > 1 &&
+      primitive.byteOrder === 'little-endian'
     this.descriptor = descriptor
     this.#maxPlaneBytes = maxPlaneBytes
   }
@@ -136,7 +174,7 @@ export class Hdf5ScientificDataset implements ScientificDataset {
     const normalized = normalizeScientificPlaneReadRequest(this.descriptor, request)
     const bytesPerSample = rasterSampleBytes(this.descriptor.sampleType)
     checkedProduct(
-      [normalized.width, normalized.height, bytesPerSample],
+      [normalized.width, normalized.height, bytesPerSample, this.descriptor.components.length],
       this.#maxPlaneBytes,
       'HDF5 selected plane',
     )
@@ -175,16 +213,17 @@ export class Hdf5ScientificDataset implements ScientificDataset {
         verticalAxis,
         bytesPerSample,
         this.#littleEndian,
+        this.descriptor.components.length,
       )
       yield Object.freeze({
         x,
         y,
         width,
         height,
-        stride: width * bytesPerSample,
+        stride: width * bytesPerSample * this.descriptor.components.length,
         format: Object.freeze({
           sampleType: this.descriptor.sampleType,
-          channels: 1,
+          channels: this.descriptor.components.length,
           planar: false,
         }),
         data,
@@ -198,7 +237,11 @@ export class Hdf5ScientificDataset implements ScientificDataset {
     const normalized = normalizeScientificSeriesReadRequest(this.descriptor, request)
     const selectedAxis = this.#storageAxes.findIndex(({ id }) => id === normalized.axisId)
     const bytesPerSample = rasterSampleBytes(this.descriptor.sampleType)
-    checkedProduct([normalized.length, bytesPerSample], this.#maxPlaneBytes, 'HDF5 selected series')
+    checkedProduct(
+      [normalized.length, bytesPerSample, this.descriptor.components.length],
+      this.#maxPlaneBytes,
+      'HDF5 selected series',
+    )
     const fixed = new Map(normalized.fixedIndices.map(({ axisId, index }) => [axisId, index]))
     const start = this.#storageAxes.map((axis, index) =>
       index === selectedAxis ? normalized.start : (fixed.get(axis.id) ?? 0),
@@ -224,7 +267,7 @@ export class Hdf5ScientificDataset implements ScientificDataset {
         length,
         format: Object.freeze({
           sampleType: this.descriptor.sampleType,
-          channels: 1,
+          channels: this.descriptor.components.length,
           planar: false,
         }),
         data: canonicalData(
@@ -234,6 +277,7 @@ export class Hdf5ScientificDataset implements ScientificDataset {
           undefined,
           bytesPerSample,
           this.#littleEndian,
+          this.descriptor.components.length,
         ),
       })
     }

@@ -28,6 +28,19 @@ const plane = async (data: ScientificDataset, request = xy) => {
 }
 
 describe('Bruker NanoScope raw images', () => {
+  it('keeps raw counts next to the calibrated, vertically reversed 10.00 height plane', async () => {
+    const data = create(
+      header.replace('0x09700105', '0x10000102').replaceAll('Bytes/pixel: 2', 'Bytes/pixel: 4'),
+    )
+    const doc = await read(data)
+    const height = await doc.openDataset('height/0')
+    expect(height.descriptor.components[0]?.unit).toBe('nm')
+    expect(await plane(height)).toEqual(
+      [7, -8, 9, 4, -5, 6, 1, -2, 3].map((v) => (v * 440 * 12.5) / 2 ** 32),
+    )
+    expect(await plane(await doc.openDataset('channel/0'))).toEqual([1, -2, 3, 4, -5, 6, 7, -8, 9])
+  })
+
   it('retains signed 32-bit storage and scan directions when nominal Bytes/pixel is two', async () => {
     const doc = await read(bytes)
     expect(doc.metadata).toMatchObject({

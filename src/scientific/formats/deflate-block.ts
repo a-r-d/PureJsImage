@@ -6,6 +6,7 @@ export const inflateBlock = async (
   encoded: Uint8Array<ArrayBuffer>,
   output: Uint8Array,
   signal?: AbortSignal,
+  encoding: 'deflate' | 'gzip' = 'deflate',
 ): Promise<void> => {
   if (typeof DecompressionStream !== 'function')
     throw unsupportedOperation(`${format} zlib requires DecompressionStream`)
@@ -20,7 +21,7 @@ export const inflateBlock = async (
       }
     },
   })
-  const reader = stream.pipeThrough(new DecompressionStream('deflate')).getReader()
+  const reader = stream.pipeThrough(new DecompressionStream(encoding)).getReader()
   let written = 0
   try {
     for (;;) {

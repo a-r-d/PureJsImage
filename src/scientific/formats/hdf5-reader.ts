@@ -15,7 +15,7 @@ import { arrayDocument, resourceHasHint } from '../readers/shared.ts'
 import { probeHdf5Signature } from './hdf5.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from './hdf5-attributes.ts'
 import { type Hdf5DatasetObject, type Hdf5File, openHdf5File } from './hdf5-file.ts'
-import { Hdf5ScientificDataset, hdf5SampleType } from './hdf5-raster.ts'
+import { Hdf5ScientificDataset, hdf5SampleType, packedHdf5Samples } from './hdf5-raster.ts'
 
 type Container = 'hdf5' | 'ims' | 'nexus' | 'netcdf4'
 
@@ -34,7 +34,9 @@ export const imageDataset = (
   const base = levels[0]
   if (!base) throw invalidInput('Missing HDF5 base level')
   const datatype = base.object.metadata.datatype
-  const type = hdf5SampleType(datatype)
+  const packed = packedHdf5Samples(datatype)
+  const primitive = packed?.first ?? datatype
+  const type = hdf5SampleType(primitive)
   const axes = base.shape.map((length, index) => ({
     id: volume ? (['z', 'y', 'x'][index] ?? '') : `axis${index}`,
     kind: volume ? ('space' as const) : ('index' as const),
@@ -46,15 +48,17 @@ export const imageDataset = (
     schemaVersion: 1,
     axes,
     sampleType: type,
-    components: [{ id: 'value', kind: 'scalar' }],
+    components: packed?.components ?? [{ id: 'value', kind: 'scalar' }],
     metadata: { hdf5: { paths, shape: base.shape, ...metadata } },
     levels: levels.map(({ object, shape }, level) => {
       const dt = object.metadata.datatype
+      const dtPrimitive = packedHdf5Samples(dt)?.first ?? dt
       if (
-        hdf5SampleType(dt) !== type ||
-        !('byteOrder' in dt) ||
-        !('byteOrder' in datatype) ||
-        datatype.byteOrder !== dt.byteOrder ||
+        hdf5SampleType(dtPrimitive) !== type ||
+        !('byteOrder' in dtPrimitive) ||
+        !('byteOrder' in primitive) ||
+        primitive.byteOrder !== dtPrimitive.byteOrder ||
+        dt.byteLength !== datatype.byteLength ||
         shape.length !== axes.length ||
         (level > 0 && shape.some((n, i) => n > (levels[level - 1]?.shape[i] ?? 0)))
       )
@@ -119,8 +123,39 @@ export const hdf5NumericArrays = async (file: Hdf5File, kind: Container, options
       if (seen.has(object.address)) continue
       seen.add(object.address)
       if (kind === 'nexus') {
-        const attrs = await attributeMap(file, path, ['NX_class', 'signal'], options)
+        const attrs = await attributeMap(file, path, ['NX_class', 'signal', 'axes'], options)
         const cls = attrs.get('NX_class')
+        const axes = attrs.get('axes')
+        if (!cls && !attrs.has('signal') && axes) {
+          // Older producers stored a data array with comma-separated axes
+          // and no NX_class. Only admit a complete, unambiguous axis list.
+          const labels = hdf5StringAttributeValue(axes)
+            .split(',')
+            .map((s) => s.trim())
+          const data = await file.get(childPath(path, 'data'), options)
+          if (
+            data?.kind === 'dataset' &&
+            labels.length === data.metadata.dataspace.rank &&
+            labels.some((s) => s !== '.') &&
+            labels.every((s) => s === '.' || /^[a-zA-Z_][\w-]*$/u.test(s))
+          ) {
+            const shape = data.metadata.dataspace.dimensions
+            for (const [i, label] of labels.entries()) {
+              if (label === '.') continue
+              const coord = await file.get(childPath(path, label), options)
+              if (
+                coord?.kind !== 'dataset' ||
+                coord.metadata.dataspace.rank !== 1 ||
+                coord.metadata.dataspace.dimensions[0] !== shape[i]
+              )
+                throw invalidInput('Invalid legacy NeXus axis')
+            }
+            entries.push(
+              imageDataset(file, path, [{ object: data, shape }], { signal: 'data', axes: labels }),
+            )
+            continue
+          }
+        }
         if (cls && hdf5StringAttributeValue(cls) === 'NXdata') {
           const signal = attrs.get('signal')
           if (!signal) throw unsupportedOperation('NXdata requires a named signal')
@@ -170,7 +205,9 @@ export const hdf5NumericArrays = async (file: Hdf5File, kind: Container, options
       levels.set(index, { object, shape })
       pyramids.set(id, levels)
     } else if (
-      (datatype.kind === 'float' || datatype.kind === 'integer') &&
+      (datatype.kind === 'float' ||
+        datatype.kind === 'integer' ||
+        (kind === 'hdf5' && packedHdf5Samples(datatype) !== undefined)) &&
       dataspace.rank > 0 &&
       dataspace.elementCount > 0
     ) {

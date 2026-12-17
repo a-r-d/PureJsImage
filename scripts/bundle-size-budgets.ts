@@ -123,7 +123,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   'scientific-reader-tia-ser': { maxMinifiedBytes: 100_000 },
   'scientific-reader-tia-emi': { maxMinifiedBytes: 150_000 },
   'scientific-reader-ncem-emd': { maxMinifiedBytes: 195_000 },
-  'scientific-reader-velox-emd': { maxMinifiedBytes: 200_000 },
+  // 2026-12-17: owner approved 10,000 bytes for bounded ZIP extraction and EMD stream planes.
+  'scientific-reader-velox-emd': { maxMinifiedBytes: 210_000 },
   'scientific-reader-tiff': { baselineMinifiedBytes: 262_942, maxMinifiedBytes: 341_825 },
   'scientific-reader-ome-tiff': { baselineMinifiedBytes: 267_489, maxMinifiedBytes: 350_000 },
   'scientific-reader-ome-zarr': { maxMinifiedBytes: 220_000 },

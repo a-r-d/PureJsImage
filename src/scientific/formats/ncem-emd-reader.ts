@@ -188,7 +188,7 @@ const createDocument = async (
       )
     }
     const metadata = normalizeScientificMetadataObject({
-      version: '0.2',
+      version: `0.${inspection.version.minor}`,
       numericGroupCount: entries.length,
       acquisition,
     })
@@ -259,8 +259,9 @@ export const createNcemEmdReader = (
           knownSignatureOffset: signatureOffset,
           ...(context.signal === undefined ? {} : { signal: context.signal }),
         })
+        const simulation = (await file.get('/4DSTEM_simulation', context))?.kind === 'group'
         const attributes = await file.attributes(
-          '/',
+          simulation ? '/4DSTEM_simulation' : '/',
           ['version_major', 'version_minor'],
           context.signal === undefined ? {} : { signal: context.signal },
         )
@@ -268,7 +269,7 @@ export const createNcemEmdReader = (
         const major = names.get('version_major')
         const minor = names.get('version_minor')
         const roots = await Promise.all(
-          ['/data', '/signals'].map((path) =>
+          (simulation ? ['/4DSTEM_simulation/data'] : ['/data', '/signals']).map((path) =>
             file?.get(path, context.signal === undefined ? {} : { signal: context.signal }),
           ),
         )
@@ -276,14 +277,12 @@ export const createNcemEmdReader = (
           major !== undefined &&
           minor !== undefined &&
           ncemEmdVersionPart(major, 'version_major') === 0 &&
-          ncemEmdVersionPart(minor, 'version_minor') === 2 &&
+          ncemEmdVersionPart(minor, 'version_minor') === (simulation ? 5 : 2) &&
           (roots.some((root) => root?.kind === 'group') ||
             resourceHasHint(context.primary, ['emd'], []))
         return Object.freeze({
           confidence: matches ? 0.99 : 0,
-          reason: matches
-            ? 'HDF5 root declares NCEM EMD version 0.2 with an EMD hint or recognized root'
-            : 'NCEM EMD version is absent',
+          reason: matches ? 'Recognized NCEM EMD version and layout' : 'NCEM EMD version is absent',
         })
       } catch (error: unknown) {
         throwIfAborted(context.signal)

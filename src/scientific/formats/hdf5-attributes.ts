@@ -3,21 +3,21 @@ import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { halfFloat } from '../../float16.ts'
 import type { ImageSourceReadOptions } from '../../source.ts'
+import type { Hdf5FileLayer } from './hdf5.ts'
 import {
-  parseHdf5DataspaceMessage,
-  parseHdf5DatatypeMessage,
   type Hdf5DatasetMetadataLimits,
   type Hdf5Dataspace,
   type Hdf5Datatype,
   type Hdf5IntegerDatatype,
+  parseHdf5DataspaceMessage,
+  parseHdf5DatatypeMessage,
 } from './hdf5-dataset.ts'
 import {
-  readHdf5GlobalHeapCollection,
   type Hdf5GlobalHeapCollection,
   type Hdf5GlobalHeapLimits,
+  readHdf5GlobalHeapCollection,
 } from './hdf5-global-heap.ts'
 import type { Hdf5ObjectHeader } from './hdf5-object.ts'
-import type { Hdf5FileLayer } from './hdf5.ts'
 
 export interface Hdf5AttributeLimits extends Hdf5DatasetMetadataLimits, Hdf5GlobalHeapLimits {
   readonly maxAttributes?: number
@@ -563,7 +563,8 @@ export const hdf5StringAttributeValue = (attribute: Readonly<Hdf5Attribute>): st
     const terminator = data.indexOf(0)
     if (terminator >= 0) {
       end = terminator
-      if (!allZero(data, terminator)) {
+      // A NULLTERM field ends at the first NUL. Its unused bytes are unspecified.
+      if (datatype.padding === 'null-padded' && !allZero(data, terminator)) {
         throw invalidInput(
           `HDF5 attribute ${JSON.stringify(attribute.name)} has invalid NUL padding`,
         )

@@ -6,7 +6,7 @@ import {
   hdf5IntegerAttributeValue,
   hdf5StringAttributeValue,
 } from '../formats/hdf5-attributes.ts'
-import { Hdf5ScientificDataset, hdf5SampleType } from '../formats/hdf5-raster.ts'
+import { Hdf5ScientificDataset, hdf5SampleType, packedHdf5Samples } from '../formats/hdf5-raster.ts'
 import { attributeMap, openHdf5Document } from '../formats/hdf5-reader.ts'
 import { hyperSpyDescriptor } from '../formats/hyperspy.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -77,6 +77,7 @@ export const hspyReader: ScientificReader = Object.freeze({
             (await file.get(`${path}/original_parameters`, options))?.kind !== 'group')
         )
           throw invalidInput('Missing legacy HyperSpy experiment metadata')
+        const packed = packedHdf5Samples(datatype)
         const axes = []
         for (let i = 0; i < dataspace.rank; i++) {
           const attrs = await file.attributes(
@@ -89,14 +90,22 @@ export const hspyReader: ScientificReader = Object.freeze({
           // HyperSpy 1.0-1.2 stored no navigation flag on a lone signal axis.
           if (preNavigation && dataspace.rank === 1 && axis.navigate === undefined)
             axis.navigate = false
+          if (
+            preNavigation &&
+            packed?.components[0]?.kind === 'red' &&
+            dataspace.rank >= 2 &&
+            axis.navigate === undefined
+          )
+            axis.navigate = i < dataspace.rank - 2
           axes.push(axis)
         }
         const descriptor = hyperSpyDescriptor(
           path,
-          hdf5SampleType(datatype),
+          hdf5SampleType(packed?.first ?? datatype),
           dataspace.dimensions,
           axes,
           context.primary.id,
+          packed?.components,
         )
         entries.push({
           id: experiment.name,

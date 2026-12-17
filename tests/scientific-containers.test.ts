@@ -17,6 +17,7 @@ import { hspyReader } from '../src/scientific/readers/hspy.ts'
 import { imsReader } from '../src/scientific/readers/ims.ts'
 import { lifReader } from '../src/scientific/readers/lif.ts'
 import { matReader } from '../src/scientific/readers/mat.ts'
+import { ncemEmdReader } from '../src/scientific/readers/ncem-emd.ts'
 import { nd2Reader } from '../src/scientific/readers/nd2.ts'
 import { ndpiReader } from '../src/scientific/readers/ndpi.ts'
 import { netcdf4Reader } from '../src/scientific/readers/netcdf4.ts'
@@ -51,7 +52,13 @@ const read = async (
     const count = block.width * block.format.channels
     const view = new DataView(block.data.buffer, block.data.byteOffset)
     for (let i = 0; i < count; i++)
-      values.push(block.format.sampleType === 'uint16' ? view.getUint16(i * 2) : view.getUint8(i))
+      values.push(
+        block.format.sampleType === 'float32'
+          ? view.getFloat32(i * 4)
+          : block.format.sampleType === 'uint16'
+            ? view.getUint16(i * 2)
+            : view.getUint8(i),
+      )
     block.release?.()
   }
   await doc.close?.()
@@ -59,6 +66,39 @@ const read = async (
 }
 
 describe('numeric container readers', () => {
+  it('transposes complete complex and RGBA samples, including legacy HyperSpy color axes', async () => {
+    expect(await read(hdf5Reader, 'packed.hspy', '/complex', ['axis0', 'axis1'], {})).toEqual([
+      1, 2, 5, -6,
+    ])
+    expect(await read(hspyReader, 'packed.hspy', 'Color', ['axis0', 'axis1'], {})).toEqual([
+      1, 2, 3, 4, 13, 14, 15, 16,
+    ])
+  })
+
+  it('requires a matching legacy NeXus coordinate extent', async () => {
+    const data = bytes('packed.hspy')
+    const file = await nexusReader.open(context('legacy.nxs', data))
+    const dataset = await file.openDataset('/legacy')
+    expect(dataset.descriptor.axes.map((a) => a.length)).toEqual([2, 3])
+    await file.close?.()
+    const start = Buffer.from(data).indexOf('energy,.')
+    expect(start).toBeGreaterThan(0)
+    data.set(new TextEncoder().encode('.,energy'), start)
+    await expect(nexusReader.open(context('legacy.nxs', data))).rejects.toThrow(/legacy NeXus axis/)
+  })
+
+  it('reads 4DSTEM 0.5 simulation slices with a label axis', async () => {
+    expect(
+      await read(
+        ncemEmdReader,
+        'simulation.emd',
+        '/4DSTEM_simulation/data/realslices/test',
+        ['dim1', 'dim2'],
+        {},
+      ),
+    ).toEqual([0, 3])
+  })
+
   it('lists HDF5 groups and attributes and reads across Deflate chunks', async () => {
     const file = await openHdf5File(context('signal.nxs').primary.source)
     expect((await file.list('/entry/data')).map((link) => link.name).sort()).toEqual([

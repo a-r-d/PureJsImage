@@ -21,7 +21,8 @@ export function* detectorFields(
     const field = body.slice(start, end).trim()
     const equals = field.indexOf('=')
     const name = field.slice(0, equals).trim()
-    const value = field.slice(equals + 1).trim()
+    const raw = field.slice(equals + 1).trim()
+    const value = dialect === 'edf' && /^\0+$/u.test(raw) ? '' : raw
     if (equals < 1 || !namePattern.test(name) || /[\r\n\0]/u.test(value))
       throw invalidInput('Invalid detector header field')
     if (++count > 4096) throw limitExceeded('Detector header exceeds 4096 fields')

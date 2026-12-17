@@ -2,7 +2,7 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock } from '../../raster.ts'
-import { readExactly, type ImageSource } from '../../source.ts'
+import { type ImageSource, readExactly } from '../../source.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificDataset,
@@ -64,6 +64,10 @@ interface SurfaceObject {
   readonly xOffset: number
   readonly yOffset: number
   readonly zOffset: number
+  readonly wSpacing: number
+  readonly wOffset: number
+  readonly wName: string
+  readonly wUnit: string
   readonly comment: string
   readonly raw: Uint8Array<ArrayBuffer>
   readonly numberOfObjects: number
@@ -190,6 +194,10 @@ interface ParsedFixedHeader {
   readonly xOffset: number
   readonly yOffset: number
   readonly zOffset: number
+  readonly wSpacing: number
+  readonly wOffset: number
+  readonly wName: string
+  readonly wUnit: string
 }
 
 const parseFixedHeader = (bytes: Uint8Array): ParsedFixedHeader => {
@@ -246,10 +254,10 @@ const parseFixedHeader = (bytes: Uint8Array): ParsedFixedHeader => {
   const xOffset = cursor.f32()
   const yOffset = cursor.f32()
   const zOffset = cursor.f32()
-  cursor.f32()
-  cursor.f32()
-  cursor.take(13)
-  cursor.take(13)
+  const wSpacing = cursor.f32()
+  const wOffset = cursor.f32()
+  const wName = text(cursor.take(13))
+  const wUnit = text(cursor.take(13))
   if (cursor.offset !== fixedHeaderBytes)
     throw new Error(`Digital Surf fixed-header parser consumed ${cursor.offset} bytes`)
   if (numberOfObjects < 0 || channelsPerObject < 0 || width < 1 || height < 1 || totalPoints < 1)
@@ -294,6 +302,10 @@ const parseFixedHeader = (bytes: Uint8Array): ParsedFixedHeader => {
     xOffset,
     yOffset,
     zOffset,
+    wSpacing,
+    wOffset,
+    wName,
+    wUnit,
   }
 }
 
@@ -369,6 +381,8 @@ const parseObjects = async (
     offset += fixed.commentSize
     offset += fixed.privateSize
     if (offset > source.size) throw truncatedInput('Digital Surf private zone is truncated')
+    if (fixed.totalPoints !== fixed.width * fixed.height)
+      throw invalidInput('Digital Surf point count disagrees with dimensions')
     const values = BigInt(fixed.totalPoints) * BigInt(Math.max(fixed.wSize, 1))
     const rawBytesBig = values * BigInt(fixed.pointBits / 8)
     if (rawBytesBig > BigInt(limits.maxDecodedBytes))
@@ -418,6 +432,10 @@ const parseObjects = async (
         xOffset: fixed.xOffset,
         yOffset: fixed.yOffset,
         zOffset: fixed.zOffset,
+        wSpacing: fixed.wSpacing,
+        wOffset: fixed.wOffset,
+        wName: fixed.wName,
+        wUnit: fixed.wUnit,
         comment,
         raw,
         numberOfObjects: fixed.numberOfObjects,
@@ -438,11 +456,12 @@ const supportedProfileType = (type: number): boolean => type === 1 || type === 4
 
 const writeValue = (
   object: SurfaceObject,
+  input: DataView,
   inputIndex: number,
   output: DataView,
   outputOffset: number,
+  color?: 'int64' | 'float64',
 ): void => {
-  const input = new DataView(object.raw.buffer, object.raw.byteOffset, object.raw.byteLength)
   const stored =
     object.pointBits === 16
       ? input.getInt16(inputIndex * 2, true)
@@ -451,7 +470,11 @@ const writeValue = (
   const value = missing
     ? Number.NaN
     : (stored - object.zMin) * (object.zSpacing / object.zUnitRatio) + object.zOffset
-  output.setFloat64(outputOffset, value, false)
+  if (color === 'int64') {
+    if (!Number.isSafeInteger(Math.round(value)))
+      throw invalidInput('Invalid Digital Surf RGB value')
+    output.setBigInt64(outputOffset, BigInt(Math.round(value)))
+  } else output.setFloat64(outputOffset, color ? Math.round(value) : value, false)
 }
 
 class DigitalSurfDataset implements ScientificDataset {
@@ -459,14 +482,143 @@ class DigitalSurfDataset implements ScientificDataset {
   readonly #object: SurfaceObject
   readonly #rowsPerBlock: number
   readonly #profile: boolean
-  constructor(object: SurfaceObject, resourceId: string, rowsPerBlock: number) {
+  readonly #colors: readonly SurfaceObject[]
+  constructor(
+    object: SurfaceObject,
+    resourceId: string,
+    rowsPerBlock: number,
+    colors: readonly SurfaceObject[] = [],
+  ) {
+    this.#colors = colors
     this.#object = object
     this.#rowsPerBlock = rowsPerBlock
-    this.#profile = supportedProfileType(object.objectType)
-    if (!this.#profile && !supportedSurfaceType(object.objectType))
+    const spectrum = object.objectType === 20
+    const map = object.objectType === 21
+    this.#profile = (spectrum && object.height === 1) || supportedProfileType(object.objectType)
+    if (colors.length) {
+      const count = object.objectType === 12 ? 3 : 4
+      if (
+        colors.length !== count ||
+        colors.some(
+          (c, i) =>
+            c.height !== object.height ||
+            c.width !== object.width ||
+            c.layers !== 1 ||
+            (i > 0 && c.objectType !== 10),
+        )
+      )
+        throw unsupportedOperation('Inconsistent Digital Surf RGB channels')
+    }
+    if (
+      !this.#profile &&
+      !spectrum &&
+      !map &&
+      !colors.length &&
+      !supportedSurfaceType(object.objectType)
+    )
       throw unsupportedOperation(
         `Digital Surf object type ${object.objectType} is outside the surface/profile subset`,
       )
+    if (spectrum || map) {
+      const axis = (
+        id: string,
+        name: string,
+        length: number,
+        step: number,
+        origin: number,
+        unit: string,
+        spectral = false,
+      ) => ({
+        id,
+        name: name || id,
+        length,
+        kind: spectral ? ('spectral' as const) : ('space' as const),
+        ...(unit ? { unit } : {}),
+        coordinates: { type: 'linear' as const, step, origin },
+        calibration: { kind: 'embedded' as const, resourceId, locator: `SUR: ${name}` },
+      })
+      // Some instruments truncate the position label to fit the header.
+      const positionId = object.yName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/gu, '-')
+        .replace(/^-|-$/gu, '')
+      const position = positionId && positionId !== 'wavelength' ? positionId : 'position'
+      const axes = map
+        ? [
+            axis(
+              'wavelength',
+              object.wName,
+              object.layers,
+              object.wSpacing,
+              object.wOffset,
+              object.wUnit,
+              true,
+            ),
+            axis(
+              'width',
+              object.xName,
+              object.width,
+              object.xSpacing,
+              object.xOffset,
+              object.xUnit,
+            ),
+            axis(
+              'height',
+              object.yName,
+              object.height,
+              object.ySpacing,
+              object.yOffset,
+              object.yUnit,
+            ),
+          ]
+        : [
+            axis(
+              'wavelength',
+              object.xName,
+              object.width,
+              object.xSpacing,
+              object.xOffset,
+              object.xUnit,
+              true,
+            ),
+          ]
+      if (spectrum && object.layers !== 1)
+        throw unsupportedOperation('Unsupported multilayer Digital Surf spectrum')
+      if (spectrum && !this.#profile)
+        axes.push(
+          axis(
+            position,
+            object.yName,
+            object.height,
+            object.ySpacing,
+            object.yOffset,
+            object.yUnit,
+          ),
+        )
+      if (!/^wavelength$/iu.test(map ? object.wName : object.xName))
+        throw unsupportedOperation('Digital Surf requires a wavelength axis')
+      this.descriptor = normalizeScientificDatasetDescriptor({
+        schemaVersion: 1,
+        axes,
+        sampleType: 'float64',
+        components: [
+          { id: 'value', kind: 'intensity', ...(object.zUnit ? { unit: object.zUnit } : {}) },
+        ],
+        metadata: { objectType: object.objectType, comment: object.comment },
+        capabilities: {
+          regionReads: true,
+          resolutionLevels: false,
+          planeReads: this.#profile
+            ? { kind: 'none' }
+            : {
+                kind: 'ordered-axis-pairs',
+                pairs: [['wavelength', map ? 'width' : position]],
+              },
+          seriesReads: { kind: 'axes', axes: ['wavelength'] },
+        },
+      })
+      return
+    }
     this.descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes: this.#profile
@@ -511,33 +663,49 @@ class DigitalSurfDataset implements ScientificDataset {
               coordinates: { type: 'linear', origin: object.yOffset, step: object.ySpacing },
               calibration: { kind: 'embedded', resourceId, locator: 'sur:H19,H22,H28,H54' },
             },
-            ...(object.layers === 1
-              ? []
-              : [
+            ...(colors.length
+              ? [
                   {
-                    id: 'layer',
-                    name: 'Layer',
-                    kind: 'index' as const,
-                    length: object.layers,
-                    coordinates: { type: 'linear' as const, origin: 0, step: 1 },
+                    id: 'axis0',
+                    length: colors.length,
+                    kind: 'channel' as const,
+                    coordinates: { type: 'index' as const },
+                    entries: (colors.length === 4
+                      ? ['Height', 'Red', 'Green', 'Blue']
+                      : ['Red', 'Green', 'Blue']
+                    ).map((name) => ({ id: name.toLowerCase(), name })),
                   },
-                ]),
+                ]
+              : object.layers === 1
+                ? []
+                : [
+                    {
+                      id: 'layer',
+                      name: 'Layer',
+                      kind: 'index' as const,
+                      length: object.layers,
+                      coordinates: { type: 'linear' as const, origin: 0, step: 1 },
+                    },
+                  ]),
           ],
-      sampleType: 'float64',
-      components: [
-        {
-          id: 'value',
-          name: object.zName || 'Z',
-          kind: 'scalar',
-          ...(object.zUnit ? { unit: object.zUnit } : {}),
-        },
-      ],
+      sampleType: object.objectType === 12 ? 'int64' : 'float64',
+      components: colors.length
+        ? [{ id: 'value', kind: 'scalar' }]
+        : [
+            {
+              id: 'value',
+              name: object.zName || 'Z',
+              kind: 'scalar',
+              ...(object.zUnit ? { unit: object.zUnit } : {}),
+            },
+          ],
       metadata: normalizeScientificMetadataObject({
         objectType: object.objectType,
         objectName: object.objectName,
         operatorName: object.operatorName,
         comment: object.comment,
         integerStorageBits: object.pointBits,
+        ...(colors.length ? { channelUnits: colors.map((c) => c.zUnit) } : {}),
         scaleFormula: '(stored - Zmin) * Zspacing / ZunitRatio + Zoffset',
       }),
       capabilities: this.#profile
@@ -558,6 +726,18 @@ class DigitalSurfDataset implements ScientificDataset {
     if (this.#profile) throw unsupportedOperation('Digital Surf profiles use readSeries()')
     const selected = normalizeScientificPlaneReadRequest(this.descriptor, request)
     const layer = selected.fixedIndices.find(({ axisId }) => axisId === 'layer')?.index ?? 0
+    const channel = selected.fixedIndices.find((f) => f.axisId === 'axis0')?.index ?? 0
+    const object = this.#colors[channel] ?? this.#object
+    const color =
+      object.objectType === 12 || this.#object.objectType === 12
+        ? 'int64'
+        : this.#colors.length && channel > 0
+          ? 'float64'
+          : undefined
+    const input = new DataView(object.raw.buffer, object.raw.byteOffset, object.raw.byteLength)
+    const map = object.objectType === 21
+    const rowOffset =
+      (selected.fixedIndices.find((f) => f.axisId === 'height')?.index ?? 0) * object.width
     const rowBytes = selected.width * 8
     for (let localY = 0; localY < selected.height; localY += this.#rowsPerBlock) {
       throwIfAborted(selected.signal)
@@ -568,12 +748,16 @@ class DigitalSurfDataset implements ScientificDataset {
         for (let x = 0; x < selected.width; x += 1) {
           if ((x & 0xfff) === 0) throwIfAborted(selected.signal)
           writeValue(
-            this.#object,
-            ((selected.y + localY + row) * this.#object.width + selected.x + x) *
-              this.#object.layers +
-              layer,
+            object,
+            input,
+            map
+              ? (rowOffset + selected.y + localY + row) * object.layers + selected.x + x
+              : ((selected.y + localY + row) * this.#object.width + selected.x + x) *
+                  this.#object.layers +
+                  layer,
             output,
             (row * selected.width + x) * 8,
+            color,
           )
         }
       yield {
@@ -582,7 +766,11 @@ class DigitalSurfDataset implements ScientificDataset {
         width: selected.width,
         height,
         stride: rowBytes,
-        format: Object.freeze({ sampleType: 'float64', channels: 1, planar: false }),
+        format: Object.freeze({
+          sampleType: this.descriptor.sampleType,
+          channels: 1,
+          planar: false,
+        }),
         data,
       }
     }
@@ -590,17 +778,31 @@ class DigitalSurfDataset implements ScientificDataset {
   async *readSeries(
     request: Readonly<ScientificSeriesReadRequest>,
   ): AsyncIterable<ScientificSeriesBlock> {
-    if (!this.#profile) throw unsupportedOperation('Digital Surf surface maps use readPlane()')
+    if (!this.#profile && this.#object.objectType !== 20 && this.#object.objectType !== 21)
+      throw unsupportedOperation('Digital Surf surface maps use readPlane()')
     const selected = normalizeScientificSeriesReadRequest(this.descriptor, request)
     throwIfAborted(selected.signal)
     const layer = selected.fixedIndices.find(({ axisId }) => axisId === 'layer')?.index ?? 0
+    const input = new DataView(
+      this.#object.raw.buffer,
+      this.#object.raw.byteOffset,
+      this.#object.raw.byteLength,
+    )
+    const fixed = (id: string) => selected.fixedIndices.find((f) => f.axisId === id)?.index ?? 0
+    const start =
+      this.#object.objectType === 21
+        ? (fixed('height') * this.#object.width + fixed('width')) * this.#object.layers
+        : fixed(this.descriptor.axes[1]?.id ?? 'position') * this.#object.width
     const data = new Uint8Array(selected.length * 8)
     const output = new DataView(data.buffer)
     for (let index = 0; index < selected.length; index += 1) {
       if ((index & 0xfff) === 0) throwIfAborted(selected.signal)
       writeValue(
         this.#object,
-        (selected.start + index) * this.#object.layers + layer,
+        input,
+        this.#object.objectType === 21
+          ? start + selected.start + index
+          : start + (selected.start + index) * this.#object.layers + layer,
         output,
         index * 8,
       )
@@ -676,7 +878,8 @@ export const createDigitalSurfReader = (
       })
       const datasets = []
       const opened = new Map<string, ScientificDataset>()
-      for (const object of objects) {
+      const rgb = objects[0]?.objectType === 12 || objects[0]?.objectType === 13
+      for (const object of rgb ? objects.slice(0, 1) : objects) {
         const id = `object-${object.index}`
         const identity = await createScientificDatasetIdentity({
           reader: digitalSurfReaderDescriptor,
@@ -684,7 +887,12 @@ export const createDigitalSurfReader = (
           resources: [context.primary],
         })
         const dataset = identifyScientificDataset(
-          new DigitalSurfDataset(object, context.primary.id, limits.rowsPerBlock),
+          new DigitalSurfDataset(
+            object,
+            context.primary.id,
+            limits.rowsPerBlock,
+            rgb ? objects : [],
+          ),
           identity,
         )
         opened.set(id, dataset)

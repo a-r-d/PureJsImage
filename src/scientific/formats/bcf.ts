@@ -29,8 +29,11 @@ const openDirectory = async (context: Readonly<ScientificOpenContext>) => {
   if (stride < 1024 || stride > 1_048_576 || chunks > Math.floor((source.size - 280) / stride))
     throw invalidInput('Invalid BCF chunk geometry')
   const entries = header.getUint32(324, true)
-  if (header.getUint32(316, true) !== 1 || entries * 512 > capacity)
-    throw unsupportedOperation('BCF requires a single directory chunk')
+  const perChunk = Math.floor(capacity / 512)
+  const pages = header.getUint32(316, true)
+  if (!perChunk || !entries || pages !== Math.ceil(entries / perChunk))
+    throw invalidInput('Inconsistent BCF directory extent')
+  if (entries * 512 > memberLimit) throw limitExceeded('BCF directory exceeds 16 MiB')
   const visited = new Set<number>()
   const chunk = async (index: number, length: number) => {
     if (index === 0 || index >= chunks || visited.has(index))
@@ -38,7 +41,15 @@ const openDirectory = async (context: Readonly<ScientificOpenContext>) => {
     visited.add(index)
     return readExactly(source, 312 + stride * index, length, context)
   }
-  const tree = Uint8Array.from(await chunk(header.getUint32(320, true), entries * 512))
+  // Directory entries never cross a chunk. The first word of each
+  // chunk header links to the next non-contiguous page.
+  const tree = new Uint8Array(entries * 512)
+  let index = header.getUint32(320, true)
+  for (let first = 0; first < entries; first += perChunk) {
+    tree.set(await chunk(index, Math.min(entries - first, perChunk) * 512), first * 512)
+    if (first + perChunk < entries)
+      index = view(await readExactly(source, 280 + stride * index, 4, context)).getUint32(0, true)
+  }
   const directory = view(tree)
   const find = (name: string, parent: number, optional = false) => {
     let found = -1

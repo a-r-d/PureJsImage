@@ -37,6 +37,36 @@ const compressed = () => {
 }
 
 describe('Bruker BCF', () => {
+  it.each([false, true])(
+    'uses flagged previews only as a fallback (valid plane present: %s)',
+    async (valid) => {
+      const file = bytes()
+      const fields = new DataView(file.buffer)
+      const start = chunk(6)
+      const xml = new TextDecoder().decode(
+        file.subarray(start, start + fields.getUint32(lengthField, true)),
+      )
+      const flagged = '<Valid>0</Valid><LineCounter>1,1</LineCounter>'
+      const modified = xml
+        .replace('<Plane0>', `<Plane0>${flagged}`)
+        .replace(
+          '<Plane1><Valid>0</Valid></Plane1>',
+          valid
+            ? '<Plane1><Data>AQACAAMABAAFAAYA</Data><Size>12</Size></Plane1>'
+            : '<Plane1><Valid>0</Valid></Plane1>',
+        )
+      const encoded = new TextEncoder().encode(modified)
+      file.set(encoded, start)
+      fields.setUint32(lengthField, encoded.length, true)
+      const doc = await bcfReader.open(context(file))
+      expect(doc.datasets.map((d) => d.id)).toEqual([
+        valid ? 'image/1' : 'image/0',
+        'SpectrumData0',
+      ])
+      if (!valid) expect(doc.datasets[0]?.name).toContain('vendor flagged invalid')
+    },
+  )
+
   it.each([
     ['plain', bytes],
     ['AACS', compressed],
@@ -79,13 +109,23 @@ describe('Bruker BCF', () => {
     expect(counts).toEqual([0, 0, 0, 20, 0, 0, 0, 30])
     await doc.close?.()
   })
-  it('rejects multi-chunk directories and cyclic file pointers', async () => {
+  it('follows an SFS directory link without treating chunk slack as an entry', async () => {
+    const file = bytes()
+    const fields = new DataView(file.buffer)
+    fields.setUint32(316, 2, true)
+    fields.setUint32(324, 8, true)
+    fields.setUint32(chunk(4) - 32, 3, true)
+    file.copyWithin(chunk(3), chunk(4) + 512, chunk(4) + 1024)
+    file.fill(0, chunk(4) + 512, chunk(4) + 7 * 512)
+    expect((await bcfReader.open(context(file))).datasets.length).toBeGreaterThan(0)
+    fields.setUint32(chunk(4) - 32, 4, true)
+    await expect(bcfReader.open(context(file))).rejects.toThrow('repeated BCF chunk')
+  })
+  it('rejects inconsistent directory counts and cyclic file pointers', async () => {
     const file = bytes()
     const view = new DataView(file.buffer)
     view.setUint32(316, 2, true)
-    await expect(bcfReader.open(context(file))).rejects.toMatchObject({
-      code: 'UNSUPPORTED_OPERATION',
-    })
+    await expect(bcfReader.open(context(file))).rejects.toMatchObject({ code: 'INVALID_INPUT' })
     view.setUint32(316, 1, true)
     view.setUint32(chunk(5), 5, true)
     await expect(bcfReader.open(context(file))).rejects.toThrow('repeated BCF chunk')

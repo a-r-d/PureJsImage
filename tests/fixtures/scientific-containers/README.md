@@ -6,6 +6,9 @@ them offline. The scientific reader smoke workloads use the same input bytes.
 | Files | How they were made and what to check |
 | --- | --- |
 | `odemis.h5` | Synthetic h5py 3.16 file. A survey precedes a gzip big-endian uint32 ramp of shape (4, 3, 1, 2, 2). Four shuffled angle images have starting values 0, 10, 20 and 30 at (1.25, 1), (0, 0), (0, 1) and (1.25, 0) in metres. A time series holds 0 through 4. |
+| `packed.hspy` | h5py 3.16 generated a HyperSpy 1.2 color experiment with two rows of three uint16 RGBA pixels containing 1 through 24. Separate groups contain a complex64 matrix with rows (1+2i, 3−4i) and (5−6i, 7+8i) and a legacy NeXus array with two energy coordinates. |
+| `simulation.emd` | h5py 3.16 generated an EMD 0.5 simulation realslice with two labels A and B, three positions and uint8 values 0 through 5 in row order. |
+| `velox-stream.zip` | Python ZipFile compressed the synthetic `velox-stream.emd` fixture as `folder/stream.emd` using Deflate. |
 | `legacy.hspy` | h5py 3.16 unversioned single-axis experiment with mapped and original parameter groups. Big-endian float64 values are 1, 4 and −5 at 12 eV with 0.125 eV spacing. |
 | `scalar-axis.emd` | h5py 3.16 EMD 0.2 custom root with a scalar size of 3 and signed int64 values 2⁶⁰ + 1, −2 and 7. |
 | `falcon.eer` | Three two-strip Falcon 4 frames with known native and subpixel electron positions. |

@@ -901,8 +901,13 @@ export async function* readVeloxEnergyRows(
   plane: NormalizedScientificPlaneReadRequest,
 ) {
   const pixels = stream.width * stream.height
-  let rowStart = plane.y * stream.width + plane.x
-  let rowEnd = rowStart + plane.width
+  // For energy by X, a pixel contributes an entire output row. An XY
+  // plane instead collects one channel from each pixel in a horizontal run.
+  const spectra = plane.displayAxes[0] === 'energy'
+  const fixedY = plane.fixedIndices.find((f) => f.axisId === 'y')?.index ?? 0
+  const advance = spectra ? 1 : stream.width
+  let rowStart = spectra ? fixedY * stream.width + plane.y : plane.y * stream.width + plane.x
+  let rowEnd = rowStart + (spectra ? 1 : plane.width)
   let remaining = plane.height
   let row = new Uint8Array(plane.width * 4)
   let output = new DataView(row.buffer)
@@ -918,14 +923,17 @@ export async function* readVeloxEnergyRows(
         if (--remaining === 0) break eventLoop
         yield row
         throwIfAborted(plane.signal)
-        rowStart += stream.width
-        rowEnd += stream.width
+        rowStart += advance
+        rowEnd += advance
         row = new Uint8Array(plane.width * 4)
         output = new DataView(row.buffer)
       } else if (event >= stream.energyBins) {
         throw invalidInput(`Velox EMD event channel ${event} exceeds the native energy axis`)
-      } else if (event === energy && pixel >= rowStart) {
-        const pos = (pixel - rowStart) * 4
+      } else if (
+        pixel >= rowStart &&
+        (spectra ? event >= plane.x && event < plane.x + plane.width : event === energy)
+      ) {
+        const pos = (spectra ? event - plane.x : pixel - rowStart) * 4
         // The validated frame has at most 67,108,864 events.
         output.setUint32(pos, output.getUint32(pos) + 1)
       }

@@ -1,6 +1,10 @@
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import type { RasterSampleType } from '../../raster.ts'
-import { normalizeScientificDatasetDescriptor, type ScientificAxisDescriptor } from '../dataset.ts'
+import {
+  normalizeScientificDatasetDescriptor,
+  type ScientificAxisDescriptor,
+  type ScientificComponentDescriptor,
+} from '../dataset.ts'
 
 const label = (value: unknown) => {
   if (value === undefined || value === null || value === '_None_' || value === '') return undefined
@@ -14,6 +18,7 @@ export const hyperSpyDescriptor = (
   shape: readonly number[],
   attributes: readonly Readonly<Record<string, unknown>>[],
   resourceId: string,
+  components: readonly ScientificComponentDescriptor[] = [{ id: 'value', kind: 'scalar' }],
 ) => {
   if (!shape.length) throw unsupportedOperation('HyperSpy data must have at least one axis')
   const navigationAxes: string[] = []
@@ -58,7 +63,7 @@ export const hyperSpyDescriptor = (
     schemaVersion: 1,
     axes,
     sampleType,
-    components: [{ id: 'value', kind: 'scalar' }],
+    components,
     metadata: { hyperSpy: { path, navigationAxes, signalAxes } },
     capabilities: {
       regionReads: true,

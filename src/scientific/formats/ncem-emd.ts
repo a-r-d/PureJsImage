@@ -46,7 +46,7 @@ export interface NcemEmdDimension {
 }
 
 export interface NcemEmdInspection {
-  readonly version: Readonly<{ readonly major: 0; readonly minor: 2 }>
+  readonly version: Readonly<{ readonly major: 0; readonly minor: 2 | 5 }>
   readonly numericGroups: readonly NcemEmdNumericGroup[]
   readonly metadata: NcemEmdAcquisitionMetadata
 }
@@ -449,7 +449,12 @@ const inspectNumericGroup = async (
   dimensionValueBudget: DimensionValueBudget,
   signal: AbortSignal | undefined,
 ): Promise<NcemEmdNumericGroup> => {
-  const data = children.get('data')
+  const key = path.startsWith('/4DSTEM_simulation/data/realslices/')
+    ? 'realslice'
+    : path.startsWith('/4DSTEM_simulation/data/datacubes/')
+      ? 'datacube'
+      : 'data'
+  const data = children.get(key)
   if (!numericDataset(data)) {
     throw invalidInput(`NCEM EMD numeric group ${JSON.stringify(path)} has no numeric data dataset`)
   }
@@ -477,6 +482,30 @@ const inspectNumericGroup = async (
       throw invalidInput(
         `NCEM EMD numeric group ${JSON.stringify(path)} is missing dim${expectedIndex}`,
       )
+    }
+    const obj = dimension.object
+    if (
+      path.startsWith('/4DSTEM_simulation/') &&
+      obj.kind === 'dataset' &&
+      obj.metadata.datatype.kind === 'fixed-string'
+    ) {
+      const count = obj.metadata.dataspace.dimensions[0]
+      if (
+        obj.metadata.dataspace.rank !== 1 ||
+        !count ||
+        count !== data.metadata.dataspace.dimensions[axis]
+      )
+        throw invalidInput('Invalid 4DSTEM label axis extent')
+      const labelPath = childPath(path, dimension.name)
+      dimensionPaths.push(labelPath)
+      inspectedDimensions.push({
+        path: labelPath,
+        name: undefined,
+        unit: undefined,
+        length: count,
+        coordinates: { type: 'index' },
+      })
+      continue
     }
     if (!numericDataset(dimension.object)) {
       throw invalidInput(
@@ -557,7 +586,7 @@ const inspectNumericGroup = async (
   }
   return Object.freeze({
     path,
-    dataPath: childPath(path, 'data'),
+    dataPath: childPath(path, key),
     dimensionPaths: Object.freeze(dimensionPaths),
     dimensions: Object.freeze(inspectedDimensions),
     shape: data.metadata.dataspace.dimensions,
@@ -570,18 +599,19 @@ export const inspectNcemEmd = async (
 ): Promise<NcemEmdInspection> => {
   throwIfAborted(options.signal)
   const limits = resolveLimits(options)
+  const simulation = (await file.get('/4DSTEM_simulation', options))?.kind === 'group'
   const rootAttributes = await file.attributes(
-    '/',
+    simulation ? '/4DSTEM_simulation' : '/',
     ['version_major', 'version_minor'],
     options.signal === undefined ? {} : { signal: options.signal },
   )
   const major = ncemEmdVersionPart(attribute(rootAttributes, 'version_major'), 'version_major')
   const minor = ncemEmdVersionPart(attribute(rootAttributes, 'version_minor'), 'version_minor')
-  if (major !== 0 || minor !== 2) {
+  if (major !== 0 || minor !== (simulation ? 5 : 2)) {
     throw unsupportedOperation(`NCEM EMD version ${major}.${minor} is not supported by E1 yet`)
   }
   const roots: PendingGroup[] = []
-  for (const path of ['/data', '/signals']) {
+  for (const path of simulation ? ['/4DSTEM_simulation/data'] : ['/data', '/signals']) {
     const root = await file.get(
       path,
       options.signal === undefined ? {} : { signal: options.signal },
@@ -590,6 +620,7 @@ export const inspectNcemEmd = async (
   }
   // EMD 0.2 identifies numeric groups by emd_group_type, even under
   // application-specific root names. Keep the same traversal and cycle limits.
+  if (simulation && roots.length === 0) throw invalidInput('Missing 4DSTEM simulation data group')
   if (roots.length === 0) {
     const root = await file.get('/', options)
     if (root?.kind !== 'group') throw invalidInput('Missing NCEM EMD root')
@@ -661,12 +692,12 @@ export const inspectNcemEmd = async (
     )
   }
   if (numericGroups.length === 0) {
-    throw invalidInput('NCEM EMD version 0.2 contains no numeric groups')
+    throw invalidInput('NCEM EMD contains no numeric groups')
   }
   numericGroups.sort((left, right) => left.path.localeCompare(right.path))
   const metadata = await acquisitionMetadata(file, limits, options.signal)
   return Object.freeze({
-    version: Object.freeze({ major: 0, minor: 2 }),
+    version: Object.freeze({ major: 0, minor: simulation ? 5 : 2 }),
     numericGroups: Object.freeze(numericGroups),
     metadata,
   })

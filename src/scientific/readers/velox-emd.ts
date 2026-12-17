@@ -1,6 +1,8 @@
 import { throwIfAborted } from '../../abort.ts'
+import { openZipArchive } from '../../archive/zip.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
+import { MemorySource, readExactly } from '../../source.ts'
 import {
   type NormalizedScientificDatasetDescriptor,
   normalizeScientificDatasetDescriptor,
@@ -42,6 +44,8 @@ export interface VeloxEmdReaderLimits {
 }
 
 export interface VeloxEmdReaderOptions {
+  /** ZIP entry to read. Defaults to the first EMD member in directory order. */
+  readonly archiveMember?: string
   readonly hdf5?: Readonly<Hdf5OpenOptions>
   readonly limits?: Readonly<Partial<VeloxEmdReaderLimits>>
 }
@@ -726,7 +730,13 @@ const streamEntry = (
     capabilities: {
       regionReads: true,
       resolutionLevels: false,
-      planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
+      planeReads: {
+        kind: 'ordered-axis-pairs',
+        pairs: [
+          ['x', 'y'],
+          ['energy', 'x'],
+        ],
+      },
       seriesReads: { kind: 'axes', axes: ['energy'] },
     },
   })
@@ -782,12 +792,52 @@ const streamEntry = (
   }
 }
 
+async function looksLikeEmdArchive(context: ScientificOpenContext, options: VeloxEmdReaderOptions) {
+  const { source } = context.primary
+  if (!options.archiveMember && !resourceHasHint(context.primary, ['zip'], ['application/zip']))
+    return undefined
+  if (source.size < 30) return undefined
+  const header = await readExactly(source, 0, 30, context)
+  if (header[0] !== 80 || header[1] !== 75 || header[2] !== 3 || header[3] !== 4) return undefined
+  const len = new DataView(header.buffer, header.byteOffset).getUint16(26, true)
+  if (len < 5 || len > 4096 || 30 + len > source.size) return undefined
+  if (
+    !options.archiveMember &&
+    new TextDecoder().decode(await readExactly(source, 30 + len - 4, 4, context)).toLowerCase() !==
+      '.emd'
+  )
+    return undefined
+  return true
+}
+
+async function archiveInput(context: ScientificOpenContext, options: VeloxEmdReaderOptions) {
+  if (!(await looksLikeEmdArchive(context, options))) {
+    if (options.archiveMember !== undefined) throw invalidInput('Expected a Velox EMD archive')
+    return undefined
+  }
+  const zip = await openZipArchive(
+    context.primary.source,
+    { maxMemberBytes: 67108864, maxTotalDecodedBytes: 134217728, maxEntries: 256 },
+    context.signal,
+  )
+  const member = zip.entries.find(
+    (e) => /\.emd$/iu.test(e.path) && (!options.archiveMember || options.archiveMember === e.path),
+  )
+  if (!member) throw invalidInput('Missing Velox EMD archive member')
+  if (member.compressedBytes > 67108864) throw limitExceeded('Compressed EMD exceeds 64 MiB')
+  return { zip, member }
+}
+
 const openDocument = async (
   context: Readonly<ScientificOpenContext>,
   options: Readonly<VeloxEmdReaderOptions>,
   limits: ResolvedLimits,
 ): Promise<ScientificDocument> => {
-  const file = await openHdf5File(context.primary.source, {
+  const archived = await archiveInput(context, options)
+  const source = archived
+    ? new MemorySource(await archived.zip.read(archived.member.path, context))
+    : context.primary.source
+  const file = await openHdf5File(source, {
     ...(options.hdf5 ?? {}),
     ...(context.signal === undefined ? {} : { signal: context.signal }),
   })
@@ -859,6 +909,14 @@ const openDocument = async (
       veloxEmdReaderDescriptor,
       entries,
       {
+        ...(archived
+          ? {
+              archiveMember: archived.member.path,
+              archiveMembers: archived.zip.entries
+                .filter((e) => /\.emd$/iu.test(e.path))
+                .map((e) => e.path),
+            }
+          : {}),
         imageCount: imageIds.length,
         spectrumCount: spectrumIds.length,
         prunedSpectrumImages,
@@ -876,6 +934,8 @@ const openDocument = async (
 export const createVeloxEmdReader = (
   options: Readonly<VeloxEmdReaderOptions> = {},
 ): ScientificReader => {
+  if (options.archiveMember !== undefined && !/\.emd$/iu.test(options.archiveMember))
+    throw invalidInput('Expected a Velox EMD member path')
   const limits = resolveLimits(options.limits)
   return Object.freeze({
     descriptor: veloxEmdReaderDescriptor,
@@ -890,7 +950,10 @@ export const createVeloxEmdReader = (
         ...(context.signal === undefined ? {} : { signal: context.signal }),
       })
       if (signatureOffset === undefined) {
-        return Object.freeze({ confidence: 0, reason: 'HDF5 signature is absent' })
+        const archive = await looksLikeEmdArchive(context, options)
+        return archive
+          ? { confidence: 0.8, reason: 'ZIP with EMD member' }
+          : Object.freeze({ confidence: 0, reason: 'HDF5 signature is absent' })
       }
       let file: Hdf5File | undefined
       try {
