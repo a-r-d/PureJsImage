@@ -1,0 +1,28 @@
+docs-astro/src/pages/guides/nifra.astro
+  s_4946c2c8048f27::t_e5070ab17897b8 47,59-60
+examples/nifra/README.md
+  s_4946c2c8048f27::t_e5070ab17897b8 4,21,26-29
+examples/nifra/check.ts
+  s_4946c2c8048f27::t_e5070ab17897b8 7,60-62,67-80,82-83
+  s_4946c2c8048f27::t_65a248932db949 81,84
+  s_4946c2c8048f27::t_bd751537d5fae4 63-66
+  s_4946c2c8048f27::t_af8ce9aea0f29b 85-86
+examples/nifra/package.json
+  s_4946c2c8048f27::t_e5070ab17897b8 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c155168a0dd82e3e5ed0d14ee1d215b45450a589",
+  "prompts": {},
+  "sessions": {
+    "s_4946c2c8048f27": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2807e-c814-7732-9c89-78c02a49a180",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
