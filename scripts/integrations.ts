@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { build } from 'esbuild'
+import metrics from '../benchmark/generated/package-metrics.json' with { type: 'json' }
 import root from '../package.json' with { type: 'json' }
 import astro from '../packages/astro/package.json' with { type: 'json' }
 import express from '../packages/express/package.json' with { type: 'json' }
@@ -53,6 +54,11 @@ async function pack(pkg: Workspace | typeof root) {
     return entry.path
   })
   if (pkg === root) {
+    assert.equal(
+      report.unpackedSize,
+      metrics.package.unpackedPackageBytes,
+      'Core size differs from npm pack',
+    )
     assert(!('dependencies' in pkg || 'optionalDependencies' in pkg))
     assert(!files.some((path) => path.startsWith('packages/')))
   } else {

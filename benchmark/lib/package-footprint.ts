@@ -64,7 +64,14 @@ const directoryBytes = async (path: string): Promise<number> => {
 }
 
 const workspaceFootprint = async (repositoryDirectory: string): Promise<PackageFootprint> => {
-  const paths = ['dist', 'LICENSE', 'package.json', 'README.md', 'ROADMAP.md']
+  const paths = [
+    'dist',
+    'LICENSE',
+    'package.json',
+    'README.md',
+    'ROADMAP.md',
+    'THIRD_PARTY_NOTICES',
+  ]
   const description = await readPackageDescription(join(repositoryDirectory, 'package.json'))
   let bytes = 0
   for (const path of paths) {
