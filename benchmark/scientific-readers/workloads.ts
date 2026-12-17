@@ -843,6 +843,22 @@ export const scientificReaderWorkloads: readonly ScientificWorkload[] = Object.f
     descriptorAssertion: { sampleType: 'uint16', componentCount: 1 },
   }),
   workload({
+    id: 'container-delmic',
+    title: 'Delmic Odemis wavelength and time plane',
+    readerId: 'purejsimage/delmic',
+    fixtureId: 'container-delmic',
+    selection: plane({
+      datasetId: '/Acquisition1',
+      displayAxes: ['wavelength', 'time'],
+      fixedIndices: [
+        { axisId: 'x', index: 0 },
+        { axisId: 'y', index: 0 },
+      ],
+      region: { x: 0, y: 0, width: 2, height: 1 },
+    }),
+    descriptorAssertion: { sampleType: 'uint32', componentCount: 1 },
+  }),
+  workload({
     id: 'container-hspy',
     title: 'HyperSpy HSpy plane',
     readerId: 'purejsimage/hspy',

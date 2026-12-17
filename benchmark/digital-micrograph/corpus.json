@@ -186,8 +186,7 @@
       "path": "2D/multi_signal.dm3",
       "sha256": "cd025111a163cad9ef6fb0331b740ddefa2f7024c3f691723bd5235a313aa12e",
       "version": 3,
-      "datasetCount": 2,
-      "unsupportedDatasetCount": 1,
+      "datasetCount": 3,
       "dataset": {
         "id": "image-1",
         "name": "HAADF",

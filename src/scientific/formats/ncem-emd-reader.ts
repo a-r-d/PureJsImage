@@ -1,10 +1,10 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
-import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
+import { ImageError, invalidInput } from '../../errors.ts'
 import {
+  type NormalizedScientificDatasetDescriptor,
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
-  type NormalizedScientificDatasetDescriptor,
   type ScientificAxisKind,
   type ScientificDataset,
   type ScientificMetadataObject,
@@ -18,21 +18,21 @@ import {
   type ScientificReader,
   type ScientificReaderDescriptor,
 } from '../reader.ts'
-import { Hdf5ScientificDataset, hdf5SampleType } from './hdf5-raster.ts'
+import { resourceHasHint } from '../readers/shared.ts'
+import { probeHdf5Signature } from './hdf5.ts'
 import {
-  openHdf5File,
   type Hdf5DatasetObject,
   type Hdf5File,
   type Hdf5OpenOptions,
+  openHdf5File,
 } from './hdf5-file.ts'
-import { probeHdf5Signature } from './hdf5.ts'
+import { Hdf5ScientificDataset, hdf5SampleType } from './hdf5-raster.ts'
 import {
   inspectNcemEmd,
-  ncemEmdVersionPart,
   type NcemEmdInspectionLimits,
   type NcemEmdNumericGroup,
+  ncemEmdVersionPart,
 } from './ncem-emd.ts'
-import { resourceHasHint } from '../readers/shared.ts'
 
 export interface NcemEmdReaderOptions {
   readonly hdf5?: Readonly<Hdf5OpenOptions>
@@ -83,7 +83,6 @@ const descriptorFor = (
   acquisitionMetadata: ScientificMetadataObject,
 ): NormalizedScientificDatasetDescriptor => {
   const type = hdf5SampleType(object.metadata.datatype)
-  if (type === 'int64') throw unsupportedOperation('NCEM EMD signed 64-bit data is unsupported')
   const axes = group.dimensions.map((dimension, index) => ({
     id: `dim${index + 1}`,
     ...(dimension.name === undefined ? {} : { name: dimension.name }),
@@ -91,11 +90,15 @@ const descriptorFor = (
     length: dimension.length,
     ...(dimension.unit === undefined ? {} : { unit: dimension.unit }),
     coordinates: dimension.coordinates,
-    calibration: {
-      kind: 'embedded' as const,
-      resourceId,
-      locator: `${dimension.path} values and attributes`,
-    },
+    ...(dimension.coordinates.type === 'index'
+      ? {}
+      : {
+          calibration: {
+            kind: 'embedded' as const,
+            resourceId,
+            locator: `${dimension.path} values and attributes`,
+          },
+        }),
   }))
   const axisIds = axes.map(({ id }) => id)
   return normalizeScientificDatasetDescriptor({
@@ -111,7 +114,7 @@ const descriptorFor = (
       },
     },
     capabilities: {
-      regionReads: axes.length >= 2,
+      regionReads: true,
       resolutionLevels: false,
       planeReads: axes.length >= 2 ? { kind: 'any-axis-pair' } : { kind: 'none' },
       seriesReads: { kind: 'axes', axes: axisIds },
@@ -274,11 +277,12 @@ export const createNcemEmdReader = (
           minor !== undefined &&
           ncemEmdVersionPart(major, 'version_major') === 0 &&
           ncemEmdVersionPart(minor, 'version_minor') === 2 &&
-          roots.some((root) => root?.kind === 'group')
+          (roots.some((root) => root?.kind === 'group') ||
+            resourceHasHint(context.primary, ['emd'], []))
         return Object.freeze({
           confidence: matches ? 0.99 : 0,
           reason: matches
-            ? 'HDF5 root declares NCEM EMD version 0.2 with a numeric-group root'
+            ? 'HDF5 root declares NCEM EMD version 0.2 with an EMD hint or recognized root'
             : 'NCEM EMD version is absent',
         })
       } catch (error: unknown) {

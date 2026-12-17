@@ -272,6 +272,25 @@ const rootArrayV3 = (
   })
 
 describe('GeoZarr geo reader', () => {
+  it('diagnoses invalid JSON on explicit probes only when the whole object was read', async () => {
+    const reader = createGeoZarrReader()
+    const readerId = reader.descriptor.id
+    const input = (text: string) => ({
+      id: 'root',
+      name: 'zarr.json',
+      source: new MemorySource(new TextEncoder().encode(text)),
+    })
+    for (const primary of [input('['), input('["zarr_format":3}'), input('[]')]) {
+      await expect(reader.probe({ primary })).resolves.toMatchObject({ confidence: 0 })
+      await expect(reader.probe({ primary, readerId })).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+        message: expect.stringContaining('metadata'),
+      })
+    }
+    const primary = input(JSON.stringify({ note: 'x'.repeat(20_000) }))
+    await expect(reader.probe({ primary, readerId })).resolves.toMatchObject({ confidence: 0 })
+  })
+
   it('opens a v3 root raster, preserves a rotated affine, and reads a bounded viewport', async () => {
     const files = {
       'zarr.json': rootArrayV3([4, 5], ['Y', 'X'], [2, 0.5, 100, -0.25, -3, 200]),

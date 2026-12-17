@@ -11,11 +11,14 @@ import type {
   ScientificDataset,
   ScientificMetadataValue,
   ScientificPlaneReadRequest,
+  ScientificSeriesBlock,
+  ScientificSeriesReadRequest,
 } from '../dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
+  normalizeScientificSeriesReadRequest,
 } from '../dataset.ts'
 import type {
   DigitalMicrographGroupNode,
@@ -122,7 +125,7 @@ interface DigitalMicrographImageLayout {
   readonly data: DigitalMicrographValueNode
   readonly axes: readonly ScientificAxisDescriptor[]
   readonly storageAxisIds: readonly string[]
-  readonly displayAxes: readonly [horizontal: string, vertical: string]
+  readonly displayAxes: readonly [horizontal: string, vertical: string] | undefined
   readonly axisSemantics: DigitalMicrographAxisSemantics
   readonly metadata: readonly DigitalMicrographMetadataEntry[]
   readonly calibrationWarnings: readonly Readonly<{
@@ -133,6 +136,7 @@ interface DigitalMicrographImageLayout {
 }
 
 type DigitalMicrographAxisSemanticKind =
+  | 'signal'
   | 'image'
   | 'volume'
   | 'eels-spectrum-image'
@@ -278,6 +282,14 @@ const axisMapping = (
   calibrationDimensions: DigitalMicrographGroupNode | undefined,
   values: ReadonlyMap<string, ScientificMetadataValue>,
 ): DigitalMicrographAxisMapping => {
+  if (dimensions.length === 1) {
+    const roles = Object.freeze([axisRole(0, 'x', 'Signal axis', 'other')])
+    return Object.freeze({
+      semantics: Object.freeze({ kind: 'signal', evidence: Object.freeze(['rank-1']) }),
+      storageRoles: roles,
+      descriptorRoles: roles,
+    })
+  }
   if (dimensions.length === 2) {
     const roles = Object.freeze([axisRole(0, 'x', 'X', 'space'), axisRole(1, 'y', 'Y', 'space')])
     return Object.freeze({
@@ -403,12 +415,25 @@ const axisMapping = (
   })
 }
 
-const scalarType = (
+const imageStorage = (
   dataType: number,
   data: DigitalMicrographValueNode,
-): { readonly sampleType: RasterSampleType; readonly channels: 1 | 4 } | undefined => {
-  if (data.descriptor.kind !== 'array' || data.descriptor.element.kind !== 'scalar')
-    return undefined
+): { readonly sampleType: RasterSampleType; readonly channels: 1 | 2 | 4 } | undefined => {
+  if (data.descriptor.kind !== 'array') return undefined
+  const { element } = data.descriptor
+  if (dataType === 3 || dataType === 13) {
+    const sampleType = dataType === 3 ? 'float32' : 'float64'
+    if (
+      element.kind !== 'struct' ||
+      element.fields.length !== 2 ||
+      !element.fields.every(
+        ({ descriptor }) => descriptor.kind === 'scalar' && descriptor.type === sampleType,
+      )
+    )
+      return undefined
+    return Object.freeze({ sampleType, channels: 2 })
+  }
+  if (element.kind !== 'scalar') return undefined
   const expected = new Map<number, readonly [RasterSampleType, string]>([
     [1, ['int16', 'int16']],
     [2, ['float32', 'float32']],
@@ -418,12 +443,13 @@ const scalarType = (
     [10, ['uint16', 'uint16']],
     [11, ['uint32', 'uint32']],
     [12, ['float64', 'float64']],
+    [14, ['uint8', 'boolean']],
   ])
   const scalar = expected.get(dataType)
-  if (scalar !== undefined && data.descriptor.element.type === scalar[1]) {
+  if (scalar !== undefined && element.type === scalar[1]) {
     return Object.freeze({ sampleType: scalar[0], channels: 1 })
   }
-  if ((dataType === 8 || dataType === 23) && data.descriptor.element.type === 'int32') {
+  if ((dataType === 8 || dataType === 23) && element.type === 'int32') {
     return Object.freeze({ sampleType: 'uint8', channels: 4 })
   }
   return undefined
@@ -433,11 +459,10 @@ const unsupportedDataTypeReason = (dataType: number): string => {
   if ([3, 4, 5, 13, 27, 28].includes(dataType)) {
     return `uses unsupported complex or packed-complex DataType ${dataType}`
   }
-  if (dataType === 14) return 'uses unsupported binary DataType 14'
   return `uses unsupported or undocumented packed DataType ${dataType}`
 }
 
-const supportedDataTypes: ReadonlySet<number> = new Set([1, 2, 6, 7, 8, 9, 10, 11, 12, 23])
+const supportedDataTypes: ReadonlySet<number> = new Set([1, 2, 6, 7, 8, 9, 10, 11, 12, 14, 23])
 
 const externalOrEncryptedReason = (imageData: DigitalMicrographGroupNode): string | undefined => {
   const names = imageData.children.map(({ name }) => name.toLowerCase())
@@ -581,15 +606,11 @@ const imageLayouts = (
         `DigitalMicrograph ImageList entry ${imageIndex} dimension ${oversizedDimension} exceeds maxDimensionLength ${limits.maxDimensionLength}`,
       )
     }
-    if (resolvedDimensions.length === 1) {
-      rejections.push(Object.freeze({ index: imageIndex, reason: 'is a one-dimensional signal' }))
-      continue
-    }
-    if (resolvedDimensions.length < 2 || resolvedDimensions.length > 4) {
+    if (resolvedDimensions.length < 1 || resolvedDimensions.length > 4) {
       rejections.push(
         Object.freeze({
           index: imageIndex,
-          reason: `has unsupported rank ${resolvedDimensions.length}; expected rank 2 through 4`,
+          reason: `has unsupported rank ${resolvedDimensions.length}; expected rank 1 through 4`,
         }),
       )
       continue
@@ -603,7 +624,7 @@ const imageLayouts = (
       )
       continue
     }
-    const storage = scalarType(rawDataType, data)
+    const storage = imageStorage(rawDataType, data)
     if (storage === undefined) {
       if (supportedDataTypes.has(rawDataType)) {
         throw invalidInput(
@@ -612,6 +633,12 @@ const imageLayouts = (
       }
       rejections.push(
         Object.freeze({ index: imageIndex, reason: unsupportedDataTypeReason(rawDataType) }),
+      )
+      continue
+    }
+    if (resolvedDimensions.length === 1 && storage.channels !== 1) {
+      rejections.push(
+        Object.freeze({ index: imageIndex, reason: 'requires scalar one-dimensional samples' }),
       )
       continue
     }
@@ -638,24 +665,29 @@ const imageLayouts = (
       metadataValue(values, brightness === undefined ? undefined : valueChild(brightness, 'Units')),
     )
     const components: readonly ScientificComponentDescriptor[] =
-      storage.channels === 4
+      storage.channels === 2
         ? Object.freeze([
-            Object.freeze({ id: 'red', name: 'Red', kind: 'red' as const }),
-            Object.freeze({ id: 'green', name: 'Green', kind: 'green' as const }),
-            Object.freeze({ id: 'blue', name: 'Blue', kind: 'blue' as const }),
-            Object.freeze({ id: 'alpha', name: 'Alpha', kind: 'alpha' as const }),
+            Object.freeze({ id: 'real', name: 'Real', kind: 'other' as const }),
+            Object.freeze({ id: 'imaginary', name: 'Imaginary', kind: 'other' as const }),
           ])
-        : Object.freeze([
-            Object.freeze({
-              id: 'intensity',
-              name: 'Intensity',
-              kind: 'intensity' as const,
-              ...(intensityUnit === undefined ? {} : { unit: intensityUnit }),
-            }),
-          ])
+        : storage.channels === 4
+          ? Object.freeze([
+              Object.freeze({ id: 'red', name: 'Red', kind: 'red' as const }),
+              Object.freeze({ id: 'green', name: 'Green', kind: 'green' as const }),
+              Object.freeze({ id: 'blue', name: 'Blue', kind: 'blue' as const }),
+              Object.freeze({ id: 'alpha', name: 'Alpha', kind: 'alpha' as const }),
+            ])
+          : Object.freeze([
+              Object.freeze({
+                id: 'intensity',
+                name: 'Intensity',
+                kind: 'intensity' as const,
+                ...(intensityUnit === undefined ? {} : { unit: intensityUnit }),
+              }),
+            ])
     const title = dmText(metadataValue(values, valueChild(image, 'Name'))) ?? `Image ${imageIndex}`
     const horizontalRole = requiredAxisRole(mapping.storageRoles, 0)
-    const verticalRole = requiredAxisRole(mapping.storageRoles, 1)
+    const verticalRole = mapping.storageRoles[1]
     const axes = mapping.descriptorRoles.map((role) =>
       calibrationAxis(
         calibrationDimensions,
@@ -695,7 +727,8 @@ const imageLayouts = (
         data,
         axes: Object.freeze(axes),
         storageAxisIds: Object.freeze(mapping.storageRoles.map(({ id }) => id)),
-        displayAxes: axisPair(horizontalRole.id, verticalRole.id),
+        displayAxes:
+          verticalRole === undefined ? undefined : axisPair(horizontalRole.id, verticalRole.id),
         axisSemantics: mapping.semantics,
         metadata: Object.freeze(
           index.metadata.filter((entry) => startsWithPath(entry.path, image.path)),
@@ -774,15 +807,64 @@ class DigitalMicrographScientificDataset implements ScientificDataset {
       capabilities: {
         regionReads: true,
         resolutionLevels: false,
-        planeReads: {
-          kind: 'ordered-axis-pairs',
-          pairs: [layout.displayAxes],
-        },
+        planeReads:
+          layout.displayAxes === undefined
+            ? { kind: 'none' }
+            : {
+                kind: 'ordered-axis-pairs',
+                pairs: [layout.displayAxes],
+              },
+        ...(layout.displayAxes === undefined
+          ? { seriesReads: { kind: 'axes' as const, axes: ['x'] } }
+          : {}),
       },
     })
   }
 
+  #canonicalSamples(source: Uint8Array): Uint8Array {
+    const data = new Uint8Array(source)
+    const sampleBytes = rasterSampleBytes(this.#layout.sampleType)
+    if (this.#layout.dataType === 14 && data.some((value) => value > 1)) {
+      throw invalidInput('DigitalMicrograph binary pixels must be 0 or 1')
+    }
+    if (sampleBytes > 1 && this.#layout.data.payload.byteOrder === 'little-endian') {
+      swapSamplesToBigEndian(data, sampleBytes)
+    }
+    return data
+  }
+
+  async *readSeries(
+    request: Readonly<ScientificSeriesReadRequest>,
+  ): AsyncIterable<ScientificSeriesBlock> {
+    if (this.#layout.displayAxes !== undefined)
+      throw unsupportedOperation('DigitalMicrograph series require rank 1')
+    const selected = normalizeScientificSeriesReadRequest(this.descriptor, request)
+    throwIfAborted(selected.signal)
+    const sampleType = this.#layout.sampleType
+    const bytes = rasterSampleBytes(sampleType)
+    const length = selected.length * bytes
+    if (length > this.#limits.maxRegionBytes)
+      throw limitExceeded('DigitalMicrograph series exceeds maxRegionBytes')
+    const data = await readExactly(
+      this.#source,
+      this.#layout.data.payload.offset + selected.start * bytes,
+      length,
+      {
+        ...(selected.signal === undefined ? {} : { signal: selected.signal }),
+      },
+    )
+    throwIfAborted(selected.signal)
+    yield {
+      start: selected.start,
+      length: selected.length,
+      format: { sampleType, channels: 1, planar: false },
+      data: this.#canonicalSamples(data),
+    }
+  }
+
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
+    if (this.#layout.displayAxes === undefined)
+      throw unsupportedOperation('Use readSeries for a one-dimensional DigitalMicrograph signal')
     const normalized = normalizeScientificPlaneReadRequest(this.descriptor, request)
     const [horizontalAxis, verticalAxis] = this.#layout.displayAxes
     if (
@@ -858,10 +940,7 @@ class DigitalMicrographScientificDataset implements ScientificDataset {
             data[offset + 3] = sourceRow[offset + 3] ?? 0
           }
         } else {
-          data = sourceRow.slice()
-          if (bytesPerSample > 1 && this.#layout.data.payload.byteOrder === 'little-endian') {
-            swapSamplesToBigEndian(data, bytesPerSample)
-          }
+          data = this.#canonicalSamples(sourceRow)
         }
         yield Object.freeze({
           x: normalized.x,

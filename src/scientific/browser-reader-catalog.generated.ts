@@ -60,9 +60,9 @@ export const generatedScientificSignatures: readonly [number, number[], string[]
   [0,[77,77,0,42],["purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
   [0,[73,73,43,0],["purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
   [0,[77,77,0,43],["purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
-  [0,[137,72,68,70,13,10,26,10],["purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/mat"]],
-  [512,[137,72,68,70,13,10,26,10],["purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/mat"]],
-  [1024,[137,72,68,70,13,10,26,10],["purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/mat"]],
+  [0,[137,72,68,70,13,10,26,10],["purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat"]],
+  [512,[137,72,68,70,13,10,26,10],["purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat"]],
+  [1024,[137,72,68,70,13,10,26,10],["purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat"]],
   [96,[160,192],["purejsimage/dv"]],
   [96,[192,160],["purejsimage/dv"]],
 ]
@@ -182,7 +182,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum-image"
     ],
     "directRangeReads": true,
-    "boundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Header-plus-binary scalar cubes with BSQ, BIL, or BIP layout and exact selected-region reads."
+    "boundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Read BSQ, BIL or BIP scalar cubes by range. Gzip input expands into bounded memory before selection."
   },
   {
     "id": "purejsimage/fits",
@@ -206,7 +206,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "volume"
     ],
     "directRangeReads": true,
-    "boundary": "Read images, cubes and ASCII or binary tables. Write mixed HDUs, checksums and cutouts. For 64-bit integer images, use unscaled signed or standard unsigned values without BLANK. Read Rice and gzip tiles directly. Supply fitsTileDecoders from scientific/astronomy for lossless HCOMPRESS and PLIO masks. Float quantization requires opt-in. Whole-file gzip inflates in bounded memory. Celestial projection and processing use the separate astronomy module."
+    "boundary": "Read images, cubes and ASCII or binary tables. Write mixed HDUs, checksums and cutouts. Ignore BLANK values outside the stored integer range. For 64-bit integer images, use unscaled signed or standard unsigned values without BLANK. Read Rice and gzip tiles directly. Supply fitsTileDecoders from scientific/astronomy for lossless HCOMPRESS and PLIO masks. Float quantization requires opt-in. Whole-file gzip inflates in bounded memory. Celestial projection and processing use the separate astronomy module."
   },
   {
     "id": "purejsimage/asdf",
@@ -503,10 +503,11 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "datasetKinds": [
       "image",
       "volume",
-      "spectrum-image"
+      "spectrum-image",
+      "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Rank-2 images, rank-3 X/Y/Z volumes, evidence-gated X/Y/energy EELS spectrum images, evidence-gated C-ordered 4D-STEM diffraction planes, and otherwise neutral rank-4 axes, plus fixture-proven little-endian packed BGRA; no rank-1, complex, encrypted, external, big-endian packed color, or undocumented packed content."
+    "boundary": "Scalar rank-1 series, rank-2 images, rank-3 volumes and rank-4 arrays. Reads Boolean masks, real and imaginary float pairs and little-endian packed BGRA. EELS and 4D-STEM axes require metadata evidence. No packed Fourier, encrypted, external or big-endian packed color data."
   },
   {
     "id": "purejsimage/tia-ser",
@@ -573,7 +574,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Berkeley/openNCEM EMD 0.2 numeric groups below /data or /signals with scalar integer or decimal-string version attributes, exact labeled coordinates, bounded scalar or array acquisition attributes, and selected HDF5 hyperslab reads; Direct Electron .de5 and later EMD revisions remain unsupported."
+    "boundary": "NCEM EMD 0.2 numeric groups below /data or /signals or an application root when both are absent. Read signed int64 samples, calibrated coordinate vectors and scalar dimension sizes. Direct Electron .de5 and later revisions remain unsupported."
   },
   {
     "id": "purejsimage/velox-emd",
@@ -615,7 +616,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum-image"
     ],
     "directRangeReads": true,
-    "boundary": "One numeric header-plus-RAW array in image, vector, or depth-one order with exact declared endian, offset, dimensions, axis calibration, and selected plane or series reads."
+    "boundary": "One numeric header-plus-RAW array in image, vector or depth-one order. A lone HyperSpy vector exposes a series. HyperSpy multi-byte dont-care uses host byte order. Other multi-byte files require explicit endianness."
   },
   {
     "id": "purejsimage/emsa",
@@ -634,7 +635,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum"
     ],
     "directRangeReads": false,
-    "boundary": "Bounded EMSA/MAS text spectra using Y or XY data, with exact point counts, native float64 series values, calibrated or lookup spectral coordinates, units, and preserved header fields."
+    "boundary": "Bounded Y and XY float64 spectra with calibrated or lookup coordinates. Single-column EMSA 1.0 permits one extra complete point with a metadata warning. Set strictPointCount for exact counts."
   },
   {
     "id": "purejsimage/nrrd",
@@ -944,6 +945,27 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "boundary": "Read top-level dense real integer, single and double arrays with a MATLAB 7.3 header. Dimensions follow MATLAB order, starting with row and column. Skip cells, structures, sparse, complex, empty and character arrays."
   },
   {
+    "id": "purejsimage/delmic",
+    "version": "1.0.0",
+    "format": "Delmic Odemis HDF5",
+    "packageExport": "purejsimage/scientific/readers/delmic",
+    "extensions": [
+      "h5",
+      "hdf5"
+    ],
+    "mediaTypes": [
+      "application/x-hdf5"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "spectrum",
+      "spectrum-image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read five-dimensional Delmic acquisitions with singleton Z, including intensity, wavelength, time and angle signals. Group rectangular angular scans by stage position and polarization. Exclude surveys and drift anchors. Use index coordinates where angular calibration has gaps."
+  },
+  {
     "id": "purejsimage/hspy",
     "version": "1.0.0",
     "format": "HyperSpy HSpy",
@@ -961,7 +983,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Read dense numeric HyperSpy HDF5 experiments with uniform axes. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported."
+    "boundary": "Read dense numeric HyperSpy HDF5 experiments with uniform axes, including 1.0 to 1.2 single-axis spectra without navigation flags. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported."
   },
   {
     "id": "purejsimage/zspy",
@@ -1135,7 +1157,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": true,
-    "boundary": "Read uncompressed 2D EDF frames as separate datasets, including mixed dimensions, sample types and byte orders. Headers use 512-byte blocks. Supports 8-, 16- and 32-bit integers and 32- and 64-bit floats. No external payloads, volumes or compression."
+    "boundary": "Read uncompressed 2D EDF frames as separate datasets, including mixed dimensions, sample types and byte orders. Headers use 512-byte blocks and accept indexed CIF names and detector units with slashes. Supports 8-, 16- and 32-bit integers and 32- and 64-bit floats. No external payloads, volumes or compression."
   },
   {
     "id": "purejsimage/smv",
@@ -2056,7 +2078,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum-image"
     ],
     "directRangeReads": false,
-    "boundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps and point spectra. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No EBSD."
+    "boundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps, energy by X planes and point spectra. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No EBSD."
   },
   {
     "id": "purejsimage/npy",
@@ -2094,7 +2116,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum-image"
     ],
     "directRangeReads": true,
-    "boundary": "NanoMegas ASTAR blockfiles with bounded square uint8 diffraction frames, per-frame ID validation, a virtual-bright-field navigator, scan calibration, diffraction scale, and acquisition metadata."
+    "boundary": "NanoMegas ASTAR blockfiles with bounded square uint8 diffraction frames in stored detector row order, per-frame ID validation, a virtual-bright-field navigator, scan calibration, diffraction scale, and acquisition metadata."
   },
   {
     "id": "purejsimage/mib",
@@ -2191,6 +2213,7 @@ export const importGeneratedScientificReaderModule = (id: string): Promise<unkno
     case "purejsimage/ndpi": return import('./readers/ndpi.ts')
     case "purejsimage/bdv": return import('./readers/bdv.ts')
     case "purejsimage/mat": return import('./readers/mat.ts')
+    case "purejsimage/delmic": return import('./readers/delmic.ts')
     case "purejsimage/hspy": return import('./readers/hspy.ts')
     case "purejsimage/zspy": return import('./readers/zspy.ts')
     case "purejsimage/imzml": return import('./readers/imzml.ts')

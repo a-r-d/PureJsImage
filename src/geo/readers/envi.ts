@@ -80,8 +80,9 @@ const parseMapInfo = (value: string | undefined): EnviMapInfo => {
   if (referenceX <= 0 || referenceY <= 0 || pixelX <= 0 || pixelY <= 0) {
     throw invalidInput('ENVI map info reference pixels and pixel sizes must be positive')
   }
-  const centerColumn = referenceX - 1
-  const centerRow = referenceY - 1
+  // ENVI map info (1, 1) is the upper-left corner of the first pixel.
+  const column = referenceX - 1
+  const row = referenceY - 1
   return Object.freeze({
     projection,
     referenceX,
@@ -94,10 +95,10 @@ const parseMapInfo = (value: string | undefined): EnviMapInfo => {
     pixelToWorld: Object.freeze([
       pixelX,
       0,
-      mapX - centerColumn * pixelX - pixelX / 2,
+      mapX - column * pixelX,
       0,
       -pixelY,
-      mapY + centerRow * pixelY + pixelY / 2,
+      mapY + row * pixelY,
     ] as const),
   })
 }

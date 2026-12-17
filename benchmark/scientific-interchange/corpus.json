@@ -48,7 +48,7 @@
     },
     "blockfile": {
       "shape": [3, 2, 5, 5],
-      "expectedHex": "1315000e"
+      "expectedHex": "14171d17"
     },
     "mib": {
       "mibMember": "002_merlin_test_roi_sig256x128_nav4x2_hot_pixel_52x_39y.mib",

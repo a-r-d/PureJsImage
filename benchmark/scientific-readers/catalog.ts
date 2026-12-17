@@ -580,6 +580,7 @@ const definitions: readonly FixtureDefinition[] = [
     'Zarr v2 ZipStore with successive attribute updates.',
     '0 and 1',
   ),
+  containerFixture('delmic', 'odemis.h5', 'Delmic temporal spectrum at X = Y = 0.', '0 and 12'),
   containerFixture('hspy', 'spectra.hspy', 'Calibrated HDF5 spectrum image.', '0 and 1'),
   containerFixture('mat', 'matrix.mat', 'Nonsquare MATLAB matrices in column order.', '1 and 2'),
   containerFixture(

@@ -142,6 +142,20 @@ describe('ESRF EDF', () => {
     },
   )
 
+  it('retains indexed CIF fields and detector unit names without accepting multiline fields', async () => {
+    const fields = '_array_element_size[2]=5.1679e-05 m;Detector gain (ADU/count)=3.50;'
+    const image = await (await read(onePixel('UnsignedShort', '3412', fields))).openDataset(
+      'frame/0',
+    )
+    expect(image.descriptor.metadata?.edf).toMatchObject({
+      header: { '_array_element_size[2]': '5.1679e-05 m', 'Detector gain (ADU/count)': '3.50' },
+    })
+    expect(await values(image)).toEqual([0x1234])
+    await expect(read(onePixel('UnsignedShort', '3412', 'Bad[1]=a\nDim_1=2;'))).rejects.toThrow(
+      'Invalid detector header field',
+    )
+  })
+
   it('accepts stale EDF sizes from a standalone split only when Size and EOF agree', async () => {
     const split = onePixel(
       'FloatValue',

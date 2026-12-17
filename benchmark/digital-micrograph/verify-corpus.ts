@@ -63,6 +63,23 @@ for (const fixture of manifest.fixtures) {
     `${fixture.file} unsupported dataset count`,
   )
 
+  if (fixture.file === 'multi_signal.dm3') {
+    // RosettaSciIO 0.16.0, second non-thumbnail signal, float32 samples [1:4].
+    const spectrum = await document.openDataset('image-2')
+    if (!spectrum.readSeries) throw new Error('Missing DM3 series reader')
+    const window: number[] = []
+    const before = source.reads.length
+    for await (const block of spectrum.readSeries({
+      axisId: 'x',
+      fixedIndices: [],
+      start: 1,
+      length: 3,
+    }))
+      window.push(...block.data)
+    requireEqual(hex(Uint8Array.from(window)), '3d0032913d31add43d1425ed', 'DM3 signal window')
+    requireEqual(source.reads.length - before, 1, 'DM3 signal range count')
+    requireEqual(source.reads[before]?.length, 12, 'DM3 signal range bytes')
+  }
   const summary = document.datasets.find(({ id }) => id === fixture.dataset.id)
   if (summary === undefined) throw new Error(`${fixture.file} is missing ${fixture.dataset.id}`)
   requireEqual(summary.name, fixture.dataset.name, `${fixture.file} dataset name`)
@@ -128,11 +145,11 @@ for (const fixture of manifest.fixtures) {
     `${fixture.file} oracle window`,
   )
   const planeReads = source.reads.slice(readsBeforePlane)
-  requireEqual(planeReads.length, height, `${fixture.file} direct row-read count`)
+  // Each fixture window fits in one bounded read, including any gaps between selected rows.
+  const spanPixels = (height - 1) * (dimensions[0] ?? 0) + width
   const expectedReadBytes =
-    width * fixture.dataset.components * rasterSampleBytes(fixture.dataset.sampleType)
-  for (const read of planeReads) {
-    requireEqual(read.length, expectedReadBytes, `${fixture.file} direct row-read bytes`)
-  }
+    spanPixels * fixture.dataset.components * rasterSampleBytes(fixture.dataset.sampleType)
+  requireEqual(planeReads.length, 1, `${fixture.file} plane read count`)
+  requireEqual(planeReads[0]?.length, expectedReadBytes, `${fixture.file} plane byte span`)
   console.log(`ok ${fixture.file} ${fixture.dataset.sampleType} ${dimensions.join('x')}`)
 }

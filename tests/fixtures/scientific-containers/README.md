@@ -5,6 +5,9 @@ them offline. The scientific reader smoke workloads use the same input bytes.
 
 | Files | How they were made and what to check |
 | --- | --- |
+| `odemis.h5` | Synthetic h5py 3.16 file. A survey precedes a gzip big-endian uint32 ramp of shape (4, 3, 1, 2, 2). Four shuffled angle images have starting values 0, 10, 20 and 30 at (1.25, 1), (0, 0), (0, 1) and (1.25, 0) in metres. A time series holds 0 through 4. |
+| `legacy.hspy` | h5py 3.16 unversioned single-axis experiment with mapped and original parameter groups. Big-endian float64 values are 1, 4 and −5 at 12 eV with 0.125 eV spacing. |
+| `scalar-axis.emd` | h5py 3.16 EMD 0.2 custom root with a scalar size of 3 and signed int64 values 2⁶⁰ + 1, −2 and 7. |
 | `falcon.eer` | Three two-strip Falcon 4 frames with known native and subpixel electron positions. |
 | `synthetic.SAFE/` | Two GRD annotations and measurement images. VV values run from 1 to 12 and VH from 101 to 112. |
 | `mirax-example/` | The preview and same-stem directory use a position table, overlapping JPEG tiles and a transparent gap. |

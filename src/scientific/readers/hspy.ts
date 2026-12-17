@@ -48,9 +48,18 @@ export const hspyReader: ScientificReader = Object.freeze({
   },
   async open(context: Readonly<ScientificOpenContext>) {
     return openHdf5Document(context, hspyReaderDescriptor, async (file, options) => {
-      const format = (await attributeMap(file, '/', ['file_format'], options)).get('file_format')
-      if (!format || hdf5StringAttributeValue(format) !== 'HyperSpy')
+      const root = await attributeMap(file, '/', ['file_format', 'file_format_version'], options)
+      const format = root.get('file_format')
+      const version = root.get('file_format_version')
+      const legacy = !format && !version
+      if (
+        legacy
+          ? (await file.get('/Experiments', options))?.kind !== 'group'
+          : !format || hdf5StringAttributeValue(format) !== 'HyperSpy'
+      )
         throw invalidInput('Missing HyperSpy file_format')
+      const preNavigation =
+        legacy || (version && /^1\.[012]$/u.test(hdf5StringAttributeValue(version)))
       const experiments = await file.list('/Experiments', options)
       if (experiments.length > 1024) throw limitExceeded('Too many HyperSpy experiments')
       const entries = []
@@ -61,6 +70,13 @@ export const hspyReader: ScientificReader = Object.freeze({
         if (data?.kind !== 'dataset')
           throw unsupportedOperation('Expected a dense HyperSpy dataset')
         const { datatype, dataspace } = data.metadata
+        if (
+          legacy &&
+          (dataspace.rank !== 1 ||
+            (await file.get(`${path}/mapped_parameters`, options))?.kind !== 'group' ||
+            (await file.get(`${path}/original_parameters`, options))?.kind !== 'group')
+        )
+          throw invalidInput('Missing legacy HyperSpy experiment metadata')
         const axes = []
         for (let i = 0; i < dataspace.rank; i++) {
           const attrs = await file.attributes(
@@ -69,7 +85,11 @@ export const hspyReader: ScientificReader = Object.freeze({
             options,
           )
           if (!attrs) throw invalidInput('Missing HyperSpy axis')
-          axes.push(Object.fromEntries(attrs.map((a) => [a.name, axisValue(a)])))
+          const axis = Object.fromEntries(attrs.map((a) => [a.name, axisValue(a)]))
+          // HyperSpy 1.0-1.2 stored no navigation flag on a lone signal axis.
+          if (preNavigation && dataspace.rank === 1 && axis.navigate === undefined)
+            axis.navigate = false
+          axes.push(axis)
         }
         const descriptor = hyperSpyDescriptor(
           path,

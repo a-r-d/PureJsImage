@@ -55,7 +55,7 @@ const readHeader = async (context: ScientificOpenContext, offset: number, budget
   }
   const fields = new Map<string, string>()
   const original = new Map<string, string>()
-  for (const [name, value] of detectorFields(text.slice(1, text.lastIndexOf('}')))) {
+  for (const [name, value] of detectorFields(text.slice(1, text.lastIndexOf('}')), 'edf')) {
     const key = name.toLowerCase()
     if (fields.has(key)) throw invalidInput(`Duplicate EDF header field ${name}`)
     if (/^dim_(?!1$|2$)|^edf_(?:binaryfile|generalheader)|^external/u.test(key))

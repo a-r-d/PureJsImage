@@ -27,6 +27,7 @@ import {
 } from '../../scientific/dataset.ts'
 import type { ScientificOpenContext, ScientificReaderDescriptor } from '../../scientific/reader.ts'
 import {
+  arrayDocument,
   createScientificDatasetIdentity,
   identifyScientificDataset,
 } from '../../scientific/reader.ts'
@@ -580,6 +581,7 @@ const createReaderDocument = async (
       ])
       .filter(Boolean),
   )
+  const pixelArrays: { id: string; name: string; dataset: ScientificDataset }[] = []
   const records: CandidateRecord[] = []
   const entries: { readonly id: string; readonly dataset: GeoRasterDataset }[] = []
   for (const variable of file.variables) {
@@ -673,18 +675,15 @@ const createReaderDocument = async (
       )
       continue
     }
-    let xAxis: RegularAxis | undefined
-    let yAxis: RegularAxis | undefined
+    let xValues: readonly number[] | undefined
+    let yValues: readonly number[] | undefined
     try {
-      ;[xAxis, yAxis] = await Promise.all([valuesFor(xCoordinate), valuesFor(yCoordinate)]).then(
-        ([xValues, yValues]) => [
-          regularAxis(xValues, readerLimits),
-          regularAxis(yValues, readerLimits),
-        ],
-      )
+      ;[xValues, yValues] = await Promise.all([valuesFor(xCoordinate), valuesFor(yCoordinate)])
     } catch (error: unknown) {
       if (!(error instanceof Error) || !/max(?:Values|Bytes)/u.test(error.message)) throw error
     }
+    const xAxis = xValues && regularAxis(xValues, readerLimits)
+    const yAxis = yValues && regularAxis(yValues, readerLimits)
     if (xAxis === undefined || yAxis === undefined) {
       const diagnostic: GeoDiagnostic = Object.freeze({
         severity: 'warning',
@@ -702,7 +701,15 @@ const createReaderDocument = async (
           diagnostics: [diagnostic],
         }),
       )
-      continue
+      // Only expose bounded, complete and finite coordinate vectors. Keep
+      // the unsupported-grid diagnostic even when index reads are possible.
+      if (
+        !xValues ||
+        !yValues ||
+        !xValues.every(Number.isFinite) ||
+        !yValues.every(Number.isFinite)
+      )
+        continue
     }
     const mappingName = netCdfAttributeString(variable.attributes, 'grid_mapping')
     const mappingVariable = mappingName === undefined ? undefined : byName.get(mappingName)
@@ -728,7 +735,12 @@ const createReaderDocument = async (
             : coordinate === undefined
               ? coordinateRole({ ...variable, name: dimension.name })
               : coordinateRole(coordinate)
-      let coordinateValues: readonly number[] | undefined
+      let coordinateValues =
+        dimension.id === xDimension.id
+          ? xValues
+          : dimension.id === yDimension.id
+            ? yValues
+            : undefined
       if (
         coordinate !== undefined &&
         dimension.id !== xDimension.id &&
@@ -743,9 +755,9 @@ const createReaderDocument = async (
       const unit =
         coordinate === undefined ? undefined : netCdfAttributeString(coordinate.attributes, 'units')
       const coordinates: ScientificAxisDescriptor['coordinates'] =
-        dimension.id === xDimension.id
+        xAxis && yAxis && dimension.id === xDimension.id
           ? Object.freeze({ type: 'linear', origin: xAxis.origin, step: xAxis.step })
-          : dimension.id === yDimension.id
+          : xAxis && yAxis && dimension.id === yDimension.id
             ? Object.freeze({ type: 'linear', origin: yAxis.origin, step: yAxis.step })
             : coordinateValues === undefined
               ? Object.freeze({ type: 'index' })
@@ -809,6 +821,10 @@ const createReaderDocument = async (
       yDimension,
       limits: readerLimits,
     })
+    if (!xAxis || !yAxis) {
+      pixelArrays.push({ id: variable.name, name: variable.name, dataset: scientific })
+      continue
+    }
     identifyScientificDataset(
       scientific,
       await createScientificDatasetIdentity({
@@ -928,6 +944,9 @@ const createReaderDocument = async (
     }),
     format: geoNetCdfReaderDescriptor.format,
     metadata,
+    ...(pixelArrays.length
+      ? { pixelSpace: await arrayDocument(context, geoNetCdfReaderDescriptor, pixelArrays) }
+      : {}),
     datasets: Object.freeze(
       entries.map(({ id, dataset }) =>
         Object.freeze({

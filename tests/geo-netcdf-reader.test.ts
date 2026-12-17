@@ -316,6 +316,29 @@ describe('classic NetCDF CF geo reader', () => {
     )
     const document = await openFixture({ ...options, variables })
     expect(document.datasets).toHaveLength(0)
+    await expect(document.openDataset('temperature')).rejects.toThrow('Unknown NetCDF Geo')
+    if (!document.pixelSpace) throw new Error('Missing NetCDF pixel arrays')
+    const dataset = await document.pixelSpace.openDataset('temperature')
+    expect(dataset.descriptor.axes).toMatchObject([
+      { id: 'lat', unit: 'degrees_north', coordinates: { type: 'lookup', values: [50, 49] } },
+      {
+        id: 'lon',
+        unit: 'degrees_east',
+        coordinates: { type: 'lookup', values: [-123, -122, -120] },
+      },
+    ])
+    const data: number[] = []
+    for await (const block of dataset.readPlane({
+      displayAxes: ['lon', 'lat'],
+      fixedIndices: [],
+      x: 1,
+      y: 0,
+      width: 2,
+      height: 2,
+    }))
+      data.push(...block.data)
+    expect(data).toEqual([0, 2, 0, 3, 0xd8, 0xf1, 0, 6])
+    await expect(document.pixelSpace.openDataset('missing')).rejects.toThrow('Unknown')
     expect(document.metadata.candidates).toContainEqual(
       expect.objectContaining({
         variable: 'temperature',

@@ -588,7 +588,11 @@ class FitsRasterDataset implements FitsDataset {
       if (hdu.bitpix < 0 || typeof blankValue !== 'number' || !Number.isSafeInteger(blankValue)) {
         throw invalidInput('FITS BLANK is allowed only as an integer value for integer arrays')
       }
-      this.blank = blankValue
+      // Ignore an out-of-range sentinel (e.g. -9999 in an unsigned byte HDU).
+      // No stored sample can equal it, so it cannot require NaN promotion.
+      const minimum = hdu.bitpix === 8 ? 0 : -(2 ** (hdu.bitpix - 1))
+      const maximum = hdu.bitpix === 8 ? 255 : 2 ** (hdu.bitpix - 1) - 1
+      if (blankValue >= minimum && blankValue <= maximum) this.blank = blankValue
     }
     this.sampleType = outputSampleType(hdu.bitpix, this.bscale, this.bzero, this.blank)
     this.sizeX = hdu.dimensions[0] ?? 0

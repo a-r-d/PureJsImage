@@ -266,7 +266,7 @@ class BlockfileDiffractionDataset implements ScientificDataset {
         operations += 1
         if (operations > this.#limits.maxReadOperations)
           throw limitExceeded('BLO request exceeds maxReadOperations')
-        const fileY = this.#parsed.dpSize - 1 - (selected.y + localY + row)
+        const fileY = selected.y + localY + row
         const bytes = await readExactly(
           this.#source,
           recordOffset + 6 + fileY * this.#parsed.dpSize + selected.x,

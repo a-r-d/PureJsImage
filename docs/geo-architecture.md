@@ -58,9 +58,23 @@ uses bounded row reads from its big-endian elevation source. The
 Classic NetCDF is another portable adapter over the scientific dataset engine. The
 `purejsimage/geo/readers/netcdf` entry parses CDF-1 and CDF-2 headers, reads only bounded coordinate
 and selected data regions, and publishes one dataset per regular rectilinear CF raster variable.
-It preserves labeled non-spatial dimensions and native values. CDF-5, HDF5-backed NetCDF4,
-irregular coordinate lookup, and curvilinear grids remain explicit unsupported boundaries. The
+It preserves labeled non-spatial dimensions and native values. Irregular coordinate vectors
+support native pixel reads. CDF-5, HDF5-backed NetCDF4 and curvilinear grids remain unsupported. The
 [classic NetCDF and CF guide](./netcdf-cf.md) records the supported metadata and grid rules.
+
+### Native arrays without an affine grid
+
+Look in `document.pixelSpace?.datasets` for GeoTIFF images with ground control points but no pixel
+scale, or classic NetCDF variables with irregular one-dimensional coordinates. Call
+`document.pixelSpace.openDataset(id)` to get a scientific dataset. Use its `readPlane` method
+with pixel indices and its declared axis order. Close the parent document after the last read.
+These arrays stay out of `document.datasets`, so a world-coordinate query or reprojection cannot
+silently treat a pixel index as a map coordinate.
+
+For targeted validation, pass the reader descriptor's `id` as `readerId` to `probe`.
+GeoZarr can reject malformed JSON when the entire metadata object fits the probe.
+SRTM HGT can reject a non-square sample count when the location is known.
+Automatic detection leaves unrelated files available to other readers.
 
 ## GeoTIFF reader
 
@@ -76,9 +90,10 @@ level. Recognized high-value GeoKeys have named fields. Unknown keys remain boun
 including their tag location and an explanation when their value location is unsupported.
 
 Pixel scale plus multiple tiepoints defines an affine only when every tiepoint agrees with the first
-tiepoint and scale. Inconsistent points produce typed errors. Tiepoints without pixel scale are kept
-as ground-control-point evidence and produce a typed warning. PureJsImage does not claim that this
-is arbitrary GCP warping.
+tiepoint and scale. Inconsistent points produce typed errors. For tiepoints without pixel scale,
+check `geospatialMetadata` in the result of `inspectStructure()`. The `tiepoints` list preserves
+the raster and model coordinates. The reader reports `UNSUPPORTED_GCP_WARP` and leaves the
+samples in their original order.
 
 Explicit overview georeferencing takes priority. When an overview has no explicit transform, the
 scientific TIFF reader derives a level transform from base and overview dimensions. The geo adapter

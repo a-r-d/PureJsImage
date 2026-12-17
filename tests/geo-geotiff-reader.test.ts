@@ -208,6 +208,40 @@ describe('GeoTIFF geo reader', () => {
     expect(() => JSON.stringify(report)).not.toThrow()
   })
 
+  it('retains pixel samples and control points without reporting an affine', async () => {
+    const bytes = await fixture('classic-deflate-rgb-nodata.tif')
+    // Replace ModelPixelScaleTag with an unknown tag, leaving the tiepoint.
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    const ifd = view.getUint32(4, true)
+    for (let i = 0; i < view.getUint16(ifd, true); i++) {
+      const tag = ifd + 2 + 12 * i
+      if (view.getUint16(tag, true) === 33550) view.setUint16(tag, 33549, true)
+    }
+    const doc = await openGeo(bytes)
+    expect(doc.datasets).toHaveLength(0)
+    await expect(doc.openDataset('series-0')).rejects.toThrow('Unknown GeoTIFF')
+    const profile = (await doc.inspectStructure()).geospatialMetadata[0]
+    expect(profile?.affine).toBeUndefined()
+    expect(profile?.tiepoints).toMatchObject([
+      { raster: { x: 0, y: 0 }, model: { x: 500000, y: 4500000 } },
+    ])
+    expect(profile?.diagnostics[0]?.code).toBe('UNSUPPORTED_GCP_WARP')
+    if (!doc.pixelSpace) throw new Error('Missing pixel-space document')
+    const d = await doc.pixelSpace.openDataset('series-0')
+    const data: number[] = []
+    for await (const block of d.readPlane({
+      displayAxes: ['x', 'y'],
+      fixedIndices: [],
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+    }))
+      data.push(...block.data)
+    expect(data).toEqual([3, 64, 125])
+    await doc.close?.()
+  })
+
   it('reports user-defined projected CRS evidence as incomplete instead of unknown', async () => {
     const bytes = setInlineGeoKeyValue(
       await fixture('classic-deflate-rgb-nodata.tif'),

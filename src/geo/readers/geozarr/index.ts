@@ -1898,7 +1898,12 @@ const probeGeoZarr = async (
   limits: Readonly<GeoZarrReaderLimits>,
 ): Promise<{ readonly confidence: number; readonly reason?: string }> => {
   const size = Math.min(context.primary.source.size, Math.min(limits.maxMetadataBytes, 16_384))
-  if (size < 2) return { confidence: 0 }
+  const explicit = context.readerId === geoZarrReaderDescriptor.id
+  if (size < 2) {
+    if (explicit && size === context.primary.source.size)
+      throw invalidInput('GeoZarr metadata is truncated')
+    return { confidence: 0 }
+  }
   const bytes = await context.primary.source.read(0, size, {
     ...(context.signal === undefined ? {} : { signal: context.signal }),
   })
@@ -1908,6 +1913,10 @@ const probeGeoZarr = async (
       : { confidence: 0 }
   }
   const json = readZarrJsonBytes(bytes)
+  // A bounded prefix can end in the middle of valid JSON. Diagnose bad
+  // metadata only for a complete object and an explicitly requested reader.
+  if (explicit && bytes.byteLength === context.primary.source.size && !isRecord(json))
+    throw invalidInput('GeoZarr metadata must be a JSON object')
   if (hasKnownGeoZarrUuid(probeAttributes(json))) {
     return { confidence: 0.98, reason: 'Known GeoZarr convention UUID in root metadata' }
   }

@@ -100,6 +100,7 @@ import { empadReaderDescriptor } from '../src/scientific/readers/empad.ts'
 import { gaussianCubeReaderDescriptor } from '../src/scientific/readers/gaussian-cube.ts'
 import { bcfReaderDescriptor } from '../src/scientific/readers/bcf.ts'
 import { zspyReaderDescriptor } from '../src/scientific/readers/zspy.ts'
+import { delmicReaderDescriptor } from '../src/scientific/readers/delmic.ts'
 import { hspyReaderDescriptor } from '../src/scientific/readers/hspy.ts'
 import { matReaderDescriptor } from '../src/scientific/readers/mat.ts'
 import { bdvReaderDescriptor } from '../src/scientific/readers/bdv.ts'
@@ -237,6 +238,7 @@ const runtimeScientificReaders: readonly ScientificReaderDescriptor[] = [
   gaussianCubeReaderDescriptor,
   bcfReaderDescriptor,
   zspyReaderDescriptor,
+  delmicReaderDescriptor,
   hspyReaderDescriptor,
   matReaderDescriptor,
   bdvReaderDescriptor,

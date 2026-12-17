@@ -2,7 +2,12 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, unsupportedFormat } from '../../errors.ts'
 import type { GeoTiffKey, GeoTiffProfile } from '../../geotiff.ts'
-import type { ScientificOpenContext, ScientificReaderDescriptor } from '../../scientific/reader.ts'
+import type { ScientificDataset } from '../../scientific/dataset.ts'
+import {
+  arrayDocument,
+  type ScientificOpenContext,
+  type ScientificReaderDescriptor,
+} from '../../scientific/reader.ts'
 import { createTiffReader, type TiffReaderOptions } from '../../scientific/readers/tiff.ts'
 import {
   getTiffScientificDocumentBridge,
@@ -82,6 +87,7 @@ export interface GeoTiffGeospatialInspection {
   readonly projectedCrs?: number
   readonly geographicCrs?: number
   readonly verticalCrs?: number
+  readonly tiepoints?: GeoTiffProfile['tiepoints']
   readonly affine?: readonly number[]
   readonly bounds?: {
     readonly minX: number
@@ -641,6 +647,9 @@ const geospatialInspection = (
                   ...(geoTiffProfile.boundingBox === undefined
                     ? {}
                     : { bounds: geoTiffProfile.boundingBox }),
+                  ...(geoTiffProfile.tiepoints.length
+                    ? { tiepoints: geoTiffProfile.tiepoints }
+                    : {}),
                   keyCount: geoTiffProfile.keys.size,
                   unknownKeys: Object.freeze(
                     [...geoTiffProfile.keys.values()].filter(({ recognized }) => !recognized),
@@ -698,6 +707,7 @@ const createDocument = async (
     readonly name?: string
     readonly dataset: GeoRasterDataset
   }[] = []
+  const pixelArrays: { id: string; name: string; dataset: ScientificDataset }[] = []
   for (const summary of scientificDocument.datasets) {
     throwIfAborted(context.signal)
     const datasetBridge = bridge.datasets.find(({ datasetId }) => datasetId === summary.id)
@@ -705,6 +715,17 @@ const createDocument = async (
     const scientificDataset = await scientificDocument.openDataset(summary.id, {
       ...(context.signal === undefined ? {} : { signal: context.signal }),
     })
+    // Ground control points alone do not define an affine. Retain the
+    // native TIFF planes and leave the control points available for inspection.
+    const base = datasetBridge.pages[0]?.levels[0]?.geoTiffProfile
+    if (base?.diagnostics.some(({ code }) => code === 'UNSUPPORTED_GCP_WARP')) {
+      pixelArrays.push({
+        id: summary.id,
+        name: summary.name ?? summary.id,
+        dataset: scientificDataset,
+      })
+      continue
+    }
     const adapted = adaptScientificDatasetToGeo(scientificDataset, {
       datasetId: summary.id,
       ...(summary.name === undefined ? {} : { title: summary.name }),
@@ -771,6 +792,9 @@ const createDocument = async (
       if (selected === undefined) throw invalidInput(`Unknown GeoTIFF dataset ${id}`)
       return selected.dataset
     },
+    ...(pixelArrays.length
+      ? { pixelSpace: await arrayDocument(context, geoTiffReaderDescriptor, pixelArrays) }
+      : {}),
     inspectStructure: () => structuralReport(bridge),
     ...(scientificDocument.close === undefined
       ? {}

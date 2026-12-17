@@ -637,8 +637,15 @@ npm run fixtures:digital-micrograph
 The manifest pins the exact RosettaSciIO revision, upstream GPL-3.0 license, attribution, source
 paths, SHA-256 checksums, oracle sample windows, calibration, and expected dataset shapes. The
 downloaded binaries remain ignored and are not redistributed in this MIT repository. Verification
-requires exact native samples before reporting success and checks that selected regions issue only
-the required row reads.
+checks exact native samples, the byte span of each coalesced plane read and a three-sample
+series window in `multi_signal.dm3`. To reproduce the series bytes with RosettaSciIO 0.16.0,
+read the second signal with `rsciio.digitalmicrograph.file_reader(path)[1]["data"]`, then use
+`data[1:4].astype(">f4").tobytes().hex()`.
+
+For the BLO window in `npm run fixtures:scientific-interchange`, use the same RosettaSciIO version.
+Read `data = rsciio.blockfile.file_reader(path)[0]["data"]` from `test2.blo`.
+The first frame in stored detector order gives `14171d17` for
+`data[0, 0, :2, :2].tobytes().hex()`.
 
 ### Web codecs and other image workflows
 

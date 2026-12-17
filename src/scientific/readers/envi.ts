@@ -3,11 +3,13 @@ import { invalidInput } from '../../errors.ts'
 import { normalizeScientificMetadataObject } from '../dataset.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
 import { openEnvi } from '../formats/envi.ts'
+
 export {
-  renderEnviClassification,
   type EnviClassificationRenderedImage,
   type EnviClassificationRenderOptions,
+  renderEnviClassification,
 } from '../classification.ts'
+
 import type {
   ScientificDocument,
   ScientificOpenContext,
@@ -161,6 +163,7 @@ export const enviReader: ScientificReader = Object.freeze({
     const pair = await resolvePair(context)
     const legacy = await openEnvi({
       header: pair.header.source,
+      ...(context.signal === undefined ? {} : { signal: context.signal }),
       data: pair.data.source,
       maxInputBytes: Math.max(pair.header.source.size, pair.data.source.size),
     })

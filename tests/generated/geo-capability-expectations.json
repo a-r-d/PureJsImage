@@ -381,7 +381,7 @@
         },
         "range-access": {
           "state": "implemented-tested",
-          "detail": "BSQ, BIL, and BIP reads use the shared bounded ENVI source path.",
+          "detail": "BSQ, BIL and BIP reads use the shared ENVI reader. Gzip inputs require bounded whole-file decompression.",
           "evidence": ["test-contained"]
         },
         "region-read": {
@@ -401,7 +401,7 @@
         },
         "pixel-is-area": {
           "state": "implemented-tested",
-          "detail": "Supported map info is converted to canonical area geometry.",
+          "detail": "Map info uses one-based corner coordinates. The upper-left pixel center is at (1.5, 1.5).",
           "evidence": ["test-contained"]
         },
         "pixel-is-point": {
@@ -669,7 +669,7 @@
         },
         "rotated-affine": {
           "state": "recognized-unsupported",
-          "detail": "Only regular affine and rectilinear one-dimensional coordinates are accepted.",
+          "detail": "Only regular one-dimensional coordinates define an affine grid. Pixel-space arrays have no affine transform.",
           "evidence": ["test-netcdf"]
         },
         "pixel-is-area": {
