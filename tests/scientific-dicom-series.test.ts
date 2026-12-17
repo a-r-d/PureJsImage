@@ -25,8 +25,13 @@ import {
   writeDicomPart10,
 } from './dicom/part10-writer.ts'
 
-const slice = (z: number, replacements: readonly DicomWriteElement[] = [], omit?: number) => {
-  const sopClass = '1.2.840.10008.5.1.4.1.1.2'
+const slice = (
+  z: number,
+  replacements: readonly DicomWriteElement[] = [],
+  omit?: number,
+  modality: 'CT' | 'MR' = 'CT',
+) => {
+  const sopClass = modality === 'CT' ? '1.2.840.10008.5.1.4.1.1.2' : '1.2.840.10008.5.1.4.1.1.4'
   const sopInstance = `1.2.826.0.1.3680043.10.850.1.${z + 1}`
   const implicit = z === 2
   const fileMeta: DicomWriteElement[] = [
@@ -48,7 +53,7 @@ const slice = (z: number, replacements: readonly DicomWriteElement[] = [], omit?
     { tag: 0x0008_0008, vr: 'CS', value: dicomTextBytes('ORIGINAL\\PRIMARY\\AXIAL') },
     { tag: dicomTag.sopClassUid, vr: 'UI', value: dicomTextBytes(sopClass) },
     { tag: dicomTag.sopInstanceUid, vr: 'UI', value: dicomTextBytes(sopInstance) },
-    { tag: dicomTag.modality, vr: 'CS', value: dicomTextBytes('CT') },
+    { tag: dicomTag.modality, vr: 'CS', value: dicomTextBytes(modality) },
     { tag: 0x0010_0010, vr: 'PN', value: dicomTextBytes('SYNTHETIC^OMIT') },
     { tag: 0x0018_0088, vr: 'DS', value: dicomDecimalBytes(2.5) },
     { tag: 0x0020_000d, vr: 'UI', value: dicomTextBytes('1.2.3.91') },
@@ -353,6 +358,19 @@ describe('Explicit DICOM series', () => {
     const withoutSpacing = (z: number) => slice(z, [], 0x0018_0088)
     const doc = await open(withoutSpacing(2), withoutSpacing(1), withoutSpacing(0))
     expect(doc.metadata.spacingBetweenSlicesMm).toBe(2.5)
+  })
+
+  it('keeps different MR echoes separate when Echo Numbers are absent', async () => {
+    const mr = (z: number, echoTime: string) =>
+      slice(z, [{ tag: 0x0018_0081, vr: 'DS', value: dicomTextBytes(echoTime) }], undefined, 'MR')
+    const first = mr(0, '5')
+    const middle = mr(1, '5.0')
+    const doc = await open(mr(2, '5.00'), middle, first)
+    expect(doc.metadata.modality).toBe('MR')
+    await doc.close?.()
+    await expect(open(mr(2, '10'), middle, first)).rejects.toThrow(/acquisitions/u)
+    for (const invalid of ['-1', '5\\10'])
+      await expect(open(mr(2, invalid), middle, first)).rejects.toThrow(/Echo Time/u)
   })
 
   it('requires orthonormal axes and consistent pixel and rescale metadata', async () => {

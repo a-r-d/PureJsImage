@@ -113,10 +113,10 @@ const unshuffle = (
   if (encoded.byteLength > maximumBytes) {
     throw limitExceeded(`${label} output exceeds ${maximumBytes} bytes`)
   }
-  if (encoded.byteLength % elementBytes !== 0) {
-    throw invalidInput(`${label} input is not aligned to ${elementBytes}-byte elements`)
-  }
-  const elements = encoded.byteLength / elementBytes
+  // A previous filter such as Scale-Offset can change the byte count.
+  // HDF5 shuffles complete elements and leaves any trailing bytes in place.
+  const elements = Math.floor(encoded.byteLength / elementBytes)
+  if (elements === 0) return Uint8Array.from(encoded)
   const output = new Uint8Array(encoded.byteLength)
   for (let byte = 0; byte < elementBytes; byte += 1) {
     const sourceOffset = byte * elements
@@ -124,6 +124,8 @@ const unshuffle = (
       output[element * elementBytes + byte] = encoded[sourceOffset + element] ?? 0
     }
   }
+  const end = elements * elementBytes
+  if (end < encoded.byteLength) output.set(encoded.subarray(end), end)
   return output
 }
 

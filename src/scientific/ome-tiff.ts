@@ -74,8 +74,7 @@ const physicalSize = (
   if (raw === undefined) return undefined
   const value = Number(raw)
   if (!Number.isFinite(value) || value <= 0) throw invalidInput(`OME ${name} must be positive`)
-  const unit = pixels.attributes[`${name}Unit`]
-  return Object.freeze({ value, ...(unit === undefined ? {} : { unit }) })
+  return Object.freeze({ value, unit: pixels.attributes[`${name}Unit`] ?? 'µm' })
 }
 
 // OME 2016-06 UnitsTime. Both TimeIncrementUnit and DeltaTUnit default to seconds.
@@ -233,15 +232,11 @@ const indexFromCoordinate = (
   return index
 }
 
-const directoryLevels = (directory: TiffDirectory): readonly TiffDirectory[] => [
-  directory,
-  ...directory.subIfds,
-]
-
-const selectedLevel = (directory: TiffDirectory, level: number): TiffDirectory => {
-  const selected = directoryLevels(directory)[level]
-  if (!selected) throw invalidInput(`OME resolutionLevel ${level} is unavailable`)
-  return selected
+const directoryLevel = (directory: TiffDirectory, level: number): TiffDirectory | undefined => {
+  if (level === 0) return directory
+  const selected = directory.subIfds[level - 1]
+  // A thumbnail with a different sample layout cannot use the base channel mapping.
+  return selected?.samplesPerPixel === directory.samplesPerPixel ? selected : undefined
 }
 
 const selectedBlock = (
@@ -407,9 +402,7 @@ class OmeTiffRasterDataset implements OmeTiffDataset {
       maximumLevels = Math.min(maximumLevels, directory.subIfds.length + 1)
     const resolutionLevels: OmeTiffResolutionLevel[] = []
     for (let level = 0; level < maximumLevels; level += 1) {
-      const selected = directories.map((directory) =>
-        level === 0 ? directory : directory.subIfds[level - 1],
-      )
+      const selected = directories.map((directory) => directoryLevel(directory, level))
       const first = selected[0]
       if (
         first === undefined ||
@@ -465,7 +458,9 @@ class OmeTiffRasterDataset implements OmeTiffDataset {
     const directories = channels.map((channel) => {
       const directory = this.#planes.get(coordinateKey(options.z, channel, options.t))
       if (!directory) throw invalidInput('OME plane mapping is incomplete')
-      return selectedLevel(directory, level)
+      const selected = directoryLevel(directory, level)
+      if (!selected) throw invalidInput(`OME resolutionLevel ${level} is unavailable`)
+      return selected
     })
     const unique = new Set(directories)
     const decodeRequest = {
@@ -552,6 +547,9 @@ export const openOmeTiffImage = async (
   if (!image) throw invalidInput(`OME Image index ${imageIndex} is unavailable`)
   const pixels = xmlChild(image, 'Pixels')
   if (!pixels) throw invalidInput('OME Image is missing Pixels')
+  if (xmlChild(pixels, 'MetadataOnly') || xmlChild(pixels, 'BinData')) {
+    throw unsupportedOperation('OME image declares non-TIFF pixel storage')
+  }
   const sizeX = positiveIntegerAttribute(pixels, 'SizeX')
   const sizeY = positiveIntegerAttribute(pixels, 'SizeY')
   const sizeZ = positiveIntegerAttribute(pixels, 'SizeZ')
@@ -614,7 +612,9 @@ export const openOmeTiffImage = async (
       if (reference !== undefined) {
         const uuid = reference.text.trim()
         if (!uuid) throw invalidInput('OME TiffData UUID is empty')
-        const name = reference.attributes.FileName
+        // The OME schema explicitly allows both "image.tif" and "./image.tif".
+        const fileName = reference.attributes.FileName
+        const name = fileName?.startsWith('./') ? fileName.slice(2) : fileName
         if (name) {
           const previous = fileNames.get(uuid)
           if (previous && previous !== name)
@@ -664,7 +664,12 @@ export const openOmeTiffImage = async (
   }
   if (planes.size !== totalPlanes)
     throw invalidInput('OME TiffData mapping does not cover every plane')
-  for (const directory of new Set(planes.values())) {
+  // RGB samples share an IFD, but distinct logical planes within this image must not.
+  // Directory objects also distinguish equal IFD numbers in different files.
+  const mapped = new Set(planes.values())
+  if (mapped.size !== totalPlanes / samples)
+    throw invalidInput('OME TiffData assigns one IFD to multiple planes')
+  for (const directory of mapped) {
     if (directory.width !== sizeX || directory.height !== sizeY) {
       throw invalidInput('OME Pixels dimensions disagree with the mapped TIFF directory')
     }

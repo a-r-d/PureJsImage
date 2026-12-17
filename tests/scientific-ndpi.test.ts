@@ -94,12 +94,47 @@ describe('Hamamatsu NDPI', () => {
     expect(await pixels(new MemorySource(combined), 2, 3, 1, 1)).toEqual([128])
   })
 
+  it('requires distinct focus positions for images at the same resolution', async () => {
+    const data = sample('slide')
+    const focus = field(data, 65424)
+    const directory = Number(focus.view.getBigUint64(4, true))
+    const combined = new Uint8Array(data.length * 2 - directory)
+    combined.set(data)
+    combined.set(data.subarray(directory), data.length)
+    const view = new DataView(combined.buffer)
+    view.setBigUint64(data.length - 8, BigInt(data.length), true)
+    const open = () => ndpiReader.open(input(new MemorySource(combined)))
+    await expect(open()).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    view.setInt32(data.length + focus.entry - directory + 8, -250, true)
+    const doc = await open()
+    expect(doc.datasets.map(({ id }) => id)).toEqual(['image', 'focus--250'])
+    await doc.close?.()
+  })
+
   it('clips indexed rows at horizontal and vertical RST boundaries without changing source bytes', async () => {
     const data = sample('indexed')
     expect(await pixels(new MemorySource(data), 7, 7, 2, 2)).toEqual([32, 96, 160, 224])
     expect(await pixels(new MemorySource(data), 15, 15, 1, 1)).toEqual([224])
     expect(data).toEqual(sample('indexed'))
   })
+
+  it.each(['strips', 'indexed'])(
+    'checks TIFF orientation before reading %s crops',
+    async (name) => {
+      const data = sample(name)
+      // Replace the optional zero focus offset with an explicit Orientation tag.
+      const { view, entry } = field(data, 65424)
+      view.setUint16(entry, 274, true)
+      view.setUint16(entry + 2, 3, true)
+      view.setUint32(entry + 8, 1, true)
+      expect(await pixels(new MemorySource(data), 0, 0, 1, 1)).toEqual([32])
+      // Bottom-left storage would map this same crop to the opposite strip or MCU row.
+      view.setUint32(entry + 8, 4, true)
+      await expect(ndpiReader.open(input(new MemorySource(data)))).rejects.toMatchObject({
+        code: 'UNSUPPORTED_OPERATION',
+      })
+    },
+  )
 
   it('reads an oversized level using 64-bit directory, strip, length, and restart offsets', async () => {
     // A sparse 8 GiB source holds only the header, last interval and referenced index words.

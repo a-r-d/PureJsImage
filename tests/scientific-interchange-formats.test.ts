@@ -278,6 +278,17 @@ describe('Milestone H interchange and detector readers', () => {
     await expect(planeValues(dataset)).resolves.toEqual(expected)
   })
 
+  it('reads the |b1 dtype NumPy writes for boolean masks', async () => {
+    const mask = new Uint8Array(132)
+    mask.set([0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59, 1, 0, 118, 0])
+    const header = "{'descr': '|b1', 'fortran_order': False, 'shape': (2, 2), }"
+    mask.set(text(`${header.padEnd(117)}\n`), 10)
+    mask.set([0, 1, 1, 0], 128)
+    const dataset = await openDataset(npyReader, context('mask.npy', mask))
+    expect(dataset.descriptor.sampleType).toBe('uint8')
+    await expect(planeValues(dataset)).resolves.toEqual([0, 1, 1, 0])
+  })
+
   it('reads C-order and Fortran-order NPY arrays without inventing axis semantics', async () => {
     const c = await openDataset(npyReader, context('array.npy', npy([2, 3], [1, 2, 3, 4, 5, 6])))
     expect(c.descriptor.axes.map(({ id, length, kind }) => ({ id, length, kind }))).toEqual([

@@ -5,6 +5,7 @@ import { isTiff } from '../../codecs/tiff-signature.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { ImageSource } from '../../source.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
+import type { ScientificResolutionAxisCoordinates } from '../dataset.ts'
 import { probeMicroManagerIndex } from '../formats/micro-manager-index.ts'
 import { openOmeTiffImage, readOmeTiffMetadata } from '../ome-tiff.ts'
 import type {
@@ -234,9 +235,20 @@ export const omeTiffReader: ScientificReader = Object.freeze({
           resources.set(companion.resource.id, companion.resource)
           return companion.file
         })
-        const levels = legacy.resolutionLevels.map(({ level, width, height }) =>
-          Object.freeze({
+        const levels = legacy.resolutionLevels.map(({ level, width, height }) => {
+          const axisCoordinates: ScientificResolutionAxisCoordinates[] = []
+          // SubIFDs span the same field of view with fewer samples along each axis.
+          if (level > 0 && legacy.physicalSizeX) {
+            const step = legacy.physicalSizeX.value * (legacy.sizeX / width)
+            axisCoordinates.push({ axisId: 'x', coordinates: { type: 'linear', origin: 0, step } })
+          }
+          if (level > 0 && legacy.physicalSizeY) {
+            const step = legacy.physicalSizeY.value * (legacy.sizeY / height)
+            axisCoordinates.push({ axisId: 'y', coordinates: { type: 'linear', origin: 0, step } })
+          }
+          return Object.freeze({
             level,
+            ...(axisCoordinates.length ? { axisCoordinates } : {}),
             axisLengths: Object.freeze([
               { axisId: 'x', length: width },
               { axisId: 'y', length: height },
@@ -244,8 +256,8 @@ export const omeTiffReader: ScientificReader = Object.freeze({
               { axisId: 'channel', length: legacy.channels.length },
               { axisId: 'time', length: legacy.sizeT },
             ]),
-          }),
-        )
+          })
+        })
         const id = `image-${index}`
         const identity = await createScientificDatasetIdentity({
           reader: omeTiffReaderDescriptor,

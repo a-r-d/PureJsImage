@@ -41,6 +41,7 @@ export interface DicomSeriesReaderOptions extends DicomReaderOptions {
 const seriesTags = {
   imageType: 0x0008_0008,
   anatomicalOrientation: 0x0010_2210,
+  echoTime: 0x0018_0081,
   echoNumbers: 0x0018_0086,
   spacingBetweenSlices: 0x0018_0088,
   study: 0x0020_000d,
@@ -125,6 +126,14 @@ const readSlice = async (
   const step = distances?.[0]
   if (distances && (distances.length !== 1 || step === undefined || step <= 0))
     throw invalidInput('DICOM Spacing Between Slices must be a positive number')
+  // Echo Numbers are optional in classic MR. A different Echo Time can
+  // distinguish acquisitions even when all spatial fields agree.
+  const echoBytes = modality === 'MR' ? optional(seriesTags.echoTime) : undefined
+  const echoTimes = echoBytes?.length
+    ? decodeDicomDecimalStrings(echoBytes, 'Echo Time')
+    : undefined
+  if (echoTimes && (echoTimes.length !== 1 || echoTimes[0] === undefined || echoTimes[0] < 0))
+    throw invalidInput('DICOM Echo Time must be a single nonnegative number')
 
   // These optional attributes must not disappear under a parser limit or occur twice.
   optional(dicomTag.rescaleSlope)
@@ -147,6 +156,7 @@ const readSlice = async (
     series: requiredUid(seriesTags.series, 'Series Instance UID'),
     imageType,
     echo: text(seriesTags.echoNumbers),
+    echoTime: echoTimes?.[0],
     time: text(seriesTags.temporalPosition),
     metadataBytes: parsed.stats.sourceBytesRead,
   }
@@ -179,6 +189,7 @@ const checkCompatible = (a: Slice, b: Slice) => {
     a.frameOfReferenceUid !== b.frameOfReferenceUid ||
     a.modality !== b.modality ||
     a.echo !== b.echo ||
+    a.echoTime !== b.echoTime ||
     a.time !== b.time ||
     a.imageType !== b.imageType
   )

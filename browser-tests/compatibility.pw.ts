@@ -82,7 +82,7 @@ test('parses a DICOM Part 10 File in Chromium without reading Pixel Data', async
 test('decodes the required HDF5 filters in a real browser', async ({ page }) => {
   await harness(page)
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.hdf5Filters())
-  expect(result.outputBytes).toBe(64)
+  expect(result.outputBytes).toBe(84)
   expect(result.detail).toContain('decoded in reverse order')
 })
 

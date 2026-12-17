@@ -20,6 +20,7 @@ import {
 } from '../benchmark/tia-ser/generated-fixture.ts'
 import { createGeneratedVeloxEmdFixture } from '../benchmark/velox-emd/generated-fixture.ts'
 import { createGeneratedVeloxSpectrumFixture } from '../benchmark/velox-emd/generated-spectrum-fixture.ts'
+import { shuffledScaleOffsetChunk } from '../tests/fixtures/hdf5-shuffle.ts'
 import { createWasmAvifAccelerator } from '../src/accelerator-entries/wasm-avif-browser.ts'
 import { createWasmJpegAccelerator } from '../src/accelerator-entries/wasm-jpeg-browser.ts'
 import { createWasmPngAccelerator } from '../src/accelerator-entries/wasm-png-browser.ts'
@@ -426,9 +427,17 @@ const hdf5Filters = async (): Promise<BrowserWorkflowResult> => {
   if (decoded.some((value, index) => value !== raw[index])) {
     throw new Error('Browser HDF5 filter output did not match the input')
   }
+  const packed = shuffledScaleOffsetChunk()
+  const values = await decodeHdf5ChunkFilters(packed.encoded, 20, 4, packed.pipeline, 0, {
+    datatype: packed.datatype,
+  })
+  const words = new DataView(values.buffer, values.byteOffset, values.byteLength)
+  for (let i = 0; i < 5; i++) {
+    if (words.getUint32(i * 4, true) !== i) throw new Error('Incorrect HDF5 Scale-Offset sample')
+  }
   return {
-    detail: 'portable HDF5 Fletcher32, Deflate, and Shuffle filters decoded in reverse order',
-    outputBytes: decoded.byteLength,
+    detail: 'HDF5 Fletcher32, Deflate, Shuffle and Scale-Offset filters decoded in reverse order',
+    outputBytes: decoded.byteLength + values.byteLength,
   }
 }
 

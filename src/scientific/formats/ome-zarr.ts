@@ -45,6 +45,7 @@ import {
   createZarrStore,
   parseZarrNodeJson,
   readZarrJsonBytes,
+  zarrStorePrefix,
   type ZarrArrayMetadata,
   type ZarrStore,
   type ZarrStoreLimits,
@@ -762,11 +763,17 @@ const parseMultiscale = async (
     }
     const firstFill = first.array.fill
     const levelFill = level.array.fill
+    // Zarr records fill bytes in each array's storage order. Compare the exact
+    // bits in a common order, including 64-bit integers and NaN payloads.
+    const reversed = first.array.endian !== level.array.endian
     if (
       firstFill.kind === 'defined' &&
       levelFill.kind === 'defined' &&
       (firstFill.bytes.byteLength !== levelFill.bytes.byteLength ||
-        firstFill.bytes.some((byte, index) => byte !== (levelFill.bytes[index] ?? 0)))
+        firstFill.bytes.some(
+          (byte, index) =>
+            byte !== levelFill.bytes[reversed ? levelFill.bytes.length - 1 - index : index],
+        ))
     ) {
       throw invalidInput('OME-Zarr resolution levels must share one fill value')
     }
@@ -859,6 +866,9 @@ const validBioformatsLayout = (value: Readonly<Record<string, unknown>>): 3 | un
   return parsed.value
 }
 
+const isV2AttributesRoot = (value: Readonly<Record<string, unknown>>): boolean =>
+  hasNgffSurface(value) || parseBioformatsLayout(value).kind !== 'absent'
+
 const validateBioformatsLayout = (value: Readonly<Record<string, unknown>>, path: string): void => {
   const parsed = parseBioformatsLayout(value)
   if (parsed.kind === 'invalid') throw invalidInput(`OME-Zarr ${path} must be the number 3`)
@@ -895,7 +905,7 @@ const parseOmeAttributes = (
       `${metadataPath.length === 0 ? '' : `${metadataPath}.`}ome.bioformats2raw.layout`,
     )
     parsed = { version, ome: nested }
-  } else if (hasNgffSurface(attributes) || parseBioformatsLayout(attributes).kind !== 'absent') {
+  } else if (isV2AttributesRoot(attributes)) {
     validateBioformatsLayout(
       attributes,
       `${metadataPath.length === 0 ? '' : `${metadataPath}.`}bioformats2raw.layout`,
@@ -1429,9 +1439,7 @@ export const validateOmeZarr05Attributes = (
 }
 
 const recognizedOmeAttributes = (attributes: Readonly<Record<string, unknown>>): boolean =>
-  attributes.ome !== undefined ||
-  hasNgffSurface(attributes) ||
-  parseBioformatsLayout(attributes).kind !== 'absent'
+  attributes.ome !== undefined || isV2AttributesRoot(attributes)
 
 const zarrMetadataKey = (path: string, format: 2 | 3, kind: 'array' | 'group'): string => {
   if (format === 3) return path.length === 0 ? 'zarr.json' : `${path}/zarr.json`
@@ -1445,14 +1453,12 @@ const zarrAttributesKey = (path: string): string =>
 const datasetIdentityPaths = (parsed: ParsedMultiscale, format: 2 | 3): readonly string[] => {
   const paths: string[] = [zarrMetadataKey('', format, 'group')]
   if (format === 2) paths.push(zarrAttributesKey(''))
-  const first = parsed.levels[0]
-  if (first !== undefined) {
-    const slash = first.path.lastIndexOf('/')
-    const groupPath = slash < 0 ? '' : first.path.slice(0, slash)
-    if (groupPath.length > 0) {
-      paths.push(zarrMetadataKey(groupPath, format, 'group'))
-      if (format === 2) paths.push(zarrAttributesKey(groupPath))
-    }
+  // Levels can be nested below the group that defines the coordinate system.
+  const slash = parsed.metadataRelative.lastIndexOf('/')
+  if (slash >= 0) {
+    paths.push(parsed.metadataRelative)
+    if (format === 2)
+      paths.push(zarrMetadataKey(parsed.metadataRelative.slice(0, slash), format, 'group'))
   }
   for (const level of parsed.levels) {
     paths.push(zarrMetadataKey(level.path, format, 'array'))
@@ -1895,16 +1901,29 @@ export const openOmeZarr = async (
     store = opened.store
     storeKind = 'zip'
   } else {
-    if (context.companions === undefined) {
+    const { primary, companions } = context
+    if (companions === undefined) {
       throw invalidInput('OME-Zarr requires a companion resolver for store members')
     }
     json = await readPrimaryJson(context, limits.maxMetadataBytes)
-    const node = parseOmeZarrNodeJson(json)
+    const format = parseOmeZarrNodeJson(json)?.format === 2 ? 2 : 3
+    const primaryKey = joinZarrPath(
+      zarrStorePrefix(primary.name),
+      format === 2 && isRecord(json) && isV2AttributesRoot(json)
+        ? '.zattrs'
+        : zarrMetadataKey('', format, 'group'),
+    )
     store = createZarrStore(
-      context.companions,
-      context.primary.name,
+      {
+        async resolve(request, options) {
+          // Companions may omit the primary file or contain a different copy.
+          if (request.kind === 'relative-name' && request.name === primaryKey) return primary
+          return companions.resolve(request, options)
+        },
+      },
+      primary.name,
       limits,
-      node?.format === 2 ? 2 : 3,
+      format,
       { identityKind: 'session' },
     )
   }
@@ -1915,7 +1934,7 @@ export const openOmeZarr = async (
       ? isRecord(json.attributes)
         ? json.attributes
         : {}
-      : hasNgffSurface(json) || parseBioformatsLayout(json).kind !== 'absent'
+      : isV2AttributesRoot(json)
         ? json
         : ((await store.readJsonOptional('.zattrs', context.signal)) ?? {})
   let version = format === 3 ? '0.5' : '0.4'

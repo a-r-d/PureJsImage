@@ -91,13 +91,15 @@ const metadataRoot = async (context: ScientificOpenContext) => {
   )
   if (!node) throw invalidInput('Expected a Zarr v2 or v3 metadata object')
   const leaf = node.format === 3 ? 'zarr.json' : node.nodeType === 'array' ? '.zarray' : '.zgroup'
-  // A mismatched metadata file must not select a sibling array instead.
-  let key = leaf
-  if (name && /(?:^|\/)(?:\.zarray|\.zgroup|zarr\.json)$/u.test(name)) {
-    if (name.slice(name.lastIndexOf('/') + 1) !== leaf)
-      throw invalidInput('Zarr metadata filename disagrees with its format')
-    key = normalizeZarrObjectPath(name)
-  } else if (name?.endsWith('.zarr')) key = normalizeZarrObjectPath(`${name}/${leaf}`)
+  // Even if the metadata was renamed, all objects belong to its parent
+  // directory. Falling back to the store root could read an unrelated array.
+  const supplied = name ? normalizeZarrObjectPath(name) : leaf
+  const start = supplied.lastIndexOf('/') + 1
+  const filename = supplied.slice(start)
+  if (['.zarray', '.zgroup', 'zarr.json'].includes(filename) && filename !== leaf)
+    throw invalidInput('Zarr metadata filename disagrees with its format')
+  const prefix = supplied.endsWith('.zarr') ? `${supplied}/` : supplied.slice(0, start)
+  const key = prefix + leaf
   return { ...node, key, leaf }
 }
 

@@ -86,14 +86,15 @@ const parseShape = (header: string): readonly number[] => {
 const parseDtype = (
   descriptor: string,
 ): { readonly sampleType: RasterSampleType; readonly littleEndian: boolean } => {
-  const match = descriptor.match(/^([<>=|])([?uif])(1|2|4|8)$/u)
+  const match = descriptor.match(/^([<>=|])([?buif])(1|2|4|8)$/u)
   if (match === null) {
     throw unsupportedOperation(`NPY dtype ${descriptor} is unsupported`)
   }
   const order = match[1]
   const kind = match[2]
   const bytes = Number(match[3])
-  if (kind === '?' && bytes === 1) return { sampleType: 'uint8', littleEndian: false }
+  if ((kind === '?' || kind === 'b') && bytes === 1)
+    return { sampleType: 'uint8', littleEndian: false }
   const key = `${kind}${bytes}`
   const sampleType: RasterSampleType =
     key === 'u1'

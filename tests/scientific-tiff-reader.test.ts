@@ -4,6 +4,7 @@ import { geoTiffReader } from '../src/geo/readers/geotiff.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import type { PixelBlock } from '../src/pixel.ts'
 import type { RasterBlock } from '../src/raster.ts'
+import { resolveScientificAxisAtResolutionLevel } from '../src/scientific/dataset.ts'
 import {
   toScientificDataset,
   toMultidimensionalRasterDataset,
@@ -1937,6 +1938,62 @@ describe('microscopy stacks', () => {
     const bytes = linkTiffPages([page(1, ome('<TiffData IFD="0"/>')), page(101)])
     await expect(registry.open({ primary: primary(bytes) })).rejects.toThrow(/cover every plane/)
   })
+  it('rejects one IFD reused for different Z coordinates within an OME image', async () => {
+    const xml = ome('<TiffData IFD="0"/><TiffData IFD="0" FirstZ="1"/>')
+    const bytes = linkTiffPages([page(1, xml), page(101)])
+    await expect(registry.open({ primary: primary(bytes) })).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
+  })
+  it.each(['<MetadataOnly/>', '<BinData>AA==</BinData>'])(
+    'does not assign unrelated IFDs to OME pixels marked %s',
+    async (storage) => {
+      const bytes = linkTiffPages([page(1, ome(storage)), page(101)])
+      await expect(registry.open({ primary: primary(bytes) })).rejects.toMatchObject({
+        code: 'UNSUPPORTED_OPERATION',
+      })
+    },
+  )
+  const pyramid = (components: number) => {
+    const xml = `<OME><Image><Pixels DimensionOrder="XYCZT" Type="uint8"
+      SizeX="4" SizeY="2" SizeZ="1" SizeC="1" SizeT="1"
+      PhysicalSizeX="0.25" PhysicalSizeY="100" PhysicalSizeYUnit="nm">
+      <Channel SamplesPerPixel="1"/><TiffData/>
+    </Pixels></Image></OME>`
+    return geoTiffFixture({
+      width: 4,
+      height: 2,
+      pixels: new Uint8Array(8),
+      extraEntries: [geoAsciiEntry(270, xml)],
+      overview: { width: 2, height: 1, components, pixels: new Uint8Array(2 * components) },
+    })
+  }
+  it('retains the OME field of view and physical size units at reduced resolution', async () => {
+    const doc = await registry.open({ primary: primary(pyramid(1)) })
+    const { descriptor } = await doc.openDataset('image-0')
+    expect(resolveScientificAxisAtResolutionLevel(descriptor, 'x', 0)).toMatchObject({
+      unit: 'µm',
+      coordinates: { step: 0.25 },
+    })
+    expect(resolveScientificAxisAtResolutionLevel(descriptor, 'x', 1)).toMatchObject({
+      unit: 'µm',
+      coordinates: { step: 0.5 },
+    })
+    expect(resolveScientificAxisAtResolutionLevel(descriptor, 'y', 1)).toMatchObject({
+      unit: 'nm',
+      coordinates: { step: 200 },
+    })
+  })
+  it('excludes SubIFDs with different sample counts from OME planes', async () => {
+    const input = pyramid(3)
+    const doc = await registry.open({ primary: primary(input) })
+    expect(doc.datasets[0]?.descriptor.levels).toHaveLength(1)
+    const legacy = await openOmeTiff(await openTiffDocument(new MemorySource(input)))
+    const blocks = legacy.readPlane({ z: 0, t: 0, resolutionLevel: 1 })
+    await expect(blocks[Symbol.asyncIterator]().next()).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
+  })
   const timeSeries = async (attributes: string, planes = '', depth = 1) => {
     const xml = `<OME><Image><Pixels DimensionOrder="XYZCT" Type="uint8"
       SizeX="1" SizeY="1" SizeZ="${depth}" SizeC="1" SizeT="3" ${attributes}>
@@ -2078,6 +2135,14 @@ describe('microscopy stacks', () => {
     const doc = await registry.open({ ...context, companions: companions('b') })
     expect(doc.datasets[0]?.identity?.resources.map((r) => r.id)).toEqual(['a', 'b'])
     expect((await collect(await doc.openDataset('image-0'), fixed))[0]?.data[0]).toBe(101)
+    const openRelative = (name: string) =>
+      registry.open({
+        primary: primary(page(1, ome(mappings.replace('b.tif', name)))),
+        companions: companions('b'),
+      })
+    const relative = await openRelative('./b.tif')
+    expect((await collect(await relative.openDataset('image-0'), fixed))[0]?.data[0]).toBe(101)
+    await expect(openRelative('./../b.tif')).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
   it('indexes ImageJ hyperstacks in C, Z, T order with calibrated spacing and time', async () => {
     const description =

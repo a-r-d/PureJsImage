@@ -1,6 +1,6 @@
-import { isTiff } from '../../codecs/tiff-signature.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { decodeJpeg } from '../../codecs/jpeg-decoder-entry.ts'
+import { isTiff } from '../../codecs/tiff-signature.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import {
   type ImageLimitOptions,
@@ -61,9 +61,9 @@ const readDirectory = async (context: ScientificOpenContext, offset: number) => 
     const entry = i * 12
     const tag = view.getUint16(entry, true)
     if (
-      ![256, 257, 259, 262, 273, 277, 278, 279, 284, 65420, 65421, 65424, 65426, 65432].includes(
-        tag,
-      )
+      ![
+        256, 257, 259, 262, 273, 274, 277, 278, 279, 284, 65420, 65421, 65424, 65426, 65432,
+      ].includes(tag)
     )
       continue
     if (tags.has(tag) || tables.has(tag)) {
@@ -175,6 +175,8 @@ export const createNdpiReader = (limits: ImageLimitOptions = {}): ScientificRead
         if (tags.get(65420) !== 1 || lens === undefined)
           throw invalidInput('Missing NDPI private tags')
         if (lens === -2) continue
+        if ((tags.get(274) ?? 1) !== 1)
+          throw unsupportedOperation('NDPI requires top-left TIFF orientation')
         if (
           tags.get(259) !== 7 ||
           ![2, 6].includes(tags.get(262) ?? 0) ||
@@ -236,7 +238,17 @@ export const createNdpiReader = (limits: ImageLimitOptions = {}): ScientificRead
       if (!groups.size) throw invalidInput('No NDPI images')
       const arrays = []
       for (const [id, layers] of groups) {
-        layers.sort((a, b) => b.width - a.width)
+        layers.sort((a, b) => b.width - a.width || b.height - a.height)
+        // Never expose a second full-resolution acquisition as a reduced level.
+        for (const [i, layer] of layers.entries()) {
+          const previous = layers[i - 1]
+          if (
+            previous &&
+            (layer.height > previous.height ||
+              (layer.width === previous.width && layer.height === previous.height))
+          )
+            throw invalidInput('NDPI levels must decrease in size within each focus plane')
+        }
         const base = layers[0]
         if (!base) throw invalidInput('Missing NDPI base image')
         const descriptor = normalizeScientificDatasetDescriptor({

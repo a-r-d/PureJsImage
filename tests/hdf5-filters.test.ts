@@ -15,6 +15,7 @@ import {
 import { openHdf5ObjectGraph } from '../src/scientific/formats/hdf5-graph.ts'
 import { openHdf5FileLayer } from '../src/scientific/formats/hdf5.ts'
 import { MemorySource } from '../src/source.ts'
+import { shuffledScaleOffsetChunk } from './fixtures/hdf5-shuffle.ts'
 
 const pipeline = (filters: Hdf5FilterPipeline['filters'], version: 1 | 2 = 2): Hdf5FilterPipeline =>
   Object.freeze({ version, filters: Object.freeze(filters) })
@@ -199,6 +200,15 @@ describe('HDF5 D5 filter decoding', () => {
         0,
       ),
     ).resolves.toEqual(raw)
+  })
+
+  it('preserves the partial element after shuffling a Scale-Offset chunk', async () => {
+    const { encoded, pipeline, datatype } = shuffledScaleOffsetChunk()
+    const decoded = await decodeHdf5ChunkFilters(encoded, 20, 4, pipeline, 0, { datatype })
+    const view = new DataView(decoded.buffer, decoded.byteOffset, decoded.byteLength)
+    expect(Array.from({ length: 5 }, (_, i) => view.getUint32(i * 4, true))).toEqual([
+      0, 1, 2, 3, 4,
+    ])
   })
 
   it('honors per-chunk masks while rejecting mask bits outside the pipeline', async () => {

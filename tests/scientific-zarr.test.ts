@@ -125,6 +125,29 @@ describe('Generic Zarr', () => {
     await expect(doc.openDataset('array')).rejects.toThrow('closed')
     expect(paths).toHaveLength(2)
   })
+  it('resolves renamed array metadata against its directory even when root chunks exist', async () => {
+    const { context, paths } = directoryContext(v2, {
+      '0.0': Uint8Array.of(90, 80),
+      '.zattrs': Buffer.from(JSON.stringify({ _ARRAY_DIMENSIONS: ['y', 'x'] })),
+      'nested/0.0': Uint8Array.of(10, 20),
+      'nested/.zattrs': Buffer.from(JSON.stringify({ _ARRAY_DIMENSIONS: ['y', 'x'] })),
+    })
+    const doc = await registry.open({
+      ...context,
+      primary: { ...context.primary, name: 'nested/renamed' },
+    })
+    const array = await doc.openDataset('array')
+    const plane = await directoryPlane(array, {
+      displayAxes: ['x', 'y'],
+      fixedIndices: [],
+      width: 2,
+      height: 1,
+    })
+    expect([...plane]).toEqual([10, 20])
+    expect(paths).toContain('nested/0.0')
+    expect(paths).not.toContain('0.0')
+    await doc.close?.()
+  })
   it('opens explicit named arrays under a group without listing or opening unrelated children', async () => {
     const metadata = { ...v3, dimension_names: [null, 'dim0'] }
     const { context, paths } = directoryContext(group, {

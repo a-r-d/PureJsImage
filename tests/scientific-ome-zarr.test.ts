@@ -3336,6 +3336,30 @@ describe('OME-Zarr PR 24 correctness', () => {
     )
   })
 
+  it('compares pyramid fill values in sample order across different storage byte orders', async () => {
+    const pyramid = (fill: number) => ({
+      'zarr.json': groupMeta([
+        { path: '0', scale: [1, 1] },
+        { path: '1', scale: [2, 2] },
+      ]),
+      '0/zarr.json': arrayMeta([2, 2], [2, 2], bytesCodec, {
+        data_type: 'uint16',
+        fill_value: 0x1234,
+      }),
+      '1/zarr.json': arrayMeta(
+        [1, 1],
+        [1, 1],
+        [{ name: 'bytes', configuration: { endian: 'big' } }],
+        { data_type: 'uint16', fill_value: fill },
+      ),
+    })
+    // Both encodings contain [0x34, 0x12] but mean different values.
+    await expect(openDataset(omeZarrReader, pyramid(0x3412))).rejects.toThrow('fill value')
+    const image = await openDataset(omeZarrReader, pyramid(0x1234))
+    expect(await planeValues(image, { width: 1, height: 1 })).toEqual([0x1234])
+    expect(await planeValues(image, { resolutionLevel: 1 })).toEqual([0x1234])
+  })
+
   it('rejects resolution levels that change the sample contract', async () => {
     const twoLevel = (
       first: Readonly<Record<string, unknown>>,
@@ -4784,6 +4808,41 @@ describe('OME-Zarr 0.6 scene and label registration', () => {
       },
     })
     expect(await planeValues(label)).toEqual([0, 1, 1, 0])
+  })
+  it('tracks the defining scene and image metadata when the level is nested more deeply', async () => {
+    const path = 'scales/0'
+    const scene = {
+      coordinateSystems: [{ ...world, axes }],
+      coordinateTransformations: [
+        { type: 'identity', input: { path: 'tile', ...physical }, output: world },
+      ],
+    }
+    const image = {
+      ...multiscale,
+      datasets: [
+        {
+          path,
+          coordinateTransformations: [{ type: 'identity', input: { path }, output: physical }],
+        },
+      ],
+    }
+    const store = trackingContext({
+      'zarr.json': group({ scene }),
+      'tile/zarr.json': group({ multiscales: [image] }),
+      'tile/scales/zarr.json': group({}),
+      'tile/scales/0/zarr.json': arrayMeta([2, 2], [2, 2], bytesCodec),
+    })
+    const doc = await omeZarrReader.open({
+      ...store.context,
+      primary: { ...store.context.primary, id: 'selected-scene' },
+    })
+    const child = await doc.openDataset('tile')
+    const ids = getScientificDatasetIdentity(child)?.resources.map(({ id }) => id)
+    expect(ids).toEqual(
+      expect.arrayContaining(['selected-scene', 'tile/zarr.json', 'tile/scales/0/zarr.json']),
+    )
+    expect(store.resolved).not.toContain('tile/scales/zarr.json')
+    expect(store.resolved).not.toContain('zarr.json')
   })
   it('composes a named registration in authored order and keeps the second system as intrinsic', async () => {
     const data = registration({
